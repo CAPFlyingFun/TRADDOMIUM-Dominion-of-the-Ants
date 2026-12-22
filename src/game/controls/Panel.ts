@@ -2,13 +2,19 @@
  * THE MENU PANEL while playing: resume, settings, leave. She stands still while
  * it is up; the world carries on.
  *
- * Every setting in `settings.ts` is listed. Those the game doesn't read yet are
- * shown with their number and nothing to move.
+ * TWO PAGES OF SETTINGS. "You" is what this player set for herself (`mine.ts`):
+ * it is kept on her phone and changes nobody else's game. "This world" is every
+ * number in `settings.ts`: alone she may change them all, and in a room only the
+ * player who made it can. Those the game doesn't read yet are shown with their
+ * number and nothing to move.
  */
-import { SETTING_SPECS, type SettingsBox, type SettingSpec, type WorldSettings } from '../settings';
+import { terminalSpeed } from '../ants/aero';
+import { MODE_NAMES, MY_DEFAULTS, MY_DIALS, SPEED_MODES, type Dial, type MineBox, type MySettings } from '../mine';
+import { SETTING_SPECS, type SettingGroup, type SettingsBox, type SettingSpec, type WorldSettings } from '../settings';
 
 export interface PanelOptions {
   readonly settings: SettingsBox;
+  readonly mine: MineBox;
   readonly changeSetting: (id: string, value: number) => void;
   readonly onLeave: () => void;
   readonly onOpen: (open: boolean) => void;
@@ -21,21 +27,21 @@ const SEND_EVERY = 90;
 const ANSWER_WITHIN = 1500;
 
 /** The nearest number this setting can hold: whole steps, inside its range. Pure. */
-export function snapped(spec: SettingSpec, raw: number): number {
+export function snapped(spec: Dial, raw: number): number {
   const steps = Math.round(raw / spec.step) * spec.step;
   return Number(Math.min(spec.max, Math.max(spec.min, steps)).toFixed(4));
 }
 
 /** The next step up or down. From an end that isn't a whole step, the next whole one. Pure. */
-export function stepped(spec: SettingSpec, from: number, way: 1 | -1): number {
+export function stepped(spec: Dial, from: number, way: 1 | -1): number {
   const steps = from / spec.step;
   const next = way > 0 ? Math.floor(steps + 1e-6) + 1 : Math.ceil(steps - 1e-6) - 1;
   return snapped(spec, next * spec.step);
 }
 
 /** `18 cm/s`, `1.2×`, `3`. Pure. */
-export function valueText(spec: SettingSpec, value: number): string {
-  const number = value.toFixed(Number.isInteger(spec.step) ? 0 : spec.step < 0.1 ? 2 : 1);
+export function valueText(spec: Dial, value: number): string {
+  const number = value.toFixed((String(spec.step).split('.')[1] ?? '').length);
   return spec.unit === '' ? number : /^[×%]/.test(spec.unit) ? `${number}${spec.unit}` : `${number} ${spec.unit}`;
 }
 
@@ -47,14 +53,14 @@ function readTestInfo(): boolean {
   }
 }
 
-/** One setting that can be moved. */
-class Row {
+/** One number that can be moved. */
+class Row<D extends Dial> {
   readonly element = document.createElement('div');
   private readonly slider: HTMLInputElement;
   private readonly value: HTMLElement;
   private shown = NaN;
 
-  constructor(readonly spec: SettingSpec, onChange: (value: number) => void) {
+  constructor(readonly spec: D, onChange: (value: number) => void) {
     const id = `set-${spec.id}`;
     this.element.className = 'panel-row';
     this.element.innerHTML = `
@@ -94,10 +100,37 @@ class Row {
   }
 }
 
+/** One thing that is on or off. */
+class Switch {
+  readonly element = document.createElement('div');
+  private readonly button: HTMLButtonElement;
+
+  constructor(label: string, onChange: (on: boolean) => void) {
+    this.element.className = 'panel-line panel-choice';
+    this.element.innerHTML = '<span></span><button type="button" class="panel-switch" role="switch"><i></i></button>';
+    (this.element.querySelector('span') as HTMLElement).textContent = label;
+    this.button = this.element.querySelector('button') as HTMLButtonElement;
+    this.button.setAttribute('aria-label', label);
+    this.button.addEventListener('click', () => onChange(this.button.getAttribute('aria-checked') !== 'true'));
+  }
+
+  show(on: boolean): void {
+    this.button.setAttribute('aria-checked', String(on));
+  }
+}
+
+const GROUPS: readonly (readonly [SettingGroup, string])[] = [['speed', 'Top speeds'], ['hop', 'Hopping'], ['fall', 'Falling'], ['world', 'The world']];
+
+type Page = 'mine' | 'world';
+
 export class Panel {
   readonly element = document.createElement('div');
   testInfo = readTestInfo();
-  private readonly rows: Row[] = [];
+  private readonly rows: Row<SettingSpec>[] = [];
+  private readonly myRows: Row<(typeof MY_DIALS)[number]>[] = [];
+  private readonly offMine: () => void;
+  private page: Page = 'mine';
+  private readonly falls = document.createElement('div');
   private readonly still: { spec: SettingSpec; value: HTMLElement }[] = [];
   private readonly note: HTMLElement;
   private readonly offSettings: () => void;
@@ -128,25 +161,45 @@ export class Panel {
             <h2>Settings</h2>
             <button type="button" class="panel-reset">Reset</button>
           </header>
+          <div class="panel-tabs" role="tablist">
+            <button type="button" role="tab" data-page="mine">You</button>
+            <button type="button" role="tab" data-page="world">This world</button>
+          </div>
           <div class="panel-scroll">
-            <p class="panel-note" role="status"></p>
-            <div class="panel-live"></div>
-            <h3>Not in the game yet</h3>
-            <div class="panel-later"></div>
+            <div class="panel-mine"></div>
+            <div class="panel-world">
+              <p class="panel-note" role="status"></p>
+              <p class="panel-say">The same for everyone in it. In an online room, only the player who made it can change these.</p>
+              <div class="panel-live"></div>
+              <h3>Not in the game yet</h3>
+              <div class="panel-later"></div>
+            </div>
           </div>
         </section>
       </div>`;
     const find = (name: string): HTMLElement => element.querySelector(`.panel-${name}`) as HTMLElement;
     this.note = find('note');
     find('version').textContent = options.version;
+    this.offMine = this.buildMine(find('mine'));
     const live = find('live');
     const later = find('later');
-    for (const spec of SETTING_SPECS) {
-      if (spec.live) {
+    for (const [group, title] of GROUPS) {
+      const specs = SETTING_SPECS.filter((s) => s.live && s.group === group);
+      const head = document.createElement('h3');
+      head.textContent = title;
+      live.append(head);
+      if (group === 'fall') {
+        this.falls.className = 'panel-say';
+        live.append(this.falls);
+      }
+      for (const spec of specs) {
         const row = new Row(spec, (value) => this.change(spec.id, value));
         this.rows.push(row);
         live.append(row.element);
-      } else {
+      }
+    }
+    for (const spec of SETTING_SPECS) {
+      if (!spec.live) {
         const line = document.createElement('div');
         line.className = 'panel-line';
         const value = document.createElement('span');
@@ -162,7 +215,13 @@ export class Panel {
     find('settings').addEventListener('click', () => this.turnTo('set'));
     find('back').addEventListener('click', () => this.turnTo('home'));
     find('leave').addEventListener('click', () => options.onLeave());
+    for (const tab of element.querySelectorAll<HTMLElement>('[data-page]')) tab.addEventListener('click', () => this.show(tab.dataset.page as Page));
+    // It puts back the page that is open, not the other one.
     find('reset').addEventListener('click', () => {
+      if (this.page === 'mine') {
+        options.mine.change(MY_DEFAULTS);
+        return;
+      }
       for (const row of this.rows) {
         row.show(row.spec.value);
         if (options.settings.now[row.spec.id] !== row.spec.value) this.change(row.spec.id, row.spec.value);
@@ -186,6 +245,62 @@ export class Panel {
     });
     // Without a listener for touches iOS never shows a button as pressed.
     element.addEventListener('touchstart', () => {}, { passive: true });
+  }
+
+  /** The page that is hers alone. Hands back what stops it listening. */
+  private buildMine(into: HTMLElement): () => void {
+    const { mine } = this.options;
+    const head = (title: string): void => {
+      const h = document.createElement('h3');
+      h.textContent = title;
+      into.append(h);
+    };
+    head('Speed');
+    const modes = document.createElement('div');
+    modes.className = 'panel-modes';
+    modes.setAttribute('role', 'radiogroup');
+    modes.setAttribute('aria-label', 'Speed');
+    const buttons = SPEED_MODES.map((mode) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.textContent = MODE_NAMES[mode];
+      b.addEventListener('click', () => mine.change({ mode }));
+      modes.append(b);
+      return b;
+    });
+    into.append(modes);
+    const add = (group: 'speed' | 'blur'): void => {
+      for (const d of MY_DIALS) {
+        if (d.group !== group) continue;
+        const row = new Row(d, (value) => mine.change({ [d.id]: value }));
+        this.myRows.push(row);
+        into.append(row.element);
+      }
+    };
+    add('speed');
+    const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }));
+    into.append(lock.element);
+    head('Motion blur');
+    const blur = new Switch('Motion blur', (on) => mine.change({ blur: on }));
+    into.append(blur.element);
+    add('blur');
+    const show = (s: MySettings): void => {
+      buttons.forEach((b, i) => b.setAttribute('aria-checked', String(SPEED_MODES[i] === s.mode)));
+      for (const row of this.myRows) row.show(s[row.spec.id]);
+      lock.show(s.lock);
+      blur.show(s.blur);
+    };
+    show(mine.now);
+    return mine.onChange(show);
+  }
+
+  private show(page: Page): void {
+    this.page = page;
+    (this.element.querySelector('.panel-mine') as HTMLElement).hidden = page !== 'mine';
+    (this.element.querySelector('.panel-world') as HTMLElement).hidden = page !== 'world';
+    for (const tab of this.element.querySelectorAll<HTMLElement>('[data-page]')) tab.setAttribute('aria-selected', String(tab.dataset.page === page));
+    (this.element.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0;
   }
 
   get isOpen(): boolean {
@@ -212,6 +327,7 @@ export class Panel {
 
   dispose(): void {
     this.offSettings();
+    this.offMine();
     window.clearTimeout(this.sendTimer);
     window.clearTimeout(this.answerTimer);
     this.element.remove();
@@ -222,7 +338,7 @@ export class Panel {
     (this.element.querySelector('.panel-set') as HTMLElement).hidden = page !== 'set';
     if (page === 'set') {
       this.say('');
-      (this.element.querySelector('.panel-scroll') as HTMLElement).scrollTop = 0;
+      this.show(this.page);
     }
   }
 
@@ -256,6 +372,9 @@ export class Panel {
     if (this.asked.size === 0) this.say('');
     for (const row of this.rows) if (!this.asked.has(row.spec.id) && !this.unsent.has(row.spec.id)) row.show(now[row.spec.id]);
     for (const { spec, value } of this.still) value.textContent = valueText(spec, now[spec.id]);
+    // Nobody sets how fast an ant falls. This is what the numbers below come to.
+    const falls = (['worker', 'soldier', 'flyer'] as const).map((kind) => `${kind} ${terminalSpeed(kind, now).toFixed(1)}`);
+    this.falls.textContent = `Falling flat out, m/s: ${falls.join(', ')}. It follows from the weight, drag and air below.`;
   }
 
   private readonly giveUp = (): void => {

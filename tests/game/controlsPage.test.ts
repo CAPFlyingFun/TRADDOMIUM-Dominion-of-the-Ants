@@ -7,7 +7,7 @@ import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
 import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
 import { snapped, stepped, valueText } from '../../src/game/controls/Panel';
-import { MineBox } from '../../src/game/mine';
+import { MineBox, MY_DEFAULTS, MY_DIALS } from '../../src/game/mine';
 import type { LinkStatus } from '../../src/game/net/link';
 import { DEFAULT_SETTINGS, SETTING_SPECS, SettingsBox, type SettingId } from '../../src/game/settings';
 
@@ -448,6 +448,7 @@ describe('the information', () => {
 });
 
 describe('the menu panel', () => {
+  const tab = (page: string): HTMLElement => ui.querySelector(`[data-page="${page}"]`) as HTMLElement;
   const row = (label: string): HTMLElement =>
     [...ui.querySelectorAll<HTMLElement>('.panel-row')].find((r) => r.querySelector('label')?.textContent === label) as HTMLElement;
 
@@ -484,10 +485,11 @@ describe('the menu panel', () => {
   it('lists every setting, and only the ones in the game can be moved', () => {
     screen();
     const live = SETTING_SPECS.filter((s) => s.live);
-    expect(ui.querySelectorAll('.panel-row')).toHaveLength(live.length);
-    expect(ui.querySelectorAll('.panel-line')).toHaveLength(SETTING_SPECS.length - live.length);
+    expect(ui.querySelectorAll('.panel-live .panel-row')).toHaveLength(live.length);
+    expect(ui.querySelectorAll('.panel-mine .panel-row')).toHaveLength(MY_DIALS.length);
+    expect(ui.querySelectorAll('.panel-later .panel-line')).toHaveLength(SETTING_SPECS.length - live.length);
     expect(ui.querySelectorAll('.panel-later input, .panel-later button')).toHaveLength(0);
-    expect(row('Base sprint speed').querySelector('output')?.textContent).toBe('18 cm/s');
+    expect(row('Worker top speed').querySelector('output')?.textContent).toBe('18 cm/s');
     expect(row('Ant size').querySelector('output')?.textContent).toBe('1.0×');
   });
 
@@ -499,7 +501,7 @@ describe('the menu panel', () => {
       sent.push(v);
       box.set(id as SettingId, v);
     });
-    const slider = row('Base sprint speed').querySelector('input') as HTMLInputElement;
+    const slider = row('Worker top speed').querySelector('input') as HTMLInputElement;
     for (let v = 19; v <= 40; v++) {
       slider.value = String(v + 0.3);
       slider.dispatchEvent(new Event('input'));
@@ -511,20 +513,66 @@ describe('the menu panel', () => {
     (row('Day and night length').querySelectorAll('button')[1] as HTMLElement).click();
     vi.advanceTimersByTime(200);
     expect(box.now.dayMinutes).toBe(185);
+    // Reset is for the page that is open.
+    part('panel-reset').click();
+    vi.advanceTimersByTime(200);
+    expect(box.now.sprintSpeed).toBe(40);
+    tab('world').click();
     part('panel-reset').click();
     vi.advanceTimersByTime(200);
     expect(box.now).toEqual(DEFAULT_SETTINGS);
-    expect(row('Base sprint speed').querySelector('output')?.textContent).toBe('18 cm/s');
+    expect(row('Worker top speed').querySelector('output')?.textContent).toBe('18 cm/s');
   });
 
   it('goes back to the room’s number and says so when the room says no', () => {
     vi.useFakeTimers();
     screen(new SettingsBox(), () => {});
-    (row('Base sprint speed').querySelectorAll('button')[1] as HTMLElement).click();
-    expect(row('Base sprint speed').querySelector('output')?.textContent).toBe('19 cm/s');
+    (row('Worker top speed').querySelectorAll('button')[1] as HTMLElement).click();
+    expect(row('Worker top speed').querySelector('output')?.textContent).toBe('19 cm/s');
     vi.advanceTimersByTime(2000);
-    expect(row('Base sprint speed').querySelector('output')?.textContent).toBe('18 cm/s');
+    expect(row('Worker top speed').querySelector('output')?.textContent).toBe('18 cm/s');
     expect(part('panel-note').hidden).toBe(false);
+  });
+
+  it('has a page of her own: speed mode, blur and lock, kept on this phone and never sent to the world', () => {
+    const mine = new MineBox();
+    const sent = vi.fn();
+    const h = new Hud({ settings: new SettingsBox(), mine, changeSetting: sent, onLeave: () => {}, version: 'v' });
+    ui.append(h.element);
+    open.push(h);
+    const c = new Controls(host, mine);
+    open.push(c);
+    part('hud-menu').click();
+    part('panel-settings').click();
+    expect(part('panel-mine').hidden).toBe(false);
+    expect(part('panel-world').hidden).toBe(true);
+    const radio = (words: string): HTMLElement => [...ui.querySelectorAll<HTMLElement>('.panel-modes button')].find((b) => b.textContent === words) as HTMLElement;
+    expect(radio('Adaptive').getAttribute('aria-checked')).toBe('true');
+    radio('Normal').click();
+    expect(radio('Normal').getAttribute('aria-checked')).toBe('true');
+    const flip = (label: string): void => (ui.querySelector(`.panel-switch[aria-label="${label}"]`) as HTMLElement).click();
+    flip('Motion blur');
+    flip('Movement lock');
+    (row('Adaptive: precision speed').querySelectorAll('button')[1] as HTMLElement).click();
+    expect(row('Adaptive: precision speed').querySelector('output')?.textContent).toBe('55%');
+    expect(row('Blur starts at').querySelector('output')?.textContent).toBe('6 cm/s');
+    expect(new MineBox().now).toMatchObject({ mode: 'normal', blur: false, lock: false, precision: 55 });
+    expect(sent).not.toHaveBeenCalled();
+    // The button on the screen and the panel are the same choice.
+    part('panel-resume').click();
+    c.read();
+    expect(button('mode').textContent).toBe('Normal');
+    part('panel-reset').click();
+    expect(new MineBox().now).toEqual(MY_DEFAULTS);
+  });
+
+  it('says how fast each ant falls, and says so afresh when a number changes', () => {
+    const box = new SettingsBox();
+    screen(box);
+    const words = (): string => [...ui.querySelectorAll('.panel-say')].map((e) => e.textContent).join(' ');
+    expect(words()).toMatch(/worker 1\.6, soldier 2\.[01], flyer 2\.4/);
+    box.set('airDensity', 5);
+    expect(words()).not.toContain('worker 1.6');
   });
 
   it('keeps the test numbers behind their switch and remembers it on this phone', () => {
@@ -550,5 +598,10 @@ describe('the menu panel', () => {
     expect(stepped(size, 1, 1)).toBe(1.1);
     expect(stepped(size, 1.1, -1)).toBe(1);
     expect(valueText(size, 1.1)).toBe('1.1×');
+    const say = (id: string, v: number): string => valueText([...SETTING_SPECS, ...MY_DIALS].find((s) => s.id === id)!, v);
+    expect(say('hopUp', 0.18)).toBe('0.18 s');
+    expect(say('change', 2.25)).toBe('2.25 s');
+    expect(say('hopWorker', 1.5)).toBe('1.5× her length');
+    expect(say('soldierSpeed', 14.4)).toBe('14.4 cm/s');
   });
 });

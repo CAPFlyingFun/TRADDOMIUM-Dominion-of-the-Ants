@@ -175,7 +175,16 @@
 .panel-row input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--ember); }
 .panel-row input::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--ink); }
 .panel-set h3 { margin: 18px 0 4px; font-size: 14px; font-weight: 650; color: var(--dim); }
+.panel-mine > h3:first-child, .panel-live > h3:first-child { margin-top: 8px; }
+.panel-say { margin: 8px 0 2px; font-size: 13px; line-height: 18px; color: var(--dim); }
+.panel-tabs { flex: none; display: flex; gap: 6px; padding: 8px 14px 6px; }
+.panel-tabs button { flex: 1; border-radius: 9px; border: 1px solid var(--line); background: none; color: var(--dim); font-size: 15px; font-weight: 650; }
+.panel-tabs button[aria-selected='true'] { border-color: var(--ember); color: var(--ink); background: rgba(226, 112, 42, 0.18); }
+.panel-modes { display: flex; gap: 6px; margin: 4px 0 6px; }
+.panel-modes button { flex: 1; border-radius: 9px; border: 1px solid var(--line); background: rgba(241, 230, 208, 0.06); color: var(--ink); font-size: 15px; font-weight: 650; }
+.panel-modes button[aria-checked='true'] { background: var(--ember); border-color: var(--ember); color: #1b0f06; }
 .panel-line { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; color: var(--dim); }
+.panel-line.panel-choice { align-items: center; padding: 4px 0; font-size: 15px; color: var(--ink); border-bottom: 1px solid rgba(241, 230, 208, 0.1); }
 
 @media (prefers-reduced-motion: reduce) {
   .hud-breath, .panel-switch i, .panel-switch i::after { transition: none; }

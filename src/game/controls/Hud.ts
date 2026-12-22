@@ -8,6 +8,7 @@
 import './controls.css';
 import type { AntBody } from '../ants/body';
 import { ANT_KINDS } from '../ants/kinds';
+import { MineBox } from '../mine';
 import type { LinkState, LinkStatus } from '../net/link';
 import type { SettingsBox } from '../settings';
 import { cockpit } from './cockpit';
@@ -26,6 +27,8 @@ export interface HudFrame {
 
 export interface HudOptions {
   readonly settings: SettingsBox;
+  /** What this player set for herself. */
+  readonly mine?: MineBox;
   /** Send a change to the world. In a room, only its creator's changes stick. */
   readonly changeSetting: (id: string, value: number) => void;
   readonly onLeave: () => void;
@@ -125,7 +128,7 @@ export class Hud {
     this.test = new Line(find('test'));
     this.tired = new Line(find('tired'));
     this.panel = new Panel({
-      settings: options.settings, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
+      settings: options.settings, mine: options.mine ?? new MineBox(), changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);

@@ -26,7 +26,9 @@ let geared: { from: WorldSettings; gear: number; settings: WorldSettings } | nul
 function inGear(settings: WorldSettings, gear: number): WorldSettings {
   if (gear === 1) return settings;
   if (geared === null || geared.from !== settings || geared.gear !== gear) {
-    geared = { from: settings, gear, settings: { ...settings, sprintSpeed: settings.sprintSpeed * gear, flightSpeed: settings.flightSpeed * gear } };
+    geared = { from: settings, gear, settings: {
+      ...settings, sprintSpeed: settings.sprintSpeed * gear, soldierSpeed: settings.soldierSpeed * gear, flyerSpeed: settings.flyerSpeed * gear, flightSpeed: settings.flightSpeed * gear,
+    } };
   }
   return geared.settings;
 }

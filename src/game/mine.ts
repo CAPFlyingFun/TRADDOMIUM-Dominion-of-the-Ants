@@ -109,7 +109,9 @@ export class MineBox {
   change(next: Partial<MySettings>): void {
     this.value = readMine(next, this.value);
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.value));
+      // Only what she changed: a default that is improved later still reaches everyone who left it alone.
+      const changed = Object.entries(this.value).filter(([id, v]) => v !== MY_DEFAULTS[id as keyof MySettings]);
+      localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(changed)));
     } catch {
       // It works until the game is closed.
     }

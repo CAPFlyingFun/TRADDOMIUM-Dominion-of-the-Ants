@@ -23,7 +23,8 @@ export interface AntKind {
   readonly model: string;
   /** Adult body, jaws to tail, millimetres. */
   readonly lengthMm: number;
-  readonly speed: number;
+  /** The setting that is her top speed on foot. */
+  readonly run: 'sprintSpeed' | 'soldierSpeed' | 'flyerSpeed';
   readonly health: number;
   readonly bite: number;
   readonly stamina: number;
@@ -36,15 +37,15 @@ export interface AntKind {
 export const ANT_KINDS: Readonly<Record<AntKindId, AntKind>> = Object.freeze({
   worker: Object.freeze({
     id: 'worker', name: 'Worker', blurb: 'Fast and tireless. Gathers, heals and builds.',
-    model: 'models/worker.glb', lengthMm: 4.5, speed: 1, health: 1, bite: 1, stamina: 1, carry: 1, flies: false, hop: 'hopWorker',
+    model: 'models/worker.glb', lengthMm: 4.5, run: 'sprintSpeed', health: 1, bite: 1, stamina: 1, carry: 1, flies: false, hop: 'hopWorker',
   }),
   soldier: Object.freeze({
     id: 'soldier', name: 'Soldier', blurb: 'Big jaws, thick armor. Blocks, stuns and guards.',
-    model: 'models/major.glb', lengthMm: 6, speed: 0.8, health: 2, bite: 1.6, stamina: 0.7, carry: 1.5, flies: false, hop: 'hopSoldier',
+    model: 'models/major.glb', lengthMm: 6, run: 'soldierSpeed', health: 2, bite: 1.6, stamina: 0.7, carry: 1.5, flies: false, hop: 'hopSoldier',
   }),
   flyer: Object.freeze({
     id: 'flyer', name: 'Flyer', blurb: 'A young winged queen. Scouts, dives and gets away.',
-    model: 'models/queen-winged.glb', lengthMm: 8, speed: 0.7, health: 1, bite: 0.7, stamina: 1, carry: 0.3, flies: true, hop: null,
+    model: 'models/queen-winged.glb', lengthMm: 8, run: 'flyerSpeed', health: 1, bite: 0.7, stamina: 1, carry: 0.3, flies: true, hop: null,
   }),
 });
 
@@ -67,7 +68,7 @@ export function hopHeightOf(kind: AntKindId, settings: WorldSettings): number {
 
 /** Top speed on foot, cm/s. */
 export function sprintSpeedOf(kind: AntKindId, settings: WorldSettings): number {
-  return settings.sprintSpeed * ANT_KINDS[kind].speed;
+  return settings[ANT_KINDS[kind].run];
 }
 
 /**

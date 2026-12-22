@@ -17,8 +17,10 @@
  */
 
 export interface WorldSettings {
-  /** The worker's top speed on foot, cm/s. Other ants are a multiple of it (`ants/kinds.ts`). */
+  /** Top speed on foot, cm/s: the worker's, the soldier's and the flyer's. */
   readonly sprintSpeed: number;
+  readonly soldierSpeed: number;
+  readonly flyerSpeed: number;
   /** The flyer's top speed in the air, cm/s. A real winged fire ant cruises near 70. */
   readonly flightSpeed: number;
   /** How high each ant's hop goes, in her own body lengths above what she hops from. Fire ants aren't jumpers: 2 at the very most. */
@@ -60,8 +62,12 @@ export interface WorldSettings {
 
 export type SettingId = keyof WorldSettings;
 
+/** Where a setting is listed. */
+export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world';
+
 export interface SettingSpec {
   readonly id: SettingId;
+  readonly group: SettingGroup;
   readonly label: string;
   readonly unit: string;
   readonly value: number;
@@ -73,35 +79,37 @@ export interface SettingSpec {
 }
 
 const spec = (
-  id: SettingId, label: string, unit: string, value: number, min: number, max: number, step: number, live: boolean,
-): SettingSpec => Object.freeze({ id, label, unit, value, min, max, step, live });
+  group: SettingGroup, id: SettingId, label: string, unit: string, value: number, min: number, max: number, step: number, live: boolean,
+): SettingSpec => Object.freeze({ group, id, label, unit, value, min, max, step, live });
 
 export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
-  spec('sprintSpeed', 'Base sprint speed', 'cm/s', 18, 1, 100, 1, true),
-  spec('flightSpeed', 'Flying speed', 'cm/s', 70, 5, 300, 5, true),
-  spec('hopWorker', 'Worker hop height', '× her length', 1.5, 0.5, 2, 0.1, true),
-  spec('hopSoldier', 'Soldier hop height', '× her length', 1.5, 0.5, 2, 0.1, true),
-  spec('hopUp', 'Hop: time going up', 's', 0.18, 0.05, 0.5, 0.01, true),
-  spec('hopDown', 'Hop: time coming down', 's', 0.35, 0.1, 1.2, 0.01, true),
-  spec('hopReach', 'Hop: farthest it carries her', '× her length', 12, 4, 40, 1, true),
-  spec('massWorker', 'Worker weight', 'mg', 1.8, 0.5, 6, 0.1, true),
-  spec('massSoldier', 'Soldier weight', 'mg', 4.4, 1, 12, 0.1, true),
-  spec('massFlyer', 'Flyer weight', 'mg', 14, 4, 30, 0.5, true),
-  spec('dragWorker', 'Worker air drag', '×', 1, 0.3, 4, 0.1, true),
-  spec('dragSoldier', 'Soldier air drag', '×', 1, 0.3, 4, 0.1, true),
-  spec('dragFlyer', 'Flyer air drag, wings folded', '×', 1, 0.3, 4, 0.1, true),
-  spec('airDensity', 'Air thickness', 'kg/m³', 1.2, 0.4, 5, 0.1, true),
-  spec('antSize', 'Ant size', '×', 1, 0.5, 4, 0.1, true),
-  spec('territoryPopulation', 'World ants per busy territory', 'ants', 60, 0, 300, 5, false),
-  spec('territoryMaxAnts', 'Most ants in one territory', 'ants', 120, 1, 600, 10, false),
-  spec('worldMaxAnts', 'Most ants awake in the world', 'ants', 400, 1, 2000, 50, false),
-  spec('maxPlayers', 'Players per world', 'players', 16, 1, 64, 1, true),
-  spec('maxGroup', 'Group size', 'players', 10, 1, 32, 1, false),
-  spec('helpersPerPlayer', 'Helpers per player', 'ants', 6, 0, 50, 1, false),
-  spec('dayMinutes', 'Day and night length', 'min', 180, 2, 1440, 5, true),
-  spec('questGrowth', 'Growth from quests', '×', 3, 0, 20, 0.5, false),
-  spec('respawnProtectionMinutes', 'Protection after respawning', 'min', 10, 0, 60, 1, false),
-  spec('waystonesPerSquare', 'Wandering waystones per square', '', 3, 0, 20, 1, false),
+  spec('speed', 'sprintSpeed', 'Worker top speed', 'cm/s', 18, 1, 100, 1, true),
+  spec('speed', 'soldierSpeed', 'Soldier top speed', 'cm/s', 14.4, 1, 100, 0.2, true),
+  spec('speed', 'flyerSpeed', 'Flyer top speed on foot', 'cm/s', 12.6, 1, 100, 0.2, true),
+  spec('speed', 'flightSpeed', 'Flying speed', 'cm/s', 70, 5, 300, 5, true),
+  spec('hop', 'hopWorker', 'Worker hop height', '× her length', 1.5, 0.5, 2, 0.1, true),
+  spec('hop', 'hopSoldier', 'Soldier hop height', '× her length', 1.5, 0.5, 2, 0.1, true),
+  spec('hop', 'hopUp', 'Hop: time going up', 's', 0.18, 0.05, 0.5, 0.01, true),
+  spec('hop', 'hopDown', 'Hop: time coming down', 's', 0.35, 0.1, 1.2, 0.01, true),
+  spec('hop', 'hopReach', 'Hop: farthest it carries her', '× her length', 12, 4, 40, 1, true),
+  spec('fall', 'massWorker', 'Worker weight', 'mg', 1.8, 0.5, 6, 0.1, true),
+  spec('fall', 'massSoldier', 'Soldier weight', 'mg', 4.4, 1, 12, 0.1, true),
+  spec('fall', 'massFlyer', 'Flyer weight', 'mg', 14, 4, 30, 0.5, true),
+  spec('fall', 'dragWorker', 'Worker air drag', '×', 1, 0.3, 4, 0.1, true),
+  spec('fall', 'dragSoldier', 'Soldier air drag', '×', 1, 0.3, 4, 0.1, true),
+  spec('fall', 'dragFlyer', 'Flyer air drag, wings folded', '×', 1, 0.3, 4, 0.1, true),
+  spec('fall', 'airDensity', 'Air thickness', 'kg/m³', 1.2, 0.4, 5, 0.1, true),
+  spec('world', 'antSize', 'Ant size', '×', 1, 0.5, 4, 0.1, true),
+  spec('world', 'territoryPopulation', 'World ants per busy territory', 'ants', 60, 0, 300, 5, false),
+  spec('world', 'territoryMaxAnts', 'Most ants in one territory', 'ants', 120, 1, 600, 10, false),
+  spec('world', 'worldMaxAnts', 'Most ants awake in the world', 'ants', 400, 1, 2000, 50, false),
+  spec('world', 'maxPlayers', 'Players per world', 'players', 16, 1, 64, 1, true),
+  spec('world', 'maxGroup', 'Group size', 'players', 10, 1, 32, 1, false),
+  spec('world', 'helpersPerPlayer', 'Helpers per player', 'ants', 6, 0, 50, 1, false),
+  spec('world', 'dayMinutes', 'Day and night length', 'min', 180, 2, 1440, 5, true),
+  spec('world', 'questGrowth', 'Growth from quests', '×', 3, 0, 20, 0.5, false),
+  spec('world', 'respawnProtectionMinutes', 'Protection after respawning', 'min', 10, 0, 60, 1, false),
+  spec('world', 'waystonesPerSquare', 'Wandering waystones per square', '', 3, 0, 20, 1, false),
 ]);
 
 export const DEFAULT_SETTINGS: WorldSettings = Object.freeze(
@@ -121,6 +129,11 @@ export function readSettings(raw: unknown, base: WorldSettings = DEFAULT_SETTING
     out[s.id] = typeof v === 'number' && Number.isFinite(v) ? Math.min(s.max, Math.max(s.min, v)) : base[s.id];
   }
   return Object.freeze(out as unknown as WorldSettings);
+}
+
+/** Only what differs from the defaults, for writing down: a default that is improved later still reaches everyone who left it alone. */
+export function changedSettings(now: WorldSettings): Partial<WorldSettings> {
+  return Object.fromEntries(SETTING_SPECS.filter((s) => now[s.id] !== s.value).map((s) => [s.id, now[s.id]]));
 }
 
 /** Settings that can change while everyone keeps a reference to the same box. */

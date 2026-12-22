@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, readSettings, SettingsBox, SETTING_SPECS } from '../../src/game/settings';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ANT_KIND_IDS, sprintSpeedOf } from '../../src/game/ants/kinds';
+import { keepWorldSettings, loadWorldSettings } from '../../src/game/app/savedWorld';
+import { changedSettings, DEFAULT_SETTINGS, readSettings, SettingsBox, SETTING_SPECS } from '../../src/game/settings';
 
 describe('settings', () => {
   it('starts from the numbers Joshua agreed to', () => {
@@ -29,5 +31,40 @@ describe('settings', () => {
     box.set('sprintSpeed', 30);
     expect(heard).toEqual([25]);
     expect(box.now.sprintSpeed).toBe(30);
+  });
+});
+
+describe('each ant’s top speed', () => {
+  it('is what it was, and can be set on its own', () => {
+    expect(ANT_KIND_IDS.map((k) => sprintSpeedOf(k, DEFAULT_SETTINGS))).toEqual([18, 14.4, 12.6]);
+    const s = readSettings({ soldierSpeed: 20 });
+    expect(ANT_KIND_IDS.map((k) => sprintSpeedOf(k, s))).toEqual([18, 20, 12.6]);
+  });
+});
+
+describe('the solo world', () => {
+  const kept = new Map<string, string>();
+  beforeEach(() => {
+    kept.clear();
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) },
+    });
+  });
+
+  it('comes back with the numbers she left it with', () => {
+    expect(loadWorldSettings()).toEqual(DEFAULT_SETTINGS);
+    const mine = readSettings({ hopWorker: 1.9, airDensity: 2, sprintSpeed: 25 });
+    keepWorldSettings(mine);
+    expect(loadWorldSettings()).toEqual(mine);
+    keepWorldSettings(DEFAULT_SETTINGS);
+    expect(loadWorldSettings()).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('writes down only what was changed, and survives rubbish', () => {
+    expect(changedSettings(readSettings({ hopUp: 0.3 }))).toEqual({ hopUp: 0.3 });
+    kept.set('dominion.world', '{oops');
+    expect(loadWorldSettings()).toEqual(DEFAULT_SETTINGS);
+    kept.set('dominion.world', '{"sprintSpeed":9999}');
+    expect(loadWorldSettings().sprintSpeed).toBe(100);
   });
 });

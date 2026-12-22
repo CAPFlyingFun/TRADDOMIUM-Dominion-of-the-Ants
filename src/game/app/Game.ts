@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { onlineReady, openLocalWorld, openRoom, type Identity, type WorldLink } from '../net/link';
 import { DEFAULT_SETTINGS } from '../settings';
 import { World } from '../scene/World';
+import { keepWorldSettings, loadWorldSettings } from './savedWorld';
 import { Loading } from '../ui/Loading';
 import { Menu, type Choice } from '../ui/Menu';
 
@@ -86,7 +87,8 @@ export class Game {
     try {
       this.link = choice.mode === 'room'
         ? openRoom({ identity, settings: DEFAULT_SETTINGS, room: choice.room })
-        : openLocalWorld({ identity, settings: DEFAULT_SETTINGS });
+        : openLocalWorld({ identity, settings: loadWorldSettings() });
+      if (choice.mode === 'solo') this.link.settings.onChange(keepWorldSettings);
       this.world = await World.open({
         gl: this.gl, host: this.host, ui: this.ui, identity, link: this.link, quality: choice.quality, version: this.version,
         onLeave: () => this.leave(), onProgress: (f, w) => loading.show(f, w),

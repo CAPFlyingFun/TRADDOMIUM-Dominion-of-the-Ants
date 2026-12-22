@@ -120,6 +120,7 @@ export class World {
     this.camera = new AntCamera(this.passes.near);
     this.hud = new Hud({
       settings: link.settings,
+      mine: this.mine,
       changeSetting: (id, value) => link.requestSettings({ [id as SettingId]: value }),
       onLeave: options.onLeave,
       version: options.version,
