@@ -21,8 +21,6 @@ export interface WorldSettings {
   readonly sprintSpeed: number;
   /** The flyer's top speed in the air, cm/s. A real winged fire ant cruises near 70. */
   readonly flightSpeed: number;
-  /** The slower way of playing: this share of every speed. Each player turns it on and off for herself. */
-  readonly slowShare: number;
   /** 1 is life size. A dial for feel, not a plan to leave true scale. */
   readonly antSize: number;
   /** World ants a busy territory is filled up to. Players there take places first. */
@@ -64,7 +62,6 @@ const spec = (
 export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('sprintSpeed', 'Base sprint speed', 'cm/s', 18, 1, 100, 1, true),
   spec('flightSpeed', 'Flying speed', 'cm/s', 70, 5, 300, 5, true),
-  spec('slowShare', 'Slow mode speed', '×', 0.5, 0.2, 0.9, 0.05, true),
   spec('antSize', 'Ant size', '×', 1, 0.5, 4, 0.1, true),
   spec('territoryPopulation', 'World ants per busy territory', 'ants', 60, 0, 300, 5, false),
   spec('territoryMaxAnts', 'Most ants in one territory', 'ants', 120, 1, 600, 10, false),

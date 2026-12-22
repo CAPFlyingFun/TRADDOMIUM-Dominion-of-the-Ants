@@ -161,6 +161,22 @@ describe('the buttons', () => {
     expect(c.read().switchView).toBe(false);
   });
 
+  it('go round Adaptive, Slow and Normal, and keep the choice', () => {
+    const c = thumbs();
+    c.read();
+    expect(button('mode').textContent).toBe('Adaptive');
+    touch(button('mode'), 'pointerdown', 1, 560, 30);
+    touch(window, 'pointerup', 1, 560, 30);
+    expect(button('mode').textContent).toBe('Slow');
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' }));
+    c.read();
+    expect(button('mode').textContent).toBe('Normal');
+    c.dispose();
+    const again = thumbs();
+    again.read();
+    expect(button('mode').textContent).toBe('Normal');
+  });
+
   it('hop with Space, unless she has wings', () => {
     const c = thumbs();
     const space = (): void => void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }));

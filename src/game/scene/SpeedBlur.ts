@@ -1,5 +1,6 @@
 /**
- * THE GROUND RUSHING PAST, for slow mode: half the speed should still feel quick.
+ * THE GROUND RUSHING PAST. It goes by how fast she really moves, whatever speed
+ * mode she is in: nothing below one speed, all of it from another (`mine.ts`).
  *
  * Real motion blur, worked out rather than guessed. The picture is copied, and
  * every spot is smeared along the way that spot of GROUND moved past the camera:
@@ -14,6 +15,7 @@
  * costs nothing.
  */
 import * as THREE from 'three';
+import type { MySettings } from '../mine';
 import type { Vec3 } from '../vec';
 
 /** How long the "shutter" stays open, s. Longer smears more. */
@@ -22,11 +24,20 @@ const SHUTTER = 1 / 85;
 const LONGEST = 0.05;
 /** Added toward the edges, as if something were this many camera heights away there. */
 const EDGE_FAR = 5;
-/** Speed at which it is all there, as a share of the most she could do in this gear, and how quickly it comes and goes, s. */
-const FULL_AT = 0.55;
+/** The share of her top speed it was drawn for. Faster than this the shutter closes to match, so nothing smears farther. */
+const MADE_FOR = 0.5;
+/** How quickly it comes and goes, s. */
 const COMES = 0.12;
 const GOES = 0.2;
 const TAPS = 9;
+
+/** How strong it is at this speed, cm/s, 0..1: eased in between the two speeds the player set. Pure. */
+export function blurAt(speed: number, mine: MySettings): number {
+  if (!mine.blur) return 0;
+  const from = mine.blurFrom, full = Math.max(from + 0.5, mine.blurFull);
+  const t = Math.min(1, Math.max(0, (speed - from) / (full - from)));
+  return (t * t * (3 - 2 * t) * mine.blurStrength) / 100;
+}
 
 const VERTEX = /* glsl */ `
 varying vec2 vAt;
@@ -127,9 +138,10 @@ export class SpeedBlur {
     this.still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  /** Once a frame, before `draw`. `share`: her speed over the most she could do, 0 when slow mode is off. */
-  update(share: number, dt: number): void {
-    const to = this.still ? 0 : Math.min(1, Math.max(0, share / FULL_AT));
+  /** Once a frame, before `draw`: her real speed and the most she could do at all, cm/s, and what the player set. */
+  update(speed: number, top: number, mine: MySettings, dt: number): void {
+    const to = this.still ? 0 : blurAt(speed, mine);
+    this.material.uniforms.uShutter.value = SHUTTER * Math.min(1, (MADE_FOR * top) / Math.max(speed, 1e-3));
     this.strength += (to - this.strength) * (1 - Math.exp(-dt / (to > this.strength ? COMES : GOES)));
     if (to === 0 && this.strength < 0.01) this.strength = 0;
   }

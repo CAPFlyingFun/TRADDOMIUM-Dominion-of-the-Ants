@@ -47,7 +47,7 @@ Each ant has a real form and a light one for when she is small on screen (`ants/
 
 Plants grow out of the survey; fallen leaves and twigs are set down on the bumps (`engine/world/objects/seat.ts`). The renderer and the climbing both ask it, so what is drawn is what is climbed. At ant size a gap of a few millimetres is a plant floating overhead: anything new must start a little under the ground.
 
-Slow mode (`gear` in `AntIntent`) turns every speed down for one player. Its blur is `scene/SpeedBlur.ts`, drawn over the finished picture only while it shows.
+What a player sets for herself is `mine.ts`, kept on her phone and never sent. `controls/gearbox.ts` turns it into a share of her top speeds (`gear` in `AntIntent`, never above 1) for Adaptive, Slow and Normal. The blur is `scene/SpeedBlur.ts`: it goes by her real speed in every mode, and is drawn over the finished picture only while it shows.
 
 ## Online
 Every world has a host (`net/Host.ts`), and the host keeps the territories (`world/territories.ts`). Playing solo, the host runs inside the phone and is spoken to through a loopback, so solo and online are the same code. Phones say where they are; the host checks how far that is against the room's own settings and refuses what is impossible. Room settings go to every phone that joins. The host doesn't know the ground, so it trusts a phone about what is underfoot; it checks speed, time in the air and the edges of the island.

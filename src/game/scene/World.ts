@@ -16,10 +16,12 @@ import { ANT_KINDS, bodyLength, sprintSpeedOf, topSpeedOf } from '../ants/kinds'
 import { stepAnt } from '../ants/motion';
 import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
+import { Gearbox } from '../controls/gearbox';
 import { Hud } from '../controls/Hud';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
 import { CombinedSurface } from '../ground/surface';
+import { MineBox } from '../mine';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
 import type { SettingId } from '../settings';
 import { copy, set, v3 } from '../vec';
@@ -42,6 +44,8 @@ export interface WorldOptions {
 }
 
 const SKYWARD = v3(0, 1, 0);
+/** Slower than this, cm/s, she isn't getting anywhere, however hard the stick is pushed. */
+const CREEP = 0.5;
 
 interface Other {
   readonly view: AntView;
@@ -61,6 +65,9 @@ export class World {
   private readonly surface: CombinedSurface;
   private readonly offCorrection: () => void;
   private readonly blur: SpeedBlur;
+  /** What this player set for herself. */
+  private readonly mine = new MineBox();
+  private readonly gears = new Gearbox();
   /** How she really moved over the last few frames, cm/s, world axes. */
   private readonly going = v3();
   private fps = 60;
@@ -104,7 +111,7 @@ export class World {
     this.me = new AntView(identity.kind);
     this.scene.add(this.me.group);
 
-    this.controls = new Controls(options.host);
+    this.controls = new Controls(options.host, this.mine);
     this.camera = new AntCamera(this.passes.near);
     this.hud = new Hud({
       settings: link.settings,
@@ -131,7 +138,8 @@ export class World {
     const body = this.body;
 
     const input = this.controls.read();
-    const gear = input.slow ? settings.slowShare : 1;
+    const pushing = input.moveX !== 0 || input.moveY !== 0;
+    const gear = this.gears.update(this.mine.now, pushing && input.sprint && !body.spent && body.speed > CREEP, dt);
     const { look, right } = this.camera.aim(input);
     const { wx, wz } = body.at, { height } = body;
     stepAnt(body, {
@@ -143,7 +151,7 @@ export class World {
       const { going } = this;
       set(going, going.x + ((body.at.wx - wx) / dt - going.x) * k, going.y + ((body.height - height) / dt - going.y) * k, going.z + ((body.at.wz - wz) / dt - going.z) * k);
       const most = body.mode === 'air' && ANT_KINDS[body.kind].flies ? settings.flightSpeed : sprintSpeedOf(body.kind, settings);
-      this.blur.update(input.slow ? body.speed / (most * gear) : 0, dt);
+      this.blur.update(body.speed, most, this.mine.now, dt);
     }
     const pose = poseOf(body);
     link.update(pose, body.growth);

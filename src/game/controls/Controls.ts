@@ -10,6 +10,7 @@
  * it slides off the glass, a call comes in, the app goes behind another. Each
  * of those lets go of everything.
  */
+import { MineBox, MODE_NAMES } from '../mine';
 import { cockpit, clearCockpit } from './cockpit';
 import { pushOf, RUN_FROM, RUN_PACE, SprintLatch, STICK_REACH, Thumbs, type Move } from './thumbs';
 
@@ -29,14 +30,10 @@ export interface ControlFrame {
   readonly lift: number;
   /** Pressed since the last frame. */
   readonly jump: boolean;
-  /** The slower way of playing is on. */
-  readonly slow: boolean;
   readonly switchView: boolean;
 }
 
-type ButtonId = 'sprint' | 'rise' | 'sink' | 'land' | 'jump' | 'slow' | 'view';
-
-const SLOW_KEY = 'dominion.slow';
+type ButtonId = 'sprint' | 'rise' | 'sink' | 'land' | 'jump' | 'mode' | 'view';
 
 const CHEVRON_UP = '<svg viewBox="0 0 20 10" aria-hidden="true"><path d="M3 8 10 2l7 6"/></svg>';
 const CHEVRON_DOWN = '<svg viewBox="0 0 20 10" aria-hidden="true"><path d="m3 2 7 6 7-6"/></svg>';
@@ -52,7 +49,6 @@ export class Controls {
   private fly = false;
   private jump = false;
   private view = false;
-  private slow = readSlow();
   /** The panel was open last frame, and everything has been let go of. */
   private still = false;
 
@@ -61,16 +57,16 @@ export class Controls {
   private readonly nub = document.createElement('div');
   private readonly buttons = new Map<ButtonId, HTMLButtonElement>();
   /** What the buttons last showed, so the page is touched only on a change. */
-  private shown = -1;
+  private shown = '';
   /** The pointer that landed last. */
   private newest = -1;
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
-    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, sprint: false, pace: RUN_PACE, fly: false, lift: 0, jump: false, slow: false, switchView: false,
+    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, sprint: false, pace: RUN_PACE, fly: false, lift: 0, jump: false, switchView: false,
   };
 
-  constructor(private readonly surface: HTMLElement) {
+  constructor(private readonly surface: HTMLElement, private readonly mine = new MineBox()) {
     clearCockpit();
     this.build();
     this.listen();
@@ -104,7 +100,6 @@ export class Controls {
     f.moveY = y;
     f.fly = this.fly;
     f.jump = this.jump;
-    f.slow = this.slow;
     f.switchView = this.view;
     f.lift = Math.min(1, Math.max(-1, this.held('KeyE') - this.held('KeyQ')
       + (cockpit.airborne && this.thumbs.held('rise') ? 1 : 0) - (this.thumbs.held('sink') ? 1 : 0)));
@@ -163,7 +158,7 @@ export class Controls {
     add('sink', `<span>Down</span>${CHEVRON_DOWN}`, 'Down', pad);
     add('jump', '<span>Jump</span>', 'Jump', pad);
     add('sprint', '<span>Sprint</span>', 'Sprint', pad);
-    add('slow', '<span>Slow</span>', 'Slow mode', this.layer);
+    add('mode', '<span></span>', 'Speed', this.layer);
     add('view', '<span>View</span>', 'Look through her eyes', this.layer);
     this.surface.append(this.layer);
   }
@@ -171,7 +166,8 @@ export class Controls {
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
     const { flies, airborne, spent, firstPerson, panelOpen } = cockpit;
-    const now = +flies + +airborne * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +this.sprint.on * 32 + +this.slow * 64;
+    const { mode } = this.mine.now;
+    const now = `${mode} ${+flies + +airborne * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +this.sprint.on * 32}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
@@ -187,8 +183,8 @@ export class Controls {
     b('sink').hidden = b('land').hidden = !(flies && airborne);
     b('jump').hidden = flies;
     b('jump').classList.toggle('is-resting', spent);
-    b('slow').classList.toggle('is-on', this.slow);
-    b('slow').setAttribute('aria-pressed', String(this.slow));
+    (b('mode').querySelector('span') as HTMLElement).textContent = MODE_NAMES[mode];
+    b('mode').setAttribute('aria-label', `Speed: ${MODE_NAMES[mode]}`);
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
   }
@@ -279,7 +275,7 @@ export class Controls {
         if (cockpit.flies) this.fly = true;
         else this.jump = true;
       }
-      if (e.code === 'KeyC') this.turnSlow();
+      if (e.code === 'KeyC') this.mine.nextMode();
       if (e.code === 'KeyV') this.view = true;
     }, false);
     this.on<KeyboardEvent>(window, 'keyup', (e) => {
@@ -292,18 +288,9 @@ export class Controls {
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.airborne)) this.fly = true;
     if (id === 'jump') this.jump = true;
-    if (id === 'slow') this.turnSlow();
+    if (id === 'mode') this.mine.nextMode();
     if (id === 'view') this.view = true;
     this.show();
-  }
-
-  private turnSlow(): void {
-    this.slow = !this.slow;
-    try {
-      localStorage.setItem(SLOW_KEY, this.slow ? '1' : '0');
-    } catch {
-      // Storage can be off or full. The button works until the game is closed.
-    }
   }
 
   /** Let go of every finger, or of every one but `keep`. */
@@ -311,13 +298,5 @@ export class Controls {
     this.thumbs.liftAll(keep);
     for (const [id, b] of this.buttons) if (!this.thumbs.held(id)) b.classList.remove('is-down');
     this.drawStick();
-  }
-}
-
-function readSlow(): boolean {
-  try {
-    return localStorage.getItem(SLOW_KEY) === '1';
-  } catch {
-    return false;
   }
 }
