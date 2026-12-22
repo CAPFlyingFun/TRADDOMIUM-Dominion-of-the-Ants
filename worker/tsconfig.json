@@ -1,0 +1,20 @@
+{
+  // The server has neither a page nor node, so it is checked on its own, with
+  // Cloudflare's types: npm run relay:typecheck. The host code it shares with the
+  // game is checked again here, which is what keeps that code free of both.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "types": ["@cloudflare/workers-types"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}

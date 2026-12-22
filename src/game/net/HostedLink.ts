@@ -1,0 +1,442 @@
+/**
+ * THE PHONE'S SIDE of a hosted world: says hello, reports where its ant is,
+ * draws everyone else, and gets itself back in when the connection drops.
+ *
+ * Solo and online both use it. What differs is the wire it is given.
+ *
+ * Has no timer and no socket of its own: `beat` must be called now and then even
+ * when no frames are drawn (while the island loads, or in a hidden tab), and
+ * `update` calls it every frame.
+ */
+import { backoffDelay } from '../../engine/net/WebSocketTransport';
+import type { Transport } from '../../engine/net/Transport';
+import { world, type WorldPoint } from '../../engine/world/coords';
+import type { AntPose } from '../ants/body';
+import { SettingsBox, type WorldSettings } from '../settings';
+import { startSpot } from '../world/start';
+import { ClockLine } from './ClockLine';
+import type { Identity, LinkState, LinkStatus, RemoteAnt, WorldLink } from './link';
+import { Others } from './Others';
+import { OUT_OF_SIGHT, copyWirePose, fromWire, newWirePose, readPose, sameWirePose, toWire, type WirePose } from './pose';
+import {
+  CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, PING_MS, PROTOCOL, VIEW, readHostMessage, readView, viewOf,
+  writeClaim, writePing, type HostMessage, type PhoneMessage, type RoomState, type SorryReason, type Welcome,
+} from './protocol';
+
+/** One try at connecting may take this long. */
+const TRY_MS = 8000;
+/** The host answers every ping, so this much silence means the connection is dead, whatever the socket says. */
+const DEAD_MS = 7000;
+/** After the phone wakes up, the connection gets this long to prove it still works. */
+const PROVE_MS = 2500;
+/** Asleep longer than this and the host has given up on us, or is about to. */
+const LONG_SLEEP_MS = 15_000;
+/** The first way in: how long to keep trying before telling the player. */
+const GIVE_UP_MS = 15_000;
+const HELLO_AGAIN_MS = 2000;
+/** Where she stopped is said again this often after she stops, in case the last word was lost. */
+const ECHOES = 2;
+const ECHO_MS = 500;
+
+const NO_ANSWER = 'Couldn’t reach the game’s server. Check your connection and try again.';
+
+export interface HostedLinkOptions {
+  readonly identity: Identity;
+  /** What the room gets if this phone turns out to be creating it. */
+  readonly settings: WorldSettings;
+  readonly solo: boolean;
+  /** A new, unopened wire to the host for every try. */
+  readonly dial: () => Transport;
+  /** Milliseconds, steady, from anywhere. */
+  readonly now: () => number;
+  /** 0 ≤ r < 1. Spreads out retries, so phones a server dropped together don't all come back at once. */
+  readonly random: () => number;
+  /** Playing solo, the host lives in this phone and runs when a frame does. */
+  readonly runHost?: (nowMs: number) => void;
+  /** Called once when the link is finished with, for whatever reason. */
+  readonly onOver?: () => void;
+}
+
+type Phase = 'opening' | 'greeting' | 'in' | 'waiting' | 'over';
+
+export class HostedLink implements WorldLink {
+  readonly settings: SettingsBox;
+  readonly ready: Promise<void>;
+  private phase: Phase = 'waiting';
+  private wire: Transport | null = null;
+  private readonly bornAt: number;
+  private phaseAt = 0;
+  private retryAt = 0;
+  private tries = 0;
+  /** We have been let in at least once. */
+  private entered = false;
+  private ending: LinkState = 'left';
+  private words = '';
+  private letIn: () => void = () => {};
+  private turnAway: (reason: Error) => void = () => {};
+
+  private begin: WorldPoint = startSpot(0);
+  private me = '';
+  private room: RoomState | null = null;
+  private readonly seats = new Map<number, string>();
+  private readonly crowd = new Others();
+  private readonly corrections = new Set<(pose: AntPose) => void>();
+  private refused = 0;
+  private askedWhoAt = -Infinity;
+
+  /** What was last reported, and when the next report is due. */
+  private readonly told = newWirePose();
+  private hasTold = false;
+  private echoes = 0;
+  private readonly mine = newWirePose();
+  private dueAt = 0;
+  private correction = 0;
+
+  private beatAt: number;
+  private heardAt = 0;
+  private pingedAt = -Infinity;
+  /** When we last asked for a sign of life. */
+  private askedAt = -Infinity;
+  private readonly hostClock = new ClockLine();
+  private roundTrip: number | null = null;
+  /** The world's age minus our clock: as used, and as last measured. */
+  private age = 0;
+  private ageWanted = 0;
+  private ageAt = 0;
+  private bestTrip = Infinity;
+  private readonly scratch: WirePose = newWirePose();
+
+  constructor(private readonly options: HostedLinkOptions) {
+    this.settings = new SettingsBox(options.settings);
+    this.ready = new Promise((resolve, reject) => {
+      this.letIn = resolve;
+      this.turnAway = reject;
+    });
+    // Somebody may be watching `status` instead. That's no reason to crash.
+    this.ready.catch(() => {});
+    this.bornAt = options.now();
+    this.beatAt = this.bornAt;
+    this.dial(this.bornAt);
+  }
+
+  get spawn(): WorldPoint {
+    return this.begin;
+  }
+
+  get status(): LinkStatus {
+    let state: LinkState;
+    if (this.phase === 'over') state = this.ending;
+    else if (this.options.solo) state = 'solo';
+    else if (this.phase === 'in') state = 'online';
+    else state = this.entered ? 'reconnecting' : 'connecting';
+    return {
+      state, players: this.room?.people.length ?? 1, roundTripMs: this.options.solo ? null : this.roundTrip, refused: this.refused,
+      words: this.words, mayChangeSettings: this.me !== '' && this.room?.creator === this.me,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // What the game calls
+  // ---------------------------------------------------------------------------
+
+  worldMs(): number {
+    const now = this.options.now();
+    const passed = Math.max(0, now - this.ageAt);
+    this.ageAt = now;
+    const off = this.ageWanted - this.age;
+    // Leans toward the right time instead of jumping, so the clock never runs backwards.
+    this.age += Math.abs(off) > 3000 ? off : Math.min(passed * 0.1, Math.max(-passed * 0.1, off));
+    return this.entered ? Math.max(0, now + this.age) : 0;
+  }
+
+  update(pose: AntPose, growth: number): void {
+    const now = this.options.now();
+    this.options.runHost?.(now);
+    this.beat(now);
+    // A few milliseconds early is on time: frames don't land exactly on the beat.
+    if (this.phase !== 'in' || now < this.dueAt - 4) return;
+    if (!toWire(pose, growth, this.mine)) return;
+    if (this.hasTold && sameWirePose(this.mine, this.told)) {
+      if (this.echoes >= ECHOES || now - this.dueAt < ECHO_MS) return;
+      this.echoes += 1;
+    } else this.echoes = 0;
+    this.dueAt = Math.max(now, this.dueAt) + CLAIM_MS;
+    copyWirePose(this.told, this.mine);
+    this.hasTold = true;
+    this.send(writeClaim(this.correction, now - this.bornAt, this.mine));
+  }
+
+  others(): readonly RemoteAnt[] {
+    return this.crowd.draw(this.hostNow(this.options.now()));
+  }
+
+  onCorrection(cb: (pose: AntPose) => void): () => void {
+    this.corrections.add(cb);
+    return () => {
+      this.corrections.delete(cb);
+    };
+  }
+
+  requestSettings(next: Partial<WorldSettings>): void {
+    if (this.phase === 'in') this.send({ kind: 'settings', settings: next });
+    // Nobody to ask: say the settings again, so a slider goes back to what's true.
+    else this.settings.replace(this.settings.now);
+  }
+
+  close(): void {
+    if (this.phase === 'over') return;
+    if (this.phase === 'in') this.send({ kind: 'bye' });
+    this.end('left', '');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Keeping the connection
+  // ---------------------------------------------------------------------------
+
+  /** Call at least twice a second for as long as the link is open. */
+  beat(now = this.options.now()): void {
+    const slept = now - this.beatAt;
+    this.beatAt = now;
+    switch (this.phase) {
+      case 'over':
+        return;
+      case 'waiting':
+        if (now >= this.retryAt) this.dial(now);
+        return;
+      case 'opening':
+        if (now - this.phaseAt > TRY_MS) this.dropped(now);
+        return;
+      case 'greeting':
+        if (now - this.phaseAt > TRY_MS) this.dropped(now);
+        else if (now - this.pingedAt > HELLO_AGAIN_MS) this.greet(now);
+        return;
+      case 'in':
+        if (slept > LONG_SLEEP_MS && !this.options.solo) this.redial(now);
+        // The page was asleep, so of course nothing was heard. Ask, and give it a moment.
+        else if (slept > PING_MS) this.challenge(now);
+        else if (this.askedAt > this.heardAt ? now - this.askedAt > PROVE_MS : now - this.heardAt > DEAD_MS) this.redial(now);
+        else if (now - this.pingedAt >= PING_MS) this.ping(now);
+    }
+  }
+
+  private challenge(now: number): void {
+    this.askedAt = now;
+    this.ping(now);
+  }
+
+  /** This connection is no good. Get another at once. */
+  private redial(now: number): void {
+    this.dropped(now);
+    this.retryAt = now;
+  }
+
+  /** The page came back, or the network did: don't sit out the rest of a long wait. */
+  wake(): void {
+    const now = this.options.now();
+    if (this.phase === 'waiting') {
+      this.tries = 0;
+      this.retryAt = now;
+    }
+    this.beat(now);
+    // The phone's clock can stop while it sleeps, so a nap isn't always noticed.
+    if (this.phase === 'in' && this.askedAt < now) this.challenge(now);
+  }
+
+  private dial(now: number): void {
+    this.phase = 'opening';
+    this.phaseAt = now;
+    let wire: Transport;
+    try {
+      wire = this.options.dial();
+    } catch {
+      this.dropped(now);
+      return;
+    }
+    this.wire = wire;
+    wire.onMessage((raw) => {
+      if (wire === this.wire) this.receive(raw);
+    });
+    wire.onClose(() => {
+      if (wire === this.wire) this.dropped(this.options.now());
+    });
+    wire.connect().then(
+      () => {
+        if (wire === this.wire && this.phase === 'opening') this.greet(this.options.now());
+      },
+      () => {
+        if (wire === this.wire) this.dropped(this.options.now());
+      },
+    );
+  }
+
+  private greet(now: number): void {
+    if (this.phase === 'opening') this.phaseAt = now;
+    this.phase = 'greeting';
+    this.pingedAt = now;
+    const { identity, settings } = this.options;
+    this.send({
+      kind: 'hello', protocol: PROTOCOL, player: identity.playerId, name: identity.name, ant: identity.kind,
+      settings, again: this.entered,
+    });
+  }
+
+  private ping(now: number): void {
+    this.pingedAt = now;
+    this.send(writePing(now - this.bornAt));
+  }
+
+  private send(message: PhoneMessage | Uint8Array): void {
+    if (this.wire?.state === 'open') this.wire.send(message);
+  }
+
+  private hangUp(): void {
+    const wire = this.wire;
+    this.wire = null;
+    wire?.disconnect();
+  }
+
+  private dropped(now: number): void {
+    if (this.phase === 'over') return;
+    this.hangUp();
+    if (!this.entered && now - this.bornAt > GIVE_UP_MS) {
+      this.end('failed', NO_ANSWER);
+      return;
+    }
+    this.phase = 'waiting';
+    this.tries += 1;
+    this.retryAt = now + backoffDelay(this.tries, this.options.random);
+  }
+
+  private end(state: LinkState, words: string): void {
+    this.phase = 'over';
+    this.ending = state;
+    this.words = words;
+    this.hangUp();
+    this.crowd.setPeople([]);
+    this.turnAway(new Error(words));
+    this.options.onOver?.();
+  }
+
+  // ---------------------------------------------------------------------------
+  // What the host says
+  // ---------------------------------------------------------------------------
+
+  private receive(raw: unknown): void {
+    if (this.phase !== 'in' && this.phase !== 'greeting') return;
+    const now = this.options.now();
+    this.heardAt = now;
+    if (raw instanceof Uint8Array) {
+      if (this.phase === 'in' && raw.byteLength > 0) this.onBytes(raw, now);
+      return;
+    }
+    const message = readHostMessage(raw);
+    if (message !== null) this.onMessage(message, now);
+  }
+
+  private onMessage(message: HostMessage, now: number): void {
+    switch (message.kind) {
+      case 'welcome':
+        this.onWelcome(message, now);
+        return;
+      case 'room':
+        this.onRoom(message.room);
+        return;
+      case 'sorry':
+        this.end(ENDINGS[message.why] ?? 'failed', message.words !== '' ? message.words : NO_ANSWER);
+    }
+  }
+
+  private onWelcome(m: Welcome, now: number): void {
+    if (this.phase === 'in') return;
+    // Half the time since our hello is the best guess at how old this is.
+    const trip = Math.max(0, now - this.pingedAt);
+    this.phase = 'in';
+    this.tries = 0;
+    this.correction = 0;
+    this.hasTold = false;
+    this.dueAt = now;
+    this.hostClock.reset();
+    this.hostClock.hear(m.hostMs, now);
+    this.bestTrip = Infinity;
+    this.onAge(m.worldMs, trip, now);
+    this.me = m.you;
+    this.onRoom(m.room);
+    this.crowd.restart(this.hostNow(now));
+    this.ping(now);
+    if (this.entered) return;
+    this.entered = true;
+    this.age = this.ageWanted;
+    this.ageAt = now;
+    this.begin = world(m.at.wx, m.at.wz);
+    this.letIn();
+  }
+
+  private onRoom(room: RoomState): void {
+    this.room = room;
+    this.seats.clear();
+    for (const p of room.people) this.seats.set(p.seat, p.id);
+    this.crowd.setPeople(room.people.filter((p) => p.id !== this.me));
+    this.settings.replace(room.settings);
+  }
+
+  private onBytes(bytes: Uint8Array, now: number): void {
+    const view = viewOf(bytes);
+    switch (bytes[0]) {
+      case VIEW: {
+        if (bytes.byteLength < 5) return;
+        this.hostClock.hear(view.getUint32(1, true), now);
+        const hostNow = this.hostNow(now);
+        readView(view, this.scratch, (seat, stamp, pose) => {
+          const id = this.seats.get(seat);
+          if (id === undefined) this.askWho(now);
+          else if (pose.mode === OUT_OF_SIGHT) this.crowd.lose(id);
+          else this.crowd.hear(id, stamp, pose, hostNow);
+        });
+        return;
+      }
+      case CLOCK: {
+        if (bytes.byteLength !== CLOCK_BYTES) return;
+        const trip = Math.max(0, now - this.bornAt - view.getUint32(1, true));
+        this.roundTrip = this.roundTrip === null ? trip : this.roundTrip + (trip - this.roundTrip) * 0.3;
+        this.hostClock.hear(view.getUint32(5, true), now);
+        this.onAge(view.getFloat64(9, true), trip, now);
+        // A change of people or settings passed us by.
+        if (this.room !== null && view.getUint16(17, true) !== this.room.version) this.askWho(now);
+        return;
+      }
+      case CORRECTION: {
+        if (bytes.byteLength !== CORRECTION_BYTES) return;
+        // The same one twice: ours crossed with the host's on the way.
+        if (bytes[1] === this.correction) return;
+        this.correction = bytes[1];
+        this.refused += 1;
+        this.hasTold = false;
+        this.dueAt = now;
+        const truth = fromWire(readPose(view, 2, this.scratch));
+        for (const cb of [...this.corrections]) cb(truth);
+      }
+    }
+  }
+
+  /** A quick trip says the time best. Slower ones only count once the best is getting old. */
+  private onAge(worldMs: number, trip: number, now: number): void {
+    this.bestTrip = Math.min(this.bestTrip * 1.1 + 1, 60_000);
+    if (trip > this.bestTrip) return;
+    this.bestTrip = trip;
+    this.ageWanted = worldMs + trip / 2 - now;
+  }
+
+  private askWho(now: number): void {
+    if (now - this.askedWhoAt < 1000) return;
+    this.askedWhoAt = now;
+    this.send({ kind: 'who' });
+  }
+
+  private hostNow(now: number): number {
+    return this.hostClock.toTheirs(now);
+  }
+}
+
+const ENDINGS: Readonly<Record<SorryReason, LinkState>> = Object.freeze({
+  full: 'full', version: 'failed', gone: 'failed', rubbish: 'failed', replaced: 'left',
+});

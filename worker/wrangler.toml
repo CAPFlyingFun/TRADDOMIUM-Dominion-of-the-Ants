@@ -1,0 +1,30 @@
+# The online server for Dominion of the Ants. How to put it on Cloudflare is in
+# worker/README.md. Nothing secret belongs in this file: the repository is public.
+#
+# This is a server of its own. Micro Battle's is called `traddomium-relay`; the
+# name below must never become that, or deploying would replace it.
+
+name = "dominion-relay"
+main = "src/index.ts"
+
+# Which version of Cloudflare's behaviour this was written and tried against.
+compatibility_date = "2026-06-01"
+
+[vars]
+# Pages allowed to connect, separated by spaces. Pages on this machine
+# (localhost, 127.0.0.1) are always allowed, for testing.
+ALLOWED_ORIGINS = "https://capflyingfun.github.io"
+
+# One room is one object, found by its room code.
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+# The SQLite kind, because that is the kind the free plan has.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+# Logs you can read on Cloudflare's site.
+[observability]
+enabled = true

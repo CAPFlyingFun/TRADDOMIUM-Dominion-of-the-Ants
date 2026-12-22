@@ -1,0 +1,285 @@
+/**
+ * WHAT PHONES AND THE HOST SAY TO EACH OTHER.
+ *
+ * Rare things (joining, who is here, settings) are plain JSON with a `kind`.
+ * Things said many times a second are a few bytes, laid out at the bottom.
+ *
+ *   phone → host   hello · settings · who · bye      + claim, ping
+ *   host → phone   welcome · room · sorry            + view, correction, clock
+ *
+ * A claim is what a phone SAYS about its own ant. The host decides.
+ *
+ * Nobody is ever told anybody else's player id: it is what lets a phone take
+ * its own seat back, so sharing it would let others take it too.
+ *
+ * Pure. The server runs this file.
+ */
+import { ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
+import { POSE_BYTES, readPose, writePose, type WirePose } from './pose';
+
+/** Raise this when an older phone and a newer host would misunderstand each other. */
+export const PROTOCOL = 1;
+
+/** Claims a phone sends each second while its ant is moving. */
+export const CLAIM_HZ = 15;
+export const CLAIM_MS = 1000 / CLAIM_HZ;
+/** How often whoever runs the host should step it. Faster than claims, so none waits long. */
+export const STEP_MS = 50;
+/** A phone says it is still there this often, moving or not, and is told the time. */
+export const PING_MS = 2000;
+
+export const NAME_LENGTH = 24;
+
+export interface Person {
+  /** Different for everyone who ever joins this room, and safe to share. */
+  readonly id: string;
+  /** The small number that stands for this person in the packed messages. */
+  readonly seat: number;
+  readonly name: string;
+  readonly ant: AntKindId;
+  /** `#rrggbb` */
+  readonly color: string;
+}
+
+/** Who is here and what the rules are. Sent whole whenever any of it changes. */
+export interface RoomState {
+  /** Goes up by one with every change, 0..65535 and round again. */
+  readonly version: number;
+  /** The id of the one person who may change the settings. */
+  readonly creator: string;
+  /** Read with `readSettings`. */
+  readonly settings: unknown;
+  readonly people: readonly Person[];
+}
+
+export interface Hello {
+  readonly kind: 'hello';
+  readonly protocol: number;
+  readonly player: string;
+  readonly name: string;
+  readonly ant: AntKindId;
+  /** Used only if this phone turns out to be creating the room. */
+  readonly settings: unknown;
+  /** The game is already running on this phone and only the connection broke. */
+  readonly again: boolean;
+}
+
+export type SorryReason = 'full' | 'version' | 'gone' | 'replaced' | 'rubbish';
+
+export interface Welcome {
+  readonly kind: 'welcome';
+  readonly you: string;
+  /** The world's age, and the host's own clock, both ms. */
+  readonly worldMs: number;
+  readonly hostMs: number;
+  readonly at: { readonly wx: number; readonly wz: number };
+  readonly room: RoomState;
+}
+
+export type PhoneMessage =
+  | Hello
+  | { readonly kind: 'settings'; readonly settings: unknown }
+  | { readonly kind: 'who' }
+  | { readonly kind: 'bye' };
+
+export type HostMessage =
+  | Welcome
+  | { readonly kind: 'room'; readonly room: RoomState }
+  | { readonly kind: 'sorry'; readonly why: SorryReason; readonly words: string };
+
+type Loose = Readonly<Record<string, unknown>>;
+
+const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** The ids phones make for themselves (`app/Game.ts`), with room to spare. */
+const PLAYER_ID = /^[\w-]{4,64}$/;
+
+/**
+ * A name that is safe to show: one line, no invisible or direction-changing
+ * characters, no angle brackets, no towers of accents, 24 characters at most.
+ */
+export function safeName(raw: unknown): string {
+  const text = (typeof raw === 'string' ? raw.slice(0, 200) : '')
+    .normalize('NFC')
+    .replace(/[\s\u2028\u2029]+/gu, ' ')
+    .replace(/[\p{C}<>]/gu, '')
+    .replace(/(\p{M}{2})\p{M}+/gu, '$1')
+    .trim();
+  const cut = [...text].slice(0, NAME_LENGTH).join('').trim();
+  return cut === '' ? 'Ant' : cut;
+}
+
+/** What a phone sent, rebuilt from checked parts, or null when it makes no sense. */
+export function readPhoneMessage(raw: unknown): PhoneMessage | null {
+  if (!isObject(raw)) return null;
+  switch (raw.kind) {
+    case 'hello':
+      if (!isNumber(raw.protocol) || typeof raw.player !== 'string' || !PLAYER_ID.test(raw.player)) return null;
+      return {
+        kind: 'hello', protocol: raw.protocol, player: raw.player, name: safeName(raw.name),
+        ant: isAntKindId(raw.ant) ? raw.ant : ANT_KIND_IDS[0], settings: raw.settings, again: raw.again === true,
+      };
+    case 'settings':
+      return isObject(raw.settings) ? { kind: 'settings', settings: raw.settings } : null;
+    case 'who':
+    case 'bye':
+      return { kind: raw.kind };
+    default:
+      return null;
+  }
+}
+
+function readPerson(raw: unknown): Person | null {
+  if (!isObject(raw) || typeof raw.id !== 'string' || !isNumber(raw.seat) || !isAntKindId(raw.ant)) return null;
+  const color = typeof raw.color === 'string' && /^#[0-9a-f]{6}$/.test(raw.color) ? raw.color : '#ffffff';
+  return { id: raw.id, seat: raw.seat, name: safeName(raw.name), ant: raw.ant, color };
+}
+
+function readRoom(raw: unknown): RoomState | null {
+  if (!isObject(raw) || !isNumber(raw.version) || typeof raw.creator !== 'string' || !Array.isArray(raw.people)) return null;
+  const people = raw.people.map(readPerson).filter((p) => p !== null);
+  return { version: raw.version, creator: raw.creator, settings: raw.settings, people };
+}
+
+export function readHostMessage(raw: unknown): HostMessage | null {
+  if (!isObject(raw)) return null;
+  switch (raw.kind) {
+    case 'welcome': {
+      const room = readRoom(raw.room);
+      if (room === null || typeof raw.you !== 'string' || !isNumber(raw.worldMs) || !isNumber(raw.hostMs)) return null;
+      if (!isObject(raw.at) || !isNumber(raw.at.wx) || !isNumber(raw.at.wz)) return null;
+      return { kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room };
+    }
+    case 'room': {
+      const room = readRoom(raw.room);
+      return room === null ? null : { kind: 'room', room };
+    }
+    case 'sorry':
+      return { kind: 'sorry', why: raw.why as SorryReason, words: typeof raw.words === 'string' ? raw.words : '' };
+    default:
+      return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The packed messages. The first byte says which. All numbers little-endian.
+// ---------------------------------------------------------------------------
+
+/** phone: [1] correction seen, phone clock ms (4), pose (20) */
+export const CLAIM = 1;
+/** host:  [2] host clock ms (4), then for each ant: seat, age of the pose in ms (2), pose (20) */
+export const VIEW = 2;
+/** host:  [3] correction number, the true pose (20) */
+export const CORRECTION = 3;
+/** phone: [4] phone clock ms (4) */
+export const PING = 4;
+/** host:  [5] the ping's own clock back (4), host clock ms (4), the world's age in ms (8), room version (2) */
+export const CLOCK = 5;
+
+export const CLAIM_BYTES = 6 + POSE_BYTES;
+export const VIEW_HEAD_BYTES = 5;
+export const VIEW_ANT_BYTES = 3 + POSE_BYTES;
+export const CORRECTION_BYTES = 2 + POSE_BYTES;
+export const PING_BYTES = 5;
+export const CLOCK_BYTES = 19;
+
+/** The longest JSON a phone may send, in characters. A hello with every setting is about 500. */
+export const MAX_TEXT = 4096;
+
+/** Clocks cross the wire as whole milliseconds in 32 bits: 49 days before they wrap. */
+const ms32 = (ms: number): number => Math.max(0, Math.floor(ms)) % 0x100000000;
+
+export const viewOf = (bytes: Uint8Array): DataView => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+export function writeClaim(correction: number, phoneMs: number, pose: WirePose): Uint8Array {
+  const out = new Uint8Array(CLAIM_BYTES);
+  const view = viewOf(out);
+  view.setUint8(0, CLAIM);
+  view.setUint8(1, correction);
+  view.setUint32(2, ms32(phoneMs), true);
+  writePose(view, 6, pose);
+  return out;
+}
+
+export function writeCorrection(number: number, pose: WirePose): Uint8Array {
+  const out = new Uint8Array(CORRECTION_BYTES);
+  const view = viewOf(out);
+  view.setUint8(0, CORRECTION);
+  view.setUint8(1, number);
+  writePose(view, 2, pose);
+  return out;
+}
+
+export function writePing(phoneMs: number): Uint8Array {
+  const out = new Uint8Array(PING_BYTES);
+  const view = viewOf(out);
+  view.setUint8(0, PING);
+  view.setUint32(1, ms32(phoneMs), true);
+  return out;
+}
+
+export function writeClock(pingMs: number, hostMs: number, worldMs: number, roomVersion: number): Uint8Array {
+  const out = new Uint8Array(CLOCK_BYTES);
+  const view = viewOf(out);
+  view.setUint8(0, CLOCK);
+  view.setUint32(1, pingMs, true);
+  view.setUint32(5, ms32(hostMs), true);
+  view.setFloat64(9, worldMs, true);
+  view.setUint16(17, roomVersion, true);
+  return out;
+}
+
+/** Builds one phone's view. The buffer is reused; `finish` hands back a copy of the used part. */
+export class ViewWriter {
+  private readonly bytes: Uint8Array;
+  private readonly view: DataView;
+  private used = VIEW_HEAD_BYTES;
+
+  constructor(maxAnts: number) {
+    this.bytes = new Uint8Array(VIEW_HEAD_BYTES + maxAnts * VIEW_ANT_BYTES);
+    this.view = viewOf(this.bytes);
+  }
+
+  begin(hostMs: number): void {
+    this.view.setUint8(0, VIEW);
+    this.view.setUint32(1, ms32(hostMs), true);
+    this.used = VIEW_HEAD_BYTES;
+  }
+
+  ant(seat: number, ageMs: number, pose: WirePose, mode = pose.mode): void {
+    this.view.setUint8(this.used, seat);
+    this.view.setUint16(this.used + 1, Math.min(65535, Math.max(0, Math.round(ageMs))), true);
+    writePose(this.view, this.used + 3, pose);
+    this.view.setUint8(this.used + 3 + 18, mode);
+    this.used += VIEW_ANT_BYTES;
+  }
+
+  /** Null when there was nothing to say. */
+  finish(): Uint8Array | null {
+    return this.used === VIEW_HEAD_BYTES ? null : this.bytes.slice(0, this.used);
+  }
+}
+
+/** Calls back once for each ant in a view. The pose is reused between calls. */
+export function readView(view: DataView, scratch: WirePose, each: (seat: number, stampMs: number, pose: WirePose) => void): void {
+  const hostMs = view.getUint32(1, true);
+  for (let at = VIEW_HEAD_BYTES; at + VIEW_ANT_BYTES <= view.byteLength; at += VIEW_ANT_BYTES) {
+    each(view.getUint8(at), hostMs - view.getUint16(at + 1, true), readPose(view, at + 3, scratch));
+  }
+}
+
+/**
+ * One frame off a socket, as something the host can look at: bytes for a packed
+ * message, an object for JSON, null for anything else. Never throws.
+ */
+export function readFrame(data: unknown): unknown {
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (data instanceof Uint8Array) return data;
+  if (typeof data !== 'string' || data.length > MAX_TEXT) return null;
+  try {
+    return JSON.parse(data) as unknown;
+  } catch {
+    return null;
+  }
+}
