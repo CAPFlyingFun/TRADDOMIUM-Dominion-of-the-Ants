@@ -15,7 +15,7 @@ import {
 /** Things standing lower than this out of the ground are walked over, not on, cm. */
 export const LOW = 0.15;
 
-const KINDS: readonly SurfaceKind[] = ['soil', 'sand', 'rock', 'plant', 'plant', 'wood', 'plant', 'leaf'];
+const KINDS: readonly SurfaceKind[] = ['soil', 'sand', 'rock', 'plant', 'plant', 'wood', 'plant', 'leaf', 'leaf', 'leaf'];
 
 interface Held {
   readonly square: SquareOfThings;

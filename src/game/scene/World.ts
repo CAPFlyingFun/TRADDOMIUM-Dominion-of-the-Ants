@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
+import { tierFor } from '../../engine/assets/textureQuality';
 import { familyReach, OBJECT_FAMILIES } from '../../engine/world/objects/families';
 import { world as worldPoint } from '../../engine/world/coords';
 import { AntView, prepareAnt } from '../ants/AntView';
@@ -24,6 +25,7 @@ import { shareOfPush } from '../controls/thumbs';
 import { Hud } from '../controls/Hud';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
+import { seaTier } from '../ground/materials';
 import { Pictures } from '../ground/Pictures';
 import { CombinedSurface } from '../ground/surface';
 import { MineBox } from '../mine';
@@ -95,7 +97,7 @@ export class World {
     try {
       const look = new GroundLook();
       const island = await Island.load(options.link.spawn, {
-        quality: options.quality, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look,
+        quality: options.quality, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look, sea: seaTier(mine.now.textures, tierFor(options.quality)),
       });
       options.onProgress(0.97, 'Waking your ant');
       await prepareAnt(options.identity.kind);
@@ -110,7 +112,10 @@ export class World {
 
   private constructor(private readonly options: WorldOptions, readonly island: Island, look: GroundLook, mine: MineBox, readonly pictures: Pictures) {
     this.mine = mine;
-    this.offMine = mine.onChange((s) => void pictures.use(s.textures));
+    this.offMine = mine.onChange((s) => {
+      void pictures.use(s.textures);
+      island.dressSea(seaTier(s.textures, tierFor(options.quality)));
+    });
     const { link, identity } = options;
     this.passes = new TwoPass(options.gl);
     this.blur = new SpeedBlur(options.gl);

@@ -242,7 +242,7 @@ export class ThingsView {
 
   private material(kind: 'ball' | 'stick' | 'scrap' | 'tuft'): THREE.MeshLambertMaterial {
     const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
-    material.customProgramCacheKey = () => `dominion:things:2:${kind}`;
+    material.customProgramCacheKey = () => `dominion:things:3:${kind}`;
     material.onBeforeCompile = (shader) => {
       for (const u of ['uTiles', 'uPhoto', 'uSoil', 'uDryLeaf', 'uBark']) shader.uniforms[u] = this.paint.uniforms[u];
       shader.uniforms.uAnt = this.ant;
@@ -356,9 +356,10 @@ function upload(a: THREE.BufferAttribute, used: number): void {
   a.needsUpdate = true;
 }
 
-/** How bright a middling crumb's own colour is, and how wide the bark is laid on a twig bit, cm. */
+/** How bright a middling crumb's own colour is, and how wide the bark is laid on a twig bit and on a curl of bark, cm. */
 const MIDDLING = '0.09';
 const TWIG_WIDE = '1.60';
+const CURL_WIDE = '2.40';
 
 /**
  * What each shape's surface looks like close to: `what` is `LOOK` in
@@ -414,9 +415,19 @@ const DETAIL = {
             diffuseColor.rgb *= blotch * veins + rib * 0.35;
             if (uPhoto > 0.0) {
               // vRoll is along the scrap, whose length is 1; its real length is in how it beds.
-              vec2 at = vRoll * (vBed / 0.12) / ${MATERIALS.dryLeaf.repeat.toFixed(2)} + vColor.rg * 37.0;
-              vec3 average = averageOf(uDryLeaf), pic = texture(uDryLeaf, at).rgb;
-              vec3 look = mix(plain * against(pic, average), pic * ${(MATERIALS.dryLeaf.lift / 1.8).toFixed(3)}, ${MATERIALS.dryLeaf.own.toFixed(3)}) * (veins + rib * 0.35);
+              vec2 at = vRoll * (vBed / 0.12);
+              vec3 look;
+              if (what == 8) {
+                // A bit of shell: its own pale colour, and no rib.
+                look = plain * (0.82 + 0.3 * t.a);
+              } else if (what == 9) {
+                // A curl of bark, its grain running along the gutter.
+                vec3 average = averageOf(uBark), pic = texture(uBark, vec2(at.x, -at.y) / ${CURL_WIDE} + vColor.rg * 37.0).rgb;
+                look = mix(plain * against(pic, average), pic * ${(MATERIALS.bark.lift / 1.8).toFixed(3)}, ${MATERIALS.bark.own.toFixed(3)});
+              } else {
+                vec3 average = averageOf(uDryLeaf), pic = texture(uDryLeaf, at / ${MATERIALS.dryLeaf.repeat.toFixed(2)} + vColor.rg * 37.0).rgb;
+                look = mix(plain * against(pic, average), pic * ${(MATERIALS.dryLeaf.lift / 1.8).toFixed(3)}, ${MATERIALS.dryLeaf.own.toFixed(3)}) * (veins + rib * 0.35);
+              }
               diffuseColor.rgb = mix(diffuseColor.rgb, look, uPhoto);
             }
             if (!gl_FrontFacing) diffuseColor.rgb *= 0.8;

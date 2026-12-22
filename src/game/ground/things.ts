@@ -25,7 +25,7 @@ export const SCRAP = 2;
 export const SHOOTS = 6;
 
 /** What a ball or stick is made of; picks its grain in the picture. */
-export const LOOK = Object.freeze({ crumb: 0, grain: 1, stone: 2, seed: 3, moss: 4, wood: 5, straw: 6, leaf: 7 });
+export const LOOK = Object.freeze({ crumb: 0, grain: 1, stone: 2, seed: 3, moss: 4, wood: 5, straw: 6, leaf: 7, shell: 8, bark: 9 });
 
 export interface SizeClass {
   /** cm between neighbouring places, and places along a square's side. */
@@ -83,6 +83,9 @@ const STRAW: readonly RGB[] = [0xb89d63, 0xa1854d, 0xcdb988, 0x8a7a45].map(linea
 const LEAF: readonly RGB[] = [0x8a5a2e, 0x6e4424, 0xa87a40, 0x5a3a22, 0xb08d4f, 0x7a6a35].map(linear);
 const SEED: readonly RGB[] = [0x9a7440, 0x5d3c22, 0xc0a066].map(linear);
 const MOSS: readonly RGB[] = [0x4d5f22, 0x66782c, 0x3c4c1d].map(linear);
+
+/** Which of `SCRAPS` is a gutter of bark rather than a leaf. */
+const BARK_CURL = 3;
 
 /** Dice that give the same throws for the same place. */
 class Dice {
@@ -180,7 +183,7 @@ export class ThingMaker {
       if (dice.roll() > 0.5) return;
       const which = dice.roll();
       if (which < 0.55) this.ball(wx, wz, 0.06 + 0.1 * dice.roll() ** 3, 0.85, 0.7, dice.between(0.3, 0.55), dice.pick(SAND), LOOK.grain, c);
-      else if (which < 0.85) this.scrap(wx, wz, dice.between(0.35, 0.9), 2, 0.25, dice.pick(SHELL), c);
+      else if (which < 0.85) this.scrap(wx, wz, dice.between(0.35, 0.9), 2, 0.25, dice.pick(SHELL), c, LOOK.shell);
       else this.stick(wx, wz, dice.between(0.6, 2), dice.between(0.016, 0.03), 1, dice.pick(STRAW), LOOK.straw, c);
     } else if (t < spot.soil + spot.sand + spot.rock) {
       if (dice.roll() > 0.55) return;
@@ -213,7 +216,7 @@ export class ThingMaker {
     if (dice.roll() < spot.sand) {
       const which = dice.roll();
       if (which < 0.45) this.ball(wx, wz, size * 0.8, 0.85, 0.6, dice.between(0.25, 0.5), dice.roll() < 0.5 ? dice.pick(SHELL) : dice.pick(STONE), LOOK.stone, c);
-      else if (which < 0.62) this.scrap(wx, wz, dice.between(0.8, 2), 3, 0.3, dice.pick(SHELL), c);
+      else if (which < 0.62) this.scrap(wx, wz, dice.between(0.8, 2), 3, 0.3, dice.pick(SHELL), c, LOOK.shell);
       else if (which < 0.85) this.stick(wx, wz, dice.between(2, 8), dice.between(0.05, 0.2), 2, dice.pick(WOOD), LOOK.wood, c);
       return;
     }
@@ -300,7 +303,8 @@ export class ThingMaker {
   }
 
   /** Set down until a quarter of its corners are on the ground or in it: a curled leaf on its back, a flat one on its edges. */
-  private scrap(wx: number, wz: number, long: number, which: number, lean: number, tint: RGB, c: SizeClass): void {
+  /** A bent sheet: a scrap of leaf, unless it is said to be something else. The last of the shapes is a curl of bark. */
+  private scrap(wx: number, wz: number, long: number, which: number, lean: number, tint: RGB, c: SizeClass, look: number = which === BARK_CURL ? LOOK.bark : LOOK.leaf): void {
     const { dice } = this;
     this.lieOn(wx, wz, long * 0.4, lean);
     const spin = dice.roll() * TAU, wide = long * dice.between(0.85, 1.2), tall = long * dice.between(0.5, 1.1);
@@ -324,7 +328,7 @@ export class ThingMaker {
     }
     rests.sort((p, q) => q - p);
     const y = rests[rests.length >> 2] - 0.015;
-    this.put(SCRAP + which, spin, wx, y, wz, wide, tall, long, tint, dice.between(0.7, 1.3), Math.min(c.far, long * 0.32 * c.sight), LOOK.leaf, this.heightAt(wx, wz) - y, long);
+    this.put(SCRAP + which, spin, wx, y, wz, wide, tall, long, tint, dice.between(0.7, 1.3), Math.min(c.far, long * 0.32 * c.sight), look, this.heightAt(wx, wz) - y, long);
   }
 
   /** A lying stick of one to three straight pieces, each a tapering capsule, bedded into the ground where it's highest. */

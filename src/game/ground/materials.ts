@@ -36,6 +36,13 @@ const TIER: Readonly<Record<PictureQuality, TextureTier>> = Object.freeze({
   'ultra-low': 'ultra-low', low: 'low', medium: 'medium', high: 'high', ultra: 'ultra-high',
 });
 
+/**
+ * The size the sea's ripples and foam come in: the same choice, except that
+ * there is no 2048 of them, and that 'original' leaves them to the graphics
+ * setting on the start screen, as they were.
+ */
+export const seaTier = (choice: TextureChoice, graphics: TextureTier): TextureTier => (choice === 'original' ? graphics : choice === 'ultra' ? 'high' : TIER[choice]);
+
 export type MaterialName = 'soil' | 'dryLeaf' | 'greenLeaf' | 'bark';
 
 export interface MaterialSpec {

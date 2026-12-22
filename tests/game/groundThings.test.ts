@@ -7,7 +7,7 @@ import { GroundShape } from '../../src/game/ground/shape';
 import { solidDistance, type Solid } from '../../src/game/ground/surface';
 import { ThingsView } from '../../src/game/ground/ThingsView';
 import { ThingStore } from '../../src/game/ground/thingStore';
-import { BALL, BITS, CLASSES, CRUMBS, GRAINS, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, ThingMaker } from '../../src/game/ground/things';
+import { AT_LOOK, BALL, BITS, CLASSES, CRUMBS, GRAINS, LOOK, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, ThingMaker } from '../../src/game/ground/things';
 import { SCRAPS } from '../../src/game/ground/scraps';
 import { v3 } from '../../src/game/vec';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
@@ -98,6 +98,28 @@ describe('things on the ground', () => {
       under += shaded.square(BITS, bx + (k % 10), bz + Math.floor(k / 10)).count;
     }
     expect(under).toBeGreaterThan(open * 1.2);
+  });
+
+  it('dress shell as shell and bark as bark, not as dead leaf', () => {
+    const seen = { leaf: 0, shell: 0, bark: 0 };
+    for (const p of Object.values(PLACES)) {
+      const { make } = maker();
+      for (const size of [CRUMBS, BITS]) {
+        const [ix, iz] = squareAt(size, p);
+        for (let k = 0; k < 60; k += 1) {
+          const sq = make.square(size, ix + (k % 10), iz + Math.floor(k / 10));
+          for (let i = 0; i < sq.count; i += 1) {
+            if (sq.form[i] < SCRAP || sq.form[i] >= SHOOTS) continue;
+            const d = sq.data.subarray(i * STRIDE, (i + 1) * STRIDE), look = d[AT_LOOK];
+            // Shell is nearly gray and leaf is brown. The last shape is the gutter of bark.
+            const pale = d[14] > d[12] * 0.4;
+            expect(look).toBe(pale ? LOOK.shell : sq.form[i] === SCRAP + 3 ? LOOK.bark : LOOK.leaf);
+            seen[look === LOOK.shell ? 'shell' : look === LOOK.bark ? 'bark' : 'leaf'] += 1;
+          }
+        }
+      }
+    }
+    expect(Math.min(seen.leaf, seen.shell, seen.bark)).toBeGreaterThan(3);
   });
 
   it('can be climbed exactly where they are drawn', () => {

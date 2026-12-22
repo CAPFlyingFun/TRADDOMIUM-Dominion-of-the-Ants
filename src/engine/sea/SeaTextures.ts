@@ -58,37 +58,58 @@ export class SeaTextures {
   /** The foam lace, thresholded into bubbles. */
   readonly foam: TextureSlot;
   /** What was actually asked of the GPU, so a HUD can be honest about it. */
-  readonly anisotropy: number;
-  readonly tier: TextureTier;
+  anisotropy: number;
+  /** The tier asked for last. */
+  tier: TextureTier;
 
   private readonly fallbacks: THREE.Texture[] = [];
   private readonly loaded: THREE.Texture[] = [];
+  private readonly loader: THREE.TextureLoader;
+  private readonly base: string;
   private disposed = false;
 
   constructor(options: SeaTextureOptions) {
     this.tier = options.tier;
     this.anisotropy = anisotropyFor(options.tier, options.deviceAnisotropy);
-    const loader = options.loader ?? new THREE.TextureLoader();
-    const base = options.base ?? '/';
-    this.ripple = this.slot('water-normal', flatNormal(), loader, base);
-    this.foam = this.slot('surf-foam', darkerThanAnyThreshold(), loader, base);
+    this.loader = options.loader ?? new THREE.TextureLoader();
+    this.base = options.base ?? '/';
+    this.ripple = this.slot('water-normal', flatNormal());
+    this.foam = this.slot('surf-foam', darkerThanAnyThreshold());
+  }
+
+  /**
+   * Another size, while the sea is being looked at. Each new file takes the
+   * old one's place when it is there and not before, so the water never goes
+   * flat, and one that never comes leaves the old one where it is.
+   */
+  use(tier: TextureTier, deviceAnisotropy: number): void {
+    if (this.disposed || tier === this.tier) return;
+    this.tier = tier;
+    this.anisotropy = anisotropyFor(tier, deviceAnisotropy);
+    this.fill('water-normal', this.ripple);
+    this.fill('surf-foam', this.foam);
   }
 
   private slot(
     name: TextureName,
     fallback: THREE.Texture,
-    loader: THREE.TextureLoader,
-    base: string,
   ): TextureSlot {
     this.fallbacks.push(fallback);
     const slot: TextureSlot = { value: fallback };
-    loader.load(
-      textureUrl(name, this.tier, base),
+    this.fill(name, slot);
+    return slot;
+  }
+
+  private fill(name: TextureName, slot: TextureSlot): void {
+    const { tier } = this;
+    this.loader.load(
+      textureUrl(name, tier, this.base),
       (texture) => {
         // THE RACE IS REAL: a scene the player left while its textures
         // were in flight would otherwise upload them and leak them,
-        // because nothing is left to dispose them afterwards.
-        if (this.disposed) {
+        // because nothing is left to dispose them afterwards. So would a
+        // size that somebody has since changed their mind about.
+        if (this.disposed || this.tier !== tier) {
           texture.dispose();
           return;
         }
@@ -99,13 +120,14 @@ export class SeaTextures {
         // brightness; neither is a colour anybody looks at, so neither
         // wants the sRGB transfer applied on the way in.
         texture.colorSpace = THREE.NoColorSpace;
+        const before = this.loaded.indexOf(slot.value);
         this.loaded.push(texture);
         slot.value = texture;
+        if (before >= 0) this.loaded.splice(before, 1)[0].dispose();
       },
       undefined,
       () => { /* flat water and a calm shore are looks, not failures */ },
     );
-    return slot;
   }
 
   /** Everything this loaded, and the fallbacks it made. Idempotent. */

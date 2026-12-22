@@ -67,7 +67,7 @@ export class PropDress {
     const known = this.made.get(key);
     if (known !== undefined) return known;
     const material = plain.clone();
-    material.customProgramCacheKey = () => `dominion:prop:2:${key}`;
+    material.customProgramCacheKey = () => `dominion:prop:3:${key}`;
     material.onBeforeCompile = (shader) => {
       for (const u of ['uTiles', 'uPhoto', 'uDryLeaf', 'uGreenLeaf', 'uBark']) shader.uniforms[u] = this.paint.uniforms[u];
       shader.vertexShader = shader.vertexShader
@@ -253,15 +253,16 @@ const num = (n: number): string => n.toFixed(4);
  * only its lights and darks on the plant's own colour. `usual` is what the grain
  * comes to on average. Past `far` cm it is the picture's average.
  */
-const blend = (m: MaterialSpec, gain: number, usual: string, more: string): string => /* glsl */ `
-            vec3 look = mix(plain * ${usual} * ${num(gain)} * against(pic, average), pic * ${num(m.lift)}, ${num(m.own)}) * ${more};
+const blend = (m: MaterialSpec, gain: number, usual: string, more: string, plain = 'plain'): string => /* glsl */ `
+            vec3 look = mix(${plain} * ${usual} * ${num(gain)} * against(pic, average), pic * ${num(m.lift)}, ${num(m.own)}) * ${more};
             diffuseColor.rgb = mix(diffuseColor.rgb, look, uPhoto);`;
 
 const FAR = { bark: 420, leaf: 320 } as const;
 
 const BARK_CLOSE = MATERIALS.bark.close as readonly [number, number];
 
-const barkPhoto = (test: string, wide: number, [close, tiny]: readonly [number, number], gain: number): string => /* glsl */ `
+/** Bark on whatever part of a thing passes `test`. `plain` is the thing's own colour under it, `more` a last multiplier. */
+const barkPhoto = (test: string, wide: number, [close, tiny]: readonly [number, number], gain: number, plain = 'plain', more = 'mix(vec3(1.0), worn / 0.62, 0.35)'): string => /* glsl */ `
           if (uPhoto > 0.0) {
             vec3 ox = dFdx(vOn), oy = dFdy(vOn);
             if (${test}) {
@@ -284,12 +285,12 @@ const barkPhoto = (test: string, wide: number, [close, tiny]: readonly [number, 
                 }
                 pic = mix(pic, average, smoothstep(${num(FAR.bark * 0.5)}, ${num(FAR.bark)}, away));
               }
-              ${blend(MATERIALS.bark, gain, '0.62', 'mix(vec3(1.0), worn / 0.62, 0.35)')}
+              ${blend(MATERIALS.bark, gain, '0.62', more, plain)}
             }
           }`;
 
 const leafPhoto = (map: string, m: MaterialSpec, own: number): string => /* glsl */ `
-          if (uPhoto > 0.0) {
+          if (uPhoto > 0.0 && !stem) {
             vec3 ox = dFdx(vOn), oy = dFdy(vOn);
             vec2 at = vSheet.xy, dx = dFdx(vSheet.xy), dy = dFdy(vSheet.xy);
             // Not part of a leaf that could be unrolled: laid on from whichever side it faces.
@@ -308,13 +309,30 @@ const leafPhoto = (map: string, m: MaterialSpec, own: number): string => /* glsl
             ${blend({ ...m, own }, GAIN.leaf, 'vec3(1.0)', 'over')}
           }`;
 
+/** The parts of a plant that aren't leaf: the engine marks their corners past any edge. */
+const STEM = '\n          bool stem = abs(vLeaf.x) > 1.5;';
+/** A woody stem's own brown, as the trees' is, and a stalk's green. Linear. */
+const WOODY = 'vec3(0.147, 0.095, 0.058)';
+const STALK = 'vec3(0.115, 0.185, 0.045)';
+
 /** The pictures, over what `WEAR` did. Stones and blades of grass have none. */
 const PHOTO: Readonly<Partial<Record<Kind, string>>> = Object.freeze({
   // A tree's leaves share its mesh and are greener than they are red.
   wood: barkPhoto('vColor.r > vColor.g', MATERIALS.bark.repeat, BARK_CLOSE, GAIN.wood),
-  twig: barkPhoto('true', BARK_CLOSE[0], [BARK_CLOSE[1], BARK_CLOSE[1] * 0.4], GAIN.twig),
-  leaf: leafPhoto('uGreenLeaf', MATERIALS.greenLeaf, MATERIALS.greenLeaf.own),
-  litter: leafPhoto('uDryLeaf', MATERIALS.dryLeaf, MATERIALS.dryLeaf.own),
-  // Its petals keep their colour.
-  flower: leafPhoto('uGreenLeaf', MATERIALS.greenLeaf, 0),
+  // A cut end is laid flat on, in the paler wood inside, or the bark would run over it in long streaks.
+  twig: /* glsl */ `
+          bool cut = vUpIt < 0.0004 || vUpIt > 0.9996;` + barkPhoto('!cut', BARK_CLOSE[0], [BARK_CLOSE[1], BARK_CLOSE[1] * 0.4], GAIN.twig) + /* glsl */ `
+          if (uPhoto > 0.0 && cut) {
+            vec3 average = averageOf(uBark);
+            vec3 pic = mix(average, textureLod(uBark, vOn.xz / ${num(BARK_CLOSE[0])}, 3.0).rgb, 0.8);
+            pressA *= 1.0 - uPhoto;
+            pressB *= 1.0 - uPhoto;
+            diffuseColor.rgb = mix(diffuseColor.rgb, plain * ${num(0.62 * 1.35 * GAIN.twig)} * against(pic, average), uPhoto);
+          }`,
+  // A bush's stem shares the mesh of its leaves, and would come out in their green.
+  leaf: STEM + leafPhoto('uGreenLeaf', MATERIALS.greenLeaf, MATERIALS.greenLeaf.own) + barkPhoto('stem', BARK_CLOSE[0], [BARK_CLOSE[1], BARK_CLOSE[1] * 0.4], GAIN.wood, WOODY, 'vec3(1.0)'),
+  litter: STEM + leafPhoto('uDryLeaf', MATERIALS.dryLeaf, MATERIALS.dryLeaf.own),
+  // Its petals keep their colour. Its stalk would take it too, so that is given a green.
+  flower: STEM + leafPhoto('uGreenLeaf', MATERIALS.greenLeaf, 0) + /* glsl */ `
+          if (uPhoto > 0.0 && stem) diffuseColor.rgb = mix(diffuseColor.rgb, ${STALK} * ${num(GAIN.flower)} * (0.8 + 0.3 * grain(vec2(vOn.x * 2.0 + vOn.z, vOn.y * 0.22), 3.0, ${LAYER.fineLitter}).a), uPhoto);`,
 });

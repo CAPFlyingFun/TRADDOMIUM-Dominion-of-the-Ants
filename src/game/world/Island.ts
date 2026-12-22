@@ -12,7 +12,7 @@ import { fetchCoarseDem } from '../../engine/assets/demSource';
 import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
 import { OpenMeteo } from '../../engine/assets/openMeteo';
 import { skyLoaderFor } from '../../engine/assets/skySource';
-import { tierFor } from '../../engine/assets/textureQuality';
+import { tierFor, type TextureTier } from '../../engine/assets/textureQuality';
 import { fetchVeg } from '../../engine/assets/vegSource';
 import { WorldObjects } from '../../engine/flora/WorldObjects';
 import { OceanView } from '../../engine/sea/OceanView';
@@ -43,6 +43,8 @@ export type Quality = 'low' | 'medium' | 'high';
 
 export interface IslandOptions {
   readonly quality: Quality;
+  /** The size of the sea's pictures, where it isn't the quality's own. */
+  readonly sea?: TextureTier;
   readonly maxAnisotropy: number;
   /** How the ground is painted up close (`ground/look.ts`). */
   readonly look?: TerrainLook;
@@ -74,6 +76,7 @@ export class Island {
   private readonly terrain: TerrainView;
   private readonly streamer: TerrainStreamer;
   private readonly seaTextures: SeaTextures;
+  private readonly maxAnisotropy: number;
   readonly ocean: OceanView;
   private readonly seaGround: SeaGround;
   private readonly sky: SkyView;
@@ -106,6 +109,7 @@ export class Island {
     const tier = tierFor(options.quality);
     const detail = detailFor(options.quality);
     const base = import.meta.env.BASE_URL;
+    this.maxAnisotropy = options.maxAnisotropy;
 
     this.sun = new THREE.DirectionalLight(0xfff4e0, 1.15);
     this.sun.position.set(200, 400, 100);
@@ -115,7 +119,7 @@ export class Island {
     this.terrain = new TerrainView({ field: this.field, look: options.look });
     this.streamer = new TerrainStreamer({ field: this.field });
     this.swell = new SeaSwell({ groundAt: (at) => this.field.heightAt(at) });
-    this.seaTextures = new SeaTextures({ tier, deviceAnisotropy: options.maxAnisotropy, base });
+    this.seaTextures = new SeaTextures({ tier: options.sea ?? tier, deviceAnisotropy: options.maxAnisotropy, base });
     this.seaGround = makeSeaGround(this.field, this.streamer);
     this.ocean = new OceanView({ field: this.seaGround.field, swell: this.swell, textures: this.seaTextures, detail });
     this.objects = new WorldObjects({
@@ -129,6 +133,11 @@ export class Island {
 
     this.source = new LiveWeather({ provider: new OpenMeteo(), clock: () => Date.now(), cache: null, fallback: new SkyModel() });
     this.weather = this.source.now();
+  }
+
+  /** The sea in another size of picture, while it is being looked at. */
+  dressSea(tier: TextureTier): void {
+    this.seaTextures.use(tier, this.maxAnisotropy);
   }
 
   /** Ground height, cm above sea level. The survey's own surface, nothing added. */
