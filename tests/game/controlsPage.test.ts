@@ -236,7 +236,19 @@ describe('the movement lock', () => {
     touch(window, 'pointerup', 1, 150, 160);
     // The phone's own list of fingers follows, and is empty.
     window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
+    later += 1000;
   };
+  /** Milliseconds the clock is ahead: a thumb takes a moment between two touches. */
+  let later = 0;
+  beforeEach(() => {
+    const real = performance.now.bind(performance);
+    later = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => real() + later);
+  });
+  afterEach(() => void vi.restoreAllMocks());
+  const stick = (): HTMLElement => host.querySelector('.stick') as HTMLElement;
+  /** Where the stick and its padlock are drawn. */
+  const standing = (): [string, string] => [stick().style.transform, stick().style.getPropertyValue('--lock-at')];
   const key = (type: string, code: string): void => void window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }));
   const slide = (id: number, dx: number, dy: number): void => {
     touch(host, 'pointerdown', id, 150, 260);
@@ -295,6 +307,92 @@ describe('the movement lock', () => {
     cockpit.panelOpen = false;
     expect(c.read()).toMatchObject({ locked: false, moveY: 0 });
     expect(host.querySelector('.stick')?.classList.contains('is-locked')).toBe(false);
+  });
+
+  it('keeps the stick and its padlock where the thumb landed until it lifts, and while she is locked', () => {
+    const c = thumbs();
+    c.read();
+    touch(host, 'pointerdown', 1, 120, 280);
+    const put = standing();
+    expect(put).toEqual(['translate(120px, 280px)', '106px']);
+    expect(stick().classList.contains('has-lock')).toBe(true);
+    // A crooked road to the padlock, far outside the ring.
+    for (const [x, y] of [[180, 270], [240, 200], [60, 190], [120, 60], [150, 200], [124, 176]]) {
+      touch(window, 'pointermove', 1, x, y);
+      c.read();
+      expect(standing()).toEqual(put);
+    }
+    touch(window, 'pointerup', 1, 124, 176);
+    window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
+    expect(c.read().locked).toBe(true);
+    expect(standing()).toEqual(put);
+    // Steering her from somewhere else moves neither, nor does lifting or losing that thumb.
+    later += 1000;
+    for (const end of ['pointerup', 'pointercancel']) {
+      touch(host, 'pointerdown', 2, 300, 340);
+      expect(c.read()).toMatchObject({ locked: true, steer: 0 });
+      touch(window, 'pointermove', 2, 360, 335);
+      expect(c.read().steer).toBeGreaterThan(0.8);
+      expect(standing()).toEqual(put);
+      touch(window, end, 2, 360, 335);
+      expect(c.read()).toMatchObject({ locked: true, steer: 0, moveY: 1 });
+      expect(standing()).toEqual(put);
+    }
+    // The thumb that stops her moves nothing either. The one after it does.
+    touch(host, 'pointerdown', 3, 300, 300);
+    touch(window, 'pointermove', 3, 300, 350);
+    expect(c.read().locked).toBe(false);
+    touch(window, 'pointermove', 3, 300, 200);
+    c.read();
+    expect(standing()).toEqual(put);
+    expect(stick().classList.contains('is-ready')).toBe(false);
+    touch(window, 'pointerup', 3, 300, 200);
+    expect(c.read()).toMatchObject({ locked: false, moveY: 0 });
+    touch(host, 'pointerdown', 4, 200, 240);
+    expect(standing()).toEqual(['translate(200px, 240px)', '106px']);
+  });
+
+  it('is reached and held while the other thumb looks round, and neither disturbs the other', () => {
+    const c = thumbs();
+    c.read();
+    touch(host, 'pointerdown', 1, 150, 260);
+    touch(host, 'pointerdown', 2, 600, 200);
+    const put = standing();
+    let turned = 0;
+    for (let i = 1; i <= 10; i++) {
+      touch(window, 'pointermove', 1, 150 + i, 260 - i * 10);
+      touch(window, 'pointermove', 2, 600 + i * 12, 200);
+      const f = c.read();
+      turned += f.turn;
+      expect(f.moveY).toBeGreaterThan(i < 2 ? -1 : 0);
+      expect(standing()).toEqual(put);
+    }
+    expect(turned).toBeCloseTo(120 * 0.0058, 6);
+    // The left thumb lifts on the padlock with the right one still down.
+    touch(window, 'pointerup', 1, 160, 160);
+    window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [{}] }));
+    expect(c.read()).toMatchObject({ locked: true, turn: 0 });
+    touch(window, 'pointermove', 2, 700, 200);
+    const f = c.read();
+    expect(f.turn).toBeLessThan(0);
+    expect(f).toMatchObject({ locked: true, steer: 0, moveY: 1 });
+    // The phone takes the looking thumb away: she runs on.
+    touch(window, 'pointercancel', 2, 700, 200);
+    window.dispatchEvent(Object.assign(new Event('touchcancel'), { touches: [] }));
+    expect(c.read()).toMatchObject({ locked: true, moveY: 1, turn: 0 });
+    expect(standing()).toEqual(put);
+  });
+
+  it('doesn’t take the bounce of the thumb that locked her for a tap on the padlock', () => {
+    const c = thumbs();
+    onPadlock(c);
+    touch(window, 'pointerup', 1, 150, 160);
+    touch(button('lock'), 'pointerdown', 2, 150, 158);
+    touch(window, 'pointerup', 2, 150, 158);
+    expect(c.read().locked).toBe(true);
+    later += 400;
+    touch(button('lock'), 'pointerdown', 3, 150, 158);
+    expect(c.read().locked).toBe(false);
   });
 
   it('stops when the stick is pulled back or S is pressed, without walking her backward', () => {

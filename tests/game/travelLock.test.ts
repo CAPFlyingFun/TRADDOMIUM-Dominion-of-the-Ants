@@ -47,36 +47,38 @@ describe('the lane to the padlock', () => {
   };
 
   it('opens past the rim, straight up, and is ready only on the padlock itself', () => {
-    expect(at(0, -STICK_REACH).lane().where).toBe('none');
-    expect(at(0, -STICK_REACH * 1.25).lane().where).toBe('arming');
-    expect(at(0, -LOCK_AT).lane().where).toBe('ready');
-    expect(at(15, -LOCK_AT + 10).lane().where).toBe('ready');
+    expect(at(0, -STICK_REACH).lane()).toBe('none');
+    expect(at(0, -STICK_REACH * 1.25).lane()).toBe('arming');
+    expect(at(0, -LOCK_AT).lane()).toBe('ready');
+    expect(at(18, -LOCK_AT + 12).lane()).toBe('ready');
+    expect(at(100, -100).lane()).toBe('none');
+    for (const [dx, dy] of [[120, 0], [-120, 0], [0, 80], [120, -60]]) expect(at(dx, dy).lane()).toBe('none');
   });
 
-  it('isn’t there for a hard push to the side, backward, or slantwise', () => {
-    expect(at(100, -100).lane().where).toBe('none');
-    for (const [dx, dy] of [[120, 0], [-120, 0], [0, 80], [120, -60]]) {
-      const t = at(dx, dy);
-      expect(t.lane().where).toBe('none');
-      // There the stick comes along with the thumb, as it always did.
-      expect(Math.hypot(t.stick!.x - t.stick!.fromX, t.stick!.y - t.stick!.fromY)).toBeCloseTo(STICK_REACH, 6);
+  it('can be reached from anywhere the thumb has been, for the padlock never moves', () => {
+    // Out to the side, past the top, all the way back, and there by the crooked road a real thumb takes.
+    const t = at(0, 0);
+    for (const [dx, dy] of [[90, -20], [160, -90], [-70, -120], [0, -200], [10, 90], [60, -60], [45, -85]]) {
+      t.move(1, 150 + dx, 260 + dy);
+      expect(t.lane()).not.toBe('ready');
     }
-  });
-
-  it('takes a long push right past the padlock for a long push', () => {
-    const t = at(0, -(LOCK_AT + LOCK_SIZE + 40));
-    expect(t.lane().where).toBe('none');
-    // Wherever it goes from there, until it has been back inside the ring.
-    t.move(1, 150, t.stick!.y - 10);
-    expect(t.lane().where).toBe('none');
+    t.move(1, 150 + 8, 260 - LOCK_AT - 6);
+    expect(t.lane()).toBe('ready');
+    // Too far, and back again.
+    t.move(1, 150, 260 - LOCK_AT - LOCK_SIZE - 20);
+    expect(t.lane()).toBe('arming');
+    t.move(1, 150, 260 - LOCK_AT);
+    expect(t.lane()).toBe('ready');
   });
 
   it('isn’t there when locking is turned off, or when there is no room for it', () => {
-    expect(at(0, -LOCK_AT, 260, false).lane().where).toBe('none');
-    expect(at(0, -80, 90).lane().where).toBe('none');
-    // A little nearer when the thumb landed high up.
-    const t = at(0, -85, 115);
-    expect(t.lane()).toEqual({ where: 'ready', at: 85 });
+    expect(at(0, -LOCK_AT, 260, false).lane()).toBe('none');
+    expect(at(0, -80, 90).lane()).toBe('none');
+    // A little nearer when the thumb landed high up, but never where a full push ahead ends.
+    const t = at(0, -96, 122);
+    expect(t.lane()).toBe('ready');
+    expect(t.stick!.lockAt).toBe(96);
+    for (let y = 60; y < 390; y += 1) expect(at(0, -STICK_REACH, y).lane()).toBe('none');
   });
 });
 

@@ -106,15 +106,28 @@ describe('two thumbs at once', () => {
     expect(drag(t).turn).toBe(0);
   });
 
-  it('puts the stick where the thumb lands and drags it along past the rim', () => {
+  it('puts the stick where the thumb lands and leaves it there, however far the thumb goes', () => {
     const t = new Thumbs();
-    t.down(1, 100, 200, WIDE);
-    t.move(1, 100 + STICK_REACH + 80, 200);
-    const s = t.stick;
-    expect(s!.x - s!.fromX).toBeCloseTo(STICK_REACH, 6);
-    // Turning back twice the reach is a full push the other way.
-    t.move(1, s!.x - 2 * STICK_REACH, 200);
-    expect(t.stick!.x - t.stick!.fromX).toBeCloseTo(-STICK_REACH, 6);
+    t.laneOpen = true;
+    t.down(1, 150, 250, WIDE);
+    const { lockAt } = t.stick!;
+    // Out and back every way there is, past the padlock too.
+    for (let a = 0; a < 360; a += 5) {
+      for (const far of [30, STICK_REACH, 110, 190, 60]) {
+        t.move(1, 150 + Math.sin((a * Math.PI) / 180) * far, 250 - Math.cos((a * Math.PI) / 180) * far);
+        expect(t.stick).toMatchObject({ fromX: 150, fromY: 250, lockAt });
+        // The drawn thumb never leaves the rim, but for the lane.
+        const n = t.nub({ x: 0, y: 0 });
+        expect(Math.hypot(n.x, n.y)).toBeLessThanOrEqual((a <= 55 || a >= 305 ? lockAt : STICK_REACH) + 1e-9);
+      }
+    }
+    // A push beyond the rim is a full one, and no more.
+    t.move(1, 150 + 190, 250);
+    expect(pushOf(t.stick!.x - t.stick!.fromX, 0, { x: 0, y: 0 }).x).toBe(1);
+    // The next thumb puts it somewhere else.
+    t.up(1);
+    t.down(2, 90, 300, WIDE);
+    expect(t.stick).toMatchObject({ fromX: 90, fromY: 300 });
   });
 
   it('ignores a palm on the stick side, and never gives a mouse the stick', () => {

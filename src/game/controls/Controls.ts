@@ -6,6 +6,11 @@
  * two fingers to zoom, and the buttons. What each finger is doing is worked out
  * in `thumbs.ts`; this file only listens and draws.
  *
+ * THE STICK AND ITS PADLOCK STAND STILL. They are put down in one place only, where
+ * a new thumb lands (`anchor`). They stay for as long as it is held, and while she
+ * is locked until she is unlocked: a thumb that lands meanwhile steers her from
+ * wherever it is, and moves nothing.
+ *
  * NOTHING MAY LEAVE HER WALKING. A finger can end in many ways besides lifting:
  * it slides off the glass, a call comes in, the app goes behind another. Each
  * of those lets go of everything.
@@ -17,7 +22,7 @@
  */
 import { MineBox, MODE_NAMES } from '../mine';
 import { cockpit, clearCockpit } from './cockpit';
-import { INNER_RING, LOCK_AT, pushOf, RUN_PACE, SprintLatch, STICK_REACH, Thumbs, type Move } from './thumbs';
+import { INNER_RING, LOCK_AT, pushOf, RUN_PACE, SprintLatch, STICK_REACH, Thumbs, within, type Move } from './thumbs';
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
 
 export interface ControlFrame {
@@ -52,10 +57,13 @@ const STEER_FROM = 0.2;
 const STOP_FROM = 0.45;
 /** Milliseconds the reason for unlocking stays up. */
 const SAY_FOR = 2600;
-/** Points: where the locked stick may stand so that all of it is on the screen, and where it stands for a keyboard. */
-const HOME_LEFT = 84;
-const HOME_TOP = LOCK_AT + 34;
-const HOME_BOTTOM = STICK_REACH + 14;
+/** Points from the left and the bottom: where the stick stands when a key locked her and no thumb ever landed. */
+const KEYS_LEFT = 124;
+const KEYS_BOTTOM = 90;
+/** Where the drawn thumb rests while she is locked, as a share of the reach. A thumb on the glass moves it from there. */
+const LOCKED_REST = 0.62;
+/** Milliseconds: the thumb that locked her is still on the padlock, and one that bounces isn't a tap to unlock. */
+const LOCK_BOUNCE = 250;
 
 const CHEVRON_UP = '<svg viewBox="0 0 20 10" aria-hidden="true"><path d="M3 8 10 2l7 6"/></svg>';
 const PADLOCK = '<svg viewBox="0 0 20 22" aria-hidden="true"><path d="M5.5 10V7a4.5 4.5 0 0 1 9 0v3"/><rect x="3" y="10" width="14" height="10" rx="2.5"/></svg>';
@@ -72,8 +80,10 @@ export class Controls {
   readonly lock = new TravelLock();
   /** The player pulled back to stop. That push is used up: it doesn't also walk her backward. */
   private hush = false;
-  /** Where the locked stick stands, screen points. */
-  private readonly home = { x: HOME_LEFT, y: 0 };
+  /** Where the stick stands, screen points, and how far above its middle the padlock is. */
+  private readonly anchor = { x: 0, y: 0, lockAt: LOCK_AT };
+  private lockedAt = 0;
+  private readonly nubAt: Move = { x: 0, y: 0 };
   private fly = false;
   private jump = false;
   private view = false;
@@ -116,7 +126,6 @@ export class Controls {
     const right = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft');
     const away = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown');
     const walking = right !== 0 || away !== 0;
-    this.thumbs.laneOpen = this.mine.now.lock && !this.lock.on;
     f.steer = 0;
     if (this.lock.on) {
       const sx = stick === null ? 0 : (stick.x - stick.fromX) / STICK_REACH;
@@ -178,21 +187,22 @@ export class Controls {
   }
 
   /** Go on by herself, the way the push (right and up positive) points. */
-  private engage(x: number, y: number, at: { x: number; y: number }): void {
-    if (!this.mine.now.lock || cockpit.panelOpen) return;
+  private engage(x: number, y: number): void {
+    if (!this.mine.now.lock || cockpit.panelOpen || this.lock.on) return;
     const far = Math.hypot(x, y);
     this.frame.lockX = far === 0 ? 0 : x / far;
     this.frame.lockY = far === 0 ? 1 : y / far;
     this.lock.engage();
+    this.lockedAt = performance.now();
     this.hush = false;
-    this.settle(at);
     this.drawStick();
   }
 
-  /** The locked stick stays where the thumb left it, moved in from the edges so its padlock can be reached. */
-  private settle(at: { x: number; y: number }): void {
-    this.home.x = Math.max(HOME_LEFT, at.x);
-    this.home.y = Math.max(HOME_TOP, Math.min(window.innerHeight - HOME_BOTTOM, at.y));
+  /** Put the stick down here. */
+  private putStick(x: number, y: number, lockAt: number): void {
+    this.anchor.x = x;
+    this.anchor.y = y;
+    this.anchor.lockAt = lockAt || LOCK_AT;
   }
 
   get element(): HTMLElement {
@@ -285,30 +295,28 @@ export class Controls {
     b('view').setAttribute('aria-pressed', String(firstPerson));
   }
 
-  /** Straight from the touch, not once a frame: the ring must never trail the thumb. */
+  /** Straight from the touch, not once a frame: the drawn thumb must never trail the real one. */
   private drawStick(): void {
     const s = this.thumbs.stick;
     const locked = this.lock.on;
-    const { where, at } = this.thumbs.lane();
-    const { classList } = this.ring;
+    const where = this.thumbs.lane();
+    const { ring, anchor, nubAt } = this;
+    const { classList } = ring;
     classList.toggle('is-held', s !== null);
     classList.toggle('is-locked', locked);
+    classList.toggle('has-lock', !locked && s !== null && s.lockAt > 0);
     classList.toggle('is-arming', !locked && where === 'arming');
     classList.toggle('is-ready', !locked && where === 'ready');
-    // The padlock waits at the end of the lane, and sits close over the ring once she is locked.
-    this.ring.style.setProperty('--lock-at', `${locked ? STICK_REACH + 26 : at}px`);
-    if (s === null) {
-      if (!locked) return;
-      this.ring.style.transform = `translate(${this.home.x}px, ${this.home.y}px)`;
-      this.nub.style.transform = `translate(0px, ${-STICK_REACH * 0.62}px)`;
-      classList.remove('is-running');
-      return;
-    }
-    const dx = s.x - s.fromX;
-    const dy = s.y - s.fromY;
-    this.ring.style.transform = `translate(${s.fromX}px, ${s.fromY}px)`;
-    this.nub.style.transform = `translate(${dx}px, ${dy}px)`;
-    classList.toggle('is-running', !locked && Math.hypot(dx, dy) >= STICK_REACH * INNER_RING);
+    classList.toggle('is-running', !locked && s !== null && Math.hypot(s.x - s.fromX, s.y - s.fromY) >= STICK_REACH * INNER_RING);
+    if (s === null && !locked) return;
+    if (locked) {
+      nubAt.x = s === null ? 0 : s.x - s.fromX;
+      nubAt.y = (s === null ? 0 : s.y - s.fromY) - STICK_REACH * LOCKED_REST;
+      within(nubAt, STICK_REACH);
+    } else this.thumbs.nub(nubAt);
+    ring.style.setProperty('--lock-at', `${anchor.lockAt}px`);
+    ring.style.transform = `translate(${anchor.x}px, ${anchor.y}px)`;
+    this.nub.style.transform = `translate(${nubAt.x}px, ${nubAt.y}px)`;
   }
 
   // ---- What is listened to ------------------------------------------------
@@ -328,6 +336,7 @@ export class Controls {
       const touch = e.pointerType !== 'mouse';
       const button = (e.target as Element).closest<HTMLElement>('[data-button]');
       const id = (button?.dataset.button ?? '') as ButtonId | '';
+      thumbs.laneOpen = this.mine.now.lock && !this.lock.on;
       const job = thumbs.down(e.pointerId, e.clientX, e.clientY, window.innerWidth, id, touch);
       if (job === null) return;
       this.newest = e.pointerId;
@@ -337,7 +346,10 @@ export class Controls {
         button?.classList.add('is-down');
         this.press(id);
       }
-      if (job === 'stick') this.drawStick();
+      if (job === 'stick') {
+        if (!this.lock.on) this.putStick(e.clientX, e.clientY, thumbs.stick?.lockAt ?? 0);
+        this.drawStick();
+      }
     });
     this.on<PointerEvent>(window, 'pointermove', (e) => {
       thumbs.move(e.pointerId, e.clientX, e.clientY);
@@ -346,11 +358,9 @@ export class Controls {
     const lift = (e: PointerEvent): void => {
       const s = thumbs.stick;
       // Only a finger that really lifted, and only on the padlock itself.
-      const lock = e.type === 'pointerup' && s !== null && thumbs.lane(e.pointerId).where === 'ready';
-      const from = s === null ? null : { x: s.fromX, y: s.fromY, dx: s.x - s.fromX, dy: s.y - s.fromY };
+      const lock = e.type === 'pointerup' && thumbs.lane(e.pointerId) === 'ready';
       if (!thumbs.up(e.pointerId)) return;
-      if (lock && from !== null) this.engage(from.dx, -from.dy, from);
-      else if (this.lock.on && from !== null && thumbs.stick === null) this.settle(from);
+      if (lock && s !== null) this.engage(s.x - s.fromX, s.fromY - s.y);
       for (const [id, b] of this.buttons) if (!thumbs.held(id)) b.classList.remove('is-down');
       this.drawStick();
     };
@@ -405,7 +415,7 @@ export class Controls {
       if (this.lock.on) this.lock.sprint = !this.lock.sprint;
       else if (!cockpit.spent) this.sprint.tap();
     }
-    if (id === 'lock') this.unlock('player');
+    if (id === 'lock' && performance.now() - this.lockedAt > LOCK_BOUNCE) this.unlock('player');
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.airborne)) this.fly = true;
     if (id === 'jump') this.jump = true;
@@ -422,7 +432,8 @@ export class Controls {
     }
     const x = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft');
     const y = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown');
-    this.engage(y > 0 ? x : 0, y > 0 ? y : 1, { x: HOME_LEFT + 40, y: window.innerHeight - HOME_BOTTOM - 20 });
+    if (this.thumbs.stick === null) this.putStick(KEYS_LEFT, window.innerHeight - KEYS_BOTTOM, 0);
+    this.engage(y > 0 ? x : 0, y > 0 ? y : 1);
   }
 
   /** Let go of every finger, or of every one but `keep`. */

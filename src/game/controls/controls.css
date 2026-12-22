@@ -18,7 +18,7 @@
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; border-radius: 50%;
   border: 1.5px dashed rgba(241, 230, 208, 0.38);
 }
-/* The way up to the padlock. */
+/* The way up to the padlock. It shows faintly as long as the stick is held, so there is something to aim for. */
 .lane { position: absolute; left: 50%; bottom: calc(100% + 4px); width: 24px; margin-left: -12px; height: 26px; opacity: 0; transition: opacity 0.12s; }
 .lane i {
   position: absolute; left: 6px; width: 10px; height: 10px; border: solid var(--gold); border-width: 2.5px 0 0 2.5px; transform: rotate(45deg); opacity: 0.9;
@@ -33,6 +33,7 @@
 }
 .stick .thumb-lock svg { width: 20px; height: 22px; stroke-width: 2.2; }
 .stick .thumb-lock rect { fill: currentColor; }
+.stick.has-lock .thumb-lock { opacity: 0.45; }
 .stick.is-arming .thumb-lock { opacity: 1; }
 .stick.is-ready { border-color: var(--gold); }
 .stick.is-ready .thumb-lock { opacity: 1; border-style: solid; background: var(--gold); color: #1b0f06; scale: 1.12; }

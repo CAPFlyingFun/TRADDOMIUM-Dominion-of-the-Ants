@@ -49,6 +49,8 @@ Plants grow out of the survey; fallen leaves and twigs are set down on the bumps
 
 In the air there are three things that must stay apart: flying and falling (`ants/air.ts`), and the hop (`ants/hop.ts`). A hop is a curve against time with its own height, two timings and a farthest distance, all world settings; it never touches gravity. Below where it began it turns into a fall. A fall is weight against drag (`ants/aero.ts`): SI units, a fixed 1/120 s step, outlines measured once from the models, no speed limit written down. Wind, gliding and wing lift are not in it yet; wind needs the host to know it too. The host allows a wingless ant exactly the hop its world has, plus a little (`hopLimits` in `net/Host.ts`).
 
+The stick stands where the thumb landed, and its padlock above it, until that touch ends or, locked, until she is unlocked (`anchor` in `controls/Controls.ts`). Neither ever follows a thumb: a padlock that moves can't be reached.
+
 What a player sets for herself is `mine.ts`, kept on her phone and never sent. The world's settings are kept for solo only (`app/savedWorld.ts`); a room's live on the server and are never mixed with them. Both write down only what differs from the defaults. `controls/gearbox.ts` turns it into a share of her top speeds (`gear` in `AntIntent`, never above 1) for Adaptive, Slow and Normal. The movement lock is `controls/travelLock.ts` (on, off, stuck) and `controls/course.ts` (her heading, apart from the camera's). It holds the stick up for her and nothing more: it never steers round anything. That belongs to AI ants, later. The blur is `scene/SpeedBlur.ts`: it goes by her real speed in every mode, and is drawn over the finished picture only while it shows.
 
 ## Online

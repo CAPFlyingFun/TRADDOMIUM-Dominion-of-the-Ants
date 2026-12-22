@@ -2,14 +2,15 @@
  * WHERE EVERY FINGER IS AND WHAT IT IS DOING, as plain numbers.
  *
  * A finger is given one job when it lands and keeps it until it lifts:
- *   stick   landed on the left with no stick up. The stick's middle is where it landed.
+ *   stick   landed on the left with no stick up. The stick's middle is where it landed,
+ *           and stays there until that finger is gone. Only a new touch moves it.
  *   look    landed on the right. One turns the view, two pinch.
  *   button  landed on a button. If it then slides, it turns the view as well, so
  *           she can be steered while Up is held.
  *
  * THE STICK HAS TWO RINGS. In the inner one she creeps and walks, in the outer
- * one she runs. Straight up past the rim is the lane to the padlock: only a thumb
- * lifted right on it locks her (`travelLock.ts`).
+ * one she runs. Straight up past the rim is the lane to the padlock, which stands as
+ * still as the stick does: only a thumb lifted right on it locks her (`travelLock.ts`).
  * `Controls.ts` hands the touches in; nothing here knows about the page.
  *
  * Pure.
@@ -49,13 +50,13 @@ export function paceOfPush(reach: number, sprinting = false): number {
   return INNER_PACE + (1 - INNER_PACE) * Math.min(1, (reach - INNER_RING) / (RUN_FROM - INNER_RING));
 }
 
-/** Points straight up from the stick's middle to the padlock's, nearer when there is little room above, and never nearer than the second. */
+/** Points: the padlock counts this far round its middle, which is as big as it is drawn when lit, and stays this far from the top of the screen. */
+export const LOCK_SIZE = 28;
+const LOCK_ROOM = 26;
+/** Points straight up from the stick's middle to the padlock's, nearer when there is little room above. Never so near that a full push ahead is on it. */
 export const LOCK_AT = 106;
-const LOCK_LEAST = 74;
-/** Points: the padlock counts this far round its middle, and stays this far from the top of the screen. */
-export const LOCK_SIZE = 24;
-const LOCK_ROOM = 30;
-/** The lane starts this far past the rim, and is this wide to either side of straight up, radians. Past the second angle the stick is as it always was. */
+const LOCK_LEAST = STICK_REACH + LOCK_SIZE + 4;
+/** The lane starts this far past the rim, and is this wide to either side of straight up, radians. Past the second angle the drawn thumb stops at the rim. */
 const LANE_FROM = 1.1;
 const LANE_WIDE = (35 * Math.PI) / 180;
 const LANE_GONE = (55 * Math.PI) / 180;
@@ -66,6 +67,16 @@ export type Lane = 'none' | 'arming' | 'ready';
 export interface Move {
   x: number;
   y: number;
+}
+
+/** The same way out, but no farther than `most`. */
+export function within(at: Move, most: number): Move {
+  const far = Math.hypot(at.x, at.y);
+  if (far > most) {
+    at.x *= most / far;
+    at.y *= most / far;
+  }
+  return at;
 }
 
 /** The stick's offset in points (y down, as the screen counts) to a push: right and up are positive. */
@@ -113,8 +124,8 @@ interface Finger {
   y: number;
   /** Has a finger on a button slid far enough to be looking too? */
   sliding: boolean;
-  /** The stick's thumb went right past the padlock: that was a long push, not a wish to lock. */
-  past: boolean;
+  /** Points from the stick's middle up to its padlock, settled when the thumb lands. 0: it has none. */
+  lockAt: number;
 }
 
 export class Thumbs {
@@ -123,7 +134,7 @@ export class Thumbs {
   private turned = 0;
   private tilted = 0;
   private zoomed = 1;
-  /** May the stick lead to the padlock just now? */
+  /** Does a thumb that lands now get a padlock to go to? */
   laneOpen = false;
 
   /** A finger lands. `button` is the button under it, or ''. Mice only ever look. Says which job it got. */
@@ -135,7 +146,8 @@ export class Thumbs {
       if (this.stick !== null) return null;
       job = 'stick';
     }
-    this.fingers.set(id, { job, button, fromX: x, fromY: y, x, y, sliding: false, past: false });
+    const lockAt = Math.min(LOCK_AT, y - LOCK_ROOM);
+    this.fingers.set(id, { job, button, fromX: x, fromY: y, x, y, sliding: false, lockAt: job === 'stick' && this.laneOpen && lockAt >= LOCK_LEAST ? lockAt : 0 });
     this.pinch = this.gap();
     return job;
   }
@@ -155,21 +167,8 @@ export class Thumbs {
     }
     f.x = x;
     f.y = y;
-    if (f.job === 'stick') {
-      // Past the rim the stick follows the thumb, so turning back answers at once.
-      // In the lane to the padlock it waits, or nobody could ever reach it.
-      const ox = x - f.fromX;
-      const oy = y - f.fromY;
-      const far = Math.hypot(ox, oy);
-      const slack = this.slack(f, ox, oy);
-      if (far > slack) {
-        if (slack > STICK_REACH && Math.atan2(Math.abs(ox), -oy) < LANE_WIDE) f.past = true;
-        const keep = f.past ? STICK_REACH : slack;
-        f.fromX = x - (ox / far) * keep;
-        f.fromY = y - (oy / far) * keep;
-      } else if (far < STICK_REACH * 0.9) f.past = false;
-      return;
-    }
+    // However far the thumb goes, the stick stays: a middle that came along would take the padlock with it.
+    if (f.job === 'stick') return;
     if (f.job === 'look' && this.pinch > 0) {
       const gap = this.gap();
       if (gap > 0) this.zoomed *= this.pinch / gap;
@@ -180,31 +179,23 @@ export class Thumbs {
     this.tilted += dy * TILT_PER_POINT;
   }
 
-  /** How far the thumb may get from the stick's middle, this way out, before the stick comes along. */
-  private slack(f: Finger, ox: number, oy: number): number {
-    const at = this.lockAt(f);
-    if (at === 0 || f.past) return STICK_REACH;
-    const aside = Math.atan2(Math.abs(ox), -oy);
-    const share = Math.min(1, Math.max(0, (LANE_GONE - aside) / (LANE_GONE - LANE_WIDE)));
-    return STICK_REACH + (at + LOCK_SIZE - STICK_REACH) * share;
-  }
-
-  /** Points from this stick's middle up to its padlock. 0: there is none, or no room for one. */
-  private lockAt(f: Readonly<Finger>): number {
-    if (!this.laneOpen) return 0;
-    const at = Math.min(LOCK_AT, f.fromY - LOCK_ROOM);
-    return at < LOCK_LEAST ? 0 : at;
-  }
-
-  /** Where the stick's thumb is in the lane, and how far up the padlock is. `id`: only if it is that finger. */
-  lane(id?: number): { readonly where: Lane; readonly at: number } {
+  /** Where the stick's thumb is in the lane. `id`: only if it is that finger. */
+  lane(id?: number): Lane {
     const f = this.stick;
-    const at = f === null || (id !== undefined && this.fingers.get(id) !== f) ? 0 : this.lockAt(f);
-    if (f === null || at === 0) return { where: 'none', at: LOCK_AT };
+    if (f === null || f.lockAt === 0 || (id !== undefined && this.fingers.get(id) !== f)) return 'none';
     const ox = f.x - f.fromX, oy = f.y - f.fromY;
-    if (f.past) return { where: 'none', at };
-    if (Math.hypot(ox, oy + at) <= LOCK_SIZE) return { where: 'ready', at };
-    return { where: Math.hypot(ox, oy) > STICK_REACH * LANE_FROM && Math.atan2(Math.abs(ox), -oy) < LANE_WIDE ? 'arming' : 'none', at };
+    if (Math.hypot(ox, oy + f.lockAt) <= LOCK_SIZE) return 'ready';
+    return Math.hypot(ox, oy) > STICK_REACH * LANE_FROM && Math.atan2(Math.abs(ox), -oy) < LANE_WIDE ? 'arming' : 'none';
+  }
+
+  /** Where to draw the stick's thumb, points from its middle: under the real one, but no farther than the rim, or in the lane the padlock. */
+  nub(out: Move): Move {
+    const f = this.stick;
+    out.x = f === null ? 0 : f.x - f.fromX;
+    out.y = f === null ? 0 : f.y - f.fromY;
+    const aside = Math.atan2(Math.abs(out.x), -out.y);
+    const share = Math.min(1, Math.max(0, (LANE_GONE - aside) / (LANE_GONE - LANE_WIDE)));
+    return within(out, STICK_REACH + (f === null || f.lockAt === 0 ? 0 : (f.lockAt - STICK_REACH) * share));
   }
 
   /** A finger lifts, slides off the glass, or is taken by the phone: all the same. */
