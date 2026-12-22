@@ -14,6 +14,7 @@ import type { LinkState, LinkStatus } from '../net/link';
 import type { SettingsBox } from '../settings';
 import { cockpit } from './cockpit';
 import { LayoutBox } from './layout';
+import { LayoutEditor } from './LayoutEditor';
 import { Panel } from './Panel';
 
 export interface HudFrame {
@@ -74,6 +75,12 @@ class Line {
     if (words !== '') this.element.textContent = words;
     this.element.hidden = words === '';
   }
+
+  /** Something to see while the controls are arranged. `null`: whatever was last said. */
+  sample(words: string | null): void {
+    this.element.textContent = words ?? this.words;
+    this.element.hidden = words === null && this.words === '';
+  }
 }
 
 export class Hud {
@@ -104,6 +111,7 @@ export class Hud {
   private steady = 0;
   private readonly layout: LayoutBox;
   private readonly off: (() => void)[] = [];
+  private editor: LayoutEditor | null = null;
 
   constructor(private readonly options: HudOptions) {
     const { element } = this;
@@ -141,6 +149,7 @@ export class Hud {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);
       },
+      onArrange: () => this.arrange(),
     });
     this.layout = options.layout ?? new LayoutBox();
     for (const [name, label] of [['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players and test info'], ['breath', 'Stamina'], ['speed', 'Speed'], ['menu', 'Menu']]) {
@@ -168,6 +177,8 @@ export class Hud {
   }
 
   update(f: HudFrame): void {
+    // What shows is only there to be moved.
+    if (cockpit.editing) return;
     const { body, link } = f;
     const now = performance.now();
     cockpit.flies = ANT_KINDS[body.kind].flies;
@@ -232,12 +243,42 @@ export class Hud {
     }
   }
 
+  /** The menu makes way, and everything that can be moved shows, with something in it. */
+  private arrange(): void {
+    if (this.editor !== null) return;
+    this.dressForMoving(true);
+    this.editor = new LayoutEditor(this.layout, () => this.arranged());
+    this.element.append(this.editor.element);
+    this.editor.open();
+  }
+
+  /** Done: back into the game. */
+  private arranged(): void {
+    this.editor?.dispose();
+    this.editor = null;
+    this.dressForMoving(false);
+    this.panel.close();
+  }
+
+  private dressForMoving(on: boolean): void {
+    cockpit.editing = on;
+    this.layout.refresh();
+    this.element.classList.toggle('is-arranging', on);
+    this.alert.sample(on ? 'Messages show here' : null);
+    this.loading.sample(on ? 'Loading land nearby' : null);
+    this.tired.sample(on ? 'Out of breath' : null);
+    this.speed.sample(on ? '10 cm/s' : null);
+  }
+
   private readonly onKey = (e: KeyboardEvent): void => {
-    if (e.code === 'Escape' && !e.repeat) this.panel.toggle();
+    if (e.code !== 'Escape' || e.repeat) return;
+    if (this.editor !== null) this.arranged();
+    else this.panel.toggle();
   };
 
   dispose(): void {
     window.removeEventListener('keydown', this.onKey);
+    this.editor?.dispose();
     for (const off of this.off) off();
     this.panel.dispose();
     cockpit.panelOpen = cockpit.editing = false;

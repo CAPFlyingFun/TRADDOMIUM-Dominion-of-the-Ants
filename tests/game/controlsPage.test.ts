@@ -6,7 +6,7 @@ import type { AntKindId } from '../../src/game/ants/kinds';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
 import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
-import type { LayoutBox } from '../../src/game/controls/layout';
+import { LayoutBox, readLayout } from '../../src/game/controls/layout';
 import { snapped, stepped, valueText } from '../../src/game/controls/Panel';
 import { MineBox, MY_DEFAULTS, MY_DIALS } from '../../src/game/mine';
 import type { LinkStatus } from '../../src/game/net/link';
@@ -738,5 +738,112 @@ describe('the menu panel', () => {
     expect(say('creepSpeed', 0.5)).toBe('0.5 cm/s');
     expect(say('hopWorker', 1.5)).toBe('1.5× her length');
     expect(say('soldierSpeed', 12.8)).toBe('12.8 cm/s');
+  });
+});
+
+describe('Edit controls', () => {
+  /** jsdom lays nothing out. Every control is 60 by 40 where its style puts it, or in the middle. */
+  const boxes = (): void => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const { style } = this as HTMLElement;
+      const at = (v: string, all: number): number => (Number(/([\d.]+)%, calc/.exec(v)?.[1] ?? 50) / 100) * all;
+      const size = Number(/scale\(([\d.]+)\)/.exec(style?.transform ?? '')?.[1] ?? 1);
+      const w = 60 * size, h = 40 * size, x = at(style?.left ?? '', 932), y = at(style?.top ?? '', 430);
+      return { left: x - w / 2, top: y - h / 2, width: w, height: h, right: x + w / 2, bottom: y + h / 2, x: x - w / 2, y: y - h / 2, toJSON: () => '' } as DOMRect;
+    });
+  };
+  afterEach(() => void vi.restoreAllMocks());
+  const outline = (id: string): HTMLElement => ui.querySelector(`[data-item="${id}"]`) as HTMLElement;
+  const drag = (id: string, dx: number, dy: number, end = 'pointerup'): void => {
+    touch(outline(id), 'pointerdown', 1, 400, 200);
+    touch(outline(id), 'pointermove', 1, 400 + dx, 200 + dy);
+    touch(outline(id), end, 1, 400 + dx, 200 + dy);
+  };
+  const start = (): { c: Controls; h: Hud; layout: LayoutBox } => {
+    boxes();
+    const mine = new MineBox(), layout = new LayoutBox();
+    const c = thumbs(mine, layout);
+    const h = new Hud({ settings: new SettingsBox(), mine, layout, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
+    ui.append(h.element);
+    open.push(h);
+    h.update(hudFrame());
+    c.read();
+    part('hud-menu').click();
+    part('panel-settings').click();
+    part('panel-arrange').click();
+    return { c, h, layout };
+  };
+
+  it('shows every control there is, hers to use now or not, and stills the game under them', () => {
+    const { c } = start();
+    for (const id of ['stick', 'rise', 'land', 'sink', 'jump', 'view', 'compass', 'place', 'alert', 'side', 'breath', 'speed', 'menu']) expect(outline(id)).not.toBeNull();
+    for (const id of ['rise', 'land', 'sink', 'jump']) expect(button(id).hidden).toBe(false);
+    expect(part('hud-alert').hidden).toBe(false);
+    touch(host, 'pointerdown', 9, 150, 260);
+    touch(window, 'pointermove', 9, 150, 160);
+    expect(c.read()).toMatchObject({ moveX: 0, moveY: 0 });
+    part('arrange-done').click();
+    c.read();
+    expect(cockpit).toMatchObject({ panelOpen: false, editing: false });
+    expect(button('land').hidden).toBe(true);
+    expect(part('hud-alert').hidden).toBe(true);
+    expect(ui.querySelector('.arrange')).toBeNull();
+  });
+
+  it('moves and resizes, keeps it for next time, and puts everything back at once', () => {
+    const { c, layout } = start();
+    drag('jump', -100, -50);
+    expect(button('jump').style.position).toBe('fixed');
+    expect(layout.get('jump')?.x).toBeCloseTo(0.5 - 100 / 932, 5);
+    const slider = ui.querySelector('.arrange-bar input') as HTMLInputElement;
+    slider.value = '150';
+    slider.dispatchEvent(new Event('input'));
+    slider.dispatchEvent(new Event('change'));
+    expect(button('jump').style.transform).toContain('scale(1.5)');
+    expect(new LayoutBox().get('jump')).toEqual(layout.get('jump'));
+    // The stick rests where it was put, as big as it was made.
+    drag('stick', -200, 40);
+    const at = layout.get('stick')!;
+    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe(`translate(${at.x * 932}px, ${at.y * 430}px) scale(0.75)`);
+    part('arrange-reset').click();
+    expect(button('jump').style.position).toBe('');
+    expect(new LayoutBox().get('jump')).toBeUndefined();
+    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe('translate(110px, 285px) scale(0.75)');
+    part('arrange-done').click();
+    c.read();
+  });
+
+  it('loses nothing off the edge, the menu button least of all', () => {
+    const { layout } = start();
+    drag('menu', 5000, -5000);
+    expect(layout.get('menu')).toMatchObject({ x: (932 - 30) / 932, y: 20 / 430 });
+    drag('menu', -5000, 5000, 'pointercancel');
+    expect(layout.get('menu')).toMatchObject({ x: 30 / 932, y: (430 - 20) / 430 });
+  });
+
+  it('takes a press that hardly moves for picking, not moving', () => {
+    const { layout } = start();
+    drag('view', 3, 2);
+    expect(layout.get('view')).toBeUndefined();
+    expect(ui.querySelector('.arrange-bar strong')?.textContent).toBe('View');
+  });
+
+  it('gives the stick the side of the screen it rests on', () => {
+    const layout = new LayoutBox();
+    layout.put('stick', { x: 0.8, y: 0.6, size: 0.75 });
+    const c = thumbs(undefined, layout);
+    touch(host, 'pointerdown', 1, 700, 260);
+    touch(window, 'pointermove', 1, 700, 150);
+    expect(c.read()).toMatchObject({ moveY: 1, turn: 0 });
+    touch(host, 'pointerdown', 2, 200, 200);
+    touch(window, 'pointermove', 2, 300, 200);
+    expect(c.read().turn).toBeGreaterThan(0.3);
+  });
+
+  it('makes sense of rubbish', () => {
+    expect(readLayout('no')).toEqual({});
+    expect(readLayout({ a: null, b: { x: 1 }, c: { x: 9, y: -1, size: 50 }, d: { x: NaN, y: 0, size: 1 } })).toEqual({ c: { x: 1, y: 0, size: 2 } });
+    localStorage.setItem('dominion.layout', '{oops');
+    expect(new LayoutBox().get('menu')).toBeUndefined();
   });
 });

@@ -53,6 +53,8 @@ The stick is Galaxy Defenders: Motherlands' own, with its numbers (`controls/thu
 
 Unlike there, the stick comes to wherever the thumb lands, as near as all of it fits on the screen (`placeStick`). It stands there, padlock and paces with it, until that touch ends or, locked, until she is unlocked (`anchor` in `controls/Controls.ts`). It never follows a thumb: a padlock that moves can't be reached. A tap on a pace picks it; a slide that begins on one is the stick's.
 
+Every control can be moved and resized (Settings → Edit controls). Whoever makes one hands it to `controls/layout.ts` with `track`, and that puts it in its place; `controls/LayoutEditor.ts` is the screen for it. A new control on the screen must be tracked too, and must not count on a parent with `transform`, `filter` or `contain`, or its place would be measured from there.
+
 What a player sets for herself is `mine.ts`, kept on her phone and never sent. The world's settings are kept for solo only (`app/savedWorld.ts`); a room's live on the server and are never mixed with them. Both write down only what differs from the defaults. Which pace she chose is one of them. The movement lock is `controls/travelLock.ts` (on, off, stuck) and `controls/course.ts` (her heading, apart from the camera's). It holds the stick up for her and nothing more: it never steers round anything. That belongs to AI ants, later. The blur is `scene/SpeedBlur.ts`: it goes by her real speed, whatever was chosen, and is drawn over the finished picture only while it shows.
 
 ## Online

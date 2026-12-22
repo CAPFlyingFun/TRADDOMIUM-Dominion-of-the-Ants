@@ -18,6 +18,8 @@ export interface PanelOptions {
   readonly changeSetting: (id: string, value: number) => void;
   readonly onLeave: () => void;
   readonly onOpen: (open: boolean) => void;
+  /** The player wants to move the controls about. */
+  readonly onArrange: () => void;
   readonly version: string;
 }
 
@@ -263,6 +265,12 @@ export class Panel {
       into.append(h);
     };
     head('Controls');
+    const arrange = document.createElement('button');
+    arrange.type = 'button';
+    arrange.className = 'panel-big panel-arrange';
+    arrange.textContent = 'Edit controls';
+    arrange.addEventListener('click', () => this.options.onArrange());
+    into.append(arrange);
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }));
     into.append(lock.element);
     head('Motion blur');
