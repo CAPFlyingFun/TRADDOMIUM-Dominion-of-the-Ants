@@ -7,6 +7,8 @@
  * the host → place the camera → stream and light the island → draw everyone.
  */
 import * as THREE from 'three';
+import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
+import { familyReach, OBJECT_FAMILIES } from '../../engine/world/objects/families';
 import { world as worldPoint } from '../../engine/world/coords';
 import { AntView, prepareAnt } from '../ants/AntView';
 import { newBody, poseOf, type AntBody } from '../ants/body';
@@ -24,7 +26,7 @@ import { copy } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island, type Quality } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
-import { TwoPass } from './TwoPass';
+import { reachesFar, SPLIT, TwoPass } from './TwoPass';
 
 export interface WorldOptions {
   readonly gl: THREE.WebGLRenderer;
@@ -56,6 +58,8 @@ export class World {
   private readonly surface: CombinedSurface;
   private readonly offCorrection: () => void;
   private fps = 60;
+  /** Plant families drawn past the near picture's end. */
+  private readonly farPlants: ReadonlySet<string>;
 
   static async open(options: WorldOptions): Promise<World> {
     options.onProgress(0, 'Finding your colony');
@@ -73,6 +77,9 @@ export class World {
     const { link, identity } = options;
     this.passes = new TwoPass(options.gl);
     this.scene.fog = island.fog;
+    const radius = objectRadius(detailFor(options.quality));
+    // A crown or a boulder sticks out a few metres past where it stands.
+    this.farPlants = new Set(OBJECT_FAMILIES.filter((f) => familyReach(f, radius) > SPLIT - 800));
     this.scene.add(island.group);
     this.detail = new GroundDetail({
       baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), quality: options.quality, look,
@@ -138,7 +145,20 @@ export class World {
   }
 
   render(): void {
+    this.markFar();
     this.passes.render(this.scene, this.island.background);
+  }
+
+  /** Every frame, because the sea and the sky make parts of themselves as they need them. It is a few dozen objects. */
+  private markFar(): void {
+    const { island } = this;
+    const plants = island.objects.group;
+    reachesFar(this.scene, (o) => {
+      let p: THREE.Object3D | null = o;
+      while (p !== null && p !== island.group && p !== plants) p = p.parent;
+      // Plants are named by family; only some are drawn past the split, and only on high.
+      return p === island.group || (p === plants && this.farPlants.has(o.name));
+    });
   }
 
   resize(width: number, height: number): void {

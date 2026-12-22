@@ -5,15 +5,31 @@
  * kilometres. One depth buffer can't tell those apart, so the frame is drawn
  * twice from the same eye: everything past SPLIT first, then the depth is
  * wiped and everything nearer is drawn on top. Things that lie across the split
- * are drawn in both, each pass keeping only its own side.
+ * are drawn in both, each pass keeping only its own side. Small things that never
+ * reach that far are drawn once.
  */
 import * as THREE from 'three';
 
-/** cm. The near picture reaches 60 m; the far one starts a little sooner so no gap shows. */
+/** cm. The near picture reaches 60 m; the far one starts a hair sooner so no gap shows. */
 export const SPLIT = 6000;
-const OVERLAP = 0.97;
+// Only a sliver: whatever is see-through, like the sea, is blended twice inside it.
+const OVERLAP = 0.999;
 export const FAR_CLIP = 6_000_000;
 export const NEAREST = 0.04;
+
+/**
+ * The far picture shows only what is marked for it with `reachesFar`. Anything
+ * unmarked is taken to end inside 60 m and is drawn once, not twice: every
+ * pebble, blade and ant.
+ */
+const FAR_LAYER = 2;
+
+/** Mark a thing, and everything under it, as visible past 60 m. Lights always are, or the two pictures would be lit differently. */
+export function reachesFar(root: THREE.Object3D, reaches: (o: THREE.Object3D) => boolean = () => true): void {
+  root.traverse((o) => {
+    if ((o as THREE.Light).isLight || reaches(o)) o.layers.enable(FAR_LAYER);
+  });
+}
 
 export class TwoPass {
   readonly near = new THREE.PerspectiveCamera(60, 1, NEAREST, SPLIT);
@@ -24,6 +40,7 @@ export class TwoPass {
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFShadowMap;
     gl.shadowMap.autoUpdate = false;
+    this.far.layers.set(FAR_LAYER);
   }
 
   resize(width: number, height: number): void {
@@ -53,10 +70,10 @@ export class TwoPass {
     this.sync();
     this.gl.setClearColor(background, 1);
     this.gl.clear();
-    // One shadow map serves both passes.
-    this.gl.shadowMap.needsUpdate = true;
     this.gl.render(scene, this.far);
     this.gl.clearDepth();
+    // Shadows are drawn with the near picture: no shadow reaches past it.
+    this.gl.shadowMap.needsUpdate = true;
     this.gl.render(scene, this.near);
   }
 }
