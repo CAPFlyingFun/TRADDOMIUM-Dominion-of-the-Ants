@@ -10,7 +10,7 @@
  *   ring 3  the next          she builds UP slowly
  *   ring 4  the outer ring    she builds UP quickly
  *
- * She builds up to the pace the player chose on the curve and never past it.
+ * She builds up to the pace the player picked and never past it.
  * That choice is the player's: nothing here changes it. Choosing a slower one
  * while she is faster eases her down to it.
  *

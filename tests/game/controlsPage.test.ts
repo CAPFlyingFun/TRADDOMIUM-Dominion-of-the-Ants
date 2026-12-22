@@ -52,9 +52,14 @@ function screen(box = new SettingsBox(), change: (id: string, v: number) => void
   open.push(h);
   return h;
 }
-const arc = (): SVGElement => host.querySelector('.pace-arc') as SVGElement;
-const pace = (id: string): SVGElement => host.querySelector(`[data-button="pace-${id}"]`) as SVGElement;
-const chosen = (): string[] => [...host.querySelectorAll<SVGElement>('.pace.is-on')].map((g) => g.dataset.button ?? '');
+const pick = (name: string): HTMLElement => host.querySelector(`.picker${name && `-${name}`}`) as HTMLElement;
+const pace = (id: string): HTMLElement => host.querySelector(`[data-button="pace-${id}"]`) as HTMLElement;
+const chosen = (): string[] => [...host.querySelectorAll<HTMLElement>('.pace.is-on')].map((g) => g.dataset.button ?? '');
+/** A quick tap on something in the pace picker. */
+const tapPace = (id: string, finger = 1): void => {
+  touch(pace(id), 'pointerdown', finger, 466, 375);
+  touch(window, 'pointerup', finger, 467, 376);
+};
 const button = (id: string): HTMLButtonElement => host.querySelector(`[data-button="${id}"]`) as HTMLButtonElement;
 const part = (name: string): HTMLElement => ui.querySelector(`.${name}`) as HTMLElement;
 
@@ -113,7 +118,7 @@ describe('the buttons', () => {
     c.read();
     expect(button('rise').hidden).toBe(true);
     expect(button('jump').hidden).toBe(false);
-    expect(arc().hasAttribute('hidden')).toBe(false);
+    expect(pick('name').textContent).toBe('March');
 
     h.update(hudFrame('flyer'));
     c.read();
@@ -128,8 +133,10 @@ describe('the buttons', () => {
     expect(button('rise').textContent).toBe('Up');
     expect(button('sink').hidden).toBe(false);
     expect(button('land').hidden).toBe(false);
-    // The paces are for her feet.
-    expect(arc().hasAttribute('hidden')).toBe(true);
+    // The paces are for her feet: up here there is nothing to open.
+    expect(pick('name').textContent).toBe('Flying');
+    tapPace('menu');
+    expect(pick('tray').hidden).toBe(true);
   });
 
   it('take off once for a tap, then climb while held', () => {
@@ -159,24 +166,30 @@ describe('the buttons', () => {
     expect(c.read().switchView).toBe(false);
   });
 
-  it('pick a pace on the curve with a tap, light it, and keep the choice for next time', () => {
+  it('open the five paces with a tap, pick one, close them, and keep the choice for next time', () => {
     const c = thumbs();
+    const h = screen();
+    h.update(hudFrame());
     c.read();
+    expect(pick('tray').hidden).toBe(true);
     expect(chosen()).toEqual(['pace-march']);
-    const tap = (id: string): void => {
-      touch(pace(id), 'pointerdown', 1, 240, 300);
-      expect(pace(id).classList.contains('is-down')).toBe(true);
-      touch(window, 'pointerup', 1, 241, 301);
-      expect(pace(id).classList.contains('is-down')).toBe(false);
+    for (const [id, name] of [['creep', 'Creep'], ['rush', 'Rush'], ['scout', 'Scout']]) {
+      tapPace('menu');
+      expect(pick('tray').hidden).toBe(false);
+      expect(pick('pill').getAttribute('aria-expanded')).toBe('true');
+      tapPace(id);
+      expect(pick('tray').hidden).toBe(true);
       c.read();
-    };
-    for (const id of ['creep', 'rush', 'scout']) {
-      tap(id);
       expect(chosen()).toEqual([`pace-${id}`]);
+      expect(pick('name').textContent).toBe(name);
       expect(new MineBox().now.pace).toBe(id);
     }
-    // Tapping one never walks her.
+    // Neither tap ever walks her.
     expect(c.read()).toMatchObject({ moveX: 0, moveY: 0 });
+    // A second tap on the pill puts them away.
+    tapPace('menu');
+    tapPace('menu');
+    expect(pick('tray').hidden).toBe(true);
     // On a computer: the numbers, and C for the next.
     const key = (code: string): void => void window.dispatchEvent(new KeyboardEvent('keydown', { code }));
     key('Digit2');
@@ -190,37 +203,97 @@ describe('the buttons', () => {
     expect(chosen()).toEqual(['pace-scout']);
   });
 
-  it('let a thumb that lands on a pace and slides walk her, without picking it', () => {
+  it('say what each pace is for this ant in this world', () => {
     const c = thumbs();
-    c.read();
-    touch(pace('rush'), 'pointerdown', 1, 220, 280);
-    for (let y = 275; y >= 205; y -= 5) touch(window, 'pointermove', 1, 220, y);
-    expect(c.read().moveY).toBe(1);
-    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toContain('translate(220px, 280px)');
-    touch(window, 'pointerup', 1, 220, 205);
-    expect(c.read()).toMatchObject({ moveY: 0, locked: false });
-    expect(chosen()).toEqual(['pace-march']);
+    const box = new SettingsBox();
+    const h = screen(box);
+    const words = (kind: AntKindId): string[] => {
+      for (let i = 0; i < 6; i++) h.update(hudFrame(kind));
+      c.read();
+      return [...host.querySelectorAll('.pace small')].map((e) => e.textContent ?? '');
+    };
+    expect(words('worker')).toEqual(['0.5 cm/s', '2 cm/s', '5 cm/s', '10 cm/s', '16 cm/s']);
+    expect(words('soldier')).toEqual(['0.4 cm/s', '1.6 cm/s', '4 cm/s', '8 cm/s', '12.8 cm/s']);
+    expect(words('flyer')).toEqual(['0.35 cm/s', '1.4 cm/s', '3.5 cm/s', '7 cm/s', '11.2 cm/s']);
+    // A slider in Settings is heard at once.
+    box.set('marchSpeed', 12);
+    expect(words('worker')[3]).toBe('12 cm/s');
   });
 
-  it('show the pace she is really going at, and dim Rush while she is out of breath', () => {
+  it('put the paces away for any other touch, which does what it came for', () => {
+    const c = thumbs();
+    c.read();
+    tapPace('menu');
+    touch(host, 'pointerdown', 5, 700, 200);
+    touch(window, 'pointermove', 5, 760, 200);
+    expect(pick('tray').hidden).toBe(true);
+    expect(c.read().turn).toBeGreaterThan(0.3);
+    // With the other thumb on the stick all the while, they open and are picked from.
+    touch(host, 'pointerdown', 1, 150, 300);
+    touch(window, 'pointermove', 1, 150, 215);
+    tapPace('menu', 2);
+    expect(pick('tray').hidden).toBe(false);
+    expect(chosen()).toEqual(['pace-march']);
+    tapPace('forage', 2);
+    expect(c.read().moveY).toBeCloseTo(1, 5);
+    expect(chosen()).toEqual(['pace-forage']);
+    // And the menu puts them away too.
+    tapPace('menu', 2);
+    cockpit.panelOpen = true;
+    c.read();
+    expect(pick('tray').hidden).toBe(true);
+  });
+
+  it('let a thumb that lands on the pill and slides walk her, without opening it', () => {
+    const c = thumbs();
+    c.read();
+    touch(pace('menu'), 'pointerdown', 1, 380, 300);
+    for (let y = 295; y >= 225; y -= 5) touch(window, 'pointermove', 1, 380, y);
+    expect(c.read().moveY).toBeCloseTo(1, 5);
+    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toContain('translate(380px, 300px)');
+    touch(window, 'pointerup', 1, 380, 225);
+    expect(c.read()).toMatchObject({ moveY: 0, locked: false });
+    expect(pick('tray').hidden).toBe(true);
+  });
+
+  it('show how fast she really is, which pace that is, and dim Rush while she is out of breath', () => {
     const c = thumbs();
     const h = screen();
     const body = newBody('worker', world(0, 0), 0);
     const now = (speed: number, spent = false): string[] => {
       Object.assign(body, { speed, spent });
-      for (let i = 0; i < 60; i++) h.update(hudFrame('worker', { body }));
-      c.read();
-      return [...host.querySelectorAll<SVGElement>('.pace.is-now')].map((g) => g.dataset.button ?? '');
+      for (let i = 0; i < 60; i++) {
+        h.update(hudFrame('worker', { body }));
+        c.read();
+      }
+      return [...host.querySelectorAll<HTMLElement>('.pace.is-now')].map((g) => g.dataset.button ?? '');
     };
     expect(now(0)).toEqual([]);
+    expect(pick('speed').textContent).toBe('0 cm/s');
     expect(now(0.5)).toEqual(['pace-creep']);
-    expect(part('hud-speed').textContent).toBe('0.5 cm/s');
+    expect(pick('speed').textContent).toBe('0.5 cm/s');
     expect(now(5)).toEqual(['pace-scout']);
     expect(now(16)).toEqual(['pace-rush']);
-    expect(part('hud-speed').textContent).toBe('16 cm/s');
+    expect(pick('speed').textContent).toBe('16.0 cm/s');
     expect(now(10, true)).toEqual(['pace-march']);
     expect(pace('rush').classList.contains('is-resting')).toBe(true);
     expect(pace('march').classList.contains('is-resting')).toBe(false);
+  });
+
+  it('let a mouse take hold of the stick itself, and look round everywhere else', () => {
+    const c = thumbs();
+    c.read();
+    const mouse = { pointerType: 'mouse' };
+    touch(host, 'pointerdown', 1, 94, 338, mouse);
+    touch(window, 'pointermove', 1, 94, 338 - 75, mouse);
+    expect(c.read()).toMatchObject({ moveY: 1, turn: 0 });
+    touch(window, 'pointerup', 1, 94, 263, mouse);
+    expect(c.read().moveY).toBe(0);
+    touch(host, 'pointerdown', 1, 300, 150, mouse);
+    touch(window, 'pointermove', 1, 360, 150, mouse);
+    const f = c.read();
+    expect(f.moveY).toBe(0);
+    expect(f.turn).toBeGreaterThan(0.3);
   });
 
   it('hop with Space, unless she has wings', () => {
@@ -487,13 +560,17 @@ describe('the movement lock', () => {
     expect(c.read().steer).toBe(-1);
   });
 
-  it('stays on while another pace is picked', () => {
+  it('stays on, going the same way, while another pace is picked', () => {
     const c = thumbs();
     lockIt(c);
-    touch(pace('creep'), 'pointerdown', 2, 240, 220);
-    touch(window, 'pointerup', 2, 240, 220);
-    expect(c.read()).toMatchObject({ locked: true, moveY: 1, steer: 0 });
+    const before = { ...c.read() }, at = standing();
+    tapPace('menu', 2);
+    expect(c.read()).toEqual(before);
+    tapPace('creep', 2);
+    for (let i = 0; i < 5; i++) expect(c.read()).toEqual(before);
+    expect(before).toMatchObject({ locked: true, moveX: 0, moveY: 1, steer: 0 });
     expect(chosen()).toEqual(['pace-creep']);
+    expect(standing()).toEqual(at);
   });
 
   it('says why when it lets go by itself, and is gone when turned off in Settings', () => {
@@ -537,20 +614,26 @@ describe('the information', () => {
     watch.disconnect();
   });
 
-  it('shows stamina only while it isn’t full, and says when she is spent', () => {
+  it('shows who she is and how much breath she has, and no number the game doesn’t keep', () => {
     const h = screen();
-    const body = newBody('worker', world(0, 0), 0);
-    h.update(hudFrame('worker', { body }));
-    expect(part('hud-breath').className).not.toContain('is-shown');
+    const body = newBody('soldier', world(0, 0), 0);
+    h.update(hudFrame('soldier', { body }));
+    const plate = part('hud-vitals');
+    expect(plate.querySelector('strong')?.textContent).toBe('Soldier');
+    expect(plate.querySelector('img')?.src).toContain('ui/soldier.webp');
+    expect(plate.querySelectorAll('.vital')).toHaveLength(1);
+    expect(plate.textContent).not.toMatch(/Lv|level|health|hunger|water/i);
+    const bar = part('vital-bar'), words = part('vital-words');
+    expect(words.textContent).toBe('100%');
     body.stamina = 0.4;
-    h.update(hudFrame('worker', { body }));
-    expect(part('hud-breath').className).toContain('is-shown');
-    expect(part('hud-bar').style.transform).toBe('scaleX(0.400)');
-    body.stamina = 0.1;
-    body.spent = true;
-    h.update(hudFrame('worker', { body }));
-    expect(part('hud-breath').className).toContain('is-spent');
-    expect(part('hud-tired').textContent).toBe('Out of breath');
+    h.update(hudFrame('soldier', { body }));
+    expect(bar.style.transform).toBe('scaleX(0.400)');
+    expect(words.textContent).toBe('40%');
+    expect(part('hud-tired').hidden).toBe(true);
+    Object.assign(body, { stamina: 0, spent: true });
+    h.update(hudFrame('soldier', { body }));
+    expect(plate.className).toContain('is-spent');
+    expect(words.textContent).toBe('0%');
     expect(part('hud-tired').hidden).toBe(false);
   });
 
@@ -776,7 +859,7 @@ describe('Edit controls', () => {
 
   it('shows every control there is, hers to use now or not, and stills the game under them', () => {
     const { c } = start();
-    for (const id of ['stick', 'rise', 'land', 'sink', 'jump', 'view', 'compass', 'place', 'alert', 'side', 'breath', 'speed', 'menu']) expect(outline(id)).not.toBeNull();
+    for (const id of ['stick', 'paces', 'rise', 'land', 'sink', 'jump', 'view', 'vitals', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id)).not.toBeNull();
     for (const id of ['rise', 'land', 'sink', 'jump']) expect(button(id).hidden).toBe(false);
     expect(part('hud-alert').hidden).toBe(false);
     touch(host, 'pointerdown', 9, 150, 260);
@@ -808,7 +891,7 @@ describe('Edit controls', () => {
     part('arrange-reset').click();
     expect(button('jump').style.position).toBe('');
     expect(new LayoutBox().get('jump')).toBeUndefined();
-    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe('translate(110px, 285px) scale(0.75)');
+    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe('translate(94px, 338px) scale(0.75)');
     part('arrange-done').click();
     c.read();
   });
@@ -816,9 +899,55 @@ describe('Edit controls', () => {
   it('loses nothing off the edge, the menu button least of all', () => {
     const { layout } = start();
     drag('menu', 5000, -5000);
-    expect(layout.get('menu')).toMatchObject({ x: (932 - 30) / 932, y: 20 / 430 });
+    const at = (): number[] => [layout.get('menu')!.x * 932, layout.get('menu')!.y * 430];
+    expect(at()[0]).toBeCloseTo(932 - 30, 1);
+    expect(at()[1]).toBeCloseTo(20, 1);
     drag('menu', -5000, 5000, 'pointercancel');
-    expect(layout.get('menu')).toMatchObject({ x: 30 / 932, y: (430 - 20) / 430 });
+    expect(at()[0]).toBeCloseTo(30, 1);
+    expect(at()[1]).toBeCloseTo(430 - 20, 1);
+  });
+
+  it('lets nothing end up on top of anything else, moved or grown', () => {
+    const { layout } = start();
+    // jsdom has them all in the middle. Out of one another's way first.
+    const spots: Record<string, [number, number]> = { stick: [-300, 0], paces: [0, 180], rise: [200, 60], land: [300, 60], sink: [200, 130], jump: [300, 130], view: [250, -180], vitals: [-350, -180], compass: [0, -190], place: [0, -140], alert: [0, -90], side: [-350, -130], menu: [380, -180] };
+    for (const [id, [dx, dy]] of Object.entries(spots)) drag(id, dx, dy);
+    const box = (id: string): DOMRect => layout.items.find((i) => i.id === id)!.element.getBoundingClientRect();
+    const clear = (): boolean => {
+      const all = layout.items.filter((i) => i.id !== 'stick').map((i) => box(i.id));
+      return all.every((a, i) => all.slice(i + 1).every((b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+    };
+    expect(clear()).toBe(true);
+    // Jump dragged right onto Land: red while it is there, beside it once let go.
+    touch(outline('jump'), 'pointerdown', 1, 400, 200);
+    touch(outline('jump'), 'pointermove', 1, 400, 130);
+    expect(outline('jump').classList.contains('is-blocked')).toBe(true);
+    touch(outline('jump'), 'pointerup', 1, 400, 130);
+    expect(outline('jump').classList.contains('is-blocked')).toBe(false);
+    expect(clear()).toBe(true);
+    // The pace picker, twice as big, makes itself room.
+    drag('paces', 1, 0);
+    const slider = ui.querySelector('.arrange-bar input') as HTMLInputElement;
+    touch(outline('paces'), 'pointerdown', 1, 400, 200);
+    touch(outline('paces'), 'pointerup', 1, 400, 200);
+    slider.value = '200';
+    slider.dispatchEvent(new Event('input'));
+    expect(box('paces').width).toBeCloseTo(120, 1);
+    expect(clear()).toBe(true);
+    for (const i of layout.items) expect(box(i.id).left >= -0.01 && box(i.id).right <= 932.01 && box(i.id).top >= -0.01 && box(i.id).bottom <= 430.01).toBe(true);
+  });
+
+  it('fades whatever the open paces lie over, and brings it back', () => {
+    boxes();
+    const layout = new LayoutBox();
+    const c = thumbs(undefined, layout);
+    c.read();
+    // In jsdom everything lies in the middle, so all of it is behind them.
+    tapPace('menu');
+    expect(button('jump').classList.contains('is-behind')).toBe(true);
+    expect(pick('').classList.contains('is-behind')).toBe(false);
+    tapPace('march');
+    expect(host.querySelector('.is-behind')).toBeNull();
   });
 
   it('takes a press that hardly moves for picking, not moving', () => {

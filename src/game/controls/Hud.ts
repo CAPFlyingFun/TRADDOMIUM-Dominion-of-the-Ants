@@ -1,21 +1,25 @@
 /**
- * THE ON-SCREEN INFORMATION while playing: compass, place and clock at the top,
- * speed and stamina at the bottom, and words only when something needs saying.
+ * THE ON-SCREEN INFORMATION while playing: who she is and how she is at the top
+ * left, compass, place and clock at the top, and words only when something needs
+ * saying. How fast she goes is with the controls, because it is picked there
+ * (`PacePicker.ts`).
  *
  * `update` is called every frame and compares before it writes. What moves (the
- * compass, the stamina bar) moves by `transform`, which costs no layout.
+ * compass, the bars) moves by `transform`, which costs no layout.
  */
 import './controls.css';
 import type { AntBody } from '../ants/body';
 import { ANT_KINDS } from '../ants/kinds';
-import { levelAt } from '../ants/paces';
+import { levelAt, PACES, speedAt } from '../ants/paces';
 import { MineBox } from '../mine';
 import type { LinkState, LinkStatus } from '../net/link';
-import type { SettingsBox } from '../settings';
+import type { SettingsBox, WorldSettings } from '../settings';
 import { cockpit } from './cockpit';
+import { ICONS } from './icons';
 import { LayoutBox } from './layout';
 import { LayoutEditor } from './LayoutEditor';
 import { Panel } from './Panel';
+import { Vitals } from './Vitals';
 
 export interface HudFrame {
   readonly body: AntBody;
@@ -87,28 +91,23 @@ export class Hud {
   readonly element = document.createElement('div');
   private readonly panel: Panel;
   private readonly strip: HTMLElement;
-  private readonly bar: HTMLElement;
-  private readonly breath: HTMLElement;
+  private readonly vitals = new Vitals();
   private readonly place: Line;
-  private readonly speed: Line;
   private readonly alert: Line;
   private readonly people: Line;
   private readonly loading: Line;
   private readonly test: Line;
-  private readonly tired: Line;
 
   private frames = 0;
   private stripAt = NaN;
-  private barAt = NaN;
-  private breathing = '';
   private placeShown = '';
   private clockShown = '';
   private playersShown = 0;
   private loadingSince: number | null = null;
   private refused = 0;
   private refusedUntil = 0;
-  /** Her speed with the jolts of every pebble taken out, cm/s. */
-  private steady = 0;
+  /** What her paces were last worked out for. */
+  private pacedFor: { kind: string; settings: WorldSettings } | null = null;
   private readonly layout: LayoutBox;
   private readonly off: (() => void)[] = [];
   private editor: LayoutEditor | null = null;
@@ -127,22 +126,15 @@ export class Hud {
         <div class="hud-loading"></div>
         <div class="hud-test"></div>
       </div>
-      <div class="hud-foot">
-        <div class="hud-breath"><span class="hud-tired"></span><div class="hud-track"><div class="hud-bar"></div></div></div>
-        <div class="hud-speed"></div>
-      </div>
-      <button type="button" class="hud-menu" aria-label="Menu"><svg viewBox="0 0 20 14" aria-hidden="true"><path d="M2 2h16M2 7h16M2 12h16"/></svg></button>`;
+      <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}</button>`;
+    element.prepend(this.vitals.element);
     const find = (name: string): HTMLElement => element.querySelector(`.hud-${name}`) as HTMLElement;
     this.strip = find('strip');
-    this.bar = find('bar');
-    this.breath = find('breath');
     this.place = new Line(find('place'));
-    this.speed = new Line(find('speed'));
     this.alert = new Line(find('alert'));
     this.people = new Line(find('people'));
     this.loading = new Line(find('loading'));
     this.test = new Line(find('test'));
-    this.tired = new Line(find('tired'));
     this.panel = new Panel({
       settings: options.settings, mine: options.mine ?? new MineBox(), changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
@@ -152,7 +144,7 @@ export class Hud {
       onArrange: () => this.arrange(),
     });
     this.layout = options.layout ?? new LayoutBox();
-    for (const [name, label] of [['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players and test info'], ['breath', 'Stamina'], ['speed', 'Speed'], ['menu', 'Menu']]) {
+    for (const [name, label] of [['vitals', 'Portrait and stamina'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {
       this.off.push(this.layout.track({ id: name, label, element: find(name) }));
     }
     element.append(this.panel.element);
@@ -198,15 +190,10 @@ export class Hud {
       this.clockShown = f.clock;
       this.place.say(`${f.place} · ${f.clock}`);
     }
-    if (soon) {
-      // Under 10 a whole number says too little: a creep is half a centimetre a second.
-      this.speed.say(`${body.speed.toFixed(body.speed < 9.95 && body.speed > 0 ? 1 : 0)} cm/s`);
-      this.steady += (body.speed - this.steady) * 0.6;
-      const level = body.mode === 'air' ? 0 : levelAt(body.kind, this.steady, this.options.settings.now);
-      // On the line between two paces it stays with the one it had.
-      if (Math.abs(level - cockpit.going) > 0.58 || level < 0.5) cockpit.going = Math.round(level);
-    }
-    this.showBreath(body);
+    this.vitals.show(body);
+    // With the jolt of every single pebble taken out, but no later than she is.
+    cockpit.speed += (body.speed - cockpit.speed) * 0.35;
+    if (soon) this.pace(body);
 
     if (link.refused > this.refused) this.refusedUntil = now + REFUSED_FOR;
     this.refused = link.refused;
@@ -228,19 +215,16 @@ export class Hud {
     }
   }
 
-  /** Shown only while there is something to know: she is getting tired, or has run herself out. */
-  private showBreath(body: AntBody): void {
-    const state = body.spent ? 'spent' : body.stamina < 0.995 ? 'low' : '';
-    if (state !== this.breathing) {
-      this.breathing = state;
-      this.breath.classList.toggle('is-shown', state !== '');
-      this.breath.classList.toggle('is-spent', state === 'spent');
-      this.tired.say(state === 'spent' ? 'Out of breath' : '');
+  /** What the pace picker says: what each pace is for this ant in this world, and which one she is really at. */
+  private pace({ kind, mode }: AntBody): void {
+    const settings = this.options.settings.now;
+    if (this.pacedFor === null || this.pacedFor.kind !== kind || this.pacedFor.settings !== settings) {
+      this.pacedFor = { kind, settings };
+      cockpit.speeds = PACES.map((_, i) => `${Number(speedAt(kind, i + 1, settings).toFixed(2))} cm/s`);
     }
-    if (!(Math.abs(body.stamina - this.barAt) < 0.004)) {
-      this.barAt = body.stamina;
-      this.bar.style.transform = `scaleX(${Math.min(1, Math.max(0, body.stamina)).toFixed(3)})`;
-    }
+    const level = mode === 'air' ? 0 : levelAt(kind, cockpit.speed, settings);
+    // On the line between two paces it stays with the one it had.
+    if (Math.abs(level - cockpit.going) > 0.58 || level < 0.5) cockpit.going = Math.round(level);
   }
 
   /** The menu makes way, and everything that can be moved shows, with something in it. */
@@ -266,8 +250,6 @@ export class Hud {
     this.element.classList.toggle('is-arranging', on);
     this.alert.sample(on ? 'Messages show here' : null);
     this.loading.sample(on ? 'Loading land nearby' : null);
-    this.tired.sample(on ? 'Out of breath' : null);
-    this.speed.sample(on ? '10 cm/s' : null);
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {
@@ -293,7 +275,7 @@ function stripMarks(): string {
   for (let d = -90; d <= 450; d += 15) {
     const name = d % 45 === 0 ? names[(((d / 45) % 8) + 8) % 8] : '';
     const kind = name === '' ? 'tick' : name.length === 1 ? 'main' : 'half';
-    out += `<i class="hud-${kind}" style="left:${(d * STRIP).toFixed(1)}px">${name}</i>`;
+    out += `<i class="hud-${kind}${name === 'N' ? ' hud-north' : ''}" style="left:${(d * STRIP).toFixed(1)}px">${name}</i>`;
   }
   return out;
 }

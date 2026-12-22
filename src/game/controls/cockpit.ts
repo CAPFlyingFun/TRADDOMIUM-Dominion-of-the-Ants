@@ -16,6 +16,9 @@ export interface Cockpit {
   spent: boolean;
   /** The pace she is really going at, 1 a creep .. 5 a rush. 0 while she stands or flies. */
   going: number;
+  /** How fast she really is, cm/s, and what each pace comes to for her, in words. */
+  speed: number;
+  speeds: readonly string[];
   /** Written by the camera. Bearing in degrees: north is 0, east is 90. */
   firstPerson: boolean;
   bearing: number;
@@ -28,7 +31,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, airborne: false, spent: false, going: 0, firstPerson: false, bearing: 180, panelOpen: false, editing: false, notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, airborne: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

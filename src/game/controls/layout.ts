@@ -63,8 +63,8 @@ function wear({ element }: Movable, place: Placement | undefined): void {
     return;
   }
   style.position = 'fixed';
-  style.left = `clamp(${EDGE}px, ${(place.x * 100).toFixed(3)}%, calc(100% - ${EDGE}px))`;
-  style.top = `clamp(${EDGE}px, ${(place.y * 100).toFixed(3)}%, calc(100% - ${EDGE}px))`;
+  style.left = `clamp(calc(var(--safe-l) + ${EDGE}px), ${(place.x * 100).toFixed(3)}%, calc(100% - var(--safe-r) - ${EDGE}px))`;
+  style.top = `clamp(calc(var(--safe-t) + ${EDGE}px), ${(place.y * 100).toFixed(3)}%, calc(100% - var(--safe-b) - ${EDGE}px))`;
   style.right = style.bottom = 'auto';
   style.margin = '0';
   style.transform = `translate(-50%, -50%) scale(${place.size})`;

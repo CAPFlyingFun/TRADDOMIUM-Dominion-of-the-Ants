@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Pacing, PACING } from '../../src/game/controls/pacing';
-import { LOCK_LANE, PACE_ARC, placeStick, ringOf, shareOfPush, STICK_RADIUS, STICK_SIZE, Thumbs, type Glass } from '../../src/game/controls/thumbs';
+import type { Glass } from '../../src/game/controls/glass';
+import { freeSpot, inside, onTop, type Room, type Spot } from '../../src/game/controls/room';
+import { LOCK_LANE, placeStick, ringOf, shareOfPush, STICK_RADIUS, STICK_SIZE, Thumbs } from '../../src/game/controls/thumbs';
 
 const R = STICK_RADIUS * STICK_SIZE;
 const drag = (t: Thumbs) => {
@@ -93,7 +95,7 @@ describe('where the stick stands', () => {
     for (const [x, y] of [[170, 280], [120, 200], [400, 250]]) expect(placeStick(x, y, STICK_SIZE, phone)).toEqual({ x, y, lockAt: LOCK_LANE.lock * R });
   });
 
-  it('is never so near an edge that the padlock or a pace is off the glass', () => {
+  it('is never so near an edge that a part of it or its padlock is off the glass', () => {
     for (const glass of [phone, { ...phone, high: 330 }, { ...phone, wide: 667, high: 375 }]) {
       for (const size of [0.5, 0.75, 1]) {
         const r = STICK_RADIUS * size;
@@ -101,15 +103,58 @@ describe('where the stick stands', () => {
           for (let y = 0; y <= glass.high; y += 30) {
             const at = placeStick(x, y, size, glass);
             expect(at.x - r).toBeGreaterThanOrEqual(0);
-            expect(at.x + PACE_ARC.outer * r).toBeLessThanOrEqual(glass.wide);
+            expect(at.x + r).toBeLessThanOrEqual(glass.wide);
             expect(at.lockAt).toBeGreaterThan(1.3 * r);
-            if (size === 1 && glass.high < 400) continue;
             expect(at.y - at.lockAt - 0.32 * r).toBeGreaterThanOrEqual(0);
-            expect(at.y + PACE_ARC.outer * r * Math.sin((78 * Math.PI) / 180)).toBeLessThanOrEqual(glass.high - glass.bottom);
+            expect(at.y + r).toBeLessThanOrEqual(glass.high - glass.bottom);
           }
         }
       }
     }
+  });
+});
+
+describe('keeping clear of one another', () => {
+  const phone: Glass = { wide: 932, high: 430, left: 59, right: 59, top: 0, bottom: 21 };
+  const pill: Room = { left: 344, right: 588, top: 353, bottom: 397 };
+
+  it('the stick comes to the thumb but never over the pace picker', () => {
+    for (const size of [0.5, 0.75, 1]) {
+      const r = STICK_RADIUS * size;
+      for (let x = 0; x <= 932 * 0.45; x += 15) {
+        for (let y = 0; y <= 430; y += 15) {
+          const at = placeStick(x, y, size, phone, pill), free = placeStick(x, y, size, phone);
+          expect(at.x + r <= pill.left || at.x - r >= pill.right || at.y + r <= pill.top || at.y - r >= pill.bottom).toBe(true);
+          expect(at.x - r).toBeGreaterThanOrEqual(0);
+          expect(at.y - at.lockAt - 0.3 * r).toBeGreaterThanOrEqual(0);
+          // Where it wouldn't cover it, it is where it always was.
+          if (!onTop({ ...free, w: 2 * r, h: 2 * r }, { x: 466, y: 375, w: 244, h: 44 }, 5)) expect(at).toEqual(free);
+        }
+      }
+    }
+  });
+
+  const room: Room = { left: 59, top: 0, right: 873, bottom: 409 };
+  const set: Spot[] = [{ x: 466, y: 375, w: 244, h: 44 }, { x: 823, y: 359, w: 72, h: 72 }, { x: 153, y: 317, w: 150, h: 150 }, { x: 466, y: 25, w: 236, h: 30 }];
+
+  it('a control goes where it is wanted, or to the nearest place that is free', () => {
+    expect(freeSpot({ x: 600, y: 200, w: 72, h: 72 }, set, room)).toEqual({ x: 600, y: 200, w: 72, h: 72 });
+    for (let x = 0; x < 932; x += 37) {
+      for (let y = 0; y < 430; y += 31) {
+        const want = { x, y, w: 90, h: 72 }, at = freeSpot(want, set, room)!;
+        expect(at).not.toBeNull();
+        expect(set.some((o) => onTop(at, o))).toBe(false);
+        expect(at.x - 45 >= room.left && at.x + 45 <= room.right && at.y - 36 >= room.top && at.y + 36 <= room.bottom).toBe(true);
+        // No farther than it had to: past the biggest thing in the way, and no more.
+        const first = inside(want, room);
+        expect(Math.hypot(at.x - first.x, at.y - first.y)).toBeLessThan(180);
+      }
+    }
+  });
+
+  it('and is told when there is no such place', () => {
+    expect(freeSpot({ x: 400, y: 200, w: 900, h: 50 }, [], room)).toBeNull();
+    expect(freeSpot({ x: 400, y: 200, w: 500, h: 380 }, set, room)).toBeNull();
   });
 });
 

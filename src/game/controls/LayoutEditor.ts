@@ -8,10 +8,16 @@
  *
  * A sheet lies over the whole screen and takes every touch, so nothing under it
  * reacts. Over each control is an outline, and the outline is what is dragged.
- * Nothing can be put where a part of it would be off the screen, so nothing can
- * be lost there, the menu button least of all.
+ *
+ * NOTHING ENDS UP ON TOP OF ANYTHING ELSE, or under the notch, or off the screen.
+ * While it is dragged a control goes where the finger goes, and its outline is red
+ * where it can't stay. Let go there, it slides to the nearest place that is free.
+ * One that is made bigger makes itself room the same way, and stops growing when
+ * there is none.
  */
+import { measureGlass } from './glass';
 import { LARGEST, SMALLEST, type LayoutBox, type Movable, type Placement } from './layout';
+import { freeSpot, inside, onTop, type Room, type Spot } from './room';
 
 /** A press that moves less than this, points, is a tap. */
 const SLOP = 6;
@@ -43,7 +49,10 @@ export class LayoutEditor {
     this.percent = find('output');
     element.append(bar);
     this.slider.addEventListener('input', () => this.resize(Number(this.slider.value) / 100));
-    this.slider.addEventListener('change', () => layout.keep());
+    this.slider.addEventListener('change', () => {
+      layout.keep();
+      if (this.picked !== null) this.pick(this.picked);
+    });
     find('.arrange-reset').addEventListener('click', () => {
       layout.reset();
       this.pick(null);
@@ -73,23 +82,27 @@ export class LayoutEditor {
     this.element.remove();
   }
 
-  /** Where a control is now, whether or not anyone has moved it. */
-  private placeOf(item: Movable): Placement {
-    const kept = this.layout.get(item.id);
-    const box = item.element.getBoundingClientRect();
-    // Read off the page: that is where it really is, even if it was asked to go farther.
-    return { x: (box.left + box.width / 2) / window.innerWidth, y: (box.top + box.height / 2) / window.innerHeight, size: kept?.size ?? item.size ?? 1 };
+  private sizeOf(item: Movable): number {
+    return this.layout.get(item.id)?.size ?? item.size ?? 1;
   }
 
-  /** Put it there, all of it on the screen. */
-  private put(item: Movable, place: Placement): void {
-    const { innerWidth: wide, innerHeight: high } = window;
-    const grown = place.size / (this.layout.get(item.id)?.size ?? item.size ?? 1);
+  /** Where a control is now, read off the page: that is where it really is, even if it was asked to go farther. */
+  private spotOf(item: Movable): Spot {
     const box = item.element.getBoundingClientRect();
-    const w = Math.min(wide, box.width * grown) / 2, h = Math.min(high, box.height * grown) / 2;
-    this.layout.put(item.id, {
-      x: Math.min(wide - w, Math.max(w, place.x * wide)) / wide, y: Math.min(high - h, Math.max(h, place.y * high)) / high, size: place.size,
-    });
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2, w: box.width, h: box.height };
+  }
+
+  private room(): Room {
+    const g = measureGlass();
+    return { left: g.left, top: g.top, right: g.wide - g.right, bottom: g.high - g.bottom };
+  }
+
+  private others(item: Movable): Spot[] {
+    return this.layout.items.filter((o) => o !== item).map((o) => this.spotOf(o)).filter((s) => s.w > 0);
+  }
+
+  private put(item: Movable, at: Spot, size: number): void {
+    this.layout.put(item.id, { x: at.x / window.innerWidth, y: at.y / window.innerHeight, size } satisfies Placement);
     this.trace();
   }
 
@@ -97,16 +110,20 @@ export class LayoutEditor {
     this.picked = item;
     this.name.textContent = item === null ? 'Drag to move, tap to resize' : item.label;
     this.slider.disabled = item === null;
-    const size = Math.round((item === null ? 1 : this.placeOf(item).size) * 100);
+    const size = Math.round((item === null ? 1 : this.sizeOf(item)) * 100);
     this.slider.value = String(size);
     this.percent.textContent = item === null ? 'Size' : `${size}%`;
     for (const [id, outline] of this.outlines) outline.classList.toggle('is-picked', id === item?.id);
   }
 
   private resize(size: number): void {
-    if (this.picked === null) return;
-    this.put(this.picked, { ...this.placeOf(this.picked), size });
-    this.percent.textContent = `${Math.round(size * 100)}%`;
+    const item = this.picked;
+    if (item === null) return;
+    const now = this.spotOf(item), grown = size / this.sizeOf(item);
+    const at = freeSpot({ ...now, w: now.w * grown, h: now.h * grown }, this.others(item), this.room());
+    if (at !== null) this.put(item, at, size);
+    // Nowhere it would fit as big as that: the slider says what it really is.
+    this.percent.textContent = `${Math.round(this.sizeOf(item) * 100)}%`;
   }
 
   private outline(item: Movable): void {
@@ -118,11 +135,11 @@ export class LayoutEditor {
     outline.append(name);
     this.element.insertBefore(outline, this.bar);
     this.outlines.set(item.id, outline);
-    let from: { id: number; x: number; y: number; at: Placement; moving: boolean } | null = null;
+    let from: { id: number; x: number; y: number; at: Spot; moving: boolean } | null = null;
     outline.addEventListener('pointerdown', (e) => {
       if (from !== null) return;
       outline.setPointerCapture?.(e.pointerId);
-      from = { id: e.pointerId, x: e.clientX, y: e.clientY, at: this.placeOf(item), moving: false };
+      from = { id: e.pointerId, x: e.clientX, y: e.clientY, at: this.spotOf(item), moving: false };
       this.pick(item);
     });
     outline.addEventListener('pointermove', (e) => {
@@ -130,11 +147,17 @@ export class LayoutEditor {
       const dx = e.clientX - from.x, dy = e.clientY - from.y;
       if (!from.moving && Math.hypot(dx, dy) < SLOP) return;
       from.moving = true;
-      this.put(item, { ...from.at, x: from.at.x + dx / window.innerWidth, y: from.at.y + dy / window.innerHeight });
+      const to = inside({ ...from.at, x: from.at.x + dx, y: from.at.y + dy }, this.room());
+      this.put(item, to, this.sizeOf(item));
+      outline.classList.toggle('is-blocked', this.others(item).some((o) => onTop(to, o)));
     });
     const end = (e: PointerEvent): void => {
       if (from === null || e.pointerId !== from.id) return;
-      if (from.moving) this.layout.keep();
+      if (from.moving) {
+        this.put(item, freeSpot(this.spotOf(item), this.others(item), this.room()) ?? from.at, this.sizeOf(item));
+        this.layout.keep();
+      }
+      outline.classList.remove('is-blocked');
       from = null;
     };
     outline.addEventListener('pointerup', end);

@@ -11,14 +11,16 @@
  *
  * THE STICK IS THE ONE FROM GALAXY DEFENDERS: MOTHERLANDS, drawn with its numbers:
  * 100 px from the middle to the rim at its own size, five rings each a fifth of
- * that (what they do is `pacing.ts`), the padlock's lane up from the rim, and the
- * paces on a curve round its right side. One thing is this game's own: it comes to
- * wherever the thumb lands.
+ * that (what they do is `pacing.ts`), and the padlock's lane up from the rim. Two
+ * things are this game's own: it comes to wherever the thumb lands, and the paces
+ * are not on it but at the bottom of the screen (`PacePicker.ts`).
  *
  * `Controls.ts` hands the touches in; nothing here knows about the page.
  *
  * Pure.
  */
+import type { Glass } from './glass';
+import { onTop, type Room } from './room';
 
 /** Middle to rim at the stick's own size, px, and the size it is drawn at until the player changes it: as his is in Motherlands. */
 export const STICK_RADIUS = 100;
@@ -38,12 +40,6 @@ export const LOCK_LANE = Object.freeze({ from: 1.1, lock: 1.55, cone: (35 * Math
 const LANE_GONE = (55 * Math.PI) / 180;
 /** The padlock counts this far round its middle, in the stick's radii. */
 export const LOCK_ROUND = 0.36;
-/**
- * The curve of speeds, in the stick's radii and in degrees round its middle: 0 is
- * to the right, 90 straight up. It begins beside the padlock.
- */
-export const PACE_ARC = Object.freeze({ inner: 1.1, outer: 1.64, from: 70, to: -78 });
-
 /** Radians a point of drag turns the view: half the screen is about a right angle and a bit. */
 const TURN_PER_POINT = 0.0058;
 const TILT_PER_POINT = 0.0048;
@@ -80,16 +76,6 @@ export function within(at: Move, most: number): Move {
   return at;
 }
 
-/** The glass, in points, and what the phone's own edges take of it. */
-export interface Glass {
-  readonly wide: number;
-  readonly high: number;
-  readonly left: number;
-  readonly right: number;
-  readonly top: number;
-  readonly bottom: number;
-}
-
 export interface StickSpot {
   x: number;
   y: number;
@@ -102,21 +88,28 @@ const CLEAR = 4;
 
 /**
  * Where the stick stands when it is wanted at `x`, `y`: there, unless a part of
- * it, its padlock or a speed would be off the glass. Then as near as it fits.
- * On a screen too low for all of it, the padlock comes nearer first.
+ * it or its padlock would be off the glass, or it would cover `clear`, which is
+ * where the paces are picked. Then as near as it fits. On a screen too low for all
+ * of it, the padlock comes nearer first.
  */
-export function placeStick(x: number, y: number, size: number, glass: Glass): StickSpot {
+export function placeStick(x: number, y: number, size: number, glass: Glass, clear: Room | null = null): StickSpot {
   const r = STICK_RADIUS * size;
   const round = LOCK_ROUND * r;
-  const below = PACE_ARC.outer * r * Math.sin((-PACE_ARC.to * Math.PI) / 180) + CLEAR;
-  const room = glass.high - glass.bottom - below - round - CLEAR;
-  const lockAt = Math.max(1.05 * r + round, Math.min(LOCK_LANE.lock * r, room));
-  const between = (at: number, low: number, high: number): number => Math.max(low, Math.min(high, at));
-  return {
-    x: between(x, r + CLEAR, Math.max(r + CLEAR, glass.wide - PACE_ARC.outer * r - CLEAR)),
-    y: between(y, lockAt + round + CLEAR, Math.max(lockAt + round + CLEAR, glass.high - glass.bottom - below)),
-    lockAt,
-  };
+  const lockAt = Math.max(1.05 * r + round, Math.min(LOCK_LANE.lock * r, glass.high - glass.bottom - r - round - 2 * CLEAR));
+  const between = (at: number, low: number, high: number): number => Math.max(low, Math.min(Math.max(low, high), at));
+  const top = lockAt + round + CLEAR, left = r + CLEAR;
+  const at = { x: between(x, left, glass.wide - r - CLEAR), y: between(y, top, glass.high - glass.bottom - r - CLEAR), lockAt };
+  if (clear !== null) {
+    const pill = { x: (clear.left + clear.right) / 2, y: (clear.top + clear.bottom) / 2, w: clear.right - clear.left, h: clear.bottom - clear.top };
+    if (onTop({ ...at, w: 2 * r, h: 2 * r }, pill, CLEAR)) {
+      // Up over it, or off to the side its middle is on: whichever is the shorter way.
+      const up = clear.top - r - CLEAR, aside = at.x < pill.x ? clear.left - r - CLEAR : clear.right + r + CLEAR;
+      const fits = aside >= left && aside <= glass.wide - r - CLEAR;
+      if (up >= top && (!fits || at.y - up <= Math.abs(aside - at.x))) at.y = up;
+      else if (fits) at.x = aside;
+    }
+  }
+  return at;
 }
 
 type Job = 'stick' | 'look' | 'button';

@@ -7,7 +7,7 @@
  * the buttons. What each finger is doing is worked out in `thumbs.ts`, and what
  * the stick's rings do to her pace in `pacing.ts`; this file only listens and draws.
  *
- * THE STICK STANDS STILL ONCE IT IS HELD, with its padlock and its paces. It is put
+ * THE STICK STANDS STILL ONCE IT IS HELD, and its padlock with it. It is put
  * down in one place only, where a new thumb lands (`anchor`). It stays for as long as
  * it is held, and while she is locked until she is unlocked: a thumb that lands
  * meanwhile steers her from wherever it is, and moves nothing.
@@ -21,12 +21,15 @@
  * it was, never locks her, and everything in the paragraph above unlocks her too,
  * except the lifting of fingers, which is the whole point of it.
  */
-import { MARCH, PACES, type PaceId } from '../ants/paces';
+import { PACES, type PaceId } from '../ants/paces';
 import { MineBox } from '../mine';
 import { cockpit, clearCockpit } from './cockpit';
+import { measureGlass, type Glass } from './glass';
+import { ICONS } from './icons';
 import { LayoutBox } from './layout';
-import { makePaceArc } from './paceArc';
-import { placeStick, ringOf, RINGS, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Glass, type Move, type StickSpot } from './thumbs';
+import { PacePicker } from './PacePicker';
+import type { Room } from './room';
+import { placeStick, ringOf, RINGS, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
 
 export interface ControlFrame {
@@ -52,8 +55,9 @@ export interface ControlFrame {
   readonly steer: number;
 }
 
-/** What the buttons on the curve are called, before the pace's own name. */
+/** What the buttons of the pace picker are called, before the pace's own name, and the one that opens it. */
 const PACE = 'pace-';
+const PICK = 'pace-menu';
 type ButtonId = 'rise' | 'sink' | 'land' | 'jump' | 'view' | 'lock';
 
 /** Shares of the stick's reach: a sideways wobble that isn't steering, and how far back is a wish to stop. */
@@ -62,16 +66,12 @@ const STOP_FROM = 0.45;
 /** Milliseconds the reason for unlocking stays up. */
 const SAY_FOR = 2600;
 /** Points from the left and the bottom, inside what the phone's edges take: where the stick rests until the player moves it. */
-const REST_LEFT = 110;
-const REST_BOTTOM = 145;
+const REST_LEFT = 94;
+const REST_BOTTOM = 92;
 /** Where the drawn thumb rests while she is locked, as a share of the reach. A thumb on the glass moves it from there. */
 const LOCKED_REST = 0.72;
 /** Milliseconds: the thumb that locked her is still on the padlock, and one that bounces isn't a tap to unlock. */
 const LOCK_BOUNCE = 250;
-
-const CHEVRON_UP = '<svg viewBox="0 0 20 10" aria-hidden="true"><path d="M3 8 10 2l7 6"/></svg>';
-const PADLOCK = '<svg viewBox="0 0 20 22" aria-hidden="true"><path d="M5.5 10V7a4.5 4.5 0 0 1 9 0v3"/><rect x="3" y="10" width="14" height="10" rx="2.5"/></svg>';
-const CHEVRON_DOWN = '<svg viewBox="0 0 20 10" aria-hidden="true"><path d="m3 2 7 6 7-6"/></svg>';
 
 /** Keys that would scroll the page or press whatever was last clicked. */
 const PAGE_KEYS = new Set(['Space', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
@@ -101,9 +101,7 @@ export class Controls {
   private readonly nub = document.createElement('div');
   private readonly lane = document.createElement('div');
   private readonly rings: HTMLElement[] = [];
-  private readonly arc = makePaceArc();
-  /** As wide as what the phone's own edges take of the screen, so it can be measured. */
-  private readonly edges = document.createElement('div');
+  private readonly picker = new PacePicker((tray) => this.makeWay(tray));
   private readonly buttons = new Map<ButtonId, HTMLButtonElement>();
   /** What the buttons last showed, so the page is touched only on a change. */
   private shown = '';
@@ -225,12 +223,10 @@ export class Controls {
   // ---- What is drawn ------------------------------------------------------
 
   private build(): void {
-    const { layer, ring, off, layout } = this;
+    const { layer, ring, off, layout, picker } = this;
     layer.className = 'thumbs';
     ring.className = 'stick';
     this.nub.className = 'stick-nub';
-    this.edges.className = 'edges';
-    ring.append(this.arc.element);
     const face = document.createElement('div');
     face.className = 'stick-face';
     ring.append(face);
@@ -241,10 +237,12 @@ export class Controls {
       this.rings.push(circle);
       face.append(circle);
     }
+    // Which way is which, between the last ring and the rim.
+    face.insertAdjacentHTML('beforeend', '<i class="stick-way"></i>'.repeat(4));
     this.lane.className = 'lane';
     this.lane.innerHTML = '<i></i><i></i><i></i>';
     ring.append(this.lane, this.nub);
-    layer.append(this.edges, ring);
+    layer.append(ring);
     const pad = document.createElement('div');
     pad.className = 'pad';
     layer.append(pad);
@@ -260,16 +258,19 @@ export class Controls {
       into.append(b);
       return b;
     };
-    off.push(layout.track({ id: 'stick', label: 'Joystick and speeds', element: face, size: STICK_SIZE, own: true }));
+    off.push(layout.track({ id: 'stick', label: 'Joystick', element: face, size: STICK_SIZE, own: true }));
     const movable = (id: ButtonId, inside: string, label: string, into: HTMLElement, name = label): void => {
       off.push(layout.track({ id, label: name, element: add(id, inside, label, into) }));
     };
-    movable('rise', `${CHEVRON_UP}<span>Fly</span>`, 'Fly', pad, 'Fly / Up');
-    movable('land', '<span>Land</span>', 'Land', pad);
-    movable('sink', `<span>Down</span>${CHEVRON_DOWN}`, 'Down', pad);
-    movable('jump', '<span>Jump</span>', 'Jump', pad);
-    movable('view', '<span>View</span>', 'Look through her eyes', layer, 'View');
-    add('lock', PADLOCK, 'Unlock', ring);
+    movable('rise', `${ICONS.fly}${ICONS.up}<span>Fly</span>`, 'Fly', pad, 'Fly / Up');
+    movable('land', `${ICONS.land}<span>Land</span>`, 'Land', pad);
+    movable('sink', `${ICONS.down}<span>Down</span>`, 'Down', pad);
+    movable('jump', `${ICONS.jump}<span>Jump</span>`, 'Jump', pad);
+    movable('view', `${ICONS.eye}<span>View</span>`, 'Look through her eyes', layer, 'View');
+    // Last, so it lies over a stick that was put down close to it.
+    layer.append(picker.element);
+    off.push(layout.track({ id: 'paces', label: 'Speed', element: picker.element }));
+    add('lock', ICONS.lock, 'Unlock', ring);
     off.push(layout.onChange(() => {
       this.measure();
       this.show();
@@ -279,42 +280,48 @@ export class Controls {
 
   /** How big the glass is, and so where the stick rests and how big it is. */
   private measure(): void {
-    const edge = getComputedStyle(this.edges);
-    const of = (side: string): number => parseFloat(edge.getPropertyValue(`padding-${side}`)) || 0;
-    this.glass = { wide: window.innerWidth, high: window.innerHeight, left: of('left'), right: of('right'), top: of('top'), bottom: of('bottom') };
+    this.glass = measureGlass();
     const { glass } = this, put = this.layout.get('stick');
     this.size = put?.size ?? STICK_SIZE;
     this.thumbs.radius = STICK_RADIUS * this.size;
-    this.rest = put === undefined ? placeStick(glass.left + REST_LEFT, glass.high - glass.bottom - REST_BOTTOM, this.size, glass) : placeStick(put.x * glass.wide, put.y * glass.high, this.size, glass);
+    // Where the player put it, it stays; on its own it keeps clear of the picker.
+    this.rest = put === undefined ? placeStick(glass.left + REST_LEFT, glass.high - glass.bottom - REST_BOTTOM, this.size, glass, this.pill()) : placeStick(put.x * glass.wide, put.y * glass.high, this.size, glass);
     this.drawStick();
   }
 
-  /** Is a touch here the stick's? On the resting stick itself, or anywhere on its side of the screen. */
-  private steers(x: number, y: number): boolean {
+  /** Where the pace picker is, or null while it isn't on the page. */
+  private pill(): Room | null {
+    const box = this.picker.element.getBoundingClientRect();
+    return box.width === 0 ? null : box;
+  }
+
+  /** Whatever the open paces lie over fades and lets touches through, until they are put away. */
+  private makeWay(tray: DOMRect | null): void {
+    for (const { id, element } of this.layout.items) {
+      const box = tray === null || id === 'paces' ? null : element.getBoundingClientRect();
+      element.classList.toggle('is-behind', tray !== null && box !== null && box.left < tray.right && tray.left < box.right && box.top < tray.bottom && tray.top < box.bottom);
+    }
+  }
+
+  /** Is a touch here the stick's? On the stick itself, or, for a thumb, anywhere on its side of the screen. */
+  private steers(x: number, y: number, thumb: boolean): boolean {
     const { rest, glass } = this;
     if (Math.hypot(x - rest.x, y - rest.y) <= this.thumbs.radius) return true;
+    if (!thumb) return false;
     return rest.x < glass.wide / 2 ? x < glass.wide * STICK_SIDE : x > glass.wide * (1 - STICK_SIDE);
   }
 
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
-    const { flies, airborne, spent, firstPerson, panelOpen, editing, going } = cockpit;
-    const { pace } = this.mine.now;
-    const now = `${pace} ${going} ${+flies + +airborne * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32}`;
+    const { flies, airborne, spent, firstPerson, panelOpen, editing } = cockpit;
+    const flying = flies && airborne;
+    if (panelOpen) this.picker.open(false);
+    this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, spent, flying: flying && !editing });
+    const now = `${+flies + +airborne * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
     this.layer.hidden = panelOpen && !editing;
-    const flying = flies && airborne;
-    // Her feet's paces mean nothing in the air. While the controls are being arranged, everything is there to be moved.
-    this.arc.element.toggleAttribute('hidden', flying && !editing);
-    PACES.forEach(({ id }, i) => {
-      const { classList } = this.arc.sections.get(id) as SVGGElement;
-      classList.toggle('is-on', id === pace);
-      classList.toggle('is-now', going === i + 1);
-      classList.toggle('is-resting', spent && i + 1 > MARCH);
-      this.arc.sections.get(id)?.setAttribute('aria-checked', String(id === pace));
-    });
     b('rise').hidden = !flies && !editing;
     b('rise').classList.toggle('is-resting', spent && !airborne);
     b('rise').classList.toggle('is-lift', airborne);
@@ -371,13 +378,15 @@ export class Controls {
       const button = (e.target as Element).closest<HTMLElement | SVGElement>('[data-button]');
       const id = button?.dataset.button ?? '';
       const { clientX: x, clientY: y } = e;
-      // A mouse only ever looks.
-      const steers = touch && this.steers(x, y);
-      const spot = placeStick(x, y, this.size, this.glass);
+      // A mouse looks round, unless it takes hold of the stick itself.
+      const steers = this.steers(x, y, touch);
+      const spot = placeStick(x, y, this.size, this.glass, this.pill());
       thumbs.lockAt = this.mine.now.lock && !this.lock.on ? spot.lockAt : 0;
       const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE)), id);
       if (job === null) return;
       this.newest = e.pointerId;
+      // Any other touch puts the paces away, and does what it came for.
+      if (!id.startsWith(PACE)) this.picker.open(false);
       // A touch stays with what it landed on by itself. A mouse has to be told to.
       if (!touch) surface.setPointerCapture?.(e.pointerId);
       if (id !== '') {
@@ -394,7 +403,8 @@ export class Controls {
       if (thumbs.move(e.pointerId, e.clientX, e.clientY) && !this.lock.on) {
         // It began on a pace, but it is driving her: the stick comes to where it landed.
         const { fromX, fromY } = thumbs.stick ?? { fromX: 0, fromY: 0 };
-        this.anchor = placeStick(fromX, fromY, this.size, this.glass);
+        this.anchor = placeStick(fromX, fromY, this.size, this.glass, this.pill());
+        this.picker.open(false);
       }
       if (stick === null) this.unpress();
       if (thumbs.stick !== null) this.drawStick();
@@ -407,7 +417,8 @@ export class Controls {
       const tapped = lifted ? thumbs.tapping(e.pointerId) : '';
       if (!thumbs.up(e.pointerId)) return;
       // A pace is picked by a tap, not by landing on it: a thumb may only be on its way to walk her.
-      if (tapped.startsWith(PACE)) this.mine.change({ pace: tapped.slice(PACE.length) as PaceId });
+      if (tapped === PICK) this.picker.open(!this.picker.isOpen && !(cockpit.flies && cockpit.airborne));
+      else if (tapped.startsWith(PACE)) this.pick(tapped.slice(PACE.length) as PaceId);
       if (lock && s !== null) this.engage(s.x - s.fromX, s.fromY - s.y);
       this.unpress();
       this.drawStick();
@@ -452,7 +463,7 @@ export class Controls {
       }
       if (e.code === 'KeyC') this.mine.nextPace();
       const pace = PACES[Number(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0) - 1];
-      if (pace !== undefined) this.mine.change({ pace: pace.id });
+      if (pace !== undefined) this.pick(pace.id);
       if (e.code === 'KeyV') this.view = true;
       if (e.code === 'KeyL') this.turnLock();
     }, false);
@@ -467,6 +478,13 @@ export class Controls {
     if (id === 'land' || (id === 'rise' && !cockpit.airborne)) this.fly = true;
     if (id === 'jump') this.jump = true;
     if (id === 'view') this.view = true;
+    this.show();
+  }
+
+  /** This pace from now on. She keeps going the way she was going, locked or not. */
+  private pick(pace: PaceId): void {
+    this.mine.change({ pace });
+    this.picker.open(false);
     this.show();
   }
 
