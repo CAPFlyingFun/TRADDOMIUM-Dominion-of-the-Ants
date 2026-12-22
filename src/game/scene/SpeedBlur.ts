@@ -8,6 +8,8 @@
  * is there, which is where an eye notices speed. She herself stays sharp, and
  * the lane she is steering into stays easy to read.
  *
+ * On open ground that is about 63% of the picture walking and 70% sprinting.
+ *
  * One copy and one full picture of drawing, and only while it shows. Off, it
  * costs nothing.
  */
@@ -51,20 +53,20 @@ varying vec2 vAt;
 /** 0 on her, 1 clear of her. */
 float clearOf(vec2 at) {
   vec2 d = (at - uHer.xy) / max(uHer.zw, vec2(1e-4));
-  return smoothstep(0.8, 3.2, length(d));
+  return smoothstep(0.8, 2.8, length(d));
 }
 
 void main() {
   vec2 p = (vAt * 2.0 - 1.0) * uHalf;
   // One over the distance to the ground in this direction. The sky never gets there.
   float near = max(0.0, -dot(vec3(p, -1.0), uUp)) / uAbove;
-  float edge = smoothstep(0.45, 1.05, length((vAt - vec2(0.5, 0.45)) * vec2(1.7, 1.5)));
+  float edge = smoothstep(0.38, 0.95, length((vAt - vec2(0.5, 0.45)) * vec2(1.7, 1.5)));
   near = max(near, edge / (uAbove * ${EDGE_FAR.toFixed(1)}));
   // How a still thing there slides across the picture while the camera moves.
   vec2 slide = -(uGoing.xy + p * uGoing.z) * near * uShutter;
   // The lane ahead of her stays easy to read; the rush is at the sides and underfoot.
-  float side = smoothstep(0.12, 0.62, length((vAt - vec2(0.5, 0.52)) * vec2(1.25, 1.0)));
-  vec2 smear = slide * mix(0.3, 1.0, side) / (2.0 * uHalf);
+  float side = smoothstep(0.08, 0.5, length((vAt - vec2(0.5, 0.52)) * vec2(1.25, 1.0)));
+  vec2 smear = slide * mix(0.36, 1.0, side) / (2.0 * uHalf);
   float tall = length(smear * vec2(uHalf.x / uHalf.y, 1.0));
   smear *= min(1.0, ${LONGEST.toFixed(3)} / max(tall, 1e-5));
   float here = clearOf(vAt);
