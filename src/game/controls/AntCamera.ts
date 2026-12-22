@@ -1,15 +1,25 @@
 /**
- * THE CAMERA THAT FOLLOWS THE ANT.
+ * THE TWO CAMERAS: behind and above her, or out of her own eyes.
  *
- * FOUNDATION VERSION: a plain third-person orbit. The Controls agent owns this
- * file and adds first person, climbing and not poking through the ground.
+ * `aim` turns the view by the thumb's drag, before she moves. `follow` puts the
+ * camera in place, after. Which way is up is `viewFrame.ts`.
+ *
+ * WHAT MAKES IT STEADY: nothing but the thumb turns the view while she is on
+ * open ground; small rises are taken up by a short lag instead of jolting the
+ * picture; and the camera's own squeezing out of walls is quick in, slow out.
+ *
+ * Everything kept from one frame to the next is a direction, a distance in body
+ * lengths, or a true position. The drawing origin can move between two calls.
  */
 import * as THREE from 'three';
+import type { WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import type { AntBody } from '../ants/body';
-import type { SurfaceWorld } from '../ground/surface';
-import type { Vec3 } from '../vec';
+import { newHit, type SurfaceWorld } from '../ground/surface';
+import { set, v3, type Vec3 } from '../vec';
+import { cockpit } from './cockpit';
 import type { ControlFrame } from './Controls';
+import { ViewFrame } from './viewFrame';
 
 export interface CameraAnswer {
   /** Unit vectors the movement code steers by. */
@@ -17,33 +27,223 @@ export interface CameraAnswer {
   readonly right: Vec3;
 }
 
+/** Body lengths from her to the camera: to begin with, and as near and far as a pinch goes. */
+export const START_DISTANCE = 4;
+export const NEAREST_DISTANCE = 2;
+export const FARTHEST_DISTANCE = 40;
+
+/** Radians the view looks down (positive) or up. */
+const START_PITCH = 0.4;
+const PITCH_UP = -0.35;
+const PITCH_DOWN = 1.35;
+const EYES_PITCH = 1.3;
+/** The camera itself stays at least this far above her own level, radians. Looking higher only tilts it. */
+const LOWEST_ORBIT = 0.1;
+
+/** Body lengths above her feet that the view is centred on, and the share of the distance it is raised by. */
+const CENTRE = 0.3;
+const RAISE = 0.13;
+/** Where her eyes are, body lengths above her feet and ahead of her middle. */
+const EYES_UP = 0.36;
+const EYES_AHEAD = 0.46;
+
+/** cm. The near edge of the picture is 0.04 away, and its corners 0.07. */
+const CLEAR = 0.1;
+const CLEAR_EYES = 0.075;
+/** Body lengths. Squeezed in a corner, the camera never comes nearer than this. */
+const SQUEEZED = 1;
+
+/** How many places between her and the camera are asked about: more when it is far out, over 6 cm. */
+const LOOKS = 5;
+const LOOKS_FAR = 8;
+/** cm. Solids farther than this from a point may go unreported (`CombinedSurface`), so no answer is trusted past it. */
+const KNOWN = 3;
+
+const hit = newHit();
+const arm = v3();
+const base = v3();
+const top = v3();
+const X = new THREE.Vector3();
+const Y = new THREE.Vector3();
+const Z = new THREE.Vector3();
+const basis = new THREE.Matrix4();
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+const closing = (dt: number, seconds: number): number => 1 - Math.exp(-dt / seconds);
+
 export class AntCamera {
-  private yaw = 0;
-  private pitch = 0.35;
-  /** Body lengths from the eye to the ant. */
-  private distance = 7;
+  /** True while looking out of her eyes. */
+  firstPerson = false;
+
+  private readonly view = new ViewFrame();
+  private readonly answer = { look: v3(0, 0, 1), right: v3(-1, 0, 0) };
+  private pitch = START_PITCH;
+  private eyesPitch = 0;
+  /** Body lengths: what the pinch asked for, and what is shown on the way there. */
+  private wanted = START_DISTANCE;
+  private distance = START_DISTANCE;
+  /** The share of that distance there is room for, and how long to wait before easing back out. */
+  private room = 1;
+  private wait = 0;
+  /** cm, world axes: pushed off a surface the camera would otherwise touch. */
+  private readonly nudge = v3();
+  /** cm, world axes, from her feet to the camera. */
+  private readonly offset = v3();
+  /** cm along the view's up: a sudden step she took that the picture is still catching up with. */
+  private lag = 0;
+  private lastX = 0;
+  private lastY = 0;
+  private lastZ = 0;
+  private placed = false;
+  private readonly probe = { wx: 0, wz: 0 };
 
   constructor(private readonly camera: THREE.PerspectiveCamera) {}
 
   /** Turn the view by this frame's drag, before the ant moves. */
   aim(input: ControlFrame): CameraAnswer {
-    this.yaw -= input.turn;
-    this.pitch = Math.min(1.45, Math.max(-0.2, this.pitch + input.tilt));
-    this.distance = Math.min(40, Math.max(2.5, this.distance * input.zoom));
-    const look = { x: Math.sin(this.yaw) * Math.cos(this.pitch), y: -Math.sin(this.pitch), z: Math.cos(this.yaw) * Math.cos(this.pitch) };
-    return { look, right: { x: -Math.cos(this.yaw), y: 0, z: Math.sin(this.yaw) } };
+    if (input.switchView) {
+      this.firstPerson = !this.firstPerson;
+      this.eyesPitch = 0;
+      set(this.nudge, 0, 0, 0);
+    }
+    // Dragging right looks right, which is a turn the other way about `up`.
+    this.view.turn(-input.turn);
+    if (this.firstPerson) this.eyesPitch = clamp(this.eyesPitch + input.tilt, -EYES_PITCH, EYES_PITCH);
+    else {
+      this.pitch = clamp(this.pitch + input.tilt, PITCH_UP, PITCH_DOWN);
+      this.wanted = clamp(this.wanted * input.zoom, NEAREST_DISTANCE, FARTHEST_DISTANCE);
+    }
+    const { look, right } = this.answer;
+    this.view.directions(this.firstPerson ? this.eyesPitch : this.pitch, look, right);
+    cockpit.firstPerson = this.firstPerson;
+    // Looking straight up or down there is no bearing; keep the last.
+    if (Math.hypot(look.x, look.z) > 0.05) cockpit.bearing = 180 - (Math.atan2(look.x, look.z) * 180) / Math.PI;
+    return this.answer;
   }
 
-  /** Place the camera, after the ant has moved. */
-  follow(body: AntBody, lengthCm: number, _ground: SurfaceWorld, _dt: number): void {
+  /** Place the camera, after the ant has moved. With `dt` 0 it is only put back where it was, for a moved origin. */
+  follow(body: AntBody, lengthCm: number, ground: SurfaceWorld, dt: number): void {
+    if (dt > 0 || !this.placed) this.work(body, lengthCm, ground, dt);
     const p = toLocal(body.at);
-    const d = this.distance * lengthCm;
-    const y = body.height + lengthCm * 0.35;
-    this.camera.position.set(
-      p.lx - Math.sin(this.yaw) * Math.cos(this.pitch) * d,
-      y + Math.sin(this.pitch) * d + lengthCm * 0.1,
-      p.lz - Math.cos(this.yaw) * Math.cos(this.pitch) * d,
-    );
-    this.camera.lookAt(p.lx, y, p.lz);
+    this.camera.position.set(p.lx + this.offset.x, body.height + this.offset.y, p.lz + this.offset.z);
+    const { look, right } = this.answer;
+    this.view.directions(this.firstPerson ? this.eyesPitch : this.pitch, look, right, top);
+    X.set(right.x, right.y, right.z);
+    Y.set(top.x, top.y, top.z);
+    Z.set(-look.x, -look.y, -look.z);
+    this.camera.quaternion.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
+  }
+
+  private work(body: AntBody, L: number, ground: SurfaceWorld, dt: number): void {
+    const { view, offset } = this;
+    if (!this.placed) view.face(body.up, body.forward);
+    // Banking and tumbling in the air are hers, not the picture's.
+    else view.settle(body.mode === 'surface' ? body.up : SKYWARD, dt);
+    this.catchUp(body, L, dt);
+    this.placed = true;
+
+    const { up, ahead } = view;
+    if (this.firstPerson) {
+      const h = L * EYES_UP + this.lag;
+      const f = L * EYES_AHEAD;
+      set(offset, up.x * h + ahead.x * f, up.y * h + ahead.y * f, up.z * h + ahead.z * f);
+      this.keepClear(body, ground, CLEAR_EYES, dt);
+      return;
+    }
+
+    this.distance += (this.wanted - this.distance) * (dt > 0 ? closing(dt, 0.07) : 1);
+    const d = this.distance * L;
+    const orbit = Math.max(LOWEST_ORBIT, this.pitch);
+    // Looking up, the centre comes down to her so she stays in the picture.
+    const raise = RAISE * clamp((this.pitch - PITCH_UP) / 0.5, 0, 1) * d;
+    const out = Math.cos(orbit) * d;
+    const rise = Math.sin(orbit) * d + raise;
+    const h = L * CENTRE + this.lag;
+    set(base, up.x * h, up.y * h, up.z * h);
+    set(arm, up.x * rise - ahead.x * out, up.y * rise - ahead.y * out, up.z * rise - ahead.z * out);
+
+    const long = Math.hypot(arm.x, arm.y, arm.z);
+    const least = Math.min(1, (SQUEEZED * L) / long);
+    const open = Math.max(least, this.openShare(body, ground, long));
+    if (open < this.room) {
+      this.room += (open - this.room) * (dt > 0 ? closing(dt, 0.045) : 1);
+      this.wait = 0.25;
+    } else if (this.wait > 0) this.wait -= dt;
+    else this.room += (open - this.room) * closing(dt, 0.55);
+
+    this.reach(this.room);
+    if (!this.keepClear(body, ground, CLEAR, dt)) {
+      // Still inside something: don't ease, be where there is known to be room.
+      this.room = open;
+      this.reach(open);
+      set(this.nudge, 0, 0, 0);
+    }
+  }
+
+  private reach(share: number): void {
+    set(this.offset, base.x + arm.x * share, base.y + arm.y * share, base.z + arm.z * share);
+  }
+
+  /** A crumb underfoot lifts her in one frame. The picture takes a tenth of a second over it. */
+  private catchUp(body: AntBody, L: number, dt: number): void {
+    const { up } = this.view;
+    const dx = body.at.wx - this.lastX;
+    const dy = body.height - this.lastY;
+    const dz = body.at.wz - this.lastZ;
+    this.lastX = body.at.wx;
+    this.lastY = body.height;
+    this.lastZ = body.at.wz;
+    if (!this.placed || Math.hypot(dx, dy, dz) > L * 6) {
+      this.lag = 0;
+      return;
+    }
+    if (body.mode === 'surface') this.lag -= dx * up.x + dy * up.y + dz * up.z;
+    this.lag = clamp(this.lag * Math.exp(-dt / 0.08), -0.35 * L, 0.35 * L);
+  }
+
+  /**
+   * How much of the arm is open, 0..1, walking out from her toward the camera.
+   * Each answer says how far the next step is safe. The steps are stretched to
+   * keep to a handful, so a thin stem in between can be missed; the camera
+   * itself never ends up inside one, `keepClear` sees to that.
+   */
+  private openShare(body: AntBody, ground: SurfaceWorld, long: number): number {
+    const looks = long > 6 ? LOOKS_FAR : LOOKS;
+    let t = 0;
+    let free = 0;
+    for (let i = 0; i < looks; i++) {
+      const share = t / long;
+      const gap = Math.min(KNOWN, this.gapAt(body, ground, base.x + arm.x * share, base.y + arm.y * share, base.z + arm.z * share));
+      if (gap < 0) return Math.max(0, free - CLEAR) / long;
+      free = Math.min(long, t + gap);
+      if (t >= long || (free >= long && gap > CLEAR)) return 1;
+      t = Math.min(long, t + Math.max(gap, (long - t) / Math.max(1, looks - 1 - i)));
+    }
+    return 1;
+  }
+
+  /** Push the camera off anything nearer than `clear`. False: it is still inside something. */
+  private keepClear(body: AntBody, ground: SurfaceWorld, clear: number, dt: number): boolean {
+    const { offset, nudge } = this;
+    const keep = Math.exp(-dt / 0.12);
+    set(nudge, nudge.x * keep, nudge.y * keep, nudge.z * keep);
+    let gap = 0;
+    for (let i = 0; i < 2; i++) {
+      gap = this.gapAt(body, ground, offset.x + nudge.x, offset.y + nudge.y, offset.z + nudge.z);
+      if (gap >= clear) break;
+      const n = hit.normal;
+      const by = clear - gap;
+      set(nudge, nudge.x + n.x * by, nudge.y + n.y * by, nudge.z + n.z * by);
+    }
+    set(offset, offset.x + nudge.x, offset.y + nudge.y, offset.z + nudge.z);
+    return gap >= 0;
+  }
+
+  private gapAt(body: AntBody, ground: SurfaceWorld, x: number, y: number, z: number): number {
+    this.probe.wx = body.at.wx + x;
+    this.probe.wz = body.at.wz + z;
+    return ground.nearest(this.probe as WorldPoint, body.height + y, hit).distance;
   }
 }
+
+const SKYWARD: Readonly<Vec3> = Object.freeze(v3(0, 1, 0));

@@ -1,0 +1,150 @@
+/* The thumbs' layer lies over the picture, inside #app. The information lies above it, inside #ui. */
+
+.thumbs { position: absolute; inset: 0; pointer-events: none; color: var(--ink); }
+.thumbs[hidden], .thumbs [hidden], .hud [hidden] { display: none !important; }
+
+.stick {
+  position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid rgba(241, 230, 208, 0.42); background: rgba(13, 11, 8, 0.24); opacity: 0; will-change: transform;
+}
+.stick.is-held { opacity: 1; }
+.stick-nub {
+  position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; box-sizing: border-box; border-radius: 50%;
+  background: rgba(241, 230, 208, 0.72); border: 2px solid rgba(27, 15, 6, 0.55); will-change: transform;
+}
+.stick.is-running { border-color: var(--ember); }
+
+/* Fly and Up share a place, so tap and keep holding climbs. Sprint keeps the corner. */
+.pad {
+  position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(14px + var(--safe-b));
+  display: grid; grid-template: 'rise land' 64px 'sink sprint' 64px / 64px 64px; gap: 10px;
+}
+.thumb-rise { grid-area: rise; }
+.thumb-land { grid-area: land; }
+.thumb-sink { grid-area: sink; }
+.thumb-sprint { grid-area: sprint; }
+.thumb-button {
+  pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; margin: 0; padding: 0; box-sizing: border-box;
+  min-width: 48px; min-height: 48px; border-radius: 50%; border: 1.5px solid rgba(241, 230, 208, 0.5); background: rgba(20, 15, 10, 0.5);
+  color: var(--ink); font-size: 14px; font-weight: 650; line-height: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+}
+.thumb-button svg { width: 18px; height: 9px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.thumb-rise:not(.is-lift) svg { display: none; }
+.thumb-button.is-on { border-color: var(--ember); color: #ffb387; background: rgba(66, 27, 8, 0.72); }
+.thumb-button.is-resting { opacity: 0.45; }
+.thumb-button.is-down { background: var(--ember); border-color: var(--ember); color: #1b0f06; opacity: 1; }
+.thumb-view {
+  position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + 48px + 10px + var(--safe-r)); height: 48px; padding: 0 14px; border-radius: 24px;
+}
+
+/* ---- Information ------------------------------------------------------- */
+
+#ui > .hud { position: absolute; inset: 0; pointer-events: none; touch-action: none; }
+.hud-top {
+  position: absolute; top: calc(8px + var(--safe-t)); left: 50%; width: 300px; margin-left: -150px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+}
+.hud-compass {
+  position: relative; width: 210px; height: 24px; overflow: hidden; border-radius: 12px; background: rgba(13, 11, 8, 0.42); contain: strict;
+}
+.hud-compass::after {
+  content: ''; position: absolute; left: 50%; bottom: 0; width: 2px; height: 7px; margin-left: -1px; background: var(--ember);
+}
+.hud-strip { position: absolute; left: 50%; top: 0; height: 100%; width: 0; will-change: transform; }
+.hud-strip i { position: absolute; top: 0; width: 40px; margin-left: -20px; text-align: center; font-style: normal; line-height: 22px; }
+.hud-main { font-size: 14px; font-weight: 700; color: var(--ink); }
+.hud-half { font-size: 13px; color: var(--dim); }
+.hud-tick::after { content: ''; position: absolute; left: 50%; top: 9px; width: 1px; height: 6px; background: rgba(241, 230, 208, 0.4); }
+.hud-place, .hud-speed, .hud-people, .hud-loading, .hud-test, .hud-tired {
+  font-size: 13px; line-height: 18px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  text-shadow: 0 0 3px rgba(13, 11, 8, 0.95), 0 1px 2px rgba(13, 11, 8, 0.9), 0 0 8px rgba(13, 11, 8, 0.6);
+}
+.hud-alert {
+  padding: 7px 14px; border-radius: 8px; background: rgba(20, 15, 10, 0.86); border-left: 3px solid var(--ember);
+  font-size: 14px; line-height: 19px;
+}
+.hud-test { white-space: pre; }
+.hud-side { position: absolute; top: calc(12px + var(--safe-t)); left: calc(16px + var(--safe-l)); }
+.hud-foot {
+  position: absolute; bottom: calc(10px + var(--safe-b)); left: 50%; width: 180px; margin-left: -90px; text-align: center; contain: layout;
+}
+.hud-breath { opacity: 0; transition: opacity 0.3s; }
+.hud-breath.is-shown { opacity: 1; }
+.hud-tired { display: block; }
+.hud-track { height: 6px; margin: 3px 0; border-radius: 3px; background: rgba(13, 11, 8, 0.55); box-shadow: 0 0 0 1px rgba(241, 230, 208, 0.28); overflow: hidden; }
+.hud-bar { height: 100%; background: var(--ember); transform-origin: left; will-change: transform; }
+.hud-breath.is-spent .hud-bar { background: repeating-linear-gradient(115deg, var(--dim) 0 5px, rgba(185, 169, 136, 0.45) 5px 10px); }
+.hud-menu {
+  position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + var(--safe-r)); width: 48px; height: 48px; padding: 0;
+  display: grid; place-items: center; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
+  border-radius: 50%; border: 1.5px solid rgba(241, 230, 208, 0.5); background: rgba(20, 15, 10, 0.5);
+}
+.hud-menu svg { width: 20px; height: 14px; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.hud-menu:active { background: var(--ember); border-color: var(--ember); color: #1b0f06; }
+.hud.is-open .hud-top, .hud.is-open .hud-foot, .hud.is-open .hud-menu { visibility: hidden; }
+
+/* ---- The menu panel ---------------------------------------------------- */
+
+.panel {
+  position: absolute; inset: 0; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center;
+  padding: calc(10px + var(--safe-t)) calc(14px + var(--safe-r)) calc(10px + var(--safe-b)) calc(14px + var(--safe-l));
+  background: rgba(13, 11, 8, 0.45); box-sizing: border-box;
+}
+.panel-card {
+  box-sizing: border-box; max-width: 100%; max-height: 100%; min-height: 0; display: flex; border-radius: 14px; overflow: hidden;
+  background: #17110b; border: 1px solid var(--line);
+}
+.panel button { touch-action: manipulation; appearance: none; -webkit-appearance: none; min-height: 44px; }
+.panel :focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+.panel-home { width: 300px; max-width: 100%; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+.panel-big { padding: 12px 18px; border-radius: 10px; border: 1px solid var(--line); background: rgba(241, 230, 208, 0.06); font-size: 16px; font-weight: 650; }
+.panel-big:active { background: rgba(241, 230, 208, 0.18); }
+.panel .panel-resume { background: var(--ember); border-color: var(--ember); color: #1b0f06; }
+.panel .panel-resume:active { background: #f08a4a; }
+.panel-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 2px; }
+.panel-switch { display: flex; align-items: center; gap: 9px; padding: 0; border: 0; background: none; font-size: 14px; }
+.panel-switch i { position: relative; width: 38px; height: 22px; border-radius: 11px; background: rgba(241, 230, 208, 0.2); transition: background 0.15s; }
+.panel-switch i::after {
+  content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); transition: transform 0.15s;
+}
+.panel-switch[aria-checked='true'] i { background: var(--ember); }
+.panel-switch[aria-checked='true'] i::after { transform: translateX(16px); }
+.panel-version { color: var(--dim); font-size: 13px; }
+
+.panel-set { width: 540px; max-width: 100%; min-height: 0; display: flex; flex-direction: column; }
+.panel-set header { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.panel-set h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.panel-back, .panel-reset { min-width: 72px; padding: 0 12px; border: 0; border-radius: 8px; background: none; font-size: 15px; color: #ff9a5e; }
+.panel-back:active, .panel-reset:active { background: rgba(241, 230, 208, 0.12); }
+.panel-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  padding: 6px 18px 14px;
+}
+.panel-note { margin: 8px 0 4px; padding: 8px 12px; border-left: 3px solid var(--ember); background: rgba(241, 230, 208, 0.07); font-size: 14px; }
+.panel-row {
+  display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; column-gap: 12px; padding: 8px 0 4px;
+  border-bottom: 1px solid rgba(241, 230, 208, 0.1);
+}
+.panel-row label { grid-column: 1 / 3; grid-row: 1; font-size: 15px; }
+.panel-row output { grid-column: 2 / 4; grid-row: 1; justify-self: end; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.panel-step { width: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 22px; line-height: 1; color: var(--ink); }
+.panel-step:active { background: rgba(241, 230, 208, 0.18); }
+.panel-row input {
+  width: 100%; height: 44px; margin: 0; padding: 0; min-width: 0; background: none; appearance: none; -webkit-appearance: none; touch-action: pan-y;
+}
+.panel-row input::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--ember) var(--share, 0%), rgba(241, 230, 208, 0.2) var(--share, 0%));
+}
+.panel-row input::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; border: 0; background: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.panel-row input::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(241, 230, 208, 0.2); }
+.panel-row input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--ember); }
+.panel-row input::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--ink); }
+.panel-set h3 { margin: 18px 0 4px; font-size: 14px; font-weight: 650; color: var(--dim); }
+.panel-line { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; color: var(--dim); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-breath, .panel-switch i, .panel-switch i::after { transition: none; }
+}

@@ -1,0 +1,363 @@
+import * as THREE from 'three';
+import { afterEach, describe, expect, it } from 'vitest';
+import { world, type WorldPoint } from '../../src/engine/world/coords';
+import { setOrigin, toLocal } from '../../src/engine/world/origin';
+import { newBody, type AntBody } from '../../src/game/ants/body';
+import { AntCamera } from '../../src/game/controls/AntCamera';
+import type { ControlFrame } from '../../src/game/controls/Controls';
+import { angleBetween, IGNORE_TILT, ViewFrame } from '../../src/game/controls/viewFrame';
+import { CombinedSurface, type Solid, type SurfaceHit, type SurfaceWorld } from '../../src/game/ground/surface';
+import { copy, dot, length, set, v3, type Vec3 } from '../../src/game/vec';
+
+const DT = 1 / 60;
+const L = 0.45;
+const DEG = Math.PI / 180;
+const IDLE: ControlFrame = { moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, sprint: false, pace: 0.75, fly: false, lift: 0, switchView: false };
+const HERE = world(2_551_015, -914_692);
+
+/** Flat faces, each with a point on it and the way out: a room is six of them. */
+class Faces implements SurfaceWorld {
+  asked = 0;
+  constructor(private readonly faces: { at: [number, number, number]; out: [number, number, number] }[]) {}
+  groundAt(): number {
+    return 0;
+  }
+  waterAt(): null {
+    return null;
+  }
+  nearest(at: WorldPoint, height: number, out: SurfaceHit): SurfaceHit {
+    this.asked++;
+    out.distance = Infinity;
+    for (const f of this.faces) {
+      const d = (at.wx - HERE.wx - f.at[0]) * f.out[0] + (height - f.at[1]) * f.out[1] + (at.wz - HERE.wz - f.at[2]) * f.out[2];
+      if (d < out.distance) {
+        out.distance = d;
+        set(out.normal, ...f.out);
+      }
+    }
+    return out;
+  }
+}
+const open = (): Faces => new Faces([{ at: [0, 0, 0], out: [0, 1, 0] }]);
+/** A floor, a wall 10 cm ahead of the start and a ceiling 10 cm up. */
+const room = (): Faces => new Faces([
+  { at: [0, 0, 0], out: [0, 1, 0] }, { at: [0, 0, 10], out: [0, 0, -1] }, { at: [0, 10, 0], out: [0, -1, 0] },
+]);
+
+function rig(ground: SurfaceWorld = open()) {
+  const lens = new THREE.PerspectiveCamera(60, 844 / 390, 0.04, 6000);
+  const camera = new AntCamera(lens);
+  const body = newBody('worker', world(HERE.wx, HERE.wz), 0);
+  const frame = (input: Partial<ControlFrame> = {}, dt = DT) => {
+    const answer = camera.aim({ ...IDLE, ...input });
+    camera.follow(body, L, ground, dt);
+    return answer;
+  };
+  return { lens, camera, body, frame, ground };
+}
+
+/** The camera's place, from the starting point, in true coordinates. */
+function eye(lens: THREE.PerspectiveCamera): Vec3 {
+  const o = toLocal(HERE);
+  return v3(lens.position.x - o.lx, lens.position.y, lens.position.z - o.lz);
+}
+const facing = (lens: THREE.PerspectiveCamera): THREE.Vector3 => new THREE.Vector3(0, 0, -1).applyQuaternion(lens.quaternion);
+const topOf = (lens: THREE.PerspectiveCamera): THREE.Vector3 => new THREE.Vector3(0, 1, 0).applyQuaternion(lens.quaternion);
+
+function onScreen(lens: THREE.PerspectiveCamera, body: AntBody, by: Vec3 = v3()): THREE.Vector3 {
+  lens.updateMatrixWorld();
+  const p = toLocal(body.at);
+  return new THREE.Vector3(p.lx + by.x, body.height + by.y, p.lz + by.z).project(lens);
+}
+
+function move(body: AntBody, along: Vec3, cm: number): void {
+  copy(body.forward, along);
+  body.at = world(body.at.wx + along.x * cm, body.at.wz + along.z * cm);
+  body.height += along.y * cm;
+}
+
+/** Look and right are unit, at right angles, and what the picture calls ahead and right. */
+function expectHonest(answer: { look: Vec3; right: Vec3 }, lens: THREE.PerspectiveCamera, body: AntBody): void {
+  expect(length(answer.look)).toBeCloseTo(1, 6);
+  expect(length(answer.right)).toBeCloseTo(1, 6);
+  expect(dot(answer.look, answer.right)).toBeCloseTo(0, 6);
+  const f = facing(lens);
+  expect(dot(answer.look, f)).toBeGreaterThan(0.999);
+  const step = 0.05;
+  const right = v3(answer.right.x * step, answer.right.y * step, answer.right.z * step);
+  expect(onScreen(lens, body, right).x).toBeGreaterThan(onScreen(lens, body).x + 0.01);
+}
+
+afterEach(() => setOrigin(world(0, 0)));
+
+describe('behind her on open ground', () => {
+  it('starts behind and above, about four body lengths off, with her in the lower middle of the picture', () => {
+    const { lens, body, frame } = rig();
+    for (let i = 0; i < 30; i++) frame();
+    const e = eye(lens);
+    expect(length(e) / L).toBeGreaterThan(3.5);
+    expect(length(e) / L).toBeLessThan(5);
+    expect(e.z).toBeLessThan(0);
+    expect(e.y).toBeGreaterThan(0.5);
+    const at = onScreen(lens, body);
+    expect(Math.abs(at.x)).toBeLessThan(0.01);
+    expect(at.y).toBeLessThan(0);
+    expect(at.y).toBeGreaterThan(-0.6);
+  });
+
+  it('turns right when dragged right, looks down when dragged down', () => {
+    const { frame } = rig();
+    const before = { ...frame().look };
+    // Looking along +z, right is −x.
+    expect(frame({ turn: 0.3 }).look.x).toBeLessThan(before.x - 0.2);
+    expect(frame({ tilt: 0.3 }).look.y).toBeLessThan(before.y - 0.2);
+  });
+
+  it('never turns by itself, whichever way she walks', () => {
+    const { lens, body, frame } = rig();
+    frame();
+    const before = facing(lens);
+    for (let i = 0; i < 600; i++) {
+      const h = i * 0.05;
+      move(body, v3(Math.sin(h), 0, Math.cos(h)), 0.3);
+      frame();
+    }
+    expect(facing(lens).angleTo(before)).toBeLessThan(1e-6);
+  });
+
+  it('keeps a level horizon over bumps and pebbles, and the view does not creep after thousands of them', () => {
+    const { lens, body, frame } = rig();
+    frame();
+    const before = facing(lens);
+    let worst = 0;
+    for (let i = 0; i < 6000; i++) {
+      // Up one side of a pebble and down the other in a sixth of a second, from every side in turn.
+      const t = (i % 40) / 10;
+      const lean = t < 1 ? Math.cos(t * Math.PI) * 80 * DEG : Math.sin(i) * 18 * DEG;
+      const h = Math.floor(i / 40) * 1.7;
+      set(body.up, -Math.sin(h) * Math.sin(lean), Math.cos(lean), -Math.cos(h) * Math.sin(lean));
+      move(body, v3(Math.sin(h), 0, Math.cos(h)), 0.3);
+      frame();
+      const side = new THREE.Vector3(1, 0, 0).applyQuaternion(lens.quaternion);
+      worst = Math.max(worst, Math.abs(side.y));
+    }
+    expect(worst).toBeLessThan(0.02);
+    expect(facing(lens).angleTo(before)).toBeLessThan(1 * DEG);
+  });
+
+  it('zooms between two and forty body lengths and no farther', () => {
+    const { lens, frame } = rig();
+    for (let i = 0; i < 90; i++) frame({ zoom: 0.9 });
+    expect(length(eye(lens)) / L).toBeLessThan(3);
+    for (let i = 0; i < 200; i++) frame({ zoom: 1.1 });
+    expect(length(eye(lens)) / L).toBeGreaterThan(38);
+    expect(length(eye(lens)) / L).toBeLessThan(47);
+  });
+
+  it('takes a jolt underfoot gently', () => {
+    const { lens, body, frame } = rig();
+    for (let i = 0; i < 10; i++) frame();
+    const before = eye(lens).y;
+    body.height += 0.1;
+    frame();
+    expect(eye(lens).y - before).toBeLessThan(0.035);
+    for (let i = 0; i < 40; i++) frame();
+    expect(eye(lens).y - before).toBeCloseTo(0.1, 2);
+  });
+
+  it('is in the same true place after the drawing origin moves', () => {
+    const { lens, body, frame, camera, ground } = rig();
+    setOrigin(world(HERE.wx - 1000, HERE.wz));
+    for (let i = 0; i < 20; i++) {
+      move(body, v3(0, 0, 1), 0.2);
+      frame();
+    }
+    const before = eye(lens);
+    setOrigin(world(HERE.wx + 3000, HERE.wz - 500));
+    camera.follow(body, L, ground, 0);
+    const after = eye(lens);
+    expect(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)).toBeLessThan(1e-6);
+  });
+});
+
+describe('up a wall and out along a ceiling', () => {
+  it('ends behind her back on each face, never flips on the way, and look and right stay true', () => {
+    const { lens, body, frame } = rig(room());
+    let last = lens.quaternion.clone();
+    let worst = 0;
+    const walk = (along: Vec3, up: Vec3, cm: number, speed = 9): void => {
+      copy(body.up, up);
+      for (let gone = 0; gone < cm; gone += speed * DT) {
+        move(body, along, speed * DT);
+        const answer = frame();
+        worst = Math.max(worst, last.angleTo(lens.quaternion));
+        last = lens.quaternion.clone();
+        expectHonest(answer, lens, body);
+      }
+    };
+    const back = (): number => {
+      const p = toLocal(body.at);
+      return new THREE.Vector3(lens.position.x - p.lx, lens.position.y - body.height, lens.position.z - p.lz)
+        .normalize().dot(new THREE.Vector3(body.up.x, body.up.y, body.up.z));
+    };
+    frame();
+    last = lens.quaternion.clone();
+    walk(v3(0, 0, 1), v3(0, 1, 0), 9.99);
+    expect(back()).toBeGreaterThan(0.3);
+
+    walk(v3(0, 1, 0), v3(0, 0, -1), 9.99);
+    expect(back()).toBeGreaterThan(0.3);
+    // Pushing up still means up the wall, and up on the screen.
+    expect(onScreen(lens, body, v3(0, 0.1, 0)).y).toBeGreaterThan(onScreen(lens, body).y);
+    expect(topOf(lens).z).toBeLessThan(-0.8);
+
+    walk(v3(0, 0, -1), v3(0, -1, 0), 9.5);
+    expect(back()).toBeGreaterThan(0.3);
+    expect(topOf(lens).y).toBeLessThan(-0.8);
+
+    // 3.6 radians a second is the fastest it may swing: 3.4 degrees a frame.
+    expect(worst).toBeLessThan(3.6 * DT + 0.002);
+    expect(worst).toBeGreaterThan(0.5 * DEG);
+  });
+
+  it('comes back upright when she drops off the ceiling', () => {
+    const { lens, body, frame } = rig(room());
+    set(body.up, 0, -1, 0);
+    body.height = 10;
+    for (let i = 0; i < 60; i++) frame();
+    expect(topOf(lens).y).toBeLessThan(-0.8);
+    body.mode = 'air';
+    set(body.up, 0, 1, 0);
+    let last = lens.quaternion.clone();
+    for (let i = 0; i < 180; i++) {
+      frame();
+      expect(last.angleTo(lens.quaternion)).toBeLessThan(3.6 * DT + 0.002);
+      last = lens.quaternion.clone();
+    }
+    expect(topOf(lens).y).toBeGreaterThan(0.8);
+    // Pitched over, not rolled: the horizon ends level.
+    expect(Math.abs(new THREE.Vector3(1, 0, 0).applyQuaternion(lens.quaternion).y)).toBeLessThan(0.02);
+  });
+
+  it('does not roll with her while she banks in the air', () => {
+    const { lens, body, frame } = rig();
+    body.height = 200;
+    body.mode = 'air';
+    for (let i = 0; i < 120; i++) {
+      const a = Math.sin(i / 20) * 60 * DEG;
+      set(body.up, Math.sin(a), Math.cos(a), 0);
+      frame();
+      expect(Math.abs(new THREE.Vector3(1, 0, 0).applyQuaternion(lens.quaternion).y)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('tips the view by nothing on a gentle slope and fully on a wall', () => {
+    const gentle = new ViewFrame();
+    const steep = new ViewFrame();
+    for (let i = 0; i < 300; i++) {
+      gentle.settle(v3(Math.sin(IGNORE_TILT * 0.95), Math.cos(IGNORE_TILT * 0.95), 0), DT);
+      steep.settle(v3(1, 0, 0), DT);
+    }
+    expect(gentle.up).toEqual(v3(0, 1, 0));
+    expect(angleBetween(steep.up, v3(1, 0, 0))).toBeLessThan(8 * DEG);
+  });
+});
+
+describe('staying out of things', () => {
+  it('stays above the ground at every angle and distance, with her in the picture', () => {
+    const { lens, body, frame } = rig();
+    for (const zoom of [0.5, 1, 8]) {
+      for (let i = 0; i < 20; i++) frame({ zoom: Math.pow(zoom, 1 / 20) });
+      for (let i = 0; i < 120; i++) {
+        frame({ tilt: i < 60 ? -0.05 : 0.05 });
+        expect(eye(lens).y).toBeGreaterThan(0.09);
+        const at = onScreen(lens, body, v3(0, L * 0.2, 0));
+        expect(at.y).toBeGreaterThan(-1);
+        expect(at.y).toBeLessThan(0.4);
+      }
+    }
+  });
+
+  it('comes in fast when a wall is behind it and eases back out slowly', () => {
+    const wall = new Faces([{ at: [0, 0, 0], out: [0, 1, 0] }, { at: [0, 0, -1], out: [0, 0, 1] }]);
+    const { lens, body, frame } = rig(wall);
+    move(body, v3(0, 0, 1), 3);
+    for (let i = 0; i < 60; i++) frame();
+    const far = Math.abs(eye(lens).z - 3);
+    // Backing toward the wall: it may never go through.
+    for (let i = 0; i < 40; i++) {
+      move(body, v3(0, 0, -1), 0.08);
+      frame();
+      expect(eye(lens).z).toBeGreaterThan(-0.93);
+    }
+    expect(body.at.wz - HERE.wz - eye(lens).z).toBeLessThan(far * 0.65);
+    // Free again: most of a second to get back, not a jump.
+    move(body, v3(0, 0, 1), 2.5);
+    const near = body.at.wz - HERE.wz - eye(lens).z;
+    frame();
+    for (let i = 0; i < 12; i++) frame();
+    expect(body.at.wz - HERE.wz - eye(lens).z).toBeLessThan(near + 0.35 * (far - near));
+    for (let i = 0; i < 180; i++) frame();
+    expect(body.at.wz - HERE.wz - eye(lens).z).toBeCloseTo(far, 1);
+  });
+
+  it('is never left inside a pebble, a stem or the ground, wherever the thumb throws it', () => {
+    const solid: Solid[] = [
+      { shape: 'ellipsoid', kind: 'rock', x: HERE.wx + 1.2, y: 0.3, z: HERE.wz - 0.6, rx: 0.8, ry: 0.6, rz: 0.7, up: v3(0, 1, 0), side: v3(1, 0, 0) },
+      { shape: 'capsule', kind: 'plant', ax: HERE.wx - 0.9, ay: 0, az: HERE.wz, bx: HERE.wx - 0.7, by: 6, bz: HERE.wz + 0.4, ra: 0.25, rb: 0.2 },
+      { shape: 'slab', kind: 'leaf', x: HERE.wx, y: 1.5, z: HERE.wz, hx: 2, hy: 0.05, hz: 2, round: 0.03, up: v3(0, 1, 0), side: v3(1, 0, 0) },
+    ];
+    const ground = new CombinedSurface({ heightAt: (p) => 0.15 * Math.sin((p.wx - HERE.wx) * 2) * Math.sin((p.wz - HERE.wz) * 2) }, { solidsNear: () => solid });
+    const { lens, frame, body } = rig(ground);
+    body.height = ground.groundAt(body.at);
+    const hit = { distance: 0, normal: v3(), kind: 'soil' as const };
+    let worst = Infinity;
+    for (let i = 0; i < 1500; i++) {
+      frame({ turn: 0.09 * Math.sin(i / 37), tilt: 0.05 * Math.sin(i / 23), zoom: Math.exp(0.05 * Math.sin(i / 71)) });
+      const e = eye(lens);
+      worst = Math.min(worst, ground.nearest(world(HERE.wx + e.x, HERE.wz + e.z), e.y, hit).distance);
+    }
+    // 0.04 cm away the picture is cut off, so nothing nearer than that may ever be.
+    expect(worst).toBeGreaterThan(0.04);
+  });
+
+  it('asks about the ground only a handful of times a frame, and not at all when only the origin moved', () => {
+    const ground = room();
+    const { frame, camera, body } = rig(ground);
+    frame();
+    ground.asked = 0;
+    for (let i = 0; i < 100; i++) frame();
+    expect(ground.asked / 100).toBeLessThanOrEqual(7);
+    ground.asked = 0;
+    camera.follow(body, L, ground, 0);
+    expect(ground.asked).toBe(0);
+  });
+});
+
+describe('through her eyes', () => {
+  it('sits just ahead of and above her head, looks where the thumb drags and leaves the pinch alone', () => {
+    const { lens, camera, frame, body } = rig();
+    frame();
+    frame({ switchView: true });
+    expect(camera.firstPerson).toBe(true);
+    const e = eye(lens);
+    expect(e.z / L).toBeGreaterThan(0.4);
+    expect(e.z / L).toBeLessThan(0.6);
+    expect(e.y / L).toBeGreaterThan(0.25);
+    expect(e.y / L).toBeLessThan(0.5);
+    expect(facing(lens).y).toBeCloseTo(0, 6);
+    expectHonest(frame({ turn: 0.4, tilt: -0.6, zoom: 3 }), lens, { ...body, at: world(HERE.wx, HERE.wz + 2) });
+    expect(facing(lens).y).toBeGreaterThan(0.5);
+    frame({ switchView: true });
+    for (let i = 0; i < 60; i++) frame();
+    expect(length(eye(lens)) / L).toBeLessThan(5);
+  });
+
+  it('does not put the eye through a wall she faces', () => {
+    const { lens, frame, body } = rig(room());
+    move(body, v3(0, 0, 1), 9.95);
+    frame({ switchView: true });
+    for (let i = 0; i < 20; i++) frame();
+    expect(eye(lens).z).toBeLessThan(10 - 0.04);
+  });
+});
