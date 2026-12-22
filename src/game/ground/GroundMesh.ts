@@ -37,6 +37,14 @@ const FULL_PER_FRAME = 1;
 /** The mesh holds heights as differences from a level near her; past this it starts again. cm. */
 const REFERENCE_DRIFT = 600;
 
+/**
+ * The last square settles onto the big sheet between these shares of its
+ * radius. The first lies outside the corners of the square within it, which
+ * bends onto lines that haven't begun to settle.
+ */
+const RIM_FROM = 0.87;
+const RIM_TO = 0.985;
+
 interface Level {
   readonly step: number;
   readonly mesh: THREE.Mesh;
@@ -136,7 +144,7 @@ export class GroundMesh {
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = (viewMatrix * vec4(objectNormal, 0.0)).xyz;')
         .replace('#include <begin_vertex>', `
           ${last
-    ? 'float gBend = smoothstep(0.62, 0.97, length(vGroundXZ) / uCut);'
+    ? `float gBend = smoothstep(${RIM_FROM}, ${RIM_TO}, length(vGroundXZ) / uCut);`
     : `vec2 gFrom = abs(vGroundXZ) / gStep;
           float gBend = clamp((max(gFrom.x, gFrom.y) - ${(reach * 0.72).toFixed(3)}) / ${(reach * 0.27).toFixed(3)}, 0.0, 1.0);`}
           vec3 transformed = vec3(position.x, mix(aHeight.x, aHeight.y, gBend), position.z);
@@ -350,7 +358,7 @@ export class GroundMesh {
         const px = (l.cx + c - n / 2) * l.step - at.wx, pz = (l.cz + r - n / 2) * l.step - at.wz;
         let bend: number;
         if (l === this.levels[this.levels.length - 1]) {
-          const t = Math.min(1, Math.max(0, (Math.hypot(px, pz) / this.radius - 0.62) / 0.35));
+          const t = Math.min(1, Math.max(0, (Math.hypot(px, pz) / this.radius - RIM_FROM) / (RIM_TO - RIM_FROM)));
           bend = t * t * (3 - 2 * t);
         } else bend = Math.min(1, Math.max(0, (Math.max(Math.abs(px), Math.abs(pz)) / l.step - reach * 0.72) / (reach * 0.27)));
         const o = (r * this.side + c) * 2;

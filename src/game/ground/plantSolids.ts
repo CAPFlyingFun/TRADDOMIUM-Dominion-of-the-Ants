@@ -381,6 +381,17 @@ export class PlantSolids {
     return list;
   }
 
+  /** Where every plant of a family that can be climbed stands, within `reach` of a point. For tests. */
+  standing(at: WorldPoint, reach: number, family: ObjectFamily): WorldPoint[] {
+    const out = new Map<Plant, WorldPoint>();
+    for (let tz = Math.floor((at.wz - reach) / TILE); tz <= Math.floor((at.wz + reach) / TILE); tz += 1) {
+      for (let tx = Math.floor((at.wx - reach) / TILE); tx <= Math.floor((at.wx + reach) / TILE); tx += 1) {
+        for (const p of this.tile(tx, tz)) if (p.family === family && Math.hypot(p.wx - at.wx, p.wz - at.wz) < reach) out.set(p, world(p.wx, p.wz));
+      }
+    }
+    return [...out.values()];
+  }
+
   /** Let go of what is far from here. */
   forget(wx: number, wz: number): void {
     if (this.tiles.size > 160 || this.plants.size > 3000) {
