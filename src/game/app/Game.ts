@@ -1,0 +1,117 @@
+/**
+ * THE APP: menu → loading → playing → menu. One renderer, one frame loop.
+ */
+import * as THREE from 'three';
+import { onlineReady, openLocalWorld, openRoom, type Identity, type WorldLink } from '../net/link';
+import { DEFAULT_SETTINGS } from '../settings';
+import { World } from '../scene/World';
+import { Loading } from '../ui/Loading';
+import { Menu, type Choice } from '../ui/Menu';
+
+const PLAYER_KEY = 'dominion.player';
+
+/** The same id on every visit from this phone. */
+function playerId(): string {
+  const fresh = (): string => `p-${crypto.getRandomValues(new Uint32Array(2)).reduce((s, n) => s + n.toString(36), '')}`;
+  try {
+    const kept = localStorage.getItem(PLAYER_KEY);
+    if (kept !== null && /^p-[a-z0-9]{4,20}$/.test(kept)) return kept;
+    const made = fresh();
+    localStorage.setItem(PLAYER_KEY, made);
+    return made;
+  } catch {
+    return fresh();
+  }
+}
+
+export class Game {
+  private readonly gl: THREE.WebGLRenderer;
+  private menu: Menu | null = null;
+  private world: World | null = null;
+  private link: WorldLink | null = null;
+  private last = 0;
+  readonly version = `v${__APP_VERSION__} · ${__BUILD_COMMIT__}`;
+
+  constructor(private readonly host: HTMLElement, private readonly ui: HTMLElement) {
+    this.gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    host.append(this.gl.domElement);
+    new ResizeObserver(() => this.fit()).observe(host);
+    this.fit();
+    this.showMenu();
+    requestAnimationFrame(this.frame);
+  }
+
+  get playing(): boolean {
+    return this.world !== null;
+  }
+
+  /** For tests and probes only (`?debug`). */
+  get inside(): World | null {
+    return this.world;
+  }
+
+  /** Probes stop the clock with this and call `step` themselves. */
+  held = false;
+
+  step(dt: number, draw = true): void {
+    this.world?.update(dt);
+    if (draw) this.world?.render();
+  }
+
+  private fit(): void {
+    const w = Math.max(1, this.host.clientWidth);
+    const h = Math.max(1, this.host.clientHeight);
+    this.gl.setSize(w, h, false);
+    this.world?.resize(w, h);
+  }
+
+  private showMenu(words = ''): void {
+    this.menu = new Menu({ version: this.version, online: onlineReady(), onChoose: (c) => void this.start(c) });
+    if (words !== '') this.menu.say(words);
+    this.ui.append(this.menu.element);
+  }
+
+  async start(choice: Choice): Promise<void> {
+    if (this.menu === null) return;
+    this.menu.dispose();
+    this.menu = null;
+    const loading = new Loading();
+    this.ui.append(loading.element);
+    const identity: Identity = { playerId: playerId(), name: choice.name, kind: choice.kind };
+    try {
+      this.link = choice.mode === 'room'
+        ? openRoom({ identity, settings: DEFAULT_SETTINGS, room: choice.room })
+        : openLocalWorld({ identity, settings: DEFAULT_SETTINGS });
+      this.world = await World.open({
+        gl: this.gl, host: this.host, ui: this.ui, identity, link: this.link, quality: choice.quality, version: this.version,
+        onLeave: () => this.leave(), onProgress: (f, w) => loading.show(f, w),
+      });
+      this.fit();
+    } catch (error) {
+      console.error('[game] the world did not open', error);
+      this.link?.close();
+      this.link = null;
+      this.showMenu(error instanceof Error && error.message !== '' ? error.message : 'The island didn’t load. Check your connection and try again.');
+    } finally {
+      loading.dispose();
+    }
+  }
+
+  leave(): void {
+    this.world?.dispose();
+    this.world = null;
+    this.link?.close();
+    this.link = null;
+    this.gl.setClearColor(0x0d0b08, 1);
+    this.gl.clear();
+    this.showMenu();
+  }
+
+  private readonly frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
+    const dt = Math.max(0, (now - this.last) / 1000);
+    this.last = now;
+    if (!this.held) this.step(dt);
+  };
+}

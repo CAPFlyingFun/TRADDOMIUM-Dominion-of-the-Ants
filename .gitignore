@@ -1,0 +1,10 @@
+node_modules
+dist
+*.local
+.DS_Store
+tsconfig.tsbuildinfo
+shots/
+.scratch/
+
+# Wrangler's local server state: one developer's scratch, never the truth.
+.wrangler/

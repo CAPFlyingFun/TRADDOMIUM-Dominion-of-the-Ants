@@ -1,0 +1,90 @@
+/**
+ * ONE ANT'S BODY, as plain numbers: what the movement code steps, the host
+ * checks, the wire carries and the renderer draws.
+ *
+ * POSITION is a WorldPoint plus a height above sea level, in centimetres.
+ * DIRECTION is two unit vectors, `up` (out of whatever she stands on) and
+ * `forward` (the way she faces, always at right angles to `up`). There is no
+ * "heading" angle, because an ant on a ceiling hasn't got a useful one.
+ *
+ * Pure.
+ */
+import { world, type WorldPoint } from '../../engine/world/coords';
+import { v3, type Vec3 } from '../vec';
+import type { AntKindId } from './kinds';
+
+/** surface: feet on something. air: flying or falling. water: swimming. */
+export type MoveMode = 'surface' | 'air' | 'water';
+
+export interface AntBody {
+  kind: AntKindId;
+  /** 0 hatchling .. 1 adult. Everyone is an adult until step 2 of the plan. */
+  growth: number;
+  at: WorldPoint;
+  /** Where her feet are, cm above sea level. */
+  height: number;
+  readonly up: Vec3;
+  readonly forward: Vec3;
+  mode: MoveMode;
+  /** cm/s along her path. */
+  speed: number;
+  /** Air only: cm/s, world axes. */
+  readonly velocity: Vec3;
+  /** 0..1 */
+  stamina: number;
+  /** She ran the bar dry: no sprint and no take-off until it is full again. */
+  spent: boolean;
+  /** Distance walked, cm. The legs step from this, so feet don't slide. */
+  travelled: number;
+}
+
+export function newBody(kind: AntKindId, at: WorldPoint, height: number): AntBody {
+  return {
+    kind, growth: 1, at: world(at.wx, at.wz), height,
+    up: v3(0, 1, 0), forward: v3(0, 0, 1), mode: 'surface', speed: 0, velocity: v3(),
+    stamina: 1, spent: false, travelled: 0,
+  };
+}
+
+/**
+ * WHAT THE PLAYER (or an AI) WANTS, in the camera's terms.
+ *
+ * Pushing the stick up means "away from the camera", whatever she stands on.
+ * The movement code flattens `look` and `right` onto the surface under her, so
+ * the same thumb works on a floor, a wall and a ceiling.
+ */
+export interface AntIntent {
+  /** −1 left .. 1 right, and −1 toward the camera .. 1 away. Never longer than 1 together. */
+  readonly moveX: number;
+  readonly moveY: number;
+  /** Unit vectors: where the camera looks, and the camera's right. */
+  readonly look: Vec3;
+  readonly right: Vec3;
+  readonly sprint: boolean;
+  /** 0..1 share of top speed a full stick asks for when not sprinting. */
+  readonly pace: number;
+  /** Pressed this frame: take off, or let go and land. */
+  readonly fly: boolean;
+  /** Air: −1 down .. 1 up. */
+  readonly lift: number;
+}
+
+export const STILL: AntIntent = Object.freeze({
+  moveX: 0, moveY: 0, look: v3(0, 0, 1), right: v3(-1, 0, 0), sprint: false, pace: 0.5, fly: false, lift: 0,
+});
+
+/** The part of a body other phones need in order to draw it. */
+export interface AntPose {
+  readonly at: WorldPoint;
+  readonly height: number;
+  readonly up: Vec3;
+  readonly forward: Vec3;
+  readonly mode: MoveMode;
+  readonly speed: number;
+}
+
+export function poseOf(b: AntBody): AntPose {
+  return {
+    at: world(b.at.wx, b.at.wz), height: b.height, up: { ...b.up }, forward: { ...b.forward }, mode: b.mode, speed: b.speed,
+  };
+}

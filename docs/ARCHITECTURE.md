@@ -1,0 +1,50 @@
+# How it fits together
+
+```
+menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky, weather, plants
+                       ├─ GroundDetail    everything smaller than the survey
+                       ├─ CombinedSurface "how far is the nearest surface, which way is out?"
+                       ├─ Controls ─► AntCamera ─► stepAnt ─► AntBody
+                       ├─ AntView (mine, and one per other ant)
+                       ├─ Hud
+                       └─ WorldLink ─► the host (inside this phone, or on the server)
+```
+
+`src/game/scene/World.ts` is the only file that knows all of them. One frame, in order: read the thumbs, turn the camera, move the ant, tell the host, place the camera, stream and light the island, draw everyone.
+
+## Who owns what
+
+| Folder | Job | Contract others rely on |
+|---|---|---|
+| `src/game/world/` | the island, the grid, which territories are awake | `Island`, `grid.ts`, `territories.ts` |
+| `src/game/ants/` | what ants are, how they move, how they look | `AntBody`, `AntIntent`, `AntPose`, `stepAnt`, `AntView` |
+| `src/game/controls/` | thumbs, cameras, on-screen information, test panel | `ControlFrame`, `AntCamera`, `Hud` |
+| `src/game/net/`, `worker/` | host, messages, rooms, solo loopback, the server | `WorldLink` |
+| `src/game/ground/` | bumps, pebbles, twigs, leaves, stems, trunks as things to stand on | `SurfaceWorld`, `SolidSource`, `GroundDetail` |
+| `src/game/scene/`, `app/`, `ui/` | joining it together, menu, loading | |
+
+Change a contract only when both sides change in the same commit.
+
+## Places
+- The island is a square 5,600,000 cm across. North is −wz.
+- **Grid square:** 875 m, 64 × 64 of them, `A1` to `BL64`. The unit that streams.
+- **Territory:** about 109 m, 8 × 8 in each square, written `BJ22-b5`. The unit that is awake, drowsy or asleep.
+- The game starts at Keālia, territory `BJ22-b5` (`world/start.ts`).
+- `WorldPoint {wx, wz}` is true position. `toLocal` gives where to draw it. The drawing origin moves as you travel, so convert every frame.
+- Heading: ahead is (sin h, cos h) in (wx, wz). Looking along +wz, right is −wx.
+
+## Standing on things
+`SurfaceWorld.nearest(at, height)` returns the signed distance to the nearest surface and the direction out of it. Floors, walls, ceilings, stems and pebbles are all the same question, so there is one way of walking.
+
+Solids are capsules, ellipsoids and rounded slabs in world centimetres. `solidsNear` may return too many; it must never miss one.
+
+## Drawing
+Two pictures per frame from the same eye (`scene/TwoPass.ts`): 58 m to 60 km, then 0.4 mm to 60 m on top. The sky, sea and fog are given the far camera.
+
+## Online
+Every world has a host. Playing solo, the host runs inside the phone and is spoken to through a loopback, so solo and online are the same code. Phones say where they are; the host checks how far that is against the room's own settings and refuses what is impossible. Room settings go to every phone that joins.
+
+World ants fill a territory up to its population and give places up to players. Helper ants belong to a player and are never removed to make room.
+
+## Settings
+`src/game/settings.ts`: defaults → the world's own → the live test panel.

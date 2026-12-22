@@ -1,0 +1,181 @@
+/**
+ * THE ISLAND, put together from the engine's parts: ground, sea, sky, weather,
+ * plants and small animals. The rest of the game asks it for ground heights and
+ * tells it once a frame where the camera is.
+ *
+ * It draws; it decides nothing about the game. Everything it adds sits in one
+ * THREE.Group.
+ */
+import * as THREE from 'three';
+import { assets } from '../../engine/assets/assets';
+import { fetchCoarseDem } from '../../engine/assets/demSource';
+import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
+import { OpenMeteo } from '../../engine/assets/openMeteo';
+import { skyLoaderFor } from '../../engine/assets/skySource';
+import { tierFor } from '../../engine/assets/textureQuality';
+import { fetchVeg } from '../../engine/assets/vegSource';
+import { WorldObjects } from '../../engine/flora/WorldObjects';
+import { OceanView } from '../../engine/sea/OceanView';
+import { SeaTextures } from '../../engine/sea/SeaTextures';
+import { shadowFor } from '../../engine/sky/shadows';
+import { skyLook } from '../../engine/sky/skyLook';
+import { SkyView } from '../../engine/sky/SkyView';
+import { TerrainStreamer } from '../../engine/terrain/TerrainStreamer';
+import { TerrainView } from '../../engine/terrain/TerrainView';
+import type { WorldPoint } from '../../engine/world/coords';
+import { decodeCoarse, HD_TILE_SPAN } from '../../engine/world/dem';
+import { repairGrid } from '../../engine/world/demRepair';
+import { worldToGeo } from '../../engine/world/geo';
+import { HabitatMap } from '../../engine/world/habitat';
+import { Heightfield } from '../../engine/world/heightfield';
+import { decodeVeg } from '../../engine/world/landcover';
+import { rebaseFor, setOrigin } from '../../engine/world/origin';
+import { WORLD_SEED } from '../../engine/world/objects/seed';
+import { SeaSwell } from '../../engine/world/sea/swell';
+import { islandChannels } from '../../engine/world/water/islandChannels';
+import { LiveWeather } from '../../engine/world/weather/liveWeather';
+import { SkyModel } from '../../engine/world/weather/skyModel';
+import { heldHourMs, sunPosition } from '../../engine/world/weather/solar';
+import type { WeatherNow } from '../../engine/world/weather/weather';
+
+export type Quality = 'low' | 'medium' | 'high';
+
+export interface IslandOptions {
+  readonly quality: Quality;
+  readonly maxAnisotropy: number;
+  /** 0..1 and a few words, for the loading screen. */
+  readonly onProgress?: (fraction: number, words: string) => void;
+}
+
+const HORIZON = 0x9db6c6;
+
+export class Island {
+  readonly group = new THREE.Group();
+  readonly field: Heightfield;
+  readonly habitat: HabitatMap;
+  readonly objects: WorldObjects;
+  readonly swell: SeaSwell;
+  readonly sun: THREE.DirectionalLight;
+  readonly skyLight: THREE.HemisphereLight;
+  readonly fog = new THREE.Fog(HORIZON, 100, 100_000);
+  readonly background = new THREE.Color(HORIZON);
+  weather: WeatherNow;
+  /** Degrees above the horizon. */
+  sunElevation = 45;
+
+  private readonly terrain: TerrainView;
+  private readonly streamer: TerrainStreamer;
+  private readonly seaTextures: SeaTextures;
+  private readonly ocean: OceanView;
+  private readonly sky: SkyView;
+  private readonly source: LiveWeather;
+
+  /** Download the island and get the ground under `start` ready to stand on. */
+  static async load(start: WorldPoint, options: IslandOptions): Promise<Island> {
+    const say = options.onProgress ?? (() => {});
+    say(0, 'Mapping the island');
+    const coarseBytes = await fetchCoarseDem({
+      onBytes: (got, total) => say(0.45 * Math.min(1, got / (total ?? 2_101_250)), 'Mapping the island'),
+    });
+    const vegBytes = await fetchVeg({
+      onBytes: (got, total) => say(0.45 + 0.1 * Math.min(1, got / (total ?? 442_380)), 'Finding what grows where'),
+    });
+    const island = new Island(coarseBytes, vegBytes, options);
+    say(0.6, 'Filling in the ground');
+    await island.settle(start);
+    say(0.95, 'Growing the plants');
+    island.objects.prime(start, island.groundAt(start) + 5);
+    return island;
+  }
+
+  private constructor(coarseBytes: ArrayBuffer, vegBytes: ArrayBuffer, options: IslandOptions) {
+    const coarse = repairGrid(decodeCoarse(coarseBytes)).grid;
+    this.field = new Heightfield(coarse);
+    const channels = islandChannels(coarse);
+    this.habitat = new HabitatMap({ landcover: decodeVeg(vegBytes), coarse, isChannel: channels.isChannel });
+
+    const tier = tierFor(options.quality);
+    const detail = detailFor(options.quality);
+    const base = import.meta.env.BASE_URL;
+
+    this.sun = new THREE.DirectionalLight(0xfff4e0, 1.15);
+    this.sun.position.set(200, 400, 100);
+    this.skyLight = new THREE.HemisphereLight(HORIZON, 0x4a4335, 1);
+    this.group.add(this.sun, this.sun.target, this.skyLight);
+
+    this.terrain = new TerrainView({ field: this.field });
+    this.streamer = new TerrainStreamer({ field: this.field });
+    this.swell = new SeaSwell({ groundAt: (at) => this.field.heightAt(at) });
+    this.seaTextures = new SeaTextures({ tier, deviceAnisotropy: options.maxAnisotropy, base });
+    this.ocean = new OceanView({ field: this.field, swell: this.swell, textures: this.seaTextures, detail });
+    this.objects = new WorldObjects({
+      field: this.field, habitatAt: (at) => this.habitat.at(at), seed: WORLD_SEED, detail, radius: objectRadius(detail),
+    });
+    this.sky = new SkyView({ tier, load: skyLoaderFor({ base }) });
+    this.sky.bind({ sun: this.sun, hemisphere: this.skyLight, fog: this.fog, background: this.background });
+    const shadow = shadowFor(detail);
+    this.sky.setShadow(shadow.mapSize > 0 ? shadow : null);
+    this.group.add(this.terrain.group, this.ocean.group, this.objects.group, this.sky.group);
+
+    this.source = new LiveWeather({ provider: new OpenMeteo(), clock: () => Date.now(), cache: null, fallback: new SkyModel() });
+    this.weather = this.source.now();
+  }
+
+  /** Ground height, cm above sea level. The survey's own surface, nothing added. */
+  groundAt(at: WorldPoint): number {
+    return this.field.heightAt(at);
+  }
+
+  /** The sea's surface over a point, or null on dry land. */
+  waterAt(at: WorldPoint): number | null {
+    const ground = this.field.heightAt(at);
+    return ground >= 0 ? null : this.swell.heightAt(at, -ground);
+  }
+
+  /** Wait for the detailed ground right around a point, so nobody drops when it arrives. The rest streams in. */
+  async settle(at: WorldPoint, timeoutMs = 15_000): Promise<void> {
+    setOrigin(at);
+    const until = performance.now() + timeoutMs;
+    for (;;) {
+      this.streamer.update(at);
+      if (this.streamer.readyAround(at, HD_TILE_SPAN) || performance.now() > until) return;
+      await new Promise((done) => setTimeout(done, 40));
+    }
+  }
+
+  /**
+   * One frame. `camera` is the FAR camera (`scene/TwoPass.ts`): the sky and the
+   * sea size themselves by how far it sees.
+   */
+  update(eye: WorldPoint, eyeHeight: number, camera: THREE.PerspectiveCamera, hour: number, dt: number): void {
+    rebaseFor(eye);
+    this.streamer.update(eye);
+    this.terrain.update(eye);
+    this.ocean.update(eye, camera.far);
+    this.ocean.tick(dt);
+    this.source.tick(dt);
+    if (this.source.dueForRefresh()) void this.source.refresh();
+    this.weather = this.source.sample(eye);
+    const sun = sunPosition(heldHourMs(Date.now(), hour), worldToGeo(eye));
+    this.sunElevation = (sun.elevation * 180) / Math.PI;
+    this.sky.update(skyLook(this.weather, sun), camera);
+    this.objects.update(eye, eyeHeight);
+  }
+
+  status(): { squares: number; loading: number } {
+    const s = this.streamer.status();
+    return { squares: s.resident, loading: Math.max(0, s.wanted - s.resident - s.failed) };
+  }
+
+  dispose(): void {
+    this.streamer.dispose();
+    this.terrain.dispose();
+    this.ocean.dispose();
+    this.seaTextures.dispose();
+    this.objects.dispose();
+    this.sky.dispose();
+  }
+
+  /** Models go through the engine's one loader. */
+  static readonly loadModel = assets.loadModel;
+}
