@@ -12,6 +12,7 @@
  * Pure.
  */
 import type { WorldSettings } from '../settings';
+import { DIVE_SHARE } from './feel';
 
 export type AntKindId = 'worker' | 'soldier' | 'flyer';
 
@@ -61,8 +62,11 @@ export function sprintSpeedOf(kind: AntKindId, settings: WorldSettings): number 
   return settings.sprintSpeed * ANT_KINDS[kind].speed;
 }
 
-/** The fastest this ant can honestly travel by any means: what the host checks against. */
+/**
+ * The fastest this ant can honestly go by her own effort: what the host checks
+ * against. Falling is quicker, straight down: `FALL_SPEED` in feel.ts.
+ */
 export function topSpeedOf(kind: AntKindId, settings: WorldSettings): number {
   const foot = sprintSpeedOf(kind, settings);
-  return ANT_KINDS[kind].flies ? Math.max(foot, settings.flightSpeed * 1.35) : foot;
+  return ANT_KINDS[kind].flies ? Math.max(foot, settings.flightSpeed * DIVE_SHARE) : foot;
 }
