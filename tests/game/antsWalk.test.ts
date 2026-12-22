@@ -87,8 +87,9 @@ for (const dt of FRAMES) {
         expect(w.y).toBeGreaterThan(3);
         expect(Math.hypot(w.x, w.z - 3)).toBeCloseTo(0.05, 3);
         expect(Math.abs(w.body.up.y)).toBeLessThan(0.15);
-        // Straight up it, not wound round it.
+        // Straight up the side she came to, not wound round it.
         expect(w.body.forward.y).toBeGreaterThan(0.95);
+        expect(w.z).toBeLessThan(3.01);
         w.run(push(0, 0), 1, dt);
         const rest = w.y;
         w.run(push(0, 0), 1, dt);
@@ -102,6 +103,20 @@ for (const dt of FRAMES) {
         w.run(push(0, -1), 1.2, dt);
         expect(w.y).toBeCloseTo(0, 2);
         sound(w);
+      }
+    });
+
+    it('crosses an edge at a slant, fast or slow, and carries on down the side', () => {
+      const box = place([slab(0, 2, 0, 5, 2, 5)]);
+      for (const pace of [0.12, 0.75]) {
+        for (const slant of [0.5, 0.8]) {
+          // 0.6 cm from the edge at z = 5, heading for it at a slant.
+          const w = new Walker(box, 'worker', 0, 4, 4.4);
+          w.run(push(0, 1, { ...camera(slant), pace }), 0.25 / pace, dt);
+          expect(w.body.up.z).toBeGreaterThan(0.9);
+          expect(w.y).toBeLessThan(3.5);
+          sound(w);
+        }
       }
     });
 

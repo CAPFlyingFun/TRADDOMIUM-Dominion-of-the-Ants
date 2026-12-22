@@ -78,7 +78,7 @@ function land(body: AntBody, notes: Notes, settings: WorldSettings): void {
   square(notes.heading, n, body.up);
   notes.pace = Math.min(run, sprintSpeedOf(body.kind, settings));
   notes.owed = 0;
-  notes.bendRate = 0;
+  notes.bendRate = notes.wound = 0;
   notes.bendHeld = false;
   notes.flying = false;
   notes.leaving = 0;

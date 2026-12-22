@@ -30,6 +30,8 @@ export interface Notes {
   /** The bend she is on: the way it falls off, and how sharply, rad per cm. */
   readonly bend: Vec3;
   bendRate: number;
+  /** How far round it she has gone, rad. */
+  wound: number;
   bendHeld: boolean;
   /** How much farther she keeps to short steps, having met something, cm. */
   rough: number;
@@ -54,7 +56,7 @@ function begin(body: AntBody, n: Notes): Notes {
   n.steering.held = false;
   n.pace = body.mode === 'air' ? 0 : body.speed;
   n.owed = 0;
-  n.bendRate = 0;
+  n.bendRate = n.wound = 0;
   n.bendHeld = false;
   n.rough = 0;
   n.flying = body.mode === 'air' && ANT_KINDS[body.kind].flies;
@@ -67,7 +69,7 @@ export function notesOf(body: AntBody): Notes {
   let n = kept.get(body);
   if (n === undefined) {
     n = begin(body, {
-      normal: v3(), heading: v3(), steering: newSteering(), pace: 0, owed: 0, bend: v3(), bendRate: 0, bendHeld: false, rough: 0,
+      normal: v3(), heading: v3(), steering: newSteering(), pace: 0, owed: 0, bend: v3(), bendRate: 0, wound: 0, bendHeld: false, rough: 0,
       flying: false, leaving: 0, leftFrom: v3(0, 1, 0), bank: 0, wx: 0, wz: 0, height: 0, mode: body.mode,
     });
     kept.set(body, n);

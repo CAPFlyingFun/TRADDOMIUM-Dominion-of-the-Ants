@@ -43,6 +43,8 @@ const ROUGH = 2;
 const MOST_STEPS = 64;
 /** Farther than this from every surface, in ball radii, she has nothing to hold on to. */
 const LOST = 2;
+/** Rounder than one corner: having wound this far, rad, she is on a stem and not just going over an edge. */
+const ROUND_IT = 1.75;
 /** Two surfaces turned less than this from each other (cosine) are one surface, bending. */
 const SAME = 0.6;
 
@@ -58,6 +60,8 @@ const met = v3();
 const bumped = v3();
 const mean = v3();
 const old = v3();
+const before = v3();
+const side = v3();
 
 /** Turn everything that lies along the surface when the surface itself turns from `from` to `to`. */
 function onto(notes: Notes, to: Vec3): void {
@@ -79,6 +83,28 @@ function stillThere(notes: Notes, radius: number): boolean {
   return d < radius * 0.5 && dot(probe.hit.normal, n) > SAME;
 }
 
+/**
+ * She has just climbed onto something: is it a stem? One question a little to
+ * the side tells. If so she goes straight up it, however crooked she came.
+ */
+function feelRound(notes: Notes, radius: number, length: number): void {
+  const n = notes.normal;
+  cross(side, n, before);
+  if (dot(side, side) < 0.05) return;
+  normalize(side);
+  set(trial, centre.x + side.x * radius, centre.y + side.y * radius, centre.z + side.z * radius);
+  probe.at(trial);
+  const rate = angleBetween(probe.hit.normal, n) / radius;
+  if (rate * length < GUIDES || dot(probe.hit.normal, side) < 0) return;
+  copy(notes.bend, side);
+  notes.bendRate = rate;
+  notes.wound = Math.PI;
+  for (const v of [notes.heading, notes.steering.ahead]) {
+    const off = dot(v, side);
+    if (Math.abs(off) < 0.9) normalize(set(v, v.x - side.x * off, v.y - side.y * off, v.z - side.z * off));
+  }
+}
+
 /** One frame on foot or afloat. False when there was nothing to stand on: the caller lets her fall. */
 export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: SurfaceWorld, settings: WorldSettings, sprint: boolean, dt: number): boolean {
   const length = bodyLength(body.kind, settings);
@@ -88,7 +114,7 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
 
   // Going up a stem more or less along it, the stem guides her: she isn't wound round it by a slightly crooked start.
   const across = dot(notes.steering.ahead, notes.bend);
-  const stem = notes.bendRate * length > GUIDES;
+  const stem = notes.bendRate * length > GUIDES && notes.wound > ROUND_IT;
   if (stem && Math.abs(across) < 0.9) {
     const k = across * (1 - Math.exp(-GUIDE_EASE * dt)), a = notes.steering.ahead, b = notes.bend;
     normalize(set(a, a.x - b.x * k, a.y - b.y * k, a.z - b.z * k));
@@ -171,15 +197,18 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
         // An outside bend: note which way it falls off, and how fast.
         copy(notes.bend, flat);
         bendLeft -= turned;
+        notes.wound += turned;
         notes.bendRate = turned / Math.max(0.05 * step, dot(way, flat));
       } else if (round - cut > step * 0.3) {
-        notes.bendRate = 0;
+        notes.bendRate = notes.wound = 0;
       }
+      if (same <= SAME && lean < 0) copy(before, n);
       onto(notes, met);
       wet = metWater;
       set(centre, trial.x + n.x * (radius - d), trial.y + n.y * (radius - d), trial.z + n.z * (radius - d));
       // In an inside corner her feet go from one surface to the other in a stride. It counts as distance.
       if (lean < 0) covered = Math.max(covered, turned * radius);
+      if (same <= SAME && lean < 0) feelRound(notes, radius, length);
     } else {
       bumps++;
       copy(bumped, met);
