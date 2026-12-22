@@ -17,6 +17,17 @@ describe('the height files, all of them', () => {
     expect(coarse.includes(NODATA)).toBe(false);
   });
 
+  it('have no shafts in the shore: nowhere does the sea floor drop a hundred metres in one step', () => {
+    let shafts = 0;
+    for (const s of squares.values()) {
+      for (let i = 0; i < s.length; i += 1) {
+        if (s[i] >= -500) continue;
+        if ((i % 65 < 64 && s[i + 1] - s[i] > 1000) || (i % 65 > 0 && s[i - 1] - s[i] > 1000) || (s[i + 65] ?? s[i]) - s[i] > 1000 || (s[i - 65] ?? s[i]) - s[i] > 1000) shafts += 1;
+      }
+    }
+    expect(shafts).toBe(0);
+  });
+
   it('agree with each other along every shared edge, and with the whole-island grid at every point they share', () => {
     let wrong = 0;
     for (const [key, s] of squares) {
