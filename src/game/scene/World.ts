@@ -16,6 +16,7 @@ import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
 import { Hud } from '../controls/Hud';
 import { GroundDetail } from '../ground/GroundDetail';
+import { GroundLook } from '../ground/look';
 import { CombinedSurface } from '../ground/surface';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
 import type { SettingId } from '../settings';
@@ -59,19 +60,20 @@ export class World {
   static async open(options: WorldOptions): Promise<World> {
     options.onProgress(0, 'Finding your colony');
     await options.link.ready;
+    const look = new GroundLook();
     const island = await Island.load(options.link.spawn, {
-      quality: options.quality, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress,
+      quality: options.quality, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look,
     });
-    return new World(options, island);
+    return new World(options, island, look);
   }
 
-  private constructor(private readonly options: WorldOptions, readonly island: Island) {
+  private constructor(private readonly options: WorldOptions, readonly island: Island, look: GroundLook) {
     const { link, identity } = options;
     this.passes = new TwoPass(options.gl);
     this.scene.fog = island.fog;
     this.scene.add(island.group);
     this.detail = new GroundDetail({
-      baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), quality: options.quality,
+      baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), quality: options.quality, look,
     });
     this.scene.add(this.detail.group);
     this.surface = new CombinedSurface(this.detail, this.detail, (at) => island.waterAt(at));

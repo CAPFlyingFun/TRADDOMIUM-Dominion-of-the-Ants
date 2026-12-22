@@ -21,7 +21,7 @@ import { shadowFor } from '../../engine/sky/shadows';
 import { skyLook } from '../../engine/sky/skyLook';
 import { SkyView } from '../../engine/sky/SkyView';
 import { TerrainStreamer } from '../../engine/terrain/TerrainStreamer';
-import { TerrainView } from '../../engine/terrain/TerrainView';
+import { TerrainView, type TerrainLook } from '../../engine/terrain/TerrainView';
 import type { WorldPoint } from '../../engine/world/coords';
 import { decodeCoarse, HD_TILE_SPAN } from '../../engine/world/dem';
 import { repairGrid } from '../../engine/world/demRepair';
@@ -43,6 +43,8 @@ export type Quality = 'low' | 'medium' | 'high';
 export interface IslandOptions {
   readonly quality: Quality;
   readonly maxAnisotropy: number;
+  /** How the ground is painted up close (`ground/look.ts`). */
+  readonly look?: TerrainLook;
   /** 0..1 and a few words, for the loading screen. */
   readonly onProgress?: (fraction: number, words: string) => void;
 }
@@ -103,7 +105,7 @@ export class Island {
     this.skyLight = new THREE.HemisphereLight(HORIZON, 0x4a4335, 1);
     this.group.add(this.sun, this.sun.target, this.skyLight);
 
-    this.terrain = new TerrainView({ field: this.field });
+    this.terrain = new TerrainView({ field: this.field, look: options.look });
     this.streamer = new TerrainStreamer({ field: this.field });
     this.swell = new SeaSwell({ groundAt: (at) => this.field.heightAt(at) });
     this.seaTextures = new SeaTextures({ tier, deviceAnisotropy: options.maxAnisotropy, base });

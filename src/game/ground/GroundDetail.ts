@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
 import type { Habitat } from '../../engine/world/habitat';
+import type { GroundLook } from './look';
 import type { Solid, SolidSource, SurfaceKind } from './surface';
 
 export interface GroundDetailOptions {
@@ -18,6 +19,8 @@ export interface GroundDetailOptions {
   readonly baseHeight: (at: WorldPoint) => number;
   readonly habitatAt: (at: WorldPoint) => Habitat;
   readonly quality: 'low' | 'medium' | 'high';
+  /** The big sheet's paint: tell it where to step aside. */
+  readonly look: GroundLook;
 }
 
 export class GroundDetail implements SolidSource {

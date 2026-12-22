@@ -380,8 +380,17 @@ export const LAMBERT_OUTGOING =
 export const LAMBERT_OUTGOING_WITH_SPECULAR =
   'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + totalEmissiveRadiance;';
 
+/** A game's own say in how the ground is painted: more shader code, added after the engine's. */
+export interface TerrainLook {
+  /** Names the patch, so three never hands this program to a plain material. Change it when the code changes. */
+  readonly key: string;
+  /** World xz of a fragment, minus the drawing origin, is already in the varying `vSoilXZ`. */
+  patch(shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }): void;
+}
+
 export interface TerrainViewOptions {
   readonly field: Heightfield;
+  readonly look?: TerrainLook;
   /** Rings to build. Fewer is a smaller world drawn, not a coarser one. */
   readonly levels?: number;
   readonly ringQuads?: number;
@@ -460,7 +469,7 @@ export class TerrainView {
     // otherwise be handed this shader, or this one handed the plain one
     // (`sea/waterLook.ts` lost its waves to exactly that). The key names
     // the patch and its version.
-    this.material.customProgramCacheKey = () => 'terrain:wetness:1:soil:1';
+    this.material.customProgramCacheKey = () => `terrain:wetness:1:soil:1:${options.look?.key ?? ''}`;
     this.material.onBeforeCompile = (shader) => {
       shader.uniforms.uWetTop = this.uWetTop;
       shader.uniforms.uWetFade = this.uWetFade;
@@ -474,6 +483,7 @@ export class TerrainView {
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${WET_HIGHLIGHT}`)
         .replace(LAMBERT_OUTGOING, LAMBERT_OUTGOING_WITH_SPECULAR);
       this.soilClip.patch(shader);
+      options.look?.patch(shader);
     };
 
     for (let level = 0; level < levels; level += 1) {
