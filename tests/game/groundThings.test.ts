@@ -7,7 +7,8 @@ import { GroundShape } from '../../src/game/ground/shape';
 import { solidDistance, type Solid } from '../../src/game/ground/surface';
 import { ThingsView } from '../../src/game/ground/ThingsView';
 import { ThingStore } from '../../src/game/ground/thingStore';
-import { AT_EXTRA, AT_FOOT, BALL, BITS, CLASSES, CRUMBS, GRAINS, SHOOTS, STICK, STICK_TAPER, STRIDE, ThingMaker } from '../../src/game/ground/things';
+import { BALL, BITS, CLASSES, CRUMBS, GRAINS, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, ThingMaker } from '../../src/game/ground/things';
+import { SCRAPS } from '../../src/game/ground/scraps';
 import { v3 } from '../../src/game/vec';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
 
@@ -62,7 +63,19 @@ describe('things on the ground', () => {
               let gap = Infinity;
               for (let t = 0; t <= 1; t += 0.05) gap = Math.min(gap, y + d[4] * t - r * (1 - 0.28 * t) - heightAt(x + d[3] * t, z + d[5] * t));
               expect(gap, name).toBeLessThan(0.02);
-            } else if (sq.form[i] !== SHOOTS) expect(Math.abs(d[AT_FOOT])).toBeLessThan(0.05 * d[AT_EXTRA] + 0.03);
+            } else if (sq.form[i] !== SHOOTS) {
+              // Some corner of a leaf touches, and it isn't buried.
+              const { corners } = SCRAPS[sq.form[i] - SCRAP];
+              let low = Infinity, high = -Infinity;
+              for (let q = 0; q < corners.length; q += 3) {
+                const [a, b, e] = [corners[q], corners[q + 1], corners[q + 2]];
+                const gap = y + d[1] * a + d[4] * b + d[7] * e - heightAt(x + d[0] * a + d[3] * b + d[6] * e, z + d[2] * a + d[5] * b + d[8] * e);
+                low = Math.min(low, gap);
+                high = Math.max(high, gap);
+              }
+              expect(low, name).toBeLessThan(0.005);
+              expect(high, name).toBeGreaterThan(0);
+            }
           }
         }
       }

@@ -15,6 +15,7 @@
  */
 import { stableSeed } from '../../engine/world/random';
 import { newSpot, type GroundShape } from './shape';
+import { SCRAPS } from './scraps';
 
 export const BALL = 0;
 export const STICK = 1;
@@ -298,13 +299,32 @@ export class ThingMaker {
     this.put(SHOOTS, spin, wx, y, wz, r, h, r * 0.85, tint, dice.between(0.9, 1.3), seen, LOOK.moss, ground - y, h);
   }
 
+  /** Set down until a quarter of its corners are on the ground or in it: a curled leaf on its back, a flat one on its edges. */
   private scrap(wx: number, wz: number, long: number, which: number, lean: number, tint: RGB, c: SizeClass): void {
     const { dice } = this;
     this.lieOn(wx, wz, long * 0.4, lean);
-    const ground = this.heightAt(wx, wz);
-    const y = ground + long * dice.between(0.01, 0.05) + 0.02;
-    const wide = long * dice.between(0.85, 1.2);
-    this.put(SCRAP + which, dice.roll() * TAU, wx, y, wz, wide, long * dice.between(0.5, 1.1), long, tint, dice.between(0.7, 1.3), Math.min(c.far, long * 0.32 * c.sight), LOOK.leaf, ground - y, long);
+    const spin = dice.roll() * TAU, wide = long * dice.between(0.85, 1.2), tall = long * dice.between(0.5, 1.1);
+    const { ux, uy, uz } = this;
+    // The same axes as `put`.
+    let ax = Math.cos(spin), az = Math.sin(spin);
+    const d = ax * ux + az * uz;
+    let ay = -uy * d;
+    ax -= ux * d;
+    az -= uz * d;
+    const l = 1 / Math.hypot(ax, ay, az);
+    ax *= l;
+    ay *= l;
+    az *= l;
+    const bx = ay * uz - az * uy, by = az * ux - ax * uz, bz = ax * uy - ay * ux;
+    const { corners } = SCRAPS[which];
+    const rests: number[] = [];
+    for (let i = 0; i < corners.length; i += 3) {
+      const x = corners[i] * wide, y = corners[i + 1] * tall, z = corners[i + 2] * long;
+      rests.push(this.heightAt(wx + ax * x + ux * y + bx * z, wz + az * x + uz * y + bz * z) - (ay * x + uy * y + by * z));
+    }
+    rests.sort((p, q) => q - p);
+    const y = rests[rests.length >> 2] - 0.015;
+    this.put(SCRAP + which, spin, wx, y, wz, wide, tall, long, tint, dice.between(0.7, 1.3), Math.min(c.far, long * 0.32 * c.sight), LOOK.leaf, this.heightAt(wx, wz) - y, long);
   }
 
   /** A lying stick of one to three straight pieces, each a tapering capsule, bedded into the ground where it's highest. */
