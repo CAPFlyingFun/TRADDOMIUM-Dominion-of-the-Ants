@@ -59,7 +59,11 @@
  *
  * SKIRTS STAY, for the world's outer edge and as insurance: a strip
  * hanging from each ring's boundary costs one quad row and covers
- * anything the stitch does not.
+ * anything the stitch does not. It is needed: two edges that lie on one line
+ * still leave single pixels between them, and the skirt is what shows there. So
+ * it has to be lit exactly like the ground it hangs from, seen from either side
+ * (`ONE_SIDED_NORMAL`). Lit from its back it drew a dark dashed line on the
+ * ground at every ring's edge.
  *
  * IT DRAWS THE HEIGHTFIELD, NOT THE DEM. Every vertex is a `heightAt`,
  * so the mesh agrees with what an ant walks on by construction rather
@@ -361,6 +365,12 @@ export const WET_HIGHLIGHT = [
 ].join('\n');
 
 /**
+ * After `normal_fragment_begin`, which turns the normal round on a back face.
+ * Ground has one lit side: a skirt seen from behind wears its edge's normal.
+ */
+export const ONE_SIDED_NORMAL = '\tnormal = normalize(vNormal);';
+
+/**
  * three's Lambert sums diffuse and emissive and never reads
  * `directSpecular`; this is the line, and the line with the lobe in it.
  */
@@ -458,7 +468,7 @@ export class TerrainView {
     // otherwise be handed this shader, or this one handed the plain one
     // (`sea/waterLook.ts` lost its waves to exactly that). The key names
     // the patch and its version.
-    this.material.customProgramCacheKey = () => `terrain:wetness:1:soil:1:${options.look?.key ?? ''}`;
+    this.material.customProgramCacheKey = () => `terrain:wetness:2:soil:1:${options.look?.key ?? ''}`;
     this.material.onBeforeCompile = (shader) => {
       shader.uniforms.uWetTop = this.uWetTop;
       shader.uniforms.uWetFade = this.uWetFade;
@@ -469,6 +479,7 @@ export class TerrainView {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${WET_FRAGMENT_PARS}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${WET_ALBEDO}`)
+        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${ONE_SIDED_NORMAL}`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${WET_HIGHLIGHT}`)
         .replace(LAMBERT_OUTGOING, LAMBERT_OUTGOING_WITH_SPECULAR);
       this.soilClip.patch(shader);
