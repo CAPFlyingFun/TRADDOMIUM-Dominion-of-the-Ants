@@ -1,0 +1,261 @@
+/**
+ * THE GROUND'S COLOUR, GRAIN AND LIGHT, as one piece of shader code used twice:
+ * by the fine ground round the ant and by the island's big sheet beyond it.
+ * Because both run the same code on the same position, there is no line where
+ * one ends and the other begins.
+ *
+ * It reads the pictures in `tiles.ts` exactly as `shape.ts` does, so the light
+ * falls on the bumps she walks over. From near to far: grains, crumbs, lumps,
+ * patches of sand and litter, then the green of what grows there.
+ */
+import * as THREE from 'three';
+import type { WorldPoint } from '../../engine/world/coords';
+import { toLocal } from '../../engine/world/origin';
+import { LESS_SKY, nearSunLoop } from './NearShadow';
+import { HABITAT_SIDE, HABITAT_STEP, LAYINGS, RISE, type GroundShape, type Laying } from './shape';
+import { LAYER, LAYER_COUNT, TILE_SIDE, tiles } from './tiles';
+
+/** The scene's sun and sky are dim for bare ground, so its colours are lifted by this. Set to 1 if the lights are turned up. */
+export const LIGHT_GAIN = 2.9;
+
+const ORDER = ['broadA', 'broadB', 'wind', 'midA', 'midB', 'fine', 'patch', 'far', 'tiny'] as const satisfies readonly (keyof typeof LAYINGS)[];
+
+type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
+
+const colour = (hex: number): string => {
+  const c = new THREE.Color(hex);
+  return `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`;
+};
+const f = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n));
+
+export class GroundPaint {
+  readonly uniforms: Record<string, THREE.IUniform> = {};
+  private readonly lay = ORDER.map(() => new THREE.Vector4());
+  private readonly centre = new THREE.Vector2();
+  private readonly habitatAt = new THREE.Vector2();
+  private readonly sun = new THREE.Vector3(0.4, 0.8, 0.4);
+  private readonly habitat: THREE.DataArrayTexture;
+  private readonly pictures: THREE.DataArrayTexture;
+  private uploaded = -1;
+  private sinceUpload = 0;
+
+  constructor(private readonly shape: GroundShape, quality: 'low' | 'medium' | 'high') {
+    this.pictures = new THREE.DataArrayTexture(tiles().data, TILE_SIDE, TILE_SIDE, LAYER_COUNT);
+    this.pictures.wrapS = this.pictures.wrapT = THREE.RepeatWrapping;
+    this.pictures.magFilter = THREE.LinearFilter;
+    this.pictures.minFilter = THREE.LinearMipmapLinearFilter;
+    this.pictures.generateMipmaps = true;
+    this.pictures.anisotropy = quality === 'low' ? 4 : 8;
+    this.pictures.needsUpdate = true;
+    this.habitat = new THREE.DataArrayTexture(shape.map, HABITAT_SIDE, HABITAT_SIDE, 2);
+    this.habitat.wrapS = this.habitat.wrapT = THREE.RepeatWrapping;
+    this.habitat.magFilter = this.habitat.minFilter = THREE.LinearFilter;
+    this.uniforms.uTiles = { value: this.pictures };
+    this.uniforms.uHabitat = { value: this.habitat };
+    this.uniforms.uLay = { value: this.lay };
+    this.uniforms.uCentre = { value: this.centre };
+    this.uniforms.uHabitatAt = { value: this.habitatAt };
+    this.uniforms.uSun = { value: this.sun };
+    /** The fine ground is drawn inside this circle and the big sheet outside it, cm. 0: the big sheet everywhere. */
+    this.uniforms.uCut = { value: 0 };
+  }
+
+  set cut(radius: number) {
+    this.uniforms.uCut.value = radius;
+  }
+
+  /** Point everything at the ant. Positions in the shader are measured from her, which keeps them exact. */
+  moveTo(at: WorldPoint): void {
+    const here = toLocal(at);
+    this.centre.set(here.lx, here.lz);
+    ORDER.forEach((name, i) => {
+      const l: Laying = LAYINGS[name];
+      const c = Math.cos(l.turn) / l.size, s = Math.sin(l.turn) / l.size;
+      const u = at.wx * c + at.wz * s, v = at.wz * c - at.wx * s;
+      this.lay[i].set(c, s, u - Math.floor(u), v - Math.floor(v));
+    });
+    const across = HABITAT_SIDE * HABITAT_STEP;
+    this.habitatAt.set((at.wx / across) - Math.floor(at.wx / across) + 0.5 / HABITAT_SIDE, (at.wz / across) - Math.floor(at.wz / across) + 0.5 / HABITAT_SIDE);
+    this.sinceUpload += 1;
+    if (this.shape.filled !== this.uploaded && (this.uploaded < 0 || this.sinceUpload > 12)) {
+      this.uploaded = this.shape.filled;
+      this.sinceUpload = 0;
+      this.habitat.needsUpdate = true;
+    }
+  }
+
+  /** Unit vector toward the sun. */
+  sunFrom(x: number, y: number, z: number): void {
+    this.sun.set(x, y, z).normalize();
+  }
+
+  /** Paint a Lambert material's fragments as ground. `inside`: this is the fine ground, not the big sheet. */
+  patch(shader: Shader, inside: boolean): void {
+    Object.assign(shader.uniforms, this.uniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${GROUND_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float groundOut = dot(vGroundXZ, vGroundXZ);
+        ${inside ? 'if (groundOut > uCut * uCut) discard;' : 'float cutIn = max(uCut - 1.5, 0.0);\n        if (groundOut < cutIn * cutIn) discard;'}
+        GroundLook ground = paintGround(vGroundXZ, length(vViewPosition), ${inside ? 'vec3(0.2)' : 'diffuseColor.rgb'});
+        diffuseColor.rgb = ground.colour;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec3 up = inverseTransformDirection(normal, viewMatrix);
+          vec2 tilt = -up.xz / max(up.y, 0.15) + ground.slope;
+          normal = normalize((viewMatrix * vec4(-tilt.x, 1.0, -tilt.y, 0.0)).xyz);
+        }`)
+      .replace('#include <lights_fragment_begin>', nearSunLoop('ground.sun'))
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LESS_SKY}`);
+  }
+
+  dispose(): void {
+    this.pictures.dispose();
+    this.habitat.dispose();
+  }
+}
+
+const GROUND_GLSL = /* glsl */ `
+precision highp sampler2DArray;
+uniform sampler2DArray uTiles;
+uniform sampler2DArray uHabitat;
+uniform vec4 uLay[${ORDER.length}];
+uniform vec2 uHabitatAt;
+uniform vec3 uSun;
+uniform float uCut;
+varying vec2 vGroundXZ;
+
+struct GroundLook { vec3 colour; vec2 slope; float sun; };
+struct Picture { vec2 slope; float h; float id; };
+
+const float STEEP[${LAYER_COUNT}] = float[${LAYER_COUNT}](${Array.from(tiles().steepest, (s) => s.toFixed(3)).join(', ')});
+
+Picture picture(vec4 lay, int layer, vec2 p, vec2 dx, vec2 dy) {
+  mat2 m = mat2(lay.x, -lay.y, lay.y, lay.x);
+  vec4 t = textureGrad(uTiles, vec3(m * p + lay.zw, float(layer)), m * dx, m * dy);
+  vec2 g = (t.rg * 2.0 - 1.004) * STEEP[layer];
+  return Picture(vec2(g.x * lay.x - g.y * lay.y, g.x * lay.y + g.y * lay.x), t.b, t.a);
+}
+
+float patchy(float share, float noise) { return clamp((share * 1.4 - 0.2 - noise) * 2.8 + 0.5, 0.0, 1.0); }
+
+/** Add a share of one picture to a running total. */
+void lay(inout Picture sum, float share, vec4 at, int layer, float tall, vec2 p, vec2 dx, vec2 dy) {
+  if (share < 0.004) return;
+  Picture t = picture(at, layer, p, dx, dy);
+  sum.slope += t.slope * tall * share;
+  sum.h += t.h * share;
+  sum.id += t.id * share;
+}
+
+GroundLook paintGround(vec2 p, float away, vec3 sheet) {
+  vec2 dx = dFdx(p), dy = dFdy(p);
+  vec4 noise = textureGrad(uTiles, vec3(mat2(uLay[6].x, -uLay[6].y, uLay[6].y, uLay[6].x) * p + uLay[6].zw, ${f(LAYER.patch)}), mat2(uLay[6].x, -uLay[6].y, uLay[6].y, uLay[6].x) * dx, mat2(uLay[6].x, -uLay[6].y, uLay[6].y, uLay[6].x) * dy);
+  vec4 wide = textureGrad(uTiles, vec3(mat2(uLay[7].x, -uLay[7].y, uLay[7].y, uLay[7].x) * p + uLay[7].zw, ${f(LAYER.patch)}), mat2(uLay[7].x, -uLay[7].y, uLay[7].y, uLay[7].x) * dx, mat2(uLay[7].x, -uLay[7].y, uLay[7].y, uLay[7].x) * dy);
+  vec2 hu = p * ${(1 / (HABITAT_SIDE * HABITAT_STEP)).toExponential(6)} + uHabitatAt;
+  vec4 kind = textureLod(uHabitat, vec3(hu, 0.0), 0.0);
+  vec4 tone = textureLod(uHabitat, vec3(hu, 1.0), 0.0);
+
+  float rock = patchy(kind.g, noise.b);
+  float sand = (1.0 - rock) * patchy(kind.r, noise.r);
+  float litter = (1.0 - rock - sand) * patchy(kind.b, noise.g);
+  float soil = 1.0 - rock - sand - litter;
+  float strong = 0.7 + 0.5 * noise.b;
+  float swap = smoothstep(0.42, 0.58, noise.a);
+
+  vec2 slope = vec2(0.0);
+  float sunlit = 1.0;
+  Picture mid = Picture(vec2(0.0), 0.0, 0.0);
+  Picture fine = Picture(vec2(0.0), 0.5, 0.5);
+  float hollow = 0.5;
+  float nook = 1.0;
+
+  if (away < 9000.0) {
+    float tall = soil * ${f(RISE.soil.broad)} + rock * ${f(RISE.rock.broad)} + litter * ${f(RISE.litter.broad)} + sand * ${f(RISE.sand.broad * 0.2)};
+    Picture a = picture(uLay[0], ${LAYER.lumps}, p, dx, dy);
+    Picture b = picture(uLay[1], ${LAYER.lumps}, p, dx, dy);
+    slope += (a.slope * 0.62 + b.slope * 0.38) * tall;
+    hollow = a.h * 0.62 + b.h * 0.38;
+    if (sand > 0.004) {
+      Picture w = picture(uLay[2], ${LAYER.ripples}, p, dx, dy);
+      slope += w.slope * (0.8 * ${f(RISE.sand.broad)} * sand);
+      hollow = mix(hollow, w.h, sand * 0.7);
+    }
+    for (int k = 0; k < 2; k++) {
+      float part = k == 0 ? 1.0 - swap : swap;
+      if (part < 0.004) continue;
+      vec4 at = uLay[3 + k];
+      lay(mid, part * soil, at, ${LAYER.midSoil}, ${f(RISE.soil.mid)}, p, dx, dy);
+      lay(mid, part * sand, at, ${LAYER.midSand}, ${f(RISE.sand.mid)}, p, dx, dy);
+      lay(mid, part * rock, at, ${LAYER.midRock}, ${f(RISE.rock.mid)}, p, dx, dy);
+      lay(mid, part * litter, at, ${LAYER.midLitter}, ${f(RISE.litter.mid)}, p, dx, dy);
+    }
+    slope += mid.slope;
+  } else {
+    mid.h = 0.5;
+    mid.id = 0.5;
+  }
+  slope *= strong;
+
+  if (away < 260.0) {
+    float near = 1.0 - smoothstep(120.0, 260.0, away);
+    fine = Picture(vec2(0.0), 0.0, 0.0);
+    lay(fine, soil, uLay[5], ${LAYER.fineSoil}, 0.066, p, dx, dy);
+    lay(fine, sand, uLay[5], ${LAYER.fineSand}, 0.05, p, dx, dy);
+    lay(fine, rock, uLay[5], ${LAYER.fineRock}, 0.045, p, dx, dy);
+    lay(fine, litter, uLay[5], ${LAYER.fineLitter}, 0.055, p, dx, dy);
+    fine.h = mix(0.5, fine.h, near);
+    fine.id = mix(0.5, fine.id, near);
+    slope += fine.slope * near;
+    // Closer still, the grains have grains.
+    if (away < 40.0) {
+      float close = 1.0 - smoothstep(12.0, 40.0, away);
+      Picture tiny = Picture(vec2(0.0), 0.0, 0.0);
+      lay(tiny, soil + litter, uLay[8], ${LAYER.fineSoil}, 0.026, p, dx, dy);
+      lay(tiny, sand, uLay[8], ${LAYER.fineSand}, 0.018, p, dx, dy);
+      lay(tiny, rock, uLay[8], ${LAYER.fineRock}, 0.016, p, dx, dy);
+      slope += tiny.slope * close;
+      fine.id += (tiny.id - 0.5) * 0.55 * close;
+      nook = mix(1.0, mix(0.5, 1.12, smoothstep(0.1, 0.7, tiny.h)), close);
+    }
+  }
+
+  // Colour: a dark and a light end for each sort of ground, and each grain somewhere between.
+  float grain = clamp(0.62 * fine.id + 0.38 * mid.id + 0.35 * (fine.h - 0.5) + 0.3 * (mid.h - 0.5), 0.0, 1.0);
+  // The odd pale or dark grain sits at the ends of the scale, so its edge never shows as a ring.
+  float pale = smoothstep(0.86, 1.05, fine.id), dark = 1.0 - smoothstep(0.0, 0.14, fine.id);
+  vec3 earth = mix(mix(${colour(0x3a281b)}, ${colour(0x8a6a49)}, grain), mix(${colour(0x4c2314)}, ${colour(0xa8603a)}, grain), clamp(tone.r + (wide.r - 0.5) * 0.5, 0.0, 1.0));
+  earth = mix(earth, ${colour(0xc4b08c)}, pale * 0.4);
+  // Sand is one colour made of many: it varies grain by grain and hardly at all from place to place.
+  float speck = clamp(fine.id + 0.1 * (mid.id - 0.5), 0.0, 1.0);
+  vec3 beach = mix(${colour(0xb18e5c)}, ${colour(0xe8dbbd)}, smoothstep(0.0, 0.8, speck));
+  beach = mix(beach, ${colour(0x6a5a47)}, dark * 0.4);
+  beach = mix(beach, ${colour(0xf6efe2)}, pale * 0.6);
+  vec3 stone = mix(${colour(0x3b3835)}, ${colour(0x8d857a)}, grain);
+  stone = mix(stone, ${colour(0x7a4a30)}, 0.55 * clamp(tone.r * 1.2 - 0.2 + (noise.g - 0.5), 0.0, 1.0));
+  stone = mix(stone, ${colour(0x9aa287)}, 0.5 * smoothstep(0.72, 0.85, noise.r) * smoothstep(0.35, 0.7, mid.id));
+  vec3 floor_ = mix(${colour(0x35241a)}, ${colour(0x8f6a43)}, clamp(0.72 * fine.id + 0.28 * mid.id + 0.35 * (fine.h - 0.5), 0.0, 1.0));
+  floor_ = mix(floor_, ${colour(0xb99c6b)}, smoothstep(0.8, 1.0, mid.id) * 0.3);
+  vec3 c = earth * soil + beach * sand + stone * rock + floor_ * litter;
+
+  // Moss and algae creep into the damp hollows.
+  float green = clamp(tone.g * 1.2 + 0.35 * kind.a - 0.2, 0.0, 1.0) * smoothstep(0.5, 0.8, wide.g * 0.4 + noise.a * 0.6) * (1.0 - sand);
+  c = mix(c, mix(${colour(0x2c3513)}, ${colour(0x66742f)}, grain), green * 0.65);
+  // Slow changes of tone, so no stretch of ground is one colour.
+  c *= (0.78 + 0.44 * noise.b) * (0.86 + 0.28 * wide.b);
+  c *= mix(1.0, 0.62, tone.g * (0.4 + 0.6 * noise.a) * (1.0 - rock));
+  // Hollows between grains, crumbs and lumps see less of the sky.
+  float open = mix(0.42, 1.0, smoothstep(0.05, 0.6, fine.h)) * mix(mix(0.5, 1.0, smoothstep(0.02, 0.5, mid.h)), 0.94, sand * 0.85) * mix(mix(0.8, 1.05, hollow), 1.0, sand * 0.6);
+  c *= open * nook;
+
+  // From farther off, what grows here colours the ground more than the dirt does.
+  float far = smoothstep(250.0, 2600.0, away) * kind.a;
+  vec3 growth = mix(${colour(0x4d5a2a)}, ${colour(0x87904f)}, clamp(wide.a * 0.6 + noise.r * 0.4, 0.0, 1.0));
+  c = mix(c, growth, far * 0.8);
+  c *= ${f(LIGHT_GAIN)};
+  // Beyond the habitat map the sheet keeps its own colours, broken up.
+  float gone = smoothstep(7000.0, 11500.0, away);
+  if (gone > 0.0) c = mix(c, sheet * (0.72 + 0.35 * wide.r + 0.35 * wide.b), gone);
+  return GroundLook(c, slope, sunlit);
+}
+`;

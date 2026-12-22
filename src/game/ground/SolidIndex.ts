@@ -1,0 +1,76 @@
+/**
+ * "WHAT CAN SHE CLIMB FROM HERE?", answered in a blink.
+ *
+ * Space near the ants is cut into small cubes. The first question in a cube
+ * collects everything whose box comes within reach of it; every later one gets
+ * the same list back. So a question costs almost nothing, never misses a solid,
+ * and may bring a few too many.
+ *
+ * Pure.
+ */
+import type { WorldPoint } from '../../engine/world/coords';
+import type { PlantSolids } from './plantSolids';
+import type { Solid, SolidSource } from './surface';
+import type { ThingStore } from './thingStore';
+
+/** A cube's side, and the reach its list is good for, cm. */
+const CUBE = 2;
+const REACH = 3;
+/** Cubes remembered. A power of two. */
+const SLOTS = 512;
+
+interface Slot {
+  ix: number;
+  iy: number;
+  iz: number;
+  age: number;
+  readonly list: Solid[];
+}
+
+export class SolidIndex implements SolidSource {
+  private readonly slots: Slot[] = Array.from({ length: SLOTS }, () => ({ ix: NaN, iy: 0, iz: 0, age: -1, list: [] }));
+  private age = 0;
+  private readonly wide: Solid[] = [];
+  /** Lists collected since the start. */
+  built = 0;
+
+  constructor(private readonly things: ThingStore, private readonly plants: PlantSolids | null) {}
+
+  /** The list belongs to the index and is reused: read it now, don't keep it. */
+  solidsNear(at: WorldPoint, height: number, reach: number): readonly Solid[] {
+    if (reach <= REACH) return this.cube(Math.floor(at.wx / CUBE), Math.floor(height / CUBE), Math.floor(at.wz / CUBE)).list;
+    this.wide.length = 0;
+    this.gather(at.wx - reach, height - reach, at.wz - reach, at.wx + reach, height + reach, at.wz + reach, this.wide);
+    return this.wide;
+  }
+
+  /** Have the cube at a point ready. True if it had to be made. */
+  ready(wx: number, height: number, wz: number): boolean {
+    const was = this.built;
+    this.cube(Math.floor(wx / CUBE), Math.floor(height / CUBE), Math.floor(wz / CUBE));
+    return this.built !== was;
+  }
+
+  private cube(ix: number, iy: number, iz: number): Slot {
+    const slot = this.slots[(Math.imul(ix, 73) + Math.imul(iy, 179) + Math.imul(iz, 283)) & (SLOTS - 1)];
+    if (slot.ix === ix && slot.iy === iy && slot.iz === iz && slot.age === this.age) return slot;
+    slot.ix = ix;
+    slot.iy = iy;
+    slot.iz = iz;
+    slot.age = this.age;
+    slot.list.length = 0;
+    this.gather(ix * CUBE - REACH, iy * CUBE - REACH, iz * CUBE - REACH, (ix + 1) * CUBE + REACH, (iy + 1) * CUBE + REACH, (iz + 1) * CUBE + REACH, slot.list);
+    this.built += 1;
+    return slot;
+  }
+
+  private gather(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
+    this.things.gather(x0, y0, z0, x1, y1, z1, out);
+    this.plants?.gather(x0, y0, z0, x1, y1, z1, out);
+  }
+
+  /** The ground changed: ask again for everything. */
+  clear(): void {
+    this.age += 1;
+  }
+}
