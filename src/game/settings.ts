@@ -29,6 +29,15 @@ export interface WorldSettings {
   readonly hopDown: number;
   /** The farthest a hop carries her along, body lengths, however fast she was running. */
   readonly hopReach: number;
+  /** What falling is worked out from (`ants/aero.ts`): each ant's weight at life size, mg, and her drag against what her outline gives. */
+  readonly massWorker: number;
+  readonly massSoldier: number;
+  readonly massFlyer: number;
+  readonly dragWorker: number;
+  readonly dragSoldier: number;
+  readonly dragFlyer: number;
+  /** How thick the air is at the shore, kg/m³. Real warm air is 1.2. */
+  readonly airDensity: number;
   /** 1 is life size. A dial for feel, not a plan to leave true scale. */
   readonly antSize: number;
   /** World ants a busy territory is filled up to. Players there take places first. */
@@ -75,6 +84,13 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('hopUp', 'Hop: time going up', 's', 0.18, 0.05, 0.5, 0.01, true),
   spec('hopDown', 'Hop: time coming down', 's', 0.35, 0.1, 1.2, 0.01, true),
   spec('hopReach', 'Hop: farthest it carries her', '× her length', 12, 4, 40, 1, true),
+  spec('massWorker', 'Worker weight', 'mg', 1.8, 0.5, 6, 0.1, true),
+  spec('massSoldier', 'Soldier weight', 'mg', 4.4, 1, 12, 0.1, true),
+  spec('massFlyer', 'Flyer weight', 'mg', 14, 4, 30, 0.5, true),
+  spec('dragWorker', 'Worker air drag', '×', 1, 0.3, 4, 0.1, true),
+  spec('dragSoldier', 'Soldier air drag', '×', 1, 0.3, 4, 0.1, true),
+  spec('dragFlyer', 'Flyer air drag, wings folded', '×', 1, 0.3, 4, 0.1, true),
+  spec('airDensity', 'Air thickness', 'kg/m³', 1.2, 0.4, 5, 0.1, true),
   spec('antSize', 'Ant size', '×', 1, 0.5, 4, 0.1, true),
   spec('territoryPopulation', 'World ants per busy territory', 'ants', 60, 0, 300, 5, false),
   spec('territoryMaxAnts', 'Most ants in one territory', 'ants', 120, 1, 600, 10, false),

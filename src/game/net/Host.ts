@@ -23,6 +23,7 @@
 import { PLAYER_PALETTE, colorFor } from '../../engine/actor/playerColor';
 import { playerId } from '../../engine/actor/PlayerId';
 import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
+import { terminalSpeed } from '../ants/aero';
 import { ANT_KINDS, hopHeightOf, topSpeedOf, type AntKindId } from '../ants/kinds';
 import { readSettings, type WorldSettings } from '../settings';
 import { startSpot } from '../world/start';
@@ -45,8 +46,9 @@ export const AWAY_CREDIT_MS = 120_000;
 export const FALL_SPEED = 1000;
 /** An ant without wings may be in the air for as long as this world's hop lasts, and this much more, before she has to be falling... */
 export const HANG_SLACK_MS = 400;
-/** ...at least this fast, cm/s. */
+/** ...at least this fast, cm/s, or this share of how fast this world's air lets her fall, if that is less. */
 export const LEAST_FALL = 20;
+const LEAST_SHARE = 0.4;
 /** ...and may rise no higher above where she left than this world's hop goes, times this, plus what she could have scrambled up a slope meanwhile. */
 const HOP_SLACK = 1.25;
 /** Lowered speeds bite this much later, so phones have heard about it first. */
@@ -569,13 +571,14 @@ export class Host {
   }
 
   /** The longest and highest this ant may honestly be aloft without wings: ms, and cm above where she left. */
-  private hopLimits(m: Member, nowMs: number): { ms: number; rise: number } {
-    let ms = 0, rise = 0;
+  private hopLimits(m: Member, nowMs: number): { ms: number; rise: number; least: number } {
+    let ms = 0, rise = 0, least = LEAST_FALL;
     for (const s of nowMs < this.easeUntil ? [this.settings, this.before] : [this.settings]) {
       ms = Math.max(ms, (s.hopUp + s.hopDown) * 1000 + HANG_SLACK_MS);
       rise = Math.max(rise, hopHeightOf(m.ant, s) * HOP_SLACK + topSpeedOf(m.ant, s) * SPEED_SLACK * s.hopUp + 0.2);
+      least = Math.min(least, terminalSpeed(m.ant, s) * 100 * LEAST_SHARE);
     }
-    return { ms, rise };
+    return { ms, rise, least };
   }
 
   /** Wings, or a hop no longer and no higher than this world allows, or really falling. */
@@ -590,10 +593,10 @@ export class Host {
       if (!m.placed) copyWirePose(m.footing, next);
       return true;
     }
-    const { ms, rise } = this.hopLimits(m, nowMs);
+    const { ms, rise, least } = this.hopLimits(m, nowMs);
     if ((next.height - m.airFrom) / STEPS_PER_CM > rise) return false;
     const hanging = nowMs - m.airSince - ms;
-    return hanging <= 0 || (m.airFrom - next.height) / STEPS_PER_CM >= (hanging / 1000) * LEAST_FALL;
+    return hanging <= 0 || (m.airFrom - next.height) / STEPS_PER_CM >= (hanging / 1000) * least;
   }
 
   private refuse(link: Connection, m: Member, nowMs: number): void {

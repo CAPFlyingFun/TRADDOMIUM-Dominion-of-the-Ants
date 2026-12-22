@@ -72,7 +72,7 @@ export function sprintSpeedOf(kind: AntKindId, settings: WorldSettings): number 
 
 /**
  * The fastest this ant can honestly go by her own effort: what the host checks
- * against. Falling is quicker, straight down: `FALL_SPEED` in feel.ts.
+ * against. Falling is quicker, straight down, and comes out of `aero.ts`.
  */
 export function topSpeedOf(kind: AntKindId, settings: WorldSettings): number {
   const foot = sprintSpeedOf(kind, settings);

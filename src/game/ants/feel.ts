@@ -67,10 +67,6 @@ export const HOP_GAP = 0.12;
 
 // ── In the air ─────────────────────────────────────────────────────────────
 
-/** cm/s² */
-export const GRAVITY = 981;
-/** The fastest she ever falls, cm/s. Small insects land unhurt because of it. */
-export const FALL_SPEED = 180;
 /** Shares of `flightSpeed`: the quickest climb and sink the lift control asks for. */
 export const CLIMB_SHARE = 0.45;
 export const SINK_SHARE = 0.9;

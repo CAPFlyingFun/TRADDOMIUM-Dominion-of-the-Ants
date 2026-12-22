@@ -19,9 +19,10 @@ import type { WorldSettings } from '../settings';
 import { copy, cross, dot, length as size, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import type { AntBody, AntIntent } from './body';
 import {
-  AIR_EASE, AIR_POSE_EASE, AIR_POSE_RATE, AIR_TURN, BANK, CLIMB_SHARE, COAST_EASE, DIVE_SHARE, FALL_SPEED, FLOAT_RISE, GLIDE_SHARE,
-  GLIDE_SINK, GRAVITY, HOP_FLOOR, HOP_GAP, LAND_SHARE, LEAVE_SECONDS, LEAVE_SHARE, LET_GO, LIFT_EASE, NOSE, SINK_SHARE, SKID_BRAKE,
+  AIR_EASE, AIR_POSE_EASE, AIR_POSE_RATE, AIR_TURN, BANK, CLIMB_SHARE, COAST_EASE, DIVE_SHARE, FLOAT_RISE, GLIDE_SHARE,
+  GLIDE_SINK, HOP_FLOOR, HOP_GAP, LAND_SHARE, LEAVE_SECONDS, LEAVE_SHARE, LET_GO, LIFT_EASE, NOSE, SINK_SHARE, SKID_BRAKE,
 } from './feel';
+import { AIR_STEP, fallingOf, fallStep, spreadAt } from './aero';
 import { beginHop, hopRise } from './hop';
 import { bodyLength, hopHeightOf, sprintSpeedOf } from './kinds';
 import { Probe, type Notes } from './notes';
@@ -105,7 +106,7 @@ function land(body: AntBody, notes: Notes, settings: WorldSettings): void {
   notes.pace = Math.min(run, sprintSpeedOf(body.kind, settings));
   notes.owed = 0;
   notes.hopRest = HOP_GAP;
-  notes.hop.on = false;
+  notes.hop.on = notes.fall.on = false;
   notes.bendRate = notes.wound = 0;
   notes.bendHeld = false;
   notes.slim = 1;
@@ -117,6 +118,42 @@ function land(body: AntBody, notes: Notes, settings: WorldSettings): void {
   set(body.velocity, 0, 0, 0);
 }
 
+/**
+ * Weight and air (`aero.ts`), in steps of a fixed length whatever the picture
+ * rate. A frame that ends between two steps takes the part of the way between
+ * them, so she falls the same at 20 pictures a second as at 120. Leaves in
+ * `body.velocity` what carries her exactly as far as she falls in this frame.
+ */
+function fall(body: AntBody, notes: Notes, settings: WorldSettings, dt: number): void {
+  const { fall: f } = notes, v = body.velocity;
+  const ant = fallingOf(body.kind, settings, body.height / 100);
+  if (!f.on) {
+    f.on = true;
+    f.t = f.into = 0;
+    set(f.from, v.x / 100, v.y / 100, v.z / 100);
+    fallStep(copy(f.to, f.from), ant, body.up, body.forward, 0);
+  }
+  set(wish, 0, 0, 0);
+  for (let left = dt; left > 1e-9;) {
+    const take = Math.min(left, AIR_STEP - f.into);
+    const half = (f.into + take / 2) / AIR_STEP;
+    set(wish,
+      wish.x + (f.from.x + (f.to.x - f.from.x) * half) * take,
+      wish.y + (f.from.y + (f.to.y - f.from.y) * half) * take,
+      wish.z + (f.from.z + (f.to.z - f.from.z) * half) * take);
+    f.into += take;
+    left -= take;
+    if (f.into > AIR_STEP - 1e-9) {
+      f.into = 0;
+      f.t += AIR_STEP;
+      copy(f.from, f.to);
+      fallStep(f.to, ant, body.up, body.forward, spreadAt(f.t));
+    }
+  }
+  const back = 100 / dt;
+  set(v, wish.x * back, wish.y * back, wish.z * back);
+}
+
 /** One frame off the ground. `empty`: the stamina bar ran dry, so she can only glide down. */
 export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground: SurfaceWorld, settings: WorldSettings, empty: boolean, dt: number): void {
   const length = bodyLength(body.kind, settings);
@@ -125,6 +162,7 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
   const fly = settings.flightSpeed;
   const n = notes.normal;
   const hopping = notes.hop.on;
+  if (notes.flying || hopping) notes.fall.on = false;
   probe.begin(ground, body, length, FLOAT_RISE * dt);
   set(centre, body.at.wx + n.x * radius, body.height + n.y * radius, body.at.wz + n.z * radius);
 
@@ -166,12 +204,7 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
     const keep = Math.exp((-h.slow * dt) / 2);
     set(v, v.x * keep, (hopRise(h, h.t) - was) / dt, v.z * keep);
   } else {
-    // Weight against air drag, in halves so a slow frame can't overshoot.
-    for (let i = 0; i < 2; i++) {
-      const h = dt / 2;
-      const keep = 1 / (1 + ((GRAVITY * size(v)) / (FALL_SPEED * FALL_SPEED)) * h);
-      set(v, v.x * keep, (v.y - GRAVITY * h) * keep, v.z * keep);
-    }
+    fall(body, notes, settings, dt);
   }
 
   // Going up, brushing over a pebble isn't landing on it.
