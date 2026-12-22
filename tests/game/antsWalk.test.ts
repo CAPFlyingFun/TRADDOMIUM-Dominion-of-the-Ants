@@ -183,6 +183,69 @@ for (const dt of FRAMES) {
   });
 }
 
+describe('rough and crowded places', () => {
+  it('squeezes along a slot narrower than she usually needs, without shaking', () => {
+    for (const dt of FRAMES) {
+      const w = new Walker(place([rod(-0.48, 0.2, 1, -0.48, 0.2, 9, 0.45), rod(0.48, 0.2, 1, 0.48, 0.2, 9, 0.45)]));
+      let x = 0, sideways = 0;
+      w.run(push(0, 1), 1, dt, () => {
+        if (w.z > 1.5 && w.z < 8.5) sideways += Math.abs(w.x - x);
+        x = w.x;
+      });
+      expect(w.z).toBeGreaterThan(9);
+      expect(sideways).toBeLessThan(0.2);
+      sound(w);
+    }
+  });
+
+  it('keeps her feet down on ground that is all bumps', () => {
+    const bumps = (x: number, z: number): number => 0.12 * Math.sin(x * 5) * Math.sin(z * 4) + 0.03 * Math.sin(x * 17 + z * 11);
+    for (const dt of FRAMES) {
+      const w = new Walker(place([], bumps), 'worker', 0, 0, 0);
+      let worst = 0;
+      w.run(push(0.3, 0.9, { sprint: true }), 2, dt, () => (worst = Math.max(worst, Math.abs(w.y - bumps(w.x, w.z)))));
+      expect(worst).toBeLessThan(0.05 * L);
+      expect(Math.hypot(w.x, w.z)).toBeGreaterThan(25);
+      sound(w);
+    }
+  });
+
+  it('holds on in a tangle of everything, however the thumb and the camera are thrown about', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      let h = seed * 7919;
+      const roll = (): number => (h = (h * 16807) % 2147483647) / 2147483647;
+      const tangle: Solid[] = [];
+      for (let i = 0; i < 90; i++) {
+        const x = (roll() - 0.5) * 9, z = (roll() - 0.5) * 9, pick = roll();
+        if (pick < 0.4) tangle.push(pebble(x, roll() * 0.4 - 0.1, z, 0.1 + roll() * 0.5, 0.1 + roll() * 0.3, 0.1 + roll() * 0.5, roll() * 6));
+        else if (pick < 0.7) tangle.push(rod(x, -0.5, z, x + roll() - 0.5, 2 + roll() * 4, z + roll() - 0.5, 0.05 + roll() * 0.05, 0.03));
+        else if (pick < 0.85) tangle.push(rod(x, roll() * 0.8, z, x + roll() * 4 - 2, roll() * 0.8, z + roll() * 4 - 2, 0.06 + roll() * 0.12));
+        else {
+          const a = roll() * 6, t = roll() - 0.5, c = Math.cos(t), s = Math.sin(t);
+          tangle.push(slab(x, 0.3 + roll(), z, 0.3 + roll(), 0.01, 0.5 + roll(), 0.01, { x: s * Math.sin(a), y: c, z: s * Math.cos(a) }, { x: Math.cos(a), y: 0, z: -Math.sin(a) }));
+        }
+      }
+      const w = new Walker(place(tangle), 'worker', 0, 3);
+      w.run(push(0, 0), 0.3, 1 / 60);
+      w.seen.overspeed = 0;
+      let fell = 0;
+      for (let i = 0; i < 40; i++) {
+        const a = roll() * 7;
+        const want = push(Math.sin(a), Math.cos(a), { sprint: roll() < 0.5, ...camera(roll() * 7, roll() * 1.3 - 0.1) });
+        w.body.stamina = 1;
+        w.run(want, 0.5, FRAMES[i % 3], () => {
+          if (w.body.mode !== 'surface') fell++;
+          expect(w.distance()).toBeGreaterThan(-0.02 * L);
+        });
+        // Turn back before she wanders out of it.
+        if (Math.hypot(w.x, w.z) > 5) w.run(push(0, 1, camera(Math.atan2(-w.x, -w.z))), 0.4, 1 / 60);
+      }
+      expect(fell).toBe(0);
+      sound(w);
+    }
+  });
+});
+
 describe('the thumb on a wall', () => {
   // Wall face at z = 5, and she is already on it.
   const onWall = (): Walker => new Walker(place([slab(0, 50, 6, 50, 50, 1)]), 'worker', 0, 0, 4).run(push(0, 1), 1, 1 / 60).run(push(0, 0), 0.3, 1 / 60);

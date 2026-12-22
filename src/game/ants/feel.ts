@@ -59,7 +59,7 @@ export const SINK_SHARE = 0.9;
 /** Shares of `flightSpeed` on an empty bar: how fast she still flies, and how fast she comes down. */
 export const GLIDE_SHARE = 0.55;
 export const GLIDE_SINK = 0.25;
-/** The dive limit against `flightSpeed`. `topSpeedOf` in kinds.ts tells the host the same number. */
+/** The dive limit against `flightSpeed`. The host allows this much (`topSpeedOf` in kinds.ts). */
 export const DIVE_SHARE = 1.35;
 /** Time constants, s: answering the stick, slowing with hands off, answering the lift. */
 export const AIR_EASE = 0.4;

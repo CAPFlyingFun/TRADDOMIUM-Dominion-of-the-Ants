@@ -41,8 +41,8 @@ function fan(model: AntModel): THREE.BufferGeometry {
           // Swept back as the wings themselves are.
           p.applyAxisAngle(LEFT, -PITCH).applyAxisAngle(UP, wing.side * (Math.PI / 2 - WING_SPREAD_YAW)).applyAxisAngle(about, wing.side * swing).add(root);
           at.push(p.x, p.y, p.z);
-          const pale = (1 - 0.6 * Math.abs(swing - 0.12) / SWEEP) * Math.sin(Math.PI * Math.min(1, t + 0.12)) ** 0.5;
-          shade.push(1, 1, 1, Math.max(0, pale) || 0);
+          const pale = (1 - 0.6 * Math.abs(swing - 0.12) / SWEEP) * Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.03));
+          shade.push(1, 1, 1, Math.max(0, pale));
         }
         if (i > 0) {
           const k = first + i * 2;
@@ -68,7 +68,7 @@ export class WingBlur {
       geometry = fan(model);
       shared.set(model, geometry);
     }
-    material ??= new THREE.MeshBasicMaterial({ color: 0xd8cdb8, vertexColors: true, transparent: true, opacity: 0.075, depthWrite: false, side: THREE.DoubleSide });
+    material ??= new THREE.MeshBasicMaterial({ color: 0xd8cdb8, vertexColors: true, transparent: true, opacity: 0.065, depthWrite: false, side: THREE.DoubleSide });
     this.group = new THREE.Mesh(geometry, material);
     this.group.visible = false;
   }

@@ -1,8 +1,8 @@
 /**
  * WALKING ON ANYTHING.
  *
- * She is a small ball rolling over whatever is there, a tenth or so of her
- * length across, and her feet are where the ball touches. The ball is what
+ * She is a small ball rolling over whatever is there, a third of her length
+ * across, and her feet are where the ball touches. The ball is what
  * makes one rule do for everything: it rolls round an outside edge instead of
  * jumping off it, stops against a wall instead of sinking into it, and can't
  * pass through a thin leaf as long as no step is longer than its radius. So a
@@ -10,8 +10,12 @@
  * surface each, plus one at the end to set the feet down exactly. Open ground is
  * crossed in long steps at two questions each.
  *
- * QUESTIONS PER FRAME for a worker at 60 frames a second: standing 1, walking or
- * sprinting over open ground 3 to 4, among obstacles up to 9.
+ * QUESTIONS PER FRAME for a worker at 60 frames a second: 1 standing, 3 walking
+ * and 4 sprinting over open ground or up a stem, 5 to 7 over pebbles. At 20
+ * frames a second, 7 to 9 and up to 17.
+ *
+ * In a gap too narrow for the ball it shrinks, to a quarter at the least, and
+ * grows again where there is room.
  *
  * Meeting something steep: nearly head-on she climbs it, glancingly she goes
  * round it. Without the second half every stem she brushed would pull her up it.
@@ -43,6 +47,8 @@ const ROUGH = 2;
 const MOST_STEPS = 64;
 /** Farther than this from every surface, in ball radii, she has nothing to hold on to. */
 const LOST = 2;
+/** The least she can draw herself in to get between two things, as a share of the ball. */
+const SLIMMEST = 0.25;
 /** Rounder than one corner: having wound this far, rad, she is on a stem and not just going over an edge. */
 const ROUND_IT = 1.75;
 /** Two surfaces turned less than this from each other (cosine) are one surface, bending. */
@@ -108,9 +114,15 @@ function feelRound(notes: Notes, radius: number, length: number): void {
 /** One frame on foot or afloat. False when there was nothing to stand on: the caller lets her fall. */
 export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: SurfaceWorld, settings: WorldSettings, sprint: boolean, dt: number): boolean {
   const length = bodyLength(body.kind, settings);
-  const radius = BALL * length;
   const n = notes.normal;
   probe.begin(ground, body, length, FLOAT_RISE * dt);
+  if (notes.slim < 1) {
+    // She drew herself in for a tight place. Is there room again?
+    const wide = 2 * notes.slim * BALL * length;
+    set(trial, body.at.wx + n.x * wide, body.height + n.y * wide, body.at.wz + n.z * wide);
+    if (probe.at(trial) > 0.97 * wide) notes.slim = Math.min(1, notes.slim * 2);
+  }
+  let radius = notes.slim * BALL * length;
 
   // Going up a stem more or less along it, the stem guides her: she isn't wound round it by a slightly crooked start.
   const across = dot(notes.steering.ahead, notes.bend);
@@ -143,7 +155,7 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
 
   set(centre, body.at.wx + n.x * radius, body.height + n.y * radius, body.at.wz + n.z * radius);
   set(mean, 0, 0, 0);
-  const stride = Math.max(STEP * radius, left / MOST_STEPS);
+  let stride = Math.max(STEP * radius, left / MOST_STEPS);
   let moved = 0;
   let bumps = 0;
   let wet = body.mode === 'water';
@@ -156,7 +168,7 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
 
   while (left > 1e-7) {
     let step = Math.min(left, stride);
-    if (left > stride * 1.5 && notes.rough <= 0 && !notes.bendHeld) {
+    if (left > stride * 1.5 && notes.rough <= 0 && notes.slim === 1 && !notes.bendHeld) {
       // On open ground, one question about a big round space ahead stands in for
       // several small steps. Nothing taller than a tenth of her can hide under it.
       const far = Math.min(left, LONG * length), over = (ROOM - BALL) * length;
@@ -189,10 +201,23 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
 
     let covered = Math.hypot(way.x, way.y, way.z);
     // Climb what she walks into. Slide along what she brushes, unless the ground
-    // she is on has ended or she is caught between two such things.
+    // she is on has ended.
     const headOn = -dot(flat, notes.heading);
-    if (same > SAME || headOn > CLIMB_AIM || (bumps > 0 && dot(met, bumped) < 0.5) || !stillThere(notes, radius)) {
+    const caught = same <= SAME && headOn <= CLIMB_AIM && bumps > 0 && dot(met, bumped) < 0.5;
+    if (caught && notes.slim > SLIMMEST) {
+      // Between two things too close together for her: draw in, and take the step again.
+      notes.slim /= 2;
+      set(centre, centre.x - n.x * radius * 0.5, centre.y - n.y * radius * 0.5, centre.z - n.z * radius * 0.5);
+      radius /= 2;
+      stride = Math.max(STEP * radius, left / MOST_STEPS);
+      bumps = 0;
+      continue;
+    }
+    // Still too tight. She doesn't get through.
+    if (caught && same < 0) break;
+    if (same > SAME || headOn > CLIMB_AIM || caught || !stillThere(notes, radius)) {
       const turned = Math.acos(same);
+      const climbing = same <= SAME && lean < 0;
       if (turned > 0.02 && lean > 0) {
         // An outside bend: note which way it falls off, and how fast.
         copy(notes.bend, flat);
@@ -202,13 +227,13 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
       } else if (round - cut > step * 0.3) {
         notes.bendRate = notes.wound = 0;
       }
-      if (same <= SAME && lean < 0) copy(before, n);
+      if (climbing) copy(before, n);
       onto(notes, met);
       wet = metWater;
       set(centre, trial.x + n.x * (radius - d), trial.y + n.y * (radius - d), trial.z + n.z * (radius - d));
       // In an inside corner her feet go from one surface to the other in a stride. It counts as distance.
       if (lean < 0) covered = Math.max(covered, turned * radius);
-      if (same <= SAME && lean < 0) feelRound(notes, radius, length);
+      if (climbing) feelRound(notes, radius, length);
     } else {
       bumps++;
       copy(bumped, met);
@@ -230,15 +255,15 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
   // Set the feet down. The ball's distance is only as good as the surface's own
   // estimate a ball's width away; at the feet it is exact.
   set(feet, centre.x - n.x * radius, centre.y - n.y * radius, centre.z - n.z * radius);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 5; i++) {
     const d = probe.at(feet);
     if (d > radius * LOST) return false;
     const m = probe.hit.normal;
-    if (dot(m, n) > SAME) {
-      if (i === 0) wet = probe.wet;
-      if (moved === 0) onto(notes, copy(met, m));
-      set(feet, feet.x - m.x * d, feet.y - m.y * d, feet.z - m.z * d);
-    } else if (d < 0) set(feet, feet.x - m.x * d, feet.y - m.y * d, feet.z - m.z * d);
+    const same = dot(m, n) > SAME;
+    if (i === 0 && same) wet = probe.wet;
+    // Standing still, or put down where her surface has ended: she takes the one that is there.
+    if (moved === 0 ? same : !same && d > 0.01 * length) onto(notes, copy(met, m));
+    set(feet, feet.x - m.x * d, feet.y - m.y * d, feet.z - m.z * d);
     if (Math.abs(d) < 0.01 * length) break;
   }
 

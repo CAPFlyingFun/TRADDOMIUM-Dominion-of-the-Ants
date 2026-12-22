@@ -35,6 +35,8 @@ export interface Notes {
   bendHeld: boolean;
   /** How much farther she keeps to short steps, having met something, cm. */
   rough: number;
+  /** 1, or less while she squeezes through a gap. */
+  slim: number;
   /** Wings working. False in the air is a fall. */
   flying: boolean;
   /** Seconds left of pushing away after take-off, and what she pushes away from. */
@@ -59,6 +61,7 @@ function begin(body: AntBody, n: Notes): Notes {
   n.bendRate = n.wound = 0;
   n.bendHeld = false;
   n.rough = 0;
+  n.slim = 1;
   n.flying = body.mode === 'air' && ANT_KINDS[body.kind].flies;
   n.leaving = 0;
   n.bank = 0;
@@ -69,7 +72,7 @@ export function notesOf(body: AntBody): Notes {
   let n = kept.get(body);
   if (n === undefined) {
     n = begin(body, {
-      normal: v3(), heading: v3(), steering: newSteering(), pace: 0, owed: 0, bend: v3(), bendRate: 0, wound: 0, bendHeld: false, rough: 0,
+      normal: v3(), heading: v3(), steering: newSteering(), pace: 0, owed: 0, bend: v3(), bendRate: 0, wound: 0, bendHeld: false, rough: 0, slim: 1,
       flying: false, leaving: 0, leftFrom: v3(0, 1, 0), bank: 0, wx: 0, wz: 0, height: 0, mode: body.mode,
     });
     kept.set(body, n);
@@ -85,8 +88,9 @@ export function sign(body: AntBody, n: Notes): void {
 }
 
 /**
- * The surface question with the water in it: a pond is one more floor. `Probe`
- * also counts the questions, because each one asks for ground heights and solids.
+ * The surface question with the water in it: a pond is one more floor. Each
+ * question asks for several ground heights and every solid near, so the movement
+ * code is written to ask few.
  */
 export class Probe {
   readonly hit: SurfaceHit = newHit();
@@ -95,7 +99,6 @@ export class Probe {
   /** Where feet rest on the water here, cm above sea level; −Infinity where it's dry. */
   private level = -Infinity;
   private ground!: SurfaceWorld;
-  static asked = 0;
 
   /** Once per step. The water is taken as flat over the distance of one step. */
   begin(ground: SurfaceWorld, body: AntBody, length: number, mostRise: number): void {
@@ -106,7 +109,6 @@ export class Probe {
 
   /** Signed distance at a point; the way out is in `hit.normal`. */
   at(p: Vec3): number {
-    Probe.asked++;
     // A new point each time: whoever answers may keep it.
     this.ground.nearest(world(p.x, p.z), p.y, this.hit);
     const above = p.y - this.level;

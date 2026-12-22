@@ -80,6 +80,7 @@ function land(body: AntBody, notes: Notes, settings: WorldSettings): void {
   notes.owed = 0;
   notes.bendRate = notes.wound = 0;
   notes.bendHeld = false;
+  notes.slim = 1;
   notes.flying = false;
   notes.leaving = 0;
   notes.steering.held = false;
