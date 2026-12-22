@@ -541,6 +541,8 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
     envMapIntensity: 0.9,
     normalScale: new THREE.Vector2(0.55, 0.55),
     side: THREE.DoubleSide, // she swims; the sheet must exist from below
+    // One draw for both sides. By default three draws a see-through sheet twice.
+    forceSinglePass: true,
     polygonOffset: true,
     polygonOffsetFactor: opts.sink ? 2 : 0,
     polygonOffsetUnits: opts.sink ? 12 : -6,

@@ -31,6 +31,14 @@ export function reachesFar(root: THREE.Object3D, reaches: (o: THREE.Object3D) =>
   });
 }
 
+/** Leave a thing out of one of the two pictures, or put it back. */
+export function show(o: THREE.Object3D, near: boolean, far: boolean): void {
+  if (near) o.layers.enable(0);
+  else o.layers.disable(0);
+  if (far) o.layers.enable(FAR_LAYER);
+  else o.layers.disable(FAR_LAYER);
+}
+
 export class TwoPass {
   readonly near = new THREE.PerspectiveCamera(60, 1, NEAREST, SPLIT);
   readonly far = new THREE.PerspectiveCamera(60, 1, SPLIT * OVERLAP, FAR_CLIP);

@@ -336,6 +336,8 @@ export class OceanView {
   private readonly swell: SeaSwell;
   private readonly far: Sheet;
   private readonly near: Sheet;
+  /** How far from the camera the near sheet can be seen at all. */
+  readonly nearReach: number;
 
   /** Accumulating within the CURRENT frame; `tick` closes it. */
   private spentMs = 0;
@@ -374,6 +376,7 @@ export class OceanView {
     const nearReach = nearEdge - drift;
     const handLo = nearReach * FADE_LO_OF_REACH;
     const handHi = nearReach * FADE_HI_OF_REACH;
+    this.nearReach = handHi;
 
     // edgeLo/edgeHi are the waterline Joshua approved — widening them
     // washed the beach out. edgeLo keeps the geometric cut hidden 35
@@ -416,6 +419,11 @@ export class OceanView {
       eyeCentred: true,
     });
     this.near = this.sheet(counts.near, NEAR_CELL, nearLook, 2);
+  }
+
+  /** The two drawn sheets, for a renderer that wants to skip one. */
+  get sheets(): { readonly near: THREE.Mesh; readonly far: THREE.Mesh } {
+    return { near: this.near.mesh, far: this.far.mesh };
   }
 
   private sheet(n: number, cell: number, look: WaterLook, order: number): Sheet {

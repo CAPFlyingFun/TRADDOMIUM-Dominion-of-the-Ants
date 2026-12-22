@@ -26,7 +26,7 @@ import { copy } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island, type Quality } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
-import { reachesFar, SPLIT, TwoPass } from './TwoPass';
+import { reachesFar, show, SPLIT, TwoPass } from './TwoPass';
 
 export interface WorldOptions {
   readonly gl: THREE.WebGLRenderer;
@@ -159,6 +159,9 @@ export class World {
       // Plants are named by family; only some are drawn past the split, and only on high.
       return p === island.group || (p === plants && this.farPlants.has(o.name));
     });
+    const { near, far } = island.ocean.sheets;
+    show(near, island.seaNear, island.ocean.nearReach > SPLIT * 0.95);
+    show(far, island.seaNear, true);
   }
 
   resize(width: number, height: number): void {

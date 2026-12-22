@@ -22,8 +22,8 @@ import { skyLook } from '../../engine/sky/skyLook';
 import { SkyView } from '../../engine/sky/SkyView';
 import { TerrainStreamer } from '../../engine/terrain/TerrainStreamer';
 import { TerrainView, type TerrainLook } from '../../engine/terrain/TerrainView';
-import type { WorldPoint } from '../../engine/world/coords';
-import { decodeCoarse, HD_TILE_SPAN } from '../../engine/world/dem';
+import { world, type WorldPoint } from '../../engine/world/coords';
+import { decodeCoarse, HD_STEP, HD_TILE_SPAN } from '../../engine/world/dem';
 import { repairGrid } from '../../engine/world/demRepair';
 import { worldToGeo } from '../../engine/world/geo';
 import { HabitatMap } from '../../engine/world/habitat';
@@ -51,6 +51,7 @@ export interface IslandOptions {
 }
 
 const HORIZON = 0x9db6c6;
+const SEA_NEAR = 6000;
 
 export class Island {
   readonly group = new THREE.Group();
@@ -66,10 +67,14 @@ export class Island {
   /** Degrees above the horizon. */
   sunElevation = 45;
 
+  /** Is any sea within about 60 m of the eye? Far from the shore the near picture skips it. */
+  seaNear = true;
+  private seaAskedAt: WorldPoint | null = null;
+
   private readonly terrain: TerrainView;
   private readonly streamer: TerrainStreamer;
   private readonly seaTextures: SeaTextures;
-  private readonly ocean: OceanView;
+  readonly ocean: OceanView;
   private readonly seaGround: SeaGround;
   private readonly sky: SkyView;
   private readonly source: LiveWeather;
@@ -159,6 +164,7 @@ export class Island {
     this.seaGround.update(eye);
     this.ocean.update(eye, camera.far);
     this.ocean.tick(dt);
+    this.lookForSea(eye, eyeHeight);
     this.source.tick(dt);
     if (this.source.dueForRefresh()) void this.source.refresh();
     this.weather = this.source.sample(eye);
@@ -166,6 +172,24 @@ export class Island {
     this.sunElevation = (sun.elevation * 180) / Math.PI;
     this.sky.update(skyLook(this.weather, sun), camera);
     this.objects.update(eye, eyeHeight);
+  }
+
+  private lookForSea(eye: WorldPoint, eyeHeight: number): void {
+    if (eyeHeight > SEA_NEAR + 500) {
+      this.seaNear = false;
+      this.seaAskedAt = null;
+      return;
+    }
+    const was = this.seaAskedAt;
+    if (was !== null && Math.hypot(eye.wx - was.wx, eye.wz - was.wz) < 300) return;
+    this.seaAskedAt = { ...eye };
+    this.seaNear = false;
+    // A grid of soundings 14 m apart, the survey's own spacing. A meter of height is left for the waves.
+    for (let z = -5; z <= 5 && !this.seaNear; z += 1) {
+      for (let x = -5; x <= 5 && !this.seaNear; x += 1) {
+        this.seaNear = this.field.heightAt(world(eye.wx + x * HD_STEP, eye.wz + z * HD_STEP)) < 100;
+      }
+    }
   }
 
   status(): { squares: number; loading: number } {
