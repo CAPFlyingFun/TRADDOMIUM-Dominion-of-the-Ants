@@ -42,6 +42,9 @@ export interface Notes {
   /** Seconds left of pushing away after take-off, and what she pushes away from. */
   leaving: number;
   readonly leftFrom: Vec3;
+  /** Seconds of a hop still to go, and of rest before the next one may start. */
+  hop: number;
+  hopRest: number;
   /** Eased lean into a turn in the air, rad. */
   bank: number;
   wx: number;
@@ -64,6 +67,7 @@ function begin(body: AntBody, n: Notes): Notes {
   n.slim = 1;
   n.flying = body.mode === 'air' && ANT_KINDS[body.kind].flies;
   n.leaving = 0;
+  n.hop = n.hopRest = 0;
   n.bank = 0;
   return n;
 }
@@ -73,7 +77,7 @@ export function notesOf(body: AntBody): Notes {
   if (n === undefined) {
     n = begin(body, {
       normal: v3(), heading: v3(), steering: newSteering(), pace: 0, owed: 0, bend: v3(), bendRate: 0, wound: 0, bendHeld: false, rough: 0, slim: 1,
-      flying: false, leaving: 0, leftFrom: v3(0, 1, 0), bank: 0, wx: 0, wz: 0, height: 0, mode: body.mode,
+      flying: false, leaving: 0, hop: 0, hopRest: 0, leftFrom: v3(0, 1, 0), bank: 0, wx: 0, wz: 0, height: 0, mode: body.mode,
     });
     kept.set(body, n);
   } else if (n.wx !== body.at.wx || n.wz !== body.at.wz || n.height !== body.height || n.mode !== body.mode) begin(body, n);

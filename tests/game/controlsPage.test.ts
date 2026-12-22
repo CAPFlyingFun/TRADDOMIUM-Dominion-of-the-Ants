@@ -161,8 +161,20 @@ describe('the buttons', () => {
     expect(c.read().switchView).toBe(false);
   });
 
+  it('hop with Space, unless she has wings', () => {
+    const c = thumbs();
+    const space = (): void => void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }));
+    space();
+    expect(c.read()).toMatchObject({ jump: true, fly: false });
+    expect(c.read().jump).toBe(false);
+    cockpit.flies = true;
+    space();
+    expect(c.read()).toMatchObject({ jump: false, fly: true });
+  });
+
   it('keep a computer playable', () => {
     const c = thumbs();
+    cockpit.flies = true;
     const key = (type: string, code: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }));
     key('keydown', 'KeyW');
     key('keydown', 'KeyD');

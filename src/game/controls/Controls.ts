@@ -27,10 +27,16 @@ export interface ControlFrame {
   /** Pressed since the last frame. */
   readonly fly: boolean;
   readonly lift: number;
+  /** Pressed since the last frame. */
+  readonly jump: boolean;
+  /** The slower way of playing is on. */
+  readonly slow: boolean;
   readonly switchView: boolean;
 }
 
-type ButtonId = 'sprint' | 'rise' | 'sink' | 'land' | 'view';
+type ButtonId = 'sprint' | 'rise' | 'sink' | 'land' | 'jump' | 'slow' | 'view';
+
+const SLOW_KEY = 'dominion.slow';
 
 const CHEVRON_UP = '<svg viewBox="0 0 20 10" aria-hidden="true"><path d="M3 8 10 2l7 6"/></svg>';
 const CHEVRON_DOWN = '<svg viewBox="0 0 20 10" aria-hidden="true"><path d="m3 2 7 6 7-6"/></svg>';
@@ -44,7 +50,9 @@ export class Controls {
   private readonly thumbs = new Thumbs();
   private readonly sprint = new SprintLatch();
   private fly = false;
+  private jump = false;
   private view = false;
+  private slow = readSlow();
   /** The panel was open last frame, and everything has been let go of. */
   private still = false;
 
@@ -59,7 +67,7 @@ export class Controls {
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
-    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, sprint: false, pace: RUN_PACE, fly: false, lift: 0, switchView: false,
+    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, sprint: false, pace: RUN_PACE, fly: false, lift: 0, jump: false, slow: false, switchView: false,
   };
 
   constructor(private readonly surface: HTMLElement) {
@@ -95,10 +103,12 @@ export class Controls {
     f.moveX = x;
     f.moveY = y;
     f.fly = this.fly;
+    f.jump = this.jump;
+    f.slow = this.slow;
     f.switchView = this.view;
     f.lift = Math.min(1, Math.max(-1, this.held('KeyE') - this.held('KeyQ')
       + (cockpit.airborne && this.thumbs.held('rise') ? 1 : 0) - (this.thumbs.held('sink') ? 1 : 0)));
-    this.fly = this.view = false;
+    this.fly = this.jump = this.view = false;
     this.show();
     return f;
   }
@@ -112,7 +122,7 @@ export class Controls {
     this.thumbs.clear();
     this.keys.clear();
     this.sprint.clear();
-    this.fly = this.view = false;
+    this.fly = this.jump = this.view = false;
     for (const b of this.buttons.values()) b.classList.remove('is-down');
     this.drawStick();
   }
@@ -151,7 +161,9 @@ export class Controls {
     add('rise', `${CHEVRON_UP}<span>Fly</span>`, 'Fly', pad);
     add('land', '<span>Land</span>', 'Land', pad);
     add('sink', `<span>Down</span>${CHEVRON_DOWN}`, 'Down', pad);
+    add('jump', '<span>Jump</span>', 'Jump', pad);
     add('sprint', '<span>Sprint</span>', 'Sprint', pad);
+    add('slow', '<span>Slow</span>', 'Slow mode', this.layer);
     add('view', '<span>View</span>', 'Look through her eyes', this.layer);
     this.surface.append(this.layer);
   }
@@ -159,7 +171,7 @@ export class Controls {
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
     const { flies, airborne, spent, firstPerson, panelOpen } = cockpit;
-    const now = +flies + +airborne * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +this.sprint.on * 32;
+    const now = +flies + +airborne * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +this.sprint.on * 32 + +this.slow * 64;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
@@ -173,6 +185,10 @@ export class Controls {
     b('rise').setAttribute('aria-label', airborne ? 'Up' : 'Fly');
     (b('rise').querySelector('span') as HTMLElement).textContent = airborne ? 'Up' : 'Fly';
     b('sink').hidden = b('land').hidden = !(flies && airborne);
+    b('jump').hidden = flies;
+    b('jump').classList.toggle('is-resting', spent);
+    b('slow').classList.toggle('is-on', this.slow);
+    b('slow').setAttribute('aria-pressed', String(this.slow));
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
   }
@@ -259,7 +275,11 @@ export class Controls {
       if (PAGE_KEYS.has(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
-      if (e.code === 'Space') this.fly = true;
+      if (e.code === 'Space') {
+        if (cockpit.flies) this.fly = true;
+        else this.jump = true;
+      }
+      if (e.code === 'KeyC') this.turnSlow();
       if (e.code === 'KeyV') this.view = true;
     }, false);
     this.on<KeyboardEvent>(window, 'keyup', (e) => {
@@ -271,8 +291,19 @@ export class Controls {
     if (id === 'sprint' && !cockpit.spent) this.sprint.tap();
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.airborne)) this.fly = true;
+    if (id === 'jump') this.jump = true;
+    if (id === 'slow') this.turnSlow();
     if (id === 'view') this.view = true;
     this.show();
+  }
+
+  private turnSlow(): void {
+    this.slow = !this.slow;
+    try {
+      localStorage.setItem(SLOW_KEY, this.slow ? '1' : '0');
+    } catch {
+      // Storage can be off or full. The button works until the game is closed.
+    }
   }
 
   /** Let go of every finger, or of every one but `keep`. */
@@ -280,5 +311,13 @@ export class Controls {
     this.thumbs.liftAll(keep);
     for (const [id, b] of this.buttons) if (!this.thumbs.held(id)) b.classList.remove('is-down');
     this.drawStick();
+  }
+}
+
+function readSlow(): boolean {
+  try {
+    return localStorage.getItem(SLOW_KEY) === '1';
+  } catch {
+    return false;
   }
 }

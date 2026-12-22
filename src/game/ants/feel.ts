@@ -53,6 +53,22 @@ export const STEM_RATE = 8;
 export const GUIDES = 2;
 export const GUIDE_EASE = 12;
 
+// ── The hop ────────────────────────────────────────────────────────────────
+
+/**
+ * Fire ants don't jump, so this is a game's hop and a small one: how high, in L,
+ * and how long until she's back at the height she left, s. It is slower than her
+ * weight would have it, or it would be over in five pictures. After that time
+ * she falls like anything else.
+ */
+export const HOP_HEIGHT = 3.4;
+export const HOP_SECONDS = 0.26;
+/** On a wall or under a leaf she only pushes off: this share of a hop's speed. */
+export const PUSH_OFF = 0.55;
+/** What a hop takes from the bar, and the least time between two, s. */
+export const HOP_COST = 0.05;
+export const HOP_GAP = 0.12;
+
 // ── In the air ─────────────────────────────────────────────────────────────
 
 /** cm/s² */

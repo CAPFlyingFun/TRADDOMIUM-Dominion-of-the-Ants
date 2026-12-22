@@ -20,7 +20,9 @@ import { meltAnt, type FarAnt } from './antFar';
 import { stepLegs, type Stride } from './antLegs';
 import { antModel, copyAnt, isSkinned, type AntModel, type AntRig } from './antModel';
 import type { AntPose } from './body';
+import { Grip } from './grip';
 import { bodyLength, type AntKindId } from './kinds';
+import type { SurfaceWorld } from '../ground/surface';
 import { WingBlur } from './wingBlur';
 
 /** Her length as a share of the picture's height: below the first she turns cheap, above the second she turns real again. */
@@ -84,6 +86,7 @@ export class AntView {
   readonly group = new THREE.Group();
   private model: AntModel | null = null;
   private rig: AntRig | null = null;
+  private grip: Grip | null = null;
   private far: THREE.Mesh | null = null;
   private blur: WingBlur | null = null;
   private gone = false;
@@ -98,6 +101,8 @@ export class AntView {
   private walked: number | null = null;
   private readonly wasAhead = new THREE.Vector3();
   private turning = 0;
+  /** 1 with feet on something .. 0 in the air or afloat. */
+  private holding = 1;
 
   constructor(readonly kind: AntKindId) {
     void antModel(kind).then((model) => this.dress(model));
@@ -108,6 +113,7 @@ export class AntView {
     this.model = model;
     this.rig = copyAnt(model);
     this.rig.root.position.y = model.drop;
+    this.grip = new Grip(this.rig.legs, model.drop, model.length);
     for (const mesh of this.rig.meshes) {
       mesh.castShadow = true;
       mesh.onBeforeRender = this.notice;
@@ -129,9 +135,10 @@ export class AntView {
 
   /**
    * Once a frame. `travelled` is how far she has walked in all, cm. `distance`
-   * is how far she is from the eye, cm, for callers that know it.
+   * is how far she is from the eye, cm, for callers that know it. With `ground`
+   * her feet take hold of what is really under them.
    */
-  update(pose: AntPose, travelled: number, settings: WorldSettings, dt: number, distance?: number): void {
+  update(pose: AntPose, travelled: number, settings: WorldSettings, dt: number, distance?: number, ground: SurfaceWorld | null = null): void {
     const length = bodyLength(this.kind, settings);
     const here = toLocal(pose.at);
     this.group.position.set(here.lx, pose.height, here.lz);
@@ -158,14 +165,15 @@ export class AntView {
     if (this.cheap ? this.drawn > REAL_ABOVE : this.drawn < CHEAP_BELOW) this.setCheap(!this.cheap);
     if (this.cheap) {
       this.far!.geometry = lightAnt(this.kind, this.model, pose.mode === 'air').geometry;
+      this.grip?.forget();
       return;
     }
     // Nobody has drawn her for a while: she is behind the camera, or hidden. Keep the clocks, skip the work.
-    this.live(pose, length, went, dt, this.unseen++ < 3);
+    this.live(pose, length, went, dt, this.unseen++ < 3, ground);
   }
 
   /** Legs, feelers, abdomen, wings. */
-  private live(pose: AntPose, length: number, went: number, dt: number, seen: boolean): void {
+  private live(pose: AntPose, length: number, went: number, dt: number, seen: boolean, ground: SurfaceWorld | null): void {
     const m = this.motion, s = this.stride, model = this.model!, rig = this.rig!;
     const speed = dt > 0 ? went / dt / length : 0;
     // Turning on the spot is stepping too: at arm's length, a radian is about 0.4 L of ground.
@@ -180,7 +188,10 @@ export class AntView {
     const reach = SHORT_REACH + (LONG_REACH - SHORT_REACH) * Math.min(1, pace / FULL_REACH);
     const rate = Math.min(FASTEST_STRIDE, pace / (4 * reach));
     m.strides += rate * dt;
-    if (!seen) return;
+    if (!seen) {
+      this.grip?.forget();
+      return;
+    }
     const unit = model.length;
     const share = pace > 1e-6 ? reach / pace : 0;
     s.cycle = m.strides + this.phase;
@@ -190,9 +201,14 @@ export class AntView {
     s.height = (FOOT_LIFT + (FOOT_LIFT_FAST - FOOT_LIFT) * Math.min(1, pace / 20)) * unit;
     s.moving = m.moving;
     s.air = m.air;
-    s.risen = Math.abs(Math.sin(s.cycle * Math.PI * 2)) * BOB * unit * m.moving * (1 - m.air);
-    rig.root.position.y = model.drop + s.risen;
-    stepLegs(rig.legs, s);
+    const grip = ground === null ? null : this.grip;
+    s.risen = Math.abs(Math.sin(s.cycle * Math.PI * 2)) * BOB * unit * m.moving * (1 - m.air) - (grip?.lowered ?? 0);
+    const rise = model.drop + s.risen;
+    rig.root.position.y = rise;
+    this.holding = ease(this.holding, pose.mode === 'surface' ? 1 : 0, 0.05, dt);
+    if (ground !== null) grip?.begin(ground, pose.at, pose.height, this.group.quaternion, this.group.scale.y, this.holding, dt);
+    stepLegs(rig.legs, s, grip, rise);
+    grip?.end(dt);
     poseAntennae(rig.antennae, m, this.phase);
     poseJaws(rig.jaws, m, this.phase, dt);
     poseHead(rig.head, m, this.phase);

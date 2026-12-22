@@ -9,7 +9,9 @@ import { AntView } from '../../src/game/ants/AntView';
 import { antModel, type AntModel, type AntRig } from '../../src/game/ants/antModel';
 import type { AntPose, MoveMode } from '../../src/game/ants/body';
 import { ANT_KIND_IDS, ANT_KINDS, bodyLength, type AntKindId } from '../../src/game/ants/kinds';
+import { newHit } from '../../src/game/ground/surface';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { OX, OZ, pebble, place, rod, type Place } from './antsWorlds';
 
 vi.mock('../../src/engine/assets/assets', () => ({
   loadModel: async (path: string) => {
@@ -231,5 +233,61 @@ describe('many ants', () => {
       at(edge);
       expect(view.isCheap).toBe(false);
     }
+  });
+});
+
+describe('feet that take hold', () => {
+  /** How far each ankle is from the surface, beyond where it belongs, in body lengths. */
+  function slack(view: AntView, kind: AntKindId, where: Place): number[] {
+    const hit = newHit();
+    return models[kind].legs.map((l) => {
+      const p = boneAt(view, l.ankle ?? l.spec.tip);
+      const rest = (l.foot.y + models[kind].drop) * view.group.scale.y;
+      return (where.surface.nearest(world(p.x, p.z), p.y, hit).distance - rest) / bodyLength(kind, DEFAULT_SETTINGS);
+    });
+  }
+  const show = (view: AntView, pose: AntPose, where: Place | null): void => {
+    for (let i = 0; i < 40; i++) view.update(pose, 0, DEFAULT_SETTINGS, 1 / 60, 3, where?.surface ?? null);
+    view.group.updateMatrixWorld(true);
+  };
+
+  it('stand just as before on open ground', async () => {
+    const where = place([], () => 7);
+    const pose: AntPose = { at: world(OX, OZ), height: 7, up: { x: 0, y: 1, z: 0 }, forward: { x: 0, y: 0, z: 1 }, mode: 'surface', speed: 0 };
+    for (const kind of ANT_KIND_IDS) {
+      const view = await viewOf(kind);
+      show(view, pose, where);
+      for (const s of slack(view, kind, where)) expect(Math.abs(s)).toBeLessThan(0.02);
+    }
+  });
+
+  it('clasp a grass stem thinner than she is wide, where before they stood on air', async () => {
+    const where = place([rod(0, 0, 0, 0, 30, 0, 0.06)], () => 0);
+    // On its south side, heading up it.
+    const pose: AntPose = { at: world(OX, OZ + 0.06), height: 12, up: { x: 0, y: 0, z: 1 }, forward: { x: 0, y: 1, z: 0 }, mode: 'surface', speed: 0 };
+    for (const kind of ANT_KIND_IDS) {
+      const view = await viewOf(kind);
+      show(view, pose, null);
+      expect(Math.max(...slack(view, kind, where))).toBeGreaterThan(0.2);
+      show(view, pose, where);
+      expect(Math.max(...slack(view, kind, where).map(Math.abs)), kind).toBeLessThan(0.06);
+    }
+  });
+
+  it('reach down over the edge of a step and up onto a pebble', async () => {
+    const where = place([pebble(0.2, 0, 0.1, 0.12, 0.08, 0.12)], () => 0);
+    const pose: AntPose = { at: world(OX, OZ), height: 0, up: { x: 0, y: 1, z: 0 }, forward: { x: 0, y: 0, z: 1 }, mode: 'surface', speed: 0 };
+    const view = await viewOf('worker');
+    show(view, pose, where);
+    for (const s of slack(view, 'worker', where)) expect(Math.abs(s)).toBeLessThan(0.05);
+  });
+
+  it('let go in the air', async () => {
+    const where = place([], () => 0);
+    const pose: AntPose = { at: world(OX, OZ), height: 0.3, up: { x: 0, y: 1, z: 0 }, forward: { x: 0, y: 0, z: 1 }, mode: 'air', speed: 0 };
+    const with_ = await viewOf('worker'), without = await viewOf('worker');
+    show(with_, pose, where);
+    show(without, pose, null);
+    slack(with_, 'worker', where).forEach((s, i) => expect(s).toBeCloseTo(slack(without, 'worker', where)[i], 2));
   });
 });

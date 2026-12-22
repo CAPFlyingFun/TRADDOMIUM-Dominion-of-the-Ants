@@ -23,6 +23,8 @@
 .thumb-land { grid-area: land; }
 .thumb-sink { grid-area: sink; }
 .thumb-sprint { grid-area: sprint; }
+/* Beside Sprint, where Down is for an ant with wings. */
+.thumb-jump { grid-area: sink; }
 .thumb-button {
   pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; margin: 0; padding: 0; box-sizing: border-box;
   min-width: 48px; min-height: 48px; border-radius: 50%; border: 1.5px solid rgba(241, 230, 208, 0.5); background: rgba(20, 15, 10, 0.5);
@@ -36,6 +38,10 @@
 .thumb-button.is-down { background: var(--ember); border-color: var(--ember); color: #1b0f06; opacity: 1; }
 .thumb-view {
   position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + 48px + 10px + var(--safe-r)); height: 48px; padding: 0 14px; border-radius: 24px;
+}
+
+.thumb-slow {
+  position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + 48px + 10px + 64px + 10px + var(--safe-r)); width: 64px; height: 48px; padding: 0; border-radius: 24px;
 }
 
 /* ---- Information ------------------------------------------------------- */

@@ -5,6 +5,12 @@ import { ANT_KINDS } from './kinds';
 
 export type Effort = 'sprint' | 'fly' | 'climb' | 'walk' | 'rest' | 'none';
 
+/** Taken at once, for a single effort. */
+export function spend(body: AntBody, share: number): void {
+  body.stamina = Math.max(0, body.stamina - share / ANT_KINDS[body.kind].stamina);
+  if (body.stamina === 0) body.spent = true;
+}
+
 export function tire(body: AntBody, effort: Effort, dt: number): void {
   const staying = ANT_KINDS[body.kind].stamina;
   const perSecond = effort === 'sprint' ? -1 / (SPRINT_SECONDS * staying)

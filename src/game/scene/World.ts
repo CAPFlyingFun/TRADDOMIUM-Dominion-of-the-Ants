@@ -12,7 +12,7 @@ import { familyReach, OBJECT_FAMILIES } from '../../engine/world/objects/familie
 import { world as worldPoint } from '../../engine/world/coords';
 import { AntView, prepareAnt } from '../ants/AntView';
 import { newBody, poseOf, type AntBody } from '../ants/body';
-import { bodyLength, topSpeedOf } from '../ants/kinds';
+import { ANT_KINDS, bodyLength, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
 import { stepAnt } from '../ants/motion';
 import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
@@ -22,10 +22,11 @@ import { GroundLook } from '../ground/look';
 import { CombinedSurface } from '../ground/surface';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
 import type { SettingId } from '../settings';
-import { copy } from '../vec';
+import { copy, set, v3 } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island, type Quality } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
+import { SpeedBlur } from './SpeedBlur';
 import { reachesFar, show, SPLIT, TwoPass } from './TwoPass';
 
 export interface WorldOptions {
@@ -39,6 +40,8 @@ export interface WorldOptions {
   readonly onLeave: () => void;
   readonly onProgress: (fraction: number, words: string) => void;
 }
+
+const SKYWARD = v3(0, 1, 0);
 
 interface Other {
   readonly view: AntView;
@@ -57,6 +60,9 @@ export class World {
   private readonly detail: GroundDetail;
   private readonly surface: CombinedSurface;
   private readonly offCorrection: () => void;
+  private readonly blur: SpeedBlur;
+  /** How she really moved over the last few frames, cm/s, world axes. */
+  private readonly going = v3();
   private fps = 60;
   /** Plant families drawn past the near picture's end. */
   private readonly farPlants: ReadonlySet<string>;
@@ -76,6 +82,7 @@ export class World {
   private constructor(private readonly options: WorldOptions, readonly island: Island, look: GroundLook) {
     const { link, identity } = options;
     this.passes = new TwoPass(options.gl);
+    this.blur = new SpeedBlur(options.gl);
     this.scene.fog = island.fog;
     const radius = objectRadius(detailFor(options.quality));
     // A crown or a boulder sticks out a few metres past where it stands.
@@ -85,6 +92,12 @@ export class World {
       baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), quality: options.quality, look, sun: island.sun,
     });
     this.scene.add(this.detail.group);
+    const spot = { wx: 0, wz: 0 } as Parameters<GroundDetail['heightAt']>[0] & { wx: number; wz: number };
+    island.objects.layOn((wx, wz) => {
+      spot.wx = wx;
+      spot.wz = wz;
+      return this.detail.heightAt(spot);
+    });
     this.surface = new CombinedSurface(this.detail, this.detail, (at) => island.waterAt(at));
 
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn));
@@ -118,10 +131,20 @@ export class World {
     const body = this.body;
 
     const input = this.controls.read();
+    const gear = input.slow ? settings.slowShare : 1;
     const { look, right } = this.camera.aim(input);
+    const { wx, wz } = body.at, { height } = body;
     stepAnt(body, {
       moveX: input.moveX, moveY: input.moveY, look, right, sprint: input.sprint, pace: input.pace, fly: input.fly, lift: input.lift,
+      jump: input.jump, gear,
     }, this.surface, settings, dt);
+    if (dt > 0) {
+      const k = 1 - Math.exp(-dt / 0.12);
+      const { going } = this;
+      set(going, going.x + ((body.at.wx - wx) / dt - going.x) * k, going.y + ((body.height - height) / dt - going.y) * k, going.z + ((body.at.wz - wz) / dt - going.z) * k);
+      const most = body.mode === 'air' && ANT_KINDS[body.kind].flies ? settings.flightSpeed : sprintSpeedOf(body.kind, settings);
+      this.blur.update(input.slow ? body.speed / (most * gear) : 0, dt);
+    }
     const pose = poseOf(body);
     link.update(pose, body.growth);
 
@@ -133,7 +156,7 @@ export class World {
     this.camera.follow(body, bodyLength(body.kind, settings), this.surface, 0);
     this.detail.update(body.at, body.height, dt);
 
-    this.me.update(pose, body.travelled, settings, dt);
+    this.me.update(pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson;
     this.drawOthers(link.others(), dt);
@@ -147,6 +170,13 @@ export class World {
   render(): void {
     this.markFar();
     this.passes.render(this.scene, this.island.background);
+    if (this.blur.showing) {
+      const { body } = this;
+      this.blur.draw(this.passes.near, {
+        going: this.going, up: body.mode === 'air' ? SKYWARD : body.up,
+        above: body.mode === 'air' ? this.passes.near.position.y - this.detail.heightAt(body.at) : null, her: this.me.group.position, length: bodyLength(body.kind, this.options.link.settings.now), seen: !this.camera.firstPerson,
+      });
+    }
   }
 
   /** Every frame, because the sea and the sky make parts of themselves as they need them. It is a few dozen objects. */
@@ -181,7 +211,7 @@ export class World {
         this.scene.add(other.view.group);
       }
       other.travelled += ant.pose.speed * dt;
-      other.view.update(ant.pose, other.travelled, settings, dt);
+      other.view.update(ant.pose, other.travelled, settings, dt, undefined, this.surface);
     }
     for (const [id, other] of this.others) {
       if (seen.has(id)) continue;
@@ -192,6 +222,7 @@ export class World {
 
   dispose(): void {
     this.offCorrection();
+    this.blur.dispose();
     this.controls.dispose();
     this.hud.dispose();
     this.me.dispose();

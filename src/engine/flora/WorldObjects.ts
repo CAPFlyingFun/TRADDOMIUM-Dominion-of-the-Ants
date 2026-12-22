@@ -131,6 +131,7 @@ import {
 import {
   BLADE_WIDTH_OF_HEIGHT, FLOWER_UNIT_HEAD, GROWS_LIKE_GRASS, plantTransformOf,
 } from '../world/objects/plantTransform';
+import { seatOf } from '../world/objects/seat';
 import { NO_DELTAS, type WorldDelta } from '../world/objects/seed';
 import { bladeGeometry, broadBladeGeometry } from './bladeGeometry';
 import { ROCK_VARIANTS, rockGeometry, stoneGeometry, twigGeometry } from './propGeometry';
@@ -323,6 +324,7 @@ export class WorldObjects {
   private readonly stale: string[] = [];
   private readonly staleSet = new Set<string>();
   private wantedAt: WorldPoint | null = null;
+  private litterOn: ((wx: number, wz: number) => number) | null = null;
   private refreshedAt: { wx: number; wz: number; wy: number } | null = null;
   private refreshedRevision = -1;
   /** The corner the instance matrices were last written from. The group stands there. */
@@ -795,7 +797,7 @@ export class WorldObjects {
       else if (family === 'stone') stand[i] = batch.variant[i] & 1;
       else if (family === 'rock') stand[i] = batch.variant[i] % ROCK_VARIANTS;
       else stand[i] = 0;
-      yOffset[i] = -transform.origin.y;
+      yOffset[i] = -transform.origin.y - (this.litterOn === null ? 0 : seatOf(family, transform, batch.wx[i], batch.wz[i], feet[i], this.litterOn));
       const o = i * 16;
       matrices[o] = transform.x.x * transform.scaleX;
       matrices[o + 1] = transform.x.y * transform.scaleX;
@@ -978,6 +980,25 @@ export class WorldObjects {
    * it is dry and open, and a per-blade shift so a lawn is not one green.
    * GAME TUNING.
    */
+  /**
+   * The ground she walks on, bumps and all. Until this is given, fallen leaves
+   * and twigs lie on the bare survey; from then on they are set down on this
+   * (`world/objects/seat.ts`). Everything already lying gets up and lies again.
+   */
+  layOn(groundAt: (wx: number, wz: number) => number): void {
+    this.litterOn = groundAt;
+    if (this.growing !== null) {
+      this.queue.unshift(this.growing.id);
+      this.queued.add(this.growing.key);
+      this.growing = null;
+    }
+    for (const cell of this.resident.values()) {
+      delete cell.composed.leaf;
+      delete cell.composed.twig;
+    }
+    this.dirty = true;
+  }
+
   private grassColour(tint: number, habitat: Habitat): void {
     const dry = Math.min(1, 0.6 * habitat.coast + 0.5 * habitat.bare + 0.4 * habitat.exposure - 0.5 * habitat.wet - 0.3 * habitat.forest);
     const hue = 0.24 + 0.04 * (tint - 0.5) - 0.08 * Math.max(0, dry);
@@ -1229,6 +1250,12 @@ function turned(p: P3, angle: number): P3 {
  * points with a half-width at each, in the vertical plane at `angle`,
  * its width tangential. Rendered double-sided, so its facing is moot.
  */
+/**
+ * Where a frond's stalk begins, as a share of the plant's height: a little under
+ * the ground. Begin it above, and an ant sees the whole plant floating.
+ */
+const ROOTED = -0.04;
+
 function frond(soup: Soup, curve: readonly (readonly [number, number])[], halfWidths: readonly number[], angle: number, colour: RGB): void {
   const left: P3[] = [];
   const right: P3[] = [];
@@ -1326,8 +1353,8 @@ export function seedHeadGeometry(): THREE.BufferGeometry {
  */
 export function fernGeometry(): THREE.BufferGeometry {
   const soup = new Soup();
-  const curve: (readonly [number, number])[] = [[0.02, 0.05], [0.35, 0.6], [0.7, 1.0], [1.0, 0.8]];
-  const widths = [0.03, 0.12, 0.13, 0.04];
+  const curve: (readonly [number, number])[] = [[0, ROOTED], [0.05, 0.12], [0.35, 0.6], [0.7, 1.0], [1.0, 0.8]];
+  const widths = [0.02, 0.03, 0.12, 0.13, 0.04];
   for (let i = 0; i < 4; i += 1) frond(soup, curve, widths, i * (Math.PI / 2) + 0.3, WHITE);
   return soup.build();
 }
@@ -1430,12 +1457,12 @@ export function shrubGeometry(): THREE.BufferGeometry {
 /**
  * A broad-leaved ground plant: three wide leaves reaching out and up
  * from the foot, then drooping. Unit: the leaves' top at y = 1, their
- * tips `BROADLEAF_UNIT_REACH` out. Eighteen triangles.
+ * tips `BROADLEAF_UNIT_REACH` out. Twenty-four triangles.
  */
 export function broadleafGeometry(): THREE.BufferGeometry {
   const soup = new Soup();
-  const curve: (readonly [number, number])[] = [[0.0, 0.05], [0.35, 0.5], [0.7, 1.0], [1.0, 0.8]];
-  const widths = [0.04, 0.25, 0.32, 0.12];
+  const curve: (readonly [number, number])[] = [[0, ROOTED], [0.05, 0.13], [0.35, 0.5], [0.7, 1.0], [1.0, 0.8]];
+  const widths = [0.03, 0.04, 0.25, 0.32, 0.12];
   for (let i = 0; i < 3; i += 1) frond(soup, curve, widths, i * (2 * Math.PI / 3) + 0.5, WHITE);
   return soup.build();
 }

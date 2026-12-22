@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { legCycle, lift, protraction } from '../../engine/fauna/gait';
 import { bonesOf, isBone, type LegSpec } from '../../engine/fauna/rig';
+import type { Grip } from './grip';
 
 /** One leg, measured once on the shared model. */
 export interface LegPlan {
@@ -96,8 +97,8 @@ const turn = new THREE.Quaternion();
 const bend = new THREE.Quaternion();
 const whole = new THREE.Quaternion();
 
-/** Bend one leg so its foot is at `to` (or as near as it can get), toes flat. */
-export function placeFoot(leg: Leg, to: THREE.Vector3): void {
+/** Bend one leg so its foot is at `to` (or as near as it can get), toes flat, or turned by `tilt` from flat. */
+export function placeFoot(leg: Leg, to: THREE.Vector3, tilt: THREE.Quaternion | null = null): void {
   const p = leg.plan;
   const a = p.upper.length(), b = p.lower.length();
   aim.copy(to).sub(p.root);
@@ -110,6 +111,7 @@ export function placeFoot(leg: Leg, to: THREE.Vector3): void {
   if (leg.ankle !== null) {
     // Undo at the ankle everything the leg above has turned.
     whole.copy(turn).multiply(bend.setFromAxisAngle(p.hinge, open - p.bent)).invert();
+    if (tilt !== null) whole.multiply(tilt);
     reach.set(whole.x, whole.y, whole.z).applyQuaternion(p.toAnkle);
     leg.ankle.quaternion.set(reach.x, reach.y, reach.z, whole.w).multiply(p.ankleRest);
   }
@@ -138,10 +140,16 @@ export interface Stride {
 }
 
 const foot = new THREE.Vector3();
+const toes = new THREE.Quaternion();
 
-/** Alternating threes: while three feet stand and push back, three swing forward. */
-export function stepLegs(legs: readonly Leg[], s: Stride): void {
-  for (const leg of legs) {
+/**
+ * Alternating threes: while three feet stand and push back, three swing forward.
+ * With `grip` each foot goes to the real surface there; `rise` is where the
+ * model's origin is above her feet.
+ */
+export function stepLegs(legs: readonly Leg[], s: Stride, grip: Grip | null = null, rise = 0): void {
+  for (let i = 0; i < legs.length; i++) {
+    const leg = legs[i];
     const { spec, foot: rest } = leg.plan;
     const c = legCycle(s.cycle, spec.phase);
     // The way the ground goes past under this foot, for walking and turning together.
@@ -152,7 +160,10 @@ export function stepLegs(legs: readonly Leg[], s: Stride): void {
       z *= s.most / long;
     }
     const swing = protraction(c) * s.moving * (1 - s.air);
-    foot.set(rest.x + x * swing, rest.y - s.risen + lift(c) * s.height * s.moving * (1 - s.air), rest.z + z * swing);
+    const raised = lift(c) * s.height * s.moving * (1 - s.air);
+    foot.set(rest.x + x * swing, rest.y - s.risen, rest.z + z * swing);
+    if (grip === null) foot.y += raised;
+    else grip.take(i, foot, raised, rise, toes);
     if (s.air > 0) {
       // Flying, they hang half folded and trail.
       const { root } = leg.plan;
@@ -160,6 +171,6 @@ export function stepLegs(legs: readonly Leg[], s: Stride): void {
       foot.y += (root.y * 0.42 - foot.y) * s.air;
       foot.z += (rest.z * 0.75 - s.most * 1.1 - foot.z) * s.air;
     }
-    placeFoot(leg, foot);
+    placeFoot(leg, foot, grip === null ? null : toes);
   }
 }

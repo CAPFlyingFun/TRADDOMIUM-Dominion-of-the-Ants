@@ -32,6 +32,7 @@ export interface Drive {
   /** 0..1 of the stick, and whether sprint is held. */
   push: number;
   sprint: boolean;
+  jump?: boolean;
 }
 
 /** Lets everything waiting on a promise happen. */
@@ -159,7 +160,7 @@ export class Phone {
     }
     const look = { x: Math.sin(drive.heading), y: 0, z: Math.cos(drive.heading) };
     const intent: AntIntent = {
-      moveX: 0, moveY: drive.push, look, right: { x: -look.z, y: 0, z: look.x }, sprint: drive.sprint, pace: 0.5, fly: false, lift: 0,
+      moveX: 0, moveY: drive.push, look, right: { x: -look.z, y: 0, z: look.x }, sprint: drive.sprint, pace: 0.5, fly: false, lift: 0, jump: drive.jump === true,
     };
     stepAnt(body, intent, surface, this.link.settings.now, dt);
     const pose = poseOf(body);

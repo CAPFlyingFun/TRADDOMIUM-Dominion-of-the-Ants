@@ -43,7 +43,11 @@ Two pictures per frame from the same eye (`scene/TwoPass.ts`): 60 m to 60 km, th
 
 The ground near the ant (`ground/`) is its own fine mesh, and the island's big sheet is cut away under it. Both run the same paint code, so there is no edge. Shadows come from two maps: the island's (a tree's shade, about 1 cm a dot) and a palm-sized one round the ant (`ground/NearShadow.ts`) for pebbles, stems and legs. Anything new that stands near her should use `nearSunLoop` and `SKY_SHARE`, or it will look lit by a different sun.
 
-Each ant has a real form and a light one for when she is small on screen (`ants/AntView.ts`).
+Each ant has a real form and a light one for when she is small on screen (`ants/AntView.ts`). Up close, every foot asks the surface where to stand (`ants/grip.ts`).
+
+Plants grow out of the survey; fallen leaves and twigs are set down on the bumps (`engine/world/objects/seat.ts`). The renderer and the climbing both ask it, so what is drawn is what is climbed. At ant size a gap of a few millimetres is a plant floating overhead: anything new must start a little under the ground.
+
+Slow mode (`gear` in `AntIntent`) turns every speed down for one player. Its blur is `scene/SpeedBlur.ts`, drawn over the finished picture only while it shows.
 
 ## Online
 Every world has a host (`net/Host.ts`), and the host keeps the territories (`world/territories.ts`). Playing solo, the host runs inside the phone and is spoken to through a loopback, so solo and online are the same code. Phones say where they are; the host checks how far that is against the room's own settings and refuses what is impossible. Room settings go to every phone that joins. The host doesn't know the ground, so it trusts a phone about what is underfoot; it checks speed, time in the air and the edges of the island.

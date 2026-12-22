@@ -67,6 +67,10 @@ export interface AntIntent {
   readonly fly: boolean;
   /** Air: −1 down .. 1 up. */
   readonly lift: number;
+  /** Pressed this frame: a small hop, or a push off whatever she hangs on. */
+  readonly jump?: boolean;
+  /** Share of every speed, for the slower way of playing. Left out: 1. */
+  readonly gear?: number;
 }
 
 export const STILL: AntIntent = Object.freeze({

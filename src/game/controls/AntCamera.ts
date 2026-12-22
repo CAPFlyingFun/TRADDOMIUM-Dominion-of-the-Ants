@@ -197,8 +197,11 @@ export class AntCamera {
       this.lag = 0;
       return;
     }
-    if (body.mode === 'surface') this.lag -= dx * up.x + dy * up.y + dz * up.z;
-    this.lag = clamp(this.lag * Math.exp(-dt / 0.08), -0.35 * L, 0.35 * L);
+    // The same for a hop, so she is seen to leave the ground and the ground isn't seen to leave her.
+    if (body.mode === 'surface' || !cockpit.flies) this.lag -= dx * up.x + dy * up.y + dz * up.z;
+    const hopping = body.mode === 'air' && !cockpit.flies;
+    const most = (hopping ? 1.6 : 0.35) * L;
+    this.lag = clamp(this.lag * Math.exp(-dt / (hopping ? 0.4 : 0.08)), -most, most);
   }
 
   /**

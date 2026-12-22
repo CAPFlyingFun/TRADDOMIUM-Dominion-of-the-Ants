@@ -75,7 +75,7 @@ export class GroundDetail implements SolidSource {
     this.mesh = new GroundMesh(MESH_SIZES[options.quality], this.paint, heightAt, options.baseHeight);
     const detail = detailFor(options.quality);
     this.plants = new PlantSolids({
-      seed: WORLD_SEED, habitatAt: options.habitatAt, baseHeight: options.baseHeight, shapes: plantShapes(), detail, radius: objectRadius(detail),
+      seed: WORLD_SEED, habitatAt: options.habitatAt, baseHeight: options.baseHeight, groundAt: heightAt, shapes: plantShapes(), detail, radius: objectRadius(detail),
     });
     this.store = new ThingStore(new ThingMaker(this.shape, heightAt, (wx, wz) => this.plants.under(wx, wz)));
     this.solids = new SolidIndex(this.store, this.plants);

@@ -7,6 +7,7 @@ import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import { setOrigin, toLocal, toWorld } from '../../src/engine/world/origin';
 import { GroundDetail } from '../../src/game/ground/GroundDetail';
 import { GroundLook } from '../../src/game/ground/look';
+import { GroundShape } from '../../src/game/ground/shape';
 import { plantShapes } from '../../src/game/ground/plantShapes';
 import { PlantSolids } from '../../src/game/ground/plantSolids';
 import { CombinedSurface, newHit, solidDistance, type SlabSolid, type Solid } from '../../src/game/ground/surface';
@@ -14,12 +15,20 @@ import { v3 } from '../../src/game/vec';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
 
 let island: TestIsland;
-beforeAll(() => { island = testIsland(); }, 60_000);
+/** The ground she walks on: the survey and its bumps. */
+let groundAt: (wx: number, wz: number) => number;
+beforeAll(() => {
+  island = testIsland();
+  const shape = new GroundShape(island.habitatAt);
+  groundAt = (wx, wz) => island.baseHeight(world(wx, wz)) + shape.rise(wx, wz);
+}, 60_000);
 
 const drawnBy = (quality: 'low' | 'medium' | 'high', p: WorldPoint): WorldObjects => {
   const detail = detailFor(quality);
   const o = new WorldObjects({ field: island.field, habitatAt: island.habitatAt, seed: WORLD_SEED, detail, radius: objectRadius(detail) });
   o.prime(p, island.baseHeight(p) + 3);
+  // As the game does it: the plants are there before the bumps are known.
+  o.layOn(groundAt);
   // A frame, so the group is stood where its instances are measured from.
   o.update(p, island.baseHeight(p) + 3);
   return o;
@@ -27,7 +36,7 @@ const drawnBy = (quality: 'low' | 'medium' | 'high', p: WorldPoint): WorldObject
 const plantsFor = (quality: 'low' | 'medium' | 'high'): PlantSolids => {
   const detail = detailFor(quality);
   return new PlantSolids({
-    seed: WORLD_SEED, habitatAt: island.habitatAt, baseHeight: island.baseHeight, shapes: plantShapes(), detail, radius: objectRadius(detail),
+    seed: WORLD_SEED, habitatAt: island.habitatAt, baseHeight: island.baseHeight, groundAt, shapes: plantShapes(), detail, radius: objectRadius(detail),
   });
 };
 const detailAt = (p: WorldPoint): GroundDetail => {
@@ -56,6 +65,36 @@ describe('a three-cornered plate', () => {
     expect(solidDistance(plate, 0.2, 0.05, 0.2, out)).toBeCloseTo(-0.05);
     expect(out.y).toBeCloseTo(1);
   });
+});
+
+describe('standing on the ground', () => {
+  it('leaves no plant, leaf, twig or stone floating, from an ant’s eye', () => {
+    const seen = new Map<string, number>();
+    const m = new THREE.Matrix4(), q = new THREE.Vector3();
+    for (const p of Object.values(PLACES)) {
+      setOrigin(p);
+      const o = drawnBy('medium', p), stood = o.group.position, at = toLocal(p);
+      for (const mesh of o.group.children as THREE.InstancedMesh[]) {
+        const pos = mesh.geometry.getAttribute('position');
+        for (let i = 0; i < mesh.count; i += 1) {
+          mesh.getMatrixAt(i, m);
+          if (Math.hypot(m.elements[12] - at.lx + stood.x, m.elements[14] - at.lz + stood.z) > 700) continue;
+          let gap = Infinity;
+          for (let k = 0; k < pos.count; k += 1) {
+            q.fromBufferAttribute(pos, k).applyMatrix4(m);
+            const w = toWorld(local(q.x + stood.x, q.z + stood.z));
+            gap = Math.min(gap, q.y - groundAt(w.wx, w.wz));
+          }
+          expect(gap, `${mesh.name} at ${m.elements[12]}, ${m.elements[14]}`).toBeLessThan(0.02);
+          // Lying on it, not lost in it.
+          if (mesh.name === 'leaf' || mesh.name === 'twig') expect(gap, mesh.name).toBeGreaterThan(-3);
+          seen.set(mesh.name, (seen.get(mesh.name) ?? 0) + 1);
+        }
+      }
+      o.dispose();
+    }
+    for (const family of ['fern', 'broadleaf', 'leaf', 'twig', 'grass', 'stone']) expect(seen.get(family) ?? 0, family).toBeGreaterThan(5);
+  }, 60_000);
 });
 
 describe("climbing the engine's plants and stones", () => {

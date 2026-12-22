@@ -21,6 +21,7 @@ import { GROWS_LIKE_GRASS, plantTransformOf, type PlantVector } from '../../engi
 import { populateCell, GRASS_BROAD, GRASS_SEED_HEAD, TREE_PALM, TREE_SCRUB, type FamilyBatch } from '../../engine/world/objects/populate';
 import { plateOf, SolidList } from './solidBox';
 import type { Solid, SurfaceKind } from './surface';
+import { seatOf } from '../../engine/world/objects/seat';
 
 export interface PlantShape {
   /** Nine numbers a triangle, in the shape's own units. */
@@ -38,6 +39,8 @@ export interface PlantSolidsOptions {
   readonly habitatAt: (at: WorldPoint) => Habitat;
   /** The survey's height: plants are rooted in it, not in the bumps. */
   readonly baseHeight: (at: WorldPoint) => number;
+  /** The ground with its bumps, for what lies on it. */
+  readonly groundAt?: (wx: number, wz: number) => number;
   readonly shapes: PlantShapes;
   /** The quality's name and how far objects reach at it: they decide which ones are drawn. */
   readonly detail: string;
@@ -331,7 +334,8 @@ export class PlantSolids {
     );
     const shapes = this.options.shapes[family];
     const shape = shapes[whichShape(family, variant, shapes.length)];
-    const ox = p.wx + t.origin.x, oy = p.foot + t.origin.y, oz = p.wz + t.origin.z;
+    const seat = this.options.groundAt === undefined ? 0 : seatOf(family, t, p.wx, p.wz, p.foot, this.options.groundAt);
+    const ox = p.wx + t.origin.x, oy = p.foot + t.origin.y + seat, oz = p.wz + t.origin.z;
     const xx = t.x.x * t.scaleX, xy = t.x.y * t.scaleX, xz = t.x.z * t.scaleX;
     const yx = t.y.x * t.scaleY, yy = t.y.y * t.scaleY, yz = t.y.z * t.scaleY;
     const zx = t.z.x * t.scaleZ, zy = t.z.y * t.scaleZ, zz = t.z.z * t.scaleZ;
