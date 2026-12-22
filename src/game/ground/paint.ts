@@ -11,7 +11,8 @@
 import * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
-import { LESS_SKY, nearSunLoop } from './NearShadow';
+import { Contact, CONTACT_WIDTH } from './Contact';
+import { SKY_SHARE, nearSunLoop } from './NearShadow';
 import { HABITAT_SIDE, HABITAT_STEP, LAYINGS, RISE, type GroundShape, type Laying } from './shape';
 import { LAYER, LAYER_COUNT, TILE_SIDE, tiles } from './tiles';
 
@@ -33,9 +34,10 @@ export class GroundPaint {
   private readonly lay = ORDER.map(() => new THREE.Vector4());
   private readonly centre = new THREE.Vector2();
   private readonly habitatAt = new THREE.Vector2();
-  private readonly sun = new THREE.Vector3(0.4, 0.8, 0.4);
   private readonly habitat: THREE.DataArrayTexture;
   private readonly pictures: THREE.DataArrayTexture;
+  readonly contact = new Contact();
+  private readonly contactAt = new THREE.Vector2();
   private uploaded = -1;
   private sinceUpload = 0;
 
@@ -55,9 +57,16 @@ export class GroundPaint {
     this.uniforms.uLay = { value: this.lay };
     this.uniforms.uCentre = { value: this.centre };
     this.uniforms.uHabitatAt = { value: this.habitatAt };
-    this.uniforms.uSun = { value: this.sun };
     /** The fine ground is drawn inside this circle and the big sheet outside it, cm. 0: the big sheet everywhere. */
     this.uniforms.uCut = { value: 0 };
+    this.uniforms.uContact = { value: this.contact.texture };
+    this.uniforms.uContactAt = { value: this.contactAt };
+    /** How much she herself darkens the ground: 1 standing on it, 0 well above it. */
+    this.uniforms.uStanding = { value: 1 };
+  }
+
+  set standing(share: number) {
+    this.uniforms.uStanding.value = share;
   }
 
   set cut(radius: number) {
@@ -74,6 +83,7 @@ export class GroundPaint {
       const u = at.wx * c + at.wz * s, v = at.wz * c - at.wx * s;
       this.lay[i].set(c, s, u - Math.floor(u), v - Math.floor(v));
     });
+    this.contact.offset(at.wx, at.wz, this.contactAt);
     const across = HABITAT_SIDE * HABITAT_STEP;
     this.habitatAt.set((at.wx / across) - Math.floor(at.wx / across) + 0.5 / HABITAT_SIDE, (at.wz / across) - Math.floor(at.wz / across) + 0.5 / HABITAT_SIDE);
     this.sinceUpload += 1;
@@ -82,11 +92,6 @@ export class GroundPaint {
       this.sinceUpload = 0;
       this.habitat.needsUpdate = true;
     }
-  }
-
-  /** Unit vector toward the sun. */
-  sunFrom(x: number, y: number, z: number): void {
-    this.sun.set(x, y, z).normalize();
   }
 
   /** Paint a Lambert material's fragments as ground. `inside`: this is the fine ground, not the big sheet. */
@@ -98,6 +103,14 @@ export class GroundPaint {
         float groundOut = dot(vGroundXZ, vGroundXZ);
         ${inside ? 'if (groundOut > uCut * uCut) discard;' : 'float cutIn = max(uCut - 1.5, 0.0);\n        if (groundOut < cutIn * cutIn) discard;'}
         GroundLook ground = paintGround(vGroundXZ, length(vViewPosition), ${inside ? 'vec3(0.2)' : 'diffuseColor.rgb'});
+        ${inside ? `{
+          vec2 mark = vGroundXZ / ${f(CONTACT_WIDTH)} + uContactAt;
+          vec2 rim = abs(mark - 0.5) * 2.0;
+          float under = texture(uContact, mark).r * (1.0 - smoothstep(0.8, 1.0, max(rim.x, rim.y)));
+          under = max(under, uStanding * 0.7 * exp(-dot(vGroundXZ, vGroundXZ) * 28.0));
+          ground.colour *= 1.0 - 0.78 * under;
+          ground.sun = 1.0 - 0.35 * under;
+        }` : ''}
         diffuseColor.rgb = ground.colour;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
@@ -106,12 +119,13 @@ export class GroundPaint {
           normal = normalize((viewMatrix * vec4(-tilt.x, 1.0, -tilt.y, 0.0)).xyz);
         }`)
       .replace('#include <lights_fragment_begin>', nearSunLoop('ground.sun'))
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LESS_SKY}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
   }
 
   dispose(): void {
     this.pictures.dispose();
     this.habitat.dispose();
+    this.contact.dispose();
   }
 }
 
@@ -121,8 +135,10 @@ uniform sampler2DArray uTiles;
 uniform sampler2DArray uHabitat;
 uniform vec4 uLay[${ORDER.length}];
 uniform vec2 uHabitatAt;
-uniform vec3 uSun;
 uniform float uCut;
+uniform sampler2D uContact;
+uniform vec2 uContactAt;
+uniform float uStanding;
 varying vec2 vGroundXZ;
 
 struct GroundLook { vec3 colour; vec2 slope; float sun; };
@@ -191,8 +207,18 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
       lay(mid, part * litter, at, ${LAYER.midLitter}, ${f(RISE.litter.mid)}, p, dx, dy);
     }
     slope += mid.slope;
+    // From standing height the small pictures repeat many times across the view. They give way
+    // to one of them laid four times as wide, which has room to vary.
+    float calm = 1.0 - 0.85 * smoothstep(80.0, 260.0, away) * (1.0 - 0.7 * sand);
+    if (calm < 0.99) {
+      Picture c = picture(uLay[2], rock > 0.5 ? ${LAYER.midRock} : litter > 0.5 ? ${LAYER.midLitter} : ${LAYER.midSoil}, p, dx, dy);
+      slope = slope * calm + c.slope * 0.75 * (1.0 - calm);
+      hollow = mix(0.35 + 0.4 * c.h, hollow, calm);
+      mid.h = mix(0.15 + 0.55 * c.h, mid.h, calm);
+      mid.id = mix(c.id, mid.id, calm);
+    }
   } else {
-    mid.h = 0.5;
+    mid.h = 0.45;
     mid.id = 0.5;
   }
   slope *= strong;
@@ -224,7 +250,7 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
   float grain = clamp(0.62 * fine.id + 0.38 * mid.id + 0.35 * (fine.h - 0.5) + 0.3 * (mid.h - 0.5), 0.0, 1.0);
   // The odd pale or dark grain sits at the ends of the scale, so its edge never shows as a ring.
   float pale = smoothstep(0.86, 1.05, fine.id), dark = 1.0 - smoothstep(0.0, 0.14, fine.id);
-  vec3 earth = mix(mix(${colour(0x3a281b)}, ${colour(0x8a6a49)}, grain), mix(${colour(0x4c2314)}, ${colour(0xa8603a)}, grain), clamp(tone.r + (wide.r - 0.5) * 0.5, 0.0, 1.0));
+  vec3 earth = mix(mix(${colour(0x493524)}, ${colour(0x8f6f4d)}, grain), mix(${colour(0x4c2314)}, ${colour(0xa8603a)}, grain), clamp(tone.r + (wide.r - 0.5) * 0.5, 0.0, 1.0));
   earth = mix(earth, ${colour(0xc4b08c)}, pale * 0.4);
   // Sand is one colour made of many: it varies grain by grain and hardly at all from place to place.
   float speck = clamp(fine.id + 0.1 * (mid.id - 0.5), 0.0, 1.0);
@@ -233,8 +259,8 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
   beach = mix(beach, ${colour(0xf6efe2)}, pale * 0.6);
   vec3 stone = mix(${colour(0x3b3835)}, ${colour(0x8d857a)}, grain);
   stone = mix(stone, ${colour(0x7a4a30)}, 0.55 * clamp(tone.r * 1.2 - 0.2 + (noise.g - 0.5), 0.0, 1.0));
-  stone = mix(stone, ${colour(0x9aa287)}, 0.5 * smoothstep(0.72, 0.85, noise.r) * smoothstep(0.35, 0.7, mid.id));
-  vec3 floor_ = mix(${colour(0x35241a)}, ${colour(0x8f6a43)}, clamp(0.72 * fine.id + 0.28 * mid.id + 0.35 * (fine.h - 0.5), 0.0, 1.0));
+  stone = mix(stone, ${colour(0x9aa287)}, 0.34 * smoothstep(0.72, 0.85, noise.r) * smoothstep(0.35, 0.7, mid.id));
+  vec3 floor_ = mix(${colour(0x463325)}, ${colour(0x967048)}, clamp(0.72 * fine.id + 0.28 * mid.id + 0.35 * (fine.h - 0.5), 0.0, 1.0));
   floor_ = mix(floor_, ${colour(0xb99c6b)}, smoothstep(0.8, 1.0, mid.id) * 0.3);
   vec3 c = earth * soil + beach * sand + stone * rock + floor_ * litter;
 
@@ -243,9 +269,9 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
   c = mix(c, mix(${colour(0x2c3513)}, ${colour(0x66742f)}, grain), green * 0.65);
   // Slow changes of tone, so no stretch of ground is one colour.
   c *= (0.78 + 0.44 * noise.b) * (0.86 + 0.28 * wide.b);
-  c *= mix(1.0, 0.62, tone.g * (0.4 + 0.6 * noise.a) * (1.0 - rock));
+  c *= mix(1.0, 0.74, tone.g * (0.4 + 0.6 * noise.a) * (1.0 - rock));
   // Hollows between grains, crumbs and lumps see less of the sky.
-  float open = mix(0.42, 1.0, smoothstep(0.05, 0.6, fine.h)) * mix(mix(0.5, 1.0, smoothstep(0.02, 0.5, mid.h)), 0.94, sand * 0.85) * mix(mix(0.8, 1.05, hollow), 1.0, sand * 0.6);
+  float open = mix(0.5, 1.0, smoothstep(0.05, 0.6, fine.h)) * mix(mix(0.5, 1.0, smoothstep(0.02, 0.5, mid.h)), 0.94, sand * 0.85) * mix(mix(0.8, 1.05, hollow), 1.0, sand * 0.6);
   c *= open * nook;
 
   // From farther off, what grows here colours the ground more than the dirt does.

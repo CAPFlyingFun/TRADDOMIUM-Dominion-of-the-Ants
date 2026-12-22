@@ -1156,14 +1156,19 @@ const WHITE: RGB = [1, 1, 1];
 const STEM_GREEN: RGB = [0.35, 0.5, 0.25];
 const STEM_BROWN: RGB = [0.35, 0.25, 0.15];
 
+/** Corners of something that isn't a leaf: past any edge, so nothing draws a rib there. */
+const NOT_LEAF: readonly (readonly [number, number])[] = [[2, 0], [2, 0], [2, 0]];
+
 /** A flat-shaded triangle soup: positions, per-face normals, a colour per face. */
 class Soup {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly colours: number[] = [];
+  /** Where on a leaf each corner is, for a material that draws veins: across (−1..1 from the rib) and along (0..1). */
+  private readonly leaf: number[] = [];
   private count = 0;
 
-  tri(a: P3, b: P3, c: P3, colour: RGB): void {
+  tri(a: P3, b: P3, c: P3, colour: RGB, onLeaf: readonly (readonly [number, number])[] = NOT_LEAF): void {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -1174,22 +1179,28 @@ class Soup {
       this.normals.push(nx, ny, nz);
       this.colours.push(colour[0], colour[1], colour[2]);
     }
+    for (const [across, along] of onLeaf) this.leaf.push(across, along);
     this.count += 1;
   }
 
-  quad(a: P3, b: P3, c: P3, d: P3, colour: RGB): void {
-    this.tri(a, b, c, colour);
-    this.tri(a, c, d, colour);
+  quad(a: P3, b: P3, c: P3, d: P3, colour: RGB, onLeaf?: readonly (readonly [number, number])[]): void {
+    this.tri(a, b, c, colour, onLeaf === undefined ? undefined : [onLeaf[0], onLeaf[1], onLeaf[2]]);
+    this.tri(a, c, d, colour, onLeaf === undefined ? undefined : [onLeaf[0], onLeaf[2], onLeaf[3]]);
   }
 
   /** A fan about a centre through a closed ring of points. */
   fan(centre: P3, ring: readonly P3[], colour: RGB): void {
-    for (let i = 0; i < ring.length; i += 1) this.tri(centre, ring[i], ring[(i + 1) % ring.length], colour);
+    const at = (i: number): readonly [number, number] => {
+      const a = (i / ring.length) * Math.PI * 2;
+      return [Math.cos(a), 0.5 + 0.5 * Math.sin(a)];
+    };
+    for (let i = 0; i < ring.length; i += 1) this.tri(centre, ring[i], ring[(i + 1) % ring.length], colour, [[0, 0.5], at(i), at(i + 1)]);
   }
 
   /** A strip between two runs of points of equal length: a frond, a leaf, a tube's side. */
   strip(left: readonly P3[], right: readonly P3[], colour: RGB): void {
-    for (let i = 0; i + 1 < left.length; i += 1) this.quad(left[i], right[i], right[i + 1], left[i + 1], colour);
+    const n = left.length - 1;
+    for (let i = 0; i < n; i += 1) this.quad(left[i], right[i], right[i + 1], left[i + 1], colour, [[-1, i / n], [1, i / n], [1, (i + 1) / n], [-1, (i + 1) / n]]);
   }
 
   get triangles(): number {
@@ -1201,6 +1212,7 @@ class Soup {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colours, 3));
+    geometry.setAttribute('aLeaf', new THREE.Float32BufferAttribute(this.leaf, 2));
     geometry.computeBoundingSphere();
     return geometry;
   }
@@ -1388,12 +1400,13 @@ export function leafGeometry(): THREE.BufferGeometry {
   const right: P3[] = [[0.35, 0.2, 0], [0.5, 0.45, 0], [0.32, 0.78, 0]];
   const left: P3[] = [[-0.35, 0.2, 0], [-0.5, 0.45, 0], [-0.32, 0.78, 0]];
   const rib: P3[] = [[0, 0.25, 0.15], [0, 0.6, 0.15]];
+  const leaf = (...corners: readonly P3[]): void => soup.tri(corners[0], corners[1], corners[2], WHITE, corners.map((p) => [p[0] * 2, p[1]] as const));
   for (const side of [right, left]) {
-    soup.tri(base, side[0], rib[0], WHITE);
-    soup.tri(side[0], side[1], rib[0], WHITE);
-    soup.tri(side[1], rib[1], rib[0], WHITE);
-    soup.tri(side[1], side[2], rib[1], WHITE);
-    soup.tri(side[2], tip, rib[1], WHITE);
+    leaf(base, side[0], rib[0]);
+    leaf(side[0], side[1], rib[0]);
+    leaf(side[1], rib[1], rib[0]);
+    leaf(side[1], side[2], rib[1]);
+    leaf(side[2], tip, rib[1]);
   }
   return soup.build();
 }

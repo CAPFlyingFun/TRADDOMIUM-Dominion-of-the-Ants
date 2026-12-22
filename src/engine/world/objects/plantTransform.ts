@@ -40,7 +40,8 @@ const WORLD_UP: PlantVector = Object.freeze({ x: 0, y: 1, z: 0 });
 
 /** The instance constants are the unit geometries' dimensions. */
 export const BLADE_WIDTH_OF_HEIGHT = 0.3256 / 4.9716;
-export const BLADE_MAX_WIDTH = 1 / 100;
+/** cm. No blade of grass is drawn wider than this. */
+export const BLADE_MAX_WIDTH = 1;
 export const TREE_BAKED_GIRTH = 0.045;
 export const LEAF_LIFT = 0.3;
 export const SHRUB_BURIAL = 0.04;

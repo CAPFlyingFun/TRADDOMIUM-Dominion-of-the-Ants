@@ -1,0 +1,113 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { world, type WorldPoint } from '../../src/engine/world/coords';
+import { FINEST_QUAD } from '../../src/engine/terrain/TerrainView';
+import { setOrigin } from '../../src/engine/world/origin';
+import { GroundMesh, MESH_SIZES } from '../../src/game/ground/GroundMesh';
+import { GroundPaint } from '../../src/game/ground/paint';
+import { GroundShape } from '../../src/game/ground/shape';
+import { PLACES, testIsland, type TestIsland } from './groundIsland';
+
+let island: TestIsland;
+beforeAll(() => { island = testIsland(); }, 60_000);
+
+function build(quality: 'low' | 'medium' | 'high'): { mesh: GroundMesh; heightAt: (wx: number, wz: number) => number } {
+  const shape = new GroundShape(island.habitatAt);
+  const heightAt = (wx: number, wz: number): number => island.baseHeight(world(wx, wz)) + shape.rise(wx, wz);
+  return { mesh: new GroundMesh(MESH_SIZES[quality], new GroundPaint(shape, quality), heightAt, island.baseHeight), heightAt };
+}
+
+/** Walk at 18 cm/s for a while, turning. */
+function walk(mesh: GroundMesh, from: WorldPoint, frames: number): WorldPoint {
+  let at = from;
+  for (let i = 0; i < frames; i += 1) {
+    const turn = Math.sin(i / 90) * 2.5;
+    at = world(at.wx + Math.sin(turn) * 0.3, at.wz + Math.cos(turn) * 0.3);
+    mesh.update(at, 0, 18);
+  }
+  return at;
+}
+
+describe('the fine ground', () => {
+  it('is drawn where feet are put, to a fiftieth of a centimetre, after any amount of walking', () => {
+    for (const quality of ['medium', 'low'] as const) {
+      for (const [name, p] of Object.entries(PLACES)) {
+        setOrigin(p);
+        const { mesh, heightAt } = build(quality);
+        const at = walk(mesh, p, 700);
+        let worst = 0, sum = 0, n = 0;
+        for (let i = 0; i < 1500; i += 1) {
+          const r = 1.6 * Math.sqrt((i + 0.5) / 1500), a = i * 2.399963;
+          const wx = at.wx + Math.cos(a) * r, wz = at.wz + Math.sin(a) * r;
+          const off = Math.abs(mesh.drawnAt(wx, wz, at) - heightAt(wx, wz));
+          worst = Math.max(worst, off);
+          sum += off;
+          n += 1;
+        }
+        expect(worst, `${quality} ${name}`).toBeLessThan(0.021);
+        expect(sum / n, `${quality} ${name}`).toBeLessThan(0.003);
+      }
+    }
+  });
+
+  it('is the same ground whether she walked there or just arrived', () => {
+    setOrigin(PLACES.start);
+    const walked = build('medium'), fresh = build('medium');
+    const at = walk(walked.mesh, PLACES.start, 900);
+    fresh.mesh.update(at, 0, 18);
+    for (let i = 0; i < 3000; i += 1) {
+      const r = 180 * ((i + 0.5) / 3000), a = i * 2.399963;
+      const wx = at.wx + Math.cos(a) * r, wz = at.wz + Math.sin(a) * r;
+      expect(walked.mesh.drawnAt(wx, wz, at)).toBeCloseTo(fresh.mesh.drawnAt(wx, wz, at), 4);
+    }
+  });
+
+  it('has no step anywhere from her feet to where the big sheet takes over', () => {
+    setOrigin(PLACES.start);
+    const { mesh } = build('medium');
+    const at = walk(mesh, PLACES.start, 300);
+    for (let k = 0; k < 24; k += 1) {
+      const a = (k / 24) * Math.PI * 2;
+      let was = mesh.drawnAt(at.wx, at.wz, at);
+      for (let r = 0.02; r < mesh.radius; r += 0.02) {
+        const now = mesh.drawnAt(at.wx + Math.cos(a) * r, at.wz + Math.sin(a) * r, at);
+        // Two hundredths along, the ground can't rise more than its steepest slope allows.
+        expect(Math.abs(now - was)).toBeLessThan(0.05);
+        was = now;
+      }
+    }
+  });
+
+  it('lands exactly on the big sheet at its rim', () => {
+    const p = PLACES.forest;
+    setOrigin(p);
+    const { mesh } = build('medium');
+    mesh.update(p, 0, 0);
+    const q = FINEST_QUAD;
+    for (let k = 0; k < 40; k += 1) {
+      const a = (k / 40) * Math.PI * 2;
+      const wx = p.wx + Math.cos(a) * mesh.radius * 0.999, wz = p.wz + Math.sin(a) * mesh.radius * 0.999;
+      // The sheet: two flat triangles between survey readings q apart, split from (1, 0) to (0, 1).
+      const ix = Math.floor(wx / q), iz = Math.floor(wz / q), u = wx / q - ix, v = wz / q - iz;
+      const h = (x: number, z: number): number => island.baseHeight(world((ix + x) * q, (iz + z) * q));
+      const sheet = u + v <= 1 ? h(0, 0) + (h(1, 0) - h(0, 0)) * u + (h(0, 1) - h(0, 0)) * v : h(1, 1) + (h(0, 1) - h(1, 1)) * (1 - u) + (h(1, 0) - h(1, 1)) * (1 - v);
+      expect(Math.abs(mesh.drawnAt(wx, wz, p) - sheet)).toBeLessThan(0.03);
+    }
+  });
+
+  it('costs little to walk and rests its finest squares in the air', () => {
+    setOrigin(PLACES.start);
+    const { mesh } = build('medium');
+    mesh.update(PLACES.start, 0, 0);
+    const standing = mesh.triangles;
+    let at = PLACES.start, asked = 0;
+    for (let i = 0; i < 300; i += 1) {
+      at = world(at.wx + 0.24, at.wz + 0.18);
+      mesh.update(at, 0, 18);
+      asked += mesh.asked;
+    }
+    expect(asked / 300).toBeLessThan(900);
+    expect(standing).toBeLessThan(50_000);
+    mesh.update(at, 250, 70);
+    expect(mesh.triangles).toBeLessThan(standing * 0.4);
+  });
+});

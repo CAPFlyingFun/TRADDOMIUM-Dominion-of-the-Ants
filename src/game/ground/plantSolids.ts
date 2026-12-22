@@ -18,7 +18,7 @@ import { objectBudgetFor } from '../../engine/world/objects/budget';
 import { CELL_SPAN, cellCentre, cellKey, type ObjectCellId } from '../../engine/world/objects/cells';
 import { FAMILY_SPECS, familyReach, keepFraction, OBJECT_FAMILIES, type ObjectFamily } from '../../engine/world/objects/families';
 import { GROWS_LIKE_GRASS, plantTransformOf, type PlantVector } from '../../engine/world/objects/plantTransform';
-import { populateCell, GRASS_BROAD, GRASS_SEED_HEAD, TREE_PALM, TREE_SCRUB, type CellPopulation, type FamilyBatch } from '../../engine/world/objects/populate';
+import { populateCell, GRASS_BROAD, GRASS_SEED_HEAD, TREE_PALM, TREE_SCRUB, type FamilyBatch } from '../../engine/world/objects/populate';
 import { plateOf, SolidList } from './solidBox';
 import type { Solid, SurfaceKind } from './surface';
 
@@ -42,8 +42,6 @@ export interface PlantSolidsOptions {
   /** The quality's name and how far objects reach at it: they decide which ones are drawn. */
   readonly detail: string;
   readonly radius: number;
-  /** A square already worked out by the renderer, if it has it. Saves doing it twice. */
-  readonly populationOf?: (id: ObjectCellId) => CellPopulation | null;
 }
 
 /** Leaves and fronds are this thick, cm. */
@@ -196,8 +194,7 @@ export class PlantSolids {
     const key = `${cx},${cz}`;
     let m = this.majors.get(key);
     if (m === undefined) {
-      const known = this.options.populationOf?.({ cx, cz });
-      const p = known ?? populateCell({ cx, cz }, { seed: this.options.seed, habitatAt: this.options.habitatAt, families: ['tree', 'shrub'] });
+      const p = populateCell({ cx, cz }, { seed: this.options.seed, habitatAt: this.options.habitatAt, families: ['tree', 'shrub'] });
       const out: number[] = [];
       for (const family of ['tree', 'shrub'] as const) {
         const b = p.batches[family];
@@ -222,8 +219,7 @@ export class PlantSolids {
   }
 
   private index(c: CellIndex, group: readonly ObjectFamily[]): void {
-    const known = this.options.populationOf?.(c.id);
-    const population = known ?? populateCell(c.id, { seed: this.options.seed, habitatAt: this.options.habitatAt, families: group });
+    const population = populateCell(c.id, { seed: this.options.seed, habitatAt: this.options.habitatAt, families: group });
     for (const family of group) c.families[family] = this.sorted(c, family, population.batches[family]);
   }
 
@@ -379,6 +375,17 @@ export class PlantSolids {
       if (plate !== null) list.add(plate);
     }
     return list;
+  }
+
+  /** Where every plant of a family that can be climbed stands, within `reach` of a point. For tests. */
+  standing(at: WorldPoint, reach: number, family: ObjectFamily): WorldPoint[] {
+    const out = new Map<Plant, WorldPoint>();
+    for (let tz = Math.floor((at.wz - reach) / TILE); tz <= Math.floor((at.wz + reach) / TILE); tz += 1) {
+      for (let tx = Math.floor((at.wx - reach) / TILE); tx <= Math.floor((at.wx + reach) / TILE); tx += 1) {
+        for (const p of this.tile(tx, tz)) if (p.family === family && Math.hypot(p.wx - at.wx, p.wz - at.wz) < reach) out.set(p, world(p.wx, p.wz));
+      }
+    }
+    return [...out.values()];
   }
 
   /** Let go of what is far from here. */
