@@ -24,6 +24,7 @@ import { shareOfPush } from '../controls/thumbs';
 import { Hud } from '../controls/Hud';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
+import { Pictures } from '../ground/Pictures';
 import { CombinedSurface } from '../ground/surface';
 import { MineBox } from '../mine';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
@@ -48,6 +49,8 @@ export interface WorldOptions {
 }
 
 const SKYWARD = v3(0, 1, 0);
+/** Milliseconds the loading screen waits for the pictures once everything else is there. */
+const PICTURES_WAIT = 4000;
 
 interface Other {
   readonly view: AntView;
@@ -66,9 +69,10 @@ export class World {
   private readonly detail: GroundDetail;
   private readonly surface: CombinedSurface;
   private readonly offCorrection: () => void;
+  private readonly offMine: () => void;
   private readonly blur: SpeedBlur;
   /** What this player set for herself. */
-  private readonly mine = new MineBox();
+  private readonly mine: MineBox;
   private readonly layout = new LayoutBox();
   private readonly pacing = new Pacing();
   /** Where a locked ant is headed, whether she was locked last frame, and whether she has flown since she last stood on something. */
@@ -84,16 +88,29 @@ export class World {
   static async open(options: WorldOptions): Promise<World> {
     options.onProgress(0, 'Finding your colony');
     await options.link.ready;
-    const look = new GroundLook();
-    const island = await Island.load(options.link.spawn, {
-      quality: options.quality, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look,
-    });
-    options.onProgress(0.97, 'Waking your ant');
-    await prepareAnt(options.identity.kind);
-    return new World(options, island, look);
+    // The pictures come along with the island. If they never do, there is still an island.
+    const mine = new MineBox();
+    const pictures = new Pictures({ gl: options.gl, base: import.meta.env.BASE_URL });
+    const dressed = pictures.use(mine.now.textures);
+    try {
+      const look = new GroundLook();
+      const island = await Island.load(options.link.spawn, {
+        quality: options.quality, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look,
+      });
+      options.onProgress(0.97, 'Waking your ant');
+      await prepareAnt(options.identity.kind);
+      await Promise.race([dressed, new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
+      pictures.settle();
+      return new World(options, island, look, mine, pictures);
+    } catch (error) {
+      pictures.dispose();
+      throw error;
+    }
   }
 
-  private constructor(private readonly options: WorldOptions, readonly island: Island, look: GroundLook) {
+  private constructor(private readonly options: WorldOptions, readonly island: Island, look: GroundLook, mine: MineBox, readonly pictures: Pictures) {
+    this.mine = mine;
+    this.offMine = mine.onChange((s) => void pictures.use(s.textures));
     const { link, identity } = options;
     this.passes = new TwoPass(options.gl);
     this.blur = new SpeedBlur(options.gl);
@@ -103,7 +120,7 @@ export class World {
     this.farPlants = new Set(OBJECT_FAMILIES.filter((f) => familyReach(f, radius) > SPLIT - 800));
     this.scene.add(island.group);
     this.detail = new GroundDetail({
-      baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), quality: options.quality, look, sun: island.sun,
+      baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), quality: options.quality, look, pictures: pictures.uniforms, sun: island.sun,
     });
     this.scene.add(this.detail.group);
     const spot = { wx: 0, wz: 0 } as Parameters<GroundDetail['heightAt']>[0] & { wx: number; wz: number };
@@ -124,6 +141,7 @@ export class World {
       settings: link.settings,
       mine: this.mine,
       layout: this.layout,
+      pictures,
       changeSetting: (id, value) => link.requestSettings({ [id as SettingId]: value }),
       onLeave: options.onLeave,
       version: options.version,
@@ -185,6 +203,7 @@ export class World {
     // The island may have moved the drawing origin; the camera has to follow it.
     this.camera.follow(body, bodyLength(body.kind, settings), this.surface, 0);
     this.detail.update(body.at, body.height, dt);
+    this.pictures.tick(dt);
 
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
@@ -264,12 +283,14 @@ export class World {
 
   dispose(): void {
     this.offCorrection();
+    this.offMine();
     this.blur.dispose();
     this.controls.dispose();
     this.hud.dispose();
     this.me.dispose();
     for (const other of this.others.values()) other.view.dispose();
     this.detail.dispose();
+    this.pictures.dispose();
     this.island.dispose();
   }
 }

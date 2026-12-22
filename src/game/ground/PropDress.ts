@@ -9,24 +9,34 @@
  * their triangles stay as they are. Past a few metres the grain is gone and only
  * the colour is left.
  *
+ * On top of the grain goes the colour of the island's pictures (`Pictures.ts`):
+ * bark up a trunk and along a twig, a green leaf's veins on what grows, a dry
+ * one's on what has fallen. The rib and side veins stay drawn along each leaf's
+ * own shape, and the bumps stay the grain's.
+ *
  * They take the sun, the shade and the near shadows as the ground does
  * (`NearShadow.ts`), so she and what she stands on sit in the same light.
  */
 import * as THREE from 'three';
 import { castInto, nearSunLoop, SKY_SHARE } from './NearShadow';
+import { MATERIALS, type MaterialSpec } from './materials';
 import type { GroundPaint } from './paint';
+import { PICTURES_GLSL } from './Pictures';
 import { LAYER } from './tiles';
+import { unrolled } from './unrolled';
 
-type Kind = 'wood' | 'twig' | 'stone' | 'leaf' | 'blade';
+type Kind = 'wood' | 'twig' | 'stone' | 'leaf' | 'litter' | 'flower' | 'blade';
 
 const KINDS: Readonly<Record<string, Kind>> = Object.freeze({
   tree: 'wood', twig: 'twig', stone: 'stone', rock: 'stone',
-  fern: 'leaf', leaf: 'leaf', shrub: 'leaf', broadleaf: 'leaf', coastal: 'leaf', flower: 'leaf',
+  fern: 'leaf', shrub: 'leaf', broadleaf: 'leaf', coastal: 'leaf', leaf: 'litter', flower: 'flower',
   grass: 'blade', reed: 'blade',
 });
 
 /** The scene's lights are dim for these too (`paint.ts`, LIGHT_GAIN). Set to 1 if they are turned up. */
-const GAIN: Readonly<Record<Kind, number>> = Object.freeze({ wood: 3.6, twig: 2.8, stone: 2.1, leaf: 1.35, blade: 1.4 });
+const GAIN: Readonly<Record<Kind, number>> = Object.freeze({ wood: 3.6, twig: 2.8, stone: 2.1, leaf: 1.35, litter: 1.35, flower: 1.35, blade: 1.4 });
+/** The ones with a rib and veins, that the sun shines through. */
+const leafy = (kind: Kind): boolean => kind === 'leaf' || kind === 'litter' || kind === 'flower';
 
 export class PropDress {
   private readonly made = new Map<string, THREE.MeshLambertMaterial>();
@@ -44,6 +54,7 @@ export class PropDress {
       const kind = KINDS[mesh.name];
       if (kind === undefined) continue;
       mesh.material = this.material(kind, mesh.material as THREE.MeshLambertMaterial);
+      if (leafy(kind)) mesh.geometry.setAttribute('aSheet', new THREE.Float32BufferAttribute(unrolled(mesh.geometry.getAttribute('position').array as Float32Array, mesh.geometry.getAttribute('aLeaf').array as Float32Array), 3));
       // Blades are too many to draw again for their shade.
       if (mesh.name === 'twig' || mesh.name === 'stone') castInto('near', mesh);
       else if (mesh.castShadow) castInto('island', mesh);
@@ -56,36 +67,40 @@ export class PropDress {
     const known = this.made.get(key);
     if (known !== undefined) return known;
     const material = plain.clone();
-    material.customProgramCacheKey = () => `dominion:prop:1:${key}`;
+    material.customProgramCacheKey = () => `dominion:prop:2:${key}`;
     material.onBeforeCompile = (shader) => {
-      shader.uniforms.uTiles = this.paint.uniforms.uTiles;
+      for (const u of ['uTiles', 'uPhoto', 'uDryLeaf', 'uGreenLeaf', 'uBark']) shader.uniforms[u] = this.paint.uniforms[u];
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
-          ${kind === 'leaf' ? 'attribute vec2 aLeaf;\nvarying vec2 vLeaf;' : ''}
+          ${leafy(kind) ? 'attribute vec2 aLeaf;\nattribute vec3 aSheet;\nvarying vec2 vLeaf;\nvarying vec3 vSheet;' : ''}
           varying vec3 vOn;
           varying vec3 vFace;
           varying float vUpIt;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           // Where on the plant, cm, along its own axes: y runs up a trunk and along a twig.
           vOn = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+          ${leafy(kind) ? 'vSheet = vec3(aSheet.x * length(instanceMatrix[0].xyz), aSheet.y * length(instanceMatrix[1].xyz), aSheet.z);' : ''}
           vFace = normal;
           vUpIt = position.y;
           #ifdef USE_INSTANCING_COLOR
             // No two alike.
             vOn += instanceColor.rgb * vec3(61.0, 143.0, 97.0);
+            ${leafy(kind) ? 'vSheet.xy += instanceColor.rg * vec2(61.0, 143.0);' : ''}
           #endif
-          ${kind === 'leaf' ? 'vLeaf = aLeaf;' : ''}`);
+          ${leafy(kind) ? 'vLeaf = aLeaf;' : ''}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${COMMON}\n${kind === 'leaf' ? 'varying vec2 vLeaf;' : ''}`)
+        .replace('#include <common>', `#include <common>\n${COMMON}\n${leafy(kind) ? 'varying vec2 vLeaf;\nvarying vec3 vSheet;' : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float away = length(vViewPosition);
           vec3 worn = vec3(1.0);
           ${WEAR[kind]}
-          diffuseColor.rgb *= worn * ${GAIN[kind].toFixed(2)};`)
+          vec3 plain = diffuseColor.rgb;
+          diffuseColor.rgb *= worn * ${GAIN[kind].toFixed(2)};
+          ${PHOTO[kind] ?? ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           normal = pressed(normal, -vViewPosition);`)
         .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}\n${kind === 'leaf' || kind === 'blade' ? THROUGH : ''}`);
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}\n${leafy(kind) || kind === 'blade' ? THROUGH : ''}`);
     };
     this.made.set(key, material);
     return material;
@@ -106,6 +121,10 @@ const THROUGH = `
 const COMMON = /* glsl */ `
 precision highp sampler2DArray;
 uniform sampler2DArray uTiles;
+uniform sampler2D uDryLeaf;
+uniform sampler2D uGreenLeaf;
+uniform sampler2D uBark;
+${PICTURES_GLSL}
 varying vec3 vOn;
 varying vec3 vFace;
 varying float vUpIt;
@@ -158,6 +177,34 @@ const bark = (coarse: string, fine: string, test: string): string => /* glsl */ 
             worn = mix(worn, wood, near);
           }`;
 
+/** A leaf: slow blotches, one rib and its side veins, and a fine nap. `ribbed` is all of that but the nap, for the picture to go under. */
+const LEAF = /* glsl */ `
+          vec3 ribbed = vec3(1.0);
+          if (away < 320.0) {
+            float near = 1.0 - smoothstep(90.0, 320.0, away);
+            float close = 1.0 - smoothstep(12.0, 50.0, away);
+            vec3 f = abs(vFace);
+            layA = f.y >= max(f.x, f.z) ? vOn.xz : f.x >= f.z ? vOn.zy : vOn.xy;
+            vec4 slow = grain(layA, 70.0, ${LAYER.patch});
+            vec3 leaf = vec3(0.78 + 0.44 * slow.r) * mix(vec3(1.0), vec3(1.35, 1.08, 0.6), 0.55 * smoothstep(0.55, 0.85, slow.b));
+            if (abs(vLeaf.x) < 1.5) {
+              // One rib, and veins leaving it at a slant. Lines keep their width on screen as they fade out.
+              float across = abs(vLeaf.x), run = (vLeaf.y - across * 0.4) * 9.0;
+              float soft = fwidth(across), tight = fwidth(run);
+              float rib = 1.0 - smoothstep(0.025, 0.05 + soft, across);
+              float vein = (1.0 - smoothstep(0.035, 0.09 + tight, abs(fract(run) - 0.5))) * (1.0 - smoothstep(0.3, 0.9, tight));
+              leaf = mix(leaf, leaf * 1.45 + 0.08, max(rib, vein * 0.55));
+              leaf *= 1.0 - 0.18 * smoothstep(0.82, 1.0, across);
+            }
+            ribbed = leaf;
+            if (close > 0.0) {
+              vec4 c = grain(layA, 2.4, ${LAYER.fineSand});
+              pressA = slopeOf(c) * 0.22 * close;
+              leaf *= mix(1.0, 0.8 + 0.28 * c.b + 0.16 * c.a, close);
+            }
+            worn = mix(vec3(1.0), leaf, near);
+          }`;
+
 /** What each kind looks like: sets \`worn\`, the colour's multiplier, and how the light is bent. */
 const WEAR: Readonly<Record<Kind, string>> = Object.freeze({
   // A tree's leaves share its mesh and are greener than they are red; they are left plain.
@@ -183,30 +230,9 @@ const WEAR: Readonly<Record<Kind, string>> = Object.freeze({
             stone = mix(stone, vec3(1.35, 1.5, 1.2), 0.45 * smoothstep(0.66, 0.8, slow.g) * smoothstep(0.35, 0.7, a.a));
             worn = mix(vec3(1.0), stone, near);
           }`,
-  leaf: /* glsl */ `
-          if (away < 320.0) {
-            float near = 1.0 - smoothstep(90.0, 320.0, away);
-            float close = 1.0 - smoothstep(12.0, 50.0, away);
-            vec3 f = abs(vFace);
-            layA = f.y >= max(f.x, f.z) ? vOn.xz : f.x >= f.z ? vOn.zy : vOn.xy;
-            vec4 slow = grain(layA, 70.0, ${LAYER.patch});
-            vec3 leaf = vec3(0.78 + 0.44 * slow.r) * mix(vec3(1.0), vec3(1.35, 1.08, 0.6), 0.55 * smoothstep(0.55, 0.85, slow.b));
-            if (abs(vLeaf.x) < 1.5) {
-              // One rib, and veins leaving it at a slant. Lines keep their width on screen as they fade out.
-              float across = abs(vLeaf.x), run = (vLeaf.y - across * 0.4) * 9.0;
-              float soft = fwidth(across), tight = fwidth(run);
-              float rib = 1.0 - smoothstep(0.025, 0.05 + soft, across);
-              float vein = (1.0 - smoothstep(0.035, 0.09 + tight, abs(fract(run) - 0.5))) * (1.0 - smoothstep(0.3, 0.9, tight));
-              leaf = mix(leaf, leaf * 1.45 + 0.08, max(rib, vein * 0.55));
-              leaf *= 1.0 - 0.18 * smoothstep(0.82, 1.0, across);
-            }
-            if (close > 0.0) {
-              vec4 c = grain(layA, 2.4, ${LAYER.fineSand});
-              pressA = slopeOf(c) * 0.22 * close;
-              leaf *= mix(1.0, 0.8 + 0.28 * c.b + 0.16 * c.a, close);
-            }
-            worn = mix(vec3(1.0), leaf, near);
-          }`,
+  leaf: LEAF,
+  litter: LEAF,
+  flower: LEAF,
   blade: /* glsl */ `
           worn = vec3(mix(0.72, 1.18, smoothstep(0.0, 0.7, vUpIt)));
           if (away < 160.0) {
@@ -218,4 +244,77 @@ const WEAR: Readonly<Record<Kind, string>> = Object.freeze({
             worn *= mix(1.0, 0.86 + 0.24 * vein, seen) * mix(1.0, 0.82 + 0.36 * t.a, near);
             worn = mix(worn, worn * vec3(1.5, 1.15, 0.6), near * 0.4 * smoothstep(0.62, 0.85, grain(vOn.xy, 23.0, ${LAYER.patch}).r));
           }`,
+});
+
+const num = (n: number): string => n.toFixed(4);
+
+/**
+ * The picture's colour in place of the plain one: `own` of it as it is, the rest
+ * only its lights and darks on the plant's own colour. `usual` is what the grain
+ * comes to on average. Past `far` cm it is the picture's average.
+ */
+const blend = (m: MaterialSpec, gain: number, usual: string, more: string): string => /* glsl */ `
+            vec3 look = mix(plain * ${usual} * ${num(gain)} * against(pic, average), pic * ${num(m.lift)}, ${num(m.own)}) * ${more};
+            diffuseColor.rgb = mix(diffuseColor.rgb, look, uPhoto);`;
+
+const FAR = { bark: 420, leaf: 320 } as const;
+
+const BARK_CLOSE = MATERIALS.bark.close as readonly [number, number];
+
+const barkPhoto = (test: string, wide: number, [close, tiny]: readonly [number, number], gain: number): string => /* glsl */ `
+          if (uPhoto > 0.0) {
+            vec3 ox = dFdx(vOn), oy = dFdy(vOn);
+            if (${test}) {
+              vec3 average = averageOf(uBark), pic = average;
+              if (away < ${num(FAR.bark)}) {
+                float turn = smoothstep(0.36, 0.64, abs(vFace.x) / max(1e-4, abs(vFace.x) + abs(vFace.z)));
+                float slow = grain(vOn.xy + vOn.zz, 800.0, ${LAYER.patch}).b;
+                vec2 near = 1.0 - smoothstep(vec2(40.0, 8.0), vec2(130.0, 26.0), vec2(away));
+                pic = vec3(0.0);
+                // The grain of the picture runs up it, and up the trunk is y.
+                for (int side = 0; side < 2; side++) {
+                  float share = side == 0 ? turn : 1.0 - turn;
+                  if (share < 0.01) continue;
+                  vec2 at = vec2(side == 0 ? vOn.z : vOn.x + 7.3, -vOn.y), dx = vec2(side == 0 ? ox.z : ox.x, -ox.y), dy = vec2(side == 0 ? oy.z : oy.x, -oy.y);
+                  vec3 one = unrepeated(uBark, at / ${num(wide)}, dx / ${num(wide)}, dy / ${num(wide)}, slow);
+                  // Nearer, the same picture again, and once more from an ant's length away, so there is always something fine to see.
+                  if (near.x > 0.0) one *= mix(vec3(1.0), textureGrad(uBark, at / ${num(close)} + 0.37, dx / ${num(close)}, dy / ${num(close)}).rgb / average, 0.65 * near.x);
+                  if (near.y > 0.0) one *= mix(vec3(1.0), textureGrad(uBark, at / ${num(tiny)} + 0.71, dx / ${num(tiny)}, dy / ${num(tiny)}).rgb / average, 0.6 * near.y);
+                  pic += one * share;
+                }
+                pic = mix(pic, average, smoothstep(${num(FAR.bark * 0.5)}, ${num(FAR.bark)}, away));
+              }
+              ${blend(MATERIALS.bark, gain, '0.62', 'mix(vec3(1.0), worn / 0.62, 0.35)')}
+            }
+          }`;
+
+const leafPhoto = (map: string, m: MaterialSpec, own: number): string => /* glsl */ `
+          if (uPhoto > 0.0) {
+            vec3 ox = dFdx(vOn), oy = dFdy(vOn);
+            vec2 at = vSheet.xy, dx = dFdx(vSheet.xy), dy = dFdy(vSheet.xy);
+            // Not part of a leaf that could be unrolled: laid on from whichever side it faces.
+            if (vSheet.z < 0.5) {
+              vec3 f = abs(vFace);
+              if (f.y >= max(f.x, f.z)) { at = vOn.xz; dx = ox.xz; dy = oy.xz; }
+              else if (f.x >= f.z) { at = vOn.zy; dx = ox.zy; dy = oy.zy; }
+              else { at = vOn.xy; dx = ox.xy; dy = oy.xy; }
+            }
+            vec3 average = averageOf(${map}), pic = average, over = vec3(1.0);
+            if (away < ${num(FAR.leaf)}) {
+              float slow = grain(at, 800.0, ${LAYER.patch}).b;
+              pic = mix(unrepeated(${map}, at / ${num(m.repeat)}, dx / ${num(m.repeat)}, dy / ${num(m.repeat)}, slow), average, smoothstep(${num(FAR.leaf * 0.5)}, ${num(FAR.leaf)}, away));
+              over = mix(vec3(1.0), ribbed, 1.0 - smoothstep(90.0, ${num(FAR.leaf)}, away));
+            }
+            ${blend({ ...m, own }, GAIN.leaf, 'vec3(1.0)', 'over')}
+          }`;
+
+/** The pictures, over what `WEAR` did. Stones and blades of grass have none. */
+const PHOTO: Readonly<Partial<Record<Kind, string>>> = Object.freeze({
+  // A tree's leaves share its mesh and are greener than they are red.
+  wood: barkPhoto('vColor.r > vColor.g', MATERIALS.bark.repeat, BARK_CLOSE, GAIN.wood),
+  twig: barkPhoto('true', BARK_CLOSE[0], [BARK_CLOSE[1], BARK_CLOSE[1] * 0.4], GAIN.twig),
+  leaf: leafPhoto('uGreenLeaf', MATERIALS.greenLeaf, MATERIALS.greenLeaf.own),
+  litter: leafPhoto('uDryLeaf', MATERIALS.dryLeaf, MATERIALS.dryLeaf.own),
+  // Its petals keep their colour.
+  flower: leafPhoto('uGreenLeaf', MATERIALS.greenLeaf, 0),
 });

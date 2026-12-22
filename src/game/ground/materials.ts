@@ -1,0 +1,74 @@
+/**
+ * THE MANIFEST OF THE ISLAND'S PICTURES: which materials there are, how big each
+ * is laid in the world, and which size of picture is loaded.
+ *
+ * TO PUT IN NEW PICTURES (photographs, say): save them square, as WebP, under
+ * the same names in `public/tex/env/<quality>/`, and raise `VERSION`. They must
+ * tile. Nothing else has to change: their average colour is read from the
+ * pictures themselves.
+ *
+ * QUALITY IS ONLY PIXELS. How wide a picture is laid (`repeat`) is in cm and is
+ * the same at every quality, as are the shapes, the bumps, the sharpening with
+ * distance (mipmaps) and everything she walks on. 'original' is the look the
+ * game had before it had pictures, and what it falls back to when they don't come.
+ *
+ * Pure.
+ */
+import { textureBytes, textureSize, type TextureTier } from '../../engine/assets/textureQuality';
+
+export type TextureChoice = 'original' | 'ultra-low' | 'low' | 'medium' | 'high' | 'ultra';
+export type PictureQuality = Exclude<TextureChoice, 'original'>;
+
+/** Every choice, as the settings list them. The names of the last five are the folders. */
+export const TEXTURE_CHOICES: readonly { readonly id: TextureChoice; readonly label: string }[] = Object.freeze([
+  { id: 'original', label: 'Original' },
+  { id: 'ultra-low', label: 'Ultra low' },
+  { id: 'low', label: 'Low' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'high', label: 'High' },
+  { id: 'ultra', label: 'Ultra' },
+]);
+
+export const isTextureChoice = (v: unknown): v is TextureChoice => TEXTURE_CHOICES.some((c) => c.id === v);
+
+/** The engine's ladder of sizes, by our names. */
+const TIER: Readonly<Record<PictureQuality, TextureTier>> = Object.freeze({
+  'ultra-low': 'ultra-low', low: 'low', medium: 'medium', high: 'high', ultra: 'ultra-high',
+});
+
+export type MaterialName = 'soil' | 'dryLeaf' | 'greenLeaf' | 'bark';
+
+export interface MaterialSpec {
+  /** File name, without the ending. */
+  readonly file: string;
+  /** How wide one picture is laid in the world, cm. A worker is 0.45 cm long. */
+  readonly repeat: number;
+  /** The same picture laid again, narrower, cm: for looking at from a few strides away, and from an ant's length. */
+  readonly close?: readonly [number, number];
+  /** How much of the picture's own colour is seen, 0..1. The rest is the colour the plant or the place already has. */
+  readonly own: number;
+  /** How bright it is laid on: the scene's lights are dim. */
+  readonly lift: number;
+}
+
+export const MATERIALS: Readonly<Record<MaterialName, MaterialSpec>> = Object.freeze({
+  soil: { file: 'forest-soil', repeat: 4, own: 1, lift: 1.7 },
+  dryLeaf: { file: 'dry-leaf', repeat: 4, own: 0.7, lift: 0.95 },
+  greenLeaf: { file: 'green-leaf', repeat: 7, own: 0.35, lift: 2.4 },
+  bark: { file: 'tree-bark', repeat: 45, close: [9, 2.4], own: 0.6, lift: 2.8 },
+});
+
+export const MATERIAL_NAMES = Object.freeze(Object.keys(MATERIALS)) as readonly MaterialName[];
+
+/** Raise it when the files change, or phones keep the old ones for a while. */
+const VERSION = 1;
+
+export function pictureUrl(name: MaterialName, quality: PictureQuality, base = '/'): string {
+  return `${base}tex/env/${quality}/${MATERIALS[name].file}.webp?v=${VERSION}`;
+}
+
+/** Pixels along a side. */
+export const pictureSide = (quality: PictureQuality): number => textureSize(TIER[quality]);
+
+/** What all the pictures of a quality take on the graphics chip, bytes, smaller copies included. */
+export const pictureBytes = (choice: TextureChoice): number => (choice === 'original' ? 0 : textureBytes(TIER[choice]) * MATERIAL_NAMES.length);

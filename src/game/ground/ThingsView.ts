@@ -16,6 +16,8 @@ import { LIGHT_GAIN, type GroundPaint } from './paint';
 import { SCRAPS, SCRAP_THICK } from './scraps';
 import type { ThingStore } from './thingStore';
 import { AT_SEEN, BALL, BITS, CLASSES, GRAINS, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings } from './things';
+import { MATERIALS } from './materials';
+import { PICTURES_GLSL } from './Pictures';
 import { LAYER } from './tiles';
 
 export interface ThingsAmount {
@@ -240,9 +242,9 @@ export class ThingsView {
 
   private material(kind: 'ball' | 'stick' | 'scrap' | 'tuft'): THREE.MeshLambertMaterial {
     const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
-    material.customProgramCacheKey = () => `dominion:things:1:${kind}`;
+    material.customProgramCacheKey = () => `dominion:things:2:${kind}`;
     material.onBeforeCompile = (shader) => {
-      shader.uniforms.uTiles = this.paint.uniforms.uTiles;
+      for (const u of ['uTiles', 'uPhoto', 'uSoil', 'uDryLeaf', 'uBark']) shader.uniforms[u] = this.paint.uniforms[u];
       shader.uniforms.uAnt = this.ant;
       shader.uniforms.uEye = this.eye;
       shader.vertexShader = shader.vertexShader
@@ -274,6 +276,10 @@ export class ThingsView {
         .replace('#include <common>', `#include <common>
           precision highp sampler2DArray;
           uniform sampler2DArray uTiles;
+          uniform sampler2D uSoil;
+          uniform sampler2D uDryLeaf;
+          uniform sampler2D uBark;
+          ${PICTURES_GLSL}
           varying vec3 vFrom;
           varying vec2 vRoll;
           varying float vAbove;
@@ -350,6 +356,10 @@ function upload(a: THREE.BufferAttribute, used: number): void {
   a.needsUpdate = true;
 }
 
+/** How bright a middling crumb's own colour is, and how wide the bark is laid on a twig bit, cm. */
+const MIDDLING = '0.09';
+const TWIG_WIDE = '1.60';
+
 /**
  * What each shape's surface looks like close to: `what` is `LOOK` in
  * `things.ts`. Rough things read the ground's own grain pictures, laid on from
@@ -370,13 +380,27 @@ const DETAIL = {
             g += (dent.rg * 2.0 - 1.004) * (what == 1 ? 0.35 : 0.8);
             bump = face.y >= max(face.x, face.z) ? vec3(-g.x, 0.0, -g.y) : face.x >= face.z ? vec3(0.0, -g.y, -g.x) : vec3(-g.x, -g.y, 0.0);
             float speck = 0.6 * t.a + 0.4 * t.b;
+            vec3 plain = diffuseColor.rgb;
             diffuseColor.rgb *= mix(1.0, 0.45 + 1.1 * speck, what == 1 ? 0.35 : 0.85);
+            // A crumb is a lump of the soil it lies on.
+            if (uPhoto > 0.0 && what == 0) {
+              vec3 average = averageOf(uSoil);
+              float light = dot(plain, vec3(0.4, 0.4, 0.2)) / ${MIDDLING};
+              diffuseColor.rgb = mix(diffuseColor.rgb, average * ${(MATERIALS.soil.lift / 0.62).toFixed(3)} * mix(1.0, light, 0.6) * (0.45 + 1.1 * speck), uPhoto * 0.75);
+            }
           }`,
   stick: /* glsl */ `
           {
             vec4 t = texture(uTiles, vec3(vRoll.x * 0.16, vRoll.y * 0.045 + vFrom.x * 0.0, ${LAYER.fineLitter}.0));
             float line = 0.5 + 0.5 * sin(vRoll.x * (what == 6 ? 40.0 : 14.0) + t.a * 5.0);
+            vec3 plain = diffuseColor.rgb;
             diffuseColor.rgb *= what == 6 ? 0.78 + 0.3 * line : 0.5 + 0.45 * line + 0.4 * t.b;
+            // Twig bits are bark, laid small. Straws are not.
+            if (uPhoto > 0.0 && what == 5) {
+              vec2 at = vec2(vRoll.x, -vRoll.y) / ${TWIG_WIDE} + vColor.rg * 37.0;
+              vec3 average = averageOf(uBark), pic = texture(uBark, at).rgb;
+              diffuseColor.rgb = mix(diffuseColor.rgb, mix(plain * 0.95 * against(pic, average), pic * ${(MATERIALS.bark.lift / 1.8).toFixed(3)}, ${(MATERIALS.bark.own * 0.6).toFixed(3)}), uPhoto);
+            }
           }`,
   scrap: /* glsl */ `
           {
@@ -385,7 +409,16 @@ const DETAIL = {
             float side = abs(fract((l.y - abs(l.x) * 0.75) * 7.0) - 0.5) * 2.0;
             vec4 t = texture(uTiles, vec3(vFrom.xz * 0.21, ${LAYER.fineLitter}.0));
             float blotch = 0.55 + 0.65 * t.a;
-            diffuseColor.rgb *= blotch * (0.72 + 0.34 * smoothstep(0.0, 0.25, side)) + rib * 0.35;
+            float veins = 0.72 + 0.34 * smoothstep(0.0, 0.25, side);
+            vec3 plain = diffuseColor.rgb;
+            diffuseColor.rgb *= blotch * veins + rib * 0.35;
+            if (uPhoto > 0.0) {
+              // vRoll is along the scrap, whose length is 1; its real length is in how it beds.
+              vec2 at = vRoll * (vBed / 0.12) / ${MATERIALS.dryLeaf.repeat.toFixed(2)} + vColor.rg * 37.0;
+              vec3 average = averageOf(uDryLeaf), pic = texture(uDryLeaf, at).rgb;
+              vec3 look = mix(plain * against(pic, average), pic * ${(MATERIALS.dryLeaf.lift / 1.8).toFixed(3)}, ${MATERIALS.dryLeaf.own.toFixed(3)}) * (veins + rib * 0.35);
+              diffuseColor.rgb = mix(diffuseColor.rgb, look, uPhoto);
+            }
             if (!gl_FrontFacing) diffuseColor.rgb *= 0.8;
           }`,
   tuft: /* glsl */ `

@@ -777,6 +777,29 @@ describe('the menu panel', () => {
     expect(new MineBox().now).toEqual({ ...MY_DEFAULTS, pace: 'scout' });
   });
 
+  it('picks the size of the textures, one of six, shows how they are getting on, and keeps the choice', () => {
+    const mine = new MineBox();
+    let words = '512 × 512 pixels';
+    const told = new Set<() => void>();
+    const pictures = { get words() { return words; }, brief: 'textures 512 px', onChange: (cb: () => void) => { told.add(cb); return () => told.delete(cb); } };
+    const h = new Hud({ settings: new SettingsBox(), mine, pictures, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
+    ui.append(h.element);
+    open.push(h);
+    const buttons = [...ui.querySelectorAll<HTMLElement>('.panel-choices button')];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Original', 'Ultra low', 'Low', 'Medium', 'High', 'Ultra']);
+    const on = (): (string | null)[] => buttons.filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.textContent);
+    expect(on()).toEqual(['Medium']);
+    expect(part('panel-pictures').textContent).toBe('512 × 512 pixels');
+    buttons[4].click();
+    expect(on()).toEqual(['High']);
+    words = 'Loading…';
+    told.forEach((cb) => cb());
+    expect(part('panel-pictures').textContent).toBe('Loading…');
+    expect(new MineBox().now.textures).toBe('high');
+    part('panel-reset').click();
+    expect(on()).toEqual(['Medium']);
+  });
+
   it('reads what an older version kept, and makes sense of rubbish', () => {
     localStorage.setItem('dominion.mine', JSON.stringify({ mode: 'slow', precision: 30, blurFull: 20 }));
     expect(new MineBox().now).toEqual({ ...MY_DEFAULTS, blurFull: 20 });

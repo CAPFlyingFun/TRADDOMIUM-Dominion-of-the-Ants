@@ -14,12 +14,20 @@ import { toLocal } from '../../engine/world/origin';
 import { Contact, CONTACT_WIDTH } from './Contact';
 import { SKY_SHARE, nearSunLoop } from './NearShadow';
 import { HABITAT_SIDE, HABITAT_STEP, LAYINGS, RISE, type GroundShape, type Laying } from './shape';
+import { MATERIALS } from './materials';
+import { noPictures, PICTURES_GLSL, type PictureUniforms } from './Pictures';
 import { LAYER, LAYER_COUNT, TILE_SIDE, tiles } from './tiles';
 
 /** The scene's sun and sky are dim for bare ground, so its colours are lifted by this. Set to 1 if the lights are turned up. */
 export const LIGHT_GAIN = 2.9;
 
+/** The soil's picture: colour only, so nothing she walks on knows of it. */
+const SOIL_LAYING: Laying = Object.freeze({ size: MATERIALS.soil.repeat, turn: 0.4 });
+
 const ORDER = ['broadA', 'broadB', 'wind', 'midA', 'midB', 'fine', 'patch', 'far', 'tiny'] as const satisfies readonly (keyof typeof LAYINGS)[];
+
+/** cm: past this the soil's picture is only its average colour, which is what its smaller copies have come to anyway. */
+const SOIL_FAR = 900;
 
 type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
 
@@ -34,6 +42,7 @@ export class GroundPaint {
   private readonly lay = ORDER.map(() => new THREE.Vector4());
   private readonly centre = new THREE.Vector2();
   private readonly habitatAt = new THREE.Vector2();
+  private readonly soilLay = new THREE.Vector4();
   private readonly habitat: THREE.DataArrayTexture;
   private readonly pictures: THREE.DataArrayTexture;
   readonly contact = new Contact();
@@ -41,7 +50,7 @@ export class GroundPaint {
   private uploaded = -1;
   private sinceUpload = 0;
 
-  constructor(private readonly shape: GroundShape, quality: 'low' | 'medium' | 'high') {
+  constructor(private readonly shape: GroundShape, quality: 'low' | 'medium' | 'high', photos: PictureUniforms = noPictures()) {
     this.pictures = new THREE.DataArrayTexture(tiles().data, TILE_SIDE, TILE_SIDE, LAYER_COUNT);
     this.pictures.wrapS = this.pictures.wrapT = THREE.RepeatWrapping;
     this.pictures.magFilter = THREE.LinearFilter;
@@ -52,6 +61,8 @@ export class GroundPaint {
     this.habitat = new THREE.DataArrayTexture(shape.map, HABITAT_SIDE, HABITAT_SIDE, 2);
     this.habitat.wrapS = this.habitat.wrapT = THREE.RepeatWrapping;
     this.habitat.magFilter = this.habitat.minFilter = THREE.LinearFilter;
+    Object.assign(this.uniforms, photos);
+    this.uniforms.uSoilLay = { value: this.soilLay };
     this.uniforms.uTiles = { value: this.pictures };
     this.uniforms.uHabitat = { value: this.habitat };
     this.uniforms.uLay = { value: this.lay };
@@ -77,12 +88,13 @@ export class GroundPaint {
   moveTo(at: WorldPoint): void {
     const here = toLocal(at);
     this.centre.set(here.lx, here.lz);
-    ORDER.forEach((name, i) => {
-      const l: Laying = LAYINGS[name];
+    const put = (into: THREE.Vector4, l: Laying): void => {
       const c = Math.cos(l.turn) / l.size, s = Math.sin(l.turn) / l.size;
       const u = at.wx * c + at.wz * s, v = at.wz * c - at.wx * s;
-      this.lay[i].set(c, s, u - Math.floor(u), v - Math.floor(v));
-    });
+      into.set(c, s, u - Math.floor(u), v - Math.floor(v));
+    };
+    ORDER.forEach((name, i) => put(this.lay[i], LAYINGS[name]));
+    put(this.soilLay, SOIL_LAYING);
     this.contact.offset(at.wx, at.wz, this.contactAt);
     const across = HABITAT_SIDE * HABITAT_STEP;
     this.habitatAt.set((at.wx / across) - Math.floor(at.wx / across) + 0.5 / HABITAT_SIDE, (at.wz / across) - Math.floor(at.wz / across) + 0.5 / HABITAT_SIDE);
@@ -139,7 +151,10 @@ uniform float uCut;
 uniform sampler2D uContact;
 uniform vec2 uContactAt;
 uniform float uStanding;
+uniform sampler2D uSoil;
+uniform vec4 uSoilLay;
 varying vec2 vGroundXZ;
+${PICTURES_GLSL}
 
 struct GroundLook { vec3 colour; vec2 slope; float sun; };
 struct Picture { vec2 slope; float h; float id; };
@@ -262,6 +277,20 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
   stone = mix(stone, ${colour(0x9aa287)}, 0.34 * smoothstep(0.72, 0.85, noise.r) * smoothstep(0.35, 0.7, mid.id));
   vec3 floor_ = mix(${colour(0x463325)}, ${colour(0x967048)}, clamp(0.72 * fine.id + 0.28 * mid.id + 0.35 * (fine.h - 0.5), 0.0, 1.0));
   floor_ = mix(floor_, ${colour(0xb99c6b)}, smoothstep(0.8, 1.0, mid.id) * 0.3);
+
+  // The soil's own picture, in place of the two earthy colours. Red dirt and leafy dirt are the same picture, tinted.
+  float seen = uPhoto * (soil + litter);
+  if (seen > 0.004) {
+    vec3 average = averageOf(uSoil), pic = average;
+    if (away < ${f(SOIL_FAR)}) {
+      mat2 m = mat2(uSoilLay.x, -uSoilLay.y, uSoilLay.y, uSoilLay.x);
+      pic = mix(unrepeated(uSoil, m * p + uSoilLay.zw, m * dx, m * dy, noise.b), average, smoothstep(${f(SOIL_FAR * 0.6)}, ${f(SOIL_FAR)}, away));
+    }
+    pic *= ${f(MATERIALS.soil.lift)} * mix(0.72, 1.28, mid.id);
+    vec3 rusty = mix(vec3(1.0), ${colour(0xa8603a)} / ${colour(0x8f6f4d)}, 0.6 * clamp(tone.r + (wide.r - 0.5) * 0.5, 0.0, 1.0));
+    earth = mix(earth, pic * rusty, uPhoto);
+    floor_ = mix(floor_, pic * ${colour(0x967048)} / ${colour(0x8f6f4d)}, uPhoto);
+  }
   vec3 c = earth * soil + beach * sand + stone * rock + floor_ * litter;
 
   // Moss and algae creep into the damp hollows.

@@ -14,6 +14,7 @@ import type { Habitat } from '../../engine/world/habitat';
 import { WORLD_SEED } from '../../engine/world/objects/seed';
 import { GroundMesh, MESH_SIZES } from './GroundMesh';
 import type { GroundLook } from './look';
+import type { PictureUniforms } from './Pictures';
 import { NEAR_SHADOW, NearShadow } from './NearShadow';
 import { GroundPaint } from './paint';
 import { GroundShape, HABITAT_STEP } from './shape';
@@ -33,6 +34,8 @@ export interface GroundDetailOptions {
   readonly quality: 'low' | 'medium' | 'high';
   /** The big sheet's paint: tell it where to step aside. */
   readonly look: GroundLook;
+  /** The island's pictures (`Pictures.ts`). Left out, everything is painted without. */
+  readonly pictures?: PictureUniforms;
   /** The scene's sun. Left out, it is looked for beside this group. */
   readonly sun?: THREE.DirectionalLight;
 }
@@ -68,7 +71,7 @@ export class GroundDetail implements SolidSource {
   constructor(private readonly options: GroundDetailOptions) {
     this.group.name = 'ground-detail';
     this.shape = new GroundShape(options.habitatAt);
-    this.paint = new GroundPaint(this.shape, options.quality);
+    this.paint = new GroundPaint(this.shape, options.quality, options.pictures);
     this.props = new PropDress(this.paint);
     options.look.paint = this.paint;
     const heightAt = (wx: number, wz: number): number => options.baseHeight({ wx, wz } as WorldPoint) + this.shape.rise(wx, wz);

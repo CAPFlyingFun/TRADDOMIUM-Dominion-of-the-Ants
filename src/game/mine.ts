@@ -7,6 +7,7 @@
  * `dials` are the numbers with a slider; the rest are choices.
  */
 import { isPaceId, PACES, type PaceId } from './ants/paces';
+import { isTextureChoice, type TextureChoice } from './ground/materials';
 
 /** A number that can be moved: everything a slider needs to know about it. */
 export interface Dial {
@@ -32,6 +33,8 @@ export interface MySettings extends MyDials {
   readonly blur: boolean;
   /** May the stick, and the L key, lock her going? */
   readonly lock: boolean;
+  /** Which size of picture the island is dressed in, or none (`ground/materials.ts`). */
+  readonly textures: TextureChoice;
 }
 
 export type DialId = keyof MyDials;
@@ -50,7 +53,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
 ]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
-  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true,
+  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, textures: 'medium',
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -62,6 +65,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
     if (typeof v === 'number' && Number.isFinite(v)) out[d.id] = Math.min(d.max, Math.max(d.min, v));
   }
   if (isPaceId(from.pace)) out.pace = from.pace;
+  if (isTextureChoice(from.textures)) out.textures = from.textures;
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   return Object.freeze(out as unknown as MySettings);

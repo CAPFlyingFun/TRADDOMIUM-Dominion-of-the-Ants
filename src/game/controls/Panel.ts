@@ -9,12 +9,22 @@
  * number and nothing to move.
  */
 import { terminalSpeed } from '../ants/aero';
+import { TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { MY_DEFAULTS, MY_DIALS, type Dial, type MineBox, type MySettings } from '../mine';
 import { SETTING_SPECS, type SettingGroup, type SettingsBox, type SettingSpec, type WorldSettings } from '../settings';
+
+/** How the island's pictures are getting on (`ground/Pictures.ts`). */
+export interface PicturesNow {
+  readonly words: string;
+  /** For the test info. */
+  readonly brief: string;
+  onChange(cb: () => void): () => void;
+}
 
 export interface PanelOptions {
   readonly settings: SettingsBox;
   readonly mine: MineBox;
+  readonly pictures?: PicturesNow;
   readonly changeSetting: (id: string, value: number) => void;
   readonly onLeave: () => void;
   readonly onOpen: (open: boolean) => void;
@@ -118,6 +128,30 @@ class Switch {
 
   show(on: boolean): void {
     this.button.setAttribute('aria-checked', String(on));
+  }
+}
+
+/** One out of a few. */
+class Choices<T extends string> {
+  readonly element = document.createElement('div');
+
+  constructor(label: string, choices: readonly { readonly id: T; readonly label: string }[], onPick: (id: T) => void) {
+    this.element.className = 'panel-choices';
+    this.element.setAttribute('role', 'radiogroup');
+    this.element.setAttribute('aria-label', label);
+    for (const c of choices) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.choice = c.id;
+      b.setAttribute('role', 'radio');
+      b.textContent = c.label;
+      b.addEventListener('click', () => onPick(c.id));
+      this.element.append(b);
+    }
+  }
+
+  show(id: T): void {
+    for (const b of this.element.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-checked', String(b.dataset.choice === id));
   }
 }
 
@@ -273,6 +307,18 @@ export class Panel {
     into.append(arrange);
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }));
     into.append(lock.element);
+    head('Textures');
+    const { pictures } = this.options;
+    const textures = new Choices<TextureChoice>('Textures', TEXTURE_CHOICES, (id) => mine.change({ textures: id }));
+    const how = document.createElement('p');
+    how.className = 'panel-say panel-pictures';
+    how.setAttribute('role', 'status');
+    into.append(textures.element, how);
+    const say = (): void => {
+      how.textContent = pictures?.words ?? '';
+    };
+    say();
+    const offPictures = pictures?.onChange(say);
     head('Motion blur');
     const blur = new Switch('Motion blur', (on) => mine.change({ blur: on }));
     into.append(blur.element);
@@ -285,9 +331,14 @@ export class Panel {
       for (const row of this.myRows) row.show(s[row.spec.id]);
       lock.show(s.lock);
       blur.show(s.blur);
+      textures.show(s.textures);
     };
     show(mine.now);
-    return mine.onChange(show);
+    const offMine = mine.onChange(show);
+    return () => {
+      offMine();
+      offPictures?.();
+    };
   }
 
   private show(page: Page): void {

@@ -18,7 +18,7 @@ import { cockpit } from './cockpit';
 import { ICONS } from './icons';
 import { LayoutBox } from './layout';
 import { LayoutEditor } from './LayoutEditor';
-import { Panel } from './Panel';
+import { Panel, type PicturesNow } from './Panel';
 import { Vitals } from './Vitals';
 
 export interface HudFrame {
@@ -38,6 +38,7 @@ export interface HudOptions {
   readonly mine?: MineBox;
   /** Where she put the controls. */
   readonly layout?: LayoutBox;
+  readonly pictures?: PicturesNow;
   /** Send a change to the world. In a room, only its creator's changes stick. */
   readonly changeSetting: (id: string, value: number) => void;
   readonly onLeave: () => void;
@@ -136,7 +137,7 @@ export class Hud {
     this.loading = new Line(find('loading'));
     this.test = new Line(find('test'));
     this.panel = new Panel({
-      settings: options.settings, mine: options.mine ?? new MineBox(), changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
+      settings: options.settings, mine: options.mine ?? new MineBox(), pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);
@@ -211,7 +212,8 @@ export class Hud {
     if (!this.panel.testInfo) this.test.say('');
     else if (seldom) {
       const room = link.roundTripMs === null ? '' : `\n${link.roundTripMs.toFixed(0)} ms to the room\n${link.refused} moves refused`;
-      this.test.say(`${f.fps.toFixed(0)} frames a second\n${f.loadingSquares} squares loading${room}`);
+      const dress = this.options.pictures === undefined ? '' : `\n${this.options.pictures.brief}`;
+      this.test.say(`${f.fps.toFixed(0)} frames a second\n${f.loadingSquares} squares loading${dress}${room}`);
     }
   }
 
