@@ -29,20 +29,22 @@ export interface AntKind {
   readonly stamina: number;
   readonly carry: number;
   readonly flies: boolean;
+  /** The setting that says how high she hops, or null for one that takes off instead. */
+  readonly hop: 'hopWorker' | 'hopSoldier' | null;
 }
 
 export const ANT_KINDS: Readonly<Record<AntKindId, AntKind>> = Object.freeze({
   worker: Object.freeze({
     id: 'worker', name: 'Worker', blurb: 'Fast and tireless. Gathers, heals and builds.',
-    model: 'models/worker.glb', lengthMm: 4.5, speed: 1, health: 1, bite: 1, stamina: 1, carry: 1, flies: false,
+    model: 'models/worker.glb', lengthMm: 4.5, speed: 1, health: 1, bite: 1, stamina: 1, carry: 1, flies: false, hop: 'hopWorker',
   }),
   soldier: Object.freeze({
     id: 'soldier', name: 'Soldier', blurb: 'Big jaws, thick armor. Blocks, stuns and guards.',
-    model: 'models/major.glb', lengthMm: 6, speed: 0.8, health: 2, bite: 1.6, stamina: 0.7, carry: 1.5, flies: false,
+    model: 'models/major.glb', lengthMm: 6, speed: 0.8, health: 2, bite: 1.6, stamina: 0.7, carry: 1.5, flies: false, hop: 'hopSoldier',
   }),
   flyer: Object.freeze({
     id: 'flyer', name: 'Flyer', blurb: 'A young winged queen. Scouts, dives and gets away.',
-    model: 'models/queen-winged.glb', lengthMm: 8, speed: 0.7, health: 1, bite: 0.7, stamina: 1, carry: 0.3, flies: true,
+    model: 'models/queen-winged.glb', lengthMm: 8, speed: 0.7, health: 1, bite: 0.7, stamina: 1, carry: 0.3, flies: true, hop: null,
   }),
 });
 
@@ -55,6 +57,12 @@ export function isAntKindId(value: unknown): value is AntKindId {
 /** Body length in world units (cm) for this world. */
 export function bodyLength(kind: AntKindId, settings: WorldSettings): number {
   return (ANT_KINDS[kind].lengthMm / 10) * settings.antSize;
+}
+
+/** How far above what she stands on her hop goes, cm. 0 for one that doesn't hop. */
+export function hopHeightOf(kind: AntKindId, settings: WorldSettings): number {
+  const { hop } = ANT_KINDS[kind];
+  return hop === null ? 0 : settings[hop] * bodyLength(kind, settings);
 }
 
 /** Top speed on foot, cm/s. */

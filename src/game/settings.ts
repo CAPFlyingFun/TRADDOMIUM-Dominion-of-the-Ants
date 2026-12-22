@@ -21,6 +21,14 @@ export interface WorldSettings {
   readonly sprintSpeed: number;
   /** The flyer's top speed in the air, cm/s. A real winged fire ant cruises near 70. */
   readonly flightSpeed: number;
+  /** How high each ant's hop goes, in her own body lengths above what she hops from. Fire ants aren't jumpers: 2 at the very most. */
+  readonly hopWorker: number;
+  readonly hopSoldier: number;
+  /** Seconds a hop takes to its top, and back down to the height it began at. After that she simply falls. */
+  readonly hopUp: number;
+  readonly hopDown: number;
+  /** The farthest a hop carries her along, body lengths, however fast she was running. */
+  readonly hopReach: number;
   /** 1 is life size. A dial for feel, not a plan to leave true scale. */
   readonly antSize: number;
   /** World ants a busy territory is filled up to. Players there take places first. */
@@ -62,6 +70,11 @@ const spec = (
 export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('sprintSpeed', 'Base sprint speed', 'cm/s', 18, 1, 100, 1, true),
   spec('flightSpeed', 'Flying speed', 'cm/s', 70, 5, 300, 5, true),
+  spec('hopWorker', 'Worker hop height', '× her length', 1.5, 0.5, 2, 0.1, true),
+  spec('hopSoldier', 'Soldier hop height', '× her length', 1.5, 0.5, 2, 0.1, true),
+  spec('hopUp', 'Hop: time going up', 's', 0.18, 0.05, 0.5, 0.01, true),
+  spec('hopDown', 'Hop: time coming down', 's', 0.35, 0.1, 1.2, 0.01, true),
+  spec('hopReach', 'Hop: farthest it carries her', '× her length', 12, 4, 40, 1, true),
   spec('antSize', 'Ant size', '×', 1, 0.5, 4, 0.1, true),
   spec('territoryPopulation', 'World ants per busy territory', 'ants', 60, 0, 300, 5, false),
   spec('territoryMaxAnts', 'Most ants in one territory', 'ants', 120, 1, 600, 10, false),

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { WorldSettings } from '../../src/game/settings';
 import { FRAME_MS, Room } from './netRig';
 
 /** Sprints and presses Jump every `gap` frames, with a real host judging every move. */
-async function hopping(kind: 'worker' | 'soldier', gap: number, seconds: number): Promise<{ refused: number; hops: number }> {
+async function hopping(kind: 'worker' | 'soldier', gap: number, seconds: number, settings: Partial<WorldSettings> = {}): Promise<{ refused: number; hops: number }> {
   const room = new Room();
-  const phone = room.phone('p-hop', { kind });
+  const phone = room.phone('p-hop', { kind, settings });
   await room.run(2000);
   let hops = 0, frame = 0, was = 'surface';
   Object.assign(phone.drive, { push: 1, sprint: true });
@@ -25,8 +26,14 @@ describe('hopping in a room', () => {
       expect(now.hops).toBeGreaterThan(4);
       expect(now.refused).toBe(0);
       const always = await hopping(kind, 1, 12);
-      expect(always.hops).toBeGreaterThan(20);
+      expect(always.hops).toBeGreaterThan(15);
       expect(always.refused).toBe(0);
     }
+  });
+
+  it('isn’t with the longest, highest hops the sliders allow either', async () => {
+    const most = await hopping('worker', 1, 14, { hopWorker: 2, hopUp: 0.5, hopDown: 1.2, hopReach: 40 });
+    expect(most.hops).toBeGreaterThan(5);
+    expect(most.refused).toBe(0);
   });
 });

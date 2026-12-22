@@ -18,7 +18,7 @@ import { ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
 import { POSE_BYTES, readPose, writePose, type WirePose } from './pose';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;

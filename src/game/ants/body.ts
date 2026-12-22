@@ -85,6 +85,8 @@ export interface AntPose {
   readonly forward: Vec3;
   readonly mode: MoveMode;
   readonly speed: number;
+  /** Air: hopping or falling, not flying. Not sent: left out, an ant with wings is taken to be using them. */
+  readonly falling?: boolean;
 }
 
 export function poseOf(b: AntBody): AntPose {

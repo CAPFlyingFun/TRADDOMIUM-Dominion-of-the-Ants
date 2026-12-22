@@ -35,8 +35,8 @@ export function stepped(spec: SettingSpec, from: number, way: 1 | -1): number {
 
 /** `18 cm/s`, `1.2×`, `3`. Pure. */
 export function valueText(spec: SettingSpec, value: number): string {
-  const number = value.toFixed(Number.isInteger(spec.step) ? 0 : 1);
-  return spec.unit === '' ? number : spec.unit === '×' ? `${number}×` : `${number} ${spec.unit}`;
+  const number = value.toFixed(Number.isInteger(spec.step) ? 0 : spec.step < 0.1 ? 2 : 1);
+  return spec.unit === '' ? number : /^[×%]/.test(spec.unit) ? `${number}${spec.unit}` : `${number} ${spec.unit}`;
 }
 
 function readTestInfo(): boolean {

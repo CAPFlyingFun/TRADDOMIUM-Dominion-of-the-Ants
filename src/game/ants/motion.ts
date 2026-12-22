@@ -15,7 +15,7 @@ import { copy, v3 } from '../vec';
 import { drop, hop, moveInAir, takeOff } from './air';
 import type { AntBody, AntIntent } from './body';
 import { HOP_COST } from './feel';
-import { ANT_KINDS, bodyLength, sprintSpeedOf } from './kinds';
+import { ANT_KINDS, sprintSpeedOf } from './kinds';
 import { notesOf, sign } from './notes';
 import { spend, tire, type Effort } from './stamina';
 import { steer } from './steer';
@@ -53,11 +53,11 @@ export function stepAnt(body: AntBody, intent: AntIntent, ground: SurfaceWorld, 
   if (body.mode !== 'air') {
     const sprint = intent.sprint && pushed && !body.spent;
     notes.hopRest = Math.max(0, notes.hopRest - dt);
-    if (intent.jump === true && !body.spent && notes.hopRest === 0) {
+    if (intent.jump === true && ANT_KINDS[body.kind].hop !== null && !body.spent && notes.hopRest === 0) {
       copy(along, notes.heading);
       const push = steer(notes.steering, intent, notes.normal, dt, along);
       const top = sprintSpeedOf(body.kind, settings);
-      hop(body, notes, along, push > 0 ? push * top * (sprint ? 1 : intent.pace) : 0, bodyLength(body.kind, settings));
+      hop(body, notes, along, push > 0 ? push * top * (sprint ? 1 : intent.pace) : 0, sprint, settings);
       if (push > 0) copy(notes.heading, along);
       spend(body, HOP_COST);
     } else if (walk(body, notes, intent, ground, settings, sprint, dt)) {
@@ -68,6 +68,8 @@ export function stepAnt(body: AntBody, intent: AntIntent, ground: SurfaceWorld, 
   }
 
   moveInAir(body, notes, intent, ground, settings, body.spent, dt);
+  // In the air her legs may be still, but it was a sprint that threw her there. Or hopping along would be the cheapest way to run.
+  if (notes.hop.on && notes.hop.sprint) tired('sprint');
   if (body.mode === 'air' && notes.flying) tired(body.spent ? 'none' : intent.lift > 0.1 ? 'climb' : 'fly');
   sign(body, notes);
 }

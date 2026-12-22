@@ -130,6 +130,57 @@ class Table {
   }
 }
 
+describe('in the air without wings', () => {
+  const start = (more: Partial<WorldSettings> = {}, ant: AntKindId = 'worker'): Caller => {
+    const c = new Table().call().hello('p-anna', { ant, settings: { ...DEFAULT_SETTINGS, ...more } });
+    c.move(0);
+    c.walk(300, 5);
+    return c;
+  };
+  const refused = (c: Caller): number => c.table.host.stats.refused;
+  const up = (c: Caller, ms: number, climb: number): void => c.walk(ms, 0, 'air', climb);
+
+  it('a hop is let through, and hanging about after it is not', () => {
+    const c = start();
+    // Up and down again in the time a hop takes.
+    up(c, 180, 3.7);
+    up(c, 350, -1.9);
+    c.walk(200, 5);
+    expect(refused(c)).toBe(0);
+    up(c, 800, 0);
+    expect(refused(c)).toBe(0);
+    up(c, 600, 0);
+    expect(refused(c)).toBeGreaterThan(0);
+  });
+
+  it('she can’t climb on air: only as high as a hop goes', () => {
+    const c = start();
+    up(c, 700, 16);
+    expect(refused(c)).toBeGreaterThan(0);
+  });
+
+  it('a world with longer hops allows longer ones, and one without doesn’t', () => {
+    const long = start({ hopUp: 0.5, hopDown: 1.2 });
+    up(long, 500, 1.3);
+    up(long, 1200, -0.55);
+    long.walk(200, 5);
+    expect(refused(long)).toBe(0);
+    const short = start();
+    up(short, 500, 1.3);
+    up(short, 1200, -0.55);
+    expect(refused(short)).toBeGreaterThan(0);
+  });
+
+  it('falling may take as long as it likes, and wings are free', () => {
+    const c = start();
+    up(c, 4000, -150);
+    expect(refused(c)).toBe(0);
+    const f = start({}, 'flyer');
+    up(f, 5000, 5);
+    expect(refused(f)).toBe(0);
+  });
+});
+
 describe('joining', () => {
   it('gives everyone the settings the first player chose, not their own', () => {
     const table = new Table();

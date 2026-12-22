@@ -1,5 +1,6 @@
 /**
- * IN THE AIR: flying, and falling.
+ * IN THE AIR: flying, hopping and falling, three different things. A hop follows its
+ * own curve (`hop.ts`) and turns into a fall once she is below where it began.
  *
  * Flying keeps what worked in the first game. Hands off the lift she holds her
  * height; hands off the stick she slows to a hover instead of stopping dead;
@@ -19,9 +20,10 @@ import { copy, cross, dot, length as size, normalize, set, tangent, v3, type Vec
 import type { AntBody, AntIntent } from './body';
 import {
   AIR_EASE, AIR_POSE_EASE, AIR_POSE_RATE, AIR_TURN, BANK, CLIMB_SHARE, COAST_EASE, DIVE_SHARE, FALL_SPEED, FLOAT_RISE, GLIDE_SHARE,
-  GLIDE_SINK, GRAVITY, HOP_GAP, HOP_HEIGHT, HOP_SECONDS, LAND_SHARE, LEAVE_SECONDS, LEAVE_SHARE, LIFT_EASE, NOSE, PUSH_OFF, SINK_SHARE, SKID_BRAKE,
+  GLIDE_SINK, GRAVITY, HOP_FLOOR, HOP_GAP, LAND_SHARE, LEAVE_SECONDS, LEAVE_SHARE, LET_GO, LIFT_EASE, NOSE, SINK_SHARE, SKID_BRAKE,
 } from './feel';
-import { bodyLength, sprintSpeedOf } from './kinds';
+import { beginHop, hopRise } from './hop';
+import { bodyLength, hopHeightOf, sprintSpeedOf } from './kinds';
 import { Probe, type Notes } from './notes';
 import { steer } from './steer';
 import { clamp, easeUp, rotateAbout, square } from './turn';
@@ -53,6 +55,7 @@ export function takeOff(body: AntBody, notes: Notes): void {
   }
   body.mode = 'air';
   notes.flying = true;
+  notes.hop.on = false;
   notes.steering.held = false;
   notes.bank = 0;
 }
@@ -67,28 +70,26 @@ export function drop(body: AntBody, notes: Notes): void {
 }
 
 /**
- * A small hop from whatever she stands on: up and along off a floor; off a wall
- * or the underside of a leaf, away from it and then down. `along` is where the
- * stick points, unit, and `speed` how fast that way.
+ * Jump pressed. Standing on something, she hops: straight up, and along the way
+ * the stick points at the speed she was going. Hanging on a stem, a wall or the
+ * underside of a leaf, she lets go instead, with a push away from it, and falls.
+ * `along` is where the stick points, unit, and `speed` how fast that way.
  */
-export function hop(body: AntBody, notes: Notes, along: Vec3, speed: number, length: number): void {
+export function hop(body: AntBody, notes: Notes, along: Vec3, speed: number, sprint: boolean, settings: WorldSettings): void {
   const n = notes.normal;
-  // The speed that rises HOP_HEIGHT and is back in HOP_SECONDS.
-  const up = (4 * HOP_HEIGHT * length) / HOP_SECONDS;
-  const floor = clamp((n.y - 0.2) / 0.5, 0, 1);
-  const off = up * (PUSH_OFF + (1 - PUSH_OFF) * floor);
-  // Off a slope, more up than out.
-  set(back, n.x * off, n.y * off, n.z * off);
-  const lifted = floor * 0.5;
-  set(body.velocity,
-    along.x * speed + back.x * (1 - lifted),
-    along.y * speed * (1 - floor) + back.y * (1 - lifted) + off * lifted,
-    along.z * speed + back.z * (1 - lifted));
+  const length = bodyLength(body.kind, settings);
+  if (n.y > HOP_FLOOR) {
+    set(body.velocity, along.x * speed, 0, along.z * speed);
+    beginHop(notes.hop, hopHeightOf(body.kind, settings), settings.hopUp, settings.hopDown, Math.hypot(body.velocity.x, body.velocity.z), settings.hopReach * length, sprint);
+  } else {
+    const off = LET_GO * length;
+    set(body.velocity, along.x * speed + n.x * off, along.y * speed + n.y * off, along.z * speed + n.z * off);
+    notes.hop.on = false;
+  }
   body.mode = 'air';
   notes.flying = false;
   notes.leaving = 0;
   notes.steering.held = false;
-  notes.hop = HOP_SECONDS;
 }
 
 function land(body: AntBody, notes: Notes, settings: WorldSettings): void {
@@ -104,7 +105,7 @@ function land(body: AntBody, notes: Notes, settings: WorldSettings): void {
   notes.pace = Math.min(run, sprintSpeedOf(body.kind, settings));
   notes.owed = 0;
   notes.hopRest = HOP_GAP;
-  notes.hop = 0;
+  notes.hop.on = false;
   notes.bendRate = notes.wound = 0;
   notes.bendHeld = false;
   notes.slim = 1;
@@ -123,6 +124,7 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
   const v = body.velocity;
   const fly = settings.flightSpeed;
   const n = notes.normal;
+  const hopping = notes.hop.on;
   probe.begin(ground, body, length, FLOAT_RISE * dt);
   set(centre, body.at.wx + n.x * radius, body.height + n.y * radius, body.at.wz + n.z * radius);
 
@@ -156,19 +158,24 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
     set(v, v.x + (wish.x - v.x) * flat, v.y + (wish.y - v.y) * tall, v.z + (wish.z - v.z) * flat);
     const now = size(v), limit = fly * DIVE_SHARE;
     if (now > limit) set(v, (v.x * limit) / now, (v.y * limit) / now, (v.z * limit) / now);
+  } else if (hopping) {
+    // Exactly as far up or down as the curve goes in this frame, however long the frame.
+    const { hop: h } = notes;
+    const was = hopRise(h, h.t);
+    h.t += dt;
+    const keep = Math.exp((-h.slow * dt) / 2);
+    set(v, v.x * keep, (hopRise(h, h.t) - was) / dt, v.z * keep);
   } else {
     // Weight against air drag, in halves so a slow frame can't overshoot.
     for (let i = 0; i < 2; i++) {
       const h = dt / 2;
-      const weight = notes.hop > 0 ? (8 * HOP_HEIGHT * length) / (HOP_SECONDS * HOP_SECONDS) : GRAVITY;
-      notes.hop = Math.max(0, notes.hop - h);
-      const drag = (GRAVITY * size(v)) / (FALL_SPEED * FALL_SPEED);
-      // A hop is too short for the air to matter.
-      const keep = notes.hop > 0 ? 1 : 1 / (1 + drag * h);
-      set(v, v.x * keep, (v.y - weight * h) * keep, v.z * keep);
+      const keep = 1 / (1 + ((GRAVITY * size(v)) / (FALL_SPEED * FALL_SPEED)) * h);
+      set(v, v.x * keep, (v.y - GRAVITY * h) * keep, v.z * keep);
     }
   }
 
+  // Going up, brushing over a pebble isn't landing on it.
+  const rising = hopping && notes.hop.t < notes.hop.up;
   let time = dt;
   let landed = false;
   for (let i = 0; i < MOST_STEPS; i++) {
@@ -177,7 +184,7 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
     if (d < radius * 1.02) {
       const into = dot(v, m);
       if (!notes.flying) {
-        if (into <= 0 || d < radius * 0.5) landed = true;
+        if (!(rising && m.y > 0.3) && (into <= 0 || d < radius * 0.5)) landed = true;
       } else if (notes.leaving <= 0 && dot(pushing, m) < 0.25) {
         if (size(v) - Math.max(0, -into) <= fly * LAND_SHARE) landed = into < fly * 0.05;
         else if (push === 0 || dot(pushing, m) < -0.3) {
@@ -208,6 +215,16 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
     body.at = world(centre.x, centre.z);
     body.height = centre.y;
     return;
+  }
+  if (hopping) {
+    const { hop: h } = notes;
+    const keep = Math.exp((-h.slow * dt) / 2);
+    set(v, v.x * keep, v.y, v.z * keep);
+    if (h.t >= h.up + h.down) {
+      // Back where she left and nothing there: from here on she falls, no faster to begin with than she was coming down.
+      h.on = false;
+      v.y = (-2 * h.height) / h.down;
+    }
   }
 
   // Her feet swing in under her after leaving a wall or a ceiling.

@@ -179,7 +179,7 @@ export class World {
     this.camera.follow(body, bodyLength(body.kind, settings), this.surface, 0);
     this.detail.update(body.at, body.height, dt);
 
-    this.me.update(pose, body.travelled, settings, dt, undefined, this.surface);
+    this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson;
     this.drawOthers(link.others(), dt);

@@ -133,11 +133,18 @@ export interface Stride {
   /** 0 standing .. 1 stepping, and 0 on the ground .. 1 in the air. */
   moving: number;
   air: number;
+  /** In the air without wings: 0 half folded, as in flight .. 1 spread wide to catch the air. And 1 stretched out for whatever is coming. */
+  spread: number;
+  ready: number;
   /** The body has risen this much: feet reach down to stay where they are. */
   risen: number;
   /** The longest half-stride any foot takes. */
   most: number;
 }
+
+/** Falling, a leg is stretched out to this share of its length, this far above level, radians. */
+const STRETCH = 0.94;
+const RAISED = 0.2;
 
 const foot = new THREE.Vector3();
 const toes = new THREE.Quaternion();
@@ -165,11 +172,19 @@ export function stepLegs(legs: readonly Leg[], s: Stride, grip: Grip | null = nu
     if (grip === null) foot.y += raised;
     else grip.take(i, foot, raised, rise, toes);
     if (s.air > 0) {
-      // Flying, they hang half folded and trail.
-      const { root } = leg.plan;
-      foot.x += (root.x + (rest.x - root.x) * 0.62 - foot.x) * s.air;
-      foot.y += (root.y * 0.42 - foot.y) * s.air;
-      foot.z += (rest.z * 0.75 - s.most * 1.1 - foot.z) * s.air;
+      // Flying, they hang half folded and trail. Falling, they are held out wide and high,
+      // as real ants do, and come down to meet the ground just before it arrives.
+      const { root, upper, lower } = leg.plan;
+      const out = Math.hypot(rest.x - root.x, rest.z - root.z);
+      const long = (upper.length() + lower.length()) * STRETCH;
+      const wide = s.spread * (1 - s.ready), down = s.spread * s.ready, tucked = 1 - s.spread;
+      const tall = root.y - rest.y;
+      const x = tucked * (root.x + (rest.x - root.x) * 0.62) + wide * (root.x + ((rest.x - root.x) / out) * long * Math.cos(RAISED)) + down * rest.x;
+      const y = tucked * root.y * 0.42 + wide * (root.y + long * Math.sin(RAISED)) + down * (rest.y - tall * 0.22);
+      const z = tucked * (rest.z * 0.75 - s.most * 1.1) + wide * (root.z + ((rest.z - root.z) / out) * long * Math.cos(RAISED)) + down * (rest.z + s.most * 0.25);
+      foot.x += (x - foot.x) * s.air;
+      foot.y += (y - foot.y) * s.air;
+      foot.z += (z - foot.z) * s.air;
     }
     placeFoot(leg, foot, grip === null ? null : toes);
   }

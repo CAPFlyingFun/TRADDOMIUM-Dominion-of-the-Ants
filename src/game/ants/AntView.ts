@@ -22,7 +22,7 @@ import { antModel, copyAnt, isSkinned, type AntModel, type AntRig } from './antM
 import type { AntPose } from './body';
 import { Grip } from './grip';
 import { bodyLength, type AntKindId } from './kinds';
-import type { SurfaceWorld } from '../ground/surface';
+import { newHit, type SurfaceWorld } from '../ground/surface';
 import { WingBlur } from './wingBlur';
 
 /** Her length as a share of the picture's height: below the first she turns cheap, above the second she turns real again. */
@@ -45,6 +45,12 @@ const WINGBEAT = 13;
 const MOVING_EASE = 0.07;
 const AIR_EASE = 0.12;
 const TURN_EASE = 0.06;
+const SPREAD_EASE = 0.07;
+const READY_EASE = 0.035;
+/** Falling, she reaches for what she will hit in this many seconds, or is this near, body lengths. Nearer than the second her feet take hold. */
+const SEEN_COMING = 0.14;
+const REACHES = 0.3;
+const TAKES_HOLD = 0.4;
 
 const X = new THREE.Vector3();
 const Y = new THREE.Vector3();
@@ -53,6 +59,8 @@ const basis = new THREE.Matrix4();
 const spot = new THREE.Vector3();
 
 const ease = (from: number, to: number, time: number, dt: number): number => from + (to - from) * (1 - Math.exp(-dt / time));
+
+const below = newHit();
 
 const farAnts = new Map<string, FarAnt>();
 let born = 0;
@@ -97,12 +105,16 @@ export class AntView {
   /** So a crowd doesn't march in step. Looks only: no two phones need to agree on it. */
   private readonly phase = (born++ * 0.618034) % 1;
   private readonly motion = newMotion();
-  private readonly stride: Stride = { cycle: 0, ahead: 0, spin: 0, height: 0, moving: 0, air: 0, risen: 0, most: 0 };
+  private readonly stride: Stride = { cycle: 0, ahead: 0, spin: 0, height: 0, moving: 0, air: 0, spread: 0, ready: 0, risen: 0, most: 0 };
   private walked: number | null = null;
   private readonly wasAhead = new THREE.Vector3();
   private turning = 0;
   /** 1 with feet on something .. 0 in the air or afloat. */
   private holding = 1;
+  /** 0 on something .. 1 in the air, by whatever means. */
+  private aloft = 0;
+  /** Where she was last frame, true position, to know how fast the ground is coming. */
+  private readonly was = { wx: 0, height: 0, wz: 0, known: false };
 
   constructor(readonly kind: AntKindId) {
     void antModel(kind).then((model) => this.dress(model));
@@ -180,7 +192,18 @@ export class AntView {
     const pace = Math.max(speed, Math.abs(this.turning) * 0.4);
     m.alive += dt;
     m.turnRate = this.turning;
-    m.air = ease(m.air, pose.mode === 'air' ? 1 : 0, AIR_EASE, dt);
+    const up = pose.mode === 'air', winged = model.wings.length > 0;
+    const falling = up && (pose.falling ?? !winged);
+    this.aloft = ease(this.aloft, up ? 1 : 0, AIR_EASE, dt);
+    // Wings that aren't beating fold.
+    m.air = ease(m.air, up && !(falling && winged) ? 1 : 0, AIR_EASE, dt);
+    const near = falling && ground !== null ? this.comingAt(pose, ground, length, dt) : 0;
+    s.spread = ease(s.spread, falling ? 1 : up ? 0 : s.spread, SPREAD_EASE, dt);
+    s.ready = ease(s.ready, near > 0 || !up ? 1 : 0, READY_EASE, dt);
+    this.was.wx = pose.at.wx;
+    this.was.height = pose.height;
+    this.was.wz = pose.at.wz;
+    this.was.known = true;
     m.moving = ease(m.moving, pace > 0.15 ? 1 : 0, MOVING_EASE, dt);
 
     // Distance drives the feet: a foot on the ground goes back exactly as fast as she goes
@@ -200,12 +223,12 @@ export class AntView {
     s.most = LONG_REACH * unit;
     s.height = (FOOT_LIFT + (FOOT_LIFT_FAST - FOOT_LIFT) * Math.min(1, pace / 20)) * unit;
     s.moving = m.moving;
-    s.air = m.air;
+    s.air = this.aloft;
     const grip = ground === null ? null : this.grip;
-    s.risen = Math.abs(Math.sin(s.cycle * Math.PI * 2)) * BOB * unit * m.moving * (1 - m.air) - (grip?.lowered ?? 0);
+    s.risen = Math.abs(Math.sin(s.cycle * Math.PI * 2)) * BOB * unit * m.moving * (1 - this.aloft) - (grip?.lowered ?? 0);
     const rise = model.drop + s.risen;
     rig.root.position.y = rise;
-    this.holding = ease(this.holding, pose.mode === 'surface' ? 1 : 0, 0.05, dt);
+    this.holding = ease(this.holding, pose.mode === 'surface' || near > 1 ? 1 : 0, 0.05, dt);
     if (ground !== null) grip?.begin(ground, pose.at, pose.height, this.group.quaternion, this.group.scale.y, this.holding, dt);
     stepLegs(rig.legs, s, grip, rise);
     grip?.end(dt);
@@ -217,6 +240,17 @@ export class AntView {
       poseWings(rig.wings, m, this.phase, WINGBEAT);
       this.blur?.set(m.air);
     }
+  }
+
+  /** Falling: 0 nothing near, 1 something is about to arrive, 2 it is within reach of her feet. */
+  private comingAt(pose: AntPose, ground: SurfaceWorld, length: number, dt: number): 0 | 1 | 2 {
+    if (!this.was.known || dt <= 0) return 0;
+    ground.nearest(pose.at, pose.height, below);
+    const { distance, normal } = below;
+    const closing = -((pose.at.wx - this.was.wx) * normal.x + (pose.height - this.was.height) * normal.y + (pose.at.wz - this.was.wz) * normal.z) / dt;
+    if (closing <= 0) return 0;
+    if (distance < TAKES_HOLD * length) return 2;
+    return distance < REACHES * length || distance < closing * SEEN_COMING ? 1 : 0;
   }
 
   private setCheap(cheap: boolean): void {
