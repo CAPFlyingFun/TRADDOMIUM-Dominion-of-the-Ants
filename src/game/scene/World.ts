@@ -13,9 +13,10 @@ import { world as worldPoint } from '../../engine/world/coords';
 import { AntView, prepareAnt } from '../ants/AntView';
 import { newBody, poseOf, type AntBody } from '../ants/body';
 import { ANT_KINDS, bodyLength, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
-import { stepAnt } from '../ants/motion';
+import { isFlying, stepAnt } from '../ants/motion';
 import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
+import { Course, STEER_RATE } from '../controls/course';
 import { Gearbox } from '../controls/gearbox';
 import { Hud } from '../controls/Hud';
 import { GroundDetail } from '../ground/GroundDetail';
@@ -68,6 +69,10 @@ export class World {
   /** What this player set for herself. */
   private readonly mine = new MineBox();
   private readonly gears = new Gearbox();
+  /** Where a locked ant is headed, and whether she was locked and flying last frame. */
+  private readonly course = new Course();
+  private wasLocked = false;
+  private wasFlying = false;
   /** How she really moved over the last few frames, cm/s, world axes. */
   private readonly going = v3();
   private fps = 60;
@@ -138,9 +143,17 @@ export class World {
     const body = this.body;
 
     const input = this.controls.read();
+    const { locked } = input;
+    if (locked && !this.wasLocked) this.course.begin(body, this.camera.ahead, input.lockX, input.lockY);
+    this.wasLocked = locked;
     const pushing = input.moveX !== 0 || input.moveY !== 0;
-    const gear = this.gears.update(this.mine.now, pushing && input.sprint && !body.spent && body.speed > CREEP, dt);
-    const { look, right } = this.camera.aim(input);
+    // Locked, she is travelling whether she has the breath to sprint or not.
+    const travelling = locked || (pushing && input.sprint && !body.spent);
+    const gear = this.gears.update(this.mine.now, travelling && body.speed > CREEP, dt);
+    // The camera is the player's own. Only steering brings it round, with her.
+    const turn = input.steer * STEER_RATE * dt;
+    const seen = this.camera.aim(input, turn);
+    const { look, right } = locked ? this.course.update(body, turn, dt) : seen;
     const { wx, wz } = body.at, { height } = body;
     stepAnt(body, {
       moveX: input.moveX, moveY: input.moveY, look, right, sprint: input.sprint, pace: input.pace, fly: input.fly, lift: input.lift,
@@ -153,6 +166,8 @@ export class World {
       const most = body.mode === 'air' && ANT_KINDS[body.kind].flies ? settings.flightSpeed : sprintSpeedOf(body.kind, settings);
       this.blur.update(body.speed, most, this.mine.now, dt);
     }
+    if (locked) this.mindLock(gear, input.pace, dt);
+    this.wasFlying = isFlying(body);
     const pose = poseOf(body);
     link.update(pose, body.growth);
 
@@ -173,6 +188,16 @@ export class World {
       body, topSpeed: topSpeedOf(body.kind, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.fps, loadingSquares: this.island.status().loading,
     });
+  }
+
+  /** Everything outside the thumbs that ends a locked run. */
+  private mindLock(gear: number, pace: number, dt: number): void {
+    const { body, controls } = this;
+    const { state } = this.options.link.status;
+    if (state !== 'solo' && state !== 'online') controls.unlock('connection');
+    else if (body.mode === 'water') controls.unlock('water');
+    else if (this.wasFlying && body.mode === 'surface') controls.unlock('landed');
+    else if (controls.lock.stuck(body.at.wx, body.height, body.at.wz, sprintSpeedOf(body.kind, this.options.link.settings.now) * gear * pace, dt)) controls.unlock('stuck');
   }
 
   render(): void {

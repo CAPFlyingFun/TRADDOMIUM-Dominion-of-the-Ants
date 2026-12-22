@@ -7,6 +7,7 @@ import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
 import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
 import { snapped, stepped, valueText } from '../../src/game/controls/Panel';
+import { MineBox } from '../../src/game/mine';
 import type { LinkStatus } from '../../src/game/net/link';
 import { DEFAULT_SETTINGS, SETTING_SPECS, SettingsBox, type SettingId } from '../../src/game/settings';
 
@@ -218,6 +219,164 @@ describe('the buttons', () => {
       (host.firstElementChild as Element).dispatchEvent(e);
       expect(e.defaultPrevented).toBe(true);
     }
+  });
+});
+
+describe('the movement lock', () => {
+  /** A thumb that has gone up the lane and is on the padlock. */
+  const onPadlock = (c: Controls): void => {
+    c.read();
+    touch(host, 'pointerdown', 1, 150, 260);
+    for (let y = 250; y >= 160; y -= 10) touch(window, 'pointermove', 1, 150, y);
+    expect(host.querySelector('.stick')?.classList.contains('is-ready')).toBe(true);
+    expect(c.read()).toMatchObject({ locked: false, moveY: 1 });
+  };
+  const lockIt = (c: Controls): void => {
+    onPadlock(c);
+    touch(window, 'pointerup', 1, 150, 160);
+    // The phone's own list of fingers follows, and is empty.
+    window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
+  };
+  const key = (type: string, code: string): void => void window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }));
+  const slide = (id: number, dx: number, dy: number): void => {
+    touch(host, 'pointerdown', id, 150, 260);
+    touch(window, 'pointermove', id, 150 + dx, 260 + dy);
+  };
+
+  it('goes on by itself once the thumb is lifted on the padlock, and shows it', () => {
+    const c = thumbs();
+    lockIt(c);
+    for (let i = 0; i < 50; i++) expect(c.read()).toMatchObject({ locked: true, moveX: 0, moveY: 1, sprint: true, steer: 0, lockX: 0, lockY: 1 });
+    expect(host.querySelector('.stick')?.classList.contains('is-locked')).toBe(true);
+  });
+
+  it.each([
+    ['the phone cancels the touch', () => touch(window, 'pointercancel', 1, 150, 160)],
+    ['the touch is taken away', () => touch(host, 'lostpointercapture', 1, 150, 160)],
+    ['the lift was never heard', () => window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }))],
+    ['touches are cancelled', () => window.dispatchEvent(Object.assign(new Event('touchcancel'), { touches: [] }))],
+    ['a call comes in', () => window.dispatchEvent(new Event('blur'))],
+    ['the menu opens', () => {
+      cockpit.panelOpen = true;
+    }],
+  ])('never locks when %s with the thumb on the padlock', (_, end) => {
+    const c = thumbs();
+    onPadlock(c);
+    end();
+    c.read();
+    cockpit.panelOpen = false;
+    touch(window, 'pointerup', 1, 150, 160);
+    expect(c.read()).toMatchObject({ locked: false, moveX: 0, moveY: 0 });
+  });
+
+  it('doesn’t lock when the thumb is lifted anywhere else in the lane', () => {
+    const c = thumbs();
+    c.read();
+    slide(1, 0, -70);
+    touch(window, 'pointerup', 1, 150, 190);
+    expect(c.read()).toMatchObject({ locked: false, moveY: 0 });
+  });
+
+  it.each([
+    ['the padlock is tapped', () => touch(button('lock'), 'pointerdown', 5, 150, 178)],
+    ['L is pressed', () => key('keydown', 'KeyL')],
+    ['the phone is turned', () => window.dispatchEvent(new Event('orientationchange'))],
+    ['the app is put away', () => window.dispatchEvent(new Event('pagehide'))],
+    ['a call comes in', () => window.dispatchEvent(new Event('blur'))],
+    ['the menu opens', () => {
+      cockpit.panelOpen = true;
+    }],
+  ])('lets go when %s, and stays off', (_, end) => {
+    const c = thumbs();
+    lockIt(c);
+    expect(c.read().locked).toBe(true);
+    end();
+    expect(c.read()).toMatchObject({ locked: false, moveY: 0 });
+    cockpit.panelOpen = false;
+    expect(c.read()).toMatchObject({ locked: false, moveY: 0 });
+    expect(host.querySelector('.stick')?.classList.contains('is-locked')).toBe(false);
+  });
+
+  it('stops when the stick is pulled back or S is pressed, without walking her backward', () => {
+    const c = thumbs();
+    lockIt(c);
+    c.read();
+    slide(2, 5, 50);
+    for (let i = 0; i < 5; i++) expect(c.read()).toMatchObject({ locked: false, moveX: 0, moveY: 0 });
+    touch(window, 'pointerup', 2, 155, 310);
+    c.read();
+    // The next push is an ordinary one.
+    slide(3, 0, 50);
+    expect(c.read().moveY).toBeLessThan(-0.5);
+    touch(window, 'pointerup', 3, 150, 310);
+
+    key('keydown', 'KeyL');
+    expect(c.read().locked).toBe(true);
+    key('keydown', 'KeyS');
+    expect(c.read()).toMatchObject({ locked: false, moveY: 0 });
+    expect(c.read().moveY).toBe(0);
+    key('keyup', 'KeyS');
+    c.read();
+    key('keydown', 'KeyS');
+    expect(c.read().moveY).toBe(-1);
+  });
+
+  it('is steered by a push to the side, and looking round steers nothing', () => {
+    const c = thumbs();
+    lockIt(c);
+    c.read();
+    slide(2, 50, -10);
+    let f = c.read();
+    expect(f.locked).toBe(true);
+    expect(f.steer).toBeGreaterThan(0.8);
+    expect(f.turn).toBe(0);
+    touch(window, 'pointerup', 2, 200, 250);
+    expect(c.read()).toMatchObject({ locked: true, steer: 0 });
+    // A resting thumb, or one pushed ahead, does nothing.
+    slide(3, 4, -50);
+    expect(c.read()).toMatchObject({ locked: true, steer: 0 });
+    touch(window, 'pointerup', 3, 154, 210);
+    touch(host, 'pointerdown', 4, 600, 200);
+    touch(window, 'pointermove', 4, 700, 200);
+    f = c.read();
+    expect(f.turn).toBeGreaterThan(0.3);
+    expect(f).toMatchObject({ locked: true, steer: 0 });
+    key('keydown', 'KeyA');
+    expect(c.read().steer).toBe(-1);
+  });
+
+  it('leaves the sprint latch alone, and Sprint chooses between sprinting and running on', () => {
+    const c = thumbs();
+    lockIt(c);
+    c.read();
+    expect(button('sprint').classList.contains('is-on')).toBe(true);
+    touch(button('sprint'), 'pointerdown', 2, 780, 330);
+    touch(window, 'pointerup', 2, 780, 330);
+    expect(c.read()).toMatchObject({ locked: true, sprint: false });
+    touch(button('lock'), 'pointerdown', 3, 150, 178);
+    touch(window, 'pointerup', 3, 150, 178);
+    slide(4, 0, -50);
+    expect(c.read()).toMatchObject({ locked: false, sprint: false });
+  });
+
+  it('says why when it lets go by itself, and is gone when turned off in Settings', () => {
+    const c = thumbs();
+    const h = screen();
+    lockIt(c);
+    c.unlock('water');
+    h.update(hudFrame());
+    expect(part('hud-alert').textContent).toContain('water');
+    c.dispose();
+    const mine = new MineBox();
+    mine.change({ lock: false });
+    const off = new Controls(host, mine);
+    open.push(off);
+    off.read();
+    slide(6, 0, -100);
+    expect(host.querySelector('.stick')?.classList.contains('is-ready')).toBe(false);
+    touch(window, 'pointerup', 6, 150, 160);
+    key('keydown', 'KeyL');
+    expect(off.read().locked).toBe(false);
   });
 });
 

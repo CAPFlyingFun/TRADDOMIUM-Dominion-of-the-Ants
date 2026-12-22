@@ -31,6 +31,9 @@ function inGear(settings: WorldSettings, gear: number): WorldSettings {
   return geared.settings;
 }
 
+/** Up on her wings, not falling or hopping. */
+export const isFlying = (body: AntBody): boolean => body.mode === 'air' && notesOf(body).flying;
+
 const along = v3();
 
 export function stepAnt(body: AntBody, intent: AntIntent, ground: SurfaceWorld, world: WorldSettings, dt: number): void {

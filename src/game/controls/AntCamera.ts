@@ -99,15 +99,20 @@ export class AntCamera {
 
   constructor(private readonly camera: THREE.PerspectiveCamera) {}
 
-  /** Turn the view by this frame's drag, before the ant moves. */
-  aim(input: ControlFrame): CameraAnswer {
+  /** The way it faces, flat along its own floor. */
+  get ahead(): Readonly<Vec3> {
+    return this.view.ahead;
+  }
+
+  /** Turn the view by this frame's drag, before the ant moves. `along`: how far she is being steered to the right, for the view to come round with her, radians. */
+  aim(input: ControlFrame, along = 0): CameraAnswer {
     if (input.switchView) {
       this.firstPerson = !this.firstPerson;
       this.eyesPitch = 0;
       set(this.nudge, 0, 0, 0);
     }
     // Dragging right looks right, which is a turn the other way about `up`.
-    this.view.turn(-input.turn);
+    this.view.turn(-input.turn - along);
     if (this.firstPerson) this.eyesPitch = clamp(this.eyesPitch + input.tilt, -EYES_PITCH, EYES_PITCH);
     else {
       this.pitch = clamp(this.pitch + input.tilt, PITCH_UP, PITCH_DOWN);

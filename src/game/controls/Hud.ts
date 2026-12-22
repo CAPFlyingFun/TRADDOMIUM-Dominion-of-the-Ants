@@ -177,7 +177,7 @@ export class Hud {
 
     if (link.refused > this.refused) this.refusedUntil = now + REFUSED_FOR;
     this.refused = link.refused;
-    this.alert.say(linkWords(link.state) || (now < this.refusedUntil ? 'The room moved you back' : ''));
+    this.alert.say(linkWords(link.state) || (now < this.refusedUntil ? 'The room moved you back' : now < cockpit.noticeUntil ? cockpit.notice : ''));
     const players = link.state === 'online' ? link.players : 0;
     if (players !== this.playersShown) {
       this.playersShown = players;

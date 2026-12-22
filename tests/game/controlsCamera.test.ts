@@ -12,7 +12,7 @@ import { copy, dot, length, set, v3, type Vec3 } from '../../src/game/vec';
 const DT = 1 / 60;
 const L = 0.45;
 const DEG = Math.PI / 180;
-const IDLE: ControlFrame = { moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, sprint: false, pace: 0.75, fly: false, lift: 0, jump: false, switchView: false };
+const IDLE: ControlFrame = { moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, sprint: false, pace: 0.75, fly: false, lift: 0, jump: false, switchView: false, locked: false, lockX: 0, lockY: 1, steer: 0 };
 const HERE = world(2_551_015, -914_692);
 
 /** Flat faces, each with a point on it and the way out: a room is six of them. */

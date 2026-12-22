@@ -19,9 +19,12 @@ export interface Cockpit {
   bearing: number;
   /** Written by the screen: the menu panel is up, so nothing the thumbs do reaches her. */
   panelOpen: boolean;
+  /** Written by the lock: why it let go, in words, and until when to say so (`performance.now()`). */
+  notice: string;
+  noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, airborne: false, spent: false, firstPerson: false, bearing: 180, panelOpen: false });
+const fresh = (): Cockpit => ({ flies: false, airborne: false, spent: false, firstPerson: false, bearing: 180, panelOpen: false, notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

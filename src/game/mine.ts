@@ -39,6 +39,8 @@ export interface MyDials {
 export interface MySettings extends MyDials {
   readonly mode: SpeedMode;
   readonly blur: boolean;
+  /** May the stick, and the L key, lock her going? */
+  readonly lock: boolean;
 }
 
 export type DialId = keyof MyDials;
@@ -63,7 +65,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
 ]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
-  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), mode: 'adaptive', blur: true,
+  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), mode: 'adaptive', blur: true, lock: true,
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -76,6 +78,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   }
   if ((SPEED_MODES as readonly unknown[]).includes(from.mode)) out.mode = from.mode;
   if (typeof from.blur === 'boolean') out.blur = from.blur;
+  if (typeof from.lock === 'boolean') out.lock = from.lock;
   return Object.freeze(out as unknown as MySettings);
 }
 

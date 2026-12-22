@@ -9,10 +9,16 @@
  * NOTHING MAY LEAVE HER WALKING. A finger can end in many ways besides lifting:
  * it slides off the glass, a call comes in, the app goes behind another. Each
  * of those lets go of everything.
+ *
+ * THE LOCK is the one exception, and only on purpose: `travelLock.ts`. A thumb has
+ * to be LIFTED on the padlock. A touch the phone takes away, wherever it was,
+ * never locks her, and everything in the paragraph above unlocks her too, except
+ * the lifting of fingers, which is the whole point of it.
  */
 import { MineBox, MODE_NAMES } from '../mine';
 import { cockpit, clearCockpit } from './cockpit';
-import { pushOf, RUN_FROM, RUN_PACE, SprintLatch, STICK_REACH, Thumbs, type Move } from './thumbs';
+import { INNER_RING, LOCK_AT, pushOf, RUN_PACE, SprintLatch, STICK_REACH, Thumbs, type Move } from './thumbs';
+import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
 
 export interface ControlFrame {
   /** −1..1 each, never longer than 1 together. Up is away from the camera. */
@@ -31,11 +37,28 @@ export interface ControlFrame {
   /** Pressed since the last frame. */
   readonly jump: boolean;
   readonly switchView: boolean;
+  /** She keeps going by herself (`course.ts`). `lockX`, `lockY`: which way the push was when she was locked. */
+  readonly locked: boolean;
+  readonly lockX: number;
+  readonly lockY: number;
+  /** Locked: how hard she is being steered, −1 left .. 1 right. */
+  readonly steer: number;
 }
 
-type ButtonId = 'sprint' | 'rise' | 'sink' | 'land' | 'jump' | 'mode' | 'view';
+type ButtonId = 'sprint' | 'rise' | 'sink' | 'land' | 'jump' | 'mode' | 'view' | 'lock';
+
+/** Shares of the stick's reach: a sideways wobble that isn't steering, and how far back is a wish to stop. */
+const STEER_FROM = 0.2;
+const STOP_FROM = 0.45;
+/** Milliseconds the reason for unlocking stays up. */
+const SAY_FOR = 2600;
+/** Points: where the locked stick may stand so that all of it is on the screen, and where it stands for a keyboard. */
+const HOME_LEFT = 84;
+const HOME_TOP = LOCK_AT + 34;
+const HOME_BOTTOM = STICK_REACH + 14;
 
 const CHEVRON_UP = '<svg viewBox="0 0 20 10" aria-hidden="true"><path d="M3 8 10 2l7 6"/></svg>';
+const PADLOCK = '<svg viewBox="0 0 20 22" aria-hidden="true"><path d="M5.5 10V7a4.5 4.5 0 0 1 9 0v3"/><rect x="3" y="10" width="14" height="10" rx="2.5"/></svg>';
 const CHEVRON_DOWN = '<svg viewBox="0 0 20 10" aria-hidden="true"><path d="m3 2 7 6 7-6"/></svg>';
 
 /** Keys that would scroll the page or press whatever was last clicked. */
@@ -46,6 +69,11 @@ export class Controls {
   private readonly off: (() => void)[] = [];
   private readonly thumbs = new Thumbs();
   private readonly sprint = new SprintLatch();
+  readonly lock = new TravelLock();
+  /** The player pulled back to stop. That push is used up: it doesn't also walk her backward. */
+  private hush = false;
+  /** Where the locked stick stands, screen points. */
+  private readonly home = { x: HOME_LEFT, y: 0 };
   private fly = false;
   private jump = false;
   private view = false;
@@ -55,6 +83,7 @@ export class Controls {
   private readonly layer = document.createElement('div');
   private readonly ring = document.createElement('div');
   private readonly nub = document.createElement('div');
+  private readonly lane = document.createElement('div');
   private readonly buttons = new Map<ButtonId, HTMLButtonElement>();
   /** What the buttons last showed, so the page is touched only on a change. */
   private shown = '';
@@ -64,6 +93,7 @@ export class Controls {
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
     moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, sprint: false, pace: RUN_PACE, fly: false, lift: 0, jump: false, switchView: false,
+    locked: false, lockX: 0, lockY: 1, steer: 0,
   };
 
   constructor(private readonly surface: HTMLElement, private readonly mine = new MineBox()) {
@@ -86,6 +116,29 @@ export class Controls {
     const right = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft');
     const away = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown');
     const walking = right !== 0 || away !== 0;
+    this.thumbs.laneOpen = this.mine.now.lock && !this.lock.on;
+    f.steer = 0;
+    if (this.lock.on) {
+      const sx = stick === null ? 0 : (stick.x - stick.fromX) / STICK_REACH;
+      const sy = stick === null ? 0 : (stick.fromY - stick.y) / STICK_REACH;
+      if ((sy < -STOP_FROM && -sy > Math.abs(sx)) || away < 0) {
+        this.unlock('player');
+        this.hush = true;
+      } else {
+        const aside = Math.min(1, Math.max(0, (Math.abs(sx) - STEER_FROM) / (1 - STEER_FROM)));
+        f.steer = Math.min(1, Math.max(-1, Math.sign(sx) * aside + right));
+      }
+    }
+    if (this.hush && away >= 0 && (stick === null || Math.hypot(stick.x - stick.fromX, stick.y - stick.fromY) < STICK_REACH * STEER_FROM)) this.hush = false;
+    f.locked = this.lock.on;
+    if (this.lock.on || this.hush) {
+      f.moveX = 0;
+      f.moveY = this.lock.on ? 1 : 0;
+      this.sprint.update(false, cockpit.spent);
+      f.sprint = this.lock.on && (this.lock.sprint || this.held('ShiftLeft', 'ShiftRight') === 1);
+      this.finish(f);
+      return f;
+    }
     f.sprint = this.sprint.update(stick !== null || walking, cockpit.spent) || this.held('ShiftLeft', 'ShiftRight') === 1;
     if (stick !== null) pushOf(stick.x - stick.fromX, stick.y - stick.fromY, this.push, f.sprint);
     else this.push.x = this.push.y = 0;
@@ -98,6 +151,12 @@ export class Controls {
     }
     f.moveX = x;
     f.moveY = y;
+    this.finish(f);
+    return f;
+  }
+
+  /** The part of a frame that is the same locked or not. */
+  private finish(f: { -readonly [K in keyof ControlFrame]: ControlFrame[K] }): void {
     f.fly = this.fly;
     f.jump = this.jump;
     f.switchView = this.view;
@@ -105,7 +164,35 @@ export class Controls {
       + (cockpit.airborne && this.thumbs.held('rise') ? 1 : 0) - (this.thumbs.held('sink') ? 1 : 0)));
     this.fly = this.jump = this.view = false;
     this.show();
-    return f;
+  }
+
+  /** Stop going by herself. Whoever asks says why, and the player is told when it wasn't her own doing. */
+  unlock(why: LetGo): void {
+    if (!this.lock.on) return;
+    this.lock.drop();
+    if (LET_GO_WORDS[why] !== '') {
+      cockpit.notice = LET_GO_WORDS[why];
+      cockpit.noticeUntil = performance.now() + SAY_FOR;
+    }
+    this.drawStick();
+  }
+
+  /** Go on by herself, the way the push (right and up positive) points. */
+  private engage(x: number, y: number, at: { x: number; y: number }): void {
+    if (!this.mine.now.lock || cockpit.panelOpen) return;
+    const far = Math.hypot(x, y);
+    this.frame.lockX = far === 0 ? 0 : x / far;
+    this.frame.lockY = far === 0 ? 1 : y / far;
+    this.lock.engage();
+    this.hush = false;
+    this.settle(at);
+    this.drawStick();
+  }
+
+  /** The locked stick stays where the thumb left it, moved in from the edges so its padlock can be reached. */
+  private settle(at: { x: number; y: number }): void {
+    this.home.x = Math.max(HOME_LEFT, at.x);
+    this.home.y = Math.max(HOME_TOP, Math.min(window.innerHeight - HOME_BOTTOM, at.y));
   }
 
   get element(): HTMLElement {
@@ -114,6 +201,8 @@ export class Controls {
 
   /** Let go of every finger and key. */
   release(): void {
+    this.unlock(cockpit.panelOpen ? 'menu' : 'away');
+    this.hush = false;
     this.thumbs.clear();
     this.keys.clear();
     this.sprint.clear();
@@ -137,7 +226,12 @@ export class Controls {
     this.layer.className = 'thumbs';
     this.ring.className = 'stick';
     this.nub.className = 'stick-nub';
-    this.ring.append(this.nub);
+    const inner = document.createElement('div');
+    inner.className = 'stick-inner';
+    inner.style.width = inner.style.height = `${INNER_RING * 100}%`;
+    this.lane.className = 'lane';
+    this.lane.innerHTML = '<i></i><i></i><i></i>';
+    this.ring.append(inner, this.lane, this.nub);
     this.layer.append(this.ring);
     const pad = document.createElement('div');
     pad.className = 'pad';
@@ -160,6 +254,7 @@ export class Controls {
     add('sprint', '<span>Sprint</span>', 'Sprint', pad);
     add('mode', '<span></span>', 'Speed', this.layer);
     add('view', '<span>View</span>', 'Look through her eyes', this.layer);
+    add('lock', PADLOCK, 'Unlock', this.ring);
     this.surface.append(this.layer);
   }
 
@@ -167,14 +262,15 @@ export class Controls {
   private show(): void {
     const { flies, airborne, spent, firstPerson, panelOpen } = cockpit;
     const { mode } = this.mine.now;
-    const now = `${mode} ${+flies + +airborne * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +this.sprint.on * 32}`;
+    const now = `${mode} ${+flies + +airborne * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +this.sprint.on * 32 + +this.lock.on * 64 + +this.lock.sprint * 128}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
     this.layer.hidden = panelOpen;
-    b('sprint').classList.toggle('is-on', this.sprint.on);
+    const sprinting = this.lock.on ? this.lock.sprint : this.sprint.on;
+    b('sprint').classList.toggle('is-on', sprinting);
     b('sprint').classList.toggle('is-resting', spent);
-    b('sprint').setAttribute('aria-pressed', String(this.sprint.on));
+    b('sprint').setAttribute('aria-pressed', String(sprinting));
     b('rise').hidden = !flies;
     b('rise').classList.toggle('is-resting', spent && !airborne);
     b('rise').classList.toggle('is-lift', airborne);
@@ -192,13 +288,27 @@ export class Controls {
   /** Straight from the touch, not once a frame: the ring must never trail the thumb. */
   private drawStick(): void {
     const s = this.thumbs.stick;
-    this.ring.classList.toggle('is-held', s !== null);
-    if (s === null) return;
+    const locked = this.lock.on;
+    const { where, at } = this.thumbs.lane();
+    const { classList } = this.ring;
+    classList.toggle('is-held', s !== null);
+    classList.toggle('is-locked', locked);
+    classList.toggle('is-arming', !locked && where === 'arming');
+    classList.toggle('is-ready', !locked && where === 'ready');
+    // The padlock waits at the end of the lane, and sits close over the ring once she is locked.
+    this.ring.style.setProperty('--lock-at', `${locked ? STICK_REACH + 26 : at}px`);
+    if (s === null) {
+      if (!locked) return;
+      this.ring.style.transform = `translate(${this.home.x}px, ${this.home.y}px)`;
+      this.nub.style.transform = `translate(0px, ${-STICK_REACH * 0.62}px)`;
+      classList.remove('is-running');
+      return;
+    }
     const dx = s.x - s.fromX;
     const dy = s.y - s.fromY;
     this.ring.style.transform = `translate(${s.fromX}px, ${s.fromY}px)`;
     this.nub.style.transform = `translate(${dx}px, ${dy}px)`;
-    this.ring.classList.toggle('is-running', Math.hypot(dx, dy) >= STICK_REACH * RUN_FROM);
+    classList.toggle('is-running', !locked && Math.hypot(dx, dy) >= STICK_REACH * INNER_RING);
   }
 
   // ---- What is listened to ------------------------------------------------
@@ -234,7 +344,13 @@ export class Controls {
       if (thumbs.stick !== null) this.drawStick();
     });
     const lift = (e: PointerEvent): void => {
+      const s = thumbs.stick;
+      // Only a finger that really lifted, and only on the padlock itself.
+      const lock = e.type === 'pointerup' && s !== null && thumbs.lane(e.pointerId).where === 'ready';
+      const from = s === null ? null : { x: s.fromX, y: s.fromY, dx: s.x - s.fromX, dy: s.y - s.fromY };
       if (!thumbs.up(e.pointerId)) return;
+      if (lock && from !== null) this.engage(from.dx, -from.dy, from);
+      else if (this.lock.on && from !== null && thumbs.stick === null) this.settle(from);
       for (const [id, b] of this.buttons) if (!thumbs.held(id)) b.classList.remove('is-down');
       this.drawStick();
     };
@@ -277,6 +393,7 @@ export class Controls {
       }
       if (e.code === 'KeyC') this.mine.nextMode();
       if (e.code === 'KeyV') this.view = true;
+      if (e.code === 'KeyL') this.turnLock();
     }, false);
     this.on<KeyboardEvent>(window, 'keyup', (e) => {
       this.keys.delete(e.code);
@@ -284,13 +401,28 @@ export class Controls {
   }
 
   private press(id: ButtonId): void {
-    if (id === 'sprint' && !cockpit.spent) this.sprint.tap();
+    if (id === 'sprint') {
+      if (this.lock.on) this.lock.sprint = !this.lock.sprint;
+      else if (!cockpit.spent) this.sprint.tap();
+    }
+    if (id === 'lock') this.unlock('player');
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.airborne)) this.fly = true;
     if (id === 'jump') this.jump = true;
     if (id === 'mode') this.mine.nextMode();
     if (id === 'view') this.view = true;
     this.show();
+  }
+
+  /** The L key: on, the way the keys push her or straight ahead, and off again. */
+  private turnLock(): void {
+    if (this.lock.on) {
+      this.unlock('player');
+      return;
+    }
+    const x = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft');
+    const y = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown');
+    this.engage(y > 0 ? x : 0, y > 0 ? y : 1, { x: HOME_LEFT + 40, y: window.innerHeight - HOME_BOTTOM - 20 });
   }
 
   /** Let go of every finger, or of every one but `keep`. */

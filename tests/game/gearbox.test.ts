@@ -65,6 +65,13 @@ describe('Adaptive', () => {
     expect(down.jump).toBeLessThan(0.06);
   });
 
+  it('comes all the way down even if she sets off again half way', () => {
+    const box = new Gearbox();
+    hold(box, mine(), true, 8);
+    expect(hold(box, mine(), false, GRACE + 0.2).share).toBeGreaterThan(0.7);
+    expect(hold(box, mine(), true, 1).share).toBe(0.5);
+  });
+
   it('uses her own timing and speeds, and never goes past the world’s', () => {
     const quick = mine({ delay: 1, change: 0.5, precision: 40, travel: 80 });
     const box = new Gearbox();
