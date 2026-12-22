@@ -11,7 +11,6 @@ import { assets } from '../../engine/assets/assets';
 import { fetchCoarseDem } from '../../engine/assets/demSource';
 import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
 import { OpenMeteo } from '../../engine/assets/openMeteo';
-import { skyLoaderFor } from '../../engine/assets/skySource';
 import { tierFor, type TextureTier } from '../../engine/assets/textureQuality';
 import { fetchVeg } from '../../engine/assets/vegSource';
 import { WorldObjects } from '../../engine/flora/WorldObjects';
@@ -37,6 +36,7 @@ import { LiveWeather } from '../../engine/world/weather/liveWeather';
 import { SkyModel } from '../../engine/world/weather/skyModel';
 import { heldHourMs, sunPosition } from '../../engine/world/weather/solar';
 import type { WeatherNow } from '../../engine/world/weather/weather';
+import { DrawnSky } from './drawnSky';
 import { makeSeaGround, type SeaGround } from './seaGround';
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -80,6 +80,7 @@ export class Island {
   readonly ocean: OceanView;
   private readonly seaGround: SeaGround;
   private readonly sky: SkyView;
+  private readonly drawnSky = new DrawnSky();
   private readonly source: LiveWeather;
 
   /** Download the island and get the ground under `start` ready to stand on. */
@@ -125,7 +126,7 @@ export class Island {
     this.objects = new WorldObjects({
       field: this.field, habitatAt: (at) => this.habitat.at(at), seed: WORLD_SEED, detail, radius: objectRadius(detail),
     });
-    this.sky = new SkyView({ tier, load: skyLoaderFor({ base }) });
+    this.sky = new SkyView({ tier, own: this.drawnSky });
     this.sky.bind({ sun: this.sun, hemisphere: this.skyLight, fog: this.fog, background: this.background });
     const shadow = shadowFor(detail);
     this.sky.setShadow(shadow.mapSize > 0 ? shadow : null);
@@ -179,6 +180,7 @@ export class Island {
     this.weather = this.source.sample(eye);
     const sun = sunPosition(heldHourMs(Date.now(), hour), worldToGeo(eye));
     this.sunElevation = (sun.elevation * 180) / Math.PI;
+    this.drawnSky.update(sun, this.weather, dt);
     this.sky.update(skyLook(this.weather, sun), camera);
     this.objects.update(eye, eyeHeight);
   }
@@ -213,6 +215,7 @@ export class Island {
     this.seaTextures.dispose();
     this.objects.dispose();
     this.sky.dispose();
+    this.drawnSky.dispose();
   }
 
   /** Models go through the engine's one loader. */

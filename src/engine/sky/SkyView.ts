@@ -129,11 +129,33 @@ import type { TextureTier } from '../assets/textureQuality';
 import { shadowCasts, shadowIntensityFor, shadowNormalBias, type ShadowSpec } from './shadows';
 import { sightFor, type Rgb, type SkyLook } from './skyLook';
 
-export interface SkyViewOptions {
+/**
+ * A sky the owner draws himself, in place of the photographs. He moves it;
+ * this only puts it where the dome was, and takes the fog and the background
+ * from it so that they meet its rim without a line.
+ */
+export interface OwnDome {
+  readonly mesh: THREE.Object3D;
+  /** What the fog fades to: the dome's colour at the horizon, in three's working space. */
+  readonly rim: THREE.Color;
+}
+
+type LoadSky = (id: SkyImageId, tier: TextureTier) => Promise<THREE.Texture>;
+
+/**
+ * Photographs, or a dome of the owner's own. With the second no photograph is
+ * ever asked for, and the lights still follow the look.
+ */
+export type SkyViewOptions = {
   readonly tier: TextureTier;
   /** One sky at one rung, when it is first needed. `assets/skySource.skyLoaderFor` is the real one. */
-  readonly load: (id: SkyImageId, tier: TextureTier) => Promise<THREE.Texture>;
-}
+  readonly load: LoadSky;
+  readonly own?: undefined;
+} | {
+  readonly tier: TextureTier;
+  readonly load?: undefined;
+  readonly own: OwnDome;
+};
 
 /** What the OWNER hands in. The view writes into these and constructs none of them. */
 export interface SkyLights {
@@ -304,7 +326,8 @@ export class SkyView {
   private readonly dome: THREE.Mesh;
   private readonly material: THREE.ShaderMaterial;
   private readonly placeholder: THREE.DataTexture;
-  private readonly load: SkyViewOptions['load'];
+  private readonly load: LoadSky | null;
+  private readonly own: OwnDome | null;
   private readonly slots = new Map<SkyImageId, Slot>();
   private lights: SkyLights | null = null;
   private disposed = false;
@@ -324,7 +347,8 @@ export class SkyView {
 
   constructor(options: SkyViewOptions) {
     this.tier = options.tier;
-    this.load = options.load;
+    this.load = options.load ?? null;
+    this.own = options.own ?? null;
     this.group.name = 'sky';
 
     // A 1 × 1 texture for a sampler that has nothing yet: the shader
@@ -359,7 +383,7 @@ export class SkyView {
     this.dome.name = 'skydome';
     this.dome.frustumCulled = false;
     this.dome.renderOrder = DOME_RENDER_ORDER;
-    this.group.add(this.dome);
+    this.group.add(this.own?.mesh ?? this.dome);
   }
 
   /** Hand in the scene's lights, fog and background. The view writes into these and nothing else outside itself. */
@@ -472,26 +496,7 @@ export class SkyView {
     if (this.disposed) return;
     camera.getWorldPosition(this.eye);
 
-    // THE DOME, on the eye and just inside the far plane.
-    this.dome.position.copy(this.eye);
-    this.dome.scale.setScalar(Math.max(camera.near * 2, camera.far * DOME_OF_FAR));
-
-    // THE MAPS. `image` is always needed; `nextImage` only once the mix
-    // has left zero, so a fade that has not begun does not fetch.
-    const a = this.request(look.image);
-    const b = look.mix > 0 ? this.request(look.nextImage) : this.slots.get(look.nextImage) ?? null;
-    const u = this.uniforms;
-    u.uMapA.value = a.texture ?? this.placeholder;
-    u.uHasA.value = a.texture === null ? 0 : 1;
-    u.uMapB.value = b?.texture ?? this.placeholder;
-    u.uHasB.value = b?.texture ? 1 : 0;
-    u.uRotA.value = domeRotationFor(look.image, look.sunAzimuth);
-    u.uRotB.value = domeRotationFor(look.nextImage, look.sunAzimuth);
-    u.uMix.value = look.mix;
-    u.uDim.value = look.dimming;
-    srgb(this.horizon, look.horizon);
-    u.uHorizon.value.copy(this.horizon);
-    this.release();
+    if (this.load !== null) this.updateDome(look, camera, this.load);
 
     // THE LIGHTS, THE FOG AND THE BACKGROUND — the scene's, written into.
     const lights = this.lights;
@@ -523,9 +528,10 @@ export class SkyView {
     srgb(hemisphere.color, look.hemisphereSky);
     srgb(hemisphere.groundColor, look.hemisphereGround);
     hemisphere.intensity = look.hemisphereIntensity;
-    background.copy(this.horizon);
+    const rim = this.own?.rim ?? this.horizon;
+    background.copy(rim);
     if (fog !== null) {
-      fog.color.copy(this.horizon);
+      fog.color.copy(rim);
       if ((fog as THREE.FogExp2).isFogExp2) {
         (fog as THREE.FogExp2).density = look.fogDensity;
       } else {
@@ -536,14 +542,37 @@ export class SkyView {
     }
   }
 
+  /** The photographs' dome: on the eye and just inside the far plane, wearing the look's two. */
+  private updateDome(look: SkyLook, camera: THREE.PerspectiveCamera, load: LoadSky): void {
+    this.dome.position.copy(this.eye);
+    this.dome.scale.setScalar(Math.max(camera.near * 2, camera.far * DOME_OF_FAR));
+
+    // THE MAPS. `image` is always needed; `nextImage` only once the mix
+    // has left zero, so a fade that has not begun does not fetch.
+    const a = this.request(look.image, load);
+    const b = look.mix > 0 ? this.request(look.nextImage, load) : this.slots.get(look.nextImage) ?? null;
+    const u = this.uniforms;
+    u.uMapA.value = a.texture ?? this.placeholder;
+    u.uHasA.value = a.texture === null ? 0 : 1;
+    u.uMapB.value = b?.texture ?? this.placeholder;
+    u.uHasB.value = b?.texture ? 1 : 0;
+    u.uRotA.value = domeRotationFor(look.image, look.sunAzimuth);
+    u.uRotB.value = domeRotationFor(look.nextImage, look.sunAzimuth);
+    u.uMix.value = look.mix;
+    u.uDim.value = look.dimming;
+    srgb(this.horizon, look.horizon);
+    u.uHorizon.value.copy(this.horizon);
+    this.release();
+  }
+
   /** The slot for a sky, requesting its texture the first time. */
-  private request(id: SkyImageId): Slot {
+  private request(id: SkyImageId, load: LoadSky): Slot {
     let slot = this.slots.get(id);
     if (slot === undefined) {
       const fresh: Slot = { texture: null, pending: true, read: true, idle: 0 };
       slot = fresh;
       this.slots.set(id, fresh);
-      this.load(id, this.tier).then(
+      load(id, this.tier).then(
         (texture) => {
           // THE RACE IS REAL: a view disposed while the file was in
           // flight, or a slot released and re-requested meanwhile, must
