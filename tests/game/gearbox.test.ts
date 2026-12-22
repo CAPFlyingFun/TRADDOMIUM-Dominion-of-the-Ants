@@ -77,6 +77,10 @@ describe('Adaptive', () => {
     const box = new Gearbox();
     expect(hold(box, quick, true, 0.9).share).toBeCloseTo(0.4, 6);
     expect(hold(box, quick, true, 0.8).share).toBeCloseTo(0.8, 6);
+    // No wait at all still comes back down.
+    const eager = new Gearbox();
+    expect(hold(eager, mine({ delay: 0 }), true, 2.1).share).toBe(1);
+    expect(hold(eager, mine({ delay: 0 }), false, 2).share).toBe(0.5);
     // A travel speed under the precision speed isn't a way to slow down by sprinting.
     expect(hold(new Gearbox(), mine({ precision: 90, travel: 50 }), true, 10).share).toBeCloseTo(0.9, 6);
     const greedy = readMine({ precision: 500, travel: 900, slow: 400 });

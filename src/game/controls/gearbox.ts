@@ -39,8 +39,9 @@ export class Gearbox {
       if (this.broken > GRACE) this.going = 0;
     }
     // Setting off again on the way down doesn't stop the way down: the wait starts afresh.
-    if (travelling && this.going >= mine.delay) this.up = Math.min(1, this.up + dt / mine.change);
-    else if (this.going < mine.delay) this.up = Math.max(0, this.up - dt / (mine.change * BACK));
+    const waited = this.going >= mine.delay && this.broken <= GRACE;
+    if (!waited) this.up = Math.max(0, this.up - dt / (mine.change * BACK));
+    else if (travelling) this.up = Math.min(1, this.up + dt / mine.change);
     const low = mine.precision / 100, high = Math.max(low, mine.travel / 100);
     return Math.min(1, low + (high - low) * smooth(this.up));
   }
