@@ -23,9 +23,9 @@ const TAU = Math.PI * 2;
 export const LAYER = Object.freeze({
   midSoil: 0, midSand: 1, midRock: 2, midLitter: 3,
   fineSoil: 4, fineSand: 5, fineRock: 6, fineLitter: 7,
-  lumps: 8, ripples: 9, patch: 10,
+  lumps: 8, ripples: 9, patch: 10, bark: 11,
 });
-export const LAYER_COUNT = 11;
+export const LAYER_COUNT = 12;
 
 export interface Tiles {
   /** LAYER_COUNT pictures of TILE_SIDE × TILE_SIDE × 4 bytes. */
@@ -293,7 +293,7 @@ export function bakeTiles(): Tiles {
   const make = (layer: number, fill: (sheet: Sheet, rand: () => number) => void): void => {
     const sheet = new Sheet();
     fill(sheet, mulberry32(0x50_1100 + layer));
-    if (layer <= LAYER.fineLitter) sheet.even(layer <= LAYER.midLitter ? 90 : 26);
+    if (layer <= LAYER.fineLitter || layer === LAYER.bark) sheet.even(layer <= LAYER.midLitter || layer === LAYER.bark ? 90 : 26);
     steepest[layer] = sheet.finish(data, layer, layer <= LAYER.midLitter ? 7 : 0);
   };
 
@@ -390,6 +390,22 @@ export function bakeTiles(): Tiles {
       // Steeper on the lee side.
       s.h[i] += 20 * (0.5 + 0.5 * Math.sin(phase + 0.45 * Math.sin(phase))) * (0.25 + strong[i]);
     }
+  });
+
+  // Bark, with the grain running along v: long plates, the furrows between them, and threads.
+  make(LAYER.bark, (s, r) => {
+    const along = (): number => Math.PI / 2 + (r() - 0.5) * 0.28;
+    const strip = (from: number, to: number, long: number, tall: number, sink: number, flat: number): void => {
+      const x = r() * TILE_SIDE, y = r() * TILE_SIDE;
+      const wide = from + (to - from) * r();
+      s.grain(x, y, Math.min(78, wide * long * (0.7 + 0.6 * r())), wide, along(), wide * tall, s.at(x, y) - wide * tall * sink, flat, Math.floor(r() * 256), []);
+    };
+    s.hills(6, 5, 30);
+    for (let i = 0; i < 330; i += 1) strip(7, 19, 5, 0.75, 0.35, 0.45);
+    for (let i = 0; i < 900; i += 1) strip(2, 5, 9, 0.7, 0.4, 0.2);
+    for (let i = 0; i < 1500; i += 1) strip(0.9, 1.6, 22, 0.9, 0.4, 0);
+    for (let i = 0; i < 120; i += 1) s.pit(r() * TILE_SIDE, r() * TILE_SIDE, 2 + 4 * r() ** 2, 4);
+    s.soften(1);
   });
 
   // Four plain noises, for what lies where: not slopes and heights like the rest.

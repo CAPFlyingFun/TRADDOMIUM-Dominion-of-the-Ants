@@ -11,8 +11,6 @@ import type { WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
 import type { Habitat } from '../../engine/world/habitat';
-import type { ObjectCellId } from '../../engine/world/objects/cells';
-import type { CellPopulation } from '../../engine/world/objects/populate';
 import { WORLD_SEED } from '../../engine/world/objects/seed';
 import { GroundMesh, MESH_SIZES } from './GroundMesh';
 import type { GroundLook } from './look';
@@ -22,6 +20,7 @@ import { GroundShape, HABITAT_STEP } from './shape';
 import type { Solid, SolidSource, SurfaceKind } from './surface';
 import { plantShapes } from './plantShapes';
 import { PlantSolids } from './plantSolids';
+import { PropDress } from './PropDress';
 import { SolidIndex } from './SolidIndex';
 import { ThingsView } from './ThingsView';
 import { ThingStore } from './thingStore';
@@ -36,8 +35,6 @@ export interface GroundDetailOptions {
   readonly look: GroundLook;
   /** The scene's sun. Left out, it is looked for beside this group. */
   readonly sun?: THREE.DirectionalLight;
-  /** What the renderer already knows grows in a square (`WorldObjects.populationOf`). Saves working it out again. */
-  readonly populationOf?: (id: ObjectCellId) => CellPopulation | null;
 }
 
 /** Above this, cm, the fine ground isn't drawn at all. */
@@ -50,6 +47,7 @@ export class GroundDetail implements SolidSource {
   readonly group = new THREE.Group();
   private readonly shape: GroundShape;
   private readonly paint: GroundPaint;
+  private readonly props: PropDress;
   private readonly mesh: GroundMesh;
   private readonly store: ThingStore;
   private readonly things: ThingsView;
@@ -71,12 +69,13 @@ export class GroundDetail implements SolidSource {
     this.group.name = 'ground-detail';
     this.shape = new GroundShape(options.habitatAt);
     this.paint = new GroundPaint(this.shape, options.quality);
+    this.props = new PropDress(this.paint);
     options.look.paint = this.paint;
     const heightAt = (wx: number, wz: number): number => options.baseHeight({ wx, wz } as WorldPoint) + this.shape.rise(wx, wz);
     this.mesh = new GroundMesh(MESH_SIZES[options.quality], this.paint, heightAt, options.baseHeight);
     const detail = detailFor(options.quality);
     this.plants = new PlantSolids({
-      seed: WORLD_SEED, habitatAt: options.habitatAt, baseHeight: options.baseHeight, shapes: plantShapes(), detail, radius: objectRadius(detail), populationOf: options.populationOf,
+      seed: WORLD_SEED, habitatAt: options.habitatAt, baseHeight: options.baseHeight, shapes: plantShapes(), detail, radius: objectRadius(detail),
     });
     this.store = new ThingStore(new ThingMaker(this.shape, heightAt, (wx, wz) => this.plants.under(wx, wz)));
     this.solids = new SolidIndex(this.store, this.plants);
@@ -119,6 +118,7 @@ export class GroundDetail implements SolidSource {
     this.was.known = true;
     this.frame += 1;
 
+    this.props.dress(this.group.parent);
     this.learnHabitat(at);
     this.followSun(at, height, above);
 
@@ -196,6 +196,7 @@ export class GroundDetail implements SolidSource {
   dispose(): void {
     this.mesh.dispose();
     this.things.dispose();
+    this.props.dispose();
     this.paint.dispose();
     this.shadow?.dispose();
     this.options.look.paint = null;

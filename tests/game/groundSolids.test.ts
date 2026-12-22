@@ -24,11 +24,10 @@ const drawnBy = (quality: 'low' | 'medium' | 'high', p: WorldPoint): WorldObject
   o.update(p, island.baseHeight(p) + 3);
   return o;
 };
-const plantsFor = (quality: 'low' | 'medium' | 'high', o?: WorldObjects): PlantSolids => {
+const plantsFor = (quality: 'low' | 'medium' | 'high'): PlantSolids => {
   const detail = detailFor(quality);
   return new PlantSolids({
     seed: WORLD_SEED, habitatAt: island.habitatAt, baseHeight: island.baseHeight, shapes: plantShapes(), detail, radius: objectRadius(detail),
-    populationOf: o === undefined ? undefined : (id) => o.populationOf(id),
   });
 };
 const detailAt = (p: WorldPoint): GroundDetail => {
@@ -66,7 +65,7 @@ describe("climbing the engine's plants and stones", () => {
     for (const quality of ['low', 'medium'] as const) {
       for (const p of Object.values(PLACES)) {
         setOrigin(p);
-        const o = drawnBy(quality, p), plants = plantsFor(quality, o);
+        const o = drawnBy(quality, p), plants = plantsFor(quality);
         const base = island.baseHeight(p), stood = o.group.position, R = 90;
         const at = toLocal(p), here = { lx: at.lx - stood.x, lz: at.lz - stood.z };
         const solids: Solid[] = [];
@@ -135,6 +134,7 @@ describe("climbing the engine's plants and stones", () => {
 
 describe('solidsNear', () => {
   it('never misses a solid in reach, wherever and however far it is asked', () => {
+    let pebbles = 0;
     for (const p of Object.values(PLACES)) {
       const g = detailAt(p);
       const all: Solid[] = [...g.solidsNear(p, g.heightAt(p), 24)];
@@ -147,7 +147,10 @@ describe('solidsNear', () => {
         const reach = 0.5 + (i % 6) * 0.5;
         const got = new Set(g.solidsNear(at, h, reach).map(name));
         for (const s of all) {
-          if (solidDistance(s, at.wx, h, at.wz, out) > reach || s.shape === 'ellipsoid') continue;
+          // A pebble's distance is an estimate; the ball that fits inside it is not.
+          const away = s.shape === 'ellipsoid' ? Math.hypot(at.wx - s.x, h - s.y, at.wz - s.z) - Math.min(s.rx, s.ry, s.rz) : solidDistance(s, at.wx, h, at.wz, out);
+          if (away > reach) continue;
+          if (s.shape === 'ellipsoid') pebbles += 1;
           near += 1;
           expect(got.has(name(s))).toBe(true);
         }
@@ -155,6 +158,7 @@ describe('solidsNear', () => {
       if (p === PLACES.forest) expect(near).toBeGreaterThan(1000);
       g.dispose();
     }
+    expect(pebbles).toBeGreaterThan(300);
   }, 60_000);
 
   it('answers the same place with the same list, in microseconds', () => {

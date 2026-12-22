@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import { stableHash } from '../../engine/world/random';
-import { LESS_SKY, nearSunLoop } from './NearShadow';
+import { castInto, SKY_SHARE, nearSunLoop } from './NearShadow';
 import { LIGHT_GAIN, type GroundPaint } from './paint';
 import { SCRAPS, SCRAP_THICK } from './scraps';
 import type { ThingStore } from './thingStore';
@@ -87,7 +87,7 @@ export class ThingsView {
     shape.setAttribute('aThing', thing);
     // Its true size, so the far picture (`scene/TwoPass.ts`) can skip it.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), CLASSES[BITS].far + 30);
-    mesh.castShadow = shadow;
+    if (shadow) castInto('near', mesh);
     mesh.onBeforeRender = (_gl, _scene, camera) => { this.eye.value.setFromMatrixPosition(camera.matrixWorld).sub(this.group.position); };
     if (shadow) mesh.customDepthMaterial = this.depth(material === this.materials[1]);
     mesh.receiveShadow = true;
@@ -287,7 +287,7 @@ export class ThingsView {
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           normal = normalize(normal + (viewMatrix * vec4(bump, 0.0)).xyz);`)
         .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LESS_SKY}`);
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
     };
     material.shadowSide = THREE.FrontSide;
     this.materials.push(material);
