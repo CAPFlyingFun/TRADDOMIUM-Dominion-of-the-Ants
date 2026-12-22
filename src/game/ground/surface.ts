@@ -46,6 +46,12 @@ export interface SlabSolid {
   readonly hx: number; readonly hy: number; readonly hz: number;
   readonly up: Vec3; readonly side: Vec3;
   readonly round: number;
+  /**
+   * When given, the plate is a triangle and not a box: three corners as x, z
+   * pairs in the plate's own axes, `hy` thick either way. `hx` and `hz` are then
+   * only how far the corners reach. One flat face of a stone or a stem is this.
+   */
+  readonly corners?: readonly number[];
 }
 
 /** Solid positions are x = wx, y = height, z = wz, all in cm. */
@@ -79,6 +85,35 @@ export interface SolidSource {
 const axis = v3();
 const n = v3();
 
+/** Signed distance from (x, z) to a triangle in its own plane; which way is out goes in `n.x`, `n.z`. */
+function triangleDistance(c: readonly number[], x: number, z: number): number {
+  let best = Infinity, inside = true;
+  const turn = (c[2] - c[0]) * (c[5] - c[1]) - (c[3] - c[1]) * (c[4] - c[0]) < 0 ? -1 : 1;
+  for (let i = 0; i < 6; i += 2) {
+    const j = i === 4 ? 0 : i + 2;
+    const ex = c[j] - c[i], ez = c[j + 1] - c[i + 1];
+    const px = x - c[i], pz = z - c[i + 1];
+    const t = Math.min(1, Math.max(0, (px * ex + pz * ez) / Math.max(1e-12, ex * ex + ez * ez)));
+    const dx = px - ex * t, dz = pz - ez * t;
+    const d = dx * dx + dz * dz;
+    if ((ex * pz - ez * px) * turn < 0) inside = false;
+    if (d < best) {
+      best = d;
+      n.x = dx;
+      n.z = dz;
+      if (d < 1e-14) {
+        n.x = ez * turn;
+        n.z = -ex * turn;
+      }
+    }
+  }
+  const l = Math.sqrt(n.x * n.x + n.z * n.z) || 1;
+  const way = inside && best >= 1e-14 ? -1 : 1;
+  n.x *= way / l;
+  n.z *= way / l;
+  return Math.sqrt(best) * (inside ? -1 : 1);
+}
+
 /** Signed distance to one solid; the outward normal goes in `out`. */
 export function solidDistance(s: Solid, x: number, y: number, z: number, out: Vec3): number {
   if (s.shape === 'capsule') {
@@ -86,8 +121,9 @@ export function solidDistance(s: Solid, x: number, y: number, z: number, out: Ve
     const len2 = dx * dx + dy * dy + dz * dz;
     const t = len2 < 1e-12 ? 0 : Math.min(1, Math.max(0, ((x - s.ax) * dx + (y - s.ay) * dy + (z - s.az) * dz) / len2));
     set(out, x - (s.ax + dx * t), y - (s.ay + dy * t), z - (s.az + dz * t));
-    const d = Math.hypot(out.x, out.y, out.z);
-    normalize(out);
+    const d = Math.sqrt(out.x * out.x + out.y * out.y + out.z * out.z);
+    if (d > 1e-9) set(out, out.x / d, out.y / d, out.z / d);
+    else set(out, 0, 1, 0);
     return d - (s.ra + (s.rb - s.ra) * t);
   }
   const up = s.up, side = s.side;
@@ -99,11 +135,27 @@ export function solidDistance(s: Solid, x: number, y: number, z: number, out: Ve
   let d: number;
   if (s.shape === 'ellipsoid') {
     // The standard bounded estimate: exact on the surface, close to it nearby.
-    const k0 = Math.hypot(lx / s.rx, ly / s.ry, lz / s.rz);
-    set(n, lx / (s.rx * s.rx), ly / (s.ry * s.ry), lz / (s.rz * s.rz));
-    const k1 = Math.hypot(n.x, n.y, n.z);
+    const ax = lx / s.rx, ay = ly / s.ry, az = lz / s.rz;
+    const k0 = Math.sqrt(ax * ax + ay * ay + az * az);
+    set(n, ax / s.rx, ay / s.ry, az / s.rz);
+    const k1 = Math.sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
     d = k1 < 1e-9 ? -Math.min(s.rx, s.ry, s.rz) : (k0 * (k0 - 1)) / k1;
     normalize(n);
+  } else if (s.corners !== undefined) {
+    const flat = triangleDistance(s.corners, lx, lz);
+    const deep = Math.abs(ly) - s.hy;
+    const over = ly < 0 ? -1 : 1;
+    if (flat > 0 && deep > 0) {
+      d = Math.sqrt(flat * flat + deep * deep);
+      set(n, (n.x * flat) / d, (over * deep) / d, (n.z * flat) / d);
+    } else if (flat > deep) {
+      d = flat;
+      n.y = 0;
+    } else {
+      d = deep;
+      set(n, 0, over, 0);
+    }
+    d -= s.round;
   } else {
     const qx = Math.abs(lx) - s.hx, qy = Math.abs(ly) - s.hy, qz = Math.abs(lz) - s.hz;
     const ox = Math.max(qx, 0), oy = Math.max(qy, 0), oz = Math.max(qz, 0);
@@ -131,9 +183,33 @@ export interface GroundSource {
   kindAt?(at: WorldPoint): SurfaceKind;
 }
 
+/**
+ * True when a solid is certainly farther than `best`, from a ball drawn round
+ * it. Pebbles are always measured: their distance is an estimate, and this
+ * mustn't overrule it.
+ */
+function beyond(s: Solid, x: number, y: number, z: number, best: number): boolean {
+  let dx: number, dy: number, dz: number, r: number;
+  if (s.shape === 'slab') {
+    dx = x - s.x;
+    dy = y - s.y;
+    dz = z - s.z;
+    r = Math.sqrt(s.hx * s.hx + s.hy * s.hy + s.hz * s.hz) + s.round;
+  } else if (s.shape === 'capsule') {
+    dx = x - (s.ax + s.bx) * 0.5;
+    dy = y - (s.ay + s.by) * 0.5;
+    dz = z - (s.az + s.bz) * 0.5;
+    const lx = s.bx - s.ax, ly = s.by - s.ay, lz = s.bz - s.az;
+    r = Math.sqrt(lx * lx + ly * ly + lz * lz) * 0.5 + (s.ra > s.rb ? s.ra : s.rb);
+  } else return false;
+  const far = best + r;
+  return far > 0 && dx * dx + dy * dy + dz * dz >= far * far;
+}
+
 /** The terrain and the solids together, answering as one. */
 export class CombinedSurface implements SurfaceWorld {
   private readonly probe = v3();
+  private readonly beside = { wx: 0, wz: 0 };
 
   constructor(
     private readonly ground: GroundSource,
@@ -151,17 +227,27 @@ export class CombinedSurface implements SurfaceWorld {
     return this.water(at);
   }
 
+  /** The ground a little way off. One point is reused, so asking makes no garbage. */
+  private heightBeside(at: WorldPoint, dx: number, dz: number): number {
+    this.beside.wx = at.wx + dx;
+    this.beside.wz = at.wz + dz;
+    return this.ground.heightAt(this.beside as WorldPoint);
+  }
+
   nearest(at: WorldPoint, height: number, out: SurfaceHit): SurfaceHit {
     // The ground as a gentle slope: the height gap, shortened by how steep it is.
     const e = 0.1;
     const h = this.ground.heightAt(at);
-    const gx = (this.ground.heightAt({ wx: at.wx + e, wz: at.wz } as WorldPoint) - this.ground.heightAt({ wx: at.wx - e, wz: at.wz } as WorldPoint)) / (2 * e);
-    const gz = (this.ground.heightAt({ wx: at.wx, wz: at.wz + e } as WorldPoint) - this.ground.heightAt({ wx: at.wx, wz: at.wz - e } as WorldPoint)) / (2 * e);
+    const gx = (this.heightBeside(at, e, 0) - this.heightBeside(at, -e, 0)) / (2 * e);
+    const gz = (this.heightBeside(at, 0, e) - this.heightBeside(at, 0, -e)) / (2 * e);
     normalize(set(out.normal, -gx, 1, -gz));
     out.distance = (height - h) * out.normal.y;
     out.kind = this.ground.kindAt?.(at) ?? 'soil';
     if (this.solids !== null) {
-      for (const s of this.solids.solidsNear(at, height, this.reach)) {
+      const near = this.solids.solidsNear(at, height, this.reach);
+      for (let i = 0; i < near.length; i += 1) {
+        const s = near[i];
+        if (beyond(s, at.wx, height, at.wz, out.distance)) continue;
         const d = solidDistance(s, at.wx, height, at.wz, this.probe);
         if (d < out.distance) {
           out.distance = d;

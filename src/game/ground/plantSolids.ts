@@ -1,0 +1,412 @@
+/**
+ * THE ENGINE'S PLANTS, TWIGS, STONES AND TREES AS THINGS TO CLIMB.
+ *
+ * Where each one stands comes from `populateCell` and how it is turned from
+ * `plantTransformOf`, the same two functions the renderer uses, so any phone
+ * gets the same answer. Its surface is the drawn shape's own triangles
+ * (`plantShapes.ts` hands them in), each a thin plate, so there is no gap
+ * between what she sees and what she stands on.
+ *
+ * Only what is near is unfolded into plates, and only when first asked for.
+ *
+ * Pure.
+ */
+import { world, type WorldPoint } from '../../engine/world/coords';
+import { HD_STEP } from '../../engine/world/dem';
+import type { Habitat } from '../../engine/world/habitat';
+import { objectBudgetFor } from '../../engine/world/objects/budget';
+import { CELL_SPAN, cellCentre, cellKey, type ObjectCellId } from '../../engine/world/objects/cells';
+import { FAMILY_SPECS, familyReach, keepFraction, OBJECT_FAMILIES, type ObjectFamily } from '../../engine/world/objects/families';
+import { GROWS_LIKE_GRASS, plantTransformOf, type PlantVector } from '../../engine/world/objects/plantTransform';
+import { populateCell, GRASS_BROAD, GRASS_SEED_HEAD, TREE_PALM, TREE_SCRUB, type CellPopulation, type FamilyBatch } from '../../engine/world/objects/populate';
+import { plateOf, SolidList } from './solidBox';
+import type { Solid, SurfaceKind } from './surface';
+
+export interface PlantShape {
+  /** Nine numbers a triangle, in the shape's own units. */
+  readonly corners: Float32Array;
+  /** For a solid body, the middle of it seen from each corner. Null for a sheet. */
+  readonly cores: Float32Array | null;
+  readonly kind: SurfaceKind;
+  /** How much of the way to its middle a body is filled in. */
+  readonly fill: number;
+}
+export type PlantShapes = Readonly<Record<ObjectFamily, readonly PlantShape[]>>;
+
+export interface PlantSolidsOptions {
+  readonly seed: number;
+  readonly habitatAt: (at: WorldPoint) => Habitat;
+  /** The survey's height: plants are rooted in it, not in the bumps. */
+  readonly baseHeight: (at: WorldPoint) => number;
+  readonly shapes: PlantShapes;
+  /** The quality's name and how far objects reach at it: they decide which ones are drawn. */
+  readonly detail: string;
+  readonly radius: number;
+  /** A square already worked out by the renderer, if it has it. Saves doing it twice. */
+  readonly populationOf?: (id: ObjectCellId) => CellPopulation | null;
+}
+
+/** Leaves and fronds are this thick, cm. */
+const SHEET = 0.03;
+/** Where the renderer reads the ground's tilt under a stone (`WorldObjects.CONTACT_STEP`), cm. */
+const CONTACT_STEP = 25;
+/** A blade drawn thinner than this is climbed as a thread, cm. */
+const THREAD = 0.06;
+/** Bins across a 16 m square, and the tiles plants are listed by, cm. */
+const BINS = 16;
+const BIN = CELL_SPAN / BINS;
+const TILE = 50;
+
+/**
+ * Families worked out together. The far-reaching ones are wanted from squares
+ * away; grass costs more than all the rest and gets a frame to itself.
+ */
+const GROUPS: readonly (readonly ObjectFamily[])[] = [
+  ['tree', 'rock', 'shrub'],
+  ['twig', 'stone', 'fern', 'reed', 'flower', 'leaf', 'broadleaf', 'coastal'],
+  ['grass'],
+];
+
+interface FamilyIndex {
+  readonly batch: FamilyBatch;
+  /** Only what the renderer draws close by has a rank under this. */
+  readonly limit: number;
+  readonly starts: Uint16Array;
+  readonly items: Uint16Array;
+}
+
+interface CellIndex {
+  readonly id: ObjectCellId;
+  readonly up: PlantVector;
+  readonly families: Partial<Record<ObjectFamily, FamilyIndex>>;
+}
+
+interface Plant {
+  readonly family: ObjectFamily;
+  readonly cell: CellIndex;
+  readonly batch: FamilyBatch;
+  readonly i: number;
+  readonly wx: number;
+  readonly wz: number;
+  readonly foot: number;
+  readonly size: number;
+  readonly out: number;
+  list: SolidList | null;
+  /** The last question that looked at it. */
+  asked: number;
+}
+
+/** How far a plant can reach sideways from its foot, over its size. Generous. */
+const reachOf = (family: ObjectFamily, size: number, girth: number): number => {
+  switch (family) {
+    case 'grass': case 'reed': return size * 0.65 + 1;
+    case 'twig': return size * 1.15;
+    case 'stone': case 'rock': return size * 0.85;
+    case 'tree': return size * 0.6;
+    case 'fern': return size * girth * 1.05 + size * 0.35;
+    case 'flower': return size * 0.55 + size * girth;
+    case 'leaf': return size * 1.15;
+    case 'shrub': return size * girth * 0.55 + size * 0.2;
+    case 'broadleaf': return size * girth * 1.75 + size * 0.3;
+    case 'coastal': return size * girth * 0.6 + size * 0.2;
+  }
+};
+/** The farthest any of a family can reach, for choosing which bins to look in, cm. */
+const FARTHEST: Readonly<Record<ObjectFamily, number>> = Object.freeze({
+  grass: 66, reed: 118, twig: 70, stone: 18, rock: 215, tree: 1600, fern: 120, flower: 35, leaf: 15, shrub: 150, broadleaf: 90, coastal: 110,
+});
+
+export class PlantSolids {
+  private readonly cells = new Map<string, CellIndex>();
+  private readonly tiles = new Map<number, Plant[]>();
+  private readonly plants = new Map<string, Plant>();
+  private readonly majors = new Map<string, Float64Array>();
+  private asking = 0;
+  private readonly draw: Readonly<Record<ObjectFamily, number>>;
+  private readonly caps: Readonly<Record<ObjectFamily, number>>;
+
+  constructor(private readonly options: PlantSolidsOptions) {
+    const budget = objectBudgetFor(options.detail);
+    this.draw = budget.draw;
+    this.caps = budget.caps;
+  }
+
+  /** Everything to climb whose box touches this one. */
+  gather(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
+    this.asking += 1;
+    for (let tz = Math.floor(z0 / TILE); tz <= Math.floor(z1 / TILE); tz += 1) {
+      for (let tx = Math.floor(x0 / TILE); tx <= Math.floor(x1 / TILE); tx += 1) {
+        for (const p of this.tile(tx, tz)) {
+          // A plant can be listed in several tiles.
+          if (p.asked === this.asking) continue;
+          p.asked = this.asking;
+          if (y0 > p.foot + p.size * 1.1 + 1) continue;
+          const wide = p.family === 'tree' && y1 < p.foot + p.size * 0.28 ? p.size * 0.045 + Math.max(0, y1 - p.foot) * 0.3 : p.out;
+          const dx = Math.max(x0 - p.wx, 0, p.wx - x1), dz = Math.max(z0 - p.wz, 0, p.wz - z1);
+          if (dx * dx + dz * dz > wide * wide) continue;
+          p.list ??= this.unfold(p);
+          p.list.touching(x0, y0, z0, x1, y1, z1, out);
+        }
+      }
+    }
+  }
+
+  /** Work ahead: a few families of one nearby square a frame, then the tiles round her. True if there was something to do. */
+  prepare(at: WorldPoint): boolean {
+    const near = 260;
+    for (let dz = -1; dz <= 1; dz += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const cx = Math.floor((at.wx + dx * near) / CELL_SPAN), cz = Math.floor((at.wz + dz * near) / CELL_SPAN);
+        const c = this.cell(cx, cz);
+        for (const group of GROUPS) {
+          if (c.families[group[0]] !== undefined) continue;
+          this.index(c, group);
+          return true;
+        }
+      }
+    }
+    for (let dz = -1; dz <= 1; dz += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const tx = Math.floor(at.wx / TILE) + dx, tz = Math.floor(at.wz / TILE) + dz;
+        if (this.tiles.has(tileKey(tx, tz))) continue;
+        this.tile(tx, tz);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** 0..1: how near a trunk or bush this is. The same on every phone and quality. */
+  under(wx: number, wz: number): number {
+    let most = 0;
+    const cx = Math.floor(wx / CELL_SPAN), cz = Math.floor(wz / CELL_SPAN);
+    const u = wx / CELL_SPAN - cx, v = wz / CELL_SPAN - cz;
+    const edge = 160 / CELL_SPAN;
+    for (let dz = v < edge ? -1 : 0; dz <= (v > 1 - edge ? 1 : 0); dz += 1) {
+      for (let dx = u < edge ? -1 : 0; dx <= (u > 1 - edge ? 1 : 0); dx += 1) {
+        const m = this.majorsOf(cx + dx, cz + dz);
+        for (let i = 0; i < m.length; i += 3) most = Math.max(most, 1 - Math.hypot(wx - m[i], wz - m[i + 1]) / m[i + 2]);
+      }
+    }
+    return Math.min(1, most * 1.4);
+  }
+
+  /** Trunks and bushes in a square: where, and how far their fallen leaves lie. */
+  private majorsOf(cx: number, cz: number): Float64Array {
+    const key = `${cx},${cz}`;
+    let m = this.majors.get(key);
+    if (m === undefined) {
+      const known = this.options.populationOf?.({ cx, cz });
+      const p = known ?? populateCell({ cx, cz }, { seed: this.options.seed, habitatAt: this.options.habitatAt, families: ['tree', 'shrub'] });
+      const out: number[] = [];
+      for (const family of ['tree', 'shrub'] as const) {
+        const b = p.batches[family];
+        for (let i = 0; i < b.count; i += 1) out.push(b.wx[i], b.wz[i], Math.min(160, family === 'tree' ? 50 + b.size[i] * 0.06 : 15 + b.size[i] * 0.5));
+      }
+      m = Float64Array.from(out);
+      if (this.majors.size > 60) this.majors.clear();
+      this.majors.set(key, m);
+    }
+    return m;
+  }
+
+  private cell(cx: number, cz: number): CellIndex {
+    const key = cellKey({ cx, cz });
+    let c = this.cells.get(key);
+    if (c === undefined) {
+      const id = { cx, cz };
+      c = { id, up: this.upAt(cellCentre(id), HD_STEP), families: {} };
+      this.cells.set(key, c);
+    }
+    return c;
+  }
+
+  private index(c: CellIndex, group: readonly ObjectFamily[]): void {
+    const known = this.options.populationOf?.(c.id);
+    const population = known ?? populateCell(c.id, { seed: this.options.seed, habitatAt: this.options.habitatAt, families: group });
+    for (const family of group) c.families[family] = this.sorted(c, family, population.batches[family]);
+  }
+
+  /** One family of one square in bins, keeping only what the renderer draws close by. */
+  private sorted(c: CellIndex, family: ObjectFamily, batch: FamilyBatch): FamilyIndex {
+    const limit = this.limitOf(family, batch.count);
+    const starts = new Uint16Array(BINS * BINS + 1);
+    const binOf = (i: number): number => {
+      const x = Math.min(BINS - 1, Math.max(0, Math.floor((batch.wx[i] - c.id.cx * CELL_SPAN) / BIN)));
+      const z = Math.min(BINS - 1, Math.max(0, Math.floor((batch.wz[i] - c.id.cz * CELL_SPAN) / BIN)));
+      return z * BINS + x;
+    };
+    let kept = 0;
+    for (let i = 0; i < batch.count; i += 1) {
+      if (batch.rank[i] >= limit) continue;
+      starts[binOf(i) + 1] += 1;
+      kept += 1;
+    }
+    for (let b = 0; b < BINS * BINS; b += 1) starts[b + 1] += starts[b];
+    const fill = starts.slice();
+    const items = new Uint16Array(kept);
+    for (let i = 0; i < batch.count; i += 1) if (batch.rank[i] < limit) items[fill[binOf(i)]++] = i;
+    return { batch, limit, starts, items };
+  }
+
+  /**
+   * The rank under which the renderer draws a thing close by: its share for
+   * this quality, or less where the whole family is over its cap. The cap counts
+   * everything in sight, which is judged from how thick it stands here.
+   */
+  private limitOf(family: ObjectFamily, count: number): number {
+    const draw = this.draw[family], cap = this.caps[family];
+    const reach = familyReach(family, this.options.radius);
+    const perArea = count / (CELL_SPAN * CELL_SPAN);
+    const seen = (limit: number): number => {
+      let sum = 0;
+      const steps = 32;
+      for (let k = 0; k < steps; k += 1) {
+        const d = ((k + 0.5) / steps) * reach;
+        sum += 2 * Math.PI * d * (reach / steps) * Math.min(limit, keepFraction(family, d, reach) * draw);
+      }
+      return sum * perArea;
+    };
+    if (FAMILY_SPECS[family].major || seen(draw) <= cap) return draw;
+    let lo = 0, hi = draw;
+    for (let k = 0; k < 14; k += 1) {
+      const mid = (lo + hi) / 2;
+      if (seen(mid) > cap) hi = mid;
+      else lo = mid;
+    }
+    return lo;
+  }
+
+  /** The plants that might reach into a half-metre tile. */
+  private tile(tx: number, tz: number): readonly Plant[] {
+    const key = tileKey(tx, tz);
+    let list = this.tiles.get(key);
+    if (list !== undefined) return list;
+    list = [];
+    const x0 = tx * TILE, z0 = tz * TILE, x1 = x0 + TILE, z1 = z0 + TILE;
+    for (const family of OBJECT_FAMILIES) {
+      const far = FARTHEST[family];
+      const bx0 = Math.floor((x0 - far) / BIN), bx1 = Math.floor((x1 + far) / BIN), bz0 = Math.floor((z0 - far) / BIN), bz1 = Math.floor((z1 + far) / BIN);
+      for (let bz = bz0; bz <= bz1; bz += 1) {
+        for (let bx = bx0; bx <= bx1; bx += 1) {
+          const cx = Math.floor(bx / BINS), cz = Math.floor(bz / BINS);
+          const c = this.cell(cx, cz);
+          if (c.families[family] === undefined) this.index(c, GROUPS.find((g) => g.includes(family)) as readonly ObjectFamily[]);
+          const f = c.families[family] as FamilyIndex;
+          const bin = (bz - cz * BINS) * BINS + bx - cx * BINS;
+          for (let k = f.starts[bin]; k < f.starts[bin + 1]; k += 1) {
+            const i = f.items[k];
+            const wx = f.batch.wx[i], wz = f.batch.wz[i];
+            const out = reachOf(family, f.batch.size[i], f.batch.girth[i]);
+            const dx = Math.max(x0 - wx, 0, wx - x1), dz = Math.max(z0 - wz, 0, wz - z1);
+            if (dx * dx + dz * dz > out * out) continue;
+            const id = `${family}:${cx},${cz}:${i}`;
+            let p = this.plants.get(id);
+            if (p === undefined) {
+              p = { family, cell: c, batch: f.batch, i, wx, wz, foot: this.options.baseHeight(world(wx, wz)), size: f.batch.size[i], out, list: null, asked: 0 };
+              this.plants.set(id, p);
+            }
+            list.push(p);
+          }
+        }
+      }
+    }
+    this.tiles.set(key, list);
+    return list;
+  }
+
+  /** The way out of the survey's ground at a point, read this far to each side, as the renderer reads it. */
+  private upAt(at: WorldPoint, step: number): PlantVector {
+    const h = this.options.baseHeight;
+    const gx = (h(world(at.wx - step, at.wz)) - h(world(at.wx + step, at.wz))) / (2 * step);
+    const gz = (h(world(at.wx, at.wz - step)) - h(world(at.wx, at.wz + step))) / (2 * step);
+    const l = Math.hypot(gx, 1, gz);
+    return { x: gx / l, y: 1 / l, z: gz / l };
+  }
+
+  /** Turn one plant's drawn triangles into plates, where it stands. */
+  private unfold(p: Plant): SolidList {
+    const { family, batch, i } = p;
+    const list = new SolidList();
+    const variant = batch.variant[i];
+    const t = plantTransformOf(
+      { family, size: batch.size[i], variant, girth: batch.girth[i], spin: batch.spin[i], lean: batch.lean[i], leanDir: batch.leanDir[i] },
+      { ground: GROWS_LIKE_GRASS.has(family) ? p.cell.up : this.upAt(world(p.wx, p.wz), CONTACT_STEP), cell: p.cell.up },
+    );
+    const shapes = this.options.shapes[family];
+    const shape = shapes[whichShape(family, variant, shapes.length)];
+    const ox = p.wx + t.origin.x, oy = p.foot + t.origin.y, oz = p.wz + t.origin.z;
+    const xx = t.x.x * t.scaleX, xy = t.x.y * t.scaleX, xz = t.x.z * t.scaleX;
+    const yx = t.y.x * t.scaleY, yy = t.y.y * t.scaleY, yz = t.y.z * t.scaleY;
+    const zx = t.z.x * t.scaleZ, zy = t.z.y * t.scaleZ, zz = t.z.z * t.scaleZ;
+    if (family === 'grass' && t.scaleX * 0.0655 < THREAD) {
+      const r = Math.max(0.02, t.scaleX * 0.033);
+      list.add({ shape: 'capsule', kind: 'plant', ax: ox, ay: oy, az: oz, bx: ox + yx, by: oy + yy, bz: oz + yz, ra: r, rb: r });
+      return list;
+    }
+    const place = (from: Float32Array, o: number, into: number[]): void => {
+      const a = from[o], b = from[o + 1], c = from[o + 2];
+      into.push(ox + xx * a + yx * b + zx * c, oy + xy * a + yy * b + zy * c, oz + xz * a + yz * b + zz * c);
+    };
+    const v: number[] = [], m: number[] = [];
+    for (let o = 0; o < shape.corners.length; o += 9) {
+      v.length = 0;
+      for (let k = 0; k < 9; k += 3) place(shape.corners, o + k, v);
+      if (shape.cores === null) {
+        const plate = plateOf(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], SHEET, 0.5, shape.kind);
+        if (plate !== null) list.add(plate);
+        continue;
+      }
+      m.length = 0;
+      for (let k = 0; k < 9; k += 3) place(shape.cores, o + k, m);
+      // Which way is out, and how far in the middle is, measured square to the face.
+      const ux = v[3] - v[0], uy = v[4] - v[1], uz = v[5] - v[2], wx = v[6] - v[0], wy = v[7] - v[1], wz = v[8] - v[2];
+      let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l;
+      ny /= l;
+      nz /= l;
+      let deep = Infinity, side = 0;
+      for (let k = 0; k < 9; k += 3) {
+        const d = (v[k] - m[k]) * nx + (v[k + 1] - m[k + 1]) * ny + (v[k + 2] - m[k + 2]) * nz;
+        side += d;
+        deep = Math.min(deep, Math.abs(d));
+      }
+      deep = Math.max(0.01, deep * shape.fill);
+      const plate = side >= 0
+        ? plateOf(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], deep, 1, shape.kind)
+        : plateOf(v[0], v[1], v[2], v[6], v[7], v[8], v[3], v[4], v[5], deep, 1, shape.kind);
+      if (plate !== null) list.add(plate);
+    }
+    return list;
+  }
+
+  /** Let go of what is far from here. */
+  forget(wx: number, wz: number): void {
+    if (this.tiles.size > 160 || this.plants.size > 3000) {
+      this.tiles.clear();
+      this.plants.clear();
+    }
+    for (const [key, c] of this.cells) {
+      const dx = Math.abs((c.id.cx + 0.5) * CELL_SPAN - wx), dz = Math.abs((c.id.cz + 0.5) * CELL_SPAN - wz);
+      if (Math.max(dx, dz) > CELL_SPAN * 2.6) this.cells.delete(key);
+    }
+  }
+
+  /** The survey changed: every foot and tilt must be read again. */
+  clear(): void {
+    this.tiles.clear();
+    this.plants.clear();
+    this.cells.clear();
+  }
+}
+
+const tileKey = (tx: number, tz: number): number => (tx + 1_048_576) * 4_194_304 + (tz + 1_048_576);
+
+/** The same choice `WorldObjects.compose` makes. */
+function whichShape(family: ObjectFamily, variant: number, count: number): number {
+  if (family === 'grass') return variant === GRASS_SEED_HEAD ? 2 : variant === GRASS_BROAD ? 1 : 0;
+  if (family === 'tree') return variant === TREE_PALM ? 2 : variant === TREE_SCRUB ? 1 : 0;
+  if (family === 'stone') return variant & 1;
+  return variant % count;
+}

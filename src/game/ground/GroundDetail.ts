@@ -5,14 +5,27 @@
  * ground is smooth. This adds everything smaller: bumps, crumbs, pebbles, twigs,
  * fallen leaves, stems. The same place always has the same things, on every
  * phone, because they are worked out from the position and never from chance.
- *
- * FOUNDATION VERSION: adds nothing. The Ground agent owns this folder.
  */
 import * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
+import { toLocal } from '../../engine/world/origin';
+import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
 import type { Habitat } from '../../engine/world/habitat';
+import type { ObjectCellId } from '../../engine/world/objects/cells';
+import type { CellPopulation } from '../../engine/world/objects/populate';
+import { WORLD_SEED } from '../../engine/world/objects/seed';
+import { GroundMesh, MESH_SIZES } from './GroundMesh';
 import type { GroundLook } from './look';
+import { NEAR_SHADOW, NearShadow } from './NearShadow';
+import { GroundPaint } from './paint';
+import { GroundShape, HABITAT_STEP } from './shape';
 import type { Solid, SolidSource, SurfaceKind } from './surface';
+import { plantShapes } from './plantShapes';
+import { PlantSolids } from './plantSolids';
+import { SolidIndex } from './SolidIndex';
+import { ThingsView } from './ThingsView';
+import { ThingStore } from './thingStore';
+import { ThingMaker } from './things';
 
 export interface GroundDetailOptions {
   /** The survey's own height. */
@@ -21,30 +34,169 @@ export interface GroundDetailOptions {
   readonly quality: 'low' | 'medium' | 'high';
   /** The big sheet's paint: tell it where to step aside. */
   readonly look: GroundLook;
+  /** The scene's sun. Left out, it is looked for beside this group. */
+  readonly sun?: THREE.DirectionalLight;
+  /** What the renderer already knows grows in a square (`WorldObjects.populationOf`). Saves working it out again. */
+  readonly populationOf?: (id: ObjectCellId) => CellPopulation | null;
 }
+
+/** Above this, cm, the fine ground isn't drawn at all. */
+const TOO_HIGH = 520;
+const clock = (): number => performance.now();
+/** Habitat grid points known each way round her. */
+const KNOWN = 30;
 
 export class GroundDetail implements SolidSource {
   readonly group = new THREE.Group();
+  private readonly shape: GroundShape;
+  private readonly paint: GroundPaint;
+  private readonly mesh: GroundMesh;
+  private readonly store: ThingStore;
+  private readonly things: ThingsView;
+  private readonly plants: PlantSolids;
+  private readonly solids: SolidIndex;
+  private readonly was = { wx: 0, wz: 0, known: false };
+  private readonly shadow: NearShadow | null;
+  private sun: THREE.DirectionalLight | null;
+  private readonly toSun = new THREE.Vector3(0, 1, 0);
+  private readonly here = new THREE.Vector3();
+  private readonly heading = { x: 0, z: 0 };
+  private speed = 0;
+  private frame = 0;
+  private readonly unknown: number[] = [];
+  private nodeX = NaN;
+  private nodeZ = NaN;
 
-  constructor(private readonly options: GroundDetailOptions) {}
+  constructor(private readonly options: GroundDetailOptions) {
+    this.group.name = 'ground-detail';
+    this.shape = new GroundShape(options.habitatAt);
+    this.paint = new GroundPaint(this.shape, options.quality);
+    options.look.paint = this.paint;
+    const heightAt = (wx: number, wz: number): number => options.baseHeight({ wx, wz } as WorldPoint) + this.shape.rise(wx, wz);
+    this.mesh = new GroundMesh(MESH_SIZES[options.quality], this.paint, heightAt, options.baseHeight);
+    const detail = detailFor(options.quality);
+    this.plants = new PlantSolids({
+      seed: WORLD_SEED, habitatAt: options.habitatAt, baseHeight: options.baseHeight, shapes: plantShapes(), detail, radius: objectRadius(detail), populationOf: options.populationOf,
+    });
+    this.store = new ThingStore(new ThingMaker(this.shape, heightAt, (wx, wz) => this.plants.under(wx, wz)));
+    this.solids = new SolidIndex(this.store, this.plants);
+    this.things = new ThingsView(this.store, this.paint, options.quality);
+    this.group.add(this.mesh.group, this.things.group);
+    this.sun = options.sun ?? null;
+    const near = NEAR_SHADOW[options.quality];
+    this.shadow = near === null ? null : new NearShadow(near);
+    if (this.shadow !== null) this.group.add(this.shadow.light, this.shadow.light.target);
+  }
 
   /** The walkable ground: survey plus small bumps. What feet and drawing both use. */
   heightAt(at: WorldPoint): number {
-    return this.options.baseHeight(at);
+    return this.options.baseHeight(at) + this.shape.rise(at.wx, at.wz);
   }
 
-  kindAt(_at: WorldPoint): SurfaceKind {
-    return 'soil';
+  kindAt(at: WorldPoint): SurfaceKind {
+    return this.shape.kindAt(at.wx, at.wz);
   }
 
-  solidsNear(_at: WorldPoint, _height: number, _reach: number): readonly Solid[] {
-    return [];
+  /** What there is to climb near a point. The list is reused: read it now, don't keep it. */
+  solidsNear(at: WorldPoint, height: number, reach: number): readonly Solid[] {
+    return this.solids.solidsNear(at, height, reach);
   }
 
   /** Once a frame, around the ant being watched. */
-  update(_at: WorldPoint, _height: number, _dt: number): void {}
+  update(at: WorldPoint, height: number, dt: number): void {
+    const above = Math.max(0, height - this.heightAt(at));
+    const first = !this.was.known;
+    if (dt > 0 && !first) {
+      const vx = (at.wx - this.was.wx) / dt, vz = (at.wz - this.was.wz) / dt;
+      const moved = Math.min(2000, Math.hypot(vx, vz));
+      // Quick to notice speed, slow to forget it, so squares don't flicker on and off.
+      this.speed = Math.max(moved, this.speed * Math.exp(-dt * 3));
+      this.heading.x = vx;
+      this.heading.z = vz;
+    }
+    this.was.wx = at.wx;
+    this.was.wz = at.wz;
+    this.was.known = true;
+    this.frame += 1;
+
+    this.learnHabitat(at);
+    this.paint.moveTo(at);
+    this.followSun(at, height, above);
+
+    const near = above < TOO_HIGH;
+    this.mesh.group.visible = near;
+    this.things.group.visible = near;
+    if (near) {
+      if (this.mesh.update(at, above, this.speed)) {
+        // A finer piece of the survey arrived: everything stands somewhere else now.
+        this.store.clear();
+        this.plants.clear();
+        this.solids.clear();
+        this.things.reset();
+      }
+      this.things.update(at, height, above, this.speed, clock);
+      if (first) this.things.finish();
+    }
+    this.paint.cut = near ? this.mesh.radius : 0;
+    if (near) this.workAhead(at, height);
+  }
+
+  /** Have what she is about to climb worked out before she reaches it. */
+  private workAhead(at: WorldPoint, height: number): void {
+    if (this.plants.prepare(at)) return;
+    // The spots a quarter of a second on, straight ahead and a little to each side.
+    const { x, z } = this.heading;
+    const fast = Math.hypot(x, z);
+    if (fast > 0.5 && fast < 60) {
+      const step = 1.5 + 2 * (this.frame % 3);
+      const side = ((this.frame >> 1) % 3) - 1;
+      const ux = x / fast, uz = z / fast;
+      this.solids.ready(at.wx + ux * step - uz * side * 1.8, height, at.wz + uz * step + ux * side * 1.8);
+    }
+    if (this.frame % 90 === 0) {
+      this.store.forget(at.wx, at.wz);
+      this.plants.forget(at.wx, at.wz);
+    }
+  }
+
+  private followSun(at: WorldPoint, height: number, above: number): void {
+    if (this.sun === null) {
+      this.group.parent?.traverse((o) => {
+        if (this.sun === null && (o as THREE.DirectionalLight).isDirectionalLight && o !== this.shadow?.light) this.sun = o as THREE.DirectionalLight;
+      });
+    }
+    if (this.sun !== null) this.toSun.copy(this.sun.position).sub(this.sun.target.position).normalize();
+    const p = toLocal(at);
+    this.shadow?.update(this.sun, this.toSun, this.here.set(p.lx, height, p.lz), above);
+  }
+
+  /** Keep the habitat known for the paint a long way out, a few points a frame. */
+  private learnHabitat(at: WorldPoint): void {
+    const x = Math.round(at.wx / HABITAT_STEP), z = Math.round(at.wz / HABITAT_STEP);
+    if (x !== this.nodeX || z !== this.nodeZ) {
+      const first = Number.isNaN(this.nodeX);
+      this.nodeX = x;
+      this.nodeZ = z;
+      this.unknown.length = 0;
+      for (let dz = -KNOWN; dz <= KNOWN; dz += 1) {
+        for (let dx = -KNOWN; dx <= KNOWN; dx += 1) if (!this.shape.knows(x + dx, z + dz)) this.unknown.push(x + dx, z + dz);
+      }
+      if (first) while (this.unknown.length > 0) this.learnOne();
+    }
+    for (let i = 0; i < 40 && this.unknown.length > 0; i += 1) this.learnOne();
+  }
+
+  private learnOne(): void {
+    const z = this.unknown.pop() as number, x = this.unknown.pop() as number;
+    this.shape.node(x, z);
+  }
 
   dispose(): void {
+    this.mesh.dispose();
+    this.things.dispose();
+    this.paint.dispose();
+    this.shadow?.dispose();
+    this.options.look.paint = null;
     this.group.removeFromParent();
   }
 }

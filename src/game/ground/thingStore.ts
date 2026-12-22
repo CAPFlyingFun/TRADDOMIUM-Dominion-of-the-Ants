@@ -1,0 +1,122 @@
+/**
+ * THE SQUARES OF THINGS IN USE, made once and shared by the picture and the
+ * climbing. A square asked for before it was made is made on the spot, so an
+ * answer is never missing, only sometimes a twentieth of a millisecond late.
+ *
+ * Pure.
+ */
+import { SCRAPS, SCRAP_THICK } from './scraps';
+import { plateOf, SolidList } from './solidBox';
+import type { Solid, SurfaceKind } from './surface';
+import {
+  AT_EXTRA, AT_FOOT, AT_LOOK, BALL, BITS, CLASSES, CRUMBS, LOOK, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings, type ThingMaker,
+} from './things';
+
+/** Things standing lower than this out of the ground are walked over, not on, cm. */
+export const LOW = 0.15;
+
+const KINDS: readonly SurfaceKind[] = ['soil', 'sand', 'rock', 'plant', 'plant', 'wood', 'plant', 'leaf'];
+
+interface Held {
+  readonly square: SquareOfThings;
+  solids: SolidList | null;
+}
+
+const key = (ix: number, iz: number): number => (ix + 16_777_216) * 33_554_432 + (iz + 16_777_216);
+
+export class ThingStore {
+  private readonly held: Map<number, Held>[] = CLASSES.map(() => new Map());
+  /** Squares made since the start: what streaming cost. */
+  made = 0;
+
+  constructor(private readonly maker: ThingMaker) {}
+
+  has(size: number, ix: number, iz: number): boolean {
+    return this.held[size].has(key(ix, iz));
+  }
+
+  private get(size: number, ix: number, iz: number): Held {
+    const k = key(ix, iz);
+    let h = this.held[size].get(k);
+    if (h === undefined) {
+      h = { square: this.maker.square(size, ix, iz), solids: null };
+      this.held[size].set(k, h);
+      this.made += 1;
+    }
+    return h;
+  }
+
+  square(size: number, ix: number, iz: number): SquareOfThings {
+    return this.get(size, ix, iz).square;
+  }
+
+  /** Everything to climb whose box touches this one. */
+  gather(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
+    // Grains are too low to matter. A thing can stick out of its square by half its length.
+    this.sift(CRUMBS, 1.7, x0, y0, z0, x1, y1, z1, out);
+    this.sift(BITS, 5, x0, y0, z0, x1, y1, z1, out);
+  }
+
+  private sift(size: number, out_: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
+    const span = CLASSES[size].pitch * CLASSES[size].places;
+    for (let iz = Math.floor((z0 - out_) / span); iz <= Math.floor((z1 + out_) / span); iz += 1) {
+      for (let ix = Math.floor((x0 - out_) / span); ix <= Math.floor((x1 + out_) / span); ix += 1) {
+        const h = this.get(size, ix, iz);
+        h.solids ??= solidsOf(h.square);
+        h.solids.touching(x0, y0, z0, x1, y1, z1, out);
+      }
+    }
+  }
+
+  /** Let go of squares that are far from here. */
+  forget(wx: number, wz: number): void {
+    this.held.forEach((map, size) => {
+      const c = CLASSES[size];
+      const span = c.pitch * c.places, reach = c.far + span * 2.5;
+      for (const [k, h] of map) if (Math.abs(h.square.x - wx) > reach || Math.abs(h.square.z - wz) > reach) map.delete(k);
+    });
+  }
+
+  /** The ground itself changed: everything must be laid again. */
+  clear(): void {
+    for (const map of this.held) map.clear();
+  }
+}
+
+/** The things in a square that stand high enough to climb. */
+export function solidsOf(sq: SquareOfThings): SolidList {
+  const list = new SolidList();
+  const d = sq.data;
+  for (let i = 0; i < sq.count; i += 1) {
+    const o = i * STRIDE;
+    const form = sq.form[i];
+    const x = sq.x + d[o + 9], y = sq.level + d[o + 10], z = sq.z + d[o + 11];
+    const sx = Math.hypot(d[o], d[o + 1], d[o + 2]), sy = Math.hypot(d[o + 3], d[o + 4], d[o + 5]), sz = Math.hypot(d[o + 6], d[o + 7], d[o + 8]);
+    const kind = KINDS[d[o + AT_LOOK]] ?? 'soil';
+    if (form === BALL) {
+      if (d[o + AT_EXTRA] < LOW && d[o + AT_LOOK] !== LOOK.moss) continue;
+      list.add({
+        shape: 'ellipsoid', kind, x, y, z, rx: sx, ry: sy, rz: sz,
+        side: { x: d[o] / sx, y: d[o + 1] / sx, z: d[o + 2] / sx }, up: { x: d[o + 3] / sy, y: d[o + 4] / sy, z: d[o + 5] / sy },
+      });
+    } else if (form === STICK) {
+      if (sx - d[o + AT_FOOT] < LOW * 0.9) continue;
+      list.add({ shape: 'capsule', kind, ax: x, ay: y, az: z, bx: x + d[o + 3], by: y + d[o + 4], bz: z + d[o + 5], ra: sx, rb: sx * STICK_TAPER });
+    } else if (form !== SHOOTS) {
+      if (d[o + AT_EXTRA] < 0.5) continue;
+      const { corners, triangles } = SCRAPS[form - SCRAP];
+      const thick = d[o + AT_EXTRA] * SCRAP_THICK;
+      const p: number[] = [];
+      for (let c = 0; c < corners.length; c += 3) {
+        const u = corners[c], v = corners[c + 1], w = corners[c + 2];
+        p.push(x + d[o] * u + d[o + 3] * v + d[o + 6] * w, y + d[o + 1] * u + d[o + 4] * v + d[o + 7] * w, z + d[o + 2] * u + d[o + 5] * v + d[o + 8] * w);
+      }
+      for (let t = 0; t < triangles.length; t += 3) {
+        const a = triangles[t] * 3, b = triangles[t + 1] * 3, c = triangles[t + 2] * 3;
+        const plate = plateOf(p[a], p[a + 1], p[a + 2], p[b], p[b + 1], p[b + 2], p[c], p[c + 1], p[c + 2], thick, 0.5, kind);
+        if (plate !== null) list.add(plate);
+      }
+    }
+  }
+  return list;
+}
