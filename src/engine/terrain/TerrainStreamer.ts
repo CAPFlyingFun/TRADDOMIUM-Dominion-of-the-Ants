@@ -11,16 +11,20 @@
  * on a border from dropping and fetching the same squares over and over.
  *
  * A square that hasn't arrived is not a hole: the whole-island grid answers
- * there, only softer. A square that failed is remembered as failed until the
- * camera has gone away and come back, so standing still never becomes a storm of
- * requests. Squares of deep sea floor have no file and are never asked for.
+ * there, only softer. A square that failed is left alone for `RETRY_AFTER_MS`
+ * and then asked for once more, so a phone that lost its signal gets its ground
+ * back, and standing still never becomes a storm of requests. Squares of deep
+ * sea floor have no file and are never asked for.
+ *
+ * A FRAME COSTS NOTHING. The list of what to fetch is made when the camera
+ * enters another square or a failed one is due, and only walked along otherwise.
  */
-import { decodeHdTile, hdTileAt, hdTileFromName, hdTileKey, hdTileName, hdTilesNear, HD_TILE_SPAN, type HdTileId } from '../world/dem';
+import { decodeHdTile, hdTileAt, hdTileKey, hdTileName, hdTileOrigin, hdTilesNear, HD_TILE_SPAN, type HdTileId } from '../world/dem';
 import { hasHdSquare } from '../world/hdSquares';
 import { repairGrid } from '../world/demRepair';
 import { fetchHdTile } from '../assets/demSource';
 import type { Heightfield } from '../world/heightfield';
-import type { WorldPoint } from '../world/coords';
+import { world, type WorldPoint } from '../world/coords';
 
 /** How far around the camera squares are wanted: 5 squares, 4.4 km. At most 11 x 11 of them, 1 MB. */
 export const WANT_REACH = 5 * HD_TILE_SPAN;
@@ -34,6 +38,9 @@ export const MAX_RESIDENT = 225;
 /** Squares fetched at once. They are 8 KB each, so waiting for one at a time would be all waiting. */
 export const MAX_IN_FLIGHT = 8;
 
+/** How long a square that failed is left alone. A fetch has already tried four times by then. */
+export const RETRY_AFTER_MS = 20_000;
+
 export interface TerrainStreamerOptions {
   readonly field: Heightfield;
   readonly wantReach?: number;
@@ -44,6 +51,8 @@ export interface TerrainStreamerOptions {
   /** Injected for tests, and so a probe can stream from disk. */
   readonly fetchTile?: (id: HdTileId) => Promise<ArrayBuffer>;
   readonly onError?: (name: string, error: unknown) => void;
+  /** Milliseconds, any start. Only spaces out retries. Injected for tests. */
+  readonly now?: () => number;
 }
 
 export interface StreamerStatus {
@@ -51,6 +60,11 @@ export interface StreamerStatus {
   readonly inFlight: number;
   readonly wanted: number;
   readonly failed: number;
+}
+
+interface Square {
+  readonly id: HdTileId;
+  readonly key: string;
 }
 
 export class TerrainStreamer {
@@ -61,12 +75,22 @@ export class TerrainStreamer {
   private readonly exists: (id: HdTileId) => boolean;
   private readonly fetchTile: (id: HdTileId) => Promise<ArrayBuffer>;
   private readonly onError?: (name: string, error: unknown) => void;
+  private readonly now: () => number;
 
-  private readonly resident = new Set<string>();
+  private readonly resident = new Map<string, HdTileId>();
   private readonly inFlight = new Set<string>();
   /** Aborts every download still in the air when the world goes away. */
   private readonly aborter = new AbortController();
-  private readonly failed = new Set<string>();
+  /** When each failed square may be asked for again. */
+  private readonly failed = new Map<string, number>();
+  private keep: ReadonlySet<string> = new Set();
+  /** What to ask for next, nearest first, and how far along the list we are. */
+  private queue: Square[] = [];
+  private next = 0;
+  /** The square the list was made for. */
+  private plannedCol = -1;
+  private plannedRow = -1;
+  private retryAt = Infinity;
   private wanted = 0;
   private disposed = false;
 
@@ -78,6 +102,7 @@ export class TerrainStreamer {
     this.exists = options.exists ?? ((id) => hasHdSquare(id.col, id.row));
     this.fetchTile = options.fetchTile ?? ((id) => fetchHdTile(id, { signal: this.aborter.signal }));
     this.onError = options.onError;
+    this.now = options.now ?? (() => performance.now());
   }
 
   status(): StreamerStatus {
@@ -87,6 +112,11 @@ export class TerrainStreamer {
       wanted: this.wanted,
       failed: this.failed.size,
     };
+  }
+
+  /** Is anything on its way or waiting its turn? */
+  get busy(): boolean {
+    return this.inFlight.size > 0 || this.next < this.queue.length;
   }
 
   /** Is every square within `reach` of here in memory (or known not to be coming)? */
@@ -102,26 +132,44 @@ export class TerrainStreamer {
   update(at: WorldPoint): void {
     if (this.disposed) return;
     const here = hdTileAt(at);
-    const far = (id: HdTileId): number => Math.max(Math.abs(id.col - here.col), Math.abs(id.row - here.row));
-    const want = hdTilesNear(at, this.wantReach).filter(this.exists).sort((a, b) => far(a) - far(b));
-    this.wanted = want.length;
-
-    const keep = new Set(hdTilesNear(at, this.keepReach).map(hdTileKey));
-    for (const key of [...this.resident]) {
-      if (keep.has(key)) continue;
-      const id = hdTileFromName(key);
-      if (id) this.field.dropTile(id);
-      this.resident.delete(key);
+    if (here.col !== this.plannedCol || here.row !== this.plannedRow || this.now() >= this.retryAt) {
+      this.plannedCol = here.col;
+      this.plannedRow = here.row;
+      this.plan(at, hdTileOrigin(here));
     }
-    // A tile that failed far away is worth trying again if we come back.
-    for (const key of [...this.failed]) if (!keep.has(key)) this.failed.delete(key);
-
-    for (const id of want) {
-      if (this.inFlight.size >= this.maxInFlight) break;
-      const key = hdTileKey(id);
-      if (this.resident.has(key) || this.inFlight.has(key) || this.failed.has(key)) continue;
+    while (this.next < this.queue.length && this.inFlight.size < this.maxInFlight) {
+      const { id, key } = this.queue[this.next];
+      this.next += 1;
       this.begin(id, key);
     }
+  }
+
+  /** Decide what to hold and what to fetch from here. Runs when the camera enters a square, not every frame. */
+  private plan(at: WorldPoint, corner: WorldPoint): void {
+    // Reaches are measured from the middle of the camera's square, so the
+    // answer is the same wherever in it she is.
+    const middle = world(corner.wx + HD_TILE_SPAN / 2, corner.wz + HD_TILE_SPAN / 2);
+    const now = this.now();
+    this.keep = new Set(hdTilesNear(middle, this.keepReach).map(hdTileKey));
+    for (const [key, id] of this.resident) {
+      if (this.keep.has(key)) continue;
+      this.field.dropTile(id);
+      this.resident.delete(key);
+    }
+    // A square that failed is worth trying again after a while, or if we left and came back.
+    this.retryAt = Infinity;
+    for (const [key, when] of this.failed) {
+      if (when <= now || !this.keep.has(key)) this.failed.delete(key);
+      else this.retryAt = Math.min(this.retryAt, when);
+    }
+
+    const want = hdTilesNear(middle, this.wantReach).filter(this.exists);
+    this.wanted = want.length;
+    this.queue = want
+      .map((id) => ({ id, key: hdTileKey(id), away: distanceTo(id, at) }))
+      .filter(({ key }) => !this.resident.has(key) && !this.inFlight.has(key) && !this.failed.has(key))
+      .sort((a, b) => a.away - b.away);
+    this.next = 0;
   }
 
   /**
@@ -135,6 +183,8 @@ export class TerrainStreamer {
   dispose(): void {
     this.disposed = true;
     this.inFlight.clear();
+    this.queue = [];
+    this.next = 0;
     this.aborter.abort();
   }
 
@@ -142,15 +192,17 @@ export class TerrainStreamer {
     this.inFlight.add(key);
     void this.fetchTile(id)
       .then((buffer) => {
-        // Dropped, evicted or disposed while it was in the air: the bytes
-        // are simply let go rather than added to a field that moved on.
-        if (this.disposed || !this.inFlight.has(key)) return;
+        // Disposed while it was in the air, or the camera has gone far away
+        // since: the bytes are simply let go.
+        if (this.disposed || !this.keep.has(key)) return;
         this.field.addTile(id, repairGrid(decodeHdTile(buffer)).grid);
-        this.resident.add(key);
+        this.resident.set(key, id);
       })
       .catch((error: unknown) => {
         if (this.disposed) return;
-        this.failed.add(key);
+        const when = this.now() + RETRY_AFTER_MS;
+        this.failed.set(key, when);
+        this.retryAt = Math.min(this.retryAt, when);
         const name = hdTileName(id);
         if (this.onError) this.onError(name, error);
         else console.warn(`[terrain] tile ${name} did not load; the coarse lattice covers it`, error);
@@ -159,4 +211,12 @@ export class TerrainStreamer {
         this.inFlight.delete(key);
       });
   }
+}
+
+/** From a point to the nearest edge of a square, world units. 0 inside it. */
+function distanceTo(id: HdTileId, at: WorldPoint): number {
+  const corner = hdTileOrigin(id);
+  const dx = Math.max(corner.wx - at.wx, 0, at.wx - corner.wx - HD_TILE_SPAN);
+  const dz = Math.max(corner.wz - at.wz, 0, at.wz - corner.wz - HD_TILE_SPAN);
+  return Math.hypot(dx, dz);
 }
