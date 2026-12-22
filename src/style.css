@@ -57,6 +57,7 @@ input { -webkit-user-select: text; user-select: text; }
   background: #0d0b08;
 }
 .loading-track { width: min(420px, 60vw); height: 6px; border-radius: 3px; background: rgba(241, 230, 208, 0.14); overflow: hidden; }
+.loading-version { margin-top: 6px; font-size: 16px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
 .loading-bar { height: 100%; width: 0; background: var(--ember); }
 
 #orient { display: none; }

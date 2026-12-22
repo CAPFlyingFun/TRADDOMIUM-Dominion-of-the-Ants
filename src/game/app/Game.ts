@@ -80,7 +80,7 @@ export class Game {
     if (this.menu === null) return;
     this.menu.dispose();
     this.menu = null;
-    const loading = new Loading();
+    const loading = new Loading(this.version);
     this.ui.append(loading.element);
     const identity: Identity = { playerId: playerId(), name: choice.name, kind: choice.kind };
     try {
