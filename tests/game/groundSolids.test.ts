@@ -20,6 +20,8 @@ const drawnBy = (quality: 'low' | 'medium' | 'high', p: WorldPoint): WorldObject
   const detail = detailFor(quality);
   const o = new WorldObjects({ field: island.field, habitatAt: island.habitatAt, seed: WORLD_SEED, detail, radius: objectRadius(detail) });
   o.prime(p, island.baseHeight(p) + 3);
+  // A frame, so the group is stood where its instances are measured from.
+  o.update(p, island.baseHeight(p) + 3);
   return o;
 };
 const plantsFor = (quality: 'low' | 'medium' | 'high', o?: WorldObjects): PlantSolids => {
@@ -65,7 +67,8 @@ describe("climbing the engine's plants and stones", () => {
       for (const p of Object.values(PLACES)) {
         setOrigin(p);
         const o = drawnBy(quality, p), plants = plantsFor(quality, o);
-        const base = island.baseHeight(p), here = toLocal(p), R = 90;
+        const base = island.baseHeight(p), stood = o.group.position, R = 90;
+        const at = toLocal(p), here = { lx: at.lx - stood.x, lz: at.lz - stood.z };
         const solids: Solid[] = [];
         plants.gather(p.wx - R - 1, base - 200, p.wz - R - 1, p.wx + R + 1, base + 300, p.wz + R + 1, solids);
         const m = new THREE.Matrix4(), out = v3(), q = new THREE.Vector3();
@@ -85,7 +88,7 @@ describe("climbing the engine's plants and stones", () => {
               for (const [u, v] of [[1 / 3, 1 / 3], [0.06, 0.06], [0.88, 0.06], [0.06, 0.88]]) {
                 q.copy(c[0]).multiplyScalar(1 - u - v).addScaledVector(c[1], u).addScaledVector(c[2], v);
                 if (Math.hypot(q.x - here.lx, q.z - here.lz) > R || q.y > base + 290) continue;
-                const w = toWorld(local(q.x, q.z));
+                const w = toWorld(local(q.x + stood.x, q.z + stood.z));
                 let best = Infinity;
                 for (const s of solids) best = Math.min(best, Math.abs(solidDistance(s, w.wx, q.y, w.wz, out)));
                 worst.set(mesh.name, Math.max(worst.get(mesh.name) ?? 0, best));
@@ -109,16 +112,16 @@ describe("climbing the engine's plants and stones", () => {
       for (const [name, p] of Object.entries(PLACES)) {
         setOrigin(p);
         const o = drawnBy(quality, p), plants = plantsFor(quality);
-        const here = toLocal(p), drawn = new Set<string>();
+        const at = toLocal(p), here = { lx: at.lx - o.group.position.x, lz: at.lz - o.group.position.z }, drawn = new Set<string>();
         for (const mesh of o.group.children as THREE.InstancedMesh[]) {
           if (mesh.name !== 'grass') continue;
           const a = mesh.instanceMatrix.array;
           for (let i = 0; i < mesh.count; i += 1) if (Math.hypot(a[i * 16 + 12] - here.lx, a[i * 16 + 14] - here.lz) < 150) drawn.add(`${a[i * 16 + 12].toFixed(0)},${a[i * 16 + 14].toFixed(0)}`);
         }
         const mine = new Set<string>();
-        for (const at of plants.standing(p, 150, 'grass')) {
-          const l = toLocal(at);
-          mine.add(`${Math.fround(l.lx).toFixed(0)},${Math.fround(l.lz).toFixed(0)}`);
+        for (const blade of plants.standing(p, 150, 'grass')) {
+          const l = toLocal(blade);
+          mine.add(`${(l.lx - o.group.position.x).toFixed(0)},${(l.lz - o.group.position.z).toFixed(0)}`);
         }
         const only = [...mine].filter((k) => !drawn.has(k)).length, missing = [...drawn].filter((k) => !mine.has(k)).length;
         expect(only, `${quality} ${name}: climbable but not drawn`).toBeLessThanOrEqual(1 + drawn.size * 0.03);
