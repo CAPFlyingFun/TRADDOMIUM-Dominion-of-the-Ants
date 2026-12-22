@@ -203,6 +203,8 @@ Every step ends with something you can play, plus an online check. A computer te
 
 **Later:** raids, territory control, alliances, seasons, more species, playable insects, the zombie event, VR.
 
+**Hiding and senses** (concealment, what AI can see, smell and feel, fading trails, Antenna Sense) is written up in [SENSES.md](SENSES.md). Planned for steps 3, 4 and 6. Not in the game yet.
+
 # Who builds what
 
 I build the foundation alone first: the new project, the copied island, the settings file, the shared host, and the rules for how parts talk to each other. Agents starting before that would each invent their own version. Then five agents work side by side, each in its own folder:

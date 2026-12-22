@@ -58,7 +58,7 @@ Every world has a host (`net/Host.ts`), and the host keeps the territories (`wor
 
 The server is `worker/`, named `dominion-relay`. How to put it up: [worker/README.md](../worker/README.md). `npm run relay:try` plays two people in one room on this computer.
 
-World ants fill a territory up to its population and give places up to players. Helper ants belong to a player and are never removed to make room.
+World ants fill a territory up to its population and give places up to players. Helper ants belong to a player and are never removed to make room. When they get senses, they follow [SENSES.md](SENSES.md): a brain is given what it noticed, never where the players are.
 
 ## Settings
 `src/game/settings.ts`: defaults → the world's own → the live test panel.
