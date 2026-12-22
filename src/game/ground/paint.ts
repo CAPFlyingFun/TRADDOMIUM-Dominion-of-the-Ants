@@ -11,12 +11,12 @@
 import * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
-import { nearSunLoop } from './NearShadow';
+import { LESS_SKY, nearSunLoop } from './NearShadow';
 import { HABITAT_SIDE, HABITAT_STEP, LAYINGS, RISE, type GroundShape, type Laying } from './shape';
 import { LAYER, LAYER_COUNT, TILE_SIDE, tiles } from './tiles';
 
 /** The scene's sun and sky are dim for bare ground, so its colours are lifted by this. Set to 1 if the lights are turned up. */
-export const LIGHT_GAIN = 2.3;
+export const LIGHT_GAIN = 2.9;
 
 const ORDER = ['broadA', 'broadB', 'wind', 'midA', 'midB', 'fine', 'patch', 'far', 'tiny'] as const satisfies readonly (keyof typeof LAYINGS)[];
 
@@ -105,7 +105,8 @@ export class GroundPaint {
           vec2 tilt = -up.xz / max(up.y, 0.15) + ground.slope;
           normal = normalize((viewMatrix * vec4(-tilt.x, 1.0, -tilt.y, 0.0)).xyz);
         }`)
-      .replace('#include <lights_fragment_begin>', nearSunLoop('ground.sun'));
+      .replace('#include <lights_fragment_begin>', nearSunLoop('ground.sun'))
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LESS_SKY}`);
   }
 
   dispose(): void {
@@ -167,16 +168,17 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
   Picture mid = Picture(vec2(0.0), 0.0, 0.0);
   Picture fine = Picture(vec2(0.0), 0.5, 0.5);
   float hollow = 0.5;
+  float nook = 1.0;
 
   if (away < 9000.0) {
-    float tall = soil * ${f(RISE.soil.broad)} + rock * ${f(RISE.rock.broad)} + litter * ${f(RISE.litter.broad)} + sand * ${f(RISE.sand.broad * 0.3)};
+    float tall = soil * ${f(RISE.soil.broad)} + rock * ${f(RISE.rock.broad)} + litter * ${f(RISE.litter.broad)} + sand * ${f(RISE.sand.broad * 0.2)};
     Picture a = picture(uLay[0], ${LAYER.lumps}, p, dx, dy);
     Picture b = picture(uLay[1], ${LAYER.lumps}, p, dx, dy);
     slope += (a.slope * 0.62 + b.slope * 0.38) * tall;
     hollow = a.h * 0.62 + b.h * 0.38;
     if (sand > 0.004) {
       Picture w = picture(uLay[2], ${LAYER.ripples}, p, dx, dy);
-      slope += w.slope * (0.7 * ${f(RISE.sand.broad)} * sand);
+      slope += w.slope * (0.8 * ${f(RISE.sand.broad)} * sand);
       hollow = mix(hollow, w.h, sand * 0.7);
     }
     for (int k = 0; k < 2; k++) {
@@ -198,10 +200,10 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
   if (away < 260.0) {
     float near = 1.0 - smoothstep(120.0, 260.0, away);
     fine = Picture(vec2(0.0), 0.0, 0.0);
-    lay(fine, soil, uLay[5], ${LAYER.fineSoil}, 0.05, p, dx, dy);
-    lay(fine, sand, uLay[5], ${LAYER.fineSand}, 0.042, p, dx, dy);
-    lay(fine, rock, uLay[5], ${LAYER.fineRock}, 0.035, p, dx, dy);
-    lay(fine, litter, uLay[5], ${LAYER.fineLitter}, 0.045, p, dx, dy);
+    lay(fine, soil, uLay[5], ${LAYER.fineSoil}, 0.066, p, dx, dy);
+    lay(fine, sand, uLay[5], ${LAYER.fineSand}, 0.05, p, dx, dy);
+    lay(fine, rock, uLay[5], ${LAYER.fineRock}, 0.045, p, dx, dy);
+    lay(fine, litter, uLay[5], ${LAYER.fineLitter}, 0.055, p, dx, dy);
     fine.h = mix(0.5, fine.h, near);
     fine.id = mix(0.5, fine.id, near);
     slope += fine.slope * near;
@@ -209,28 +211,31 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
     if (away < 40.0) {
       float close = 1.0 - smoothstep(12.0, 40.0, away);
       Picture tiny = Picture(vec2(0.0), 0.0, 0.0);
-      lay(tiny, soil + litter, uLay[8], ${LAYER.fineSoil}, 0.013, p, dx, dy);
-      lay(tiny, sand + rock, uLay[8], ${LAYER.fineRock}, 0.007, p, dx, dy);
+      lay(tiny, soil + litter, uLay[8], ${LAYER.fineSoil}, 0.026, p, dx, dy);
+      lay(tiny, sand, uLay[8], ${LAYER.fineSand}, 0.018, p, dx, dy);
+      lay(tiny, rock, uLay[8], ${LAYER.fineRock}, 0.016, p, dx, dy);
       slope += tiny.slope * close;
-      fine.id += (tiny.id - 0.5) * 0.35 * close;
-      fine.h += (tiny.h - 0.5) * 0.4 * close;
+      fine.id += (tiny.id - 0.5) * 0.55 * close;
+      nook = mix(1.0, mix(0.5, 1.12, smoothstep(0.1, 0.7, tiny.h)), close);
     }
   }
 
   // Colour: a dark and a light end for each sort of ground, and each grain somewhere between.
   float grain = clamp(0.62 * fine.id + 0.38 * mid.id + 0.35 * (fine.h - 0.5) + 0.3 * (mid.h - 0.5), 0.0, 1.0);
   // The odd pale or dark grain sits at the ends of the scale, so its edge never shows as a ring.
-  float pale = smoothstep(0.8, 1.0, fine.id), dark = 1.0 - smoothstep(0.0, 0.14, fine.id);
+  float pale = smoothstep(0.86, 1.05, fine.id), dark = 1.0 - smoothstep(0.0, 0.14, fine.id);
   vec3 earth = mix(mix(${colour(0x3a281b)}, ${colour(0x8a6a49)}, grain), mix(${colour(0x4c2314)}, ${colour(0xa8603a)}, grain), clamp(tone.r + (wide.r - 0.5) * 0.5, 0.0, 1.0));
-  earth = mix(earth, ${colour(0xc4b08c)}, pale * 0.5);
-  vec3 beach = mix(${colour(0xa07c4e)}, ${colour(0xe6d8b6)}, smoothstep(0.1, 0.85, grain));
-  beach = mix(beach, ${colour(0x554b40)}, dark * 0.8);
-  beach = mix(beach, ${colour(0xf4ecdc)}, pale * 0.6);
+  earth = mix(earth, ${colour(0xc4b08c)}, pale * 0.4);
+  // Sand is one colour made of many: it varies grain by grain and hardly at all from place to place.
+  float speck = clamp(fine.id + 0.1 * (mid.id - 0.5), 0.0, 1.0);
+  vec3 beach = mix(${colour(0xb18e5c)}, ${colour(0xe8dbbd)}, smoothstep(0.0, 0.8, speck));
+  beach = mix(beach, ${colour(0x6a5a47)}, dark * 0.4);
+  beach = mix(beach, ${colour(0xf6efe2)}, pale * 0.6);
   vec3 stone = mix(${colour(0x3b3835)}, ${colour(0x8d857a)}, grain);
   stone = mix(stone, ${colour(0x7a4a30)}, 0.55 * clamp(tone.r * 1.2 - 0.2 + (noise.g - 0.5), 0.0, 1.0));
   stone = mix(stone, ${colour(0x9aa287)}, 0.5 * smoothstep(0.72, 0.85, noise.r) * smoothstep(0.35, 0.7, mid.id));
-  vec3 floor_ = mix(${colour(0x2a1c13)}, ${colour(0x9a7347)}, grain * grain);
-  floor_ = mix(floor_, ${colour(0xb99c6b)}, smoothstep(0.88, 0.93, mid.id) * 0.5);
+  vec3 floor_ = mix(${colour(0x35241a)}, ${colour(0x8f6a43)}, clamp(0.72 * fine.id + 0.28 * mid.id + 0.35 * (fine.h - 0.5), 0.0, 1.0));
+  floor_ = mix(floor_, ${colour(0xb99c6b)}, smoothstep(0.8, 1.0, mid.id) * 0.3);
   vec3 c = earth * soil + beach * sand + stone * rock + floor_ * litter;
 
   // Moss and algae creep into the damp hollows.
@@ -240,8 +245,8 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
   c *= (0.78 + 0.44 * noise.b) * (0.86 + 0.28 * wide.b);
   c *= mix(1.0, 0.62, tone.g * (0.4 + 0.6 * noise.a) * (1.0 - rock));
   // Hollows between grains, crumbs and lumps see less of the sky.
-  float open = mix(0.42, 1.0, smoothstep(0.05, 0.6, fine.h)) * mix(0.5, 1.0, smoothstep(0.02, 0.5, mid.h)) * mix(0.8, 1.05, hollow);
-  c *= open;
+  float open = mix(0.42, 1.0, smoothstep(0.05, 0.6, fine.h)) * mix(mix(0.5, 1.0, smoothstep(0.02, 0.5, mid.h)), 0.94, sand * 0.85) * mix(mix(0.8, 1.05, hollow), 1.0, sand * 0.6);
+  c *= open * nook;
 
   // From farther off, what grows here colours the ground more than the dirt does.
   float far = smoothstep(250.0, 2600.0, away) * kind.a;

@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import { stableHash } from '../../engine/world/random';
-import { nearSunLoop } from './NearShadow';
+import { LESS_SKY, nearSunLoop } from './NearShadow';
 import { LIGHT_GAIN, type GroundPaint } from './paint';
 import { SCRAPS, SCRAP_THICK } from './scraps';
 import type { ThingStore } from './thingStore';
@@ -51,6 +51,8 @@ export class ThingsView {
   private readonly materials: THREE.Material[] = [];
   private readonly depths: THREE.MeshDepthMaterial[] = [];
   private readonly ant = { value: new THREE.Vector3() };
+  /** Where it was last looked at from. The shadow pass has no other way to know. */
+  private readonly eye = { value: new THREE.Vector3() };
   private readonly sight = { value: new THREE.Vector3() };
   private readonly squares: SquareOfThings[][] = [[], [], []];
   private readonly wanted: { size: number; ix: number; iz: number; d: number }[] = [];
@@ -86,6 +88,7 @@ export class ThingsView {
     // Its true size, so the far picture (`scene/TwoPass.ts`) can skip it.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), CLASSES[BITS].far + 30);
     mesh.castShadow = shadow;
+    mesh.onBeforeRender = (_gl, _scene, camera) => { this.eye.value.setFromMatrixPosition(camera.matrixWorld).sub(this.group.position); };
     if (shadow) mesh.customDepthMaterial = this.depth(material === this.materials[1]);
     mesh.receiveShadow = true;
     mesh.count = 0;
@@ -182,8 +185,8 @@ export class ThingsView {
           const form = sq.form[i];
           let which: number;
           if (form === BALL || form === STICK) {
-            // How big it looks: half its size over how far it is. The camera is a little way behind her.
-            const big = Math.hypot(d[o], d[o + 1], d[o + 2]) / (Math.sqrt(d2) + 1);
+            // How big it looks: half its size over how far it is. The eye may be a couple of centimetres nearer than she is.
+            const big = Math.hypot(d[o], d[o + 1], d[o + 2]) / Math.max(0.6, Math.sqrt(d2) - 1.6);
             if (form === STICK) which = big > 0.016 ? NEAR_STICK : FAR_STICK;
             else which = big > 0.07 ? NEAR_BALL : big > 0.017 ? MID_BALL : FAR_BALL;
           } else which = form === SHOOTS ? TUFT : FIRST_SCRAP + form - SCRAP;
@@ -237,10 +240,12 @@ export class ThingsView {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTiles = this.paint.uniforms.uTiles;
       shader.uniforms.uAnt = this.ant;
+      shader.uniforms.uEye = this.eye;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
           attribute vec4 aThing;
           uniform vec3 uAnt;
+          uniform vec3 uEye;
           varying vec3 vFrom;
           attribute vec2 aRoll;
           varying vec2 vRoll;
@@ -253,7 +258,8 @@ export class ThingsView {
         .replace('#include <begin_vertex>', `
           vec3 transformed = position;
           ${kind === 'stick' ? 'transformed = vec3(position.x * sThin, sEnd + aRoll.x * aThing.w * sThin, position.z * sThin);' : ''}
-          transformed *= 1.0 - smoothstep(0.7, 1.0, distance(instanceMatrix[3].xyz, uAnt) / aThing.x);
+          // Smaller with distance from her, and gone where the eye itself is far off.
+          transformed *= 1.0 - smoothstep(0.7, 1.0, max(distance(instanceMatrix[3].xyz, uAnt), 0.5 * distance(instanceMatrix[3].xyz, uEye)) / aThing.x);
           vFrom = mat3(instanceMatrix) * transformed;
           vAbove = vFrom.y - aThing.z;
           vWhat = aThing.y + 0.5;
@@ -273,10 +279,11 @@ export class ThingsView {
         .replace('#include <color_fragment>', `#include <color_fragment>
           int what = int(vWhat);
           ${DETAIL[kind]}
-          diffuseColor.rgb *= ${LIGHT_GAIN.toFixed(2)} * mix(0.32, 1.0, smoothstep(-0.02, max(vBed, 0.02), vAbove));`)
+          diffuseColor.rgb *= ${(LIGHT_GAIN * 0.62).toFixed(2)} * mix(0.32, 1.0, smoothstep(-0.02, max(vBed, 0.02), vAbove));`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           normal = normalize(normal + (viewMatrix * vec4(bump, 0.0)).xyz);`)
-        .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'));
+        .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LESS_SKY}`);
     };
     material.shadowSide = THREE.FrontSide;
     this.materials.push(material);
@@ -291,14 +298,15 @@ export class ThingsView {
     material.customProgramCacheKey = () => `dominion:things:depth:1:${stick}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uAnt = this.ant;
+      shader.uniforms.uEye = this.eye;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nattribute vec4 aThing;\nuniform vec3 uAnt;${stick ? '\nattribute vec2 aRoll;' : ''}`)
+        .replace('#include <common>', `#include <common>\nattribute vec4 aThing;\nuniform vec3 uAnt;\nuniform vec3 uEye;${stick ? '\nattribute vec2 aRoll;' : ''}`)
         .replace('#include <begin_vertex>', `
           vec3 transformed = position;
           ${stick ? `float sEnd = position.y > 0.5 ? 1.0 : 0.0;
           float sThin = mix(1.0, ${STICK_TAPER}, sEnd);
           transformed = vec3(position.x * sThin, sEnd + aRoll.x * aThing.w * sThin, position.z * sThin);` : ''}
-          transformed *= 1.0 - smoothstep(0.7, 1.0, distance(instanceMatrix[3].xyz, uAnt) / aThing.x);`);
+          transformed *= 1.0 - smoothstep(0.7, 1.0, max(distance(instanceMatrix[3].xyz, uAnt), 0.5 * distance(instanceMatrix[3].xyz, uEye)) / aThing.x);`);
     };
     this.depths[stick ? 1 : 0] = material;
     return material;
@@ -349,10 +357,13 @@ const DETAIL = {
             vec3 face = abs(inverseTransformDirection(normalize(vNormal), viewMatrix));
             vec2 q = face.y >= max(face.x, face.z) ? vFrom.xz : face.x >= face.z ? vFrom.zy : vFrom.xy;
             float layer = what == 0 ? ${LAYER.fineSoil}.0 : what == 4 ? ${LAYER.fineLitter}.0 : ${LAYER.fineRock}.0;
-            float rough = what == 0 ? 0.55 : what == 1 ? 0.12 : what == 2 ? 0.34 : what == 4 ? 0.8 : 0.1;
-            float wide = what == 1 ? 1.1 : what == 2 ? 3.7 : 2.6;
+            float rough = what == 0 ? 0.75 : what == 1 ? 0.2 : what == 2 ? 0.55 : what == 4 ? 0.8 : 0.15;
+            float wide = clamp(vBed * 9.0, 0.7, 4.0);
             vec4 t = texture(uTiles, vec3(q / wide, layer));
             vec2 g = (t.rg * 2.0 - 1.004) * rough;
+            // Broad dents, so no pebble is a perfect egg.
+            vec4 dent = texture(uTiles, vec3(q / (wide * 5.0) + 0.37, ${LAYER.lumps}.0));
+            g += (dent.rg * 2.0 - 1.004) * (what == 1 ? 0.35 : 0.8);
             bump = face.y >= max(face.x, face.z) ? vec3(-g.x, 0.0, -g.y) : face.x >= face.z ? vec3(0.0, -g.y, -g.x) : vec3(-g.x, -g.y, 0.0);
             float speck = 0.6 * t.a + 0.4 * t.b;
             diffuseColor.rgb *= mix(1.0, 0.45 + 1.1 * speck, what == 1 ? 0.35 : 0.85);

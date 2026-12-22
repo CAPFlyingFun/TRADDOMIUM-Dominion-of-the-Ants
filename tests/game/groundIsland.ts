@@ -26,9 +26,9 @@ let shared: TestIsland | null = null;
 /** Places worth standing in, found on the survey: gentle ground of each sort. */
 export const PLACES: Readonly<Record<string, WorldPoint>> = Object.freeze({
   start: START,
-  beach: world(2_457_000, -486_000),
+  beach: world(-2_509_000, -130_000),
   forest: world(-135_000, -1_836_000),
-  rocky: world(378_000, -1_647_000),
+  rocky: world(-2_175_000, -424_000),
   grass: world(918_000, -1_863_000),
 });
 

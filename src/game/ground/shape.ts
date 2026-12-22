@@ -72,15 +72,16 @@ export interface Recipe {
 export function recipeOf(h: Habitat): Recipe {
   if (h.kind === 'sea') return { sand: 1, rock: 0, litter: 0, cover: 0, red: 0, damp: 0.6 };
   const beach = h.coast * (1 - smooth(0, BEACH_CEILING, h.elevation));
-  // Blown sand reaches farther inland than the beach itself.
-  const sand = clamp01(1.5 * beach) * (1 - 0.8 * h.bare);
-  const litter = clamp01(1.15 * h.forest + 0.3 * h.shrub + 0.15 * h.wet) * (1 - 0.7 * h.bare);
+  // Blown sand reaches farther inland than the beach itself. What the survey calls bare by the sea is sand, not rock.
+  const sand = clamp01(1.5 * beach + beach * h.bare);
+  const bare = h.bare * (1 - sand);
+  const litter = clamp01(1.15 * h.forest + 0.3 * h.shrub + 0.15 * h.wet) * (1 - 0.7 * bare);
   return {
     sand,
-    rock: clamp01(h.bare * 1.1),
+    rock: clamp01(bare * 1.1),
     litter,
-    cover: clamp01(1.2 * h.grass + 0.7 * h.shrub + 0.8 * h.forest + 0.4 * h.wet) * (1 - 0.8 * h.bare),
-    red: clamp01(smooth(1_500, 12_000, h.elevation) * (0.55 + 0.6 * h.bare) + 0.25 * h.bare),
+    cover: clamp01(1.2 * h.grass + 0.7 * h.shrub + 0.8 * h.forest + 0.4 * h.wet) * (1 - 0.8 * bare),
+    red: clamp01(smooth(1_500, 12_000, h.elevation) * (0.55 + 0.6 * bare) + 0.25 * bare),
     damp: clamp01(h.wet + 0.35 * h.forest + 0.2 * h.exposure),
   };
 }
@@ -256,7 +257,7 @@ export class GroundShape {
     let broad = 0.62 * this.read(LAYER.lumps, ax, ay) + 0.38 * this.read(LAYER.lumps, wx * BC + wz * BS, wz * BC - wx * BS);
     let sum = broad * (soil * RISE.soil.broad + rock * RISE.rock.broad + litter * RISE.litter.broad);
     if (sand > 0) {
-      broad = 0.7 * this.read(LAYER.ripples, wx * WC + wz * WS, wz * WC - wx * WS) + 0.3 * broad;
+      broad = 0.8 * this.read(LAYER.ripples, wx * WC + wz * WS, wz * WC - wx * WS) + 0.2 * broad;
       sum += sand * RISE.sand.broad * broad;
     }
     if (m < 1) sum += (1 - m) * this.crumbs(wx * MC + wz * MS, wz * MC - wx * MS);

@@ -138,8 +138,27 @@ class Sheet {
     }
   }
 
-  /** Write slopes, height and tint into the shared block. Returns the slope a full byte stands for. */
-  finish(out: Uint8Array, layer: number): number {
+  /**
+   * Take out everything wider than `reach` texels, in height and in tint. A
+   * dark corner or a slow rise in a small picture shows up as a pattern when the
+   * picture repeats; even grain doesn't.
+   */
+  even(reach: number): void {
+    const tint = Float32Array.from(this.id);
+    const slowH = blurred(this.h, reach), slowId = blurred(tint, reach);
+    for (let i = 0; i < tint.length; i += 1) {
+      this.h[i] -= slowH[i];
+      this.id[i] = Math.min(255, Math.max(0, Math.round(tint[i] - slowId[i] + 128)));
+    }
+  }
+
+  /**
+   * Write slopes, height and tint into the shared block. Returns the slope a
+   * full byte stands for. The height is softened `ease` times first: feet and
+   * the mesh can't follow an edge sharper than the mesh's own step, but the
+   * light still falls on the sharp one.
+   */
+  finish(out: Uint8Array, layer: number, ease: number): number {
     const { h, id } = this;
     const n = TILE_SIDE * TILE_SIDE;
     // A few stray peaks must not squash everything else: scale to the 0.2% and 99.8% heights.
@@ -177,12 +196,34 @@ class Sheet {
         const o = base + (m + x) * 4;
         out[o] = byte(0.5 + (0.5 * slope(m + ((x + 1) & MASK), m + ((x - 1) & MASK))) / steepest);
         out[o + 1] = byte(0.5 + (0.5 * slope(dn + x, up + x)) / steepest);
-        out[o + 2] = byte(h[m + x]);
         out[o + 3] = id[m + x];
       }
     }
+    this.soften(ease);
+    for (let i = 0; i < n; i += 1) out[base + i * 4 + 2] = byte(h[i]);
     return steepest;
   }
+}
+
+/** The average of a square of 2 × reach + 1 texels round each one, wrapping, twice over. */
+function blurred(from: Float32Array, reach: number): Float32Array {
+  let a = from;
+  const wide = 2 * reach + 1;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const b = new Float32Array(a.length);
+    const step = pass % 2 === 0 ? 1 : TILE_SIDE, line = pass % 2 === 0 ? TILE_SIDE : 1;
+    for (let l = 0; l < TILE_SIDE; l += 1) {
+      const start = l * line;
+      let sum = 0;
+      for (let k = -reach; k <= reach; k += 1) sum += a[start + (k & MASK) * step];
+      for (let k = 0; k < TILE_SIDE; k += 1) {
+        b[start + k * step] = sum / wide;
+        sum += a[start + ((k + reach + 1) & MASK) * step] - a[start + ((k - reach) & MASK) * step];
+      }
+    }
+    a = b;
+  }
+  return a;
 }
 
 const byte = (v: number): number => Math.min(255, Math.max(0, Math.round(v * 255)));
@@ -252,7 +293,8 @@ export function bakeTiles(): Tiles {
   const make = (layer: number, fill: (sheet: Sheet, rand: () => number) => void): void => {
     const sheet = new Sheet();
     fill(sheet, mulberry32(0x50_1100 + layer));
-    steepest[layer] = sheet.finish(data, layer);
+    if (layer <= LAYER.fineLitter) sheet.even(layer <= LAYER.midLitter ? 90 : 26);
+    steepest[layer] = sheet.finish(data, layer, layer <= LAYER.midLitter ? 7 : 0);
   };
 
   // Soil: clods, then crumbs on the clods.
@@ -264,10 +306,8 @@ export function bakeTiles(): Tiles {
   });
   // Sand from a hand's breadth: nearly level, with dimples and a few coarse grains.
   make(LAYER.midSand, (s, r) => {
-    s.hills(9, 9, 2);
-    s.hills(23, 5, 3);
-    for (let i = 0; i < 420; i += 1) {
-      const size = 5 + 16 * r();
+    for (let i = 0; i < 1100; i += 1) {
+      const size = 5 + 28 * r() ** 1.7;
       s.swell(r() * TILE_SIDE, r() * TILE_SIDE, size, size * (1 + r()), r() * TAU, (r() - 0.55) * size * 0.35);
     }
     pour(s, r, { count: 9000, from: 1.1, to: 3.4, tall: 0.6, sink: 0.45, long: 1.5, flat: 0, cuts: 1 });
@@ -277,7 +317,7 @@ export function bakeTiles(): Tiles {
   make(LAYER.midRock, (s, r) => {
     s.hills(5, 8, 4);
     s.hills(13, 7, 5);
-    pour(s, r, { count: 200, from: 14, to: 52, tall: 0.12, sink: 0.55, long: 1.7, flat: 0.7, cuts: 3 });
+    pour(s, r, { count: 200, from: 14, to: 52, tall: 0.1, sink: 0.6, long: 1.7, flat: 0.25, cuts: 1 });
     s.cracks(7, 7, 0.035, 21);
     s.cracks(17, 2.5, 0.05, 24);
     for (let i = 0; i < 620; i += 1) {
@@ -286,7 +326,7 @@ export function bakeTiles(): Tiles {
     }
     s.hills(60, 2.4, 6);
     s.hills(128, 1.8, 27);
-    s.soften(1);
+    s.soften(2);
   });
   // Forest floor: rotting leaf scraps lying over each other, and threads.
   make(LAYER.midLitter, (s, r) => {
@@ -327,11 +367,14 @@ export function bakeTiles(): Tiles {
 
   // The lie of the land between a finger's width and an arm's length.
   make(LAYER.lumps, (s, r) => {
-    s.hills(7, 6, 14);
-    s.hills(19, 10, 15);
-    for (let i = 0; i < 900; i += 1) {
-      const size = 8 + 12 * r() ** 1.6;
-      s.swell(r() * TILE_SIDE, r() * TILE_SIDE, size * (1 + r() * 0.9), size, r() * TAU, (r() - 0.25) * size * 0.75);
+    // Scattered swellings only: a smooth noise would show its grid from above.
+    for (let i = 0; i < 60; i += 1) {
+      const size = 45 + 50 * r();
+      s.swell(r() * TILE_SIDE, r() * TILE_SIDE, size * (1 + r()), size, r() * TAU, (r() - 0.45) * 14);
+    }
+    for (let i = 0; i < 1500; i += 1) {
+      const size = 7 + 24 * r() ** 2.2;
+      s.swell(r() * TILE_SIDE, r() * TILE_SIDE, size * (1 + r() * 0.9), size, r() * TAU, (r() - 0.35) * size * 0.75);
     }
     s.soften(2);
   });

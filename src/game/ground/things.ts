@@ -74,9 +74,9 @@ const linear = (hex: number): readonly [number, number, number] => {
 type RGB = readonly [number, number, number];
 const EARTH_DARK = linear(0x3b291c), EARTH_LIGHT = linear(0x87674a);
 const RED_DARK = linear(0x4e2415), RED_LIGHT = linear(0xa35d39);
-const SAND: readonly RGB[] = [0xe6d8b6, 0xd2b483, 0xf0e8d6, 0xb98a55, 0x5a5147, 0xc9a878, 0xa9845c, 0xddd0b4].map(linear);
+const SAND: readonly RGB[] = [0xe6dcc4, 0xd0b890, 0xeee8da, 0xb0906a, 0x5f574d, 0xc7ae88, 0x9c8568, 0xdcd2bc].map(linear);
 const STONE: readonly RGB[] = [0x6d6862, 0x8b8379, 0x55504b, 0x9c8f7c, 0x7a5a45, 0xa39d92].map(linear);
-const SHELL: readonly RGB[] = [0xefe6d4, 0xe2cdb4, 0xd9b79c].map(linear);
+const SHELL: readonly RGB[] = [0xe9e2d4, 0xd8c8b2, 0xcdb39c].map(linear);
 const WOOD: readonly RGB[] = [0x6a4e37, 0x8b6f52, 0x4b3728, 0xa08a6d].map(linear);
 const STRAW: readonly RGB[] = [0xb89d63, 0xa1854d, 0xcdb988, 0x8a7a45].map(linear);
 const LEAF: readonly RGB[] = [0x8a5a2e, 0x6e4424, 0xa87a40, 0x5a3a22, 0xb08d4f, 0x7a6a35].map(linear);
@@ -158,9 +158,9 @@ export class ThingMaker {
 
   private grain(wx: number, wz: number, c: SizeClass): void {
     const { dice, spot } = this;
-    const chance = 0.85 * spot.sand + 0.62 * spot.soil + 0.25 * spot.rock + 0.42 * spot.litter;
+    const chance = 0.9 * spot.sand + 0.8 * spot.soil + 0.35 * spot.rock + 0.5 * spot.litter;
     if (dice.roll() >= chance) return;
-    const r = 0.026 + 0.05 * dice.roll() ** 2;
+    const r = 0.028 + 0.085 * dice.roll() ** 2.2;
     if (dice.roll() < spot.sand + 0.12) this.ball(wx, wz, r, 0.9, 0.8, dice.between(0.2, 0.45), dice.pick(SAND), LOOK.grain, c);
     else this.ball(wx, wz, r, 0.85, 0.75, dice.between(0.2, 0.45), this.earth(), LOOK.crumb, c);
   }
@@ -176,9 +176,9 @@ export class ThingMaker {
       else if (which < 0.93) this.stick(wx, wz, dice.between(0.6, 2.4), dice.between(0.018, 0.045), 1, dice.pick(STRAW), LOOK.straw, c);
       else this.ball(wx, wz, dice.between(0.1, 0.2), 0.5, 0.42, 0.2, dice.pick(SEED), LOOK.seed, c);
     } else if (t < spot.soil + spot.sand) {
-      if (dice.roll() > 0.6) return;
+      if (dice.roll() > 0.5) return;
       const which = dice.roll();
-      if (which < 0.6) this.ball(wx, wz, 0.07 + 0.12 * dice.roll() ** 2, 0.85, 0.7, dice.between(0.25, 0.5), dice.pick(SAND), LOOK.grain, c);
+      if (which < 0.55) this.ball(wx, wz, 0.06 + 0.1 * dice.roll() ** 3, 0.85, 0.7, dice.between(0.3, 0.55), dice.pick(SAND), LOOK.grain, c);
       else if (which < 0.85) this.scrap(wx, wz, dice.between(0.35, 0.9), 2, 0.25, dice.pick(SHELL), c);
       else this.stick(wx, wz, dice.between(0.6, 2), dice.between(0.016, 0.03), 1, dice.pick(STRAW), LOOK.straw, c);
     } else if (t < spot.soil + spot.sand + spot.rock) {
@@ -278,7 +278,7 @@ export class ThingMaker {
   /** `r` is half its longest side; `wide` and `tall` are the other two against it; `sunk` is the share under the ground. */
   private ball(wx: number, wz: number, r: number, wide: number, tall: number, sunk: number, tint: RGB, look: number, c: SizeClass): void {
     const { dice } = this;
-    const b = r * wide * dice.between(0.8, 1.12), h = r * tall * dice.between(0.8, 1.15);
+    const b = r * wide * dice.between(0.68, 1.12), h = r * tall * dice.between(0.62, 1.15);
     this.lieOn(wx, wz, r * 0.7, 0.25);
     const ground = this.heightAt(wx, wz);
     const y = ground + h * (1 - 2 * sunk);
