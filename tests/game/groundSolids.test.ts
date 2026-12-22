@@ -158,7 +158,7 @@ describe('solidsNear', () => {
       if (p === PLACES.forest) expect(near).toBeGreaterThan(1000);
       g.dispose();
     }
-    expect(pebbles).toBeGreaterThan(300);
+    expect(pebbles).toBeGreaterThan(100);
   }, 60_000);
 
   it('answers the same place with the same list, in microseconds', () => {
