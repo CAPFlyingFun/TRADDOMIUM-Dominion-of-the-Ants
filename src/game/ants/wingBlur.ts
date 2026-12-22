@@ -16,7 +16,7 @@ const LEFT = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
 const shared = new WeakMap<AntModel, THREE.BufferGeometry>();
-let material: THREE.MeshBasicMaterial | null = null;
+let material: THREE.MeshLambertMaterial | null = null;
 
 /** Wing-shaped leaves fanned about the wing's root, brighter toward the middle of the stroke. */
 function fan(model: AntModel): THREE.BufferGeometry {
@@ -46,7 +46,9 @@ function fan(model: AntModel): THREE.BufferGeometry {
         }
         if (i > 0) {
           const k = first + i * 2;
-          faces.push(k - 2, k - 1, k, k, k - 1, k + 1);
+          // Wound the same way round on both sides, so both take the light from above.
+          if (wing.side < 0) faces.push(k - 2, k - 1, k, k, k - 1, k + 1);
+          else faces.push(k - 2, k, k - 1, k, k + 1, k - 1);
         }
       }
     }
@@ -54,6 +56,8 @@ function fan(model: AntModel): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(shade, 4));
+  // All facing up, so the whole fan takes one light and shows no edges.
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(at.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   geometry.setIndex(faces);
   geometry.computeBoundingSphere();
   return geometry;
@@ -68,7 +72,8 @@ export class WingBlur {
       geometry = fan(model);
       shared.set(model, geometry);
     }
-    material ??= new THREE.MeshBasicMaterial({ color: 0xd8cdb8, vertexColors: true, transparent: true, opacity: 0.065, depthWrite: false, side: THREE.DoubleSide });
+    // Lit like everything else, or it would glow at night.
+    material ??= new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.065, depthWrite: false, side: THREE.DoubleSide });
     this.group = new THREE.Mesh(geometry, material);
     this.group.visible = false;
   }
