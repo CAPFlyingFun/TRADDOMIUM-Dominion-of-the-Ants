@@ -1,0 +1,118 @@
+/**
+ * WHAT THE MOVEMENT CODE REMEMBERS about a body between steps, beyond what the
+ * body itself says. It is kept beside the body, not in it: nobody else needs
+ * it, it isn't sent or saved, and losing it costs nothing but a frame of
+ * smoothing. When something else moves the body (the host's correction, a
+ * waystone) the notes no longer match and are made afresh from the body.
+ *
+ * Pure.
+ */
+import { world } from '../../engine/world/coords';
+import type { SurfaceHit, SurfaceWorld } from '../ground/surface';
+import { newHit } from '../ground/surface';
+import { copy, set, v3, type Vec3 } from '../vec';
+import type { AntBody, MoveMode } from './body';
+import { WADE } from './feel';
+import { ANT_KINDS } from './kinds';
+import { newSteering, type Steering } from './steer';
+import { square } from './turn';
+
+export interface Notes {
+  /** The outward normal of the surface under her feet; in the air, from her feet to her middle. */
+  readonly normal: Vec3;
+  /** The way she is going, unit and along the surface. Her drawn `forward` trails it a little round edges. */
+  readonly heading: Vec3;
+  readonly steering: Steering;
+  /** Eased speed on foot, cm/s. */
+  pace: number;
+  /** Distance already covered that belongs to the next step (a corner took it in one stride), cm. */
+  owed: number;
+  /** The bend she is on: the way it falls off, and how sharply, rad per cm. */
+  readonly bend: Vec3;
+  bendRate: number;
+  bendHeld: boolean;
+  /** How much farther she keeps to short steps, having met something, cm. */
+  rough: number;
+  /** Wings working. False in the air is a fall. */
+  flying: boolean;
+  /** Seconds left of pushing away after take-off, and what she pushes away from. */
+  leaving: number;
+  readonly leftFrom: Vec3;
+  /** Eased lean into a turn in the air, rad. */
+  bank: number;
+  wx: number;
+  wz: number;
+  height: number;
+  mode: MoveMode;
+}
+
+const kept = new WeakMap<AntBody, Notes>();
+
+function begin(body: AntBody, n: Notes): Notes {
+  copy(n.normal, body.up);
+  square(copy(n.heading, body.forward), n.normal, body.forward);
+  n.steering.held = false;
+  n.pace = body.mode === 'air' ? 0 : body.speed;
+  n.owed = 0;
+  n.bendRate = 0;
+  n.bendHeld = false;
+  n.rough = 0;
+  n.flying = body.mode === 'air' && ANT_KINDS[body.kind].flies;
+  n.leaving = 0;
+  n.bank = 0;
+  return n;
+}
+
+export function notesOf(body: AntBody): Notes {
+  let n = kept.get(body);
+  if (n === undefined) {
+    n = begin(body, {
+      normal: v3(), heading: v3(), steering: newSteering(), pace: 0, owed: 0, bend: v3(), bendRate: 0, bendHeld: false, rough: 0,
+      flying: false, leaving: 0, leftFrom: v3(0, 1, 0), bank: 0, wx: 0, wz: 0, height: 0, mode: body.mode,
+    });
+    kept.set(body, n);
+  } else if (n.wx !== body.at.wx || n.wz !== body.at.wz || n.height !== body.height || n.mode !== body.mode) begin(body, n);
+  return n;
+}
+
+export function sign(body: AntBody, n: Notes): void {
+  n.wx = body.at.wx;
+  n.wz = body.at.wz;
+  n.height = body.height;
+  n.mode = body.mode;
+}
+
+/**
+ * The surface question with the water in it: a pond is one more floor. `Probe`
+ * also counts the questions, because each one asks for ground heights and solids.
+ */
+export class Probe {
+  readonly hit: SurfaceHit = newHit();
+  /** The nearest thing was the water. */
+  wet = false;
+  /** Where feet rest on the water here, cm above sea level; −Infinity where it's dry. */
+  private level = -Infinity;
+  private ground!: SurfaceWorld;
+  static asked = 0;
+
+  /** Once per step. The water is taken as flat over the distance of one step. */
+  begin(ground: SurfaceWorld, body: AntBody, length: number, mostRise: number): void {
+    this.ground = ground;
+    const water = ground.waterAt(body.at);
+    this.level = water === null ? -Infinity : Math.min(water - WADE * length, body.height + mostRise);
+  }
+
+  /** Signed distance at a point; the way out is in `hit.normal`. */
+  at(p: Vec3): number {
+    Probe.asked++;
+    // A new point each time: whoever answers may keep it.
+    this.ground.nearest(world(p.x, p.z), p.y, this.hit);
+    const above = p.y - this.level;
+    this.wet = above < this.hit.distance;
+    if (this.wet) {
+      this.hit.distance = above;
+      set(this.hit.normal, 0, 1, 0);
+    }
+    return this.hit.distance;
+  }
+}

@@ -1,0 +1,231 @@
+/**
+ * WALKING ON ANYTHING.
+ *
+ * She is a small ball rolling over whatever is there, a tenth or so of her
+ * length across, and her feet are where the ball touches. The ball is what
+ * makes one rule do for everything: it rolls round an outside edge instead of
+ * jumping off it, stops against a wall instead of sinking into it, and can't
+ * pass through a thin leaf as long as no step is longer than its radius. So a
+ * frame's movement is cut into steps of 0.8 of the radius, one question to the
+ * surface each, plus one at the end to set the feet down exactly. Open ground is
+ * crossed in long steps at two questions each.
+ *
+ * QUESTIONS PER FRAME for a worker at 60 frames a second: standing 1, walking or
+ * sprinting over open ground 3 to 4, among obstacles up to 9.
+ *
+ * Meeting something steep: nearly head-on she climbs it, glancingly she goes
+ * round it. Without the second half every stem she brushed would pull her up it.
+ *
+ * Pure.
+ */
+import { world } from '../../engine/world/coords';
+import type { SurfaceWorld } from '../ground/surface';
+import type { WorldSettings } from '../settings';
+import { copy, cross, dot, normalize, set, v3, type Vec3 } from '../vec';
+import type { AntBody, AntIntent } from './body';
+import {
+  BEND_FREE, BEND_HOLD, BEND_RATE, CLIMB_AIM, FLOAT_RISE, GUIDE_EASE, GUIDES, START_EASE, STOP_EASE, SWIM_SHARE, TURN_EASE, TURN_LEAST, UP_EASE,
+  UP_RATE,
+} from './feel';
+import { bodyLength, sprintSpeedOf } from './kinds';
+import { Probe, type Notes } from './notes';
+import { steer } from './steer';
+import { angleBetween, carry, clamp, easeUp, rotateAbout, square } from './turn';
+
+/** The ball's radius, in body lengths. */
+export const BALL = 0.16;
+const STEP = 0.8;
+/** The long step over open ground, the room it needs above it, and how far she goes in short ones after meeting something, L. */
+const LONG = 0.55;
+const ROOM = 0.8;
+const ROUGH = 2;
+/** Steps in one frame. Past this (settings far beyond the defaults) steps grow longer instead. */
+const MOST_STEPS = 64;
+/** Farther than this from every surface, in ball radii, she has nothing to hold on to. */
+const LOST = 2;
+/** Two surfaces turned less than this from each other (cosine) are one surface, bending. */
+const SAME = 0.6;
+
+const probe = new Probe();
+const centre = v3();
+const trial = v3();
+const feet = v3();
+const want = v3();
+const roll = v3();
+const flat = v3();
+const way = v3();
+const met = v3();
+const bumped = v3();
+const mean = v3();
+const old = v3();
+
+/** Turn everything that lies along the surface when the surface itself turns from `from` to `to`. */
+function onto(notes: Notes, to: Vec3): void {
+  copy(old, notes.normal);
+  cross(roll, old, notes.heading);
+  normalize(roll);
+  carry(notes.heading, old, to, roll);
+  carry(notes.steering.ahead, old, to, roll);
+  carry(notes.bend, old, to, roll);
+  copy(notes.normal, to);
+  square(notes.heading, notes.normal, old);
+}
+
+/** Is the surface she is on still there under `trial`, now that something else is nearer? */
+function stillThere(notes: Notes, radius: number): boolean {
+  const n = notes.normal;
+  set(feet, trial.x - n.x * radius, trial.y - n.y * radius, trial.z - n.z * radius);
+  const d = probe.at(feet);
+  return d < radius * 0.5 && dot(probe.hit.normal, n) > SAME;
+}
+
+/** One frame on foot or afloat. False when there was nothing to stand on: the caller lets her fall. */
+export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: SurfaceWorld, settings: WorldSettings, sprint: boolean, dt: number): boolean {
+  const length = bodyLength(body.kind, settings);
+  const radius = BALL * length;
+  const n = notes.normal;
+  probe.begin(ground, body, length, FLOAT_RISE * dt);
+
+  // Going up a stem more or less along it, the stem guides her: she isn't wound round it by a slightly crooked start.
+  const across = dot(notes.steering.ahead, notes.bend);
+  const stem = notes.bendRate * length > GUIDES;
+  if (stem && Math.abs(across) < 0.9) {
+    const k = across * (1 - Math.exp(-GUIDE_EASE * dt)), a = notes.steering.ahead, b = notes.bend;
+    normalize(set(a, a.x - b.x * k, a.y - b.y * k, a.z - b.z * k));
+  }
+
+  // Where to, and how fast.
+  const push = steer(notes.steering, intent, n, dt, want, stem ? cross(roll, n, notes.bend) : null);
+  let facing = 1;
+  if (push > 0) {
+    cross(roll, notes.heading, want);
+    const off = Math.atan2(dot(roll, n), dot(notes.heading, want));
+    const turned = Math.sign(off) * Math.min(Math.abs(off), Math.max(Math.abs(off) * (1 - Math.exp(-TURN_EASE * dt)), TURN_LEAST * dt));
+    rotateAbout(notes.heading, n, turned);
+    square(notes.heading, n, want);
+    // Turning round comes before setting off.
+    facing = clamp(Math.cos(off - turned) * 1.15, 0, 1);
+  }
+  const top = sprintSpeedOf(body.kind, settings) * (body.mode === 'water' ? SWIM_SHARE : 1);
+  const aim = push * facing * top * (sprint ? 1 : clamp(intent.pace, 0, 1));
+  const ease = aim > notes.pace ? START_EASE : STOP_EASE;
+  const eased = 1 - Math.exp(-dt / ease);
+  let left = Math.min(top * dt, aim * dt + (notes.pace - aim) * ease * eased) - notes.owed;
+  notes.pace += (aim - notes.pace) * eased;
+  if (aim === 0 && notes.pace < 0.02) notes.pace = left = 0;
+  notes.owed = 0;
+
+  set(centre, body.at.wx + n.x * radius, body.height + n.y * radius, body.at.wz + n.z * radius);
+  set(mean, 0, 0, 0);
+  const stride = Math.max(STEP * radius, left / MOST_STEPS);
+  let moved = 0;
+  let bumps = 0;
+  let wet = body.mode === 'water';
+
+  // How far round a bend she may still go this frame before her body has to catch up, rad.
+  const lag = angleBetween(body.up, n);
+  if (lag > BEND_HOLD) notes.bendHeld = true;
+  else if (lag < BEND_FREE) notes.bendHeld = false;
+  let bendLeft = BEND_RATE * dt + (notes.bendHeld ? 0 : BEND_HOLD - lag);
+
+  while (left > 1e-7) {
+    let step = Math.min(left, stride);
+    if (left > stride * 1.5 && notes.rough <= 0 && !notes.bendHeld) {
+      // On open ground, one question about a big round space ahead stands in for
+      // several small steps. Nothing taller than a tenth of her can hide under it.
+      const far = Math.min(left, LONG * length), over = (ROOM - BALL) * length;
+      set(trial,
+        centre.x + n.x * over + notes.heading.x * far * 0.5,
+        centre.y + n.y * over + notes.heading.y * far * 0.5,
+        centre.z + n.z * over + notes.heading.z * far * 0.5);
+      if (probe.at(trial) > (ROOM - 0.04) * length) step = far;
+      else notes.rough = ROUGH * length;
+    }
+    const round = Math.max(0, dot(notes.heading, notes.bend)) * step;
+    const cut = notes.bendRate > 0 ? Math.max(0, round - Math.max(0, bendLeft) / notes.bendRate) : 0;
+    set(way, notes.heading.x * step - notes.bend.x * cut, notes.heading.y * step - notes.bend.y * cut, notes.heading.z * step - notes.bend.z * cut);
+    set(trial, centre.x + way.x, centre.y + way.y, centre.z + way.z);
+    const d = probe.at(trial);
+    copy(met, probe.hit.normal);
+    const metWater = probe.wet;
+    const same = clamp(dot(met, n), -1, 1);
+    if (step > stride && (d > radius * 1.35 || same < 0.9)) {
+      // The ground bent away under the long step. Take it again in short ones.
+      notes.rough = ROUGH * length;
+      continue;
+    }
+    if (d > radius * LOST) return false;
+    const lean = dot(met, notes.heading);
+    const steep = Math.sqrt(1 - same * same);
+    // The part of the new surface's normal that lies along the old one.
+    if (steep > 1e-4) set(flat, (met.x - n.x * same) / steep, (met.y - n.y * same) / steep, (met.z - n.z * same) / steep);
+    else set(flat, -notes.heading.x, -notes.heading.y, -notes.heading.z);
+
+    let covered = Math.hypot(way.x, way.y, way.z);
+    // Climb what she walks into. Slide along what she brushes, unless the ground
+    // she is on has ended or she is caught between two such things.
+    const headOn = -dot(flat, notes.heading);
+    if (same > SAME || headOn > CLIMB_AIM || (bumps > 0 && dot(met, bumped) < 0.5) || !stillThere(notes, radius)) {
+      const turned = Math.acos(same);
+      if (turned > 0.02 && lean > 0) {
+        // An outside bend: note which way it falls off, and how fast.
+        copy(notes.bend, flat);
+        bendLeft -= turned;
+        notes.bendRate = turned / Math.max(0.05 * step, dot(way, flat));
+      } else if (round - cut > step * 0.3) {
+        notes.bendRate = 0;
+      }
+      onto(notes, met);
+      wet = metWater;
+      set(centre, trial.x + n.x * (radius - d), trial.y + n.y * (radius - d), trial.z + n.z * (radius - d));
+      // In an inside corner her feet go from one surface to the other in a stride. It counts as distance.
+      if (lean < 0) covered = Math.max(covered, turned * radius);
+    } else {
+      bumps++;
+      copy(bumped, met);
+      const out = Math.min(2 * radius, Math.max(0, radius - d) / Math.max(steep, 1e-3));
+      set(centre, trial.x + flat.x * out, trial.y + flat.y * out, trial.z + flat.z * out);
+      if (headOn > 0) {
+        // Go along it, not into it.
+        set(notes.heading, notes.heading.x + flat.x * headOn, notes.heading.y + flat.y * headOn, notes.heading.z + flat.z * headOn);
+        square(notes.heading, n, want);
+      }
+    }
+    set(mean, mean.x + n.x, mean.y + n.y, mean.z + n.z);
+    moved += covered;
+    notes.rough -= covered;
+    left -= Math.max(step, covered);
+  }
+  if (left < 0) notes.owed = -left;
+
+  // Set the feet down. The ball's distance is only as good as the surface's own
+  // estimate a ball's width away; at the feet it is exact.
+  set(feet, centre.x - n.x * radius, centre.y - n.y * radius, centre.z - n.z * radius);
+  for (let i = 0; i < 2; i++) {
+    const d = probe.at(feet);
+    if (d > radius * LOST) return false;
+    const m = probe.hit.normal;
+    if (dot(m, n) > SAME) {
+      if (i === 0) wet = probe.wet;
+      if (moved === 0) onto(notes, copy(met, m));
+      set(feet, feet.x - m.x * d, feet.y - m.y * d, feet.z - m.z * d);
+    } else if (d < 0) set(feet, feet.x - m.x * d, feet.y - m.y * d, feet.z - m.z * d);
+    if (Math.abs(d) < 0.01 * length) break;
+  }
+
+  body.at = world(feet.x, feet.z);
+  body.height = feet.y;
+  body.mode = wet ? 'water' : 'surface';
+  body.speed = moved === 0 ? 0 : Math.min(top, moved / dt);
+  body.travelled += moved;
+  if (moved === 0 || dot(mean, mean) < 0.05) copy(mean, n);
+  normalize(mean, n);
+
+  // Her body comes round to the surface; her nose keeps to the way she is going.
+  cross(roll, body.up, body.forward);
+  easeUp(body.up, body.forward, mean, 1 - Math.exp(-dt / UP_EASE), UP_RATE * dt, roll);
+  cross(roll, n, notes.heading);
+  carry(copy(body.forward, notes.heading), n, body.up, roll);
+  square(body.forward, body.up, notes.heading);
+  return true;
+}
