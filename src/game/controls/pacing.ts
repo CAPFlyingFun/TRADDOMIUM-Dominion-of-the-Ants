@@ -14,7 +14,8 @@
  * That choice is the player's: nothing here changes it. Choosing a slower one
  * while she is faster eases her down to it.
  *
- * The seconds are Motherlands' own.
+ * The seconds are Motherlands' own, but for building up: an ant is quicker off
+ * the mark than a person, so that takes her half as long.
  *
  * Pure.
  */
@@ -23,8 +24,8 @@ import { ringOf } from './thumbs';
 export const PACING = Object.freeze({
   /** Seconds to change by one whole pace: easing down, building slowly, building quickly. */
   down: 0.7,
-  slowUp: 1.5,
-  fastUp: 0.6,
+  slowUp: 0.75,
+  fastUp: 0.3,
   /** Faster than she may be (a slower pace was chosen, or her breath ran out), she drops a pace in this many seconds. */
   tooFast: 1,
   /** The stick swung round by more than this (a cosine; 120 degrees) costs her a pace: nobody turns back at a full run. */

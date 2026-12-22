@@ -103,7 +103,8 @@ describe('a locked ant', () => {
     const stones = [];
     for (let i = 0; i < 60; i++) stones.push(pebble(Math.sin(i * 2.4) * 0.8, 0.05, 3 + i * 1.6, 0.3, 0.2, 0.35, i));
     const run = locked(place(stones));
-    run.go(12);
+    // While she still has breath to rush.
+    run.go(9);
     const x = run.x, z = run.z;
     run.go(4);
     expect(run.z - z).toBeGreaterThan(50);

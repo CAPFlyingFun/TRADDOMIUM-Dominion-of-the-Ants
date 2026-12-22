@@ -24,9 +24,9 @@ describe('the five rings, as in Motherlands', () => {
 
   it('stop her, ease her down, hold, build up slowly and build up quickly', () => {
     const p = new Pacing();
-    // Any push at all sets her off at a creep, and the outer ring adds a pace each 0.6 s.
-    expect(p.step(0, 1, 5, DT)).toBeLessThan(1.05);
-    expect(hold(p, 1, 2 * PACING.fastUp)).toBeCloseTo(3, 1);
+    // Any push at all sets her off at a creep, and the outer ring adds a pace each 0.3 s.
+    expect(p.step(0, 1, 5, DT)).toBeLessThan(1.06);
+    expect(hold(p, 1, 2 * PACING.fastUp - DT)).toBeCloseTo(3, 1);
     // The middle ring keeps what she has, for as long as it is held.
     const kept = hold(p, 0.5, 60);
     expect(kept).toBeCloseTo(3, 1);
@@ -43,11 +43,11 @@ describe('the five rings, as in Motherlands', () => {
       for (let i = 0; i < 60 * 120; i++) expect(p.step(0, 1, most, DT)).toBeLessThanOrEqual(most);
       expect(p.level).toBe(most);
     }
-    // From standing to a march in 1.8 s and a rush in 2.4, at any frame rate.
+    // From standing to a march in 0.9 s and a rush in 1.2, at any frame rate: twice as quick as Motherlands' people (Joshua, v3.0.6).
     for (const dt of [1 / 120, 1 / 60, 1 / 20]) {
       const p = new Pacing();
-      expect(hold(p, 1, 1.7, 5, dt)).toBeLessThan(4);
-      expect(hold(p, 1, 0.8, 5, dt)).toBe(5);
+      expect(hold(p, 1, 0.8, 5, dt)).toBeLessThan(4);
+      expect(hold(p, 1, 0.5, 5, dt)).toBe(5);
     }
   });
 
