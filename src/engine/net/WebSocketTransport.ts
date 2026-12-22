@@ -66,7 +66,9 @@ import type { MessageHandler, Transport, TransportState } from './Transport';
  * can read at a glance.
  */
 export interface SocketLike {
-  send(data: string): void;
+  send(data: string | Uint8Array<ArrayBuffer>): void;
+  /** Ask for binary frames as ArrayBuffers; the other choice can only be read later. */
+  binaryType?: string;
   close(code?: number, reason?: string): void;
   onopen: ((event: unknown) => void) | null;
   onmessage: ((event: SocketMessageEvent) => void) | null;
@@ -74,7 +76,7 @@ export interface SocketLike {
   onclose: ((event: SocketCloseEvent) => void) | null;
 }
 
-/** `data` is `unknown` on purpose: a socket may hand over a string, a blob or bytes, and only a string is a frame we can read. */
+/** `data` is `unknown` on purpose: a socket may hand over a string, a blob or bytes, and only a string or an ArrayBuffer is a frame we can read. */
 export interface SocketMessageEvent {
   readonly data: unknown;
 }
@@ -281,26 +283,34 @@ export class WebSocketTransport implements Transport {
   }
 
   /**
-   * Send a protocol message. While the link is down the message is
+   * Send a protocol message, or bytes as they are. While the link is down the message is
    * DROPPED and counted, never queued — see the module comment, point 3.
    * A value that is not a protocol message is dropped too: garbage on the
    * wire would be dropped by the far end's own guard anyway, and counting
    * it here names the bug on the side that made it.
    */
   send(msg: unknown): void {
+    if (msg instanceof Uint8Array) {
+      this.put(msg as Uint8Array<ArrayBuffer>);
+      return;
+    }
     if (!isMessage(msg)) {
       this.droppedOut += 1;
       return;
     }
     if (isHello(msg)) this.hello = msg;
-    if (this.current !== 'open' || this.socket === null) {
-      this.droppedOut += 1;
-      return;
-    }
     let frame: string;
     try {
       frame = JSON.stringify(msg);
     } catch {
+      this.droppedOut += 1;
+      return;
+    }
+    this.put(frame);
+  }
+
+  private put(frame: string | Uint8Array<ArrayBuffer>): void {
+    if (this.current !== 'open' || this.socket === null) {
       this.droppedOut += 1;
       return;
     }
@@ -346,6 +356,7 @@ export class WebSocketTransport implements Transport {
       return;
     }
     this.socket = socket;
+    socket.binaryType = 'arraybuffer';
     socket.onopen = (): void => this.opened();
     socket.onmessage = (event): void => this.received(event.data);
     socket.onerror = (): void => {
@@ -370,6 +381,11 @@ export class WebSocketTransport implements Transport {
   }
 
   private received(data: unknown): void {
+    if (data instanceof ArrayBuffer) {
+      const bytes = new Uint8Array(data);
+      for (const cb of [...this.handlers]) cb(bytes);
+      return;
+    }
     if (typeof data !== 'string') {
       this.malformedIn += 1;
       return;

@@ -2,15 +2,19 @@
  * THE GAME'S DOOR TO ITS WORLD, the same whether that world is on this phone or
  * on a server. The rest of the game never asks which.
  *
- * FOUNDATION VERSION: only a local world with nobody else in it. The Online
- * agent owns this folder: the host, the messages, rooms, and a local world that
- * runs the very same host inside the phone.
+ * Both open a `HostedLink` to a `Host`. Solo, the host is made here and runs in
+ * this phone. In a room, it runs on the server at the end of a socket.
  */
+import { resolveRelayUrl, toRoomSocketUrl, RELAY_QUERY_PARAM } from '../../engine/net/relayConfig';
+import { WebSocketTransport } from '../../engine/net/WebSocketTransport';
 import type { WorldPoint } from '../../engine/world/coords';
 import type { AntPose } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
-import { SettingsBox, type WorldSettings } from '../settings';
-import { startSpot } from '../world/start';
+import type { SettingsBox, WorldSettings } from '../settings';
+import { Host } from './Host';
+import { HostedLink } from './HostedLink';
+import { localWire } from './loopback';
+import { STEP_MS } from './protocol';
 
 export interface Identity {
   /** Stays the same on this phone between visits. */
@@ -39,6 +43,10 @@ export interface LinkStatus {
   readonly roundTripMs: number | null;
   /** Moves the host didn't accept. */
   readonly refused: number;
+  /** After 'full', 'failed' or 'left': why, in words a player can read. Empty otherwise. */
+  readonly words?: string;
+  /** True for whoever created this world. Anyone else's settings changes are turned down. */
+  readonly mayChangeSettings?: boolean;
 }
 
 export interface WorldLink {
@@ -66,21 +74,20 @@ export interface OpenWorldOptions {
   readonly settings: WorldSettings;
 }
 
+const now = (): number => performance.now();
+
 export function openLocalWorld(options: OpenWorldOptions): WorldLink {
-  const began = performance.now();
-  const settings = new SettingsBox(options.settings);
-  return {
-    settings,
-    status: { state: 'solo', players: 1, roundTripMs: null, refused: 0 },
-    spawn: startSpot(0),
-    ready: Promise.resolve(),
-    worldMs: () => performance.now() - began,
-    update: () => {},
-    others: () => [],
-    onCorrection: () => () => {},
-    requestSettings: (next) => settings.replace({ ...settings.now, ...next }),
-    close: () => {},
-  };
+  const host = new Host(now());
+  let stepAt = 0;
+  return kept((onOver) => new HostedLink({
+    identity: options.identity, settings: options.settings, solo: true, now, random: Math.random, onOver,
+    dial: () => localWire(host, now),
+    runHost: (nowMs) => {
+      if (nowMs < stepAt) return;
+      stepAt = nowMs + STEP_MS;
+      host.step(nowMs);
+    },
+  }));
 }
 
 export interface OpenRoomOptions extends OpenWorldOptions {
@@ -88,12 +95,48 @@ export interface OpenRoomOptions extends OpenWorldOptions {
   readonly room: string;
 }
 
-/** Can this build reach a server at all? The menu asks before offering rooms. */
-export function onlineReady(): boolean {
-  return false;
+/** The server's address: `?relay=` in the address bar for one visit, or the one built in. Empty when there is none. */
+function relayAddress(): string {
+  const typed = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(RELAY_QUERY_PARAM);
+  return resolveRelayUrl(typed, __RELAY_URL__);
 }
 
-/** Join, or create, a room on the server. */
-export function openRoom(_options: OpenRoomOptions): WorldLink {
-  throw new Error('Online rooms aren’t set up yet.');
+/** Can this build reach a server at all? The menu asks before offering rooms. */
+export function onlineReady(): boolean {
+  return relayAddress() !== '';
+}
+
+/** Join, or create, a room on the server. Throws words a player can read if the code or the address can't work. */
+export function openRoom(options: OpenRoomOptions): WorldLink {
+  const address = relayAddress();
+  if (address === '') throw new Error('Online rooms aren’t set up yet.');
+  const url = toRoomSocketUrl(address, options.room);
+  return kept((onOver) => new HostedLink({
+    identity: options.identity, settings: options.settings, solo: false, now, random: Math.random, onOver,
+    dial: () => new WebSocketTransport({ url }),
+  }));
+}
+
+/**
+ * Keeps a link going between frames: while the island loads, in a hidden tab,
+ * and when the phone comes back from being asleep. Stops when the link is over.
+ */
+function kept(open: (onOver: () => void) => HostedLink): WorldLink {
+  let stop = (): void => {};
+  const link = open(() => stop());
+  const timer = setInterval(() => link.beat(), 500);
+  const wake = (): void => {
+    if (typeof document === 'undefined' || document.visibilityState === 'visible') link.wake();
+  };
+  const page = typeof window === 'undefined' ? null : window;
+  page?.addEventListener('pageshow', wake);
+  page?.addEventListener('online', wake);
+  page?.document.addEventListener('visibilitychange', wake);
+  stop = () => {
+    clearInterval(timer);
+    page?.removeEventListener('pageshow', wake);
+    page?.removeEventListener('online', wake);
+    page?.document.removeEventListener('visibilitychange', wake);
+  };
+  return link;
 }
