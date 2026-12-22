@@ -107,7 +107,8 @@ const LOOP = THREE.ShaderChunk.lights_fragment_begin;
  * How much of the sky's light the ground and what stands on it take, where the
  * sun reaches and where it doesn't. The scene's sky is nearly as strong as its
  * sun; taking less of it in the sun keeps small shadows crisp, and taking more
- * of it in the shade keeps her easy to see there on a phone held outdoors.
+ * of it in the shade keeps her easy to see there on a phone held outdoors. Only
+ * wide shade counts, from the island's map: a pebble's own shadow stays dark.
  */
 const SKY_IN_SUN = 0.6;
 const SKY_IN_SHADE = 1.6;
@@ -117,7 +118,7 @@ const BOUNCE = 0.55;
 export const SKY_SHARE = `
     float sunny = 0.0;
     #if NUM_DIR_LIGHTS > 0
-      sunny = sunShade * saturate( dot( geometryNormal, directionalLights[ 0 ].direction ) * 3.0 ) * smoothstep( 0.15, 0.8, directionalLights[ 0 ].color.g );
+      sunny = wideShade * saturate( dot( geometryNormal, directionalLights[ 0 ].direction ) * 3.0 ) * smoothstep( 0.15, 0.8, directionalLights[ 0 ].color.g );
     #endif
     // Shade under trees isn't as blue as the open sky: a good part of it has been round the leaves and the ground.
     reflectedLight.indirectDiffuse *= mix( vec3( 1.14, 1.0, 0.76 ) * ${SKY_IN_SHADE.toFixed(2)}, vec3( ${SKY_IN_SUN.toFixed(2)} ), sunny );
@@ -139,13 +140,15 @@ export const nearSunLoop = (sunlit: string): string => {
   if (!TAKE.test(LOOP)) throw new Error('ground: three changed its shadow code; NearShadow.ts needs another look');
   return `
     float sunShade = 1.0;
+    float wideShade = 1.0;
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
       vec2 nearOff = abs( vDirectionalShadowCoord[ 1 ].xy - 0.5 ) * 2.0;
       float nearRim = max( smoothstep( 0.7, 0.97, max( nearOff.x, nearOff.y ) ), smoothstep( 13.0, 24.0, length( vViewPosition ) ) );
       if ( nearRim < 1.0 ) sunShade = mix( ${shadeOf(1)}, 1.0, nearRim );
-      if ( receiveShadow ) sunShade = min( sunShade, ${shadeOf(0)} );
+      if ( receiveShadow ) wideShade = ${shadeOf(0)};
+      sunShade = min( sunShade, wideShade );
     #elif defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-      if ( receiveShadow ) sunShade = ${shadeOf(0)};
+      if ( receiveShadow ) sunShade = wideShade = ${shadeOf(0)};
     #endif
     ${LOOP.replace(TAKE, '').replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
       #if UNROLLED_LOOP_INDEX == 0

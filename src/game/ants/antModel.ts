@@ -17,6 +17,7 @@ import {
 import type { BoundWing } from '../../engine/fauna/wings';
 import { bindLegs, planLeg, type Leg, type LegPlan } from './antLegs';
 import { ANT_KINDS, type AntKindId } from './kinds';
+import { nearSunLoop, SKY_SHARE } from '../ground/NearShadow';
 
 export interface AntModel {
   readonly root: THREE.Object3D;
@@ -46,6 +47,9 @@ export interface AntRig {
 
 const isMesh = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh === true;
 export const isSkinned = (o: THREE.Object3D): o is THREE.SkinnedMesh => (o as THREE.SkinnedMesh).isSkinnedMesh === true;
+
+/** The pictures on the models are painted for brighter lights than the island's. */
+const SKIN_GAIN = 1.5;
 
 /** Every so many points of the skin is plenty for measuring, and a quarter of the wait. */
 const SAMPLE = 4;
@@ -95,6 +99,17 @@ function bodySpan(root: THREE.Object3D, skin: Skin, limbs: readonly string[]): n
   return hi > lo ? hi - lo : 1;
 }
 
+/** Skin that takes the sun, the shade and the light thrown up by the ground exactly as the ground itself does. */
+function lightLikeGround(material: THREE.Material): void {
+  material.customProgramCacheKey = () => 'dominion:ant:1';
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= ${SKIN_GAIN.toFixed(2)};`)
+      .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
+  };
+}
+
 /** Measure a freshly loaded model and get it ready to be shared. */
 export function measureAnt(root: THREE.Object3D): AntModel {
   root.updateMatrixWorld(true);
@@ -103,6 +118,8 @@ export function measureAnt(root: THREE.Object3D): AntModel {
     if (!isMesh(o)) return;
     // three skins with four bones a point; the files carry up to twelve. The rest is only memory.
     for (const name of Object.keys(o.geometry.attributes)) if (/^(joints|weights)_\d/.test(name)) o.geometry.deleteAttribute(name);
+    for (const material of Array.isArray(o.material) ? o.material : [o.material]) lightLikeGround(material);
+    o.receiveShadow = true;
   });
   const bones = bonesOf(root);
   const skin = sampleSkin(root);

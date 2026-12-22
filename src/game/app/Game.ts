@@ -92,8 +92,15 @@ export class Game {
         onLeave: () => this.leave(), onProgress: (f, w) => loading.show(f, w),
       });
       this.fit();
+      // The first pictures make the phone build every shader. That wait belongs behind the bar.
+      loading.show(1, 'Opening your eyes');
+      await new Promise((done) => setTimeout(done, 30));
+      this.step(1 / 60);
+      this.step(1 / 60);
     } catch (error) {
       console.error('[game] the world did not open', error);
+      this.world?.dispose();
+      this.world = null;
       this.link?.close();
       this.link = null;
       this.showMenu(error instanceof Error && error.message !== '' ? error.message : 'The island didn’t load. Check your connection and try again.');

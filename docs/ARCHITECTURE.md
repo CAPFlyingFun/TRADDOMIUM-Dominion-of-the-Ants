@@ -39,10 +39,16 @@ Change a contract only when both sides change in the same commit.
 Solids are capsules, ellipsoids and rounded slabs in world centimetres. `solidsNear` may return too many; it must never miss one.
 
 ## Drawing
-Two pictures per frame from the same eye (`scene/TwoPass.ts`): 58 m to 60 km, then 0.4 mm to 60 m on top. The sky, sea and fog are given the far camera.
+Two pictures per frame from the same eye (`scene/TwoPass.ts`): 60 m to 60 km, then 0.4 mm to 60 m on top. The sky, sea and fog are given the far camera. Only what is marked with `reachesFar` is in the far picture, so pebbles, grass and ants are drawn once.
+
+The ground near the ant (`ground/`) is its own fine mesh, and the island's big sheet is cut away under it. Both run the same paint code, so there is no edge. Shadows come from two maps: the island's (a tree's shade, about 1 cm a dot) and a palm-sized one round the ant (`ground/NearShadow.ts`) for pebbles, stems and legs. Anything new that stands near her should use `nearSunLoop` and `SKY_SHARE`, or it will look lit by a different sun.
+
+Each ant has a real form and a light one for when she is small on screen (`ants/AntView.ts`).
 
 ## Online
-Every world has a host. Playing solo, the host runs inside the phone and is spoken to through a loopback, so solo and online are the same code. Phones say where they are; the host checks how far that is against the room's own settings and refuses what is impossible. Room settings go to every phone that joins.
+Every world has a host (`net/Host.ts`), and the host keeps the territories (`world/territories.ts`). Playing solo, the host runs inside the phone and is spoken to through a loopback, so solo and online are the same code. Phones say where they are; the host checks how far that is against the room's own settings and refuses what is impossible. Room settings go to every phone that joins. The host doesn't know the ground, so it trusts a phone about what is underfoot; it checks speed, time in the air and the edges of the island.
+
+The server is `worker/`, named `dominion-relay`. How to put it up: [worker/README.md](../worker/README.md). `npm run relay:try` plays two people in one room on this computer.
 
 World ants fill a territory up to its population and give places up to players. Helper ants belong to a player and are never removed to make room.
 

@@ -82,7 +82,7 @@ export class World {
     this.farPlants = new Set(OBJECT_FAMILIES.filter((f) => familyReach(f, radius) > SPLIT - 800));
     this.scene.add(island.group);
     this.detail = new GroundDetail({
-      baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), quality: options.quality, look,
+      baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), quality: options.quality, look, sun: island.sun,
     });
     this.scene.add(this.detail.group);
     this.surface = new CombinedSurface(this.detail, this.detail, (at) => island.waterAt(at));
