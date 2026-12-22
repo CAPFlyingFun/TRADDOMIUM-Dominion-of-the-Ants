@@ -28,7 +28,7 @@ export interface ThingsAmount {
 export const THINGS_AMOUNT: Readonly<Record<'low' | 'medium' | 'high', ThingsAmount>> = Object.freeze({
   low: { sight: [0.6, 0.62, 0.7], round: [1, 2, 3] },
   medium: { sight: [0.85, 0.85, 1], round: [1, 2, 4] },
-  high: { sight: [1.15, 1.1, 1], round: [2, 3, 5] },
+  high: { sight: [1.15, 1.1, 1], round: [1, 3, 5] },
 });
 
 /** cm she may move before the lists are sorted again. */
@@ -75,7 +75,7 @@ export class ThingsView {
     this.stamp(stickShape(5, false), stick, 700, true);
     this.stamp(stickShape(8, true), stick, 160, true);
     for (const s of SCRAPS) this.stamp(scrapShape(s), scrap, 260, true);
-    this.stamp(tuftShape(), tuft, 120, true);
+    this.stamp(tuftShape(), tuft, 90, false);
   }
 
   private stamp(shape: THREE.BufferGeometry, material: THREE.Material, room: number, shadow: boolean): void {
@@ -224,6 +224,10 @@ export class ThingsView {
         }
       }
     }
+    const { contact } = this.paint;
+    contact.begin(at.wx, at.wz);
+    for (const list of this.squares) for (const sq of list) contact.add(sq);
+    contact.end();
     for (const s of stamps) {
       s.mesh.count = s.count;
       s.mesh.visible = s.count > 0;
@@ -235,7 +239,7 @@ export class ThingsView {
   }
 
   private material(kind: 'ball' | 'stick' | 'scrap' | 'tuft'): THREE.MeshLambertMaterial {
-    const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' ? THREE.DoubleSide : THREE.FrontSide });
+    const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
     material.customProgramCacheKey = () => `dominion:things:1:${kind}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTiles = this.paint.uniforms.uTiles;
@@ -461,7 +465,7 @@ function stickShape(sides: number, roundEnds: boolean): THREE.BufferGeometry {
   return out;
 }
 
-/** A leaf scrap with an upper side, an under side and a rim: thick enough to see from beside it. */
+/** A leaf scrap: its upper side, seen from below as well, and a rim, so it is thick enough to see from beside it. */
 function scrapShape(s: (typeof SCRAPS)[number]): THREE.BufferGeometry {
   const flat = new THREE.BufferGeometry();
   flat.setAttribute('position', new THREE.Float32BufferAttribute(s.corners, 3));
@@ -470,18 +474,16 @@ function scrapShape(s: (typeof SCRAPS)[number]): THREE.BufferGeometry {
   const n = flat.getAttribute('normal');
   const count = s.corners.length / 3;
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [], index: number[] = [];
+  // The upper side is drawn double. The under side's corners are only there for the rim to reach down to.
   for (const side of [1, -1]) {
     for (let i = 0; i < count; i += 1) {
-      const nx = n.getX(i) * side, ny = n.getY(i) * side, nz = n.getZ(i) * side;
-      pos.push(s.corners[i * 3] + nx * SCRAP_THICK * 0.5, s.corners[i * 3 + 1] + ny * SCRAP_THICK * 0.5, s.corners[i * 3 + 2] + nz * SCRAP_THICK * 0.5);
+      const nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i), up = side * SCRAP_THICK * 0.5;
+      pos.push(s.corners[i * 3] + nx * up, s.corners[i * 3 + 1] + ny * up, s.corners[i * 3 + 2] + nz * up);
       nrm.push(nx, ny, nz);
       uv.push(s.corners[i * 3], s.corners[i * 3 + 2]);
     }
   }
-  for (let t = 0; t < s.triangles.length; t += 3) {
-    const [a, b, c] = [s.triangles[t], s.triangles[t + 1], s.triangles[t + 2]];
-    index.push(a, b, c, a + count, c + count, b + count);
-  }
+  index.push(...s.triangles);
   const middle = new THREE.Vector3(), out_ = new THREE.Vector3();
   s.rim.forEach((a, k) => {
     const b = s.rim[(k + 1) % s.rim.length];
@@ -511,7 +513,7 @@ function scrapShape(s: (typeof SCRAPS)[number]): THREE.BufferGeometry {
 /** Moss: a crowd of little starry shoots standing on a cushion. aRoll.y is 0 at the foot and 1 at the tip. */
 function tuftShape(): THREE.BufferGeometry {
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [], index: number[] = [];
-  const shoots = 17;
+  const shoots = 12;
   for (let i = 0; i < shoots; i += 1) {
     const out = Math.sqrt((i + 0.5) / shoots) * 0.92, turn = i * 2.39996;
     const x = Math.cos(turn) * out, z = Math.sin(turn) * out;
@@ -519,13 +521,13 @@ function tuftShape(): THREE.BufferGeometry {
     const tall = 0.42 + 0.5 * stableHash(i, 1, 77);
     for (let ring = 0; ring < 3; ring += 1) {
       const y = foot + tall * (0.12 + 0.3 * ring);
-      const reach = 0.19 - 0.035 * ring;
-      for (let k = 0; k < 5; k += 1) {
-        const a = turn + ring * 0.6 + (k / 5) * Math.PI * 2;
+      const reach = 0.22 - 0.04 * ring;
+      for (let k = 0; k < 4; k += 1) {
+        const a = turn + ring * 0.8 + (k / 4) * Math.PI * 2;
         const c = Math.cos(a), s = Math.sin(a);
         const at = pos.length / 3;
         const low = (0.15 + 0.28 * ring), high = low + 0.3;
-        pos.push(x + s * 0.035, y, z - c * 0.035, x - s * 0.035, y, z + c * 0.035, x + c * reach + x * 0.05, y + tall * 0.42, z + s * reach + z * 0.05);
+        pos.push(x + s * 0.045, y, z - c * 0.045, x - s * 0.045, y, z + c * 0.045, x + c * reach + x * 0.05, y + tall * 0.42, z + s * reach + z * 0.05);
         for (let v = 0; v < 3; v += 1) nrm.push(c * 0.4, 0.9, s * 0.4);
         uv.push(0, low, 0, low, 0, high);
         index.push(at, at + 1, at + 2);

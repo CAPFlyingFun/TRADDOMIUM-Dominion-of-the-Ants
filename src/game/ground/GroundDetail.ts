@@ -120,7 +120,6 @@ export class GroundDetail implements SolidSource {
     this.frame += 1;
 
     this.learnHabitat(at);
-    this.paint.moveTo(at);
     this.followSun(at, height, above);
 
     const near = above < TOO_HIGH;
@@ -137,6 +136,9 @@ export class GroundDetail implements SolidSource {
       this.things.update(at, height, above, this.speed, clock);
       if (first) this.things.finish();
     }
+    // After the things, which move the picture of what they darken.
+    this.paint.moveTo(at);
+    this.paint.standing = Math.max(0, 1 - above / 0.8);
     this.paint.cut = near ? this.mesh.radius : 0;
     if (near) this.workAhead(at, height);
   }

@@ -304,7 +304,7 @@ export class ThingMaker {
     const ground = this.heightAt(wx, wz);
     const y = ground + long * dice.between(0.01, 0.05) + 0.02;
     const wide = long * dice.between(0.85, 1.2);
-    this.put(SCRAP + which, dice.roll() * TAU, wx, y, wz, wide, long * dice.between(0.5, 1.1), long, tint, dice.between(0.7, 1.3), Math.min(c.far, long * 0.5 * c.sight), LOOK.leaf, ground - y, long);
+    this.put(SCRAP + which, dice.roll() * TAU, wx, y, wz, wide, long * dice.between(0.5, 1.1), long, tint, dice.between(0.7, 1.3), Math.min(c.far, long * 0.32 * c.sight), LOOK.leaf, ground - y, long);
   }
 
   /** A lying stick of one to three straight pieces, each a tapering capsule, bedded into the ground where it's highest. */
