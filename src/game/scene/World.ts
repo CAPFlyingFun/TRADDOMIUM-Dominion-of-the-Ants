@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import { world as worldPoint } from '../../engine/world/coords';
-import { AntView } from '../ants/AntView';
+import { AntView, prepareAnt } from '../ants/AntView';
 import { newBody, poseOf, type AntBody } from '../ants/body';
 import { bodyLength, topSpeedOf } from '../ants/kinds';
 import { stepAnt } from '../ants/motion';
@@ -64,6 +64,8 @@ export class World {
     const island = await Island.load(options.link.spawn, {
       quality: options.quality, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look,
     });
+    options.onProgress(0.97, 'Waking your ant');
+    await prepareAnt(options.identity.kind);
     return new World(options, island, look);
   }
 
@@ -125,6 +127,8 @@ export class World {
     this.detail.update(body.at, body.height, dt);
 
     this.me.update(pose, body.travelled, settings, dt);
+    // From behind her own eyes, a wing would fill the picture.
+    this.me.group.visible = !this.camera.firstPerson;
     this.drawOthers(link.others(), dt);
 
     this.hud.update({

@@ -22,6 +22,13 @@ export interface NetworkConditions {
   jitterMs: number;
   /** 0..1: the chance a message is lost outright. A hang-up is never lost. */
   dropRate: number;
+  /**
+   * What loss looks like on a socket: nothing goes missing, but now and then a
+   * message has to be sent again and everything behind it waits. 0..1, the
+   * chance of that, and how long it takes. Left out means never.
+   */
+  stallRate?: number;
+  stallMs?: number;
 }
 
 /** A fresh perfect wire. A function, not a constant: the object is mutable and must not be shared by accident. */
@@ -41,6 +48,8 @@ export function networkConditions(partial: Partial<NetworkConditions>): NetworkC
     latencyMs: dial(partial.latencyMs, 0, Number.POSITIVE_INFINITY),
     jitterMs: dial(partial.jitterMs, 0, Number.POSITIVE_INFINITY),
     dropRate: dial(partial.dropRate, 0, 1),
+    stallRate: dial(partial.stallRate, 0, 1),
+    stallMs: dial(partial.stallMs, 0, Number.POSITIVE_INFINITY),
   };
 }
 
@@ -52,7 +61,9 @@ export function networkConditions(partial: Partial<NetworkConditions>): NetworkC
 export function delayFor(conditions: NetworkConditions, random: () => number): number {
   const latency = dial(conditions.latencyMs, 0, Number.POSITIVE_INFINITY);
   const jitter = dial(conditions.jitterMs, 0, Number.POSITIVE_INFINITY);
-  return latency + (jitter > 0 ? random() * jitter : 0);
+  const stalls = dial(conditions.stallRate, 0, 1);
+  const stall = stalls > 0 && random() < stalls ? dial(conditions.stallMs, 0, Number.POSITIVE_INFINITY) : 0;
+  return latency + stall + (jitter > 0 ? random() * jitter : 0);
 }
 
 /** True when this message is lost. Draws only when loss is possible, for the same reason as `delayFor`. */

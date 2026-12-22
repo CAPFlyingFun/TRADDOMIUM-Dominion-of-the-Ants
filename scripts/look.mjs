@@ -51,6 +51,13 @@ try {
     if (m.type() === 'error' && !m.location().url.includes('open-meteo')) problems.push(m.text());
   });
   page.on('pageerror', (e) => problems.push(String(e)));
+  // Stepped frames play faster than real time. The page's clock has to keep up
+  // with them, or the host would think she is running at ten times her speed.
+  await page.addInitScript(() => {
+    const real = performance.now.bind(performance);
+    window.skipped = 0;
+    performance.now = () => real() + window.skipped;
+  });
   for (let i = 0; ; i++) {
     try {
       await page.goto(`http://localhost:${port}/?debug`);
@@ -64,10 +71,21 @@ try {
     await page.screenshot({ path: `${outDir}/${name}.png`, timeout: 120_000 });
     console.log(`shot ${outDir}/${name}.png`);
   };
-  /** Play `frames` frames of 1/60 s and draw only the last. */
-  const step = (frames = 1) => page.evaluate((n) => {
-    for (let i = 0; i < n; i++) window.dominion.step(1 / 60, i === n - 1);
-  }, frames);
+  /**
+   * Play `frames` frames of 1/60 s and draw only the last. In short runs, so the
+   * messages between her and the host inside the page get delivered on time.
+   */
+  const step = async (frames = 1) => {
+    for (let left = frames; left > 0; left -= 15) {
+      await page.evaluate(({ n, last }) => {
+        for (let i = 0; i < n; i++) {
+          const began = performance.now();
+          window.dominion.step(1 / 60, last && i === n - 1);
+          window.skipped += Math.max(0, 1000 / 60 - (performance.now() - began));
+        }
+      }, { n: Math.min(15, left), last: left <= 15 });
+    }
+  };
   await page.waitForSelector('.menu');
   if (flag('menu', '0') === '1') await shot('menu');
   await page.evaluate(({ kind, quality }) => {

@@ -1,0 +1,274 @@
+/**
+ * TWO PLAYERS IN ONE ROOM, for real: the built game in two headless pages, and
+ * the real server running on this machine. One ant walks; the other page has to
+ * see her where she is. Starts and stops everything itself.
+ *
+ *   npm run relay:try                     builds the game first
+ *   node scripts/two-players.mjs [out-dir] [--no-build] [--restart]
+ *
+ * --restart also stops the server in the middle and starts it again: both
+ * phones should find their own way back to the same places.
+ *
+ * Ends with an error if anything a player would notice is wrong.
+ */
+import { createRequire } from 'node:module';
+import { execSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const require = createRequire(import.meta.url);
+let playwright;
+try {
+  playwright = require('playwright');
+} catch {
+  playwright = require(resolve(execSync('npm root -g').toString().trim(), 'playwright'));
+}
+
+const args = process.argv.slice(2);
+const has = (name) => args.includes(`--${name}`);
+const outDir = args.find((a) => !a.startsWith('--')) ?? '.scratch/two-players';
+mkdirSync(outDir, { recursive: true });
+const kept = mkdtempSync(join(tmpdir(), 'dominion-relay-'));
+const base = 4800 + Math.floor(Math.random() * 400);
+const sitePort = base;
+const relayPort = base + 1000;
+
+const running = new Set();
+/** Each in a group of its own, so that stopping it stops everything it started. */
+function start(command, commandArgs) {
+  const child = spawn(command, commandArgs, {
+    stdio: 'ignore', detached: true,
+    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_CF_FETCH_ENABLED: 'false', CI: '1' },
+  });
+  running.add(child);
+  return child;
+}
+function stop(child) {
+  if (!running.delete(child)) return;
+  try {
+    process.kill(-child.pid, 'SIGKILL');
+  } catch {
+    // Already gone.
+  }
+}
+process.on('exit', () => {
+  for (const child of [...running]) stop(child);
+  rmSync(kept, { recursive: true, force: true });
+});
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(1));
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+async function answers(url, seconds) {
+  for (let i = 0; i < seconds * 4; i++) {
+    try {
+      if ((await fetch(url)).ok) return;
+    } catch {
+      // Not up yet.
+    }
+    await pause(250);
+  }
+  throw new Error(`${url} never answered`);
+}
+const startRelay = async () => {
+  const child = start('npx', ['wrangler', 'dev', '--config', 'worker/wrangler.toml', '--local', '--ip', '127.0.0.1', '--port', String(relayPort), '--persist-to', kept]);
+  await answers(`http://127.0.0.1:${relayPort}/health`, 60);
+  return child;
+};
+
+const failures = [];
+const check = (good, words) => {
+  console.log(`${good ? 'ok  ' : 'BAD '} ${words}`);
+  if (!good) failures.push(words);
+};
+
+if (!has('no-build')) execSync('npx vite build', { stdio: 'ignore' });
+let relay = await startRelay();
+start('npx', ['vite', 'preview', '--port', String(sitePort), '--strictPort']);
+await answers(`http://localhost:${sitePort}/`, 30);
+console.log(`server on ${relayPort}, game on ${sitePort}`);
+
+const browser = await playwright.chromium.launch({
+  executablePath: process.env.CHROME ?? '/usr/bin/google-chrome',
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'],
+});
+
+/** One player: a browser of its own, so it has an id of its own. The draw loop is held and played by hand. */
+async function join_(name, kind) {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => failures.push(`${name}: ${e}`));
+  await page.goto(`http://localhost:${sitePort}/?debug&relay=ws://127.0.0.1:${relayPort}`);
+  await page.waitForSelector('.menu');
+  await page.evaluate(({ name: n, kind: k }) => {
+    window.dominion.held = true;
+    void window.dominion.start({ mode: 'room', room: 'two-ants', name: n, kind: k, quality: 'low' });
+  }, { name, kind });
+  await page.waitForFunction(() => window.dominion.playing, null, { timeout: 180_000 });
+  return { name, page };
+}
+
+/**
+ * Plays for `ms` at the speed of a real clock without drawing, and writes down
+ * each frame where this ant is and where the other one is drawn. Real time,
+ * because the server checks speed against its own clock.
+ */
+const play = ({ page }, ms) => page.evaluate(async (length) => {
+  const d = window.dominion;
+  const clock = () => performance.timeOrigin + performance.now();
+  const spot = (p) => [p.at.wx, p.height, p.at.wz];
+  const mine = [];
+  const other = [];
+  const end = clock() + length;
+  let last = clock();
+  while (last < end) {
+    await new Promise((r) => setTimeout(r, 15));
+    const t = clock();
+    d.step(Math.min(0.05, (t - last) / 1000), false);
+    last = t;
+    mine.push([t, ...spot(d.inside.body)]);
+    const seen = d.link.others()[0];
+    if (seen !== undefined) other.push([t, ...spot(seen.pose), seen.pose.speed]);
+  }
+  return { mine, other, status: d.link.status, frames: mine.length };
+}, ms);
+
+/** Turn the camera, by dragging as a player would, until the other ant is in the middle of the screen. */
+async function face({ page }) {
+  const where = () => page.evaluate(() => {
+    const d = window.dominion;
+    d.step(1 / 60, false);
+    const seen = d.link.others()[0].pose.at;
+    const body = d.inside.body;
+    // Her bearing from our ant, against the way our camera looks.
+    const cam = d.inside.passes.near;
+    const m = cam.matrixWorld.elements;
+    const look = Math.atan2(-m[8], -m[10]);
+    const to = Math.atan2(seen.wx - body.at.wx, seen.wz - body.at.wz);
+    return Math.atan2(Math.sin(to - look), Math.cos(to - look));
+  });
+  let gain = -160;
+  let off = await where();
+  for (let i = 0; i < 12 && Math.abs(off) > 0.03; i++) {
+    const drag = Math.max(-300, Math.min(300, off * gain));
+    await page.mouse.move(560, 120);
+    await page.mouse.down();
+    await page.mouse.move(560 + drag / 2, 120);
+    await page.mouse.move(560 + drag, 120);
+    await page.mouse.up();
+    const next = await where();
+    // Learn how far a drag turns, in case the controls have been tuned.
+    const turned = Math.atan2(Math.sin(off - next), Math.cos(off - next));
+    if (Math.abs(turned) > 0.02) gain = Math.max(-600, Math.min(600, drag / turned));
+    off = next;
+  }
+  return off;
+}
+
+const shot = async ({ page }, name) => {
+  await page.evaluate(() => window.dominion.step(1 / 60, true));
+  await page.screenshot({ path: `${outDir}/${name}.png`, timeout: 120_000 });
+  console.log(`shot ${outDir}/${name}.png`);
+};
+
+const hyp = Math.hypot;
+const gapOf = (a, b) => hyp(a[1] - b[1], a[2] - b[2], a[3] - b[3]);
+/** How far each seen place is from the path really walked, and how long before that moment she was there. */
+function compare(seen, truth) {
+  const cm = [];
+  const ago = [];
+  for (const s of seen) {
+    let best = Infinity;
+    let when = 0;
+    for (let i = 1; i < truth.length; i++) {
+      const a = truth[i - 1];
+      const b = truth[i];
+      if (a[0] > s[0]) break;
+      const d = [b[1] - a[1], b[2] - a[2], b[3] - a[3]];
+      const len2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+      const f = len2 < 1e-12 ? 0 : Math.min(1, Math.max(0, ((s[1] - a[1]) * d[0] + (s[2] - a[2]) * d[1] + (s[3] - a[3]) * d[2]) / len2));
+      const gap = hyp(s[1] - a[1] - d[0] * f, s[2] - a[2] - d[1] * f, s[3] - a[3] - d[2] * f);
+      if (gap <= best) {
+        best = gap;
+        when = s[0] - a[0] - (b[0] - a[0]) * f;
+      }
+    }
+    cm.push(best);
+    ago.push(when);
+  }
+  const top = (list) => [...list].sort((x, y) => x - y)[Math.floor(list.length * 0.95)] ?? NaN;
+  return { cm: top(cm), ago: top(ago), worst: Math.max(...cm) };
+}
+
+try {
+  const anna = await join_('Anna', 'worker');
+  const ben = await join_('Ben', 'soldier');
+  let [a, b] = await Promise.all([play(anna, 1500), play(ben, 1500)]);
+  console.log('Anna', JSON.stringify(a.status), 'Ben', JSON.stringify(b.status));
+  check(a.status.state === 'online' && b.status.state === 'online' && b.status.players === 2, 'both are in the room and each counts two people');
+  check(b.other.length > 0 && a.other.length > 0, 'each can see the other');
+  check(gapOf(a.mine.at(-1), b.mine.at(-1)) > 1, `they arrived ${gapOf(a.mine.at(-1), b.mine.at(-1)).toFixed(1)} cm apart`);
+
+  // Anna runs off for four seconds.
+  await anna.page.keyboard.down('ShiftLeft');
+  await anna.page.keyboard.down('KeyW');
+  [a, b] = await Promise.all([play(anna, 4000), play(ben, 4000)]);
+  await anna.page.keyboard.up('KeyW');
+  await anna.page.keyboard.up('ShiftLeft');
+  const walked = gapOf(a.mine[0], a.mine.at(-1));
+  const moving = b.other.filter((s) => s[0] > a.mine[0][0] + 700 && s[0] < a.mine.at(-1)[0]);
+  const run = compare(moving, a.mine);
+  console.log(`Anna covered ${walked.toFixed(1)} cm in ${a.frames} frames; Ben's page played ${b.frames} frames`);
+  check(walked > 20, 'Anna really moved');
+  check(run.cm < 0.5, `Ben sees her within ${run.cm.toFixed(3)} cm of her path (95% of frames; worst ${run.worst.toFixed(3)} cm)`);
+  check(run.ago < 400, `and no more than ${run.ago.toFixed(0)} ms behind her`);
+  check(a.status.refused === 0, 'the server refused none of it');
+
+  [a, b] = await Promise.all([play(anna, 1500), play(ben, 1500)]);
+  check(gapOf(b.other.at(-1), a.mine.at(-1)) < 0.05, `when she stops, Ben has her ${gapOf(b.other.at(-1), a.mine.at(-1)).toFixed(4)} cm from the truth`);
+
+  if (has('restart')) {
+    stop(relay);
+    await pause(500);
+    [a, b] = await Promise.all([play(anna, 2000), play(ben, 2000)]);
+    check(a.status.state === 'reconnecting', `with the server gone, Anna's phone says "${a.status.state}"`);
+    relay = await startRelay();
+    [a, b] = await Promise.all([play(anna, 7000), play(ben, 7000)]);
+    console.log('Anna', JSON.stringify(a.status), 'Ben', JSON.stringify(b.status));
+    check(a.status.state === 'online' && b.status.state === 'online' && b.status.players === 2, 'the server is back and so are both of them');
+    check(a.status.refused === 0 && gapOf(b.other.at(-1), a.mine.at(-1)) < 0.05, 'in the same places as before');
+  }
+
+  // A jump no ant could make. The server must put her back, and Ben must never see it.
+  const from = a.mine.at(-1);
+  await anna.page.evaluate(() => {
+    const body = window.dominion.inside.body;
+    body.at = { wx: body.at.wx + 500, wz: body.at.wz };
+  });
+  [a, b] = await Promise.all([play(anna, 1500), play(ben, 1500)]);
+  check(a.status.refused > 0 && Math.hypot(a.mine.at(-1)[1] - from[1], a.mine.at(-1)[3] - from[3]) < 1, 'a five metre jump is refused and Anna is put back');
+  check(Math.max(...b.other.map((s) => gapOf(s, from))) < 1, 'and Ben never saw it');
+
+  // Back to Ben, and stop just beside him for a picture.
+  await face(anna);
+  await anna.page.keyboard.down('KeyW');
+  for (let i = 0; i < 60; i++) {
+    [a, b] = await Promise.all([play(anna, 150), play(ben, 150)]);
+    if (gapOf(a.mine.at(-1), b.mine.at(-1)) < 2.6) break;
+  }
+  await anna.page.keyboard.up('KeyW');
+  await Promise.all([play(anna, 1000), play(ben, 1000)]);
+  await face(ben);
+  await shot(ben, 'ben-sees-anna');
+  await face(anna);
+  await shot(anna, 'anna-sees-ben');
+
+  // Anna leaves by the door; Ben is alone straight away.
+  await anna.page.evaluate(() => window.dominion.leave());
+  b = await play(ben, 800);
+  check(b.status.players === 1 && b.other.at(-1)?.[0] !== b.mine.at(-1)[0], 'when Anna leaves, she is gone from Ben’s world');
+} finally {
+  await browser.close();
+}
+console.log(failures.length === 0 ? 'ALL GOOD' : `PROBLEMS:\n${failures.join('\n')}`);
+process.exit(failures.length === 0 ? 0 : 1);

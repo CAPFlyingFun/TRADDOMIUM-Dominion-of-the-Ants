@@ -37,6 +37,21 @@ jobs:
         with:
           path: dist
 
+  # The online server, checked but never deployed from here. Nothing waits for
+  # it, so trouble with the server can't hold up the site.
+  server:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run relay:typecheck
+      - run: npm run relay:check
+
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build

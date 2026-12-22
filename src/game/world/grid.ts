@@ -84,6 +84,11 @@ export function territoryKey(t: TerritoryId): number {
   return t.tz * TERRITORIES_ACROSS + t.tx;
 }
 
+/** `territoryKey(territoryAt(at))` without making anything on the way. */
+export function territoryKeyAt(at: WorldPoint): number {
+  return cellOf(at.wz, TERRITORY_SPAN, TERRITORIES_ACROSS) * TERRITORIES_ACROSS + cellOf(at.wx, TERRITORY_SPAN, TERRITORIES_ACROSS);
+}
+
 export function territoryFromKey(key: number): TerritoryId {
   return { tx: key % TERRITORIES_ACROSS, tz: Math.floor(key / TERRITORIES_ACROSS) };
 }

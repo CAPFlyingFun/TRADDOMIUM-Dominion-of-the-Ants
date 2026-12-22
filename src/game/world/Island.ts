@@ -37,6 +37,7 @@ import { LiveWeather } from '../../engine/world/weather/liveWeather';
 import { SkyModel } from '../../engine/world/weather/skyModel';
 import { heldHourMs, sunPosition } from '../../engine/world/weather/solar';
 import type { WeatherNow } from '../../engine/world/weather/weather';
+import { makeSeaGround, type SeaGround } from './seaGround';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -69,6 +70,7 @@ export class Island {
   private readonly streamer: TerrainStreamer;
   private readonly seaTextures: SeaTextures;
   private readonly ocean: OceanView;
+  private readonly seaGround: SeaGround;
   private readonly sky: SkyView;
   private readonly source: LiveWeather;
 
@@ -109,7 +111,8 @@ export class Island {
     this.streamer = new TerrainStreamer({ field: this.field });
     this.swell = new SeaSwell({ groundAt: (at) => this.field.heightAt(at) });
     this.seaTextures = new SeaTextures({ tier, deviceAnisotropy: options.maxAnisotropy, base });
-    this.ocean = new OceanView({ field: this.field, swell: this.swell, textures: this.seaTextures, detail });
+    this.seaGround = makeSeaGround(this.field, this.streamer);
+    this.ocean = new OceanView({ field: this.seaGround.field, swell: this.swell, textures: this.seaTextures, detail });
     this.objects = new WorldObjects({
       field: this.field, habitatAt: (at) => this.habitat.at(at), seed: WORLD_SEED, detail, radius: objectRadius(detail),
     });
@@ -153,6 +156,7 @@ export class Island {
     rebaseFor(eye);
     this.streamer.update(eye);
     this.terrain.update(eye);
+    this.seaGround.update(eye);
     this.ocean.update(eye, camera.far);
     this.ocean.tick(dt);
     this.source.tick(dt);

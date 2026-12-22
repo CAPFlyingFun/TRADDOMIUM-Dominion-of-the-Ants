@@ -11,7 +11,10 @@
     "typecheck": "tsc -b",
     "relay:dev": "wrangler dev --config worker/wrangler.toml --local",
     "relay:deploy": "wrangler deploy --config worker/wrangler.toml",
-    "relay:typecheck": "tsc -p worker/tsconfig.json"
+    "relay:typecheck": "tsc -p worker/tsconfig.json",
+    "relay:check": "wrangler deploy --dry-run --config worker/wrangler.toml",
+    "relay:try": "node scripts/two-players.mjs --restart",
+    "relay:logs": "wrangler tail --config worker/wrangler.toml"
   },
   "dependencies": {
     "three": "^0.185.0"

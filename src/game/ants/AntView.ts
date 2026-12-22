@@ -1,55 +1,138 @@
 /**
- * ONE ANT ON SCREEN.
+ * ONE ANT ON SCREEN: her own, or anybody's.
  *
- * FOUNDATION VERSION: the right model at the right size, standing the right way
- * up, legs still. The Ants agent owns this file and adds the walk, the wings
- * and the cheap far version.
+ * She is told where she is and how far she has walked, and works out the rest:
+ * six legs stepping in threes, feelers, a breathing abdomen, wings folded on
+ * foot and beating in the air. Everything that moves is worked out from the
+ * pose, so another player's ant looks as alive as your own.
+ *
+ * TWO FORMS. Close up, the real model with bones of her own. Once she is small
+ * on screen, a light shape that every distant ant of her kind shares, with no
+ * leg work and no shadow. The view notices by itself how big she was drawn last
+ * frame; a caller that knows her distance can pass it instead.
  */
 import * as THREE from 'three';
-import { loadModel } from '../../engine/assets/assets';
+import { newMotion, poseAntennae, poseGaster, poseHead, poseJaws } from '../../engine/fauna/motion';
+import { poseWings } from '../../engine/fauna/wings';
 import { toLocal } from '../../engine/world/origin';
 import type { WorldSettings } from '../settings';
+import { meltAnt, type FarAnt } from './antFar';
+import { stepLegs, type Stride } from './antLegs';
+import { antModel, copyAnt, isSkinned, type AntModel, type AntRig } from './antModel';
 import type { AntPose } from './body';
-import { ANT_KINDS, bodyLength, type AntKindId } from './kinds';
+import { bodyLength, type AntKindId } from './kinds';
+import { WingBlur } from './wingBlur';
 
-const box = new THREE.Box3();
-const size = new THREE.Vector3();
-const middle = new THREE.Vector3();
+/** Her length as a share of the picture's height: below the first she turns cheap, above the second she turns real again. */
+export const CHEAP_BELOW = 0.055;
+export const REAL_ABOVE = 0.065;
+
+/** The quickest legs that still read as legs at 60 pictures a second, whole strides per second. A real sprint is over 60. */
+const FASTEST_STRIDE = 9;
+/** How far each foot reaches either side of where it rests, in body lengths: ambling, and at full tilt. */
+const SHORT_REACH = 0.09;
+const LONG_REACH = 0.19;
+/** Body lengths a second at which the reach is full. Up to about here feet stay where they are put down. */
+const FULL_REACH = 6.5;
+const FOOT_LIFT = 0.06;
+const FOOT_LIFT_FAST = 0.1;
+const BOB = 0.012;
+/** The wingbeat drawn. The real one, about 96 a second, turns into flicker at 60 pictures a second; the blur stands for it. */
+const WINGBEAT = 13;
+/** Time constants, s. */
+const MOVING_EASE = 0.07;
+const AIR_EASE = 0.12;
+const TURN_EASE = 0.06;
+
 const X = new THREE.Vector3();
 const Y = new THREE.Vector3();
 const Z = new THREE.Vector3();
 const basis = new THREE.Matrix4();
+const spot = new THREE.Vector3();
+
+const ease = (from: number, to: number, time: number, dt: number): number => from + (to - from) * (1 - Math.exp(-dt / time));
+
+const farAnts = new Map<string, FarAnt>();
+let born = 0;
+
+/** The light shape of a kind, made the first time it is asked for: up to a third of a second's work. */
+function lightAnt(kind: AntKindId, model: AntModel, flying: boolean): FarAnt {
+  const winged = flying && model.wings.length > 0;
+  const key = `${kind}${winged ? ' flying' : ''}`;
+  let far = farAnts.get(key);
+  if (far === undefined) {
+    const stand = copyAnt(model);
+    stand.root.position.y = model.drop;
+    const still = { ...newMotion(), air: winged ? 1 : 0 };
+    // Mid-beat the wings are level.
+    if (stand.wings.length > 0) poseWings(stand.wings, still, 0, 0);
+    far = meltAnt(stand.root, model.length);
+    freeBones(stand);
+    farAnts.set(key, far);
+  }
+  return far;
+}
+
+/** Everything a kind of ant needs, fetched and made behind the loading screen rather than in the middle of a walk. */
+export async function prepareAnt(kind: AntKindId): Promise<void> {
+  const model = await antModel(kind);
+  lightAnt(kind, model, false);
+  lightAnt(kind, model, true);
+}
 
 export class AntView {
   readonly group = new THREE.Group();
-  private model: THREE.Object3D | null = null;
-  private modelLength = 1;
+  private model: AntModel | null = null;
+  private rig: AntRig | null = null;
+  private far: THREE.Mesh | null = null;
+  private blur: WingBlur | null = null;
   private gone = false;
+  private cheap = false;
+  /** Her size when last drawn, as a share of the picture's height, and frames since. */
+  private drawn = 1;
+  private unseen = 0;
+  /** So a crowd doesn't march in step. Looks only: no two phones need to agree on it. */
+  private readonly phase = (born++ * 0.618034) % 1;
+  private readonly motion = newMotion();
+  private readonly stride: Stride = { cycle: 0, ahead: 0, spin: 0, height: 0, moving: 0, air: 0, risen: 0, most: 0 };
+  private walked: number | null = null;
+  private readonly wasAhead = new THREE.Vector3();
+  private turning = 0;
 
   constructor(readonly kind: AntKindId) {
-    void this.load();
+    void antModel(kind).then((model) => this.dress(model));
   }
 
-  private async load(): Promise<void> {
-    const model = await loadModel(ANT_KINDS[this.kind].model, () => new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.6).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x8a3b1c })));
+  private dress(model: AntModel): void {
     if (this.gone) return;
-    model.updateMatrixWorld(true);
-    box.setFromObject(model);
-    box.getSize(size);
-    box.getCenter(middle);
-    this.modelLength = Math.max(1e-6, size.z);
-    model.position.x -= middle.x;
-    model.position.z -= middle.z;
-    model.position.y -= box.min.y;
-    model.traverse((o) => {
-      o.frustumCulled = false;
-      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
-    });
     this.model = model;
-    this.group.add(model);
+    this.rig = copyAnt(model);
+    this.rig.root.position.y = model.drop;
+    for (const mesh of this.rig.meshes) {
+      mesh.castShadow = true;
+      mesh.onBeforeRender = this.notice;
+    }
+    if (model.wings.length > 0) {
+      this.blur = new WingBlur(model);
+      this.rig.root.add(this.blur.group);
+    }
+    this.group.add(this.rig.root);
   }
 
-  update(pose: AntPose, _travelled: number, settings: WorldSettings, _dt: number): void {
+  /** Called while she is being drawn: how tall is she in this picture? */
+  private readonly notice = (_gl: THREE.WebGLRenderer, _scene: THREE.Scene, camera: THREE.Camera): void => {
+    if (this.model === null) return;
+    spot.setFromMatrixPosition(this.group.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+    this.drawn = (this.model.length * this.group.scale.y * camera.projectionMatrix.elements[5]) / (2 * Math.max(1e-3, spot.length()));
+    this.unseen = 0;
+  };
+
+  /**
+   * Once a frame. `travelled` is how far she has walked in all, cm. `distance`
+   * is how far she is from the eye, cm, for callers that know it.
+   */
+  update(pose: AntPose, travelled: number, settings: WorldSettings, dt: number, distance?: number): void {
+    const length = bodyLength(this.kind, settings);
     const here = toLocal(pose.at);
     this.group.position.set(here.lx, pose.height, here.lz);
     Y.set(pose.up.x, pose.up.y, pose.up.z);
@@ -57,15 +140,100 @@ export class AntView {
     X.crossVectors(Y, Z);
     basis.makeBasis(X, Y, Z);
     this.group.quaternion.setFromRotationMatrix(basis);
-    this.group.scale.setScalar(bodyLength(this.kind, settings) / this.modelLength);
+    if (this.model === null || this.rig === null) return;
+    this.group.scale.setScalar(length / this.model.length);
+
+    const went = this.walked === null ? 0 : Math.min(Math.max(0, travelled - this.walked), 4 * length);
+    this.walked = travelled;
+    // Turning, about her own up: left is positive.
+    const turned = this.wasAhead.lengthSq() === 0 ? 0 : Math.atan2(spot.crossVectors(this.wasAhead, Z).dot(Y), this.wasAhead.dot(Z));
+    this.wasAhead.copy(Z);
+    if (dt > 0) this.turning = ease(this.turning, turned / dt, TURN_EASE, dt);
+
+    if (distance !== undefined) {
+      // As a camera with a 60 degree view would see her.
+      this.drawn = (length * 0.866) / Math.max(1e-3, distance);
+      this.unseen = 0;
+    }
+    if (this.cheap ? this.drawn > REAL_ABOVE : this.drawn < CHEAP_BELOW) this.setCheap(!this.cheap);
+    if (this.cheap) {
+      this.far!.geometry = lightAnt(this.kind, this.model, pose.mode === 'air').geometry;
+      return;
+    }
+    // Nobody has drawn her for a while: she is behind the camera, or hidden. Keep the clocks, skip the work.
+    this.live(pose, length, went, dt, this.unseen++ < 3);
+  }
+
+  /** Legs, feelers, abdomen, wings. */
+  private live(pose: AntPose, length: number, went: number, dt: number, seen: boolean): void {
+    const m = this.motion, s = this.stride, model = this.model!, rig = this.rig!;
+    const speed = dt > 0 ? went / dt / length : 0;
+    // Turning on the spot is stepping too: at arm's length, a radian is about 0.4 L of ground.
+    const pace = Math.max(speed, Math.abs(this.turning) * 0.4);
+    m.alive += dt;
+    m.turnRate = this.turning;
+    m.air = ease(m.air, pose.mode === 'air' ? 1 : 0, AIR_EASE, dt);
+    m.moving = ease(m.moving, pace > 0.15 ? 1 : 0, MOVING_EASE, dt);
+
+    // Distance drives the feet: a foot on the ground goes back exactly as fast as she goes
+    // forward, until the legs would be a blur. Past that they keep to a rate the eye can follow.
+    const reach = SHORT_REACH + (LONG_REACH - SHORT_REACH) * Math.min(1, pace / FULL_REACH);
+    const rate = Math.min(FASTEST_STRIDE, pace / (4 * reach));
+    m.strides += rate * dt;
+    if (!seen) return;
+    const unit = model.length;
+    const share = pace > 1e-6 ? reach / pace : 0;
+    s.cycle = m.strides + this.phase;
+    s.ahead = speed * share * unit;
+    s.spin = this.turning * share;
+    s.most = LONG_REACH * unit;
+    s.height = (FOOT_LIFT + (FOOT_LIFT_FAST - FOOT_LIFT) * Math.min(1, pace / 20)) * unit;
+    s.moving = m.moving;
+    s.air = m.air;
+    s.risen = Math.abs(Math.sin(s.cycle * Math.PI * 2)) * BOB * unit * m.moving * (1 - m.air);
+    rig.root.position.y = model.drop + s.risen;
+    stepLegs(rig.legs, s);
+    poseAntennae(rig.antennae, m, this.phase);
+    poseJaws(rig.jaws, m, this.phase, dt);
+    poseHead(rig.head, m, this.phase);
+    poseGaster(rig.gaster, m, unit, this.phase);
+    if (rig.wings.length > 0) {
+      poseWings(rig.wings, m, this.phase, WINGBEAT);
+      this.blur?.set(m.air);
+    }
+  }
+
+  private setCheap(cheap: boolean): void {
+    this.cheap = cheap;
+    if (cheap && this.far === null) {
+      const { geometry, material } = lightAnt(this.kind, this.model!, false);
+      this.far = new THREE.Mesh(geometry, material);
+      this.far.onBeforeRender = this.notice;
+      this.group.add(this.far);
+    }
+    if (this.far !== null) this.far.visible = cheap;
+    this.rig!.root.visible = !cheap;
   }
 
   get ready(): boolean {
     return this.model !== null;
   }
 
+  /** Which form she has just now. */
+  get isCheap(): boolean {
+    return this.cheap;
+  }
+
+  /** Her own bones go; the shape, the skin and the pictures belong to every ant of her kind. */
   dispose(): void {
     this.gone = true;
     this.group.removeFromParent();
+    if (this.rig !== null) freeBones(this.rig);
+    this.rig = null;
+    this.model = null;
   }
+}
+
+function freeBones(rig: AntRig): void {
+  for (const mesh of rig.meshes) if (isSkinned(mesh)) mesh.skeleton.dispose();
 }
