@@ -6,17 +6,14 @@
  * real one with no thumb on it: it follows her up a wall and over the top, and
  * keeps its bearing on open ground. The player can look anywhere meanwhile.
  * What she does is therefore exactly what holding the stick up would do.
- *
- * Pure.
  */
 import type { AntBody } from '../ants/body';
 import { copy, cross, dot, normalize, set, v3, type Vec3 } from '../vec';
+import { START_PITCH } from './AntCamera';
 import { ViewFrame } from './viewFrame';
 
 /** How fast a full push to the side turns her, radians a second. */
 export const STEER_RATE = 1.7;
-/** The unseen camera looks down on her by this much, radians, as the real one usually does. */
-const PITCH = 0.35;
 /** Flatter than this (the up of her world, straight up is 1) counts as open ground, where a compass makes sense. */
 const LEVEL = 0.87;
 /** Seconds to come back onto her bearing after a stone turned her. */
@@ -37,7 +34,7 @@ export class Course {
     this.view.face(body.mode === 'surface' ? body.up : SKYWARD, ahead);
     if (thumbX !== 0 || thumbY !== 0) this.view.turn(-Math.atan2(thumbX, thumbY));
     this.known = false;
-    this.view.directions(PITCH, this.look, this.right);
+    this.view.directions(START_PITCH, this.look, this.right);
   }
 
   /** Once a frame, before she moves. `turn`: how far the player steers her this frame, radians, right positive. */
@@ -55,7 +52,7 @@ export class Course {
       cross(off, view.ahead, bearing);
       view.turn(Math.atan2(off.y, dot(view.ahead, bearing)) * (1 - Math.exp(-dt / TRUE_UP)));
     }
-    view.directions(PITCH, this.look, this.right);
+    view.directions(START_PITCH, this.look, this.right);
     return this;
   }
 }

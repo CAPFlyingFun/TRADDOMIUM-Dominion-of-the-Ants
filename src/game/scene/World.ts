@@ -69,10 +69,10 @@ export class World {
   /** What this player set for herself. */
   private readonly mine = new MineBox();
   private readonly gears = new Gearbox();
-  /** Where a locked ant is headed, and whether she was locked and flying last frame. */
+  /** Where a locked ant is headed, whether she was locked last frame, and whether she has flown since she last stood on something. */
   private readonly course = new Course();
   private wasLocked = false;
-  private wasFlying = false;
+  private flew = false;
   /** How she really moved over the last few frames, cm/s, world axes. */
   private readonly going = v3();
   private fps = 60;
@@ -168,7 +168,7 @@ export class World {
       this.blur.update(body.speed, most, this.mine.now, dt);
     }
     if (locked) this.mindLock(gear, input.pace, dt);
-    this.wasFlying = isFlying(body);
+    this.flew = isFlying(body) || (this.flew && body.mode === 'air');
     const pose = poseOf(body);
     link.update(pose, body.growth);
 
@@ -197,7 +197,7 @@ export class World {
     const { state } = this.options.link.status;
     if (state !== 'solo' && state !== 'online') controls.unlock('connection');
     else if (body.mode === 'water') controls.unlock('water');
-    else if (this.wasFlying && body.mode === 'surface') controls.unlock('landed');
+    else if (this.flew && body.mode === 'surface') controls.unlock('landed');
     else if (controls.lock.stuck(body.at.wx, body.height, body.at.wz, sprintSpeedOf(body.kind, this.options.link.settings.now) * gear * pace, dt)) controls.unlock('stuck');
   }
 

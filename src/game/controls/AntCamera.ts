@@ -33,7 +33,7 @@ export const NEAREST_DISTANCE = 2;
 export const FARTHEST_DISTANCE = 40;
 
 /** Radians the view looks down (positive) or up. */
-const START_PITCH = 0.4;
+export const START_PITCH = 0.4;
 const PITCH_UP = -0.35;
 const PITCH_DOWN = 1.35;
 const EYES_PITCH = 1.3;
