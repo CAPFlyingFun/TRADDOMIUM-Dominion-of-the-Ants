@@ -23,6 +23,7 @@ export const POSE_BYTES = 20;
 
 export const MODES: readonly MoveMode[] = Object.freeze(['surface', 'air', 'water']);
 export const AIR = 1;
+export const WATER = 2;
 /** In a view only: she has gone too far away to be shown. */
 export const OUT_OF_SIGHT = 3;
 

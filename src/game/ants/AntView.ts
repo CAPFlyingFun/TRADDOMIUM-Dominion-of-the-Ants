@@ -55,6 +55,31 @@ const ease = (from: number, to: number, time: number, dt: number): number => fro
 const farAnts = new Map<string, FarAnt>();
 let born = 0;
 
+/** The light shape of a kind, made the first time it is asked for: up to a third of a second's work. */
+function lightAnt(kind: AntKindId, model: AntModel, flying: boolean): FarAnt {
+  const winged = flying && model.wings.length > 0;
+  const key = `${kind}${winged ? ' flying' : ''}`;
+  let far = farAnts.get(key);
+  if (far === undefined) {
+    const stand = copyAnt(model);
+    stand.root.position.y = model.drop;
+    const still = { ...newMotion(), air: winged ? 1 : 0 };
+    // Mid-beat the wings are level.
+    if (stand.wings.length > 0) poseWings(stand.wings, still, 0, 0);
+    far = meltAnt(stand.root, model.length);
+    freeBones(stand);
+    farAnts.set(key, far);
+  }
+  return far;
+}
+
+/** Everything a kind of ant needs, fetched and made behind the loading screen rather than in the middle of a walk. */
+export async function prepareAnt(kind: AntKindId): Promise<void> {
+  const model = await antModel(kind);
+  lightAnt(kind, model, false);
+  lightAnt(kind, model, true);
+}
+
 export class AntView {
   readonly group = new THREE.Group();
   private model: AntModel | null = null;
@@ -132,7 +157,7 @@ export class AntView {
     }
     if (this.cheap ? this.drawn > REAL_ABOVE : this.drawn < CHEAP_BELOW) this.setCheap(!this.cheap);
     if (this.cheap) {
-      this.far!.geometry = this.farAnt(pose.mode === 'air').geometry;
+      this.far!.geometry = lightAnt(this.kind, this.model, pose.mode === 'air').geometry;
       return;
     }
     // Nobody has drawn her for a while: she is behind the camera, or hidden. Keep the clocks, skip the work.
@@ -178,28 +203,10 @@ export class AntView {
     }
   }
 
-  private farAnt(flying: boolean): FarAnt {
-    const model = this.model!;
-    const winged = flying && model.wings.length > 0;
-    const key = `${this.kind}${winged ? ' flying' : ''}`;
-    let far = farAnts.get(key);
-    if (far === undefined) {
-      const stand = copyAnt(model);
-      stand.root.position.y = model.drop;
-      const still = { ...newMotion(), air: winged ? 1 : 0 };
-      // Mid-beat the wings are level.
-      if (stand.wings.length > 0) poseWings(stand.wings, still, 0, 0);
-      far = meltAnt(stand.root, model.length);
-      freeBones(stand);
-      farAnts.set(key, far);
-    }
-    return far;
-  }
-
   private setCheap(cheap: boolean): void {
     this.cheap = cheap;
     if (cheap && this.far === null) {
-      const { geometry, material } = this.farAnt(false);
+      const { geometry, material } = lightAnt(this.kind, this.model!, false);
       this.far = new THREE.Mesh(geometry, material);
       this.far.onBeforeRender = this.notice;
       this.group.add(this.far);

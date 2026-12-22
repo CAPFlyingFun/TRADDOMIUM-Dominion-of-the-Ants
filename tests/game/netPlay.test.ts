@@ -162,6 +162,8 @@ describe('the host has the last word', () => {
       a.link.requestSettings({ sprintSpeed: speed });
       await room.run(1000, () => weave(room, b));
       expect(b.link.settings.now.sprintSpeed).toBe(speed);
+      // Rested, or she would be too tired to sprint by the second number.
+      if (b.body !== null) Object.assign(b.body, { stamina: 1, spent: false });
       await room.run(6000, () => weave(room, b));
       speeds.push(b.body?.speed ?? 0);
       expect(b.link.status.refused).toBe(0);

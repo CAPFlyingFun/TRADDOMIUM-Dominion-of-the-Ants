@@ -26,8 +26,9 @@ import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
 import { ANT_KINDS, topSpeedOf, type AntKindId } from '../ants/kinds';
 import { readSettings, type WorldSettings } from '../settings';
 import { startSpot } from '../world/start';
+import { Territories, type Visitor } from '../world/territories';
 import { ClockLine } from './ClockLine';
-import { AIR, OUT_OF_SIGHT, SPEED_STEPS, STEPS_PER_CM, copyWirePose, newWirePose, readPose, sameWirePose, type WirePose } from './pose';
+import { AIR, OUT_OF_SIGHT, SPEED_STEPS, STEPS_PER_CM, WATER, copyWirePose, newWirePose, readPose, sameWirePose, type WirePose } from './pose';
 import {
   CLAIM, CLAIM_BYTES, PING, PING_BYTES, PROTOCOL, ViewWriter, readPhoneMessage, viewOf, writeClock, writeCorrection,
   type Hello, type HostMessage, type Person, type RoomState, type SorryReason,
@@ -51,6 +52,8 @@ const SETTINGS_GRACE_MS = 3000;
 /** Heights that exist: a little under the sea to well over the highest peak, cm. */
 const LOWEST = -20_000;
 const HIGHEST = 400_000;
+/** No sea surface is higher than this, cm, waves and all. */
+const SURF = 1_000;
 
 // ---- Coming and going -------------------------------------------------------
 /** A phone that has said nothing for this long is gone. It pings every 2 s. */
@@ -94,15 +97,9 @@ export interface HostPort {
   close(): void;
 }
 
-/** Whatever keeps track of which territories are awake: told who is where, and when. */
-export interface TerritoryWatcher {
-  step(players: readonly WorldPoint[], nowMs: number): void;
-}
-
 export interface HostOptions {
   /** What `save` returned earlier. Anything unreadable just means a new room. */
   readonly saved?: unknown;
-  readonly territories?: TerritoryWatcher;
 }
 
 /** Everything about a room worth keeping while nobody is in it. */
@@ -210,11 +207,13 @@ export class Host {
   private readonly links = new Set<Connection>();
   private readonly writer = new ViewWriter(MOST_SEATS);
   private readonly claim = newWirePose();
-  private readonly points: WorldPoint[] = [];
+  private readonly visitors: Visitor[] = [];
+  /** Which parts of the island are awake. */
+  readonly territories = new Territories();
   /** Goes up when something changed that must not be lost: who is in the room, who made it, its settings. */
   mustSave = 0;
 
-  constructor(nowMs: number, private readonly options: HostOptions = {}) {
+  constructor(nowMs: number, options: HostOptions = {}) {
     this.startedAt = nowMs;
     this.steppedAt = nowMs;
     this.bornAt = nowMs;
@@ -533,11 +532,13 @@ export class Host {
     const across = Math.hypot(next.x - m.pose.x, next.z - m.pose.z) / STEPS_PER_CM;
     const rise = m.freeHeight ? 0 : (next.height - m.pose.height) / STEPS_PER_CM;
     const dropped = airborne && rise < 0 ? -rise : 0;
-    const cost = dropped > 0 ? across : Math.hypot(across, rise);
+    // Under the sea she bobs up faster than she can swim. Only down there, so it is no way to climb.
+    const bobbing = rise > 0 && next.mode === WATER && next.height <= SURF * STEPS_PER_CM;
+    const cost = dropped > 0 || bobbing ? across : Math.hypot(across, rise);
 
     const real = next.mode <= 2 && Math.abs(next.x) <= HALF_ISLAND && Math.abs(next.z) <= HALF_ISLAND
       && next.height >= LOWEST * STEPS_PER_CM && next.height <= HIGHEST * STEPS_PER_CM;
-    if (!real || cost > m.budget || dropped > m.fall) {
+    if (!real || cost > m.budget || dropped + (bobbing ? rise : 0) > m.fall) {
       if (m.freeHeight && real) m.pose.height = next.height;
       this.refuse(link, m, nowMs);
       return;
@@ -549,7 +550,7 @@ export class Host {
     }
 
     m.budget -= cost;
-    m.fall -= dropped;
+    m.fall -= dropped + (bobbing ? rise : 0);
     m.freeHeight = false;
     this.stats.accepted += 1;
     // How fast the legs go is only for show, but nobody should be shown nonsense.
@@ -610,11 +611,11 @@ export class Host {
 
     // TERRITORIES WAKE AND SLEEP HERE: after everyone's place is settled and
     // before anybody is told anything. World ants will move here too.
-    if (this.options.territories !== undefined) {
-      this.points.length = 0;
-      for (const m of this.seats) if (m !== null && m.placed) this.points.push(world(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM));
-      this.options.territories.step(this.points, nowMs);
+    this.visitors.length = 0;
+    for (const m of this.seats) {
+      if (m !== null && m.placed) this.visitors.push({ id: m.id, at: world(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM) });
     }
+    this.territories.step(this.visitors, this.worldMs(nowMs));
 
     for (const link of this.links) if (link.member !== null) this.show(link, link.member, nowMs);
   }

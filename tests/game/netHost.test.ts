@@ -400,6 +400,31 @@ describe('moving', () => {
     expect(flyer.corrections.length).toBe(0);
   });
 
+  it('lets her bob up through the sea, but not use that to climb a hill', () => {
+    const table = new Table();
+    const a = table.call().hello('p-anna');
+    a.h = -900;
+    a.move(0);
+    a.walk(1000, 1, 'water');
+    a.walk(5000, 3, 'water', 80);
+    expect(a.corrections.length).toBe(0);
+    a.h = 3000;
+    const b = table.call().hello('p-bea');
+    b.h = 3000;
+    b.move(0);
+    b.walk(3000, 3, 'water', 80);
+    expect(b.corrections.length).toBeGreaterThan(0);
+  });
+
+  it('wakes the land around whoever is in the room', () => {
+    const table = new Table();
+    const a = table.call().hello('p-anna');
+    a.move(0);
+    table.pass(200);
+    expect([...table.host.territories.up.values()].filter((t) => t.state === 'awake')).toHaveLength(1);
+    expect(table.host.territories.up.size).toBe(9);
+  });
+
   it('keeps everybody on the island', () => {
     const table = new Table();
     const a = table.call().hello('p-anna');
