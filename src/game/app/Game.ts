@@ -55,8 +55,12 @@ export class Game {
   held = false;
 
   step(dt: number, draw = true): void {
-    this.world?.update(dt);
-    if (draw) this.world?.render();
+    if (this.world === null) return;
+    this.world.update(dt);
+    if (draw) this.world.render();
+    // The room closed on us: back to the menu, saying why.
+    const link = this.link?.status;
+    if (link !== undefined && (link.state === 'full' || link.state === 'failed' || link.state === 'left')) this.leave(link.words);
   }
 
   private fit(): void {
@@ -98,14 +102,14 @@ export class Game {
     }
   }
 
-  leave(): void {
+  leave(words = ''): void {
     this.world?.dispose();
     this.world = null;
     this.link?.close();
     this.link = null;
     this.gl.setClearColor(0x0d0b08, 1);
     this.gl.clear();
-    this.showMenu();
+    this.showMenu(words);
   }
 
   private readonly frame = (now: number): void => {
