@@ -365,10 +365,11 @@ export const WET_HIGHLIGHT = [
 ].join('\n');
 
 /**
- * After `normal_fragment_begin`, which turns the normal round on a back face.
- * Ground has one lit side: a skirt seen from behind wears its edge's normal.
+ * Before `normal_fragment_begin`, which turns the normal round on a back face.
+ * Ground has one lit side: a skirt seen from behind wears its edge's normal. It
+ * stands before the include so a game's own look can still bend `normal` after it.
  */
-export const ONE_SIDED_NORMAL = '\tnormal = normalize(vNormal);';
+export const ONE_SIDED_NORMAL = '#undef DOUBLE_SIDED';
 
 /**
  * three's Lambert sums diffuse and emissive and never reads
@@ -479,7 +480,7 @@ export class TerrainView {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${WET_FRAGMENT_PARS}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${WET_ALBEDO}`)
-        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${ONE_SIDED_NORMAL}`)
+        .replace('#include <normal_fragment_begin>', `${ONE_SIDED_NORMAL}\n#include <normal_fragment_begin>`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${WET_HIGHLIGHT}`)
         .replace(LAMBERT_OUTGOING, LAMBERT_OUTGOING_WITH_SPECULAR);
       this.soilClip.patch(shader);
