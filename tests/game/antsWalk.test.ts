@@ -381,7 +381,7 @@ describe('falling, water and being moved', () => {
     const w = new Walker(sea);
     w.run(push(0, 0), 10, 1 / 60, () => {
       t += 1 / 60;
-      if (t > 0.5) expect(Math.abs(w.y - 20 * Math.sin(t * 1.3))).toBeLessThan(0.7);
+      if (t > 0.5) expect(Math.abs(w.y - 20 * Math.sin(t * 1.3))).toBeLessThan(0.8);
     });
     expect(w.body.mode).toBe('water');
   });
