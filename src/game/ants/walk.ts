@@ -119,8 +119,8 @@ function feelRound(notes: Notes, radius: number, length: number): void {
   }
 }
 
-/** One frame on foot or afloat. False when there was nothing to stand on: the caller lets her fall. */
-export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: SurfaceWorld, settings: WorldSettings, sprint: boolean, dt: number): boolean {
+/** One frame on foot or afloat. `most`: what a full push of the stick comes to, cm/s. False when there was nothing to stand on: the caller lets her fall. */
+export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: SurfaceWorld, settings: WorldSettings, most: number, dt: number): boolean {
   const length = bodyLength(body.kind, settings);
   const n = notes.normal;
   probe.begin(ground, body, length, FLOAT_RISE * dt);
@@ -152,8 +152,9 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
     // Turning round comes before setting off.
     facing = clamp(Math.cos(off - turned) * 1.15, 0, 1);
   }
-  const top = sprintSpeedOf(body.kind, settings) * (body.mode === 'water' ? SWIM_SHARE : 1);
-  const aim = push * facing * top * (sprint ? 1 : clamp(intent.pace, 0, 1));
+  const swum = body.mode === 'water' ? SWIM_SHARE : 1;
+  const top = sprintSpeedOf(body.kind, settings) * swum;
+  const aim = push * facing * most * swum;
   const ease = aim > notes.pace ? START_EASE : STOP_EASE;
   const eased = 1 - Math.exp(-dt / ease);
   let left = Math.min(top * dt, aim * dt + (notes.pace - aim) * ease * eased) - notes.owed;

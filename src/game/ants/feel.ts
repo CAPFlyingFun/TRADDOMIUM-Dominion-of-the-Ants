@@ -10,7 +10,7 @@
 
 // ── Stamina, in seconds. A kind's `stamina` multiplies the first two. ──────
 
-/** Flat-out sprint on a full bar. */
+/** Flat out (Rush) on a full bar. Between March and Rush it lasts as much longer as she goes less over March. */
 export const SPRINT_SECONDS = 12;
 /** Level flight on a full bar: at 70 cm/s that is about one territory across. */
 export const FLY_SECONDS = 150;
@@ -61,7 +61,7 @@ export const GUIDE_EASE = 12;
 export const HOP_FLOOR = 0.55;
 /** Letting go of a stem, a wall or the underside of a leaf, she pushes off this hard, L per second. */
 export const LET_GO = 29;
-/** What a hop takes from the bar, and the least time between two, s. Off a sprint it goes on costing what sprinting costs. */
+/** What a hop takes from the bar, and the least time between two, s. Off a run faster than March it goes on costing what that costs. */
 export const HOP_COST = 0.05;
 export const HOP_GAP = 0.12;
 

@@ -60,7 +60,7 @@ The whole 56 km island is always there and you can walk from any point to any ot
 | **Name**  | **Size** | **Job**                                                                                                                                         |
 |-----------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------|
 | Square    | 875 m    | **Streaming.** The 64 × 64 grid. The one you’re in and its neighbours load quietly before you reach them. Far land uses the simple island view. |
-| Territory | 109 m    | **Simulation.** Each square cut 8 × 8. About a 10-minute sprint at 18 cm a second.                                                              |
+| Territory | 109 m    | **Simulation.** Each square cut 8 × 8. About 18 minutes at a March, 10 cm a second. |
 
 A territory is in one of three states:
 
@@ -84,7 +84,7 @@ All of these live in one file with safe defaults. You can change them when you c
 
 | **Setting**                    | **Starts at** | **Note**                                          |
 |--------------------------------|---------------|---------------------------------------------------|
-| Base sprint speed              | 18 cm/s       | Each ant type is faster or slower than this       |
+| Top speed on foot (Rush)       | 16 cm/s       | The worker’s. The soldier goes 0.8× and the flyer on foot 0.7×. The slower paces are Creep 0.5, Forage 2, Scout 5 and March 10. |
 | World ants per busy territory  | 60            | Minus the players there                           |
 | Most ants in one territory     | 120           | World ants, helpers and players together          |
 | Most ants awake in the world   | 400           | Your phone simulated 400 bugs easily in September |
@@ -155,7 +155,7 @@ Everything is measured against the worker, using our own numbers. Path of Titans
 | Real size     | About 3 mm                   | Up to 6 mm                   | About 8 mm                 |
 | Health        | 1×                           | 2×                           | 1×                         |
 | Bite          | 1×                           | 1.6×                         | 0.7×                       |
-| Speed on foot | 1× (18 cm/s)                 | 0.8×                         | 0.7×                       |
+| Speed on foot | 1× (16 cm/s)                 | 0.8×                         | 0.7×                       |
 | Stamina       | 1×                           | 0.7×                         | 1×, shared with flying     |
 | Carrying      | 1×                           | 1.5×                         | 0.3×                       |
 | Good at       | Gathering, healing, building | Blocking, stunning, guarding | Scouting, diving, escaping |

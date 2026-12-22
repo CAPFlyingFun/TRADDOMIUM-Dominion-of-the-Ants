@@ -23,20 +23,20 @@ export interface Hop {
   height: number;
   /** How quickly she slows down along the way, per second. */
   slow: number;
-  /** She was sprinting, and goes on paying for it. */
-  sprint: boolean;
+  /** How hard she was running, and goes on paying for: 0 .. 1 (`strainOf`). */
+  strain: number;
 }
 
-export const newHop = (): Hop => ({ on: false, t: 0, up: 0.1, down: 0.1, height: 0, slow: 0, sprint: false });
+export const newHop = (): Hop => ({ on: false, t: 0, up: 0.1, down: 0.1, height: 0, slow: 0, strain: 0 });
 
 /** Leave the ground at `speed` cm/s along it, to come down no farther than `reach` cm away. */
-export function beginHop(h: Hop, height: number, up: number, down: number, speed: number, reach: number, sprint: boolean): void {
+export function beginHop(h: Hop, height: number, up: number, down: number, speed: number, reach: number, strain: number): void {
   h.on = true;
   h.t = 0;
   h.up = up;
   h.down = down;
   h.height = height;
-  h.sprint = sprint;
+  h.strain = strain;
   h.slow = slowing(speed, up + down, reach);
 }
 

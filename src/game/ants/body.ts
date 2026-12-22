@@ -12,6 +12,7 @@
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { v3, type Vec3 } from '../vec';
 import type { AntKindId } from './kinds';
+import { MARCH } from './paces';
 
 /** surface: feet on something. air: flying or falling. water: swimming. */
 export type MoveMode = 'surface' | 'air' | 'water';
@@ -32,7 +33,7 @@ export interface AntBody {
   readonly velocity: Vec3;
   /** 0..1 */
   stamina: number;
-  /** She ran the bar dry: no sprint and no take-off until it is full again. */
+  /** She ran the bar dry: no faster than March and no take-off until it is full again. */
   spent: boolean;
   /** Distance walked, cm. The legs step from this, so feet don't slide. */
   travelled: number;
@@ -54,14 +55,13 @@ export function newBody(kind: AntKindId, at: WorldPoint, height: number): AntBod
  * the same thumb works on a floor, a wall and a ceiling.
  */
 export interface AntIntent {
-  /** −1 left .. 1 right, and −1 toward the camera .. 1 away. Never longer than 1 together. */
+  /** −1 left .. 1 right, and −1 toward the camera .. 1 away. Never longer than 1 together: how long is the share of her speed she is asked for. */
   readonly moveX: number;
   readonly moveY: number;
   /** Unit vectors: where the camera looks, and the camera's right. */
   readonly look: Vec3;
   readonly right: Vec3;
-  readonly sprint: boolean;
-  /** 0..1 share of top speed a full stick asks for when not sprinting. */
+  /** On foot: how fast a full push is, 1 a creep .. 5 a rush, or between two (`paces.ts`). */
   readonly pace: number;
   /** Pressed this frame: take off, or let go and land. */
   readonly fly: boolean;
@@ -69,12 +69,10 @@ export interface AntIntent {
   readonly lift: number;
   /** Pressed this frame: a small hop, or a push off whatever she hangs on. */
   readonly jump?: boolean;
-  /** Share of every speed, for the slower way of playing. Left out: 1. */
-  readonly gear?: number;
 }
 
 export const STILL: AntIntent = Object.freeze({
-  moveX: 0, moveY: 0, look: v3(0, 0, 1), right: v3(-1, 0, 0), sprint: false, pace: 0.5, fly: false, lift: 0,
+  moveX: 0, moveY: 0, look: v3(0, 0, 1), right: v3(-1, 0, 0), pace: MARCH, fly: false, lift: 0,
 });
 
 /** The part of a body other phones need in order to draw it. */

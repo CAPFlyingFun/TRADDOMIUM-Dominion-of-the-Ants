@@ -37,14 +37,14 @@ for (const dt of FRAMES) {
       for (const yaw of [0, 2.1, -1.3]) {
         const w = aloft(open(), dt);
         const height = w.y;
-        w.run(push(0, 1, { ...camera(yaw), sprint: true }), 3, dt);
+        w.run(push(0, 1, camera(yaw)), 3, dt);
         expect(w.body.speed).toBeGreaterThan(FLY * 0.98);
         expect(w.body.speed).toBeLessThanOrEqual(FLY + 1e-6);
         expect(Math.abs(w.y - height)).toBeLessThan(0.5);
         expect(w.body.forward.x * Math.sin(yaw) + w.body.forward.z * Math.cos(yaw)).toBeGreaterThan(0.99);
         expect(w.seen.overspeed).toBeLessThan(1);
         // The pace setting works in the air as it does on foot.
-        const slow = aloft(open(), dt).run(push(0, 1, { pace: 0.5 }), 3, dt);
+        const slow = aloft(open(), dt).run(push(0, 0.5), 3, dt);
         expect(slow.body.speed).toBeCloseTo(FLY * 0.5, 0);
         // Letting go, she drifts to a stop.
         w.run(push(0, 0), 3, dt);
@@ -57,7 +57,7 @@ for (const dt of FRAMES) {
       let best = 0;
       for (const [x, y, lift] of [[0, 1, -1], [0.7, 0.7, -1], [-1, 0, -0.6], [0, 0, -1], [0, 1, 1], [0, 1, -0.3]] as const) {
         const w = aloft(open(), dt, 0, 300);
-        w.run(push(x, y, { sprint: true, lift }), 2.5, dt, () => {
+        w.run(push(x, y, { lift }), 2.5, dt, () => {
           expect(length(w.body.velocity)).toBeLessThanOrEqual(top + 1e-6);
           if (lift > 0) expect(w.body.speed).toBeLessThanOrEqual(FLY + 1e-6);
           best = Math.max(best, w.body.speed);
@@ -76,7 +76,7 @@ for (const dt of FRAMES) {
 
       // Wall: fly into it at full tilt. Its face is at z = 60.
       const wall = place([slab(0, 50, 61, 50, 50, 1)]);
-      const side = aloft(wall, dt).run(push(0, 1, { sprint: true }), 1.6, dt).run(push(0, 0), 0.4, dt);
+      const side = aloft(wall, dt).run(push(0, 1), 1.6, dt).run(push(0, 0), 0.4, dt);
       expect(side.body.mode).toBe('surface');
       expect(side.z).toBeCloseTo(60, 3);
       expect(side.body.up.z).toBeLessThan(-0.99);
@@ -99,7 +99,7 @@ for (const dt of FRAMES) {
       expect(under.body.up.y).toBeGreaterThan(0.99);
 
       // A bare stem.
-      const stem = aloft(place([rod(0, -1, 40, 0, 60, 40, 0.05)]), dt).run(push(0, 1, { pace: 0.5 }), 2, dt);
+      const stem = aloft(place([rod(0, -1, 40, 0, 60, 40, 0.05)]), dt).run(push(0, 0.5), 2, dt);
       expect(stem.body.mode).toBe('surface');
       expect(Math.hypot(stem.x, stem.z - 40)).toBeCloseTo(0.05, 3);
       for (const w of [down, side, under, stem]) {
@@ -120,7 +120,8 @@ for (const dt of FRAMES) {
       let was = { x: 0, y: 0, z: 0, flying: false };
       for (let i = 0; i < 120; i++) {
         const a = roll() * Math.PI * 2;
-        want = push(Math.sin(a), Math.cos(a), { sprint: roll() < 0.6, lift: roll() * 2.4 - 1.4, ...camera(roll() * 6, roll()) });
+        const hard = roll() < 0.6 ? 1 : 0.75;
+        want = push(Math.sin(a) * hard, Math.cos(a) * hard, { lift: roll() * 2.4 - 1.4, ...camera(roll() * 6, roll()) });
         if (w.body.mode !== 'air') w.step({ ...want, fly: true }, dt);
         w.run(want, 0.4, dt, () => {
           deepest = Math.min(deepest, w.distance());
@@ -166,7 +167,7 @@ describe('what flying costs', () => {
   it('drains slowly, and on an empty bar she glides down and lands wherever she is, still steering', () => {
     const w = aloft(open(), 1 / 60);
     const before = w.body.stamina;
-    w.run(push(0, 1, { sprint: true }), 3, 1 / 60);
+    w.run(push(0, 1), 3, 1 / 60);
     expect(before - w.body.stamina).toBeCloseTo(3 / FLY_SECONDS, 3);
 
     w.run(push(0, 0, { lift: 1 }), 1.5, 1 / 60);
@@ -212,11 +213,11 @@ describe('what flying costs', () => {
   });
 
   it('slows at once when the room turns flying speed down', () => {
-    const w = aloft(open(), 1 / 60).run(push(0, 1, { sprint: true }), 2, 1 / 60);
+    const w = aloft(open(), 1 / 60).run(push(0, 1), 2, 1 / 60);
     const slow = readSettings({ flightSpeed: 20 });
     const tired = new Walker(w.where, 'flyer', 0, 0, 0, slow);
     Object.assign(tired.body, w.body);
-    tired.run(push(0, 1, { sprint: true }), 0.1, 1 / 60);
+    tired.run(push(0, 1), 0.1, 1 / 60);
     expect(tired.body.speed).toBeLessThanOrEqual(topSpeedOf('flyer', slow));
   });
 });

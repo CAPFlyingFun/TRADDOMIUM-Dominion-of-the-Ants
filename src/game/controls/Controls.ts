@@ -2,31 +2,35 @@
  * THE THUMBS. Turns touches and keys into what the ant wants and how the camera
  * turns, and draws the stick and the buttons.
  *
- * Left thumb: a stick that appears where it lands. Right thumb: drag to look,
- * two fingers to zoom, and the buttons. What each finger is doing is worked out
- * in `thumbs.ts`; this file only listens and draws.
+ * Left thumb: the stick, which rests where the player put it and comes to
+ * wherever the thumb lands. Right thumb: drag to look, two fingers to zoom, and
+ * the buttons. What each finger is doing is worked out in `thumbs.ts`, and what
+ * the stick's rings do to her pace in `pacing.ts`; this file only listens and draws.
  *
- * THE STICK AND ITS PADLOCK STAND STILL. They are put down in one place only, where
- * a new thumb lands (`anchor`). They stay for as long as it is held, and while she
- * is locked until she is unlocked: a thumb that lands meanwhile steers her from
- * wherever it is, and moves nothing.
+ * THE STICK STANDS STILL ONCE IT IS HELD, with its padlock and its paces. It is put
+ * down in one place only, where a new thumb lands (`anchor`). It stays for as long as
+ * it is held, and while she is locked until she is unlocked: a thumb that lands
+ * meanwhile steers her from wherever it is, and moves nothing.
  *
  * NOTHING MAY LEAVE HER WALKING. A finger can end in many ways besides lifting:
  * it slides off the glass, a call comes in, the app goes behind another. Each
  * of those lets go of everything.
  *
  * THE LOCK is the one exception, and only on purpose: `travelLock.ts`. A thumb has
- * to be LIFTED on the padlock. A touch the phone takes away, wherever it was,
- * never locks her, and everything in the paragraph above unlocks her too, except
- * the lifting of fingers, which is the whole point of it.
+ * to be LIFTED on the padlock or beyond it. A touch the phone takes away, wherever
+ * it was, never locks her, and everything in the paragraph above unlocks her too,
+ * except the lifting of fingers, which is the whole point of it.
  */
-import { MineBox, MODE_NAMES } from '../mine';
+import { MARCH, PACES, type PaceId } from '../ants/paces';
+import { MineBox } from '../mine';
 import { cockpit, clearCockpit } from './cockpit';
-import { INNER_RING, LOCK_AT, pushOf, RUN_PACE, SprintLatch, STICK_REACH, Thumbs, within, type Move } from './thumbs';
+import { LayoutBox } from './layout';
+import { makePaceArc } from './paceArc';
+import { placeStick, ringOf, RINGS, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Glass, type Move, type StickSpot } from './thumbs';
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
 
 export interface ControlFrame {
-  /** −1..1 each, never longer than 1 together. Up is away from the camera. */
+  /** Where the stick is, the rim at 1, and never past it. Up is away from the camera. */
   readonly moveX: number;
   readonly moveY: number;
   /** Look drag since the last frame, radians. */
@@ -34,8 +38,6 @@ export interface ControlFrame {
   readonly tilt: number;
   /** Pinch or wheel since the last frame: above 1 is farther away. */
   readonly zoom: number;
-  readonly sprint: boolean;
-  readonly pace: number;
   /** Pressed since the last frame. */
   readonly fly: boolean;
   readonly lift: number;
@@ -50,18 +52,20 @@ export interface ControlFrame {
   readonly steer: number;
 }
 
-type ButtonId = 'sprint' | 'rise' | 'sink' | 'land' | 'jump' | 'mode' | 'view' | 'lock';
+/** What the buttons on the curve are called, before the pace's own name. */
+const PACE = 'pace-';
+type ButtonId = 'rise' | 'sink' | 'land' | 'jump' | 'view' | 'lock';
 
 /** Shares of the stick's reach: a sideways wobble that isn't steering, and how far back is a wish to stop. */
 const STEER_FROM = 0.2;
 const STOP_FROM = 0.45;
 /** Milliseconds the reason for unlocking stays up. */
 const SAY_FOR = 2600;
-/** Points from the left and the bottom: where the stick stands when a key locked her and no thumb ever landed. */
-const KEYS_LEFT = 124;
-const KEYS_BOTTOM = 90;
+/** Points from the left and the bottom, inside what the phone's edges take: where the stick rests until the player moves it. */
+const REST_LEFT = 110;
+const REST_BOTTOM = 145;
 /** Where the drawn thumb rests while she is locked, as a share of the reach. A thumb on the glass moves it from there. */
-const LOCKED_REST = 0.62;
+const LOCKED_REST = 0.72;
 /** Milliseconds: the thumb that locked her is still on the padlock, and one that bounces isn't a tap to unlock. */
 const LOCK_BOUNCE = 250;
 
@@ -76,12 +80,14 @@ export class Controls {
   private readonly keys = new Set<string>();
   private readonly off: (() => void)[] = [];
   private readonly thumbs = new Thumbs();
-  private readonly sprint = new SprintLatch();
   readonly lock = new TravelLock();
   /** The player pulled back to stop. That push is used up: it doesn't also walk her backward. */
   private hush = false;
-  /** Where the stick stands, screen points, and how far above its middle the padlock is. */
-  private readonly anchor = { x: 0, y: 0, lockAt: LOCK_AT };
+  /** Where the stick stands now, where it rests with nobody on it, and how big it is. */
+  private anchor: StickSpot = { x: 0, y: 0, lockAt: 0 };
+  private rest: StickSpot = this.anchor;
+  private size = STICK_SIZE;
+  private glass: Glass = { wide: 0, high: 0, left: 0, right: 0, top: 0, bottom: 0 };
   private lockedAt = 0;
   private readonly nubAt: Move = { x: 0, y: 0 };
   private fly = false;
@@ -94,6 +100,10 @@ export class Controls {
   private readonly ring = document.createElement('div');
   private readonly nub = document.createElement('div');
   private readonly lane = document.createElement('div');
+  private readonly rings: HTMLElement[] = [];
+  private readonly arc = makePaceArc();
+  /** As wide as what the phone's own edges take of the screen, so it can be measured. */
+  private readonly edges = document.createElement('div');
   private readonly buttons = new Map<ButtonId, HTMLButtonElement>();
   /** What the buttons last showed, so the page is touched only on a change. */
   private shown = '';
@@ -102,14 +112,15 @@ export class Controls {
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
-    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, sprint: false, pace: RUN_PACE, fly: false, lift: 0, jump: false, switchView: false,
+    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, jump: false, switchView: false,
     locked: false, lockX: 0, lockY: 1, steer: 0,
   };
 
-  constructor(private readonly surface: HTMLElement, private readonly mine = new MineBox()) {
+  constructor(private readonly surface: HTMLElement, private readonly mine = new MineBox(), private readonly layout = new LayoutBox()) {
     clearCockpit();
     this.build();
     this.listen();
+    this.measure();
     this.show();
   }
 
@@ -125,11 +136,10 @@ export class Controls {
     const stick = this.thumbs.stick;
     const right = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft');
     const away = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown');
-    const walking = right !== 0 || away !== 0;
     f.steer = 0;
+    const { x: sx, y: down } = this.thumbs.drag(this.push);
+    const sy = -down;
     if (this.lock.on) {
-      const sx = stick === null ? 0 : (stick.x - stick.fromX) / STICK_REACH;
-      const sy = stick === null ? 0 : (stick.fromY - stick.y) / STICK_REACH;
       if ((sy < -STOP_FROM && -sy > Math.abs(sx)) || away < 0) {
         this.unlock('player');
         this.hush = true;
@@ -138,28 +148,18 @@ export class Controls {
         f.steer = Math.min(1, Math.max(-1, Math.sign(sx) * aside + right));
       }
     }
-    if (this.hush && away >= 0 && (stick === null || Math.hypot(stick.x - stick.fromX, stick.y - stick.fromY) < STICK_REACH * STEER_FROM)) this.hush = false;
+    if (this.hush && away >= 0 && (stick === null || Math.hypot(sx, sy) < STEER_FROM)) this.hush = false;
     f.locked = this.lock.on;
     if (this.lock.on || this.hush) {
       f.moveX = 0;
       f.moveY = this.lock.on ? 1 : 0;
-      this.sprint.update(false, cockpit.spent);
-      f.sprint = this.lock.on && (this.lock.sprint || this.held('ShiftLeft', 'ShiftRight') === 1);
-      this.finish(f);
-      return f;
+    } else {
+      this.push.x = sx + right;
+      this.push.y = sy + away;
+      within(this.push, 1);
+      f.moveX = this.push.x;
+      f.moveY = this.push.y;
     }
-    f.sprint = this.sprint.update(stick !== null || walking, cockpit.spent) || this.held('ShiftLeft', 'ShiftRight') === 1;
-    if (stick !== null) pushOf(stick.x - stick.fromX, stick.y - stick.fromY, this.push, f.sprint);
-    else this.push.x = this.push.y = 0;
-    let x = this.push.x + right;
-    let y = this.push.y + away;
-    const l = Math.hypot(x, y);
-    if (l > 1) {
-      x /= l;
-      y /= l;
-    }
-    f.moveX = x;
-    f.moveY = y;
     this.finish(f);
     return f;
   }
@@ -198,13 +198,6 @@ export class Controls {
     this.drawStick();
   }
 
-  /** Put the stick down here. */
-  private putStick(x: number, y: number, lockAt: number): void {
-    this.anchor.x = x;
-    this.anchor.y = y;
-    this.anchor.lockAt = lockAt || LOCK_AT;
-  }
-
   get element(): HTMLElement {
     return this.surface;
   }
@@ -215,9 +208,8 @@ export class Controls {
     this.hush = false;
     this.thumbs.clear();
     this.keys.clear();
-    this.sprint.clear();
     this.fly = this.jump = this.view = false;
-    for (const b of this.buttons.values()) b.classList.remove('is-down');
+    this.unpress();
     this.drawStick();
   }
 
@@ -233,20 +225,30 @@ export class Controls {
   // ---- What is drawn ------------------------------------------------------
 
   private build(): void {
-    this.layer.className = 'thumbs';
-    this.ring.className = 'stick';
+    const { layer, ring, off, layout } = this;
+    layer.className = 'thumbs';
+    ring.className = 'stick';
     this.nub.className = 'stick-nub';
-    const inner = document.createElement('div');
-    inner.className = 'stick-inner';
-    inner.style.width = inner.style.height = `${INNER_RING * 100}%`;
+    this.edges.className = 'edges';
+    ring.append(this.arc.element);
+    const face = document.createElement('div');
+    face.className = 'stick-face';
+    ring.append(face);
+    for (const share of RINGS) {
+      const circle = document.createElement('div');
+      circle.className = 'stick-ring';
+      circle.style.width = circle.style.height = `${share * 100}%`;
+      this.rings.push(circle);
+      face.append(circle);
+    }
     this.lane.className = 'lane';
     this.lane.innerHTML = '<i></i><i></i><i></i>';
-    this.ring.append(inner, this.lane, this.nub);
-    this.layer.append(this.ring);
+    ring.append(this.lane, this.nub);
+    layer.append(this.edges, ring);
     const pad = document.createElement('div');
     pad.className = 'pad';
-    this.layer.append(pad);
-    const add = (id: ButtonId, inside: string, label: string, into: HTMLElement): void => {
+    layer.append(pad);
+    const add = (id: ButtonId, inside: string, label: string, into: HTMLElement): HTMLButtonElement => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `thumb-button thumb-${id}`;
@@ -256,41 +258,71 @@ export class Controls {
       b.dataset.button = id;
       this.buttons.set(id, b);
       into.append(b);
+      return b;
     };
-    add('rise', `${CHEVRON_UP}<span>Fly</span>`, 'Fly', pad);
-    add('land', '<span>Land</span>', 'Land', pad);
-    add('sink', `<span>Down</span>${CHEVRON_DOWN}`, 'Down', pad);
-    add('jump', '<span>Jump</span>', 'Jump', pad);
-    add('sprint', '<span>Sprint</span>', 'Sprint', pad);
-    add('mode', '<span></span>', 'Speed', this.layer);
-    add('view', '<span>View</span>', 'Look through her eyes', this.layer);
-    add('lock', PADLOCK, 'Unlock', this.ring);
-    this.surface.append(this.layer);
+    off.push(layout.track({ id: 'stick', label: 'Joystick and speeds', element: face, size: STICK_SIZE, own: true }));
+    const movable = (id: ButtonId, inside: string, label: string, into: HTMLElement, name = label): void => {
+      off.push(layout.track({ id, label: name, element: add(id, inside, label, into) }));
+    };
+    movable('rise', `${CHEVRON_UP}<span>Fly</span>`, 'Fly', pad, 'Fly / Up');
+    movable('land', '<span>Land</span>', 'Land', pad);
+    movable('sink', `<span>Down</span>${CHEVRON_DOWN}`, 'Down', pad);
+    movable('jump', '<span>Jump</span>', 'Jump', pad);
+    movable('view', '<span>View</span>', 'Look through her eyes', layer, 'View');
+    add('lock', PADLOCK, 'Unlock', ring);
+    off.push(layout.onChange(() => {
+      this.measure();
+      this.show();
+    }));
+    this.surface.append(layer);
+  }
+
+  /** How big the glass is, and so where the stick rests and how big it is. */
+  private measure(): void {
+    const edge = getComputedStyle(this.edges);
+    const of = (side: string): number => parseFloat(edge.getPropertyValue(`padding-${side}`)) || 0;
+    this.glass = { wide: window.innerWidth, high: window.innerHeight, left: of('left'), right: of('right'), top: of('top'), bottom: of('bottom') };
+    const { glass } = this, put = this.layout.get('stick');
+    this.size = put?.size ?? STICK_SIZE;
+    this.thumbs.radius = STICK_RADIUS * this.size;
+    this.rest = put === undefined ? placeStick(glass.left + REST_LEFT, glass.high - glass.bottom - REST_BOTTOM, this.size, glass) : placeStick(put.x * glass.wide, put.y * glass.high, this.size, glass);
+    this.drawStick();
+  }
+
+  /** Is a touch here the stick's? On the resting stick itself, or anywhere on its side of the screen. */
+  private steers(x: number, y: number): boolean {
+    const { rest, glass } = this;
+    if (Math.hypot(x - rest.x, y - rest.y) <= this.thumbs.radius) return true;
+    return rest.x < glass.wide / 2 ? x < glass.wide * STICK_SIDE : x > glass.wide * (1 - STICK_SIDE);
   }
 
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
-    const { flies, airborne, spent, firstPerson, panelOpen } = cockpit;
-    const { mode } = this.mine.now;
-    const now = `${mode} ${+flies + +airborne * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +this.sprint.on * 32 + +this.lock.on * 64 + +this.lock.sprint * 128}`;
+    const { flies, airborne, spent, firstPerson, panelOpen, editing, going } = cockpit;
+    const { pace } = this.mine.now;
+    const now = `${pace} ${going} ${+flies + +airborne * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
-    this.layer.hidden = panelOpen;
-    const sprinting = this.lock.on ? this.lock.sprint : this.sprint.on;
-    b('sprint').classList.toggle('is-on', sprinting);
-    b('sprint').classList.toggle('is-resting', spent);
-    b('sprint').setAttribute('aria-pressed', String(sprinting));
-    b('rise').hidden = !flies;
+    this.layer.hidden = panelOpen && !editing;
+    const flying = flies && airborne;
+    // Her feet's paces mean nothing in the air. While the controls are being arranged, everything is there to be moved.
+    this.arc.element.toggleAttribute('hidden', flying && !editing);
+    PACES.forEach(({ id }, i) => {
+      const { classList } = this.arc.sections.get(id) as SVGGElement;
+      classList.toggle('is-on', id === pace);
+      classList.toggle('is-now', going === i + 1);
+      classList.toggle('is-resting', spent && i + 1 > MARCH);
+      this.arc.sections.get(id)?.setAttribute('aria-checked', String(id === pace));
+    });
+    b('rise').hidden = !flies && !editing;
     b('rise').classList.toggle('is-resting', spent && !airborne);
     b('rise').classList.toggle('is-lift', airborne);
     b('rise').setAttribute('aria-label', airborne ? 'Up' : 'Fly');
     (b('rise').querySelector('span') as HTMLElement).textContent = airborne ? 'Up' : 'Fly';
-    b('sink').hidden = b('land').hidden = !(flies && airborne);
-    b('jump').hidden = flies;
+    b('sink').hidden = b('land').hidden = !flying && !editing;
+    b('jump').hidden = flies && !editing;
     b('jump').classList.toggle('is-resting', spent);
-    (b('mode').querySelector('span') as HTMLElement).textContent = MODE_NAMES[mode];
-    b('mode').setAttribute('aria-label', `Speed: ${MODE_NAMES[mode]}`);
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
   }
@@ -299,24 +331,26 @@ export class Controls {
   private drawStick(): void {
     const s = this.thumbs.stick;
     const locked = this.lock.on;
+    // Nobody on it and nothing to hold: back to where it rests.
+    if (s === null && !locked) this.anchor = this.rest;
     const where = this.thumbs.lane();
-    const { ring, anchor, nubAt } = this;
+    const { ring, anchor, nubAt, size } = this;
     const { classList } = ring;
     classList.toggle('is-held', s !== null);
     classList.toggle('is-locked', locked);
     classList.toggle('has-lock', !locked && s !== null && s.lockAt > 0);
     classList.toggle('is-arming', !locked && where === 'arming');
     classList.toggle('is-ready', !locked && where === 'ready');
-    classList.toggle('is-running', !locked && s !== null && Math.hypot(s.x - s.fromX, s.y - s.fromY) >= STICK_REACH * INNER_RING);
-    if (s === null && !locked) return;
+    this.thumbs.drag(nubAt);
+    const lit = locked || s === null ? 0 : ringOf(Math.hypot(nubAt.x, nubAt.y));
+    this.rings.forEach((circle, i) => circle.classList.toggle('is-on', i === lit - 1));
     if (locked) {
-      nubAt.x = s === null ? 0 : s.x - s.fromX;
-      nubAt.y = (s === null ? 0 : s.y - s.fromY) - STICK_REACH * LOCKED_REST;
-      within(nubAt, STICK_REACH);
+      nubAt.y -= LOCKED_REST;
+      within(nubAt, 1);
     } else this.thumbs.nub(nubAt);
-    ring.style.setProperty('--lock-at', `${anchor.lockAt}px`);
-    ring.style.transform = `translate(${anchor.x}px, ${anchor.y}px)`;
-    this.nub.style.transform = `translate(${nubAt.x}px, ${nubAt.y}px)`;
+    ring.style.setProperty('--lock-at', `${(anchor.lockAt / size).toFixed(1)}px`);
+    ring.style.transform = `translate(${anchor.x}px, ${anchor.y}px) scale(${size})`;
+    this.nub.style.transform = `translate(${(nubAt.x * STICK_RADIUS).toFixed(1)}px, ${(nubAt.y * STICK_RADIUS).toFixed(1)}px)`;
   }
 
   // ---- What is listened to ------------------------------------------------
@@ -334,10 +368,14 @@ export class Controls {
     this.on<PointerEvent>(surface, 'pointerdown', (e) => {
       if (cockpit.panelOpen) return;
       const touch = e.pointerType !== 'mouse';
-      const button = (e.target as Element).closest<HTMLElement>('[data-button]');
-      const id = (button?.dataset.button ?? '') as ButtonId | '';
-      thumbs.laneOpen = this.mine.now.lock && !this.lock.on;
-      const job = thumbs.down(e.pointerId, e.clientX, e.clientY, window.innerWidth, id, touch);
+      const button = (e.target as Element).closest<HTMLElement | SVGElement>('[data-button]');
+      const id = button?.dataset.button ?? '';
+      const { clientX: x, clientY: y } = e;
+      // A mouse only ever looks.
+      const steers = touch && this.steers(x, y);
+      const spot = placeStick(x, y, this.size, this.glass);
+      thumbs.lockAt = this.mine.now.lock && !this.lock.on ? spot.lockAt : 0;
+      const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE)), id);
       if (job === null) return;
       this.newest = e.pointerId;
       // A touch stays with what it landed on by itself. A mouse has to be told to.
@@ -347,21 +385,31 @@ export class Controls {
         this.press(id);
       }
       if (job === 'stick') {
-        if (!this.lock.on) this.putStick(e.clientX, e.clientY, thumbs.stick?.lockAt ?? 0);
+        if (!this.lock.on) this.anchor = spot;
         this.drawStick();
       }
     });
     this.on<PointerEvent>(window, 'pointermove', (e) => {
-      thumbs.move(e.pointerId, e.clientX, e.clientY);
+      const { stick } = thumbs;
+      if (thumbs.move(e.pointerId, e.clientX, e.clientY) && !this.lock.on) {
+        // It began on a pace, but it is driving her: the stick comes to where it landed.
+        const { fromX, fromY } = thumbs.stick ?? { fromX: 0, fromY: 0 };
+        this.anchor = placeStick(fromX, fromY, this.size, this.glass);
+      }
+      if (stick === null) this.unpress();
       if (thumbs.stick !== null) this.drawStick();
     });
     const lift = (e: PointerEvent): void => {
       const s = thumbs.stick;
       // Only a finger that really lifted, and only on the padlock itself.
-      const lock = e.type === 'pointerup' && thumbs.lane(e.pointerId) === 'ready';
+      const lifted = e.type === 'pointerup';
+      const lock = lifted && thumbs.lane(e.pointerId) === 'ready';
+      const tapped = lifted ? thumbs.tapping(e.pointerId) : '';
       if (!thumbs.up(e.pointerId)) return;
+      // A pace is picked by a tap, not by landing on it: a thumb may only be on its way to walk her.
+      if (tapped.startsWith(PACE)) this.mine.change({ pace: tapped.slice(PACE.length) as PaceId });
       if (lock && s !== null) this.engage(s.x - s.fromX, s.fromY - s.y);
-      for (const [id, b] of this.buttons) if (!thumbs.held(id)) b.classList.remove('is-down');
+      this.unpress();
       this.drawStick();
     };
     // Heard on the way down, so nothing on the page can keep a lift from us.
@@ -384,6 +432,7 @@ export class Controls {
     this.on(window, 'blur', drop);
     this.on(window, 'pagehide', drop);
     this.on(window, 'orientationchange', drop);
+    this.on(window, 'resize', () => this.measure());
     this.on(document, 'visibilitychange', () => {
       if (document.visibilityState !== 'visible') drop();
     });
@@ -401,7 +450,9 @@ export class Controls {
         if (cockpit.flies) this.fly = true;
         else this.jump = true;
       }
-      if (e.code === 'KeyC') this.mine.nextMode();
+      if (e.code === 'KeyC') this.mine.nextPace();
+      const pace = PACES[Number(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0) - 1];
+      if (pace !== undefined) this.mine.change({ pace: pace.id });
       if (e.code === 'KeyV') this.view = true;
       if (e.code === 'KeyL') this.turnLock();
     }, false);
@@ -410,18 +461,18 @@ export class Controls {
     });
   }
 
-  private press(id: ButtonId): void {
-    if (id === 'sprint') {
-      if (this.lock.on) this.lock.sprint = !this.lock.sprint;
-      else if (!cockpit.spent) this.sprint.tap();
-    }
+  private press(id: string): void {
     if (id === 'lock' && performance.now() - this.lockedAt > LOCK_BOUNCE) this.unlock('player');
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.airborne)) this.fly = true;
     if (id === 'jump') this.jump = true;
-    if (id === 'mode') this.mine.nextMode();
     if (id === 'view') this.view = true;
     this.show();
+  }
+
+  /** Buttons with no finger on them look it. */
+  private unpress(): void {
+    for (const b of this.layer.querySelectorAll<HTMLElement | SVGElement>('.is-down')) if (!this.thumbs.held(b.dataset.button ?? '')) b.classList.remove('is-down');
   }
 
   /** The L key: on, the way the keys push her or straight ahead, and off again. */
@@ -432,14 +483,13 @@ export class Controls {
     }
     const x = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft');
     const y = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown');
-    if (this.thumbs.stick === null) this.putStick(KEYS_LEFT, window.innerHeight - KEYS_BOTTOM, 0);
     this.engage(y > 0 ? x : 0, y > 0 ? y : 1);
   }
 
   /** Let go of every finger, or of every one but `keep`. */
   private letGo(keep = -1): void {
     this.thumbs.liftAll(keep);
-    for (const [id, b] of this.buttons) if (!this.thumbs.held(id)) b.classList.remove('is-down');
+    this.unpress();
     this.drawStick();
   }
 }

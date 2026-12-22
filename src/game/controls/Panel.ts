@@ -9,7 +9,7 @@
  * number and nothing to move.
  */
 import { terminalSpeed } from '../ants/aero';
-import { MODE_NAMES, MY_DEFAULTS, MY_DIALS, SPEED_MODES, type Dial, type MineBox, type MySettings } from '../mine';
+import { MY_DEFAULTS, MY_DIALS, type Dial, type MineBox, type MySettings } from '../mine';
 import { SETTING_SPECS, type SettingGroup, type SettingsBox, type SettingSpec, type WorldSettings } from '../settings';
 
 export interface PanelOptions {
@@ -119,7 +119,7 @@ class Switch {
   }
 }
 
-const GROUPS: readonly (readonly [SettingGroup, string])[] = [['speed', 'Top speeds'], ['hop', 'Hopping'], ['fall', 'Falling'], ['world', 'The world']];
+const GROUPS: readonly (readonly [SettingGroup, string])[] = [['speed', 'Speeds'], ['hop', 'Hopping'], ['fall', 'Falling'], ['world', 'The world']];
 
 type Page = 'mine' | 'world';
 
@@ -192,6 +192,12 @@ export class Panel {
         this.falls.className = 'panel-say';
         live.append(this.falls);
       }
+      if (group === 'speed') {
+        const say = document.createElement('p');
+        say.className = 'panel-say';
+        say.textContent = 'The soldier and the flyer are slower than the worker at every speed, by as much as they are at Rush.';
+        live.append(say);
+      }
       for (const spec of specs) {
         const row = new Row(spec, (value) => this.change(spec.id, value));
         this.rows.push(row);
@@ -219,7 +225,8 @@ export class Panel {
     // It puts back the page that is open, not the other one.
     find('reset').addEventListener('click', () => {
       if (this.page === 'mine') {
-        options.mine.change(MY_DEFAULTS);
+        // The speed is picked on the stick, not here.
+        options.mine.change({ ...MY_DEFAULTS, pace: options.mine.now.pace });
         return;
       }
       for (const row of this.rows) {
@@ -255,38 +262,18 @@ export class Panel {
       h.textContent = title;
       into.append(h);
     };
-    head('Speed');
-    const modes = document.createElement('div');
-    modes.className = 'panel-modes';
-    modes.setAttribute('role', 'radiogroup');
-    modes.setAttribute('aria-label', 'Speed');
-    const buttons = SPEED_MODES.map((mode) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.setAttribute('role', 'radio');
-      b.textContent = MODE_NAMES[mode];
-      b.addEventListener('click', () => mine.change({ mode }));
-      modes.append(b);
-      return b;
-    });
-    into.append(modes);
-    const add = (group: 'speed' | 'blur'): void => {
-      for (const d of MY_DIALS) {
-        if (d.group !== group) continue;
-        const row = new Row(d, (value) => mine.change({ [d.id]: value }));
-        this.myRows.push(row);
-        into.append(row.element);
-      }
-    };
-    add('speed');
+    head('Controls');
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }));
     into.append(lock.element);
     head('Motion blur');
     const blur = new Switch('Motion blur', (on) => mine.change({ blur: on }));
     into.append(blur.element);
-    add('blur');
+    for (const d of MY_DIALS) {
+      const row = new Row(d, (value) => mine.change({ [d.id]: value }));
+      this.myRows.push(row);
+      into.append(row.element);
+    }
     const show = (s: MySettings): void => {
-      buttons.forEach((b, i) => b.setAttribute('aria-checked', String(SPEED_MODES[i] === s.mode)));
       for (const row of this.myRows) row.show(s[row.spec.id]);
       lock.show(s.lock);
       blur.show(s.blur);

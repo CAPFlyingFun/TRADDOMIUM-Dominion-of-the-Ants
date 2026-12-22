@@ -3,9 +3,10 @@
  * she was going, over whatever is there, until the player or the world stops her.
  * Nothing here steers round anything.
  *
- * It is a switch of its own. The sprint button's latch and the letting-go of
- * fingers (`thumbs.ts`, `Controls.ts`) don't know about it, and only three things
- * turn it on: a thumb LIFTED on the padlock, the L key, and nothing else.
+ * It is a full push ahead that nobody has to hold, and no more than that: she
+ * builds up to the pace that is chosen, tires and gets her breath back as she
+ * would with a thumb there. Two things turn it on, a thumb LIFTED on the padlock
+ * and the L key, and nothing else.
  *
  * Pure.
  */
@@ -23,8 +24,6 @@ const NOWHERE = 0.15;
 
 export class TravelLock {
   on = false;
-  /** Sprint whenever there is breath for it. The sprint button turns this off and on while she is locked. */
-  sprint = true;
   private still = 0;
   private x = 0;
   private y = 0;
@@ -32,7 +31,6 @@ export class TravelLock {
 
   engage(): void {
     this.on = true;
-    this.sprint = true;
     this.still = 0;
   }
 

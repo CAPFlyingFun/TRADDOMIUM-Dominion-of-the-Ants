@@ -5,6 +5,7 @@
  * ant's own movement code, 60 frames a second. Messages are turned into text or
  * bytes and back on the way, so what is counted is what a socket would carry.
  */
+import { MARCH, RUSH } from '../../src/game/ants/paces';
 import { LoopbackTransport, loopbackLink } from '../../src/engine/net/LoopbackTransport';
 import { networkConditions, type NetworkConditions } from '../../src/engine/net/NetworkConditions';
 import { seededRandom } from '../../src/engine/net/seededRandom';
@@ -160,7 +161,7 @@ export class Phone {
     }
     const look = { x: Math.sin(drive.heading), y: 0, z: Math.cos(drive.heading) };
     const intent: AntIntent = {
-      moveX: 0, moveY: drive.push, look, right: { x: -look.z, y: 0, z: look.x }, sprint: drive.sprint, pace: 0.5, fly: false, lift: 0, jump: drive.jump === true,
+      moveX: 0, moveY: drive.push, look, right: { x: -look.z, y: 0, z: look.x }, pace: drive.sprint ? RUSH : MARCH, fly: false, lift: 0, jump: drive.jump === true,
     };
     stepAnt(body, intent, surface, this.link.settings.now, dt);
     const pose = poseOf(body);

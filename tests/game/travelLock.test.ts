@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { newBody, type AntBody } from '../../src/game/ants/body';
 import { bodyLength, sprintSpeedOf } from '../../src/game/ants/kinds';
 import { stepAnt } from '../../src/game/ants/motion';
+import { MARCH, RUSH, speedAt } from '../../src/game/ants/paces';
 import { Course, STEER_RATE } from '../../src/game/controls/course';
-import { Gearbox } from '../../src/game/controls/gearbox';
-import { LOCK_AT, LOCK_SIZE, RUN_PACE, STICK_REACH, Thumbs } from '../../src/game/controls/thumbs';
+import { Pacing } from '../../src/game/controls/pacing';
+import { LOCK_LANE, STICK_RADIUS, STICK_SIZE, Thumbs } from '../../src/game/controls/thumbs';
 import { STUCK_SECONDS, TravelLock } from '../../src/game/controls/travelLock';
-import { readMine } from '../../src/game/mine';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
 import { world } from '../../src/engine/world/coords';
@@ -18,9 +18,9 @@ const L = bodyLength('worker', DEFAULT_SETTINGS);
 const NORTH = v3(0, 0, 1);
 
 interface Run { body: AntBody; course: Course; go(seconds: number, steer?: number, each?: () => void): void; readonly x: number; readonly z: number }
-/** She is locked at once, at full speed, as `World.ts` does it. */
-function locked(where: Place, kind: 'worker' | 'soldier' | 'flyer' = 'worker', thumb: [number, number] = [0, 1], sprint = true): Run {
-  const body = newBody(kind, world(OX, OZ), 0), course = new Course();
+/** She is locked at once, as `World.ts` does it: a full push ahead that nobody holds. */
+function locked(where: Place, kind: 'worker' | 'soldier' | 'flyer' = 'worker', thumb: [number, number] = [0, 1], chosen = RUSH): Run {
+  const body = newBody(kind, world(OX, OZ), 0), course = new Course(), pacing = new Pacing();
   course.begin(body, NORTH, ...thumb);
   return {
     body, course,
@@ -29,7 +29,8 @@ function locked(where: Place, kind: 'worker' | 'soldier' | 'flyer' = 'worker', t
     go(seconds, steer = 0, each) {
       for (let t = 0; t < seconds - 1e-9; t += DT) {
         const { look, right } = course.update(body, steer * STEER_RATE * DT, DT);
-        stepAnt(body, { moveX: 0, moveY: 1, look, right, sprint, pace: RUN_PACE, fly: false, lift: 0 }, where.surface, DEFAULT_SETTINGS, DT);
+        const pace = pacing.step(0, 1, body.spent ? Math.min(chosen, MARCH) : chosen, DT);
+        stepAnt(body, { moveX: 0, moveY: 1, look, right, pace, fly: false, lift: 0 }, where.surface, DEFAULT_SETTINGS, DT);
         each?.();
       }
     },
@@ -37,48 +38,39 @@ function locked(where: Place, kind: 'worker' | 'soldier' | 'flyer' = 'worker', t
 }
 
 describe('the lane to the padlock', () => {
-  const at = (dx: number, dy: number, fromY = 260, open = true): Thumbs => {
+  const R = STICK_RADIUS * STICK_SIZE, LOCK = LOCK_LANE.lock * R;
+  const at = (dx: number, dy: number, lockAt = LOCK): Thumbs => {
     const t = new Thumbs();
-    t.laneOpen = open;
-    t.down(1, 150, fromY, 844);
+    t.lockAt = lockAt;
+    t.down(1, 150, 260, true);
     // As a thumb goes: in small steps.
-    for (let i = 1; i <= 20; i++) t.move(1, 150 + (dx * i) / 20, fromY + (dy * i) / 20);
+    for (let i = 1; i <= 20; i++) t.move(1, 150 + (dx * i) / 20, 260 + (dy * i) / 20);
     return t;
   };
 
-  it('opens past the rim, straight up, and is ready only on the padlock itself', () => {
-    expect(at(0, -STICK_REACH).lane()).toBe('none');
-    expect(at(0, -STICK_REACH * 1.25).lane()).toBe('arming');
-    expect(at(0, -LOCK_AT).lane()).toBe('ready');
-    expect(at(18, -LOCK_AT + 12).lane()).toBe('ready');
-    expect(at(100, -100).lane()).toBe('none');
-    for (const [dx, dy] of [[120, 0], [-120, 0], [0, 80], [120, -60]]) expect(at(dx, dy).lane()).toBe('none');
+  it('opens past the rim, straight up, and is ready on the padlock and beyond it, as in Motherlands', () => {
+    expect(at(0, -R).lane()).toBe('none');
+    expect(at(0, -R * 1.15).lane()).toBe('arming');
+    expect(at(0, -LOCK).lane()).toBe('ready');
+    expect(at(18, -LOCK + 12).lane()).toBe('ready');
+    expect(at(0, -LOCK - 90).lane()).toBe('ready');
+    // A hard push to the side, slantwise or back is only that.
+    for (const [dx, dy] of [[100, -100], [160, 0], [-160, 0], [0, 140], [160, -80]]) expect(at(dx, dy).lane()).toBe('none');
   });
 
   it('can be reached from anywhere the thumb has been, for the padlock never moves', () => {
-    // Out to the side, past the top, all the way back, and there by the crooked road a real thumb takes.
     const t = at(0, 0);
-    for (const [dx, dy] of [[90, -20], [160, -90], [-70, -120], [0, -200], [10, 90], [60, -60], [45, -85]]) {
+    for (const [dx, dy] of [[90, -20], [160, -90], [-90, -90], [10, 90], [60, -60]]) {
       t.move(1, 150 + dx, 260 + dy);
       expect(t.lane()).not.toBe('ready');
     }
-    t.move(1, 150 + 8, 260 - LOCK_AT - 6);
-    expect(t.lane()).toBe('ready');
-    // Too far, and back again.
-    t.move(1, 150, 260 - LOCK_AT - LOCK_SIZE - 20);
-    expect(t.lane()).toBe('arming');
-    t.move(1, 150, 260 - LOCK_AT);
+    t.move(1, 150 + 8, 260 - LOCK - 6);
     expect(t.lane()).toBe('ready');
   });
 
-  it('isn’t there when locking is turned off, or when there is no room for it', () => {
-    expect(at(0, -LOCK_AT, 260, false).lane()).toBe('none');
-    expect(at(0, -80, 90).lane()).toBe('none');
-    // A little nearer when the thumb landed high up, but never where a full push ahead ends.
-    const t = at(0, -96, 122);
-    expect(t.lane()).toBe('ready');
-    expect(t.stick!.lockAt).toBe(96);
-    for (let y = 60; y < 390; y += 1) expect(at(0, -STICK_REACH, y).lane()).toBe('none');
+  it('isn’t there for a thumb that was given none', () => {
+    expect(at(0, -LOCK, 0).lane()).toBe('none');
+    expect(at(0, -LOCK - 90, 0).lane()).toBe('none');
   });
 });
 
@@ -86,7 +78,7 @@ describe('a locked ant', () => {
   it('keeps her heading for minutes, wherever the player looks', () => {
     const run = locked(place([]));
     run.go(120);
-    expect(run.z).toBeGreaterThan(1500);
+    expect(run.z).toBeGreaterThan(1250);
     expect(Math.abs(run.x)).toBeLessThan(0.01);
   });
 
@@ -103,7 +95,7 @@ describe('a locked ant', () => {
     run.go(Math.PI / 2 / STEER_RATE, 1);
     const x = run.x, z = run.z;
     run.go(5);
-    expect(x - run.x).toBeGreaterThan(80);
+    expect(x - run.x).toBeGreaterThan(70);
     expect(Math.abs(run.z - z)).toBeLessThan(5);
   });
 
@@ -136,42 +128,38 @@ describe('a locked ant', () => {
     const run = locked(place([]));
     const seen: { spent: boolean; speed: number }[] = [];
     run.go(80, 0, () => seen.push({ spent: run.body.spent, speed: run.body.speed }));
-    const top = sprintSpeedOf('worker', DEFAULT_SETTINGS);
-    const settled = seen.slice(60);
-    expect(Math.min(...settled.map((s) => s.speed))).toBeGreaterThan(RUN_PACE * top * 0.98);
+    const top = sprintSpeedOf('worker', DEFAULT_SETTINGS), march = speedAt('worker', MARCH, DEFAULT_SETTINGS);
+    const settled = seen.slice(180);
+    expect(Math.min(...settled.map((s) => s.speed))).toBeGreaterThan(march * 0.98);
     expect(Math.max(...settled.map((s) => s.speed))).toBeLessThan(top * 1.001);
-    // Sprint, breath, sprint: two changes in 80 seconds, not a flicker.
+    // Without breath the lock gets her no faster than a march.
+    settled.forEach((s, i) => { if (s.spent && settled[i - 15]?.spent) expect(s.speed).toBeLessThan(march * 1.01); });
+    // Rush, breath, rush: three changes in 80 seconds, not a flicker.
     let changes = 0;
     for (let i = 1; i < seen.length; i++) if (seen[i].spent !== seen[i - 1].spent) changes += 1;
     expect(changes).toBe(3);
+    expect(Math.max(...seen.slice(60 * 65).map((s) => s.speed))).toBeCloseTo(top, 1);
   });
 
-  it('covers ground in Adaptive about as quickly as in Normal, and in Slow stays under its limit', () => {
-    const far = (mode: 'adaptive' | 'normal' | 'slow'): number => {
-      const { surface } = place([]), body = newBody('worker', world(OX, OZ), 0), course = new Course(), gears = new Gearbox(), mine = readMine({ mode });
-      course.begin(body, NORTH, 0, 1);
+  it('keeps to the pace that was chosen, for as long as she is locked', () => {
+    [0.5, 2, 5, 10].forEach((speed, i) => {
+      const run = locked(place([]), 'worker', [0, 1], i + 1);
       let fastest = 0;
-      for (let t = 0; t < 180; t += DT) {
-        const { look, right } = course.update(body, 0, DT);
-        stepAnt(body, { moveX: 0, moveY: 1, look, right, sprint: true, pace: RUN_PACE, fly: false, lift: 0, gear: gears.update(mine, body.speed > 0.5, DT) }, surface, DEFAULT_SETTINGS, DT);
-        fastest = Math.max(fastest, body.speed);
-      }
-      if (mode === 'slow') expect(fastest).toBeLessThan(9.01);
-      return body.at.wz - OZ;
-    };
-    const normal = far('normal');
-    expect(far('adaptive') / normal).toBeGreaterThan(0.95);
-    expect(far('slow') / normal).toBeCloseTo(0.5, 1);
+      run.go(60, 0, () => { fastest = Math.max(fastest, run.body.speed); });
+      expect(fastest).toBeLessThan(speed * 1.001);
+      expect(run.body.speed).toBeCloseTo(speed, 1);
+      expect(run.body.stamina).toBe(1);
+    });
   });
 
   it('works for a soldier, and for a flyer on her wings', () => {
     const soldier = locked(place([]), 'soldier');
     soldier.go(5);
-    expect(soldier.z).toBeGreaterThan(13 * 5);
+    expect(soldier.z).toBeGreaterThan(8.5 * 5);
     const { surface } = place([]), body = newBody('flyer', world(OX, OZ), 0), course = new Course();
     const step = (more: object): void => {
       const { look, right } = course.update(body, 0, DT);
-      stepAnt(body, { moveX: 0, moveY: 1, look, right, sprint: true, pace: RUN_PACE, fly: false, lift: 0, ...more }, surface, DEFAULT_SETTINGS, DT);
+      stepAnt(body, { moveX: 0, moveY: 1, look, right, pace: MARCH, fly: false, lift: 0, ...more }, surface, DEFAULT_SETTINGS, DT);
     };
     course.begin(body, NORTH, 0, 1);
     step({ fly: true });

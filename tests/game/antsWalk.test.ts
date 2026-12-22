@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { levelAt, MARCH, RUSH } from '../../src/game/ants/paces';
 import { bodyLength, sprintSpeedOf, type AntKindId } from '../../src/game/ants/kinds';
 import { SPRINT_SECONDS } from '../../src/game/ants/feel';
-import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { DEFAULT_SETTINGS, readSettings } from '../../src/game/settings';
 import type { Solid } from '../../src/game/ground/surface';
-import { camera, FRAMES, OX, OZ, pebble, place, push, rod, slab, Walker } from './antsWorlds';
+import { camera, FRAMES, OX, OZ, pebble, place, push, rod, slab, Walker as AnyWalker, type Place } from './antsWorlds';
 import { world } from '../../src/engine/world/coords';
 
 const L = bodyLength('worker', DEFAULT_SETTINGS);
+
+/** Speeds of these tests' own, cm/s: they are about corners and climbing, and tuning how fast she goes is no business of theirs. */
+const SPEEDS = readSettings({ sprintSpeed: 18, marchSpeed: 13.5 });
+class Walker extends AnyWalker {
+  constructor(where: Place, kind: AntKindId = 'worker', x = 0, y = 0, z = 0) {
+    super(where, kind, x, y, z, SPEEDS);
+  }
+}
 
 /** What must hold everywhere she walks: feet within 5% of her length, never faster than allowed, turning smoothly. */
 function sound(w: Walker, gap = 0.05): void {
@@ -15,7 +24,7 @@ function sound(w: Walker, gap = 0.05): void {
   expect(w.seen.upRate).toBeLessThan(16.1);
 }
 
-const gait = [false, true] as const;
+const gait = [MARCH, RUSH] as const;
 
 for (const dt of FRAMES) {
   describe(`walking at ${Math.round(1 / dt)} frames a second`, () => {
@@ -35,7 +44,7 @@ for (const dt of FRAMES) {
 
     it('starts and stops within about a tenth of a second, and turns right round in a quarter', () => {
       const w = new Walker(place([]));
-      w.run(push(0, 1, { sprint: true }), 0.15, dt);
+      w.run(push(0, 1, { pace: RUSH }), 0.15, dt);
       expect(w.body.speed).toBeGreaterThan(18 * 0.9);
       w.run(push(0, 0), 0.15, dt);
       expect(w.body.speed).toBeLessThan(1);
@@ -48,11 +57,11 @@ for (const dt of FRAMES) {
     });
 
     it('walks up a wall, over the top, down the far side and away, on one push of the stick', () => {
-      for (const sprint of gait) {
+      for (const pace of gait) {
         const box = place([slab(0, 2, 4, 5, 2, 1)]);
         const w = new Walker(box);
         let top = false, up = false, down = false;
-        w.run(push(0, 1, { sprint }), 1.4, dt, () => {
+        w.run(push(0, 1, { pace }), 1.4, dt, () => {
           up ||= w.body.up.z < -0.99 && w.body.forward.y > 0.99;
           top ||= Math.abs(w.y - 4) < 0.03 && w.body.up.y > 0.7;
           down ||= w.body.up.z > 0.99 && w.body.forward.y < -0.99;
@@ -66,11 +75,11 @@ for (const dt of FRAMES) {
     });
 
     it('goes up a wall and out across the ceiling without turning back', () => {
-      for (const sprint of gait) {
+      for (const pace of gait) {
         // Wall face at z = 5, ceiling 3.5 cm up reaching back to z = −5.
         const w = new Walker(place([slab(0, 5, 6, 5, 5, 1), slab(0, 4, 0, 5, 0.5, 5)]), 'worker', 0, 0, 3);
         const heights: number[] = [];
-        w.run(push(0, 1, { sprint }), 0.9, dt, () => heights.push(w.y));
+        w.run(push(0, 1, { pace }), 0.9, dt, () => heights.push(w.y));
         expect(w.y).toBeCloseTo(3.5, 3);
         expect(w.body.up.y).toBeLessThan(-0.99);
         expect(w.z).toBeLessThan(2.6);
@@ -107,11 +116,12 @@ for (const dt of FRAMES) {
 
     it('crosses an edge at a slant, fast or slow, and carries on down the side', () => {
       const box = place([slab(0, 2, 0, 5, 2, 5)]);
-      for (const pace of [0.12, 0.75]) {
+      for (const share of [0.12, 0.75]) {
+        const pace = levelAt('worker', share * 18, SPEEDS);
         for (const slant of [0.5, 0.8]) {
           // 0.6 cm from the edge at z = 5, heading for it at a slant.
           const w = new Walker(box, 'worker', 0, 4, 4.4);
-          w.run(push(0, 1, { ...camera(slant), pace }), 0.25 / pace, dt);
+          w.run(push(0, 1, { ...camera(slant), pace }), 0.25 / share, dt);
           expect(w.body.up.z).toBeGreaterThan(0.9);
           expect(w.y).toBeLessThan(3.5);
           sound(w);
@@ -120,10 +130,10 @@ for (const dt of FRAMES) {
     });
 
     it('goes round a stem she only brushes', () => {
-      for (const sprint of gait) {
+      for (const pace of gait) {
         const w = new Walker(place([rod(0, -1, 3, 0, 9, 3, 0.05)]), 'worker', 0.11);
         let highest = 0;
-        w.run(push(0, 1, { sprint }), 0.6, dt, () => (highest = Math.max(highest, w.y)));
+        w.run(push(0, 1, { pace }), 0.6, dt, () => (highest = Math.max(highest, w.y)));
         expect(highest).toBeLessThan(0.05);
         expect(w.z).toBeGreaterThan(7);
         sound(w);
@@ -136,7 +146,7 @@ for (const dt of FRAMES) {
         const w = new Walker(blade, 'worker', k * 0.4, 0, -0.07 * k);
         // She may get to the other side, but only round an edge: never from the middle of it.
         let near = w.z < 3, edge = 9, reached = 0;
-        w.run(push(0, 1, { sprint: true, ...camera(k * 0.2) }), 1.2, dt, () => {
+        w.run(push(0, 1, { pace: RUSH, ...camera(k * 0.2) }), 1.2, dt, () => {
           if (near !== w.z < 3) expect(edge).toBeLessThan(18 * dt + 0.1);
           near = w.z < 3;
           edge = Math.min(6 - w.y, 4 - Math.abs(w.x));
@@ -161,7 +171,7 @@ for (const dt of FRAMES) {
         // In from the edge, so she doesn't begin sealed up under a stone.
         const w = new Walker(stones, 'worker', -6 * Math.sin(yaw), 0, -6 * Math.cos(yaw));
         let highest = 0;
-        w.run(push(0, 1, { ...camera(yaw), sprint: true }), 1.5, dt, () => (highest = Math.max(highest, w.y)));
+        w.run(push(0, 1, { ...camera(yaw), pace: RUSH }), 1.5, dt, () => (highest = Math.max(highest, w.y)));
         expect(highest).toBeGreaterThan(0.2);
         // 27 cm on the flat; the heap is 10 across, and up and over is farther than along.
         expect(6 + w.x * Math.sin(yaw) + w.z * Math.cos(yaw)).toBeGreaterThan(8);
@@ -171,10 +181,10 @@ for (const dt of FRAMES) {
 
     it('crosses a twig between two stones and gets back to the ground', () => {
       const bridge = place([pebble(0, 0, 3, 0.8, 0.8, 0.8), pebble(0, 0, 7, 0.8, 0.8, 0.8), rod(0, 0.9, 2.8, 0, 0.9, 7.2, 0.12)]);
-      for (const sprint of gait) {
+      for (const pace of gait) {
         const w = new Walker(bridge);
         let across = false;
-        w.run(push(0, 1, { sprint }), 1.4, dt, () => (across ||= w.z > 4.5 && w.z < 5.5 && Math.abs(w.y - 1.02) < 0.03));
+        w.run(push(0, 1, { pace }), 1.4, dt, () => (across ||= w.z > 4.5 && w.z < 5.5 && Math.abs(w.y - 1.02) < 0.03));
         expect(across).toBe(true);
         expect(w.y).toBeCloseTo(0, 3);
         expect(w.z).toBeGreaterThan(8.5);
@@ -204,7 +214,7 @@ describe('rough and crowded places', () => {
     for (const dt of FRAMES) {
       const w = new Walker(place([], bumps), 'worker', 0, 0, 0);
       let worst = 0;
-      w.run(push(0.3, 0.9, { sprint: true }), 2, dt, () => (worst = Math.max(worst, Math.abs(w.y - bumps(w.x, w.z)))));
+      w.run(push(0.3, 0.9, { pace: RUSH }), 2, dt, () => (worst = Math.max(worst, Math.abs(w.y - bumps(w.x, w.z)))));
       expect(worst).toBeLessThan(0.05 * L);
       expect(Math.hypot(w.x, w.z)).toBeGreaterThan(25);
       sound(w);
@@ -232,7 +242,7 @@ describe('rough and crowded places', () => {
       let fell = 0;
       for (let i = 0; i < 40; i++) {
         const a = roll() * 7;
-        const want = push(Math.sin(a), Math.cos(a), { sprint: roll() < 0.5, ...camera(roll() * 7, roll() * 1.3 - 0.1) });
+        const want = push(Math.sin(a), Math.cos(a), { pace: roll() < 0.5 ? RUSH : MARCH, ...camera(roll() * 7, roll() * 1.3 - 0.1) });
         w.body.stamina = 1;
         w.run(want, 0.5, FRAMES[i % 3], () => {
           if (w.body.mode !== 'surface') fell++;
@@ -307,7 +317,7 @@ describe('stamina', () => {
     const w = new Walker(flat, kind);
     let t = 0;
     while (!w.body.spent && t < 60) {
-      w.step(push(0, 1, { sprint: true }), 1 / 60);
+      w.step(push(0, 1, { pace: RUSH }), 1 / 60);
       t += 1 / 60;
     }
     return t;
@@ -322,16 +332,16 @@ describe('stamina', () => {
   it('only walks once spent, until the bar is full again, and fills faster standing', () => {
     const w = new Walker(flat);
     w.body.stamina = 0.001;
-    w.run(push(0, 1, { sprint: true }), 0.5, 1 / 60);
+    w.run(push(0, 1, { pace: RUSH }), 0.5, 1 / 60);
     expect(w.body.spent).toBe(true);
-    w.run(push(0, 1, { sprint: true }), 3, 1 / 60);
+    w.run(push(0, 1, { pace: RUSH }), 3, 1 / 60);
     expect(w.body.speed).toBeCloseTo(18 * 0.75, 1);
     const walked = w.body.stamina;
     w.run(push(0, 0), 3, 1 / 60);
     expect(w.body.stamina - walked).toBeGreaterThan(walked * 2);
     w.run(push(0, 0), 13, 1 / 60);
     expect(w.body.spent).toBe(false);
-    w.run(push(0, 1, { sprint: true }), 0.5, 1 / 60);
+    w.run(push(0, 1, { pace: RUSH }), 0.5, 1 / 60);
     expect(w.body.speed).toBeCloseTo(18, 1);
   });
 });
@@ -412,15 +422,15 @@ describe('what it costs', () => {
     const per = (w: Walker): number => w.where.asked / w.seen.frames;
     expect(per(new Walker(place([])).run(push(0, 0), 1, 1 / 60))).toBe(1);
     expect(per(new Walker(place([])).run(push(0, 1), 1, 1 / 60))).toBeLessThan(3.1);
-    expect(per(new Walker(place([])).run(push(0, 1, { sprint: true }), 1, 1 / 60))).toBeLessThan(4.1);
+    expect(per(new Walker(place([])).run(push(0, 1, { pace: RUSH }), 1, 1 / 60))).toBeLessThan(4.1);
     const stones = Array.from({ length: 40 }, (_, i) => pebble(((i * 7) % 5) * 0.4 - 0.8, 0.1, 1 + i * 0.3, 0.3, 0.25, 0.3));
-    expect(per(new Walker(place(stones)).run(push(0, 1, { sprint: true }), 1, 1 / 60))).toBeLessThan(9);
+    expect(per(new Walker(place(stones)).run(push(0, 1, { pace: RUSH }), 1, 1 / 60))).toBeLessThan(9);
   });
 
   it('keeps every kind to its own top speed', () => {
     for (const kind of ['worker', 'soldier', 'flyer'] as const) {
-      const w = new Walker(place([]), kind).run(push(0, 1, { sprint: true }), 1, 1 / 30);
-      expect(w.body.speed).toBeCloseTo(sprintSpeedOf(kind, DEFAULT_SETTINGS), 1);
+      const w = new Walker(place([]), kind).run(push(0, 1, { pace: RUSH }), 1, 1 / 30);
+      expect(w.body.speed).toBeCloseTo(kind === 'worker' ? 18 : sprintSpeedOf(kind, DEFAULT_SETTINGS), 1);
       sound(w);
     }
   });

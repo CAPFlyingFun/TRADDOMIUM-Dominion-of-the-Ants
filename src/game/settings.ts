@@ -17,7 +17,12 @@
  */
 
 export interface WorldSettings {
-  /** Top speed on foot, cm/s: the worker's, the soldier's and the flyer's. */
+  /** The worker's four slower speeds, cm/s (`ants/paces.ts`). The other ants' follow from hers. */
+  readonly creepSpeed: number;
+  readonly forageSpeed: number;
+  readonly scoutSpeed: number;
+  readonly marchSpeed: number;
+  /** Top speed on foot, which is Rush, cm/s: the worker's, the soldier's and the flyer's. */
   readonly sprintSpeed: number;
   readonly soldierSpeed: number;
   readonly flyerSpeed: number;
@@ -83,9 +88,13 @@ const spec = (
 ): SettingSpec => Object.freeze({ group, id, label, unit, value, min, max, step, live });
 
 export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
-  spec('speed', 'sprintSpeed', 'Worker top speed', 'cm/s', 18, 1, 100, 1, true),
-  spec('speed', 'soldierSpeed', 'Soldier top speed', 'cm/s', 14.4, 1, 100, 0.2, true),
-  spec('speed', 'flyerSpeed', 'Flyer top speed on foot', 'cm/s', 12.6, 1, 100, 0.2, true),
+  spec('speed', 'creepSpeed', 'Worker: Creep', 'cm/s', 0.5, 0.1, 5, 0.1, true),
+  spec('speed', 'forageSpeed', 'Worker: Forage', 'cm/s', 2, 0.5, 10, 0.5, true),
+  spec('speed', 'scoutSpeed', 'Worker: Scout', 'cm/s', 5, 1, 20, 0.5, true),
+  spec('speed', 'marchSpeed', 'Worker: March', 'cm/s', 10, 1, 40, 0.5, true),
+  spec('speed', 'sprintSpeed', 'Worker top speed (Rush)', 'cm/s', 16, 1, 100, 1, true),
+  spec('speed', 'soldierSpeed', 'Soldier top speed (Rush)', 'cm/s', 12.8, 1, 100, 0.2, true),
+  spec('speed', 'flyerSpeed', 'Flyer top speed on foot (Rush)', 'cm/s', 11.2, 1, 100, 0.2, true),
   spec('speed', 'flightSpeed', 'Flying speed', 'cm/s', 70, 5, 300, 5, true),
   spec('hop', 'hopWorker', 'Worker hop height', '× her length', 1.5, 0.5, 2, 0.1, true),
   spec('hop', 'hopSoldier', 'Soldier hop height', '× her length', 1.5, 0.5, 2, 0.1, true),

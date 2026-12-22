@@ -14,17 +14,21 @@ export interface Cockpit {
   flies: boolean;
   airborne: boolean;
   spent: boolean;
+  /** The pace she is really going at, 1 a creep .. 5 a rush. 0 while she stands or flies. */
+  going: number;
   /** Written by the camera. Bearing in degrees: north is 0, east is 90. */
   firstPerson: boolean;
   bearing: number;
   /** Written by the screen: the menu panel is up, so nothing the thumbs do reaches her. */
   panelOpen: boolean;
+  /** The panel has made way for arranging the controls. It still counts as open, and every control shows. */
+  editing: boolean;
   /** Written by the lock: why it let go, in words, and until when to say so (`performance.now()`). */
   notice: string;
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, airborne: false, spent: false, firstPerson: false, bearing: 180, panelOpen: false, notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, airborne: false, spent: false, going: 0, firstPerson: false, bearing: 180, panelOpen: false, editing: false, notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

@@ -210,11 +210,10 @@ try {
   check(gapOf(a.mine.at(-1), b.mine.at(-1)) > 1, `they arrived ${gapOf(a.mine.at(-1), b.mine.at(-1)).toFixed(1)} cm apart`);
 
   // Anna runs off for four seconds.
-  await anna.page.keyboard.down('ShiftLeft');
+  await anna.page.keyboard.press('Digit5');
   await anna.page.keyboard.down('KeyW');
   [a, b] = await Promise.all([play(anna, 4000), play(ben, 4000)]);
   await anna.page.keyboard.up('KeyW');
-  await anna.page.keyboard.up('ShiftLeft');
   const walked = gapOf(a.mine[0], a.mine.at(-1));
   const moving = b.other.filter((s) => s[0] > a.mine[0][0] + 700 && s[0] < a.mine.at(-1)[0]);
   const run = compare(moving, a.mine);

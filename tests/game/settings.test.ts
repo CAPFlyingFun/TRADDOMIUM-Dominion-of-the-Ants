@@ -5,7 +5,7 @@ import { changedSettings, DEFAULT_SETTINGS, readSettings, SettingsBox, SETTING_S
 
 describe('settings', () => {
   it('starts from the numbers Joshua agreed to', () => {
-    expect(DEFAULT_SETTINGS).toMatchObject({ sprintSpeed: 18, territoryPopulation: 60, territoryMaxAnts: 120, worldMaxAnts: 400, maxPlayers: 16, maxGroup: 10, helpersPerPlayer: 6 });
+    expect(DEFAULT_SETTINGS).toMatchObject({ creepSpeed: 0.5, forageSpeed: 2, scoutSpeed: 5, marchSpeed: 10, sprintSpeed: 16, territoryPopulation: 60, territoryMaxAnts: 120, worldMaxAnts: 400, maxPlayers: 16, maxGroup: 10, helpersPerPlayer: 6 });
   });
 
   it('keeps every default inside its own range', () => {
@@ -36,9 +36,9 @@ describe('settings', () => {
 
 describe('each ant’s top speed', () => {
   it('is what it was, and can be set on its own', () => {
-    expect(ANT_KIND_IDS.map((k) => sprintSpeedOf(k, DEFAULT_SETTINGS))).toEqual([18, 14.4, 12.6]);
+    expect(ANT_KIND_IDS.map((k) => sprintSpeedOf(k, DEFAULT_SETTINGS))).toEqual([16, 12.8, 11.2]);
     const s = readSettings({ soldierSpeed: 20 });
-    expect(ANT_KIND_IDS.map((k) => sprintSpeedOf(k, s))).toEqual([18, 20, 12.6]);
+    expect(ANT_KIND_IDS.map((k) => sprintSpeedOf(k, s))).toEqual([16, 20, 11.2]);
   });
 });
 

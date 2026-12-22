@@ -8,10 +8,12 @@
 import './controls.css';
 import type { AntBody } from '../ants/body';
 import { ANT_KINDS } from '../ants/kinds';
+import { levelAt } from '../ants/paces';
 import { MineBox } from '../mine';
 import type { LinkState, LinkStatus } from '../net/link';
 import type { SettingsBox } from '../settings';
 import { cockpit } from './cockpit';
+import { LayoutBox } from './layout';
 import { Panel } from './Panel';
 
 export interface HudFrame {
@@ -29,6 +31,8 @@ export interface HudOptions {
   readonly settings: SettingsBox;
   /** What this player set for herself. */
   readonly mine?: MineBox;
+  /** Where she put the controls. */
+  readonly layout?: LayoutBox;
   /** Send a change to the world. In a room, only its creator's changes stick. */
   readonly changeSetting: (id: string, value: number) => void;
   readonly onLeave: () => void;
@@ -96,8 +100,12 @@ export class Hud {
   private loadingSince: number | null = null;
   private refused = 0;
   private refusedUntil = 0;
+  /** Her speed with the jolts of every pebble taken out, cm/s. */
+  private steady = 0;
+  private readonly layout: LayoutBox;
+  private readonly off: (() => void)[] = [];
 
-  constructor(options: HudOptions) {
+  constructor(private readonly options: HudOptions) {
     const { element } = this;
     element.className = 'hud';
     element.innerHTML = `
@@ -134,6 +142,10 @@ export class Hud {
         element.classList.toggle('is-open', open);
       },
     });
+    this.layout = options.layout ?? new LayoutBox();
+    for (const [name, label] of [['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players and test info'], ['breath', 'Stamina'], ['speed', 'Speed'], ['menu', 'Menu']]) {
+      this.off.push(this.layout.track({ id: name, label, element: find(name) }));
+    }
     element.append(this.panel.element);
     const menu = find('menu');
     menu.addEventListener('click', () => {
@@ -175,7 +187,14 @@ export class Hud {
       this.clockShown = f.clock;
       this.place.say(`${f.place} · ${f.clock}`);
     }
-    if (soon) this.speed.say(`${body.speed.toFixed(0)} cm/s`);
+    if (soon) {
+      // Under 10 a whole number says too little: a creep is half a centimetre a second.
+      this.speed.say(`${body.speed.toFixed(body.speed < 9.95 && body.speed > 0 ? 1 : 0)} cm/s`);
+      this.steady += (body.speed - this.steady) * 0.6;
+      const level = body.mode === 'air' ? 0 : levelAt(body.kind, this.steady, this.options.settings.now);
+      // On the line between two paces it stays with the one it had.
+      if (Math.abs(level - cockpit.going) > 0.58 || level < 0.5) cockpit.going = Math.round(level);
+    }
     this.showBreath(body);
 
     if (link.refused > this.refused) this.refusedUntil = now + REFUSED_FOR;
@@ -219,8 +238,9 @@ export class Hud {
 
   dispose(): void {
     window.removeEventListener('keydown', this.onKey);
+    for (const off of this.off) off();
     this.panel.dispose();
-    cockpit.panelOpen = false;
+    cockpit.panelOpen = cockpit.editing = false;
     this.element.remove();
   }
 }

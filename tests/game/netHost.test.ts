@@ -303,8 +303,8 @@ describe('settings', () => {
     const a = table.call().hello('p-anna');
     const b = table.call().hello('p-ben');
     b.say({ kind: 'settings', settings: { sprintSpeed: 100 } });
-    expect(table.host.rules.sprintSpeed).toBe(18);
-    expect(b.heard.at(-1)).toMatchObject({ kind: 'room', room: { settings: { sprintSpeed: 18 } } });
+    expect(table.host.rules.sprintSpeed).toBe(16);
+    expect(b.heard.at(-1)).toMatchObject({ kind: 'room', room: { settings: { sprintSpeed: 16 } } });
     a.say({ kind: 'settings', settings: { sprintSpeed: 25 } });
     for (const c of [a, b]) expect(c.heard.at(-1)).toMatchObject({ kind: 'room', room: { settings: { sprintSpeed: 25, dayMinutes: 180 } } });
     a.say({ kind: 'settings', settings: { sprintSpeed: 1e9 } });
@@ -325,7 +325,7 @@ describe('settings', () => {
     a.z = wasAt.pose.at.wz;
     a.walk(6000, 36);
     expect(a.corrections.length).toBe(before);
-    a.say({ kind: 'settings', settings: { sprintSpeed: 18 } });
+    a.say({ kind: 'settings', settings: { sprintSpeed: 16 } });
     // Her phone needs a moment to hear about it. Then the old speed is too fast.
     a.walk(1000, 36);
     expect(a.corrections.length).toBe(before);
@@ -574,7 +574,7 @@ describe('rubbish', () => {
     for (const poses of [...a.seen.values(), ...b.seen.values()]) {
       for (const p of poses) expect(Math.hypot(p.at.wx - START.wx, p.at.wz - START.wz)).toBeLessThan(500);
     }
-    expect(table.host.rules.sprintSpeed).toBe(18);
+    expect(table.host.rules.sprintSpeed).toBe(16);
   });
 
   it('gets a phone that sends nothing else hung up on', () => {

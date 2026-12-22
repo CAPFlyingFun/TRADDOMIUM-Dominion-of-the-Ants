@@ -1,7 +1,8 @@
-/** The small hop, and the slower gear. */
+/** The small hop, and what the five paces cost. */
 import { describe, expect, it } from 'vitest';
 import { newBody } from '../../src/game/ants/body';
 import { bodyLength, hopHeightOf, sprintSpeedOf, type AntKindId } from '../../src/game/ants/kinds';
+import { levelAt, MARCH, RUSH, speedAt, strainOf } from '../../src/game/ants/paces';
 import { stepAnt } from '../../src/game/ants/motion';
 import { DEFAULT_SETTINGS, readSettings, type WorldSettings } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
@@ -13,9 +14,9 @@ const jump = { jump: true };
 const settings = (more: Partial<WorldSettings>): WorldSettings => ({ ...DEFAULT_SETTINGS, ...more });
 
 /** One hop from standing or running on flat ground at `y`: how high, how long up and in all, and how far. */
-function hopOnce(kind: AntKindId, s: WorldSettings, dt: number, run = 0, y = 0, gear = 1): { high: number; up: number; long: number; far: number; used: number } {
+function hopOnce(kind: AntKindId, s: WorldSettings, dt: number, run = 0, y = 0, pace = RUSH): { high: number; up: number; long: number; far: number; used: number } {
   const w = new Walker(place([], () => y), kind, 0, y, 0, s);
-  const go = { sprint: run > 0, gear };
+  const go = { pace };
   if (run > 0) w.run(push(0, 1, go), 0.5, dt);
   const z = w.z, before = w.body.stamina;
   let high = 0, up = 0, long = 0;
@@ -78,30 +79,28 @@ describe('a hop', () => {
         expect(far / length).toBeLessThan(13.2);
       }
     }
-    // At precision speed the air doesn't slow her at all.
-    const easy = hopOnce('worker', DEFAULT_SETTINGS, 1 / 60, 1, 0, 0.5);
-    expect(easy.far / easy.long).toBeGreaterThan(8.8);
+    // At a scout's pace the air doesn't slow her at all.
+    const easy = hopOnce('worker', DEFAULT_SETTINGS, 1 / 60, 1, 0, 3);
+    expect(easy.far / easy.long).toBeGreaterThan(4.9);
   });
 
   it('is never the quick or the cheap way to travel', () => {
-    const go = (hopping: boolean, sprint: boolean, gear: number): { speed: number; perCm: number } => {
+    const go = (hopping: boolean, pace: number): { speed: number; perCm: number } => {
       const body = newBody('worker', world(OX, OZ), 0), { surface } = place([]);
       let used = 0;
       for (let i = 0; i < 12 * 60; i++) {
         body.stamina = 1;
-        stepAnt(body, push(0, 1, { sprint, gear, jump: hopping }), surface, DEFAULT_SETTINGS, 1 / 60);
+        stepAnt(body, push(0, 1, { pace, jump: hopping }), surface, DEFAULT_SETTINGS, 1 / 60);
         used += 1 - body.stamina;
       }
       const far = body.at.wz - OZ;
       return { speed: far / 12, perCm: used / far };
     };
-    for (const gear of [1, 0.5]) {
-      const sprint = go(false, true, gear), hops = go(true, true, gear);
-      expect(hops.speed).toBeLessThanOrEqual(sprint.speed * 1.005);
-      expect(hops.perCm).toBeGreaterThan(1.5 * sprint.perCm);
+    for (const pace of [RUSH, 4.5, MARCH, 3]) {
+      const run = go(false, pace), hops = go(true, pace);
+      expect(hops.speed).toBeLessThanOrEqual(run.speed * 1.005);
+      expect(hops.perCm).toBeGreaterThan(1.5 * run.perCm);
     }
-    // At full speed it is slower even than running without sprinting.
-    expect(go(true, true, 1).speed).toBeLessThan(go(false, false, 1).speed);
   });
 
   it('off a sprint goes on costing what a sprint costs', () => {
@@ -112,20 +111,20 @@ describe('a hop', () => {
   });
 
   it('lands her still running', () => {
-    const w = new Walker(place([])).run(push(0, 1, { sprint: true }), 0.5, 1 / 60);
-    w.step(push(0, 1, { sprint: true, ...jump }), 1 / 60);
-    while (w.body.mode === 'air') w.step(push(0, 1, { sprint: true }), 1 / 60);
+    const w = new Walker(place([])).run(push(0, 1, { pace: RUSH }), 0.5, 1 / 60);
+    w.step(push(0, 1, { pace: RUSH, ...jump }), 1 / 60);
+    while (w.body.mode === 'air') w.step(push(0, 1, { pace: RUSH }), 1 / 60);
     expect(w.body.speed).toBeGreaterThan(5);
-    w.run(push(0, 1, { sprint: true }), 0.15, 1 / 60);
+    w.run(push(0, 1, { pace: RUSH }), 0.15, 1 / 60);
     expect(w.body.speed).toBeGreaterThan(0.9 * sprintSpeedOf('worker', DEFAULT_SETTINGS));
   });
 
   it('off the edge of a leaf turns into an ordinary fall, without a jolt', () => {
     const w = new Walker(place([slab(0, 8, 0, 2, 0.05, 2)]), 'worker', 0, 8.05, 1.5);
-    w.step(push(0, 1, { sprint: true, ...jump }), 1 / 120);
+    w.step(push(0, 1, { pace: RUSH, ...jump }), 1 / 120);
     let last = w.y, sinking = 0, fastest = 0, most = 0;
     while (w.body.mode === 'air') {
-      w.step(push(0, 1, { sprint: true }), 1 / 120);
+      w.step(push(0, 1, { pace: RUSH }), 1 / 120);
       const now = (last - w.y) * 120;
       if (w.body.mode === 'air') most = Math.max(most, now - sinking);
       sinking = now;
@@ -139,11 +138,11 @@ describe('a hop', () => {
   });
 
   it('goes over a pebble in her way instead of ending on it at once', () => {
-    const w = new Walker(place([pebble(0, 0, 1.3, 0.35, 0.3, 0.35)])).run(push(0, 1, { sprint: true }), 0.04, 1 / 60);
-    w.step(push(0, 1, { sprint: true, ...jump }), 1 / 60);
+    const w = new Walker(place([pebble(0, 0, 1.3, 0.35, 0.3, 0.35)])).run(push(0, 1, { pace: RUSH }), 0.04, 1 / 60);
+    w.step(push(0, 1, { pace: RUSH, ...jump }), 1 / 60);
     let t = 0;
     while (w.body.mode === 'air' && t < 2) {
-      w.step(push(0, 1, { sprint: true }), 1 / 60);
+      w.step(push(0, 1, { pace: RUSH }), 1 / 60);
       t += 1 / 60;
     }
     expect(t).toBeGreaterThan(0.2);
@@ -200,18 +199,54 @@ describe('a hop', () => {
   });
 });
 
-describe('the slower gear', () => {
-  const run = (gear: number, seconds: number): { far: number; left: number } => {
-    const body = newBody('worker', world(OX, OZ), 0);
-    const { surface } = place([]);
-    for (let i = 0; i < seconds * 60; i++) stepAnt(body, push(0, 1, { sprint: true, gear }), surface, DEFAULT_SETTINGS, 1 / 60);
-    return { far: body.at.wz - OZ, left: 1 - body.stamina };
+describe('the five paces', () => {
+  const run = (kind: AntKindId, pace: number, seconds: number, push01 = 1, spent = false): { speed: number; used: number } => {
+    const body = newBody(kind, world(OX, OZ), 0), { surface } = place([]);
+    if (spent) Object.assign(body, { stamina: 0, spent });
+    const had = body.stamina;
+    for (let i = 0; i < seconds * 60; i++) stepAnt(body, push(0, push01, { pace }), surface, DEFAULT_SETTINGS, 1 / 60);
+    return { speed: body.speed, used: had - body.stamina };
   };
 
-  it('takes her half as far for half the breath, and leaves full speed as it was', () => {
-    const full = run(1, 5), half = run(0.5, 5);
-    expect(full.far).toBeGreaterThan(17.5 * 5 * 0.97);
-    expect(half.far / full.far).toBeCloseTo(0.5, 2);
-    expect(half.left / full.left).toBeCloseTo(0.5, 2);
+  it('are the speeds they were asked for, and each ant keeps her own measure', () => {
+    for (const [kind, share] of [['worker', 1], ['soldier', 0.8], ['flyer', 0.7]] as const) {
+      [0.5, 2, 5, 10, 16].forEach((speed, i) => {
+        expect(speedAt(kind, i + 1, DEFAULT_SETTINGS)).toBeCloseTo(speed * share, 6);
+        expect(run(kind, i + 1, 2).speed).toBeCloseTo(speed * share, 1);
+        expect(levelAt(kind, speed * share, DEFAULT_SETTINGS)).toBeCloseTo(i + 1, 6);
+      });
+    }
+    // Between two of them, and standing.
+    expect(speedAt('worker', 3.5, DEFAULT_SETTINGS)).toBeCloseTo(7.5, 6);
+    expect(speedAt('worker', 0, DEFAULT_SETTINGS)).toBe(0);
+    for (let level = 0; level <= 5; level += 0.1) expect(levelAt('worker', speedAt('worker', level, DEFAULT_SETTINGS), DEFAULT_SETTINGS)).toBeCloseTo(level, 6);
+  });
+
+  it('cost nothing up to March, and beyond it by how much faster she goes', () => {
+    for (let pace = 1; pace <= MARCH; pace++) expect(run('worker', pace, 4).used).toBeLessThanOrEqual(0);
+    // A full bar of Rush is twelve seconds, and she goes 6 cm/s faster than March on it.
+    expect(run('worker', RUSH, 6).used).toBeCloseTo(0.5, 2);
+    expect(run('worker', 4.5, 6).used).toBeCloseTo(0.25, 2);
+    // Tired, and getting it back at March.
+    const body = newBody('worker', world(OX, OZ), 0), { surface } = place([]);
+    body.stamina = 0.5;
+    for (let i = 0; i < 9 * 60; i++) stepAnt(body, push(0, 1, { pace: MARCH }), surface, DEFAULT_SETTINGS, 1 / 60);
+    expect(body.stamina).toBeCloseTo(0.7, 2);
+  });
+
+  it('can’t be had without the breath for them, whatever asks', () => {
+    for (const kind of ['worker', 'soldier', 'flyer'] as const) {
+      const march = speedAt(kind, MARCH, DEFAULT_SETTINGS);
+      expect(run(kind, RUSH, 3, 1, true).speed).toBeCloseTo(march, 1);
+      expect(run(kind, RUSH, 3, 1, true).used).toBeLessThan(0);
+      expect(run(kind, 99, 3).speed).toBeLessThan(speedAt(kind, RUSH, DEFAULT_SETTINGS) + 0.01);
+    }
+  });
+
+  it('never go past her top speed, however the sliders are set', () => {
+    const odd = readSettings({ marchSpeed: 40, sprintSpeed: 8 });
+    expect(speedAt('worker', MARCH, odd)).toBe(8);
+    expect(speedAt('soldier', MARCH, odd)).toBeLessThanOrEqual(odd.soldierSpeed);
+    expect(strainOf('worker', 8, odd)).toBe(0);
   });
 });

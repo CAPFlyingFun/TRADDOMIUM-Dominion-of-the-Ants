@@ -1,4 +1,5 @@
 /** Hand-made places for the ant tests, and a way to walk an ant through them while checking every frame. */
+import { MARCH } from '../../src/game/ants/paces';
 import { expect } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { newBody, STILL, type AntBody, type AntIntent } from '../../src/game/ants/body';
@@ -49,7 +50,7 @@ export function camera(yaw: number, pitch = 0.35): Pick<AntIntent, 'look' | 'rig
   };
 }
 
-export const push = (moveX: number, moveY: number, more: Partial<AntIntent> = {}): AntIntent => ({ ...STILL, ...camera(0), moveX, moveY, pace: 0.75, ...more });
+export const push = (moveX: number, moveY: number, more: Partial<AntIntent> = {}): AntIntent => ({ ...STILL, ...camera(0), moveX, moveY, pace: MARCH, ...more });
 
 export interface Walked {
   /** Largest gap between her feet and the nearest surface while on foot, body lengths. */

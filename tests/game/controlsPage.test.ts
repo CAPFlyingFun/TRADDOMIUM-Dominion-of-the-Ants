@@ -6,6 +6,7 @@ import type { AntKindId } from '../../src/game/ants/kinds';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
 import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
+import type { LayoutBox } from '../../src/game/controls/layout';
 import { snapped, stepped, valueText } from '../../src/game/controls/Panel';
 import { MineBox, MY_DEFAULTS, MY_DIALS } from '../../src/game/mine';
 import type { LinkStatus } from '../../src/game/net/link';
@@ -32,15 +33,16 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="app"><canvas></canvas></div><div id="ui"></div>';
   host = document.getElementById('app') as HTMLElement;
   ui = document.getElementById('ui') as HTMLElement;
-  Object.defineProperty(window, 'innerWidth', { value: 844, configurable: true });
+  Object.defineProperty(window, 'innerWidth', { value: 932, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 430, configurable: true });
 });
 afterEach(() => {
   for (const o of open.splice(0)) o.dispose();
   vi.useRealTimers();
 });
 
-function thumbs(): Controls {
-  const c = new Controls(host);
+function thumbs(mine?: MineBox, layout?: LayoutBox): Controls {
+  const c = new Controls(host, mine, layout);
   open.push(c);
   return c;
 }
@@ -50,13 +52,16 @@ function screen(box = new SettingsBox(), change: (id: string, v: number) => void
   open.push(h);
   return h;
 }
+const arc = (): SVGElement => host.querySelector('.pace-arc') as SVGElement;
+const pace = (id: string): SVGElement => host.querySelector(`[data-button="pace-${id}"]`) as SVGElement;
+const chosen = (): string[] => [...host.querySelectorAll<SVGElement>('.pace.is-on')].map((g) => g.dataset.button ?? '');
 const button = (id: string): HTMLButtonElement => host.querySelector(`[data-button="${id}"]`) as HTMLButtonElement;
 const part = (name: string): HTMLElement => ui.querySelector(`.${name}`) as HTMLElement;
 
 describe('nothing leaves her walking', () => {
   const walkOff = (c: Controls): void => {
     touch(host, 'pointerdown', 1, 150, 250);
-    touch(window, 'pointermove', 1, 150, 190);
+    touch(window, 'pointermove', 1, 150, 170);
     expect(c.read().moveY).toBe(1);
   };
 
@@ -107,7 +112,8 @@ describe('the buttons', () => {
     h.update(hudFrame('worker'));
     c.read();
     expect(button('rise').hidden).toBe(true);
-    expect(button('sprint').hidden).toBe(false);
+    expect(button('jump').hidden).toBe(false);
+    expect(arc().hasAttribute('hidden')).toBe(false);
 
     h.update(hudFrame('flyer'));
     c.read();
@@ -122,6 +128,8 @@ describe('the buttons', () => {
     expect(button('rise').textContent).toBe('Up');
     expect(button('sink').hidden).toBe(false);
     expect(button('land').hidden).toBe(false);
+    // The paces are for her feet.
+    expect(arc().hasAttribute('hidden')).toBe(true);
   });
 
   it('take off once for a tap, then climb while held', () => {
@@ -144,38 +152,75 @@ describe('the buttons', () => {
     expect(c.read().fly).toBe(false);
   });
 
-  it('sprint on a tap until the stick is let go, with the look switch beside it', () => {
+  it('switch the look on a press', () => {
     const c = thumbs();
-    touch(host, 'pointerdown', 1, 150, 250);
-    touch(window, 'pointermove', 1, 150, 190);
-    expect(c.read().sprint).toBe(false);
-    touch(button('sprint'), 'pointerdown', 2, 780, 330);
-    touch(window, 'pointerup', 2, 780, 330);
-    expect(c.read().sprint).toBe(true);
-    expect(c.read().sprint).toBe(true);
-    expect(button('sprint').classList.contains('is-on')).toBe(true);
-    touch(window, 'pointerup', 1, 150, 190);
-    expect(c.read().sprint).toBe(false);
-
     touch(button('view'), 'pointerdown', 3, 700, 30);
     expect(c.read().switchView).toBe(true);
     expect(c.read().switchView).toBe(false);
   });
 
-  it('go round Adaptive, Slow and Normal, and keep the choice', () => {
+  it('pick a pace on the curve with a tap, light it, and keep the choice for next time', () => {
     const c = thumbs();
     c.read();
-    expect(button('mode').textContent).toBe('Adaptive');
-    touch(button('mode'), 'pointerdown', 1, 560, 30);
-    touch(window, 'pointerup', 1, 560, 30);
-    expect(button('mode').textContent).toBe('Slow');
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' }));
+    expect(chosen()).toEqual(['pace-march']);
+    const tap = (id: string): void => {
+      touch(pace(id), 'pointerdown', 1, 240, 300);
+      expect(pace(id).classList.contains('is-down')).toBe(true);
+      touch(window, 'pointerup', 1, 241, 301);
+      expect(pace(id).classList.contains('is-down')).toBe(false);
+      c.read();
+    };
+    for (const id of ['creep', 'rush', 'scout']) {
+      tap(id);
+      expect(chosen()).toEqual([`pace-${id}`]);
+      expect(new MineBox().now.pace).toBe(id);
+    }
+    // Tapping one never walks her.
+    expect(c.read()).toMatchObject({ moveX: 0, moveY: 0 });
+    // On a computer: the numbers, and C for the next.
+    const key = (code: string): void => void window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+    key('Digit2');
     c.read();
-    expect(button('mode').textContent).toBe('Normal');
+    expect(chosen()).toEqual(['pace-forage']);
+    key('KeyC');
+    c.read();
+    expect(chosen()).toEqual(['pace-scout']);
     c.dispose();
-    const again = thumbs();
-    again.read();
-    expect(button('mode').textContent).toBe('Normal');
+    thumbs().read();
+    expect(chosen()).toEqual(['pace-scout']);
+  });
+
+  it('let a thumb that lands on a pace and slides walk her, without picking it', () => {
+    const c = thumbs();
+    c.read();
+    touch(pace('rush'), 'pointerdown', 1, 220, 280);
+    for (let y = 275; y >= 205; y -= 5) touch(window, 'pointermove', 1, 220, y);
+    expect(c.read().moveY).toBe(1);
+    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toContain('translate(220px, 280px)');
+    touch(window, 'pointerup', 1, 220, 205);
+    expect(c.read()).toMatchObject({ moveY: 0, locked: false });
+    expect(chosen()).toEqual(['pace-march']);
+  });
+
+  it('show the pace she is really going at, and dim Rush while she is out of breath', () => {
+    const c = thumbs();
+    const h = screen();
+    const body = newBody('worker', world(0, 0), 0);
+    const now = (speed: number, spent = false): string[] => {
+      Object.assign(body, { speed, spent });
+      for (let i = 0; i < 60; i++) h.update(hudFrame('worker', { body }));
+      c.read();
+      return [...host.querySelectorAll<SVGElement>('.pace.is-now')].map((g) => g.dataset.button ?? '');
+    };
+    expect(now(0)).toEqual([]);
+    expect(now(0.5)).toEqual(['pace-creep']);
+    expect(part('hud-speed').textContent).toBe('0.5 cm/s');
+    expect(now(5)).toEqual(['pace-scout']);
+    expect(now(16)).toEqual(['pace-rush']);
+    expect(part('hud-speed').textContent).toBe('16 cm/s');
+    expect(now(10, true)).toEqual(['pace-march']);
+    expect(pace('rush').classList.contains('is-resting')).toBe(true);
+    expect(pace('march').classList.contains('is-resting')).toBe(false);
   });
 
   it('hop with Space, unless she has wings', () => {
@@ -195,7 +240,6 @@ describe('the buttons', () => {
     const key = (type: string, code: string): boolean => window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }));
     key('keydown', 'KeyW');
     key('keydown', 'KeyD');
-    key('keydown', 'ShiftLeft');
     key('keydown', 'KeyQ');
     // Space may not scroll the page.
     expect(key('keydown', 'Space')).toBe(false);
@@ -203,7 +247,7 @@ describe('the buttons', () => {
     const f = c.read();
     expect(Math.hypot(f.moveX, f.moveY)).toBeCloseTo(1, 6);
     expect(f.moveX).toBeGreaterThan(0.7);
-    expect(f).toMatchObject({ sprint: true, lift: -1, fly: true, switchView: true });
+    expect(f).toMatchObject({ lift: -1, fly: true, switchView: true });
     host.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
     touch(host, 'pointerdown', 5, 100, 100, { pointerType: 'mouse' });
     touch(window, 'pointermove', 5, 150, 100, { pointerType: 'mouse' });
@@ -227,13 +271,13 @@ describe('the movement lock', () => {
   const onPadlock = (c: Controls): void => {
     c.read();
     touch(host, 'pointerdown', 1, 150, 260);
-    for (let y = 250; y >= 160; y -= 10) touch(window, 'pointermove', 1, 150, y);
+    for (let y = 250; y >= 150; y -= 10) touch(window, 'pointermove', 1, 150, y);
     expect(host.querySelector('.stick')?.classList.contains('is-ready')).toBe(true);
     expect(c.read()).toMatchObject({ locked: false, moveY: 1 });
   };
   const lockIt = (c: Controls): void => {
     onPadlock(c);
-    touch(window, 'pointerup', 1, 150, 160);
+    touch(window, 'pointerup', 1, 150, 150);
     // The phone's own list of fingers follows, and is empty.
     window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
     later += 1000;
@@ -258,7 +302,7 @@ describe('the movement lock', () => {
   it('goes on by itself once the thumb is lifted on the padlock, and shows it', () => {
     const c = thumbs();
     lockIt(c);
-    for (let i = 0; i < 50; i++) expect(c.read()).toMatchObject({ locked: true, moveX: 0, moveY: 1, sprint: true, steer: 0, lockX: 0, lockY: 1 });
+    for (let i = 0; i < 50; i++) expect(c.read()).toMatchObject({ locked: true, moveX: 0, moveY: 1, steer: 0, lockX: 0, lockY: 1 });
     expect(host.querySelector('.stick')?.classList.contains('is-locked')).toBe(true);
   });
 
@@ -314,15 +358,15 @@ describe('the movement lock', () => {
     c.read();
     touch(host, 'pointerdown', 1, 120, 280);
     const put = standing();
-    expect(put).toEqual(['translate(120px, 280px)', '106px']);
+    expect(put).toEqual(['translate(120px, 280px) scale(0.75)', '155.0px']);
     expect(stick().classList.contains('has-lock')).toBe(true);
     // A crooked road to the padlock, far outside the ring.
-    for (const [x, y] of [[180, 270], [240, 200], [60, 190], [120, 60], [150, 200], [124, 176]]) {
+    for (const [x, y] of [[180, 270], [240, 200], [60, 190], [120, 60], [150, 200], [124, 168]]) {
       touch(window, 'pointermove', 1, x, y);
       c.read();
       expect(standing()).toEqual(put);
     }
-    touch(window, 'pointerup', 1, 124, 176);
+    touch(window, 'pointerup', 1, 124, 168);
     window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
     expect(c.read().locked).toBe(true);
     expect(standing()).toEqual(put);
@@ -331,10 +375,10 @@ describe('the movement lock', () => {
     for (const end of ['pointerup', 'pointercancel']) {
       touch(host, 'pointerdown', 2, 300, 340);
       expect(c.read()).toMatchObject({ locked: true, steer: 0 });
-      touch(window, 'pointermove', 2, 360, 335);
+      touch(window, 'pointermove', 2, 370, 335);
       expect(c.read().steer).toBeGreaterThan(0.8);
       expect(standing()).toEqual(put);
-      touch(window, end, 2, 360, 335);
+      touch(window, end, 2, 370, 335);
       expect(c.read()).toMatchObject({ locked: true, steer: 0, moveY: 1 });
       expect(standing()).toEqual(put);
     }
@@ -349,7 +393,7 @@ describe('the movement lock', () => {
     touch(window, 'pointerup', 3, 300, 200);
     expect(c.read()).toMatchObject({ locked: false, moveY: 0 });
     touch(host, 'pointerdown', 4, 200, 240);
-    expect(standing()).toEqual(['translate(200px, 240px)', '106px']);
+    expect(standing()).toEqual(['translate(200px, 240px) scale(0.75)', '155.0px']);
   });
 
   it('is reached and held while the other thumb looks round, and neither disturbs the other', () => {
@@ -423,7 +467,7 @@ describe('the movement lock', () => {
     const c = thumbs();
     lockIt(c);
     c.read();
-    slide(2, 50, -10);
+    slide(2, 68, -10);
     let f = c.read();
     expect(f.locked).toBe(true);
     expect(f.steer).toBeGreaterThan(0.8);
@@ -443,18 +487,13 @@ describe('the movement lock', () => {
     expect(c.read().steer).toBe(-1);
   });
 
-  it('leaves the sprint latch alone, and Sprint chooses between sprinting and running on', () => {
+  it('stays on while another pace is picked', () => {
     const c = thumbs();
     lockIt(c);
-    c.read();
-    expect(button('sprint').classList.contains('is-on')).toBe(true);
-    touch(button('sprint'), 'pointerdown', 2, 780, 330);
-    touch(window, 'pointerup', 2, 780, 330);
-    expect(c.read()).toMatchObject({ locked: true, sprint: false });
-    touch(button('lock'), 'pointerdown', 3, 150, 178);
-    touch(window, 'pointerup', 3, 150, 178);
-    slide(4, 0, -50);
-    expect(c.read()).toMatchObject({ locked: false, sprint: false });
+    touch(pace('creep'), 'pointerdown', 2, 240, 220);
+    touch(window, 'pointerup', 2, 240, 220);
+    expect(c.read()).toMatchObject({ locked: true, moveY: 1, steer: 0 });
+    expect(chosen()).toEqual(['pace-creep']);
   });
 
   it('says why when it lets go by itself, and is gone when turned off in Settings', () => {
@@ -587,7 +626,7 @@ describe('the menu panel', () => {
     expect(ui.querySelectorAll('.panel-mine .panel-row')).toHaveLength(MY_DIALS.length);
     expect(ui.querySelectorAll('.panel-later .panel-line')).toHaveLength(SETTING_SPECS.length - live.length);
     expect(ui.querySelectorAll('.panel-later input, .panel-later button')).toHaveLength(0);
-    expect(row('Worker top speed').querySelector('output')?.textContent).toBe('18 cm/s');
+    expect(row('Worker top speed (Rush)').querySelector('output')?.textContent).toBe('16 cm/s');
     expect(row('Ant size').querySelector('output')?.textContent).toBe('1.0×');
   });
 
@@ -599,7 +638,7 @@ describe('the menu panel', () => {
       sent.push(v);
       box.set(id as SettingId, v);
     });
-    const slider = row('Worker top speed').querySelector('input') as HTMLInputElement;
+    const slider = row('Worker top speed (Rush)').querySelector('input') as HTMLInputElement;
     for (let v = 19; v <= 40; v++) {
       slider.value = String(v + 0.3);
       slider.dispatchEvent(new Event('input'));
@@ -619,48 +658,46 @@ describe('the menu panel', () => {
     part('panel-reset').click();
     vi.advanceTimersByTime(200);
     expect(box.now).toEqual(DEFAULT_SETTINGS);
-    expect(row('Worker top speed').querySelector('output')?.textContent).toBe('18 cm/s');
+    expect(row('Worker top speed (Rush)').querySelector('output')?.textContent).toBe('16 cm/s');
   });
 
   it('goes back to the room’s number and says so when the room says no', () => {
     vi.useFakeTimers();
     screen(new SettingsBox(), () => {});
-    (row('Worker top speed').querySelectorAll('button')[1] as HTMLElement).click();
-    expect(row('Worker top speed').querySelector('output')?.textContent).toBe('19 cm/s');
+    (row('Worker top speed (Rush)').querySelectorAll('button')[1] as HTMLElement).click();
+    expect(row('Worker top speed (Rush)').querySelector('output')?.textContent).toBe('17 cm/s');
     vi.advanceTimersByTime(2000);
-    expect(row('Worker top speed').querySelector('output')?.textContent).toBe('18 cm/s');
+    expect(row('Worker top speed (Rush)').querySelector('output')?.textContent).toBe('16 cm/s');
     expect(part('panel-note').hidden).toBe(false);
   });
 
-  it('has a page of her own: speed mode, blur and lock, kept on this phone and never sent to the world', () => {
+  it('has a page of her own: blur and lock, kept on this phone and never sent to the world', () => {
     const mine = new MineBox();
     const sent = vi.fn();
     const h = new Hud({ settings: new SettingsBox(), mine, changeSetting: sent, onLeave: () => {}, version: 'v' });
     ui.append(h.element);
     open.push(h);
-    const c = new Controls(host, mine);
-    open.push(c);
+    mine.change({ pace: 'scout' });
     part('hud-menu').click();
     part('panel-settings').click();
     expect(part('panel-mine').hidden).toBe(false);
     expect(part('panel-world').hidden).toBe(true);
-    const radio = (words: string): HTMLElement => [...ui.querySelectorAll<HTMLElement>('.panel-modes button')].find((b) => b.textContent === words) as HTMLElement;
-    expect(radio('Adaptive').getAttribute('aria-checked')).toBe('true');
-    radio('Normal').click();
-    expect(radio('Normal').getAttribute('aria-checked')).toBe('true');
     const flip = (label: string): void => (ui.querySelector(`.panel-switch[aria-label="${label}"]`) as HTMLElement).click();
     flip('Motion blur');
     flip('Movement lock');
-    (row('Adaptive: precision speed').querySelectorAll('button')[1] as HTMLElement).click();
-    expect(row('Adaptive: precision speed').querySelector('output')?.textContent).toBe('55%');
-    expect(row('Blur starts at').querySelector('output')?.textContent).toBe('6 cm/s');
-    expect(new MineBox().now).toMatchObject({ mode: 'normal', blur: false, lock: false, precision: 55 });
+    (row('Blur starts at').querySelectorAll('button')[1] as HTMLElement).click();
+    expect(row('Blur starts at').querySelector('output')?.textContent).toBe('7 cm/s');
+    expect(new MineBox().now).toMatchObject({ pace: 'scout', blur: false, lock: false, blurFrom: 7 });
     expect(sent).not.toHaveBeenCalled();
-    // The button on the screen and the panel are the same choice.
-    part('panel-resume').click();
-    c.read();
-    expect(button('mode').textContent).toBe('Normal');
+    // Reset is for what is on the page. The pace is picked on the stick, and stays.
     part('panel-reset').click();
+    expect(new MineBox().now).toEqual({ ...MY_DEFAULTS, pace: 'scout' });
+  });
+
+  it('reads what an older version kept, and makes sense of rubbish', () => {
+    localStorage.setItem('dominion.mine', JSON.stringify({ mode: 'slow', precision: 30, blurFull: 20 }));
+    expect(new MineBox().now).toEqual({ ...MY_DEFAULTS, blurFull: 20 });
+    localStorage.setItem('dominion.mine', JSON.stringify({ pace: 'warp', blur: 3 }));
     expect(new MineBox().now).toEqual(MY_DEFAULTS);
   });
 
@@ -698,8 +735,8 @@ describe('the menu panel', () => {
     expect(valueText(size, 1.1)).toBe('1.1×');
     const say = (id: string, v: number): string => valueText([...SETTING_SPECS, ...MY_DIALS].find((s) => s.id === id)!, v);
     expect(say('hopUp', 0.18)).toBe('0.18 s');
-    expect(say('change', 2.25)).toBe('2.25 s');
+    expect(say('creepSpeed', 0.5)).toBe('0.5 cm/s');
     expect(say('hopWorker', 1.5)).toBe('1.5× her length');
-    expect(say('soldierSpeed', 14.4)).toBe('14.4 cm/s');
+    expect(say('soldierSpeed', 12.8)).toBe('12.8 cm/s');
   });
 });

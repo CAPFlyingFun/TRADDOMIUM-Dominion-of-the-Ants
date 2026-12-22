@@ -4,6 +4,7 @@
  *
  * Flying keeps what worked in the first game. Hands off the lift she holds her
  * height; hands off the stick she slows to a hover instead of stopping dead;
+ * a full push is her flying speed, whatever she has chosen for her feet;
  * speeding up drops her nose and turning leans her. Taking off is a push away
  * from whatever she stood on that builds up, not a kick.
  *
@@ -76,12 +77,12 @@ export function drop(body: AntBody, notes: Notes): void {
  * underside of a leaf, she lets go instead, with a push away from it, and falls.
  * `along` is where the stick points, unit, and `speed` how fast that way.
  */
-export function hop(body: AntBody, notes: Notes, along: Vec3, speed: number, sprint: boolean, settings: WorldSettings): void {
+export function hop(body: AntBody, notes: Notes, along: Vec3, speed: number, strain: number, settings: WorldSettings): void {
   const n = notes.normal;
   const length = bodyLength(body.kind, settings);
   if (n.y > HOP_FLOOR) {
     set(body.velocity, along.x * speed, 0, along.z * speed);
-    beginHop(notes.hop, hopHeightOf(body.kind, settings), settings.hopUp, settings.hopDown, Math.hypot(body.velocity.x, body.velocity.z), settings.hopReach * length, sprint);
+    beginHop(notes.hop, hopHeightOf(body.kind, settings), settings.hopUp, settings.hopDown, Math.hypot(body.velocity.x, body.velocity.z), settings.hopReach * length, strain);
   } else {
     const off = LET_GO * length;
     set(body.velocity, along.x * speed + n.x * off, along.y * speed + n.y * off, along.z * speed + n.z * off);
@@ -171,8 +172,7 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
   notes.steering.held = false;
   const push = notes.flying ? steer(notes.steering, intent, Y, dt, level) : 0;
   const lift = notes.flying ? clamp(intent.lift, -1, 1) : 0;
-  const pace = intent.sprint && !empty ? 1 : clamp(intent.pace, 0, 1);
-  const cruise = fly * push * (empty ? Math.min(pace, GLIDE_SHARE) : pace);
+  const cruise = fly * push * (empty ? GLIDE_SHARE : 1);
   set(pushing, level.x * push, empty ? -1 : lift, level.z * push);
 
   if (notes.flying) {

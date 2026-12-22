@@ -3,55 +3,73 @@
 .thumbs { position: absolute; inset: 0; pointer-events: none; color: var(--ink); }
 .thumbs[hidden], .thumbs [hidden], .hud [hidden] { display: none !important; }
 
-.stick {
-  position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; box-sizing: border-box; border-radius: 50%;
-  border: 2px solid rgba(241, 230, 208, 0.42); background: rgba(13, 11, 8, 0.24); opacity: 0; will-change: transform;
+/* As wide as what the phone's own edges take, for the thumbs' code to measure. */
+.edges { position: absolute; width: 0; height: 0; visibility: hidden; padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l); }
+
+/* The stick, at its own size: 200 across. Controls.ts puts it in its place and scales all of it together. */
+.stick { position: absolute; left: -100px; top: -100px; width: 200px; height: 200px; }
+.stick-face {
+  position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%;
+  border: 2.5px solid rgba(241, 230, 208, 0.46); background: rgba(13, 11, 8, 0.26); transition: opacity 0.15s;
 }
-.stick.is-held { opacity: 1; }
-.stick-nub {
-  position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; box-sizing: border-box; border-radius: 50%;
-  background: rgba(241, 230, 208, 0.72); border: 2px solid rgba(27, 15, 6, 0.55); will-change: transform;
-}
-.stick.is-running { border-color: var(--ember); }
-/* Walking inside this ring, running outside it. */
-.stick-inner {
+/* The rings, where each begins. The one the thumb is in is lit. */
+.stick-ring {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; border-radius: 50%;
-  border: 1.5px dashed rgba(241, 230, 208, 0.38);
+  border: 1.4px solid rgba(241, 230, 208, 0.36);
 }
+.stick-ring.is-on { border: 3.4px solid var(--gold); }
+.stick-nub {
+  position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; box-sizing: border-box; border-radius: 50%;
+  background: rgba(241, 230, 208, 0.74); border: 2.5px solid rgba(27, 15, 6, 0.55); transition: opacity 0.15s; will-change: transform;
+}
+/* At rest it is there to be seen, and no more than that. */
+.stick:not(.is-held):not(.is-locked) .stick-face, .stick:not(.is-held):not(.is-locked) .stick-nub { opacity: 0.66; }
+
+/* The paces, on a curve round it. */
+.pace-arc { position: absolute; left: -70px; top: -70px; width: 340px; height: 340px; overflow: visible; pointer-events: none; }
+.pace { pointer-events: auto; cursor: pointer; touch-action: none; }
+.pace-shape { fill: rgba(20, 15, 10, 0.62); stroke: rgba(241, 230, 208, 0.5); stroke-width: 1.7; }
+.pace-name { fill: var(--ink); font-size: 16.5px; font-weight: 800; letter-spacing: 0.5px; pointer-events: none; }
+.pace.is-on .pace-shape { fill: var(--gold); stroke: #ffd98a; }
+.pace.is-on .pace-name { fill: #1b0f06; }
+.pace.is-now .pace-shape { stroke: #fff6e2; stroke-width: 4; }
+.pace.is-resting { opacity: 0.5; }
+.pace.is-down .pace-shape { fill: var(--ember); }
+
 /* The way up to the padlock. It shows faintly as long as the stick is held, so there is something to aim for. */
-.lane { position: absolute; left: 50%; bottom: calc(100% + 4px); width: 24px; margin-left: -12px; height: 26px; opacity: 0; transition: opacity 0.12s; }
+.lane { position: absolute; left: 50%; bottom: calc(100% + 5px); width: 32px; margin-left: -16px; height: 34px; opacity: 0; transition: opacity 0.12s; }
 .lane i {
-  position: absolute; left: 6px; width: 10px; height: 10px; border: solid var(--gold); border-width: 2.5px 0 0 2.5px; transform: rotate(45deg); opacity: 0.9;
+  position: absolute; left: 9px; width: 13px; height: 13px; border: solid var(--gold); border-width: 3.3px 0 0 3.3px; transform: rotate(45deg); opacity: 0.9;
 }
-.lane i:nth-child(1) { bottom: -6px; }
-.lane i:nth-child(2) { bottom: 2px; opacity: 0.65; }
-.lane i:nth-child(3) { bottom: 10px; opacity: 0.4; }
+.lane i:nth-child(1) { bottom: -8px; }
+.lane i:nth-child(2) { bottom: 3px; opacity: 0.65; }
+.lane i:nth-child(3) { bottom: 14px; opacity: 0.4; }
 .stick.is-arming .lane, .stick.is-ready .lane { opacity: 1; }
 .stick .thumb-lock {
-  position: absolute; left: 50%; top: 50%; width: 48px; min-width: 48px; height: 48px; margin: -24px 0 0 -24px; transform: translateY(calc(-1 * var(--lock-at, 106px)));
-  opacity: 0; pointer-events: none; border: 2px dashed var(--gold); color: var(--gold);
+  position: absolute; left: 50%; top: 50%; width: 64px; min-width: 64px; height: 64px; margin: -32px 0 0 -32px; transform: translateY(calc(-1 * var(--lock-at, 155px)));
+  opacity: 0; pointer-events: none; border: 2.7px dashed var(--gold); color: var(--gold);
 }
-.stick .thumb-lock svg { width: 20px; height: 22px; stroke-width: 2.2; }
+.stick .thumb-lock svg { width: 27px; height: 29px; stroke-width: 2.2; }
 .stick .thumb-lock rect { fill: currentColor; }
 .stick.has-lock .thumb-lock { opacity: 0.45; }
 .stick.is-arming .thumb-lock { opacity: 1; }
-.stick.is-ready { border-color: var(--gold); }
+.stick.is-ready .stick-face { border-color: var(--gold); }
 .stick.is-ready .thumb-lock { opacity: 1; border-style: solid; background: var(--gold); color: #1b0f06; scale: 1.12; }
-.stick.is-locked { opacity: 1; border: 4px solid var(--gold); }
+.stick.is-locked .stick-face { border: 5px solid var(--gold); }
 .stick.is-locked .stick-nub { background: var(--gold); }
 .stick.is-locked .thumb-lock { opacity: 1; pointer-events: auto; border-style: solid; background: var(--gold); color: #1b0f06; }
 
-/* Fly and Up share a place, so tap and keep holding climbs. Sprint keeps the corner. */
+/* Fly and Up share a place, so tap and keep holding climbs. Jump has the corner. */
 .pad {
   position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(14px + var(--safe-b));
-  display: grid; grid-template: 'rise land' 64px 'sink sprint' 64px / 64px 64px; gap: 10px;
+  display: grid; grid-template: 'rise land' 64px 'sink jump' 64px / 64px 64px; gap: 10px;
 }
+/* Their own size, not the grid's: one that has been moved is out of the grid. */
+.pad .thumb-button { width: 64px; height: 64px; }
 .thumb-rise { grid-area: rise; }
 .thumb-land { grid-area: land; }
 .thumb-sink { grid-area: sink; }
-.thumb-sprint { grid-area: sprint; }
-/* Beside Sprint, where Down is for an ant with wings. */
-.thumb-jump { grid-area: sink; }
+.thumb-jump { grid-area: jump; }
 .thumb-button {
   pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; margin: 0; padding: 0; box-sizing: border-box;
   min-width: 48px; min-height: 48px; border-radius: 50%; border: 1.5px solid rgba(241, 230, 208, 0.5); background: rgba(20, 15, 10, 0.5);
@@ -65,10 +83,6 @@
 .thumb-button.is-down { background: var(--ember); border-color: var(--ember); color: #1b0f06; opacity: 1; }
 .thumb-view {
   position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + 48px + 10px + var(--safe-r)); height: 48px; padding: 0 14px; border-radius: 24px;
-}
-
-.thumb-mode {
-  position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + 48px + 10px + 64px + 10px + var(--safe-r)); width: 84px; height: 48px; padding: 0; border-radius: 24px;
 }
 
 /* ---- Information ------------------------------------------------------- */
@@ -95,14 +109,14 @@
 }
 .hud-alert {
   padding: 7px 14px; border-radius: 8px; background: rgba(20, 15, 10, 0.86); border-left: 3px solid var(--ember);
-  font-size: 14px; line-height: 19px;
+  font-size: 14px; line-height: 19px; width: max-content; max-width: 300px; box-sizing: border-box;
 }
 .hud-test { white-space: pre; }
 .hud-side { position: absolute; top: calc(12px + var(--safe-t)); left: calc(16px + var(--safe-l)); }
 .hud-foot {
-  position: absolute; bottom: calc(10px + var(--safe-b)); left: 50%; width: 180px; margin-left: -90px; text-align: center; contain: layout;
+  position: absolute; bottom: calc(10px + var(--safe-b)); left: 50%; width: 180px; margin-left: -90px; text-align: center;
 }
-.hud-breath { opacity: 0; transition: opacity 0.3s; }
+.hud-breath { width: 180px; text-align: center; opacity: 0; transition: opacity 0.3s; }
 .hud-breath.is-shown { opacity: 1; }
 .hud-tired { display: block; }
 .hud-track { height: 6px; margin: 3px 0; border-radius: 3px; background: rgba(13, 11, 8, 0.55); box-shadow: 0 0 0 1px rgba(241, 230, 208, 0.28); overflow: hidden; }
@@ -181,9 +195,6 @@
 .panel-tabs { flex: none; display: flex; gap: 6px; padding: 8px 14px 6px; }
 .panel-tabs button { flex: 1; border-radius: 9px; border: 1px solid var(--line); background: none; color: var(--dim); font-size: 15px; font-weight: 650; }
 .panel-tabs button[aria-selected='true'] { border-color: var(--ember); color: var(--ink); background: rgba(226, 112, 42, 0.18); }
-.panel-modes { display: flex; gap: 6px; margin: 4px 0 6px; }
-.panel-modes button { flex: 1; border-radius: 9px; border: 1px solid var(--line); background: rgba(241, 230, 208, 0.06); color: var(--ink); font-size: 15px; font-weight: 650; }
-.panel-modes button[aria-checked='true'] { background: var(--ember); border-color: var(--ember); color: #1b0f06; }
 .panel-line { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; color: var(--dim); }
 .panel-line.panel-choice { align-items: center; padding: 4px 0; font-size: 15px; color: var(--ink); border-bottom: 1px solid rgba(241, 230, 208, 0.1); }
 

@@ -13,11 +13,14 @@ import { world as worldPoint } from '../../engine/world/coords';
 import { AntView, prepareAnt } from '../ants/AntView';
 import { newBody, poseOf, type AntBody } from '../ants/body';
 import { ANT_KINDS, bodyLength, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
+import { allowedSpeed, levelAt, levelOf, MARCH, RUSH } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
 import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
 import { Course, STEER_RATE } from '../controls/course';
-import { Gearbox } from '../controls/gearbox';
+import { LayoutBox } from '../controls/layout';
+import { Pacing } from '../controls/pacing';
+import { shareOfPush } from '../controls/thumbs';
 import { Hud } from '../controls/Hud';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
@@ -45,8 +48,6 @@ export interface WorldOptions {
 }
 
 const SKYWARD = v3(0, 1, 0);
-/** Slower than this, cm/s, she isn't getting anywhere, however hard the stick is pushed. */
-const CREEP = 0.5;
 
 interface Other {
   readonly view: AntView;
@@ -68,7 +69,8 @@ export class World {
   private readonly blur: SpeedBlur;
   /** What this player set for herself. */
   private readonly mine = new MineBox();
-  private readonly gears = new Gearbox();
+  private readonly layout = new LayoutBox();
+  private readonly pacing = new Pacing();
   /** Where a locked ant is headed, whether she was locked last frame, and whether she has flown since she last stood on something. */
   private readonly course = new Course();
   private wasLocked = false;
@@ -116,11 +118,12 @@ export class World {
     this.me = new AntView(identity.kind);
     this.scene.add(this.me.group);
 
-    this.controls = new Controls(options.host, this.mine);
+    this.controls = new Controls(options.host, this.mine, this.layout);
     this.camera = new AntCamera(this.passes.near);
     this.hud = new Hud({
       settings: link.settings,
       mine: this.mine,
+      layout: this.layout,
       changeSetting: (id, value) => link.requestSettings({ [id as SettingId]: value }),
       onLeave: options.onLeave,
       version: options.version,
@@ -147,18 +150,21 @@ export class World {
     const { locked } = input;
     if (locked && !this.wasLocked) this.course.begin(body, this.camera.ahead, input.lockX, input.lockY);
     this.wasLocked = locked;
-    const pushing = input.moveX !== 0 || input.moveY !== 0;
-    // Locked, she is travelling whether she has the breath to sprint or not.
-    const travelling = locked || (pushing && input.sprint && !body.spent);
-    const gear = this.gears.update(this.mine.now, travelling && body.speed > CREEP, dt);
     // The camera is the player's own. Only steering brings it round, with her.
     const turn = input.steer * STEER_RATE * dt;
     const seen = this.camera.aim(input, turn);
     const { look, right } = locked ? this.course.update(body, turn, dt) : seen;
     const { wx, wz } = body.at, { height } = body;
+    // On her feet the stick's rings make her pace, and which way it points is only a direction. On her wings how far it is pushed is how fast.
+    const push = Math.hypot(input.moveX, input.moveY);
+    let share: number;
+    if (isFlying(body)) {
+      share = shareOfPush(push);
+      this.pacing.carryOn(Math.min(levelOf(this.mine.now.pace), levelAt(body.kind, body.speed, settings)));
+    } else share = this.pacing.step(input.moveX, input.moveY, Math.min(levelOf(this.mine.now.pace), body.spent ? MARCH : RUSH), dt) > 0 ? 1 : 0;
+    const out = push > 0 ? share / push : 0;
     stepAnt(body, {
-      moveX: input.moveX, moveY: input.moveY, look, right, sprint: input.sprint, pace: input.pace, fly: input.fly, lift: input.lift,
-      jump: input.jump, gear,
+      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly, lift: input.lift, jump: input.jump,
     }, this.surface, settings, dt);
     if (dt > 0) {
       const k = 1 - Math.exp(-dt / 0.12);
@@ -167,7 +173,7 @@ export class World {
       const most = body.mode === 'air' && ANT_KINDS[body.kind].flies ? settings.flightSpeed : sprintSpeedOf(body.kind, settings);
       this.blur.update(body.speed, most, this.mine.now, dt);
     }
-    if (locked) this.mindLock(gear, input.pace, dt);
+    if (locked) this.mindLock(dt);
     this.flew = isFlying(body) || (this.flew && body.mode === 'air');
     const pose = poseOf(body);
     link.update(pose, body.growth);
@@ -192,13 +198,15 @@ export class World {
   }
 
   /** Everything outside the thumbs that ends a locked run. */
-  private mindLock(gear: number, pace: number, dt: number): void {
+  private mindLock(dt: number): void {
     const { body, controls } = this;
     const { state } = this.options.link.status;
+    const settings = this.options.link.settings.now;
+    const speed = isFlying(body) ? sprintSpeedOf(body.kind, settings) : allowedSpeed(body.kind, this.pacing.level, body.spent, settings);
     if (state !== 'solo' && state !== 'online') controls.unlock('connection');
     else if (body.mode === 'water') controls.unlock('water');
     else if (this.flew && body.mode === 'surface') controls.unlock('landed');
-    else if (controls.lock.stuck(body.at.wx, body.height, body.at.wz, sprintSpeedOf(body.kind, this.options.link.settings.now) * gear * pace, dt)) controls.unlock('stuck');
+    else if (controls.lock.stuck(body.at.wx, body.height, body.at.wz, speed, dt)) controls.unlock('stuck');
   }
 
   render(): void {
