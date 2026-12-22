@@ -25,11 +25,11 @@
 import { world } from '../../engine/world/coords';
 import type { SurfaceWorld } from '../ground/surface';
 import type { WorldSettings } from '../settings';
-import { copy, cross, dot, normalize, set, v3, type Vec3 } from '../vec';
+import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import type { AntBody, AntIntent } from './body';
 import {
-  BEND_FREE, BEND_HOLD, BEND_RATE, CLIMB_AIM, FLOAT_RISE, GUIDE_EASE, GUIDES, START_EASE, STOP_EASE, SWIM_SHARE, TURN_EASE, TURN_LEAST, UP_EASE,
-  UP_RATE,
+  BEND_FREE, BEND_HOLD, CLIMB_AIM, FLOAT_RISE, GUIDE_EASE, GUIDES, START_EASE, STEM_FREE, STEM_RATE, STOP_EASE, SWIM_SHARE, TURN_EASE,
+  TURN_LEAST, UP_EASE, UP_RATE,
 } from './feel';
 import { bodyLength, sprintSpeedOf } from './kinds';
 import { Probe, type Notes } from './notes';
@@ -98,11 +98,19 @@ function feelRound(notes: Notes, radius: number, length: number): void {
   cross(side, n, before);
   if (dot(side, side) < 0.05) return;
   normalize(side);
-  set(trial, centre.x + side.x * radius, centre.y + side.y * radius, centre.z + side.z * radius);
+  // And a little ahead, clear of the ground she has just left.
+  const h = cross(old, side, n);
+  if (dot(h, notes.heading) < 0) set(h, -h.x, -h.y, -h.z);
+  set(trial, centre.x + (side.x + h.x) * radius, centre.y + (side.y + h.y) * radius, centre.z + (side.z + h.z) * radius);
   probe.at(trial);
-  const rate = angleBetween(probe.hit.normal, n) / radius;
-  if (rate * length < GUIDES || dot(probe.hit.normal, side) < 0) return;
-  copy(notes.bend, side);
+  const m = probe.hit.normal;
+  const across = dot(m, side);
+  const rate = Math.atan2(across, dot(m, n)) / radius;
+  // Round this way but not the other: a stem. Round both ways is only a pebble.
+  if (rate * length < GUIDES || Math.abs(dot(m, h)) > 0.5 * across) return;
+  // The way the surface really turns, which is square to the stem even when the ground wasn't.
+  tangent(side, m, n);
+  copy(notes.bend, normalize(side));
   notes.bendRate = rate;
   notes.wound = Math.PI;
   for (const v of [notes.heading, notes.steering.ahead]) {
@@ -163,8 +171,8 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
   // How far round a bend she may still go this frame before her body has to catch up, rad.
   const lag = angleBetween(body.up, n);
   if (lag > BEND_HOLD) notes.bendHeld = true;
-  else if (lag < BEND_FREE) notes.bendHeld = false;
-  let bendLeft = BEND_RATE * dt + (notes.bendHeld ? 0 : BEND_HOLD - lag);
+  else if (lag < (stem ? STEM_FREE : BEND_FREE)) notes.bendHeld = false;
+  let bendLeft = (stem ? STEM_RATE : UP_RATE) * dt + (notes.bendHeld ? 0 : BEND_HOLD - lag);
 
   while (left > 1e-7) {
     let step = Math.min(left, stride);
@@ -223,7 +231,8 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
         copy(notes.bend, flat);
         bendLeft -= turned;
         notes.wound += turned;
-        notes.bendRate = turned / Math.max(0.05 * step, dot(way, flat));
+        // The odd short step reads too low, so a reading only wears off gradually.
+        notes.bendRate = Math.max(0.8 * notes.bendRate, turned / Math.max(0.05 * step, dot(way, flat)));
       } else if (round - cut > step * 0.3) {
         notes.bendRate = notes.wound = 0;
       }

@@ -39,10 +39,16 @@ export const CLIMB_AIM = 0.55;
 /** Time constant and top rate of her body turning onto a new surface, s and rad/s. */
 export const UP_EASE = 0.055;
 export const UP_RATE = 16;
-/** Once her body trails the surface by this much, she is held to `BEND_RATE` round the bend until it has caught up. rad, rad, rad/s. */
+/**
+ * Going round an outside bend faster than her body can turn, she is held back
+ * once it trails the surface by the first of these, until it trails by less
+ * than the second. rad. On a stem she is held to a slower rate and until she
+ * sits square on it, or she would whirl round it. rad and rad/s.
+ */
 export const BEND_HOLD = 1.65;
-export const BEND_FREE = 0.3;
-export const BEND_RATE = 8;
+export const BEND_FREE = 1.2;
+export const STEM_FREE = 0.3;
+export const STEM_RATE = 8;
 /** A stem at least this sharply round (rad of turn per L walked round it) guides her along itself, this briskly, per second. */
 export const GUIDES = 2;
 export const GUIDE_EASE = 12;

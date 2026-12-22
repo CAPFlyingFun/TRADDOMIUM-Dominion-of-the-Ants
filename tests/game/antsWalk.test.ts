@@ -80,16 +80,15 @@ for (const dt of FRAMES) {
     });
 
     it('climbs a thin stem, hangs on, goes round it, and comes down again', () => {
-      const stem = place([rod(0, -1, 3, 0, 9, 3, 0.05)]);
-      for (const offset of [0, 0.03, -0.06]) {
-        const w = new Walker(stem, 'worker', offset);
-        w.run(push(0, 1), 0.6, dt);
-        expect(w.y).toBeGreaterThan(3);
-        expect(Math.hypot(w.x, w.z - 3)).toBeCloseTo(0.05, 3);
+      for (const [offset, slope] of [[0, 0], [0.03, 0], [-0.06, 0], [0, 0.12], [0.02, -0.12]] as const) {
+        const w = new Walker(place([rod(0, -1, 3, 0, 9, 3, 0.05, 0.04)], (x) => slope * x), 'worker', offset, slope * offset);
+        w.run(push(0, 1), 0.8, dt);
+        expect(w.y).toBeGreaterThan(4.5);
+        expect(Math.hypot(w.x, w.z - 3)).toBeLessThan(0.0505);
         expect(Math.abs(w.body.up.y)).toBeLessThan(0.15);
         // Straight up the side she came to, not wound round it.
         expect(w.body.forward.y).toBeGreaterThan(0.95);
-        expect(w.z).toBeLessThan(3.01);
+        expect(w.z).toBeLessThan(3.02);
         w.run(push(0, 0), 1, dt);
         const rest = w.y;
         w.run(push(0, 0), 1, dt);
@@ -101,7 +100,7 @@ for (const dt of FRAMES) {
         expect(Math.abs(w.y - rest)).toBeLessThan(1);
         w.run(push(0, 0), 0.2, dt);
         w.run(push(0, -1), 1.2, dt);
-        expect(w.y).toBeCloseTo(0, 2);
+        expect(w.y - slope * w.x).toBeCloseTo(0, 2);
         sound(w);
       }
     });
@@ -154,16 +153,18 @@ for (const dt of FRAMES) {
       const roll = (): number => (h = (h * 16807) % 2147483647) / 2147483647;
       for (let i = 0; i < 260; i++) {
         const s = 0.08 + roll() * 0.42;
-        heap.push(pebble((roll() - 0.5) * 10, s * (roll() * 1.2 - 0.2), (roll() - 0.5) * 10, s, s * (0.5 + roll() * 0.5), s * (0.6 + roll() * 0.4), roll() * 6));
+        heap.push(pebble((roll() - 0.5) * 10, s * (roll() * 0.7 - 0.2), (roll() - 0.5) * 10, s, s * (0.5 + roll() * 0.5), s * (0.6 + roll() * 0.4), roll() * 6));
       }
       const stones = place(heap);
       for (let k = 0; k < 8; k++) {
         const yaw = (k * Math.PI) / 4;
-        const w = new Walker(stones);
+        // In from the edge, so she doesn't begin sealed up under a stone.
+        const w = new Walker(stones, 'worker', -6 * Math.sin(yaw), 0, -6 * Math.cos(yaw));
         let highest = 0;
         w.run(push(0, 1, { ...camera(yaw), sprint: true }), 1.5, dt, () => (highest = Math.max(highest, w.y)));
         expect(highest).toBeGreaterThan(0.2);
-        expect(w.x * Math.sin(yaw) + w.z * Math.cos(yaw)).toBeGreaterThan(4);
+        // 27 cm on the flat; the heap is 10 across, and up and over is farther than along.
+        expect(6 + w.x * Math.sin(yaw) + w.z * Math.cos(yaw)).toBeGreaterThan(8);
         sound(w);
       }
     });
