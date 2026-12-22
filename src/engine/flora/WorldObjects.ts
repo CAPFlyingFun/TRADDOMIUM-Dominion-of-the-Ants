@@ -16,13 +16,15 @@
  * ─── the bubble ──────────────────────────────────────────────────────
  *
  * Cells within the rung's object radius are RESIDENT: generated once
- * (`populateCell`, nearest first, a few a frame so nothing stalls) and
- * kept until the camera has moved a hysteresis margin past the radius.
- * A cell far out is generated with only the families that reach that
- * far — trees and rocks — and regrown with the rest when the camera
- * comes near enough for grass to exist there; the families it already
- * had are regenerated identically (`populate.ts` promises so, and a
- * test holds it to it).
+ * (`populateCell`, nearest first) and kept until the camera has moved a
+ * hysteresis margin past the radius. A cell far out is generated with only
+ * the families that reach that far — trees and rocks — and given the rest
+ * when the camera comes near enough for grass to exist there.
+ *
+ * A CELL IS GROWN IN PIECES, one family at a time and a few hundred objects
+ * at a time, as many pieces a frame as the budget allows. A whole cell of
+ * grass in one frame was a hitch of 10 to 40 ms every few metres walked. The
+ * cell is shown when its last piece is done, so nobody sees half of one.
  *
  * ─── what is drawn ───────────────────────────────────────────────────
  *
@@ -41,8 +43,8 @@
  * the CELLS are planar and the DRAWING is spherical.
  *
  * THE INSTANCE BUFFERS ARE REWRITTEN ONLY WHEN SOMETHING CHANGED: the
- * camera moved `REFRESH_STEP`, a cell arrived or left, the ground's
- * revision moved. Between those a frame costs nothing here. The rewrite
+ * camera moved `REFRESH_STEP`, a cell arrived or left, a tile came or went
+ * under the bubble. Between those a frame costs nothing here. The rewrite
  * is one pass over the resident cells composing matrices straight into
  * the instance arrays — no scene objects per blade, no per-object
  * listeners, no allocation past the first frame.
@@ -51,8 +53,8 @@
  *
  * The populator places an object on the plane; where its foot sits in
  * height is read here from the LIVE heightfield and cached per cell
- * against `Heightfield.revision()`, so a tile landing re-seats the
- * objects on it and nothing else. That is the one place this file
+ * against `Heightfield.revisionNear` its own square, so a tile landing
+ * re-seats the objects on it and nothing else. That is the one place this file
  * reads the streamed ground, and it is why the plane position comes
  * from core and the height does not: the position must be the same on
  * every device, and the streamed ground is not.
@@ -116,10 +118,11 @@
  */
 import * as THREE from 'three';
 import { local, type WorldPoint } from '../world/coords';
-import type { Heightfield } from '../world/heightfield';
+import { COARSE_STEP, HD_STEP } from '../world/dem';
+import type { Heightfield, Normal } from '../world/heightfield';
 import type { Habitat } from '../world/habitat';
 import { toLocal } from '../world/origin';
-import { CELL_SPAN, cellCentre, cellKey, cellsWithin, distanceToCell, type ObjectCellId } from '../world/objects/cells';
+import { CELL_SPAN, cellAt, cellCentre, cellKey, cellOrigin, cellsWithin, distanceToCell, type ObjectCellId } from '../world/objects/cells';
 import { FAMILY_SPECS, OBJECT_FAMILIES, familyReach, type ObjectFamily } from '../world/objects/families';
 import { objectBudgetFor, type ObjectBudget } from '../world/objects/budget';
 import {
@@ -146,19 +149,20 @@ export const REFRESH_STEP = 3 * M;
 /** How far past the radius a resident cell stays before it is let go. */
 const KEEP_MARGIN = CELL_SPAN * 1.5;
 
-/** Cells generated per frame at most, and the time they may take. */
-const GENERATE_PER_FRAME = 3;
+/** The time growing cells may take in a frame. The piece that runs past it is finished. */
 const GENERATE_BUDGET_MS = 2.5;
-/** While cells are still arriving, how many frames may pass between refreshes. */
-const REFRESH_EVERY_FRAMES = 6;
+/** Objects posed in one piece of work: under a millisecond. */
+const COMPOSE_PIECE = 600;
+/** Cells re-posed per frame at most, out of the same time. */
+const REPOSE_PER_FRAME = 3;
+/** While cells are still growing, how many frames may pass between refreshes: a fifth of a second. */
+const REFRESH_EVERY_FRAMES = 12;
 
 /** Trees are drawn with boughs inside this fraction of their reach, trunk-only beyond. */
 const TREE_NEAR_OF_REACH = 0.4;
 
 /** How far either side of an object's foot the ground is read for its normal: a quarter metre. */
 const CONTACT_STEP = 0.25 * M;
-/** A foot that moves more than this (half a centimetre) when a tile lands means the ground under the cell changed. */
-const FOOT_MOVED = 0.5;
 /**
  * The flower heads' colours by variant — white, yellow, red, violet —
  * PASTEL on purpose: the instance colour multiplies the whole
@@ -209,7 +213,11 @@ export interface ObjectsCost {
  */
 interface Composed {
   readonly count: number;
-  /** 16 floats an object, translation in 12..14. `y` is patched when the feet move. */
+  /**
+   * 16 floats an object, translation in 12..14: x and z from the cell's own
+   * corner, so neither the drawing origin nor the distance walked can spoil
+   * them; y is the height, patched when the feet move.
+   */
   readonly matrices: Float32Array;
   readonly colours: Float32Array;
   /** The square of the 3D distance beyond which the object is not drawn, at this rung. */
@@ -228,8 +236,40 @@ interface Composed {
   /** Foot heights, and the ground revision they were read at. */
   feet: Float32Array;
   feetRevision: number;
-  /** The ground revision the POSES (normals) were composed at. Older than the ground's → recomposed, under budget. */
-  readonly posedAt: number;
+}
+
+/** Stands in before the first cell is looked up. */
+const NOTHING: Composed = Object.freeze({
+  count: 0, matrices: new Float32Array(0), colours: new Float32Array(0), vanish2: new Float32Array(0), yOffset: new Float32Array(0),
+  stand: new Uint8Array(0), rank: new Float32Array(0), wx: new Float64Array(0), wz: new Float64Array(0),
+  feet: new Float32Array(0), feetRevision: 0,
+});
+
+/** The cell being grown: which families it still lacks, and how far along the current one is. */
+interface Growing {
+  readonly id: ObjectCellId;
+  readonly key: string;
+  readonly families: readonly ObjectFamily[];
+  /** The next of `families` to start, once `posing` is done. */
+  next: number;
+  population: CellPopulation | null;
+  readonly batches: Partial<Record<ObjectFamily, FamilyBatch>>;
+  readonly composed: Partial<Record<ObjectFamily, Composed>>;
+  posing: Posing | null;
+}
+
+/** A family of a cell part way through being posed. */
+interface Posing {
+  readonly batch: FamilyBatch;
+  readonly family: ObjectFamily;
+  readonly id: ObjectCellId;
+  readonly into: Composed;
+  readonly red: number;
+  readonly green: number;
+  readonly blue: number;
+  readonly swing: number;
+  readonly cellNormal: Normal;
+  done: number;
 }
 
 /** One resident cell: its population, and what the renderer has made of it so far. */
@@ -238,7 +278,9 @@ interface Resident {
   population: CellPopulation;
   /** Which families were asked for when it was generated. */
   families: readonly ObjectFamily[];
-  /** Composed lazily per family, on the first refresh that needs it. */
+  /** The newest ground revision that touched this cell, as of the last refresh. */
+  ground: number;
+  /** Every family it has, posed. */
   composed: Partial<Record<ObjectFamily, Composed>>;
 }
 
@@ -276,12 +318,15 @@ export class WorldObjects {
   private readonly resident = new Map<string, Resident>();
   private readonly queue: ObjectCellId[] = [];
   private queued = new Set<string>();
+  private growing: Growing | null = null;
   /** Resident cells whose poses were composed against an older ground: a tile landed under them. */
   private readonly stale: string[] = [];
   private readonly staleSet = new Set<string>();
   private wantedAt: WorldPoint | null = null;
   private refreshedAt: { wx: number; wz: number; wy: number } | null = null;
   private refreshedRevision = -1;
+  /** The corner the instance matrices were last written from. The group stands there. */
+  private anchor: WorldPoint | null = null;
   private dirty = true;
   private sinceRefresh = 0;
 
@@ -300,6 +345,9 @@ export class WorldObjects {
   private frames = 0;
   private totalMs = 0;
   private peakMs = 0;
+
+  /** Totals since the start, for a test and a probe: how often the instances were rewritten, cells re-seated, cells re-posed. */
+  readonly work = { refreshes: 0, reseated: 0, reposed: 0 };
 
   // Scratch, allocated once.
   private readonly colour = new THREE.Color();
@@ -411,7 +459,7 @@ export class WorldObjects {
    */
   prime(at: WorldPoint, height: number): void {
     this.want(at);
-    while (this.queue.length > 0) this.generateOne();
+    while (this.busy) this.growPiece();
     this.refresh(at, height);
     while (this.stale.length > 0) this.recomposeOne();
     this.resetCost();
@@ -430,30 +478,63 @@ export class WorldObjects {
         || Math.abs(at.wz - this.wantedAt.wz) >= CELL_SPAN / 4) {
         this.want(at);
       }
-      const until = began + GENERATE_BUDGET_MS;
-      for (let n = 0; n < GENERATE_PER_FRAME && this.queue.length > 0 && now() < until; n += 1) this.generateOne();
-      // What is left of the budget re-poses cells the ground moved under
-      // — after the new cells, because a missing cell is a hole and a
-      // stale one is a rock a few degrees off.
-      for (let n = 0; n < GENERATE_PER_FRAME && this.stale.length > 0 && now() < until; n += 1) this.recomposeOne();
-      const revision = this.field.revision();
       const moved = this.refreshedAt === null
         || Math.abs(at.wx - this.refreshedAt.wx) >= REFRESH_STEP
         || Math.abs(at.wz - this.refreshedAt.wz) >= REFRESH_STEP
         || Math.abs(height - this.refreshedAt.wy) >= REFRESH_STEP;
       // A cell arriving makes the picture stale, but not urgently: while
-      // the queue drains a refresh every frame was the frame's biggest
+      // cells are still growing a refresh every frame was the frame's biggest
       // cost, and cells landing in batches of a few is not something an
       // eye can tell from one at a time. So: on a move, on the ground
-      // changing, when the queue has just emptied, or every few frames.
+      // changing, when the last cell is grown, or every few frames.
       this.sinceRefresh += 1;
-      const settle = this.dirty && (this.queue.length === 0 || this.sinceRefresh >= REFRESH_EVERY_FRAMES);
-      if (moved || revision !== this.refreshedRevision || settle) this.refresh(at, height);
+      const settle = this.dirty && (!this.busy || this.sinceRefresh >= REFRESH_EVERY_FRAMES);
+      if (moved || settle || this.groundChanged(at)) {
+        this.refresh(at, height);
+      } else {
+        // A refresh and growing never share a frame: each is a few
+        // milliseconds on its own, and either can wait for the next.
+        const until = began + GENERATE_BUDGET_MS;
+        while (this.busy && now() < until) this.growPiece();
+        // What is left of the budget re-poses cells the ground moved under
+        // — after the new cells, because a missing cell is a hole and a
+        // stale one is a rock a few degrees off.
+        for (let n = 0; n < REPOSE_PER_FRAME && this.stale.length > 0 && now() < until; n += 1) this.recomposeOne();
+      }
     }
+    this.seat();
     const spent = now() - began;
     this.frames += 1;
     this.totalMs += spent;
     if (spent > this.peakMs) this.peakMs = spent;
+  }
+
+  /** Has a tile come or gone under any resident cell since the last refresh? Most land kilometres away. */
+  private groundChanged(at: WorldPoint): boolean {
+    const revision = this.field.revision();
+    if (revision === this.refreshedRevision) return false;
+    // Every resident cell is within the keep margin, and reads no farther past it than this.
+    if (this.field.revisionNear(at, this.radius + KEEP_MARGIN + CELL_SPAN + COARSE_STEP) > this.refreshedRevision) return true;
+    this.refreshedRevision = revision;
+    return false;
+  }
+
+  /**
+   * The newest revision that changed any ground this cell was posed on: under
+   * its objects, a contact step past its edge, and as far out as the cell's own
+   * normal reads (`Heightfield.normalAt`'s step).
+   */
+  private groundUnder(id: ObjectCellId): number {
+    const centre = cellCentre(id);
+    const reach = Math.max(CELL_SPAN / 2 + CONTACT_STEP, this.field.detailAt(centre) === 'hd' ? HD_STEP : COARSE_STEP);
+    return this.field.revisionNear(centre, reach);
+  }
+
+  /** Stand the instances where their anchor is drawn today. The drawing origin moves as the ant travels. */
+  private seat(): void {
+    if (this.anchor === null) return;
+    const here = toLocal(this.anchor);
+    this.group.position.set(here.lx, 0, here.lz);
   }
 
   /** Decide the resident set for a camera position: queue what is missing, drop what is far. */
@@ -469,7 +550,7 @@ export class WorldObjects {
       const families = this.familiesFor(distance);
       // Missing, or resident with fewer families than this distance needs.
       const needs = have === undefined || families.some((f) => !have.families.includes(f));
-      if (needs && !this.queued.has(key)) {
+      if (needs && !this.queued.has(key) && this.growing?.key !== key) {
         this.queue.push(id);
         this.queued.add(key);
       }
@@ -492,26 +573,62 @@ export class WorldObjects {
     }
   }
 
-  /** Generate the nearest queued cell. */
-  private generateOne(): void {
+  /** Is there a cell to grow, or half of one to finish? */
+  private get busy(): boolean {
+    return this.growing !== null || this.queue.length > 0;
+  }
+
+  /** One piece of growing: start a cell, or roll one family's sites, or pose a few hundred objects. */
+  private growPiece(): void {
+    const g = this.growing ?? this.startNext();
+    if (g === null) return;
+    if (g.posing !== null) {
+      this.posePiece(g.posing, COMPOSE_PIECE);
+      if (g.posing.done === g.posing.batch.count) g.posing = null;
+    } else {
+      const family = g.families[g.next];
+      g.next += 1;
+      const one = populateCell(g.id, { seed: this.seed, habitatAt: this.habitatAt, deltas: this.deltas, families: [family] });
+      g.population ??= one;
+      const batch = one.batches[family];
+      g.batches[family] = batch;
+      if (batch.count > 0) {
+        g.posing = this.startPosing(batch, family, one.habitat, g.id);
+        g.composed[family] = g.posing.into;
+      }
+    }
+    if (g.posing === null && g.next === g.families.length) this.finish(g);
+  }
+
+  /** Take the nearest queued cell and work out what it lacks from here. */
+  private startNext(): Growing | null {
     const id = this.queue.shift();
-    if (id === undefined) return;
+    if (id === undefined) return null;
     const key = cellKey(id);
     this.queued.delete(key);
     const at = this.wantedAt ?? cellCentre(id);
-    const families = this.familiesFor(distanceToCell(at, id));
     const have = this.resident.get(key);
-    // Regrow with the union, so a cell never loses a family it had.
-    const union = have === undefined ? families : Array.from(new Set([...have.families, ...families]));
-    const population = populateCell(id, { seed: this.seed, habitatAt: this.habitatAt, deltas: this.deltas, families: union });
-    const resident: Resident = { id, population, families: union, composed: {} };
-    // COMPOSED HERE, under the generation budget, not inside a refresh:
-    // a refresh that had to compose a six-thousand-blade cell it had
-    // just walked into was the 36 ms frame the first measurement found.
-    for (const family of union) {
-      if (population.batches[family].count > 0) resident.composed[family] = this.compose(population.batches[family], family, population.habitat, id);
-    }
-    this.resident.set(key, resident);
+    const families = this.familiesFor(distanceToCell(at, id)).filter((f) => have === undefined || !have.families.includes(f));
+    if (families.length === 0) return null;
+    this.growing = { id, key, families, next: 0, population: null, batches: {}, composed: {}, posing: null };
+    return this.growing;
+  }
+
+  /** The last piece is done: the cell joins the drawn ones, or its new families join the ones it had. */
+  private finish(g: Growing): void {
+    this.growing = null;
+    const have = this.resident.get(g.key);
+    const base = have?.population ?? (g.population as CellPopulation);
+    const batches = { ...base.batches, ...g.batches };
+    let total = 0;
+    for (const family of OBJECT_FAMILIES) total += batches[family].count;
+    this.resident.set(g.key, {
+      id: g.id,
+      population: { ...base, batches, total },
+      families: have === undefined ? g.families : [...have.families, ...g.families],
+      ground: have?.ground ?? this.field.revision(),
+      composed: { ...have?.composed, ...g.composed },
+    });
     this.dirty = true;
   }
 
@@ -533,6 +650,7 @@ export class WorldObjects {
     this.staleSet.delete(key);
     const cell = this.resident.get(key);
     if (cell === undefined) return;
+    this.work.reposed += 1;
     for (const family of cell.families) {
       if (family === 'grass') continue;
       const batch = cell.population.batches[family];
@@ -542,45 +660,35 @@ export class WorldObjects {
   }
 
   /**
-   * The composed buffers of one family in one cell — built on first use,
-   * then only their feet patched when the ground's revision moves.
+   * The composed buffers of one family in one cell, their feet patched when
+   * a tile has come or gone under the cell since they were read.
+   * `ground` is the newest revision that touched the cell, `revision` now's.
    */
-  private composedOf(cell: Resident, family: ObjectFamily, revision: number): Composed {
+  private composedOf(cell: Resident, family: ObjectFamily, ground: number, revision: number): Composed {
     let c = cell.composed[family];
     if (c === undefined) {
       c = this.compose(cell.population.batches[family], family, cell.population.habitat, cell.id);
       cell.composed[family] = c;
     }
-    if (c.feetRevision !== revision) {
+    if (c.feetRevision < ground) {
       // A tile landing moves the feet NOW: the translation's y is element
       // 13 of each matrix, and rotation and scale do not touch it. The
       // poses follow under budget (`recomposeOne`), because a foot a
       // metre off is a floating rock and a normal a few degrees off is
       // not something an eye can find.
       const point = { wx: 0, wz: 0 } as unknown as { wx: number; wz: number };
-      let moved = false;
       for (let i = 0; i < c.count; i += 1) {
         point.wx = c.wx[i];
         point.wz = c.wz[i];
         const foot = this.field.heightAt(point as unknown as WorldPoint);
-        if (Math.abs(foot - c.feet[i]) > FOOT_MOVED) moved = true;
         c.feet[i] = foot;
         c.matrices[i * 16 + 13] = foot - c.yOffset[i];
       }
       c.feetRevision = revision;
-      // Re-pose only where the ground ACTUALLY moved. The revision is
-      // the whole island's — a tile landing across the bay bumps it —
-      // and a cell whose feet all stayed put has the same ground under
-      // it, so its normals are the same too. Measured before this
-      // guard: nine tiles landing after a fresh start re-posed every
-      // resident cell nine times, and the bubble's mean cost while the
-      // world settled tripled.
-      if (moved && c.posedAt !== revision) {
-        const key = cellKey(cell.id);
-        if (!this.staleSet.has(key)) {
-          this.staleSet.add(key);
-          this.stale.push(key);
-        }
+      const key = cellKey(cell.id);
+      if (!this.staleSet.has(key)) {
+        this.staleSet.add(key);
+        this.stale.push(key);
       }
     }
     return c;
@@ -589,8 +697,7 @@ export class WorldObjects {
   /**
    * Compose one family of one cell: matrix, colour, vanish distance and
    * stand per object. Once per cell per family, at generation, and again
-   * when the ground under the cell changes. The feet are filled by
-   * `composedOf` and the y patched there.
+   * when the ground under the cell changes.
    *
    * THE POSE IS THE FAMILY'S REST ON THIS GROUND (see the header). Every
    * object gets a frame [X, U, Z]: U its up — straight up for a tree,
@@ -616,17 +723,16 @@ export class WorldObjects {
    * double what the cell costs for a lean no eye could tell apart.
    */
   private compose(batch: FamilyBatch, family: ObjectFamily, habitat: Habitat, id: ObjectCellId): Composed {
+    const posing = this.startPosing(batch, family, habitat, id);
+    this.posePiece(posing, batch.count);
+    return posing.into;
+  }
+
+  /** What every object of the family in this cell shares: its colour, the cell's normal, the arrays to fill. */
+  private startPosing(batch: FamilyBatch, family: ObjectFamily, habitat: Habitat, id: ObjectCellId): Posing {
     const n = batch.count;
-    const matrices = new Float32Array(n * 16);
-    const colours = new Float32Array(n * 3);
-    const vanish2 = new Float32Array(n);
-    const yOffset = new Float32Array(n);
-    const stand = new Uint8Array(n);
-    const reach = this.reach[family];
-    const draw = this.budget.draw[family];
-    const posedAt = this.field.revision();
     // The family's colour for this cell, and how far a tint swings it.
-    let baseR = 1, baseG = 1, baseB = 1, swing = 0.3;
+    let swing = 0.3;
     switch (family) {
       case 'grass': this.grassColour(0.5, habitat); swing = 0.45; break;
       case 'twig': this.colour.setHSL(0.09, 0.35, 0.24); swing = 0.5; break;
@@ -642,20 +748,40 @@ export class WorldObjects {
       case 'broadleaf': this.colour.setHSL(0.31, 0.5, 0.25); swing = 0.35; break;
       case 'coastal': this.colour.setHSL(0.21, 0.5, 0.40); swing = 0.3; break;
     }
-    baseR = this.colour.r; baseG = this.colour.g; baseB = this.colour.b;
-    // The cell normal is part of the shared plant transform. Families that
-    // grow like grass use its half-slope blend; shrubs and trees use their
-    // foot normal before forcing their visual up to world-up.
-    const cellNormal = this.field.normalAt(cellCentre(id));
+    const revision = this.field.revision();
+    return {
+      batch, family, id, swing, red: this.colour.r, green: this.colour.g, blue: this.colour.b,
+      // The cell normal is part of the shared plant transform. Families that
+      // grow like grass use its half-slope blend; shrubs and trees use their
+      // foot normal before forcing their visual up to world-up.
+      cellNormal: this.field.normalAt(cellCentre(id)),
+      into: {
+        count: n, matrices: new Float32Array(n * 16), colours: new Float32Array(n * 3), vanish2: new Float32Array(n),
+        yOffset: new Float32Array(n), stand: new Uint8Array(n), rank: batch.rank, wx: batch.wx, wz: batch.wz,
+        feet: new Float32Array(n), feetRevision: revision,
+      },
+      done: 0,
+    };
+  }
+
+  /** Pose the next `most` objects. */
+  private posePiece(posing: Posing, most: number): void {
+    const { batch, family, cellNormal, swing } = posing;
+    const { matrices, colours, vanish2, yOffset, stand, feet } = posing.into;
+    const reach = this.reach[family];
+    const draw = this.budget.draw[family];
+    const corner = cellOrigin(posing.id);
     const point = { wx: 0, wz: 0 } as unknown as { wx: number; wz: number };
-    for (let i = 0; i < n; i += 1) {
+    const until = Math.min(batch.count, posing.done + most);
+    for (let i = posing.done; i < until; i += 1) {
       const size = batch.size[i];
       const girth = batch.girth[i];
       // ── the ground under this object, for families not using the cell normal ──
       let groundNormal = cellNormal;
+      point.wx = batch.wx[i];
+      point.wz = batch.wz[i];
+      feet[i] = this.field.heightAt(point as unknown as WorldPoint);
       if (!GROWS_LIKE_GRASS.has(family)) {
-        point.wx = batch.wx[i];
-        point.wz = batch.wz[i];
         groundNormal = this.field.normalAt(point as unknown as WorldPoint, CONTACT_STEP);
       }
       const transform = plantTransformOf({
@@ -683,11 +809,9 @@ export class WorldObjects {
       matrices[o + 9] = transform.z.y * transform.scaleZ;
       matrices[o + 10] = transform.z.z * transform.scaleZ;
       matrices[o + 11] = 0;
-      // THE ONE WORLD → LOCAL CROSSING, through the origin like every renderer.
-      const here = toLocal({ wx: batch.wx[i], wz: batch.wz[i] } as WorldPoint);
-      matrices[o + 12] = here.lx + transform.origin.x;
-      matrices[o + 13] = 0;
-      matrices[o + 14] = here.lz + transform.origin.z;
+      matrices[o + 12] = batch.wx[i] - corner.wx + transform.origin.x;
+      matrices[o + 13] = feet[i] - yOffset[i];
+      matrices[o + 14] = batch.wz[i] - corner.wz + transform.origin.z;
       matrices[o + 15] = 1;
       const shade = 1 - swing / 2 + swing * batch.tint[i];
       if (family === 'flower') {
@@ -698,18 +822,14 @@ export class WorldObjects {
         colours[i * 3 + 1] = head[1] * shade;
         colours[i * 3 + 2] = head[2] * shade;
       } else {
-        colours[i * 3] = baseR * shade;
-        colours[i * 3 + 1] = baseG * shade;
-        colours[i * 3 + 2] = baseB * shade;
+        colours[i * 3] = posing.red * shade;
+        colours[i * 3 + 1] = posing.green * shade;
+        colours[i * 3 + 2] = posing.blue * shade;
       }
       const v = vanishDistance(family, batch.rank[i], draw, reach);
       vanish2[i] = v * v;
     }
-    return {
-      count: n, matrices, colours, vanish2, yOffset, stand,
-      rank: batch.rank, wx: batch.wx, wz: batch.wz,
-      feet: new Float32Array(n), feetRevision: -1, posedAt,
-    };
+    posing.done = until;
   }
 
   /**
@@ -724,6 +844,12 @@ export class WorldObjects {
     this.refreshedRevision = revision;
     this.dirty = false;
     this.sinceRefresh = 0;
+    this.work.refreshes += 1;
+    // The instances are written from the corner of the cell the camera is in,
+    // and the group is stood on that corner. So the matrices stay small, and
+    // the drawing origin moving is one position to write and not a buffer.
+    const anchorCell = cellAt(at);
+    this.anchor = cellOrigin(anchorCell);
     for (const stand of this.stands) stand.count = 0;
     const drawn: Record<ObjectFamily, number> = { ...DRAWN_ZERO };
     const generated: Record<ObjectFamily, number> = { ...DRAWN_ZERO };
@@ -734,6 +860,11 @@ export class WorldObjects {
     this.cameraHabitat = under === undefined ? this.habitatAt(at).kind : under.population.habitat.kind;
 
     const cells = Array.from(this.resident.values());
+    for (const cell of cells) {
+      const ground = this.groundUnder(cell.id);
+      if (ground > cell.ground) this.work.reseated += 1;
+      cell.ground = ground;
+    }
     for (const family of OBJECT_FAMILIES) {
       const reach = this.reach[family];
       const treeNear2 = (reach * TREE_NEAR_OF_REACH) ** 2;
@@ -752,7 +883,7 @@ export class WorldObjects {
         if (cell.population.batches[family].count === 0) continue;
         // Quick reject: the whole cell is past the family's reach.
         if (distanceToCell(at, cell.id) > reach) continue;
-        const composed = this.composedOf(cell, family, revision);
+        const composed = this.composedOf(cell, family, cell.ground, revision);
         const feet = composed.feet;
         const vanish2 = composed.vanish2;
         for (let i = 0; i < composed.count; i += 1) {
@@ -775,11 +906,21 @@ export class WorldObjects {
       if (kept > cap) cutoff = rankCutoff(ranks, kept, cap);
 
       // PASS 2: copy the survivors into their stands.
+      // They come cell by cell, so a cell's own numbers are looked up once a cell.
+      let from = -1;
+      let composed = NOTHING;
+      let dx0 = 0;
+      let dz0 = 0;
       for (let k = 0; k < kept; k += 1) {
         if (ranks[k] >= cutoff) continue;
-        const cell = cells[keptCell[k]];
+        if (keptCell[k] !== from) {
+          from = keptCell[k];
+          const cell = cells[from];
+          composed = cell.composed[family] as Composed;
+          dx0 = (cell.id.cx - anchorCell.cx) * CELL_SPAN;
+          dz0 = (cell.id.cz - anchorCell.cz) * CELL_SPAN;
+        }
         const i = keptIndex[k];
-        const composed = cell.composed[family] as Composed;
         let stand: Stand;
         if (family === 'tree') {
           const dx = composed.wx[i] - at.wx;
@@ -790,10 +931,12 @@ export class WorldObjects {
         }
         if (stand.count >= stand.capacity) continue;
         const into = stand.mesh.instanceMatrix.array as Float32Array;
-        const from = composed.matrices;
+        const matrices = composed.matrices;
         const src = i * 16;
         const dst = stand.count * 16;
-        for (let e = 0; e < 16; e += 1) into[dst + e] = from[src + e];
+        for (let e = 0; e < 16; e += 1) into[dst + e] = matrices[src + e];
+        into[dst + 12] = matrices[src + 12] + dx0;
+        into[dst + 14] = matrices[src + 14] + dz0;
         const tint = (stand.mesh.instanceColor as THREE.InstancedBufferAttribute).array as Float32Array;
         tint[stand.count * 3] = composed.colours[i * 3];
         tint[stand.count * 3 + 1] = composed.colours[i * 3 + 1];
@@ -804,11 +947,20 @@ export class WorldObjects {
     }
     for (const stand of this.stands) {
       stand.mesh.count = stand.count;
+      if (stand.count === 0) continue;
+      // Send the GPU the instances that are drawn, not the whole buffer: at
+      // `high` the buffers hold 6 MB and most of it is empty room.
+      stand.mesh.instanceMatrix.clearUpdateRanges();
+      stand.mesh.instanceMatrix.addUpdateRange(0, stand.count * 16);
       stand.mesh.instanceMatrix.needsUpdate = true;
-      if (stand.mesh.instanceColor) stand.mesh.instanceColor.needsUpdate = true;
+      if (stand.mesh.instanceColor === null) continue;
+      stand.mesh.instanceColor.clearUpdateRanges();
+      stand.mesh.instanceColor.addUpdateRange(0, stand.count * 3);
+      stand.mesh.instanceColor.needsUpdate = true;
     }
     this.drawn = drawn;
     this.generated = generated;
+    this.seat();
   }
 
   /** Grow the survivor scratch to hold `n`. Allocation only when the bubble outgrows what it had. */
@@ -847,7 +999,7 @@ export class WorldObjects {
 
   /** How many cells are waiting, for a test. */
   get pendingCells(): number {
-    return this.queue.length;
+    return this.queue.length + (this.growing === null ? 0 : 1);
   }
 
   /** A resident cell's population, for a test. */
@@ -865,7 +1017,7 @@ export class WorldObjects {
       meanMs: this.frames === 0 ? 0 : this.totalMs / this.frames,
       peakMs: this.peakMs,
       cells: this.resident.size,
-      pending: this.queue.length,
+      pending: this.pendingCells,
       drawn: { ...this.drawn },
       generated: { ...this.generated },
       radius: this.radius,
@@ -888,6 +1040,7 @@ export class WorldObjects {
     for (const m of this.materials) m.dispose();
     this.stands.length = 0;
     this.resident.clear();
+    this.growing = null;
     this.queue.length = 0;
     this.queued.clear();
     this.stale.length = 0;

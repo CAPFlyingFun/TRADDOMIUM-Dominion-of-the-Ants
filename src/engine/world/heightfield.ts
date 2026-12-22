@@ -73,19 +73,16 @@ export class Heightfield {
   private readonly tiles: (DemGrid | null)[] = new Array(HD_TILES_ACROSS * HD_TILES_ACROSS).fill(null);
 
   /**
-   * Bumped whenever the ground itself changes — a tile arriving or being
-   * evicted.
+   * Bumped whenever the ground itself changes: a tile arriving or leaving.
    *
-   * WHY IT EXISTS: a renderer caches what it read. `TerrainView` fills a
-   * ring once and then only refills it when the ring MOVES, which is
-   * correct while the field is immutable and silently wrong the moment a
-   * streamed tile lands: the mesh keeps drawing coarse heights under a
-   * camera that is standing still, and the streaming does nothing at all
-   * until the player happens to travel far enough. One counter, compared
-   * per frame, is what lets a cache know it is stale without this class
-   * knowing anything about who is caching.
+   * A renderer caches what it read, and a cache has to be told when the ground
+   * under it is no longer what it was. One counter answers "has anything
+   * changed?" for the price of a compare.
    */
   private rev = 0;
+
+  /** The revision at which each tile slot last changed. 0 for one that never has. */
+  private readonly changedAt = new Int32Array(HD_TILES_ACROSS * HD_TILES_ACROSS);
 
   /** Throws unless the coarse grid has been through `demRepair`. */
   constructor(coarse: DemGrid) {
@@ -98,6 +95,29 @@ export class Heightfield {
     return this.rev;
   }
 
+  /**
+   * The newest revision that changed any ground a read could touch within
+   * `reach` of a point, in x or in z (a square, edges included). 0 if none has.
+   *
+   * This is what lets an arrival cost only what it lands under: a cache filled
+   * at revision R is still right while `revisionNear(centre, reach) <= R`,
+   * however many tiles have come in elsewhere. No allocation, and exact: it
+   * asks the same tile slots `heightAt` would.
+   */
+  revisionNear(at: WorldPoint, reach: number): number {
+    const c0 = tileIndex(at.wx - reach);
+    const c1 = tileIndex(at.wx + reach);
+    const r0 = tileIndex(at.wz - reach);
+    const r1 = tileIndex(at.wz + reach);
+    let newest = 0;
+    for (let row = r0; row <= r1; row += 1) {
+      for (let slot = row * HD_TILES_ACROSS + c0; slot <= row * HD_TILES_ACROSS + c1; slot += 1) {
+        if (this.changedAt[slot] > newest) newest = this.changedAt[slot];
+      }
+    }
+    return newest;
+  }
+
   /** Make a high-detail tile resident. Throws unless it has been through `demRepair`. */
   addTile(id: HdTileId, grid: DemGrid): void {
     if (grid.side !== HD_TILE_SAMPLES) {
@@ -108,6 +128,7 @@ export class Heightfield {
     if (slot < 0) throw new Error(`heightfield: ${hdTileName(id)} is not a tile of this survey`);
     this.tiles[slot] = grid;
     this.rev += 1;
+    this.changedAt[slot] = this.rev;
   }
 
   hasTile(id: HdTileId): boolean {
@@ -121,6 +142,7 @@ export class Heightfield {
     if (slot < 0 || this.tiles[slot] === null) return false;
     this.tiles[slot] = null;
     this.rev += 1;
+    this.changedAt[slot] = this.rev;
     return true;
   }
 
@@ -166,10 +188,7 @@ export class Heightfield {
 
   /** Which lattice would answer a read here. */
   detailAt(at: WorldPoint): Detail {
-    const span = HD_TILE_SAMPLES - 1;
-    const col = clamp(Math.floor(gridX(at.wx, HD_STEP) / span), 0, HD_TILES_ACROSS - 1);
-    const row = clamp(Math.floor(gridX(at.wz, HD_STEP) / span), 0, HD_TILES_ACROSS - 1);
-    return this.tiles[row * HD_TILES_ACROSS + col] ? 'hd' : 'coarse';
+    return this.tiles[tileIndex(at.wz) * HD_TILES_ACROSS + tileIndex(at.wx)] ? 'hd' : 'coarse';
   }
 
   /**
@@ -219,6 +238,11 @@ function slotOf(col: number, row: number): number {
   if (!Number.isInteger(col) || !Number.isInteger(row)) return -1;
   if (col < 0 || row < 0 || col >= HD_TILES_ACROSS || row >= HD_TILES_ACROSS) return -1;
   return row * HD_TILES_ACROSS + col;
+}
+
+/** The tile column (or row) that answers a read at this world x (or z). */
+function tileIndex(w: number): number {
+  return clamp(Math.floor(gridX(w, HD_STEP) / (HD_TILE_SAMPLES - 1)), 0, HD_TILES_ACROSS - 1);
 }
 
 /**

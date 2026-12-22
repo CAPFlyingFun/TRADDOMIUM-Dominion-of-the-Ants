@@ -12,8 +12,8 @@
  * twice the span of the one inside it, all with the SAME vertex count.
  * The innermost is a full grid; every ring outside it is an annulus with
  * its middle quarter left out, because the finer ring is already drawn
- * there. Eleven levels reach 112 km — twice the island — for about
- * 49,000 vertices, which is roughly what two detailed character models
+ * there. Thirteen levels reach 112 km — twice the island — for about
+ * 58,000 vertices, which is roughly what two detailed character models
  * cost. That is the whole reason to build it this way rather than as
  * tiles: the cost does not grow with the world.
  *
@@ -77,39 +77,35 @@
  * what Joshua saw on his phone: objects underground.
  *
  * The fix is NOT to seat objects on the triangles. `heightAt` is the one
- * truth for everything that touches the ground — later the ant too — and
- * a second surface for props to rest on would be the second copy of the
- * rules this file exists to avoid. The fix is to draw `heightAt` more
- * faithfully where it can be seen. The triangle-against-bilinear residual
- * falls with the SQUARE of the subdivision, so three extra levels below
- * the survey's step — quads of 6.84 m, 3.42 m and 1.71 m — divide the
- * canyon wall's p90 by 64, to about 1.1 cm. No height is invented: every
- * vertex of every ring is still `heightAt` of its own position, and a
- * sub-survey vertex lands on the same bilinear surface an ant's foot
- * does. `SUB_HD_LEVELS` is that count; the ring count grows by it so the
- * outermost ring's reach does not move, and the levels from
- * `SUB_HD_LEVELS` outward still put every vertex on the survey's own
- * lattice, which the tile-staleness argument below depends on.
- * `tests/terrainView.test.ts` measures the convergence on the real
- * survey rather than trusting this paragraph.
+ * truth for everything that touches the ground, and a second surface for
+ * props to rest on would be a second copy of the rules. The fix is to draw
+ * `heightAt` more faithfully where it can be seen. The gap falls with the
+ * SQUARE of the subdivision, so each level below the survey's step quarters it.
  *
- * What it costs, measured in node with the tiles resident, walking the
- * canyon point: three more draw calls, 13,443 more vertices (35,848 to
- * 49,291), and a finest ring that moves every 3.4 m instead of every
- * 27 — 0.585 ring refills a metre walked along an axis where it was
- * 0.070 (0.79 on a diagonal), each refill the same 4,225 reads and the
- * same 3.3 ms it always was. Per metre that is 1.9 ms where it was 0.25;
- * at 30 m/s it is 17.5 refills a second, one every three or four frames.
+ * FIVE LEVELS, because the eye here is an ant's and she is half a centimetre
+ * long. The innermost quad is 43 cm. Measured against `heightAt` on the
+ * steepest ground near the start (32 degrees) and on Waimea's canyon wall:
+ *
+ *   distance     3 levels (171 cm quads)    5 levels
+ *   1-2 m        worst 0.89 cm              worst 0.06 cm
+ *   2-10 m       worst 3.98 cm              worst 0.25 cm
+ *   10-25 m      worst 4.07 cm              worst 0.99 cm, p99 0.75 cm
+ *
+ * On the beach where the game starts the gap is nothing at all: the survey is
+ * a plane there. A centimetre at thirteen metres is a third of a pixel.
+ * `tests/engine/terrainSheet.test.ts` holds these numbers on the real survey.
+ *
+ * No height is invented: every vertex of every ring is still `heightAt` of its
+ * own position. `SUB_HD_LEVELS` is the count; the ring count grows by it so the
+ * outermost ring's reach does not move. The price is 4,481 vertices and a draw
+ * call a level, and a finest ring that moves every 85 cm.
  *
  * THE REFILL IS RATIONED: at most `REFILLS_PER_UPDATE` rings an update,
- * finest first, the rest left for the next call. A refill that is 3.3 ms
- * in node is likely 8 ms or more on Joshua's phone, and two things stack
- * them: a tile landing, which stales the five rings below the coarse step
- * in one go (measured: 9.4 ms in one update unrationed, 4.5 ms rationed
- * with the rest drained over the next two), and any frame that moves
- * further than a finest quad and so crosses more than one snap line per
- * axis. Five refills in one frame is a hitch you feel. The first fill is
- * exempt — it happens behind the loading screen, and a world with rings
+ * finest first, the rest left for the next call. Two things stack them: a
+ * tile landing under the camera, which can stale all seven rings below the
+ * coarse step in one go, and any frame that moves further than a finest quad
+ * and so crosses more than one snap line per axis. Seven refills in one frame
+ * is a hitch you feel. The first fill is exempt — it happens behind the loading screen, and a world with rings
  * missing is worse than a slow first frame.
  *
  * A DEFERRED RING IS NOT MOVED. Its heights are offsets from its centre,
@@ -130,33 +126,26 @@
  * was last current. Finest first makes the inner ring of every pair the
  * fresher one, so the lag that matters is the outer ring's, and every
  * outer ring has the larger quad and the larger tolerance; the tightest
- * seam is ring 1 over ring 0, at 1.71 m of travel. And along an axis the
+ * seam is ring 1 over ring 0, at 43 cm of travel. And along an axis the
  * rings' snap lines form a RULER: a ring snaps at odd multiples of its
  * own quad, so in finest quads ring 0's lines are the odd numbers, ring
- * 1's twice an odd, ring 2's four times an odd — one line every 1.71 m
- * and each line one ring's, never two (measured: 2,000 ten-unit steps
- * along x never snapped two rings at once). A frame that moves less than
- * 1.71 m therefore crosses at most one line per axis and stales at most
- * two rings, which is the budget: at 30 m/s, 0.5 m a frame, movement
- * alone never leaves a ring stale. A burst does — a tile landing stales
- * five — and drains in three updates, 1.5 m of travel at that speed,
- * inside the tightest tolerance. The one thing a drain can show is the
- * seam: a ring drawing the old revision beside one drawing the new is
- * two versions of the ground for a frame or two, the hairline the
- * revision counter exists to prevent, now bounded to those frames rather
- * than to the distance to the next snap.
+ * 1's twice an odd, ring 2's four times an odd — one line every 43 cm
+ * and each line one ring's, never two. A frame that moves less than that
+ * therefore crosses at most one line per axis and stales at most two rings,
+ * which is the budget: up to 25 m/s movement alone never leaves a ring
+ * stale, and the fastest ant flies at 3. A burst does — a tile landing right
+ * here stales seven — and drains in four updates, 20 cm of travel at that
+ * speed, inside the tightest tolerance. The one thing a drain can show is the
+ * seam: a ring drawing the old ground beside one drawing the new, for a
+ * frame or two.
  *
- * AND IT HAS TO BE TOLD WHEN THE GROUND CHANGES. An earlier version of
- * this comment claimed a streamed tile "sharpens the ground under the
- * camera with no change here", which was false: a ring is refilled only
- * when it MOVES, so a tile landing under a camera that is standing still
- * reached nobody, and once the camera did move the rings caught up at
- * different rates — at the time ring 0 every 27 m, ring 4 every 437 m — leaving
- * adjacent rings drawing two different versions of the ground and pulling
- * the stitched seam apart. `Heightfield.revision()` closes it: one
- * counter, bumped when a tile arrives or leaves, compared per frame, and
- * a change marks every ring stale at once — the ration then drains them
- * over three updates rather than at the next snap.
+ * AND IT HAS TO BE TOLD WHEN THE GROUND CHANGES, OR IT DRAWS THE OLD ONE. A
+ * ring is refilled when it moves and when a tile has come or gone UNDER IT:
+ * `Heightfield.revisionNear` answers that for the ring's own square. Rings
+ * whose quad is the coarse lattice's step or more read only coarse sample
+ * points, where both lattices hold the same number, so no tile ever stales
+ * them. The squares stream out to 4.4 km and the widest ring that cares is
+ * 1.75 km across, so once the world is up an arrival costs the clipmap nothing.
  *
  * THE REFILL IS THE FRAME BUDGET, so it is written like it. Measured at
  * 14 ms and ~89,000 short-lived objects a ring before this was addressed,
@@ -166,7 +155,7 @@
  * neighbouring vertices this loop has ALREADY computed are the same
  * samples), a `THREE.Color` allocated three deep per vertex, and a
  * two-character string built per read inside the heightfield's tile
- * lookup. All three are gone; what is left is one small point per vertex.
+ * lookup. All three are gone, and a refill allocates nothing.
  *
  * THE COLOUR IS HEIGHT, and it is honest about being a stand-in: there
  * are no textures baked yet (the ladder they will be baked to is in
@@ -207,8 +196,8 @@
  */
 import * as THREE from 'three';
 import { COARSE_STEP, HD_STEP } from '../world/dem';
-import { SEA_LEVEL, normalOfGradient, slopeOfUp, type Heightfield } from '../world/heightfield';
-import { samePoint, snapTo, translate, type WorldPoint } from '../world/coords';
+import { SEA_LEVEL, slopeOfUp, type Heightfield } from '../world/heightfield';
+import { samePoint, snapTo, world, type WorldPoint } from '../world/coords';
 import { toLocal } from '../world/origin';
 import type { WetnessSignals } from './wetness';
 import type { SoilTile } from '../world/SparseSoil';
@@ -222,11 +211,9 @@ const HD_LEVELS = 8;
 
 /**
  * Rings BELOW the survey's step — see THE FINEST RINGS ARE FINER THAN THE
- * SURVEY in the header. Three halvings of 13.67 m: 6.84 m, 3.42 m, 1.71 m.
- * Zero would be the pre-subdivision clipmap; the convergence test fails
- * at zero, which is the point of it.
+ * SURVEY in the header. Five halvings of 13.67 m, down to 43 cm.
  */
-export const SUB_HD_LEVELS = 3;
+export const SUB_HD_LEVELS = 5;
 
 /** Rings, finest first. The sub-survey rings are added INSIDE the eight, so the outermost ring's reach is unchanged. */
 export const RING_LEVELS = HD_LEVELS + SUB_HD_LEVELS;
@@ -276,6 +263,8 @@ const ROCK = 0x8a6a52;
 /** Below this slope nothing is bare; above the second, everything is. Degrees. */
 const ROCK_FROM = 32;
 const ROCK_FULL = 58;
+/** Ground whose normal points up at least this much is too gentle to be rock, so its slope is never worked out. */
+const ROCK_UP = Math.cos(((ROCK_FROM - 1) * Math.PI) / 180);
 
 /**
  * How wet soaking rain can make the ground, 0..1, against the swash's
@@ -414,7 +403,7 @@ interface Ring {
   readonly geometry: THREE.BufferGeometry;
   /** Where its centre is now, in world units, snapped to twice its quad. Null until the first fill. */
   centre: WorldPoint | null;
-  /** The heightfield revision this ring's heights were read at. -1 until the first fill. */
+  /** The heightfield revision this ring is known to be right for. -1 until the first fill. */
   filledAt: number;
   /** Where the hole is cut, in this ring's own quads, relative to the middle. Each is -1, 0 or 1. */
   holeX: number;
@@ -523,11 +512,6 @@ export class TerrainView {
    * and what it left.
    */
   update(at: WorldPoint): void {
-    // The ground's own version. A tile arriving or leaving changes it,
-    // and every ring is then stale wherever it looks — including the ones
-    // that have not moved. Marking all of them on that frame is the same
-    // test the first frame already does; the ration decides how many are
-    // refilled per call.
     const revision = this.field.revision();
     const budget = this.filledOnce ? this.refillsPerUpdate : Infinity;
     let rebuilt = 0;
@@ -540,16 +524,11 @@ export class TerrainView {
       // grid's parity every step and make the surface crawl.
       const wanted = snapTo(at, ring.quad * 2);
       const moved = ring.centre === null || !samePoint(ring.centre, wanted);
-      // A ring whose quad is the coarse lattice's own step (or a multiple
-      // of it) samples ONLY at coarse sample points — and decimating the
-      // high-detail grid by four reproduces the coarse one exactly there,
-      // which `tests/worldDem.test.ts` pins. So a tile arriving cannot
-      // change one pixel of what those rings draw, and refilling every
-      // ring on every tile would be six rings of wasted work per download.
-      // The sub-survey rings are the finest of the ones that DO refill:
-      // their vertices sit between the samples, on the bilinear surface a
-      // tile changes everywhere.
-      const stale = ring.filledAt !== revision && ring.quad < COARSE_STEP;
+      // Has a tile come or gone under any height this ring reads? Its reads
+      // reach one quad past its edge, for the edge's normals. A ring at the
+      // coarse step or above reads only points both lattices agree on.
+      const stale = !moved && ring.filledAt !== revision && ring.quad < COARSE_STEP
+        && this.field.revisionNear(ring.centre as WorldPoint, (this.quads / 2 + 1) * ring.quad) > ring.filledAt;
       if (moved || stale) {
         if (rebuilt < budget) {
           ring.centre = wanted;
@@ -559,8 +538,7 @@ export class TerrainView {
           deferred += 1;
         }
       } else if (ring.filledAt !== revision) {
-        // Up to date by the argument above; say so, or it would be
-        // re-examined against every future revision for ever.
+        // Still right. Say so, or it would be asked again every frame.
         ring.filledAt = revision;
       }
     }
@@ -693,9 +671,14 @@ export class TerrainView {
     const quads = ring.geometry.userData.quads as number;
     const side = quads + 1;
 
+    const xyz = position.array as Float32Array;
+    const rgb = colour.array as Float32Array;
+    const up = normal.array as Float32Array;
+    const { wx, wz } = centre;
+
     // 1. The surface, straight from the heightfield. ONE read a vertex.
     for (let i = 0; i < skirtFrom; i += 1) {
-      position.setY(i, this.field.heightAt(translate(centre, position.getX(i), position.getZ(i))));
+      xyz[i * 3 + 1] = this.field.heightAt(point(wx + xyz[i * 3], wz + xyz[i * 3 + 2]));
     }
 
     // 2. The seam. Every other vertex along the outer boundary is pinned
@@ -706,7 +689,7 @@ export class TerrainView {
       const runs = ring.geometry.userData.edgeRuns as number[][];
       for (const edgeRun of runs) {
         for (let i = 1; i < edgeRun.length - 1; i += 2) {
-          position.setY(edgeRun[i], (position.getY(edgeRun[i - 1]) + position.getY(edgeRun[i + 1])) / 2);
+          xyz[edgeRun[i] * 3 + 1] = (xyz[edgeRun[i - 1] * 3 + 1] + xyz[edgeRun[i + 1] * 3 + 1]) / 2;
         }
       }
     }
@@ -717,39 +700,48 @@ export class TerrainView {
     // neighbours — the same samples this loop just read, so it costs
     // nothing instead of four more heightfield reads a vertex, and it
     // describes the surface actually being drawn rather than a second
-    // opinion about it. Only the ring's outer boundary, which has no
-    // neighbour on one side, falls back to asking the field.
-    const twoQuads = 2 * ring.quad;
+    // opinion about it. The outer boundary has no neighbour on one side and
+    // asks the field, at the same spacing, so an edge is lit like the rest.
+    const { quad } = ring;
+    const twoQuads = 2 * quad;
     for (let row = 0; row < side; row += 1) {
       for (let col = 0; col < side; col += 1) {
-        const i = row * side + col;
-        const height = position.getY(i);
-        let n;
+        const at = (row * side + col) * 3;
+        const height = xyz[at + 1];
+        let gx: number;
+        let gz: number;
         if (col > 0 && col < quads && row > 0 && row < quads) {
-          const west = position.getY(i - 1);
-          const east = position.getY(i + 1);
-          const north = position.getY(i - side);
-          const south = position.getY(i + side);
-          n = normalOfGradient((west - east) / twoQuads, (north - south) / twoQuads);
+          gx = (xyz[at - 2] - xyz[at + 4]) / twoQuads;
+          gz = (xyz[at - side * 3 + 1] - xyz[at + side * 3 + 1]) / twoQuads;
         } else {
-          n = this.field.normalAt(translate(centre, position.getX(i), position.getZ(i)));
+          const x = wx + xyz[at];
+          const z = wz + xyz[at + 2];
+          gx = (this.field.heightAt(point(x - quad, z)) - this.field.heightAt(point(x + quad, z))) / twoQuads;
+          gz = (this.field.heightAt(point(x, z - quad)) - this.field.heightAt(point(x, z + quad))) / twoQuads;
         }
-        normal.setXYZ(i, n.nx, n.ny, n.nz);
-        const c = colourAt(height, slopeOfUp(n.ny), SCRATCH_COLOUR);
-        colour.setXYZ(i, c.r, c.g, c.b);
+        const ny = 1 / Math.sqrt(gx * gx + 1 + gz * gz);
+        up[at] = gx * ny;
+        up[at + 1] = ny;
+        up[at + 2] = gz * ny;
+        const c = colourAt(height, ny < ROCK_UP ? slopeOfUp(ny) : 0, SCRATCH_COLOUR);
+        rgb[at] = c.r;
+        rgb[at + 1] = c.g;
+        rgb[at + 2] = c.b;
       }
     }
 
     // 4. The skirts, hung from whatever height their edge vertex ended up
     // at, wearing its colour so they never catch the light as a band.
-    const drop = ring.quad * SKIRT_QUADS;
+    const drop = quad * SKIRT_QUADS;
     const edge = ring.geometry.userData.edge as number[];
     for (let i = 0; i < edge.length; i += 1) {
-      const from = edge[i];
-      const to = skirtFrom + i;
-      position.setY(to, position.getY(from) - drop);
-      normal.setXYZ(to, normal.getX(from), normal.getY(from), normal.getZ(from));
-      colour.setXYZ(to, colour.getX(from), colour.getY(from), colour.getZ(from));
+      const from = edge[i] * 3;
+      const to = (skirtFrom + i) * 3;
+      xyz[to + 1] = xyz[from + 1] - drop;
+      for (let k = 0; k < 3; k += 1) {
+        up[to + k] = up[from + k];
+        rgb[to + k] = rgb[from + k];
+      }
     }
 
     position.needsUpdate = true;
@@ -762,6 +754,14 @@ export class TerrainView {
 
 /** One colour, reused for every vertex of every ring. See the header on what allocating one cost. */
 const SCRATCH_COLOUR = new THREE.Color();
+
+/** One point, reused the same way: a refill asks for 4,225 heights. Never kept past the call it is made for. */
+const SCRATCH_POINT = world(0, 0) as { wx: number; wz: number } & WorldPoint;
+function point(wx: number, wz: number): WorldPoint {
+  SCRATCH_POINT.wx = wx;
+  SCRATCH_POINT.wz = wz;
+  return SCRATCH_POINT;
+}
 
 /**
  * The stand-in surface colour: the height ramp, then as much bare rock as
@@ -883,18 +883,34 @@ function ringGeometry(quads: number, quad: number, hollow: boolean): THREE.Buffe
 }
 
 /**
- * Rewrite a ring's SURFACE indices with its hole shifted by `offsetX` and
- * `offsetZ` of its own quads, then append the skirt unchanged.
+ * Give a ring the triangles with its hole shifted by `offsetX` and `offsetZ`
+ * of its own quads, skirt included.
  *
  * The hole is exactly the span of the next ring in — a quarter of this
  * ring's width on each side, so half of it — and it is cut where that
  * ring actually IS rather than in the middle of this one. A solid ring
  * (level 0) cuts no hole and this simply lays down every quad.
+ *
+ * Rings all have the same lattice, so the list for one hole position is the
+ * same list whichever ring wears it. Each is built once and shared: a ring
+ * moving picks another list and sends the GPU nothing.
  */
 export function cutHole(geometry: THREE.BufferGeometry, offsetX: number, offsetZ: number): void {
   const quads = geometry.userData.quads as number;
   const hollow = geometry.userData.hollow as boolean;
-  const skirt = geometry.userData.skirt as number[];
+  const key = hollow ? `${quads}:${offsetX}:${offsetZ}` : `${quads}`;
+  let index = INDICES.get(key);
+  if (index === undefined) {
+    index = indicesOf(quads, hollow, offsetX, offsetZ, geometry.userData.skirt as number[]);
+    // A teleport can ask for any offset. Keep the nine that walking uses.
+    if (Math.abs(offsetX) <= 1 && Math.abs(offsetZ) <= 1) INDICES.set(key, index);
+  }
+  geometry.setIndex(index);
+}
+
+const INDICES = new Map<string, THREE.BufferAttribute>();
+
+function indicesOf(quads: number, hollow: boolean, offsetX: number, offsetZ: number, skirt: readonly number[]): THREE.BufferAttribute {
   const side = quads + 1;
   const lowX = quads / 4 + offsetX;
   const lowZ = quads / 4 + offsetZ;
@@ -912,5 +928,6 @@ export function cutHole(geometry: THREE.BufferGeometry, offsetX: number, offsetZ
       indices.push(a, c, b, b, c, d);
     }
   }
-  geometry.setIndex([...indices, ...skirt]);
+  const all = [...indices, ...skirt];
+  return side * side + 4 * quads > 65_535 ? new THREE.Uint32BufferAttribute(all, 1) : new THREE.Uint16BufferAttribute(all, 1);
 }
