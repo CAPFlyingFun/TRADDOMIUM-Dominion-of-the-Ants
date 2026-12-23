@@ -145,12 +145,14 @@ export const TEXTURE_LEVELS = Object.freeze({
 
 /**
  * HOW MANY DOTS ARE DRAWN, by how far a place is from her, cm. Joshua's numbers. `dots` are to a point of the screen,
- * along a side, and never more than the screen has. The sky is its own.
+ * along a side, and never more than the screen has. One goes over into the next bit by bit, from `fade` before the place
+ * to `fade` past it: 7 to 13 cm and 17 to 23. The sky is its own.
  */
 export const SHARPNESS_LEVELS = Object.freeze({
-  close: Object.freeze({ to: 8, dots: 3 }),
-  middle: Object.freeze({ to: 15, dots: 2 }),
+  close: Object.freeze({ to: 10, dots: 3 }),
+  middle: Object.freeze({ to: 20, dots: 2 }),
   beyond: Object.freeze({ dots: 1 }),
+  fade: 3,
   sky: Object.freeze({ phone: 2, computer: 3 }),
 });
 

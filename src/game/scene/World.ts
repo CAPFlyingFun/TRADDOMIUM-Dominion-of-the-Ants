@@ -288,6 +288,7 @@ export class World {
       dots: this.dots.layers, sky: this.island.dome,
       toHer: this.camera.firstPerson ? 0 : this.me.group.position.distanceTo(this.passes.near.position),
       without: (reach) => this.notWithin(reach),
+      sea: [this.island.ocean.sheets.far, this.island.ocean.sheets.near],
     });
     if (this.blur.showing) {
       const { body } = this;

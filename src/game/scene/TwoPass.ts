@@ -11,8 +11,9 @@
  * SHARPER CLOSE TO HER (`sharpness.ts`). A picture has one sharpness, so for more
  * than one it is made of layers, each in its own size, laid over one another from
  * the back: the sky and all that is far off; what is a step away; and what is close,
- * straight onto the screen with every dot it has. They are cut across the line of
- * sight, a set distance beyond her.
+ * straight onto the screen with every dot it has. They meet across the line of sight,
+ * a set distance beyond her. Round each such place both are drawn, and the one behind
+ * is mixed into the one in front, more of it the farther off, so no edge shows.
  */
 import * as THREE from 'three';
 import { SHARPNESS_LEVELS } from '../settings';
@@ -33,11 +34,15 @@ export const NEAREST = 0.04;
 const FAR_LAYER = 2;
 /** The sky alone. */
 const SKY_LAYER = 3;
+/** The sea alone. */
+const SEA_LAYER = 4;
 
 /** Mark a thing, and everything under it, as visible past 60 m. Lights always are, or the two pictures would be lit differently. */
 export function reachesFar(root: THREE.Object3D, reaches: (o: THREE.Object3D) => boolean = () => true): void {
   root.traverse((o) => {
-    if ((o as THREE.Light).isLight || reaches(o)) o.layers.enable(FAR_LAYER);
+    const light = (o as THREE.Light).isLight;
+    if (light || reaches(o)) o.layers.enable(FAR_LAYER);
+    if (light) o.layers.enable(SEA_LAYER);
   });
 }
 
@@ -57,6 +62,8 @@ export interface InLayers {
   readonly sky: THREE.Object3D;
   /** What has nothing nearer than `reach` cm to the eye, and can be left out of the close layers. */
   readonly without: (reach: number) => readonly THREE.Object3D[];
+  /** The sea's sheets: they are see-through, and must not be blended twice where two layers overlap. */
+  readonly sea: readonly THREE.Mesh[];
 }
 
 export class TwoPass {
@@ -114,12 +121,13 @@ export class TwoPass {
     this.gl.render(scene, this.near);
   }
 
-  private renderLayers(scene: THREE.Scene, background: THREE.Color, { dots, toHer, sky, without }: InLayers): void {
+  private renderLayers(scene: THREE.Scene, background: THREE.Color, { dots, toHer, sky, without, sea }: InLayers): void {
     const { gl, near, far, paste } = this;
     const screen = gl.getPixelRatio();
     // Where the screen has no more dots than the middle layer, that one and the close one are the same.
     const inMiddle = dots.middle < screen;
-    const farCut = toHer + SHARPNESS_LEVELS.middle.to, nearCut = inMiddle ? toHer + SHARPNESS_LEVELS.close.to : farCut;
+    const around = (cm: number): Band => ({ from: toHer + cm - SHARPNESS_LEVELS.fade, to: toHer + cm + SHARPNESS_LEVELS.fade });
+    const farBand = around(SHARPNESS_LEVELS.middle.to), nearBand = inMiddle ? around(SHARPNESS_LEVELS.close.to) : farBand;
     const beyond = this.sheet('beyond', dots.beyond);
     const middle = inMiddle ? this.sheet('middle', dots.middle) : null;
 
@@ -136,12 +144,14 @@ export class TwoPass {
     gl.clearDepth();
     gl.shadowMap.needsUpdate = true;
     close(beyond);
-    this.slice(farCut * OVERLAP, SPLIT);
+    this.slice(farBand.from * OVERLAP, SPLIT);
     gl.render(scene, near);
     sky.visible = skyShown;
 
-    const absent = without(farCut).filter((o) => o.visible);
+    const absent = without(farBand.to).filter((o) => o.visible);
     for (const o of absent) o.visible = false;
+    const wet = sea.filter((o) => o.visible && o.layers.isEnabled(0));
+    for (const o of wet) o.layers.enable(SEA_LAYER);
     const drawSky = (): void => {
       sky.layers.enable(SKY_LAYER);
       far.layers.set(SKY_LAYER);
@@ -156,9 +166,7 @@ export class TwoPass {
       if (skyInMiddle) drawSky();
       paste.lay(gl, beyond.texture);
       gl.clearDepth();
-      close(middle);
-      this.slice(nearCut * OVERLAP, farCut);
-      gl.render(scene, near);
+      this.slab(scene, nearBand.from * OVERLAP, farBand, beyond.texture, wet, () => close(middle));
     }
 
     gl.setRenderTarget(null);
@@ -167,12 +175,53 @@ export class TwoPass {
     if (!skyInMiddle) drawSky();
     paste.lay(gl, (middle ?? beyond).texture);
     gl.clearDepth();
-    this.slice(NEAREST, nearCut);
-    gl.render(scene, near);
+    this.slab(scene, NEAREST, nearBand, (middle ?? beyond).texture, wet, () => undefined);
 
     for (const o of absent) o.visible = true;
     scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate;
     this.slice(NEAREST, SPLIT);
+  }
+
+  /**
+   * What stands from `from` to the end of `band`, over a picture of all that is farther than the band's beginning, and that
+   * picture mixed into it across the band. `last` is called before the last thing is drawn.
+   */
+  private slab(scene: THREE.Scene, from: number, band: Band, behind: THREE.Texture, wet: readonly THREE.Mesh[], last: () => void): void {
+    const { gl, near, paste } = this;
+    this.slice(from, band.to);
+    if (wet.length === 0) {
+      gl.render(scene, near);
+      last();
+      paste.mix(gl, behind, band, near);
+      return;
+    }
+    // The sea's part inside the band is in the picture behind as well. It is drawn over the ground that is in this slab,
+    // and where there is none the picture behind is put back.
+    for (const o of wet) o.visible = false;
+    gl.render(scene, near);
+    for (const o of wet) o.visible = true;
+    const writes = wet.map((o) => (o.material as THREE.Material).depthWrite);
+    for (const o of wet) (o.material as THREE.Material).depthWrite = false;
+    this.seaAlone(scene, from, band.to, band);
+    wet.forEach((o, i) => { (o.material as THREE.Material).depthWrite = writes[i]; });
+    paste.lay(gl, behind, true);
+    paste.mix(gl, behind, band, near);
+    last();
+    this.seaAlone(scene, from, band.to, { from, to: band.from });
+  }
+
+  /** The sea and nothing else, no nearer and no farther than `part`, in the depths of a slab from `from` to `to`. */
+  private seaAlone(scene: THREE.Scene, from: number, to: number, part: Band): void {
+    const { gl, near } = this;
+    const depth = (cm: number): number => (to * (cm - from)) / (cm * (to - from));
+    const context = gl.getContext();
+    context.depthRange(depth(part.from), depth(part.to));
+    this.slice(part.from, part.to);
+    near.layers.set(SEA_LAYER);
+    gl.render(scene, near);
+    near.layers.set(0);
+    this.slice(from, to);
+    context.depthRange(0, 1);
   }
 
   /** What part of the way to 60 m the near camera sees. */
@@ -228,32 +277,97 @@ function close(sheet: THREE.WebGLRenderTarget): void {
   sheet.samples = SAMPLES;
 }
 
-/** Lays one finished picture over the whole of another. */
+/** cm from the eye: where one layer goes over into the next. */
+interface Band {
+  readonly from: number;
+  readonly to: number;
+}
+
+/** In how many steps one layer goes over into the next: two centimetres each. The two are so alike that more would only cost. */
+const STEPS = 3;
+
+/** Lays one finished picture over the whole of another, or mixes it in by distance. */
 class Paste {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private readonly material = new THREE.ShaderMaterial({
-    vertexShader: 'varying vec2 vAt;\nvoid main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'uniform sampler2D uPicture;\nvarying vec2 vAt;\nvoid main() { gl_FragColor = texture2D(uPicture, vAt); }',
-    uniforms: { uPicture: { value: null } },
-    depthTest: false, depthWrite: false, toneMapped: false,
-    // Its colours are already as faint as it is see-through.
-    transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  // Its colours are already as faint as it is see-through.
+  private readonly over = {
+    depthWrite: false, toneMapped: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  } as const;
+  private readonly whole = new THREE.ShaderMaterial({
+    ...this.over,
+    // As far off as can be: with the depth looked at, it lands only where nothing stands. There it lies on itself, and what
+    // of it is see-through (water against the sky) must not be laid twice: `uLeast` leaves that out.
+    vertexShader: 'varying vec2 vAt;\nvoid main() { vAt = uv; gl_Position = vec4(position.xy, 0.999999, 1.0); }',
+    fragmentShader: 'uniform sampler2D uPicture;\nuniform float uLeast;\nvarying vec2 vAt;\nvoid main() { vec4 seen = texture2D(uPicture, vAt); gl_FragColor = seen * step(uLeast, seen.a); }',
+    uniforms: { uPicture: { value: null }, uLeast: { value: 0 } },
   });
-  private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
+  /**
+   * Panes of the picture standing in the scene, one behind the other across the band. Each covers only what is farther than
+   * itself, a little more of it, so the depth test alone does the mixing and no shader has to know of it. Where the picture
+   * isn't whole, at an edge against the sky, it is left be, or the edge would grow with every pane.
+   */
+  private readonly panes = new THREE.ShaderMaterial({
+    ...this.over,
+    vertexShader: `attribute float aPane;
+uniform vec4 uBand;
+varying vec2 vAt;
+varying float vShare;
+void main() {
+  vAt = uv;
+  vShare = 1.0 / (${(STEPS + 1).toFixed(1)} - aPane);
+  float far = mix(uBand.x, uBand.y, (aPane + 0.5) / ${STEPS.toFixed(1)});
+  gl_Position = vec4(position.xy, uBand.w / far - uBand.z, 1.0);
+}`,
+    fragmentShader: `uniform sampler2D uPicture;
+varying vec2 vAt;
+varying float vShare;
+void main() {
+  vec4 seen = texture2D(uPicture, vAt);
+  gl_FragColor = seen * (vShare * step(0.99, seen.a));
+}`,
+    uniforms: { uPicture: { value: null }, uBand: { value: new THREE.Vector4() } },
+  });
+  private readonly quad: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly sheet = new THREE.PlaneGeometry(2, 2);
+  private readonly stack = new THREE.InstancedBufferGeometry();
 
   constructor() {
+    const { index, attributes: { position, uv } } = this.sheet;
+    this.stack.setIndex(index);
+    this.stack.setAttribute('position', position);
+    this.stack.setAttribute('uv', uv);
+    this.stack.setAttribute('aPane', new THREE.InstancedBufferAttribute(Float32Array.from({ length: STEPS }, (_, i) => i), 1));
+    this.stack.instanceCount = STEPS;
+    this.quad = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(this.sheet, this.whole);
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
   }
 
-  lay(gl: THREE.WebGLRenderer, picture: THREE.Texture): void {
-    this.material.uniforms.uPicture.value = picture;
+  /** Over everything, or only where nothing stands. */
+  lay(gl: THREE.WebGLRenderer, picture: THREE.Texture, onlyWhereEmpty = false): void {
+    this.whole.depthTest = onlyWhereEmpty;
+    this.whole.uniforms.uLeast.value = onlyWhereEmpty ? 0.99 : 0;
+    this.whole.uniforms.uPicture.value = picture;
+    this.quad.geometry = this.sheet;
+    this.quad.material = this.whole;
+    gl.render(this.scene, this.camera);
+  }
+
+  /** None of it where the band begins and all of it where it ends, by the depths that `camera` has drawn. */
+  mix(gl: THREE.WebGLRenderer, picture: THREE.Texture, { from, to }: Band, camera: THREE.PerspectiveCamera): void {
+    const e = camera.projectionMatrix.elements;
+    (this.panes.uniforms.uBand.value as THREE.Vector4).set(from, to, e[10], e[14]);
+    this.panes.uniforms.uPicture.value = picture;
+    this.quad.geometry = this.stack;
+    this.quad.material = this.panes;
     gl.render(this.scene, this.camera);
   }
 
   dispose(): void {
-    this.material.dispose();
-    this.quad.geometry.dispose();
+    this.whole.dispose();
+    this.panes.dispose();
+    this.sheet.dispose();
+    this.stack.dispose();
   }
 }

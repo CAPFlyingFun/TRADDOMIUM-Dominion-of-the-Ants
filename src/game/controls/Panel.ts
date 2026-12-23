@@ -315,7 +315,7 @@ export class Panel {
     const { close, middle, beyond } = SHARPNESS_LEVELS;
     const dots = document.createElement('p');
     dots.className = 'panel-say';
-    dots.textContent = `By distance: ${close.dots}x to ${close.to} cm from you, ${middle.dots}x to ${middle.to} cm, then ${beyond.dots}x. More is sharper and slower.`;
+    dots.textContent = `By distance: ${close.dots}x to ${close.to} cm from you, ${middle.dots}x to ${middle.to} cm, then ${beyond.dots}x, fading from one to the next. More is sharper and slower.`;
     into.append(sharp.element, dots);
     head('Textures');
     const { pictures } = this.options;

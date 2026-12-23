@@ -7,14 +7,18 @@ import { MY_DEFAULTS, readMine } from '../../src/game/mine';
 import { anyWithin, CloseUp } from '../../src/game/scene/CloseUp';
 import { FrameCount } from '../../src/game/scene/frameCount';
 import { dotsFor, sharpnessWords } from '../../src/game/scene/sharpness';
+import { SHARPNESS_LEVELS } from '../../src/game/settings';
 
 describe('how many dots are drawn', () => {
-  it('by distance is Joshua’s: 3x to 8 cm, 2x to 15 cm, 1x beyond, and a sky of 2x on a phone', () => {
+  it('by distance is Joshua’s: 3x to 10 cm, 2x to 20 cm, 1x beyond, and a sky of 2x on a phone', () => {
     const phone = dotsFor('distance', 3, true);
     expect(phone).toEqual({ screen: 3, layers: { middle: 2, beyond: 1, sky: 2 } });
-    expect(sharpnessWords('distance', phone)).toBe('3x to 8 cm, 2x to 15 cm, then 1x; sky 2x');
+    expect(sharpnessWords('distance', phone)).toBe('3x to 10 cm, 2x to 20 cm, then 1x; sky 2x');
     expect(dotsFor('distance', 3, false).layers?.sky).toBe(3);
     expect(MY_DEFAULTS.sharpness).toBe('distance');
+    // His fades: 7 to 13 cm and 17 to 23.
+    const { close, middle, fade } = SHARPNESS_LEVELS;
+    expect([close.to - fade, close.to + fade, middle.to - fade, middle.to + fade]).toEqual([7, 13, 17, 23]);
   });
 
   it('is never more than the screen has', () => {
