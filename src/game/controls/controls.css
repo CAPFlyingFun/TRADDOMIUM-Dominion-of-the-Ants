@@ -62,10 +62,10 @@
 
 /* ---- The buttons ------------------------------------------------------- */
 
-/* Fly and Up share a place, so tap and keep holding climbs. Hop has the corner. */
+/* Fly and Up share a place, so tap and keep holding climbs. Fly stands above Hop: on her feet the thumb has everything to the left of them for looking round. */
 .pad {
   position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(14px + var(--safe-b));
-  display: grid; grid-template: 'rise land' 72px 'sink jump' 72px / 72px 72px; gap: 10px;
+  display: grid; grid-template: 'land rise' 72px 'sink jump' 72px / 72px 72px; gap: 10px;
 }
 /* Their own size, not the grid's: one that has been moved is out of the grid. */
 .pad .thumb-button { width: 72px; height: 72px; }
