@@ -17,7 +17,7 @@ const slot = (): { value: THREE.Texture } => ({ value: new THREE.Texture() });
 const HERE = world(2_553_700, -914_700);
 
 /** A sea over some ground. */
-function sea(heightAt: (at: WorldPoint) => number, detail: 'low' | 'medium' = 'low'): OceanView {
+function sea(heightAt: (at: WorldPoint) => number, detail: 'low' | 'medium' | 'high' = 'low'): OceanView {
   setOrigin(HERE);
   const swell = new SeaSwell({ groundAt: heightAt });
   return new OceanView({ field: { heightAt, revision: () => 1 } as unknown as Heightfield, swell, textures: { ripple: slot(), foam: slot() } as unknown as SeaTextures, detail, levels: SEA_LEVELS });
@@ -28,9 +28,9 @@ const seen = (s: SeaSheet): number => s.pieces.filter((p) => p.visible).length;
 
 describe('the sea in pieces', () => {
   it('has every triangle of a sheet in one piece and no more', () => {
-    const o = sea(() => -400, 'medium');
+    const o = sea(() => -400, 'high');
     for (const which of ['near', 'far'] as const) {
-      const n = which === 'far' ? SHEET_VERTICES.medium.far : verticesTo(SEA_LEVELS.waves.medium[1]), once = new Set<number>();
+      const n = which === 'far' ? SHEET_VERTICES.high.far : verticesTo(SEA_LEVELS.waves.high[1]), once = new Set<number>();
       let count = 0;
       for (const { geometry } of o.sheets[which].pieces) {
         const index = geometry.getIndex() as THREE.BufferAttribute;
@@ -63,7 +63,8 @@ describe('the sea in pieces', () => {
     inland.update(HERE);
     expect(seen(inland.sheets.near) + seen(inland.sheets.far)).toBe(0);
 
-    const o = sea(beach, 'medium');
+    // On high: on medium the near sheet is so small that it is one piece.
+    const o = sea(beach, 'high');
     o.update(HERE);
     expect(seen(o.sheets.near)).toBeGreaterThan(0);
     expect(seen(o.sheets.near)).toBeLessThan(o.sheets.near.pieces.length);
@@ -93,10 +94,11 @@ describe('the sea in pieces', () => {
   });
 
   it('draws the nearest piece first', () => {
-    const o = sea(() => -400, 'medium');
+    const o = sea(() => -400, 'high');
     const eye = world(HERE.wx + 900, HERE.wz - 700);
     o.update(eye);
     const pieces = [...o.sheets.near.pieces].sort((a, b) => a.renderOrder - b.renderOrder);
+    expect(pieces.length).toBeGreaterThan(1);
     const { lx, lz } = toLocal(eye);
     const off = (p: THREE.Mesh): number => { const c = (p.geometry.boundingSphere as THREE.Sphere).center; return Math.hypot(c.x + p.parent!.position.x - lx, c.z + p.parent!.position.z - lz); };
     for (let i = 1; i < pieces.length; i += 1) expect(off(pieces[i])).toBeGreaterThanOrEqual(off(pieces[i - 1]) - 1);

@@ -151,13 +151,13 @@ export const TEXTURE_LEVELS = Object.freeze({
  */
 export const SEA_LEVELS = Object.freeze({
   /** The four sizes of ripple: 8.65 m, 2.3 m, 1 m and 45 cm of water to a picture. Past the first of them no picture is read. */
-  ripples: Object.freeze([[1500, 2000], [1000, 1500], [500, 1000], [100, 500]] as const),
-  shoreFoam: Object.freeze([200, 1000] as const),
-  openFoam: Object.freeze([700, 2000] as const),
+  ripples: Object.freeze([[750, 1000], [500, 750], [250, 500], [50, 250]] as const),
+  shoreFoam: Object.freeze([100, 500] as const),
+  openFoam: Object.freeze([350, 1000] as const),
   /** The line on the water's very edge. It costs next to nothing, and it is how one sees from afar where the sea begins. */
   edgeLine: Object.freeze([3500, 7000] as const),
   /** How far the waves stand up, by the graphics setting. On low it is the engine's own, shorter still. */
-  waves: Object.freeze({ medium: [1000, 2500], high: [2500, 6000] } as const),
+  waves: Object.freeze({ medium: [500, 1250], high: [1250, 3000] } as const),
 });
 
 /** THE WET SAND ALONG THE SEA, cm above its level: soaked and dark up to `top`, and dry `fade` higher. On the first beach a centimetre up is a dozen along. */
