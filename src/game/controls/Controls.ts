@@ -23,7 +23,7 @@
  */
 import { PACES, type PaceId } from '../ants/paces';
 import { MineBox } from '../mine';
-import { cockpit, clearCockpit } from './cockpit';
+import { cockpit, clearCockpit, hushed } from './cockpit';
 import { measureGlass, type Glass } from './glass';
 import { ICONS } from './icons';
 import { LayoutBox } from './layout';
@@ -125,12 +125,12 @@ export class Controls {
   read(): ControlFrame {
     const f = this.frame;
     this.thumbs.take(f);
-    if (cockpit.panelOpen) {
+    if (hushed()) {
       if (!this.still) this.release();
       f.turn = f.tilt = 0;
       f.zoom = 1;
     }
-    this.still = cockpit.panelOpen;
+    this.still = hushed();
     const stick = this.thumbs.stick;
     const right = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft');
     const away = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown');
@@ -186,7 +186,7 @@ export class Controls {
 
   /** Go on by herself, the way the push (right and up positive) points. */
   private engage(x: number, y: number): void {
-    if (!this.mine.now.lock || cockpit.panelOpen || this.lock.on) return;
+    if (!this.mine.now.lock || hushed() || this.lock.on) return;
     const far = Math.hypot(x, y);
     this.frame.lockX = far === 0 ? 0 : x / far;
     this.frame.lockY = far === 0 ? 1 : y / far;
@@ -202,7 +202,7 @@ export class Controls {
 
   /** Let go of every finger and key. */
   release(): void {
-    this.unlock(cockpit.panelOpen ? 'menu' : 'away');
+    this.unlock(hushed() ? 'menu' : 'away');
     this.hush = false;
     this.thumbs.clear();
     this.keys.clear();
@@ -313,7 +313,8 @@ export class Controls {
 
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
-    const { flies, airborne, spent, firstPerson, panelOpen, editing } = cockpit;
+    const { flies, airborne, spent, firstPerson, editing } = cockpit;
+    const panelOpen = hushed();
     const flying = flies && airborne;
     if (panelOpen) this.picker.open(false);
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, spent, flying: flying && !editing });
@@ -373,7 +374,7 @@ export class Controls {
     const block = (e: Event): void => e.preventDefault();
 
     this.on<PointerEvent>(surface, 'pointerdown', (e) => {
-      if (cockpit.panelOpen) return;
+      if (hushed()) return;
       const touch = e.pointerType !== 'mouse';
       const button = (e.target as Element).closest<HTMLElement | SVGElement>('[data-button]');
       const id = button?.dataset.button ?? '';
@@ -453,7 +454,7 @@ export class Controls {
       thumbs.zoomBy(Math.exp(e.deltaY * 0.001));
     }, false);
     this.on<KeyboardEvent>(window, 'keydown', (e) => {
-      if (cockpit.panelOpen || e.target instanceof HTMLInputElement) return;
+      if (hushed() || e.target instanceof HTMLInputElement) return;
       if (PAGE_KEYS.has(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);

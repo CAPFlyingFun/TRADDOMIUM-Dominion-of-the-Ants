@@ -100,7 +100,7 @@ function bodySpan(root: THREE.Object3D, skin: Skin, limbs: readonly string[]): n
 }
 
 /** Skin that takes the sun, the shade and the light thrown up by the ground exactly as the ground itself does. */
-function lightLikeGround(material: THREE.Material): void {
+export function lightLikeGround(material: THREE.Material): void {
   material.customProgramCacheKey = () => 'dominion:ant:1';
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader

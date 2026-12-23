@@ -30,6 +30,8 @@ export interface PanelOptions {
   readonly onOpen: (open: boolean) => void;
   /** The player wants to move the controls about. */
   readonly onArrange: () => void;
+  /** Start the stress test (`dev/`). Left out where there can't be one. */
+  readonly onStress?: () => void;
   readonly version: string;
 }
 
@@ -326,6 +328,22 @@ export class Panel {
       const row = new Row(d, (value) => mine.change({ [d.id]: value }));
       this.myRows.push(row);
       into.append(row.element);
+    }
+    const { onStress } = this.options;
+    if (onStress !== undefined) {
+      head('DEV');
+      const stress = document.createElement('button');
+      stress.type = 'button';
+      stress.className = 'panel-big panel-stress';
+      stress.textContent = 'Stress test';
+      stress.addEventListener('click', () => {
+        this.close();
+        onStress();
+      });
+      const what = document.createElement('p');
+      what.className = 'panel-say';
+      what.textContent = 'Fills the ground around you with insects until the game gives in, then says how many it could hold. It takes a few minutes, and you stand still for it.';
+      into.append(what, stress);
     }
     const show = (s: MySettings): void => {
       for (const row of this.myRows) row.show(s[row.spec.id]);

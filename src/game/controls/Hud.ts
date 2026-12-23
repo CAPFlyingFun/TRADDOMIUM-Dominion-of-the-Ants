@@ -41,6 +41,8 @@ export interface HudOptions {
   readonly pictures?: PicturesNow;
   /** Send a change to the world. In a room, only its creator's changes stick. */
   readonly changeSetting: (id: string, value: number) => void;
+  /** Start the stress test. Left out where there can't be one. */
+  readonly onStress?: () => void;
   readonly onLeave: () => void;
   readonly version: string;
 }
@@ -143,6 +145,7 @@ export class Hud {
         element.classList.toggle('is-open', open);
       },
       onArrange: () => this.arrange(),
+      onStress: options.onStress,
     });
     this.layout = options.layout ?? new LayoutBox();
     for (const [name, label] of [['vitals', 'Portrait and stamina'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {
@@ -255,7 +258,7 @@ export class Hud {
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {
-    if (e.code !== 'Escape' || e.repeat) return;
+    if (e.code !== 'Escape' || e.repeat || cockpit.testing) return;
     if (this.editor !== null) this.arranged();
     else this.panel.toggle();
   };

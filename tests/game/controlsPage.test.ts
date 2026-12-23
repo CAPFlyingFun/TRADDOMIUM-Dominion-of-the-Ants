@@ -999,3 +999,45 @@ describe('Edit controls', () => {
     expect(new LayoutBox().get('menu')).toBeUndefined();
   });
 });
+
+describe('the stress test, from the settings', () => {
+  const withStress = (onStress?: () => void): Hud => {
+    const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onStress, onLeave: () => {}, version: 'v3.0.10 · test' });
+    ui.append(h.element);
+    open.push(h);
+    return h;
+  };
+
+  it('has its button at the very end of her own page, which makes way and starts it', () => {
+    const go = vi.fn(() => expect(cockpit.panelOpen).toBe(false));
+    withStress(go);
+    (ui.querySelector('.hud-menu') as HTMLElement).click();
+    (ui.querySelector('.panel-settings') as HTMLElement).click();
+    const button = ui.querySelector('.panel-stress') as HTMLElement;
+    expect(ui.querySelector('.panel-mine')?.lastElementChild).toBe(button);
+    button.click();
+    expect(go).toHaveBeenCalledOnce();
+    expect((ui.querySelector('.panel') as HTMLElement).hidden).toBe(true);
+  });
+
+  it('isn’t offered where there can’t be one', () => {
+    withStress();
+    expect(ui.querySelector('.panel-stress')).toBeNull();
+    expect(ui.textContent).not.toContain('DEV');
+  });
+
+  it('keeps the thumbs from her while it runs, and gives them back', () => {
+    const c = thumbs();
+    cockpit.testing = true;
+    touch(host, 'pointerdown', 1, 120, 320);
+    touch(host, 'pointermove', 1, 120, 240);
+    expect(c.read()).toMatchObject({ moveX: 0, moveY: 0 });
+    expect((host.querySelector('.thumbs') as HTMLElement).hidden).toBe(true);
+    touch(host, 'pointerup', 1, 120, 240);
+    cockpit.testing = false;
+    touch(host, 'pointerdown', 2, 120, 320);
+    touch(host, 'pointermove', 2, 120, 240);
+    expect(c.read().moveY).toBeGreaterThan(0);
+    expect((host.querySelector('.thumbs') as HTMLElement).hidden).toBe(false);
+  });
+});

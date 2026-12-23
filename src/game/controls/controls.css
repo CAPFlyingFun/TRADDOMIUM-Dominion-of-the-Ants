@@ -188,7 +188,7 @@
 }
 .hud-menu svg { width: 24px; height: 24px; }
 .hud-menu:active { background: var(--ember); border-color: #ffd29a; color: #24150a; }
-.hud.is-open .hud-top, .hud.is-open .hud-vitals, .hud.is-open .hud-side, .hud.is-open .hud-menu { visibility: hidden; }
+.hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-side, .hud-menu) { visibility: hidden; }
 
 /* ---- Edit controls ----------------------------------------------------- */
 
@@ -290,9 +290,32 @@
 .panel-choices button { padding: 0 6px; border-radius: 9px; border: 1px solid var(--line); background: rgba(241, 230, 208, 0.06); color: var(--dim); font-size: 15px; font-weight: 650; }
 .panel-choices button:active { background: rgba(241, 230, 208, 0.18); }
 .panel-choices button[aria-checked='true'] { border-color: var(--ember); color: var(--ink); background: rgba(238, 140, 42, 0.2); }
-.panel .panel-arrange { display: block; width: 100%; margin: 4px 0 8px; }
+.panel :is(.panel-arrange, .panel-stress) { display: block; width: 100%; margin: 4px 0 8px; }
 .panel-line { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; color: var(--dim); }
 .panel-line.panel-choice { align-items: center; padding: 4px 0; font-size: 15px; color: var(--ink); border-bottom: 1px solid rgba(241, 230, 208, 0.1); }
+
+/* ---- The stress test ---------------------------------------------------- */
+
+.stress-live {
+  position: absolute; top: calc(10px + var(--safe-t)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; box-sizing: border-box; height: 46px; padding: 0 4px 0 18px;
+  border-radius: 23px; border: 1.6px solid var(--rim); background: var(--plate); font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: var(--shade);
+}
+.stress-live button {
+  pointer-events: auto; touch-action: manipulation; appearance: none; -webkit-appearance: none; height: 36px; min-width: 72px; padding: 0 16px; border: 0; border-radius: 18px;
+  background: var(--ember); color: #24150a; font-size: 15px; font-weight: 700; position: relative;
+}
+.stress-live button::after { content: ''; position: absolute; inset: -6px; }
+.stress-live:has(button[hidden]) { padding-right: 18px; }
+.stress-over { width: 620px; max-width: 100%; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; box-sizing: border-box; }
+.stress-over h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--gold); }
+.stress-over pre {
+  flex: 1 1 auto; min-height: 0; margin: 0; padding: 10px 12px; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; border-radius: 9px;
+  background: rgba(13, 8, 3, 0.5); font: 12.5px/18px ui-monospace, Menlo, Consolas, monospace; -webkit-user-select: text; user-select: text;
+}
+.stress-said { margin: 0; min-height: 18px; font-size: 13px; line-height: 18px; color: var(--dim); }
+.stress-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stress-row .panel-big { padding: 0 6px; font-size: 15px; }
+.panel .stress-done { background: var(--ember); border-color: var(--ember); color: #24150a; }
 
 @media (prefers-reduced-motion: reduce) {
   .picker-caret, .panel-switch i, .panel-switch i::after { transition: none; }

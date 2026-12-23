@@ -26,14 +26,19 @@ export interface Cockpit {
   panelOpen: boolean;
   /** The panel has made way for arranging the controls. It still counts as open, and every control shows. */
   editing: boolean;
+  /** Written by the stress test (`dev/`): she stands still and the camera with her, so that every run looks at the same thing. */
+  testing: boolean;
   /** Written by the lock: why it let go, in words, and until when to say so (`performance.now()`). */
   notice: string;
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, airborne: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, airborne: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
+
+/** Is something up that keeps the thumbs from her? */
+export const hushed = (): boolean => cockpit.panelOpen || cockpit.testing;
 
 export function clearCockpit(): void {
   Object.assign(cockpit, fresh());

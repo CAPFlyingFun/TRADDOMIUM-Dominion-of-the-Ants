@@ -7,10 +7,13 @@
  * the host → place the camera → stream and light the island → draw everyone.
  */
 import * as THREE from 'three';
+import { assets } from '../../engine/assets/assets';
 import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
 import { tierFor } from '../../engine/assets/textureQuality';
 import { familyReach, OBJECT_FAMILIES } from '../../engine/world/objects/families';
-import { world as worldPoint } from '../../engine/world/coords';
+import { local, world as worldPoint } from '../../engine/world/coords';
+import { PLANT_FAMILIES, plantSourcesOf } from '../../engine/world/objects/plants';
+import { toWorld } from '../../engine/world/origin';
 import { AntView, prepareAnt } from '../ants/AntView';
 import { newBody, poseOf, type AntBody } from '../ants/body';
 import { ANT_KINDS, bodyLength, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
@@ -23,9 +26,11 @@ import { LayoutBox } from '../controls/layout';
 import { Pacing } from '../controls/pacing';
 import { shareOfPush } from '../controls/thumbs';
 import { Hud } from '../controls/Hud';
+import { StressBench } from '../dev/StressBench';
+import type { StressRunOptions } from '../dev/StressRun';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
-import { seaTier } from '../ground/materials';
+import { seaTier, TEXTURE_CHOICES } from '../ground/materials';
 import { Pictures } from '../ground/Pictures';
 import { CombinedSurface } from '../ground/surface';
 import { MineBox } from '../mine';
@@ -84,6 +89,8 @@ export class World {
   /** How she really moved over the last few frames, cm/s, world axes. */
   private readonly going = v3();
   private fps = 60;
+  /** The stress test (`dev/`). Only in her own world: in a room it would be measuring other people. */
+  private readonly stress: StressBench | null;
   /** Plant families drawn past the near picture's end. */
   private readonly farPlants: ReadonlySet<string>;
 
@@ -148,10 +155,12 @@ export class World {
       layout: this.layout,
       pictures,
       changeSetting: (id, value) => link.requestSettings({ [id as SettingId]: value }),
+      onStress: link.status.state === 'solo' ? () => void this.stress?.start() : undefined,
       onLeave: options.onLeave,
       version: options.version,
     });
     options.ui.append(this.hud.element);
+    this.stress = link.status.state !== 'solo' ? null : new StressBench({ scene: this.scene, ui: this.hud.element, version: options.version, setUp: () => this.stressHere() });
 
     this.offCorrection = link.onCorrection((truth) => {
       this.body.at = worldPoint(truth.at.wx, truth.at.wz);
@@ -214,11 +223,41 @@ export class World {
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson;
     this.drawOthers(link.others(), dt);
+    if (this.stress !== null) {
+      const { x, y, z } = this.passes.near.position;
+      this.stress.update(rawDt, dt, toWorld(local(x, z)), y);
+    }
 
     this.hud.update({
       body, topSpeed: topSpeedOf(body.kind, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.fps, loadingSquares: this.island.status().loading,
     });
+  }
+
+  /** What a stress test that starts now stands on, and what it was like there. */
+  private stressHere(): StressRunOptions {
+    const { island, detail, surface, body, options } = this;
+    const { settings } = options.link;
+    const textures = TEXTURE_CHOICES.find((c) => c.id === this.mine.now.textures)?.label ?? '';
+    return {
+      rung: detailFor(options.quality), loadModel: assets.loadModel,
+      ground: {
+        centre: worldPoint(body.at.wx, body.at.wz),
+        groundAt: (at) => detail.heightAt(at), normalAt: (at) => island.field.normalAt(at), habitatAt: (at) => island.habitat.at(at), waterAt: (at) => surface.waterAt(at),
+        plantsOf: (cx, cz) => {
+          const grown = island.objects.populationOf({ cx, cz });
+          return grown === null ? null : plantSourcesOf(grown, PLANT_FAMILIES);
+        },
+        weather: () => ({ rainMmHr: island.weather.rainMmHr, windX: island.weather.windX, windZ: island.weather.windZ, night: island.sunElevation < 0 }),
+      },
+      conditions: {
+        version: options.version, when: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
+        place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
+        ant: `${ANT_KINDS[body.kind].name}, ${this.camera.firstPerson ? 'seen through her own eyes' : 'seen from behind'}`,
+        graphics: options.quality[0].toUpperCase() + options.quality.slice(1), textures: this.mine.now.textures === 'original' ? textures : `${textures}. ${this.pictures.words}`,
+        screen: `${window.innerWidth} × ${window.innerHeight}, ${options.gl.getPixelRatio()} dots a point`,
+      },
+    };
   }
 
   /** Everything outside the thumbs that ends a locked run. */
@@ -289,6 +328,7 @@ export class World {
   dispose(): void {
     this.offCorrection();
     this.offMine();
+    this.stress?.dispose();
     this.blur.dispose();
     this.controls.dispose();
     this.hud.dispose();
