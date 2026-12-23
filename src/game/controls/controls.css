@@ -78,7 +78,11 @@
   min-width: 44px; min-height: 44px; border-radius: 50%; border: 1.6px solid var(--rim); background: var(--plate);
   color: var(--ink); font-size: 13.5px; font-weight: 650; line-height: 1; text-shadow: var(--shade);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  /* A layer of its own. In one it shares with the others, an iPhone painted only a slice of a button that had just
+     appeared, until it was pressed. The fade as it comes makes the phone paint all of it, too. */
+  will-change: opacity; animation: thumb-comes 0.18s;
 }
+@keyframes thumb-comes { from { opacity: 0; } }
 .thumb-button svg { width: 30px; height: 30px; color: var(--tint); }
 .thumb-jump svg { width: 38px; height: 34px; margin-top: -3px; }
 /* Fly shows a wing. Once she is up, the same button climbs. */

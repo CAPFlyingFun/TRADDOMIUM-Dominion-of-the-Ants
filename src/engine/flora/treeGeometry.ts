@@ -644,6 +644,28 @@ export function bakeUnitTree(shape: TreeShape, seed: number, level: TreeLevel): 
   return baked;
 }
 
+/** The unit tree's skeleton, for whoever dresses it (`leafy.ts`): limbs and tufts at one unit tall, and its green. */
+export function unitTree(shape: TreeShape, seed: number): TreeParts & { readonly leaf: number } {
+  const profile = SHAPE_PROFILES[shape], height = profile.bakeHeight, k = 1 / height;
+  const { limbs, tufts } = growTree({ height, girth: height * profile.girthOfHeight, seed, shape });
+  return {
+    limbs: limbs.map((l) => ({ a: l.a.clone().multiplyScalar(k), b: l.b.clone().multiplyScalar(k), ra: l.ra * k, rb: l.rb * k, run: l.run * k, order: l.order })),
+    tufts: tufts.map((t) => ({ at: t.at.clone().multiplyScalar(k), r: t.r * k, squash: t.squash })),
+    leaf: profile.leaf,
+  };
+}
+
+/** The unit tree's wood for far off: the same trunk with six sides, and its boughs with three, or its crown would hang in the air. */
+export function farWood(shape: TreeShape, seed: number): THREE.BufferGeometry[] {
+  const profile = SHAPE_PROFILES[shape], height = profile.bakeHeight, girth = height * profile.girthOfHeight;
+  const { limbs } = growTree({ height, girth, seed, shape });
+  const rand = mulberry32((seed ^ 0xba2c) >>> 0), bark = new THREE.Color(profile.bark).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
+  return ([[0, 6], [1, 3]] as const).flatMap(([order, sides]) => {
+    const some = limbs.filter((l) => l.order === order);
+    return some.length === 0 ? [] : [skin(some, { sides, order, leaf: 0 }, height * FOOT_CAP_OF_HEIGHT, Math.PI * girth, bark, rand).scale(1 / height, 1 / height, 1 / height)];
+  });
+}
+
 /**
  * THE WOOD'S MATERIAL. Lambert, coloured by vertex, fogged with the
  * world — the same class and the same cost as the terrain it stands on.

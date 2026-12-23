@@ -321,8 +321,8 @@ export class World {
     reachesFar(this.scene, (o) => {
       let p: THREE.Object3D | null = o;
       while (p !== null && p !== island.group && p !== plants) p = p.parent;
-      // Plants are named by family; only some are drawn past the split, and only on high.
-      return p === island.group || (p === plants && this.farPlants.has(o.name));
+      // Plants are named by family; only some are drawn past the split, only on high, and never in the form for close by.
+      return p === island.group || (p === plants && this.farPlants.has(o.name) && o.userData.close !== true);
     });
     const { near, far } = island.ocean.sheets;
     show(near, island.seaNear, island.ocean.nearReach > SPLIT * 0.95);

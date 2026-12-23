@@ -15,7 +15,7 @@
  */
 import type { PlantSource } from './resources';
 import {
-  plantDirectionOf, plantNormalOf, plantPointOf, plantTransformOf, type PlantNormals, type PlantVector,
+  BROADLEAF_HALF_WIDTHS, BROADLEAF_RIB, plantDirectionOf, plantNormalOf, plantPointOf, plantTransformOf, type PlantNormals, type PlantVector,
 } from '../objects/plantTransform';
 
 export type { PlantVector } from '../objects/plantTransform';
@@ -115,8 +115,8 @@ export function plantSurfaceAt(
       fraction,
       azimuth,
       normals,
-      [[0, 0.05], [0.35, 0.5], [0.7, 1], [1, 0.8]],
-      [0.04, 0.25, 0.32, 0.12],
+      BROADLEAF_RIB,
+      BROADLEAF_HALF_WIDTHS,
       3,
       0.5,
     );
@@ -148,7 +148,7 @@ export function plantSurfaceAt(
       radius = 0.02 - 0.005 * f;
       break;
     case 'shrub':
-      // shrubGeometry: tube(4, 0, .4, .035, .025). The crown is above
+      // shrubGeometry: tube(5, 0, .4, .035, .025). The crown is above
       // the stem; the stem is the stable attachment surface.
       centre = { x: 0, y: 0.4 * f, z: 0 };
       path = { x: 0, y: 0.4, z: 0 };

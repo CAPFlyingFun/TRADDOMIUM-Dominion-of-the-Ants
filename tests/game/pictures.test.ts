@@ -5,7 +5,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { broadleafGeometry, fernGeometry, flowerGeometry, leafGeometry } from '../../src/engine/flora/WorldObjects';
+import { broadleafGeometry } from '../../src/engine/flora/leafy';
+import { fernGeometry, flowerGeometry, leafGeometry } from '../../src/engine/flora/WorldObjects';
 import type { Habitat } from '../../src/engine/world/habitat';
 import { heightSide, heightUrl, isTextureChoice, MATERIAL_NAMES, MATERIALS, pictureBytes, pictureSide, pictureUrl, TEXTURE_CHOICES, type PictureQuality, type TextureChoice } from '../../src/game/ground/materials';
 import { GroundPaint } from '../../src/game/ground/paint';

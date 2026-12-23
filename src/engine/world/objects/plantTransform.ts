@@ -50,6 +50,12 @@ export const TREE_BURIAL_MAX = 0.3;
 export const FLOWER_UNIT_HEAD = 0.2;
 export const FERN_UNIT_SPREAD = 1;
 export const BROADLEAF_UNIT_REACH = 1;
+/**
+ * A broad leaf's rib from above the ground to its tip, [out, up], and half its width at each point. Shared: the renderer
+ * draws it, and an aphid stands on it (`ecology/plantSurface.ts`).
+ */
+export const BROADLEAF_RIB: readonly (readonly [number, number])[] = Object.freeze([[0.03, 0.16], [0.1, 0.38], [0.21, 0.62], [0.36, 0.84], [0.54, 0.97], [0.73, 0.98], [0.89, 0.86], [1, 0.64]]);
+export const BROADLEAF_HALF_WIDTHS: readonly number[] = Object.freeze([0.02, 0.024, 0.08, 0.21, 0.28, 0.26, 0.15, 0.012]);
 export const SHRUB_UNIT_WIDTH = 1;
 export const COASTAL_UNIT_SPREAD = 2;
 

@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { plantSurfaceAt } from '../../src/engine/world/ecology/plantSurface';
 import type { PlantSource } from '../../src/engine/world/ecology/resources';
 import {
-  plantTransformOf, type PlantInstanceTransform, type PlantNormals, type PlantVector,
+  BROADLEAF_HALF_WIDTHS, BROADLEAF_RIB, plantTransformOf, type PlantInstanceTransform, type PlantNormals, type PlantVector,
 } from '../../src/engine/world/objects/plantTransform';
 import { world } from '../../src/engine/world/coords';
 
@@ -127,8 +127,8 @@ describe('plant transform and host attachment', () => {
     const broadFraction = 0.5;
     const fernFraction = 0.5;
     const broadLocal = frondLocal(
-      [[0, 0.05], [0.35, 0.5], [0.7, 1], [1, 0.8]],
-      [0.04, 0.25, 0.32, 0.12],
+      BROADLEAF_RIB,
+      BROADLEAF_HALF_WIDTHS,
       broadFraction,
       0.5,
       3,

@@ -220,6 +220,31 @@ describe('up a wall and out along a ceiling', () => {
     expect(worst).toBeGreaterThan(0.5 * DEG);
   });
 
+  it('comes round to her within half a second when she goes over the edge to the other side of a leaf', () => {
+    // A leaf 40 cm up and as thick as they are: its faces, and nothing beside it.
+    const leaf: SurfaceWorld = { groundAt: () => 0, waterAt: () => null, nearest: (at, height, out) => {
+      const x = Math.abs(at.wx - HERE.wx) - 4, y = Math.abs(height - 40) - 0.03, z = Math.abs(at.wz - HERE.wz) - 4;
+      out.distance = Math.max(x, y, z) <= 0 ? Math.max(x, y, z) : Math.hypot(Math.max(0, x), Math.max(0, y), Math.max(0, z));
+      set(out.normal, 0, height < 40 ? -1 : 1, 0);
+      return out;
+    } };
+    const { lens, body, frame } = rig(leaf);
+    body.height = 40.03;
+    body.at = world(HERE.wx, HERE.wz + 3.8);
+    for (let i = 0; i < 60; i++) frame();
+    expect(lens.position.y).toBeGreaterThan(40);
+    set(body.up, 0, -1, 0);
+    set(body.forward, 0, 0, -1);
+    body.height = 39.97;
+    let behind = 0;
+    for (let i = 0; i < 120; i++) {
+      frame();
+      if (lens.position.y > 40) behind += 1;
+    }
+    expect(behind * DT).toBeLessThan(0.5);
+    expect(lens.position.y).toBeLessThan(39.8);
+  });
+
   it('comes back upright when she drops off the ceiling', () => {
     const { lens, body, frame } = rig(room());
     set(body.up, 0, -1, 0);

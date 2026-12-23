@@ -68,7 +68,7 @@ export class PropDress {
     const known = this.made.get(key);
     if (known !== undefined) return known;
     const material = plain.clone();
-    material.customProgramCacheKey = () => `dominion:prop:11:${key}`;
+    material.customProgramCacheKey = () => `dominion:prop:12:${key}`;
     material.onBeforeCompile = (shader) => {
       for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uRelief', 'uDryLeaf', 'uGreenLeaf', 'uBark', 'uLava', 'uGrass', 'uFoliage', 'uPalm', 'uPetal']) shader.uniforms[u] = this.paint.uniforms[u];
       shader.vertexShader = shader.vertexShader
@@ -105,7 +105,7 @@ export class PropDress {
           normal = pressed(normal, -vViewPosition);
           if (uPhoto > 0.0) normal = raised(normal, -vViewPosition, rise * uPhoto);`)
         .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}\n${leafy(kind) || kind === 'blade' ? THROUGH : ''}`);
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}\n${leafy(kind) || kind === 'blade' ? THROUGH : kind === 'wood' || kind === 'palm' ? `if (vColor.r <= vColor.g) {${THROUGH}\n    }` : ''}`);
     };
     this.made.set(key, material);
     return material;
@@ -275,6 +275,9 @@ const blend = (m: MaterialSpec, gain: number, usual: string, more: string, plain
 
 const FAR = { bark: 420, leaf: 320, blade: 200, crown: 6000 } as const;
 
+/** Broad furrows up a trunk, cm, for where the bark picture has stopped: a trunk a step away was one flat brown. */
+const FURROWS = '(1.0 + 0.26 * (1.0 - pics) * sin(vOn.x * 0.31 + 1.4 * sin(vOn.y * 0.023)) * sin(vOn.z * 0.27 + 1.2 * sin(vOn.y * 0.031)))';
+
 const BARK_CLOSE = MATERIALS.bark.close as readonly [number, number];
 
 /**
@@ -419,14 +422,13 @@ const STEM = '\n          bool stem = abs(vLeaf.x) > 1.5;';
 const WOODY = 'vec3(0.147, 0.095, 0.058)';
 const STALK = 'vec3(0.115, 0.185, 0.045)';
 
-/** A bush: a mass of small leaves on a stem of wood, which shares its mesh and would come out in their green. */
-const bush = (wide: number): string => `${STEM}${foliagePhoto('!stem', wide, GAIN.shrub, 'vec3(1.0)', true)}${barkPhoto('stem', BARK_CLOSE[0], [BARK_CLOSE[1], BARK_CLOSE[1] * 0.4], GAIN.wood, WOODY, 'vec3(1.0)')}`;
-const LEAVES_ON = MATERIALS.foliage.on as Readonly<Record<'shrub' | 'coastal', number>>;
+/** A bush: leaves on limbs of wood, which share its mesh and would come out in their green. */
+const BUSH = `${STEM}${leafPhoto('greenLeaf', 'uGreenLeaf')}${barkPhoto('stem', BARK_CLOSE[0], [BARK_CLOSE[1], BARK_CLOSE[1] * 0.4], GAIN.wood, WOODY, 'vec3(1.0)')}`;
 
 /** The pictures, over what `WEAR` did. */
 const PHOTO: Readonly<Partial<Record<Kind, string>>> = Object.freeze({
   // A tree's leaves share its mesh and are greener than they are red.
-  wood: barkPhoto('vColor.r > vColor.g', MATERIALS.bark.repeat, BARK_CLOSE, GAIN.wood) + foliagePhoto('vColor.r <= vColor.g', MATERIALS.foliage.repeat, GAIN.wood, '0.4', false),
+  wood: barkPhoto('vColor.r > vColor.g', MATERIALS.bark.repeat, BARK_CLOSE, GAIN.wood, 'plain', `mix(vec3(1.0), worn / 0.62, mix(1.0, 0.35, pics)) * ${FURROWS}`) + foliagePhoto('vColor.r <= vColor.g', MATERIALS.foliage.repeat, GAIN.wood, '0.4', false),
   stone: stonePhoto,
   palm: barkPhoto('vColor.r > vColor.g', MATERIALS.palm.repeat, BARK_CLOSE, GAIN.palm, 'plain', 'mix(vec3(1.0), worn / 0.62, mix(1.0, 0.35, pics))', { map: 'uPalm', name: 'palm' }) + foliagePhoto('vColor.r <= vColor.g', MATERIALS.foliage.repeat, GAIN.palm, '0.4', false),
   // A cut end is laid flat on, in the paler wood inside, or the bark would run over it in long streaks.
@@ -440,8 +442,8 @@ const PHOTO: Readonly<Partial<Record<Kind, string>>> = Object.freeze({
             diffuseColor.rgb = mix(diffuseColor.rgb, plain * ${num(0.62 * 1.35 * GAIN.twig)} * against(pic, average), uPhoto);
           }`,
   leaf: STEM + leafPhoto('greenLeaf', 'uGreenLeaf'),
-  shrub: bush(LEAVES_ON.shrub),
-  coastal: bush(LEAVES_ON.coastal),
+  shrub: BUSH,
+  coastal: BUSH,
   litter: STEM + leafPhoto('dryLeaf', 'uDryLeaf'),
   // Its petals keep their colour. Its stalk would take it too, so that is given a green.
   flower: STEM + petalPhoto + /* glsl */ `

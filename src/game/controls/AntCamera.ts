@@ -50,12 +50,14 @@ const EYES_AHEAD = 0.46;
 /** cm. The near edge of the picture is 0.04 away, and its corners 0.07. */
 const CLEAR = 0.1;
 const CLEAR_EYES = 0.075;
+/** How many times faster the view comes round to her when she is on the other side of a leaf or a limb, hidden by it. */
+const HASTE = 3;
 /** Body lengths. Squeezed in a corner, the camera never comes nearer than this. */
 const SQUEEZED = 1;
 
-/** How many places between her and the camera are asked about: more when it is far out, over 6 cm. */
-const LOOKS = 5;
-const LOOKS_FAR = 8;
+/** How many places between her and the camera are asked about at the most, and the least distance between two, cm: less than a leaf is thick. */
+const LOOKS = 40;
+const LEAST_STEP = 0.03;
 /** cm. Solids farther than this from a point may go unreported (`CombinedSurface`), so no answer is trusted past it. */
 const KNOWN = 3;
 
@@ -85,6 +87,8 @@ export class AntCamera {
   /** The share of that distance there is room for, and how long to wait before easing back out. */
   private room = 1;
   private wait = 0;
+  /** How long something has been between her and the camera, however near it comes, seconds: she went round the edge of a leaf. */
+  private hidden = 0;
   /** cm, world axes: pushed off a surface the camera would otherwise touch. */
   private readonly nudge = v3();
   /** cm, world axes, from her feet to the camera. */
@@ -143,7 +147,7 @@ export class AntCamera {
     const { view, offset } = this;
     if (!this.placed) view.face(body.up, body.forward);
     // Banking and tumbling in the air are hers, not the picture's.
-    else view.settle(body.mode === 'surface' ? body.up : SKYWARD, dt);
+    else view.settle(body.mode === 'surface' ? body.up : SKYWARD, dt, this.hidden > 0.1 ? HASTE : 1);
     this.catchUp(body, L, dt);
     this.placed = true;
 
@@ -169,7 +173,7 @@ export class AntCamera {
 
     const long = Math.hypot(arm.x, arm.y, arm.z);
     const least = Math.min(1, (SQUEEZED * L) / long);
-    const open = Math.max(least, this.openShare(body, ground, long));
+    const share = this.openShare(body, ground, long), open = Math.max(least, share);
     if (open < this.room) {
       this.room += (open - this.room) * (dt > 0 ? closing(dt, 0.045) : 1);
       this.wait = 0.25;
@@ -183,6 +187,15 @@ export class AntCamera {
       this.reach(open);
       set(this.nudge, 0, 0, 0);
     }
+    this.hidden = share < least && body.mode === 'surface' && !this.seesHer(body, L, ground) ? this.hidden + dt : 0;
+  }
+
+  /** Is the way from her own back to the camera open? The arm starts above her as the VIEW has it, which may be inside the leaf she just went round. */
+  private seesHer(body: AntBody, L: number, ground: SurfaceWorld): boolean {
+    const { up } = body, h = L * CENTRE;
+    set(base, up.x * h, up.y * h, up.z * h);
+    set(arm, this.offset.x - base.x, this.offset.y - base.y, this.offset.z - base.z);
+    return this.openShare(body, ground, Math.hypot(arm.x, arm.y, arm.z)) >= 1;
   }
 
   private reach(share: number): void {
@@ -211,23 +224,18 @@ export class AntCamera {
 
   /**
    * How much of the arm is open, 0..1, walking out from her toward the camera.
-   * Each answer says how far the next step is safe. The steps are stretched to
-   * keep to a handful, so a thin stem in between can be missed; the camera
-   * itself never ends up inside one, `keepClear` sees to that.
+   * Each answer says how far the next step is safe, so no leaf or limb between
+   * the two is stepped over. In the open that is eight or ten steps.
    */
   private openShare(body: AntBody, ground: SurfaceWorld, long: number): number {
-    const looks = long > 6 ? LOOKS_FAR : LOOKS;
     let t = 0;
-    let free = 0;
-    for (let i = 0; i < looks; i++) {
+    for (let i = 0; i < LOOKS && t < long; i++) {
       const share = t / long;
-      const gap = Math.min(KNOWN, this.gapAt(body, ground, base.x + arm.x * share, base.y + arm.y * share, base.z + arm.z * share));
-      if (gap < 0) return Math.max(0, free - CLEAR) / long;
-      free = Math.min(long, t + gap);
-      if (t >= long || (free >= long && gap > CLEAR)) return 1;
-      t = Math.min(long, t + Math.max(gap, (long - t) / Math.max(1, looks - 1 - i)));
+      const gap = this.gapAt(body, ground, base.x + arm.x * share, base.y + arm.y * share, base.z + arm.z * share);
+      if (gap < 0) return Math.max(0, t - CLEAR) / long;
+      t += Math.max(LEAST_STEP, Math.min(KNOWN, gap));
     }
-    return 1;
+    return Math.min(1, t / long);
   }
 
   /** Push the camera off anything nearer than `clear`. False: it is still inside something. */

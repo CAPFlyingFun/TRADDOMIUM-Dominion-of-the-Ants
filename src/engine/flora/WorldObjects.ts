@@ -135,7 +135,9 @@ import { seatOf } from '../world/objects/seat';
 import { NO_DELTAS, type WorldDelta } from '../world/objects/seed';
 import { bladeGeometry, broadBladeGeometry } from './bladeGeometry';
 import { ROCK_VARIANTS, rockGeometry, stoneGeometry, twigGeometry } from './propGeometry';
-import { bakeUnitTree, type TreeShape } from './treeGeometry';
+import { broadleafGeometry, coastalGeometry, crownGeometry, shrubGeometry } from './leafy';
+import { Soup, STEM_GREEN, tube, turned, WHITE, type P3, type RGB } from './soup';
+import { bakeUnitTree, farWood, type TreeShape } from './treeGeometry';
 
 /** 100 world units to the metre, as everywhere. */
 const M = 100;
@@ -160,7 +162,9 @@ const REPOSE_PER_FRAME = 3;
 const REFRESH_EVERY_FRAMES = 12;
 
 /** Trees are drawn with boughs inside this fraction of their reach, trunk-only beyond. */
-const TREE_NEAR_OF_REACH = 0.4;
+const TREE_NEAR_OF_REACH = 0.25;
+/** The bushes with a form for when they are small on screen, and from how far off it is drawn, cm. */
+const LIGHT_FROM: Readonly<Partial<Record<ObjectFamily, number>>> = Object.freeze({ shrub: 8 * M, coastal: 6 * M, broadleaf: 6 * M });
 
 /** How far either side of an object's foot the ground is read for its normal: a quarter metre. */
 const CONTACT_STEP = 0.25 * M;
@@ -432,15 +436,23 @@ export class WorldObjects {
       reed: [stand('reed', reedGeometry(), plantMaterial, caps.reed)],
       flower: [stand('flower', flowerGeometry(), plantMaterial, caps.flower)],
       leaf: [stand('leaf', leafGeometry(), plantMaterial, caps.leaf)],
-      shrub: [stand('shrub', shrubGeometry(), plantMaterial, caps.shrub)],
-      broadleaf: [stand('broadleaf', broadleafGeometry(), plantMaterial, caps.broadleaf)],
-      coastal: [stand('coastal', coastalGeometry(), plantMaterial, caps.coastal)],
+      // Near and far, in that order.
+      shrub: [stand('shrub', shrubGeometry(), plantMaterial, caps.shrub), stand('shrub', shrubGeometry(true), plantMaterial, caps.shrub)],
+      broadleaf: [stand('broadleaf', broadleafGeometry(), plantMaterial, caps.broadleaf), stand('broadleaf', broadleafGeometry(true), plantMaterial, caps.broadleaf)],
+      coastal: [stand('coastal', coastalGeometry(), plantMaterial, caps.coastal), stand('coastal', coastalGeometry(true), plantMaterial, caps.coastal)],
     };
+    for (const [near, far] of [this.standsOf.shrub, this.standsOf.broadleaf, this.standsOf.coastal]) {
+      // Which of them can never be far off, for whoever draws the distance by itself; and the far ones' shade falls where no shadow is drawn.
+      near.mesh.userData.close = true;
+      far.mesh.castShadow = false;
+    }
     // TREES: three shapes at two levels, wood and leaves in ONE geometry
     // per stand (both are vertex-coloured Lambert; the wood's UVs are
     // dropped because there is no bark map to read them). Six draw calls
     // for every tree in the bubble rather than twelve.
     const treeMaterial = coloured();
+    // A spray of leaves is seen from both sides.
+    treeMaterial.side = THREE.DoubleSide;
     const shapes: TreeShape[] = ['broad', 'scrub', 'palm'];
     this.treeStands = { near: [], far: [] };
     for (const shape of shapes) {
@@ -448,6 +460,7 @@ export class WorldObjects {
         const s = stand('tree', mergedTree(shape, level), treeMaterial, caps.tree);
         // For whoever dresses it: a palm's bark is not an oak's.
         s.mesh.userData.shape = shape;
+        s.mesh.userData.close = level === 0;
         into.push(s);
       }
     }
@@ -874,6 +887,7 @@ export class WorldObjects {
     for (const family of OBJECT_FAMILIES) {
       const reach = this.reach[family];
       const treeNear2 = (reach * TREE_NEAR_OF_REACH) ** 2;
+      const lightFrom = LIGHT_FROM[family];
       // PASS 1: survivors of the distance thinning, as (cell, index, rank).
       let kept = 0;
       let total = 0;
@@ -929,9 +943,12 @@ export class WorldObjects {
         const i = keptIndex[k];
         let stand: Stand;
         if (family === 'tree') {
-          const dx = composed.wx[i] - at.wx;
-          const dz = composed.wz[i] - at.wz;
-          stand = this.treeStands[dx * dx + dz * dz <= treeNear2 ? 'near' : 'far'][composed.stand[i]];
+          // From high in the air the trees below are far off too.
+          const dx = composed.wx[i] - at.wx, dz = composed.wz[i] - at.wz, dy = composed.feet[i] - height;
+          stand = this.treeStands[dx * dx + dy * dy + dz * dz <= treeNear2 ? 'near' : 'far'][composed.stand[i]];
+        } else if (lightFrom !== undefined) {
+          const dx = composed.wx[i] - at.wx, dz = composed.wz[i] - at.wz, dy = composed.feet[i] - height;
+          stand = this.standsOf[family][dx * dx + dy * dy + dz * dz < lightFrom * lightFrom ? 0 : 1];
         } else {
           stand = this.standsOf[family][composed.stand[i]];
         }
@@ -1123,17 +1140,27 @@ export function vanishDistance(family: ObjectFamily, rank: number, draw: number,
   return from + ((lo + hi) / 2) * (reach - from);
 }
 
+/** One tree of each shape for near and far, or it would turn into another one on the way. */
+const TREE_SEED = 0x7e11;
+
 /**
  * A tree's wood and leaves as ONE geometry with position, normal and
  * colour — the two share a vertex-coloured Lambert, so one draw call is
  * the honest count. The wood's UVs are left out: there is no bark map in
  * this milestone to read them, and a merge needs matching attributes.
+ * The wood comes first: what is climbed is taken from there.
  */
 function mergedTree(shape: TreeShape, level: 0 | 1): THREE.BufferGeometry {
-  const baked = bakeUnitTree(shape, 0x7e11 + level, level);
-  const parts = [baked.wood, baked.leaves].filter((g): g is THREE.BufferGeometry => g !== null);
+  let wood: THREE.BufferGeometry[];
+  if (level === 0) {
+    const baked = bakeUnitTree(shape, TREE_SEED, 0);
+    baked.leaves?.dispose();
+    wood = [baked.wood];
+  } else wood = farWood(shape, TREE_SEED);
+  const parts = [...wood, crownGeometry(shape, TREE_SEED, level === 1)];
   let count = 0;
-  for (const g of parts) count += g.getAttribute('position').count;
+  // Corners, not points: counting the wood's shared points left no room for most of the leaves.
+  for (const g of parts) count += g.getIndex()?.count ?? g.getAttribute('position').count;
   const pos = new Float32Array(count * 3);
   const nrm = new Float32Array(count * 3);
   const col = new Float32Array(count * 3);
@@ -1175,80 +1202,6 @@ function mergedTree(shape: TreeShape, level: 0 | 1): THREE.BufferGeometry {
  * All procedural, like the rocks and twigs (Joshua, 2026-09-06); art
  * can replace any of them behind the same stand.
  */
-type P3 = readonly [number, number, number];
-type RGB = readonly [number, number, number];
-const WHITE: RGB = [1, 1, 1];
-const STEM_GREEN: RGB = [0.35, 0.5, 0.25];
-const STEM_BROWN: RGB = [0.35, 0.25, 0.15];
-
-/** Corners of something that isn't a leaf: past any edge, so nothing draws a rib there. */
-const NOT_LEAF: readonly (readonly [number, number])[] = [[2, 0], [2, 0], [2, 0]];
-
-/** A flat-shaded triangle soup: positions, per-face normals, a colour per face. */
-class Soup {
-  private readonly positions: number[] = [];
-  private readonly normals: number[] = [];
-  private readonly colours: number[] = [];
-  /** Where on a leaf each corner is, for a material that draws veins: across (−1..1 from the rib) and along (0..1). */
-  private readonly leaf: number[] = [];
-  private count = 0;
-
-  tri(a: P3, b: P3, c: P3, colour: RGB, onLeaf: readonly (readonly [number, number])[] = NOT_LEAF): void {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const l = Math.hypot(nx, ny, nz) || 1;
-    nx /= l; ny /= l; nz /= l;
-    for (const q of [a, b, c]) {
-      this.positions.push(q[0], q[1], q[2]);
-      this.normals.push(nx, ny, nz);
-      this.colours.push(colour[0], colour[1], colour[2]);
-    }
-    for (const [across, along] of onLeaf) this.leaf.push(across, along);
-    this.count += 1;
-  }
-
-  quad(a: P3, b: P3, c: P3, d: P3, colour: RGB, onLeaf?: readonly (readonly [number, number])[]): void {
-    this.tri(a, b, c, colour, onLeaf === undefined ? undefined : [onLeaf[0], onLeaf[1], onLeaf[2]]);
-    this.tri(a, c, d, colour, onLeaf === undefined ? undefined : [onLeaf[0], onLeaf[2], onLeaf[3]]);
-  }
-
-  /** A fan about a centre through a closed ring of points. */
-  fan(centre: P3, ring: readonly P3[], colour: RGB): void {
-    const at = (i: number): readonly [number, number] => {
-      const a = (i / ring.length) * Math.PI * 2;
-      return [Math.cos(a), 0.5 + 0.5 * Math.sin(a)];
-    };
-    for (let i = 0; i < ring.length; i += 1) this.tri(centre, ring[i], ring[(i + 1) % ring.length], colour, [[0, 0.5], at(i), at(i + 1)]);
-  }
-
-  /** A strip between two runs of points of equal length: a frond, a leaf, a tube's side. */
-  strip(left: readonly P3[], right: readonly P3[], colour: RGB): void {
-    const n = left.length - 1;
-    for (let i = 0; i < n; i += 1) this.quad(left[i], right[i], right[i + 1], left[i + 1], colour, [[-1, i / n], [1, i / n], [1, (i + 1) / n], [-1, (i + 1) / n]]);
-  }
-
-  get triangles(): number {
-    return this.count;
-  }
-
-  build(): THREE.BufferGeometry {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colours, 3));
-    geometry.setAttribute('aLeaf', new THREE.Float32BufferAttribute(this.leaf, 2));
-    geometry.computeBoundingSphere();
-    return geometry;
-  }
-}
-
-/** A point turned about +y by `angle`. */
-function turned(p: P3, angle: number): P3 {
-  const c = Math.cos(angle), s = Math.sin(angle);
-  return [p[0] * c - p[2] * s, p[1], p[0] * s + p[2] * c];
-}
-
 /**
  * A frond or a broad leaf: a strip along a curve of (radius, height)
  * points with a half-width at each, in the vertical plane at `angle`,
@@ -1269,47 +1222,6 @@ function frond(soup: Soup, curve: readonly (readonly [number, number])[], halfWi
     right.push(turned([r, y, halfWidths[i]], angle));
   }
   soup.strip(left, right, colour);
-}
-
-/** A closed tube along +y between two heights, `sides` faces, radii at the foot and the top. */
-function tube(soup: Soup, sides: number, y0: number, y1: number, r0: number, r1: number, colour: RGB, x1 = 0): void {
-  const foot: P3[] = [];
-  const top: P3[] = [];
-  for (let i = 0; i < sides; i += 1) {
-    const a = (i / sides) * Math.PI * 2;
-    foot.push([Math.cos(a) * r0, y0, Math.sin(a) * r0]);
-    top.push([Math.cos(a) * r1 + x1, y1, Math.sin(a) * r1]);
-  }
-  for (let i = 0; i < sides; i += 1) {
-    const j = (i + 1) % sides;
-    soup.quad(foot[i], foot[j], top[j], top[i], colour);
-  }
-}
-
-/**
- * An eight-point blob ring in the plane at `angle`, about (0, cy), with
- * radii rx across and ry up, wobbled INWARD so it is not an ellipse and
- * never reaches past the radii: the unit stays the unit.
- */
-function blob(cy: number, rx: number, ry: number, angle: number, wobble: number): P3[] {
-  const ring: P3[] = [];
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2;
-    const w = 1 - wobble * (0.5 + 0.5 * Math.sin(a * 3 + angle * 5));
-    ring.push(turned([Math.cos(a) * rx * w, cy + Math.sin(a) * ry * w, 0], angle));
-  }
-  return ring;
-}
-
-/** A horizontal eight-point ring at height `y`, radius `r`, wobbled inward. */
-function cap(y: number, r: number, wobble: number): P3[] {
-  const ring: P3[] = [];
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2;
-    const w = 1 - wobble * (0.5 + 0.5 * Math.sin(a * 3 + 1));
-    ring.push([Math.cos(a) * r * w, y, Math.sin(a) * r * w]);
-  }
-  return ring;
 }
 
 /**
@@ -1439,50 +1351,6 @@ export function leafGeometry(): THREE.BufferGeometry {
     leaf(side[1], side[2], rib[1]);
     leaf(side[2], tip, rib[1]);
   }
-  return soup.build();
-}
-
-/**
- * A shrub: a short brown stem under a canopy of three crossed vertical
- * blobs and a horizontal cap, white. Unit: height 1, width
- * `SHRUB_UNIT_WIDTH`. Forty triangles.
- */
-export function shrubGeometry(): THREE.BufferGeometry {
-  const soup = new Soup();
-  tube(soup, 4, 0, 0.4, 0.035, 0.025, STEM_BROWN);
-  for (let i = 0; i < 3; i += 1) {
-    const angle = i * (Math.PI / 3) + 0.2;
-    soup.fan(turned([0, 0.65, 0], angle), blob(0.65, 0.5, 0.35, angle, 0.12), WHITE);
-  }
-  soup.fan([0, 0.78, 0], cap(0.75, 0.42, 0.15), WHITE);
-  return soup.build();
-}
-
-/**
- * A broad-leaved ground plant: three wide leaves reaching out and up
- * from the foot, then drooping. Unit: the leaves' top at y = 1, their
- * tips `BROADLEAF_UNIT_REACH` out. Twenty-four triangles.
- */
-export function broadleafGeometry(): THREE.BufferGeometry {
-  const soup = new Soup();
-  const curve: (readonly [number, number])[] = [[0, ROOTED], [0.05, 0.13], [0.35, 0.5], [0.7, 1.0], [1.0, 0.8]];
-  const widths = [0.03, 0.04, 0.25, 0.32, 0.12];
-  for (let i = 0; i < 3; i += 1) frond(soup, curve, widths, i * (2 * Math.PI / 3) + 0.5, WHITE);
-  return soup.build();
-}
-
-/**
- * The coastal spreader: a low mound — two crossed vertical blobs, wide
- * and low, under a horizontal cap. Unit: height 1, spread
- * `COASTAL_UNIT_SPREAD` across. Twenty-four triangles.
- */
-export function coastalGeometry(): THREE.BufferGeometry {
-  const soup = new Soup();
-  for (let i = 0; i < 2; i += 1) {
-    const angle = i * (Math.PI / 2) + 0.4;
-    soup.fan(turned([0, 0.5, 0], angle), blob(0.5, 1.0, 0.5, angle, 0.1), WHITE);
-  }
-  soup.fan([0, 0.7, 0], cap(0.62, 0.8, 0.12), WHITE);
   return soup.build();
 }
 

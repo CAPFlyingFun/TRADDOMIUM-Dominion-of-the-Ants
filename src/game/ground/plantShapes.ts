@@ -8,9 +8,8 @@ import type * as THREE from 'three';
 import { bladeGeometry, broadBladeGeometry, BLADE_OBJ_FACES } from '../../engine/flora/bladeGeometry';
 import { ROCK_VARIANTS, rockGeometry, stoneGeometry, twigGeometry } from '../../engine/flora/propGeometry';
 import { bakeUnitTree, type TreeShape } from '../../engine/flora/treeGeometry';
-import {
-  broadleafGeometry, coastalGeometry, fernGeometry, flowerGeometry, leafGeometry, reedGeometry, seedHeadGeometry, shrubGeometry,
-} from '../../engine/flora/WorldObjects';
+import { broadleafGeometry, coastalGeometry, shrubGeometry } from '../../engine/flora/leafy';
+import { fernGeometry, flowerGeometry, leafGeometry, reedGeometry, seedHeadGeometry } from '../../engine/flora/WorldObjects';
 import type { ObjectFamily } from '../../engine/world/objects/families';
 import type { PlantShape, PlantShapes } from './plantSolids';
 import type { SurfaceKind } from './surface';
