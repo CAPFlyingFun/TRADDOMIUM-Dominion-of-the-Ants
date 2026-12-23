@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { WorldSettings } from '../../src/game/settings';
 import { FRAME_MS, Room } from './netRig';
 
-/** Sprints and presses Jump every `gap` frames, with a real host judging every move. */
+/** Sprints and presses Hop every `gap` frames, with a real host judging every move. */
 async function hopping(kind: 'worker' | 'soldier', gap: number, seconds: number, settings: Partial<WorldSettings> = {}): Promise<{ refused: number; hops: number }> {
   const room = new Room();
   const phone = room.phone('p-hop', { kind, settings });

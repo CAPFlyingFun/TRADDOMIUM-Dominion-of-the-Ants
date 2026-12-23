@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { newBody } from '../../src/game/ants/body';
 import { bodyLength, hopHeightOf, sprintSpeedOf, type AntKindId } from '../../src/game/ants/kinds';
 import { levelAt, MARCH, RUSH, speedAt, strainOf } from '../../src/game/ants/paces';
-import { stepAnt } from '../../src/game/ants/motion';
+import { isFlying, stepAnt } from '../../src/game/ants/motion';
 import { DEFAULT_SETTINGS, readSettings, type WorldSettings } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
 import { world } from '../../src/engine/world/coords';
@@ -148,11 +148,31 @@ describe('a hop', () => {
     expect(t).toBeGreaterThan(0.2);
   });
 
-  it('isn’t for an ant with wings: she takes off instead', () => {
+  it('is for an ant with wings too: up and down on her legs, without them', () => {
+    const w = new Walker(place([]), 'flyer'), length = bodyLength('flyer', DEFAULT_SETTINGS);
+    w.step(push(0, 0, jump), 1 / 60);
+    let top = 0, winged = false;
+    w.run(push(0, 0), 1, 1 / 60, () => {
+      top = Math.max(top, w.y);
+      winged ||= isFlying(w.body);
+    });
+    expect(winged).toBe(false);
+    expect(top / length).toBeGreaterThan(1.4);
+    expect(top / length).toBeLessThan(1.6);
+    expect(w.body.mode).toBe('surface');
+    expect(w.body.stamina).toBeLessThan(1);
+  });
+
+  it('can turn into flying half way up, and there is none to be had in the air', () => {
     const w = new Walker(place([]), 'flyer');
     w.step(push(0, 0, jump), 1 / 60);
-    expect(w.body.mode).toBe('surface');
-    expect(w.body.stamina).toBe(1);
+    w.run(push(0, 0), 0.1, 1 / 60);
+    w.step(push(0, 0, { fly: true }), 1 / 60);
+    expect(isFlying(w.body)).toBe(true);
+    w.run(push(0, 0, { lift: 1 }), 1, 1 / 60);
+    expect(w.y).toBeGreaterThan(3);
+    w.step(push(0, 0, jump), 1 / 60);
+    expect(isFlying(w.body)).toBe(true);
   });
 
   it('is letting go, on a wall or under a leaf: a push away from it and a real fall, not a slow hop', () => {

@@ -118,12 +118,14 @@ describe('the buttons', () => {
     c.read();
     expect(button('rise').hidden).toBe(true);
     expect(button('jump').hidden).toBe(false);
+    expect(button('jump').textContent?.trim()).toBe('Hop');
     expect(pick('name').textContent).toBe('March');
 
     h.update(hudFrame('flyer'));
     c.read();
     expect(button('rise').hidden).toBe(false);
     expect(button('rise').textContent).toBe('Fly');
+    expect(button('jump').hidden).toBe(false);
     expect(button('sink').hidden).toBe(true);
 
     const body = newBody('flyer', world(0, 0), 50);
@@ -133,6 +135,7 @@ describe('the buttons', () => {
     expect(button('rise').textContent).toBe('Up');
     expect(button('sink').hidden).toBe(false);
     expect(button('land').hidden).toBe(false);
+    expect(button('jump').hidden).toBe(true);
     // The paces are for her feet: up here there is nothing to open.
     expect(pick('name').textContent).toBe('Flying');
     tapPace('menu');
@@ -147,7 +150,7 @@ describe('the buttons', () => {
     let f = c.read();
     expect(f.fly).toBe(true);
     expect(f.lift).toBe(0);
-    cockpit.airborne = true;
+    cockpit.flying = true;
     f = c.read();
     expect(f.fly).toBe(false);
     expect(f.lift).toBe(1);
@@ -941,7 +944,7 @@ describe('Edit controls', () => {
       return all.every((a, i) => all.slice(i + 1).every((b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
     };
     expect(clear()).toBe(true);
-    // Jump dragged right onto Land: red while it is there, beside it once let go.
+    // Hop dragged right onto Land: red while it is there, beside it once let go.
     touch(outline('jump'), 'pointerdown', 1, 400, 200);
     touch(outline('jump'), 'pointermove', 1, 400, 130);
     expect(outline('jump').classList.contains('is-blocked')).toBe(true);

@@ -62,7 +62,7 @@
 
 /* ---- The buttons ------------------------------------------------------- */
 
-/* Fly and Up share a place, so tap and keep holding climbs. Jump has the corner. */
+/* Fly and Up share a place, so tap and keep holding climbs. Hop has the corner. */
 .pad {
   position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(14px + var(--safe-b));
   display: grid; grid-template: 'rise land' 72px 'sink jump' 72px / 72px 72px; gap: 10px;

@@ -12,7 +12,8 @@
 export interface Cockpit {
   /** Written by the screen, from her body. */
   flies: boolean;
-  airborne: boolean;
+  /** Up on her wings. Not while she hops or falls. */
+  flying: boolean;
   spent: boolean;
   /** The pace she is really going at, 1 a creep .. 5 a rush. 0 while she stands or flies. */
   going: number;
@@ -33,7 +34,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, airborne: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, flying: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

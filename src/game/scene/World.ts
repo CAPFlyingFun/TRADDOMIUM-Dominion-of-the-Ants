@@ -224,7 +224,7 @@ export class World {
       const k = 1 - Math.exp(-dt / 0.12);
       const { going } = this;
       set(going, going.x + ((body.at.wx - wx) / dt - going.x) * k, going.y + ((body.height - height) / dt - going.y) * k, going.z + ((body.at.wz - wz) / dt - going.z) * k);
-      const most = body.mode === 'air' && ANT_KINDS[body.kind].flies ? settings.flightSpeed : sprintSpeedOf(body.kind, settings);
+      const most = isFlying(body) ? settings.flightSpeed : sprintSpeedOf(body.kind, settings);
       this.blur.update(body.speed, most, this.mine.now, dt);
     }
     if (locked) this.mindLock(dt);

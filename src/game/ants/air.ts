@@ -72,7 +72,7 @@ export function drop(body: AntBody, notes: Notes): void {
 }
 
 /**
- * Jump pressed. Standing on something, she hops: straight up, and along the way
+ * Hop pressed. Standing on something, she hops: straight up, and along the way
  * the stick points at the speed she was going. Hanging on a stem, a wall or the
  * underside of a leaf, she lets go instead, with a push away from it, and falls.
  * `along` is where the stick points, unit, and `speed` how fast that way.

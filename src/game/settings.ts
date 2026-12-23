@@ -31,6 +31,7 @@ export interface WorldSettings {
   /** How high each ant's hop goes, in her own body lengths above what she hops from. Fire ants aren't jumpers: 2 at the very most. */
   readonly hopWorker: number;
   readonly hopSoldier: number;
+  readonly hopFlyer: number;
   /** Seconds a hop takes to its top, and back down to the height it began at. After that she simply falls. */
   readonly hopUp: number;
   readonly hopDown: number;
@@ -98,6 +99,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('speed', 'flightSpeed', 'Flying speed', 'cm/s', 70, 5, 300, 5, true),
   spec('hop', 'hopWorker', 'Worker hop height', '× her length', 1.5, 0.5, 2, 0.1, true),
   spec('hop', 'hopSoldier', 'Soldier hop height', '× her length', 1.5, 0.5, 2, 0.1, true),
+  spec('hop', 'hopFlyer', 'Flyer hop height', '× her length', 1.5, 0.5, 2, 0.1, true),
   spec('hop', 'hopUp', 'Hop: time going up', 's', 0.18, 0.05, 0.5, 0.01, true),
   spec('hop', 'hopDown', 'Hop: time coming down', 's', 0.35, 0.1, 1.2, 0.01, true),
   spec('hop', 'hopReach', 'Hop: farthest it carries her', '× her length', 12, 4, 40, 1, true),

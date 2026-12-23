@@ -168,7 +168,7 @@ export class Controls {
     f.jump = this.jump;
     f.switchView = this.view;
     f.lift = Math.min(1, Math.max(-1, this.held('KeyE') - this.held('KeyQ')
-      + (cockpit.airborne && this.thumbs.held('rise') ? 1 : 0) - (this.thumbs.held('sink') ? 1 : 0)));
+      + (cockpit.flying && this.thumbs.held('rise') ? 1 : 0) - (this.thumbs.held('sink') ? 1 : 0)));
     this.fly = this.jump = this.view = false;
     this.show();
   }
@@ -265,7 +265,7 @@ export class Controls {
     movable('rise', `${ICONS.fly}${ICONS.up}<span>Fly</span>`, 'Fly', pad, 'Fly / Up');
     movable('land', `${ICONS.land}<span>Land</span>`, 'Land', pad);
     movable('sink', `${ICONS.down}<span>Down</span>`, 'Down', pad);
-    movable('jump', `${ICONS.jump}<span>Jump</span>`, 'Jump', pad);
+    movable('jump', `${ICONS.jump}<span>Hop</span>`, 'Hop', pad);
     movable('view', `${ICONS.eye}<span>View</span>`, 'Look through her eyes', layer, 'View');
     // Last, so it lies over a stick that was put down close to it.
     layer.append(picker.element);
@@ -313,23 +313,23 @@ export class Controls {
 
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
-    const { flies, airborne, spent, firstPerson, editing } = cockpit;
+    const { flies, flying, spent, firstPerson, editing } = cockpit;
     const panelOpen = hushed();
-    const flying = flies && airborne;
     if (panelOpen) this.picker.open(false);
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, spent, flying: flying && !editing });
-    const now = `${+flies + +airborne * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32}`;
+    const now = `${+flies + +flying * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
     this.layer.hidden = panelOpen && !editing;
     b('rise').hidden = !flies && !editing;
-    b('rise').classList.toggle('is-resting', spent && !airborne);
-    b('rise').classList.toggle('is-lift', airborne);
-    b('rise').setAttribute('aria-label', airborne ? 'Up' : 'Fly');
-    (b('rise').querySelector('span') as HTMLElement).textContent = airborne ? 'Up' : 'Fly';
+    b('rise').classList.toggle('is-resting', spent && !flying);
+    b('rise').classList.toggle('is-lift', flying);
+    b('rise').setAttribute('aria-label', flying ? 'Up' : 'Fly');
+    (b('rise').querySelector('span') as HTMLElement).textContent = flying ? 'Up' : 'Fly';
     b('sink').hidden = b('land').hidden = !flying && !editing;
-    b('jump').hidden = flies && !editing;
+    // On her feet every ant hops, wings or not.
+    b('jump').hidden = flying && !editing;
     b('jump').classList.toggle('is-resting', spent);
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
@@ -418,7 +418,7 @@ export class Controls {
       const tapped = lifted ? thumbs.tapping(e.pointerId) : '';
       if (!thumbs.up(e.pointerId)) return;
       // A pace is picked by a tap, not by landing on it: a thumb may only be on its way to walk her.
-      if (tapped === PICK) this.picker.open(!this.picker.isOpen && !(cockpit.flies && cockpit.airborne));
+      if (tapped === PICK) this.picker.open(!this.picker.isOpen && !cockpit.flying);
       else if (tapped.startsWith(PACE)) this.pick(tapped.slice(PACE.length) as PaceId);
       if (lock && s !== null) this.engage(s.x - s.fromX, s.fromY - s.y);
       this.unpress();
@@ -476,7 +476,7 @@ export class Controls {
   private press(id: string): void {
     if (id === 'lock' && performance.now() - this.lockedAt > LOCK_BOUNCE) this.unlock('player');
     // The same button climbs once she is up, so tap and keep holding just works.
-    if (id === 'land' || (id === 'rise' && !cockpit.airborne)) this.fly = true;
+    if (id === 'land' || (id === 'rise' && !cockpit.flying)) this.fly = true;
     if (id === 'jump') this.jump = true;
     if (id === 'view') this.view = true;
     this.show();

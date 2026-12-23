@@ -10,6 +10,7 @@
 import './controls.css';
 import type { AntBody } from '../ants/body';
 import { ANT_KINDS } from '../ants/kinds';
+import { isFlying } from '../ants/motion';
 import { levelAt, PACES, speedAt } from '../ants/paces';
 import { MineBox } from '../mine';
 import type { LinkState, LinkStatus } from '../net/link';
@@ -182,7 +183,7 @@ export class Hud {
     const { body, link } = f;
     const now = performance.now();
     cockpit.flies = ANT_KINDS[body.kind].flies;
-    cockpit.airborne = body.mode === 'air';
+    cockpit.flying = isFlying(body);
     cockpit.spent = body.spent;
     const soon = this.frames % SOON === 0;
     this.frames++;

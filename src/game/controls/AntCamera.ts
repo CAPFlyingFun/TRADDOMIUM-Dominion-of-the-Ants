@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import type { AntBody } from '../ants/body';
+import { isFlying } from '../ants/motion';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import { set, v3, type Vec3 } from '../vec';
 import { cockpit } from './cockpit';
@@ -203,8 +204,8 @@ export class AntCamera {
       return;
     }
     // The same for a hop, so she is seen to leave the ground and the ground isn't seen to leave her.
-    if (body.mode === 'surface' || !cockpit.flies) this.lag -= dx * up.x + dy * up.y + dz * up.z;
-    const hopping = body.mode === 'air' && !cockpit.flies;
+    if (!isFlying(body)) this.lag -= dx * up.x + dy * up.y + dz * up.z;
+    const hopping = body.mode === 'air' && !isFlying(body);
     const most = (hopping ? 1.6 : 0.35) * L;
     this.lag = clamp(this.lag * Math.exp(-dt / (hopping ? 0.4 : 0.08)), -most, most);
   }

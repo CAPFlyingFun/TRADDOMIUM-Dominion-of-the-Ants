@@ -30,8 +30,8 @@ export interface AntKind {
   readonly stamina: number;
   readonly carry: number;
   readonly flies: boolean;
-  /** The setting that says how high she hops, or null for one that takes off instead. */
-  readonly hop: 'hopWorker' | 'hopSoldier' | null;
+  /** The setting that says how high she hops, or null for one that doesn't. */
+  readonly hop: 'hopWorker' | 'hopSoldier' | 'hopFlyer' | null;
 }
 
 export const ANT_KINDS: Readonly<Record<AntKindId, AntKind>> = Object.freeze({
@@ -45,7 +45,7 @@ export const ANT_KINDS: Readonly<Record<AntKindId, AntKind>> = Object.freeze({
   }),
   flyer: Object.freeze({
     id: 'flyer', name: 'Flyer', blurb: 'A young winged queen. Scouts, dives and gets away.',
-    model: 'models/queen-winged.glb', lengthMm: 8, run: 'flyerSpeed', health: 1, bite: 0.7, stamina: 1, carry: 0.3, flies: true, hop: null,
+    model: 'models/queen-winged.glb', lengthMm: 8, run: 'flyerSpeed', health: 1, bite: 0.7, stamina: 1, carry: 0.3, flies: true, hop: 'hopFlyer',
   }),
 });
 
