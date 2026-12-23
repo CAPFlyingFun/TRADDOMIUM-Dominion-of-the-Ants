@@ -70,9 +70,8 @@ export class ViewFrame {
     copy(this.ahead, flat);
   }
 
-  /** Ease toward her up. Give the world's up while she's in the air or the water. `haste` above 1 is for when she can't be seen from here. */
-  settle(up: Readonly<Vec3>, seconds: number, haste = 1): void {
-    const dt = seconds * haste;
+  /** Ease toward her up. Give the world's up while she's in the air or the water. */
+  settle(up: Readonly<Vec3>, dt: number): void {
     const k = 1 - Math.exp(-dt / AVERAGE);
     set(this.mean, this.mean.x + (up.x - this.mean.x) * k, this.mean.y + (up.y - this.mean.y) * k, this.mean.z + (up.z - this.mean.z) * k);
     this.aimFor();

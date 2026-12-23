@@ -80,6 +80,8 @@ export class World {
   private readonly hud: Hud;
   private readonly detail: GroundDetail;
   private readonly surface: CombinedSurface;
+  /** The ground alone: all that stops the camera behind her. What stands on it goes see-through instead. */
+  private readonly bare: CombinedSurface;
   private readonly offCorrection: () => void;
   private readonly offMine: () => void;
   private readonly blur: SpeedBlur;
@@ -91,6 +93,8 @@ export class World {
   private readonly course = new Course();
   private wasLocked = false;
   private flew = false;
+  /** Pictures drawn so far. */
+  private drawn = 0;
   /** How she really moved over the last few frames, cm/s, world axes. */
   private readonly going = v3();
   private readonly frames = new FrameCount();
@@ -152,6 +156,7 @@ export class World {
       return this.detail.heightAt(spot);
     });
     this.surface = new CombinedSurface(this.detail, this.detail, (at) => island.waterAt(at));
+    this.bare = new CombinedSurface(this.detail, null, (at) => island.waterAt(at));
 
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn));
     this.me = new AntView(identity.kind);
@@ -220,13 +225,16 @@ export class World {
     const pose = poseOf(body);
     link.update(pose, body.growth);
 
-    this.camera.follow(body, bodyLength(body.kind, settings), this.surface, dt);
+    const length = bodyLength(body.kind, settings), inTheWay = this.camera.firstPerson ? this.surface : this.bare;
+    this.camera.follow(body, length, inTheWay, dt);
     const hour = gameHour(link.worldMs(), settings);
     this.passes.sync();
     this.island.update(body.at, this.passes.near.position.y, this.passes.far, hour, dt);
     // The island may have moved the drawing origin; the camera has to follow it.
-    this.camera.follow(body, bodyLength(body.kind, settings), this.surface, 0);
-    this.detail.update(body.at, body.height, dt, bodyLength(body.kind, settings));
+    this.camera.follow(body, length, inTheWay, 0);
+    this.detail.update(body.at, body.height, dt, length);
+    this.passes.sync();
+    this.detail.clearTheView(this.passes.near, body, length, !this.camera.firstPerson, dt);
     this.pictures.tick(dt);
 
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : pose, body.travelled, settings, dt, undefined, this.surface);
@@ -284,6 +292,8 @@ export class World {
 
   render(): void {
     this.markFar();
+    if (this.drawn === 2) this.buildThinned();
+    this.drawn += 1;
     this.passes.render(this.scene, this.island.background, this.dots.layers === null ? null : {
       dots: this.dots.layers, sky: this.island.dome,
       toHer: this.camera.firstPerson ? 0 : this.me.group.position.distanceTo(this.passes.near.position),
@@ -297,6 +307,13 @@ export class World {
         above: body.mode === 'air' ? this.passes.near.position.y - this.detail.heightAt(body.at) : null, her: this.me.group.position, length: bodyLength(body.kind, this.options.link.settings.now), seen: !this.camera.firstPerson,
       });
     }
+  }
+
+  /** Have the chip build the materials that can thin while she is still looking round, or the first leaf in the way would stop the picture for a moment. */
+  private buildThinned(): void {
+    this.detail.wearThinned(true);
+    this.options.gl.compile(this.scene, this.passes.near);
+    this.detail.wearThinned(this.detail.see.on);
   }
 
   /** As many dots as she asked for and the screen has. */

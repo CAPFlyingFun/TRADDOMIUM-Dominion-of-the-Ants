@@ -149,6 +149,14 @@ export const TEXTURE_LEVELS = Object.freeze({
  */
 export const DEPTH_LENGTHS = Object.freeze({ whole: 3, none: 4.5 });
 
+/**
+ * WHAT IS BETWEEN THE CAMERA AND HER (`ground/SeeThrough.ts`). `keep` is the share of a leaf still drawn there, as in TOTL.
+ * It goes in a cone: `atCamera` and `atHer` are how far round it reaches at either end, and it stops `before` her, all in
+ * body lengths. From far off it is never narrower round her than `share` of the way to her. Nothing lower than `floor` over what she stands on goes. `soft` is the share of the cone its edge takes.
+ * `speed` is how quickly things fade, a second, and `linger` how long they stay so once nothing is in the way, seconds.
+ */
+export const SEE_THROUGH = Object.freeze({ keep: 0.22, atCamera: 0.5, atHer: 1.7, share: 0.25, before: 0.12, floor: 0.12, soft: 0.45, speed: 12, linger: 0.25 });
+
 /** In a stress test an insect this far from the eye, cm, is drawn with about this share of its triangles. It moves the same. */
 export const LIGHT_INSECTS = Object.freeze({ from: 10, share: 0.25 });
 

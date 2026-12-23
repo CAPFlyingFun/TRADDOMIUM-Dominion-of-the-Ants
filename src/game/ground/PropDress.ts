@@ -22,6 +22,7 @@ import { FLOWER_UNIT_HEAD } from '../../engine/world/objects/plantTransform';
 import { castInto, nearSunLoop, SKY_SHARE } from './NearShadow';
 import { MATERIALS, type MaterialName, type MaterialSpec } from './materials';
 import type { GroundPaint } from './paint';
+import { SEE_THROUGH_DEFINES, SEE_THROUGH_HEAD, seeThroughTest, type SeeThrough } from './SeeThrough';
 import { LEVELS_GLSL, PICTURES_GLSL, reads } from './Pictures';
 import { LAYER } from './tiles';
 import { unrolled } from './unrolled';
@@ -41,9 +42,16 @@ const leafy = (kind: Kind): boolean => kind !== 'wood' && kind !== 'palm' && kin
 
 export class PropDress {
   private readonly made = new Map<string, THREE.MeshLambertMaterial>();
+  /** Every plant's mesh, and what it wears whole and thinned. */
+  private readonly worn: { mesh: THREE.InstancedMesh; whole: THREE.Material; thinned: THREE.Material }[] = [];
   private done = false;
 
-  constructor(private readonly paint: GroundPaint) {}
+  constructor(private readonly paint: GroundPaint, private readonly see: SeeThrough['uniforms'] | null = null) {}
+
+  /** Put on the materials that can thin (`SeeThrough.ts`), or take them off. */
+  thin(on: boolean): void {
+    for (const w of this.worn) w.mesh.material = on ? w.thinned : w.whole;
+  }
 
   /** Look for the plants, once they are in the scene. Cheap to call every frame. */
   dress(scene: THREE.Object3D | null): void {
@@ -54,7 +62,9 @@ export class PropDress {
     for (const mesh of plants.children as THREE.InstancedMesh[]) {
       const kind = mesh.userData.shape === 'palm' ? 'palm' : KINDS[mesh.name];
       if (kind === undefined) continue;
-      mesh.material = this.material(kind, mesh.material as THREE.MeshLambertMaterial);
+      const plain = mesh.material as THREE.MeshLambertMaterial, whole = this.material(kind, plain, false);
+      mesh.material = whole;
+      if (this.see !== null) this.worn.push({ mesh, whole, thinned: this.material(kind, plain, true) });
       if (leafy(kind)) mesh.geometry.setAttribute('aSheet', new THREE.Float32BufferAttribute(unrolled(mesh.geometry.getAttribute('position').array as Float32Array, mesh.geometry.getAttribute('aLeaf').array as Float32Array), 3));
       // Blades are too many to draw again for their shade.
       if (mesh.name === 'twig' || mesh.name === 'stone') castInto('near', mesh);
@@ -63,14 +73,16 @@ export class PropDress {
     }
   }
 
-  private material(kind: Kind, plain: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
-    const key = `${kind}:${plain.vertexColors}`;
+  private material(kind: Kind, plain: THREE.MeshLambertMaterial, thins: boolean): THREE.MeshLambertMaterial {
+    const key = `${kind}:${plain.vertexColors}${thins ? ':thins' : ''}`;
     const known = this.made.get(key);
     if (known !== undefined) return known;
     const material = plain.clone();
+    if (thins) material.defines = { ...SEE_THROUGH_DEFINES };
     material.customProgramCacheKey = () => `dominion:prop:12:${key}`;
     material.onBeforeCompile = (shader) => {
       for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uRelief', 'uDryLeaf', 'uGreenLeaf', 'uBark', 'uLava', 'uGrass', 'uFoliage', 'uPalm', 'uPetal']) shader.uniforms[u] = this.paint.uniforms[u];
+      if (thins) Object.assign(shader.uniforms, this.see);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
           ${leafy(kind) ? 'attribute vec2 aLeaf;\nattribute vec3 aSheet;\nvarying vec2 vLeaf;\nvarying vec3 vSheet;' : ''}
@@ -92,7 +104,8 @@ export class PropDress {
           #endif
           ${leafy(kind) ? 'vLeaf = aLeaf;' : ''}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${COMMON}\n${leafy(kind) ? 'varying vec2 vLeaf;\nvarying vec3 vSheet;' : ''}`)
+        .replace('#include <common>', `#include <common>\n${COMMON}\n${leafy(kind) ? 'varying vec2 vLeaf;\nvarying vec3 vSheet;' : ''}\n${SEE_THROUGH_HEAD}`)
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${seeThroughTest(kind === 'wood' || kind === 'palm' || kind === 'shrub' || kind === 'coastal' ? 'vColor.r > vColor.g' : null)}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           ${LEVELS_GLSL}
           float away = length(vViewPosition);

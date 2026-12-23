@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
+import type { AntBody } from '../ants/body';
 import { toLocal } from '../../engine/world/origin';
 import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
 import type { Habitat } from '../../engine/world/habitat';
@@ -18,10 +19,11 @@ import type { PictureUniforms } from './Pictures';
 import { NEAR_SHADOW, NearShadow } from './NearShadow';
 import { GroundPaint } from './paint';
 import { GroundShape, HABITAT_STEP } from './shape';
-import type { Solid, SolidSource, SurfaceKind } from './surface';
+import { CombinedSurface, type Solid, type SolidSource, type SurfaceKind } from './surface';
 import { plantShapes } from './plantShapes';
 import { PlantSolids } from './plantSolids';
 import { PropDress } from './PropDress';
+import { SeeThrough } from './SeeThrough';
 import { SolidIndex } from './SolidIndex';
 import { ThingsView } from './ThingsView';
 import { ThingStore } from './thingStore';
@@ -43,6 +45,8 @@ export interface GroundDetailOptions {
 /** Above this, cm, the fine ground isn't drawn at all. */
 const TOO_HIGH = 520;
 const clock = (): number => performance.now();
+/** For a ray that asks only about what stands on the ground. */
+const NO_GROUND = { heightAt: (): number => -1e9 };
 /** Habitat grid points known each way round her. */
 const KNOWN = 30;
 
@@ -56,6 +60,9 @@ export class GroundDetail implements SolidSource {
   private readonly things: ThingsView;
   private readonly plants: PlantSolids;
   private readonly solids: SolidIndex;
+  /** What hides her from the camera goes see-through. */
+  readonly see: SeeThrough;
+  private thinned = false;
   private readonly was = { wx: 0, wz: 0, known: false };
   private readonly shadow: NearShadow | null;
   private sun: THREE.DirectionalLight | null;
@@ -72,7 +79,8 @@ export class GroundDetail implements SolidSource {
     this.group.name = 'ground-detail';
     this.shape = new GroundShape(options.habitatAt);
     this.paint = new GroundPaint(this.shape, options.quality, options.pictures);
-    this.props = new PropDress(this.paint);
+    this.see = new SeeThrough(new CombinedSurface(NO_GROUND, this));
+    this.props = new PropDress(this.paint, this.see.uniforms);
     options.look.paint = this.paint;
     const heightAt = (wx: number, wz: number): number => options.baseHeight({ wx, wz } as WorldPoint) + this.shape.rise(wx, wz);
     this.mesh = new GroundMesh(MESH_SIZES[options.quality], this.paint, heightAt, options.baseHeight);
@@ -82,7 +90,7 @@ export class GroundDetail implements SolidSource {
     });
     this.store = new ThingStore(new ThingMaker(this.shape, heightAt, (wx, wz) => this.plants.under(wx, wz)));
     this.solids = new SolidIndex(this.store, this.plants);
-    this.things = new ThingsView(this.store, this.paint, options.quality);
+    this.things = new ThingsView(this.store, this.paint, options.quality, this.see.uniforms);
     this.group.add(this.mesh.group, this.things.group);
     this.sun = options.sun ?? null;
     const near = NEAR_SHADOW[options.quality];
@@ -145,6 +153,20 @@ export class GroundDetail implements SolidSource {
     this.paint.standing = Math.max(0, 1 - above / 0.8);
     this.paint.cut = near ? this.mesh.radius : 0;
     if (near) this.workAhead(at, height);
+  }
+
+  /** After the camera is in its place: fade what is between it and her. `seen` is false when she looks out of her own eyes. */
+  clearTheView(camera: THREE.PerspectiveCamera, body: AntBody, length: number, seen: boolean, dt: number): void {
+    this.see.update(camera, body, length, seen, dt);
+    this.wearThinned(this.see.on);
+  }
+
+  /** The materials that can thin, on or off. Also for having them built before they are needed. */
+  wearThinned(on: boolean): void {
+    if (on === this.thinned) return;
+    this.thinned = on;
+    this.props.thin(on);
+    this.things.thin(on);
   }
 
   /** Have what she is about to climb worked out before she reaches it. */

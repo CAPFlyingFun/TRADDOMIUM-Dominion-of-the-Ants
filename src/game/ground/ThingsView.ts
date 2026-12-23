@@ -15,6 +15,7 @@ import { castInto, SKY_SHARE, nearSunLoop } from './NearShadow';
 import { LIGHT_GAIN, type GroundPaint } from './paint';
 import { SCRAPS, SCRAP_THICK } from './scraps';
 import type { ThingStore } from './thingStore';
+import { SEE_THROUGH_DEFINES, SEE_THROUGH_HEAD, seeThroughTest, type SeeThrough } from './SeeThrough';
 import { AT_SEEN, BALL, BITS, CLASSES, GRAINS, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings } from './things';
 import { MATERIALS } from './materials';
 import { LEVELS_GLSL, PICTURES_GLSL, reads } from './Pictures';
@@ -51,6 +52,8 @@ export class ThingsView {
   readonly group = new THREE.Group();
   private readonly stamps: Stamp[] = [];
   private readonly materials: THREE.Material[] = [];
+  /** What each mesh wears, whole and thinned. */
+  private readonly worn: { mesh: THREE.InstancedMesh; whole: THREE.Material; thinned: THREE.Material }[] = [];
   private readonly depths: THREE.MeshDepthMaterial[] = [];
   private readonly ant = { value: new THREE.Vector3() };
   /** Where it was last looked at from. The shadow pass has no other way to know. */
@@ -65,11 +68,11 @@ export class ThingsView {
   /** Things drawn. */
   count = 0;
 
-  constructor(private readonly store: ThingStore, private readonly paint: GroundPaint, quality: 'low' | 'medium' | 'high') {
+  constructor(private readonly store: ThingStore, private readonly paint: GroundPaint, quality: 'low' | 'medium' | 'high', private readonly see: SeeThrough['uniforms'] | null = null) {
     this.group.name = 'ground-things';
     const amount = THINGS_AMOUNT[quality];
     this.sight.value.fromArray(amount.sight as unknown as number[]);
-    const ball = this.material('ball'), stick = this.material('stick'), scrap = this.material('scrap'), tuft = this.material('tuft');
+    const [ball, stick, scrap, tuft] = (['ball', 'stick', 'scrap', 'tuft'] as const).map((kind) => [this.material(kind, false), this.material(kind, true)] as const);
     const more = quality === 'high' ? 1.8 : 1;
     this.stamp(ballShape(amount.round[0]), ball, 1500 * more, false);
     this.stamp(ballShape(amount.round[1]), ball, 700 * more, true);
@@ -80,9 +83,15 @@ export class ThingsView {
     this.stamp(tuftShape(), tuft, 90, false);
   }
 
-  private stamp(shape: THREE.BufferGeometry, material: THREE.Material, room: number, shadow: boolean): void {
+  /** Put on the materials that can thin (`SeeThrough.ts`), or take them off. */
+  thin(on: boolean): void {
+    for (const w of this.worn) w.mesh.material = on ? w.thinned : w.whole;
+  }
+
+  private stamp(shape: THREE.BufferGeometry, [material, thinned]: readonly [THREE.Material, THREE.Material], room: number, shadow: boolean): void {
     const n = Math.round(room);
     const mesh = new THREE.InstancedMesh(shape, material, n);
+    this.worn.push({ mesh, whole: material, thinned });
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage);
     const thing = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -91,7 +100,7 @@ export class ThingsView {
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), CLASSES[BITS].far + 30);
     if (shadow) castInto('near', mesh);
     mesh.onBeforeRender = (_gl, _scene, camera) => { this.eye.value.setFromMatrixPosition(camera.matrixWorld).sub(this.group.position); };
-    if (shadow) mesh.customDepthMaterial = this.depth(material === this.materials[1]);
+    if (shadow) mesh.customDepthMaterial = this.depth(material === this.materials[2]);
     mesh.receiveShadow = true;
     mesh.count = 0;
     this.group.add(mesh);
@@ -240,11 +249,13 @@ export class ThingsView {
     }
   }
 
-  private material(kind: 'ball' | 'stick' | 'scrap' | 'tuft'): THREE.MeshLambertMaterial {
+  private material(kind: 'ball' | 'stick' | 'scrap' | 'tuft', thins: boolean): THREE.MeshLambertMaterial {
     const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
-    material.customProgramCacheKey = () => `dominion:things:12:${kind}`;
+    material.customProgramCacheKey = () => `dominion:things:13:${kind}`;
+    if (thins) material.defines = { ...SEE_THROUGH_DEFINES };
     material.onBeforeCompile = (shader) => {
       for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief']) shader.uniforms[u] = this.paint.uniforms[u];
+      if (thins) Object.assign(shader.uniforms, this.see);
       shader.uniforms.uAnt = this.ant;
       shader.uniforms.uEye = this.eye;
       shader.vertexShader = shader.vertexShader
@@ -290,7 +301,9 @@ export class ThingsView {
           varying float vWhat;
           vec3 bump = vec3(0.0);
           /** The grain at a point, and what it comes to on average where only plain colours are. */
-          vec4 grain(vec2 at, float layer) { return bare < 1.0 ? mix(texture(uTiles, vec3(at, layer)), vec4(0.502, 0.502, 0.5, 0.5), bare) : vec4(0.502, 0.502, 0.5, 0.5); }`)
+          vec4 grain(vec2 at, float layer) { return bare < 1.0 ? mix(texture(uTiles, vec3(at, layer)), vec4(0.502, 0.502, 0.5, 0.5), bare) : vec4(0.502, 0.502, 0.5, 0.5); }
+          ${SEE_THROUGH_HEAD}`)
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${seeThroughTest(null)}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           int what = int(vWhat);
           ${LEVELS_GLSL}
