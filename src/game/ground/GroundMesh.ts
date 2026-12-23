@@ -44,6 +44,8 @@ const REFERENCE_DRIFT = 600;
  */
 const RIM_FROM = 0.87;
 const RIM_TO = 0.985;
+/** What bumps and the survey between its points may add to the ball a square lies in. cm. */
+const SPARE = 40;
 
 interface Level {
   readonly step: number;
@@ -57,6 +59,8 @@ interface Level {
   ready: boolean;
   reference: number;
   hole: number;
+  /** The survey's height in the middle, at the corners and halfway along the sides, when it was last looked at. */
+  readonly ends: { cx: number; cz: number; known: boolean; low: number; high: number };
 }
 
 export class GroundMesh {
@@ -108,15 +112,15 @@ export class GroundMesh {
       attribute.setUsage(THREE.DynamicDrawUsage);
       geometry.setAttribute('aHeight', attribute);
       geometry.setIndex(this.indices[4]);
-      // Its true size, so the far picture (`scene/TwoPass.ts`) can skip it.
-      geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), (steps * step * 0.75 + 40) / Math.max(1, step));
+      // Its true size, so the far picture (`scene/TwoPass.ts`) can skip it: see `encircle`.
+      geometry.boundingSphere = new THREE.Sphere();
       const mesh = new THREE.Mesh(geometry, this.material(i === levels - 1));
       mesh.name = `ground-${i}`;
       mesh.receiveShadow = true;
       mesh.visible = false;
       mesh.renderOrder = i;
       this.group.add(mesh);
-      this.levels.push({ step, mesh, attribute, heights, cx: 0, cz: 0, ready: false, reference: 0, hole: 4 });
+      this.levels.push({ step, mesh, attribute, heights, cx: 0, cz: 0, ready: false, reference: 0, hole: 4, ends: { cx: 0, cz: 0, known: false, low: 0, high: 0 } });
     }
   }
 
@@ -192,7 +196,7 @@ export class GroundMesh {
     }
     this.first = first;
     const changed = this.surveyMoved();
-    if (changed) for (const l of levels) l.ready = false;
+    if (changed) for (const l of levels) l.ready = l.ends.known = false;
 
     // Coarsest first when starting from nothing, so there is always something under her.
     let whole = levels[top].ready ? FULL_PER_FRAME : levels.length;
@@ -236,6 +240,7 @@ export class GroundMesh {
       const p = toLocal(world(l.cx * l.step, l.cz * l.step));
       l.mesh.position.set(p.lx, l.reference, p.lz);
       l.mesh.scale.set(l.step, 1, l.step);
+      this.encircle(l);
       const inner = levels[i - 1];
       const hole = i === from ? 4 : ((inner.cx / 2 - l.cx) & 1) + 2 * ((inner.cz / 2 - l.cz) & 1);
       if (hole !== l.hole) {
@@ -250,6 +255,33 @@ export class GroundMesh {
     mid.set(here[0], here[1]);
     alongX.set((east[0] - here[0]) / reach, (east[1] - here[1]) / reach);
     alongZ.set((south[0] - here[0]) / reach, (south[1] - here[1]) / reach);
+  }
+
+  /**
+   * The ball a square lies in, by which it is known to be out of the picture. A
+   * square keeps the level it was begun at for as long as she walks, and the
+   * ground may have gone metres down since: the ball goes with the ground.
+   */
+  private encircle(l: Level): void {
+    const half = l.step * this.size.steps * 0.5, { ends } = l;
+    if (!ends.known || ends.cx !== l.cx || ends.cz !== l.cz) {
+      ends.cx = l.cx;
+      ends.cz = l.cz;
+      ends.known = true;
+      ends.low = Infinity;
+      ends.high = -Infinity;
+      for (let z = -1; z <= 1; z += 1) {
+        for (let x = -1; x <= 1; x += 1) {
+          const y = this.baseAt(world(l.cx * l.step + x * half, l.cz * l.step + z * half));
+          ends.low = Math.min(ends.low, y);
+          ends.high = Math.max(ends.high, y);
+        }
+      }
+    }
+    const ball = l.mesh.geometry.boundingSphere as THREE.Sphere;
+    ball.center.y = (ends.low + ends.high) / 2 - l.reference;
+    // The mesh is stretched sideways by its step, and a ball by the most a mesh is stretched any way.
+    ball.radius = (Math.hypot(half * Math.SQRT2, (ends.high - ends.low) / 2) + SPARE) / Math.max(1, l.step);
   }
 
   private leanAt(wx: number, wz: number): readonly [number, number] {

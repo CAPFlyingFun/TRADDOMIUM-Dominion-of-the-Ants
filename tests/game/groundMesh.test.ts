@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { FINEST_QUAD } from '../../src/engine/terrain/TerrainView';
@@ -92,6 +93,32 @@ describe('the fine ground', () => {
       const sheet = u + v <= 1 ? h(0, 0) + (h(1, 0) - h(0, 0)) * u + (h(0, 1) - h(0, 0)) * v : h(1, 1) + (h(0, 1) - h(1, 1)) * (1 - u) + (h(1, 0) - h(1, 1)) * (1 - v);
       expect(Math.abs(mesh.drawnAt(wx, wz, p) - sheet)).toBeLessThan(0.03);
     }
+  });
+
+  it('has every square inside the ball it is judged by, however far down she has come since it was begun', () => {
+    setOrigin(PLACES.start);
+    const { mesh } = build('medium');
+    const corner = new THREE.Vector3(), ball = new THREE.Sphere();
+    let at: WorldPoint = PLACES.start;
+    // From the start to the sea: 27 metres east and two down (Joshua's v3.0.19 pictures).
+    for (let i = 0; i <= 230; i += 1) {
+      at = world(PLACES.start.wx + i * 12, PLACES.start.wz);
+      mesh.update(at, 6, 40);
+      if (i % 46 !== 0) continue;
+      mesh.group.updateMatrixWorld(true);
+      for (const o of mesh.group.children as THREE.Mesh[]) {
+        if (!o.visible) continue;
+        ball.copy(o.geometry.boundingSphere as THREE.Sphere).applyMatrix4(o.matrixWorld);
+        const flat = o.geometry.getAttribute('position'), high = o.geometry.getAttribute('aHeight');
+        let out = 0;
+        for (let k = 0; k < flat.count; k += 1) {
+          corner.set(flat.getX(k), high.getX(k), flat.getZ(k)).applyMatrix4(o.matrixWorld);
+          out = Math.max(out, corner.distanceTo(ball.center) - ball.radius);
+        }
+        expect(out, `${o.name}, ${i * 0.12} m on`).toBeLessThanOrEqual(0);
+      }
+    }
+    expect(island.baseHeight(PLACES.start) - island.baseHeight(at)).toBeGreaterThan(150);
   });
 
   it('costs little to walk and rests its finest squares in the air', () => {
