@@ -15,6 +15,7 @@ import { tierFor, type TextureTier } from '../../engine/assets/textureQuality';
 import { fetchVeg } from '../../engine/assets/vegSource';
 import { WorldObjects } from '../../engine/flora/WorldObjects';
 import { OceanView } from '../../engine/sea/OceanView';
+import { waterOver } from '../../engine/sea/front';
 import { SeaTextures } from '../../engine/sea/SeaTextures';
 import { shadowFor } from '../../engine/sky/shadows';
 import { skyLook } from '../../engine/sky/skyLook';
@@ -148,10 +149,9 @@ export class Island {
     return this.field.heightAt(at);
   }
 
-  /** The sea's surface over a point, or null on dry land. */
+  /** The sea's surface over a point, or null where there is none right now: on a beach it ends at the foam, which comes and goes. */
   waterAt(at: WorldPoint): number | null {
-    const ground = this.field.heightAt(at);
-    return ground >= 0 ? null : this.swell.heightAt(at, -ground);
+    return waterOver(this.swell, at, -this.field.heightAt(at));
   }
 
   /** Wait for the detailed ground right around a point, so nobody drops when it arrives. The rest streams in. */

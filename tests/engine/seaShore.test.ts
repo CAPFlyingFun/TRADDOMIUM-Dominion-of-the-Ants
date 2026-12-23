@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { OceanView } from '../../src/engine/sea/OceanView';
 import type { SeaTextures } from '../../src/engine/sea/SeaTextures';
-import { FOAM_LINE, FRONT_HIGH, FRONT_LOW, makeWaterLook } from '../../src/engine/sea/waterLook';
+import { FRONT_HIGH, FRONT_LOW } from '../../src/engine/sea/front';
+import { FOAM_LINE, makeWaterLook } from '../../src/engine/sea/waterLook';
 import type { Heightfield } from '../../src/engine/world/heightfield';
 import { SeaSwell } from '../../src/engine/world/sea/swell';
 
@@ -48,6 +49,7 @@ describe('the ocean on the beach', () => {
     expect(FRONT_LOW).toBeLessThan(1);
     // The same swell that lifts the sheet moves the front, and the line of foam stands on the front.
     const at = (word: string): number => glsl.indexOf(word);
+    expect(at('float crest = clamp(sw')).toBeGreaterThan(0);
     expect(at('float crest = clamp(sw')).toBeLessThan(at('float swash = smoothstep(-0.6, 0.4, crest)'));
     expect(at('float swash')).toBeLessThan(at('float front = max('));
     expect(glsl).toContain(`mix(${FRONT_LOW.toFixed(2)}, ${FRONT_HIGH.toFixed(2)}, swash) + tongues`);

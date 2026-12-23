@@ -110,6 +110,7 @@
 import * as THREE from 'three';
 import { HORIZON_CLEAR } from '../sky/skyLook';
 import { KEEL, type SeaSwell } from '../world/sea/swell';
+import { folded, FRONT_GLSL } from './front';
 import type { TextureSlot } from './SeaTextures';
 
 /** How many ripple octaves a wearer may ask for. Four is the accepted look. */
@@ -387,15 +388,7 @@ export interface WaterLookOpts {
 export const SHORE_FOAM_NEAR = 3_500;
 export const SHORE_FOAM_FAR = 7_000;
 
-/**
- * THE WATER'S FRONT ON THE SAND, in world units of depth, which on a beach are
- * a dozen along it: where it stands between two waves and where a crest pushes
- * it, and how much of what follows is a solid line of foam. A soft edge a
- * step wide was no edge at all from an ant's height (Joshua, 2026-12-23: "the
- * water's edge is right there, but you can't see it").
- */
-export const FRONT_LOW = 0.95;
-export const FRONT_HIGH = 0.3;
+/** How much of what follows the water's front (`front.ts`) is a solid line of foam, in world units of depth. */
 export const FOAM_LINE = 0.8;
 
 export interface WaterLook {
@@ -550,6 +543,8 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
    * this seam: both ends are world positions in the millions and the GPU
    * is handed only what is left. See `centrePhases`.
    */
+  /** The sheet's middle, folded into one stretch of the front's tongues in float64, as everything else that is too big for the GPU. */
+  const frontMiddle = { value: new THREE.Vector2() };
   const eyeLocal = { value: new THREE.Vector2() };
   let eyeWorld = { x: 0, z: 0 };
   const refreshEye = (): void => {
@@ -651,6 +646,7 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
     shader.uniforms.uCentre = centre;
     shader.uniforms.uWavePhase = wavePhase;
     shader.uniforms.uOct = oct;
+    if (shore) shader.uniforms.uFrontAt = frontMiddle;
     shader.uniforms.uRipple = opts.ripple as { value: THREE.Texture };
     shader.uniforms.uFoam = opts.foam as { value: THREE.Texture };
     // The constant sheen, kept as the FALLBACK for a scene with no
@@ -714,7 +710,7 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
       + (isSea ? opts.swell.swellUniformChunk() : '') + '\n' + shader.fragmentShader
     )
       .replace('#include <common>', '#include <common>\n varying float vDepth;\n varying vec2 vLocal;\n varying vec2 vFlow;\n uniform vec2 uCentre;\n uniform vec2 uHoleLocal;\n uniform vec2 uOct[' + octaves + '];\n vec2 tiled(float T) { return (vLocal + mod(uCentre, vec2(T))) / T; }\n mat2 rrot(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }\n vec3 gRn = vec3(0.0);\n float gBody = 0.0;'
-        + (shore ? '\n float gCover = 0.0;\n float gFoam = 0.0;' : '')
+        + (shore ? '\n float gCover = 0.0;\n float gFoam = 0.0;\n uniform vec2 uFrontAt;' : '')
         + (swell ? '\n varying vec2 vSwell;\n varying float vSheet;' : '')
         + (opts.hole ? '\n uniform vec2 uHole;' : ''))
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -877,12 +873,11 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
             // it as the water draws back. The ONE change to the accepted
             // daytime look, asked for in Joshua's 2026-09-07 brief; see
             // the header and WASH_FLOOR.
-            ${shore ? `float swash = smoothstep(-0.6, 0.4, crest);
-            // THE FRONT: where the water stands right now. It runs up the sand under a crest and slides back after it,
-            // in tongues, and there it simply ends, as water does.
+            ${shore ? `// THE FRONT: where the water stands right now. It runs up the sand under a crest and slides back after it,
+            // in tongues, and there it simply ends, as water does. Her feet ask the same (front.ts).
+            vec2 frontXZ = vLocal + uFrontAt;
+            ${FRONT_GLSL}
             float pixel = fwidth(vDepth);
-            float tongues = (texture2D(uRipple, tiled(260.0)).r - 0.5) * 0.9 + (texture2D(uRipple, tiled(70.0)).g - 0.5) * 0.35;
-            float front = max(0.12, mix(${FRONT_LOW.toFixed(2)}, ${FRONT_HIGH.toFixed(2)}, swash) + tongues);
             edge = smoothstep(front - 0.5 * pixel - 0.03, front + 0.5 * pixel + 0.03, depth);
             // On it a line of foam, never thinner than the eye can hold: solid from afar, bubbles from close by.
             float bubbles = smoothstep(0.30, 0.62, dot(texture2D(uFoam, tiled(31.0) + uTime * vec2(0.01, 0.006)).rgb, vec3(0.3333)));
@@ -1034,6 +1029,7 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
     centreWorld = { x: wx, z: wz };
     wavePhase.value = opts.swell.centrePhases(wx, wz);
     fillOct(wx, wz);
+    frontMiddle.value.set(folded(wx), folded(wz));
     refreshHole();
     refreshEye();
   };

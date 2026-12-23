@@ -12,7 +12,7 @@ import type { SurfaceHit, SurfaceWorld } from '../ground/surface';
 import { newHit } from '../ground/surface';
 import { copy, set, v3, type Vec3 } from '../vec';
 import type { AntBody, MoveMode } from './body';
-import { WADE } from './feel';
+import { SINK_REACH, WADE } from './feel';
 import { newHop, type Hop } from './hop';
 import { ANT_KINDS } from './kinds';
 import { newSteering, type Steering } from './steer';
@@ -109,10 +109,13 @@ export class Probe {
   private ground!: SurfaceWorld;
 
   /** Once per step. The water is taken as flat over the distance of one step. */
-  begin(ground: SurfaceWorld, body: AntBody, length: number, mostRise: number): void {
+  begin(ground: SurfaceWorld, body: AntBody, length: number, mostRise: number, mostSink = Infinity): void {
     this.ground = ground;
     const water = ground.waterAt(body.at);
     this.level = water === null ? -Infinity : Math.min(water - WADE * length, body.height + mostRise);
+    // Floating, she goes down with a wave that draws back and is set on the sand. She doesn't drop.
+    const sunk = body.height - mostSink;
+    if (body.mode === 'water' && this.level < sunk && ground.groundAt(body.at) > body.height - SINK_REACH) this.level = sunk;
   }
 
   /** Signed distance at a point; the way out is in `hit.normal`. */

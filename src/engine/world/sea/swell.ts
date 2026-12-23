@@ -519,6 +519,21 @@ export class SeaSwell {
   }
 
   /**
+   * Where a place sits in the wave that is passing, −1 in a trough to +1 on a
+   * crest, before the shore takes any of it: what the shader's foam and the
+   * water's front ride on, from the same table at the same instant.
+   */
+  crestAt(at: WorldPoint): number {
+    let y = 0;
+    for (let i = 0; i < this.waves.length; i += 1) {
+      const w = this.waves[i];
+      y += this.liveAmp[i] * Math.cos((at.wx * w.dx + at.wz * w.dz) * w.k - w.omega * this.clock);
+    }
+    const most = this.reach() / 2;
+    return most > 0 ? Math.min(1, Math.max(-1, y / most)) : 0;
+  }
+
+  /**
    * The slow half of the very same sea — a camera's reference, and
    * nothing else's. NOT a second surface: it is `heightAt` with each
    * component scaled by `heaveGain`, from the same table at the same

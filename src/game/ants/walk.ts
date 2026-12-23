@@ -28,7 +28,7 @@ import type { WorldSettings } from '../settings';
 import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import type { AntBody, AntIntent } from './body';
 import {
-  BEND_FREE, BEND_HOLD, CLIMB_AIM, FLOAT_RISE, GUIDE_EASE, GUIDES, START_EASE, STEM_FREE, STEM_RATE, STOP_EASE, SWIM_SHARE, TURN_EASE,
+  BEND_FREE, BEND_HOLD, CLIMB_AIM, FLOAT_RISE, FLOAT_SINK, GUIDE_EASE, GUIDES, START_EASE, STEM_FREE, STEM_RATE, STOP_EASE, SWIM_SHARE, TURN_EASE,
   TURN_LEAST, UP_EASE, UP_RATE,
 } from './feel';
 import { bodyLength, sprintSpeedOf } from './kinds';
@@ -123,7 +123,7 @@ function feelRound(notes: Notes, radius: number, length: number): void {
 export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: SurfaceWorld, settings: WorldSettings, most: number, dt: number): boolean {
   const length = bodyLength(body.kind, settings);
   const n = notes.normal;
-  probe.begin(ground, body, length, FLOAT_RISE * dt);
+  probe.begin(ground, body, length, FLOAT_RISE * dt, Math.min(FLOAT_SINK * dt, 0.8 * notes.slim * BALL * length));
   if (notes.slim < 1) {
     // She drew herself in for a tight place. Is there room again?
     const wide = 2 * notes.slim * BALL * length;

@@ -34,6 +34,9 @@ export const SWIM_SHARE = 0.25;
 export const WADE = 0.08;
 /** The most a rising wave (or being put under water) lifts her, cm/s. */
 export const FLOAT_RISE = 80;
+/** Where a wave slides away from under her she goes down with it, no faster than this, cm/s, as long as the ground is this near, cm. */
+export const FLOAT_SINK = 15;
+export const SINK_REACH = 3;
 /** Walking into something within this of head-on climbs it; more glancing than that, she goes round. Cosine. */
 export const CLIMB_AIM = 0.55;
 /** Time constant and top rate of her body turning onto a new surface, s and rad/s. */
