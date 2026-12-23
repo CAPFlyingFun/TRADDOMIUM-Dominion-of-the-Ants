@@ -39,7 +39,7 @@ export function headline(result: StressResult): string {
 const rate = (perS: number): string => `${Number.isInteger(perS) ? perS : perS.toFixed(1)} a second`;
 const fps = (n: number): string => (n > 0 ? n.toFixed(1) : '-');
 const ms = (n: number): string => `${n.toFixed(1)} ms`;
-/** Kept to 76 letters across: what a phone held sideways shows without scrolling. */
+/** Kept to 75 letters across: what a phone held sideways shows without scrolling. */
 const row = (name: string, value: string): string => `  ${name.padEnd(19)}${value}`;
 
 function crossing(want: number, c: Crossing | undefined, windowS: number): string {
@@ -68,7 +68,7 @@ export function stressReport(result: StressResult, conditions: StressConditions,
     row('Average', `${fps(result.averageFps)} FPS, ${ms(result.averageFrameMs)} a frame`),
     row(`Slowest ${result.windowS} seconds`, `${fps(result.lowestFps)} FPS`),
     row('Longest frame', `${result.worstFrameMs.toFixed(0)} ms`),
-    row('At the end', `${fps(result.finalFps)} FPS, and ${fps(result.recoveryFps)} after ${RECOVERY_S} seconds with no more coming`),
+    row('At the end', `${fps(result.finalFps)} FPS, and ${fps(result.recoveryFps)} after ${RECOVERY_S} seconds with no more`),
     row('It ended', ENDINGS[result.ending]),
   );
   if (note !== '') out.push(row('', note));
@@ -91,9 +91,9 @@ export function stressReport(result: StressResult, conditions: StressConditions,
   out.push(
     '', 'WHERE AND HOW',
     row('When', c.when), row('Place', `${c.place}, ${c.clock} on the island`), row('Your ant', c.ant), row('Graphics', c.graphics), row('Textures', c.textures), row('Screen', c.screen),
-    row('Insects', 'queens, workers, aphids, flies and earthworms, drawn by lot'), row('', 'in the same order every time, in a circle 1 m across'),
-    row('How fast', 'one a second at first, one more a second every 10 seconds'), '',
-    `FPS is the average of the last ${result.windowS} seconds. By the time it falls, more insects`, 'have come: that is the ± beside each count.',
+    row('Insects', 'queens, workers, aphids, flies and earthworms, by lot'), row('', 'in the same order every time, in a circle 1 m across'),
+    row('How fast', 'one a second, and one more a second every 10 seconds'), '',
+    `FPS is the average of the last ${result.windowS} seconds. By the time it falls, more have`, 'come: that is the ± beside each count.',
   );
   return out.join('\n');
 }

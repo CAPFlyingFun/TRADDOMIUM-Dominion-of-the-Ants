@@ -8,7 +8,7 @@ import { StressRun, type StressGround } from '../../src/game/dev/StressRun';
 
 const HERE = world(120_000, -80_000);
 const conditions: StressConditions = {
-  version: 'v3.0.9 · test', when: 'Dec 22, 2026, 9:15 PM', place: 'BJ22-b5', clock: '9:00 AM', ant: 'Worker, seen from behind', graphics: 'Medium', textures: 'High. 1024 × 1024 pixels, about 128 MB of graphics memory.', screen: '932 × 430, 2 dots a point',
+  version: 'v3.0.9 · test', when: 'Dec 22, 2026, 9:15 PM', place: 'BJ22-b5', clock: '9:00 AM', ant: 'Worker, seen from behind', graphics: 'Medium', textures: 'High, 1024 pixels, 128 MB', screen: '932 × 430, 2 dots a point',
 };
 const meadow = { kind: 'grassland', lake: 0, channel: false, slopeDegrees: 4 } as unknown as Habitat;
 const ground = (more: Partial<StressGround> = {}): StressGround => ({
@@ -70,7 +70,7 @@ describe('a whole test', () => {
     for (const words of Object.values(conditions)) expect(run.report).toContain(words);
     expect(run.report).not.toMatch(/undefined|NaN|null/);
     // A phone held sideways shows this much without scrolling.
-    expect(Math.max(...run.report.split('\n').map((l) => l.length))).toBeLessThanOrEqual(76);
+    expect(Math.max(...run.report.split('\n').map((l) => l.length))).toBeLessThanOrEqual(75);
     run.dispose();
   }, 60_000);
 

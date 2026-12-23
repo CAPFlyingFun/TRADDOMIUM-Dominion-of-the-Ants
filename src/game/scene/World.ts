@@ -30,7 +30,7 @@ import { StressBench } from '../dev/StressBench';
 import type { StressRunOptions } from '../dev/StressRun';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
-import { seaTier, TEXTURE_CHOICES } from '../ground/materials';
+import { pictureBytes, seaTier, TEXTURE_CHOICES } from '../ground/materials';
 import { Pictures } from '../ground/Pictures';
 import { CombinedSurface } from '../ground/surface';
 import { MineBox } from '../mine';
@@ -238,7 +238,7 @@ export class World {
   private stressHere(): StressRunOptions {
     const { island, detail, surface, body, options } = this;
     const { settings } = options.link;
-    const textures = TEXTURE_CHOICES.find((c) => c.id === this.mine.now.textures)?.label ?? '';
+    const textures = TEXTURE_CHOICES.find((c) => c.id === this.pictures.now)?.label ?? '';
     return {
       rung: detailFor(options.quality), loadModel: assets.loadModel,
       ground: {
@@ -254,7 +254,7 @@ export class World {
         version: options.version, when: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
         place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
         ant: `${ANT_KINDS[body.kind].name}, ${this.camera.firstPerson ? 'seen through her own eyes' : 'seen from behind'}`,
-        graphics: options.quality[0].toUpperCase() + options.quality.slice(1), textures: this.mine.now.textures === 'original' ? textures : `${textures}. ${this.pictures.words}`,
+        graphics: options.quality[0].toUpperCase() + options.quality.slice(1), textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(pictureBytes(this.pictures.now) / 1_048_576)} MB`,
         screen: `${window.innerWidth} × ${window.innerHeight}, ${options.gl.getPixelRatio()} dots a point`,
       },
     };
