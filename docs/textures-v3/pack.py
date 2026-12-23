@@ -1,6 +1,7 @@
 # Colour and height into one WebP a size: red, green, blue, and the height where see-through would be (half to full,
 # so that no browser can round the colour away). Three are drawn here with true heights; the rest get theirs from the
-# picture by Local Texture Lab v0.4's own Convert, at its usual settings. Run it where make.py was run: python3 pack.py
+# picture by Local Texture Lab v0.4's own Convert, at its usual settings. Run it where make.py was run: python3 pack.py,
+# or with names (python3 pack.py moss) for only those.
 import cv2, numpy as np, os, io, sys, subprocess
 from PIL import Image
 R=os.path.abspath(os.path.dirname(os.path.abspath(__file__))+'/../..'); OUT=R+'/public/tex/env'
@@ -18,7 +19,7 @@ def save(name,q,rgb,h):
     b=np.array(Image.open(p)); err=np.abs(b[...,:3].astype(int)-rgb).mean(); ea=np.abs(b[...,3].astype(int)-a).mean(); return os.path.getsize(p),err,ea
 FIRST=['forest-soil','dry-leaf','green-leaf','tree-bark']; SECOND=['lava-rock','grass-blade','tree-foliage','palm-bark','flower-petal']; DRAWN={'sand':'sand','leaf-litter':'litter','moss':'moss'}
 tot=dict.fromkeys([q for q,_ in T],0)
-for n in FIRST+SECOND+list(DRAWN):
+for n in [n for n in FIRST+SECOND+list(DRAWN) if len(sys.argv)<2 or n in sys.argv[1:]]:
     row=[]
     if n in DRAWN: m=np.load(DRAWN[n]+'.npy'); H=np.load(DRAWN[n]+'-h.npy').astype(np.float32)
     else:

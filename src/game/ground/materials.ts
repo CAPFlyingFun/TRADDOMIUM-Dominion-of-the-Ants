@@ -80,7 +80,7 @@ export const MATERIALS: Readonly<Record<MaterialName, MaterialSpec>> = Object.fr
   // On crowns, and smaller on what grows smaller leaves.
   foliage: { file: 'tree-foliage', repeat: 60, on: { shrub: 30, coastal: 20 }, own: 0.5, lift: 2.5, tall: 2.5 },
   litter: { file: 'leaf-litter', repeat: 4, own: 1, lift: 1.35, tall: 0.099 },
-  moss: { file: 'moss', repeat: 2, own: 0.6, lift: 0.95, tall: 0.163 },
+  moss: { file: 'moss', repeat: 2, own: 0.88, lift: 0.95, tall: 0.139 },
   palm: { file: 'palm-bark', repeat: 40, own: 0.6, lift: 1.7, tall: 0.5 },
   petal: { file: 'flower-petal', repeat: 2, own: 0, lift: 1, tall: 0.006 },
 });

@@ -64,17 +64,19 @@ static void blade(f cx,f cy,f an,f L,f W,f z0,f rise,f droop,const f*lo,const f*
   f ca=cosf(an),sa=sinf(an),bend=B(-.35,.35); int E=(int)L+3; int x0=0; (void)x0;
   int n=(int)(L*1.5f); for(int i=0;i<n;i++){ f t=(f)i/n; f w=W*powf(sinf(3.14159f*cl(powf(t,.62f),0,1)),.9f); f a=bend*t*t*L*.5f; f X=cx+ca*t*L-sa*a,Y=cy+sa*t*L+ca*a; int ww=(int)w+1;
     for(int j=-ww;j<=ww;j++){ f q=j/(w+.01f); if(fabsf(q)>=1)continue; f fold=fabsf(q); f rib=1-ss(.05,.2,fold); f z=z0+rise*L*t-droop*L*t*t+fold*fold*W*.55f; f sh=mix(.62,1.12,ss(.0,.75,t))*(.82f+.26f*fold)*mix(1,1.28,rib*ss(0,.2,t)*(1-t))*(.88f+.24f*vn(t*9,q*2+5,s)); f c[3]; f g=ss(.1,1,t); for(int k=0;k<3;k++)c[k]=mix(lo[k],hi[k],g)*tone*sh; put((int)(X-sa*j),(int)(Y+ca*j),z,c); put((int)(X-sa*(j+.5f)),(int)(Y+ca*(j+.5f)),z,c);} } }
-static void shoot(f cx,f cy,f r,f z0){
-  f spin=B(0,6.28f),tone=B(.72,1.28),yel=R(); f lo[3]={mix(.020,.034,yel),mix(.050,.066,yel),mix(.008,.010,yel)}, hi[3]={mix(.085,.215,yel),mix(.190,.300,yel),mix(.022,.040,yel)};
-  if(R()<.03){lo[0]=.05;lo[1]=.045;lo[2]=.018;hi[0]=.20;hi[1]=.16;hi[2]=.06;} int s=r32()&0xffff; f lean=B(0,6.28f),la=B(0,.25);
-  int n=24+r32()%10; for(int i=0;i<n;i++){ f k=(f)i/n; f a=spin+i*2.39996f+B(-.16,.16); f L=r*mix(1.0,.34,powf(k,1.15f))*B(.88,1.12)*(1+la*cosf(a-lean)); blade(cx,cy,a,L,L*B(.085,.125)+r*.016f,z0+k*r*.75f,mix(.18,1.05,k),mix(.42,.5,k),lo,hi,tone*mix(.74,1.16,k),s+i); }
+// A shoot is a tuft of leaves as thin as hairs, upright, spilling away from the middle of the tuft it is in.
+static void shoot(f cx,f cy,f r,f z0,f yel,f tone,f away,f spill){
+  f spin=B(0,6.28f); f lo[3]={mix(.017,.030,yel),mix(.042,.058,yel),mix(.006,.008,yel)}, hi[3]={mix(.092,.172,yel),mix(.170,.236,yel),mix(.016,.024,yel)}; int s=r32()&0xffff;
+  int n=15+r32()%6; for(int i=0;i<n;i++){ f k=(f)i/n,a=spin+i*2.39996f+B(-.3,.3); f L=r*mix(1.05,.45,k)*B(.75,1.25)*(1+spill*.55f*cosf(a-away)); blade(cx,cy,a,L,1.9f+L*B(.018,.030),z0+k*r*.5f,mix(.55,1.35,k),mix(.35,.45,k),lo,hi,tone*mix(.72,1.22,k),s+i); }
 }
 static void moss(void){
-  for(int y=0;y<N;y++)for(int x=0;x<N;x++){size_t p=P(x,y);C[p*3]=.022f;C[p*3+1]=.034f;C[p*3+2]=.009f;H[p]=-N/2.0f*.12f;}
-  const f px=N/2.0f; for(int i=0;i<2600;i++)shoot(B(0,N),B(0,N),px*B(.05,.075),-px*B(.045,.10));
-  const int G=46; // about nine hundred shoots, near a grid so none is bare, from low to high
-  int n=G*G,*o=malloc(n*sizeof(int)); f*z=malloc(n*sizeof(f)); for(int i=0;i<n;i++){o[i]=i;z[i]=R();} for(int i=n-1;i>0;i--){int j=r32()%(i+1),t=o[i];o[i]=o[j];o[j]=t;}
-  for(int q=0;q<n;q++){int i=o[q];f cx=((i%G)+B(-.1,1.1))*N/G,cy=((i/G)+B(-.1,1.1))*N/G; f hill=.5f+.5f*sinf(6.2832f*cx/N*2+1.3f*sinf(6.2832f*cy/N))*cosf(6.2832f*cy/N*2+.7f); shoot(cx,cy,px*B(.036,.066),px*(.035f*z[i]+.04f*hill));}
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){size_t p=P(x,y);C[p*3]=.016f;C[p*3+1]=.034f;C[p*3+2]=.006f;H[p]=-N/2.0f*.075f;}
+  enum{T=120,G=138}; // rounded tufts a millimetre or three across, and the shoots they are made of
+  const f px=N/2.0f; f tx[T],ty[T],tr[T],tq[T],tt[T],tz[T]; for(int i=0;i<T;i++){ for(int k=0;k<40;k++){tx[i]=B(0,N);ty[i]=B(0,N);f near=9e9;for(int q=0;q<i;q++){f dx=fabsf(tx[q]-tx[i]),dy=fabsf(ty[q]-ty[i]);dx=fminf(dx,N-dx);dy=fminf(dy,N-dy);near=fminf(near,hypotf(dx,dy));}if(near>N*.070f)break;} tr[i]=N*B(.050,.080);tq[i]=R();tt[i]=B(.84,1.16);tz[i]=B(-.02,.03);}
+  for(int i=0;i<G*G;i++)shoot(B(0,N),B(0,N),px*B(.024,.034),-px*B(.045,.07),R()*.4f,.75f,0,0);
+  int n=G*G,*o=malloc(n*sizeof(int)); for(int i=0;i<n;i++)o[i]=i; for(int i=n-1;i>0;i--){int j=r32()%(i+1),t=o[i];o[i]=o[j];o[j]=t;}
+  for(int q=0;q<n;q++){int i=o[q];f cx=((i%G)+B(-.2,1.2))*N/G,cy=((i/G)+B(-.2,1.2))*N/G; f best=9,bx=0,by=0;int b=0; for(int k=0;k<T;k++){f dx=cx-tx[k],dy=cy-ty[k];dx-=N*floorf(dx/N+.5f);dy-=N*floorf(dy/N+.5f);f d=hypotf(dx,dy)/tr[k];if(d<best){best=d;b=k;bx=dx;by=dy;}}
+    f dome=sqrtf(fmaxf(0,1-best*best)); shoot(cx,cy,px*B(.017,.028),px*(.10f*dome-.045f+tz[b]+B(0,.007)),cl(tq[b]*.6f+B(-.05,.45),0,1),tt[b]*mix(.68,1.14,dome)*B(.84,1.16),atan2f(by,bx),cl(best,0,1));}
 }
 
 // ---- sand -------------------------------------------------------------------------------------------------
