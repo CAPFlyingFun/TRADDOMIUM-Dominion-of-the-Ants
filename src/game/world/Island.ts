@@ -203,6 +203,11 @@ export class Island {
     }
   }
 
+  /** The sky, by itself. */
+  get dome(): THREE.Object3D {
+    return this.drawnSky.mesh;
+  }
+
   status(): { squares: number; loading: number } {
     const s = this.streamer.status();
     return { squares: s.resident, loading: Math.max(0, s.wanted - s.resident - s.failed) };

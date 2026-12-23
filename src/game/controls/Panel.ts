@@ -10,8 +10,9 @@
  */
 import { terminalSpeed } from '../ants/aero';
 import { TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
+import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { MY_DEFAULTS, MY_DIALS, type Dial, type MineBox, type MySettings } from '../mine';
-import { SETTING_SPECS, type SettingGroup, type SettingsBox, type SettingSpec, type WorldSettings } from '../settings';
+import { SETTING_SPECS, SHARPNESS_LEVELS, type SettingGroup, type SettingsBox, type SettingSpec, type WorldSettings } from '../settings';
 
 /** How the island's pictures are getting on (`ground/Pictures.ts`). */
 export interface PicturesNow {
@@ -309,13 +310,21 @@ export class Panel {
     into.append(arrange);
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }));
     into.append(lock.element);
+    head('Sharpness');
+    const sharp = new Choices<Sharpness>('Sharpness', SHARPNESS_CHOICES, (id) => mine.change({ sharpness: id }));
+    const { close, middle, beyond } = SHARPNESS_LEVELS;
+    const dots = document.createElement('p');
+    dots.className = 'panel-say';
+    dots.textContent = `By distance: ${close.dots}x to ${close.to} cm from you, ${middle.dots}x to ${middle.to} cm, then ${beyond.dots}x. More is sharper and slower.`;
+    into.append(sharp.element, dots);
     head('Textures');
     const { pictures } = this.options;
     const textures = new Choices<TextureChoice>('Textures', TEXTURE_CHOICES, (id) => mine.change({ textures: id }));
     const how = document.createElement('p');
     how.className = 'panel-say panel-pictures';
     how.setAttribute('role', 'status');
-    into.append(textures.element, how);
+    const depth = new Switch('Depth maps', (on) => mine.change({ depth: on }));
+    into.append(textures.element, how, depth.element);
     const say = (): void => {
       how.textContent = pictures?.words ?? '';
     };
@@ -350,6 +359,8 @@ export class Panel {
       lock.show(s.lock);
       blur.show(s.blur);
       textures.show(s.textures);
+      depth.show(s.depth);
+      sharp.show(s.sharpness);
     };
     show(mine.now);
     const offMine = mine.onChange(show);

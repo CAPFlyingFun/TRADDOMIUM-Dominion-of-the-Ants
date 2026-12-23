@@ -104,9 +104,9 @@ export const pictureSide = (quality: PictureQuality): number => textureSize(TIER
 /** Of a height, pixels along a side. Light needs no finer shape than this: past it a point is smaller than one on the screen. */
 export const heightSide = (quality: PictureQuality): number => Math.min(1024, pictureSide(quality));
 
-/** What all the pictures of a quality take on the graphics chip, bytes, smaller copies included. */
-export function pictureBytes(choice: TextureChoice): number {
+/** What all the pictures of a quality take on the graphics chip, bytes, smaller copies included, with their shapes or without. */
+export function pictureBytes(choice: TextureChoice, depth = true): number {
   if (choice === 'original') return 0;
   const colours = textureBytes(TIER[choice]);
-  return (colours + colours * (heightSide(choice) / pictureSide(choice)) ** 2) * MATERIAL_NAMES.length;
+  return (colours + (depth ? colours * (heightSide(choice) / pictureSide(choice)) ** 2 : 0)) * MATERIAL_NAMES.length;
 }

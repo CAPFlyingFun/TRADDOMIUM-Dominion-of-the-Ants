@@ -28,7 +28,9 @@ export interface HudFrame {
   readonly place: string;
   readonly clock: string;
   readonly link: LinkStatus;
+  /** Frames a second, counted twice a second, and what the slowest moment lately came to. */
   readonly fps: number;
+  readonly slowest: number;
   readonly loadingSquares: number;
 }
 
@@ -51,7 +53,8 @@ export interface HudOptions {
 const STRIP = 1.9;
 /** Frames between two readings of numbers that flicker: ten a second, and two. */
 const SOON = 6;
-const SELDOM = 30;
+/** The test info goes by the clock, ms: by frames, a slow phone would be told late how slow it is. */
+const TELL = 250;
 /** Milliseconds of loading before it is worth a word, and how long a refused move is talked about. */
 const LOADING_AFTER = 2000;
 const REFUSED_FOR = 4000;
@@ -109,6 +112,7 @@ export class Hud {
   private loadingSince: number | null = null;
   private refused = 0;
   private refusedUntil = 0;
+  private toldAt = -Infinity;
   /** What her paces were last worked out for. */
   private pacedFor: { kind: string; settings: WorldSettings } | null = null;
   private readonly layout: LayoutBox;
@@ -181,7 +185,6 @@ export class Hud {
     cockpit.airborne = body.mode === 'air';
     cockpit.spent = body.spent;
     const soon = this.frames % SOON === 0;
-    const seldom = this.frames % SELDOM === 0;
     this.frames++;
 
     if (!(Math.abs(cockpit.bearing - this.stripAt) < 0.25)) {
@@ -213,10 +216,11 @@ export class Hud {
     this.loading.say(this.loadingSince !== null && now - this.loadingSince > LOADING_AFTER ? 'Loading land nearby' : '');
 
     if (!this.panel.testInfo) this.test.say('');
-    else if (seldom) {
+    else if (now - this.toldAt >= TELL) {
+      this.toldAt = now;
       const room = link.roundTripMs === null ? '' : `\n${link.roundTripMs.toFixed(0)} ms to the room\n${link.refused} moves refused`;
       const dress = this.options.pictures === undefined ? '' : `\n${this.options.pictures.brief}`;
-      this.test.say(`${f.fps.toFixed(0)} frames a second\n${f.loadingSquares} squares loading${dress}${room}`);
+      this.test.say(`${f.fps.toFixed(0)} FPS now, slowest moment ${f.slowest.toFixed(0)}\n${f.loadingSquares} squares loading${dress}${room}`);
     }
   }
 

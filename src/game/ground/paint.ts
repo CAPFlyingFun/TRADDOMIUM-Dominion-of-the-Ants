@@ -341,7 +341,7 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
     lay(fine, litter, uLay[5], ${LAYER.fineLitter}, 0.055, p, dx, dy);
     fine.h = mix(0.5, fine.h, near);
     fine.id = mix(0.5, fine.id, near);
-    slope += fine.slope * near * (1.0 - 0.5 * drawn);
+    slope += fine.slope * near * (1.0 - 0.5 * drawn * uDeep);
     // Closer still, the grains have grains.
     if (away < 40.0) {
       float close = (1.0 - smoothstep(12.0, 40.0, away)) * (1.0 - bare);
@@ -349,7 +349,7 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
       lay(tiny, soil + litter, uLay[8], ${LAYER.fineSoil}, 0.026, p, dx, dy);
       lay(tiny, sand, uLay[8], ${LAYER.fineSand}, 0.018, p, dx, dy);
       lay(tiny, rock, uLay[8], ${LAYER.fineRock}, 0.016, p, dx, dy);
-      slope += tiny.slope * close * (1.0 - 0.7 * drawn);
+      slope += tiny.slope * close * (1.0 - 0.7 * drawn * uDeep);
       fine.id += (tiny.id - 0.5) * 0.55 * close;
       nook = mix(1.0, mix(0.5, 1.12, smoothstep(0.1, 0.7, tiny.h)), close);
     }

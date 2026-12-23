@@ -21,7 +21,7 @@ function touch(target: EventTarget, type: string, id: number, x: number, y: numb
 }
 
 function hudFrame(kind: AntKindId = 'worker', more: Partial<HudFrame> = {}): HudFrame {
-  return { body: newBody(kind, world(0, 0), 0), topSpeed: 18, place: 'BJ22-b5', clock: '9:00 AM', link: SOLO, fps: 60, loadingSquares: 0, ...more };
+  return { body: newBody(kind, world(0, 0), 0), topSpeed: 18, place: 'BJ22-b5', clock: '9:00 AM', link: SOLO, fps: 60, slowest: 41, loadingSquares: 0, ...more };
 }
 
 let host: HTMLElement;
@@ -785,7 +785,7 @@ describe('the menu panel', () => {
     const h = new Hud({ settings: new SettingsBox(), mine, pictures, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
     ui.append(h.element);
     open.push(h);
-    const buttons = [...ui.querySelectorAll<HTMLElement>('.panel-choices button')];
+    const buttons = [...ui.querySelectorAll<HTMLElement>('.panel-choices[aria-label="Textures"] button')];
     expect(buttons.map((b) => b.textContent)).toEqual(['Original', 'Ultra low', 'Low', 'Medium', 'High', 'Ultra']);
     const on = (): (string | null)[] => buttons.filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.textContent);
     expect(on()).toEqual(['Medium']);
@@ -822,7 +822,7 @@ describe('the menu panel', () => {
     expect(part('hud-test').hidden).toBe(true);
     part('panel-switch').click();
     for (let i = 0; i < 40; i++) h.update(hudFrame('worker', { loadingSquares: 2 }));
-    expect(part('hud-test').textContent).toBe('60 frames a second\n2 squares loading');
+    expect(part('hud-test').textContent).toBe('60 FPS now, slowest moment 41\n2 squares loading');
     h.dispose();
     const again = screen();
     again.update(hudFrame());

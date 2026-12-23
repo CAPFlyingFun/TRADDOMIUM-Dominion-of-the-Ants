@@ -66,7 +66,7 @@ export function noPictures(): PictureUniforms {
   blank.needsUpdate = true;
   const flat = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1);
   flat.needsUpdate = true;
-  return { uPhoto: { value: 0 }, uRelief: { value: flat }, ...Object.fromEntries(MATERIAL_NAMES.map((name) => [UNIFORM[name], { value: blank }])) };
+  return { uPhoto: { value: 0 }, uDeep: { value: 0 }, uRelief: { value: flat }, ...Object.fromEntries(MATERIAL_NAMES.map((name) => [UNIFORM[name], { value: blank }])) };
 }
 
 export class Pictures {
@@ -79,6 +79,9 @@ export class Pictures {
   /** What was asked for last, and what is on the chip. */
   private asked: TextureChoice = 'original';
   private have: TextureChoice = 'original';
+  /** The same of their shapes. */
+  private askedDepth = true;
+  private haveDepth = false;
   private failed = false;
   /** Each order is numbered: one overtaken by a later one stops where it is. */
   private order = 0;
@@ -101,18 +104,28 @@ export class Pictures {
     return (this.shown.get(name)?.userData.side as number | undefined) ?? 0;
   }
 
+  /** Are their shapes there too? */
+  get deep(): boolean {
+    return this.haveDepth;
+  }
+
+  /** What they take on the chip, bytes. */
+  get bytes(): number {
+    return pictureBytes(this.have, this.haveDepth);
+  }
+
   /** For the settings and the test info. */
   get words(): string {
     if (this.failed) return this.have === 'original' ? 'The textures didn’t load, so this is the original look. Tap one to try again.' : 'That size didn’t load, so the one before is still showing. Tap it to try again.';
     if (this.asked !== this.have) return 'Loading…';
     if (this.have === 'original') return 'The look from before there were textures.';
-    const side = this.sideOf('soil'), mb = pictureBytes(this.have) / 1_048_576;
+    const side = this.sideOf('soil'), mb = this.bytes / 1_048_576;
     return `${side} × ${side} pixels, ${mb < 1 ? 'less than 1' : `about ${mb.toFixed(0)}`} MB of graphics memory.`;
   }
 
   /** One line, for the test info. */
   get brief(): string {
-    return this.have === 'original' ? 'textures original' : `textures ${this.sideOf('soil')} px, ${(pictureBytes(this.have) / 1_048_576).toFixed(1)} MB, in ${this.tookMs.toFixed(0)} ms`;
+    return this.have === 'original' ? 'textures original' : `textures ${this.sideOf('soil')} px, ${(this.bytes / 1_048_576).toFixed(1)} MB${this.haveDepth ? '' : ', no depth maps'}, in ${this.tookMs.toFixed(0)} ms`;
   }
 
   onChange(cb: () => void): () => void {
@@ -123,9 +136,10 @@ export class Pictures {
   }
 
   /** Use this quality from now on. Settles when it is there, or when it is clear it won't be. */
-  async use(choice: TextureChoice): Promise<void> {
-    if (this.disposed || (choice === this.asked && !this.failed)) return;
+  async use(choice: TextureChoice, depth = true): Promise<void> {
+    if (this.disposed || (choice === this.asked && depth === this.askedDepth && !this.failed)) return;
     this.asked = choice;
+    this.askedDepth = depth;
     this.failed = false;
     this.order += 1;
     const { order } = this;
@@ -140,7 +154,8 @@ export class Pictures {
     const began = performance.now();
     try {
       for (const name of MATERIAL_NAMES) if (!(await this.bring(name, choice, order))) return;
-      if (!(await this.bringShape(choice, order))) return;
+      if (!depth) this.dropShape();
+      else if (!(await this.bringShape(choice, order))) return;
       this.have = choice;
       this.tookMs = performance.now() - began;
     } catch (error) {
@@ -158,7 +173,7 @@ export class Pictures {
     try {
       if (have !== 'original') {
         for (const name of MATERIAL_NAMES) if (!(await this.bring(name, have, order))) return false;
-        return await this.bringShape(have, order);
+        return !this.haveDepth || (await this.bringShape(have, order));
       }
     } catch {
       if (order !== this.order) return false;
@@ -228,6 +243,8 @@ export class Pictures {
     this.shape?.dispose();
     this.shape = texture;
     this.uniforms.uRelief.value = texture;
+    this.uniforms.uDeep.value = 1;
+    this.haveDepth = true;
     return true;
   }
 
@@ -246,9 +263,16 @@ export class Pictures {
     for (const name of MATERIAL_NAMES) this.uniforms[UNIFORM[name]].value = this.blank;
     for (const t of this.shown.values()) t.dispose();
     this.shown.clear();
+    this.dropShape();
+  }
+
+  /** Flat pictures from here on. */
+  private dropShape(): void {
+    this.uniforms.uDeep.value = 0;
     this.uniforms.uRelief.value = this.flat;
     this.shape?.dispose();
     this.shape = null;
+    this.haveDepth = false;
   }
 
   private tell(): void {
@@ -265,7 +289,7 @@ export class Pictures {
   private readonly restored = (): void => {
     const choice = this.asked;
     this.asked = 'original';
-    void this.use(choice);
+    void this.use(choice, this.askedDepth);
   };
 
   dispose(): void {
@@ -296,6 +320,8 @@ export const LEVELS_GLSL = 'levels(length(vViewPosition + (viewMatrix * vec4(uHe
  */
 export const PICTURES_GLSL = /* glsl */ `
 uniform float uPhoto;
+/** 1: the pictures have their shapes with them. 0: they are flat, and only the grain under them has bumps. */
+uniform float uDeep;
 /** Where she is, in the scene. */
 uniform vec3 uHer;
 /** How much of the pictures is seen here, 0..1: at 0 there is only their average colour. How much they stand up. How much the grain under them has gone too. */
@@ -305,7 +331,7 @@ float finest = 0.0;
 void levels(float d) {
   vec4 past = clamp(vec4(d) - vec4(${[max, high, medium, low].map(cm).join(', ')}), 0.0, 1.0);
   pics = 1.0 - smoothstep(${cm(picturesThin)}, ${cm(ultraLow + 1)}, d);
-  stands = 1.0 - smoothstep(${cm(max)}, ${cm(high + 1)}, d);
+  stands = uDeep - uDeep * smoothstep(${cm(max)}, ${cm(high + 1)}, d);
   bare = smoothstep(${cm(plainThins)}, ${cm(plain + 1)}, d);
   finest = past.x > 0.0 ? exp2(dot(past, vec4(1.0)) - 11.0) : 0.0;
 }
@@ -334,7 +360,7 @@ vec3 raised(vec3 n, vec3 at, vec2 up) {
 /** A picture's colour, leaning with it. */
 vec3 laid(sampler2D map, float layer, vec2 at, vec2 dx, vec2 dy, float wide, float much) {
   vec2 cx = coarse(dx), cy = coarse(dy);
-  if (much > 0.004) lean(layer, at, dx, dy, cx, cy, wide, much);
+  if (much * uDeep > 0.004) lean(layer, at, dx, dy, cx, cy, wide, much);
   return textureGrad(map, at, cx, cy).rgb;
 }
 /** The same without its tiling showing. */
@@ -346,7 +372,7 @@ vec3 unrepeated(sampler2D map, float layer, vec2 at, vec2 dx, vec2 dy, float slo
   vec2 cx = coarse(dx), cy = coarse(dy);
   vec3 a = textureGrad(map, one, cx, cy).rgb, b = textureGrad(map, two, cx, cy).rgb;
   float over = smoothstep(0.32, 0.68, part - clamp(0.35 * dot(a - b, vec3(1.0)), -0.12, 0.12));
-  if (much > 0.004) {
+  if (much * uDeep > 0.004) {
     lean(layer, one, dx, dy, cx, cy, wide, much * (1.0 - over));
     lean(layer, two, dx, dy, cx, cy, wide, much * over);
   }

@@ -68,9 +68,9 @@ export class PropDress {
     const known = this.made.get(key);
     if (known !== undefined) return known;
     const material = plain.clone();
-    material.customProgramCacheKey = () => `dominion:prop:9:${key}`;
+    material.customProgramCacheKey = () => `dominion:prop:10:${key}`;
     material.onBeforeCompile = (shader) => {
-      for (const u of ['uTiles', 'uPhoto', 'uHer', 'uRelief', 'uDryLeaf', 'uGreenLeaf', 'uBark', 'uLava', 'uGrass', 'uFoliage', 'uPalm', 'uPetal']) shader.uniforms[u] = this.paint.uniforms[u];
+      for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uRelief', 'uDryLeaf', 'uGreenLeaf', 'uBark', 'uLava', 'uGrass', 'uFoliage', 'uPalm', 'uPetal']) shader.uniforms[u] = this.paint.uniforms[u];
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
           ${leafy(kind) ? 'attribute vec2 aLeaf;\nattribute vec3 aSheet;\nvarying vec2 vLeaf;\nvarying vec3 vSheet;' : ''}
@@ -291,8 +291,8 @@ const barkPhoto = (test: string, wide: number, [close, tiny]: readonly [number, 
                 float slow = grain(vOn.xy + vOn.zz, 800.0, ${LAYER.patch}).b;
                 vec2 near = 1.0 - smoothstep(vec2(40.0, 8.0), vec2(130.0, 26.0), vec2(away));
                 // The picture's own ridges take over from most of the grain's.
-                pressA *= 1.0 - 0.35 * uPhoto * pics;
-                pressB *= 1.0 - 0.35 * uPhoto * pics;
+                pressA *= 1.0 - 0.35 * uPhoto * uDeep * pics;
+                pressB *= 1.0 - 0.35 * uPhoto * uDeep * pics;
                 float flat_ = pics * (1.0 - smoothstep(${num(FAR.bark * 0.4)}, ${num(FAR.bark)}, away));
                 pic = vec3(0.0);
                 // The grain of the picture runs up it, and up the trunk is y.
@@ -325,7 +325,7 @@ const stonePhoto = /* glsl */ `
             // The hollows, the rust and the lichen of the grain stay on, at half where the picture has its own.
             if (far < 1.0) over = mix(mix(vec3(1.0), worn, mix(1.0, 0.5, pics)), vec3(1.0), far);
             if (far < 1.0 && pics > 0.0) {
-              pressA *= 1.0 - 0.25 * uPhoto * pics;
+              pressA *= 1.0 - 0.25 * uPhoto * uDeep * pics;
               pic = unrepeated(${reads('lava')}, at / ${num(MATERIALS.lava.repeat)}, dx / ${num(MATERIALS.lava.repeat)}, dy / ${num(MATERIALS.lava.repeat)}, grain(at, 800.0, ${LAYER.patch}).b, ${num(MATERIALS.lava.repeat)}, pics * (1.0 - smoothstep(${num(FAR.bark * 0.4)}, ${num(FAR.bark)}, away)));
               float near = 1.0 - smoothstep(40.0, 130.0, away);
               if (near > 0.0) pic *= mix(vec3(1.0), against(laid(${reads('lava')}, at / ${num(STONE_CLOSE)} + 0.37, dx / ${num(STONE_CLOSE)}, dy / ${num(STONE_CLOSE)}, ${num(STONE_CLOSE)}, 0.7 * near * pics), average), 0.7 * near);

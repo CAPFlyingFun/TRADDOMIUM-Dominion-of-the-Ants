@@ -8,6 +8,7 @@
  */
 import { isPaceId, PACES, type PaceId } from './ants/paces';
 import { isTextureChoice, type TextureChoice } from './ground/materials';
+import { isSharpness, type Sharpness } from './scene/sharpness';
 
 /** A number that can be moved: everything a slider needs to know about it. */
 export interface Dial {
@@ -35,6 +36,10 @@ export interface MySettings extends MyDials {
   readonly lock: boolean;
   /** Which size of picture the island is dressed in, or none (`ground/materials.ts`). */
   readonly textures: TextureChoice;
+  /** Do the pictures have their shapes with them: real depth close to, and light that falls on their bumps? */
+  readonly depth: boolean;
+  /** How many dots are drawn (`scene/sharpness.ts`). */
+  readonly sharpness: Sharpness;
 }
 
 export type DialId = keyof MyDials;
@@ -54,6 +59,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, textures: 'medium',
+  depth: true, sharpness: 'distance',
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -66,6 +72,8 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   }
   if (isPaceId(from.pace)) out.pace = from.pace;
   if (isTextureChoice(from.textures)) out.textures = from.textures;
+  if (isSharpness(from.sharpness)) out.sharpness = from.sharpness;
+  if (typeof from.depth === 'boolean') out.depth = from.depth;
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   return Object.freeze(out as unknown as MySettings);

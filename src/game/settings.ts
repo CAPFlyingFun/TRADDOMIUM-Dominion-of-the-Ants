@@ -143,6 +143,17 @@ export const TEXTURE_LEVELS = Object.freeze({
   plainThins: 34,
 });
 
+/**
+ * HOW MANY DOTS ARE DRAWN, by how far a place is from her, cm. Joshua's numbers. `dots` are to a point of the screen,
+ * along a side, and never more than the screen has. The sky is its own.
+ */
+export const SHARPNESS_LEVELS = Object.freeze({
+  close: Object.freeze({ to: 8, dots: 3 }),
+  middle: Object.freeze({ to: 15, dots: 2 }),
+  beyond: Object.freeze({ dots: 1 }),
+  sky: Object.freeze({ phone: 2, computer: 3 }),
+});
+
 export const DEFAULT_SETTINGS: WorldSettings = Object.freeze(
   Object.fromEntries(SETTING_SPECS.map((s) => [s.id, s.value])) as unknown as WorldSettings,
 );

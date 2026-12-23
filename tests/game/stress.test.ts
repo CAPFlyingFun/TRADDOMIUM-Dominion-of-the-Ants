@@ -8,7 +8,8 @@ import { StressRun, type StressGround } from '../../src/game/dev/StressRun';
 
 const HERE = world(120_000, -80_000);
 const conditions: StressConditions = {
-  version: 'v3.0.9 · test', when: 'Dec 22, 2026, 9:15 PM', place: 'BJ22-b5', clock: '9:00 AM', ant: 'Worker, seen from behind', graphics: 'Medium', textures: 'High, 1024 pixels, 128 MB', screen: '932 × 430, 2 dots a point',
+  version: 'v3.0.9 · test', when: 'Dec 22, 2026, 9:15 PM', place: 'BJ22-b5', clock: '9:00 AM', ant: 'Worker, seen from behind', graphics: 'Medium', textures: 'High, 1024 pixels, 128 MB, depth maps on', screen: '932 × 430',
+  sharpness: '3x to 8 cm, 2x to 15 cm, then 1x; sky 2x',
 };
 const meadow = { kind: 'grassland', lake: 0, channel: false, slopeDegrees: 4 } as unknown as Habitat;
 const ground = (more: Partial<StressGround> = {}): StressGround => ({

@@ -109,7 +109,7 @@ function rig(options: { fail?: (url: string) => boolean; slow?: boolean } = {}) 
   return { pictures, asked, onChip, colours, sides, shapes, most: () => most, next, events, closed };
 }
 
-const names = Object.keys(noPictures()).filter((n) => n !== 'uPhoto' && n !== 'uRelief');
+const names = Object.keys(noPictures()).filter((n) => n !== 'uPhoto' && n !== 'uRelief' && n !== 'uDeep');
 const ALL = MATERIAL_NAMES.length;
 const all = (side: number): number[] => Array.from({ length: ALL }, () => side);
 
@@ -295,6 +295,38 @@ describe('a leaf laid out flat', () => {
 
   it('leaves alone what isn’t a strip', () => {
     for (const g of [flowerGeometry(), leafGeometry()]) expect(flat(g).s.every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe('without their depth maps', () => {
+  it('never asks for one, and takes that much less', async () => {
+    const r = rig();
+    await r.pictures.use('high', false);
+    expect(r.asked).toEqual(MATERIAL_NAMES.map((n) => pictureUrl(n, 'high')));
+    expect(r.shapes()).toEqual([]);
+    expect(r.pictures.uniforms.uDeep.value).toBe(0);
+    expect(r.pictures.now).toBe('high');
+    expect(Math.round(r.pictures.bytes / 1_048_576)).toBe(64);
+    expect(r.pictures.brief).toContain('no depth maps');
+  });
+
+  it('they come and go by themselves: no picture is fetched again for it', async () => {
+    const r = rig();
+    await r.pictures.use('medium');
+    expect(r.pictures.uniforms.uDeep.value).toBe(1);
+    const before = r.asked.length;
+    await r.pictures.use('medium', false);
+    expect(r.asked.length).toBe(before);
+    expect([r.shapes(), r.sides()]).toEqual([[], all(512)]);
+    await r.pictures.use('medium', true);
+    expect(r.asked.slice(before)).toEqual(MATERIAL_NAMES.map((n) => heightUrl(n, 'medium')));
+    expect([r.shapes(), r.pictures.uniforms.uDeep.value, r.pictures.deep]).toEqual([[512], 1, true]);
+  });
+
+  it('are on unless she turned them off', () => {
+    expect(MY_DEFAULTS.depth).toBe(true);
+    expect(readMine({ depth: false }).depth).toBe(false);
+    expect(readMine({ depth: 'no' }).depth).toBe(true);
   });
 });
 

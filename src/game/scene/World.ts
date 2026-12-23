@@ -30,7 +30,7 @@ import { StressBench } from '../dev/StressBench';
 import type { StressRunOptions } from '../dev/StressRun';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
-import { pictureBytes, seaTier, TEXTURE_CHOICES } from '../ground/materials';
+import { seaTier, TEXTURE_CHOICES } from '../ground/materials';
 import { Pictures } from '../ground/Pictures';
 import { CombinedSurface } from '../ground/surface';
 import { MineBox } from '../mine';
@@ -41,6 +41,9 @@ import { territoryAt, territoryName } from '../world/grid';
 import { Island, type Quality } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
 import { SpeedBlur } from './SpeedBlur';
+import { CloseUp } from './CloseUp';
+import { FrameCount } from './frameCount';
+import { dotsFor, sharpnessWords, type Dots } from './sharpness';
 import { reachesFar, show, SPLIT, TwoPass } from './TwoPass';
 
 export interface WorldOptions {
@@ -58,6 +61,8 @@ export interface WorldOptions {
 const SKYWARD = v3(0, 1, 0);
 /** Milliseconds the loading screen waits for the pictures once everything else is there. */
 const PICTURES_WAIT = 4000;
+/** No wave stands higher than this over the sea's level, cm (`Island.lookForSea`). */
+const SEA_WAVES = 100;
 
 interface Other {
   readonly view: AntView;
@@ -88,7 +93,10 @@ export class World {
   private flew = false;
   /** How she really moved over the last few frames, cm/s, world axes. */
   private readonly going = v3();
-  private fps = 60;
+  private readonly frames = new FrameCount();
+  /** How many dots are drawn, and where. */
+  private dots: Dots = { screen: 1, layers: null };
+  private readonly closeUp = new CloseUp();
   /** The stress test (`dev/`). Only in her own world: in a room it would be measuring other people. */
   private readonly stress: StressBench | null;
   /** Plant families drawn past the near picture's end. */
@@ -100,7 +108,7 @@ export class World {
     // The pictures come along with the island. If they never do, there is still an island.
     const mine = new MineBox();
     const pictures = new Pictures({ gl: options.gl, base: import.meta.env.BASE_URL });
-    const dressed = pictures.use(mine.now.textures);
+    const dressed = pictures.use(mine.now.textures, mine.now.depth);
     try {
       const look = new GroundLook();
       const island = await Island.load(options.link.spawn, {
@@ -120,11 +128,13 @@ export class World {
   private constructor(private readonly options: WorldOptions, readonly island: Island, look: GroundLook, mine: MineBox, readonly pictures: Pictures) {
     this.mine = mine;
     this.offMine = mine.onChange((s) => {
-      void pictures.use(s.textures);
+      void pictures.use(s.textures, s.depth);
+      this.sharpen();
       island.dressSea(seaTier(s.textures, tierFor(options.quality)));
     });
     const { link, identity } = options;
     this.passes = new TwoPass(options.gl);
+    this.sharpen();
     this.blur = new SpeedBlur(options.gl);
     this.scene.fog = island.fog;
     const radius = objectRadius(detailFor(options.quality));
@@ -173,7 +183,7 @@ export class World {
 
   update(rawDt: number): void {
     const dt = Math.min(rawDt, 0.05);
-    if (rawDt > 0) this.fps += (1 / rawDt - this.fps) * 0.05;
+    this.frames.add(rawDt);
     const { link } = this.options;
     const settings = link.settings.now;
     const body = this.body;
@@ -230,7 +240,7 @@ export class World {
 
     this.hud.update({
       body, topSpeed: topSpeedOf(body.kind, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
-      link: link.status, fps: this.fps, loadingSquares: this.island.status().loading,
+      link: link.status, fps: this.frames.now, slowest: this.frames.slowest, loadingSquares: this.island.status().loading,
     });
   }
 
@@ -254,8 +264,8 @@ export class World {
         version: options.version, when: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
         place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
         ant: `${ANT_KINDS[body.kind].name}, ${this.camera.firstPerson ? 'seen through her own eyes' : 'seen from behind'}`,
-        graphics: options.quality[0].toUpperCase() + options.quality.slice(1), textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(pictureBytes(this.pictures.now) / 1_048_576)} MB`,
-        screen: `${window.innerWidth} × ${window.innerHeight}, ${options.gl.getPixelRatio()} dots a point`,
+        graphics: options.quality[0].toUpperCase() + options.quality.slice(1), textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`,
+        screen: `${window.innerWidth} × ${window.innerHeight}`, sharpness: sharpnessWords(this.mine.now.sharpness, this.dots),
       },
     };
   }
@@ -274,7 +284,11 @@ export class World {
 
   render(): void {
     this.markFar();
-    this.passes.render(this.scene, this.island.background);
+    this.passes.render(this.scene, this.island.background, this.dots.layers === null ? null : {
+      dots: this.dots.layers, sky: this.island.dome,
+      toHer: this.camera.firstPerson ? 0 : this.me.group.position.distanceTo(this.passes.near.position),
+      without: (reach) => this.notWithin(reach),
+    });
     if (this.blur.showing) {
       const { body } = this;
       this.blur.draw(this.passes.near, {
@@ -282,6 +296,21 @@ export class World {
         above: body.mode === 'air' ? this.passes.near.position.y - this.detail.heightAt(body.at) : null, her: this.me.group.position, length: bodyLength(body.kind, this.options.link.settings.now), seen: !this.camera.firstPerson,
       });
     }
+  }
+
+  /** As many dots as she asked for and the screen has. */
+  private sharpen(): void {
+    const { gl } = this.options;
+    this.dots = dotsFor(this.mine.now.sharpness, window.devicePixelRatio, matchMedia('(pointer: coarse)').matches);
+    if (gl.getPixelRatio() !== this.dots.screen) gl.setPixelRatio(this.dots.screen);
+  }
+
+  /** What isn't within so many cm of the eye: plants of which none is, and the sea from above its waves. */
+  private notWithin(reach: number): readonly THREE.Object3D[] {
+    const { island, passes: { near: { position } } } = this;
+    const out = [...this.closeUp.without(island.objects.group, position, reach)];
+    if (position.y - reach > SEA_WAVES) out.push(island.ocean.sheets.near, island.ocean.sheets.far);
+    return out;
   }
 
   /** Every frame, because the sea and the sky make parts of themselves as they need them. It is a few dozen objects. */
@@ -330,6 +359,7 @@ export class World {
     this.offMine();
     this.stress?.dispose();
     this.blur.dispose();
+    this.passes.dispose();
     this.controls.dispose();
     this.hud.dispose();
     this.me.dispose();
