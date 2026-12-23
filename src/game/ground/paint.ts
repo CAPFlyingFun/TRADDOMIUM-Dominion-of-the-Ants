@@ -15,6 +15,7 @@ import { Contact, CONTACT_WIDTH } from './Contact';
 import { SKY_SHARE, nearSunLoop } from './NearShadow';
 import { HABITAT_SIDE, HABITAT_STEP, LAYINGS, RISE, type GroundShape, type Laying } from './shape';
 import { MATERIALS, type MaterialName } from './materials';
+import { DEPTH_LENGTHS } from '../settings';
 import { LEVELS_GLSL, noPictures, PICTURES_GLSL, reads, type PictureUniforms } from './Pictures';
 import { LAYER, LAYER_COUNT, TILE_SIDE, tiles } from './tiles';
 
@@ -70,6 +71,7 @@ export class GroundPaint {
   private readonly centre = new THREE.Vector2();
   private readonly habitatAt = new THREE.Vector2();
   private readonly her = new THREE.Vector3();
+  private readonly depthTo = new THREE.Vector2(1, 2);
   private readonly photoLay = PHOTO_NAMES.map(() => new THREE.Vector4());
   private readonly habitat: THREE.DataArrayTexture;
   private readonly pictures: THREE.DataArrayTexture;
@@ -91,6 +93,7 @@ export class GroundPaint {
     this.habitat.magFilter = this.habitat.minFilter = THREE.LinearFilter;
     Object.assign(this.uniforms, photos);
     this.uniforms.uHer = { value: this.her };
+    this.uniforms.uDepthTo = { value: this.depthTo };
     this.uniforms.uPhotoLay = { value: this.photoLay };
     this.uniforms.uTiles = { value: this.pictures };
     this.uniforms.uHabitat = { value: this.habitat };
@@ -107,6 +110,11 @@ export class GroundPaint {
 
   set standing(share: number) {
     this.uniforms.uStanding.value = share;
+  }
+
+  /** Her body's length, cm: the pictures have depth so many of them round her. */
+  set length(cm: number) {
+    this.depthTo.set(DEPTH_LENGTHS.whole * cm, DEPTH_LENGTHS.none * cm);
   }
 
   set cut(radius: number) {
@@ -341,7 +349,7 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
     lay(fine, litter, uLay[5], ${LAYER.fineLitter}, 0.055, p, dx, dy);
     fine.h = mix(0.5, fine.h, near);
     fine.id = mix(0.5, fine.id, near);
-    slope += fine.slope * near * (1.0 - 0.5 * drawn * uDeep);
+    slope += fine.slope * near * (1.0 - 0.5 * drawn * stands);
     // Closer still, the grains have grains.
     if (away < 40.0) {
       float close = (1.0 - smoothstep(12.0, 40.0, away)) * (1.0 - bare);
@@ -349,7 +357,7 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
       lay(tiny, soil + litter, uLay[8], ${LAYER.fineSoil}, 0.026, p, dx, dy);
       lay(tiny, sand, uLay[8], ${LAYER.fineSand}, 0.018, p, dx, dy);
       lay(tiny, rock, uLay[8], ${LAYER.fineRock}, 0.016, p, dx, dy);
-      slope += tiny.slope * close * (1.0 - 0.7 * drawn * uDeep);
+      slope += tiny.slope * close * (1.0 - 0.7 * drawn * stands);
       fine.id += (tiny.id - 0.5) * 0.55 * close;
       nook = mix(1.0, mix(0.5, 1.12, smoothstep(0.1, 0.7, tiny.h)), close);
     }

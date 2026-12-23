@@ -242,9 +242,9 @@ export class ThingsView {
 
   private material(kind: 'ball' | 'stick' | 'scrap' | 'tuft'): THREE.MeshLambertMaterial {
     const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
-    material.customProgramCacheKey = () => `dominion:things:11:${kind}`;
+    material.customProgramCacheKey = () => `dominion:things:12:${kind}`;
     material.onBeforeCompile = (shader) => {
-      for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief']) shader.uniforms[u] = this.paint.uniforms[u];
+      for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief']) shader.uniforms[u] = this.paint.uniforms[u];
       shader.uniforms.uAnt = this.ant;
       shader.uniforms.uEye = this.eye;
       shader.vertexShader = shader.vertexShader
@@ -405,7 +405,7 @@ const DETAIL = {
             if (uPhoto > 0.0 && what == 4) {
               vec3 average = averageOf(uMoss), pic = average;
               if (pics > 0.0) pic = mix(average, laid(${reads('moss')}, q / ${MATERIALS.moss.repeat.toFixed(2)}, qx / ${MATERIALS.moss.repeat.toFixed(2)}, qy / ${MATERIALS.moss.repeat.toFixed(2)}, ${MATERIALS.moss.repeat.toFixed(2)}, pics * 1.0), pics);
-              bump *= 1.0 - 0.6 * uPhoto * uDeep * pics;
+              bump *= 1.0 - 0.6 * uPhoto * stands * pics;
               diffuseColor.rgb = mix(diffuseColor.rgb, mix(plain * 1.35 * against(pic, average), pic * ${(MATERIALS.moss.lift / 0.62).toFixed(3)}, ${MATERIALS.moss.own.toFixed(2)}), uPhoto);
             }
             // A pebble is a bit of lava rock, but for the pale ones, which are shell and coral.

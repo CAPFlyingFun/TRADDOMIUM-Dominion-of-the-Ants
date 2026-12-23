@@ -307,7 +307,7 @@ export class Pictures {
 const { max, high, medium, low, ultraLow, plain, picturesThin, plainThins } = TEXTURE_LEVELS;
 const cm = (n: number): string => n.toFixed(2);
 
-/** For the head of a fragment's work, before any picture is read. Whoever uses it is handed `uHer`. */
+/** For the head of a fragment's work, before any picture is read. Whoever uses it is handed `uHer` and `uDepthTo`. */
 export const LEVELS_GLSL = 'levels(length(vViewPosition + (viewMatrix * vec4(uHer, 1.0)).xyz));';
 
 /**
@@ -324,6 +324,8 @@ uniform float uPhoto;
 uniform float uDeep;
 /** Where she is, in the scene. */
 uniform vec3 uHer;
+/** How far round her the pictures have depth, cm: whole to x, none from y. */
+uniform vec2 uDepthTo;
 /** How much of the pictures is seen here, 0..1: at 0 there is only their average colour. How much they stand up. How much the grain under them has gone too. */
 float pics = 1.0, stands = 1.0, bare = 0.0;
 /** The smallest part of a picture that is told apart here, as a share of its width. */
@@ -331,7 +333,7 @@ float finest = 0.0;
 void levels(float d) {
   vec4 past = clamp(vec4(d) - vec4(${[max, high, medium, low].map(cm).join(', ')}), 0.0, 1.0);
   pics = 1.0 - smoothstep(${cm(picturesThin)}, ${cm(ultraLow + 1)}, d);
-  stands = uDeep - uDeep * smoothstep(${cm(max)}, ${cm(high + 1)}, d);
+  stands = uDeep - uDeep * smoothstep(uDepthTo.x, uDepthTo.y, d);
   bare = smoothstep(${cm(plainThins)}, ${cm(plain + 1)}, d);
   finest = past.x > 0.0 ? exp2(dot(past, vec4(1.0)) - 11.0) : 0.0;
 }
@@ -360,7 +362,7 @@ vec3 raised(vec3 n, vec3 at, vec2 up) {
 /** A picture's colour, leaning with it. */
 vec3 laid(sampler2D map, float layer, vec2 at, vec2 dx, vec2 dy, float wide, float much) {
   vec2 cx = coarse(dx), cy = coarse(dy);
-  if (much * uDeep > 0.004) lean(layer, at, dx, dy, cx, cy, wide, much);
+  if (much * stands > 0.004) lean(layer, at, dx, dy, cx, cy, wide, much * stands);
   return textureGrad(map, at, cx, cy).rgb;
 }
 /** The same without its tiling showing. */
@@ -372,9 +374,9 @@ vec3 unrepeated(sampler2D map, float layer, vec2 at, vec2 dx, vec2 dy, float slo
   vec2 cx = coarse(dx), cy = coarse(dy);
   vec3 a = textureGrad(map, one, cx, cy).rgb, b = textureGrad(map, two, cx, cy).rgb;
   float over = smoothstep(0.32, 0.68, part - clamp(0.35 * dot(a - b, vec3(1.0)), -0.12, 0.12));
-  if (much * uDeep > 0.004) {
-    lean(layer, one, dx, dy, cx, cy, wide, much * (1.0 - over));
-    lean(layer, two, dx, dy, cx, cy, wide, much * over);
+  if (much * stands > 0.004) {
+    lean(layer, one, dx, dy, cx, cy, wide, much * stands * (1.0 - over));
+    lean(layer, two, dx, dy, cx, cy, wide, much * stands * over);
   }
   return mix(a, b, over);
 }

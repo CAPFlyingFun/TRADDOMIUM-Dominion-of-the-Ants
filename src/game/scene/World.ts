@@ -226,7 +226,7 @@ export class World {
     this.island.update(body.at, this.passes.near.position.y, this.passes.far, hour, dt);
     // The island may have moved the drawing origin; the camera has to follow it.
     this.camera.follow(body, bodyLength(body.kind, settings), this.surface, 0);
-    this.detail.update(body.at, body.height, dt);
+    this.detail.update(body.at, body.height, dt, bodyLength(body.kind, settings));
     this.pictures.tick(dt);
 
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : pose, body.travelled, settings, dt, undefined, this.surface);

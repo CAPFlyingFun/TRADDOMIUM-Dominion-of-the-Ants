@@ -231,6 +231,7 @@ import {
   rootQuaternion, stepMotion, walkBob,
   type BoundAntenna, type BoundJaw, type BoundJoint, type BoundLeg, type RigMotion,
 } from './motion';
+import { lighterOf } from './lighter';
 import { disposeRig, dressRig, measureRig, placeholderFor, type RigAnatomy } from './rig';
 import { poseWings, wingbeatHzOf, type BoundWing } from './wings';
 import {
@@ -613,6 +614,8 @@ export interface FaunaViewOptions {
   readonly lod?: CreatureLodSettings;
   /** Descriptive alias for callers that prefer the full setting name. */
   readonly lodSettings?: CreatureLodSettings;
+  /** From this far from the eye on, world units, a model that has a light shape (`lighter.ts`) is drawn with it. Never, if left out. */
+  readonly lightFrom?: number;
 }
 
 /**
@@ -765,6 +768,8 @@ interface Rig {
   readonly flat: THREE.Material[];
   /** Which set is bound right now, so `skin` writes nothing on a frame that changes nothing. */
   wearing: 'textured' | 'solid';
+  /** Whether it is drawn with its light shape. */
+  light: boolean;
   /** What `transparent` currently reads on those materials, so a fade only sets it (and `needsUpdate`) when it changes. */
   transparent: boolean;
   trail: Trail | null;
@@ -835,7 +840,7 @@ function skinsOf(root: THREE.Object3D, colour: number): { skins: Skin[]; materia
     const solid = Array.isArray(mesh.material) ? plain : plain[0];
     const textureBlends = own.map((material) => installTextureBlend(material, colour));
     mesh.material = textured;
-    skins.push({ mesh, textured, solid, textureBlends });
+    skins.push({ mesh, textured, solid, textureBlends, whole: mesh.geometry, light: lighterOf(mesh.geometry) ?? mesh.geometry });
   });
   return { skins, materials, flat };
 }
@@ -903,6 +908,9 @@ interface Skin {
   readonly textured: THREE.Material | THREE.Material[];
   readonly solid: THREE.Material | THREE.Material[];
   readonly textureBlends: { value: number }[];
+  /** Every triangle it has, and the shape for when it is small on screen: the same one, where there is no lighter. */
+  readonly whole: THREE.BufferGeometry;
+  readonly light: THREE.BufferGeometry;
 }
 
 function wrapAngle(a: number): number {
@@ -923,6 +931,7 @@ export class FaunaView {
   private readonly ceilingAt: ((at: WorldPoint) => number) | null;
   private rung: string;
   private lodSettings: CreatureLodSettings = { ...CREATURE_LOD_DEFAULTS };
+  private readonly lightFrom: number;
   private readonly lodAdaptive = new CreatureLodAdaptive();
   private lodState = this.lodAdaptive.state();
   private lodEffective = effectiveCreatureLod(this.lodSettings, 1);
@@ -1035,6 +1044,7 @@ export class FaunaView {
     this.ceilingAt = options.ceilingAt ?? null;
     this.rung = options.rung;
     this.setLodSettings(options.lod ?? options.lodSettings ?? CREATURE_LOD_DEFAULTS);
+    this.lightFrom = options.lightFrom ?? Infinity;
     this.group.name = 'fauna';
     for (const species of options.species) {
       const group = new THREE.Group();
@@ -1648,7 +1658,7 @@ export class FaunaView {
       const coats = skinsOf(root, slot.look.colour);
       slot.rigs.push({
         root, legs, wings, antennae, jaws, head, gaster, chain, headOffset, headFrame,
-        motion: newMotion(), drawnUp: new THREE.Vector3(0, 1, 0), ...coats, wearing: 'textured', transparent: false, trail: null,
+        motion: newMotion(), drawnUp: new THREE.Vector3(0, 1, 0), ...coats, wearing: 'textured', light: false, transparent: false, trail: null,
         holder: null, creature: -1, lastAt: null, lastHeight: 0, lastHeading: 0,
       });
       slot.group.add(root);
@@ -1979,6 +1989,15 @@ export class FaunaView {
     for (const s of rig.skins) s.mesh.material = want === 'textured' ? s.textured : s.solid;
   }
 
+  /** The light shape past `lightFrom`, the whole one a little nearer than that again, so one that stands on the line doesn't go to and fro. */
+  private lighten(rig: Rig, d2: number): void {
+    const from = this.lightFrom * (rig.light ? 0.93 : 1);
+    const light = !this.allRigs && d2 > from * from;
+    if (rig.light === light) return;
+    rig.light = light;
+    for (const s of rig.skins) s.mesh.geometry = light ? s.light : s.whole;
+  }
+
   /**
    * A CLONE OF THIS SPECIES FOR AN ANIMAL `d2` AWAY: one free to lend;
    * else the one whose animal is furthest through fading out; else the
@@ -2085,6 +2104,7 @@ export class FaunaView {
         )
         : 0;
       this.skin(rig, full, blend);
+      this.lighten(rig, this.d2[rig.creature]);
       this.pose(slot, rig, creatures[rig.creature], dt);
       rig.root.visible = true;
       // COUNTED BY THE TIER IT IS ON, not by the clone it happens to be

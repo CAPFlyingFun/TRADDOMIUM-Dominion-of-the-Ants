@@ -126,7 +126,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
  * its level, and one further on the next has taken over. Nothing is ever drawn finer than the size chosen in the settings.
  */
 export const TEXTURE_LEVELS = Object.freeze({
-  /** 2048 pixels, and standing up off the ground. */
+  /** 2048 pixels. */
   max: 5,
   /** 1024. */
   high: 8,
@@ -142,6 +142,15 @@ export const TEXTURE_LEVELS = Object.freeze({
   picturesThin: 13,
   plainThins: 34,
 });
+
+/**
+ * HOW FAR ROUND HER THE PICTURES HAVE DEPTH, in her own body lengths. Joshua's number: to `whole` they stand up and lean,
+ * at `none` they are flat, and in between they lie down bit by bit, or there would be a ring round her.
+ */
+export const DEPTH_LENGTHS = Object.freeze({ whole: 3, none: 4.5 });
+
+/** In a stress test an insect this far from the eye, cm, is drawn with about this share of its triangles. It moves the same. */
+export const LIGHT_INSECTS = Object.freeze({ from: 10, share: 0.25 });
 
 /**
  * HOW MANY DOTS ARE DRAWN, by how far a place is from her, cm. Joshua's numbers. `dots` are to a point of the screen,

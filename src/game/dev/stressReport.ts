@@ -51,8 +51,8 @@ function crossing(want: number, c: Crossing | undefined, windowS: number): strin
   return row(name, `${c.creatures} ± ${crossingSlack(c.rate, windowS)} at ${rate(c.rate)}${drawn}`);
 }
 
-/** `note`: anything that happened to this run in particular. */
-export function stressReport(result: StressResult, conditions: StressConditions, note = ''): string {
+/** `alone`: FPS over the seconds before the first insect came, 0 if there weren't enough of them. `note`: anything that happened to this run in particular. */
+export function stressReport(result: StressResult, conditions: StressConditions, alone: number, note = ''): string {
   const out: string[] = [
     'STRESS TEST', `TRADDOMIUM: Dominion of the Ants ${conditions.version}`, '', headline(result).toUpperCase(), '',
     'INSECTS WHEN IT FELL',
@@ -62,7 +62,7 @@ export function stressReport(result: StressResult, conditions: StressConditions,
   if (early.length > 0) {
     out.push(`  This phone was already below ${early.map((c) => c.fps).join(' and ')} FPS with no insects, so`, '  those lines say nothing about insects. Low Power Mode holds an iPhone at 30.');
   }
-  out.push('', 'THE WHOLE TEST', row('Insects', String(result.creatures)));
+  out.push('', 'THE WHOLE TEST', row('With no insects', alone > 0 ? `${fps(alone)} FPS, ${ms(1000 / alone)} a frame` : 'not measured'), row('Insects', String(result.creatures)));
   for (const id of Object.keys(result.bySpecies).sort()) out.push(row(`  ${id}`, String(result.bySpecies[id])));
   out.push(
     row('Lasted', `${result.durationS.toFixed(0)} seconds`),

@@ -69,6 +69,7 @@ describe('a whole test', () => {
     expect(run.report).toContain(run.headline.toUpperCase());
     expect(run.report).toContain(`  Insects            ${creatures}\n`);
     for (const words of Object.values(conditions)) expect(run.report).toContain(words);
+    expect(run.report).toContain('  With no insects    60.0 FPS, 16.7 ms a frame\n');
     expect(run.report).not.toMatch(/undefined|NaN|null/);
     // A phone held sideways shows this much without scrolling.
     expect(Math.max(...run.report.split('\n').map((l) => l.length))).toBeLessThanOrEqual(75);
@@ -106,6 +107,7 @@ describe('a whole test', () => {
     play(run, () => 28);
     expect(run.headline).toBe('Under 30 FPS before the first insect came');
     expect(run.report).toContain('Low Power Mode');
+    expect(run.report).toContain('With no insects    28.0 FPS');
     run.dispose();
   }, 60_000);
 

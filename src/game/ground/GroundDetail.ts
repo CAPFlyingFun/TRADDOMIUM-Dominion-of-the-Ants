@@ -104,8 +104,8 @@ export class GroundDetail implements SolidSource {
     return this.solids.solidsNear(at, height, reach);
   }
 
-  /** Once a frame, around the ant being watched. */
-  update(at: WorldPoint, height: number, dt: number): void {
+  /** Once a frame, around the ant being watched. `length` is her body's, cm. */
+  update(at: WorldPoint, height: number, dt: number, length: number): void {
     const above = Math.max(0, height - this.heightAt(at));
     const first = !this.was.known;
     if (dt > 0 && !first) {
@@ -141,6 +141,7 @@ export class GroundDetail implements SolidSource {
     }
     // After the things, which move the picture of what they darken.
     this.paint.moveTo(at, height);
+    this.paint.length = length;
     this.paint.standing = Math.max(0, 1 - above / 0.8);
     this.paint.cut = near ? this.mesh.radius : 0;
     if (near) this.workAhead(at, height);

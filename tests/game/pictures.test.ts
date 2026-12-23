@@ -6,12 +6,15 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { broadleafGeometry, fernGeometry, flowerGeometry, leafGeometry } from '../../src/engine/flora/WorldObjects';
+import type { Habitat } from '../../src/engine/world/habitat';
 import { heightSide, heightUrl, isTextureChoice, MATERIAL_NAMES, MATERIALS, pictureBytes, pictureSide, pictureUrl, TEXTURE_CHOICES, type PictureQuality, type TextureChoice } from '../../src/game/ground/materials';
+import { GroundPaint } from '../../src/game/ground/paint';
 import { noPictures, Pictures } from '../../src/game/ground/Pictures';
 import { leaning, REACH } from '../../src/game/ground/relief';
+import { GroundShape } from '../../src/game/ground/shape';
 import { unrolled } from '../../src/game/ground/unrolled';
 import { MY_DEFAULTS, readMine } from '../../src/game/mine';
-import { TEXTURE_LEVELS } from '../../src/game/settings';
+import { DEPTH_LENGTHS, TEXTURE_LEVELS } from '../../src/game/settings';
 
 const QUALITIES = TEXTURE_CHOICES.map((c) => c.id).filter((id): id is PictureQuality => id !== 'original');
 
@@ -341,11 +344,22 @@ describe('how much of a picture is drawn, by distance from her', () => {
     expect(plainThins).toBeLessThan(plain);
   });
 
+  it('and they have depth to three of her lengths, lying down softly after that', () => {
+    expect(DEPTH_LENGTHS.whole).toBe(3);
+    expect(DEPTH_LENGTHS.none).toBeGreaterThan(DEPTH_LENGTHS.whole);
+    const paint = new GroundPaint(new GroundShape(() => ({}) as Habitat), 'medium');
+    paint.length = 0.45;
+    const to = paint.uniforms.uDepthTo.value as { x: number; y: number };
+    expect(to.x).toBeCloseTo(1.35);
+    expect(to.y).toBeCloseTo(2.025);
+  });
+
   it('and everything that wears a picture is told where she is', () => {
     for (const file of ['PropDress', 'ThingsView', 'paint']) {
       const code = readFileSync(`src/game/ground/${file}.ts`, 'utf8');
       expect(code).toContain('${LEVELS_GLSL}');
       expect(code).toMatch(file === 'paint' ? /uniforms\.uHer = / : /'uHer'/);
+      expect(code).toMatch(file === 'paint' ? /uniforms\.uDepthTo = / : /'uDepthTo'/);
     }
   });
 });
