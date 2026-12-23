@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { OceanView, SHEET_VERTICES, type SeaSheet } from '../../src/engine/sea/OceanView';
+import { OceanView, SHEET_VERTICES, verticesTo, type SeaSheet } from '../../src/engine/sea/OceanView';
 import type { SeaTextures } from '../../src/engine/sea/SeaTextures';
 import { makeWaterLook, rippleChunk } from '../../src/engine/sea/waterLook';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
@@ -30,7 +30,7 @@ describe('the sea in pieces', () => {
   it('has every triangle of a sheet in one piece and no more', () => {
     const o = sea(() => -400, 'medium');
     for (const which of ['near', 'far'] as const) {
-      const n = SHEET_VERTICES.medium[which], once = new Set<number>();
+      const n = which === 'far' ? SHEET_VERTICES.medium.far : verticesTo(SEA_LEVELS.waves.medium[1]), once = new Set<number>();
       let count = 0;
       for (const { geometry } of o.sheets[which].pieces) {
         const index = geometry.getIndex() as THREE.BufferAttribute;

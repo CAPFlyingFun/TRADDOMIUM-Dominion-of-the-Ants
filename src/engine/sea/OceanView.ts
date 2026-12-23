@@ -231,6 +231,13 @@ export function nearVerticesFor(tier: DetailTier): number {
   return n % 2 === 0 ? n + 1 : n;
 }
 
+/** The fewest vertices a side, an odd number, with which the near sheet holds a fade that ends `to` from the camera, wherever that has drifted. See the constructor. */
+export function verticesTo(to: number): number {
+  let n = 9;
+  while ((n * NEAR_CELL) / 2 - NEAR_CELL - recentreOf(n, NEAR_CELL) * Math.SQRT1_2 < to) n += 2;
+  return n;
+}
+
 export const SHEET_VERTICES: Readonly<Record<DetailTier, { far: number; near: number }>> = Object.freeze(
   Object.fromEntries(DETAIL_TIERS.map((tier) => [
     tier,
@@ -392,7 +399,8 @@ export class OceanView {
     this.detail = options.detail;
     this.group.name = 'ocean';
 
-    const counts = SHEET_VERTICES[options.detail];
+    const waves = options.levels?.waves[options.detail];
+    const counts = { far: SHEET_VERTICES[options.detail].far, near: waves === undefined ? SHEET_VERTICES[options.detail].near : verticesTo(waves[1]) };
     const octaves = TIER_OCTAVES[options.detail];
     // THE EDGE IS HALF THE SPAN, LESS A CELL. `lattice` centres the sheet
     // on zero and runs from `-span/2` to `span/2 - cell`, so it is a
@@ -414,8 +422,7 @@ export class OceanView {
     // of jumping a step behind her.
     const drift = recentreOf(counts.near, NEAR_CELL) * Math.SQRT1_2;
     const nearReach = nearEdge - drift;
-    const handLo = nearReach * FADE_LO_OF_REACH;
-    const handHi = nearReach * FADE_HI_OF_REACH;
+    const [handLo, handHi] = waves ?? [nearReach * FADE_LO_OF_REACH, nearReach * FADE_HI_OF_REACH];
     this.nearReach = handHi;
 
     // THE WATERLINE IS WHERE THE SAND GOES UNDER, to the width of an

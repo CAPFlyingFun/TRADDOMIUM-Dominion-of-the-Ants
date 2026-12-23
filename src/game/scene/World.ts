@@ -383,7 +383,7 @@ export class World {
       return p === island.group || (p === plants && this.farPlants.has(o.name) && o.userData.close !== true);
     });
     const { near, far } = island.ocean.sheets;
-    for (const o of near.pieces) show(o, island.seaNear, island.ocean.nearReach > SPLIT * 0.95);
+    for (const o of near.pieces) show(o, island.seaNear, island.ocean.nearReach > SPLIT);
     for (const o of far.pieces) show(o, island.seaNear, true);
   }
 

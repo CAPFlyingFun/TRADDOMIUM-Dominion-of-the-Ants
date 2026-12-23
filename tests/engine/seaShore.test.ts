@@ -57,7 +57,9 @@ describe('the ocean on the beach', () => {
     expect(glsl).toContain('smoothstep(front + heap, front + heap * 0.3, depth)');
     // It cuts the water off there, and before anything is lit.
     expect(at('edge = smoothstep(front')).toBeLessThan(at('diffuseColor.a *= edge;'));
-    expect(source(far)).toContain('edge = smoothstep(front');
+    // The far sheet only guesses at the bed: cut off by that guess there would be notches in the coast.
+    expect(glsl).toContain('bool atEdge = depth <');
+    expect(source(far)).toContain('bool atEdge = false;');
   });
 
   it('has the far sheet, which only guesses at the depth, run on under the land', () => {

@@ -110,6 +110,7 @@
 import * as THREE from 'three';
 import { HORIZON_CLEAR } from '../sky/skyLook';
 import { KEEL, type SeaSwell } from '../world/sea/swell';
+import type { DetailTier } from '../assets/detailQuality';
 import { folded, FRONT_GLSL } from './front';
 import type { TextureSlot } from './SeaTextures';
 
@@ -243,8 +244,13 @@ export const SHEEN_NIGHT_FLOOR = 0.12;
 export interface SeaLevels {
   /** The four sizes of ripple, broadest first, as in `OCTAVES`. A finer one never outlasts a broader. */
   readonly ripples: readonly (readonly [number, number])[];
-  /** The foam along the shore. */
+  /** The broken foam along the shore, and the caps on open water. */
   readonly shoreFoam: readonly [number, number];
+  readonly openFoam: readonly [number, number];
+  /** The line of foam on the water's very edge. */
+  readonly edgeLine: readonly [number, number];
+  /** How far the waves stand at their full height and where they are flat, for the rungs of detail that have it set. */
+  readonly waves: Readonly<Partial<Record<DetailTier, readonly [number, number]>>>;
 }
 
 export interface WaterLookOpts {
@@ -551,8 +557,8 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
     if (opts.eyeCentred !== true) return;
     eyeLocal.value.set(eyeWorld.x - centreWorld.x, eyeWorld.z - centreWorld.z);
   };
-  const foamNear = { value: FOAM_NEAR };
-  const foamFar = { value: FOAM_FAR };
+  const foamNear = { value: opts.levels?.openFoam[0] ?? FOAM_NEAR };
+  const foamFar = { value: opts.levels?.openFoam[1] ?? FOAM_FAR };
   const octaves = Math.max(1, Math.min(MAX_OCTAVES, Math.round(opts.octaves ?? MAX_OCTAVES)));
   const advected = opts.advected ?? false;
 
@@ -587,8 +593,75 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
   const isSea = opts.ocean !== false;
   const shore = opts.shore === true;
   const { levels } = opts;
-  const [shoreFoamNear, shoreFoamFar] = levels?.shoreFoam ?? [SHORE_FOAM_NEAR, SHORE_FOAM_FAR];
   const swell = opts.swellRim;
+
+  /**
+   * THE FOAM OF A SHORE SEEN FROM THE SAND. The same makings as other water's
+   * below (its notes say why each is as it is), but each with a distance of its
+   * own (`SeaLevels`): caps on open water, broken foam along the shore, and the
+   * line on the water's very edge, which goes farthest because it costs nearly
+   * nothing and is what one looks for. Where one is gone its pictures are not
+   * looked up.
+   */
+  const gate = ([from, to]: readonly [number, number]): string => `1.0 - smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, apart)`;
+  const shoreFoam = !shore || !isSea ? 'float foam = 0.0;' : `float apart = length(vViewPosition);
+          float foam = 0.0;
+          float open = 1.0 - smoothstep(uFoamNear, uFoamFar, apart);
+          float along = depth < 420.0 ? ${gate(levels?.shoreFoam ?? [SHORE_FOAM_NEAR, SHORE_FOAM_FAR])} : 0.0;
+          float pixel = fwidth(vDepth);
+          vec2 fizzUv = tiled(95.0);
+          float fizzTexels = max(length(dFdx(fizzUv)), length(dFdy(fizzUv))) * 1024.0;
+          float fineGone = smoothstep(1.5, 12.0, fizzTexels);
+          float surfN = open > 0.0 || along > 0.0 ? texture2D(uRipple, tiled(300.0) + uTime * vec2(0.05, 0.03)).r : 0.0;
+          // Only the near sheet knows the bed well enough to say where the water ends. The far one runs on under the land.
+          bool atEdge = ${swell ? 'depth < 2.5 + 4.0 * pixel' : 'false'};
+          if (atEdge || along > 0.0) {
+            // THE FOAM RIDES THE WAVE THAT MADE IT: the swell itself, summed from the table the vertices are displaced by.
+            float sw = 0.0;
+            vec2 swSlope = vec2(0.0);
+            vec2 localXZ = vLocal;
+            ${opts.swell.swellChunk()}
+            float crest = clamp(sw / ${(opts.swell.reach() / 2).toFixed(2)}, -1.0, 1.0);
+            // THE FRONT: where the water stands right now. It runs up the sand under a crest and slides back after it,
+            // in tongues, and there it simply ends, as water does. Her feet ask the same (front.ts).
+            vec2 frontXZ = vLocal + uFrontAt;
+            ${FRONT_GLSL}
+            if (along > 0.0) {
+              float laceGone = smoothstep(6.0, 48.0, fizzTexels);
+              float surf = smoothstep(320.0 * ${opts.surf.toFixed(3)}, 30.0 * ${opts.surf.toFixed(3)}, depth);
+              float shallow = 1.0 - smoothstep(60.0, 420.0, depth);
+              float face = smoothstep(0.15, 0.8, crest);
+              float tail = smoothstep(0.0, 0.55, -dot(swSlope, vec2(0.9063, -0.4226)) * 40.0) * smoothstep(-0.6, 0.1, crest) * 0.55;
+              float march = clamp((face + tail) * shallow, 0.0, 1.0);
+              float lace = mix(smoothstep(0.52, 0.86, dot(texture2D(uFoam, tiled(260.0) - uTime * vec2(0.012, 0.007)).rgb, vec3(0.3333))), 0.158, laceGone);
+              float fizz = mix(smoothstep(0.40, 0.80, dot(texture2D(uFoam, fizzUv + uTime * vec2(0.016, -0.009)).rgb, vec3(0.3333))), 0.333, fineGone);
+              float breaker = surf * march * (lace * 2.2 + fizz * 1.1) * mix(1.0, 0.5, laceGone);
+              // Behind the front broken foam, reaching farther down the beach under a crest, and lace thinning out into the water.
+              float rim = smoothstep(mix(5.0, 12.0, swash), mix(1.5, 4.0, swash), depth) * max(fizz, lace) * 0.8;
+              float behind = smoothstep(mix(28.0, 60.0, swash), 8.0, depth) * (lace * 0.7 + fizz * 0.06);
+              foam = clamp(surf * smoothstep(0.60, 0.86, surfN) + breaker + max(rim, behind) * mix(${WASH_FLOOR.toFixed(2)}, 1.0, swash), 0.0, 1.0) * along;
+            }
+            if (atEdge) {
+              edge = smoothstep(front - 0.5 * pixel - 0.03, front + 0.5 * pixel + 0.03, depth);
+              // On it a line of foam, never thinner than the eye can hold: solid from afar, bubbles from close by.
+              float bubbles = apart < 600.0 ? smoothstep(0.30, 0.62, dot(texture2D(uFoam, tiled(31.0) + uTime * vec2(0.01, 0.006)).rgb, vec3(0.3333))) : 0.8;
+              float heap = max(${FOAM_LINE.toFixed(2)}, 3.0 * pixel);
+              float line = smoothstep(front + heap, front + heap * 0.3, depth) * mix(mix(0.62, 1.0, bubbles), 0.92, smoothstep(0.03, 0.12, pixel));
+              foam = max(foam, line * (${gate(levels?.edgeLine ?? [SHORE_FOAM_NEAR, SHORE_FOAM_FAR])}));
+            }
+          }
+          if (open > 0.0) {
+            // Caps on open water: only where two patterns cross, beads that wink in and out.
+            vec3 cn = texture2D(uRipple, tiled(700.0) - uTime * vec2(0.02, 0.028)).xyz * 2.0 - 1.0;
+            foam = clamp(foam + smoothstep(0.75, 1.10, length(cn.xy)) * smoothstep(0.55, 0.80, surfN) * (1.0 - fineGone) * open * 0.4, 0.0, 1.0);
+          }
+          // FOAM IS BUBBLES, and from a hand's breadth away one sees them, with the water between.
+          float close = 1.0 - smoothstep(40.0, 220.0, apart);
+          if (close > 0.0 && foam > 0.0) {
+            float big = dot(texture2D(uFoam, tiled(17.0) + uTime * vec2(0.012, -0.007)).rgb, vec3(0.3333));
+            float small = dot(texture2D(uFoam, tiled(6.0) - uTime * vec2(0.02, 0.013)).rgb, vec3(0.3333));
+            foam *= mix(1.0, 0.34 + 0.66 * smoothstep(0.16, 0.62, max(big, small * 0.85)), close);
+          }`;
 
   const material = new THREE.MeshStandardMaterial({
     // BE: color 0x1a6389, roughness .18, metalness LOW so steep views
@@ -770,11 +843,8 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
           // closes exactly where the feather reaches zero, so any
           // fragment that could be affected is one whose foam is already
           // being multiplied by ~0.
-          float micro = 1.0 - smoothstep(uFoamNear, uFoamFar, length(vViewPosition));
+          ${shore ? shoreFoam : `float micro = 1.0 - smoothstep(uFoamNear, uFoamFar, length(vViewPosition));
           float foam = 0.0;
-          ${shore ? `// Along the shore it goes much farther out. What a pixel can't hold there is taken out by the three knees below.
-          float open = micro;
-          micro = max(micro, (1.0 - smoothstep(${shoreFoamNear.toFixed(1)}, ${shoreFoamFar.toFixed(1)}, length(vViewPosition))) * smoothstep(240.0, 170.0, depth));` : ''}
           if (micro > 0.0) {
           // THE BREAK. The swell dies at the shore fade and this is where
           // its energy goes: foam fronts that MARCH SHOREWARD on the
@@ -856,7 +926,7 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
             // texture had been hiding — measured 57% MORE fine structure
             // rather than less. So the far tier is a soft pale band.
             float pale = mix(1.0, 0.5, laceGone);
-            float breaker = surf * march * (lace * 2.2 + fizz * 1.1) * pale${shore ? ' * mix(0.6, 1.0, open)' : ''};
+            float breaker = surf * march * (lace * 2.2 + fizz * 1.1) * pale;
             // THE SWASH LINE, and where it sits is the whole point.
             // Peaked at 40 it lived inside the alpha feather, where the
             // sheet is barely 1% there — dense foam nobody could see. It
@@ -873,22 +943,9 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
             // it as the water draws back. The ONE change to the accepted
             // daytime look, asked for in Joshua's 2026-09-07 brief; see
             // the header and WASH_FLOOR.
-            ${shore ? `// THE FRONT: where the water stands right now. It runs up the sand under a crest and slides back after it,
-            // in tongues, and there it simply ends, as water does. Her feet ask the same (front.ts).
-            vec2 frontXZ = vLocal + uFrontAt;
-            ${FRONT_GLSL}
-            float pixel = fwidth(vDepth);
-            edge = smoothstep(front - 0.5 * pixel - 0.03, front + 0.5 * pixel + 0.03, depth);
-            // On it a line of foam, never thinner than the eye can hold: solid from afar, bubbles from close by.
-            float bubbles = smoothstep(0.30, 0.62, dot(texture2D(uFoam, tiled(31.0) + uTime * vec2(0.01, 0.006)).rgb, vec3(0.3333)));
-            float heap = max(${FOAM_LINE.toFixed(2)}, 3.0 * pixel);
-            float line = smoothstep(front + heap, front + heap * 0.3, depth) * mix(mix(0.62, 1.0, bubbles), 0.92, smoothstep(0.03, 0.12, pixel));
-            // Behind it broken foam, reaching farther down the beach under a crest, and lace thinning out into the water.
-            float rim = smoothstep(mix(5.0, 12.0, swash), mix(1.5, 4.0, swash), depth) * max(fizz, lace) * 0.8;
-            float behind = smoothstep(mix(28.0, 60.0, swash), 8.0, depth) * (lace * 0.7 + fizz * 0.06);
-            float wash = max(line, max(rim, behind) * mix(${WASH_FLOOR.toFixed(2)}, 1.0, swash));` : `float wash = smoothstep(170.0 * ${opts.surf.toFixed(3)}, 95.0 * ${opts.surf.toFixed(3)}, depth)
+            float wash = smoothstep(170.0 * ${opts.surf.toFixed(3)}, 95.0 * ${opts.surf.toFixed(3)}, depth)
               * (lace * 0.85 + fizz * 0.35) * pale
-              * mix(${WASH_FLOOR.toFixed(2)}, 1.0, smoothstep(-0.6, 0.4, crest));`}
+              * mix(${WASH_FLOOR.toFixed(2)}, 1.0, smoothstep(-0.6, 0.4, crest));
             foam = clamp(foam + breaker + wash, 0.0, 1.0);
           }` : ''}
           // Open-water caps. The wave map's slope energy runs in thin
@@ -902,7 +959,7 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
           // genuinely none of it in the pixel. The shoreline is the
           // opposite — there is always surf on it.
           float caps = smoothstep(0.75, 1.10, length(cn.xy))
-            * smoothstep(0.55, 0.80, surfN) * (1.0 - fineGone)${shore ? ' * open' : ''};
+            * smoothstep(0.55, 0.80, surfN) * (1.0 - fineGone);
           foam = clamp(foam + caps * 0.4, 0.0, 1.0);
           // AND THE WHOLE OF IT RIDES THE GATE. Every ingredient at once
           // — lace, fizz, speckle, breaker, swash, caps and the
@@ -914,16 +971,8 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
           // screen-space safeguard and still simplify what a pixel cannot
           // resolve INSIDE the reach; this is the distance gate, and it
           // is the one that reaches zero.
-          foam *= micro;${shore && swell ? `
-          // FOAM IS BUBBLES, and from a hand's breadth away one sees them, with the water between.
-          float close = 1.0 - smoothstep(40.0, 220.0, length(vViewPosition));
-          if (close > 0.0 && foam > 0.0) {
-            float big = dot(texture2D(uFoam, tiled(17.0) + uTime * vec2(0.012, -0.007)).rgb, vec3(0.3333));
-            float small = dot(texture2D(uFoam, tiled(6.0) - uTime * vec2(0.02, 0.013)).rgb, vec3(0.3333));
-            float cells = smoothstep(0.16, 0.62, max(big, small * 0.85));
-            foam *= mix(1.0, 0.34 + 0.66 * cells, close);
-          }` : ''}
-          }
+          foam *= micro;
+          }`}
           // THE FOAM'S COLOUR IS DIFFUSE, and three lights it: this
           // literal is the foam under full sun, and at night the lights
           // take it down like everything else. Do not add a light term
