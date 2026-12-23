@@ -233,6 +233,7 @@ export class World {
     // The island may have moved the drawing origin; the camera has to follow it.
     this.camera.follow(body, length, inTheWay, 0);
     this.detail.update(body.at, body.height, dt, length);
+    this.passes.lookOut(this.camera.firstPerson);
     this.passes.sync();
     this.detail.clearTheView(this.passes.near, body, length, !this.camera.firstPerson, dt);
     this.pictures.tick(dt);

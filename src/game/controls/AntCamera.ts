@@ -27,10 +27,10 @@ export interface CameraAnswer {
   readonly right: Vec3;
 }
 
-/** Body lengths from her to the camera: to begin with, and as near and far as a pinch goes. */
+/** Body lengths from her to the camera: to begin with, and as near and far as a pinch goes. For a worker 1 to 50 cm, Joshua's numbers; for a bigger insect that much more. */
 export const START_DISTANCE = 4;
-export const NEAREST_DISTANCE = 2;
-export const FARTHEST_DISTANCE = 40;
+export const NEAREST_DISTANCE = 2.2;
+export const FARTHEST_DISTANCE = 104;
 
 /** Radians the view looks down (positive) or up. */
 export const START_PITCH = 0.4;
@@ -47,8 +47,8 @@ const RAISE = 0.13;
 const EYES_UP = 0.36;
 const EYES_AHEAD = 0.46;
 
-/** cm. The near edge of the picture is 0.04 away, and its corners 0.07. */
-const CLEAR = 0.1;
+/** cm. The near edge of the picture (`TwoPass.NEAREST`) is 0.1 away and its corners 0.17; out of her eyes 0.04 and 0.07. */
+const CLEAR = 0.2;
 const CLEAR_EYES = 0.075;
 /** Body lengths. Squeezed in a corner, the camera never comes nearer than this. */
 const SQUEEZED = 1;

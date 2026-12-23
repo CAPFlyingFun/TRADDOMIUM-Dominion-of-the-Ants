@@ -24,7 +24,8 @@ export const SPLIT = 6000;
 // Only a sliver: whatever is see-through, like the sea, is blended twice inside it.
 const OVERLAP = 0.999;
 export const FAR_CLIP = 6_000_000;
-export const NEAREST = 0.04;
+/** The nearest thing drawn, cm: from behind her a millimetre, Joshua's number. Out of her own eyes less, or what she stands on and walks into would be cut open: they are a millimetre and a half off the ground. */
+export const NEAREST = Object.freeze({ behind: 0.1, eyes: 0.04 });
 
 /**
  * The far picture shows only what is marked for it with `reachesFar`. Anything
@@ -67,7 +68,8 @@ export interface InLayers {
 }
 
 export class TwoPass {
-  readonly near = new THREE.PerspectiveCamera(60, 1, NEAREST, SPLIT);
+  readonly near = new THREE.PerspectiveCamera(60, 1, NEAREST.behind, SPLIT);
+  private nearest: number = NEAREST.behind;
   readonly far = new THREE.PerspectiveCamera(60, 1, SPLIT * OVERLAP, FAR_CLIP);
 
   private readonly sheets: { middle: THREE.WebGLRenderTarget | null; beyond: THREE.WebGLRenderTarget | null } = { middle: null, beyond: null };
@@ -175,11 +177,11 @@ export class TwoPass {
     if (!skyInMiddle) drawSky();
     paste.lay(gl, (middle ?? beyond).texture);
     gl.clearDepth();
-    this.slab(scene, NEAREST, nearBand, (middle ?? beyond).texture, wet, () => undefined);
+    this.slab(scene, this.nearest, nearBand, (middle ?? beyond).texture, wet, () => undefined);
 
     for (const o of absent) o.visible = true;
     scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate;
-    this.slice(NEAREST, SPLIT);
+    this.slice(this.nearest, SPLIT);
   }
 
   /**
@@ -222,6 +224,14 @@ export class TwoPass {
     near.layers.set(0);
     this.slice(from, to);
     context.depthRange(0, 1);
+  }
+
+  /** Whether she is seen from behind or sees for herself. */
+  lookOut(ofHerEyes: boolean): void {
+    const nearest = ofHerEyes ? NEAREST.eyes : NEAREST.behind;
+    if (nearest === this.nearest) return;
+    this.nearest = nearest;
+    this.slice(nearest, SPLIT);
   }
 
   /** What part of the way to 60 m the near camera sees. */

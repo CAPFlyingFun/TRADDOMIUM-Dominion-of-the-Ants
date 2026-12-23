@@ -76,6 +76,25 @@ describe('what is between the camera and her', () => {
     expect(see.uniforms.uSeeFloor.value.toArray()).toEqual([0, 0, 0, -1]);
   });
 
+  it('gets there bit by bit when what is near still has to be worked out', () => {
+    // Every two centimeters another list, as the game's own index makes them.
+    const known = new Set<number>();
+    const solids = [leaf(30, 8)];
+    const see = new SeeThrough(new CombinedSurface({ heightAt: () => -1e9 }, { solidsNear: (_at, height) => { known.add(Math.floor(height / 2)); return Math.abs(height - 30) < 4 ? solids : []; } }), () => known.size);
+    const body = newBody('worker', world(HERE.wx, HERE.wz), 0), camera = new THREE.PerspectiveCamera(60, 2, 0.1, 6000), p = toLocal(body.at);
+    camera.position.set(p.lx, 45, p.lz - 5);
+    camera.lookAt(p.lx, 0, p.lz);
+    camera.updateMatrixWorld();
+    let most = 0;
+    for (let i = 0; i < 60; i++) {
+      const before = known.size;
+      see.update(camera, body, L, true, DT);
+      most = Math.max(most, known.size - before);
+    }
+    expect(most).toBeLessThanOrEqual(2);
+    expect(see.uniforms.uSeeHer.value.w).toBeGreaterThan(0.95);
+  });
+
   it('knows where she is as the eye sees her, and looks wider round her from farther off', () => {
     const { see, body, camera, watch } = rig([leaf(1)]);
     watch(0, 2, -1);

@@ -34,6 +34,8 @@ const ALONG = [0, 0.4, -0.4] as const;
 /** The most places one ray asks about, and the least distance between two, cm: a leaf is this thick. */
 const LOOKS = 48;
 const LEAST_STEP = 0.03;
+/** How many new lists of things one ray may have made. From half a meter out a walking ant needs a few every frame, and all at once is a hitch. */
+const MOST_NEW = 2;
 /** cm. A thing farther than this from a point may go unreported (`CombinedSurface`). */
 const KNOWN = 3;
 
@@ -52,8 +54,8 @@ export class SeeThrough {
   private linger = 0;
   private readonly probe = { wx: 0, wz: 0 };
 
-  /** `things` answers for what can fade, and not for the ground: the camera stays out of that by itself. */
-  constructor(private readonly things: SurfaceWorld) {}
+  /** `things` answers for what can fade, and not for the ground: the camera stays out of that by itself. `made` counts the lists it has made for that. */
+  constructor(private readonly things: SurfaceWorld, private readonly made: () => number = () => 0) {}
 
   /** Whether anything is faded at all, and the thinning materials are wanted. */
   get on(): boolean {
@@ -65,7 +67,7 @@ export class SeeThrough {
     const p = toLocal(body.at);
     const eye = eyes.copy(camera.position).sub(middle.set(p.lx, body.height, p.lz));
     this.turn = (this.turn + 1) % ALONG.length;
-    this.blocked[this.turn] = seen && this.blocks(body, length, eye, ALONG[this.turn]);
+    this.blocked[this.turn] = seen && this.blocks(body, length, eye, ALONG[this.turn], this.blocked[this.turn]);
     this.linger = seen && this.blocked.includes(true) ? SEE_THROUGH.linger : Math.max(0, this.linger - dt);
 
     const her = this.uniforms.uSeeHer.value;
@@ -85,8 +87,9 @@ export class SeeThrough {
     this.uniforms.uSeeSize.value.set(length, Math.max(SEE_THROUGH.atHer * length, SEE_THROUGH.share * eye.length()));
   }
 
-  /** Walk from her to the camera. Each answer says how far the next step is safe. */
-  private blocks(body: AntBody, length: number, eye: THREE.Vector3, along: number): boolean {
+  /** Walk from her to the camera. Each answer says how far the next step is safe. Out of time, it is as it `was`; the next ray gets farther. */
+  private blocks(body: AntBody, length: number, eye: THREE.Vector3, along: number, was: boolean): boolean {
+    const enough = this.made() + MOST_NEW;
     const { up: u, forward: f } = body;
     const h = MIDDLE * length, a = along * length;
     const x = u.x * h + f.x * a, y = u.y * h + f.y * a, z = u.z * h + f.z * a;
@@ -100,6 +103,7 @@ export class SeeThrough {
       this.probe.wz = body.at.wz + z + dz * s;
       const gap = this.things.nearest(this.probe as WorldPoint, body.height + y + dy * s, hit).distance;
       if (gap < 0) return true;
+      if (this.made() >= enough) return was;
       t += Math.max(LEAST_STEP, Math.min(KNOWN, gap));
     }
     return false;

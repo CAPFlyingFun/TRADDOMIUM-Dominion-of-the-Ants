@@ -145,13 +145,13 @@ describe('behind her on open ground', () => {
     expect(facing(lens).angleTo(before)).toBeLessThan(1 * DEG);
   });
 
-  it('zooms between two and forty body lengths and no farther', () => {
+  it('zooms between 1 and 50 cm for a worker and no farther', () => {
     const { lens, frame } = rig();
     for (let i = 0; i < 90; i++) frame({ zoom: 0.9 });
     expect(length(eye(lens)) / L).toBeLessThan(3);
     for (let i = 0; i < 200; i++) frame({ zoom: 1.1 });
-    expect(length(eye(lens)) / L).toBeGreaterThan(38);
-    expect(length(eye(lens)) / L).toBeLessThan(47);
+    expect(length(eye(lens))).toBeGreaterThan(49);
+    expect(length(eye(lens))).toBeLessThan(57);
   });
 
   it('takes a jolt underfoot gently', () => {
@@ -270,7 +270,7 @@ describe('staying out of things', () => {
       for (let i = 0; i < 20; i++) frame({ zoom: Math.pow(zoom, 1 / 20) });
       for (let i = 0; i < 120; i++) {
         frame({ tilt: i < 60 ? -0.05 : 0.05 });
-        expect(eye(lens).y).toBeGreaterThan(0.09);
+        expect(eye(lens).y).toBeGreaterThan(0.19);
         const at = onScreen(lens, body, v3(0, L * 0.2, 0));
         expect(at.y).toBeGreaterThan(-1);
         expect(at.y).toBeLessThan(0.4);
@@ -317,8 +317,8 @@ describe('staying out of things', () => {
       const e = eye(lens);
       worst = Math.min(worst, ground.nearest(world(HERE.wx + e.x, HERE.wz + e.z), e.y, hit).distance);
     }
-    // 0.04 cm away the picture is cut off, so nothing nearer than that may ever be.
-    expect(worst).toBeGreaterThan(0.04);
+    // 0.1 cm away the picture is cut off, so nothing nearer than that may ever be.
+    expect(worst).toBeGreaterThan(0.1);
   });
 
   it('asks about the ground only a handful of times a frame, and not at all when only the origin moved', () => {

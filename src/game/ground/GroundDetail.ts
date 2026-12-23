@@ -79,7 +79,7 @@ export class GroundDetail implements SolidSource {
     this.group.name = 'ground-detail';
     this.shape = new GroundShape(options.habitatAt);
     this.paint = new GroundPaint(this.shape, options.quality, options.pictures);
-    this.see = new SeeThrough(new CombinedSurface(NO_GROUND, this));
+    this.see = new SeeThrough(new CombinedSurface(NO_GROUND, this), () => this.solids.built);
     this.props = new PropDress(this.paint, this.see.uniforms);
     options.look.paint = this.paint;
     const heightAt = (wx: number, wz: number): number => options.baseHeight({ wx, wz } as WorldPoint) + this.shape.rise(wx, wz);
