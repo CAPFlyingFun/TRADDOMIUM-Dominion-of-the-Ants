@@ -65,8 +65,10 @@ export class ThingsView {
   private readonly anchor = { wx: 0, wz: 0, level: 0 };
   private sorted = { wx: NaN, wz: NaN, height: 0 };
   private dirty = true;
-  /** Things drawn. */
+  /** Things near her, in the picture or not. */
   count = 0;
+  /** Goes up whenever the lists were written anew. */
+  written = 0;
 
   constructor(private readonly store: ThingStore, private readonly paint: GroundPaint, quality: 'low' | 'medium' | 'high', private readonly see: SeeThrough['uniforms'] | null = null) {
     this.group.name = 'ground-things';
@@ -177,6 +179,7 @@ export class ThingsView {
   private sort(at: WorldPoint, height: number): void {
     const { stamps, anchor } = this;
     this.dirty = false;
+    this.written += 1;
     this.sorted = { wx: at.wx, wz: at.wz, height };
     anchor.wx = Math.round(at.wx);
     anchor.wz = Math.round(at.wz);

@@ -12,6 +12,7 @@
  * shadow maps, has none here either.
  */
 import * as THREE from 'three';
+import { shadeCount } from '../../engine/view/InSight';
 
 export interface NearShadowSize {
   /** Dots a side. */
@@ -93,9 +94,11 @@ const nearCameras = new WeakSet<THREE.Camera>();
 export function castInto(map: 'near' | 'island', mesh: THREE.InstancedMesh): void {
   let count = 0;
   mesh.castShadow = true;
+  mesh.userData.casts = map;
   mesh.onBeforeShadow = (_gl, _mesh, _camera, shadowCamera) => {
     count = mesh.count;
-    if (nearCameras.has(shadowCamera) !== (map === 'near')) mesh.count = 0;
+    // What is out of the picture may still throw its shade into it.
+    mesh.count = nearCameras.has(shadowCamera) === (map === 'near') ? shadeCount(mesh) : 0;
   };
   mesh.onAfterShadow = () => {
     mesh.count = count;

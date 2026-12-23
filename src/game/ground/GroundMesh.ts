@@ -16,6 +16,9 @@ import * as THREE from 'three';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import { FINEST_QUAD } from '../../engine/terrain/TerrainView';
+import { blockOf, RIM_BLOCKS, RimHeights, roundTwice, wearRound } from '../../engine/view/blocks';
+import type { View } from '../../engine/view/View';
+import { WET_SAND } from '../settings';
 import type { GroundPaint } from './paint';
 
 export interface MeshSize {
@@ -60,6 +63,9 @@ interface Level {
   reference: number;
   hole: number;
   /** The survey's height in the middle, at the corners and halfway along the sides, when it was last looked at. */
+  readonly rim: RimHeights;
+  /** Which writing of its heights the rim was read from. */
+  read: number;
   readonly ends: { cx: number; cz: number; known: boolean; low: number; high: number };
 }
 
@@ -120,7 +126,7 @@ export class GroundMesh {
       mesh.visible = false;
       mesh.renderOrder = i;
       this.group.add(mesh);
-      this.levels.push({ step, mesh, attribute, heights, cx: 0, cz: 0, ready: false, reference: 0, hole: 4, ends: { cx: 0, cz: 0, known: false, low: 0, high: 0 } });
+      this.levels.push({ step, mesh, attribute, heights, cx: 0, cz: 0, ready: false, reference: 0, hole: 4, rim: new RimHeights(), read: -1, ends: { cx: 0, cz: 0, known: false, low: 0, high: 0 } });
     }
   }
 
@@ -128,7 +134,7 @@ export class GroundMesh {
     const at = last ? 1 : 0;
     if (this.materials[at] !== undefined) return this.materials[at];
     const material = new THREE.MeshLambertMaterial({ fog: true });
-    material.customProgramCacheKey = () => `dominion:ground:1:${at}`;
+    material.customProgramCacheKey = () => `dominion:ground:2:${at}`;
     const reach = this.size.steps / 2 - 2;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uSlope = this.slope;
@@ -156,7 +162,7 @@ export class GroundMesh {
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWorldY;');
       this.paint.patch(shader, true);
       // The same wet look below the tide line as the big sheet has (`engine/terrain/TerrainView.ts`).
-      shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb = ground.colour;', `diffuseColor.rgb = ground.colour * mix(vec3(0.62, 0.66, 0.72), vec3(1.0), smoothstep(0.0, 1.0, vWorldY));`);
+      shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb = ground.colour;', `diffuseColor.rgb = ground.colour * mix(vec3(0.62, 0.66, 0.72), vec3(1.0), smoothstep(${WET_SAND.top.toFixed(2)}, ${(WET_SAND.top + WET_SAND.fade).toFixed(2)}, vWorldY));`);
     };
     this.materials[at] = material;
     return material;
@@ -165,16 +171,16 @@ export class GroundMesh {
   /** The triangles of one square, less the middle where the next finer square lies. */
   private weave(holeX: number, holeZ: number): THREE.BufferAttribute {
     const { steps } = this.size;
-    const out: number[] = [];
+    const out: number[] = [], blocks: number[][] = Array.from({ length: RIM_BLOCKS }, () => []);
     const from = steps / 4;
     for (let row = 0; row < steps; row += 1) {
       for (let col = 0; col < steps; col += 1) {
         if (holeX >= 0 && col >= from + holeX && col < from + holeX + steps / 2 && row >= from + holeZ && row < from + holeZ + steps / 2) continue;
         const a = row * this.side + col, b = a + 1, c = a + this.side, d = c + 1;
-        out.push(a, c, b, b, c, d);
+        (holeX < 0 ? out : blocks[blockOf(col, row, steps)]).push(a, c, b, b, c, d);
       }
     }
-    return new THREE.BufferAttribute(new Uint16Array(out), 1);
+    return holeX < 0 ? new THREE.BufferAttribute(new Uint16Array(out), 1) : roundTwice(blocks, false);
   }
 
   /**
@@ -245,7 +251,7 @@ export class GroundMesh {
       const hole = i === from ? 4 : ((inner.cx / 2 - l.cx) & 1) + 2 * ((inner.cz / 2 - l.cz) & 1);
       if (hole !== l.hole) {
         l.hole = hole;
-        l.mesh.geometry.setIndex(this.indices[hole]);
+        wearRound(l.mesh.geometry, this.indices[hole]);
       }
     });
     // The survey's own slope over the patch, for the light: read at the big sheet's spacing so the two agree.
@@ -407,9 +413,29 @@ export class GroundMesh {
     return NaN;
   }
 
+  /** Before the picture is taken: of each square only the stretch that is in it. */
+  look(view: View): void {
+    const { eye } = view, { steps } = this.size;
+    for (const l of this.levels) {
+      if (!l.mesh.visible || l.hole === 4) continue;
+      if (l.read !== l.attribute.version) {
+        l.read = l.attribute.version;
+        l.rim.measure(steps, (corner) => l.heights[corner * 2]);
+      }
+      const { x, y, z } = l.mesh.position, half = (l.step * steps) / 2;
+      // Toward its rim a square leans over to the next one's lines, which are never farther off than this.
+      if (!l.rim.draw(l.mesh.geometry, view, x - eye.x, y - eye.y, z - eye.z, half, l.step, 1 + half * 0.05)) l.mesh.geometry.setDrawRange(0, 0);
+    }
+  }
+
+  /** The squares that begin farther than this from her: nothing for a layer that ends sooner. */
+  past(reach: number): THREE.Object3D[] {
+    return this.levels.filter((l) => l.mesh.visible && l.hole !== 4 && l.step * (this.size.steps / 4 - 3) > reach).map((l) => l.mesh);
+  }
+
   get triangles(): number {
     let sum = 0;
-    for (const l of this.levels) if (l.mesh.visible) sum += this.indices[l.hole].count / 3;
+    for (const l of this.levels) if (l.mesh.visible) sum += this.indices[l.hole].count / (l.hole === 4 ? 3 : 6);
     return sum;
   }
 

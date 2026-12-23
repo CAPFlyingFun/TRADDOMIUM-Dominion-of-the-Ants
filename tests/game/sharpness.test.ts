@@ -2,9 +2,7 @@
  * How sharp the picture is, and how fast it says it goes.
  */
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three';
 import { MY_DEFAULTS, readMine } from '../../src/game/mine';
-import { anyWithin, CloseUp } from '../../src/game/scene/CloseUp';
 import { FrameCount } from '../../src/game/scene/frameCount';
 import { dotsFor, sharpnessWords } from '../../src/game/scene/sharpness';
 import { SHARPNESS_LEVELS } from '../../src/game/settings';
@@ -68,29 +66,5 @@ describe('frames a second', () => {
     count.add(40);
     run(count, 20, 1);
     expect(count.slowest).toBeCloseTo(50, 0);
-  });
-});
-
-describe('what is left out of the close layers', () => {
-  const family = (...at: readonly (readonly [number, number, number, number])[]): THREE.InstancedMesh => {
-    const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1), new THREE.MeshBasicMaterial(), at.length);
-    at.forEach(([x, y, z, size], i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(size, size, size).setPosition(x, y, z)));
-    return mesh;
-  };
-
-  it('is what has not one within reach, by its real size', () => {
-    const at = new THREE.Vector3();
-    expect(anyWithin(family([100, 0, 0, 1], [0, 0, 60, 1]), at, 20)).toBe(false);
-    expect(anyWithin(family([100, 0, 0, 1], [0, 0, 15, 1]), at, 20)).toBe(true);
-    expect(anyWithin(family([100, 0, 0, 90]), at, 20)).toBe(true);
-  });
-
-  it('is looked at again when she has moved, wherever the scene’s middle is', () => {
-    const group = new THREE.Group(), near = family([0, 0, 0, 1]), far = family([200, 0, 0, 1]);
-    group.position.set(1000, 0, 0);
-    group.add(near, far);
-    const close = new CloseUp();
-    expect(close.without(group, new THREE.Vector3(1000, 0, 0), 15)).toEqual([far]);
-    expect(close.without(group, new THREE.Vector3(1200, 0, 0), 15)).toEqual([near]);
   });
 });

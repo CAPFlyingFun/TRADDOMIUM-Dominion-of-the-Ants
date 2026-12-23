@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { OceanView } from '../../src/engine/sea/OceanView';
 import type { SeaTextures } from '../../src/engine/sea/SeaTextures';
-import { makeWaterLook } from '../../src/engine/sea/waterLook';
+import { FOAM_LINE, FRONT_HIGH, FRONT_LOW, makeWaterLook } from '../../src/engine/sea/waterLook';
 import type { Heightfield } from '../../src/engine/world/heightfield';
 import { SeaSwell } from '../../src/engine/world/sea/swell';
 
@@ -39,6 +39,23 @@ describe('the ocean on the beach', () => {
     expect(from).toBeGreaterThan(0);
     expect(from).toBeLessThan(0.5);
     expect(to).toBeLessThan(4);
+  });
+
+  it('ends in a front with a line of foam on it, that a crest pushes up the sand', () => {
+    const glsl = source(near);
+    // Up the sand is less deep. Between two waves it slides back by less than an ant is long in depth, or dry sand would be water.
+    expect(FRONT_HIGH).toBeLessThan(FRONT_LOW);
+    expect(FRONT_LOW).toBeLessThan(1);
+    // The same swell that lifts the sheet moves the front, and the line of foam stands on the front.
+    const at = (word: string): number => glsl.indexOf(word);
+    expect(at('float crest = clamp(sw')).toBeLessThan(at('float swash = smoothstep(-0.6, 0.4, crest)'));
+    expect(at('float swash')).toBeLessThan(at('float front = max('));
+    expect(glsl).toContain(`mix(${FRONT_LOW.toFixed(2)}, ${FRONT_HIGH.toFixed(2)}, swash) + tongues`);
+    expect(glsl).toContain(`float heap = max(${FOAM_LINE.toFixed(2)}, 3.0 * pixel);`);
+    expect(glsl).toContain('smoothstep(front + heap, front + heap * 0.3, depth)');
+    // It cuts the water off there, and before anything is lit.
+    expect(at('edge = smoothstep(front')).toBeLessThan(at('diffuseColor.a *= edge;'));
+    expect(source(far)).toContain('edge = smoothstep(front');
   });
 
   it('has the far sheet, which only guesses at the depth, run on under the land', () => {

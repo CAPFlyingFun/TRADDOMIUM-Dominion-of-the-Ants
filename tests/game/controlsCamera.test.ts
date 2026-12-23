@@ -1,3 +1,4 @@
+import { MY_DEFAULTS, readMine } from '../../src/game/mine';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
@@ -359,5 +360,15 @@ describe('through her eyes', () => {
     frame({ switchView: true });
     for (let i = 0; i < 20; i++) frame();
     expect(eye(lens).z).toBeLessThan(10 - 0.04);
+  });
+});
+
+describe('the field of view', () => {
+  it('is hers to set, within what still looks like a picture', () => {
+    expect(MY_DEFAULTS.fov).toBe(60);
+    expect(readMine({ fov: 75 }).fov).toBe(75);
+    expect(readMine({ fov: 400 }).fov).toBe(90);
+    expect(readMine({ fov: -3 }).fov).toBe(40);
+    expect(readMine({ fov: 'wide' }).fov).toBe(60);
   });
 });

@@ -310,6 +310,17 @@ export class Panel {
     into.append(arrange);
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }));
     into.append(lock.element);
+    const slider = (d: (typeof MY_DIALS)[number]): void => {
+      const row = new Row(d, (value) => mine.change({ [d.id]: value }));
+      this.myRows.push(row);
+      into.append(row.element);
+    };
+    head('Camera');
+    for (const d of MY_DIALS) if (d.id === 'fov') slider(d);
+    const wide = document.createElement('p');
+    wide.className = 'panel-say';
+    wide.textContent = 'How much you see at once. Lower is closer in, higher is wider. Only what is in view is drawn, so a wider view is slower.';
+    into.append(wide);
     head('Sharpness');
     const sharp = new Choices<Sharpness>('Sharpness', SHARPNESS_CHOICES, (id) => mine.change({ sharpness: id }));
     const { close, middle, beyond } = SHARPNESS_LEVELS;
@@ -333,11 +344,7 @@ export class Panel {
     head('Motion blur');
     const blur = new Switch('Motion blur', (on) => mine.change({ blur: on }));
     into.append(blur.element);
-    for (const d of MY_DIALS) {
-      const row = new Row(d, (value) => mine.change({ [d.id]: value }));
-      this.myRows.push(row);
-      into.append(row.element);
-    }
+    for (const d of MY_DIALS) if (d.id !== 'fov') slider(d);
     const { onStress } = this.options;
     if (onStress !== undefined) {
       head('DEV');

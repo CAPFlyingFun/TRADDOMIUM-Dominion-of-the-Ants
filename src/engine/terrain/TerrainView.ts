@@ -199,6 +199,8 @@
  * rather than quietly losing the glint on a phone.
  */
 import * as THREE from 'three';
+import { blockOf, RIM_BLOCKS, RimHeights, roundTwice, wearRound } from '../view/blocks';
+import type { View } from '../view/View';
 import { COARSE_STEP, HD_STEP } from '../world/dem';
 import { SEA_LEVEL, slopeOfUp, type Heightfield } from '../world/heightfield';
 import { samePoint, snapTo, world, type WorldPoint } from '../world/coords';
@@ -416,6 +418,9 @@ interface Ring {
   centre: WorldPoint | null;
   /** The heightfield revision this ring is known to be right for. -1 until the first fill. */
   filledAt: number;
+  /** How low and high it lies, block by block, and which writing of its heights that was read from. */
+  readonly rim: RimHeights;
+  read: number;
   /** Where the hole is cut, in this ring's own quads, relative to the middle. Each is -1, 0 or 1. */
   holeX: number;
   holeZ: number;
@@ -504,7 +509,7 @@ export class TerrainView {
       // module's to add — this is the half the terrain owns.
       mesh.receiveShadow = true;
       this.group.add(mesh);
-      this.rings.push({ level, quad, mesh, geometry, centre: null, holeX: 0, holeZ: 0, filledAt: -1 });
+      this.rings.push({ level, quad, mesh, geometry, centre: null, holeX: 0, holeZ: 0, filledAt: -1, rim: new RimHeights(), read: -1 });
     }
   }
 
@@ -582,6 +587,21 @@ export class TerrainView {
       // THE RENDER BOUNDARY: the only world → local conversion here, and
       // it goes through the floating origin rather than by hand.
       ring.mesh.position.set(here.lx, 0, here.lz);
+    }
+  }
+
+  /** Before the picture is taken: of each ring only the stretch that is in it. The first has her in its middle and is drawn whole. */
+  look(view: View): void {
+    const { eye } = view;
+    for (const ring of this.rings) {
+      if (ring.level === 0 || ring.centre === null) continue;
+      const position = ring.geometry.getAttribute('position') as THREE.BufferAttribute;
+      if (ring.read !== position.version) {
+        ring.read = position.version;
+        ring.rim.measure(this.quads, (corner) => position.getY(corner));
+      }
+      const { x, y, z } = ring.mesh.position;
+      if (!ring.rim.draw(ring.geometry, view, x - eye.x, y - eye.y, z - eye.z, (ring.quad * this.quads) / 2, ring.quad, ring.quad * SKIRT_QUADS)) ring.geometry.setDrawRange(0, 0);
     }
   }
 
@@ -917,7 +937,7 @@ export function cutHole(geometry: THREE.BufferGeometry, offsetX: number, offsetZ
     // A teleport can ask for any offset. Keep the nine that walking uses.
     if (Math.abs(offsetX) <= 1 && Math.abs(offsetZ) <= 1) INDICES.set(key, index);
   }
-  geometry.setIndex(index);
+  wearRound(geometry, index);
 }
 
 const INDICES = new Map<string, THREE.BufferAttribute>();
@@ -929,7 +949,7 @@ function indicesOf(quads: number, hollow: boolean, offsetX: number, offsetZ: num
   const highX = lowX + quads / 2;
   const highZ = lowZ + quads / 2;
 
-  const indices: number[] = [];
+  const indices: number[] = [], blocks: number[][] = Array.from({ length: RIM_BLOCKS }, () => []);
   for (let row = 0; row < quads; row += 1) {
     for (let col = 0; col < quads; col += 1) {
       if (hollow && col >= lowX && col < highX && row >= lowZ && row < highZ) continue;
@@ -937,9 +957,18 @@ function indicesOf(quads: number, hollow: boolean, offsetX: number, offsetZ: num
       const b = a + 1;
       const c = a + side;
       const d = c + 1;
-      indices.push(a, c, b, b, c, d);
+      (hollow ? blocks[blockOf(col, row, quads)] : indices).push(a, c, b, b, c, d);
     }
   }
+  const wide = side * side + 4 * quads > 65_535;
+  if (hollow) {
+    // A strip of skirt goes with the block whose edge it hangs from.
+    for (let i = 0; i < skirt.length; i += 6) {
+      const col = Math.min(skirt[i] % side, quads - 1), row = Math.min(Math.floor(skirt[i] / side), quads - 1);
+      blocks[blockOf(col, row, quads)].push(...skirt.slice(i, i + 6));
+    }
+    return roundTwice(blocks, wide);
+  }
   const all = [...indices, ...skirt];
-  return side * side + 4 * quads > 65_535 ? new THREE.Uint32BufferAttribute(all, 1) : new THREE.Uint16BufferAttribute(all, 1);
+  return wide ? new THREE.Uint32BufferAttribute(all, 1) : new THREE.Uint16BufferAttribute(all, 1);
 }

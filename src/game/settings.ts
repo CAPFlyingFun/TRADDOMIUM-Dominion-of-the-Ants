@@ -157,6 +157,9 @@ export const SEA_LEVELS = Object.freeze({
   shoreFoam: Object.freeze([3500, 7000] as const),
 });
 
+/** THE WET SAND ALONG THE SEA, cm above its level: soaked and dark up to `top`, and dry `fade` higher. On the first beach a centimetre up is a dozen along. */
+export const WET_SAND = Object.freeze({ top: 1.4, fade: 1.8 });
+
 /**
  * HOW FAR ROUND HER THE PICTURES HAVE DEPTH, in her own body lengths. Joshua's number: to `whole` they stand up and lean,
  * at `none` they are flat, and in between they lie down bit by bit, or there would be a ring round her.

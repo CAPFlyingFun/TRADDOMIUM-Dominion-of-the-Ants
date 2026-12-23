@@ -24,6 +24,8 @@ import { plantShapes } from './plantShapes';
 import { PlantSolids } from './plantSolids';
 import { PropDress } from './PropDress';
 import { SeeThrough } from './SeeThrough';
+import type { InSight, Shade } from '../../engine/view/InSight';
+import type { View } from '../../engine/view/View';
 import { SolidIndex } from './SolidIndex';
 import { ThingsView } from './ThingsView';
 import { ThingStore } from './thingStore';
@@ -159,6 +161,30 @@ export class GroundDetail implements SolidSource {
   clearTheView(camera: THREE.PerspectiveCamera, body: AntBody, length: number, seen: boolean, dt: number): void {
     this.see.update(camera, body, length, seen, dt);
     this.wearThinned(this.see.on);
+  }
+
+  /** The suns that draw shadow maps, and what goes into which. */
+  shades(): Shade[] {
+    const shades: Shade[] = [];
+    if (this.sun !== null) shades.push({ casts: 'island', light: this.sun });
+    if (this.shadow !== null) shades.push({ casts: 'near', light: this.shadow.light });
+    return shades;
+  }
+
+  /** Before the picture is taken: only what is in it. `reach`: how far from the eye its close layers go. */
+  look(view: View, sight: InSight, reach: number): void {
+    this.mesh.look(view);
+    if (this.things.group.visible) sight.cut(this.things.group, this.things.written, view, reach, this.shades());
+  }
+
+  /** What of the ground begins farther than this from her. */
+  past(reach: number): readonly THREE.Object3D[] {
+    return this.mesh.group.visible ? this.mesh.past(reach) : [];
+  }
+
+  /** How far from her the big sheet begins, cm. */
+  get rim(): number {
+    return this.paint.uniforms.uCut.value as number;
   }
 
   /** The materials that can thin, on or off. Also for having them built before they are needed. */

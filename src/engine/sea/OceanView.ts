@@ -289,7 +289,7 @@ const HIGHEST_WAVE = 100;
 const PIECE_CELLS = 36;
 const MOST_PIECES = 8;
 /** Depths where each sheet begins to be drawn: the first of the two `edge`s below. */
-const NEAR_EDGE = 0.2;
+const NEAR_EDGE = 0.1;
 const FAR_EDGE = -300;
 
 interface Sheet extends SeaSheet {
@@ -430,7 +430,7 @@ export class OceanView {
       surf: 1,
       sink: true,
       edgeLo: NEAR_EDGE,
-      edgeHi: 2.5,
+      edgeHi: 0.4,
       shore: true,
       levels: options.levels,
       midAt: 700,

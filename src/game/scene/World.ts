@@ -14,6 +14,8 @@ import { familyReach, OBJECT_FAMILIES } from '../../engine/world/objects/familie
 import { local, world as worldPoint } from '../../engine/world/coords';
 import { PLANT_FAMILIES, plantSourcesOf } from '../../engine/world/objects/plants';
 import { toWorld } from '../../engine/world/origin';
+import { InSight } from '../../engine/view/InSight';
+import { View } from '../../engine/view/View';
 import { fadeBetween, fadeFrom } from '../ants/antFade';
 import { AntView, prepareAnt, prepareOthers } from '../ants/AntView';
 import { CrowdDetail, fadeReach } from '../ants/crowd';
@@ -37,13 +39,12 @@ import { Pictures } from '../ground/Pictures';
 import { CombinedSurface } from '../ground/surface';
 import { MineBox } from '../mine';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
-import type { SettingId } from '../settings';
+import { SHARPNESS_LEVELS, type SettingId } from '../settings';
 import { copy, set, v3 } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island, type Quality } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
 import { SpeedBlur } from './SpeedBlur';
-import { CloseUp } from './CloseUp';
 import { FrameCount } from './frameCount';
 import { dotsFor, sharpnessWords, type Dots } from './sharpness';
 import { reachesFar, show, SPLIT, TwoPass } from './TwoPass';
@@ -63,6 +64,12 @@ export interface WorldOptions {
 const SKYWARD = v3(0, 1, 0);
 /** Milliseconds the loading screen waits for the pictures once everything else is there. */
 const PICTURES_WAIT = 4000;
+
+/** How much farther than straight ahead a place in the corner of the picture is, for a camera. */
+const corner = (camera: THREE.PerspectiveCamera): number => {
+  const up = Math.tan((camera.fov * Math.PI) / 360);
+  return Math.hypot(1, up, up * camera.aspect);
+};
 
 interface Other {
   readonly view: AntView;
@@ -104,7 +111,9 @@ export class World {
   private readonly frames = new FrameCount();
   /** How many dots are drawn, and where. */
   private dots: Dots = { screen: 1, layers: null };
-  private readonly closeUp = new CloseUp();
+  /** What the camera sees, and what of the plants and the things on the ground is in it. */
+  private readonly view = new View();
+  private readonly sight = new InSight();
   /** The stress test (`dev/`). Only in her own world: in a room it would be measuring other people. */
   private readonly stress: StressBench | null;
   /** Plant families drawn past the near picture's end. */
@@ -138,10 +147,12 @@ export class World {
     this.offMine = mine.onChange((s) => {
       void pictures.use(s.textures, s.depth);
       this.sharpen();
+      this.passes.setFov(s.fov);
       island.dressSea(seaTier(s.textures, tierFor(options.quality)));
     });
     const { link, identity } = options;
     this.passes = new TwoPass(options.gl);
+    this.passes.setFov(mine.now.fov);
     this.sharpen();
     this.blur = new SpeedBlur(options.gl);
     this.scene.fog = island.fog;
@@ -300,12 +311,15 @@ export class World {
     this.markFar();
     if (this.drawn === 2) this.buildThinned();
     this.drawn += 1;
+    const toHer = this.camera.firstPerson ? 0 : this.me.group.position.distanceTo(this.passes.near.position);
+    this.look(toHer);
     this.passes.render(this.scene, this.island.background, this.dots.layers === null ? null : {
       dots: this.dots.layers, sky: this.island.dome,
-      toHer: this.camera.firstPerson ? 0 : this.me.group.position.distanceTo(this.passes.near.position),
+      toHer,
       without: (reach) => this.notWithin(reach),
       sea: [...this.island.ocean.sheets.far.pieces, ...this.island.ocean.sheets.near.pieces],
     });
+    this.sight.whole();
     if (this.blur.showing) {
       const { body } = this;
       this.blur.draw(this.passes.near, {
@@ -313,6 +327,16 @@ export class World {
         above: body.mode === 'air' ? this.passes.near.position.y - this.detail.heightAt(body.at) : null, her: this.me.group.position, length: bodyLength(body.kind, this.options.link.settings.now), seen: !this.camera.firstPerson,
       });
     }
+  }
+
+  /** Only what is in the picture is drawn. The rest is still there. */
+  private look(toHer: number): void {
+    const { island, detail, view, sight, passes: { near } } = this;
+    view.look(near);
+    const close = this.dots.layers === null ? 0 : (toHer + SHARPNESS_LEVELS.middle.to + SHARPNESS_LEVELS.fade) * corner(near);
+    island.terrain.look(view);
+    detail.look(view, sight, close);
+    sight.cut(island.objects.group, island.objects.work.refreshes, view, close, detail.shades());
   }
 
   /** Have the chip build the materials that can thin while she is still looking round, or the first leaf in the way would stop the picture for a moment. */
@@ -335,14 +359,16 @@ export class World {
     if (gl.getPixelRatio() !== this.dots.screen) gl.setPixelRatio(this.dots.screen);
   }
 
-  /** What isn't within so many cm of the eye: plants of which none is, and the sea where there is none. */
+  /** What isn't within so many cm of the eye: plants and pebbles, the ground and the island past there, and the sea where there is none. */
   private notWithin(reach: number): readonly THREE.Object3D[] {
-    const { island, passes: { near: { position } } } = this;
-    const out = [...this.closeUp.without(island.objects.group, position, reach)];
-    // `reach` is straight ahead. In the corners of the picture it is nearly twice as far.
+    const { island, detail, passes: { near: camera } } = this, { position } = camera, her = this.me.group.position;
+    // `reach` is straight ahead. In the corners of the picture it is farther.
+    const all = reach * corner(camera), fromHer = all + Math.hypot(position.x - her.x, position.z - her.z);
+    const out: THREE.Object3D[] = [...this.sight.closeOnly(), ...detail.past(fromHer)];
+    if (detail.rim - 2 > fromHer) out.push(...island.terrain.group.children);
     const { near, far } = island.ocean.sheets;
     out.push(...far.pieces);
-    if (!island.ocean.within(toWorld(local(position.x, position.z)), position.y, reach * 2)) out.push(...near.pieces);
+    if (!island.ocean.within(toWorld(local(position.x, position.z)), position.y, all)) out.push(...near.pieces);
     return out;
   }
 

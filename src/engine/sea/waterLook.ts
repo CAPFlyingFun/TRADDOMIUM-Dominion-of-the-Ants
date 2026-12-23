@@ -387,6 +387,17 @@ export interface WaterLookOpts {
 export const SHORE_FOAM_NEAR = 3_500;
 export const SHORE_FOAM_FAR = 7_000;
 
+/**
+ * THE WATER'S FRONT ON THE SAND, in world units of depth, which on a beach are
+ * a dozen along it: where it stands between two waves and where a crest pushes
+ * it, and how much of what follows is a solid line of foam. A soft edge a
+ * step wide was no edge at all from an ant's height (Joshua, 2026-12-23: "the
+ * water's edge is right there, but you can't see it").
+ */
+export const FRONT_LOW = 0.95;
+export const FRONT_HIGH = 0.3;
+export const FOAM_LINE = 0.8;
+
 export interface WaterLook {
   readonly material: THREE.MeshStandardMaterial;
   /** Advance the ripple scroll. Seconds. Written by the ONE clock. */
@@ -867,10 +878,20 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
             // daytime look, asked for in Joshua's 2026-09-07 brief; see
             // the header and WASH_FLOOR.
             ${shore ? `float swash = smoothstep(-0.6, 0.4, crest);
-            // The rim: broken foam right at the sand, reaching farther down the beach under a crest, and lace thinning out behind it.
-            float rim = smoothstep(mix(6.0, 14.0, swash), mix(2.0, 5.0, swash), depth) * mix(0.3, 1.0, max(fizz, lace));
+            // THE FRONT: where the water stands right now. It runs up the sand under a crest and slides back after it,
+            // in tongues, and there it simply ends, as water does.
+            float pixel = fwidth(vDepth);
+            float tongues = (texture2D(uRipple, tiled(260.0)).r - 0.5) * 0.9 + (texture2D(uRipple, tiled(70.0)).g - 0.5) * 0.35;
+            float front = max(0.12, mix(${FRONT_LOW.toFixed(2)}, ${FRONT_HIGH.toFixed(2)}, swash) + tongues);
+            edge = smoothstep(front - 0.5 * pixel - 0.03, front + 0.5 * pixel + 0.03, depth);
+            // On it a line of foam, never thinner than the eye can hold: solid from afar, bubbles from close by.
+            float bubbles = smoothstep(0.30, 0.62, dot(texture2D(uFoam, tiled(31.0) + uTime * vec2(0.01, 0.006)).rgb, vec3(0.3333)));
+            float heap = max(${FOAM_LINE.toFixed(2)}, 3.0 * pixel);
+            float line = smoothstep(front + heap, front + heap * 0.3, depth) * mix(mix(0.62, 1.0, bubbles), 0.92, smoothstep(0.03, 0.12, pixel));
+            // Behind it broken foam, reaching farther down the beach under a crest, and lace thinning out into the water.
+            float rim = smoothstep(mix(5.0, 12.0, swash), mix(1.5, 4.0, swash), depth) * max(fizz, lace) * 0.8;
             float behind = smoothstep(mix(28.0, 60.0, swash), 8.0, depth) * (lace * 0.7 + fizz * 0.06);
-            float wash = max(rim, behind) * mix(${WASH_FLOOR.toFixed(2)}, 1.0, swash);` : `float wash = smoothstep(170.0 * ${opts.surf.toFixed(3)}, 95.0 * ${opts.surf.toFixed(3)}, depth)
+            float wash = max(line, max(rim, behind) * mix(${WASH_FLOOR.toFixed(2)}, 1.0, swash));` : `float wash = smoothstep(170.0 * ${opts.surf.toFixed(3)}, 95.0 * ${opts.surf.toFixed(3)}, depth)
               * (lace * 0.85 + fizz * 0.35) * pale
               * mix(${WASH_FLOOR.toFixed(2)}, 1.0, smoothstep(-0.6, 0.4, crest));`}
             foam = clamp(foam + breaker + wash, 0.0, 1.0);
@@ -898,7 +919,15 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
           // screen-space safeguard and still simplify what a pixel cannot
           // resolve INSIDE the reach; this is the distance gate, and it
           // is the one that reaches zero.
-          foam *= micro;
+          foam *= micro;${shore && swell ? `
+          // FOAM IS BUBBLES, and from a hand's breadth away one sees them, with the water between.
+          float close = 1.0 - smoothstep(40.0, 220.0, length(vViewPosition));
+          if (close > 0.0 && foam > 0.0) {
+            float big = dot(texture2D(uFoam, tiled(17.0) + uTime * vec2(0.012, -0.007)).rgb, vec3(0.3333));
+            float small = dot(texture2D(uFoam, tiled(6.0) - uTime * vec2(0.02, 0.013)).rgb, vec3(0.3333));
+            float cells = smoothstep(0.16, 0.62, max(big, small * 0.85));
+            foam *= mix(1.0, 0.34 + 0.66 * cells, close);
+          }` : ''}
           }
           // THE FOAM'S COLOUR IS DIFFUSE, and three lights it: this
           // literal is the foam under full sun, and at night the lights
@@ -947,7 +976,7 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
           float closeUp = 1.0 - smoothstep(60.0, 250.0, length(vViewPosition));
           diffuseColor.a = min(0.95, diffuseColor.a * mix(1.0, 1.9, closeUp));
           diffuseColor.a *= edge;
-          ${shore ? 'gCover = edge;' : ''}${swell ? `
+          ${shore ? 'gCover = edge;\n          if (edge < 0.005) discard;' : ''}${swell ? `
           // The near sheet hands over to the far one across its rim — the
           // far sheet's hole is the mirror of this fade.
           diffuseColor.a *= handOver;${shore ? '\n          gCover *= handOver;' : ''}` : ''}${opts.hole ? `

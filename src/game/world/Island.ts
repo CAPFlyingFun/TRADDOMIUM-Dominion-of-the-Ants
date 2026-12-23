@@ -36,7 +36,7 @@ import { LiveWeather } from '../../engine/world/weather/liveWeather';
 import { SkyModel } from '../../engine/world/weather/skyModel';
 import { heldHourMs, sunPosition } from '../../engine/world/weather/solar';
 import type { WeatherNow } from '../../engine/world/weather/weather';
-import { SEA_LEVELS } from '../settings';
+import { SEA_LEVELS, WET_SAND } from '../settings';
 import { DrawnSky } from './drawnSky';
 import { makeSeaGround, type SeaGround } from './seaGround';
 
@@ -56,9 +56,6 @@ export interface IslandOptions {
 const HORIZON = 0x9db6c6;
 const SEA_NEAR = 6000;
 
-/** cm above the sea to which the sand is wet, and over which it dries. On this beach ten of them are a good step inland. */
-const DAMP_SAND = Object.freeze({ shoreTop: 2, shoreFade: 22, rain: 0 });
-
 export class Island {
   readonly group = new THREE.Group();
   readonly field: Heightfield;
@@ -77,7 +74,7 @@ export class Island {
   seaNear = true;
   private seaAskedAt: WorldPoint | null = null;
 
-  private readonly terrain: TerrainView;
+  readonly terrain: TerrainView;
   private readonly streamer: TerrainStreamer;
   private readonly seaTextures: SeaTextures;
   private readonly maxAnisotropy: number;
@@ -122,7 +119,7 @@ export class Island {
     this.group.add(this.sun, this.sun.target, this.skyLight);
 
     this.terrain = new TerrainView({ field: this.field, look: options.look });
-    this.terrain.setWetness(DAMP_SAND);
+    this.terrain.setWetness({ shoreTop: WET_SAND.top, shoreFade: WET_SAND.fade, rain: 0 });
     this.streamer = new TerrainStreamer({ field: this.field });
     this.swell = new SeaSwell({ groundAt: (at) => this.field.heightAt(at) });
     this.seaTextures = new SeaTextures({ tier: options.sea ?? tier, deviceAnisotropy: options.maxAnisotropy, base });

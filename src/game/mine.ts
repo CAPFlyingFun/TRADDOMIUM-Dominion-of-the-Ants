@@ -26,6 +26,8 @@ export interface MyDials {
   readonly blurFrom: number;
   readonly blurFull: number;
   readonly blurStrength: number;
+  /** How much she sees at once, degrees from the top of the picture to the bottom. */
+  readonly fov: number;
 }
 
 export interface MySettings extends MyDials {
@@ -55,6 +57,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('blurFrom', 'Blur starts at', 'cm/s', 6, 0, 40, 1),
   dial('blurFull', 'Blur is full at', 'cm/s', 12, 1, 80, 1),
   dial('blurStrength', 'Blur strength', '%', 100, 10, 100, 5),
+  dial('fov', 'Field of view', '°', 60, 40, 90, 1),
 ]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
