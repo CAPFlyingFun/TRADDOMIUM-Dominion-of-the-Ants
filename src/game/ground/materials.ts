@@ -7,11 +7,10 @@
  * tile. Nothing else has to change: their average colour is read from the
  * pictures themselves.
  *
- * COLOUR AND HEIGHT ARE ONE FILE: red, green and blue, and where see-through would
- * be, how high each point is, half for the lowest and full for the highest (never
- * less than half, or a browser may round the colour away). The chip keeps that
- * fourth number whether it is used or not, so height costs no memory. A picture
- * without one is flat. `docs/textures-v3/` makes them.
+ * EVERY PICTURE HAS A HEIGHT beside it, of the same name in `height/`: grey, black for
+ * its lowest point and white for its highest. It says how the light falls on the
+ * picture (`relief.ts`) and, close to, what stands before what. `docs/textures-v3/`
+ * makes them.
  *
  * QUALITY IS ONLY PIXELS. How wide a picture is laid (`repeat`) is in cm and is
  * the same at every quality, as are the shapes, the bumps, the sharpening with
@@ -70,7 +69,7 @@ export interface MaterialSpec {
 }
 
 export const MATERIALS: Readonly<Record<MaterialName, MaterialSpec>> = Object.freeze({
-  soil: { file: 'forest-soil', repeat: 4, own: 1, lift: 1.7, tall: 0.05 },
+  soil: { file: 'forest-soil', repeat: 4, own: 1, lift: 1.7, tall: 0.03 },
   dryLeaf: { file: 'dry-leaf', repeat: 4, own: 0.7, lift: 0.95, tall: 0.03 },
   greenLeaf: { file: 'green-leaf', repeat: 7, own: 0.35, lift: 2.4, tall: 0.04 },
   bark: { file: 'tree-bark', repeat: 45, close: [9, 2.4], own: 0.6, lift: 2.8, tall: 1.2 },
@@ -85,20 +84,29 @@ export const MATERIALS: Readonly<Record<MaterialName, MaterialSpec>> = Object.fr
   petal: { file: 'flower-petal', repeat: 2, own: 0, lift: 1, tall: 0.006 },
 });
 
-/** How far a full step of a picture's height is, cm, when it is laid `wide` cm across. */
-export const tallAt = (m: MaterialSpec, wide: number = m.repeat): number => (m.tall * wide) / m.repeat;
-
 export const MATERIAL_NAMES = Object.freeze(Object.keys(MATERIALS)) as readonly MaterialName[];
 
 /** Raise it when the files change, or phones keep the old ones for a while. */
-const VERSION = 2;
+const VERSION = 3;
 
 export function pictureUrl(name: MaterialName, quality: PictureQuality, base = '/'): string {
   return `${base}tex/env/${quality}/${MATERIALS[name].file}.webp?v=${VERSION}`;
 }
 
+/** The picture's height. */
+export function heightUrl(name: MaterialName, quality: PictureQuality, base = '/'): string {
+  return `${base}tex/env/${quality}/height/${MATERIALS[name].file}.webp?v=${VERSION}`;
+}
+
 /** Pixels along a side. */
 export const pictureSide = (quality: PictureQuality): number => textureSize(TIER[quality]);
 
+/** Of a height, pixels along a side. Light needs no finer shape than this: past it a point is smaller than one on the screen. */
+export const heightSide = (quality: PictureQuality): number => Math.min(1024, pictureSide(quality));
+
 /** What all the pictures of a quality take on the graphics chip, bytes, smaller copies included. */
-export const pictureBytes = (choice: TextureChoice): number => (choice === 'original' ? 0 : textureBytes(TIER[choice]) * MATERIAL_NAMES.length);
+export function pictureBytes(choice: TextureChoice): number {
+  if (choice === 'original') return 0;
+  const colours = textureBytes(TIER[choice]);
+  return (colours + colours * (heightSide(choice) / pictureSide(choice)) ** 2) * MATERIAL_NAMES.length;
+}

@@ -16,8 +16,8 @@ import { LIGHT_GAIN, type GroundPaint } from './paint';
 import { SCRAPS, SCRAP_THICK } from './scraps';
 import type { ThingStore } from './thingStore';
 import { AT_SEEN, BALL, BITS, CLASSES, GRAINS, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings } from './things';
-import { MATERIALS, tallAt, type MaterialName } from './materials';
-import { PICTURES_GLSL } from './Pictures';
+import { MATERIALS } from './materials';
+import { PICTURES_GLSL, reads } from './Pictures';
 import { LAYER } from './tiles';
 
 export interface ThingsAmount {
@@ -242,9 +242,9 @@ export class ThingsView {
 
   private material(kind: 'ball' | 'stick' | 'scrap' | 'tuft'): THREE.MeshLambertMaterial {
     const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
-    material.customProgramCacheKey = () => `dominion:things:8:${kind}`;
+    material.customProgramCacheKey = () => `dominion:things:9:${kind}`;
     material.onBeforeCompile = (shader) => {
-      for (const u of ['uTiles', 'uPhoto', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss']) shader.uniforms[u] = this.paint.uniforms[u];
+      for (const u of ['uTiles', 'uPhoto', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief']) shader.uniforms[u] = this.paint.uniforms[u];
       shader.uniforms.uAnt = this.ant;
       shader.uniforms.uEye = this.eye;
       shader.vertexShader = shader.vertexShader
@@ -364,8 +364,6 @@ function upload(a: THREE.BufferAttribute, used: number): void {
 const MIDDLING = '0.09';
 const TWIG_WIDE = '1.60';
 const CURL_WIDE = '2.40';
-/** Half of a picture's height, cm, laid `wide` cm across, as `took` wants it. */
-const half = (name: MaterialName, wide?: number): string => (tallAt(MATERIALS[name], wide) / 2).toFixed(5);
 /** The rock's picture on a pebble, cm. */
 const PEBBLE_WIDE = (MATERIALS.lava.close as readonly number[])[0].toFixed(2);
 
@@ -379,6 +377,9 @@ const DETAIL = {
           {
             vec3 face = abs(inverseTransformDirection(normalize(vNormal), viewMatrix));
             vec2 q = face.y >= max(face.x, face.z) ? vFrom.xz : face.x >= face.z ? vFrom.zy : vFrom.xy;
+            // How far along the picture the next pixel is. Asked of the whole ball: q jumps where one side's laying meets another's.
+            vec3 nx = dFdx(vFrom), ny = dFdy(vFrom);
+            vec2 qx = face.y >= max(face.x, face.z) ? nx.xz : face.x >= face.z ? nx.zy : nx.xy, qy = face.y >= max(face.x, face.z) ? ny.xz : face.x >= face.z ? ny.zy : ny.xy;
             float layer = what == 0 ? ${LAYER.fineSoil}.0 : what == 4 ? ${LAYER.fineLitter}.0 : ${LAYER.fineRock}.0;
             float rough = what == 0 ? 0.75 : what == 1 ? 0.2 : what == 2 ? 0.55 : what == 4 ? 0.8 : 0.15;
             float wide = clamp(vBed * 9.0, 0.7, 4.0);
@@ -399,13 +400,13 @@ const DETAIL = {
             }
             // A cushion of moss: hundreds of little shoots, each standing up from it.
             if (uPhoto > 0.0 && what == 4) {
-              vec3 average = averageOf(uMoss), pic = took(texture(uMoss, q / ${MATERIALS.moss.repeat.toFixed(2)}), ${half('moss')});
+              vec3 average = averageOf(uMoss), pic = laid(${reads('moss')}, q / ${MATERIALS.moss.repeat.toFixed(2)}, qx / ${MATERIALS.moss.repeat.toFixed(2)}, qy / ${MATERIALS.moss.repeat.toFixed(2)}, ${MATERIALS.moss.repeat.toFixed(2)}, 1.0);
               bump *= 1.0 - 0.6 * uPhoto;
               diffuseColor.rgb = mix(diffuseColor.rgb, mix(plain * 1.35 * against(pic, average), pic * ${(MATERIALS.moss.lift / 0.62).toFixed(3)}, ${MATERIALS.moss.own.toFixed(2)}), uPhoto);
             }
             // A pebble is a bit of lava rock, but for the pale ones, which are shell and coral.
             if (uPhoto > 0.0 && what == 2) {
-              vec3 average = averageOf(uLava), pic = took(texture(uLava, q / ${PEBBLE_WIDE}), ${half('lava', Number(PEBBLE_WIDE))} * 0.5);
+              vec3 average = averageOf(uLava), pic = laid(${reads('lava')}, q / ${PEBBLE_WIDE}, qx / ${PEBBLE_WIDE}, qy / ${PEBBLE_WIDE}, ${PEBBLE_WIDE}, 0.5);
               float lava = 1.0 - smoothstep(0.3, 0.55, plain.g);
               diffuseColor.rgb = mix(diffuseColor.rgb, plain * against(pic, average) * mix(1.0, 0.45 + 1.1 * speck, 0.45), uPhoto * mix(0.35, 1.0, lava));
             }
@@ -419,7 +420,7 @@ const DETAIL = {
             // Twig bits are bark, laid small.
             if (uPhoto > 0.0 && what == 5) {
               vec2 at = vec2(vRoll.x, -vRoll.y) / ${TWIG_WIDE} + vColor.rg * 37.0;
-              vec3 average = averageOf(uBark), pic = took(texture(uBark, at), ${half('bark', Number(TWIG_WIDE))});
+              vec3 average = averageOf(uBark), pic = laid(${reads('bark')}, at, dFdx(at), dFdy(at), ${TWIG_WIDE}, 1.0);
               diffuseColor.rgb = mix(diffuseColor.rgb, mix(plain * 0.95 * against(pic, average), pic * ${(MATERIALS.bark.lift / 1.8).toFixed(3)}, ${(MATERIALS.bark.own * 0.6).toFixed(3)}), uPhoto);
             }
             // A straw is a blade of grass gone dry: its veins, in its own colour.
@@ -440,17 +441,17 @@ const DETAIL = {
             diffuseColor.rgb *= blotch * veins + rib * 0.35;
             if (uPhoto > 0.0) {
               // vRoll is along the scrap, whose length is 1; its real length is in how it beds.
-              vec2 at = vRoll * (vBed / 0.12);
+              vec2 at = vRoll * (vBed / 0.12), ax = dFdx(at), ay = dFdy(at);
               vec3 look;
               if (what == 8) {
                 // A bit of shell: its own pale colour, and no rib.
                 look = plain * (0.82 + 0.3 * t.a);
               } else if (what == 9) {
                 // A curl of bark, its grain running along the gutter.
-                vec3 average = averageOf(uBark), pic = took(texture(uBark, vec2(at.x, -at.y) / ${CURL_WIDE} + vColor.rg * 37.0), ${half('bark', Number(CURL_WIDE))});
+                vec3 average = averageOf(uBark), pic = laid(${reads('bark')}, vec2(at.x, -at.y) / ${CURL_WIDE} + vColor.rg * 37.0, vec2(ax.x, -ax.y) / ${CURL_WIDE}, vec2(ay.x, -ay.y) / ${CURL_WIDE}, ${CURL_WIDE}, 1.0);
                 look = mix(plain * against(pic, average), pic * ${(MATERIALS.bark.lift / 1.8).toFixed(3)}, ${MATERIALS.bark.own.toFixed(3)});
               } else {
-                vec3 average = averageOf(uDryLeaf), pic = took(texture(uDryLeaf, at / ${MATERIALS.dryLeaf.repeat.toFixed(2)} + vColor.rg * 37.0), ${half('dryLeaf')});
+                vec3 average = averageOf(uDryLeaf), pic = laid(${reads('dryLeaf')}, at / ${MATERIALS.dryLeaf.repeat.toFixed(2)} + vColor.rg * 37.0, ax / ${MATERIALS.dryLeaf.repeat.toFixed(2)}, ay / ${MATERIALS.dryLeaf.repeat.toFixed(2)}, ${MATERIALS.dryLeaf.repeat.toFixed(2)}, 1.0);
                 look = mix(plain * against(pic, average), pic * ${(MATERIALS.dryLeaf.lift / 1.8).toFixed(3)}, ${MATERIALS.dryLeaf.own.toFixed(3)}) * (veins + rib * 0.35);
               }
               diffuseColor.rgb = mix(diffuseColor.rgb, look, uPhoto);

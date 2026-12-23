@@ -35,7 +35,8 @@ export class Game {
 
   constructor(private readonly host: HTMLElement, private readonly ui: HTMLElement) {
     this.gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // Every dot the screen has, up to three to a point, which is all an iPhone has.
+    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
     host.append(this.gl.domElement);
     new ResizeObserver(() => this.fit()).observe(host);
     this.fit();

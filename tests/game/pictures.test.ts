@@ -6,8 +6,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { broadleafGeometry, fernGeometry, flowerGeometry, leafGeometry } from '../../src/engine/flora/WorldObjects';
-import { isTextureChoice, MATERIAL_NAMES, MATERIALS, pictureBytes, pictureSide, pictureUrl, TEXTURE_CHOICES, type PictureQuality, type TextureChoice } from '../../src/game/ground/materials';
+import { heightSide, heightUrl, isTextureChoice, MATERIAL_NAMES, MATERIALS, pictureBytes, pictureSide, pictureUrl, TEXTURE_CHOICES, type PictureQuality, type TextureChoice } from '../../src/game/ground/materials';
 import { noPictures, Pictures } from '../../src/game/ground/Pictures';
+import { leaning, REACH } from '../../src/game/ground/relief';
 import { unrolled } from '../../src/game/ground/unrolled';
 import { MY_DEFAULTS, readMine } from '../../src/game/mine';
 
@@ -35,10 +36,14 @@ describe('the manifest', () => {
         const path = fileOf(pictureUrl(name, q));
         expect(existsSync(path), path).toBe(true);
         expect(sizeOf(path), path).toEqual([pictureSide(q), pictureSide(q)]);
+        const height = fileOf(heightUrl(name, q));
+        expect(sizeOf(height), height).toEqual([heightSide(q), heightSide(q)]);
       }
-      expect(readdirSync(`public/tex/env/${q}`)).toHaveLength(MATERIAL_NAMES.length);
+      expect(readdirSync(`public/tex/env/${q}`)).toHaveLength(MATERIAL_NAMES.length + 1);
+      expect(readdirSync(`public/tex/env/${q}/height`)).toHaveLength(MATERIAL_NAMES.length);
     }
     expect(QUALITIES.map(pictureSide)).toEqual([128, 256, 512, 1024, 2048]);
+    expect(QUALITIES.map(heightSide)).toEqual([128, 256, 512, 1024, 1024]);
   });
 
   it('lays a picture just as wide at every quality: the width is the material’s and has no quality in it', () => {
@@ -58,11 +63,10 @@ describe('the manifest', () => {
     expect(isTextureChoice('original')).toBe(true);
   });
 
-  it('knows what each takes: every picture there is, each step four times the one before', () => {
+  it('knows what each takes: every picture and its shape', () => {
     expect(pictureBytes('original')).toBe(0);
     expect(MATERIAL_NAMES).toHaveLength(12);
-    expect(pictureBytes('medium') / 1_048_576).toBeCloseTo(16, 1);
-    for (let i = 1; i < QUALITIES.length; i += 1) expect(pictureBytes(QUALITIES[i]) / pictureBytes(QUALITIES[i - 1])).toBeCloseTo(4, 3);
+    expect(QUALITIES.map((q) => Math.round(pictureBytes(q) / 1_048_576))).toEqual([2, 8, 32, 128, 320]);
   });
 });
 
@@ -87,19 +91,24 @@ function rig(options: { fail?: (url: string) => boolean; slow?: boolean } = {}) 
       asked.push(url);
       if (options.slow === true) await new Promise<void>((done) => waiting.push(done));
       if (options.fail?.(url) === true) throw new Error('no signal');
-      const q = url.split('/').at(-2) as PictureQuality;
-      return { width: pictureSide(q), height: pictureSide(q), close: closed };
+      const height = url.includes('/height/');
+      const q = url.split('/').at(height ? -3 : -2) as PictureQuality;
+      const side = height ? heightSide(q) : pictureSide(q);
+      return { width: side, height: side, close: closed };
     },
+    pointsOf: (b) => new Uint8Array(b.width * b.height * 4),
   });
-  const sides = (): number[] => [...onChip].map((t) => t.userData.side as number);
+  const colours = (): THREE.Texture[] => [...onChip].filter((t) => t.name !== 'relief');
+  const sides = (): number[] => colours().map((t) => t.userData.side as number);
+  const shapes = (): number[] => [...onChip].filter((t) => t.name === 'relief').map((t) => t.userData.side as number);
   const next = async (): Promise<void> => {
     waiting.shift()?.();
     await new Promise((done) => setTimeout(done, 0));
   };
-  return { pictures, asked, onChip, sides, most: () => most, next, events, closed };
+  return { pictures, asked, onChip, colours, sides, shapes, most: () => most, next, events, closed };
 }
 
-const names = Object.keys(noPictures()).filter((n) => n !== 'uPhoto');
+const names = Object.keys(noPictures()).filter((n) => n !== 'uPhoto' && n !== 'uRelief');
 const ALL = MATERIAL_NAMES.length;
 const all = (side: number): number[] => Array.from({ length: ALL }, () => side);
 
@@ -107,9 +116,12 @@ describe('which pictures are on the chip', () => {
   it('has only the chosen size: each picture asked for once and there, and the decoded copies let go', async () => {
     const r = rig();
     await r.pictures.use('medium');
-    expect(r.asked).toEqual(MATERIAL_NAMES.map((n) => pictureUrl(n, 'medium')));
+    expect(r.asked).toEqual([...MATERIAL_NAMES.map((n) => pictureUrl(n, 'medium')), ...MATERIAL_NAMES.map((n) => heightUrl(n, 'medium'))]);
     expect(r.sides()).toEqual(all(512));
-    expect(r.closed).toHaveBeenCalledTimes(ALL);
+    expect(r.shapes()).toEqual([512]);
+    expect(r.closed).toHaveBeenCalledTimes(ALL * 2);
+    // What the chip has, the page needn't keep.
+    expect(r.pictures.uniforms.uRelief.value.image.data).toBeNull();
     expect(new Set(names.map((n) => r.pictures.uniforms[n].value)).size).toBe(ALL);
     r.pictures.settle();
     expect(r.pictures.uniforms.uPhoto.value).toBe(1);
@@ -120,7 +132,7 @@ describe('which pictures are on the chip', () => {
     for (const q of QUALITIES) {
       const r = rig();
       await r.pictures.use(q);
-      for (const t of r.onChip) seen.add([t.minFilter, t.magFilter, t.generateMipmaps, t.anisotropy, t.wrapS, t.wrapT, t.colorSpace].join());
+      for (const t of r.colours()) seen.add([t.minFilter, t.magFilter, t.generateMipmaps, t.anisotropy, t.wrapS, t.wrapT, t.colorSpace].join());
       r.pictures.dispose();
       expect(r.onChip.size).toBe(0);
     }
@@ -132,7 +144,9 @@ describe('which pictures are on the chip', () => {
     await r.pictures.use('medium');
     await r.pictures.use('high');
     expect(r.sides()).toEqual(all(1024));
-    expect(r.most()).toBe(ALL + 1);
+    expect(r.shapes()).toEqual([1024]);
+    // One colour picture more than a set, and its one stack of shapes.
+    expect(r.most()).toBe(ALL + 2);
     expect(r.pictures.now).toBe('high');
     // The new look never went away while it changed.
     r.pictures.tick(1);
@@ -147,7 +161,7 @@ describe('which pictures are on the chip', () => {
     await r.pictures.use('original');
     expect(r.onChip.size).toBe(0);
     expect(r.pictures.uniforms.uPhoto.value).toBe(0);
-    expect(r.asked).toHaveLength(ALL);
+    expect(r.asked).toHaveLength(ALL * 2);
   });
 
   it('follows the last choice when they come faster than the pictures', async () => {
@@ -155,7 +169,7 @@ describe('which pictures are on the chip', () => {
     const first = r.pictures.use('ultra');
     await r.next();
     const second = r.pictures.use('low');
-    for (let i = 0; i < ALL + 4; i += 1) await r.next();
+    for (let i = 0; i < ALL * 2 + 4; i += 1) await r.next();
     await Promise.all([first, second]);
     expect(r.pictures.now).toBe('low');
     expect(r.sides()).toEqual(all(256));
@@ -206,9 +220,39 @@ describe('when the pictures don’t come', () => {
     const going = r.pictures.use('medium');
     await r.next();
     r.pictures.dispose();
-    for (let i = 0; i < ALL; i += 1) await r.next();
+    for (let i = 0; i < ALL * 2; i += 1) await r.next();
     await going;
     expect(r.onChip.size).toBe(0);
+  });
+});
+
+describe('how a picture leans', () => {
+  const side = 16;
+  const grey = (at: (x: number, y: number) => number): Uint8Array => {
+    const out = new Uint8Array(side * side * 4);
+    for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) out[(y * side + x) * 4] = at(x, y);
+    return out;
+  };
+  const lean = (points: Uint8Array, x: number, y: number): readonly number[] => [0, 1].map((k) => ((points[(y * side + x) * 4 + k] - 128) / 127) * REACH);
+
+  it('is as steep as the picture is, along and down, and flat where it is flat', () => {
+    const out = new Uint8Array(side * side * 4);
+    // Ten steps of 255 a point: 0.255 cm tall and 1.6 cm wide is a hundredth of a cm up for a tenth along.
+    leaning(grey((x) => x * 10), side, 0.255, 1.6, out);
+    expect(lean(out, 7, 5)[0]).toBeCloseTo(0.1, 1);
+    expect(lean(out, 7, 5)[1]).toBe(0);
+    leaning(grey((_x, y) => 150 - y * 10), side, 0.255, 1.6, out);
+    expect(lean(out, 7, 5)[1]).toBeCloseTo(-0.1, 1);
+    expect(lean(out, 7, 5)[0]).toBe(0);
+    leaning(grey(() => 90), side, 1, 1, out);
+    expect([...out.slice(0, 4)]).toEqual([128, 128, 90, 255]);
+  });
+
+  it('wraps at its edges, and holds a cliff to its limit', () => {
+    const out = new Uint8Array(side * side * 4);
+    leaning(grey((x) => (x === 0 ? 255 : 0)), side, 2, 1, out);
+    expect(lean(out, side - 1, 3)[0]).toBeCloseTo(REACH, 5);
+    expect(lean(out, 1, 3)[0]).toBeCloseTo(-REACH, 5);
   });
 });
 

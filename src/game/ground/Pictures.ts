@@ -13,7 +13,8 @@
  * takes the graphics away and gives them back, the pictures are fetched again.
  */
 import * as THREE from 'three';
-import { MATERIAL_NAMES, pictureBytes, pictureSide, pictureUrl, type MaterialName, type PictureQuality, type TextureChoice } from './materials';
+import { heightSide, heightUrl, MATERIAL_NAMES, MATERIALS, pictureBytes, pictureSide, pictureUrl, type MaterialName, type PictureQuality, type TextureChoice } from './materials';
+import { leaning, REACH } from './relief';
 
 type Bitmap = { readonly width: number; readonly height: number; close?: () => void };
 
@@ -22,6 +23,7 @@ export interface PicturesOptions {
   readonly base?: string;
   /** For tests. */
   readonly fetchPicture?: (url: string) => Promise<Bitmap>;
+  readonly pointsOf?: (bitmap: Bitmap) => ArrayLike<number>;
 }
 
 /** Seconds the new look takes to come up. */
@@ -33,6 +35,20 @@ async function fetchPicture(url: string): Promise<Bitmap> {
   return createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
 
+/** A decoded picture's points, four bytes each. */
+function pointsOf(bitmap: Bitmap): ArrayLike<number> {
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+  if (pen === null) throw new Error('no canvas to read a picture with');
+  pen.drawImage(bitmap as unknown as ImageBitmap, 0, 0);
+  const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
+  // iOS counts a canvas against the page until it is made small.
+  canvas.width = canvas.height = 1;
+  return data;
+}
+
 const UNIFORM: Readonly<Record<MaterialName, string>> = Object.freeze({
   soil: 'uSoil', dryLeaf: 'uDryLeaf', greenLeaf: 'uGreenLeaf', bark: 'uBark', sand: 'uSand', lava: 'uLava', grass: 'uGrass', foliage: 'uFoliage',
   litter: 'uLitter', moss: 'uMoss', palm: 'uPalm', petal: 'uPetal',
@@ -40,16 +56,23 @@ const UNIFORM: Readonly<Record<MaterialName, string>> = Object.freeze({
 
 export type PictureUniforms = Record<string, THREE.IUniform>;
 
+/** A picture as the shaders are handed it: whose colours, and which layer its shape is. */
+export const reads = (name: MaterialName): string => `${UNIFORM[name]}, ${MATERIAL_NAMES.indexOf(name)}.0`;
+
 /** What the materials read where there are no pictures: their old selves. */
 export function noPictures(): PictureUniforms {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
-  return { uPhoto: { value: 0 }, ...Object.fromEntries(MATERIAL_NAMES.map((name) => [UNIFORM[name], { value: blank }])) };
+  const flat = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1);
+  flat.needsUpdate = true;
+  return { uPhoto: { value: 0 }, uRelief: { value: flat }, ...Object.fromEntries(MATERIAL_NAMES.map((name) => [UNIFORM[name], { value: blank }])) };
 }
 
 export class Pictures {
   readonly uniforms = noPictures();
   private readonly blank = this.uniforms.uSoil.value as THREE.DataTexture;
+  private readonly flat = this.uniforms.uRelief.value as THREE.DataArrayTexture;
+  private shape: THREE.DataArrayTexture | null = null;
   private readonly shown = new Map<MaterialName, THREE.Texture>();
   private readonly listeners = new Set<() => void>();
   /** What was asked for last, and what is on the chip. */
@@ -116,6 +139,7 @@ export class Pictures {
     const began = performance.now();
     try {
       for (const name of MATERIAL_NAMES) if (!(await this.bring(name, choice, order))) return;
+      if (!(await this.bringShape(choice, order))) return;
       this.have = choice;
       this.tookMs = performance.now() - began;
     } catch (error) {
@@ -133,7 +157,7 @@ export class Pictures {
     try {
       if (have !== 'original') {
         for (const name of MATERIAL_NAMES) if (!(await this.bring(name, have, order))) return false;
-        return true;
+        return await this.bringShape(have, order);
       }
     } catch {
       if (order !== this.order) return false;
@@ -174,6 +198,38 @@ export class Pictures {
     return true;
   }
 
+  /** All their heights, made into one stack of how they lean. False when nobody wants it any more. */
+  private async bringShape(quality: PictureQuality, order: number): Promise<boolean> {
+    if (this.shape?.userData.quality === quality) return true;
+    const side = heightSide(quality), layer = side * side * 4;
+    const points = new Uint8Array(layer * MATERIAL_NAMES.length);
+    for (let i = 0; i < MATERIAL_NAMES.length; i += 1) {
+      const name = MATERIAL_NAMES[i];
+      const bitmap = await (this.options.fetchPicture ?? fetchPicture)(heightUrl(name, quality, this.options.base));
+      const wanted = order === this.order && !this.disposed, { width } = bitmap;
+      if (wanted && width === side) leaning((this.options.pointsOf ?? pointsOf)(bitmap), side, MATERIALS[name].tall, MATERIALS[name].repeat, points, i * layer);
+      bitmap.close?.();
+      if (!wanted) return false;
+      if (width !== side) throw new Error(`the height of ${name} is ${width} pixels wide in "${quality}", not ${side}`);
+    }
+    const texture = new THREE.DataArrayTexture(points, side, side, MATERIAL_NAMES.length);
+    texture.name = 'relief';
+    texture.userData = { quality, side };
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+    this.options.gl.initTexture(texture);
+    // The chip has its own now.
+    (texture.image as { data: Uint8Array | null }).data = null;
+    this.shape?.dispose();
+    this.shape = texture;
+    this.uniforms.uRelief.value = texture;
+    return true;
+  }
+
   /** Once a frame. */
   tick(dt: number): void {
     const { uPhoto } = this.uniforms;
@@ -189,6 +245,9 @@ export class Pictures {
     for (const name of MATERIAL_NAMES) this.uniforms[UNIFORM[name]].value = this.blank;
     for (const t of this.shown.values()) t.dispose();
     this.shown.clear();
+    this.uniforms.uRelief.value = this.flat;
+    this.shape?.dispose();
+    this.shape = null;
   }
 
   private tell(): void {
@@ -215,6 +274,7 @@ export class Pictures {
     this.options.gl.domElement?.removeEventListener('webglcontextrestored', this.restored);
     this.letGo();
     this.blank.dispose();
+    this.flat.dispose();
     this.listeners.clear();
   }
 }
@@ -231,25 +291,39 @@ uniform float uPhoto;
 vec3 averageOf(sampler2D map) { return textureLod(map, vec2(0.5), 20.0).rgb; }
 /** How much lighter or darker, and what other tint, a point is than the whole. Eased, or a colour the picture has next to none of would run wild. */
 vec3 against(vec3 pic, vec3 average) { float ease = 0.35 * max(average.r, max(average.g, average.b)); return (pic + ease) / (average + ease); }
-/** How high a point of a picture is, from -1 to 1. */
-float heightOf(vec4 pic) { return pic.a * 4.0 - 3.0; }
-/** Tilt the light's idea of a surface by a height in cm laid on it. Steps are eased: a leaf's edge is a slope to the light, never a cliff. */
-vec3 raised(vec3 n, vec3 at, float high) {
+/** How the pictures lean and how high they are, a layer each (relief.ts). */
+uniform sampler2DArray uRelief;
+/** Everything the pictures raise a point by: how much higher it is, cm, one pixel to the right and one pixel up. */
+vec2 rise = vec2(0.0);
+/** Lean with a picture laid wide cm across. much: 1 is as it is, 0 is flat. */
+void lean(float layer, vec2 at, vec2 dx, vec2 dy, float wide, float much) {
+  vec2 s = (textureGrad(uRelief, vec3(at, layer), dx, dy).xy * 2.0 - 1.0039) * ${(REACH * 255 / 254).toFixed(4)} * wide * much;
+  rise += vec2(dot(s, dx), dot(s, dy));
+}
+/** Tilt the light's idea of a surface by all of that. Steps are eased: a leaf's edge is a slope to the light, never a cliff. */
+vec3 raised(vec3 n, vec3 at, vec2 up) {
   vec3 q0 = dFdx(at), q1 = dFdy(at), r1 = cross(q1, n), r0 = cross(n, q0);
   float across = dot(q0, r1);
-  vec3 slope = (dFdx(high) * r1 + dFdy(high) * r0) * sign(across) / max(abs(across), 1e-12);
-  return normalize(n - slope / (1.0 + length(slope) * 0.6));
+  vec3 slope = (up.x * r1 + up.y * r0) * sign(across) / max(abs(across), 1e-12);
+  return normalize(n - slope / (1.0 + length(slope) * 0.35));
 }
-/** Everything the pictures raise a point by, cm: the light is bent by it at the end (raised). */
-float rise = 0.0;
-/** A picture's colour, and its height added to rise: half_ is half of how far it is from its lowest to its highest, cm. */
-vec3 took(vec4 pic, float half_) { rise += heightOf(pic) * half_; return pic.rgb; }
-vec4 unrepeated(sampler2D map, vec2 at, vec2 dx, vec2 dy, float slow) {
+/** A picture's colour, leaning with it. */
+vec3 laid(sampler2D map, float layer, vec2 at, vec2 dx, vec2 dy, float wide, float much) {
+  if (much > 0.004) lean(layer, at, dx, dy, wide, much);
+  return textureGrad(map, at, dx, dy).rgb;
+}
+/** The same without its tiling showing. */
+vec3 unrepeated(sampler2D map, float layer, vec2 at, vec2 dx, vec2 dy, float slow, float wide, float much) {
   float k = slow * 8.0, i = floor(k), part = k - i;
+  vec2 one = at + sin(vec2(3.0, 7.0) * i), two = at + sin(vec2(3.0, 7.0) * (i + 1.0));
   // Most of the ground is one or the other, and is read once.
-  if (part < 0.2 || part > 0.8) return textureGrad(map, at + sin(vec2(3.0, 7.0) * (part < 0.5 ? i : i + 1.0)), dx, dy);
-  vec4 a = textureGrad(map, at + sin(vec2(3.0, 7.0) * i), dx, dy);
-  vec4 b = textureGrad(map, at + sin(vec2(3.0, 7.0) * (i + 1.0)), dx, dy);
-  return mix(a, b, smoothstep(0.32, 0.68, part - clamp(0.35 * dot(a.rgb - b.rgb, vec3(1.0)), -0.12, 0.12)));
+  if (part < 0.2 || part > 0.8) return laid(map, layer, part < 0.5 ? one : two, dx, dy, wide, much);
+  vec3 a = textureGrad(map, one, dx, dy).rgb, b = textureGrad(map, two, dx, dy).rgb;
+  float over = smoothstep(0.32, 0.68, part - clamp(0.35 * dot(a - b, vec3(1.0)), -0.12, 0.12));
+  if (much > 0.004) {
+    lean(layer, one, dx, dy, wide, much * (1.0 - over));
+    lean(layer, two, dx, dy, wide, much * over);
+  }
+  return mix(a, b, over);
 }
 `;

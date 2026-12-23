@@ -1,6 +1,6 @@
 # Environment textures, third pass
 
-Twelve pictures, each in five sizes, each with its height in the same file. For reference: none of this ships with the game.
+Twelve pictures, each in five sizes, each with its height beside it in `height/`. For reference: none of this ships with the game.
 
 | Picture | Colour from | Height from |
 |---|---|---|
@@ -10,7 +10,7 @@ Twelve pictures, each in five sizes, each with its height in the same file. For 
 
 - **`lay.c`** drops thousands of grains, shoots, leaf scraps and stalks onto a square that wraps, each with a height. What lies on top hides what is under it; what is low between things is darker. The litter wears the first pack's soil and dry leaf.
 - **`make.py`** runs it at 4096 and halves the result.
-- **`pack.py`** writes `public/tex/env/<quality>/`: colour in red, green and blue, height where see-through would be, from half to full so that no browser rounds the colour away. A picture that has no height of its own gets it from Joshua's Local Texture Lab v0.4 (its Convert, ported), stretched to fit.
+- **`pack.py`** writes `public/tex/env/<quality>/` and the heights in `height/` there: grey, black for the lowest point and white for the highest, at most 1024 a side. They were once in the see-through part of the colour files; its steps are too coarse for light, and showed as blocks. A picture that has no height of its own gets it from Joshua's Local Texture Lab v0.4 (its Convert, ported), stretched to fit.
 
 ```
 mkdir /tmp/laid && cd /tmp/laid
@@ -20,4 +20,4 @@ python3 <repo>/docs/textures-v3/pack.py
 
 It needs gcc, and python with numpy, opencv and pillow. How tall each picture is in cm is `tall` in `src/game/ground/materials.ts`.
 
-To use a photograph, make it wrap (Texture Lab does), save it under the same name at the five sizes with its height where see-through would be, and raise `VERSION` in `materials.ts`. Without a height it is simply flat.
+To use a photograph, make it wrap (Texture Lab does), save it under the same name at the five sizes, its height under the same name in `height/` (plain mid grey for a flat one), and raise `VERSION` in `materials.ts`.
