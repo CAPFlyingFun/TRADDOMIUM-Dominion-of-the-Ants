@@ -82,7 +82,7 @@ describe('the lists cut to it', () => {
   };
   const numbers = (mesh: THREE.InstancedMesh, from: number, to: number): number[] => Array.from({ length: to - from }, (_, i) => (mesh.instanceColor as THREE.InstancedBufferAttribute).getX(from + i));
 
-  it('hold every one that is in the picture, the close ones first, each with its own place and colour', () => {
+  it('hold every one that is in the picture, each with its own place and colour', () => {
     const root = new THREE.Group(), mesh = stand(400, 300), was = mesh.instanceMatrix.array.slice(), sight = new InSight(), view = new View(), c = camera();
     root.position.set(40, 0, -25);
     root.add(mesh);
@@ -90,7 +90,7 @@ describe('the lists cut to it', () => {
     c.lookAt(140, -10, 30);
     c.updateMatrixWorld();
     view.look(c);
-    sight.cut(root, 1, view, 60, []);
+    sight.cut(root, 1, view, []);
     const shown = numbers(mesh, 0, mesh.count), m = new THREE.Matrix4(), p = new THREE.Vector3();
     expect(new Set(shown).size).toBe(shown.length);
     expect(shown.length).toBeLessThan(250);
@@ -100,18 +100,6 @@ describe('the lists cut to it', () => {
       if (box.some((q) => inPicture(c, q))) expect(shown).toContain(i);
     }
     shown.forEach((i, at) => expect(Array.from(mesh.instanceMatrix.array.slice(at * 16, at * 16 + 16))).toEqual(Array.from(was.slice(i * 16, i * 16 + 16))));
-
-    // A layer that ends close by: only the first of them, and all of those that reach into it.
-    const whole = mesh.count;
-    expect(sight.closeOnly()).toEqual([]);
-    const close = new Set(numbers(mesh, 0, mesh.count));
-    expect(mesh.count).toBeLessThan(whole);
-    for (const i of shown) {
-      p.setFromMatrixPosition(m.fromArray(was, i * 16)).add(root.position);
-      if (p.distanceTo(c.position) < 60) expect(close.has(i)).toBe(true);
-    }
-    sight.whole();
-    expect(mesh.count).toBe(whole);
   });
 
   it('are left alone while nothing changes, and follow her turning round and their owner writing anew', () => {
@@ -124,19 +112,19 @@ describe('the lists cut to it', () => {
       view.look(c);
     };
     look(100, 0);
-    sight.cut(root, 1, view, 0, []);
+    sight.cut(root, 1, view, []);
     const sent = mesh.instanceMatrix.version, east = new Set(numbers(mesh, 0, mesh.count));
-    sight.cut(root, 1, view, 0, []);
+    sight.cut(root, 1, view, []);
     expect(mesh.instanceMatrix.version).toBe(sent);
     look(-100, 0);
-    sight.cut(root, 1, view, 0, []);
+    sight.cut(root, 1, view, []);
     const west = numbers(mesh, 0, mesh.count);
     // Only those right beside her are in both.
     expect(west.filter((i) => east.has(i)).length).toBeLessThan(west.length * 0.2);
     expect(west.length + east.size).toBeGreaterThan(100);
     // Its owner has cleared the ground: none is left over from before.
     mesh.count = 0;
-    sight.cut(root, 2, view, 0, []);
+    sight.cut(root, 2, view, []);
     expect([mesh.count, shadeCount(mesh)]).toEqual([0, 0]);
   });
 
@@ -156,7 +144,7 @@ describe('the lists cut to it', () => {
     c.updateMatrixWorld();
     view.look(c);
     const was = mesh.instanceMatrix.array.slice();
-    sight.cut(root, 1, view, 0, shades);
+    sight.cut(root, 1, view, shades);
     expect(shadeCount(mesh)).toBeGreaterThan(mesh.count);
     const all = new Set(numbers(mesh, 0, shadeCount(mesh))), m = new THREE.Matrix4(), p = new THREE.Vector3();
     map.position.copy(light.position);
@@ -168,7 +156,7 @@ describe('the lists cut to it', () => {
     }
     // With no sun there is no shade to keep them for.
     light.castShadow = false;
-    sight.cut(root, 1, view, 0, shades);
+    sight.cut(root, 1, view, shades);
     expect(shadeCount(mesh)).toBe(mesh.count);
   });
 });

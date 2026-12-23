@@ -80,19 +80,6 @@ describe('the sea in pieces', () => {
     }
   });
 
-  it('knows whether there is water close by', () => {
-    const o = sea(beach);
-    o.update(HERE);
-    const at = (metres: number): WorldPoint => world(HERE.wx + metres * 100, HERE.wz);
-    expect(o.within(at(-4), 40, 150)).toBe(false);
-    expect(o.within(at(-0.5), 10, 150)).toBe(true);
-    expect(o.within(at(4), 60, 150)).toBe(true);
-    // From above the tallest wave and the reach together, no.
-    expect(o.within(at(4), 260, 150)).toBe(false);
-    // Under it as well as over it.
-    expect(o.within(at(4), -20, 150)).toBe(true);
-  });
-
   it('draws the nearest piece first', () => {
     const o = sea(() => -400, 'high');
     const eye = world(HERE.wx + 900, HERE.wz - 700);

@@ -39,14 +39,15 @@ import { Pictures } from '../ground/Pictures';
 import { CombinedSurface } from '../ground/surface';
 import { MineBox } from '../mine';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
-import { SHARPNESS_LEVELS, type SettingId } from '../settings';
+import type { SettingId } from '../settings';
 import { copy, set, v3 } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island, type Quality } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
 import { SpeedBlur } from './SpeedBlur';
 import { FrameCount } from './frameCount';
-import { dotsFor, sharpnessWords, type Dots } from './sharpness';
+import { HoldFps } from './holdFps';
+import { dotsFor, mostDots, sharpnessWords } from './sharpness';
 import { reachesFar, show, SPLIT, TwoPass } from './TwoPass';
 
 export interface WorldOptions {
@@ -64,12 +65,6 @@ export interface WorldOptions {
 const SKYWARD = v3(0, 1, 0);
 /** Milliseconds the loading screen waits for the pictures once everything else is there. */
 const PICTURES_WAIT = 4000;
-
-/** How much farther than straight ahead a place in the corner of the picture is, for a camera. */
-const corner = (camera: THREE.PerspectiveCamera): number => {
-  const up = Math.tan((camera.fov * Math.PI) / 360);
-  return Math.hypot(1, up, up * camera.aspect);
-};
 
 interface Other {
   readonly view: AntView;
@@ -109,8 +104,8 @@ export class World {
   /** How she really moved over the last few frames, cm/s, world axes. */
   private readonly going = v3();
   private readonly frames = new FrameCount();
-  /** How many dots are drawn, and where. */
-  private dots: Dots = { screen: 1, layers: null };
+  /** What Auto sharpness has come to. */
+  private readonly hold = new HoldFps();
   /** What the camera sees, and what of the plants and the things on the ground is in it. */
   private readonly view = new View();
   private readonly sight = new InSight();
@@ -205,6 +200,7 @@ export class World {
   update(rawDt: number): void {
     const dt = Math.min(rawDt, 0.05);
     this.frames.add(rawDt);
+    this.keepUp(rawDt);
     const { link } = this.options;
     const settings = link.settings.now;
     const body = this.body;
@@ -265,7 +261,7 @@ export class World {
 
     this.hud.update({
       body, topSpeed: topSpeedOf(body.kind, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
-      link: link.status, fps: this.frames.now, slowest: this.frames.slowest, loadingSquares: this.island.status().loading,
+      link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, loadingSquares: this.island.status().loading,
     });
   }
 
@@ -290,7 +286,7 @@ export class World {
         place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
         ant: `${ANT_KINDS[body.kind].name}, ${this.camera.firstPerson ? 'seen through her own eyes' : 'seen from behind'}`,
         graphics: options.quality[0].toUpperCase() + options.quality.slice(1), textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`,
-        screen: `${window.innerWidth} × ${window.innerHeight}`, sharpness: sharpnessWords(this.mine.now.sharpness, this.dots),
+        screen: `${window.innerWidth} × ${window.innerHeight}`, sharpness: this.sharpness,
       },
     };
   }
@@ -311,15 +307,8 @@ export class World {
     this.markFar();
     if (this.drawn === 2) this.buildThinned();
     this.drawn += 1;
-    const toHer = this.camera.firstPerson ? 0 : this.me.group.position.distanceTo(this.passes.near.position);
-    this.look(toHer);
-    this.passes.render(this.scene, this.island.background, this.dots.layers === null ? null : {
-      dots: this.dots.layers, sky: this.island.dome,
-      toHer,
-      without: (reach) => this.notWithin(reach),
-      sea: [...this.island.ocean.sheets.far.pieces, ...this.island.ocean.sheets.near.pieces],
-    });
-    this.sight.whole();
+    this.look();
+    this.passes.render(this.scene, this.island.background);
     if (this.blur.showing) {
       const { body } = this;
       this.blur.draw(this.passes.near, {
@@ -330,13 +319,12 @@ export class World {
   }
 
   /** Only what is in the picture is drawn. The rest is still there. */
-  private look(toHer: number): void {
+  private look(): void {
     const { island, detail, view, sight, passes: { near } } = this;
     view.look(near);
-    const close = this.dots.layers === null ? 0 : (toHer + SHARPNESS_LEVELS.middle.to + SHARPNESS_LEVELS.fade) * corner(near);
     island.terrain.look(view);
-    detail.look(view, sight, close);
-    sight.cut(island.objects.group, island.objects.work.refreshes, view, close, detail.shades());
+    detail.look(view, sight);
+    sight.cut(island.objects.group, island.objects.work.refreshes, view, detail.shades());
   }
 
   /** Have the chip build the materials that can thin while she is still looking round, or the first leaf in the way would stop the picture for a moment. */
@@ -354,22 +342,20 @@ export class World {
 
   /** As many dots as she asked for and the screen has. */
   private sharpen(): void {
-    const { gl } = this.options;
-    this.dots = dotsFor(this.mine.now.sharpness, window.devicePixelRatio, matchMedia('(pointer: coarse)').matches);
-    if (gl.getPixelRatio() !== this.dots.screen) gl.setPixelRatio(this.dots.screen);
+    const { gl } = this.options, dots = dotsFor(this.mine.now.sharpness, window.devicePixelRatio, this.hold.now);
+    if (gl.getPixelRatio() !== dots) gl.setPixelRatio(dots);
   }
 
-  /** What isn't within so many cm of the eye: plants and pebbles, the ground and the island past there, and the sea where there is none. */
-  private notWithin(reach: number): readonly THREE.Object3D[] {
-    const { island, detail, passes: { near: camera } } = this, { position } = camera, her = this.me.group.position;
-    // `reach` is straight ahead. In the corners of the picture it is farther.
-    const all = reach * corner(camera), fromHer = all + Math.hypot(position.x - her.x, position.z - her.z);
-    const out: THREE.Object3D[] = [...this.sight.closeOnly(), ...detail.past(fromHer)];
-    if (detail.rim - 2 > fromHer) out.push(...island.terrain.group.children);
-    const { near, far } = island.ocean.sheets;
-    out.push(...far.pieces);
-    if (!island.ocean.within(toWorld(local(position.x, position.z)), position.y, all)) out.push(...near.pieces);
-    return out;
+  /** Auto: a little softer or sharper, to hold the frames she asked for. A stress test measures the insects, so there it stays as it is. */
+  private keepUp(rawDt: number): void {
+    const { sharpness, holdFps } = this.mine.now;
+    if (sharpness !== 'auto' || this.stress?.on === true) return;
+    this.hold.add(rawDt, holdFps, mostDots(window.devicePixelRatio));
+    this.sharpen();
+  }
+
+  private get sharpness(): string {
+    return sharpnessWords(this.mine.now.sharpness, this.options.gl.getPixelRatio(), this.mine.now.holdFps);
   }
 
   /** Every frame, because the sea and the sky make parts of themselves as they need them. It is a few dozen objects. */
@@ -430,7 +416,6 @@ export class World {
     this.offMine();
     this.stress?.dispose();
     this.blur.dispose();
-    this.passes.dispose();
     this.controls.dispose();
     this.hud.dispose();
     this.me.dispose();

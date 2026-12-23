@@ -32,6 +32,8 @@ export interface HudFrame {
   /** Frames a second, counted twice a second, and what the slowest moment lately came to. */
   readonly fps: number;
   readonly slowest: number;
+  /** How sharp the picture is just now, in words. */
+  readonly sharpness: string;
   readonly loadingSquares: number;
 }
 
@@ -221,7 +223,7 @@ export class Hud {
       this.toldAt = now;
       const room = link.roundTripMs === null ? '' : `\n${link.roundTripMs.toFixed(0)} ms to the room\n${link.refused} moves refused`;
       const dress = this.options.pictures === undefined ? '' : `\n${this.options.pictures.brief}`;
-      this.test.say(`${f.fps.toFixed(0)} FPS now, slowest moment ${f.slowest.toFixed(0)}\n${f.loadingSquares} squares loading${dress}${room}`);
+      this.test.say(`${f.fps.toFixed(0)} FPS now, slowest moment ${f.slowest.toFixed(0)}\nSharpness: ${f.sharpness}\n${f.loadingSquares} squares loading${dress}${room}`);
     }
   }
 

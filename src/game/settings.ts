@@ -190,16 +190,15 @@ export const OTHERS = Object.freeze({ fadeFrom: 60, goneAt: 134, whole: 8, light
 export const LIGHT_INSECTS = Object.freeze({ from: 10, share: 0.25 });
 
 /**
- * HOW MANY DOTS ARE DRAWN, by how far a place is from her, cm. Joshua's numbers. `dots` are to a point of the screen,
- * along a side, and never more than the screen has. One goes over into the next bit by bit, from `fade` before the place
- * to `fade` past it: 7 to 13 cm and 17 to 23. The sky is its own.
+ * AUTO SHARPNESS (`scene/holdFps.ts`), in dots to a point of the screen, along a side: from `least` to `most`, and never more
+ * than the screen has. It goes by `step`, or by `stride` when it is far off. Every `every` seconds the frames are held against
+ * what she asked for: under `slow` of it the picture gets softer, from `quick` on it gets sharper, and between `fair` and
+ * `quick` a step up is a try. `tries`, in seconds: how long the first step up waits, how long one that may well fail does,
+ * how long it takes to be proven, and the longest wait after several that failed.
  */
-export const SHARPNESS_LEVELS = Object.freeze({
-  close: Object.freeze({ to: 10, dots: 3 }),
-  middle: Object.freeze({ to: 20, dots: 2 }),
-  beyond: Object.freeze({ dots: 1 }),
-  fade: 3,
-  sky: Object.freeze({ phone: 2, computer: 3 }),
+export const SHARPNESS_AUTO = Object.freeze({
+  least: 1, most: 3, start: 1.5, step: 0.05, stride: 0.1, every: 0.5, slow: 0.95, fair: 0.985, quick: 1.12,
+  tries: Object.freeze({ first: 1, unsure: 3, proven: 3, longest: 20 }),
 });
 
 export const DEFAULT_SETTINGS: WorldSettings = Object.freeze(

@@ -31,6 +31,11 @@ export class StressBench {
     document.addEventListener('visibilitychange', this.onAway);
   }
 
+  /** Whether there is one on, or about to be. */
+  get on(): boolean {
+    return this.run !== null;
+  }
+
   async start(): Promise<void> {
     this.clear();
     cockpit.testing = true;

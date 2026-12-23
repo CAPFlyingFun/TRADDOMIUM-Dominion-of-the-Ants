@@ -28,6 +28,8 @@ export interface MyDials {
   readonly blurStrength: number;
   /** How much she sees at once, degrees from the top of the picture to the bottom. */
   readonly fov: number;
+  /** Frames a second that Auto sharpness holds. */
+  readonly holdFps: number;
 }
 
 export interface MySettings extends MyDials {
@@ -53,16 +55,20 @@ export interface MyDial extends Dial {
 const dial = (id: DialId, label: string, unit: string, value: number, min: number, max: number, step: number): MyDial =>
   Object.freeze({ id, label, unit, value, min, max, step });
 
+/** A phone, or a tablet. A computer has the strength for more frames. */
+const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('blurFrom', 'Blur starts at', 'cm/s', 6, 0, 40, 1),
   dial('blurFull', 'Blur is full at', 'cm/s', 12, 1, 80, 1),
   dial('blurStrength', 'Blur strength', '%', 100, 10, 100, 5),
   dial('fov', 'Field of view', '°', 60, 40, 90, 1),
+  dial('holdFps', 'Frame rate to hold', 'FPS', PHONE ? 30 : 60, 20, 60, 5),
 ]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, textures: 'medium',
-  depth: true, sharpness: 'distance',
+  depth: true, sharpness: 'auto',
 });
 
 /** Anything at all turned into settings that are safe to use. */

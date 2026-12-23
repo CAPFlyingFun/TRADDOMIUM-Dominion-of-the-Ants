@@ -171,20 +171,10 @@ export class GroundDetail implements SolidSource {
     return shades;
   }
 
-  /** Before the picture is taken: only what is in it. `reach`: how far from the eye its close layers go. */
-  look(view: View, sight: InSight, reach: number): void {
+  /** Before the picture is taken: only what is in it. */
+  look(view: View, sight: InSight): void {
     this.mesh.look(view);
-    if (this.things.group.visible) sight.cut(this.things.group, this.things.written, view, reach, this.shades());
-  }
-
-  /** What of the ground begins farther than this from her. */
-  past(reach: number): readonly THREE.Object3D[] {
-    return this.mesh.group.visible ? this.mesh.past(reach) : [];
-  }
-
-  /** How far from her the big sheet begins, cm. */
-  get rim(): number {
-    return this.paint.uniforms.uCut.value as number;
+    if (this.things.group.visible) sight.cut(this.things.group, this.things.written, view, this.shades());
   }
 
   /** The materials that can thin, on or off. Also for having them built before they are needed. */

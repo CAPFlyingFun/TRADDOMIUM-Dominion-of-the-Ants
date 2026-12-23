@@ -482,22 +482,6 @@ export class OceanView {
     return { near: this.near, far: this.far };
   }
 
-  /**
-   * Whether there is water to be seen within `reach` of an eye so far above
-   * the sea. The far sheet is never that near: it has a hole there.
-   */
-  within(at: WorldPoint, height: number, reach: number): boolean {
-    const { n, cell, centre, depthAttr } = this.near;
-    if (centre === null || Math.abs(height) - this.swell.reach() > reach) return false;
-    const x = (at.wx - centre.wx) / cell + n / 2, z = (at.wz - centre.wz) / cell + n / 2, r = reach / cell;
-    for (let row = Math.max(0, Math.floor(z - r)); row <= Math.min(n - 1, Math.ceil(z + r)); row += 1) {
-      for (let col = Math.max(0, Math.floor(x - r)); col <= Math.min(n - 1, Math.ceil(x + r)); col += 1) {
-        if (depthAttr[row * n + col] > NEAR_EDGE) return true;
-      }
-    }
-    return false;
-  }
-
   private sheet(n: number, cell: number, look: WaterLook, order: number, edge: number): Sheet {
     const vertices = lattice(n, cell);
     const place = new THREE.Group();

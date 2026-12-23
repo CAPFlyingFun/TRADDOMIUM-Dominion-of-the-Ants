@@ -11,8 +11,8 @@
 import { terminalSpeed } from '../ants/aero';
 import { TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
-import { MY_DEFAULTS, MY_DIALS, type Dial, type MineBox, type MySettings } from '../mine';
-import { SETTING_SPECS, SHARPNESS_LEVELS, type SettingGroup, type SettingsBox, type SettingSpec, type WorldSettings } from '../settings';
+import { MY_DEFAULTS, MY_DIALS, type Dial, type DialId, type MineBox, type MySettings } from '../mine';
+import { SETTING_SPECS, SHARPNESS_AUTO, type SettingGroup, type SettingsBox, type SettingSpec, type WorldSettings } from '../settings';
 
 /** How the island's pictures are getting on (`ground/Pictures.ts`). */
 export interface PicturesNow {
@@ -310,24 +310,26 @@ export class Panel {
     into.append(arrange);
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }));
     into.append(lock.element);
-    const slider = (d: (typeof MY_DIALS)[number]): void => {
+    const slider = (d: (typeof MY_DIALS)[number]): HTMLElement => {
       const row = new Row(d, (value) => mine.change({ [d.id]: value }));
       this.myRows.push(row);
       into.append(row.element);
+      return row.element;
     };
+    const dialOf = (id: DialId): (typeof MY_DIALS)[number] => MY_DIALS.find((d) => d.id === id) as (typeof MY_DIALS)[number];
     head('Camera');
-    for (const d of MY_DIALS) if (d.id === 'fov') slider(d);
+    slider(dialOf('fov'));
     const wide = document.createElement('p');
     wide.className = 'panel-say';
     wide.textContent = 'How much you see at once. Lower is closer in, higher is wider. Only what is in view is drawn, so a wider view is slower.';
     into.append(wide);
     head('Sharpness');
     const sharp = new Choices<Sharpness>('Sharpness', SHARPNESS_CHOICES, (id) => mine.change({ sharpness: id }));
-    const { close, middle, beyond } = SHARPNESS_LEVELS;
     const dots = document.createElement('p');
     dots.className = 'panel-say';
-    dots.textContent = `By distance: ${close.dots}x to ${close.to} cm from you, ${middle.dots}x to ${middle.to} cm, then ${beyond.dots}x, fading from one to the next. More is sharper and slower.`;
+    dots.textContent = `Auto gets a little softer or sharper, ${SHARPNESS_AUTO.step} at a time from ${SHARPNESS_AUTO.least}x to ${SHARPNESS_AUTO.most}x, to hold the frame rate you choose. The others stay as they are: more is sharper and slower.`;
     into.append(sharp.element, dots);
+    const hold = slider(dialOf('holdFps'));
     head('Textures');
     const { pictures } = this.options;
     const textures = new Choices<TextureChoice>('Textures', TEXTURE_CHOICES, (id) => mine.change({ textures: id }));
@@ -344,7 +346,7 @@ export class Panel {
     head('Motion blur');
     const blur = new Switch('Motion blur', (on) => mine.change({ blur: on }));
     into.append(blur.element);
-    for (const d of MY_DIALS) if (d.id !== 'fov') slider(d);
+    for (const id of ['blurFrom', 'blurFull', 'blurStrength'] as const) slider(dialOf(id));
     const { onStress } = this.options;
     if (onStress !== undefined) {
       head('DEV');
@@ -368,6 +370,7 @@ export class Panel {
       textures.show(s.textures);
       depth.show(s.depth);
       sharp.show(s.sharpness);
+      hold.hidden = s.sharpness !== 'auto';
     };
     show(mine.now);
     const offMine = mine.onChange(show);

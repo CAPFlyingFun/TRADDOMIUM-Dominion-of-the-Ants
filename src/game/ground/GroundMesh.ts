@@ -428,11 +428,6 @@ export class GroundMesh {
     }
   }
 
-  /** The squares that begin farther than this from her: nothing for a layer that ends sooner. */
-  past(reach: number): THREE.Object3D[] {
-    return this.levels.filter((l) => l.mesh.visible && l.hole !== 4 && l.step * (this.size.steps / 4 - 3) > reach).map((l) => l.mesh);
-  }
-
   get triangles(): number {
     let sum = 0;
     for (const l of this.levels) if (l.mesh.visible) sum += this.indices[l.hole].count / (l.hole === 4 ? 3 : 6);
