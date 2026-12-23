@@ -385,11 +385,14 @@ export type TreeLevel = 0 | 1;
  * `footCap` bounds the overrun of a chain's first ring, world units;
  * `wrap` is the foot's circumference, the unit the bark's v is written
  * in; `bark` is the wood's colour, shaded a little per ring from `rand`
- * so a trunk is not one flat swatch under a flat light.
+ * so a trunk is not one flat swatch under a flat light. `closed` rounds
+ * off the far end of every chain: a trunk ends in the open, some way
+ * below its highest leaves, and whoever climbs that far looked down
+ * inside it.
  */
 function skin(
   limbs: readonly Limb[], d: Detail, footCap: number, wrap: number,
-  bark: THREE.Color, rand: () => number,
+  bark: THREE.Color, rand: () => number, closed: boolean,
 ): THREE.BufferGeometry {
   const used = limbs.filter((l) => l.order <= d.order);
   // CHAINS, NOT LIMBS: a run where each one's far end IS the next one's
@@ -408,11 +411,13 @@ function skin(
   let spanCount = 0;
   for (const chain of chains) { ringCount += chain.length + 1; spanCount += chain.length; }
   const stride = d.sides + 1;
-  const pos = new Float32Array(ringCount * stride * 3);
-  const nrm = new Float32Array(ringCount * stride * 3);
-  const col = new Float32Array(ringCount * stride * 3);
-  const uv = new Float32Array(ringCount * stride * 2);
-  const idx = new Uint32Array(spanCount * d.sides * 6);
+  // A closed end is one more ring and a point.
+  const points = ringCount * stride + (closed ? chains.length * (stride + 1) : 0);
+  const pos = new Float32Array(points * 3);
+  const nrm = new Float32Array(points * 3);
+  const col = new Float32Array(points * 3);
+  const uv = new Float32Array(points * 2);
+  const idx = new Uint32Array((spanCount * 6 + (closed ? chains.length * 9 : 0)) * d.sides);
 
   const tangent = new THREE.Vector3();
   const prevTangent = new THREE.Vector3();
@@ -505,6 +510,31 @@ function skin(
         idx[f++] = a; idx[f++] = b; idx[f++] = c;
         idx[f++] = b; idx[f++] = e; idx[f++] = c;
       }
+    }
+    if (!closed) continue;
+    // `u`, `v`, `tangent` and `shade` are still the last ring's.
+    const rim = p - stride, r = rad[last] * fatten;
+    const put = (x: THREE.Vector3, normal: THREE.Vector3, across: number, up: number): void => {
+      x.toArray(pos, p * 3);
+      normal.toArray(nrm, p * 3);
+      shade.toArray(col, p * 3);
+      uv[p * 2] = across;
+      uv[p * 2 + 1] = (along[last] + up * r) / wrap;
+      p++;
+    };
+    for (let k = 0; k <= d.sides; k++) {
+      const a = (k / d.sides) * Math.PI * 2;
+      radial.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
+      const at = pts[last].clone().addScaledVector(radial, r * 0.68).addScaledVector(tangent, r * 0.26);
+      put(at, radial.clone().multiplyScalar(0.55).addScaledVector(tangent, 0.84).normalize(), k / d.sides, 0.41);
+    }
+    put(pts[last].clone().addScaledVector(tangent, r * 0.36), tangent, 0.5, 1.1);
+    const top = p - 1;
+    for (let k = 0; k < d.sides; k++) {
+      const a = rim + k, b = a + 1, c = a + stride, e = c + 1;
+      idx[f++] = a; idx[f++] = b; idx[f++] = c;
+      idx[f++] = b; idx[f++] = e; idx[f++] = c;
+      idx[f++] = c; idx[f++] = e; idx[f++] = top;
     }
   }
   const out = new THREE.BufferGeometry();
@@ -608,6 +638,8 @@ export function bakeTree(spec: TreeSpec, level: TreeLevel): BakedTree {
   const bark = new THREE.Color(profile.bark).offsetHSL(0, 0, (woodRand() - 0.5) * 0.08);
   const wood = skin(
     parts.limbs, d, spec.height * FOOT_CAP_OF_HEIGHT, Math.PI * spec.girth, bark, woodRand,
+    // From far off nobody sees an end.
+    level === 0,
   );
   wood.computeBoundingSphere();
   wood.computeBoundingBox();
@@ -662,7 +694,7 @@ export function farWood(shape: TreeShape, seed: number): THREE.BufferGeometry[] 
   const rand = mulberry32((seed ^ 0xba2c) >>> 0), bark = new THREE.Color(profile.bark).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
   return ([[0, 6], [1, 3]] as const).flatMap(([order, sides]) => {
     const some = limbs.filter((l) => l.order === order);
-    return some.length === 0 ? [] : [skin(some, { sides, order, leaf: 0 }, height * FOOT_CAP_OF_HEIGHT, Math.PI * girth, bark, rand).scale(1 / height, 1 / height, 1 / height)];
+    return some.length === 0 ? [] : [skin(some, { sides, order, leaf: 0 }, height * FOOT_CAP_OF_HEIGHT, Math.PI * girth, bark, rand, false).scale(1 / height, 1 / height, 1 / height)];
   });
 }
 

@@ -55,6 +55,9 @@ export interface IslandOptions {
 const HORIZON = 0x9db6c6;
 const SEA_NEAR = 6000;
 
+/** cm above the sea to which the sand is wet, and over which it dries. On this beach ten of them are a good step inland. */
+const DAMP_SAND = Object.freeze({ shoreTop: 2, shoreFade: 22, rain: 0 });
+
 export class Island {
   readonly group = new THREE.Group();
   readonly field: Heightfield;
@@ -118,6 +121,7 @@ export class Island {
     this.group.add(this.sun, this.sun.target, this.skyLight);
 
     this.terrain = new TerrainView({ field: this.field, look: options.look });
+    this.terrain.setWetness(DAMP_SAND);
     this.streamer = new TerrainStreamer({ field: this.field });
     this.swell = new SeaSwell({ groundAt: (at) => this.field.heightAt(at) });
     this.seaTextures = new SeaTextures({ tier: options.sea ?? tier, deviceAnisotropy: options.maxAnisotropy, base });

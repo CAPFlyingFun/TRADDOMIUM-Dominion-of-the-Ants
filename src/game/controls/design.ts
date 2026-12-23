@@ -76,7 +76,14 @@ export const BUTTON: Readonly<Record<Shape, { readonly w: number; readonly h: nu
 const thumb = (x: number, y: number, shape: Shape = 'circle'): Placement => ({ from: 'right bottom', x, y, size: 1, shape });
 const FLAT = 'hexagon-flat', POINT = 'hexagon';
 
-export const READY: readonly Design[] = Object.freeze([
+export const READY: readonly Design[] = Object.freeze<Design[]>([
+  {
+    // Joshua's own, made in the game on his iPhone 15 Plus (2026-12-23): one column at the edge, as low as it goes.
+    name: 'Standard',
+    both: { stick: { from: 'left bottom', x: 75, y: 79, size: 0.75 }, paces: { from: 'middle bottom', x: -2.34, y: 24, size: 1 } },
+    ground: { fly: thumb(39, 105.52, FLAT), hop: thumb(39, 33.83, FLAT) },
+    air: { up: thumb(39, 177.21, FLAT), down: thumb(39, 105.52, FLAT), land: thumb(39, 33.83, FLAT) },
+  },
   {
     name: 'Circles',
     both: {},

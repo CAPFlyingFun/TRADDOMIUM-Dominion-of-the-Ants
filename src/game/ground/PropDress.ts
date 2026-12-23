@@ -304,18 +304,22 @@ const barkPhoto = (test: string, wide: number, [close, tiny]: readonly [number, 
               vec3 fibres = averageOf(uBark), average = ${skin.map === 'uBark' ? 'fibres' : `averageOf(${skin.map})`}, pic = average;
               if (away < ${num(FAR.bark)} && pics > 0.0) {
                 float turn = smoothstep(0.36, 0.64, abs(vFace.x) / max(1e-4, abs(vFace.x) + abs(vFace.z)));
+                // Where the wood looks straight up, at the end of a trunk, it is laid on from above: from the side it would run in streaks.
+                float top = smoothstep(0.66, 0.86, vFace.y / max(1e-4, length(vFace)));
+                worn = mix(worn, vec3(0.62), top);
                 float slow = grain(vOn.xy + vOn.zz, 800.0, ${LAYER.patch}).b;
                 vec2 near = 1.0 - smoothstep(vec2(40.0, 8.0), vec2(130.0, 26.0), vec2(away));
                 // The picture's own ridges take over from most of the grain's.
-                pressA *= 1.0 - 0.35 * uPhoto * stands * pics;
-                pressB *= 1.0 - 0.35 * uPhoto * stands * pics;
+                pressA *= (1.0 - 0.35 * uPhoto * stands * pics) * (1.0 - top);
+                pressB *= (1.0 - 0.35 * uPhoto * stands * pics) * (1.0 - top);
                 float flat_ = pics * (1.0 - smoothstep(${num(FAR.bark * 0.4)}, ${num(FAR.bark)}, away));
                 pic = vec3(0.0);
                 // The grain of the picture runs up it, and up the trunk is y.
-                for (int side = 0; side < 2; side++) {
-                  float share = side == 0 ? turn : 1.0 - turn;
+                for (int side = 0; side < 3; side++) {
+                  float share = side == 2 ? top : (side == 0 ? turn : 1.0 - turn) * (1.0 - top);
                   if (share < 0.01) continue;
                   vec2 at = vec2(side == 0 ? vOn.z : vOn.x + 7.3, -vOn.y), dx = vec2(side == 0 ? ox.z : ox.x, -ox.y), dy = vec2(side == 0 ? oy.z : oy.x, -oy.y);
+                  if (side == 2) { at = vOn.xz; dx = ox.xz; dy = oy.xz; }
                   vec3 one = unrepeated(${reads(skin.name)}, at / ${num(wide)}, dx / ${num(wide)}, dy / ${num(wide)}, slow, ${num(wide)}, share * flat_);
                   // Nearer, the same picture again, and once more from an ant's length away, so there is always something fine to see.
                   if (near.x > 0.0) one *= mix(vec3(1.0), laid(${reads('bark')}, at / ${num(close)} + 0.37, dx / ${num(close)}, dy / ${num(close)}, ${num(close)}, share * pics * near.x * ${skin.map === 'uBark' ? '0.65' : '0.35'}) / fibres, ${skin.map === 'uBark' ? '0.65' : '0.35'} * near.x);

@@ -1,6 +1,7 @@
 /** Boot only: start the game, and keep an installed copy on the newest version. */
 import './style.css';
 import { Game } from './game/app/Game';
+import { watchTurning } from './game/app/turning';
 import { watchForUpdates } from './game/app/updateCheck';
 
 const host = document.getElementById('app');
@@ -10,18 +11,7 @@ if (host === null || ui === null) throw new Error('index.html must have #app and
 const game = new Game(host, ui);
 if (new URLSearchParams(location.search).has('debug')) (window as unknown as { dominion: Game }).dominion = game;
 
-// iOS can keep the old width after the phone is turned. Asking twice fixes it.
-const viewport = document.querySelector('meta[name="viewport"]');
-const content = viewport?.getAttribute('content') ?? '';
-const kick = (): void => {
-  if (viewport === null || content === '') return;
-  viewport.setAttribute('content', 'width=device-width');
-  requestAnimationFrame(() => viewport.setAttribute('content', content));
-};
-window.addEventListener('orientationchange', () => {
-  kick();
-  window.setTimeout(kick, 350);
-});
+watchTurning();
 
 if (import.meta.env.PROD) {
   watchForUpdates({

@@ -24,6 +24,7 @@
 import { PACES, type PaceId } from '../ants/paces';
 import { MineBox } from '../mine';
 import { cockpit, clearCockpit, hushed } from './cockpit';
+import type { Point } from './design';
 import { measureGlass, type Glass } from './glass';
 import { FACES, ICONS } from './icons';
 import { LayoutBox, type Movable } from './layout';
@@ -65,9 +66,6 @@ const STEER_FROM = 0.2;
 const STOP_FROM = 0.45;
 /** Milliseconds the reason for unlocking stays up. */
 const SAY_FOR = 2600;
-/** Points from the left and the bottom, inside what the phone's edges take: where the stick rests until the player moves it. */
-const REST_LEFT = 94;
-const REST_BOTTOM = 92;
 /** Where the drawn thumb rests while she is locked, as a share of the reach. A thumb on the glass moves it from there. */
 const LOCKED_REST = 0.72;
 /** Milliseconds: the thumb that locked her is still on the padlock, and one that bounces isn't a tap to unlock. */
@@ -280,11 +278,10 @@ export class Controls {
   /** How big the glass is, and so where the stick rests and how big it is. */
   private measure(): void {
     this.glass = measureGlass();
-    const { glass } = this, put = this.layout.point('stick');
+    const { x, y } = this.layout.point('stick') as Point;
     this.size = this.layout.get('stick')?.size ?? STICK_SIZE;
     this.thumbs.radius = STICK_RADIUS * this.size;
-    // Where the player put it, it stays; on its own it keeps clear of the picker.
-    this.rest = put === undefined ? placeStick(glass.left + REST_LEFT, glass.high - glass.bottom - REST_BOTTOM, this.size, glass, this.pill()) : placeStick(put.x, put.y, this.size, glass);
+    this.rest = placeStick(x, y, this.size, this.glass);
     this.drawStick();
   }
 

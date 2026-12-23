@@ -20,11 +20,10 @@
  * column under it, and because clamping land vertices to zero moved the
  * interpolated zero-crossing a whole cell inland of the true waterline.
  *
- * The sheets SINK in the depth buffer (positive polygon offset) so
- * near-coplanar shore terrain wins the tie, and the FAR sheet sinks
- * further still: two transparent sheets sharing one offset fought for
- * the depth buffer across the whole crossfade band (Joshua: "I did see
- * some Z-Fighting as well").
+ * The FAR sheet never writes depth, and is drawn first: two transparent
+ * sheets that both did fought for the depth buffer across the whole
+ * crossfade band (Joshua: "I did see some Z-Fighting as well"). Neither
+ * is pushed back against the shore any more: see the constructor.
  *
  * ─────────────────────────────────────────────────────────────────────
  * WHAT THE QUALITY TIER ACTUALLY MOVES HERE
@@ -378,9 +377,10 @@ export class OceanView {
     const handHi = nearReach * FADE_HI_OF_REACH;
     this.nearReach = handHi;
 
-    // edgeLo/edgeHi are the waterline Joshua approved — widening them
-    // washed the beach out. edgeLo keeps the geometric cut hidden 35
-    // units under, which is what stopped it being a hard line.
+    // THE WATERLINE IS WHERE THE SAND GOES UNDER, to the width of an
+    // ant. It used to begin 35 units deep, seen from metres up; here
+    // that left four metres of beach with a sea nobody could see. The
+    // cut against the sand is hidden by the wash along it (`shore`).
     const skin = {
       swell: options.swell,
       ripple: options.textures.ripple,
@@ -388,8 +388,9 @@ export class OceanView {
       green: 0,
       surf: 1,
       sink: true,
-      edgeLo: 35,
-      edgeHi: 95,
+      edgeLo: 0.2,
+      edgeHi: 2.5,
+      shore: true,
       midAt: 700,
       deepAt: 2_600,
       texAmp: 0.4,
@@ -401,12 +402,12 @@ export class OceanView {
       advected: false,
     } as const;
 
-    const farLook = makeWaterLook({ ...skin, hole: { lo: handLo, hi: handHi } });
-    // THE FAR SHEET SINKS FURTHER, and never writes depth: it is the
-    // sheet UNDERNEATH, and a transparent surface that writes depth
-    // rejects the one in front of it.
-    farLook.material.polygonOffsetFactor = 6;
-    farLook.material.polygonOffsetUnits = 40;
+    // THE FAR SHEET'S CELLS ARE THIRTY METRES, so what it thinks of the
+    // depth near a beach is a guess. It draws right up to where the
+    // guess says two metres of LAND, and the land itself hides it there.
+    const farLook = makeWaterLook({ ...skin, edgeLo: -300, edgeHi: -200, hole: { lo: handLo, hi: handHi } });
+    // It never writes depth: it is the sheet UNDERNEATH, and a
+    // transparent surface that writes depth rejects the one in front.
     farLook.material.depthWrite = false;
     this.far = this.sheet(counts.far, farCellFor(counts.far, 0), farLook, 1);
 
@@ -418,6 +419,12 @@ export class OceanView {
       swellRim: { rimLo: handLo, rimHi: handHi, alphaLo: handLo, alphaHi: handHi },
       eyeCentred: true,
     });
+    // NEITHER SHEET IS PUSHED BACK in the depth buffer. A push is so many
+    // pixels' worth of depth, and at a glancing angle over a flat beach a
+    // pixel is metres: the first strip of sea was behind its own bed.
+    // What the push was for, water and sand in one plane, happens only
+    // at the waterline itself, under the wash.
+    for (const { material } of [farLook, nearLook]) material.polygonOffset = false;
     this.near = this.sheet(counts.near, NEAR_CELL, nearLook, 2);
   }
 

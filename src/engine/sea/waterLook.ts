@@ -345,7 +345,32 @@ export interface WaterLookOpts {
    * reports.
    */
   readonly ocean?: boolean;
+  /**
+   * A SHORE SEEN FROM THE SAND, by somebody four millimetres tall.
+   *
+   * The accepted look was tuned for a camera metres up: nothing drawn over
+   * the first 35 cm of depth, and no foam past ten metres. On a beach that
+   * drops 8 cm in a metre that is four metres of sea with no water in it,
+   * and the edge of it is where an ant stands. (Joshua, 2026-12-23: "it's
+   * hard to see the water where it meets the shoreline... make it more like
+   * Beyond Extinction's ocean".) With this on:
+   *
+   *  - the shallowest water is BE's bright turquoise, so it stands out from
+   *    the sand it lies on;
+   *  - a rim of wash runs along the waterline and thins out as it deepens,
+   *    and the shore keeps its foam as far off as `SHORE_FOAM_FAR`;
+   *  - water seen at a glancing angle is as solid as it is bright: what one
+   *    sees there is the sky in it and not the ground under it. The sheen
+   *    was there before, but faded with the alpha, so a thin film had none.
+   *
+   * Only the look: no wave, no vertex and no texture is different.
+   */
+  readonly shore?: boolean;
 }
+
+/** Where the shore's foam begins to go and where it is gone, world units from the eye. */
+export const SHORE_FOAM_NEAR = 3_500;
+export const SHORE_FOAM_FAR = 7_000;
 
 export interface WaterLook {
   readonly material: THREE.MeshStandardMaterial;
@@ -525,6 +550,7 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
     });
   };
   const isSea = opts.ocean !== false;
+  const shore = opts.shore === true;
   const swell = opts.swellRim;
 
   const material = new THREE.MeshStandardMaterial({
@@ -571,7 +597,7 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
     swell ? 'swell' : '-', opts.hole ? 'hole' : '-',
     `oct${octaves}`, advected ? 'adv' : 'still',
     opts.green, opts.surf, opts.edgeLo, opts.edgeHi,
-    opts.midAt, opts.deepAt, opts.texAmp, opts.sink,
+    opts.midAt, opts.deepAt, opts.texAmp, opts.sink, shore ? 'shore' : '-',
   ].join(':');
 
   // A ratio, not a colour: a Vector3 so nobody converts it.
@@ -645,6 +671,7 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
       + (isSea ? opts.swell.swellUniformChunk() : '') + '\n' + shader.fragmentShader
     )
       .replace('#include <common>', '#include <common>\n varying float vDepth;\n varying vec2 vLocal;\n varying vec2 vFlow;\n uniform vec2 uCentre;\n uniform vec2 uHoleLocal;\n uniform vec2 uOct[' + octaves + '];\n vec2 tiled(float T) { return (vLocal + mod(uCentre, vec2(T))) / T; }\n mat2 rrot(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }\n vec3 gRn = vec3(0.0);\n float gBody = 0.0;'
+        + (shore ? '\n float gCover = 0.0;\n float gFoam = 0.0;' : '')
         + (swell ? '\n varying vec2 vSwell;\n varying float vSheet;' : '')
         + (opts.hole ? '\n uniform vec2 uHole;' : ''))
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -654,6 +681,9 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
           // the terrain never does that — its bands feather.
           float depth = vDepth;
           float edge = smoothstep(${opts.edgeLo.toFixed(1)}, ${opts.edgeHi.toFixed(1)}, depth);
+${swell ? `          float handOver = 1.0 - smoothstep(${swell.alphaLo.toFixed(1)}, ${swell.alphaHi.toFixed(1)}, vSheet);\n` : ''}${opts.hole ? `          float aside = smoothstep(${opts.hole.lo.toFixed(1)}, ${opts.hole.hi.toFixed(1)}, distance(vLocal, uHoleLocal));\n` : ''}          // WHAT WON'T BE SEEN IS NOT WORKED OUT. The far sheet lies under all of the near one, and every ripple of it
+          // there used to be looked up and lit before it was thrown away.
+          if (edge${swell ? ' * handOver' : ''}${opts.hole ? ' * aside' : ''} < 0.005) discard;
           // Films barely ripple; a body of water carries the full skin.
           gBody = smoothstep(0.0, 25.0, depth);
 ${rippleChunk(octaves, advected)}
@@ -671,7 +701,9 @@ ${rippleChunk(octaves, advected)}
           shallowCol = mix(shallowCol, vec3(0.035, 0.36, 0.33), ${opts.green.toFixed(2)});
           midCol     = mix(midCol,     vec3(0.022, 0.25, 0.28), ${opts.green.toFixed(2)});
           deepCol    = mix(deepCol,    vec3(0.014, 0.15, 0.20), ${opts.green.toFixed(2)});
-          vec3 col = mix(shallowCol, midCol, toMid);
+${shore ? `          // The first metre of it is brighter still: the sand's own light comes back up through it.
+          shallowCol = mix(vec3(0.07, 0.66, 0.64), shallowCol, smoothstep(5.0, 190.0, depth));
+` : ''}          vec3 col = mix(shallowCol, midCol, toMid);
           col = mix(col, deepCol, toDeep);
           // FAR WATER IS SKY AND SCATTER, NOT BOTTOM. Beyond ~150 m of
           // view distance every depth slides toward the deep colour, so
@@ -701,6 +733,9 @@ ${rippleChunk(octaves, advected)}
           // being multiplied by ~0.
           float micro = 1.0 - smoothstep(uFoamNear, uFoamFar, length(vViewPosition));
           float foam = 0.0;
+          ${shore ? `// Along the shore it goes much farther out. What a pixel can't hold there is taken out by the three knees below.
+          float open = micro;
+          micro = max(micro, (1.0 - smoothstep(${SHORE_FOAM_NEAR.toFixed(1)}, ${SHORE_FOAM_FAR.toFixed(1)}, length(vViewPosition))) * smoothstep(240.0, 170.0, depth));` : ''}
           if (micro > 0.0) {
           // THE BREAK. The swell dies at the shore fade and this is where
           // its energy goes: foam fronts that MARCH SHOREWARD on the
@@ -782,7 +817,7 @@ ${rippleChunk(octaves, advected)}
             // texture had been hiding — measured 57% MORE fine structure
             // rather than less. So the far tier is a soft pale band.
             float pale = mix(1.0, 0.5, laceGone);
-            float breaker = surf * march * (lace * 2.2 + fizz * 1.1) * pale;
+            float breaker = surf * march * (lace * 2.2 + fizz * 1.1) * pale${shore ? ' * mix(0.6, 1.0, open)' : ''};
             // THE SWASH LINE, and where it sits is the whole point.
             // Peaked at 40 it lived inside the alpha feather, where the
             // sheet is barely 1% there — dense foam nobody could see. It
@@ -799,9 +834,13 @@ ${rippleChunk(octaves, advected)}
             // it as the water draws back. The ONE change to the accepted
             // daytime look, asked for in Joshua's 2026-09-07 brief; see
             // the header and WASH_FLOOR.
-            float wash = smoothstep(170.0 * ${opts.surf.toFixed(3)}, 95.0 * ${opts.surf.toFixed(3)}, depth)
+            ${shore ? `float swash = smoothstep(-0.6, 0.4, crest);
+            // The rim: broken foam right at the sand, reaching farther down the beach under a crest, and lace thinning out behind it.
+            float rim = smoothstep(mix(6.0, 14.0, swash), mix(2.0, 5.0, swash), depth) * mix(0.3, 1.0, max(fizz, lace));
+            float behind = smoothstep(mix(28.0, 60.0, swash), 8.0, depth) * (lace * 0.7 + fizz * 0.06);
+            float wash = max(rim, behind) * mix(${WASH_FLOOR.toFixed(2)}, 1.0, swash);` : `float wash = smoothstep(170.0 * ${opts.surf.toFixed(3)}, 95.0 * ${opts.surf.toFixed(3)}, depth)
               * (lace * 0.85 + fizz * 0.35) * pale
-              * mix(${WASH_FLOOR.toFixed(2)}, 1.0, smoothstep(-0.6, 0.4, crest));
+              * mix(${WASH_FLOOR.toFixed(2)}, 1.0, smoothstep(-0.6, 0.4, crest));`}
             foam = clamp(foam + breaker + wash, 0.0, 1.0);
           }` : ''}
           // Open-water caps. The wave map's slope energy runs in thin
@@ -815,7 +854,7 @@ ${rippleChunk(octaves, advected)}
           // genuinely none of it in the pixel. The shoreline is the
           // opposite — there is always surf on it.
           float caps = smoothstep(0.75, 1.10, length(cn.xy))
-            * smoothstep(0.55, 0.80, surfN) * (1.0 - fineGone);
+            * smoothstep(0.55, 0.80, surfN) * (1.0 - fineGone)${shore ? ' * open' : ''};
           foam = clamp(foam + caps * 0.4, 0.0, 1.0);
           // AND THE WHOLE OF IT RIDES THE GATE. Every ingredient at once
           // — lace, fizz, speckle, breaker, swash, caps and the
@@ -834,6 +873,7 @@ ${rippleChunk(octaves, advected)}
           // take it down like everything else. Do not add a light term
           // here — the one that was missing is on the OPACITY below.
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.95, 0.97), foam);
+          ${shore ? 'gFoam = foam;' : ''}
 
           // HOW LIT THIS WATER IS, from the scene's own lights: the sky
           // light and the sun together, as luminance. three folds each
@@ -874,12 +914,13 @@ ${rippleChunk(octaves, advected)}
           // edge stays precisely where it was.
           float closeUp = 1.0 - smoothstep(60.0, 250.0, length(vViewPosition));
           diffuseColor.a = min(0.95, diffuseColor.a * mix(1.0, 1.9, closeUp));
-          diffuseColor.a *= edge;${swell ? `
+          diffuseColor.a *= edge;
+          ${shore ? 'gCover = edge;' : ''}${swell ? `
           // The near sheet hands over to the far one across its rim — the
           // far sheet's hole is the mirror of this fade.
-          diffuseColor.a *= 1.0 - smoothstep(${swell.alphaLo.toFixed(1)}, ${swell.alphaHi.toFixed(1)}, vSheet);` : ''}${opts.hole ? `
+          diffuseColor.a *= handOver;${shore ? '\n          gCover *= handOver;' : ''}` : ''}${opts.hole ? `
           // And the far sheet stands aside where the near one rides.
-          diffuseColor.a *= smoothstep(${opts.hole.lo.toFixed(1)}, ${opts.hole.hi.toFixed(1)}, distance(vLocal, uHoleLocal));` : ''}
+          diffuseColor.a *= aside;${shore ? '\n          gCover *= aside;' : ''}` : ''}
 
           if (diffuseColor.a < 0.01) discard;
         }`)
@@ -908,7 +949,13 @@ ${rippleChunk(octaves, advected)}
           #else
           vec3 skyLit = uSky;
           #endif
-          totalEmissiveRadiance += skyLit * min(fres, 0.85) * 0.5;
+          totalEmissiveRadiance += skyLit * min(fres, 0.85) * 0.5;${shore ? `
+          // And as solid as it is bright: at a glancing angle one sees the sky in it, not the sand under it.
+          diffuseColor.a = mix(diffuseColor.a, gCover, min(fres * 1.4, 0.95));
+          #if NUM_HEMI_LIGHTS > 0 && NUM_DIR_LIGHTS > 0
+          // Foam is a heap of bubbles, lit from every side and through: flat on the water, a low sun left it grey.
+          totalEmissiveRadiance += gFoam * (hemisphereLights[0].skyColor * 0.34 + directionalLights[0].color * 0.20);
+          #endif` : ''}
         }`);
   };
 

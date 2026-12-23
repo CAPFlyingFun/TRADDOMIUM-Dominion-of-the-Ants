@@ -6,7 +6,7 @@ import type { AntKindId } from '../../src/game/ants/kinds';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
 import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
-import { READY } from '../../src/game/controls/design';
+import { designText, parseDesign, READY } from '../../src/game/controls/design';
 import { LayoutBox } from '../../src/game/controls/layout';
 import { snapped, stepped, valueText } from '../../src/game/controls/Panel';
 import { MineBox, MY_DEFAULTS, MY_DIALS } from '../../src/game/mine';
@@ -948,7 +948,7 @@ describe('Edit controls', () => {
   it('moves and resizes, keeps it for next time, and puts everything back at once', () => {
     const { c, layout } = start();
     drag('hop', -100, -50);
-    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 150, y: 100, size: 1 });
+    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 139, y: expect.closeTo(83.83, 5), size: 1 });
     slide(150);
     expect(button('jump').style.transform).toContain('scale(1.5)');
     const again = new LayoutBox();
@@ -957,13 +957,13 @@ describe('Edit controls', () => {
     // The stick rests where it was put, as big as it was made.
     spread();
     drag('stick', 100, -60);
-    expect(layout.point('stick')).toEqual({ x: 194, y: 278 });
-    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe('translate(194px, 278px) scale(0.75)');
+    expect(layout.point('stick')).toEqual({ x: 179, y: 291 });
+    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe('translate(179px, 291px) scale(0.75)');
     part('arrange-reset').click();
     expect(layout.get('hop')).toEqual(READY[0].ground.hop);
-    expect(layout.get('stick')).toBeUndefined();
+    expect(layout.get('stick')).toEqual(READY[0].both.stick);
     expect(localStorage.getItem('dominion.hud')).toBeNull();
-    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe('translate(94px, 338px) scale(0.75)');
+    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe('translate(79px, 351px) scale(0.75)');
     part('arrange-done').click();
     c.read();
   });
@@ -973,15 +973,15 @@ describe('Edit controls', () => {
     drag('hop', -120, 0);
     tab('air');
     expect(layout.get('hop')).toEqual(READY[0].air.down);
-    drag('hop', 0, -200);
+    drag('hop', -100, -200);
     shape('hexagon');
     slide(130);
     part('arrange-done').click();
     c.read();
     const now = (): (string | undefined)[] => [button('jump').style.left, button('jump').style.top, button('jump').style.transform, button('jump').dataset.shape];
     const ground = now();
-    expect(ground[0]).toContain('- 170.00px');
-    expect(ground[3]).toBe('circle');
+    expect(ground[0]).toContain('- 159.00px');
+    expect(ground[3]).toBe('hexagon-flat');
     const up = newBody('flyer', world(0, 0), 0);
     up.mode = 'air';
     h.update(hudFrame('flyer', { body: up }));
@@ -998,6 +998,8 @@ describe('Edit controls', () => {
 
   it('clicks hexagons together as a honeycomb, and keeps the pattern when all of them grow', () => {
     const { layout } = start();
+    spread();
+    layout.use(READY.find((d) => d.name === 'Circles')!);
     spread();
     tab('air');
     expect(title()).toBe('All buttons, or tap one');
@@ -1057,6 +1059,8 @@ describe('Edit controls', () => {
   it('keeps what has one place for both layouts clear of the buttons of both', () => {
     const { layout } = start();
     spread();
+    layout.use(READY.find((d) => d.name === 'Circles')!);
+    spread();
     // On the ground nothing is seen beside Hop, but in the air Land is there.
     touch(outline('view'), 'pointerdown', 1, 400, 200);
     expect([...ui.querySelectorAll('.arrange-ghost')].map((g) => g.textContent).sort()).toEqual(['', '', 'Land']);
@@ -1113,7 +1117,7 @@ describe('Edit controls', () => {
     expect(c.get('hop', 'air')).toEqual(c.get('hop', 'ground'));
     expect(c.get('fly')).toEqual(READY[0].ground.fly);
     expect(c.get('menu')).toMatchObject({ from: 'middle top', x: 0, size: 2 });
-    expect(c.get('stick')).toBeUndefined();
+    expect(c.get('stick')).toEqual(READY[0].both.stick);
     c.keep();
     expect(localStorage.getItem('dominion.layout')).toBeNull();
     for (const bad of ['{oops', '"no"', '{"dominionHud":1,"ground":[],"both":{"menu":{"from":"left bottom top","x":1,"y":1}}}']) {
@@ -1147,7 +1151,7 @@ describe('Edit controls', () => {
       expect(said()).toBe('Saved as Left thumb <b>');
       expect(shelf('mine').querySelector('span')?.textContent).toBe('Left thumb <b>');
       press('Load Honeycomb');
-      expect(layout.get('hop')).toEqual(READY[2].ground.hop);
+      expect(layout.get('hop')).toEqual(READY.find((d) => d.name === 'Honeycomb')!.ground.hop);
       expect(button('jump').dataset.shape).toBe('hexagon');
       shelf('undo').click();
       expect(layout.now().ground).toEqual(mine.ground);
@@ -1175,14 +1179,14 @@ describe('Edit controls', () => {
       spread();
       drag('hop', -120, 0);
       drag('stick', 100, -60);
-      const mine = layout.now('Mine');
+      const mine = parseDesign(designText(layout.now('Mine')));
       part('arrange-designs').click();
       type('Mine');
       shelf('copy').click();
       await later();
       expect(said()).toMatch(/^Copied/);
       const text = board;
-      expect(JSON.parse(text)).toMatchObject({ dominionHud: 1, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 170, y: 50, size: 1, shape: 'circle' } } });
+      expect(JSON.parse(text)).toMatchObject({ dominionHud: 1, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 159, y: 33.83, size: 1, shape: 'hexagon-flat' } } });
       press('Load Honeycomb');
       shelf('clip').click();
       await later();

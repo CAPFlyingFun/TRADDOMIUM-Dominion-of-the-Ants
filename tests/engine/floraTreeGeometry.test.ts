@@ -101,14 +101,15 @@ describe('the bake', () => {
     expect(DETAILS[1].order).toBe(0);
   });
 
-  it('is v0\'s tree, triangle for triangle: 1,736 near and 344 far, as measured', () => {
+  it('is v0\'s tree, triangle for triangle, with its ends closed: 2,096 near and 344 far', () => {
     // 12 trunk rings x 12 sides x 2 = 288, 9 boughs x 3 segments x 24 =
-    // 648, 10 tufts x 80 = 800; far: 12 x 6 x 2 = 144 and 10 x 20 = 200.
+    // 648, 10 ends x 12 x 3 = 360, 10 tufts x 80 = 800; far: 12 x 6 x 2
+    // = 144 and 10 x 20 = 200.
     const near = bakeTree(SPEC, 0);
     const far = bakeTree(SPEC, 1);
-    expect(triangles(near.wood)).toBe(936);
+    expect(triangles(near.wood)).toBe(1_296);
     expect(triangles(near.leaves!)).toBe(800);
-    expect(whole(near)).toBe(1_736);
+    expect(whole(near)).toBe(2_096);
     expect(triangles(far.wood)).toBe(144);
     expect(triangles(far.leaves!)).toBe(200);
     expect(whole(far)).toBe(344);
@@ -236,7 +237,7 @@ describe('the shapes', () => {
       // rings at twelve sides, and the far wood the same at six.
       const near = bakeTree({ ...SPEC, seed, shape: 'palm' }, 0);
       const far = bakeTree({ ...SPEC, seed, shape: 'palm' }, 1);
-      expect(triangles(near.wood)).toBe(12 * 12 * 2);
+      expect(triangles(near.wood)).toBe(12 * 12 * 2 + 12 * 3);
       expect(triangles(far.wood)).toBe(12 * 6 * 2);
       expect(triangles(near.leaves!)).toBe(80);
       expect(triangles(far.leaves!)).toBe(20);
@@ -387,6 +388,36 @@ describe('which way the wood faces', () => {
       expect(outward, shape).toBeGreaterThan(100);
       // Bare trunk: every single one of them, not a majority.
       expect(inward, shape).toBe(0);
+    }
+  });
+
+  it('and close up it is open only at its foot: nobody at the top looks down inside', () => {
+    // An edge that only one triangle has is a rim. The feet have theirs,
+    // under the ground and inside the trunk; the ends have none.
+    for (const shape of TREE_SHAPES) {
+      const geo = bakeTree({ ...SPEC, shape }, 0).wood.toNonIndexed();
+      const pos = geo.getAttribute('position');
+      const at = (i: number): THREE.Vector3 => new THREE.Vector3().fromBufferAttribute(pos, i);
+      const edges = new Map<string, { n: number; middle: THREE.Vector3 }>();
+      for (let t = 0; t < pos.count; t += 3) {
+        for (let k = 0; k < 3; k++) {
+          const a = at(t + k), b = at(t + ((k + 1) % 3));
+          const id = [a, b].map((q) => q.toArray().map((x) => x.toFixed(3)).join()).sort().join('|');
+          const seen = edges.get(id);
+          if (seen) seen.n++;
+          else edges.set(id, { n: 1, middle: a.clone().lerp(b, 0.5) });
+        }
+      }
+      const { limbs } = growTree({ ...SPEC, shape });
+      const ends = limbs.filter((l) => !limbs.some((o) => o.a === l.b)), feet = limbs.filter((l) => !limbs.some((o) => o.b === l.a));
+      expect(ends.length).toBe(feet.length);
+      const rims = [...edges.values()].filter((e) => e.n === 1);
+      expect(rims.length, shape).toBe(feet.length * DETAILS[0].sides);
+      for (const { middle } of rims) {
+        const foot = Math.min(...feet.map((l) => l.a.distanceTo(middle) / l.ra)), end = Math.min(...ends.map((l) => l.b.distanceTo(middle) / l.rb));
+        expect(foot, shape).toBeLessThan(end);
+      }
+      geo.dispose();
     }
   });
 

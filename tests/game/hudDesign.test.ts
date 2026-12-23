@@ -26,7 +26,7 @@ describe('the designs that come with the game', () => {
     }
   });
   it('have every button in them, and names of their own', () => {
-    for (const d of READY) expect(complete(d)).toEqual(d);
+    for (const d of READY) expect(complete(d)).toEqual({ ...d, both: { ...DEFAULT.both, ...d.both } });
     expect(new Set(READY.map((d) => d.name)).size).toBe(READY.length);
   });
 });
@@ -96,7 +96,7 @@ describe('hexagons', () => {
     expect(nested(make(550, 200), [middle], room)).toBeNull();
   });
   it('keep their gap when all of them grow, and the corner they stand in', () => {
-    const comb = spots(READY[1].air, PLUS), right = PLUS.wide - PLUS.right, bottom = PLUS.high - PLUS.bottom;
+    const comb = spots(READY.find((d) => d.name === 'Small comb')!.air, PLUS), right = PLUS.wide - PLUS.right, bottom = PLUS.high - PLUS.bottom;
     for (const by of [0.5, 0.8, 1.4]) {
       const all = grown(comb, by, 1, 1);
       expect(right - Math.max(...all.map((s) => s.x + s.w / 2))).toBeCloseTo(11, 5);
@@ -109,4 +109,10 @@ describe('hexagons', () => {
   });
 });
 
-it('starts everyone with the first one', () => expect(DEFAULT.name).toBe('Circles'));
+it('starts everyone with Joshua’s own: three in a column in the air, two on the ground, each where the next will be', () => {
+  expect(DEFAULT).toBe(READY[0]);
+  const { ground: { fly, hop }, air: { up, down, land }, both: { stick } } = DEFAULT;
+  expect([hop, fly]).toEqual([land, down]);
+  expect([up.x, down.x, land.x]).toEqual([39, 39, 39]);
+  expect(stick).toEqual({ from: 'left bottom', x: 75, y: 79, size: 0.75 });
+});

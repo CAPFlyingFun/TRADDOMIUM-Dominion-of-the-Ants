@@ -719,10 +719,12 @@ describe('the sea under the island’s sky', () => {
   });
 
   describe('the waterline is still a feather', () => {
-    it('discards ONCE, at the invisible threshold, after the edge fade — never as a hard cut', () => {
+    it('discards only what is invisible, after the edge fade — never as a hard cut', () => {
       // A hard discard at a threshold cut the waterline like scissors;
       // the sea fades out through `edge` and the discard only drops what
-      // is already invisible. Every wearer, both sheets.
+      // is already invisible. Every wearer, both sheets. The one before
+      // the work is done may only drop what the last one would: alpha
+      // never exceeds the product of the fades.
       const wearers = [
         compile(),
         compile({ ocean: false }),
@@ -731,10 +733,11 @@ describe('the sea under the island’s sky', () => {
       ];
       for (const { shader } of wearers) {
         const glsl = shader.fragmentShader;
-        expect(glsl.match(/\bdiscard;/g)).toHaveLength(1);
+        expect(glsl.match(/\bdiscard;/g)).toHaveLength(2);
+        expect(Number(/if \(edge(?: \* handOver)?(?: \* aside)? < ([\d.]+)\) discard;/.exec(glsl)?.[1])).toBeLessThan(0.01);
         expect(glsl).toContain('if (diffuseColor.a < 0.01) discard;');
         expect(glsl.indexOf('diffuseColor.a *= edge;')).toBeGreaterThan(0);
-        expect(glsl.indexOf('diffuseColor.a *= edge;')).toBeLessThan(glsl.indexOf('discard;'));
+        expect(glsl.indexOf('diffuseColor.a *= edge;')).toBeLessThan(glsl.lastIndexOf('discard;'));
       }
     });
   });
