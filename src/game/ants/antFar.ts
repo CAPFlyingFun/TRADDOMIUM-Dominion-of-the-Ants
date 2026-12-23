@@ -11,6 +11,8 @@ import * as THREE from 'three';
 
 /** Cubes along her body. More keeps thinner legs and costs more triangles. */
 export const FAR_GRAIN = 36;
+/** The same for one only a few dozen dots long. */
+export const PLAIN_GRAIN = 18;
 
 /** Side of the shrunken picture colours are read from. */
 const PICTURE = 256;
@@ -34,9 +36,9 @@ function readPicture(picture: THREE.Texture | null): Uint8ClampedArray | null {
 const wrap = (v: number): number => v - Math.floor(v);
 
 /** `posed` must stand at the origin, unscaled, in the pose to keep. */
-export function meltAnt(posed: THREE.Object3D, length: number): FarAnt {
+export function meltAnt(posed: THREE.Object3D, length: number, grain = FAR_GRAIN): FarAnt {
   posed.updateMatrixWorld(true);
-  const cube = length / FAR_GRAIN;
+  const cube = length / grain;
   const slots = new Map<number, number>();
   const at: number[] = [], count: number[] = [], tint: number[] = [];
   const faces: number[] = [];

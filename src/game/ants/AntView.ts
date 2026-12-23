@@ -9,19 +9,23 @@
  * TWO FORMS. Close up, the real model with bones of her own. Once she is small
  * on screen, a light shape that every distant ant of her kind shares, with no
  * leg work and no shadow. The view notices by itself how big she was drawn last
- * frame; a caller that knows her distance can pass it instead.
+ * frame; a caller that knows her distance can pass it instead. Anybody else's ant
+ * has two more, one between those and one past them, and fades (`crowd.ts`).
  */
 import * as THREE from 'three';
 import { newMotion, poseAntennae, poseGaster, poseHead, poseJaws } from '../../engine/fauna/motion';
 import { poseWings } from '../../engine/fauna/wings';
 import { toLocal } from '../../engine/world/origin';
-import type { WorldSettings } from '../settings';
-import { meltAnt, type FarAnt } from './antFar';
+import { OTHERS, type WorldSettings } from '../settings';
+import { lighten, lighterOf } from '../../engine/fauna/lighter';
+import { fadingSkin } from './antFade';
+import { FAR_GRAIN, meltAnt, PLAIN_GRAIN, type FarAnt } from './antFar';
 import { stepLegs, type Stride } from './antLegs';
-import { antModel, copyAnt, isSkinned, type AntModel, type AntRig } from './antModel';
+import { antModel, copyAnt, isSkinned, lightLikeGround, type AntModel, type AntRig } from './antModel';
 import type { AntPose } from './body';
 import { Grip } from './grip';
-import { bodyLength, type AntKindId } from './kinds';
+import { levelOf, type Level } from './crowd';
+import { ANT_KIND_IDS, bodyLength, type AntKindId } from './kinds';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import { WingBlur } from './wingBlur';
 
@@ -66,9 +70,9 @@ const farAnts = new Map<string, FarAnt>();
 let born = 0;
 
 /** The light shape of a kind, made the first time it is asked for: up to a third of a second's work. */
-function lightAnt(kind: AntKindId, model: AntModel, flying: boolean): FarAnt {
+function lightAnt(kind: AntKindId, model: AntModel, flying: boolean, plain = false): FarAnt {
   const winged = flying && model.wings.length > 0;
-  const key = `${kind}${winged ? ' flying' : ''}`;
+  const key = `${kind}${winged ? ' flying' : ''}${plain ? ' plain' : ''}`;
   let far = farAnts.get(key);
   if (far === undefined) {
     const stand = copyAnt(model);
@@ -76,7 +80,9 @@ function lightAnt(kind: AntKindId, model: AntModel, flying: boolean): FarAnt {
     const still = { ...newMotion(), air: winged ? 1 : 0 };
     // Mid-beat the wings are level.
     if (stand.wings.length > 0) poseWings(stand.wings, still, 0, 0);
-    far = meltAnt(stand.root, model.length);
+    far = meltAnt(stand.root, model.length, plain ? PLAIN_GRAIN : FAR_GRAIN);
+    // Lit as the whole one is, or she turns from red to black on the way.
+    lightLikeGround(far.material);
     freeBones(stand);
     farAnts.set(key, far);
   }
@@ -90,6 +96,17 @@ export async function prepareAnt(kind: AntKindId): Promise<void> {
   lightAnt(kind, model, true);
 }
 
+/** The same for everybody else's: every kind, in every form they are drawn in. */
+export async function prepareOthers(): Promise<void> {
+  for (const kind of ANT_KIND_IDS) {
+    await prepareAnt(kind);
+    const model = await antModel(kind);
+    lightAnt(kind, model, false, true);
+    lightAnt(kind, model, true, true);
+    await lighten(model.root, OTHERS.share);
+  }
+}
+
 export class AntView {
   readonly group = new THREE.Group();
   private model: AntModel | null = null;
@@ -98,7 +115,10 @@ export class AntView {
   private far: THREE.Mesh | null = null;
   private blur: WingBlur | null = null;
   private gone = false;
-  private cheap = false;
+  private level: Level = 0;
+  private fades = false;
+  /** The whole shape and skin of each of her meshes. */
+  private readonly whole: { mesh: THREE.Mesh; geometry: THREE.BufferGeometry; skin: THREE.Material | THREE.Material[] }[] = [];
   /** Her size when last drawn, as a share of the picture's height, and frames since. */
   private drawn = 1;
   private unseen = 0;
@@ -116,7 +136,10 @@ export class AntView {
   /** Where she was last frame, true position, to know how fast the ground is coming. */
   private readonly was = { wx: 0, height: 0, wz: 0, known: false };
 
-  constructor(readonly kind: AntKindId) {
+  /** `other`: somebody else's, one of a crowd. */
+  constructor(readonly kind: AntKindId, private readonly other = false) {
+    // Plain until she has been seen, or a crowd arriving would all be drawn whole once.
+    if (other) this.drawn = 0;
     void antModel(kind).then((model) => this.dress(model));
   }
 
@@ -129,6 +152,7 @@ export class AntView {
     for (const mesh of this.rig.meshes) {
       mesh.castShadow = true;
       mesh.onBeforeRender = this.notice;
+      this.whole.push({ mesh, geometry: mesh.geometry, skin: mesh.material });
     }
     if (model.wings.length > 0) {
       this.blur = new WingBlur(model);
@@ -145,12 +169,19 @@ export class AntView {
     this.unseen = 0;
   };
 
+  /** Whether she is far enough from the player to be fading (`crowd.ts`). */
+  set fading(on: boolean) {
+    if (on === this.fades || this.model === null) return;
+    this.fades = on;
+    this.wear();
+  }
+
   /**
    * Once a frame. `travelled` is how far she has walked in all, cm. `distance`
    * is how far she is from the eye, cm, for callers that know it. With `ground`
    * her feet take hold of what is really under them.
    */
-  update(pose: AntPose, travelled: number, settings: WorldSettings, dt: number, distance?: number, ground: SurfaceWorld | null = null): void {
+  update(pose: AntPose, travelled: number, settings: WorldSettings, dt: number, distance?: number, ground: SurfaceWorld | null = null, detail = 1): void {
     const length = bodyLength(this.kind, settings);
     const here = toLocal(pose.at);
     this.group.position.set(here.lx, pose.height, here.lz);
@@ -174,9 +205,13 @@ export class AntView {
       this.drawn = (length * 0.866) / Math.max(1e-3, distance);
       this.unseen = 0;
     }
-    if (this.cheap ? this.drawn > REAL_ABOVE : this.drawn < CHEAP_BELOW) this.setCheap(!this.cheap);
-    if (this.cheap) {
-      this.far!.geometry = lightAnt(this.kind, this.model, pose.mode === 'air').geometry;
+    const level = this.other ? levelOf(this.level, this.drawn, detail) : this.drawn < CHEAP_BELOW ? 2 : this.drawn > REAL_ABOVE ? 0 : this.level;
+    if (level !== this.level) {
+      this.level = level;
+      this.wear();
+    }
+    if (this.isCheap) {
+      this.far!.geometry = lightAnt(this.kind, this.model, pose.mode === 'air', this.level === 3).geometry;
       this.grip?.forget();
       return;
     }
@@ -238,7 +273,7 @@ export class AntView {
     poseGaster(rig.gaster, m, unit, this.phase);
     if (rig.wings.length > 0) {
       poseWings(rig.wings, m, this.phase, WINGBEAT);
-      this.blur?.set(m.air);
+      this.blur?.set(this.fades ? 0 : m.air);
     }
   }
 
@@ -253,25 +288,46 @@ export class AntView {
     return distance < REACHES * length || distance < closing * SEEN_COMING ? 1 : 0;
   }
 
-  private setCheap(cheap: boolean): void {
-    this.cheap = cheap;
+  /** Both her forms at once, in the skins she fades in: for having the chip build those before anybody fades. */
+  tryOn(): void {
+    if (this.rig === null) return;
+    this.level = 2;
+    this.fades = true;
+    this.wear();
+    this.rig.root.visible = true;
+  }
+
+  /** Put on the shape and the skin she should have now. */
+  private wear(): void {
+    const cheap = this.isCheap, { kind, fades } = this;
     if (cheap && this.far === null) {
-      const { geometry, material } = lightAnt(this.kind, this.model!, false);
+      const { geometry, material } = lightAnt(kind, this.model!, false);
       this.far = new THREE.Mesh(geometry, material);
       this.far.onBeforeRender = this.notice;
       this.group.add(this.far);
     }
-    if (this.far !== null) this.far.visible = cheap;
+    if (this.far !== null) {
+      this.far.visible = cheap;
+      const { material } = lightAnt(kind, this.model!, false);
+      this.far.material = fades ? fadingSkin(material, kind, lightLikeGround) : material;
+    }
     this.rig!.root.visible = !cheap;
+    const skinned = (skin: THREE.Material): THREE.Material => (fades ? fadingSkin(skin, kind, lightLikeGround) : skin);
+    for (const { mesh, geometry, skin } of this.whole) {
+      mesh.geometry = this.level === 1 ? lighterOf(geometry) ?? geometry : geometry;
+      mesh.material = Array.isArray(skin) ? skin.map(skinned) : skinned(skin);
+      mesh.castShadow = !fades;
+    }
+    if (fades) this.blur?.set(0);
   }
 
   get ready(): boolean {
     return this.model !== null;
   }
 
-  /** Which form she has just now. */
+  /** Whether she is one of the still shapes just now. */
   get isCheap(): boolean {
-    return this.cheap;
+    return this.level >= 2;
   }
 
   /** Her own bones go; the shape, the skin and the pictures belong to every ant of her kind. */

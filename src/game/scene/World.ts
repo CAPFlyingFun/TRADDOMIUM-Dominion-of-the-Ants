@@ -14,9 +14,11 @@ import { familyReach, OBJECT_FAMILIES } from '../../engine/world/objects/familie
 import { local, world as worldPoint } from '../../engine/world/coords';
 import { PLANT_FAMILIES, plantSourcesOf } from '../../engine/world/objects/plants';
 import { toWorld } from '../../engine/world/origin';
-import { AntView, prepareAnt } from '../ants/AntView';
+import { fadeBetween, fadeFrom } from '../ants/antFade';
+import { AntView, prepareAnt, prepareOthers } from '../ants/AntView';
+import { CrowdDetail, fadeReach } from '../ants/crowd';
 import { newBody, poseOf, type AntBody } from '../ants/body';
-import { ANT_KINDS, bodyLength, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
+import { ANT_KIND_IDS, ANT_KINDS, bodyLength, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
 import { allowedSpeed, levelAt, levelOf, MARCH, RUSH } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
 import { AntCamera } from '../controls/AntCamera';
@@ -75,6 +77,10 @@ export class World {
   readonly body: AntBody;
   private readonly me: AntView;
   private readonly others = new Map<string, Other>();
+  /** One of each kind, only to have their skins built with. */
+  private readonly samples: AntView[] = [];
+  /** How much detail other people's ants get on this phone just now. */
+  private readonly crowd = new CrowdDetail();
   private readonly controls: Controls;
   private readonly camera: AntCamera;
   private readonly hud: Hud;
@@ -119,7 +125,7 @@ export class World {
         quality: options.quality, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look, sea: seaTier(mine.now.textures, tierFor(options.quality)),
       });
       options.onProgress(0.97, 'Waking your ant');
-      await prepareAnt(options.identity.kind);
+      await (options.link.status.state === 'solo' ? prepareAnt(options.identity.kind) : prepareOthers());
       await Promise.race([dressed, new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
       pictures.settle();
       return new World(options, island, look, mine, pictures);
@@ -161,6 +167,7 @@ export class World {
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn));
     this.me = new AntView(identity.kind);
     this.scene.add(this.me.group);
+    if (link.status.state !== 'solo') for (const kind of ANT_KIND_IDS) this.samples.push(new AntView(kind, true));
 
     this.controls = new Controls(options.host, this.mine, this.layout);
     this.camera = new AntCamera(this.passes.near);
@@ -313,7 +320,13 @@ export class World {
   /** Have the chip build the materials that can thin while she is still looking round, or the first leaf in the way would stop the picture for a moment. */
   private buildThinned(): void {
     this.detail.wearThinned(true);
+    // And the skins other ants fade in.
+    for (const view of this.samples) {
+      view.tryOn();
+      this.scene.add(view.group);
+    }
     this.options.gl.compile(this.scene, this.passes.near);
+    for (const view of this.samples.splice(0)) view.dispose();
     this.detail.wearThinned(this.detail.see.on);
   }
 
@@ -352,20 +365,32 @@ export class World {
   }
 
   private drawOthers(list: readonly RemoteAnt[], dt: number): void {
-    const settings = this.options.link.settings.now;
+    const settings = this.options.link.settings.now, { body } = this;
+    const mine = bodyLength(body.kind, settings);
     const seen = new Set<string>();
+    let drawn = 0;
+    fadeFrom(this.me.group.position);
     for (const ant of list) {
       seen.add(ant.id);
       let other = this.others.get(ant.id);
       if (other === undefined || other.view.kind !== ant.kind) {
         other?.view.dispose();
-        other = { view: new AntView(ant.kind), travelled: 0 };
+        other = { view: new AntView(ant.kind, true), travelled: 0 };
         this.others.set(ant.id, other);
         this.scene.add(other.view.group);
       }
       other.travelled += ant.pose.speed * dt;
-      other.view.update(ant.pose, other.travelled, settings, dt, undefined, this.surface);
+      const { from, gone } = fadeReach(bodyLength(ant.kind, settings), mine);
+      const apart = Math.hypot(ant.pose.at.wx - body.at.wx, ant.pose.height - body.height, ant.pose.at.wz - body.at.wz);
+      const { view } = other;
+      view.group.visible = apart < gone;
+      if (!view.group.visible) continue;
+      drawn += 1;
+      fadeBetween(ant.kind, from, gone);
+      view.fading = apart > from;
+      view.update(ant.pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
     }
+    this.crowd.update(this.frames.now, drawn, dt);
     for (const [id, other] of this.others) {
       if (seen.has(id)) continue;
       other.view.dispose();

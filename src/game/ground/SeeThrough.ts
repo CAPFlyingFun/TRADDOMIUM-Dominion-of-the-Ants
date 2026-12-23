@@ -20,6 +20,7 @@ import type { WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import type { AntBody } from '../ants/body';
 import { SEE_THROUGH } from '../settings';
+import { DOTS_GLSL } from './dots';
 import { newHit, type SurfaceWorld } from './surface';
 
 const hit = newHit();
@@ -118,6 +119,7 @@ export const SEE_THROUGH_HEAD = /* glsl */ `
 uniform vec4 uSeeHer;
 uniform vec4 uSeeFloor;
 uniform vec2 uSeeSize;
+${DOTS_GLSL}
 /** Whether the dot at \`p\`, as the eye sees it, is one of those left out. */
 bool leftOut(vec3 p) {
   float far = length(uSeeHer.xyz), stop = far - ${num(SEE_THROUGH.before)} * uSeeSize.x;
@@ -127,11 +129,7 @@ bool leftOut(vec3 p) {
   float wide = mix(${num(SEE_THROUGH.atCamera)} * uSeeSize.x, uSeeSize.y, clamp(s / far, 0.0, 1.0));
   float gone = uSeeHer.w * ${num(1 - SEE_THROUGH.keep)} * (1.0 - smoothstep(wide * ${num(1 - SEE_THROUGH.soft)}, wide, length(p - way * s)))
     * (1.0 - smoothstep(stop - ${num(SEE_THROUGH.before)} * uSeeSize.x, stop, s));
-  // Sixty-four steps in a square of eight by eight dots, always the same. With sixteen there were rings in the soft edge.
-  ivec2 at = ivec2(gl_FragCoord.xy) & 7;
-  int x = at.x ^ at.y, y = at.y;
-  int place = ((x & 1) << 5) | ((y & 1) << 4) | ((x & 2) << 2) | ((y & 2) << 1) | ((x & 4) >> 1) | ((y & 4) >> 2);
-  return (float(place) + 0.5) / 64.0 < gone;
+  return dotPlace() < gone;
 }
 #endif`;
 

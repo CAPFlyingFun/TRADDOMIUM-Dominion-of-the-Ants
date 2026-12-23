@@ -158,6 +158,14 @@ export const DEPTH_LENGTHS = Object.freeze({ whole: 3, none: 4.5 });
  */
 export const SEE_THROUGH = Object.freeze({ keep: 0.25, atCamera: 1, atHer: 3.4, share: 0.5, before: 0.12, floor: 0.12, soft: 0.45, speed: 12, linger: 0.25 });
 
+/**
+ * OTHER ANTS (`ants/crowd.ts`), in body lengths of the bigger of the two insects. Joshua's numbers: they fade from `fadeFrom`
+ * and are gone at `goneAt`, 27 and 60 cm between two workers. By how big one is on screen she is drawn whole to `whole` of
+ * her lengths away, with `share` of her triangles to `lighter`, as a still shape to `simple` and as the plainest one past it.
+ * Under `slow` frames a second, looked at every so many seconds, those come nearer, down to `least` of the way; over `quick` they go back out.
+ */
+export const OTHERS = Object.freeze({ fadeFrom: 60, goneAt: 134, whole: 8, lighter: 16, simple: 30, share: 0.25, slow: 28, quick: 34, every: 0.5, least: 0.4 });
+
 /** In a stress test an insect this far from the eye, cm, is drawn with about this share of its triangles. It moves the same. */
 export const LIGHT_INSECTS = Object.freeze({ from: 10, share: 0.25 });
 
