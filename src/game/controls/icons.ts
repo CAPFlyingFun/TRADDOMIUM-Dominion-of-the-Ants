@@ -2,8 +2,24 @@
  * THE PICTURES ON THE BUTTONS, drawn for this game. One line of SVG each, 24 by 24,
  * in the colour of whatever they stand in.
  */
+import { BUTTON } from './design';
+
 const svg = (inside: string, box = '0 0 24 24'): string => `<svg viewBox="${box}" aria-hidden="true">${inside}</svg>`;
 const line = (d: string, width = 2): string => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+/** A hexagon with its corners taken off, filling a box this big. Wider than high, it has a flat side up. */
+export function hexagon(w: number, h: number): string {
+  const e = 1, r = w - e, b = h - e;
+  const corners = w > h ? [[w / 4, e], [(w * 3) / 4, e], [r, h / 2], [(w * 3) / 4, b], [w / 4, b], [e, h / 2]] : [[w / 2, e], [r, h / 4], [r, (h * 3) / 4], [w / 2, b], [e, (h * 3) / 4], [e, h / 4]];
+  const toward = (i: number, j: number): string => [0, 1].map((k) => (corners[i % 6][k] * 0.84 + corners[(j + 6) % 6][k] * 0.16).toFixed(1)).join(' ');
+  return `${corners.map((c, i) => `${i === 0 ? 'M' : 'L'}${toward(i, i - 1)}Q${c.map((v) => v.toFixed(1)).join(' ')} ${toward(i, i + 1)}`).join('')}Z`;
+}
+
+/** What a button that isn't round is drawn on. Its shape says which of the two shows. */
+export const FACES = `<i class="thumb-face">${(['hexagon', 'hexagon-flat'] as const).map((shape) => {
+  const { w, h } = BUTTON[shape];
+  return `<svg viewBox="0 0 ${w} ${h}" class="is-${shape}" aria-hidden="true"><path d="${hexagon(w, h)}"/></svg>`;
+}).join('')}</i>`;
 
 /** An ant from the side, head to the right. */
 const ANT = `
@@ -21,5 +37,8 @@ export const ICONS = Object.freeze({
   menu: svg(line('M4 6.5h16M4 12h16M4 17.5h16', 2.4)),
   bolt: svg('<path d="M13.8 2 4.6 13.6h5.8L8.8 22l10.6-12.8h-6.2L13.8 2Z" fill="currentColor"/>'),
   lock: svg(`${line('M7.6 10.6V7.8a4.4 4.4 0 0 1 8.8 0v2.8', 2.2)}<rect x="5" y="10.4" width="14" height="10" rx="2.6" fill="currentColor"/>`),
+  circle: svg('<circle cx="12" cy="12" r="8.6" fill="currentColor"/>'),
+  hexagon: svg('<path d="M12 2.6 20.2 7.3v9.4L12 21.4 3.8 16.7V7.3Z" fill="currentColor"/>'),
+  'hexagon-flat': svg('<path d="M2.6 12 7.3 3.8h9.4L21.4 12l-4.7 8.2H7.3Z" fill="currentColor"/>'),
   caret: svg('<path d="M1.4 2h9.2L6 7.6 1.4 2Z" fill="currentColor"/>', '0 0 12 9'),
 });

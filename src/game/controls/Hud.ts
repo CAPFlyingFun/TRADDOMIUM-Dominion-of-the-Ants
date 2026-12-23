@@ -264,8 +264,9 @@ export class Hud {
 
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.code !== 'Escape' || e.repeat || cockpit.testing) return;
-    if (this.editor !== null) this.arranged();
-    else this.panel.toggle();
+    if (this.editor !== null) {
+      if (!this.editor.back()) this.arranged();
+    } else this.panel.toggle();
   };
 
   dispose(): void {

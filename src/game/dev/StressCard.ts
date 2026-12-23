@@ -3,6 +3,7 @@
  * report with ways to take it along when it is over.
  */
 import type { StressReadout } from '../../engine/lab/stressTest';
+import { copyText, saveFile } from '../ui/handOver';
 
 export interface StressCardOptions {
   readonly onStop: () => void;
@@ -93,33 +94,12 @@ export class StressCard {
   }
 
   private async copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.report);
-      this.said.textContent = 'Copied';
-    } catch {
-      this.said.textContent = 'Copying didn’t work. Press and hold the text to select it.';
-    }
+    this.said.textContent = (await copyText(this.report)) ? 'Copied' : 'Copying didn’t work. Press and hold the text to select it.';
   }
 
-  /** The phone's own sheet, where it can be sent or put in Files. Where there is none, a download. */
   private async save(): Promise<void> {
-    const file = new File([this.report], this.name, { type: 'text/plain' });
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-        this.said.textContent = 'Saved or sent';
-        return;
-      } catch (error) {
-        // Closing the sheet is not a failure.
-        if ((error as Error).name === 'AbortError') return;
-      }
-    }
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(file);
-    link.download = this.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-    this.said.textContent = `Saved as ${this.name}`;
+    const how = await saveFile(this.name, this.report);
+    if (how !== 'closed') this.said.textContent = how === 'sent' ? 'Saved or sent' : `Saved as ${this.name}`;
   }
 
   dispose(): void {

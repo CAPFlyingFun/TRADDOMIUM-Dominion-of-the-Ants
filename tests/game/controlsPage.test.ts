@@ -6,7 +6,8 @@ import type { AntKindId } from '../../src/game/ants/kinds';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
 import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
-import { LayoutBox, readLayout } from '../../src/game/controls/layout';
+import { READY } from '../../src/game/controls/design';
+import { LayoutBox } from '../../src/game/controls/layout';
 import { snapped, stepped, valueText } from '../../src/game/controls/Panel';
 import { MineBox, MY_DEFAULTS, MY_DIALS } from '../../src/game/mine';
 import type { LinkStatus } from '../../src/game/net/link';
@@ -867,13 +868,20 @@ describe('the menu panel', () => {
 });
 
 describe('Edit controls', () => {
-  /** jsdom lays nothing out. Every control is 60 by 40 where its style puts it, or in the middle. */
+  /** jsdom lays nothing out. A button is as big as its style says, anything else 60 by 40, where its style puts it or in the middle. */
   const boxes = (): void => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       const { style } = this as HTMLElement;
-      const at = (v: string, all: number): number => (Number(/([\d.]+)%, calc/.exec(v)?.[1] ?? 50) / 100) * all;
+      const at = (v: string, all: number): number => {
+        const [, whole, sign, points] = /, calc\((50%|100% - var\([^)]+\)|var\([^)]+\)) ([+-]) (-?[\d.]+)px\)/.exec(v) ?? ['', '50%', '+', '0'];
+        return (whole.startsWith('var') ? 0 : (parseFloat(whole) / 100) * all) + (sign === '-' ? -1 : 1) * Number(points);
+      };
       const size = Number(/scale\(([\d.]+)\)/.exec(style?.transform ?? '')?.[1] ?? 1);
-      const w = 60 * size, h = 40 * size, x = at(style?.left ?? '', 932), y = at(style?.top ?? '', 430);
+      const own = (this as HTMLElement).dataset?.button !== undefined && style.width !== '';
+      const w = (own ? parseFloat(style.width) : 60) * size, h = (own ? parseFloat(style.height) : 40) * size;
+      // The stick puts itself in its place, by where its ring is moved to.
+      const moved = this.className === 'stick-face' ? /translate\(([\d.]+)px, ([\d.]+)px\)/.exec((this.parentElement as HTMLElement).style.transform) : null;
+      const x = moved ? Number(moved[1]) : at(style?.left ?? '', 932), y = moved ? Number(moved[2]) : at(style?.top ?? '', 430);
       return { left: x - w / 2, top: y - h / 2, width: w, height: h, right: x + w / 2, bottom: y + h / 2, x: x - w / 2, y: y - h / 2, toJSON: () => '' } as DOMRect;
     });
   };
@@ -899,10 +907,30 @@ describe('Edit controls', () => {
     return { c, h, layout };
   };
 
+  const slide = (percent: number): void => {
+    const slider = ui.querySelector('.arrange-bar input') as HTMLInputElement;
+    slider.value = String(percent);
+    slider.dispatchEvent(new Event('input'));
+    slider.dispatchEvent(new Event('change'));
+  };
+  const tab = (mode: string): void => (ui.querySelector(`[data-mode="${mode}"]`) as HTMLElement).click();
+  const shape = (id: string): void => (ui.querySelector(`[data-pick="${id}"]`) as HTMLElement).click();
+  const title = (): string | null | undefined => ui.querySelector('.arrange-bar strong')?.textContent;
+  /** Put everything somewhere of its own: jsdom has all but the buttons in the middle. */
+  const spread = (): void => {
+    const spots: Record<string, [number, number]> = { paces: [0, 180], view: [250, -180], vitals: [-350, -180], compass: [0, -190], place: [0, -140], alert: [0, -90], side: [-350, -130], menu: [380, -180] };
+    for (const [id, [dx, dy]] of Object.entries(spots)) drag(id, dx, dy);
+  };
+
   it('shows every control there is, hers to use now or not, and stills the game under them', () => {
     const { c } = start();
-    for (const id of ['stick', 'paces', 'rise', 'land', 'jump', 'view', 'vitals', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id)).not.toBeNull();
-    for (const id of ['rise', 'land', 'jump']) expect(button(id).hidden).toBe(false);
+    for (const id of ['stick', 'paces', 'fly', 'hop', 'view', 'vitals', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id).hidden).toBe(false);
+    // Land is for in the air, and that is the other tab.
+    expect([button('rise'), button('jump'), button('land')].map((b) => b.hidden)).toEqual([false, false, true]);
+    expect(outline('land').hidden).toBe(true);
+    tab('air');
+    expect([button('rise'), button('jump'), button('land')].map((b) => [b.hidden, b.textContent?.trim()])).toEqual([[false, 'Up'], [false, 'Down'], [false, 'Land']]);
+    expect(outline('land').hidden).toBe(false);
     expect(part('hud-alert').hidden).toBe(false);
     touch(host, 'pointerdown', 9, 150, 260);
     touch(window, 'pointermove', 9, 150, 160);
@@ -910,73 +938,136 @@ describe('Edit controls', () => {
     part('arrange-done').click();
     c.read();
     expect(cockpit).toMatchObject({ panelOpen: false, editing: false });
+    // She stands on the ground, whichever tab was open last.
     expect(button('land').hidden).toBe(true);
+    expect(button('jump').textContent?.trim()).toBe('Hop');
     expect(part('hud-alert').hidden).toBe(true);
     expect(ui.querySelector('.arrange')).toBeNull();
   });
 
   it('moves and resizes, keeps it for next time, and puts everything back at once', () => {
     const { c, layout } = start();
-    drag('jump', -100, -50);
-    expect(button('jump').style.position).toBe('fixed');
-    expect(layout.get('jump')?.x).toBeCloseTo(0.5 - 100 / 932, 5);
-    const slider = ui.querySelector('.arrange-bar input') as HTMLInputElement;
-    slider.value = '150';
-    slider.dispatchEvent(new Event('input'));
-    slider.dispatchEvent(new Event('change'));
+    drag('hop', -100, -50);
+    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 150, y: 100, size: 1 });
+    slide(150);
     expect(button('jump').style.transform).toContain('scale(1.5)');
-    expect(new LayoutBox().get('jump')).toEqual(layout.get('jump'));
+    const again = new LayoutBox();
+    for (const item of layout.items) again.track({ ...item, element: document.createElement('button') });
+    expect(again.get('hop')).toEqual(layout.get('hop'));
     // The stick rests where it was put, as big as it was made.
-    drag('stick', -200, 40);
-    const at = layout.get('stick')!;
-    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe(`translate(${at.x * 932}px, ${at.y * 430}px) scale(0.75)`);
+    spread();
+    drag('stick', 100, -60);
+    expect(layout.point('stick')).toEqual({ x: 194, y: 278 });
+    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe('translate(194px, 278px) scale(0.75)');
     part('arrange-reset').click();
-    expect(button('jump').style.position).toBe('');
-    expect(new LayoutBox().get('jump')).toBeUndefined();
+    expect(layout.get('hop')).toEqual(READY[0].ground.hop);
+    expect(layout.get('stick')).toBeUndefined();
+    expect(localStorage.getItem('dominion.hud')).toBeNull();
     expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe('translate(94px, 338px) scale(0.75)');
     part('arrange-done').click();
     c.read();
   });
 
+  it('has a layout for the ground and one for the air, and changes over as she takes off and lands', () => {
+    const { c, h, layout } = start();
+    drag('hop', -120, 0);
+    tab('air');
+    expect(layout.get('hop')).toEqual(READY[0].air.down);
+    drag('hop', 0, -200);
+    shape('hexagon');
+    slide(130);
+    part('arrange-done').click();
+    c.read();
+    const now = (): (string | undefined)[] => [button('jump').style.left, button('jump').style.top, button('jump').style.transform, button('jump').dataset.shape];
+    const ground = now();
+    expect(ground[0]).toContain('- 170.00px');
+    expect(ground[3]).toBe('circle');
+    const up = newBody('flyer', world(0, 0), 0);
+    up.mode = 'air';
+    h.update(hudFrame('flyer', { body: up }));
+    c.read();
+    expect(cockpit.flying).toBe(true);
+    const air = now();
+    expect(air[2]).toContain('scale(1.3)');
+    expect(air[3]).toBe('hexagon');
+    expect(air[1]).not.toBe(ground[1]);
+    h.update(hudFrame('flyer'));
+    c.read();
+    expect(now()).toEqual(ground);
+  });
+
+  it('clicks hexagons together as a honeycomb, and keeps the pattern when all of them grow', () => {
+    const { layout } = start();
+    spread();
+    tab('air');
+    expect(title()).toBe('All buttons, or tap one');
+    shape('hexagon-flat');
+    expect(layout.spots('air').map((s) => s.shape)).toEqual(['hexagon-flat', 'hexagon-flat', 'hexagon-flat']);
+    // The other layout keeps its own.
+    expect(layout.spots('ground').map((s) => s.shape)).toEqual(['circle', 'circle']);
+    // Up let go somewhere near over Down, and Land near the notch between them.
+    const of = (label: string): { x: number; y: number } => layout.spots('air').find((s) => s.label === label)!;
+    const near = (id: string, label: string, dx: number, dy: number): void => drag(id, of('Down').x + dx - of(label).x, of('Down').y + dy - of(label).y);
+    near('fly', 'Up', 6, -76);
+    near('land', 'Land', -58, -41);
+    const [up, land, down] = [of('Up'), of('Land'), of('Down')];
+    expect([up.x - down.x, down.y - up.y]).toEqual([expect.closeTo(0, 1), expect.closeTo(71.5, 1)]);
+    expect([land.x - down.x, down.y - land.y]).toEqual([expect.closeTo(-61.96, 1), expect.closeTo(35.75, 1)]);
+    touch(part('arrange'), 'pointerdown', 1, 10, 10);
+    slide(150);
+    expect(layout.spots('air').map((s) => s.w)).toEqual([117, 117, 117]);
+    expect(of('Down').y - of('Up').y).toBeCloseTo(105.25, 1);
+    expect(of('Land').x - of('Down').x).toBeCloseTo(-91.2, 1);
+  });
+
   it('loses nothing off the edge, the menu button least of all', () => {
     const { layout } = start();
     drag('menu', 5000, -5000);
-    const at = (): number[] => [layout.get('menu')!.x * 932, layout.get('menu')!.y * 430];
-    expect(at()[0]).toBeCloseTo(932 - 30, 1);
-    expect(at()[1]).toBeCloseTo(20, 1);
+    expect(layout.point('menu')).toEqual({ x: 902, y: 20 });
     drag('menu', -5000, 5000, 'pointercancel');
-    expect(at()[0]).toBeCloseTo(30, 1);
-    expect(at()[1]).toBeCloseTo(430 - 20, 1);
+    expect(layout.point('menu')).toEqual({ x: 30, y: 410 });
   });
 
   it('lets nothing end up on top of anything else, moved or grown', () => {
     const { layout } = start();
-    // jsdom has them all in the middle. Out of one another's way first.
-    const spots: Record<string, [number, number]> = { stick: [-300, 0], paces: [0, 180], rise: [200, 60], land: [300, 60], jump: [300, 130], view: [250, -180], vitals: [-350, -180], compass: [0, -190], place: [0, -140], alert: [0, -90], side: [-350, -130], menu: [380, -180] };
-    for (const [id, [dx, dy]] of Object.entries(spots)) drag(id, dx, dy);
+    spread();
+    const shown = (): typeof layout.items => layout.items.filter((i) => i.id !== 'stick' && !i.element.hidden);
     const box = (id: string): DOMRect => layout.items.find((i) => i.id === id)!.element.getBoundingClientRect();
     const clear = (): boolean => {
-      const all = layout.items.filter((i) => i.id !== 'stick').map((i) => box(i.id));
+      const all = shown().map((i) => box(i.id));
       return all.every((a, i) => all.slice(i + 1).every((b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
     };
     expect(clear()).toBe(true);
-    // Hop dragged right onto Land: red while it is there, beside it once let go.
-    touch(outline('jump'), 'pointerdown', 1, 400, 200);
-    touch(outline('jump'), 'pointermove', 1, 400, 130);
-    expect(outline('jump').classList.contains('is-blocked')).toBe(true);
-    touch(outline('jump'), 'pointerup', 1, 400, 130);
-    expect(outline('jump').classList.contains('is-blocked')).toBe(false);
+    // Hop dragged up onto Fly: red while it is there, beside it once let go.
+    touch(outline('hop'), 'pointerdown', 1, 400, 200);
+    touch(outline('hop'), 'pointermove', 1, 400, 130);
+    expect(outline('hop').classList.contains('is-blocked')).toBe(true);
+    touch(outline('hop'), 'pointerup', 1, 400, 130);
+    expect(outline('hop').classList.contains('is-blocked')).toBe(false);
     expect(clear()).toBe(true);
     // The pace picker, twice as big, makes itself room.
-    drag('paces', 1, 0);
-    const slider = ui.querySelector('.arrange-bar input') as HTMLInputElement;
     touch(outline('paces'), 'pointerdown', 1, 400, 200);
     touch(outline('paces'), 'pointerup', 1, 400, 200);
-    slider.value = '200';
-    slider.dispatchEvent(new Event('input'));
+    slide(200);
     expect(box('paces').width).toBeCloseTo(120, 1);
     expect(clear()).toBe(true);
-    for (const i of layout.items) expect(box(i.id).left >= -0.01 && box(i.id).right <= 932.01 && box(i.id).top >= -0.01 && box(i.id).bottom <= 430.01).toBe(true);
+    for (const i of shown()) expect(box(i.id).left >= -0.01 && box(i.id).right <= 932.01 && box(i.id).top >= -0.01 && box(i.id).bottom <= 430.01).toBe(true);
+  });
+
+  it('keeps what has one place for both layouts clear of the buttons of both', () => {
+    const { layout } = start();
+    spread();
+    // On the ground nothing is seen beside Hop, but in the air Land is there.
+    touch(outline('view'), 'pointerdown', 1, 400, 200);
+    expect([...ui.querySelectorAll('.arrange-ghost')].map((g) => g.textContent).sort()).toEqual(['', '', 'Land']);
+    touch(window, 'pointerup', 1, 400, 200);
+    touch(outline('view'), 'pointerup', 1, 400, 200);
+    const view = layout.point('view')!;
+    drag('view', 800 - view.x, 380 - view.y);
+    const at = layout.point('view')!, land = layout.spots('air').find((s) => s.label === 'Land')!;
+    expect(Math.abs(at.x - land.x) >= 69.7 || Math.abs(at.y - land.y) >= 59.7).toBe(true);
+    drag('hop', 0, -1);
+    expect(ui.querySelector('.arrange-ghost')).toBeNull();
   });
 
   it('fades whatever the open paces lie over, and brings it back', () => {
@@ -984,9 +1075,10 @@ describe('Edit controls', () => {
     const layout = new LayoutBox();
     const c = thumbs(undefined, layout);
     c.read();
-    // In jsdom everything lies in the middle, so all of it is behind them.
+    // In jsdom all but the buttons lies in the middle, so all of that is behind them.
     tapPace('menu');
-    expect(button('jump').classList.contains('is-behind')).toBe(true);
+    expect(button('jump').classList.contains('is-behind')).toBe(false);
+    expect(button('view').classList.contains('is-behind')).toBe(true);
     expect(pick('').classList.contains('is-behind')).toBe(false);
     tapPace('march');
     expect(host.querySelector('.is-behind')).toBeNull();
@@ -996,12 +1088,14 @@ describe('Edit controls', () => {
     const { layout } = start();
     drag('view', 3, 2);
     expect(layout.get('view')).toBeUndefined();
-    expect(ui.querySelector('.arrange-bar strong')?.textContent).toBe('View');
+    expect(title()).toBe('View');
+    // It has no other shape to wear.
+    expect([...ui.querySelectorAll<HTMLButtonElement>('.arrange-shape')].every((b) => b.disabled)).toBe(true);
   });
 
   it('gives the stick the side of the screen it rests on', () => {
     const layout = new LayoutBox();
-    layout.put('stick', { x: 0.8, y: 0.6, size: 0.75 });
+    layout.put('stick', { x: 746, y: 258 }, 0.75);
     const c = thumbs(undefined, layout);
     touch(host, 'pointerdown', 1, 700, 260);
     touch(window, 'pointermove', 1, 700, 150);
@@ -1011,11 +1105,115 @@ describe('Edit controls', () => {
     expect(c.read().turn).toBeGreaterThan(0.3);
   });
 
-  it('makes sense of rubbish', () => {
-    expect(readLayout('no')).toEqual({});
-    expect(readLayout({ a: null, b: { x: 1 }, c: { x: 9, y: -1, size: 50 }, d: { x: NaN, y: 0, size: 1 } })).toEqual({ c: { x: 1, y: 0, size: 2 } });
-    localStorage.setItem('dominion.layout', '{oops');
-    expect(new LayoutBox().get('menu')).toBeUndefined();
+  it('brings along what an older version kept, and makes sense of rubbish', () => {
+    localStorage.setItem('dominion.layout', JSON.stringify({ jump: { x: 0.9, y: 0.8, size: 1.2 }, menu: { x: 0.5, y: 0.1, size: 50 }, view: null, stick: { x: NaN, y: 0, size: 1 } }));
+    const c = new LayoutBox();
+    thumbs(undefined, c);
+    expect(c.point('hop')).toEqual({ x: expect.closeTo(838.8, 5), y: 344 });
+    expect(c.get('hop', 'air')).toEqual(c.get('hop', 'ground'));
+    expect(c.get('fly')).toEqual(READY[0].ground.fly);
+    expect(c.get('menu')).toMatchObject({ from: 'middle top', x: 0, size: 2 });
+    expect(c.get('stick')).toBeUndefined();
+    c.keep();
+    expect(localStorage.getItem('dominion.layout')).toBeNull();
+    for (const bad of ['{oops', '"no"', '{"dominionHud":1,"ground":[],"both":{"menu":{"from":"left bottom top","x":1,"y":1}}}']) {
+      localStorage.setItem('dominion.hud', bad);
+      expect(new LayoutBox().get('menu')).toBeUndefined();
+    }
+  });
+
+  describe('designs', () => {
+    const shelf = (name: string): HTMLElement => ui.querySelector(`.shelf-${name}`) as HTMLElement;
+    const said = (): string | null => shelf('foot').querySelector('p')!.textContent;
+    const type = (name: string): void => {
+      (shelf('name').querySelector('input') as HTMLInputElement).value = name;
+    };
+    const clip = (over: Partial<Clipboard>): void => void Object.defineProperty(navigator, 'clipboard', { value: over, configurable: true });
+    const press = (words: string): void => (ui.querySelector(`.shelf [aria-label="${words}"]`) as HTMLElement).click();
+    const later = async (): Promise<void> => void await new Promise((r) => setTimeout(r));
+
+    it('saves under a name, loads it back, and lets a load be undone', () => {
+      const { layout } = start();
+      drag('hop', -120, 0);
+      const mine = layout.now();
+      part('arrange-designs').click();
+      shelf('save').click();
+      expect(said()).toBe('Give it a name first');
+      type(' honeycomb ');
+      shelf('save').click();
+      expect(said()).toMatch(/ready-made/);
+      type('  Left   thumb <b>');
+      shelf('save').click();
+      expect(said()).toBe('Saved as Left thumb <b>');
+      expect(shelf('mine').querySelector('span')?.textContent).toBe('Left thumb <b>');
+      press('Load Honeycomb');
+      expect(layout.get('hop')).toEqual(READY[2].ground.hop);
+      expect(button('jump').dataset.shape).toBe('hexagon');
+      shelf('undo').click();
+      expect(layout.now().ground).toEqual(mine.ground);
+      press('Load Small comb');
+      press('Load Left thumb <b>');
+      expect(layout.now()).toEqual({ ...mine, name: 'Left thumb <b>' });
+      // The same name again takes the old one's place.
+      type('left thumb <b>');
+      shelf('save').click();
+      expect(shelf('mine').querySelectorAll('.shelf-row')).toHaveLength(1);
+      press('Delete left thumb <b>');
+      expect(shelf('mine').querySelectorAll('.shelf-row')).toHaveLength(1);
+      press('Delete left thumb <b>');
+      expect(shelf('mine').textContent).toBe('None saved yet');
+      // Escape goes one step back at a time.
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+      expect(shelf('card')).toBeNull();
+      expect(part('arrange-bar').hidden).toBe(false);
+    });
+
+    it('goes out as text and comes back the same, by the clipboard, a box or a file', async () => {
+      let board = '';
+      clip({ writeText: async (t) => void (board = t), readText: async () => board });
+      const { layout } = start();
+      spread();
+      drag('hop', -120, 0);
+      drag('stick', 100, -60);
+      const mine = layout.now('Mine');
+      part('arrange-designs').click();
+      type('Mine');
+      shelf('copy').click();
+      await later();
+      expect(said()).toMatch(/^Copied/);
+      const text = board;
+      expect(JSON.parse(text)).toMatchObject({ dominionHud: 1, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 170, y: 50, size: 1, shape: 'circle' } } });
+      press('Load Honeycomb');
+      shelf('clip').click();
+      await later();
+      expect(said()).toBe('Loaded Mine');
+      expect(layout.now()).toEqual(mine);
+
+      board = 'milk, eggs';
+      shelf('clip').click();
+      await later();
+      expect(said()).toBe('What you copied isn’t a HUD design');
+      expect(layout.now()).toEqual(mine);
+
+      // No reading allowed: a box to paste into. Curly quotes and words round it are forgiven.
+      clip({ readText: () => Promise.reject(new Error('no')) });
+      press('Load Honeycomb');
+      expect(shelf('paste').hidden).toBe(true);
+      shelf('clip').click();
+      await later();
+      expect(shelf('paste').hidden).toBe(false);
+      (ui.querySelector('.shelf textarea') as HTMLTextAreaElement).value = `Here you go:\n${text.replaceAll('"', '\u201d')}\nEnjoy`;
+      shelf('take').click();
+      expect(layout.now()).toEqual(mine);
+
+      press('Load Honeycomb');
+      const file = ui.querySelector('.shelf input[type="file"]') as HTMLInputElement;
+      Object.defineProperty(file, 'files', { value: [{ size: text.length, text: async () => text }], configurable: true });
+      file.dispatchEvent(new Event('change'));
+      await later();
+      expect(said()).toBe('Loaded Mine');
+      expect(layout.now()).toEqual(mine);
+    });
   });
 });
 

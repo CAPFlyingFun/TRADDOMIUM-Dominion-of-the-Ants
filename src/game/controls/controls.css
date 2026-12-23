@@ -51,7 +51,7 @@
   position: absolute; left: 50%; top: 50%; width: 64px; min-width: 64px; height: 64px; margin: -32px 0 0 -32px; transform: translateY(calc(-1 * var(--lock-at, 155px)));
   opacity: 0; pointer-events: none; border: 2.7px dashed var(--gold); color: var(--gold);
 }
-.stick .thumb-lock svg { width: 32px; height: 32px; color: inherit; }
+.stick .thumb-lock > svg { width: 32px; height: 32px; color: inherit; }
 .stick.has-lock .thumb-lock { opacity: 0.5; }
 .stick.is-arming .thumb-lock { opacity: 1; }
 .stick.is-ready .stick-face { border-color: var(--gold); }
@@ -62,40 +62,42 @@
 
 /* ---- The buttons ------------------------------------------------------- */
 
-/* Fly and Up share a place, so tap and keep holding climbs, and so do Hop and Down under it. On her feet the thumb has everything to the left of the two for looking round; in the air Land makes an L of them. */
-.pad {
-  position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(14px + var(--safe-b));
-  display: grid; grid-template: '. rise' 72px 'land jump' 72px / 72px 72px; gap: 10px;
-}
-/* Their own size, not the grid's: one that has been moved is out of the grid. */
-.pad .thumb-button { width: 72px; height: 72px; }
-.thumb-rise { grid-area: rise; }
-.thumb-land { grid-area: land; }
-.thumb-jump { grid-area: jump; }
+/* Fly and Up are one button, so tap and keep holding climbs, and so are Hop and Down. Each has a place on the ground and
+   one in the air, with its size and its shape: layout.ts puts them there. On her feet the thumb has the rest for looking round. */
 .thumb-button {
+  --fill: var(--plate); --edge: var(--rim);
   pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; margin: 0; padding: 0; box-sizing: border-box;
-  min-width: 44px; min-height: 44px; border-radius: 50%; border: 1.6px solid var(--rim); background: var(--plate);
+  min-width: 44px; min-height: 44px; border-radius: 50%; border: 1.6px solid var(--edge); background: var(--fill);
   color: var(--ink); font-size: 13.5px; font-weight: 650; line-height: 1; text-shadow: var(--shade);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; isolation: isolate;
   /* A layer of its own. In one it shares with the others, an iPhone painted only a slice of a button that had just
      appeared, until it was pressed. The fade as it comes makes the phone paint all of it, too. */
   will-change: opacity; animation: thumb-comes 0.18s;
 }
+/* A hexagon is drawn behind the picture and the word, and cut to its shape so that a touch in a corner is its neighbour's. */
+.thumb-face { display: none; position: absolute; inset: 0; z-index: -1; }
+.thumb-face svg { display: none; width: 100%; height: 100%; overflow: visible; }
+.thumb-face path { fill: var(--fill); stroke: var(--edge); stroke-width: 1.6; }
+:is(.thumb-button, .arrange-item, .arrange-ghost):is([data-shape='hexagon'], [data-shape='hexagon-flat']) { border: 0; border-radius: 0; background: none; }
+[data-shape='hexagon'] { clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+[data-shape='hexagon-flat'] { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+:is([data-shape='hexagon'], [data-shape='hexagon-flat']) > .thumb-face { display: block; }
+[data-shape='hexagon'] > .thumb-face .is-hexagon, [data-shape='hexagon-flat'] > .thumb-face .is-hexagon-flat { display: block; }
 @keyframes thumb-comes { from { opacity: 0; } }
-.thumb-button svg { width: 30px; height: 30px; color: var(--tint); }
-.thumb-jump svg { width: 38px; height: 34px; margin-top: -3px; }
+.thumb-button > svg { width: 30px; height: 30px; color: var(--tint); }
+.thumb-jump > svg { width: 38px; height: 34px; margin-top: -3px; }
 /* Fly shows a wing. Once she is up, the same button climbs, and the one that made her hop goes down. */
-.thumb-rise svg + svg, .thumb-rise.is-lift svg:first-child, .thumb-jump svg + svg, .thumb-jump.is-sink svg:first-child { display: none; }
-.thumb-rise.is-lift svg + svg, .thumb-jump.is-sink svg + svg { display: block; width: 30px; height: 30px; margin-top: 0; }
-.thumb-button.is-on { border-color: var(--gold); background: rgba(92, 48, 14, 0.72); }
+.thumb-rise > svg + svg, .thumb-rise.is-lift > i + svg, .thumb-jump > svg + svg, .thumb-jump.is-sink > i + svg { display: none; }
+.thumb-rise.is-lift > svg + svg, .thumb-jump.is-sink > svg + svg { display: block; width: 30px; height: 30px; margin-top: 0; }
+.thumb-button.is-on { --edge: var(--gold); --fill: rgba(92, 48, 14, 0.72); }
 .thumb-button.is-resting { opacity: 0.45; }
-.thumb-button.is-down { background: var(--ember); border-color: #ffd29a; color: #24150a; text-shadow: none; opacity: 1; }
-.thumb-button.is-down svg { color: #24150a; }
+.thumb-button.is-down { --fill: var(--ember); --edge: #ffd29a; color: #24150a; text-shadow: none; opacity: 1; }
+.thumb-button.is-down > svg { color: #24150a; }
 .thumb-view {
   position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + 46px + 10px + var(--safe-r)); height: 46px; padding: 0 16px 0 13px; border-radius: 23px;
   flex-direction: row; gap: 8px; font-size: 14.5px;
 }
-.thumb-view svg { width: 25px; height: 25px; }
+.thumb-view > svg { width: 25px; height: 25px; }
 
 /* ---- How fast ---------------------------------------------------------- */
 
@@ -198,32 +200,78 @@
 .hud.is-arranging .hud-top, .hud.is-arranging .hud-vitals, .hud.is-arranging .hud-side, .hud.is-arranging .hud-menu { visibility: visible; }
 .hud.is-arranging .panel { display: none; }
 .arrange { position: fixed; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; background: rgba(13, 11, 8, 0.3); }
-.arrange-item {
-  position: absolute; left: 0; top: 0; box-sizing: border-box; border: 2px dashed rgba(241, 230, 208, 0.75); border-radius: 14px;
-  background: rgba(241, 230, 208, 0.08); touch-action: none; cursor: grab;
+.arrange-item, .arrange-ghost {
+  --edge: rgba(241, 230, 208, 0.75); --fill: rgba(241, 230, 208, 0.08);
+  position: absolute; left: 0; top: 0; box-sizing: border-box; border: 2px dashed var(--edge); border-radius: 14px; background: var(--fill); touch-action: none; cursor: grab;
 }
-.arrange-item.is-picked { border-color: var(--gold); background: rgba(246, 174, 69, 0.18); z-index: 1; }
-.arrange-item.is-blocked { border-color: #ff6a4d; background: rgba(214, 60, 30, 0.34); }
-.arrange-item span {
-  display: none; position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -3px); white-space: nowrap; pointer-events: none;
-  font-size: 12px; font-weight: 700; color: var(--gold); text-shadow: 0 0 4px #0d0b08, 0 0 4px #0d0b08;
-}
+:is(.arrange-item, .arrange-ghost)[data-shape='circle'] { border-radius: 50%; }
+:is(.arrange-item, .arrange-ghost) .thumb-face path { stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.arrange-item.is-picked { --edge: var(--gold); --fill: rgba(246, 174, 69, 0.18); z-index: 1; }
+.arrange-item.is-blocked { --edge: #ff6a4d; --fill: rgba(214, 60, 30, 0.34); }
+/* Where the buttons of the other layout are, while something is moved that has one place for both. */
+.arrange-ghost { --edge: rgba(241, 230, 208, 0.4); --fill: rgba(30, 20, 12, 0.4); display: grid; place-items: center; pointer-events: none; font-size: 12px; font-weight: 650; color: var(--dim); }
 .arrange-bar {
-  position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 2; box-sizing: border-box; width: 336px; max-width: calc(100% - 20px);
+  position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 2; box-sizing: border-box; width: 452px; max-width: calc(100% - 20px);
   display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: rgba(30, 20, 12, 0.94); font-size: 14px;
 }
 .arrange-bar.is-high { top: calc(8px + var(--safe-t)); transform: translateX(-50%); }
 .arrange-bar.is-low { top: auto; bottom: calc(8px + var(--safe-b)); transform: translateX(-50%); }
-.arrange-bar div { display: flex; align-items: center; gap: 8px; }
-.arrange-bar strong { flex: 1; padding-left: 6px; font-weight: 650; }
-.arrange-bar output { min-width: 42px; padding-left: 6px; font-variant-numeric: tabular-nums; }
-.arrange-bar input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--ember); touch-action: none; }
-.arrange-bar input:disabled { opacity: 0.4; }
-.arrange-bar button {
-  appearance: none; -webkit-appearance: none; min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line);
+.arrange-bar > div { display: flex; align-items: center; gap: 6px; }
+.arrange-bar strong { flex: 1; min-width: 0; padding-left: 6px; font-weight: 650; }
+.arrange-bar output { min-width: 40px; padding-left: 6px; font-variant-numeric: tabular-nums; }
+.arrange-bar input { flex: 1; min-width: 60px; height: 44px; margin: 0; accent-color: var(--ember); touch-action: none; }
+.arrange-bar :disabled { opacity: 0.4; }
+.arrange button {
+  appearance: none; -webkit-appearance: none; min-height: 44px; min-width: 44px; margin: 0; padding: 0 13px; border-radius: 9px; border: 1px solid var(--line);
   background: rgba(241, 230, 208, 0.06); font-size: 14px; font-weight: 650;
 }
-.arrange-bar .arrange-done { background: var(--ember); border-color: var(--ember); color: #24150a; }
+.arrange button:active { background: rgba(241, 230, 208, 0.18); }
+.arrange-bar .arrange-mode { flex: 1; color: var(--dim); }
+.arrange-bar .arrange-shape { display: grid; place-items: center; padding: 0; width: 48px; color: var(--dim); }
+.arrange-shape svg { width: 24px; height: 24px; }
+.arrange-bar button[aria-pressed='true'], .arrange-bar button[aria-selected='true'] { border-color: var(--ember); color: var(--ink); background: rgba(238, 140, 42, 0.24); }
+.arrange .arrange-done { background: var(--ember); border-color: var(--ember); color: #24150a; }
+
+/* ---- HUD designs -------------------------------------------------------- */
+
+.shelf {
+  position: absolute; inset: 0; z-index: 3; box-sizing: border-box; display: flex; align-items: center; justify-content: center; touch-action: none; background: rgba(13, 11, 8, 0.6);
+  padding: calc(10px + var(--safe-t)) calc(14px + var(--safe-r)) calc(10px + var(--safe-b)) calc(14px + var(--safe-l));
+}
+.shelf-card {
+  box-sizing: border-box; width: 680px; max-width: 100%; max-height: 100%; min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) / 1fr 1fr; border-radius: 14px; overflow: hidden;
+  background: #1e140c; border: 1px solid var(--line); font-size: 14px;
+}
+.shelf header { grid-column: 1 / 3; display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--line); }
+.shelf h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.shelf h3 { margin: 10px 0 2px; font-size: 14px; font-weight: 650; color: var(--dim); }
+.shelf-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 0 14px 12px 16px; border-right: 1px solid var(--line); }
+.shelf-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.shelf-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.shelf-none { margin: 4px 0; color: var(--dim); }
+.shelf-side { min-height: 0; overflow-y: auto; touch-action: pan-y; padding: 0 16px 12px 14px; }
+.shelf-pair { display: flex; gap: 6px; }
+.shelf .shelf-pair > :is(button, label) { flex: 1; }
+.shelf-pair input[type='text'], .shelf textarea {
+  flex: 1; min-width: 0; box-sizing: border-box; border-radius: 9px; border: 1px solid var(--line); background: rgba(13, 8, 3, 0.5); color: var(--ink); padding: 0 10px; font: inherit; font-size: 16px;
+}
+.shelf .shelf-pair > .shelf-save { flex: none; }
+.shelf textarea { width: 100%; height: 92px; padding: 8px 10px; resize: none; -webkit-user-select: text; user-select: text; }
+.shelf-open { position: relative; display: grid; place-items: center; min-height: 44px; box-sizing: border-box; border-radius: 9px; border: 1px solid var(--line); background: rgba(241, 230, 208, 0.06); font-weight: 650; overflow: hidden; cursor: pointer; }
+.shelf-open:active { background: rgba(241, 230, 208, 0.18); }
+.shelf-open input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.shelf-foot { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; }
+.shelf-foot p { flex: 1; margin: 0; line-height: 19px; color: var(--gold); }
+.shelf-paste { display: grid; gap: 6px; margin-top: 6px; }
+/* With the box to paste into, there is no room for the rest beside it. */
+.shelf-side:has(.shelf-paste:not([hidden])) :is(.shelf-first, .shelf-name, .shelf-share) { display: none; }
+/* The keyboard covers more than half of a phone held sideways: only what is being typed in, at the top. */
+@media (pointer: coarse) and (max-height: 520px) {
+  .shelf.is-typing { align-items: flex-start; }
+  .shelf.is-typing :is(header, .shelf-list, h3, .shelf-share, .shelf-load, .shelf-foot) { display: none; }
+  .shelf.is-typing .shelf-side { grid-column: 1 / 3; padding: 8px; }
+    .shelf.is-typing textarea { height: 56px; }
+}
 
 /* ---- The menu panel ---------------------------------------------------- */
 

@@ -25,8 +25,8 @@ import { PACES, type PaceId } from '../ants/paces';
 import { MineBox } from '../mine';
 import { cockpit, clearCockpit, hushed } from './cockpit';
 import { measureGlass, type Glass } from './glass';
-import { ICONS } from './icons';
-import { LayoutBox } from './layout';
+import { FACES, ICONS } from './icons';
+import { LayoutBox, type Movable } from './layout';
 import { PacePicker } from './PacePicker';
 import type { Room } from './room';
 import { placeStick, ringOf, RINGS, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
@@ -259,13 +259,13 @@ export class Controls {
       return b;
     };
     off.push(layout.track({ id: 'stick', label: 'Joystick', element: face, size: STICK_SIZE, own: true }));
-    const movable = (id: ButtonId, inside: string, label: string, into: HTMLElement, name = label): void => {
-      off.push(layout.track({ id, label: name, element: add(id, inside, label, into) }));
+    const movable = (button: ButtonId, inside: string, into: HTMLElement, item: Omit<Movable, 'element'>, says = item.label): void => {
+      off.push(layout.track({ ...item, element: add(button, inside, says, into) }));
     };
-    movable('rise', `${ICONS.fly}${ICONS.up}<span>Fly</span>`, 'Fly', pad, 'Fly / Up');
-    movable('land', `${ICONS.land}<span>Land</span>`, 'Land', pad);
-    movable('jump', `${ICONS.jump}${ICONS.down}<span>Hop</span>`, 'Hop', pad, 'Hop / Down');
-    movable('view', `${ICONS.eye}<span>View</span>`, 'Look through her eyes', layer, 'View');
+    movable('rise', `${FACES}${ICONS.fly}${ICONS.up}<span>Fly</span>`, pad, { id: 'fly', label: 'Fly', air: { id: 'up', label: 'Up' } });
+    movable('land', `${FACES}${ICONS.land}<span>Land</span>`, pad, { id: 'land', label: 'Land', airOnly: true });
+    movable('jump', `${FACES}${ICONS.jump}${ICONS.down}<span>Hop</span>`, pad, { id: 'hop', label: 'Hop', air: { id: 'down', label: 'Down' } });
+    movable('view', `${ICONS.eye}<span>View</span>`, layer, { id: 'view', label: 'View' }, 'Look through her eyes');
     // Last, so it lies over a stick that was put down close to it.
     layer.append(picker.element);
     off.push(layout.track({ id: 'paces', label: 'Speed', element: picker.element }));
@@ -280,11 +280,11 @@ export class Controls {
   /** How big the glass is, and so where the stick rests and how big it is. */
   private measure(): void {
     this.glass = measureGlass();
-    const { glass } = this, put = this.layout.get('stick');
-    this.size = put?.size ?? STICK_SIZE;
+    const { glass } = this, put = this.layout.point('stick');
+    this.size = this.layout.get('stick')?.size ?? STICK_SIZE;
     this.thumbs.radius = STICK_RADIUS * this.size;
     // Where the player put it, it stays; on its own it keeps clear of the picker.
-    this.rest = put === undefined ? placeStick(glass.left + REST_LEFT, glass.high - glass.bottom - REST_BOTTOM, this.size, glass, this.pill()) : placeStick(put.x * glass.wide, put.y * glass.high, this.size, glass);
+    this.rest = put === undefined ? placeStick(glass.left + REST_LEFT, glass.high - glass.bottom - REST_BOTTOM, this.size, glass, this.pill()) : placeStick(put.x, put.y, this.size, glass);
     this.drawStick();
   }
 
@@ -316,22 +316,25 @@ export class Controls {
     const panelOpen = hushed();
     if (panelOpen) this.picker.open(false);
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, spent, flying: flying && !editing });
-    const now = `${+flies + +flying * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32}`;
+    // The buttons have a layout for each. While they are being arranged, the tab says which.
+    const air = editing ? this.layout.mode === 'air' : flying;
+    this.layout.turn(air ? 'air' : 'ground');
+    const now = `${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
     this.layer.hidden = panelOpen && !editing;
     b('rise').hidden = !flies && !editing;
-    b('rise').classList.toggle('is-resting', spent && !flying);
-    b('rise').classList.toggle('is-lift', flying);
-    b('rise').setAttribute('aria-label', flying ? 'Up' : 'Fly');
-    (b('rise').querySelector('span') as HTMLElement).textContent = flying ? 'Up' : 'Fly';
-    b('land').hidden = !flying && !editing;
-    // On her feet every ant hops, wings or not. Up in the air the same place is Down, right under Up.
-    b('jump').classList.toggle('is-resting', spent && !flying);
-    b('jump').classList.toggle('is-sink', flying);
-    b('jump').setAttribute('aria-label', flying ? 'Down' : 'Hop');
-    (b('jump').querySelector('span') as HTMLElement).textContent = flying ? 'Down' : 'Hop';
+    b('rise').classList.toggle('is-resting', spent && !air);
+    b('rise').classList.toggle('is-lift', air);
+    b('rise').setAttribute('aria-label', air ? 'Up' : 'Fly');
+    (b('rise').querySelector('span') as HTMLElement).textContent = air ? 'Up' : 'Fly';
+    b('land').hidden = !air;
+    // On her feet every ant hops, wings or not. Up in the air the same button is Down.
+    b('jump').classList.toggle('is-resting', spent && !air);
+    b('jump').classList.toggle('is-sink', air);
+    b('jump').setAttribute('aria-label', air ? 'Down' : 'Hop');
+    (b('jump').querySelector('span') as HTMLElement).textContent = air ? 'Down' : 'Hop';
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
   }
