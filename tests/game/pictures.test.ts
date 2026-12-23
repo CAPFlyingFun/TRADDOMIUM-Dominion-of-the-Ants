@@ -11,6 +11,7 @@ import { noPictures, Pictures } from '../../src/game/ground/Pictures';
 import { leaning, REACH } from '../../src/game/ground/relief';
 import { unrolled } from '../../src/game/ground/unrolled';
 import { MY_DEFAULTS, readMine } from '../../src/game/mine';
+import { TEXTURE_LEVELS } from '../../src/game/settings';
 
 const QUALITIES = TEXTURE_CHOICES.map((c) => c.id).filter((id): id is PictureQuality => id !== 'original');
 
@@ -294,5 +295,25 @@ describe('a leaf laid out flat', () => {
 
   it('leaves alone what isn’t a strip', () => {
     for (const g of [flowerGeometry(), leafGeometry()]) expect(flat(g).s.every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe('how much of a picture is drawn, by distance from her', () => {
+  it('goes down one level at a time, at the distances Joshua gave', () => {
+    const { max, high, medium, low, ultraLow, plain, picturesThin, plainThins } = TEXTURE_LEVELS;
+    expect([max, high, medium, low, ultraLow, plain]).toEqual([5, 8, 10, 12, 20, 50]);
+    // Each fade ends where its level does, and never eats into the sharper ones.
+    expect(picturesThin).toBeGreaterThan(low);
+    expect(picturesThin).toBeLessThan(ultraLow);
+    expect(plainThins).toBeGreaterThan(ultraLow);
+    expect(plainThins).toBeLessThan(plain);
+  });
+
+  it('and everything that wears a picture is told where she is', () => {
+    for (const file of ['PropDress', 'ThingsView', 'paint']) {
+      const code = readFileSync(`src/game/ground/${file}.ts`, 'utf8');
+      expect(code).toContain('${LEVELS_GLSL}');
+      expect(code).toMatch(file === 'paint' ? /uniforms\.uHer = / : /'uHer'/);
+    }
   });
 });

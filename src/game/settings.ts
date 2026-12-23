@@ -121,6 +121,28 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('world', 'waystonesPerSquare', 'Wandering waystones per square', '', 3, 0, 20, 1, false),
 ]);
 
+/**
+ * HOW MUCH OF A PICTURE IS DRAWN, by how far a place is from her, cm. Joshua's numbers: each is the last centimetre of
+ * its level, and one further on the next has taken over. Nothing is ever drawn finer than the size chosen in the settings.
+ */
+export const TEXTURE_LEVELS = Object.freeze({
+  /** 2048 pixels, and standing up off the ground. */
+  max: 5,
+  /** 1024. */
+  high: 8,
+  /** 512. */
+  medium: 10,
+  /** 256. */
+  low: 12,
+  /** 128. */
+  ultraLow: 20,
+  /** No picture: the ground's and the plants' own grain, as in 'Original', in the picture's colours. Beyond it, plain colours. */
+  plain: 50,
+  /** From where the pictures, and then the grain, begin to thin out: gone all at once they would leave a ring round her. */
+  picturesThin: 13,
+  plainThins: 34,
+});
+
 export const DEFAULT_SETTINGS: WorldSettings = Object.freeze(
   Object.fromEntries(SETTING_SPECS.map((s) => [s.id, s.value])) as unknown as WorldSettings,
 );

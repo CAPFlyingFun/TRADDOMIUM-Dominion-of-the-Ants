@@ -77,7 +77,7 @@ export interface OpenWorldOptions {
 const now = (): number => performance.now();
 
 export function openLocalWorld(options: OpenWorldOptions): WorldLink {
-  const host = new Host(now());
+  const host = new Host(now(), { alone: true });
   let stepAt = 0;
   return kept((onOver) => new HostedLink({
     identity: options.identity, settings: options.settings, solo: true, now, random: Math.random, onOver,

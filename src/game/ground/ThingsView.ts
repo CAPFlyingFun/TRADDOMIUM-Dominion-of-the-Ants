@@ -17,7 +17,7 @@ import { SCRAPS, SCRAP_THICK } from './scraps';
 import type { ThingStore } from './thingStore';
 import { AT_SEEN, BALL, BITS, CLASSES, GRAINS, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings } from './things';
 import { MATERIALS } from './materials';
-import { PICTURES_GLSL, reads } from './Pictures';
+import { LEVELS_GLSL, PICTURES_GLSL, reads } from './Pictures';
 import { LAYER } from './tiles';
 
 export interface ThingsAmount {
@@ -242,9 +242,9 @@ export class ThingsView {
 
   private material(kind: 'ball' | 'stick' | 'scrap' | 'tuft'): THREE.MeshLambertMaterial {
     const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
-    material.customProgramCacheKey = () => `dominion:things:9:${kind}`;
+    material.customProgramCacheKey = () => `dominion:things:10:${kind}`;
     material.onBeforeCompile = (shader) => {
-      for (const u of ['uTiles', 'uPhoto', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief']) shader.uniforms[u] = this.paint.uniforms[u];
+      for (const u of ['uTiles', 'uPhoto', 'uHer', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief']) shader.uniforms[u] = this.paint.uniforms[u];
       shader.uniforms.uAnt = this.ant;
       shader.uniforms.uEye = this.eye;
       shader.vertexShader = shader.vertexShader
@@ -288,9 +288,12 @@ export class ThingsView {
           varying float vAbove;
           varying float vBed;
           varying float vWhat;
-          vec3 bump = vec3(0.0);`)
+          vec3 bump = vec3(0.0);
+          /** The grain at a point, and what it comes to on average where only plain colours are. */
+          vec4 grain(vec2 at, float layer) { return bare < 1.0 ? mix(texture(uTiles, vec3(at, layer)), vec4(0.502, 0.502, 0.5, 0.5), bare) : vec4(0.502, 0.502, 0.5, 0.5); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           int what = int(vWhat);
+          ${LEVELS_GLSL}
           ${DETAIL[kind]}
           diffuseColor.rgb *= ${(LIGHT_GAIN * 0.62).toFixed(2)} * mix(0.32, 1.0, smoothstep(-0.02, max(vBed, 0.02), vAbove));`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -383,10 +386,10 @@ const DETAIL = {
             float layer = what == 0 ? ${LAYER.fineSoil}.0 : what == 4 ? ${LAYER.fineLitter}.0 : ${LAYER.fineRock}.0;
             float rough = what == 0 ? 0.75 : what == 1 ? 0.2 : what == 2 ? 0.55 : what == 4 ? 0.8 : 0.15;
             float wide = clamp(vBed * 9.0, 0.7, 4.0);
-            vec4 t = texture(uTiles, vec3(q / wide, layer));
+            vec4 t = grain(q / wide, layer);
             vec2 g = (t.rg * 2.0 - 1.004) * rough;
             // Broad dents, so no pebble is a perfect egg.
-            vec4 dent = texture(uTiles, vec3(q / (wide * 5.0) + 0.37, ${LAYER.lumps}.0));
+            vec4 dent = grain(q / (wide * 5.0) + 0.37, ${LAYER.lumps}.0);
             g += (dent.rg * 2.0 - 1.004) * (what == 1 ? 0.35 : 0.8);
             bump = face.y >= max(face.x, face.z) ? vec3(-g.x, 0.0, -g.y) : face.x >= face.z ? vec3(0.0, -g.y, -g.x) : vec3(-g.x, -g.y, 0.0);
             float speck = 0.6 * t.a + 0.4 * t.b;
@@ -400,43 +403,47 @@ const DETAIL = {
             }
             // A cushion of moss: hundreds of little shoots, each standing up from it.
             if (uPhoto > 0.0 && what == 4) {
-              vec3 average = averageOf(uMoss), pic = laid(${reads('moss')}, q / ${MATERIALS.moss.repeat.toFixed(2)}, qx / ${MATERIALS.moss.repeat.toFixed(2)}, qy / ${MATERIALS.moss.repeat.toFixed(2)}, ${MATERIALS.moss.repeat.toFixed(2)}, 1.0);
-              bump *= 1.0 - 0.6 * uPhoto;
+              vec3 average = averageOf(uMoss), pic = average;
+              if (pics > 0.0) pic = mix(average, laid(${reads('moss')}, q / ${MATERIALS.moss.repeat.toFixed(2)}, qx / ${MATERIALS.moss.repeat.toFixed(2)}, qy / ${MATERIALS.moss.repeat.toFixed(2)}, ${MATERIALS.moss.repeat.toFixed(2)}, pics * 1.0), pics);
+              bump *= 1.0 - 0.6 * uPhoto * pics;
               diffuseColor.rgb = mix(diffuseColor.rgb, mix(plain * 1.35 * against(pic, average), pic * ${(MATERIALS.moss.lift / 0.62).toFixed(3)}, ${MATERIALS.moss.own.toFixed(2)}), uPhoto);
             }
             // A pebble is a bit of lava rock, but for the pale ones, which are shell and coral.
             if (uPhoto > 0.0 && what == 2) {
-              vec3 average = averageOf(uLava), pic = laid(${reads('lava')}, q / ${PEBBLE_WIDE}, qx / ${PEBBLE_WIDE}, qy / ${PEBBLE_WIDE}, ${PEBBLE_WIDE}, 0.5);
+              vec3 average = averageOf(uLava), pic = average;
+              if (pics > 0.0) pic = mix(average, laid(${reads('lava')}, q / ${PEBBLE_WIDE}, qx / ${PEBBLE_WIDE}, qy / ${PEBBLE_WIDE}, ${PEBBLE_WIDE}, pics * 0.5), pics);
               float lava = 1.0 - smoothstep(0.3, 0.55, plain.g);
               diffuseColor.rgb = mix(diffuseColor.rgb, plain * against(pic, average) * mix(1.0, 0.45 + 1.1 * speck, 0.45), uPhoto * mix(0.35, 1.0, lava));
             }
           }`,
   stick: /* glsl */ `
           {
-            vec4 t = texture(uTiles, vec3(vRoll.x * 0.16, vRoll.y * 0.045 + vFrom.x * 0.0, ${LAYER.fineLitter}.0));
-            float line = 0.5 + 0.5 * sin(vRoll.x * (what == 6 ? 40.0 : 14.0) + t.a * 5.0);
+            vec4 t = grain(vec2(vRoll.x * 0.16, vRoll.y * 0.045), ${LAYER.fineLitter}.0);
+            float line = 0.5 + 0.5 * (1.0 - bare) * sin(vRoll.x * (what == 6 ? 40.0 : 14.0) + t.a * 5.0);
             vec3 plain = diffuseColor.rgb;
             diffuseColor.rgb *= what == 6 ? 0.78 + 0.3 * line : 0.5 + 0.45 * line + 0.4 * t.b;
             // Twig bits are bark, laid small.
             if (uPhoto > 0.0 && what == 5) {
               vec2 at = vec2(vRoll.x, -vRoll.y) / ${TWIG_WIDE} + vColor.rg * 37.0;
-              vec3 average = averageOf(uBark), pic = laid(${reads('bark')}, at, dFdx(at), dFdy(at), ${TWIG_WIDE}, 1.0);
+              vec3 average = averageOf(uBark), pic = average;
+              if (pics > 0.0) pic = mix(average, laid(${reads('bark')}, at, dFdx(at), dFdy(at), ${TWIG_WIDE}, pics * 1.0), pics);
               diffuseColor.rgb = mix(diffuseColor.rgb, mix(plain * 0.95 * against(pic, average), pic * ${(MATERIALS.bark.lift / 1.8).toFixed(3)}, ${(MATERIALS.bark.own * 0.6).toFixed(3)}), uPhoto);
             }
             // A straw is a blade of grass gone dry: its veins, in its own colour.
             if (uPhoto > 0.0 && what == 6) {
-              vec3 average = averageOf(uGrass), pic = texture(uGrass, vec2(vRoll.x, -vRoll.y) / ${MATERIALS.grass.repeat.toFixed(2)} + vColor.rg * 37.0).rgb;
+              vec3 average = averageOf(uGrass), pic = average;
+              if (pics > 0.0) pic = mix(average, texture(uGrass, vec2(vRoll.x, -vRoll.y) / ${MATERIALS.grass.repeat.toFixed(2)} + vColor.rg * 37.0).rgb, pics);
               diffuseColor.rgb = mix(diffuseColor.rgb, plain * 0.93 * dot(against(pic, average), vec3(0.3, 0.6, 0.1)), uPhoto);
             }
           }`,
   scrap: /* glsl */ `
           {
             vec2 l = vRoll;
-            float rib = 1.0 - smoothstep(0.02, 0.07, abs(l.x));
+            float rib = (1.0 - bare) * (1.0 - smoothstep(0.02, 0.07, abs(l.x)));
             float side = abs(fract((l.y - abs(l.x) * 0.75) * 7.0) - 0.5) * 2.0;
-            vec4 t = texture(uTiles, vec3(vFrom.xz * 0.21, ${LAYER.fineLitter}.0));
+            vec4 t = grain(vFrom.xz * 0.21, ${LAYER.fineLitter}.0);
             float blotch = 0.55 + 0.65 * t.a;
-            float veins = 0.72 + 0.34 * smoothstep(0.0, 0.25, side);
+            float veins = mix(0.72 + 0.34 * smoothstep(0.0, 0.25, side), 1.02, bare);
             vec3 plain = diffuseColor.rgb;
             diffuseColor.rgb *= blotch * veins + rib * 0.35;
             if (uPhoto > 0.0) {
@@ -448,10 +455,12 @@ const DETAIL = {
                 look = plain * (0.82 + 0.3 * t.a);
               } else if (what == 9) {
                 // A curl of bark, its grain running along the gutter.
-                vec3 average = averageOf(uBark), pic = laid(${reads('bark')}, vec2(at.x, -at.y) / ${CURL_WIDE} + vColor.rg * 37.0, vec2(ax.x, -ax.y) / ${CURL_WIDE}, vec2(ay.x, -ay.y) / ${CURL_WIDE}, ${CURL_WIDE}, 1.0);
+                vec3 average = averageOf(uBark), pic = average;
+              if (pics > 0.0) pic = mix(average, laid(${reads('bark')}, vec2(at.x, -at.y) / ${CURL_WIDE} + vColor.rg * 37.0, vec2(ax.x, -ax.y) / ${CURL_WIDE}, vec2(ay.x, -ay.y) / ${CURL_WIDE}, ${CURL_WIDE}, pics * 1.0), pics);
                 look = mix(plain * against(pic, average), pic * ${(MATERIALS.bark.lift / 1.8).toFixed(3)}, ${MATERIALS.bark.own.toFixed(3)});
               } else {
-                vec3 average = averageOf(uDryLeaf), pic = laid(${reads('dryLeaf')}, at / ${MATERIALS.dryLeaf.repeat.toFixed(2)} + vColor.rg * 37.0, ax / ${MATERIALS.dryLeaf.repeat.toFixed(2)}, ay / ${MATERIALS.dryLeaf.repeat.toFixed(2)}, ${MATERIALS.dryLeaf.repeat.toFixed(2)}, 1.0);
+                vec3 average = averageOf(uDryLeaf), pic = average;
+              if (pics > 0.0) pic = mix(average, laid(${reads('dryLeaf')}, at / ${MATERIALS.dryLeaf.repeat.toFixed(2)} + vColor.rg * 37.0, ax / ${MATERIALS.dryLeaf.repeat.toFixed(2)}, ay / ${MATERIALS.dryLeaf.repeat.toFixed(2)}, ${MATERIALS.dryLeaf.repeat.toFixed(2)}, pics * 1.0), pics);
                 look = mix(plain * against(pic, average), pic * ${(MATERIALS.dryLeaf.lift / 1.8).toFixed(3)}, ${MATERIALS.dryLeaf.own.toFixed(3)}) * (veins + rib * 0.35);
               }
               diffuseColor.rgb = mix(diffuseColor.rgb, look, uPhoto);

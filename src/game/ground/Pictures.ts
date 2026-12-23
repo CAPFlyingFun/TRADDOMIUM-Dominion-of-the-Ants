@@ -14,6 +14,7 @@
  */
 import * as THREE from 'three';
 import { heightSide, heightUrl, MATERIAL_NAMES, MATERIALS, pictureBytes, pictureSide, pictureUrl, type MaterialName, type PictureQuality, type TextureChoice } from './materials';
+import { TEXTURE_LEVELS } from '../settings';
 import { leaning, REACH } from './relief';
 
 type Bitmap = { readonly width: number; readonly height: number; close?: () => void };
@@ -279,14 +280,37 @@ export class Pictures {
   }
 }
 
+const { max, high, medium, low, ultraLow, plain, picturesThin, plainThins } = TEXTURE_LEVELS;
+const cm = (n: number): string => n.toFixed(2);
+
+/** For the head of a fragment's work, before any picture is read. Whoever uses it is handed `uHer`. */
+export const LEVELS_GLSL = 'levels(length(vViewPosition + (viewMatrix * vec4(uHer, 1.0)).xyz));';
+
 /**
- * Reading them. `unrepeated` hides the tiling: it lays the picture twice, each
+ * Reading them, less and less finely the further from her (`TEXTURE_LEVELS`). A picture's smaller
+ * copies are already on the chip with it, so a lower level loads nothing: it reads one of those.
+ * `unrepeated` hides the tiling: it lays the picture twice, each
  * shifted by a number that changes every few repeats with `slow` (a slowly
  * changing noise, 0..1), and crosses over where the two are alike. The slopes
  * dx and dy are handed in, so it can be used behind an `if`.
  */
 export const PICTURES_GLSL = /* glsl */ `
 uniform float uPhoto;
+/** Where she is, in the scene. */
+uniform vec3 uHer;
+/** How much of the pictures is seen here, 0..1: at 0 there is only their average colour. How much they stand up. How much the grain under them has gone too. */
+float pics = 1.0, stands = 1.0, bare = 0.0;
+/** The smallest part of a picture that is told apart here, as a share of its width. */
+float finest = 0.0;
+void levels(float d) {
+  vec4 past = clamp(vec4(d) - vec4(${[max, high, medium, low].map(cm).join(', ')}), 0.0, 1.0);
+  pics = 1.0 - smoothstep(${cm(picturesThin)}, ${cm(ultraLow + 1)}, d);
+  stands = 1.0 - smoothstep(${cm(max)}, ${cm(high + 1)}, d);
+  bare = smoothstep(${cm(plainThins)}, ${cm(plain + 1)}, d);
+  finest = past.x > 0.0 ? exp2(dot(past, vec4(1.0)) - 11.0) : 0.0;
+}
+/** A step to the next pixel, never shorter than what is told apart. */
+vec2 coarse(vec2 d) { return finest > 0.0 ? d * max(1.0, finest * inversesqrt(max(dot(d, d), 1e-14))) : d; }
 /** The picture's average colour: its smallest copy. */
 vec3 averageOf(sampler2D map) { return textureLod(map, vec2(0.5), 20.0).rgb; }
 /** How much lighter or darker, and what other tint, a point is than the whole. Eased, or a colour the picture has next to none of would run wild. */
@@ -296,8 +320,8 @@ uniform sampler2DArray uRelief;
 /** Everything the pictures raise a point by: how much higher it is, cm, one pixel to the right and one pixel up. */
 vec2 rise = vec2(0.0);
 /** Lean with a picture laid wide cm across. much: 1 is as it is, 0 is flat. */
-void lean(float layer, vec2 at, vec2 dx, vec2 dy, float wide, float much) {
-  vec2 s = (textureGrad(uRelief, vec3(at, layer), dx, dy).xy * 2.0 - 1.0039) * ${(REACH * 255 / 254).toFixed(4)} * wide * much;
+void lean(float layer, vec2 at, vec2 dx, vec2 dy, vec2 cx, vec2 cy, float wide, float much) {
+  vec2 s = (textureGrad(uRelief, vec3(at, layer), cx, cy).xy * 2.0 - 1.0039) * ${(REACH * 255 / 254).toFixed(4)} * wide * much;
   rise += vec2(dot(s, dx), dot(s, dy));
 }
 /** Tilt the light's idea of a surface by all of that. Steps are eased: a leaf's edge is a slope to the light, never a cliff. */
@@ -309,8 +333,9 @@ vec3 raised(vec3 n, vec3 at, vec2 up) {
 }
 /** A picture's colour, leaning with it. */
 vec3 laid(sampler2D map, float layer, vec2 at, vec2 dx, vec2 dy, float wide, float much) {
-  if (much > 0.004) lean(layer, at, dx, dy, wide, much);
-  return textureGrad(map, at, dx, dy).rgb;
+  vec2 cx = coarse(dx), cy = coarse(dy);
+  if (much > 0.004) lean(layer, at, dx, dy, cx, cy, wide, much);
+  return textureGrad(map, at, cx, cy).rgb;
 }
 /** The same without its tiling showing. */
 vec3 unrepeated(sampler2D map, float layer, vec2 at, vec2 dx, vec2 dy, float slow, float wide, float much) {
@@ -318,11 +343,12 @@ vec3 unrepeated(sampler2D map, float layer, vec2 at, vec2 dx, vec2 dy, float slo
   vec2 one = at + sin(vec2(3.0, 7.0) * i), two = at + sin(vec2(3.0, 7.0) * (i + 1.0));
   // Most of the ground is one or the other, and is read once.
   if (part < 0.2 || part > 0.8) return laid(map, layer, part < 0.5 ? one : two, dx, dy, wide, much);
-  vec3 a = textureGrad(map, one, dx, dy).rgb, b = textureGrad(map, two, dx, dy).rgb;
+  vec2 cx = coarse(dx), cy = coarse(dy);
+  vec3 a = textureGrad(map, one, cx, cy).rgb, b = textureGrad(map, two, cx, cy).rgb;
   float over = smoothstep(0.32, 0.68, part - clamp(0.35 * dot(a - b, vec3(1.0)), -0.12, 0.12));
   if (much > 0.004) {
-    lean(layer, one, dx, dy, wide, much * (1.0 - over));
-    lean(layer, two, dx, dy, wide, much * over);
+    lean(layer, one, dx, dy, cx, cy, wide, much * (1.0 - over));
+    lean(layer, two, dx, dy, cx, cy, wide, much * over);
   }
   return mix(a, b, over);
 }

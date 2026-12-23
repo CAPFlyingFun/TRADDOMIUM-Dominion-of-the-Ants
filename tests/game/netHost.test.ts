@@ -153,6 +153,27 @@ describe('in the air without wings', () => {
     expect(refused(c)).toBeGreaterThan(0);
   });
 
+  it('a phone that stops for a while in the middle of a hop isn’t taken for one that hovers', () => {
+    for (const stall of [600, 1000, 2500]) {
+      const c = start();
+      up(c, 180, 3.7);
+      c.table.pass(stall);
+      up(c, 350, -1.9);
+      c.walk(200, 5);
+      expect(refused(c)).toBe(0);
+    }
+  });
+
+  it('but saying next to nothing is no way to hover', () => {
+    const c = start();
+    up(c, 180, 3.7);
+    for (let i = 0; i < 6; i += 1) {
+      c.table.pass(3000);
+      up(c, 70, 0);
+    }
+    expect(refused(c)).toBeGreaterThan(0);
+  });
+
   it('she can’t climb on air: only as high as a hop goes', () => {
     const c = start();
     up(c, 700, 16);

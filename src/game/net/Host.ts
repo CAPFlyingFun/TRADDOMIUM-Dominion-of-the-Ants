@@ -18,6 +18,10 @@
  * trusts a phone that says "my feet are on something". What it does know is
  * speed, time in the air, and the size of the island.
  *
+ * TIME IN THE AIR IS HERS, NOT THE CLOCK'S. A phone that stops for a second in the
+ * middle of a hop has an ant that stopped too, so a long silence counts as next to
+ * no time aloft. And playing alone nobody can be cheated: there her word is good.
+ *
  * Pure.
  */
 import { PLAYER_PALETTE, colorFor } from '../../engine/actor/playerColor';
@@ -31,7 +35,7 @@ import { Territories, type Visitor } from '../world/territories';
 import { ClockLine } from './ClockLine';
 import { AIR, OUT_OF_SIGHT, SPEED_STEPS, STEPS_PER_CM, WATER, copyWirePose, newWirePose, readPose, sameWirePose, type WirePose } from './pose';
 import {
-  CLAIM, CLAIM_BYTES, PING, PING_BYTES, PROTOCOL, ViewWriter, readPhoneMessage, viewOf, writeClock, writeCorrection,
+  CLAIM, CLAIM_BYTES, CLAIM_MS, PING, PING_BYTES, PROTOCOL, ViewWriter, readPhoneMessage, viewOf, writeClock, writeCorrection,
   type Hello, type HostMessage, type Person, type RoomState, type SorryReason,
 } from './protocol';
 
@@ -46,6 +50,12 @@ export const AWAY_CREDIT_MS = 120_000;
 export const FALL_SPEED = 1000;
 /** An ant without wings may be in the air for as long as this world's hop lasts, and this much more, before she has to be falling... */
 export const HANG_SLACK_MS = 400;
+/** However long a frame takes, she lives no more than this of it, ms (`World.update`). */
+const FRAME_MOST_MS = 50;
+/** Claims further apart than this, ms, come from a phone that is struggling: one frame each. */
+const STRUGGLING_MS = CLAIM_MS * 1.2;
+/** But a tenth of a silence counts at least, or saying little would be a way to hover. */
+const SILENCE_SHARE = 0.1;
 /** ...at least this fast, cm/s, or this share of how fast this world's air lets her fall, if that is less. */
 export const LEAST_FALL = 20;
 const LEAST_SHARE = 0.4;
@@ -104,6 +114,8 @@ export interface HostPort {
 export interface HostOptions {
   /** What `save` returned earlier. Anything unreadable just means a new room. */
   readonly saved?: unknown;
+  /** One phone's own world, with the host inside that phone: she is where she says she is. */
+  readonly alone?: boolean;
 }
 
 /** Everything about a room worth keeping while nobody is in it. */
@@ -184,7 +196,8 @@ interface Member {
   readonly clock: ClockLine;
   /** Host time her pose was true. */
   stamp: number;
-  airSince: number | null;
+  /** How long she has been aloft by her own time, ms. Null: she isn't. */
+  airMs: number | null;
   airFrom: number;
   /** Changes with every new pose; 0 is never used. */
   version: number;
@@ -217,12 +230,15 @@ export class Host {
   /** Goes up when something changed that must not be lost: who is in the room, who made it, its settings. */
   mustSave = 0;
 
+  private readonly alone: boolean;
+
   constructor(nowMs: number, options: HostOptions = {}) {
     this.startedAt = nowMs;
     this.steppedAt = nowMs;
     this.bornAt = nowMs;
     this.settings = readSettings({});
     this.before = this.settings;
+    this.alone = options.alone === true;
     this.restore(options.saved, nowMs);
   }
 
@@ -368,7 +384,7 @@ export class Host {
     member.correction = 0;
     member.corrected = false;
     member.clock.reset();
-    member.airSince = null;
+    member.airMs = null;
     // A game that starts afresh puts her on the ground, whatever she was doing before.
     if (!hello.again) member.freeHeight = true;
     member.link = link;
@@ -390,7 +406,7 @@ export class Host {
       player, id, name, ant, color: '', seat: -1, link: null, seenAt: nowMs,
       pose: newWirePose(), footing: newWirePose(), hasPlace: false, placed: false, freeHeight: true,
       budget: 0, fall: 0, budgetAt: nowMs, agreedAt: nowMs, creditUntil: 0,
-      correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airSince: null, airFrom: 0, version: 0,
+      correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airMs: null, airFrom: 0, version: 0,
     };
   }
 
@@ -542,12 +558,12 @@ export class Host {
 
     const real = next.mode <= 2 && Math.abs(next.x) <= HALF_ISLAND && Math.abs(next.z) <= HALF_ISLAND
       && next.height >= LOWEST * STEPS_PER_CM && next.height <= HIGHEST * STEPS_PER_CM;
-    if (!real || cost > m.budget || dropped + (bobbing ? rise : 0) > m.fall) {
+    if (!real || (!this.alone && (cost > m.budget || dropped + (bobbing ? rise : 0) > m.fall))) {
       if (m.freeHeight && real) m.pose.height = next.height;
       this.refuse(link, m, nowMs);
       return;
     }
-    if (!this.mayBeAloft(m, next, nowMs)) {
+    if (!this.alone && !this.mayBeAloft(m, next, passed, nowMs)) {
       copyWirePose(m.pose, m.footing);
       this.refuse(link, m, nowMs);
       return;
@@ -582,20 +598,21 @@ export class Host {
   }
 
   /** Wings, or a hop no longer and no higher than this world allows, or really falling. */
-  private mayBeAloft(m: Member, next: WirePose, nowMs: number): boolean {
+  private mayBeAloft(m: Member, next: WirePose, passed: number, nowMs: number): boolean {
     if (next.mode !== AIR || ANT_KINDS[m.ant].flies) {
-      m.airSince = null;
+      m.airMs = null;
       return true;
     }
-    if (m.airSince === null) {
-      m.airSince = nowMs;
+    if (m.airMs === null) {
+      m.airMs = 0;
       m.airFrom = next.height;
       if (!m.placed) copyWirePose(m.footing, next);
       return true;
     }
+    m.airMs += passed <= STRUGGLING_MS ? passed : Math.max(FRAME_MOST_MS, passed * SILENCE_SHARE);
     const { ms, rise, least } = this.hopLimits(m, nowMs);
     if ((next.height - m.airFrom) / STEPS_PER_CM > rise) return false;
-    const hanging = nowMs - m.airSince - ms;
+    const hanging = m.airMs - ms;
     return hanging <= 0 || (m.airFrom - next.height) / STEPS_PER_CM >= (hanging / 1000) * least;
   }
 
@@ -604,7 +621,7 @@ export class Host {
     m.correction = (m.correction + 1) % 256;
     m.correctedAt = nowMs;
     m.corrected = true;
-    m.airSince = null;
+    m.airMs = null;
     m.pose.speed = 0;
     if (m.placed) {
       this.poseVersion += 1;

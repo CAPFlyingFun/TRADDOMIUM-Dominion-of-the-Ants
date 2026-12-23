@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 describe('playing solo', () => {
-  it('goes through the same host: it lets you in, keeps the time, and checks your steps', async () => {
+  it('goes through the same host: it lets you in, keeps the time, and takes your word for where you are', async () => {
     const link = openLocalWorld({ identity: me, settings: { ...DEFAULT_SETTINGS, sprintSpeed: 25 } });
     await link.ready;
     expect(link.status).toMatchObject({ state: 'solo', players: 1, refused: 0, mayChangeSettings: true });
@@ -54,18 +54,18 @@ describe('playing solo', () => {
     expect(link.worldMs()).toBeGreaterThan(4900);
     expect(link.worldMs()).toBeLessThan(5100);
     await frames(10, 0);
-    const was = x;
+    // Nobody to cheat here, so nothing she does is ever undone, however odd it looks.
     x += 400;
     await frames(5, 0);
-    expect(link.status.refused).toBe(1);
-    expect(corrected[0].at.wx).toBeCloseTo(was, 1);
+    expect(link.status.refused).toBe(0);
+    expect(corrected.length).toBe(0);
     link.requestSettings({ sprintSpeed: 40 });
     await breathe();
     expect(link.settings.now).toMatchObject({ sprintSpeed: 40, dayMinutes: DEFAULT_SETTINGS.dayMinutes });
     // The phone sleeps for an hour, and the game is simply still there.
     clock += 3_600_000;
     await frames(300, 30);
-    expect(link.status).toMatchObject({ state: 'solo', players: 1, refused: 1 });
+    expect(link.status).toMatchObject({ state: 'solo', players: 1, refused: 0 });
     expect(link.worldMs()).toBeGreaterThan(3_600_000);
     link.close();
     expect(link.status.state).toBe('left');
