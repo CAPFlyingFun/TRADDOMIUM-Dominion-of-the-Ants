@@ -233,6 +233,19 @@ export const WASH_FLOOR = 0.55;
  */
 export const SHEEN_NIGHT_FLOOR = 0.12;
 
+/**
+ * HOW MUCH OF THE SEA IS DRAWN, by how far off it is: world units from the
+ * eye, where each thing begins to go and where it is gone. Past the last of
+ * them the sea is its colour, its depth and the sky in it, and no picture is
+ * looked up for it at all.
+ */
+export interface SeaLevels {
+  /** The four sizes of ripple, broadest first, as in `OCTAVES`. A finer one never outlasts a broader. */
+  readonly ripples: readonly (readonly [number, number])[];
+  /** The foam along the shore. */
+  readonly shoreFoam: readonly [number, number];
+}
+
 export interface WaterLookOpts {
   /** The sea whose table this shader bakes. The one shared surface. */
   readonly swell: SeaSwell;
@@ -366,6 +379,8 @@ export interface WaterLookOpts {
    * Only the look: no wave, no vertex and no texture is different.
    */
   readonly shore?: boolean;
+  /** What is left out farther off. Without it every ripple is worked out to the horizon. */
+  readonly levels?: SeaLevels;
 }
 
 /** Where the shore's foam begins to go and where it is gone, world units from the eye. */
@@ -413,7 +428,7 @@ export interface WaterLook {
  * and the two-phase form must be provably the same arithmetic as the
  * one-phase form when the flow is zero.
  */
-export function rippleChunk(octaves: number, advected: boolean): string {
+export function rippleChunk(octaves: number, advected: boolean, levels?: SeaLevels): string {
   const used = OCTAVES.slice(0, Math.max(1, Math.min(MAX_OCTAVES, Math.round(octaves))));
   /**
    * ONE OCTAVE'S TAP, IN LOCAL SPACE.
@@ -437,6 +452,20 @@ export function rippleChunk(octaves: number, advected: boolean): string {
   const tap = (phase: string, o: typeof OCTAVES[number], i: number): string =>
     `  ${phase} += (texture2D(uRipple, (rrot(${o.rot.toFixed(1)}) * (vLocal - ${advected ? (phase === 'rn0' ? 'a0' : 'a1') : 'vec2(0.0)'}) + uOct[${i}]) / ${o.tile.toFixed(1)} + uTime * vec2(${o.sx.toFixed(3)}, ${o.sy.toFixed(3)})).xyz - 0.5)${o.weight === 1 ? '' : ` * ${o.weight.toFixed(1)}`};`;
 
+  if (!advected && levels !== undefined) {
+    // EACH ONE INSIDE THE ONE BEFORE, so far water asks one question and is
+    // done. A branch closes where its ripple has faded to nothing, so what a
+    // picture read at its very edge may get wrong is multiplied by nothing.
+    const open = used.map((o, i) => {
+      const [from, to] = levels.ripples[i];
+      return `  if (seen < ${to.toFixed(1)}) {\n  float still = 1.0 - smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, seen);\n${tap('rn0', o, i).replace(/;$/, ' * still;')}`;
+    });
+    return `
+        vec3 rn0 = vec3(0.0);
+${open.join('\n')}
+  ${'}'.repeat(used.length)}
+        gRn = rn0;`;
+  }
   if (!advected) {
     // ONE PHASE. With no current there is nothing to advect along and
     // nothing to crossfade: `mix(x, x, t)` is `x`.
@@ -551,6 +580,8 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
   };
   const isSea = opts.ocean !== false;
   const shore = opts.shore === true;
+  const { levels } = opts;
+  const [shoreFoamNear, shoreFoamFar] = levels?.shoreFoam ?? [SHORE_FOAM_NEAR, SHORE_FOAM_FAR];
   const swell = opts.swellRim;
 
   const material = new THREE.MeshStandardMaterial({
@@ -598,6 +629,7 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
     `oct${octaves}`, advected ? 'adv' : 'still',
     opts.green, opts.surf, opts.edgeLo, opts.edgeHi,
     opts.midAt, opts.deepAt, opts.texAmp, opts.sink, shore ? 'shore' : '-',
+    levels === undefined ? '-' : JSON.stringify(levels),
   ].join(':');
 
   // A ratio, not a colour: a Vector3 so nobody converts it.
@@ -686,7 +718,7 @@ ${swell ? `          float handOver = 1.0 - smoothstep(${swell.alphaLo.toFixed(1
           if (edge${swell ? ' * handOver' : ''}${opts.hole ? ' * aside' : ''} < 0.005) discard;
           // Films barely ripple; a body of water carries the full skin.
           gBody = smoothstep(0.0, 25.0, depth);
-${rippleChunk(octaves, advected)}
+${levels === undefined ? '' : '          float seen = length(vViewPosition);\n'}${rippleChunk(octaves, advected, levels)}
 
           // COLOUR. Three stops, wide handovers — the wearer picks where
           // (midAt/deepAt), so the ramp spans several bathymetry cells
@@ -735,7 +767,7 @@ ${shore ? `          // The first metre of it is brighter still: the sand's own 
           float foam = 0.0;
           ${shore ? `// Along the shore it goes much farther out. What a pixel can't hold there is taken out by the three knees below.
           float open = micro;
-          micro = max(micro, (1.0 - smoothstep(${SHORE_FOAM_NEAR.toFixed(1)}, ${SHORE_FOAM_FAR.toFixed(1)}, length(vViewPosition))) * smoothstep(240.0, 170.0, depth));` : ''}
+          micro = max(micro, (1.0 - smoothstep(${shoreFoamNear.toFixed(1)}, ${shoreFoamFar.toFixed(1)}, length(vViewPosition))) * smoothstep(240.0, 170.0, depth));` : ''}
           if (micro > 0.0) {
           // THE BREAK. The swell dies at the shore fade and this is where
           // its energy goes: foam fronts that MARCH SHOREWARD on the

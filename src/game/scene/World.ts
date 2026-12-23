@@ -63,8 +63,6 @@ export interface WorldOptions {
 const SKYWARD = v3(0, 1, 0);
 /** Milliseconds the loading screen waits for the pictures once everything else is there. */
 const PICTURES_WAIT = 4000;
-/** No wave stands higher than this over the sea's level, cm (`Island.lookForSea`). */
-const SEA_WAVES = 100;
 
 interface Other {
   readonly view: AntView;
@@ -306,7 +304,7 @@ export class World {
       dots: this.dots.layers, sky: this.island.dome,
       toHer: this.camera.firstPerson ? 0 : this.me.group.position.distanceTo(this.passes.near.position),
       without: (reach) => this.notWithin(reach),
-      sea: [this.island.ocean.sheets.far, this.island.ocean.sheets.near],
+      sea: [...this.island.ocean.sheets.far.pieces, ...this.island.ocean.sheets.near.pieces],
     });
     if (this.blur.showing) {
       const { body } = this;
@@ -337,11 +335,14 @@ export class World {
     if (gl.getPixelRatio() !== this.dots.screen) gl.setPixelRatio(this.dots.screen);
   }
 
-  /** What isn't within so many cm of the eye: plants of which none is, and the sea from above its waves. */
+  /** What isn't within so many cm of the eye: plants of which none is, and the sea where there is none. */
   private notWithin(reach: number): readonly THREE.Object3D[] {
     const { island, passes: { near: { position } } } = this;
     const out = [...this.closeUp.without(island.objects.group, position, reach)];
-    if (position.y - reach > SEA_WAVES) out.push(island.ocean.sheets.near, island.ocean.sheets.far);
+    // `reach` is straight ahead. In the corners of the picture it is nearly twice as far.
+    const { near, far } = island.ocean.sheets;
+    out.push(...far.pieces);
+    if (!island.ocean.within(toWorld(local(position.x, position.z)), position.y, reach * 2)) out.push(...near.pieces);
     return out;
   }
 
@@ -356,8 +357,8 @@ export class World {
       return p === island.group || (p === plants && this.farPlants.has(o.name) && o.userData.close !== true);
     });
     const { near, far } = island.ocean.sheets;
-    show(near, island.seaNear, island.ocean.nearReach > SPLIT * 0.95);
-    show(far, island.seaNear, true);
+    for (const o of near.pieces) show(o, island.seaNear, island.ocean.nearReach > SPLIT * 0.95);
+    for (const o of far.pieces) show(o, island.seaNear, true);
   }
 
   resize(width: number, height: number): void {

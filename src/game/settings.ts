@@ -146,6 +146,18 @@ export const TEXTURE_LEVELS = Object.freeze({
 });
 
 /**
+ * HOW MUCH OF THE SEA IS DRAWN, by how far it is from the eye, cm: where each thing begins to thin out and where it is
+ * gone. Joshua's idea: far off only its colour, nearer the ripples, then foam and waves. The places were measured, by
+ * taking out one size of ripple at a time from 15 cm to 200 m up: each goes where nobody could see it any more. How far
+ * the waves themselves stand is the graphics setting's (`waveRadius`): on medium they are whole to 12 m and flat at 41.
+ */
+export const SEA_LEVELS = Object.freeze({
+  /** The four sizes of ripple: 8.65 m, 2.3 m, 1 m and 45 cm of water to a picture. Past the first of them no picture is read. */
+  ripples: Object.freeze([[4000, 7000], [2000, 4000], [1500, 3000], [400, 1000]] as const),
+  shoreFoam: Object.freeze([3500, 7000] as const),
+});
+
+/**
  * HOW FAR ROUND HER THE PICTURES HAVE DEPTH, in her own body lengths. Joshua's number: to `whole` they stand up and lean,
  * at `none` they are flat, and in between they lie down bit by bit, or there would be a ring round her.
  */

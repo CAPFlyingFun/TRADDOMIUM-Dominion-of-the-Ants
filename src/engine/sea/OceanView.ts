@@ -29,11 +29,10 @@
  * WHAT THE QUALITY TIER ACTUALLY MOVES HERE
  *
  * v0 drew 257² + 241² = 124,130 vertices, every frame, at every setting,
- * with `frustumCulled = false`. The culling flag is right and stays —
- * both sheets are centred on the camera, so their bounding spheres
- * always contain it and a frustum test could never reject them; turning
- * it on would buy a test and cull nothing. What was wrong is that the
- * COUNT was not a choice.
+ * with `frustumCulled = false`: both sheets are centred on the camera, so
+ * a sheet whole could never be found out of sight. What was wrong is that
+ * the COUNT was not a choice. (Out of sight is asked of PIECES now, which
+ * can be: see `SeaSheet`.)
  *
  * The two sheets scale differently, because they are for different
  * things:
@@ -61,7 +60,7 @@ import type { Heightfield } from '../world/heightfield';
 import { toLocal } from '../world/origin';
 import type { SeaSwell } from '../world/sea/swell';
 import type { SeaTextures } from './SeaTextures';
-import { makeWaterLook, type WaterLook } from './waterLook';
+import { makeWaterLook, type SeaLevels, type WaterLook } from './waterLook';
 import { DETAIL_TIERS, waveRadius, type DetailTier } from '../assets/detailQuality';
 
 /**
@@ -258,8 +257,48 @@ export const TIER_OCTAVES: Readonly<Record<DetailTier, number>> = Object.freeze(
   'ultra-high': 4,
 });
 
-interface Sheet {
+/**
+ * A SHEET IS DRAWN IN PIECES. They share its vertices; each has its own
+ * triangles and its own ball to be judged by, so what is behind her, or over
+ * land, or in another of the pictures a frame is made of, costs nothing.
+ *
+ * Whole, both sheets were drawn again for every such picture: on the beach
+ * 644,000 triangles a frame, of 1.6 million, and as many when she looked
+ * straight down at dry sand (Joshua, 2026-12-23: "before I got to the water,
+ * my FPS was around 40").
+ */
+export interface SeaSheet {
+  readonly pieces: readonly THREE.Mesh[];
+  readonly material: THREE.MeshStandardMaterial;
+}
+
+interface Piece {
   readonly mesh: THREE.Mesh;
+  /** Its first and last vertex along each side. */
+  readonly c0: number;
+  readonly c1: number;
+  readonly r0: number;
+  readonly r1: number;
+  /** Whether there is water anywhere on it. */
+  wet: boolean;
+}
+
+/** Taller than any wave the sea can make, world units: only for judging what is in sight. */
+const HIGHEST_WAVE = 100;
+/** Cells along a piece, more or less, and the most pieces along a sheet: each one in sight is a draw of its own. */
+const PIECE_CELLS = 36;
+const MOST_PIECES = 8;
+/** Depths where each sheet begins to be drawn: the first of the two `edge`s below. */
+const NEAR_EDGE = 0.2;
+const FAR_EDGE = -300;
+
+interface Sheet extends SeaSheet {
+  readonly place: THREE.Group;
+  readonly parts: readonly Piece[];
+  readonly position: THREE.BufferAttribute;
+  readonly depth: THREE.BufferAttribute;
+  /** No water is drawn where it is shallower than this. */
+  readonly edge: number;
   readonly look: WaterLook;
   readonly depthAttr: Float32Array;
   readonly n: number;
@@ -283,6 +322,8 @@ export interface OceanViewOptions {
    * separately (`assets/detailQuality.ts`).
    */
   readonly detail: DetailTier;
+  /** What is left out farther off (`waterLook.ts`). Without it the whole look runs to the horizon. */
+  readonly levels?: SeaLevels;
 }
 
 /**
@@ -388,9 +429,10 @@ export class OceanView {
       green: 0,
       surf: 1,
       sink: true,
-      edgeLo: 0.2,
+      edgeLo: NEAR_EDGE,
       edgeHi: 2.5,
       shore: true,
+      levels: options.levels,
       midAt: 700,
       deepAt: 2_600,
       texAmp: 0.4,
@@ -405,11 +447,11 @@ export class OceanView {
     // THE FAR SHEET'S CELLS ARE THIRTY METRES, so what it thinks of the
     // depth near a beach is a guess. It draws right up to where the
     // guess says two metres of LAND, and the land itself hides it there.
-    const farLook = makeWaterLook({ ...skin, edgeLo: -300, edgeHi: -200, hole: { lo: handLo, hi: handHi } });
+    const farLook = makeWaterLook({ ...skin, edgeLo: FAR_EDGE, edgeHi: -200, hole: { lo: handLo, hi: handHi } });
     // It never writes depth: it is the sheet UNDERNEATH, and a
     // transparent surface that writes depth rejects the one in front.
     farLook.material.depthWrite = false;
-    this.far = this.sheet(counts.far, farCellFor(counts.far, 0), farLook, 1);
+    this.far = this.sheet(counts.far, farCellFor(counts.far, 0), farLook, 1, FAR_EDGE);
 
     const nearLook = makeWaterLook({
       ...skin,
@@ -425,34 +467,97 @@ export class OceanView {
     // What the push was for, water and sand in one plane, happens only
     // at the waterline itself, under the wash.
     for (const { material } of [farLook, nearLook]) material.polygonOffset = false;
-    this.near = this.sheet(counts.near, NEAR_CELL, nearLook, 2);
+    this.near = this.sheet(counts.near, NEAR_CELL, nearLook, 2, NEAR_EDGE);
   }
 
-  /** The two drawn sheets, for a renderer that wants to skip one. */
-  get sheets(): { readonly near: THREE.Mesh; readonly far: THREE.Mesh } {
-    return { near: this.near.mesh, far: this.far.mesh };
+  /** The two drawn sheets, for a renderer that wants to skip one, or some of one. */
+  get sheets(): { readonly near: SeaSheet; readonly far: SeaSheet } {
+    return { near: this.near, far: this.far };
   }
 
-  private sheet(n: number, cell: number, look: WaterLook, order: number): Sheet {
-    const geometry = lattice(n, cell);
-    const mesh = new THREE.Mesh(geometry, look.material);
-    mesh.renderOrder = order;
-    // Both sheets are centred on the camera, so their bounding spheres
-    // always contain it: a frustum test could never reject them, and
-    // skipping it is the cheaper honest answer. What the tier moves is
-    // the vertex COUNT — see the header.
-    mesh.frustumCulled = false;
-    this.group.add(mesh);
-    return {
-      mesh,
+  /**
+   * Whether there is water to be seen within `reach` of an eye so far above
+   * the sea. The far sheet is never that near: it has a hole there.
+   */
+  within(at: WorldPoint, height: number, reach: number): boolean {
+    const { n, cell, centre, depthAttr } = this.near;
+    if (centre === null || Math.abs(height) - this.swell.reach() > reach) return false;
+    const x = (at.wx - centre.wx) / cell + n / 2, z = (at.wz - centre.wz) / cell + n / 2, r = reach / cell;
+    for (let row = Math.max(0, Math.floor(z - r)); row <= Math.min(n - 1, Math.ceil(z + r)); row += 1) {
+      for (let col = Math.max(0, Math.floor(x - r)); col <= Math.min(n - 1, Math.ceil(x + r)); col += 1) {
+        if (depthAttr[row * n + col] > NEAR_EDGE) return true;
+      }
+    }
+    return false;
+  }
+
+  private sheet(n: number, cell: number, look: WaterLook, order: number, edge: number): Sheet {
+    const vertices = lattice(n, cell);
+    const place = new THREE.Group();
+    const sides = Math.min(MOST_PIECES, Math.max(1, Math.round((n - 1) / PIECE_CELLS)));
+    const at = Array.from({ length: sides + 1 }, (_, i) => Math.round((i * (n - 1)) / sides));
+    const parts: Piece[] = [];
+    for (let r = 0; r < sides; r += 1) {
+      for (let c = 0; c < sides; c += 1) {
+        const span = { c0: at[c], c1: at[c + 1], r0: at[r], r1: at[r + 1] };
+        const geometry = new THREE.BufferGeometry();
+        for (const name of Object.keys(vertices.attributes)) geometry.setAttribute(name, vertices.attributes[name]);
+        geometry.setIndex(trianglesOf(n, span));
+        geometry.boundingSphere = new THREE.Sphere();
+        const mesh = new THREE.Mesh(geometry, look.material);
+        mesh.renderOrder = order;
+        place.add(mesh);
+        parts.push({ mesh, ...span, wet: true });
+      }
+    }
+    this.group.add(place);
+    const depth = vertices.getAttribute('depth') as THREE.BufferAttribute;
+    const sheet: Sheet = {
+      place,
+      parts,
+      pieces: parts.map((p) => p.mesh),
+      material: look.material,
+      position: vertices.getAttribute('position') as THREE.BufferAttribute,
+      depth,
+      edge,
       look,
-      depthAttr: (geometry.getAttribute('depth') as THREE.BufferAttribute).array as Float32Array,
+      depthAttr: depth.array as Float32Array,
       n,
       cell,
       recentre: recentreOf(n, cell),
       centre: null,
       filledAt: -1,
     };
+    this.encircle(sheet);
+    return sheet;
+  }
+
+  /** The ball each piece lies in, waves and all. */
+  private encircle(sheet: Sheet): void {
+    const { n, cell } = sheet;
+    for (const { mesh, c0, c1, r0, r1 } of sheet.parts) {
+      const ball = mesh.geometry.boundingSphere as THREE.Sphere;
+      ball.center.set(((c0 + c1 - n) / 2) * cell, 0, ((r0 + r1 - n) / 2) * cell);
+      ball.radius = Math.hypot(((c1 - c0) / 2) * cell, ((r1 - r0) / 2) * cell, HIGHEST_WAVE);
+    }
+  }
+
+  /**
+   * Which pieces there is anything of, and in what order the near ones come:
+   * nearest first, so that a crest covers the water behind it rather than
+   * being laid over it, whichever way she looks.
+   */
+  private sortPieces(at: WorldPoint): void {
+    for (const p of this.far.parts) p.mesh.visible = p.wet;
+    const { parts, centre, n, cell } = this.near;
+    if (centre === null) return;
+    const x = (at.wx - centre.wx) / cell + n / 2, z = (at.wz - centre.wz) / cell + n / 2;
+    for (const p of parts) {
+      const dx = Math.max(p.c0 - x, x - p.c1, 0), dz = Math.max(p.r0 - z, z - p.r1, 0);
+      const off = Math.hypot(dx, dz) * cell;
+      p.mesh.visible = p.wet && off < this.nearReach;
+      p.mesh.renderOrder = 2 + Math.min(0.9, Math.hypot((p.c0 + p.c1) / 2 - x, (p.r0 + p.r1) / 2 - z) / (2 * n));
+    }
   }
 
   /**
@@ -487,6 +592,7 @@ export class OceanView {
     // doubled water on one side and none on the other.
     this.near.look.setEye(at.wx, at.wz);
     this.far.look.setHole(at.wx, at.wz);
+    this.sortPieces(at);
     if (nearRefilled) {
       const centre = this.near.centre as WorldPoint;
       // THE SEA IS DRAWN ON THIS LATTICE, so gameplay is sampled on it
@@ -515,7 +621,7 @@ export class OceanView {
     sheet.cell = cell;
     sheet.recentre = recentreOf(sheet.n, cell);
     const span = sheet.n * cell;
-    const position = sheet.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const { position } = sheet;
     const xyz = position.array as Float32Array;
     for (let cy = 0; cy < sheet.n; cy += 1) {
       for (let cx = 0; cx < sheet.n; cx += 1) {
@@ -525,10 +631,7 @@ export class OceanView {
       }
     }
     position.needsUpdate = true;
-    // A sphere sized for the old span would cull nothing here (both
-    // sheets are frustum-exempt) but would be a lie to anything that
-    // later asks the geometry how big it is.
-    sheet.mesh.geometry.computeBoundingSphere();
+    this.encircle(sheet);
     sheet.centre = null;
   }
 
@@ -560,9 +663,18 @@ export class OceanView {
         sheet.depthAttr[row + cx] = -this.field.heightAt(world(start.wx + cx * sheet.cell, start.wz));
       }
     }
-    sheet.mesh.geometry.getAttribute('depth').needsUpdate = true;
+    sheet.depth.needsUpdate = true;
+    for (const p of sheet.parts) p.wet = this.isWet(sheet, p);
     this.seat(sheet);
     return true;
+  }
+
+  /** Whether any corner of a piece is deep enough to be drawn: between corners it is never deeper. */
+  private isWet({ n, edge, depthAttr }: Sheet, { c0, c1, r0, r1 }: Piece): boolean {
+    for (let row = r0; row <= r1; row += 1) {
+      for (let i = row * n + c0; i <= row * n + c1; i += 1) if (depthAttr[i] > edge) return true;
+    }
+    return false;
   }
 
   /** Re-seat both sheets after an origin rebase. */
@@ -576,7 +688,7 @@ export class OceanView {
     const centre = sheet.centre;
     if (centre === null) return;
     const seat = toLocal(centre);
-    sheet.mesh.position.set(seat.lx, 0, seat.lz);
+    sheet.place.position.set(seat.lx, 0, seat.lz);
     sheet.look.setCentre(centre.wx, centre.wz);
   }
 
@@ -641,7 +753,7 @@ export class OceanView {
     this.refills = 0;
   }
 
-  /** How many vertices this ocean submits a frame. */
+  /** How many vertices the two sheets have. What is out of sight is not drawn. */
   get vertexCount(): number {
     return this.far.n * this.far.n + this.near.n * this.near.n;
   }
@@ -657,8 +769,8 @@ export class OceanView {
   dispose(): void {
     this.swell.clearLattice();
     for (const sheet of [this.far, this.near]) {
-      this.group.remove(sheet.mesh);
-      sheet.mesh.geometry.dispose();
+      this.group.remove(sheet.place);
+      for (const { geometry } of sheet.pieces) geometry.dispose();
       sheet.look.material.dispose();
     }
     this.group.removeFromParent();
@@ -682,16 +794,6 @@ function lattice(n: number, cell: number): THREE.BufferGeometry {
       normals[i * 3 + 1] = 1;
     }
   }
-  const faces = new Uint32Array((n - 1) * (n - 1) * 6);
-  let f = 0;
-  for (let cy = 0; cy < n - 1; cy += 1) {
-    for (let cx = 0; cx < n - 1; cx += 1) {
-      const a = cy * n + cx;
-      faces[f] = a; faces[f + 1] = a + n; faces[f + 2] = a + 1;
-      faces[f + 3] = a + 1; faces[f + 4] = a + n; faces[f + 5] = a + n + 1;
-      f += 6;
-    }
-  }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
@@ -700,6 +802,21 @@ function lattice(n: number, cell: number): THREE.BufferGeometry {
   // attribute to exist, and zero is the honest value for it. It is also
   // why the ocean compiles the one-phase ripple: see waterLook.
   geometry.setAttribute('flow', new THREE.BufferAttribute(new Float32Array(n * n * 2), 2));
-  geometry.setIndex(new THREE.BufferAttribute(faces, 1));
   return geometry;
+}
+
+/** The triangles between a piece's first and last vertices. */
+function trianglesOf(n: number, { c0, c1, r0, r1 }: Pick<Piece, 'c0' | 'c1' | 'r0' | 'r1'>): THREE.BufferAttribute {
+  const count = (c1 - c0) * (r1 - r0) * 6;
+  const faces = n * n > 65_535 ? new Uint32Array(count) : new Uint16Array(count);
+  let f = 0;
+  for (let cy = r0; cy < r1; cy += 1) {
+    for (let cx = c0; cx < c1; cx += 1) {
+      const a = cy * n + cx;
+      faces[f] = a; faces[f + 1] = a + n; faces[f + 2] = a + 1;
+      faces[f + 3] = a + 1; faces[f + 4] = a + n; faces[f + 5] = a + n + 1;
+      f += 6;
+    }
+  }
+  return new THREE.BufferAttribute(faces, 1);
 }

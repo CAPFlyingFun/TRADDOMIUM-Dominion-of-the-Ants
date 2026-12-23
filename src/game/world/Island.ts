@@ -36,6 +36,7 @@ import { LiveWeather } from '../../engine/world/weather/liveWeather';
 import { SkyModel } from '../../engine/world/weather/skyModel';
 import { heldHourMs, sunPosition } from '../../engine/world/weather/solar';
 import type { WeatherNow } from '../../engine/world/weather/weather';
+import { SEA_LEVELS } from '../settings';
 import { DrawnSky } from './drawnSky';
 import { makeSeaGround, type SeaGround } from './seaGround';
 
@@ -126,7 +127,7 @@ export class Island {
     this.swell = new SeaSwell({ groundAt: (at) => this.field.heightAt(at) });
     this.seaTextures = new SeaTextures({ tier: options.sea ?? tier, deviceAnisotropy: options.maxAnisotropy, base });
     this.seaGround = makeSeaGround(this.field, this.streamer);
-    this.ocean = new OceanView({ field: this.seaGround.field, swell: this.swell, textures: this.seaTextures, detail });
+    this.ocean = new OceanView({ field: this.seaGround.field, swell: this.swell, textures: this.seaTextures, detail, levels: SEA_LEVELS });
     this.objects = new WorldObjects({
       field: this.field, habitatAt: (at) => this.habitat.at(at), seed: WORLD_SEED, detail, radius: objectRadius(detail),
     });
