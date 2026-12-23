@@ -123,11 +123,11 @@ bool leftOut(vec3 p) {
   float wide = mix(${num(SEE_THROUGH.atCamera)} * uSeeSize.x, uSeeSize.y, clamp(s / far, 0.0, 1.0));
   float gone = uSeeHer.w * ${num(1 - SEE_THROUGH.keep)} * (1.0 - smoothstep(wide * ${num(1 - SEE_THROUGH.soft)}, wide, length(p - way * s)))
     * (1.0 - smoothstep(stop - ${num(SEE_THROUGH.before)} * uSeeSize.x, stop, s));
-  // Sixteen steps in a square of four by four dots, always the same.
-  ivec2 at = ivec2(gl_FragCoord.xy) & 3;
+  // Sixty-four steps in a square of eight by eight dots, always the same. With sixteen there were rings in the soft edge.
+  ivec2 at = ivec2(gl_FragCoord.xy) & 7;
   int x = at.x ^ at.y, y = at.y;
-  int place = ((x & 1) << 3) | ((y & 1) << 2) | (x & 2) | ((y & 2) >> 1);
-  return (float(place) + 0.5) / 16.0 < gone;
+  int place = ((x & 1) << 5) | ((y & 1) << 4) | ((x & 2) << 2) | ((y & 2) << 1) | ((x & 4) >> 1) | ((y & 4) >> 2);
+  return (float(place) + 0.5) / 64.0 < gone;
 }
 #endif`;
 
