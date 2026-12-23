@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { broadleafGeometry, fernGeometry, flowerGeometry, leafGeometry } from '../../src/engine/flora/WorldObjects';
 import { isTextureChoice, MATERIAL_NAMES, MATERIALS, pictureBytes, pictureSide, pictureUrl, TEXTURE_CHOICES, type PictureQuality, type TextureChoice } from '../../src/game/ground/materials';
-import { Pictures } from '../../src/game/ground/Pictures';
+import { noPictures, Pictures } from '../../src/game/ground/Pictures';
 import { unrolled } from '../../src/game/ground/unrolled';
 import { MY_DEFAULTS, readMine } from '../../src/game/mine';
 
@@ -58,9 +58,10 @@ describe('the manifest', () => {
     expect(isTextureChoice('original')).toBe(true);
   });
 
-  it('knows what each takes: four pictures, each step four times the one before', () => {
+  it('knows what each takes: every picture there is, each step four times the one before', () => {
     expect(pictureBytes('original')).toBe(0);
-    expect(pictureBytes('medium') / 1_048_576).toBeCloseTo(5.33, 1);
+    expect(MATERIAL_NAMES).toHaveLength(12);
+    expect(pictureBytes('medium') / 1_048_576).toBeCloseTo(16, 1);
     for (let i = 1; i < QUALITIES.length; i += 1) expect(pictureBytes(QUALITIES[i]) / pictureBytes(QUALITIES[i - 1])).toBeCloseTo(4, 3);
   });
 });
@@ -98,16 +99,18 @@ function rig(options: { fail?: (url: string) => boolean; slow?: boolean } = {}) 
   return { pictures, asked, onChip, sides, most: () => most, next, events, closed };
 }
 
-const names = ['uSoil', 'uDryLeaf', 'uGreenLeaf', 'uBark'];
+const names = Object.keys(noPictures()).filter((n) => n !== 'uPhoto');
+const ALL = MATERIAL_NAMES.length;
+const all = (side: number): number[] => Array.from({ length: ALL }, () => side);
 
 describe('which pictures are on the chip', () => {
-  it('has only the chosen size: four pictures asked for, four there, and the decoded copies let go', async () => {
+  it('has only the chosen size: each picture asked for once and there, and the decoded copies let go', async () => {
     const r = rig();
     await r.pictures.use('medium');
     expect(r.asked).toEqual(MATERIAL_NAMES.map((n) => pictureUrl(n, 'medium')));
-    expect(r.sides()).toEqual([512, 512, 512, 512]);
-    expect(r.closed).toHaveBeenCalledTimes(4);
-    expect(new Set(names.map((n) => r.pictures.uniforms[n].value)).size).toBe(4);
+    expect(r.sides()).toEqual(all(512));
+    expect(r.closed).toHaveBeenCalledTimes(ALL);
+    expect(new Set(names.map((n) => r.pictures.uniforms[n].value)).size).toBe(ALL);
     r.pictures.settle();
     expect(r.pictures.uniforms.uPhoto.value).toBe(1);
   });
@@ -128,8 +131,8 @@ describe('which pictures are on the chip', () => {
     const r = rig();
     await r.pictures.use('medium');
     await r.pictures.use('high');
-    expect(r.sides()).toEqual([1024, 1024, 1024, 1024]);
-    expect(r.most()).toBe(5);
+    expect(r.sides()).toEqual(all(1024));
+    expect(r.most()).toBe(ALL + 1);
     expect(r.pictures.now).toBe('high');
     // The new look never went away while it changed.
     r.pictures.tick(1);
@@ -144,7 +147,7 @@ describe('which pictures are on the chip', () => {
     await r.pictures.use('original');
     expect(r.onChip.size).toBe(0);
     expect(r.pictures.uniforms.uPhoto.value).toBe(0);
-    expect(r.asked).toHaveLength(4);
+    expect(r.asked).toHaveLength(ALL);
   });
 
   it('follows the last choice when they come faster than the pictures', async () => {
@@ -152,10 +155,10 @@ describe('which pictures are on the chip', () => {
     const first = r.pictures.use('ultra');
     await r.next();
     const second = r.pictures.use('low');
-    for (let i = 0; i < 8; i += 1) await r.next();
+    for (let i = 0; i < ALL + 4; i += 1) await r.next();
     await Promise.all([first, second]);
     expect(r.pictures.now).toBe('low');
-    expect(r.sides()).toEqual([256, 256, 256, 256]);
+    expect(r.sides()).toEqual(all(256));
   });
 });
 
@@ -180,7 +183,7 @@ describe('when the pictures don’t come', () => {
     await r.pictures.use('medium');
     await r.pictures.use('high');
     expect(r.pictures.now).toBe('medium');
-    expect(r.sides().sort()).toEqual([512, 512, 512, 512]);
+    expect(r.sides().sort()).toEqual(all(512));
     expect(r.pictures.words).toContain('That size didn’t load');
     quiet.mockRestore();
   });
@@ -195,7 +198,7 @@ describe('when the pictures don’t come', () => {
     r.events.get('webglcontextrestored')?.();
     await new Promise((done) => setTimeout(done, 5));
     expect(r.pictures.now as TextureChoice).toBe('medium');
-    expect(r.sides()).toEqual([512, 512, 512, 512]);
+    expect(r.sides()).toEqual(all(512));
   });
 
   it('puts nothing on the chip once the world is left', async () => {
@@ -203,7 +206,7 @@ describe('when the pictures don’t come', () => {
     const going = r.pictures.use('medium');
     await r.next();
     r.pictures.dispose();
-    for (let i = 0; i < 4; i += 1) await r.next();
+    for (let i = 0; i < ALL; i += 1) await r.next();
     await going;
     expect(r.onChip.size).toBe(0);
   });

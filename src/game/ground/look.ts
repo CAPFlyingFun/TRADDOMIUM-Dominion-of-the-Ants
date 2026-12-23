@@ -10,7 +10,7 @@ import type { TerrainLook } from '../../engine/terrain/TerrainView';
 import type { GroundPaint } from './paint';
 
 export class GroundLook implements TerrainLook {
-  readonly key = 'dominion:ground:1';
+  readonly key = 'dominion:ground:3';
   paint: GroundPaint | null = null;
 
   patch(shader: Parameters<TerrainLook['patch']>[0]): void {

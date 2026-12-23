@@ -1,0 +1,339 @@
+{
+  "pack": "TRADDOMIUM Environment Textures v2",
+  "resolutionSource": 2048,
+  "maps": "base color RGB WebP, opaque",
+  "note": "Procedural periodic native 2048px; lower tiers filtered from same master. No normal/roughness/AO included. File names and repeat widths follow audit.",
+  "materials": [
+    {
+      "name": "sand.webp",
+      "priority": "high",
+      "repeatCm": [
+        4
+      ],
+      "use": "dry and wet sand, ripples, sea floor",
+      "seed": 703,
+      "files": [
+        {
+          "path": "ultra-low/sand.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 6842
+        },
+        {
+          "path": "low/sand.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 23348
+        },
+        {
+          "path": "medium/sand.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 78878
+        },
+        {
+          "path": "high/sand.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 269378
+        },
+        {
+          "path": "ultra/sand.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 595314
+        }
+      ]
+    },
+    {
+      "name": "lava-rock.webp",
+      "priority": "high",
+      "repeatCm": [
+        24,
+        5
+      ],
+      "use": "bare lava ground, boulders, stones, pebbles",
+      "seed": 616,
+      "files": [
+        {
+          "path": "ultra-low/lava-rock.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 5072
+        },
+        {
+          "path": "low/lava-rock.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 21030
+        },
+        {
+          "path": "medium/lava-rock.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 77608
+        },
+        {
+          "path": "high/lava-rock.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 230048
+        },
+        {
+          "path": "ultra/lava-rock.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 493112
+        }
+      ]
+    },
+    {
+      "name": "grass-blade.webp",
+      "priority": "high",
+      "repeatCm": [
+        2
+      ],
+      "use": "grass, reeds, flower stems, straw (tint)",
+      "seed": 821,
+      "files": [
+        {
+          "path": "ultra-low/grass-blade.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 9900
+        },
+        {
+          "path": "low/grass-blade.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 55118
+        },
+        {
+          "path": "medium/grass-blade.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 133386
+        },
+        {
+          "path": "high/grass-blade.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 508320
+        },
+        {
+          "path": "ultra/grass-blade.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 1602798
+        }
+      ]
+    },
+    {
+      "name": "tree-foliage.webp",
+      "priority": "high",
+      "repeatCm": [
+        60,
+        30,
+        20
+      ],
+      "use": "crowns, shrubs, beach plants respectively; opaque canopy material",
+      "seed": 3301,
+      "files": [
+        {
+          "path": "ultra-low/tree-foliage.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 7380
+        },
+        {
+          "path": "low/tree-foliage.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 21918
+        },
+        {
+          "path": "medium/tree-foliage.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 63620
+        },
+        {
+          "path": "high/tree-foliage.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 203658
+        },
+        {
+          "path": "ultra/tree-foliage.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 489580
+        }
+      ]
+    },
+    {
+      "name": "leaf-litter.webp",
+      "priority": "medium",
+      "repeatCm": [
+        8
+      ],
+      "use": "leafy forest floor; small decomposed fragments only",
+      "seed": 3302,
+      "files": [
+        {
+          "path": "ultra-low/leaf-litter.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 7558
+        },
+        {
+          "path": "low/leaf-litter.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 25868
+        },
+        {
+          "path": "medium/leaf-litter.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 92506
+        },
+        {
+          "path": "high/leaf-litter.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 321932
+        },
+        {
+          "path": "ultra/leaf-litter.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 729272
+        }
+      ]
+    },
+    {
+      "name": "moss.webp",
+      "priority": "medium",
+      "repeatCm": [
+        2
+      ],
+      "use": "moss cushions and dense green film",
+      "seed": 913,
+      "files": [
+        {
+          "path": "ultra-low/moss.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 6058
+        },
+        {
+          "path": "low/moss.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 27670
+        },
+        {
+          "path": "medium/moss.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 103438
+        },
+        {
+          "path": "high/moss.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 330950
+        },
+        {
+          "path": "ultra/moss.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 722736
+        }
+      ]
+    },
+    {
+      "name": "palm-bark.webp",
+      "priority": "medium",
+      "repeatCm": [
+        40
+      ],
+      "use": "palm trunks; horizontal ring scars",
+      "seed": 1600,
+      "files": [
+        {
+          "path": "ultra-low/palm-bark.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3382
+        },
+        {
+          "path": "low/palm-bark.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 10844
+        },
+        {
+          "path": "medium/palm-bark.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 33434
+        },
+        {
+          "path": "high/palm-bark.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 115772
+        },
+        {
+          "path": "ultra/palm-bark.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 283744
+        }
+      ]
+    },
+    {
+      "name": "flower-petal.webp",
+      "priority": "medium",
+      "repeatCm": [
+        2
+      ],
+      "use": "petals, neutral base for color tint",
+      "seed": 1700,
+      "files": [
+        {
+          "path": "ultra-low/flower-petal.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 5294
+        },
+        {
+          "path": "low/flower-petal.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 19708
+        },
+        {
+          "path": "medium/flower-petal.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 73788
+        },
+        {
+          "path": "high/flower-petal.webp",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 272908
+        },
+        {
+          "path": "ultra/flower-petal.webp",
+          "width": 2048,
+          "height": 2048,
+          "bytes": 898134
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 /**
- * THE ISLAND'S PICTURES ON THE GRAPHICS CHIP: the four in `materials.ts`, in the
+ * THE ISLAND'S PICTURES ON THE GRAPHICS CHIP: those in `materials.ts`, in the
  * one size that was chosen and no other. After the way Motherlands does it
  * (`core/textureSizes.ts`).
  *
@@ -33,7 +33,10 @@ async function fetchPicture(url: string): Promise<Bitmap> {
   return createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
 
-const UNIFORM: Readonly<Record<MaterialName, string>> = Object.freeze({ soil: 'uSoil', dryLeaf: 'uDryLeaf', greenLeaf: 'uGreenLeaf', bark: 'uBark' });
+const UNIFORM: Readonly<Record<MaterialName, string>> = Object.freeze({
+  soil: 'uSoil', dryLeaf: 'uDryLeaf', greenLeaf: 'uGreenLeaf', bark: 'uBark', sand: 'uSand', lava: 'uLava', grass: 'uGrass', foliage: 'uFoliage',
+  litter: 'uLitter', moss: 'uMoss', palm: 'uPalm', petal: 'uPetal',
+});
 
 export type PictureUniforms = Record<string, THREE.IUniform>;
 
@@ -56,7 +59,7 @@ export class Pictures {
   /** Each order is numbered: one overtaken by a later one stops where it is. */
   private order = 0;
   private disposed = false;
-  /** Milliseconds the last change took, from asking to all four being there. */
+  /** Milliseconds the last change took, from asking to all of them being there. */
   tookMs = 0;
 
   constructor(private readonly options: PicturesOptions) {
@@ -124,7 +127,7 @@ export class Pictures {
     this.tell();
   }
 
-  /** Some of a size came and some didn't: all four of the one before again, or none. False when a newer order has taken over. */
+  /** Some of a size came and some didn't: all of the one before again, or none. False when a newer order has taken over. */
   private async goBack(order: number): Promise<boolean> {
     const { have } = this;
     try {

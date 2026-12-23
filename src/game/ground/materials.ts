@@ -43,7 +43,8 @@ const TIER: Readonly<Record<PictureQuality, TextureTier>> = Object.freeze({
  */
 export const seaTier = (choice: TextureChoice, graphics: TextureTier): TextureTier => (choice === 'original' ? graphics : choice === 'ultra' ? 'high' : TIER[choice]);
 
-export type MaterialName = 'soil' | 'dryLeaf' | 'greenLeaf' | 'bark';
+export type MaterialName = 'soil' | 'dryLeaf' | 'greenLeaf' | 'bark' | 'sand' | 'lava' | 'grass' | 'foliage'
+  | 'litter' | 'moss' | 'palm' | 'petal';
 
 export interface MaterialSpec {
   /** File name, without the ending. */
@@ -51,7 +52,9 @@ export interface MaterialSpec {
   /** How wide one picture is laid in the world, cm. A worker is 0.45 cm long. */
   readonly repeat: number;
   /** The same picture laid again, narrower, cm: for looking at from a few strides away, and from an ant's length. */
-  readonly close?: readonly [number, number];
+  readonly close?: readonly number[];
+  /** Things that wear it at another width than the rest, cm. */
+  readonly on?: Readonly<Record<string, number>>;
   /** How much of the picture's own colour is seen, 0..1. The rest is the colour the plant or the place already has. */
   readonly own: number;
   /** How bright it is laid on: the scene's lights are dim. */
@@ -63,6 +66,15 @@ export const MATERIALS: Readonly<Record<MaterialName, MaterialSpec>> = Object.fr
   dryLeaf: { file: 'dry-leaf', repeat: 4, own: 0.7, lift: 0.95 },
   greenLeaf: { file: 'green-leaf', repeat: 7, own: 0.35, lift: 2.4 },
   bark: { file: 'tree-bark', repeat: 45, close: [9, 2.4], own: 0.6, lift: 2.8 },
+  sand: { file: 'sand', repeat: 4, own: 0.35, lift: 1.1 },
+  lava: { file: 'lava-rock', repeat: 24, close: [5], own: 0.6, lift: 1 },
+  grass: { file: 'grass-blade', repeat: 2, own: 0.3, lift: 1.4 },
+  // On crowns, and smaller on what grows smaller leaves.
+  foliage: { file: 'tree-foliage', repeat: 60, on: { shrub: 30, coastal: 20 }, own: 0.5, lift: 2.5 },
+  litter: { file: 'leaf-litter', repeat: 8, own: 0.6, lift: 2 },
+  moss: { file: 'moss', repeat: 2, own: 0.7, lift: 1.4 },
+  palm: { file: 'palm-bark', repeat: 40, own: 0.6, lift: 1.7 },
+  petal: { file: 'flower-petal', repeat: 2, own: 0, lift: 1 },
 });
 
 export const MATERIAL_NAMES = Object.freeze(Object.keys(MATERIALS)) as readonly MaterialName[];

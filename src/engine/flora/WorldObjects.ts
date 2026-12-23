@@ -444,8 +444,12 @@ export class WorldObjects {
     const shapes: TreeShape[] = ['broad', 'scrub', 'palm'];
     this.treeStands = { near: [], far: [] };
     for (const shape of shapes) {
-      this.treeStands.near.push(stand('tree', mergedTree(shape, 0), treeMaterial, caps.tree));
-      this.treeStands.far.push(stand('tree', mergedTree(shape, 1), treeMaterial, caps.tree));
+      for (const [level, into] of [[0, this.treeStands.near], [1, this.treeStands.far]] as const) {
+        const s = stand('tree', mergedTree(shape, level), treeMaterial, caps.tree);
+        // For whoever dresses it: a palm's bark is not an oak's.
+        s.mesh.userData.shape = shape;
+        into.push(s);
+      }
     }
   }
 
