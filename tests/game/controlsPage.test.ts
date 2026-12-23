@@ -126,16 +126,15 @@ describe('the buttons', () => {
     expect(button('rise').hidden).toBe(false);
     expect(button('rise').textContent).toBe('Fly');
     expect(button('jump').hidden).toBe(false);
-    expect(button('sink').hidden).toBe(true);
+    expect(button('land').hidden).toBe(true);
 
     const body = newBody('flyer', world(0, 0), 50);
     body.mode = 'air';
     h.update(hudFrame('flyer', { body }));
     c.read();
     expect(button('rise').textContent).toBe('Up');
-    expect(button('sink').hidden).toBe(false);
+    expect(button('jump').textContent?.trim()).toBe('Down');
     expect(button('land').hidden).toBe(false);
-    expect(button('jump').hidden).toBe(true);
     // The paces are for her feet: up here there is nothing to open.
     expect(pick('name').textContent).toBe('Flying');
     tapPace('menu');
@@ -160,6 +159,23 @@ describe('the buttons', () => {
     touch(button('land'), 'pointerdown', 2, 780, 250);
     expect(c.read().fly).toBe(true);
     expect(c.read().fly).toBe(false);
+  });
+
+  it('hop on her feet and go down in the air from the same place, never the one for the other', () => {
+    const c = thumbs();
+    cockpit.flies = true;
+    touch(button('jump'), 'pointerdown', 1, 780, 330);
+    expect(c.read()).toMatchObject({ jump: true, lift: 0 });
+    touch(window, 'pointerup', 1, 780, 330);
+    cockpit.flying = true;
+    c.read();
+    touch(button('jump'), 'pointerdown', 2, 780, 330);
+    expect(c.read()).toMatchObject({ jump: false, lift: -1 });
+    // Held until she is down: she does not hop off again by herself.
+    cockpit.flying = false;
+    expect(c.read()).toMatchObject({ jump: false, lift: 0 });
+    touch(window, 'pointerup', 2, 780, 330);
+    expect(c.read()).toMatchObject({ jump: false, lift: 0 });
   });
 
   it('switch the look on a press', () => {
@@ -885,8 +901,8 @@ describe('Edit controls', () => {
 
   it('shows every control there is, hers to use now or not, and stills the game under them', () => {
     const { c } = start();
-    for (const id of ['stick', 'paces', 'rise', 'land', 'sink', 'jump', 'view', 'vitals', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id)).not.toBeNull();
-    for (const id of ['rise', 'land', 'sink', 'jump']) expect(button(id).hidden).toBe(false);
+    for (const id of ['stick', 'paces', 'rise', 'land', 'jump', 'view', 'vitals', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id)).not.toBeNull();
+    for (const id of ['rise', 'land', 'jump']) expect(button(id).hidden).toBe(false);
     expect(part('hud-alert').hidden).toBe(false);
     touch(host, 'pointerdown', 9, 150, 260);
     touch(window, 'pointermove', 9, 150, 160);
@@ -936,7 +952,7 @@ describe('Edit controls', () => {
   it('lets nothing end up on top of anything else, moved or grown', () => {
     const { layout } = start();
     // jsdom has them all in the middle. Out of one another's way first.
-    const spots: Record<string, [number, number]> = { stick: [-300, 0], paces: [0, 180], rise: [200, 60], land: [300, 60], sink: [200, 130], jump: [300, 130], view: [250, -180], vitals: [-350, -180], compass: [0, -190], place: [0, -140], alert: [0, -90], side: [-350, -130], menu: [380, -180] };
+    const spots: Record<string, [number, number]> = { stick: [-300, 0], paces: [0, 180], rise: [200, 60], land: [300, 60], jump: [300, 130], view: [250, -180], vitals: [-350, -180], compass: [0, -190], place: [0, -140], alert: [0, -90], side: [-350, -130], menu: [380, -180] };
     for (const [id, [dx, dy]] of Object.entries(spots)) drag(id, dx, dy);
     const box = (id: string): DOMRect => layout.items.find((i) => i.id === id)!.element.getBoundingClientRect();
     const clear = (): boolean => {

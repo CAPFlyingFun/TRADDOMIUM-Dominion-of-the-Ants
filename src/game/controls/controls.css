@@ -62,16 +62,15 @@
 
 /* ---- The buttons ------------------------------------------------------- */
 
-/* Fly and Up share a place, so tap and keep holding climbs. Fly stands above Hop: on her feet the thumb has everything to the left of them for looking round. */
+/* Fly and Up share a place, so tap and keep holding climbs, and so do Hop and Down under it. On her feet the thumb has everything to the left of the two for looking round; in the air Land makes an L of them. */
 .pad {
   position: absolute; right: calc(14px + var(--safe-r)); bottom: calc(14px + var(--safe-b));
-  display: grid; grid-template: 'land rise' 72px 'sink jump' 72px / 72px 72px; gap: 10px;
+  display: grid; grid-template: '. rise' 72px 'land jump' 72px / 72px 72px; gap: 10px;
 }
 /* Their own size, not the grid's: one that has been moved is out of the grid. */
 .pad .thumb-button { width: 72px; height: 72px; }
 .thumb-rise { grid-area: rise; }
 .thumb-land { grid-area: land; }
-.thumb-sink { grid-area: sink; }
 .thumb-jump { grid-area: jump; }
 .thumb-button {
   pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; margin: 0; padding: 0; box-sizing: border-box;
@@ -85,9 +84,9 @@
 @keyframes thumb-comes { from { opacity: 0; } }
 .thumb-button svg { width: 30px; height: 30px; color: var(--tint); }
 .thumb-jump svg { width: 38px; height: 34px; margin-top: -3px; }
-/* Fly shows a wing. Once she is up, the same button climbs. */
-.thumb-rise svg + svg, .thumb-rise.is-lift svg:first-child { display: none; }
-.thumb-rise.is-lift svg + svg { display: block; }
+/* Fly shows a wing. Once she is up, the same button climbs, and the one that made her hop goes down. */
+.thumb-rise svg + svg, .thumb-rise.is-lift svg:first-child, .thumb-jump svg + svg, .thumb-jump.is-sink svg:first-child { display: none; }
+.thumb-rise.is-lift svg + svg, .thumb-jump.is-sink svg + svg { display: block; width: 30px; height: 30px; margin-top: 0; }
 .thumb-button.is-on { border-color: var(--gold); background: rgba(92, 48, 14, 0.72); }
 .thumb-button.is-resting { opacity: 0.45; }
 .thumb-button.is-down { background: var(--ember); border-color: #ffd29a; color: #24150a; text-shadow: none; opacity: 1; }

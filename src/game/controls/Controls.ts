@@ -58,7 +58,7 @@ export interface ControlFrame {
 /** What the buttons of the pace picker are called, before the pace's own name, and the one that opens it. */
 const PACE = 'pace-';
 const PICK = 'pace-menu';
-type ButtonId = 'rise' | 'sink' | 'land' | 'jump' | 'view' | 'lock';
+type ButtonId = 'rise' | 'land' | 'jump' | 'view' | 'lock';
 
 /** Shares of the stick's reach: a sideways wobble that isn't steering, and how far back is a wish to stop. */
 const STEER_FROM = 0.2;
@@ -168,7 +168,7 @@ export class Controls {
     f.jump = this.jump;
     f.switchView = this.view;
     f.lift = Math.min(1, Math.max(-1, this.held('KeyE') - this.held('KeyQ')
-      + (cockpit.flying && this.thumbs.held('rise') ? 1 : 0) - (this.thumbs.held('sink') ? 1 : 0)));
+      + (cockpit.flying ? +this.thumbs.held('rise') - +this.thumbs.held('jump') : 0)));
     this.fly = this.jump = this.view = false;
     this.show();
   }
@@ -264,8 +264,7 @@ export class Controls {
     };
     movable('rise', `${ICONS.fly}${ICONS.up}<span>Fly</span>`, 'Fly', pad, 'Fly / Up');
     movable('land', `${ICONS.land}<span>Land</span>`, 'Land', pad);
-    movable('sink', `${ICONS.down}<span>Down</span>`, 'Down', pad);
-    movable('jump', `${ICONS.jump}<span>Hop</span>`, 'Hop', pad);
+    movable('jump', `${ICONS.jump}${ICONS.down}<span>Hop</span>`, 'Hop', pad, 'Hop / Down');
     movable('view', `${ICONS.eye}<span>View</span>`, 'Look through her eyes', layer, 'View');
     // Last, so it lies over a stick that was put down close to it.
     layer.append(picker.element);
@@ -327,10 +326,12 @@ export class Controls {
     b('rise').classList.toggle('is-lift', flying);
     b('rise').setAttribute('aria-label', flying ? 'Up' : 'Fly');
     (b('rise').querySelector('span') as HTMLElement).textContent = flying ? 'Up' : 'Fly';
-    b('sink').hidden = b('land').hidden = !flying && !editing;
-    // On her feet every ant hops, wings or not.
-    b('jump').hidden = flying && !editing;
-    b('jump').classList.toggle('is-resting', spent);
+    b('land').hidden = !flying && !editing;
+    // On her feet every ant hops, wings or not. Up in the air the same place is Down, right under Up.
+    b('jump').classList.toggle('is-resting', spent && !flying);
+    b('jump').classList.toggle('is-sink', flying);
+    b('jump').setAttribute('aria-label', flying ? 'Down' : 'Hop');
+    (b('jump').querySelector('span') as HTMLElement).textContent = flying ? 'Down' : 'Hop';
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
   }
@@ -477,7 +478,7 @@ export class Controls {
     if (id === 'lock' && performance.now() - this.lockedAt > LOCK_BOUNCE) this.unlock('player');
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.flying)) this.fly = true;
-    if (id === 'jump') this.jump = true;
+    if (id === 'jump' && !cockpit.flying) this.jump = true;
     if (id === 'view') this.view = true;
     this.show();
   }
