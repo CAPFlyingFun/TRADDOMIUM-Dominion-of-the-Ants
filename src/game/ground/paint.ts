@@ -14,7 +14,7 @@ import { toLocal } from '../../engine/world/origin';
 import { Contact, CONTACT_WIDTH } from './Contact';
 import { SKY_SHARE, nearSunLoop } from './NearShadow';
 import { HABITAT_SIDE, HABITAT_STEP, LAYINGS, RISE, type GroundShape, type Laying } from './shape';
-import { MATERIALS } from './materials';
+import { MATERIALS, tallAt, type MaterialName } from './materials';
 import { noPictures, PICTURES_GLSL, type PictureUniforms } from './Pictures';
 import { LAYER, LAYER_COUNT, TILE_SIDE, tiles } from './tiles';
 
@@ -31,12 +31,16 @@ const PHOTOS = Object.freeze({
   moss: { size: MATERIALS.moss.repeat, turn: 0.9 },
 }) satisfies Readonly<Record<string, Laying>>;
 const PHOTO_NAMES = Object.keys(PHOTOS) as (keyof typeof PHOTOS)[];
+/** Half of a picture's height, cm, as `took` wants it. */
+const half = (name: MaterialName, wide?: number): string => f(Number((tallAt(MATERIALS[name], wide) / 2).toFixed(5)));
 const photoLay = (name: keyof typeof PHOTOS): string => `uPhotoLay[${PHOTO_NAMES.indexOf(name)}]`;
 
 const ORDER = ['broadA', 'broadB', 'wind', 'midA', 'midB', 'fine', 'patch', 'far', 'tiny'] as const satisfies readonly (keyof typeof LAYINGS)[];
 
 /** cm: past this a picture is only its average colour, which is what its smaller copies have come to anyway. */
 const PHOTO_FAR = 900;
+/** Between these, cm away, the leafy floor's own picture gives way to the soil's. */
+const LITTER_FADE = [30, 130] as const;
 
 type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
 
@@ -138,6 +142,7 @@ export class GroundPaint {
           vec3 up = inverseTransformDirection(normal, viewMatrix);
           vec2 tilt = -up.xz / max(up.y, 0.15) + ground.slope;
           normal = normalize((viewMatrix * vec4(-tilt.x, 1.0, -tilt.y, 0.0)).xyz);
+          if (uPhoto > 0.0) normal = raised(normal, -vViewPosition, ground.rise);
         }`)
       .replace('#include <lights_fragment_begin>', nearSunLoop('ground.sun'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
@@ -169,7 +174,7 @@ uniform vec4 uPhotoLay[${PHOTO_NAMES.length}];
 varying vec2 vGroundXZ;
 ${PICTURES_GLSL}
 
-struct GroundLook { vec3 colour; vec2 slope; float sun; };
+struct GroundLook { vec3 colour; vec2 slope; float sun; float rise; };
 struct Picture { vec2 slope; float h; float id; };
 
 const float STEEP[${LAYER_COUNT}] = float[${LAYER_COUNT}](${Array.from(tiles().steepest, (s) => s.toFixed(3)).join(', ')});
@@ -181,11 +186,11 @@ Picture picture(vec4 lay, int layer, vec2 p, vec2 dx, vec2 dy) {
   return Picture(vec2(g.x * lay.x - g.y * lay.y, g.x * lay.y + g.y * lay.x), t.b, t.a);
 }
 
-/** One of the island's pictures, laid on the ground without its tiling showing. Far off it is its average. */
-vec3 photo(sampler2D map, vec4 lay, vec2 p, vec2 dx, vec2 dy, float slow, float away, vec3 average) {
+/** One of the island's pictures, laid on the ground without its tiling showing. Far off it is its average. tall is as in took, and is gone past flat_ cm. */
+vec3 photo(sampler2D map, vec4 lay, vec2 p, vec2 dx, vec2 dy, float slow, float away, vec3 average, float tall, float flat_) {
   if (away >= ${f(PHOTO_FAR)}) return average;
   mat2 m = mat2(lay.x, -lay.y, lay.y, lay.x);
-  return mix(unrepeated(map, m * p + lay.zw, m * dx, m * dy, slow), average, smoothstep(${f(PHOTO_FAR * 0.6)}, ${f(PHOTO_FAR)}, away));
+  return mix(took(unrepeated(map, m * p + lay.zw, m * dx, m * dy, slow), tall * (1.0 - smoothstep(flat_ * 0.3, flat_, away))), average, smoothstep(${f(PHOTO_FAR * 0.6)}, ${f(PHOTO_FAR)}, away));
 }
 
 float patchy(float share, float noise) { return clamp((share * 1.4 - 0.2 - noise) * 2.8 + 0.5, 0.0, 1.0); }
@@ -213,6 +218,11 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
   float soil = 1.0 - rock - sand - litter;
   float strong = 0.7 + 0.5 * noise.b;
   float swap = smoothstep(0.42, 0.58, noise.a);
+
+  // Which of its three sands a beach is here, and how much of the ground's fine grain is in a picture that has its own.
+  float sort = wide.a + 0.35 * (noise.a - 0.5);
+  float some = smoothstep(0.3, 0.42, sort), all = smoothstep(0.6, 0.72, sort);
+  float drawn = uPhoto * (litter + sand * all);
 
   vec2 slope = vec2(0.0);
   float sunlit = 1.0;
@@ -267,7 +277,7 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
     lay(fine, litter, uLay[5], ${LAYER.fineLitter}, 0.055, p, dx, dy);
     fine.h = mix(0.5, fine.h, near);
     fine.id = mix(0.5, fine.id, near);
-    slope += fine.slope * near;
+    slope += fine.slope * near * (1.0 - 0.75 * drawn);
     // Closer still, the grains have grains.
     if (away < 40.0) {
       float close = 1.0 - smoothstep(12.0, 40.0, away);
@@ -275,7 +285,7 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
       lay(tiny, soil + litter, uLay[8], ${LAYER.fineSoil}, 0.026, p, dx, dy);
       lay(tiny, sand, uLay[8], ${LAYER.fineSand}, 0.018, p, dx, dy);
       lay(tiny, rock, uLay[8], ${LAYER.fineRock}, 0.016, p, dx, dy);
-      slope += tiny.slope * close;
+      slope += tiny.slope * close * (1.0 - 0.85 * drawn);
       fine.id += (tiny.id - 0.5) * 0.55 * close;
       nook = mix(1.0, mix(0.5, 1.12, smoothstep(0.1, 0.7, tiny.h)), close);
     }
@@ -298,30 +308,31 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
   vec3 floor_ = mix(${colour(0x463325)}, ${colour(0x967048)}, clamp(0.72 * fine.id + 0.28 * mid.id + 0.35 * (fine.h - 0.5), 0.0, 1.0));
   floor_ = mix(floor_, ${colour(0xb99c6b)}, smoothstep(0.8, 1.0, mid.id) * 0.3);
 
-  // The soil's own picture, in place of the two earthy colours. Red dirt and leafy dirt are the same picture, tinted.
-  if (uPhoto * (soil + litter) > 0.004) {
-    vec3 pic = photo(uSoil, ${photoLay('soil')}, p, dx, dy, noise.b, away, averageOf(uSoil)) * ${f(MATERIALS.soil.lift)} * mix(0.72, 1.28, mid.id);
+  // The soil's own picture, in place of the earthy colour. Red dirt is the same picture, tinted; so is the floor under
+  // trees from further off than its leaves can be told apart, where they would only show as a pattern.
+  float litterFar = smoothstep(${f(LITTER_FADE[0])}, ${f(LITTER_FADE[1])}, away);
+  if (uPhoto * (soil + litter * litterFar) > 0.004) {
+    vec3 pic = photo(uSoil, ${photoLay('soil')}, p, dx, dy, noise.b, away, averageOf(uSoil), ${half('soil')} * uPhoto * (soil + litter * litterFar), 200.0) * ${f(MATERIALS.soil.lift)} * mix(0.72, 1.28, mid.id);
     vec3 rusty = mix(vec3(1.0), ${colour(0xa8603a)} / ${colour(0x8f6f4d)}, 0.6 * clamp(tone.r + (wide.r - 0.5) * 0.5, 0.0, 1.0));
     earth = mix(earth, pic * rusty, uPhoto);
-    if (litter > 0.004) {
-      // Under trees, what the leaves come to: brown scraps of them, with the dirt between showing through.
-      vec3 scraps = photo(uLitter, ${photoLay('litter')}, p, dx, dy, noise.b, away, averageOf(uLitter)) * vec3(0.88, 1.06, 0.7) * ${f(MATERIALS.litter.lift)} * mix(0.72, 1.28, mid.id);
-      floor_ = mix(floor_, mix(pic * ${colour(0x967048)} / ${colour(0x8f6f4d)}, scraps, ${f(MATERIALS.litter.own)}), uPhoto);
-    }
+    floor_ = mix(floor_, pic * ${colour(0x967048)} / ${colour(0x8f6f4d)}, uPhoto);
+  }
+  // Under trees, close to: scraps of leaves, stalks and root hairs over the dirt, stained by it.
+  if (uPhoto * litter * (1.0 - litterFar) > 0.004) {
+    vec3 pic = photo(uLitter, ${photoLay('litter')}, p, dx, dy, noise.b, away, averageOf(uLitter), ${half('litter')} * uPhoto * litter * (1.0 - litterFar), 240.0) * ${f(MATERIALS.litter.lift)} * mix(0.75, 1.25, mid.id);
+    floor_ = mix(floor_, pic * vec3(1.02, 0.85, 0.68), uPhoto * (1.0 - litterFar));
   }
   if (uPhoto * sand > 0.004) {
-    vec3 average = averageOf(uSand), pic = photo(uSand, ${photoLay('sand')}, p, dx, dy, noise.b, away, average);
+    vec3 average = averageOf(uSand), pic = photo(uSand, ${photoLay('sand')}, p, dx, dy, noise.b, away, average, ${half('sand')} * uPhoto * sand * mix(0.35 * some, 1.0, all), 200.0);
     // Three sands, a step or two across, each about a third of a beach: the grains' own colours alone, the picture as a
-    // tint on them, and the picture alone, which is one warm yellow.
-    float sort = wide.a + 0.35 * (noise.a - 0.5);
-    float some = smoothstep(0.3, 0.42, sort), all = smoothstep(0.6, 0.72, sort);
+    // tint on them, and the picture alone, whose grains are finer.
     beach = mix(beach, mix(beach * against(pic, average), pic * ${f(MATERIALS.sand.lift)}, mix(${f(MATERIALS.sand.own)}, 1.0, all)), uPhoto * some);
   }
   if (uPhoto * rock > 0.004) {
-    vec3 average = averageOf(uLava), pic = photo(uLava, ${photoLay('lava')}, p, dx, dy, noise.b, away, average);
+    vec3 average = averageOf(uLava), pic = photo(uLava, ${photoLay('lava')}, p, dx, dy, noise.b, away, average, ${half('lava')} * uPhoto * rock, 700.0);
     // From a few strides away the same picture again, small, so there is always something fine to see.
     float close = 1.0 - smoothstep(60.0, 220.0, away);
-    if (close > 0.0) pic *= mix(vec3(1.0), against(photo(uLava, ${photoLay('lavaClose')}, p, dx, dy, noise.g, away, average), average), 0.7 * close);
+    if (close > 0.0) pic *= mix(vec3(1.0), against(photo(uLava, ${photoLay('lavaClose')}, p, dx, dy, noise.g, away, average, ${half('lava', PHOTOS.lavaClose.size)} * 0.7 * close * uPhoto * rock, 220.0), average), 0.7 * close);
     // The red of the place, and its lichen, as they were.
     pic *= ${f(MATERIALS.lava.lift)} * mix(0.8, 1.2, mid.id);
     pic = mix(pic, pic * ${colour(0x7a4a30)} / ${colour(0x645f58)}, 0.55 * clamp(tone.r * 1.2 - 0.2 + (noise.g - 0.5), 0.0, 1.0));
@@ -333,17 +344,14 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
   // Moss and algae creep into the damp hollows.
   float green = clamp(tone.g * 1.2 + 0.35 * kind.a - 0.2, 0.0, 1.0) * smoothstep(0.5, 0.8, wide.g * 0.4 + noise.a * 0.6) * (1.0 - sand);
   vec3 film = mix(${colour(0x2c3513)}, ${colour(0x66742f)}, grain);
-  if (uPhoto * green > 0.004) {
-    vec3 pic = photo(uMoss, ${photoLay('moss')}, p, dx, dy, noise.g, away, averageOf(uMoss)) * ${f(MATERIALS.moss.lift)} * mix(0.7, 1.3, grain);
-    film = mix(film, pic, uPhoto * ${f(MATERIALS.moss.own)});
-  }
+  if (uPhoto * green > 0.004) film = mix(film, photo(uMoss, ${photoLay('moss')}, p, dx, dy, noise.g, away, averageOf(uMoss), ${half('moss')} * 0.5 * uPhoto * green, 120.0) * ${f(MATERIALS.moss.lift)} * mix(0.75, 1.25, grain), uPhoto);
   c = mix(c, film, green * 0.65);
   // Slow changes of tone, so no stretch of ground is one colour.
   c *= (0.78 + 0.44 * noise.b) * (0.86 + 0.28 * wide.b);
   c *= mix(1.0, 0.74, tone.g * (0.4 + 0.6 * noise.a) * (1.0 - rock));
   // Hollows between grains, crumbs and lumps see less of the sky.
   float open = mix(0.5, 1.0, smoothstep(0.05, 0.6, fine.h)) * mix(mix(0.5, 1.0, smoothstep(0.02, 0.5, mid.h)), 0.94, sand * 0.85) * mix(mix(0.8, 1.05, hollow), 1.0, sand * 0.6);
-  c *= open * nook;
+  c *= mix(open * nook, mix(1.0, open, 0.35), drawn);
 
   // From farther off, what grows here colours the ground more than the dirt does.
   float far = smoothstep(250.0, 2600.0, away) * kind.a;
@@ -353,6 +361,6 @@ GroundLook paintGround(vec2 p, float away, vec3 sheet) {
   // Beyond the habitat map the sheet keeps its own colours, broken up.
   float gone = smoothstep(7000.0, 11500.0, away);
   if (gone > 0.0) c = mix(c, sheet * (0.72 + 0.35 * wide.r + 0.35 * wide.b), gone);
-  return GroundLook(c, slope, sunlit);
+  return GroundLook(c, slope, sunlit, rise);
 }
 `;

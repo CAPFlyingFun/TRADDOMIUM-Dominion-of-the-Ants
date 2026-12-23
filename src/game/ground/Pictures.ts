@@ -231,12 +231,25 @@ uniform float uPhoto;
 vec3 averageOf(sampler2D map) { return textureLod(map, vec2(0.5), 20.0).rgb; }
 /** How much lighter or darker, and what other tint, a point is than the whole. Eased, or a colour the picture has next to none of would run wild. */
 vec3 against(vec3 pic, vec3 average) { float ease = 0.35 * max(average.r, max(average.g, average.b)); return (pic + ease) / (average + ease); }
-vec3 unrepeated(sampler2D map, vec2 at, vec2 dx, vec2 dy, float slow) {
+/** How high a point of a picture is, from -1 to 1. */
+float heightOf(vec4 pic) { return pic.a * 4.0 - 3.0; }
+/** Tilt the light's idea of a surface by a height in cm laid on it. Steps are eased: a leaf's edge is a slope to the light, never a cliff. */
+vec3 raised(vec3 n, vec3 at, float high) {
+  vec3 q0 = dFdx(at), q1 = dFdy(at), r1 = cross(q1, n), r0 = cross(n, q0);
+  float across = dot(q0, r1);
+  vec3 slope = (dFdx(high) * r1 + dFdy(high) * r0) * sign(across) / max(abs(across), 1e-12);
+  return normalize(n - slope / (1.0 + length(slope) * 0.6));
+}
+/** Everything the pictures raise a point by, cm: the light is bent by it at the end (raised). */
+float rise = 0.0;
+/** A picture's colour, and its height added to rise: half_ is half of how far it is from its lowest to its highest, cm. */
+vec3 took(vec4 pic, float half_) { rise += heightOf(pic) * half_; return pic.rgb; }
+vec4 unrepeated(sampler2D map, vec2 at, vec2 dx, vec2 dy, float slow) {
   float k = slow * 8.0, i = floor(k), part = k - i;
   // Most of the ground is one or the other, and is read once.
-  if (part < 0.2 || part > 0.8) return textureGrad(map, at + sin(vec2(3.0, 7.0) * (part < 0.5 ? i : i + 1.0)), dx, dy).rgb;
-  vec3 a = textureGrad(map, at + sin(vec2(3.0, 7.0) * i), dx, dy).rgb;
-  vec3 b = textureGrad(map, at + sin(vec2(3.0, 7.0) * (i + 1.0)), dx, dy).rgb;
-  return mix(a, b, smoothstep(0.32, 0.68, part - clamp(0.35 * dot(a - b, vec3(1.0)), -0.12, 0.12)));
+  if (part < 0.2 || part > 0.8) return textureGrad(map, at + sin(vec2(3.0, 7.0) * (part < 0.5 ? i : i + 1.0)), dx, dy);
+  vec4 a = textureGrad(map, at + sin(vec2(3.0, 7.0) * i), dx, dy);
+  vec4 b = textureGrad(map, at + sin(vec2(3.0, 7.0) * (i + 1.0)), dx, dy);
+  return mix(a, b, smoothstep(0.32, 0.68, part - clamp(0.35 * dot(a.rgb - b.rgb, vec3(1.0)), -0.12, 0.12)));
 }
 `;
