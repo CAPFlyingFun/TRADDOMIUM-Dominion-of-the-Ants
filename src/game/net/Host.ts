@@ -43,7 +43,7 @@ import {
   CLAIM, CLAIM_BYTES, CLAIM_MS, PING, PING_BYTES, PROTOCOL, ViewWriter, readPhoneMessage, viewOf, writeClock, writeCorrection,
   type Hello, type HostMessage, type Person, type RoomState, type SorryReason,
 } from './protocol';
-import { MOST_MOVED, readThing, THINGS_AT_ONCE, type ThingState, type WireSpot } from './things';
+import { MOST_HANDS, MOST_MOVED, readThing, THINGS_AT_ONCE, type ThingState, type WireHold, type WireSpot } from './things';
 
 // ---- Moving ----------------------------------------------------------------
 /** Slack on top speed, for rounding and for a phone's clock running a touch fast. */
@@ -374,7 +374,7 @@ export class Host {
       this.hangUp(link, nowMs, 'gone', 'This room has closed. You can open it again from the menu.');
       return;
     }
-    if ((member === undefined || member.seat < 0) && this.players >= Math.min(MOST_SEATS, this.creator === '' ? MOST_SEATS : this.settings.maxPlayers)) {
+    if ((member === undefined || member.seat < 0) && this.players >= Math.min(MOST_SEATS, this.creator === '' || this.alone ? MOST_SEATS : this.settings.maxPlayers)) {
       this.hangUp(link, nowMs, 'full', `That room is full (${this.players} of ${this.settings.maxPlayers}). Try again in a little while, or use another room code.`);
       return;
     }
@@ -473,7 +473,7 @@ export class Host {
 
   private leaveSeat(member: Member): void {
     if (member.seat < 0) return;
-    this.letGo(member);
+    this.letGo(member, undefined, true);
     this.seats[member.seat] = null;
     member.seat = -1;
     this.roomChanged(null);
@@ -551,15 +551,15 @@ export class Host {
     for (const link of this.links) if (link.member !== null) link.port.send({ kind: 'thing', thing });
   }
 
-  private onGrab(link: Connection, m: Member, name: string, hold: WireSpot): void {
-    const now = this.moved.get(name);
-    if (now?.by !== undefined || m.holding !== null || !this.canReach(m, name, now)) {
+  private onGrab(link: Connection, m: Member, name: string, hold: WireHold): void {
+    const now = this.moved.get(name), others = now?.by ?? [];
+    if (m.holding !== null || others.length >= MOST_HANDS || !this.canReach(m, name, now)) {
       // Not hers. Say how it really is with it, so her phone puts it back.
       link.port.send({ kind: 'thing', thing: now ?? { name, n: this.changes } });
       return;
     }
     m.holding = name;
-    this.change({ name, by: m.id, hold });
+    this.change({ name, by: [...others, { id: m.id, ant: m.ant, hold }], ...(now?.at === undefined ? {} : { at: now.at }) });
     this.makeRoom();
   }
 
@@ -568,18 +568,35 @@ export class Host {
     if (home === null) return false;
     if (this.alone) return true;
     const x = m.pose.x / STEPS_PER_CM, z = m.pose.z / STEPS_PER_CM;
+    if (now?.by !== undefined) {
+      // Somebody has it already: it is wherever she is.
+      const first = this.byId(now.by[0].id);
+      return first !== undefined && Math.hypot(first.pose.x - m.pose.x, first.pose.z - m.pose.z) / STEPS_PER_CM < ARMS;
+    }
     if (now?.at !== undefined) return Math.hypot(now.at[0] / STEPS_PER_CM - x, now.at[2] / STEPS_PER_CM - z) < ARMS;
     const { wx, wz } = squareMiddle(home), half = spanOf(home.size) / 2;
     return Math.hypot(Math.max(0, Math.abs(wx - x) - half), Math.max(0, Math.abs(wz - z) - half)) < ARMS;
   }
 
-  /** She has nothing in her jaws any more. Left without a word, it lies where her feet last were. */
-  private letGo(m: Member, at?: WireSpot): void {
+  private byId(id: string): Member | undefined {
+    for (const m of this.members.values()) if (m.id === id) return m;
+    return undefined;
+  }
+
+  /**
+   * She has nothing in her jaws any more. Whoever else has hold of it keeps it, and the next of them steers. Without `at` it
+   * never left the ground, and lies where it lay. `gone`: she left without a word, and it lies where her feet last were.
+   */
+  private letGo(m: Member, at?: WireSpot, gone = false): void {
     if (m.holding === null) return;
-    const name = m.holding, { pose, footing } = m;
+    const name = m.holding, { pose, footing } = m, was = this.moved.get(name), by = (was?.by ?? []).filter((h) => h.id !== m.id);
     m.holding = null;
-    const far = at === undefined ? Infinity : Math.hypot(at[0] - pose.x, at[1] - pose.height, at[2] - pose.z) / STEPS_PER_CM;
-    this.change({ name, at: at !== undefined && (this.alone || far < ARMS) ? at : [footing.x, footing.height, footing.z, footing.turn] });
+    let spot = was?.at;
+    if (gone || at !== undefined) {
+      const far = at === undefined ? Infinity : Math.hypot(at[0] - pose.x, at[1] - pose.height, at[2] - pose.z) / STEPS_PER_CM;
+      spot = at !== undefined && (this.alone || far < ARMS) ? at : [footing.x, footing.height, footing.z, footing.turn];
+    }
+    this.change({ name, ...(by.length > 0 ? { by } : {}), ...(spot === undefined ? {} : { at: spot }) });
   }
 
   /** No more is remembered than a room can hold. */
@@ -776,7 +793,7 @@ export class Host {
     }));
     // Nobody holds anything after a restart: it lies where she stood.
     const things = [...this.moved.values()].map((t): ThingState => {
-      const f = t.by === undefined ? undefined : [...this.members.values()].find((m) => m.id === t.by)?.footing;
+      const f = t.by === undefined ? undefined : this.byId(t.by[0].id)?.footing;
       return f === undefined ? t : { name: t.name, n: t.n, at: [f.x, f.height, f.z, f.turn] };
     });
     return { format: 1, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, people };

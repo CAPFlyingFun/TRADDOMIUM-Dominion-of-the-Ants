@@ -44,7 +44,13 @@ export interface MySettings extends MyDials, MyGraphics {
   readonly sharpness: Sharpness;
   /** The most frames a second there may be (`app/frameLimit.ts`). */
   readonly maxFps: FpsLimit;
+  /** Test helpers who walk with her in a world of her own (`dev/Helpers.ts`). */
+  readonly helpers: HelperCount;
 }
+
+/** How many helpers there may be. */
+export const HELPER_COUNTS = [{ id: '0', label: 'Off' }, { id: '3', label: '3' }, { id: '6', label: '6' }, { id: '10', label: '10' }] as const;
+export type HelperCount = (typeof HELPER_COUNTS)[number]['id'];
 
 export type DialId = keyof MyDials;
 
@@ -69,7 +75,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true,
-  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none',
+  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', helpers: '0',
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -87,6 +93,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (isShadowChoice(from.shadows)) out.shadows = from.shadows;
   for (const id of ['foliage', 'view', 'water'] as const) if (isLevel(from[id])) out[id] = from[id];
   if (isFpsLimit(from.maxFps)) out.maxFps = from.maxFps;
+  if (HELPER_COUNTS.some((c) => c.id === from.helpers)) out.helpers = from.helpers;
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   return Object.freeze(out as unknown as MySettings);

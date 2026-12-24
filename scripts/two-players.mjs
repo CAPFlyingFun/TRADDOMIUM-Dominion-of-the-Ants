@@ -265,9 +265,9 @@ try {
   // Anna picks something up, holds it, puts it down, and picks it up again. Where is it for each of them?
   const things = ({ page }) => page.evaluate(() => {
     const { loads, detail } = window.dominion.inside, spots = {};
-    for (const [who, h] of loads.held) spots[h.load.name] = { who, at: [h.place.wx, h.place.height, h.place.wz], drawn: h.drawn };
+    for (const c of loads.carried.values()) spots[c.load.name] = { who: c.members[0].id, hands: c.members.length, way: c.way, at: [c.place.wx, c.place.height, c.place.wz], drawn: c.drawn };
     for (const l of detail.lying.lying.values()) spots[l.load.name] ??= { at: [l.at.wx, l.at.height, l.at.wz] };
-    return { state: loads.state, spots };
+    return { state: loads.state, near: loads.found?.load.name, spots };
   });
   const both = async (ms) => {
     await Promise.all([play(anna, ms), play(ben, ms)]);
@@ -298,6 +298,44 @@ try {
   await anna.page.keyboard.press('KeyG');
   [hers, his] = await both(1200);
   check(hers.state === 'full' && Object.values(his.spots).some((t) => t.who !== undefined), 'and she takes it up again');
+
+  // Ben comes and takes hold of it too: they carry it between them, Anna steers, and Ben goes along without touching a key.
+  await face(ben);
+  const [shared] = Object.entries(hers.spots).find(([, t]) => t.who !== undefined);
+  for (let i = 0; i < 60 && his.near !== shared; i++) {
+    await ben.page.keyboard.down('KeyW');
+    await both(60);
+    await ben.page.keyboard.up('KeyW');
+    [hers, his] = await both(250);
+  }
+  check(his.near === shared, 'Ben finds he can help Anna with it');
+  await ben.page.keyboard.press('KeyG');
+  [hers, his] = await both(1500);
+  const team = (t) => t.spots[shared]?.hands === 2 && t.spots[shared].way === 'team';
+  check(team(hers) && team(his) && hers.spots[shared].who === his.spots[shared].who, 'both of them have it, and Anna steers');
+  check(hyp(...hers.spots[shared].at.map((v, i) => v - his.spots[shared].at[i])) < 0.12, 'and it is in the same place for both');
+  await shot(ben, 'ben-helps-anna');
+  await shot(anna, 'anna-helped-by-ben');
+  await anna.page.keyboard.down('KeyS');
+  [a, b] = await Promise.all([play(anna, 1500), play(ben, 1500)]);
+  await shot(ben, 'ben-taken-along');
+  await anna.page.keyboard.up('KeyS');
+  [hers, his] = await both(1200);
+  const went = gapOf(b.mine[0], b.mine.at(-1)), reach = await ben.page.evaluate((n) => {
+    const { loads, body } = window.dominion.inside, c = loads.carried.get(n);
+    return Math.hypot(c.place.wx - body.at.wx, c.place.wz - body.at.wz) - c.load.size;
+  }, shared);
+  check(went > 2 && reach < 0.6, `Anna walks and Ben goes along, ${went.toFixed(1)} cm, still holding on`);
+  check(a.status.refused === b.status.refused || b.status.refused === 0, 'and the server lets him');
+  check(hyp(...hers.spots[shared].at.map((v, i) => v - his.spots[shared].at[i])) < 0.12, 'it is still in the same place for both');
+  await anna.page.keyboard.press('KeyG');
+  [hers, his] = await both(1200);
+  check(hers.state !== 'full' && his.state === 'full' && his.spots[shared].way === 'jaws' && hers.spots[shared]?.who === his.spots[shared].who, 'she lets go, and Ben has it to himself');
+  await ben.page.keyboard.press('KeyG');
+  await both(1000);
+  await anna.page.keyboard.press('KeyG');
+  [hers, his] = await both(1200);
+  check(hers.state === 'full', 'he puts it down, and Anna takes something again');
 
   // Anna leaves by the door; Ben is alone straight away.
   await anna.page.evaluate(() => window.dominion.leave());

@@ -125,8 +125,9 @@ export function placeFoot(leg: Leg, to: THREE.Vector3, tilt: THREE.Quaternion | 
 export interface Stride {
   /** Stride cycles so far. */
   cycle: number;
-  /** Half the distance a foot covers on the ground, ahead and per radian of turning. */
+  /** Half the distance a foot covers on the ground, ahead, to her left, and per radian of turning. */
   ahead: number;
+  aside: number;
   spin: number;
   /** How high a swinging foot comes. */
   height: number;
@@ -160,7 +161,7 @@ export function stepLegs(legs: readonly Leg[], s: Stride, grip: Grip | null = nu
     const { spec, foot: rest } = leg.plan;
     const c = legCycle(s.cycle, spec.phase);
     // The way the ground goes past under this foot, for walking and turning together.
-    let x = s.spin * rest.z, z = s.ahead - s.spin * rest.x;
+    let x = s.aside + s.spin * rest.z, z = s.ahead - s.spin * rest.x;
     const long = Math.hypot(x, z);
     if (long > s.most) {
       x *= s.most / long;

@@ -335,17 +335,17 @@ describe('taking hold of things', () => {
       expect(rest.z - 9).toBeGreaterThan(0.35 * length);
       // On the ground just ahead, a little to her left.
       const thing = new THREE.Vector3(rest.x + 0.1 * length, 7.01, rest.z + 0.02 * length);
-      view.work = { reach: thing, gape: 0.05 * length };
+      view.work = { reach: thing, gape: 0.05 * length, yaw: 0, roll: 0 };
       hold(view, 0.3);
       const low = mouthOf(view);
       expect(low.y, kind).toBeLessThan(rest.y - 0.015 * length);
       expect(low.x, kind).toBeGreaterThan(rest.x + 0.03 * length);
       expect(low.distanceTo(thing), kind).toBeLessThan(rest.distanceTo(thing));
-      view.work = { reach: null, gape: 0.05 * length };
+      view.work = { reach: null, gape: 0.05 * length, yaw: 0, roll: 0 };
       hold(view, 0.4);
       expect(mouthOf(view).y, kind).toBeGreaterThan(rest.y);
       const shut = gape(view, kind);
-      view.work = { reach: null, gape: 0.2 * length };
+      view.work = { reach: null, gape: 0.2 * length, yaw: 0, roll: 0 };
       hold(view, 0.4);
       // The worker's are too short to open far, but they do open.
       expect(gape(view, kind), kind).toBeGreaterThan(shut + 0.005 * length);
@@ -360,7 +360,7 @@ describe('taking hold of things', () => {
   it('what she holds goes with her up a wall and along a ceiling, a centimetre a centimetre', async () => {
     for (const [up, forward] of [[{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }], [{ x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }]] as const) {
       const view = await viewOf('soldier'), length = bodyLength('soldier', DEFAULT_SETTINGS);
-      view.work = { reach: null, gape: 0.1 };
+      view.work = { reach: null, gape: 0.1, yaw: 0, roll: 0 };
       hold(view, 0.5, pose(up, forward));
       const mouth = mouthOf(view).sub(new THREE.Vector3(3, 7, 9)), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
       frame.extractBasis(X, Y, Z);

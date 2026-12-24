@@ -15,7 +15,7 @@ import { Host } from './Host';
 import { HostedLink } from './HostedLink';
 import { localWire } from './loopback';
 import { STEP_MS } from './protocol';
-import type { ThingState, WireSpot } from './things';
+import type { ThingState, WireHold, WireSpot } from './things';
 
 export interface Identity {
   /** Stays the same on this phone between visits. */
@@ -65,18 +65,20 @@ export interface WorldLink {
   others(): readonly RemoteAnt[];
   /** The host said no and this is where she really is. */
   onCorrection(cb: (pose: AntPose) => void): () => void;
-  /** My own id in this world, as `ThingState.by` says it. */
+  /** My own id in this world, as in `ThingState.by`. */
   readonly me: string;
   /** Everything that isn't in its own place, by name (`things.ts`). */
   readonly things: ReadonlyMap<string, ThingState>;
   /** One of them changed, or (`fresh` false) was so already when we came in. */
   onThing(cb: (thing: ThingState, fresh: boolean) => void): () => void;
-  /** Ask to have this. The answer comes through `onThing`, whatever it is. */
-  grab(name: string, hold: WireSpot): void;
-  /** Let go of whatever I have. */
-  drop(at: WireSpot): void;
+  /** Ask to have this, or a share of it. The answer comes through `onThing`, whatever it is. */
+  grab(name: string, hold: WireHold): void;
+  /** Let go of whatever I have, here, or without `at` where it lies. */
+  drop(at?: WireSpot): void;
   /** Ask for a settings change. In a room only its creator may. */
   requestSettings(next: Partial<WorldSettings>): void;
+  /** Only in a world of one's own: let somebody else in who is run by this phone too, over a link of her own (`dev/Helpers.ts`). */
+  readonly guest?: (who: Identity) => WorldLink;
   close(): void;
 }
 
@@ -90,15 +92,16 @@ const now = (): number => performance.now();
 export function openLocalWorld(options: OpenWorldOptions): WorldLink {
   const host = new Host(now(), { alone: true });
   let stepAt = 0;
-  return kept((onOver) => new HostedLink({
-    identity: options.identity, settings: options.settings, solo: true, now, random: Math.random, onOver,
-    dial: () => localWire(host, now),
+  const own = { settings: options.settings, solo: true, now, random: Math.random, dial: () => localWire(host, now) };
+  const mine = kept((onOver) => new HostedLink({
+    ...own, identity: options.identity, onOver,
     runHost: (nowMs) => {
       if (nowMs < stepAt) return;
       stepAt = nowMs + STEP_MS;
       host.step(nowMs);
     },
   }));
+  return Object.assign(mine, { guest: (who: Identity) => kept((onOver) => new HostedLink({ ...own, identity: who, onOver })) });
 }
 
 export interface OpenRoomOptions extends OpenWorldOptions {

@@ -3,13 +3,18 @@
  * hear of them. Everything else on the ground is where every phone can work out
  * for itself that it is, so it is never spoken of.
  *
- * A thing is held by somebody, or was let go of somewhere, or (neither) is back
- * where nature put it. Where it came to REST is not said: the host doesn't know
- * the ground, and a phone does (`ground/settle.ts`).
+ * A thing is held by somebody, or by several, or was let go of somewhere, or
+ * (none of these) is back where nature put it. Where it came to REST is not said:
+ * the host doesn't know the ground, and a phone does (`ground/settle.ts`). Nor
+ * does it know what a thing weighs: whether those who have hold of it can lift it
+ * is worked out by every phone from who they are (`carry/Loads.ts`).
  *
  * Pure. The server runs this file.
  */
 import { ISLAND_SPAN } from '../../engine/world/coords';
+import { isAntKindId, type AntKindId } from '../ants/kinds';
+import type { Hold } from '../carry/hold';
+import type { Station } from '../carry/team';
 import { addressOf } from '../ground/thingName';
 import { v3, type Vec3 } from '../vec';
 import { directionsOf, packTurn, STEPS_PER_CM, unpackTurn, type Quat } from './pose';
@@ -17,17 +22,31 @@ import { directionsOf, packTurn, STEPS_PER_CM, unpackTurn, type Quat } from './p
 /** x, height, z in whole steps of 1/512 cm, and which way up in 32 bits, as in a pose. */
 export type WireSpot = readonly [number, number, number, number];
 
+/**
+ * How somebody has a thing, eleven whole numbers. By herself: where it is from her mouth and which way up, as a spot, and how
+ * her head is turned and tilted, 1/1000 rad. With others: where on it her jaws are, 1/512 cm, which way she faces it, 1/1000 rad,
+ * and whether it is right side up, 1 or 0.
+ */
+export type WireHold = readonly number[];
+
+export interface Holder {
+  readonly id: string;
+  readonly ant: AntKindId;
+  readonly hold: WireHold;
+}
+
 export interface ThingState {
   readonly name: string;
   /** Goes up with every change in the room: which of two things was laid down first. */
   readonly n: number;
-  /** The id of whoever has it. */
-  readonly by?: string;
-  /** How she holds it, in her mouth's frame. */
-  readonly hold?: WireSpot;
-  /** Where it was let go of, on the island. */
+  /** Everybody who has hold of it. The first steers. */
+  readonly by?: readonly Holder[];
+  /** Where it was last let go of, on the island. It lies there while nobody has it, or those who do can't lift it. */
   readonly at?: WireSpot;
 }
+
+/** No more than this many can have hold of one thing. */
+export const MOST_HANDS = 12;
 
 /** The most things a room remembers out of place. Then the one that was laid down longest ago goes home. */
 export const MOST_MOVED = 400;
@@ -46,21 +65,39 @@ function readSpot(raw: unknown, most: number): WireSpot | null {
   return whole(x, most) && whole(y, most) && whole(z, most) && whole(turn, 0xffffffff) && turn >= 0 ? [x, y, z, turn] : null;
 }
 
-export const readHold = (raw: unknown): WireSpot | null => readSpot(raw, ARM * STEPS_PER_CM);
+/** An angle, 1/1000 rad. */
+const TURN = 1000, HALF_TURN = Math.ceil(Math.PI * TURN);
+
+export function readHold(raw: unknown): WireHold | null {
+  if (!Array.isArray(raw) || raw.length !== 11 || readSpot(raw.slice(0, 4), ARM * STEPS_PER_CM) === null) return null;
+  const n = raw as unknown[];
+  for (const i of [4, 5, 9]) if (!whole(n[i], HALF_TURN)) return null;
+  for (const i of [6, 7, 8]) if (!whole(n[i], ARM * STEPS_PER_CM)) return null;
+  return n[10] === 0 || n[10] === 1 ? (n as number[]) : null;
+}
 export const readPlaceSpot = (raw: unknown): WireSpot | null => readSpot(raw, STEP_LIMIT);
 
 export function readThing(raw: unknown): ThingState | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { name, n, by, hold, at } = raw as Record<string, unknown>;
+  const { name, n, by, at } = raw as Record<string, unknown>;
   if (addressOf(name) === null || !whole(n, Number.MAX_SAFE_INTEGER)) return null;
-  const base = { name: name as string, n };
-  if (typeof by === 'string') {
-    const h = readHold(hold);
-    return h === null ? null : { ...base, by, hold: h };
+  const out: { name: string; n: number; by?: Holder[]; at?: WireSpot } = { name: name as string, n };
+  if (by !== undefined) {
+    if (!Array.isArray(by) || by.length === 0 || by.length > MOST_HANDS) return null;
+    out.by = [];
+    for (const one of by as unknown[]) {
+      if (typeof one !== 'object' || one === null) return null;
+      const { id, ant, hold } = one as Record<string, unknown>, h = readHold(hold);
+      if (typeof id !== 'string' || !isAntKindId(ant) || h === null) return null;
+      out.by.push({ id, ant, hold: h });
+    }
   }
-  if (at === undefined || at === null) return base;
-  const place = readPlaceSpot(at);
-  return place === null ? null : { ...base, at: place };
+  if (at !== undefined && at !== null) {
+    const place = readPlaceSpot(at);
+    if (place === null) return null;
+    out.at = place;
+  }
+  return out;
 }
 
 export const spotOf = (x: number, height: number, z: number, up: Vec3, forward: Vec3): WireSpot =>
@@ -73,4 +110,18 @@ export function readSpotOut(spot: WireSpot): { readonly at: Vec3; readonly up: V
   const up = v3(), forward = v3();
   directionsOf(unpackTurn(spot[3], q), up, forward);
   return { at: v3(spot[0] / STEPS_PER_CM, spot[1] / STEPS_PER_CM, spot[2] / STEPS_PER_CM), up, forward };
+}
+
+const steps = (v: number): number => Math.round(v * STEPS_PER_CM), turns = (v: number): number => Math.round(v * TURN);
+
+/** How she has it, for the wire. */
+export const holdFor = ({ at, up, forward, yaw, roll }: Hold, { grip, facing, over }: Station): WireHold =>
+  [...spotOf(at.x, at.y, at.z, up, forward), turns(yaw), turns(roll), steps(grip.x), steps(grip.y), steps(grip.z), turns(facing), over === 1 ? 1 : 0];
+
+/** And off it again. */
+export function readHoldOut(w: WireHold): { readonly hold: Hold; readonly station: Station } {
+  return {
+    hold: { ...readSpotOut([w[0], w[1], w[2], w[3]]), yaw: w[4] / TURN, roll: w[5] / TURN },
+    station: { grip: v3(w[6] / STEPS_PER_CM, w[7] / STEPS_PER_CM, w[8] / STEPS_PER_CM), facing: w[9] / TURN, over: w[10] === 1 ? 1 : -1 },
+  };
 }

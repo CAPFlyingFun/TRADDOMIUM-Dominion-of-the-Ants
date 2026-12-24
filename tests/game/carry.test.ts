@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { newBody } from '../../src/game/ants/body';
 import { ANT_KIND_IDS, bodyLength } from '../../src/game/ants/kinds';
-import { holdOf } from '../../src/game/carry/hold';
+import { rotateAbout } from '../../src/game/ants/turn';
+import { holdOf, thinWay, type Hold } from '../../src/game/carry/hold';
 import { findReach } from '../../src/game/carry/reach';
 import { mostFor, speedWith } from '../../src/game/carry/weight';
 import { inward, layOut, loadOf, nearestOn, newPlace, outward, type Load, type Place } from '../../src/game/ground/load';
@@ -16,7 +17,7 @@ import { addressOf, nameOf, spanOf } from '../../src/game/ground/thingName';
 import { ThingStore } from '../../src/game/ground/thingStore';
 import { AT_EXTRA, AT_FOOT, BALL, BITS, CLASSES, CRUMBS, GONE, GRAINS, SCRAP, SHOOTS, STICK, STRIDE, ThingMaker } from '../../src/game/ground/things';
 import { CARRY, DEFAULT_SETTINGS } from '../../src/game/settings';
-import { dot, set, v3 } from '../../src/game/vec';
+import { dot, set, v3, type Vec3 } from '../../src/game/vec';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
 
 let island: TestIsland;
@@ -55,6 +56,11 @@ function loadsNear(store: ThingStore, at: WorldPoint, sizes = [GRAINS, CRUMBS, B
 }
 
 const HERS = { up: v3(0, 1, 0), forward: v3(0, 0, 1) };
+/** From the frame that turns with her head to her body's: a direction, or a point from her mouth. */
+function hers(h: Hold, v: Vec3, point: boolean): Vec3 {
+  const q = point ? v3(v.x + h.at.x, v.y + h.at.y, v.z + h.at.z) : v3(v.x, v.y, v.z);
+  return rotateAbout(rotateAbout(q, v3(0, 0, 1), h.roll), v3(0, 1, 0), h.yaw);
+}
 const lifted = (load: Load, up: number, dx = 0, dz = 0): Place => ({ ...load.home, wx: load.home.wx + dx, wz: load.home.wz + dz, height: load.home.height + up });
 
 describe('the name of a thing', () => {
@@ -150,20 +156,50 @@ describe('how it hangs from her jaws', () => {
             }
             let low = Infinity, back = Infinity;
             for (let i = 0; i < load.points.length; i += 3) {
-              const q = outward(h, set(v3(), load.points[i], load.points[i + 1], load.points[i + 2]), v3());
-              low = Math.min(low, q.y + h.at.y);
+              // Her mouth's frame turns with her head. This is in her body's.
+              const q = hers(h, outward(h, set(v3(), load.points[i], load.points[i + 1], load.points[i + 2]), v3()), true);
+              low = Math.min(low, q.y);
               // Low enough to be in the way of her body, not over her head.
-              if (Math.abs(q.x + h.at.x) < 0.12 * length && q.y + h.at.y < 0.1 * length) back = Math.min(back, q.z + h.at.z);
+              if (Math.abs(q.x) < 0.12 * length && q.y < 0.1 * length) back = Math.min(back, q.z);
             }
-            // What is held crosswise can't be tipped up: a twig's own thickness is all it may hang below her jaws.
+            // A twig is tipped up only as far as its other end leaves room for, and one end of a crooked one may brush the ground.
             if (load.form !== STICK) expect(low, `${kind} ${load.name}`).toBeGreaterThan(-mouth - (load.form === BALL ? 0 : 0.05 * length));
-            expect(back, `${kind} ${load.name}`).toBeGreaterThan(-0.35 * length);
+            // A very crooked twig may touch her side: 4 holds in 2251 come this near.
+            expect(back, `${kind} ${load.name}`).toBeGreaterThan(-0.6 * length);
             if (load.form >= SCRAP) expect(back, `${kind} ${load.name}`).toBeGreaterThan(-0.12 * length);
           }
         }
       }
       expect(n).toBeGreaterThan(100);
     }
+  });
+
+  it('is never straight across: her jaws close from side to side, so she turns her head and has it at 45 degrees at the most', () => {
+    const { store } = phone(), all = Object.values(PLACES).flatMap((p) => loadsNear(store, p)), degrees = Math.PI / 180;
+    const sticks = all.filter((l) => l.form === STICK).slice(0, 60), flat = all.filter((l) => l.form === BALL && l.size > 0.08 && Math.abs(outward(l.home, thinWay(l) ?? v3(), v3()).y) > 0.7).slice(0, 120);
+    expect(sticks.length).toBe(60);
+    expect(flat.length).toBe(120);
+    let turned = 0;
+    for (const load of [...sticks, ...flat]) {
+      for (let way = 0; way < 360; way += 15) {
+        const her = { up: v3(0, 1, 0), forward: v3(Math.sin(way * degrees), 0, Math.cos(way * degrees)) }, grip = v3(), length = 0.6;
+        nearestOn(load, inward(load.home, v3(-her.forward.x * length, 0.05, -her.forward.z * length), v3()), grip);
+        const h = holdOf(load, grip, load.home, her, 0.142, length);
+        expect(Math.abs(h.roll)).toBeLessThanOrEqual(45 * degrees + 1e-9);
+        if (load.form === STICK) {
+          // Square across her jaws, and not more than 45 degrees off straight ahead of her.
+          expect(Math.abs(h.forward.x), load.name).toBeLessThan(0.02);
+          const along = hers(h, h.forward, false), off = Math.atan2(Math.abs(along.x), Math.abs(along.z));
+          expect(off, load.name).toBeLessThan(45.5 * degrees);
+          if (off > 40 * degrees && Math.abs(h.roll) > 40 * degrees) turned += 1;
+        } else {
+          // Its thin way is between her jaws, give or take what it is tipped.
+          const thin = outward(h, thinWay(load)!, v3());
+          expect(Math.abs(thin.x), load.name).toBeGreaterThan(0.55);
+        }
+      }
+    }
+    expect(turned).toBeGreaterThan(300);
   });
 
   it('has a leaf on edge over her head, as leafcutters do', () => {

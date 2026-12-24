@@ -4,12 +4,12 @@ import { nameOf, squareMiddle, addressOf, spanOf } from '../../src/game/ground/t
 import { Host } from '../../src/game/net/Host';
 import { STEPS_PER_CM } from '../../src/game/net/pose';
 import { readHostMessage, readPhoneMessage } from '../../src/game/net/protocol';
-import { MOST_MOVED, readSpotOut, readThing, spotOf, type ThingState, type WireSpot } from '../../src/game/net/things';
+import { holdFor, MOST_HANDS, MOST_MOVED, readHoldOut, readSpotOut, readThing, spotOf, type ThingState, type WireSpot } from '../../src/game/net/things';
 import { v3 } from '../../src/game/vec';
 import { groundHeight, Room, type Phone } from './netRig';
 
 const UP = v3(0, 1, 0), AHEAD = v3(0, 0, 1);
-const HOLD = spotOf(0.02, 0.05, 0.1, UP, AHEAD);
+const HOLD = holdFor({ at: v3(0.02, 0.05, 0.1), up: UP, forward: AHEAD, yaw: 0.4, roll: -0.7 }, { grip: v3(0.1, -0.02, 0.3), facing: -2.5, over: -1 });
 
 /** A thing in the square a phone's ant stands in, or some squares off. */
 function nearBy(p: Phone, i = 5, off = 0, size = 1): string {
@@ -17,7 +17,8 @@ function nearBy(p: Phone, i = 5, off = 0, size = 1): string {
   return nameOf(size, Math.floor(at.wx / span) + off, Math.floor(at.wz / span), i);
 }
 const here = (p: Phone, dx = 0): WireSpot => spotOf(p.body!.at.wx + dx, p.body!.height + 0.1, p.body!.at.wz + 0.3, UP, AHEAD);
-const holder = (p: Phone, name: string): string | undefined => p.link.things.get(name)?.by;
+const holders = (p: Phone, name: string): string[] => (p.link.things.get(name)?.by ?? []).map((h) => h.id);
+const holder = (p: Phone, name: string): string | undefined => holders(p, name)[0];
 
 async function two(net = {}): Promise<[Room, Phone, Phone]> {
   const room = new Room(), a = room.phone('p-anna', { net });
@@ -34,7 +35,7 @@ describe('two players', () => {
     await room.run(400);
     expect(holder(a, name)).toBe(a.link.me);
     expect(b.link.things.get(name)).toEqual(a.link.things.get(name));
-    expect(b.link.things.get(name)?.hold).toEqual(HOLD);
+    expect(b.link.things.get(name)?.by?.[0].hold).toEqual(HOLD);
     const spot = here(a);
     a.link.drop(spot);
     await room.run(400);
@@ -44,28 +45,44 @@ describe('two players', () => {
     }
   });
 
-  it('cannot both have it: whoever the host hears first does, and the other is told so', async () => {
+  it('share it when both take hold: whoever the host hears first steers, and the next one after her', async () => {
     const [room, a, b] = await two({ latencyMs: 80, jitterMs: 0 }), name = nearBy(a);
-    const heard: ThingState[] = [];
-    b.link.onThing((t) => heard.push(t));
     a.link.grab(name, HOLD);
     b.link.grab(name, HOLD);
     await room.run(600);
-    expect(holder(a, name)).toBe(a.link.me);
-    expect(holder(b, name)).toBe(a.link.me);
-    // Ben hears that Anna took it, and that his own tap came to nothing.
-    expect(heard.filter((t) => t.name === name).every((t) => t.by === a.link.me)).toBe(true);
-    expect(heard.length).toBeGreaterThanOrEqual(2);
+    const both = [a.link.me, b.link.me];
+    for (const p of [a, b]) expect(holders(p, name)).toEqual(both);
     // Nor can one of them have two.
     a.link.grab(nearBy(a, 6), HOLD);
     await room.run(400);
     expect(holder(b, nearBy(a, 6))).toBeUndefined();
-    // Laid down, it is anybody's.
-    a.link.drop(here(a));
+    // One lets go: the other still has it, and where it was let go of is known, should it be too heavy for her.
+    const spot = here(a);
+    a.link.drop(spot);
     await room.run(400);
+    for (const p of [a, b]) {
+      expect(holders(p, name)).toEqual([b.link.me]);
+      expect(p.link.things.get(name)?.at).toEqual(spot);
+    }
+    b.link.drop(here(b));
+    await room.run(400);
+    for (const p of [a, b]) expect(holders(p, name)).toEqual([]);
+  });
+
+  it('what nobody could lift lies where it lay when they let go, and a cut-off player gives up her share', async () => {
+    const [room, a, b] = await two(), name = nearBy(a);
+    a.link.grab(name, HOLD);
+    await room.run(300);
+    a.link.drop();
+    await room.run(300);
+    expect(b.link.things.has(name)).toBe(false);
+    a.link.grab(name, HOLD);
     b.link.grab(name, HOLD);
-    await room.run(400);
-    expect(holder(a, name)).toBe(b.link.me);
+    await room.run(300);
+    a.link.close();
+    await room.run(500);
+    expect(holders(b, name)).toEqual([b.link.me]);
+    expect(b.link.things.get(name)?.at).toBeDefined();
   });
 
   it('who comes in later is told of everything, however much it is', async () => {
@@ -147,7 +164,7 @@ describe('the host', () => {
     const names = Array.from({ length: MOST_MOVED + 5 }, (_, i) => nameOf(1, 100 + Math.floor(i / 90), 7, i % 90));
     for (const name of names) {
       say({ kind: 'grab', name, hold: HOLD });
-      say({ kind: 'drop', at: [512, 512, 512, HOLD[3]] });
+      say({ kind: 'drop', at: [512, 512, 512, spotOf(0, 0, 0, UP, AHEAD)[3]] });
     }
     const out = names.filter((n) => heard.get(n)?.at !== undefined);
     expect(out.length).toBe(MOST_MOVED);
@@ -161,10 +178,12 @@ describe('the host', () => {
     const good = { kind: 'grab', name: '1.5.6.7', hold: [...HOLD] };
     expect(readPhoneMessage(good)).toEqual(good);
     const far = 21 * STEPS_PER_CM;
-    for (const bad of [{ ...good, name: '9.1.1.1' }, { ...good, hold: [0, 0, 0] }, { ...good, hold: [0.5, 0, 0, 0] }, { ...good, hold: [far, 0, 0, 0] }, { ...good, hold: [0, 0, 0, -1] }, { ...good, hold: [NaN, 0, 0, 0] }, { kind: 'drop' }, { kind: 'drop', at: [1e12, 0, 0, 0] }, { kind: 'drop', at: 'here' }]) {
+    for (const bad of [{ ...good, name: '9.1.1.1' }, { ...good, hold: [0, 0, 0] }, { ...good, hold: [0.5, 0, 0, 0] }, { ...good, hold: [far, 0, 0, 0] }, { ...good, hold: [0, 0, 0, -1] }, { ...good, hold: [NaN, 0, 0, 0] }, { ...good, hold: HOLD.slice(0, 10) }, { ...good, hold: [...HOLD.slice(0, 10), 2] }, { ...good, hold: [...HOLD.slice(0, 9), 9999, 1] }, { kind: 'drop', at: [1e12, 0, 0, 0] }, { kind: 'drop', at: 'here' }]) {
       expect(readPhoneMessage(bad), JSON.stringify(bad)).toBeNull();
     }
-    expect(readThing({ name: '1.5.6.7', n: 3, by: 'a1' })).toBeNull();
+    const one = { id: 'a1', ant: 'worker', hold: [...HOLD] };
+    expect(readThing({ name: '1.5.6.7', n: 3, by: [one] })).toEqual({ name: '1.5.6.7', n: 3, by: [one] });
+    for (const by of ['a1', [], [{ id: 'a1', ant: 'worker' }], [{ ...one, ant: 'cow' }], Array.from({ length: MOST_HANDS + 1 }, () => one)]) expect(readThing({ name: '1.5.6.7', n: 3, by }), JSON.stringify(by)).toBeNull();
     expect(readThing({ name: '1.5.6.7', n: 3 })).toEqual({ name: '1.5.6.7', n: 3 });
     expect(readHostMessage({ kind: 'things', first: true, last: true, things: [{ name: 'x' }, { name: '1.5.6.7', n: 3 }] })).toEqual({ kind: 'things', first: true, last: true, things: [{ name: '1.5.6.7', n: 3 }] });
     // Dropping what she hasn't got does nothing.
@@ -180,5 +199,12 @@ describe('the host', () => {
     const at = v3(2_551_068.671, 205.833, -914_782.503), out = readSpotOut(spotOf(at.x, at.y, at.z, UP, AHEAD));
     for (const k of ['x', 'y', 'z'] as const) expect(out.at[k]).toBeCloseTo(at[k], 2);
     expect(out.up.y).toBeCloseTo(1, 6);
+  });
+
+  it('and how somebody holds a thing', () => {
+    const { hold, station } = readHoldOut(HOLD);
+    expect(hold.at.z).toBeCloseTo(0.1, 2);
+    expect([hold.yaw, hold.roll, station.facing, station.over]).toEqual([0.4, -0.7, -2.5, -1]);
+    expect(station.grip.z).toBeCloseTo(0.3, 2);
   });
 });

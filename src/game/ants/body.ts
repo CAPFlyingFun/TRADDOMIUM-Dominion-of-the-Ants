@@ -69,6 +69,8 @@ export interface AntIntent {
   readonly lift: number;
   /** Hop, pressed this frame: a small hop, or a push off whatever she hangs on. */
   readonly jump?: boolean;
+  /** On foot: she turns no faster than this, rad/s. Left out, as fast as she can. */
+  readonly turn?: number;
 }
 
 export const STILL: AntIntent = Object.freeze({
@@ -85,6 +87,8 @@ export interface AntPose {
   readonly speed: number;
   /** Air: hopping or falling, not flying. Not sent: left out, an ant with wings is taken to be using them. */
   readonly falling?: boolean;
+  /** Taken along by what she and others carry: she may be going sideways or backward. Not sent: every phone works it out (`carry/team.ts`). */
+  readonly led?: boolean;
 }
 
 export function poseOf(b: AntBody): AntPose {

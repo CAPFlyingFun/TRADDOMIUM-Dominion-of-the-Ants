@@ -146,7 +146,7 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
   if (push > 0) {
     cross(roll, notes.heading, want);
     const off = Math.atan2(dot(roll, n), dot(notes.heading, want));
-    const turned = Math.sign(off) * Math.min(Math.abs(off), Math.max(Math.abs(off) * (1 - Math.exp(-TURN_EASE * dt)), TURN_LEAST * dt));
+    const turned = Math.sign(off) * Math.min(Math.abs(off), Math.max(Math.abs(off) * (1 - Math.exp(-TURN_EASE * dt)), TURN_LEAST * dt), (intent.turn ?? Infinity) * dt);
     rotateAbout(notes.heading, n, turned);
     square(notes.heading, n, want);
     // Turning round comes before setting off.

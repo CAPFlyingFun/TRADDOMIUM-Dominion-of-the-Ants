@@ -26,6 +26,7 @@ import { stillAnt, type FarAnt } from './antFar';
 import { stepLegs, type Stride } from './antLegs';
 import { antModel, copyAnt, isSkinned, lightLikeGround, type AntModel, type AntRig } from './antModel';
 import type { AntPose } from './body';
+import type { Gauge } from '../carry/team';
 import { Grip } from './grip';
 import { ANT_KIND_IDS, bodyLength, type AntKindId } from './kinds';
 import { newHit, type SurfaceWorld } from '../ground/surface';
@@ -68,6 +69,9 @@ export interface JawWork {
   readonly reach: THREE.Vector3 | null;
   /** How far apart the tips of her jaws are, cm. */
   readonly gape: number;
+  /** How her head is turned to her left with it, and tilted left side up, rad: her jaws only close from side to side (`carry/hold.ts`). */
+  readonly yaw: number;
+  readonly roll: number;
 }
 
 const X = new THREE.Vector3();
@@ -138,8 +142,11 @@ export class AntView {
   /** So a crowd doesn't march in step. Looks only: no two phones need to agree on it. */
   private readonly phase = (born++ * 0.618034) % 1;
   private readonly motion = newMotion();
-  private readonly stride: Stride = { cycle: 0, ahead: 0, spin: 0, height: 0, moving: 0, air: 0, spread: 0, ready: 0, risen: 0, most: 0 };
+  private readonly stride: Stride = { cycle: 0, ahead: 0, aside: 0, spin: 0, height: 0, moving: 0, air: 0, spread: 0, ready: 0, risen: 0, most: 0 };
   private walked: number | null = null;
+  /** The way she goes, in her own frame: straight ahead, but for when she is taken along. */
+  private wayX = 0;
+  private wayZ = 1;
   private readonly wasAhead = new THREE.Vector3();
   private turning = 0;
   /** 1 with feet on something .. 0 in the air or afloat. */
@@ -209,7 +216,20 @@ export class AntView {
     if (this.model === null || this.rig === null) return;
     this.group.scale.setScalar(length / this.model.length);
 
-    const went = this.walked === null ? 0 : Math.min(Math.max(0, travelled - this.walked), 4 * length);
+    let went = this.walked === null ? 0 : Math.min(Math.max(0, travelled - this.walked), 4 * length);
+    if (pose.led === true && this.was.known && dt > 0) {
+      const { was } = this;
+      spot.set(pose.at.wx - was.wx, pose.height - was.height, pose.at.wz - was.wz);
+      const x = spot.dot(X), z = spot.dot(Z);
+      went = Math.min(Math.hypot(x, z), 4 * length);
+      if (went > 0.02 * length * dt) {
+        this.wayX = ease(this.wayX, x / went, MOVING_EASE, dt);
+        this.wayZ = ease(this.wayZ, z / went, MOVING_EASE, dt);
+      }
+    } else {
+      this.wayX = ease(this.wayX, 0, MOVING_EASE, dt);
+      this.wayZ = ease(this.wayZ, 1, MOVING_EASE, dt);
+    }
     this.walked = travelled;
     // Turning, about her own up: left is positive.
     const turned = this.wasAhead.lengthSq() === 0 ? 0 : Math.atan2(spot.crossVectors(this.wasAhead, Z).dot(Y), this.wasAhead.dot(Z));
@@ -270,7 +290,8 @@ export class AntView {
     const unit = model.length;
     const share = pace > 1e-6 ? reach / pace : 0;
     s.cycle = m.strides + this.phase;
-    s.ahead = speed * share * unit;
+    s.ahead = speed * share * unit * this.wayZ;
+    s.aside = speed * share * unit * this.wayX;
     s.spin = this.turning * share;
     s.most = LONG_REACH * unit;
     s.height = (FOOT_LIFT + (FOOT_LIFT_FAST - FOOT_LIFT) * Math.min(1, pace / 20)) * unit;
@@ -299,9 +320,12 @@ export class AntView {
   private useJaws(rise: number, dt: number): void {
     const { work, motion: m } = this, { mouth } = this.model!, scale = this.group.scale.y;
     let yaw = 0, nod = 0;
+    const roll = work?.roll ?? 0;
     if (work !== null) {
-      if (work.reach === null) nod = NECK.held;
-      else {
+      if (work.reach === null) {
+        nod = NECK.held;
+        yaw = work.yaw;
+      } else {
         aim.copy(work.reach).sub(this.group.position).applyQuaternion(turn.copy(this.group.quaternion).invert()).divideScalar(scale);
         aim.y -= rise;
         aim.sub(mouth.neck);
@@ -313,6 +337,7 @@ export class AntView {
     }
     m.aimYaw = ease(m.aimYaw, yaw, NECK.ease, dt);
     m.aimNod = ease(m.aimNod, nod, NECK.ease, dt);
+    m.aimRoll = ease(m.aimRoll, roll, NECK.ease, dt);
     m.gape = work === null ? null : mouth.jaws.map((jaw) => {
       const want = work.gape / 2 / scale;
       // The angle at which this tip is that far out. The farther it opens, the farther out it is.
@@ -324,6 +349,13 @@ export class AntView {
       }
       return (low + high) / 2;
     });
+  }
+
+  /** Her own measures, for standing at a thing with others, or null while there is nothing of her yet. */
+  gauge(settings: WorldSettings): Gauge | null {
+    if (this.model === null) return null;
+    const { mouth, length } = this.model, own = bodyLength(this.kind, settings), scale = own / length;
+    return { length: own, height: this.mouthHeight(settings), neck: mouth.neck.z * scale, jaw: (mouth.at.z - mouth.neck.z) * scale };
   }
 
   /** How high her mouth is over what she stands on, cm. */

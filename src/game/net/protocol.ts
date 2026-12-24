@@ -16,7 +16,7 @@
  */
 import { ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
 import { POSE_BYTES, readPose, writePose, type WirePose } from './pose';
-import { readHold, readPlaceSpot, readThing, type ThingState, type WireSpot } from './things';
+import { readHold, readPlaceSpot, readThing, type ThingState, type WireHold, type WireSpot } from './things';
 import { addressOf } from '../ground/thingName';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
@@ -85,9 +85,9 @@ export type PhoneMessage =
   | { readonly kind: 'settings'; readonly settings: unknown }
   | { readonly kind: 'who' }
   /** She has closed her jaws on this, and holds it so. */
-  | { readonly kind: 'grab'; readonly name: string; readonly hold: WireSpot }
-  /** She lets go of what she has, here. */
-  | { readonly kind: 'drop'; readonly at: WireSpot }
+  | { readonly kind: 'grab'; readonly name: string; readonly hold: WireHold }
+  /** She lets go of what she has: here, or (without `at`) where it lies, because she never had it off the ground. */
+  | { readonly kind: 'drop'; readonly at?: WireSpot }
   | { readonly kind: 'bye' };
 
 export type HostMessage =
@@ -139,6 +139,7 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       return hold === null || addressOf(raw.name) === null ? null : { kind: 'grab', name: raw.name as string, hold };
     }
     case 'drop': {
+      if (raw.at === undefined) return { kind: 'drop' };
       const at = readPlaceSpot(raw.at);
       return at === null ? null : { kind: 'drop', at };
     }

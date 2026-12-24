@@ -1,21 +1,26 @@
 /**
  * HOW A THING HANGS FROM HER JAWS.
  *
- * She holds it where she took hold of it, never by its middle, and at the angle
- * it lay to her (Joshua, in Thronemound: "it needs to grab onto where on that
- * object you actually connected on"). From there it is turned as little as will
- * do: round to the front if it lay to one side, up until it clears the ground, a
- * twig so that no end goes through her, and a leaf on edge over her head, as
- * leafcutters carry them.
+ * She holds it where she took hold of it, never by its middle (Joshua, in
+ * Thronemound: "it needs to grab onto where on that object you actually connected
+ * on"), and turned as little as will do.
  *
- * It is told in HER MOUTH'S FRAME: from between the tips of her jaws, x to her
- * side, y out of her back, z ahead, cm. The one who picks it up works it out and
- * the host passes it on, so everybody sees her hold it the same way.
+ * HER JAWS CLOSE FROM SIDE TO SIDE and no other way, so the thin way through a
+ * thing must lie between them. A twig lying straight across her can't be had like
+ * that: she turns and tilts her head, half way, and swings the twig the other
+ * half, to about 45 degrees (Joshua, 2026-12-24). A flat pebble is had by its
+ * edges the same way, and a leaf goes on edge over her head, as leafcutters carry
+ * them. And all of it is tipped up until it clears the ground.
+ *
+ * It is told in HER MOUTH'S FRAME, which turns with her head: from between the
+ * tips of her jaws, x to her side, y out of her back, z ahead, cm. The one who
+ * picks it up works it out and the host passes it on, so everybody sees her hold
+ * it the same way.
  *
  * Pure.
  */
 import { copy, normalize, set, v3, type Vec3 } from '../vec';
-import { rotateAbout } from '../ants/turn';
+import { carry, rotateAbout, square } from '../ants/turn';
 import { inward, outward, type Load, type Place } from '../ground/load';
 import { SCRAPS } from '../ground/scraps';
 import { SCRAP, STICK } from '../ground/things';
@@ -25,6 +30,9 @@ export interface Hold {
   readonly at: Vec3;
   readonly up: Vec3;
   readonly forward: Vec3;
+  /** How her head is turned, to her left, and tilted, left side up, rad. */
+  readonly yaw: number;
+  readonly roll: number;
 }
 
 /** Her own directions, unit, in the world. */
@@ -37,62 +45,117 @@ export interface Facing {
 const CLEAR = 0.07, BITE = 0.02;
 /** The least and the most it is tipped up, radians. */
 const TIP = Object.freeze({ least: 0.12, most: 1.3, step: 0.05 });
-/** How far a twig's end may point back past her, as a share of its length: just past square. */
-const BACK = 0.17;
+/** Joshua's 45 degrees: how far her head tilts, how far off straight ahead a twig is held at the most, and the most it is tipped up, rad. */
+export const HALF = Math.PI / 4;
+const STICK_UP = Object.freeze({ least: 0.03, most: 0.42 });
+/** What of a twig sticks out behind her jaws counts, a body length of it, against turning it a radian more. */
+const BEHIND = 0.35;
+/** With more of it than this behind her jaws, body lengths, it can't lie straight ahead: it would go through her. Then it is always the full 45 degrees. */
+const STUB = 0.12;
+/** A pebble whose thinnest way is less than this of its next is flat. */
+const FLAT = 0.8;
 /** Her head, from between the tips of her jaws: how far back it begins and how high it is, body lengths. */
 const HEAD = Object.freeze({ back: 0.05, top: 0.24 });
 /** How far a leaf leans ahead from straight up, radians. */
 const LEAN = 0.35;
 
-const Y: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 }), X: Vec3 = Object.freeze({ x: 1, y: 0, z: 0 });
+const Y: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 }), X: Vec3 = Object.freeze({ x: 1, y: 0, z: 0 }), Z: Vec3 = Object.freeze({ x: 0, y: 0, z: 1 });
 const a = v3(), b = v3(), across = v3();
-
-/** Turn `v` about her up so that its level part comes to point `to` radians off straight ahead. */
-function turnTo(v: Vec3, to: number): number {
-  return to - Math.atan2(v.x, v.z);
-}
 
 /**
  * `grip`: where she has it, in the thing's own frame. `lay`: how it lies now. `mouthHeight`: her mouth over what she stands on, cm.
  */
 export function holdOf(load: Load, grip: Vec3, lay: Pick<Place, 'up' | 'forward'>, her: Facing, mouthHeight: number, length: number): Hold {
   if (load.form >= SCRAP) return sail(load, grip, lay, her, mouthHeight, length);
+  if (load.form === STICK) return pole(load, grip, lay, her, mouthHeight, length);
   // As she sees it, before anything is turned.
-  const up = inward(her, lay.up, v3()), forward = inward(her, lay.forward, v3());
-  const own = { up, forward };
+  const up = inward(her, lay.up, v3()), forward = inward(her, lay.forward, v3()), own = { up, forward };
   const swing = (angle: number, about: Vec3): void => {
     rotateAbout(up, about, angle);
     rotateAbout(forward, about, angle);
   };
-  if (load.form === STICK) {
-    // Its two ends from her jaws. One that is only a stub may point anywhere.
-    outward(own, set(a, 0, 0, 1), across);
-    const reach = Math.max(...load.points.filter((_, i) => i % 3 === 2)), ahead = reach - grip.z, behind = reach + grip.z;
-    const ends = [ahead, behind].map((far, i) => ({ far, x: across.x * (i === 0 ? 1 : -1), z: across.z * (i === 0 ? 1 : -1) })).filter((e) => e.far > length * 0.25);
-    const level = Math.hypot(across.x, across.z);
-    const worst = ends.sort((e, f) => e.z - f.z)[0];
-    if (worst !== undefined && level > 0.1 && worst.z / level < -BACK) {
-      const side = worst.x < 0 ? -1 : 1, square = Math.PI / 2 + Math.asin(BACK);
-      swing(turnTo({ x: worst.x, y: 0, z: worst.z }, side * square), Y);
+  // A pebble that lay to one side comes round to the front.
+  outward(own, set(a, -grip.x, -grip.y, -grip.z), b);
+  if (Math.hypot(b.x, b.z) > 1e-4) swing(-Math.atan2(b.x, b.z), Y);
+
+  // A flat one leans half way over, and her head the other half, so that its thin way is between her jaws.
+  let roll = 0;
+  const thin = thinWay(load);
+  if (thin !== null) {
+    outward(own, thin, across);
+    // On edge already, it is had as it is.
+    if (Math.abs(across.x) < Math.cos(HALF)) {
+      const lean = across.x * across.y > 0 ? -1 : 1;
+      swing(lean * HALF, Z);
+      outward(own, thin, across);
+      roll = across.x * across.y > 0 ? HALF : -HALF;
     }
-  } else {
-    // A pebble that lay to one side comes round to the front.
-    outward(own, set(a, -grip.x, -grip.y, -grip.z), b);
-    if (Math.hypot(b.x, b.z) > 1e-4) swing(turnTo(b, 0), Y);
   }
 
-  // Up until it clears the ground, and no further than it has to.
+  // Up until it clears the ground, and no further than it has to. Nose up is a turn the other way about her side.
   const floor = CLEAR * length - mouthHeight, { points } = load;
   const lowest = (): number => {
     let low = Infinity;
     for (let i = 0; i < points.length; i += 3) low = Math.min(low, outward(own, set(a, points[i] - grip.x, points[i + 1] - grip.y, points[i + 2] - grip.z), b).y);
     return low;
   };
-  // Nose up is a turn the other way about her side.
   swing(-TIP.least, X);
   for (let tipped = TIP.least; tipped < TIP.most && lowest() < floor; tipped += TIP.step) swing(-TIP.step, X);
-  outward(own, grip, b);
-  return { at: v3(-b.x, -b.y, -b.z - BITE * length), up: normalize(up), forward: normalize(forward) };
+  return inMouth(own, grip, 0, roll, length);
+}
+
+/** From her body's frame to the one that turns with her head. */
+function inMouth({ up, forward }: Pick<Place, 'up' | 'forward'>, grip: Vec3, yaw: number, roll: number, length: number): Hold {
+  for (const v of [up, forward]) {
+    rotateAbout(v, Y, -yaw);
+    rotateAbout(v, Z, -roll);
+  }
+  normalize(up);
+  normalize(forward);
+  outward({ up, forward }, grip, b);
+  return { at: v3(-b.x, -b.y, -b.z - BITE * length), up, forward, yaw, roll };
+}
+
+/** The way a flat pebble is thinnest, in its own frame, or null for a round one. */
+export function thinWay({ pieces: d }: Load): Vec3 | null {
+  const sizes = [0, 3, 6].map((o) => Math.hypot(d[o], d[o + 1], d[o + 2])), sorted = [...sizes].sort((p, q) => p - q);
+  if (sorted[0] > sorted[1] * FLAT) return null;
+  const k = sizes.indexOf(sorted[0]);
+  return v3(+(k === 0), +(k === 1), +(k === 2));
+}
+
+/**
+ * A twig points ahead, and to the side it lay on by 45 degrees at the most, or by just that when she has it by the middle. It goes up as far as its other end, behind her jaws,
+ * leaves room for. How far her head turns follows from the two: it tilts, and then turns until her jaws close square across it.
+ */
+function pole(load: Load, grip: Vec3, lay: Pick<Place, 'up' | 'forward'>, her: Facing, mouthHeight: number, length: number): Hold {
+  const up = inward(her, lay.up, v3()), forward = inward(her, lay.forward, v3());
+  let reach = 0, thick = 0;
+  for (let i = 0; i < load.points.length; i += 3) reach = Math.max(reach, load.points[i + 2]);
+  for (let i = 0; i < load.points.length; i += 3) if (Math.abs(load.points[i + 2] - grip.z) < reach) thick = Math.max(thick, Math.abs(load.points[i + 1]));
+  // Which end goes ahead: the one that needn't be swung far, and rather the long one.
+  let best = Infinity, way = 1, angle = 0;
+  for (const end of [1, -1]) {
+    const lies = Math.atan2(forward.x * end, forward.z * end), back = reach + end * grip.z;
+    const held = back > STUB * length ? (lies < 0 ? -HALF : HALF) : Math.min(HALF, Math.max(-HALF, lies));
+    const cost = Math.abs(lies - held) + (BEHIND * back) / length;
+    if (cost >= best) continue;
+    best = cost;
+    way = end;
+    angle = held;
+  }
+  const behind = Math.max(1e-3, reach + way * grip.z), room = Math.max(0, mouthHeight - thick);
+  const rise = Math.min(STICK_UP.most, Math.max(STICK_UP.least, Math.asin(Math.min(1, room / behind))));
+  // Straight ahead her jaws have it as they are.
+  const roll = -angle, yaw = angle + Math.asin(Math.max(-1, Math.min(1, Math.tan(roll) * Math.tan(rise))));
+  // There by the shortest way from how it lies.
+  set(across, forward.x * way, forward.y * way, forward.z * way);
+  set(b, Math.sin(angle) * Math.cos(rise), Math.sin(rise), Math.cos(angle) * Math.cos(rise));
+  const to = v3(b.x, b.y, b.z), from = v3(across.x, across.y, across.z);
+  carry(up, from, to, Y);
+  set(forward, to.x * way, to.y * way, to.z * way);
+  square(up, forward, Y);
+  return inMouth({ up, forward }, grip, yaw, roll, length);
 }
 
 /** A turn in the leaf's own plane is tried this finely, rad, and to this far either way. */
@@ -132,5 +195,5 @@ function sail(load: Load, grip: Vec3, lay: Pick<Place, 'up' | 'forward'>, her: F
   // The thing's own y to her side, its z up at the turn found.
   const up = v3(face, 0, 0), forward = v3(0, Math.cos(tilt), -Math.sin(tilt));
   outward({ up, forward }, by, b);
-  return { at: v3(-b.x, -b.y, -b.z - BITE * length), up, forward };
+  return { at: v3(-b.x, -b.y, -b.z - BITE * length), up, forward, yaw: 0, roll: 0 };
 }

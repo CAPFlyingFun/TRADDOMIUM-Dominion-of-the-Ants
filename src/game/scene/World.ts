@@ -22,7 +22,9 @@ import { newBody, poseOf, type AntBody } from '../ants/body';
 import { ANT_KIND_IDS, ANT_KINDS, bodyLength, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
 import { allowedSpeed, levelAt, levelOf, MARCH, RUSH } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
+import { tire } from '../ants/stamina';
 import { Loads } from '../carry/Loads';
+import { Helpers } from '../dev/Helpers';
 import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
 import { Course, STEER_RATE } from '../controls/course';
@@ -93,6 +95,8 @@ export class World {
   private readonly bare: CombinedSurface;
   /** Who has what in her jaws. */
   private readonly loads: Loads;
+  /** Ants to try carrying together with, in a world of one's own. */
+  private readonly helpers: Helpers | null;
   private readonly offCorrection: () => void;
   private readonly offMine: () => void;
   private readonly blur: SpeedBlur;
@@ -178,7 +182,8 @@ export class World {
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn));
     this.me = new AntView(identity.kind);
     this.scene.add(this.me.group);
-    this.loads = new Loads(this.detail, link, { body: this.body, view: this.me });
+    this.loads = new Loads(this.detail, link, { body: this.body, view: this.me }, this.viewOf);
+    this.helpers = link.guest === undefined ? null : new Helpers({ link, body: this.body, view: this.me, loads: this.loads, ground: this.surface });
     for (const kind of link.status.state === 'solo' ? [identity.kind] : ANT_KIND_IDS) this.samples.push(new AntView(kind, true));
 
     this.controls = new Controls(options.host, this.mine, this.layout);
@@ -261,11 +266,19 @@ export class World {
       this.pacing.carryOn(Math.min(levelOf(this.mine.now.pace), levelAt(body.kind, body.speed, settings)));
     } else share = this.pacing.step(input.moveX, input.moveY, Math.min(levelOf(this.mine.now.pace), body.spent ? MARCH : RUSH), dt) > 0 ? 1 : 0;
     if (input.grab) this.say(this.loads.press(settings));
+    // With her jaws on something that others have hold of too, or that she can't lift, she keeps her feet on the ground.
+    const { bound } = this.loads;
+    if (bound && (input.fly || input.jump)) this.say('Let go of it first');
     // What she carries slows her down, on foot and on her wings.
     const out = push > 0 ? (share / push) * this.loads.speed(settings) : 0;
-    stepAnt(body, {
-      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly, lift: input.lift, jump: input.jump,
+    if (this.loads.taken) tire(body, 'rest', dt);
+    else stepAnt(body, {
+      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, jump: input.jump && !bound, turn: this.loads.turn,
     }, this.surface, settings, dt);
+    this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings);
+    const others = link.others();
+    this.loads.step(dt, settings, others, this.surface);
+    this.say(this.loads.news());
     if (dt > 0) {
       const k = 1 - Math.exp(-dt / 0.12);
       const { going } = this;
@@ -292,12 +305,12 @@ export class World {
     this.pictures.tick(dt);
 
     this.me.work = this.loads.workOf(link.me, settings, this.me);
-    this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : pose, body.travelled, settings, dt, undefined, this.surface);
+    this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson;
-    this.drawOthers(link.others(), dt);
+    this.drawOthers(others, dt);
     this.loads.resting = cockpit.testing;
-    this.loads.update(dt, settings, this.viewOf, !this.camera.firstPerson);
+    this.loads.update(dt, settings, !this.camera.firstPerson);
     cockpit.grab = this.loads.state;
     if (this.stress !== null) {
       const { x, y, z } = this.passes.near.position;
@@ -525,8 +538,8 @@ export class World {
         this.scene.add(other.view.group);
       }
       other.travelled += ant.pose.speed * dt;
-      const { from, gone } = fadeReach(bodyLength(ant.kind, settings), mine);
-      const apart = Math.hypot(ant.pose.at.wx - body.at.wx, ant.pose.height - body.height, ant.pose.at.wz - body.at.wz);
+      const { from, gone } = fadeReach(bodyLength(ant.kind, settings), mine), pose = this.loads.poseOf(ant);
+      const apart = Math.hypot(pose.at.wx - body.at.wx, pose.height - body.height, pose.at.wz - body.at.wz);
       const { view } = other;
       view.group.visible = apart < gone;
       if (!view.group.visible) continue;
@@ -534,7 +547,7 @@ export class World {
       fadeBetween(ant.kind, from, gone);
       view.fading = apart > from;
       view.work = this.loads.workOf(ant.id, settings, view);
-      view.update(ant.pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
+      view.update(pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
     }
     this.crowd.update(this.frames.now, drawn, dt);
     for (const [id, other] of this.others) {
@@ -546,6 +559,7 @@ export class World {
 
   dispose(): void {
     this.offCorrection();
+    this.helpers?.dispose();
     this.loads.dispose();
     this.offMine();
     this.stress?.dispose();

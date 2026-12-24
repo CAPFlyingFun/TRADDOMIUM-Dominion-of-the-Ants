@@ -22,7 +22,7 @@ import {
   CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, PING_MS, PROTOCOL, VIEW, readHostMessage, readView, viewOf,
   writeClaim, writePing, type HostMessage, type PhoneMessage, type RoomState, type SorryReason, type Welcome,
 } from './protocol';
-import type { ThingState, WireSpot } from './things';
+import type { ThingState, WireHold, WireSpot } from './things';
 
 /** One try at connecting may take this long. */
 const TRY_MS = 8000;
@@ -189,14 +189,14 @@ export class HostedLink implements WorldLink {
     };
   }
 
-  grab(name: string, hold: WireSpot): void {
+  grab(name: string, hold: WireHold): void {
     if (this.phase === 'in') this.send({ kind: 'grab', name, hold });
     // Nobody to ask: it stays as it is.
     else this.sayThing(this.things.get(name) ?? { name, n: 0 }, true);
   }
 
-  drop(at: WireSpot): void {
-    if (this.phase === 'in') this.send({ kind: 'drop', at });
+  drop(at?: WireSpot): void {
+    if (this.phase === 'in') this.send(at === undefined ? { kind: 'drop' } : { kind: 'drop', at });
   }
 
   private sendHome(): void {

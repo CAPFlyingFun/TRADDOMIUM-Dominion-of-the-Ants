@@ -10,43 +10,79 @@
  *   DROP   it goes down to where it comes to rest (`ground/settle.ts`): put down
  *          gently when that is near, and falling as fast as it is heavy when not
  *
+ * TOGETHER (`team.ts`): when several have hold of a thing it is carried between
+ * them, and while they aren't strong enough it lies and they wait. Which of the
+ * three it is follows from who they are and what it weighs, so nobody has to say.
+ *
  * For her own ant it also looks for the thing she could take now, and asks the
  * host for it when she taps. Her head sets off at once; if the answer is no, she
  * lifts it again.
+ *
+ * ONCE A FRAME: `step` when she has moved and before anybody is drawn, `workOf`
+ * and `poseOf` for each of them, and `update` when all of them are posed.
  */
 import * as THREE from 'three';
 import { local, world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal, toWorld } from '../../engine/world/origin';
 import type { AntView, JawWork } from '../ants/AntView';
-import type { AntBody } from '../ants/body';
-import { bodyLength } from '../ants/kinds';
+import type { AntBody, AntPose } from '../ants/body';
+import { bodyLength, type AntKindId } from '../ants/kinds';
+import { square } from '../ants/turn';
 import type { GroundDetail } from '../ground/GroundDetail';
 import { inward, nearestOn, newPlace, outward, wordOf, type Load, type Place } from '../ground/load';
 import { quaternionOf, type Mover } from '../ground/MovedView';
 import { fallen, fallSpeed, fallTime, turnOnto } from '../ground/settle';
-import type { WorldLink } from '../net/link';
-import { readSpotOut, spotOf, type ThingState } from '../net/things';
+import type { SurfaceWorld } from '../ground/surface';
+import type { RemoteAnt, WorldLink } from '../net/link';
+import { holdFor, MOST_HANDS, readHoldOut, readSpotOut, spotOf, type Holder, type ThingState, type WireHold, type WireSpot } from '../net/things';
 import { CARRY, type WorldSettings } from '../settings';
 import { copy, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import { holdOf, type Hold } from './hold';
 import { findReach, type Found } from './reach';
-import { mostFor, speedWith } from './weight';
+import { carriedBy, headAt, newStand, standAt, stationFor, type Gauge, type Stand, type Station } from './team';
+import { mostFor, speedOf, strengthOf } from './weight';
 
 /** What the button can do. */
 export type GrabState = 'none' | 'ready' | 'heavy' | 'full';
 
-interface Held {
-  readonly load: Load;
+/** How somebody has hold of a thing. */
+interface Member {
+  readonly id: string;
+  readonly kind: AntKindId;
   readonly hold: Hold;
-  /** Where she has it, in its own frame, and how thick it is there, cm. */
+  /** Where in the hold her jaws are, in the thing's own frame, and how thick it is there, cm. */
   readonly grip: Vec3;
   readonly thick: number;
-  /** Where it was before, and seconds since she went for it. */
-  readonly from: Place;
+  readonly station: Station;
+  readonly head: { readonly yaw: number; readonly roll: number };
+  /** Seconds since she went for it. */
   t: number;
-  /** Where it is drawn. */
+  /** Where she stood when she took her station, how far she has come round to it, 0..1, and where she is on the way. */
+  from: Stand | null;
+  come: number;
+  readonly stand: Stand;
+  /** Her own up, eased: over gravel the ground's changes with every step. */
+  readonly up: Vec3;
+}
+
+/** `jaws`: one of them has it, by herself. `team`: it is carried between them. `lies`: they have hold of it and can't lift it. */
+type Way = 'jaws' | 'team' | 'lies';
+
+interface Carried {
+  readonly load: Load;
+  way: Way;
+  /** Whoever steers comes first. */
+  members: Member[];
+  /** Where it was when it went over to this way, seconds since, and how many of those it waits for jaws to close. */
+  from: Place;
+  t: number;
+  wait: number;
+  /** Where it lies while it can't be lifted, and the order it was laid down in. */
+  at: WireSpot | undefined;
+  n: number;
+  lies: Place;
+  /** Where it is drawn, and whether it was drawn there in the last frame. */
   readonly place: Place;
-  /** Whether it was drawn there in the last frame. */
   drawn: boolean;
 }
 
@@ -63,8 +99,18 @@ interface Falling {
 /** What she has just asked the host for. */
 interface Asked {
   readonly found: Found;
-  readonly hold: Hold;
+  readonly roll: number;
   t: number;
+}
+
+/** What I have hold of with others, for whoever wants to help. */
+export interface Task {
+  readonly load: Load;
+  readonly place: Place;
+  readonly over: 1 | -1;
+  readonly mg: number;
+  readonly strength: number;
+  readonly members: readonly { readonly id: string; readonly station: Station; readonly gauge: Gauge }[];
 }
 
 /** Seconds between two looks round for something to take, and how long the host has to answer. */
@@ -77,6 +123,8 @@ const STEADY = 0.18, LINGER = 0.4;
 const AGAPE = 0.2, RELEASED = 0.18;
 /** cm/s. Faster than this nobody picks anything up. */
 const TOO_FAST = 45;
+/** Seconds she takes to come round to her station, and back to where her own phone says she is; and to follow a new slope. */
+const COME_ROUND = 0.35, UP_EASE = 0.08;
 
 const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
@@ -84,11 +132,21 @@ const matrix = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vecto
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
 const a = v3(), b = v3();
 
+/** Taking hold of a thing at a station: all that is said to the host about it. */
+export function graspOf(load: Load, station: Station, place: Place, her: Pick<Place, 'up' | 'forward'>, g: Gauge): WireHold {
+  return holdFor(holdOf(load, station.grip, place, her, g.height, g.length), station);
+}
+
 export class Loads {
-  private readonly held = new Map<string, Held>();
+  /** By the thing's name, and by who has hold of it. */
+  private readonly carried = new Map<string, Carried>();
+  private readonly holders = new Map<string, Carried>();
   private readonly falling = new Map<string, Falling>();
   /** Whose jaws have just let go, and how long ago. */
   private readonly released = new Map<string, number>();
+  /** Those who are taken along just now, or have just been, and what is left of that, 1..0. */
+  private readonly leaving = new Map<string, { readonly stand: Stand; left: number }>();
+  private readonly led = new Map<string, AntPose>();
   private readonly movers: Mover[] = [];
   private readonly off: () => void;
   private asked: Asked | null = null;
@@ -97,27 +155,32 @@ export class Loads {
   /** Seconds the same thing has been the likeliest, and since there was anything she could lift. */
   private steady = 0;
   private since = Infinity;
+  private words = '';
   /** Not looking for anything: the stress test is on. */
   resting = false;
   private here: WorldPoint;
+  private others: readonly RemoteAnt[] = [];
   /** Where each ant's jaws reach to, drawn. Kept, so as not to make one every frame. */
   private readonly aims = new Map<string, THREE.Vector3>();
 
-  constructor(private readonly detail: GroundDetail, private readonly link: WorldLink, private readonly me: { readonly body: AntBody; readonly view: AntView }) {
+  constructor(
+    private readonly detail: GroundDetail, private readonly link: WorldLink, private readonly me: { readonly body: AntBody; readonly view: AntView },
+    private readonly viewOf: (id: string) => AntView | null,
+  ) {
     this.here = me.body.at;
     for (const thing of link.things.values()) this.hear(thing, false);
     this.off = link.onThing((thing, fresh) => this.hear(thing, fresh));
   }
 
-  private get mine(): Held | undefined {
-    return this.held.get(this.link.me);
+  private get mine(): Carried | undefined {
+    return this.holders.get(this.link.me);
   }
 
   /** What a tap on the button would do now. */
   get state(): GrabState {
     if (this.mine !== undefined) return 'full';
     if (this.asked !== null) return 'none';
-    return this.since < LINGER ? 'ready' : this.found?.heavy === true ? 'heavy' : 'none';
+    return this.since < LINGER ? 'ready' : this.found !== null && !this.canTake(this.found) ? 'heavy' : 'none';
   }
 
   /** What she carries, in a word, or ''. */
@@ -125,9 +188,44 @@ export class Loads {
     return this.mine === undefined ? '' : wordOf(this.mine.load);
   }
 
-  /** The share of her speed she has left with what she carries. */
+  /** She has hold of something with others, or of something she can't lift: no hopping and no flying with that. */
+  get bound(): boolean {
+    return this.mine !== undefined && this.mine.way !== 'jaws';
+  }
+
+  /** The share of her speed she has left with what she carries. None at all when somebody else steers, or nobody can lift it. */
   speed(settings: WorldSettings): number {
-    return this.mine === undefined ? 1 : speedWith(this.mine.load.mg, this.me.body.kind, settings);
+    const { mine } = this;
+    if (mine === undefined) return 1;
+    if (mine.way === 'lies' || mine.members[0].id !== this.link.me) return 0;
+    return speedOf(mine.load.mg, strengthOf(mine.members.map((m) => m.kind), settings));
+  }
+
+  /** The fastest she may turn, rad/s: those on the far side have to run round. */
+  get turn(): number {
+    return this.mine?.way === 'team' ? CARRY.turn : Infinity;
+  }
+
+  /** What has just come about and she should hear of, once, or ''. */
+  news(): string {
+    const { words } = this;
+    this.words = '';
+    return words;
+  }
+
+  /** Is there anybody else here at all? */
+  private get company(): boolean {
+    return this.link.status.players > 1;
+  }
+
+  /** The most she could lift with help, if there is anybody to help her, mg. */
+  private together(settings: WorldSettings): number {
+    return mostFor(this.me.body.kind, settings) * (this.company ? MOST_HANDS : 1);
+  }
+
+  /** By herself, or with the help of others who are here. */
+  private canTake({ heavy, load }: Found): boolean {
+    return !heavy || load.mg <= this.together(this.link.settings.now);
   }
 
   /** The button. Returns what there is to say about it, or ''. */
@@ -138,20 +236,25 @@ export class Loads {
     }
     if (this.asked !== null) return '';
     this.search(settings);
-    const { found } = this, { body, view } = this.me;
-    if (found === null) return 'Nothing to grab here';
-    if (found.heavy) return `Too heavy for her: ${wordOf(found.load)}`;
-    const hold = holdOf(found.load, found.grip, found.place, body, view.mouthHeight(settings), bodyLength(body.kind, settings));
-    this.asked = { found, hold, t: 0 };
-    this.link.grab(found.load.name, spotOf(hold.at.x, hold.at.y, hold.at.z, hold.up, hold.forward));
+    const { found } = this, { body, view } = this.me, gauge = view.gauge(settings);
+    if (found === null || gauge === null) return 'Nothing to grab here';
+    if (!this.canTake(found)) return `Too heavy ${this.company ? `even for ${MOST_HANDS} ants` : 'for her'}: ${wordOf(found.load)}`;
+    const others = this.carried.get(found.load.name);
+    const station = stationFor(found.load, found.place, found.grip, body, others?.members[0].station.over), grasp = graspOf(found.load, station, found.place, body, gauge);
+    this.asked = { found, roll: found.heavy || others !== undefined ? headAt(found.load, station).roll : readHoldOut(grasp).hold.roll, t: 0 };
+    this.link.grab(found.load.name, grasp);
     return '';
   }
 
   /** Down it goes, from where it is in her jaws; on the ground just far enough ahead of them that it doesn't land on her. */
-  private release({ load, place }: Held): void {
+  private release({ load, place, way }: Carried): void {
+    if (way === 'lies') {
+      this.link.drop();
+      return;
+    }
     const { body } = this.me, ahead = v3();
     let shift = 0;
-    if (body.mode === 'surface' && body.up.y > 0.7) {
+    if (way === 'jaws' && body.mode === 'surface' && body.up.y > 0.7) {
       normalize(tangent(ahead, body.forward, { x: 0, y: 1, z: 0 }), body.forward);
       const mouth = this.mouthOf(this.me.view, b) ? dot(set(b, b.x - place.wx, b.y - place.height, b.z - place.wz), ahead) : 0;
       // As it will lie: laid flat, a stone she held upright comes nearer to her.
@@ -165,60 +268,259 @@ export class Loads {
   }
 
   /** The host has spoken. */
-  private hear({ name, n, by, hold, at }: ThingState, fresh: boolean): void {
-    const { detail } = this;
+  private hear({ name, n, by = [], at }: ThingState, fresh: boolean): void {
+    const { detail, link } = this, { me } = link;
     const load = detail.lying.load(name);
-    if (this.asked?.found.load.name === name && by !== this.link.me) this.asked = null;
+    if (this.asked?.found.load.name === name && !by.some((h) => h.id === me)) this.asked = null;
     if (load === null) return;
-    const was = this.whereIs(name), owner = [...this.held].find(([, h]) => h.load.name === name)?.[0];
-    if (owner !== undefined && owner === by) return;
-    const seen = owner !== undefined && this.held.get(owner)?.drawn === true;
-    if (owner !== undefined) {
-      this.held.delete(owner);
-      this.released.set(owner, 0);
+    let c = this.carried.get(name);
+    const was = this.whereIs(name), seen = c !== undefined && c.way !== 'lies' && c.drawn;
+    for (const m of c?.members ?? []) {
+      if (by.some((h) => h.id === m.id)) continue;
+      this.holders.delete(m.id);
+      this.released.set(m.id, 0);
+      this.goBack(m);
     }
-    this.falling.delete(name);
     this.found = null;
-    if (by !== undefined && hold !== undefined) {
-      const h = readSpotOut(hold), from = was ?? load.home, asked = this.asked;
-      const grip = v3();
-      // Her mouth is where the hold is measured from: the nearest of the thing to there is what she has.
-      const thick = nearestOn(load, inward(h, set(a, -h.at.x, -h.at.y, -h.at.z), a), grip);
-      const t = by === this.link.me && asked !== null ? Math.min(asked.t, CARRY.aim) : fresh ? 0 : Infinity;
-      this.held.set(by, { load, hold: h, grip, thick, from: copyPlace(from), t, place: copyPlace(from), drawn: false });
-      if (by === this.link.me) this.asked = null;
-      detail.pickUp(name);
-    } else if (at !== undefined) {
-      const spot = readSpotOut(at), start = newPlace();
-      start.wx = spot.at.x;
-      start.height = spot.at.y;
-      start.wz = spot.at.z;
-      copy(start.up, spot.up);
-      copy(start.forward, spot.forward);
-      const rest = detail.letGo(load, n, start, this.here);
-      if (rest !== null && seen && was !== null && fresh) {
-        const drop = was.height - rest.height, fastest = fallSpeed(load, this.link.settings.now.airDensity);
-        this.falling.set(name, { load, from: copyPlace(was), rest, place: copyPlace(was), fastest, lasts: drop < PUT_DOWN ? CARRY.lay : Math.max(CARRY.lay, fallTime(drop, fastest)), t: 0 });
+    if (by.length === 0) {
+      this.carried.delete(name);
+      this.falling.delete(name);
+      if (at === undefined) detail.goHome(name);
+      else this.layDown(load, n, at, seen && fresh ? was : null);
+      return;
+    }
+    const joined = by.some((h) => !(c?.members ?? []).some((m) => m.id === h.id)), asked = this.asked;
+    const members = by.map((h) => c?.members.find((m) => m.id === h.id) ?? this.join(load, h, h.id === me && asked !== null ? Math.min(asked.t, CARRY.aim) : fresh ? 0 : Infinity));
+    if (by.some((h) => h.id === me)) this.asked = null;
+    if (c === undefined) {
+      const from = copyPlace(was ?? load.home);
+      c = { load, way: 'lies', members, from, t: Infinity, wait: 0, at, n, lies: from, place: copyPlace(from), drawn: false };
+      this.carried.set(name, c);
+      this.turnTo(c, this.wayOf(c), true, fresh);
+    } else {
+      Object.assign(c, { members, at, n });
+      this.turnTo(c, this.wayOf(c), joined, fresh);
+    }
+    for (const m of members) this.holders.set(m.id, c);
+    if (fresh && members.some((m) => m.id === me)) this.tell(c, joined);
+  }
+
+  /** What she should know about those who have hold of it with her. */
+  private tell(c: Carried, joined: boolean): void {
+    const { length } = c.members, settings = this.link.settings.now;
+    if (c.way === 'lies') {
+      const more = Math.ceil((c.load.mg - strengthOf(c.members.map((m) => m.kind), settings)) / mostFor(this.me.body.kind, settings));
+      this.words = length === 1 ? `Too heavy alone: it takes ${length + more} ants` : `${length} of ${length + more} ants have it`;
+    } else if (c.way === 'team' && joined) this.words = c.members[0].id === this.link.me ? `${length} ants carry it. You steer` : `${length} ants carry it`;
+  }
+
+  private wayOf({ members, load }: Pick<Carried, 'members' | 'load'>): Way {
+    return strengthOf(members.map((m) => m.kind), this.link.settings.now) < load.mg ? 'lies' : members.length === 1 ? 'jaws' : 'team';
+  }
+
+  private join(load: Load, { id, ant, hold: wire }: Holder, t: number): Member {
+    const { hold, station } = readHoldOut(wire), grip = v3();
+    // Her mouth is where the hold is measured from: the nearest of the thing to there is what she has.
+    const thick = nearestOn(load, inward(hold, set(a, -hold.at.x, -hold.at.y, -hold.at.z), a), grip);
+    this.leaving.delete(id);
+    return { id, kind: ant, hold, station, grip, thick, head: headAt(load, station), t, from: null, come: t === Infinity ? 1 : 0, stand: newStand(), up: v3() };
+  }
+
+  /** From now on it is carried this way. `joined`: jaws have yet to close on it. */
+  private turnTo(c: Carried, way: Way, joined: boolean, fresh: boolean): void {
+    const { detail } = this, { load } = c, { name } = load, was = this.whereIs(name), before = c.way, first = c.t === Infinity;
+    if (way === 'lies') {
+      const seen = !first && before !== 'lies' && c.drawn && fresh;
+      c.way = way;
+      if (c.at !== undefined) c.lies = this.layDown(load, c.n, c.at, seen ? was : null);
+      else {
+        if (before !== 'lies') detail.goHome(name);
+        c.lies = load.home;
       }
-    } else detail.goHome(name);
+      c.t = 0;
+      return;
+    }
+    if (way === before && !first) return;
+    // In somebody's jaws on the way down to it, it stays where it is until they have closed.
+    c.from = copyPlace(was ?? load.home);
+    const t = Math.min(...c.members.map((m) => m.t));
+    c.t = t === Infinity ? Infinity : joined ? Math.min(t, CARRY.aim) : 0;
+    c.wait = joined ? CARRY.aim : 0;
+    c.way = way;
+    this.falling.delete(name);
+    detail.pickUp(name);
+  }
+
+  /** It was let go of here, and comes to rest. `was`: where it is drawn, if it is seen going down. */
+  private layDown(load: Load, n: number, at: WireSpot, was: Place | null): Place {
+    const spot = readSpotOut(at), start = newPlace();
+    this.falling.delete(load.name);
+    start.wx = spot.at.x;
+    start.height = spot.at.y;
+    start.wz = spot.at.z;
+    copy(start.up, spot.up);
+    copy(start.forward, spot.forward);
+    const rest = this.detail.letGo(load, n, start, this.here);
+    if (rest !== null && was !== null) {
+      const drop = was.height - rest.height, fastest = fallSpeed(load, this.link.settings.now.airDensity);
+      this.falling.set(load.name, { load, from: copyPlace(was), rest, place: copyPlace(was), fastest, lasts: drop < PUT_DOWN ? CARRY.lay : Math.max(CARRY.lay, fallTime(drop, fastest)), t: 0 });
+    }
+    return rest ?? start;
   }
 
   /** Where a thing is drawn just now. */
   private whereIs(name: string): Place | null {
-    for (const h of this.held.values()) if (h.load.name === name) return h.place;
+    const c = this.carried.get(name);
+    if (c !== undefined && c.way !== 'lies') return c.place;
     return this.falling.get(name)?.place ?? this.detail.lying.lying.get(name)?.at ?? null;
+  }
+
+  /** She is nobody's any more: from her station she goes back to where her own phone has her. */
+  private goBack(m: Member): void {
+    if (m.come > 0 && m.id !== this.link.me) this.leaving.set(m.id, { stand: copyStand(m.stand), left: m.come });
+    this.led.delete(m.id);
+  }
+
+  /** What my ant has hold of, for others who might help, or null. */
+  task(settings: WorldSettings): Task | null {
+    const c = this.mine;
+    if (c === undefined) return null;
+    const members = c.members.flatMap((m) => {
+      const gauge = this.viewOf(m.id)?.gauge(settings) ?? null;
+      return gauge === null ? [] : [{ id: m.id, station: m.station, gauge }];
+    });
+    const place = c.way === 'jaws' ? this.asTeam(c, settings) : c.place;
+    return place === null ? null : { load: c.load, place, over: c.members[0].station.over, mg: c.load.mg, strength: strengthOf(c.members.map((m) => m.kind), settings), members };
+  }
+
+  /** Does somebody of this id have hold of what my ant has hold of, or of anything? */
+  holds(id: string): 'mine' | 'other' | null {
+    const c = this.holders.get(id);
+    return c === undefined ? null : c === this.mine ? 'mine' : 'other';
+  }
+
+  /** Where it would be if somebody joined whoever has it by herself. */
+  private asTeam(c: Carried, settings: WorldSettings): Place | null {
+    const [first] = c.members, her = this.standOf(first.id), gauge = this.viewOf(first.id)?.gauge(settings) ?? null;
+    return her === null || gauge === null ? null : carriedBy(c.load, first.station, her, gauge, newPlace());
+  }
+
+  /** Where somebody is, as far as she goes by herself. */
+  private standOf(id: string): Pick<AntPose, 'at' | 'height' | 'up' | 'forward' | 'mode'> | null {
+    if (id === this.link.me) return this.me.body;
+    const pose = this.others.find((o) => o.id === id)?.pose, back = this.leaving.get(id);
+    if (pose === undefined || back === undefined) return pose ?? null;
+    return poseFrom(mixStand(standFrom(pose), back.stand, smooth(back.left), newStand()), pose.mode);
+  }
+
+  /** When she has moved, and before anybody is drawn: where everything is that is carried between several, and where they stand for it. */
+  step(dt: number, settings: WorldSettings, others: readonly RemoteAnt[], ground: SurfaceWorld): void {
+    const { me } = this.link;
+    this.others = others;
+    this.led.clear();
+    for (const [id, back] of this.leaving) if ((back.left -= dt / COME_ROUND) <= 0) this.leaving.delete(id);
+    for (const c of this.carried.values()) {
+      c.t += dt;
+      for (const m of c.members) m.t += dt;
+      // The world's ants may have been made bigger, and with that stronger.
+      const way = this.wayOf(c);
+      if (way !== c.way) this.turnTo(c, way, false, true);
+      if (c.way === 'jaws') {
+        for (const m of c.members) if (m.come > 0) this.settleHer(m);
+        continue;
+      }
+      const [first] = c.members, { over } = first.station;
+      let on: SurfaceWorld | null = ground;
+      if (c.way === 'team') {
+        const her = this.standOf(first.id), gauge = this.viewOf(first.id)?.gauge(settings) ?? null;
+        c.drawn = her !== null && gauge !== null;
+        if (her === null || gauge === null) continue;
+        if (first.come > 0) this.settleHer(first);
+        carriedBy(c.load, first.station, her, gauge, target);
+        mix(c.from, target, smooth((c.t - c.wait) / CARRY.lift), c.place);
+        if (her.mode !== 'surface') on = null;
+      } else {
+        const lies = this.falling.get(c.load.name)?.rest ?? this.detail.lying.lying.get(c.load.name)?.at ?? c.lies;
+        copyInto(c.place, lies);
+        copyInto(target, lies);
+        c.drawn = true;
+      }
+      for (const m of c.members) {
+        if (c.way === 'team' && m === first) continue;
+        const reported = this.standOf(m.id), gauge = this.viewOf(m.id)?.gauge(settings) ?? null;
+        if (reported === null || gauge === null) continue;
+        standAt(c.load, m.station, target, over, gauge, on, there);
+        if (m.from === null) {
+          m.from = standFrom(reported);
+          copy(m.up, m.from.up);
+        }
+        const k = 1 - Math.exp(-dt / UP_EASE);
+        normalize(set(m.up, m.up.x + (there.up.x - m.up.x) * k, m.up.y + (there.up.y - m.up.y) * k, m.up.z + (there.up.z - m.up.z) * k), there.up);
+        copy(there.up, m.up);
+        square(there.forward, there.up, reported.forward);
+        m.come = Math.min(1, m.come + dt / COME_ROUND);
+        mixStand(m.from, there, smooth(m.come), m.stand);
+        this.led.set(m.id, poseFrom(m.stand, 'surface'));
+        if (m.id === me) this.takeAlong(m.stand, dt);
+      }
+    }
+  }
+
+  /** She steers, or has it to herself: nobody takes her along any more. */
+  private settleHer(m: Member): void {
+    this.goBack(m);
+    m.come = 0;
+    m.from = null;
+  }
+
+  /** My own ant goes where the thing goes. */
+  private takeAlong(to: Stand, dt: number): void {
+    const { body } = this.me;
+    body.speed = dt > 0 ? Math.hypot(to.wx - body.at.wx, to.height - body.height, to.wz - body.at.wz) / dt : 0;
+    body.at = world(to.wx, to.wz);
+    body.height = to.height;
+    copy(body.up, to.up);
+    copy(body.forward, to.forward);
+    body.mode = 'surface';
+  }
+
+  /** How she is to be drawn: where the thing takes her, or as she says herself. */
+  poseOf(ant: RemoteAnt): AntPose {
+    const led = this.led.get(ant.id);
+    if (led !== undefined) return led;
+    return this.leaving.has(ant.id) ? { ...ant.pose, ...this.standOf(ant.id), led: true } : ant.pose;
+  }
+
+  /** Where the thing takes somebody just now, or null when she goes by herself. */
+  takenTo(id: string): AntPose | null {
+    return this.led.get(id) ?? null;
+  }
+
+  /** Where somebody lets go of what she has: here, or `undefined` for where it lies. */
+  dropSpot(id: string): WireSpot | undefined {
+    const c = this.holders.get(id);
+    return c === undefined || c.way === 'lies' ? undefined : spotOf(c.place.wx, c.place.height, c.place.wz, c.place.up, c.place.forward);
+  }
+
+  /** Is my own ant taken along just now? */
+  get taken(): boolean {
+    return this.led.has(this.link.me);
   }
 
   /** Before anyone is posed: what her jaws, or somebody else's, are busy with. */
   workOf(id: string, settings: WorldSettings, view: AntView): JawWork | null {
-    const h = this.held.get(id), open = AGAPE * bodyLength(view.kind, settings);
-    if (h !== undefined) return h.t < CARRY.aim ? { reach: this.aimAt(id, h.from, h.grip), gape: Math.max(open, h.thick) } : { reach: null, gape: h.thick };
-    if (id === this.link.me && this.asked !== null) {
-      const { place, grip, thick } = this.asked.found;
-      return { reach: this.aimAt(id, place, grip), gape: Math.max(open, thick) };
+    const c = this.holders.get(id), m = c?.members.find((o) => o.id === id), open = AGAPE * bodyLength(view.kind, settings);
+    if (c !== undefined && m !== undefined) {
+      const gape = m.t < CARRY.aim ? Math.max(open, m.thick) : m.thick;
+      if (c.way !== 'jaws') return { reach: this.aimAt(id, c.place, m.station.grip), gape, yaw: 0, roll: m.head.roll };
+      const { yaw, roll } = m.hold;
+      return c.t < c.wait ? { reach: this.aimAt(id, c.from, m.grip), gape, yaw, roll } : { reach: null, gape, yaw, roll };
     }
-    const since = this.released.get(id);
-    return since === undefined ? null : { reach: null, gape: open };
+    if (id === this.link.me && this.asked !== null) {
+      const { found: { place, grip, thick }, roll } = this.asked;
+      return { reach: this.aimAt(id, place, grip), gape: Math.max(open, thick), yaw: 0, roll };
+    }
+    return this.released.has(id) ? { reach: null, gape: open, yaw: 0, roll: 0 } : null;
   }
 
   /** The spot she takes a thing at, where it is drawn. */
@@ -240,8 +542,8 @@ export class Loads {
     return true;
   }
 
-  /** After everybody is posed. `viewOf`: the ant of that id as she is drawn, or null when she isn't. */
-  update(dt: number, settings: WorldSettings, viewOf: (id: string) => AntView | null, seesOwn: boolean): void {
+  /** After everybody is posed. */
+  update(dt: number, settings: WorldSettings, seesOwn: boolean): void {
     const { body } = this.me, { movers, link } = this;
     this.here = body.at;
     movers.length = 0;
@@ -250,11 +552,13 @@ export class Loads {
       else this.released.set(id, t + dt);
     }
     if (this.asked !== null && (this.asked.t += dt) > ANSWER_WITHIN) this.asked = null;
-    for (const [id, h] of this.held) {
-      h.t += dt;
-      const view = viewOf(id);
-      h.drawn = view !== null && this.carryAlong(h, view);
-      if (h.drawn && (id !== link.me || seesOwn)) movers.push(h);
+    for (const c of this.carried.values()) {
+      if (c.way === 'jaws') {
+        const [{ id, hold }] = c.members, view = this.viewOf(id);
+        c.drawn = view !== null && this.carryAlong(c, hold, view);
+        // From behind her own eyes what she holds up would fill the picture.
+        if (c.drawn && (id !== link.me || seesOwn)) movers.push(c);
+      } else if (c.way === 'team' && c.drawn) movers.push(c);
     }
     for (const [name, f] of this.falling) {
       f.t += dt;
@@ -270,22 +574,22 @@ export class Loads {
     this.looked += dt;
     if (this.mine !== undefined || this.asked !== null || this.resting) this.found = null;
     else if (this.looked >= LOOK_EVERY) this.search(settings);
-    const { found } = this;
-    this.since = found !== null && !found.heavy ? 0 : this.mine !== undefined ? Infinity : this.since + dt;
+    const { found } = this, takes = found !== null && this.canTake(found);
+    this.since = takes ? 0 : this.mine !== undefined ? Infinity : this.since + dt;
     this.steady += dt;
-    this.detail.showMoved(body.at, body.height, movers, found === null || found.heavy || this.steady < STEADY ? null : found);
+    this.detail.showMoved(body.at, body.height, movers, !takes || this.steady < STEADY ? null : found);
   }
 
-  /** Where a held thing is now: on its way up, or in her jaws. */
-  private carryAlong(h: Held, view: AntView): boolean {
+  /** Where a thing is that one of them has to herself: on its way up, or in her jaws. */
+  private carryAlong(c: Carried, hold: Hold, view: AntView): boolean {
     if (!this.mouthOf(view, b)) return false;
-    const { at, up, forward } = h.hold, held = kept, k = smooth((h.t - CARRY.aim) / CARRY.lift);
+    const { at, up, forward } = hold, held = kept;
     held.wx = b.x + X.x * at.x + Y.x * at.y + Z.x * at.z;
     held.height = b.y + X.y * at.x + Y.y * at.y + Z.y * at.z;
     held.wz = b.z + X.z * at.x + Y.z * at.y + Z.z * at.z;
     set(held.up, X.x * up.x + Y.x * up.y + Z.x * up.z, X.y * up.x + Y.y * up.y + Z.y * up.z, X.z * up.x + Y.z * up.y + Z.z * up.z);
     set(held.forward, X.x * forward.x + Y.x * forward.y + Z.x * forward.z, X.y * forward.x + Y.y * forward.y + Z.y * forward.z, X.z * forward.x + Y.z * forward.y + Z.z * forward.z);
-    mix(h.from, held, k, h.place);
+    mix(c.from, held, smooth((c.t - c.wait) / CARRY.lift), c.place);
     return true;
   }
 
@@ -293,13 +597,51 @@ export class Loads {
     const { body, view } = this.me;
     const was = this.found?.load.name;
     this.looked = 0;
-    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.detail.lying, body, b, bodyLength(body.kind, settings), mostFor(body.kind, settings)) : null;
+    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.detail.lying, body, b, bodyLength(body.kind, settings), mostFor(body.kind, settings), this.shareable(settings), this.together(settings)) : null;
     if (this.found?.load.name !== was) this.steady = 0;
+  }
+
+  /** What others are carrying near her, where it would be with her. */
+  private shareable(settings: WorldSettings): { load: Load; place: Place }[] {
+    const out: { load: Load; place: Place }[] = [];
+    for (const c of this.carried.values()) {
+      if (c.way === 'lies' || !c.drawn || c.members.length >= MOST_HANDS) continue;
+      const place = c.way === 'jaws' ? this.asTeam(c, settings) : c.place;
+      if (place !== null) out.push({ load: c.load, place });
+    }
+    return out;
   }
 
   dispose(): void {
     this.off();
   }
+}
+
+const target = newPlace(), there = newStand();
+
+const standFrom = (p: Pick<AntPose, 'at' | 'height' | 'up' | 'forward'>): Stand => ({ wx: p.at.wx, height: p.height, wz: p.at.wz, up: { ...p.up }, forward: { ...p.forward } });
+const copyStand = (s: Stand): Stand => ({ ...s, up: { ...s.up }, forward: { ...s.forward } });
+
+const poseFrom = (s: Stand, mode: AntPose['mode']): AntPose =>
+  ({ at: world(s.wx, s.wz), height: s.height, up: { ...s.up }, forward: { ...s.forward }, mode, speed: 0, led: true });
+
+/** Part of the way from where she stood to where she is to stand. */
+function mixStand(from: Stand, to: Stand, k: number, out: Stand): Stand {
+  out.wx = from.wx + (to.wx - from.wx) * k;
+  out.height = from.height + (to.height - from.height) * k;
+  out.wz = from.wz + (to.wz - from.wz) * k;
+  const lean = (x: Vec3, y: Vec3, o: Vec3): Vec3 => normalize(set(o, x.x + (y.x - x.x) * k, x.y + (y.y - x.y) * k, x.z + (y.z - x.z) * k), y);
+  lean(from.up, to.up, out.up);
+  square(lean(from.forward, to.forward, out.forward), out.up, to.forward);
+  return out;
+}
+
+function copyInto(out: Place, p: Place): void {
+  out.wx = p.wx;
+  out.height = p.height;
+  out.wz = p.wz;
+  copy(out.up, p.up);
+  copy(out.forward, p.forward);
 }
 
 const kept = newPlace();

@@ -21,7 +21,7 @@ export interface Found {
   /** Where her jaws would close, in the thing's own frame, and how thick it is there, cm. */
   readonly grip: Vec3;
   readonly thick: number;
-  /** Too much for her. Only when there is nothing else. */
+  /** Too much for her alone. What is too much even with help is only found when there is nothing else. */
   readonly heavy: boolean;
 }
 
@@ -40,8 +40,8 @@ interface Rough {
   readonly make: () => { load: Load; place: Place } | null;
 }
 
-/** `mouth`: x = wx, y = height, z = wz, cm. `most`: what she can lift, mg. */
-export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length: number, most: number): Found | null {
+/** `mouth`: x = wx, y = height, z = wz, cm. `most`: what she can lift, mg. `held`: what others are carrying, and she could help with. `together`: what she could lift with everybody's help, mg. */
+export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length: number, most: number, held: Iterable<Pick<Found, 'load' | 'place'>> = [], together = most): Found | null {
   const reach = CARRY.reach * length, rough: Rough[] = [];
   for (let size = GRAINS; size <= BITS; size += 1) {
     const span = spanOf(size), over = OVER[size] + reach;
@@ -73,10 +73,12 @@ export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length:
       }
     }
   }
-  for (const l of store.lying.values()) {
-    const gap = Math.hypot(l.at.wx - mouth.x, l.at.height - mouth.y, l.at.wz - mouth.z) - l.load.size;
-    if (gap <= reach) rough.push({ name: l.load.name, score: gap - CARRY.bigger * Math.min(length, l.load.size), make: () => ({ load: l.load, place: l.at }) });
-  }
+  const loose = (load: Load, place: Place): void => {
+    const gap = Math.hypot(place.wx - mouth.x, place.height - mouth.y, place.wz - mouth.z) - load.size;
+    if (gap <= reach) rough.push({ name: load.name, score: gap - CARRY.bigger * Math.min(length, load.size), make: () => ({ load, place }) });
+  };
+  for (const l of store.lying.values()) loose(l.load, l.at);
+  for (const h of held) loose(h.load, h.place);
   rough.sort((p, q) => p.score - q.score);
 
   let best: Found | null = null, bestScore = Infinity;
@@ -99,7 +101,7 @@ export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length:
     inward(place, set(a, body.at.wx - place.wx, body.height - place.height, body.at.wz - place.wz), b);
     nearestOn(load, b, c);
     if (Math.hypot(c.x - b.x, c.y - b.y, c.z - b.z) < UNDER * length) continue;
-    const heavy = load.mg > most, score = gap - CARRY.bigger * Math.min(length, load.size) + (heavy ? 1e3 : 0);
+    const heavy = load.mg > most, score = gap - CARRY.bigger * Math.min(length, load.size) + (load.mg > together ? 1e3 : 0);
     if (score >= bestScore) continue;
     bestScore = score;
     best = { load, place, grip, thick, heavy };

@@ -284,22 +284,23 @@ export interface RigMotion {
   bites: number;
   /** The heading rate, radians a second, eased — what the head leads by. */
   turnRate: number;
-  /** Radians the head is asked to turn to its left and to dip, on top of its own moves: what it reaches for, or lifts. */
+  /** Radians the head is asked to turn to its left, to dip, and to tilt left side up, on top of its own moves: what it reaches for, or how it holds something. */
   aimYaw: number;
   aimNod: number;
+  aimRoll: number;
   /** The angle each jaw is asked for, −X first, `JAW_SHUT` in .. `JAW_OPEN` out: round something held. Null: nothing asked, and the bite, the feed and the twitch have them. */
   gape: readonly number[] | null;
 }
 
 export function newMotion(): RigMotion {
-  return { gone: 0, strides: 0, alive: 0, moving: 0, air: 0, pitch: 0, bank: 0, bite: 0, feed: 0, biteS: -1, bites: 0, turnRate: 0, aimYaw: 0, aimNod: 0, gape: null };
+  return { gone: 0, strides: 0, alive: 0, moving: 0, air: 0, pitch: 0, bank: 0, bite: 0, feed: 0, biteS: -1, bites: 0, turnRate: 0, aimYaw: 0, aimNod: 0, aimRoll: 0, gape: null };
 }
 
 /** Put a motion back to the moment of lending, in one place, so a rig handed on forgets its last holder entirely. */
 export function resetMotion(m: RigMotion, airborne: boolean): void {
   m.gone = 0; m.strides = 0; m.alive = 0; m.moving = 0; m.air = airborne ? 1 : 0; m.pitch = 0; m.bank = 0;
   m.bite = 0; m.feed = 0; m.biteS = -1; m.bites = 0; m.turnRate = 0;
-  m.aimYaw = 0; m.aimNod = 0; m.gape = null;
+  m.aimYaw = 0; m.aimNod = 0; m.aimRoll = 0; m.gape = null;
 }
 
 /** One frame's measured facts about the creature a rig is drawing. */
@@ -521,7 +522,9 @@ export function poseHead(head: BoundJoint | null, m: RigMotion, phase: number): 
   const nod = m.bite * HEAD_BITE_DIP + m.aimNod;
   _turn.setFromAxisAngle(head.spec.up, yaw);
   _turn2.setFromAxisAngle(head.spec.x, nod);
-  head.bone.quaternion.copy(_turn).multiply(_turn2).multiply(head.spec.rest);
+  _turn.multiply(_turn2);
+  if (m.aimRoll !== 0) _turn.multiply(_turn2.setFromAxisAngle(_axis.crossVectors(head.spec.x, head.spec.up), m.aimRoll));
+  head.bone.quaternion.copy(_turn).multiply(head.spec.rest);
 }
 
 /**

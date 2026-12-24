@@ -9,7 +9,7 @@
  */
 import { FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
 import { TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
-import { MY_DEFAULTS, MY_DIALS, type DialId, type MineBox, type MyDial, type MySettings } from '../mine';
+import { HELPER_COUNTS, MY_DEFAULTS, MY_DIALS, type DialId, type HelperCount, type MineBox, type MyDial, type MySettings } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { SharePage } from './SharePage';
@@ -241,6 +241,11 @@ export class SettingsScreen {
         go();
       }, words).element);
     };
+    if (onStress !== undefined) {
+      const { mine } = this.options, helpers = new Choices<HelperCount>('Helper ants', HELPER_COUNTS, (id) => mine.change({ helpers: id }), 'Test ants who walk with you and help when you grab something too heavy for one. Only in your own world.');
+      this.shows.push((s) => helpers.show(s.helpers));
+      into.append(helpers.element);
+    }
     run('set-record', 'Recorder', 'Record 60 seconds', 'Writes down once a second how fast the game is, where you are, where you look and what is drawn, while you play on. Then you can save it as a file and send it.', onRecord);
     run('set-stress', 'Stress test', 'Start the test', 'Fills the ground around you with insects until the game gives in, then says how many it could hold. It takes a few minutes, and you stand still for it.', onStress);
   }
