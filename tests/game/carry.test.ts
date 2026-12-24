@@ -1,5 +1,5 @@
 /** Lifting things off the ground, holding them and laying them down again, with the real ground's own things. */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { newBody } from '../../src/game/ants/body';
 import { ANT_KIND_IDS, bodyLength } from '../../src/game/ants/kinds';
@@ -19,6 +19,9 @@ import { AT_EXTRA, AT_FOOT, BALL, BITS, CLASSES, CRUMBS, GONE, GRAINS, SCRAP, SH
 import { CARRY, DEFAULT_SETTINGS } from '../../src/game/settings';
 import { dot, set, v3, type Vec3 } from '../../src/game/vec';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
+
+// These go through thousands of real things. On GitHub's computers one took 5.3 s, and the limit was 5.
+vi.setConfig({ testTimeout: 30_000 });
 
 let island: TestIsland;
 beforeAll(() => { island = testIsland(); }, 60_000);
@@ -132,7 +135,9 @@ describe('what she can carry', () => {
 
 describe('how it hangs from her jaws', () => {
   it('is by the spot she took it at, clear of the ground, and never through her', () => {
-    const { store } = phone();
+    const { store } = phone(), wrong: string[] = [];
+    // Tens of thousands of questions: one `expect` for all of them, or a slow computer runs out of time.
+    const must = (ok: boolean, what: string, load: Load): void => { if (!ok) wrong.push(`${what}: ${load.name}`); };
     for (const kind of ANT_KIND_IDS) {
       const length = bodyLength(kind, DEFAULT_SETTINGS), mouth = { worker: 0.097, soldier: 0.142, flyer: 0.108 }[kind], most = mostFor(kind, DEFAULT_SETTINGS);
       let n = 0;
@@ -145,14 +150,13 @@ describe('how it hangs from her jaws', () => {
             const grip = v3();
             nearestOn(load, inward(load.home, from, v3()), grip);
             const h = holdOf(load, grip, load.home, HERS, mouth, length), at = outward(h, grip, v3());
-            expect(Math.hypot(h.up.x, h.up.y, h.up.z)).toBeCloseTo(1, 5);
-            expect(dot(h.up, h.forward)).toBeCloseTo(0, 5);
+            must(Math.abs(Math.hypot(h.up.x, h.up.y, h.up.z) - 1) < 5e-6 && Math.abs(dot(h.up, h.forward)) < 5e-6, `${kind}, square`, load);
             // That spot is between her jaws. A leaf may have been shifted along its rim, but it is had by its rim.
-            if (load.form < SCRAP) expect(Math.hypot(at.x + h.at.x, at.y + h.at.y, at.z + h.at.z)).toBeLessThan(0.03 * length);
+            if (load.form < SCRAP) must(Math.hypot(at.x + h.at.x, at.y + h.at.y, at.z + h.at.z) < 0.03 * length, `${kind}, where she took it`, load);
             else {
               const m = inward(h, v3(-h.at.x, -h.at.y, -h.at.z), v3()), rim = v3();
               nearestOn(load, m, rim);
-              expect(Math.hypot(rim.x - m.x, rim.y - m.y, rim.z - m.z)).toBeLessThan(0.03 * length);
+              must(Math.hypot(rim.x - m.x, rim.y - m.y, rim.z - m.z) < 0.03 * length, `${kind}, by its rim`, load);
             }
             let low = Infinity, back = Infinity;
             for (let i = 0; i < load.points.length; i += 3) {
@@ -163,15 +167,15 @@ describe('how it hangs from her jaws', () => {
               if (Math.abs(q.x) < 0.12 * length && q.y < 0.1 * length) back = Math.min(back, q.z);
             }
             // A twig is tipped up only as far as its other end leaves room for, and one end of a crooked one may brush the ground.
-            if (load.form !== STICK) expect(low, `${kind} ${load.name}`).toBeGreaterThan(-mouth - (load.form === BALL ? 0 : 0.05 * length));
+            if (load.form !== STICK) must(low > -mouth - (load.form === BALL ? 0 : 0.05 * length), `${kind}, clear of the ground`, load);
             // A very crooked twig may touch her side: 4 holds in 2251 come this near.
-            expect(back, `${kind} ${load.name}`).toBeGreaterThan(-0.6 * length);
-            if (load.form >= SCRAP) expect(back, `${kind} ${load.name}`).toBeGreaterThan(-0.12 * length);
+            must(back > (load.form >= SCRAP ? -0.12 : -0.6) * length, `${kind}, not through her`, load);
           }
         }
       }
       expect(n).toBeGreaterThan(100);
     }
+    expect(wrong).toEqual([]);
   });
 
   it('is never straight across: her jaws close from side to side, so she turns her head and has it at 45 degrees at the most', () => {
