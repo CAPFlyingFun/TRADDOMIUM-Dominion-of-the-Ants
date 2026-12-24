@@ -320,7 +320,8 @@
 .set :is(.set-back, .set-reset):active { background: rgba(241, 230, 208, 0.18); }
 .set .set-resume { background: var(--ember); border-color: var(--ember); color: #24150a; }
 .set .set-resume:active { background: #ffab52; }
-.set-speed { margin-left: auto; padding: 0 8px; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.set-busy { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 650; color: var(--gold); font-variant-numeric: tabular-nums; }
+.set-speed { padding: 0 8px; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .set-fps { font-size: 18px; font-weight: 700; color: var(--gold); }
 .set-slowest { color: var(--dim); font-size: 13px; }
 

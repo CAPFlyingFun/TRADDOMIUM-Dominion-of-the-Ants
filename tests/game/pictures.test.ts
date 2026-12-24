@@ -132,6 +132,58 @@ describe('which pictures are on the chip', () => {
     expect(r.pictures.uniforms.uPhoto.value).toBe(1);
   });
 
+  it('says how much of an order is there, from nothing to all, and starts from nothing again with the next', async () => {
+    const r = rig({ slow: true });
+    expect(r.pictures.arrived).toBe(1);
+    const done = r.pictures.use('low');
+    const seen = [r.pictures.arrived];
+    for (let i = 0; i < ALL * 2; i += 1) {
+      await r.next();
+      seen.push(r.pictures.arrived);
+    }
+    await done;
+    expect(seen).toEqual(Array.from({ length: ALL * 2 + 1 }, (_, i) => i / (ALL * 2)));
+    // Only what it lacks counts: the shapes let go, the colours stay as they are.
+    await r.pictures.use('low', false);
+    expect(r.pictures.arrived).toBe(1);
+    void r.pictures.use('medium', false);
+    expect(r.pictures.arrived).toBe(0);
+    await r.next();
+    expect(r.pictures.arrived).toBeCloseTo(1 / ALL);
+    r.pictures.dispose();
+  });
+
+  it('has all its files on their way at once, unpacks them one by one, and calls them off when another size is picked', async () => {
+    const started: string[] = [], off: string[] = [];
+    let unpacking = 0, most = 0;
+    vi.stubGlobal('fetch', (url: string, { signal }: { signal: AbortSignal }) => {
+      started.push(url);
+      return new Promise((done, fail) => {
+        signal.addEventListener('abort', () => { off.push(url); fail(new Error('called off')); });
+        if (!url.includes('/high/')) setTimeout(() => done({ ok: true, blob: async () => url }), 0);
+      });
+    });
+    vi.stubGlobal('createImageBitmap', async (url: string) => {
+      unpacking += 1;
+      most = Math.max(most, unpacking);
+      await new Promise((done) => setTimeout(done, 0));
+      unpacking -= 1;
+      const side = pictureSide(url.split('/').at(-2) as PictureQuality);
+      return { width: side, height: side };
+    });
+    const pictures = new Pictures({ gl: { initTexture: () => undefined } });
+    const high = pictures.use('high', false);
+    expect(started).toHaveLength(ALL);
+    const low = pictures.use('low', false);
+    await Promise.all([high, low]);
+    expect(off).toEqual(MATERIAL_NAMES.map((n) => pictureUrl(n, 'high')));
+    expect(started).toHaveLength(ALL * 2);
+    expect([pictures.now, pictures.arrived, most]).toEqual(['low', 1, 1]);
+    expect(pictures.words).not.toContain('didn’t load');
+    pictures.dispose();
+    vi.unstubAllGlobals();
+  });
+
   it('mips and wraps alike at every quality, and reads them as colours', async () => {
     const seen = new Set<string>();
     for (const q of QUALITIES) {

@@ -92,9 +92,9 @@ export class Panel {
     else this.open();
   }
 
-  /** How fast the game is just now, for the top of the settings. */
-  tell(fps: number, slowest: number): void {
-    if (this.isOpen) this.settings.tell(fps, slowest);
+  /** How fast the game is just now, for the top of the settings, and what it is busy with, or ''. */
+  tell(fps: number, slowest: number, busy: string): void {
+    if (this.isOpen) this.settings.tell(fps, slowest, busy);
   }
 
   dispose(): void {

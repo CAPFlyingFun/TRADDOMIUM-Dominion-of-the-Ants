@@ -24,7 +24,7 @@ function touch(target: EventTarget, type: string, id: number, x: number, y: numb
 }
 
 function hudFrame(kind: AntKindId = 'worker', more: Partial<HudFrame> = {}): HudFrame {
-  return { body: newBody(kind, world(0, 0), 0), topSpeed: 18, place: 'BJ22-b5', clock: '9:00 AM', link: SOLO, fps: 60, slowest: 41, sharpness: '2x', triangles: { seen: 456_637, shade: 38_966 }, loadingSquares: 0, ...more };
+  return { body: newBody(kind, world(0, 0), 0), topSpeed: 18, place: 'BJ22-b5', clock: '9:00 AM', link: SOLO, fps: 60, slowest: 41, sharpness: '2x', triangles: { seen: 456_637, shade: 38_966 }, loadingSquares: 0, arrived: 1, ...more };
 }
 
 let host: HTMLElement;
@@ -863,7 +863,14 @@ describe('the menu panel', () => {
     part('panel-settings').click();
     vi.advanceTimersByTime(300);
     h.update(hudFrame('worker', { fps: 47.6, slowest: 38.2 }));
-    expect([part('set-fps').textContent, part('set-slowest').textContent]).toEqual(['48 FPS', 'slowest 38']);
+    expect([part('set-fps').textContent, part('set-slowest').textContent, part('set-busy').textContent]).toEqual(['48 FPS', 'slowest 38', '']);
+    // What she picked is still on its way: said here, and in the game when she goes back to it early.
+    vi.advanceTimersByTime(300);
+    h.update(hudFrame('worker', { arrived: 0.629 }));
+    expect([part('set-busy').textContent, part('hud-alert').textContent]).toEqual(['Updating graphics, 62%', 'Updating graphics, 62%']);
+    vi.advanceTimersByTime(300);
+    h.update(hudFrame('worker'));
+    expect([part('set-busy').textContent, part('hud-alert').hidden]).toEqual(['', true]);
     part('set-back').click();
     expect([part('set').hidden, part('panel-home').hidden, cockpit.panelOpen]).toEqual([true, false, true]);
     part('panel-settings').click();

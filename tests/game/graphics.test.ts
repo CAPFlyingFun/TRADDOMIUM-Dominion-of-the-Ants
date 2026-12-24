@@ -127,9 +127,18 @@ describe('on every setting', () => {
 
       const whole = plantsBy(all.high, eye, Infinity);
       const { low } = all;
+      expect(low.arrived).toBe(1);
       low.setAmount('high', objectRadius('high'));
-      for (let i = 0; i < 4000 && (i < 2 || low.pendingCells > 0); i += 1) low.update(p, height);
+      // How far it is only ever goes up, and it says 1 when it is all there and not before.
+      let arrived = 0;
+      for (let i = 0; i < 4000 && (i < 2 || low.pendingCells > 0); i += 1) {
+        expect(low.arrived).toBeGreaterThanOrEqual(arrived);
+        arrived = low.arrived;
+        expect(arrived).toBeLessThan(1);
+        low.update(p, height);
+      }
       low.update(p, height);
+      expect(low.arrived).toBe(1);
       expect(plantsBy(low, eye, Infinity)).toEqual(whole);
       low.setAmount('medium', objectRadius('medium'));
       low.update(p, height);

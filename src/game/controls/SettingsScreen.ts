@@ -58,6 +58,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
 export class SettingsScreen {
   readonly element = document.createElement('section');
   private readonly pages = new Map<PageId, HTMLElement>();
+  private readonly busy: HTMLElement;
   private readonly fps: HTMLElement;
   private readonly slowest: HTMLElement;
   private readonly title: HTMLElement;
@@ -81,12 +82,14 @@ export class SettingsScreen {
         <button type="button" class="set-back">Back</button>
         <h2></h2>
         <button type="button" class="set-reset">Reset</button>
+        <div class="set-busy" role="status"></div>
         <div class="set-speed"><strong class="set-fps"></strong><span class="set-slowest"></span></div>
         <button type="button" class="set-resume">Resume</button>
       </header>
       <div class="set-tabs" role="tablist" aria-orientation="vertical">${there.map(([id, label]) => `<button type="button" role="tab" id="tab-${id}" data-page="${id}" aria-controls="page-${id}">${label}</button>`).join('')}</div>
       <div class="set-pages">${there.map(([id]) => `<div class="set-page set-${id}" id="page-${id}" role="tabpanel" aria-labelledby="tab-${id}" hidden></div>`).join('')}</div>`;
     const find = <E extends HTMLElement>(what: string): E => element.querySelector(what) as E;
+    this.busy = find('.set-busy');
     this.fps = find('.set-fps');
     this.slowest = find('.set-slowest');
     this.title = find('h2');
@@ -122,8 +125,9 @@ export class SettingsScreen {
     if (on) this.turnTo(this.page);
   }
 
-  /** How fast the game is just now. */
-  tell(fps: number, slowest: number): void {
+  /** How fast the game is just now, and what it is busy with, or ''. */
+  tell(fps: number, slowest: number, busy: string): void {
+    if (this.busy.textContent !== busy) this.busy.textContent = busy;
     const now = `${fps.toFixed(0)} FPS`, worst = `slowest ${slowest.toFixed(0)}`;
     if (this.fps.textContent !== now) this.fps.textContent = now;
     if (this.slowest.textContent !== worst) this.slowest.textContent = worst;

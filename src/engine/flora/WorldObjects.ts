@@ -155,6 +155,8 @@ const KEEP_MARGIN = CELL_SPAN * 1.5;
 
 /** The time growing cells may take in a frame. The piece that runs past it is finished. */
 const GENERATE_BUDGET_MS = 2.5;
+/** And after the player asked for more plants (`setAmount`), until they are there: she is waiting to see them. */
+const HURRY_BUDGET_MS = 12;
 /** Objects posed in one piece of work: under a millisecond. */
 const COMPOSE_PIECE = 600;
 /** Cells re-posed per frame at most, out of the same time. */
@@ -331,6 +333,8 @@ export class WorldObjects {
   private readonly seed: number;
   private readonly deltas: WorldDelta;
   private budget: ObjectBudget;
+  /** Growing what was asked for just now: how many cells that was at the most. */
+  private hurry: { from: number } | null = null;
   private reach: Readonly<Record<ObjectFamily, number>>;
 
   private readonly resident = new Map<string, Resident>();
@@ -503,6 +507,13 @@ export class WorldObjects {
     }
     this.wantedAt = null;
     this.dirty = true;
+    this.hurry = { from: 0 };
+  }
+
+  /** How much of what `setAmount` asked for has grown, 0..1. */
+  get arrived(): number {
+    if (this.hurry === null) return 1;
+    return this.hurry.from === 0 ? 0 : Math.max(0, 1 - this.pendingCells / this.hurry.from);
   }
 
   /** The families a cell this far out is generated with: only those that reach it. */
@@ -536,6 +547,10 @@ export class WorldObjects {
         || Math.abs(at.wz - this.wantedAt.wz) >= CELL_SPAN / 4) {
         this.want(at);
       }
+      if (this.hurry !== null) {
+        if (!this.busy) this.hurry = null;
+        else this.hurry.from = Math.max(this.hurry.from, this.pendingCells);
+      }
       const moved = this.refreshedAt === null
         || Math.abs(at.wx - this.refreshedAt.wx) >= REFRESH_STEP
         || Math.abs(at.wz - this.refreshedAt.wz) >= REFRESH_STEP
@@ -552,7 +567,7 @@ export class WorldObjects {
       } else {
         // A refresh and growing never share a frame: each is a few
         // milliseconds on its own, and either can wait for the next.
-        const until = began + GENERATE_BUDGET_MS;
+        const until = began + (this.hurry === null ? GENERATE_BUDGET_MS : HURRY_BUDGET_MS);
         while (this.busy && now() < until) this.growPiece();
         // What is left of the budget re-poses cells the ground moved under
         // — after the new cells, because a missing cell is a hole and a

@@ -88,13 +88,13 @@ try {
   };
   await page.waitForSelector('.menu');
   if (flag('menu', '0') === '1') await shot('menu');
-  await page.evaluate(({ kind, quality }) => {
+  await page.evaluate(({ kind, quality, own }) => {
     window.dominion.held = true;
     // The graphics settings are hers, kept with the rest of what she set.
     const mine = JSON.parse(localStorage.getItem('dominion.mine') ?? '{}');
-    localStorage.setItem('dominion.mine', JSON.stringify({ shadows: quality === 'low' ? 'off' : quality, foliage: quality, view: quality, water: quality, ...mine }));
+    localStorage.setItem('dominion.mine', JSON.stringify({ shadows: quality === 'low' ? 'off' : quality, foliage: quality, view: quality, water: quality, ...JSON.parse(own), ...mine }));
     void window.dominion.start({ mode: 'solo', room: '', name: 'Probe', kind, quality });
-  }, { kind: flag('kind', 'worker'), quality: flag('quality', 'low') });
+  }, { kind: flag('kind', 'worker'), quality: flag('quality', 'low'), own: flag('mine', '{}') });
   await page.waitForFunction(() => window.dominion.playing, null, { timeout: 120_000 });
   await page.waitForTimeout(1500);
   await step(2);

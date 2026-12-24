@@ -214,6 +214,11 @@ export class World {
     this.detail.setShadow(SHADOWS[shadows].near);
   }
 
+  /** How much of the graphics she chose is there, 0..1: plants grow and pictures load while she plays on. */
+  private get arrived(): number {
+    return Math.min(this.island.objects.arrived, this.pictures.arrived);
+  }
+
   /** The most frames a second she wants, or `null` for as many as there are. */
   get fpsLimit(): number | null {
     const { maxFps } = this.mine.now;
@@ -292,6 +297,7 @@ export class World {
     this.hud.update({
       body, topSpeed: topSpeedOf(body.kind, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
+      arrived: this.arrived,
     });
   }
 
@@ -391,7 +397,7 @@ export class World {
       },
       sharpness: gl.getPixelRatio(), dots: gl.domElement.width * gl.domElement.height,
       around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size },
-      now: { seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading },
+      now: { seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading, graphicsThere: Number(this.arrived.toFixed(2)) },
       rewrites: { plantLists: island.objects.work.refreshes, groundThingLists: detail.parts.thingLists, plants: sent(island.objects.group), groundThings: sent(parts.things), closeGround: sent(parts.ground), islandGround: sent(island.terrain.group), sea: sent(island.ocean.group) },
     };
   }

@@ -38,6 +38,8 @@ export interface HudFrame {
   /** What the last picture was drawn with. */
   readonly triangles: Triangles;
   readonly loadingSquares: number;
+  /** How much of the graphics chosen is there, 0..1. */
+  readonly arrived: number;
 }
 
 export interface HudOptions {
@@ -66,6 +68,9 @@ const TELL = 250;
 /** Milliseconds of loading before it is worth a word, and how long a refused move is talked about. */
 const LOADING_AFTER = 2000;
 const REFUSED_FOR = 4000;
+
+/** What to say while the graphics she chose are on their way, or ''. Pure. */
+export const arrivingWords = (arrived: number): string => (arrived < 1 ? `Updating graphics, ${Math.floor(arrived * 100)}%` : '');
 
 /** What to say about the connection, or '' when there is nothing to say. Pure. */
 export function linkWords(state: LinkState): string {
@@ -215,7 +220,7 @@ export class Hud {
 
     if (link.refused > this.refused) this.refusedUntil = now + REFUSED_FOR;
     this.refused = link.refused;
-    this.alert.say(linkWords(link.state) || (now < this.refusedUntil ? 'The room moved you back' : now < cockpit.noticeUntil ? cockpit.notice : ''));
+    this.alert.say(linkWords(link.state) || (now < this.refusedUntil ? 'The room moved you back' : now < cockpit.noticeUntil ? cockpit.notice : arrivingWords(f.arrived)));
     const players = link.state === 'online' ? link.players : 0;
     if (players !== this.playersShown) {
       this.playersShown = players;
@@ -232,7 +237,7 @@ export class Hud {
     if (now - this.toldAt < TELL && testInfo === this.told) return;
     this.told = testInfo;
     this.toldAt = now;
-    this.panel.tell(f.fps, f.slowest);
+    this.panel.tell(f.fps, f.slowest, arrivingWords(f.arrived));
     if (testInfo) {
       const room = link.roundTripMs === null ? '' : `\n${link.roundTripMs.toFixed(0)} ms to the room\n${link.refused} moves refused`;
       const dress = this.options.pictures === undefined ? '' : `\n${this.options.pictures.brief}`;

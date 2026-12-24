@@ -30,10 +30,24 @@ export interface PicturesOptions {
 /** Seconds the new look takes to come up. */
 const EASE = 0.35;
 
-async function fetchPicture(url: string): Promise<Bitmap> {
-  const response = await fetch(url);
+/** How a picture is got: by its address, unpacked. */
+type Open = (url: string) => Promise<Bitmap>;
+
+async function download(url: string, signal: AbortSignal): Promise<Blob> {
+  const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`${url} did not load (${response.status})`);
-  return createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  return response.blob();
+}
+
+/**
+ * All these files are on their way at once: one after another, a phone waits for the network two dozen times over. Each is
+ * unpacked only when its turn comes, for unpacked it is ten times as big.
+ */
+function ahead(urls: readonly string[], signal: AbortSignal): Open {
+  const files = new Map(urls.map((url) => [url, download(url, signal)]));
+  // Whoever opens it hears of what went wrong. Until then nobody does, and that is no error.
+  for (const file of files.values()) file.catch(() => undefined);
+  return async (url) => createImageBitmap(await (files.get(url) ?? download(url, signal)), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
 
 /** A decoded picture's points, four bytes each. */
@@ -86,6 +100,10 @@ export class Pictures {
   /** Each order is numbered: one overtaken by a later one stops where it is. */
   private order = 0;
   private disposed = false;
+  /** The downloads of the order under way, to call off, and how many of its pictures are on the chip. */
+  private loads = new AbortController();
+  private there = 0;
+  private wanted = 0;
   /** Milliseconds the last change took, from asking to all of them being there. */
   tookMs = 0;
 
@@ -112,6 +130,11 @@ export class Pictures {
   /** What they take on the chip, bytes. */
   get bytes(): number {
     return pictureBytes(this.have, this.haveDepth);
+  }
+
+  /** How much of what was asked for last is there, 0..1. */
+  get arrived(): number {
+    return this.wanted === 0 ? 1 : this.there / this.wanted;
   }
 
   /** For the settings and the test info. */
@@ -141,8 +164,7 @@ export class Pictures {
     this.asked = choice;
     this.askedDepth = depth;
     this.failed = false;
-    this.order += 1;
-    const { order } = this;
+    const { order, open } = this.begin(choice === 'original' ? null : choice, depth);
     if (choice === 'original') {
       this.have = 'original';
       this.uniforms.uPhoto.value = 0;
@@ -153,9 +175,9 @@ export class Pictures {
     this.tell();
     const began = performance.now();
     try {
-      for (const name of MATERIAL_NAMES) if (!(await this.bring(name, choice, order))) return;
+      for (const name of MATERIAL_NAMES) if (!(await this.bring(name, choice, order, open))) return;
       if (!depth) this.dropShape();
-      else if (!(await this.bringShape(choice, order))) return;
+      else if (!(await this.bringShape(choice, order, open))) return;
       this.have = choice;
       this.tookMs = performance.now() - began;
     } catch (error) {
@@ -164,16 +186,32 @@ export class Pictures {
       this.failed = true;
       if (!(await this.goBack(order))) return;
     }
+    this.wanted = 0;
     this.tell();
+  }
+
+  /** A new order: the one before is called off, and everything this one lacks is on its way. */
+  private begin(quality: PictureQuality | null, depth: boolean): { readonly order: number; readonly open: Open } {
+    this.order += 1;
+    this.loads.abort();
+    this.loads = new AbortController();
+    const urls = quality === null ? [] : MATERIAL_NAMES.filter((n) => this.shown.get(n)?.userData.quality !== quality).map((n) => pictureUrl(n, quality, this.options.base));
+    if (quality !== null && depth && this.shape?.userData.quality !== quality) urls.push(...MATERIAL_NAMES.map((n) => heightUrl(n, quality, this.options.base)));
+    this.there = 0;
+    this.wanted = urls.length;
+    return { order: this.order, open: this.options.fetchPicture ?? ahead(urls, this.loads.signal) };
   }
 
   /** Some of a size came and some didn't: all of the one before again, or none. False when a newer order has taken over. */
   private async goBack(order: number): Promise<boolean> {
     const { have } = this;
+    this.loads.abort();
+    this.loads = new AbortController();
+    const open = this.options.fetchPicture ?? ahead([], this.loads.signal);
     try {
       if (have !== 'original') {
-        for (const name of MATERIAL_NAMES) if (!(await this.bring(name, have, order))) return false;
-        return !this.haveDepth || (await this.bringShape(have, order));
+        for (const name of MATERIAL_NAMES) if (!(await this.bring(name, have, order, open))) return false;
+        return !this.haveDepth || (await this.bringShape(have, order, open));
       }
     } catch {
       if (order !== this.order) return false;
@@ -185,9 +223,9 @@ export class Pictures {
   }
 
   /** One picture: fetched, on the chip, and in the old one's place. False when nobody wants it any more. */
-  private async bring(name: MaterialName, quality: PictureQuality, order: number): Promise<boolean> {
+  private async bring(name: MaterialName, quality: PictureQuality, order: number, open: Open): Promise<boolean> {
     if (this.shown.get(name)?.userData.quality === quality) return true;
-    const bitmap = await (this.options.fetchPicture ?? fetchPicture)(pictureUrl(name, quality, this.options.base));
+    const bitmap = await open(pictureUrl(name, quality, this.options.base));
     if (order !== this.order || this.disposed) {
       bitmap.close?.();
       return false;
@@ -211,22 +249,24 @@ export class Pictures {
     this.shown.set(name, texture);
     this.uniforms[UNIFORM[name]].value = texture;
     old?.dispose();
+    this.there += 1;
     return true;
   }
 
   /** All their heights, made into one stack of how they lean. False when nobody wants it any more. */
-  private async bringShape(quality: PictureQuality, order: number): Promise<boolean> {
+  private async bringShape(quality: PictureQuality, order: number, open: Open): Promise<boolean> {
     if (this.shape?.userData.quality === quality) return true;
     const side = heightSide(quality), layer = side * side * 4;
     const points = new Uint8Array(layer * MATERIAL_NAMES.length);
     for (let i = 0; i < MATERIAL_NAMES.length; i += 1) {
       const name = MATERIAL_NAMES[i];
-      const bitmap = await (this.options.fetchPicture ?? fetchPicture)(heightUrl(name, quality, this.options.base));
+      const bitmap = await open(heightUrl(name, quality, this.options.base));
       const wanted = order === this.order && !this.disposed, { width } = bitmap;
       if (wanted && width === side) leaning((this.options.pointsOf ?? pointsOf)(bitmap), side, MATERIALS[name].tall, MATERIALS[name].repeat, points, i * layer);
       bitmap.close?.();
       if (!wanted) return false;
       if (width !== side) throw new Error(`the height of ${name} is ${width} pixels wide in "${quality}", not ${side}`);
+      this.there += 1;
     }
     const texture = new THREE.DataArrayTexture(points, side, side, MATERIAL_NAMES.length);
     texture.name = 'relief';
@@ -295,6 +335,7 @@ export class Pictures {
   dispose(): void {
     this.disposed = true;
     this.order += 1;
+    this.loads.abort();
     this.options.gl.domElement?.removeEventListener('webglcontextlost', this.lost);
     this.options.gl.domElement?.removeEventListener('webglcontextrestored', this.restored);
     this.letGo();
