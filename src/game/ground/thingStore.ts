@@ -84,6 +84,9 @@ export class ThingStore {
 }
 
 /** The things in a square that stand high enough to climb. */
+/** A grain or crumb too low to climb or bump into. */
+export const isLoose = (form: number, d: Float32Array, o: number): boolean => form === BALL && d[o + AT_EXTRA] < LOW && d[o + AT_LOOK] !== LOOK.moss;
+
 export function solidsOf(sq: SquareOfThings): SolidList {
   const list = new SolidList();
   const d = sq.data;
@@ -94,7 +97,7 @@ export function solidsOf(sq: SquareOfThings): SolidList {
     const sx = Math.hypot(d[o], d[o + 1], d[o + 2]), sy = Math.hypot(d[o + 3], d[o + 4], d[o + 5]), sz = Math.hypot(d[o + 6], d[o + 7], d[o + 8]);
     const kind = KINDS[d[o + AT_LOOK]] ?? 'soil';
     if (form === BALL) {
-      if (d[o + AT_EXTRA] < LOW && d[o + AT_LOOK] !== LOOK.moss) continue;
+      if (isLoose(form, d, o)) continue;
       list.add({
         shape: 'ellipsoid', kind, x, y, z, rx: sx, ry: sy, rz: sz,
         side: { x: d[o] / sx, y: d[o + 1] / sx, z: d[o + 2] / sx }, up: { x: d[o + 3] / sy, y: d[o + 4] / sy, z: d[o + 5] / sy },

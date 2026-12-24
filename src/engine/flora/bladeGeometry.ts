@@ -130,3 +130,32 @@ export function broadBladeGeometry(): THREE.BufferGeometry {
   geometry.computeBoundingSphere();
   return geometry;
 }
+
+/**
+ * THE SAME BLADE FROM A FEW METRES OFF: the file's foot and one point for a tip. Four triangles for twelve, and the outline
+ * is the same to a dot from any side, for the tip is a tenth as wide as the foot. `wide` widens it as the broad one is.
+ */
+export function farBladeGeometry(wide = 1): THREE.BufferGeometry {
+  const scale = 1 / OBJ_HEIGHT, foot = BLADE_OBJ_VERTICES.slice(0, 4), tips = BLADE_OBJ_VERTICES.slice(4);
+  const low = [foot[0], foot[1], foot[3], foot[2]].map(([x, , z]) => new THREE.Vector3(x * scale * wide, 0, z * scale));
+  const tip = new THREE.Vector3(tips.reduce((n, v) => n + v[0], 0) / 4 * scale * wide, 1, tips.reduce((n, v) => n + v[2], 0) / 4 * scale);
+  const positions: number[] = [], normals: number[] = [], n = new THREE.Vector3(), out = new THREE.Vector3();
+  const middle = low.reduce((sum, v) => sum.add(v), new THREE.Vector3()).divideScalar(4);
+  low.forEach((a, i) => {
+    let b = low[(i + 1) % 4], from = a;
+    n.subVectors(b, from).cross(new THREE.Vector3().subVectors(tip, from)).normalize();
+    if (n.dot(out.addVectors(a, b).divideScalar(2).sub(middle)) < 0) {
+      [from, b] = [b, from];
+      n.negate();
+    }
+    for (const v of [from, b, tip]) {
+      positions.push(v.x, v.y, v.z);
+      normals.push(n.x, n.y, n.z);
+    }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.computeBoundingSphere();
+  return geometry;
+}

@@ -146,7 +146,7 @@ export class GroundDetail implements SolidSource {
         this.solids.clear();
         this.things.reset();
       }
-      this.things.update(at, height, above, this.speed, clock);
+      this.things.update(at, height, above, this.speed, length, clock);
       if (first) this.things.finish();
     }
     // After the things, which move the picture of what they darken.

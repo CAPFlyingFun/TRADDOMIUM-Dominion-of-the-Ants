@@ -12,7 +12,7 @@
  * shadow maps, has none here either.
  */
 import * as THREE from 'three';
-import { shadeCount } from '../../engine/view/InSight';
+import { throwShade } from '../../engine/view/InSight';
 
 export interface NearShadowSize {
   /** Dots a side. */
@@ -89,20 +89,12 @@ const nearCameras = new WeakSet<THREE.Camera>();
 /**
  * Big things cast into the island's map and small ones into the near map, never
  * both: a tree in the near map is thousands of triangles for a shade the other
- * map already has, and a pebble in the island's is less than a dot.
+ * map already has, and a pebble in the island's is less than a dot. `shape` is
+ * what throws the shade, as simple as may be: a shade is flat, and a dot of the
+ * near map is a tenth of a millimetre.
  */
-export function castInto(map: 'near' | 'island', mesh: THREE.InstancedMesh): void {
-  let count = 0;
-  mesh.castShadow = true;
-  mesh.userData.casts = map;
-  mesh.onBeforeShadow = (_gl, _mesh, _camera, shadowCamera) => {
-    count = mesh.count;
-    // What is out of the picture may still throw its shade into it.
-    mesh.count = nearCameras.has(shadowCamera) === (map === 'near') ? shadeCount(mesh) : 0;
-  };
-  mesh.onAfterShadow = () => {
-    mesh.count = count;
-  };
+export function castInto(map: 'near' | 'island', mesh: THREE.InstancedMesh, shape: THREE.BufferGeometry = mesh.geometry, depth?: THREE.Material): void {
+  throwShade(mesh, map, shape, (camera) => nearCameras.has(camera) === (map === 'near'), depth);
 }
 
 const LOOP = THREE.ShaderChunk.lights_fragment_begin;

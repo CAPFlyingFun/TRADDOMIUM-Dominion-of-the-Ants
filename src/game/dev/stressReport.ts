@@ -5,6 +5,7 @@
  *
  * Pure.
  */
+import { trianglesWords, type Triangles } from '../scene/triangles';
 import { BREAK_HOLD_S, crossingSlack, MAX_CREATURES, MAX_RUN_S, RECOVERY_S, THRESHOLDS, type Crossing, type StressEnding, type StressResult } from '../../engine/lab/stressTest';
 
 /** What the test was run under. Words, ready to print. */
@@ -51,8 +52,8 @@ function crossing(want: number, c: Crossing | undefined, windowS: number): strin
   return row(name, `${c.creatures} ± ${crossingSlack(c.rate, windowS)} at ${rate(c.rate)}${drawn}`);
 }
 
-/** `alone`: FPS over the seconds before the first insect came, 0 if there weren't enough of them. `note`: anything that happened to this run in particular. */
-export function stressReport(result: StressResult, conditions: StressConditions, alone: number, note = ''): string {
+/** `alone`: FPS over the seconds before the first insect came, 0 if there weren't enough of them. `note`: anything that happened to this run in particular. `drawn`: the triangles of a picture before the first insect, and of the heaviest. */
+export function stressReport(result: StressResult, conditions: StressConditions, alone: number, note = '', drawn: { readonly alone: Triangles | null; readonly most: Triangles | null } = { alone: null, most: null }): string {
   const out: string[] = [
     'STRESS TEST', `TRADDOMIUM: Dominion of the Ants ${conditions.version}`, '', headline(result).toUpperCase(), '',
     'INSECTS WHEN IT FELL',
@@ -80,6 +81,7 @@ export function stressReport(result: StressResult, conditions: StressConditions,
       row('Not drawn', `${result.finalNotDrawn ?? 0}, of them ${result.finalHidden ?? 0} worms under the ground`),
     );
   }
+  if (drawn.alone !== null && drawn.most !== null) out.push('', 'TRIANGLES IN A PICTURE', row('With no insects', trianglesWords(drawn.alone)), row('At the most', trianglesWords(drawn.most)));
   if (result.meanDrawMs !== null && result.meanAiMs !== null) {
     // The three are averages over slightly different frames, so the last can come out a hair below nothing.
     out.push(

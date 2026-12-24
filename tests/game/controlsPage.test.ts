@@ -22,7 +22,7 @@ function touch(target: EventTarget, type: string, id: number, x: number, y: numb
 }
 
 function hudFrame(kind: AntKindId = 'worker', more: Partial<HudFrame> = {}): HudFrame {
-  return { body: newBody(kind, world(0, 0), 0), topSpeed: 18, place: 'BJ22-b5', clock: '9:00 AM', link: SOLO, fps: 60, slowest: 41, sharpness: '2x', loadingSquares: 0, ...more };
+  return { body: newBody(kind, world(0, 0), 0), topSpeed: 18, place: 'BJ22-b5', clock: '9:00 AM', link: SOLO, fps: 60, slowest: 41, sharpness: '2x', triangles: { seen: 456_637, shade: 38_966 }, loadingSquares: 0, ...more };
 }
 
 let host: HTMLElement;
@@ -842,7 +842,7 @@ describe('the menu panel', () => {
     expect(part('hud-test').hidden).toBe(true);
     part('panel-switch').click();
     for (let i = 0; i < 40; i++) h.update(hudFrame('worker', { loadingSquares: 2 }));
-    expect(part('hud-test').textContent).toBe('60 FPS now, slowest moment 41\nSharpness: 2x\n2 squares loading');
+    expect(part('hud-test').textContent).toBe('60 FPS now, slowest moment 41\nSharpness: 2x\nTriangles: 457,000 seen, 39,000 in shadows\n2 squares loading');
     h.dispose();
     const again = screen();
     again.update(hudFrame());

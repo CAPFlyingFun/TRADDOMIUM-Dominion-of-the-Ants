@@ -9,6 +9,7 @@ import { AntView } from '../../src/game/ants/AntView';
 import { antModel, type AntModel, type AntRig } from '../../src/game/ants/antModel';
 import type { AntPose, MoveMode } from '../../src/game/ants/body';
 import { ANT_KIND_IDS, ANT_KINDS, bodyLength, type AntKindId } from '../../src/game/ants/kinds';
+import { trianglesIn } from '../../src/engine/fauna/detail';
 import { newHit } from '../../src/game/ground/surface';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { OX, OZ, pebble, place, rod, type Place } from './antsWorlds';
@@ -212,23 +213,23 @@ describe('many ants', () => {
         });
         return shown;
       };
-      const triangles = (list: THREE.Mesh[]): number => list.reduce((n, o) => n + o.geometry.index!.count / 3, 0);
-      const near = at(7);
+      const triangles = (list: THREE.Mesh[]): number => list.reduce((n, o) => n + trianglesIn(o.geometry).seen, 0);
+      const near = at(3), heavy = triangles(near);
       expect(near.every((o) => o.castShadow && (o as THREE.SkinnedMesh).isSkinnedMesh)).toBe(true);
       const far = at(60);
       expect(view.isCheap).toBe(true);
       expect(far).toHaveLength(1);
       expect(far[0].castShadow).toBe(false);
       expect((far[0] as THREE.SkinnedMesh).isSkinnedMesh).toBeUndefined();
-      expect(triangles(far) * 10).toBeLessThan(triangles(near));
+      expect(triangles(far) * 10).toBeLessThan(heavy);
       // The same ant, not a blob: as long, wide and tall as the real one, near enough.
       far[0].geometry.computeBoundingBox();
       expect(far[0].geometry.boundingBox!.max.z - far[0].geometry.boundingBox!.min.z).toBeGreaterThan(models[kind].length);
       // It doesn't flicker between the two at the edge.
-      const edge = 0.866 / 0.06;
+      const edge = 48;
       at(edge);
       expect(view.isCheap).toBe(true);
-      at(7);
+      at(20);
       expect(view.isCheap).toBe(false);
       at(edge);
       expect(view.isCheap).toBe(false);

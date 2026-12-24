@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { loadModel } from '../../engine/assets/assets';
+import { insectModel } from '../../engine/fauna/insects';
 import type { BoundAntenna, BoundJaw, BoundJoint } from '../../engine/fauna/motion';
 import {
   bonesOf, dressRig, findAntennae, findLegs, findMandibles, findTrunk, findWings, MEDIAN_BAND, type AntennaSpec, type JawSpec,
@@ -18,6 +18,7 @@ import type { BoundWing } from '../../engine/fauna/wings';
 import { bindLegs, planLeg, type Leg, type LegPlan } from './antLegs';
 import { ANT_KINDS, type AntKindId } from './kinds';
 import { nearSunLoop, SKY_SHARE } from '../ground/NearShadow';
+import { INSECT_DETAIL } from '../settings';
 
 export interface AntModel {
   readonly root: THREE.Object3D;
@@ -173,7 +174,7 @@ const standIn = (): THREE.Object3D => new THREE.Mesh(
 export function antModel(kind: AntKindId): Promise<AntModel> {
   let model = loaded.get(kind);
   if (model === undefined) {
-    model = loadModel(ANT_KINDS[kind].model, standIn).then((root) => {
+    model = insectModel(ANT_KINDS[kind].model, standIn, INSECT_DETAIL).then((root) => {
       // A stand-in means the download failed: the next ant tries again.
       if (root.userData.isPlaceholder === true) loaded.delete(kind);
       return measureAnt(root);

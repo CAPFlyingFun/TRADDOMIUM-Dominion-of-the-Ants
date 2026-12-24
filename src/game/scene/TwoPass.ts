@@ -9,6 +9,7 @@
  * reach that far are drawn once.
  */
 import * as THREE from 'three';
+import { TriangleCount } from './triangles';
 
 /** cm. The near picture reaches 60 m; the far one starts a hair sooner so no gap shows. */
 export const SPLIT = 6000;
@@ -46,7 +47,11 @@ export class TwoPass {
   private nearest: number = NEAREST.behind;
   readonly far = new THREE.PerspectiveCamera(60, 1, SPLIT * OVERLAP, FAR_CLIP);
 
+  /** What the last picture took. */
+  readonly triangles: TriangleCount;
+
   constructor(private readonly gl: THREE.WebGLRenderer) {
+    this.triangles = new TriangleCount(gl);
     gl.autoClear = false;
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFShadowMap;
@@ -79,6 +84,7 @@ export class TwoPass {
 
   render(scene: THREE.Scene, background: THREE.Color): void {
     this.sync();
+    this.triangles.begin();
     this.gl.setClearColor(background, 1);
     this.gl.clear();
     this.gl.render(scene, this.far);
@@ -86,6 +92,7 @@ export class TwoPass {
     // Shadows are drawn with the near picture: no shadow reaches past it.
     this.gl.shadowMap.needsUpdate = true;
     this.gl.render(scene, this.near);
+    this.triangles.end();
   }
 
   /** Whether she is seen from behind or sees for herself. */

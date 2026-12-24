@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { TerrainView } from '../../src/engine/terrain/TerrainView';
 import { blockOf, RIM_BLOCKS, RimHeights, roundTwice, wearRound } from '../../src/engine/view/blocks';
-import { InSight, shadeCount, type Shade } from '../../src/engine/view/InSight';
+import { InSight, shadeOf, throwShade, type Shade } from '../../src/engine/view/InSight';
 import { View } from '../../src/engine/view/View';
 import { world } from '../../src/engine/world/coords';
 import type { Heightfield } from '../../src/engine/world/heightfield';
@@ -125,17 +125,22 @@ describe('the lists cut to it', () => {
     // Its owner has cleared the ground: none is left over from before.
     mesh.count = 0;
     sight.cut(root, 2, view, []);
-    expect([mesh.count, shadeCount(mesh)]).toEqual([0, 0]);
+    expect(mesh.count).toBe(0);
   });
 
-  it('keep what is out of the picture and throws its shade into the map, for the map alone', () => {
+  it('are another list for the shadow map: all that stands in its square, in the picture or not, and a shape of its own', () => {
     const root = new THREE.Group(), mesh = stand(300, 120), sight = new InSight(), view = new View(), c = camera();
     mesh.castShadow = true;
-    mesh.userData.casts = 'island';
+    // Its own number again, where a shape's shader would look for it.
+    const own = new THREE.InstancedBufferAttribute(new Float32Array(305 * 2), 2);
+    for (let i = 0; i < 300; i += 1) own.setX(i, i);
+    mesh.geometry.setAttribute('aThing', own);
     root.add(mesh);
-    const light = new THREE.DirectionalLight();
+    const simple = new THREE.OctahedronGeometry(1), depth = new THREE.MeshDepthMaterial(), light = new THREE.DirectionalLight(), map = light.shadow.camera as THREE.OrthographicCamera;
+    const shade = throwShade(mesh, 'island', simple, (camera) => camera === map, depth);
+    expect([shadeOf(mesh), shade.parent, mesh.castShadow, shade.castShadow, shade.customDepthMaterial]).toEqual([shade, root, false, true, depth]);
+    expect(shade.geometry.getAttribute('position')).toBe(simple.getAttribute('position'));
     light.castShadow = true;
-    const map = light.shadow.camera as THREE.OrthographicCamera;
     [map.left, map.right, map.top, map.bottom] = [-40, 40, 40, -40];
     light.position.set(600, 500, 100);
     const shades: Shade[] = [{ casts: 'island', light }];
@@ -145,19 +150,48 @@ describe('the lists cut to it', () => {
     view.look(c);
     const was = mesh.instanceMatrix.array.slice();
     sight.cut(root, 1, view, shades);
-    expect(shadeCount(mesh)).toBeGreaterThan(mesh.count);
-    const all = new Set(numbers(mesh, 0, shadeCount(mesh))), m = new THREE.Matrix4(), p = new THREE.Vector3();
+    // None of it is drawn but while its own map is.
+    const into = (camera: THREE.Camera): number => {
+      shade.onBeforeShadow(null as never, shade as never, null as never, camera, shade.geometry, null as never, null as never);
+      const n = shade.count;
+      shade.onAfterShadow(null as never, shade as never, null as never, camera, shade.geometry, null as never, null as never);
+      expect(shade.count).toBe(0);
+      return n;
+    };
+    const thrown = into(map);
+    expect(shade.count).toBe(0);
+    expect(into(new THREE.OrthographicCamera())).toBe(0);
+    const throwing = Array.from({ length: thrown }, (_, i) => (shade.geometry.getAttribute('aThing') as THREE.InstancedBufferAttribute).getX(i)), all = new Set(throwing), m = new THREE.Matrix4(), p = new THREE.Vector3();
+    throwing.forEach((i, at) => expect(Array.from(shade.instanceMatrix.array.slice(at * 16, at * 16 + 16))).toEqual(Array.from(was.slice(i * 16, i * 16 + 16))));
     map.position.copy(light.position);
     map.lookAt(0, 0, 0);
     map.updateMatrixWorld();
+    let inside = 0;
     for (let i = 0; i < 300; i += 1) {
       p.setFromMatrixPosition(m.fromArray(was, i * 16)).applyMatrix4(map.matrixWorldInverse);
-      if (Math.abs(p.x) < 40 && Math.abs(p.y) < 40) expect(all.has(i)).toBe(true);
+      const off = Math.hypot(p.x, p.y);
+      if (Math.abs(p.x) < 40 && Math.abs(p.y) < 40) {
+        inside += 1;
+        expect(all.has(i)).toBe(true);
+      } else if (off > 110) expect(all.has(i)).toBe(false);
     }
-    // With no sun there is no shade to keep them for.
+    expect(inside).toBeGreaterThan(20);
+    expect(all.size).toBeLessThan(300);
+    // Behind her there is some of it; and what is far ahead throws none.
+    const seen = new Set(numbers(mesh, 0, mesh.count));
+    expect(throwing.some((i) => !seen.has(i))).toBe(true);
+    expect([...seen].some((i) => !all.has(i))).toBe(true);
+    // Turning round changes what is seen and not what is thrown.
+    const sent = shade.instanceMatrix.version;
+    c.lookAt(-100, 0, 0);
+    c.updateMatrixWorld();
+    view.look(c);
+    sight.cut(root, 1, view, shades);
+    expect([shade.instanceMatrix.version, into(map)]).toEqual([sent, thrown]);
+    // With no sun there is no shade.
     light.castShadow = false;
     sight.cut(root, 1, view, shades);
-    expect(shadeCount(mesh)).toBe(mesh.count);
+    expect([into(map), shade.visible]).toEqual([0, false]);
   });
 });
 

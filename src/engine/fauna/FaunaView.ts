@@ -231,7 +231,8 @@ import {
   rootQuaternion, stepMotion, walkBob,
   type BoundAntenna, type BoundJaw, type BoundJoint, type BoundLeg, type RigMotion,
 } from './motion';
-import { lighterOf } from './lighter';
+import { isPlain, plainCopy, shapeAt } from './detail';
+import { detailLevel, type DetailRule } from './detailLevel';
 import { disposeRig, dressRig, measureRig, placeholderFor, type RigAnatomy } from './rig';
 import { poseWings, wingbeatHzOf, type BoundWing } from './wings';
 import {
@@ -614,8 +615,10 @@ export interface FaunaViewOptions {
   readonly lod?: CreatureLodSettings;
   /** Descriptive alias for callers that prefer the full setting name. */
   readonly lodSettings?: CreatureLodSettings;
-  /** From this far from the eye on, world units, a model that has a light shape (`lighter.ts`) is drawn with it. Never, if left out. */
-  readonly lightFrom?: number;
+  /** Which of a model's shapes (`detail.ts`) to draw, and how many dots tall one so long comes out so far from the eye, world units. The whole model always, if left out. */
+  readonly detail?: { readonly rule: DetailRule; readonly dotsAt: (length: number, distance: number) => number };
+  /** The models are others' as well (`insects.ts`): nothing of them is released when this goes. */
+  readonly shared?: boolean;
 }
 
 /**
@@ -767,9 +770,9 @@ interface Rig {
   /** Only the SOLID ones: the crossfade is the flat tier's, since the textured tier never reaches the fade band. */
   readonly flat: THREE.Material[];
   /** Which set is bound right now, so `skin` writes nothing on a frame that changes nothing. */
-  wearing: 'textured' | 'solid';
-  /** Whether it is drawn with its light shape. */
-  light: boolean;
+  wearing: string;
+  /** Which of the model's shapes it is drawn with, 0 the whole one. */
+  detail: number;
   /** What `transparent` currently reads on those materials, so a fade only sets it (and `needsUpdate`) when it changes. */
   transparent: boolean;
   trail: Trail | null;
@@ -833,14 +836,15 @@ function skinsOf(root: THREE.Object3D, colour: number): { skins: Skin[]; materia
     if (mesh.isMesh !== true) return;
     const source = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     const own = source.map((material) => material.clone());
+    const bare = source.map(plainCopy);
     const plain = source.map((material) => flatLike(material, colour));
-    for (const m of own) materials.push(m);
+    for (const m of [...own, ...bare]) materials.push(m);
     for (const m of plain) { materials.push(m); flat.push(m); }
     const textured = Array.isArray(mesh.material) ? own : own[0];
     const solid = Array.isArray(mesh.material) ? plain : plain[0];
-    const textureBlends = own.map((material) => installTextureBlend(material, colour));
+    const textureBlends = [...own, ...bare].map((material) => installTextureBlend(material, colour));
     mesh.material = textured;
-    skins.push({ mesh, textured, solid, textureBlends, whole: mesh.geometry, light: lighterOf(mesh.geometry) ?? mesh.geometry });
+    skins.push({ mesh, textured, plain: Array.isArray(mesh.material) ? bare : bare[0], solid, textureBlends, whole: mesh.geometry });
   });
   return { skins, materials, flat };
 }
@@ -893,7 +897,7 @@ function installTextureBlend(material: THREE.Material, colour: number): { value:
     const declarations = 'uniform float faunaLodTextureBlend;\nuniform vec3 faunaLodSolidColor;\n';
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${declarations}void main() {`);
     const mix = 'diffuseColor.rgb = mix(diffuseColor.rgb, faunaLodSolidColor, faunaLodTextureBlend);';
-    if (shader.fragmentShader.includes('#include <map_fragment>')) {
+    if (!material.vertexColors && shader.fragmentShader.includes('#include <map_fragment>')) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${mix}`);
     } else if (shader.fragmentShader.includes('#include <color_fragment>')) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${mix}`);
@@ -906,11 +910,12 @@ function installTextureBlend(material: THREE.Material, colour: number): { value:
 interface Skin {
   readonly mesh: THREE.Mesh;
   readonly textured: THREE.Material | THREE.Material[];
+  /** The model's own, for the shapes that have its colours in their points. */
+  readonly plain: THREE.Material | THREE.Material[];
   readonly solid: THREE.Material | THREE.Material[];
   readonly textureBlends: { value: number }[];
-  /** Every triangle it has, and the shape for when it is small on screen: the same one, where there is no lighter. */
+  /** Every triangle it has. */
   readonly whole: THREE.BufferGeometry;
-  readonly light: THREE.BufferGeometry;
 }
 
 function wrapAngle(a: number): number {
@@ -931,7 +936,8 @@ export class FaunaView {
   private readonly ceilingAt: ((at: WorldPoint) => number) | null;
   private rung: string;
   private lodSettings: CreatureLodSettings = { ...CREATURE_LOD_DEFAULTS };
-  private readonly lightFrom: number;
+  private readonly shapes: FaunaViewOptions['detail'];
+  private readonly shared: boolean;
   private readonly lodAdaptive = new CreatureLodAdaptive();
   private lodState = this.lodAdaptive.state();
   private lodEffective = effectiveCreatureLod(this.lodSettings, 1);
@@ -1044,7 +1050,8 @@ export class FaunaView {
     this.ceilingAt = options.ceilingAt ?? null;
     this.rung = options.rung;
     this.setLodSettings(options.lod ?? options.lodSettings ?? CREATURE_LOD_DEFAULTS);
-    this.lightFrom = options.lightFrom ?? Infinity;
+    this.shapes = options.detail;
+    this.shared = options.shared === true;
     this.group.name = 'fauna';
     for (const species of options.species) {
       const group = new THREE.Group();
@@ -1395,7 +1402,7 @@ export class FaunaView {
       (model) => {
         // The race is real: a view disposed while the file was in flight
         // must not be handed a rig nothing will ever release.
-        if (this.disposed) { disposeRig(model); return; }
+        if (this.disposed) { if (!this.shared) disposeRig(model); return; }
         this.adopt(slot, model);
       },
       (error: unknown) => {
@@ -1658,7 +1665,7 @@ export class FaunaView {
       const coats = skinsOf(root, slot.look.colour);
       slot.rigs.push({
         root, legs, wings, antennae, jaws, head, gaster, chain, headOffset, headFrame,
-        motion: newMotion(), drawnUp: new THREE.Vector3(0, 1, 0), ...coats, wearing: 'textured', light: false, transparent: false, trail: null,
+        motion: newMotion(), drawnUp: new THREE.Vector3(0, 1, 0), ...coats, wearing: '', detail: 0, transparent: false, trail: null,
         holder: null, creature: -1, lastAt: null, lastHeight: 0, lastHeading: 0,
       });
       slot.group.add(root);
@@ -1982,20 +1989,21 @@ export class FaunaView {
    */
   private skin(rig: Rig, textured: boolean, blend: number): void {
     const amount = Math.max(0, Math.min(1, blend));
-    const want = textured && amount < 1 ? 'textured' : 'solid';
+    const own = textured && amount < 1, want = `${own ? 'own' : 'solid'} ${rig.detail}`;
     for (const s of rig.skins) for (const uniform of s.textureBlends) uniform.value = amount;
     if (rig.wearing === want) return;
     rig.wearing = want;
-    for (const s of rig.skins) s.mesh.material = want === 'textured' ? s.textured : s.solid;
+    for (const s of rig.skins) s.mesh.material = !own ? s.solid : isPlain(s.whole, rig.detail) ? s.plain : s.textured;
   }
 
-  /** The light shape past `lightFrom`, the whole one a little nearer than that again, so one that stands on the line doesn't go to and fro. */
-  private lighten(rig: Rig, d2: number): void {
-    const from = this.lightFrom * (rig.light ? 0.93 : 1);
-    const light = !this.allRigs && d2 > from * from;
-    if (rig.light === light) return;
-    rig.light = light;
-    for (const s of rig.skins) s.mesh.geometry = light ? s.light : s.whole;
+  /** As much of it as can be seen: the lightest of its shapes that has bones, at the most. */
+  private lighten(rig: Rig, length: number, d2: number): void {
+    if (this.shapes === undefined) return;
+    const { rule, dotsAt } = this.shapes, distance = Math.max(1e-3, Math.sqrt(d2));
+    const level = this.allRigs ? 0 : Math.min(rule.dots.length - 1, detailLevel(rig.detail, dotsAt(length, distance), distance / length, rule));
+    if (rig.detail === level) return;
+    rig.detail = level;
+    for (const s of rig.skins) s.mesh.geometry = shapeAt(s.whole, level);
   }
 
   /**
@@ -2103,8 +2111,8 @@ export class FaunaView {
           this.lodEffective,
         )
         : 0;
+      this.lighten(rig, this.lengthOf(slot, creatures[rig.creature]), this.d2[rig.creature]);
       this.skin(rig, full, blend);
-      this.lighten(rig, this.d2[rig.creature]);
       this.pose(slot, rig, creatures[rig.creature], dt);
       rig.root.visible = true;
       // COUNTED BY THE TIER IT IS ON, not by the clone it happens to be
@@ -2465,7 +2473,7 @@ export class FaunaView {
       }
       slot.rigs = [];
       if (slot.impostor !== null) { slot.group.remove(slot.impostor); slot.impostor.dispose(); slot.impostor = null; }
-      if (slot.template !== null) { disposeRig(slot.template); slot.template = null; }
+      if (slot.template !== null) { if (!this.shared || slot.placeholder) disposeRig(slot.template); slot.template = null; }
       this.group.remove(slot.group);
     }
     this.impostorGeometry.dispose();

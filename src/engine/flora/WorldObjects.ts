@@ -133,7 +133,7 @@ import {
 } from '../world/objects/plantTransform';
 import { seatOf } from '../world/objects/seat';
 import { NO_DELTAS, type WorldDelta } from '../world/objects/seed';
-import { bladeGeometry, broadBladeGeometry } from './bladeGeometry';
+import { bladeGeometry, broadBladeGeometry, farBladeGeometry } from './bladeGeometry';
 import { ROCK_VARIANTS, rockGeometry, stoneGeometry, twigGeometry } from './propGeometry';
 import { broadleafGeometry, coastalGeometry, crownGeometry, shrubGeometry } from './leafy';
 import { Soup, STEM_GREEN, tube, turned, WHITE, type P3, type RGB } from './soup';
@@ -163,8 +163,8 @@ const REFRESH_EVERY_FRAMES = 12;
 
 /** Trees are drawn with boughs inside this fraction of their reach, trunk-only beyond. */
 const TREE_NEAR_OF_REACH = 0.25;
-/** The bushes with a form for when they are small on screen, and from how far off it is drawn, cm. */
-const LIGHT_FROM: Readonly<Partial<Record<ObjectFamily, number>>> = Object.freeze({ shrub: 8 * M, coastal: 6 * M, broadleaf: 6 * M });
+/** The plants with a form for when they are small on screen, and from how far off it is drawn, cm. */
+const LIGHT_FROM: Readonly<Partial<Record<ObjectFamily, number>>> = Object.freeze({ shrub: 8 * M, coastal: 6 * M, broadleaf: 6 * M, grass: 6 * M });
 
 /** How far either side of an object's foot the ground is read for its normal: a quarter metre. */
 const CONTACT_STEP = 0.25 * M;
@@ -338,6 +338,7 @@ export class WorldObjects {
 
   private readonly stands: Stand[] = [];
   private readonly grassStands: Stand[];
+  private readonly farGrassStands: Stand[];
   private readonly twigStand: Stand;
   private readonly stoneStands: Stand[];
   private readonly rockStands: Stand[];
@@ -418,6 +419,8 @@ export class WorldObjects {
       stand('grass', broadBladeGeometry(), grassMaterial, caps.grass),
       stand('grass', seedHeadGeometry(), grassMaterial, caps.grass),
     ];
+    // Four triangles for twelve, and as many blades as ever. The few with a seed head keep it.
+    this.farGrassStands = [stand('grass', farBladeGeometry(), grassMaterial, caps.grass), stand('grass', farBladeGeometry(2.5), grassMaterial, caps.grass), this.grassStands[2]];
     this.twigStand = stand('twig', twigGeometry(), plain(0xffffff), caps.twig);
     const stoneMaterial = plain(0xffffff);
     this.stoneStands = [stand('stone', stoneGeometry(0), stoneMaterial, caps.stone), stand('stone', stoneGeometry(1), stoneMaterial, caps.stone)];
@@ -463,6 +466,9 @@ export class WorldObjects {
         s.mesh.userData.close = level === 0;
         into.push(s);
       }
+      const [near, far] = [this.treeStands.near, this.treeStands.far].map((l) => l[l.length - 1].mesh);
+      // From that high up the shape for far off throws the same shade. A bush's shade is close by, leaf for leaf, and somewhere to hide.
+      near.userData.shadeShape = far.geometry;
     }
   }
 
@@ -948,7 +954,8 @@ export class WorldObjects {
           stand = this.treeStands[dx * dx + dy * dy + dz * dz <= treeNear2 ? 'near' : 'far'][composed.stand[i]];
         } else if (lightFrom !== undefined) {
           const dx = composed.wx[i] - at.wx, dz = composed.wz[i] - at.wz, dy = composed.feet[i] - height;
-          stand = this.standsOf[family][dx * dx + dy * dy + dz * dz < lightFrom * lightFrom ? 0 : 1];
+          const near = dx * dx + dy * dy + dz * dz < lightFrom * lightFrom;
+          stand = family === 'grass' ? (near ? this.grassStands : this.farGrassStands)[composed.stand[i]] : this.standsOf[family][near ? 0 : 1];
         } else {
           stand = this.standsOf[family][composed.stand[i]];
         }

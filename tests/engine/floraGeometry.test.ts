@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  BLADE_OBJ_BOUNDS, BLADE_OBJ_FACES, BLADE_OBJ_VERTICES, bladeGeometry, broadBladeGeometry,
+  BLADE_OBJ_BOUNDS, BLADE_OBJ_FACES, BLADE_OBJ_VERTICES, bladeGeometry, broadBladeGeometry, farBladeGeometry,
 } from '../../src/engine/flora/bladeGeometry';
 import { ROCK_VARIANTS, rockGeometry, stoneGeometry, twigGeometry } from '../../src/engine/flora/propGeometry';
 
@@ -41,6 +41,38 @@ function outwardFraction(g: THREE.BufferGeometry): number {
   }
   return outward / count;
 }
+
+describe('the blade from a few metres off', () => {
+  it('is a third of the triangles, faces outward, and hides the same stretch of the picture', () => {
+    for (const [near, far] of [[bladeGeometry(), farBladeGeometry()], [broadBladeGeometry(), farBladeGeometry(2.5)]]) {
+      expect([triangles(near), triangles(far)]).toEqual([12, 4]);
+      expect(outwardFraction(far)).toBe(1);
+      const a = bounds(near), b = bounds(far);
+      for (const k of ['x', 'y', 'z'] as const) {
+        expect(b.min[k]).toBeCloseTo(a.min[k], 1);
+        expect(b.max[k]).toBeCloseTo(a.max[k], 1);
+      }
+      // How wide each is a little way up, seen from all round: the blade's tip is not quite a point.
+      const wide = (g: THREE.BufferGeometry, y: number, q: number): number => {
+        const pos = g.getAttribute('position'), v = [0, 1, 2].map(() => new THREE.Vector3());
+        let low = Infinity, high = -Infinity;
+        for (let t = 0; t < pos.count; t += 3) {
+          v.forEach((p, k) => p.fromBufferAttribute(pos, t + k));
+          for (let k = 0; k < 3; k += 1) {
+            const p = v[k], n = v[(k + 1) % 3];
+            if ((p.y - y) * (n.y - y) > 0 || p.y === n.y) continue;
+            const c = p.clone().lerp(n, (y - p.y) / (n.y - p.y)), w = c.x * Math.cos(q) + c.z * Math.sin(q);
+            low = Math.min(low, w);
+            high = Math.max(high, w);
+          }
+        }
+        return high - low;
+      };
+      // For a blade 60 cm tall, 6 m off, this is half a point of a phone's screen.
+      for (const y of [0.1, 0.4, 0.7]) for (const q of [0, 0.8, 1.6, 2.4]) expect(Math.abs(wide(far, y, q) - wide(near, y, q))).toBeLessThan(0.016);
+    }
+  });
+});
 
 describe('the blade', () => {
   it('is the file: eight vertices, six quads, the bounding box the OBJ has', () => {

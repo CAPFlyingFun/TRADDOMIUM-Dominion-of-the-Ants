@@ -68,7 +68,7 @@ export class PropDress {
       if (leafy(kind)) mesh.geometry.setAttribute('aSheet', new THREE.Float32BufferAttribute(unrolled(mesh.geometry.getAttribute('position').array as Float32Array, mesh.geometry.getAttribute('aLeaf').array as Float32Array), 3));
       // Blades are too many to draw again for their shade.
       if (mesh.name === 'twig' || mesh.name === 'stone') castInto('near', mesh);
-      else if (mesh.castShadow) castInto('island', mesh);
+      else if (mesh.castShadow) castInto('island', mesh, mesh.userData.shadeShape as THREE.BufferGeometry | undefined);
       if (kind !== 'blade') mesh.receiveShadow = true;
     }
   }

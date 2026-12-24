@@ -160,6 +160,9 @@ export const SEA_LEVELS = Object.freeze({
   waves: Object.freeze({ medium: [500, 1250], high: [1250, 3000] } as const),
 });
 
+/** Grains and crumbs too low to climb are drawn to this many of her own lengths. Joshua's idea. What she can climb is drawn as far as ever. */
+export const LOOSE_LENGTHS = 20;
+
 /** THE WET SAND ALONG THE SEA, cm above its level: soaked and dark up to `top`, and dry `fade` higher. On the first beach a centimetre up is a dozen along. */
 export const WET_SAND = Object.freeze({ top: 1.4, fade: 1.8 });
 
@@ -179,15 +182,24 @@ export const DEPTH_LENGTHS = Object.freeze({ whole: 3, none: 4.5 });
 export const SEE_THROUGH = Object.freeze({ keep: 0.25, atCamera: 1, atHer: 3.4, share: 0.5, before: 0.12, floor: 0.12, soft: 0.45, speed: 12, linger: 0.25 });
 
 /**
- * OTHER ANTS (`ants/crowd.ts`), in body lengths of the bigger of the two insects. Joshua's numbers: they fade from `fadeFrom`
- * and are gone at `goneAt`, 27 and 60 cm between two workers. By how big one is on screen she is drawn whole to `whole` of
- * her lengths away, with `share` of her triangles to `lighter`, as a still shape to `simple` and as the plainest one past it.
- * Under `slow` frames a second, looked at every so many seconds, those come nearer, down to `least` of the way; over `quick` they go back out.
+ * HOW MUCH OF AN INSECT IS DRAWN (`engine/fauna/detail.ts`, `detailLevel.ts`), any insect, a player's or a wild one.
+ * `steps` are the triangles of the lighter shapes, and `shade` those of the one that throws the shadow, whatever is seen. A
+ * model whose picture keeps it heavy has its colours in its points instead from step `plainFrom` on; the last step always has.
+ * `dots` is how tall, tail to jaws, she must come out on the screen for the whole model, for the first step and so on, and
+ * `lengths` how far off, in her own lengths, each may be at most. With fewer dots than the last, or farther, she is the still
+ * shape, which is the last step in her resting pose.
  */
-export const OTHERS = Object.freeze({ fadeFrom: 60, goneAt: 134, whole: 8, lighter: 16, simple: 30, share: 0.25, slow: 28, quick: 34, every: 0.5, least: 0.4 });
+export const INSECT_DETAIL = Object.freeze({
+  steps: Object.freeze([26_000, 9_000, 3_200, 1_200]), shade: 2_600, plainFrom: 3,
+  dots: Object.freeze([300, 110, 48, 22]), lengths: Object.freeze([4, 16, 30, 50]),
+});
 
-/** In a stress test an insect this far from the eye, cm, is drawn with about this share of its triangles. It moves the same. */
-export const LIGHT_INSECTS = Object.freeze({ from: 10, share: 0.25 });
+/**
+ * OTHER ANTS (`ants/crowd.ts`), in body lengths of the bigger of the two insects. Joshua's numbers: they fade from `fadeFrom`
+ * and are gone at `goneAt`, 27 and 60 cm between two workers. Under `slow` frames a second, looked at every so many seconds,
+ * they get simpler sooner, down to `least` of the way; over `quick` that is taken back.
+ */
+export const OTHERS = Object.freeze({ fadeFrom: 60, goneAt: 134, slow: 28, quick: 34, every: 0.5, least: 0.4 });
 
 /**
  * AUTO SHARPNESS (`scene/holdFps.ts`), in dots to a point of the screen, along a side: from `least` to `most`, and never more

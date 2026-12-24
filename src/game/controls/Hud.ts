@@ -14,6 +14,7 @@ import { isFlying } from '../ants/motion';
 import { levelAt, PACES, speedAt } from '../ants/paces';
 import { MineBox } from '../mine';
 import type { LinkState, LinkStatus } from '../net/link';
+import { trianglesWords, type Triangles } from '../scene/triangles';
 import type { SettingsBox, WorldSettings } from '../settings';
 import { cockpit } from './cockpit';
 import { ICONS } from './icons';
@@ -34,6 +35,8 @@ export interface HudFrame {
   readonly slowest: number;
   /** How sharp the picture is just now, in words. */
   readonly sharpness: string;
+  /** What the last picture was drawn with. */
+  readonly triangles: Triangles;
   readonly loadingSquares: number;
 }
 
@@ -223,7 +226,7 @@ export class Hud {
       this.toldAt = now;
       const room = link.roundTripMs === null ? '' : `\n${link.roundTripMs.toFixed(0)} ms to the room\n${link.refused} moves refused`;
       const dress = this.options.pictures === undefined ? '' : `\n${this.options.pictures.brief}`;
-      this.test.say(`${f.fps.toFixed(0)} FPS now, slowest moment ${f.slowest.toFixed(0)}\nSharpness: ${f.sharpness}\n${f.loadingSquares} squares loading${dress}${room}`);
+      this.test.say(`${f.fps.toFixed(0)} FPS now, slowest moment ${f.slowest.toFixed(0)}\nSharpness: ${f.sharpness}\nTriangles: ${trianglesWords(f.triangles)}\n${f.loadingSquares} squares loading${dress}${room}`);
     }
   }
 

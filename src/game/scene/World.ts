@@ -7,13 +7,13 @@
  * the host → place the camera → stream and light the island → draw everyone.
  */
 import * as THREE from 'three';
-import { assets } from '../../engine/assets/assets';
 import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
 import { tierFor } from '../../engine/assets/textureQuality';
 import { familyReach, OBJECT_FAMILIES } from '../../engine/world/objects/families';
 import { local, world as worldPoint } from '../../engine/world/coords';
 import { PLANT_FAMILIES, plantSourcesOf } from '../../engine/world/objects/plants';
 import { toWorld } from '../../engine/world/origin';
+import { insectCopy } from '../../engine/fauna/insects';
 import { InSight } from '../../engine/view/InSight';
 import { View } from '../../engine/view/View';
 import { fadeBetween, fadeFrom } from '../ants/antFade';
@@ -39,7 +39,7 @@ import { Pictures } from '../ground/Pictures';
 import { CombinedSurface } from '../ground/surface';
 import { MineBox } from '../mine';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
-import type { SettingId } from '../settings';
+import { INSECT_DETAIL, type SettingId } from '../settings';
 import { copy, set, v3 } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island, type Quality } from '../world/Island';
@@ -171,7 +171,7 @@ export class World {
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn));
     this.me = new AntView(identity.kind);
     this.scene.add(this.me.group);
-    if (link.status.state !== 'solo') for (const kind of ANT_KIND_IDS) this.samples.push(new AntView(kind, true));
+    for (const kind of link.status.state === 'solo' ? [identity.kind] : ANT_KIND_IDS) this.samples.push(new AntView(kind, true));
 
     this.controls = new Controls(options.host, this.mine, this.layout);
     this.camera = new AntCamera(this.passes.near);
@@ -261,7 +261,7 @@ export class World {
 
     this.hud.update({
       body, topSpeed: topSpeedOf(body.kind, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
-      link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, loadingSquares: this.island.status().loading,
+      link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
     });
   }
 
@@ -271,7 +271,9 @@ export class World {
     const { settings } = options.link;
     const textures = TEXTURE_CHOICES.find((c) => c.id === this.pictures.now)?.label ?? '';
     return {
-      rung: detailFor(options.quality), loadModel: assets.loadModel,
+      rung: detailFor(options.quality), loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL),
+      dotsAt: (length, distance) => (this.passes.near.projectionMatrix.elements[5] * options.gl.domElement.height * length) / (2 * distance),
+      triangles: () => this.passes.triangles.now,
       ground: {
         centre: worldPoint(body.at.wx, body.at.wz),
         groundAt: (at) => detail.heightAt(at), normalAt: (at) => island.field.normalAt(at), habitatAt: (at) => island.habitat.at(at), waterAt: (at) => surface.waterAt(at),
@@ -330,7 +332,7 @@ export class World {
   /** Have the chip build the materials that can thin while she is still looking round, or the first leaf in the way would stop the picture for a moment. */
   private buildThinned(): void {
     this.detail.wearThinned(true);
-    // And the skins other ants fade in.
+    // And whatever she and other ants wear from farther off, whole and fading.
     for (const view of this.samples) {
       view.tryOn();
       this.scene.add(view.group);

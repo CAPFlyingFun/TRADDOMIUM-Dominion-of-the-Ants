@@ -76,6 +76,18 @@ describe('a whole test', () => {
     run.dispose();
   }, 60_000);
 
+  it('says what a picture took, seen and in shadows apart, before the first insect and at the most', async () => {
+    const run: StressRun = new StressRun({ ground: ground(), rung: 'medium', loadModel: async (_path, standIn) => Object.assign(standIn(), { userData: { isPlaceholder: true } }), conditions, triangles: () => ({ seen: 450_000 + run.readout.creatures * 9_000, shade: 39_000 + run.readout.creatures * 100 }) });
+    await run.ready();
+    run.begin();
+    play(run, (n) => 60 / (1 + n / 40));
+    expect(run.report).toContain('  With no insects    450,000 seen, 39,000 in shadows\n');
+    const [, seen] = /At the most +([\d,]+) seen, [\d,]+ in shadows/.exec(run.report)!;
+    expect(Number(seen.replace(/,/g, ''))).toBeGreaterThan(450_000 + 40 * 9_000);
+    expect(Math.max(...run.report.split('\n').map((l) => l.length))).toBeLessThanOrEqual(75);
+    run.dispose();
+  }, 60_000);
+
   it('keeps every one of them in the circle, on the ground or under it or over it', async () => {
     const run = await start();
     play(run, () => 60, (s) => s > 45);

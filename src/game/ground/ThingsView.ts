@@ -5,7 +5,9 @@
  * Which things exist is `things.ts`'s business. This picks the squares in
  * sight, makes the missing ones a few at a time, and copies what is near enough
  * into the stamp lists. A thing shrinks into the ground as she leaves it
- * behind, small ones first, so nothing pops.
+ * behind, small ones first, so nothing pops. What she could climb or bump into
+ * goes no sooner than its size says; grains too low for that are gone twenty of
+ * her lengths off (`LOOSE_LENGTHS`).
  */
 import * as THREE from 'three';
 import { world, type WorldPoint } from '../../engine/world/coords';
@@ -14,7 +16,8 @@ import { stableHash } from '../../engine/world/random';
 import { castInto, SKY_SHARE, nearSunLoop } from './NearShadow';
 import { LIGHT_GAIN, type GroundPaint } from './paint';
 import { SCRAPS, SCRAP_THICK } from './scraps';
-import type { ThingStore } from './thingStore';
+import { LOOSE_LENGTHS } from '../settings';
+import { isLoose, type ThingStore } from './thingStore';
 import { SEE_THROUGH_DEFINES, SEE_THROUGH_HEAD, seeThroughTest, type SeeThrough } from './SeeThrough';
 import { AT_SEEN, BALL, BITS, CLASSES, GRAINS, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings } from './things';
 import { MATERIALS } from './materials';
@@ -24,14 +27,15 @@ import { LAYER } from './tiles';
 export interface ThingsAmount {
   /** Share of the full distance each size is drawn to: grains, crumbs, bits. */
   readonly sight: readonly [number, number, number];
-  /** Fewest triangles a ball gets near by: how many cuts an icosahedron's edge has. */
-  readonly round: readonly [number, number, number];
+  /** The balls, coarsest first: how many cuts an icosahedron's edge has, and how big one must look for it, its half size over how far it is. */
+  readonly balls: readonly (readonly [cuts: number, from: number])[];
 }
 
 export const THINGS_AMOUNT: Readonly<Record<'low' | 'medium' | 'high', ThingsAmount>> = Object.freeze({
-  low: { sight: [0.6, 0.62, 0.7], round: [1, 2, 3] },
-  medium: { sight: [0.85, 0.85, 1], round: [1, 2, 4] },
-  high: { sight: [1.15, 1.1, 1], round: [1, 3, 5] },
+  low: { sight: [0.6, 0.62, 0.7], balls: [[1, 0], [2, 0.017], [3, 0.07]] },
+  medium: { sight: [0.85, 0.85, 1], balls: [[1, 0], [2, 0.017], [4, 0.07]] },
+  // The second is out of round by under half a point of a phone's screen where it takes over from the third.
+  high: { sight: [1.15, 1.1, 1], balls: [[1, 0], [2, 0.017], [3, 0.027], [5, 0.07]] },
 });
 
 /** cm she may move before the lists are sorted again. */
@@ -46,7 +50,8 @@ interface Stamp {
   count: number;
 }
 
-const FAR_BALL = 0, MID_BALL = 1, NEAR_BALL = 2, FAR_STICK = 3, NEAR_STICK = 4, FIRST_SCRAP = 5, TUFT = FIRST_SCRAP + 4;
+/** Where among the stamps each sort is: the balls come first, and how many there are goes by `ThingsAmount`. */
+const FAR_STICK = 0, NEAR_STICK = 1, FIRST_SCRAP = 2, TUFT = FIRST_SCRAP + 4;
 
 export class ThingsView {
   readonly group = new THREE.Group();
@@ -55,6 +60,8 @@ export class ThingsView {
   /** What each mesh wears, whole and thinned. */
   private readonly worn: { mesh: THREE.InstancedMesh; whole: THREE.Material; thinned: THREE.Material }[] = [];
   private readonly depths: THREE.MeshDepthMaterial[] = [];
+  private readonly shades: THREE.BufferGeometry[] = [];
+  private readonly balls: ThingsAmount['balls'];
   private readonly ant = { value: new THREE.Vector3() };
   /** Where it was last looked at from. The shadow pass has no other way to know. */
   private readonly eye = { value: new THREE.Vector3() };
@@ -65,6 +72,8 @@ export class ThingsView {
   private readonly anchor = { wx: 0, wz: 0, level: 0 };
   private sorted = { wx: NaN, wz: NaN, height: 0 };
   private dirty = true;
+  /** Hers, cm. */
+  private length = 1;
   /** Things near her, in the picture or not. */
   count = 0;
   /** Goes up whenever the lists were written anew. */
@@ -72,17 +81,19 @@ export class ThingsView {
 
   constructor(private readonly store: ThingStore, private readonly paint: GroundPaint, quality: 'low' | 'medium' | 'high', private readonly see: SeeThrough['uniforms'] | null = null) {
     this.group.name = 'ground-things';
-    const amount = THINGS_AMOUNT[quality];
-    this.sight.value.fromArray(amount.sight as unknown as number[]);
+    const { sight, balls } = THINGS_AMOUNT[quality];
+    this.sight.value.fromArray(sight as unknown as number[]);
+    this.balls = balls;
     const [ball, stick, scrap, tuft] = (['ball', 'stick', 'scrap', 'tuft'] as const).map((kind) => [this.material(kind, false), this.material(kind, true)] as const);
     const more = quality === 'high' ? 1.8 : 1;
-    this.stamp(ballShape(amount.round[0]), ball, 1500 * more, false);
-    this.stamp(ballShape(amount.round[1]), ball, 700 * more, true);
-    this.stamp(ballShape(amount.round[2]), ball, 120 * more, true);
-    this.stamp(stickShape(5, false), stick, 700, true);
-    this.stamp(stickShape(8, true), stick, 160, true);
-    for (const s of SCRAPS) this.stamp(scrapShape(s), scrap, 260, true);
-    this.stamp(tuftShape(), tuft, 90, false);
+    // Their shades are thrown by the simplest shape that has the outline.
+    const ballShade = ballShape(2), stickShade = stickShape(5, false);
+    balls.forEach(([cuts], i) => this.stamp(ballShape(cuts), ball, (i === 0 ? 1500 : i === balls.length - 1 ? 120 : 700) * more, i === 0 ? null : ballShade));
+    this.stamp(stickShape(5, false), stick, 700, stickShade);
+    this.stamp(stickShape(8, true), stick, 160, stickShade);
+    for (const s of SCRAPS) this.stamp(scrapShape(s), scrap, 260, scrapShade(s));
+    this.stamp(tuftShape(), tuft, 90, null);
+    this.shades.push(ballShade, stickShade);
   }
 
   /** Put on the materials that can thin (`SeeThrough.ts`), or take them off. */
@@ -90,7 +101,7 @@ export class ThingsView {
     for (const w of this.worn) w.mesh.material = on ? w.thinned : w.whole;
   }
 
-  private stamp(shape: THREE.BufferGeometry, [material, thinned]: readonly [THREE.Material, THREE.Material], room: number, shadow: boolean): void {
+  private stamp(shape: THREE.BufferGeometry, [material, thinned]: readonly [THREE.Material, THREE.Material], room: number, shade: THREE.BufferGeometry | null): void {
     const n = Math.round(room);
     const mesh = new THREE.InstancedMesh(shape, material, n);
     this.worn.push({ mesh, whole: material, thinned });
@@ -100,20 +111,21 @@ export class ThingsView {
     shape.setAttribute('aThing', thing);
     // Its true size, so the far picture (`scene/TwoPass.ts`) can skip it.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), CLASSES[BITS].far + 30);
-    if (shadow) castInto('near', mesh);
     mesh.onBeforeRender = (_gl, _scene, camera) => { this.eye.value.setFromMatrixPosition(camera.matrixWorld).sub(this.group.position); };
-    if (shadow) mesh.customDepthMaterial = this.depth(material === this.materials[2]);
     mesh.receiveShadow = true;
     mesh.count = 0;
     this.group.add(mesh);
+    if (shade !== null) castInto('near', mesh, shade, this.depth(material === this.materials[2]));
     this.stamps.push({ mesh, thing, room: n, count: 0 });
   }
 
   /**
    * Follow her. Returns true when the stamp lists were rewritten.
-   * `above` is her height over the ground, cm; `speed` how fast she crosses it.
+   * `above` is her height over the ground, cm; `speed` how fast she crosses it; `length` her own.
    */
-  update(at: WorldPoint, height: number, above: number, speed: number, now: () => number): boolean {
+  update(at: WorldPoint, height: number, above: number, speed: number, length: number, now: () => number): boolean {
+    if (length !== this.length) this.dirty = true;
+    this.length = length;
     this.look(at, above, speed);
     // Nearest first, a little each frame.
     if (this.wanted.length > 0) {
@@ -181,6 +193,7 @@ export class ThingsView {
     this.dirty = false;
     this.written += 1;
     this.sorted = { wx: at.wx, wz: at.wz, height };
+    const loose = LOOSE_LENGTHS * this.length, from = this.balls.map(([, big]) => big), balls = from.length;
     anchor.wx = Math.round(at.wx);
     anchor.wz = Math.round(at.wz);
     anchor.level = Math.round(height);
@@ -194,21 +207,20 @@ export class ThingsView {
         for (let i = 0, o = 0; i < sq.count; i += 1, o += STRIDE) {
           const dx = bx + d[o + 9], dy = by + d[o + 10], dz = bz + d[o + 11];
           const d2 = dx * dx + dy * dy + dz * dz;
-          const seen = d[o + AT_SEEN] * share;
-          if (d2 > (seen + RESORT * 1.5) ** 2) continue;
           const form = sq.form[i];
+          let seen = d[o + AT_SEEN] * share;
+          if (seen > loose && isLoose(form, d, o)) seen = loose;
+          if (d2 > (seen + RESORT * 1.5) ** 2) continue;
           let which: number;
           if (form === BALL || form === STICK) {
             // How big it looks: half its size over how far it is. The eye may be a couple of centimetres nearer than she is.
             const big = Math.hypot(d[o], d[o + 1], d[o + 2]) / Math.max(0.6, Math.sqrt(d2) - 1.6);
-            if (form === STICK) which = big > 0.016 ? NEAR_STICK : FAR_STICK;
-            else which = big > 0.07 ? NEAR_BALL : big > 0.017 ? MID_BALL : FAR_BALL;
-          } else which = form === SHOOTS ? TUFT : FIRST_SCRAP + form - SCRAP;
+            if (form === STICK) which = balls + (big > 0.016 ? NEAR_STICK : FAR_STICK);
+            else for (which = balls - 1; which > 0 && big <= from[which]; ) which -= 1;
+          } else which = balls + (form === SHOOTS ? TUFT : FIRST_SCRAP + form - SCRAP);
           let s = stamps[which];
           if (s.count >= s.room) {
-            if (which === NEAR_BALL) s = stamps[MID_BALL];
-            else if (which === MID_BALL) s = stamps[FAR_BALL];
-            else if (which === NEAR_STICK) s = stamps[FAR_STICK];
+            if ((which > 0 && which < balls) || which === balls + NEAR_STICK) s = stamps[which - 1];
             if (s.count >= s.room) continue;
           }
           const m = s.mesh.instanceMatrix.array as Float32Array, tint = (s.mesh.instanceColor as THREE.InstancedBufferAttribute).array as Float32Array, t = s.thing.array as Float32Array;
@@ -368,6 +380,7 @@ export class ThingsView {
     }
     for (const m of this.materials) m.dispose();
     for (const m of this.depths) m?.dispose();
+    for (const g of this.shades) g.dispose();
     this.group.removeFromParent();
   }
 }
@@ -602,6 +615,14 @@ function scrapShape(s: (typeof SCRAPS)[number]): THREE.BufferGeometry {
   out.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
   out.setAttribute('aRoll', new THREE.Float32BufferAttribute(uv, 2));
   out.setIndex(index);
+  return out;
+}
+
+/** What throws a scrap's shade: its sheet, without the rim. */
+function scrapShade(s: (typeof SCRAPS)[number]): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(s.corners, 3));
+  out.setIndex(Array.from(s.triangles));
   return out;
 }
 

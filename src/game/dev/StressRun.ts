@@ -3,8 +3,8 @@
  * more of them until the phone gives in.
  *
  * The insects are the engine's: `CreatureSim` thinks and moves for them and
- * `FaunaView` draws them, near ones as the full model, then with fewer triangles,
- * then in one color, then as a simple shape, with no limit on how many. When to add one and what to write
+ * `FaunaView` draws them, near ones as the full model, then with fewer and fewer
+ * triangles, then in one color, then as a simple shape, with no limit on how many. When to add one and what to write
  * down is `engine/lab/stressTest.ts`. They exist for this run only: the world, the
  * host and anybody else in it never hear of them.
  */
@@ -15,7 +15,7 @@ import { LAB_SPECIES_TABLE } from '../../engine/creatures/labWorld';
 import { CREATURE_SPECIES, unitsOfMm, type CreatureId } from '../../engine/creatures/species';
 import type { CreatureWeather } from '../../engine/creatures/world';
 import { FaunaView } from '../../engine/fauna/FaunaView';
-import { lighten } from '../../engine/fauna/lighter';
+import { addDetail } from '../../engine/fauna/detail';
 import { STRESS_SEED, StressTest, type StressReadout, type StressSample } from '../../engine/lab/stressTest';
 import type { WorldPoint } from '../../engine/world/coords';
 import type { PlantSource } from '../../engine/world/ecology/resources';
@@ -23,9 +23,10 @@ import type { Habitat } from '../../engine/world/habitat';
 import type { Normal } from '../../engine/world/heightfield';
 import { cellAt, cellKey } from '../../engine/world/objects/cells';
 import { lightLikeGround } from '../ants/antModel';
-import { LIGHT_INSECTS } from '../settings';
+import { INSECT_DETAIL } from '../settings';
 import { inCircle, INSECTS, inward, spotFor } from './stressPlace';
 import { headline, stressReport, type StressConditions } from './stressReport';
+import type { Triangles } from '../scene/triangles';
 
 /** The piece of the world a run stands on. */
 export interface StressGround {
@@ -42,7 +43,12 @@ export interface StressGround {
 export interface StressRunOptions {
   readonly ground: StressGround;
   readonly rung: string;
+  /** Copies of the game's own models (`engine/fauna/insects.ts`), whose shapes and pictures it leaves alone. */
   readonly loadModel: Assets['loadModel'];
+  /** How many dots tall one so long comes out so far from the eye, cm. */
+  readonly dotsAt?: (length: number, distance: number) => number;
+  /** What the last picture was drawn with. */
+  readonly triangles?: () => Triangles;
   readonly conditions: StressConditions;
 }
 
@@ -62,6 +68,8 @@ export class StressRun {
   private drawMs = 0;
   /** FPS over the last seconds before the first insect came. */
   private alone = 0;
+  /** What a picture took before the first insect came, and what the heaviest one took. */
+  private readonly drawn: { alone: Triangles | null; most: Triangles | null } = { alone: null, most: null };
   private note = '';
 
   constructor(private readonly options: StressRunOptions) {
@@ -93,10 +101,10 @@ export class StressRun {
       species: LAB_SPECIES_TABLE, rung, groundAt: ground.groundAt,
       loadModel: async (path, standIn) => {
         const model = await loadModel(path, standIn);
-        await lighten(model, LIGHT_INSECTS.share);
+        await addDetail(model, INSECT_DETAIL);
         return litLikeGround(model);
       },
-      lightFrom: LIGHT_INSECTS.from,
+      detail: { rule: INSECT_DETAIL, dotsAt: options.dotsAt ?? (() => Infinity) }, shared: true,
     });
     this.view.setUncapped(true);
     this.group = this.view.group;
@@ -134,8 +142,13 @@ export class StressRun {
     this.view.update(this.sim.creatures(), eye, dt, eyeHeight, rawDt * 1000);
     this.drawMs = performance.now() - began;
     for (const species of this.test.frame(rawDt, this.census())) this.place(species);
-    if (this.placed === 0) this.alone = this.test.readout().fps;
-    if (this.test.finished) this.report = stressReport(this.test.result(), this.options.conditions, this.alone, this.note);
+    const { drawn } = this, now = this.options.triangles?.() ?? null;
+    if (this.placed === 0) {
+      this.alone = this.test.readout().fps;
+      drawn.alone = now;
+    }
+    if (now !== null && (drawn.most === null || now.seen + now.shade > drawn.most.seen + drawn.most.shade)) drawn.most = now;
+    if (this.test.finished) this.report = stressReport(this.test.result(), this.options.conditions, this.alone, this.note, drawn);
   }
 
   private census(): StressSample {
@@ -184,11 +197,15 @@ export class StressRun {
 }
 
 /** The view copies a model's skins for every insect, and a copy forgets how it is lit. These remember. */
+const lit = new WeakSet<THREE.Material>();
+
 function litLikeGround(model: THREE.Object3D): THREE.Object3D {
   model.traverse((o) => {
     const { material } = o as THREE.Mesh;
     if (material === undefined) return;
     for (const m of Array.isArray(material) ? material : [material]) {
+      if (lit.has(m)) continue;
+      lit.add(m);
       const plain = m.clone.bind(m);
       m.clone = () => {
         const copy = plain();

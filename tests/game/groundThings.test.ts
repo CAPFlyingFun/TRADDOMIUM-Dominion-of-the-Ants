@@ -6,8 +6,9 @@ import { GroundPaint } from '../../src/game/ground/paint';
 import { GroundShape } from '../../src/game/ground/shape';
 import { solidDistance, type Solid } from '../../src/game/ground/surface';
 import { ThingsView } from '../../src/game/ground/ThingsView';
-import { ThingStore } from '../../src/game/ground/thingStore';
-import { AT_LOOK, BALL, BITS, CLASSES, CRUMBS, GRAINS, LOOK, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, ThingMaker } from '../../src/game/ground/things';
+import { isLoose, ThingStore } from '../../src/game/ground/thingStore';
+import { LOOSE_LENGTHS } from '../../src/game/settings';
+import { AT_EXTRA, AT_LOOK, BALL, BITS, CLASSES, CRUMBS, GRAINS, LOOK, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, ThingMaker } from '../../src/game/ground/things';
 import { SCRAPS } from '../../src/game/ground/scraps';
 import { v3 } from '../../src/game/vec';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
@@ -122,6 +123,39 @@ describe('things on the ground', () => {
     expect(Math.min(seen.leaf, seen.shell, seen.bark)).toBeGreaterThan(3);
   });
 
+  it('stay as far off as ever if she could climb them, and go at twenty of her lengths if they are too low for that', () => {
+    let loose = 0, solid = 0;
+    for (const p of Object.values(PLACES)) {
+      setOrigin(p);
+      const { make, shape, heightAt } = maker();
+      const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape, 'high'), 'high'), height = heightAt(p.wx, p.wz), length = 0.4;
+      const farthest = (cm: number): { loose: number[]; solid: number[] } => {
+        view.update(p, height, 0, 0, cm, () => 0);
+        view.finish();
+        view.update(p, height, 0, 0, cm, () => 0);
+        const out = { loose: [] as number[], solid: [] as number[] };
+        (view.group.children as THREE.InstancedMesh[]).filter((m) => m.userData.isShade !== true).slice(0, 4).forEach((m) => {
+          const thing = m.geometry.getAttribute('aThing');
+          for (let i = 0; i < m.count; i += 1) {
+            const d = new Float32Array(STRIDE);
+            d[AT_EXTRA] = thing.getW(i);
+            d[AT_LOOK] = thing.getY(i);
+            out[isLoose(BALL, d, 0) ? 'loose' : 'solid'].push(thing.getX(i));
+          }
+        });
+        return out;
+      };
+      // How far each is to be seen from is with it, for the shader to shrink it by.
+      const huge = farthest(100), hers = farthest(length);
+      expect(hers.solid.sort()).toEqual(huge.solid.sort());
+      for (const far of hers.loose) expect(far).toBeLessThanOrEqual(LOOSE_LENGTHS * length + 1e-4);
+      expect(hers.loose.length).toBeLessThanOrEqual(huge.loose.length);
+      loose += hers.loose.length;
+      solid += hers.solid.length;
+    }
+    expect(Math.min(loose, solid)).toBeGreaterThan(50);
+  });
+
   it('can be climbed exactly where they are drawn', () => {
     const worst = { ball: 0, stick: 0, scrap: 0 };
     let checked = 0;
@@ -131,17 +165,18 @@ describe('things on the ground', () => {
       const store = new ThingStore(make);
       const view = new ThingsView(store, new GroundPaint(shape, 'medium'), 'medium');
       const height = heightAt(p.wx, p.wz);
-      view.update(p, height, 0, 0, () => 0);
+      view.update(p, height, 0, 0, 1, () => 0);
       view.finish();
-      view.update(p, height, 0, 0, () => 0);
+      view.update(p, height, 0, 0, 1, () => 0);
       const R = 9;
       const solids: Solid[] = [];
       store.gather(p.wx - R - 2, height - 20, p.wz - R - 2, p.wx + R + 2, height + 20, p.wz + R + 2, solids);
       const here = toLocal(p), m = new THREE.Matrix4(), v = new THREE.Vector3(), out = v3();
       const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-      (view.group.children as THREE.InstancedMesh[]).forEach((mesh, which) => {
+      const lists = (view.group.children as THREE.InstancedMesh[]).filter((mesh) => mesh.userData.isShade !== true);
+      lists.forEach((mesh, which) => {
         // The first list is the coarsest balls, only for far away; the last is moss shoots, which are soft.
-        if (which === 0 || which === view.group.children.length - 1) return;
+        if (which === 0 || which === lists.length - 1) return;
         const pos = mesh.geometry.getAttribute('position'), roll = mesh.geometry.getAttribute('aRoll'), index = mesh.geometry.getIndex() as THREE.BufferAttribute;
         const thing = mesh.geometry.getAttribute('aThing');
         const kind = which <= 2 ? 'ball' : which <= 4 ? 'stick' : 'scrap';
