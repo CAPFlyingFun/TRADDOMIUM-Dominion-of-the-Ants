@@ -1,21 +1,37 @@
 # Build plan: the survival RPG foundation
 
-Draft 1, December 24, 2026. This answers Joshua’s “Next Major Development Phase” and the General Gameplay & Development Plan ([ROADMAP.md](ROADMAP.md)). **Planning only: nothing below is in the game yet.** The live version is v3.0.31.
+Draft 2, December 24, 2026. This answers Joshua’s “Next Major Development Phase” and the General Gameplay & Development Plan ([ROADMAP.md](ROADMAP.md)), with his answers to draft 1: a real anthill with a queen comes first, you start as a hatchling in it, and you wake up there when you die.
 
 ## In short
 
 - **Milestone 1 is done.** Grab, carry and release has been live since v3.0.30, for all three ants, with several ants on one thing.
-- **The first playable version comes in five updates.** Each one can be tested on the phone before the next goes live.
-- **The shared rules come first, built by one agent.** After that, survival, quests and insects are built at the same time by three agents.
+- **The first playable version comes in six updates.** Each one can be tested on the phone before the next goes live.
+- **The foundation comes first (v3.0.32), and then the anthill (v3.0.33),** because that is where everyone is born and wakes up. After that, survival, quests and insects are built at the same time by three agents.
 - **A lot of it exists already.** The insect minds, the food in the plants and the fresh water are in this repo and tested. They just aren’t connected to the game.
 - **The frame rate needs room first.** Living insects would be added to a picture that is already too slow at the starting spot.
 
-## Decisions for Joshua
+## What Joshua decided
 
-Each has a pick, so “go with your picks” is a complete answer.
+1. **When you die** you wake up at your home nest. What it costs is still a pick to confirm: 10% of the XP toward your next level, never a level.
+2. **You start as a hatchling,** inside a real underground anthill with a queen.
+3. **Only a Flyer can start a new nest, and only as an adult.** She becomes a queen. Workers and Soldiers crawl and can’t found nests.
+4. **Nests come in about three basic layouts** to begin with, built by the game.
+5. **Flyers among the AI ants should fly** and keep up with you.
 
-1. **When she dies, before there are allies.** Pick: she wakes at her shelter and loses 10% of the XP toward her next level, never a level. Starting over when no ally is left can be decided in milestone 6.
-2. **Hatchling or adult at the start?** Pick: adult, as now, until the growth update. A hatchling that can’t grow yet would be no fun.
+## The anthill
+
+**Crawling in for real is the plan.** Walking already works on walls, ceilings and undersides, so a tunnel is nothing new for an ant. The nest is one solid shape with rooms and tunnels cut out of it, and the same shape is what you see, what you walk on and what stops the camera.
+
+| Part | How |
+|---|---|
+| Outside | A mound of soil you can climb, with a way in. Pebbles and plants make room for it. |
+| Inside | Tunnels about 4 cm wide, so the camera fits behind you, a food store, a nursery with larvae, and the queen’s chamber |
+| Three layouts | One shaft with rooms off it, a tree of tunnels, and a ring. The world’s seed picks one and turns it, so every phone has the same. |
+| Speed | Once the way out is around a corner, the island, the sea and the plants aren’t drawn |
+| Leaving | Near the exit the game says how many players are close outside, as in Path of Titans |
+| Models | Thronemound has a queen without wings and a larva |
+
+**If crawling in gives trouble on the phone,** the same rooms go behind a door as in Path of Titans: press to enter, and near the end of the tunnel it asks whether to leave or stay. Nothing of the inside would have to be built again.
 
 ## What we can reuse
 
@@ -30,28 +46,28 @@ Each has a pick, so “go with your picks” is a complete answer.
 | Bite and sting | Grip first, then sting, with venom that runs out | Thronemound |
 | Scent trails | Food, home and alarm trails that run out | Thronemound |
 | Quests | A fixed line of starter quests, then random ones for ever, saved | Anthill Airways |
+| Queen and brood | A queen without wings and a larva | Thronemound |
 | Spiders | Models of a wolf spider and a jumping spider | Anthill Airways |
 
 Those repos are only read from. Nothing in them changes.
 
 ## Frame rate first
 
-At 30 FPS a frame may take 33 ms. This is the v3.0.31 recording (Flyer, three helpers, 2x sharpness):
+At 30 FPS a frame may take 33 ms. These are the two v3.0.31 recordings (Flyer, three helpers, 2x sharpness):
 
-| Where | A frame took | FPS |
+| Where | Blur and depth on | Blur and depth off |
 |---|---|---|
-| Standing at the starting spot | about 74 ms | 13 |
-| Flying low | about 51 ms | 20 |
-| Flying high | about 39 ms | 26 |
-| Sitting still on a rock at the end | about 18 ms | 55 |
+| Standing at the starting spot | 76 ms | 70 ms |
+| Flying at 5 to 30 cm | 51 ms | 34 ms |
+| Flying at 30 cm to 2 m | 41 ms | 30 ms |
+| Flying higher | 38 ms | 32 ms |
 
-**Motion blur is the main suspect.** On the rock, the frames went from about 30 ms to 15 ms at the moment the blur finished fading out, with the same picture and the same three helpers. Across the five recordings the blur ended 13 times during play: 9 times the frames got quicker by 8 to 35 ms, twice they stayed the same, and twice they got slower. She had usually just landed too, so this is not proven yet. One minute of play with Motion blur off would settle it.
+**It is not the motion blur.** That was the guess in draft 1, and the second recording shows that it is wrong: the starting spot is as slow without it. The flights weren’t the same, so the other rows can’t be compared closely. Two things do show:
 
-The start spot is slow even without blur, and that is where the first quests will be. So before insects arrive:
+- **Close to the ground is slow.** Under 5 cm a frame took 58 ms, and above 30 cm about 31, though the triangles only drop by a fifth.
+- **The phone changes speed by itself.** In mid-air it went from 34 to 17 ms from one moment to the next, with nothing changed.
 
-1. Make motion blur cheaper.
-2. Find out what costs the most at the starting spot, and bring it down without lowering the textures or the depth maps.
-3. Give insects a fixed share of each frame. First guess: the 12 nearest think and walk fully, up to 40 are drawn, and the rest are only numbers. The stress test on the phone sets the real limits.
+So v3.0.32 has a test in DEV, “What’s slow?”, that leaves out one part of the picture at a time and times each on the phone. What it finds is made cheaper before insects arrive, without lowering textures or depth maps. Then insects get a fixed share of each frame. First guess: the 12 nearest think and walk fully, up to 40 are drawn, and the rest are only numbers. The stress test sets the real limits.
 
 ## The shared rules
 
@@ -79,22 +95,23 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 
 | Update | What you get | Built by |
 |---|---|---|
-| **v3.0.32 Foundation** | The world remembers: you come back where you left, and what you moved is still there. Cheaper motion blur. The shared rules underneath. | One agent |
-| **v3.0.33 Survive** | Health, food and water. Eat nectar, seeds and sap, drink fresh water, rest. What happens when she runs out. | Agent 2 |
-| **v3.0.34 Shelter and quests** | A small shelter near the start with a food drop-off, the first four quests, XP and levels | Agents 4 and 2 |
-| **v3.0.35 Living insects** | Aphids, earthworms, flies and a few world ants living near the start. Small insects can be carried. | Agents 3 and 1 |
-| **v3.0.36 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
+| **v3.0.32 Foundation** | The world remembers: you come back where you left, and what you moved is still there. “What’s slow?” in DEV. The shared rules underneath. | One agent |
+| **v3.0.33 Anthill** | A real nest near the start with a queen and brood. Crawl in and out. You begin there and come back there. | Agents 4 and 3 |
+| **v3.0.34 Hatchling** | You hatch small and grow through five stages. Health, food and water. Dying and waking up at home. XP and levels. | Agent 2 |
+| **v3.0.35 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
+| **v3.0.36 Living insects** | Aphids, earthworms, flies, and world ants going in and out of the nest. Flyers fly with you. Small insects can be carried. | Agents 3 and 1 |
+| **v3.0.37 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
 
-Survival, quests and insects are built at the same time, once v3.0.32 is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
+Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 
 ## Who builds what
 
 | Agent | Owns | Needs first |
 |---|---|---|
 | 1. Physical interactions | Carrying. New: pieces of food, dead insects, small living insects, putting things in the drop-off | Foundation |
-| 2. Survival, growth, stats | The life record, eating, drinking, rest, XP and levels, later stages and points | Foundation |
-| 3. Living ecosystem | Insects in the world: where they live, what they do, what they notice | Foundation, and room in the frame |
-| 4. Quests, resources, story | Food and water places, the shelter, quests, later Washed Ashore | Foundation |
+| 2. Survival, growth, stats | The life record, stages, eating, drinking, rest, XP and levels, later points | Anthill |
+| 3. Living ecosystem | Insects and AI ants: where they live, what they do, what they notice, flying | Anthill, and room in the frame |
+| 4. Quests, resources, story | The anthill, food and water places, quests, later Washed Ashore | Foundation |
 | 5. Integration | Everything shared: the host, messages, saving, screen, settings, tests | All of them |
 
 Each agent works in its own folder. Only agent 5 changes shared files, joins the pieces and tests them. Each system is its own commit on `claude-work`.
@@ -105,16 +122,16 @@ Each agent works in its own folder. Only agent 5 changes shared files, joins the
 |---|---|
 | 1. Spawn as a fire ant | Done |
 | 2. Explore the island | Done |
-| 3. Find and collect food | v3.0.33 |
-| 4. Carry and release objects | Done. Food joins in v3.0.33. |
-| 5. Eat, drink, manage survival | v3.0.33 |
-| 6. Complete a basic quest | v3.0.34 |
+| 3. Find and collect food | v3.0.34 |
+| 4. Carry and release objects | Done. Food joins in v3.0.34. |
+| 5. Eat, drink, manage survival | v3.0.34 |
+| 6. Complete a basic quest | v3.0.35 |
 | 7. Earn experience and progress | v3.0.34 |
-| 8. Meet AI insects | v3.0.35 |
+| 8. Meet AI insects | v3.0.36 |
 | 9. Save and continue later | v3.0.32 for the world, then each system as it arrives |
 | 10. Works the same in multiplayer | Tested with every update |
 
-**The first four quests:** drink fresh water, eat something, carry three pieces of food to the shelter, and climb to the top of a landmark. All of it should be within about 3 meters of the start, which is 30 seconds at March. If there is no fresh water that close, dew drops on leaves fill in, as they do for real ants. The sea doesn’t count.
+**The first four quests:** drink fresh water, eat something, carry three pieces of food home, and climb to the top of a landmark. All of it should be within about 3 meters of the nest, which is 30 seconds at March. If there is no fresh water that close, dew drops on leaves fill in, as they do for real ants. The sea doesn’t count.
 
 ## How each update is tested
 
@@ -127,11 +144,11 @@ Each agent works in its own folder. Only agent 5 changes shared files, joins the
 
 | Order | What | Note |
 |---|---|---|
-| Next | Five growth stages you can see, and points to spend on stats | Levels 1 to 150. Private worlds may set a higher limit. |
+| Next | Points to spend on stats | Levels 1 to 150. Private worlds may set a higher limit. |
 | Then | A small Godot test in a repo of its own | After the vacation, on the PC. It reads the same data files. |
 | Milestone 5 | Combat, hiding and senses, the first spider | The spiders and Thronemound’s bite and sting are ready to bring over. |
 | Milestone 6 | Allies: trust, taming, orders, switching ants, rescue | Uses the same life record |
-| Milestone 7 | Colonies: nest, storage, brood, helpers | The ground can be dug already. Only worms do it today. |
+| Milestone 7 | Colonies: an adult Flyer starts her own nest, storage, brood, helpers, digging | The ground can be dug already. Only worms do it today. |
 | Milestone 8 | Washed Ashore | Optional, never required to grow or play online |
 | Milestone 9 | Online for everyone | Needs `dominion-relay` on Cloudflare |
 
@@ -147,7 +164,7 @@ The design document is the oldest and the General Plan the newest. The newest wi
 | Weapons | Clubs, thrown rocks, crafting | Natural attacks only | Natural attacks only |
 | What she can carry | 10 inventory slots | One thing in her jaws | One thing in her jaws |
 | Fighting or living world first? | Not said | Game Plan 2: fighting. General Plan: living world. | Living world |
-| When she dies | Lose 10% of growth, wake at a random place | Game Plan 2: never drops a stage. General Plan: switch to an ally, or start over if none is left. | See the first decision near the top |
+| When she dies | Lose 10% of growth, wake at a random place | Game Plan 2: never drops a stage. General Plan: switch to an ally, or start over if none is left. | Wake at home, lose 10% of the XP toward the next level |
 
 ## First numbers
 
@@ -164,44 +181,39 @@ Guesses to tune with sliders in DEV, not decisions.
 
 ## Appendix: the shared rules in TypeScript
 
-A sketch. The real files come with v3.0.32.
+In short. The real files are `src/game/life/` and `src/game/data/`.
 
 ```ts
-/** A thing, an insect, an ally, a place or a player. The same on every phone. */
-type Name = string;
-
-/** One record for a player, a wild insect and an ally. */
+/** One record for a player, a wild insect and an ally (life.ts). */
 interface Life {
-  readonly name: Name;
-  readonly species: SpeciesId;
-  owner: PlayerId | null;
-  colony: Name | null;
-  growth: number;              // 0 hatchling .. 1 adult
+  readonly name: string;       // the same on every phone
+  readonly species: AntKindId;
+  owner: string | null;        // whose she is; null is wild
+  home: string | null;         // the nest she comes back to
+  growth: number;              // 0 just hatched .. 1 adult
   level: number;
   xp: number;                  // toward the next level
-  points: Partial<Record<StatId, number>>;
+  readonly points: Partial<Record<StatId, number>>;
   health: number;              // these four: 0 .. 1 of the most she can have
   stamina: number;
   food: number;
   water: number;
 }
 
-/** What a phone may ask. The host checks reach, amounts and whose it is. */
+/** What a phone may ask. The host checks it (happenings.ts). */
 type Ask =
-  | { ask: 'eat' | 'drink'; from: Name }
-  | { ask: 'deliver'; thing: Name; to: Name }
-  | { ask: 'take'; quest: QuestId }
-  | { ask: 'spend'; stat: StatId };
+  | { ask: 'eat' | 'drink'; from: string }
+  | { ask: 'deliver'; thing: string; to: string }
+  | { ask: 'take'; quest: string }
+  | { ask: 'spend'; on: StatId };
 
-/** What the host says came of it. Quests, XP and the screen listen to these. */
+/** What the host says came of it. Quests, XP and the screen listen. */
 type Happened =
-  | { what: 'ate' | 'drank'; who: Name; from: Name; amount: number }
-  | { what: 'delivered'; who: Name; thing: Name; to: Name }
-  | { what: 'reached'; who: Name; place: Name }
-  | { what: 'finished'; who: Name; quest: QuestId; xp: number }
-  | { what: 'levelled'; who: Name; level: number }
-  | { what: 'died'; who: Name };
-
-/** The most she can have or do: from her species, stage, level and points. */
-declare function statsOf(species: Species, life: Life, world: WorldSettings): Stats;
+  | { what: 'hatched' | 'died' | 'woke'; who: string; at: string }
+  | { what: 'ate' | 'drank'; who: string; from: string; amount: number }
+  | { what: 'delivered'; who: string; thing: string; to: string }
+  | { what: 'reached'; who: string; place: string }
+  | { what: 'finished'; who: string; quest: string; xp: number }
+  | { what: 'grew'; who: string; stage: string }
+  | { what: 'levelled'; who: string; level: number };
 ```
