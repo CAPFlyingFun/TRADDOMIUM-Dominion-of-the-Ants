@@ -7,8 +7,7 @@
  * the host → place the camera → stream and light the island → draw everyone.
  */
 import * as THREE from 'three';
-import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
-import { tierFor } from '../../engine/assets/textureQuality';
+import { objectRadius } from '../../engine/assets/detailQuality';
 import { familyReach, OBJECT_FAMILIES } from '../../engine/world/objects/families';
 import { local, world as worldPoint } from '../../engine/world/coords';
 import { PLANT_FAMILIES, plantSourcesOf } from '../../engine/world/objects/plants';
@@ -35,9 +34,10 @@ import { Recorder } from '../dev/Recorder';
 import { bearingOf, type Moment } from '../dev/recording';
 import { StressBench } from '../dev/StressBench';
 import type { StressRunOptions } from '../dev/StressRun';
+import { FPS_LIMITS, LEVELS, presetOf, SHADOWS, type MyGraphics } from '../graphics';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
-import { seaTier, TEXTURE_CHOICES } from '../ground/materials';
+import { TEXTURE_CHOICES } from '../ground/materials';
 import { Pictures } from '../ground/Pictures';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { MineBox } from '../mine';
@@ -45,7 +45,7 @@ import type { Identity, RemoteAnt, WorldLink } from '../net/link';
 import { INSECT_DETAIL, type SettingId } from '../settings';
 import { copy, set, v3 } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
-import { Island, type Quality } from '../world/Island';
+import { Island } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
 import { SpeedBlur } from './SpeedBlur';
 import { FrameCount } from './frameCount';
@@ -59,7 +59,6 @@ export interface WorldOptions {
   readonly ui: HTMLElement;
   readonly identity: Identity;
   readonly link: WorldLink;
-  readonly quality: Quality;
   readonly version: string;
   readonly onLeave: () => void;
   readonly onProgress: (fraction: number, words: string) => void;
@@ -118,7 +117,7 @@ export class World {
   private readonly recorder: Recorder;
   private readonly took = { update: 0, draw: 0 };
   /** Plant families drawn past the near picture's end. */
-  private readonly farPlants: ReadonlySet<string>;
+  private farPlants: ReadonlySet<string> = new Set();
 
   static async open(options: WorldOptions): Promise<World> {
     options.onProgress(0, 'Finding your colony');
@@ -130,7 +129,7 @@ export class World {
     try {
       const look = new GroundLook();
       const island = await Island.load(options.link.spawn, {
-        quality: options.quality, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look, sea: seaTier(mine.now.textures, tierFor(options.quality)),
+        graphics: mine.now, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look,
       });
       options.onProgress(0.97, 'Waking your ant');
       await (options.link.status.state === 'solo' ? prepareAnt(options.identity.kind) : prepareOthers());
@@ -149,7 +148,8 @@ export class World {
       void pictures.use(s.textures, s.depth);
       this.sharpen();
       this.passes.setFov(s.fov);
-      island.dressSea(seaTier(s.textures, tierFor(options.quality)));
+      island.setGraphics(s);
+      this.setGraphics(s);
     });
     const { link, identity } = options;
     this.passes = new TwoPass(options.gl);
@@ -157,13 +157,11 @@ export class World {
     this.sharpen();
     this.blur = new SpeedBlur(options.gl);
     this.scene.fog = island.fog;
-    const radius = objectRadius(detailFor(options.quality));
-    // A crown or a boulder sticks out a few metres past where it stands.
-    this.farPlants = new Set(OBJECT_FAMILIES.filter((f) => familyReach(f, radius) > SPLIT - 800));
     this.scene.add(island.group);
     this.detail = new GroundDetail({
-      baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), quality: options.quality, look, pictures: pictures.uniforms, sun: island.sun,
+      baseHeight: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), look, pictures: pictures.uniforms, sun: island.sun,
     });
+    this.setGraphics(mine.now);
     this.scene.add(this.detail.group);
     const spot = { wx: 0, wz: 0 } as Parameters<GroundDetail['heightAt']>[0] & { wx: number; wz: number };
     island.objects.layOn((wx, wz) => {
@@ -206,6 +204,20 @@ export class World {
       copy(this.body.forward, truth.forward);
       this.body.mode = truth.mode;
     });
+  }
+
+  /** What of the settings is not the island's own to see to. */
+  private setGraphics({ view, foliage, shadows }: MyGraphics): void {
+    // A crown or a boulder sticks out a few metres past where it stands.
+    this.farPlants = new Set(OBJECT_FAMILIES.filter((f) => familyReach(f, objectRadius(view)) > SPLIT - 800));
+    this.detail.setFoliage(foliage);
+    this.detail.setShadow(SHADOWS[shadows].near);
+  }
+
+  /** The most frames a second she wants, or `null` for as many as there are. */
+  get fpsLimit(): number | null {
+    const { maxFps } = this.mine.now;
+    return maxFps === 'none' ? null : Number(maxFps);
   }
 
   update(rawDt: number): void {
@@ -289,7 +301,7 @@ export class World {
     const { settings } = options.link;
     const textures = TEXTURE_CHOICES.find((c) => c.id === this.pictures.now)?.label ?? '';
     return {
-      rung: detailFor(options.quality), loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL),
+      rung: this.mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL),
       dotsAt: (length, distance) => (this.passes.near.projectionMatrix.elements[5] * options.gl.domElement.height * length) / (2 * distance),
       triangles: () => this.passes.triangles.now,
       ground: {
@@ -305,7 +317,7 @@ export class World {
         version: options.version, when: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
         place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
         ant: `${ANT_KINDS[body.kind].name}, ${this.camera.firstPerson ? 'seen through her own eyes' : 'seen from behind'}`,
-        graphics: options.quality[0].toUpperCase() + options.quality.slice(1), textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`,
+        graphics: this.graphicsWords, textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`,
         screen: `${window.innerWidth} × ${window.innerHeight}`, sharpness: this.sharpness,
       },
     };
@@ -386,12 +398,12 @@ export class World {
 
   /** How everything that doesn't change from second to second was set, for the recorder. */
   private setup(): Readonly<Record<string, unknown>> {
-    const { options: { gl, quality, link }, mine, pictures, body } = this, { sharpness, holdFps, fov, blur } = mine.now;
+    const { options: { gl, link }, mine, pictures, body } = this, { sharpness, holdFps, leastSharp, maxFps, fov, blur, shadows, foliage, view, water } = mine.now;
     const context = gl.getContext(), told = context.getExtension('WEBGL_debug_renderer_info');
     return {
-      ant: ANT_KINDS[body.kind].name, bodyLength: bodyLength(body.kind, link.settings.now), graphics: quality,
+      ant: ANT_KINDS[body.kind].name, bodyLength: bodyLength(body.kind, link.settings.now), graphics: { preset: presetOf(mine.now), shadows, foliage, viewDistance: view, water, maxFps },
       textures: { choice: mine.now.textures, pixels: pictures.sideOf('soil'), megabytes: Math.round(pictures.bytes / 1_048_576), depthMaps: pictures.deep },
-      sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS` : sharpness, fov, motionBlur: blur, room: link.status.state !== 'solo',
+      sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS, no lower than ${leastSharp}x` : sharpness, fov, motionBlur: blur, room: link.status.state !== 'solo',
       screen: { width: window.innerWidth, height: window.innerHeight, dotsToAPoint: window.devicePixelRatio }, chip: told === null ? '' : String(context.getParameter(told.UNMASKED_RENDERER_WEBGL)), browser: navigator.userAgent,
     };
   }
@@ -426,14 +438,26 @@ export class World {
 
   /** Auto: a little softer or sharper, to hold the frames she asked for. A stress test measures the insects, so there it stays as it is. */
   private keepUp(rawDt: number): void {
-    const { sharpness, holdFps } = this.mine.now;
+    const { sharpness, leastSharp } = this.mine.now;
     if (sharpness !== 'auto' || this.stress?.on === true) return;
-    this.hold.add(rawDt, holdFps, mostDots(window.devicePixelRatio));
+    this.hold.add(rawDt, this.holding, mostDots(window.devicePixelRatio), leastSharp);
     this.sharpen();
   }
 
   private get sharpness(): string {
-    return sharpnessWords(this.mine.now.sharpness, this.options.gl.getPixelRatio(), this.mine.now.holdFps);
+    return sharpnessWords(this.mine.now.sharpness, this.options.gl.getPixelRatio(), this.holding);
+  }
+
+  /** The frames Auto holds: what she asked for, but no more than she lets there be. */
+  private get holding(): number {
+    return Math.min(this.mine.now.holdFps, this.fpsLimit ?? Infinity);
+  }
+
+  /** For the stress test's report. */
+  private get graphicsWords(): string {
+    const { now } = this.mine, preset = presetOf(now), label = (id: string): string => LEVELS.find((l) => l.id === id)?.label ?? 'Off';
+    const parts = preset !== 'custom' ? label(preset) : `Custom (shadows ${label(now.shadows)}, foliage ${label(now.foliage)}, view distance ${label(now.view)}, water ${label(now.water)})`;
+    return now.maxFps === 'none' ? parts : `${parts}, at most ${FPS_LIMITS.find((l) => l.id === now.maxFps)?.label} FPS`;
   }
 
   /** Every frame, because the sea and the sky make parts of themselves as they need them. It is a few dozen objects. */

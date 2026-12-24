@@ -348,7 +348,7 @@ describe('how much of a picture is drawn, by distance from her', () => {
   it('and they have depth to three of her lengths, lying down softly after that', () => {
     expect(DEPTH_LENGTHS.whole).toBe(3);
     expect(DEPTH_LENGTHS.none).toBeGreaterThan(DEPTH_LENGTHS.whole);
-    const paint = new GroundPaint(new GroundShape(() => ({}) as Habitat), 'medium');
+    const paint = new GroundPaint(new GroundShape(() => ({}) as Habitat));
     paint.length = 0.45;
     const to = paint.uniforms.uDepthTo.value as { x: number; y: number };
     expect(to.x).toBeCloseTo(1.35);

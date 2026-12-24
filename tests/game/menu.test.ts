@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PRESETS } from '../../src/game/graphics';
+import { MineBox } from '../../src/game/mine';
 import { Menu } from '../../src/game/ui/Menu';
 
 const open = (): { menu: Menu; name: HTMLInputElement; done: HTMLButtonElement } => {
@@ -33,5 +35,31 @@ describe('typing a name on a phone', () => {
     name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(document.activeElement).not.toBe(name);
     expect(name.enterKeyHint ?? name.getAttribute('enterkeyhint')).toBe('done');
+  });
+});
+
+describe('the graphics on the start screen', () => {
+  afterEach(() => { localStorage.clear(); document.body.replaceChildren(); });
+  const choose = (value?: string): void => {
+    const menu = new Menu({ version: 'v0 · test', online: false, onChoose: () => undefined });
+    const select = menu.element.querySelector('.menu-quality') as HTMLSelectElement;
+    if (value !== undefined) select.value = value;
+    (menu.element.querySelector('.menu-solo') as HTMLElement).click();
+  };
+  const offered = (): [string, string[]] => {
+    const select = new Menu({ version: 'v0', online: false, onChoose: () => undefined }).element.querySelector('.menu-quality') as HTMLSelectElement;
+    return [select.value, [...select.options].map((o) => o.textContent ?? '')];
+  };
+
+  it('are the presets of the settings, and leave alone what she set for herself unless she picks another', () => {
+    expect(offered()).toEqual(['medium', ['Low', 'Medium', 'High']]);
+    choose('high');
+    expect(new MineBox().now).toMatchObject(PRESETS.high);
+    new MineBox().change({ textures: 'low', sharpness: '2x' });
+    expect(offered()).toEqual(['custom', ['Low', 'Medium', 'High', 'Custom']]);
+    choose();
+    expect(new MineBox().now).toMatchObject({ ...PRESETS.high, textures: 'low' });
+    choose('low');
+    expect(new MineBox().now).toMatchObject({ ...PRESETS.low, sharpness: '2x' });
   });
 });

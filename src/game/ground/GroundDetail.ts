@@ -10,13 +10,14 @@ import * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
 import type { AntBody } from '../ants/body';
 import { toLocal } from '../../engine/world/origin';
-import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
 import type { Habitat } from '../../engine/world/habitat';
 import { WORLD_SEED } from '../../engine/world/objects/seed';
+import { LOOSE_SHARE, type Level } from '../graphics';
 import { GroundMesh, MESH_SIZES } from './GroundMesh';
 import type { GroundLook } from './look';
 import type { PictureUniforms } from './Pictures';
-import { NEAR_SHADOW, NearShadow } from './NearShadow';
+import { NearShadow } from './NearShadow';
+import type { NearShadowSize } from './nearShadowSizes';
 import { GroundPaint } from './paint';
 import { GroundShape, HABITAT_STEP } from './shape';
 import { CombinedSurface, type Solid, type SolidSource, type SurfaceKind } from './surface';
@@ -35,7 +36,6 @@ export interface GroundDetailOptions {
   /** The survey's own height. */
   readonly baseHeight: (at: WorldPoint) => number;
   readonly habitatAt: (at: WorldPoint) => Habitat;
-  readonly quality: 'low' | 'medium' | 'high';
   /** The big sheet's paint: tell it where to step aside. */
   readonly look: GroundLook;
   /** The island's pictures (`Pictures.ts`). Left out, everything is painted without. */
@@ -57,7 +57,9 @@ export class GroundDetail implements SolidSource {
   private readonly shape: GroundShape;
   private readonly paint: GroundPaint;
   private readonly props: PropDress;
-  private readonly mesh: GroundMesh;
+  private foliage: Level = 'high';
+  private readonly meshOf: (foliage: Level) => GroundMesh;
+  private mesh: GroundMesh;
   private readonly store: ThingStore;
   private readonly things: ThingsView;
   private readonly plants: PlantSolids;
@@ -66,7 +68,8 @@ export class GroundDetail implements SolidSource {
   readonly see: SeeThrough;
   private thinned = false;
   private readonly was = { wx: 0, wz: 0, known: false };
-  private readonly shadow: NearShadow | null;
+  private shadow: NearShadow | null = null;
+  private shadowSize: NearShadowSize | null = null;
   private sun: THREE.DirectionalLight | null;
   private readonly toSun = new THREE.Vector3(0, 1, 0);
   private readonly here = new THREE.Vector3();
@@ -80,23 +83,39 @@ export class GroundDetail implements SolidSource {
   constructor(private readonly options: GroundDetailOptions) {
     this.group.name = 'ground-detail';
     this.shape = new GroundShape(options.habitatAt);
-    this.paint = new GroundPaint(this.shape, options.quality, options.pictures);
+    this.paint = new GroundPaint(this.shape, options.pictures);
     this.see = new SeeThrough(new CombinedSurface(NO_GROUND, this), () => this.solids.built);
     this.props = new PropDress(this.paint, this.see.uniforms);
     options.look.paint = this.paint;
     const heightAt = (wx: number, wz: number): number => options.baseHeight({ wx, wz } as WorldPoint) + this.shape.rise(wx, wz);
-    this.mesh = new GroundMesh(MESH_SIZES[options.quality], this.paint, heightAt, options.baseHeight);
-    const detail = detailFor(options.quality);
+    this.meshOf = (foliage) => new GroundMesh(MESH_SIZES[foliage], this.paint, heightAt, options.baseHeight);
+    this.mesh = this.meshOf(this.foliage);
     this.plants = new PlantSolids({
-      seed: WORLD_SEED, habitatAt: options.habitatAt, baseHeight: options.baseHeight, groundAt: heightAt, shapes: plantShapes(), detail, radius: objectRadius(detail),
+      seed: WORLD_SEED, habitatAt: options.habitatAt, baseHeight: options.baseHeight, groundAt: heightAt, shapes: plantShapes(),
     });
     this.store = new ThingStore(new ThingMaker(this.shape, heightAt, (wx, wz) => this.plants.under(wx, wz)));
     this.solids = new SolidIndex(this.store, this.plants);
-    this.things = new ThingsView(this.store, this.paint, options.quality, this.see.uniforms);
+    this.things = new ThingsView(this.store, this.paint, this.see.uniforms);
     this.group.add(this.mesh.group, this.things.group);
     this.sun = options.sun ?? null;
-    const near = NEAR_SHADOW[options.quality];
-    this.shadow = near === null ? null : new NearShadow(near);
+  }
+
+  /** How much of it there is: how fine the ground's bumps are, and how far off the loose grains are seen. What can be climbed stays as it is. */
+  setFoliage(foliage: Level): void {
+    this.things.setAmount(LOOSE_SHARE[foliage]);
+    if (foliage === this.foliage) return;
+    this.foliage = foliage;
+    this.mesh.dispose();
+    this.mesh = this.meshOf(foliage);
+    this.group.add(this.mesh.group);
+  }
+
+  /** The shadow map round her, or none. */
+  setShadow(size: NearShadowSize | null): void {
+    if (size === this.shadowSize) return;
+    this.shadowSize = size;
+    this.shadow?.dispose();
+    this.shadow = size === null ? null : new NearShadow(size);
     if (this.shadow !== null) this.group.add(this.shadow.light, this.shadow.light.target);
   }
 

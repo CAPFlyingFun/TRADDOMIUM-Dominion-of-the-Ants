@@ -7,7 +7,8 @@
  * `dials` are the numbers with a slider; the rest are choices.
  */
 import { isPaceId, PACES, type PaceId } from './ants/paces';
-import { isTextureChoice, type TextureChoice } from './ground/materials';
+import { isFpsLimit, isLevel, isShadowChoice, PRESETS, type FpsLimit, type MyGraphics } from './graphics';
+import { isTextureChoice } from './ground/materials';
 import { isSharpness, type Sharpness } from './scene/sharpness';
 
 /** A number that can be moved: everything a slider needs to know about it. */
@@ -28,22 +29,21 @@ export interface MyDials {
   readonly blurStrength: number;
   /** How much she sees at once, degrees from the top of the picture to the bottom. */
   readonly fov: number;
-  /** Frames a second that Auto sharpness holds. */
+  /** Frames a second that Auto sharpness holds, and how soft it may get for them, dots a point. */
   readonly holdFps: number;
+  readonly leastSharp: number;
 }
 
-export interface MySettings extends MyDials {
+export interface MySettings extends MyDials, MyGraphics {
   /** The pace the stick builds up to and no further. It changes when she picks another, and never otherwise. */
   readonly pace: PaceId;
   readonly blur: boolean;
   /** May the stick, and the L key, lock her going? */
   readonly lock: boolean;
-  /** Which size of picture the island is dressed in, or none (`ground/materials.ts`). */
-  readonly textures: TextureChoice;
-  /** Do the pictures have their shapes with them: real depth close to, and light that falls on their bumps? */
-  readonly depth: boolean;
   /** How many dots are drawn (`scene/sharpness.ts`). */
   readonly sharpness: Sharpness;
+  /** The most frames a second there may be (`app/frameLimit.ts`). */
+  readonly maxFps: FpsLimit;
 }
 
 export type DialId = keyof MyDials;
@@ -64,11 +64,12 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('blurStrength', 'Blur strength', '%', 100, 10, 100, 5),
   dial('fov', 'Field of view', '°', 60, 40, 90, 1),
   dial('holdFps', 'Frame rate to hold', 'FPS', PHONE ? 30 : 60, 20, 60, 5),
+  dial('leastSharp', 'Never softer than', 'x', 1, 1, 2.5, 0.25),
 ]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
-  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, textures: 'medium',
-  depth: true, sharpness: 'auto',
+  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true,
+  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none',
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -83,6 +84,9 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (isTextureChoice(from.textures)) out.textures = from.textures;
   if (isSharpness(from.sharpness)) out.sharpness = from.sharpness;
   if (typeof from.depth === 'boolean') out.depth = from.depth;
+  if (isShadowChoice(from.shadows)) out.shadows = from.shadows;
+  for (const id of ['foliage', 'view', 'water'] as const) if (isLevel(from[id])) out[id] = from[id];
+  if (isFpsLimit(from.maxFps)) out.maxFps = from.maxFps;
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   return Object.freeze(out as unknown as MySettings);
@@ -93,11 +97,29 @@ const KEY = 'dominion.mine';
 function load(): MySettings {
   try {
     const kept = localStorage.getItem(KEY);
-    return kept === null ? MY_DEFAULTS : readMine(JSON.parse(kept));
+    return moved(kept === null ? MY_DEFAULTS : readMine(JSON.parse(kept)));
   } catch {
     // Storage can be off, full or holding rubbish.
     return MY_DEFAULTS;
   }
+}
+
+/** Only what she changed: a default that is improved later still reaches everyone who left it alone. */
+function keep(now: MySettings): void {
+  const changed = Object.entries(now).filter(([id, v]) => v !== MY_DEFAULTS[id as keyof MySettings]);
+  localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(changed)));
+}
+
+/** Up to v3.0.27 all of this but the textures was one choice on the start screen, kept with her name. It is what these four settings start from, once. */
+function moved(now: MySettings): MySettings {
+  const START = 'dominion.menu', menu = JSON.parse(localStorage.getItem(START) ?? '{}') as Record<string, unknown> | null;
+  const { quality, ...rest } = menu ?? {};
+  if (!isLevel(quality)) return now;
+  const { shadows, foliage, view, water } = PRESETS[quality];
+  const next = readMine({ shadows, foliage, view, water }, now);
+  keep(next);
+  localStorage.setItem(START, JSON.stringify(rest));
+  return next;
 }
 
 /** Her settings, shared by the thumbs, the panel and the picture, and written down whenever one changes. */
@@ -112,9 +134,7 @@ export class MineBox {
   change(next: Partial<MySettings>): void {
     this.value = readMine(next, this.value);
     try {
-      // Only what she changed: a default that is improved later still reaches everyone who left it alone.
-      const changed = Object.entries(this.value).filter(([id, v]) => v !== MY_DEFAULTS[id as keyof MySettings]);
-      localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(changed)));
+      keep(this.value);
     } catch {
       // It works until the game is closed.
     }

@@ -8,6 +8,7 @@ import { World } from '../scene/World';
 import { keepWorldSettings, loadWorldSettings } from './savedWorld';
 import { Loading } from '../ui/Loading';
 import { Menu, type Choice } from '../ui/Menu';
+import { FrameLimit } from './frameLimit';
 
 const PLAYER_KEY = 'dominion.player';
 
@@ -31,6 +32,7 @@ export class Game {
   private world: World | null = null;
   private link: WorldLink | null = null;
   private last = 0;
+  private readonly limit = new FrameLimit();
   readonly version = `v${__APP_VERSION__} · ${__BUILD_COMMIT__}`;
 
   constructor(private readonly host: HTMLElement, private readonly ui: HTMLElement) {
@@ -91,7 +93,7 @@ export class Game {
         : openLocalWorld({ identity, settings: loadWorldSettings() });
       if (choice.mode === 'solo') this.link.settings.onChange(keepWorldSettings);
       this.world = await World.open({
-        gl: this.gl, host: this.host, ui: this.ui, identity, link: this.link, quality: choice.quality, version: this.version,
+        gl: this.gl, host: this.host, ui: this.ui, identity, link: this.link, version: this.version,
         onLeave: () => this.leave(), onProgress: (f, w) => loading.show(f, w),
       });
       this.fit();
@@ -124,6 +126,7 @@ export class Game {
 
   private readonly frame = (now: number): void => {
     requestAnimationFrame(this.frame);
+    if (!this.limit.take(now, this.world?.fpsLimit ?? null)) return;
     const dt = Math.max(0, (now - this.last) / 1000);
     this.last = now;
     if (!this.held) this.step(dt);

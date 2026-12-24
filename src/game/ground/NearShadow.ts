@@ -8,26 +8,11 @@
  *
  * It is a second sun that gives no light. three makes the map for it, and the
  * ground's own materials use that map to shade the real sun (`NEAR_SUN` below).
- * It only works while the real sun casts, so the low quality, which has no
- * shadow maps, has none here either.
+ * It only works while the real sun casts.
  */
 import * as THREE from 'three';
 import { throwShade } from '../../engine/view/InSight';
-
-export interface NearShadowSize {
-  /** Dots a side. */
-  readonly map: number;
-  /** Half the patch, cm. */
-  readonly reach: number;
-  /** Drawn afresh every this many frames. */
-  readonly every: number;
-}
-
-export const NEAR_SHADOW: Readonly<Record<'low' | 'medium' | 'high', NearShadowSize | null>> = Object.freeze({
-  low: null,
-  medium: { map: 1024, reach: 6.5, every: 2 },
-  high: { map: 1536, reach: 8, every: 1 },
-});
+import type { NearShadowSize } from './nearShadowSizes';
 
 const right = new THREE.Vector3(), up = new THREE.Vector3(), back = new THREE.Vector3(), eye = new THREE.Vector3();
 const basis = new THREE.Matrix4();
@@ -79,6 +64,8 @@ export class NearShadow {
   }
 
   dispose(): void {
+    this.light.target.removeFromParent();
+    this.light.removeFromParent();
     this.light.dispose();
   }
 }

@@ -14,9 +14,9 @@
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { HD_STEP } from '../../engine/world/dem';
 import type { Habitat } from '../../engine/world/habitat';
-import { objectBudgetFor } from '../../engine/world/objects/budget';
 import { CELL_SPAN, cellCentre, cellKey, type ObjectCellId } from '../../engine/world/objects/cells';
-import { FAMILY_SPECS, familyReach, keepFraction, OBJECT_FAMILIES, type ObjectFamily } from '../../engine/world/objects/families';
+import { shareCloseBy } from '../../engine/world/objects/closeBy';
+import { OBJECT_FAMILIES, type ObjectFamily } from '../../engine/world/objects/families';
 import { GROWS_LIKE_GRASS, plantTransformOf, type PlantVector } from '../../engine/world/objects/plantTransform';
 import { populateCell, GRASS_BROAD, GRASS_SEED_HEAD, TREE_PALM, TREE_SCRUB, type FamilyBatch } from '../../engine/world/objects/populate';
 import { plateOf, SolidList } from './solidBox';
@@ -42,9 +42,6 @@ export interface PlantSolidsOptions {
   /** The ground with its bumps, for what lies on it. */
   readonly groundAt?: (wx: number, wz: number) => number;
   readonly shapes: PlantShapes;
-  /** The quality's name and how far objects reach at it: they decide which ones are drawn. */
-  readonly detail: string;
-  readonly radius: number;
 }
 
 /** Leaves and fronds are this thick, cm. */
@@ -70,7 +67,7 @@ const GROUPS: readonly (readonly ObjectFamily[])[] = [
 
 interface FamilyIndex {
   readonly batch: FamilyBatch;
-  /** Only what the renderer draws close by has a rank under this. */
+  /** Only what is drawn close by has a rank under this. */
   readonly limit: number;
   readonly starts: Uint16Array;
   readonly items: Uint16Array;
@@ -123,14 +120,8 @@ export class PlantSolids {
   private readonly plants = new Map<string, Plant>();
   private readonly majors = new Map<string, Float64Array>();
   private asking = 0;
-  private readonly draw: Readonly<Record<ObjectFamily, number>>;
-  private readonly caps: Readonly<Record<ObjectFamily, number>>;
 
-  constructor(private readonly options: PlantSolidsOptions) {
-    const budget = objectBudgetFor(options.detail);
-    this.draw = budget.draw;
-    this.caps = budget.caps;
-  }
+  constructor(private readonly options: PlantSolidsOptions) {}
 
   /** Everything to climb whose box touches this one. */
   gather(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
@@ -226,9 +217,9 @@ export class PlantSolids {
     for (const family of group) c.families[family] = this.sorted(c, family, population.batches[family]);
   }
 
-  /** One family of one square in bins, keeping only what the renderer draws close by. */
+  /** One family of one square in bins, keeping only what is drawn close by, on every phone the same (`closeBy.ts`). */
   private sorted(c: CellIndex, family: ObjectFamily, batch: FamilyBatch): FamilyIndex {
-    const limit = this.limitOf(family, batch.count);
+    const limit = shareCloseBy(family, batch.count);
     const starts = new Uint16Array(BINS * BINS + 1);
     const binOf = (i: number): number => {
       const x = Math.min(BINS - 1, Math.max(0, Math.floor((batch.wx[i] - c.id.cx * CELL_SPAN) / BIN)));
@@ -246,34 +237,6 @@ export class PlantSolids {
     const items = new Uint16Array(kept);
     for (let i = 0; i < batch.count; i += 1) if (batch.rank[i] < limit) items[fill[binOf(i)]++] = i;
     return { batch, limit, starts, items };
-  }
-
-  /**
-   * The rank under which the renderer draws a thing close by: its share for
-   * this quality, or less where the whole family is over its cap. The cap counts
-   * everything in sight, which is judged from how thick it stands here.
-   */
-  private limitOf(family: ObjectFamily, count: number): number {
-    const draw = this.draw[family], cap = this.caps[family];
-    const reach = familyReach(family, this.options.radius);
-    const perArea = count / (CELL_SPAN * CELL_SPAN);
-    const seen = (limit: number): number => {
-      let sum = 0;
-      const steps = 32;
-      for (let k = 0; k < steps; k += 1) {
-        const d = ((k + 0.5) / steps) * reach;
-        sum += 2 * Math.PI * d * (reach / steps) * Math.min(limit, keepFraction(family, d, reach) * draw);
-      }
-      return sum * perArea;
-    };
-    if (FAMILY_SPECS[family].major || seen(draw) <= cap) return draw;
-    let lo = 0, hi = draw;
-    for (let k = 0; k < 14; k += 1) {
-      const mid = (lo + hi) / 2;
-      if (seen(mid) > cap) hi = mid;
-      else lo = mid;
-    }
-    return lo;
   }
 
   /** The plants that might reach into a half-metre tile. */

@@ -9,15 +9,13 @@
 import * as THREE from 'three';
 import { assets } from '../../engine/assets/assets';
 import { fetchCoarseDem } from '../../engine/assets/demSource';
-import { detailFor, objectRadius } from '../../engine/assets/detailQuality';
+import { objectRadius } from '../../engine/assets/detailQuality';
 import { OpenMeteo } from '../../engine/assets/openMeteo';
-import { tierFor, type TextureTier } from '../../engine/assets/textureQuality';
 import { fetchVeg } from '../../engine/assets/vegSource';
 import { WorldObjects } from '../../engine/flora/WorldObjects';
 import { OceanView } from '../../engine/sea/OceanView';
 import { waterOver } from '../../engine/sea/front';
 import { SeaTextures } from '../../engine/sea/SeaTextures';
-import { shadowFor } from '../../engine/sky/shadows';
 import { skyLook } from '../../engine/sky/skyLook';
 import { SkyView } from '../../engine/sky/SkyView';
 import { TerrainStreamer } from '../../engine/terrain/TerrainStreamer';
@@ -37,16 +35,15 @@ import { LiveWeather } from '../../engine/world/weather/liveWeather';
 import { SkyModel } from '../../engine/world/weather/skyModel';
 import { heldHourMs, sunPosition } from '../../engine/world/weather/solar';
 import type { WeatherNow } from '../../engine/world/weather/weather';
-import { SEA_LEVELS, WET_SAND } from '../settings';
+import { seaLevels, SHADOWS, type Level, type MyGraphics } from '../graphics';
+import { seaTier } from '../ground/materials';
+import { WET_SAND } from '../settings';
 import { DrawnSky } from './drawnSky';
 import { makeSeaGround, type SeaGround } from './seaGround';
 
-export type Quality = 'low' | 'medium' | 'high';
-
 export interface IslandOptions {
-  readonly quality: Quality;
-  /** The size of the sea's pictures, where it isn't the quality's own. */
-  readonly sea?: TextureTier;
+  /** How much of it is drawn. It can be changed later (`setGraphics`). */
+  readonly graphics: MyGraphics;
   readonly maxAnisotropy: number;
   /** How the ground is painted up close (`ground/look.ts`). */
   readonly look?: TerrainLook;
@@ -79,7 +76,7 @@ export class Island {
   private readonly streamer: TerrainStreamer;
   private readonly seaTextures: SeaTextures;
   private readonly maxAnisotropy: number;
-  readonly ocean: OceanView;
+  private sea: { readonly level: Level; readonly view: OceanView };
   private readonly seaGround: SeaGround;
   private readonly sky: SkyView;
   private readonly drawnSky = new DrawnSky();
@@ -109,8 +106,7 @@ export class Island {
     const channels = islandChannels(coarse);
     this.habitat = new HabitatMap({ landcover: decodeVeg(vegBytes), coarse, isChannel: channels.isChannel });
 
-    const tier = tierFor(options.quality);
-    const detail = detailFor(options.quality);
+    const { graphics } = options;
     const base = import.meta.env.BASE_URL;
     this.maxAnisotropy = options.maxAnisotropy;
 
@@ -123,25 +119,40 @@ export class Island {
     this.terrain.setWetness({ shoreTop: WET_SAND.top, shoreFade: WET_SAND.fade, rain: 0 });
     this.streamer = new TerrainStreamer({ field: this.field });
     this.swell = new SeaSwell({ groundAt: (at) => this.field.heightAt(at) });
-    this.seaTextures = new SeaTextures({ tier: options.sea ?? tier, deviceAnisotropy: options.maxAnisotropy, base });
+    this.seaTextures = new SeaTextures({ tier: seaTier(graphics.textures, graphics.water), deviceAnisotropy: options.maxAnisotropy, base });
     this.seaGround = makeSeaGround(this.field, this.streamer);
-    this.ocean = new OceanView({ field: this.seaGround.field, swell: this.swell, textures: this.seaTextures, detail, levels: SEA_LEVELS });
+    this.sea = this.seaOf(graphics.water);
     this.objects = new WorldObjects({
-      field: this.field, habitatAt: (at) => this.habitat.at(at), seed: WORLD_SEED, detail, radius: objectRadius(detail),
+      field: this.field, habitatAt: (at) => this.habitat.at(at), seed: WORLD_SEED, detail: graphics.foliage, radius: objectRadius(graphics.view), most: 'high',
     });
-    this.sky = new SkyView({ tier, own: this.drawnSky });
+    // The drawn sky has no pictures, so no size of them either.
+    this.sky = new SkyView({ tier: 'medium', own: this.drawnSky });
     this.sky.bind({ sun: this.sun, hemisphere: this.skyLight, fog: this.fog, background: this.background });
-    const shadow = shadowFor(detail);
-    this.sky.setShadow(shadow.mapSize > 0 ? shadow : null);
+    this.sky.setShadow(SHADOWS[graphics.shadows].island);
     this.group.add(this.terrain.group, this.ocean.group, this.objects.group, this.sky.group);
 
     this.source = new LiveWeather({ provider: new OpenMeteo(), clock: () => Date.now(), cache: null, fallback: new SkyModel() });
     this.weather = this.source.now();
   }
 
-  /** The sea in another size of picture, while it is being looked at. */
-  dressSea(tier: TextureTier): void {
-    this.seaTextures.use(tier, this.maxAnisotropy);
+  get ocean(): OceanView {
+    return this.sea.view;
+  }
+
+  private seaOf(level: Level): { readonly level: Level; readonly view: OceanView } {
+    return { level, view: new OceanView({ field: this.seaGround.field, swell: this.swell, textures: this.seaTextures, detail: level, levels: seaLevels(level) }) };
+  }
+
+  /** More or less of the island, while it is being looked at. Only what is set differently is done anew. */
+  setGraphics({ textures, shadows, foliage, view, water }: MyGraphics): void {
+    this.seaTextures.use(seaTier(textures, water), this.maxAnisotropy);
+    this.objects.setAmount(foliage, objectRadius(view));
+    const { island } = SHADOWS[shadows];
+    if (island?.mapSize !== (this.sky.shadow.mapSize || undefined)) this.sky.setShadow(island);
+    if (water === this.sea.level) return;
+    this.sea.view.dispose();
+    this.sea = this.seaOf(water);
+    this.group.add(this.sea.view.group);
   }
 
   /** Ground height, cm above sea level. The survey's own surface, nothing added. */

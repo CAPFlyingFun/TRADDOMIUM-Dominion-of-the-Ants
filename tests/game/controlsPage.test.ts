@@ -8,7 +8,9 @@ import { Controls } from '../../src/game/controls/Controls';
 import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
 import { designText, parseDesign, READY } from '../../src/game/controls/design';
 import { LayoutBox } from '../../src/game/controls/layout';
-import { snapped, stepped, valueText } from '../../src/game/controls/Panel';
+import { snapped, stepped, valueText } from '../../src/game/controls/widgets';
+import { PRESETS } from '../../src/game/graphics';
+import { parseSettings, settingsText } from '../../src/game/settingsFile';
 import { MineBox, MY_DEFAULTS, MY_DIALS } from '../../src/game/mine';
 import type { LinkStatus } from '../../src/game/net/link';
 import { DEFAULT_SETTINGS, SETTING_SPECS, SettingsBox, type SettingId } from '../../src/game/settings';
@@ -690,7 +692,11 @@ describe('the information', () => {
 describe('the menu panel', () => {
   const tab = (page: string): HTMLElement => ui.querySelector(`[data-page="${page}"]`) as HTMLElement;
   const row = (label: string): HTMLElement =>
-    [...ui.querySelectorAll<HTMLElement>('.panel-row')].find((r) => r.querySelector('label')?.textContent === label) as HTMLElement;
+    [...ui.querySelectorAll<HTMLElement>('.set-row')].find((r) => r.querySelector('.set-name > :first-child')?.textContent === label) as HTMLElement;
+  const choices = (label: string): HTMLElement[] => [...row(label).querySelectorAll<HTMLElement>('[role="radio"]')];
+  const on = (label: string): (string | null)[] => choices(label).filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.textContent);
+  const pickOne = (label: string, words: string): void => choices(label).find((b) => b.textContent === words)?.click();
+  const words = (label: string): string | null | undefined => row(label).querySelector('small')?.textContent;
 
   it('stills the thumbs while open, resumes, and leaves', () => {
     const c = thumbs();
@@ -725,10 +731,10 @@ describe('the menu panel', () => {
   it('lists every setting, and only the ones in the game can be moved', () => {
     screen();
     const live = SETTING_SPECS.filter((s) => s.live);
-    expect(ui.querySelectorAll('.panel-live .panel-row')).toHaveLength(live.length);
-    expect(ui.querySelectorAll('.panel-mine .panel-row')).toHaveLength(MY_DIALS.length);
-    expect(ui.querySelectorAll('.panel-later .panel-line')).toHaveLength(SETTING_SPECS.length - live.length);
-    expect(ui.querySelectorAll('.panel-later input, .panel-later button')).toHaveLength(0);
+    expect(ui.querySelectorAll('.set-world .set-dial')).toHaveLength(live.length);
+    expect(ui.querySelectorAll('.set-page:not(.set-world) .set-dial')).toHaveLength(MY_DIALS.length);
+    expect(ui.querySelectorAll('.set-later > div')).toHaveLength(SETTING_SPECS.length - live.length);
+    expect(ui.querySelectorAll('.set-later :is(input, button)')).toHaveLength(0);
     expect(row('Worker top speed (Rush)').querySelector('output')?.textContent).toBe('16 cm/s');
     expect(row('Ant size').querySelector('output')?.textContent).toBe('1.0×');
   });
@@ -754,11 +760,11 @@ describe('the menu panel', () => {
     vi.advanceTimersByTime(200);
     expect(box.now.dayMinutes).toBe(185);
     // Reset is for the page that is open.
-    part('panel-reset').click();
+    part('set-reset').click();
     vi.advanceTimersByTime(200);
     expect(box.now.sprintSpeed).toBe(40);
     tab('world').click();
-    part('panel-reset').click();
+    part('set-reset').click();
     vi.advanceTimersByTime(200);
     expect(box.now).toEqual(DEFAULT_SETTINGS);
     expect(row('Worker top speed (Rush)').querySelector('output')?.textContent).toBe('16 cm/s');
@@ -771,10 +777,10 @@ describe('the menu panel', () => {
     expect(row('Worker top speed (Rush)').querySelector('output')?.textContent).toBe('17 cm/s');
     vi.advanceTimersByTime(2000);
     expect(row('Worker top speed (Rush)').querySelector('output')?.textContent).toBe('16 cm/s');
-    expect(part('panel-note').hidden).toBe(false);
+    expect(part('set-note').hidden).toBe(false);
   });
 
-  it('has a page of her own: blur and lock, kept on this phone and never sent to the world', () => {
+  it('keeps what is her own on this phone and never sends it to the world', () => {
     const mine = new MineBox();
     const sent = vi.fn();
     const h = new Hud({ settings: new SettingsBox(), mine, changeSetting: sent, onLeave: () => {}, version: 'v' });
@@ -783,8 +789,10 @@ describe('the menu panel', () => {
     mine.change({ pace: 'scout' });
     part('hud-menu').click();
     part('panel-settings').click();
-    expect(part('panel-mine').hidden).toBe(false);
-    expect(part('panel-world').hidden).toBe(true);
+    expect(part('set-graphics').hidden).toBe(false);
+    tab('camera').click();
+    expect([part('set-graphics').hidden, part('set-camera').hidden, part('set-world').hidden]).toEqual([true, false, true]);
+    expect(ui.querySelector('.set-head h2')?.textContent).toBe('Camera');
     const flip = (label: string): void => (ui.querySelector(`.panel-switch[aria-label="${label}"]`) as HTMLElement).click();
     flip('Motion blur');
     flip('Movement lock');
@@ -793,31 +801,122 @@ describe('the menu panel', () => {
     expect(new MineBox().now).toMatchObject({ pace: 'scout', blur: false, lock: false, blurFrom: 7 });
     expect(sent).not.toHaveBeenCalled();
     // Reset is for what is on the page. The pace is picked on the stick, and stays.
-    part('panel-reset').click();
+    part('set-reset').click();
+    expect(new MineBox().now).toEqual({ ...MY_DEFAULTS, lock: false, pace: 'scout' });
+    tab('controls').click();
+    part('set-reset').click();
     expect(new MineBox().now).toEqual({ ...MY_DEFAULTS, pace: 'scout' });
   });
 
   it('picks the size of the textures, one of six, shows how they are getting on, and keeps the choice', () => {
     const mine = new MineBox();
-    let words = '512 × 512 pixels';
+    let getting = '512 × 512 pixels';
     const told = new Set<() => void>();
-    const pictures = { get words() { return words; }, brief: 'textures 512 px', onChange: (cb: () => void) => { told.add(cb); return () => told.delete(cb); } };
+    const pictures = { get words() { return getting; }, brief: 'textures 512 px', onChange: (cb: () => void) => { told.add(cb); return () => told.delete(cb); } };
     const h = new Hud({ settings: new SettingsBox(), mine, pictures, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
     ui.append(h.element);
     open.push(h);
-    const buttons = [...ui.querySelectorAll<HTMLElement>('.panel-choices[aria-label="Textures"] button')];
+    const buttons = choices('Textures');
     expect(buttons.map((b) => b.textContent)).toEqual(['Original', 'Ultra low', 'Low', 'Medium', 'High', 'Ultra']);
-    const on = (): (string | null)[] => buttons.filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.textContent);
-    expect(on()).toEqual(['Medium']);
-    expect(part('panel-pictures').textContent).toBe('512 × 512 pixels');
+    expect(on('Textures')).toEqual(['Medium']);
+    expect(words('Textures')).toBe('Changes the speed a lot. 512 × 512 pixels');
     buttons[4].click();
-    expect(on()).toEqual(['High']);
-    words = 'Loading…';
+    expect(on('Textures')).toEqual(['High']);
+    getting = 'Loading…';
     told.forEach((cb) => cb());
-    expect(part('panel-pictures').textContent).toBe('Loading…');
+    expect(words('Textures')).toBe('Changes the speed a lot. Loading…');
     expect(new MineBox().now.textures).toBe('high');
-    part('panel-reset').click();
-    expect(on()).toEqual(['Medium']);
+    part('set-reset').click();
+    expect(on('Textures')).toEqual(['Medium']);
+  });
+
+  it('sets several at once with a preset, says Custom once one is set by itself, and shows only what counts', () => {
+    const mine = new MineBox();
+    const h = new Hud({ settings: new SettingsBox(), mine, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
+    ui.append(h.element);
+    open.push(h);
+    const custom = choices('Preset')[3];
+    expect([on('Preset'), custom.hidden]).toEqual([['Medium'], true]);
+    pickOne('Preset', 'High');
+    expect(mine.now).toMatchObject(PRESETS.high);
+    expect([on('Shadows'), on('Foliage'), on('View distance'), on('Water distance')]).toEqual([['High'], ['High'], ['High'], ['High']]);
+    pickOne('Shadows', 'Off');
+    expect([on('Preset'), custom.hidden, mine.now.shadows]).toEqual([['Custom'], false, 'off']);
+    custom.click();
+    expect(mine.now.shadows).toBe('off');
+    pickOne('Preset', 'Low');
+    expect([on('Preset'), custom.hidden]).toEqual([['Low'], true]);
+    // The two that only Auto goes by.
+    const auto = (): boolean[] => ['Frame rate to hold', 'Never softer than'].map((l) => row(l).hidden);
+    expect(auto()).toEqual([false, false]);
+    pickOne('Sharpness', '2x');
+    expect([auto(), on('Preset')]).toEqual([[true, true], ['Low']]);
+    pickOne('Max FPS', '30');
+    expect(mine.now.maxFps).toBe('30');
+    expect(words('Water distance')).toContain('Waves to 6.3 m');
+  });
+
+  it('says at the top how fast the game is, and goes back to the menu or the game', () => {
+    vi.useFakeTimers();
+    const h = screen();
+    part('hud-menu').click();
+    part('panel-settings').click();
+    vi.advanceTimersByTime(300);
+    h.update(hudFrame('worker', { fps: 47.6, slowest: 38.2 }));
+    expect([part('set-fps').textContent, part('set-slowest').textContent]).toEqual(['48 FPS', 'slowest 38']);
+    part('set-back').click();
+    expect([part('set').hidden, part('panel-home').hidden, cockpit.panelOpen]).toEqual([true, false, true]);
+    part('panel-settings').click();
+    part('set-resume').click();
+    expect([part('panel').hidden, cockpit.panelOpen]).toEqual([true, false]);
+    // Next time it begins at the menu again, and the settings on the page they were left on.
+    tab('water').click();
+    part('hud-menu').click();
+    expect(part('set').hidden).toBe(true);
+    part('panel-settings').click();
+    expect(ui.querySelector('.set-head h2')?.textContent).toBe('Water');
+  });
+
+  it('hands her settings out as text and takes them back in, but no pace, nothing of the world’s, and no rubbish', async () => {
+    const mine = new MineBox();
+    const h = new Hud({ settings: new SettingsBox(), mine, changeSetting: () => {}, onLeave: () => {}, version: 'v3.0.28 · test' });
+    ui.append(h.element);
+    open.push(h);
+    mine.change({ ...PRESETS.high, textures: 'medium', sharpness: '2x', fov: 70, pace: 'scout' });
+    part('hud-menu').click();
+    part('panel-settings').click();
+    tab('share').click();
+    expect(part('set-reset').hidden).toBe(true);
+    let clip = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => { clip = t; }, readText: async () => clip } });
+    const settle = async (): Promise<void> => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); };
+    part('share-copy').click();
+    await settle();
+    expect(JSON.parse(clip)).toMatchObject({ dominionSettings: 1, game: 'v3.0.28 · test', textures: 'medium', shadows: 'high', sharpness: '2x', fov: 70 });
+    expect(clip).not.toContain('scout');
+    const hers = mine.now;
+    mine.change({ ...PRESETS.low, sharpness: '1x', pace: 'march' });
+    const before = mine.now;
+    part('share-clip').click();
+    await settle();
+    expect(mine.now).toEqual({ ...hers, pace: 'march' });
+    part('share-undo').click();
+    expect(mine.now).toEqual(before);
+    clip = 'a shopping list';
+    part('share-clip').click();
+    await settle();
+    expect(part('share-foot').textContent).toContain('isn’t a settings file');
+    expect(mine.now).toEqual(before);
+    // Where the phone won't hand it over, there is a box to paste into.
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: () => Promise.reject(new Error('no')) } });
+    part('share-clip').click();
+    await settle();
+    expect(part('share-paste').hidden).toBe(false);
+    (ui.querySelector('.share textarea') as HTMLTextAreaElement).value = settingsText({ ...before, fov: 85 }, 'v').replaceAll('"', '\u201c');
+    part('share-take').click();
+    expect(mine.now.fov).toBe(85);
+    expect(parseSettings(JSON.stringify({ dominionSettings: 1, foliage: 'jungle', fov: 9000 }), before)).toEqual({ ...before, fov: 90 });
+    expect(parseSettings(JSON.stringify({ dominionHud: 1 }), before)).toBeNull();
   });
 
   it('reads what an older version kept, and makes sense of rubbish', () => {
@@ -830,10 +929,10 @@ describe('the menu panel', () => {
   it('says how fast each ant falls, and says so afresh when a number changes', () => {
     const box = new SettingsBox();
     screen(box);
-    const words = (): string => [...ui.querySelectorAll('.panel-say')].map((e) => e.textContent).join(' ');
-    expect(words()).toMatch(/worker 1\.6, soldier 2\.[01], flyer 2\.4/);
+    const all = (): string => [...ui.querySelectorAll('.set-say')].map((e) => e.textContent).join(' ');
+    expect(all()).toMatch(/worker 1\.6, soldier 2\.[01], flyer 2\.4/);
     box.set('airDensity', 5);
-    expect(words()).not.toContain('worker 1.6');
+    expect(all()).not.toContain('worker 1.6');
   });
 
   it('keeps the test numbers behind their switch and remembers it on this phone', () => {
@@ -903,7 +1002,7 @@ describe('Edit controls', () => {
     c.read();
     part('hud-menu').click();
     part('panel-settings').click();
-    part('panel-arrange').click();
+    part('set-arrange').click();
     return { c, h, layout };
   };
 
@@ -1229,13 +1328,12 @@ describe('the stress test, from the settings', () => {
     return h;
   };
 
-  it('has its button at the very end of her own page, which makes way and starts it', () => {
+  it('has its button on a page of its own, which makes way and starts it', () => {
     const go = vi.fn(() => expect(cockpit.panelOpen).toBe(false));
     withStress(go);
     (ui.querySelector('.hud-menu') as HTMLElement).click();
     (ui.querySelector('.panel-settings') as HTMLElement).click();
-    const button = ui.querySelector('.panel-stress') as HTMLElement;
-    expect(ui.querySelector('.panel-mine')?.lastElementChild).toBe(button);
+    const button = ui.querySelector('.set-dev .set-stress') as HTMLElement;
     button.click();
     expect(go).toHaveBeenCalledOnce();
     expect((ui.querySelector('.panel') as HTMLElement).hidden).toBe(true);
@@ -1243,7 +1341,7 @@ describe('the stress test, from the settings', () => {
 
   it('isn’t offered where there can’t be one', () => {
     withStress();
-    expect(ui.querySelector('.panel-stress')).toBeNull();
+    expect(ui.querySelector('.set-stress')).toBeNull();
     expect(ui.textContent).not.toContain('DEV');
   });
 
@@ -1254,8 +1352,8 @@ describe('the stress test, from the settings', () => {
     open.push(h);
     (ui.querySelector('.hud-menu') as HTMLElement).click();
     (ui.querySelector('.panel-settings') as HTMLElement).click();
-    expect(ui.querySelector('.panel-stress')).toBeNull();
-    const button = ui.querySelector('.panel-record') as HTMLElement;
+    expect(ui.querySelector('.set-stress')).toBeNull();
+    const button = ui.querySelector('.set-record') as HTMLElement;
     expect(button.textContent).toBe('Record 60 seconds');
     button.click();
     expect(go).toHaveBeenCalledOnce();

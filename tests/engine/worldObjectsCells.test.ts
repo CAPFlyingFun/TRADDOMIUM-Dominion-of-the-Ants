@@ -116,7 +116,7 @@ describe('object budgets', () => {
   });
 
   it('carry Joshua\'s numbers at high and climb the ladder monotonically', () => {
-    expect(OBJECT_BUDGETS.high.caps).toMatchObject({ grass: 25_000, twig: 2_000, stone: 500, rock: 50, tree: 100 });
+    expect(OBJECT_BUDGETS.high.caps).toMatchObject({ grass: 25_000, twig: 2_000, stone: 500, rock: 200, tree: 100 });
     // The ecology pass's seven, summing to the 6,000 mobile budget (tests/worldObjectsPlants.test.ts holds the sum).
     expect(OBJECT_BUDGETS.high.caps).toMatchObject({ fern: 500, reed: 700, flower: 1_100, leaf: 2_300, shrub: 300, broadleaf: 700, coastal: 400 });
     for (const family of OBJECT_FAMILIES) {

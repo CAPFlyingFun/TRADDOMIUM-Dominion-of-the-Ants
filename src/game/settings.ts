@@ -156,11 +156,11 @@ export const SEA_LEVELS = Object.freeze({
   openFoam: Object.freeze([350, 1000] as const),
   /** The line on the water's very edge. It costs next to nothing, and it is how one sees from afar where the sea begins. */
   edgeLine: Object.freeze([3500, 7000] as const),
-  /** How far the waves stand up, by the graphics setting. On low it is the engine's own, shorter still. */
-  waves: Object.freeze({ medium: [500, 1250], high: [1250, 3000] } as const),
+  /** How far the waves stand up, by the water setting (`graphics.ts`). */
+  waves: Object.freeze({ low: [250, 625], medium: [500, 1250], high: [1250, 3000] } as const),
 });
 
-/** Grains and crumbs too low to climb are drawn to this many of her own lengths. Joshua's idea. What she can climb is drawn as far as ever. */
+/** Grains and crumbs too low to climb are drawn to this many of her own lengths, or less with less foliage (`graphics.ts`). Joshua's idea. What she can climb is drawn as far as ever. */
 export const LOOSE_LENGTHS = 20;
 
 /** THE WET SAND ALONG THE SEA, cm above its level: soaked and dark up to `top`, and dry `fade` higher. On the first beach a centimetre up is a dozen along. */

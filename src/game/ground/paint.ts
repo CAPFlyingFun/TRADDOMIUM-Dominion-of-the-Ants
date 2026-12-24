@@ -80,13 +80,13 @@ export class GroundPaint {
   private uploaded = -1;
   private sinceUpload = 0;
 
-  constructor(private readonly shape: GroundShape, quality: 'low' | 'medium' | 'high', photos: PictureUniforms = noPictures()) {
+  constructor(private readonly shape: GroundShape, photos: PictureUniforms = noPictures()) {
     this.pictures = new THREE.DataArrayTexture(tiles().data, TILE_SIDE, TILE_SIDE, LAYER_COUNT);
     this.pictures.wrapS = this.pictures.wrapT = THREE.RepeatWrapping;
     this.pictures.magFilter = THREE.LinearFilter;
     this.pictures.minFilter = THREE.LinearMipmapLinearFilter;
     this.pictures.generateMipmaps = true;
-    this.pictures.anisotropy = quality === 'low' ? 4 : 8;
+    this.pictures.anisotropy = 8;
     this.pictures.needsUpdate = true;
     this.habitat = new THREE.DataArrayTexture(shape.map, HABITAT_SIDE, HABITAT_SIDE, 2);
     this.habitat.wrapS = this.habitat.wrapT = THREE.RepeatWrapping;

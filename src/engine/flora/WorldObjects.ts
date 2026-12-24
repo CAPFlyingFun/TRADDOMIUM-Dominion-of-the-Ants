@@ -125,6 +125,7 @@ import { toLocal } from '../world/origin';
 import { CELL_SPAN, cellAt, cellCentre, cellKey, cellOrigin, cellsWithin, distanceToCell, type ObjectCellId } from '../world/objects/cells';
 import { FAMILY_SPECS, OBJECT_FAMILIES, familyReach, type ObjectFamily } from '../world/objects/families';
 import { objectBudgetFor, type ObjectBudget } from '../world/objects/budget';
+import { CLOSE_BY, shareCloseBy } from '../world/objects/closeBy';
 import {
   populateCell, type CellPopulation, type FamilyBatch, FLOWER_TINTS, GRASS_BROAD, GRASS_SEED_HEAD, TREE_PALM, TREE_SCRUB,
 } from '../world/objects/populate';
@@ -163,6 +164,8 @@ const REFRESH_EVERY_FRAMES = 12;
 
 /** Trees are drawn with boughs inside this fraction of their reach, trunk-only beyond. */
 const TREE_NEAR_OF_REACH = 0.25;
+/** But never nearer than this: what she may climb looks the same however little is drawn, cm. */
+const TREE_NEAR_LEAST = 12.5 * M;
 /** The plants with a form for when they are small on screen, and from how far off it is drawn, cm. */
 const LIGHT_FROM: Readonly<Partial<Record<ObjectFamily, number>>> = Object.freeze({ shrub: 8 * M, coastal: 6 * M, broadleaf: 6 * M, grass: 6 * M });
 
@@ -188,6 +191,8 @@ export interface WorldObjectsOptions {
   readonly detail: string;
   /** How far the bubble reaches at that rung, world units — `assets/detailQuality.objectRadius`. */
   readonly radius: number;
+  /** The highest rung `setAmount` will ever ask for. Left out where it is never called. */
+  readonly most?: string;
   readonly deltas?: WorldDelta;
 }
 
@@ -243,6 +248,12 @@ interface Composed {
   feetRevision: number;
 }
 
+/** The rank of what is drawn whatever the rung. */
+const CLOSE = -1;
+
+const reachesAt = (radius: number): Readonly<Record<ObjectFamily, number>> =>
+  Object.fromEntries(OBJECT_FAMILIES.map((family) => [family, familyReach(family, radius)])) as Record<ObjectFamily, number>;
+
 /** Stands in before the first cell is looked up. */
 const NOTHING: Composed = Object.freeze({
   count: 0, matrices: new Float32Array(0), colours: new Float32Array(0), vanish2: new Float32Array(0), yOffset: new Float32Array(0),
@@ -283,6 +294,8 @@ interface Resident {
   population: CellPopulation;
   /** Which families were asked for when it was generated. */
   families: readonly ObjectFamily[];
+  /** The rank under which each family's objects are drawn close by, whatever the rung (`closeBy.ts`). */
+  readonly close: Partial<Record<ObjectFamily, number>>;
   /** The newest ground revision that touched this cell, as of the last refresh. */
   ground: number;
   /** Every family it has, posed. */
@@ -310,15 +323,15 @@ export const SHADOW_RECEIVERS: ReadonlySet<ObjectFamily> = new Set<ObjectFamily>
 
 export class WorldObjects {
   readonly group = new THREE.Group();
-  readonly detail: string;
-  readonly radius: number;
+  detail: string;
+  radius: number;
 
   private readonly field: Heightfield;
   private readonly habitatAt: (at: WorldPoint) => Habitat;
   private readonly seed: number;
   private readonly deltas: WorldDelta;
-  private readonly budget: ObjectBudget;
-  private readonly reach: Readonly<Record<ObjectFamily, number>>;
+  private budget: ObjectBudget;
+  private reach: Readonly<Record<ObjectFamily, number>>;
 
   private readonly resident = new Map<string, Resident>();
   private readonly queue: ObjectCellId[] = [];
@@ -372,9 +385,7 @@ export class WorldObjects {
     this.detail = options.detail;
     this.radius = options.radius;
     this.budget = objectBudgetFor(options.detail);
-    const reach: Partial<Record<ObjectFamily, number>> = {};
-    for (const family of OBJECT_FAMILIES) reach[family] = familyReach(family, options.radius);
-    this.reach = reach as Readonly<Record<ObjectFamily, number>>;
+    this.reach = reachesAt(options.radius);
     this.group.name = 'vegetation';
 
     const plain = (colour: number): THREE.MeshLambertMaterial => {
@@ -411,7 +422,8 @@ export class WorldObjects {
       this.stands.push(s);
       return s;
     };
-    const caps = this.budget.caps;
+    // Room for the most it may ever be asked to draw.
+    const caps = objectBudgetFor(options.most ?? options.detail).caps;
     // GRASS: three silhouettes, one material. White so the instance colour is the colour.
     const grassMaterial = plain(0xffffff);
     this.grassStands = [
@@ -470,6 +482,27 @@ export class WorldObjects {
       // From that high up the shape for far off throws the same shade. A bush's shade is close by, leaf for leaf, and somewhere to hide.
       near.userData.shadeShape = far.geometry;
     }
+  }
+
+  /**
+   * Another rung, or another radius, while it is being looked at. Nothing is
+   * generated anew that still counts: only how far each object is seen.
+   */
+  setAmount(detail: string, radius: number): void {
+    if (detail === this.detail && radius === this.radius) return;
+    this.detail = detail;
+    this.radius = radius;
+    this.budget = objectBudgetFor(detail);
+    this.reach = reachesAt(radius);
+    const again = (family: ObjectFamily, { count, rank, vanish2 }: Composed): void => {
+      const draw = this.budget.draw[family], reach = this.reach[family];
+      for (let i = 0; i < count; i += 1) vanish2[i] = vanishDistance(family, rank[i], draw, reach) ** 2;
+    };
+    for (const { composed } of [...this.resident.values(), ...(this.growing === null ? [] : [this.growing])]) {
+      for (const family of OBJECT_FAMILIES) if (composed[family] !== undefined) again(family, composed[family]);
+    }
+    this.wantedAt = null;
+    this.dirty = true;
   }
 
   /** The families a cell this far out is generated with: only those that reach it. */
@@ -647,8 +680,11 @@ export class WorldObjects {
     const batches = { ...base.batches, ...g.batches };
     let total = 0;
     for (const family of OBJECT_FAMILIES) total += batches[family].count;
+    const close = { ...have?.close };
+    for (const family of g.families) close[family] = shareCloseBy(family, batches[family].count);
     this.resident.set(g.key, {
       id: g.id,
+      close,
       population: { ...base, batches, total },
       families: have === undefined ? g.families : [...have.families, ...g.families],
       ground: have?.ground ?? this.field.revision(),
@@ -892,10 +928,12 @@ export class WorldObjects {
     }
     for (const family of OBJECT_FAMILIES) {
       const reach = this.reach[family];
-      const treeNear2 = (reach * TREE_NEAR_OF_REACH) ** 2;
+      const treeNear2 = Math.max(reach * TREE_NEAR_OF_REACH, TREE_NEAR_LEAST) ** 2;
+      const { major } = FAMILY_SPECS[family];
       const lightFrom = LIGHT_FROM[family];
       // PASS 1: survivors of the distance thinning, as (cell, index, rank).
       let kept = 0;
+      let closeOnes = 0;
       let total = 0;
       for (let c = 0; c < cells.length; c += 1) total += cells[c].population.batches[family].count;
       generated[family] = total;
@@ -912,13 +950,17 @@ export class WorldObjects {
         const composed = this.composedOf(cell, family, cell.ground, revision);
         const feet = composed.feet;
         const vanish2 = composed.vanish2;
+        const share = cell.close[family] ?? 1;
         for (let i = 0; i < composed.count; i += 1) {
           const dx = composed.wx[i] - at.wx;
           const dz = composed.wz[i] - at.wz;
           const dy = feet[i] - height;
           const d2 = dx * dx + dz * dz + dy * dy;
-          if (d2 >= vanish2[i]) continue;
-          ranks[kept] = composed.rank[i];
+          const close = d2 < CLOSE_BY * CLOSE_BY;
+          if (close ? composed.rank[i] >= share : d2 >= vanish2[i]) continue;
+          if (close) closeOnes += 1;
+          // Of the big things the nearest are kept, not the first in rank: one that is not drawn is still in her way.
+          ranks[kept] = close ? CLOSE : major ? Math.sqrt(d2) / reach : composed.rank[i];
           keptCell[kept] = c;
           keptIndex[kept] = i;
           kept += 1;
@@ -929,7 +971,7 @@ export class WorldObjects {
       // find the rank below which exactly `cap` fall and drop the rest.
       let cutoff = 2;
       const cap = caps[family];
-      if (kept > cap) cutoff = rankCutoff(ranks, kept, cap);
+      if (kept > cap) cutoff = rankCutoff(ranks, kept, cap - closeOnes);
 
       // PASS 2: copy the survivors into their stands.
       // They come cell by cell, so a cell's own numbers are looked up once a cell.
@@ -1102,11 +1144,12 @@ export class WorldObjects {
  * histogram cut rather than a sort, so the cap costs one pass over the
  * survivors and not n log n every refresh. 1,024 bins over 0..1 puts the
  * cut within a thousandth, and a thousandth of a rank is nothing to see.
+ * A rank under nought is one that stays whatever the cut, and is not counted.
  */
 export function rankCutoff(ranks: Float32Array, n: number, cap: number): number {
   const BINS = 1024;
   const hist = new Int32Array(BINS);
-  for (let i = 0; i < n; i += 1) hist[Math.min(BINS - 1, Math.floor(ranks[i] * BINS))] += 1;
+  for (let i = 0; i < n; i += 1) if (ranks[i] >= 0) hist[Math.min(BINS - 1, Math.floor(ranks[i] * BINS))] += 1;
   let seen = 0;
   for (let b = 0; b < BINS; b += 1) {
     if (seen + hist[b] > cap) return b / BINS;

@@ -121,6 +121,8 @@ export class Hud {
   private refused = 0;
   private refusedUntil = 0;
   private toldAt = -Infinity;
+  /** Was the test info on when it was last told? */
+  private told = false;
   /** What her paces were last worked out for. */
   private pacedFor: { kind: string; settings: WorldSettings } | null = null;
   private readonly layout: LayoutBox;
@@ -224,9 +226,14 @@ export class Hud {
     else this.loadingSince ??= now;
     this.loading.say(this.loadingSince !== null && now - this.loadingSince > LOADING_AFTER ? 'Loading land nearby' : '');
 
-    if (!this.panel.testInfo) this.test.say('');
-    else if (now - this.toldAt >= TELL) {
-      this.toldAt = now;
+    const { testInfo } = this.panel;
+    if (!testInfo) this.test.say('');
+    // Asked for just now, it doesn't wait.
+    if (now - this.toldAt < TELL && testInfo === this.told) return;
+    this.told = testInfo;
+    this.toldAt = now;
+    this.panel.tell(f.fps, f.slowest);
+    if (testInfo) {
       const room = link.roundTripMs === null ? '' : `\n${link.roundTripMs.toFixed(0)} ms to the room\n${link.refused} moves refused`;
       const dress = this.options.pictures === undefined ? '' : `\n${this.options.pictures.brief}`;
       this.test.say(`${f.fps.toFixed(0)} FPS now, slowest moment ${f.slowest.toFixed(0)}\nSharpness: ${f.sharpness}\nTriangles: ${trianglesWords(f.triangles)}\n${f.loadingSquares} squares loading${dress}${room}`);

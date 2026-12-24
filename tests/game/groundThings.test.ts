@@ -128,7 +128,7 @@ describe('things on the ground', () => {
     for (const p of Object.values(PLACES)) {
       setOrigin(p);
       const { make, shape, heightAt } = maker();
-      const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape, 'high'), 'high'), height = heightAt(p.wx, p.wz), length = 0.4;
+      const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape)), height = heightAt(p.wx, p.wz), length = 0.4;
       const farthest = (cm: number): { loose: number[]; solid: number[] } => {
         view.update(p, height, 0, 0, cm, () => 0);
         view.finish();
@@ -160,7 +160,7 @@ describe('things on the ground', () => {
     const p = PLACES.forest;
     setOrigin(p);
     const { make, shape, heightAt } = maker();
-    const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape, 'high'), 'high'), height = heightAt(p.wx, p.wz);
+    const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape)), height = heightAt(p.wx, p.wz);
     // A phone at 20 FPS. The clock goes on by a twentieth of a millisecond at each look: about what a square takes.
     let ms = 1000;
     const now = (): number => (ms += 0.05);
@@ -203,7 +203,7 @@ describe('things on the ground', () => {
     const p = PLACES.grass;
     setOrigin(p);
     const { make, shape, heightAt } = maker();
-    const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape, 'high'), 'high'), height = heightAt(p.wx, p.wz);
+    const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape)), height = heightAt(p.wx, p.wz);
     view.update(p, height, 0, 60, 0.4, () => 0);
     view.finish();
     let times = 0;
@@ -211,7 +211,7 @@ describe('things on the ground', () => {
       const at = world(p.wx + i * 1.2, p.wz);
       if (view.update(at, height, 1, 60, 0.4, () => 0)) times += 1;
       if (i % 4 !== 0) continue;
-      const fresh = new ThingsView(store, new GroundPaint(shape, 'high'), 'high');
+      const fresh = new ThingsView(store, new GroundPaint(shape));
       fresh.update(at, height, 1, 0, 0.4, () => 0);
       expect(seenBy(view, at, height, Infinity)).toBe(seenBy(fresh, at, height, Infinity));
       fresh.dispose();
@@ -224,7 +224,7 @@ describe('things on the ground', () => {
     const p = PLACES.forest;
     setOrigin(p);
     const { make, shape, heightAt } = maker();
-    const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape, 'high'), 'high'), height = heightAt(p.wx, p.wz);
+    const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape)), height = heightAt(p.wx, p.wz);
     view.update(p, height, 0, 0, 0.4, () => 0);
     // A hundred and fifty of her lengths.
     const reach = 60;
@@ -256,7 +256,7 @@ describe('things on the ground', () => {
       setOrigin(p);
       const { make, shape, heightAt } = maker();
       const store = new ThingStore(make);
-      const view = new ThingsView(store, new GroundPaint(shape, 'medium'), 'medium');
+      const view = new ThingsView(store, new GroundPaint(shape));
       const height = heightAt(p.wx, p.wz);
       view.update(p, height, 0, 0, 1, () => 0);
       view.finish();
@@ -272,7 +272,7 @@ describe('things on the ground', () => {
         if (which === 0 || which === lists.length - 1) return;
         const pos = mesh.geometry.getAttribute('position'), roll = mesh.geometry.getAttribute('aRoll'), index = mesh.geometry.getIndex() as THREE.BufferAttribute;
         const thing = mesh.geometry.getAttribute('aThing');
-        const kind = which <= 2 ? 'ball' : which <= 4 ? 'stick' : 'scrap';
+        const kind = which <= 3 ? 'ball' : which <= 5 ? 'stick' : 'scrap';
         for (let i = 0; i < mesh.count; i += 1) {
           mesh.getMatrixAt(i, m);
           const e = m.elements;

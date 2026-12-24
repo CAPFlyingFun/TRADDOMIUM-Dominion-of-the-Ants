@@ -3,14 +3,14 @@
  * Plain DOM. It hands back what was chosen and starts nothing itself.
  */
 import { ANT_KINDS, ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
-import type { Quality } from '../world/Island';
+import { LEVELS, presetOf, PRESETS, type Level } from '../graphics';
+import { MineBox } from '../mine';
 
 export interface Choice {
   readonly mode: 'solo' | 'room';
   readonly room: string;
   readonly name: string;
   readonly kind: AntKindId;
-  readonly quality: Quality;
 }
 
 export interface MenuOptions {
@@ -25,17 +25,15 @@ const KEY = 'dominion.menu';
 interface Remembered {
   name: string;
   kind: AntKindId;
-  quality: Quality;
   room: string;
 }
 
 function remembered(): Remembered {
-  const out: Remembered = { name: 'Ant', kind: 'worker', quality: 'medium', room: '' };
+  const out: Remembered = { name: 'Ant', kind: 'worker', room: '' };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Remembered>;
     if (typeof raw.name === 'string' && raw.name.trim() !== '') out.name = raw.name.slice(0, 24);
     if (isAntKindId(raw.kind)) out.kind = raw.kind;
-    if (raw.quality === 'low' || raw.quality === 'medium' || raw.quality === 'high') out.quality = raw.quality;
     if (typeof raw.room === 'string') out.room = raw.room.slice(0, 24);
   } catch {
     // Storage can be off or full. The menu still works; it just forgets.
@@ -45,6 +43,8 @@ function remembered(): Remembered {
 
 export class Menu {
   readonly element = document.createElement('div');
+  /** Before what is remembered: it takes the old graphics choice out of there. */
+  private readonly mine = new MineBox();
   private readonly saved = remembered();
 
   constructor(private readonly options: MenuOptions) {
@@ -59,7 +59,7 @@ export class Menu {
         <label>Name <input class="menu-name" maxlength="24" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
         <button type="button" class="menu-done">Done</button>
         <label>Graphics
-          <select class="menu-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+          <select class="menu-quality">${LEVELS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('')}</select>
         </label>
       </div>
       <div class="menu-row menu-go">
@@ -81,7 +81,10 @@ export class Menu {
     }
     q<HTMLInputElement>('.menu-name').value = this.saved.name;
     q<HTMLInputElement>('.menu-code').value = this.saved.room;
-    q<HTMLSelectElement>('.menu-quality').value = this.saved.quality;
+    // The presets of the settings screen. What she set for herself there is none of them, and stays as long as it is not touched here.
+    const preset = q<HTMLSelectElement>('.menu-quality'), now = presetOf(this.mine.now);
+    if (now === 'custom') preset.add(new Option('Custom', 'custom'));
+    preset.value = now;
     q('.menu-version').textContent = options.version;
     q<HTMLButtonElement>('.menu-solo').onclick = () => this.go('solo');
     const join = q<HTMLButtonElement>('.menu-join');
@@ -136,7 +139,8 @@ export class Menu {
   private go(mode: 'solo' | 'room'): void {
     const q = <T extends HTMLElement>(s: string): T => this.element.querySelector(s) as T;
     this.saved.name = q<HTMLInputElement>('.menu-name').value.trim() || 'Ant';
-    this.saved.quality = q<HTMLSelectElement>('.menu-quality').value as Quality;
+    const preset = q<HTMLSelectElement>('.menu-quality').value as Level | 'custom';
+    if (preset !== 'custom' && preset !== presetOf(this.mine.now)) this.mine.change(PRESETS[preset]);
     this.saved.room = q<HTMLInputElement>('.menu-code').value.trim().toLowerCase();
     if (mode === 'room' && !/^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(this.saved.room)) {
       this.say('A room code is 3 to 24 letters, numbers or dashes, like red-ant-7.');
@@ -147,7 +151,7 @@ export class Menu {
     } catch {
       // See `remembered`.
     }
-    this.options.onChoose({ mode, room: this.saved.room, name: this.saved.name, kind: this.saved.kind, quality: this.saved.quality });
+    this.options.onChoose({ mode, room: this.saved.room, name: this.saved.name, kind: this.saved.kind });
   }
 
   dispose(): void {

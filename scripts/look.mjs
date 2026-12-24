@@ -90,6 +90,9 @@ try {
   if (flag('menu', '0') === '1') await shot('menu');
   await page.evaluate(({ kind, quality }) => {
     window.dominion.held = true;
+    // The graphics settings are hers, kept with the rest of what she set.
+    const mine = JSON.parse(localStorage.getItem('dominion.mine') ?? '{}');
+    localStorage.setItem('dominion.mine', JSON.stringify({ shadows: quality === 'low' ? 'off' : quality, foliage: quality, view: quality, water: quality, ...mine }));
     void window.dominion.start({ mode: 'solo', room: '', name: 'Probe', kind, quality });
   }, { kind: flag('kind', 'worker'), quality: flag('quality', 'low') });
   await page.waitForFunction(() => window.dominion.playing, null, { timeout: 120_000 });

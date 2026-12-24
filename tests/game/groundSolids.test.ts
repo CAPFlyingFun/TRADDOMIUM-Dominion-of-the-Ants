@@ -33,15 +33,10 @@ const drawnBy = (quality: 'low' | 'medium' | 'high', p: WorldPoint): WorldObject
   o.update(p, island.baseHeight(p) + 3);
   return o;
 };
-const plantsFor = (quality: 'low' | 'medium' | 'high'): PlantSolids => {
-  const detail = detailFor(quality);
-  return new PlantSolids({
-    seed: WORLD_SEED, habitatAt: island.habitatAt, baseHeight: island.baseHeight, groundAt, shapes: plantShapes(), detail, radius: objectRadius(detail),
-  });
-};
+const newPlants = (): PlantSolids => new PlantSolids({ seed: WORLD_SEED, habitatAt: island.habitatAt, baseHeight: island.baseHeight, groundAt, shapes: plantShapes() });
 const detailAt = (p: WorldPoint): GroundDetail => {
   setOrigin(p);
-  return new GroundDetail({ baseHeight: island.baseHeight, habitatAt: island.habitatAt, quality: 'medium', look: new GroundLook() });
+  return new GroundDetail({ baseHeight: island.baseHeight, habitatAt: island.habitatAt, look: new GroundLook() });
 };
 
 describe('a three-cornered plate', () => {
@@ -101,10 +96,10 @@ describe("climbing the engine's plants and stones", () => {
   it('finds a surface under every point of every drawn blade, twig, stone, leaf and trunk', () => {
     const worst = new Map<string, number>();
     let points = 0;
-    for (const quality of ['low', 'medium'] as const) {
+    for (const quality of ['low', 'high'] as const) {
       for (const p of Object.values(PLACES)) {
         setOrigin(p);
-        const o = drawnBy(quality, p), plants = plantsFor(quality);
+        const o = drawnBy(quality, p), plants = newPlants();
         const base = island.baseHeight(p), stood = o.group.position, R = 90;
         const at = toLocal(p), here = { lx: at.lx - stood.x, lz: at.lz - stood.z };
         const solids: Solid[] = [];
@@ -149,7 +144,7 @@ describe("climbing the engine's plants and stones", () => {
     for (const quality of ['low', 'medium', 'high'] as const) {
       for (const [name, p] of Object.entries(PLACES)) {
         setOrigin(p);
-        const o = drawnBy(quality, p), plants = plantsFor(quality);
+        const o = drawnBy(quality, p), plants = newPlants();
         const at = toLocal(p), here = { lx: at.lx - o.group.position.x, lz: at.lz - o.group.position.z }, drawn = new Set<string>();
         for (const mesh of o.group.children as THREE.InstancedMesh[]) {
           if (mesh.name !== 'grass') continue;

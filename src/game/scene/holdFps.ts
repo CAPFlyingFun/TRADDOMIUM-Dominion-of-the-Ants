@@ -38,13 +38,17 @@ export class HoldFps {
   private last = 0;
   private held = false;
   private wait: number = tries.first;
+  /** As soft as it may get just now. */
+  private floor: number = least;
 
   constructor(from: number = start) {
     this.now = round(Math.max(least, from));
   }
 
-  /** Once a frame, with what it really took, s. `target`: frames a second to hold. `most`: dots a point the screen has. */
-  add(rawDt: number, target: number, most: number): number {
+  /** Once a frame, with what it really took, s. `target`: frames a second to hold. `most`: dots a point the screen has. `fewest`: as soft as it may get. */
+  add(rawDt: number, target: number, most: number, fewest: number = least): number {
+    this.floor = Math.min(most, Math.max(least, fewest));
+    if (this.now < this.floor) this.now = round(this.floor);
     if (this.now > most) this.now = round(Math.max(least, most));
     if (!(rawDt > 0)) return this.now;
     this.since += Math.min(rawDt, HITCH);
@@ -95,7 +99,7 @@ export class HoldFps {
   }
 
   private change(by: number, most: number): void {
-    const next = round(Math.min(Math.max(least, most), Math.max(least, this.now + by)));
+    const next = round(Math.min(Math.max(this.floor, most), Math.max(this.floor, this.now + by)));
     if (next === this.now) return;
     this.last = round(next - this.now);
     this.now = next;

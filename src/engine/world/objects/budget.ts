@@ -23,7 +23,11 @@
  * rocks, 2,000 twigs, inside 100 m). The other rungs are that set
  * scaled by the ratio of areas the rung's radius encloses, then rounded
  * to something a person can read, and they are GAME TUNING until his
- * phone says otherwise — that is what the HUD's counts are for.
+ * phone says otherwise — that is what the HUD's counts are for. ROCKS
+ * ARE FOUR TIMES HIS 50 since 2026-12-23: on a rocky slope 33 of the 36
+ * boulders within 20 m of her went undrawn, and were still in her way.
+ * They are eighty triangles each. For the same reason the nearest of the
+ * big things are kept now, whatever their rank (`closeBy.ts`).
  *
  * THE SEVEN OF THE ECOLOGY PASS (2026-09-07) SHARE ONE MOBILE BUDGET:
  * together they add at most 6,000 instances at `high` — a quarter of
@@ -74,7 +78,7 @@ export const OBJECT_BUDGETS: Readonly<Record<ObjectRung, ObjectBudget>> = Object
   }),
   low: Object.freeze({
     caps: Object.freeze({
-      grass: 4_000, twig: 400, stone: 150, rock: 15, tree: 30,
+      grass: 4_000, twig: 400, stone: 150, rock: 40, tree: 30,
       fern: 120, reed: 160, flower: 250, leaf: 500, shrub: 80, broadleaf: 160, coastal: 100,
     }),
     draw: Object.freeze({
@@ -84,7 +88,7 @@ export const OBJECT_BUDGETS: Readonly<Record<ObjectRung, ObjectBudget>> = Object
   }),
   medium: Object.freeze({
     caps: Object.freeze({
-      grass: 10_000, twig: 1_000, stone: 300, rock: 30, tree: 60,
+      grass: 10_000, twig: 1_000, stone: 300, rock: 100, tree: 60,
       fern: 250, reed: 350, flower: 550, leaf: 1_200, shrub: 150, broadleaf: 350, coastal: 200,
     }),
     draw: Object.freeze({
@@ -95,7 +99,7 @@ export const OBJECT_BUDGETS: Readonly<Record<ObjectRung, ObjectBudget>> = Object
   high: Object.freeze({
     // The seven sum to 6,000 exactly: the mobile budget of the header.
     caps: Object.freeze({
-      grass: 25_000, twig: 2_000, stone: 500, rock: 50, tree: 100,
+      grass: 25_000, twig: 2_000, stone: 500, rock: 200, tree: 100,
       fern: 500, reed: 700, flower: 1_100, leaf: 2_300, shrub: 300, broadleaf: 700, coastal: 400,
     }),
     draw: Object.freeze({
@@ -105,7 +109,7 @@ export const OBJECT_BUDGETS: Readonly<Record<ObjectRung, ObjectBudget>> = Object
   }),
   'ultra-high': Object.freeze({
     caps: Object.freeze({
-      grass: 60_000, twig: 4_000, stone: 1_000, rock: 100, tree: 200,
+      grass: 60_000, twig: 4_000, stone: 1_000, rock: 300, tree: 200,
       fern: 1_000, reed: 1_400, flower: 2_200, leaf: 4_600, shrub: 600, broadleaf: 1_400, coastal: 800,
     }),
     draw: Object.freeze({

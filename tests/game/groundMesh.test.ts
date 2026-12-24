@@ -14,7 +14,7 @@ beforeAll(() => { island = testIsland(); }, 60_000);
 function build(quality: 'low' | 'medium' | 'high'): { mesh: GroundMesh; heightAt: (wx: number, wz: number) => number } {
   const shape = new GroundShape(island.habitatAt);
   const heightAt = (wx: number, wz: number): number => island.baseHeight(world(wx, wz)) + shape.rise(wx, wz);
-  return { mesh: new GroundMesh(MESH_SIZES[quality], new GroundPaint(shape, quality), heightAt, island.baseHeight), heightAt };
+  return { mesh: new GroundMesh(MESH_SIZES[quality], new GroundPaint(shape), heightAt, island.baseHeight), heightAt };
 }
 
 /** Walk at 18 cm/s for a while, turning. */
