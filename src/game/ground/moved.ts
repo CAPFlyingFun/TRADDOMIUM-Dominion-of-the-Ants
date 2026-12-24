@@ -1,0 +1,131 @@
+/**
+ * WHERE THINGS THAT WERE CARRIED OFF LIE NOW.
+ *
+ * The host says which things aren't in their own places, and where each was let
+ * go of. Where it came to rest from there is worked out here (`settle.ts`), for
+ * those near enough to be seen, against the ground, the plants, the things that
+ * nature laid there and whatever was laid down BEFORE it. So every phone comes to
+ * the same answer in whatever order it hears of them, and when something is taken
+ * out from under a pile, the rest of it comes down.
+ *
+ * Pure.
+ */
+import type { WorldPoint } from '../../engine/world/coords';
+import type { Load, Place } from './load';
+import { ASIDE, settle } from './settle';
+import type { Solid } from './surface';
+import { addressOf } from './thingName';
+import type { ThingStore } from './thingStore';
+
+/** Closer than this, cm, a thing is laid down; farther than that it is forgotten until she comes back. Past what is drawn. */
+const NEAR = 330, FAR = 420;
+/** How many are worked out in one frame when she comes upon a heap. */
+const A_FRAME = 4;
+
+interface Moved {
+  readonly name: string;
+  readonly load: Load;
+  /** The order they were laid in. */
+  readonly n: number;
+  readonly from: Place;
+  rest: Place | null;
+}
+
+/** All that stands in a box but was not laid there by anyone. */
+export type Standing = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]) => void;
+
+export class MovedThings {
+  private readonly all = new Map<string, Moved>();
+  private readonly solids: Solid[] = [];
+  /** Goes up whenever something lies elsewhere than before. */
+  version = 0;
+
+  constructor(private readonly store: ThingStore, private readonly standing: Standing, private readonly heightAt: (wx: number, wz: number) => number, private readonly changed: () => void) {}
+
+  /** What nature or somebody laid down under this name has been picked up. */
+  lift(name: string): void {
+    const at = addressOf(name), was = this.all.get(name);
+    if (at === null) return;
+    const spot = was?.rest ?? (was === undefined ? this.store.load(name)?.home : undefined), size = was?.load.size ?? 0;
+    this.all.delete(name);
+    this.store.liftLaid(name);
+    this.store.setGone(at, true);
+    this.stirred();
+    if (spot !== undefined) this.disturb(spot, Math.max(size, 5));
+  }
+
+  /** It was let go of here. Returns where it comes to rest, or null if that is too far off to be worth knowing. */
+  drop(load: Load, n: number, from: Place, at: WorldPoint): Place | null {
+    this.lift(load.name);
+    const moved: Moved = { name: load.name, load, n, from, rest: null };
+    this.all.set(load.name, moved);
+    if (Math.hypot(from.wx - at.wx, from.wz - at.wz) < NEAR) this.settle(moved);
+    return moved.rest;
+  }
+
+  /** Back where nature put it. */
+  goHome(name: string): void {
+    const at = addressOf(name);
+    if (at === null) return;
+    this.lift(name);
+    this.store.setGone(at, false);
+    this.stirred();
+  }
+
+  /** Once a frame: lay down what has come near, forget what is far. */
+  look(at: WorldPoint): void {
+    let laid = 0;
+    for (const m of this.all.values()) {
+      const far = Math.hypot(m.from.wx - at.wx, m.from.wz - at.wz);
+      if (m.rest !== null && far > FAR) {
+        m.rest = null;
+        this.store.liftLaid(m.name);
+        this.stirred();
+      } else if (m.rest === null && far < NEAR && laid < A_FRAME) {
+        this.settle(m);
+        // Whatever was laid on top of it can only now be told.
+        this.disturb(m.rest ?? m.from, m.load.size, m.n);
+        laid += 1;
+      }
+    }
+  }
+
+  /** The ground itself is another: everything is laid anew. */
+  groundChanged(): void {
+    for (const m of this.all.values()) {
+      m.rest = null;
+      this.store.liftLaid(m.name);
+    }
+  }
+
+  private stirred(): void {
+    this.version += 1;
+    this.changed();
+  }
+
+  private settle(m: Moved): void {
+    // From high up it may slide a way down a trunk; put down, it stays where it is put.
+    const { from, load } = m, high = from.height - this.heightAt(from.wx, from.wz) > load.size + 1, r = load.size + (high ? ASIDE : 0.6), solids = this.solids;
+    const low = this.heightAt(from.wx, from.wz) - load.size * 2 - (high ? ASIDE : 1);
+    const box = [from.wx - r, low, from.wz - r, from.wx + r, from.height + r, from.wz + r] as const;
+    solids.length = 0;
+    this.standing(...box, solids);
+    for (const o of this.all.values()) if (o.n < m.n && o.rest !== null) this.store.lying.get(o.name)?.solids.touching(...box, solids);
+    m.rest = settle(load, from, this.heightAt, solids);
+    this.store.lay(load, m.rest, this.heightAt);
+    this.stirred();
+  }
+
+  /** Something at a spot is gone or new: whatever was laid there later comes to rest afresh, and what lay on that. */
+  private disturb(spot: Place, size: number, after = -Infinity): void {
+    const spots = [{ wx: spot.wx, wz: spot.wz, size }];
+    const later = [...this.all.values()].filter((m) => m.rest !== null && m.n > after).sort((a, b) => a.n - b.n);
+    for (const m of later) {
+      const was = m.rest as Place;
+      if (!spots.some((s) => Math.hypot(s.wx - was.wx, s.wz - was.wz) < s.size + m.load.size)) continue;
+      this.settle(m);
+      const now = m.rest as Place;
+      if (Math.abs(now.height - was.height) > 1e-3) spots.push({ wx: was.wx, wz: was.wz, size: m.load.size });
+    }
+  }
+}

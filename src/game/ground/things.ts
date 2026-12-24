@@ -23,6 +23,8 @@ export const STICK = 1;
 export const SCRAP = 2;
 /** The shoots on a moss cushion. The cushion itself is a ball. */
 export const SHOOTS = 6;
+/** Somebody has carried it off (`thingStore.ts`): nothing is drawn, climbed or shaded for it. */
+export const GONE = 255;
 
 /** What a ball or stick is made of; picks its grain in the picture. */
 export const LOOK = Object.freeze({ crumb: 0, grain: 1, stone: 2, seed: 3, moss: 4, wood: 5, straw: 6, leaf: 7, shell: 8, bark: 9 });

@@ -172,6 +172,14 @@ export const WET_SAND = Object.freeze({ top: 1.4, fade: 1.8 });
  */
 export const DEPTH_LENGTHS = Object.freeze({ whole: 3, none: 4.5 });
 
+/**
+ * PICKING THINGS UP (`carry/`). `most`: what the worker can lift, mg; the others' go by `carry` in `ants/kinds.ts`. `slowest`: the share
+ * of her speed she has with that much. `reach`: how far from her jaws she can take hold of something, `side`: how far round to the side, against
+ * how far ahead, and `bigger`: how much nearer a big thing counts than a grain, all in her body lengths. `aim`, `lift` and `lay` are the seconds her head
+ * takes to go down to it, to bring it up, and to put it down.
+ */
+export const CARRY = Object.freeze({ most: 40, slowest: 0.5, reach: 0.45, side: 1.1, bigger: 0.3, aim: 0.16, lift: 0.26, lay: 0.24 });
+
 /** The soft spot under her where no shadow map draws her own shade: how dark in the middle, and how wide, in body lengths. */
 export const SPOT = Object.freeze({ dark: 0.95, wide: 0.8 });
 

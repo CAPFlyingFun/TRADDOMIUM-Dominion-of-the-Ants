@@ -69,6 +69,12 @@ export class SolidIndex implements SolidSource {
     this.plants?.gather(x0, y0, z0, x1, y1, z1, out);
   }
 
+  /** What stands in a box, but for what somebody laid down there. */
+  standing(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
+    this.things.gatherNatural(x0, y0, z0, x1, y1, z1, out);
+    this.plants?.gather(x0, y0, z0, x1, y1, z1, out);
+  }
+
   /** The ground changed: ask again for everything. */
   clear(): void {
     this.age += 1;

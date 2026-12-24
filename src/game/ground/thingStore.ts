@@ -3,13 +3,18 @@
  * climbing. A square asked for before it was made is made on the spot, so an
  * answer is never missing, only sometimes a twentieth of a millisecond late.
  *
+ * WHAT HAS BEEN CARRIED OFF is left out of its square, whenever that is made, and
+ * what has been laid down somewhere is kept here as a little square of its own.
+ *
  * Pure.
  */
+import { layOut, loadOf, piecesFrom, type Load, type Place } from './load';
 import { SCRAPS, SCRAP_THICK } from './scraps';
 import { plateOf, SolidList } from './solidBox';
 import type { Solid, SurfaceKind } from './surface';
+import { addressOf, type ThingAddress } from './thingName';
 import {
-  AT_EXTRA, AT_FOOT, AT_LOOK, BALL, BITS, CLASSES, CRUMBS, LOOK, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings, type ThingMaker,
+  AT_EXTRA, AT_FOOT, AT_LOOK, BALL, BITS, CLASSES, CRUMBS, GONE, LOOK, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings, type ThingMaker,
 } from './things';
 
 /** Things standing lower than this out of the ground are walked over, not on, cm. */
@@ -22,10 +27,21 @@ interface Held {
   solids: SolidList | null;
 }
 
+/** A thing that somebody laid down. */
+export interface Laid {
+  readonly load: Load;
+  readonly at: Place;
+  readonly square: SquareOfThings;
+  readonly solids: SolidList;
+}
+
 const key = (ix: number, iz: number): number => (ix + 16_777_216) * 33_554_432 + (iz + 16_777_216);
 
 export class ThingStore {
   private readonly held: Map<number, Held>[] = CLASSES.map(() => new Map());
+  /** By square, the things that aren't where nature put them. */
+  private readonly gone: Map<number, Set<number>>[] = CLASSES.map(() => new Map());
+  private readonly laid = new Map<string, Laid>();
   /** Squares made since the start: what streaming cost. */
   made = 0;
 
@@ -40,6 +56,7 @@ export class ThingStore {
     let h = this.held[size].get(k);
     if (h === undefined) {
       h = { square: this.maker.square(size, ix, iz), solids: null };
+      for (const i of this.gone[size].get(k) ?? []) leaveOut(h.square, i);
       this.held[size].set(k, h);
       this.made += 1;
     }
@@ -50,8 +67,56 @@ export class ThingStore {
     return this.get(size, ix, iz).square;
   }
 
+  /** The thing of this name as nature made it, wherever it is now. Null: there is none, or it can't be lifted. */
+  load(name: string): Load | null {
+    const a = addressOf(name);
+    // Made afresh: in the square that is kept it may be left out.
+    return a === null ? null : loadOf(this.maker.square(a.size, a.ix, a.iz), a.i, name);
+  }
+
+  /** It isn't in its own place any more, or it is again. */
+  setGone(a: ThingAddress, gone: boolean): void {
+    const k = key(a.ix, a.iz), list = this.gone[a.size].get(k) ?? new Set<number>();
+    if (list.has(a.i) === gone) return;
+    if (gone) list.add(a.i);
+    else list.delete(a.i);
+    if (list.size === 0) this.gone[a.size].delete(k);
+    else this.gone[a.size].set(k, list);
+    const h = this.held[a.size].get(k);
+    if (h === undefined) return;
+    // The square itself stays the same one: whoever draws it holds on to it.
+    if (gone) leaveOut(h.square, a.i);
+    else {
+      h.square.form.set(this.maker.square(a.size, a.ix, a.iz).form);
+      for (const i of list) leaveOut(h.square, i);
+    }
+    h.solids = null;
+  }
+
+  /** Something lies here now. */
+  lay(load: Load, at: Place, heightAt: (wx: number, wz: number) => number): Laid {
+    const square = layOut(load, at, heightAt), laid = { load, at, square, solids: solidsOf(square) };
+    this.laid.set(load.name, laid);
+    return laid;
+  }
+
+  /** Nothing of that name lies about any more. */
+  liftLaid(name: string): void {
+    this.laid.delete(name);
+  }
+
+  get lying(): ReadonlyMap<string, Laid> {
+    return this.laid;
+  }
+
   /** Everything to climb whose box touches this one. */
   gather(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
+    this.gatherNatural(x0, y0, z0, x1, y1, z1, out);
+    for (const l of this.laid.values()) l.solids.touching(x0, y0, z0, x1, y1, z1, out);
+  }
+
+  /** The same, without what somebody laid there. */
+  gatherNatural(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
     // Grains are too low to matter. A thing can stick out of its square by half its length.
     this.sift(CRUMBS, 1.7, x0, y0, z0, x1, y1, z1, out);
     this.sift(BITS, 5, x0, y0, z0, x1, y1, z1, out);
@@ -83,16 +148,23 @@ export class ThingStore {
   }
 }
 
-/** The things in a square that stand high enough to climb. */
 /** A grain or crumb too low to climb or bump into. */
 export const isLoose = (form: number, d: Float32Array, o: number): boolean => form === BALL && d[o + AT_EXTRA] < LOW && d[o + AT_LOOK] !== LOOK.moss;
 
+function leaveOut(sq: SquareOfThings, first: number): void {
+  if (first >= sq.count || sq.form[first] === GONE) return;
+  const n = piecesFrom(sq, first);
+  sq.form.fill(GONE, first, first + n);
+}
+
+/** The things in a square that stand high enough to climb. */
 export function solidsOf(sq: SquareOfThings): SolidList {
   const list = new SolidList();
   const d = sq.data;
   for (let i = 0; i < sq.count; i += 1) {
     const o = i * STRIDE;
     const form = sq.form[i];
+    if (form === GONE) continue;
     const x = sq.x + d[o + 9], y = sq.level + d[o + 10], z = sq.z + d[o + 11];
     const sx = Math.hypot(d[o], d[o + 1], d[o + 2]), sy = Math.hypot(d[o + 3], d[o + 4], d[o + 5]), sz = Math.hypot(d[o + 6], d[o + 7], d[o + 8]);
     const kind = KINDS[d[o + AT_LOOK]] ?? 'soil';

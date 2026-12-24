@@ -262,9 +262,48 @@ try {
   await face(anna);
   await shot(anna, 'anna-sees-ben');
 
+  // Anna picks something up, holds it, puts it down, and picks it up again. Where is it for each of them?
+  const things = ({ page }) => page.evaluate(() => {
+    const { loads, detail } = window.dominion.inside, spots = {};
+    for (const [who, h] of loads.held) spots[h.load.name] = { who, at: [h.place.wx, h.place.height, h.place.wz], drawn: h.drawn };
+    for (const l of detail.lying.lying.values()) spots[l.load.name] ??= { at: [l.at.wx, l.at.height, l.at.wz] };
+    return { state: loads.state, spots };
+  });
+  const both = async (ms) => {
+    await Promise.all([play(anna, ms), play(ben, ms)]);
+    return [await things(anna), await things(ben)];
+  };
+  const same = (one, other) => {
+    const names = Object.keys(one.spots);
+    return names.length === 1 && other.spots[names[0]] !== undefined ? hyp(...one.spots[names[0]].at.map((v, i) => v - other.spots[names[0]].at[i])) : Infinity;
+  };
+  let [hers, his] = await both(200);
+  for (let i = 0; i < 40 && hers.state !== 'ready'; i++) {
+    await anna.page.keyboard.down('KeyW');
+    await both(60);
+    await anna.page.keyboard.up('KeyW');
+    [hers, his] = await both(250);
+  }
+  check(hers.state === 'ready', 'Anna finds something she can take');
+  await anna.page.keyboard.press('KeyG');
+  [hers, his] = await both(1500);
+  const [name] = Object.keys(hers.spots);
+  check(hers.state === 'full' && his.spots[name]?.who !== undefined && his.spots[name].drawn, `Anna has ${name}, and Ben sees her with it`);
+  check(same(hers, his) < 0.12, `in the same place to ${same(hers, his).toFixed(3)} cm`);
+  await shot(ben, 'ben-sees-anna-carry');
+  await anna.page.keyboard.press('KeyG');
+  [hers, his] = await both(1500);
+  check(hers.state !== 'full' && his.spots[name]?.who === undefined && same(hers, his) < 0.01, `put down, it lies in the same place for both to ${same(hers, his).toFixed(4)} cm`);
+  await shot(ben, 'ben-sees-it-lie');
+  await anna.page.keyboard.press('KeyG');
+  [hers, his] = await both(1200);
+  check(hers.state === 'full' && Object.values(his.spots).some((t) => t.who !== undefined), 'and she takes it up again');
+
   // Anna leaves by the door; Ben is alone straight away.
   await anna.page.evaluate(() => window.dominion.leave());
   b = await play(ben, 800);
+  his = await things(ben);
+  check(Object.values(his.spots).every((t) => t.who === undefined) && Object.keys(his.spots).length > 0, 'what she had in her jaws lies where she stood');
   check(b.status.players === 1 && b.other.at(-1)?.[0] !== b.mine.at(-1)[0], 'when Anna leaves, she is gone from Ben’s world');
 } finally {
   await browser.close();

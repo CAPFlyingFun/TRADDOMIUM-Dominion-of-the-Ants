@@ -15,6 +15,7 @@ import { Host } from './Host';
 import { HostedLink } from './HostedLink';
 import { localWire } from './loopback';
 import { STEP_MS } from './protocol';
+import type { ThingState, WireSpot } from './things';
 
 export interface Identity {
   /** Stays the same on this phone between visits. */
@@ -64,6 +65,16 @@ export interface WorldLink {
   others(): readonly RemoteAnt[];
   /** The host said no and this is where she really is. */
   onCorrection(cb: (pose: AntPose) => void): () => void;
+  /** My own id in this world, as `ThingState.by` says it. */
+  readonly me: string;
+  /** Everything that isn't in its own place, by name (`things.ts`). */
+  readonly things: ReadonlyMap<string, ThingState>;
+  /** One of them changed, or (`fresh` false) was so already when we came in. */
+  onThing(cb: (thing: ThingState, fresh: boolean) => void): () => void;
+  /** Ask to have this. The answer comes through `onThing`, whatever it is. */
+  grab(name: string, hold: WireSpot): void;
+  /** Let go of whatever I have. */
+  drop(at: WireSpot): void;
   /** Ask for a settings change. In a room only its creator may. */
   requestSettings(next: Partial<WorldSettings>): void;
   close(): void;

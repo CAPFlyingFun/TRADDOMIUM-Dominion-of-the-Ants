@@ -18,6 +18,10 @@
  * trusts a phone that says "my feet are on something". What it does know is
  * speed, time in the air, and the size of the island.
  *
+ * WHO HAS WHAT is decided here too, first come first served (`things.ts`). It
+ * knows no pebble by sight, only which square it belongs to and where it was
+ * last let go of, and that is enough to say whether she can have reached it.
+ *
  * TIME IN THE AIR IS HERS, NOT THE CLOCK'S. A phone that stops for a second in the
  * middle of a hop has an ant that stopped too, so a long silence counts as next to
  * no time aloft. And playing alone nobody can be cheated: there her word is good.
@@ -32,12 +36,14 @@ import { ANT_KINDS, hopHeightOf, topSpeedOf, type AntKindId } from '../ants/kind
 import { readSettings, type WorldSettings } from '../settings';
 import { startSpot } from '../world/start';
 import { Territories, type Visitor } from '../world/territories';
+import { addressOf, spanOf, squareMiddle } from '../ground/thingName';
 import { ClockLine } from './ClockLine';
 import { AIR, OUT_OF_SIGHT, SPEED_STEPS, STEPS_PER_CM, WATER, copyWirePose, newWirePose, readPose, sameWirePose, type WirePose } from './pose';
 import {
   CLAIM, CLAIM_BYTES, CLAIM_MS, PING, PING_BYTES, PROTOCOL, ViewWriter, readPhoneMessage, viewOf, writeClock, writeCorrection,
   type Hello, type HostMessage, type Person, type RoomState, type SorryReason,
 } from './protocol';
+import { MOST_MOVED, readThing, THINGS_AT_ONCE, type ThingState, type WireSpot } from './things';
 
 // ---- Moving ----------------------------------------------------------------
 /** Slack on top speed, for rounding and for a phone's clock running a touch fast. */
@@ -97,6 +103,10 @@ const EDGE = 1.1;
 const REPEATS = 2;
 const REPEAT_GAP_MS = 500;
 
+// ---- Carrying -------------------------------------------------------------------
+/** cm past a thing's place that she may be when she takes hold of it, and from herself when she lets go: a twig's length, and how far she may fly while word of it travels. */
+const ARMS = 60;
+
 // ---- Rubbish ------------------------------------------------------------------
 /** Messages a phone may send each second; honest ones send about 16. */
 const PER_SECOND = 40;
@@ -125,6 +135,8 @@ export interface RoomSave {
   readonly creator: string;
   readonly settings: WorldSettings;
   readonly joined: number;
+  /** What isn't in its own place. Left out by rooms from before there was carrying. */
+  readonly things?: readonly ThingState[];
   readonly people: readonly {
     readonly player: string;
     readonly id: string;
@@ -201,6 +213,8 @@ interface Member {
   airFrom: number;
   /** Changes with every new pose; 0 is never used. */
   version: number;
+  /** The name of what she has in her jaws. */
+  holding: string | null;
 }
 
 const MOST_SEATS = 64;
@@ -225,6 +239,9 @@ export class Host {
   private readonly writer = new ViewWriter(MOST_SEATS);
   private readonly claim = newWirePose();
   private readonly visitors: Visitor[] = [];
+  /** By name, everything that isn't in its own place, in the order it was last changed. */
+  private readonly moved = new Map<string, ThingState>();
+  private changes = 0;
   /** Which parts of the island are awake. */
   readonly territories = new Territories();
   /** Goes up when something changed that must not be lost: who is in the room, who made it, its settings. */
@@ -331,6 +348,8 @@ export class Host {
     else if (link.member === null) return false;
     else if (message.kind === 'settings') this.onSettings(link, link.member, message.settings, nowMs);
     else if (message.kind === 'who') link.port.send({ kind: 'room', room: this.room() });
+    else if (message.kind === 'grab') this.onGrab(link, link.member, message.name, message.hold);
+    else if (message.kind === 'drop') this.letGo(link.member, message.at);
     else this.onBye(link, link.member, nowMs);
     return true;
   }
@@ -397,8 +416,12 @@ export class Host {
   private welcome(link: Connection, member: Member, nowMs: number): void {
     link.port.send({
       kind: 'welcome', you: member.id, worldMs: this.worldMs(nowMs), hostMs: nowMs - this.startedAt,
-      at: { wx: member.pose.x / STEPS_PER_CM, wz: member.pose.z / STEPS_PER_CM }, room: this.room(),
+      at: { wx: member.pose.x / STEPS_PER_CM, wz: member.pose.z / STEPS_PER_CM }, room: this.room(), moved: this.moved.size,
     });
+    const things = [...this.moved.values()];
+    for (let i = 0; i < things.length; i += THINGS_AT_ONCE) {
+      link.port.send({ kind: 'things', first: i === 0, last: i + THINGS_AT_ONCE >= things.length, things: things.slice(i, i + THINGS_AT_ONCE) });
+    }
   }
 
   private newMember(player: string, id: string, name: string, ant: AntKindId, nowMs: number): Member {
@@ -406,7 +429,7 @@ export class Host {
       player, id, name, ant, color: '', seat: -1, link: null, seenAt: nowMs,
       pose: newWirePose(), footing: newWirePose(), hasPlace: false, placed: false, freeHeight: true,
       budget: 0, fall: 0, budgetAt: nowMs, agreedAt: nowMs, creditUntil: 0,
-      correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airMs: null, airFrom: 0, version: 0,
+      correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airMs: null, airFrom: 0, version: 0, holding: null,
     };
   }
 
@@ -450,6 +473,7 @@ export class Host {
 
   private leaveSeat(member: Member): void {
     if (member.seat < 0) return;
+    this.letGo(member);
     this.seats[member.seat] = null;
     member.seat = -1;
     this.roomChanged(null);
@@ -508,6 +532,62 @@ export class Host {
     this.easeUntil = nowMs + SETTINGS_GRACE_MS;
     this.mustSave += 1;
     this.roomChanged(null);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Carrying
+  // ---------------------------------------------------------------------------
+
+  /** This is so from now on, and everybody hears of it. */
+  private change(thing: Omit<ThingState, 'n'>): void {
+    this.changes += 1;
+    const now: ThingState = { ...thing, n: this.changes };
+    this.moved.delete(now.name);
+    if (now.by !== undefined || now.at !== undefined) this.moved.set(now.name, now);
+    this.tell(now);
+  }
+
+  private tell(thing: ThingState): void {
+    for (const link of this.links) if (link.member !== null) link.port.send({ kind: 'thing', thing });
+  }
+
+  private onGrab(link: Connection, m: Member, name: string, hold: WireSpot): void {
+    const now = this.moved.get(name);
+    if (now?.by !== undefined || m.holding !== null || !this.canReach(m, name, now)) {
+      // Not hers. Say how it really is with it, so her phone puts it back.
+      link.port.send({ kind: 'thing', thing: now ?? { name, n: this.changes } });
+      return;
+    }
+    m.holding = name;
+    this.change({ name, by: m.id, hold });
+    this.makeRoom();
+  }
+
+  private canReach(m: Member, name: string, now: ThingState | undefined): boolean {
+    const home = addressOf(name);
+    if (home === null) return false;
+    if (this.alone) return true;
+    const x = m.pose.x / STEPS_PER_CM, z = m.pose.z / STEPS_PER_CM;
+    if (now?.at !== undefined) return Math.hypot(now.at[0] / STEPS_PER_CM - x, now.at[2] / STEPS_PER_CM - z) < ARMS;
+    const { wx, wz } = squareMiddle(home), half = spanOf(home.size) / 2;
+    return Math.hypot(Math.max(0, Math.abs(wx - x) - half), Math.max(0, Math.abs(wz - z) - half)) < ARMS;
+  }
+
+  /** She has nothing in her jaws any more. Left without a word, it lies where her feet last were. */
+  private letGo(m: Member, at?: WireSpot): void {
+    if (m.holding === null) return;
+    const name = m.holding, { pose, footing } = m;
+    m.holding = null;
+    const far = at === undefined ? Infinity : Math.hypot(at[0] - pose.x, at[1] - pose.height, at[2] - pose.z) / STEPS_PER_CM;
+    this.change({ name, at: at !== undefined && (this.alone || far < ARMS) ? at : [footing.x, footing.height, footing.z, footing.turn] });
+  }
+
+  /** No more is remembered than a room can hold. */
+  private makeRoom(): void {
+    for (const t of this.moved.values()) {
+      if (this.moved.size <= MOST_MOVED) return;
+      if (t.by === undefined) this.change({ name: t.name });
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -694,7 +774,12 @@ export class Host {
       player: m.player, id: m.id, name: m.name, ant: m.ant,
       seenAt: m.link === null ? m.seenAt : nowMs, pose: m.hasPlace ? { ...m.pose } : null,
     }));
-    return { format: 1, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, people };
+    // Nobody holds anything after a restart: it lies where she stood.
+    const things = [...this.moved.values()].map((t): ThingState => {
+      const f = t.by === undefined ? undefined : [...this.members.values()].find((m) => m.id === t.by)?.footing;
+      return f === undefined ? t : { name: t.name, n: t.n, at: [f.x, f.height, f.z, f.turn] };
+    });
+    return { format: 1, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, people };
   }
 
   private restore(raw: unknown, nowMs: number): void {
@@ -705,6 +790,12 @@ export class Host {
     this.before = this.settings;
     this.bornAt = Math.min(nowMs, saved.bornAt);
     this.joined = saved.joined;
+    for (const raw of saved.things ?? []) {
+      const t = readThing(raw);
+      if (t?.at === undefined) continue;
+      this.moved.set(t.name, t);
+      this.changes = Math.max(this.changes, t.n);
+    }
     for (const p of saved.people) {
       const member = this.newMember(p.player, p.id, p.name, p.ant, p.seenAt);
       if (p.pose !== null) {

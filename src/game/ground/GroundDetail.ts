@@ -16,6 +16,9 @@ import { LOOSE_SHARE, type Level } from '../graphics';
 import { GroundMesh, MESH_SIZES } from './GroundMesh';
 import type { GroundLook } from './look';
 import type { PictureUniforms } from './Pictures';
+import type { Load, Place } from './load';
+import { MovedThings } from './moved';
+import { MovedView, type Mover } from './MovedView';
 import { NearShadow } from './NearShadow';
 import type { NearShadowSize } from './nearShadowSizes';
 import { GroundPaint } from './paint';
@@ -62,6 +65,8 @@ export class GroundDetail implements SolidSource {
   private mesh: GroundMesh;
   private readonly store: ThingStore;
   private readonly things: ThingsView;
+  private readonly moved: MovedThings;
+  private readonly movedView: MovedView;
   private readonly plants: PlantSolids;
   private readonly solids: SolidIndex;
   /** What hides her from the camera goes see-through. */
@@ -96,7 +101,12 @@ export class GroundDetail implements SolidSource {
     this.store = new ThingStore(new ThingMaker(this.shape, heightAt, (wx, wz) => this.plants.under(wx, wz)));
     this.solids = new SolidIndex(this.store, this.plants);
     this.things = new ThingsView(this.store, this.paint, this.see.uniforms);
-    this.group.add(this.mesh.group, this.things.group);
+    this.moved = new MovedThings(this.store, (x0, y0, z0, x1, y1, z1, out) => this.solids.standing(x0, y0, z0, x1, y1, z1, out), heightAt, () => {
+      this.solids.clear();
+      this.things.touch();
+    });
+    this.movedView = new MovedView(this.store, this.paint, this.see.uniforms);
+    this.group.add(this.mesh.group, this.things.group, this.movedView.group, this.movedView.rim);
     this.sun = options.sun ?? null;
   }
 
@@ -164,16 +174,42 @@ export class GroundDetail implements SolidSource {
         this.plants.clear();
         this.solids.clear();
         this.things.reset();
+        this.moved.groundChanged();
       }
       this.things.update(at, height, above, this.speed, length, clock);
       if (first) this.things.finish();
     }
+    this.moved.look(at);
     // After the things, which move the picture of what they darken.
     this.paint.moveTo(at, height);
     this.paint.length = length;
     this.paint.stand(Math.max(0, 1 - above / 0.8), this.shadow === null ? length : 0);
     this.paint.cut = near ? this.mesh.radius : 0;
     if (near) this.workAhead(at, height);
+  }
+
+  /** Everything that lies on the ground, for whoever looks for something to take hold of. */
+  get lying(): ThingStore {
+    return this.store;
+  }
+
+  /** The thing of this name has been picked up, or let go of at a place, or is back where nature put it. */
+  pickUp(name: string): void {
+    this.moved.lift(name);
+  }
+
+  /** Returns where it comes to rest, or null when that is out of sight. */
+  letGo(load: Load, n: number, from: Place, near: WorldPoint): Place | null {
+    return this.moved.drop(load, n, from, near);
+  }
+
+  goHome(name: string): void {
+    this.moved.goHome(name);
+  }
+
+  /** After everybody has moved: draw what is in jaws or on its way down, what was laid somewhere, and the rim round what she could take. */
+  showMoved(at: WorldPoint, height: number, movers: readonly Mover[], reach: Mover | null): void {
+    this.movedView.update(at, height, movers, this.moved.version, reach);
   }
 
   /** After the camera is in its place: fade what is between it and her. `seen` is false when she looks out of her own eyes. */
@@ -191,14 +227,15 @@ export class GroundDetail implements SolidSource {
   }
 
   /** For whoever counts what is drawn: the ground close by, what lies on it, how much of that there is, how often it was listed anew, and whether something is see-through. */
-  get parts(): { readonly ground: THREE.Object3D; readonly things: THREE.Object3D; readonly thingCount: number; readonly thingLists: number; readonly seeThrough: boolean } {
-    return { ground: this.mesh.group, things: this.things.group, thingCount: this.things.count, thingLists: this.things.written, seeThrough: this.thinned };
+  get parts(): { readonly ground: THREE.Object3D; readonly things: THREE.Object3D; readonly moved: THREE.Object3D; readonly thingCount: number; readonly thingLists: number; readonly seeThrough: boolean } {
+    return { ground: this.mesh.group, things: this.things.group, moved: this.movedView.group, thingCount: this.things.count, thingLists: this.things.written, seeThrough: this.thinned };
   }
 
   /** Before the picture is taken: only what is in it. */
   look(view: View, sight: InSight): void {
     this.mesh.look(view);
     if (this.things.group.visible) sight.cut(this.things.group, this.things.written, view, this.shades());
+    sight.cut(this.movedView.group, this.movedView.written, view, this.shades());
   }
 
   /** The materials that can thin, on or off. Also for having them built before they are needed. */
@@ -207,6 +244,7 @@ export class GroundDetail implements SolidSource {
     this.thinned = on;
     this.props.thin(on);
     this.things.thin(on);
+    this.movedView.thin(on);
   }
 
   /** Have what she is about to climb worked out before she reaches it. */
@@ -262,6 +300,7 @@ export class GroundDetail implements SolidSource {
   dispose(): void {
     this.mesh.dispose();
     this.things.dispose();
+    this.movedView.dispose();
     this.props.dispose();
     this.paint.dispose();
     this.shadow?.dispose();

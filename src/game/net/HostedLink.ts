@@ -22,6 +22,7 @@ import {
   CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, PING_MS, PROTOCOL, VIEW, readHostMessage, readView, viewOf,
   writeClaim, writePing, type HostMessage, type PhoneMessage, type RoomState, type SorryReason, type Welcome,
 } from './protocol';
+import type { ThingState, WireSpot } from './things';
 
 /** One try at connecting may take this long. */
 const TRY_MS = 8000;
@@ -76,7 +77,11 @@ export class HostedLink implements WorldLink {
   private turnAway: (reason: Error) => void = () => {};
 
   private begin: WorldPoint = startSpot(0);
-  private me = '';
+  me = '';
+  readonly things = new Map<string, ThingState>();
+  /** While they are being told after a welcome: those we knew of that haven't been named yet. */
+  private unsaid = new Set<string>();
+  private readonly heardOfThings = new Set<(thing: ThingState, fresh: boolean) => void>();
   private room: RoomState | null = null;
   private readonly seats = new Map<number, string>();
   private readonly crowd = new Others();
@@ -175,6 +180,34 @@ export class HostedLink implements WorldLink {
     return () => {
       this.corrections.delete(cb);
     };
+  }
+
+  onThing(cb: (thing: ThingState, fresh: boolean) => void): () => void {
+    this.heardOfThings.add(cb);
+    return () => {
+      this.heardOfThings.delete(cb);
+    };
+  }
+
+  grab(name: string, hold: WireSpot): void {
+    if (this.phase === 'in') this.send({ kind: 'grab', name, hold });
+    // Nobody to ask: it stays as it is.
+    else this.sayThing(this.things.get(name) ?? { name, n: 0 }, true);
+  }
+
+  drop(at: WireSpot): void {
+    if (this.phase === 'in') this.send({ kind: 'drop', at });
+  }
+
+  private sendHome(): void {
+    for (const name of this.unsaid) this.sayThing({ name, n: 0 }, false);
+    this.unsaid.clear();
+  }
+
+  private sayThing(thing: ThingState, fresh: boolean): void {
+    if (thing.by === undefined && thing.at === undefined) this.things.delete(thing.name);
+    else this.things.set(thing.name, thing);
+    for (const cb of [...this.heardOfThings]) cb(thing, fresh);
   }
 
   requestSettings(next: Partial<WorldSettings>): void {
@@ -341,6 +374,19 @@ export class HostedLink implements WorldLink {
       case 'room':
         this.onRoom(message.room);
         return;
+      case 'thing':
+        this.sayThing(message.thing, true);
+        return;
+      case 'things': {
+        // What we knew before and isn't said again has gone home meanwhile.
+        if (message.first) this.unsaid = new Set(this.things.keys());
+        for (const t of message.things) {
+          this.unsaid.delete(t.name);
+          this.sayThing(t, false);
+        }
+        if (message.last) this.sendHome();
+        return;
+      }
       case 'sorry':
         this.end(ENDINGS[message.why] ?? 'failed', message.words !== '' ? message.words : NO_ANSWER);
     }
@@ -361,6 +407,10 @@ export class HostedLink implements WorldLink {
     this.onAge(m.worldMs, trip, now);
     this.me = m.you;
     this.onRoom(m.room);
+    if (m.moved === 0) {
+      this.unsaid = new Set(this.things.keys());
+      this.sendHome();
+    }
     this.crowd.restart(this.hostNow(now));
     this.ping(now);
     if (this.entered) return;

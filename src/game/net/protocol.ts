@@ -4,8 +4,8 @@
  * Rare things (joining, who is here, settings) are plain JSON with a `kind`.
  * Things said many times a second are a few bytes, laid out at the bottom.
  *
- *   phone → host   hello · settings · who · bye      + claim, ping
- *   host → phone   welcome · room · sorry            + view, correction, clock
+ *   phone → host   hello · settings · who · grab · drop · bye     + claim, ping
+ *   host → phone   welcome · room · things · thing · sorry        + view, correction, clock
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
  *
@@ -16,9 +16,11 @@
  */
 import { ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
 import { POSE_BYTES, readPose, writePose, type WirePose } from './pose';
+import { readHold, readPlaceSpot, readThing, type ThingState, type WireSpot } from './things';
+import { addressOf } from '../ground/thingName';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -74,17 +76,27 @@ export interface Welcome {
   readonly hostMs: number;
   readonly at: { readonly wx: number; readonly wz: number };
   readonly room: RoomState;
+  /** How many things aren't in their own places. They follow in `things`, if there are any. */
+  readonly moved: number;
 }
 
 export type PhoneMessage =
   | Hello
   | { readonly kind: 'settings'; readonly settings: unknown }
   | { readonly kind: 'who' }
+  /** She has closed her jaws on this, and holds it so. */
+  | { readonly kind: 'grab'; readonly name: string; readonly hold: WireSpot }
+  /** She lets go of what she has, here. */
+  | { readonly kind: 'drop'; readonly at: WireSpot }
   | { readonly kind: 'bye' };
 
 export type HostMessage =
   | Welcome
   | { readonly kind: 'room'; readonly room: RoomState }
+  /** Everything out of its place, in parts, after a welcome. What a phone knew of and none of them names has gone home. */
+  | { readonly kind: 'things'; readonly first: boolean; readonly last: boolean; readonly things: readonly ThingState[] }
+  /** One thing changed hands. */
+  | { readonly kind: 'thing'; readonly thing: ThingState }
   | { readonly kind: 'sorry'; readonly why: SorryReason; readonly words: string };
 
 type Loose = Readonly<Record<string, unknown>>;
@@ -122,6 +134,14 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       };
     case 'settings':
       return isObject(raw.settings) ? { kind: 'settings', settings: raw.settings } : null;
+    case 'grab': {
+      const hold = readHold(raw.hold);
+      return hold === null || addressOf(raw.name) === null ? null : { kind: 'grab', name: raw.name as string, hold };
+    }
+    case 'drop': {
+      const at = readPlaceSpot(raw.at);
+      return at === null ? null : { kind: 'drop', at };
+    }
     case 'who':
     case 'bye':
       return { kind: raw.kind };
@@ -149,11 +169,17 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       const room = readRoom(raw.room);
       if (room === null || typeof raw.you !== 'string' || !isNumber(raw.worldMs) || !isNumber(raw.hostMs)) return null;
       if (!isObject(raw.at) || !isNumber(raw.at.wx) || !isNumber(raw.at.wz)) return null;
-      return { kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room };
+      return { kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room, moved: isNumber(raw.moved) ? raw.moved : 0 };
     }
     case 'room': {
       const room = readRoom(raw.room);
       return room === null ? null : { kind: 'room', room };
+    }
+    case 'things':
+      return Array.isArray(raw.things) ? { kind: 'things', first: raw.first === true, last: raw.last === true, things: raw.things.map(readThing).filter((t) => t !== null) } : null;
+    case 'thing': {
+      const thing = readThing(raw.thing);
+      return thing === null ? null : { kind: 'thing', thing };
     }
     case 'sorry':
       return { kind: 'sorry', why: raw.why as SorryReason, words: typeof raw.words === 'string' ? raw.words : '' };

@@ -47,6 +47,7 @@ export interface ControlFrame {
   readonly lift: number;
   /** Pressed since the last frame. */
   readonly jump: boolean;
+  readonly grab: boolean;
   readonly switchView: boolean;
   /** She keeps going by herself (`course.ts`). `lockX`, `lockY`: which way the push was when she was locked. */
   readonly locked: boolean;
@@ -59,7 +60,7 @@ export interface ControlFrame {
 /** What the buttons of the pace picker are called, before the pace's own name, and the one that opens it. */
 const PACE = 'pace-';
 const PICK = 'pace-menu';
-type ButtonId = 'rise' | 'land' | 'jump' | 'view' | 'lock';
+type ButtonId = 'rise' | 'land' | 'jump' | 'grab' | 'view' | 'lock';
 
 /** Shares of the stick's reach: a sideways wobble that isn't steering, and how far back is a wish to stop. */
 const STEER_FROM = 0.2;
@@ -90,6 +91,7 @@ export class Controls {
   private readonly nubAt: Move = { x: 0, y: 0 };
   private fly = false;
   private jump = false;
+  private grab = false;
   private view = false;
   /** The panel was open last frame, and everything has been let go of. */
   private still = false;
@@ -108,7 +110,7 @@ export class Controls {
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
-    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, jump: false, switchView: false,
+    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, jump: false, grab: false, switchView: false,
     locked: false, lockX: 0, lockY: 1, steer: 0,
   };
 
@@ -164,10 +166,11 @@ export class Controls {
   private finish(f: { -readonly [K in keyof ControlFrame]: ControlFrame[K] }): void {
     f.fly = this.fly;
     f.jump = this.jump;
+    f.grab = this.grab;
     f.switchView = this.view;
     f.lift = Math.min(1, Math.max(-1, this.held('KeyE') - this.held('KeyQ')
       + (cockpit.flying ? +this.thumbs.held('rise') - +this.thumbs.held('jump') : 0)));
-    this.fly = this.jump = this.view = false;
+    this.fly = this.jump = this.grab = this.view = false;
     this.show();
   }
 
@@ -204,7 +207,7 @@ export class Controls {
     this.hush = false;
     this.thumbs.clear();
     this.keys.clear();
-    this.fly = this.jump = this.view = false;
+    this.fly = this.jump = this.grab = this.view = false;
     this.unpress();
     this.drawStick();
   }
@@ -263,6 +266,7 @@ export class Controls {
     movable('rise', `${FACES}${ICONS.fly}${ICONS.up}<span>Fly</span>`, pad, { id: 'fly', label: 'Fly', air: { id: 'up', label: 'Up' } });
     movable('land', `${FACES}${ICONS.land}<span>Land</span>`, pad, { id: 'land', label: 'Land', airOnly: true });
     movable('jump', `${FACES}${ICONS.jump}${ICONS.down}<span>Hop</span>`, pad, { id: 'hop', label: 'Hop', air: { id: 'down', label: 'Down' } });
+    movable('grab', `${FACES}${ICONS.grab}${ICONS.drop}<span>Grab</span>`, pad, { id: 'grab', label: 'Grab', air: { id: 'grab', label: 'Grab' } });
     movable('view', `${ICONS.eye}<span>View</span>`, layer, { id: 'view', label: 'View' }, 'Look through her eyes');
     // Last, so it lies over a stick that was put down close to it.
     layer.append(picker.element);
@@ -309,14 +313,14 @@ export class Controls {
 
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
-    const { flies, flying, spent, firstPerson, editing } = cockpit;
+    const { flies, flying, spent, firstPerson, editing } = cockpit, grab = editing ? 'ready' : cockpit.grab;
     const panelOpen = hushed();
     if (panelOpen) this.picker.open(false);
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, spent, flying: flying && !editing });
     // The buttons have a layout for each. While they are being arranged, the tab says which.
     const air = editing ? this.layout.mode === 'air' : flying;
     this.layout.turn(air ? 'air' : 'ground');
-    const now = `${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32}`;
+    const now = `${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32} ${grab}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
@@ -332,6 +336,12 @@ export class Controls {
     b('jump').classList.toggle('is-sink', air);
     b('jump').setAttribute('aria-label', air ? 'Down' : 'Hop');
     (b('jump').querySelector('span') as HTMLElement).textContent = air ? 'Down' : 'Hop';
+    // Dim while there is nothing in reach, or nothing she could lift. Up in the air that is nearly always, so there it is gone.
+    b('grab').hidden = grab === 'none' && air;
+    b('grab').classList.toggle('is-resting', grab === 'none' || grab === 'heavy');
+    b('grab').classList.toggle('is-full', grab === 'full');
+    b('grab').setAttribute('aria-label', grab === 'full' ? 'Drop' : 'Grab');
+    (b('grab').querySelector('span') as HTMLElement).textContent = grab === 'full' ? 'Drop' : 'Grab';
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
   }
@@ -463,6 +473,7 @@ export class Controls {
         if (cockpit.flies) this.fly = true;
         else this.jump = true;
       }
+      if (e.code === 'KeyG') this.grab = true;
       if (e.code === 'KeyC') this.mine.nextPace();
       const pace = PACES[Number(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0) - 1];
       if (pace !== undefined) this.pick(pace.id);
@@ -479,6 +490,7 @@ export class Controls {
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.flying)) this.fly = true;
     if (id === 'jump' && !cockpit.flying) this.jump = true;
+    if (id === 'grab') this.grab = true;
     if (id === 'view') this.view = true;
     this.show();
   }

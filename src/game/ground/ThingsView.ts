@@ -19,7 +19,7 @@ import { SCRAPS, SCRAP_THICK } from './scraps';
 import { LOOSE_LENGTHS } from '../settings';
 import { isLoose, type ThingStore } from './thingStore';
 import { SEE_THROUGH_DEFINES, SEE_THROUGH_HEAD, seeThroughTest, type SeeThrough } from './SeeThrough';
-import { AT_SEEN, BALL, BITS, CLASSES, GRAINS, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings } from './things';
+import { AT_SEEN, BALL, BITS, CLASSES, GONE, GRAINS, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings } from './things';
 import { MATERIALS } from './materials';
 import { LEVELS_GLSL, PICTURES_GLSL, reads } from './Pictures';
 import { LAYER } from './tiles';
@@ -57,9 +57,8 @@ export class ThingsView {
   private readonly worn: { mesh: THREE.InstancedMesh; whole: THREE.Material; thinned: THREE.Material }[] = [];
   private readonly depths: THREE.MeshDepthMaterial[] = [];
   private readonly shades: THREE.BufferGeometry[] = [];
-  private readonly ant = { value: new THREE.Vector3() };
-  /** Where it was last looked at from. The shadow pass has no other way to know. */
-  private readonly eye = { value: new THREE.Vector3() };
+  /** Where it was last looked at from is among them. The shadow pass has no other way to know. */
+  private readonly uniforms: ThingUniforms = { ant: { value: new THREE.Vector3() }, eye: { value: new THREE.Vector3() } };
   private readonly sight = { value: new THREE.Vector3() };
   private readonly squares: SquareOfThings[][] = [[], [], []];
   private readonly wanted: { size: number; ix: number; iz: number; d: number }[] = [];
@@ -113,7 +112,7 @@ export class ThingsView {
     shape.setAttribute('aThing', thing);
     // Its true size, so the far picture (`scene/TwoPass.ts`) can skip it.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), CLASSES[BITS].far + 30);
-    mesh.onBeforeRender = (_gl, _scene, camera) => { this.eye.value.setFromMatrixPosition(camera.matrixWorld).sub(this.group.position); };
+    mesh.onBeforeRender = (_gl, _scene, camera) => { this.uniforms.eye.value.setFromMatrixPosition(camera.matrixWorld).sub(this.group.position); };
     mesh.receiveShadow = true;
     mesh.count = 0;
     this.group.add(mesh);
@@ -153,7 +152,7 @@ export class ThingsView {
     }
     const p = toLocal(world(this.anchor.wx, this.anchor.wz));
     this.group.position.set(p.lx, this.anchor.level, p.lz);
-    this.ant.value.set(at.wx - this.anchor.wx, height - this.anchor.level, at.wz - this.anchor.wz);
+    this.uniforms.ant.value.set(at.wx - this.anchor.wx, height - this.anchor.level, at.wz - this.anchor.wz);
     return wrote;
   }
 
@@ -190,6 +189,11 @@ export class ThingsView {
     if (this.wanted.length > 1) this.wanted.sort((a, b) => b.d - a.d);
   }
 
+  /** Something was carried off or laid down: list everything anew. */
+  touch(): void {
+    this.dirty = true;
+  }
+
   /** Make everything in reach now, behind the loading screen. */
   finish(): void {
     for (let w = this.wanted.pop(); w !== undefined; w = this.wanted.pop()) this.squares[w.size].push(this.store.square(w.size, w.ix, w.iz));
@@ -221,6 +225,7 @@ export class ThingsView {
           const dx = bx + d[o + 9], dy = by + d[o + 10], dz = bz + d[o + 11];
           const d2 = dx * dx + dy * dy + dz * dz;
           const form = sq.form[i];
+          if (form === GONE) continue;
           let seen = d[o + AT_SEEN] * share;
           if (seen > loose && isLoose(form, d, o)) seen = loose;
           if (d2 > (seen + slack) ** 2) continue;
@@ -266,6 +271,7 @@ export class ThingsView {
     const { contact } = this.paint;
     contact.begin(at.wx, at.wz);
     for (const list of this.squares) for (const sq of list) contact.add(sq);
+    for (const { square } of this.store.lying.values()) contact.add(square);
     contact.end();
     for (const s of stamps) {
       s.mesh.count = s.count;
@@ -277,97 +283,14 @@ export class ThingsView {
     }
   }
 
-  private material(kind: 'ball' | 'stick' | 'scrap' | 'tuft', thins: boolean): THREE.MeshLambertMaterial {
-    const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
-    material.customProgramCacheKey = () => `dominion:things:13:${kind}`;
-    if (thins) material.defines = { ...SEE_THROUGH_DEFINES };
-    material.onBeforeCompile = (shader) => {
-      for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief']) shader.uniforms[u] = this.paint.uniforms[u];
-      if (thins) Object.assign(shader.uniforms, this.see);
-      shader.uniforms.uAnt = this.ant;
-      shader.uniforms.uEye = this.eye;
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>
-          attribute vec4 aThing;
-          uniform vec3 uAnt;
-          uniform vec3 uEye;
-          varying vec3 vFrom;
-          attribute vec2 aRoll;
-          varying vec2 vRoll;
-          varying float vAbove;
-          varying float vBed;
-          varying float vWhat;`)
-        .replace('#include <beginnormal_vertex>', kind === 'stick'
-          ? 'float sEnd = position.y > 0.5 ? 1.0 : 0.0; float sThin = mix(1.0, ' + STICK_TAPER + ', sEnd);\nvec3 objectNormal = vec3(normal.x, normal.y / aThing.w, normal.z);'
-          : '#include <beginnormal_vertex>')
-        .replace('#include <begin_vertex>', `
-          vec3 transformed = position;
-          ${kind === 'stick' ? 'transformed = vec3(position.x * sThin, sEnd + aRoll.x * aThing.w * sThin, position.z * sThin);' : ''}
-          // Smaller with distance from her, and gone where the eye itself is far off.
-          transformed *= 1.0 - smoothstep(0.7, 1.0, max(distance(instanceMatrix[3].xyz, uAnt), 0.5 * distance(instanceMatrix[3].xyz, uEye)) / aThing.x);
-          vFrom = mat3(instanceMatrix) * transformed;
-          vAbove = vFrom.y - aThing.z;
-          vWhat = aThing.y + 0.5;
-          vRoll = ${kind === 'stick' ? 'vec2(aRoll.y * length(instanceMatrix[0].xyz) * 6.0, transformed.y * length(instanceMatrix[1].xyz))' : 'aRoll'};
-          vBed = ${kind === 'stick' ? 'length(instanceMatrix[0].xyz) * 1.6' : kind === 'scrap' ? 'aThing.w * 0.12' : 'aThing.w * 0.55'};
-          vFrom += instanceColor * 97.0;`);
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>
-          precision highp sampler2DArray;
-          uniform sampler2DArray uTiles;
-          uniform sampler2D uSoil;
-          uniform sampler2D uDryLeaf;
-          uniform sampler2D uBark;
-          uniform sampler2D uLava;
-          uniform sampler2D uGrass;
-          uniform sampler2D uMoss;
-          ${PICTURES_GLSL}
-          varying vec3 vFrom;
-          varying vec2 vRoll;
-          varying float vAbove;
-          varying float vBed;
-          varying float vWhat;
-          vec3 bump = vec3(0.0);
-          /** The grain at a point, and what it comes to on average where only plain colours are. */
-          vec4 grain(vec2 at, float layer) { return bare < 1.0 ? mix(texture(uTiles, vec3(at, layer)), vec4(0.502, 0.502, 0.5, 0.5), bare) : vec4(0.502, 0.502, 0.5, 0.5); }
-          ${SEE_THROUGH_HEAD}`)
-        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${seeThroughTest(null)}`)
-        .replace('#include <color_fragment>', `#include <color_fragment>
-          int what = int(vWhat);
-          ${LEVELS_GLSL}
-          ${DETAIL[kind]}
-          diffuseColor.rgb *= ${(LIGHT_GAIN * 0.62).toFixed(2)} * mix(0.32, 1.0, smoothstep(-0.02, max(vBed, 0.02), vAbove));`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          normal = normalize(normal + (viewMatrix * vec4(bump, 0.0)).xyz);
-          if (uPhoto > 0.0) normal = raised(normal, -vViewPosition, rise * uPhoto);`)
-        .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
-    };
-    material.shadowSide = THREE.FrontSide;
+  private material(kind: ThingShape, thins: boolean): THREE.MeshLambertMaterial {
+    const material = thingMaterial(kind, this.paint, this.uniforms, thins ? this.see : undefined);
     this.materials.push(material);
     return material;
   }
 
-  /** What the shadow maps draw: the same shapes, shrinking the same way. */
   private depth(stick: boolean): THREE.MeshDepthMaterial {
-    const known = this.depths[stick ? 1 : 0];
-    if (known !== undefined) return known;
-    const material = new THREE.MeshDepthMaterial();
-    material.customProgramCacheKey = () => `dominion:things:depth:1:${stick}`;
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.uAnt = this.ant;
-      shader.uniforms.uEye = this.eye;
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nattribute vec4 aThing;\nuniform vec3 uAnt;\nuniform vec3 uEye;${stick ? '\nattribute vec2 aRoll;' : ''}`)
-        .replace('#include <begin_vertex>', `
-          vec3 transformed = position;
-          ${stick ? `float sEnd = position.y > 0.5 ? 1.0 : 0.0;
-          float sThin = mix(1.0, ${STICK_TAPER}, sEnd);
-          transformed = vec3(position.x * sThin, sEnd + aRoll.x * aThing.w * sThin, position.z * sThin);` : ''}
-          transformed *= 1.0 - smoothstep(0.7, 1.0, max(distance(instanceMatrix[3].xyz, uAnt), 0.5 * distance(instanceMatrix[3].xyz, uEye)) / aThing.x);`);
-    };
-    this.depths[stick ? 1 : 0] = material;
-    return material;
+    return (this.depths[stick ? 1 : 0] ??= thingDepth(stick, this.uniforms));
   }
 
   get triangles(): number {
@@ -398,7 +321,135 @@ export class ThingsView {
   }
 }
 
-function upload(a: THREE.BufferAttribute, used: number): void {
+export type ThingShape = 'ball' | 'stick' | 'scrap' | 'tuft';
+
+/** Her place and the eye's, from where the lists are written from. */
+export interface ThingUniforms {
+  readonly ant: { value: THREE.Vector3 };
+  readonly eye: { value: THREE.Vector3 };
+}
+
+const TURNED_BY = 'vec3 turnedBy(vec3 v, vec4 q) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }';
+const TURN_VERTEX = `
+          #ifdef TURNED
+            attribute vec4 aTurn;
+            varying vec4 vTurn;
+            ${TURNED_BY}
+          #endif`;
+/** From the world to the way the thing lay at first, and back. */
+const TURN_FRAGMENT = `
+          #ifdef TURNED
+            varying vec4 vTurn;
+            ${TURNED_BY}
+            #define INWARD(v) turnedBy(v, vec4(-vTurn.xyz, vTurn.w))
+            #define OUTWARD(v) turnedBy(v, vTurn)
+          #else
+            #define INWARD(v) (v)
+            #define OUTWARD(v) (v)
+          #endif`;
+
+/**
+ * What a thing is drawn with. `see`: it can go see-through; null when there is no camera to hide her from. `turned`: things
+ * that don't lie as nature laid them, each with the turn it has made since (`aTurn`), so that a pebble keeps its own grain
+ * however it is held.
+ */
+export function thingMaterial(kind: ThingShape, paint: GroundPaint, own: ThingUniforms, see?: SeeThrough['uniforms'] | null, turned = false): THREE.MeshLambertMaterial {
+  const thins = see !== undefined;
+  const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
+  material.customProgramCacheKey = () => `dominion:things:14:${kind}`;
+  material.defines = { ...(thins ? SEE_THROUGH_DEFINES : {}), ...(turned ? { TURNED: '' } : {}) };
+  material.onBeforeCompile = (shader) => {
+    for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief']) shader.uniforms[u] = paint.uniforms[u];
+    if (thins) Object.assign(shader.uniforms, see);
+    shader.uniforms.uAnt = own.ant;
+    shader.uniforms.uEye = own.eye;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec4 aThing;
+        uniform vec3 uAnt;
+        uniform vec3 uEye;
+        varying vec3 vFrom;
+        attribute vec2 aRoll;
+        varying vec2 vRoll;
+        varying float vAbove;
+        varying float vBed;
+        varying float vWhat;
+        ${TURN_VERTEX}`)
+      .replace('#include <beginnormal_vertex>', kind === 'stick'
+        ? 'float sEnd = position.y > 0.5 ? 1.0 : 0.0; float sThin = mix(1.0, ' + STICK_TAPER + ', sEnd);\nvec3 objectNormal = vec3(normal.x, normal.y / aThing.w, normal.z);'
+        : '#include <beginnormal_vertex>')
+      .replace('#include <begin_vertex>', `
+        vec3 transformed = position;
+        ${kind === 'stick' ? 'transformed = vec3(position.x * sThin, sEnd + aRoll.x * aThing.w * sThin, position.z * sThin);' : ''}
+        // Smaller with distance from her, and gone where the eye itself is far off.
+        transformed *= 1.0 - smoothstep(0.7, 1.0, max(distance(instanceMatrix[3].xyz, uAnt), 0.5 * distance(instanceMatrix[3].xyz, uEye)) / aThing.x);
+        vFrom = mat3(instanceMatrix) * transformed;
+        vAbove = vFrom.y - aThing.z;
+        vWhat = aThing.y + 0.5;
+        vRoll = ${kind === 'stick' ? 'vec2(aRoll.y * length(instanceMatrix[0].xyz) * 6.0, transformed.y * length(instanceMatrix[1].xyz))' : 'aRoll'};
+        vBed = ${kind === 'stick' ? 'length(instanceMatrix[0].xyz) * 1.6' : kind === 'scrap' ? 'aThing.w * 0.12' : 'aThing.w * 0.55'};
+        #ifdef TURNED
+          vTurn = aTurn;
+          vFrom = turnedBy(vFrom, vec4(-aTurn.xyz, aTurn.w));
+        #endif
+        vFrom += instanceColor * 97.0;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        precision highp sampler2DArray;
+        uniform sampler2DArray uTiles;
+        uniform sampler2D uSoil;
+        uniform sampler2D uDryLeaf;
+        uniform sampler2D uBark;
+        uniform sampler2D uLava;
+        uniform sampler2D uGrass;
+        uniform sampler2D uMoss;
+        ${PICTURES_GLSL}
+        varying vec3 vFrom;
+        varying vec2 vRoll;
+        varying float vAbove;
+        varying float vBed;
+        varying float vWhat;
+        vec3 bump = vec3(0.0);
+        ${TURN_FRAGMENT}
+        /** The grain at a point, and what it comes to on average where only plain colours are. */
+        vec4 grain(vec2 at, float layer) { return bare < 1.0 ? mix(texture(uTiles, vec3(at, layer)), vec4(0.502, 0.502, 0.5, 0.5), bare) : vec4(0.502, 0.502, 0.5, 0.5); }
+        ${SEE_THROUGH_HEAD}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${seeThroughTest(null)}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        int what = int(vWhat);
+        ${LEVELS_GLSL}
+        ${DETAIL[kind]}
+        diffuseColor.rgb *= ${(LIGHT_GAIN * 0.62).toFixed(2)} * mix(0.32, 1.0, smoothstep(-0.02, max(vBed, 0.02), vAbove));`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(normal + (viewMatrix * vec4(OUTWARD(bump), 0.0)).xyz);
+        if (uPhoto > 0.0) normal = raised(normal, -vViewPosition, rise * uPhoto);`)
+      .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
+  };
+  material.shadowSide = THREE.FrontSide;
+  return material;
+}
+
+/** What the shadow maps draw: the same shapes, shrinking the same way. */
+export function thingDepth(stick: boolean, own: ThingUniforms): THREE.MeshDepthMaterial {
+  const material = new THREE.MeshDepthMaterial();
+  material.customProgramCacheKey = () => `dominion:things:depth:1:${stick}`;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uAnt = own.ant;
+    shader.uniforms.uEye = own.eye;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nattribute vec4 aThing;\nuniform vec3 uAnt;\nuniform vec3 uEye;${stick ? '\nattribute vec2 aRoll;' : ''}`)
+      .replace('#include <begin_vertex>', `
+        vec3 transformed = position;
+        ${stick ? `float sEnd = position.y > 0.5 ? 1.0 : 0.0;
+        float sThin = mix(1.0, ${STICK_TAPER}, sEnd);
+        transformed = vec3(position.x * sThin, sEnd + aRoll.x * aThing.w * sThin, position.z * sThin);` : ''}
+        transformed *= 1.0 - smoothstep(0.7, 1.0, max(distance(instanceMatrix[3].xyz, uAnt), 0.5 * distance(instanceMatrix[3].xyz, uEye)) / aThing.x);`);
+  };
+  return material;
+}
+
+export function upload(a: THREE.BufferAttribute, used: number): void {
   a.clearUpdateRanges();
   if (used === 0) return;
   a.addUpdateRange(0, used);
@@ -420,7 +471,7 @@ const PEBBLE_WIDE = (MATERIALS.lava.close as readonly number[])[0].toFixed(2);
 const DETAIL = {
   ball: /* glsl */ `
           {
-            vec3 face = abs(inverseTransformDirection(normalize(vNormal), viewMatrix));
+            vec3 face = abs(INWARD(inverseTransformDirection(normalize(vNormal), viewMatrix)));
             vec2 q = face.y >= max(face.x, face.z) ? vFrom.xz : face.x >= face.z ? vFrom.zy : vFrom.xy;
             // How far along the picture the next pixel is. Asked of the whole ball: q jumps where one side's laying meets another's.
             vec3 nx = dFdx(vFrom), ny = dFdy(vFrom);
@@ -514,7 +565,7 @@ const DETAIL = {
 } as const;
 
 /** An even ball. `cuts` is how many pieces each edge of an icosahedron is cut into. Sized so its flats and corners miss the true ball by the same amount. */
-function ballShape(cuts: number): THREE.BufferGeometry {
+export function ballShape(cuts: number): THREE.BufferGeometry {
   const rough = new THREE.IcosahedronGeometry(1, cuts - 1);
   const p = rough.getAttribute('position');
   const seen = new Map<string, number>();
@@ -553,7 +604,7 @@ function ballShape(cuts: number): THREE.BufferGeometry {
  * aRoll.x is how far a corner sticks out past its end, in thicknesses, and aRoll.y is
  * how far round it is.
  */
-function stickShape(sides: number, roundEnds: boolean): THREE.BufferGeometry {
+export function stickShape(sides: number, roundEnds: boolean): THREE.BufferGeometry {
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [], index: number[] = [];
   const size = 2 / (1 + Math.cos(Math.PI / sides));
   const rings: (readonly [number, number])[] = roundEnds
@@ -587,7 +638,7 @@ function stickShape(sides: number, roundEnds: boolean): THREE.BufferGeometry {
 }
 
 /** A leaf scrap: its upper side, seen from below as well, and a rim, so it is thick enough to see from beside it. */
-function scrapShape(s: (typeof SCRAPS)[number]): THREE.BufferGeometry {
+export function scrapShape(s: (typeof SCRAPS)[number]): THREE.BufferGeometry {
   const flat = new THREE.BufferGeometry();
   flat.setAttribute('position', new THREE.Float32BufferAttribute(s.corners, 3));
   flat.setIndex(Array.from(s.triangles));
@@ -632,7 +683,7 @@ function scrapShape(s: (typeof SCRAPS)[number]): THREE.BufferGeometry {
 }
 
 /** What throws a scrap's shade: its sheet, without the rim. */
-function scrapShade(s: (typeof SCRAPS)[number]): THREE.BufferGeometry {
+export function scrapShade(s: (typeof SCRAPS)[number]): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(s.corners, 3));
   out.setIndex(Array.from(s.triangles));

@@ -1053,8 +1053,8 @@ describe('Edit controls', () => {
 
   it('moves and resizes, keeps it for next time, and puts everything back at once', () => {
     const { c, layout } = start();
-    drag('hop', -100, -50);
-    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 139, y: expect.closeTo(83.83, 5), size: 1 });
+    drag('hop', -200, -50);
+    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 239, y: expect.closeTo(83.83, 5), size: 1 });
     slide(150);
     expect(button('jump').style.transform).toContain('scale(1.5)');
     const again = new LayoutBox();
@@ -1076,7 +1076,7 @@ describe('Edit controls', () => {
 
   it('has a layout for the ground and one for the air, and changes over as she takes off and lands', () => {
     const { c, h, layout } = start();
-    drag('hop', -120, 0);
+    drag('hop', -200, 0);
     tab('air');
     expect(layout.get('hop')).toEqual(READY[0].air.down);
     drag('hop', -100, -200);
@@ -1086,7 +1086,7 @@ describe('Edit controls', () => {
     c.read();
     const now = (): (string | undefined)[] => [button('jump').style.left, button('jump').style.top, button('jump').style.transform, button('jump').dataset.shape];
     const ground = now();
-    expect(ground[0]).toContain('- 159.00px');
+    expect(ground[0]).toContain('- 239.00px');
     expect(ground[3]).toBe('hexagon-flat');
     const up = newBody('flyer', world(0, 0), 0);
     up.mode = 'air';
@@ -1110,9 +1110,11 @@ describe('Edit controls', () => {
     tab('air');
     expect(title()).toBe('All buttons, or tap one');
     shape('hexagon-flat');
-    expect(layout.spots('air').map((s) => s.shape)).toEqual(['hexagon-flat', 'hexagon-flat', 'hexagon-flat']);
+    expect(layout.spots('air').map((s) => s.shape)).toEqual(['hexagon-flat', 'hexagon-flat', 'hexagon-flat', 'hexagon-flat']);
     // The other layout keeps its own.
-    expect(layout.spots('ground').map((s) => s.shape)).toEqual(['circle', 'circle']);
+    expect(layout.spots('ground').map((s) => s.shape)).toEqual(['circle', 'circle', 'circle']);
+    // Grab out of the way.
+    drag('grab', -110, 10);
     // Up let go somewhere near over Down, and Land near the notch between them.
     const of = (label: string): { x: number; y: number } => layout.spots('air').find((s) => s.label === label)!;
     const near = (id: string, label: string, dx: number, dy: number): void => drag(id, of('Down').x + dx - of(label).x, of('Down').y + dy - of(label).y);
@@ -1123,7 +1125,7 @@ describe('Edit controls', () => {
     expect([land.x - down.x, down.y - land.y]).toEqual([expect.closeTo(-61.96, 1), expect.closeTo(35.75, 1)]);
     touch(part('arrange'), 'pointerdown', 1, 10, 10);
     slide(150);
-    expect(layout.spots('air').map((s) => s.w)).toEqual([117, 117, 117]);
+    expect(layout.spots('air').map((s) => s.w)).toEqual([117, 117, 117, 117]);
     expect(of('Down').y - of('Up').y).toBeCloseTo(105.25, 1);
     expect(of('Land').x - of('Down').x).toBeCloseTo(-91.2, 1);
   });
@@ -1138,6 +1140,9 @@ describe('Edit controls', () => {
 
   it('lets nothing end up on top of anything else, moved or grown', () => {
     const { layout } = start();
+    spread();
+    // Round ones: hexagons fit into each other's corners, where their boxes overlap.
+    layout.use(READY.find((d) => d.name === 'Circles')!);
     spread();
     const shown = (): typeof layout.items => layout.items.filter((i) => i.id !== 'stick' && !i.element.hidden);
     const box = (id: string): DOMRect => layout.items.find((i) => i.id === id)!.element.getBoundingClientRect();
@@ -1167,9 +1172,9 @@ describe('Edit controls', () => {
     spread();
     layout.use(READY.find((d) => d.name === 'Circles')!);
     spread();
-    // On the ground nothing is seen beside Hop, but in the air Land is there.
+    // Where Grab is on the ground, Land is in the air, and Grab itself is over it.
     touch(outline('view'), 'pointerdown', 1, 400, 200);
-    expect([...ui.querySelectorAll('.arrange-ghost')].map((g) => g.textContent).sort()).toEqual(['', '', 'Land']);
+    expect([...ui.querySelectorAll('.arrange-ghost')].map((g) => g.textContent).sort()).toEqual(['', '', '', 'Grab']);
     touch(window, 'pointerup', 1, 400, 200);
     touch(outline('view'), 'pointerup', 1, 400, 200);
     const view = layout.point('view')!;
@@ -1283,7 +1288,7 @@ describe('Edit controls', () => {
       clip({ writeText: async (t) => void (board = t), readText: async () => board });
       const { layout } = start();
       spread();
-      drag('hop', -120, 0);
+      drag('hop', -200, 0);
       drag('stick', 100, -60);
       const mine = parseDesign(designText(layout.now('Mine')));
       part('arrange-designs').click();
@@ -1292,7 +1297,7 @@ describe('Edit controls', () => {
       await later();
       expect(said()).toMatch(/^Copied/);
       const text = board;
-      expect(JSON.parse(text)).toMatchObject({ dominionHud: 1, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 159, y: 33.83, size: 1, shape: 'hexagon-flat' } } });
+      expect(JSON.parse(text)).toMatchObject({ dominionHud: 1, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 239, y: 33.83, size: 1, shape: 'hexagon-flat' } } });
       press('Load Honeycomb');
       shelf('clip').click();
       await later();

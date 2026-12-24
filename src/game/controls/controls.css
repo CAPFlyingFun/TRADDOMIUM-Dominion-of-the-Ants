@@ -89,6 +89,9 @@
 /* Fly shows a wing. Once she is up, the same button climbs, and the one that made her hop goes down. */
 .thumb-rise > svg + svg, .thumb-rise.is-lift > i + svg, .thumb-jump > svg + svg, .thumb-jump.is-sink > i + svg { display: none; }
 .thumb-rise.is-lift > svg + svg, .thumb-jump.is-sink > svg + svg { display: block; width: 30px; height: 30px; margin-top: 0; }
+/* The second picture on it is for when her jaws are full. */
+.thumb-grab > svg { width: 32px; height: 32px; }
+.thumb-grab:not(.is-full) > svg + svg, .thumb-grab.is-full > i + svg { display: none; }
 .thumb-button.is-on { --edge: var(--gold); --fill: rgba(92, 48, 14, 0.72); }
 .thumb-button.is-resting { opacity: 0.45; }
 .thumb-button.is-down { --fill: var(--ember); --edge: #ffd29a; color: #24150a; text-shadow: none; opacity: 1; }

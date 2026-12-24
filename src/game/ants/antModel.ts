@@ -32,6 +32,18 @@ export interface AntModel {
   readonly jaws: readonly JawSpec[];
   readonly head: JointSpec | null;
   readonly gaster: JointSpec | null;
+  readonly mouth: Mouth;
+}
+
+/** Where she takes hold of things, model units, as the model stands in its file. */
+export interface Mouth {
+  /** Between the tips of her jaws, and the joint her head turns on. */
+  readonly at: THREE.Vector3;
+  readonly neck: THREE.Vector3;
+  /** From the head bone's own frame to one that stands at `at`, straight like the model. */
+  readonly inHead: THREE.Matrix4;
+  /** Each jaw, −X first: from where it turns to its tip, what it turns about, and how far its tip is to the side of the middle. */
+  readonly jaws: readonly { readonly arm: THREE.Vector3; readonly hinge: THREE.Vector3; readonly side: number; readonly off: number }[];
 }
 
 /** One ant's own bones. */
@@ -100,6 +112,31 @@ function bodySpan(root: THREE.Object3D, skin: Skin, limbs: readonly string[]): n
   return hi > lo ? hi - lo : 1;
 }
 
+/** Her mouth, from the skin that follows each jaw. An ant without jaws has it at the front of her head. */
+function findMouth(root: THREE.Object3D, skin: Skin, jaws: readonly JawSpec[], head: JointSpec | null, box: THREE.Box3): Mouth {
+  const placeOf = (name: string): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(root.getObjectByName(name)!.matrixWorld);
+  const tips = jaws.map((jaw) => {
+    const own = new Set<THREE.Object3D | null>(), tip = new THREE.Vector3(0, 0, -Infinity);
+    root.getObjectByName(jaw.bone)?.traverse((o) => own.add(o));
+    skin.bones.forEach((bone, i) => {
+      if (own.has(bone) && skin.points[i * 3 + 2] > tip.z) tip.fromArray(skin.points, i * 3);
+    });
+    return Number.isFinite(tip.z) ? tip : placeOf(jaw.tip);
+  });
+  const at = tips.length === 2 ? tips[0].clone().add(tips[1]).multiplyScalar(0.5) : new THREE.Vector3(0, box.max.y * 0.4, box.max.z);
+  const bone = head === null ? null : root.getObjectByName(head.bone) ?? null;
+  const inHead = new THREE.Matrix4().makeTranslation(at);
+  if (bone !== null) inHead.premultiply(new THREE.Matrix4().copy(bone.matrixWorld).invert());
+  return {
+    at, neck: head === null ? at.clone() : placeOf(head.bone), inHead,
+    jaws: jaws.map((jaw, i) => {
+      const joint = placeOf(jaw.bone), arm = tips[i].clone().sub(joint), up = new THREE.Vector3(0, 1, 0);
+      const way = placeOf(jaw.tip).sub(joint).normalize();
+      return { arm, hinge: up.addScaledVector(way, -way.y).normalize(), side: jaw.side, off: (tips[i].x - at.x) * jaw.side };
+    }),
+  };
+}
+
 /** Skin that takes the sun, the shade and the light thrown up by the ground exactly as the ground itself does. */
 export function lightLikeGround(material: THREE.Material): void {
   material.customProgramCacheKey = () => 'dominion:ant:1';
@@ -143,7 +180,7 @@ export function measureAnt(root: THREE.Object3D): AntModel {
     o.frustumCulled = true;
     if (isSkinned(o)) o.boundingSphere = ball.clone();
   });
-  return { root, length: span, drop: -box.min.y, legs, wings, antennae, jaws, head, gaster };
+  return { root, length: span, drop: -box.min.y, legs, wings, antennae, jaws, head, gaster, mouth: findMouth(root, skin, jaws, head, box) };
 }
 
 /** A copy with its own bones. Shape, skin and pictures stay shared. */

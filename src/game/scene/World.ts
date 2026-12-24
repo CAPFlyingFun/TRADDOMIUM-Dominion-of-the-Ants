@@ -22,6 +22,7 @@ import { newBody, poseOf, type AntBody } from '../ants/body';
 import { ANT_KIND_IDS, ANT_KINDS, bodyLength, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
 import { allowedSpeed, levelAt, levelOf, MARCH, RUSH } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
+import { Loads } from '../carry/Loads';
 import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
 import { Course, STEER_RATE } from '../controls/course';
@@ -90,6 +91,8 @@ export class World {
   private readonly surface: CombinedSurface;
   /** The ground alone: all that stops the camera behind her. What stands on it goes see-through instead. */
   private readonly bare: CombinedSurface;
+  /** Who has what in her jaws. */
+  private readonly loads: Loads;
   private readonly offCorrection: () => void;
   private readonly offMine: () => void;
   private readonly blur: SpeedBlur;
@@ -175,6 +178,7 @@ export class World {
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn));
     this.me = new AntView(identity.kind);
     this.scene.add(this.me.group);
+    this.loads = new Loads(this.detail, link, { body: this.body, view: this.me });
     for (const kind of link.status.state === 'solo' ? [identity.kind] : ANT_KIND_IDS) this.samples.push(new AntView(kind, true));
 
     this.controls = new Controls(options.host, this.mine, this.layout);
@@ -256,7 +260,9 @@ export class World {
       share = shareOfPush(push);
       this.pacing.carryOn(Math.min(levelOf(this.mine.now.pace), levelAt(body.kind, body.speed, settings)));
     } else share = this.pacing.step(input.moveX, input.moveY, Math.min(levelOf(this.mine.now.pace), body.spent ? MARCH : RUSH), dt) > 0 ? 1 : 0;
-    const out = push > 0 ? share / push : 0;
+    if (input.grab) this.say(this.loads.press(settings));
+    // What she carries slows her down, on foot and on her wings.
+    const out = push > 0 ? (share / push) * this.loads.speed(settings) : 0;
     stepAnt(body, {
       moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly, lift: input.lift, jump: input.jump,
     }, this.surface, settings, dt);
@@ -285,10 +291,14 @@ export class World {
     this.detail.clearTheView(this.passes.near, body, length, !this.camera.firstPerson, dt);
     this.pictures.tick(dt);
 
+    this.me.work = this.loads.workOf(link.me, settings, this.me);
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson;
     this.drawOthers(link.others(), dt);
+    this.loads.resting = cockpit.testing;
+    this.loads.update(dt, settings, this.viewOf, !this.camera.firstPerson);
+    cockpit.grab = this.loads.state;
     if (this.stress !== null) {
       const { x, y, z } = this.passes.near.position;
       this.stress.update(rawDt, dt, toWorld(local(x, z)), y);
@@ -299,6 +309,20 @@ export class World {
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
       arrived: this.arrived,
     });
+  }
+
+  /** The ant of this id as she is drawn, or null when she isn't. */
+  private readonly viewOf = (id: string): AntView | null => {
+    if (id === this.options.link.me) return this.me;
+    const view = this.others.get(id)?.view;
+    return view?.group.visible === true ? view : null;
+  };
+
+  /** A few words over the game for a moment. */
+  private say(words: string): void {
+    if (words === '') return;
+    cockpit.notice = words;
+    cockpit.noticeUntil = performance.now() + 1800;
   }
 
   /** What a stress test that starts now stands on, and what it was like there. */
@@ -334,7 +358,7 @@ export class World {
     const { body, controls } = this;
     const { state } = this.options.link.status;
     const settings = this.options.link.settings.now;
-    const speed = isFlying(body) ? sprintSpeedOf(body.kind, settings) : allowedSpeed(body.kind, this.pacing.level, body.spent, settings);
+    const speed = (isFlying(body) ? sprintSpeedOf(body.kind, settings) : allowedSpeed(body.kind, this.pacing.level, body.spent, settings)) * this.loads.speed(settings);
     if (state !== 'solo' && state !== 'online') controls.unlock('connection');
     else if (body.mode === 'water') controls.unlock('water');
     else if (this.flew && body.mode === 'surface') controls.unlock('landed');
@@ -364,7 +388,7 @@ export class World {
     const { island, detail } = this, thing = (o.userData.of as THREE.Object3D | undefined) ?? o;
     for (let p: THREE.Object3D | null = thing; p !== null; p = p.parent) {
       if (p === this.me.group) return 'ant';
-      if (p === detail.parts.things) return 'ground things';
+      if (p === detail.parts.things || p === detail.parts.moved) return 'ground things';
       if (p === detail.parts.ground) return 'close ground';
       if (p === island.objects.group) return `plants: ${thing.name}`;
       if (p === island.terrain.group) return 'island ground';
@@ -509,6 +533,7 @@ export class World {
       drawn += 1;
       fadeBetween(ant.kind, from, gone);
       view.fading = apart > from;
+      view.work = this.loads.workOf(ant.id, settings, view);
       view.update(ant.pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
     }
     this.crowd.update(this.frames.now, drawn, dt);
@@ -521,6 +546,7 @@ export class World {
 
   dispose(): void {
     this.offCorrection();
+    this.loads.dispose();
     this.offMine();
     this.stress?.dispose();
     this.recorder.dispose();

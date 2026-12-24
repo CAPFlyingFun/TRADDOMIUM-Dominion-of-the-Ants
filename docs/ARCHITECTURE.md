@@ -21,6 +21,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/controls/` | thumbs, cameras, on-screen information, test panel | `ControlFrame`, `AntCamera`, `Hud` |
 | `src/game/net/`, `worker/` | host, messages, rooms, solo loopback, the server | `WorldLink` |
 | `src/game/ground/` | bumps, pebbles, twigs, leaves, stems, trunks as things to stand on | `SurfaceWorld`, `SolidSource`, `GroundDetail` |
+| `src/game/carry/` | grab, carry and drop | `Loads`, `Hold` |
 | `src/game/dev/` | the stress test and the recorder (Settings → DEV) | |
 | `src/game/scene/`, `app/`, `ui/` | joining it together, menu, loading | |
 
@@ -111,6 +112,21 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 **The stress test** (`dev/`) measures how many insects a phone can hold. `StressBench` holds the thumbs and the camera still and keeps the screen awake; `StressRun` puts insects on the real ground in a circle a meter across, one a second at first and one more a second every ten; `StressCard` shows it and hands over the report. The insects are the engine's own (`CreatureSim` thinks, `FaunaView` draws, neither with a limit), and when to add one is Micro Battle's (`engine/lab/stressTest.ts`). They are drawn by the same rule and in the same shapes as a player's ant. The report has the triangles of a picture before the first one came and at the most. They exist for the run alone: the host never hears of them, and they are gone when the report comes. Runs can be compared when the place, the view, the graphics and the textures are the same; the report says what they were. Only in a world of one's own.
 
 **The recorder** (`dev/Recorder.ts`, `dev/recording.ts`) writes down a minute of play, a line a second, and hands it over as JSON: the frame rate and every frame's length, how long the game's own code took, where she was and what she stood on, where the camera was and looked, the sharpness, the triangles by what they belong to, what was near, and what was listed or sent to the chip anew in that second. `World.moment` says how things are, `World.partOf` what a triangle belongs to; counting by that is done for one picture a second. It works in a room too, and there is no player's name in it. To add a number, add it to `Moment`.
+
+## Grab, carry, drop
+From Thronemound's Carry Room and what came after it there (`CarryScene.ts`, `mandibleReach.ts`, `islandCarry.ts`, `Prop`). One system for every ant (`carry/`).
+
+**A thing is known by its name** (`ground/thingName.ts`): size, square, and its number in the square. Every phone makes the same squares, so the name is all that has to be sent. `ground/load.ts` takes a thing out of its square into its own frame, with its weight from its size and what it is made of. Bent twigs are one thing. Moss stays where it is.
+
+**Who has what is the host's to say** (`net/things.ts`, `Host.onGrab`). First come, first served; one thing at a time; within reach of her. It keeps only what isn't in its own place, 400 at the most, writes it down with the room, and lays down whatever somebody was holding when she leaves. It doesn't know the ground, so it says where a thing was LET GO OF, never where it came to rest. That every phone works out (`ground/settle.ts`): straight down, along anything too steep to lie on, onto the highest of what is under it. `ground/moved.ts` does so for those near her, each against what was laid down before it, so all phones agree in whatever order they hear of things, and a heap comes down when something is taken out from under it.
+
+**She holds it where she took it** (`carry/hold.ts`), in her mouth's frame (`AntView.mouth`), turned as little as will do: clear of the ground, a twig's end never back through her, a leaf on edge over her head. The one who picks it up works that out and the host passes it on. `carry/reach.ts` picks what the button would take: in front, not under her, light enough, and a twig before a grain. It looks ten times a second and costs about a tenth of a millisecond.
+
+**Weight** (`carry/weight.ts`, `CARRY` in `settings.ts`, `carry` in `kinds.ts`): the worker lifts 40 mg, the soldier 60, the flyer 12. The most she can lift takes half her speed, on foot and in the air. What is heavier stays where it is, and she says so. There is no dragging.
+
+**Drawing.** `ThingsView` leaves out what is gone (`GONE`). `ground/MovedView.ts` draws what is held, falling or laid somewhere, in the same materials with one more number each: the turn since it lay in its own place, or a pebble's grain would swim over it. What is laid down is solid and can be climbed. The jaws open and close to its thickness (`useJaws`); the winged queen's stand a millimetre apart at rest and close past that (`JAW_SHUT`), and the worker's are too short in the model to be seen to do much.
+
+Not in it yet: insects, eggs and the like as things to carry. They won't have a place on the ground for a name, but `Load`, `Hold` and the host's list are meant to do for them too. Out of her own eyes the load isn't shown: it would fill the picture.
 
 ## Online
 Every world has a host (`net/Host.ts`), and the host keeps the territories (`world/territories.ts`). Playing solo, the host runs inside the phone and is spoken to through a loopback, so solo and online are the same code. The one difference is that alone (`alone: true`) her word is good: there is nobody to cheat, so she is never moved back. Phones say where they are; the host checks how far that is against the room's own settings and refuses what is impossible. Room settings go to every phone that joins. The host doesn't know the ground, so it trusts a phone about what is underfoot; it checks speed, time in the air and the edges of the island. Time in the air is what she lived of it, not what the clock says, so a phone that stops in the middle of a hop isn't taken for one that hovers.

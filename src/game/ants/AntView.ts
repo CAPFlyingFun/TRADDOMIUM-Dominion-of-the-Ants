@@ -15,7 +15,7 @@
  * (`crowd.ts`).
  */
 import * as THREE from 'three';
-import { newMotion, poseAntennae, poseGaster, poseHead, poseJaws } from '../../engine/fauna/motion';
+import { JAW_OPEN, JAW_SHUT, newMotion, poseAntennae, poseGaster, poseHead, poseJaws } from '../../engine/fauna/motion';
 import { poseWings } from '../../engine/fauna/wings';
 import { toLocal } from '../../engine/world/origin';
 import { INSECT_DETAIL, type WorldSettings } from '../settings';
@@ -59,11 +59,26 @@ const SEEN_COMING = 0.14;
 const REACHES = 0.3;
 const TAKES_HOLD = 0.4;
 
+/** Her head reaching for something, or lifting it: how far it turns either way, up and down, rad (Thronemound's numbers), how far up it is held under a load, and how quickly, s. */
+const NECK = Object.freeze({ aside: 0.78, up: 0.5, down: 0.6, held: -0.12, ease: 0.05 });
+
+/** What her jaws are busy with. */
+export interface JawWork {
+  /** What her head goes down to, where it is drawn (local, cm), or null: she has it. */
+  readonly reach: THREE.Vector3 | null;
+  /** How far apart the tips of her jaws are, cm. */
+  readonly gape: number;
+}
+
 const X = new THREE.Vector3();
 const Y = new THREE.Vector3();
 const Z = new THREE.Vector3();
 const basis = new THREE.Matrix4();
 const spot = new THREE.Vector3();
+const aim = new THREE.Vector3();
+const rest = new THREE.Vector3();
+const turned = new THREE.Vector3();
+const turn = new THREE.Quaternion();
 
 const ease = (from: number, to: number, time: number, dt: number): number => from + (to - from) * (1 - Math.exp(-dt / time));
 
@@ -131,6 +146,8 @@ export class AntView {
   private holding = 1;
   /** 0 on something .. 1 in the air, by whatever means. */
   private aloft = 0;
+  /** Set before `update`: what she is taking hold of or carrying. */
+  work: JawWork | null = null;
   /** Where she was last frame, true position, to know how fast the ground is coming. */
   private readonly was = { wx: 0, height: 0, wz: 0, known: false };
 
@@ -267,6 +284,7 @@ export class AntView {
     if (ground !== null) grip?.begin(ground, pose.at, pose.height, this.group.quaternion, this.group.scale.y, this.holding, dt);
     stepLegs(rig.legs, s, grip, rise);
     grip?.end(dt);
+    this.useJaws(rise, dt);
     poseAntennae(rig.antennae, m, this.phase);
     poseJaws(rig.jaws, m, this.phase, dt);
     poseHead(rig.head, m, this.phase);
@@ -275,6 +293,58 @@ export class AntView {
       poseWings(rig.wings, m, this.phase, WINGBEAT);
       this.blur?.set(this.fades ? 0 : m.air);
     }
+  }
+
+  /** Her head toward what she reaches for, and her jaws as wide as it is. */
+  private useJaws(rise: number, dt: number): void {
+    const { work, motion: m } = this, { mouth } = this.model!, scale = this.group.scale.y;
+    let yaw = 0, nod = 0;
+    if (work !== null) {
+      if (work.reach === null) nod = NECK.held;
+      else {
+        aim.copy(work.reach).sub(this.group.position).applyQuaternion(turn.copy(this.group.quaternion).invert()).divideScalar(scale);
+        aim.y -= rise;
+        aim.sub(mouth.neck);
+        rest.subVectors(mouth.at, mouth.neck);
+        const tilt = (v: THREE.Vector3): number => Math.atan2(v.y, Math.hypot(v.x, v.z));
+        yaw = Math.min(NECK.aside, Math.max(-NECK.aside, Math.atan2(aim.x, aim.z) - Math.atan2(rest.x, rest.z)));
+        nod = Math.min(NECK.down, Math.max(-NECK.up, tilt(rest) - tilt(aim)));
+      }
+    }
+    m.aimYaw = ease(m.aimYaw, yaw, NECK.ease, dt);
+    m.aimNod = ease(m.aimNod, nod, NECK.ease, dt);
+    m.gape = work === null ? null : mouth.jaws.map((jaw) => {
+      const want = work.gape / 2 / scale;
+      // The angle at which this tip is that far out. The farther it opens, the farther out it is.
+      let low = -JAW_SHUT, high: number = JAW_OPEN;
+      for (let i = 0; i < 10; i += 1) {
+        const middle = (low + high) / 2, out = jaw.off + (turned.copy(jaw.arm).applyAxisAngle(jaw.hinge, jaw.side * middle).x - jaw.arm.x) * jaw.side;
+        if (out < want) low = middle;
+        else high = middle;
+      }
+      return (low + high) / 2;
+    });
+  }
+
+  /** How high her mouth is over what she stands on, cm. */
+  mouthHeight(settings: WorldSettings): number {
+    return this.model === null ? 0 : ((this.model.mouth.at.y + this.model.drop) * bodyLength(this.kind, settings)) / this.model.length;
+  }
+
+  /** Where her mouth is and which way it points, where it is drawn (local), a centimetre to a centimetre. False while there is nothing of her yet. After `update`. */
+  mouth(out: THREE.Matrix4): boolean {
+    const { rig, model, group } = this;
+    if (rig === null || model === null) return false;
+    group.updateMatrix();
+    const head = this.isCheap ? undefined : rig.head?.bone;
+    if (head === undefined) out.copy(group.matrix).multiply(basis.makeTranslation(model.mouth.at.x, model.mouth.at.y + model.drop, model.mouth.at.z));
+    else {
+      head.updateWorldMatrix(true, false);
+      out.multiplyMatrices(head.matrixWorld, model.mouth.inHead);
+    }
+    const s = 1 / group.scale.y;
+    out.scale(turned.set(s, s, s));
+    return true;
   }
 
   /** Falling: 0 nothing near, 1 something is about to arrive, 2 it is within reach of her feet. */

@@ -8,7 +8,7 @@
  * things near her are sorted afresh.
  */
 import * as THREE from 'three';
-import { AT_EXTRA, AT_FOOT, BALL, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings } from './things';
+import { AT_EXTRA, AT_FOOT, BALL, GONE, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings } from './things';
 
 /** Dots a side, and their size, cm. */
 const SIDE = 176;
@@ -43,7 +43,7 @@ export class Contact {
       const x = bx + d[o + 9], z = bz + d[o + 11];
       if (x < -HALF - 3 || x > HALF + 3 || z < -HALF - 3 || z > HALF + 3) continue;
       const form = sq.form[i];
-      if (form === SHOOTS) continue;
+      if (form === SHOOTS || form === GONE) continue;
       if (form === BALL) {
         const r = Math.sqrt(Math.hypot(d[o], d[o + 1], d[o + 2]) * Math.hypot(d[o + 6], d[o + 7], d[o + 8]));
         if (r > 0.055) this.patch(x, z, x, z, r, r, r * 0.75 + 0.05, 210);

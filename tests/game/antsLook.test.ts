@@ -292,3 +292,83 @@ describe('feet that take hold', () => {
     slack(with_, 'worker', where).forEach((s, i) => expect(s).toBeCloseTo(slack(without, 'worker', where)[i], 2));
   });
 });
+
+describe('taking hold of things', () => {
+  const frame = new THREE.Matrix4(), at = new THREE.Vector3();
+  const pose = (up = { x: 0, y: 1, z: 0 }, forward = { x: 0, y: 0, z: 1 }): AntPose => ({ at: world(3, 9), height: 7, up, forward, mode: 'surface', speed: 0 });
+  const mouthOf = (view: AntView): THREE.Vector3 => {
+    expect(view.mouth(frame)).toBe(true);
+    return at.setFromMatrixPosition(frame).clone();
+  };
+  const hold = (view: AntView, seconds: number, p = pose()): void => {
+    for (let i = 0; i < seconds * 60; i += 1) view.update(p, 0, DEFAULT_SETTINGS, 1 / 60, 3);
+  };
+  /** Between the tips of her jaws, cm: the skin that follows each, foremost. */
+  const gape = (view: AntView, kind: AntKindId): number => {
+    const { mouth } = models[kind], { jaws, root } = rigOf(view);
+    root.updateMatrixWorld(true);
+    const xs = jaws.map((j, i) => {
+      const spec = mouth.jaws[i];
+      return (spec.off + (spec.arm.clone().applyAxisAngle(spec.hinge, spec.side * j.angle).x - spec.arm.x) * spec.side) * view.group.scale.y;
+    });
+    return xs[0] + xs[1];
+  };
+
+  it('every kind has two jaws, and her mouth is between them at the very front of her', () => {
+    for (const kind of ANT_KIND_IDS) {
+      const { mouth, length, jaws, root } = models[kind];
+      expect(jaws, kind).toHaveLength(2);
+      const span = new THREE.Box3().setFromObject(root), feelers = 0.35 * length;
+      expect(mouth.at.z).toBeGreaterThan(span.max.z - feelers - 0.3 * length);
+      expect(Math.abs(mouth.at.x)).toBeLessThan(0.02 * length);
+      expect(mouth.at.y).toBeGreaterThan(0.08 * length);
+      expect(mouth.at.z).toBeGreaterThan(mouth.neck.z + 0.15 * length);
+    }
+  });
+
+  it('her head goes down to a thing, up again with it, and her jaws are as wide as it is', async () => {
+    for (const kind of ANT_KIND_IDS) {
+      const view = await viewOf(kind), length = bodyLength(kind, DEFAULT_SETTINGS);
+      hold(view, 0.5);
+      const rest = mouthOf(view);
+      expect(rest.y - 7).toBeCloseTo(view.mouthHeight(DEFAULT_SETTINGS), 1);
+      expect(rest.z - 9).toBeGreaterThan(0.35 * length);
+      // On the ground just ahead, a little to her left.
+      const thing = new THREE.Vector3(rest.x + 0.1 * length, 7.01, rest.z + 0.02 * length);
+      view.work = { reach: thing, gape: 0.05 * length };
+      hold(view, 0.3);
+      const low = mouthOf(view);
+      expect(low.y, kind).toBeLessThan(rest.y - 0.015 * length);
+      expect(low.x, kind).toBeGreaterThan(rest.x + 0.03 * length);
+      expect(low.distanceTo(thing), kind).toBeLessThan(rest.distanceTo(thing));
+      view.work = { reach: null, gape: 0.05 * length };
+      hold(view, 0.4);
+      expect(mouthOf(view).y, kind).toBeGreaterThan(rest.y);
+      const shut = gape(view, kind);
+      view.work = { reach: null, gape: 0.2 * length };
+      hold(view, 0.4);
+      // The worker's are too short to open far, but they do open.
+      expect(gape(view, kind), kind).toBeGreaterThan(shut + 0.005 * length);
+      if (kind !== 'worker') expect(shut, kind).toBeCloseTo(0.05 * length, 1);
+      view.work = null;
+      hold(view, 0.6);
+      expect(Math.abs(mouthOf(view).y - rest.y), kind).toBeLessThan(0.03 * length);
+      view.dispose();
+    }
+  });
+
+  it('what she holds goes with her up a wall and along a ceiling, a centimetre a centimetre', async () => {
+    for (const [up, forward] of [[{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }], [{ x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }]] as const) {
+      const view = await viewOf('soldier'), length = bodyLength('soldier', DEFAULT_SETTINGS);
+      view.work = { reach: null, gape: 0.1 };
+      hold(view, 0.5, pose(up, forward));
+      const mouth = mouthOf(view).sub(new THREE.Vector3(3, 7, 9)), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
+      frame.extractBasis(X, Y, Z);
+      for (const axis of [X, Y, Z]) expect(axis.length()).toBeCloseTo(1, 3);
+      expect(mouth.dot(new THREE.Vector3(forward.x, forward.y, forward.z))).toBeGreaterThan(0.3 * length);
+      expect(mouth.dot(new THREE.Vector3(up.x, up.y, up.z))).toBeGreaterThan(0.1 * length);
+      expect(Y.dot(new THREE.Vector3(up.x, up.y, up.z))).toBeGreaterThan(0.97);
+      view.dispose();
+    }
+  });
+});

@@ -59,8 +59,8 @@ const FAR = 4000;
 /** What each part of a design may name. Anything else in it is left out. */
 export const PARTS = Object.freeze({
   both: ['stick', 'paces', 'view', 'menu', 'vitals', 'compass', 'place', 'alert', 'side'],
-  ground: ['fly', 'hop'],
-  air: ['up', 'down', 'land'],
+  ground: ['fly', 'hop', 'grab'],
+  air: ['up', 'down', 'land', 'grab'],
 });
 
 /** How big a button is at size 1, points. A hexagon covers as much glass as the circle does. */
@@ -81,28 +81,29 @@ export const READY: readonly Design[] = Object.freeze<Design[]>([
     // Joshua's own, made in the game on his iPhone 15 Plus (2026-12-23): one column at the edge, as low as it goes.
     name: 'Standard',
     both: { stick: { from: 'left bottom', x: 75, y: 79, size: 0.75 }, paces: { from: 'middle bottom', x: -2.34, y: 24, size: 1 } },
-    ground: { fly: thumb(39, 105.52, FLAT), hop: thumb(39, 33.83, FLAT) },
-    air: { up: thumb(39, 177.21, FLAT), down: thumb(39, 105.52, FLAT), land: thumb(39, 33.83, FLAT) },
+    // Grab came later (v3.0.30): in the notch beside the lowest two, in the same place in the air.
+    ground: { fly: thumb(39, 105.52, FLAT), hop: thumb(39, 33.83, FLAT), grab: thumb(101.1, 69.68, FLAT) },
+    air: { up: thumb(39, 177.21, FLAT), down: thumb(39, 105.52, FLAT), land: thumb(39, 33.83, FLAT), grab: thumb(101.1, 69.68, FLAT) },
   },
   {
     name: 'Circles',
     both: {},
-    ground: { fly: thumb(50, 132), hop: thumb(50, 50) },
-    air: { up: thumb(50, 132), down: thumb(50, 50), land: thumb(132, 50) },
+    ground: { fly: thumb(50, 132), hop: thumb(50, 50), grab: thumb(132, 50) },
+    air: { up: thumb(50, 132), down: thumb(50, 50), land: thumb(132, 50), grab: thumb(132, 132) },
   },
   {
     // Up right over Down, and Land in the notch between them.
     name: 'Small comb',
     both: {},
-    ground: { fly: thumb(50, 117.5, FLAT), hop: thumb(50, 46, FLAT) },
-    air: { up: thumb(50, 117.5, FLAT), down: thumb(50, 46, FLAT), land: thumb(112, 81.75, FLAT) },
+    ground: { fly: thumb(50, 117.5, FLAT), hop: thumb(50, 46, FLAT), grab: thumb(112, 81.75, FLAT) },
+    air: { up: thumb(50, 117.5, FLAT), down: thumb(50, 46, FLAT), land: thumb(112, 81.75, FLAT), grab: thumb(112, 153.25, FLAT) },
   },
   {
     // The main one in the middle, with room for a whole ring round it: two, three, two.
     name: 'Honeycomb',
     both: {},
-    ground: { hop: thumb(83.5, 115, POINT), fly: thumb(47.75, 177, POINT) },
-    air: { up: thumb(83.5, 115, POINT), land: thumb(47.75, 177, POINT), down: thumb(47.75, 53, POINT) },
+    ground: { hop: thumb(83.5, 115, POINT), fly: thumb(47.75, 177, POINT), grab: thumb(119.25, 53, POINT) },
+    air: { up: thumb(83.5, 115, POINT), land: thumb(47.75, 177, POINT), down: thumb(47.75, 53, POINT), grab: thumb(119.25, 53, POINT) },
   },
 ]);
 

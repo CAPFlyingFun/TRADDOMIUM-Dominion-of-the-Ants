@@ -80,7 +80,7 @@ class Caller {
   }
 
   get people(): string[] {
-    const room = this.heard.filter((m) => m.kind !== 'sorry').at(-1)?.room;
+    const room = this.heard.filter((m) => m.kind === 'welcome' || m.kind === 'room').at(-1)?.room;
     return room?.people.map((p) => p.name) ?? [];
   }
 

@@ -96,7 +96,7 @@ describe('hexagons', () => {
     expect(nested(make(550, 200), [middle], room)).toBeNull();
   });
   it('keep their gap when all of them grow, and the corner they stand in', () => {
-    const comb = spots(READY.find((d) => d.name === 'Small comb')!.air, PLUS), right = PLUS.wide - PLUS.right, bottom = PLUS.high - PLUS.bottom;
+    const { up, down, land } = READY.find((d) => d.name === 'Small comb')!.air, comb = spots({ up, down, land }, PLUS), right = PLUS.wide - PLUS.right, bottom = PLUS.high - PLUS.bottom;
     for (const by of [0.5, 0.8, 1.4]) {
       const all = grown(comb, by, 1, 1);
       expect(right - Math.max(...all.map((s) => s.x + s.w / 2))).toBeCloseTo(11, 5);

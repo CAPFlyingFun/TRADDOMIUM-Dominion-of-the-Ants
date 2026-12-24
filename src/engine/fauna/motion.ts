@@ -209,6 +209,8 @@ export const JAW_LEAD_S = 0.06;
 /** Seconds a jaw takes to open toward its target, and to snap shut — the snap is three times quicker. GAME TUNING. */
 export const JAW_OPEN_TAU = 0.06;
 export const JAW_SNAP_TAU = 0.02;
+/** How far a jaw closes past its rest on something held, radians: the winged queen's stand a millimetre apart at rest. GAME TUNING. */
+export const JAW_SHUT = 0.45;
 
 /** The head: yaw into the turn per radian a second of heading rate, its limit, the bite dip, and the idle scan (radians, Hz). GAME TUNING. */
 export const HEAD_TURN_GAIN = 0.05;
@@ -282,16 +284,22 @@ export interface RigMotion {
   bites: number;
   /** The heading rate, radians a second, eased — what the head leads by. */
   turnRate: number;
+  /** Radians the head is asked to turn to its left and to dip, on top of its own moves: what it reaches for, or lifts. */
+  aimYaw: number;
+  aimNod: number;
+  /** The angle each jaw is asked for, −X first, `JAW_SHUT` in .. `JAW_OPEN` out: round something held. Null: nothing asked, and the bite, the feed and the twitch have them. */
+  gape: readonly number[] | null;
 }
 
 export function newMotion(): RigMotion {
-  return { gone: 0, strides: 0, alive: 0, moving: 0, air: 0, pitch: 0, bank: 0, bite: 0, feed: 0, biteS: -1, bites: 0, turnRate: 0 };
+  return { gone: 0, strides: 0, alive: 0, moving: 0, air: 0, pitch: 0, bank: 0, bite: 0, feed: 0, biteS: -1, bites: 0, turnRate: 0, aimYaw: 0, aimNod: 0, gape: null };
 }
 
 /** Put a motion back to the moment of lending, in one place, so a rig handed on forgets its last holder entirely. */
 export function resetMotion(m: RigMotion, airborne: boolean): void {
   m.gone = 0; m.strides = 0; m.alive = 0; m.moving = 0; m.air = airborne ? 1 : 0; m.pitch = 0; m.bank = 0;
   m.bite = 0; m.feed = 0; m.biteS = -1; m.bites = 0; m.turnRate = 0;
+  m.aimYaw = 0; m.aimNod = 0; m.gape = null;
 }
 
 /** One frame's measured facts about the creature a rig is drawing. */
@@ -492,9 +500,10 @@ export function poseJaws(jaws: readonly BoundJaw[], m: RigMotion, phase: number,
     // Idle: a twitch on this jaw's own rate, above zero so it never crosses rest.
     const rate = i === 0 ? JAW_TWITCH_RATE : JAW_TWITCH_RATE_OTHER;
     const twitch = (0.5 + 0.5 * Math.sin((m.alive * rate + phase + 0.37 * i) * Math.PI * 2)) * JAW_TWITCH * (1 - m.moving) * (1 - m.bite);
-    const target = clamp(Math.max(bite, feed, twitch), 0, JAW_OPEN);
+    const asked = m.gape?.[i];
+    const target = asked === undefined ? clamp(Math.max(bite, feed, twitch), 0, JAW_OPEN) : clamp(asked, -JAW_SHUT, JAW_OPEN);
     // Opening is eased; shutting is a snap.
-    jaw.angle = clamp(ease(jaw.angle, target, target > jaw.angle ? JAW_OPEN_TAU : JAW_SNAP_TAU, dt), 0, JAW_OPEN);
+    jaw.angle = clamp(ease(jaw.angle, target, target > jaw.angle ? JAW_OPEN_TAU : JAW_SNAP_TAU, dt), -JAW_SHUT, JAW_OPEN);
     _turn.setFromAxisAngle(jaw.spec.hinge, jaw.spec.side * jaw.angle);
     jaw.bone.quaternion.copy(_turn).multiply(jaw.spec.rest);
   }
@@ -508,8 +517,8 @@ export function poseJaws(jaws: readonly BoundJaw[], m: RigMotion, phase: number,
 export function poseHead(head: BoundJoint | null, m: RigMotion, phase: number): void {
   if (head === null) return;
   const yaw = clamp(m.turnRate * HEAD_TURN_GAIN, -HEAD_TURN_MAX, HEAD_TURN_MAX)
-    + Math.sin((m.alive * HEAD_SCAN_RATE + phase) * Math.PI * 2) * HEAD_SCAN * (1 - m.moving);
-  const nod = m.bite * HEAD_BITE_DIP;
+    + Math.sin((m.alive * HEAD_SCAN_RATE + phase) * Math.PI * 2) * HEAD_SCAN * (1 - m.moving) + m.aimYaw;
+  const nod = m.bite * HEAD_BITE_DIP + m.aimNod;
   _turn.setFromAxisAngle(head.spec.up, yaw);
   _turn2.setFromAxisAngle(head.spec.x, nod);
   head.bone.quaternion.copy(_turn).multiply(_turn2).multiply(head.spec.rest);
