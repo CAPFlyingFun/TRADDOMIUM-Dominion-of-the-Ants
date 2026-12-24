@@ -2,6 +2,8 @@
 
 Game plan, draft 2. December 22, 2026. Adds Joshua’s clarifications, a new story, and how the work is split.
 
+**Newer:** the direction is now in [ROADMAP.md](ROADMAP.md), and what is built next, and in what order, in [BUILD-PLAN.md](BUILD-PLAN.md). Where they differ from this page, they win. The story, the map and the first three ants are still described best here.
+
 ## What’s decided
 
 - **A separate game in its own repo.** The TRADDOMIUM, Motherlands, Anthill Airways and Thronemound repos are only read from. Nothing is pushed to them.
