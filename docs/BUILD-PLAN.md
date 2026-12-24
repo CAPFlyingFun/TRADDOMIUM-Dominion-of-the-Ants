@@ -41,7 +41,7 @@ Draft 2, December 24, 2026. This answers Joshua’s “Next Major Development Ph
 | Insect minds | Earthworm, aphid, fly, worker and queen: wander, feed, rest, flee, get away from floods | This game, from Micro Battle. Only the stress test uses them today. |
 | Where insects live | How many of each on each kind of land, the same on every phone | This game, not connected |
 | Food and water | Nectar in flowers, seeds on grass, sap on trees, aphid plants, edges of fresh water | This game, not connected |
-| Saving | The host can save and restore a whole room | This game. Playing alone doesn’t use it yet. |
+| Saving | The host can save and restore a whole room | This game. Playing alone uses it since v3.0.32. |
 | Health, energy, water | The sums for using them up and getting them back | Thronemound |
 | Bite and sting | Grip first, then sting, with venom that runs out | Thronemound |
 | Scent trails | Food, home and alarm trails that run out | Thronemound |
