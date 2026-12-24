@@ -183,14 +183,13 @@ export const SEE_THROUGH = Object.freeze({ keep: 0.25, atCamera: 1, atHer: 3.4, 
 
 /**
  * HOW MUCH OF AN INSECT IS DRAWN (`engine/fauna/detail.ts`, `detailLevel.ts`), any insect, a player's or a wild one.
- * `steps` are the triangles of the lighter shapes, and `shade` those of the one that throws the shadow, whatever is seen. A
- * model whose picture keeps it heavy has its colours in its points instead from step `plainFrom` on; the last step always has.
+ * `steps` are the triangles of the lighter shapes, and `shade` those of the one that throws the shadow, whatever is seen.
  * `dots` is how tall, tail to jaws, she must come out on the screen for the whole model, for the first step and so on, and
  * `lengths` how far off, in her own lengths, each may be at most. With fewer dots than the last, or farther, she is the still
  * shape, which is the last step in her resting pose.
  */
 export const INSECT_DETAIL = Object.freeze({
-  steps: Object.freeze([26_000, 9_000, 3_200, 1_200]), shade: 2_600, plainFrom: 3,
+  steps: Object.freeze([26_000, 9_000, 3_200, 1_200]), shade: 2_600,
   dots: Object.freeze([300, 110, 48, 22]), lengths: Object.freeze([4, 16, 30, 50]),
 });
 

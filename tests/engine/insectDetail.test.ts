@@ -100,21 +100,49 @@ describe.each(['worker', 'major', 'queen-winged', 'housefly', 'aphid'])('%s', (n
     const { levels } = detailOf(mesh.geometry)!, counts = levels.map((g) => trianglesIn(g).seen);
     for (let i = 1; i < counts.length; i += 1) expect(counts[i]).toBeLessThanOrEqual(counts[i - 1]);
     const all = [2, 3, 4].map((l) => meshesOf(root).reduce((n, m) => n + trianglesIn(shapeAt(m.geometry, l)).seen, 0));
-    // The flyer's picture is in so many pieces that with it she gets no lighter than her first step.
-    expect(all[0]).toBeLessThan(name === 'queen-winged' ? 35_000 : 11_000);
-    // The housefly is in many loose ones herself.
+    // The housefly is in many loose pieces herself.
+    expect(all[0]).toBeLessThan(name === 'housefly' ? 11_000 : 9_100);
     expect(all[1]).toBeLessThan(name === 'housefly' ? 5_500 : 3_200 * 1.5);
     expect(all[2]).toBeLessThanOrEqual(name === 'housefly' ? all[1] : 2_100);
     expect(counts[4]).toBeLessThan(counts[0] * 0.21);
   });
 
-  it('keeps its picture as long as that is light enough, for its stripes and spots', () => {
+  it('keeps its picture, for its stripes and spots, in all but the still shape', () => {
     const plain = [0, 1, 2, 3, 4].map((l) => isPlain(mesh.geometry, l));
-    expect(plain).toEqual([false, false, false, name === 'queen-winged' || name === 'housefly', true]);
+    expect(plain).toEqual([false, false, false, false, true]);
     const { levels } = detailOf(mesh.geometry)!;
     levels.forEach((g, l) => expect([g.hasAttribute('uv'), g.hasAttribute('color')]).toEqual([!plain[l], plain[l]]));
     // Two steps alike are one shape, not two in the phone's memory.
-    if (name === 'queen-winged') expect(levels[2]).toBe(levels[1]);
+    if (name === 'housefly' || name === 'aphid') expect(levels[1]).toBe(levels[0]);
+  });
+
+  it('reads each triangle out of one piece of its picture, however many pieces that is in', () => {
+    const up = new Map<number, number>(), index = before.index, uv = before.attributes.uv as THREE.BufferAttribute;
+    const top = (i: number): number => {
+      let at = i;
+      for (let next = up.get(at); next !== undefined && next !== at; next = up.get(at)) at = next;
+      up.set(i, at);
+      return at;
+    };
+    for (let t = 0; t < index.length; t += 3) {
+      up.set(top(index[t]), top(index[t + 1]));
+      up.set(top(index[t + 1]), top(index[t + 2]));
+    }
+    const pieces = new Map<string, Set<number>>(), key = (a: THREE.BufferAttribute, i: number): string => `${a.getX(i).toFixed(6)},${a.getY(i).toFixed(6)}`;
+    for (let i = 0; i < uv.count; i += 1) {
+      const k = key(uv, i), known = pieces.get(k);
+      if (known === undefined) pieces.set(k, new Set([top(i)]));
+      else known.add(top(i));
+    }
+    for (const g of detailOf(mesh.geometry)!.levels.slice(1, 4)) {
+      const list = seen(g), at = g.getAttribute('uv') as THREE.BufferAttribute;
+      let astray = 0;
+      for (let t = 0; t < list.length; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => pieces.get(key(at, list[t + k]))!);
+        if (![...a].some((p) => b.has(p) && c.has(p))) astray += 1;
+      }
+      expect(astray).toBe(0);
+    }
   });
 
   it('has legs and feelers as thick as they were, at every step and in its shadow', () => {
@@ -203,7 +231,7 @@ describe('an animal nobody has told it about', () => {
   it('keeps its eight legs too', async () => {
     const mesh = stranger(8), limbs = new Set(mesh.skeleton.bones.slice(1).map((b) => b.name)), box = new THREE.Box3(new THREE.Vector3(-4.5, -1, -4.5), new THREE.Vector3(4.5, 1, 4.5));
     const full = covers(mesh, mesh.geometry, mesh.geometry.index!.array, limbs, box);
-    await addDetail(mesh, { steps: [6000, 1500, 500], shade: 700, plainFrom: 2 });
+    await addDetail(mesh, { steps: [6000, 1500, 500], shade: 700 });
     for (const g of detailOf(mesh.geometry)!.levels.slice(1)) expect(covers(mesh, g, seen(g), limbs, box) / full).toBeGreaterThan(0.93);
     expect(trianglesIn(shapeAt(mesh.geometry, 3)).seen).toBeLessThan(1000);
   });
@@ -212,7 +240,7 @@ describe('an animal nobody has told it about', () => {
 describe('its shadow', () => {
   it('is thrown by the light shape, whatever is seen, and what is seen is put back', async () => {
     const mesh = stranger(6);
-    await addDetail(mesh, { steps: [6000, 1500], shade: 700, plainFrom: 2 });
+    await addDetail(mesh, { steps: [6000, 1500], shade: 700 });
     castShade(mesh);
     for (const level of [0, 1, 2]) {
       const g = shapeAt(mesh.geometry, level), { seen: n, shade } = trianglesIn(g);
@@ -240,7 +268,7 @@ describe('the shapes', () => {
     await addDetail(small, INSECT_DETAIL);
     expect(detailOf(small.geometry)).toBeNull();
     expect(shapeAt(small.geometry, 3)).toBe(small.geometry);
-    const mesh = stranger(6), plan = { steps: [6000, 1500], shade: 700, plainFrom: 2 };
+    const mesh = stranger(6), plan = { steps: [6000, 1500], shade: 700 };
     await addDetail(mesh, plan);
     const first = detailOf(mesh.geometry)!, gone: number[] = [];
     await addDetail(mesh, plan);
@@ -251,7 +279,7 @@ describe('the shapes', () => {
   });
 
   it('have their colours in their points in the last step, but never one whose picture cuts it out', async () => {
-    const plan = { steps: [6000, 1500], shade: 700, plainFrom: 2 }, mesh = stranger(6), cut = stranger(6);
+    const plan = { steps: [6000, 1500], shade: 700 }, mesh = stranger(6), cut = stranger(6);
     (cut.material as THREE.MeshStandardMaterial).alphaTest = 0.5;
     await addDetail(mesh, plan);
     await addDetail(cut, plan);

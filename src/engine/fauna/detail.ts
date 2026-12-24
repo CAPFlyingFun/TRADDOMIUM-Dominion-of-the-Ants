@@ -17,6 +17,12 @@
  *   WIDTHS ARE PUT BACK. A round leg made of four sides is a tenth narrower than it was. So every thin part is measured
  *   across, in the whole model and in the light one, and pushed out round its bone until the two are alike.
  *
+ * A picture is laid round an animal in pieces, the queen's in eleven thousand, and triangles joined across a cut would show
+ * scraps of somewhere else. Where the cuts keep a shape heavy they are crossed all the same, and the picture is patched: a
+ * triangle that no piece holds gets a small bit of the picture that looks like the skin it stands for (`patched`). (Joshua,
+ * 2026-12-23: "if 34K and 3.3K is fine, you should be able to do 9K".) The lightest shape has its colours in its points, for
+ * a still one that has no bones and no pictures.
+ *
  * SHADOWS HAVE A SHAPE OF THEIR OWN, lighter still, whatever is on the screen (`castShade`): it lies in the same buffers,
  * after the shape that is seen, and is drawn instead of it into a shadow map.
  *
@@ -30,8 +36,6 @@ export interface DetailPlan {
   readonly steps: readonly number[];
   /** Triangles of the shape that throws the shadow. */
   readonly shade: number;
-  /** From this shape on (1 the first lighter one) one that can't get as light as it should with its picture has its colours in its points instead. The lightest always has, for a still one without bones or pictures. */
-  readonly plainFrom: number;
 }
 
 export interface Detail {
@@ -104,9 +108,9 @@ interface Source {
 /** Numbers told to the lightening about every point: how it is lit, where on the skin it is, how it stands out from its bone, which bones it follows. */
 const TOLD = 11;
 const WEIGHTS = [SHADING, SHADING, SHADING, SKIN, SKIN, 1, 1, 1, BENDS, BENDS, BENDS];
-/** For a shape that has its colours in its points: where on the skin a point was is no matter then. */
-const PLAIN = [SHADING, SHADING, SHADING, 0, 0, 1, 1, 1, BENDS, BENDS, BENDS];
-/** A shape keeps its picture if it gets this near the triangles it was asked to have, so many times as many. */
+/** The same where the cuts in the picture are crossed: over a cut, where on the picture a point is says nothing. */
+const ACROSS = [SHADING, SHADING, SHADING, 0, 0, 1, 1, 1, BENDS, BENDS, BENDS];
+/** The cuts are respected as long as that gets a shape this near the triangles it was asked to have, so many times as many. */
 const NEAR = 1.5;
 
 /** Give a model its lighter shapes. Where that can't be done it stays as it is, whole at any distance. */
@@ -128,34 +132,32 @@ export async function addDetail(root: THREE.Object3D, plan: DetailPlan): Promise
   for (const mesh of meshes) {
     const source = read(mesh), picture = readPicture(mesh);
     // What its picture cuts out, a fly's wing, is no shape without it.
-    const plainFrom = cutOut(mesh) ? Infinity : plan.plainFrom;
+    const mayCross = !cutOut(mesh);
     const share = source.index.length / 3 / total;
-    const fewer = (from: Uint32Array, triangles: number, plain: boolean): Uint32Array => {
+    const fewer = (from: Uint32Array, triangles: number, across: boolean): Uint32Array => {
       const target = Math.max(4, Math.round(triangles * share)) * 3;
       if (target >= from.length) return from;
-      // A model is cut into many pieces for its picture, and along the cuts little can be left out. Without its picture they
-      // are no matter (`Permissive`); with it, a triangle across one would show a scrap of somewhere else.
-      return MeshoptSimplifier.simplifyWithAttributes(from, source.at, 3, source.told, TOLD, plain ? PLAIN : WEIGHTS, null, target, STRAY, plain ? ['Permissive'] : [])[0];
+      return MeshoptSimplifier.simplifyWithAttributes(from, source.at, 3, source.told, TOLD, across ? ACROSS : WEIGHTS, null, target, STRAY, across ? ['Permissive'] : [])[0];
     };
     const lists: Uint32Array[] = [];
-    // Its picture goes when the picture's cuts are what keeps it heavy, and is gone for the lighter ones too.
-    let last = source.index, plainAt = Infinity;
-    steps.forEach((n, i) => {
-      let list = fewer(last, n, plainAt < Infinity);
-      const heavy = first + i + 1 >= plainFrom && list.length / 3 > n * share * NEAR;
-      if (plainAt === Infinity && (heavy || (i === steps.length - 1 && plainFrom < Infinity))) {
-        plainAt = i;
-        list = fewer(last, n, true);
-      }
+    // The cuts in its picture are respected until they are what keeps it heavy, and crossed from there on.
+    let last = source.index, across = false;
+    const same = steps.map((n, i): boolean => {
+      const final = mayCross && i === steps.length - 1;
+      let list = fewer(last, n, across);
+      if (!across && mayCross && (final || list.length / 3 > n * share * NEAR)) list = fewer(last, n, across = true);
       // Hardly lighter than the one before is not worth a shape of its own.
-      lists.push(last = i !== plainAt && list.length > last.length * 0.8 ? last : list);
+      const alike = !final && list.length > last.length * 0.8;
+      if (!alike) last = list;
+      lists.push(last);
+      return alike;
     });
     // From the lightest that still has more, which is quick, and no worse than from the whole.
-    const shade = fewer([source.index, ...lists].filter((l) => l.length / 3 >= plan.shade * share).pop() ?? source.index, plan.shade, plainFrom < Infinity);
+    const shade = fewer([source.index, ...lists].filter((l) => l.length / 3 >= plan.shade * share).pop() ?? source.index, plan.shade, mayCross);
     const levels = [whole(source, shade)];
     // A step the model is already under is the model itself, so that a number means the same for every animal.
     for (let i = 0; i < first; i += 1) levels.push(levels[0]);
-    lists.forEach((list, i) => levels.push(i > 0 && list === lists[i - 1] ? levels[levels.length - 1] : list === source.index ? levels[0] : light(source, list, shade, i >= plainAt ? picture : null)));
+    lists.forEach((list, i) => levels.push(same[i] ? levels[levels.length - 1] : light(source, list, shade, picture, mayCross && i === steps.length - 1)));
     const detail: Detail = Object.freeze({ levels: Object.freeze(levels) });
     for (const level of levels) level.userData.detail = detail;
     // When the model goes, so do they.
@@ -386,29 +388,31 @@ function whole(source: Source, shade: Uint32Array): THREE.BufferGeometry {
   return ranged(geometry, index.length, shade.length);
 }
 
-function light(source: Source, list: Uint32Array, shade: Uint32Array, picture: Picture | null | undefined): THREE.BufferGeometry {
-  const { geometry, bones } = source, plain = picture !== null;
+function light(source: Source, given: Uint32Array, shade: Uint32Array, picture: Picture, plain: boolean): THREE.BufferGeometry {
+  const { geometry, bones, count } = source, { list, spots } = plain ? { list: given, spots: given } : patched(source, given, picture);
   const seenAt = widened(source, list), shadeAt = widened(source, shade);
   // Its own points and no others, in the order they are first met.
-  const pick: number[] = [], places: number[] = [];
-  const renumber = (from: Uint32Array, at: Float32Array): Uint32Array => {
+  const pick: number[] = [], spot: number[] = [], places: number[] = [];
+  const renumber = (from: Uint32Array, of: Uint32Array, at: Float32Array): Uint32Array => {
     const now = new Map<number, number>();
-    return from.map((i) => {
-      let n = now.get(i);
+    return from.map((i, k) => {
+      const key = i * count + of[k];
+      let n = now.get(key);
       if (n === undefined) {
-        now.set(i, n = pick.length);
+        now.set(key, n = pick.length);
         pick.push(i);
+        spot.push(of[k]);
         places.push(at[i * 3], at[i * 3 + 1], at[i * 3 + 2]);
       }
       return n;
     });
   };
-  const seenList = renumber(list, seenAt), seenPoints = pick.length, shadeList = renumber(shade, shadeAt);
+  const seenList = renumber(list, spots, seenAt), seenPoints = pick.length, shadeList = renumber(shade, shade, shadeAt);
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
   for (const [name, attribute] of Object.entries(geometry.attributes)) {
     if (name === 'position' || (plain && (name === 'uv' || name === 'tangent')) || (bones !== null && name === 'color')) continue;
-    out.setAttribute(name, taken(attribute, pick));
+    out.setAttribute(name, taken(attribute, name === 'uv' ? spot : pick));
   }
   if (geometry.attributes.normal !== undefined) out.setAttribute('normal', facing(out, seenList, seenPoints));
   if (plain) {
@@ -474,6 +478,126 @@ function facing(geometry: THREE.BufferGeometry, list: Uint32Array, points: numbe
   return new THREE.BufferAttribute(to, 3);
 }
 
+// ─── a picture in too many pieces ────────────────────────────────────
+
+interface Layout {
+  /** Which piece of its picture each point belongs to. */
+  readonly piece: Int32Array;
+  /** All the points in one place, by the first of them: one for every piece that meets there. */
+  readonly twins: ReadonlyMap<number, readonly number[]>;
+  /** The picture as a map of which piece is where, `MAP` a side. -1 is the paper between them. */
+  readonly map: Int32Array;
+}
+
+const MAP = 1024;
+const layouts = new WeakMap<Source, Layout>();
+
+function layoutOf(source: Source): Layout {
+  let found = layouts.get(source);
+  if (found !== undefined) return found;
+  const { index, count, geometry: { attributes: { uv } } } = source, { place } = neighboursOf(source), up = Int32Array.from({ length: count }, (_, i) => i);
+  const top = (i: number): number => {
+    while (up[i] !== i) i = up[i] = up[up[i]];
+    return i;
+  };
+  for (let t = 0; t < index.length; t += 3) {
+    up[top(index[t])] = top(index[t + 1]);
+    up[top(index[t + 1])] = top(index[t + 2]);
+  }
+  const piece = up.map((_, i) => top(i)), twins = new Map<number, number[]>(), map = new Int32Array(MAP * MAP).fill(-1), x = [0, 0, 0], y = [0, 0, 0];
+  for (let i = 0; i < count; i += 1) put(twins, place[i], i);
+  for (let t = 0; t < index.length; t += 3) {
+    for (let k = 0; k < 3; k += 1) {
+      x[k] = uv.getX(index[t + k]) * MAP;
+      y[k] = uv.getY(index[t + k]) * MAP;
+    }
+    const turn = Math.sign((x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])), mine = piece[index[t]];
+    // Three quarters of a dot over the edge counts: that much paint is laid round every piece.
+    const slack = [0, 1, 2].map((k) => 0.71 * Math.hypot(x[(k + 1) % 3] - x[k], y[(k + 1) % 3] - y[k]));
+    const high = Math.max(y[0], y[1], y[2]), right = Math.max(x[0], x[1], x[2]), left = Math.floor(Math.min(x[0], x[1], x[2]));
+    for (let v = Math.floor(Math.min(y[0], y[1], y[2])); v <= high; v += 1) {
+      for (let u = left; u <= right; u += 1) {
+        let within = true;
+        for (let k = 0; k < 3 && within; k += 1) {
+          const m = (k + 1) % 3;
+          within = ((x[m] - x[k]) * (v + 0.5 - y[k]) - (u + 0.5 - x[k]) * (y[m] - y[k])) * turn + slack[k] >= 0;
+        }
+        if (within) map[(v & (MAP - 1)) * MAP + (u & (MAP - 1))] = mine;
+      }
+    }
+  }
+  layouts.set(source, found = { piece, twins, map });
+  return found;
+}
+
+function put(into: Map<number, number[]>, key: number, i: number): void {
+  const all = into.get(key);
+  if (all === undefined) into.set(key, [i]);
+  else all.push(i);
+}
+
+/** Where in a triangle to look whether it has strayed off its piece. */
+const INSIDE = [[1 / 3, 1 / 3], [0.6, 0.2], [0.2, 0.6], [0.2, 0.2], [0.45, 0.45], [0.1, 0.45], [0.45, 0.1]] as const;
+
+/**
+ * A lightened list of triangles put right with its picture. Where one piece of the picture holds all of a triangle, its
+ * corners are read in that piece. Where none does, because it lies across a cut or bridges a bay in the piece's edge, it is
+ * given the picture of one of the model's own small triangles, whichever looks most like all the skin it stands for. `spots`
+ * is the point whose place on the picture each corner is read at.
+ */
+function patched(source: Source, given: Uint32Array, picture: Picture): { readonly list: Uint32Array; readonly spots: Uint32Array } {
+  const { at, geometry: { attributes: { uv } } } = source, list = given.slice(), spots = given.slice();
+  if (uv === undefined) return { list, spots };
+  const { index } = source, { place } = neighboursOf(source), { piece, twins, map } = layoutOf(source), { much, colours, middles } = skinOf(source, picture);
+  // The model's own triangles by the points left that they are nearest to. One with no room on the picture has nothing to give.
+  const owner = ownersOf(source, given), held = new Map<number, number[]>();
+  for (let f = 0; f < much.length; f += 1) {
+    const i = index[f * 3], j = index[f * 3 + 1], k = index[f * 3 + 2];
+    const room = Math.abs((uv.getX(j) - uv.getX(i)) * (uv.getY(k) - uv.getY(i)) - (uv.getX(k) - uv.getX(i)) * (uv.getY(j) - uv.getY(i)));
+    if (much[f] === 0 || room < 1e-9) continue;
+    const a = owner[place[i]], b = owner[place[j]], c = owner[place[k]];
+    if (a !== -1) put(held, a, f);
+    if (b !== -1 && b !== a) put(held, b, f);
+    if (c !== -1 && c !== a && c !== b) put(held, c, f);
+  }
+  const holds = ([a, b, c]: readonly number[]): boolean => INSIDE.every(([p, q]) => {
+    const u = uv.getX(a) + (uv.getX(b) - uv.getX(a)) * p + (uv.getX(c) - uv.getX(a)) * q, v = uv.getY(a) + (uv.getY(b) - uv.getY(a)) * p + (uv.getY(c) - uv.getY(a)) * q;
+    return map[(Math.floor(v * MAP) & (MAP - 1)) * MAP + (Math.floor(u * MAP) & (MAP - 1))] === piece[a];
+  });
+  for (let t = 0; t < given.length; t += 3) {
+    const corners = [given[t], given[t + 1], given[t + 2]], [as, bs, cs] = corners.map((i) => twins.get(place[i])!);
+    const whole = as.map((i) => [i, bs.find((j) => piece[j] === piece[i]) ?? -1, cs.find((j) => piece[j] === piece[i]) ?? -1]).find((w) => w[1] !== -1 && w[2] !== -1 && holds(w));
+    if (whole !== undefined) {
+      list.set(whole, t);
+      spots.set(whole, t);
+      continue;
+    }
+    const m = [0, 1, 2].map((e) => (at[corners[0] * 3 + e] + at[corners[1] * 3 + e] + at[corners[2] * 3 + e]) / 3);
+    const off = (f: number): number => Math.hypot(middles[f * 3] - m[0], middles[f * 3 + 1] - m[1], middles[f * 3 + 2] - m[2]);
+    const near = [...new Set(corners.flatMap((i) => held.get(place[i]) ?? []))];
+    if (near.length === 0) continue;
+    const reach = Math.max(...corners.map((i) => Math.hypot(at[i * 3] - m[0], at[i * 3 + 1] - m[1], at[i * 3 + 2] - m[2]))) * 0.7;
+    const under = near.filter((f) => off(f) <= reach);
+    let best = near[0];
+    if (colours === null || under.length === 0) best = near.reduce((a, b) => (off(b) < off(a) ? b : a));
+    else {
+      const mean = [0, 0, 0];
+      let all = 0;
+      for (const f of under) {
+        all += much[f];
+        for (let c = 0; c < 3; c += 1) mean[c] += colours[f * 4 + c] * much[f];
+      }
+      const unlike = (f: number): number => Math.hypot(...mean.map((sum, c) => sum / all - colours[f * 4 + c]));
+      best = under.reduce((a, b) => (unlike(b) < unlike(a) ? b : a));
+    }
+    // Corner to nearest corner, or its bumps would be lit from another side.
+    const turned = [0, 1, 2].map((by) => [0, 1, 2].map((k) => index[best * 3 + ((k + by) % 3)]));
+    const along = (from: readonly number[]): number => from.reduce((sum, j, k) => sum + [0, 1, 2].reduce((n, e) => n + (at[j * 3 + e] - middles[best * 3 + e]) * (at[corners[k] * 3 + e] - m[e]), 0), 0);
+    spots.set(turned.reduce((a, b) => (along(b) > along(a) ? b : a)), t);
+  }
+  return { list, spots };
+}
+
 // ─── colours in the points ───────────────────────────────────────────
 
 /** The skin's picture, small, as numbers to read a colour from. */
@@ -491,49 +615,22 @@ function readPicture(mesh: THREE.Mesh): Picture {
   return { pixels: pen.getImageData(0, 0, PICTURE, PICTURE).data };
 }
 
-/** The colour of the skin where each point is, 0 to 1. Nothing where there is no picture. */
-function spotsOf({ geometry: { attributes: { uv } }, count }: Source, picture: Picture): Float32Array | null {
-  if (picture === undefined || uv === undefined) return null;
-  const to = new Float32Array(count * 4), { pixels } = picture, wrap = (v: number): number => v - Math.floor(v);
-  for (let i = 0; i < count; i += 1) {
-    const o = (Math.floor(wrap(uv.getY(i)) * PICTURE) * PICTURE + Math.floor(wrap(uv.getX(i)) * PICTURE)) * 4;
-    for (let c = 0; c < 4; c += 1) to[i * 4 + c] = pixels[o + c] / 255;
-  }
-  return to;
-}
-
 /**
  * Each point's colour: the mean of all the skin that is nearer to it, or to one it shares a triangle with, than to any other
  * point left. The one spot it stands on might be a hair or a pale stripe, and would be smeared over all its triangles.
  */
 function coloursOf(source: Source, picture: Picture, rows: readonly number[], list: Uint32Array, seen: number): THREE.BufferAttribute {
-  const to = new Float32Array(rows.length * 4).fill(1), spots = spotsOf(source, picture), { count } = source;
-  if (spots === null) return new THREE.BufferAttribute(to, 4);
-  const { place, first, next } = neighboursOf(source), owner = new Int32Array(count).fill(-1);
-  let edge = [...new Set(rows.slice(0, seen).map((row) => place[row]))];
-  for (const p of edge) owner[p] = p;
-  while (edge.length > 0) {
-    const beyond: number[] = [];
-    for (const p of edge) {
-      for (let k = first[p]; k < first[p + 1]; k += 1) {
-        const q = next[k];
-        if (owner[q] !== -1) continue;
-        owner[q] = owner[p];
-        beyond.push(q);
-      }
+  const to = new Float32Array(rows.length * 4).fill(1), { much, colours } = skinOf(source, picture), { count, index } = source;
+  if (colours === null) return new THREE.BufferAttribute(to, 4);
+  const { place } = neighboursOf(source), owner = ownersOf(source, rows.slice(0, seen));
+  const sums = new Float32Array(count * 5), colour = new THREE.Color();
+  for (let f = 0; f < much.length; f += 1) {
+    colour.setRGB(colours[f * 4], colours[f * 4 + 1], colours[f * 4 + 2], THREE.SRGBColorSpace);
+    const told = [colour.r, colour.g, colour.b, colours[f * 4 + 3], 1];
+    for (let k = 0; k < 3; k += 1) {
+      const mine = owner[place[index[f * 3 + k]]];
+      if (mine !== -1) for (let c = 0; c < 5; c += 1) sums[mine * 5 + c] += told[c] * much[f];
     }
-    edge = beyond;
-  }
-  const sums = new Float32Array(count * 5), colour = new THREE.Color(), skin = skinOf(source);
-  for (let i = 0; i < count; i += 1) {
-    const mine = owner[place[i]], much = skin[i];
-    if (mine === -1 || much === 0) continue;
-    colour.setRGB(spots[i * 4], spots[i * 4 + 1], spots[i * 4 + 2], THREE.SRGBColorSpace);
-    sums[mine * 5] += colour.r * much;
-    sums[mine * 5 + 1] += colour.g * much;
-    sums[mine * 5 + 2] += colour.b * much;
-    sums[mine * 5 + 3] += spots[i * 4 + 3] * much;
-    sums[mine * 5 + 4] += much;
   }
   // Every other corner of a triangle is met twice, once from each side.
   const wide = sums.map((v) => v * 2);
@@ -547,17 +644,56 @@ function coloursOf(source: Source, picture: Picture, rows: readonly number[], li
   return new THREE.BufferAttribute(to, 4);
 }
 
-/** How much skin belongs to each point. The artist's points crowd together in creases, and a crease is not half the animal. */
-function skinOf({ at, index, count }: Source): Float32Array {
-  const much = new Float32Array(count), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  for (let t = 0; t < index.length; t += 3) {
-    a.fromArray(at, index[t] * 3);
-    b.fromArray(at, index[t + 1] * 3).sub(a);
-    c.fromArray(at, index[t + 2] * 3).sub(a);
-    const third = b.cross(c).length();
-    for (let k = 0; k < 3; k += 1) much[index[t + k]] += third;
+/** Which of the points that are left each place on the skin is nearest to, along the skin. -1 where none is joined to it. */
+function ownersOf(source: Source, left: Iterable<number>): Int32Array {
+  const { place, first, next } = neighboursOf(source), owner = new Int32Array(source.count).fill(-1);
+  let edge = [...new Set(Array.from(left, (i) => place[i]))];
+  for (const p of edge) owner[p] = p;
+  while (edge.length > 0) {
+    const beyond: number[] = [];
+    for (const p of edge) {
+      for (let k = first[p]; k < first[p + 1]; k += 1) {
+        const q = next[k];
+        if (owner[q] !== -1) continue;
+        owner[q] = owner[p];
+        beyond.push(q);
+      }
+    }
+    edge = beyond;
   }
-  return much;
+  return owner;
+}
+
+interface Skin {
+  /** How big each of the model's own triangles is. */
+  readonly much: Float32Array;
+  /** Its middle. */
+  readonly middles: Float32Array;
+  /** The colour there, 0 to 1. The artist's points crowd together along stripes, veins and creases; in between them is the skin. */
+  readonly colours: Float32Array | null;
+}
+
+const skins = new WeakMap<Source, Skin>();
+
+function skinOf(source: Source, picture: Picture): Skin {
+  let found = skins.get(source);
+  if (found !== undefined) return found;
+  const { at, index, geometry: { attributes: { uv } } } = source, faces = index.length / 3, much = new Float32Array(faces), middles = new Float32Array(faces * 3);
+  const colours = picture === undefined || uv === undefined ? null : new Float32Array(faces * 4), wrap = (v: number): number => Math.floor((v - Math.floor(v)) * PICTURE);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let f = 0; f < faces; f += 1) {
+    const [i, j, k] = [index[f * 3], index[f * 3 + 1], index[f * 3 + 2]];
+    a.fromArray(at, i * 3);
+    b.fromArray(at, j * 3);
+    c.fromArray(at, k * 3);
+    for (let e = 0; e < 3; e += 1) middles[f * 3 + e] = (a.getComponent(e) + b.getComponent(e) + c.getComponent(e)) / 3;
+    much[f] = b.sub(a).cross(c.sub(a)).length() / 2;
+    if (colours === null || picture === undefined) continue;
+    const o = (wrap((uv.getY(i) + uv.getY(j) + uv.getY(k)) / 3) * PICTURE + wrap((uv.getX(i) + uv.getX(j) + uv.getX(k)) / 3)) * 4;
+    for (let e = 0; e < 4; e += 1) colours[f * 4 + e] = picture.pixels[o + e] / 255;
+  }
+  skins.set(source, found = { much, middles, colours });
+  return found;
 }
 
 interface Neighbours {
