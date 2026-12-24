@@ -144,8 +144,10 @@ export class ThingsView {
     const moved = Math.max(Math.abs(at.wx - this.sorted.wx), Math.abs(at.wz - this.sorted.wz), Math.abs(height - this.sorted.height));
     let wrote = false;
     const waits = this.wanted.length > 0 && began - this.sorted.ms < SORT_EVERY;
-    if ((this.dirty && !waits) || !(moved < Math.max(this.step, above * 0.1))) {
-      this.step = Math.min(RESORT_MOST, Math.max(RESORT, speed * RESORT_FOR));
+    const step = Math.min(RESORT_MOST, Math.max(RESORT, speed * RESORT_FOR));
+    // Slow again, she needs far less listed ahead of her.
+    if ((this.dirty && !waits) || this.step > step * 2 || !(moved < Math.max(this.step, above * 0.1))) {
+      this.step = step;
       this.sort(at, height, began);
       wrote = true;
     }

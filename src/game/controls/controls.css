@@ -308,7 +308,7 @@
 
 .set {
   position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
-  background: rgba(24, 16, 9, 0.9); font-size: 15px;
+  background: rgba(24, 16, 9, 0.8); font-size: 15px;
 }
 .set button { font: inherit; color: inherit; margin: 0; cursor: pointer; }
 .set-head {
@@ -341,8 +341,9 @@
 .set-say { margin: 10px 0 4px; max-width: 62ch; font-size: 14px; line-height: 19px; color: var(--dim); }
 .set-note { margin: 10px 0 4px; padding: 9px 12px; border-radius: 9px; background: rgba(238, 140, 42, 0.2); font-size: 14px; }
 
-.set-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 390px); align-items: center; column-gap: 18px; padding: 7px 0; border-bottom: 1px solid rgba(241, 230, 208, 0.1); }
+.set-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, min(390px, 60%)); align-items: center; column-gap: 18px; padding: 7px 0; border-bottom: 1px solid rgba(241, 230, 208, 0.1); }
 .set-row[hidden] { display: none; }
+.set-row:is(.set-onoff, .set-press) { grid-template-columns: minmax(0, 1fr) auto; }
 .set-name > :is(span, label) { display: block; font-weight: 600; }
 .set-name small { display: block; margin-top: 1px; font-size: 13px; line-height: 17px; color: var(--dim); }
 .set-name small[hidden] { display: none; }
@@ -395,18 +396,20 @@
   .set.is-typing .set-pages { grid-column: 1 / 3; grid-row: 1 / 3; }
   .set.is-typing textarea { height: 56px; }
 }
-/* Upright, or a small window: the pages along the top, and each control under its name. */
-@media (max-width: 700px) {
+/* A small phone, or a small window: each control under its name. */
+@media (max-width: 760px) {
+  .set-row:is(.set-pick, .set-dial) { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+  .set-tabs button { min-width: 108px; }
+}
+/* Narrower still: the pages along the top. */
+@media (max-width: 560px) {
   .set { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
   .set-head { grid-column: 1; flex-wrap: wrap; padding-left: calc(14px + var(--safe-l)); }
   .set-slowest { display: none; }
   .set-tabs { flex-direction: row; overflow: auto hidden; touch-action: pan-x; border-right: 0; border-bottom: 1px solid var(--line); padding: 6px 14px; }
-  .set-tabs button { min-width: 0; box-shadow: none; white-space: nowrap; }
+  .set-tabs button { min-width: 0; white-space: nowrap; }
   .set-tabs button[aria-selected='true'] { box-shadow: none; }
   .set-pages { padding-left: calc(14px + var(--safe-l)); padding-right: calc(14px + var(--safe-r)); }
-  .set-row { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
-  .set-onoff { grid-template-columns: minmax(0, 1fr) auto; }
-  .set-press .set-control { justify-content: flex-start; }
 }
 
 /* ---- The stress test and the recorder ----------------------------------- */

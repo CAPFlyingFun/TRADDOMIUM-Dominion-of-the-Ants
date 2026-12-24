@@ -171,7 +171,7 @@ export class GroundDetail implements SolidSource {
     // After the things, which move the picture of what they darken.
     this.paint.moveTo(at, height);
     this.paint.length = length;
-    this.paint.standing = Math.max(0, 1 - above / 0.8);
+    this.paint.stand(Math.max(0, 1 - above / 0.8), this.shadow === null ? length : 0);
     this.paint.cut = near ? this.mesh.radius : 0;
     if (near) this.workAhead(at, height);
   }

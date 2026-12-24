@@ -172,6 +172,9 @@ export const WET_SAND = Object.freeze({ top: 1.4, fade: 1.8 });
  */
 export const DEPTH_LENGTHS = Object.freeze({ whole: 3, none: 4.5 });
 
+/** The soft spot under her where no shadow map draws her own shade: how dark in the middle, and how wide, in body lengths. */
+export const SPOT = Object.freeze({ dark: 0.95, wide: 0.8 });
+
 /**
  * WHAT IS BETWEEN THE CAMERA AND HER (`ground/SeeThrough.ts`). `keep` is the share of a leaf still drawn there, about TOTL's:
  * one dot in every four, which is the one share that leaves an even grid.

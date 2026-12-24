@@ -13,7 +13,7 @@ import { MY_DEFAULTS, MY_DIALS, type DialId, type MineBox, type MyDial, type MyS
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { SharePage } from './SharePage';
-import { Choices, heading, Press, Slider, Switch } from './widgets';
+import { Choices, Press, Slider, Switch } from './widgets';
 import { WorldPage } from './WorldPage';
 
 /** How the island's pictures are getting on (`ground/Pictures.ts`). */
@@ -165,19 +165,19 @@ export class SettingsScreen {
     // "Custom" can't be picked: it is what it says once something is set by itself.
     const preset = add(new Choices<Level | 'custom'>('Preset', [...LEVELS, { id: 'custom', label: 'Custom' }], (id) => {
       if (id !== 'custom') mine.change(PRESETS[id]);
-    }, 'Sets textures, depth maps, shadows, foliage, view distance and water. What you can climb or hide behind near you looks the same on all of them.'));
+    }, 'Sets everything but sharpness and FPS. What you can climb or hide behind near you stays the same.'));
     preset.element.classList.add('set-preset');
     const own = preset.element.querySelector('[data-choice="custom"]') as HTMLButtonElement;
 
-    const sharp = add(new Choices<Sharpness>('Sharpness', SHARPNESS_CHOICES, (id) => mine.change({ sharpness: id }), `Changes the speed the most. Auto goes softer or sharper by itself, up to ${SHARPNESS_AUTO.most}x, to hold a frame rate.`));
+    const sharp = add(new Choices<Sharpness>('Sharpness', SHARPNESS_CHOICES, (id) => mine.change({ sharpness: id }), `Changes the speed the most. Auto goes up and down, to ${SHARPNESS_AUTO.most}x at most, to hold a frame rate.`));
     const hold = this.dial(into, 'holdFps', 'What Auto sharpness aims for.'), least = this.dial(into, 'leastSharp', 'As soft as Auto may get.');
     const max = add(new Choices<FpsLimit>('Max FPS', FPS_LIMITS, (id) => mine.change({ maxFps: id }), '30 keeps a phone cooler, so it stays fast for longer.'));
 
     const textures = add(new Choices<TextureChoice>('Textures', TEXTURE_CHOICES, (id) => mine.change({ textures: id })));
     textures.announce();
     const depth = add(new Switch('Depth maps', (on) => mine.change({ depth: on }), 'Bumps that stand up and catch the light close to you.'));
-    const shadows = add(new Choices<ShadowChoice>('Shadows', SHADOW_CHOICES, (id) => mine.change({ shadows: id }), 'With them off there is still a soft dark spot under you. Low is trees and bushes only.'));
-    const foliage = add(new Choices<Level>('Foliage', LEVELS, (id) => mine.change({ foliage: id }), 'How much grass, how many bushes and trees, and how many of the smallest pebbles there are farther off.'));
+    const shadows = add(new Choices<ShadowChoice>('Shadows', SHADOW_CHOICES, (id) => mine.change({ shadows: id }), 'Low is trees and bushes only. Off leaves a soft spot under you.'));
+    const foliage = add(new Choices<Level>('Foliage', LEVELS, (id) => mine.change({ foliage: id }), 'How much grass, how many bushes, trees and tiny pebbles are farther off.'));
     const view = add(new Choices<Level>('View distance', LEVELS, (id) => mine.change({ view: id }), 'How far off plants, trees and rocks are drawn.'));
 
     const say = (): void => {
@@ -214,7 +214,6 @@ export class SettingsScreen {
   private buildCamera(into: HTMLElement): void {
     const { mine } = this.options;
     this.dial(into, 'fov', 'Lower is closer in, higher is wider. Only what is in view is drawn, so wider is slower.');
-    into.append(heading('Motion blur'));
     const blur = new Switch('Motion blur', (on) => mine.change({ blur: on }));
     into.append(blur.element);
     this.shows.push((s) => blur.show(s.blur));

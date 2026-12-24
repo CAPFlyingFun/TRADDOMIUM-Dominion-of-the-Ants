@@ -15,7 +15,7 @@ import { Contact, CONTACT_WIDTH } from './Contact';
 import { SKY_SHARE, nearSunLoop } from './NearShadow';
 import { HABITAT_SIDE, HABITAT_STEP, LAYINGS, RISE, type GroundShape, type Laying } from './shape';
 import { MATERIALS, type MaterialName } from './materials';
-import { DEPTH_LENGTHS } from '../settings';
+import { DEPTH_LENGTHS, SPOT } from '../settings';
 import { LEVELS_GLSL, noPictures, PICTURES_GLSL, reads, type PictureUniforms } from './Pictures';
 import { LAYER, LAYER_COUNT, TILE_SIDE, tiles } from './tiles';
 
@@ -71,6 +71,7 @@ export class GroundPaint {
   private readonly centre = new THREE.Vector2();
   private readonly habitatAt = new THREE.Vector2();
   private readonly her = new THREE.Vector3();
+  private readonly standing = new THREE.Vector2(0.7, 28);
   private readonly depthTo = new THREE.Vector2(1, 2);
   private readonly photoLay = PHOTO_NAMES.map(() => new THREE.Vector4());
   private readonly habitat: THREE.DataArrayTexture;
@@ -104,12 +105,17 @@ export class GroundPaint {
     this.uniforms.uCut = { value: 0 };
     this.uniforms.uContact = { value: this.contact.texture };
     this.uniforms.uContactAt = { value: this.contactAt };
-    /** How much she herself darkens the ground: 1 standing on it, 0 well above it. */
-    this.uniforms.uStanding = { value: 1 };
+    /** How she herself darkens the ground: how much, and how quickly that falls off round her. */
+    this.uniforms.uStanding = { value: this.standing };
   }
 
-  set standing(share: number) {
-    this.uniforms.uStanding.value = share;
+  /**
+   * The soft dark spot under her. `share`: 1 standing on the ground, 0 well above it. `alone`: her body's length, cm, where
+   * no shadow map draws her shade and the spot has to say by itself where she stands; 0 where one does.
+   */
+  stand(share: number, alone: number): void {
+    if (alone > 0) this.standing.set(share * SPOT.dark, 1 / (SPOT.wide * alone) ** 2);
+    else this.standing.set(share * 0.7, 28);
   }
 
   /** Her body's length, cm: the pictures have depth so many of them round her. */
@@ -159,7 +165,7 @@ export class GroundPaint {
           vec2 mark = vGroundXZ / ${f(CONTACT_WIDTH)} + uContactAt;
           vec2 rim = abs(mark - 0.5) * 2.0;
           float under = texture(uContact, mark).r * (1.0 - smoothstep(0.8, 1.0, max(rim.x, rim.y)));
-          under = max(under, uStanding * 0.7 * exp(-dot(vGroundXZ, vGroundXZ) * 28.0));
+          under = max(under, uStanding.x * exp(-dot(vGroundXZ, vGroundXZ) * uStanding.y));
           ground.colour *= 1.0 - 0.78 * under;
           ground.sun = 1.0 - 0.35 * under;
         }` : ''}
@@ -191,7 +197,7 @@ uniform vec2 uHabitatAt;
 uniform float uCut;
 uniform sampler2D uContact;
 uniform vec2 uContactAt;
-uniform float uStanding;
+uniform vec2 uStanding;
 uniform sampler2D uSoil;
 uniform sampler2D uSand;
 uniform sampler2D uLava;
