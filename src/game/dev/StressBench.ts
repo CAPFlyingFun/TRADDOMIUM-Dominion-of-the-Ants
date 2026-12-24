@@ -1,13 +1,14 @@
 /**
  * THE STRESS TEST, FROM THE BUTTON TO THE REPORT. It holds the thumbs and the
  * camera still, keeps the screen awake, runs the test (`StressRun.ts`), shows it
- * (`StressCard.ts`) and leaves the world as it found it.
+ * (`RunCard.ts`) and leaves the world as it found it.
  */
 import type * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
 import { cockpit } from '../controls/cockpit';
-import { StressCard } from './StressCard';
+import { RunCard, runName } from './RunCard';
 import { StressRun, type StressRunOptions } from './StressRun';
+import { progressWords } from './stressWords';
 
 export interface StressBenchOptions {
   readonly scene: THREE.Scene;
@@ -20,11 +21,14 @@ export interface StressBenchOptions {
 
 /** A frame longer than this, s, is no measure of how fast the game is. */
 const AWAY = 4;
+/** Milliseconds between two writes to the page: the page must not be what is measured. */
+const EVERY = 250;
 
 export class StressBench {
-  private readonly card = new StressCard({ onStop: () => this.stop(), onAgain: () => void this.start(), onDone: () => this.close() });
+  private readonly card = new RunCard({ label: 'Stress test', again: 'Run again', onStop: () => this.stop(), onAgain: () => void this.start(), onDone: () => this.close() });
   private run: StressRun | null = null;
   private begun = false;
+  private toldAt = -Infinity;
   private awake: WakeLockSentinel | null = null;
 
   constructor(private readonly options: StressBenchOptions) {
@@ -41,7 +45,7 @@ export class StressBench {
     cockpit.testing = true;
     this.options.ui.classList.add('is-testing');
     this.options.ui.append(this.card.element);
-    this.card.progress(null);
+    this.card.say(progressWords(null));
     const run = new StressRun(this.options.setUp());
     this.run = run;
     void this.stayAwake();
@@ -59,11 +63,13 @@ export class StressBench {
     if (rawDt > AWAY) run.stop(`One frame took ${rawDt.toFixed(0)} seconds: the game was put away, or it froze.`);
     else run.update(rawDt, dt, eye, eyeHeight);
     if (run.report === '') {
-      this.card.progress(run.readout);
+      const now = performance.now(), { readout } = run;
+      if (now - this.toldAt < EVERY) return;
+      this.toldAt = now;
+      this.card.say(progressWords(readout), readout.phase !== 'recovery');
       return;
     }
-    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
-    this.card.result(run.headline, run.report, `dominion-stress-${this.options.version.split(' ')[0]}-${stamp}.txt`);
+    this.card.show(run.headline, run.report, { name: `${runName('stress', this.options.version)}.txt`, text: run.report, type: 'text/plain' });
     this.clear();
   }
 

@@ -171,6 +171,11 @@ export class GroundDetail implements SolidSource {
     return shades;
   }
 
+  /** For whoever counts what is drawn: the ground close by, what lies on it, how much of that there is, how often it was listed anew, and whether something is see-through. */
+  get parts(): { readonly ground: THREE.Object3D; readonly things: THREE.Object3D; readonly thingCount: number; readonly thingLists: number; readonly seeThrough: boolean } {
+    return { ground: this.mesh.group, things: this.things.group, thingCount: this.things.count, thingLists: this.things.written, seeThrough: this.thinned };
+  }
+
   /** Before the picture is taken: only what is in it. */
   look(view: View, sight: InSight): void {
     this.mesh.look(view);

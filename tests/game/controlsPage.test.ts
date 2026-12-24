@@ -1247,6 +1247,20 @@ describe('the stress test, from the settings', () => {
     expect(ui.textContent).not.toContain('DEV');
   });
 
+  it('has the recorder above it, in a room too, which makes way as well', () => {
+    const go = vi.fn(() => expect(cockpit.panelOpen).toBe(false));
+    const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onRecord: go, onLeave: () => {}, version: 'v3.0.27 · test' });
+    ui.append(h.element);
+    open.push(h);
+    (ui.querySelector('.hud-menu') as HTMLElement).click();
+    (ui.querySelector('.panel-settings') as HTMLElement).click();
+    expect(ui.querySelector('.panel-stress')).toBeNull();
+    const button = ui.querySelector('.panel-record') as HTMLElement;
+    expect(button.textContent).toBe('Record 60 seconds');
+    button.click();
+    expect(go).toHaveBeenCalledOnce();
+  });
+
   it('keeps the thumbs from her while it runs, and gives them back', () => {
     const c = thumbs();
     cockpit.testing = true;

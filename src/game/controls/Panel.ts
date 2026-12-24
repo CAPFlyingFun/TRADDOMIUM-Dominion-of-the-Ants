@@ -33,6 +33,8 @@ export interface PanelOptions {
   readonly onArrange: () => void;
   /** Start the stress test (`dev/`). Left out where there can't be one. */
   readonly onStress?: () => void;
+  /** Record the game for a minute while it is played on (`dev/`). */
+  readonly onRecord?: () => void;
   readonly version: string;
 }
 
@@ -347,22 +349,25 @@ export class Panel {
     const blur = new Switch('Motion blur', (on) => mine.change({ blur: on }));
     into.append(blur.element);
     for (const id of ['blurFrom', 'blurFull', 'blurStrength'] as const) slider(dialOf(id));
-    const { onStress } = this.options;
-    if (onStress !== undefined) {
-      head('DEV');
-      const stress = document.createElement('button');
-      stress.type = 'button';
-      stress.className = 'panel-big panel-stress';
-      stress.textContent = 'Stress test';
-      stress.addEventListener('click', () => {
-        this.close();
-        onStress();
-      });
-      const what = document.createElement('p');
+    const { onStress, onRecord } = this.options;
+    if (onStress !== undefined || onRecord !== undefined) head('DEV');
+    /** Something to try out, and what it does. The panel makes way for it. */
+    const run = (name: string, label: string, words: string, go: (() => void) | undefined): void => {
+      if (go === undefined) return;
+      const what = document.createElement('p'), button = document.createElement('button');
       what.className = 'panel-say';
-      what.textContent = 'Fills the ground around you with insects until the game gives in, then says how many it could hold. It takes a few minutes, and you stand still for it.';
-      into.append(what, stress);
-    }
+      what.textContent = words;
+      button.type = 'button';
+      button.className = `panel-big ${name}`;
+      button.textContent = label;
+      button.addEventListener('click', () => {
+        this.close();
+        go();
+      });
+      into.append(what, button);
+    };
+    run('panel-record', 'Record 60 seconds', 'Writes down once a second how fast the game is, where you are, where you look and what is drawn, while you play on. Then you can save it as a file and send it.', onRecord);
+    run('panel-stress', 'Stress test', 'Fills the ground around you with insects until the game gives in, then says how many it could hold. It takes a few minutes, and you stand still for it.', onStress);
     const show = (s: MySettings): void => {
       for (const row of this.myRows) row.show(s[row.spec.id]);
       lock.show(s.lock);

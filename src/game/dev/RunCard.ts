@@ -1,28 +1,24 @@
 /**
- * WHAT THE STRESS TEST SHOWS: one line with a Stop button while it runs, and the
- * report with ways to take it along when it is over.
+ * WHAT A TEST OR A RECORDING SHOWS: one line with a Stop button while it runs,
+ * and what came of it, with ways to take it along, when it is over.
  */
-import type { StressReadout } from '../../engine/lab/stressTest';
 import { copyText, saveFile } from '../ui/handOver';
 
-export interface StressCardOptions {
+export interface RunCardOptions {
+  readonly label: string;
+  readonly again: string;
   readonly onStop: () => void;
   readonly onAgain: () => void;
   readonly onDone: () => void;
 }
 
-/** Milliseconds between two writes to the page: the page must not be what is measured. */
-const EVERY = 250;
-
-/** How it is getting on, in words. Pure. */
-export function progressWords(r: StressReadout | null): string {
-  if (r === null) return 'Bringing the insects in';
-  if (r.phase === 'warmup' || r.phase === 'idle') return 'Measuring without insects';
-  const now = `${r.creatures} ${r.creatures === 1 ? 'insect' : 'insects'} · ${r.fps.toFixed(0)} FPS`;
-  return r.phase === 'recovery' ? `${now} · done in ${Math.ceil(r.recoveryLeftS)}` : `${now} · ${r.rate} a second`;
+export interface RunFile {
+  readonly name: string;
+  readonly text: string;
+  readonly type: string;
 }
 
-export class StressCard {
+export class RunCard {
   readonly element = document.createElement('div');
   private readonly live: HTMLElement;
   private readonly words: HTMLElement;
@@ -30,16 +26,15 @@ export class StressCard {
   private readonly over: HTMLElement;
   private readonly text: HTMLElement;
   private readonly said: HTMLElement;
-  private wroteAt = -Infinity;
-  private name = 'stress-test.txt';
+  private file: RunFile = { name: '', text: '', type: 'text/plain' };
 
-  constructor(options: StressCardOptions) {
+  constructor(options: RunCardOptions) {
     const { element } = this;
     element.className = 'stress';
     element.innerHTML = `
       <div class="stress-live"><span></span><button type="button">Stop</button></div>
       <div class="panel" hidden>
-        <div class="panel-card" role="dialog" aria-modal="true" aria-label="Stress test">
+        <div class="panel-card" role="dialog" aria-modal="true">
           <section class="stress-over">
             <h2></h2>
             <pre tabindex="0"></pre>
@@ -47,7 +42,7 @@ export class StressCard {
             <div class="stress-row">
               <button type="button" class="panel-big stress-copy">Copy</button>
               <button type="button" class="panel-big stress-save">Save</button>
-              <button type="button" class="panel-big stress-again">Run again</button>
+              <button type="button" class="panel-big stress-again"></button>
               <button type="button" class="panel-big stress-done">Done</button>
             </div>
           </section>
@@ -60,6 +55,8 @@ export class StressCard {
     this.over = find('.panel');
     this.text = find('pre');
     this.said = find('.stress-said');
+    find('.panel-card').setAttribute('aria-label', options.label);
+    find('.stress-again').textContent = options.again;
     this.stop.addEventListener('click', options.onStop);
     find('.stress-copy').addEventListener('click', () => void this.copy());
     find('.stress-save').addEventListener('click', () => void this.save());
@@ -67,42 +64,40 @@ export class StressCard {
     find('.stress-done').addEventListener('click', options.onDone);
   }
 
-  /** While it runs. `null`: the insects are still on their way. */
-  progress(r: StressReadout | null): void {
-    const now = performance.now();
-    if (r !== null && now - this.wroteAt < EVERY) return;
-    this.wroteAt = now;
+  /** While it runs. */
+  say(words: string, canStop = true): void {
     this.over.hidden = true;
     this.live.hidden = false;
-    this.words.textContent = progressWords(r);
-    this.stop.hidden = r?.phase === 'recovery';
+    if (this.words.textContent !== words) this.words.textContent = words;
+    this.stop.hidden = !canStop;
   }
 
-  /** It is over. `name` is what the file is called. */
-  result(headline: string, report: string, name: string): void {
-    this.name = name;
+  /** It is over. `text` is to be read here; `file` is what is copied and saved. */
+  show(headline: string, text: string, file: RunFile): void {
+    this.file = file;
     this.live.hidden = true;
     this.over.hidden = false;
     (this.over.querySelector('h2') as HTMLElement).textContent = headline;
-    this.text.textContent = report;
+    this.text.textContent = text;
     this.text.scrollTop = 0;
     this.said.textContent = '';
   }
 
-  private get report(): string {
-    return this.text.textContent ?? '';
-  }
-
   private async copy(): Promise<void> {
-    this.said.textContent = (await copyText(this.report)) ? 'Copied' : 'Copying didn’t work. Press and hold the text to select it.';
+    this.said.textContent = (await copyText(this.file.text)) ? 'Copied' : 'Copying didn’t work. Try Save.';
   }
 
   private async save(): Promise<void> {
-    const how = await saveFile(this.name, this.report);
-    if (how !== 'closed') this.said.textContent = how === 'sent' ? 'Saved or sent' : `Saved as ${this.name}`;
+    const { name, text, type } = this.file, how = await saveFile(name, text, type);
+    if (how !== 'closed') this.said.textContent = how === 'sent' ? 'Saved or sent' : `Saved as ${name}`;
   }
 
   dispose(): void {
     this.element.remove();
   }
+}
+
+/** Such as `dominion-stress-v3.0.27-20261224-0250`. */
+export function runName(what: string, version: string): string {
+  return `dominion-${what}-${version.split(' ')[0]}-${new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')}`;
 }

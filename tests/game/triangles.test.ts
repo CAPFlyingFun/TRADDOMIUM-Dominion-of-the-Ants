@@ -7,7 +7,7 @@ it('counts what is seen and what goes into the shadow maps apart, a picture at a
   // As three does it: one running count, for the shadows and for what is seen.
   const render = { triangles: 5 }, info = { autoReset: true, render, reset: () => { render.triangles = 0; } };
   const shadowMap = { sun: 700, render(this: { sun: number }) { render.triangles += this.sun; } };
-  const count = new TriangleCount({ info, shadowMap } as unknown as THREE.WebGLRenderer);
+  const count = TriangleCount.of({ info, shadowMap } as unknown as THREE.WebGLRenderer);
   expect(info.autoReset).toBe(false);
   for (let picture = 0; picture < 2; picture += 1) {
     count.begin();
@@ -17,4 +17,32 @@ it('counts what is seen and what goes into the shadow maps apart, a picture at a
     count.end();
     expect(count.now).toEqual({ seen: 10_000, shade: 700 });
   }
+});
+
+it('counts one picture by what its triangles belong to when it is asked to, and leaves the renderer as it was', () => {
+  const render = { triangles: 0, calls: 0 }, info = { autoReset: true, render, reset: () => { render.triangles = render.calls = 0; } };
+  const gl = {
+    info, shadowMap: { render: () => gl.renderBufferDirect(null, null, null, null, { name: 'ant', n: 5 }) },
+    renderBufferDirect: (...a: unknown[]) => {
+      const { n } = a[4] as { n: number };
+      // As three does it: what has no triangles in it is no draw.
+      if (n === 0) return;
+      render.triangles += n;
+      render.calls += 1;
+    },
+  };
+  const count = TriangleCount.of(gl as unknown as THREE.WebGLRenderer), draw = gl.renderBufferDirect;
+  const picture = (partOf: ((o: THREE.Object3D) => string) | null): void => {
+    count.begin(partOf);
+    (gl.shadowMap.render as (...a: unknown[]) => void)([], null, null);
+    for (const [name, n] of [['ant', 30], ['sea', 100], ['sea', 11], ['sky', 0]] as const) gl.renderBufferDirect(null, null, null, null, { name, n });
+    count.end();
+    expect(count.now).toEqual({ seen: 141, shade: 5 });
+  };
+  picture(null);
+  expect(count.parts.size).toBe(0);
+  picture((o) => o.name);
+  expect(Object.fromEntries(count.parts)).toEqual({ ant: { seen: 30, shadows: 5, draws: 2 }, sea: { seen: 111, shadows: 0, draws: 2 } });
+  expect(gl.renderBufferDirect).toBe(draw);
+  expect(TriangleCount.of(gl as unknown as THREE.WebGLRenderer)).toBe(count);
 });

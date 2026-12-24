@@ -51,6 +51,8 @@ export interface HudOptions {
   readonly changeSetting: (id: string, value: number) => void;
   /** Start the stress test. Left out where there can't be one. */
   readonly onStress?: () => void;
+  /** Record the game for a minute while it is played on. */
+  readonly onRecord?: () => void;
   readonly onLeave: () => void;
   readonly version: string;
 }
@@ -156,6 +158,7 @@ export class Hud {
       },
       onArrange: () => this.arrange(),
       onStress: options.onStress,
+      onRecord: options.onRecord,
     });
     this.layout = options.layout ?? new LayoutBox();
     for (const [name, label] of [['vitals', 'Portrait and stamina'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {

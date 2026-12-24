@@ -28,15 +28,18 @@ import { Controls } from '../controls/Controls';
 import { Course, STEER_RATE } from '../controls/course';
 import { LayoutBox } from '../controls/layout';
 import { Pacing } from '../controls/pacing';
+import { cockpit } from '../controls/cockpit';
 import { shareOfPush } from '../controls/thumbs';
 import { Hud } from '../controls/Hud';
+import { Recorder } from '../dev/Recorder';
+import { bearingOf, type Moment } from '../dev/recording';
 import { StressBench } from '../dev/StressBench';
 import type { StressRunOptions } from '../dev/StressRun';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
 import { seaTier, TEXTURE_CHOICES } from '../ground/materials';
 import { Pictures } from '../ground/Pictures';
-import { CombinedSurface } from '../ground/surface';
+import { CombinedSurface, newHit } from '../ground/surface';
 import { MineBox } from '../mine';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
 import { INSECT_DETAIL, type SettingId } from '../settings';
@@ -111,6 +114,9 @@ export class World {
   private readonly sight = new InSight();
   /** The stress test (`dev/`). Only in her own world: in a room it would be measuring other people. */
   private readonly stress: StressBench | null;
+  /** The recorder, and what the game's own code took in the last frame, ms. */
+  private readonly recorder: Recorder;
+  private readonly took = { update: 0, draw: 0 };
   /** Plant families drawn past the near picture's end. */
   private readonly farPlants: ReadonlySet<string>;
 
@@ -181,12 +187,17 @@ export class World {
       layout: this.layout,
       pictures,
       changeSetting: (id, value) => link.requestSettings({ [id as SettingId]: value }),
-      onStress: link.status.state === 'solo' ? () => void this.stress?.start() : undefined,
+      onStress: link.status.state === 'solo' ? () => {
+        this.recorder.close();
+        void this.stress?.start();
+      } : undefined,
+      onRecord: () => this.recorder.start(),
       onLeave: options.onLeave,
       version: options.version,
     });
     options.ui.append(this.hud.element);
     this.stress = link.status.state !== 'solo' ? null : new StressBench({ scene: this.scene, ui: this.hud.element, version: options.version, setUp: () => this.stressHere() });
+    this.recorder = new Recorder({ ui: this.hud.element, version: options.version, moment: () => this.moment(), setup: () => this.setup() });
 
     this.offCorrection = link.onCorrection((truth) => {
       this.body.at = worldPoint(truth.at.wx, truth.at.wz);
@@ -198,6 +209,13 @@ export class World {
   }
 
   update(rawDt: number): void {
+    const began = performance.now();
+    this.recorder.frame(rawDt, this.took.update, this.took.draw);
+    this.move(rawDt);
+    this.took.update = performance.now() - began;
+  }
+
+  private move(rawDt: number): void {
     const dt = Math.min(rawDt, 0.05);
     this.frames.add(rawDt);
     this.keepUp(rawDt);
@@ -306,11 +324,13 @@ export class World {
   }
 
   render(): void {
+    const began = performance.now(), apart = this.recorder.wantsTriangles;
     this.markFar();
     if (this.drawn === 2) this.buildThinned();
     this.drawn += 1;
     this.look();
-    this.passes.render(this.scene, this.island.background);
+    this.passes.render(this.scene, this.island.background, apart ? this.partOf : null);
+    if (apart) this.recorder.drawn(this.passes.triangles.parts);
     if (this.blur.showing) {
       const { body } = this;
       this.blur.draw(this.passes.near, {
@@ -318,6 +338,62 @@ export class World {
         above: body.mode === 'air' ? this.passes.near.position.y - this.detail.heightAt(body.at) : null, her: this.me.group.position, length: bodyLength(body.kind, this.options.link.settings.now), seen: !this.camera.firstPerson,
       });
     }
+    this.took.draw = performance.now() - began;
+  }
+
+  /** What a thing in the scene belongs to, in words for the recorder. */
+  private readonly partOf = (o: THREE.Object3D): string => {
+    const { island, detail } = this, thing = (o.userData.of as THREE.Object3D | undefined) ?? o;
+    for (let p: THREE.Object3D | null = thing; p !== null; p = p.parent) {
+      if (p === this.me.group) return 'ant';
+      if (p === detail.parts.things) return 'ground things';
+      if (p === detail.parts.ground) return 'close ground';
+      if (p === island.objects.group) return `plants: ${thing.name}`;
+      if (p === island.terrain.group) return 'island ground';
+      if (p === island.ocean.group) return 'sea';
+      if (p === island.group) return 'sky and weather';
+    }
+    return 'other ants';
+  };
+
+  /** How things are now, for the recorder. */
+  private moment(): Moment {
+    const { island, detail, body, passes: { near }, options: { gl, link } } = this, { x, y, z } = near.position;
+    const eye = toWorld(local(x, z)), look = near.getWorldDirection(new THREE.Vector3()), habitat = island.habitat.at(body.at), { parts } = detail;
+    const sent = (root: THREE.Object3D): number => {
+      let n = 0;
+      root.traverse((o) => {
+        const { geometry, instanceMatrix, instanceColor } = o as THREE.InstancedMesh;
+        for (const a of [...Object.values(geometry?.attributes ?? {}), geometry?.index, instanceMatrix, instanceColor]) n += (a as THREE.BufferAttribute | null | undefined)?.version ?? 0;
+      });
+      return n;
+    };
+    return {
+      place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(link.worldMs(), link.settings.now)),
+      at: v3(body.at.wx, body.height, body.at.wz), aboveGround: body.height - detail.heightAt(body.at),
+      on: body.mode === 'surface' ? this.surface.nearest(body.at, body.height, newHit()).kind : null, land: { kind: habitat.kind, slope: habitat.slopeDegrees },
+      ant: { mode: body.mode, flying: isFlying(body), speed: body.speed, facing: bearingOf(body.forward.x, body.forward.z), up: copy(v3(), body.up), stamina: body.stamina },
+      camera: {
+        at: v3(eye.wx, y, eye.wz), facing: bearingOf(look.x, look.z), tilt: (Math.asin(-look.y) * 180) / Math.PI,
+        fromHer: Math.hypot(eye.wx - body.at.wx, y - body.height, eye.wz - body.at.wz), fov: near.fov, herOwnEyes: this.camera.firstPerson,
+      },
+      sharpness: gl.getPixelRatio(), dots: gl.domElement.width * gl.domElement.height,
+      around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size },
+      now: { seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading },
+      rewrites: { plantLists: island.objects.work.refreshes, groundThingLists: detail.parts.thingLists, plants: sent(island.objects.group), groundThings: sent(parts.things), closeGround: sent(parts.ground), islandGround: sent(island.terrain.group), sea: sent(island.ocean.group) },
+    };
+  }
+
+  /** How everything that doesn't change from second to second was set, for the recorder. */
+  private setup(): Readonly<Record<string, unknown>> {
+    const { options: { gl, quality, link }, mine, pictures, body } = this, { sharpness, holdFps, fov, blur } = mine.now;
+    const context = gl.getContext(), told = context.getExtension('WEBGL_debug_renderer_info');
+    return {
+      ant: ANT_KINDS[body.kind].name, bodyLength: bodyLength(body.kind, link.settings.now), graphics: quality,
+      textures: { choice: mine.now.textures, pixels: pictures.sideOf('soil'), megabytes: Math.round(pictures.bytes / 1_048_576), depthMaps: pictures.deep },
+      sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS` : sharpness, fov, motionBlur: blur, room: link.status.state !== 'solo',
+      screen: { width: window.innerWidth, height: window.innerHeight, dotsToAPoint: window.devicePixelRatio }, chip: told === null ? '' : String(context.getParameter(told.UNMASKED_RENDERER_WEBGL)), browser: navigator.userAgent,
+    };
   }
 
   /** Only what is in the picture is drawn. The rest is still there. */
@@ -417,6 +493,7 @@ export class World {
     this.offCorrection();
     this.offMine();
     this.stress?.dispose();
+    this.recorder.dispose();
     this.blur.dispose();
     this.controls.dispose();
     this.hud.dispose();

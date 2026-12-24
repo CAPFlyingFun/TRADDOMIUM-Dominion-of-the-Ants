@@ -51,7 +51,7 @@ export class TwoPass {
   readonly triangles: TriangleCount;
 
   constructor(private readonly gl: THREE.WebGLRenderer) {
-    this.triangles = new TriangleCount(gl);
+    this.triangles = TriangleCount.of(gl);
     gl.autoClear = false;
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFShadowMap;
@@ -82,9 +82,10 @@ export class TwoPass {
     this.far.updateMatrixWorld();
   }
 
-  render(scene: THREE.Scene, background: THREE.Color): void {
+  /** `partOf`: count its triangles by what they belong to as well (`triangles.parts`). */
+  render(scene: THREE.Scene, background: THREE.Color, partOf: ((o: THREE.Object3D) => string) | null = null): void {
     this.sync();
-    this.triangles.begin();
+    this.triangles.begin(partOf);
     this.gl.setClearColor(background, 1);
     this.gl.clear();
     this.gl.render(scene, this.far);

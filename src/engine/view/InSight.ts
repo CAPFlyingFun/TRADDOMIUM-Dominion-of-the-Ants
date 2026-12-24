@@ -105,6 +105,7 @@ export function throwShade(mesh: THREE.InstancedMesh, casts: string, shape: THRE
   shade.onBeforeShadow = (_gl, _mesh, _camera, map) => { shade.count = into(map) ? (shade.userData.count as number) : 0; };
   shade.onAfterShadow = () => { shade.count = 0; };
   shade.userData.isShade = true;
+  shade.userData.of = mesh;
   shade.userData.count = 0;
   mesh.castShadow = false;
   mesh.userData.casts = casts;
