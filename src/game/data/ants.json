@@ -1,0 +1,44 @@
+{
+  "worker": {
+    "name": "Worker",
+    "blurb": "Fast and tireless. Gathers, heals and builds.",
+    "model": "models/worker.glb",
+    "lengthMm": 4.5,
+    "run": "sprintSpeed",
+    "health": 1,
+    "bite": 1,
+    "stamina": 1,
+    "carry": 1,
+    "flies": false,
+    "foundsNests": false,
+    "hop": "hopWorker"
+  },
+  "soldier": {
+    "name": "Soldier",
+    "blurb": "Big jaws, thick armor. Blocks, stuns and guards.",
+    "model": "models/major.glb",
+    "lengthMm": 6,
+    "run": "soldierSpeed",
+    "health": 2,
+    "bite": 1.6,
+    "stamina": 0.7,
+    "carry": 1.5,
+    "flies": false,
+    "foundsNests": false,
+    "hop": "hopSoldier"
+  },
+  "flyer": {
+    "name": "Flyer",
+    "blurb": "A young winged queen. Scouts, dives and gets away.",
+    "model": "models/queen-winged.glb",
+    "lengthMm": 8,
+    "run": "flyerSpeed",
+    "health": 1,
+    "bite": 0.7,
+    "stamina": 1,
+    "carry": 0.3,
+    "flies": true,
+    "foundsNests": true,
+    "hop": "hopFlyer"
+  }
+}

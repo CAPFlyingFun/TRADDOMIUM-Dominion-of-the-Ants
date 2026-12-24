@@ -1,5 +1,5 @@
 /**
- * THE ANTS YOU CAN BE. Adding one is adding a row here and a model file.
+ * THE ANTS YOU CAN BE. Adding one is a row in `data/ants.json`, its id here, and a model file.
  *
  * SIZES ARE REAL. Fire ant workers run 1.6 to 6.0 mm, the largest being the
  * soldier-like majors; a winged queen is 7 to 9.5 mm. The playable worker is a
@@ -11,6 +11,7 @@
  *
  * Pure.
  */
+import ants from '../data/ants.json';
 import type { WorldSettings } from '../settings';
 import { DIVE_SHARE } from './feel';
 
@@ -30,23 +31,16 @@ export interface AntKind {
   readonly stamina: number;
   readonly carry: number;
   readonly flies: boolean;
+  /** Grown up, she can start a nest of her own and be its queen. */
+  readonly foundsNests: boolean;
   /** The setting that says how high she hops, or null for one that doesn't. */
   readonly hop: 'hopWorker' | 'hopSoldier' | 'hopFlyer' | null;
 }
 
 export const ANT_KINDS: Readonly<Record<AntKindId, AntKind>> = Object.freeze({
-  worker: Object.freeze({
-    id: 'worker', name: 'Worker', blurb: 'Fast and tireless. Gathers, heals and builds.',
-    model: 'models/worker.glb', lengthMm: 4.5, run: 'sprintSpeed', health: 1, bite: 1, stamina: 1, carry: 1, flies: false, hop: 'hopWorker',
-  }),
-  soldier: Object.freeze({
-    id: 'soldier', name: 'Soldier', blurb: 'Big jaws, thick armor. Blocks, stuns and guards.',
-    model: 'models/major.glb', lengthMm: 6, run: 'soldierSpeed', health: 2, bite: 1.6, stamina: 0.7, carry: 1.5, flies: false, hop: 'hopSoldier',
-  }),
-  flyer: Object.freeze({
-    id: 'flyer', name: 'Flyer', blurb: 'A young winged queen. Scouts, dives and gets away.',
-    model: 'models/queen-winged.glb', lengthMm: 8, run: 'flyerSpeed', health: 1, bite: 0.7, stamina: 1, carry: 0.3, flies: true, hop: 'hopFlyer',
-  }),
+  worker: Object.freeze({ id: 'worker', ...ants.worker } as AntKind),
+  soldier: Object.freeze({ id: 'soldier', ...ants.soldier } as AntKind),
+  flyer: Object.freeze({ id: 'flyer', ...ants.flyer } as AntKind),
 });
 
 export const ANT_KIND_IDS: readonly AntKindId[] = Object.freeze(['worker', 'soldier', 'flyer']);

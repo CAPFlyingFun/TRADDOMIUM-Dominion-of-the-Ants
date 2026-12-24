@@ -1,0 +1,19 @@
+{
+  "stages": [
+    { "id": "hatchling", "name": "Hatchling", "from": 0, "size": 0.45, "strength": 0.3 },
+    { "id": "juvenile", "name": "Juvenile", "from": 0.15, "size": 0.6, "strength": 0.5 },
+    { "id": "adolescent", "name": "Adolescent", "from": 0.4, "size": 0.75, "strength": 0.7 },
+    { "id": "subadult", "name": "Sub-adult", "from": 0.7, "size": 0.9, "strength": 0.88 },
+    { "id": "adult", "name": "Adult", "from": 1, "size": 1, "strength": 1 }
+  ],
+  "levels": { "highest": 150, "first": 100, "steeper": 1.35 },
+  "points": {
+    "perLevel": 1,
+    "health": { "each": 0.04, "most": 2 },
+    "stamina": { "each": 0.03, "most": 1.5 },
+    "food": { "each": 0.03, "most": 1.5 },
+    "water": { "each": 0.03, "most": 1.5 },
+    "carry": { "each": 0.03, "most": 2 },
+    "bite": { "each": 0.03, "most": 1.5 }
+  }
+}
