@@ -11,7 +11,8 @@ import type { WorldPoint } from '../../engine/world/coords';
 import type { AntPose } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
 import type { SettingsBox, WorldSettings } from '../settings';
-import { Host } from './Host';
+import type { Vec3 } from '../vec';
+import { Host, type RoomSave } from './Host';
 import { HostedLink } from './HostedLink';
 import { localWire } from './loopback';
 import { STEP_MS } from './protocol';
@@ -56,6 +57,8 @@ export interface WorldLink {
   readonly status: LinkStatus;
   /** Where this player begins. Known once `ready` resolves. */
   readonly spawn: WorldPoint;
+  /** And where and how she stood there when she left, or null: she is new, or she was in the air. */
+  readonly stood: { readonly at: Vec3; readonly up: Vec3; readonly forward: Vec3 } | null;
   /** Resolves when the world has let us in; rejects with words a player can read. */
   readonly ready: Promise<void>;
   /** The host's age in milliseconds. Drives day and night. */
@@ -89,9 +92,27 @@ export interface OpenWorldOptions {
 
 const now = (): number => performance.now();
 
-export function openLocalWorld(options: OpenWorldOptions): WorldLink {
-  const host = new Host(now(), { alone: true });
-  let stepAt = 0;
+export interface OpenLocalOptions extends OpenWorldOptions {
+  /** The world as it was handed to `keep` the last time, or nothing for a new one. */
+  readonly saved?: unknown;
+  /** Called every few seconds, when the game is put away and when it is left. */
+  readonly keep?: (world: RoomSave) => void;
+}
+
+/** Milliseconds between two savings of a world of one's own. */
+export const KEEP_MS = 5_000;
+
+export function openLocalWorld(options: OpenLocalOptions): WorldLink {
+  // The time of day, but one that never jumps: a save has to mean something on another day.
+  const start = Date.now() - performance.now(), now = (): number => start + performance.now();
+  const host = new Host(now(), { alone: true, saved: options.saved });
+  let stepAt = 0, keptAt = now(), over = false;
+  const keep = (): void => {
+    if (over) return;
+    keptAt = now();
+    const world = host.save(keptAt);
+    if (world !== null) options.keep?.(world);
+  };
   const own = { settings: options.settings, solo: true, now, random: Math.random, dial: () => localWire(host, now) };
   const mine = kept((onOver) => new HostedLink({
     ...own, identity: options.identity, onOver,
@@ -99,8 +120,24 @@ export function openLocalWorld(options: OpenWorldOptions): WorldLink {
       if (nowMs < stepAt) return;
       stepAt = nowMs + STEP_MS;
       host.step(nowMs);
+      if (nowMs - keptAt >= KEEP_MS) keep();
     },
   }));
+  // A phone that puts the game away may never come back to it, and says so only here.
+  const away = (): void => {
+    if (typeof document === 'undefined' || document.visibilityState === 'hidden') keep();
+  };
+  const page = typeof window === 'undefined' ? null : window;
+  page?.addEventListener('pagehide', keep);
+  page?.document.addEventListener('visibilitychange', away);
+  const close = mine.close.bind(mine);
+  mine.close = () => {
+    keep();
+    over = true;
+    page?.removeEventListener('pagehide', keep);
+    page?.document.removeEventListener('visibilitychange', away);
+    close();
+  };
   return Object.assign(mine, { guest: (who: Identity) => kept((onOver) => new HostedLink({ ...own, identity: who, onOver })) });
 }
 

@@ -63,3 +63,27 @@ describe('the graphics on the start screen', () => {
     expect(new MineBox().now).toMatchObject({ ...PRESETS.low, sharpness: '2x' });
   });
 });
+
+describe('a world that was begun', () => {
+  afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
+  const make = (begun: boolean, onForget = vi.fn()): { solo: HTMLElement; anew: HTMLButtonElement; onForget: typeof onForget } => {
+    const { element } = new Menu({ version: 'v0', online: false, onChoose: () => undefined, begun, onForget });
+    return { solo: element.querySelector('.menu-solo') as HTMLElement, anew: element.querySelector('.menu-anew') as HTMLButtonElement, onForget };
+  };
+  it('is gone on with, and only let go of with two taps', () => {
+    vi.useFakeTimers();
+    const fresh = make(false);
+    expect([fresh.solo.textContent, fresh.anew.hidden]).toEqual(['Play solo', true]);
+    const { solo, anew, onForget } = make(true);
+    expect([solo.textContent, anew.hidden, anew.textContent]).toEqual(['Continue', false, 'Start over']);
+    anew.click();
+    expect(anew.textContent).toMatch(/again/);
+    vi.advanceTimersByTime(5000);
+    expect(anew.textContent).toBe('Start over');
+    anew.click();
+    expect(onForget).not.toHaveBeenCalled();
+    anew.click();
+    expect(onForget).toHaveBeenCalledOnce();
+    expect([solo.textContent, anew.hidden]).toEqual(['Play solo', true]);
+  });
+});

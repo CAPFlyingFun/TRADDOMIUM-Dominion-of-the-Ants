@@ -18,6 +18,9 @@ export interface MenuOptions {
   /** False until the game's server exists: the room button then says so. */
   readonly online: boolean;
   readonly onChoose: (choice: Choice) => void;
+  /** There is a world of her own to go back to, and this lets go of it for good. */
+  readonly begun?: boolean;
+  readonly onForget?: () => void;
 }
 
 const KEY = 'dominion.menu';
@@ -63,7 +66,8 @@ export class Menu {
         </label>
       </div>
       <div class="menu-row menu-go">
-        <button class="menu-solo">Play solo</button>
+        <button class="menu-solo"></button>
+        <button type="button" class="menu-anew">Start over</button>
         <span class="menu-room"><input class="menu-code" maxlength="24" placeholder="room code" autocapitalize="none" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="menu-join">Join room</button></span>
       </div>
       <p class="menu-note" role="status"></p>
@@ -87,6 +91,7 @@ export class Menu {
     preset.value = now;
     q('.menu-version').textContent = options.version;
     q<HTMLButtonElement>('.menu-solo').onclick = () => this.go('solo');
+    this.offerAnew(q('.menu-solo'), q('.menu-anew'));
     const join = q<HTMLButtonElement>('.menu-join');
     join.disabled = !options.online;
     q<HTMLInputElement>('.menu-code').disabled = !options.online;
@@ -94,6 +99,31 @@ export class Menu {
     if (!options.online) this.say('Online rooms need the game’s server, which isn’t set up yet.');
     this.pick(this.saved.kind);
     this.mindKeyboard();
+  }
+
+  /** She goes on where she left off, or lets go of that world. Letting go takes two taps, for there is no getting it back. */
+  private offerAnew(solo: HTMLButtonElement, anew: HTMLButtonElement): void {
+    const show = (begun: boolean): void => {
+      solo.textContent = begun ? 'Continue' : 'Play solo';
+      anew.hidden = !begun;
+    };
+    let sure = 0;
+    const calm = (): void => {
+      window.clearTimeout(sure);
+      sure = 0;
+      anew.textContent = 'Start over';
+    };
+    anew.onclick = () => {
+      if (sure === 0) {
+        anew.textContent = 'Tap again to erase this world';
+        sure = window.setTimeout(calm, 4000);
+        return;
+      }
+      calm();
+      this.options.onForget?.();
+      show(false);
+    };
+    show(this.options.begun === true);
   }
 
   /**

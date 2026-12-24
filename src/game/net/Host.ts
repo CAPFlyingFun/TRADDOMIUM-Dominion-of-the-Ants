@@ -37,6 +37,7 @@ import { readSettings, type WorldSettings } from '../settings';
 import { startSpot } from '../world/start';
 import { Territories, type Visitor } from '../world/territories';
 import { addressOf, spanOf, squareMiddle } from '../ground/thingName';
+import { LAY } from '../ground/things';
 import { ClockLine } from './ClockLine';
 import { AIR, OUT_OF_SIGHT, SPEED_STEPS, STEPS_PER_CM, WATER, copyWirePose, newWirePose, readPose, sameWirePose, type WirePose } from './pose';
 import {
@@ -124,19 +125,25 @@ export interface HostPort {
 export interface HostOptions {
   /** What `save` returned earlier. Anything unreadable just means a new room. */
   readonly saved?: unknown;
-  /** One phone's own world, with the host inside that phone: she is where she says she is. */
+  /**
+   * One phone's own world, with the host inside that phone. She is where she says she is, she comes back to where she
+   * was however long that is ago, and while she is away the world stands still.
+   */
   readonly alone?: boolean;
 }
 
 /** Everything about a room worth keeping while nobody is in it. */
 export interface RoomSave {
   readonly format: 1;
+  /** When it was written. */
+  readonly at?: number;
   readonly bornAt: number;
   readonly creator: string;
   readonly settings: WorldSettings;
   readonly joined: number;
-  /** What isn't in its own place. Left out by rooms from before there was carrying. */
+  /** What isn't in its own place, and which laying of the ground their names go by (`ground/things.ts`). Left out by rooms from before there was carrying. */
   readonly things?: readonly ThingState[];
+  readonly lay?: number;
   readonly people: readonly {
     readonly player: string;
     readonly id: string;
@@ -190,6 +197,8 @@ interface Member {
   hasPlace: boolean;
   /** Others can be shown her: her phone has said where she stands. */
   placed: boolean;
+  /** What she stood on when she left, if she is back in the same place: her phone puts her there again. */
+  stood: WireSpot | null;
   /** Her next claim's height is news, not travel. */
   freeHeight: boolean;
   /** Centimetres she may still travel, and still fall. */
@@ -248,6 +257,8 @@ export class Host {
   mustSave = 0;
 
   private readonly alone: boolean;
+  /** Somebody has come in since this host was made. */
+  private greeted = false;
 
   constructor(nowMs: number, options: HostOptions = {}) {
     this.startedAt = nowMs;
@@ -378,12 +389,14 @@ export class Host {
       this.hangUp(link, nowMs, 'full', `That room is full (${this.players} of ${this.settings.maxPlayers}). Try again in a little while, or use another room code.`);
       return;
     }
-    if (this.creator === '') {
+    if (this.creator === '') this.bornAt = nowMs;
+    // A world of her own goes by the settings she comes with: they are kept apart from it (`app/savedWorld.ts`).
+    if (this.creator === '' || (this.alone && !this.greeted)) {
       this.creator = hello.player;
       this.settings = readSettings(hello.settings);
       this.before = this.settings;
-      this.bornAt = nowMs;
     }
+    this.greeted = true;
     if (member === undefined) {
       this.joined += 1;
       member = this.newMember(hello.player, `a${this.joined}`, hello.name, hello.ant, nowMs);
@@ -417,6 +430,7 @@ export class Host {
     link.port.send({
       kind: 'welcome', you: member.id, worldMs: this.worldMs(nowMs), hostMs: nowMs - this.startedAt,
       at: { wx: member.pose.x / STEPS_PER_CM, wz: member.pose.z / STEPS_PER_CM }, room: this.room(), moved: this.moved.size,
+      ...(member.stood === null ? {} : { stood: member.stood }),
     });
     const things = [...this.moved.values()];
     for (let i = 0; i < things.length; i += THINGS_AT_ONCE) {
@@ -427,23 +441,27 @@ export class Host {
   private newMember(player: string, id: string, name: string, ant: AntKindId, nowMs: number): Member {
     return {
       player, id, name, ant, color: '', seat: -1, link: null, seenAt: nowMs,
-      pose: newWirePose(), footing: newWirePose(), hasPlace: false, placed: false, freeHeight: true,
+      pose: newWirePose(), footing: newWirePose(), hasPlace: false, placed: false, stood: null, freeHeight: true,
       budget: 0, fall: 0, budgetAt: nowMs, agreedAt: nowMs, creditUntil: 0,
       correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airMs: null, airFrom: 0, version: 0, holding: null,
     };
   }
 
-  /** Back where she was if that isn't long ago, or if her game never stopped; else a fresh starting spot. */
+  /** Back where she was if that isn't long ago, if her game never stopped, or if it is her own world; else a fresh starting spot. */
   private takeSeat(member: Member, again: boolean, nowMs: number): void {
-    if (!member.hasPlace || (!again && nowMs - member.seenAt > RETURN_MS)) {
+    const { pose } = member;
+    member.stood = null;
+    if (member.hasPlace && (again || this.alone || nowMs - member.seenAt <= RETURN_MS)) {
+      if (member.placed && pose.mode !== AIR && pose.mode !== WATER) member.stood = [pose.x, pose.height, pose.z, pose.turn];
+    } else {
       const spot = this.freeSpot();
-      member.pose.x = Math.round(spot.wx * STEPS_PER_CM);
-      member.pose.z = Math.round(spot.wz * STEPS_PER_CM);
+      pose.x = Math.round(spot.wx * STEPS_PER_CM);
+      pose.z = Math.round(spot.wz * STEPS_PER_CM);
       member.hasPlace = true;
       member.placed = false;
     }
     if (!again) member.placed = false;
-    member.pose.speed = 0;
+    pose.speed = 0;
     const seat = this.seats.indexOf(null);
     this.seats[seat] = member;
     member.seat = seat;
@@ -494,7 +512,8 @@ export class Host {
       if (member.link !== null) continue;
       const gone = nowMs - member.seenAt;
       if (member.seat >= 0 && gone > HOLD_MS) this.leaveSeat(member);
-      if (member.seat < 0 && gone > REMEMBER_MS) this.members.delete(member.player);
+      // In a world of her own nobody is ever forgotten: she may come back next year.
+      if (member.seat < 0 && gone > REMEMBER_MS && !this.alone) this.members.delete(member.player);
     }
     if (this.members.size > REMEMBER_MOST) {
       const away = [...this.members.values()].filter((m) => m.seat < 0).sort((a, b) => a.seenAt - b.seenAt);
@@ -787,7 +806,8 @@ export class Host {
   /** Times in a save are on the caller's clock, so only a caller with a wall clock should keep one. */
   save(nowMs: number): RoomSave | null {
     if (this.creator === '') return null;
-    const people = [...this.members.values()].map((m) => ({
+    // In a world of her own the others are test helpers, who come anew each time.
+    const people = [...this.members.values()].filter((m) => !this.alone || m.player === this.creator).map((m) => ({
       player: m.player, id: m.id, name: m.name, ant: m.ant,
       seenAt: m.link === null ? m.seenAt : nowMs, pose: m.hasPlace ? { ...m.pose } : null,
     }));
@@ -796,7 +816,7 @@ export class Host {
       const f = t.by === undefined ? undefined : this.byId(t.by[0].id)?.footing;
       return f === undefined ? t : { name: t.name, n: t.n, at: [f.x, f.height, f.z, f.turn] };
     });
-    return { format: 1, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, people };
+    return { format: 1, at: nowMs, lay: LAY, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, people };
   }
 
   private restore(raw: unknown, nowMs: number): void {
@@ -805,9 +825,11 @@ export class Host {
     this.creator = saved.creator;
     this.settings = readSettings(saved.settings);
     this.before = this.settings;
-    this.bornAt = Math.min(nowMs, saved.bornAt);
+    // Her own world stood still while she was away. A room went on.
+    this.bornAt = Math.min(nowMs, this.alone && saved.at !== undefined ? nowMs - Math.max(0, saved.at - saved.bornAt) : saved.bornAt);
     this.joined = saved.joined;
-    for (const raw of saved.things ?? []) {
+    // Laid out anew since, a name would mean another pebble.
+    for (const raw of (saved.lay ?? 1) === LAY ? saved.things ?? [] : []) {
       const t = readThing(raw);
       if (t?.at === undefined) continue;
       this.moved.set(t.name, t);

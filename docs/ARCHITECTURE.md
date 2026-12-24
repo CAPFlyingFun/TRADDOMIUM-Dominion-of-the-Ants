@@ -22,7 +22,9 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/net/`, `worker/` | host, messages, rooms, solo loopback, the server | `WorldLink` |
 | `src/game/ground/` | bumps, pebbles, twigs, leaves, stems, trunks as things to stand on | `SurfaceWorld`, `SolidSource`, `GroundDetail` |
 | `src/game/carry/` | grab, carry and drop | `Loads`, `Hold` |
-| `src/game/dev/` | the stress test, the recorder and the helper ants (Settings → DEV) | |
+| `src/game/life/` | what a living thing is, its name, its levels, and what happened to it | `Life`, `Ask`, `Happened` |
+| `src/game/data/` | the numbers behind all that, as plain JSON that another engine can read too | |
+| `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
 | `src/game/scene/`, `app/`, `ui/` | joining it together, menu, loading | |
 
 Change a contract only when both sides change in the same commit.
@@ -114,6 +116,16 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 **The stress test** (`dev/`) measures how many insects a phone can hold. `StressBench` holds the thumbs and the camera still and keeps the screen awake; `StressRun` puts insects on the real ground in a circle a meter across, one a second at first and one more a second every ten; `StressCard` shows it and hands over the report. The insects are the engine's own (`CreatureSim` thinks, `FaunaView` draws, neither with a limit), and when to add one is Micro Battle's (`engine/lab/stressTest.ts`). They are drawn by the same rule and in the same shapes as a player's ant. The report has the triangles of a picture before the first one came and at the most. They exist for the run alone: the host never hears of them, and they are gone when the report comes. Runs can be compared when the place, the view, the graphics and the textures are the same; the report says what they were. Only in a world of one's own.
 
 **The recorder** (`dev/Recorder.ts`, `dev/recording.ts`) writes down a minute of play, a line a second, and hands it over as JSON: the frame rate and every frame's length, how long the game's own code took, where she was and what she stood on, where the camera was and looked, the sharpness, the triangles by what they belong to, what was near, and what was listed or sent to the chip anew in that second. `World.moment` says how things are, `World.partOf` what a triangle belongs to; counting by that is done for one picture a second. It works in a room too, and there is no player's name in it. To add a number, add it to `Moment`.
+
+**"What's slow?"** (`dev/slowRun.ts`, `dev/SlowBench.ts`) leaves out one part of the picture at a time and says how much quicker the rest goes. It was made because guessing went wrong: motion blur looked like the culprit in five recordings, and with it off nothing changed. A phone also runs faster and slower by itself, so each part is held against the whole picture right before and right after it, twice. What can be left out is `World.slowParts`: anything new that is drawn should get a line there.
+
+## Living things
+Built with v3.0.32 and not in play yet. **One record for everything alive** (`life/life.ts`): a player, a wild insect and an ally are the same `Life`, so an insect can be won over, and a player can change from one ant to another, without anything being made anew. **One name for everything** (`life/names.ts`), worked out from the seed where that can be done, so only what has changed is ever sent or saved. **A phone asks, the host decides, and what came of it is told to everyone** (`life/happenings.ts`): quests, levels, the screen and the sounds listen, and none of them calls another. The numbers are in `data/*.json`: `ants.json` is what each kind is good at, and the Flyer alone `foundsNests`; `growth.json` has the five stages, the levels and what points are worth.
+
+## A world that is there again
+Playing alone, the host in the phone hands over its `RoomSave` every five seconds, when the game is put away and when it is left (`openLocalWorld` in `net/link.ts`), and `app/savedGame.ts` keeps it. The next time the menu says Continue: she stands where she stood, on a trunk or under a leaf (`ants/arrive.ts`), what she moved lies where she left it, and the sun is where it was, because her world stands still without her. If she was flying she is on the ground below. A room is kept by its server in the same words, but goes on without her. The world's settings are kept apart, so that new defaults still reach old worlds.
+
+**What is added to a save must be allowed to be missing.** And a moved pebble is known by its name, which only says which one in which square: whenever the ground is laid out another way, `LAY` in `ground/things.ts` goes up by one. `tests/game/lay.test.ts` fails if that was forgotten.
 
 ## Grab, carry, drop
 From Thronemound's Carry Room and what came after it there (`CarryScene.ts`, `mandibleReach.ts`, `islandCarry.ts`, `Prop`). One system for every ant (`carry/`).

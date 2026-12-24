@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { onlineReady, openLocalWorld, openRoom, type Identity, type WorldLink } from '../net/link';
 import { DEFAULT_SETTINGS } from '../settings';
 import { World } from '../scene/World';
+import { forgetGame, keepGame, loadGame } from './savedGame';
 import { keepWorldSettings, loadWorldSettings } from './savedWorld';
 import { Loading } from '../ui/Loading';
 import { Menu, type Choice } from '../ui/Menu';
@@ -75,7 +76,7 @@ export class Game {
   }
 
   private showMenu(words = ''): void {
-    this.menu = new Menu({ version: this.version, online: onlineReady(), onChoose: (c) => void this.start(c) });
+    this.menu = new Menu({ version: this.version, online: onlineReady(), onChoose: (c) => void this.start(c), begun: loadGame() !== null, onForget: forgetGame });
     if (words !== '') this.menu.say(words);
     this.ui.append(this.menu.element);
   }
@@ -90,7 +91,7 @@ export class Game {
     try {
       this.link = choice.mode === 'room'
         ? openRoom({ identity, settings: DEFAULT_SETTINGS, room: choice.room })
-        : openLocalWorld({ identity, settings: loadWorldSettings() });
+        : openLocalWorld({ identity, settings: loadWorldSettings(), saved: loadGame(), keep: keepGame });
       if (choice.mode === 'solo') this.link.settings.onChange(keepWorldSettings);
       this.world = await World.open({
         gl: this.gl, host: this.host, ui: this.ui, identity, link: this.link, version: this.version,

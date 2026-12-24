@@ -35,6 +35,8 @@ export interface SettingsScreenOptions {
   readonly onStress?: () => void;
   /** Record the game for a minute while it is played on (`dev/`). */
   readonly onRecord?: () => void;
+  /** Find out what takes the time in a picture (`dev/`). */
+  readonly onSlow?: () => void;
   /** How many triangles an ant of her kind has, drawn this fine, or null while that isn't known. */
   readonly antTriangles?: (detail: AntDetail) => number | null;
   readonly version: string;
@@ -249,7 +251,7 @@ export class SettingsScreen {
 
   /** Things to try out. The settings make way for them. */
   private buildDev(into: HTMLElement): void {
-    const { onRecord, onStress, onResume } = this.options;
+    const { onRecord, onSlow, onStress, onResume } = this.options;
     const run = (name: string, label: string, button: string, words: string, go: (() => void) | undefined): void => {
       if (go === undefined) return;
       into.append(new Press(name, label, button, () => {
@@ -263,6 +265,7 @@ export class SettingsScreen {
       into.append(helpers.element);
     }
     run('set-record', 'Recorder', 'Record 60 seconds', 'Writes down once a second how fast the game is, where you are, where you look and what is drawn, while you play on. Then you can save it as a file and send it.', onRecord);
+    run('set-slow', 'What’s slow?', 'Find out', 'Leaves out one part of the picture at a time and times the rest, to see what costs the most where you are. It takes about a minute, and you stand still for it.', onSlow);
     run('set-stress', 'Stress test', 'Start the test', 'Fills the ground around you with insects until the game gives in, then says how many it could hold. It takes a few minutes, and you stand still for it.', onStress);
   }
 }

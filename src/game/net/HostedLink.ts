@@ -22,7 +22,7 @@ import {
   CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, PING_MS, PROTOCOL, VIEW, readHostMessage, readView, viewOf,
   writeClaim, writePing, type HostMessage, type PhoneMessage, type RoomState, type SorryReason, type Welcome,
 } from './protocol';
-import type { ThingState, WireHold, WireSpot } from './things';
+import { readSpotOut, type ThingState, type WireHold, type WireSpot } from './things';
 
 /** One try at connecting may take this long. */
 const TRY_MS = 8000;
@@ -77,6 +77,7 @@ export class HostedLink implements WorldLink {
   private turnAway: (reason: Error) => void = () => {};
 
   private begin: WorldPoint = startSpot(0);
+  stood: WorldLink['stood'] = null;
   me = '';
   readonly things = new Map<string, ThingState>();
   /** While they are being told after a welcome: those we knew of that haven't been named yet. */
@@ -418,6 +419,7 @@ export class HostedLink implements WorldLink {
     this.age = this.ageWanted;
     this.ageAt = now;
     this.begin = world(m.at.wx, m.at.wz);
+    this.stood = m.stood === undefined ? null : readSpotOut(m.stood);
     this.letIn();
   }
 

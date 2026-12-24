@@ -48,6 +48,8 @@ input { -webkit-user-select: text; user-select: text; }
 .menu button.menu-solo, .menu button.menu-join { border-radius: 10px; padding: 11px 20px; font-weight: 650; border: 1px solid var(--ember); }
 .menu-solo { background: var(--ember); color: #1b0f06; }
 .menu-join { background: transparent; }
+.menu .menu-anew { background: none; border: 0; padding: 11px 4px; color: var(--dim); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.menu .menu-anew[hidden] { display: none; }
 .menu :disabled { opacity: 0.45; cursor: default; }
 .menu-room { display: flex; gap: 8px; }
 .menu-note { margin: 0; min-height: 1.4em; color: var(--dim); font-size: 13px; }
@@ -60,7 +62,7 @@ input { -webkit-user-select: text; user-select: text; }
   .menu.is-typing > :not(.menu-row) { display: none; }
   .menu.is-typing .menu-go, .menu.is-typing label:has(select) { display: none; }
   .menu.is-room .menu-go { display: flex; }
-  .menu.is-room :is(.menu-solo, .menu-join), .menu.is-room label { display: none; }
+  .menu.is-room :is(.menu-solo, .menu-join, .menu-anew), .menu.is-room label { display: none; }
 }
 
 .loading {

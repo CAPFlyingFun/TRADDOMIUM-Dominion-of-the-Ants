@@ -27,6 +27,13 @@ export const SHOOTS = 6;
 export const GONE = 255;
 
 /** What a ball or stick is made of; picks its grain in the picture. */
+/**
+ * Which laying of the ground this is. A saved world knows a pebble that was moved by its name, and the name only says
+ * which one in which square: so this goes up by one whenever other things come to lie in a square, and what was moved
+ * before that is back in its place. `tests/game/lay.test.ts` notices when it should have.
+ */
+export const LAY = 1;
+
 export const LOOK = Object.freeze({ crumb: 0, grain: 1, stone: 2, seed: 3, moss: 4, wood: 5, straw: 6, leaf: 7, shell: 8, bark: 9 });
 
 export interface SizeClass {

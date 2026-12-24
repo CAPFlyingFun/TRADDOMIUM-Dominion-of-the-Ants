@@ -75,6 +75,8 @@ export interface Welcome {
   readonly worldMs: number;
   readonly hostMs: number;
   readonly at: { readonly wx: number; readonly wz: number };
+  /** Where and how she stood when she left, if she is back there. Left out when she was in the air or is new. */
+  readonly stood?: WireSpot;
   readonly room: RoomState;
   /** How many things aren't in their own places. They follow in `things`, if there are any. */
   readonly moved: number;
@@ -170,7 +172,11 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       const room = readRoom(raw.room);
       if (room === null || typeof raw.you !== 'string' || !isNumber(raw.worldMs) || !isNumber(raw.hostMs)) return null;
       if (!isObject(raw.at) || !isNumber(raw.at.wx) || !isNumber(raw.at.wz)) return null;
-      return { kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room, moved: isNumber(raw.moved) ? raw.moved : 0 };
+      const stood = readPlaceSpot(raw.stood);
+      return {
+        kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room, moved: isNumber(raw.moved) ? raw.moved : 0,
+        ...(stood === null ? {} : { stood }),
+      };
     }
     case 'room': {
       const room = readRoom(raw.room);

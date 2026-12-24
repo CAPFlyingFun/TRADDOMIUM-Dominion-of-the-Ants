@@ -51,6 +51,8 @@ export class TwoPass {
   private nearest: number = NEAREST.behind;
   readonly far = new THREE.PerspectiveCamera(60, 1, SPLIT * OVERLAP, FAR_CLIP);
 
+  /** Whether the shadow maps are drawn anew. Off only while it is measured what that takes. */
+  shades = true;
   /** What the last picture took. */
   readonly triangles: TriangleCount;
 
@@ -94,7 +96,7 @@ export class TwoPass {
     this.triangles.begin(partOf);
     this.gl.setClearColor(background, 1);
     // three draws the shadow maps, then wipes the screen, then draws on it.
-    this.gl.shadowMap.needsUpdate = true;
+    this.gl.shadowMap.needsUpdate = this.shades;
     this.gl.autoClear = true;
     this.gl.render(scene, this.far);
     this.gl.autoClear = false;

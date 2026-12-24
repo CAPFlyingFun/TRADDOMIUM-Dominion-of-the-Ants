@@ -18,6 +18,7 @@ import { View } from '../../engine/view/View';
 import { fadeBetween, fadeFrom } from '../ants/antFade';
 import { AntView, prepareAnt, prepareOthers } from '../ants/AntView';
 import { CrowdDetail, fadeReach } from '../ants/crowd';
+import { arrive } from '../ants/arrive';
 import { newBody, poseOf, type AntBody } from '../ants/body';
 import { ANT_KIND_IDS, ANT_KINDS, bodyLength, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
 import { allowedSpeed, levelAt, levelOf, MARCH, RUSH } from '../ants/paces';
@@ -35,6 +36,7 @@ import { shareOfPush } from '../controls/thumbs';
 import { Hud } from '../controls/Hud';
 import { Recorder } from '../dev/Recorder';
 import { bearingOf, type Moment } from '../dev/recording';
+import { SlowBench, type SlowPart } from '../dev/SlowBench';
 import { StressBench } from '../dev/StressBench';
 import type { StressRunOptions } from '../dev/StressRun';
 import { FINEST, FPS_LIMITS, LEVELS, presetOf, SHADOWS, type MyGraphics } from '../graphics';
@@ -54,6 +56,7 @@ import { SpeedBlur } from './SpeedBlur';
 import { FrameCount } from './frameCount';
 import { HoldFps } from './holdFps';
 import { dotsFor, mostDots, sharpnessWords } from './sharpness';
+import { trianglesWords } from './triangles';
 import { reachesFar, show, SPLIT, TwoPass } from './TwoPass';
 
 export interface WorldOptions {
@@ -70,6 +73,8 @@ export interface WorldOptions {
 const SKYWARD = v3(0, 1, 0);
 /** Milliseconds the loading screen waits for the pictures once everything else is there. */
 const PICTURES_WAIT = 4000;
+/** What things wear while it is measured what their colours take. */
+const PLAIN = new THREE.MeshBasicMaterial({ color: 0x8a8578 });
 
 interface Other {
   readonly view: AntView;
@@ -122,6 +127,8 @@ export class World {
   private readonly stress: StressBench | null;
   /** The recorder, and what the game's own code took in the last frame, ms. */
   private readonly recorder: Recorder;
+  /** What takes the time in a picture, part by part. */
+  private readonly slow: SlowBench;
   private readonly took = { update: 0, draw: 0 };
   /** Plant families drawn past the near picture's end. */
   private farPlants: ReadonlySet<string> = new Set();
@@ -180,6 +187,7 @@ export class World {
     this.bare = new CombinedSurface(this.detail, null, (at) => island.waterAt(at));
 
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn));
+    arrive(this.body, link.stood, this.surface);
     this.me = new AntView(identity.kind);
     this.scene.add(this.me.group);
     this.loads = new Loads(this.detail, link, { body: this.body, view: this.me }, this.viewOf);
@@ -196,9 +204,17 @@ export class World {
       changeSetting: (id, value) => link.requestSettings({ [id as SettingId]: value }),
       onStress: link.status.state === 'solo' ? () => {
         this.recorder.close();
+        this.slow.close();
         void this.stress?.start();
       } : undefined,
-      onRecord: () => this.recorder.start(),
+      onRecord: () => {
+        this.slow.close();
+        this.recorder.start();
+      },
+      onSlow: () => {
+        this.recorder.close();
+        this.slow.start();
+      },
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
       onLeave: options.onLeave,
       version: options.version,
@@ -206,6 +222,8 @@ export class World {
     options.ui.append(this.hud.element);
     this.stress = link.status.state !== 'solo' ? null : new StressBench({ scene: this.scene, ui: this.hud.element, version: options.version, setUp: () => this.stressHere() });
     this.recorder = new Recorder({ ui: this.hud.element, version: options.version, moment: () => this.moment(), setup: () => this.setup() });
+
+    this.slow = new SlowBench({ ui: this.hud.element, version: options.version, parts: () => this.slowParts(), conditions: () => this.slowConditions() });
 
     this.offCorrection = link.onCorrection((truth) => {
       this.body.at = worldPoint(truth.at.wx, truth.at.wz);
@@ -232,12 +250,15 @@ export class World {
   /** The most frames a second she wants, or `null` for as many as there are. */
   get fpsLimit(): number | null {
     const { maxFps } = this.mine.now;
+    // What is held back can't be timed.
+    if (this.slow.on) return null;
     return maxFps === 'none' ? null : Number(maxFps);
   }
 
   update(rawDt: number): void {
     const began = performance.now();
     this.recorder.frame(rawDt, this.took.update, this.took.draw);
+    this.slow.frame(rawDt, this.took.update + this.took.draw);
     this.move(rawDt);
     this.took.update = performance.now() - began;
   }
@@ -398,6 +419,72 @@ export class World {
     this.took.draw = performance.now() - began;
   }
 
+  /** What can be left out of the picture to see what it takes. */
+  private slowParts(): readonly SlowPart[] {
+    const { island, detail: { parts }, scene, passes, hud, options: { gl } } = this;
+    // Taken out of the scene and not made invisible: its owner may say in every frame that it shows.
+    const gone = (...roots: THREE.Object3D[]) => (): (() => void) => {
+      const was: [THREE.Object3D, THREE.Object3D | null][] = roots.map((o) => [o, o.parent]);
+      for (const o of roots) o.removeFromParent();
+      return () => {
+        for (const [o, parent] of was) parent?.add(o);
+      };
+    };
+    const sharp = gl.getPixelRatio();
+    return [
+      { label: 'The ground close by', without: gone(parts.ground) },
+      { label: 'Pebbles, twigs and seeds', without: gone(parts.things, parts.moved) },
+      { label: 'Plants and trees', without: gone(island.objects.group) },
+      { label: 'The rest of the island', without: gone(island.terrain.group) },
+      { label: 'The sea', without: gone(island.ocean.group) },
+      { label: 'The sky', without: gone(island.dome) },
+      { label: 'Your ant', without: gone(this.me.group) },
+      ...(this.others.size === 0 ? [] : [{ label: 'Other ants', without: gone(...[...this.others.values()].map((o) => o.view.group)) }]),
+      { label: 'The panels at the top', without: () => {
+        hud.element.classList.add('is-testing');
+        return () => hud.element.classList.remove('is-testing');
+      } },
+      { label: 'Drawing the shadows', without: () => {
+        passes.shades = false;
+        return () => { passes.shades = true; };
+      } },
+      { label: 'Only the close ground’s colors', way: true, without: () => {
+        const was: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
+        parts.ground.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) was.push([o as THREE.Mesh, (o as THREE.Mesh).material]);
+        });
+        for (const [mesh] of was) mesh.material = PLAIN;
+        return () => {
+          for (const [mesh, material] of was) mesh.material = material;
+        };
+      } },
+      { label: 'All colors, textures and light', way: true, without: () => {
+        scene.overrideMaterial = PLAIN;
+        return () => { scene.overrideMaterial = null; };
+      } },
+      ...(sharp <= 1 ? [] : [{ label: `Sharpness ${Number(sharp.toFixed(2))}x instead of 1x`, way: true, without: () => {
+        gl.setPixelRatio(1);
+        return () => gl.setPixelRatio(sharp);
+      } }]),
+      { label: 'Everything', way: true, without: () => {
+        scene.visible = false;
+        return () => { scene.visible = true; };
+      } },
+    ];
+  }
+
+  private slowConditions(): readonly (readonly [string, string])[] {
+    const { body, passes: { near }, options: { link }, pictures } = this, { textures } = this.setup() as { textures: { pixels: number; depthMaps: boolean } };
+    const tilt = (Math.asin(-near.getWorldDirection(new THREE.Vector3()).y) * 180) / Math.PI;
+    return [
+      ['Where', `${territoryName(territoryAt(body.at))}, ${clockText(gameHour(link.worldMs(), link.settings.now))}, ${(body.height - this.detail.heightAt(body.at)).toFixed(0)} cm up`],
+      ['Ant, and how far down she looks', `${ANT_KINDS[body.kind].name}, ${tilt.toFixed(0)} degrees`],
+      ['Sharpness', this.sharpness], ['Graphics', this.graphicsWords],
+      ['Textures', pictures.now === 'original' ? 'Original' : `${textures.pixels} pixels, depth maps ${textures.depthMaps ? 'on' : 'off'}`],
+      ['Triangles', trianglesWords(this.passes.triangles.now)],
+    ];
+  }
+
   /** What a thing in the scene belongs to, in words for the recorder. */
   private readonly partOf = (o: THREE.Object3D): string => {
     const { island, detail } = this, thing = (o.userData.of as THREE.Object3D | undefined) ?? o;
@@ -484,7 +571,7 @@ export class World {
   /** Auto: a little softer or sharper, to hold the frames she asked for. A stress test measures the insects, so there it stays as it is. */
   private keepUp(rawDt: number): void {
     const { sharpness, leastSharp } = this.mine.now;
-    if (sharpness !== 'auto' || this.stress?.on === true) return;
+    if (sharpness !== 'auto' || this.stress?.on === true || this.slow.on) return;
     this.hold.add(rawDt, this.holding, mostDots(window.devicePixelRatio), leastSharp);
     this.sharpen();
   }
@@ -567,6 +654,7 @@ export class World {
     this.offMine();
     this.stress?.dispose();
     this.recorder.dispose();
+    this.slow.dispose();
     this.blur.dispose();
     this.controls.dispose();
     this.hud.dispose();
