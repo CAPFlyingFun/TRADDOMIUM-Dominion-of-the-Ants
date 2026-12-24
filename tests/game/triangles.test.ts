@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { TriangleCount } from '../../src/game/scene/triangles';
+import { TwoPass } from '../../src/game/scene/TwoPass';
 
 it('counts what is seen and what goes into the shadow maps apart, a picture at a time, over both halves of it', () => {
   // As three does it: one running count, for the shadows and for what is seen.
@@ -45,4 +46,26 @@ it('counts one picture by what its triangles belong to when it is asked to, and 
   expect(Object.fromEntries(count.parts)).toEqual({ ant: { seen: 30, shadows: 5, draws: 2 }, sea: { seen: 111, shadows: 0, draws: 2 } });
   expect(gl.renderBufferDirect).toBe(draw);
   expect(TriangleCount.of(gl as unknown as THREE.WebGLRenderer)).toBe(count);
+});
+
+it('draws the shadows before anything of the picture, the screen wiped only then, with the eye that sees what throws them', () => {
+  const said: string[] = [], names = new Map<unknown, string>();
+  const gl = {
+    info: { autoReset: true, render: { triangles: 0, calls: 0 }, reset: () => undefined }, autoClear: true,
+    shadowMap: { enabled: false, type: 0, autoUpdate: true, needsUpdate: false, render: (_lights: unknown, _scene: unknown, camera: unknown) => { said.push(`shadows for ${names.get(camera)}`); } },
+    setClearColor: () => undefined, clearDepth: () => said.push('depth wiped'),
+    // As three does it.
+    render: (scene: unknown, camera: unknown) => {
+      if (gl.shadowMap.needsUpdate) (gl.shadowMap.render as (...a: unknown[]) => void)([], scene, camera);
+      gl.shadowMap.needsUpdate = false;
+      if (gl.autoClear) said.push('screen wiped');
+      said.push(`${names.get(camera)} drawn`);
+    },
+  };
+  const passes = new TwoPass(gl as unknown as THREE.WebGLRenderer);
+  names.set(passes.near, 'near').set(passes.far, 'far');
+  for (let picture = 0; picture < 2; picture += 1) {
+    passes.render(new THREE.Scene(), new THREE.Color());
+    expect(said.splice(0)).toEqual(['shadows for near', 'screen wiped', 'far drawn', 'depth wiped', 'near drawn']);
+  }
 });

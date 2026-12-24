@@ -2,7 +2,7 @@
  * HOW MANY TRIANGLES A PICTURE TAKES, for the test numbers: those that are seen, and apart from them those drawn into the
  * shadow maps, which nobody sees and are easily forgotten. three counts them, but starts again after the shadows.
  */
-import type { Object3D, WebGLRenderer } from 'three';
+import type { Camera, Object3D, WebGLRenderer } from 'three';
 
 export interface Triangles {
   readonly seen: number;
@@ -26,6 +26,8 @@ export class TriangleCount {
   now: Triangles = { seen: 0, shade: 0 };
   /** The last picture that was asked for by its parts. */
   readonly parts = new Map<string, Part>();
+  /** Whose layers say what throws a shadow, whichever half of the picture they are drawn with. */
+  shadesFor: Camera | null = null;
   private shade = 0;
   private inShade = false;
   private restore: (() => void) | null = null;
@@ -40,10 +42,10 @@ export class TriangleCount {
   private constructor(private readonly gl: WebGLRenderer) {
     const { shadowMap, info } = gl, draw = shadowMap.render;
     info.autoReset = false;
-    shadowMap.render = (...into) => {
+    shadowMap.render = (lights, scene, camera) => {
       const before = info.render.triangles;
       this.inShade = true;
-      draw.apply(shadowMap, into);
+      draw.call(shadowMap, lights, scene, this.shadesFor ?? camera);
       this.inShade = false;
       this.shade += info.render.triangles - before;
     };

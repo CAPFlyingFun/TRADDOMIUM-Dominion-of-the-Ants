@@ -7,6 +7,10 @@
  * wiped and everything nearer is drawn on top. Things that lie across the split
  * are drawn in both, each pass keeping only its own side. Small things that never
  * reach that far are drawn once.
+ *
+ * The shadow maps come before either. A phone draws a picture in small tiles, and
+ * each time it leaves one half done for a shadow map and comes back, all of it goes
+ * out to memory and in again.
  */
 import * as THREE from 'three';
 import { TriangleCount } from './triangles';
@@ -52,6 +56,8 @@ export class TwoPass {
 
   constructor(private readonly gl: THREE.WebGLRenderer) {
     this.triangles = TriangleCount.of(gl);
+    // No shadow reaches past the near picture, so what throws one is what that one shows.
+    this.triangles.shadesFor = this.near;
     gl.autoClear = false;
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFShadowMap;
@@ -87,11 +93,12 @@ export class TwoPass {
     this.sync();
     this.triangles.begin(partOf);
     this.gl.setClearColor(background, 1);
-    this.gl.clear();
-    this.gl.render(scene, this.far);
-    this.gl.clearDepth();
-    // Shadows are drawn with the near picture: no shadow reaches past it.
+    // three draws the shadow maps, then wipes the screen, then draws on it.
     this.gl.shadowMap.needsUpdate = true;
+    this.gl.autoClear = true;
+    this.gl.render(scene, this.far);
+    this.gl.autoClear = false;
+    this.gl.clearDepth();
     this.gl.render(scene, this.near);
     this.triangles.end();
   }

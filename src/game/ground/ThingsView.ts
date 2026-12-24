@@ -38,10 +38,12 @@ export const THINGS_AMOUNT: Readonly<Record<'low' | 'medium' | 'high', ThingsAmo
   high: { sight: [1.15, 1.1, 1], balls: [[1, 0], [2, 0.017], [3, 0.027], [5, 0.07]] },
 });
 
-/** cm she may move before the lists are sorted again. */
-const RESORT = 1.1;
-/** Milliseconds a frame may spend making new squares. */
-const MAKING_MS = 0.7;
+/** cm she may move before the lists are sorted again. Low and fast it is what she covers in `RESORT_FOR` seconds, but no more than `RESORT_MOST`. */
+const RESORT = 1.1, RESORT_FOR = 0.08, RESORT_MOST = 3;
+/** What making new squares may take of a frame, and the least and the most milliseconds of it. */
+const MAKING = Object.freeze({ share: 0.06, least: 1, most: 4 });
+/** While they are being made, this many milliseconds go by between one sorting and the next: every list is sorted and sent anew each time. */
+const SORT_EVERY = 250;
 
 interface Stamp {
   readonly mesh: THREE.InstancedMesh;
@@ -70,8 +72,11 @@ export class ThingsView {
   private readonly wanted: { size: number; ix: number; iz: number; d: number }[] = [];
   private readonly centre = [{ ix: NaN, iz: NaN }, { ix: NaN, iz: NaN }, { ix: NaN, iz: NaN }];
   private readonly anchor = { wx: 0, wz: 0, level: 0 };
-  private sorted = { wx: NaN, wz: NaN, height: 0 };
+  private sorted = { wx: NaN, wz: NaN, height: 0, ms: -Infinity };
+  /** How far she may go from there before it is done again, cm. */
+  private step: number = RESORT;
   private dirty = true;
+  private clock = 0;
   /** Hers, cm. */
   private length = 1;
   /** Things near her, in the picture or not. */
@@ -89,9 +94,9 @@ export class ThingsView {
     // Their shades are thrown by the simplest shape that has the outline.
     const ballShade = ballShape(2), stickShade = stickShape(5, false);
     balls.forEach(([cuts], i) => this.stamp(ballShape(cuts), ball, (i === 0 ? 1500 : i === balls.length - 1 ? 120 : 700) * more, i === 0 ? null : ballShade));
-    this.stamp(stickShape(5, false), stick, 700, stickShade);
+    this.stamp(stickShape(5, false), stick, 1200, stickShade);
     this.stamp(stickShape(8, true), stick, 160, stickShade);
-    for (const s of SCRAPS) this.stamp(scrapShape(s), scrap, 260, scrapShade(s));
+    for (const s of SCRAPS) this.stamp(scrapShape(s), scrap, 330, scrapShade(s));
     this.stamp(tuftShape(), tuft, 90, null);
     this.shades.push(ballShade, stickShade);
   }
@@ -127,9 +132,11 @@ export class ThingsView {
     if (length !== this.length) this.dirty = true;
     this.length = length;
     this.look(at, above, speed);
+    const began = now(), frame = began - this.clock;
+    this.clock = began;
     // Nearest first, a little each frame.
     if (this.wanted.length > 0) {
-      const until = now() + MAKING_MS;
+      const until = began + Math.min(MAKING.most, Math.max(MAKING.least, frame * MAKING.share));
       do {
         const w = this.wanted.pop();
         if (w === undefined) break;
@@ -139,8 +146,10 @@ export class ThingsView {
     }
     const moved = Math.max(Math.abs(at.wx - this.sorted.wx), Math.abs(at.wz - this.sorted.wz), Math.abs(height - this.sorted.height));
     let wrote = false;
-    if (this.dirty || !(moved < Math.max(RESORT, above * 0.1))) {
-      this.sort(at, height);
+    const waits = this.wanted.length > 0 && began - this.sorted.ms < SORT_EVERY;
+    if ((this.dirty && !waits) || !(moved < Math.max(this.step, above * 0.1))) {
+      this.step = Math.min(RESORT_MOST, Math.max(RESORT, speed * RESORT_FOR));
+      this.sort(at, height, began);
       wrote = true;
     }
     const p = toLocal(world(this.anchor.wx, this.anchor.wz));
@@ -188,11 +197,13 @@ export class ThingsView {
     this.dirty = true;
   }
 
-  private sort(at: WorldPoint, height: number): void {
+  private sort(at: WorldPoint, height: number, ms: number): void {
     const { stamps, anchor } = this;
+    // Whatever may come into sight before the next time.
+    const slack = this.step * 1.5;
     this.dirty = false;
     this.written += 1;
-    this.sorted = { wx: at.wx, wz: at.wz, height };
+    this.sorted = { wx: at.wx, wz: at.wz, height, ms };
     const loose = LOOSE_LENGTHS * this.length, from = this.balls.map(([, big]) => big), balls = from.length;
     anchor.wx = Math.round(at.wx);
     anchor.wz = Math.round(at.wz);
@@ -200,7 +211,10 @@ export class ThingsView {
     for (const s of stamps) s.count = 0;
     this.count = 0;
     for (let size = GRAINS; size <= BITS; size += 1) {
-      const share = this.sight.value.getComponent(size);
+      const share = this.sight.value.getComponent(size), half = (CLASSES[size].pitch * CLASSES[size].places) / 2;
+      // Nearest first: in thick litter there are more than there is room for, and she may be on her way up any of those close by.
+      const far = (sq: SquareOfThings): number => (sq.x + half - at.wx) ** 2 + (sq.z + half - at.wz) ** 2;
+      this.squares[size].sort((a, b) => far(a) - far(b));
       for (const sq of this.squares[size]) {
         const d = sq.data;
         const bx = sq.x - at.wx, by = sq.level - height, bz = sq.z - at.wz;
@@ -210,7 +224,7 @@ export class ThingsView {
           const form = sq.form[i];
           let seen = d[o + AT_SEEN] * share;
           if (seen > loose && isLoose(form, d, o)) seen = loose;
-          if (d2 > (seen + RESORT * 1.5) ** 2) continue;
+          if (d2 > (seen + slack) ** 2) continue;
           let which: number;
           if (form === BALL || form === STICK) {
             // How big it looks: half its size over how far it is. The eye may be a couple of centimetres nearer than she is.

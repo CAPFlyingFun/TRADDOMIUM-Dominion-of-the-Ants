@@ -8,7 +8,7 @@ import { solidDistance, type Solid } from '../../src/game/ground/surface';
 import { ThingsView } from '../../src/game/ground/ThingsView';
 import { isLoose, ThingStore } from '../../src/game/ground/thingStore';
 import { LOOSE_LENGTHS } from '../../src/game/settings';
-import { AT_EXTRA, AT_LOOK, BALL, BITS, CLASSES, CRUMBS, GRAINS, LOOK, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, ThingMaker } from '../../src/game/ground/things';
+import { AT_EXTRA, AT_LOOK, AT_SEEN, BALL, BITS, CLASSES, CRUMBS, GRAINS, LOOK, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, ThingMaker } from '../../src/game/ground/things';
 import { SCRAPS } from '../../src/game/ground/scraps';
 import { v3 } from '../../src/game/vec';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
@@ -154,6 +154,99 @@ describe('things on the ground', () => {
       solid += hers.solid.length;
     }
     expect(Math.min(loose, solid)).toBeGreaterThan(50);
+  });
+
+  it('are all there soon after she lands, and listed anew a few times on the way, not in every frame', () => {
+    const p = PLACES.forest;
+    setOrigin(p);
+    const { make, shape, heightAt } = maker();
+    const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape, 'high'), 'high'), height = heightAt(p.wx, p.wz);
+    // A phone at 20 FPS. The clock goes on by a twentieth of a millisecond at each look: about what a square takes.
+    let ms = 1000;
+    const now = (): number => (ms += 0.05);
+    view.update(p, height + 400, 400, 0, 0.4, now);
+    const before = view.written, counts: number[] = [];
+    for (let i = 0; i < 20; i += 1) {
+      ms += 50;
+      view.update(p, height, 0, 0, 0.4, now);
+      counts.push(view.count);
+    }
+    expect(view.written - before).toBeLessThanOrEqual(6);
+    expect(store.made).toBeGreaterThan(150);
+    const all = counts[19];
+    view.finish();
+    ms += 1000;
+    view.update(p, height, 0, 0, 0.4, now);
+    expect(all).toBe(view.count);
+    // Standing still, never again.
+    const written = view.written;
+    for (let i = 0; i < 10; i += 1) view.update(p, height, 0, 0, 0.4, now);
+    expect(view.written).toBe(written);
+    view.dispose();
+  });
+
+  /** What of a view would be seen, not counting what has shrunk to nothing, so near to `at`. */
+  const seenBy = (view: ThingsView, at: WorldPoint, height: number, reach: number, only: (which: number) => boolean = () => true): number => {
+    const here = toLocal(at), { position } = view.group;
+    let n = 0;
+    (view.group.children as THREE.InstancedMesh[]).filter((m) => m.userData.isShade !== true).forEach((m, which) => {
+      const thing = m.geometry.getAttribute('aThing'), e = m.instanceMatrix.array;
+      for (let k = 0; only(which) && k < m.count; k += 1) {
+        const far = Math.hypot(e[k * 16 + 12] + position.x - here.lx, e[k * 16 + 13] + position.y - height, e[k * 16 + 14] + position.z - here.lz);
+        if (far < Math.min(reach, thing.getX(k))) n += 1;
+      }
+    });
+    return n;
+  };
+
+  it('are listed in time when she goes by low and fast, though not in every frame', () => {
+    const p = PLACES.grass;
+    setOrigin(p);
+    const { make, shape, heightAt } = maker();
+    const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape, 'high'), 'high'), height = heightAt(p.wx, p.wz);
+    view.update(p, height, 0, 60, 0.4, () => 0);
+    view.finish();
+    let times = 0;
+    for (let i = 1; i <= 40; i += 1) {
+      const at = world(p.wx + i * 1.2, p.wz);
+      if (view.update(at, height, 1, 60, 0.4, () => 0)) times += 1;
+      if (i % 4 !== 0) continue;
+      const fresh = new ThingsView(store, new GroundPaint(shape, 'high'), 'high');
+      fresh.update(at, height, 1, 0, 0.4, () => 0);
+      expect(seenBy(view, at, height, Infinity)).toBe(seenBy(fresh, at, height, Infinity));
+      fresh.dispose();
+    }
+    expect(times).toBeLessThan(22);
+    view.dispose();
+  });
+
+  it('are all drawn close by, even in litter so thick that not all of it can be', () => {
+    const p = PLACES.forest;
+    setOrigin(p);
+    const { make, shape, heightAt } = maker();
+    const store = new ThingStore(make), view = new ThingsView(store, new GroundPaint(shape, 'high'), 'high'), height = heightAt(p.wx, p.wz);
+    view.update(p, height, 0, 0, 0.4, () => 0);
+    // A hundred and fifty of her lengths.
+    const reach = 60;
+    let sticks = 0, scraps = 0;
+    for (const size of [GRAINS, CRUMBS, BITS]) {
+      const [ix, iz] = squareAt(size, p), span = CLASSES[size].pitch * CLASSES[size].places, n = Math.ceil(reach / span) + 1;
+      for (let dz = -n; dz <= n; dz += 1) {
+        for (let dx = -n; dx <= n; dx += 1) {
+          const sq = store.square(size, ix + dx, iz + dz);
+          for (let i = 0; i < sq.count; i += 1) {
+            const d = sq.data.subarray(i * STRIDE, (i + 1) * STRIDE), far = Math.hypot(sq.x + d[9] - p.wx, sq.level + d[10] - height, sq.z + d[11] - p.wz);
+            if (far >= Math.min(reach, d[AT_SEEN] * [1.15, 1.1, 1][size]) || isLoose(sq.form[i], d, 0)) continue;
+            if (sq.form[i] === STICK) sticks += 1;
+            else if (sq.form[i] >= SCRAP && sq.form[i] < SHOOTS) scraps += 1;
+          }
+        }
+      }
+    }
+    expect(Math.min(sticks, scraps)).toBeGreaterThan(100);
+    expect(seenBy(view, p, height, reach, (which) => which === 4 || which === 5)).toBe(sticks);
+    expect(seenBy(view, p, height, reach, (which) => which >= 6 && which < 6 + SCRAPS.length)).toBe(scraps);
+    view.dispose();
   });
 
   it('can be climbed exactly where they are drawn', () => {
