@@ -7,7 +7,7 @@
  * `dials` are the numbers with a slider; the rest are choices.
  */
 import { isPaceId, PACES, type PaceId } from './ants/paces';
-import { isFpsLimit, isLevel, isShadowChoice, PRESETS, type FpsLimit, type MyGraphics } from './graphics';
+import { isAntDetail, isFpsLimit, isLevel, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics } from './graphics';
 import { isTextureChoice } from './ground/materials';
 import { isSharpness, type Sharpness } from './scene/sharpness';
 
@@ -44,6 +44,9 @@ export interface MySettings extends MyDials, MyGraphics {
   readonly sharpness: Sharpness;
   /** The most frames a second there may be (`app/frameLimit.ts`). */
   readonly maxFps: FpsLimit;
+  /** How fine her own ant is drawn close up, and everybody else's (`graphics.ts`). */
+  readonly myAnt: AntDetail;
+  readonly otherAnts: AntDetail;
   /** Test helpers who walk with her in a world of her own (`dev/Helpers.ts`). */
   readonly helpers: HelperCount;
 }
@@ -75,7 +78,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true,
-  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', helpers: '0',
+  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0',
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -93,6 +96,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (isShadowChoice(from.shadows)) out.shadows = from.shadows;
   for (const id of ['foliage', 'view', 'water'] as const) if (isLevel(from[id])) out[id] = from[id];
   if (isFpsLimit(from.maxFps)) out.maxFps = from.maxFps;
+  for (const id of ['myAnt', 'otherAnts'] as const) if (isAntDetail(from[id])) out[id] = from[id];
   if (HELPER_COUNTS.some((c) => c.id === from.helpers)) out.helpers = from.helpers;
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;

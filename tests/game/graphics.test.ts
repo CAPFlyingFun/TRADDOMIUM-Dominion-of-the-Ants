@@ -54,7 +54,7 @@ describe('what was chosen before there were these settings', () => {
   });
 
   it('and rubbish is left out', () => {
-    expect(readMine({ shadows: 'huge', foliage: 3, view: 'off', water: 'high', maxFps: '30', leastSharp: 9 })).toMatchObject({ shadows: 'medium', foliage: 'medium', view: 'medium', water: 'high', maxFps: '30', leastSharp: 2.5 });
+    expect(readMine({ shadows: 'huge', foliage: 3, view: 'off', water: 'high', maxFps: '30', leastSharp: 9, myAnt: 'giant', otherAnts: 'low' })).toMatchObject({ myAnt: 'full', otherAnts: 'low', shadows: 'medium', foliage: 'medium', view: 'medium', water: 'high', maxFps: '30', leastSharp: 2.5 });
   });
 });
 

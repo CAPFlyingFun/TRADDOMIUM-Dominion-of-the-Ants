@@ -37,7 +37,7 @@ import { Recorder } from '../dev/Recorder';
 import { bearingOf, type Moment } from '../dev/recording';
 import { StressBench } from '../dev/StressBench';
 import type { StressRunOptions } from '../dev/StressRun';
-import { FPS_LIMITS, LEVELS, presetOf, SHADOWS, type MyGraphics } from '../graphics';
+import { FINEST, FPS_LIMITS, LEVELS, presetOf, SHADOWS, type MyGraphics } from '../graphics';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
 import { TEXTURE_CHOICES } from '../ground/materials';
@@ -199,6 +199,7 @@ export class World {
         void this.stress?.start();
       } : undefined,
       onRecord: () => this.recorder.start(),
+      antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
       onLeave: options.onLeave,
       version: options.version,
     });
@@ -304,6 +305,7 @@ export class World {
     this.detail.clearTheView(this.passes.near, body, length, !this.camera.firstPerson, dt);
     this.pictures.tick(dt);
 
+    this.me.finest = FINEST[this.mine.now.myAnt];
     this.me.work = this.loads.workOf(link.me, settings, this.me);
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
@@ -444,7 +446,7 @@ export class World {
     const { options: { gl, link }, mine, pictures, body } = this, { sharpness, holdFps, leastSharp, maxFps, fov, blur, shadows, foliage, view, water } = mine.now;
     const context = gl.getContext(), told = context.getExtension('WEBGL_debug_renderer_info');
     return {
-      ant: ANT_KINDS[body.kind].name, bodyLength: bodyLength(body.kind, link.settings.now), graphics: { preset: presetOf(mine.now), shadows, foliage, viewDistance: view, water, maxFps },
+      ant: ANT_KINDS[body.kind].name, bodyLength: bodyLength(body.kind, link.settings.now), graphics: { preset: presetOf(mine.now), shadows, foliage, viewDistance: view, water, maxFps, yourAnt: mine.now.myAnt, otherAnts: mine.now.otherAnts },
       textures: { choice: mine.now.textures, pixels: pictures.sideOf('soil'), megabytes: Math.round(pictures.bytes / 1_048_576), depthMaps: pictures.deep },
       sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS, no lower than ${leastSharp}x` : sharpness, fov, motionBlur: blur, room: link.status.state !== 'solo',
       screen: { width: window.innerWidth, height: window.innerHeight, dotsToAPoint: window.devicePixelRatio }, chip: told === null ? '' : String(context.getParameter(told.UNMASKED_RENDERER_WEBGL)), browser: navigator.userAgent,
@@ -546,6 +548,7 @@ export class World {
       drawn += 1;
       fadeBetween(ant.kind, from, gone);
       view.fading = apart > from;
+      view.finest = FINEST[this.mine.now.otherAnts];
       view.work = this.loads.workOf(ant.id, settings, view);
       view.update(pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
     }

@@ -7,7 +7,7 @@
  * All pages but the world's are what this player set for herself (`mine.ts`):
  * kept on her phone, and nobody else's business.
  */
-import { FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
+import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
 import { TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { HELPER_COUNTS, MY_DEFAULTS, MY_DIALS, type DialId, type HelperCount, type MineBox, type MyDial, type MySettings } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
@@ -35,6 +35,8 @@ export interface SettingsScreenOptions {
   readonly onStress?: () => void;
   /** Record the game for a minute while it is played on (`dev/`). */
   readonly onRecord?: () => void;
+  /** How many triangles an ant of her kind has, drawn this fine, or null while that isn't known. */
+  readonly antTriangles?: (detail: AntDetail) => number | null;
   readonly version: string;
   /** Back to the menu, and back to the game. */
   readonly onBack: () => void;
@@ -49,7 +51,7 @@ const PAGES: readonly (readonly [PageId, string])[] = [
 
 /** What Reset puts back, page by page. The pages that aren't here have no Reset, but for the world's own. */
 const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> = {
-  graphics: ['textures', 'depth', 'shadows', 'foliage', 'view', 'water', 'sharpness', 'holdFps', 'leastSharp', 'maxFps'],
+  graphics: ['textures', 'depth', 'shadows', 'foliage', 'view', 'water', 'sharpness', 'holdFps', 'leastSharp', 'maxFps', 'myAnt', 'otherAnts'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
   controls: ['lock'],
@@ -122,7 +124,10 @@ export class SettingsScreen {
   /** It is there or it isn't, on the page it was left on. */
   show(on: boolean): void {
     this.element.hidden = !on;
-    if (on) this.turnTo(this.page);
+    if (!on) return;
+    // Her model may have come since.
+    for (const each of this.shows) each(this.options.mine.now);
+    this.turnTo(this.page);
   }
 
   /** How fast the game is just now, and what it is busy with, or ''. */
@@ -169,7 +174,7 @@ export class SettingsScreen {
     // "Custom" can't be picked: it is what it says once something is set by itself.
     const preset = add(new Choices<Level | 'custom'>('Preset', [...LEVELS, { id: 'custom', label: 'Custom' }], (id) => {
       if (id !== 'custom') mine.change(PRESETS[id]);
-    }, 'Sets everything but sharpness and FPS. What you can climb or hide behind near you stays the same.'));
+    }, 'Sets everything but sharpness, FPS and ants. What you can climb or hide behind near you stays the same.'));
     preset.element.classList.add('set-preset');
     const own = preset.element.querySelector('[data-choice="custom"]') as HTMLButtonElement;
 
@@ -183,6 +188,13 @@ export class SettingsScreen {
     const shadows = add(new Choices<ShadowChoice>('Shadows', SHADOW_CHOICES, (id) => mine.change({ shadows: id }), 'Low is trees and bushes only. Off leaves a soft spot under you.'));
     const foliage = add(new Choices<Level>('Foliage', LEVELS, (id) => mine.change({ foliage: id }), 'How much grass, how many bushes, trees and tiny pebbles are farther off.'));
     const view = add(new Choices<Level>('View distance', LEVELS, (id) => mine.change({ view: id }), 'How far off plants, trees and rocks are drawn.'));
+
+    const mineIs = add(new Choices<AntDetail>('Your ant', ANT_DETAILS, (id) => mine.change({ myAnt: id })));
+    const othersAre = add(new Choices<AntDetail>('Other ants', ANT_DETAILS, (id) => mine.change({ otherAnts: id })));
+    const fine = (detail: AntDetail, words: string): string => {
+      const count = this.options.antTriangles?.(detail) ?? null;
+      return count === null ? words : `${count.toLocaleString('en-US')} triangles close up. ${words}`;
+    };
 
     const say = (): void => {
       const { words } = pictures ?? { words: '' };
@@ -203,6 +215,10 @@ export class SettingsScreen {
       shadows.show(s.shadows);
       foliage.show(s.foliage);
       view.show(s.view);
+      mineIs.show(s.myAnt);
+      mineIs.say(fine(s.myAnt, 'Always simpler when she looks small.'));
+      othersAre.show(s.otherAnts);
+      othersAre.say(fine(s.otherAnts, 'Matters most with several ants close to you.'));
     });
   }
 

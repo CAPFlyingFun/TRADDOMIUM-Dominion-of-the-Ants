@@ -9,7 +9,7 @@ import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
 import { designText, parseDesign, READY } from '../../src/game/controls/design';
 import { LayoutBox } from '../../src/game/controls/layout';
 import { snapped, stepped, valueText } from '../../src/game/controls/widgets';
-import { PRESETS } from '../../src/game/graphics';
+import { type AntDetail, PRESETS } from '../../src/game/graphics';
 import { parseSettings, settingsText } from '../../src/game/settingsFile';
 import { MineBox, MY_DEFAULTS, MY_DIALS } from '../../src/game/mine';
 import type { LinkStatus } from '../../src/game/net/link';
@@ -854,6 +854,28 @@ describe('the menu panel', () => {
     pickOne('Max FPS', '30');
     expect(mine.now.maxFps).toBe('30');
     expect(words('Water distance')).toContain('Waves to 6.3 m');
+  });
+
+  it('has how fine the ants are, hers and the others by themselves, with the triangles that come to', () => {
+    const mine = new MineBox(), counts: Partial<Record<AntDetail, number>> = {};
+    const h = new Hud({ settings: new SettingsBox(), mine, changeSetting: () => {}, onLeave: () => {}, version: 'v', antTriangles: (d) => counts[d] ?? null });
+    ui.append(h.element);
+    open.push(h);
+    expect([on('Your ant'), on('Other ants'), on('Preset')]).toEqual([['Full'], ['Medium'], ['Medium']]);
+    expect(words('Your ant')).toBe('Always simpler when she looks small.');
+    // Her model comes a little later than the settings.
+    Object.assign(counts, { full: 103491, medium: 9000, low: 3200 });
+    part('hud-menu').click();
+    part('panel-settings').click();
+    expect(words('Your ant')).toContain('103,491 triangles');
+    expect(words('Other ants')).toContain('9,000 triangles');
+    pickOne('Other ants', 'Low');
+    expect([mine.now.myAnt, mine.now.otherAnts, on('Preset')]).toEqual(['full', 'low', ['Medium']]);
+    expect(words('Other ants')).toContain('3,200 triangles');
+    pickOne('Preset', 'High');
+    expect(new MineBox().now).toMatchObject({ myAnt: 'full', otherAnts: 'low' });
+    part('set-reset').click();
+    expect([on('Your ant'), on('Other ants')]).toEqual([['Full'], ['Medium']]);
   });
 
   it('says at the top how fast the game is, and goes back to the menu or the game', () => {

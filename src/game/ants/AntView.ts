@@ -19,7 +19,7 @@ import { JAW_OPEN, JAW_SHUT, newMotion, poseAntennae, poseGaster, poseHead, pose
 import { poseWings } from '../../engine/fauna/wings';
 import { toLocal } from '../../engine/world/origin';
 import { INSECT_DETAIL, type WorldSettings } from '../settings';
-import { castShade, isPlain, plainSkin, shapeAt } from '../../engine/fauna/detail';
+import { castShade, isPlain, plainSkin, shapeAt, trianglesIn } from '../../engine/fauna/detail';
 import { detailLevel } from '../../engine/fauna/detailLevel';
 import { fadingSkin } from './antFade';
 import { stillAnt, type FarAnt } from './antFar';
@@ -153,6 +153,8 @@ export class AntView {
   private holding = 1;
   /** 0 on something .. 1 in the air, by whatever means. */
   private aloft = 0;
+  /** The finest she may be drawn, however near: 0 the whole model, and each more a lighter shape (`graphics.ts`). */
+  finest = 0;
   /** Set before `update`: what she is taking hold of or carrying. */
   work: JawWork | null = null;
   /** Where she was last frame, true position, to know how fast the ground is coming. */
@@ -242,7 +244,7 @@ export class AntView {
       this.dots = (0.866 * TALL) / this.away;
       this.unseen = 0;
     }
-    const level = detailLevel(this.level, this.dots, this.away, INSECT_DETAIL, detail);
+    const level = detailLevel(this.level, this.dots, this.away, INSECT_DETAIL, detail, this.finest);
     if (level !== this.level) {
       this.level = level;
       this.wear();
@@ -428,6 +430,11 @@ export class AntView {
       mesh.castShadow = !fades;
     }
     if (fades) this.blur?.set(0);
+  }
+
+  /** How many triangles a shape of her has, or null while there is nothing of her yet. */
+  trianglesAt(level: number): number | null {
+    return this.whole.length === 0 ? null : this.whole.reduce((sum, { geometry }) => sum + trianglesIn(shapeAt(geometry, level)).seen, 0);
   }
 
   get ready(): boolean {

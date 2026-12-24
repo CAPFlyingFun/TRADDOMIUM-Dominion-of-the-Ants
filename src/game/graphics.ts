@@ -6,7 +6,8 @@
  * None of them touches what an ant can climb, bump into or hide behind: that is
  * drawn close by on every setting (`engine/world/objects/closeBy.ts`,
  * `ground/ThingsView.ts`). How sharp the picture is and how many frames a second
- * there may be are no part of a preset, because they go by the screen.
+ * there may be are no part of a preset, because they go by the screen, and nor is
+ * how fine the ants are, because that goes by how many of them there are.
  *
  * What they cost, from replaying Joshua's recording of 2026-12-24: at ground
  * level sharpness is most of it, then textures, then shadows; plants and pebbles
@@ -21,6 +22,8 @@ import { SEA_LEVELS } from './settings';
 export type Level = 'low' | 'medium' | 'high';
 export type ShadowChoice = 'off' | Level;
 export type FpsLimit = '30' | '60' | 'none';
+/** The finest shape an ant may be drawn with, however near she is. `full` is the whole model. */
+export type AntDetail = Level | 'full';
 
 export interface MyGraphics {
   /** Which size of picture the island is dressed in, or none (`ground/materials.ts`). */
@@ -40,12 +43,16 @@ export const LEVELS: readonly { readonly id: Level; readonly label: string }[] =
   { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' },
 ]);
 export const SHADOW_CHOICES: readonly { readonly id: ShadowChoice; readonly label: string }[] = Object.freeze([{ id: 'off', label: 'Off' }, ...LEVELS]);
+export const ANT_DETAILS: readonly { readonly id: AntDetail; readonly label: string }[] = Object.freeze([...LEVELS, { id: 'full', label: 'Full' }]);
+/** The same as a level of `INSECT_DETAIL`: how many of its shapes are left out. */
+export const FINEST: Readonly<Record<AntDetail, number>> = Object.freeze({ full: 0, high: 1, medium: 2, low: 3 });
 export const FPS_LIMITS: readonly { readonly id: FpsLimit; readonly label: string }[] = Object.freeze([
   { id: '30', label: '30' }, { id: '60', label: '60' }, { id: 'none', label: 'No limit' },
 ]);
 
 export const isLevel = (v: unknown): v is Level => LEVELS.some((l) => l.id === v);
 export const isShadowChoice = (v: unknown): v is ShadowChoice => v === 'off' || isLevel(v);
+export const isAntDetail = (v: unknown): v is AntDetail => ANT_DETAILS.some((d) => d.id === v);
 export const isFpsLimit = (v: unknown): v is FpsLimit => FPS_LIMITS.some((l) => l.id === v);
 
 export const PRESETS: Readonly<Record<Level, MyGraphics>> = Object.freeze({

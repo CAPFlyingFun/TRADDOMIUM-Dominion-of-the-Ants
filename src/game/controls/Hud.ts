@@ -9,6 +9,7 @@
  */
 import './controls.css';
 import type { AntBody } from '../ants/body';
+import type { AntDetail } from '../graphics';
 import { ANT_KINDS } from '../ants/kinds';
 import { isFlying } from '../ants/motion';
 import { levelAt, PACES, speedAt } from '../ants/paces';
@@ -55,6 +56,8 @@ export interface HudOptions {
   readonly onStress?: () => void;
   /** Record the game for a minute while it is played on. */
   readonly onRecord?: () => void;
+  /** How many triangles an ant of her kind has, drawn this fine. */
+  readonly antTriangles?: (detail: AntDetail) => number | null;
   readonly onLeave: () => void;
   readonly version: string;
 }
@@ -166,6 +169,7 @@ export class Hud {
       onArrange: () => this.arrange(),
       onStress: options.onStress,
       onRecord: options.onRecord,
+      antTriangles: options.antTriangles,
     });
     this.layout = options.layout ?? new LayoutBox();
     for (const [name, label] of [['vitals', 'Portrait and stamina'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {

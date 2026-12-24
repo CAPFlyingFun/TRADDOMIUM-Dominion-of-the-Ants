@@ -321,6 +321,15 @@ describe('which of them is drawn', () => {
     expect(drawn(0.6)).toEqual([0, 2, 2]);
     expect(drawn(0.5)).toEqual([0, 2, 3]);
   });
+
+  it('is never finer than the player wants, however near, and gets lighter with distance all the same', () => {
+    for (const finest of [0, 1, 2, 3]) {
+      expect(detailLevel(0, 2000, 0.5, rule, 1, finest)).toBe(finest);
+      expect(detailLevel(4, 2000, 0.5, rule, 1, finest)).toBe(finest);
+      expect(detailLevel(finest, 1, 400, rule, 1, finest)).toBe(4);
+      expect(detailLevel(0, 60, 8, rule, 1, finest)).toBe(Math.max(2, finest));
+    }
+  });
 });
 
 describe('a wild animal', () => {
