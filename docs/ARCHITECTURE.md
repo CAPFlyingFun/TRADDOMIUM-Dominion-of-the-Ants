@@ -161,7 +161,7 @@ Not in it yet: insects, eggs and the like as things to carry. They won't have a 
 ## Online
 Every world has a host (`net/Host.ts`), and the host keeps the territories (`world/territories.ts`). Playing solo, the host runs inside the phone and is spoken to through a loopback, so solo and online are the same code. The one difference is that alone (`alone: true`) her word is good: there is nobody to cheat, so she is never moved back. Phones say where they are; the host checks how far that is against the room's own settings and refuses what is impossible. Room settings go to every phone that joins. The host doesn't know the ground, so it trusts a phone about what is underfoot; it checks speed, time in the air and the edges of the island. Time in the air is what she lived of it, not what the clock says, so a phone that stops in the middle of a hop isn't taken for one that hovers.
 
-The server is `worker/`, named `dominion-relay`. How to put it up: [worker/README.md](../worker/README.md). `npm run relay:try` plays two people in one room on this computer.
+Where the game and its server live, and what is planned for both: [HOSTING.md](HOSTING.md). The server is `worker/`, named `dominion-relay`. How to put it up: [worker/README.md](../worker/README.md). `npm run relay:try` plays two people in one room on this computer.
 
 World ants fill a territory up to its population and give places up to players. Helper ants belong to a player and are never removed to make room. When they get senses, they follow [SENSES.md](SENSES.md): a brain is given what it noticed, never where the players are.
 

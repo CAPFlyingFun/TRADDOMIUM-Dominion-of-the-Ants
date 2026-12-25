@@ -151,7 +151,7 @@ Each agent works in its own folder. Only agent 5 changes shared files, joins the
 | Milestone 6 | Allies: trust, taming, orders, switching ants, rescue | Uses the same life record |
 | Milestone 7 | Colonies: an adult Flyer starts her own nest, storage, brood, helpers, digging | The ground can be dug already. Only worms do it today. |
 | Milestone 8 | Washed Ashore | Optional, never required to grow or play online |
-| Milestone 9 | Online for everyone | Needs `dominion-relay` on Cloudflare |
+| Milestone 9 | Online for everyone | Needs `dominion-relay` on Cloudflare ([HOSTING.md](HOSTING.md)) |
 
 ## Where the documents disagree
 
