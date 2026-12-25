@@ -8,10 +8,12 @@ Reviewed December 24, 2026, at v3.0.33. Nothing under "Planned" is built or swit
 |---|---|---|
 | GitHub Pages | https://capflyingfun.github.io/TRADDOMIUM-Dominion-of-the-Ants/ | `.github/workflows` on a push to `main` |
 | Cloudflare Pages | https://traddomium-dominion-of-the-ants.pages.dev/ | Cloudflare's own link to this repository, on a push to `main` |
+| **To try a version before it goes on `main`** | https://claude-work.traddomium-dominion-of-the-ants.pages.dev/ | Cloudflare, on a push to `claude-work` |
 | Rooms (`dominion-relay`) | not up yet | — |
 
 - **Both sites build the same commit.** Cloudflare runs `npm run build` and serves `dist`. Don't add a workflow of our own for it.
-- **Work stays on `claude-work`.** Cloudflare's builds of other branches are switched off.
+- **Work stays on `claude-work`, and Joshua plays it at the development address** before he says "good to push". Cloudflare's builds of any other branch are switched off. So a push to `claude-work` is seen: it has to build, and the version he is asked about has to be the one that is there. The address isn't secret, only not linked from anywhere.
+- **ChatGPT looks after the Cloudflare side**: the Pages project, its settings and its previews.
 - **Only GitHub runs the tests.** Cloudflare checks the types and builds, so a commit that fails its tests would still go up there. That is why every commit gets a trial build on GitHub before it is offered for `main`.
 - **A push is done when both are done.** Cloudflare reports on the commit as "Cloudflare Pages": `gh api repos/CAPFlyingFun/TRADDOMIUM-Dominion-of-the-Ants/commits/<sha>/check-runs`. The five minutes before the next push count from the later of the two.
 - **The build uses relative addresses** (`base: './'`), so it works at both places as it is.
@@ -22,11 +24,11 @@ Reviewed December 24, 2026, at v3.0.33. Nothing under "Planned" is built or swit
 |---|---|---|
 | Files | 2,531 | 20,000 |
 | Biggest file | 2.5 MB | 25 MB |
-| Builds | one for each push to `main` | 500 a month, one at a time |
+| Builds | one for each push to `main` or `claude-work` | 500 a month, one at a time |
 
-### The two sites don't share saves
+### The sites don't share saves
 
-A browser keeps storage apart for each address. A world, settings and button layouts made on one site aren't on the other, and adding both to a Home Screen gives two separate apps. Until worlds can be moved, one address should be the one to play on.
+A browser keeps storage apart for each address. A world, settings and button layouts made on one site aren't on the other, and adding both to a Home Screen gives two separate apps. The development address is a third place of its own, so a new version is tried there on a new world. Until worlds can be moved, one address should be the one to play on.
 
 ## Planned: rooms
 
@@ -38,6 +40,7 @@ A browser keeps storage apart for each address. A world, settings and button lay
 
 1. `ALLOWED_ORIGINS` in `worker/wrangler.toml` gets both addresses, separated by a space:
    `https://capflyingfun.github.io https://traddomium-dominion-of-the-ants.pages.dev`
+   To try rooms from the development address, `https://claude-work.traddomium-dominion-of-the-ants.pages.dev` goes in as well for as long as that takes.
 2. A limit on how many new rooms one connection can open. The address check stops other websites, not programs, and the free day's share of requests is one pot for the whole account: Micro Battle's server and StormTracker drink from it too.
 3. `LIVE_RELAY` in `vite.config.ts` gets the server's address, in a version of its own, after two real phones have played through `?relay=`.
 
