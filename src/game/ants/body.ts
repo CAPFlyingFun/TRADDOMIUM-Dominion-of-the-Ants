@@ -13,6 +13,7 @@ import { world, type WorldPoint } from '../../engine/world/coords';
 import { v3, type Vec3 } from '../vec';
 import type { AntKindId } from './kinds';
 import { MARCH } from './paces';
+import type { Repose } from './repose';
 
 /** surface: feet on something. air: flying or falling. water: swimming. */
 export type MoveMode = 'surface' | 'air' | 'water';
@@ -33,17 +34,19 @@ export interface AntBody {
   readonly velocity: Vec3;
   /** 0..1 */
   stamina: number;
-  /** She ran the bar dry: no faster than March and no take-off until it is full again. */
+  /** She ran the bar dry: no faster than March and no take-off until she has her second wind (`stamina.ts`). */
   spent: boolean;
   /** Distance walked, cm. The legs step from this, so feet don't slide. */
   travelled: number;
+  /** On her feet, lying down or asleep (`repose.ts`). */
+  repose: Repose;
 }
 
 export function newBody(kind: AntKindId, at: WorldPoint, height: number): AntBody {
   return {
     kind, growth: 1, at: world(at.wx, at.wz), height,
     up: v3(0, 1, 0), forward: v3(0, 0, 1), mode: 'surface', speed: 0, velocity: v3(),
-    stamina: 1, spent: false, travelled: 0,
+    stamina: 1, spent: false, travelled: 0, repose: 'up',
   };
 }
 
@@ -73,6 +76,8 @@ export interface AntIntent {
   readonly jump?: boolean;
   /** On foot: she turns no faster than this, rad/s. Left out, as fast as she can. */
   readonly turn?: number;
+  /** Pressed this frame: lie down, sleep, or get up. */
+  readonly rest?: boolean;
 }
 
 export const STILL: AntIntent = Object.freeze({
@@ -91,10 +96,13 @@ export interface AntPose {
   readonly falling?: boolean;
   /** Taken along by what she and others carry: she may be going sideways or backward. Not sent: every phone works it out (`carry/team.ts`). */
   readonly led?: boolean;
+  /** Lying down or asleep. Left out: on her feet. */
+  readonly repose?: Repose;
 }
 
 export function poseOf(b: AntBody): AntPose {
   return {
     at: world(b.at.wx, b.at.wz), height: b.height, up: { ...b.up }, forward: { ...b.forward }, mode: b.mode, speed: b.speed,
+    ...(b.repose === 'up' ? {} : { repose: b.repose }),
   };
 }

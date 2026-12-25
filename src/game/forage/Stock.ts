@@ -12,7 +12,7 @@ import { DREGS, FOODS, foodOf } from './foods';
 
 export interface SourceState {
   readonly name: string;
-  /** How much was left, full bars, and how old the world was then, ms. */
+  /** How much was left, points, and how old the world was then, ms. */
   readonly left: number;
   readonly at: number;
 }
@@ -35,7 +35,7 @@ export function leftIn({ name, left, at }: SourceState, worldMs: number): number
 export class Stock {
   private readonly touched = new Map<string, SourceState>();
 
-  /** How much there is at a source now, full bars. */
+  /** How much there is at a source now, points. */
   left(name: string, worldMs: number): number {
     const was = this.touched.get(name);
     return was === undefined ? (foodOf(name) === null ? 0 : holds(name)) : leftIn(was, worldMs);

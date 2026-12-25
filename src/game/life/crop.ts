@@ -4,23 +4,23 @@
  * fills once she has had enough herself, and she can have from it wherever she is. That part is GAME TUNING: a real ant
  * lets some of it through to her own stomach by herself, and here nothing leaves it unless she asks.
  *
- * What is in it is a list of kinds with amounts, all measured in full bars, so another kind needs no new format. All
- * kinds share one capacity, which grows with her.
+ * What is in it is a list of kinds with amounts, all in points, as in her own stomach, so another kind needs no new format.
+ * All kinds share one capacity: as much again as her own stomach holds, so it grows with her.
  *
  * `give` is the one way from one ant to another. Nobody does so yet: nestmates, allies and the nest's store will.
  *
  * Pure. The server runs this file.
  */
 import needs from '../data/needs.json';
-import { shareAt } from './growth';
 import type { Life } from './life';
+import { mostOf } from './stats';
 
 export const CROP_KINDS = ['honeydew', 'water'] as const;
 export type CropKind = (typeof CROP_KINDS)[number];
 
 export interface InCrop {
   readonly kind: CropKind;
-  /** In full bars: 0.5 fills half of hers. */
+  /** Points of food or water. */
   amount: number;
 }
 
@@ -29,10 +29,11 @@ export const BAR_OF: Readonly<Record<CropKind, 'food' | 'water'>> = { honeydew: 
 /** Less than this isn't worth a word: rounding. */
 const NOTHING = 1e-6;
 
-type Holder = Pick<Life, 'growth' | 'crop'>;
+type Space = Pick<Life, 'species' | 'growth' | 'points'>;
+type Holder = Space & Pick<Life, 'crop'>;
 
-/** The most it holds, all kinds together: one full bar for a grown ant. */
-export const cropSpace = ({ growth }: Pick<Life, 'growth'>): number => needs.crop.holds * shareAt(growth, 'strength');
+/** The most it holds, all kinds together, points. */
+export const cropSpace = (her: Space): number => needs.crop.holds * mostOf(her, 'food');
 export const inCrop = ({ crop }: Pick<Life, 'crop'>, kind?: CropKind): number => crop.reduce((sum, c) => sum + (kind === undefined || c.kind === kind ? c.amount : 0), 0);
 export const cropRoom = (her: Holder): number => Math.max(0, cropSpace(her) - inCrop(her));
 
@@ -75,8 +76,8 @@ export function wants(her: Pick<Life, 'crop' | 'food' | 'water'>): CropKind | nu
 }
 
 /** Out of a save or off the wire: known kinds only, once each, and never more than she can hold. */
-export function readCrop(raw: unknown, growth: number): InCrop[] {
-  const her: Holder = { growth, crop: [] };
+export function readCrop(raw: unknown, { species, growth, points }: Space): InCrop[] {
+  const her: Holder = { species, growth, points, crop: [] };
   for (const one of Array.isArray(raw) ? (raw as unknown[]) : []) {
     const { kind, amount } = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
     if (typeof amount === 'number' && Number.isFinite(amount) && (CROP_KINDS as readonly unknown[]).includes(kind)) putIn(her, kind as CropKind, amount);

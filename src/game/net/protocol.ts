@@ -28,7 +28,7 @@ import { readAsk, readHappened, type Ask, type Happened } from '../life/happenin
 import { readLife, type Life } from '../life/life';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -362,7 +362,7 @@ export class ViewWriter {
     this.view.setUint8(this.used, seat);
     this.view.setUint16(this.used + 1, Math.min(65535, Math.max(0, Math.round(ageMs))), true);
     writePose(this.view, this.used + 3, pose);
-    this.view.setUint8(this.used + 3 + 18, mode);
+    if (mode !== pose.mode) this.view.setUint8(this.used + 3 + 18, mode);
     this.used += VIEW_ANT_BYTES;
   }
 

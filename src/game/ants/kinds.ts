@@ -5,9 +5,8 @@
  * soldier-like majors; a winged queen is 7 to 9.5 mm. The playable worker is a
  * big one so she reads on a phone, still inside the real range.
  *
- * MULTIPLIERS ARE OURS, all against the worker at 1. Path of Titans only told
- * us what a fast role and a heavy role should feel like. First guesses, to be
- * tuned on Joshua's phone.
+ * MULTIPLIERS ARE OURS, all against the worker at 1: what she carries and how
+ * hard she bites. Health, food, water and stamina are points (`life/stats.ts`).
  *
  * Pure.
  */
@@ -27,9 +26,7 @@ export interface AntKind {
   readonly lengthMm: number;
   /** The setting that is her top speed on foot. */
   readonly run: 'sprintSpeed' | 'soldierSpeed' | 'flyerSpeed';
-  readonly health: number;
   readonly bite: number;
-  readonly stamina: number;
   readonly carry: number;
   /** The stage from which her wings carry her, or null: she has none. */
   readonly fliesFrom: StageId | null;

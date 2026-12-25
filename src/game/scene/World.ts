@@ -409,15 +409,17 @@ export class World {
     if (input.grab && !down) this.say(this.loads.press(settings));
     // With her jaws on something that others have hold of too, or that she can't lift, she keeps her feet on the ground.
     const { bound } = this.loads;
-    if (bound && (input.fly || input.jump)) this.say('Let go of it first');
+    if (bound && (input.fly || input.jump || input.rest)) this.say('Let go of it first');
     // What she carries slows her down, on foot and on her wings.
     const out = push > 0 ? (share / push) * this.loads.speed(settings) : 0;
-    if (this.loads.taken) tire(body, 'rest', dt);
+    // For anything with her jaws she gets up first, and nobody is taken along lying down.
+    if (input.grab || input.eat || this.loads.taken) body.repose = 'up';
+    if (this.loads.taken) tire(body, 'ease', dt);
     // Dead, she comes down from wherever she was. On her way home she isn't anywhere yet.
     else if (down) {
       if (this.life.sleepsAt === null) stepAnt(body, { ...STILL, fly: isFlying(body) }, this.surface, settings, dt);
     } else stepAnt(body, {
-      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, turn: this.loads.turn,
+      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, rest: input.rest && !bound, turn: this.loads.turn,
     }, this.surface, settings, dt);
     this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings);
     const others = link.others();
@@ -512,6 +514,7 @@ export class World {
     if (bed === null) return;
     body.stamina = 1;
     body.spent = false;
+    body.repose = 'up';
   }
 
   /** On the floor of that room, on her feet. */

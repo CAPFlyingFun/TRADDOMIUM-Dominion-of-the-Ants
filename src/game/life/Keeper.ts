@@ -9,12 +9,14 @@
  */
 import { BITE, BITE_SECONDS, DREGS, FOODS, foodOf } from '../forage/foods';
 import { Stock, type SourceState } from '../forage/Stock';
+import type { Repose } from '../ants/repose';
 import type { Trial } from '../net/protocol';
 import type { CropKind } from './crop';
 import { stageOf } from './growth';
 import type { Ask, Happened } from './happenings';
 import type { Life } from './life';
 import { firstTime, fromCrop, isDead, live, takeIn, xpOfStage, XP_NEW } from './needs';
+import { mostOf } from './stats';
 
 /** Somebody the host looks after. */
 export interface Kept {
@@ -47,10 +49,10 @@ export class Keeper {
 
   constructor(private readonly out: KeeperOut) {}
 
-  /** So many seconds go by for her. */
-  pass(her: Kept, seconds: number): void {
+  /** So many seconds go by for her, on her feet, lying down or asleep. */
+  pass(her: Kept, seconds: number, repose: Repose): void {
     const { life } = her, was = stageOf(life.growth);
-    live(life, seconds, this.growing);
+    live(life, seconds, this.growing, repose);
     const now = stageOf(life.growth);
     if (now === was) return;
     this.out.happened({ what: 'grew', who: her.id, stage: now.id });
@@ -61,9 +63,10 @@ export class Keeper {
   /** `near`: can she be at the source of this name? */
   serve(her: Kept, ask: Ask, nowMs: number, worldMs: number, near: (name: string) => boolean): void {
     if ((ask.ask !== 'eat' && ask.ask !== 'drink') || isDead(her.life) || nowMs - her.ateAt < BITE_SECONDS * 1000 * EARLY) return;
-    const { from } = ask, bar = ask.ask === 'eat' ? 'food' : 'water', what = ask.ask === 'eat' ? 'ate' : 'drank';
+    // The bigger she is, the bigger her mouthfuls: it takes her as many to be full at any age.
+    const { from } = ask, bar = ask.ask === 'eat' ? 'food' : 'water', what = ask.ask === 'eat' ? 'ate' : 'drank', mouthful = BITE * mostOf(her.life, bar);
     if (from === her.id) {
-      const kind: CropKind = bar === 'food' ? 'honeydew' : 'water', amount = fromCrop(her.life, kind, BITE);
+      const kind: CropKind = bar === 'food' ? 'honeydew' : 'water', amount = fromCrop(her.life, kind, mouthful);
       if (amount <= 0) return;
       her.ateAt = nowMs;
       this.out.happened({ what, who: her.id, from, amount });
@@ -72,7 +75,7 @@ export class Keeper {
     }
     const id = foodOf(from);
     if (id === null || FOODS[id].fills !== bar || !near(from)) return;
-    const { stock } = this, there = stock.left(from, worldMs), amount = there < DREGS ? 0 : takeIn(her.life, bar, Math.min(BITE, there), FOODS[id].keeps);
+    const { stock } = this, there = stock.left(from, worldMs), amount = there < DREGS ? 0 : takeIn(her.life, bar, Math.min(mouthful, there), FOODS[id].keeps);
     if (amount <= 0) {
       // Somebody was quicker, or she is full. Say how it really is with it.
       this.out.source(stock.now(from, worldMs), her);

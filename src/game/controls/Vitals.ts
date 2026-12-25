@@ -9,18 +9,20 @@
 import type { AntBody } from '../ants/body';
 import { ANT_KINDS, type AntKindId } from '../ants/kinds';
 import { stageOf } from '../life/growth';
+import { STAMINA } from '../life/stats';
 import { ICONS } from './icons';
 
 interface Vital {
   readonly id: string;
   readonly label: string;
   readonly icon: string;
-  /** How full it is, 0 .. 1. */
+  /** How full it is, 0 .. 1, and how many points a full one has. */
   readonly share: (body: AntBody) => number;
+  readonly most: number;
 }
 
 const VITALS: readonly Vital[] = Object.freeze([
-  { id: 'stamina', label: 'Stamina', icon: ICONS.bolt, share: (b) => b.stamina },
+  { id: 'stamina', label: 'Stamina', icon: ICONS.bolt, share: (b) => b.stamina, most: STAMINA },
 ]);
 
 /** Her portrait, taken of the model she is played with. */
@@ -79,7 +81,7 @@ export class Vitals {
       if (share === row.shown) continue;
       row.shown = share;
       row.bar.style.transform = `scaleX(${share.toFixed(3)})`;
-      const said = `${Math.round(share * 100)}%`;
+      const said = String(Math.round(share * row.vital.most));
       if (said !== row.said) row.words.textContent = row.said = said;
     }
   }

@@ -3,11 +3,14 @@
  * portrait and looks like it, but is a piece of its own, so a layout from before it was there keeps its portrait where
  * and as big as it was, and this appears in its usual place.
  *
+ * The number beside a bar is points, what she has of it now, so it goes up as she grows even while the bar stays full.
+ *
  * A bar that is too low for her to mend or grow by looks it.
  */
 import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';
 import { ENOUGH } from '../life/needs';
+import { mostOf } from '../life/stats';
 import { ICONS } from './icons';
 
 const BARS = [
@@ -48,16 +51,16 @@ export class Needs {
   show(life: Life): void {
     for (const { id } of BARS) {
       const share = life[id], { element } = this.rows.get(id) as Row;
-      this.write(id, [share], share);
+      this.write(id, [share], share * mostOf(life, id));
       element.classList.toggle('is-low', share <= ENOUGH);
       element.classList.toggle('is-empty', share <= 0);
     }
     const space = cropSpace(life), honey = inCrop(life, 'honeydew') / space, water = inCrop(life, 'water') / space;
     // The one begins where the other ends.
-    this.write('crop', [honey, honey + water], honey + water);
+    this.write('crop', [honey, honey + water], inCrop(life));
   }
 
-  private write(id: string, shares: readonly number[], all: number): void {
+  private write(id: string, shares: readonly number[], points: number): void {
     const row = this.rows.get(id) as Row;
     shares.forEach((s, i) => {
       const share = Math.min(1, Math.max(0, s));
@@ -66,7 +69,7 @@ export class Needs {
       row.bars[i].style.transform = `scaleX(${share.toFixed(3)})`;
     });
     // Nearly nothing is still something.
-    const said = `${all > 0 ? Math.max(1, Math.round(Math.min(1, all) * 100)) : 0}%`;
+    const said = String(points > 0 ? Math.max(1, Math.round(points)) : 0);
     if (said !== row.said) row.words.textContent = row.said = said;
   }
 }

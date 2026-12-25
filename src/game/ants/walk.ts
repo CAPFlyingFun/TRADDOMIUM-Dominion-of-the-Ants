@@ -24,6 +24,7 @@
  */
 import { world } from '../../engine/world/coords';
 import type { SurfaceWorld } from '../ground/surface';
+import { shareAt } from '../life/growth';
 import type { WorldSettings } from '../settings';
 import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import type { AntBody, AntIntent } from './body';
@@ -146,7 +147,8 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
   if (push > 0) {
     cross(roll, notes.heading, want);
     const off = Math.atan2(dot(roll, n), dot(notes.heading, want));
-    const turned = Math.sign(off) * Math.min(Math.abs(off), Math.max(Math.abs(off) * (1 - Math.exp(-TURN_EASE * dt)), TURN_LEAST * dt), (intent.turn ?? Infinity) * dt);
+    const nimble = shareAt(body.growth, 'turn');
+    const turned = Math.sign(off) * Math.min(Math.abs(off), Math.max(Math.abs(off) * (1 - Math.exp(-TURN_EASE * nimble * dt)), TURN_LEAST * nimble * dt), (intent.turn ?? Infinity) * dt);
     rotateAbout(notes.heading, n, turned);
     square(notes.heading, n, want);
     // Turning round comes before setting off.

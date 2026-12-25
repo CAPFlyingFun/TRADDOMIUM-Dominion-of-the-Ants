@@ -15,6 +15,7 @@
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { MoveMode } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
+import { REPOSES, type Repose } from '../ants/repose';
 import { v3, type Vec3 } from '../vec';
 import type { RemoteAnt } from './link';
 import { MODES, SPEED_STEPS, STEPS_PER_CM, directionsOf, unpackTurn, type Quat, type WirePose } from './pose';
@@ -41,10 +42,11 @@ interface Report extends Quat {
   height: number;
   speed: number;
   mode: MoveMode;
+  repose: Repose;
   growth: number;
 }
 
-const newReport = (): Report => ({ t: 0, px: 0, pz: 0, height: 0, speed: 0, mode: 'surface', growth: 1, x: 0, y: 0, z: 0, w: 1 });
+const newReport = (): Report => ({ t: 0, px: 0, pz: 0, height: 0, speed: 0, mode: 'surface', repose: 'up', growth: 1, x: 0, y: 0, z: 0, w: 1 });
 
 function copyReport(out: Report, a: Report): void {
   out.t = a.t;
@@ -53,6 +55,7 @@ function copyReport(out: Report, a: Report): void {
   out.height = a.height;
   out.speed = a.speed;
   out.mode = a.mode;
+  out.repose = a.repose;
   out.growth = a.growth;
   out.x = a.x;
   out.y = a.y;
@@ -70,7 +73,7 @@ interface Shown {
   color: string;
   kind: AntKindId;
   growth: number;
-  readonly pose: { at: WorldPoint; height: number; readonly up: Vec3; readonly forward: Vec3; mode: MoveMode; speed: number };
+  readonly pose: { at: WorldPoint; height: number; readonly up: Vec3; readonly forward: Vec3; mode: MoveMode; speed: number; repose: Repose };
 }
 
 class Track {
@@ -91,7 +94,7 @@ class Track {
   constructor(id: string) {
     this.shown = {
       id, name: '', color: '#ffffff', kind: 'worker', growth: 1,
-      pose: { at: world(0, 0), height: 0, up: v3(0, 1, 0), forward: v3(0, 0, 1), mode: 'surface', speed: 0 },
+      pose: { at: world(0, 0), height: 0, up: v3(0, 1, 0), forward: v3(0, 0, 1), mode: 'surface', speed: 0, repose: 'up' },
     };
   }
 
@@ -157,6 +160,7 @@ class Track {
     r.height = pose.height / STEPS_PER_CM;
     r.speed = pose.speed / SPEED_STEPS;
     r.mode = MODES[pose.mode] ?? 'surface';
+    r.repose = REPOSES[pose.repose] ?? 'up';
     r.growth = pose.growth / 255;
     unpackTurn(pose.turn, r);
     if (last === null) return;
@@ -237,6 +241,7 @@ class Track {
     pose.height = now.height + off.y;
     pose.speed = now.speed;
     pose.mode = now.mode;
+    pose.repose = now.repose;
     directionsOf(now, pose.up, pose.forward);
     shown.growth = now.growth;
     return shown;

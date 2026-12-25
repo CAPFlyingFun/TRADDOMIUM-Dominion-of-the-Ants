@@ -1,10 +1,10 @@
 {
   "stages": [
-    { "id": "hatchling", "name": "Hatchling", "from": 0, "size": 0.55, "speed": 0.72, "stamina": 0.58, "health": 0.25, "strength": 0.3 },
-    { "id": "juvenile", "name": "Juvenile", "from": 0.25, "size": 0.68, "speed": 0.82, "stamina": 0.7, "health": 0.42, "strength": 0.5 },
-    { "id": "adolescent", "name": "Adolescent", "from": 0.5, "size": 0.8, "speed": 0.9, "stamina": 0.82, "health": 0.63, "strength": 0.7 },
-    { "id": "subadult", "name": "Sub-adult", "from": 0.75, "size": 0.91, "speed": 0.96, "stamina": 0.92, "health": 0.83, "strength": 0.88 },
-    { "id": "adult", "name": "Adult", "from": 1, "size": 1, "speed": 1, "stamina": 1, "health": 1, "strength": 1 }
+    { "id": "hatchling", "name": "Hatchling", "from": 0, "size": 0.55, "speed": 0.72, "strength": 0.3, "turn": 2 },
+    { "id": "juvenile", "name": "Juvenile", "from": 0.25, "size": 0.68, "speed": 0.82, "strength": 0.5, "turn": 1.75 },
+    { "id": "adolescent", "name": "Adolescent", "from": 0.5, "size": 0.8, "speed": 0.9, "strength": 0.7, "turn": 1.5 },
+    { "id": "subadult", "name": "Sub-adult", "from": 0.75, "size": 0.91, "speed": 0.96, "strength": 0.88, "turn": 1.25 },
+    { "id": "adult", "name": "Adult", "from": 1, "size": 1, "speed": 1, "strength": 1, "turn": 1 }
   ],
   "levels": { "highest": 150, "first": 100, "steeper": 1.35 },
   "points": {

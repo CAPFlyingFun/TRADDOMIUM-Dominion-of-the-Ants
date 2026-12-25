@@ -4,16 +4,18 @@
  * The rule from Thronemound that all of this keeps to: a bar may only go down if there is a way to bring it back up. So
  * an empty one never ends her at once, there is always time to find something, and dying costs her little.
  *
- * All of it is shares of a full bar, and the times are in `data/needs.json`. GAME TUNING: a real worker lives for days on
- * what she has inside her, and no real ant grows (`growth.ts`). What is real is the shape of it: she runs on sugar, and
- * she dries out before she starves.
+ * How much she can have and how long it lasts goes by her kind and her stage (`stats.ts`), and the rest is in
+ * `data/needs.json`. GAME TUNING: a real worker lives for days on what she has inside her, and no real ant grows
+ * (`growth.ts`). What is real is the shape of it: she runs on sugar, and carries it home inside her.
  *
  * Pure. The server runs this file.
  */
+import type { Repose } from '../ants/repose';
 import needs from '../data/needs.json';
 import { BAR_OF, putIn, takeOut, type CropKind } from './crop';
 import { stageOf } from './growth';
 import { learn, MOST_FIRSTS, type Life } from './life';
+import { mostOf, numberOf, quicker, STARVING, trained } from './stats';
 
 const MINUTE = 60;
 
@@ -25,33 +27,39 @@ export const SLEEP_SECONDS = needs.death.sleepSeconds;
 export const isDead = (life: Pick<Life, 'health'>): boolean => life.health <= 0;
 export const isWellFed = (life: Pick<Life, 'food' | 'water'>): boolean => life.food > ENOUGH && life.water > ENOUGH;
 
-/** So many seconds of her life go by. `growing`: how many times as fast she grows, for trying it out. */
-export function live(life: Life, seconds: number, growing = 1): void {
+/** So many seconds of her life go by, on her feet, lying down or asleep. `growing`: how many times as fast she grows, for trying it out. */
+export function live(life: Life, seconds: number, growing = 1, repose: Repose = 'up'): void {
   if (isDead(life) || !(seconds > 0)) return;
-  life.food = Math.max(0, life.food - seconds / (needs.foodMinutes * MINUTE));
-  life.water = Math.max(0, life.water - seconds / (needs.waterMinutes * MINUTE));
-  if (life.food === 0 || life.water === 0) life.health = Math.max(0, life.health - seconds / (needs.starveMinutes * MINUTE));
+  const { species, growth } = life, lasts = numberOf(species, 'lasts', growth) * MINUTE;
+  // What her points have added to her stomach lasts her that much longer.
+  for (const bar of ['food', 'water'] as const) life[bar] = Math.max(0, life[bar] - seconds / (lasts * trained(life, bar)));
+  if (life.food === 0 || life.water === 0) life.health = Math.max(0, life.health - seconds * STARVING);
   else if (isWellFed(life)) {
-    life.health = Math.min(1, life.health + seconds / (needs.healMinutes * MINUTE));
+    life.health = Math.min(1, life.health + (seconds * numberOf(species, 'heals', growth) * quicker(repose, 'heals')) / mostOf(life, 'health'));
     life.growth = Math.min(1, life.growth + (growing * seconds) / (needs.growMinutes * MINUTE));
   }
 }
 
+/** She takes in so many points, and no more than she has room for herself. Returns how many. */
+function fill(life: Life, bar: 'food' | 'water', amount: number): number {
+  const most = mostOf(life, bar), goes = Math.min((1 - life[bar]) * most, Math.max(0, amount));
+  life[bar] = Math.min(1, life[bar] + goes / most);
+  return goes;
+}
+
 /**
- * She takes something in: her own bar first, and what is over goes into her crop, if it is something that keeps there.
- * Returns how much of `amount` she took.
+ * She takes something in, points of it: her own stomach first, and what is over goes into her crop, if it is something that
+ * keeps there. Returns how much of `amount` she took.
  */
 export function takeIn(life: Life, bar: 'food' | 'water', amount: number, keeps: CropKind | null): number {
-  const own = Math.min(1 - life[bar], Math.max(0, amount));
-  life[bar] += own;
+  const own = fill(life, bar, amount);
   return own + (keeps === null ? 0 : putIn(life, keeps, amount - own));
 }
 
-/** And out of her crop into her own bar, when she asks for it. Returns how much. */
+/** And out of her crop into her own stomach, when she asks for it. Returns how much. */
 export function fromCrop(life: Life, kind: CropKind, amount: number): number {
-  const bar = BAR_OF[kind], goes = takeOut(life, kind, Math.min(amount, 1 - life[bar]));
-  life[bar] = Math.min(1, life[bar] + goes);
-  return goes;
+  const bar = BAR_OF[kind];
+  return fill(life, bar, takeOut(life, kind, Math.min(amount, (1 - life[bar]) * mostOf(life, bar))));
 }
 
 /** What dying costs: a tenth of what she has gathered toward her next level, and what she had in her crop. Never a level, and never any of her growth. */

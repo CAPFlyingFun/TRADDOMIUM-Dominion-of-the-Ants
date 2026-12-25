@@ -106,8 +106,9 @@ describe('a hop', () => {
   it('off a sprint goes on costing what a sprint costs', () => {
     const still = hopOnce('worker', DEFAULT_SETTINGS, 1 / 60).used, sprinting = hopOnce('worker', DEFAULT_SETTINGS, 1 / 60, 1).used;
     expect(still).toBeCloseTo(0.05, 2);
-    expect(sprinting).toBeGreaterThan(0.085);
-    expect(sprinting).toBeLessThan(0.11);
+    // So long as she was in the air, at what a rush takes from her bar.
+    expect(sprinting - still).toBeGreaterThan(0.4 * 0.0065);
+    expect(sprinting - still).toBeLessThan(0.7 * 0.0065);
   });
 
   it('lands her still running', () => {
@@ -244,14 +245,14 @@ describe('the five paces', () => {
 
   it('cost nothing up to March, and beyond it by how much faster she goes', () => {
     for (let pace = 1; pace <= MARCH; pace++) expect(run('worker', pace, 4).used).toBeLessThanOrEqual(0);
-    // A full bar of Rush is twelve seconds, and she goes 6 cm/s faster than March on it.
-    expect(run('worker', RUSH, 6).used).toBeCloseTo(0.5, 2);
-    expect(run('worker', 4.5, 6).used).toBeCloseTo(0.25, 2);
+    // Rush takes 0.65 of her 100 points a second, and she goes 6 cm/s faster than March on it.
+    expect(run('worker', RUSH, 6).used).toBeCloseTo(0.039, 4);
+    expect(run('worker', 4.5, 6).used).toBeCloseTo(0.0195, 4);
     // Tired, and getting it back at March.
     const body = newBody('worker', world(OX, OZ), 0), { surface } = place([]);
     body.stamina = 0.5;
     for (let i = 0; i < 9 * 60; i++) stepAnt(body, push(0, 1, { pace: MARCH }), surface, DEFAULT_SETTINGS, 1 / 60);
-    expect(body.stamina).toBeCloseTo(0.7, 2);
+    expect(body.stamina).toBeCloseTo(0.5 + 9 * 0.007, 3);
   });
 
   it('can’t be had without the breath for them, whatever asks', () => {

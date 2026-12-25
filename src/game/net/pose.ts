@@ -5,7 +5,8 @@
  *   x, z, height   whole steps of 1/512 cm (a fiftieth of a millimetre)
  *   turn           up and forward together as one rotation in 32 bits
  *   speed          whole steps of 1/64 cm/s
- *   mode, growth   a byte each
+ *   mode           a byte: the mode, and above it whether she lies down or sleeps
+ *   growth         a byte
  *
  * Packing the directions as a rotation means they can't arrive bent: whatever
  * the 32 bits say, they unpack to two unit vectors at right angles.
@@ -14,6 +15,7 @@
  */
 import { world } from '../../engine/world/coords';
 import type { AntPose, MoveMode } from '../ants/body';
+import { REPOSES } from '../ants/repose';
 import { cross, normalize, set, tangent, v3, type Vec3 } from '../vec';
 
 /** Steps in a centimetre. The whole island still fits in 32 bits. */
@@ -22,12 +24,13 @@ export const SPEED_STEPS = 64;
 export const POSE_BYTES = 20;
 
 export const MODES: readonly MoveMode[] = Object.freeze(['surface', 'air', 'water']);
+export const SURFACE = 0;
 export const AIR = 1;
 export const WATER = 2;
 /** In a view only: she has gone too far away to be shown. */
 export const OUT_OF_SIGHT = 3;
 
-/** A pose in wire steps. `mode` is an index into `MODES`. */
+/** A pose in wire steps. `mode` is an index into `MODES`, and `repose` into `REPOSES`. */
 export interface WirePose {
   x: number;
   z: number;
@@ -35,10 +38,11 @@ export interface WirePose {
   turn: number;
   speed: number;
   mode: number;
+  repose: number;
   growth: number;
 }
 
-export const newWirePose = (): WirePose => ({ x: 0, z: 0, height: 0, turn: packTurn(UP, AHEAD), speed: 0, mode: 0, growth: 255 });
+export const newWirePose = (): WirePose => ({ x: 0, z: 0, height: 0, turn: packTurn(UP, AHEAD), speed: 0, mode: 0, repose: 0, growth: 255 });
 
 export function copyWirePose(out: WirePose, a: WirePose): WirePose {
   out.x = a.x;
@@ -47,12 +51,13 @@ export function copyWirePose(out: WirePose, a: WirePose): WirePose {
   out.turn = a.turn;
   out.speed = a.speed;
   out.mode = a.mode;
+  out.repose = a.repose;
   out.growth = a.growth;
   return out;
 }
 
 export const sameWirePose = (a: WirePose, b: WirePose): boolean =>
-  a.x === b.x && a.z === b.z && a.height === b.height && a.turn === b.turn && a.speed === b.speed && a.mode === b.mode && a.growth === b.growth;
+  a.x === b.x && a.z === b.z && a.height === b.height && a.turn === b.turn && a.speed === b.speed && a.mode === b.mode && a.repose === b.repose && a.growth === b.growth;
 
 export interface Quat {
   x: number;
@@ -152,6 +157,7 @@ export function toWire(pose: AntPose, growth: number, out: WirePose): boolean {
   out.turn = packTurn(up, forward);
   out.speed = Math.min(65535, Math.max(0, Math.round(pose.speed * SPEED_STEPS)));
   out.mode = Math.max(0, MODES.indexOf(pose.mode));
+  out.repose = Math.max(0, REPOSES.indexOf(pose.repose ?? 'up'));
   out.growth = byte(growth * 255);
   return true;
 }
@@ -165,6 +171,7 @@ export function fromWire(p: WirePose): AntPose {
   return {
     at: world(p.x / STEPS_PER_CM, p.z / STEPS_PER_CM), height: p.height / STEPS_PER_CM, up, forward,
     mode: MODES[p.mode] ?? 'surface', speed: p.speed / SPEED_STEPS,
+    ...(p.repose === 0 ? {} : { repose: REPOSES[p.repose] ?? 'up' }),
   };
 }
 
@@ -174,7 +181,7 @@ export function writePose(view: DataView, at: number, p: WirePose): void {
   view.setInt32(at + 8, p.height, true);
   view.setUint32(at + 12, p.turn, true);
   view.setUint16(at + 16, p.speed, true);
-  view.setUint8(at + 18, p.mode);
+  view.setUint8(at + 18, p.mode | (p.repose << 4));
   view.setUint8(at + 19, p.growth);
 }
 
@@ -184,7 +191,9 @@ export function readPose(view: DataView, at: number, out: WirePose): WirePose {
   out.height = view.getInt32(at + 8, true);
   out.turn = view.getUint32(at + 12, true);
   out.speed = view.getUint16(at + 16, true);
-  out.mode = view.getUint8(at + 18);
+  const mode = view.getUint8(at + 18);
+  out.mode = mode & 15;
+  out.repose = mode >> 4;
   out.growth = view.getUint8(at + 19);
   return out;
 }

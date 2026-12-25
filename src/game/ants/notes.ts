@@ -48,6 +48,8 @@ export interface Notes {
   /** A fall in progress: seconds so far, the velocity at the last step of the sum and at the next, m/s, and how far between the two she is, s. */
   readonly fall: { on: boolean; t: number; readonly from: Vec3; readonly to: Vec3; into: number };
   hopRest: number;
+  /** Seconds until she is on her feet, having slept. */
+  rising: number;
   /** Eased lean into a turn in the air, rad. */
   bank: number;
   wx: number;
@@ -72,6 +74,7 @@ function begin(body: AntBody, n: Notes): Notes {
   n.leaving = 0;
   n.hop.on = n.fall.on = false;
   n.hopRest = 0;
+  n.rising = 0;
   n.bank = 0;
   return n;
 }
@@ -81,7 +84,7 @@ export function notesOf(body: AntBody): Notes {
   if (n === undefined) {
     n = begin(body, {
       normal: v3(), heading: v3(), steering: newSteering(), pace: 0, owed: 0, bend: v3(), bendRate: 0, wound: 0, bendHeld: false, rough: 0, slim: 1,
-      flying: false, leaving: 0, hop: newHop(), fall: { on: false, t: 0, from: v3(), to: v3(), into: 0 }, hopRest: 0, leftFrom: v3(0, 1, 0), bank: 0, wx: 0, wz: 0, height: 0, mode: body.mode,
+      flying: false, leaving: 0, hop: newHop(), fall: { on: false, t: 0, from: v3(), to: v3(), into: 0 }, hopRest: 0, rising: 0, leftFrom: v3(0, 1, 0), bank: 0, wx: 0, wz: 0, height: 0, mode: body.mode,
     });
     kept.set(body, n);
   } else if (n.wx !== body.at.wx || n.wz !== body.at.wz || n.height !== body.height || n.mode !== body.mode) begin(body, n);

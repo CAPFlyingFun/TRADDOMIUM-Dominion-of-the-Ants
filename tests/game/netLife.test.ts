@@ -15,6 +15,7 @@ import { SLEEP_SECONDS } from '../../src/game/life/needs';
 import { birthSpot, HOME, wakeSpot } from '../../src/game/nest/site';
 import { Host, type RoomSave } from '../../src/game/net/Host';
 import { openLocalWorld, type Identity, type WorldLink } from '../../src/game/net/link';
+import { PROTOCOL } from '../../src/game/net/protocol';
 import { readSpotOut } from '../../src/game/net/things';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
@@ -31,6 +32,9 @@ for (let gx = Math.floor((HOME.wx - 80) / DEW_APART); gx <= (HOME.wx + 80) / DEW
   }
 }
 const [DEW] = drops;
+
+/** What a grown Worker's stomach holds, and how much of it is one mouthful. */
+const GROWN = 500, MOUTHFUL = BITE * GROWN;
 
 /** The host's own record of a player. */
 const lifeOf = (room: Room, player: string): Life => (room.host as unknown as { members: Map<string, { life: Life }> }).members.get(player)!.life;
@@ -69,7 +73,7 @@ describe('coming into the world', () => {
       for (const p of saved.people) delete (p as { life?: unknown }).life;
       const host = new Host(room.t + 1000, { alone, saved });
       const heard: unknown[] = [], link = host.connect({ send: (m) => heard.push(m), close: () => {} }, room.t + 1000);
-      host.receive(link, { kind: 'hello', protocol: 4, player: 'p-anna', name: 'Anna', ant: 'flyer', settings: {}, again: false }, room.t + 1000);
+      host.receive(link, { kind: 'hello', protocol: PROTOCOL, player: 'p-anna', name: 'Anna', ant: 'flyer', settings: {}, again: false }, room.t + 1000);
       expect((heard[0] as { life: Life }).life).toMatchObject({ species: 'flyer', growth: 1, level: 1, xp: 0, health: 1, food: 1, water: 1, crop: [] });
     }
   });
@@ -94,8 +98,8 @@ describe('time goes by for her', () => {
     const [room, a] = await two();
     await room.run(60_000);
     const { food, water, growth } = a.link.life;
-    expect(1 - food).toBeCloseTo(1 / 30, 2);
-    expect(1 - water).toBeCloseTo(1 / 20, 2);
+    expect(1 - food).toBeCloseTo(1 / 25, 2);
+    expect(1 - water).toBeCloseTo(1 / 25, 2);
     expect(growth).toBeCloseTo(1 / 75, 3);
   });
 
@@ -173,14 +177,14 @@ describe('eating and drinking', () => {
       await room.run(700);
     }
     // There was that much in it and no more, but for what has come back since.
-    const { holds } = FOODS.dew, got = a.link.life.water - 0.1 + inCrop(a.link.life, 'water');
+    const { holds } = FOODS.dew, got = (a.link.life.water - 0.1) * GROWN + inCrop(a.link.life, 'water');
     expect(a.link.life.water).toBeGreaterThan(0.95);
-    expect(got).toBeGreaterThan(holds - 0.12);
-    expect(got).toBeLessThan(holds + 0.05);
+    expect(got).toBeGreaterThan(holds - 20);
+    expect(got).toBeLessThan(holds + 25);
     const drank = heard.filter((h) => h.what === 'drank');
-    expect(drank[0]).toEqual({ what: 'drank', who: a.link.me, from: DEW, amount: expect.closeTo(BITE) });
+    expect(drank[0]).toEqual({ what: 'drank', who: a.link.me, from: DEW, amount: expect.closeTo(MOUTHFUL) });
     expect(drank.reduce((sum, h) => sum + (h as { amount: number }).amount, 0)).toBeLessThan(holds * 1.05);
-    expect(b.link.stock.left(DEW, b.link.worldMs())).toBeCloseTo(a.link.stock.left(DEW, a.link.worldMs()), 2);
+    expect(b.link.stock.left(DEW, b.link.worldMs())).toBeCloseTo(a.link.stock.left(DEW, a.link.worldMs()), 0);
     expect(a.link.life.food).toBeLessThan(0.11);
   });
 
@@ -188,7 +192,7 @@ describe('eating and drinking', () => {
     const [room, a, b] = await thirsty();
     // One mouthful and a half is left.
     const { stock } = (room.host as unknown as { keeper: { stock: { put: (s: unknown) => void } } }).keeper;
-    stock.put({ name: DEW, left: BITE * 1.5, at: room.host.worldMs(room.t) });
+    stock.put({ name: DEW, left: MOUTHFUL * 1.5, at: room.host.worldMs(room.t) });
     const before = lifeOf(room, 'p-anna').water + lifeOf(room, 'p-ben').water;
     for (let i = 0; i < 3; i += 1) {
       a.link.ask({ ask: 'drink', from: DEW });
@@ -196,8 +200,8 @@ describe('eating and drinking', () => {
       await room.run(700);
     }
     const got = lifeOf(room, 'p-anna').water + lifeOf(room, 'p-ben').water - before;
-    expect(got).toBeLessThan(BITE * 1.5 + 0.02);
-    expect(got).toBeGreaterThan(BITE * 1.4);
+    expect(got * GROWN).toBeLessThan(MOUTHFUL * 1.5 + 10);
+    expect(got * GROWN).toBeGreaterThan(MOUTHFUL * 1.4);
     for (const p of [a, b]) expect(p.link.stock.has(DEW, p.link.worldMs())).toBe(false);
   });
 
@@ -208,7 +212,7 @@ describe('eating and drinking', () => {
     await room.run(500);
     expect(c.link.stock.has(DEW, c.link.worldMs())).toBe(false);
     const { holds, refillMinutes } = FOODS.dew, later = room.host.worldMs(room.t) + (refillMinutes * 60_000) / 2;
-    expect(stock.left(DEW, later)).toBeCloseTo(holds / 2, 1);
+    expect(stock.left(DEW, later) / holds).toBeCloseTo(0.5, 2);
     expect(stock.left(DEW, later * 9)).toBe(holds);
     expect(a.link.stock.left(DEW, 1e12)).toBe(holds);
   });
@@ -234,11 +238,11 @@ describe('eating and drinking', () => {
   it('works out of her own crop anywhere, but out of nobody else’s, and never for more than is in it', async () => {
     const [room, a, b] = await thirsty();
     const hers = lifeOf(room, 'p-anna');
-    hers.crop.push({ kind: 'honeydew', amount: 0.3 });
+    hers.crop.push({ kind: 'honeydew', amount: 150 });
     b.link.ask({ ask: 'eat', from: a.link.me });
     a.link.ask({ ask: 'drink', from: a.link.me });
     await room.run(700);
-    expect([inCrop(hers), lifeOf(room, 'p-ben').food]).toEqual([0.3, expect.closeTo(0.1, 1)]);
+    expect([inCrop(hers), lifeOf(room, 'p-ben').food]).toEqual([150, expect.closeTo(0.1, 1)]);
     for (let i = 0; i < 4; i += 1) {
       a.link.ask({ ask: 'eat', from: a.link.me });
       await room.run(700);
@@ -268,9 +272,9 @@ describe('eating and drinking', () => {
     a.link.ask({ ask: 'drink', from: DEW });
     await room.run(300);
     const saved = JSON.parse(JSON.stringify(room.host.save(room.t))) as RoomSave;
-    expect(saved.sources).toEqual([{ name: DEW, left: expect.closeTo(FOODS.dew.holds - BITE), at: expect.any(Number) }]);
+    expect(saved.sources).toEqual([{ name: DEW, left: expect.closeTo(FOODS.dew.holds - MOUTHFUL), at: expect.any(Number) }]);
     const host = new Host(room.t, { saved }), { stock } = (host as unknown as { keeper: { stock: { left: (n: string, t: number) => number; take: (n: string, a: number, t: number) => unknown; list: (t: number) => unknown[] } } }).keeper;
-    expect(stock.left(DEW, host.worldMs(room.t))).toBeCloseTo(FOODS.dew.holds - BITE, 2);
+    expect(stock.left(DEW, host.worldMs(room.t))).toBeCloseTo(FOODS.dew.holds - MOUTHFUL, 0);
     for (let i = 0; i < MOST_SOURCES + 50; i += 1) stock.take(sourceName('flower', i, 0), 0.1, 0);
     expect(stock.list(0).length).toBeLessThanOrEqual(MOST_SOURCES);
   });
@@ -394,7 +398,7 @@ describe('a world of her own', () => {
     // Fifty hours on, and she is no hungrier.
     expect(again.life.food).toBeCloseTo(was.food, 2);
     expect(again.life).toMatchObject({ growth: expect.closeTo(was.growth, 3), xp: 35, firsts: ['drink:dew'] });
-    expect(again.stock.left(DEW, again.worldMs())).toBeCloseTo(FOODS.dew.holds - BITE, 1);
+    expect(again.stock.left(DEW, again.worldMs()) / (FOODS.dew.holds - BITE * 50)).toBeCloseTo(1, 1);
     again.close();
   });
 

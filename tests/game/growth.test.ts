@@ -11,11 +11,10 @@ import { AntView } from '../../src/game/ants/AntView';
 import { antModel } from '../../src/game/ants/antModel';
 import { newBody, STILL } from '../../src/game/ants/body';
 import { fadeReach } from '../../src/game/ants/crowd';
-import { SPRINT_SECONDS } from '../../src/game/ants/feel';
 import { ANT_KIND_IDS, bodyLength, canFly, flightSpeedOf, hopHeightOf, sprintSpeedOf, topSpeedOf } from '../../src/game/ants/kinds';
 import { isFlying, stepAnt } from '../../src/game/ants/motion';
 import { MARCH, PACES, RUSH, speedAt, strainOf } from '../../src/game/ants/paces';
-import { tire } from '../../src/game/ants/stamina';
+import { rateOf } from '../../src/game/ants/stamina';
 import { mostFor } from '../../src/game/carry/weight';
 import { AntCamera, NEAREST_DISTANCE, START_DISTANCE } from '../../src/game/controls/AntCamera';
 import type { ControlFrame } from '../../src/game/controls/Controls';
@@ -53,7 +52,7 @@ describe('growing up', () => {
   it('never makes her shorter, slower or weaker, and never by a jump', () => {
     const step = 1 / 4000;
     for (const kind of ANT_KIND_IDS) {
-      for (const of of ['size', 'speed', 'stamina', 'health', 'strength'] as const) {
+      for (const of of ['size', 'speed', 'strength'] as const) {
         for (let g = step; g <= 1 + 1e-9; g += step) {
           const more = shareAt(Math.min(1, g), of) - shareAt(g - step, of);
           expect(more).toBeGreaterThan(0);
@@ -80,17 +79,17 @@ describe('growing up', () => {
     expect(topSpeedOf('flyer', S)).toBeCloseTo(94.5, 9);
   });
 
-  it('makes a small one slower at every pace, lighter, and sooner out of breath', () => {
+  it('makes a small one slower at every pace, lighter, and sooner fresh again', () => {
     const young = { kind: 'worker', growth: 0 } as const;
     PACES.forEach((_, i) => expect(speedAt(young, i + 1, S)).toBeCloseTo(0.72 * speedAt('worker', i + 1, S), 9));
     expect(strainOf(young, speedAt(young, MARCH, S), S)).toBe(0);
     expect(strainOf(young, speedAt(young, RUSH, S), S)).toBe(1);
     expect(fallingOf(young, S, 0).mass / fallingOf('worker', S, 0).mass).toBeCloseTo(0.55 ** 3, 9);
-    const body = newBody('worker', world(0, 0), 0);
-    body.growth = 0;
-    let t = 0;
-    for (; !body.spent; t += 1 / 60) tire(body, 'sprint', 1 / 60);
-    expect(t).toBeCloseTo(SPRINT_SECONDS * 0.58, 1);
+    for (const kind of ANT_KIND_IDS) {
+      const grown = newBody(kind, world(0, 0), 0), small = { ...grown, growth: 0 };
+      expect(rateOf(small, 'ease') / rateOf(grown, 'ease')).toBeGreaterThan(1.7);
+      expect(rateOf(small, 'sprint')).toBeGreaterThan(rateOf(grown, 'sprint'));
+    }
   });
 
   it('walks and hops by her own size and speed', () => {
@@ -159,7 +158,7 @@ describe('all of her', () => {
   }, 60_000);
 
   it('is followed by a camera that comes nearer, in her own lengths', () => {
-    const look: ControlFrame = { moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, switchView: false, locked: false, lockX: 0, lockY: 1, steer: 0 };
+    const look: ControlFrame = { moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, rest: false, switchView: false, locked: false, lockX: 0, lockY: 1, steer: 0 };
     const far = (growth: number, zoom: number): number => {
       const lens = new THREE.PerspectiveCamera(), camera = new AntCamera(lens), body = newBody('flyer', world(OX, OZ), 0), { surface } = place([]);
       body.growth = growth;

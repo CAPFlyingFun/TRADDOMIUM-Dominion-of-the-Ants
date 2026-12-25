@@ -223,6 +223,7 @@ export class Hud {
     cockpit.tooYoung = cockpit.flies && !canFly(body);
     cockpit.flying = isFlying(body);
     cockpit.spent = body.spent;
+    cockpit.repose = body.repose;
     const soon = this.frames % SOON === 0;
     this.frames++;
 

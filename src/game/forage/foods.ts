@@ -4,7 +4,7 @@
  * A grown ant lives on sweet liquid (Joshua's biology reference, 17 to 19): nectar, sap, the honeydew of aphids, and what
  * nestmates bring home of it, which is what the nest's store holds. Solid prey is for the larvae, so there is none here:
  * `kind` is there for the day protein comes. Which plant offers what is the engine's to say (`world/ecology`), and the
- * numbers are in `data/foods.json`. Amounts are in full bars. GAME TUNING, all of them.
+ * numbers are in `data/foods.json`. Amounts are points, as in her own stomach (`life/stats.ts`). GAME TUNING, all of them.
  *
  * EVERY SOURCE HAS A NAME that is the same on every phone:
  *
@@ -49,10 +49,10 @@ export interface Food {
 export const FOODS = foods.foods as Readonly<Record<FoodId, Food>>;
 export const FOOD_IDS = Object.keys(FOODS) as readonly FoodId[];
 
-/** The most she takes at once, and seconds from one mouthful to the next. */
+/** The most she takes at once, as a share of what her stomach holds, and seconds from one mouthful to the next. */
 export const BITE = foods.bite, BITE_SECONDS = foods.biteSeconds;
-/** With less than this left there is nothing to be had until some has come back. */
-export const DREGS = 0.02;
+/** With less than this left, points, there is nothing to be had until some has come back. */
+export const DREGS = 5;
 
 /** What a plant of this family offers, or null. */
 export const foodOfPlant = (family: string): FoodId | null => FOOD_IDS.find((id) => FOODS[id].plants.includes(family)) ?? null;

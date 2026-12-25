@@ -266,7 +266,7 @@ export class Forage {
     if (life.health <= 0) return null;
     const own: Chance | null = kind === null ? null : { verb: kind === 'water' ? 'drink' : 'eat', from: link.me, but: '' };
     if (near === null) return own;
-    const food = FOODS[near.food], verb = food.fills === 'water' ? 'drink' : 'eat', room = life[food.fills] < 0.995 || (food.keeps !== null && cropRoom(life) > 0.005);
+    const food = FOODS[near.food], verb = food.fills === 'water' ? 'drink' : 'eat', room = life[food.fills] < 0.995 || (food.keeps !== null && cropRoom(life) > 0.5);
     if (room && link.stock.has(near.name, link.worldMs())) return { verb, from: near.name, but: '' };
     return own ?? { verb, from: near.name, but: room ? 'Nothing left here. It comes back in a while' : food.keeps === null ? 'You’re full' : 'You’re full, and so is what you carry' };
   }

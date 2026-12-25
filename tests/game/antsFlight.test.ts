@@ -184,7 +184,12 @@ describe('what flying costs', () => {
     // Too tired to take off again.
     w.step(push(0, 0, { fly: true }), 1 / 60);
     expect(w.body.mode).toBe('surface');
-    w.run(push(0, 0), 16, 1 / 60);
+    // Standing about she has her second wind in half a minute, lying down in ten seconds.
+    w.step(push(0, 0, { rest: true }), 1 / 60);
+    w.run(push(0, 0), 5, 1 / 60);
+    expect(w.body).toMatchObject({ repose: 'rest', spent: true });
+    w.run(push(0, 0), 5, 1 / 60);
+    expect(w.body.spent).toBe(false);
     w.step(push(0, 0, { fly: true }), 1 / 60);
     expect(w.body.mode).toBe('air');
   });

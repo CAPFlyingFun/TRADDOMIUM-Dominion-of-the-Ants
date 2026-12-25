@@ -127,19 +127,21 @@ describe('a locked ant', () => {
 
   it('runs on when she is out of breath, gets it back, and sprints again', () => {
     const run = locked(place([]));
+    // Nearly out of it to begin with.
+    run.body.stamina = 0.05;
     const seen: { spent: boolean; speed: number }[] = [];
-    run.go(80, 0, () => seen.push({ spent: run.body.spent, speed: run.body.speed }));
+    run.go(90, 0, () => seen.push({ spent: run.body.spent, speed: run.body.speed }));
     const top = sprintSpeedOf('worker', DEFAULT_SETTINGS), march = speedAt('worker', MARCH, DEFAULT_SETTINGS);
     const settled = seen.slice(180);
     expect(Math.min(...settled.map((s) => s.speed))).toBeGreaterThan(march * 0.98);
     expect(Math.max(...settled.map((s) => s.speed))).toBeLessThan(top * 1.001);
     // Without breath the lock gets her no faster than a march.
     settled.forEach((s, i) => { if (s.spent && settled[i - 15]?.spent) expect(s.speed).toBeLessThan(march * 1.01); });
-    // Rush, breath, rush: three changes in 80 seconds, not a flicker.
+    // Rush, breath, rush: three changes in 90 seconds, not a flicker.
     let changes = 0;
     for (let i = 1; i < seen.length; i++) if (seen[i].spent !== seen[i - 1].spent) changes += 1;
     expect(changes).toBe(3);
-    expect(Math.max(...seen.slice(60 * 65).map((s) => s.speed))).toBeCloseTo(top, 1);
+    expect(Math.max(...seen.slice(60 * 50).map((s) => s.speed))).toBeCloseTo(top, 1);
   });
 
   it('keeps to the pace that was chosen, for as long as she is locked', () => {

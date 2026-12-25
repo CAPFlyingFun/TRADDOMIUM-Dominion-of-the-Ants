@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { STAGES } from '../../src/game/life/growth';
 import { grownLife, HIGHEST_LEVEL, learn, newLife, xpFor, type Life } from '../../src/game/life/life';
 import { die, ENOUGH, firstTime, isDead, isWellFed, live, wake, xpOfStage } from '../../src/game/life/needs';
+import { mostOf, numberOf, quicker } from '../../src/game/life/stats';
 
 const STEP = 0.05;
 /** Minutes until something is so, in steps as the host takes them. */
@@ -16,29 +17,39 @@ function minutesUntil(life: Life, so: () => boolean, each: () => void = () => {}
 }
 
 describe('hunger and thirst', () => {
-  it('a full stomach lasts half an hour, water twenty minutes, whatever her size', () => {
-    for (const her of [newLife('a1', 'worker'), grownLife('a1', 'flyer')]) {
-      expect(minutesUntil(her, () => her.water === 0)).toBeCloseTo(20, 1);
-      const other = { ...her, food: 1, water: 1, health: 1, crop: [] };
-      expect(minutesUntil(other, () => other.food === 0, () => { other.water = 1; })).toBeCloseTo(30, 1);
+  it('a full stomach lasts a grown worker an hour, a soldier and a flyer forty minutes, and longer once she has put points in it', () => {
+    for (const [kind, lasts] of [['worker', 60], ['soldier', 40], ['flyer', 40]] as const) {
+      for (const bar of ['food', 'water'] as const) {
+        const her = grownLife('a1', kind);
+        expect(minutesUntil(her, () => her[bar] === 0)).toBeCloseTo(lasts, 1);
+      }
     }
+    const trained = Object.assign(grownLife('a1', 'worker'), { level: 50, points: { food: 40 } });
+    expect(minutesUntil(trained, () => trained.food === 0, () => { trained.water = 1; })).toBeCloseTo((60 * mostOf(trained, 'food')) / 500, 1);
   });
 
-  it('with either one empty full health lasts five minutes, and with both no less', () => {
+  it('a hatchling is hungry again sooner', () => {
+    const her = newLife('a1', 'worker'), lasts = minutesUntil(her, () => her.food === 0, () => { her.growth = 0; });
+    expect(lasts).toBeCloseTo(25, 1);
+  });
+
+  it('with either one empty full health lasts eight minutes, and with both no less', () => {
     for (const empty of [{ food: 0 }, { water: 0 }, { food: 0, water: 0 }]) {
       const her = Object.assign(grownLife('a1', 'worker'), empty);
-      expect(minutesUntil(her, () => isDead(her))).toBeCloseTo(5, 1);
+      expect(minutesUntil(her, () => isDead(her))).toBeCloseTo(500 / 60, 1);
     }
   });
 
-  it('she mends slowly, and only with more than a third of both', () => {
+  it('she mends slowly, a little quicker lying down and asleep, and only with more than a third of both', () => {
     const her = Object.assign(grownLife('a1', 'worker'), { health: 0.1 });
-    const mends = (food: number, water: number): number => {
+    const mends = (food: number, water: number, repose: 'up' | 'rest' | 'sleep' = 'up'): number => {
       const was = Object.assign(her, { food, water }).health;
-      live(her, 1);
+      live(her, 1, 1, repose);
       return her.health - was;
     };
-    expect(mends(1, 1)).toBeCloseTo(1 / 600, 6);
+    expect(mends(1, 1) * 550).toBeCloseTo(1.55, 6);
+    expect(mends(1, 1, 'rest') * 550).toBeCloseTo(1.55 * 1.15, 6);
+    expect(mends(1, 1, 'sleep') * 550).toBeCloseTo(1.55 * 1.5, 6);
     expect([mends(ENOUGH - 0.01, 1), mends(1, ENOUGH - 0.01)]).toEqual([0, 0]);
     expect(isWellFed({ food: 0.34, water: 0.34 })).toBe(true);
   });
@@ -49,6 +60,29 @@ describe('hunger and thirst', () => {
     expect(her).toEqual(newLife('a1', 'worker'));
     live(her, 1e9);
     expect([her.food, her.water, her.health, her.growth]).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe('her numbers', () => {
+  it('are those of the animal in Path of Titans that lives as she does, at the beginning of every stage', () => {
+    const at = (kind: 'worker' | 'soldier' | 'flyer', bar: 'health' | 'food' | 'water'): number[] => STAGES.map((s) => mostOf({ species: kind, growth: s.from, points: {} }, bar));
+    expect(at('worker', 'health')).toEqual([150, 230, 290, 375, 550]);
+    expect(at('soldier', 'health')).toEqual([150, 290, 450, 650, 725]);
+    expect(at('flyer', 'health')).toEqual([100, 200, 300, 400, 500]);
+    expect([at('worker', 'food'), at('soldier', 'water'), at('flyer', 'food')]).toEqual([[50, 200, 300, 400, 500], [50, 200, 300, 400, 600], [50, 100, 150, 200, 250]]);
+    expect((['up', 'rest', 'sleep'] as const).map((r) => quicker(r, 'recovers'))).toEqual([1, 3, 5]);
+  });
+
+  it('go up with her without a jump, and what she has goes with them', () => {
+    const her = Object.assign(newLife('a1', 'worker'), { health: 0.5 });
+    for (let g = 0.001; g <= 1; g += 0.001) {
+      const was = mostOf(her, 'health');
+      her.growth = g;
+      expect(mostOf(her, 'health')).toBeGreaterThan(was);
+      expect(mostOf(her, 'health') - was).toBeLessThan(0.8);
+    }
+    expect(her.health).toBe(0.5);
+    expect(numberOf('worker', 'health', 0.125)).toBe(190);
   });
 });
 

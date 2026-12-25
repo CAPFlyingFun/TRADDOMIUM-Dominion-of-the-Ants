@@ -760,15 +760,15 @@ describe('the information', () => {
     h.update(hudFrame('worker', { body, life }));
     const plate = part('hud-needs'), row = (id: string): HTMLElement => plate.querySelector(`.vital-${id}`) as HTMLElement, says = (id: string): string | undefined => row(id).querySelector('.vital-words')?.textContent ?? undefined;
     expect([...plate.querySelectorAll('.vital')].map((r) => r.getAttribute('aria-label'))).toEqual(['Health', 'Food', 'Water', 'Carried inside you']);
-    expect(['health', 'food', 'water', 'crop'].map(says)).toEqual(['80%', '50%', '25%', '0%']);
+    expect(['health', 'food', 'water', 'crop'].map(says)).toEqual(['120', '25', '13', '0']);
     expect(['health', 'food', 'water'].map((id) => row(id).classList.contains('is-low'))).toEqual([false, false, true]);
     expect(part('vitals-stage').textContent).toBe('Juvenile · Level 3');
     // Half of all there is room for is honeydew, and a quarter water behind it.
-    putIn(life, 'honeydew', 0.15);
-    putIn(life, 'water', 0.075);
+    putIn(life, 'honeydew', 25);
+    putIn(life, 'water', 12.5);
     h.update(hudFrame('worker', { body, life: { ...life, water: 0, food: 0.001 } }));
     expect([...row('crop').querySelectorAll<HTMLElement>('.vital-bar')].map((b) => b.style.transform)).toEqual(['scaleX(0.500)', 'scaleX(0.750)']);
-    expect(['food', 'water', 'crop'].map(says)).toEqual(['1%', '0%', '75%']);
+    expect(['food', 'water', 'crop'].map(says)).toEqual(['1', '0', '38']);
     expect([row('water').className.includes('is-empty'), row('food').className.includes('is-empty')]).toEqual([true, false]);
   });
 
@@ -797,16 +797,16 @@ describe('the information', () => {
     expect(plate.textContent).toContain('Adult · Level 1');
     expect(plate.textContent).not.toMatch(/hunger|XP|points/i);
     const bar = part('vital-bar'), words = part('vital-words');
-    expect(words.textContent).toBe('100%');
+    expect(words.textContent).toBe('100');
     body.stamina = 0.4;
     h.update(hudFrame('soldier', { body }));
     expect(bar.style.transform).toBe('scaleX(0.400)');
-    expect(words.textContent).toBe('40%');
+    expect(words.textContent).toBe('40');
     expect(part('hud-tired').hidden).toBe(true);
     Object.assign(body, { stamina: 0, spent: true });
     h.update(hudFrame('soldier', { body }));
     expect(plate.className).toContain('is-spent');
-    expect(words.textContent).toBe('0%');
+    expect(words.textContent).toBe('0');
     expect(part('hud-tired').hidden).toBe(false);
   });
 
@@ -1332,8 +1332,8 @@ describe('Edit controls', () => {
 
   it('moves and resizes, keeps it for next time, and puts everything back at once', () => {
     const { c, layout } = start();
-    drag('hop', -200, -50);
-    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 239, y: expect.closeTo(83.83, 5), size: 1 });
+    drag('hop', -200, -70);
+    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 239, y: expect.closeTo(103.83, 5), size: 1 });
     slide(150);
     expect(button('jump').style.transform).toContain('scale(1.5)');
     const again = new LayoutBox();
@@ -1365,7 +1365,8 @@ describe('Edit controls', () => {
     c.read();
     const now = (): (string | undefined)[] => [button('jump').style.left, button('jump').style.top, button('jump').style.transform, button('jump').dataset.shape];
     const ground = now();
-    expect(ground[0]).toContain('- 239.00px');
+    // Out of the way of Rest, which stands there.
+    expect(ground[0]).toContain('- 245.93px');
     expect(ground[3]).toBe('hexagon-flat');
     const up = newBody('flyer', world(0, 0), 0);
     up.mode = 'air';
@@ -1391,7 +1392,7 @@ describe('Edit controls', () => {
     shape('hexagon-flat');
     expect(layout.spots('air').map((s) => s.shape)).toEqual(Array(5).fill('hexagon-flat'));
     // The other layout keeps its own.
-    expect(layout.spots('ground').map((s) => s.shape)).toEqual(Array(4).fill('circle'));
+    expect(layout.spots('ground').map((s) => s.shape)).toEqual(Array(5).fill('circle'));
     // Grab and Eat out of the way.
     drag('grab', -110, 10);
     drag('eat', -110, 0);
@@ -1577,7 +1578,7 @@ describe('Edit controls', () => {
       await later();
       expect(said()).toMatch(/^Copied/);
       const text = board;
-      expect(JSON.parse(text)).toMatchObject({ dominionHud: 1, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 239, y: 33.83, size: 1, shape: 'hexagon-flat' } } });
+      expect(JSON.parse(text)).toMatchObject({ dominionHud: 1, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 245.93, y: 33.75, size: 1, shape: 'hexagon-flat' } } });
       press('Load Honeycomb');
       shelf('clip').click();
       await later();

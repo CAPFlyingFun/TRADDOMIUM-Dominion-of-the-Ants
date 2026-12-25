@@ -16,6 +16,7 @@
  */
 import { world } from '../../engine/world/coords';
 import type { SurfaceWorld } from '../ground/surface';
+import { shareAt } from '../life/growth';
 import type { WorldSettings } from '../settings';
 import { copy, cross, dot, length as size, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import type { AntBody, AntIntent } from './body';
@@ -272,7 +273,7 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
   if (push > 0) {
     cross(side, notes.heading, level);
     off = Math.atan2(side.y, dot(notes.heading, level));
-    rotateAbout(notes.heading, Y, off * (1 - Math.exp(-AIR_TURN * dt)));
+    rotateAbout(notes.heading, Y, off * (1 - Math.exp(-AIR_TURN * shareAt(body.growth, 'turn') * dt)));
   }
   let tip = 0;
   if (notes.flying) {

@@ -6,6 +6,7 @@
  *   steer.ts    which way the thumb points
  *   paces.ts    how fast a push of the thumb is
  *   stamina.ts  what it costs her
+ *   repose.ts   lying down and sleeping
  *   feel.ts     every number
  *
  * Pure. The host and the tests run it too.
@@ -19,6 +20,7 @@ import { HOP_COST } from './feel';
 import { ANT_KINDS, canFly } from './kinds';
 import { notesOf, sign } from './notes';
 import { allowedSpeed, strainOf } from './paces';
+import { lies } from './repose';
 import { spend, tire } from './stamina';
 import { steer } from './steer';
 import { walk } from './walk';
@@ -28,11 +30,13 @@ export const isFlying = (body: AntBody): boolean => body.mode === 'air' && notes
 
 const along = v3();
 
-export function stepAnt(body: AntBody, intent: AntIntent, ground: SurfaceWorld, settings: WorldSettings, dt: number): void {
+export function stepAnt(body: AntBody, wish: AntIntent, ground: SurfaceWorld, settings: WorldSettings, dt: number): void {
   if (!(dt > 0)) return;
   const notes = notesOf(body);
-  const push = Math.min(1, Math.hypot(intent.moveX, intent.moveY));
-  const pushed = push > 0.02;
+  const asked = Math.min(1, Math.hypot(wish.moveX, wish.moveY));
+  // Down on the ground, or not quite up yet, nothing she is asked for comes of it.
+  const down = lies(body, notes, wish, asked > 0.02, dt), intent = down ? { ...wish, moveX: 0, moveY: 0, fly: false, jump: false } : wish;
+  const push = down ? 0 : asked, pushed = push > 0.02;
 
   if (intent.fly && canFly(body)) {
     if (body.mode === 'air' && notes.flying) drop(body, notes);
@@ -52,7 +56,7 @@ export function stepAnt(body: AntBody, intent: AntIntent, ground: SurfaceWorld, 
       spend(body, HOP_COST);
     } else if (walk(body, notes, intent, ground, settings, most, dt)) {
       if (strain > 0) tire(body, 'sprint', dt * strain);
-      else tire(body, pushed ? 'walk' : 'rest', dt);
+      else tire(body, 'ease', dt);
       sign(body, notes);
       return;
     } else drop(body, notes);

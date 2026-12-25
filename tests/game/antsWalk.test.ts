@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { levelAt, MARCH, RUSH } from '../../src/game/ants/paces';
 import { bodyLength, sprintSpeedOf, type AntKindId } from '../../src/game/ants/kinds';
-import { SPRINT_SECONDS } from '../../src/game/ants/feel';
 import { DEFAULT_SETTINGS, readSettings } from '../../src/game/settings';
 import type { Solid } from '../../src/game/ground/surface';
 import { camera, FRAMES, OX, OZ, pebble, place, push, rod, slab, Walker as AnyWalker, type Place } from './antsWorlds';
@@ -316,31 +315,28 @@ describe('stamina', () => {
   const secondsToEmpty = (kind: AntKindId): number => {
     const w = new Walker(flat, kind);
     let t = 0;
-    while (!w.body.spent && t < 60) {
+    while (!w.body.spent && t < 300) {
       w.step(push(0, 1, { pace: RUSH }), 1 / 60);
       t += 1 / 60;
     }
     return t;
   };
 
-  it('runs a worker dry in about 12 seconds of sprinting and a soldier sooner', () => {
-    expect(secondsToEmpty('worker')).toBeCloseTo(SPRINT_SECONDS, 0);
-    expect(secondsToEmpty('worker')).toBeCloseTo(12, 0);
-    expect(secondsToEmpty('soldier')).toBeCloseTo(8.4, 0);
+  it('is a hundred points, and a rush takes them as in Path of Titans: two and a half minutes for a worker, two for a soldier', () => {
+    expect(secondsToEmpty('worker')).toBeCloseTo(100 / 0.65, 0);
+    expect(secondsToEmpty('soldier')).toBeCloseTo(100 / 0.8, 0);
   });
 
-  it('only walks once spent, until the bar is full again, and fills faster standing', () => {
+  it('only walks once spent, until she has a quarter of it back', () => {
     const w = new Walker(flat);
     w.body.stamina = 0.001;
     w.run(push(0, 1, { pace: RUSH }), 0.5, 1 / 60);
     expect(w.body.spent).toBe(true);
-    w.run(push(0, 1, { pace: RUSH }), 3, 1 / 60);
-    expect(w.body.speed).toBeCloseTo(18 * 0.75, 1);
-    const walked = w.body.stamina;
-    w.run(push(0, 0), 3, 1 / 60);
-    expect(w.body.stamina - walked).toBeGreaterThan(walked * 2);
-    w.run(push(0, 0), 13, 1 / 60);
+    w.run(push(0, 1, { pace: RUSH }), 34, 1 / 60);
+    expect([w.body.spent, w.body.speed]).toEqual([true, expect.closeTo(18 * 0.75, 1)]);
+    w.run(push(0, 0), 2, 1 / 60);
     expect(w.body.spent).toBe(false);
+    expect(w.body.stamina).toBeCloseTo(0.25, 2);
     w.run(push(0, 1, { pace: RUSH }), 0.5, 1 / 60);
     expect(w.body.speed).toBeCloseTo(18, 1);
   });

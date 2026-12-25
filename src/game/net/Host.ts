@@ -39,6 +39,7 @@ import { playerId } from '../../engine/actor/PlayerId';
 import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
 import { terminalSpeed } from '../ants/aero';
 import { canFly, hopHeightOf, topSpeedOf, type AntKindId, type Living } from '../ants/kinds';
+import { REPOSES } from '../ants/repose';
 import { placeOf } from '../forage/foods';
 import { MOST_SOURCES, readSource, SOURCES_AT_ONCE, type SourceState } from '../forage/Stock';
 import { Keeper, type Kept } from '../life/Keeper';
@@ -52,7 +53,7 @@ import { Territories, type Visitor } from '../world/territories';
 import { addressOf, spanOf, squareMiddle } from '../ground/thingName';
 import { LAY } from '../ground/things';
 import { ClockLine } from './ClockLine';
-import { AIR, OUT_OF_SIGHT, SPEED_STEPS, STEPS_PER_CM, WATER, copyWirePose, newWirePose, readPose, sameWirePose, type WirePose } from './pose';
+import { AIR, OUT_OF_SIGHT, SPEED_STEPS, STEPS_PER_CM, SURFACE, WATER, copyWirePose, newWirePose, readPose, sameWirePose, type WirePose } from './pose';
 import {
   CLAIM, CLAIM_BYTES, CLAIM_MS, PING, PING_BYTES, PROTOCOL, ViewWriter, readPhoneMessage, viewOf, writeClock, writeCorrection,
   type Hello, type HostMessage, type Person, type RoomState, type SorryReason,
@@ -473,7 +474,10 @@ export class Host {
     member.clock.reset();
     member.airMs = null;
     // A game that starts afresh puts her on the ground, whatever she was doing before.
-    if (!hello.again) member.freeHeight = true;
+    if (!hello.again) {
+      member.freeHeight = true;
+      member.pose.repose = member.footing.repose = 0;
+    }
     member.link = link;
     member.seenAt = nowMs;
     link.member = member;
@@ -734,7 +738,7 @@ export class Host {
         continue;
       }
       if (!m.placed || m.resting) continue;
-      this.keeper.pass(m, seconds);
+      this.keeper.pass(m, seconds, REPOSES[m.pose.repose]);
       if (isDead(m.life)) this.lieDown(m, nowMs);
       const grown = Math.round(m.life.growth * 255);
       if (grown === m.pose.growth) continue;
@@ -751,7 +755,7 @@ export class Host {
     this.letGo(m, [pose.x, pose.height, pose.z, pose.turn]);
     die(m.life);
     m.wakeAt = nowMs + SLEEP_SECONDS * 1000;
-    pose.speed = 0;
+    pose.speed = pose.repose = 0;
     m.airMs = null;
     this.toAll({ kind: 'happened', happened: { what: 'died', who: m.id, at: territoryName(territoryAt(world(pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM))) } });
     this.tellLife(m);
@@ -818,6 +822,8 @@ export class Host {
     m.corrected = false;
     const next = readPose(view, 6, this.claim);
     next.growth = Math.round(m.life.growth * 255);
+    // Nobody sleeps on the way somewhere, in the air or in the water.
+    if (next.mode !== SURFACE || next.speed > 0 || next.repose >= REPOSES.length) next.repose = 0;
 
     const passed = Math.max(0, nowMs - m.budgetAt);
     m.budgetAt = nowMs;
@@ -1015,6 +1021,8 @@ export class Host {
       if (p.pose !== null) {
         copyWirePose(member.pose, p.pose);
         copyWirePose(member.footing, p.pose);
+        // She got up when she left. In a world from before v3.0.40 nobody ever lay down.
+        member.pose.repose = member.footing.repose = 0;
         member.hasPlace = true;
         member.placed = true;
         member.freeHeight = false;

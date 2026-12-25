@@ -1,8 +1,4 @@
 {
-  "foodMinutes": 30,
-  "waterMinutes": 20,
-  "starveMinutes": 5,
-  "healMinutes": 10,
   "enough": 0.3333,
   "growMinutes": 75,
   "crop": { "holds": 1 },

@@ -45,7 +45,7 @@ describe('levels', () => {
     const life = newLife('a1', 'soldier');
     life.growth = 1;
     life.level = 150;
-    expect(statsOf(life, ANT_KINDS.soldier)).toMatchObject({ health: 2, bite: 1.6, carry: 1.5, food: 1 });
+    expect(statsOf(life, ANT_KINDS.soldier)).toMatchObject({ health: 725, bite: 1.6, carry: 1.5, food: 600, water: 600, stamina: 100 });
     let last = statsOf(life, ANT_KINDS.soldier).health, step = Infinity;
     for (let n = 1; n < 150; n += 1) {
       life.points.health = n;
@@ -55,9 +55,9 @@ describe('levels', () => {
       step = now - last;
       last = now;
     }
-    expect(last).toBeLessThan(4);
+    expect(last).toBeLessThan(725 * 2);
     expect(pointsLeft(life)).toBe(0);
-    expect(statsOf(newLife('a2', 'worker'), ANT_KINDS.worker)).toMatchObject({ health: 0.25, stamina: 0.58, carry: 0.3, bite: 0.3, food: 1, water: 1 });
+    expect(statsOf(newLife('a2', 'worker'), ANT_KINDS.worker)).toMatchObject({ health: 150, stamina: 100, carry: 0.3, bite: 0.3, food: 50, water: 50 });
   });
 });
 

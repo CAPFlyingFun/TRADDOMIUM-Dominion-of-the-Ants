@@ -8,24 +8,19 @@
  * Pure.
  */
 
-// ── Stamina, in seconds. A kind's `stamina` multiplies the first two. ──────
+// ── Stamina. What a rush costs and how it comes back is in `data/stats.json`. ──
 
-/** Flat out (Rush) on a full bar. Between March and Rush it lasts as much longer as she goes less over March. */
-export const SPRINT_SECONDS = 12;
-/** Level flight on a full bar: at 70 cm/s that is about one territory across. */
+/** Level flight on a full bar, s: at 70 cm/s that is about one territory across. */
 export const FLY_SECONDS = 150;
 /** Climbing in the air costs this many times level flight. */
 export const CLIMB_COST = 2.5;
-/** Empty to full while walking or swimming, and while standing still. */
-export const WALK_REFILL_SECONDS = 45;
-export const REST_REFILL_SECONDS = 15;
 
 // ── On foot ────────────────────────────────────────────────────────────────
 
 /** Time constants, s: getting up to speed, and stopping. Three of them is "there". */
 export const START_EASE = 0.045;
 export const STOP_EASE = 0.035;
-/** How briskly she turns toward the stick, per second, and the least it ever turns, rad/s. */
+/** How briskly she turns toward the stick, per second, and the least it ever turns, rad/s. A young one is up to twice as nimble (`data/growth.json`), and so in the air. */
 export const TURN_EASE = 18;
 export const TURN_LEAST = 4;
 /** Swimming speed against walking. */

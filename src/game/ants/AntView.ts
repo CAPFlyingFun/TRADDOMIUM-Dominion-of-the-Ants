@@ -60,6 +60,18 @@ const SEEN_COMING = 0.14;
 const REACHES = 0.3;
 const TAKES_HOLD = 0.4;
 
+/**
+ * Lying down and asleep: how far she lets her body down, as a share of how high her hips are, how far her abdomen comes up
+ * from hanging to lie flat behind her, rad (or it would go into the ground), how far her head sinks, rad, and how fast the
+ * small movements of being alive go on. `ease`: how quickly she settles, s.
+ */
+const LIES = Object.freeze({
+  up: { low: 0, level: 0, nod: 0, stirs: 1 },
+  rest: { low: 0.52, level: 0.34, nod: 0.03, stirs: 0.6 },
+  sleep: { low: 0.76, level: 0.6, nod: 0.12, stirs: 0.22 },
+  ease: 0.22,
+});
+
 /** Her head reaching for something, or lifting it: how far it turns either way, up and down, rad (Thronemound's numbers), how far up it is held under a load, and how quickly, s. */
 const NECK = Object.freeze({ aside: 0.78, up: 0.5, down: 0.6, held: -0.12, ease: 0.05 });
 
@@ -153,6 +165,10 @@ export class AntView implements Living<AntLookId> {
   private holding = 1;
   /** 0 on something .. 1 in the air, by whatever means. */
   private aloft = 0;
+  /** How high her hips are, standing, and how far she has let herself down to lie, model units, and brought her abdomen up. */
+  private hips = 0;
+  private settled = 0;
+  private levelled = 0;
   /** The finest she may be drawn, however near: 0 the whole model, and each more a lighter shape (`graphics.ts`). */
   finest = 0;
   /** Set before `update`: how grown she is. All of her is that much smaller, legs, wings and jaws alike. */
@@ -175,6 +191,7 @@ export class AntView implements Living<AntLookId> {
     this.rig = copyAnt(model);
     this.rig.root.position.y = model.drop;
     this.grip = new Grip(this.rig.legs, model.drop, model.length);
+    this.hips = this.rig.legs.reduce((sum, leg) => sum + leg.plan.root.y + model.drop, 0) / Math.max(1, this.rig.legs.length);
     for (const mesh of this.rig.meshes) {
       castShade(mesh);
       mesh.onBeforeRender = this.notice;
@@ -266,7 +283,10 @@ export class AntView implements Living<AntLookId> {
     const speed = dt > 0 ? went / dt / length : 0;
     // Turning on the spot is stepping too: at arm's length, a radian is about 0.4 L of ground.
     const pace = Math.max(speed, Math.abs(this.turning) * 0.4);
-    m.alive += dt;
+    const lies = LIES[pose.repose ?? 'up'];
+    m.alive += dt * lies.stirs;
+    this.settled = ease(this.settled, lies.low * this.hips, LIES.ease, dt);
+    this.levelled = ease(this.levelled, lies.level, LIES.ease, dt);
     m.turnRate = this.turning;
     const up = pose.mode === 'air', winged = model.wings.length > 0;
     const falling = up && (pose.falling ?? !winged);
@@ -302,18 +322,19 @@ export class AntView implements Living<AntLookId> {
     s.moving = m.moving;
     s.air = this.aloft;
     const grip = ground === null ? null : this.grip;
-    s.risen = Math.abs(Math.sin(s.cycle * Math.PI * 2)) * BOB * unit * m.moving * (1 - this.aloft) - (grip?.lowered ?? 0);
+    s.risen = Math.abs(Math.sin(s.cycle * Math.PI * 2)) * BOB * unit * m.moving * (1 - this.aloft) - Math.max(grip?.lowered ?? 0, this.settled);
     const rise = model.drop + s.risen;
     rig.root.position.y = rise;
     this.holding = ease(this.holding, pose.mode === 'surface' || near > 1 ? 1 : 0, 0.05, dt);
     if (ground !== null) grip?.begin(ground, pose.at, pose.height, this.group.quaternion, this.group.scale.y, this.holding, dt);
     stepLegs(rig.legs, s, grip, rise);
     grip?.end(dt);
-    this.useJaws(rise, dt);
+    this.useJaws(rise, lies.nod, dt);
     poseAntennae(rig.antennae, m, this.phase);
     poseJaws(rig.jaws, m, this.phase, dt);
     poseHead(rig.head, m, this.phase);
     poseGaster(rig.gaster, m, unit, this.phase);
+    if (rig.gaster !== null && this.levelled > 1e-3) rig.gaster.bone.quaternion.premultiply(turn.setFromAxisAngle(spot.copy(rig.gaster.spec.x), this.levelled));
     if (rig.wings.length > 0) {
       poseWings(rig.wings, m, this.phase, WINGBEAT);
       this.blur?.set(this.fades ? 0 : m.air);
@@ -321,9 +342,9 @@ export class AntView implements Living<AntLookId> {
   }
 
   /** Her head toward what she reaches for, and her jaws as wide as it is. */
-  private useJaws(rise: number, dt: number): void {
+  private useJaws(rise: number, sinks: number, dt: number): void {
     const { work, motion: m } = this, { mouth } = this.model!, scale = this.group.scale.y;
-    let yaw = 0, nod = 0;
+    let yaw = 0, nod = sinks;
     const roll = work?.roll ?? 0;
     if (work !== null) {
       if (work.reach === null) {

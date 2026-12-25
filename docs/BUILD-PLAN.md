@@ -38,7 +38,8 @@ Draft 3, December 24, 2026. This answers Joshua’s “Next Major Development Ph
 | Part | What is there | Where |
 |---|---|---|
 | Carrying | Finished, and two players agree on who has what | This game |
-| Insect minds | Earthworm, aphid, fly, worker and queen: wander, feed, rest, flee, get away from floods | This game, from Micro Battle. Only the stress test uses them today. |
+| Insect minds | Earthworm, aphid, fly, worker and queen: wander, feed, rest, flee, get away from floods | This game, from Micro Battle, where they grew out of Thronemound's. Only the stress test uses them today. |
+| Fighting insects | What Thronemound's insect mind has besides: neutral and aggressive ones, chasing, hunting smaller ones when hungry, giving up far from home. A beetle and a ladybug with numbers and no models yet | Thronemound (`creatureBrain.ts`, `creatureKinds.ts`) |
 | Where insects live | How many of each on each kind of land, the same on every phone | This game, not connected |
 | Food and water | Nectar in flowers, seeds on grass, sap on trees, aphid plants, edges of fresh water | This game, not connected |
 | Saving | The host can save and restore a whole room | This game. Playing alone uses it since v3.0.32. |
@@ -104,9 +105,10 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.37 Tilt, tuned** | Left and right and up and down each with a sensitivity of its own, quicker climbs and dives, and in tilt flight the joystick is a throttle. | One agent |
 | **v3.0.38 Hatchling** | You hatch small, all of you, at 55% of your size, and get bigger as you grow through five stages, with the sizes of the plan for v0.5. Health, food and water, and a second stomach to carry some along in. Honeydew in the nest, nectar, sap and dew outside. Dying and waking up at home. XP and levels. DEV has Hatch anew and faster growing to try it. | Agent 2 |
 | **v3.0.39 The queen in sight** | A new life begins right before the queen, and she stays in the picture when you turn small beside her | Agent 1 |
-| **v3.0.40 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
-| **v3.0.41 Living insects** | Aphids, earthworms, flies, and world ants going in and out of the nest. Flyers fly with you. Small insects can be carried. | Agents 3 and 1 |
-| **v3.0.42 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
+| **v3.0.40 Her numbers** | Health, food, water and stamina in points, by kind and stage, as in Path of Titans. Rest and Sleep: stamina comes back 3 and 5 times as fast. Young ones turn tighter and are sooner fresh again. | Agent 2 |
+| **v3.0.41 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
+| **v3.0.42 Living insects** | Aphids, earthworms, flies, and world ants going in and out of the nest. Flyers fly with you. Small insects can be carried. | Agents 3 and 1 |
+| **v3.0.43 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 
@@ -130,10 +132,10 @@ Each agent works in its own folder. Only agent 5 changes shared files, joins the
 | 2. Explore the island | Done |
 | 3. Find and collect food | v3.0.38 |
 | 4. Carry and release objects | Done. Food joins in v3.0.38. |
-| 5. Eat, drink, manage survival | v3.0.38 |
-| 6. Complete a basic quest | v3.0.40 |
+| 5. Eat, drink, manage survival | v3.0.38, and v3.0.40 for her numbers |
+| 6. Complete a basic quest | v3.0.41 |
 | 7. Earn experience and progress | v3.0.38 |
-| 8. Meet AI insects | v3.0.41 |
+| 8. Meet AI insects | v3.0.42 |
 | 9. Save and continue later | v3.0.32 for the world, then each system as it arrives |
 | 10. Works the same in multiplayer | Tested with every update |
 
@@ -178,12 +180,22 @@ Guesses to tune with sliders in DEV, not decisions.
 
 | What | Starts at |
 |---|---|
-| A full stomach lasts | 30 minutes |
-| Water lasts | 20 minutes |
-| With either one empty, full health lasts | 5 minutes |
+| A full stomach, food or water, lasts a grown ant | 60 minutes for a Worker, 40 for a Soldier and a Flyer; a hatchling 25 |
+| With either one empty, full health lasts | a little over 8 minutes |
 | First level up | After the first quest |
 | Highest level | 150 |
 | XP from others in your group nearby | Everyone on the same quest gets the full reward |
+
+### For fights, not in the game yet
+
+From the same animals as the numbers she has now (`src/game/data/stats.json`), hatchling to adult. In Path of Titans what a bite does is its damage × the attacker's weight ÷ the victim's weight ÷ armor, so small ones need a group. Sitting she takes 2 times as much, asleep 4 times. None of it is shown before it does something.
+
+| | Worker | Soldier | Flyer |
+|---|---|---|---|
+| Fighting weight | 300, 750, 1200, 1600, 2200 | 500, 1000, 2000, 3250, 4500 | 250, 425, 650, 855, 1900 |
+| Armor | 1 | 1.25 | not looked up yet |
+
+Thronemound has Joshua's own numbers for how each hurts, against a beetle of 100 health: a queen's bite 1 a second, a worker's 4, a major's 9, and venom on top, 3 a second for 10 seconds from a worker and 6 for 8 from a major. The proportions are what to keep.
 
 ## Appendix: the shared rules in TypeScript
 

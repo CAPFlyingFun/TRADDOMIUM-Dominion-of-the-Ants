@@ -13,6 +13,7 @@ import { isAntKindId, type AntKindId } from '../ants/kinds';
 import { readCrop, type InCrop } from './crop';
 import { shareAt } from './growth';
 import { sortOf } from './names';
+import { mostOf, STAMINA, trained } from './stats';
 
 export { sizeAt, stageOf, STAGES, startOf, type Stage, type StageId } from './growth';
 
@@ -36,7 +37,7 @@ export interface Life {
   readonly firsts: string[];
   /** How many points went into what. */
   readonly points: Partial<Record<StatId, number>>;
-  /** These four are shares, 0..1, of the most she can have (`statsOf`). */
+  /** These four are shares, 0..1, of the most she can have (`stats.ts`), so what she has grows with her. */
   health: number;
   stamina: number;
   food: number;
@@ -82,19 +83,16 @@ export const pointsLeft = (life: Life): number =>
 
 // ---- What it comes to -----------------------------------------------------------
 
-/** The most she can have or do, as multiples of a grown Worker who has spent nothing. */
+/** The most she can have, in points, and what she can carry and how hard she bites, as multiples of a grown Worker who has spent nothing. */
 export type Stats = Readonly<Record<StatId, number>>;
 
-/** What of a stat grows with her. A stomach is measured against herself: a full one lasts her as long at any size. */
-const GROWS = { health: 'health', stamina: 'stamina', carry: 'strength', bite: 'strength', food: null, water: null } as const;
-
-/** `kind`: what her kind is good at (`data/ants.json`). A point is worth less than the one before, and no stat goes past its `most`. */
-export function statsOf(life: Life, kind: { readonly health: number; readonly stamina: number; readonly carry: number; readonly bite: number }): Stats {
-  const base: Stats = { ...kind, food: 1, water: 1 };
-  return Object.fromEntries(STAT_IDS.map((id) => {
-    const { each, most } = growth.points[id], room = most - 1, grows = GROWS[id];
-    return [id, base[id] * (grows === null ? 1 : shareAt(life.growth, grows)) * (1 + room * (1 - Math.exp((-each * (life.points[id] ?? 0)) / room)))];
-  })) as Stats;
+/** `kind`: what her kind is good at (`data/ants.json`). */
+export function statsOf(life: Life, kind: { readonly carry: number; readonly bite: number }): Stats {
+  const strength = shareAt(life.growth, 'strength');
+  return {
+    health: mostOf(life, 'health'), food: mostOf(life, 'food'), water: mostOf(life, 'water'), stamina: STAMINA * trained(life, 'stamina'),
+    carry: kind.carry * strength * trained(life, 'carry'), bite: kind.bite * strength * trained(life, 'bite'),
+  };
 }
 
 // ---- Off the wire, or out of a save ------------------------------------------------
@@ -115,12 +113,12 @@ export function readLife(raw: unknown): Life | null {
   for (const what of Array.isArray(r.firsts) ? (r.firsts as unknown[]) : []) {
     if (typeof what === 'string' && FIRST.test(what) && !life.firsts.includes(what) && life.firsts.length < MOST_FIRSTS) life.firsts.push(what);
   }
-  life.crop.push(...readCrop(r.crop, life.growth));
   for (const id of ['health', 'stamina', 'food', 'water'] as const) life[id] = share(r[id], 1);
   for (const id of STAT_IDS) {
     // Never more than she has earned, whatever it says.
     const spent = Math.min(whole((points as Record<string, unknown> | null | undefined)?.[id], 1, 0), pointsLeft(life));
     if (spent > 0) life.points[id] = spent;
   }
+  life.crop.push(...readCrop(r.crop, life));
   return life;
 }

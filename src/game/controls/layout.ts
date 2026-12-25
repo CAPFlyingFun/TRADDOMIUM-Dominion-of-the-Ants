@@ -25,8 +25,9 @@ export interface Movable {
   readonly own?: boolean;
   /** A button: it has a shape, and a place of its own in each layout. In the air it is this one. */
   readonly air?: { readonly id: string; readonly label: string };
-  /** There only in the air. */
+  /** There only in the air, or only on the ground. */
   readonly airOnly?: boolean;
+  readonly groundOnly?: boolean;
 }
 
 const KEY = 'dominion.hud';
@@ -111,7 +112,7 @@ export class LayoutBox {
   get(id: string, mode = this.airborne): Placement | undefined {
     const item = this.tracked.get(id);
     if (item === undefined || !isButton(item)) return this.design.both[id] ?? DEFAULT.both[id];
-    const part: Mode = item.airOnly === true ? 'air' : mode, { id: key } = this.called(item, part);
+    const part: Mode = item.airOnly === true ? 'air' : item.groundOnly === true ? 'ground' : mode, { id: key } = this.called(item, part);
     return this.design[part][key] ?? DEFAULT[part][key];
   }
 
@@ -123,7 +124,7 @@ export class LayoutBox {
 
   /** The buttons of a mode as they lie on the glass, on the page or not. */
   spots(mode: Mode): (Spot & { readonly label: string })[] {
-    return this.items.filter((i) => isButton(i) && (mode === 'air' || i.airOnly !== true)).map((item) => {
+    return this.items.filter((i) => isButton(i) && (mode === 'air' ? i.groundOnly : i.airOnly) !== true).map((item) => {
       const { size, shape = 'circle' } = this.get(item.id, mode) as Placement, { w, h } = BUTTON[shape];
       return { ...(this.point(item.id, mode) as Point), w: w * size, h: h * size, shape, label: this.called(item, mode).label };
     });
@@ -235,4 +236,4 @@ export class LayoutBox {
 }
 
 /** One of the buttons, with a shape and a place in each layout. */
-export const isButton = (item: Movable): boolean => item.air !== undefined || item.airOnly === true;
+export const isButton = (item: Movable): boolean => item.air !== undefined || item.airOnly === true || item.groundOnly === true;

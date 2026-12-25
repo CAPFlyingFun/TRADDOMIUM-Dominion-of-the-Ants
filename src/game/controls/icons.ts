@@ -45,6 +45,8 @@ export const ICONS = Object.freeze({
   water: svg('<path d="M12 2.4c4.6 5.8 7 9 7 12.2a7 7 0 0 1-14 0C5 11.4 7.4 8.2 12 2.4Z" fill="currentColor"/>'),
   /** A round flask, half full: what she has with her. */
   crop: svg(`${line('M8.6 3h6.8M10 3.4v3.3a7.7 7.7 0 1 0 4 0V3.4', 2.2)}<path d="M6 14h12a6 6 0 0 1-12 0Z" fill="currentColor"/>`),
+  /** A crescent moon. */
+  rest: svg('<path d="M10.2 2.6a9.6 9.6 0 1 0 11.2 12.6A8.2 8.2 0 0 1 10.2 2.6Z" fill="currentColor"/>'),
   lock: svg(`${line('M7.6 10.6V7.8a4.4 4.4 0 0 1 8.8 0v2.8', 2.2)}<rect x="5" y="10.4" width="14" height="10" rx="2.6" fill="currentColor"/>`),
   circle: svg('<circle cx="12" cy="12" r="8.6" fill="currentColor"/>'),
   hexagon: svg('<path d="M12 2.6 20.2 7.3v9.4L12 21.4 3.8 16.7V7.3Z" fill="currentColor"/>'),

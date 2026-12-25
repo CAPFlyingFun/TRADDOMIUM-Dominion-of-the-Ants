@@ -14,7 +14,7 @@ import { Stock } from '../../src/game/forage/Stock';
 import { GroundDetail } from '../../src/game/ground/GroundDetail';
 import { GroundLook } from '../../src/game/ground/look';
 import { CombinedSurface, newHit } from '../../src/game/ground/surface';
-import type { InCrop } from '../../src/game/life/crop';
+import { cropSpace, type InCrop } from '../../src/game/life/crop';
 import type { Ask } from '../../src/game/life/happenings';
 import { newLife, type Life } from '../../src/game/life/life';
 import type { HomeNest } from '../../src/game/nest/HomeNest';
@@ -233,7 +233,7 @@ describe('the button', () => {
 
   it('says why when there is no use in it, and asks for nothing', () => {
     near(0.1);
-    phone.life.crop = [{ kind: 'water', amount: 0.3 }];
+    phone.life.crop = [{ kind: 'water', amount: cropSpace(phone.life) }];
     phone.run(0.1);
     expect(cockpit.eatDim).toBe(true);
     phone.held = true;
