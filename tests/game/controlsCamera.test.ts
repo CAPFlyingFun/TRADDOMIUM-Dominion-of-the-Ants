@@ -166,6 +166,39 @@ describe('behind her on open ground', () => {
     expect(eye(lens).y - before).toBeCloseTo(0.1, 2);
   });
 
+  it('hangs in one place over her while she falls, however long each frame takes, and settles softly when she lands', () => {
+    const { lens, camera, body } = rig(), long = 0.8, fall = 243.5, ground = open();
+    // The frames of Joshua's phone in a fall, ms (2026-12-24): some took her 4 cm down, some 6.
+    const took = [21, 25, 23, 26, 24, 25, 28, 28, 17, 16, 16, 15, 15, 14, 17, 18, 16, 18, 17, 19, 18, 21, 22, 22, 21, 24, 32, 25, 14, 13, 15, 17];
+    body.height = 700;
+    const over: number[] = [];
+    const frame = (dt: number): void => {
+      camera.aim(IDLE);
+      camera.follow(body, long, ground, dt);
+      over.push(eye(lens).y - body.height);
+    };
+    frame(DT);
+    body.mode = 'air';
+    for (let i = 0, v = 0; body.height > 0; i += 1) {
+      const dt = took[i % took.length] / 1000;
+      v = Math.min(fall, v + 981 * dt);
+      body.speed = v;
+      set(body.velocity, 0, -v, 0);
+      body.height = Math.max(0, body.height - v * dt);
+      if (body.height === 0) { body.mode = 'surface'; body.speed = 0; }
+      frame(dt);
+    }
+    const landed = over.length;
+    for (let i = 0; i < 60; i += 1) frame(DT);
+    const steps = over.slice(1).map((y, i) => Math.abs(y - over[i]));
+    // Falling at full speed: not a hair's breadth. And from there on, down on the ground too, no step that is seen as one.
+    const full = steps.slice(40, landed - 2);
+    expect(full.length).toBeGreaterThan(60);
+    expect(Math.max(...full)).toBeLessThan(0.02);
+    expect(Math.max(...steps.slice(40))).toBeLessThan(0.45);
+    expect(Math.abs(over[over.length - 1] - over[0])).toBeLessThan(0.02);
+  });
+
   it('is in the same true place after the drawing origin moves', () => {
     const { lens, body, frame, camera, ground } = rig();
     setOrigin(world(HERE.wx - 1000, HERE.wz));

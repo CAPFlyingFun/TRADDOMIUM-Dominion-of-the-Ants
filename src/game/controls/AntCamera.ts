@@ -92,9 +92,12 @@ export class AntCamera {
   private readonly offset = v3();
   /** cm along the view's up: a sudden step she took that the picture is still catching up with. */
   private lag = 0;
+  /** Body lengths it may be at the most. */
+  private most = 0.35;
   private lastX = 0;
   private lastY = 0;
   private lastZ = 0;
+  private lastSpeed = 0;
   private placed = false;
   private readonly probe = { wx: 0, wz: 0 };
 
@@ -200,15 +203,20 @@ export class AntCamera {
     this.lastX = body.at.wx;
     this.lastY = body.height;
     this.lastZ = body.at.wz;
-    if (!this.placed || Math.hypot(dx, dy, dz) > L * 6) {
+    // Put somewhere else, she is farther off than her own speed takes her. In a fall that is 4 to 6 cm a frame: held against
+    // a fixed 4.8, every longer frame passed for a jump, and she hopped to and fro between two places (Joshua, 2026-12-24).
+    const speed = Math.max(body.speed, this.lastSpeed);
+    this.lastSpeed = body.speed;
+    if (!this.placed || Math.hypot(dx, dy, dz) > L * 6 + speed * dt) {
       this.lag = 0;
       return;
     }
     // The same for a hop, so she is seen to leave the ground and the ground isn't seen to leave her.
     if (!isFlying(body)) this.lag -= dx * up.x + dy * up.y + dz * up.z;
     const hopping = body.mode === 'air' && !isFlying(body);
-    const most = (hopping ? 1.6 : 0.35) * L;
-    this.lag = clamp(this.lag * Math.exp(-dt / (hopping ? 0.4 : 0.08)), -most, most);
+    // Down again, what the picture had to catch up with in the air is not dropped in the one frame she lands in.
+    this.most = hopping ? 1.6 : Math.max(0.35, this.most * Math.exp(-dt / 0.1));
+    this.lag = clamp(this.lag * Math.exp(-dt / (hopping ? 0.4 : 0.08)), -this.most * L, this.most * L);
   }
 
   /**
