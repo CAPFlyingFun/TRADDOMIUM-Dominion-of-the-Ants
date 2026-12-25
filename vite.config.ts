@@ -179,5 +179,7 @@ export default defineConfig({
     // that needs one opts in with `// @vitest-environment jsdom` at its top.
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // GitHub's machine is slower than most: a test that works out a whole nest takes 5 s there.
+    testTimeout: 20_000,
   },
 });

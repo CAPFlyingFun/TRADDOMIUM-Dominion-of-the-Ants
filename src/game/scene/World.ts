@@ -7,8 +7,6 @@
  * the host → place the camera → stream and light the island → draw everyone.
  */
 import * as THREE from 'three';
-import { objectRadius } from '../../engine/assets/detailQuality';
-import { familyReach, OBJECT_FAMILIES } from '../../engine/world/objects/families';
 import { local, world as worldPoint } from '../../engine/world/coords';
 import { PLANT_FAMILIES, plantSourcesOf } from '../../engine/world/objects/plants';
 import { toLocal, toWorld } from '../../engine/world/origin';
@@ -150,8 +148,6 @@ export class World {
   /** The ground in bigger triangles, while it is timed. */
   private bigger: ReturnType<GroundDetail['otherTriangles']> | null = null;
   private readonly took = { update: 0, draw: 0 };
-  /** Plant families drawn past the near picture's end. */
-  private farPlants: ReadonlySet<string> = new Set();
 
   static async open(options: WorldOptions): Promise<World> {
     options.onProgress(0, 'Finding your colony');
@@ -291,8 +287,6 @@ export class World {
   private setGraphics({ view, foliage, shadows, groundShader, ...reach }: MySettings): void {
     reachUniforms(reachesOf(reach), this.pictures.uniforms);
     this.useOriginal(groundShader === 'original');
-    // A crown or a boulder sticks out a few metres past where it stands.
-    this.farPlants = new Set(OBJECT_FAMILIES.filter((f) => familyReach(f, objectRadius(view)) > SPLIT - 800));
     this.detail.setFoliage(foliage);
     this.detail.setShadow(SHADOWS[shadows].near);
   }
@@ -791,14 +785,16 @@ export class World {
 
   /** Every frame, because the sea and the sky make parts of themselves as they need them. It is a few dozen objects. */
   private markFar(): void {
-    const { island } = this;
-    const plants = island.objects.group;
+    const { island, home, detail, passes: { near: eye } } = this, { nest } = home;
+    // The island and all that grows on it: from the air even the blade right below her is past the split. And what somebody has moved, wherever it lies.
     reachesFar(this.scene, (o) => {
       let p: THREE.Object3D | null = o;
-      while (p !== null && p !== island.group && p !== plants) p = p.parent;
-      // Plants are named by family; only some are drawn past the split, only on high, and never in the form for close by.
-      return p === island.group || (p === plants && this.farPlants.has(o.name) && o.userData.close !== true);
+      while (p !== null && p !== island.group && p !== detail.parts.moved) p = p.parent;
+      return p !== null;
     });
+    // The nest is so small that it is seldom in both. What is so far from the eye may be nearer along its view, toward the corners.
+    const local = toLocal(nest.at), off = Math.hypot(local.lx - eye.position.x, nest.base - eye.position.y, local.lz - eye.position.z), wide = nest.plan.mound.radius * 2;
+    for (const part of home.parts) part.traverse((o) => { if ((o as THREE.Light).isLight !== true) show(o, off * 0.6 - wide < SPLIT, off + wide > SPLIT * 0.4); });
     const { near, far } = island.ocean.sheets;
     for (const o of near.pieces) show(o, island.seaNear, island.ocean.nearReach > SPLIT);
     for (const o of far.pieces) show(o, island.seaNear, true);

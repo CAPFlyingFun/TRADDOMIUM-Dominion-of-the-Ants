@@ -407,9 +407,9 @@ export interface Seam {
   readonly value: THREE.Vector2;
 }
 
-/** The bed under the far sheet is a guess, thirty metres a cell: it may be this share of what is thought shallower, and the near picture end this much later, world units. */
+/** The bed under the far sheet is a guess, thirty metres a cell: it may be this share of what is thought shallower, and the near picture end this much later, as a share of where it should. */
 const BED_AT_LEAST = 0.4;
-const LATE = 100;
+const LATE = 0.02;
 
 /** Where the shore's foam begins to go and where it is gone, world units from the eye. */
 export const SHORE_FOAM_NEAR = 3_500;
@@ -820,7 +820,7 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
           float depth = vDepth;
 ${opts.seam ? `          // Going on the same way under water, she sees the bed as much farther on as it is deep, by how high the eye is.
           float ahead = vViewPosition.z;
-          if (vFarPicture > 0.5 ? ahead < uSeam.x : ahead >= uSeam.x && ahead * (1.0 + max(depth, 0.0) * ${BED_AT_LEAST.toFixed(2)} / max(cameraPosition.y, 1.0)) > uSeam.y + ${LATE.toFixed(1)}) discard;
+          if (vFarPicture > 0.5 ? ahead < uSeam.x : ahead >= uSeam.x && ahead * (1.0 + max(depth, 0.0) * ${BED_AT_LEAST.toFixed(2)} / max(cameraPosition.y, 1.0)) > uSeam.y * ${(1 + LATE).toFixed(2)}) discard;
 ` : ''}          float edge = smoothstep(${opts.edgeLo.toFixed(1)}, ${opts.edgeHi.toFixed(1)}, depth);
 ${swell ? `          float handOver = 1.0 - smoothstep(${swell.alphaLo.toFixed(1)}, ${swell.alphaHi.toFixed(1)}, vSheet);\n` : ''}${opts.hole ? `          float aside = smoothstep(${opts.hole.lo.toFixed(1)}, ${opts.hole.hi.toFixed(1)}, distance(vLocal, uHoleLocal));\n` : ''}          // WHAT WON'T BE SEEN IS NOT WORKED OUT. The far sheet lies under all of the near one, and every ripple of it
           // there used to be looked up and lit before it was thrown away.

@@ -77,17 +77,23 @@ const mistake = (nearest: number): number => {
 };
 
 it('laps the two pictures over by more than the near one can be mistaken in, and by the dots of a low eye', () => {
-  expect(mistake(NEAREST.behind)).toBeGreaterThan(6);
   for (const [eyes, nearest] of [[false, NEAREST.behind], [true, NEAREST.eyes]] as const) {
     for (const height of [2, 60, 400, 1650, 50_000]) {
       const { changes, begins } = lap(eyes, height);
       // The sea of the near picture ends before that one may, by two such mistakes and half of what a dot there covers.
       const dot = (SPLIT * SPLIT * ((2 * Math.tan(Math.PI / 6)) / 430)) / height / 2;
-      expect(SPLIT - changes, `${height}`).toBeGreaterThan(2 * mistake(nearest) + Math.min(1400, dot));
-      expect(changes - begins, `${height}`).toBeGreaterThanOrEqual(Math.min(1400, dot));
+      expect(SPLIT - changes, `${height}`).toBeGreaterThan(2 * mistake(nearest) + Math.min(290, dot));
+      expect(changes - begins, `${height}`).toBeGreaterThanOrEqual(Math.min(290, dot));
       expect(begins).toBeGreaterThan(SPLIT / 3);
     }
   }
+});
+
+it('knows sand from water at every distance a shore is seen from', () => {
+  // A step of a 24-bit depth buffer, cm along the view, so far off in a picture that begins at `from`.
+  const step = (off: number, from: number): number => (off * off) / (from * 2 ** 24);
+  expect(step(SPLIT, NEAREST.behind)).toBeLessThan(1);
+  for (const height of [15, 300, 1700]) for (const off of [SPLIT, 6000, 20_000]) expect(step(off, lap(false, height).begins)).toBeLessThan(0.05);
 });
 
 it('tells the sea where to change over, whoever looks and from how high', () => {

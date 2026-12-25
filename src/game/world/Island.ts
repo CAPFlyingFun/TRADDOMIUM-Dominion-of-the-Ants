@@ -53,7 +53,7 @@ export interface IslandOptions {
 }
 
 const HORIZON = 0x9db6c6;
-const SEA_NEAR = 6000;
+const SEA_NEAR = 2100;
 
 export class Island {
   readonly group = new THREE.Group();
@@ -69,7 +69,7 @@ export class Island {
   /** Degrees above the horizon. */
   sunElevation = 45;
 
-  /** Is any sea within about 60 m of the eye? Far from the shore the near picture skips it. */
+  /** Is any sea within the near picture's reach? Far from the shore that one skips it. */
   seaNear = true;
   /** Where the far picture begins and the near one ends, cm ahead of the eye: the sea may be in only one of them. */
   readonly seam = { value: new THREE.Vector2(0, 0) };
@@ -215,8 +215,9 @@ export class Island {
     this.seaAskedAt = { ...eye };
     this.seaNear = false;
     // A grid of soundings 14 m apart, the survey's own spacing. A meter of height is left for the waves.
-    for (let z = -5; z <= 5 && !this.seaNear; z += 1) {
-      for (let x = -5; x <= 5 && !this.seaNear; x += 1) {
+    const far = Math.ceil((SEA_NEAR + 300) / HD_STEP);
+    for (let z = -far; z <= far && !this.seaNear; z += 1) {
+      for (let x = -far; x <= far && !this.seaNear; x += 1) {
         this.seaNear = this.field.heightAt(world(eye.wx + x * HD_STEP, eye.wz + z * HD_STEP)) < 100;
       }
     }

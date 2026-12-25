@@ -8,6 +8,14 @@
  * are drawn in both, each pass keeping only its own side. Small things that never
  * reach that far are drawn once.
  *
+ * What is told apart in the near picture goes by the distance squared over the
+ * nearest thing drawn: from a millimetre on, 20 cm at 60 m. That is where it
+ * ended once, and a shore seen from the air was sand and water by turns, torn,
+ * and torn another way with every step of the camera (Joshua, 2026-12-24: "the
+ * shoreline with the jagged edges and it also changing"). At 12 m it is less
+ * than one, and from there on the far picture tells a tenth of a millimetre
+ * apart for another hundred metres.
+ *
  * The shadow maps come before either. A phone draws a picture in small tiles, and
  * each time it leaves one half done for a shadow map and comes back, all of it goes
  * out to memory and in again.
@@ -15,21 +23,20 @@
 import * as THREE from 'three';
 import { TriangleCount } from './triangles';
 
-/** cm. The near picture reaches 60 m. */
-export const SPLIT = 6000;
+/** cm. The near picture ends here. */
+export const SPLIT = 1200;
 export const FAR_CLIP = 6_000_000;
 /** The nearest thing drawn, cm: from behind her a millimetre, Joshua's number. Out of her own eyes less, or what she stands on and walks into would be cut open: they are a millimetre and a half off the ground. */
 export const NEAREST = Object.freeze({ behind: 0.1, eyes: 0.04 });
 /**
- * How much sooner the far picture begins than the near one ends, cm. The nearer the nearest thing drawn, the less a
- * phone can tell apart at the far end: from a millimetre on, 15 cm at 60 m, and a few of those get lost on the way. With
- * 6 cm of lap there was at times a strip with no sea on it, right across the picture (Joshua, 2026-12-24). What is solid
- * may be drawn twice in there. The sea is see-through, so it is told where to change over (`seam`).
+ * How much sooner the far picture begins than the near one ends, cm: a good deal more than the near one can be mistaken in
+ * there. When it wasn't, there was at times a strip with no sea on it, right across the picture (Joshua, 2026-12-24). What
+ * is solid may be drawn twice in there. The sea is see-through, so it is told where to change over (`seam`).
  */
-export const LAP = Object.freeze({ behind: 150, eyes: 375 });
-/** A dot reaches so far over level sea at 60 m, cm times cm of the eye's height, at the least sharpness there is; and the most it is given. */
-const DOT = 50_000;
-const DOT_MOST = 1500;
+export const LAP = Object.freeze({ behind: 10, eyes: 25 });
+/** A dot reaches so far over level sea at the split, cm times cm of the eye's height, at the least sharpness there is; and the most it is given. */
+const DOT = 2000;
+const DOT_MOST = 300;
 /** Where the sea goes over from the near picture to the far one and where the far one itself begins, cm ahead of an eye so high over the sea. Pure. */
 export function lap(ofHerEyes: boolean, height: number): { readonly changes: number; readonly begins: number } {
   const dot = Math.min(DOT_MOST, DOT / Math.max(1, Math.abs(height)));
@@ -39,12 +46,12 @@ export function lap(ofHerEyes: boolean, height: number): { readonly changes: num
 
 /**
  * The far picture shows only what is marked for it with `reachesFar`. Anything
- * unmarked is taken to end inside 60 m and is drawn once, not twice: every
+ * unmarked is taken to end inside the split and is drawn once, not twice: every
  * pebble, blade and ant.
  */
 const FAR_LAYER = 2;
 
-/** Mark a thing, and everything under it, as visible past 60 m. Lights always are, or the two pictures would be lit differently. */
+/** Mark a thing, and everything under it, as visible past the split. Lights always are, or the two pictures would be lit differently. */
 export function reachesFar(root: THREE.Object3D, reaches: (o: THREE.Object3D) => boolean = () => true): void {
   root.traverse((o) => {
     const light = (o as THREE.Light).isLight;
