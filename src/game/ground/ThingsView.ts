@@ -191,6 +191,11 @@ export class ThingsView {
     if (this.wanted.length > 1) this.wanted.sort((a, b) => b.d - a.d);
   }
 
+  /** Nothing is left to be made or listed where she was at the last `update`. */
+  get settled(): boolean {
+    return !this.dirty && this.wanted.length === 0;
+  }
+
   /** Something was carried off or laid down: list everything anew. */
   touch(): void {
     this.dirty = true;

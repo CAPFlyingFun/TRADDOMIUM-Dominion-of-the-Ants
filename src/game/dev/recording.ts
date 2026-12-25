@@ -29,7 +29,10 @@ export interface Moment {
   readonly aboveGround: number;
   readonly on: string | null;
   readonly land: { readonly kind: string; readonly slope: number };
-  readonly ant: { readonly mode: MoveMode; readonly flying: boolean; readonly speed: number; readonly facing: number; readonly up: Vec3; readonly stamina: number };
+  /** `speed`: cm/s along whatever she is on or through the air. `going`: which way that takes her on the compass, `null` when it takes her nowhere, and `climbing`: cm/s up, or down below 0. */
+  readonly ant: { readonly mode: MoveMode; readonly flying: boolean; readonly speed: number; readonly going: number | null; readonly climbing: number; readonly facing: number; readonly up: Vec3; readonly stamina: number };
+  /** Where the joystick is (or the keys), its rim at 1: `right` and `ahead` below 0 are left and back. `push`: how far from the middle, `ring`: which of its rings that is, 0 to 4. `pace`: the speed picked for walking. `locked`: she goes on by herself, and `steer` is how hard she is steered then, −1 left .. 1 right. */
+  readonly stick: { readonly right: number; readonly ahead: number; readonly push: number; readonly ring: number; readonly pace: string; readonly locked: boolean; readonly steer: number };
   readonly camera: { readonly at: Vec3; readonly facing: number; readonly tilt: number; readonly fromHer: number; readonly fov: number; readonly herOwnEyes: boolean };
   /** Dots a point along a side, and in the whole picture. */
   readonly sharpness: number;
@@ -53,7 +56,8 @@ export interface Sample extends Moment {
   readonly triangles: { readonly total: number; readonly seen: number; readonly shadows: number; readonly draws: number; readonly by: Readonly<Record<string, PartTriangles>> };
 }
 
-const to = (n: number, places: number): number => Math.round(n * 10 ** places) / 10 ** places;
+/** And no minus before a 0. */
+const to = (n: number, places: number): number => Math.round(n * 10 ** places) / 10 ** places + 0;
 
 /** Which way a direction points on the compass. */
 export const bearingOf = (x: number, z: number): number => (180 - (Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
@@ -106,12 +110,13 @@ export class Recording {
   /** How things are as the line is full. Its triangles come with the next picture (`drawn`). */
   take(moment: Moment): void {
     const n = this.frames.length, { before } = this;
-    const { at, camera, ant, land } = moment, point = (v: Vec3, places: number): Vec3 => ({ x: to(v.x, places), y: to(v.y, places), z: to(v.z, places) });
+    const { at, camera, ant, land, stick } = moment, point = (v: Vec3, places: number): Vec3 => ({ x: to(v.x, places), y: to(v.y, places), z: to(v.z, places) });
     this.open = {
       t: to(this.total, 2), seconds: to(this.time, 3), fps: to(n / this.time, 1), frameMs: this.frames.map((ms) => to(ms, 1)),
       codeMs: { update: to(this.update / n, 1), draw: to(this.draw / n, 1) },
       ...moment, at: point(at, 1), aboveGround: to(moment.aboveGround, 1), land: { kind: land.kind, slope: to(land.slope, 0) },
-      ant: { ...ant, speed: to(ant.speed, 1), facing: to(ant.facing, 0), up: point(ant.up, 2), stamina: to(ant.stamina, 2) },
+      ant: { ...ant, speed: to(ant.speed, 1), going: ant.going === null ? null : to(ant.going, 0) % 360, climbing: to(ant.climbing, 1), facing: to(ant.facing, 0), up: point(ant.up, 2), stamina: to(ant.stamina, 2) },
+      stick: { ...stick, right: to(stick.right, 2), ahead: to(stick.ahead, 2), push: to(stick.push, 2), steer: to(stick.steer, 2) },
       camera: { ...camera, at: point(camera.at, 1), facing: to(camera.facing, 0), tilt: to(camera.tilt, 0), fromHer: to(camera.fromHer, 1) },
       rewrites: Object.fromEntries(Object.entries(moment.rewrites).map(([name, count]) => [name, count - (before?.[name] ?? count)])),
     };
@@ -147,7 +152,7 @@ export function recordingFile(recording: Recording, setup: Readonly<Record<strin
   const { samples, note } = recording;
   const head = JSON.stringify({
     what: 'TRADDOMIUM: Dominion of the Ants, a recording', format: 1, ...setup, ...(note === '' ? {} : { note }),
-    units: 'cm, seconds, ms, degrees with north 0 and east 90; x is east, z south, y up from the sea; tilt is down from level',
+    units: 'cm, seconds, ms, degrees with north 0 and east 90; x is east, z south, y up from the sea; tilt is down from level; the joystick is 1 at its rim, right and ahead of the camera above 0',
     everySeconds: RECORD_EVERY, lines: samples.length,
   }, null, 1);
   return `${head.slice(0, -2)},\n "samples": [\n${samples.map((s) => `  ${JSON.stringify(s)}`).join(',\n')}\n ]\n}\n`;

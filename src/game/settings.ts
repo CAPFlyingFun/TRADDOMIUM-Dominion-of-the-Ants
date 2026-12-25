@@ -203,8 +203,10 @@ export const CARRY = Object.freeze({ most: 40, slowest: 0.5, reach: 0.45, side: 
  * LIGHT IN A NEST (`nest/nestLight.ts`). `sky`: how far in, cm, the light of the sky falls to a third. `sun`: how far in a sunbeam
  * begins to fade, and where it is gone. Where none of that comes there is a dim light everywhere, `base`, and more of it
  * round her, `near`, which has halved `reach` cm off. Ants take `ants` times as much of it.
+ * `wakes`: with the eye farther than this from every mouth, cm, the ground outside and what lies on it aren't kept up as she goes.
+ * Daylight is seen from 24 cm at the most, and catching up takes a few frames.
  */
-export const CAVE = Object.freeze({ sky: 7, sun: Object.freeze([9, 18] as const), base: 0.08, near: 0.46, reach: 5.5, ants: 2 });
+export const CAVE = Object.freeze({ sky: 7, sun: Object.freeze([9, 18] as const), base: 0.08, near: 0.46, reach: 5.5, ants: 2, wakes: 32 });
 
 /** The soft spot under her where no shadow map draws her own shade: how dark in the middle, and how wide, in body lengths. */
 export const SPOT = Object.freeze({ dark: 0.95, wide: 0.8 });

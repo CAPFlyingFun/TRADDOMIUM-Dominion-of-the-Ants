@@ -209,8 +209,7 @@ export class GroundMesh {
       first += 1;
     }
     this.first = first;
-    const changed = this.surveyMoved();
-    if (changed) for (const l of levels) l.ready = l.ends.known = false;
+    const changed = this.renewed();
 
     // Coarsest first when starting from nothing, so there is always something under her.
     let whole = levels[top].ready ? FULL_PER_FRAME : levels.length;
@@ -304,6 +303,25 @@ export class GroundMesh {
       (this.baseAt(world(wx + q, wz)) - this.baseAt(world(wx - q, wz))) / (2 * q),
       (this.baseAt(world(wx, wz + q)) - this.baseAt(world(wx, wz - q))) / (2 * q),
     ];
+  }
+
+  /** After a rest, with her somewhere else and none of it in sight yet: the squares she has left well behind are done anew a frame each, and not all moved up at once. */
+  wake(at: WorldPoint): void {
+    const far = this.size.steps / 8;
+    for (const l of this.levels.slice(0, -1)) if (Math.max(Math.abs(at.wx / l.step - l.cx), Math.abs(at.wz / l.step - l.cz)) > far) l.ready = false;
+  }
+
+  /** Nothing is left to be worked out where she was at the last `update`. */
+  get settled(): boolean {
+    return this.levels.every((l, i) => i < this.first || l.ready);
+  }
+
+  /** Has a finer piece of the survey come? Then all of it is to be worked out anew. `update` asks, or whoever lets that rest. */
+  renewed(): boolean {
+    if (!this.surveyMoved()) return false;
+    for (const l of this.levels) l.ready = l.ends.known = false;
+    this.remember();
+    return true;
   }
 
   /** Has the survey under us changed (a finer piece of it arrived)? */

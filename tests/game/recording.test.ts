@@ -8,7 +8,8 @@ import { bearingOf, Recording, recordingFile, recordingHeadline, recordingWords,
 let lists = 0;
 const moment = (more: Partial<Moment> = {}): Moment => ({
   place: 'BJ22-a5', clock: '9:43 AM', at: { x: 2_551_015.123, y: 812.3456, z: -914_692.5 }, aboveGround: 0.04, on: 'soil', land: { kind: 'forest', slope: 7.4 },
-  ant: { mode: 'surface', flying: false, speed: 3.21, facing: 88.8, up: { x: 0.012, y: 0.9999, z: 0 }, stamina: 1 },
+  ant: { mode: 'surface', flying: false, speed: 3.21, going: 359.7, climbing: -0.04, facing: 88.8, up: { x: 0.012, y: 0.9999, z: 0 }, stamina: 1 },
+  stick: { right: 0.3333, ahead: 0.9, push: 0.9597, ring: 4, pace: 'march', locked: false, steer: 0 },
   camera: { at: { x: 2_551_012, y: 814, z: -914_690 }, facing: 91.7, tilt: 22.9, fromHer: 4.04, fov: 60, herOwnEyes: false },
   sharpness: 1.55, dots: 962_000, around: { groundThings: 1900, plants: { tree: 40 }, otherAnts: 0 }, now: { seeThrough: false, speedBlur: false, menuOpen: false, squaresLoading: 0, graphicsThere: 1, textureDistance: 50, materialComplexityDistance: 50, groundShader: 'new' }, rewrites: { groundThings: lists }, ...more,
 });
@@ -51,7 +52,7 @@ describe('a recording', () => {
     play(r, 1.2, () => 20);
     const [s] = r.samples;
     expect(s).toMatchObject({
-      t: 1, fps: 20, place: 'BJ22-a5', at: { x: 2_551_015.1, y: 812.3, z: -914_692.5 }, aboveGround: 0, on: 'soil', land: { kind: 'forest', slope: 7 }, ant: { facing: 89, speed: 3.2, up: { x: 0.01, y: 1, z: 0 } },
+      t: 1, fps: 20, place: 'BJ22-a5', at: { x: 2_551_015.1, y: 812.3, z: -914_692.5 }, aboveGround: 0, on: 'soil', land: { kind: 'forest', slope: 7 }, ant: { facing: 89, speed: 3.2, going: 0, up: { x: 0.01, y: 1, z: 0 } }, stick: { right: 0.33, ahead: 0.9, push: 0.96, ring: 4, pace: 'march', locked: false },
       camera: { facing: 92, tilt: 23, fromHer: 4 }, sharpness: 1.55, codeMs: { update: 2, draw: 5 }, rewrites: { groundThings: 20 },
     });
     expect(s.triangles).toMatchObject({ total: 439_000, seen: 434_000, shadows: 5_000, draws: 11 });

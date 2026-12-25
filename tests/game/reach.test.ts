@@ -16,10 +16,10 @@ const at = (textureReach: number, materialReach: number, ownReach: ReachChoice['
 const row = (choice: ReachChoice, name: 'texture' | 'material'): number[] => REACHES.filter((r) => r.row === name).map((r) => reachesOf(choice)[r.id]);
 
 describe('how far the ground’s detail reaches', () => {
-  it('is half of Joshua’s distances to begin with, and all of them at 100%', () => {
-    expect([MY_DEFAULTS.textureReach, MY_DEFAULTS.materialReach, MY_DEFAULTS.ownReach]).toEqual([50, 50, {}]);
-    expect(row(MY_DEFAULTS, 'material')).toEqual([2.5, 6, 10, 25]);
-    expect(row(at(100, 100), 'material')).toEqual([5, 12, 20, 50]);
+  it('is Joshua’s distances to begin with, and half of them at 50%', () => {
+    expect([MY_DEFAULTS.textureReach, MY_DEFAULTS.materialReach, MY_DEFAULTS.ownReach]).toEqual([100, 100, {}]);
+    expect(row(MY_DEFAULTS, 'material')).toEqual([5, 12, 20, 50]);
+    expect(row(at(50, 50), 'material')).toEqual([2.5, 6, 10, 25]);
     expect(row(at(100, 100), 'texture')).toEqual([5, 8, 10, 12, 20, 50]);
     expect(row(at(50, 100), 'texture')).toEqual([2.5, 4, 5, 6, 10, 25]);
     expect(Object.values(MATERIAL_LEVELS)).toEqual([5, 12, 20, 50]);
@@ -56,7 +56,7 @@ describe('how far the ground’s detail reaches', () => {
   });
 
   it('can be read in a report, short enough for a phone', () => {
-    expect(reachWords(MY_DEFAULTS, 'texture')).toBe('50%: 2.5, 4, 5, 6, 10, 25 cm');
+    expect(reachWords(at(50, 100), 'texture')).toBe('50%: 2.5, 4, 5, 6, 10, 25 cm');
     expect(reachWords(at(50, 55, { full: 4 }), 'material')).toBe('55%: 4*, 6.6, 11, 27.5 cm');
     expect(reachWords(at(200, 200, Object.fromEntries(REACHES.map((r) => [r.id, r.most]))), 'texture').length).toBeLessThan(40);
   });

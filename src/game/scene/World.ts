@@ -32,7 +32,7 @@ import { Course, STEER_RATE } from '../controls/course';
 import { LayoutBox } from '../controls/layout';
 import { Pacing } from '../controls/pacing';
 import { cockpit } from '../controls/cockpit';
-import { shareOfPush } from '../controls/thumbs';
+import { ringOf, shareOfPush } from '../controls/thumbs';
 import { Hud } from '../controls/Hud';
 import { Recorder } from '../dev/Recorder';
 import { bearingOf, type Moment } from '../dev/recording';
@@ -56,6 +56,7 @@ import { copy, set, v3 } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
+import { drawEach } from './drawEach';
 import { SpeedBlur } from './SpeedBlur';
 import { FrameCount } from './frameCount';
 import { HoldFps } from './holdFps';
@@ -77,6 +78,8 @@ export interface WorldOptions {
 const SKYWARD = v3(0, 1, 0);
 /** Milliseconds the loading screen waits for the pictures once everything else is there. */
 const PICTURES_WAIT = 4000;
+/** Slower than this over the ground, cm/s, she is going nowhere. */
+const STANDS = 0.1;
 /** What things wear while it is measured what their colours take. */
 const PLAIN = new THREE.MeshBasicMaterial({ color: 0x8a8578 });
 
@@ -126,6 +129,8 @@ export class World {
   private under = false;
   /** How she really moved over the last few frames, cm/s, world axes. */
   private readonly going = v3();
+  /** What the thumbs asked of her in the last frame, for the recorder. */
+  private readonly asked = { right: 0, ahead: 0, locked: false, steer: 0 };
   private readonly frames = new FrameCount();
   /** What Auto sharpness has come to. */
   private readonly hold = new HoldFps();
@@ -307,6 +312,7 @@ export class World {
 
     const input = this.controls.read();
     const { locked } = input;
+    Object.assign(this.asked, { right: input.moveX, ahead: input.moveY, locked, steer: input.steer });
     if (locked && !this.wasLocked) this.course.begin(body, this.camera.ahead, input.lockX, input.lockY);
     this.wasLocked = locked;
     // The camera is the player's own. Only steering brings it round, with her.
@@ -386,13 +392,18 @@ export class World {
 
   /** The nest, and whether there is anything to be seen outside it. */
   private stayIn(dt: number): void {
-    const { home, island, detail, body } = this, { lx, lz } = toLocal(body.at);
+    const { home, detail, body } = this, { lx, lz } = toLocal(body.at);
     home.update(this.feet.set(lx, body.height, lz), this.passes.near.position, this.options.link.settings.now, dt);
+    detail.resting = home.deep;
     if (this.under === !home.outside) return;
     this.under = !home.outside;
-    detail.hide(this.under);
-    island.shown = !this.under;
-    this.passes.shades = !this.under;
+    this.showOutside(!this.under);
+  }
+
+  private showOutside(on: boolean): void {
+    this.detail.hide(!on);
+    this.island.shown = on;
+    this.passes.shades = on;
   }
 
   /** The nest is dug to another design. Whoever was in the old one wakes up in the new one's nursery. */
@@ -469,7 +480,8 @@ export class World {
   render(): void {
     const began = performance.now(), apart = this.recorder.wantsTriangles;
     this.markFar();
-    if (this.drawn === 2) this.buildThinned();
+    // The second picture is the last one behind the loading screen (`app/Game.ts`).
+    if (this.drawn === 1) this.drawAll();
     this.drawn += 1;
     this.look();
     this.passes.render(this.scene, this.island.background, apart ? this.partOf : null);
@@ -582,7 +594,8 @@ export class World {
 
   /** How things are now, for the recorder. */
   private moment(): Moment {
-    const { island, detail, body, passes: { near }, options: { gl, link } } = this, { x, y, z } = near.position;
+    const { island, detail, body, going, asked, passes: { near }, options: { gl, link } } = this, { x, y, z } = near.position;
+    const push = Math.hypot(asked.right, asked.ahead), away = Math.hypot(going.x, going.z);
     const eye = toWorld(local(x, z)), look = near.getWorldDirection(new THREE.Vector3()), habitat = island.habitat.at(body.at), { parts } = detail;
     const sent = (root: THREE.Object3D): number => {
       let n = 0;
@@ -596,7 +609,8 @@ export class World {
       place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(link.worldMs(), link.settings.now)),
       at: v3(body.at.wx, body.height, body.at.wz), aboveGround: body.height - detail.heightAt(body.at),
       on: body.mode === 'surface' ? this.surface.nearest(body.at, body.height, newHit()).kind : null, land: { kind: habitat.kind, slope: habitat.slopeDegrees },
-      ant: { mode: body.mode, flying: isFlying(body), speed: body.speed, facing: bearingOf(body.forward.x, body.forward.z), up: copy(v3(), body.up), stamina: body.stamina },
+      ant: { mode: body.mode, flying: isFlying(body), speed: body.speed, going: away < STANDS ? null : bearingOf(going.x, going.z), climbing: going.y, facing: bearingOf(body.forward.x, body.forward.z), up: copy(v3(), body.up), stamina: body.stamina },
+      stick: { ...asked, push, ring: ringOf(push), pace: this.mine.now.pace },
       camera: {
         at: v3(eye.wx, y, eye.wz), facing: bearingOf(look.x, look.z), tilt: (Math.asin(-look.y) * 180) / Math.PI,
         fromHer: Math.hypot(eye.wx - body.at.wx, y - body.height, eye.wz - body.at.wz), fov: near.fov, herOwnEyes: this.camera.firstPerson,
@@ -625,14 +639,20 @@ export class World {
   private look(): void {
     const { island, detail, view, sight, passes: { near } } = this;
     view.look(near);
-    island.terrain.look(view);
+    // What she carries goes with her into the nest. The rest of it stays outside, and nobody asks what of it is in view.
     detail.look(view, sight);
+    if (this.under) return;
+    island.terrain.look(view);
     sight.cut(island.objects.group, island.objects.work.refreshes, view, detail.shades());
   }
 
-  /** Have the chip build the materials that can thin while she is still looking round, or the first leaf in the way would stop the picture for a moment. */
-  private buildThinned(): void {
-    this.detail.wearThinned(true);
+  /** Have the chip get everything ready that she may come to see, or it would stop the picture as she comes out, and again with the first leaf in the way. */
+  private drawAll(): void {
+    const { island, detail, passes } = this, outside = [island.terrain.group, island.ocean.group, island.objects.group, detail.group];
+    this.showOutside(true);
+    drawEach(outside, () => passes.render(this.scene, island.background));
+    detail.wearThinned(true);
+    drawEach(outside, () => passes.render(this.scene, island.background));
     // And whatever she and other ants wear from farther off, whole and fading.
     for (const view of this.samples) {
       view.tryOn();
@@ -640,7 +660,8 @@ export class World {
     }
     this.options.gl.compile(this.scene, this.passes.near);
     for (const view of this.samples.splice(0)) view.dispose();
-    this.detail.wearThinned(this.detail.see.on);
+    detail.wearThinned(detail.see.on);
+    this.showOutside(!this.under);
   }
 
   /** As many dots as she asked for and the screen has. */

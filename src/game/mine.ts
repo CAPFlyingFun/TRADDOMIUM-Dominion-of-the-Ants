@@ -83,8 +83,8 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('fov', 'Field of view', '°', 60, 40, 90, 1),
   dial('holdFps', 'Frame rate to hold', 'FPS', PHONE ? 30 : 60, 20, 60, 5),
   dial('leastSharp', 'Never softer than', 'x', 1, 1, 2.5, 0.25),
-  dial('textureReach', 'Texture Distance', '%', 50, 10, 200, 5),
-  dial('materialReach', 'Material Complexity Distance', '%', 50, 10, 200, 5),
+  dial('textureReach', 'Texture Distance', '%', 100, 10, 200, 5),
+  dial('materialReach', 'Material Complexity Distance', '%', 100, 10, 200, 5),
 ]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({

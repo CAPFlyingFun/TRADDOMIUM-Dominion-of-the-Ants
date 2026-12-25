@@ -753,9 +753,10 @@ describe('the menu panel', () => {
     expect(part('set-detail').hidden).toBe(false);
     expect(part('set-graphics').hidden).toBe(true);
     expect(tab('graphics').getAttribute('aria-selected')).toBe('true');
-    expect([shown('Texture Distance'), shown('Material Complexity Distance'), shown('Full detail to'), shown('2048 pixels to')]).toEqual(['50%', '50%', '2.5 cm', '2.5 cm']);
+    expect([shown('Texture Distance'), shown('Material Complexity Distance'), shown('Full detail to'), shown('2048 pixels to')]).toEqual(['100%', '100%', '5.0 cm', '5.0 cm']);
+    mine.change({ materialReach: 50 });
     press('Material Complexity Distance', 1);
-    expect([mine.now.materialReach, mine.now.textureReach, shown('Full detail to')]).toEqual([55, 50, '2.8 cm']);
+    expect([mine.now.materialReach, mine.now.textureReach, shown('Full detail to')]).toEqual([55, 100, '2.8 cm']);
     // One by itself stays where it was put, until Auto.
     press('Full detail to', 1);
     expect([mine.now.ownReach, shown('Full detail to')]).toEqual([{ full: 3 }, '3.0 cm']);
@@ -764,7 +765,7 @@ describe('the menu panel', () => {
     press('Full detail to', 2);
     expect([mine.now.ownReach, shown('Full detail to')]).toEqual([{}, '5.0 cm']);
     part('set-reset').click();
-    expect([mine.now.materialReach, mine.now.textureReach]).toEqual([50, 50]);
+    expect([mine.now.materialReach, mine.now.textureReach]).toEqual([100, 100]);
     part('set-back').click();
     expect(part('set-graphics').hidden).toBe(false);
   });

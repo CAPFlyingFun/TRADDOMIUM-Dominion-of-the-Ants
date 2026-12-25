@@ -78,6 +78,9 @@ export class GroundDetail implements SolidSource {
   /** How far round her the fine ground is drawn, cm. */
   fine = 0;
   private hidden = false;
+  /** She is so deep in a nest that none of this need follow her: it is caught up with on her way out, before she can see it. */
+  resting = false;
+  private rested = false;
   /** The nest under all this. Its mound is part of the ground. */
   nest: Nest | null = null;
   private readonly was = { wx: 0, wz: 0, known: false };
@@ -171,7 +174,7 @@ export class GroundDetail implements SolidSource {
     this.solids.clear();
   }
 
-  /** Down in a nest nothing of this is to be seen. It goes on, but isn't drawn: all but what somebody laid down, which may be in there with her. */
+  /** Down in a nest nothing of this is to be seen, and it isn't drawn: all but what somebody laid down, which may be in there with her. */
   hide(on: boolean): void {
     this.hidden = on;
     this.mesh.group.visible = this.things.group.visible = this.fine > 0 && !on;
@@ -224,12 +227,15 @@ export class GroundDetail implements SolidSource {
     this.mesh.group.visible = near && !this.hidden;
     this.things.group.visible = near && !this.hidden;
     if (near) {
-      if (this.mesh.update(at, above, this.speed)) {
+      const rests = this.hidden && this.resting && this.mesh.settled && this.things.settled;
+      if (this.rested && !rests) this.mesh.wake(at);
+      this.rested = rests;
+      if (rests ? this.mesh.renewed() : this.mesh.update(at, above, this.speed)) {
         // A finer piece of the survey arrived: everything stands somewhere else now.
         if (this.nest !== null) this.nest.base = this.options.baseHeight(this.nest.at);
         this.layAnew();
       }
-      this.things.update(at, height, above, this.speed, length, clock);
+      if (!rests) this.things.update(at, height, above, this.speed, length, clock);
       if (first) this.things.finish();
     }
     this.moved.look(at);
@@ -287,7 +293,7 @@ export class GroundDetail implements SolidSource {
 
   /** Before the picture is taken: only what is in it. */
   look(view: View, sight: InSight): void {
-    this.mesh.look(view);
+    if (this.mesh.group.visible) this.mesh.look(view);
     if (this.things.group.visible) sight.cut(this.things.group, this.things.written, view, this.shades());
     sight.cut(this.movedView.group, this.movedView.written, view, this.shades());
   }

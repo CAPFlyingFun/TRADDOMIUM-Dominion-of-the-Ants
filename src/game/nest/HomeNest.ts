@@ -17,7 +17,7 @@ import { HOME, HOME_FACES, HOME_SEED } from './site';
 import type { AntPose } from '../ants/body';
 import { bodyLength } from '../ants/kinds';
 import { CombinedSurface, type SurfaceWorld } from '../ground/surface';
-import type { WorldSettings } from '../settings';
+import { CAVE, type WorldSettings } from '../settings';
 import { Residents } from './Residents';
 import { furnish } from './rooms';
 
@@ -49,6 +49,8 @@ export class HomeNest {
   private readonly lean = { x: 0, z: 0 };
   /** Is anything outside to be seen from where the eye is? */
   outside = true;
+  /** Is the eye so far in that there is time to get all of it ready again on the way out? */
+  deep = false;
   /** Is the eye in the nest? */
   inside = false;
 
@@ -120,6 +122,7 @@ export class HomeNest {
     if (!this.inside || seesOut(nest.hollow, this.spots, e.x, e.y, e.z)) this.unseen = 0;
     else this.unseen += dt;
     this.outside = this.unseen < LINGER;
+    this.deep = this.inside && nest.plan.mouths.every((m) => Math.hypot(m.at.x - e.x, m.at.y - e.y, m.at.z - e.z) > CAVE.wakes);
     this.view.update(this.her, this.inside, detail.fine);
     this.residents.update(settings, dt, this.bare, this.inside, eye);
     lightNest(nest, this.lean, this.her);

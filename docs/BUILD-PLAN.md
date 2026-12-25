@@ -65,7 +65,7 @@ At 30 FPS a frame may take 33 ms. These are the two v3.0.31 recordings (Flyer, t
 **It is not the motion blur.** That was the guess in draft 1, and the second recording shows that it is wrong: the starting spot is as slow without it. The flights weren’t the same, so the other rows can’t be compared closely. Two things do show:
 
 - **Close to the ground is slow.** Under 5 cm a frame took 58 ms, and above 30 cm about 31, though the triangles only drop by a fifth.
-- **The phone changes speed by itself.** In mid-air it went from 34 to 17 ms from one moment to the next, with nothing changed. Two recordings of December 24 show it is the whole phone: when the picture gets slow, the game’s own code takes almost twice as long too.
+- **The phone changes speed by itself.** In mid-air it went from 34 to 17 ms from one moment to the next, with nothing changed. In the recordings of December 24 it keeps its full speed for some 8 to 17 seconds of drawing without a rest, then goes at less than half of it, from one frame to the next, and never did so while it held 60 in the nest. That looks like a limit on power. What exactly sets it off isn’t known.
 
 So v3.0.32 has a test in DEV, “What’s slow?”, that leaves out one part of the picture at a time and times each on the phone. It found that the close ground takes most of the picture: about 47 of 74 ms while the phone runs slow. That is made cheaper next (v3.0.34), without lowering textures or depth maps. Then insects get a fixed share of each frame. First guess: the 12 nearest think and walk fully, up to 40 are drawn, and the rest are only numbers. The stress test sets the real limits.
 
@@ -97,7 +97,7 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 |---|---|---|
 | **v3.0.32 Foundation** | The world remembers: you come back where you left, and what you moved is still there. “What’s slow?” in DEV. The shared rules underneath. | One agent |
 | **v3.0.33 Anthill** | A real nest near the start with a queen and brood. Crawl in and out. You begin there and come back there. | Agents 4 and 3 |
-| **v3.0.34 Faster ground** | The ground close to you, and the nest’s walls, cost less and look the same. Graphics gets Advanced Detail: how far textures and material effects reach, each with its own multiplier, 50% to begin with and 100% as before. The original stays in DEV to compare. The sea stays hidden while you’re in the nest. | One agent |
+| **v3.0.34 Faster ground** | The ground close to you, and the nest’s walls, cost less and look the same. Graphics gets Advanced Detail: how far textures and material effects reach, each with its own multiplier, 100% to begin with, which is as before. The original stays in DEV to compare. The sea stays hidden while you’re in the nest. What the phone has to get ready for the outside is done on the loading screen, not as you land. Deep in the nest the ground outside rests. The recording also says which way you’re going and where the joystick is. | One agent |
 | **v3.0.35 Hatchling** | You hatch small and grow through five stages. Health, food and water. Dying and waking up at home. XP and levels. | Agent 2 |
 | **v3.0.36 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
 | **v3.0.37 Living insects** | Aphids, earthworms, flies, and world ants going in and out of the nest. Flyers fly with you. Small insects can be carried. | Agents 3 and 1 |
