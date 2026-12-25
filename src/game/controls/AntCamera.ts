@@ -44,6 +44,9 @@ const LOWEST_ORBIT = 0.1;
 /** Body lengths above her feet that the view is centred on, and the share of the distance it is raised by. */
 const CENTRE = 0.3;
 const RAISE = 0.13;
+/** Radians. Begun toward something, that is no higher in the picture than this over its middle, clear of the compass; and body lengths she goes until the view is down to where it usually is. */
+const IN_SIGHT = 0.12;
+const SEEN_FOR = 12;
 /** Where her eyes are, body lengths above her feet and ahead of her middle. */
 const EYES_UP = 0.36;
 const EYES_AHEAD = 0.46;
@@ -82,6 +85,11 @@ export class AntCamera {
   private eyesPitch = 0;
   /** How far down it nods on top of that, for as long as the phone is tipped. */
   private nod = 0;
+  /** How much less it looks down, to begin with, so that what she was turned to is in the picture. */
+  private lift = 0;
+  /** What that is, cm from her feet, until the first picture is made. */
+  private toward: Vec3 | null = null;
+  private readonly reaches = { out: 0, over: 0 };
   /** Body lengths: what the pinch asked for, and what is shown on the way there. */
   private wanted = START_DISTANCE;
   private distance = START_DISTANCE;
@@ -112,7 +120,7 @@ export class AntCamera {
 
   /** How far down it looks, all told. */
   private get down(): number {
-    return this.firstPerson ? clamp(this.eyesPitch + this.nod, -EYES_PITCH, EYES_PITCH) : clamp(this.pitch + this.nod, PITCH_UP, PITCH_DOWN);
+    return this.firstPerson ? clamp(this.eyesPitch + this.nod, -EYES_PITCH, EYES_PITCH) : clamp(this.pitch + this.nod - this.lift, PITCH_UP, PITCH_DOWN);
   }
 
   /** Turn the view by this frame's drag, before the ant moves. `along`: how far she is being steered to the right, for the view to come round with her, radians. */
@@ -138,6 +146,38 @@ export class AntCamera {
     return this.answer;
   }
 
+  /** She is somewhere else altogether: the next picture begins behind her, looking the way she does. `toward`: with this in it, cm from her feet. */
+  startAfresh(toward: Vec3 | null = null): void {
+    this.placed = false;
+    this.lift = 0;
+    this.toward = toward;
+  }
+
+  /** She has become smaller: what is before her there stays in the picture. */
+  keepIn(toward: Vec3, lengthCm: number): void {
+    if (this.placed && !this.firstPerson) this.takeIn(toward, lengthCm);
+  }
+
+  /** How high over her feet the camera is with no walls about, and how far behind her, for looking this far down: body lengths. */
+  private armFor(down: number): { readonly out: number; readonly over: number } {
+    const orbit = Math.max(LOWEST_ORBIT, down);
+    // Looking up, the centre comes down to her so she stays in the picture.
+    this.reaches.out = Math.cos(orbit) * this.distance;
+    this.reaches.over = (Math.sin(orbit) + RAISE * clamp((down - PITCH_UP) / 0.5, 0, 1)) * this.distance;
+    return this.reaches;
+  }
+
+  /** The smaller she is the nearer the camera, and what is before her goes out at the top of the picture. Look up until it is back in. */
+  private takeIn({ x, y, z }: Vec3, L: number): void {
+    const { up, ahead } = this.view, off = x * ahead.x + y * ahead.y + z * ahead.z, high = x * up.x + y * up.y + z * up.z;
+    // To her side or behind her it isn't in the picture, and isn't looked for.
+    if (off <= 0 || Math.sqrt(Math.max(0, x * x + y * y + z * z - off * off - high * high)) > off) return;
+    for (; this.lift < START_PITCH - PITCH_UP; this.lift += 0.02) {
+      const { out, over } = this.armFor(this.down);
+      if (this.down - Math.atan2((CENTRE + over) * L - high, off + out * L) < IN_SIGHT) return;
+    }
+  }
+
   /** Place the camera, after the ant has moved. With `dt` 0 it is only put back where it was, for a moved origin. */
   follow(body: AntBody, lengthCm: number, ground: SurfaceWorld, dt: number): void {
     if (dt > 0 || !this.placed) this.work(body, lengthCm, ground, dt);
@@ -157,7 +197,10 @@ export class AntCamera {
     // Banking and tumbling in the air are hers, not the picture's.
     else view.settle(body.mode === 'surface' ? body.up : SKYWARD, dt);
     this.catchUp(body, L, dt);
+    if (this.toward !== null) this.takeIn(this.toward, L);
+    this.toward = null;
     this.placed = true;
+    if (this.lift > 0) this.lift = Math.max(0, this.lift - (START_PITCH * body.speed * dt) / (L * SEEN_FOR));
 
     const { up, ahead } = view;
     if (this.firstPerson) {
@@ -169,12 +212,7 @@ export class AntCamera {
     }
 
     this.distance += (this.wanted - this.distance) * (dt > 0 ? closing(dt, 0.07) : 1);
-    const d = this.distance * L, { down } = this;
-    const orbit = Math.max(LOWEST_ORBIT, down);
-    // Looking up, the centre comes down to her so she stays in the picture.
-    const raise = RAISE * clamp((down - PITCH_UP) / 0.5, 0, 1) * d;
-    const out = Math.cos(orbit) * d;
-    const rise = Math.sin(orbit) * d + raise;
+    const { out: behind, over: risen } = this.armFor(this.down), out = behind * L, rise = risen * L;
     // From her own middle, wherever the picture has got to: uphill the lag would begin the arm under her feet, in the ground, and leave no room for it.
     const h = L * CENTRE, over = rise + this.lag;
     set(base, up.x * h, up.y * h, up.z * h);

@@ -49,11 +49,11 @@ import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySetti
 import { Forage } from '../forage/Forage';
 import { MyLife } from '../life/MyLife';
 import { HomeNest } from '../nest/HomeNest';
-import { birthPlace } from '../nest/plan';
-import { birthSpot } from '../nest/site';
+import { queenPlace, wakePlace } from '../nest/plan';
+import { wakeSpot } from '../nest/site';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
 import { INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
-import { copy, set, v3 } from '../vec';
+import { copy, set, v3, type Vec3 } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
@@ -84,6 +84,9 @@ const PICTURES_WAIT = 4000;
 const STANDS = 0.1;
 /** Higher than this over the ground, cm, none of it is right before her eyes. */
 const CLOSE_BY = 5;
+/** Nearer to the queen than this, cm, is in her room; and how high over the floor her middle is. */
+const BY_QUEEN = 8;
+const QUEEN_MIDDLE = 0.25;
 /** What things wear while it is measured what their colours take. */
 const PLAIN = new THREE.MeshBasicMaterial({ color: 0x8a8578 });
 
@@ -130,6 +133,8 @@ export class World {
   private readonly course = new Course();
   private wasLocked = false;
   private flew = false;
+  /** How long she was in the last picture, cm. */
+  private long = 0;
   /** Pictures drawn so far. */
   private drawn = 0;
   private readonly feet = new THREE.Vector3();
@@ -211,8 +216,8 @@ export class World {
     this.surface = new CombinedSurface(this.detail, this.detail, (at) => island.waterAt(at));
     this.bare = new CombinedSurface(this.detail, null, (at) => island.waterAt(at));
 
-    // A life begins on the nursery's floor. Anywhere else that height says nothing, and she is put on the ground.
-    this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn, this.bornAt));
+    // A life begins on the floor of the nest, before the queen. Anywhere else that height says nothing, and she is put on the ground.
+    this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn, this.floorAt(link.spawn)));
     this.life = new MyLife(link, this.body);
     arrive(this.body, link.stood, this.surface);
     this.me = new AntView(identity.kind);
@@ -225,6 +230,7 @@ export class World {
 
     this.controls = new Controls(options.host, this.mine, this.layout);
     this.camera = new AntCamera(this.passes.near);
+    if (link.stood === null) this.faceHome();
     this.hud = new Hud({
       settings: link.settings,
       mine: this.mine,
@@ -301,10 +307,24 @@ export class World {
     });
   }
 
-  /** A height in the nursery, a little over its floor. */
-  private get bornAt(): number {
-    const { nest } = this.home;
-    return nest.base + birthPlace(nest.plan, 0).floor + 1.2;
+  /** A height a little over the floor of the room a life begins in, or goes on in. */
+  private floorAt({ wx, wz }: WorldPoint): number {
+    const { nest: { plan, base }, queen } = this.home;
+    return base + (Math.hypot(queen.at.wx - wx, queen.at.wz - wz) < BY_QUEEN ? queenPlace(plan) : wakePlace(plan, 0)).floor + 1.2;
+  }
+
+  /** From her feet to the middle of the queen, or null when she isn't in her room. */
+  private toQueen(): Vec3 | null {
+    const { home: { queen }, body } = this, to = v3(queen.at.wx - body.at.wx, queen.height + QUEEN_MIDDLE - body.height, queen.at.wz - body.at.wz);
+    return Math.hypot(to.x, to.y, to.z) < BY_QUEEN ? to : null;
+  }
+
+  /** Turned to the queen if she is right there, and with her in the picture. */
+  private faceHome(): void {
+    const to = this.toQueen(), far = to === null ? 0 : Math.hypot(to.x, to.z);
+    if (to !== null && far > 0) set(this.body.forward, to.x / far, 0, to.z / far);
+    else set(this.body.forward, 0, 0, 1);
+    this.camera.startAfresh(to);
   }
 
   /** What of the settings is not the island's own to see to. */
@@ -419,6 +439,10 @@ export class World {
     link.update(down ? null : pose, body.growth);
 
     const length = bodyLength(body, settings), inTheWay = this.camera.firstPerson ? this.surface : this.bare;
+    // The smaller she is the nearer the camera, and then what is before her is over the top of the picture: never the queen (Joshua, 2026-12-25).
+    const queen = length < this.long ? this.toQueen() : null;
+    if (queen !== null) this.camera.keepIn(queen, length);
+    this.long = length;
     this.camera.follow(body, length, inTheWay, dt);
     const hour = gameHour(link.worldMs(), settings);
     this.passes.sync();
@@ -476,7 +500,7 @@ export class World {
   private digAnew(settings: WorldSettings): void {
     const { body, home } = this, within = home.hasIn(body);
     home.build(settings);
-    if (within) this.wakeAtHome(birthSpot(0, home.nest.design));
+    if (within) this.wakeAtHome(wakeSpot(0, home.nest.design));
   }
 
   /** Dead, or on her way to waking up at home: once the ground there has come, she does. */
@@ -490,15 +514,15 @@ export class World {
     body.spent = false;
   }
 
-  /** On the nursery's floor, on her feet. */
+  /** On the floor of that room, on her feet. */
   private wakeAtHome(at: WorldPoint): void {
     const { body } = this;
     body.at = worldPoint(at.wx, at.wz);
-    body.height = this.surface.groundAt(body.at, this.bornAt);
+    body.height = this.surface.groundAt(body.at, this.floorAt(at));
     set(body.up, 0, 1, 0);
-    set(body.forward, 0, 0, 1);
     body.mode = 'surface';
     arrive(body, null, this.surface);
+    this.faceHome();
   }
 
   /** The ant of this id as she is drawn, or null when she isn't. */

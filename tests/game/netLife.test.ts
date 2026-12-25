@@ -12,7 +12,7 @@ import type { Happened } from '../../src/game/life/happenings';
 import { newLife, type Life } from '../../src/game/life/life';
 import { sourceName } from '../../src/game/life/names';
 import { SLEEP_SECONDS } from '../../src/game/life/needs';
-import { birthSpot, HOME } from '../../src/game/nest/site';
+import { birthSpot, HOME, wakeSpot } from '../../src/game/nest/site';
 import { Host, type RoomSave } from '../../src/game/net/Host';
 import { openLocalWorld, type Identity, type WorldLink } from '../../src/game/net/link';
 import { readSpotOut } from '../../src/game/net/things';
@@ -27,7 +27,7 @@ for (let gx = Math.floor((HOME.wx - 80) / DEW_APART); gx <= (HOME.wx + 80) / DEW
   for (let gz = Math.floor((HOME.wz - 80) / DEW_APART); gz <= (HOME.wz + 80) / DEW_APART; gz += 1) {
     const d = dewAt(gx, gz), s = birthSpot(0, 1);
     if (d === null) bare.push(sourceName('dew', gx, gz));
-    else if (Math.hypot(d.at.wx - s.wx, d.at.wz - s.wz) < 55) drops.push(sourceName('dew', gx, gz));
+    else if (Math.hypot(d.at.wx - s.wx, d.at.wz - s.wz) < 58) drops.push(sourceName('dew', gx, gz));
   }
 }
 const [DEW] = drops;
@@ -311,7 +311,7 @@ describe('dying', () => {
       expect(b.link.things.get(thing)?.by).toBeUndefined();
       await room.run(SLEEP_SECONDS * 1000 + 500);
       expect(a.link.life).toMatchObject({ level: 2, health: 1, food: expect.closeTo(0.5, 2), water: expect.closeTo(0.5, 2), growth: expect.closeTo(from, 2) });
-      const near = Math.min(...[0, 1, 2].map((i) => Math.hypot(a.body!.at.wx - birthSpot(i, 1).wx, a.body!.at.wz - birthSpot(i, 1).wz)));
+      const near = Math.min(...[0, 1, 2].map((i) => Math.hypot(a.body!.at.wx - wakeSpot(i, 1).wx, a.body!.at.wz - wakeSpot(i, 1).wz)));
       expect(near, 'in the nursery').toBeLessThan(0.1);
       expect(heard.filter((h) => h.who === a.link.me && (h.what === 'died' || h.what === 'woke')).map((h) => [h.what, (h as { at: string }).at])).toEqual([['died', 'BJ22-b5'], ['woke', 'n:0']]);
       // And she walks on from there as if nothing had been.
@@ -339,7 +339,7 @@ describe('dying', () => {
       await room.run(20_000);
       expect(a.link.status.state).toBe('online');
       expect([woke, a.link.life.health]).toEqual([1, 1]);
-      expect(Math.hypot(a.body!.at.wx - birthSpot(0, 1).wx, a.body!.at.wz - birthSpot(0, 1).wz)).toBeLessThan(5);
+      expect(Math.hypot(a.body!.at.wx - wakeSpot(0, 1).wx, a.body!.at.wz - wakeSpot(0, 1).wz)).toBeLessThan(5);
       a.drive.push = 1;
       await room.run(2000);
       expect(a.corrections).toBe(0);
@@ -420,7 +420,7 @@ describe('a world of her own', () => {
     again.close();
   });
 
-  it('begins again as a hatchling in the nursery with one press, out of a save from before there were lives', async () => {
+  it('begins again as a hatchling before the queen with one press, out of a save from before there were lives', async () => {
     kept = null;
     const first = await open();
     first.close();
@@ -438,9 +438,9 @@ describe('a world of her own', () => {
     link.happenings.on('hatched', ({ who }) => heard.push(who));
     link.tryOut({ hatch: true });
     await play(link, 1);
-    const nursery = birthSpot(0, DEFAULT_SETTINGS.nestDesign);
+    const before = birthSpot(0, DEFAULT_SETTINGS.nestDesign);
     expect(beds).toHaveLength(1);
-    expect(Math.hypot(beds[0].wx - nursery.wx, beds[0].wz - nursery.wz)).toBeLessThan(3);
+    expect(Math.hypot(beds[0].wx - before.wx, beds[0].wz - before.wz)).toBeLessThan(3);
     expect(heard).toEqual([link.me]);
     expect(link.life).toMatchObject({ growth: expect.closeTo(0, 2), health: 1, food: expect.closeTo(1, 2), level: 1, xp: 0, firsts: [], crop: [] });
     link.close();

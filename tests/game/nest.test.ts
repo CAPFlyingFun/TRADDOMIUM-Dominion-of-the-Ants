@@ -6,8 +6,8 @@ import { stepAnt } from '../../src/game/ants/motion';
 import { MARCH, RUSH } from '../../src/game/ants/paces';
 import { newHit } from '../../src/game/ground/surface';
 import { FAR, Hollow } from '../../src/game/nest/hollow';
-import { birthPlace, DESIGNS, planNest, roomOf } from '../../src/game/nest/plan';
-import { birthSpot, CLEARED, HOME, HOME_FACES, HOME_SEED } from '../../src/game/nest/site';
+import { birthPlace, DESIGNS, planNest, queenPlace, roomOf, wakePlace } from '../../src/game/nest/plan';
+import { birthSpot, CLEARED, HOME, HOME_FACES, HOME_SEED, wakeSpot } from '../../src/game/nest/site';
 import { Lookout } from '../../src/game/nest/lookout';
 import { furnish } from '../../src/game/nest/rooms';
 import { skinOf } from '../../src/game/nest/skin';
@@ -93,9 +93,9 @@ describe('the hollow', () => {
 });
 
 /** Walk her along a way with the camera behind her, turned toward where she is going as a thumb would. */
-function walkAlong(kind: AntKindId, design: number, back: boolean, pace: typeof MARCH, dt: number): { readonly seconds: number; readonly arrived: boolean; readonly gap: number; readonly fell: number } {
+function walkAlong(kind: AntKindId, design: number, back: boolean, pace: typeof MARCH, dt: number, from: typeof birthPlace): { readonly seconds: number; readonly arrived: boolean; readonly gap: number; readonly fell: number } {
   const { nest, surface } = nestPlace(design), { plan } = nest, L = bodyLength(kind, DEFAULT_SETTINGS), hit = newHit();
-  const { at, out } = plan.mouths[0], outside = v3(at.x + out.x * 9, 0, at.z + out.z * 9), birth = birthPlace(plan, 0);
+  const { at, out } = plan.mouths[0], outside = v3(at.x + out.x * 9, 0, at.z + out.z * 9), birth = from(plan, 0);
   const inner = wayThrough(plan, v3(birth.x, birth.floor + 1, birth.z), at), way: Vec3[] = back ? [outside, ...inner.reverse()] : [...inner, outside];
   const first = way[0], start = world(nest.at.wx + first.x, nest.at.wz + first.z);
   const body = newBody(kind, start, surface.groundAt(start, back ? undefined : nest.base + birth.floor + 1));
@@ -124,13 +124,15 @@ function walkAlong(kind: AntKindId, design: number, back: boolean, pace: typeof 
 describe('crawling in and out', () => {
   for (const design of KINDS) {
     for (const kind of ANT_KIND_IDS) {
-      it(`${DESIGNS[design - 1]}: a ${kind} gets from the nursery out into the open and back again, on her feet all the way`, () => {
+      it(`${DESIGNS[design - 1]}: a ${kind} gets from the queen and from the nursery out into the open and back again, on her feet all the way`, () => {
         for (const [pace, dt] of [[MARCH, 1 / 60], [RUSH, 1 / 20]] as const) {
           for (const back of [false, true]) {
-            const went = walkAlong(kind, design, back, pace, dt), what = `${back ? 'in' : 'out'} at pace ${pace}, ${Math.round(1 / dt)} frames`;
-            expect(went.arrived, `${what}: arrived after ${went.seconds.toFixed(0)} s`).toBe(true);
-            expect(went.fell, what).toBe(0);
-            expect(went.gap, what).toBeLessThan(0.08);
+            for (const from of [birthPlace, wakePlace]) {
+              const went = walkAlong(kind, design, back, pace, dt, from), what = `${from.name}, ${back ? 'in' : 'out'} at pace ${pace}, ${Math.round(1 / dt)} frames`;
+              expect(went.arrived, `${what}: arrived after ${went.seconds.toFixed(0)} s`).toBe(true);
+              expect(went.fell, what).toBe(0);
+              expect(went.gap, what).toBeLessThan(0.08);
+            }
           }
         }
       }, 60_000);
@@ -190,16 +192,25 @@ describe('the nest in its place', () => {
     }
   });
 
-  it('is where a life begins: on the nursery floor, and nobody on top of anybody', () => {
-    for (const design of KINDS) {
-      const { nest, surface } = nestPlace(design), { floor } = birthPlace(nest.plan, 0), hit = newHit();
-      const spots = Array.from({ length: 16 }, (_, i) => birthSpot(i, design));
+  it('is where a life begins and goes on: on the floor before the queen and in the nursery, and nobody on top of anybody', () => {
+    for (const design of KINDS) for (const [place, spot] of [[birthPlace, birthSpot], [wakePlace, wakeSpot]] as const) {
+      const { nest, surface } = nestPlace(design), { floor } = place(nest.plan, 0), hit = newHit();
+      const spots = Array.from({ length: 16 }, (_, i) => spot(i, design)), queen = queenPlace(nest.plan);
       spots.forEach((s, i) => {
         const height = surface.groundAt(s, nest.base + floor + 1);
         expect(Math.abs(height - nest.base - floor)).toBeLessThan(0.7);
         expect(Math.abs(surface.nearest(s, height, hit).distance)).toBeLessThan(0.02);
         expect(hit.normal.y).toBeGreaterThan(0.7);
         for (const t of spots.slice(0, i)) expect(Math.hypot(s.wx - t.wx, s.wz - t.wz)).toBeGreaterThan(0.95);
+        const far = Math.hypot(s.wx - nest.at.wx - queen.x, s.wz - nest.at.wz - queen.z);
+        if (place !== birthPlace) return void expect(far, 'not in her room').toBeGreaterThan(10);
+        // Clear of her, and with her in plain sight: nothing of the nest is between them.
+        expect(far).toBeGreaterThan(1.4);
+        expect(far, 'in her room, as World tells it').toBeLessThan(6);
+        for (let d = 0; d < far - 0.6; d += 0.1) {
+          const k = d / far;
+          expect(nest.outside(s.wx + (nest.at.wx + queen.x - s.wx) * k, height + 0.5, s.wz + (nest.at.wz + queen.z - s.wz) * k)).toBeLessThan(0);
+        }
       });
     }
     expect(HOME.wx).toBeGreaterThan(0);

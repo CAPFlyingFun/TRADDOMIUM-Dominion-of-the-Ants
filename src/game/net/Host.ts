@@ -45,7 +45,7 @@ import { Keeper, type Kept } from '../life/Keeper';
 import { grownLife, newLife, readLife, type Life } from '../life/life';
 import { nestName } from '../life/names';
 import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
-import { birthSpot } from '../nest/site';
+import { birthSpot, wakeSpot } from '../nest/site';
 import { readSettings, type WorldSettings } from '../settings';
 import { territoryAt, territoryName } from '../world/grid';
 import { Territories, type Visitor } from '../world/territories';
@@ -536,9 +536,9 @@ export class Host {
     for (const link of this.links) link.shown[seat] = 0;
   }
 
-  /** In the nursery. How high that is she finds out for herself. */
-  private putHome(member: Member): void {
-    const spot = this.freeSpot(), { pose } = member;
+  /** Before the queen with a new life, in the nursery with one that goes on. How high that is she finds out for herself. */
+  private putHome(member: Member, spotOf = birthSpot): void {
+    const spot = this.freeSpot(member, spotOf), { pose } = member;
     pose.x = Math.round(spot.wx * STEPS_PER_CM);
     pose.z = Math.round(spot.wz * STEPS_PER_CM);
     member.hasPlace = true;
@@ -546,11 +546,11 @@ export class Host {
     member.stood = null;
   }
 
-  /** The first place to be born at that nobody is standing on. */
-  private freeSpot(): WorldPoint {
+  /** The first of those places that nobody else is standing on. */
+  private freeSpot(member: Member, spotOf: typeof birthSpot): WorldPoint {
     for (let i = 0; ; i += 1) {
-      const spot = birthSpot(i, this.settings.nestDesign);
-      const taken = this.seats.some((m) => m !== null
+      const spot = spotOf(i, this.settings.nestDesign);
+      const taken = this.seats.some((m) => m !== null && m !== member
         && Math.hypot(m.pose.x / STEPS_PER_CM - spot.wx, m.pose.z / STEPS_PER_CM - spot.wz) < 1.4);
       if (!taken || i > 4 * MOST_SEATS) return spot;
     }
@@ -758,7 +758,7 @@ export class Host {
     this.mustSave += 1;
   }
 
-  /** Trying things out: she begins again from nothing, in the nursery. Whoever has a world from before there were lives is grown in it, and could never see how it begins. */
+  /** Trying things out: she begins again from nothing, before the queen. Whoever has a world from before there were lives is grown in it, and could never see how it begins. */
   private hatchAnew(m: Member, nowMs: number): void {
     const { pose } = m;
     this.letGo(m, [pose.x, pose.height, pose.z, pose.turn]);
@@ -770,7 +770,7 @@ export class Host {
     if (life === undefined) wake(m.life);
     else m.life = life;
     m.wakeAt = null;
-    this.putHome(m);
+    this.putHome(m, life === undefined ? wakeSpot : birthSpot);
     m.freeHeight = true;
   }
 

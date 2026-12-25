@@ -1,7 +1,7 @@
 /**
  * WHAT IS IN THE ROOMS, and where: the queen in hers, larvae and eggs along the
  * walls of the nursery, seeds and drops of honeydew in the store. The ways through a room are left
- * clear, and so is the middle of the nursery, where lives begin.
+ * clear, and so are the middle of the nursery, where the dead wake, and the floor before the queen, where lives begin.
  *
  * Pure.
  */
@@ -11,7 +11,7 @@ import { newHit, type SurfaceWorld } from '../ground/surface';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { copy, cross, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import type { Nest } from './Nest';
-import { birthPlace, roomOf, type Room } from './plan';
+import { queenPlace, roomOf, wakePlace, type Room } from './plan';
 
 /** Somebody or something lying on a floor. */
 export interface Lying {
@@ -79,12 +79,9 @@ export function furnish(nest: Nest, surface: SurfaceWorld, queenLong: number): F
     return all;
   };
 
-  const chamber = roomOf(plan, 'queen'), nursery = roomOf(plan, 'nursery'), store = roomOf(plan, 'food'), birth = birthPlace(plan, 0);
-  // She faces whoever comes in: the last of the tunnel before the room.
-  const door = plan.tunnels.flatMap((t) => (Math.hypot(t.points[t.points.length - 1].x - chamber.at.x, t.points[t.points.length - 1].z - chamber.at.z) < 0.5 ? [t.points[Math.max(0, t.points.length - 5)]] : []))[0];
-  const way = normalize(v3(door.x - chamber.at.x, 0, door.z - chamber.at.z), v3(1, 0, 0)), back = chamber.wide * 0.3;
-  const queen = lay(chamber, chamber.at.x - way.x * back, chamber.at.z - way.z * back, Math.atan2(way.x, way.z), queenLong, 0.5, 0) as Lying;
-  const larvae = heaps(nursery, 20, 4, 9, 0.72, (d) => 0.16 + 0.17 * d, 1.05, false, LARVA_THICK).filter((l) => Math.hypot(l.at.wx - site.wx - birth.x, l.at.wz - site.wz - birth.z) > 2.6);
+  const chamber = roomOf(plan, 'queen'), nursery = roomOf(plan, 'nursery'), store = roomOf(plan, 'food'), woken = wakePlace(plan, 0);
+  const hers = queenPlace(plan), queen = lay(chamber, hers.x, hers.z, Math.atan2(hers.wayX, hers.wayZ), queenLong, 0.5, 0) as Lying;
+  const larvae = heaps(nursery, 20, 4, 9, 0.72, (d) => 0.16 + 0.17 * d, 1.05, false, LARVA_THICK).filter((l) => Math.hypot(l.at.wx - site.wx - woken.x, l.at.wz - site.wz - woken.z) > 2.6);
   const eggs = [...heaps(nursery, 31, 2, 34, 0.62, () => 0.055, 0.8, true, EGG_THICK), ...heaps(chamber, 42, 2, 34, 0.55, () => 0.055, 0.8, true, EGG_THICK)];
   const seeds = heaps(store, 50, 4, 20, 0.64, (d) => 0.14 + 0.2 * d * d, 1.15, true, SEED_THICK);
   // Between the seeds, toward the middle, where nobody has to look for them.

@@ -96,6 +96,11 @@ export class HomeNest {
     return this.residents.honey;
   }
 
+  /** Where the queen stands, and which way she looks. */
+  get queen(): AntPose {
+    return this.residents.pose;
+  }
+
   get triangles(): number {
     return this.view.triangles;
   }

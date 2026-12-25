@@ -87,11 +87,20 @@ export class Nest {
     const lowest = this.base + this.hollow.low.y;
     let y = Math.min(from, ground - LIP);
     if (this.outside(wx, y, wz) >= 0) return null;
+    let above = y;
     while (y > lowest) {
       const room = -this.outside(wx, y, wz);
       if (room < 0.003) break;
+      above = y;
       // A room's distance is an estimate, so not quite all of it at once.
       y -= room * 0.85;
+    }
+    // And where even that was too far, in the broad low rooms, back up to the floor.
+    for (let i = 0; i < 12 && this.outside(wx, y, wz) > 0.003; i += 1) {
+      const middle = (above + y) / 2;
+      if (this.outside(wx, middle, wz) > 0) y = middle;
+      else above = middle;
+      if (i === 11) y = above;
     }
     return y;
   }

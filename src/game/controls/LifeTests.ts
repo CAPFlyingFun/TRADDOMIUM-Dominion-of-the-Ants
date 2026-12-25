@@ -26,7 +26,7 @@ export function buildLifeTests(into: HTMLElement, { life, tryOut }: LifeTrials, 
   const hatch = new Press('set-hatch', 'Hatch anew', 'Hatch', () => {
     onResume();
     tryOut({ hatch: true });
-  }, 'Begins again as a hatchling in the nursery, at level 1. Your world stays as it is. Adult, below, makes her big again.');
+  }, 'Begins again as a hatchling beside the queen, at level 1. Your world stays as it is. Adult, below, makes her big again.');
   const stage = new Choices<StageId>('Stage', STAGES.map(({ id, name }) => ({ id, label: name })), (id) => {
     tryOut({ growth: startOf(id) });
     stage.show(id);

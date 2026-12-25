@@ -12,7 +12,7 @@ import { v3 } from '../../src/game/vec';
 import { mayConnect } from '../../worker/src/origins';
 
 const me: Identity = { playerId: 'p-anna', name: 'Anna', kind: 'worker' };
-const poseAt = (wx: number, speed: number): AntPose => ({ at: world(wx, START.wz), height: 200, up: v3(0, 1, 0), forward: v3(1, 0, 0), mode: 'surface', speed });
+const poseAt = (wx: number, speed: number, wz = START.wz): AntPose => ({ at: world(wx, wz), height: 200, up: v3(0, 1, 0), forward: v3(1, 0, 0), mode: 'surface', speed });
 const breathe = async (): Promise<void> => {
   for (let i = 0; i < 20; i += 1) await Promise.resolve();
 };
@@ -35,7 +35,7 @@ describe('playing solo', () => {
     await link.ready;
     expect(link.status).toMatchObject({ state: 'solo', players: 1, refused: 0, mayChangeSettings: true });
     expect(link.settings.now.sprintSpeed).toBe(25);
-    expect(Math.hypot(link.spawn.wx - birthSpot(0, 1).wx, link.spawn.wz - birthSpot(0, 1).wz), 'in the nursery').toBeLessThan(0.05);
+    expect(Math.hypot(link.spawn.wx - birthSpot(0, 1).wx, link.spawn.wz - birthSpot(0, 1).wz), 'before the queen').toBeLessThan(0.05);
     const corrected: AntPose[] = [];
     let x = START.wx;
     link.onCorrection((p) => {
@@ -155,8 +155,8 @@ describe('playing in a room', () => {
       clock += 1000 / 60;
       if (i % 3 === 0) FakeSocket.host.step(performance.now());
       x += 0.25;
-      anna.update(poseAt(x, 15), 1);
-      ben.update(poseAt(ben.spawn.wx, 0), 1);
+      anna.update(poseAt(x, 15, anna.spawn.wz), 1);
+      ben.update(poseAt(ben.spawn.wx, 0, ben.spawn.wz), 1);
       await breathe();
     }
     expect(STEP_MS).toBe(50);

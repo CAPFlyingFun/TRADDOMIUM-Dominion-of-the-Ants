@@ -168,8 +168,38 @@ export function planNest(design: number, seed: number, faces: number): NestPlan 
 
 export const roomOf = (plan: NestPlan, name: RoomName): Room => plan.rooms.find((r) => r.name === name) as Room;
 
-/** Where a newcomer begins, from the middle of the nest: among the larvae, none on top of another. */
-export function birthPlace(plan: NestPlan, index: number): { readonly x: number; readonly z: number; readonly floor: number } {
+export interface FloorPlace {
+  readonly x: number;
+  readonly z: number;
+  /** How high the floor of that room is. */
+  readonly floor: number;
+}
+
+/** Where the queen is, from the middle of the nest, and which way she faces: whoever comes in, the last of the tunnel before her room. */
+export function queenPlace(plan: NestPlan): FloorPlace & { readonly wayX: number; readonly wayZ: number } {
+  const { at: { x, z }, wide, floor } = roomOf(plan, 'queen');
+  const door = plan.tunnels.flatMap(({ points: p }) => (Math.hypot(p[p.length - 1].x - x, p[p.length - 1].z - z) < 0.5 ? [p[Math.max(0, p.length - 5)]] : []))[0];
+  const long = Math.hypot(door.x - x, door.z - z), wayX = long > 0 ? (door.x - x) / long : 1, wayZ = long > 0 ? (door.z - z) / long : 0, back = wide * 0.3;
+  return { x: x - wayX * back, z: z - wayZ * back, floor, wayX, wayZ };
+}
+
+/** How far before the queen the first of the newly hatched are, cm, how far behind those the next, and how far apart. */
+const BEFORE_HER = 1.6, NEXT_ROW = 1.42, IN_A_ROW = 5;
+
+/**
+ * Where a new life begins, from the middle of the nest: before the queen, where she is the first thing there is to see (Joshua,
+ * 2026-12-25: she must not be gone when he hatches). In rows round her, the first straight before her, none on top of another.
+ */
+export function birthPlace(plan: NestPlan, index: number): FloorPlace {
+  const { x, z, floor, wayX, wayZ } = queenPlace(plan);
+  let row = 0, k = index, many = IN_A_ROW;
+  for (; k >= many && row < 2; k -= many, many += 2, row += 1);
+  const out = BEFORE_HER + row * NEXT_ROW, side = Math.ceil((k % many) / 2) * (k % 2 === 0 ? 1 : -1), a = side * 2 * Math.asin(NEXT_ROW / 2 / out);
+  return { x: x + (wayX * Math.cos(a) - wayZ * Math.sin(a)) * out, z: z + (wayZ * Math.cos(a) + wayX * Math.sin(a)) * out, floor };
+}
+
+/** Where one who has died wakes: in the nursery, nearer to the way out, among the larvae, none on top of another. */
+export function wakePlace(plan: NestPlan, index: number): FloorPlace {
   const nursery = roomOf(plan, 'nursery'), a = index * 2.399963, out = Math.min(nursery.wide * 0.75, Math.sqrt(index));
   return { x: nursery.at.x + Math.cos(a) * out, z: nursery.at.z + Math.sin(a) * out, floor: nursery.floor };
 }

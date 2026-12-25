@@ -40,7 +40,8 @@ const size = new THREE.Vector3();
 export class Residents {
   readonly group = new THREE.Group();
   private readonly queen = new AntView('queen', true);
-  private readonly pose: AntPose;
+  /** Where the queen stands. */
+  readonly pose: AntPose;
   private larvae: { readonly mesh: THREE.InstancedMesh; readonly own: THREE.Matrix4; readonly thick: number } | null = null;
   private readonly eggs: THREE.InstancedMesh;
   private readonly seeds: THREE.InstancedMesh;
@@ -138,9 +139,9 @@ export class Residents {
       if (mesh !== undefined && ball !== null) mesh.visible = near(eye, ball.center, this.group.position) < ball.radius + LOOKS_IN;
     }
     if (this.larvae?.mesh.visible === true) this.stir();
-    const { queen } = this.in_, at = toLocal(queen.at);
-    this.queen.group.visible = Math.hypot(at.lx - eye.x, queen.height - eye.y, at.lz - eye.z) < LOOKS_IN * 2;
-    if (this.queen.group.visible) this.queen.update(this.pose, 0, settings, dt, undefined, surface);
+    // The queen is always there, from wherever in the nest: one ant costs nothing where nobody looks at her.
+    this.queen.group.visible = true;
+    this.queen.update(this.pose, 0, settings, dt, undefined, surface);
   }
 
   /** The drops in the store. */

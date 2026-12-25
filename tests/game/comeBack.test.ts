@@ -58,7 +58,7 @@ describe('her own world', () => {
     const first = openLocalWorld({ identity: me, settings: DEFAULT_SETTINGS, saved: null, keep });
     await first.ready;
     expect(first.stood).toBeNull();
-    expect(Math.hypot(first.spawn.wx - birthSpot(0, 1).wx, first.spawn.wz - birthSpot(0, 1).wz), 'in the nursery').toBeLessThan(0.05);
+    expect(Math.hypot(first.spawn.wx - birthSpot(0, 1).wx, first.spawn.wz - birthSpot(0, 1).wz), 'before the queen').toBeLessThan(0.05);
     await play(first, onTrunk, 12);
     expect(kept.length).toBe(Math.floor(12_000 / KEEP_MS));
     first.grab(PEBBLE, HOLD);
@@ -110,7 +110,7 @@ describe('her own world', () => {
     for (const saved of [undefined, null, 7, 'x', {}, { format: 9, people: [] }]) {
       const link = openLocalWorld({ identity: me, settings: DEFAULT_SETTINGS, saved });
       await link.ready;
-      expect(Math.hypot(link.spawn.wx - birthSpot(0, 1).wx, link.spawn.wz - birthSpot(0, 1).wz), 'in the nursery').toBeLessThan(0.05);
+      expect(Math.hypot(link.spawn.wx - birthSpot(0, 1).wx, link.spawn.wz - birthSpot(0, 1).wz), 'before the queen').toBeLessThan(0.05);
       link.close();
     }
     const host = new Host(0, { alone: true });

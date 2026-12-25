@@ -7,7 +7,7 @@
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { START } from '../world/start';
-import { birthPlace, planNest, type NestPlan } from './plan';
+import { birthPlace, planNest, wakePlace, type FloorPlace, type NestPlan } from './plan';
 
 export const HOME: WorldPoint = world(START.wx + 62, START.wz - 40);
 
@@ -32,8 +32,10 @@ export function homePlan(design: number): NestPlan {
   return plan;
 }
 
-/** Where a life begins: in the nursery of the home nest, nobody on top of anybody. How high its floor is each phone finds for itself. */
-export function birthSpot(index: number, design: number): WorldPoint {
-  const { x, z } = birthPlace(homePlan(design), index);
-  return world(HOME.wx + x, HOME.wz + z);
-}
+const inHome = ({ x, z }: FloorPlace): WorldPoint => world(HOME.wx + x, HOME.wz + z);
+
+/** Where a life begins: in the home nest, before the queen, nobody on top of anybody. How high the floor is each phone finds for itself. */
+export const birthSpot = (index: number, design: number): WorldPoint => inHome(birthPlace(homePlan(design), index));
+
+/** Where she wakes after she has died: in its nursery. */
+export const wakeSpot = (index: number, design: number): WorldPoint => inHome(wakePlace(homePlan(design), index));

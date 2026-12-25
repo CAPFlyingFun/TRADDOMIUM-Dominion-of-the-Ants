@@ -228,6 +228,46 @@ describe('behind her on open ground', () => {
   });
 });
 
+describe('beginning before the queen', () => {
+  /** How high in the picture something is, -1..1, that lies this far from where she began. */
+  const highIn = (lens: THREE.PerspectiveCamera, to: Vec3): number => {
+    const at = toLocal(HERE);
+    lens.updateMatrixWorld();
+    return new THREE.Vector3(at.lx + to.x, to.y, at.lz + to.z).project(lens).y;
+  };
+  const SMALL = L * 0.55, UPHILL = v3(0, 0.65, 1.6);
+
+  it('has her in the picture, and comes down to where it always is as she walks off', () => {
+    const plain = rig(), { camera, body, lens, ground } = rig();
+    plain.camera.follow(plain.body, SMALL, ground, DT);
+    expect(highIn(plain.lens, UPHILL), 'as it was: behind the compass').toBeGreaterThan(0.6);
+    camera.startAfresh(UPHILL);
+    camera.follow(body, SMALL, ground, DT);
+    expect(highIn(lens, UPHILL)).toBeLessThan(0.25);
+    expect(highIn(lens, v3(0, SMALL * 0.3, 0)), 'and herself too').toBeGreaterThan(-0.8);
+    body.speed = 2;
+    for (let i = 0; i < 240; i += 1) {
+      move(body, v3(0, 0, 1), 2 * DT);
+      camera.aim(IDLE);
+      camera.follow(body, SMALL, ground, DT);
+    }
+    expect(camera.aim(IDLE).look.y).toBeCloseTo(plain.camera.aim(IDLE).look.y, 3);
+  });
+
+  it('keeps her in it when she turns small there, and looks for nothing that was not in it', () => {
+    for (const [to, seen] of [[UPHILL, true], [v3(0, 0.65, -1.6), false], [v3(1.6, 0.65, 0.4), false]] as const) {
+      const { camera, body, lens, frame } = rig();
+      for (let i = 0; i < 30; i += 1) frame();
+      const level = camera.aim(IDLE).look.y;
+      camera.keepIn(to, SMALL);
+      camera.aim(IDLE);
+      camera.follow(body, SMALL, open(), DT);
+      if (seen) expect(highIn(lens, to)).toBeLessThan(0.25);
+      else expect(camera.aim(IDLE).look.y).toBeCloseTo(level, 6);
+    }
+  });
+});
+
 describe('up a wall and out along a ceiling', () => {
   it('ends behind her back on each face, never flips on the way, and look and right stay true', () => {
     const { lens, body, frame } = rig(room());

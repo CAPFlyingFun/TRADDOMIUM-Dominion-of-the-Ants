@@ -36,7 +36,7 @@ Change a contract only when both sides change in the same commit.
 - The island is a square 5,600,000 cm across. North is −wz.
 - **Grid square:** 875 m, 64 × 64 of them, `A1` to `BL64`. The unit that streams.
 - **Territory:** about 109 m, 8 × 8 in each square, written `BJ22-b5`. The unit that is awake, drowsy or asleep.
-- The game starts at Keālia, territory `BJ22-b5` (`world/start.ts`), in the nursery of the home nest (`nest/site.ts`).
+- The game starts at Keālia, territory `BJ22-b5` (`world/start.ts`), in the home nest before the queen (`nest/site.ts`).
 - `WorldPoint {wx, wz}` is true position. `toLocal` gives where to draw it. The drawing origin moves as you travel, so convert every frame.
 - Heading: ahead is (sin h, cos h) in (wx, wz). Looking along +wz, right is −wx.
 
@@ -159,7 +159,7 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 
 **Dying** costs a tenth of the way to the next level and never a level or a stage. What she had in her jaws lies where she fell, her crop is empty, and after five seconds she wakes in the nursery with half of both bars. The host moves her there (`wakeUp`), and her phone keeps the quiet screen up until the ground there has come.
 
-**Settings → DEV → Life**, in a world of one's own only: Hatch anew (a new life from the beginning, in the nursery, for whoever has an old save), any stage, full or empty bars, dying, and growing 20x as fast until the next start.
+**Settings → DEV → Life**, in a world of one's own only: Hatch anew (a new life from the beginning, before the queen, for whoever has an old save), any stage, full or empty bars, dying, and growing 20x as fast until the next start.
 
 ## The nest
 `nest/plan.ts` lays one out: tunnels as lines of points, rooms as flat balls with a level floor, one or two mouths, in three designs with small differences by seed. `nest/hollow.ts` turns that into one answer: how far is the wall, and which way. **What she walks on, what stops the camera and what is drawn all come from that answer** (`nest/skin.ts` makes the triangles), so they can't disagree. `tests/game/nest.test.ts` walks every ant through every design, out and back.
@@ -168,7 +168,7 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 
 **Inside, nothing outside is drawn.** `nest/outlook.ts` looks from the eye to each mouth, and when none can be seen, `World.stayIn` leaves the island, the ground and the shadows out, and nobody works out which plants are in view. With the eye more than 32 cm from every mouth (`CAVE.wakes`; daylight is seen from 24 at the most) the ground's fine mesh and the lists of what lies on it stay as they are too (`GroundDetail.resting`) and are caught up with on the way out, a square a frame, before she can see them. All of that is only for the picture: what she can climb, what was moved, the plants' growing, the weather and everybody in the world go on. **The start in the nest hides the island, so it is drawn once behind the loading screen** (`scene/drawEach.ts`), a triangle of everything: a phone gets a thing ready when it is first drawn, not when three builds its shader, and up to then it did so as she came out, and again, for three quarters of a second, when the first leaf got in the way. **Light** is worked out from where a point is (`nest/nestLight.ts`): sunbeams through the mouth, the sky a little further, then a dim warm light round her. Any material that can be in a nest calls `lightInNest`.
 
-**Who begins there:** the host only knows where over the nursery (`birthSpot`), and each phone finds the floor. In a room the design stays as it was when the room was made.
+**Who begins there:** a new life before the queen (`birthSpot`), one that goes on after dying in the nursery, nearer to the way out (`wakeSpot`). The host only knows where over the floor, and each phone finds how high that is. She is turned to the queen, and the camera looks up as far as it takes to have her in the picture (`AntCamera.startAfresh`), and again when she turns small there (`keepIn`): the smaller she is the nearer the camera, and what is before her would go out at the top. As she walks off it comes down to where it always is. The queen is drawn wherever in the nest the eye is. In a room the design stays as it was when the room was made.
 
 ## A world that is there again
 Playing alone, the host in the phone hands over its `RoomSave` every five seconds, when the game is put away and when it is left (`openLocalWorld` in `net/link.ts`), and `app/savedGame.ts` keeps it. The next time the menu says Continue: she stands where she stood, on a trunk or under a leaf (`ants/arrive.ts`), what she moved lies where she left it, and the sun is where it was, because her world stands still without her. If she was flying she is on the ground below. A room is kept by its server in the same words, but goes on without her. The world's settings are kept apart, so that new defaults still reach old worlds.
