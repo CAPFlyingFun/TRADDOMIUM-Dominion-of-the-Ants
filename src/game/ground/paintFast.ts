@@ -90,6 +90,16 @@ void corner(vec2 p, float apart) {
 `;
 /** And in it, where the corner's place (`vGroundXZ`), its square's step and how far it bends onto the next one's lines are known. */
 export const CORNER = 'corner(vGroundXZ, gStep * (1.0 + gBend));';
+/** All of it a second time, a hair to one side, to see what it takes (`GROUND_PIECES`). */
+export const CORNER_AGAIN = `{
+  vec4 once = vSorts + vNoise + vWide + vPlace + vec4(vBroad, 0.0);
+  corner(vGroundXZ + 0.01, gStep * (1.0 + gBend));
+  vNoise += once * 1e-6;
+}`;
+
+/** What the close ground can be painted without, for finding out what it takes (Settings → DEV). */
+export const GROUND_PIECES = ['depth', 'bumps', 'pictures', 'grain', 'sorts', 'slant', 'shadows', 'edges', 'corners'] as const;
+export type GroundPiece = (typeof GROUND_PIECES)[number];
 
 const HEAD = /* glsl */ `
 ${LAND}
@@ -233,6 +243,9 @@ void sparing() {
  */
 void even(inout vec2 dx, inout vec2 dy) {
   float x = length(dx), y = length(dy), long_ = max(x, y) / max(min(x, y), 1e-9), most = mix(mix(4.0, 2.0, simple), 1.0, few);
+#ifdef WITHOUT_SLANT
+  most = 1.0;
+#endif
   if (long_ <= most) return;
   float q = long_ / most, less = pow(q, -0.15), more = q * less;
   if (x > y) { dx *= less; dy *= more; } else { dy *= less; dx *= more; }
@@ -250,10 +263,12 @@ vec3 seamless(sampler2D map, float layer, vec2 at, vec2 dx, vec2 dy, float slow,
     over = 0.5 * (1.0 - smoothstep(0.0, 0.9, past + clamp(0.6 * dot(pic - other, vec3(1.0)), -0.4, 0.4) * past));
     pic = mix(pic, other, over);
   }
+#ifndef WITHOUT_BUMPS
   if (up > 0.02) {
     lean(layer, one, dx, dy, cx, cy, wide, up * (1.0 - over));
     if (over > 0.05) lean(layer, two, dx, dy, cx, cy, wide, up * over);
   }
+#endif
   return pic;
 }
 `;
@@ -270,10 +285,14 @@ void lay(inout vec4 sum, float share, vec4 at, int layer, float tall, vec2 p) {
 }
 /** One of the island's pictures, laid on the ground. The light feels much of its shape, and none past flat_ cm. */
 vec3 photo(sampler2D map, float layer, vec4 lay, vec2 p, float slow, float away, float much, float flat_) {
+#ifdef WITHOUT_PICTURES
+  return averageOf(map);
+#else
   if (pics <= 0.0) return averageOf(map);
   mat2 m = turned(lay);
   vec3 pic = seamless(map, layer, m * p + lay.zw, m * gx, m * gy, slow, 1.0 / length(lay.xy), much * pics * stands * (1.0 - smoothstep(flat_ * 0.3, flat_, away)));
   return pics < 1.0 ? mix(averageOf(map), pic, pics) : pic;
+#endif
 }
 uniform float uShapeSide;
 /**
@@ -316,6 +335,9 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
   Land land = Land(vSorts, vNoise, vWide, vPlace);
   if (away > ${f(CORNERS_TO)}) land = landHere(p);${PARTS}
   vec4 sorts = land.sorts;
+#ifdef WITHOUT_SORTS
+  sorts = step(max(max(sorts.x, sorts.y), max(sorts.z, sorts.w)), sorts);
+#endif
   float little = 0.15 * simple * (1.0 - bare);
   if (little > 0.0) {
     // A sort there is only a little of is left to the others.
@@ -332,6 +354,7 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
 
   // Close to, the ground has depth: everything below is asked for where the eye really meets it.
   float high = 0.5;
+#ifndef WITHOUT_DEPTH
   if (uPhoto * stands * pics > 0.0 && away < ${f(DEEP_TO)}) {
     float most = max(max(soil, sand * all), max(rock, litter)), share = uPhoto * stands * smoothstep(0.45, 0.8, most) * (1.0 - smoothstep(${f(DEEP_TO * 0.4)}, ${f(DEEP_TO)}, away));
     if (share > 0.01) {
@@ -343,11 +366,13 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
       high = mix(0.5, to.z, share);
     }
   }
+#endif
 
   // Each a lean, then how high it is, then its grains' own shades.
   vec4 mid = vec4(0.0, 0.0, 0.45, 0.5), fine = vec4(0.0, 0.0, 0.5, 0.5);
   vec2 slope = vec2(0.0);
   float hollow = 0.5, nook = 1.0;
+#ifndef WITHOUT_GRAIN
   if (bare < 1.0) {
     vec4 m = vec4(0.0), n = vec4(0.0);
     float strip = mix(0.05, 0.01, simple), swap = smoothstep(0.5 - strip, 0.5 + strip, noise.a);
@@ -384,6 +409,7 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
       }
     }
   }
+#endif
 ${COLOURS}
   // The soil's own picture, in place of the earthy colour. Red dirt is the same picture, tinted; so is the floor under
   // trees from further off than its leaves can be told apart, where they would only show as a pattern.

@@ -73,6 +73,25 @@ describe('the most frames a second', () => {
     expect(shown(1000 / 120, 30)).toBeCloseTo(30, 0);
     expect(shown(1000 / 60, null)).toBeCloseTo(60, 0);
   });
+  it('come evenly, wherever the first of them falls and however the beats wobble', () => {
+    // How late a beat is told of, ms: up to a quarter of one, as on a phone, and now and then a good deal more.
+    const late = (i: number): number => ((i * 7919) % 13) / 3 + (i % 97 === 0 ? 7 : 0);
+    for (const hz of [60, 59.94, 120]) {
+      for (let first = 0; first < 1000 / 30; first += 1.3) {
+        const l = new FrameLimit(), times: number[] = [];
+        // It had drawn one before, at any time at all.
+        l.take(1000 - first, 30);
+        for (let i = 0; i < hz * 20; i += 1) {
+          const now = 1000 + (i * 1000) / hz + late(i);
+          if (l.take(now, 30)) times.push(now);
+        }
+        const gaps = times.slice(30).map((t, i, all) => (i === 0 ? 1000 / 30 : t - all[i - 1]));
+        expect(gaps.length / 19).toBeCloseTo(30, 0);
+        // Never one beat and then three.
+        expect(gaps.filter((g) => g < 22 || g > 45).length / gaps.length).toBeLessThan(0.01);
+      }
+    }
+  });
   it('takes nothing from a phone that is slower than that', () => {
     expect(shown(50, 30)).toBeCloseTo(20, 0);
     expect(shown(1000 / 30, 30, 1)).toBeCloseTo(30, 0);

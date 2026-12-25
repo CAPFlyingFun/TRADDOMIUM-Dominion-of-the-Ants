@@ -57,6 +57,7 @@ export interface HudOptions {
   /** Record the game for a minute while it is played on. */
   readonly onRecord?: () => void;
   readonly onSlow?: () => void;
+  readonly onSlowGround?: () => void;
   /** How many triangles an ant of her kind has, drawn this fine. */
   readonly antTriangles?: (detail: AntDetail) => number | null;
   readonly onLeave: () => void;
@@ -171,6 +172,7 @@ export class Hud {
       onStress: options.onStress,
       onRecord: options.onRecord,
       onSlow: options.onSlow,
+      onSlowGround: options.onSlowGround,
       antTriangles: options.antTriangles,
     });
     this.layout = options.layout ?? new LayoutBox();

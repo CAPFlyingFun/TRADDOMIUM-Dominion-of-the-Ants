@@ -24,6 +24,7 @@ import { MovedView, type Mover } from './MovedView';
 import { NearShadow } from './NearShadow';
 import type { NearShadowSize } from './nearShadowSizes';
 import { GroundPaint } from './paint';
+import type { GroundPiece } from './paintFast';
 import { GroundShape, HABITAT_STEP } from './shape';
 import { CombinedSurface, type Solid, type SolidSource, type SurfaceKind } from './surface';
 import { plantShapes } from './plantShapes';
@@ -127,6 +128,31 @@ export class GroundDetail implements SolidSource {
     if (!this.paint.useOriginal(yes)) return false;
     this.mesh.repaint();
     return true;
+  }
+
+  /** Paint the fine ground without one of its pieces (`GROUND_PIECES`), or whole again. To see what that takes. */
+  leaveOut(piece: GroundPiece | null): void {
+    this.paint.leaveOut(piece);
+    this.mesh.repaint();
+  }
+
+  /**
+   * The same ground where she is now, in the triangles another choice of foliage has, to see what their number takes. What
+   * comes back puts it in the other's place, and that gives back how to undo it. `dispose` it when all is done.
+   */
+  otherTriangles(at: WorldPoint, height: number, foliage: Level): { readonly wear: () => () => void; readonly dispose: () => void } {
+    const other = this.meshOf(foliage), above = Math.max(0, height - this.heightAt(at));
+    // From nothing it is made all at once, and a second time for the squares that rested.
+    for (let i = 0; i < 2; i += 1) other.update(at, above, 0);
+    const swap = (to: GroundMesh): (() => void) => {
+      const was = this.mesh;
+      was.group.removeFromParent();
+      this.group.add(to.group);
+      to.group.visible = was.group.visible;
+      this.mesh = to;
+      return () => { swap(was); };
+    };
+    return { wear: () => swap(other), dispose: () => other.dispose() };
   }
 
   /** How much of it there is: how fine the ground's bumps are, and how far off the loose grains are seen. What can be climbed stays as it is. */

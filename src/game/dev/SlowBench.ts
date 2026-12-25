@@ -4,7 +4,8 @@
  */
 import { cockpit } from '../controls/cockpit';
 import { RunCard, runName } from './RunCard';
-import { slowHeadline, SlowRun, slowWords } from './slowRun';
+import { slowHeadline, SlowRun, slowWords, type TimedRun } from './slowRun';
+import { SteadyRun } from './steadyRun';
 
 export interface SlowPart {
   readonly label: string;
@@ -19,7 +20,14 @@ export interface SlowPart {
 export interface SlowBenchOptions {
   readonly ui: HTMLElement;
   readonly version: string;
+  /** What it is called, and its files. */
+  readonly name: string;
+  readonly file: string;
+  /** All of it at one speed of the phone's: worth the wait where the parts are small (`steadyRun.ts`). */
+  readonly steady: boolean;
   readonly parts: () => readonly SlowPart[];
+  /** Everything is as it was, however it ended. What was only made for it can go. */
+  readonly onOver?: () => void;
   /** Where she is and how everything is set, for the report. */
   readonly conditions: () => readonly (readonly [string, string])[];
 }
@@ -28,15 +36,16 @@ export interface SlowBenchOptions {
 const AWAY = 2;
 
 export class SlowBench {
-  private readonly card = new RunCard({ label: 'What’s slow?', again: 'Run again', onStop: () => this.finish(), onAgain: () => this.start(), onDone: () => this.close() });
-  private run: SlowRun | null = null;
+  private readonly card: RunCard;
+  private run: TimedRun | null = null;
   private parts: readonly SlowPart[] = [];
   private conditions: readonly (readonly [string, string])[] = [];
   private out: number | null = null;
   private putBack: (() => void) | null = null;
-  private said = -1;
+  private said = '';
 
   constructor(private readonly options: SlowBenchOptions) {
+    this.card = new RunCard({ label: options.name, again: 'Run again', onStop: () => this.finish(), onAgain: () => this.start(), onDone: () => this.close() });
     // Its line stands where the recorder's does, under the compass, which stays: it is one of the parts.
     this.card.element.classList.add('is-recorder');
     document.addEventListener('visibilitychange', this.onAway);
@@ -51,8 +60,9 @@ export class SlowBench {
     cockpit.testing = true;
     this.parts = this.options.parts();
     this.conditions = this.options.conditions();
-    this.run = new SlowRun(this.parts.map((p) => p.label));
-    this.said = -1;
+    const labels = this.parts.map((p) => p.label);
+    this.run = this.options.steady ? new SteadyRun(labels) : new SlowRun(labels);
+    this.said = '';
     this.options.ui.append(this.card.element);
     this.tell(this.run);
   }
@@ -81,15 +91,16 @@ export class SlowBench {
   }
 
   /** The page is written to as seldom as can be: it mustn't be what is measured. */
-  private tell(run: SlowRun): void {
-    const tenths = Math.floor(run.done * 10);
-    if (tenths === this.said) return;
-    this.said = tenths;
-    this.card.say(`What’s slow? · ${tenths * 10}%`);
+  private tell(run: TimedRun): void {
+    const words = `${this.options.name} · ${Math.floor(run.done * 10) * 10}%${run.waiting ? ' · letting your phone settle' : ''}`;
+    if (words === this.said) return;
+    this.said = words;
+    this.card.say(words);
   }
 
   private stop(): void {
     this.leaveOut(null);
+    if (this.run !== null) this.options.onOver?.();
     this.run = null;
   }
 
@@ -97,8 +108,8 @@ export class SlowBench {
     const { run } = this;
     this.stop();
     if (run === null) return;
-    const words = slowWords(run, this.conditions, new Set(this.parts.filter((p) => p.swap === true).map((p) => p.label))), title = `WHAT’S SLOW?\nTRADDOMIUM: Dominion of the Ants ${this.options.version}\n\n`;
-    this.card.show(slowHeadline(run, new Set(this.parts.filter((p) => p.way !== true && p.swap !== true).map((p) => p.label))), words, { name: `${runName('slow', this.options.version)}.txt`, text: title + words, type: 'text/plain' });
+    const words = slowWords(run, this.conditions, new Set(this.parts.filter((p) => p.swap === true).map((p) => p.label))), title = `${this.options.name.toUpperCase()}\nTRADDOMIUM: Dominion of the Ants ${this.options.version}\n\n`;
+    this.card.show(slowHeadline(run, new Set(this.parts.filter((p) => p.way !== true && p.swap !== true).map((p) => p.label))), words, { name: `${runName(this.options.file, this.options.version)}.txt`, text: title + words, type: 'text/plain' });
   }
 
   private readonly onAway = (): void => this.finish();

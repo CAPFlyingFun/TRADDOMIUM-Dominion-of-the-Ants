@@ -42,6 +42,7 @@ import type { StressRunOptions } from '../dev/StressRun';
 import { FINEST, FPS_LIMITS, LEVELS, presetOf, SHADOWS } from '../graphics';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
+import { GROUND_PIECES, type GroundPiece } from '../ground/paintFast';
 import { TEXTURE_CHOICES } from '../ground/materials';
 import { Pictures, reachUniforms } from '../ground/Pictures';
 import { reachesOf, reachWords } from '../ground/reach';
@@ -143,6 +144,9 @@ export class World {
   private readonly recorder: Recorder;
   /** What takes the time in a picture, part by part. */
   private readonly slow: SlowBench;
+  private readonly slowGround: SlowBench;
+  /** The ground in bigger triangles, while it is timed. */
+  private bigger: ReturnType<GroundDetail['otherTriangles']> | null = null;
   private readonly took = { update: 0, draw: 0 };
   /** Plant families drawn past the near picture's end. */
   private farPlants: ReadonlySet<string> = new Set();
@@ -224,16 +228,27 @@ export class World {
           return;
         }
         this.recorder.close();
-        this.slow.close();
+        this.closeSlow();
         void this.stress?.start();
       } : undefined,
       onRecord: () => {
-        this.slow.close();
+        this.closeSlow();
         this.recorder.start();
       },
       onSlow: () => {
         this.recorder.close();
+        this.slowGround.close();
         this.slow.start();
+      },
+      onSlowGround: () => {
+        const words = this.under ? 'Go out of the nest first' : this.body.mode !== 'surface' ? 'Stand on the ground first' : this.mine.now.groundShader === 'original' ? 'Set Ground shader to New first' : '';
+        if (words !== '') {
+          this.say(words);
+          return;
+        }
+        this.recorder.close();
+        this.slow.close();
+        this.slowGround.start();
       },
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
       onLeave: options.onLeave,
@@ -243,7 +258,14 @@ export class World {
     this.stress = link.status.state !== 'solo' ? null : new StressBench({ scene: this.scene, ui: this.hud.element, version: options.version, setUp: () => this.stressHere() });
     this.recorder = new Recorder({ ui: this.hud.element, version: options.version, moment: () => this.moment(), setup: () => this.setup() });
 
-    this.slow = new SlowBench({ ui: this.hud.element, version: options.version, parts: () => this.slowParts(), conditions: () => this.slowConditions() });
+    const report = { ui: this.hud.element, version: options.version, conditions: () => this.slowConditions() };
+    this.slow = new SlowBench({ ...report, name: 'What’s slow?', file: 'slow', steady: false, parts: () => this.slowParts() });
+    this.slowGround = new SlowBench({
+      ...report, name: 'What’s slow in the ground?', file: 'slow-ground', steady: true, parts: () => this.groundParts(), onOver: () => {
+        this.bigger?.dispose();
+        this.bigger = null;
+      },
+    });
 
     this.offSettings = link.settings.onChange((s) => {
       if (s.nestDesign !== this.home.nest.design) this.digAnew(s);
@@ -290,7 +312,7 @@ export class World {
   get fpsLimit(): number | null {
     const { maxFps } = this.mine.now;
     // What is held back can't be timed.
-    if (this.slow.on) return null;
+    if (this.timing) return null;
     return maxFps === 'none' ? null : Number(maxFps);
   }
 
@@ -298,6 +320,7 @@ export class World {
     const began = performance.now();
     this.recorder.frame(rawDt, this.took.update, this.took.draw);
     this.slow.frame(rawDt, this.took.update + this.took.draw);
+    this.slowGround.frame(rawDt, this.took.update + this.took.draw);
     this.move(rawDt);
     this.took.update = performance.now() - began;
   }
@@ -496,6 +519,69 @@ export class World {
     this.took.draw = performance.now() - began;
   }
 
+  /** Pictures are being timed. */
+  private get timing(): boolean {
+    return this.slow.on || this.slowGround.on;
+  }
+
+  private closeSlow(): void {
+    this.slow.close();
+    this.slowGround.close();
+  }
+
+  /** The fine ground in one color without any light, as cheap as it can be. */
+  private readonly plainGround = (): (() => void) => {
+    const was: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
+    this.detail.parts.ground.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) was.push([o as THREE.Mesh, (o as THREE.Mesh).material]);
+    });
+    for (const [mesh] of was) mesh.material = PLAIN;
+    return () => {
+      for (const [mesh, material] of was) mesh.material = material;
+    };
+  };
+
+  /** What the close ground's colors are made of, to see what each of it takes. */
+  private groundParts(): readonly SlowPart[] {
+    const { detail, body, options: { gl } } = this, coarse = this.mine.now.foliage !== 'low', sharp = gl.getPixelRatio();
+    const without = (piece: GroundPiece) => (): (() => void) => {
+      detail.leaveOut(piece);
+      return () => detail.leaveOut(null);
+    };
+    const original = (): (() => void) => {
+      this.useOriginal(true);
+      return () => this.useOriginal(false);
+    };
+    const bigger = coarse ? detail.otherTriangles(body.at, body.height, 'low') : null;
+    this.bigger = bigger;
+    // The chip gets every one of them ready now, or its first picture would be what is timed.
+    for (const way of [...GROUND_PIECES.map(without), original, ...(bigger === null ? [] : [bigger.wear])]) {
+      const back = way();
+      this.render();
+      back();
+    }
+    this.render();
+    return [
+      { label: 'Depth in the pictures', without: without('depth') },
+      { label: 'The light on their bumps', without: without('bumps') },
+      { label: 'The pictures, bumps and all', without: without('pictures') },
+      { label: 'Lumps, crumbs and fine grain', without: without('grain') },
+      { label: 'Blending soil, sand, rock, leaves', without: without('sorts') },
+      { label: 'Sharpness along a slant', without: without('slant') },
+      { label: 'Shadows falling on it', without: without('shadows') },
+      { label: 'Cutting out the nest and the rim', without: without('edges') },
+      { label: 'With twice the work at corners', swap: true, without: without('corners') },
+      ...(bigger === null ? [] : [{ label: 'With bigger triangles, as on Low', swap: true, without: bigger.wear }]),
+      { label: 'With the original ground shader', swap: true, without: original },
+      // Of the whole picture, not only the ground: does it go by the number of dots at all?
+      ...(sharp <= 1 ? [] : [{ label: `All at 1x sharpness and not ${Number(sharp.toFixed(2))}x`, swap: true, without: () => {
+        gl.setPixelRatio(1);
+        return () => gl.setPixelRatio(sharp);
+      } }]),
+      { label: 'All its colors and light', way: true, without: this.plainGround },
+    ];
+  }
+
   /** What can be left out of the picture to see what it takes. */
   private slowParts(): readonly SlowPart[] {
     const { island, detail: { parts }, scene, passes, hud, options: { gl } } = this;
@@ -531,16 +617,7 @@ export class World {
         passes.shades = false;
         return () => { passes.shades = !this.under; };
       } },
-      { label: 'Only the close ground’s colors', way: true, without: () => {
-        const was: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
-        parts.ground.traverse((o) => {
-          if ((o as THREE.Mesh).isMesh) was.push([o as THREE.Mesh, (o as THREE.Mesh).material]);
-        });
-        for (const [mesh] of was) mesh.material = PLAIN;
-        return () => {
-          for (const [mesh, material] of was) mesh.material = material;
-        };
-      } },
+      { label: 'Only the close ground’s colors', way: true, without: this.plainGround },
       { label: 'All colors, textures and light', way: true, without: () => {
         scene.overrideMaterial = PLAIN;
         return () => { scene.overrideMaterial = null; };
@@ -673,7 +750,7 @@ export class World {
   /** Auto: a little softer or sharper, to hold the frames she asked for. A stress test measures the insects, so there it stays as it is. */
   private keepUp(rawDt: number): void {
     const { sharpness, leastSharp } = this.mine.now;
-    if (sharpness !== 'auto' || this.stress?.on === true || this.slow.on) return;
+    if (sharpness !== 'auto' || this.stress?.on === true || this.timing) return;
     this.hold.add(rawDt, this.holding, mostDots(window.devicePixelRatio), leastSharp);
     this.sharpen();
   }
@@ -764,6 +841,7 @@ export class World {
     this.stress?.dispose();
     this.recorder.dispose();
     this.slow.dispose();
+    this.slowGround.dispose();
     this.blur.dispose();
     this.controls.dispose();
     this.hud.dispose();

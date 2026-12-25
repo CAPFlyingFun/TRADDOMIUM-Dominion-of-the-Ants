@@ -163,7 +163,7 @@ export class GroundMesh {
           vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`);
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vWorldY;\n${HOLES_HEAD}`);
       this.paint.patch(shader, true);
-      shader.fragmentShader = shader.fragmentShader.replace('vec3 toEye = inverseTransformDirection(', `${HOLES}\n        vec3 toEye = inverseTransformDirection(`);
+      shader.fragmentShader = shader.fragmentShader.replace('vec3 toEye = inverseTransformDirection(', `#ifndef WITHOUT_EDGES\n${HOLES}\n#endif\n        vec3 toEye = inverseTransformDirection(`);
       // The same wet look below the tide line as the big sheet has (`engine/terrain/TerrainView.ts`).
       shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb = ground.colour;', `diffuseColor.rgb = ground.colour * mix(vec3(0.62, 0.66, 0.72), vec3(1.0), smoothstep(${WET_SAND.top.toFixed(2)}, ${(WET_SAND.top + WET_SAND.fade).toFixed(2)}, vWorldY));`);
     };

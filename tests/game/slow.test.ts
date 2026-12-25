@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 /** The test that finds what takes the time in a picture. */
 import { afterEach, describe, expect, it } from 'vitest';
+import { ShaderLib } from 'three';
 import { cockpit } from '../../src/game/controls/cockpit';
+import { GroundPaint } from '../../src/game/ground/paint';
+import { GROUND_PIECES } from '../../src/game/ground/paintFast';
+import { GroundShape } from '../../src/game/ground/shape';
 import { SlowBench } from '../../src/game/dev/SlowBench';
 import { COUNTS, ROUNDS, SETTLES, slowHeadline, SlowRun, slowWords } from '../../src/game/dev/slowRun';
+import { SteadyRun, WAITS } from '../../src/game/dev/steadyRun';
 
 const COST = [30, 8, 0];
 const LABELS = ['Ground', 'Sea', 'Sky'];
@@ -79,6 +84,94 @@ describe('what’s slow', () => {
   });
 });
 
+/**
+ * Joshua's phone on 2026-12-24: rested, it draws anything in about 28 ms, and once it has drawn for `patience` seconds
+ * without a rest it takes `slow` ms, less what is left out. A second of next to nothing gives it its speed back.
+ */
+function hisPhone(run: SteadyRun, costs: readonly number[], patience: number, slow = 77): { readonly seconds: number; readonly slowFrom: number } {
+  let t = 0, busy = 0, idle = 0, slowFrom = -1;
+  while (!run.over && t < 600) {
+    const heavy = slow - (run.part === null ? 0 : costs[run.part]), quick = busy < patience, ms = heavy < 20 ? 17 : quick ? 28 : heavy;
+    if (!quick && slowFrom < 0) slowFrom = t;
+    run.frame(ms / 1000, 6);
+    t += ms / 1000;
+    busy += ms / 1000;
+    idle = ms < 20 ? idle + ms / 1000 : 0;
+    if (idle > 1) busy = 0;
+  }
+  return { seconds: t, slowFrom };
+}
+const PIECES = ['Depth', 'Bumps', 'Grain', 'Shadows', 'All of it'], TAKES = [14, 3, 9, 0, 47];
+
+describe('what’s slow in the ground', () => {
+  it('waits until the phone has settled, and finds every piece to the millisecond', () => {
+    const run = new SteadyRun(PIECES), { seconds, slowFrom } = hisPhone(run, TAKES, 12);
+    expect(slowFrom).toBeCloseTo(12, 0);
+    run.results.forEach((r, i) => {
+      expect(r.took).toHaveLength(ROUNDS);
+      for (const ms of r.took) expect(ms).toBeCloseTo(TAKES[i], 5);
+    });
+    expect(run.whole.usual).toBeCloseTo(77, 5);
+    expect(run.whole.best).toBeCloseTo(28, 5);
+    expect(seconds).toBeLessThan(WAITS + 2 * ROUNDS * PIECES.length * (SETTLES + COUNTS) * 1.15);
+    expect(slowHeadline(run, new Set(PIECES.slice(0, 4)))).toBe('Depth: 14 of 77 ms');
+  });
+
+  it('does a part over when the phone changed its speed in the middle of it', () => {
+    // The third is so light that the phone gets its rest.
+    const costs = [14, 3, 60, 0, 47], run = new SteadyRun(PIECES);
+    hisPhone(run, costs, 12);
+    expect(run.over).toBe(true);
+    for (const i of [0, 1, 3, 4]) for (const ms of run.results[i].took) expect(ms).toBeCloseTo(costs[i], 5);
+    // And what it can't time at one speed it doesn't make up.
+    expect(run.results[2].took).toEqual([]);
+    expect(slowWords(run, []).split('THE WHOLE PICTURE\n')[0]).toMatch(/EVERY TIME DURING\n  Grain\n\n$/);
+  });
+
+  it('begins again when the phone settles later than it was waited for', () => {
+    const run = new SteadyRun(PIECES);
+    hisPhone(run, TAKES, WAITS + 15);
+    run.results.forEach((r, i) => { for (const ms of r.took) expect(ms).toBeCloseTo(TAKES[i], 5); });
+    expect(run.results.every((r) => r.took.length === ROUNDS)).toBe(true);
+  });
+
+  it('gets there on a phone that always runs at one speed, and says while it waits', () => {
+    const run = new SteadyRun(PIECES);
+    expect(run.waiting).toBe(true);
+    const { seconds } = hisPhone(run, TAKES, 0);
+    run.results.forEach((r, i) => { for (const ms of r.took) expect(ms).toBeCloseTo(TAKES[i], 5); });
+    expect([run.waiting, run.done]).toEqual([false, 1]);
+    expect(seconds).toBeLessThan(WAITS + 2 + 2 * ROUNDS * PIECES.length * (SETTLES + COUNTS) * 1.15);
+    for (const line of slowWords(run, []).split('\n')) expect(line.length).toBeLessThanOrEqual(75);
+  });
+});
+
+describe('the pieces of the ground’s paint', () => {
+  const lambert = (): { uniforms: Record<string, never>; vertexShader: string; fragmentShader: string } => ({ uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader });
+  it('are each really left out, by a shader of its own, and the big sheet keeps them all', () => {
+    const paint = new GroundPaint(new GroundShape(() => ({ kind: 'grassland', slopeDegrees: 0 }) as never)), whole = lambert(), sheet = lambert(), key = paint.shader, keys = new Set([key]);
+    paint.patch(whole, true);
+    paint.patch(sheet, false);
+    for (const piece of GROUND_PIECES) {
+      const less = lambert(), other = lambert();
+      paint.leaveOut(piece);
+      paint.patch(less, true);
+      paint.patch(other, false);
+      keys.add(paint.shader);
+      expect(other).toEqual(sheet);
+      if (piece === 'corners') expect(less.vertexShader.length).toBeGreaterThan(whole.vertexShader.length);
+      else if (piece === 'shadows') expect(less.fragmentShader).toContain('bool looks = false;');
+      else expect(less.fragmentShader).toContain(`#define WITHOUT_${piece.toUpperCase()}`);
+      // The nest's mouths are cut out by the mesh itself (`GroundMesh.ts`).
+      if (!['corners', 'shadows', 'edges'].includes(piece)) expect(less.fragmentShader).toMatch(new RegExp(`#ifn?def WITHOUT_${piece.toUpperCase()}\\n`));
+    }
+    expect(keys.size).toBe(GROUND_PIECES.length + 1);
+    paint.leaveOut(null);
+    expect(paint.shader).toBe(key);
+    paint.dispose();
+  });
+});
+
 describe('from the button to the report', () => {
   afterEach(() => { document.body.replaceChildren(); cockpit.testing = false; });
   it('puts back everything it left out, however it ends', () => {
@@ -86,7 +179,7 @@ describe('from the button to the report', () => {
     let most = 0;
     document.body.append(ui);
     const bench = new SlowBench({
-      ui, version: 'v0 · test', conditions: () => [],
+      ui, version: 'v0 · test', name: 'What’s slow?', file: 'slow', steady: false, conditions: () => [],
       parts: () => LABELS.map((label) => ({ label, without: () => {
         out.add(label);
         most = Math.max(most, out.size);
