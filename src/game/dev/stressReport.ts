@@ -18,6 +18,8 @@ export interface StressConditions {
   readonly ant: string;
   readonly graphics: string;
   readonly textures: string;
+  /** How far the textures and the ground's own detail reach, and the ground's shader where it isn't the usual one. */
+  readonly detail: readonly (readonly [string, string])[];
   readonly screen: string;
   readonly sharpness: string;
 }
@@ -93,7 +95,7 @@ export function stressReport(result: StressResult, conditions: StressConditions,
   const c = conditions;
   out.push(
     '', 'WHERE AND HOW',
-    row('When', c.when), row('Place', `${c.place}, ${c.clock} on the island`), row('Your ant', c.ant), row('Graphics', c.graphics), row('Textures', c.textures), row('Screen', c.screen), row('Sharpness', c.sharpness),
+    row('When', c.when), row('Place', `${c.place}, ${c.clock} on the island`), row('Your ant', c.ant), row('Graphics', c.graphics), row('Textures', c.textures), ...c.detail.map(([name, value]) => row(name, value)), row('Screen', c.screen), row('Sharpness', c.sharpness),
     row('Insects', 'queens, workers, aphids, flies and earthworms, by lot'), row('', 'in the same order every time, in a circle 1 m across'),
     row('How fast', 'one a second, and one more a second every 10 seconds'), '',
     `FPS is the average of the last ${result.windowS} seconds. By the time it falls, more have`, 'come: that is the ± beside each count.',

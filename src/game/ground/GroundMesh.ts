@@ -136,7 +136,7 @@ export class GroundMesh {
     const at = last ? 1 : 0;
     if (this.materials[at] !== undefined) return this.materials[at];
     const material = new THREE.MeshLambertMaterial({ fog: true });
-    material.customProgramCacheKey = () => `dominion:ground:3:${at}`;
+    material.customProgramCacheKey = () => `dominion:ground:4:${at}:${this.paint.shader}`;
     const reach = this.size.steps / 2 - 2;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uSlope = this.slope;
@@ -169,6 +169,11 @@ export class GroundMesh {
     };
     this.materials[at] = material;
     return material;
+  }
+
+  /** The paint has another shader now. */
+  repaint(): void {
+    for (const m of this.materials) if (m !== undefined) m.needsUpdate = true;
   }
 
   /** The triangles of one square, less the middle where the next finer square lies. */

@@ -61,6 +61,14 @@ describe('what’s slow', () => {
     expect(slowWords(quick, [])).toMatch(/Ground .* ms or more/);
   });
 
+  it('says how much quicker or slower another way of drawing is, apart from the rest', () => {
+    const run = new SlowRun([...LABELS, 'With the original ground shader']);
+    while (!run.over) run.frame((run.part === 3 ? 82 : 70 - (run.part === null ? 0 : COST[run.part])) / 1000, 6);
+    const words = slowWords(run, [], new Set(['With the original ground shader']));
+    expect(words).toMatch(/DRAWN ANOTHER WAY, A PICTURE IS\n  With the original ground shader +12\.0 ms slower {3}\(\+12 and \+12\)/);
+    for (const line of words.split('\n')) expect(line.length).toBeLessThanOrEqual(75);
+  });
+
   it('fits a phone held sideways, and has something to say when it is stopped early', () => {
     const run = new SlowRun(LABELS);
     expect(slowWords(run, [])).toMatch(/before anything/);

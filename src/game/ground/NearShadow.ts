@@ -109,6 +109,22 @@ export const SKY_SHARE = `
         * ( ${BOUNCE.toFixed(2)} * ( 1.0 - sunny ) * ( 0.5 - 0.5 * dot( geometryNormal, viewMatrix[ 1 ].xyz ) ) );
     #endif`;
 const shadeOf = (i: number): string => `getShadow( directionalShadowMap[ ${i} ], directionalLightShadows[ ${i} ].shadowMapSize, directionalLightShadows[ ${i} ].shadowIntensity, directionalLightShadows[ ${i} ].shadowBias, directionalLightShadows[ ${i} ].shadowRadius, vDirectionalShadowCoord[ ${i} ] )`;
+/**
+ * The same with fewer looks: three round the spot in place of five in a ring turned anew for every dot, or one where `one`
+ * holds. A look is already the average of four dots of the map.
+ */
+const quickShade = (i: number, into: string, one: string): string => `{
+        vec3 at = vDirectionalShadowCoord[ ${i} ].xyz / vDirectionalShadowCoord[ ${i} ].w;
+        at.z += directionalLightShadows[ ${i} ].shadowBias;
+        float shade = 1.0;
+        if ( min( at.x, at.y ) >= 0.0 && max( at.x, max( at.y, at.z ) ) <= 1.0 ) {
+          vec2 r = 0.7 * directionalLightShadows[ ${i} ].shadowRadius / directionalLightShadows[ ${i} ].shadowMapSize;
+          if ( ${one} ) shade = texture( directionalShadowMap[ ${i} ], at );
+          else shade = ( texture( directionalShadowMap[ ${i} ], at + vec3( 0.0, r.y, 0.0 ) ) + texture( directionalShadowMap[ ${i} ], at + vec3( -0.866 * r.x, -0.5 * r.y, 0.0 ) )
+            + texture( directionalShadowMap[ ${i} ], at + vec3( 0.866 * r.x, -0.5 * r.y, 0.0 ) ) ) / 3.0;
+        }
+        ${into} = mix( 1.0, shade, directionalLightShadows[ ${i} ].shadowIntensity );
+      }`;
 /** The line in three's loop that shades each light; ours is worked out beforehand. */
 const TAKE = /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]* : 1\.0;/;
 
@@ -116,21 +132,29 @@ const TAKE = /directLight\.color \*= \( directLight\.visible && receiveShadow \)
  * three's light loop for the ground's own materials. The first light is the
  * sun: the island's map shades it everywhere, and inside the patch the near map
  * as well, whichever is darker. The near one fades at its rim and as the eye
- * draws back. `sunlit` is the material's own share of sun, 0..1.
+ * draws back. `sunlit` is the material's own share of sun, 0..1. `one` is GLSL that
+ * says where a single look at a map will do, for a material that looks fewer times.
  */
-export const nearSunLoop = (sunlit: string): string => {
+export const nearSunLoop = (sunlit: string, one?: string): string => {
   if (!TAKE.test(LOOP)) throw new Error('ground: three changed its shadow code; NearShadow.ts needs another look');
   return `
+    bool looks = true;
     float sunShade = 1.0;
     float wideShade = 1.0;
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
       vec2 nearOff = abs( vDirectionalShadowCoord[ 1 ].xy - 0.5 ) * 2.0;
       float nearRim = max( smoothstep( 0.7, 0.97, max( nearOff.x, nearOff.y ) ), smoothstep( 13.0, 24.0, length( vViewPosition ) ) );
-      if ( nearRim < 1.0 ) sunShade = mix( ${shadeOf(1)}, 1.0, nearRim );
-      if ( receiveShadow ) wideShade = ${shadeOf(0)};
+      if ( looks && nearRim < 1.0 ) ${one === undefined ? `sunShade = mix( ${shadeOf(1)}, 1.0, nearRim );` : `{
+        ${quickShade(1, 'sunShade', one)}
+        sunShade = mix( sunShade, 1.0, nearRim );
+      }`}
+      if ( looks && receiveShadow ) ${one === undefined ? `wideShade = ${shadeOf(0)};` : quickShade(0, 'wideShade', one)}
       sunShade = min( sunShade, wideShade );
     #elif defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-      if ( receiveShadow ) sunShade = wideShade = ${shadeOf(0)};
+      if ( looks && receiveShadow ) ${one === undefined ? `sunShade = wideShade = ${shadeOf(0)};` : `{
+        ${quickShade(0, 'wideShade', one)}
+        sunShade = wideShade;
+      }`}
     #endif
     ${LOOP.replace(TAKE, '').replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
       #if UNROLLED_LOOP_INDEX == 0

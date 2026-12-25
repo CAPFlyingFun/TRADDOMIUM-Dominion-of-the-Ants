@@ -39,13 +39,14 @@ import { bearingOf, type Moment } from '../dev/recording';
 import { SlowBench, type SlowPart } from '../dev/SlowBench';
 import { StressBench } from '../dev/StressBench';
 import type { StressRunOptions } from '../dev/StressRun';
-import { FINEST, FPS_LIMITS, LEVELS, presetOf, SHADOWS, type MyGraphics } from '../graphics';
+import { FINEST, FPS_LIMITS, LEVELS, presetOf, SHADOWS } from '../graphics';
 import { GroundDetail } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
 import { TEXTURE_CHOICES } from '../ground/materials';
-import { Pictures } from '../ground/Pictures';
+import { Pictures, reachUniforms } from '../ground/Pictures';
+import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
-import { MineBox } from '../mine';
+import { GROUND_SHADERS, MineBox, type MySettings } from '../mine';
 import { HomeNest } from '../nest/HomeNest';
 import { birthPlace } from '../nest/plan';
 import { birthSpot } from '../nest/site';
@@ -258,11 +259,21 @@ export class World {
   }
 
   /** What of the settings is not the island's own to see to. */
-  private setGraphics({ view, foliage, shadows }: MyGraphics): void {
+  private setGraphics({ view, foliage, shadows, groundShader, ...reach }: MySettings): void {
+    reachUniforms(reachesOf(reach), this.pictures.uniforms);
+    this.useOriginal(groundShader === 'original');
     // A crown or a boulder sticks out a few metres past where it stands.
     this.farPlants = new Set(OBJECT_FAMILIES.filter((f) => familyReach(f, objectRadius(view)) > SPLIT - 800));
     this.detail.setFoliage(foliage);
     this.detail.setShadow(SHADOWS[shadows].near);
+  }
+
+  /** The ground, the big sheet beyond it and a far mound share their shader. */
+  private useOriginal(yes: boolean): void {
+    if (!this.detail.useOriginal(yes)) return;
+    this.island.terrain.repaint();
+    // It may not be there yet.
+    (this.home as HomeNest | undefined)?.view.repaint();
   }
 
   /** How much of the graphics she chose is there, 0..1: plants grow and pictures load while she plays on. */
@@ -437,7 +448,7 @@ export class World {
         version: options.version, when: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
         place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
         ant: `${ANT_KINDS[body.kind].name}, ${this.camera.firstPerson ? 'seen through her own eyes' : 'seen from behind'}`,
-        graphics: this.graphicsWords, textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`,
+        graphics: this.graphicsWords, textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`, detail: this.detailWords(),
         screen: `${window.innerWidth} × ${window.innerHeight}`, sharpness: this.sharpness,
       },
     };
@@ -484,7 +495,12 @@ export class World {
         for (const [o, parent] of was) parent?.add(o);
       };
     };
-    const sharp = gl.getPixelRatio();
+    const sharp = gl.getPixelRatio(), { now } = this.mine, original = now.groundShader === 'original';
+    // The chip builds the other shader now, or its first picture would be what is timed.
+    if (!this.under) for (const yes of [!original, original]) {
+      this.useOriginal(yes);
+      this.render();
+    }
     return [
       { label: 'The ground close by', without: gone(parts.ground) },
       { label: 'Pebbles, twigs and seeds', without: gone(parts.things, parts.moved) },
@@ -525,6 +541,14 @@ export class World {
         scene.visible = false;
         return () => { scene.visible = true; };
       } },
+      ...(this.under ? [] : [{ label: `With the ${original ? 'new' : 'original'} ground shader`, swap: true, without: () => {
+        this.useOriginal(!original);
+        return () => this.useOriginal(original);
+      } }]),
+      ...(now.textureReach === 100 && now.materialReach === 100 && Object.keys(now.ownReach).length === 0 ? [] : [{ label: 'With both distances at 100%', swap: true, without: () => {
+        reachUniforms(reachesOf({ textureReach: 100, materialReach: 100, ownReach: {} }), this.pictures.uniforms);
+        return () => reachUniforms(reachesOf(now), this.pictures.uniforms);
+      } }]),
     ];
   }
 
@@ -536,7 +560,7 @@ export class World {
       ['Ant, and how far down she looks', `${ANT_KINDS[body.kind].name}, ${tilt.toFixed(0)} degrees`],
       ['Sharpness', this.sharpness], ['Graphics', this.graphicsWords],
       ['Textures', pictures.now === 'original' ? 'Original' : `${textures.pixels} pixels, depth maps ${textures.depthMaps ? 'on' : 'off'}`],
-      ['Triangles', trianglesWords(this.passes.triangles.now)],
+      ...this.detailWords(), ['Triangles', trianglesWords(this.passes.triangles.now)],
     ];
   }
 
@@ -579,7 +603,7 @@ export class World {
       },
       sharpness: gl.getPixelRatio(), dots: gl.domElement.width * gl.domElement.height,
       around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size },
-      now: { seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading, graphicsThere: Number(this.arrived.toFixed(2)) },
+      now: { seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading, graphicsThere: Number(this.arrived.toFixed(2)), textureDistance: this.mine.now.textureReach, materialComplexityDistance: this.mine.now.materialReach, groundShader: this.mine.now.groundShader },
       rewrites: { plantLists: island.objects.work.refreshes, groundThingLists: detail.parts.thingLists, plants: sent(island.objects.group), groundThings: sent(parts.things), closeGround: sent(parts.ground), islandGround: sent(island.terrain.group), sea: sent(island.ocean.group) },
     };
   }
@@ -591,6 +615,7 @@ export class World {
     return {
       ant: ANT_KINDS[body.kind].name, bodyLength: bodyLength(body.kind, link.settings.now), graphics: { preset: presetOf(mine.now), shadows, foliage, viewDistance: view, water, maxFps, yourAnt: mine.now.myAnt, otherAnts: mine.now.otherAnts },
       textures: { choice: mine.now.textures, pixels: pictures.sideOf('soil'), megabytes: Math.round(pictures.bytes / 1_048_576), depthMaps: pictures.deep },
+      advancedDetail: Object.fromEntries(this.detailWords()),
       sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS, no lower than ${leastSharp}x` : sharpness, fov, motionBlur: blur, room: link.status.state !== 'solo',
       screen: { width: window.innerWidth, height: window.innerHeight, dotsToAPoint: window.devicePixelRatio }, chip: told === null ? '' : String(context.getParameter(told.UNMASKED_RENDERER_WEBGL)), browser: navigator.userAgent,
     };
@@ -639,6 +664,12 @@ export class World {
   /** The frames Auto holds: what she asked for, but no more than she lets there be. */
   private get holding(): number {
     return Math.min(this.mine.now.holdFps, this.fpsLimit ?? Infinity);
+  }
+
+  /** Advanced Detail and the ground's shader, a line for each, for every report. */
+  private detailWords(): readonly (readonly [string, string])[] {
+    const { now } = this.mine;
+    return [['Texture distance', reachWords(now, 'texture')], ['Ground complexity', reachWords(now, 'material')], ['Ground shader', GROUND_SHADERS.find((g) => g.id === now.groundShader)?.label ?? '']];
   }
 
   /** For the stress test's report. */

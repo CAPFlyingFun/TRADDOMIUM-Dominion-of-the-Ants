@@ -100,6 +100,27 @@ export class Slider<D extends Dial> extends Line {
   }
 }
 
+/** One number that goes by another until it is moved: then it is on its own, and Auto hands it back. */
+export class OwnSlider<D extends Dial> extends Slider<D> {
+  private readonly auto = document.createElement('button');
+
+  constructor(spec: D, onChange: (value: number) => void, onAuto: () => void) {
+    super(spec, onChange);
+    this.element.classList.add('has-auto');
+    this.auto.type = 'button';
+    this.auto.className = 'set-auto';
+    this.auto.textContent = 'Auto';
+    this.auto.setAttribute('aria-label', `${spec.label}: go by the setting at the top`);
+    this.auto.addEventListener('click', onAuto);
+    this.control.append(this.auto);
+  }
+
+  /** Is it on its own? */
+  own(yes: boolean): void {
+    this.auto.setAttribute('aria-pressed', String(!yes));
+  }
+}
+
 /** One thing that is on or off. */
 export class Switch extends Line {
   private readonly button: HTMLButtonElement;

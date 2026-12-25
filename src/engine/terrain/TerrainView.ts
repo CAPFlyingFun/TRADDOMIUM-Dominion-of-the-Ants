@@ -678,6 +678,11 @@ export class TerrainView {
     return { shoreTop: this.uWetTop.value, shoreFade: this.uWetFade.value, rain: this.uRainWet.value };
   }
 
+  /** The look has another `key` and patch from now on. */
+  repaint(): void {
+    this.material.needsUpdate = true;
+  }
+
   dispose(): void {
     this.soilClip.dispose();
     for (const ring of this.rings) ring.geometry.dispose();

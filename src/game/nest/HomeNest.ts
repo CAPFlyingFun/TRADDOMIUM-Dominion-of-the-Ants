@@ -36,7 +36,7 @@ export interface HomeNestOptions {
 
 export class HomeNest {
   nest!: Nest;
-  private view!: NestView;
+  view!: NestView;
   private residents!: Residents;
   /** The bare floors and walls, for whoever is set down on them. */
   private readonly bare: SurfaceWorld;

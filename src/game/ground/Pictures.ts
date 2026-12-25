@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { heightSide, heightUrl, MATERIAL_NAMES, MATERIALS, pictureBytes, pictureSide, pictureUrl, type MaterialName, type PictureQuality, type TextureChoice } from './materials';
 import { TEXTURE_LEVELS } from '../settings';
+import { reachesOf, type ReachId } from './reach';
 import { leaning, REACH } from './relief';
 
 type Bitmap = { readonly width: number; readonly height: number; close?: () => void };
@@ -80,7 +81,14 @@ export function noPictures(): PictureUniforms {
   blank.needsUpdate = true;
   const flat = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1);
   flat.needsUpdate = true;
-  return { uPhoto: { value: 0 }, uDeep: { value: 0 }, uRelief: { value: flat }, ...Object.fromEntries(MATERIAL_NAMES.map((name) => [UNIFORM[name], { value: blank }])) };
+  const out: PictureUniforms = {
+    uPhoto: { value: 0 }, uDeep: { value: 0 }, uRelief: { value: flat }, ...Object.fromEntries(MATERIAL_NAMES.map((name) => [UNIFORM[name], { value: blank }])),
+    uTexAt: { value: new THREE.Vector4() }, uTexOver: { value: 1 }, uTexOut: { value: new THREE.Vector4() }, uMatAt: { value: new THREE.Vector4() },
+    // How many dots wide the pictures' shapes are, as a power of two.
+    uShapeSide: { value: 0 },
+  };
+  reachUniforms(reachesOf({ textureReach: 100, materialReach: 100, ownReach: {} }), out);
+  return out;
 }
 
 export class Pictures {
@@ -283,6 +291,7 @@ export class Pictures {
     this.shape?.dispose();
     this.shape = texture;
     this.uniforms.uRelief.value = texture;
+    this.uniforms.uShapeSide.value = Math.log2(side);
     this.uniforms.uDeep.value = 1;
     this.haveDepth = true;
     return true;
@@ -345,8 +354,21 @@ export class Pictures {
   }
 }
 
-const { max, high, medium, low, ultraLow, plain, picturesThin, plainThins } = TEXTURE_LEVELS;
-const cm = (n: number): string => n.toFixed(2);
+const { ultraLow, plain, picturesThin, plainThins } = TEXTURE_LEVELS;
+
+/**
+ * How far the pictures reach, as every shader that reads them is told: to where each size, over how many cm the next takes
+ * over, and from where to where first the pictures and then the grain thin out.
+ */
+export function reachUniforms(now: Readonly<Record<ReachId, number>>, into: PictureUniforms): void {
+  const { max, high, medium, low } = now;
+  (into.uTexAt.value as THREE.Vector4).set(max, high, medium, low);
+  into.uTexOver.value = Math.min(1, Math.max(0.1, max / TEXTURE_LEVELS.max));
+  (into.uTexOut.value as THREE.Vector4).set((now.ultraLow * picturesThin) / ultraLow, (now.ultraLow * (ultraLow + 1)) / ultraLow, (now.plain * plainThins) / plain, (now.plain * (plain + 1)) / plain);
+  (into.uMatAt.value as THREE.Vector4).set(now.full, now.blended, now.sampled, now.grain);
+}
+/** The names of all that, for whoever hands a shader its uniforms one by one. */
+export const REACH_UNIFORMS = ['uTexAt', 'uTexOver', 'uTexOut'] as const;
 
 /** For the head of a fragment's work, before any picture is read. Whoever uses it is handed `uHer` and `uDepthTo`. */
 export const LEVELS_GLSL = 'levels(length(vViewPosition + (viewMatrix * vec4(uHer, 1.0)).xyz));';
@@ -371,11 +393,18 @@ uniform vec2 uDepthTo;
 float pics = 1.0, stands = 1.0, bare = 0.0;
 /** The smallest part of a picture that is told apart here, as a share of its width. */
 float finest = 0.0;
+/** How far from her this is, cm. */
+float fromHer = 0.0;
+/** To where each size of picture reaches, over how many cm the next takes over, and where pictures and grain thin out (reach.ts). */
+uniform vec4 uTexAt;
+uniform float uTexOver;
+uniform vec4 uTexOut;
 void levels(float d) {
-  vec4 past = clamp(vec4(d) - vec4(${[max, high, medium, low].map(cm).join(', ')}), 0.0, 1.0);
-  pics = 1.0 - smoothstep(${cm(picturesThin)}, ${cm(ultraLow + 1)}, d);
+  fromHer = d;
+  vec4 past = clamp((vec4(d) - uTexAt) / uTexOver, 0.0, 1.0);
+  pics = 1.0 - smoothstep(uTexOut.x, uTexOut.y, d);
   stands = uDeep - uDeep * smoothstep(uDepthTo.x, uDepthTo.y, d);
-  bare = smoothstep(${cm(plainThins)}, ${cm(plain + 1)}, d);
+  bare = smoothstep(uTexOut.z, uTexOut.w, d);
   finest = past.x > 0.0 ? exp2(dot(past, vec4(1.0)) - 11.0) : 0.0;
 }
 /** A step to the next pixel, never shorter than what is told apart. */

@@ -149,6 +149,22 @@ export const TEXTURE_LEVELS = Object.freeze({
 });
 
 /**
+ * HOW MUCH THE GROUND'S SHADER WORKS OUT FOR A DOT, by how far it is from her, cm (`ground/paintFast.ts`). Each is the last
+ * centimetre of its sort, and the next fades in over the quarter after it. How much of all this is really used, and of
+ * the textures' distances above, each player sets herself (`ground/reach.ts`).
+ */
+export const MATERIAL_LEVELS = Object.freeze({
+  /** Everything there is. */
+  full: 5,
+  /** Sorts of ground meet in a narrower line, and the smallest grains are gone. */
+  blended: 12,
+  /** One look at each picture, which no longer catches the light by itself, and softer shadows by fewer looks. */
+  sampled: 20,
+  /** No pictures: only the crumbs of the ground. Beyond it, plain colours. */
+  grain: 50,
+});
+
+/**
  * HOW MUCH OF THE SEA IS DRAWN, by how far it is from the eye, cm: where each thing begins to thin out and where it is
  * gone. Joshua's idea and his numbers: far off only its colour, nearer the ripples, then foam and waves.
  */

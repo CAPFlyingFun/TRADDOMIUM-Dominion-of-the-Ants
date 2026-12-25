@@ -12,6 +12,7 @@ import { snapped, stepped, valueText } from '../../src/game/controls/widgets';
 import { type AntDetail, PRESETS } from '../../src/game/graphics';
 import { parseSettings, settingsText } from '../../src/game/settingsFile';
 import { MineBox, MY_DEFAULTS, MY_DIALS } from '../../src/game/mine';
+import { REACHES } from '../../src/game/ground/reach';
 import type { LinkStatus } from '../../src/game/net/link';
 import { DEFAULT_SETTINGS, SETTING_SPECS, SettingsBox, type SettingId } from '../../src/game/settings';
 
@@ -732,11 +733,40 @@ describe('the menu panel', () => {
     screen();
     const live = SETTING_SPECS.filter((s) => s.live);
     expect(ui.querySelectorAll('.set-world .set-dial')).toHaveLength(live.length);
-    expect(ui.querySelectorAll('.set-page:not(.set-world) .set-dial')).toHaveLength(MY_DIALS.length);
+    expect(ui.querySelectorAll('.set-page:not(.set-world) .set-dial:not(.has-auto)')).toHaveLength(MY_DIALS.length);
+    expect(ui.querySelectorAll('.set-detail .has-auto')).toHaveLength(REACHES.length);
     expect(ui.querySelectorAll('.set-later > div')).toHaveLength(SETTING_SPECS.length - live.length);
     expect(ui.querySelectorAll('.set-later :is(input, button)')).toHaveLength(0);
     expect(row('Worker top speed (Rush)').querySelector('output')?.textContent).toBe('16 cm/s');
     expect(row('Ant size').querySelector('output')?.textContent).toBe('1.0×');
+  });
+
+  it('opens Advanced Detail from Graphics, moves the ground’s distances at once, and goes back to Graphics', () => {
+    const mine = new MineBox();
+    const h = new Hud({ settings: new SettingsBox(), mine, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
+    ui.append(h.element);
+    open.push(h);
+    part('hud-menu').click();
+    part('panel-settings').click();
+    part('set-open-detail').click();
+    const shown = (label: string): string | null | undefined => row(label).querySelector('output')?.textContent, press = (label: string, n: number): void => (row(label).querySelectorAll('button')[n] as HTMLElement).click();
+    expect(part('set-detail').hidden).toBe(false);
+    expect(part('set-graphics').hidden).toBe(true);
+    expect(tab('graphics').getAttribute('aria-selected')).toBe('true');
+    expect([shown('Texture Distance'), shown('Material Complexity Distance'), shown('Full detail to'), shown('2048 pixels to')]).toEqual(['50%', '50%', '2.5 cm', '2.5 cm']);
+    press('Material Complexity Distance', 1);
+    expect([mine.now.materialReach, mine.now.textureReach, shown('Full detail to')]).toEqual([55, 50, '2.8 cm']);
+    // One by itself stays where it was put, until Auto.
+    press('Full detail to', 1);
+    expect([mine.now.ownReach, shown('Full detail to')]).toEqual([{ full: 3 }, '3.0 cm']);
+    mine.change({ materialReach: 100 });
+    expect([shown('Full detail to'), shown('Simplified blending to')]).toEqual(['3.0 cm', '12.0 cm']);
+    press('Full detail to', 2);
+    expect([mine.now.ownReach, shown('Full detail to')]).toEqual([{}, '5.0 cm']);
+    part('set-reset').click();
+    expect([mine.now.materialReach, mine.now.textureReach]).toEqual([50, 50]);
+    part('set-back').click();
+    expect(part('set-graphics').hidden).toBe(false);
   });
 
   it('changes the world while a slider is dragged, sends the last number, and Reset puts all back', () => {

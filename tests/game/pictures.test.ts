@@ -113,7 +113,7 @@ function rig(options: { fail?: (url: string) => boolean; slow?: boolean } = {}) 
   return { pictures, asked, onChip, colours, sides, shapes, most: () => most, next, events, closed };
 }
 
-const names = Object.keys(noPictures()).filter((n) => n !== 'uPhoto' && n !== 'uRelief' && n !== 'uDeep');
+const names = Object.entries(noPictures()).filter(([, u]) => u.value instanceof THREE.DataTexture).map(([n]) => n);
 const ALL = MATERIAL_NAMES.length;
 const all = (side: number): number[] => Array.from({ length: ALL }, () => side);
 

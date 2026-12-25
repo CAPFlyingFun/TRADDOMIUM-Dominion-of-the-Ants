@@ -71,6 +71,7 @@ export class Island {
 
   /** Is any sea within about 60 m of the eye? Far from the shore the near picture skips it. */
   seaNear = true;
+  private isShown = true;
   private seaAskedAt: WorldPoint | null = null;
 
   readonly terrain: TerrainView;
@@ -153,6 +154,8 @@ export class Island {
     if (water === this.sea.level) return;
     this.sea.view.dispose();
     this.sea = this.seaOf(water);
+    // A new sea stays out of the picture where the old one was.
+    this.sea.view.group.visible = this.isShown;
     this.group.add(this.sea.view.group);
   }
 
@@ -219,6 +222,7 @@ export class Island {
 
   /** Leave all of it out of the picture, or put it back: from down in a nest nothing of it is seen. Its lights stay. */
   set shown(on: boolean) {
+    this.isShown = on;
     for (const part of [this.terrain.group, this.ocean.group, this.objects.group, this.sky.group]) part.visible = on;
   }
 

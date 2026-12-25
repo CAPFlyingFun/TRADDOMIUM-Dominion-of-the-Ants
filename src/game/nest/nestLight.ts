@@ -102,12 +102,13 @@ const swap = (code: string, from: string, to: string): string => {
 export function lightInNest(shader: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }, much = 1): void {
   Object.assign(shader.uniforms, nestUniforms);
   let code = swap(shader.fragmentShader, 'void main() {', `${NEST_LIGHT}\nvoid main() {`);
-  code = swap(code, 'float sunShade = 1.0;', `vec3 nestAt = cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz;
+  code = swap(code, 'bool looks = true;', `vec3 nestAt = cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz;
     vec3 nest = vec3( 1.0, 1.0, 0.0 );
     #if NUM_DIR_LIGHTS > 0
       nest = nestDay( nestAt, ( vec4( directionalLights[ 0 ].direction, 0.0 ) * viewMatrix ).xyz );
     #endif
-    float sunShade = 1.0;`);
+    // Where neither comes there is no shade to look for.
+    bool looks = max( nest.x, nest.y ) > 0.004;`);
   code = swap(code, 'directLight.color *= sunShade * ', 'directLight.color *= nest.x * sunShade * ');
   shader.fragmentShader = swap(code, SKY_SHARE, `${SKY_SHARE}
     reflectedLight.indirectDiffuse *= nest.y;

@@ -9,6 +9,7 @@
 import { isPaceId, PACES, type PaceId } from './ants/paces';
 import { isAntDetail, isFpsLimit, isLevel, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics } from './graphics';
 import { isTextureChoice } from './ground/materials';
+import { readOwn, type ReachChoice } from './ground/reach';
 import { isSharpness, type Sharpness } from './scene/sharpness';
 
 /** A number that can be moved: everything a slider needs to know about it. */
@@ -32,9 +33,12 @@ export interface MyDials {
   /** Frames a second that Auto sharpness holds, and how soft it may get for them, dots a point. */
   readonly holdFps: number;
   readonly leastSharp: number;
+  /** How far the ground's detail reaches, % of what it was up to v3.0.33 (`ground/reach.ts`): how finely the pictures are read, and how much is worked out for a dot. */
+  readonly textureReach: number;
+  readonly materialReach: number;
 }
 
-export interface MySettings extends MyDials, MyGraphics {
+export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   /** The pace the stick builds up to and no further. It changes when she picks another, and never otherwise. */
   readonly pace: PaceId;
   readonly blur: boolean;
@@ -49,7 +53,12 @@ export interface MySettings extends MyDials, MyGraphics {
   readonly otherAnts: AntDetail;
   /** Test helpers who walk with her in a world of her own (`dev/Helpers.ts`). */
   readonly helpers: HelperCount;
+  /** To compare: the ground's shader, or the one it had before (`ground/paintOriginal.ts`). */
+  readonly groundShader: GroundShader;
 }
+
+export const GROUND_SHADERS = [{ id: 'new', label: 'New' }, { id: 'original', label: 'Original' }] as const;
+export type GroundShader = (typeof GROUND_SHADERS)[number]['id'];
 
 /** How many helpers there may be. */
 export const HELPER_COUNTS = [{ id: '0', label: 'Off' }, { id: '3', label: '3' }, { id: '6', label: '6' }, { id: '10', label: '10' }] as const;
@@ -74,11 +83,13 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('fov', 'Field of view', '°', 60, 40, 90, 1),
   dial('holdFps', 'Frame rate to hold', 'FPS', PHONE ? 30 : 60, 20, 60, 5),
   dial('leastSharp', 'Never softer than', 'x', 1, 1, 2.5, 0.25),
+  dial('textureReach', 'Texture Distance', '%', 50, 10, 200, 5),
+  dial('materialReach', 'Material Complexity Distance', '%', 50, 10, 200, 5),
 ]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true,
-  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0',
+  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', groundShader: 'new', ownReach: Object.freeze({}),
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -98,6 +109,9 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (isFpsLimit(from.maxFps)) out.maxFps = from.maxFps;
   for (const id of ['myAnt', 'otherAnts'] as const) if (isAntDetail(from[id])) out[id] = from[id];
   if (HELPER_COUNTS.some((c) => c.id === from.helpers)) out.helpers = from.helpers;
+  if (GROUND_SHADERS.some((c) => c.id === from.groundShader)) out.groundShader = from.groundShader;
+  // All of them at once: a distance that isn't there follows its multiplier again.
+  if ('ownReach' in from) out.ownReach = readOwn(from.ownReach);
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   return Object.freeze(out as unknown as MySettings);
@@ -117,7 +131,7 @@ function load(): MySettings {
 
 /** Only what she changed: a default that is improved later still reaches everyone who left it alone. */
 function keep(now: MySettings): void {
-  const changed = Object.entries(now).filter(([id, v]) => v !== MY_DEFAULTS[id as keyof MySettings]);
+  const changed = Object.entries(now).filter(([id, v]) => (id === 'ownReach' ? Object.keys(v as object).length > 0 : v !== MY_DEFAULTS[id as keyof MySettings]));
   localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(changed)));
 }
 

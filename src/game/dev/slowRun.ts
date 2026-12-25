@@ -113,16 +113,25 @@ function inOrder(run: SlowRun): string[] {
   return ['THE WHOLE PICTURE, EVERY TIME IT WAS TIMED, ms', ...lines, 'EACH PART LEFT OUT, IN ORDER, ms without it', ...run.labels.map((label, part) => `  ${label.padEnd(34)}${run.log.filter((l) => l.part === part).map((l) => l.ms.toFixed(0).padStart(5)).join('')}`)];
 }
 
-/** Kept to 75 letters across: what a phone held sideways shows without scrolling. */
-export function slowWords(run: SlowRun, conditions: readonly (readonly [string, string])[]): string {
+/**
+ * `swaps`: the parts that aren't left out but drawn another way, which may be quicker or slower.
+ *
+ * Kept to 75 letters across: what a phone held sideways shows without scrolling.
+ */
+export function slowWords(run: SlowRun, conditions: readonly (readonly [string, string])[], swaps: ReadonlySet<string> = new Set()): string {
   const { usual, best, worst, code } = run.whole;
   if (!Number.isFinite(best)) return 'Stopped before anything was measured.';
   const row = (name: string, value: string): string => `  ${name.padEnd(34)}${value}`;
+  const swapped = byCost(run).filter((r) => swaps.has(r.label));
   return [
-    'WITHOUT IT, A PICTURE IS QUICKER BY', ...byCost(run).map((r) => {
+    'WITHOUT IT, A PICTURE IS QUICKER BY', ...byCost(run).filter((r) => !swaps.has(r.label)).map((r) => {
       const ms = Math.max(0, mean(r.took)), each = r.took.map((t) => Math.max(0, t).toFixed(0)).join(' and ');
       return row(r.label, `${ms.toFixed(1).padStart(5)} ms${r.orMore ? ' or more' : ''}   (${each})`);
     }), '',
+    ...(swapped.length === 0 ? [] : ['DRAWN ANOTHER WAY, A PICTURE IS', ...swapped.map((r) => {
+      const ms = mean(r.took), each = r.took.map((t) => (t > 0 ? `-${t.toFixed(0)}` : `+${(-t).toFixed(0)}`)).join(' and ');
+      return row(r.label, `${Math.abs(ms).toFixed(1).padStart(5)} ms ${Math.abs(ms) < 0.05 ? 'either way' : ms > 0 ? 'quicker' : 'slower'}   (${each})`);
+    }), '']),
     'THE WHOLE PICTURE', row('Usually', `${usual.toFixed(1).padStart(5)} ms, ${(1000 / usual).toFixed(0)} FPS`), row('At its quickest and slowest', `${best.toFixed(1)} and ${worst.toFixed(1)} ms`),
     row('Of that, the game’s own code', `${code.toFixed(1).padStart(5)} ms`), '',
     ...conditions.map(([name, value]) => row(name, value)), '', ...inOrder(run), '',

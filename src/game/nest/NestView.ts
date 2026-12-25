@@ -12,10 +12,12 @@
  */
 import * as THREE from 'three';
 import { toLocal } from '../../engine/world/origin';
-import { LIGHT_GAIN, type GroundPaint } from '../ground/paint';
+import type { GroundPaint } from '../ground/paint';
+import { SPARING_GLSL } from '../ground/paintFast';
+import { LIGHT_GAIN } from '../ground/paintNumbers';
 import { MATERIALS } from '../ground/materials';
 import { nearSunLoop, SKY_SHARE } from '../ground/NearShadow';
-import { LEVELS_GLSL, PICTURES_GLSL, reads } from '../ground/Pictures';
+import { LEVELS_GLSL, PICTURES_GLSL, REACH_UNIFORMS, reads } from '../ground/Pictures';
 import { LAYER } from '../ground/tiles';
 import type { Nest } from './Nest';
 import { LIP } from './Nest';
@@ -90,6 +92,11 @@ export class NestView {
     this.paint.dug(x, z, nest.plan.mound.radius, holes.map(({ from, along, radius }) => ({ from: { x: from.x + x, y: from.y + nest.base, z: from.z + z }, along, radius })));
   }
 
+  /** The ground has another shader from now on, and the mound with it. */
+  repaint(): void {
+    (this.mound.material as THREE.Material).needsUpdate = true;
+  }
+
   dispose(): void {
     this.paint.dug(0, 0, 0, []);
     this.group.removeFromParent();
@@ -131,7 +138,7 @@ function moundOf(nest: Nest, paint: GroundPaint, baseAt: (wx: number, wz: number
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   const material = new THREE.MeshLambertMaterial({ color: 0x6d5338 });
-  material.customProgramCacheKey = () => 'dominion:mound:1';
+  material.customProgramCacheKey = () => `dominion:mound:2:${paint.shader}`;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec2 uCentre;\nattribute float aDark;\nvarying vec2 vGroundXZ;\nvarying float vDark;')
@@ -153,9 +160,9 @@ const COARSE = 7.5, FINE = 2.1;
 /** Where it lies in the ground, round a mouth, the ground is what is seen: the walls count as a hair farther off. */
 function wallMaterial(paint: GroundPaint): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ fog: true, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 6 }), { soil } = MATERIALS;
-  material.customProgramCacheKey = () => 'dominion:nest:1';
+  material.customProgramCacheKey = () => 'dominion:nest:2';
   material.onBeforeCompile = (shader) => {
-    for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uRelief', 'uSoil', 'uStanding']) shader.uniforms[u] = paint.uniforms[u];
+    for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uRelief', 'uSoil', 'uStanding', 'uMatAt', ...REACH_UNIFORMS]) shader.uniforms[u] = paint.uniforms[u];
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aOpen;\nvarying vec3 vOn;\nvarying vec3 vFace;\nvarying float vOpen;\nvarying float vIn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOn = position;\nvFace = normal;\nvOpen = aOpen.x;\nvIn = aOpen.y;');
@@ -171,6 +178,7 @@ function wallMaterial(paint: GroundPaint): THREE.MeshLambertMaterial {
         /** How far from the nearest mouth, cm. */
         varying float vIn;
         ${PICTURES_GLSL}
+        ${SPARING_GLSL}
         /** The grain laid on one side of the wall, with its share of the light's tilt. */
         vec4 grain(int layer, vec2 at, vec2 dx, vec2 dy, float wide, float tall, float share) {
           vec4 t = textureGrad(uTiles, vec3(at / wide, float(layer)), dx / wide, dy / wide);
@@ -180,25 +188,28 @@ function wallMaterial(paint: GroundPaint): THREE.MeshLambertMaterial {
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${LEVELS_GLSL}
+        sparing();
         {
           vec3 side = pow(abs(normalize(vFace)), vec3(5.0));
           side /= side.x + side.y + side.z;
           // One side alone is read wherever the others hardly show.
-          side = max(side - 0.06, 0.0);
+          side = max(side - mix(0.08, 0.2, simple), 0.0);
           side /= side.x + side.y + side.z;
           vec3 ox = dFdx(vOn), oy = dFdy(vOn);
           float away = length(vViewPosition), slow = textureLod(uTiles, vec3((vOn.xz + vOn.yy * vec2(0.7, 0.4)) / 61.0, ${LAYER.patch}.0), 0.0).b;
           vec4 a = vec4(0.0), c = vec4(0.0);
           vec3 pic = vec3(0.0), average = averageOf(uSoil);
-          float close = 1.0 - smoothstep(9.0, 26.0, away), flat_ = pics * (1.0 - smoothstep(12.0, 40.0, away));
+          float is = 1.0 - bare, close = is * (1.0 - smoothstep(9.0, 26.0, away)), flat_ = pics * (1.0 - smoothstep(12.0, 40.0, away));
           for (int i = 0; i < 3; i++) {
             float share = i == 0 ? side.x : i == 1 ? side.y : side.z;
             if (share <= 0.0) continue;
             vec2 at = i == 0 ? vOn.zy + 3.7 : i == 1 ? vOn.xz : vOn.xy + 8.1, dx = i == 0 ? ox.zy : i == 1 ? ox.xz : ox.xy, dy = i == 0 ? oy.zy : i == 1 ? oy.xz : oy.xy;
-            a += grain(${LAYER.midSoil}, at, dx, dy, ${num(COARSE)}, 0.62, share);
+            even(dx, dy);
+            if (is > 0.0) a += grain(${LAYER.midSoil}, at, dx, dy, ${num(COARSE)}, 0.62 * is, share);
             if (close > 0.0) c += grain(${LAYER.fineSoil}, at, dx, dy, ${num(FINE)}, 0.5 * close, share);
-            if (uPhoto > 0.0 && pics > 0.0) pic += share * unrepeated(${reads('soil')}, at / ${num(soil.repeat)}, dx / ${num(soil.repeat)}, dy / ${num(soil.repeat)}, slow, ${num(soil.repeat)}, share * flat_ * uPhoto);
+            if (uPhoto > 0.0 && pics > 0.0) pic += share * seamless(${reads('soil')}, at / ${num(soil.repeat)}, dx / ${num(soil.repeat)}, dy / ${num(soil.repeat)}, slow, ${num(soil.repeat)}, share * flat_ * uPhoto * stands);
           }
+          a = mix(vec4(0.5), a, is);
           c = mix(vec4(0.5), c, close);
           float speck = clamp(0.6 * c.a + 0.4 * a.a + 0.35 * (c.b - 0.5) + 0.3 * (a.b - 0.5), 0.0, 1.0);
           // Damp and packed, and redder here and there the deeper in.
@@ -214,7 +225,7 @@ function wallMaterial(paint: GroundPaint): THREE.MeshLambertMaterial {
           diffuseColor.rgb = earth * ${num(LIGHT_GAIN * 0.8)} * vOpen * mix(0.62, 1.1, smoothstep(0.1, 0.65, a.b)) * mix(0.72, 1.08, smoothstep(0.05, 0.6, c.b)) * (1.0 - 0.75 * under);
         }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = raised(normal, -vViewPosition, rise);')
-      .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
+      .replace('#include <lights_fragment_begin>', nearSunLoop('1.0', 'few > 0.0'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
     lightInNest(shader);
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'vec3 nestAtHer() { return cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz - uNestHer; }\nvoid main() {');

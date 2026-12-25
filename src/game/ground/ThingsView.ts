@@ -15,14 +15,15 @@ import { toLocal } from '../../engine/world/origin';
 import { stableHash } from '../../engine/world/random';
 import { lightInNest } from '../nest/nestLight';
 import { castInto, SKY_SHARE, nearSunLoop } from './NearShadow';
-import { LIGHT_GAIN, type GroundPaint } from './paint';
+import type { GroundPaint } from './paint';
+import { LIGHT_GAIN } from './paintNumbers';
 import { SCRAPS, SCRAP_THICK } from './scraps';
 import { LOOSE_LENGTHS } from '../settings';
 import { isLoose, type ThingStore } from './thingStore';
 import { SEE_THROUGH_DEFINES, SEE_THROUGH_HEAD, seeThroughTest, type SeeThrough } from './SeeThrough';
 import { AT_SEEN, BALL, BITS, CLASSES, GONE, GRAINS, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings } from './things';
 import { MATERIALS } from './materials';
-import { LEVELS_GLSL, PICTURES_GLSL, reads } from './Pictures';
+import { LEVELS_GLSL, PICTURES_GLSL, REACH_UNIFORMS, reads } from './Pictures';
 import { LAYER } from './tiles';
 
 /** Share of the full distance each size is drawn to: grains, crumbs, bits. The same on every setting, because an ant can climb them. */
@@ -357,10 +358,10 @@ const TURN_FRAGMENT = `
 export function thingMaterial(kind: ThingShape, paint: GroundPaint, own: ThingUniforms, see?: SeeThrough['uniforms'] | null, turned = false): THREE.MeshLambertMaterial {
   const thins = see !== undefined;
   const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
-  material.customProgramCacheKey = () => `dominion:things:14:${kind}`;
+  material.customProgramCacheKey = () => `dominion:things:15:${kind}`;
   material.defines = { ...(thins ? SEE_THROUGH_DEFINES : {}), ...(turned ? { TURNED: '' } : {}) };
   material.onBeforeCompile = (shader) => {
-    for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief']) shader.uniforms[u] = paint.uniforms[u];
+    for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief', ...REACH_UNIFORMS]) shader.uniforms[u] = paint.uniforms[u];
     if (thins) Object.assign(shader.uniforms, see);
     shader.uniforms.uAnt = own.ant;
     shader.uniforms.uEye = own.eye;

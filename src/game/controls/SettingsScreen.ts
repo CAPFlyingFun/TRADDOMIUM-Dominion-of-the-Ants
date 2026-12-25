@@ -8,12 +8,13 @@
  * kept on her phone, and nobody else's business.
  */
 import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
-import { TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
-import { HELPER_COUNTS, MY_DEFAULTS, MY_DIALS, type DialId, type HelperCount, type MineBox, type MyDial, type MySettings } from '../mine';
+import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
+import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
+import { GROUND_SHADERS, HELPER_COUNTS, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { SharePage } from './SharePage';
-import { Choices, Press, Slider, Switch } from './widgets';
+import { Choices, heading, OwnSlider, Press, saying, Slider, Switch } from './widgets';
 import { WorldPage } from './WorldPage';
 
 /** How the island's pictures are getting on (`ground/Pictures.ts`). */
@@ -45,7 +46,8 @@ export interface SettingsScreenOptions {
   readonly onResume: () => void;
 }
 
-export type PageId = 'graphics' | 'water' | 'camera' | 'controls' | 'world' | 'dev' | 'share';
+/** `detail` is Graphics' own second page, and has no tab. */
+export type PageId = 'detail' | 'graphics' | 'water' | 'camera' | 'controls' | 'world' | 'dev' | 'share';
 
 const PAGES: readonly (readonly [PageId, string])[] = [
   ['graphics', 'Graphics'], ['water', 'Water'], ['camera', 'Camera'], ['controls', 'Controls'], ['world', 'World'], ['dev', 'DEV'], ['share', 'Copy and share'],
@@ -54,10 +56,13 @@ const PAGES: readonly (readonly [PageId, string])[] = [
 /** What Reset puts back, page by page. The pages that aren't here have no Reset, but for the world's own. */
 const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> = {
   graphics: ['textures', 'depth', 'shadows', 'foliage', 'view', 'water', 'sharpness', 'holdFps', 'leastSharp', 'maxFps', 'myAnt', 'otherAnts'],
+  detail: ['textureReach', 'materialReach', 'ownReach'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
   controls: ['lock'],
 };
+
+const DETAIL = 'Advanced Detail';
 
 export class SettingsScreen {
   readonly element = document.createElement('section');
@@ -91,16 +96,17 @@ export class SettingsScreen {
         <button type="button" class="set-resume">Resume</button>
       </header>
       <div class="set-tabs" role="tablist" aria-orientation="vertical">${there.map(([id, label]) => `<button type="button" role="tab" id="tab-${id}" data-page="${id}" aria-controls="page-${id}">${label}</button>`).join('')}</div>
-      <div class="set-pages">${there.map(([id]) => `<div class="set-page set-${id}" id="page-${id}" role="tabpanel" aria-labelledby="tab-${id}" hidden></div>`).join('')}</div>`;
+      <div class="set-pages">${there.map(([id]) => `<div class="set-page set-${id}" id="page-${id}" role="tabpanel" aria-labelledby="tab-${id}" hidden></div>`).join('')}<div class="set-page set-detail" id="page-detail" role="region" aria-label="${DETAIL}" hidden></div></div>`;
     const find = <E extends HTMLElement>(what: string): E => element.querySelector(what) as E;
     this.busy = find('.set-busy');
     this.fps = find('.set-fps');
     this.slowest = find('.set-slowest');
     this.title = find('h2');
     this.reset = find('.set-reset');
-    for (const [id] of there) this.pages.set(id, find(`#page-${id}`));
+    for (const id of [...there.map(([page]) => page), 'detail' as const]) this.pages.set(id, find(`#page-${id}`));
 
     this.buildGraphics(this.pages.get('graphics') as HTMLElement);
+    this.buildDetail(this.pages.get('detail') as HTMLElement);
     this.buildWater(this.pages.get('water') as HTMLElement);
     this.buildCamera(this.pages.get('camera') as HTMLElement);
     this.buildControls(this.pages.get('controls') as HTMLElement);
@@ -113,7 +119,7 @@ export class SettingsScreen {
     };
     show(mine.now);
     this.offs.push(mine.onChange(show));
-    find('.set-back').addEventListener('click', () => options.onBack());
+    find('.set-back').addEventListener('click', () => (this.page === 'detail' ? this.turnTo('graphics') : options.onBack()));
     find('.set-resume').addEventListener('click', () => options.onResume());
     this.reset.addEventListener('click', () => {
       const ids = RESETS[this.page];
@@ -150,8 +156,10 @@ export class SettingsScreen {
   private turnTo(page: PageId): void {
     this.page = page;
     for (const [id, element] of this.pages) element.hidden = id !== page;
-    for (const tab of this.element.querySelectorAll<HTMLElement>('[data-page]')) tab.setAttribute('aria-selected', String(tab.dataset.page === page));
-    this.title.textContent = PAGES.find(([id]) => id === page)?.[1] ?? '';
+    for (const tab of this.element.querySelectorAll<HTMLElement>('[data-page]')) tab.setAttribute('aria-selected', String(tab.dataset.page === (page === 'detail' ? 'graphics' : page)));
+    this.title.textContent = page === 'detail' ? DETAIL : PAGES.find(([id]) => id === page)?.[1] ?? '';
+    // Its changes are small and lie on the ground, so more of the game shows through.
+    this.element.classList.toggle('is-looking', page === 'detail');
     this.reset.hidden = page !== 'world' && RESETS[page] === undefined;
     (this.element.querySelector('.set-pages') as HTMLElement).scrollTop = 0;
     if (page === 'world') this.world.opened();
@@ -176,7 +184,7 @@ export class SettingsScreen {
     // "Custom" can't be picked: it is what it says once something is set by itself.
     const preset = add(new Choices<Level | 'custom'>('Preset', [...LEVELS, { id: 'custom', label: 'Custom' }], (id) => {
       if (id !== 'custom') mine.change(PRESETS[id]);
-    }, 'Sets everything but sharpness, FPS and ants. What you can climb or hide behind near you stays the same.'));
+    }, 'Sets everything but sharpness, FPS, ants and Advanced Detail. What you can climb or hide behind near you stays the same.'));
     preset.element.classList.add('set-preset');
     const own = preset.element.querySelector('[data-choice="custom"]') as HTMLButtonElement;
 
@@ -193,6 +201,7 @@ export class SettingsScreen {
 
     const mineIs = add(new Choices<AntDetail>('Your ant', ANT_DETAILS, (id) => mine.change({ myAnt: id })));
     const othersAre = add(new Choices<AntDetail>('Other ants', ANT_DETAILS, (id) => mine.change({ otherAnts: id })));
+    into.append(new Press('set-open-detail', DETAIL, 'Open', () => this.turnTo('detail'), 'How far from you the textures and the ground’s small details reach.').element);
     const fine = (detail: AntDetail, words: string): string => {
       const count = this.options.antTriangles?.(detail) ?? null;
       return count === null ? words : `${count.toLocaleString('en-US')} triangles close up. ${words}`;
@@ -222,6 +231,33 @@ export class SettingsScreen {
       othersAre.show(s.otherAnts);
       othersAre.say(fine(s.otherAnts, 'Matters most with several ants close to you.'));
     });
+  }
+
+  /** Two numbers that move all the distances, and then each of them. */
+  private buildDetail(into: HTMLElement): void {
+    const { mine } = this.options;
+    into.append(saying('Changes only how things look, at once, while the game goes on. 100% is how far it all reached up to v3.0.33.'));
+    this.dial(into, 'textureReach', 'Moves the texture distances below together.');
+    this.dial(into, 'materialReach', 'How much is worked out for each dot of the ground and the nest’s walls. Moves its distances below together.');
+    const row = (spec: ReachSpec): void => {
+      const { id, label, most, pixels } = spec;
+      const slider = new OwnSlider({ id: `reach-${id}`, label, unit: 'cm', value: spec.at, min: LEAST_REACH, max: most, step: 0.5 }, (value) => mine.change({ ownReach: { ...mine.now.ownReach, [id]: value } }), () => {
+        const { [id]: _, ...rest } = mine.now.ownReach;
+        mine.change({ ownReach: rest });
+      });
+      this.shows.push((s) => {
+        slider.show(reachesOf(s)[id]);
+        slider.own(s.ownReach[id] !== undefined);
+        // A picture has no finer sizes than its own.
+        const side = s.textures === 'original' ? 0 : pictureSide(s.textures);
+        slider.say(pixels === undefined || side >= pixels ? '' : side === 0 ? 'Does nothing without textures.' : `Does nothing while your textures are ${side} pixels.`);
+      });
+      into.append(slider.element);
+    };
+    for (const [name, words] of [['texture', 'Texture distances from you'], ['material', 'Material complexity distances from you']] as const) {
+      into.append(heading(words));
+      REACHES.filter((r) => r.row === name).forEach(row);
+    }
   }
 
   private buildWater(into: HTMLElement): void {
@@ -264,8 +300,11 @@ export class SettingsScreen {
       this.shows.push((s) => helpers.show(s.helpers));
       into.append(helpers.element);
     }
+    const { mine } = this.options, shader = new Choices<GroundShader>('Ground shader', GROUND_SHADERS, (id) => mine.change({ groundShader: id }), 'Original is how the ground was worked out up to v3.0.33, to compare with. It goes by the texture distances, but not by the material ones.');
+    this.shows.push((s) => shader.show(s.groundShader));
+    into.append(shader.element);
     run('set-record', 'Recorder', 'Record 60 seconds', 'Writes down once a second how fast the game is, where you are, where you look and what is drawn, while you play on. Then you can save it as a file and send it.', onRecord);
-    run('set-slow', 'What’s slow?', 'Find out', 'Leaves out one part of the picture at a time and times the rest, to see what costs the most where you are. It takes about a minute, and you stand still for it.', onSlow);
+    run('set-slow', 'What’s slow?', 'Find out', 'Leaves out one part of the picture at a time and times the rest, to see what costs the most where you are. It takes a bit over a minute, and you stand still for it.', onSlow);
     run('set-stress', 'Stress test', 'Start the test', 'Fills the ground around you with insects until the game gives in, then says how many it could hold. It takes a few minutes, and you stand still for it.', onStress);
   }
 }

@@ -23,7 +23,7 @@ import { castInto, nearSunLoop, SKY_SHARE } from './NearShadow';
 import { MATERIALS, type MaterialName, type MaterialSpec } from './materials';
 import type { GroundPaint } from './paint';
 import { SEE_THROUGH_DEFINES, SEE_THROUGH_HEAD, seeThroughTest, type SeeThrough } from './SeeThrough';
-import { LEVELS_GLSL, PICTURES_GLSL, reads } from './Pictures';
+import { LEVELS_GLSL, PICTURES_GLSL, REACH_UNIFORMS, reads } from './Pictures';
 import { LAYER } from './tiles';
 import { unrolled } from './unrolled';
 
@@ -79,9 +79,9 @@ export class PropDress {
     if (known !== undefined) return known;
     const material = plain.clone();
     if (thins) material.defines = { ...SEE_THROUGH_DEFINES };
-    material.customProgramCacheKey = () => `dominion:prop:12:${key}`;
+    material.customProgramCacheKey = () => `dominion:prop:13:${key}`;
     material.onBeforeCompile = (shader) => {
-      for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uRelief', 'uDryLeaf', 'uGreenLeaf', 'uBark', 'uLava', 'uGrass', 'uFoliage', 'uPalm', 'uPetal']) shader.uniforms[u] = this.paint.uniforms[u];
+      for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uRelief', 'uDryLeaf', 'uGreenLeaf', 'uBark', 'uLava', 'uGrass', 'uFoliage', 'uPalm', 'uPetal', ...REACH_UNIFORMS]) shader.uniforms[u] = this.paint.uniforms[u];
       if (thins) Object.assign(shader.uniforms, this.see);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>

@@ -8,7 +8,7 @@ import { StressRun, type StressGround } from '../../src/game/dev/StressRun';
 
 const HERE = world(120_000, -80_000);
 const conditions: StressConditions = {
-  version: 'v3.0.9 · test', when: 'Dec 22, 2026, 9:15 PM', place: 'BJ22-b5', clock: '9:00 AM', ant: 'Worker, seen from behind', graphics: 'Medium', textures: 'High, 1024 pixels, 128 MB, depth maps on', screen: '932 × 430',
+  version: 'v3.0.9 · test', when: 'Dec 22, 2026, 9:15 PM', place: 'BJ22-b5', clock: '9:00 AM', ant: 'Worker, seen from behind', graphics: 'Medium', textures: 'High, 1024 pixels, 128 MB, depth maps on', detail: [['Texture distance', '50%: 2.5, 4, 5, 6, 10, 25 cm'], ['Ground shader', 'New']], screen: '932 × 430',
   sharpness: 'Auto for 30 FPS, 1.35x',
 };
 const meadow = { kind: 'grassland', lake: 0, channel: false, slopeDegrees: 4 } as unknown as Habitat;
@@ -68,7 +68,7 @@ describe('a whole test', () => {
     expect(run.headline).toBe(`Held 30 FPS up to about ${thirty.creatures} insects`);
     expect(run.report).toContain(run.headline.toUpperCase());
     expect(run.report).toContain(`  Insects            ${creatures}\n`);
-    for (const words of Object.values(conditions)) expect(run.report).toContain(words);
+    for (const words of Object.values(conditions).flat(2)) expect(run.report).toContain(words);
     expect(run.report).toContain('  With no insects    60.0 FPS, 16.7 ms a frame\n');
     expect(run.report).not.toMatch(/undefined|NaN|null/);
     // A phone held sideways shows this much without scrolling.

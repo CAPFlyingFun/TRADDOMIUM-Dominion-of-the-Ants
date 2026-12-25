@@ -119,6 +119,13 @@ export class GroundDetail implements SolidSource {
     this.sun = options.sun ?? null;
   }
 
+  /** Paint the ground the way it was up to v3.0.33, or as it is. True when that changed: then whatever else wears the paint has to be told. */
+  useOriginal(yes: boolean): boolean {
+    if (!this.paint.useOriginal(yes)) return false;
+    this.mesh.repaint();
+    return true;
+  }
+
   /** How much of it there is: how fine the ground's bumps are, and how far off the loose grains are seen. What can be climbed stays as it is. */
   setFoliage(foliage: Level): void {
     this.things.setAmount(LOOSE_SHARE[foliage]);

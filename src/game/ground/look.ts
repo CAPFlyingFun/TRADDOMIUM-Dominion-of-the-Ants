@@ -10,8 +10,11 @@ import type { TerrainLook } from '../../engine/terrain/TerrainView';
 import type { GroundPaint } from './paint';
 
 export class GroundLook implements TerrainLook {
-  readonly key = 'dominion:ground:10';
   paint: GroundPaint | null = null;
+
+  get key(): string {
+    return `dominion:ground:11:${this.paint?.shader ?? ''}`;
+  }
 
   patch(shader: Parameters<TerrainLook['patch']>[0]): void {
     if (this.paint === null) return;

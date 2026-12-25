@@ -36,7 +36,7 @@ export interface Moment {
   readonly dots: number;
   readonly around: { readonly groundThings: number; readonly plants: Readonly<Record<string, number>>; readonly otherAnts: number };
   /** What costs something only now and then. */
-  readonly now: { readonly seeThrough: boolean; readonly speedBlur: boolean; readonly menuOpen: boolean; readonly squaresLoading: number; /** How much of the graphics chosen is there, 0..1. */ readonly graphicsThere: number };
+  readonly now: { readonly seeThrough: boolean; readonly speedBlur: boolean; readonly menuOpen: boolean; readonly squaresLoading: number; /** How much of the graphics chosen is there, 0..1. */ readonly graphicsThere: number; /** Advanced Detail, %, which can be moved while the recording runs. */ readonly textureDistance: number; readonly materialComplexityDistance: number; readonly groundShader: string };
   /** How often lists were made anew and buffers sent to the chip since the game began. In the recording: during that second. */
   readonly rewrites: Readonly<Record<string, number>>;
 }

@@ -10,7 +10,7 @@ const moment = (more: Partial<Moment> = {}): Moment => ({
   place: 'BJ22-a5', clock: '9:43 AM', at: { x: 2_551_015.123, y: 812.3456, z: -914_692.5 }, aboveGround: 0.04, on: 'soil', land: { kind: 'forest', slope: 7.4 },
   ant: { mode: 'surface', flying: false, speed: 3.21, facing: 88.8, up: { x: 0.012, y: 0.9999, z: 0 }, stamina: 1 },
   camera: { at: { x: 2_551_012, y: 814, z: -914_690 }, facing: 91.7, tilt: 22.9, fromHer: 4.04, fov: 60, herOwnEyes: false },
-  sharpness: 1.55, dots: 962_000, around: { groundThings: 1900, plants: { tree: 40 }, otherAnts: 0 }, now: { seeThrough: false, speedBlur: false, menuOpen: false, squaresLoading: 0, graphicsThere: 1 }, rewrites: { groundThings: lists }, ...more,
+  sharpness: 1.55, dots: 962_000, around: { groundThings: 1900, plants: { tree: 40 }, otherAnts: 0 }, now: { seeThrough: false, speedBlur: false, menuOpen: false, squaresLoading: 0, graphicsThere: 1, textureDistance: 50, materialComplexityDistance: 50, groundShader: 'new' }, rewrites: { groundThings: lists }, ...more,
 });
 const parts = (seen = 400_000): Map<string, PartTriangles> => new Map([['ant', { seen: 34_000, shadows: 5_000, draws: 3 }], ['close ground', { seen, shadows: 0, draws: 8 }]]);
 /** Play for `seconds` at `fps(t)`, as the world does it. */

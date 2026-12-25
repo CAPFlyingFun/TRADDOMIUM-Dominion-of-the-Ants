@@ -12,6 +12,8 @@ export interface SlowPart {
   readonly without: () => () => void;
   /** Not a thing in the picture, but a way of drawing all of it. It isn't named as the slowest part. */
   readonly way?: boolean;
+  /** Not left out but drawn another way, which may be quicker or slower. */
+  readonly swap?: boolean;
 }
 
 export interface SlowBenchOptions {
@@ -95,8 +97,8 @@ export class SlowBench {
     const { run } = this;
     this.stop();
     if (run === null) return;
-    const words = slowWords(run, this.conditions), title = `WHAT’S SLOW?\nTRADDOMIUM: Dominion of the Ants ${this.options.version}\n\n`;
-    this.card.show(slowHeadline(run, new Set(this.parts.filter((p) => p.way !== true).map((p) => p.label))), words, { name: `${runName('slow', this.options.version)}.txt`, text: title + words, type: 'text/plain' });
+    const words = slowWords(run, this.conditions, new Set(this.parts.filter((p) => p.swap === true).map((p) => p.label))), title = `WHAT’S SLOW?\nTRADDOMIUM: Dominion of the Ants ${this.options.version}\n\n`;
+    this.card.show(slowHeadline(run, new Set(this.parts.filter((p) => p.way !== true && p.swap !== true).map((p) => p.label))), words, { name: `${runName('slow', this.options.version)}.txt`, text: title + words, type: 'text/plain' });
   }
 
   private readonly onAway = (): void => this.finish();
