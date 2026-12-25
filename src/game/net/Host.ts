@@ -406,7 +406,8 @@ export class Host {
     else if (message.kind === 'rest') link.member.resting = message.on;
     // Nobody to be fair to in a world of one's own. In a room it is turned down without a word.
     else if (message.kind === 'try') {
-      if (this.alone) this.keeper.tryOut(link.member, message.what);
+      if (this.alone && message.what.hatch === true) this.hatchAnew(link.member, nowMs);
+      else if (this.alone) this.keeper.tryOut(link.member, message.what);
     }
     else this.onBye(link, link.member, nowMs);
     return true;
@@ -757,16 +758,24 @@ export class Host {
     this.mustSave += 1;
   }
 
-  /** Alive again, in the nursery. */
-  private rise(m: Member): void {
-    wake(m.life);
+  /** Trying things out: she begins again from nothing, in the nursery. Whoever has a world from before there were lives is grown in it, and could never see how it begins. */
+  private hatchAnew(m: Member, nowMs: number): void {
+    const { pose } = m;
+    this.letGo(m, [pose.x, pose.height, pose.z, pose.turn]);
+    this.wakeUp(m, nowMs, newLife(m.id, m.ant, m.player, HOME_NAME));
+  }
+
+  /** Alive again, in the nursery, or with a new life altogether. */
+  private rise(m: Member, life?: Life): void {
+    if (life === undefined) wake(m.life);
+    else m.life = life;
     m.wakeAt = null;
     this.putHome(m);
     m.freeHeight = true;
   }
 
-  private wakeUp(m: Member, nowMs: number): void {
-    this.rise(m);
+  private wakeUp(m: Member, nowMs: number, life?: Life): void {
+    this.rise(m, life);
     // Whatever her phone said before it heard of this was about the other place.
     m.correction = (m.correction + 1) % 256;
     m.correctedAt = nowMs;
@@ -775,7 +784,7 @@ export class Host {
     copyWirePose(m.footing, m.pose);
     this.tellLife(m);
     m.link?.port.send({ kind: 'wake', at: { wx: m.pose.x / STEPS_PER_CM, wz: m.pose.z / STEPS_PER_CM }, correction: m.correction });
-    this.toAll({ kind: 'happened', happened: { what: 'woke', who: m.id, at: HOME_NAME } });
+    this.toAll({ kind: 'happened', happened: { what: life === undefined ? 'woke' : 'hatched', who: m.id, at: HOME_NAME } });
     this.mustSave += 1;
   }
 

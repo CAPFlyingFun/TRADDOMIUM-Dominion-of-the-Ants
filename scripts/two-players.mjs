@@ -210,13 +210,13 @@ try {
   check(b.other.length > 0 && a.other.length > 0, 'each can see the other');
   check(gapOf(a.mine.at(-1), b.mine.at(-1)) > 1, `they arrived ${gapOf(a.mine.at(-1), b.mine.at(-1)).toFixed(1)} cm apart`);
 
-  // Out of the nest they were born in: Ben waits inside the mouth until Anna is out, then he follows.
+  // Out of the nest they were born in: Ben waits inside the mouth until Anna is out, then he follows. Both have only just hatched and are slower and weaker than a grown ant.
   const inNest = ({ page }) => page.evaluate(() => window.dominion.inside.home.inside);
   check(await inNest(anna) && await inNest(ben), 'both begin in the nest');
   const crawling = (who) => who.page.evaluate(() => window.crawler?.over === false);
   await anna.page.evaluate(crawlOut, { aside: 0 });
   let seenGap = 0;
-  for (let i = 0; i < 20 && await crawling(anna); i++) {
+  for (let i = 0; i < 28 && await crawling(anna); i++) {
     const [x, y] = await Promise.all([play(anna, 1000), play(ben, 1000)]);
     // What Ben sees at the start of a stretch she walked before it.
     seenGap = Math.max(seenGap, compare(y.other.filter((o) => o[0] > x.mine[0][0] + 400), x.mine).worst);
@@ -225,7 +225,7 @@ try {
   check(seenGap < 0.6, `and Ben saw her on her way, never more than ${seenGap.toFixed(2)} cm off it`);
   await ben.page.evaluate(crawlOut, { aside: 7 });
   let warned = '';
-  for (let i = 0; i < 24 && await crawling(ben); i++) {
+  for (let i = 0; i < 40 && await crawling(ben); i++) {
     await Promise.all([play(anna, 700), play(ben, 700)]);
     warned ||= await ben.page.evaluate(() => /(Somebody is|\d+ players are) close outside/.exec(document.body.innerText)?.[0] ?? '');
   }
@@ -301,7 +301,7 @@ try {
     return names.length === 1 && other.spots[names[0]] !== undefined ? hyp(...one.spots[names[0]].at.map((v, i) => v - other.spots[names[0]].at[i])) : Infinity;
   };
   let [hers, his] = await both(200);
-  for (let i = 0; i < 40 && hers.state !== 'ready'; i++) {
+  for (let i = 0; i < 120 && hers.state !== 'ready'; i++) {
     await anna.page.keyboard.down('KeyW');
     await both(60);
     await anna.page.keyboard.up('KeyW');
@@ -348,7 +348,7 @@ try {
     const { loads, body } = window.dominion.inside, c = loads.carried.get(n);
     return Math.hypot(c.place.wx - body.at.wx, c.place.wz - body.at.wz) - c.load.size;
   }, shared);
-  check(went > 2 && reach < 0.6, `Anna walks and Ben goes along, ${went.toFixed(1)} cm, still holding on`);
+  check(went > 0.8 && reach < 0.6, `Anna walks and Ben goes along, ${went.toFixed(1)} cm, still holding on`);
   check(a.status.refused === b.status.refused || b.status.refused === 0, 'and the server lets him');
   check(hyp(...hers.spots[shared].at.map((v, i) => v - his.spots[shared].at[i])) < 0.12, 'it is still in the same place for both');
   await anna.page.keyboard.press('KeyG');

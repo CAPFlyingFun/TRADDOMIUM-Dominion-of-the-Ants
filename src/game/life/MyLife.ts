@@ -13,8 +13,8 @@ import { FOODS, type FoodId } from '../forage/foods';
 import { STAGES, startOf } from './growth';
 import { ENOUGH, isDead, XP_NEW } from './needs';
 
-/** How she catches up with what the host says of her size: most of the way in this many seconds, and never quicker than this a second. */
-const EASE = 0.9, MOST = 0.5;
+/** How she catches up with what the host says of her size: most of the way in this many seconds, never quicker than this a second, and no slower, or the last bit would take for ever. */
+const EASE = 0.9, MOST = 0.5, LEAST = 0.005;
 /** A difference this small is only rounding, and is taken as it is. Smaller than she is she only gets when somebody tries things out. */
 const ROUNDING = 5e-5, BACK = 2e-3;
 /** The frames the ground at home has to have been there for before she is put on it: one to be drawn finely, one for the nest to follow. */
@@ -38,6 +38,8 @@ export class MyLife {
   /** What she had run out of when she was last alive. */
   private readonly lacked = { food: false, water: false };
   private wasDead = false;
+  /** She has died and hasn't woken yet. Lying still on her way to a new life (DEV) is nothing to be told about. */
+  private died = false;
   /** How many of her first times she has heard of. */
   private firsts = 0;
   private readonly offs: (() => void)[] = [];
@@ -47,7 +49,7 @@ export class MyLife {
 
   constructor(private readonly link: WorldLink, private readonly body: AntBody) {
     body.growth = link.life.growth;
-    this.wasDead = isDead(link.life);
+    this.wasDead = this.died = isDead(link.life);
     this.firsts = link.life.firsts.length;
     // What was low already when she came in is no news.
     for (const lack of ['food', 'water'] as const) this.said[lack] = this.lowness(lack);
@@ -56,11 +58,16 @@ export class MyLife {
       link.onWake((at) => {
         this.bed = at;
         this.there = 0;
+        // With a new life she is small at once: she isn't where anybody saw her last.
+        body.growth = link.life.growth;
       }),
       happenings.on('grew', ({ who, stage }) => {
         if (who !== link.me) return;
         const { name } = STAGES.find((s) => s.id === stage) ?? STAGES[0], { fliesFrom } = ANT_KINDS[body.kind];
         this.words.push(stage === fliesFrom ? `${name} now: your wings are strong enough to fly` : `You’ve grown: ${name} now`);
+      }),
+      happenings.on('hatched', ({ who }) => {
+        if (who === link.me && this.bed !== null) this.words.push('A new life begins. You’re a hatchling');
       }),
       happenings.on('levelled', ({ who, level }) => {
         if (who === link.me) this.words.push(`Level ${level}`);
@@ -79,7 +86,7 @@ export class MyLife {
 
   /** What she died of, in words for the player, or null while she is up and about. */
   get end(): string | null {
-    if (!this.down) return null;
+    if (!this.down || !this.died) return null;
     const { food, water } = this.lacked;
     return food && water ? 'You ran out of food and water' : food ? 'You ran out of food' : water ? 'You ran out of water' : 'You died';
   }
@@ -91,6 +98,7 @@ export class MyLife {
     this.there = ready(bed) ? this.there + 1 : 0;
     if (this.there < SETTLED) return null;
     this.bed = null;
+    this.died = false;
     return bed;
   }
 
@@ -106,7 +114,7 @@ export class MyLife {
     const gap = life.growth - body.growth;
     if (Math.abs(gap) <= ROUNDING) {
       if (gap > 0) body.growth = life.growth;
-    } else if (gap > 0 || gap < -BACK) body.growth += Math.sign(gap) * Math.min(Math.abs(gap) * (1 - Math.exp(-dt / EASE)), MOST * dt);
+    } else if (gap > 0 || gap < -BACK) body.growth += Math.sign(gap) * Math.min(Math.abs(gap), Math.max(LEAST * dt, Math.min(Math.abs(gap) * (1 - Math.exp(-dt / EASE)), MOST * dt)));
     if (!dead) for (const lack of ['food', 'water'] as const) {
       this.lacked[lack] = life[lack] <= 0;
       const now = this.lowness(lack);
@@ -120,6 +128,7 @@ export class MyLife {
     this.firsts = life.firsts.length;
     if (this.wasDead && !dead) this.words.length = 0;
     this.wasDead = dead;
+    this.died ||= dead;
   }
 
   private lowness(lack: Lack): number {

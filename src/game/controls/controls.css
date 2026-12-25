@@ -413,6 +413,7 @@
 .set-pick button[aria-checked='true'] { background: rgba(238, 140, 42, 0.34); color: var(--ink); }
 .set-pick button:focus-visible { outline-offset: -3px; }
 .set-preset button { min-height: 48px; font-size: 16px; }
+.set-stages button { padding: 0 1px; font-size: 12.5px; }
 
 .set-dial .set-control { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px 68px; }
 /* The number and its Auto: a distance that goes by the setting at the top until it is moved. */

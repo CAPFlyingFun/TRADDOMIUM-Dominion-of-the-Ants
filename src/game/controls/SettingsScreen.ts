@@ -13,6 +13,7 @@ import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach
 import { GROUND_SHADERS, HELPER_COUNTS, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
+import { buildLifeTests, type LifeTrials } from './LifeTests';
 import { motion, MOTION_WORDS } from './motion';
 import { SharePage } from './SharePage';
 import { TILT_MODES, type TiltMode } from './tilt';
@@ -44,6 +45,8 @@ export interface SettingsScreenOptions {
   /** Find out what takes the time in a picture (`dev/`). */
   readonly onSlow?: () => void;
   readonly onSlowGround?: () => void;
+  /** Try out growing, hunger and dying (`LifeTests.ts`). Left out in a room. */
+  readonly trials?: LifeTrials;
   /** Load the page anew. For tests to do otherwise. */
   readonly onRestart?: () => void;
   /** How many triangles an ant of her kind has, drawn this fine, or null while that isn't known. */
@@ -342,7 +345,7 @@ export class SettingsScreen {
 
   /** Things to try out. The settings make way for them. */
   private buildDev(into: HTMLElement): void {
-    const { onRecord, onSlow, onSlowGround, onStress, onResume } = this.options;
+    const { onRecord, onSlow, onSlowGround, onStress, onResume, trials } = this.options;
     const run = (name: string, label: string, button: string, words: string, go: (() => void) | undefined): void => {
       if (go === undefined) return;
       into.append(new Press(name, label, button, () => {
@@ -355,6 +358,7 @@ export class SettingsScreen {
       this.shows.push((s) => helpers.show(s.helpers));
       into.append(helpers.element);
     }
+    if (trials !== undefined) this.shows.push(buildLifeTests(into, trials, onResume));
     const { mine } = this.options, shader = new Choices<GroundShader>('Ground shader', GROUND_SHADERS, (id) => mine.change({ groundShader: id }), 'Painted once: the ground around you is painted when you come to it, and after that only looked at. From higher up it is worked out as before. Every frame: worked out again for every picture, as it was before. Original: as it was up to v3.0.33, without the material distances.');
     this.shows.push((s) => shader.show(s.groundShader));
     into.append(shader.element);

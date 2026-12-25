@@ -19,6 +19,7 @@ import { REACHES } from '../../src/game/ground/reach';
 import { grownLife, newLife } from '../../src/game/life/life';
 import { putIn } from '../../src/game/life/crop';
 import type { LinkStatus } from '../../src/game/net/link';
+import type { Trial } from '../../src/game/net/protocol';
 import { DEFAULT_SETTINGS, SETTING_SPECS, SettingsBox, type SettingId } from '../../src/game/settings';
 
 const SOLO: LinkStatus = { state: 'solo', players: 1, roundTripMs: null, refused: 0 };
@@ -1663,5 +1664,50 @@ describe('the stress test, from the settings', () => {
     touch(host, 'pointermove', 2, 120, 240);
     expect(c.read().moveY).toBeGreaterThan(0);
     expect((host.querySelector('.thumbs') as HTMLElement).hidden).toBe(false);
+  });
+});
+
+describe('trying out a life, from the settings', () => {
+  const withTrials = (life: ReturnType<typeof newLife>, tryOut?: (what: Trial) => void): HTMLElement => {
+    const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onRecord: () => {}, trials: tryOut && { life: () => life, tryOut }, onLeave: () => {}, version: 'v3.0.35 · test' });
+    ui.append(h.element);
+    open.push(h);
+    (ui.querySelector('.hud-menu') as HTMLElement).click();
+    (ui.querySelector('.panel-settings') as HTMLElement).click();
+    return ui.querySelector('.set-dev') as HTMLElement;
+  };
+  const press = (page: HTMLElement, line: string, button: string): HTMLElement => {
+    const b = [...page.querySelectorAll<HTMLElement>(`[aria-label="${line}"] button`)].find((x) => x.textContent === button) as HTMLElement;
+    b.click();
+    return b;
+  };
+
+  it('sets the stage, fills and empties, and makes her grow faster, and the page stays open for it', () => {
+    const tried: Trial[] = [], life = newLife('a1', 'flyer', null, 'n:0');
+    const page = withTrials(life, (what) => tried.push(what));
+    expect(page.querySelector('[aria-label="Stage"] [aria-checked="true"]')?.textContent).toBe('Hatchling');
+    expect(page.querySelector('[aria-label="Growing"] [aria-checked="true"]')?.textContent).toBe('1x');
+    expect(press(page, 'Stage', 'Sub-adult').getAttribute('aria-checked')).toBe('true');
+    press(page, 'Food', 'Empty');
+    press(page, 'Water', 'Fill');
+    expect(press(page, 'Growing', '20x').getAttribute('aria-checked')).toBe('true');
+    expect(tried).toEqual([{ growth: 0.75 }, { food: 0 }, { water: 1 }, { growing: 20 }]);
+    expect((ui.querySelector('.panel') as HTMLElement).hidden).toBe(false);
+  });
+
+  it('dies with the settings out of the way', () => {
+    const go = vi.fn(() => expect(cockpit.panelOpen).toBe(false));
+    (withTrials(newLife('a1', 'worker', null, 'n:0'), go).querySelector('.set-die') as HTMLElement).click();
+    expect(go).toHaveBeenCalledExactlyOnceWith({ die: true });
+  });
+
+  it('hatches anew with one press, back in the game', () => {
+    const go = vi.fn(() => expect(cockpit.panelOpen).toBe(false));
+    (withTrials(grownLife('a1', 'flyer', null, 'n:0'), go).querySelector('.set-hatch') as HTMLElement).click();
+    expect(go).toHaveBeenCalledExactlyOnceWith({ hatch: true });
+  });
+
+  it('isn’t there in a room: others would see it', () => {
+    expect(withTrials(newLife('a1', 'worker', null, 'n:0')).textContent).not.toContain('Die now');
   });
 });

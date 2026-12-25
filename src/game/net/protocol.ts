@@ -92,12 +92,13 @@ export interface Welcome {
   readonly life: Life;
 }
 
-/** Trying things out, in a world of one's own: how grown she is, how full her bars are, the end of her, and how many times as fast she grows from now on. */
+/** Trying things out, in a world of one's own: how grown she is, how full her bars are, the end of her, a new life from the very beginning, and how many times as fast she grows from now on. */
 export interface Trial {
   readonly growth?: number;
   readonly food?: number;
   readonly water?: number;
   readonly die?: true;
+  readonly hatch?: true;
   readonly growing?: number;
 }
 
@@ -198,6 +199,7 @@ function readTrial(raw: Loose): Trial {
   const share = (v: unknown): number | undefined => (isNumber(v) ? Math.min(1, Math.max(0, v)) : undefined), out: Record<string, unknown> = {};
   for (const id of ['growth', 'food', 'water'] as const) if (share(raw[id]) !== undefined) out[id] = share(raw[id]);
   if (raw.die === true) out.die = true;
+  if (raw.hatch === true) out.hatch = true;
   if (isNumber(raw.growing)) out.growing = Math.min(100, Math.max(0, raw.growing));
   return out;
 }

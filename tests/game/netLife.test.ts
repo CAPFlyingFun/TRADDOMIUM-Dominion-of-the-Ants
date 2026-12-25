@@ -420,6 +420,36 @@ describe('a world of her own', () => {
     again.close();
   });
 
+  it('begins again as a hatchling in the nursery with one press, out of a save from before there were lives', async () => {
+    kept = null;
+    const first = await open();
+    first.close();
+    // As Joshua's is: nothing in it of anybody's life, and she stands somewhere outside.
+    const old = JSON.parse(JSON.stringify(kept)) as { people: Record<string, unknown>[] };
+    for (const p of old.people) delete p.life;
+    kept = old as unknown as RoomSave;
+    const link = await open(), beds: { wx: number; wz: number }[] = [], heard: string[] = [];
+    expect(link.life).toMatchObject({ growth: 1, level: 1, food: 1, water: 1 });
+    link.onWake((at) => {
+      beds.push(at);
+      // By the time she is put there it is known how small she is.
+      expect(link.life.growth).toBe(0);
+    });
+    link.happenings.on('hatched', ({ who }) => heard.push(who));
+    link.tryOut({ hatch: true });
+    await play(link, 1);
+    const nursery = birthSpot(0, DEFAULT_SETTINGS.nestDesign);
+    expect(beds).toHaveLength(1);
+    expect(Math.hypot(beds[0].wx - nursery.wx, beds[0].wz - nursery.wz)).toBeLessThan(3);
+    expect(heard).toEqual([link.me]);
+    expect(link.life).toMatchObject({ growth: expect.closeTo(0, 2), health: 1, food: expect.closeTo(1, 2), level: 1, xp: 0, firsts: [], crop: [] });
+    link.close();
+    // And she stays one.
+    const again = await open();
+    expect(again.life.growth).toBeLessThan(0.01);
+    again.close();
+  });
+
   it('closed while she lay dead, she is at home and well the next time', async () => {
     kept = null;
     const link = await open();

@@ -266,6 +266,7 @@ export class World {
         this.closeTests();
         this.slowGround.start();
       },
+      trials: link.status.state === 'solo' ? { life: () => link.life, tryOut: (what) => link.tryOut(what) } : undefined,
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
       onLeave: options.onLeave,
       version: options.version,

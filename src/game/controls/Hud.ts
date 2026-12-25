@@ -23,6 +23,7 @@ import { DeathCard } from './DeathCard';
 import { ICONS } from './icons';
 import { LayoutBox } from './layout';
 import { LayoutEditor } from './LayoutEditor';
+import type { LifeTrials } from './LifeTests';
 import { Needs } from './Needs';
 import { Panel, type PicturesNow } from './Panel';
 import { Vitals } from './Vitals';
@@ -66,6 +67,7 @@ export interface HudOptions {
   readonly onAuto?: () => void;
   readonly onSlow?: () => void;
   readonly onSlowGround?: () => void;
+  readonly trials?: LifeTrials;
   /** How many triangles an ant of her kind has, drawn this fine. */
   readonly antTriangles?: (detail: AntDetail) => number | null;
   readonly onLeave: () => void;
@@ -184,6 +186,7 @@ export class Hud {
       onAuto: options.onAuto,
       onSlow: options.onSlow,
       onSlowGround: options.onSlowGround,
+      trials: options.trials,
       antTriangles: options.antTriangles,
     });
     this.layout = options.layout ?? new LayoutBox();
