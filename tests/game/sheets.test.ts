@@ -189,6 +189,42 @@ describe('what the ground round her wears', () => {
     paint.dispose();
   });
 
+  it('is there within three quarters of a second of a landing out of full flight, however few frames that is, and she is slow for no longer', () => {
+    for (const fps of [13, 20, 30, 60]) {
+      const paint = new GroundPaint(new GroundShape(() => ({ kind: 'grassland', slopeDegrees: 0 }) as never)), { gl } = chip(), { sheets } = paint, dt = 1 / fps;
+      let x = 500, speed = 70, t = 0;
+      const frame = (above: number, going: number, told: number): void => {
+        x += going * dt;
+        paint.moveTo(world(x, 700), 10);
+        sheets.update(above, told, dt);
+        paint.ahead(gl, eye);
+      };
+      for (let i = 0; i < 40; i += 1) frame(30, 70, 70);
+      for (; paint.style !== 'sheets' && t < 5; t += dt) {
+        // As `GroundDetail.pace` forgets how fast she flew.
+        speed = Math.max(3.5, speed * Math.exp(-12 * dt));
+        frame(0, 3.5, speed);
+        expect(sheets.dots).toBeLessThan(SHEETS.most * 1.5);
+      }
+      expect(t).toBeLessThan(0.8);
+      frame(0, 3.5, 3.5);
+      expect(sheets.dots).toBeLessThan(SHEETS.dots * 2);
+      paint.dispose();
+    }
+  });
+
+  it('rests all but the widest while she sits on a plant or hovers over the ground', () => {
+    const paint = new GroundPaint(new GroundShape(() => ({ kind: 'grassland', slopeDegrees: 0 }) as never)), { gl } = chip(), { sheets } = paint;
+    for (let i = 0; i < 60; i += 1) {
+      paint.moveTo(at, 20);
+      sheets.update(SHEETS.from + 3, 0, 1 / 30);
+      paint.ahead(gl, eye);
+    }
+    expect(sheets.plans.map((p) => p.ready)).toEqual([false, false, false, false, false, true, true]);
+    expect(sheets.dots).toBe(0);
+    paint.dispose();
+  });
+
   it('is painted anew when what it is made of changes', () => {
     const paint = new GroundPaint(new GroundShape(() => ({ kind: 'grassland', slopeDegrees: 0 }) as never)), { gl } = chip(), { sheets } = paint;
     const go = (): void => {

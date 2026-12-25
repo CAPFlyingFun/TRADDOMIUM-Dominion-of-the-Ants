@@ -195,14 +195,22 @@ export const DEPTH_LENGTHS = Object.freeze({ whole: 3, none: 4.5 });
  * THE GROUND ROUND HER, PAINTED ONCE (`ground/Sheets.ts`): `count` square sheets of `side` dots, all with her in the middle.
  * A dot of the first is `finest` cm, of each after it twice as much, and of the very last `last` times the first's. They
  * move up `move` dots at a time. In one frame no more than `dots` dots of what is missing are painted, so she can come down
- * without a hitch. A sheet rests while she goes faster over the ground than `fast` of its dots a second. They are painted
- * from `from` cm over the ground down and looked at from `low[0]` down until she is over `low[1]`: higher up there is more
+ * without a hitch; with her down there and nothing to look at yet, `hurry` dots a second, however few frames that is in,
+ * and at most `most` in one. A sheet rests while she goes faster over the ground than `fast` of its dots a second. They are painted
+ * from `from` cm over the ground down, the widest two from `wide` cm, and looked at from `low[0]` down until she is over `low[1]`: higher up there is more
  * ground close to the eye than they have fine enough. All lie `toEye` of the way from her to the eye. A dot of the ground is painted from
  * `sharper` times its width, and a sheet is looked at `finer` finer (a power of two) than a dot of the picture is, `finerLong` where that is long and thin, or the
  * two blendings together would be soft. `next`: from where on, as a share of its reach, the next one comes in.
  * `brightest` is the brightest colour there is room for, and `gentle` the slope that lies halfway.
  */
-export const SHEETS = Object.freeze({ side: 1024, count: 7, finest: 1 / 256, last: 256, move: 48, dots: 200_000, fast: 3100, from: 40, low: Object.freeze([3, 4.5] as const), next: 0.8, toEye: 0.35, sharper: 0.7, finer: 0.6, finerLong: 0.3, brightest: 1.25, gentle: 1.5 });
+export const SHEETS = Object.freeze({ side: 1024, count: 7, finest: 1 / 256, last: 256, move: 48, dots: 200_000, hurry: 12_000_000, most: 900_000, fast: 3100, from: 12, wide: 40, low: Object.freeze([3, 4.5] as const), next: 0.8, toEye: 0.35, sharper: 0.7, finer: 0.6, finerLong: 0.3, brightest: 1.25, gentle: 1.5 });
+
+/**
+ * TILTING THE PHONE (`controls/tilt.ts`), degrees at a sensitivity of 100%. In flight nothing within `still` of level counts and `full` is all there is;
+ * `gentle` (above 1) makes the first of it finer. `turn` is how fast she then turns, rad/s. On her feet the view turns with the phone, past the first `steady` and
+ * by no more than `look`. `ease`: the seconds a shaking hand is evened out over.
+ */
+export const TILT = Object.freeze({ still: 3, full: 24, gentle: 1.4, turn: 1.7, steady: 1.5, look: 25, ease: 0.08 });
 
 /**
  * PICKING THINGS UP (`carry/`). `most`: what the worker can lift, mg; the others' go by `carry` in `ants/kinds.ts`. `slowest`: the share

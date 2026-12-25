@@ -25,7 +25,7 @@ export const SHEET_REACH: readonly number[] = Object.freeze(SHEET_TEXELS.map((te
 /** Seconds one sheet takes to come in over the next, and to go. */
 const COMES = 0.25, GOES = 0.12;
 /** Seconds from the first dot that is read off them until all are, or back. */
-const TURNS = 0.3;
+const TURNS = 0.2;
 /** The most patches there can be of one sheet in one frame: two strips over its corner, and as many rows. */
 const MOST = 16;
 /** With fewer than this many of the finest there is no looking at them. */
@@ -100,7 +100,8 @@ export class SheetPlan {
     if (dx !== 0) out.push(...patchesOf(dx > 0 ? ix + side - dx : ix, iz, Math.abs(dx), side));
     // Less the corner the columns already did.
     if (dz !== 0) out.push(...patchesOf(dx < 0 ? ix - dx : ix, dz > 0 ? iz + side - dz : iz, side - Math.abs(dx), Math.abs(dz)));
-    return out;
+    // The rows that are still to be painted are painted where they will lie then.
+    return this.ready ? out : out.filter((p) => p.y < this.rows).map((p) => ({ ...p, high: Math.min(p.high, this.rows - p.y) }));
   }
 
   /** The next rows of a painting under way: at most so many dots. */
@@ -146,6 +147,8 @@ export class Sheets {
   /** How much of the ground is read off them, 0..1: from her outward. The rest is worked out. */
   private turned = 0;
   private low = false;
+  /** She is near enough to the ground for more than the widest to be worth it. */
+  private near = false;
   /** What all of it was painted from. */
   private painted = '';
   private ease = 0;
@@ -208,6 +211,7 @@ export class Sheets {
   update(above: number, speed: number, dt: number): void {
     this.wanted = finestFor(speed, this.finest);
     this.low = above < SHEETS.low[this.turned > 0 ? 1 : 0];
+    this.near = above < SHEETS.from;
     this.ease += dt;
   }
 
@@ -227,7 +231,7 @@ export class Sheets {
   draw(gl: THREE.WebGLRenderer, her: WorldPoint, x = 0, z = 0): void {
     const { plans, paint } = this, dt = this.ease;
     // Too fast to look at them, and nothing is read off them any more: what she flies over isn't painted for nothing. Only the widest two go on, for next to nothing, and so are there when she lands.
-    const from = this.turned === 0 && this.wanted > RESTING ? Math.max(this.wanted, LAST - 1) : this.wanted;
+    const from = this.turned === 0 && (this.wanted > RESTING || !this.near) ? Math.max(this.wanted, LAST - 1) : this.wanted;
     this.mid.set(x, z).multiplyScalar(SHEETS.toEye).clampLength(0, SHEETS.toEye * 30);
     const mid = world(her.wx + this.mid.x, her.wz + this.mid.y);
     this.ease = 0;
@@ -241,7 +245,8 @@ export class Sheets {
     }
     const was = { target: gl.getRenderTarget(), clear: gl.autoClear };
     gl.autoClear = false;
-    let left: number = SHEETS.dots;
+    // She has landed, and until all of it is there each picture is dear: then it is better done in a few of them.
+    let left: number = this.low && this.turned === 0 ? THREE.MathUtils.clamp(SHEETS.hurry * dt, SHEETS.dots, SHEETS.most) : SHEETS.dots;
     // The widest first. Those that are only going, not gone, still follow her.
     for (let k = LAST; k >= Math.min(from, this.turned === 0 ? LAST : Math.floor(this.finest)); k -= 1) {
       const patches = plans[k].follow(mid);

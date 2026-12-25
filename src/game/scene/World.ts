@@ -340,7 +340,7 @@ export class World {
     const settings = link.settings.now;
     const body = this.body;
 
-    const input = this.controls.read();
+    const input = this.controls.read(dt);
     const { locked } = input;
     Object.assign(this.asked, { right: input.moveX, ahead: input.moveY, locked, steer: input.steer });
     if (locked && !this.wasLocked) this.course.begin(body, this.camera.ahead, input.lockX, input.lockY);

@@ -99,10 +99,12 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.32 Foundation** | The world remembers: you come back where you left, and what you moved is still there. “What’s slow?” in DEV. The shared rules underneath. | One agent |
 | **v3.0.33 Anthill** | A real nest near the start with a queen and brood. Crawl in and out. You begin there and come back there. | Agents 4 and 3 |
 | **v3.0.34 Faster ground** | The ground close to you, and the nest’s walls, cost less and look the same. Graphics gets Advanced Detail: how far textures and material effects reach, each with its own multiplier, 100% to begin with, which is as before. The original stays in DEV to compare. The sea stays hidden while you’re in the nest. What the phone has to get ready for the outside is done on the loading screen, not as you land. Deep in the nest the ground outside rests. The ground is cut out only where the nest is, and its triangles are bigger where you can’t see it. On foot the ground around you is painted once and then only looked at; DEV has the way it was before to compare. DEV gets two switches to compare, Graphics power and Edge smoothing. The recording also says which way you’re going and where the joystick is. | One agent |
-| **v3.0.35 Hatchling** | You hatch small and grow through five stages. Health, food and water. Dying and waking up at home. XP and levels. | Agent 2 |
-| **v3.0.36 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
-| **v3.0.37 Living insects** | Aphids, earthworms, flies, and world ants going in and out of the nest. Flyers fly with you. Small insects can be carried. | Agents 3 and 1 |
-| **v3.0.38 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
+| **v3.0.35 Tilt and landing** | Tilt the phone to fly: left and right turn, away dives, toward you climbs. Off until you turn it on. The painted ground is there sooner after a landing. | One agent |
+| **v3.0.36 Automatic settings** | Pick the frame rate you want and lock what you care about. The game tries the rest on your phone and shows what it found, and you keep it or put it back. | One agent |
+| **v3.0.37 Hatchling** | You hatch small, all of you, and get bigger as you grow through five stages. Health, food and water. Dying and waking up at home. XP and levels. | Agent 2 |
+| **v3.0.38 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
+| **v3.0.39 Living insects** | Aphids, earthworms, flies, and world ants going in and out of the nest. Flyers fly with you. Small insects can be carried. | Agents 3 and 1 |
+| **v3.0.40 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 
@@ -124,12 +126,12 @@ Each agent works in its own folder. Only agent 5 changes shared files, joins the
 |---|---|
 | 1. Spawn as a fire ant | Done |
 | 2. Explore the island | Done |
-| 3. Find and collect food | v3.0.35 |
-| 4. Carry and release objects | Done. Food joins in v3.0.35. |
-| 5. Eat, drink, manage survival | v3.0.35 |
-| 6. Complete a basic quest | v3.0.36 |
-| 7. Earn experience and progress | v3.0.35 |
-| 8. Meet AI insects | v3.0.37 |
+| 3. Find and collect food | v3.0.37 |
+| 4. Carry and release objects | Done. Food joins in v3.0.37. |
+| 5. Eat, drink, manage survival | v3.0.37 |
+| 6. Complete a basic quest | v3.0.38 |
+| 7. Earn experience and progress | v3.0.37 |
+| 8. Meet AI insects | v3.0.39 |
 | 9. Save and continue later | v3.0.32 for the world, then each system as it arrives |
 | 10. Works the same in multiplayer | Tested with every update |
 

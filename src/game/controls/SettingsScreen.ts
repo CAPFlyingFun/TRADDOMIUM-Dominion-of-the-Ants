@@ -13,7 +13,9 @@ import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach
 import { GROUND_SHADERS, HELPER_COUNTS, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
+import { motion, MOTION_WORDS } from './motion';
 import { SharePage } from './SharePage';
+import { TILT_MODES, type TiltMode } from './tilt';
 import { Choices, heading, OwnSlider, Press, saying, Slider, Switch } from './widgets';
 import { WorldPage } from './WorldPage';
 
@@ -62,7 +64,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   detail: ['textureReach', 'materialReach', 'ownReach'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
-  controls: ['lock'],
+  controls: ['lock', 'tilt', 'tiltSense'],
 };
 
 const DETAIL = 'Advanced Detail';
@@ -286,6 +288,25 @@ export class SettingsScreen {
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }), 'Slide the joystick into the padlock and she keeps going by herself.');
     this.shows.push((s) => lock.show(s.lock));
     into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size, and save, load or share a layout.').element, lock.element);
+    const TILTS = 'In flight: tilt left or right to turn, away from you to dive and toward you to climb. The joystick still sets the speed. Always: on foot, small tilts also turn the camera.';
+    const tilt = new Choices<TiltMode>('Tilt controls', TILT_MODES, (id) => mine.change({ tilt: id }), TILTS).announce();
+    into.append(tilt.element);
+    const sense = this.dial(into, 'tiltSense');
+    const LEVEL = 'However you hold the phone now becomes level. Each take-off does this too.';
+    const center = new Press('set-center', 'Center', 'Center', () => {
+      motion.tilt.center();
+      center.say('Set. The way you hold it now is level.');
+    }, LEVEL);
+    const show = (): void => {
+      const { tilt: mode } = mine.now;
+      tilt.show(mode);
+      tilt.say((mode !== 'off' && MOTION_WORDS[motion.state]) || TILTS);
+      sense.hidden = center.element.hidden = mode === 'off';
+      center.say(LEVEL);
+    };
+    this.shows.push(show);
+    this.offs.push(motion.onChange(show));
+    into.append(center.element);
   }
 
   /** Things to try out. The settings make way for them. */

@@ -8,6 +8,7 @@ import { Controls } from '../../src/game/controls/Controls';
 import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
 import { designText, parseDesign, READY } from '../../src/game/controls/design';
 import { LayoutBox } from '../../src/game/controls/layout';
+import { motion } from '../../src/game/controls/motion';
 import { snapped, stepped, valueText } from '../../src/game/controls/widgets';
 import { type AntDetail, PRESETS } from '../../src/game/graphics';
 import { parseSettings, settingsText } from '../../src/game/settingsFile';
@@ -618,6 +619,38 @@ describe('the movement lock', () => {
   });
 });
 
+describe('tilting the phone', () => {
+  const RAD = Math.PI / 180;
+  /** Held sideways at 45 degrees, its right end so much lower and its far edge so much farther away. */
+  const hold = (side: number, ahead: number): void => motion.tilt.feel({ right: -Math.sin(side * RAD), top: Math.sin((45 - ahead) * RAD) * Math.cos(side * RAD), out: Math.cos((45 - ahead) * RAD) * Math.cos(side * RAD) });
+  const settle = (c: Controls): ReturnType<Controls['read']> => {
+    for (let i = 0; i < 40; i++) c.read(1 / 30);
+    return c.read(1 / 30);
+  };
+
+  it('flies her: it turns the view, or steers her when she is locked, and adds to Up and Down', () => {
+    const mine = new MineBox();
+    mine.change({ tilt: 'flight' });
+    const c = thumbs(mine);
+    cockpit.flies = cockpit.flying = true;
+    hold(0, 0);
+    expect(settle(c)).toMatchObject({ turn: 0, tilt: 0, lift: 0, steer: 0 });
+    hold(30, -30);
+    const free = settle(c);
+    expect([free.turn * 30, free.lift, free.steer]).toEqual([expect.closeTo(1.7, 2), 1, 0]);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyL', cancelable: true }));
+    expect(settle(c)).toMatchObject({ locked: true, turn: 0, steer: 1, lift: 1 });
+    // On her feet it is nothing to her, and with the menu up nothing at all.
+    cockpit.flying = false;
+    expect(settle(c)).toMatchObject({ turn: 0, tilt: 0, lift: 0, steer: 0 });
+    cockpit.flying = cockpit.panelOpen = true;
+    expect(settle(c)).toMatchObject({ turn: 0, tilt: 0, lift: 0 });
+    // Turned off, or with the world gone, the phone isn't listened to any more.
+    c.dispose();
+    expect([motion.state, motion.tilt.known]).toEqual(['off', false]);
+  });
+});
+
 describe('the information', () => {
   it('writes to the page only when something changed', async () => {
     const h = screen();
@@ -826,6 +859,28 @@ describe('the menu panel', () => {
     vi.advanceTimersByTime(2000);
     expect(row('Worker top speed (Rush)').querySelector('output')?.textContent).toBe('16 cm/s');
     expect(part('set-note').hidden).toBe(false);
+  });
+
+  it('leaves tilt off until she turns it on, and only then has a sensitivity and a Center', () => {
+    const mine = new MineBox();
+    const h = new Hud({ settings: new SettingsBox(), mine, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
+    ui.append(h.element);
+    open.push(h);
+    part('hud-menu').click();
+    part('panel-settings').click();
+    tab('controls').click();
+    const page = part('set-controls'), center = part('set-center'), line = center.closest('.set-row') as HTMLElement;
+    const pickTilt = (id: string): void => (page.querySelector(`[data-choice="${id}"]`) as HTMLElement).click();
+    expect(page.querySelector('[data-choice="off"]')?.getAttribute('aria-checked')).toBe('true');
+    expect([row('Tilt sensitivity').hidden, line.hidden]).toEqual([true, true]);
+    pickTilt('always');
+    expect(new MineBox().now.tilt).toBe('always');
+    expect([row('Tilt sensitivity').hidden, line.hidden]).toEqual([false, false]);
+    center.click();
+    expect(line.textContent).toContain('is level');
+    part('set-reset').click();
+    expect(new MineBox().now.tilt).toBe('off');
+    expect(readMine({ tilt: 'sideways', tiltSense: 900 })).toMatchObject({ tilt: 'off', tiltSense: 200 });
   });
 
   it('keeps what is her own on this phone and never sends it to the world', () => {

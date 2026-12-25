@@ -93,6 +93,7 @@ export class GroundDetail implements SolidSource {
   private readonly here = new THREE.Vector3();
   private readonly heading = { x: 0, z: 0 };
   private speed = 0;
+  private pace = 0;
   /** How high she is over the ground, cm. */
   private above = 0;
   private worn: GroundStyle | null = null;
@@ -136,7 +137,7 @@ export class GroundDetail implements SolidSource {
 
   /** Before the picture is taken: paint what is missing of the ground round her. Nobody sees it from high up or from down in a nest. */
   paintAhead(gl: THREE.WebGLRenderer, eye: THREE.Vector3): void {
-    if (this.above >= SHEETS.from || this.rested) this.paint.sheets.rest();
+    if (this.above >= SHEETS.wide || this.rested) this.paint.sheets.rest();
     else this.paint.ahead(gl, eye);
     const { style } = this.paint;
     if (style !== this.worn) this.mesh.wear();
@@ -268,6 +269,8 @@ export class GroundDetail implements SolidSource {
       const moved = Math.min(2000, Math.hypot(vx, vz));
       // Quick to notice speed, slow to forget it, so squares don't flicker on and off.
       this.speed = Math.max(moved, this.speed * Math.exp(-dt * 3));
+      // The painting has to know at once that she has landed.
+      this.pace = Math.max(moved, this.pace * Math.exp(-dt * 12));
       this.heading.x = vx;
       this.heading.z = vz;
     }
@@ -299,7 +302,7 @@ export class GroundDetail implements SolidSource {
     // After the things, which move the picture of what they darken.
     this.paint.moveTo(at, height);
     this.paint.length = length;
-    this.paint.sheets.update(above, this.speed, dt);
+    this.paint.sheets.update(above, this.pace, dt);
     this.paint.stand(Math.max(0, 1 - above / 0.8), this.shadow === null ? length : 0);
     this.fine = near ? this.mesh.radius : 0;
     this.paint.cut = this.fine;

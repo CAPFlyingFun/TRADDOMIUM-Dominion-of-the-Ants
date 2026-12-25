@@ -30,6 +30,8 @@ import { FACES, ICONS } from './icons';
 import { LayoutBox, type Movable } from './layout';
 import { PacePicker } from './PacePicker';
 import type { Room } from './room';
+import { TILT } from '../settings';
+import { motion } from './motion';
 import { placeStick, ringOf, RINGS, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
 
@@ -120,9 +122,15 @@ export class Controls {
     this.listen();
     this.measure();
     this.show();
+    const wants = (): void => motion.want(this.mine.now.tilt !== 'off');
+    wants();
+    this.off.push(this.mine.onChange(wants), () => motion.want(false), motion.onChange(() => {
+      if (motion.state === 'denied') this.tell('No tilt: the motion sensor was not allowed');
+    }));
   }
 
-  read(): ControlFrame {
+  /** `dt`: seconds since the last one, for what the phone's tilt does in it. */
+  read(dt = 0): ControlFrame {
     const f = this.frame;
     this.thumbs.take(f);
     if (hushed()) {
@@ -131,6 +139,11 @@ export class Controls {
       f.zoom = 1;
     }
     this.still = hushed();
+    const { tilt, tiltSense } = this.mine.now, tilted = motion.tilt.read(tilt, cockpit.flying, this.still, tiltSense / 100, dt);
+    f.turn += tilted.turn;
+    f.tilt += tilted.pitch;
+    // Locked, she is steered and the view comes round with her. Otherwise she goes where the view looks.
+    if (!this.lock.on) f.turn += tilted.steer * TILT.turn * dt;
     const stick = this.thumbs.stick;
     const right = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft');
     const away = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown');
@@ -143,7 +156,7 @@ export class Controls {
         this.hush = true;
       } else {
         const aside = Math.min(1, Math.max(0, (Math.abs(sx) - STEER_FROM) / (1 - STEER_FROM)));
-        f.steer = Math.min(1, Math.max(-1, Math.sign(sx) * aside + right));
+        f.steer = Math.min(1, Math.max(-1, Math.sign(sx) * aside + right + tilted.steer));
       }
     }
     if (this.hush && away >= 0 && (stick === null || Math.hypot(sx, sy) < STEER_FROM)) this.hush = false;
@@ -158,17 +171,17 @@ export class Controls {
       f.moveX = this.push.x;
       f.moveY = this.push.y;
     }
-    this.finish(f);
+    this.finish(f, tilted.lift);
     return f;
   }
 
   /** The part of a frame that is the same locked or not. */
-  private finish(f: { -readonly [K in keyof ControlFrame]: ControlFrame[K] }): void {
+  private finish(f: { -readonly [K in keyof ControlFrame]: ControlFrame[K] }, lift: number): void {
     f.fly = this.fly;
     f.jump = this.jump;
     f.grab = this.grab;
     f.switchView = this.view;
-    f.lift = Math.min(1, Math.max(-1, this.held('KeyE') - this.held('KeyQ')
+    f.lift = Math.min(1, Math.max(-1, lift + this.held('KeyE') - this.held('KeyQ')
       + (cockpit.flying ? +this.thumbs.held('rise') - +this.thumbs.held('jump') : 0)));
     this.fly = this.jump = this.grab = this.view = false;
     this.show();
@@ -178,11 +191,13 @@ export class Controls {
   unlock(why: LetGo): void {
     if (!this.lock.on) return;
     this.lock.drop();
-    if (LET_GO_WORDS[why] !== '') {
-      cockpit.notice = LET_GO_WORDS[why];
-      cockpit.noticeUntil = performance.now() + SAY_FOR;
-    }
+    if (LET_GO_WORDS[why] !== '') this.tell(LET_GO_WORDS[why]);
     this.drawStick();
+  }
+
+  private tell(words: string): void {
+    cockpit.notice = words;
+    cockpit.noticeUntil = performance.now() + SAY_FOR;
   }
 
   /** Go on by herself, the way the push (right and up positive) points. */

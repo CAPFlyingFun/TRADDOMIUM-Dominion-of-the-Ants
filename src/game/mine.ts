@@ -10,6 +10,7 @@ import { isPaceId, PACES, type PaceId } from './ants/paces';
 import { isAntDetail, isFpsLimit, isLevel, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics } from './graphics';
 import { isTextureChoice } from './ground/materials';
 import { readOwn, type ReachChoice } from './ground/reach';
+import { isTiltMode, type TiltMode } from './controls/tilt';
 import { isSharpness, type Sharpness } from './scene/sharpness';
 
 /** A number that can be moved: everything a slider needs to know about it. */
@@ -36,6 +37,8 @@ export interface MyDials {
   /** How far the ground's detail reaches, % of what it was up to v3.0.33 (`ground/reach.ts`): how finely the pictures are read, and how much is worked out for a dot. */
   readonly textureReach: number;
   readonly materialReach: number;
+  /** How little of a tilt is a whole one, %. */
+  readonly tiltSense: number;
 }
 
 export interface MySettings extends MyDials, MyGraphics, ReachChoice {
@@ -44,6 +47,8 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly blur: boolean;
   /** May the stick, and the L key, lock her going? */
   readonly lock: boolean;
+  /** When tilting the phone counts (`controls/tilt.ts`). */
+  readonly tilt: TiltMode;
   /** How many dots are drawn (`scene/sharpness.ts`). */
   readonly sharpness: Sharpness;
   /** The most frames a second there may be (`app/frameLimit.ts`). */
@@ -93,10 +98,11 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('leastSharp', 'Never softer than', 'x', 1, 1, 2.5, 0.25),
   dial('textureReach', 'Texture Distance', '%', 100, 10, 200, 5),
   dial('materialReach', 'Material Complexity Distance', '%', 100, 10, 200, 5),
+  dial('tiltSense', 'Tilt sensitivity', '%', 100, 50, 200, 10),
 ]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
-  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true,
+  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', groundShader: 'new', power: 'high-performance', smoothEdges: true, ownReach: Object.freeze({}),
 });
 
@@ -124,6 +130,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if ('ownReach' in from) out.ownReach = readOwn(from.ownReach);
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
+  if (isTiltMode(from.tilt)) out.tilt = from.tilt;
   return Object.freeze(out as unknown as MySettings);
 }
 
