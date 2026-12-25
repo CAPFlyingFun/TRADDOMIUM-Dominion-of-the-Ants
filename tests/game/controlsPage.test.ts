@@ -767,7 +767,7 @@ describe('the menu panel', () => {
     screen();
     const live = SETTING_SPECS.filter((s) => s.live);
     expect(ui.querySelectorAll('.set-world .set-dial')).toHaveLength(live.length);
-    expect(ui.querySelectorAll('.set-page:not(.set-world) .set-dial:not(.has-auto)')).toHaveLength(MY_DIALS.length);
+    expect(ui.querySelectorAll('.set-page:not(.set-world, .set-tune) .set-dial:not(.has-auto)')).toHaveLength(MY_DIALS.length);
     expect(ui.querySelectorAll('.set-detail .has-auto')).toHaveLength(REACHES.length);
     expect(ui.querySelectorAll('.set-later > div')).toHaveLength(SETTING_SPECS.length - live.length);
     expect(ui.querySelectorAll('.set-later :is(input, button)')).toHaveLength(0);
@@ -859,6 +859,44 @@ describe('the menu panel', () => {
     vi.advanceTimersByTime(2000);
     expect(row('Worker top speed (Rush)').querySelector('output')?.textContent).toBe('16 cm/s');
     expect(part('set-note').hidden).toBe(false);
+  });
+
+  it('has a page for automatic settings: a frame rate, a lock for each thing it may change, and Start', () => {
+    const mine = new MineBox(), start = vi.fn();
+    mine.change({ sharpness: '2x', depth: true });
+    const h = new Hud({ settings: new SettingsBox(), mine, changeSetting: () => {}, onLeave: () => {}, version: 'v', onAuto: start });
+    ui.append(h.element);
+    open.push(h);
+    part('hud-menu').click();
+    part('panel-settings').click();
+    part('set-open-tune').click();
+    const page = part('set-tune');
+    expect([page.hidden, part('set-graphics').hidden, ui.querySelector('.set-head h2')?.textContent, tab('graphics').getAttribute('aria-selected')]).toEqual([false, true, 'Automatic settings', 'true']);
+    const lock = (name: string): HTMLElement => page.querySelector(`.panel-switch[aria-label="Lock ${name}"]`) as HTMLElement;
+    expect(lock('sharpness').closest('.set-row')?.textContent).toContain('Now 2x');
+    lock('sharpness').click();
+    lock('depth maps').click();
+    lock('water distance').click();
+    lock('water distance').click();
+    expect(new MineBox().now.autoLocks).toEqual(['sharpness', 'depth']);
+    expect([lock('sharpness'), lock('water distance')].map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    const back = part('set-tune-back').closest('.set-row') as HTMLElement;
+    expect(back.hidden).toBe(true);
+    mine.keepTried({ shadows: 'low' }, mine.now);
+    expect(back.hidden).toBe(false);
+    part('set-tune-back').click();
+    expect([new MineBox().now.shadows, back.hidden]).toEqual([MY_DEFAULTS.shadows, true]);
+    part('set-tune-start').click();
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(cockpit.panelOpen).toBe(false);
+    part('hud-menu').click();
+    part('panel-settings').click();
+    // Back is to Graphics, and its own Reset takes the locks away.
+    if (page.hidden) part('set-open-tune').click();
+    part('set-reset').click();
+    expect(new MineBox().now).toMatchObject({ autoLocks: [], sharpness: '2x' });
+    part('set-back').click();
+    expect(part('set-graphics').hidden).toBe(false);
   });
 
   it('leaves tilt off until she turns it on, and only then has a sensitivity and a Center', () => {

@@ -59,6 +59,7 @@ import { drawEach } from './drawEach';
 import { SpeedBlur } from './SpeedBlur';
 import { FrameCount } from './frameCount';
 import { HoldFps } from './holdFps';
+import { AutoBench } from '../tune/AutoBench';
 import { dotsFor, mostDots, sharpnessWords } from './sharpness';
 import { trianglesWords } from './triangles';
 import { reachesFar, show, SPLIT, TwoPass } from './TwoPass';
@@ -145,6 +146,7 @@ export class World {
   /** What takes the time in a picture, part by part. */
   private readonly slow: SlowBench;
   private readonly slowGround: SlowBench;
+  private readonly auto: AutoBench;
   /** The ground in bigger triangles, while it is timed. */
   private bigger: ReturnType<GroundDetail['otherTriangles']> | null = null;
   private readonly took = { update: 0, draw: 0 };
@@ -225,17 +227,25 @@ export class World {
           this.say('Go out of the nest first');
           return;
         }
-        this.recorder.close();
-        this.closeSlow();
+        this.closeTests();
         void this.stress?.start();
       } : undefined,
       onRecord: () => {
         this.closeSlow();
+        this.auto.close();
         this.recorder.start();
       },
+      onAuto: () => {
+        const words = this.under ? 'Go out of the nest first' : this.body.mode !== 'surface' ? 'Stand on the ground first' : '';
+        if (words !== '') {
+          this.say(words);
+          return;
+        }
+        this.closeTests();
+        this.auto.start();
+      },
       onSlow: () => {
-        this.recorder.close();
-        this.slowGround.close();
+        this.closeTests();
         this.slow.start();
       },
       onSlowGround: () => {
@@ -244,8 +254,7 @@ export class World {
           this.say(words);
           return;
         }
-        this.recorder.close();
-        this.slow.close();
+        this.closeTests();
         this.slowGround.start();
       },
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
@@ -263,6 +272,11 @@ export class World {
         this.bigger?.dispose();
         this.bigger = null;
       },
+    });
+
+    this.auto = new AutoBench({
+      ...report, mine: this.mine, most: () => mostDots(window.devicePixelRatio), say: (words) => this.say(words),
+      ready: () => this.arrived >= 1 && (this.mine.now.groundShader !== 'new' || this.detail.paint.sheets.settled),
     });
 
     this.offSettings = link.settings.onChange((s) => {
@@ -328,6 +342,7 @@ export class World {
     this.recorder.frame(rawDt, this.took.update, this.took.draw);
     this.slow.frame(rawDt, this.took.update + this.took.draw);
     this.slowGround.frame(rawDt, this.took.update + this.took.draw);
+    this.auto.frame(rawDt);
     this.move(rawDt);
     this.took.update = performance.now() - began;
   }
@@ -530,7 +545,13 @@ export class World {
 
   /** Pictures are being timed. */
   private get timing(): boolean {
-    return this.slow.on || this.slowGround.on;
+    return this.slow.on || this.slowGround.on || this.auto.on;
+  }
+
+  private closeTests(): void {
+    this.recorder.close();
+    this.closeSlow();
+    this.auto.close();
   }
 
   private closeSlow(): void {
@@ -860,6 +881,7 @@ export class World {
     this.recorder.dispose();
     this.slow.dispose();
     this.slowGround.dispose();
+    this.auto.dispose();
     this.blur.dispose();
     this.controls.dispose();
     this.hud.dispose();

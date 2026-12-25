@@ -7,6 +7,8 @@ import { copyText, saveFile } from '../ui/handOver';
 export interface RunCardOptions {
   readonly label: string;
   readonly again: string;
+  /** Left out: Done. */
+  readonly done?: string;
   readonly onStop: () => void;
   readonly onAgain: () => void;
   readonly onDone: () => void;
@@ -57,6 +59,7 @@ export class RunCard {
     this.said = find('.stress-said');
     find('.panel-card').setAttribute('aria-label', options.label);
     find('.stress-again').textContent = options.again;
+    if (options.done !== undefined) find('.stress-done').textContent = options.done;
     this.stop.addEventListener('click', options.onStop);
     find('.stress-copy').addEventListener('click', () => void this.copy());
     find('.stress-save').addEventListener('click', () => void this.save());

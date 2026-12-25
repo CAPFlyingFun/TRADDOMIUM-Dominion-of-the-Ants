@@ -12,6 +12,7 @@ import { isTextureChoice } from './ground/materials';
 import { readOwn, type ReachChoice } from './ground/reach';
 import { isTiltMode, type TiltMode } from './controls/tilt';
 import { isSharpness, type Sharpness } from './scene/sharpness';
+import { isTuneId, type TuneId } from './tune/autoRun';
 
 /** A number that can be moved: everything a slider needs to know about it. */
 export interface Dial {
@@ -63,6 +64,8 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   /** What the browser is asked for when the picture is first set up, so either counts from the next start on. */
   readonly power: PowerChoice;
   readonly smoothEdges: boolean;
+  /** What automatic settings leave as it is (`tune/autoRun.ts`). */
+  readonly autoLocks: readonly TuneId[];
 }
 
 /** `PaintWay` in `ground/paint.ts`. */
@@ -101,9 +104,11 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('tiltSense', 'Tilt sensitivity', '%', 100, 50, 200, 10),
 ]);
 
+const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
+
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off',
-  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', groundShader: 'new', power: 'high-performance', smoothEdges: true, ownReach: Object.freeze({}),
+  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', groundShader: 'new', power: 'high-performance', smoothEdges: true, autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -128,6 +133,10 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (typeof from.smoothEdges === 'boolean') out.smoothEdges = from.smoothEdges;
   // All of them at once: a distance that isn't there follows its multiplier again.
   if ('ownReach' in from) out.ownReach = readOwn(from.ownReach);
+  if (Array.isArray(from.autoLocks)) {
+    const locks = [...new Set(from.autoLocks.filter(isTuneId))];
+    out.autoLocks = locks.length === 0 ? NO_LOCKS : Object.freeze(locks);
+  }
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   if (isTiltMode(from.tilt)) out.tilt = from.tilt;
@@ -167,6 +176,7 @@ function moved(now: MySettings): MySettings {
 /** Her settings, shared by the thumbs, the panel and the picture, and written down whenever one changes. */
 export class MineBox {
   private value = load();
+  private had: MySettings | null = null;
   private readonly listeners = new Set<(s: MySettings) => void>();
 
   get now(): MySettings {
@@ -181,6 +191,32 @@ export class MineBox {
       // It works until the game is closed.
     }
     for (const cb of [...this.listeners]) cb(this.value);
+  }
+
+  /** Wear this for now, without writing it down: the next start of the game knows nothing of it. */
+  attempt(next: Partial<MySettings>): void {
+    this.value = readMine(next, this.value);
+    for (const cb of [...this.listeners]) cb(this.value);
+  }
+
+  /** What was worn is hers from now on. `had` can be put back until the game is closed. */
+  keepTried(next: Partial<MySettings>, had: Partial<MySettings>): void {
+    const { value } = this;
+    this.had = readMine(had, value);
+    this.change(next);
+  }
+
+  /** There is something from before `keepTried` to go back to. */
+  get canPutBack(): boolean {
+    return this.had !== null;
+  }
+
+  putBack(): void {
+    const { had } = this;
+    this.had = null;
+    if (had === null) return;
+    const { textures, depth, shadows, foliage, view, water, sharpness, textureReach, materialReach, maxFps } = had;
+    this.change({ textures, depth, shadows, foliage, view, water, sharpness, textureReach, materialReach, maxFps });
   }
 
   /** The next faster speed, and from the fastest round to the slowest. */

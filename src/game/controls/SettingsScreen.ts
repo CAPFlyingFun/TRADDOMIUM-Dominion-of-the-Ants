@@ -16,6 +16,7 @@ import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { motion, MOTION_WORDS } from './motion';
 import { SharePage } from './SharePage';
 import { TILT_MODES, type TiltMode } from './tilt';
+import { TUNED, wordOf } from '../tune/autoRun';
 import { Choices, heading, OwnSlider, Press, saying, Slider, Switch } from './widgets';
 import { WorldPage } from './WorldPage';
 
@@ -38,6 +39,8 @@ export interface SettingsScreenOptions {
   readonly onStress?: () => void;
   /** Record the game for a minute while it is played on (`dev/`). */
   readonly onRecord?: () => void;
+  /** Find settings that reach a frame rate on this phone (`tune/`). */
+  readonly onAuto?: () => void;
   /** Find out what takes the time in a picture (`dev/`). */
   readonly onSlow?: () => void;
   readonly onSlowGround?: () => void;
@@ -51,8 +54,8 @@ export interface SettingsScreenOptions {
   readonly onResume: () => void;
 }
 
-/** `detail` is Graphics' own second page, and has no tab. */
-export type PageId = 'detail' | 'graphics' | 'water' | 'camera' | 'controls' | 'world' | 'dev' | 'share';
+/** `detail` and `tune` are Graphics' own second pages, and have no tab. */
+export type PageId = 'detail' | 'tune' | 'graphics' | 'water' | 'camera' | 'controls' | 'world' | 'dev' | 'share';
 
 const PAGES: readonly (readonly [PageId, string])[] = [
   ['graphics', 'Graphics'], ['water', 'Water'], ['camera', 'Camera'], ['controls', 'Controls'], ['world', 'World'], ['dev', 'DEV'], ['share', 'Copy and share'],
@@ -62,12 +65,13 @@ const PAGES: readonly (readonly [PageId, string])[] = [
 const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> = {
   graphics: ['textures', 'depth', 'shadows', 'foliage', 'view', 'water', 'sharpness', 'holdFps', 'leastSharp', 'maxFps', 'myAnt', 'otherAnts'],
   detail: ['textureReach', 'materialReach', 'ownReach'],
+  tune: ['holdFps', 'autoLocks'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
   controls: ['lock', 'tilt', 'tiltSense'],
 };
 
-const DETAIL = 'Advanced Detail';
+const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings' };
 
 export class SettingsScreen {
   readonly element = document.createElement('section');
@@ -101,17 +105,18 @@ export class SettingsScreen {
         <button type="button" class="set-resume">Resume</button>
       </header>
       <div class="set-tabs" role="tablist" aria-orientation="vertical">${there.map(([id, label]) => `<button type="button" role="tab" id="tab-${id}" data-page="${id}" aria-controls="page-${id}">${label}</button>`).join('')}</div>
-      <div class="set-pages">${there.map(([id]) => `<div class="set-page set-${id}" id="page-${id}" role="tabpanel" aria-labelledby="tab-${id}" hidden></div>`).join('')}<div class="set-page set-detail" id="page-detail" role="region" aria-label="${DETAIL}" hidden></div></div>`;
+      <div class="set-pages">${there.map(([id]) => `<div class="set-page set-${id}" id="page-${id}" role="tabpanel" aria-labelledby="tab-${id}" hidden></div>`).join('')}${Object.entries(SECOND).map(([id, label]) => `<div class="set-page set-${id}" id="page-${id}" role="region" aria-label="${label}" hidden></div>`).join('')}</div>`;
     const find = <E extends HTMLElement>(what: string): E => element.querySelector(what) as E;
     this.busy = find('.set-busy');
     this.fps = find('.set-fps');
     this.slowest = find('.set-slowest');
     this.title = find('h2');
     this.reset = find('.set-reset');
-    for (const id of [...there.map(([page]) => page), 'detail' as const]) this.pages.set(id, find(`#page-${id}`));
+    for (const id of [...there.map(([page]) => page), 'detail' as const, 'tune' as const]) this.pages.set(id, find(`#page-${id}`));
 
     this.buildGraphics(this.pages.get('graphics') as HTMLElement);
     this.buildDetail(this.pages.get('detail') as HTMLElement);
+    this.buildAuto(this.pages.get('tune') as HTMLElement);
     this.buildWater(this.pages.get('water') as HTMLElement);
     this.buildCamera(this.pages.get('camera') as HTMLElement);
     this.buildControls(this.pages.get('controls') as HTMLElement);
@@ -124,7 +129,7 @@ export class SettingsScreen {
     };
     show(mine.now);
     this.offs.push(mine.onChange(show));
-    find('.set-back').addEventListener('click', () => (this.page === 'detail' ? this.turnTo('graphics') : options.onBack()));
+    find('.set-back').addEventListener('click', () => (SECOND[this.page] !== undefined ? this.turnTo('graphics') : options.onBack()));
     find('.set-resume').addEventListener('click', () => options.onResume());
     this.reset.addEventListener('click', () => {
       const ids = RESETS[this.page];
@@ -161,8 +166,8 @@ export class SettingsScreen {
   private turnTo(page: PageId): void {
     this.page = page;
     for (const [id, element] of this.pages) element.hidden = id !== page;
-    for (const tab of this.element.querySelectorAll<HTMLElement>('[data-page]')) tab.setAttribute('aria-selected', String(tab.dataset.page === (page === 'detail' ? 'graphics' : page)));
-    this.title.textContent = page === 'detail' ? DETAIL : PAGES.find(([id]) => id === page)?.[1] ?? '';
+    for (const tab of this.element.querySelectorAll<HTMLElement>('[data-page]')) tab.setAttribute('aria-selected', String(tab.dataset.page === (SECOND[page] !== undefined ? 'graphics' : page)));
+    this.title.textContent = SECOND[page] ?? PAGES.find(([id]) => id === page)?.[1] ?? '';
     // Its changes are small and lie on the ground, so more of the game shows through.
     this.element.classList.toggle('is-looking', page === 'detail');
     this.reset.hidden = page !== 'world' && RESETS[page] === undefined;
@@ -193,6 +198,8 @@ export class SettingsScreen {
     preset.element.classList.add('set-preset');
     const own = preset.element.querySelector('[data-choice="custom"]') as HTMLButtonElement;
 
+    if (this.options.onAuto !== undefined) add(new Press('set-open-tune', SECOND.tune as string, 'Open', () => this.turnTo('tune'), 'Finds settings that reach the frame rate you want on this phone.'));
+
     const sharp = add(new Choices<Sharpness>('Sharpness', SHARPNESS_CHOICES, (id) => mine.change({ sharpness: id }), `Changes the speed the most. Auto goes up and down, to ${SHARPNESS_AUTO.most}x at most, to hold a frame rate.`));
     const hold = this.dial(into, 'holdFps', 'What Auto sharpness aims for.'), least = this.dial(into, 'leastSharp', 'As soft as Auto may get.');
     const max = add(new Choices<FpsLimit>('Max FPS', FPS_LIMITS, (id) => mine.change({ maxFps: id }), '30 keeps a phone cooler, so it stays fast for longer.'));
@@ -206,7 +213,7 @@ export class SettingsScreen {
 
     const mineIs = add(new Choices<AntDetail>('Your ant', ANT_DETAILS, (id) => mine.change({ myAnt: id })));
     const othersAre = add(new Choices<AntDetail>('Other ants', ANT_DETAILS, (id) => mine.change({ otherAnts: id })));
-    into.append(new Press('set-open-detail', DETAIL, 'Open', () => this.turnTo('detail'), 'How far from you the textures and the ground’s small details reach.').element);
+    into.append(new Press('set-open-detail', SECOND.detail as string, 'Open', () => this.turnTo('detail'), 'How far from you the textures and the ground’s small details reach.').element);
     const fine = (detail: AntDetail, words: string): string => {
       const count = this.options.antTriangles?.(detail) ?? null;
       return count === null ? words : `${count.toLocaleString('en-US')} triangles close up. ${words}`;
@@ -235,6 +242,30 @@ export class SettingsScreen {
       mineIs.say(fine(s.myAnt, 'Always simpler when she looks small.'));
       othersAre.show(s.otherAnts);
       othersAre.say(fine(s.otherAnts, 'Matters most with several ants close to you.'));
+    });
+  }
+
+  /** The frame rate she wants, what is not to be touched for it, and off it goes. */
+  private buildAuto(into: HTMLElement): void {
+    const { mine, onAuto, onResume } = this.options;
+    into.append(saying('The game tries different settings on your phone and shows you the best it found. You choose whether to keep them.'));
+    this.dial(into, 'holdFps', 'Auto sharpness aims for this too.');
+    into.append(new Press('set-tune-start', 'Find settings', 'Start', () => {
+      onResume();
+      onAuto?.();
+    }, 'Stand on the ground somewhere busy first. It takes one to two minutes, and she stands still meanwhile.').element);
+    const back = new Press('set-tune-back', 'Settings from before', 'Put back', () => mine.putBack(), 'What you had before you kept the last ones it found.');
+    into.append(back.element, heading('Lock what you want to keep as it is'));
+    for (const { id, label } of TUNED) {
+      const row = new Switch(`Lock ${label.toLowerCase()}`, (on) => mine.change({ autoLocks: TUNED.map((t) => t.id).filter((t) => (t === id ? on : mine.now.autoLocks.includes(t))) }));
+      this.shows.push((s) => {
+        row.show(s.autoLocks.includes(id));
+        row.say(`Now ${wordOf(id, s)}`);
+      });
+      into.append(row.element);
+    }
+    this.shows.push(() => {
+      back.element.hidden = !mine.canPutBack;
     });
   }
 

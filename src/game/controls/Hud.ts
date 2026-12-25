@@ -56,6 +56,7 @@ export interface HudOptions {
   readonly onStress?: () => void;
   /** Record the game for a minute while it is played on. */
   readonly onRecord?: () => void;
+  readonly onAuto?: () => void;
   readonly onSlow?: () => void;
   readonly onSlowGround?: () => void;
   /** How many triangles an ant of her kind has, drawn this fine. */
@@ -171,6 +172,7 @@ export class Hud {
       onArrange: () => this.arrange(),
       onStress: options.onStress,
       onRecord: options.onRecord,
+      onAuto: options.onAuto,
       onSlow: options.onSlow,
       onSlowGround: options.onSlowGround,
       antTriangles: options.antTriangles,
@@ -228,7 +230,7 @@ export class Hud {
 
     if (link.refused > this.refused) this.refusedUntil = now + REFUSED_FOR;
     this.refused = link.refused;
-    this.alert.say(linkWords(link.state) || (now < this.refusedUntil ? 'The room moved you back' : now < cockpit.noticeUntil ? cockpit.notice : arrivingWords(f.arrived)));
+    this.alert.say(linkWords(link.state) || (now < this.refusedUntil ? 'The room moved you back' : now < cockpit.noticeUntil ? cockpit.notice : cockpit.testing ? '' : arrivingWords(f.arrived)));
     const players = link.state === 'online' ? link.players : 0;
     if (players !== this.playersShown) {
       this.playersShown = players;
