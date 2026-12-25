@@ -325,7 +325,9 @@ try {
   // Ben comes and takes hold of it too: they carry it between them, Anna steers, and Ben goes along without touching a key.
   await face(ben);
   const [shared] = Object.entries(hers.spots).find(([, t]) => t.who !== undefined);
-  for (let i = 0; i < 60 && his.near !== shared; i++) {
+  for (let i = 0; i < 90 && his.near !== shared; i++) {
+    // As small as he is he can walk right past it. Then he turns round.
+    if (i % 5 === 4) await face(ben);
     await ben.page.keyboard.down('KeyW');
     await both(60);
     await ben.page.keyboard.up('KeyW');

@@ -102,7 +102,7 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.35 Tilt and landing** | Tilt the phone to fly: left and right turn, away dives, toward you climbs. Off until you turn it on. The painted ground is there sooner after a landing. | One agent |
 | **v3.0.36 Automatic settings** | Pick the frame rate you want and lock what you care about. The game tries the rest on your phone and shows what it found, and you keep it or put it back. | One agent |
 | **v3.0.37 Tilt, tuned** | Left and right and up and down each with a sensitivity of its own, quicker climbs and dives, and in tilt flight the joystick is a throttle. | One agent |
-| **v3.0.38 Hatchling** | You hatch small, all of you, and get bigger as you grow through five stages. Health, food and water. Dying and waking up at home. XP and levels. | Agent 2 |
+| **v3.0.38 Hatchling** | You hatch small, all of you, at 55% of your size, and get bigger as you grow through five stages, with the sizes of the plan for v0.5. Health, food and water, and a second stomach to carry some along in. Honeydew in the nest, nectar, sap and dew outside. Dying and waking up at home. XP and levels. DEV has Hatch anew and faster growing to try it. | Agent 2 |
 | **v3.0.39 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
 | **v3.0.40 Living insects** | Aphids, earthworms, flies, and world ants going in and out of the nest. Flyers fly with you. Small insects can be carried. | Agents 3 and 1 |
 | **v3.0.41 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
