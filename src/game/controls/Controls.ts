@@ -32,7 +32,8 @@ import { PacePicker } from './PacePicker';
 import type { Room } from './room';
 import { TILT } from '../settings';
 import { motion } from './motion';
-import { placeStick, ringOf, RINGS, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
+import { Throttle } from './throttle';
+import { placeStick, ringOf, RINGS, shareOfPush, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
 
 export interface ControlFrame {
@@ -47,6 +48,9 @@ export interface ControlFrame {
   /** Pressed since the last frame. */
   readonly fly: boolean;
   readonly lift: number;
+  /** She is flown by tilting the phone: it answers at once, and the view nods this far down with it, radians. */
+  readonly yoke: boolean;
+  readonly nod: number;
   /** Pressed since the last frame. */
   readonly jump: boolean;
   readonly grab: boolean;
@@ -73,6 +77,8 @@ const SAY_FOR = 2600;
 const LOCKED_REST = 0.72;
 /** Milliseconds: the thumb that locked her is still on the padlock, and one that bounces isn't a tap to unlock. */
 const LOCK_BOUNCE = 250;
+/** How far the throttle's handle goes either way from the middle, as a share of the stick's radius. */
+const TRAVEL = 0.8;
 
 /** Keys that would scroll the page or press whatever was last clicked. */
 const PAGE_KEYS = new Set(['Space', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
@@ -81,6 +87,8 @@ export class Controls {
   private readonly keys = new Set<string>();
   private readonly off: (() => void)[] = [];
   private readonly thumbs = new Thumbs();
+  /** What the stick is while she is flown by tilting the phone. */
+  private readonly throttle = new Throttle();
   readonly lock = new TravelLock();
   /** The player pulled back to stop. That push is used up: it doesn't also walk her backward. */
   private hush = false;
@@ -112,7 +120,7 @@ export class Controls {
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
-    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, jump: false, grab: false, switchView: false,
+    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, switchView: false,
     locked: false, lockX: 0, lockY: 1, steer: 0,
   };
 
@@ -139,11 +147,14 @@ export class Controls {
       f.zoom = 1;
     }
     this.still = hushed();
-    const { tilt, tiltSense } = this.mine.now, tilted = motion.tilt.read(tilt, cockpit.flying, this.still, tiltSense / 100, dt);
+    const { tilt, tiltSense, pitchSense } = this.mine.now, tilted = motion.tilt.read(tilt, cockpit.flying, this.still, tiltSense / 100, pitchSense / 100, dt);
     f.turn += tilted.turn;
     f.tilt += tilted.pitch;
     // Locked, she is steered and the view comes round with her. Otherwise she goes where the view looks.
     if (!this.lock.on) f.turn += tilted.steer * TILT.turn * dt;
+    this.changeOver(tilt !== 'off' && motion.tilt.known && cockpit.flying && !cockpit.editing);
+    f.yoke = this.throttle.on;
+    f.nod = tilted.nod;
     const stick = this.thumbs.stick;
     const right = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft');
     const away = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown');
@@ -164,6 +175,13 @@ export class Controls {
     if (this.lock.on || this.hush) {
       f.moveX = 0;
       f.moveY = this.lock.on ? 1 : 0;
+    } else if (this.throttle.on && right === 0 && away === 0) {
+      const { throttle } = this, was = throttle.at;
+      throttle.feel(stick, 2 * STICK_RADIUS * this.size * TRAVEL);
+      if (throttle.at !== was) this.drawStick();
+      f.moveX = 0;
+      // The stick's middle ring asks for nothing.
+      f.moveY = throttle.share === 0 ? 0 : RINGS[0] + (1 - RINGS[0]) * throttle.share;
     } else {
       this.push.x = sx + right;
       this.push.y = sy + away;
@@ -173,6 +191,24 @@ export class Controls {
     }
     this.finish(f, tilted.lift);
     return f;
+  }
+
+  /** She takes off or lands with the phone as her yoke: the stick becomes a throttle, or a stick again. */
+  private changeOver(flown: boolean): void {
+    const { throttle, thumbs, lock } = this;
+    if (flown === throttle.on) return;
+    if (flown) {
+      // As fast as she was being sent already, so nothing changes with the change.
+      const { x, y } = thumbs.drag(this.push);
+      throttle.begin(lock.on ? 1 : y < 0 ? shareOfPush(Math.min(1, Math.hypot(x, y))) : 0);
+      // It stays where it is put, so there is nothing left for the lock to do.
+      lock.drop();
+      this.hush = false;
+    } else throttle.end();
+    thumbs.startAfresh();
+    const { stick } = thumbs;
+    this.anchor = flown || stick === null ? this.rest : placeStick(stick.x, stick.y, this.size, this.glass, this.pill());
+    this.drawStick();
   }
 
   /** The part of a frame that is the same locked or not. */
@@ -202,7 +238,7 @@ export class Controls {
 
   /** Go on by herself, the way the push (right and up positive) points. */
   private engage(x: number, y: number): void {
-    if (!this.mine.now.lock || hushed() || this.lock.on) return;
+    if (!this.mine.now.lock || hushed() || this.lock.on || this.throttle.on) return;
     const far = Math.hypot(x, y);
     this.frame.lockX = far === 0 ? 0 : x / far;
     this.frame.lockY = far === 0 ? 1 : y / far;
@@ -220,6 +256,7 @@ export class Controls {
   release(): void {
     this.unlock(hushed() ? 'menu' : 'away');
     this.hush = false;
+    this.throttle.at = 0;
     this.thumbs.clear();
     this.keys.clear();
     this.fly = this.jump = this.grab = this.view = false;
@@ -255,6 +292,7 @@ export class Controls {
     }
     // Which way is which, between the last ring and the rim.
     face.insertAdjacentHTML('beforeend', '<i class="stick-way"></i>'.repeat(4));
+    face.insertAdjacentHTML('beforeend', '<b class="throttle-fill"></b><b class="throttle-name">TILT</b>');
     this.lane.className = 'lane';
     this.lane.innerHTML = '<i></i><i></i><i></i>';
     ring.append(this.lane, this.nub);
@@ -368,8 +406,9 @@ export class Controls {
     // Nobody on it and nothing to hold: back to where it rests.
     if (s === null && !locked) this.anchor = this.rest;
     const where = this.thumbs.lane();
-    const { ring, anchor, nubAt, size } = this;
+    const { ring, anchor, nubAt, size, throttle } = this;
     const { classList } = ring;
+    classList.toggle('is-throttle', throttle.on);
     classList.toggle('is-held', s !== null);
     classList.toggle('is-locked', locked);
     classList.toggle('has-lock', !locked && s !== null && s.lockAt > 0);
@@ -382,6 +421,12 @@ export class Controls {
       nubAt.y -= LOCKED_REST;
       within(nubAt, 1);
     } else this.thumbs.nub(nubAt);
+    if (throttle.on) {
+      nubAt.x = 0;
+      nubAt.y = (1 - 2 * throttle.at) * TRAVEL;
+      ring.style.setProperty('--throttle', throttle.at.toFixed(3));
+      this.nub.dataset.at = `${Math.round(throttle.share * 100)}%`;
+    }
     ring.style.setProperty('--lock-at', `${(anchor.lockAt / size).toFixed(1)}px`);
     ring.style.transform = `translate(${anchor.x}px, ${anchor.y}px) scale(${size})`;
     this.nub.style.transform = `translate(${(nubAt.x * STICK_RADIUS).toFixed(1)}px, ${(nubAt.y * STICK_RADIUS).toFixed(1)}px)`;
@@ -408,7 +453,7 @@ export class Controls {
       // A mouse looks round, unless it takes hold of the stick itself.
       const steers = this.steers(x, y, touch);
       const spot = placeStick(x, y, this.size, this.glass, this.pill());
-      thumbs.lockAt = this.mine.now.lock && !this.lock.on ? spot.lockAt : 0;
+      thumbs.lockAt = this.mine.now.lock && !this.lock.on && !this.throttle.on ? spot.lockAt : 0;
       const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE)), id);
       if (job === null) return;
       this.newest = e.pointerId;
@@ -421,13 +466,13 @@ export class Controls {
         this.press(id);
       }
       if (job === 'stick') {
-        if (!this.lock.on) this.anchor = spot;
+        if (!this.lock.on && !this.throttle.on) this.anchor = spot;
         this.drawStick();
       }
     });
     this.on<PointerEvent>(window, 'pointermove', (e) => {
       const { stick } = thumbs;
-      if (thumbs.move(e.pointerId, e.clientX, e.clientY) && !this.lock.on) {
+      if (thumbs.move(e.pointerId, e.clientX, e.clientY) && !this.lock.on && !this.throttle.on) {
         // It began on a pace, but it is driving her: the stick comes to where it landed.
         const { fromX, fromY } = thumbs.stick ?? { fromX: 0, fromY: 0 };
         this.anchor = placeStick(fromX, fromY, this.size, this.glass, this.pill());

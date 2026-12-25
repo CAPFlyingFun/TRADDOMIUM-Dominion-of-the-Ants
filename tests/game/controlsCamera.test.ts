@@ -13,7 +13,7 @@ import { copy, dot, length, set, v3, type Vec3 } from '../../src/game/vec';
 const DT = 1 / 60;
 const L = 0.45;
 const DEG = Math.PI / 180;
-const IDLE: ControlFrame = { moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, jump: false, grab: false, switchView: false, locked: false, lockX: 0, lockY: 1, steer: 0 };
+const IDLE: ControlFrame = { moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, switchView: false, locked: false, lockX: 0, lockY: 1, steer: 0 };
 const HERE = world(2_551_015, -914_692);
 
 /** Flat faces, each with a point on it and the way out: a room is six of them. */
@@ -112,6 +112,20 @@ describe('behind her on open ground', () => {
     // Looking along +z, right is −x.
     expect(frame({ turn: 0.3 }).look.x).toBeLessThan(before.x - 0.2);
     expect(frame({ tilt: 0.3 }).look.y).toBeLessThan(before.y - 0.2);
+  });
+
+  it('nods with a tipped phone and is back where it was when that is level again, even at the end of how far it can look', () => {
+    const { lens, frame } = rig();
+    for (const drag of [0, 5]) {
+      frame({ tilt: drag });
+      for (let i = 0; i < 40; i++) frame();
+      const level = frame().look.y, there = facing(lens);
+      const dive = frame({ nod: 0.2 }).look.y, climb = frame({ nod: -0.2 }).look.y;
+      expect(climb).toBeGreaterThan(level + 0.05);
+      expect(dive).toBeLessThanOrEqual(level);
+      for (let i = 0; i < 40; i++) frame();
+      expect(facing(lens).angleTo(there)).toBeLessThan(1e-3);
+    }
   });
 
   it('never turns by itself, whichever way she walks', () => {

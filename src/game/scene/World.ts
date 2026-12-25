@@ -380,7 +380,7 @@ export class World {
     const out = push > 0 ? (share / push) * this.loads.speed(settings) : 0;
     if (this.loads.taken) tire(body, 'rest', dt);
     else stepAnt(body, {
-      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, jump: input.jump && !bound, turn: this.loads.turn,
+      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, turn: this.loads.turn,
     }, this.surface, settings, dt);
     this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings);
     const others = link.others();

@@ -204,6 +204,16 @@ export class Thumbs {
     return out;
   }
 
+  /** The stick is another thing now under a thumb that is still on it: that thumb begins again from where it is. */
+  startAfresh(): void {
+    for (const f of this.fingers.values()) {
+      if (f.job !== 'stick') continue;
+      f.fromX = f.x;
+      f.fromY = f.y;
+      f.lockAt = 0;
+    }
+  }
+
   /** Where the stick's thumb is in the lane. `id`: only if it is that finger. */
   lane(id?: number): Lane {
     const f = this.stick;

@@ -38,8 +38,9 @@ export interface MyDials {
   /** How far the ground's detail reaches, % of what it was up to v3.0.33 (`ground/reach.ts`): how finely the pictures are read, and how much is worked out for a dot. */
   readonly textureReach: number;
   readonly materialReach: number;
-  /** How little of a tilt is a whole one, %. */
+  /** How little of a tilt is a whole one, %: left and right, and up and down. */
   readonly tiltSense: number;
+  readonly pitchSense: number;
 }
 
 export interface MySettings extends MyDials, MyGraphics, ReachChoice {
@@ -101,7 +102,8 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('leastSharp', 'Never softer than', 'x', 1, 1, 2.5, 0.25),
   dial('textureReach', 'Texture Distance', '%', 100, 10, 200, 5),
   dial('materialReach', 'Material Complexity Distance', '%', 100, 10, 200, 5),
-  dial('tiltSense', 'Tilt sensitivity', '%', 100, 50, 200, 10),
+  dial('tiltSense', 'Yaw, left and right', '%', 100, 30, 300, 10),
+  dial('pitchSense', 'Pitch, up and down', '%', 100, 30, 300, 10),
 ]);
 
 const NO_LOCKS: readonly TuneId[] = Object.freeze([]);

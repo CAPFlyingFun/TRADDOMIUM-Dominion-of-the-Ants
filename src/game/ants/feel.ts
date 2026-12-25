@@ -78,10 +78,11 @@ export const GLIDE_SHARE = 0.55;
 export const GLIDE_SINK = 0.25;
 /** The dive limit against `flightSpeed`. The host allows this much (`topSpeedOf` in kinds.ts). */
 export const DIVE_SHARE = 1.35;
-/** Time constants, s: answering the stick, slowing with hands off, answering the lift. */
+/** Time constants, s: answering the stick, slowing with hands off, answering the lift, and answering it from a tilted phone. */
 export const AIR_EASE = 0.4;
 export const COAST_EASE = 0.7;
 export const LIFT_EASE = 0.22;
+export const YOKE_EASE = 0.09;
 /** For this long after take-off she pushes away from what she stood on, at this share of `flightSpeed`, and can't land. */
 export const LEAVE_SECONDS = 0.5;
 export const LEAVE_SHARE = 0.3;

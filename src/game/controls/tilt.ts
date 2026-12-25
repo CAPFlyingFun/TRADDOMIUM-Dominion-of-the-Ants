@@ -30,10 +30,11 @@ export interface Up {
   readonly out: number;
 }
 
-/** What a frame is given: turning and climbing at −1 .. 1 while she flies, and the view's own turns, radians. */
+/** What a frame is given: turning and climbing at −1 .. 1 and how far the view nods while she flies, and the view's own turns, radians. */
 export interface Tilted {
   readonly steer: number;
   readonly lift: number;
+  readonly nod: number;
   readonly turn: number;
   readonly pitch: number;
 }
@@ -54,9 +55,9 @@ export function upOf(beta: number, gamma: number, turned: number): Up {
 }
 
 /** A lean as a share of a whole one: nothing within the dead zone, gentle next to it. */
-export function shareOf(lean: number, sense: number): number {
-  const far = (Math.abs(lean) - TILT.still * RAD) / ((TILT.full / sense - TILT.still) * RAD);
-  return far <= 0 ? 0 : Math.sign(lean) * Math.min(1, far) ** TILT.gentle;
+export function shareOf(lean: number, sense: number, { still, full, gentle }: typeof TILT.side | typeof TILT.ahead = TILT.side): number {
+  const far = (Math.abs(lean) - still * RAD) / (Math.max(1, full / sense - still) * RAD);
+  return far <= 0 ? 0 : Math.sign(lean) * Math.min(1, far) ** gentle;
 }
 
 export class Tilt {
@@ -68,7 +69,7 @@ export class Tilt {
   private seenSide = 0;
   private seenAhead = 0;
   private flew = false;
-  private readonly out = { steer: 0, lift: 0, turn: 0, pitch: 0 };
+  private readonly out = { steer: 0, lift: 0, nod: 0, turn: 0, pitch: 0 };
 
   /** Has the phone said how it is held? */
   get known(): boolean {
@@ -93,10 +94,10 @@ export class Tilt {
     this.center();
   }
 
-  /** Once a frame. `sense`: 1 is as it comes. `still`: a menu is up, so nothing it does counts, nor is made up for afterwards. */
-  read(mode: TiltMode, flying: boolean, still: boolean, sense: number, dt: number): Tilted {
+  /** Once a frame. `yaw`, `pitch`: how sensitive it is to the side and ahead, 1 as it comes. `still`: a menu is up, so nothing it does counts, nor is made up for afterwards. */
+  read(mode: TiltMode, flying: boolean, still: boolean, yaw: number, pitch: number, dt: number): Tilted {
     const { out, up } = this;
-    out.steer = out.lift = out.turn = out.pitch = 0;
+    out.steer = out.lift = out.nod = out.turn = out.pitch = 0;
     // Nobody holds it the same way all day. She sets off level however it is held just then.
     if (flying && !this.flew && mode !== 'off') this.center();
     this.flew = flying;
@@ -108,11 +109,13 @@ export class Tilt {
       this.ahead += (near(Math.atan2(level.top, level.out) - Math.atan2(up.top, up.out)) - this.ahead) * k;
     }
     if (flying && !still) {
-      out.steer = shareOf(this.side, sense);
-      out.lift = 0 - shareOf(this.ahead, sense);
+      const dive = shareOf(this.ahead, pitch, TILT.ahead);
+      out.steer = shareOf(this.side, yaw);
+      out.lift = 0 - dive;
+      out.nod = dive * TILT.nod * RAD;
     }
     // The dead zone here keeps an unsteady hand out of the picture.
-    const most = TILT.look * RAD, side = clamp(past(this.side), -most, most) * sense, ahead = clamp(past(this.ahead), -most, most) * sense;
+    const most = TILT.look * RAD, side = clamp(past(this.side), -most, most) * yaw, ahead = clamp(past(this.ahead), -most, most) * pitch;
     if (mode === 'always' && !flying && !still) {
       out.turn = side - this.seenSide;
       out.pitch = ahead - this.seenAhead;

@@ -15,7 +15,7 @@ const run = (t: Tilt, up: ReturnType<typeof held>, mode: TiltMode, flying: boole
   const sum = { turn: 0, pitch: 0, steer: 0, lift: 0 };
   for (let s = 0; s < seconds; s += DT) {
     t.feel(up);
-    const o = t.read(mode, flying, still, sense, DT);
+    const o = t.read(mode, flying, still, sense, sense, DT);
     sum.turn += o.turn;
     sum.pitch += o.pitch;
     sum.steer = o.steer;
@@ -66,7 +66,7 @@ describe('tilting in flight', () => {
 
   it('does nothing near level, is all there at a full tilt, and gets there sooner with more sensitivity', () => {
     expect(shareOf(2.9 * RAD, 1)).toBe(0);
-    expect(shareOf(-TILT.full * RAD, 1)).toBeCloseTo(-1);
+    expect(shareOf(-TILT.side.full * RAD, 1)).toBeCloseTo(-1);
     expect(shareOf(80 * RAD, 1)).toBe(1);
     expect(shareOf(12 * RAD, 2)).toBeCloseTo(1);
     expect(shareOf(12 * RAD, 1)).toBeLessThan(0.5);
@@ -77,6 +77,25 @@ describe('tilting in flight', () => {
       expect(now - was).toBeLessThan(0.05);
       was = now;
     }
+  });
+
+  it('has a sensitivity for each, and tipping takes less than turning', () => {
+    const lean = (yaw: number, pitch: number): { steer: number; lift: number } => {
+      const t = new Tilt();
+      let out = { steer: 0, lift: 0 };
+      for (let i = 0; i < 60; i++) {
+        t.feel(i < 20 ? held(40) : held(40, 10, -10));
+        const { steer, lift } = t.read('flight', true, false, yaw, pitch, DT);
+        out = { steer, lift };
+      }
+      return out;
+    };
+    const both = lean(1, 1), yaw = lean(2, 1), pitch = lean(1, 2);
+    expect(both.lift).toBeGreaterThan(1.7 * both.steer);
+    expect(yaw.steer).toBeGreaterThan(1.9 * both.steer);
+    expect(yaw.lift).toBeCloseTo(both.lift, 6);
+    expect(pitch.lift).toBe(1);
+    expect(pitch.steer).toBeCloseTo(both.steer, 6);
   });
 
   it('takes off level, however the phone is held then, and Center makes it level again', () => {

@@ -80,6 +80,8 @@ export class AntCamera {
   private readonly answer = { look: v3(0, 0, 1), right: v3(-1, 0, 0) };
   private pitch = START_PITCH;
   private eyesPitch = 0;
+  /** How far down it nods on top of that, for as long as the phone is tipped. */
+  private nod = 0;
   /** Body lengths: what the pinch asked for, and what is shown on the way there. */
   private wanted = START_DISTANCE;
   private distance = START_DISTANCE;
@@ -108,6 +110,11 @@ export class AntCamera {
     return this.view.ahead;
   }
 
+  /** How far down it looks, all told. */
+  private get down(): number {
+    return this.firstPerson ? clamp(this.eyesPitch + this.nod, -EYES_PITCH, EYES_PITCH) : clamp(this.pitch + this.nod, PITCH_UP, PITCH_DOWN);
+  }
+
   /** Turn the view by this frame's drag, before the ant moves. `along`: how far she is being steered to the right, for the view to come round with her, radians. */
   aim(input: ControlFrame, along = 0): CameraAnswer {
     if (input.switchView) {
@@ -122,8 +129,9 @@ export class AntCamera {
       this.pitch = clamp(this.pitch + input.tilt, PITCH_UP, PITCH_DOWN);
       this.wanted = clamp(this.wanted * input.zoom, NEAREST_DISTANCE, FARTHEST_DISTANCE);
     }
+    this.nod = input.nod;
     const { look, right } = this.answer;
-    this.view.directions(this.firstPerson ? this.eyesPitch : this.pitch, look, right);
+    this.view.directions(this.down, look, right);
     cockpit.firstPerson = this.firstPerson;
     // Looking straight up or down there is no bearing; keep the last.
     if (Math.hypot(look.x, look.z) > 0.05) cockpit.bearing = 180 - (Math.atan2(look.x, look.z) * 180) / Math.PI;
@@ -136,7 +144,7 @@ export class AntCamera {
     const p = toLocal(body.at);
     this.camera.position.set(p.lx + this.offset.x, body.height + this.offset.y, p.lz + this.offset.z);
     const { look, right } = this.answer;
-    this.view.directions(this.firstPerson ? this.eyesPitch : this.pitch, look, right, top);
+    this.view.directions(this.down, look, right, top);
     X.set(right.x, right.y, right.z);
     Y.set(top.x, top.y, top.z);
     Z.set(-look.x, -look.y, -look.z);
@@ -161,10 +169,10 @@ export class AntCamera {
     }
 
     this.distance += (this.wanted - this.distance) * (dt > 0 ? closing(dt, 0.07) : 1);
-    const d = this.distance * L;
-    const orbit = Math.max(LOWEST_ORBIT, this.pitch);
+    const d = this.distance * L, { down } = this;
+    const orbit = Math.max(LOWEST_ORBIT, down);
     // Looking up, the centre comes down to her so she stays in the picture.
-    const raise = RAISE * clamp((this.pitch - PITCH_UP) / 0.5, 0, 1) * d;
+    const raise = RAISE * clamp((down - PITCH_UP) / 0.5, 0, 1) * d;
     const out = Math.cos(orbit) * d;
     const rise = Math.sin(orbit) * d + raise;
     // From her own middle, wherever the picture has got to: uphill the lag would begin the arm under her feet, in the ground, and leave no room for it.

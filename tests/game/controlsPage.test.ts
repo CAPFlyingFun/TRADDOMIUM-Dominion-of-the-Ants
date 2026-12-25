@@ -9,6 +9,7 @@ import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
 import { designText, parseDesign, READY } from '../../src/game/controls/design';
 import { LayoutBox } from '../../src/game/controls/layout';
 import { motion } from '../../src/game/controls/motion';
+import { shareOfPush } from '../../src/game/controls/thumbs';
 import { snapped, stepped, valueText } from '../../src/game/controls/widgets';
 import { type AntDetail, PRESETS } from '../../src/game/graphics';
 import { parseSettings, settingsText } from '../../src/game/settingsFile';
@@ -627,27 +628,106 @@ describe('tilting the phone', () => {
     for (let i = 0; i < 40; i++) c.read(1 / 30);
     return c.read(1 / 30);
   };
-
-  it('flies her: it turns the view, or steers her when she is locked, and adds to Up and Down', () => {
+  const press = (code: string): void => void window.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true }));
+  const flown = (): Controls => {
     const mine = new MineBox();
     mine.change({ tilt: 'flight' });
     const c = thumbs(mine);
-    cockpit.flies = cockpit.flying = true;
     hold(0, 0);
-    expect(settle(c)).toMatchObject({ turn: 0, tilt: 0, lift: 0, steer: 0 });
+    c.read(1 / 30);
+    return c;
+  };
+  const stickIs = (): string => (host.querySelector('.stick')?.classList.contains('is-throttle') === true ? 'throttle' : 'stick');
+  /** What share of her flying speed that push asks for. */
+  const speed = (c: Controls): number => shareOfPush(Math.hypot(c.read(1 / 30).moveX, c.read(1 / 30).moveY));
+
+  it('flies her: it turns the view and nods it, and adds to Up and Down', () => {
+    const c = flown();
+    cockpit.flies = cockpit.flying = true;
+    expect(settle(c)).toMatchObject({ turn: 0, tilt: 0, lift: 0, nod: 0, steer: 0, yoke: true });
     hold(30, -30);
     const free = settle(c);
     expect([free.turn * 30, free.lift, free.steer]).toEqual([expect.closeTo(1.7, 2), 1, 0]);
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyL', cancelable: true }));
-    expect(settle(c)).toMatchObject({ locked: true, turn: 0, steer: 1, lift: 1 });
+    // Climbing it looks up.
+    expect(free.nod).toBeLessThan(-0.2);
     // On her feet it is nothing to her, and with the menu up nothing at all.
     cockpit.flying = false;
-    expect(settle(c)).toMatchObject({ turn: 0, tilt: 0, lift: 0, steer: 0 });
+    expect(settle(c)).toMatchObject({ turn: 0, tilt: 0, lift: 0, nod: 0, steer: 0, yoke: false });
     cockpit.flying = cockpit.panelOpen = true;
-    expect(settle(c)).toMatchObject({ turn: 0, tilt: 0, lift: 0 });
+    expect(settle(c)).toMatchObject({ turn: 0, tilt: 0, lift: 0, nod: 0 });
     // Turned off, or with the world gone, the phone isn't listened to any more.
     c.dispose();
     expect([motion.state, motion.tilt.known]).toEqual(['off', false]);
+  });
+
+  it('makes the stick a throttle in flight: it goes with the thumb, stays where it is left, and hovers at the bottom', () => {
+    const c = flown();
+    expect(stickIs()).toBe('stick');
+    cockpit.flies = cockpit.flying = true;
+    expect([speed(c), stickIs()]).toEqual([0, 'throttle']);
+    // From the bottom to the top is 120 points. It moves by as much as the thumb does, wherever that lands.
+    touch(host, 'pointerdown', 1, 200, 300);
+    expect(speed(c)).toBe(0);
+    touch(window, 'pointermove', 1, 260, 240);
+    expect(speed(c)).toBeCloseTo(0.47, 1);
+    expect(c.read(1 / 30).moveX).toBe(0);
+    touch(window, 'pointerup', 1, 260, 240);
+    expect(speed(c)).toBeCloseTo(0.47, 1);
+    expect((host.querySelector('.stick-nub') as HTMLElement).dataset.at).toMatch(/^4\d%$/);
+    // Past the top is the top, and coming back moves it at once.
+    touch(host, 'pointerdown', 2, 100, 350);
+    touch(window, 'pointermove', 2, 100, 50);
+    expect(speed(c)).toBe(1);
+    touch(window, 'pointermove', 2, 100, 80);
+    expect(speed(c)).toBeCloseTo(0.74, 1);
+    touch(window, 'pointermove', 2, 100, 400);
+    expect(speed(c)).toBe(0);
+    touch(window, 'pointermove', 2, 100, 380);
+    expect(speed(c)).toBeGreaterThan(0.1);
+    // Nothing leaves her flying off by herself: the menu, a call, another app.
+    window.dispatchEvent(new Event('blur'));
+    expect([speed(c), stickIs()]).toEqual([0, 'throttle']);
+  });
+
+  it('takes over the speed she had, and lands without walking off', () => {
+    const c = flown();
+    touch(host, 'pointerdown', 1, 200, 300);
+    touch(window, 'pointermove', 1, 200, 225);
+    c.read(1 / 30);
+    cockpit.flies = cockpit.flying = true;
+    expect(speed(c)).toBe(1);
+    // The same thumb, never lifted, works it from there.
+    touch(window, 'pointermove', 1, 200, 285);
+    expect(speed(c)).toBeCloseTo(0.47, 1);
+    cockpit.flying = false;
+    expect([c.read(1 / 30).moveY, stickIs()]).toEqual([0, 'stick']);
+    touch(window, 'pointermove', 1, 200, 210);
+    expect(c.read(1 / 30).moveY).toBe(1);
+    touch(window, 'pointerup', 1, 200, 210);
+    // Locked and off the ground, she goes on at full speed, and the lock has no more to do.
+    press('KeyL');
+    expect(c.read(1 / 30).locked).toBe(true);
+    cockpit.flying = true;
+    expect(c.read(1 / 30)).toMatchObject({ locked: false, moveX: 0, moveY: 1 });
+    press('KeyL');
+    expect(c.read(1 / 30).locked).toBe(false);
+    // Tilt turned off up there, it is a stick again.
+    cockpit.flying = false;
+    c.read(1 / 30);
+  });
+
+  it('leaves the stick alone without tilt, or where the phone says nothing', () => {
+    const c = thumbs();
+    cockpit.flies = cockpit.flying = true;
+    c.read(1 / 30);
+    expect(stickIs()).toBe('stick');
+    const mine = new MineBox();
+    mine.change({ tilt: 'always' });
+    const d = thumbs(mine);
+    cockpit.flies = cockpit.flying = true;
+    expect(d.read(1 / 30).yoke).toBe(false);
+    hold(0, 0);
+    expect(d.read(1 / 30).yoke).toBe(true);
   });
 });
 
@@ -910,15 +990,15 @@ describe('the menu panel', () => {
     const page = part('set-controls'), center = part('set-center'), line = center.closest('.set-row') as HTMLElement;
     const pickTilt = (id: string): void => (page.querySelector(`[data-choice="${id}"]`) as HTMLElement).click();
     expect(page.querySelector('[data-choice="off"]')?.getAttribute('aria-checked')).toBe('true');
-    expect([row('Tilt sensitivity').hidden, line.hidden]).toEqual([true, true]);
+    expect([row('Yaw, left and right').hidden, row('Pitch, up and down').hidden, line.hidden]).toEqual([true, true, true]);
     pickTilt('always');
     expect(new MineBox().now.tilt).toBe('always');
-    expect([row('Tilt sensitivity').hidden, line.hidden]).toEqual([false, false]);
+    expect([row('Yaw, left and right').hidden, row('Pitch, up and down').hidden, line.hidden]).toEqual([false, false, false]);
     center.click();
     expect(line.textContent).toContain('is level');
     part('set-reset').click();
     expect(new MineBox().now.tilt).toBe('off');
-    expect(readMine({ tilt: 'sideways', tiltSense: 900 })).toMatchObject({ tilt: 'off', tiltSense: 200 });
+    expect(readMine({ tilt: 'sideways', tiltSense: 900, pitchSense: 1 })).toMatchObject({ tilt: 'off', tiltSense: 300, pitchSense: 30 });
   });
 
   it('keeps what is her own on this phone and never sends it to the world', () => {

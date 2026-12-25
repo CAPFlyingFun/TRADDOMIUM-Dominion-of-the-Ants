@@ -67,6 +67,8 @@ export interface AntIntent {
   readonly fly: boolean;
   /** Air: −1 down .. 1 up. */
   readonly lift: number;
+  /** Air: she answers `lift` as a plane does its yoke, and not as eased as from a button. */
+  readonly yoke?: boolean;
   /** Hop, pressed this frame: a small hop, or a push off whatever she hangs on. */
   readonly jump?: boolean;
   /** On foot: she turns no faster than this, rad/s. Left out, as fast as she can. */

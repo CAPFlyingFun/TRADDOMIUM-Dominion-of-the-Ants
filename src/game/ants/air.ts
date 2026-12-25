@@ -21,7 +21,7 @@ import { copy, cross, dot, length as size, normalize, set, tangent, v3, type Vec
 import type { AntBody, AntIntent } from './body';
 import {
   AIR_EASE, AIR_POSE_EASE, AIR_POSE_RATE, AIR_TURN, BANK, CLIMB_SHARE, COAST_EASE, DIVE_SHARE, FLOAT_RISE, GLIDE_SHARE,
-  GLIDE_SINK, HOP_FLOOR, HOP_GAP, LAND_SHARE, LEAVE_SECONDS, LEAVE_SHARE, LET_GO, LIFT_EASE, NOSE, SINK_SHARE, SKID_BRAKE,
+  GLIDE_SINK, HOP_FLOOR, HOP_GAP, LAND_SHARE, LEAVE_SECONDS, LEAVE_SHARE, LET_GO, LIFT_EASE, NOSE, SINK_SHARE, SKID_BRAKE, YOKE_EASE,
 } from './feel';
 import { AIR_STEP, fallingOf, fallStep, spreadAt } from './aero';
 import { beginHop, hopRise } from './hop';
@@ -192,7 +192,7 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
     const asked = size(wish);
     if (asked > most) set(wish, (wish.x * most) / asked, (wish.y * most) / asked, (wish.z * most) / asked);
     const flat = 1 - Math.exp(-dt / (push > 0 || notes.leaving > 0 ? AIR_EASE : COAST_EASE));
-    const tall = 1 - Math.exp(-dt / LIFT_EASE);
+    const tall = 1 - Math.exp(-dt / (intent.yoke === true ? YOKE_EASE : LIFT_EASE));
     set(v, v.x + (wish.x - v.x) * flat, v.y + (wish.y - v.y) * tall, v.z + (wish.z - v.z) * flat);
     const now = size(v), limit = fly * DIVE_SHARE;
     if (now > limit) set(v, (v.x * limit) / now, (v.y * limit) / now, (v.z * limit) / now);

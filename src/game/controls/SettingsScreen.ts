@@ -68,7 +68,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   tune: ['holdFps', 'autoLocks'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
-  controls: ['lock', 'tilt', 'tiltSense'],
+  controls: ['lock', 'tilt', 'tiltSense', 'pitchSense'],
 };
 
 const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings' };
@@ -319,10 +319,10 @@ export class SettingsScreen {
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }), 'Slide the joystick into the padlock and she keeps going by herself.');
     this.shows.push((s) => lock.show(s.lock));
     into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size, and save, load or share a layout.').element, lock.element);
-    const TILTS = 'In flight: tilt left or right to turn, away from you to dive and toward you to climb. The joystick still sets the speed. Always: on foot, small tilts also turn the camera.';
+    const TILTS = 'In flight: tilt left or right to turn, away from you to dive and toward you to climb. The joystick becomes a throttle that stays where you leave it. Always: on foot, small tilts also turn the camera.';
     const tilt = new Choices<TiltMode>('Tilt controls', TILT_MODES, (id) => mine.change({ tilt: id }), TILTS).announce();
     into.append(tilt.element);
-    const sense = this.dial(into, 'tiltSense');
+    const senses = [this.dial(into, 'tiltSense', 'Higher needs less tilt.'), this.dial(into, 'pitchSense', 'Higher needs less tilt.')];
     const LEVEL = 'However you hold the phone now becomes level. Each take-off does this too.';
     const center = new Press('set-center', 'Center', 'Center', () => {
       motion.tilt.center();
@@ -332,7 +332,7 @@ export class SettingsScreen {
       const { tilt: mode } = mine.now;
       tilt.show(mode);
       tilt.say((mode !== 'off' && MOTION_WORDS[motion.state]) || TILTS);
-      sense.hidden = center.element.hidden = mode === 'off';
+      for (const row of [...senses, center.element]) row.hidden = mode === 'off';
       center.say(LEVEL);
     };
     this.shows.push(show);

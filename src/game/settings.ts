@@ -206,11 +206,12 @@ export const DEPTH_LENGTHS = Object.freeze({ whole: 3, none: 4.5 });
 export const SHEETS = Object.freeze({ side: 1024, count: 7, finest: 1 / 256, last: 256, move: 48, dots: 200_000, hurry: 12_000_000, most: 900_000, fast: 3100, from: 12, wide: 40, low: Object.freeze([3, 4.5] as const), next: 0.8, toEye: 0.35, sharper: 0.7, finer: 0.6, finerLong: 0.3, brightest: 1.25, gentle: 1.5 });
 
 /**
- * TILTING THE PHONE (`controls/tilt.ts`), degrees at a sensitivity of 100%. In flight nothing within `still` of level counts and `full` is all there is;
- * `gentle` (above 1) makes the first of it finer. `turn` is how fast she then turns, rad/s. On her feet the view turns with the phone, past the first `steady` and
+ * TILTING THE PHONE (`controls/tilt.ts`), degrees at a sensitivity of 100%. In flight, to the `side` and `ahead`: nothing within `still` of level counts and
+ * `full` is all there is; `gentle` (above 1) makes the first of it finer. Tipping a phone is harder on the wrists than turning it, so that takes less.
+ * `turn` is how fast she then turns, rad/s, and `nod` how far the view goes down with a whole dive and up with a whole climb: height comes slowly, and this is seen at once. On her feet the view turns with the phone, past the first `steady` and
  * by no more than `look`. `ease`: the seconds a shaking hand is evened out over.
  */
-export const TILT = Object.freeze({ still: 3, full: 24, gentle: 1.4, turn: 1.7, steady: 1.5, look: 25, ease: 0.08 });
+export const TILT = Object.freeze({ side: Object.freeze({ still: 3, full: 24, gentle: 1.4 }), ahead: Object.freeze({ still: 2.5, full: 16, gentle: 1.15 }), turn: 1.7, nod: 13, steady: 1.5, look: 25, ease: 0.08 });
 
 /**
  * PICKING THINGS UP (`carry/`). `most`: what the worker can lift, mg; the others' go by `carry` in `ants/kinds.ts`. `slowest`: the share

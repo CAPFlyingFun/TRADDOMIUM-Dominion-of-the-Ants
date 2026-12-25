@@ -38,6 +38,21 @@
 /* At rest it is there to be seen, and no more than that. */
 .stick:not(.is-held):not(.is-locked) .stick-face, .stick:not(.is-held):not(.is-locked) .stick-nub { opacity: 0.74; }
 
+/* Flown by tilting the phone, the stick is a throttle: a track with a handle that stays where it is left. */
+.throttle-fill, .throttle-name { display: none; }
+.stick.is-throttle .stick-face { inset: 0 auto 0 50%; width: 68px; margin-left: -34px; border-radius: 34px; border-color: var(--gold); opacity: 0.9; }
+.stick.is-throttle :is(.stick-ring, .stick-way, .lane, .thumb-lock) { display: none; }
+.stick.is-throttle .throttle-fill {
+  display: block; position: absolute; left: 0; right: 0; bottom: 0; height: calc(20px + var(--throttle, 0) * 160px); border-radius: 20px 20px 31px 31px;
+  background: linear-gradient(to top, rgba(196, 92, 24, 0.75), rgba(238, 160, 60, 0.8));
+}
+.stick.is-throttle .throttle-name {
+  display: block; position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); text-align: center; font-size: 17px; font-weight: 750; letter-spacing: 1.5px; color: var(--gold); text-shadow: var(--shade);
+}
+.stick.is-throttle .stick-nub { width: 88px; height: 40px; margin: -20px 0 0 -44px; border-radius: 20px; opacity: 1; background: rgba(222, 204, 174, 0.94); color: #24150a; display: grid; place-items: center; }
+.stick.is-throttle .stick-nub::after { content: attr(data-at); font-size: 17px; font-weight: 750; }
+.stick.is-throttle.is-held .stick-nub { background: var(--gold); border-color: #ffdca0; }
+
 /* The way up to the padlock. It shows faintly as long as the stick is held, so there is something to aim for. */
 .lane { position: absolute; left: 50%; bottom: calc(100% + 5px); width: 32px; margin-left: -16px; height: 34px; opacity: 0; transition: opacity 0.12s; }
 .lane i {
