@@ -32,9 +32,10 @@ export function arrive(body: AntBody, stood: { readonly at: Vec3; readonly up: V
     }
   }
   // Out from the middle in a sunflower's pattern: the first clear spot is the nearest, near enough.
-  const { wx, wz } = body.at;
+  // From a little over where she is: in a nest that finds its floor and not the ground above it.
+  const { at: { wx, wz } } = body, from = body.height + 0.5;
   for (let i = 0; i < TRIES; i += 1) {
-    const out = APART * Math.sqrt(i), at = world(wx + Math.cos(i * 2.399963) * out, wz + Math.sin(i * 2.399963) * out), height = ground.groundAt(at);
+    const out = APART * Math.sqrt(i), at = world(wx + Math.cos(i * 2.399963) * out, wz + Math.sin(i * 2.399963) * out), height = ground.groundAt(at, from);
     if (ground.nearest(at, height, hit).distance < -INSIDE) continue;
     body.at = at;
     body.height = height;

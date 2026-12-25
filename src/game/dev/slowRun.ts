@@ -74,6 +74,11 @@ export class SlowRun {
     this.frames = [];
   }
 
+  /** Every timing in the order it was taken, ms, and what was left out then (null: nothing). A phone that changes speed by itself shows in these. */
+  get log(): readonly { readonly part: number | null; readonly ms: number }[] {
+    return this.times.map((ms, i) => ({ part: this.steps[i], ms }));
+  }
+
   /** The whole picture, ms: in the middle, and at its quickest and slowest. */
   get whole(): { readonly usual: number; readonly best: number; readonly worst: number; readonly code: number } {
     const all = this.times.filter((_, i) => this.steps[i] === null);
@@ -101,6 +106,13 @@ export function slowHeadline(run: SlowRun, parts: ReadonlySet<string>): string {
   return first === undefined ? 'Stopped too early to say' : `${first.label}: ${Math.max(0, mean(first.took)).toFixed(0)} of ${run.whole.usual.toFixed(0)} ms`;
 }
 
+/** The whole picture's times one after another, a line for each round: where they jump, the phone itself changed speed. */
+function inOrder(run: SlowRun): string[] {
+  const whole = run.log.filter((l) => l.part === null).map((l) => l.ms.toFixed(0)), lines: string[] = [];
+  for (let i = 0; i < whole.length; i += 15) lines.push(`  ${whole.slice(i, i + 15).join(' ')}`);
+  return ['THE WHOLE PICTURE, EVERY TIME IT WAS TIMED, ms', ...lines, 'EACH PART LEFT OUT, IN ORDER, ms without it', ...run.labels.map((label, part) => `  ${label.padEnd(34)}${run.log.filter((l) => l.part === part).map((l) => l.ms.toFixed(0).padStart(5)).join('')}`)];
+}
+
 /** Kept to 75 letters across: what a phone held sideways shows without scrolling. */
 export function slowWords(run: SlowRun, conditions: readonly (readonly [string, string])[]): string {
   const { usual, best, worst, code } = run.whole;
@@ -113,7 +125,7 @@ export function slowWords(run: SlowRun, conditions: readonly (readonly [string, 
     }), '',
     'THE WHOLE PICTURE', row('Usually', `${usual.toFixed(1).padStart(5)} ms, ${(1000 / usual).toFixed(0)} FPS`), row('At its quickest and slowest', `${best.toFixed(1)} and ${worst.toFixed(1)} ms`),
     row('Of that, the game’s own code', `${code.toFixed(1).padStart(5)} ms`), '',
-    ...conditions.map(([name, value]) => row(name, value)), '',
+    ...conditions.map(([name, value]) => row(name, value)), '', ...inOrder(run), '',
     'They don’t add up to the whole: with one part gone, more of what is', 'behind it shows.',
   ].join('\n');
 }

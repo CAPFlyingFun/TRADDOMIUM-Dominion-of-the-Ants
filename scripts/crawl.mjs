@@ -1,0 +1,61 @@
+/**
+ * A PLAYER WHO KNOWS THE WAY OUT OF THE NEST, for the scripts that play the game:
+ * runs in the page, holds the stick and turns the view as thumbs would, from
+ * wherever she is in the home nest out through the first mouth.
+ *
+ *   await page.evaluate(crawlOut, { aside: 0 });
+ *   …step the game until `window.crawler.over`
+ *
+ * `aside`: cm to the side of where the way ends, for a second player.
+ */
+export const crawlOut = ({ aside = 0 } = {}) => {
+  const world = window.dominion.inside, { nest } = world.home, { plan } = nest, { body, controls } = world, spots = [], links = [];
+  const here = () => ({ x: body.at.wx - nest.at.wx, y: body.height - nest.base, z: body.at.wz - nest.at.wz });
+  const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  const put = (p) => links.push([]) && spots.push(p) - 1;
+  const join = (a, b) => { links[a].push(b); links[b].push(a); };
+  const mouth = plan.mouths[0], from = here();
+  put({ ...from, y: from.y + 1.5 });
+  put(mouth.at);
+  for (const { points } of plan.tunnels) points.map(put).forEach((i, k, all) => { if (k > 0) join(all[k - 1], i); });
+  for (const r of plan.rooms) {
+    const inside = spots.map((_, i) => i).filter((i) => Math.hypot(spots[i].x - r.at.x, spots[i].z - r.at.z) < r.wide * 0.85 && Math.abs(spots[i].y - r.at.y) < r.high);
+    for (const a of inside) for (const b of inside) if (a < b) join(a, b);
+  }
+  for (let a = 0; a < spots.length; a += 1) for (let b = a + 1; b < spots.length; b += 1) if (far(spots[a], spots[b]) < 2.6) join(a, b);
+  const cost = spots.map(() => Infinity), before = spots.map(() => -1), done = new Set();
+  cost[0] = 0;
+  for (;;) {
+    let next = -1;
+    cost.forEach((c, i) => { if (!done.has(i) && c < Infinity && (next < 0 || c < cost[next])) next = i; });
+    if (next < 0 || next === 1) break;
+    done.add(next);
+    for (const l of links[next]) {
+      const c = cost[next] + far(spots[next], spots[l]);
+      if (c < cost[l]) [cost[l], before[l]] = [c, next];
+    }
+  }
+  const way = [], { x, z } = mouth.out, flat = Math.hypot(x, z);
+  for (let i = 1; i >= 0; i = before[i]) way.unshift(spots[i]);
+  way.push({ x: mouth.at.x + x * 16 - (z / flat) * aside, z: mouth.at.z + z * 16 + (x / flat) * aside, last: true });
+  const crawler = window.crawler = { way, next: 1, over: false }, read = controls.read.bind(controls);
+  controls.read = () => {
+    const frame = read(), at = here(), { up } = body;
+    if (crawler.over) return frame;
+    // The points of a way lie in the middle of the tunnel, over her head: only what lies along her own floor counts.
+    const to = (p) => {
+      const d = [p.x - at.x, p.last ? 0 : p.y - at.y, p.z - at.z], over = d[0] * up.x + d[1] * up.y + d[2] * up.z;
+      return { flat: [d[0] - up.x * over, d[1] - up.y * over, d[2] - up.z * over], all: Math.hypot(...d) };
+    };
+    const off = (p) => { const t = to(p); return Math.max(Math.hypot(...t.flat), t.all - 3); };
+    while (crawler.next < way.length && off(way[crawler.next]) < 1.5) crawler.next += 1;
+    if (crawler.next >= way.length) {
+      crawler.over = true;
+      controls.read = read;
+      return frame;
+    }
+    const [tx, ty, tz] = to(way[crawler.next]).flat, { ahead: a, up: u } = world.camera.view;
+    const left = (a.y * tz - a.z * ty) * u.x + (a.z * tx - a.x * tz) * u.y + (a.x * ty - a.y * tx) * u.z, angle = Math.atan2(left, tx * a.x + ty * a.y + tz * a.z);
+    return { ...frame, moveX: -Math.sin(angle), moveY: Math.cos(angle), turn: -Math.max(-0.06, Math.min(0.06, angle * 0.12)) };
+  };
+};

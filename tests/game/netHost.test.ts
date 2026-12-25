@@ -10,6 +10,7 @@ import {
   CLOCK, CORRECTION, PROTOCOL, STEP_MS, VIEW, readFrame, readView, safeName, viewOf, writeClaim, writePing, type HostMessage, type Welcome,
 } from '../../src/game/net/protocol';
 import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
+import { birthSpot } from '../../src/game/nest/site';
 import { START } from '../../src/game/world/start';
 import { v3 } from '../../src/game/vec';
 
@@ -215,8 +216,8 @@ describe('joining', () => {
     const table = new Table();
     const all = Array.from({ length: 16 }, (_, i) => table.call().hello(`p-${1000 + i}`));
     for (const a of all) {
-      expect(Math.hypot(a.x - START.wx, a.z - START.wz)).toBeLessThan(20);
-      for (const b of all) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2);
+      expect(Math.hypot(a.x - birthSpot(0, 1).wx, a.z - birthSpot(0, 1).wz)).toBeLessThan(5);
+      for (const b of all) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.39);
     }
     // Everyone here has a colour, and the first eight are all different.
     const colors = all[15].welcome?.room.people.map((p) => p.color) ?? [];
@@ -270,7 +271,7 @@ describe('joining', () => {
     back.say({ kind: 'bye' });
     table.wait(RETURN_MS + 1000, ben);
     const later = table.call().hello('p-anna');
-    expect(Math.hypot(later.x - START.wx, later.z - START.wz)).toBeLessThan(20);
+    expect(Math.hypot(later.x - birthSpot(0, 1).wx, later.z - birthSpot(0, 1).wz)).toBeLessThan(5);
   });
 
   it('keeps a dropped player standing for a while, then lets her place go', () => {

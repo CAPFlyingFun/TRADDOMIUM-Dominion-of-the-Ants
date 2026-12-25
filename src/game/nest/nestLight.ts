@@ -1,0 +1,115 @@
+/**
+ * LIGHT UNDER THE GROUND. Whatever can be in a nest (its walls, ants, what they
+ * carry) takes the sun and the sky by how far it is from a mouth: the sun only
+ * where it really looks in through the hole, the sky a hand's breadth further.
+ * Deeper in there is a dim warm light of the game's own, a little brighter round
+ * her, as an ant feels her way about in the dark.
+ *
+ * It is worked out from where a point is, so nobody has to be told what is
+ * inside: an ant that walks in goes dark by herself, on every phone.
+ */
+import * as THREE from 'three';
+import { toLocal } from '../../engine/world/origin';
+import type { Vec3 } from '../vec';
+import { SKY_SHARE } from '../ground/NearShadow';
+import { CAVE } from '../settings';
+import type { Nest } from './Nest';
+
+/** Most mouths a nest has. */
+export const MOUTHS = 2;
+
+const vectors = (): THREE.Vector4[] => Array.from({ length: MOUTHS }, () => new THREE.Vector4());
+
+/** One set for every material: there is one nest near her. */
+export const nestUniforms = {
+  /** The middle of the nest in the scene, and whether there is one. */
+  uNest: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** How wide its mound is, how high, and how the ground under it leans. */
+  uNestMound: { value: new THREE.Vector4(1, 0, 0, 0) },
+  /** Its mouths in the scene, and how wide they are; and the way out of each. */
+  uNestMouth: { value: vectors() },
+  uNestOut: { value: vectors() },
+  /** Where she is, for the light round her. */
+  uNestHer: { value: new THREE.Vector3() },
+};
+
+/** Once a frame, and whenever the origin moved. `lean`: how the survey's ground rises along x and z there. */
+export function lightNest(nest: Nest | null, lean: { readonly x: number; readonly z: number }, her: Vec3): void {
+  const { uNest, uNestMound, uNestMouth, uNestOut, uNestHer } = nestUniforms;
+  uNest.value.w = nest === null ? 0 : 1;
+  if (nest === null) return;
+  const { lx, lz } = toLocal(nest.at), { mound, mouths } = nest.plan;
+  uNest.value.set(lx, nest.base, lz, 1);
+  uNestMound.value.set(mound.radius, mound.height, lean.x, lean.z);
+  for (let i = 0; i < MOUTHS; i += 1) {
+    const m = mouths[i];
+    if (m === undefined) uNestMouth.value[i].set(0, 0, 0, 0);
+    else {
+      uNestMouth.value[i].set(lx + m.at.x, nest.base + m.at.y, lz + m.at.z, m.radius);
+      uNestOut.value[i].set(m.out.x, m.out.y, m.out.z, 0);
+    }
+  }
+  uNestHer.value.set(her.x, her.y, her.z);
+}
+
+const n = (v: number): string => v.toFixed(3);
+
+/** For the head of a fragment shader. */
+export const NEST_LIGHT = /* glsl */ `
+uniform vec4 uNest;
+uniform vec4 uNestMound;
+uniform vec4 uNestMouth[${MOUTHS}];
+uniform vec4 uNestOut[${MOUTHS}];
+uniform vec3 uNestHer;
+/** How much of the sun (x) and of the sky (y) comes to a point, and how much of it is under the ground at all (z). */
+vec3 nestDay(vec3 p, vec3 sun) {
+  if (uNest.w == 0.0) return vec3(1.0, 1.0, 0.0);
+  vec2 off = p.xz - uNest.xz;
+  float away = length(off);
+  if (away > 48.0) return vec3(1.0, 1.0, 0.0);
+  float top = uNest.y + dot(off, uNestMound.zw) + (away < uNestMound.x ? uNestMound.y * 0.5 * (1.0 + cos(3.14159 * away / uNestMound.x)) : 0.0);
+  // The ground has bumps of a centimetre either way, and nobody on it is to go dark in a dip.
+  float under = smoothstep(0.7, 2.4, top - p.y);
+  if (under <= 0.0) return vec3(1.0, 1.0, 0.0);
+  float lit = 0.0, sky = 0.0;
+  for (int i = 0; i < ${MOUTHS}; i++) {
+    float wide = uNestMouth[i].w;
+    if (wide == 0.0) continue;
+    vec3 to = uNestMouth[i].xyz - p, way = uNestOut[i].xyz;
+    float far = length(to), up = dot(sun, way), t = dot(to, way) / max(up, 1e-3);
+    sky = max(sky, exp(-max(0.0, far - 1.5) / ${n(CAVE.sky)}));
+    // Where the way to the sun goes through the round of the mouth.
+    if (up > 0.03) lit = max(lit, (1.0 - smoothstep(wide * 0.72, wide * 1.12, length(sun * t - to))) * smoothstep(-1.5, 0.5, t) * (1.0 - smoothstep(${n(CAVE.sun[0])}, ${n(CAVE.sun[1])}, far)));
+  }
+  return vec3(mix(1.0, lit, under), mix(1.0, sky, under), under);
+}
+/** The light there is where none comes from outside. normal and toEye in the scene's directions. */
+vec3 nestDark(vec3 p, vec3 normal, vec3 toEye) {
+  vec3 off = p - uNestHer;
+  float near = 1.0 / (1.0 + dot(off, off) * ${n(1 / CAVE.reach ** 2)});
+  return vec3(1.0, 0.8, 0.58) * (${n(CAVE.base)} * (0.65 + 0.35 * normal.y) + ${n(CAVE.near)} * near * (0.3 + 0.7 * max(0.0, dot(normal, toEye))));
+}`;
+
+const swap = (code: string, from: string, to: string): string => {
+  if (!code.includes(from)) throw new Error(`nest: the light under the ground has nothing to go by any more: ${from.slice(0, 40)}`);
+  return code.replace(from, to);
+};
+
+/**
+ * Give a material that takes the light as the ground does (`ground/NearShadow.ts`) the light of the nest as well: called
+ * on its shader when all else is in. `much`: how much of the dim light it takes, against the walls.
+ */
+export function lightInNest(shader: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }, much = 1): void {
+  Object.assign(shader.uniforms, nestUniforms);
+  let code = swap(shader.fragmentShader, 'void main() {', `${NEST_LIGHT}\nvoid main() {`);
+  code = swap(code, 'float sunShade = 1.0;', `vec3 nestAt = cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz;
+    vec3 nest = vec3( 1.0, 1.0, 0.0 );
+    #if NUM_DIR_LIGHTS > 0
+      nest = nestDay( nestAt, ( vec4( directionalLights[ 0 ].direction, 0.0 ) * viewMatrix ).xyz );
+    #endif
+    float sunShade = 1.0;`);
+  code = swap(code, 'directLight.color *= sunShade * ', 'directLight.color *= nest.x * sunShade * ');
+  shader.fragmentShader = swap(code, SKY_SHARE, `${SKY_SHARE}
+    reflectedLight.indirectDiffuse *= nest.y;
+    if ( nest.z > 0.0 ) reflectedLight.indirectDiffuse += diffuseColor.rgb * nestDark( nestAt, ( vec4( normal, 0.0 ) * viewMatrix ).xyz, normalize( cameraPosition - nestAt ) ) * ( nest.z * ( 1.0 - nest.y ) * ${n(much)} );`);
+}

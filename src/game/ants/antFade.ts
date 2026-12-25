@@ -5,13 +5,13 @@
  */
 import * as THREE from 'three';
 import { DOTS_GLSL } from '../ground/dots';
-import type { AntKindId } from './kinds';
+import type { AntLookId } from './kinds';
 
 /** The player's own place, local, set every frame. */
 const her = { value: new THREE.Vector3() };
-const reaches = new Map<AntKindId, { value: THREE.Vector2 }>();
+const reaches = new Map<AntLookId, { value: THREE.Vector2 }>();
 
-const reachOf = (kind: AntKindId): { value: THREE.Vector2 } => {
+const reachOf = (kind: AntLookId): { value: THREE.Vector2 } => {
   let reach = reaches.get(kind);
   if (reach === undefined) reaches.set(kind, reach = { value: new THREE.Vector2(1e6, 2e6) });
   return reach;
@@ -21,14 +21,14 @@ export function fadeFrom(place: THREE.Vector3): void {
   her.value.copy(place);
 }
 
-export function fadeBetween(kind: AntKindId, from: number, gone: number): void {
+export function fadeBetween(kind: AntLookId, from: number, gone: number): void {
   reachOf(kind).value.set(from, gone);
 }
 
 const made = new WeakMap<THREE.Material, THREE.Material>();
 
 /** The same skin for one of a kind who is fading. `prepare` is whatever else is done to the skin's shader. */
-export function fadingSkin(skin: THREE.Material, kind: AntKindId, prepare?: (material: THREE.Material) => void): THREE.Material {
+export function fadingSkin(skin: THREE.Material, kind: AntLookId, prepare?: (material: THREE.Material) => void): THREE.Material {
   let fading = made.get(skin);
   if (fading !== undefined) return fading;
   fading = skin.clone();

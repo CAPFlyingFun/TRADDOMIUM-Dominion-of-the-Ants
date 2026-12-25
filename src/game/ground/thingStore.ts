@@ -45,7 +45,21 @@ export class ThingStore {
   /** Squares made since the start: what streaming cost. */
   made = 0;
 
-  constructor(private readonly maker: ThingMaker) {}
+  constructor(
+    private readonly maker: ThingMaker,
+    /** What nature would have laid here isn't: something else is in its place. */
+    private readonly inTheWay: (size: number, wx: number, wz: number) => boolean = () => false,
+  ) {}
+
+  /** A square as nature lays it, less what is in the way of something. The rest keep their numbers, and so their names. */
+  private make(size: number, ix: number, iz: number): SquareOfThings {
+    const square = this.maker.square(size, ix, iz), { data, form } = square;
+    for (let i = 0; i < square.count; i += 1) {
+      const o = i * STRIDE;
+      if (form[i] !== GONE && this.inTheWay(size, square.x + data[o + 9], square.z + data[o + 11])) leaveOut(square, i);
+    }
+    return square;
+  }
 
   has(size: number, ix: number, iz: number): boolean {
     return this.held[size].has(key(ix, iz));
@@ -55,7 +69,7 @@ export class ThingStore {
     const k = key(ix, iz);
     let h = this.held[size].get(k);
     if (h === undefined) {
-      h = { square: this.maker.square(size, ix, iz), solids: null };
+      h = { square: this.make(size, ix, iz), solids: null };
       for (const i of this.gone[size].get(k) ?? []) leaveOut(h.square, i);
       this.held[size].set(k, h);
       this.made += 1;
@@ -71,7 +85,7 @@ export class ThingStore {
   load(name: string): Load | null {
     const a = addressOf(name);
     // Made afresh: in the square that is kept it may be left out.
-    return a === null ? null : loadOf(this.maker.square(a.size, a.ix, a.iz), a.i, name);
+    return a === null ? null : loadOf(this.make(a.size, a.ix, a.iz), a.i, name);
   }
 
   /** It isn't in its own place any more, or it is again. */
@@ -87,7 +101,7 @@ export class ThingStore {
     // The square itself stays the same one: whoever draws it holds on to it.
     if (gone) leaveOut(h.square, a.i);
     else {
-      h.square.form.set(this.maker.square(a.size, a.ix, a.iz).form);
+      h.square.form.set(this.make(a.size, a.ix, a.iz).form);
       for (const i of list) leaveOut(h.square, i);
     }
     h.solids = null;

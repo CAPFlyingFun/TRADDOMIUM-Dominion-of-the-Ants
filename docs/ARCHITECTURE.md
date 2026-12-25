@@ -22,6 +22,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/net/`, `worker/` | host, messages, rooms, solo loopback, the server | `WorldLink` |
 | `src/game/ground/` | bumps, pebbles, twigs, leaves, stems, trunks as things to stand on | `SurfaceWorld`, `SolidSource`, `GroundDetail` |
 | `src/game/carry/` | grab, carry and drop | `Loads`, `Hold` |
+| `src/game/nest/` | the anthill: its plan, its shape, how it looks and is lit, who lives in it | `Nest`, `HomeNest`, `birthSpot` |
 | `src/game/life/` | what a living thing is, its name, its levels, and what happened to it | `Life`, `Ask`, `Happened` |
 | `src/game/data/` | the numbers behind all that, as plain JSON that another engine can read too | |
 | `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
@@ -33,12 +34,14 @@ Change a contract only when both sides change in the same commit.
 - The island is a square 5,600,000 cm across. North is −wz.
 - **Grid square:** 875 m, 64 × 64 of them, `A1` to `BL64`. The unit that streams.
 - **Territory:** about 109 m, 8 × 8 in each square, written `BJ22-b5`. The unit that is awake, drowsy or asleep.
-- The game starts at Keālia, territory `BJ22-b5` (`world/start.ts`).
+- The game starts at Keālia, territory `BJ22-b5` (`world/start.ts`), in the nursery of the home nest (`nest/site.ts`).
 - `WorldPoint {wx, wz}` is true position. `toLocal` gives where to draw it. The drawing origin moves as you travel, so convert every frame.
 - Heading: ahead is (sin h, cos h) in (wx, wz). Looking along +wz, right is −wx.
 
 ## Standing on things
 `SurfaceWorld.nearest(at, height)` returns the signed distance to the nearest surface and the direction out of it. Floors, walls, ceilings, stems and pebbles are all the same question, so there is one way of walking.
+
+Under a nest the ground is hollow: `nearest` takes the ground as if it were whole and `Nest.carve` cuts the hollow out of it. `groundAt(at)` is the ground from above; `groundAt(at, from)` is what is under a height, which in a nest is its floor. Whoever sets something down has to say from where.
 
 Solids are capsules, ellipsoids and rounded slabs in world centimetres. `solidsNear` may return too many; it must never miss one.
 
@@ -121,6 +124,15 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 
 ## Living things
 Built with v3.0.32 and not in play yet. **One record for everything alive** (`life/life.ts`): a player, a wild insect and an ally are the same `Life`, so an insect can be won over, and a player can change from one ant to another, without anything being made anew. **One name for everything** (`life/names.ts`), worked out from the seed where that can be done, so only what has changed is ever sent or saved. **A phone asks, the host decides, and what came of it is told to everyone** (`life/happenings.ts`): quests, levels, the screen and the sounds listen, and none of them calls another. The numbers are in `data/*.json`: `ants.json` is what each kind is good at, and the Flyer alone `foundsNests`; `growth.json` has the five stages, the levels and what points are worth.
+
+## The nest
+`nest/plan.ts` lays one out: tunnels as lines of points, rooms as flat balls with a level floor, one or two mouths, in three designs with small differences by seed. `nest/hollow.ts` turns that into one answer: how far is the wall, and which way. **What she walks on, what stops the camera and what is drawn all come from that answer** (`nest/skin.ts` makes the triangles), so they can't disagree. `tests/game/nest.test.ts` walks every ant through every design, out and back.
+
+**The mound is only higher ground.** `Nest.mound` is part of `GroundDetail.heightAt`, so bumps, crumbs, shadows and landing know of it. The fine ground is left out in a round hole at each mouth (`paint.ts`, HOLES), and past the fine ground `NestView` draws a mound on the big sheet. Plants and big things make room (`cleared`, `GroundDetail.inTheWay`); the names of all other pebbles stay as they were, so `LAY` did too.
+
+**Inside, nothing outside is drawn.** `nest/outlook.ts` looks from the eye to each mouth, and when none can be seen, `World.stayIn` leaves the island, the ground and the shadows out. **Light** is worked out from where a point is (`nest/nestLight.ts`): sunbeams through the mouth, the sky a little further, then a dim warm light round her. Any material that can be in a nest calls `lightInNest`.
+
+**Who begins there:** the host only knows where over the nursery (`birthSpot`), and each phone finds the floor. In a room the design stays as it was when the room was made.
 
 ## A world that is there again
 Playing alone, the host in the phone hands over its `RoomSave` every five seconds, when the game is put away and when it is left (`openLocalWorld` in `net/link.ts`), and `app/savedGame.ts` keeps it. The next time the menu says Continue: she stands where she stood, on a trunk or under a leaf (`ants/arrive.ts`), what she moved lies where she left it, and the sun is where it was, because her world stands still without her. If she was flying she is on the ground below. A room is kept by its server in the same words, but goes on without her. The world's settings are kept apart, so that new defaults still reach old worlds.

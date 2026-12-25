@@ -11,6 +11,7 @@
  * Pure.
  */
 import type { WorldPoint } from '../../engine/world/coords';
+import type { Hollowed } from './surface';
 import type { Load, Place } from './load';
 import { ASIDE, settle } from './settle';
 import type { Solid } from './surface';
@@ -40,7 +41,14 @@ export class MovedThings {
   /** Goes up whenever something lies elsewhere than before. */
   version = 0;
 
-  constructor(private readonly store: ThingStore, private readonly standing: Standing, private readonly heightAt: (wx: number, wz: number) => number, private readonly changed: () => void) {}
+  constructor(
+    private readonly store: ThingStore,
+    private readonly standing: Standing,
+    private readonly heightAt: (wx: number, wz: number) => number,
+    private readonly changed: () => void = () => {},
+    /** The nest there is, if any. */
+    private readonly nest: () => Hollowed | null = () => null,
+  ) {}
 
   /** What nature or somebody laid down under this name has been picked up. */
   lift(name: string): void {
@@ -103,16 +111,24 @@ export class MovedThings {
     this.changed();
   }
 
+  /** How high the ground is for something let go of here: in a nest that is its floor, and where there is a wall beside it, the floor under it. */
+  private under(from: Place): (wx: number, wz: number) => number {
+    const { heightAt } = this, nest = this.nest();
+    const floor = nest?.floorUnder(from.wx, from.height, from.wz, heightAt(from.wx, from.wz)) ?? null;
+    if (nest === null || floor === null) return heightAt;
+    return (wx, wz) => nest.floorUnder(wx, from.height, wz, heightAt(wx, wz)) ?? floor;
+  }
+
   private settle(m: Moved): void {
     // From high up it may slide a way down a trunk; put down, it stays where it is put.
-    const { from, load } = m, high = from.height - this.heightAt(from.wx, from.wz) > load.size + 1, r = load.size + (high ? ASIDE : 0.6), solids = this.solids;
-    const low = this.heightAt(from.wx, from.wz) - load.size * 2 - (high ? ASIDE : 1);
+    const { from, load } = m, heightAt = this.under(from), under = heightAt(from.wx, from.wz), high = from.height - under > load.size + 1, r = load.size + (high ? ASIDE : 0.6), solids = this.solids;
+    const low = under - load.size * 2 - (high ? ASIDE : 1);
     const box = [from.wx - r, low, from.wz - r, from.wx + r, from.height + r, from.wz + r] as const;
     solids.length = 0;
     this.standing(...box, solids);
     for (const o of this.all.values()) if (o.n < m.n && o.rest !== null) this.store.lying.get(o.name)?.solids.touching(...box, solids);
-    m.rest = settle(load, from, this.heightAt, solids);
-    this.store.lay(load, m.rest, this.heightAt);
+    m.rest = settle(load, from, heightAt, solids);
+    this.store.lay(load, m.rest, heightAt);
     this.stirred();
   }
 

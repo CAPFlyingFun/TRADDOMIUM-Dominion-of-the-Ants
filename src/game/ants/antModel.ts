@@ -16,9 +16,10 @@ import {
 } from '../../engine/fauna/rig';
 import type { BoundWing } from '../../engine/fauna/wings';
 import { bindLegs, planLeg, type Leg, type LegPlan } from './antLegs';
-import { ANT_KINDS, type AntKindId } from './kinds';
+import { ANT_LOOKS, type AntLookId } from './kinds';
 import { nearSunLoop, SKY_SHARE } from '../ground/NearShadow';
-import { INSECT_DETAIL } from '../settings';
+import { lightInNest } from '../nest/nestLight';
+import { CAVE, INSECT_DETAIL } from '../settings';
 
 export interface AntModel {
   readonly root: THREE.Object3D;
@@ -139,12 +140,14 @@ function findMouth(root: THREE.Object3D, skin: Skin, jaws: readonly JawSpec[], h
 
 /** Skin that takes the sun, the shade and the light thrown up by the ground exactly as the ground itself does. */
 export function lightLikeGround(material: THREE.Material): void {
-  material.customProgramCacheKey = () => 'dominion:ant:1';
+  material.customProgramCacheKey = () => 'dominion:ant:2';
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= ${SKIN_GAIN.toFixed(2)};`)
       .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
+    // Dark red on brown earth: in there she needs more of it than the walls do.
+    lightInNest(shader, CAVE.ants);
   };
 }
 
@@ -200,7 +203,7 @@ export function copyAnt(model: AntModel): AntRig {
   };
 }
 
-const loaded = new Map<AntKindId, Promise<AntModel>>();
+const loaded = new Map<AntLookId, Promise<AntModel>>();
 
 const standIn = (): THREE.Object3D => new THREE.Mesh(
   new THREE.CapsuleGeometry(0.2, 0.6).rotateX(Math.PI / 2).translate(0, 0.2, 0),
@@ -208,10 +211,10 @@ const standIn = (): THREE.Object3D => new THREE.Mesh(
 );
 
 /** The shared model of one kind. Kept for as long as the page is open. */
-export function antModel(kind: AntKindId): Promise<AntModel> {
+export function antModel(kind: AntLookId): Promise<AntModel> {
   let model = loaded.get(kind);
   if (model === undefined) {
-    model = insectModel(ANT_KINDS[kind].model, standIn, INSECT_DETAIL).then((root) => {
+    model = insectModel(ANT_LOOKS[kind].model, standIn, INSECT_DETAIL).then((root) => {
       // A stand-in means the download failed: the next ant tries again.
       if (root.userData.isPlaceholder === true) loaded.delete(kind);
       return measureAnt(root);

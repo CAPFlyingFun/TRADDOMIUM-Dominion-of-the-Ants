@@ -164,9 +164,10 @@ export class AntCamera {
     const raise = RAISE * clamp((this.pitch - PITCH_UP) / 0.5, 0, 1) * d;
     const out = Math.cos(orbit) * d;
     const rise = Math.sin(orbit) * d + raise;
-    const h = L * CENTRE + this.lag;
+    // From her own middle, wherever the picture has got to: uphill the lag would begin the arm under her feet, in the ground, and leave no room for it.
+    const h = L * CENTRE, over = rise + this.lag;
     set(base, up.x * h, up.y * h, up.z * h);
-    set(arm, up.x * rise - ahead.x * out, up.y * rise - ahead.y * out, up.z * rise - ahead.z * out);
+    set(arm, up.x * over - ahead.x * out, up.y * over - ahead.y * out, up.z * over - ahead.z * out);
 
     const long = Math.hypot(arm.x, arm.y, arm.z);
     const least = Math.min(1, (SQUEEZED * L) / long);

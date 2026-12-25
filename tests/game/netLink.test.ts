@@ -6,6 +6,7 @@ import { Host, type Connection } from '../../src/game/net/Host';
 import { onlineReady, openLocalWorld, openRoom, type Identity } from '../../src/game/net/link';
 import { STEP_MS, readFrame } from '../../src/game/net/protocol';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { birthSpot } from '../../src/game/nest/site';
 import { START } from '../../src/game/world/start';
 import { v3 } from '../../src/game/vec';
 import { mayConnect } from '../../worker/src/origins';
@@ -34,7 +35,7 @@ describe('playing solo', () => {
     await link.ready;
     expect(link.status).toMatchObject({ state: 'solo', players: 1, refused: 0, mayChangeSettings: true });
     expect(link.settings.now.sprintSpeed).toBe(25);
-    expect(link.spawn).toMatchObject({ wx: START.wx, wz: START.wz });
+    expect(Math.hypot(link.spawn.wx - birthSpot(0, 1).wx, link.spawn.wz - birthSpot(0, 1).wz), 'in the nursery').toBeLessThan(0.05);
     const corrected: AntPose[] = [];
     let x = START.wx;
     link.onCorrection((p) => {

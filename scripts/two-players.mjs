@@ -16,6 +16,7 @@ import { execSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { crawlOut } from './crawl.mjs';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -208,6 +209,28 @@ try {
   check(a.status.state === 'online' && b.status.state === 'online' && b.status.players === 2, 'both are in the room and each counts two people');
   check(b.other.length > 0 && a.other.length > 0, 'each can see the other');
   check(gapOf(a.mine.at(-1), b.mine.at(-1)) > 1, `they arrived ${gapOf(a.mine.at(-1), b.mine.at(-1)).toFixed(1)} cm apart`);
+
+  // Out of the nest they were born in: Ben waits inside the mouth until Anna is out, then he follows.
+  const inNest = ({ page }) => page.evaluate(() => window.dominion.inside.home.inside);
+  check(await inNest(anna) && await inNest(ben), 'both begin in the nest');
+  const crawling = (who) => who.page.evaluate(() => window.crawler?.over === false);
+  await anna.page.evaluate(crawlOut, { aside: 0 });
+  let seenGap = 0;
+  for (let i = 0; i < 20 && await crawling(anna); i++) {
+    const [x, y] = await Promise.all([play(anna, 1000), play(ben, 1000)]);
+    // What Ben sees at the start of a stretch she walked before it.
+    seenGap = Math.max(seenGap, compare(y.other.filter((o) => o[0] > x.mine[0][0] + 400), x.mine).worst);
+  }
+  check(!await crawling(anna) && !await inNest(anna), 'Anna crawled out by herself');
+  check(seenGap < 0.6, `and Ben saw her on her way, never more than ${seenGap.toFixed(2)} cm off it`);
+  await ben.page.evaluate(crawlOut, { aside: 7 });
+  let warned = '';
+  for (let i = 0; i < 24 && await crawling(ben); i++) {
+    await Promise.all([play(anna, 700), play(ben, 700)]);
+    warned ||= await ben.page.evaluate(() => /(Somebody is|\d+ players are) close outside/.exec(document.body.innerText)?.[0] ?? '');
+  }
+  check(!await crawling(ben) && !await inNest(ben), 'and Ben after her');
+  check(warned === 'Somebody is close outside', `on his way out he was told: "${warned}"`);
 
   // Anna runs off for four seconds.
   await anna.page.keyboard.press('Digit5');

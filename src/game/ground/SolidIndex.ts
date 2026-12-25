@@ -34,6 +34,9 @@ export class SolidIndex implements SolidSource {
   /** Lists collected since the start. */
   built = 0;
 
+  /** Whoever stands or lies in a nest, or nobody. Call `clear` after a change. */
+  residents: { touching(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void } | null = null;
+
   constructor(private readonly things: ThingStore, private readonly plants: PlantSolids | null) {}
 
   /** The list belongs to the index and is reused: read it now, don't keep it. */
@@ -67,12 +70,14 @@ export class SolidIndex implements SolidSource {
   private gather(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
     this.things.gather(x0, y0, z0, x1, y1, z1, out);
     this.plants?.gather(x0, y0, z0, x1, y1, z1, out);
+    this.residents?.touching(x0, y0, z0, x1, y1, z1, out);
   }
 
   /** What stands in a box, but for what somebody laid down there. */
   standing(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
     this.things.gatherNatural(x0, y0, z0, x1, y1, z1, out);
     this.plants?.gather(x0, y0, z0, x1, y1, z1, out);
+    this.residents?.touching(x0, y0, z0, x1, y1, z1, out);
   }
 
   /** The ground changed: ask again for everything. */

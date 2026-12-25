@@ -48,6 +48,8 @@ export interface WorldSettings {
   readonly airDensity: number;
   /** 1 is life size. A dial for feel, not a plan to leave true scale. */
   readonly antSize: number;
+  /** Which of the three designs (`nest/plan.ts`) the home nest is built to: 1 winding, 2 branches, 3 a ring. */
+  readonly nestDesign: number;
   /** World ants a busy territory is filled up to. Players there take places first. */
   readonly territoryPopulation: number;
   /** Most ants of every sort (world ants, helpers, players) in one territory. */
@@ -111,6 +113,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('fall', 'dragFlyer', 'Flyer air drag, wings folded', '×', 1, 0.3, 4, 0.1, true),
   spec('fall', 'airDensity', 'Air thickness', 'kg/m³', 1.2, 0.4, 5, 0.1, true),
   spec('world', 'antSize', 'Ant size', '×', 1, 0.5, 4, 0.1, true),
+  spec('world', 'nestDesign', 'Home nest: 1 winding, 2 branches, 3 ring', '', 1, 1, 3, 1, true),
   spec('world', 'territoryPopulation', 'World ants per busy territory', 'ants', 60, 0, 300, 5, false),
   spec('world', 'territoryMaxAnts', 'Most ants in one territory', 'ants', 120, 1, 600, 10, false),
   spec('world', 'worldMaxAnts', 'Most ants awake in the world', 'ants', 400, 1, 2000, 50, false),
@@ -179,6 +182,13 @@ export const DEPTH_LENGTHS = Object.freeze({ whole: 3, none: 4.5 });
  * takes to go down to it, to bring it up, and to put it down. `turn` is how fast she may turn with others at it, rad/s.
  */
 export const CARRY = Object.freeze({ most: 40, slowest: 0.5, reach: 0.45, side: 1.1, bigger: 0.3, aim: 0.16, lift: 0.26, lay: 0.24, turn: 1.6 });
+
+/**
+ * LIGHT IN A NEST (`nest/nestLight.ts`). `sky`: how far in, cm, the light of the sky falls to a third. `sun`: how far in a sunbeam
+ * begins to fade, and where it is gone. Where none of that comes there is a dim light everywhere, `base`, and more of it
+ * round her, `near`, which has halved `reach` cm off. Ants take `ants` times as much of it.
+ */
+export const CAVE = Object.freeze({ sky: 7, sun: Object.freeze([9, 18] as const), base: 0.08, near: 0.46, reach: 5.5, ants: 2 });
 
 /** The soft spot under her where no shadow map draws her own shade: how dark in the middle, and how wide, in body lengths. */
 export const SPOT = Object.freeze({ dark: 0.95, wide: 0.8 });

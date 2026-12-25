@@ -16,6 +16,7 @@ import { SKY_SHARE, nearSunLoop } from './NearShadow';
 import { HABITAT_SIDE, HABITAT_STEP, LAYINGS, RISE, type GroundShape, type Laying } from './shape';
 import { MATERIALS, type MaterialName } from './materials';
 import { DEPTH_LENGTHS, SPOT } from '../settings';
+import type { Vec3 } from '../vec';
 import { LEVELS_GLSL, noPictures, PICTURES_GLSL, reads, type PictureUniforms } from './Pictures';
 import { LAYER, LAYER_COUNT, TILE_SIDE, tiles } from './tiles';
 
@@ -78,6 +79,9 @@ export class GroundPaint {
   private readonly pictures: THREE.DataArrayTexture;
   readonly contact = new Contact();
   private readonly contactAt = new THREE.Vector2();
+  private readonly holeFrom = [new THREE.Vector4(), new THREE.Vector4()];
+  private readonly holeAlong = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0)];
+  private readonly heap = new THREE.Vector3();
   private uploaded = -1;
   private sinceUpload = 0;
 
@@ -107,6 +111,9 @@ export class GroundPaint {
     this.uniforms.uContactAt = { value: this.contactAt };
     /** How she herself darkens the ground: how much, and how quickly that falls off round her. */
     this.uniforms.uStanding = { value: this.standing };
+    this.uniforms.uHoleFrom = { value: this.holeFrom };
+    this.uniforms.uHoleAlong = { value: this.holeAlong };
+    this.uniforms.uHeap = { value: this.heap };
   }
 
   /**
@@ -121,6 +128,21 @@ export class GroundPaint {
   /** Her body's length, cm: the pictures have depth so many of them round her. */
   set length(cm: number) {
     this.depthTo.set(DEPTH_LENGTHS.whole * cm, DEPTH_LENGTHS.none * cm);
+  }
+
+  /**
+   * Dug-up soil in a heap `radius` cm wide round a place, measured from her, and the round holes in it: from where, how far
+   * along, and how wide. The fine ground is left out of those (`HOLES`). Both are nothing by default.
+   */
+  dug(x: number, z: number, radius: number, holes: readonly { readonly from: Vec3; readonly along: Vec3; readonly radius: number }[]): void {
+    this.heap.set(x, z, radius);
+    this.holeFrom.forEach((from, i) => {
+      const hole = holes[i];
+      from.w = hole?.radius ?? 0;
+      if (hole === undefined) return;
+      from.set(hole.from.x, hole.from.y, hole.from.z, hole.radius);
+      this.holeAlong[i].set(hole.along.x, hole.along.y, hole.along.z);
+    });
   }
 
   set cut(radius: number) {
@@ -188,6 +210,19 @@ export class GroundPaint {
   }
 }
 
+/** Leaves out what lies in one of the holes: for whoever knows the height of a point as `vWorldY`. */
+export const HOLES = /* glsl */ `
+        for (int i = 0; i < 2; i++) {
+          if (uHoleFrom[i].w == 0.0) continue;
+          vec3 from = vec3(vGroundXZ.x, vWorldY, vGroundXZ.y) - uHoleFrom[i].xyz;
+          float wide = length(from - uHoleAlong[i] * clamp(dot(from, uHoleAlong[i]) / dot(uHoleAlong[i], uHoleAlong[i]), 0.0, 1.0));
+          if (wide > uHoleFrom[i].w) continue;
+          // The rim crumbles: no clean line between the ground and what is under it.
+          vec4 crumbs = textureLod(uTiles, vec3(from.xz / 2.9, FINE_SOIL), 1.0), clods = textureLod(uTiles, vec3(from.zx / 8.7, MID_SOIL), 1.0);
+          if (wide < uHoleFrom[i].w - 0.95 * smoothstep(0.25, 0.85, 0.55 * crumbs.b + 0.45 * clods.b)) discard;
+        }`.replace('FINE_SOIL', f(LAYER.fineSoil)).replace('MID_SOIL', f(LAYER.midSoil));
+export const HOLES_HEAD = 'uniform vec4 uHoleFrom[2];\nuniform vec3 uHoleAlong[2];';
+
 const GROUND_GLSL = /* glsl */ `
 precision highp sampler2DArray;
 uniform sampler2DArray uTiles;
@@ -198,6 +233,7 @@ uniform float uCut;
 uniform sampler2D uContact;
 uniform vec2 uContactAt;
 uniform vec2 uStanding;
+uniform vec3 uHeap;
 uniform sampler2D uSoil;
 uniform sampler2D uSand;
 uniform sampler2D uLava;
@@ -275,6 +311,11 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
   float rock = patchy(kind.g, noise.b);
   float sand = (1.0 - rock) * patchy(kind.r, noise.r);
   float litter = (1.0 - rock - sand) * patchy(kind.b, noise.g);
+  // A nest's mound is what they brought up from below, whatever lies round it.
+  float heap = uHeap.z > 0.0 ? 1.0 - smoothstep(uHeap.z * 0.74, uHeap.z * 1.03, distance(p, uHeap.xy) + 5.0 * (noise.r - 0.5)) : 0.0;
+  rock *= 1.0 - heap;
+  sand *= 1.0 - heap;
+  litter *= 1.0 - heap;
   float soil = 1.0 - rock - sand - litter;
   float strong = 0.7 + 0.5 * noise.b;
   float swap = smoothstep(0.42, 0.58, noise.a);
@@ -423,7 +464,7 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
   vec3 c = earth * soil + beach * sand + stone * rock + floor_ * litter;
 
   // Moss and algae creep into the damp hollows.
-  float green = clamp(tone.g * 1.2 + 0.35 * kind.a - 0.2, 0.0, 1.0) * smoothstep(0.5, 0.8, wide.g * 0.4 + noise.a * 0.6) * (1.0 - sand);
+  float green = clamp(tone.g * 1.2 + 0.35 * kind.a - 0.2, 0.0, 1.0) * smoothstep(0.5, 0.8, wide.g * 0.4 + noise.a * 0.6) * (1.0 - sand) * (1.0 - heap);
   vec3 film = mix(${colour(0x2c3513)}, ${colour(0x66742f)}, grain);
   if (uPhoto * green > 0.004) film = mix(film, photo(${reads('moss')}, ${photoLay('moss')}, p, dx, dy, noise.g, away, averageOf(uMoss), 0.5 * uPhoto * green, 120.0) * ${f(MATERIALS.moss.lift)} * mix(0.75, 1.25, grain), uPhoto);
   c = mix(c, film, green * 0.65);
@@ -440,7 +481,7 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
   c *= mix(1.0, rock + (soil + sand) * mix(${f(PLAIN.near)}, ${f(PLAIN.far)}, smoothstep(20.0, 70.0, away)) + litter * mix(${f(PLAIN.bareLitter)}, ${f(PLAIN.litter)}, uPhoto), bare);
 
   // From farther off, what grows here colours the ground more than the dirt does.
-  float far = smoothstep(250.0, 2600.0, away) * kind.a;
+  float far = smoothstep(250.0, 2600.0, away) * kind.a * (1.0 - heap);
   vec3 growth = mix(${colour(0x4d5a2a)}, ${colour(0x87904f)}, clamp(wide.a * 0.6 + noise.r * 0.4, 0.0, 1.0));
   c = mix(c, growth, far * 0.8);
   c *= ${f(LIGHT_GAIN)};

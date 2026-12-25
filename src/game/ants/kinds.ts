@@ -49,9 +49,18 @@ export function isAntKindId(value: unknown): value is AntKindId {
   return typeof value === 'string' && (ANT_KIND_IDS as readonly string[]).includes(value);
 }
 
+/** Everybody who looks like an ant: those you can be, and the queen of a nest, who has shed her wings. */
+export type AntLookId = AntKindId | 'queen';
+
+export const ANT_LOOKS: Readonly<Record<AntLookId, Pick<AntKind, 'model' | 'lengthMm'>>> = Object.freeze({
+  ...ANT_KINDS,
+  // Heavy with eggs she is longer than she was when she flew.
+  queen: Object.freeze({ model: 'models/queen.glb', lengthMm: 9.5 }),
+});
+
 /** Body length in world units (cm) for this world. */
-export function bodyLength(kind: AntKindId, settings: WorldSettings): number {
-  return (ANT_KINDS[kind].lengthMm / 10) * settings.antSize;
+export function bodyLength(kind: AntLookId, settings: WorldSettings): number {
+  return (ANT_LOOKS[kind].lengthMm / 10) * settings.antSize;
 }
 
 /** How far above what she stands on her hop goes, cm. 0 for one that doesn't hop. */

@@ -41,6 +41,8 @@ export interface PlantSolidsOptions {
   readonly baseHeight: (at: WorldPoint) => number;
   /** The ground with its bumps, for what lies on it. */
   readonly groundAt?: (wx: number, wz: number) => number;
+  /** Nothing grows or lies where this says so: the same as the renderer is told. */
+  readonly cleared?: (wx: number, wz: number) => boolean;
   readonly shapes: PlantShapes;
 }
 
@@ -188,7 +190,7 @@ export class PlantSolids {
     const key = `${cx},${cz}`;
     let m = this.majors.get(key);
     if (m === undefined) {
-      const p = populateCell({ cx, cz }, { seed: this.options.seed, habitatAt: this.options.habitatAt, families: ['tree', 'shrub'] });
+      const p = populateCell({ cx, cz }, { seed: this.options.seed, habitatAt: this.options.habitatAt, families: ['tree', 'shrub'], cleared: this.options.cleared });
       const out: number[] = [];
       for (const family of ['tree', 'shrub'] as const) {
         const b = p.batches[family];
@@ -213,7 +215,7 @@ export class PlantSolids {
   }
 
   private index(c: CellIndex, group: readonly ObjectFamily[]): void {
-    const population = populateCell(c.id, { seed: this.options.seed, habitatAt: this.options.habitatAt, families: group });
+    const population = populateCell(c.id, { seed: this.options.seed, habitatAt: this.options.habitatAt, families: group, cleared: this.options.cleared });
     for (const family of group) c.families[family] = this.sorted(c, family, population.batches[family]);
   }
 

@@ -19,7 +19,7 @@ import { FINEST_QUAD } from '../../engine/terrain/TerrainView';
 import { blockOf, RIM_BLOCKS, RimHeights, roundTwice, wearRound } from '../../engine/view/blocks';
 import type { View } from '../../engine/view/View';
 import { WET_SAND } from '../settings';
-import type { GroundPaint } from './paint';
+import { HOLES, HOLES_HEAD, type GroundPaint } from './paint';
 
 export interface MeshSize {
   /** Steps across each square. A multiple of 4. */
@@ -92,6 +92,8 @@ export class GroundMesh {
     private readonly heightAt: (wx: number, wz: number) => number,
     /** The survey alone. */
     private readonly baseAt: (at: WorldPoint) => number,
+    /** What stands on the big sheet and is drawn there by itself: a nest's mound. The rim settles onto that. */
+    private readonly moundAt: (wx: number, wz: number) => number = () => 0,
   ) {
     const { steps, finest, levels } = size;
     this.side = steps + 1;
@@ -134,7 +136,7 @@ export class GroundMesh {
     const at = last ? 1 : 0;
     if (this.materials[at] !== undefined) return this.materials[at];
     const material = new THREE.MeshLambertMaterial({ fog: true });
-    material.customProgramCacheKey = () => `dominion:ground:2:${at}`;
+    material.customProgramCacheKey = () => `dominion:ground:3:${at}`;
     const reach = this.size.steps / 2 - 2;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uSlope = this.slope;
@@ -159,8 +161,9 @@ export class GroundMesh {
           float gBend = clamp((max(gFrom.x, gFrom.y) - ${(reach * 0.72).toFixed(3)}) / ${(reach * 0.27).toFixed(3)}, 0.0, 1.0);`}
           vec3 transformed = vec3(position.x, mix(aHeight.x, aHeight.y, gBend), position.z);
           vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWorldY;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vWorldY;\n${HOLES_HEAD}`);
       this.paint.patch(shader, true);
+      shader.fragmentShader = shader.fragmentShader.replace('vec3 toEye = inverseTransformDirection(', `${HOLES}\n        vec3 toEye = inverseTransformDirection(`);
       // The same wet look below the tide line as the big sheet has (`engine/terrain/TerrainView.ts`).
       shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb = ground.colour;', `diffuseColor.rgb = ground.colour * mix(vec3(0.62, 0.66, 0.72), vec3(1.0), smoothstep(${WET_SAND.top.toFixed(2)}, ${(WET_SAND.top + WET_SAND.fade).toFixed(2)}, vWorldY));`);
     };
@@ -352,7 +355,7 @@ export class GroundMesh {
         const wx = (l.cx + col - half) * step;
         const o = (row * side + col) * 2;
         heights[o] = this.heightAt(wx, wz) - reference;
-        if (last) heights[o + 1] = this.sheetAt(wx, wz) - reference;
+        if (last) heights[o + 1] = this.sheetAt(wx, wz) + this.moundAt(wx, wz) - reference;
       }
     }
     this.asked += (r1 - r0 + 1) * (c1 - c0 + 1);

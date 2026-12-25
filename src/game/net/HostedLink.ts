@@ -12,8 +12,8 @@ import { backoffDelay } from '../../engine/net/WebSocketTransport';
 import type { Transport } from '../../engine/net/Transport';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { AntPose } from '../ants/body';
-import { SettingsBox, type WorldSettings } from '../settings';
-import { startSpot } from '../world/start';
+import { birthSpot } from '../nest/site';
+import { DEFAULT_SETTINGS, SettingsBox, type WorldSettings } from '../settings';
 import { ClockLine } from './ClockLine';
 import type { Identity, LinkState, LinkStatus, RemoteAnt, WorldLink } from './link';
 import { Others } from './Others';
@@ -76,7 +76,7 @@ export class HostedLink implements WorldLink {
   private letIn: () => void = () => {};
   private turnAway: (reason: Error) => void = () => {};
 
-  private begin: WorldPoint = startSpot(0);
+  private begin: WorldPoint = birthSpot(0, DEFAULT_SETTINGS.nestDesign);
   stood: WorldLink['stood'] = null;
   me = '';
   readonly things = new Map<string, ThingState>();

@@ -28,7 +28,7 @@ import { antModel, copyAnt, isSkinned, lightLikeGround, type AntModel, type AntR
 import type { AntPose } from './body';
 import type { Gauge } from '../carry/team';
 import { Grip } from './grip';
-import { ANT_KIND_IDS, bodyLength, type AntKindId } from './kinds';
+import { ANT_KIND_IDS, bodyLength, type AntLookId } from './kinds';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import { WingBlur } from './wingBlur';
 
@@ -92,7 +92,7 @@ const farAnts = new Map<string, FarAnt>();
 let born = 0;
 
 /** The still shape of a kind, made the first time it is asked for. */
-function farAnt(kind: AntKindId, model: AntModel, flying: boolean): FarAnt {
+function farAnt(kind: AntLookId, model: AntModel, flying: boolean): FarAnt {
   const winged = flying && model.wings.length > 0;
   const key = `${kind}${winged ? ' flying' : ''}`;
   let far = farAnts.get(key);
@@ -112,7 +112,7 @@ function farAnt(kind: AntKindId, model: AntModel, flying: boolean): FarAnt {
 }
 
 /** Everything a kind of ant needs, fetched and made behind the loading screen rather than in the middle of a walk. */
-export async function prepareAnt(kind: AntKindId): Promise<void> {
+export async function prepareAnt(kind: AntLookId): Promise<void> {
   const model = await antModel(kind);
   farAnt(kind, model, false);
   farAnt(kind, model, true);
@@ -161,7 +161,7 @@ export class AntView {
   private readonly was = { wx: 0, height: 0, wz: 0, known: false };
 
   /** `other`: somebody else's, one of a crowd. */
-  constructor(readonly kind: AntKindId, other = false) {
+  constructor(readonly kind: AntLookId, other = false) {
     // Still until she has been seen, or a crowd arriving would all be drawn whole once.
     if (other) this.dots = 0;
     void antModel(kind).then((model) => this.dress(model));

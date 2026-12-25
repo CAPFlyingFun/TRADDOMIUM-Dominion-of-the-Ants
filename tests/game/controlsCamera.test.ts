@@ -302,6 +302,23 @@ describe('staying out of things', () => {
     expect(body.at.wz - HERE.wz - eye(lens).z).toBeCloseTo(far, 1);
   });
 
+  it('keeps its distance while she marches uphill, and downhill', () => {
+    for (const rise of [0.35, -0.35]) {
+      const long = Math.hypot(1, rise), { lens, body, frame } = rig(new Faces([{ at: [0, 0, 0], out: [0, 1 / long, -rise / long] }])), away: number[] = [];
+      set(body.up, 0, 1 / long, -rise / long);
+      set(body.forward, 0, rise / long, 1 / long);
+      for (let i = 0; i < 180; i += 1) {
+        const went = (16 / 60) * i;
+        body.at = world(HERE.wx, HERE.wz + went / long);
+        body.height = (went * rise) / long;
+        frame();
+        const p = toLocal(body.at);
+        if (i > 60) away.push(Math.hypot(lens.position.x - p.lx, lens.position.y - body.height, lens.position.z - p.lz) / L);
+      }
+      expect(Math.min(...away)).toBeGreaterThan(3.4);
+    }
+  });
+
   it('is never left inside a pebble, a stem or the ground, wherever the thumb throws it', () => {
     const solid: Solid[] = [
       { shape: 'ellipsoid', kind: 'rock', x: HERE.wx + 1.2, y: 0.3, z: HERE.wz - 0.6, rx: 0.8, ry: 0.6, rz: 0.7, up: v3(0, 1, 0), side: v3(1, 0, 0) },

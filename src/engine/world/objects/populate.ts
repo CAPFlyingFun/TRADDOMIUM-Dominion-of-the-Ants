@@ -174,6 +174,8 @@ export interface PopulateOptions {
    * world one.
    */
   readonly families?: readonly ObjectFamily[];
+  /** Nothing grows or lies where this says so. The rest is as it would be without it. */
+  readonly cleared?: (wx: number, wz: number) => boolean;
 }
 
 /** Sites a side per family: the most of each thing a cell can hold, as a lattice. GAME TUNING. */
@@ -609,15 +611,16 @@ export function populateCell(id: ObjectCellId, options: PopulateOptions): CellPo
             const own = options.habitatAt(world(origin.wx + (sx + jx0) * pitch, origin.wz + (sz + jz0) * pitch));
             if (own.kind === 'sea' || own.elevation <= DRY_LAND_ABOVE) continue;
           }
+          // Thrown inside its own square, never on the line.
+          const jx = 0.1 + 0.8 * stableHash(gx, gz, salt + Q.jx);
+          const jz = 0.1 + 0.8 * stableHash(gx, gz, salt + Q.jz);
+          if (options.cleared?.(origin.wx + (sx + jx) * pitch, origin.wz + (sz + jz) * pitch) === true) continue;
           const slot = sz * sites + sx;
           if (ids !== null) {
             const oid = `${family}:${key}:${slot}`;
             if (deltas.isRemoved(oid)) continue;
             ids.push(oid);
           }
-          // Thrown inside its own square, never on the line.
-          const jx = 0.1 + 0.8 * stableHash(gx, gz, salt + Q.jx);
-          const jz = 0.1 + 0.8 * stableHash(gx, gz, salt + Q.jz);
           const shape = variantOf(family, f, stableHash(gx, gz, salt + Q.variant));
           wx[count] = origin.wx + (sx + jx) * pitch;
           wz[count] = origin.wz + (sz + jz) * pitch;

@@ -33,8 +33,8 @@ import { playerId } from '../../engine/actor/PlayerId';
 import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
 import { terminalSpeed } from '../ants/aero';
 import { ANT_KINDS, hopHeightOf, topSpeedOf, type AntKindId } from '../ants/kinds';
+import { birthSpot } from '../nest/site';
 import { readSettings, type WorldSettings } from '../settings';
-import { startSpot } from '../world/start';
 import { Territories, type Visitor } from '../world/territories';
 import { addressOf, spanOf, squareMiddle } from '../ground/thingName';
 import { LAY } from '../ground/things';
@@ -472,12 +472,12 @@ export class Host {
     for (const link of this.links) link.shown[seat] = 0;
   }
 
-  /** The first starting spot nobody is standing on. */
+  /** The first place to be born at that nobody is standing on. */
   private freeSpot(): WorldPoint {
     for (let i = 0; ; i += 1) {
-      const spot = startSpot(i);
+      const spot = birthSpot(i, this.settings.nestDesign);
       const taken = this.seats.some((m) => m !== null
-        && Math.hypot(m.pose.x / STEPS_PER_CM - spot.wx, m.pose.z / STEPS_PER_CM - spot.wz) < 2);
+        && Math.hypot(m.pose.x / STEPS_PER_CM - spot.wx, m.pose.z / STEPS_PER_CM - spot.wz) < 1.4);
       if (!taken || i > 4 * MOST_SEATS) return spot;
     }
   }
@@ -547,7 +547,9 @@ export class Host {
       return;
     }
     if (nowMs >= this.easeUntil) this.before = this.settings;
-    this.settings = readSettings(raw, this.settings);
+    const { nestDesign } = this.settings, next = readSettings(raw, this.settings);
+    // A room's nest stays as it was dug: somebody may be in it.
+    this.settings = this.alone ? next : { ...next, nestDesign };
     this.easeUntil = nowMs + SETTINGS_GRACE_MS;
     this.mustSave += 1;
     this.roomChanged(null);

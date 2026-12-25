@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import { stableHash } from '../../engine/world/random';
+import { lightInNest } from '../nest/nestLight';
 import { castInto, SKY_SHARE, nearSunLoop } from './NearShadow';
 import { LIGHT_GAIN, type GroundPaint } from './paint';
 import { SCRAPS, SCRAP_THICK } from './scraps';
@@ -425,6 +426,7 @@ export function thingMaterial(kind: ThingShape, paint: GroundPaint, own: ThingUn
         if (uPhoto > 0.0) normal = raised(normal, -vViewPosition, rise * uPhoto);`)
       .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
+    lightInNest(shader);
   };
   material.shadowSide = THREE.FrontSide;
   return material;

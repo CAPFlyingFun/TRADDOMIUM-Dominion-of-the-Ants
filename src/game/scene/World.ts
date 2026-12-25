@@ -11,7 +11,7 @@ import { objectRadius } from '../../engine/assets/detailQuality';
 import { familyReach, OBJECT_FAMILIES } from '../../engine/world/objects/families';
 import { local, world as worldPoint } from '../../engine/world/coords';
 import { PLANT_FAMILIES, plantSourcesOf } from '../../engine/world/objects/plants';
-import { toWorld } from '../../engine/world/origin';
+import { toLocal, toWorld } from '../../engine/world/origin';
 import { insectCopy } from '../../engine/fauna/insects';
 import { InSight } from '../../engine/view/InSight';
 import { View } from '../../engine/view/View';
@@ -46,8 +46,11 @@ import { TEXTURE_CHOICES } from '../ground/materials';
 import { Pictures } from '../ground/Pictures';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { MineBox } from '../mine';
+import { HomeNest } from '../nest/HomeNest';
+import { birthPlace } from '../nest/plan';
+import { birthSpot } from '../nest/site';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
-import { INSECT_DETAIL, type SettingId } from '../settings';
+import { INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
 import { copy, set, v3 } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island } from '../world/Island';
@@ -95,6 +98,7 @@ export class World {
   private readonly camera: AntCamera;
   private readonly hud: Hud;
   private readonly detail: GroundDetail;
+  private readonly home: HomeNest;
   private readonly surface: CombinedSurface;
   /** The ground alone: all that stops the camera behind her. What stands on it goes see-through instead. */
   private readonly bare: CombinedSurface;
@@ -104,6 +108,7 @@ export class World {
   private readonly helpers: Helpers | null;
   private readonly offCorrection: () => void;
   private readonly offMine: () => void;
+  private readonly offSettings: () => void;
   private readonly blur: SpeedBlur;
   /** What this player set for herself. */
   private readonly mine: MineBox;
@@ -115,6 +120,9 @@ export class World {
   private flew = false;
   /** Pictures drawn so far. */
   private drawn = 0;
+  private readonly feet = new THREE.Vector3();
+  /** Nothing outside the nest is drawn. */
+  private under = false;
   /** How she really moved over the last few frames, cm/s, world axes. */
   private readonly going = v3();
   private readonly frames = new FrameCount();
@@ -177,6 +185,7 @@ export class World {
     });
     this.setGraphics(mine.now);
     this.scene.add(this.detail.group);
+    this.home = new HomeNest({ detail: this.detail, scene: this.scene, baseHeight: (at) => island.groundAt(at), settings: options.link.settings.now });
     const spot = { wx: 0, wz: 0 } as Parameters<GroundDetail['heightAt']>[0] & { wx: number; wz: number };
     island.objects.layOn((wx, wz) => {
       spot.wx = wx;
@@ -186,7 +195,8 @@ export class World {
     this.surface = new CombinedSurface(this.detail, this.detail, (at) => island.waterAt(at));
     this.bare = new CombinedSurface(this.detail, null, (at) => island.waterAt(at));
 
-    this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn));
+    // A life begins on the nursery's floor. Anywhere else that height says nothing, and she is put on the ground.
+    this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn, this.bornAt));
     arrive(this.body, link.stood, this.surface);
     this.me = new AntView(identity.kind);
     this.scene.add(this.me.group);
@@ -203,6 +213,10 @@ export class World {
       pictures,
       changeSetting: (id, value) => link.requestSettings({ [id as SettingId]: value }),
       onStress: link.status.state === 'solo' ? () => {
+        if (this.under) {
+          this.say('Go out of the nest first');
+          return;
+        }
         this.recorder.close();
         this.slow.close();
         void this.stress?.start();
@@ -225,6 +239,9 @@ export class World {
 
     this.slow = new SlowBench({ ui: this.hud.element, version: options.version, parts: () => this.slowParts(), conditions: () => this.slowConditions() });
 
+    this.offSettings = link.settings.onChange((s) => {
+      if (s.nestDesign !== this.home.nest.design) this.digAnew(s);
+    });
     this.offCorrection = link.onCorrection((truth) => {
       this.body.at = worldPoint(truth.at.wx, truth.at.wz);
       this.body.height = truth.height;
@@ -232,6 +249,12 @@ export class World {
       copy(this.body.forward, truth.forward);
       this.body.mode = truth.mode;
     });
+  }
+
+  /** A height in the nursery, a little over its floor. */
+  private get bornAt(): number {
+    const { nest } = this.home;
+    return nest.base + birthPlace(nest.plan, 0).floor + 1.2;
   }
 
   /** What of the settings is not the island's own to see to. */
@@ -301,6 +324,8 @@ export class World {
     const others = link.others();
     this.loads.step(dt, settings, others, this.surface);
     this.say(this.loads.news());
+    // In a world of her own the others are only her helpers.
+    if (link.status.state !== 'solo') this.say(this.home.warn(body.at, body.height, others.map((o) => o.pose)));
     if (dt > 0) {
       const k = 1 - Math.exp(-dt / 0.12);
       const { going } = this;
@@ -323,6 +348,7 @@ export class World {
     this.detail.update(body.at, body.height, dt, length);
     this.passes.lookOut(this.camera.firstPerson);
     this.passes.sync();
+    this.stayIn(dt);
     this.detail.clearTheView(this.passes.near, body, length, !this.camera.firstPerson, dt);
     this.pictures.tick(dt);
 
@@ -345,6 +371,34 @@ export class World {
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
       arrived: this.arrived,
     });
+  }
+
+  /** The nest, and whether there is anything to be seen outside it. */
+  private stayIn(dt: number): void {
+    const { home, island, detail, body } = this, { lx, lz } = toLocal(body.at);
+    home.update(this.feet.set(lx, body.height, lz), this.passes.near.position, this.options.link.settings.now, dt);
+    if (this.under === !home.outside) return;
+    this.under = !home.outside;
+    detail.hide(this.under);
+    island.shown = !this.under;
+    this.passes.shades = !this.under;
+  }
+
+  /** The nest is dug to another design. Whoever was in the old one wakes up in the new one's nursery. */
+  private digAnew(settings: WorldSettings): void {
+    const { body, home } = this, within = home.holds(body.at, body.height + 0.05);
+    home.build(settings);
+    if (within) this.wakeAtHome();
+  }
+
+  /** On the nursery's floor, on her feet. */
+  private wakeAtHome(): void {
+    const { body } = this;
+    body.at = birthSpot(0, this.home.nest.design);
+    body.height = this.surface.groundAt(body.at, this.bornAt);
+    set(body.up, 0, 1, 0);
+    body.mode = 'surface';
+    arrive(body, null, this.surface);
   }
 
   /** The ant of this id as she is drawn, or null when she isn't. */
@@ -438,6 +492,7 @@ export class World {
       { label: 'The rest of the island', without: gone(island.terrain.group) },
       { label: 'The sea', without: gone(island.ocean.group) },
       { label: 'The sky', without: gone(island.dome) },
+      { label: 'The nest', without: gone(...this.home.parts) },
       { label: 'Your ant', without: gone(this.me.group) },
       ...(this.others.size === 0 ? [] : [{ label: 'Other ants', without: gone(...[...this.others.values()].map((o) => o.view.group)) }]),
       { label: 'The panels at the top', without: () => {
@@ -446,7 +501,7 @@ export class World {
       } },
       { label: 'Drawing the shadows', without: () => {
         passes.shades = false;
-        return () => { passes.shades = true; };
+        return () => { passes.shades = !this.under; };
       } },
       { label: 'Only the close ground’s colors', way: true, without: () => {
         const was: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
@@ -492,6 +547,7 @@ export class World {
       if (p === this.me.group) return 'ant';
       if (p === detail.parts.things || p === detail.parts.moved) return 'ground things';
       if (p === detail.parts.ground) return 'close ground';
+      if (this.home.parts.includes(p)) return 'nest';
       if (p === island.objects.group) return `plants: ${thing.name}`;
       if (p === island.terrain.group) return 'island ground';
       if (p === island.ocean.group) return 'sea';
@@ -652,6 +708,7 @@ export class World {
     this.helpers?.dispose();
     this.loads.dispose();
     this.offMine();
+    this.offSettings();
     this.stress?.dispose();
     this.recorder.dispose();
     this.slow.dispose();
@@ -660,6 +717,7 @@ export class World {
     this.hud.dispose();
     this.me.dispose();
     for (const other of this.others.values()) other.view.dispose();
+    this.home.dispose();
     this.detail.dispose();
     this.pictures.dispose();
     this.island.dispose();

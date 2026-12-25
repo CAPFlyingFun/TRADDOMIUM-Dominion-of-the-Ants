@@ -196,6 +196,8 @@ export interface WorldObjectsOptions {
   /** The highest rung `setAmount` will ever ask for. Left out where it is never called. */
   readonly most?: string;
   readonly deltas?: WorldDelta;
+  /** Nothing grows or lies where this says so (`populate.ts`). */
+  readonly cleared?: (wx: number, wz: number) => boolean;
 }
 
 /** What the HUD is told. Plain numbers; it never learns what a stand is. */
@@ -332,6 +334,7 @@ export class WorldObjects {
   private readonly habitatAt: (at: WorldPoint) => Habitat;
   private readonly seed: number;
   private readonly deltas: WorldDelta;
+  private readonly cleared: WorldObjectsOptions['cleared'];
   private budget: ObjectBudget;
   /** Growing what was asked for just now: how many cells that was at the most. */
   private hurry: { from: number } | null = null;
@@ -386,6 +389,7 @@ export class WorldObjects {
     this.habitatAt = options.habitatAt;
     this.seed = options.seed;
     this.deltas = options.deltas ?? NO_DELTAS;
+    this.cleared = options.cleared;
     this.detail = options.detail;
     this.radius = options.radius;
     this.budget = objectBudgetFor(options.detail);
@@ -661,7 +665,7 @@ export class WorldObjects {
     } else {
       const family = g.families[g.next];
       g.next += 1;
-      const one = populateCell(g.id, { seed: this.seed, habitatAt: this.habitatAt, deltas: this.deltas, families: [family] });
+      const one = populateCell(g.id, { seed: this.seed, habitatAt: this.habitatAt, deltas: this.deltas, families: [family], cleared: this.cleared });
       g.population ??= one;
       const batch = one.batches[family];
       g.batches[family] = batch;

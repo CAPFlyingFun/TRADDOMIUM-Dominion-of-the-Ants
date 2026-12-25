@@ -1,18 +1,18 @@
 # Build plan: the survival RPG foundation
 
-Draft 2, December 24, 2026. This answers Joshua’s “Next Major Development Phase” and the General Gameplay & Development Plan ([ROADMAP.md](ROADMAP.md)), with his answers to draft 1: a real anthill with a queen comes first, you start as a hatchling in it, and you wake up there when you die.
+Draft 3, December 24, 2026. This answers Joshua’s “Next Major Development Phase” and the General Gameplay & Development Plan ([ROADMAP.md](ROADMAP.md)), with his answers to draft 1: a real anthill with a queen comes first, you start as a hatchling in it, and you wake up there when you die.
 
 ## In short
 
 - **Milestone 1 is done.** Grab, carry and release has been live since v3.0.30, for all three ants, with several ants on one thing.
-- **The first playable version comes in six updates.** Each one can be tested on the phone before the next goes live.
+- **The first playable version comes in seven updates.** Each one can be tested on the phone before the next goes live.
 - **The foundation comes first (v3.0.32), and then the anthill (v3.0.33),** because that is where everyone is born and wakes up. After that, survival, quests and insects are built at the same time by three agents.
 - **A lot of it exists already.** The insect minds, the food in the plants and the fresh water are in this repo and tested. They just aren’t connected to the game.
 - **The frame rate needs room first.** Living insects would be added to a picture that is already too slow at the starting spot.
 
 ## What Joshua decided
 
-1. **When you die** you wake up at your home nest. What it costs is still a pick to confirm: 10% of the XP toward your next level, never a level.
+1. **When you die** you wake up at your home nest. It costs 10% of the XP you have gathered toward your next level, and never a level or a growth stage.
 2. **You start as a hatchling,** inside a real underground anthill with a queen.
 3. **Only a Flyer can start a new nest, and only as an adult.** She becomes a queen. Workers and Soldiers crawl and can’t found nests.
 4. **Nests come in about three basic layouts** to begin with, built by the game.
@@ -26,7 +26,7 @@ Draft 2, December 24, 2026. This answers Joshua’s “Next Major Development Ph
 |---|---|
 | Outside | A mound of soil you can climb, with a way in. Pebbles and plants make room for it. |
 | Inside | Tunnels about 4 cm wide, so the camera fits behind you, a food store, a nursery with larvae, and the queen’s chamber |
-| Three layouts | One shaft with rooms off it, a tree of tunnels, and a ring. The world’s seed picks one and turns it, so every phone has the same. |
+| Three layouts | One shaft with rooms off it, a tree of tunnels, and a ring. For now Settings → World picks one, to try all three. Later each nest’s place decides, so every phone has the same. |
 | Speed | Once the way out is around a corner, the island, the sea and the plants aren’t drawn |
 | Leaving | Near the exit the game says how many players are close outside, as in Path of Titans |
 | Models | Thronemound has a queen without wings and a larva |
@@ -67,7 +67,7 @@ At 30 FPS a frame may take 33 ms. These are the two v3.0.31 recordings (Flyer, t
 - **Close to the ground is slow.** Under 5 cm a frame took 58 ms, and above 30 cm about 31, though the triangles only drop by a fifth.
 - **The phone changes speed by itself.** In mid-air it went from 34 to 17 ms from one moment to the next, with nothing changed.
 
-So v3.0.32 has a test in DEV, “What’s slow?”, that leaves out one part of the picture at a time and times each on the phone. What it finds is made cheaper before insects arrive, without lowering textures or depth maps. Then insects get a fixed share of each frame. First guess: the 12 nearest think and walk fully, up to 40 are drawn, and the rest are only numbers. The stress test sets the real limits.
+So v3.0.32 has a test in DEV, “What’s slow?”, that leaves out one part of the picture at a time and times each on the phone. It found that the close ground takes most of the picture: about 47 of 74 ms while the phone runs slow. That is made cheaper next (v3.0.34), without lowering textures or depth maps. Then insects get a fixed share of each frame. First guess: the 12 nearest think and walk fully, up to 40 are drawn, and the rest are only numbers. The stress test sets the real limits.
 
 ## The shared rules
 
@@ -97,10 +97,11 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 |---|---|---|
 | **v3.0.32 Foundation** | The world remembers: you come back where you left, and what you moved is still there. “What’s slow?” in DEV. The shared rules underneath. | One agent |
 | **v3.0.33 Anthill** | A real nest near the start with a queen and brood. Crawl in and out. You begin there and come back there. | Agents 4 and 3 |
-| **v3.0.34 Hatchling** | You hatch small and grow through five stages. Health, food and water. Dying and waking up at home. XP and levels. | Agent 2 |
-| **v3.0.35 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
-| **v3.0.36 Living insects** | Aphids, earthworms, flies, and world ants going in and out of the nest. Flyers fly with you. Small insects can be carried. | Agents 3 and 1 |
-| **v3.0.37 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
+| **v3.0.34 Faster ground** | The ground close to you costs less and looks the same. Graphics gets Advanced Detail: how far textures and material effects reach, each with its own multiplier, 50% to begin with and 100% as before. The original stays in DEV to compare. | One agent |
+| **v3.0.35 Hatchling** | You hatch small and grow through five stages. Health, food and water. Dying and waking up at home. XP and levels. | Agent 2 |
+| **v3.0.36 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
+| **v3.0.37 Living insects** | Aphids, earthworms, flies, and world ants going in and out of the nest. Flyers fly with you. Small insects can be carried. | Agents 3 and 1 |
+| **v3.0.38 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 
@@ -122,12 +123,12 @@ Each agent works in its own folder. Only agent 5 changes shared files, joins the
 |---|---|
 | 1. Spawn as a fire ant | Done |
 | 2. Explore the island | Done |
-| 3. Find and collect food | v3.0.34 |
-| 4. Carry and release objects | Done. Food joins in v3.0.34. |
-| 5. Eat, drink, manage survival | v3.0.34 |
-| 6. Complete a basic quest | v3.0.35 |
-| 7. Earn experience and progress | v3.0.34 |
-| 8. Meet AI insects | v3.0.36 |
+| 3. Find and collect food | v3.0.35 |
+| 4. Carry and release objects | Done. Food joins in v3.0.35. |
+| 5. Eat, drink, manage survival | v3.0.35 |
+| 6. Complete a basic quest | v3.0.36 |
+| 7. Earn experience and progress | v3.0.35 |
+| 8. Meet AI insects | v3.0.37 |
 | 9. Save and continue later | v3.0.32 for the world, then each system as it arrives |
 | 10. Works the same in multiplayer | Tested with every update |
 

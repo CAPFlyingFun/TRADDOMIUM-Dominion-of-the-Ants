@@ -163,7 +163,7 @@ export function standAt(load: Load, st: Station, place: Place, over: 1 | -1, g: 
   copy(straight, up);
   if (!setDown(out, straight, ground, FOOTHOLD * g.length) && straight.y > 0.5) {
     // Something else is nearer than the ground, or she is under it: then the ground itself.
-    out.height = ground.groundAt(world(out.wx, out.wz));
+    out.height = ground.groundAt(world(out.wx, out.wz), out.height);
     if (!setDown(out, straight, ground, g.length)) copy(out.up, WORLD_UP);
   }
   normalize(out.up);

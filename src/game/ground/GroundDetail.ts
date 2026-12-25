@@ -17,6 +17,8 @@ import { GroundMesh, MESH_SIZES } from './GroundMesh';
 import type { GroundLook } from './look';
 import type { PictureUniforms } from './Pictures';
 import type { Load, Place } from './load';
+import type { Nest } from '../nest/Nest';
+import { cleared } from '../nest/site';
 import { MovedThings } from './moved';
 import { MovedView, type Mover } from './MovedView';
 import { NearShadow } from './NearShadow';
@@ -30,10 +32,11 @@ import { PropDress } from './PropDress';
 import { SeeThrough } from './SeeThrough';
 import type { InSight, Shade } from '../../engine/view/InSight';
 import type { View } from '../../engine/view/View';
+import type { SolidList } from './solidBox';
 import { SolidIndex } from './SolidIndex';
 import { ThingsView } from './ThingsView';
 import { ThingStore } from './thingStore';
-import { ThingMaker } from './things';
+import { BITS, CRUMBS, ThingMaker } from './things';
 
 export interface GroundDetailOptions {
   /** The survey's own height. */
@@ -58,7 +61,7 @@ const KNOWN = 30;
 export class GroundDetail implements SolidSource {
   readonly group = new THREE.Group();
   private readonly shape: GroundShape;
-  private readonly paint: GroundPaint;
+  readonly paint: GroundPaint;
   private readonly props: PropDress;
   private foliage: Level = 'high';
   private readonly meshOf: (foliage: Level) => GroundMesh;
@@ -72,6 +75,11 @@ export class GroundDetail implements SolidSource {
   /** What hides her from the camera goes see-through. */
   readonly see: SeeThrough;
   private thinned = false;
+  /** How far round her the fine ground is drawn, cm. */
+  fine = 0;
+  private hidden = false;
+  /** The nest under all this. Its mound is part of the ground. */
+  nest: Nest | null = null;
   private readonly was = { wx: 0, wz: 0, known: false };
   private shadow: NearShadow | null = null;
   private shadowSize: NearShadowSize | null = null;
@@ -92,19 +100,20 @@ export class GroundDetail implements SolidSource {
     this.see = new SeeThrough(new CombinedSurface(NO_GROUND, this), () => this.solids.built);
     this.props = new PropDress(this.paint, this.see.uniforms);
     options.look.paint = this.paint;
-    const heightAt = (wx: number, wz: number): number => options.baseHeight({ wx, wz } as WorldPoint) + this.shape.rise(wx, wz);
-    this.meshOf = (foliage) => new GroundMesh(MESH_SIZES[foliage], this.paint, heightAt, options.baseHeight);
+    const mound = (wx: number, wz: number): number => this.nest?.mound(wx, wz) ?? 0;
+    const heightAt = (wx: number, wz: number): number => options.baseHeight({ wx, wz } as WorldPoint) + this.shape.rise(wx, wz) + mound(wx, wz);
+    this.meshOf = (foliage) => new GroundMesh(MESH_SIZES[foliage], this.paint, heightAt, options.baseHeight, mound);
     this.mesh = this.meshOf(this.foliage);
     this.plants = new PlantSolids({
-      seed: WORLD_SEED, habitatAt: options.habitatAt, baseHeight: options.baseHeight, groundAt: heightAt, shapes: plantShapes(),
+      seed: WORLD_SEED, habitatAt: options.habitatAt, baseHeight: options.baseHeight, groundAt: heightAt, cleared, shapes: plantShapes(),
     });
-    this.store = new ThingStore(new ThingMaker(this.shape, heightAt, (wx, wz) => this.plants.under(wx, wz)));
+    this.store = new ThingStore(new ThingMaker(this.shape, heightAt, (wx, wz) => this.plants.under(wx, wz)), this.inTheWay);
     this.solids = new SolidIndex(this.store, this.plants);
     this.things = new ThingsView(this.store, this.paint, this.see.uniforms);
     this.moved = new MovedThings(this.store, (x0, y0, z0, x1, y1, z1, out) => this.solids.standing(x0, y0, z0, x1, y1, z1, out), heightAt, () => {
       this.solids.clear();
       this.things.touch();
-    });
+    }, () => this.nest);
     this.movedView = new MovedView(this.store, this.paint, this.see.uniforms);
     this.group.add(this.mesh.group, this.things.group, this.movedView.group, this.movedView.rim);
     this.sun = options.sun ?? null;
@@ -129,14 +138,54 @@ export class GroundDetail implements SolidSource {
     if (this.shadow !== null) this.group.add(this.shadow.light, this.shadow.light.target);
   }
 
-  /** The walkable ground: survey plus small bumps. What feet and drawing both use. */
+  /** The walkable ground: survey plus small bumps, and the mound over a nest. What feet and drawing both use. */
   heightAt(at: WorldPoint): number {
-    return this.options.baseHeight(at) + this.shape.rise(at.wx, at.wz);
+    return this.options.baseHeight(at) + this.shape.rise(at.wx, at.wz) + (this.nest?.mound(at.wx, at.wz) ?? 0);
   }
 
   kindAt(at: WorldPoint): SurfaceKind {
-    return this.shape.kindAt(at.wx, at.wz);
+    return this.nest !== null && this.nest.mound(at.wx, at.wz) > 1 ? 'soil' : this.shape.kindAt(at.wx, at.wz);
   }
+
+  /** A nest here, or none. Everything that lies on the ground is laid anew. */
+  setNest(nest: Nest | null): void {
+    this.nest = nest;
+    if (nest !== null) nest.base = this.options.baseHeight(nest.at);
+    this.mesh.dispose();
+    this.mesh = this.meshOf(this.foliage);
+    this.mesh.group.visible = !this.hidden;
+    this.group.add(this.mesh.group);
+    this.layAnew();
+  }
+
+  /** Whoever stands or lies in the nest, to be walked round and over. */
+  setResidents(solids: SolidList | null): void {
+    this.solids.residents = solids;
+    this.solids.clear();
+  }
+
+  /** Down in a nest nothing of this is to be seen. It goes on, but isn't drawn: all but what somebody laid down, which may be in there with her. */
+  hide(on: boolean): void {
+    this.hidden = on;
+    this.mesh.group.visible = this.things.group.visible = this.fine > 0 && !on;
+  }
+
+  /** The ground is another: everything on it stands somewhere else. */
+  private layAnew(): void {
+    this.store.clear();
+    this.plants.clear();
+    this.solids.clear();
+    this.things.reset();
+    this.moved.groundChanged();
+  }
+
+  /** What nature laid that isn't there because of the nest: nothing big lies on the mound, and nothing at all in its mouths. */
+  private readonly inTheWay = (size: number, wx: number, wz: number): boolean => {
+    const { nest } = this;
+    if (nest === null || nest.mound(wx, wz) <= 0) return false;
+    if (size === BITS) return true;
+    return nest.plan.mouths.some(({ at, radius }) => Math.hypot(wx - nest.at.wx - at.x, wz - nest.at.wz - at.z) < radius + (size === CRUMBS ? 3 : 1.2));
+  };
 
   /** What there is to climb near a point. The list is reused: read it now, don't keep it. */
   solidsNear(at: WorldPoint, height: number, reach: number): readonly Solid[] {
@@ -165,16 +214,13 @@ export class GroundDetail implements SolidSource {
     this.followSun(at, height, above);
 
     const near = above < TOO_HIGH;
-    this.mesh.group.visible = near;
-    this.things.group.visible = near;
+    this.mesh.group.visible = near && !this.hidden;
+    this.things.group.visible = near && !this.hidden;
     if (near) {
       if (this.mesh.update(at, above, this.speed)) {
         // A finer piece of the survey arrived: everything stands somewhere else now.
-        this.store.clear();
-        this.plants.clear();
-        this.solids.clear();
-        this.things.reset();
-        this.moved.groundChanged();
+        if (this.nest !== null) this.nest.base = this.options.baseHeight(this.nest.at);
+        this.layAnew();
       }
       this.things.update(at, height, above, this.speed, length, clock);
       if (first) this.things.finish();
@@ -184,7 +230,8 @@ export class GroundDetail implements SolidSource {
     this.paint.moveTo(at, height);
     this.paint.length = length;
     this.paint.stand(Math.max(0, 1 - above / 0.8), this.shadow === null ? length : 0);
-    this.paint.cut = near ? this.mesh.radius : 0;
+    this.fine = near ? this.mesh.radius : 0;
+    this.paint.cut = this.fine;
     if (near) this.workAhead(at, height);
   }
 

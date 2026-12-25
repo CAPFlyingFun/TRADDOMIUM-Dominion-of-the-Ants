@@ -35,6 +35,7 @@ import { LiveWeather } from '../../engine/world/weather/liveWeather';
 import { SkyModel } from '../../engine/world/weather/skyModel';
 import { heldHourMs, sunPosition } from '../../engine/world/weather/solar';
 import type { WeatherNow } from '../../engine/world/weather/weather';
+import { cleared } from '../nest/site';
 import { seaLevels, SHADOWS, type Level, type MyGraphics } from '../graphics';
 import { seaTier } from '../ground/materials';
 import { WET_SAND } from '../settings';
@@ -123,7 +124,7 @@ export class Island {
     this.seaGround = makeSeaGround(this.field, this.streamer);
     this.sea = this.seaOf(graphics.water);
     this.objects = new WorldObjects({
-      field: this.field, habitatAt: (at) => this.habitat.at(at), seed: WORLD_SEED, detail: graphics.foliage, radius: objectRadius(graphics.view), most: 'high',
+      field: this.field, habitatAt: (at) => this.habitat.at(at), seed: WORLD_SEED, detail: graphics.foliage, radius: objectRadius(graphics.view), most: 'high', cleared,
     });
     // The drawn sky has no pictures, so no size of them either.
     this.sky = new SkyView({ tier: 'medium', own: this.drawnSky });
@@ -214,6 +215,11 @@ export class Island {
         this.seaNear = this.field.heightAt(world(eye.wx + x * HD_STEP, eye.wz + z * HD_STEP)) < 100;
       }
     }
+  }
+
+  /** Leave all of it out of the picture, or put it back: from down in a nest nothing of it is seen. Its lights stay. */
+  set shown(on: boolean) {
+    for (const part of [this.terrain.group, this.ocean.group, this.objects.group, this.sky.group]) part.visible = on;
   }
 
   /** The sky, by itself. */

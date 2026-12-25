@@ -68,8 +68,8 @@ export const newHit = (): SurfaceHit => ({ distance: Infinity, normal: v3(0, 1, 
 
 /** Everything the movement code may ask about the world. */
 export interface SurfaceWorld {
-  /** Walkable ground under a point, pebbles and twigs NOT included. */
-  groundAt(at: WorldPoint): number;
+  /** Walkable ground under a point, pebbles and twigs NOT included. With `from`, straight down from that height, which in a nest is its floor. */
+  groundAt(at: WorldPoint, from?: number): number;
   /** The nearest surface of any sort. Writes into `out` and returns it. */
   nearest(at: WorldPoint, height: number, out: SurfaceHit): SurfaceHit;
   /** Water's surface height over a point, or null where it's dry. */
@@ -178,10 +178,24 @@ export function solidDistance(s: Solid, x: number, y: number, z: number, out: Ve
   return d;
 }
 
+/** A hollow under the ground: a nest. */
+export interface Hollowed {
+  /** So deep that the ground above it doesn't matter. */
+  isDeep(wx: number, height: number, wz: number): boolean;
+  /** `hit` holds the nearest ground as if it were whole: cut the hollow out of it. */
+  carve(at: WorldPoint, height: number, hit: SurfaceHit): void;
+  /** The floor straight down from a height, or null where that is the ground. */
+  floorUnder(wx: number, from: number, wz: number, ground: number): number | null;
+}
+
 export interface GroundSource {
   heightAt(at: WorldPoint): number;
   kindAt?(at: WorldPoint): SurfaceKind;
+  readonly nest?: Hollowed | null;
 }
+
+/** How far into the soil a point deep under the ground is said to be, cm. */
+const BURIED = -50;
 
 /**
  * True when a solid is certainly farther than `best`, from a ball drawn round
@@ -219,8 +233,9 @@ export class CombinedSurface implements SurfaceWorld {
     private readonly reach = 3,
   ) {}
 
-  groundAt(at: WorldPoint): number {
-    return this.ground.heightAt(at);
+  groundAt(at: WorldPoint, from?: number): number {
+    const height = this.ground.heightAt(at);
+    return from === undefined ? height : this.ground.nest?.floorUnder(at.wx, from, at.wz, height) ?? height;
   }
 
   waterAt(at: WorldPoint): number | null {
@@ -235,14 +250,22 @@ export class CombinedSurface implements SurfaceWorld {
   }
 
   nearest(at: WorldPoint, height: number, out: SurfaceHit): SurfaceHit {
-    // The ground as a gentle slope: the height gap, shortened by how steep it is.
-    const e = 0.1;
-    const h = this.ground.heightAt(at);
-    const gx = (this.heightBeside(at, e, 0) - this.heightBeside(at, -e, 0)) / (2 * e);
-    const gz = (this.heightBeside(at, 0, e) - this.heightBeside(at, 0, -e)) / (2 * e);
-    normalize(set(out.normal, -gx, 1, -gz));
-    out.distance = (height - h) * out.normal.y;
-    out.kind = this.ground.kindAt?.(at) ?? 'soil';
+    const nest = this.ground.nest ?? null;
+    if (nest !== null && nest.isDeep(at.wx, height, at.wz)) {
+      set(out.normal, 0, 1, 0);
+      out.distance = BURIED;
+      out.kind = 'soil';
+    } else {
+      // The ground as a gentle slope: the height gap, shortened by how steep it is.
+      const e = 0.1;
+      const h = this.ground.heightAt(at);
+      const gx = (this.heightBeside(at, e, 0) - this.heightBeside(at, -e, 0)) / (2 * e);
+      const gz = (this.heightBeside(at, 0, e) - this.heightBeside(at, 0, -e)) / (2 * e);
+      normalize(set(out.normal, -gx, 1, -gz));
+      out.distance = (height - h) * out.normal.y;
+      out.kind = this.ground.kindAt?.(at) ?? 'soil';
+    }
+    nest?.carve(at, height, out);
     if (this.solids !== null) {
       const near = this.solids.solidsNear(at, height, this.reach);
       for (let i = 0; i < near.length; i += 1) {
