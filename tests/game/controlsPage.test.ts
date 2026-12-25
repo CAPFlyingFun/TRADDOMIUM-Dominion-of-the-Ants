@@ -11,7 +11,8 @@ import { LayoutBox } from '../../src/game/controls/layout';
 import { snapped, stepped, valueText } from '../../src/game/controls/widgets';
 import { type AntDetail, PRESETS } from '../../src/game/graphics';
 import { parseSettings, settingsText } from '../../src/game/settingsFile';
-import { MineBox, MY_DEFAULTS, MY_DIALS } from '../../src/game/mine';
+import { SettingsScreen } from '../../src/game/controls/SettingsScreen';
+import { MineBox, MY_DEFAULTS, MY_DIALS, readMine } from '../../src/game/mine';
 import { REACHES } from '../../src/game/ground/reach';
 import type { LinkStatus } from '../../src/game/net/link';
 import { DEFAULT_SETTINGS, SETTING_SPECS, SettingsBox, type SettingId } from '../../src/game/settings';
@@ -768,6 +769,22 @@ describe('the menu panel', () => {
     expect([mine.now.materialReach, mine.now.textureReach]).toEqual([100, 100]);
     part('set-back').click();
     expect(part('set-graphics').hidden).toBe(false);
+  });
+
+  it('keeps how the picture is to be set up for the next start, and has a button for that', () => {
+    const mine = new MineBox(), restart = vi.fn();
+    const s = new SettingsScreen({ settings: new SettingsBox(), mine, changeSetting: () => {}, onRecord: () => {}, onResume: () => {}, onRestart: restart } as unknown as ConstructorParameters<typeof SettingsScreen>[0]);
+    ui.append(s.element);
+    expect([mine.now.power, mine.now.smoothEdges]).toEqual(['high-performance', true]);
+    pickOne('Graphics power', 'Default');
+    (row('Edge smoothing').querySelector('[role=switch]') as HTMLElement).click();
+    expect([mine.now.power, mine.now.smoothEdges]).toEqual(['default', false]);
+    expect(row('Edge smoothing').querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false');
+    // It is there again after a start, and rubbish isn't taken.
+    expect([new MineBox().now.power, new MineBox().now.smoothEdges]).toEqual(['default', false]);
+    expect(readMine({ power: 'nuclear', smoothEdges: 3 })).toMatchObject({ power: 'high-performance', smoothEdges: true });
+    part('set-restart').click();
+    expect(restart).toHaveBeenCalledTimes(1);
   });
 
   it('changes the world while a slider is dragged, sends the last number, and Reset puts all back', () => {

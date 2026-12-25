@@ -130,6 +130,11 @@ export class GroundDetail implements SolidSource {
     return true;
   }
 
+  /** For having its shaders built before they are needed (`GroundMesh.tryCuts`). */
+  tryCuts(yes: boolean | null): void {
+    this.mesh.tryCuts(yes);
+  }
+
   /** Paint the fine ground without one of its pieces (`GROUND_PIECES`), or whole again. To see what that takes. */
   leaveOut(piece: GroundPiece | null): void {
     this.paint.leaveOut(piece);

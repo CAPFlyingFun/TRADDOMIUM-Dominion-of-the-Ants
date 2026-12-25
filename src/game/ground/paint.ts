@@ -41,6 +41,8 @@ export class GroundPaint {
   private readonly holeFrom = [new THREE.Vector4(), new THREE.Vector4()];
   private readonly holeAlong = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0)];
   private readonly heap = new THREE.Vector3();
+  /** Where the holes are, measured from her, and how far round that they reach, cm. */
+  mouths: readonly { readonly x: number; readonly z: number; readonly radius: number }[] = [];
   private original = false;
   private less: GroundPiece | null = null;
   private uploaded = -1;
@@ -93,10 +95,11 @@ export class GroundPaint {
 
   /**
    * Dug-up soil in a heap `radius` cm wide round a place, measured from her, and the round holes in it: from where, how far
-   * along, and how wide. The fine ground is left out of those (`HOLES`). Both are nothing by default.
+   * along, and how wide. The fine ground is left out of those (`HOLES`), by the squares they lie on. Both are nothing by default.
    */
   dug(x: number, z: number, radius: number, holes: readonly { readonly from: Vec3; readonly along: Vec3; readonly radius: number }[]): void {
     this.heap.set(x, z, radius);
+    this.mouths = holes.map(({ from, along, radius: wide }) => ({ x: from.x + along.x / 2, z: from.z + along.z / 2, radius: Math.hypot(along.x, along.y, along.z) / 2 + wide }));
     this.holeFrom.forEach((from, i) => {
       const hole = holes[i];
       from.w = hole?.radius ?? 0;
@@ -151,10 +154,11 @@ export class GroundPaint {
   }
 
   /**
-   * Paint a Lambert material's fragments as ground. `inside`: this is the fine ground, not the big sheet. Its corners know
+   * Paint a Lambert material's fragments as ground. `inside`: this is the fine ground, not the big sheet. `rim`: it goes
+   * out past the circle the fine ground ends at. Its corners know
    * `vGroundXZ`, `gStep` and `gBend` by the time they come to the fog.
    */
-  patch(shader: Shader, inside: boolean): void {
+  patch(shader: Shader, inside: boolean, rim = inside): void {
     Object.assign(shader.uniforms, this.uniforms);
     const { original } = this, less = inside && !original ? this.less : null;
     if (inside && !original) shader.vertexShader = shader.vertexShader.replace('void main() {', `${CORNER_HEAD}\nvoid main() {`).replace('#include <fog_vertex>', `#include <fog_vertex>\n${CORNER}${less === 'corners' ? CORNER_AGAIN : ''}`);
@@ -162,7 +166,7 @@ export class GroundPaint {
       .replace('#include <common>', `#include <common>\n${less === null ? '' : `#define WITHOUT_${less.toUpperCase()}\n`}${original ? ORIGINAL_GLSL : inside ? NEAR_GLSL : FAR_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float groundOut = dot(vGroundXZ, vGroundXZ);
-        ${inside ? less === 'edges' ? '' : 'if (groundOut > uCut * uCut) discard;' : 'float cutIn = max(uCut - 1.5, 0.0);\n        if (groundOut < cutIn * cutIn) discard;'}
+        ${inside ? less === 'edges' || !rim ? '' : 'if (groundOut > uCut * uCut) discard;' : 'float cutIn = max(uCut - 1.5, 0.0);\n        if (groundOut < cutIn * cutIn) discard;'}
         vec3 toEye = inverseTransformDirection(normalize(vViewPosition), viewMatrix);
         ${LEVELS_GLSL}
         GroundLook ground = paintGround(vGroundXZ, toEye.xz / max(toEye.y, 0.42), length(vViewPosition), ${inside ? 'vec3(0.2)' : 'diffuseColor.rgb'});

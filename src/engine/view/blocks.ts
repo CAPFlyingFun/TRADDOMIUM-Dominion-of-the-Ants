@@ -59,14 +59,14 @@ export class RimHeights {
   private readonly low = new Float64Array(RIM_BLOCKS);
   private readonly high = new Float64Array(RIM_BLOCKS);
 
-  /** Read the heights of a square of `quads` + 1 corners a side: each block's, and a cell more all round for what may go with it. */
-  measure(quads: number, heightAt: (corner: number) => number): void {
+  /** Read the heights of a square of `quads` + 1 corners a side: each block's, and `spill` cells more all round for what may go with it. */
+  measure(quads: number, heightAt: (corner: number) => number, spill = 1): void {
     const { low, high } = this, side = quads + 1;
     low.fill(Infinity);
     high.fill(-Infinity);
     RIM.forEach(([c, r], b) => {
-      const c0 = Math.max(0, Math.floor((c * quads) / 4) - 1), c1 = Math.min(quads, Math.ceil(((c + 1) * quads) / 4) + 1);
-      const r0 = Math.max(0, Math.floor((r * quads) / 4) - 1), r1 = Math.min(quads, Math.ceil(((r + 1) * quads) / 4) + 1);
+      const c0 = Math.max(0, Math.floor((c * quads) / 4) - spill), c1 = Math.min(quads, Math.ceil(((c + 1) * quads) / 4) + spill);
+      const r0 = Math.max(0, Math.floor((r * quads) / 4) - spill), r1 = Math.min(quads, Math.ceil(((r + 1) * quads) / 4) + spill);
       for (let row = r0; row <= r1; row += 1) {
         for (let i = row * side + c0; i <= row * side + c1; i += 1) {
           const y = heightAt(i);
@@ -80,7 +80,7 @@ export class RimHeights {
   /**
    * Draw the stretch of the rim that is in the picture. `x`, `y`, `z`: the
    * square's middle from the eye, `y` that of height nought; `half`: half its
-   * width, `cell` one of its cells; `spare`: how far anything on it may reach
+   * width, `cell` how far a block spills over its own quarter; `spare`: how far anything on it may reach
    * past its own corners.
    * False when none of it is.
    */

@@ -47,7 +47,7 @@ import { TEXTURE_CHOICES } from '../ground/materials';
 import { Pictures, reachUniforms } from '../ground/Pictures';
 import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
-import { GROUND_SHADERS, MineBox, type MySettings } from '../mine';
+import { GROUND_SHADERS, MineBox, POWER_CHOICES, type MySettings } from '../mine';
 import { HomeNest } from '../nest/HomeNest';
 import { birthPlace } from '../nest/plan';
 import { birthSpot } from '../nest/site';
@@ -482,7 +482,7 @@ export class World {
         version: options.version, when: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
         place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
         ant: `${ANT_KINDS[body.kind].name}, ${this.camera.firstPerson ? 'seen through her own eyes' : 'seen from behind'}`,
-        graphics: this.graphicsWords, textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`, detail: this.detailWords(),
+        graphics: this.graphicsWords, textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`, detail: [...this.detailWords(), ['Set up with', this.setUpWords]],
         screen: `${window.innerWidth} × ${window.innerHeight}`, sharpness: this.sharpness,
       },
     };
@@ -649,7 +649,7 @@ export class World {
       ['Ant, and how far down she looks', `${ANT_KINDS[body.kind].name}, ${tilt.toFixed(0)} degrees`],
       ['Sharpness', this.sharpness], ['Graphics', this.graphicsWords],
       ['Textures', pictures.now === 'original' ? 'Original' : `${textures.pixels} pixels, depth maps ${textures.depthMaps ? 'on' : 'off'}`],
-      ...this.detailWords(), ['Triangles', trianglesWords(this.passes.triangles.now)],
+      ...this.detailWords(), ['Set up with', this.setUpWords], ['Triangles', trianglesWords(this.passes.triangles.now)],
     ];
   }
 
@@ -706,7 +706,7 @@ export class World {
     return {
       ant: ANT_KINDS[body.kind].name, bodyLength: bodyLength(body.kind, link.settings.now), graphics: { preset: presetOf(mine.now), shadows, foliage, viewDistance: view, water, maxFps, yourAnt: mine.now.myAnt, otherAnts: mine.now.otherAnts },
       textures: { choice: mine.now.textures, pixels: pictures.sideOf('soil'), megabytes: Math.round(pictures.bytes / 1_048_576), depthMaps: pictures.deep },
-      advancedDetail: Object.fromEntries(this.detailWords()),
+      advancedDetail: Object.fromEntries(this.detailWords()), setUpWith: this.setUpWords,
       sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS, no lower than ${leastSharp}x` : sharpness, fov, motionBlur: blur, room: link.status.state !== 'solo',
       screen: { width: window.innerWidth, height: window.innerHeight, dotsToAPoint: window.devicePixelRatio }, chip: told === null ? '' : String(context.getParameter(told.UNMASKED_RENDERER_WEBGL)), browser: navigator.userAgent,
     };
@@ -727,9 +727,12 @@ export class World {
   private drawAll(): void {
     const { island, detail, passes } = this, outside = [island.terrain.group, island.ocean.group, island.objects.group, detail.group];
     this.showOutside(true);
-    drawEach(outside, () => passes.render(this.scene, island.background));
-    detail.wearThinned(true);
-    drawEach(outside, () => passes.render(this.scene, island.background));
+    for (const other of [false, true]) {
+      detail.wearThinned(other);
+      detail.tryCuts(other);
+      drawEach(outside, () => passes.render(this.scene, island.background));
+    }
+    detail.tryCuts(null);
     // And whatever she and other ants wear from farther off, whole and fading.
     for (const view of this.samples) {
       view.tryOn();
@@ -768,6 +771,12 @@ export class World {
   private detailWords(): readonly (readonly [string, string])[] {
     const { now } = this.mine;
     return [['Texture distance', reachWords(now, 'texture')], ['Ground complexity', reachWords(now, 'material')], ['Ground shader', GROUND_SHADERS.find((g) => g.id === now.groundShader)?.label ?? '']];
+  }
+
+  /** What the browser gave when the picture was set up, which is what counts, whatever is chosen for the next start. */
+  private get setUpWords(): string {
+    const { antialias, powerPreference } = this.options.gl.getContextAttributes() ?? {}, power = POWER_CHOICES.find((p) => p.id === powerPreference)?.label ?? String(powerPreference);
+    return `${power} power, edge smoothing ${antialias === true ? 'on' : 'off'}`;
   }
 
   /** For the stress test's report. */

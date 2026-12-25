@@ -3,6 +3,7 @@
  */
 import * as THREE from 'three';
 import { onlineReady, openLocalWorld, openRoom, type Identity, type WorldLink } from '../net/link';
+import { MineBox } from '../mine';
 import { DEFAULT_SETTINGS } from '../settings';
 import { World } from '../scene/World';
 import { forgetGame, keepGame, loadGame } from './savedGame';
@@ -37,7 +38,8 @@ export class Game {
   readonly version = `v${__APP_VERSION__} · ${__BUILD_COMMIT__}`;
 
   constructor(private readonly host: HTMLElement, private readonly ui: HTMLElement) {
-    this.gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const { power, smoothEdges } = new MineBox().now;
+    this.gl = new THREE.WebGLRenderer({ antialias: smoothEdges, powerPreference: power });
     // Every dot the screen has, up to three to a point, which is all an iPhone has.
     this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
     host.append(this.gl.domElement);

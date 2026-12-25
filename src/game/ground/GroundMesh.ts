@@ -29,11 +29,24 @@ export interface MeshSize {
   readonly levels: number;
 }
 
+/**
+ * A dot of the ground is worked out once for every triangle that touches its block of two by two, so small triangles are
+ * dear: with 88 steps a square the phone did 2.5 million dots for 1.1 million that show, and 0.1 million took Joshua's
+ * phone 2 ms (2026-12-24). So squares have few steps and there are more of them. Beyond the first, where a step looks
+ * longer than it did, the light still falls on every bump: only their outline is coarser.
+ */
 export const MESH_SIZES: Readonly<Record<'low' | 'medium' | 'high', MeshSize>> = Object.freeze({
   low: { steps: 44, finest: 0.13, levels: 7 },
-  medium: { steps: 64, finest: 0.1, levels: 7 },
-  high: { steps: 88, finest: 0.075, levels: 7 },
+  medium: { steps: 44, finest: 0.1, levels: 8 },
+  high: { steps: 48, finest: 0.075, levels: 8 },
 });
+
+/** How many of its cells a square goes on under the next finer one. The two meet corner to edge, and without this the sky shines through between them, a dot here and there. */
+const UNDER = 1;
+/** What a square's material has to leave out: nothing, a nest's mouths, or all past the circle where the big sheet begins as well. Leaving out makes the chip work out everything behind it too, so only those squares do that have to. */
+type Cuts = 'none' | 'mouths' | 'rim';
+/** How far from a mouth a square still counts as touching it, cm: its place is known from the frame before. */
+const NEAR_MOUTH = 8;
 
 /** Whole squares worked out from nothing in one frame, at most, once she's under way. */
 const FULL_PER_FRAME = 1;
@@ -75,7 +88,7 @@ export class GroundMesh {
   private readonly side: number;
   /** Index lists: 0..3 with a hole (its place depends on how the squares line up), 4 without. */
   private readonly indices: THREE.BufferAttribute[] = [];
-  private readonly materials: THREE.MeshLambertMaterial[] = [];
+  private readonly materials = new Map<Cuts, THREE.MeshLambertMaterial>();
   private readonly slope = { value: [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()] };
   /** The first level drawn; the finer ones rest. */
   private first = 0;
@@ -122,7 +135,7 @@ export class GroundMesh {
       geometry.setIndex(this.indices[4]);
       // Its true size, so the far picture (`scene/TwoPass.ts`) can skip it: see `encircle`.
       geometry.boundingSphere = new THREE.Sphere();
-      const mesh = new THREE.Mesh(geometry, this.material(i === levels - 1));
+      const mesh = new THREE.Mesh(geometry, this.material(i === levels - 1 ? 'rim' : 'none'));
       mesh.name = `ground-${i}`;
       mesh.receiveShadow = true;
       mesh.visible = false;
@@ -132,11 +145,11 @@ export class GroundMesh {
     }
   }
 
-  private material(last: boolean): THREE.MeshLambertMaterial {
-    const at = last ? 1 : 0;
-    if (this.materials[at] !== undefined) return this.materials[at];
+  private material(cuts: Cuts): THREE.MeshLambertMaterial {
+    const known = this.materials.get(cuts), last = cuts === 'rim';
+    if (known !== undefined) return known;
     const material = new THREE.MeshLambertMaterial({ fog: true });
-    material.customProgramCacheKey = () => `dominion:ground:4:${at}:${this.paint.shader}`;
+    material.customProgramCacheKey = () => `dominion:ground:5:${cuts}:${this.paint.shader}`;
     const reach = this.size.steps / 2 - 2;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uSlope = this.slope;
@@ -162,28 +175,28 @@ export class GroundMesh {
           vec3 transformed = vec3(position.x, mix(aHeight.x, aHeight.y, gBend), position.z);
           vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`);
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vWorldY;\n${HOLES_HEAD}`);
-      this.paint.patch(shader, true);
-      shader.fragmentShader = shader.fragmentShader.replace('vec3 toEye = inverseTransformDirection(', `#ifndef WITHOUT_EDGES\n${HOLES}\n#endif\n        vec3 toEye = inverseTransformDirection(`);
+      this.paint.patch(shader, true, last);
+      shader.fragmentShader = shader.fragmentShader.replace('vec3 toEye = inverseTransformDirection(', `${cuts === 'none' ? '' : `#ifndef WITHOUT_EDGES\n${HOLES}\n#endif\n`}        vec3 toEye = inverseTransformDirection(`);
       // The same wet look below the tide line as the big sheet has (`engine/terrain/TerrainView.ts`).
       shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb = ground.colour;', `diffuseColor.rgb = ground.colour * mix(vec3(0.62, 0.66, 0.72), vec3(1.0), smoothstep(${WET_SAND.top.toFixed(2)}, ${(WET_SAND.top + WET_SAND.fade).toFixed(2)}, vWorldY));`);
     };
-    this.materials[at] = material;
+    this.materials.set(cuts, material);
     return material;
   }
 
   /** The paint has another shader now. */
   repaint(): void {
-    for (const m of this.materials) if (m !== undefined) m.needsUpdate = true;
+    for (const m of this.materials.values()) m.needsUpdate = true;
   }
 
-  /** The triangles of one square, less the middle where the next finer square lies. */
+  /** The triangles of one square, less the middle where the next finer square lies, but for `UNDER` round it. */
   private weave(holeX: number, holeZ: number): THREE.BufferAttribute {
     const { steps } = this.size;
     const out: number[] = [], blocks: number[][] = Array.from({ length: RIM_BLOCKS }, () => []);
     const from = steps / 4;
     for (let row = 0; row < steps; row += 1) {
       for (let col = 0; col < steps; col += 1) {
-        if (holeX >= 0 && col >= from + holeX && col < from + holeX + steps / 2 && row >= from + holeZ && row < from + holeZ + steps / 2) continue;
+        if (holeX >= 0 && col >= from + holeX + UNDER && col < from + holeX + steps / 2 - UNDER && row >= from + holeZ + UNDER && row < from + holeZ + steps / 2 - UNDER) continue;
         const a = row * this.side + col, b = a + 1, c = a + this.side, d = c + 1;
         (holeX < 0 ? out : blocks[blockOf(col, row, steps)]).push(a, c, b, b, c, d);
       }
@@ -260,6 +273,7 @@ export class GroundMesh {
         l.hole = hole;
         wearRound(l.mesh.geometry, this.indices[hole]);
       }
+      if (i < levels.length - 1) l.mesh.material = this.material(this.forced ?? (this.mouthIn(l, i === from ? 0 : inner.step * this.size.steps * 0.5, at) ? 'mouths' : 'none'));
     });
     // The survey's own slope over the patch, for the light: read at the big sheet's spacing so the two agree.
     const reach = this.radius;
@@ -268,6 +282,23 @@ export class GroundMesh {
     mid.set(here[0], here[1]);
     alongX.set((east[0] - here[0]) / reach, (east[1] - here[1]) / reach);
     alongZ.set((south[0] - here[0]) / reach, (south[1] - here[1]) / reach);
+  }
+
+  private forced: Cuts | null = null;
+
+  /** For having each of its shaders built before it is needed: all squares cut, or none, or as it should be. */
+  tryCuts(yes: boolean | null): void {
+    this.forced = yes === null ? null : yes ? 'mouths' : 'none';
+    for (const l of this.levels.slice(0, -1)) l.mesh.material = this.material(this.forced ?? 'mouths');
+  }
+
+  /** Does a mouth of the nest lie on this square, outside the middle `hollow` cm each way that is left to the finer ones? */
+  private mouthIn(l: Level, hollow: number, at: WorldPoint): boolean {
+    const x = l.cx * l.step - at.wx, z = l.cz * l.step - at.wz, half = l.step * this.size.steps * 0.5;
+    return this.paint.mouths.some((m) => {
+      const dx = Math.abs(m.x - x), dz = Math.abs(m.z - z), wide = m.radius + NEAR_MOUTH;
+      return Math.max(dx, dz) - wide < half && Math.max(dx, dz) + wide > hollow - 2 * l.step;
+    });
   }
 
   /**
@@ -446,11 +477,11 @@ export class GroundMesh {
       if (!l.mesh.visible || l.hole === 4) continue;
       if (l.read !== l.attribute.version) {
         l.read = l.attribute.version;
-        l.rim.measure(steps, (corner) => l.heights[corner * 2]);
+        l.rim.measure(steps, (corner) => l.heights[corner * 2], 1 + UNDER);
       }
       const { x, y, z } = l.mesh.position, half = (l.step * steps) / 2;
       // Toward its rim a square leans over to the next one's lines, which are never farther off than this.
-      if (!l.rim.draw(l.mesh.geometry, view, x - eye.x, y - eye.y, z - eye.z, half, l.step, 1 + half * 0.05)) l.mesh.geometry.setDrawRange(0, 0);
+      if (!l.rim.draw(l.mesh.geometry, view, x - eye.x, y - eye.y, z - eye.z, half, l.step * (1 + UNDER), 1 + half * 0.05)) l.mesh.geometry.setDrawRange(0, 0);
     }
   }
 
@@ -462,7 +493,7 @@ export class GroundMesh {
 
   dispose(): void {
     for (const l of this.levels) l.mesh.geometry.dispose();
-    for (const m of this.materials) m?.dispose();
+    for (const m of this.materials.values()) m.dispose();
     this.group.removeFromParent();
   }
 }

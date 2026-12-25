@@ -55,10 +55,17 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly helpers: HelperCount;
   /** To compare: the ground's shader, or the one it had before (`ground/paintOriginal.ts`). */
   readonly groundShader: GroundShader;
+  /** What the browser is asked for when the picture is first set up, so either counts from the next start on. */
+  readonly power: PowerChoice;
+  readonly smoothEdges: boolean;
 }
 
 export const GROUND_SHADERS = [{ id: 'new', label: 'New' }, { id: 'original', label: 'Original' }] as const;
 export type GroundShader = (typeof GROUND_SHADERS)[number]['id'];
+
+/** WebGL's `powerPreference`. */
+export const POWER_CHOICES = [{ id: 'high-performance', label: 'High performance' }, { id: 'default', label: 'Default' }] as const;
+export type PowerChoice = (typeof POWER_CHOICES)[number]['id'];
 
 /** How many helpers there may be. */
 export const HELPER_COUNTS = [{ id: '0', label: 'Off' }, { id: '3', label: '3' }, { id: '6', label: '6' }, { id: '10', label: '10' }] as const;
@@ -89,7 +96,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true,
-  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', groundShader: 'new', ownReach: Object.freeze({}),
+  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', groundShader: 'new', power: 'high-performance', smoothEdges: true, ownReach: Object.freeze({}),
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -110,6 +117,8 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   for (const id of ['myAnt', 'otherAnts'] as const) if (isAntDetail(from[id])) out[id] = from[id];
   if (HELPER_COUNTS.some((c) => c.id === from.helpers)) out.helpers = from.helpers;
   if (GROUND_SHADERS.some((c) => c.id === from.groundShader)) out.groundShader = from.groundShader;
+  if (POWER_CHOICES.some((c) => c.id === from.power)) out.power = from.power;
+  if (typeof from.smoothEdges === 'boolean') out.smoothEdges = from.smoothEdges;
   // All of them at once: a distance that isn't there follows its multiplier again.
   if ('ownReach' in from) out.ownReach = readOwn(from.ownReach);
   if (typeof from.blur === 'boolean') out.blur = from.blur;

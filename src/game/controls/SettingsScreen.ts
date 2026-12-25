@@ -10,7 +10,7 @@
 import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
 import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
-import { GROUND_SHADERS, HELPER_COUNTS, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings } from '../mine';
+import { GROUND_SHADERS, HELPER_COUNTS, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { SharePage } from './SharePage';
@@ -39,6 +39,8 @@ export interface SettingsScreenOptions {
   /** Find out what takes the time in a picture (`dev/`). */
   readonly onSlow?: () => void;
   readonly onSlowGround?: () => void;
+  /** Load the page anew. For tests to do otherwise. */
+  readonly onRestart?: () => void;
   /** How many triangles an ant of her kind has, drawn this fine, or null while that isn't known. */
   readonly antTriangles?: (detail: AntDetail) => number | null;
   readonly version: string;
@@ -304,6 +306,13 @@ export class SettingsScreen {
     const { mine } = this.options, shader = new Choices<GroundShader>('Ground shader', GROUND_SHADERS, (id) => mine.change({ groundShader: id }), 'Original is how the ground was worked out up to v3.0.33, to compare with. It goes by the texture distances, but not by the material ones.');
     this.shows.push((s) => shader.show(s.groundShader));
     into.append(shader.element);
+    const power = new Choices<PowerChoice>('Graphics power', POWER_CHOICES, (id) => mine.change({ power: id }), 'What the browser is asked for. High performance ran slower than Default on some iPhones. Counts from the next start of the game.');
+    const smooth = new Switch('Edge smoothing', (on) => mine.change({ smoothEdges: on }), 'Off, edges are rougher and there is less to draw. Counts from the next start of the game.');
+    this.shows.push((s) => {
+      power.show(s.power);
+      smooth.show(s.smoothEdges);
+    });
+    into.append(power.element, smooth.element, new Press('set-restart', 'Start the game again', 'Restart', this.options.onRestart ?? ((): void => window.location.reload()), 'For the two above. You come back to the start screen, and your world is kept.').element);
     run('set-record', 'Recorder', 'Record 60 seconds', 'Writes down once a second how fast the game is, where you are, where you look and what is drawn, while you play on. Then you can save it as a file and send it.', onRecord);
     run('set-slow', 'What’s slow?', 'Find out', 'Leaves out one part of the picture at a time and times the rest, to see what costs the most where you are. It takes a bit over a minute, and you stand still for it.', onSlow);
     run('set-slow-ground', 'What’s slow in the ground?', 'Find out', 'The same for the pieces the close ground’s colors are made of. Stand outside on the ground. It first waits up to 20 seconds for your phone to settle, then takes a bit over a minute. The ground looks odd meanwhile.', onSlowGround);

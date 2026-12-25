@@ -95,6 +95,65 @@ describe('the fine ground', () => {
     }
   });
 
+  it('goes on under the edge of the next finer square, so no light shines through where they meet', () => {
+    for (const quality of ['low', 'medium', 'high'] as const) {
+      setOrigin(PLACES.start);
+      const { mesh } = build(quality), { steps, levels } = MESH_SIZES[quality];
+      const at = walk(mesh, PLACES.start, 137), squares = mesh.group.children as THREE.Mesh[];
+      expect(squares).toHaveLength(levels);
+      squares.slice(1).forEach((square, i) => {
+        const inner = squares[i], step = square.scale.x, half = (steps / 4) * step, grid = square.geometry.getAttribute('position'), index = square.geometry.getIndex() as THREE.BufferAttribute, { start, count } = square.geometry.drawRange, cells = new Set<string>();
+        square.updateMatrixWorld(true);
+        const p = new THREE.Vector3();
+        for (let t = start; t < start + count; t += 3) {
+          let x = Infinity, z = Infinity;
+          for (let k = 0; k < 3; k += 1) {
+            p.fromBufferAttribute(grid, index.getX(t + k)).applyMatrix4(square.matrixWorld).sub(inner.position);
+            x = Math.min(x, p.x);
+            z = Math.min(z, p.z);
+          }
+          cells.add(`${Math.round(x / step)},${Math.round(z / step)}`);
+        }
+        // Its cells, counted from the middle of the finer square: the outermost ring of that one's place is there, the next isn't.
+        const edge = Math.round(half / step);
+        for (let k = -edge; k < edge; k += 1) for (const cell of [`${k},${-edge}`, `${k},${edge - 1}`, `${-edge},${k}`, `${edge - 1},${k}`]) expect(cells.has(cell), `${quality} ${square.name} ${cell}`).toBe(true);
+        for (let k = -edge + 1; k < edge - 1; k += 1) expect(cells.has(`${k},${-edge + 1}`), `${quality} ${square.name}`).toBe(false);
+      });
+      expect(at).toBeDefined();
+    }
+  });
+
+  it('cuts nothing out but where a nest has a mouth and past its own rim', () => {
+    setOrigin(PLACES.start);
+    const shape = new GroundShape(island.habitatAt), paint = new GroundPaint(shape), mesh = new GroundMesh(MESH_SIZES.high, paint, (wx, wz) => island.baseHeight(world(wx, wz)), island.baseHeight);
+    const cuts = (): string[] => (mesh.group.children as THREE.Mesh[]).map((m) => (m.material as THREE.Material).customProgramCacheKey().split(':')[3]);
+    const shaderOf = (m: THREE.Mesh): string => {
+      const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+      (m.material as THREE.Material).onBeforeCompile(shader as never, undefined as never);
+      return shader.fragmentShader;
+    };
+    mesh.update(PLACES.start, 0, 0);
+    expect(cuts()).toEqual([...Array<string>(7).fill('none'), 'rim']);
+    // Nothing in it that leaves a dot out: only then does the chip skip what lies behind a pebble.
+    expect(shaderOf(mesh.group.children[0] as THREE.Mesh)).not.toContain('discard');
+    // A mouth 40 cm off lies on the squares that reach there.
+    paint.dug(40, 0, 30, [{ from: { x: 40, y: 0, z: 0 }, along: { x: 0, y: -6, z: 3 }, radius: 2.2 }]);
+    mesh.update(PLACES.start, 0, 0);
+    const [near, far] = [cuts().indexOf('mouths'), cuts().lastIndexOf('mouths')];
+    expect(cuts().slice(0, 3)).toEqual(['none', 'none', 'none']);
+    expect(near).toBeGreaterThan(2);
+    expect(far).toBeLessThan(7);
+    for (const i of [near, 7]) expect(shaderOf(mesh.group.children[i] as THREE.Mesh)).toContain('uHoleFrom[i].w');
+    // Right by it, all round her.
+    paint.dug(2, 0, 30, [{ from: { x: 2, y: 0, z: 0 }, along: { x: 0, y: -6, z: 3 }, radius: 2.2 }]);
+    mesh.update(PLACES.start, 0, 0);
+    expect(cuts().slice(0, 2)).toEqual(['mouths', 'mouths']);
+    paint.dug(0, 0, 0, []);
+    mesh.update(PLACES.start, 0, 0);
+    expect(cuts()).toEqual([...Array<string>(7).fill('none'), 'rim']);
+    mesh.dispose();
+  });
+
   it('has every square inside the ball it is judged by, however far down she has come since it was begun', () => {
     setOrigin(PLACES.start);
     const { mesh } = build('medium');
