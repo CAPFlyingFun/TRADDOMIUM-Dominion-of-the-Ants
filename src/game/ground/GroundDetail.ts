@@ -23,7 +23,8 @@ import { MovedThings } from './moved';
 import { MovedView, type Mover } from './MovedView';
 import { NearShadow } from './NearShadow';
 import type { NearShadowSize } from './nearShadowSizes';
-import { GroundPaint } from './paint';
+import { SHEETS } from '../settings';
+import { GroundPaint, type GroundStyle, type PaintWay } from './paint';
 import type { GroundPiece } from './paintFast';
 import { GroundShape, HABITAT_STEP } from './shape';
 import { CombinedSurface, type Solid, type SolidSource, type SurfaceKind } from './surface';
@@ -92,6 +93,9 @@ export class GroundDetail implements SolidSource {
   private readonly here = new THREE.Vector3();
   private readonly heading = { x: 0, z: 0 };
   private speed = 0;
+  /** How high she is over the ground, cm. */
+  private above = 0;
+  private worn: GroundStyle | null = null;
   private frame = 0;
   private readonly unknown: number[] = [];
   private nodeX = NaN;
@@ -123,16 +127,36 @@ export class GroundDetail implements SolidSource {
     this.sun = options.sun ?? null;
   }
 
-  /** Paint the ground the way it was up to v3.0.33, or as it is. True when that changed: then whatever else wears the paint has to be told. */
-  useOriginal(yes: boolean): boolean {
-    if (!this.paint.useOriginal(yes)) return false;
-    this.mesh.repaint();
+  /** Paint the ground this way. True when that changed: then whatever else wears the paint has to be told. */
+  paintWay(way: PaintWay): boolean {
+    if (!this.paint.use(way)) return false;
+    this.mesh.wear();
     return true;
   }
 
-  /** For having its shaders built before they are needed (`GroundMesh.tryCuts`). */
-  tryCuts(yes: boolean | null): void {
-    this.mesh.tryCuts(yes);
+  /** Before the picture is taken: paint what is missing of the ground round her. Nobody sees it from high up or from down in a nest. */
+  paintAhead(gl: THREE.WebGLRenderer, eye: THREE.Vector3): void {
+    if (this.above >= SHEETS.from || this.rested) this.paint.sheets.rest();
+    else this.paint.ahead(gl, eye);
+    const { style } = this.paint;
+    if (style !== this.worn) this.mesh.wear();
+    this.worn = style;
+  }
+
+  /** The fine ground in this in place of its paint, or in its paint again. */
+  wearInstead(material: THREE.Material | null): void {
+    this.mesh.wearInstead(material);
+  }
+
+  /** Everything it may wear, for having its shaders built before they are needed (`GroundMesh.tryOn`). */
+  *tryOn(): Generator<void> {
+    for (const style of this.paint.styles) {
+      for (const cuts of ['none', 'mouths'] as const) {
+        this.mesh.tryOn({ cuts, style });
+        yield;
+      }
+    }
+    this.mesh.tryOn(null);
   }
 
   /** Paint the fine ground without one of its pieces (`GROUND_PIECES`), or whole again. To see what that takes. */
@@ -160,14 +184,15 @@ export class GroundDetail implements SolidSource {
     return { wear: () => swap(other), dispose: () => other.dispose() };
   }
 
-  /** How much of it there is: how fine the ground's bumps are, and how far off the loose grains are seen. What can be climbed stays as it is. */
-  setFoliage(foliage: Level): void {
+  /** How much of it there is: how fine the ground's bumps are, and how far off the loose grains are seen. What can be climbed stays as it is. True when the ground's mesh is another now. */
+  setFoliage(foliage: Level): boolean {
     this.things.setAmount(LOOSE_SHARE[foliage]);
-    if (foliage === this.foliage) return;
+    if (foliage === this.foliage) return false;
     this.foliage = foliage;
     this.mesh.dispose();
     this.mesh = this.meshOf(foliage);
     this.group.add(this.mesh.group);
+    return true;
   }
 
   /** The shadow map round her, or none. */
@@ -237,6 +262,7 @@ export class GroundDetail implements SolidSource {
   update(at: WorldPoint, height: number, dt: number, length: number): void {
     const above = Math.max(0, height - this.heightAt(at));
     const first = !this.was.known;
+    this.above = above;
     if (dt > 0 && !first) {
       const vx = (at.wx - this.was.wx) / dt, vz = (at.wz - this.was.wz) / dt;
       const moved = Math.min(2000, Math.hypot(vx, vz));
@@ -273,6 +299,7 @@ export class GroundDetail implements SolidSource {
     // After the things, which move the picture of what they darken.
     this.paint.moveTo(at, height);
     this.paint.length = length;
+    this.paint.sheets.update(above, this.speed, dt);
     this.paint.stand(Math.max(0, 1 - above / 0.8), this.shadow === null ? length : 0);
     this.fine = near ? this.mesh.radius : 0;
     this.paint.cut = this.fine;

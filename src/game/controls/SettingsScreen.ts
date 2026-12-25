@@ -303,7 +303,7 @@ export class SettingsScreen {
       this.shows.push((s) => helpers.show(s.helpers));
       into.append(helpers.element);
     }
-    const { mine } = this.options, shader = new Choices<GroundShader>('Ground shader', GROUND_SHADERS, (id) => mine.change({ groundShader: id }), 'Original is how the ground was worked out up to v3.0.33, to compare with. It goes by the texture distances, but not by the material ones.');
+    const { mine } = this.options, shader = new Choices<GroundShader>('Ground shader', GROUND_SHADERS, (id) => mine.change({ groundShader: id }), 'Painted once: the ground around you is painted when you come to it, and after that only looked at. From higher up it is worked out as before. Every frame: worked out again for every picture, as it was before. Original: as it was up to v3.0.33, without the material distances.');
     this.shows.push((s) => shader.show(s.groundShader));
     into.append(shader.element);
     const power = new Choices<PowerChoice>('Graphics power', POWER_CHOICES, (id) => mine.change({ power: id }), 'What the browser is asked for. High performance ran slower than Default on some iPhones. Counts from the next start of the game.');

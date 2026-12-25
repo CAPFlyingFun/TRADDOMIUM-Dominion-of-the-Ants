@@ -45,7 +45,7 @@ import { TEXTURE_CHOICES } from '../ground/materials';
 import { Pictures, reachUniforms } from '../ground/Pictures';
 import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
-import { GROUND_SHADERS, MineBox, POWER_CHOICES, type MySettings } from '../mine';
+import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
 import { HomeNest } from '../nest/HomeNest';
 import { birthPlace } from '../nest/plan';
 import { birthSpot } from '../nest/site';
@@ -239,7 +239,7 @@ export class World {
         this.slow.start();
       },
       onSlowGround: () => {
-        const words = this.under ? 'Go out of the nest first' : this.body.mode !== 'surface' ? 'Stand on the ground first' : this.mine.now.groundShader === 'original' ? 'Set Ground shader to New first' : '';
+        const words = this.under ? 'Go out of the nest first' : this.body.mode !== 'surface' ? 'Stand on the ground first' : this.mine.now.groundShader === 'original' ? 'Set Ground shader to Painted once first' : '';
         if (words !== '') {
           this.say(words);
           return;
@@ -286,17 +286,28 @@ export class World {
   /** What of the settings is not the island's own to see to. */
   private setGraphics({ view, foliage, shadows, groundShader, ...reach }: MySettings): void {
     reachUniforms(reachesOf(reach), this.pictures.uniforms);
-    this.useOriginal(groundShader === 'original');
-    this.detail.setFoliage(foliage);
+    const repainted = this.paintWay(groundShader);
+    // What the painted ground takes on the chip is given back where it isn't used.
+    if (groundShader !== 'new') this.detail.paint.sheets.letGo();
+    const remade = this.detail.setFoliage(foliage);
     this.detail.setShadow(SHADOWS[shadows].near);
+    // While she is in the settings, and not with her first jump. Before the first picture all of it is still to come.
+    if ((repainted || remade) && this.drawn > 1) this.tryGround();
   }
 
   /** The ground, the big sheet beyond it and a far mound share their shader. */
-  private useOriginal(yes: boolean): void {
-    if (!this.detail.useOriginal(yes)) return;
+  private paintWay(way: GroundShader): boolean {
+    if (!this.detail.paintWay(way)) return false;
     this.island.terrain.repaint();
     // It may not be there yet.
     (this.home as HomeNest | undefined)?.view.repaint();
+    return true;
+  }
+
+  /** Have the chip get ready all that the close ground may come to wear. */
+  private tryGround(): void {
+    const { detail, passes } = this;
+    for (const _ of detail.tryOn()) drawEach([detail.parts.ground], () => passes.render(this.scene, this.island.background));
   }
 
   /** How much of the graphics she chose is there, 0..1: plants grow and pictures load while she plays on. */
@@ -504,6 +515,7 @@ export class World {
     if (this.drawn === 1) this.drawAll();
     this.drawn += 1;
     this.look();
+    this.detail.paintAhead(this.options.gl, this.passes.near.position);
     this.passes.render(this.scene, this.island.background, apart ? this.partOf : null);
     if (apart) this.recorder.drawn(this.passes.triangles.parts);
     if (this.blur.showing) {
@@ -528,31 +540,27 @@ export class World {
 
   /** The fine ground in one color without any light, as cheap as it can be. */
   private readonly plainGround = (): (() => void) => {
-    const was: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
-    this.detail.parts.ground.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) was.push([o as THREE.Mesh, (o as THREE.Mesh).material]);
-    });
-    for (const [mesh] of was) mesh.material = PLAIN;
-    return () => {
-      for (const [mesh, material] of was) mesh.material = material;
-    };
+    this.detail.wearInstead(PLAIN);
+    return () => this.detail.wearInstead(null);
   };
 
   /** What the close ground's colors are made of, to see what each of it takes. */
   private groundParts(): readonly SlowPart[] {
-    const { detail, body, options: { gl } } = this, coarse = this.mine.now.foliage !== 'low', sharp = gl.getPixelRatio();
+    const { detail, body, options: { gl }, mine: { now: { groundShader, foliage } } } = this, coarse = foliage !== 'low', sharp = gl.getPixelRatio(), once = groundShader === 'new';
     const without = (piece: GroundPiece) => (): (() => void) => {
       detail.leaveOut(piece);
       return () => detail.leaveOut(null);
     };
-    const original = (): (() => void) => {
-      this.useOriginal(true);
-      return () => this.useOriginal(false);
+    const painted = (way: GroundShader) => (): (() => void) => {
+      this.paintWay(way);
+      return () => this.paintWay(groundShader);
     };
+    // Painted once, what is on the sheets costs the same whatever it is.
+    const pieces = GROUND_PIECES.filter((p) => !once || !(p === 'pictures' || p === 'grain' || p === 'sorts'));
     const bigger = coarse ? detail.otherTriangles(body.at, body.height, 'low') : null;
     this.bigger = bigger;
     // The chip gets every one of them ready now, or its first picture would be what is timed.
-    for (const way of [...GROUND_PIECES.map(without), original, ...(bigger === null ? [] : [bigger.wear])]) {
+    for (const way of [...pieces.map(without), painted('original'), ...(once ? [painted('each')] : []), ...(bigger === null ? [] : [bigger.wear])]) {
       const back = way();
       this.render();
       back();
@@ -561,15 +569,18 @@ export class World {
     return [
       { label: 'Depth in the pictures', without: without('depth') },
       { label: 'The light on their bumps', without: without('bumps') },
-      { label: 'The pictures, bumps and all', without: without('pictures') },
-      { label: 'Lumps, crumbs and fine grain', without: without('grain') },
-      { label: 'Blending soil, sand, rock, leaves', without: without('sorts') },
+      ...(once ? [] : [
+        { label: 'The pictures, bumps and all', without: without('pictures') },
+        { label: 'Lumps, crumbs and fine grain', without: without('grain') },
+        { label: 'Blending soil, sand, rock, leaves', without: without('sorts') },
+      ]),
       { label: 'Sharpness along a slant', without: without('slant') },
       { label: 'Shadows falling on it', without: without('shadows') },
       { label: 'Cutting out the nest and the rim', without: without('edges') },
       { label: 'With twice the work at corners', swap: true, without: without('corners') },
       ...(bigger === null ? [] : [{ label: 'With bigger triangles, as on Low', swap: true, without: bigger.wear }]),
-      { label: 'With the original ground shader', swap: true, without: original },
+      ...(once ? [{ label: 'With it all worked out every frame', swap: true, without: painted('each') }] : []),
+      { label: 'With the original ground shader', swap: true, without: painted('original') },
       // Of the whole picture, not only the ground: does it go by the number of dots at all?
       ...(sharp <= 1 ? [] : [{ label: `All at 1x sharpness and not ${Number(sharp.toFixed(2))}x`, swap: true, without: () => {
         gl.setPixelRatio(1);
@@ -590,10 +601,10 @@ export class World {
         for (const [o, parent] of was) parent?.add(o);
       };
     };
-    const sharp = gl.getPixelRatio(), { now } = this.mine, original = now.groundShader === 'original';
+    const sharp = gl.getPixelRatio(), { now } = this.mine, mine = now.groundShader, other = mine === 'new' ? 'each' : 'new';
     // The chip builds the other shader now, or its first picture would be what is timed.
-    if (!this.under) for (const yes of [!original, original]) {
-      this.useOriginal(yes);
+    if (!this.under) for (const way of [other, mine] as const) {
+      this.paintWay(way);
       this.render();
     }
     return [
@@ -627,9 +638,9 @@ export class World {
         scene.visible = false;
         return () => { scene.visible = true; };
       } },
-      ...(this.under ? [] : [{ label: `With the ${original ? 'new' : 'original'} ground shader`, swap: true, without: () => {
-        this.useOriginal(!original);
-        return () => this.useOriginal(original);
+      ...(this.under ? [] : [{ label: other === 'new' ? 'With the ground painted once' : 'With the ground worked out every frame', swap: true, without: () => {
+        this.paintWay(other);
+        return () => this.paintWay(mine);
       } }]),
       ...(now.textureReach === 100 && now.materialReach === 100 && Object.keys(now.ownReach).length === 0 ? [] : [{ label: 'With both distances at 100%', swap: true, without: () => {
         reachUniforms(reachesOf({ textureReach: 100, materialReach: 100, ownReach: {} }), this.pictures.uniforms);
@@ -691,8 +702,8 @@ export class World {
       },
       sharpness: gl.getPixelRatio(), dots: gl.domElement.width * gl.domElement.height,
       around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size },
-      now: { seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading, graphicsThere: Number(this.arrived.toFixed(2)), textureDistance: this.mine.now.textureReach, materialComplexityDistance: this.mine.now.materialReach, groundShader: this.mine.now.groundShader },
-      rewrites: { plantLists: island.objects.work.refreshes, groundThingLists: detail.parts.thingLists, plants: sent(island.objects.group), groundThings: sent(parts.things), closeGround: sent(parts.ground), islandGround: sent(island.terrain.group), sea: sent(island.ocean.group) },
+      now: { seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading, graphicsThere: Number(this.arrived.toFixed(2)), textureDistance: this.mine.now.textureReach, materialComplexityDistance: this.mine.now.materialReach, groundShader: this.mine.now.groundShader, groundOff: detail.paint.style },
+      rewrites: { plantLists: island.objects.work.refreshes, groundThingLists: detail.parts.thingLists, plants: sent(island.objects.group), groundThings: sent(parts.things), closeGround: sent(parts.ground), groundDotsPainted: detail.paint.sheets.allDots, islandGround: sent(island.terrain.group), sea: sent(island.ocean.group) },
     };
   }
 
@@ -726,10 +737,9 @@ export class World {
     this.showOutside(true);
     for (const other of [false, true]) {
       detail.wearThinned(other);
-      detail.tryCuts(other);
       drawEach(outside, () => passes.render(this.scene, island.background));
     }
-    detail.tryCuts(null);
+    this.tryGround();
     // And whatever she and other ants wear from farther off, whole and fading.
     for (const view of this.samples) {
       view.tryOn();
@@ -766,8 +776,8 @@ export class World {
 
   /** Advanced Detail and the ground's shader, a line for each, for every report. */
   private detailWords(): readonly (readonly [string, string])[] {
-    const { now } = this.mine;
-    return [['Texture distance', reachWords(now, 'texture')], ['Ground complexity', reachWords(now, 'material')], ['Ground shader', GROUND_SHADERS.find((g) => g.id === now.groundShader)?.label ?? '']];
+    const { now } = this.mine, painted = this.detail.paint.sheets.bytes;
+    return [['Texture distance', reachWords(now, 'texture')], ['Ground complexity', reachWords(now, 'material')], ['Ground shader', `${GROUND_SHADERS.find((g) => g.id === now.groundShader)?.label ?? ''}${painted > 0 ? `, ${Math.round(painted / 1_048_576)} MB` : ''}`]];
   }
 
   /** What the browser gave when the picture was set up, which is what counts, whatever is chosen for the next start. */

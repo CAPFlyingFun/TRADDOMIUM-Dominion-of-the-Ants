@@ -143,7 +143,7 @@ function moundOf(nest: Nest, paint: GroundPaint, baseAt: (wx: number, wz: number
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec2 uCentre;\nattribute float aDark;\nvarying vec2 vGroundXZ;\nvarying float vDark;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGroundXZ = (modelMatrix * vec4(position, 1.0)).xz - uCentre;\nvDark = aDark;');
-    paint.patch(shader, false);
+    paint.patch(shader, null);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vDark;')
       .replace('diffuseColor.rgb = ground.colour;', 'diffuseColor.rgb = ground.colour * (1.0 - 0.9 * smoothstep(0.1, 0.5, vDark));');

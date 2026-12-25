@@ -126,7 +126,7 @@ describe('the fine ground', () => {
   it('cuts nothing out but where a nest has a mouth and past its own rim', () => {
     setOrigin(PLACES.start);
     const shape = new GroundShape(island.habitatAt), paint = new GroundPaint(shape), mesh = new GroundMesh(MESH_SIZES.high, paint, (wx, wz) => island.baseHeight(world(wx, wz)), island.baseHeight);
-    const cuts = (): string[] => (mesh.group.children as THREE.Mesh[]).map((m) => (m.material as THREE.Material).customProgramCacheKey().split(':')[3]);
+    const cuts = (): string[] => (mesh.group.children as THREE.Mesh[]).map((m) => (m.material as THREE.Material).customProgramCacheKey().split(':')[4]);
     const shaderOf = (m: THREE.Mesh): string => {
       const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
       (m.material as THREE.Material).onBeforeCompile(shader as never, undefined as never);
@@ -152,6 +152,37 @@ describe('the fine ground', () => {
     mesh.update(PLACES.start, 0, 0);
     expect(cuts()).toEqual([...Array<string>(7).fill('none'), 'rim']);
     mesh.dispose();
+  });
+
+  it('wears what it is told to, also after her next step', () => {
+    setOrigin(PLACES.start);
+    const paint = new GroundPaint(new GroundShape(island.habitatAt)), mesh = new GroundMesh(MESH_SIZES.high, paint, (wx, wz) => island.baseHeight(world(wx, wz)), island.baseHeight);
+    const worn = (): Set<THREE.Material> => new Set((mesh.group.children as THREE.Mesh[]).map((m) => m.material as THREE.Material));
+    const styles = (): string => [...new Set([...worn()].map((m) => m.customProgramCacheKey().split(':')[5]))].join();
+    const go = (): void => { mesh.update(PLACES.start, 0, 0); };
+    go();
+    expect(styles()).toBe('each');
+    // All of it plain, to time the rest: on every square, and for as long as it takes.
+    const plain = new THREE.MeshBasicMaterial();
+    mesh.wearInstead(plain);
+    go();
+    expect([...worn()]).toEqual([plain]);
+    mesh.wearInstead(null);
+    expect(worn().has(plain)).toBe(false);
+    for (const style of paint.styles) {
+      mesh.tryOn({ cuts: 'mouths', style });
+      expect(styles()).toBe(style);
+    }
+    mesh.tryOn(null);
+    paint.use('original');
+    go();
+    expect(styles()).toBe('original');
+    // Meshes of other sizes bend elsewhere, so they never share a shader.
+    const other = new GroundMesh(MESH_SIZES.low, paint, () => 0, () => 0);
+    expect((other.group.children[0] as THREE.Mesh & { material: THREE.Material }).material.customProgramCacheKey()).not.toBe((mesh.group.children[0] as THREE.Mesh & { material: THREE.Material }).material.customProgramCacheKey());
+    other.dispose();
+    mesh.dispose();
+    paint.dispose();
   });
 
   it('has every square inside the ball it is judged by, however far down she has come since it was begun', () => {

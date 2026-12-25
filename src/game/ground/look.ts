@@ -21,6 +21,6 @@ export class GroundLook implements TerrainLook {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform vec2 uCentre;\nvarying vec2 vGroundXZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGroundXZ = (modelMatrix * vec4(position, 1.0)).xz - uCentre;');
-    this.paint.patch(shader, false);
+    this.paint.patch(shader, null);
   }
 }

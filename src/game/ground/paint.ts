@@ -3,25 +3,38 @@
  * for the island's big sheet beyond it. Both go by the same rules for the same
  * position, so there is no line where one ends and the other begins. This is
  * what they are handed and where it goes in; the shaders themselves are in
- * `paintFast.ts`, and the one before it in `paintOriginal.ts`.
+ * `paintFast.ts`, and the one before it in `paintOriginal.ts`. Round her the
+ * ground is painted once, onto sheets, and read from there (`Sheets.ts`).
  *
  * It reads the pictures in `tiles.ts` exactly as `shape.ts` does, so the light
  * falls on the bumps she walks over. From near to far: grains, crumbs, lumps,
  * patches of sand and litter, then the green of what grows there.
  */
 import * as THREE from 'three';
-import type { WorldPoint } from '../../engine/world/coords';
+import { world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import { Contact, CONTACT_WIDTH } from './Contact';
 import { SKY_SHARE, nearSunLoop } from './NearShadow';
 import { HABITAT_SIDE, HABITAT_STEP, LAYINGS, type GroundShape, type Laying } from './shape';
 import { DEPTH_LENGTHS, SPOT } from '../settings';
 import type { Vec3 } from '../vec';
-import { CORNER, CORNER_AGAIN, CORNER_HEAD, FAR_GLSL, NEAR_GLSL, type GroundPiece } from './paintFast';
+import { BOTH_GLSL, CORNER, CORNER_AGAIN, CORNER_HEAD, FAR_GLSL, NEAR_GLSL, SHEETS_GLSL, type GroundPiece } from './paintFast';
 import { f, ORDER, PHOTO_NAMES, PHOTOS } from './paintNumbers';
 import { ORIGINAL_GLSL } from './paintOriginal';
 import { LEVELS_GLSL, noPictures, type PictureUniforms } from './Pictures';
+import { Sheets } from './Sheets';
 import { LAYER, LAYER_COUNT, TILE_SIDE, tiles } from './tiles';
+
+/** How the ground is painted: round her once, onto sheets (`new`); all of it anew for every dot of every picture (`each`); or as it was up to v3.0.33. */
+export type PaintWay = 'new' | 'each' | 'original';
+
+/**
+ * What the fine ground wears: all of it read off the sheets, all of it worked out, one going over to the other, or the
+ * original. She walks on the sheets. From higher up more of the ground is close to the eye than they have fine enough, so
+ * there it is worked out, as it always was.
+ */
+export type GroundStyle = 'sheets' | 'each' | 'both' | 'original';
+const STYLE_GLSL: Readonly<Record<GroundStyle, string>> = Object.freeze({ sheets: SHEETS_GLSL, each: NEAR_GLSL, both: BOTH_GLSL, original: ORIGINAL_GLSL });
 
 type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
 
@@ -43,7 +56,11 @@ export class GroundPaint {
   private readonly heap = new THREE.Vector3();
   /** Where the holes are, measured from her, and how far round that they reach, cm. */
   mouths: readonly { readonly x: number; readonly z: number; readonly radius: number }[] = [];
-  private original = false;
+  private way: PaintWay = 'new';
+  /** The ground round her, painted. */
+  readonly sheets: Sheets;
+  /** Where she is. */
+  private at: WorldPoint = world(0, 0);
   private less: GroundPiece | null = null;
   private uploaded = -1;
   private sinceUpload = 0;
@@ -77,6 +94,8 @@ export class GroundPaint {
     this.uniforms.uHoleFrom = { value: this.holeFrom };
     this.uniforms.uHoleAlong = { value: this.holeAlong };
     this.uniforms.uHeap = { value: this.heap };
+    this.sheets = new Sheets({ ...this.uniforms });
+    Object.assign(this.uniforms, this.sheets.uniforms);
   }
 
   /**
@@ -115,6 +134,7 @@ export class GroundPaint {
 
   /** Point everything at the ant. Positions in the shader are measured from her, which keeps them exact. */
   moveTo(at: WorldPoint, height: number): void {
+    this.at = world(at.wx, at.wz);
     const here = toLocal(at);
     this.her.set(here.lx, height, here.lz);
     this.centre.set(here.lx, here.lz);
@@ -136,16 +156,36 @@ export class GroundPaint {
     }
   }
 
-  /** Which of its two shaders the ground is painted with, for a material's program key. */
+  /** Which shader what lies beyond the fine ground is painted with, for a material's program key. */
   get shader(): string {
-    return this.original ? 'original' : `fast:1${this.less === null ? '' : `:${this.less}`}`;
+    return this.way === 'original' ? 'original' : 'fast:2';
   }
 
-  /** Painted the old way, to compare with (`paintOriginal.ts`). True when that is news: whoever is painted then has to be told. */
-  useOriginal(yes: boolean): boolean {
-    if (yes === this.original) return false;
-    this.original = yes;
+  /** What the fine ground wears just now. */
+  get style(): GroundStyle {
+    return this.way === 'new' ? this.sheets.shown : this.way;
+  }
+
+  /** All that it may wear while it is painted this way. */
+  get styles(): readonly GroundStyle[] {
+    return this.way === 'new' ? ['sheets', 'both', 'each'] : [this.way];
+  }
+
+  /** The same for the fine ground. */
+  keyOf(style: GroundStyle): string {
+    return `${style}:2${this.less === null || style === 'original' ? '' : `:${this.less}`}`;
+  }
+
+  /** Painted this way from now on. True when that is news: whoever is painted then has to be told. */
+  use(way: PaintWay): boolean {
+    if (way === this.way) return false;
+    this.way = way;
     return true;
+  }
+
+  /** Before the picture is taken: what is missing of the ground round her is painted. */
+  ahead(gl: THREE.WebGLRenderer, eye: THREE.Vector3): void {
+    if (this.way === 'new') this.sheets.draw(gl, this.at, eye.x - this.her.x, eye.z - this.her.z);
   }
 
   /** Paint the fine ground without one of its pieces, or with twice the work at its corners, to see what that takes. Whoever wears the paint has to be told. */
@@ -154,23 +194,23 @@ export class GroundPaint {
   }
 
   /**
-   * Paint a Lambert material's fragments as ground. `inside`: this is the fine ground, not the big sheet. `rim`: it goes
+   * Paint a Lambert material's fragments as ground. `inside`: this is the fine ground and so it is painted, or null: it is the big sheet. `rim`: it goes
    * out past the circle the fine ground ends at. Its corners know
    * `vGroundXZ`, `gStep` and `gBend` by the time they come to the fog.
    */
-  patch(shader: Shader, inside: boolean, rim = inside): void {
+  patch(shader: Shader, inside: GroundStyle | null, rim = inside !== null): void {
     Object.assign(shader.uniforms, this.uniforms);
-    const { original } = this, less = inside && !original ? this.less : null;
-    if (inside && !original) shader.vertexShader = shader.vertexShader.replace('void main() {', `${CORNER_HEAD}\nvoid main() {`).replace('#include <fog_vertex>', `#include <fog_vertex>\n${CORNER}${less === 'corners' ? CORNER_AGAIN : ''}`);
+    const original = inside === null ? this.way === 'original' : inside === 'original', less = inside !== null && !original ? this.less : null;
+    if (inside !== null && !original) shader.vertexShader = shader.vertexShader.replace('void main() {', `${CORNER_HEAD}\nvoid main() {`).replace('#include <fog_vertex>', `#include <fog_vertex>\n${CORNER}${less === 'corners' ? CORNER_AGAIN : ''}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${less === null ? '' : `#define WITHOUT_${less.toUpperCase()}\n`}${original ? ORIGINAL_GLSL : inside ? NEAR_GLSL : FAR_GLSL}`)
+      .replace('#include <common>', `#include <common>\n${less === null ? '' : `#define WITHOUT_${less.toUpperCase()}\n`}${original ? ORIGINAL_GLSL : inside !== null ? STYLE_GLSL[inside] : FAR_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float groundOut = dot(vGroundXZ, vGroundXZ);
-        ${inside ? less === 'edges' || !rim ? '' : 'if (groundOut > uCut * uCut) discard;' : 'float cutIn = max(uCut - 1.5, 0.0);\n        if (groundOut < cutIn * cutIn) discard;'}
+        ${inside !== null ? less === 'edges' || !rim ? '' : 'if (groundOut > uCut * uCut) discard;' : 'float cutIn = max(uCut - 1.5, 0.0);\n        if (groundOut < cutIn * cutIn) discard;'}
         vec3 toEye = inverseTransformDirection(normalize(vViewPosition), viewMatrix);
         ${LEVELS_GLSL}
-        GroundLook ground = paintGround(vGroundXZ, toEye.xz / max(toEye.y, 0.42), length(vViewPosition), ${inside ? 'vec3(0.2)' : 'diffuseColor.rgb'});
-        ${inside ? `{
+        GroundLook ground = paintGround(vGroundXZ, toEye.xz / max(toEye.y, 0.42), length(vViewPosition), ${inside !== null ? 'vec3(0.2)' : 'diffuseColor.rgb'});
+        ${inside !== null ? `{
           vec2 mark = vGroundXZ / ${f(CONTACT_WIDTH)} + uContactAt;
           vec2 rim = abs(mark - 0.5) * 2.0;
           float under = texture(uContact, mark).r * (1.0 - smoothstep(0.8, 1.0, max(rim.x, rim.y)));
@@ -184,14 +224,15 @@ export class GroundPaint {
           vec3 up = inverseTransformDirection(normal, viewMatrix);
           vec2 tilt = -up.xz / max(up.y, 0.15) + ground.slope;
           normal = normalize((viewMatrix * vec4(-tilt.x, 1.0, -tilt.y, 0.0)).xyz);
-          if (uPhoto > 0.0) normal = raised(normal, -vViewPosition, ground.rise);
+          ${inside === 'sheets' ? '// The bumps of the pictures are in it already.' : 'if (uPhoto > 0.0) normal = raised(normal, -vViewPosition, ground.rise);'}
         }`)
-      .replace('#include <lights_fragment_begin>', nearSunLoop('ground.sun', original ? undefined : inside ? 'few > 0.0' : 'false'))
+      .replace('#include <lights_fragment_begin>', nearSunLoop('ground.sun', original ? undefined : inside !== null ? 'few > 0.0' : 'false'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
     if (less === 'shadows') shader.fragmentShader = shader.fragmentShader.replace('bool looks = true;', 'bool looks = false;');
   }
 
   dispose(): void {
+    this.sheets.dispose();
     this.pictures.dispose();
     this.habitat.dispose();
     this.contact.dispose();

@@ -13,6 +13,7 @@
  */
 import { MATERIALS, type MaterialName } from './materials';
 import { PICTURES_GLSL, reads } from './Pictures';
+import { SHEETS } from '../settings';
 import { HABITAT_SIDE, HABITAT_STEP, LAYINGS, RISE } from './shape';
 import { LAYER, LAYER_COUNT, TILE_SIDE, tiles } from './tiles';
 import { colour, DEEP_TO, f, layerOf, LIGHT_GAIN, LITTER_FADE, ORDER, photoLay, PHOTO_NAMES, PHOTOS, PLAIN, STANDS } from './paintNumbers';
@@ -35,6 +36,7 @@ uniform sampler2DArray uHabitat;
 uniform vec4 uLay[${ORDER.length}];
 uniform vec2 uHabitatAt;
 uniform vec3 uHeap;
+#ifndef ONCE
 /** Which sorts of ground a point is made of, all together 1. */
 varying vec4 vSorts;
 varying vec4 vNoise;
@@ -43,6 +45,7 @@ varying vec4 vWide;
 varying vec4 vPlace;
 /** The broad lumps and ripples: how they lean and how high they are. */
 varying vec3 vBroad;
+#endif
 
 struct Land { vec4 sorts; vec4 noise; vec4 wide; vec4 place; };
 const float STEEP[${LAYER_COUNT}] = float[${LAYER_COUNT}](${Array.from(tiles().steepest, (s) => s.toFixed(3)).join(', ')});
@@ -66,11 +69,27 @@ Land landAt(vec2 p, vec4 noise, vec4 wide) {
 }
 `;
 
+/** The broad lumps and ripples of a place. `step_`: how far apart places are asked about, cm, as a power of two. No picture is read finer than that. */
+const BROAD = /* glsl */ `
+vec4 cornerTile(vec4 lay, int layer, vec2 p, float lod) { return textureLod(uTiles, vec3(turned(lay) * p + lay.zw, float(layer)), max(lod, 0.0)); }
+vec3 broadAt(vec4 sorts, vec2 p, float step_) {
+  float tall = dot(sorts, vec4(${f(RISE.soil.broad)}, ${f(RISE.sand.broad * 0.2)}, ${f(RISE.rock.broad)}, ${f(RISE.litter.broad)})), sand = sorts.y;
+  vec4 a = cornerTile(${slot('broadA')}, ${LAYER.lumps}, p, step_ + ${dots('broadA')}), b = cornerTile(${slot('broadB')}, ${LAYER.lumps}, p, step_ + ${dots('broadB')});
+  vec3 broad = vec3((leaning(a, ${slot('broadA')}, ${LAYER.lumps}) * 0.62 + leaning(b, ${slot('broadB')}, ${LAYER.lumps}) * 0.38) * tall, a.b * 0.62 + b.b * 0.38);
+  if (sand > 0.004) {
+    vec4 w = cornerTile(${slot('wind')}, ${LAYER.ripples}, p, step_ + ${dots('wind')});
+    broad.xy += leaning(w, ${slot('wind')}, ${LAYER.ripples}) * (0.8 * ${f(RISE.sand.broad)} * sand);
+    broad.z = mix(broad.z, w.b, sand * 0.7);
+  }
+  return broad;
+}
+`;
+
 /** For the mesh's own corners: goes before its `main`. */
 export const CORNER_HEAD = /* glsl */ `
 ${LAND}
-vec4 cornerTile(vec4 lay, int layer, vec2 p, float lod) { return textureLod(uTiles, vec3(turned(lay) * p + lay.zw, float(layer)), max(lod, 0.0)); }
-/** apart: how far the next corner is, cm. No picture is read finer than that. */
+${BROAD}
+/** apart: how far the next corner is, cm. */
 void corner(vec2 p, float apart) {
   float step_ = log2(apart);
   Land land = landAt(p, cornerTile(${slot('patch')}, ${LAYER.patch}, p, step_ + ${dots('patch')}), cornerTile(${slot('far')}, ${LAYER.patch}, p, step_ + ${dots('far')}));
@@ -78,14 +97,7 @@ void corner(vec2 p, float apart) {
   vNoise = land.noise;
   vWide = land.wide;
   vPlace = land.place;
-  float tall = dot(land.sorts, vec4(${f(RISE.soil.broad)}, ${f(RISE.sand.broad * 0.2)}, ${f(RISE.rock.broad)}, ${f(RISE.litter.broad)})), sand = land.sorts.y;
-  vec4 a = cornerTile(${slot('broadA')}, ${LAYER.lumps}, p, step_ + ${dots('broadA')}), b = cornerTile(${slot('broadB')}, ${LAYER.lumps}, p, step_ + ${dots('broadB')});
-  vBroad = vec3((leaning(a, ${slot('broadA')}, ${LAYER.lumps}) * 0.62 + leaning(b, ${slot('broadB')}, ${LAYER.lumps}) * 0.38) * tall, a.b * 0.62 + b.b * 0.38);
-  if (sand > 0.004) {
-    vec4 w = cornerTile(${slot('wind')}, ${LAYER.ripples}, p, step_ + ${dots('wind')});
-    vBroad.xy += leaning(w, ${slot('wind')}, ${LAYER.ripples}) * (0.8 * ${f(RISE.sand.broad)} * sand);
-    vBroad.z = mix(vBroad.z, w.b, sand * 0.7);
-  }
+  vBroad = broadAt(land.sorts, p, step_);
 }
 `;
 /** And in it, where the corner's place (`vGroundXZ`), its square's step and how far it bends onto the next one's lines are known. */
@@ -273,9 +285,19 @@ vec3 seamless(sampler2D map, float layer, vec2 at, vec2 dx, vec2 dy, float slow,
 }
 `;
 
-/** The fine ground round her. */
-export const NEAR_GLSL = /* glsl */ `${HEAD}
-${SPARING_GLSL}
+/** What a point of the fine ground looks like, all of it worked out: once `sparing()` has been asked and `gx` and `gy` are known. With `ONCE` it is painted flat, for `Sheets.ts`: as it lies, seen by nobody. */
+const WORKED_OUT = /* glsl */ `
+#ifdef ONCE
+${BROAD}
+/** How the ground leans where its pictures lie flat, and how high the picture is that there is most of, 0..1. */
+vec2 flatSlope = vec2(0.0);
+float height = 0.5;
+float heightOf(float layer, vec4 lay, vec2 p, float slow) {
+  mat2 m = turned(lay);
+  float k = slow * 8.0;
+  return mix(0.5, textureGrad(uRelief, vec3(m * p + lay.zw + sin(vec2(3.0, 7.0) * floor(k + 0.5)), layer), m * gx, m * gy).z, smoothstep(0.0, 0.2, abs(fract(k) - 0.5)));
+}
+#endif
 /** Add a share of one tile to a running total: its lean, then its height and its grains' own shades. */
 void lay(inout vec4 sum, float share, vec4 at, int layer, float tall, vec2 p) {
   if (share < 0.02) return;
@@ -326,14 +348,14 @@ vec3 before(float layer, vec4 lay, float tall, vec2 p, vec2 slant, float slow) {
   return vec3(slant * (line - 0.5) * tall * sure, mix(0.5, line, sure));
 }
 
-GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
-  sparing();
-  gx = dFdx(p);
-  gy = dFdy(p);
-  even(gx, gy);
-
+GroundLook workedOut(vec2 p, vec2 slant, float away) {
+#ifdef ONCE
+  Land land = landHere(p);
+  vec3 vBroad = broadAt(land.sorts, p, log2(max(gx.x, 1e-4)));
+#else
   Land land = Land(vSorts, vNoise, vWide, vPlace);
-  if (away > ${f(CORNERS_TO)}) land = landHere(p);${PARTS}
+  if (away > ${f(CORNERS_TO)}) land = landHere(p);
+#endif${PARTS}
   vec4 sorts = land.sorts;
 #ifdef WITHOUT_SORTS
   sorts = step(max(max(sorts.x, sorts.y), max(sorts.z, sorts.w)), sorts);
@@ -354,7 +376,15 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
 
   // Close to, the ground has depth: everything below is asked for where the eye really meets it.
   float high = 0.5;
-#ifndef WITHOUT_DEPTH
+#ifdef ONCE
+  if (uPhoto * uDeep > 0.0) {
+    float most = max(max(soil, sand * all), max(rock, litter));
+    height = most == litter ? heightOf(${layerOf('litter')}, ${photoLay('litter')}, p, noise.b) : most == soil ? heightOf(${layerOf('soil')}, ${photoLay('soil')}, p, noise.b)
+      : most == rock ? heightOf(${layerOf('lava')}, ${photoLay('lavaClose')}, p, noise.g) : heightOf(${layerOf('sand')}, ${photoLay('sand')}, p, noise.b);
+  }
+  // How far it stands up is for whoever looks at it to say.
+  stands = uDeep;
+#elif !defined(WITHOUT_DEPTH)
   if (uPhoto * stands * pics > 0.0 && away < ${f(DEEP_TO)}) {
     float most = max(max(soil, sand * all), max(rock, litter)), share = uPhoto * stands * smoothstep(0.45, 0.8, most) * (1.0 - smoothstep(${f(DEEP_TO * 0.4)}, ${f(DEEP_TO)}, away));
     if (share > 0.01) {
@@ -387,6 +417,9 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
     }
     float is = 1.0 - bare, near = 1.0 - smoothstep(120.0, 260.0, away);
     slope = (vBroad.xy + m.xy) * is * strong;
+#ifdef ONCE
+    flatSlope = slope;
+#endif
     hollow = mix(vBroad.z, 0.5, bare);
     mid.zw = mix(m.zw, mid.zw, bare);
     if (near > 0.0) {
@@ -395,6 +428,9 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
       lay(n, rock, ${slot('fine')}, ${LAYER.fineRock}, 0.045, p);
       lay(n, litter, ${slot('fine')}, ${LAYER.fineLitter}, 0.055, p);
       fine.zw = mix(vec2(0.5), n.zw, near * is);
+#ifdef ONCE
+      flatSlope += n.xy * near * is;
+#endif
       slope += n.xy * near * is * (1.0 - 0.5 * drawn * stands);
       // Closer still, the grains have grains.
       float close = (1.0 - smoothstep(12.0, 40.0, away)) * is * (1.0 - simple);
@@ -404,6 +440,9 @@ GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
         lay(tiny, sand, ${slot('tiny')}, ${LAYER.fineSand}, 0.018, p);
         lay(tiny, rock, ${slot('tiny')}, ${LAYER.fineRock}, 0.016, p);
         slope += tiny.xy * close * (1.0 - 0.7 * drawn * stands);
+#ifdef ONCE
+        flatSlope += tiny.xy * close;
+#endif
         fine.w += (tiny.w - 0.5) * 0.55 * close;
         nook = mix(1.0, mix(0.5, 1.12, smoothstep(0.1, 0.7, tiny.z)), close);
       }
@@ -466,7 +505,201 @@ ${COLOURS}
   c *= mix(1.0, mix(0.55, 1.16, smoothstep(0.12, 0.85, high)), smoothstep(0.0, 0.02, abs(high - 0.5)) * mix(0.9, 0.35, drawn));
   // Plain, each sort of ground is as bright as its grain, whose small shadows it no longer has.
   c *= ${PLAINLY};
+#ifndef ONCE
 ${GROWN}
+#endif
   return GroundLook(c, slope, 1.0, rise);
+}
+`;
+
+/** The fine ground round her, all of it worked out for every dot of every picture. */
+export const NEAR_GLSL = /* glsl */ `${HEAD}
+${SPARING_GLSL}
+${WORKED_OUT}
+GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
+  sparing();
+  gx = dFdx(p);
+  gy = dFdy(p);
+  even(gx, gy);
+  return workedOut(p, slant, away);
+}
+`;
+
+/** cm across a dot of each sheet, how far round her a sheet is to be read, and from where on the next one comes in. */
+export const SHEET_TEXELS = Object.freeze(Array.from({ length: SHEETS.count }, (_, k) => SHEETS.finest * (k < SHEETS.count - 1 ? 2 ** k : SHEETS.last)));
+const LAST = SHEETS.count - 1;
+const PACK = /* glsl */ `
+/** How a slope lies in a byte: finely where it is gentle. */
+vec4 packed(vec4 s) { return 0.5 + 0.5 * s / (abs(s) + ${f(SHEETS.gentle)}); }
+vec4 unpacked(vec4 b) { vec4 q = b * 2.0 - 1.0; return ${f(SHEETS.gentle)} * q / max(1.0 - abs(q), 0.02); }
+`;
+
+/** Painting it: what is worked out of a point goes down as two dots, its colour and height and its two slopes. */
+export const ONCE_VERTEX = /* glsl */ `
+/** Where the sheet's first dot would be, from her, if it lay on without an end from this patch. */
+attribute vec2 aFrom;
+flat varying vec2 vFrom;
+void main() {
+  vFrom = aFrom;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+export const ONCE_FRAGMENT = /* glsl */ `
+#define ONCE
+layout(location = 0) out vec4 outLook;
+layout(location = 1) out vec4 outLean;
+${HEAD}
+${SPARING_GLSL}
+${WORKED_OUT}
+${PACK}
+flat varying vec2 vFrom;
+/** How wide a dot is. For whom it is painted: how far from her, and from the eye. */
+uniform float uTexel;
+uniform vec2 uFor;
+void main() {
+  vec2 p = vFrom + gl_FragCoord.xy * uTexel;
+  // Read a little sharper than a dot is wide: it is blended once more with its neighbours when it is looked at.
+  gx = vec2(uTexel * ${f(SHEETS.sharper)}, 0.0);
+  gy = vec2(0.0, uTexel * ${f(SHEETS.sharper)});
+  levels(uFor.x);
+  sparing();
+  GroundLook look = workedOut(p, vec2(0.0), uFor.y);
+  // The pictures' own bumps, as \`raised\` would tilt the light by them.
+  vec2 lift = look.rise / gx.x;
+  lift *= sqrt(1.0 + dot(look.slope, look.slope)) / (1.0 + length(lift) * 0.35);
+  // A byte is a coarse step in the dark: which side of it a dot falls on is left to chance, or plain ground would have contours.
+  float chance = fract(52.9829189 * fract(dot(mod(gl_FragCoord.xy, 256.0), vec2(0.06711056, 0.00583715)))) - 0.5;
+  outLook = vec4(sqrt(max(look.colour, 0.0) / ${f(SHEETS.brightest)}) + chance / 255.0, height);
+  outLean = packed(vec4(look.slope + lift, flatSlope));
+}
+`;
+
+/** The same point read from the sheets `Sheets.ts` keeps painted. What goes by the eye is worked out here: depth, shadows, light. */
+const OFF_SHEETS = /* glsl */ `
+${PACK}
+uniform sampler2DArray uSheets;
+uniform sampler2DArray uLeans;
+/** Where she is on each sheet, how much of it a centimetre is, and how far round her it is to be read. */
+uniform vec4 uSheetAt[${SHEETS.count}];
+/** From where on the next one comes in, cm. */
+uniform float uSheetIn[${SHEETS.count}];
+/** The middle of them all, from her. */
+uniform vec2 uSheetMid;
+/** The finest there is just now. */
+uniform float uFinest;
+vec3 onSheet(int k, vec2 p) { return vec3(p * uSheetAt[k].z + uSheetAt[k].xy, float(k)); }
+/** \`before\`, off the sheets. */
+vec3 meets(int k, float tall, vec2 p, vec2 slant) {
+  vec2 by = slant * tall;
+  float line = 1.0, over = 1.0, was = 0.0, high = 0.0;
+  for (int i = 0; i < ${DEEP_STEPS}; i++) {
+    high = textureLod(uSheets, onSheet(k, p + by * (line - 0.5)), 0.0).a;
+    if (high >= line) break;
+    over = line;
+    was = high;
+    line -= ${f(1 / DEEP_STEPS)};
+  }
+  float a = over - was, b = high - line;
+  if (line < 1.0 && a + b > 0.0) {
+    float guess = mix(over, line, a / (a + b));
+    float there = textureLod(uSheets, onSheet(k, p + by * (guess - 0.5)), 0.0).a;
+    if (there >= guess) { b = there - guess; line = guess; } else { a = guess - there; over = guess; }
+    line = mix(over, line, clamp(a / max(a + b, 1e-4), 0.0, 1.0));
+  }
+  return vec3(by * (line - 0.5), line);
+}
+GroundLook offSheets(vec2 p, vec2 slant, float away) {
+  // A dot seen at a slant is long and thin: it is so many looks in a row, and what is left over looks softer (\`even\`).
+  float x = length(gx), y = length(gy), long_ = max(x, y), short_ = max(min(x, y), 1e-9), most = mix(mix(4.0, 2.0, simple), 1.0, few);
+#ifdef WITHOUT_SLANT
+  most = 1.0;
+#endif
+  float q = long_ / (short_ * most), dot_ = q <= 1.0 ? short_ : long_ * pow(q, -0.15) / most;
+  int looks = int(clamp(ceil(long_ / short_ - 0.35), 1.0, ceil(most - 0.05)));
+
+  // Which sheet: by how fine a dot is, by how far round her each reaches, and by what is painted already.
+  float natural = log2(dot_ * ${f(1 / SHEETS.finest)}) - mix(${f(SHEETS.finer)}, ${f(SHEETS.finerLong)}, clamp(q - 1.0, 0.0, 1.0)), blurred = log2(max(long_ / most, short_) * ${f(1 / SHEETS.finest)}) + 1.0;
+  int k = 0;
+  vec2 off = abs(p - uSheetMid);
+  float out_ = max(off.x, off.y);
+  for (int i = 0; i < ${LAST}; i++) if (out_ >= uSheetAt[i].w) k = i + 1;
+  float ring = k < ${LAST} ? float(k) + clamp((out_ - uSheetIn[k]) / (uSheetAt[k].w - uSheetIn[k]), 0.0, 1.0) : float(k);
+  if (natural > ${f(LAST - 1)}) natural = ${f(LAST - 1)} + (natural - ${f(LAST - 1)}) * ${f(Number((1 / (Math.log2(SHEETS.last) - LAST + 1)).toFixed(4)))};
+  natural = max(natural, 0.0);
+  float lod = min(max(max(floor(natural) + smoothstep(0.2, 0.85, fract(natural)), ring), uFinest), ${f(LAST)});
+  k = min(int(lod), ${LAST - 1});
+  float part = lod - float(k);
+
+  float high = 0.5, drawn = 0.0;
+#ifndef WITHOUT_DEPTH
+  if (uPhoto * stands * pics > 0.0 && away < ${f(DEEP_TO)}) {
+    // Off the mesh's corners, as it always was: these are not on the sheets.
+    float sort = vWide.a + 0.35 * (vNoise.a - 0.5), all = smoothstep(0.6, 0.72, sort), soil = vSorts.x, sand = vSorts.y * all, rock = vSorts.z, litter = vSorts.w;
+    float most_ = max(max(soil, sand), max(rock, litter)), share = uPhoto * stands * smoothstep(0.45, 0.8, most_) * (1.0 - smoothstep(${f(DEEP_TO * 0.4)}, ${f(DEEP_TO)}, away));
+    drawn = uPhoto * (litter + sand);
+    if (share > 0.01) {
+      float tall = most_ == litter ? ${deep('litter')} : most_ == soil ? ${deep('soil')} : most_ == rock ? ${deep('lava', PHOTOS.lavaClose.size)} : ${deep('sand')};
+      vec3 to = meets(clamp(int(max(lod, blurred) + 0.5), 0, ${LAST - 1}), tall, p, slant);
+      p += to.xy * share;
+      high = mix(0.5, to.z, share);
+    }
+  }
+#endif
+
+  vec4 look = vec4(0.0), lean_ = vec4(0.0);
+  vec2 along = x > y ? gx : gy;
+  float each = 1.0 / float(looks);
+  for (int i = 0; i < looks; i++) {
+    vec2 at = p + along * ((float(i) + 0.5) * each - 0.5);
+    vec4 one = part < 0.99 ? textureLod(uSheets, onSheet(k, at), 0.0) : vec4(0.0), two = part < 0.99 ? textureLod(uLeans, onSheet(k, at), 0.0) : vec4(0.0);
+    if (part > 0.01) {
+      one = mix(one, textureLod(uSheets, onSheet(k + 1, at), 0.0), part >= 0.99 ? 1.0 : part);
+      two = mix(two, textureLod(uLeans, onSheet(k + 1, at), 0.0), part >= 0.99 ? 1.0 : part);
+    }
+    look += vec4(one.rgb * one.rgb, 0.0) * each;
+    lean_ += two * each;
+  }
+  vec3 c = look.rgb * ${f(SHEETS.brightest)};
+  lean_ = unpacked(lean_);
+  c *= mix(1.0, mix(0.55, 1.16, smoothstep(0.12, 0.85, high)), smoothstep(0.0, 0.02, abs(high - 0.5)) * mix(0.9, 0.35, drawn));
+  if (away > 250.0) {
+    Land land = landHere(p);${PARTS}
+${GROWN}
+  } else c *= ${f(LIGHT_GAIN)};
+#ifdef WITHOUT_BUMPS
+  return GroundLook(c, vec2(0.0), 1.0, vec2(0.0));
+#else
+  return GroundLook(c, mix(lean_.zw, lean_.xy, stands), 1.0, vec2(0.0));
+#endif
+}
+`;
+
+/** The fine ground round her, all of it off the sheets. */
+export const SHEETS_GLSL = /* glsl */ `${HEAD}
+${SPARING_GLSL}
+${OFF_SHEETS}
+GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
+  sparing();
+  gx = dFdx(p);
+  gy = dFdy(p);
+  return offSheets(p, slant, away);
+}
+`;
+
+/** Going from one to the other, from her outward. */
+export const BOTH_GLSL = /* glsl */ `${HEAD}
+${SPARING_GLSL}
+${WORKED_OUT}
+${OFF_SHEETS}
+/** How far round her it is off the sheets already, cm. */
+uniform float uSheetsTo;
+GroundLook paintGround(vec2 p, vec2 slant, float away, vec3 sheet) {
+  sparing();
+  gx = dFdx(p);
+  gy = dFdy(p);
+  float chance = fract(52.9829189 * fract(dot(mod(gl_FragCoord.xy, 256.0), vec2(0.06711056, 0.00583715))));
+  if (length(p - uSheetMid) < uSheetsTo * (0.6 + 0.8 * chance)) return offSheets(p, slant, away);
+  even(gx, gy);
+  return workedOut(p, slant, away);
 }
 `;

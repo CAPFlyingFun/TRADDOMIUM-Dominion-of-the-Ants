@@ -60,7 +60,8 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly smoothEdges: boolean;
 }
 
-export const GROUND_SHADERS = [{ id: 'new', label: 'New' }, { id: 'original', label: 'Original' }] as const;
+/** `PaintWay` in `ground/paint.ts`. */
+export const GROUND_SHADERS = [{ id: 'new', label: 'Painted once' }, { id: 'each', label: 'Every frame' }, { id: 'original', label: 'Original' }] as const;
 export type GroundShader = (typeof GROUND_SHADERS)[number]['id'];
 
 /** WebGL's `powerPreference`. */

@@ -149,25 +149,25 @@ describe('what’s slow in the ground', () => {
 describe('the pieces of the ground’s paint', () => {
   const lambert = (): { uniforms: Record<string, never>; vertexShader: string; fragmentShader: string } => ({ uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader });
   it('are each really left out, by a shader of its own, and the big sheet keeps them all', () => {
-    const paint = new GroundPaint(new GroundShape(() => ({ kind: 'grassland', slopeDegrees: 0 }) as never)), whole = lambert(), sheet = lambert(), key = paint.shader, keys = new Set([key]);
-    paint.patch(whole, true);
-    paint.patch(sheet, false);
+    const paint = new GroundPaint(new GroundShape(() => ({ kind: 'grassland', slopeDegrees: 0 }) as never)), whole = lambert(), sheet = lambert(), key = paint.keyOf('each'), keys = new Set([key]);
+    paint.patch(whole, 'each');
+    paint.patch(sheet, null);
     for (const piece of GROUND_PIECES) {
       const less = lambert(), other = lambert();
       paint.leaveOut(piece);
-      paint.patch(less, true);
-      paint.patch(other, false);
-      keys.add(paint.shader);
+      paint.patch(less, 'each');
+      paint.patch(other, null);
+      keys.add(paint.keyOf('each'));
       expect(other).toEqual(sheet);
       if (piece === 'corners') expect(less.vertexShader.length).toBeGreaterThan(whole.vertexShader.length);
       else if (piece === 'shadows') expect(less.fragmentShader).toContain('bool looks = false;');
       else expect(less.fragmentShader).toContain(`#define WITHOUT_${piece.toUpperCase()}`);
       // The nest's mouths are cut out by the mesh itself (`GroundMesh.ts`).
-      if (!['corners', 'shadows', 'edges'].includes(piece)) expect(less.fragmentShader).toMatch(new RegExp(`#ifn?def WITHOUT_${piece.toUpperCase()}\\n`));
+      if (!['corners', 'shadows', 'edges'].includes(piece)) expect(less.fragmentShader).toMatch(new RegExp(`#(ifn?def |elif !defined\\()WITHOUT_${piece.toUpperCase()}\\)?\\n`));
     }
     expect(keys.size).toBe(GROUND_PIECES.length + 1);
     paint.leaveOut(null);
-    expect(paint.shader).toBe(key);
+    expect(paint.keyOf('each')).toBe(key);
     paint.dispose();
   });
 });

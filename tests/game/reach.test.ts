@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Vector4 } from 'three';
 import { MESH_SIZES } from '../../src/game/ground/GroundMesh';
 import { GroundPaint } from '../../src/game/ground/paint';
-import { FAR_GLSL, NEAR_GLSL, SPARING_GLSL } from '../../src/game/ground/paintFast';
+import { BOTH_GLSL, FAR_GLSL, NEAR_GLSL, ONCE_FRAGMENT, SHEETS_GLSL, SPARING_GLSL } from '../../src/game/ground/paintFast';
 import { ORIGINAL_GLSL } from '../../src/game/ground/paintOriginal';
 import { noPictures, reachUniforms } from '../../src/game/ground/Pictures';
 import { LEAST_REACH, MOST_REACH, reachesOf, REACHES, reachWords, readOwn, type ReachChoice } from '../../src/game/ground/reach';
@@ -51,7 +51,7 @@ describe('how far the ground’s detail reaches', () => {
     expect(readMine({ ownReach: {} }, some).ownReach).toEqual({});
     expect(readMine({ blur: false }, some).ownReach).toEqual({ full: 4 });
     expect(readMine({ textureReach: 1e6, materialReach: -4 })).toMatchObject({ textureReach: 200, materialReach: 10 });
-    expect(readMine({ groundShader: 'original' }).groundShader).toBe('original');
+    for (const id of ['original', 'each'] as const) expect(readMine({ groundShader: id }).groundShader).toBe(id);
     expect(readMine({ groundShader: 'best' }).groundShader).toBe('new');
   });
 
@@ -96,7 +96,7 @@ describe('what the shaders are told', () => {
   });
 });
 
-describe('the ground’s two shaders', () => {
+describe('the ground’s shaders', () => {
   const shader = (): { uniforms: object; vertexShader: string; fragmentShader: string } => ({
     uniforms: {}, vertexShader: 'void main() {\n#include <fog_vertex>\n}', fragmentShader: '#include <common>\n#include <color_fragment>\n#include <normal_fragment_maps>\n#include <lights_fragment_begin>\n#include <lights_fragment_end>',
   });
@@ -104,23 +104,44 @@ describe('the ground’s two shaders', () => {
 
   it('are two programs, and going from one to the other is news once', () => {
     const paint = new GroundPaint(new GroundShape(() => ({}) as Habitat)), first = paint.shader;
-    expect(paint.useOriginal(false)).toBe(false);
-    expect(paint.useOriginal(true)).toBe(true);
-    expect(paint.useOriginal(true)).toBe(false);
-    expect(paint.shader).not.toBe(first);
+    expect(paint.use('new')).toBe(false);
+    expect(paint.use('original')).toBe(true);
+    expect(paint.use('original')).toBe(false);
+    expect([paint.shader === first, paint.style, paint.styles]).toEqual([false, 'original', ['original']]);
+    paint.use('each');
+    // The big sheet is the same either way: only round her is it painted.
+    expect([paint.shader === first, paint.style, paint.styles]).toEqual([true, 'each', ['each']]);
     const old = shader(), now = shader();
-    paint.patch(old as never, true);
-    paint.useOriginal(false);
-    paint.patch(now as never, true);
+    paint.patch(old as never, 'original');
+    paint.patch(now as never, 'each');
     expect(old.vertexShader).not.toContain('corner(');
     expect(now.vertexShader).toContain('corner(vGroundXZ');
     expect(old.fragmentShader).toContain(ORIGINAL_GLSL);
     expect(now.fragmentShader).toContain(NEAR_GLSL);
   });
 
+  it('is off the sheets the same ground, for a few looks', () => {
+    const paint = new GroundPaint(new GroundShape(() => ({}) as Habitat)), sheets = shader(), both = shader();
+    expect(paint.styles).toEqual(['sheets', 'both', 'each']);
+    // What isn't painted yet is worked out.
+    expect(paint.style).toBe('each');
+    paint.patch(sheets as never, 'sheets');
+    paint.patch(both as never, 'both');
+    expect(sheets.fragmentShader).toContain(SHEETS_GLSL);
+    expect(both.fragmentShader).toContain(BOTH_GLSL);
+    // One text says what a point looks like, whoever asks: the eye, or whoever paints it.
+    const said = (code: string): string => code.slice(code.indexOf('GroundLook workedOut('), code.indexOf('\n}\n', code.indexOf('GroundLook workedOut(')));
+    expect(said(NEAR_GLSL).length).toBeGreaterThan(4000);
+    expect([said(ONCE_FRAGMENT), said(BOTH_GLSL)]).toEqual([said(NEAR_GLSL), said(NEAR_GLSL)]);
+    // None of the pictures is looked at off the sheets.
+    const own = SHEETS_GLSL.slice(SHEETS_GLSL.indexOf('GroundLook offSheets('));
+    for (const name of ['photo(', 'lay(', 'averageOf(', 'uRelief']) expect(own).not.toContain(name);
+    paint.dispose();
+  });
+
   it('leaves nothing of the close ground in the shader of what lies far off', () => {
     const paint = new GroundPaint(new GroundShape(() => ({}) as Habitat)), far = shader();
-    paint.patch(far as never, false);
+    paint.patch(far as never, null);
     expect(far.fragmentShader).toContain(FAR_GLSL);
     expect(far.vertexShader).not.toContain('corner(');
     expect(reads(FAR_GLSL)).toBeLessThan(reads(ORIGINAL_GLSL));

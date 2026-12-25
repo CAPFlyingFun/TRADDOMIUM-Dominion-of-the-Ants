@@ -19,7 +19,7 @@ import { FINEST_QUAD } from '../../engine/terrain/TerrainView';
 import { blockOf, RIM_BLOCKS, RimHeights, roundTwice, wearRound } from '../../engine/view/blocks';
 import type { View } from '../../engine/view/View';
 import { WET_SAND } from '../settings';
-import { HOLES, HOLES_HEAD, type GroundPaint } from './paint';
+import { HOLES, HOLES_HEAD, type GroundPaint, type GroundStyle } from './paint';
 
 export interface MeshSize {
   /** Steps across each square. A multiple of 4. */
@@ -75,6 +75,7 @@ interface Level {
   ready: boolean;
   reference: number;
   hole: number;
+  cuts: Cuts;
   /** The survey's height in the middle, at the corners and halfway along the sides, when it was last looked at. */
   readonly rim: RimHeights;
   /** Which writing of its heights the rim was read from. */
@@ -88,7 +89,9 @@ export class GroundMesh {
   private readonly side: number;
   /** Index lists: 0..3 with a hole (its place depends on how the squares line up), 4 without. */
   private readonly indices: THREE.BufferAttribute[] = [];
-  private readonly materials = new Map<Cuts, THREE.MeshLambertMaterial>();
+  private readonly materials = new Map<string, THREE.MeshLambertMaterial>();
+  private forced: { readonly cuts: Cuts; readonly style: GroundStyle } | null = null;
+  private instead: THREE.Material | null = null;
   private readonly slope = { value: [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()] };
   /** The first level drawn; the finer ones rest. */
   private first = 0;
@@ -135,21 +138,23 @@ export class GroundMesh {
       geometry.setIndex(this.indices[4]);
       // Its true size, so the far picture (`scene/TwoPass.ts`) can skip it: see `encircle`.
       geometry.boundingSphere = new THREE.Sphere();
-      const mesh = new THREE.Mesh(geometry, this.material(i === levels - 1 ? 'rim' : 'none'));
+      const cuts: Cuts = i === levels - 1 ? 'rim' : 'none', mesh = new THREE.Mesh(geometry, this.material(cuts));
       mesh.name = `ground-${i}`;
       mesh.receiveShadow = true;
       mesh.visible = false;
       mesh.renderOrder = i;
       this.group.add(mesh);
-      this.levels.push({ step, mesh, attribute, heights, cx: 0, cz: 0, ready: false, reference: 0, hole: 4, rim: new RimHeights(), read: -1, ends: { cx: 0, cz: 0, known: false, low: 0, high: 0 } });
+      this.levels.push({ step, mesh, attribute, heights, cx: 0, cz: 0, ready: false, reference: 0, hole: 4, cuts, rim: new RimHeights(), read: -1, ends: { cx: 0, cz: 0, known: false, low: 0, high: 0 } });
     }
   }
 
-  private material(cuts: Cuts): THREE.MeshLambertMaterial {
-    const known = this.materials.get(cuts), last = cuts === 'rim';
+  private material(wants: Cuts): THREE.Material {
+    if (this.instead !== null) return this.instead;
+    const { forced } = this, cuts = forced === null || wants === 'rim' ? wants : forced.cuts, style = forced?.style ?? this.paint.style;
+    const name = `${cuts}:${style}`, known = this.materials.get(name), last = cuts === 'rim';
     if (known !== undefined) return known;
     const material = new THREE.MeshLambertMaterial({ fog: true });
-    material.customProgramCacheKey = () => `dominion:ground:5:${cuts}:${this.paint.shader}`;
+    material.customProgramCacheKey = () => `dominion:ground:6:${this.size.steps}:${cuts}:${this.paint.keyOf(style)}`;
     const reach = this.size.steps / 2 - 2;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uSlope = this.slope;
@@ -175,12 +180,12 @@ export class GroundMesh {
           vec3 transformed = vec3(position.x, mix(aHeight.x, aHeight.y, gBend), position.z);
           vWorldY = (modelMatrix * vec4(transformed, 1.0)).y;`);
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vWorldY;\n${HOLES_HEAD}`);
-      this.paint.patch(shader, true, last);
+      this.paint.patch(shader, style, last);
       shader.fragmentShader = shader.fragmentShader.replace('vec3 toEye = inverseTransformDirection(', `${cuts === 'none' ? '' : `#ifndef WITHOUT_EDGES\n${HOLES}\n#endif\n`}        vec3 toEye = inverseTransformDirection(`);
       // The same wet look below the tide line as the big sheet has (`engine/terrain/TerrainView.ts`).
       shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb = ground.colour;', `diffuseColor.rgb = ground.colour * mix(vec3(0.62, 0.66, 0.72), vec3(1.0), smoothstep(${WET_SAND.top.toFixed(2)}, ${(WET_SAND.top + WET_SAND.fade).toFixed(2)}, vWorldY));`);
     };
-    this.materials.set(cuts, material);
+    this.materials.set(name, material);
     return material;
   }
 
@@ -273,7 +278,8 @@ export class GroundMesh {
         l.hole = hole;
         wearRound(l.mesh.geometry, this.indices[hole]);
       }
-      if (i < levels.length - 1) l.mesh.material = this.material(this.forced ?? (this.mouthIn(l, i === from ? 0 : inner.step * this.size.steps * 0.5, at) ? 'mouths' : 'none'));
+      if (i < levels.length - 1) l.cuts = this.mouthIn(l, i === from ? 0 : inner.step * this.size.steps * 0.5, at) ? 'mouths' : 'none';
+      l.mesh.material = this.material(l.cuts);
     });
     // The survey's own slope over the patch, for the light: read at the big sheet's spacing so the two agree.
     const reach = this.radius;
@@ -284,12 +290,21 @@ export class GroundMesh {
     alongZ.set((south[0] - here[0]) / reach, (south[1] - here[1]) / reach);
   }
 
-  private forced: Cuts | null = null;
+  /** For having each of its shaders built before it is needed: all squares cut or none, in one of the styles there are, or as it should be. */
+  tryOn(look: { readonly cuts: Cuts; readonly style: GroundStyle } | null): void {
+    this.forced = look;
+    this.wear();
+  }
 
-  /** For having each of its shaders built before it is needed: all squares cut, or none, or as it should be. */
-  tryCuts(yes: boolean | null): void {
-    this.forced = yes === null ? null : yes ? 'mouths' : 'none';
-    for (const l of this.levels.slice(0, -1)) l.mesh.material = this.material(this.forced ?? 'mouths');
+  /** Something else altogether in place of its paint, or that again. To see what the paint takes. */
+  wearInstead(material: THREE.Material | null): void {
+    this.instead = material;
+    this.wear();
+  }
+
+  /** It is painted another way than in the frame before, or not for long: what each square wears is changed at once. */
+  wear(): void {
+    for (const l of this.levels) l.mesh.material = this.material(l.cuts);
   }
 
   /** Does a mouth of the nest lie on this square, outside the middle `hollow` cm each way that is left to the finer ones? */
