@@ -22,7 +22,7 @@ import type { PlantSource } from '../../engine/world/ecology/resources';
 import type { Habitat } from '../../engine/world/habitat';
 import type { Normal } from '../../engine/world/heightfield';
 import { cellAt, cellKey } from '../../engine/world/objects/cells';
-import { lightLikeGround } from '../ants/antModel';
+import { litLikeGround } from '../ants/antModel';
 import { INSECT_DETAIL } from '../settings';
 import { inCircle, INSECTS, inward, spotFor } from './stressPlace';
 import { headline, stressReport, type StressConditions } from './stressReport';
@@ -194,25 +194,4 @@ export class StressRun {
     this.group.traverse((o) => (o as THREE.SkinnedMesh).skeleton?.dispose());
     this.view.dispose();
   }
-}
-
-/** The view copies a model's skins for every insect, and a copy forgets how it is lit. These remember. */
-const lit = new WeakSet<THREE.Material>();
-
-function litLikeGround(model: THREE.Object3D): THREE.Object3D {
-  model.traverse((o) => {
-    const { material } = o as THREE.Mesh;
-    if (material === undefined) return;
-    for (const m of Array.isArray(material) ? material : [material]) {
-      if (lit.has(m)) continue;
-      lit.add(m);
-      const plain = m.clone.bind(m);
-      m.clone = () => {
-        const copy = plain();
-        lightLikeGround(copy);
-        return copy;
-      };
-    }
-  });
-  return model;
 }

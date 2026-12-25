@@ -26,6 +26,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/nest/` | the anthill: its plan, its shape, how it looks and is lit, who lives in it | `Nest`, `HomeNest`, `birthSpot` |
 | `src/game/life/` | what a living thing is, its name, how it grows, hungers and dies, its levels, and what happened to it | `Life`, `Ask`, `Happened`, `Keeper`, `MyLife` |
 | `src/game/forage/` | what there is to eat and drink, where, and how much is left of it | `Offer`, `Stock`, `Forage` |
+| `src/game/insects/` | the wild insects round her: how many, how they are set, what she bumps into | `Insects`, `WILD` |
 | `src/game/data/` | the numbers behind all that, as plain JSON that another engine can read too | |
 | `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
 | `src/game/scene/`, `app/`, `ui/` | joining it together, menu, loading | |
@@ -164,6 +165,17 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 **Dying** costs a tenth of the way to the next level and never a level or a stage. What she had in her jaws lies where she fell, her crop is empty, and after five seconds she wakes in the nursery with half of both bars. The host moves her there (`wakeUp`), and her phone keeps the quiet screen up until the ground there has come.
 
 **Settings → DEV → Life**, in a world of one's own only: Hatch anew (a new life from the beginning, before the queen, for whoever has an old save), any stage, full or empty bars, dying, and growing 20x as fast until the next start.
+
+## Wild insects
+**The engine thinks, moves and draws** (`engine/creatures`, `engine/fauna`, from Micro Battle), and `insects/Insects.ts` joins that to the island: the ground with its bumps, the plants, the weather, her, and what she bumps into. The same `CreatureSim` and `FaunaView` run the stress test; while that runs the wild ones are put away, and in the nest, with nothing outside to be seen, no time goes by for them.
+
+**What is changed for a player is all in `data/insects.json`** (`insects/wild.ts`): how many times as many there are as on real land, how many of a kind move at once (14 aphids, 3 worms, 5 flies, always the nearest), how far off they exist and think, how often a worm comes up by day, how long a fly sits and how near she gets before it goes. Sizes and paces are the engine's measured ones and stay real: a worm of 12 to 19 cm is forty to seventy times as long as a hatchling.
+
+**She is a disturbance to them** (`disturbanceOf`): a fly judges her by how big she looms, and she looms twice as big at 15 cm a second, so creeping up works and rushing doesn't. A worm draws back when its head is touched. Aphids take no notice of ants, as in nature.
+
+**They are solid where they are drawn.** `SolidIndex.moving` is a list made anew in every frame from those within a few centimetres of her, and it is the only one that is never kept in a cube. How thick a worm is, joint by joint, is read once off its skin (`chainShape.ts`), so she walks on what she sees. Whoever must not count them asks `GroundDetail.still`: the see-through and a fly looking for something to sit on. A fly sits on whatever lies on top.
+
+**Which ones there are follows from the world's seed**, the same on every phone. What each does next is not, and so in a room with others they are left out for now: there the phone nearest to one has to think for it and the host pass it on.
 
 ## The nest
 `nest/plan.ts` lays one out: tunnels as lines of points, rooms as flat balls with a level floor, one or two mouths, in three designs with small differences by seed. `nest/hollow.ts` turns that into one answer: how far is the wall, and which way. **What she walks on, what stops the camera and what is drawn all come from that answer** (`nest/skin.ts` makes the triangles), so they can't disagree. `tests/game/nest.test.ts` walks every ant through every design, out and back.

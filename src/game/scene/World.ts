@@ -11,6 +11,7 @@ import { local, world as worldPoint, type WorldPoint } from '../../engine/world/
 import { PLANT_FAMILIES, plantSourcesOf } from '../../engine/world/objects/plants';
 import { toLocal, toWorld } from '../../engine/world/origin';
 import { insectCopy } from '../../engine/fauna/insects';
+import { WORLD_SEED } from '../../engine/world/objects/seed';
 import { InSight } from '../../engine/view/InSight';
 import { View } from '../../engine/view/View';
 import { fadeFrom } from '../ants/antFade';
@@ -47,6 +48,7 @@ import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
 import { Forage } from '../forage/Forage';
+import { Insects, type InsectsOptions } from '../insects/Insects';
 import { MyLife } from '../life/MyLife';
 import { HomeNest } from '../nest/HomeNest';
 import { queenPlace, wakePlace } from '../nest/plan';
@@ -121,6 +123,8 @@ export class World {
   private readonly loads: Loads;
   /** Ants to try carrying together with, in a world of one's own. */
   private readonly helpers: Helpers | null;
+  /** Wild ones round her, in a world of her own. */
+  private readonly insects: Insects | null;
   private readonly offCorrection: () => void;
   private readonly offMine: () => void;
   private readonly offSettings: () => void;
@@ -178,7 +182,10 @@ export class World {
       await (options.link.status.state === 'solo' ? prepareAnt(options.identity.kind) : prepareOthers());
       await Promise.race([dressed, new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
       pictures.settle();
-      return new World(options, island, look, mine, pictures);
+      const world = new World(options, island, look, mine, pictures);
+      // Without them the island is only emptier.
+      await Promise.race([world.insects?.ready(), new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
+      return world;
     } catch (error) {
       pictures.dispose();
       throw error;
@@ -226,6 +233,11 @@ export class World {
     this.forage = new Forage({ link, detail: this.detail, home: this.home, surface: this.surface, habitatAt: (at) => island.habitat.at(at) });
     this.scene.add(this.forage.group);
     this.helpers = link.guest === undefined ? null : new Helpers({ link, body: this.body, view: this.me, loads: this.loads, ground: this.surface });
+    this.insects = link.status.state !== 'solo' ? null : new Insects({
+      ...this.wildGround, seed: WORLD_SEED, rung: mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL), dotsAt: this.dotsAt,
+      still: new CombinedSurface(this.detail, this.detail.still), nest: () => ({ at: this.home.nest.at, radius: this.home.nest.plan.mound.radius }), bump: (solids) => this.detail.setMoving(solids),
+    });
+    if (this.insects !== null) this.scene.add(this.insects.group);
     for (const kind of link.status.state === 'solo' ? [identity.kind] : ANT_KIND_IDS) this.samples.push(new AntView(kind, true));
 
     this.controls = new Controls(options.host, this.mine, this.layout);
@@ -470,6 +482,7 @@ export class World {
     this.loads.update(dt, settings, !this.camera.firstPerson);
     cockpit.grab = this.loads.state;
     this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, idle: down || this.loads.taken || cockpit.testing }));
+    this.stir(others, dt);
     if (this.stress !== null) {
       const { x, y, z } = this.passes.near.position;
       this.stress.update(rawDt, dt, toWorld(local(x, z)), y);
@@ -542,24 +555,50 @@ export class World {
     cockpit.noticeUntil = performance.now() + 1800;
   }
 
+  /** How many dots tall one so long comes out so far from the eye, cm. */
+  private readonly dotsAt = (length: number, distance: number): number => (this.passes.near.projectionMatrix.elements[5] * this.options.gl.domElement.height * length) / (2 * distance);
+
+  /** What insects go by, wild ones and a stress test's. */
+  private get wildGround(): Pick<InsectsOptions, 'groundAt' | 'normalAt' | 'habitatAt' | 'plantsOf' | 'weather'> {
+    const { island, detail } = this;
+    return {
+      groundAt: (at) => detail.heightAt(at), normalAt: (at) => island.field.normalAt(at), habitatAt: (at) => island.habitat.at(at),
+      plantsOf: (cx, cz) => {
+        const grown = island.objects.populationOf({ cx, cz });
+        return grown === null ? null : plantSourcesOf(grown, PLANT_FAMILIES);
+      },
+      weather: () => ({ rainMmHr: island.weather.rainMmHr, windX: island.weather.windX, windZ: island.weather.windZ, night: island.sunElevation < 0 }),
+    };
+  }
+
+  /** The wild ones live on while anything outside can be seen. A stress test brings its own. */
+  private stir(others: readonly RemoteAnt[], dt: number): void {
+    const { insects, body } = this;
+    if (insects === null) return;
+    if (this.under || this.stress?.on === true) {
+      insects.rest();
+      return;
+    }
+    const settings = this.options.link.settings.now, { x, y, z } = this.passes.near.position;
+    insects.update({
+      passers: [body, ...others].map((ant) => {
+        const { at, height, speed } = 'pose' in ant ? ant.pose : ant;
+        return { at, height, speed, length: bodyLength(ant, settings) };
+      }),
+      eye: toWorld(local(x, z)), eyeHeight: y, dt,
+    });
+  }
+
   /** What a stress test that starts now stands on, and what it was like there. */
   private stressHere(): StressRunOptions {
-    const { island, detail, surface, body, options } = this;
+    const { surface, body, options } = this;
     const { settings } = options.link;
     const textures = TEXTURE_CHOICES.find((c) => c.id === this.pictures.now)?.label ?? '';
     return {
       rung: this.mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL),
-      dotsAt: (length, distance) => (this.passes.near.projectionMatrix.elements[5] * options.gl.domElement.height * length) / (2 * distance),
+      dotsAt: this.dotsAt,
       triangles: () => this.passes.triangles.now,
-      ground: {
-        centre: worldPoint(body.at.wx, body.at.wz),
-        groundAt: (at) => detail.heightAt(at), normalAt: (at) => island.field.normalAt(at), habitatAt: (at) => island.habitat.at(at), waterAt: (at) => surface.waterAt(at),
-        plantsOf: (cx, cz) => {
-          const grown = island.objects.populationOf({ cx, cz });
-          return grown === null ? null : plantSourcesOf(grown, PLANT_FAMILIES);
-        },
-        weather: () => ({ rainMmHr: island.weather.rainMmHr, windX: island.weather.windX, windZ: island.weather.windZ, night: island.sunElevation < 0 }),
-      },
+      ground: { ...this.wildGround, centre: worldPoint(body.at.wx, body.at.wz), waterAt: (at) => surface.waterAt(at) },
       conditions: {
         version: options.version, when: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
         place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
@@ -695,6 +734,7 @@ export class World {
       { label: 'The sea', without: gone(island.ocean.group) },
       { label: 'The sky', without: gone(island.dome) },
       { label: 'Dew and honeydew', without: gone(this.forage.group) },
+      ...(this.insects === null ? [] : [{ label: 'Wild insects', without: gone(this.insects.group) }]),
       { label: 'The nest', without: gone(...this.home.parts) },
       { label: 'Your ant', without: gone(this.me.group) },
       ...(this.others.size === 0 ? [] : [{ label: 'Other ants', without: gone(...[...this.others.values()].map((o) => o.view.group)) }]),
@@ -751,6 +791,7 @@ export class World {
       if (p === detail.parts.ground) return 'close ground';
       if (this.home.parts.includes(p)) return 'nest';
       if (p === this.forage.group) return 'dew and honeydew';
+      if (p === this.insects?.group) return 'wild insects';
       if (p === island.objects.group) return `plants: ${thing.name}`;
       if (p === island.terrain.group) return 'island ground';
       if (p === island.ocean.group) return 'sea';
@@ -783,7 +824,7 @@ export class World {
         fromHer: Math.hypot(eye.wx - body.at.wx, y - body.height, eye.wz - body.at.wz), fov: near.fov, herOwnEyes: this.camera.firstPerson,
       },
       sharpness: gl.getPixelRatio(), dots: gl.domElement.width * gl.domElement.height,
-      around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size },
+      around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size, wildInsects: this.insects?.about.filter((c) => c.tier !== 'far').length ?? 0 },
       now: { seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading, graphicsThere: Number(this.arrived.toFixed(2)), textureDistance: this.mine.now.textureReach, materialComplexityDistance: this.mine.now.materialReach, groundShader: this.mine.now.groundShader, groundOff: detail.paint.style },
       rewrites: { plantLists: island.objects.work.refreshes, groundThingLists: detail.parts.thingLists, plants: sent(island.objects.group), groundThings: sent(parts.things), closeGround: sent(parts.ground), groundDotsPainted: detail.paint.sheets.allDots, islandGround: sent(island.terrain.group), sea: sent(island.ocean.group) },
     };
@@ -828,6 +869,8 @@ export class World {
       view.tryOn();
       this.scene.add(view.group);
     }
+    const { x, y, z } = passes.near.position;
+    this.insects?.tryOn(toWorld(local(x, z)), y);
     this.options.gl.compile(this.scene, this.passes.near);
     for (const view of this.samples.splice(0)) view.dispose();
     detail.wearThinned(detail.see.on);
@@ -939,6 +982,7 @@ export class World {
     this.life.dispose();
     this.loads.dispose();
     this.forage.dispose();
+    this.insects?.dispose();
     this.offMine();
     this.offSettings();
     this.stress?.dispose();

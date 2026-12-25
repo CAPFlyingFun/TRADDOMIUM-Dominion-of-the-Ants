@@ -31,6 +31,7 @@ export class SolidIndex implements SolidSource {
   private readonly slots: Slot[] = Array.from({ length: SLOTS }, () => ({ ix: NaN, iy: 0, iz: 0, age: -1, list: [] }));
   private age = 0;
   private readonly wide: Solid[] = [];
+  private readonly about: Solid[] = [];
   /** Lists collected since the start. */
   built = 0;
 
@@ -40,10 +41,24 @@ export class SolidIndex implements SolidSource {
   /** Drops of dew and honeydew, or none (`forage/Forage.ts`). An ant is so small that a drop bears her: she bumps into it and can climb it. Call `clear` after a change. */
   drops: SolidIndex['residents'] = null;
 
+  /** What is somewhere else in every frame: the insects near her (`insects/Insects.ts`), or none. It is asked for afresh each time and never kept in a list. */
+  moving: SolidIndex['residents'] = null;
+
   constructor(private readonly things: ThingStore, private readonly plants: PlantSolids | null) {}
 
   /** The list belongs to the index and is reused: read it now, don't keep it. */
   solidsNear(at: WorldPoint, height: number, reach: number): readonly Solid[] {
+    const still = this.stillNear(at, height, reach), { moving, about } = this;
+    if (moving === null) return still;
+    about.length = 0;
+    moving.touching(at.wx - reach, height - reach, at.wz - reach, at.wx + reach, height + reach, at.wz + reach, about);
+    if (about.length === 0) return still;
+    for (let i = 0; i < still.length; i += 1) about.push(still[i]);
+    return about;
+  }
+
+  /** The same without what moves about. */
+  stillNear(at: WorldPoint, height: number, reach: number): readonly Solid[] {
     if (reach <= REACH) return this.cube(Math.floor(at.wx / CUBE), Math.floor(height / CUBE), Math.floor(at.wz / CUBE)).list;
     this.wide.length = 0;
     this.gather(at.wx - reach, height - reach, at.wz - reach, at.wx + reach, height + reach, at.wz + reach, this.wide);

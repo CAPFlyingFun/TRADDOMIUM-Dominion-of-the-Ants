@@ -1375,6 +1375,12 @@ export class FaunaView {
     return this.pick.set(this.drawnPos[o], this.drawnPos[o + 1], this.drawnPos[o + 2]);
   }
 
+  /** The joints of a laid body, a worm's, head first, as they are posed now, or null when it is drawn without them. The rig's own: read, never write. */
+  chainOf(id: string): readonly THREE.Bone[] | null {
+    const chain = this.byHolder.get(id)?.chain;
+    return chain === undefined || chain.length < 2 ? null : chain;
+  }
+
   /** The ids drawn this frame, rigs and impostors alike. The array is the view's own and is rewritten every update. Allocation-free. */
   drawnIds(): readonly string[] {
     return this.drawnList;

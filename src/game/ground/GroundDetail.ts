@@ -106,7 +106,7 @@ export class GroundDetail implements SolidSource {
     this.group.name = 'ground-detail';
     this.shape = new GroundShape(options.habitatAt);
     this.paint = new GroundPaint(this.shape, options.pictures);
-    this.see = new SeeThrough(new CombinedSurface(NO_GROUND, this), () => this.solids.built);
+    this.see = new SeeThrough(new CombinedSurface(NO_GROUND, this.still), () => this.solids.built);
     this.props = new PropDress(this.paint, this.see.uniforms);
     options.look.paint = this.paint;
     const mound = (wx: number, wz: number): number => this.nest?.mound(wx, wz) ?? 0;
@@ -268,6 +268,14 @@ export class GroundDetail implements SolidSource {
   /** What there is to climb near a point. The list is reused: read it now, don't keep it. */
   solidsNear(at: WorldPoint, height: number, reach: number): readonly Solid[] {
     return this.solids.solidsNear(at, height, reach);
+  }
+
+  /** What lies and grows here, without the insects that walk about on it. */
+  readonly still: SolidSource = { solidsNear: (at, height, reach) => this.solids.stillNear(at, height, reach) };
+
+  /** The insects near her. */
+  setMoving(solids: SolidList | null): void {
+    this.solids.moving = solids;
   }
 
   /** Once a frame, around the ant being watched. `length` is her body's, cm. */

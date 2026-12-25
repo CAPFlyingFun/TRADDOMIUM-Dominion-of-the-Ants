@@ -1,0 +1,208 @@
+/**
+ * THE WILD INSECTS ROUND HER: aphids on their plants, earthworms in the soil and flies. The engine thinks and moves for them
+ * (`CreatureSim`) and draws them (`FaunaView`), with the same lighter shapes farther off as every ant's; how many there are
+ * and how they are set is in `wild.ts`. This joins them to the island: what they stand on, what they feed on, the weather,
+ * her, and what she bumps into.
+ *
+ * SHE IS SO SMALL THAT THEY ARE A PART OF THE LANDSCAPE. A worm is thirty times as long as she is, and she can walk along it,
+ * and up onto a fly that sits. So those near her are solids, made anew in every frame from where they are drawn
+ * (`GroundDetail.setMoving`).
+ *
+ * Two simulations, because a fly sits on whatever lies on top (a pebble, a dead leaf) and the others go by the ground itself.
+ */
+import * as THREE from 'three';
+import type { Assets } from '../../engine/assets/assets';
+import { CreatureSim } from '../../engine/creatures/CreatureSim';
+import { unitsOfMm } from '../../engine/creatures/species';
+import { newCreature, type CreatureState } from '../../engine/creatures/state';
+import type { CreatureWeather, CreatureWorld, Disturbance } from '../../engine/creatures/world';
+import { addDetail } from '../../engine/fauna/detail';
+import { FaunaView } from '../../engine/fauna/FaunaView';
+import { local, type WorldPoint } from '../../engine/world/coords';
+import { toWorld } from '../../engine/world/origin';
+import type { PlantSource } from '../../engine/world/ecology/resources';
+import type { Habitat } from '../../engine/world/habitat';
+import type { Normal } from '../../engine/world/heightfield';
+import { litLikeGround } from '../ants/antModel';
+import { SolidList } from '../ground/solidBox';
+import { newHit, type SurfaceWorld } from '../ground/surface';
+import { INSECT_DETAIL } from '../settings';
+import { layChain, ringsOf, type Ring } from './chainShape';
+import { awayFromNest, disturbanceOf, onNest, WILD, WILD_IDS, type Ground, type Passer } from './wild';
+
+export interface InsectsOptions {
+  readonly seed: number;
+  readonly rung: string;
+  /** Copies of the game's own models (`engine/fauna/insects.ts`). */
+  readonly loadModel: Assets['loadModel'];
+  readonly groundAt: (at: WorldPoint) => number;
+  readonly normalAt: (at: WorldPoint) => Normal;
+  readonly habitatAt: (at: WorldPoint) => Habitat;
+  readonly plantsOf: (cx: number, cz: number) => readonly PlantSource[] | null;
+  readonly weather: () => CreatureWeather;
+  /** The ground with everything that lies and grows on it, but none of the insects. */
+  readonly still: SurfaceWorld;
+  readonly nest: () => Ground;
+  /** How many dots tall one so long comes out so far from the eye, cm. */
+  readonly dotsAt: (length: number, distance: number) => number;
+  /** What she bumps into besides what stands still, or null: nothing. */
+  readonly bump: (solids: SolidList | null) => void;
+}
+
+export interface InsectsFrame {
+  /** Her, and everybody else there is. */
+  readonly passers: readonly Passer[];
+  readonly eye: WorldPoint;
+  readonly eyeHeight: number;
+  readonly dt: number;
+}
+
+/** A fly looks for something to sit on this far over the ground, cm, and is this near when it sits. */
+const OVER = 3, SITS = 0.02;
+/** Insects this near to her, cm, are solid. */
+const NEAR = 6;
+/** How thick they are against how long, and where their middle is over their feet. */
+const FLY = { wide: 0.17, high: 0.17, up: 0.24 }, APHID = { wide: 0.23, high: 0.19, up: 0.35 };
+
+export class Insects {
+  readonly group: THREE.Group;
+  private readonly walkers: CreatureSim;
+  private readonly fliers: CreatureSim;
+  private readonly view: FaunaView;
+  private readonly all: CreatureState[] = [];
+  private passers: readonly Disturbance[] = [];
+  /** Where flies sat last, and how high that is: they mostly sit still. */
+  private readonly tops = new Map<string, number>();
+  private readonly hit = newHit();
+  private bumping = false;
+  /** How thick a worm is, joint by joint. */
+  private rings: readonly Ring[] | null = null;
+
+  constructor(private readonly options: InsectsOptions) {
+    const { seed, rung, loadModel, groundAt, normalAt, habitatAt, weather, nest, dotsAt } = options;
+    // A cell's plants are asked for at every thought, and they stand still.
+    const plants = new Map<string, readonly PlantSource[]>();
+    const bare = (at: WorldPoint): number => (onNest(nest(), at) ? NaN : groundAt(at));
+    const ground: CreatureWorld = {
+      policy: { predation: 'off' }, groundAt: bare, normalAt, habitatAt,
+      inBounds: (at, margin) => !onNest(nest(), at, margin),
+      inwardTarget: (at, distance) => awayFromNest(nest(), at, distance),
+      plantsOf: (cx, cz) => {
+        const key = `${cx},${cz}`, known = plants.get(key) ?? options.plantsOf(cx, cz);
+        if (known !== null) plants.set(key, known);
+        if (plants.size > 40) plants.delete(plants.keys().next().value as string);
+        return known;
+      },
+      resourcesOf: () => null, water: null, weather, disturbances: () => this.passers,
+    };
+    this.walkers = new CreatureSim({ world: ground, species: [WILD.aphid, WILD.earthworm], seed, rung });
+    this.fliers = new CreatureSim({ world: { ...ground, groundAt: (at) => this.topAt(at, bare(at)) }, species: [WILD.housefly], seed, rung });
+    this.view = new FaunaView({
+      species: [WILD.aphid, WILD.earthworm, WILD.housefly], rung, groundAt,
+      loadModel: async (path, standIn) => {
+        const model = await loadModel(path, standIn);
+        await addDetail(model, INSECT_DETAIL);
+        const { chain, path: worm } = WILD.earthworm.model;
+        if (path === worm && chain !== null) this.rings = ringsOf(model, chain);
+        return litLikeGround(model);
+      },
+      detail: { rule: INSECT_DETAIL, dotsAt }, shared: true,
+    });
+    this.view.setUncapped(true);
+    this.group = this.view.group;
+    this.group.name = 'wild insects';
+  }
+
+  /** The models are here. */
+  ready(): Promise<void> {
+    return this.view.ready();
+  }
+
+  /** All that are about, near and far. Read it now, don't keep it. */
+  get about(): readonly CreatureState[] {
+    return this.all;
+  }
+
+  /** Once a frame while there is anything of them to be seen. The first of `passers` is her. */
+  update({ passers, eye, eyeHeight, dt }: InsectsFrame): void {
+    const her = passers[0];
+    this.group.visible = true;
+    this.passers = passers.map(disturbanceOf);
+    this.walkers.update(her.at, dt);
+    this.fliers.update(her.at, dt);
+    this.all.length = 0;
+    this.all.push(...this.walkers.creatures(), ...this.fliers.creatures());
+    this.view.update(this.all, eye, dt, eyeHeight);
+    this.harden(her);
+  }
+
+  /** Nobody sees them just now, and for them no time goes by. */
+  rest(): void {
+    this.group.visible = false;
+    if (this.bumping) this.options.bump(null);
+    this.bumping = false;
+  }
+
+  /** One of each right before the eye, for the chip to build what they are drawn with. The next `update` takes them away again. */
+  tryOn(eye: WorldPoint, eyeHeight: number): void {
+    this.group.visible = true;
+    this.view.update(WILD_IDS.map((species) => ({ ...newCreature({ id: `try:${species}`, species, cellKey: '', at: eye, height: eyeHeight, heading: 0, phase: 0 }), tier: 'full' })), eye, 0, eyeHeight);
+  }
+
+  /** The top of whatever lies there. */
+  private topAt(at: WorldPoint, ground: number): number {
+    if (!Number.isFinite(ground)) return ground;
+    const { tops, hit, options: { still } } = this, key = `${at.wx.toFixed(2)},${at.wz.toFixed(2)}`, known = tops.get(key);
+    if (known !== undefined) return known;
+    let height = ground + OVER;
+    for (let i = 0; i < 24 && height > ground; i += 1) {
+      const { distance } = still.nearest(at, height, hit);
+      if (distance < SITS) break;
+      height -= distance * 0.95;
+    }
+    const top = Math.max(ground, height);
+    if (tops.size > 200) tops.clear();
+    tops.set(key, top);
+    return top;
+  }
+
+  // ---- What she bumps into -----------------------------------------------------------
+
+  private harden({ at, height, length }: Passer): void {
+    const near = NEAR + length;
+    let list: SolidList | null = null;
+    for (const c of this.all) {
+      if (c.tier === 'far') continue;
+      const long = unitsOfMm(c.lengthMm), reach = near + (c.species === 'earthworm' ? long : 0);
+      if (Math.hypot(c.at.wx - at.wx, c.height - height, c.at.wz - at.wz) > reach) continue;
+      if (c.species === 'earthworm') {
+        const bones = this.view.chainOf(c.id);
+        if (bones === null || this.rings === null) continue;
+        list ??= new SolidList();
+        layChain(bones, this.rings, (x, z) => toWorld(local(x, z)), list);
+        continue;
+      }
+      if (c.species === 'housefly' && !SITTING.has(c.behaviour)) continue;
+      const { wide, high, up } = c.species === 'housefly' ? FLY : APHID, u = c.up, s = Math.sin(c.heading), k = Math.cos(c.heading);
+      list ??= new SolidList();
+      const flat = -(s * u.x + k * u.z) / Math.max(0.2, u.y), l = Math.hypot(s, flat, k), fx = s / l, fy = flat / l, fz = k / l;
+      list.add({
+        shape: 'ellipsoid', kind: 'plant', x: c.at.wx + u.x * up * long, y: c.height + u.y * up * long, z: c.at.wz + u.z * up * long,
+        rx: wide * long, ry: high * long, rz: long * 0.46, up: u, side: { x: u.y * fz - u.z * fy, y: u.z * fx - u.x * fz, z: u.x * fy - u.y * fx },
+      });
+    }
+    if (list !== null || this.bumping) this.options.bump(list);
+    this.bumping = list !== null;
+  }
+
+  dispose(): void {
+    this.rest();
+    this.group.removeFromParent();
+    // Each insect's bones are a small picture on the chip, which only its own skeleton knows of.
+    this.group.traverse((o) => (o as THREE.SkinnedMesh).skeleton?.dispose());
+    this.view.dispose();
+  }
+}
+
+/** What a fly does while it sits. */
+const SITTING: ReadonlySet<string> = new Set(['idle', 'feed', 'rest', 'wander']);

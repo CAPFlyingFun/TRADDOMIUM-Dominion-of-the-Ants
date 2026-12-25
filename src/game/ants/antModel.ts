@@ -151,6 +151,28 @@ export function lightLikeGround(material: THREE.Material): void {
   };
 }
 
+/** The view copies a model's skins for every insect, and a copy forgets how it is lit. These remember. */
+const lit = new WeakSet<THREE.Material>();
+
+/** A model of an animal the engine draws (`FaunaView`), lit like the ground, and every copy of its skins too. */
+export function litLikeGround(model: THREE.Object3D): THREE.Object3D {
+  model.traverse((o) => {
+    const { material } = o as THREE.Mesh;
+    if (material === undefined) return;
+    for (const m of Array.isArray(material) ? material : [material]) {
+      if (lit.has(m)) continue;
+      lit.add(m);
+      const plain = m.clone.bind(m);
+      m.clone = () => {
+        const copy = plain();
+        lightLikeGround(copy);
+        return copy;
+      };
+    }
+  });
+  return model;
+}
+
 /** Measure a freshly loaded model and get it ready to be shared. */
 export function measureAnt(root: THREE.Object3D): AntModel {
   root.updateMatrixWorld(true);

@@ -37,7 +37,7 @@ export interface Moment {
   /** Dots a point along a side, and in the whole picture. */
   readonly sharpness: number;
   readonly dots: number;
-  readonly around: { readonly groundThings: number; readonly plants: Readonly<Record<string, number>>; readonly otherAnts: number };
+  readonly around: { readonly groundThings: number; readonly plants: Readonly<Record<string, number>>; readonly otherAnts: number; readonly wildInsects?: number };
   /** What costs something only now and then. */
   readonly now: { readonly seeThrough: boolean; readonly speedBlur: boolean; readonly menuOpen: boolean; readonly squaresLoading: number; /** How much of the graphics chosen is there, 0..1. */ readonly graphicsThere: number; /** Advanced Detail, %, which can be moved while the recording runs. */ readonly textureDistance: number; readonly materialComplexityDistance: number; /** What was chosen, and what the close ground really wore: `sheets`, painted once, `each`, worked out anew, or `both` while it changes over. */ readonly groundShader: string; readonly groundOff: string };
   /** How often lists were made anew and buffers sent to the chip since the game began. In the recording: during that second. */
