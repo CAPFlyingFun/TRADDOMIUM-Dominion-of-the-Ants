@@ -388,7 +388,28 @@ export interface WaterLookOpts {
   readonly shore?: boolean;
   /** What is left out farther off. Without it every ripple is worked out to the horizon. */
   readonly levels?: SeaLevels;
+  /** Given when a frame is made of a near picture and a far one. See `Seam`. */
+  readonly seam?: Seam;
 }
+
+/**
+ * ONE SEA IN TWO PICTURES. A frame may be made of a far picture and a near one
+ * laid over it, and the two lap over each other a little: where the near one
+ * ends it can't tell a hand's breadth from an arm's, so without a lap there is
+ * now and then a row of dots that is in neither. The ground may be drawn twice
+ * there. The sea may not, for it is see-through: twice is darker.
+ *
+ * So the far picture's sea begins at `x`, to the dot, and the near picture's
+ * ends there, but for where the near one goes on to draw the bed under it, up
+ * to `y`, over the sea the far one had laid there. World units ahead of the eye.
+ */
+export interface Seam {
+  readonly value: THREE.Vector2;
+}
+
+/** The bed under the far sheet is a guess, thirty metres a cell: it may be this share of what is thought shallower, and the near picture end this much later, world units. */
+const BED_AT_LEAST = 0.4;
+const LATE = 100;
 
 /** Where the shore's foam begins to go and where it is gone, world units from the eye. */
 export const SHORE_FOAM_NEAR = 3_500;
@@ -708,7 +729,7 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
     `oct${octaves}`, advected ? 'adv' : 'still',
     opts.green, opts.surf, opts.edgeLo, opts.edgeHi,
     opts.midAt, opts.deepAt, opts.texAmp, opts.sink, shore ? 'shore' : '-',
-    levels === undefined ? '-' : JSON.stringify(levels),
+    levels === undefined ? '-' : JSON.stringify(levels), opts.seam === undefined ? '-' : 'seam',
   ].join(':');
 
   // A ratio, not a colour: a Vector3 so nobody converts it.
@@ -729,6 +750,7 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
     shader.uniforms.uHole = hole;
     shader.uniforms.uHoleLocal = holeLocal;
     shader.uniforms.uEye = eyeLocal;
+    if (opts.seam !== undefined) shader.uniforms.uSeam = opts.seam as { value: THREE.Vector2 };
     shader.uniforms.uFoamNear = foamNear;
     shader.uniforms.uFoamFar = foamFar;
     // The sea's live amplitudes — where wave groups live. Shared by both
@@ -743,9 +765,12 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>',
         '#include <common>\n attribute float depth;\n attribute vec2 flow;\n varying float vDepth;\n varying vec2 vLocal;\n varying vec2 vFlow;\n uniform vec2 uCentre;\n uniform vec2 uEye;'
+        + (opts.seam ? '\n varying float vFarPicture;' : '')
         + (swell ? `\n varying vec2 vSwell;\n varying float vSheet;\n uniform float uTime;\n ${opts.swell.swellUniformChunk()}` : ''))
       .replace('#include <begin_vertex>',
         '#include <begin_vertex>\n vDepth = depth;\n vFlow = flow;\n vLocal = vec2(position.x, position.z);'
+        // The far picture is the one whose nearest is far off.
+        + (opts.seam ? '\n vFarPicture = projectionMatrix[3][2] < -20.0 ? 1.0 : 0.0;' : '')
         + (swell ? `
         {
           // THE SWELL, from the one shared table. Faded by the water
@@ -785,6 +810,7 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
       .replace('#include <common>', '#include <common>\n varying float vDepth;\n varying vec2 vLocal;\n varying vec2 vFlow;\n uniform vec2 uCentre;\n uniform vec2 uHoleLocal;\n uniform vec2 uOct[' + octaves + '];\n vec2 tiled(float T) { return (vLocal + mod(uCentre, vec2(T))) / T; }\n mat2 rrot(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }\n vec3 gRn = vec3(0.0);\n float gBody = 0.0;'
         + (shore ? '\n float gCover = 0.0;\n float gFoam = 0.0;\n uniform vec2 uFrontAt;' : '')
         + (swell ? '\n varying vec2 vSwell;\n varying float vSheet;' : '')
+        + (opts.seam ? '\n varying float vFarPicture;\n uniform vec2 uSeam;' : '')
         + (opts.hole ? '\n uniform vec2 uHole;' : ''))
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
@@ -792,7 +818,10 @@ export function makeWaterLook(opts: WaterLookOpts): WaterLook {
           // threshold cut the waterline like scissors against the beach;
           // the terrain never does that — its bands feather.
           float depth = vDepth;
-          float edge = smoothstep(${opts.edgeLo.toFixed(1)}, ${opts.edgeHi.toFixed(1)}, depth);
+${opts.seam ? `          // Going on the same way under water, she sees the bed as much farther on as it is deep, by how high the eye is.
+          float ahead = vViewPosition.z;
+          if (vFarPicture > 0.5 ? ahead < uSeam.x : ahead >= uSeam.x && ahead * (1.0 + max(depth, 0.0) * ${BED_AT_LEAST.toFixed(2)} / max(cameraPosition.y, 1.0)) > uSeam.y + ${LATE.toFixed(1)}) discard;
+` : ''}          float edge = smoothstep(${opts.edgeLo.toFixed(1)}, ${opts.edgeHi.toFixed(1)}, depth);
 ${swell ? `          float handOver = 1.0 - smoothstep(${swell.alphaLo.toFixed(1)}, ${swell.alphaHi.toFixed(1)}, vSheet);\n` : ''}${opts.hole ? `          float aside = smoothstep(${opts.hole.lo.toFixed(1)}, ${opts.hole.hi.toFixed(1)}, distance(vLocal, uHoleLocal));\n` : ''}          // WHAT WON'T BE SEEN IS NOT WORKED OUT. The far sheet lies under all of the near one, and every ripple of it
           // there used to be looked up and lit before it was thrown away.
           if (edge${swell ? ' * handOver' : ''}${opts.hole ? ' * aside' : ''} < 0.005) discard;

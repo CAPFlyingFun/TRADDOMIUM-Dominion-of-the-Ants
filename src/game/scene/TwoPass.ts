@@ -15,13 +15,27 @@
 import * as THREE from 'three';
 import { TriangleCount } from './triangles';
 
-/** cm. The near picture reaches 60 m; the far one starts a hair sooner so no gap shows. */
+/** cm. The near picture reaches 60 m. */
 export const SPLIT = 6000;
-// Only a sliver: whatever is see-through, like the sea, is blended twice inside it.
-const OVERLAP = 0.999;
 export const FAR_CLIP = 6_000_000;
 /** The nearest thing drawn, cm: from behind her a millimetre, Joshua's number. Out of her own eyes less, or what she stands on and walks into would be cut open: they are a millimetre and a half off the ground. */
 export const NEAREST = Object.freeze({ behind: 0.1, eyes: 0.04 });
+/**
+ * How much sooner the far picture begins than the near one ends, cm. The nearer the nearest thing drawn, the less a
+ * phone can tell apart at the far end: from a millimetre on, 15 cm at 60 m, and a few of those get lost on the way. With
+ * 6 cm of lap there was at times a strip with no sea on it, right across the picture (Joshua, 2026-12-24). What is solid
+ * may be drawn twice in there. The sea is see-through, so it is told where to change over (`seam`).
+ */
+export const LAP = Object.freeze({ behind: 150, eyes: 375 });
+/** A dot reaches so far over level sea at 60 m, cm times cm of the eye's height, at the least sharpness there is; and the most it is given. */
+const DOT = 50_000;
+const DOT_MOST = 1500;
+/** Where the sea goes over from the near picture to the far one and where the far one itself begins, cm ahead of an eye so high over the sea. Pure. */
+export function lap(ofHerEyes: boolean, height: number): { readonly changes: number; readonly begins: number } {
+  const dot = Math.min(DOT_MOST, DOT / Math.max(1, Math.abs(height)));
+  const changes = SPLIT - (ofHerEyes ? LAP.eyes : LAP.behind) - dot;
+  return { changes, begins: changes - dot };
+}
 
 /**
  * The far picture shows only what is marked for it with `reachesFar`. Anything
@@ -49,14 +63,15 @@ export function show(o: THREE.Object3D, near: boolean, far: boolean): void {
 export class TwoPass {
   readonly near = new THREE.PerspectiveCamera(60, 1, NEAREST.behind, SPLIT);
   private nearest: number = NEAREST.behind;
-  readonly far = new THREE.PerspectiveCamera(60, 1, SPLIT * OVERLAP, FAR_CLIP);
+  readonly far = new THREE.PerspectiveCamera(60, 1, lap(false, 0).begins, FAR_CLIP);
 
   /** Whether the shadow maps are drawn anew. Off only while it is measured what that takes. */
   shades = true;
   /** What the last picture took. */
   readonly triangles: TriangleCount;
 
-  constructor(private readonly gl: THREE.WebGLRenderer) {
+  /** `seam`: kept at how far ahead of the eye the sea goes from the near picture to the far one, and at where the near one ends, cm. */
+  constructor(private readonly gl: THREE.WebGLRenderer, private readonly seam = new THREE.Vector2()) {
     this.triangles = TriangleCount.of(gl);
     // No shadow reaches past the near picture, so what throws one is what that one shows.
     this.triangles.shadesFor = this.near;
@@ -86,6 +101,12 @@ export class TwoPass {
   sync(): void {
     this.far.position.copy(this.near.position);
     this.far.quaternion.copy(this.near.quaternion);
+    const { changes, begins } = lap(this.nearest === NEAREST.eyes, this.near.position.y);
+    this.seam.set(changes, SPLIT);
+    if (begins !== this.far.near) {
+      this.far.near = begins;
+      this.far.updateProjectionMatrix();
+    }
     this.near.updateMatrixWorld();
     this.far.updateMatrixWorld();
   }

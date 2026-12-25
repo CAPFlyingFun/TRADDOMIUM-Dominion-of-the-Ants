@@ -742,3 +742,31 @@ describe('the sea under the island’s sky', () => {
     });
   });
 });
+
+describe('one sea in two pictures', () => {
+  const seam = { value: new THREE.Vector2(5800, 6000) };
+
+  it('is asked for by a name of its own, and leaves the look alone where there is one picture', () => {
+    const plain = compile(), split = compile({ seam });
+    expect(split.look.material.customProgramCacheKey()).not.toBe(plain.look.material.customProgramCacheKey());
+    expect(plain.shader.fragmentShader).not.toContain('uSeam');
+    expect(plain.shader.vertexShader).not.toContain('vFarPicture');
+    expect(split.shader.uniforms.uSeam).toBe(seam);
+  });
+
+  it('is in one of them at every distance, never in both or neither, but over a bed the near one draws', () => {
+    const line = compile({ seam }).shader.fragmentShader.split('\n').find((l) => l.includes('vFarPicture > 0.5')) ?? '';
+    const [, rule] = /if \((.*)\) discard;/.exec(line) as RegExpExecArray;
+    // The rule itself, run here.
+    const gone = new Function('vFarPicture', 'ahead', 'depth', 'cameraPosition', 'uSeam', 'max', `return ${rule};`) as (...a: unknown[]) => boolean;
+    const inPicture = (far: number, ahead: number, depth: number, y: number): boolean => !gone(far, ahead, depth, { y }, seam.value, Math.max);
+    for (const y of [5, 100, 1600]) {
+      for (const ahead of [10, 3000, 5799, 5799.99, 5800, 5800.01, 5950, 7000, 1e6]) {
+        const deep = [inPicture(1, ahead, 2000, y), inPicture(0, ahead, 2000, y)];
+        expect(deep, `${y} ${ahead}`).toEqual(ahead < 5800 ? [false, true] : [true, false]);
+      }
+      // A finger's depth, or sand: the near picture lays its ground over the far one's sea up to 60 m, so its sea goes on as well.
+      for (const depth of [-50, 0, 0.1]) expect(inPicture(0, 5900, depth, y)).toBe(true);
+    }
+  });
+});

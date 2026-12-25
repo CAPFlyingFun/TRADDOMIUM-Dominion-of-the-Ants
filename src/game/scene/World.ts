@@ -81,6 +81,8 @@ const SKYWARD = v3(0, 1, 0);
 const PICTURES_WAIT = 4000;
 /** Slower than this over the ground, cm/s, she is going nowhere. */
 const STANDS = 0.1;
+/** Higher than this over the ground, cm, none of it is right before her eyes. */
+const CLOSE_BY = 5;
 /** What things wear while it is measured what their colours take. */
 const PLAIN = new THREE.MeshBasicMaterial({ color: 0x8a8578 });
 
@@ -184,7 +186,7 @@ export class World {
       this.setGraphics(s);
     });
     const { link, identity } = options;
-    this.passes = new TwoPass(options.gl);
+    this.passes = new TwoPass(options.gl, island.seam.value);
     this.passes.setFov(mine.now.fov);
     this.sharpen();
     this.blur = new SpeedBlur(options.gl);
@@ -386,7 +388,8 @@ export class World {
     // The island may have moved the drawing origin; the camera has to follow it.
     this.camera.follow(body, length, inTheWay, 0);
     this.detail.update(body.at, body.height, dt, length);
-    this.passes.lookOut(this.camera.firstPerson);
+    // In the air nothing is so near her eyes, and the far end is the better for it.
+    this.passes.lookOut(this.camera.firstPerson && !(body.mode === 'air' && body.height - this.detail.heightAt(body.at) > CLOSE_BY));
     this.passes.sync();
     this.stayIn(dt);
     this.detail.clearTheView(this.passes.near, body, length, !this.camera.firstPerson, dt);

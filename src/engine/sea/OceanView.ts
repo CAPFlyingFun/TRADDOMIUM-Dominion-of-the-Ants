@@ -60,7 +60,7 @@ import type { Heightfield } from '../world/heightfield';
 import { toLocal } from '../world/origin';
 import type { SeaSwell } from '../world/sea/swell';
 import type { SeaTextures } from './SeaTextures';
-import { makeWaterLook, type SeaLevels, type WaterLook } from './waterLook';
+import { makeWaterLook, type Seam, type SeaLevels, type WaterLook } from './waterLook';
 import { DETAIL_TIERS, waveRadius, type DetailTier } from '../assets/detailQuality';
 
 /**
@@ -331,6 +331,8 @@ export interface OceanViewOptions {
   readonly detail: DetailTier;
   /** What is left out farther off (`waterLook.ts`). Without it the whole look runs to the horizon. */
   readonly levels?: SeaLevels;
+  /** Where the near picture hands over to the far one, for a frame made of two (`waterLook.ts`). */
+  readonly seam?: Seam;
 }
 
 /**
@@ -440,6 +442,7 @@ export class OceanView {
       edgeHi: 0.4,
       shore: true,
       levels: options.levels,
+      seam: options.seam,
       midAt: 700,
       deepAt: 2_600,
       texAmp: 0.4,

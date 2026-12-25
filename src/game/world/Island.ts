@@ -71,6 +71,8 @@ export class Island {
 
   /** Is any sea within about 60 m of the eye? Far from the shore the near picture skips it. */
   seaNear = true;
+  /** Where the far picture begins and the near one ends, cm ahead of the eye: the sea may be in only one of them. */
+  readonly seam = { value: new THREE.Vector2(0, 0) };
   private isShown = true;
   private seaAskedAt: WorldPoint | null = null;
 
@@ -142,7 +144,7 @@ export class Island {
   }
 
   private seaOf(level: Level): { readonly level: Level; readonly view: OceanView } {
-    return { level, view: new OceanView({ field: this.seaGround.field, swell: this.swell, textures: this.seaTextures, detail: level, levels: seaLevels(level) }) };
+    return { level, view: new OceanView({ field: this.seaGround.field, swell: this.swell, textures: this.seaTextures, detail: level, levels: seaLevels(level), seam: this.seam }) };
   }
 
   /** More or less of the island, while it is being looked at. Only what is set differently is done anew. */
