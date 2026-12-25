@@ -108,7 +108,7 @@ export class Helpers {
   private fetch(h: Helper, i: number, settings: WorldSettings): void {
     const { body: hers, ground } = this.options, { body } = h;
     if (hers.mode !== 'surface') return;
-    const length = bodyLength(body.kind, settings), p = this.slot(i, length, FETCHED);
+    const length = bodyLength(body, settings), p = this.slot(i, length, FETCHED);
     for (let k = 0; k < 3; k += 1) {
       ground.nearest(world(p.x, p.z), p.y, hit);
       set(p, p.x - hit.normal.x * hit.distance, p.y - hit.normal.y * hit.distance, p.z - hit.normal.z * hit.distance);
@@ -122,7 +122,7 @@ export class Helpers {
   }
 
   private guide(h: Helper, i: number, task: Task | null, gauge: Gauge | null, dt: number, settings: WorldSettings): void {
-    const { loads, body: hers } = this.options, { body, link } = h, length = bodyLength(body.kind, settings), has = loads.holds(link.me);
+    const { loads, body: hers } = this.options, { body, link } = h, length = bodyLength(body, settings), has = loads.holds(link.me);
     if (has === 'mine') {
       // `Loads` takes her along with the thing.
       const pose = loads.takenTo(link.me);
@@ -217,7 +217,7 @@ export class Helpers {
   }
 
   private walk(h: Helper, along: Vec3, push: number, pace: number, dt: number, settings: WorldSettings): void {
-    const { body } = h, length = bodyLength(body.kind, settings);
+    const { body } = h, length = bodyLength(body, settings);
     normalize(along, body.forward);
     // Not through each other.
     for (const o of this.all) {

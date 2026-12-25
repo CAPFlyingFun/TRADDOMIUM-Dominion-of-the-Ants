@@ -32,6 +32,8 @@ export type WireHold = readonly number[];
 export interface Holder {
   readonly id: string;
   readonly ant: AntKindId;
+  /** How grown she was when she took hold, 0..1, as the host has it: how much she can lift goes by it, the same on every phone. Left out by one who is grown. */
+  readonly grown?: number;
   readonly hold: WireHold;
 }
 
@@ -87,9 +89,9 @@ export function readThing(raw: unknown): ThingState | null {
     out.by = [];
     for (const one of by as unknown[]) {
       if (typeof one !== 'object' || one === null) return null;
-      const { id, ant, hold } = one as Record<string, unknown>, h = readHold(hold);
+      const { id, ant, grown, hold } = one as Record<string, unknown>, h = readHold(hold);
       if (typeof id !== 'string' || !isAntKindId(ant) || h === null) return null;
-      out.by.push({ id, ant, hold: h });
+      out.by.push({ id, ant, ...(typeof grown === 'number' && grown >= 0 && grown < 1 ? { grown } : {}), hold: h });
     }
   }
   if (at !== undefined && at !== null) {

@@ -16,7 +16,7 @@ import { copy, v3 } from '../vec';
 import { drop, hop, moveInAir, takeOff } from './air';
 import type { AntBody, AntIntent } from './body';
 import { HOP_COST } from './feel';
-import { ANT_KINDS } from './kinds';
+import { ANT_KINDS, canFly } from './kinds';
 import { notesOf, sign } from './notes';
 import { allowedSpeed, strainOf } from './paces';
 import { spend, tire } from './stamina';
@@ -34,15 +34,15 @@ export function stepAnt(body: AntBody, intent: AntIntent, ground: SurfaceWorld, 
   const push = Math.min(1, Math.hypot(intent.moveX, intent.moveY));
   const pushed = push > 0.02;
 
-  if (intent.fly && ANT_KINDS[body.kind].flies) {
+  if (intent.fly && canFly(body)) {
     if (body.mode === 'air' && notes.flying) drop(body, notes);
     else if (!body.spent) takeOff(body, notes);
   }
 
   if (body.mode !== 'air') {
     // What a full push comes to just now, and how hard what she is asked for is.
-    const most = allowedSpeed(body.kind, intent.pace, body.spent, settings);
-    const strain = pushed ? strainOf(body.kind, push * most, settings) : 0;
+    const most = allowedSpeed(body, intent.pace, body.spent, settings);
+    const strain = pushed ? strainOf(body, push * most, settings) : 0;
     notes.hopRest = Math.max(0, notes.hopRest - dt);
     if (intent.jump === true && ANT_KINDS[body.kind].hop !== null && !body.spent && notes.hopRest === 0) {
       copy(along, notes.heading);

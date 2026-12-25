@@ -32,7 +32,7 @@ import { PLAYER_PALETTE, colorFor } from '../../engine/actor/playerColor';
 import { playerId } from '../../engine/actor/PlayerId';
 import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
 import { terminalSpeed } from '../ants/aero';
-import { ANT_KINDS, hopHeightOf, topSpeedOf, type AntKindId } from '../ants/kinds';
+import { canFly, hopHeightOf, topSpeedOf, type AntKindId } from '../ants/kinds';
 import { birthSpot } from '../nest/site';
 import { readSettings, type WorldSettings } from '../settings';
 import { Territories, type Visitor } from '../world/territories';
@@ -717,7 +717,7 @@ export class Host {
 
   /** Wings, or a hop no longer and no higher than this world allows, or really falling. */
   private mayBeAloft(m: Member, next: WirePose, passed: number, nowMs: number): boolean {
-    if (next.mode !== AIR || ANT_KINDS[m.ant].flies) {
+    if (next.mode !== AIR || canFly(m.ant)) {
       m.airMs = null;
       return true;
     }

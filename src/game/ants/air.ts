@@ -25,7 +25,7 @@ import {
 } from './feel';
 import { AIR_STEP, fallingOf, fallStep, spreadAt } from './aero';
 import { beginHop, hopRise } from './hop';
-import { bodyLength, hopHeightOf, sprintSpeedOf } from './kinds';
+import { bodyLength, flightSpeedOf, hopHeightOf, sprintSpeedOf } from './kinds';
 import { Probe, type Notes } from './notes';
 import { steer } from './steer';
 import { clamp, easeUp, rotateAbout, square } from './turn';
@@ -79,10 +79,10 @@ export function drop(body: AntBody, notes: Notes): void {
  */
 export function hop(body: AntBody, notes: Notes, along: Vec3, speed: number, strain: number, settings: WorldSettings): void {
   const n = notes.normal;
-  const length = bodyLength(body.kind, settings);
+  const length = bodyLength(body, settings);
   if (n.y > HOP_FLOOR) {
     set(body.velocity, along.x * speed, 0, along.z * speed);
-    beginHop(notes.hop, hopHeightOf(body.kind, settings), settings.hopUp, settings.hopDown, Math.hypot(body.velocity.x, body.velocity.z), settings.hopReach * length, strain);
+    beginHop(notes.hop, hopHeightOf(body, settings), settings.hopUp, settings.hopDown, Math.hypot(body.velocity.x, body.velocity.z), settings.hopReach * length, strain);
   } else {
     const off = LET_GO * length;
     set(body.velocity, along.x * speed + n.x * off, along.y * speed + n.y * off, along.z * speed + n.z * off);
@@ -104,7 +104,7 @@ function land(body: AntBody, notes: Notes, settings: WorldSettings): void {
   // Coming in square to a wall she ends head up.
   if (run < SETTLED) copy(notes.heading, Math.abs(dot(body.forward, n)) < 0.8 ? body.forward : body.up);
   square(notes.heading, n, body.up);
-  notes.pace = Math.min(run, sprintSpeedOf(body.kind, settings));
+  notes.pace = Math.min(run, sprintSpeedOf(body, settings));
   notes.owed = 0;
   notes.hopRest = HOP_GAP;
   notes.hop.on = notes.fall.on = false;
@@ -127,7 +127,7 @@ function land(body: AntBody, notes: Notes, settings: WorldSettings): void {
  */
 function fall(body: AntBody, notes: Notes, settings: WorldSettings, dt: number): void {
   const { fall: f } = notes, v = body.velocity;
-  const ant = fallingOf(body.kind, settings, body.height / 100);
+  const ant = fallingOf(body, settings, body.height / 100);
   if (!f.on) {
     f.on = true;
     f.t = f.into = 0;
@@ -157,10 +157,10 @@ function fall(body: AntBody, notes: Notes, settings: WorldSettings, dt: number):
 
 /** One frame off the ground. `empty`: the stamina bar ran dry, so she can only glide down. */
 export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground: SurfaceWorld, settings: WorldSettings, empty: boolean, dt: number): void {
-  const length = bodyLength(body.kind, settings);
+  const length = bodyLength(body, settings);
   const radius = BALL * length;
   const v = body.velocity;
-  const fly = settings.flightSpeed;
+  const fly = flightSpeedOf(body, settings);
   const n = notes.normal;
   const hopping = notes.hop.on;
   if (notes.flying || hopping) notes.fall.on = false;

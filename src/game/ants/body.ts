@@ -19,7 +19,7 @@ export type MoveMode = 'surface' | 'air' | 'water';
 
 export interface AntBody {
   kind: AntKindId;
-  /** 0 hatchling .. 1 adult. Everyone is an adult until step 2 of the plan. */
+  /** 0 just hatched .. 1 adult (`life/growth.ts`). The host says how grown she is, and all of her size and speed follows. */
   growth: number;
   at: WorldPoint;
   /** Where her feet are, cm above sea level. */

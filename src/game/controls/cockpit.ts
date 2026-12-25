@@ -10,8 +10,9 @@
  * Pure.
  */
 export interface Cockpit {
-  /** Written by the screen, from her body. */
+  /** Written by the screen, from her body: she has wings, and they carry her by now. */
   flies: boolean;
+  canFly: boolean;
   /** Up on her wings. Not while she hops or falls. */
   flying: boolean;
   spent: boolean;
@@ -36,7 +37,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, flying: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, canFly: false, flying: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

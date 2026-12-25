@@ -26,7 +26,8 @@
  */
 import type { WorldSettings } from '../settings';
 import { dot, set, type Vec3 } from '../vec';
-import { bodyLength, type AntKindId } from './kinds';
+import { sizeAt } from '../life/growth';
+import { bodyLength, grownOf, kindOf, type Ant, type AntKindId } from './kinds';
 
 /** m/s² */
 const GRAVITY = 9.81;
@@ -102,11 +103,11 @@ export interface Falling {
   readonly density: number;
 }
 
-export function fallingOf(kind: AntKindId, settings: WorldSettings, height: number): Falling {
-  const frame = AIRFRAMES[kind];
+export function fallingOf(ant: Ant, settings: WorldSettings, height: number): Falling {
+  const frame = AIRFRAMES[kindOf(ant)];
   return {
     // Twice the length is eight times the weight.
-    frame, mass: settings[frame.mass] * 1e-6 * settings.antSize ** 3, length: bodyLength(kind, settings) / 100,
+    frame, mass: settings[frame.mass] * 1e-6 * (settings.antSize * sizeAt(grownOf(ant))) ** 3, length: bodyLength(ant, settings) / 100,
     draggy: settings[frame.drag], density: airDensity(settings.airDensity, height),
   };
 }
@@ -147,8 +148,8 @@ const STILL: Readonly<Vec3> = Object.freeze({ x: 0, y: 0, z: 0 });
 export const spreadAt = (t: number): number => 1 - Math.exp(-t / OPENS);
 
 /** The speed at which drag carries her whole weight, level with her legs out, m/s. For the host and the panel; falling itself never asks. */
-export function terminalSpeed(kind: AntKindId, settings: WorldSettings, height = 0): number {
-  const a = fallingOf(kind, settings, height);
+export function terminalSpeed(ant: Ant, settings: WorldSettings, height = 0): number {
+  const a = fallingOf(ant, settings, height);
   let low = 0, high = FASTEST;
   for (let i = 0; i < 24; i++) {
     const mid = (low + high) / 2;

@@ -16,7 +16,7 @@ describe('names', () => {
 describe('growing up', () => {
   it('goes through five stages without a jump, and an adult is as long as her kind is', () => {
     expect(STAGES.map((s) => s.id)).toEqual(['hatchling', 'juvenile', 'adolescent', 'subadult', 'adult']);
-    expect([0, 0.14, 0.15, 0.5, 0.99, 1].map((g) => stageOf(g).id)).toEqual(['hatchling', 'hatchling', 'juvenile', 'adolescent', 'subadult', 'adult']);
+    expect([0, 0.24, 0.25, 0.5, 0.99, 1].map((g) => stageOf(g).id)).toEqual(['hatchling', 'hatchling', 'juvenile', 'adolescent', 'subadult', 'adult']);
     expect(sizeAt(1)).toBe(1);
     for (let g = 0.01; g <= 1; g += 0.01) {
       const more = sizeAt(g) - sizeAt(g - 0.01);
@@ -57,7 +57,7 @@ describe('levels', () => {
     }
     expect(last).toBeLessThan(4);
     expect(pointsLeft(life)).toBe(0);
-    expect(statsOf(newLife('a2', 'worker'), ANT_KINDS.worker).health).toBeCloseTo(0.3);
+    expect(statsOf(newLife('a2', 'worker'), ANT_KINDS.worker)).toMatchObject({ health: 0.25, stamina: 0.58, carry: 0.3, bite: 0.3, food: 1, water: 1 });
   });
 });
 

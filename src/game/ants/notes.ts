@@ -14,7 +14,7 @@ import { copy, set, v3, type Vec3 } from '../vec';
 import type { AntBody, MoveMode } from './body';
 import { SINK_REACH, WADE } from './feel';
 import { newHop, type Hop } from './hop';
-import { ANT_KINDS } from './kinds';
+import { canFly } from './kinds';
 import { newSteering, type Steering } from './steer';
 import { square } from './turn';
 
@@ -68,7 +68,7 @@ function begin(body: AntBody, n: Notes): Notes {
   n.bendHeld = false;
   n.rough = 0;
   n.slim = 1;
-  n.flying = body.mode === 'air' && ANT_KINDS[body.kind].flies;
+  n.flying = body.mode === 'air' && canFly(body);
   n.leaving = 0;
   n.hop.on = n.fall.on = false;
   n.hopRest = 0;

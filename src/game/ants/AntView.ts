@@ -28,7 +28,7 @@ import { antModel, copyAnt, isSkinned, lightLikeGround, type AntModel, type AntR
 import type { AntPose } from './body';
 import type { Gauge } from '../carry/team';
 import { Grip } from './grip';
-import { ANT_KIND_IDS, bodyLength, type AntLookId } from './kinds';
+import { ANT_KIND_IDS, bodyLength, type AntLookId, type Living } from './kinds';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import { WingBlur } from './wingBlur';
 
@@ -123,7 +123,7 @@ export async function prepareOthers(): Promise<void> {
   for (const kind of ANT_KIND_IDS) await prepareAnt(kind);
 }
 
-export class AntView {
+export class AntView implements Living<AntLookId> {
   readonly group = new THREE.Group();
   private model: AntModel | null = null;
   private rig: AntRig | null = null;
@@ -155,6 +155,8 @@ export class AntView {
   private aloft = 0;
   /** The finest she may be drawn, however near: 0 the whole model, and each more a lighter shape (`graphics.ts`). */
   finest = 0;
+  /** Set before `update`: how grown she is. All of her is that much smaller, legs, wings and jaws alike. */
+  growth = 1;
   /** Set before `update`: what she is taking hold of or carrying. */
   work: JawWork | null = null;
   /** Where she was last frame, true position, to know how fast the ground is coming. */
@@ -207,7 +209,7 @@ export class AntView {
    * her feet take hold of what is really under them.
    */
   update(pose: AntPose, travelled: number, settings: WorldSettings, dt: number, distance?: number, ground: SurfaceWorld | null = null, detail = 1): void {
-    const length = bodyLength(this.kind, settings);
+    const length = bodyLength(this, settings);
     const here = toLocal(pose.at);
     this.group.position.set(here.lx, pose.height, here.lz);
     Y.set(pose.up.x, pose.up.y, pose.up.z);
@@ -356,13 +358,13 @@ export class AntView {
   /** Her own measures, for standing at a thing with others, or null while there is nothing of her yet. */
   gauge(settings: WorldSettings): Gauge | null {
     if (this.model === null) return null;
-    const { mouth, length } = this.model, own = bodyLength(this.kind, settings), scale = own / length;
+    const { mouth, length } = this.model, own = bodyLength(this, settings), scale = own / length;
     return { length: own, height: this.mouthHeight(settings), neck: mouth.neck.z * scale, jaw: (mouth.at.z - mouth.neck.z) * scale };
   }
 
   /** How high her mouth is over what she stands on, cm. */
   mouthHeight(settings: WorldSettings): number {
-    return this.model === null ? 0 : ((this.model.mouth.at.y + this.model.drop) * bodyLength(this.kind, settings)) / this.model.length;
+    return this.model === null ? 0 : ((this.model.mouth.at.y + this.model.drop) * bodyLength(this, settings)) / this.model.length;
   }
 
   /** Where her mouth is and which way it points, where it is drawn (local), a centimetre to a centimetre. False while there is nothing of her yet. After `update`. */
@@ -398,10 +400,17 @@ export class AntView {
     this.level = STILL;
     this.fades = false;
     this.wear();
-    const both = (skin: THREE.Material): THREE.Material[] => [skin, fadingSkin(skin, this.kind, lightLikeGround)];
-    this.far!.material = both(this.far!.material as THREE.Material);
-    for (const { mesh, skin } of this.whole) mesh.material = (Array.isArray(skin) ? skin : [skin]).flatMap((s) => [...both(s), ...both(plainSkin(s, lightLikeGround))]);
+    const both = (skin: THREE.Material, long: number): THREE.Material[] => [skin, fadingSkin(skin, long, lightLikeGround)];
+    this.far!.material = both(this.far!.material as THREE.Material, this.longIn(this.far!));
+    for (const { mesh, skin } of this.whole) mesh.material = (Array.isArray(skin) ? skin : [skin]).flatMap((s) => [...both(s, this.longIn(mesh)), ...both(plainSkin(s, lightLikeGround), this.longIn(mesh))]);
     this.rig.root.visible = true;
+  }
+
+  /** How long she is in one of her meshes' own units: with how big it is drawn, the chip knows from that how long she is now (`antFade.ts`). */
+  private longIn(mesh: THREE.Object3D): number {
+    let scale = 1;
+    for (let o: THREE.Object3D | null = mesh; o !== null && o !== this.group; o = o.parent) scale *= o.scale.y;
+    return this.model!.length / scale;
   }
 
   /** Put on the shape and the skin she should have now. */
@@ -416,7 +425,7 @@ export class AntView {
     if (this.far !== null) {
       this.far.visible = cheap;
       const { material } = farAnt(kind, this.model!, false);
-      this.far.material = fades ? fadingSkin(material, kind, lightLikeGround) : material;
+      this.far.material = fades ? fadingSkin(material, this.longIn(this.far), lightLikeGround) : material;
     }
     this.rig!.root.visible = !cheap;
     for (const { mesh, geometry, skin } of this.whole) {
@@ -424,7 +433,7 @@ export class AntView {
       const plain = isPlain(geometry, this.level);
       const skinned = (own: THREE.Material): THREE.Material => {
         const worn = plain ? plainSkin(own, lightLikeGround) : own;
-        return fades ? fadingSkin(worn, kind, lightLikeGround) : worn;
+        return fades ? fadingSkin(worn, this.longIn(mesh), lightLikeGround) : worn;
       };
       mesh.material = Array.isArray(skin) ? skin.map(skinned) : skinned(skin);
       mesh.castShadow = !fades;

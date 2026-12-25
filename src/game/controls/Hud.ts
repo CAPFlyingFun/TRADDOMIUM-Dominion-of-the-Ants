@@ -10,7 +10,7 @@
 import './controls.css';
 import type { AntBody } from '../ants/body';
 import type { AntDetail } from '../graphics';
-import { ANT_KINDS } from '../ants/kinds';
+import { ANT_KINDS, canFly } from '../ants/kinds';
 import { isFlying } from '../ants/motion';
 import { levelAt, PACES, speedAt } from '../ants/paces';
 import { MineBox } from '../mine';
@@ -135,7 +135,7 @@ export class Hud {
   /** Was the test info on when it was last told? */
   private told = false;
   /** What her paces were last worked out for. */
-  private pacedFor: { kind: string; settings: WorldSettings } | null = null;
+  private pacedFor: { kind: string; growth: number; settings: WorldSettings } | null = null;
   private readonly layout: LayoutBox;
   private readonly off: (() => void)[] = [];
   private editor: LayoutEditor | null = null;
@@ -207,7 +207,8 @@ export class Hud {
     if (cockpit.editing) return;
     const { body, link } = f;
     const now = performance.now();
-    cockpit.flies = ANT_KINDS[body.kind].flies;
+    cockpit.flies = ANT_KINDS[body.kind].fliesFrom !== null;
+    cockpit.canFly = canFly(body);
     cockpit.flying = isFlying(body);
     cockpit.spent = body.spent;
     const soon = this.frames % SOON === 0;
@@ -256,13 +257,14 @@ export class Hud {
   }
 
   /** What the pace picker says: what each pace is for this ant in this world, and which one she is really at. */
-  private pace({ kind, mode }: AntBody): void {
-    const settings = this.options.settings.now;
-    if (this.pacedFor === null || this.pacedFor.kind !== kind || this.pacedFor.settings !== settings) {
-      this.pacedFor = { kind, settings };
-      cockpit.speeds = PACES.map((_, i) => `${Number(speedAt(kind, i + 1, settings).toFixed(2))} cm/s`);
+  private pace(body: AntBody): void {
+    const { kind, mode } = body, settings = this.options.settings.now, { pacedFor } = this;
+    // While she grows they change so slowly that a hundredth of her growing is soon enough.
+    if (pacedFor === null || pacedFor.kind !== kind || pacedFor.settings !== settings || Math.abs(pacedFor.growth - body.growth) >= 0.01) {
+      this.pacedFor = { kind, growth: body.growth, settings };
+      cockpit.speeds = PACES.map((_, i) => `${Number(speedAt(body, i + 1, settings).toFixed(2))} cm/s`);
     }
-    const level = mode === 'air' ? 0 : levelAt(kind, cockpit.speed, settings);
+    const level = mode === 'air' ? 0 : levelAt(body, cockpit.speed, settings);
     // On the line between two paces it stays with the one it had.
     if (Math.abs(level - cockpit.going) > 0.58 || level < 0.5) cockpit.going = Math.round(level);
   }

@@ -26,7 +26,7 @@ import { local, world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal, toWorld } from '../../engine/world/origin';
 import type { AntView, JawWork } from '../ants/AntView';
 import type { AntBody, AntPose } from '../ants/body';
-import { bodyLength, type AntKindId } from '../ants/kinds';
+import { bodyLength, type AntKindId, type Living } from '../ants/kinds';
 import { square } from '../ants/turn';
 import type { GroundDetail } from '../ground/GroundDetail';
 import { inward, nearestOn, newPlace, outward, wordOf, type Load, type Place } from '../ground/load';
@@ -46,9 +46,11 @@ import { mostFor, speedOf, strengthOf } from './weight';
 export type GrabState = 'none' | 'ready' | 'heavy' | 'full';
 
 /** How somebody has hold of a thing. */
-interface Member {
+interface Member extends Living {
   readonly id: string;
   readonly kind: AntKindId;
+  /** As it was when she took hold: everybody goes by the same. */
+  readonly growth: number;
   readonly hold: Hold;
   /** Where in the hold her jaws are, in the thing's own frame, and how thick it is there, cm. */
   readonly grip: Vec3;
@@ -198,7 +200,7 @@ export class Loads {
     const { mine } = this;
     if (mine === undefined) return 1;
     if (mine.way === 'lies' || mine.members[0].id !== this.link.me) return 0;
-    return speedOf(mine.load.mg, strengthOf(mine.members.map((m) => m.kind), settings));
+    return speedOf(mine.load.mg, strengthOf(mine.members, settings));
   }
 
   /** The fastest she may turn, rad/s: those on the far side have to run round. */
@@ -220,7 +222,7 @@ export class Loads {
 
   /** The most she could lift with help, if there is anybody to help her, mg. */
   private together(settings: WorldSettings): number {
-    return mostFor(this.me.body.kind, settings) * (this.company ? MOST_HANDS : 1);
+    return mostFor(this.me.body, settings) * (this.company ? MOST_HANDS : 1);
   }
 
   /** By herself, or with the help of others who are here. */
@@ -309,21 +311,21 @@ export class Loads {
   private tell(c: Carried, joined: boolean): void {
     const { length } = c.members, settings = this.link.settings.now;
     if (c.way === 'lies') {
-      const more = Math.ceil((c.load.mg - strengthOf(c.members.map((m) => m.kind), settings)) / mostFor(this.me.body.kind, settings));
+      const more = Math.ceil((c.load.mg - strengthOf(c.members, settings)) / mostFor(this.me.body, settings));
       this.words = length === 1 ? `Too heavy alone: it takes ${length + more} ants` : `${length} of ${length + more} ants have it`;
     } else if (c.way === 'team' && joined) this.words = c.members[0].id === this.link.me ? `${length} ants carry it. You steer` : `${length} ants carry it`;
   }
 
   private wayOf({ members, load }: Pick<Carried, 'members' | 'load'>): Way {
-    return strengthOf(members.map((m) => m.kind), this.link.settings.now) < load.mg ? 'lies' : members.length === 1 ? 'jaws' : 'team';
+    return strengthOf(members, this.link.settings.now) < load.mg ? 'lies' : members.length === 1 ? 'jaws' : 'team';
   }
 
-  private join(load: Load, { id, ant, hold: wire }: Holder, t: number): Member {
+  private join(load: Load, { id, ant, grown, hold: wire }: Holder, t: number): Member {
     const { hold, station } = readHoldOut(wire), grip = v3();
     // Her mouth is where the hold is measured from: the nearest of the thing to there is what she has.
     const thick = nearestOn(load, inward(hold, set(a, -hold.at.x, -hold.at.y, -hold.at.z), a), grip);
     this.leaving.delete(id);
-    return { id, kind: ant, hold, station, grip, thick, head: headAt(load, station), t, from: null, come: t === Infinity ? 1 : 0, stand: newStand(), up: v3() };
+    return { id, kind: ant, growth: grown ?? 1, hold, station, grip, thick, head: headAt(load, station), t, from: null, come: t === Infinity ? 1 : 0, stand: newStand(), up: v3() };
   }
 
   /** From now on it is carried this way. `joined`: jaws have yet to close on it. */
@@ -390,7 +392,7 @@ export class Loads {
       return gauge === null ? [] : [{ id: m.id, station: m.station, gauge }];
     });
     const place = c.way === 'jaws' ? this.asTeam(c, settings) : c.place;
-    return place === null ? null : { load: c.load, place, over: c.members[0].station.over, mg: c.load.mg, strength: strengthOf(c.members.map((m) => m.kind), settings), members };
+    return place === null ? null : { load: c.load, place, over: c.members[0].station.over, mg: c.load.mg, strength: strengthOf(c.members, settings), members };
   }
 
   /** Does somebody of this id have hold of what my ant has hold of, or of anything? */
@@ -509,7 +511,7 @@ export class Loads {
 
   /** Before anyone is posed: what her jaws, or somebody else's, are busy with. */
   workOf(id: string, settings: WorldSettings, view: AntView): JawWork | null {
-    const c = this.holders.get(id), m = c?.members.find((o) => o.id === id), open = AGAPE * bodyLength(view.kind, settings);
+    const c = this.holders.get(id), m = c?.members.find((o) => o.id === id), open = AGAPE * bodyLength(view, settings);
     if (c !== undefined && m !== undefined) {
       const gape = m.t < CARRY.aim ? Math.max(open, m.thick) : m.thick;
       if (c.way !== 'jaws') return { reach: this.aimAt(id, c.place, m.station.grip), gape, yaw: 0, roll: m.head.roll };
@@ -597,7 +599,7 @@ export class Loads {
     const { body, view } = this.me;
     const was = this.found?.load.name;
     this.looked = 0;
-    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.detail.lying, body, b, bodyLength(body.kind, settings), mostFor(body.kind, settings), this.shareable(settings), this.together(settings)) : null;
+    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.detail.lying, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings)) : null;
     if (this.found?.load.name !== was) this.steady = 0;
   }
 

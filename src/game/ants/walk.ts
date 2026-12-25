@@ -121,7 +121,7 @@ function feelRound(notes: Notes, radius: number, length: number): void {
 
 /** One frame on foot or afloat. `most`: what a full push of the stick comes to, cm/s. False when there was nothing to stand on: the caller lets her fall. */
 export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: SurfaceWorld, settings: WorldSettings, most: number, dt: number): boolean {
-  const length = bodyLength(body.kind, settings);
+  const length = bodyLength(body, settings);
   const n = notes.normal;
   probe.begin(ground, body, length, FLOAT_RISE * dt, Math.min(FLOAT_SINK * dt, 0.8 * notes.slim * BALL * length));
   if (notes.slim < 1) {
@@ -153,7 +153,7 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
     facing = clamp(Math.cos(off - turned) * 1.15, 0, 1);
   }
   const swum = body.mode === 'water' ? SWIM_SHARE : 1;
-  const top = sprintSpeedOf(body.kind, settings) * swum;
+  const top = sprintSpeedOf(body, settings) * swum;
   const aim = push * facing * most * swum;
   const ease = aim > notes.pace ? START_EASE : STOP_EASE;
   const eased = 1 - Math.exp(-dt / ease);

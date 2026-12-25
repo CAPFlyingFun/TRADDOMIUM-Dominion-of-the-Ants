@@ -12,6 +12,7 @@
  * Pure.
  */
 import ants from '../data/ants.json';
+import { shareAt, sizeAt, startOf, type StageId } from '../life/growth';
 import type { WorldSettings } from '../settings';
 import { DIVE_SHARE } from './feel';
 
@@ -30,7 +31,8 @@ export interface AntKind {
   readonly bite: number;
   readonly stamina: number;
   readonly carry: number;
-  readonly flies: boolean;
+  /** The stage from which her wings carry her, or null: she has none. */
+  readonly fliesFrom: StageId | null;
   /** Grown up, she can start a nest of her own and be its queen. */
   readonly foundsNests: boolean;
   /** The setting that says how high she hops, or null for one that doesn't. */
@@ -58,27 +60,50 @@ export const ANT_LOOKS: Readonly<Record<AntLookId, Pick<AntKind, 'model' | 'leng
   queen: Object.freeze({ model: 'models/queen.glb', lengthMm: 9.5 }),
 });
 
-/** Body length in world units (cm) for this world. */
-export function bodyLength(kind: AntLookId, settings: WorldSettings): number {
-  return (ANT_LOOKS[kind].lengthMm / 10) * settings.antSize;
+/** Somebody alive: what she is and how grown, 0 just hatched .. 1. An `AntBody` is one. */
+export interface Living<K extends AntLookId = AntKindId> {
+  readonly kind: K;
+  readonly growth: number;
+}
+/** Whoever is asked about. A bare kind stands for a grown one of it. */
+export type Ant = AntKindId | Living;
+
+export const kindOf = (ant: Ant): AntKindId => (typeof ant === 'string' ? ant : ant.kind);
+export const grownOf = (ant: AntLookId | Living<AntLookId>): number => (typeof ant === 'string' ? 1 : ant.growth);
+
+/**
+ * HOW LONG SHE IS NOW, in world units (cm) for this world. The one answer to that: her model, her stride, what she bumps
+ * into, the camera and everything measured in body lengths go by it, so all of her grows, and all of it together.
+ */
+export function bodyLength(who: AntLookId | Living<AntLookId>, settings: WorldSettings): number {
+  return (ANT_LOOKS[typeof who === 'string' ? who : who.kind].lengthMm / 10) * settings.antSize * sizeAt(grownOf(who));
+}
+
+/** Do her wings carry her yet? */
+export function canFly(ant: Ant): boolean {
+  const { fliesFrom } = ANT_KINDS[kindOf(ant)];
+  return fliesFrom !== null && grownOf(ant) >= startOf(fliesFrom);
 }
 
 /** How far above what she stands on her hop goes, cm. 0 for one that doesn't hop. */
-export function hopHeightOf(kind: AntKindId, settings: WorldSettings): number {
-  const { hop } = ANT_KINDS[kind];
-  return hop === null ? 0 : settings[hop] * bodyLength(kind, settings);
+export function hopHeightOf(ant: Ant, settings: WorldSettings): number {
+  const { hop } = ANT_KINDS[kindOf(ant)];
+  return hop === null ? 0 : settings[hop] * bodyLength(ant, settings);
 }
 
 /** Top speed on foot, cm/s. */
-export function sprintSpeedOf(kind: AntKindId, settings: WorldSettings): number {
-  return settings[ANT_KINDS[kind].run];
+export function sprintSpeedOf(ant: Ant, settings: WorldSettings): number {
+  return settings[ANT_KINDS[kindOf(ant)].run] * shareAt(grownOf(ant), 'speed');
 }
+
+/** Her speed in the air, cm/s. */
+export const flightSpeedOf = (ant: Ant, settings: WorldSettings): number => settings.flightSpeed * shareAt(grownOf(ant), 'speed');
 
 /**
  * The fastest this ant can honestly go by her own effort: what the host checks
  * against. Falling is quicker, straight down, and comes out of `aero.ts`.
  */
-export function topSpeedOf(kind: AntKindId, settings: WorldSettings): number {
-  const foot = sprintSpeedOf(kind, settings);
-  return ANT_KINDS[kind].flies ? Math.max(foot, settings.flightSpeed * DIVE_SHARE) : foot;
+export function topSpeedOf(ant: Ant, settings: WorldSettings): number {
+  const foot = sprintSpeedOf(ant, settings);
+  return canFly(ant) ? Math.max(foot, flightSpeedOf(ant, settings) * DIVE_SHARE) : foot;
 }

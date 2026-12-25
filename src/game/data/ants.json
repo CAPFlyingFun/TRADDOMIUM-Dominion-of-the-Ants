@@ -9,7 +9,7 @@
     "bite": 1,
     "stamina": 1,
     "carry": 1,
-    "flies": false,
+    "fliesFrom": null,
     "foundsNests": false,
     "hop": "hopWorker"
   },
@@ -23,7 +23,7 @@
     "bite": 1.6,
     "stamina": 0.7,
     "carry": 1.5,
-    "flies": false,
+    "fliesFrom": null,
     "foundsNests": false,
     "hop": "hopSoldier"
   },
@@ -37,7 +37,7 @@
     "bite": 0.7,
     "stamina": 1,
     "carry": 0.3,
-    "flies": true,
+    "fliesFrom": "subadult",
     "foundsNests": true,
     "hop": "hopFlyer"
   }

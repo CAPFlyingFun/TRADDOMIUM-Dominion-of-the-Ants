@@ -10,21 +10,10 @@
  */
 import growth from '../data/growth.json';
 import { isAntKindId, type AntKindId } from '../ants/kinds';
+import { shareAt } from './growth';
 import { sortOf } from './names';
 
-export type StageId = 'hatchling' | 'juvenile' | 'adolescent' | 'subadult' | 'adult';
-
-export interface Stage {
-  readonly id: StageId;
-  readonly name: string;
-  /** How grown she is when it begins, 0..1. */
-  readonly from: number;
-  /** How long she is then, and what she can do, as shares of an adult's. */
-  readonly size: number;
-  readonly strength: number;
-}
-
-export const STAGES = growth.stages as readonly Stage[];
+export { sizeAt, stageOf, STAGES, startOf, type Stage, type StageId } from './growth';
 
 /** What points can be spent on. */
 export const STAT_IDS = ['health', 'stamina', 'food', 'water', 'carry', 'bite'] as const;
@@ -55,22 +44,6 @@ export interface Life {
 export const newLife = (name: string, species: AntKindId, owner: string | null = null, home: string | null = null): Life =>
   ({ name, species, owner, home, growth: 0, level: 1, xp: 0, points: {}, health: 1, stamina: 1, food: 1, water: 1 });
 
-/** The stage she is in. */
-export function stageOf(grown: number): Stage {
-  let now = STAGES[0];
-  for (const s of STAGES) if (grown >= s.from) now = s;
-  return now;
-}
-
-/** Between two stages she is between them: nobody grows by a jump. */
-function between(grown: number, of: 'size' | 'strength'): number {
-  const now = stageOf(grown), next = STAGES[STAGES.indexOf(now) + 1];
-  return next === undefined ? now[of] : now[of] + ((next[of] - now[of]) * Math.max(0, grown - now.from)) / (next.from - now.from);
-}
-
-/** How long she is, as a share of an adult of her kind. */
-export const sizeAt = (grown: number): number => between(grown, 'size');
-
 // ---- Levels -------------------------------------------------------------------
 
 export const HIGHEST_LEVEL = growth.levels.highest;
@@ -99,12 +72,15 @@ export const pointsLeft = (life: Life): number =>
 /** The most she can have or do, as multiples of a grown Worker who has spent nothing. */
 export type Stats = Readonly<Record<StatId, number>>;
 
+/** What of a stat grows with her. A stomach is measured against herself: a full one lasts her as long at any size. */
+const GROWS = { health: 'health', stamina: 'stamina', carry: 'strength', bite: 'strength', food: null, water: null } as const;
+
 /** `kind`: what her kind is good at (`data/ants.json`). A point is worth less than the one before, and no stat goes past its `most`. */
 export function statsOf(life: Life, kind: { readonly health: number; readonly stamina: number; readonly carry: number; readonly bite: number }): Stats {
-  const strength = between(life.growth, 'strength'), base: Stats = { ...kind, food: 1, water: 1 };
+  const base: Stats = { ...kind, food: 1, water: 1 };
   return Object.fromEntries(STAT_IDS.map((id) => {
-    const { each, most } = growth.points[id], room = most - 1;
-    return [id, base[id] * strength * (1 + room * (1 - Math.exp((-each * (life.points[id] ?? 0)) / room)))];
+    const { each, most } = growth.points[id], room = most - 1, grows = GROWS[id];
+    return [id, base[id] * (grows === null ? 1 : shareAt(life.growth, grows)) * (1 + room * (1 - Math.exp((-each * (life.points[id] ?? 0)) / room)))];
   })) as Stats;
 }
 

@@ -13,12 +13,12 @@ import { toLocal, toWorld } from '../../engine/world/origin';
 import { insectCopy } from '../../engine/fauna/insects';
 import { InSight } from '../../engine/view/InSight';
 import { View } from '../../engine/view/View';
-import { fadeBetween, fadeFrom } from '../ants/antFade';
+import { fadeFrom } from '../ants/antFade';
 import { AntView, prepareAnt, prepareOthers } from '../ants/AntView';
 import { CrowdDetail, fadeReach } from '../ants/crowd';
 import { arrive } from '../ants/arrive';
 import { newBody, poseOf, type AntBody } from '../ants/body';
-import { ANT_KIND_IDS, ANT_KINDS, bodyLength, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
+import { ANT_KIND_IDS, ANT_KINDS, bodyLength, flightSpeedOf, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
 import { allowedSpeed, levelAt, levelOf, MARCH, RUSH } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
 import { tire } from '../ants/stamina';
@@ -370,7 +370,7 @@ export class World {
     let share: number;
     if (isFlying(body)) {
       share = shareOfPush(push);
-      this.pacing.carryOn(Math.min(levelOf(this.mine.now.pace), levelAt(body.kind, body.speed, settings)));
+      this.pacing.carryOn(Math.min(levelOf(this.mine.now.pace), levelAt(body, body.speed, settings)));
     } else share = this.pacing.step(input.moveX, input.moveY, Math.min(levelOf(this.mine.now.pace), body.spent ? MARCH : RUSH), dt) > 0 ? 1 : 0;
     if (input.grab) this.say(this.loads.press(settings));
     // With her jaws on something that others have hold of too, or that she can't lift, she keeps her feet on the ground.
@@ -392,7 +392,7 @@ export class World {
       const k = 1 - Math.exp(-dt / 0.12);
       const { going } = this;
       set(going, going.x + ((body.at.wx - wx) / dt - going.x) * k, going.y + ((body.height - height) / dt - going.y) * k, going.z + ((body.at.wz - wz) / dt - going.z) * k);
-      const most = isFlying(body) ? settings.flightSpeed : sprintSpeedOf(body.kind, settings);
+      const most = isFlying(body) ? flightSpeedOf(body, settings) : sprintSpeedOf(body, settings);
       this.blur.update(body.speed, most, this.mine.now, dt);
     }
     if (locked) this.mindLock(dt);
@@ -400,7 +400,7 @@ export class World {
     const pose = poseOf(body);
     link.update(pose, body.growth);
 
-    const length = bodyLength(body.kind, settings), inTheWay = this.camera.firstPerson ? this.surface : this.bare;
+    const length = bodyLength(body, settings), inTheWay = this.camera.firstPerson ? this.surface : this.bare;
     this.camera.follow(body, length, inTheWay, dt);
     const hour = gameHour(link.worldMs(), settings);
     this.passes.sync();
@@ -416,6 +416,7 @@ export class World {
     this.pictures.tick(dt);
 
     this.me.finest = FINEST[this.mine.now.myAnt];
+    this.me.growth = body.growth;
     this.me.work = this.loads.workOf(link.me, settings, this.me);
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
@@ -430,7 +431,7 @@ export class World {
     }
 
     this.hud.update({
-      body, topSpeed: topSpeedOf(body.kind, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
+      body, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
       arrived: this.arrived,
     });
@@ -516,7 +517,7 @@ export class World {
     const { body, controls } = this;
     const { state } = this.options.link.status;
     const settings = this.options.link.settings.now;
-    const speed = (isFlying(body) ? sprintSpeedOf(body.kind, settings) : allowedSpeed(body.kind, this.pacing.level, body.spent, settings)) * this.loads.speed(settings);
+    const speed = (isFlying(body) ? sprintSpeedOf(body, settings) : allowedSpeed(body, this.pacing.level, body.spent, settings)) * this.loads.speed(settings);
     if (state !== 'solo' && state !== 'online') controls.unlock('connection');
     else if (body.mode === 'water') controls.unlock('water');
     else if (this.flew && body.mode === 'surface') controls.unlock('landed');
@@ -537,7 +538,7 @@ export class World {
       const { body } = this;
       this.blur.draw(this.passes.near, {
         going: this.going, up: body.mode === 'air' ? SKYWARD : body.up,
-        above: body.mode === 'air' ? this.passes.near.position.y - this.detail.heightAt(body.at) : null, her: this.me.group.position, length: bodyLength(body.kind, this.options.link.settings.now), seen: !this.camera.firstPerson,
+        above: body.mode === 'air' ? this.passes.near.position.y - this.detail.heightAt(body.at) : null, her: this.me.group.position, length: bodyLength(body, this.options.link.settings.now), seen: !this.camera.firstPerson,
       });
     }
     this.took.draw = performance.now() - began;
@@ -733,7 +734,7 @@ export class World {
     const { options: { gl, link }, mine, pictures, body } = this, { sharpness, holdFps, leastSharp, maxFps, fov, blur, shadows, foliage, view, water } = mine.now;
     const context = gl.getContext(), told = context.getExtension('WEBGL_debug_renderer_info');
     return {
-      ant: ANT_KINDS[body.kind].name, bodyLength: bodyLength(body.kind, link.settings.now), graphics: { preset: presetOf(mine.now), shadows, foliage, viewDistance: view, water, maxFps, yourAnt: mine.now.myAnt, otherAnts: mine.now.otherAnts },
+      ant: ANT_KINDS[body.kind].name, bodyLength: bodyLength(body, link.settings.now), growth: body.growth, graphics: { preset: presetOf(mine.now), shadows, foliage, viewDistance: view, water, maxFps, yourAnt: mine.now.myAnt, otherAnts: mine.now.otherAnts },
       textures: { choice: mine.now.textures, pixels: pictures.sideOf('soil'), megabytes: Math.round(pictures.bytes / 1_048_576), depthMaps: pictures.deep },
       advancedDetail: Object.fromEntries(this.detailWords()), setUpWith: this.setUpWords,
       sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS, no lower than ${leastSharp}x` : sharpness, fov, motionBlur: blur, room: link.status.state !== 'solo',
@@ -837,10 +838,10 @@ export class World {
 
   private drawOthers(list: readonly RemoteAnt[], dt: number): void {
     const settings = this.options.link.settings.now, { body } = this;
-    const mine = bodyLength(body.kind, settings);
+    const mine = bodyLength(body, settings);
     const seen = new Set<string>();
     let drawn = 0;
-    fadeFrom(this.me.group.position);
+    fadeFrom(this.me.group.position, mine);
     for (const ant of list) {
       seen.add(ant.id);
       let other = this.others.get(ant.id);
@@ -851,15 +852,15 @@ export class World {
         this.scene.add(other.view.group);
       }
       other.travelled += ant.pose.speed * dt;
-      const { from, gone } = fadeReach(bodyLength(ant.kind, settings), mine), pose = this.loads.poseOf(ant);
+      const { from, gone } = fadeReach(bodyLength(ant, settings), mine), pose = this.loads.poseOf(ant);
       const apart = Math.hypot(pose.at.wx - body.at.wx, pose.height - body.height, pose.at.wz - body.at.wz);
       const { view } = other;
       view.group.visible = apart < gone;
       if (!view.group.visible) continue;
       drawn += 1;
-      fadeBetween(ant.kind, from, gone);
       view.fading = apart > from;
       view.finest = FINEST[this.mine.now.otherAnts];
+      view.growth = ant.growth;
       view.work = this.loads.workOf(ant.id, settings, view);
       view.update(pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
     }

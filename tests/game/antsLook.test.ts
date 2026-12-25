@@ -68,7 +68,7 @@ describe('the three models', () => {
       expect(m.antennae).toHaveLength(2);
       const z = (name: string): number => new THREE.Vector3().setFromMatrixPosition(m.root.getObjectByName(name)!.matrixWorld).z;
       expect(z(m.antennae[0].bone)).toBeGreaterThan(z(m.gaster!.tip) + 0.5 * m.length);
-      expect(m.wings).toHaveLength(ANT_KINDS[kind].flies ? 4 : 0);
+      expect(m.wings).toHaveLength(ANT_KINDS[kind].fliesFrom !== null ? 4 : 0);
     }
   });
 
