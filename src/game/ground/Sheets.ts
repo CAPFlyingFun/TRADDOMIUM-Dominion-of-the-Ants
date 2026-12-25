@@ -86,7 +86,8 @@ export class SheetPlan {
     const cx = at.wx / this.texel - side / 2, cz = at.wz / this.texel - side / 2;
     if (this.known && Math.abs(cx - this.ix) <= SLACK && Math.abs(cz - this.iz) <= SLACK) return [];
     const ix = Math.round(cx / move) * move, iz = Math.round(cz / move) * move, dx = ix - this.ix, dz = iz - this.iz;
-    const near = this.known && Math.abs(dx) < side && Math.abs(dz) < side;
+    // With more than half of it new it is begun again, a bit in each frame: a strip has to be there at once. At a Rush and 15 frames a second a strip is a sixth of the finest.
+    const near = this.known && Math.abs(dx) + Math.abs(dz) <= side / 2;
     this.ix = ix;
     this.iz = iz;
     if (!near) {
@@ -225,6 +226,8 @@ export class Sheets {
    */
   draw(gl: THREE.WebGLRenderer, her: WorldPoint, x = 0, z = 0): void {
     const { plans, paint } = this, dt = this.ease;
+    // Too fast to look at them, and nothing is read off them any more: what she flies over isn't painted for nothing. Only the widest two go on, for next to nothing, and so are there when she lands.
+    const from = this.turned === 0 && this.wanted > RESTING ? Math.max(this.wanted, LAST - 1) : this.wanted;
     this.mid.set(x, z).multiplyScalar(SHEETS.toEye).clampLength(0, SHEETS.toEye * 30);
     const mid = world(her.wx + this.mid.x, her.wz + this.mid.y);
     this.ease = 0;
@@ -240,9 +243,9 @@ export class Sheets {
     gl.autoClear = false;
     let left: number = SHEETS.dots;
     // The widest first. Those that are only going, not gone, still follow her.
-    for (let k = LAST; k >= Math.min(this.wanted, Math.floor(this.finest)); k -= 1) {
+    for (let k = LAST; k >= Math.min(from, this.turned === 0 ? LAST : Math.floor(this.finest)); k -= 1) {
       const patches = plans[k].follow(mid);
-      if (k >= this.wanted && plans[k].rows < side && left >= side) {
+      if (k >= from && plans[k].rows < side && left >= side) {
         const rows = plans[k].goOn(Math.min(left, side * side));
         left -= rows.reduce((n, p) => n + p.wide * p.high, 0);
         patches.push(...rows);

@@ -155,6 +155,40 @@ describe('what the ground round her wears', () => {
     paint.dispose();
   });
 
+  it('is not painted for nothing under a Flyer in fast flight, and is there soon after she has landed', () => {
+    const paint = new GroundPaint(new GroundShape(() => ({ kind: 'grassland', slopeDegrees: 0 }) as never)), { gl } = chip(), { sheets } = paint;
+    let x = 500;
+    const fly = (n: number, above: number, speed: number, until = ''): number => {
+      for (let i = 0; i < n; i += 1) {
+        x += speed / 20;
+        paint.moveTo(world(x, 700), 10);
+        sheets.update(above, speed, 1 / 20);
+        paint.ahead(gl, eye);
+        if (paint.style === until) return i + 1;
+      }
+      return n;
+    };
+    // At 20 frames a second, as on Joshua's phone.
+    expect(fly(60, 0, 0, 'sheets')).toBeLessThan(50);
+    fly(20, 8, 50);
+    const before = sheets.allDots;
+    fly(200, 8, 50);
+    // It was 200,000 and more, none of which was ever looked at.
+    expect((sheets.allDots - before) / 200).toBeLessThan(40_000);
+    expect(paint.style).toBe('each');
+    expect(fly(60, 0, 0, 'sheets')).toBeLessThan(38);
+    // At a Rush, and at only 15 frames a second, all of them keep up.
+    for (let i = 0; i < 90; i += 1) {
+      x += 11.2 / 15;
+      paint.moveTo(world(x, 700), 10);
+      sheets.update(0, 11.2, 1 / 15);
+      paint.ahead(gl, eye);
+      expect([paint.style, sheets.plans.every((p) => p.ready)]).toEqual(['sheets', true]);
+      expect(sheets.dots).toBeLessThan(SHEETS.dots * 3);
+    }
+    paint.dispose();
+  });
+
   it('is painted anew when what it is made of changes', () => {
     const paint = new GroundPaint(new GroundShape(() => ({ kind: 'grassland', slopeDegrees: 0 }) as never)), { gl } = chip(), { sheets } = paint;
     const go = (): void => {
