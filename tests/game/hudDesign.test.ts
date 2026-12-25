@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchored, BUTTON, complete, DEFAULT, designText, parseDesign, pointOf, READY, readDesign, type Design, type Places } from '../../src/game/controls/design';
+import { anchored, BUTTON, complete, DEFAULT, designText, parseDesign, pointOf, READY, readDesign, withNewcomers, type Design, type Places } from '../../src/game/controls/design';
 import type { Glass } from '../../src/game/controls/glass';
 import { fileName } from '../../src/game/controls/Shelf';
 import { grown, inside, nested, onTop, type Room, type Spot } from '../../src/game/controls/room';
@@ -50,6 +50,31 @@ describe('a design as text', () => {
   it('makes a file name any phone takes', () => {
     expect(fileName('Left thumb / v2!')).toBe('dominion-hud-left-thumb-v2.json');
     expect(fileName('')).toBe('dominion-hud-mine.json');
+  });
+});
+
+describe('a layout from before Eat was there', () => {
+  /** Joshua's own as v3.0.34 kept it: his places, and nothing about Eat or about her health, food and water. */
+  const old = (places: Partial<Design> = {}): Design => {
+    const without = ({ eat: _, ...rest }: Places): Places => rest;
+    return readDesign({ dominionHud: 1, name: 'mine', both: DEFAULT.both, ground: without(DEFAULT.ground), air: without(DEFAULT.air), ...places })!;
+  };
+  it('loads, and the new pieces are in their usual places', () => {
+    const now = complete(withNewcomers(old(), PLUS));
+    expect([now.ground.eat, now.air.eat]).toEqual([DEFAULT.ground.eat, DEFAULT.air.eat]);
+    expect(now.both.needs).toBeUndefined();
+    expect(withNewcomers({ name: '', both: {}, ground: {}, air: {} }, PLUS)).toEqual({ name: '', both: {}, ground: {}, air: {} });
+  });
+  it('and where she has put something else there, the new one stands beside it, on nothing at all', () => {
+    const { eat } = DEFAULT.ground, hers = { ground: { ...old().ground, hop: { ...eat, size: 1.4 } }, both: { stick: { from: 'right bottom', x: 230, y: 90, size: 1 } } } as Partial<Design>;
+    for (const glass of [PLUS, SMALL, PAD]) {
+      const now = complete(withNewcomers(old(hers), glass)), all = spots(now.ground, glass), stick = { ...pointOf(now.both.stick, glass), w: 200, h: 200, shape: 'circle' as const };
+      expect(now.ground.hop).toEqual(hers.ground!.hop);
+      const at = spots({ eat: now.ground.eat }, glass)[0];
+      expect(onTop(at, stick)).toBe(false);
+      expect(all.filter((s) => s.x !== at.x || s.y !== at.y).some((o) => onTop(at, o))).toBe(false);
+      expect(inside(at, roomOf(glass))).toMatchObject({ x: expect.closeTo(at.x, 5), y: expect.closeTo(at.y, 5) });
+    }
   });
 });
 

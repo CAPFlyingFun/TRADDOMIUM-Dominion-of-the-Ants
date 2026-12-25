@@ -7,7 +7,7 @@
  * the host → place the camera → stream and light the island → draw everyone.
  */
 import * as THREE from 'three';
-import { local, world as worldPoint } from '../../engine/world/coords';
+import { local, world as worldPoint, type WorldPoint } from '../../engine/world/coords';
 import { PLANT_FAMILIES, plantSourcesOf } from '../../engine/world/objects/plants';
 import { toLocal, toWorld } from '../../engine/world/origin';
 import { insectCopy } from '../../engine/fauna/insects';
@@ -17,7 +17,7 @@ import { fadeFrom } from '../ants/antFade';
 import { AntView, prepareAnt, prepareOthers } from '../ants/AntView';
 import { CrowdDetail, fadeReach } from '../ants/crowd';
 import { arrive } from '../ants/arrive';
-import { newBody, poseOf, type AntBody } from '../ants/body';
+import { newBody, poseOf, STILL, type AntBody } from '../ants/body';
 import { ANT_KIND_IDS, ANT_KINDS, bodyLength, flightSpeedOf, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
 import { allowedSpeed, levelAt, levelOf, MARCH, RUSH } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
@@ -29,7 +29,7 @@ import { Controls } from '../controls/Controls';
 import { Course, STEER_RATE } from '../controls/course';
 import { LayoutBox } from '../controls/layout';
 import { Pacing } from '../controls/pacing';
-import { cockpit } from '../controls/cockpit';
+import { cockpit, hushed } from '../controls/cockpit';
 import { ringOf, shareOfPush } from '../controls/thumbs';
 import { Hud } from '../controls/Hud';
 import { Recorder } from '../dev/Recorder';
@@ -46,6 +46,8 @@ import { Pictures, reachUniforms } from '../ground/Pictures';
 import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
+import { Forage } from '../forage/Forage';
+import { MyLife } from '../life/MyLife';
 import { HomeNest } from '../nest/HomeNest';
 import { birthPlace } from '../nest/plan';
 import { birthSpot } from '../nest/site';
@@ -108,6 +110,10 @@ export class World {
   private readonly surface: CombinedSurface;
   /** The ground alone: all that stops the camera behind her. What stands on it goes see-through instead. */
   private readonly bare: CombinedSurface;
+  /** How she grows, and what happens when she dies. */
+  private readonly life: MyLife;
+  /** What there is to eat and drink round her. */
+  private readonly forage: Forage;
   /** Who has what in her jaws. */
   private readonly loads: Loads;
   /** Ants to try carrying together with, in a world of one's own. */
@@ -207,10 +213,13 @@ export class World {
 
     // A life begins on the nursery's floor. Anywhere else that height says nothing, and she is put on the ground.
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn, this.bornAt));
+    this.life = new MyLife(link, this.body);
     arrive(this.body, link.stood, this.surface);
     this.me = new AntView(identity.kind);
     this.scene.add(this.me.group);
     this.loads = new Loads(this.detail, link, { body: this.body, view: this.me }, this.viewOf);
+    this.forage = new Forage({ link, detail: this.detail, home: this.home, surface: this.surface, habitatAt: (at) => island.habitat.at(at) });
+    this.scene.add(this.forage.group);
     this.helpers = link.guest === undefined ? null : new Helpers({ link, body: this.body, view: this.me, loads: this.loads, ground: this.surface });
     for (const kind of link.status.state === 'solo' ? [identity.kind] : ANT_KIND_IDS) this.samples.push(new AntView(kind, true));
 
@@ -355,6 +364,9 @@ export class World {
     const settings = link.settings.now;
     const body = this.body;
 
+    this.life.update(dt, hushed());
+    const { down } = this.life;
+    if (down) this.lieStill();
     const input = this.controls.read(dt);
     const { locked } = input;
     Object.assign(this.asked, { right: input.moveX, ahead: input.moveY, locked, steer: input.steer });
@@ -372,20 +384,25 @@ export class World {
       share = shareOfPush(push);
       this.pacing.carryOn(Math.min(levelOf(this.mine.now.pace), levelAt(body, body.speed, settings)));
     } else share = this.pacing.step(input.moveX, input.moveY, Math.min(levelOf(this.mine.now.pace), body.spent ? MARCH : RUSH), dt) > 0 ? 1 : 0;
-    if (input.grab) this.say(this.loads.press(settings));
+    if (input.fly && !down) this.say(this.life.noWings);
+    if (input.grab && !down) this.say(this.loads.press(settings));
     // With her jaws on something that others have hold of too, or that she can't lift, she keeps her feet on the ground.
     const { bound } = this.loads;
     if (bound && (input.fly || input.jump)) this.say('Let go of it first');
     // What she carries slows her down, on foot and on her wings.
     const out = push > 0 ? (share / push) * this.loads.speed(settings) : 0;
     if (this.loads.taken) tire(body, 'rest', dt);
-    else stepAnt(body, {
+    // Dead, she comes down from wherever she was. On her way home she isn't anywhere yet.
+    else if (down) {
+      if (this.life.sleepsAt === null) stepAnt(body, { ...STILL, fly: isFlying(body) }, this.surface, settings, dt);
+    } else stepAnt(body, {
       moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, turn: this.loads.turn,
     }, this.surface, settings, dt);
     this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings);
     const others = link.others();
     this.loads.step(dt, settings, others, this.surface);
     this.say(this.loads.news());
+    if (!down && performance.now() > cockpit.noticeUntil) this.say(this.life.news());
     // In a world of her own the others are only her helpers.
     if (link.status.state !== 'solo') this.say(this.home.warn(body, others.map((o) => o.pose)));
     if (dt > 0) {
@@ -398,7 +415,7 @@ export class World {
     if (locked) this.mindLock(dt);
     this.flew = isFlying(body) || (this.flew && body.mode === 'air');
     const pose = poseOf(body);
-    link.update(pose, body.growth);
+    link.update(down ? null : pose, body.growth);
 
     const length = bodyLength(body, settings), inTheWay = this.camera.firstPerson ? this.surface : this.bare;
     this.camera.follow(body, length, inTheWay, dt);
@@ -417,7 +434,7 @@ export class World {
 
     this.me.finest = FINEST[this.mine.now.myAnt];
     this.me.growth = body.growth;
-    this.me.work = this.loads.workOf(link.me, settings, this.me);
+    this.me.work = this.loads.workOf(link.me, settings, this.me) ?? this.forage.work;
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson;
@@ -425,13 +442,14 @@ export class World {
     this.loads.resting = cockpit.testing;
     this.loads.update(dt, settings, !this.camera.firstPerson);
     cockpit.grab = this.loads.state;
+    this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, idle: down || this.loads.taken || cockpit.testing }));
     if (this.stress !== null) {
       const { x, y, z } = this.passes.near.position;
       this.stress.update(rawDt, dt, toWorld(local(x, z)), y);
     }
 
     this.hud.update({
-      body, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
+      body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
       arrived: this.arrived,
     });
@@ -457,15 +475,27 @@ export class World {
   private digAnew(settings: WorldSettings): void {
     const { body, home } = this, within = home.hasIn(body);
     home.build(settings);
-    if (within) this.wakeAtHome();
+    if (within) this.wakeAtHome(birthSpot(0, home.nest.design));
+  }
+
+  /** Dead, or on her way to waking up at home: once the ground there has come, she does. */
+  private lieStill(): void {
+    const { life, body, controls, island } = this, bed = life.wakes((at) => island.readyAt(at)), at = bed ?? life.sleepsAt;
+    controls.unlock('player');
+    body.speed = 0;
+    if (at !== null) this.wakeAtHome(at);
+    if (bed === null) return;
+    body.stamina = 1;
+    body.spent = false;
   }
 
   /** On the nursery's floor, on her feet. */
-  private wakeAtHome(): void {
+  private wakeAtHome(at: WorldPoint): void {
     const { body } = this;
-    body.at = birthSpot(0, this.home.nest.design);
+    body.at = worldPoint(at.wx, at.wz);
     body.height = this.surface.groundAt(body.at, this.bornAt);
     set(body.up, 0, 1, 0);
+    set(body.forward, 0, 0, 1);
     body.mode = 'surface';
     arrive(body, null, this.surface);
   }
@@ -636,6 +666,7 @@ export class World {
       { label: 'The rest of the island', without: gone(island.terrain.group) },
       { label: 'The sea', without: gone(island.ocean.group) },
       { label: 'The sky', without: gone(island.dome) },
+      { label: 'Dew and honeydew', without: gone(this.forage.group) },
       { label: 'The nest', without: gone(...this.home.parts) },
       { label: 'Your ant', without: gone(this.me.group) },
       ...(this.others.size === 0 ? [] : [{ label: 'Other ants', without: gone(...[...this.others.values()].map((o) => o.view.group)) }]),
@@ -691,6 +722,7 @@ export class World {
       if (p === detail.parts.things || p === detail.parts.moved) return 'ground things';
       if (p === detail.parts.ground) return 'close ground';
       if (this.home.parts.includes(p)) return 'nest';
+      if (p === this.forage.group) return 'dew and honeydew';
       if (p === island.objects.group) return `plants: ${thing.name}`;
       if (p === island.terrain.group) return 'island ground';
       if (p === island.ocean.group) return 'sea';
@@ -748,6 +780,7 @@ export class World {
     view.look(near);
     // What she carries goes with her into the nest. The rest of it stays outside, and nobody asks what of it is in view.
     detail.look(view, sight);
+    this.forage.look(view, near, bodyLength(this.body, this.options.link.settings.now), this.under);
     if (this.under) return;
     island.terrain.look(view);
     sight.cut(island.objects.group, island.objects.work.refreshes, view, detail.shades());
@@ -875,7 +908,9 @@ export class World {
   dispose(): void {
     this.offCorrection();
     this.helpers?.dispose();
+    this.life.dispose();
     this.loads.dispose();
+    this.forage.dispose();
     this.offMine();
     this.offSettings();
     this.stress?.dispose();

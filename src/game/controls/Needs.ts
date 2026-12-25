@@ -1,0 +1,72 @@
+/**
+ * HOW IT IS WITH HER: health, food and water, and under them what she carries inside her for later. It stands under her
+ * portrait and looks like it, but is a piece of its own, so a layout from before it was there keeps its portrait where
+ * and as big as it was, and this appears in its usual place.
+ *
+ * A bar that is too low for her to mend or grow by looks it.
+ */
+import { cropSpace, inCrop } from '../life/crop';
+import type { Life } from '../life/life';
+import { ENOUGH } from '../life/needs';
+import { ICONS } from './icons';
+
+const BARS = [
+  { id: 'health', label: 'Health', icon: ICONS.heart },
+  { id: 'food', label: 'Food', icon: ICONS.food },
+  { id: 'water', label: 'Water', icon: ICONS.water },
+] as const;
+
+interface Row {
+  readonly element: HTMLElement;
+  readonly bars: readonly HTMLElement[];
+  readonly words: HTMLElement;
+  readonly shown: number[];
+  said: string;
+}
+
+export class Needs {
+  readonly element = document.createElement('div');
+  private readonly rows = new Map<string, Row>();
+
+  constructor() {
+    this.element.className = 'hud-needs';
+    for (const { id, label, icon } of BARS) this.add(id, label, icon, 1);
+    this.add('crop', 'Carried inside you', ICONS.crop, 2);
+  }
+
+  private add(id: string, label: string, icon: string, bars: number): void {
+    const element = document.createElement('div');
+    element.className = `vital vital-${id}`;
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', label);
+    element.innerHTML = `<i>${icon}</i><div class="vital-track">${'<div class="vital-bar"></div>'.repeat(bars)}</div><span class="vital-words"></span>`;
+    this.element.append(element);
+    this.rows.set(id, { element, bars: [...element.querySelectorAll<HTMLElement>('.vital-bar')], words: element.querySelector('.vital-words') as HTMLElement, shown: Array.from({ length: bars }, () => NaN), said: '' });
+  }
+
+  /** Once a frame. Writes to the page only what changed. */
+  show(life: Life): void {
+    for (const { id } of BARS) {
+      const share = life[id], { element } = this.rows.get(id) as Row;
+      this.write(id, [share], share);
+      element.classList.toggle('is-low', share <= ENOUGH);
+      element.classList.toggle('is-empty', share <= 0);
+    }
+    const space = cropSpace(life), honey = inCrop(life, 'honeydew') / space, water = inCrop(life, 'water') / space;
+    // The one begins where the other ends.
+    this.write('crop', [honey, honey + water], honey + water);
+  }
+
+  private write(id: string, shares: readonly number[], all: number): void {
+    const row = this.rows.get(id) as Row;
+    shares.forEach((s, i) => {
+      const share = Math.min(1, Math.max(0, s));
+      if (share === row.shown[i] || (Math.abs(share - row.shown[i]) < 0.004 && share !== 0 && share !== 1)) return;
+      row.shown[i] = share;
+      row.bars[i].style.transform = `scaleX(${share.toFixed(3)})`;
+    });
+    // Nearly nothing is still something.
+    const said = `${all > 0 ? Math.max(1, Math.round(Math.min(1, all) * 100)) : 0}%`;
+    if (said !== row.said) row.words.textContent = row.said = said;
+  }
+}

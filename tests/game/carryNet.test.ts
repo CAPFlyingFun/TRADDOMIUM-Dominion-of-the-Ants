@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { nameOf, squareMiddle, addressOf, spanOf } from '../../src/game/ground/thingName';
 import { Host } from '../../src/game/net/Host';
 import { STEPS_PER_CM } from '../../src/game/net/pose';
-import { readHostMessage, readPhoneMessage } from '../../src/game/net/protocol';
+import { PROTOCOL, readHostMessage, readPhoneMessage } from '../../src/game/net/protocol';
 import { holdFor, MOST_HANDS, MOST_MOVED, readHoldOut, readSpotOut, readThing, spotOf, type ThingState, type WireSpot } from '../../src/game/net/things';
 import { v3 } from '../../src/game/vec';
 import { groundHeight, Room, type Phone } from './netRig';
@@ -160,7 +160,7 @@ describe('the host', () => {
     const host = new Host(now, { alone: true }), heard = new Map<string, ThingState>();
     const link = host.connect({ send: (m) => { if (!(m instanceof Uint8Array) && m.kind === 'thing') heard.set(m.thing.name, m.thing); }, close: () => {} }, now);
     const say = (m: unknown): void => { now += 100; host.receive(link, m, now); };
-    say({ kind: 'hello', protocol: 3, player: 'p-solo', name: 'S', ant: 'worker', settings: {}, again: false });
+    say({ kind: 'hello', protocol: PROTOCOL, player: 'p-solo', name: 'S', ant: 'worker', settings: {}, again: false });
     const names = Array.from({ length: MOST_MOVED + 5 }, (_, i) => nameOf(1, 100 + Math.floor(i / 90), 7, i % 90));
     for (const name of names) {
       say({ kind: 'grab', name, hold: HOLD });
@@ -189,7 +189,7 @@ describe('the host', () => {
     // Dropping what she hasn't got does nothing.
     let now = 0;
     const sent: unknown[] = [], host = new Host(now, { alone: true }), link = host.connect({ send: (m) => sent.push(m), close: () => {} }, now);
-    host.receive(link, { kind: 'hello', protocol: 3, player: 'p-solo', name: 'S', ant: 'worker', settings: {}, again: false }, (now += 10));
+    host.receive(link, { kind: 'hello', protocol: PROTOCOL, player: 'p-solo', name: 'S', ant: 'worker', settings: {}, again: false }, (now += 10));
     const before = sent.length;
     host.receive(link, { kind: 'drop', at: [0, 0, 0, 0] }, (now += 10));
     expect(sent.length).toBe(before);

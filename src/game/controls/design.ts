@@ -16,7 +16,7 @@
  * Pure.
  */
 import type { Glass } from './glass';
-import { SHAPES, type Shape } from './room';
+import { freeSpot, onTop, SHAPES, type Shape, type Spot } from './room';
 
 /** On her feet (or falling), or up on her wings. */
 export type Mode = 'ground' | 'air';
@@ -58,9 +58,9 @@ const FAR = 4000;
 
 /** What each part of a design may name. Anything else in it is left out. */
 export const PARTS = Object.freeze({
-  both: ['stick', 'paces', 'view', 'menu', 'vitals', 'compass', 'place', 'alert', 'side'],
-  ground: ['fly', 'hop', 'grab'],
-  air: ['up', 'down', 'land', 'grab'],
+  both: ['stick', 'paces', 'view', 'menu', 'vitals', 'needs', 'compass', 'place', 'alert', 'side'],
+  ground: ['fly', 'hop', 'grab', 'eat'],
+  air: ['up', 'down', 'land', 'grab', 'eat'],
 });
 
 /** How big a button is at size 1, points. A hexagon covers as much glass as the circle does. */
@@ -72,6 +72,9 @@ export const BUTTON: Readonly<Record<Shape, { readonly w: number; readonly h: nu
 
 // ---- The ones that come with the game ---------------------------------------
 
+/** The stick at size 1, points across (`thumbs.ts`). */
+const STICK_WIDE = 200;
+
 /** So far from the right and from the bottom, where the right thumb is. */
 const thumb = (x: number, y: number, shape: Shape = 'circle'): Placement => ({ from: 'right bottom', x, y, size: 1, shape });
 const FLAT = 'hexagon-flat', POINT = 'hexagon';
@@ -81,29 +84,29 @@ export const READY: readonly Design[] = Object.freeze<Design[]>([
     // Joshua's own, made in the game on his iPhone 15 Plus (2026-12-23): one column at the edge, as low as it goes.
     name: 'Standard',
     both: { stick: { from: 'left bottom', x: 75, y: 79, size: 0.75 }, paces: { from: 'middle bottom', x: -2.34, y: 24, size: 1 } },
-    // Grab came later (v3.0.30): in the notch beside the lowest two, in the same place in the air.
-    ground: { fly: thumb(39, 105.52, FLAT), hop: thumb(39, 33.83, FLAT), grab: thumb(101.1, 69.68, FLAT) },
-    air: { up: thumb(39, 177.21, FLAT), down: thumb(39, 105.52, FLAT), land: thumb(39, 33.83, FLAT), grab: thumb(101.1, 69.68, FLAT) },
+    // Grab came later (v3.0.30): in the notch beside the lowest two, in the same place in the air. Eat came after it, in the next notch up.
+    ground: { fly: thumb(39, 105.52, FLAT), hop: thumb(39, 33.83, FLAT), grab: thumb(101.1, 69.68, FLAT), eat: thumb(101.1, 141.37, FLAT) },
+    air: { up: thumb(39, 177.21, FLAT), down: thumb(39, 105.52, FLAT), land: thumb(39, 33.83, FLAT), grab: thumb(101.1, 69.68, FLAT), eat: thumb(101.1, 141.37, FLAT) },
   },
   {
     name: 'Circles',
     both: {},
-    ground: { fly: thumb(50, 132), hop: thumb(50, 50), grab: thumb(132, 50) },
-    air: { up: thumb(50, 132), down: thumb(50, 50), land: thumb(132, 50), grab: thumb(132, 132) },
+    ground: { fly: thumb(50, 132), hop: thumb(50, 50), grab: thumb(132, 50), eat: thumb(132, 132) },
+    air: { up: thumb(50, 132), down: thumb(50, 50), land: thumb(132, 50), grab: thumb(132, 132), eat: thumb(50, 214) },
   },
   {
     // Up right over Down, and Land in the notch between them.
     name: 'Small comb',
     both: {},
-    ground: { fly: thumb(50, 117.5, FLAT), hop: thumb(50, 46, FLAT), grab: thumb(112, 81.75, FLAT) },
-    air: { up: thumb(50, 117.5, FLAT), down: thumb(50, 46, FLAT), land: thumb(112, 81.75, FLAT), grab: thumb(112, 153.25, FLAT) },
+    ground: { fly: thumb(50, 117.5, FLAT), hop: thumb(50, 46, FLAT), grab: thumb(112, 81.75, FLAT), eat: thumb(112, 153.25, FLAT) },
+    air: { up: thumb(50, 117.5, FLAT), down: thumb(50, 46, FLAT), land: thumb(112, 81.75, FLAT), grab: thumb(112, 153.25, FLAT), eat: thumb(174, 117.5, FLAT) },
   },
   {
     // The main one in the middle, with room for a whole ring round it: two, three, two.
     name: 'Honeycomb',
     both: {},
-    ground: { hop: thumb(83.5, 115, POINT), fly: thumb(47.75, 177, POINT), grab: thumb(119.25, 53, POINT) },
-    air: { up: thumb(83.5, 115, POINT), land: thumb(47.75, 177, POINT), down: thumb(47.75, 53, POINT), grab: thumb(119.25, 53, POINT) },
+    ground: { hop: thumb(83.5, 115, POINT), fly: thumb(47.75, 177, POINT), grab: thumb(119.25, 53, POINT), eat: thumb(155, 115, POINT) },
+    air: { up: thumb(83.5, 115, POINT), land: thumb(47.75, 177, POINT), down: thumb(47.75, 53, POINT), grab: thumb(119.25, 53, POINT), eat: thumb(155, 115, POINT) },
   },
 ]);
 
@@ -111,6 +114,33 @@ export const DEFAULT = READY[0];
 
 /** The same design with every button in it: the ones it says nothing about stand where the game puts them. */
 export const complete = (d: Design): Design => ({ ...d, both: { ...DEFAULT.both, ...d.both }, ground: { ...DEFAULT.ground, ...d.ground }, air: { ...DEFAULT.air, ...d.air } });
+
+/** Buttons that designs were saved without. The next new one goes in here. */
+const NEWCOMERS = ['eat'] as const;
+
+/**
+ * A design from before a button was there (Eat came with v3.0.35): the new one stands where the game puts it, unless she
+ * has put something else there. Then it takes the nearest free place.
+ */
+export function withNewcomers(design: Design, glass: Glass): Design {
+  const { stick } = { ...DEFAULT.both, ...design.both }, out = { ...design }, room = { left: glass.left, top: glass.top, right: glass.wide - glass.right, bottom: glass.high - glass.bottom };
+  const spotOf = (p: Placement): Spot => {
+    const shape = p.shape ?? 'circle', { w, h } = BUTTON[shape];
+    return { ...pointOf(p, glass), w: w * p.size, h: h * p.size, shape };
+  };
+  for (const part of ['ground', 'air'] as const) {
+    if (Object.keys(design[part]).length === 0) continue;
+    for (const id of NEWCOMERS) {
+      if (out[part][id] !== undefined) continue;
+      const usual = DEFAULT[part][id], want = spotOf(usual);
+      const others = [{ ...pointOf(stick, glass), w: STICK_WIDE * stick.size, h: STICK_WIDE * stick.size, shape: 'circle' as const }, ...PARTS[part].filter((o) => o !== id).map((o) => spotOf(out[part][o] ?? DEFAULT[part][o]))];
+      if (!others.some((o) => onTop(want, o))) continue;
+      const at = freeSpot(want, others, room);
+      if (at !== null) out[part] = { ...out[part], [id]: { ...measured(at, cornerOf(at, glass), glass), size: usual.size, shape: usual.shape } };
+    }
+  }
+  return out;
+}
 
 // ---- Places and points -------------------------------------------------------
 

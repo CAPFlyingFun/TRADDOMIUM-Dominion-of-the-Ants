@@ -1,0 +1,13 @@
+{
+  "bite": 0.2,
+  "biteSeconds": 0.6,
+  "foods": {
+    "nectar": { "name": "nectar", "kind": "sugar", "fills": "food", "keeps": "honeydew", "holds": 0.8, "refillMinutes": 30, "site": "nectar", "plants": ["flower"] },
+    "sap": { "name": "tree sap", "kind": "sugar", "fills": "food", "keeps": "honeydew", "holds": 1.6, "refillMinutes": 30, "site": "sap", "plants": ["tree"] },
+    "honeydew": { "name": "honeydew", "kind": "sugar", "fills": "food", "keeps": "honeydew", "holds": 0.8, "refillMinutes": 20, "site": "honeydew-host", "plants": ["shrub", "broadleaf"] },
+    "seeds": { "name": "seed oil", "kind": "oil", "fills": "food", "keeps": null, "holds": 0.4, "refillMinutes": 60, "site": "seed", "plants": ["grass"] },
+    "store": { "name": "honeydew", "kind": "sugar", "fills": "food", "keeps": "honeydew", "holds": 4, "refillMinutes": 40, "site": null, "plants": [] },
+    "dew": { "name": "dew", "kind": "water", "fills": "water", "keeps": "water", "holds": 1.2, "refillMinutes": 15, "site": null, "plants": [] }
+  },
+  "dewdrops": { "apart": 60, "wide": [0.44, 0.8], "nearHome": { "within": 170, "chance": 0.6 }, "elsewhere": 0.09, "offTheMound": 36 }
+}

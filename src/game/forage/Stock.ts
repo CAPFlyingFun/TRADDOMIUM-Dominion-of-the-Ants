@@ -1,0 +1,98 @@
+/**
+ * HOW MUCH IS LEFT where somebody has eaten or drunk. A source nobody has touched is full and is never spoken of, as a
+ * pebble in its own place isn't. What was taken comes back bit by bit, by the world's own clock, and once a source is full
+ * again it is forgotten.
+ *
+ * The host keeps the one that counts, so two who ask for the same thing are served one after the other and can never both
+ * have it. A phone keeps a copy to know what there is to be had.
+ *
+ * Pure. The server runs this file.
+ */
+import { DREGS, FOODS, foodOf } from './foods';
+
+export interface SourceState {
+  readonly name: string;
+  /** How much was left, full bars, and how old the world was then, ms. */
+  readonly left: number;
+  readonly at: number;
+}
+
+/** The most sources that are remembered. Then the fullest is taken to be full. */
+export const MOST_SOURCES = 400;
+/** How many are said at once to somebody who has just come in. */
+export const SOURCES_AT_ONCE = 40;
+
+const holds = (name: string): number => FOODS[foodOf(name) ?? 'dew'].holds;
+
+/** What there is by now. */
+export function leftIn({ name, left, at }: SourceState, worldMs: number): number {
+  const food = foodOf(name);
+  if (food === null) return 0;
+  const { holds: most, refillMinutes } = FOODS[food];
+  return Math.min(most, left + (most * Math.max(0, worldMs - at)) / (refillMinutes * 60_000));
+}
+
+export class Stock {
+  private readonly touched = new Map<string, SourceState>();
+
+  /** How much there is at a source now, full bars. */
+  left(name: string, worldMs: number): number {
+    const was = this.touched.get(name);
+    return was === undefined ? (foodOf(name) === null ? 0 : holds(name)) : leftIn(was, worldMs);
+  }
+
+  /** Is there anything to be had? */
+  has(name: string, worldMs: number): boolean {
+    return this.left(name, worldMs) >= DREGS;
+  }
+
+  /** So much of it is gone. Returns how it is now, for telling everybody. */
+  take(name: string, amount: number, worldMs: number): SourceState {
+    const now = { name, left: Math.max(0, this.left(name, worldMs) - Math.max(0, amount)), at: Math.round(worldMs) };
+    this.put(now);
+    this.tidy(worldMs);
+    return now;
+  }
+
+  /** How it is with a source, whatever that is: known from earlier or heard from the host. */
+  put(state: SourceState): void {
+    this.touched.delete(state.name);
+    this.touched.set(state.name, state);
+  }
+
+  /** How it is, for somebody who may have got it wrong. */
+  now(name: string, worldMs: number): SourceState {
+    return { name, left: this.left(name, worldMs), at: Math.round(worldMs) };
+  }
+
+  private tidy(worldMs: number): void {
+    if (this.touched.size <= MOST_SOURCES) return;
+    let fullest = '', most = -1;
+    for (const s of this.touched.values()) {
+      const share = leftIn(s, worldMs) / holds(s.name);
+      if (share >= 1) this.touched.delete(s.name);
+      else if (share > most) {
+        most = share;
+        fullest = s.name;
+      }
+    }
+    if (this.touched.size > MOST_SOURCES) this.touched.delete(fullest);
+  }
+
+  /** All that isn't full. */
+  list(worldMs: number): SourceState[] {
+    return [...this.touched.values()].filter((s) => leftIn(s, worldMs) < holds(s.name));
+  }
+
+  clear(): void {
+    this.touched.clear();
+  }
+}
+
+export function readSource(raw: unknown): SourceState | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { name, left, at } = raw as Record<string, unknown>;
+  if (typeof name !== 'string' || typeof left !== 'number' || typeof at !== 'number' || !Number.isFinite(at) || !Number.isFinite(left)) return null;
+  const food = foodOf(name);
+  return food === null ? null : { name, left: Math.min(FOODS[food].holds, Math.max(0, left)), at };
+}

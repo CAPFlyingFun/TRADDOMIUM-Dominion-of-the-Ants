@@ -143,6 +143,11 @@ export class Residents {
     if (this.queen.group.visible) this.queen.update(this.pose, 0, settings, dt, undefined, surface);
   }
 
+  /** The drops in the store. */
+  get honey(): readonly Lying[] {
+    return this.in_.honey;
+  }
+
   /** Drawn in the scene's own place, and not from the middle of the nest. */
   get her(): THREE.Object3D {
     return this.queen.group;

@@ -222,6 +222,14 @@ export const TILT = Object.freeze({ side: Object.freeze({ still: 3, full: 24, ge
 export const CARRY = Object.freeze({ most: 40, slowest: 0.5, reach: 0.45, side: 1.1, bigger: 0.3, aim: 0.16, lift: 0.26, lay: 0.24, turn: 1.6 });
 
 /**
+ * WHAT THERE IS TO EAT AND DRINK ROUND HER (`forage/`). How much and how often is in `data/foods.json`; this is how it is
+ * found and shown. `reach`: how far from it her mouth may be, body lengths, and never less than `least` cm. `plants` and `dew`: how far round her, cm,
+ * they are looked for. At most `most` drops are drawn, and none from higher over the ground than `high`. A drop lies `flat`
+ * times as high as it is wide, and one that has nearly been drunk is still `smallest` of its size. `linger`: seconds the button stays once she has moved off it.
+ */
+export const DROPS = Object.freeze({ reach: 0.55, least: 0.12, plants: 60, dew: 130, most: 48, high: 60, flat: 0.72, smallest: 0.35, linger: 0.35 });
+
+/**
  * LIGHT IN A NEST (`nest/nestLight.ts`). `sky`: how far in, cm, the light of the sky falls to a third. `sun`: how far in a sunbeam
  * begins to fade, and where it is gone. Where none of that comes there is a dim light everywhere, `base`, and more of it
  * round her, `near`, which has halved `reach` cm off. Ants take `ants` times as much of it.

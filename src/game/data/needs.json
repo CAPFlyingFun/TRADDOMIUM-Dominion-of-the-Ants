@@ -1,0 +1,15 @@
+{
+  "foodMinutes": 30,
+  "waterMinutes": 20,
+  "starveMinutes": 5,
+  "healMinutes": 10,
+  "enough": 0.3333,
+  "growMinutes": 75,
+  "crop": { "holds": 1 },
+  "death": { "costs": 0.1, "sleepSeconds": 5, "health": 1, "food": 0.5, "water": 0.5 },
+  "xp": {
+    "newFood": 35,
+    "newDrink": 35,
+    "stages": { "juvenile": 60, "adolescent": 120, "subadult": 200, "adult": 300 }
+  }
+}

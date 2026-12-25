@@ -15,17 +15,24 @@ import { isFlying } from '../ants/motion';
 import { levelAt, PACES, speedAt } from '../ants/paces';
 import { MineBox } from '../mine';
 import type { LinkState, LinkStatus } from '../net/link';
+import type { Life } from '../life/life';
 import { trianglesWords, type Triangles } from '../scene/triangles';
 import type { SettingsBox, WorldSettings } from '../settings';
 import { cockpit } from './cockpit';
+import { DeathCard } from './DeathCard';
 import { ICONS } from './icons';
 import { LayoutBox } from './layout';
 import { LayoutEditor } from './LayoutEditor';
+import { Needs } from './Needs';
 import { Panel, type PicturesNow } from './Panel';
 import { Vitals } from './Vitals';
 
 export interface HudFrame {
   readonly body: AntBody;
+  /** How it is with her, as the host has it. */
+  readonly life: Life;
+  /** What she died of, in words, while she lies there. Else null. */
+  readonly end: string | null;
   readonly topSpeed: number;
   /** Such as `BJ22-b5`. */
   readonly place: string;
@@ -117,6 +124,8 @@ export class Hud {
   private readonly panel: Panel;
   private readonly strip: HTMLElement;
   private readonly vitals = new Vitals();
+  private readonly needs = new Needs();
+  private readonly end = new DeathCard();
   private readonly place: Line;
   private readonly alert: Line;
   private readonly people: Line;
@@ -155,7 +164,7 @@ export class Hud {
         <div class="hud-test"></div>
       </div>
       <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}</button>`;
-    element.prepend(this.vitals.element);
+    element.prepend(this.end.element, this.vitals.element, this.needs.element);
     const find = (name: string): HTMLElement => element.querySelector(`.hud-${name}`) as HTMLElement;
     this.strip = find('strip');
     this.place = new Line(find('place'));
@@ -178,7 +187,7 @@ export class Hud {
       antTriangles: options.antTriangles,
     });
     this.layout = options.layout ?? new LayoutBox();
-    for (const [name, label] of [['vitals', 'Portrait and stamina'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {
+    for (const [name, label] of [['vitals', 'Portrait and stamina'], ['needs', 'Health, food and water'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {
       this.off.push(this.layout.track({ id: name, label, element: find(name) }));
     }
     element.append(this.panel.element);
@@ -208,7 +217,7 @@ export class Hud {
     const { body, link } = f;
     const now = performance.now();
     cockpit.flies = ANT_KINDS[body.kind].fliesFrom !== null;
-    cockpit.canFly = canFly(body);
+    cockpit.tooYoung = cockpit.flies && !canFly(body);
     cockpit.flying = isFlying(body);
     cockpit.spent = body.spent;
     const soon = this.frames % SOON === 0;
@@ -224,7 +233,9 @@ export class Hud {
       this.clockShown = f.clock;
       this.place.say(`${f.place} · ${f.clock}`);
     }
-    this.vitals.show(body);
+    this.vitals.show(body, f.life.level);
+    this.needs.show(f.life);
+    this.end.show(f.end);
     // With the jolt of every single pebble taken out, but no later than she is.
     cockpit.speed += (body.speed - cockpit.speed) * 0.35;
     if (soon) this.pace(body);
@@ -240,7 +251,7 @@ export class Hud {
 
     if (f.loadingSquares === 0) this.loadingSince = null;
     else this.loadingSince ??= now;
-    this.loading.say(this.loadingSince !== null && now - this.loadingSince > LOADING_AFTER ? 'Loading land nearby' : '');
+    this.loading.say(this.loadingSince !== null && now - this.loadingSince > LOADING_AFTER && !this.panel.testInfo ? 'Loading land nearby' : '');
 
     const { testInfo } = this.panel;
     if (!testInfo) this.test.say('');

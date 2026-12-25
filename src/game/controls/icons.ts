@@ -39,6 +39,12 @@ export const ICONS = Object.freeze({
   eye: svg(`${line('M2.4 12C5 7.6 8.2 5.6 12 5.6s7 2 9.6 6.4c-2.6 4.4-5.8 6.4-9.6 6.4S5 16.4 2.4 12Z', 1.9)}<circle cx="12" cy="12" r="3.1" fill="currentColor"/>`),
   menu: svg(line('M4 6.5h16M4 12h16M4 17.5h16', 2.4)),
   bolt: svg('<path d="M13.8 2 4.6 13.6h5.8L8.8 22l10.6-12.8h-6.2L13.8 2Z" fill="currentColor"/>'),
+  heart: svg('<path d="M12 20.8C5.4 16.2 2.6 12.4 2.6 8.6 2.6 5.6 4.8 3.6 7.4 3.6c2 0 3.6 1 4.6 2.8 1-1.8 2.6-2.8 4.6-2.8 2.6 0 4.8 2 4.8 5 0 3.8-2.8 7.6-9.4 12.2Z" fill="currentColor"/>'),
+  /** Honeydew hanging from a leaf. */
+  food: svg('<path d="M3 4.2C9 1.6 17 2.2 21.4 7.4c-4.6 2.6-9.4 2.8-13 1.2C6 7.6 4.2 6 3 4.2Z" fill="currentColor"/><path d="M12 10.8c2.8 3.6 4.4 5.6 4.4 7.6a4.4 4.4 0 0 1-8.8 0c0-2 1.6-4 4.4-7.6Z" fill="currentColor" opacity=".72"/>'),
+  water: svg('<path d="M12 2.4c4.6 5.8 7 9 7 12.2a7 7 0 0 1-14 0C5 11.4 7.4 8.2 12 2.4Z" fill="currentColor"/>'),
+  /** A round flask, half full: what she has with her. */
+  crop: svg(`${line('M8.6 3h6.8M10 3.4v3.3a7.7 7.7 0 1 0 4 0V3.4', 2.2)}<path d="M6 14h12a6 6 0 0 1-12 0Z" fill="currentColor"/>`),
   lock: svg(`${line('M7.6 10.6V7.8a4.4 4.4 0 0 1 8.8 0v2.8', 2.2)}<rect x="5" y="10.4" width="14" height="10" rx="2.6" fill="currentColor"/>`),
   circle: svg('<circle cx="12" cy="12" r="8.6" fill="currentColor"/>'),
   hexagon: svg('<path d="M12 2.6 20.2 7.3v9.4L12 21.4 3.8 16.7V7.3Z" fill="currentColor"/>'),

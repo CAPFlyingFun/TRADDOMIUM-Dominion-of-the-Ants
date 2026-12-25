@@ -37,6 +37,9 @@ export class SolidIndex implements SolidSource {
   /** Whoever stands or lies in a nest, or nobody. Call `clear` after a change. */
   residents: { touching(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void } | null = null;
 
+  /** Drops of dew and honeydew, or none (`forage/Forage.ts`). An ant is so small that a drop bears her: she bumps into it and can climb it. Call `clear` after a change. */
+  drops: SolidIndex['residents'] = null;
+
   constructor(private readonly things: ThingStore, private readonly plants: PlantSolids | null) {}
 
   /** The list belongs to the index and is reused: read it now, don't keep it. */
@@ -71,6 +74,7 @@ export class SolidIndex implements SolidSource {
     this.things.gather(x0, y0, z0, x1, y1, z1, out);
     this.plants?.gather(x0, y0, z0, x1, y1, z1, out);
     this.residents?.touching(x0, y0, z0, x1, y1, z1, out);
+    this.drops?.touching(x0, y0, z0, x1, y1, z1, out);
   }
 
   /** What stands in a box, but for what somebody laid down there. */

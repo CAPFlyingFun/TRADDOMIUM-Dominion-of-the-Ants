@@ -29,7 +29,7 @@ import type { GroundPiece } from './paintFast';
 import { GroundShape, HABITAT_STEP } from './shape';
 import { CombinedSurface, type Solid, type SolidSource, type SurfaceKind } from './surface';
 import { plantShapes } from './plantShapes';
-import { PlantSolids } from './plantSolids';
+import { PlantSolids, type Growing } from './plantSolids';
 import { PropDress } from './PropDress';
 import { SeeThrough } from './SeeThrough';
 import type { InSight, Shade } from '../../engine/view/InSight';
@@ -229,6 +229,17 @@ export class GroundDetail implements SolidSource {
   setResidents(solids: SolidList | null): void {
     this.solids.residents = solids;
     this.solids.clear();
+  }
+
+  /** The drops there are to drink and eat from. */
+  setDrops(solids: SolidList | null): void {
+    this.solids.drops = solids;
+    this.solids.clear();
+  }
+
+  /** The plants of these families round a point (`forage/offers.ts`). */
+  growing(at: WorldPoint, reach: number, families: ReadonlySet<string>): Growing[] {
+    return this.plants.growing(at, reach, families);
   }
 
   /** Down in a nest nothing of this is to be seen, and it isn't drawn: all but what somebody laid down, which may be in there with her. */

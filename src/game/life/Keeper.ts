@@ -1,0 +1,104 @@
+/**
+ * WHO KEEPS EVERYBODY'S LIFE: the part of the host that lets time go by for them, serves what they ask for and says what
+ * came of it. Where somebody is, and who hears of anything, is the host's own business (`net/Host.ts`).
+ *
+ * WHAT IS EATEN IS EATEN ONCE. Whoever asks first is served first, out of the one `Stock` there is; the next one gets what
+ * is left. Nothing is made here: what goes into a bar or a crop has come out of a source, or out of her crop.
+ *
+ * Pure. The server runs this file.
+ */
+import { BITE, BITE_SECONDS, DREGS, FOODS, foodOf } from '../forage/foods';
+import { Stock, type SourceState } from '../forage/Stock';
+import type { Trial } from '../net/protocol';
+import type { CropKind } from './crop';
+import { stageOf } from './growth';
+import type { Ask, Happened } from './happenings';
+import type { Life } from './life';
+import { firstTime, fromCrop, isDead, live, takeIn, xpOfStage, XP_NEW } from './needs';
+
+/** Somebody the host looks after. */
+export interface Kept {
+  readonly id: string;
+  life: Life;
+  /** She is in a menu or has put the game away: time doesn't go by for her. */
+  resting: boolean;
+  /** Dead, and when she wakes, host time ms. */
+  wakeAt: number | null;
+  /** When she last took a mouthful, host time ms. */
+  ateAt: number;
+}
+
+export interface KeeperOut {
+  /** Everybody is to hear of this. */
+  happened(h: Happened): void;
+  /** Her own phone is to hear how it is with her. */
+  tell(her: Kept): void;
+  /** And how it is with a source: everybody, or only somebody who got it wrong. */
+  source(state: SourceState, only?: Kept): void;
+}
+
+/** Mouthfuls may come this much sooner than they should: word of them travels unevenly. */
+const EARLY = 0.7;
+
+export class Keeper {
+  readonly stock = new Stock();
+  /** How many times as fast everybody grows. For trying it out, and back to 1 with the next start. */
+  growing = 1;
+
+  constructor(private readonly out: KeeperOut) {}
+
+  /** So many seconds go by for her. */
+  pass(her: Kept, seconds: number): void {
+    const { life } = her, was = stageOf(life.growth);
+    live(life, seconds, this.growing);
+    const now = stageOf(life.growth);
+    if (now === was) return;
+    this.out.happened({ what: 'grew', who: her.id, stage: now.id });
+    this.learns(her, `stage:${now.id}`, xpOfStage(life.growth));
+    this.out.tell(her);
+  }
+
+  /** `near`: can she be at the source of this name? */
+  serve(her: Kept, ask: Ask, nowMs: number, worldMs: number, near: (name: string) => boolean): void {
+    if ((ask.ask !== 'eat' && ask.ask !== 'drink') || isDead(her.life) || nowMs - her.ateAt < BITE_SECONDS * 1000 * EARLY) return;
+    const { from } = ask, bar = ask.ask === 'eat' ? 'food' : 'water', what = ask.ask === 'eat' ? 'ate' : 'drank';
+    if (from === her.id) {
+      const kind: CropKind = bar === 'food' ? 'honeydew' : 'water', amount = fromCrop(her.life, kind, BITE);
+      if (amount <= 0) return;
+      her.ateAt = nowMs;
+      this.out.happened({ what, who: her.id, from, amount });
+      this.out.tell(her);
+      return;
+    }
+    const id = foodOf(from);
+    if (id === null || FOODS[id].fills !== bar || !near(from)) return;
+    const { stock } = this, there = stock.left(from, worldMs), amount = there < DREGS ? 0 : takeIn(her.life, bar, Math.min(BITE, there), FOODS[id].keeps);
+    if (amount <= 0) {
+      // Somebody was quicker, or she is full. Say how it really is with it.
+      this.out.source(stock.now(from, worldMs), her);
+      return;
+    }
+    her.ateAt = nowMs;
+    this.out.source(stock.take(from, amount, worldMs));
+    this.out.happened({ what, who: her.id, from, amount });
+    this.learns(her, `${ask.ask}:${id === 'store' ? 'honeydew' : id}`, XP_NEW[ask.ask]);
+    this.out.tell(her);
+  }
+
+  private learns(her: Kept, what: string, xp: number): void {
+    const levels = firstTime(her.life, what, xp);
+    if (levels !== null && levels > 0) this.out.happened({ what: 'levelled', who: her.id, level: her.life.level });
+  }
+
+  /** In a world of one's own. What is set like that teaches her nothing. */
+  tryOut(her: Kept, { growth, food, water, growing, die }: Trial): void {
+    const { life } = her;
+    if (growing !== undefined) this.growing = growing;
+    if (isDead(life)) return;
+    life.growth = growth ?? life.growth;
+    life.food = food ?? life.food;
+    life.water = water ?? life.water;
+    if (die === true) life.health = 0;
+    this.out.tell(her);
+  }
+}

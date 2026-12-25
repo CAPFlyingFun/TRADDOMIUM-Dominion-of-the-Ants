@@ -11,7 +11,7 @@
  * place here. The stick puts itself in its place (`own`), because it has to know
  * where it rests. `LayoutEditor.ts` is the screen that moves them.
  */
-import { anchored, BUTTON, cleanName, complete, cornerOf, DEFAULT, designText, LARGEST, measured, pointOf, readDesign, SMALLEST, type Design, type Mode, type Placement, type Point } from './design';
+import { anchored, BUTTON, cleanName, complete, cornerOf, DEFAULT, designText, LARGEST, measured, pointOf, readDesign, SMALLEST, withNewcomers, type Design, type Mode, type Placement, type Point } from './design';
 import { measureGlass } from './glass';
 import type { Shape, Spot } from './room';
 
@@ -67,7 +67,8 @@ function load(): Design {
       return null;
     }
   };
-  return readDesign(kept(KEY)) ?? fromShares(kept(OLD_KEY)) ?? NOTHING_MOVED;
+  const hers = readDesign(kept(KEY)) ?? fromShares(kept(OLD_KEY));
+  return hers === null ? NOTHING_MOVED : withNewcomers(hers, measureGlass());
 }
 
 const PINNED = ['position', 'left', 'top', 'right', 'bottom', 'margin', 'transform'] as const;
@@ -160,7 +161,7 @@ export class LayoutBox {
 
   /** Wear another design, and keep it. */
   use(design: Design): void {
-    this.design = design;
+    this.design = withNewcomers(design, measureGlass());
     this.write();
     this.dress();
   }

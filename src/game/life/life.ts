@@ -10,6 +10,7 @@
  */
 import growth from '../data/growth.json';
 import { isAntKindId, type AntKindId } from '../ants/kinds';
+import { readCrop, type InCrop } from './crop';
 import { shareAt } from './growth';
 import { sortOf } from './names';
 
@@ -29,8 +30,10 @@ export interface Life {
   /** 0 just hatched .. 1 adult. */
   growth: number;
   level: number;
-  /** Toward the next level. */
+  /** Toward the next level. Not always a whole number: dying costs a tenth of it. */
   xp: number;
+  /** What she has done for the first time already, and learned from: `eat:nectar`, `stage:juvenile`. */
+  readonly firsts: string[];
   /** How many points went into what. */
   readonly points: Partial<Record<StatId, number>>;
   /** These four are shares, 0..1, of the most she can have (`statsOf`). */
@@ -38,11 +41,21 @@ export interface Life {
   stamina: number;
   food: number;
   water: number;
+  /** What she carries inside her for later, in her second stomach (`crop.ts`). */
+  readonly crop: InCrop[];
 }
+
+/** The most first times that are remembered, and what one is called. */
+export const MOST_FIRSTS = 64;
+const FIRST = /^[a-z]{2,12}:[a-z-]{2,24}$/;
 
 /** Newly hatched, and well. */
 export const newLife = (name: string, species: AntKindId, owner: string | null = null, home: string | null = null): Life =>
-  ({ name, species, owner, home, growth: 0, level: 1, xp: 0, points: {}, health: 1, stamina: 1, food: 1, water: 1 });
+  ({ name, species, owner, home, growth: 0, level: 1, xp: 0, firsts: [], points: {}, health: 1, stamina: 1, food: 1, water: 1, crop: [] });
+
+/** Grown, and well. */
+export const grownLife = (name: string, species: AntKindId, owner: string | null = null, home: string | null = null): Life =>
+  ({ ...newLife(name, species, owner, home), growth: 1 });
 
 // ---- Levels -------------------------------------------------------------------
 
@@ -93,11 +106,16 @@ const whole = (v: unknown, least: number, otherwise: number): number => (typeof 
 export function readLife(raw: unknown): Life | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { name, species, owner, home, points, ...r } = raw as Record<string, unknown>, sort = sortOf(name);
-  if (sort === null || sort === 'thing' || sort === 'nest' || sort === 'food' || !isAntKindId(species)) return null;
+  if (sort === null || sort === 'thing' || sort === 'nest' || sort === 'food' || sort === 'source' || !isAntKindId(species)) return null;
   const life = newLife(name as string, species, typeof owner === 'string' ? owner : null, sortOf(home) === 'nest' ? (home as string) : null);
   life.growth = share(r.growth, 0);
   life.level = whole(r.level, 1, 1);
-  life.xp = Math.min(whole(r.xp, 0, 0), xpFor(life.level) - 1);
+  const xp = typeof r.xp === 'number' && r.xp >= 0 ? r.xp : 0;
+  life.xp = xp < xpFor(life.level) ? xp : xpFor(life.level) - 1;
+  for (const what of Array.isArray(r.firsts) ? (r.firsts as unknown[]) : []) {
+    if (typeof what === 'string' && FIRST.test(what) && !life.firsts.includes(what) && life.firsts.length < MOST_FIRSTS) life.firsts.push(what);
+  }
+  life.crop.push(...readCrop(r.crop, life.growth));
   for (const id of ['health', 'stamina', 'food', 'water'] as const) life[id] = share(r[id], 1);
   for (const id of STAT_IDS) {
     // Never more than she has earned, whatever it says.

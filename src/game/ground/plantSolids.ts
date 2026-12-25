@@ -17,7 +17,8 @@ import type { Habitat } from '../../engine/world/habitat';
 import { CELL_SPAN, cellCentre, cellKey, type ObjectCellId } from '../../engine/world/objects/cells';
 import { shareCloseBy } from '../../engine/world/objects/closeBy';
 import { OBJECT_FAMILIES, type ObjectFamily } from '../../engine/world/objects/families';
-import { GROWS_LIKE_GRASS, plantTransformOf, type PlantVector } from '../../engine/world/objects/plantTransform';
+import type { PlantSource } from '../../engine/world/ecology/resources';
+import { GROWS_LIKE_GRASS, plantTransformOf, type PlantNormals, type PlantVector } from '../../engine/world/objects/plantTransform';
 import { populateCell, GRASS_BROAD, GRASS_SEED_HEAD, TREE_PALM, TREE_SCRUB, type FamilyBatch } from '../../engine/world/objects/populate';
 import { plateOf, SolidList } from './solidBox';
 import type { Solid, SurfaceKind } from './surface';
@@ -33,6 +34,16 @@ export interface PlantShape {
   readonly fill: number;
 }
 export type PlantShapes = Readonly<Record<ObjectFamily, readonly PlantShape[]>>;
+
+/** One plant that stands there, as the ecology wants it told (`world/ecology`), and as it is drawn. */
+export interface Growing {
+  readonly source: PlantSource;
+  readonly cell: ObjectCellId;
+  readonly site: number;
+  /** The height it stands at, cm. */
+  readonly foot: number;
+  readonly normals: PlantNormals;
+}
 
 export interface PlantSolidsOptions {
   readonly seed: number;
@@ -344,6 +355,24 @@ export class PlantSolids {
       if (plate !== null) list.add(plate);
     }
     return list;
+  }
+
+  /** What stands within `reach` of a point, of these families. Only what is there on every phone, which is what can be climbed. */
+  growing(at: WorldPoint, reach: number, families: ReadonlySet<string>): Growing[] {
+    const out = new Map<Plant, Growing>();
+    for (let tz = Math.floor((at.wz - reach) / TILE); tz <= Math.floor((at.wz + reach) / TILE); tz += 1) {
+      for (let tx = Math.floor((at.wx - reach) / TILE); tx <= Math.floor((at.wx + reach) / TILE); tx += 1) {
+        for (const p of this.tile(tx, tz)) {
+          const { family, batch: b, i, wx, wz } = p;
+          if (!families.has(family) || out.has(p) || Math.hypot(wx - at.wx, wz - at.wz) > reach) continue;
+          out.set(p, {
+            cell: p.cell.id, site: b.site[i], foot: p.foot, normals: { ground: GROWS_LIKE_GRASS.has(family) ? p.cell.up : this.upAt(world(wx, wz), CONTACT_STEP), cell: p.cell.up },
+            source: { family, at: world(wx, wz), size: b.size[i], id: `${family}:${cellKey(p.cell.id)}:${b.site[i]}`, variant: b.variant[i], girth: b.girth[i], spin: b.spin[i], lean: b.lean[i], leanDir: b.leanDir[i] },
+          });
+        }
+      }
+    }
+    return [...out.values()];
   }
 
   /** Where every plant of a family that can be climbed stands, within `reach` of a point. For tests. */

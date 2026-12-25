@@ -12,6 +12,9 @@ import { backoffDelay } from '../../engine/net/WebSocketTransport';
 import type { Transport } from '../../engine/net/Transport';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { AntPose } from '../ants/body';
+import { Stock } from '../forage/Stock';
+import { Happenings, type Ask } from '../life/happenings';
+import { newLife, type Life } from '../life/life';
 import { birthSpot } from '../nest/site';
 import { DEFAULT_SETTINGS, SettingsBox, type WorldSettings } from '../settings';
 import { ClockLine } from './ClockLine';
@@ -19,8 +22,8 @@ import type { Identity, LinkState, LinkStatus, RemoteAnt, WorldLink } from './li
 import { Others } from './Others';
 import { OUT_OF_SIGHT, copyWirePose, fromWire, newWirePose, readPose, sameWirePose, toWire, type WirePose } from './pose';
 import {
-  CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, PING_MS, PROTOCOL, VIEW, readHostMessage, readView, viewOf,
-  writeClaim, writePing, type HostMessage, type PhoneMessage, type RoomState, type SorryReason, type Welcome,
+  CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, PING_MS, PROTOCOL, VIEW, readBars, readHostMessage, readView, viewOf,
+  writeClaim, writePing, type HostMessage, type PhoneMessage, type RoomState, type SorryReason, type Trial, type Welcome,
 } from './protocol';
 import { readSpotOut, type ThingState, type WireHold, type WireSpot } from './things';
 
@@ -82,6 +85,12 @@ export class HostedLink implements WorldLink {
   readonly things = new Map<string, ThingState>();
   /** While they are being told after a welcome: those we knew of that haven't been named yet. */
   private unsaid = new Set<string>();
+  life: Life;
+  readonly happenings = new Happenings();
+  readonly stock = new Stock();
+  private readonly wakings = new Set<(at: WorldPoint) => void>();
+  /** She rests, and the host has been told so. */
+  private resting = false;
   private readonly heardOfThings = new Set<(thing: ThingState, fresh: boolean) => void>();
   private room: RoomState | null = null;
   private readonly seats = new Map<number, string>();
@@ -114,6 +123,7 @@ export class HostedLink implements WorldLink {
 
   constructor(private readonly options: HostedLinkOptions) {
     this.settings = new SettingsBox(options.settings);
+    this.life = newLife('a0', options.identity.kind);
     this.ready = new Promise((resolve, reject) => {
       this.letIn = resolve;
       this.turnAway = reject;
@@ -155,13 +165,13 @@ export class HostedLink implements WorldLink {
     return this.entered ? Math.max(0, now + this.age) : 0;
   }
 
-  update(pose: AntPose, growth: number): void {
+  update(pose: AntPose | null, growth: number): void {
     const now = this.options.now();
     this.options.runHost?.(now);
     this.beat(now);
     // A few milliseconds early is on time: frames don't land exactly on the beat.
     if (this.phase !== 'in' || now < this.dueAt - 4) return;
-    if (!toWire(pose, growth, this.mine)) return;
+    if (pose === null || !toWire(pose, growth, this.mine)) return;
     if (this.hasTold && sameWirePose(this.mine, this.told)) {
       if (this.echoes >= ECHOES || now - this.dueAt < ECHO_MS) return;
       this.echoes += 1;
@@ -198,6 +208,27 @@ export class HostedLink implements WorldLink {
 
   drop(at?: WireSpot): void {
     if (this.phase === 'in') this.send(at === undefined ? { kind: 'drop' } : { kind: 'drop', at });
+  }
+
+  ask(ask: Ask): void {
+    if (this.phase === 'in') this.send({ kind: 'ask', ask });
+  }
+
+  rest(on: boolean): void {
+    if (on === this.resting) return;
+    this.resting = on;
+    if (this.phase === 'in') this.send({ kind: 'rest', on });
+  }
+
+  tryOut(what: Trial): void {
+    if (this.phase === 'in') this.send({ kind: 'try', what });
+  }
+
+  onWake(cb: (at: WorldPoint) => void): () => void {
+    this.wakings.add(cb);
+    return () => {
+      this.wakings.delete(cb);
+    };
   }
 
   private sendHome(): void {
@@ -388,6 +419,25 @@ export class HostedLink implements WorldLink {
         if (message.last) this.sendHome();
         return;
       }
+      case 'life':
+        this.life = message.life;
+        return;
+      case 'wake':
+        // What is said from now on is about where she is now.
+        this.correction = message.correction;
+        this.hasTold = false;
+        this.dueAt = now;
+        for (const cb of [...this.wakings]) cb(world(message.at.wx, message.at.wz));
+        return;
+      case 'happened':
+        this.happenings.tell(message.happened);
+        return;
+      case 'sources':
+        for (const s of message.sources) this.stock.put(s);
+        return;
+      case 'source':
+        this.stock.put(message.source);
+        return;
       case 'sorry':
         this.end(ENDINGS[message.why] ?? 'failed', message.words !== '' ? message.words : NO_ANSWER);
     }
@@ -407,6 +457,10 @@ export class HostedLink implements WorldLink {
     this.bestTrip = Infinity;
     this.onAge(m.worldMs, trip, now);
     this.me = m.you;
+    // She woke while nobody could tell us.
+    const woke = this.entered && this.life.health <= 0 && m.life.health > 0;
+    this.life = m.life;
+    this.stock.clear();
     this.onRoom(m.room);
     if (m.moved === 0) {
       this.unsaid = new Set(this.things.keys());
@@ -414,6 +468,9 @@ export class HostedLink implements WorldLink {
     }
     this.crowd.restart(this.hostNow(now));
     this.ping(now);
+    // The host takes everyone who comes in to be up and about.
+    if (this.resting) this.send({ kind: 'rest', on: true });
+    if (woke) for (const cb of [...this.wakings]) cb(world(m.at.wx, m.at.wz));
     if (this.entered) return;
     this.entered = true;
     this.age = this.ageWanted;
@@ -452,6 +509,7 @@ export class HostedLink implements WorldLink {
         this.roundTrip = this.roundTrip === null ? trip : this.roundTrip + (trip - this.roundTrip) * 0.3;
         this.hostClock.hear(view.getUint32(5, true), now);
         this.onAge(view.getFloat64(9, true), trip, now);
+        this.life = { ...this.life, ...readBars(view) };
         // A change of people or settings passed us by.
         if (this.room !== null && view.getUint16(17, true) !== this.room.version) this.askWho(now);
         return;

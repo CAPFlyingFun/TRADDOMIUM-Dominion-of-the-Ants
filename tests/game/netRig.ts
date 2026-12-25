@@ -110,6 +110,10 @@ export class Phone {
         this.over = true;
       },
     });
+    this.link.onWake((at) => {
+      if (this.body === null) return;
+      Object.assign(this.body, { at, height: groundHeight(at), mode: 'surface', speed: 0 });
+    });
     this.link.onCorrection((truth) => {
       this.corrections += 1;
       if (this.body === null) return;
@@ -121,6 +125,7 @@ export class Phone {
     });
     this.link.ready.then(() => {
       this.body = newBody(this.kind, this.link.spawn, groundHeight(this.link.spawn));
+      this.body.growth = this.link.life.growth;
     }, () => {});
   }
 
@@ -157,6 +162,11 @@ export class Phone {
     const { body, drive } = this;
     if (body === null) {
       this.link.beat();
+      return;
+    }
+    body.growth = Math.max(body.growth, this.link.life.growth);
+    if (this.link.life.health <= 0) {
+      this.link.update(null, body.growth);
       return;
     }
     const look = { x: Math.sin(drive.heading), y: 0, z: Math.cos(drive.heading) };
@@ -198,8 +208,9 @@ export class Room {
   private nextStep = 0;
   private nextFrame = 0;
 
+  /** Grown ants, unless a test is about growing: how far and how fast is what most of them are about. */
   constructor(options: HostOptions = {}) {
-    this.host = new Host(this.t, options);
+    this.host = new Host(this.t, { bornAs: 1, ...options });
   }
 
   phone(player: string, options: PhoneOptions = {}): Phone {

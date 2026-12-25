@@ -10,12 +10,15 @@ import { WebSocketTransport } from '../../engine/net/WebSocketTransport';
 import type { WorldPoint } from '../../engine/world/coords';
 import type { AntPose } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
+import type { Stock } from '../forage/Stock';
+import type { Ask, Happenings } from '../life/happenings';
+import type { Life } from '../life/life';
 import type { SettingsBox, WorldSettings } from '../settings';
 import type { Vec3 } from '../vec';
 import { Host, type RoomSave } from './Host';
 import { HostedLink } from './HostedLink';
 import { localWire } from './loopback';
-import { STEP_MS } from './protocol';
+import { STEP_MS, type Trial } from './protocol';
 import type { ThingState, WireHold, WireSpot } from './things';
 
 export interface Identity {
@@ -63,8 +66,8 @@ export interface WorldLink {
   readonly ready: Promise<void>;
   /** The host's age in milliseconds. Drives day and night. */
   worldMs(): number;
-  /** Once a frame: where my ant is, and what she looks like doing it. */
-  update(pose: AntPose, growth: number): void;
+  /** Once a frame: where my ant is, and what she looks like doing it. Null while there is nothing to say about that: she is dead, or still waking. */
+  update(pose: AntPose | null, growth: number): void;
   others(): readonly RemoteAnt[];
   /** The host said no and this is where she really is. */
   onCorrection(cb: (pose: AntPose) => void): () => void;
@@ -78,6 +81,20 @@ export interface WorldLink {
   grab(name: string, hold: WireHold): void;
   /** Let go of whatever I have, here, or without `at` where it lies. */
   drop(at?: WireSpot): void;
+  /** How it is with my ant, as the host last had it (`life/life.ts`). */
+  readonly life: Life;
+  /** What happened to anybody, as the host says it. */
+  readonly happenings: Happenings;
+  /** How much is left where somebody has eaten or drunk. */
+  readonly stock: Stock;
+  /** Ask the host for something. What comes of it is told through `happenings` and shows in `life`. */
+  ask(ask: Ask): void;
+  /** While on, time doesn't go by for my ant: the menu is open, or the game is put away. */
+  rest(on: boolean): void;
+  /** For trying things out. Only in a world of one's own does anything come of it. */
+  tryOut(what: Trial): void;
+  /** My ant was dead and wakes, here: over a room's floor, how high is for the phone to find. */
+  onWake(cb: (at: WorldPoint) => void): () => void;
   /** Ask for a settings change. In a room only its creator may. */
   requestSettings(next: Partial<WorldSettings>): void;
   /** Only in a world of one's own: let somebody else in who is run by this phone too, over a link of her own (`dev/Helpers.ts`). */

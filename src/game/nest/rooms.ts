@@ -1,6 +1,6 @@
 /**
  * WHAT IS IN THE ROOMS, and where: the queen in hers, larvae and eggs along the
- * walls of the nursery, seeds in the store. The ways through a room are left
+ * walls of the nursery, seeds and drops of honeydew in the store. The ways through a room are left
  * clear, and so is the middle of the nursery, where lives begin.
  *
  * Pure.
@@ -30,6 +30,8 @@ export interface Furnished {
   readonly larvae: readonly Lying[];
   readonly eggs: readonly Lying[];
   readonly seeds: readonly Lying[];
+  /** Drops on the floor of the store, `long` across: what nestmates have brought home for everybody (`forage/Forage.ts` draws them, and they get smaller as it is eaten). */
+  readonly honey: readonly Lying[];
   /** What of that she walks round or climbs over. */
   readonly solids: SolidList;
 }
@@ -85,6 +87,8 @@ export function furnish(nest: Nest, surface: SurfaceWorld, queenLong: number): F
   const larvae = heaps(nursery, 20, 4, 9, 0.72, (d) => 0.16 + 0.17 * d, 1.05, false, LARVA_THICK).filter((l) => Math.hypot(l.at.wx - site.wx - birth.x, l.at.wz - site.wz - birth.z) > 2.6);
   const eggs = [...heaps(nursery, 31, 2, 34, 0.62, () => 0.055, 0.8, true, EGG_THICK), ...heaps(chamber, 42, 2, 34, 0.55, () => 0.055, 0.8, true, EGG_THICK)];
   const seeds = heaps(store, 50, 4, 20, 0.64, (d) => 0.14 + 0.2 * d * d, 1.15, true, SEED_THICK);
+  // Between the seeds, toward the middle, where nobody has to look for them.
+  const honey = heaps(store, 63, 3, 3, 0.4, (d) => 0.42 + 0.28 * d, 1.5, false, 1).filter((l) => !seeds.some((s) => Math.hypot(s.at.wx - l.at.wx, s.at.wz - l.at.wz) < (s.long + l.long) / 2));
 
   const side = v3();
   const ball = (l: Lying, wide: number, high: number, long: number, ahead: number, over: number): void => {
@@ -99,5 +103,5 @@ export function furnish(nest: Nest, surface: SurfaceWorld, queenLong: number): F
   // Her abdomen, and the rest of her.
   ball(queen, queenLong * 0.13, queenLong * 0.12, queenLong * 0.22, -queenLong * 0.27, queenLong * 0.16);
   ball(queen, queenLong * 0.09, queenLong * 0.11, queenLong * 0.25, queenLong * 0.2, queenLong * 0.16);
-  return { queen, larvae, eggs, seeds, solids };
+  return { queen, larvae, eggs, seeds, honey, solids };
 }

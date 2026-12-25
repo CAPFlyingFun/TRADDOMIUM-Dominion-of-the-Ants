@@ -144,7 +144,7 @@ describe('playing in a room', () => {
   it('opens a socket to that room and plays through it, packed messages and all', async () => {
     vi.stubGlobal('location', { search: '?relay=https://dominion.example' });
     vi.stubGlobal('WebSocket', FakeSocket);
-    FakeSocket.host = new Host(performance.now());
+    FakeSocket.host = new Host(performance.now(), { bornAs: 1 });
     const open = (playerId: string, name: string) => openRoom({ identity: { ...me, playerId, name }, settings: DEFAULT_SETTINGS, room: 'Red-Ant-7' });
     const anna = open('p-anna', 'Anna');
     const ben = open('p-ben', 'Ben');

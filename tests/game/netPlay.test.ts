@@ -205,8 +205,10 @@ describe('getting in', () => {
   it('a shaky start still gets there', async () => {
     const room = new Room();
     const a = room.phone('p-anna', { net: { latencyMs: 150, jitterMs: 30, dropRate: 0.5 } });
-    await room.run(14_000);
-    expect(a.link.status.state).toBe('online');
+    // With half of everything lost she may well drop out again later. Getting in is what this is about.
+    let gotIn = false;
+    await room.run(14_000, () => { gotIn ||= a.link.status.state === 'online'; });
+    expect(gotIn).toBe(true);
   });
 });
 

@@ -19,7 +19,7 @@ import { bodyLength } from '../ants/kinds';
 import { CombinedSurface, type SurfaceWorld } from '../ground/surface';
 import { CAVE, type WorldSettings } from '../settings';
 import { Residents } from './Residents';
-import { furnish } from './rooms';
+import { furnish, type Lying } from './rooms';
 
 /** The island goes on being drawn this long after it was last seen, s: she may only have looked round. */
 const LINGER = 0.4;
@@ -89,6 +89,11 @@ export class HomeNest {
   /** All that is drawn of it. */
   get parts(): readonly THREE.Object3D[] {
     return [this.view.group, this.residents.group, this.residents.her];
+  }
+
+  /** The drops of honeydew in its store. Another list whenever the nest was dug or laid anew. */
+  get honey(): readonly Lying[] {
+    return this.residents.honey;
   }
 
   get triangles(): number {

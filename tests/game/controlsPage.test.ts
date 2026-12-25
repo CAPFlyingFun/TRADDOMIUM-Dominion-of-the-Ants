@@ -16,6 +16,8 @@ import { parseSettings, settingsText } from '../../src/game/settingsFile';
 import { SettingsScreen } from '../../src/game/controls/SettingsScreen';
 import { MineBox, MY_DEFAULTS, MY_DIALS, readMine } from '../../src/game/mine';
 import { REACHES } from '../../src/game/ground/reach';
+import { grownLife, newLife } from '../../src/game/life/life';
+import { putIn } from '../../src/game/life/crop';
 import type { LinkStatus } from '../../src/game/net/link';
 import { DEFAULT_SETTINGS, SETTING_SPECS, SettingsBox, type SettingId } from '../../src/game/settings';
 
@@ -28,7 +30,7 @@ function touch(target: EventTarget, type: string, id: number, x: number, y: numb
 }
 
 function hudFrame(kind: AntKindId = 'worker', more: Partial<HudFrame> = {}): HudFrame {
-  return { body: newBody(kind, world(0, 0), 0), topSpeed: 18, place: 'BJ22-b5', clock: '9:00 AM', link: SOLO, fps: 60, slowest: 41, sharpness: '2x', triangles: { seen: 456_637, shade: 38_966 }, loadingSquares: 0, arrived: 1, ...more };
+  return { body: newBody(kind, world(0, 0), 0), life: grownLife('a1', kind), end: null, topSpeed: 18, place: 'BJ22-b5', clock: '9:00 AM', link: SOLO, fps: 60, slowest: 41, sharpness: '2x', triangles: { seen: 456_637, shade: 38_966 }, loadingSquares: 0, arrived: 1, ...more };
 }
 
 let host: HTMLElement;
@@ -751,6 +753,38 @@ describe('the information', () => {
     watch.disconnect();
   });
 
+  it('shows how it is with her, what she carries inside, and when something is too low', () => {
+    const h = screen(), life = Object.assign(newLife('a1', 'worker'), { health: 0.8, food: 0.5, water: 0.25, level: 3 }), body = newBody('worker', world(0, 0), 0);
+    body.growth = 0.3;
+    h.update(hudFrame('worker', { body, life }));
+    const plate = part('hud-needs'), row = (id: string): HTMLElement => plate.querySelector(`.vital-${id}`) as HTMLElement, says = (id: string): string | undefined => row(id).querySelector('.vital-words')?.textContent ?? undefined;
+    expect([...plate.querySelectorAll('.vital')].map((r) => r.getAttribute('aria-label'))).toEqual(['Health', 'Food', 'Water', 'Carried inside you']);
+    expect(['health', 'food', 'water', 'crop'].map(says)).toEqual(['80%', '50%', '25%', '0%']);
+    expect(['health', 'food', 'water'].map((id) => row(id).classList.contains('is-low'))).toEqual([false, false, true]);
+    expect(part('vitals-stage').textContent).toBe('Juvenile · Level 3');
+    // Half of all there is room for is honeydew, and a quarter water behind it.
+    putIn(life, 'honeydew', 0.15);
+    putIn(life, 'water', 0.075);
+    h.update(hudFrame('worker', { body, life: { ...life, water: 0, food: 0.001 } }));
+    expect([...row('crop').querySelectorAll<HTMLElement>('.vital-bar')].map((b) => b.style.transform)).toEqual(['scaleX(0.500)', 'scaleX(0.750)']);
+    expect(['food', 'water', 'crop'].map(says)).toEqual(['1%', '0%', '75%']);
+    expect([row('water').className.includes('is-empty'), row('food').className.includes('is-empty')]).toEqual([true, false]);
+  });
+
+  it('says calmly what happened when she dies, and the menu still works', () => {
+    const h = screen(), card = part('hud-end');
+    h.update(hudFrame());
+    expect(card.hidden).toBe(true);
+    h.update(hudFrame('worker', { end: 'You ran out of water' }));
+    expect(card.hidden).toBe(false);
+    expect(card.textContent).toMatch(/You ran out of water.*wake up at home/);
+    part('hud-menu').click();
+    expect(cockpit.panelOpen).toBe(true);
+    part('panel-resume').click();
+    h.update(hudFrame());
+    expect(card.hidden).toBe(true);
+  });
+
   it('shows who she is and how much breath she has, and no number the game doesn’t keep', () => {
     const h = screen();
     const body = newBody('soldier', world(0, 0), 0);
@@ -759,7 +793,8 @@ describe('the information', () => {
     expect(plate.querySelector('strong')?.textContent).toBe('Soldier');
     expect(plate.querySelector('img')?.src).toContain('ui/soldier.webp');
     expect(plate.querySelectorAll('.vital')).toHaveLength(1);
-    expect(plate.textContent).not.toMatch(/Lv|level|health|hunger|water/i);
+    expect(plate.textContent).toContain('Adult · Level 1');
+    expect(plate.textContent).not.toMatch(/hunger|XP|points/i);
     const bar = part('vital-bar'), words = part('vital-words');
     expect(words.textContent).toBe('100%');
     body.stamina = 0.4;
@@ -1267,13 +1302,13 @@ describe('Edit controls', () => {
   const title = (): string | null | undefined => ui.querySelector('.arrange-bar strong')?.textContent;
   /** Put everything somewhere of its own: jsdom has all but the buttons in the middle. */
   const spread = (): void => {
-    const spots: Record<string, [number, number]> = { paces: [0, 180], view: [250, -180], vitals: [-350, -180], compass: [0, -190], place: [0, -140], alert: [0, -90], side: [-350, -130], menu: [380, -180] };
+    const spots: Record<string, [number, number]> = { paces: [0, 180], view: [250, -180], vitals: [-350, -180], needs: [-350, -60], compass: [0, -190], place: [0, -140], alert: [0, -90], side: [-350, -130], menu: [380, -180] };
     for (const [id, [dx, dy]] of Object.entries(spots)) drag(id, dx, dy);
   };
 
   it('shows every control there is, hers to use now or not, and stills the game under them', () => {
     const { c } = start();
-    for (const id of ['stick', 'paces', 'fly', 'hop', 'view', 'vitals', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id).hidden).toBe(false);
+    for (const id of ['stick', 'paces', 'fly', 'hop', 'grab', 'eat', 'view', 'vitals', 'needs', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id).hidden).toBe(false);
     // Land is for in the air, and that is the other tab.
     expect([button('rise'), button('jump'), button('land')].map((b) => b.hidden)).toEqual([false, false, true]);
     expect(outline('land').hidden).toBe(true);
@@ -1353,11 +1388,12 @@ describe('Edit controls', () => {
     tab('air');
     expect(title()).toBe('All buttons, or tap one');
     shape('hexagon-flat');
-    expect(layout.spots('air').map((s) => s.shape)).toEqual(['hexagon-flat', 'hexagon-flat', 'hexagon-flat', 'hexagon-flat']);
+    expect(layout.spots('air').map((s) => s.shape)).toEqual(Array(5).fill('hexagon-flat'));
     // The other layout keeps its own.
-    expect(layout.spots('ground').map((s) => s.shape)).toEqual(['circle', 'circle', 'circle']);
-    // Grab out of the way.
+    expect(layout.spots('ground').map((s) => s.shape)).toEqual(Array(4).fill('circle'));
+    // Grab and Eat out of the way.
     drag('grab', -110, 10);
+    drag('eat', -110, 0);
     // Up let go somewhere near over Down, and Land near the notch between them.
     const of = (label: string): { x: number; y: number } => layout.spots('air').find((s) => s.label === label)!;
     const near = (id: string, label: string, dx: number, dy: number): void => drag(id, of('Down').x + dx - of(label).x, of('Down').y + dy - of(label).y);
@@ -1368,7 +1404,7 @@ describe('Edit controls', () => {
     expect([land.x - down.x, down.y - land.y]).toEqual([expect.closeTo(-61.96, 1), expect.closeTo(35.75, 1)]);
     touch(part('arrange'), 'pointerdown', 1, 10, 10);
     slide(150);
-    expect(layout.spots('air').map((s) => s.w)).toEqual([117, 117, 117, 117]);
+    expect(layout.spots('air').map((s) => s.w)).toEqual(Array(5).fill(117));
     expect(of('Down').y - of('Up').y).toBeCloseTo(105.25, 1);
     expect(of('Land').x - of('Down').x).toBeCloseTo(-91.2, 1);
   });
@@ -1415,9 +1451,9 @@ describe('Edit controls', () => {
     spread();
     layout.use(READY.find((d) => d.name === 'Circles')!);
     spread();
-    // Where Grab is on the ground, Land is in the air, and Grab itself is over it.
+    // Where Grab is on the ground, Land is in the air, and Grab itself is over it, where Eat is on the ground.
     touch(outline('view'), 'pointerdown', 1, 400, 200);
-    expect([...ui.querySelectorAll('.arrange-ghost')].map((g) => g.textContent).sort()).toEqual(['', '', '', 'Grab']);
+    expect([...ui.querySelectorAll('.arrange-ghost')].map((g) => g.textContent).sort()).toEqual(['', '', '', '', 'Eat']);
     touch(window, 'pointerup', 1, 400, 200);
     touch(outline('view'), 'pointerup', 1, 400, 200);
     const view = layout.point('view')!;

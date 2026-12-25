@@ -7,9 +7,10 @@
  *
  * Pure. The server runs this file.
  */
-import type { StatId } from './life';
+import { STAT_IDS, type StatId } from './life';
+import { sortOf } from './names';
 
-/** What a phone may ask for. The host checks that she can reach it, that there is any, and that it is hers. */
+/** What a phone may ask for. The host checks that she can reach it, that there is any, and that it is hers. Eating or drinking from her own name is having some of what she carries in her crop. */
 export type Ask =
   | { readonly ask: 'eat' | 'drink'; readonly from: string }
   | { readonly ask: 'deliver'; readonly thing: string; readonly to: string }
@@ -58,4 +59,44 @@ export class Happenings {
       this.waiting.length = 0;
     }
   }
+}
+
+// ---- Off the wire --------------------------------------------------------------
+
+/** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
+export function readAsk(raw: unknown): Ask | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { ask, from, thing, to, quest, on } = raw as Record<string, unknown>, sort = sortOf(from);
+  switch (ask) {
+    case 'eat':
+    case 'drink':
+      return sort === 'source' || sort === 'nest' || sort === 'food' || sort === 'player' ? { ask, from: from as string } : null;
+    case 'deliver':
+      return sortOf(thing) === null || sortOf(to) === null ? null : { ask, thing: thing as string, to: to as string };
+    case 'take':
+      return typeof quest === 'string' && quest.length <= 40 ? { ask, quest } : null;
+    case 'spend':
+      return STAT_IDS.includes(on as StatId) ? { ask, on: on as StatId } : null;
+    default:
+      return null;
+  }
+}
+
+/** What each sort of happening says besides who: words, and numbers. */
+const SAYS: Readonly<Record<What, readonly string[]>> = {
+  hatched: ['at'], died: ['at'], woke: ['at'], ate: ['from', '#amount'], drank: ['from', '#amount'], delivered: ['thing', 'to'], reached: ['place'],
+  finished: ['quest', '#xp'], grew: ['stage'], levelled: ['#level'],
+};
+
+export function readHappened(raw: unknown): Happened | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const from = raw as Record<string, unknown>, { what, who } = from;
+  if (typeof who !== 'string' || typeof what !== 'string' || !Object.hasOwn(SAYS, what)) return null;
+  const out: Record<string, unknown> = { what, who };
+  for (const part of SAYS[what as What]) {
+    const number = part.startsWith('#'), key = number ? part.slice(1) : part, v = from[key];
+    if (number ? typeof v !== 'number' || !Number.isFinite(v) : typeof v !== 'string' || v.length > 80) return null;
+    out[key] = v;
+  }
+  return out as Happened;
 }

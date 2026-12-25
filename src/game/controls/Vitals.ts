@@ -1,13 +1,14 @@
 /**
- * WHO SHE IS AND HOW SHE IS: her face, what kind of ant she is, and a bar for
- * everything about her that the game really keeps count of.
+ * WHO SHE IS: her face, what kind of ant she is, how grown and of what level, and how
+ * much breath she has. How she is besides (health, food, water) is `Needs.ts`, right
+ * under it.
  *
- * TODAY THAT IS HER STAMINA AND NOTHING ELSE. Health, hunger, water and growth come
- * with the systems behind them: a stat is one row in `VITALS`, and it goes in on the
- * day `AntBody` holds the number. Never a made-up one.
+ * A stat of her body is one row in `VITALS`, on the day `AntBody` holds the number.
+ * Never a made-up one.
  */
 import type { AntBody } from '../ants/body';
 import { ANT_KINDS, type AntKindId } from '../ants/kinds';
+import { stageOf } from '../life/growth';
 import { ICONS } from './icons';
 
 interface Vital {
@@ -30,6 +31,8 @@ export class Vitals {
   private readonly face: HTMLImageElement;
   private readonly name: HTMLElement;
   private readonly tired: HTMLElement;
+  private readonly stage: HTMLElement;
+  private grown = '';
   private readonly rows: { vital: Vital; bar: HTMLElement; words: HTMLElement; shown: number; said: string }[] = [];
   private kind: AntKindId | null = null;
   private spent = false;
@@ -39,10 +42,11 @@ export class Vitals {
     element.className = 'hud-vitals';
     element.innerHTML = `
       <div class="vitals-face"><img alt="" width="58" height="58" draggable="false"></div>
-      <div class="vitals-plate"><div class="vitals-head"><strong></strong><span class="hud-tired" hidden>Out of breath</span></div></div>`;
+      <div class="vitals-plate"><div class="vitals-head"><strong></strong><span class="hud-tired" hidden>Out of breath</span></div><div class="vitals-stage"></div></div>`;
     this.face = element.querySelector('img') as HTMLImageElement;
     this.name = element.querySelector('strong') as HTMLElement;
     this.tired = element.querySelector('.hud-tired') as HTMLElement;
+    this.stage = element.querySelector('.vitals-stage') as HTMLElement;
     const plate = element.querySelector('.vitals-plate') as HTMLElement;
     for (const vital of VITALS) {
       const row = document.createElement('div');
@@ -56,7 +60,9 @@ export class Vitals {
   }
 
   /** Once a frame. Writes to the page only what changed. */
-  show(body: AntBody): void {
+  show(body: AntBody, level = 1): void {
+    const grown = `${stageOf(body.growth).name} · Level ${level}`;
+    if (grown !== this.grown) this.stage.textContent = this.grown = grown;
     if (body.kind !== this.kind) {
       this.kind = body.kind;
       this.face.src = faceOf(body.kind);

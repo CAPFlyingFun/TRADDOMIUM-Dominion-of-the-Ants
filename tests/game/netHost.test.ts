@@ -111,7 +111,7 @@ class Caller {
 
 class Table {
   t = 5000;
-  constructor(readonly host = new Host(5000)) {}
+  constructor(readonly host = new Host(5000, { bornAs: 1 })) {}
   call(): Caller {
     return new Caller(this);
   }

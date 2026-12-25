@@ -4,10 +4,15 @@
  * Rare things (joining, who is here, settings) are plain JSON with a `kind`.
  * Things said many times a second are a few bytes, laid out at the bottom.
  *
- *   phone → host   hello · settings · who · grab · drop · bye     + claim, ping
- *   host → phone   welcome · room · things · thing · sorry        + view, correction, clock
+ *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
+ *   host → phone   welcome · room · things · thing · life · wake · happened · sources · source · sorry
+ *                                                                                    + view, correction, clock
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
+ *
+ * How hungry, thirsty and grown she is runs on all the time, so it comes with the clock,
+ * every two seconds. The whole of her life (`life/life.ts`) comes only when something
+ * happened to it.
  *
  * Nobody is ever told anybody else's player id: it is what lets a phone take
  * its own seat back, so sharing it would let others take it too.
@@ -18,9 +23,12 @@ import { ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
 import { POSE_BYTES, readPose, writePose, type WirePose } from './pose';
 import { readHold, readPlaceSpot, readThing, type ThingState, type WireHold, type WireSpot } from './things';
 import { addressOf } from '../ground/thingName';
+import { readSource, type SourceState } from '../forage/Stock';
+import { readAsk, readHappened, type Ask, type Happened } from '../life/happenings';
+import { readLife, type Life } from '../life/life';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -80,6 +88,17 @@ export interface Welcome {
   readonly room: RoomState;
   /** How many things aren't in their own places. They follow in `things`, if there are any. */
   readonly moved: number;
+  /** How it is with her. */
+  readonly life: Life;
+}
+
+/** Trying things out, in a world of one's own: how grown she is, how full her bars are, the end of her, and how many times as fast she grows from now on. */
+export interface Trial {
+  readonly growth?: number;
+  readonly food?: number;
+  readonly water?: number;
+  readonly die?: true;
+  readonly growing?: number;
 }
 
 export type PhoneMessage =
@@ -90,6 +109,10 @@ export type PhoneMessage =
   | { readonly kind: 'grab'; readonly name: string; readonly hold: WireHold }
   /** She lets go of what she has: here, or (without `at`) where it lies, because she never had it off the ground. */
   | { readonly kind: 'drop'; readonly at?: WireSpot }
+  | { readonly kind: 'ask'; readonly ask: Ask }
+  /** The menu is open, or the game has been put away: until she is back, nothing of hers runs out, and she doesn't grow. */
+  | { readonly kind: 'rest'; readonly on: boolean }
+  | { readonly kind: 'try'; readonly what: Trial }
   | { readonly kind: 'bye' };
 
 export type HostMessage =
@@ -99,6 +122,16 @@ export type HostMessage =
   | { readonly kind: 'things'; readonly first: boolean; readonly last: boolean; readonly things: readonly ThingState[] }
   /** One thing changed hands. */
   | { readonly kind: 'thing'; readonly thing: ThingState }
+  /** Her own life, whole. */
+  | { readonly kind: 'life'; readonly life: Life }
+  /** She wakes, here. Claims count again from this correction on (`CORRECTION`). */
+  | { readonly kind: 'wake'; readonly at: { readonly wx: number; readonly wz: number }; readonly correction: number }
+  /** To everybody. */
+  | { readonly kind: 'happened'; readonly happened: Happened }
+  /** Every source that isn't full, in parts, after a welcome. All others are. */
+  | { readonly kind: 'sources'; readonly sources: readonly SourceState[] }
+  /** How it is with one source now. */
+  | { readonly kind: 'source'; readonly source: SourceState }
   | { readonly kind: 'sorry'; readonly why: SorryReason; readonly words: string };
 
 type Loose = Readonly<Record<string, unknown>>;
@@ -145,12 +178,28 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       const at = readPlaceSpot(raw.at);
       return at === null ? null : { kind: 'drop', at };
     }
+    case 'ask': {
+      const ask = readAsk(raw.ask);
+      return ask === null ? null : { kind: 'ask', ask };
+    }
+    case 'rest':
+      return { kind: 'rest', on: raw.on === true };
+    case 'try':
+      return isObject(raw.what) ? { kind: 'try', what: readTrial(raw.what) } : null;
     case 'who':
     case 'bye':
       return { kind: raw.kind };
     default:
       return null;
   }
+}
+
+function readTrial(raw: Loose): Trial {
+  const share = (v: unknown): number | undefined => (isNumber(v) ? Math.min(1, Math.max(0, v)) : undefined), out: Record<string, unknown> = {};
+  for (const id of ['growth', 'food', 'water'] as const) if (share(raw[id]) !== undefined) out[id] = share(raw[id]);
+  if (raw.die === true) out.die = true;
+  if (isNumber(raw.growing)) out.growing = Math.min(100, Math.max(0, raw.growing));
+  return out;
 }
 
 function readPerson(raw: unknown): Person | null {
@@ -169,12 +218,12 @@ export function readHostMessage(raw: unknown): HostMessage | null {
   if (!isObject(raw)) return null;
   switch (raw.kind) {
     case 'welcome': {
-      const room = readRoom(raw.room);
-      if (room === null || typeof raw.you !== 'string' || !isNumber(raw.worldMs) || !isNumber(raw.hostMs)) return null;
+      const room = readRoom(raw.room), life = readLife(raw.life);
+      if (room === null || life === null || typeof raw.you !== 'string' || !isNumber(raw.worldMs) || !isNumber(raw.hostMs)) return null;
       if (!isObject(raw.at) || !isNumber(raw.at.wx) || !isNumber(raw.at.wz)) return null;
       const stood = readPlaceSpot(raw.stood);
       return {
-        kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room, moved: isNumber(raw.moved) ? raw.moved : 0,
+        kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room, moved: isNumber(raw.moved) ? raw.moved : 0, life,
         ...(stood === null ? {} : { stood }),
       };
     }
@@ -187,6 +236,22 @@ export function readHostMessage(raw: unknown): HostMessage | null {
     case 'thing': {
       const thing = readThing(raw.thing);
       return thing === null ? null : { kind: 'thing', thing };
+    }
+    case 'life': {
+      const life = readLife(raw.life);
+      return life === null ? null : { kind: 'life', life };
+    }
+    case 'wake':
+      return isObject(raw.at) && isNumber(raw.at.wx) && isNumber(raw.at.wz) && isNumber(raw.correction) ? { kind: 'wake', at: { wx: raw.at.wx, wz: raw.at.wz }, correction: raw.correction } : null;
+    case 'happened': {
+      const happened = readHappened(raw.happened);
+      return happened === null ? null : { kind: 'happened', happened };
+    }
+    case 'sources':
+      return Array.isArray(raw.sources) ? { kind: 'sources', sources: raw.sources.map(readSource).filter((s) => s !== null) } : null;
+    case 'source': {
+      const source = readSource(raw.source);
+      return source === null ? null : { kind: 'source', source };
     }
     case 'sorry':
       return { kind: 'sorry', why: raw.why as SorryReason, words: typeof raw.words === 'string' ? raw.words : '' };
@@ -207,7 +272,7 @@ export const VIEW = 2;
 export const CORRECTION = 3;
 /** phone: [4] phone clock ms (4) */
 export const PING = 4;
-/** host:  [5] the ping's own clock back (4), host clock ms (4), the world's age in ms (8), room version (2) */
+/** host:  [5] the ping's own clock back (4), host clock ms (4), the world's age in ms (8), room version (2), her health, food, water and growth (2 each) */
 export const CLOCK = 5;
 
 export const CLAIM_BYTES = 6 + POSE_BYTES;
@@ -215,7 +280,7 @@ export const VIEW_HEAD_BYTES = 5;
 export const VIEW_ANT_BYTES = 3 + POSE_BYTES;
 export const CORRECTION_BYTES = 2 + POSE_BYTES;
 export const PING_BYTES = 5;
-export const CLOCK_BYTES = 19;
+export const CLOCK_BYTES = 27;
 
 /** The longest JSON a phone may send, in characters. A hello with every setting is about 500. */
 export const MAX_TEXT = 4096;
@@ -252,7 +317,16 @@ export function writePing(phoneMs: number): Uint8Array {
   return out;
 }
 
-export function writeClock(pingMs: number, hostMs: number, worldMs: number, roomVersion: number): Uint8Array {
+/** The four of hers that run on. */
+export type Bars = Pick<Life, 'health' | 'food' | 'water' | 'growth'>;
+const BARS = ['health', 'food', 'water', 'growth'] as const;
+/** Steps in a full bar. A stage begins at a whole one, and nothing is ever told as more than it is: she is not to try her wings before the host lets her. */
+const BAR_STEPS = 40_000;
+
+/** Out of the clock's answer. */
+export const readBars = (view: DataView): Bars => Object.fromEntries(BARS.map((id, i) => [id, Math.min(1, view.getUint16(19 + i * 2, true) / BAR_STEPS)])) as unknown as Bars;
+
+export function writeClock(pingMs: number, hostMs: number, worldMs: number, roomVersion: number, bars: Bars): Uint8Array {
   const out = new Uint8Array(CLOCK_BYTES);
   const view = viewOf(out);
   view.setUint8(0, CLOCK);
@@ -260,6 +334,8 @@ export function writeClock(pingMs: number, hostMs: number, worldMs: number, room
   view.setUint32(5, ms32(hostMs), true);
   view.setFloat64(9, worldMs, true);
   view.setUint16(17, roomVersion, true);
+  // What is nearly nothing is still something: only somebody dead is told she has no health.
+  BARS.forEach((id, i) => view.setUint16(19 + i * 2, bars[id] <= 0 ? 0 : Math.max(1, Math.floor(bars[id] * BAR_STEPS + 1e-6)), true));
   return out;
 }
 

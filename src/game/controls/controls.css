@@ -107,6 +107,9 @@
 /* The second picture on it is for when her jaws are full. */
 .thumb-grab > svg { width: 32px; height: 32px; }
 .thumb-grab:not(.is-full) > svg + svg, .thumb-grab.is-full > i + svg { display: none; }
+/* The second picture is for water. */
+.thumb-eat:not(.is-water) > svg + svg, .thumb-eat.is-water > i + svg { display: none; }
+.thumb-eat.is-water > svg { color: #8fd0f0; }
 .thumb-button.is-on { --edge: var(--gold); --fill: rgba(92, 48, 14, 0.72); }
 .thumb-button.is-resting { opacity: 0.45; }
 .thumb-button.is-down { --fill: var(--ember); --edge: #ffd29a; color: #24150a; text-shadow: none; opacity: 1; }
@@ -172,11 +175,32 @@
 .vitals-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14.5px; line-height: 18px; }
 .vitals-head strong { font-weight: 700; }
 .hud-tired { font-size: 12px; font-weight: 600; color: var(--gold); white-space: nowrap; }
+.vitals-stage { margin-top: -1px; font-size: 11.5px; line-height: 13px; font-weight: 600; color: var(--dim); white-space: nowrap; }
+/* The rest of how she is, under her portrait and as wide as that. */
+.hud-needs {
+  position: absolute; left: calc(12px + var(--safe-l)); top: calc(74px + var(--safe-t)); width: 204px; box-sizing: border-box; padding: 3px 12px 6px 12px;
+  border-radius: 14px; background: var(--plate); text-shadow: var(--shade);
+}
 .vital { display: flex; align-items: center; gap: 6px; height: 15px; margin-top: 3px; }
 .vital i { flex: none; }
 .vital svg { width: 13px; height: 13px; color: var(--gold); }
-.vital-track { flex: 1; min-width: 78px; height: 8px; border-radius: 4px; background: rgba(13, 8, 3, 0.6); box-shadow: 0 0 0 1px rgba(246, 226, 190, 0.2); overflow: hidden; }
+.hud-needs .vital { height: 15px; margin-top: 2px; }
+.vital-track { position: relative; flex: 1; min-width: 78px; height: 8px; border-radius: 4px; background: rgba(13, 8, 3, 0.6); box-shadow: 0 0 0 1px rgba(246, 226, 190, 0.2); overflow: hidden; }
 .vital-bar { height: 100%; border-radius: 4px; background: linear-gradient(#ffc766, #ec9a2c); transform-origin: left; will-change: transform; }
+.vital-health svg { color: #e8705a; } .vital-health .vital-bar { background: linear-gradient(#f08a72, #cf4f3a); }
+.vital-food svg { color: #a9c25a; } .vital-food .vital-bar { background: linear-gradient(#bfd36c, #86a23a); }
+.vital-water svg { color: #6fb9e2; } .vital-water .vital-bar { background: linear-gradient(#8fd0f0, #3f8fc4); }
+/* What she carries inside: honeydew, and water behind it. Quieter than the bars she lives by. */
+.vital-crop svg { width: 14px; height: 14px; color: var(--dim); }
+.vital-crop .vital-track { height: 6px; }
+.vital-crop .vital-bar { position: absolute; inset: 0; background: linear-gradient(#8fd0f0, #3f8fc4); }
+.vital-crop .vital-bar:first-child { z-index: 1; background: linear-gradient(#ffc766, #d98a1f); }
+.vital-crop .vital-words { color: var(--dim); }
+/* Too little to mend or grow by. */
+.vital.is-low .vital-words { color: #ffb27a; }
+.vital.is-low .vital-track { box-shadow: 0 0 0 1.5px #e8703a; }
+.vital.is-empty .vital-track { animation: vital-empty 1.2s ease-in-out infinite alternate; }
+@keyframes vital-empty { to { box-shadow: 0 0 0 1.5px rgba(232, 112, 58, 0.25); } }
 .vital-words { flex: none; min-width: 34px; text-align: right; font-size: 12px; line-height: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .hud-vitals.is-spent .vital-stamina .vital-bar { background: repeating-linear-gradient(115deg, var(--dim) 0 5px, rgba(207, 187, 152, 0.45) 5px 10px); }
 
@@ -203,7 +227,7 @@
   font-size: 14px; line-height: 19px; width: max-content; max-width: 300px; box-sizing: border-box;
 }
 .hud-test { white-space: pre; }
-.hud-side { position: absolute; top: calc(74px + var(--safe-t)); left: calc(16px + var(--safe-l)); }
+.hud-side { position: absolute; top: calc(158px + var(--safe-t)); left: calc(16px + var(--safe-l)); }
 .hud-menu {
   position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + var(--safe-r)); width: 46px; height: 46px; padding: 0;
   display: grid; place-items: center; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
@@ -211,11 +235,22 @@
 }
 .hud-menu svg { width: 24px; height: 24px; }
 .hud-menu:active { background: var(--ember); border-color: #ffd29a; color: #24150a; }
-.hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-side, .hud-menu) { visibility: hidden; }
+.hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-needs, .hud-side, .hud-menu) { visibility: hidden; }
+
+/* When she has died. Under the menu button, so that still works. */
+.hud-end {
+  position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  padding: 0 calc(40px + var(--safe-r)) 0 calc(40px + var(--safe-l)); background: rgba(16, 10, 6, 0.96); animation: end-comes 0.9s ease-out;
+}
+.hud-end h2 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 700; color: var(--ink); }
+.hud-end p { margin: 0; font-size: 17px; line-height: 24px; color: var(--gold); }
+.hud-end small { max-width: 46ch; margin-top: 6px; font-size: 13.5px; line-height: 19px; color: var(--dim); }
+.hud.is-open .hud-end { visibility: hidden; }
+@keyframes end-comes { from { opacity: 0; } }
 
 /* ---- Edit controls ----------------------------------------------------- */
 
-.hud.is-arranging .hud-top, .hud.is-arranging .hud-vitals, .hud.is-arranging .hud-side, .hud.is-arranging .hud-menu { visibility: visible; }
+.hud.is-arranging .hud-top, .hud.is-arranging .hud-vitals, .hud.is-arranging .hud-needs, .hud.is-arranging .hud-side, .hud.is-arranging .hud-menu { visibility: visible; }
 .hud.is-arranging .panel { display: none; }
 .arrange { position: fixed; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; background: rgba(13, 11, 8, 0.3); }
 .arrange-item, .arrange-ghost {

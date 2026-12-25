@@ -182,6 +182,11 @@ export class Island {
     }
   }
 
+  /** Is the detailed ground right around a point there? */
+  readyAt(at: WorldPoint): boolean {
+    return this.streamer.readyAround(at, HD_TILE_SPAN);
+  }
+
   /**
    * One frame. `camera` is the FAR camera (`scene/TwoPass.ts`): the sky and the
    * sea size themselves by how far it sees.

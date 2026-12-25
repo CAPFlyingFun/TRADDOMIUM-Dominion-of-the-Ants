@@ -6,6 +6,7 @@
  *   i:aphid:12.-7.3      a wild insect: its kind, the cell it hatched in and which one there
  *   n:0                  a nest
  *   f:41                 food that came to be in play: the 41st of this world
+ *   s:flower:12.-7.31    where food or water comes up again: a plant, or a drop of dew, by its place (`forage/foods.ts`)
  *   h:7                  an ant raised in a nest, or an insect that was won over
  *   a3                   a player
  *
@@ -13,12 +14,13 @@
  */
 import { addressOf } from '../ground/thingName';
 
-export type NameSort = 'thing' | 'insect' | 'nest' | 'food' | 'ally' | 'player';
+export type NameSort = 'thing' | 'insect' | 'nest' | 'food' | 'source' | 'ally' | 'player';
 
 const SORTS: readonly (readonly [NameSort, RegExp])[] = [
   ['insect', /^i:[a-z-]{2,24}:-?\d{1,6}\.-?\d{1,6}\.\d{1,4}$/],
   ['nest', /^n:\d{1,6}$/],
   ['food', /^f:\d{1,9}$/],
+  ['source', /^s:[a-z]{2,12}:-?\d{1,6}\.-?\d{1,6}\.\d{1,5}$/],
   ['ally', /^h:\d{1,9}$/],
   ['player', /^a\d{1,9}$/],
 ];
@@ -33,3 +35,12 @@ export const insectName = (species: string, cx: number, cz: number, i: number): 
 export const nestName = (n: number): string => `n:${n}`;
 export const foodName = (n: number): string => `f:${n}`;
 export const allyName = (n: number): string => `h:${n}`;
+
+export const sourceName = (of: string, x: number, z: number, i = 0): string => `s:${of}:${x}.${z}.${i}`;
+
+/** What a source's name says, or null when it is no source's. */
+export function sourceParts(name: string): { readonly of: string; readonly x: number; readonly z: number; readonly i: number } | null {
+  if (sortOf(name) !== 'source') return null;
+  const [, of, place] = name.split(':'), [x, z, i] = place.split('.').map(Number);
+  return { of, x, z, i };
+}

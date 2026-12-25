@@ -54,6 +54,8 @@ export interface ControlFrame {
   /** Pressed since the last frame. */
   readonly jump: boolean;
   readonly grab: boolean;
+  /** Eat or Drink: held, for as long as she keeps at it. */
+  readonly eat: boolean;
   readonly switchView: boolean;
   /** She keeps going by herself (`course.ts`). `lockX`, `lockY`: which way the push was when she was locked. */
   readonly locked: boolean;
@@ -66,7 +68,7 @@ export interface ControlFrame {
 /** What the buttons of the pace picker are called, before the pace's own name, and the one that opens it. */
 const PACE = 'pace-';
 const PICK = 'pace-menu';
-type ButtonId = 'rise' | 'land' | 'jump' | 'grab' | 'view' | 'lock';
+type ButtonId = 'rise' | 'land' | 'jump' | 'grab' | 'eat' | 'view' | 'lock';
 
 /** Shares of the stick's reach: a sideways wobble that isn't steering, and how far back is a wish to stop. */
 const STEER_FROM = 0.2;
@@ -102,6 +104,7 @@ export class Controls {
   private fly = false;
   private jump = false;
   private grab = false;
+  private eat = false;
   private view = false;
   /** The panel was open last frame, and everything has been let go of. */
   private still = false;
@@ -120,7 +123,7 @@ export class Controls {
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
-    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, switchView: false,
+    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, switchView: false,
     locked: false, lockX: 0, lockY: 1, steer: 0,
   };
 
@@ -216,10 +219,12 @@ export class Controls {
     f.fly = this.fly;
     f.jump = this.jump;
     f.grab = this.grab;
+    // A tap is one mouthful, however short it was.
+    f.eat = this.eat || this.thumbs.held('eat') || this.held('KeyF') === 1;
     f.switchView = this.view;
     f.lift = Math.min(1, Math.max(-1, lift + this.held('KeyE') - this.held('KeyQ')
       + (cockpit.flying ? +this.thumbs.held('rise') - +this.thumbs.held('jump') : 0)));
-    this.fly = this.jump = this.grab = this.view = false;
+    this.fly = this.jump = this.grab = this.eat = this.view = false;
     this.show();
   }
 
@@ -259,7 +264,7 @@ export class Controls {
     this.throttle.at = 0;
     this.thumbs.clear();
     this.keys.clear();
-    this.fly = this.jump = this.grab = this.view = false;
+    this.fly = this.jump = this.grab = this.eat = this.view = false;
     this.unpress();
     this.drawStick();
   }
@@ -320,6 +325,7 @@ export class Controls {
     movable('land', `${FACES}${ICONS.land}<span>Land</span>`, pad, { id: 'land', label: 'Land', airOnly: true });
     movable('jump', `${FACES}${ICONS.jump}${ICONS.down}<span>Hop</span>`, pad, { id: 'hop', label: 'Hop', air: { id: 'down', label: 'Down' } });
     movable('grab', `${FACES}${ICONS.grab}${ICONS.drop}<span>Grab</span>`, pad, { id: 'grab', label: 'Grab', air: { id: 'grab', label: 'Grab' } });
+    movable('eat', `${FACES}${ICONS.food}${ICONS.water}<span>Eat</span>`, pad, { id: 'eat', label: 'Eat', air: { id: 'eat', label: 'Eat' } });
     movable('view', `${ICONS.eye}<span>View</span>`, layer, { id: 'view', label: 'View' }, 'Look through her eyes');
     // Last, so it lies over a stick that was put down close to it.
     layer.append(picker.element);
@@ -366,20 +372,21 @@ export class Controls {
 
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
-    const { flies, flying, spent, firstPerson, editing } = cockpit, grab = editing ? 'ready' : cockpit.grab;
+    const { flies, tooYoung, flying, spent, firstPerson, editing } = cockpit, grab = editing ? 'ready' : cockpit.grab, eat = editing ? 'eat' : cockpit.eat, eatDim = cockpit.eatDim && !editing;
     const panelOpen = hushed();
     if (panelOpen) this.picker.open(false);
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, spent, flying: flying && !editing });
     // The buttons have a layout for each. While they are being arranged, the tab says which.
     const air = editing ? this.layout.mode === 'air' : flying;
     this.layout.turn(air ? 'air' : 'ground');
-    const now = `${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32} ${grab}`;
+    const now = `${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128} ${grab} ${eat}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
     this.layer.hidden = panelOpen && !editing;
     b('rise').hidden = !flies && !editing;
-    b('rise').classList.toggle('is-resting', spent && !air);
+    // Too young for her wings she can still press it, and is told so.
+    b('rise').classList.toggle('is-resting', (spent || tooYoung) && !air);
     b('rise').classList.toggle('is-lift', air);
     b('rise').setAttribute('aria-label', air ? 'Up' : 'Fly');
     (b('rise').querySelector('span') as HTMLElement).textContent = air ? 'Up' : 'Fly';
@@ -395,6 +402,15 @@ export class Controls {
     b('grab').classList.toggle('is-full', grab === 'full');
     b('grab').setAttribute('aria-label', grab === 'full' ? 'Drop' : 'Grab');
     (b('grab').querySelector('span') as HTMLElement).textContent = grab === 'full' ? 'Drop' : 'Grab';
+    // There only while there is something to be had. It keeps what it last said, so nothing changes under a thumb as it goes.
+    b('eat').hidden = eat === null;
+    if (eat !== null) {
+      const says = eat === 'eat' ? 'Eat' : 'Drink';
+      b('eat').classList.toggle('is-water', eat === 'drink');
+      b('eat').classList.toggle('is-resting', eatDim);
+      b('eat').setAttribute('aria-label', says);
+      (b('eat').querySelector('span') as HTMLElement).textContent = says;
+    }
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
   }
@@ -530,7 +546,7 @@ export class Controls {
       if (e.repeat) return;
       this.keys.add(e.code);
       if (e.code === 'Space') {
-        if (cockpit.flies) this.fly = true;
+        if (cockpit.flies && !cockpit.tooYoung) this.fly = true;
         else this.jump = true;
       }
       if (e.code === 'KeyG') this.grab = true;
@@ -551,6 +567,7 @@ export class Controls {
     if (id === 'land' || (id === 'rise' && !cockpit.flying)) this.fly = true;
     if (id === 'jump' && !cockpit.flying) this.jump = true;
     if (id === 'grab') this.grab = true;
+    if (id === 'eat') this.eat = true;
     if (id === 'view') this.view = true;
     this.show();
   }
