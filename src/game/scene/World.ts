@@ -325,7 +325,7 @@ export class World {
     this.loads.step(dt, settings, others, this.surface);
     this.say(this.loads.news());
     // In a world of her own the others are only her helpers.
-    if (link.status.state !== 'solo') this.say(this.home.warn(body.at, body.height, others.map((o) => o.pose)));
+    if (link.status.state !== 'solo') this.say(this.home.warn(body, others.map((o) => o.pose)));
     if (dt > 0) {
       const k = 1 - Math.exp(-dt / 0.12);
       const { going } = this;
@@ -386,7 +386,7 @@ export class World {
 
   /** The nest is dug to another design. Whoever was in the old one wakes up in the new one's nursery. */
   private digAnew(settings: WorldSettings): void {
-    const { body, home } = this, within = home.holds(body.at, body.height + 0.05);
+    const { body, home } = this, within = home.hasIn(body);
     home.build(settings);
     if (within) this.wakeAtHome();
   }

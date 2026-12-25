@@ -14,6 +14,7 @@ import { Lookout } from './lookout';
 import { NestView } from './NestView';
 import { seesOut, spotsOf } from './outlook';
 import { HOME, HOME_FACES, HOME_SEED } from './site';
+import type { AntPose } from '../ants/body';
 import { bodyLength } from '../ants/kinds';
 import { CombinedSurface, type SurfaceWorld } from '../ground/surface';
 import type { WorldSettings } from '../settings';
@@ -22,6 +23,8 @@ import { furnish } from './rooms';
 
 /** The island goes on being drawn this long after it was last seen, s: she may only have looked round. */
 const LINGER = 0.4;
+/** cm over her feet. */
+const OVER = 0.15;
 
 export interface HomeNestOptions {
   readonly detail: GroundDetail;
@@ -101,6 +104,11 @@ export class HomeNest {
     return this.nest.under(at.wx, at.wz) && this.nest.holds(at.wx, height, at.wz, this.options.detail.heightAt(at));
   }
 
+  /** Is this ant in the nest? By her feet, or if those are just in the wall by a point over them, whichever way is up for her: on a ceiling that is down. */
+  hasIn({ at, height, up }: Pick<AntPose, 'at' | 'height' | 'up'>): boolean {
+    return this.holds(at, height) || this.holds({ wx: at.wx + up.x * OVER, wz: at.wz + up.z * OVER } as WorldPoint, height + up.y * OVER);
+  }
+
   /** Once a frame, when the camera and the ground are in their places. `feet`: hers in the scene. */
   update(feet: THREE.Vector3, eye: THREE.Vector3, settings: WorldSettings, dt: number): void {
     const { nest, options: { detail } } = this;
@@ -118,10 +126,10 @@ export class HomeNest {
   }
 
   /** What she is told as she comes up to a mouth: whether any of these players is close outside it. */
-  warn(at: WorldPoint, height: number, players: readonly { readonly at: WorldPoint; readonly height: number }[]): string {
-    const { nest } = this, her = nest.under(at.wx, at.wz) && this.holds(at, height + 0.1) ? this.from(at, height) : null;
-    if (her === null) return this.lookout.update(nest.plan, null, []);
-    return this.lookout.update(nest.plan, her, players.filter((p) => !this.holds(p.at, p.height + 0.1)).map((p) => this.from(p.at, p.height)));
+  warn(her: Pick<AntPose, 'at' | 'height' | 'up'>, players: readonly AntPose[]): string {
+    const { plan } = this.nest;
+    if (!this.hasIn(her)) return this.lookout.update(plan, null, []);
+    return this.lookout.update(plan, this.from(her.at, her.height), players.filter((p) => !this.hasIn(p)).map((p) => this.from(p.at, p.height)));
   }
 
   dispose(): void {
