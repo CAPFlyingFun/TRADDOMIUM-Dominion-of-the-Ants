@@ -188,3 +188,7 @@
 }
 
 .menu.is-typing :is(.m-day, .m-hint) { visibility: hidden; }
+
+/* Up to fifty of them slide by; what makes another stays where it is. A card out of sight costs nothing. */
+.m-cards .m-card:not(.is-new) { content-visibility: auto; contain-intrinsic-size: auto calc(130 * var(--u)) auto calc(60 * var(--u)); }
+.menu .m-cards .is-new, .menu .m-own .is-plain { position: sticky; right: 0; z-index: 1; background: #1f160c; }
