@@ -284,6 +284,13 @@ export const DISCOVERY = Object.freeze({
   island: 50_000, ground: Object.freeze({ cell: 20, radius: 110, squares: 160 }), nest: Object.freeze({ ahead: 4, glimpse: 5, mouth: 5 }), jump: 100, every: 4,
 });
 
+/**
+ * THE MAP OF A NEST (`map/nestMap.ts`), by how much higher or lower than she a place is, cm: to `own` it is as bright as can be, and at `far` as dim as it gets.
+ * It is drawn anew when she is `step` higher or lower. `through`: how much of what is on her own level shows through what lies over it, 0..1.
+ * Where she hasn't gone on yet a tunnel is seen for another `stub` cm. `dots`: the most a kept picture may have.
+ */
+export const NEST_MAP = Object.freeze({ own: 2, far: 11, step: 1, through: 0.62, stub: 6, dots: 2_400_000 });
+
 /** The soft spot under her where no shadow map draws her own shade: how dark in the middle, and how wide, in body lengths. */
 export const SPOT = Object.freeze({ dark: 0.95, wide: 0.8 });
 
