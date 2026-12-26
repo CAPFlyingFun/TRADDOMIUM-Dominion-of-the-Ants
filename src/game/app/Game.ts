@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from '../settings';
 import { World } from '../scene/World';
 import { forgetGame, keepGame, loadGame } from './savedGame';
 import { keepWorldSettings, loadWorldSettings } from './savedWorld';
+import { phoneShelf } from './shelf';
 import { Loading } from '../ui/Loading';
 import { Menu, rememberRoom, type Choice } from '../ui/Menu';
 import { FrameLimit } from './frameLimit';
@@ -96,7 +97,7 @@ export class Game {
         : openLocalWorld({ identity, settings: loadWorldSettings(), saved: loadGame(), keep: keepGame });
       if (choice.mode === 'solo') this.link.settings.onChange(keepWorldSettings);
       this.world = await World.open({
-        gl: this.gl, host: this.host, ui: this.ui, identity, link: this.link, version: this.version,
+        gl: this.gl, host: this.host, ui: this.ui, identity, link: this.link, version: this.version, shelf: phoneShelf,
         onLeave: () => this.leave(), onProgress: (f, w) => loading.show(f, w),
       });
       if (choice.mode === 'room') rememberRoom(choice.room);

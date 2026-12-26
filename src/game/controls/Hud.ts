@@ -17,6 +17,7 @@ import { MineBox } from '../mine';
 import type { LinkState, LinkStatus } from '../net/link';
 import { farTo, nextOf, type Aim } from '../guide/aims';
 import type { Way } from '../trail/Trails';
+import type { Shelf } from '../app/shelf';
 import { Lessons } from '../lessons/Lessons';
 import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';
@@ -80,6 +81,8 @@ export interface HudFrame {
 
 export interface HudOptions {
   readonly settings: SettingsBox;
+  /** What she keeps on this phone besides her world. */
+  readonly shelf?: Shelf;
   /** What this player set for herself. */
   readonly mine?: MineBox;
   /** Where she put the controls. */
@@ -166,13 +169,13 @@ export class Hud {
   private readonly needs = new Needs();
   private readonly end = new DeathCard();
   private readonly journey = new JourneyView();
-  private readonly pins = new Pins();
+  private readonly pins: Pins;
   private readonly marks: QuestMarks;
   private readonly done = new DoneCard();
   private readonly queen = new QueenCard();
-  private readonly lessons = new Lessons();
-  private readonly lesson = new LessonCard({ lessons: this.lessons, piece: (id) => (id === 'call' ? this.element.querySelector<HTMLElement>('.foe-call') : this.layout.items.find((i) => i.id === id)?.element ?? null) });
-  private readonly tracker = new QuestTracker(this.pins, () => this.panel.open('journal'), this.lesson.element);
+  private readonly lessons: Lessons;
+  private readonly lesson: LessonCard;
+  private readonly tracker: QuestTracker;
   private readonly place: Line;
   private readonly alert: Line;
   private readonly people: Line;
@@ -210,6 +213,10 @@ export class Hud {
 
   constructor(private readonly options: HudOptions) {
     const { element } = this;
+    this.pins = new Pins(options.shelf);
+    this.lessons = new Lessons(options.shelf);
+    this.lesson = new LessonCard({ lessons: this.lessons, piece: (id) => (id === 'call' ? element.querySelector<HTMLElement>('.foe-call') : this.layout.items.find((i) => i.id === id)?.element ?? null) });
+    this.tracker = new QuestTracker(this.pins, () => this.panel.open('journal'), this.lesson.element);
     element.className = 'hud';
     element.innerHTML = `
       <div class="hud-top">

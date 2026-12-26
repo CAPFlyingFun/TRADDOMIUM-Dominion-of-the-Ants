@@ -6,9 +6,10 @@
  * game by her first quests it is never more than one, and a tap in the journal changes which (Joshua, 2026-12-26: three at a
  * time were too much). After that she can put more beside it, or take all of them off.
  */
+import { phoneShelf, type Shelf } from '../app/shelf';
 import type { QuestRow } from '../quest/view';
 
-const KEY = 'dominion.quests';
+const KEPT_AS = 'quests';
 /** The most there is room for. */
 export const MOST_PINNED = 3;
 /** The most places the compass shows: one for each of them, and what she is after in a fight. */
@@ -27,20 +28,20 @@ interface Kept {
 const FRESH: Kept = { folded: false, greeted: false, none: false, picked: [] };
 const ids = (v: unknown): readonly string[] => (Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string').slice(-64) : []);
 
-function load(): Kept {
-  try {
-    const { folded, greeted, none, picked } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
-    return { folded: folded === true, greeted: greeted === true, none: none === true, picked: ids(picked) };
-  } catch {
-    // Storage can be off or holding rubbish.
-    return { ...FRESH };
-  }
+function load(shelf: Shelf): Kept {
+  // It may hold rubbish.
+  const { folded, greeted, none, picked } = (shelf.read(KEPT_AS) ?? FRESH) as Record<string, unknown>;
+  return { folded: folded === true, greeted: greeted === true, none: none === true, picked: ids(picked) };
 }
 
 export class Pins {
-  private kept = load();
+  private kept: Kept;
   /** She is still learning the game by her first quests: one at a time. Written by the screen. */
   learning = false;
+
+  constructor(private readonly shelf: Shelf = phoneShelf) {
+    this.kept = load(shelf);
+  }
 
   get folded(): boolean {
     return this.kept.folded;
@@ -76,10 +77,6 @@ export class Pins {
 
   private write(change: Partial<Kept>): void {
     this.kept = { ...this.kept, ...change };
-    try {
-      localStorage.setItem(KEY, JSON.stringify(this.kept));
-    } catch {
-      // It holds until the game is closed.
-    }
+    this.shelf.write(KEPT_AS, this.kept);
   }
 }

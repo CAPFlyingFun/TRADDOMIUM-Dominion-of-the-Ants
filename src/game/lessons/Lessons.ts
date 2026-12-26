@@ -5,9 +5,10 @@
  *
  * Pure, but for where it is kept.
  */
+import { phoneShelf, type Shelf } from '../app/shelf';
 import { LESSONS, type Doing, type Lesson } from './list';
 
-const KEY = 'dominion.lessons';
+const KEPT_AS = 'lessons';
 /** Seconds one that was done goes on being shown, and the pause until the next. */
 export const PRAISE = 0.8, PAUSE = 0.5;
 /** Things have to stand otherwise for so long, or it would come and go with every step beside a drop. */
@@ -34,14 +35,10 @@ interface Kept {
   readonly off: boolean;
 }
 
-function load(): Kept {
-  try {
-    const { learned, off } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
-    return { learned: Array.isArray(learned) ? learned.filter((id): id is string => typeof id === 'string').slice(0, 200) : [], off: off === true };
-  } catch {
-    // Storage can be off or holding rubbish.
-    return { learned: [], off: false };
-  }
+function load(shelf: Shelf): Kept {
+  // It may hold rubbish.
+  const { learned, off } = (shelf.read(KEPT_AS) ?? {}) as Record<string, unknown>;
+  return { learned: Array.isArray(learned) ? learned.filter((id): id is string => typeof id === 'string').slice(0, 200) : [], off: off === true };
 }
 
 /** Less than this isn't a mouthful: she may have grown. */
@@ -49,7 +46,7 @@ const MOUTHFUL = 0.004;
 const NONE = { seconds: 0, turned: 0, walked: 0, came: 0, drank: false, ate: false, fromFlask: false, bitten: 0 } as const;
 
 export class Lessons {
-  private kept = load();
+  private kept: Kept;
   /** Steps of quests that come only once, and have. */
   private readonly passed = new Set<string>();
   /** The one that is on, or null, and whether she has just done it. */
@@ -64,7 +61,9 @@ export class Lessons {
   private last: Sight | null = null;
   private readonly did: { -readonly [K in keyof typeof NONE]: (typeof NONE)[K] extends boolean ? boolean : number } = { ...NONE };
 
-  constructor(private readonly list: readonly Lesson[] = LESSONS) {}
+  constructor(private readonly shelf: Shelf = phoneShelf, private readonly list: readonly Lesson[] = LESSONS) {
+    this.kept = load(shelf);
+  }
 
   get off(): boolean {
     return this.kept.off;
@@ -159,10 +158,6 @@ export class Lessons {
 
   private keep(kept: Kept): void {
     this.kept = kept;
-    try {
-      localStorage.setItem(KEY, JSON.stringify(kept));
-    } catch {
-      // It holds until the game is closed.
-    }
+    this.shelf.write(KEPT_AS, kept);
   }
 }

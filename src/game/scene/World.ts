@@ -76,7 +76,9 @@ import { Island } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
 import { drawEach } from './drawEach';
 import { SpeedBlur } from './SpeedBlur';
+import type { Shelf } from '../app/shelf';
 import { FrameCount } from './frameCount';
+import { FrameWindow } from './frameWindow';
 import { HoldFps } from './holdFps';
 import { AutoBench } from '../tune/AutoBench';
 import { dotsFor, mostDots, sharpnessWords } from './sharpness';
@@ -90,6 +92,8 @@ export interface WorldOptions {
   readonly identity: Identity;
   readonly link: WorldLink;
   readonly version: string;
+  /** What she keeps on this phone besides her world. */
+  readonly shelf: Shelf;
   readonly onLeave: () => void;
   readonly onProgress: (fraction: number, words: string) => void;
 }
@@ -192,6 +196,8 @@ export class World {
   /** What the thumbs asked of her in the last frame, for the recorder. */
   private readonly asked = { right: 0, ahead: 0, locked: false, steer: 0 };
   private readonly frames = new FrameCount();
+  /** The last two seconds of them. */
+  private readonly pace = new FrameWindow();
   /** What Auto sharpness has come to. */
   private readonly hold = new HoldFps();
   /** What the camera sees, and what of the plants and the things on the ground is in it. */
@@ -298,6 +304,7 @@ export class World {
     if (link.stood === null) this.faceHome();
     this.hud = new Hud({
       settings: link.settings,
+      shelf: options.shelf,
       mine: this.mine,
       layout: this.layout,
       pictures,
@@ -460,6 +467,7 @@ export class World {
   private move(rawDt: number): void {
     const dt = Math.min(rawDt, 0.05);
     this.frames.add(rawDt);
+    this.pace.add(rawDt);
     this.keepUp(rawDt);
     const { link } = this.options;
     const settings = link.settings.now;
