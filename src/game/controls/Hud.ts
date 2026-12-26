@@ -19,6 +19,7 @@ import type { Life } from '../life/life';
 import type { Journal, QuestRow } from '../quest/view';
 import { trianglesWords, type Triangles } from '../scene/triangles';
 import type { SettingsBox, WorldSettings } from '../settings';
+import { homeWords } from '../ui/placeNames';
 import { cockpit } from './cockpit';
 import { DeathCard } from './DeathCard';
 import { ICONS } from './icons';
@@ -162,6 +163,7 @@ export class Hud {
   /** When the last frame was, ms. */
   private frameAt = 0;
   private greeted = false;
+  private home: string | null = null;
   /** Was the test info on when it was last told? */
   private told = false;
   /** What her paces were last worked out for. */
@@ -254,6 +256,10 @@ export class Hud {
       this.stripAt = cockpit.bearing;
       const turn = ((this.stripAt % 360) + 360) % 360;
       this.strip.style.transform = `translateX(${(-turn * STRIP).toFixed(1)}px)`;
+    }
+    if (f.life.home !== this.home) {
+      this.home = f.life.home;
+      this.panel.tellHome(homeWords(this.home));
     }
     this.quests(f, passed);
     if (f.place !== this.placeShown || f.clock !== this.clockShown) {

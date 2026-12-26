@@ -42,6 +42,7 @@ export class Panel {
         <button type="button" class="panel-big panel-journal" hidden>Journal</button>
         <button type="button" class="panel-big panel-settings">Settings</button>
         <button type="button" class="panel-big panel-leave">Leave</button>
+        <p class="panel-where" hidden></p>
         <div class="panel-foot">
           <button type="button" class="panel-switch" role="switch"><i></i>Test info</button>
           <span class="panel-version"></span>
@@ -111,6 +112,13 @@ export class Panel {
   tellJournal(journal: Journal | null): void {
     this.journal.tell(journal);
     (this.element.querySelector('.panel-journal') as HTMLElement).hidden = this.journal.empty;
+  }
+
+  /** Where she lives, in words, or ''. */
+  tellHome(words: string): void {
+    const where = this.element.querySelector('.panel-where') as HTMLElement;
+    where.textContent = `Your home: ${words}`;
+    where.hidden = words === '';
   }
 
   dispose(): void {

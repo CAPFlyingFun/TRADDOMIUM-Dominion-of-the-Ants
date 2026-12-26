@@ -1,16 +1,20 @@
 /**
- * THE WAY IN: your name, your ant, and either your own world or a room.
+ * THE WAY IN: your name, your ant, and either your own world or a room. Whoever begins in a world is asked where (`HatchPage.ts`).
  * Plain DOM. It hands back what was chosen and starts nothing itself.
  */
 import { ANT_KINDS, ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
 import { LEVELS, presetOf, PRESETS, type Level } from '../graphics';
 import { MineBox } from '../mine';
+import { FIRST_HOME } from '../nest/catalog';
+import { HatchPage, type HatchOptions } from './HatchPage';
 
 export interface Choice {
   readonly mode: 'solo' | 'room';
   readonly room: string;
   readonly name: string;
   readonly kind: AntKindId;
+  /** The nest she would like to begin in, by name. One who goes on with a life there keeps her own. */
+  readonly nest: string;
 }
 
 export interface MenuOptions {
@@ -21,6 +25,8 @@ export interface MenuOptions {
   /** There is a world of her own to go back to, and this lets go of it for good. */
   readonly begun?: boolean;
   readonly onForget?: () => void;
+  /** How many players are in each region, by id, where that is known. */
+  readonly players?: HatchOptions['players'];
 }
 
 const KEY = 'dominion.menu';
@@ -29,19 +35,42 @@ interface Remembered {
   name: string;
   kind: AntKindId;
   room: string;
+  nest: string;
+  /** The rooms she has a life in, the latest first. */
+  rooms: readonly string[];
 }
 
+/** The most rooms that are remembered. */
+const MOST_ROOMS = 30;
+
 function remembered(): Remembered {
-  const out: Remembered = { name: 'Ant', kind: 'worker', room: '' };
+  const out: Remembered = { name: 'Ant', kind: 'worker', room: '', nest: FIRST_HOME, rooms: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Remembered>;
     if (typeof raw.name === 'string' && raw.name.trim() !== '') out.name = raw.name.slice(0, 24);
     if (isAntKindId(raw.kind)) out.kind = raw.kind;
     if (typeof raw.room === 'string') out.room = raw.room.slice(0, 24);
+    if (typeof raw.nest === 'string') out.nest = raw.nest.slice(0, 24);
+    // Up to v3.0.45 only the last one was written down.
+    out.rooms = Array.isArray(raw.rooms) ? raw.rooms.filter((r): r is string => typeof r === 'string').slice(0, MOST_ROOMS) : out.room === '' ? [] : [out.room];
   } catch {
     // Storage can be off or full. The menu still works; it just forgets.
   }
   return out;
+}
+
+function remember(what: Remembered): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(what));
+  } catch {
+    // See `remembered`.
+  }
+}
+
+/** She has been let into this room, and has a life there from now on. */
+export function rememberRoom(room: string): void {
+  const now = remembered();
+  remember({ ...now, rooms: [room, ...now.rooms.filter((r) => r !== room)].slice(0, MOST_ROOMS) });
 }
 
 export class Menu {
@@ -49,8 +78,11 @@ export class Menu {
   /** Before what is remembered: it takes the old graphics choice out of there. */
   private readonly mine = new MineBox();
   private readonly saved = remembered();
+  private begun: boolean;
+  private hatch: HatchPage | null = null;
 
   constructor(private readonly options: MenuOptions) {
+    this.begun = options.begun === true;
     this.element.className = 'menu';
     this.element.innerHTML = `
       <div class="menu-head">
@@ -104,6 +136,7 @@ export class Menu {
   /** She goes on where she left off, or lets go of that world. Letting go takes two taps, for there is no getting it back. */
   private offerAnew(solo: HTMLButtonElement, anew: HTMLButtonElement): void {
     const show = (begun: boolean): void => {
+      this.begun = begun;
       solo.textContent = begun ? 'Continue' : 'Play solo';
       anew.hidden = !begun;
     };
@@ -123,7 +156,7 @@ export class Menu {
       this.options.onForget?.();
       show(false);
     };
-    show(this.options.begun === true);
+    show(this.begun);
   }
 
   /**
@@ -176,12 +209,32 @@ export class Menu {
       this.say('A room code is 3 to 24 letters, numbers or dashes, like red-ant-7.');
       return;
     }
-    try {
-      localStorage.setItem(KEY, JSON.stringify(this.saved));
-    } catch {
-      // See `remembered`.
-    }
-    this.options.onChoose({ mode, room: this.saved.room, name: this.saved.name, kind: this.saved.kind });
+    remember(this.saved);
+    if (mode === 'solo' ? this.begun : this.saved.rooms.includes(this.saved.room)) this.choose(mode);
+    else this.askWhere(mode);
+  }
+
+  private choose(mode: 'solo' | 'room'): void {
+    const { room, name, kind, nest } = this.saved;
+    this.options.onChoose({ mode, room, name, kind, nest });
+  }
+
+  /** She begins in that world, so she says where. */
+  private askWhere(mode: 'solo' | 'room'): void {
+    this.hatch?.dispose();
+    this.hatch = new HatchPage({
+      last: this.saved.nest, players: this.options.players,
+      onChoose: (nest) => {
+        this.saved.nest = nest;
+        remember(this.saved);
+        this.choose(mode);
+      },
+      onBack: () => {
+        this.hatch?.dispose();
+        this.hatch = null;
+      },
+    });
+    this.element.append(this.hatch.element);
   }
 
   dispose(): void {

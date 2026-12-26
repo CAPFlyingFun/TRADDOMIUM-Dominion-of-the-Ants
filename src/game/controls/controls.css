@@ -395,6 +395,8 @@
 .panel-big:active { background: rgba(241, 230, 208, 0.18); }
 .panel .panel-resume { background: var(--ember); border-color: var(--ember); color: #24150a; }
 .panel .panel-resume:active { background: #ffab52; }
+.panel-where { margin: 0; font-size: 13px; line-height: 18px; color: var(--dim); text-align: center; }
+.panel-where[hidden] { display: none; }
 .panel-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 2px; }
 .panel-switch { display: flex; align-items: center; gap: 9px; padding: 0; border: 0; background: none; font-size: 14px; }
 .panel-switch i { position: relative; width: 38px; height: 22px; border-radius: 11px; background: rgba(241, 230, 208, 0.2); transition: background 0.15s; }

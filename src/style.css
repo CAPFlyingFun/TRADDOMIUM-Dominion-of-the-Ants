@@ -65,6 +65,52 @@ input { -webkit-user-select: text; user-select: text; }
   .menu.is-room :is(.menu-solo, .menu-join, .menu-anew), .menu.is-room label { display: none; }
 }
 
+/* Where will you hatch? The map at the left, what is there at the right. */
+.hatch {
+  position: fixed; inset: 0; z-index: 1; box-sizing: border-box; background: #0d0b08; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.12fr); column-gap: 22px;
+  padding: calc(6px + var(--safe-t)) calc(18px + var(--safe-r)) calc(10px + var(--safe-b)) calc(18px + var(--safe-l));
+}
+.hatch header { grid-column: 1 / 3; display: flex; align-items: center; gap: 12px; padding-bottom: 6px; }
+.hatch :is(h2, h3, p) { margin: 0; }
+.hatch h2 { font-size: 20px; font-weight: 700; }
+.hatch :is(button, .hatch-list) { box-sizing: border-box; min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.hatch button:active { background: rgba(241, 230, 208, 0.16); }
+.hatch [aria-checked='true'], .hatch-list.is-on { border-color: var(--ember); box-shadow: inset 0 0 0 1px var(--ember); }
+.hatch-side { min-width: 0; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 9px; }
+.hatch-regions, .hatch-first, .hatch-nests { display: flex; flex-wrap: wrap; gap: 8px; }
+.hatch-first { display: contents; }
+.hatch-side button { flex: none; }
+/* A phone zooms in on a list with smaller letters than this. */
+.menu .hatch-list { max-width: 100%; font-size: 16px; }
+.hatch-about { padding: 2px 0 1px; }
+.hatch h3 { font-size: 19px; line-height: 25px; font-weight: 700; }
+.hatch-facts { color: var(--gold); font-size: 14px; line-height: 20px; }
+.hatch-words { margin-top: 3px; color: var(--dim); font-size: 14px; line-height: 19px; }
+.hatch-nests button { font-variant-numeric: tabular-nums; }
+.hatch-nests:empty { display: none; }
+.hatch-friends { color: var(--dim); font-size: 13px; line-height: 18px; }
+.hatch .hatch-go { min-width: 190px; margin-left: auto; background: var(--ember); border-color: var(--ember); color: #1b0f06; font-size: 16px; font-weight: 700; }
+.hatch .hatch-go:active { background: #f08a48; }
+/* No room for two rows of good places: they slide by. */
+@media (max-height: 400px) {
+  .hatch { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 16px; }
+  .hatch-nests { gap: 6px; }
+  .hatch-nests button { padding: 0 9px; font-size: 14px; }
+  .hatch-first { flex: 1 0 100%; min-width: 0; display: flex; flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
+  .hatch-first::-webkit-scrollbar { display: none; }
+  .hatch-regions { gap: 7px; }
+  .hatch-side { gap: 6px; }
+}
+
+/* The small map of the island: when choosing where to begin, and when travelling. */
+.map { min-width: 0; min-height: 0; display: flex; }
+.map svg { display: block; width: 100%; height: 100%; }
+.map-land { fill: #33261a; stroke: rgba(241, 230, 208, 0.4); stroke-width: 160; stroke-linejoin: round; }
+.map-dot { r: 520px; fill: rgba(241, 230, 208, 0.62); }
+.map-faint { r: 360px; fill: rgba(241, 230, 208, 0.24); }
+.map-bright { r: 660px; fill: var(--gold); }
+.map-dot.is-chosen { r: 860px; fill: var(--ember); stroke: var(--ink); stroke-width: 300; }
+
 .loading {
   position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px;
   background: #0d0b08;

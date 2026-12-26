@@ -9,7 +9,7 @@ import { World } from '../scene/World';
 import { forgetGame, keepGame, loadGame } from './savedGame';
 import { keepWorldSettings, loadWorldSettings } from './savedWorld';
 import { Loading } from '../ui/Loading';
-import { Menu, type Choice } from '../ui/Menu';
+import { Menu, rememberRoom, type Choice } from '../ui/Menu';
 import { FrameLimit } from './frameLimit';
 
 const PLAYER_KEY = 'dominion.player';
@@ -89,7 +89,7 @@ export class Game {
     this.menu = null;
     const loading = new Loading(this.version);
     this.ui.append(loading.element);
-    const identity: Identity = { playerId: playerId(), name: choice.name, kind: choice.kind };
+    const identity: Identity = { playerId: playerId(), name: choice.name, kind: choice.kind, nest: choice.nest };
     try {
       this.link = choice.mode === 'room'
         ? openRoom({ identity, settings: DEFAULT_SETTINGS, room: choice.room })
@@ -99,6 +99,7 @@ export class Game {
         gl: this.gl, host: this.host, ui: this.ui, identity, link: this.link, version: this.version,
         onLeave: () => this.leave(), onProgress: (f, w) => loading.show(f, w),
       });
+      if (choice.mode === 'room') rememberRoom(choice.room);
       this.fit();
       // The first pictures make the phone build every shader. That wait belongs behind the bar.
       loading.show(1, 'Opening your eyes');
