@@ -40,7 +40,8 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/scene/`, `ui/` | joining it together, menu, loading | |
 | `src/game/app/` | the app itself, and what is kept on this phone: her worlds, the characters in them, a shelf for each | `Roster`, `Place`, `Shelf` |
 | `src/game/colony/` | the twelve who live in a nest: their days, their ways, what they carry, who comes when she calls | `Colony`, `Household`, `MateLine`, `Walks` |
-| `src/game/harvest/`, `school/` | contracts only so far: what is left of a dead animal, the tutorial anthill | |
+| `src/game/school/` | the tutorial anthill: its rules, where everything in it is, what there is to learn on | `Schooling`, `isIn`, `roomIn`, `SchoolView`, `Practice` |
+| `src/game/harvest/` | what is left of a dead animal | |
 
 Change a contract only when both sides change in the same commit.
 
@@ -192,12 +193,14 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 
 **Quests hear what happened, and nothing calls them** (`quest/QuestKeeper.ts`). Whatever the host says came of something, it hands to them with the place where it was (`quest/deeds.ts`); the others hear only that it happened, or a hidden ant could be found by it. What a quest asks for, pays and says is in `data/quests.json`. A quest is marked done before anything comes of it, and mark and pay are written down in the same save, so nothing pays twice.
 
-| Quest | Done when | XP |
+| Quest of the world | Done when | XP |
 |---|---|---|
-| A First Drink | a mouthful of dew, or of water from her crop | 65 |
-| Sweet Discovery | a mouthful of nectar, sap, honeydew or what is in the store. Seed oil isn't sweet. | 45 |
-| Stock the Nursery | three different seeds laid down in the store of her own nest | 100 |
+| Morning Dew | a mouthful of dew | 40 |
+| Wild Sweetness | a mouthful of nectar, sap or honeydew out there. Seed oil isn't sweet, and what the store has is no find. | 40 |
 | Above the Grass | half a second with her feet on top of the nest's landmark | 75 |
+| The Lay of the Land | four places, well away from each other and from home, on foot | 50 |
+
+Those marked `place: school` are the lessons of the tutorial anthill, below. `retired` is offered to nobody, but whoever has it from before can finish it; `was` names the lesson that asked for the same before there was a tutorial anthill, and whoever had that isn't asked again.
 
 `growth` in the data is what a quest could add to her growing up. It is 0 until Joshua says otherwise.
 
@@ -209,17 +212,36 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 
 **Milestones** (`quest/milestones.ts`, `data/milestones.json`) are kept nowhere: one is reached when its number is. A phone sees that by comparing the profile it had with the one that came. They pay nothing for now.
 
-**On the screen** (`controls/QuestTracker.ts`, `JournalScreen.ts`, `QuestCards.ts`, `QuestMarks.ts`) is only what `quest/journal.ts` makes of a profile. Which quests stand on it is her own phone's to remember (`controls/pins.ts`): only those have a trail, a mark and a badge, and the others wait in the journal. It is one, the first that is open. While she learns the game by the quests marked `intro` it is never more; after that she tracks up to three. The tracker is a piece of the layout like the others.
+**On the screen** (`controls/QuestTracker.ts`, `JournalScreen.ts`, `QuestCards.ts`, `QuestMarks.ts`) is only what `quest/journal.ts` makes of a profile. Which quests stand on it is her own phone's to remember (`controls/pins.ts`): only those have a trail, a mark and a badge, and the others wait in the journal. It is one, the first that is open. In the tutorial anthill it is never more (`intro` in a row of the journal); out in the world she tracks up to three. The tracker is a piece of the layout like the others.
 
 **What is high up has a foot** (`Aim.foot`). The top of a blade or honeydew on a leaf is reached by its stem, so the way leads there first (`nextOf`): the badge at the top points at it, and the big ring lies round the foot (`guide/signs.ts`). Quests that lead through the same mouth are one way, in the colour of the first (`placesOf`).
 
 **Trails of scent** (`trail/`) lie along the way: in a nest on the floor along the middle of its tunnels, the shortest way through (`nest/ways.ts`), and outside over the ground, round what is taller than 1.3 cm. A trail is felt out a step at a time, less than a millisecond in a frame, and stays where it is while she follows it. She has another laid when she leaves it. In a nest the compass goes by the trail too: it points where the tunnel leads next and says how far there is still to walk, not how far off the mouth is through the soil.
 
-**The tutorial** (`lessons/list.ts`) is a list of short lines, one at a time, under her quests. Most are steps of a quest (`quest`): they come while that is the one she is at, go by how things stand, and never come again once she has done it a first time, so the first of three seeds is taught and the other two are hers. The rest are taught once and for all, and wait for their moment. Whichever stands first in the list goes first. What to press is said only when a press would do it. To teach something new, add it there. What she has learned is her own phone's to remember, a new life begins with the first again, and Settings → Controls turns it off or starts it over.
+**Hints** (`lessons/list.ts`) are a list of short lines, one at a time, under her quests. Those with a `quest` are steps of a lesson: they come while that is the one she is at, go by how things stand, and never come again once she has done it a first time, so the first of three seeds is taught and the other two are hers. The rest are tips for the world outside, taught once and for all, which wait for their moment. Whichever stands first in the list goes first. What to press is said only when a press would do it. To teach something new, add it there. What she has learned is her own phone's to remember, a new life begins with the first again, and Settings → Controls turns them off: then the line of the quest alone says what to do.
 
 **Showing the way** (`guide/`). Every quest on the screen says what it seeks (`Seeks` in `quest/view.ts`), and `Guide.ts` finds the nearest of it, two or three times a second: dew with something in it, something sweet she can get at, a seed she can lift. With a seed in her jaws it is the store. Whatever has a nest's wall between is behind its mouth, so that is shown first: `Way out`, `Way in`. It stays with one until another is clearly nearer. Nectar is shown only to one who can fly, for a flower's stem ends below its head and nobody gets up there on foot.
 
 One colour goes with each sort (`TINTS`), and the same picture: beside the quest, on the compass, and over the thing itself. The badge of the one she looks toward has a tag under it, hung from the compass, that says what it is and how far, and an arrow beside it when she has to turn (`controls/QuestMarks.ts`). The others are badges alone. The tag belongs to the compass and moves with it: in Edit controls it is what `hangs` out under its box. In the world (`MarkView.ts`) it is a ring, a beam and a badge, drawn in one call, and once more faintly where something covers it; right beside the thing the mark makes way. A new sort is a line in `Seeks`, a colour, a picture in `ICONS`, and how to find it.
+
+## The tutorial anthill
+**Everybody who is new hatches in it, and comes out as a Juvenile at the nest she picked** (`school/`; Joshua, 2026-12-26: "a separate, temporary, protected learning environment"). It is a nest to the code that digs, lights and walks in it, by the name of `n:1`, but in no list: `siteOf` finds it, and `NESTS`, regions, travelling and the maps of the island don't. It has no mouth and no mound, its plan is the same for everybody (`planSchool` in `nest/plan.ts`), and it lies 14 cm and more under open ground near the first home. How high the ground is there is written down (`data/school.json`), so the host knows the floors of this one nest (`school/place.ts`). While she is in it `HomeNest.closed` keeps it the nest that is dug.
+
+`Schooling` in her profile says whether she is `in` or `out`, how she got out, and whether she was given what it gives. **A save without one is from before: she is out, and keeps all she had.** Its lessons are quests of the nest `n:1`, one at a time in the order of `data/quests.json`: first steps, eating, the reserve stomach, drinking, three seeds, the root, a hop, using the reserve, a husk to bite, calling for help, sleeping. Then there is a button to go out, and no hurry.
+
+| What holds in there | Where |
+|---|---|
+| nobody dies or goes hungry, nobody can be hurt (`mayHurt`: whatever will ever let one ant hurt another asks there first), and she grows no further than a Juvenile | `school/rules.ts` |
+| the store and the spring are never less than full, and the loose seeds go back to their places | `forage/Stock.ts` (`isEndless`), `school/seeds.ts` |
+| the husks are each phone's own, the host only counts her bites | `school/Practice.ts`, `Host.onPractice` |
+| nobody in there is seen, heard or counted outside, nor the other way about | `isApart` in `net/Host.ts` |
+| the ants who live there never leave it, and come when she calls | `data/colony.json` |
+
+**The host alone lets her in and out** (`onSchool`, `goIn`, `goOut`), and moves her as travelling does. `goOut` takes several to one nest, for groups later. What finishing gives, growth up to a Juvenile and full bars, it gives once. Two settings of the world are for custom rooms one day and only under DEV so far: `requireTutorial` (on; off, whoever is new begins outside, a hatchling all the same) and `allowSkipping` (off; with it on she may go out before, for no growth and no XP). With skipping off no screen offers it and the host refuses. Settings → Controls takes a grown ant back in for a visit: the lessons are a list of their own then (`Profile.visit`), pay nothing, and she goes back to the very spot where she stood.
+
+**What is in the way in there** (root, raised soil, husks) is a solid for her feet like any other, and the camera keeps out of it as well (`HomeNest.standing`), where plants outside only fade. The fungus is what gives light (`LAMPS`, `nestLamps` in `nest/nestLight.ts`). The loose seeds are real ones from the grass overhead: **when `LAY` goes up, others have to be picked for `data/school.json`**, and `tests/game/schoolNest.test.ts` says so.
+
+**Resting burrows** are a name (`r:<number>`) and an optional `rested` in a life so far. Nothing uses either.
 
 ## Travelling far
 A nest to the next region is days on foot, so an ant can go along a trail of scent: **from a pheromone beacon or from her own nest, to any beacon she knows, or home** (`travel/`). Beacons are written down like nests (`data/beacons.json`, by the same script): `b:kealia.0` in the middle of a region's nests, `.1` to `.3` farther out.
@@ -298,7 +320,7 @@ It is hers alone: nothing of it is sent, and it lies on her character's shelf as
 
 **What she knows of it, and its map.** `discovery/NestSense.ts` says from the plan alone which pieces of which tunnel, which room and which mouth she is at. A piece is known when she has been in it or within 4 cm along the tunnel, a room when she has been in it, and with it the first 5 cm of every tunnel that opens into it. `map/nestMap.ts` draws that and nothing else, the deepest first; where a tunnel goes on unseen it fades out after 6 cm (`map/nestParts.ts`). Her own level shows through whatever lies over it. All of it is drawn once on a canvas of its own and then only turned and moved, so a map may be drawn in every frame she moves. A worm's tunnel is drawn by the same class, with `allOf(plan)` for what is known. A design that is dug anew is another nest and has to be walked again.
 
-**Who begins there:** a new life before the queen (`birthSpot`), one that goes on after dying in the nursery, nearer to the way out (`wakeSpot`). The host only knows where over the floor, and each phone finds how high that is. She is turned to the queen, and the camera looks up as far as it takes to have her in the picture (`AntCamera.startAfresh`), and again when she turns small there (`keepIn`): the smaller she is the nearer the camera, and what is before her would go out at the top. As she walks off it comes down to where it always is. The queen is drawn wherever in the nest the eye is. In a room the design stays as it was when the room was made. The setting is for the first home only; every other nest has a design of its own.
+**Who begins there:** a new life before the queen (`birthSpot`; of the tutorial anthill, that is, or of her own nest in a world that doesn't ask for it), whoever comes out of the tutorial anthill or goes on after dying in the nursery, nearer to the way out (`wakeSpot`). The host only knows where over the floor, and each phone finds how high that is. She is turned to the queen, and the camera looks up as far as it takes to have her in the picture (`AntCamera.startAfresh`), and again when she turns small there (`keepIn`): the smaller she is the nearer the camera, and what is before her would go out at the top. As she walks off it comes down to where it always is. The queen is drawn wherever in the nest the eye is. In a room the design stays as it was when the room was made. The setting is for the first home only; every other nest has a design of its own.
 
 ## A world that is there again
 Playing alone, the host in the phone hands over its `RoomSave` every five seconds, when the game is put away and when it is left (`openLocalWorld` in `net/link.ts`), and `app/savedGame.ts` keeps it. The next time the menu says Continue: she stands where she stood, on a trunk or under a leaf (`ants/arrive.ts`), what she moved lies where she left it, and the sun is where it was, because her world stands still without her. If she was flying she is on the ground below. A room is kept by its server in the same words, but goes on without her. The world's settings are kept apart, so that new defaults still reach old worlds.
@@ -306,7 +328,7 @@ Playing alone, the host in the phone hands over its `RoomSave` every five second
 **What is added to a save must be allowed to be missing.** And a moved pebble is known by its name, which only says which one in which square: whenever the ground is laid out another way, `LAY` in `ground/things.ts` goes up by one. `tests/game/lay.test.ts` fails if that was forgotten.
 
 ## The menu
-After the pictures Joshua and ChatGPT made (Menu Shell v1). `ui/Menu.ts` is plain DOM with a page for each step: title, worlds, room, colony, making an ant, where she hatches, saves, settings. It shows what `app/roster.ts` knows and hands back a `Choice`; it starts nothing itself. All its sizes go by one unit, `--u`, a point on a phone of 932 by 430, so it looks the same on any screen. The backgrounds are in `public/menu/`; those with `empty` in their name have no ant in them.
+After the pictures Joshua and ChatGPT made (Menu Shell v1). `ui/Menu.ts` is plain DOM with a page for each step: title, worlds, room, colony, making an ant, where she comes out, saves, settings. It shows what `app/roster.ts` knows and hands back a `Choice`; it starts nothing itself. All its sizes go by one unit, `--u`, a point on a phone of 932 by 430, so it looks the same on any screen. The backgrounds are in `public/menu/`; those with `empty` in their name have no ant in them.
 
 **She stands on her log in 3D** (`ui/menu/Showcase.ts`): the same `AntView` as in the game, drawn by the game's own renderer over the picture without an ant, 30 times a second at most and only on the two pages that show her. A finger turns her, two bring her nearer. Where she stands goes by the picture, so another picture needs other numbers at the top of that file.
 
