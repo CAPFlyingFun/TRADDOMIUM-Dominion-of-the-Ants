@@ -27,7 +27,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/life/` | what a living thing is, its name, how it grows, hungers and dies, its levels, and what happened to it | `Life`, `Ask`, `Happened`, `Keeper`, `MyLife` |
 | `src/game/forage/` | what there is to eat and drink, where, and how much is left of it | `Offer`, `Stock`, `Forage` |
 | `src/game/insects/` | the wild insects round her: how many, how they are set, what she bumps into | `Insects`, `WILD` |
-| `src/game/fight/` | her jaws against a wild insect: what it does when it is bitten, the tunnel it gets away through, where helpers take hold | `Fight`, `Prey`, `Burrow` |
+| `src/game/fight/` | her jaws against a wild insect: what it does when it is bitten, the tunnel it gets away through, who holds on to it and for how long | `Fight`, `Prey`, `Burrow`, `Holds`, `Quarry`, `Hunt` |
 | `src/game/quest/` | quests, what adds up over a lifetime, milestones, the journal | `Profile`, `QuestKeeper`, `Journal` |
 | `src/game/guide/` | where the nearest of what a quest asks for is, and the marks over it | `Aim`, `Guide`, `MarkView` |
 | `src/game/trail/` | trails of scent along the way there | `TrailPath`, `Trails`, `TrailView` |
@@ -40,7 +40,8 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/scene/`, `ui/` | joining it together, menu, loading | |
 | `src/game/app/` | the app itself, and what is kept on this phone: her worlds, the characters in them, a shelf for each | `Roster`, `Place`, `Shelf` |
 | `src/game/colony/` | the twelve who live in a nest: their days, their ways, what they carry, who comes when she calls | `Colony`, `Household`, `MateLine`, `Walks` |
-| `src/game/harvest/`, `school/` | contracts only so far: what is left of a dead animal, the tutorial anthill | |
+| `src/game/harvest/` | what is left of a dead animal: eaten on the spot, or cut up and carried home | `Harvest`, `BodyView`, `Carcasses`, `Piece` |
+| `src/game/school/` | a contract only so far: the tutorial anthill | |
 
 Change a contract only when both sides change in the same commit.
 
@@ -246,15 +247,26 @@ A nest to the next region is days on foot, so an ant can go along a trail of sce
 **What a fly sits on is looked for only within 3 m of her** (`LOOKED_AT` in `insects/Insects.ts`); farther off it sits on the ground. Looking for it anywhere else had the plants and pebbles of that place laid out first, and the game stood still for up to a second and a half on the test machine whenever she came near a new square.
 
 ## A fight
-**Bite, held, is holding on** (`fight/Fight.ts`, numbers in `data/fight.json`). Her jaws close on the nearest joint of the worm, and until she lets go she stands on that joint, wherever it goes, and bites every 0.6 s. The camera follows somebody who takes it more calmly (`steady`). Whoever lets go or stands in its way is thrown.
+**Standing, biting and holding on are three things** (`fight/Fight.ts`, `Holds.ts`, `grip.ts`; numbers in `data/fight.json` and `GRIP`). Whoever stands on a calm worm is taken along and walks about on it as she likes. Bite, held, closes her jaws on the nearest place within reach: she hangs there, goes where that goes and bites every 0.6 s. While it throws itself about her grip wears down, the faster the wilder and the bigger it is, and it costs stamina; how long it lasts goes by her kind, her age and her breath: 9 s for a grown worker who is rested, on a worm of ordinary size at its wildest. Once it is calm the grip comes back. With nothing left of it she is thrown off, and whoever lets go meanwhile or only stands on it is thrown at once. The camera follows somebody who takes it more calmly (`steady`).
 
-**What the worm wants is `prey.ts`, where it goes is `Fight.ts`, how it looks is `insects/worm/`.** It throws itself about (`Crawl.whip`: the joints are laid from its middle outward in directions that swing, so it never gets longer), then goes into a tunnel, rests at its end and mends, and left alone it is gone for a quarter of an hour. `Insects.lead` takes it out of the engine's hands meanwhile.
+**Any animal will do for that** (`fight/quarry.ts`): it has places by number and says how each lies just now. Holds are kept by name, no two nearer than four places, so any number of ants can be at one.
 
-**Its tunnel is a small nest** (`tunnel.ts` lays it out as a `NestPlan`, `Burrow.ts` digs it, 2.5 ms a frame at most, while it throws itself about). So floors, walls, the hole in the ground, the light and the way back out are the nest's own code. The ground knows two hollows at once: her home and one burrow. It falls in when nobody has been near it for a while.
+**What the worm wants is `prey.ts`, where it goes is `Fight.ts`, how it looks is `insects/worm/`.** It throws itself about (`Crawl.writhe`: the joints are laid from its middle outward in directions that swing, so it never gets longer; rings run along it, and it rolls), then goes into a tunnel, rests at its end and mends, and left alone it is gone for a quarter of an hour. `Insects.lead` takes it out of the engine's hands meanwhile. **How fast is the world's to say**: reactions, writhing, escape and digging, each 0.4 of what it was made with (Joshua, 2026-12-26), and how strong and how dear holding on is. They are world settings, sent by the host and saved like the others, and stand on the DEV page.
 
-**Brought down**, the host is told (`fell`), gives the XP and keeps what there is to eat of it like any other source, only that it doesn't come back and spoils. As wild insects are in worlds of one's own only, so are fights.
+**Its tunnel is a small nest, dug right before its head** (`tunnel.ts` lays it out as a `NestPlan`, `Burrow.ts` digs it). It is as wide as the worm is at its thickest and 0.15 cm more all round, and has no hollow at its end. Its walls are worked out while the worm throws itself about, 2.5 ms a frame at most, and sorted by how far along they are (`bore.ts`). Then `dig(far)` opens it so far and no farther: feet, floors, light and picture ask the same `Hollow.openTo`, and the picture moves only the corners at its end, some hundredths of a millisecond a frame. The ground knows two hollows at once: her home and one burrow. It stays for a quarter of an hour after anything went on in it, never falls in on anybody or on what is left lying there, and another worm close by uses it again.
 
-**Help** is whoever of the colony hears her call (see The colony). `Fight.hunt` is there as long as something can be bitten: it says where on the worm somebody can take hold (`toward`), holds them there and bites for them with 0.4 of their strength (`cling`), six at the most.
+**Down there the camera runs on a rail** (`Rail` in `AntCamera.ts`): along the middle of the tunnel behind her, the right way up whichever wall she is on, and right under the roof when a worm lies beside her. It looks at her, and comes round with the tunnel as she goes. What of the worm is between the two isn't drawn (`seePast` in `insects/worm/skin.ts`), nor what of herself is right before the eye (`closeSkin` in `antFade.ts`).
+
+**Brought down**, the host is told (`fell`), gives the XP and keeps what there is to eat of it. How it has come to lie and how far the tunnel is dug her phone tells it too (`lies`, `digs`), and both are in the save. As wild insects are in worlds of one's own only, so are fights.
+
+**Help** is whoever of the colony hears her call (see The colony). `Fight.hunt` is there as long as something can be bitten, or somebody has called about it (`calledAbout`): it says where on the worm somebody can take hold (`toward`), and holds them there and bites for them with 0.4 of their strength (`cling`), by the same rules of grip as hers. Nobody finds a way through a worm's tunnel by herself: `Burrow.wayDown` and `wayOut` tell it step by step.
+
+## What is left of a dead animal
+**One number is the truth** (`harvest/`, `HARVEST` in `settings.ts`): how much food is in it, kept by the host under the animal's name like any other source (`Stock.ts`), but that it spoils after 20 minutes and none comes back. Beside it stand sixteen parts from head to end that always come to that number (`parts.ts`). A mouthful and a cut are taken from the part her jaws are at and a little from those beside it. What is drawn, stood on, bitten and offered goes by the parts: the body gets thinner there, and where nothing is left it is in two pieces with smooth, paler ends (`insects/worm/remnant.ts`). When all of it is gone, or spoiled, it sinks into the ground.
+
+**Eat** at it fills her, then her crop. **Grab** at it cuts a piece off (`ask: 'cut'`): three quarters of what she can lift (`carry/weight.ts`), so by her kind and her age, worth 2 points a milligram. The host takes that off the animal in the same moment, gives the piece a name (`m:12`) and says of it what it is and what it is worth (`ThingState.piece`). From then on it is a thing like a pebble, by the same code: held, laid down, climbed on, taken up again. Let go of in the store it counts there once, with what was cut off. One that lies about elsewhere is gone after half an hour. Nestmates fetch pieces by the same asks.
+
+**For another animal** whoever draws it has to be a `BodyView` (lay it, wear it down, say where jaws get at it), and it needs a line in `viewOf` in `World.ts`. `Carcasses.ts` does the rest.
 
 ## The colony
 **Eight workers and four soldiers live in a nest, and stay the same twelve** (`colony/`, numbers in `data/colony.json`). Each has a name (`c:<nest>:<n>`), a life of her own, and a day of her own, worked out from the world's seed and the time (`mind.ts`): what she would like to be at, for how long. What she then does also goes by how hungry she is and by who is at it already, so they are never all at one thing. Workers lean to food and seeds, soldiers to guarding and patrolling, and nothing is barred to either. Who lives in which nest and what they may do there is the table `nests`.
@@ -265,7 +277,7 @@ A nest to the next region is days on foot, so an ant can go along a trail of sce
 
 **What they may take has a limit**, so that nothing runs out for her: a source down to half, no seed within 55 cm of the nest or near her, never the one a lesson shows, and eight of theirs in the store at the most. Nobody among them starves.
 
-**She calls** with the button on the bar of a worm that is near, before the first bite too. The host asks the phone that walks them who can be there in time (`answers` in `mind.ts`): soldiers first, five at the most, and one stays to guard. They come from where they are, on their feet, and go back to what they were at when it is over (`calls.ts`). From what is left of a dead animal they carry pieces home once `Colony` is given a `Harvest`.
+**She calls** with the button on the bar of a worm that is near, before the first bite too. The host asks the phone that walks them who can be there in time (`answers` in `mind.ts`): soldiers first, five at the most, and one stays to guard. They come from where they are, on their feet, and go back to what they were at when it is over (`calls.ts`). From what is left of a dead animal they carry pieces home, out of a worm's tunnel as well.
 
 What it costs is in the performance reports as `colony`, and Settings → DEV → Colony ants has 0, 4, 8 or 12 of them.
 
@@ -333,7 +345,7 @@ From Thronemound's Carry Room and what came after it there (`CarryScene.ts`, `ma
 
 **Drawing.** `ThingsView` leaves out what is gone (`GONE`). `ground/MovedView.ts` draws what is held, falling or laid somewhere, in the same materials with one more number each: the turn since it lay in its own place, or a pebble's grain would swim over it. What is laid down is solid and can be climbed. The jaws open and close to its thickness (`useJaws`); the winged queen's stand a millimetre apart at rest and close past that (`JAW_SHUT`), and the worker's are too short in the model to be seen to do much.
 
-Not in it yet: insects, eggs and the like as things to carry. They won't have a place on the ground for a name, but `Load`, `Hold` and the host's list are meant to do for them too. Out of her own eyes the load isn't shown: it would fill the picture.
+Pieces of a dead animal have no place on the ground for a name and are carried all the same (`harvest/piece.ts`). Not in it yet: eggs, larvae and whole insects. Out of her own eyes the load isn't shown: it would fill the picture.
 
 ## Online
 Every world has a host (`net/Host.ts`), and the host keeps the territories (`world/territories.ts`). Playing solo, the host runs inside the phone and is spoken to through a loopback, so solo and online are the same code. The one difference is that alone (`alone: true`) her word is good: there is nobody to cheat, so she is never moved back. Phones say where they are; the host checks how far that is against the room's own settings and refuses what is impossible. Room settings go to every phone that joins. The host doesn't know the ground, so it trusts a phone about what is underfoot; it checks speed, time in the air and the edges of the island. Time in the air is what she lived of it, not what the clock says, so a phone that stops in the middle of a hop isn't taken for one that hovers.
