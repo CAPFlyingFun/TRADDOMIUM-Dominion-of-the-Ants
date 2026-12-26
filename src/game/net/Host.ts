@@ -63,6 +63,7 @@ import { pieceFor } from '../harvest/piece';
 import { Keeper, type Kept } from '../life/Keeper';
 import { takeOut } from '../life/crop';
 import { grownLife, newLife, readLife, type Life } from '../life/life';
+import { readAllRecruited, type Recruited } from '../life/recruited';
 import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
 import { FIRST_HOME, siteOf } from '../nest/catalog';
 import { roomOf } from '../nest/plan';
@@ -224,6 +225,8 @@ export interface RoomSave {
   readonly pieces?: number;
   /** Those who live in the nests somebody has been to. Left out by worlds from before there were any (up to v3.0.51). */
   readonly houses?: readonly HouseSave[];
+  /** Creatures that players have won over (`life/recruited.ts`). Nothing makes one yet, and a world without any leaves it out. */
+  readonly recruited?: readonly Recruited[];
   readonly people: readonly {
     readonly player: string;
     readonly id: string;
@@ -403,6 +406,8 @@ export class Host {
   });
 
   private readonly alone: boolean;
+  /** Only kept, from one save to the next. */
+  private recruited: readonly Recruited[] = [];
   /** Somebody has come in since this host was made. */
   private greeted = false;
   private readonly bornAs: number;
@@ -1484,7 +1489,7 @@ export class Host {
       return f === undefined ? t : { name: t.name, n: t.n, at: [f.x, f.height, f.z, f.turn], ...(t.piece === undefined ? {} : { piece: t.piece }) };
     });
     const houses = this.homes.save(this.worldMs(nowMs));
-    return { format: 1, at: nowMs, lay: LAY, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, sources: this.keeper.stock.list(this.worldMs(nowMs)), remains: this.left(), pieces: this.pieces, ...(houses.length === 0 ? {} : { houses }), people };
+    return { format: 1, at: nowMs, lay: LAY, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, sources: this.keeper.stock.list(this.worldMs(nowMs)), remains: this.left(), pieces: this.pieces, ...(houses.length === 0 ? {} : { houses }), ...(this.recruited.length === 0 ? {} : { recruited: this.recruited }), people };
   }
 
   private restore(raw: unknown, nowMs: number): void {
@@ -1516,6 +1521,7 @@ export class Host {
     }
     this.tunnel = readTunnel(saved.remains?.tunnel);
     this.homes.restore(saved.houses);
+    this.recruited = readAllRecruited(saved.recruited);
     for (const p of saved.people) {
       // SOMEBODY WITHOUT A LIFE IS GROWN. Up to v3.0.34 everybody was, and those worlds are still being played: Joshua's own
       // Flyer is in one. She must not wake up tiny and unable to fly because of an update, so only who is new hatches.
