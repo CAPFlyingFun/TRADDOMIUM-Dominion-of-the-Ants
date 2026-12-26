@@ -15,8 +15,8 @@
 .hud-map::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--tint); box-shadow: inset 0 0 0 1.5px rgba(24, 14, 7, 0.75), inset 0 0 10px rgba(13, 8, 3, 0.55); pointer-events: none; }
 .hud-map:active::after { border-color: #ffd29a; box-shadow: inset 0 0 0 60px rgba(238, 140, 42, 0.25); }
 /* How long that much of the ground is. */
-.hud-map-bar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); box-sizing: border-box; height: 14px; border: solid var(--ink); border-width: 0 1.5px 1.5px; font-style: normal; font-size: 10px; line-height: 11px; font-weight: 700; text-align: center; white-space: nowrap; display: flex; justify-content: center; clip-path: inset(-4px -20px 0); text-shadow: 0 0 2px rgb(13, 8, 3), 0 0 3px rgb(13, 8, 3), 0 1px 2px rgb(13, 8, 3); filter: drop-shadow(0 0 1px rgba(13, 8, 3, 0.9)); }
-.hud-map-bar::before { content: ''; }
+.hud-map-bar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); box-sizing: border-box; height: 5px; border: solid var(--ink); border-width: 0 1.5px 1.5px; font-style: normal; filter: drop-shadow(0 0 1px rgb(13, 8, 3)) drop-shadow(0 0 1px rgba(13, 8, 3, 0.8)); }
+.hud-map-bar b { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); font-size: 10px; line-height: 12px; font-weight: 700; white-space: nowrap; }
 .hud-map:not(.is-round) .hud-map-bar { left: 9px; transform: none; }
 .hud:is(.is-open, .is-testing) .hud-map { visibility: hidden; }
 

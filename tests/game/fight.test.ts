@@ -1,7 +1,7 @@
 /** Her first fight: the worm that is bitten, the tunnel it gets away through, and what there is to it once it is down. */
 import { describe, expect, it } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
-import { biteOf, BITES, isPrey, Prey, PREY } from '../../src/game/fight/prey';
+import { biteOf, BITES, isPrey, Prey, PREY, TEMPO } from '../../src/game/fight/prey';
 import { planBurrow, WIDE, type BurrowGround } from '../../src/game/fight/tunnel';
 import { FOODS, foodOf, placeOf } from '../../src/game/forage/foods';
 import { Stock } from '../../src/game/forage/Stock';
@@ -35,13 +35,14 @@ describe('a worm that is bitten', () => {
   it('throws itself about, longer with every bite, and then gets away as soon as there is a way', () => {
     const calm = new Prey(earthworm, 1, 0.5), hurt = new Prey(earthworm, 1, 0.5);
     for (let i = 0; i < 4; i += 1) hurt.bite(1);
-    go(calm, 3.2, OPEN);
-    go(hurt, 3.2, OPEN);
+    // Everything it does takes it so much longer.
+    go(calm, 3.2 / TEMPO, OPEN);
+    go(hurt, 3.2 / TEMPO, OPEN);
     expect([calm.mood, hurt.mood]).toEqual(['flees', 'thrashes']);
     expect(hurt.wild).toBe(1);
     // Never longer than so.
     for (let i = 0; i < 40; i += 1) hurt.bite(0.1);
-    go(hurt, earthworm.most, OPEN);
+    go(hurt, earthworm.most / TEMPO, OPEN);
     expect(hurt.mood).toBe('flees');
     // With no way into the ground yet it goes on.
     const stuck = new Prey(earthworm, 1, 0.5);
@@ -52,7 +53,7 @@ describe('a worm that is bitten', () => {
   it('rests at the end of its tunnel, gets its strength back there, and is gone if it is left alone', () => {
     const prey = new Prey(earthworm, 1, 0);
     prey.bite(60);
-    go(prey, 8, OPEN);
+    go(prey, 8 / TEMPO, OPEN);
     go(prey, 0.2, { open: true, there: true });
     expect([prey.mood, Math.round(prey.health)]).toEqual(['rests', earthworm.health - 60]);
     go(prey, 13, { open: true, there: true });

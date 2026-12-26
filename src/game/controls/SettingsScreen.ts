@@ -18,6 +18,7 @@ import { motion, MOTION_WORDS } from './motion';
 import { SharePage } from './SharePage';
 import { TILT_MODES, type TiltMode } from './tilt';
 import { TUNED, wordOf } from '../tune/autoRun';
+import { TunedPanel } from '../tune/TunedPanel';
 import { Choices, heading, OwnSlider, Press, saying, Slider, Switch } from './widgets';
 import { WorldPage } from './WorldPage';
 
@@ -255,12 +256,14 @@ export class SettingsScreen {
     const { mine, onAuto, onResume } = this.options;
     into.append(saying('The game tries different settings on your phone and shows you the best it found. You choose whether to keep them.'));
     this.dial(into, 'holdFps', 'Auto sharpness aims for this too.');
-    into.append(new Press('set-tune-start', 'Find settings', 'Start', () => {
+    into.append(new Press('set-tune-start', 'Find the best settings', 'Start', () => {
       onResume();
       onAuto?.();
-    }, 'Stand on the ground somewhere busy first. It takes one to two minutes, and she stands still meanwhile.').element);
+    }, 'Measures the place you’re in. Do it once deep in a nest and once outside, somewhere busy. It takes about two minutes, and you stand still.').element);
     const back = new Press('set-tune-back', 'Settings from before', 'Put back', () => mine.putBack(), 'What you had before you kept the last ones it found.');
-    into.append(back.element, heading('Lock what you want to keep as it is'));
+    const measured = new TunedPanel(mine);
+    this.shows.push(() => measured.show());
+    into.append(back.element, heading('What your phone can do'), measured.element, heading('Lock what you want to keep as it is'));
     for (const { id, label } of TUNED) {
       const row = new Switch(`Lock ${label.toLowerCase()}`, (on) => mine.change({ autoLocks: TUNED.map((t) => t.id).filter((t) => (t === id ? on : mine.now.autoLocks.includes(t))) }));
       this.shows.push((s) => {

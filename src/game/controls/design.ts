@@ -58,7 +58,7 @@ const FAR = 4000;
 
 /** What each part of a design may name. Anything else in it is left out. */
 export const PARTS = Object.freeze({
-  both: ['stick', 'paces', 'view', 'menu', 'vitals', 'needs', 'map', 'quests', 'compass', 'aim', 'place', 'alert', 'side'],
+  both: ['stick', 'paces', 'view', 'menu', 'vitals', 'needs', 'map', 'quests', 'compass', 'place', 'alert', 'side'],
   ground: ['fly', 'hop', 'grab', 'eat', 'rest', 'travel', 'bite'],
   air: ['up', 'down', 'land', 'grab', 'eat'],
 });

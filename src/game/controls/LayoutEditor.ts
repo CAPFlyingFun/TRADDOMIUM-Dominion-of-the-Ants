@@ -142,8 +142,13 @@ export class LayoutEditor {
 
   /** Where a control is now, read off the page: that is where it really is, even if it was asked to go farther. */
   private spotOf(item: Movable): Spot {
-    const box = item.element.getBoundingClientRect();
-    return { x: box.left + box.width / 2, y: box.top + box.height / 2, w: box.width, h: box.height, shape: this.shapeOf(item) };
+    const box = item.element.getBoundingClientRect(), high = box.height + this.hung(item, this.sizeOf(item));
+    return { x: box.left + box.width / 2, y: box.top + high / 2, w: box.width, h: high, shape: this.shapeOf(item) };
+  }
+
+  /** What hangs out under its box, points. */
+  private hung(item: Movable, size: number): number {
+    return (item.hangs ?? 0) * size;
   }
 
   private room(): Room {
@@ -162,7 +167,7 @@ export class LayoutEditor {
   }
 
   private put(item: Movable, at: Spot, size: number, shape = this.shapeOf(item)): void {
-    this.layout.put(item.id, at, size, shape);
+    this.layout.put(item.id, { x: at.x, y: at.y - this.hung(item, size) / 2 }, size, shape);
   }
 
   private pick(item: Movable | null): void {
@@ -290,11 +295,10 @@ export class LayoutEditor {
       outline.hidden = item.element.hidden;
       const shape = this.shapeOf(item);
       if (shape !== undefined) outline.dataset.shape = shape;
-      const box = item.element.getBoundingClientRect();
-      const w = Math.max(LEAST, box.width), h = Math.max(LEAST, box.height);
+      const at = this.spotOf(item), w = Math.max(LEAST, at.w), h = Math.max(LEAST, at.h);
       outline.style.width = `${w}px`;
       outline.style.height = `${h}px`;
-      outline.style.transform = `translate(${box.left + (box.width - w) / 2}px, ${box.top + (box.height - h) / 2}px)`;
+      outline.style.transform = `translate(${at.x - w / 2}px, ${at.y - h / 2}px)`;
     }
   };
 }

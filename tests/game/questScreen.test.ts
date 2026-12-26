@@ -255,6 +255,8 @@ describe('the Queen', () => {
 describe('where to', () => {
   const aim = (quest: string, sort: Aim['sort'], what: string, dx: number, dz: number): Aim => ({ quest, sort, what, at: world(HOME.wx + dx, HOME.wz + dz), height: 0, round: 0.2, shape: 'take', foot: null });
   const words = (): string | null => (part('hud-aim').hidden ? null : [...part('hud-aim').querySelectorAll('span, b')].map((e) => e.textContent).join(' '));
+  /** One for each place: which has the tag, and an arrow. */
+  const worn = (): (string | null)[] => [...ui.querySelectorAll<HTMLElement>('.hud-marks i')].map((m) => (m.hidden ? null : m.className));
   const marks = (): (string | null)[] => [...ui.querySelectorAll<HTMLElement>('.hud-marks i')].map((m) => (m.hidden ? null : m.style.transform));
 
   it('is on the compass at its bearing, and at the edge when it is out of sight', () => {
@@ -286,9 +288,64 @@ describe('where to', () => {
     // With both of them behind her it is the first, and which way to turn.
     cockpit.bearing = 315;
     play(1, SAMPLE_JOURNAL, { aims });
-    expect([words(), part('hud-aim').className]).toEqual(['Dew 85 cm', 'hud-aim is-right']);
+    expect([words(), worn()]).toEqual(['Dew 85 cm', ['is-first is-right', '', null, null]]);
+    cockpit.bearing = 225;
+    play(1, SAMPLE_JOURNAL, { aims: [dew] });
+    expect(worn()).toEqual(['is-first is-left', null, null, null]);
+    cockpit.bearing = 315;
     play(1, SAMPLE_JOURNAL, { aims, body: newBody('worker', world(HOME.wx + 85, HOME.wz), 0) });
     expect(words()).toBe('Dew here');
+  });
+
+  it('hangs from the compass under its badge, and stays between the ends of it', () => {
+    open();
+    expect(part('hud-aim').parentElement).toBe(part('hud-compass'));
+    cockpit.bearing = 60;
+    play(1, SAMPLE_JOURNAL, { aims: [aim('first-drink', 'water', 'Dew', 100, 0)] });
+    expect(part('hud-aim').style.transform.replace(/\s+/g, ' ')).toBe('translateX(clamp(-1 * var(--half), 57.0px - 50%, var(--half) - 100%))');
+  });
+
+  it('is as wide a tag while the numbers in it change', () => {
+    open();
+    cockpit.bearing = 90;
+    const wide = (cm: number, height = 0): string => {
+      play(1, SAMPLE_JOURNAL, { aims: [{ ...aim('first-drink', 'water', 'Dew', cm, 0), height }] });
+      return `${part('hud-aim').querySelector('b')?.textContent}: ${(part('hud-aim').querySelector('b') as HTMLElement).style.minWidth}`;
+    };
+    expect([9.5, 85.5, 100, 125, 1230].map((cm) => wide(cm))).toEqual(['9 cm: 5.4ch', '85 cm: 5.4ch', '1 m: 5.4ch', '1.2 m: 5.4ch', '12.3 m: 5.4ch']);
+    expect([wide(1, 14.5), wide(1, -14.5)]).toEqual(['14 cm up: 7.4ch', '14 cm down: 9.3ch']);
+  });
+
+  it('doesn’t jump from end to end when what it is about is right behind her', () => {
+    open();
+    const dew = aim('first-drink', 'water', 'Dew', 100, 0), seen = new Set<string>();
+    for (const bearing of [250, 268, 272, 268, 275, 284]) {
+      cockpit.bearing = bearing;
+      play(0.2, SAMPLE_JOURNAL, { aims: [dew] });
+      seen.add(`${worn()[0]} ${Math.sign(Number(/, (-?[\d.]+)px/.exec(marks()[0] ?? '')?.[1]))}`);
+    }
+    expect([...seen]).toEqual(['is-first is-left -1']);
+    cockpit.bearing = 290;
+    play(0.2, SAMPLE_JOURNAL, { aims: [dew] });
+    expect(worn()[0]).toBe('is-first is-right');
+  });
+
+  it('is about what she fights before all else', () => {
+    open();
+    cockpit.bearing = 90;
+    play(1, SAMPLE_JOURNAL, { aims: [aim('prey', 'prey', 'Earthworm', -12.5, 0), aim('first-drink', 'water', 'Dew', 85, 0)] });
+    expect([words(), worn()]).toEqual(['Earthworm 12 cm', ['is-first is-left', '', null, null]]);
+  });
+
+  it('was a piece of the layout once: one that was saved with it still loads', () => {
+    const at = { from: 'middle top', x: 100, y: 90, size: 1.2 };
+    localStorage.setItem('dominion.hud', JSON.stringify({ dominionHud: 1, name: 'mine', both: { aim: at, compass: at }, ground: {}, air: {} }));
+    const layout = new LayoutBox();
+    open(layout);
+    play(0.1, SAMPLE_JOURNAL, { aims: [aim('first-drink', 'water', 'Dew', 85.5, 0)] });
+    expect([words(), part('hud-aim').style.position, layout.items.some((i) => i.id === 'aim')]).toEqual(['Dew 85 cm', '', false]);
+    expect(layout.now().both).toMatchObject({ compass: at });
+    expect(layout.now().both.aim).toBeUndefined();
   });
 
   it('goes by the tunnels in a nest: which way to turn next, and how far there is to walk', () => {

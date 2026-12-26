@@ -26,6 +26,7 @@ export class RunCard {
   private readonly words: HTMLElement;
   private readonly stop: HTMLButtonElement;
   private readonly over: HTMLElement;
+  private readonly note: HTMLElement;
   private readonly text: HTMLElement;
   private readonly said: HTMLElement;
   private file: RunFile = { name: '', text: '', type: 'text/plain' };
@@ -39,6 +40,7 @@ export class RunCard {
         <div class="panel-card" role="dialog" aria-modal="true">
           <section class="stress-over">
             <h2></h2>
+            <p class="stress-note" hidden></p>
             <pre tabindex="0"></pre>
             <p class="stress-said" role="status"></p>
             <div class="stress-row">
@@ -55,6 +57,7 @@ export class RunCard {
     this.words = find('.stress-live span');
     this.stop = find('.stress-live button') as HTMLButtonElement;
     this.over = find('.panel');
+    this.note = find('.stress-note');
     this.text = find('pre');
     this.said = find('.stress-said');
     find('.panel-card').setAttribute('aria-label', options.label);
@@ -75,12 +78,14 @@ export class RunCard {
     this.stop.hidden = !canStop;
   }
 
-  /** It is over. `text` is to be read here; `file` is what is copied and saved. */
-  show(headline: string, text: string, file: RunFile): void {
+  /** It is over. `text` is to be read here; `file` is what is copied and saved. `note`: what it means, in a sentence or two. */
+  show(headline: string, text: string, file: RunFile, note = ''): void {
     this.file = file;
     this.live.hidden = true;
     this.over.hidden = false;
     (this.over.querySelector('h2') as HTMLElement).textContent = headline;
+    this.note.textContent = note;
+    this.note.hidden = note === '';
     this.text.textContent = text;
     this.text.scrollTop = 0;
     this.said.textContent = '';

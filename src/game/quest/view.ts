@@ -15,7 +15,11 @@ export type Seeks =
   /** Seeds, and then the store of this nest. */
   | { readonly sort: 'seed'; readonly nest: string }
   /** The top of something, by its own name, cm above the sea. */
-  | { readonly sort: 'climb'; readonly name: string; readonly at: WorldPoint; readonly height: number; readonly what: string };
+  | { readonly sort: 'climb'; readonly name: string; readonly at: WorldPoint; readonly height: number; readonly what: string }
+  /** Nothing in particular: whatever there is where she hasn't been. */
+  | { readonly sort: 'explore' }
+  /** The nest she lives in. */
+  | { readonly sort: 'home'; readonly nest: string };
 
 export interface QuestRow {
   readonly id: string;

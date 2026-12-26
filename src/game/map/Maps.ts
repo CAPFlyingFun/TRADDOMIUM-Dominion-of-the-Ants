@@ -3,28 +3,24 @@
  * marked, and her waypoints. The world tells it once a frame how things are (`update`); the small map (`Minimap.ts`) and the
  * big one (`MapScreen.ts`) draw from it, each for itself.
  */
-import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
+import { ISLAND_SPAN, world } from '../../engine/world/coords';
 import type { Shelf } from '../app/shelf';
 import type { AntBody } from '../ants/body';
 import type { Offer } from '../forage/offers';
 import type { Aim } from '../guide/aims';
-import type { NestPlan } from '../nest/plan';
 import { MAPS } from '../settings';
-import type { Known, MapMark, MapView } from './contract';
+import type { Known, MapMark, MapView, NestKnown } from './contract';
 import { partOf, UNKNOWN, type Fog } from './Fog';
 import { IslandPicture } from './islandPicture';
 import { Finds, movingMarks, placeMarks, signature, type Neighbour } from './marks';
-import { NestPicture } from './nestMapStandIn';
+import type { MapNest } from './nestMap';
 import { ORDER, Sprites } from './Sprites';
 import { dotOf, levelFor, Tiles, type TileLand } from './Tiles';
 import { Waypoints } from './waypoints';
 
-/** The nest that is dug. */
-export interface DugNest {
-  readonly name: string;
-  readonly at: WorldPoint;
-  readonly base: number;
-  readonly plan: NestPlan;
+/** Under the ground: the nest that is dug, or a worm's tunnel, and what she knows of it. */
+export interface Below extends MapNest {
+  readonly known: NestKnown;
 }
 
 export interface MapsOptions {
@@ -33,7 +29,8 @@ export interface MapsOptions {
   readonly shelf: Shelf;
   /** Where the game's files are. */
   readonly base: string;
-  readonly nest: () => DugNest;
+  /** What she is in, or null: she is outside. */
+  readonly below: () => Below | null;
   /** Her own nest, by name, and which design the world's settings say. */
   readonly home: () => string | null;
   readonly design: () => number;
@@ -52,8 +49,6 @@ export interface MapsFrame {
   /** Which way she looks, as on the compass, degrees. */
   readonly looks: number;
   readonly aims: readonly Aim[];
-  /** She is in the nest that is dug. */
-  readonly within: boolean;
   /** One of the maps can be seen, or could be in a moment. */
   readonly shown: boolean;
 }
@@ -67,12 +62,11 @@ export class Maps {
   readonly tiles: Tiles;
   readonly waypoints: Waypoints;
   readonly sprites = new Sprites();
-  readonly nestPicture = new NestPicture();
   readonly known: Known;
   /** Where she is, which way she goes and which way she looks, degrees. */
-  readonly her = { at: world(0, 0), height: 0, goes: 0, looks: 0 };
-  /** The nest she is in, or null. */
-  within: DugNest | null = null;
+  readonly her = { at: world(0, 0), height: 0, facing: 0, looks: 0 };
+  /** What she is in under the ground, or null. */
+  within: Below | null = null;
   /** What is marked, what lies on top of the rest last. The same list until something in it changes, and a number that counts those changes. */
   marks: readonly MapMark[] = [];
   marked = 0;
@@ -94,12 +88,12 @@ export class Maps {
   }
 
   /** Once a frame, however many maps there are to be seen. */
-  update({ body, looks, aims, within, shown }: MapsFrame, dt: number): void {
+  update({ body, looks, aims, shown }: MapsFrame, dt: number): void {
     const { her, options } = this, { x, z } = body.forward;
     her.at = body.at;
     her.height = body.height;
     her.looks = looks;
-    if (Math.hypot(x, z) > UPRIGHT) her.goes = (180 - (Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
+    if (Math.hypot(x, z) > UPRIGHT) her.facing = (180 - (Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
     this.tiles.her = body.at;
     this.age += dt;
     if (!shown) {
@@ -110,7 +104,7 @@ export class Maps {
       }
       return;
     }
-    const now = within ? options.nest() : null;
+    const now = options.below();
     if (this.age < 1 / MAPS.marks && aims === this.asked && now?.name === this.within?.name && this.waypoints.version === this.waypointsWere) return;
     this.age = 0;
     this.asked = aims;

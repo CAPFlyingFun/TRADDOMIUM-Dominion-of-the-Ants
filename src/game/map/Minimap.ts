@@ -11,9 +11,10 @@ import { world } from '../../engine/world/coords';
 import type { MineBox } from '../mine';
 import { MAPS } from '../settings';
 import './map.css';
-import { onMap, type MapMark, type MapView } from './contract';
+import { onMap, type MapView } from './contract';
 import { Fog } from './Fog';
 import type { Maps } from './Maps';
+import { NestPicture } from './nestMap';
 import { scaleBar, worthDrawing, type Frame } from './view';
 
 /** Its face, points a side, before anybody has made it larger. */
@@ -34,7 +35,9 @@ export class Minimap {
   private readonly canvas = document.createElement('canvas');
   private readonly plate = document.createElement('canvas');
   private readonly bar = document.createElement('i');
+  private readonly long = document.createElement('b');
   private readonly fog = new Fog();
+  private readonly nest = new NestPicture();
   /** What the plate shows, or null: nothing yet. */
   private laid: MapView | null = null;
   private laidOf = NaN;
@@ -45,7 +48,9 @@ export class Minimap {
   private scale: number = MAPS.small.ground;
   private aloft = 0;
   private wore = '';
-  private first = true;
+  /** What was marked when it was drawn last, and when it is to be drawn once more: the pictures in a nest come a moment after they are first asked for. */
+  private markedWas = -1;
+  private again = Infinity;
 
   /** `size`: how much larger she has made it. */
   constructor(private readonly maps: Maps, private readonly mine: MineBox, private readonly size: () => number, onOpen: () => void) {
@@ -54,12 +59,22 @@ export class Minimap {
     element.className = 'hud-map';
     element.setAttribute('aria-label', 'Map');
     bar.className = 'hud-map-bar';
+    bar.append(this.long);
     element.append(canvas, bar);
     element.addEventListener('click', () => {
       element.blur();
       onOpen();
     });
     this.dress();
+  }
+
+  /** Before anybody sees it there is time for all of the ground round her. */
+  warm(): void {
+    const { maps } = this;
+    if (this.laid !== null || !this.mine.now.minimap || maps.within !== null) return;
+    this.lay(performance.now());
+    maps.tiles.work(performance.now() + FIRST);
+    this.laidOf = NaN;
   }
 
   /** Once a frame, after the maps were told where she is. `resting`: something lies over it, and nobody sees it. */
@@ -77,13 +92,19 @@ export class Minimap {
       if (this.needsLaying(now)) this.lay(now);
       else if (!tiles.settled) tiles.work(now + MAPS.making);
     }
+    if (now > this.again) {
+      this.again = Infinity;
+      this.shown = null;
+    }
     const next: Frame = {
-      at: her.at, bearing: her.goes, up: mine.now.mapUp === 'heading' ? her.looks : 0, scale: this.scale,
-      rest: maps.marked + sprites.version + (within === null ? this.laidAt : known.versions.nests),
+      at: her.at, bearing: her.facing, up: mine.now.mapUp === 'heading' ? her.looks : 0, scale: this.scale,
+      rest: maps.marked + sprites.version + (within === null ? this.laidAt : known.versions.nests + Math.round(her.height) * 1e6),
     };
     if (!worthDrawing(this.shown, next, this.scale / this.sharp) || (within !== null && now - this.drawnAt < NEST)) return;
     this.shown = next;
     this.drawnAt = now;
+    if (maps.marked !== this.markedWas && within !== null) this.again = now + TOGETHER;
+    this.markedWas = maps.marked;
     this.draw(next);
   }
 
@@ -108,19 +129,13 @@ export class Minimap {
   }
 
   private lay(now: number): void {
-    const { plate, maps, sharp, wide } = this, { her, tiles } = maps, dots = Math.round(wide * sharp);
+    const { plate, maps, sharp, wide } = this, { her } = maps, dots = Math.round(wide * sharp);
     if (plate.width !== dots) plate.width = plate.height = dots;
     const ink = plate.getContext('2d');
     if (ink === null) return;
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
     const view: MapView = { at: world(her.at.wx, her.at.wz), scale: this.scale, up: 0, wide, high: wide };
     maps.land(ink, view, sharp, this.fog, false);
-    if (this.first) {
-      // Before anybody sees it there is time for all of it.
-      this.first = false;
-      tiles.work(now + FIRST);
-      maps.land(ink, view, sharp, this.fog, false);
-    }
     this.laid = view;
     this.laidAt = now;
     this.laidOf = this.plateOf;
@@ -129,11 +144,11 @@ export class Minimap {
   // ---- The face -------------------------------------------------------------------
 
   private draw({ at, bearing, up }: Frame): void {
-    const { canvas, maps, sharp, scale, laid } = this, { within, marks, sprites, known, her } = maps, ink = canvas.getContext('2d'), half = FACE / 2;
+    const { canvas, maps, sharp, scale, laid } = this, { within, marks, sprites, her } = maps, ink = canvas.getContext('2d'), half = FACE / 2;
     if (ink === null) return;
     const view: MapView = { at, scale, up, wide: FACE, high: FACE };
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
-    if (within !== null) maps.nestPicture.draw(ink, view, within, known.nest(within.name), { at, height: her.height }, marks.filter((m) => m.within === within.name));
+    if (within !== null) this.nest.draw(ink, view, within, within.known, her, marks);
     else if (laid !== null) {
       const x = (laid.at.wx - at.wx) / scale, y = (laid.at.wz - at.wz) / scale, wide = laid.wide;
       ink.save();
@@ -158,7 +173,9 @@ export class Minimap {
       if (this.isOn(x - half, y - half, wanted ? edge : half + 6)) sprites.mark(ink, m, x, y, sharp, MARKS);
       else if (wanted) {
         const long = Math.hypot(x - half, y - half) || 1, [rx, ry] = this.toRim((x - half) / long, (y - half) / long, edge);
-        sprites.mark(ink, upright(m), rx, ry, sharp, MARKS * 0.8);
+        // A waypoint is a dot there: its tip would point at nothing.
+        if (m.kind === 'waypoint') sprites.mark(ink, { ...m, kind: 'colony' }, rx, ry, sharp);
+        else sprites.mark(ink, m, rx, ry, sharp, MARKS * 0.8);
       }
     }
   }
@@ -180,10 +197,10 @@ export class Minimap {
   // ---- How it is worn ----------------------------------------------------------------
 
   private zoom(scale: number): void {
-    if (scale === this.scale && this.bar.textContent !== '') return;
+    if (scale === this.scale && this.long.textContent !== '') return;
     this.scale = scale;
     const { points, words } = scaleBar(scale, BAR);
-    this.bar.textContent = words;
+    this.long.textContent = words;
     this.bar.style.width = `${points.toFixed(1)}px`;
   }
 
@@ -194,11 +211,9 @@ export class Minimap {
     this.element.hidden = !minimap;
     this.element.classList.toggle('is-round', mapShape === 'round');
     this.sharp = sharp;
+    this.nest.round = mapShape === 'round';
     // Setting its size empties it.
     this.canvas.width = this.canvas.height = Math.round(FACE * sharp);
     this.laid = this.shown = null;
   }
 }
-
-/** At the rim a waypoint is a dot: its tip would point at nothing. */
-const upright = (m: MapMark): MapMark => (m.kind === 'waypoint' ? { ...m, kind: 'colony' } : m);

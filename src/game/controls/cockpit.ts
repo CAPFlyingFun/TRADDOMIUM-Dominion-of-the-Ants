@@ -44,6 +44,8 @@ export interface Cockpit {
   eatDim: boolean;
   /** It would come out of her second stomach: there is nothing before her. */
   eatOwn: boolean;
+  /** It would go into her second stomach: she has had enough herself. */
+  eatStore: boolean;
   /** Written by the fight (`fight/Fight.ts`): there is something to bite in reach, or she holds on to it; and how often she has bitten. */
   bite: boolean;
   bites: number;
@@ -57,7 +59,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, bite: false, bites: 0, travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, bite: false, bites: 0, travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

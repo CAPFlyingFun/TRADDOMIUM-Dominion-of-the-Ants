@@ -18,11 +18,26 @@ export class FrameCount {
   private frames = 0;
   private time = 0;
   private longest = 0;
+  private skips = false;
   private readonly longestOnes: number[] = [];
+
+  /** From the beginning: what was before doesn't count. */
+  clear(): void {
+    this.now = this.slowest = this.frames = this.time = this.longest = 0;
+    this.longestOnes.length = 0;
+  }
+
+  /** The page went out of sight, or is back: the next frame reaches over that, however short it was, and is none. */
+  away(): void {
+    this.skips = true;
+  }
 
   /** Once a frame, with what it really took, s. */
   add(rawDt: number): void {
-    if (!(rawDt > 0) || rawDt > AWAY) return;
+    if (!(rawDt > 0)) return;
+    const { skips } = this;
+    this.skips = false;
+    if (skips || rawDt > AWAY) return;
     this.frames += 1;
     this.time += rawDt;
     this.longest = Math.max(this.longest, rawDt);

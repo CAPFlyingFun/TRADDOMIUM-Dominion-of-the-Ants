@@ -29,6 +29,16 @@ const DRAWN = {
     across('g', [0, '#e2f58e'], [0.5, '#86c440'], [1, '#2f7220']),
     '<path d="M8.6 30C6.8 19.2 9.8 9.4 19.4 1.6 20.8 12 18.8 21.4 14.6 30Z" fill="url(#g)" stroke="#1f4d12" stroke-width="1.1" stroke-linejoin="round"/><path d="M11.6 29.4C11.4 19.6 13.4 11 18.4 4.2" fill="none" stroke="#f3fbd0" stroke-width="1.2" stroke-linecap="round" opacity=".85"/><path d="M25 28V12.6M20.6 17l4.4-4.8 4.4 4.8" fill="none" stroke="#2a1840" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 28V12.6M20.6 17l4.4-4.8 4.4 4.8" fill="none" stroke="#e6d0ff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>',
   ),
+  /** A leaf of a map with a way on it. */
+  explore: svg(
+    across('p', [0, '#f7e3b4'], [0.55, '#dcb673'], [1, '#a4743a']),
+    '<path d="M3 7.6 11.6 4l8.800 3.600L29 4v20.400L20.400 28l-8.800-3.600L3 28Z" fill="url(#p)" stroke="#5a3512" stroke-width="1.2" stroke-linejoin="round"/><path d="M11.600 4v20.400M20.400 7.600V28" stroke="#8a5c2a" stroke-width="1"/><path d="M6.200 22.600c2.200-5.400 5.400-1.400 7.600-5.400s4-1.600 6.200-4.600" fill="none" stroke="#b03a1c" stroke-width="1.900" stroke-linecap="round" stroke-dasharray="2.600 2.700"/><path d="m21.800 9.200 4.200 4.200m0-4.200-4.200 4.200" stroke="#b03a1c" stroke-width="2.100" stroke-linecap="round"/>',
+  ),
+  /** The moon over a mound: home, and to sleep. */
+  home: svg(
+    down('n', [0, '#e0a566'], [0.5, '#a3683a'], [1, '#5c3417']) + ball('c', [0, '#fffbe2'], [0.5, '#ffe28a'], [1, '#eeb03c']),
+    '<path d="M20.800 2.200a9 9 0 1 0 8 13.200A7.600 7.600 0 0 1 20.800 2.200Z" fill="url(#c)" stroke="#8a5a14" stroke-width="1"/><path d="M1.600 29.200c3.200-2.200 5-6.800 7.200-10.400 1.800-3 6.400-3 8.200 0 2.200 3.600 4 8.200 7.200 10.400-5.600 1.800-17 1.800-22.600 0Z" fill="url(#n)" stroke="#3c200d" stroke-width="1.100" stroke-linejoin="round"/><ellipse cx="12.900" cy="19.400" rx="3" ry="1.300" fill="#170c05"/>',
+  ),
   /** An earthworm, curled, with its pale belt. */
   prey: svg(
     across('e', [0, '#f0a898'], [0.45, '#c06a5c'], [1, '#6e2f30']),

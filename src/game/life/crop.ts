@@ -15,6 +15,7 @@ import needs from '../data/needs.json';
 import type { Life } from './life';
 import { mostOf } from './stats';
 
+/** `honeydew` is all food that she carries, whatever it was: that is what the saved worlds call it. */
 export const CROP_KINDS = ['honeydew', 'water'] as const;
 export type CropKind = (typeof CROP_KINDS)[number];
 

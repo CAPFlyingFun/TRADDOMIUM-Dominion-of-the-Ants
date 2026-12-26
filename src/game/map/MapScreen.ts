@@ -12,14 +12,17 @@
  * to know is in `waypoints.ts`.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
+import { bearingTo } from '../controls/QuestMarks';
 import { lengthWords } from '../quest/words';
 import { MAPS } from '../settings';
 import { beaconOf } from '../travel/beacons';
+import { homeWords } from '../ui/placeNames';
 import { REGIONS, regionAt } from '../world/regions';
 import { offMap, onMap, type MapMark, type MapView } from './contract';
 import { Fog } from './Fog';
 import { MAP_ICONS } from './icons';
 import type { Maps } from './Maps';
+import { NestPicture } from './nestMap';
 import { ORDER, words } from './Sprites';
 import { bearingWords, centred, isDrag, lookAt, panned, resized, scaleBar, widest, zoomed } from './view';
 
@@ -33,12 +36,14 @@ export interface MapScreenOptions {
 
 /** Where a name stands, points, and how wide it is. */
 interface Name {
+  readonly name: string;
   readonly x: number;
   readonly y: number;
   readonly w: number;
 }
 
-const overlaps = (a: Name, b: Name): boolean => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < 14;
+/** One would lie on the other, or say it again. */
+const overlaps = (a: Name, b: Name): boolean => a.name === b.name || (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < 14);
 
 /** What the card is about. */
 interface Picked {
@@ -63,13 +68,10 @@ const ASKS = 0.25;
 /** The most dots the canvas may have to a point. */
 const sharpOf = (): number => Math.min(MAPS.dots, window.devicePixelRatio || 1);
 
-/** Which way a place lies, degrees. */
-const bearingOf = (from: WorldPoint, to: WorldPoint): number => ((Math.atan2(to.wx - from.wx, from.wz - to.wz) * 180) / Math.PI + 360) % 360;
-
 /** What is said of a place: how far, and which way. Never what is there, if she hasn't been there. */
 export function howFar(from: WorldPoint, to: WorldPoint): string {
   const far = Math.hypot(to.wx - from.wx, to.wz - from.wz);
-  return !Number.isFinite(far) ? '' : far < 1 ? 'Here' : `${lengthWords(far)} · ${bearingWords(bearingOf(from, to))}`;
+  return !Number.isFinite(far) ? '' : far < 1 ? 'Here' : `${lengthWords(far)} · ${bearingWords(bearingTo(from, to))}`;
 }
 
 /** The mark a tap means, or null: the place itself. */
@@ -96,6 +98,7 @@ export class MapScreen {
   private readonly bar: HTMLElement;
   private readonly swap: HTMLButtonElement;
   private readonly fog = new Fog();
+  private readonly nest = new NestPicture();
   private view: MapView = lookAt(world(0, 0), OPENS, 0, 0);
   /** She looks at the map of the nest she is in. */
   private below = false;
@@ -173,7 +176,7 @@ export class MapScreen {
     this.asked += dt;
     if (this.picked !== null && this.asked > ASKS) this.tell();
     if (!this.below && maps.work(performance.now() + MAPS.open, true)) this.dirty = true;
-    const { her: { at, goes } } = maps, now = `${maps.marked} ${maps.sprites.version} ${maps.known.versions.island} ${maps.known.versions.ground} ${maps.known.versions.nests} ${Math.round(at.wx / this.view.scale)} ${Math.round(at.wz / this.view.scale)} ${Math.round(goes)}`;
+    const { her: { at, facing } } = maps, now = `${maps.marked} ${maps.sprites.version} ${maps.known.versions.island} ${maps.known.versions.ground} ${maps.known.versions.nests} ${Math.round(at.wx / this.view.scale)} ${Math.round(at.wz / this.view.scale)} ${Math.round(facing)}`;
     if (!this.dirty && now === this.seen) return;
     this.seen = now;
     this.dirty = false;
@@ -399,7 +402,7 @@ export class MapScreen {
     if (ink === null || view.wide === 0) return;
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
     const marks = this.marks, id = this.picked?.mark?.id;
-    if (this.below && within !== null) maps.nestPicture.draw(ink, view, within, maps.known.nest(within.name), { at: her.at, height: her.height }, marks);
+    if (this.below && within !== null) this.nest.draw(ink, view, within, within.known, her, marks);
     else {
       maps.land(ink, view, sharp, this.fog, true);
       const here = onMap(view, her.at.wx, her.at.wz), sorted = [...marks].sort((a, b) => Number(a.id === id) - Number(b.id === id) || ORDER[a.kind] - ORDER[b.kind]);
@@ -415,7 +418,7 @@ export class MapScreen {
       const size = view.scale < NAMED ? 1 : FAR;
       for (const { mark, x, y } of [...names].reverse()) sprites.mark(ink, mark, x, y, sharp, mark.kind === 'beacon' && mark.id !== id ? size : 1, mark.id === id || mark.id === waypoints.active?.id);
       const named = this.nameRegions(ink);
-      sprites.her(ink, here.x, here.y, her.goes, 1);
+      sprites.her(ink, here.x, here.y, her.facing, 1);
       if (this.picked !== null && this.picked.mark === null) this.ring(ink, onMap(view, this.picked.at.wx, this.picked.at.wz));
       this.name(ink, names, id, named);
     }
@@ -429,7 +432,7 @@ export class MapScreen {
     ink.font = REGION_FONT;
     const far = (at: WorldPoint): number => Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz);
     for (const { name, at } of REGIONS.filter((r) => known.region(r.id)).sort((a, b) => far(a.at) - far(b.at))) {
-      const p = onMap(view, at.wx, at.wz), to = { x: p.x, y: p.y - 15, w: ink.measureText(name).width };
+      const p = onMap(view, at.wx, at.wz), to = { name, x: p.x, y: p.y - 15, w: ink.measureText(name).width };
       if (to.x < -60 || to.y < -20 || to.x > view.wide + 60 || to.y > view.high + 20 || done.some((o) => overlaps(o, to))) continue;
       done.push(to);
       words(ink, name, to.x, to.y, REGION_FONT, '#f3dfb4', 3.4);
@@ -443,7 +446,7 @@ export class MapScreen {
     const named = at.filter(({ mark: { id, kind } }) => id === picked || kind === 'home' || kind === 'quest' || kind === 'waypoint' || (view.scale < NAMED && kind !== 'resource'));
     ink.font = FONT;
     for (const { mark, x, y } of named) {
-      const to = { x, y: y + (mark.kind === 'waypoint' ? 9 : 22), w: ink.measureText(mark.name).width };
+      const to = { name: mark.name, x, y: y + (mark.kind === 'waypoint' ? 9 : 22), w: ink.measureText(mark.name).width };
       if (done.some((o) => overlaps(o, to))) continue;
       done.push(to);
       words(ink, mark.name, x, to.y, FONT);
@@ -477,7 +480,7 @@ export class MapScreen {
   /** What part of the island this is, and how long a centimetre is on it. */
   private place(): void {
     const { view, options: { maps: { known, within } } } = this, region = regionAt(view.at), whole = !this.below && view.scale > widest(view.wide, view.high) * 0.6;
-    const now = this.below ? within?.name === undefined ? '' : 'The nest' : whole ? 'Kauaʻi' : known.island(view.at) && known.region(region.id) ? region.name : 'Unexplored';
+    const now = this.below ? within?.name === 'tunnel' ? 'A worm’s tunnel' : within === null ? '' : homeWords(within.name) : whole ? 'Kauaʻi' : known.island(view.at) && known.region(region.id) ? region.name : 'Unexplored';
     if (this.where.textContent !== now) this.where.textContent = now;
     const { points, words: long } = scaleBar(view.scale, BAR), [text, bar] = [this.bar.querySelector('b') as HTMLElement, this.bar.querySelector('i') as HTMLElement];
     if (text.textContent !== long) text.textContent = long;

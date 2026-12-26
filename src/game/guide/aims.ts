@@ -32,7 +32,7 @@ export interface Aim {
 }
 
 /** Water and food as their bars are. */
-export const TINTS: Readonly<Record<Sort, string>> = Object.freeze({ water: '#63bdff', food: '#a3dc52', seed: '#ffc247', climb: '#cf9bff', prey: '#ff8f6e' });
+export const TINTS: Readonly<Record<Sort, string>> = Object.freeze({ water: '#63bdff', food: '#a3dc52', seed: '#ffc247', climb: '#cf9bff', explore: '#ffb27a', home: '#ff9ecb', prey: '#ff8f6e' });
 
 export interface Standing {
   readonly at: WorldPoint;

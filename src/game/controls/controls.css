@@ -211,7 +211,8 @@
   display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
 }
 .hud-compass {
-  position: relative; width: min(236px, calc(100vw - 474px - var(--safe-l) - var(--safe-r))); min-width: 150px; height: 30px;
+  --half: max(75px, min(118px, calc(50vw - 237px - (var(--safe-l) + var(--safe-r)) / 2)));
+  position: relative; width: calc(2 * var(--half)); height: 30px;
 }
 .hud-dial { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border-radius: 15px; border: 1.6px solid var(--rim); background: linear-gradient(to bottom, rgba(52, 35, 20, 0.7), rgba(24, 15, 8, 0.62)); box-shadow: inset 0 1px 0 rgba(255, 236, 200, 0.14); contain: strict; }
 .hud-dial::after { content: ''; position: absolute; left: 50%; top: 0; margin-left: -6px; border: solid transparent; border-width: 6px 6px 0; border-top-color: var(--ember); }
@@ -226,18 +227,22 @@
 .hud-marks i { position: absolute; inset: 0; will-change: transform; }
 .hud-marks b { position: absolute; left: 50%; bottom: -10px; width: 22px; height: 24px; margin-left: -11px; transform: scale(0.88); transform-origin: 50% 55%; transition: transform 0.16s; filter: drop-shadow(0 1px 2px rgba(13, 8, 3, 0.75)); }
 .hud-marks .is-first { z-index: 1; }
-.hud-marks .is-first b { transform: scale(1.12); }
-.hud-marks svg { width: 100%; height: 100%; fill: rgba(34, 22, 13, 0.95); stroke: currentColor; stroke-width: 1.9; }
+.hud-marks .is-first b { transform: scale(1.08); }
+.hud-marks b svg { width: 100%; height: 100%; fill: rgba(34, 22, 13, 0.95); stroke: currentColor; stroke-width: 1.9; }
 .hud-marks img { position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; }
-.hud-top:has(.hud-marks i:not([hidden])) .hud-compass { margin-bottom: 9px; }
-/* What the one she looks toward is, and how far. */
-.hud-aim { display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 22px; padding: 0 11px 0 9px; border-radius: 11px; background: rgba(30, 20, 12, 0.72); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Which way to turn for the one with the tag: beside its badge, outside the compass. */
+.hud-marks i > svg { display: none; position: absolute; left: 50%; bottom: -3px; width: 14px; height: 10.5px; overflow: visible; stroke: rgba(20, 12, 6, 0.9); stroke-width: 2.4; stroke-linejoin: round; paint-order: stroke; }
+.hud-marks .is-left > svg { display: block; margin-left: -28px; transform: rotate(90deg); }
+.hud-marks .is-right > svg { display: block; margin-left: 14px; transform: rotate(-90deg); }
+/* What the one she looks toward is, and how far. It hangs from the compass, and its upper third is for the badges. */
+.hud-aim {
+  position: absolute; left: 50%; top: calc(100% - 1.6px); display: flex; align-items: baseline; gap: 6px; box-sizing: border-box; height: 26.6px; max-width: 100%; padding: 10px 9px 0; border: 1.4px solid var(--rim); border-top: 0; border-radius: 0 0 12px 12px;
+  background: rgba(30, 20, 12, 0.78); font-size: 13px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; will-change: transform;
+}
 .hud-aim[hidden] { display: none; }
-.hud-aim img { flex: none; width: 17px; height: 17px; margin: 0 1px 0 -1px; }
-.hud-aim b { font-weight: 700; color: var(--ink); }
-.hud-aim svg { flex: none; width: 13px; height: 10px; }
-.hud-aim.is-left svg:first-child { transform: rotate(90deg); }
-.hud-aim.is-right svg:last-child { transform: rotate(-90deg); }
+.hud-aim span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hud-aim b { flex: none; font-weight: 700; color: var(--ink); text-align: right; }
+.hud-compass:has(.hud-aim:not([hidden])) { margin-bottom: 25px; }
 /* Whom she fights, and how much of it is left. */
 .hud-foe { display: grid; grid-template: auto auto / 1fr auto; column-gap: 14px; row-gap: 3px; box-sizing: border-box; width: 226px; padding: 4px 12px 7px; border-radius: 12px; background: rgba(30, 20, 12, 0.8); border: 1.4px solid rgba(255, 143, 110, 0.6); font-size: 13.5px; line-height: 17px; font-weight: 650; text-align: left; }
 .hud-foe[hidden] { display: none; }
@@ -271,8 +276,9 @@
 .hud-done span:empty { display: none; }
 .hud-done.is-going { opacity: 0; transform: translateY(-10px); transition: opacity 0.22s, transform 0.22s; }
 @keyframes done-comes { from { opacity: 0; transform: translateY(-16px); } }
-.hud-test { white-space: pre; }
-.hud-side { position: absolute; top: calc(158px + var(--safe-t)); left: calc(16px + var(--safe-l)); }
+/* Beside her bars and the map under them, and left of her. No wider than that: a long line goes on in the next. */
+.hud-side { position: absolute; top: calc(158px + var(--safe-t)); left: calc(226px + var(--safe-l)); }
+.hud-side .hud-test { width: max-content; max-width: 160px; font-size: 11.5px; line-height: 14px; white-space: pre-line; }
 /* What she is at. Its box is as high as three lines, whatever is in it, so that a piece that was moved stays where it was put. */
 .hud-quests { position: absolute; right: calc(14px + var(--safe-r)); top: calc(61px + var(--safe-t)); width: clamp(168px, calc(50vw - 164px - var(--safe-r)), 210px); height: 97px; text-shadow: var(--shade); }
 .quests-plate { box-sizing: border-box; padding: 31px 12px 6px; border-radius: 14px; background: var(--plate); }
@@ -475,7 +481,6 @@
 .panel .panel-resume:active { background: #ffab52; }
 .panel-where { margin: 0; font-size: 13px; line-height: 18px; color: var(--dim); text-align: center; }
 .panel-where[hidden] { display: none; }
-.panel-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 2px; }
 .panel-switch { display: flex; align-items: center; gap: 9px; padding: 0; border: 0; background: none; font-size: 14px; }
 .panel-switch i { position: relative; width: 38px; height: 22px; border-radius: 11px; background: rgba(241, 230, 208, 0.2); transition: background 0.15s; }
 .panel-switch i::after {
@@ -483,7 +488,10 @@
 }
 .panel-switch[aria-checked='true'] i { background: var(--ember); }
 .panel-switch[aria-checked='true'] i::after { transform: translateX(16px); }
-.panel-version { color: var(--dim); font-size: 13px; }
+.panel-version { margin-top: -4px; color: var(--dim); font-size: 13px; text-align: center; }
+/* The one line of the settings that is here too, for it is about what is seen while she plays. */
+.panel-home .set-row { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; padding: 0; border: 0; font-size: 14px; }
+.panel-home .set-pick button { flex: 1 1 auto; font-size: 13px; }
 
 /* ---- The settings -------------------------------------------------------- */
 
@@ -666,6 +674,15 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 .travel-list small { grid-column: 1 / 3; font-size: 13px; line-height: 17px; color: var(--dim); }
 .travel-list small:empty { display: none; }
 
+/* ---- What automatic settings measured ------------------------------------ */
+
+.tuned-words { margin: 6px 0; font-size: 15px; line-height: 20px; }
+.tuned table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tuned table[hidden], .tuned p[hidden] { display: none; }
+.tuned :is(th, td) { padding: 5px 10px 5px 0; text-align: left; font-weight: 500; border-bottom: 1px solid rgba(241, 230, 208, 0.1); }
+.tuned th { color: var(--dim); }
+.tuned :is(th, td):last-child { padding-right: 0; color: var(--gold); }
+
 /* ---- The stress test and the recorder ----------------------------------- */
 
 .stress-live {
@@ -679,7 +696,9 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 .stress-live button::after { content: ''; position: absolute; inset: -6px; }
 .stress-live:has(button[hidden]) { padding-right: 18px; }
 /* She plays on while it records: small, and under the compass and the clock. */
-.is-recorder .stress-live { top: calc(64px + var(--safe-t)); height: 34px; padding: 0 3px 0 14px; gap: 10px; border-radius: 17px; font-size: 14px; }
+.is-recorder .stress-live { top: calc(90px + var(--safe-t)); height: 34px; padding: 0 3px 0 14px; gap: 10px; border-radius: 17px; font-size: 14px; }
+/* In a fight under the worm's health bar and its button, and clear of how fast it runs. */
+.hud:has(.hud-foe:not([hidden])) .is-recorder .stress-live { top: calc(146px + var(--safe-t)); left: calc(50% + 48px); }
 .is-recorder .stress-live button { height: 28px; min-width: 58px; padding: 0 12px; border-radius: 14px; font-size: 13px; }
 .is-recorder .stress-live button::after { inset: -9px; }
 .stress-over { width: 620px; max-width: 100%; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; box-sizing: border-box; }
@@ -688,6 +707,8 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
   flex: 1 1 auto; min-height: 0; margin: 0; padding: 10px 12px; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; border-radius: 9px;
   background: rgba(13, 8, 3, 0.5); font: 12.5px/18px ui-monospace, Menlo, Consolas, monospace; -webkit-user-select: text; user-select: text;
 }
+.stress-note { margin: 0; font-size: 14px; line-height: 19px; }
+.stress-note[hidden] { display: none; }
 .stress-said { margin: 0; min-height: 18px; font-size: 13px; line-height: 18px; color: var(--dim); }
 .stress-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .stress-row .panel-big { padding: 0 6px; font-size: 15px; }

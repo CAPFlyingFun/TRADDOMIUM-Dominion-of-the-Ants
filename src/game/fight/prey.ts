@@ -41,6 +41,9 @@ export const isPrey = (species: string): species is PreyId => Object.hasOwn(PREY
 /** Seconds from one bite to the next, what one costs her of her stamina, 0..1, and how near her jaws have to be: body lengths, and the least, cm. */
 export const BITES = Object.freeze({ every: fight.bite.every, tires: fight.bite.tires, reach: fight.bite.reach, least: fight.bite.least });
 
+/** How fast a bitten animal is, of what it was made with: how it throws itself about, how soon it flees and how fast (Joshua, 2026-12-26: 60 % slower, so that one can see what goes on and stay on it). */
+export const TEMPO: number = fight.tempo;
+
 /** Nestmates who come when she calls: what they are, seconds from one of their bites to the next, how much one does of what hers would, and how many seconds they stay on when it is over. */
 export const HELP = Object.freeze({ kinds: fight.help.kinds as readonly AntKindId[], every: fight.help.every, share: fight.help.share, stays: fight.help.stays });
 
@@ -88,7 +91,7 @@ export class Prey {
 
   /** `open`: its way into the ground is ready. `there`: it has come to the end of it. */
   step(dt: number, { open, there }: { readonly open: boolean; readonly there: boolean }): void {
-    this.since += dt;
+    this.since += this.mood === 'thrashes' ? dt * TEMPO : dt;
     this.unhurt += dt;
     this.pain = Math.max(0, this.pain - EASES * dt);
     if (this.mood === 'thrashes' && this.since >= this.until && open) this.turn('flees');

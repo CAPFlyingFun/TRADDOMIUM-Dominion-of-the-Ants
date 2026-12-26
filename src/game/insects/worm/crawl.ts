@@ -54,6 +54,8 @@ export interface CrawlStep {
   readonly here: boolean;
   /** How wildly it throws itself about, 0..1. Left out: not at all. */
   readonly wild?: number;
+  /** How fast it does that, 1 being as fast as `SWINGS` and `TOSSES` say. */
+  readonly tempo?: number;
   /** It lies dead: nothing of it stirs. */
   readonly limp?: boolean;
   /** It is in a tunnel, and there to be seen though the ground is over it. */
@@ -122,7 +124,7 @@ export class Crawl {
   /** The most of it that stands out of the ground anywhere, cm; less than 0 under it. */
   private top = 0;
 
-  step({ at, height, heading, alarmed, here, wild = 0, limp = false, tunnel = false }: CrawlStep, dt: number): void {
+  step({ at, height, heading, alarmed, here, wild = 0, tempo = 1, limp = false, tunnel = false }: CrawlStep, dt: number): void {
     const L = this.length, thick = WORM.thick * this.size, ground = this.groundAt(at), depth = Number.isFinite(ground) ? Math.max(0, ground - height) : 0;
     // Down in a tunnel it lies on the floor of that, whatever lumps the ground has over it.
     const deep = Math.min(1, depth / (thick * UNDER)), lumps = deep < 1 || !Number.isFinite(ground) ? this.bedAt(at.wx, at.wz, thick) : ground, bed = lumps + ((Number.isFinite(ground) ? ground : lumps) - lumps) * deep;
@@ -140,7 +142,7 @@ export class Crawl {
     const real = moved > L * BROKEN ? 0 : moved;
     if (dt > 0) {
       const ease = (now: number, to: number, s: number): number => to + (now - to) * Math.exp(-dt / s);
-      if (!limp) this.clock += dt;
+      if (!limp) this.clock += dt * (1 + (tempo - 1) * this.wild);
       this.wild = ease(this.wild, wild, wild > this.wild ? BURSTS : SETTLES);
       if (this.wild < 0.005 && wild === 0) this.wild = 0;
       this.limp = limp;

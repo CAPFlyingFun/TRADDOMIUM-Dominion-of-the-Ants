@@ -11,17 +11,25 @@ const AWAY = 1;
 export class FrameWindow {
   private readonly took: number[] = [];
   private sum = 0;
+  private skips = false;
 
   /** Once a frame, with what it really took, s. */
   add(rawDt: number): void {
     if (!(rawDt > 0)) return;
-    if (rawDt > AWAY) {
+    if (this.skips || rawDt > AWAY) {
+      this.skips = false;
       this.clear();
       return;
     }
     this.took.push(rawDt);
     this.sum += rawDt;
     while (this.took.length > 1 && this.sum - this.took[0] >= WINDOW) this.sum -= this.took.shift() as number;
+  }
+
+  /** The page went out of sight, or is back: the next frame reaches over that, however short it was, and is none. */
+  away(): void {
+    this.clear();
+    this.skips = true;
   }
 
   clear(): void {

@@ -10,6 +10,7 @@
  *
  * Pure. The server runs this file.
  */
+import type { WorldPoint } from '../../engine/world/coords';
 import { foodOf } from '../forage/foods';
 import { mostOf } from '../life/stats';
 import type { Landmark } from '../nest/catalog';
@@ -17,7 +18,7 @@ import { homeOf } from '../nest/site';
 import type { Deed, Passed, Quester, QuestOut } from './deeds';
 import { nextAfter } from './milestones';
 import { COUNTS, MOST_FOUND, MOST_QUESTS, type Count, type Profile, type QuestState, type Tally } from './profile';
-import { canBeDone, isOnTop, landmarkOf, ON_TOP_SECONDS, questOf, QUESTS, REGION_SECONDS, SITTING, type Quest, type Taken } from './quests';
+import { ASLEEP_SECONDS, canBeDone, EXPLORE, isOnTop, landmarkOf, ON_TOP_SECONDS, questOf, QUESTS, REGION_SECONDS, SITTING, type Quest, type Taken } from './quests';
 
 /** One drink or one meal: when the last mouthful was, world time ms, what she took in it, points, and whether it has counted. */
 interface Sitting {
@@ -34,11 +35,21 @@ interface Climb {
   stood: number;
 }
 
+/** One that goes by where she is: she explores, or is to sleep at home. */
+interface Stay {
+  readonly quest: Quest;
+  readonly state: QuestState;
+  readonly nest: WorldPoint;
+  /** Seconds she has been asleep there. */
+  slept: number;
+}
+
 /** What is only so just now. */
 interface Now {
   readonly drink: Sitting;
   readonly eat: Sitting;
   climbs: readonly Climb[];
+  stays: readonly Stay[];
   /** Where she is, whether that is new to her, and for how long she has been there, s. */
   region: string;
   isNew: boolean;
@@ -52,6 +63,10 @@ const TAKES = {
   drink: { points: 'drunk', times: 'drinks', bar: 'water' },
   eat: { points: 'eaten', times: 'meals', bar: 'food' },
 } as const;
+
+/** In the ground so near the middle of her nest she is in it, cm. The host doesn't know the ground, and who sleeps on the mound sleeps at home too. */
+const HOME_WIDE = 45;
+const far = (a: WorldPoint, b: WorldPoint): number => Math.hypot(a.wx - b.wx, a.wz - b.wz);
 
 /** Points. What was poured from one number into another comes out a hair less. */
 const ROUNDING = 1e-6;
@@ -121,6 +136,28 @@ export class QuestKeeper {
       // That made another list of them.
       break;
     }
+    for (const stay of now.stays) {
+      if (!(stay.quest.goal.do === 'sleep' ? this.sleeps(stay, passed) : this.explores(stay, passed))) continue;
+      this.goesOn(her, stay.quest, stay.state);
+      break;
+    }
+  }
+
+  private sleeps(stay: Stay, { asleep, at, seconds }: Passed): boolean {
+    stay.slept = asleep && far(at, stay.nest) < HOME_WIDE ? stay.slept + seconds : 0;
+    return stay.slept >= ASLEEP_SECONDS;
+  }
+
+  /** The places that counted are written down as `x_z`, cm. The first is where she set out. */
+  private explores({ state: { counted }, nest }: Stay, { mode, at }: Passed): boolean {
+    if (mode !== 'surface') return false;
+    for (const place of counted) {
+      const [wx, wz] = place.split('_').map(Number);
+      if (Math.hypot(at.wx - wx, at.wz - wz) < EXPLORE.apart) return false;
+    }
+    if (counted.length > 0 && far(at, nest) < EXPLORE.away) return false;
+    counted.push(`${Math.round(at.wx)}_${Math.round(at.wz)}`);
+    return counted.length > 1;
   }
 
   // ---- Quests -----------------------------------------------------------------------
@@ -146,6 +183,7 @@ export class QuestKeeper {
       const top = quest.goal.do === 'climb' ? landmarkOf(state.nest) : null;
       return top === null ? [] : [{ quest, state, top, stood: 0 }];
     });
+    this.of(her).stays = this.open(her).flatMap(({ quest, state }) => (quest.goal.do === 'explore' || quest.goal.do === 'sleep' ? [{ quest, state, nest: homeOf(state.nest).at, slept: 0 }] : []));
   }
 
   /** Once more. */
@@ -206,7 +244,7 @@ export class QuestKeeper {
     if (now === undefined) {
       const sitting = (): Sitting => ({ at: -Infinity, took: 0, counted: false });
       now = {
-        drink: sitting(), eat: sitting(), climbs: [], region: '', isNew: false, there: 0,
+        drink: sitting(), eat: sitting(), climbs: [], stays: [], region: '', isNew: false, there: 0,
         next: Object.fromEntries(COUNTS.map((c) => [c, nextAfter(c, profile.tally[c])])) as Tally,
       };
       this.now.set(profile, now);
