@@ -189,8 +189,7 @@ export class Hud {
       <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}</button>`;
     element.prepend(this.end.element, this.vitals.element, this.needs.element, this.tracker.element);
     const find = (name: string): HTMLElement => element.querySelector(`.hud-${name}`) as HTMLElement;
-    find('place').after(this.done.element);
-    find('menu').before(this.queen.element);
+    find('place').after(this.queen.element, this.done.element);
     this.marks = new QuestMarks(find('marks'));
     this.strip = find('strip');
     this.place = new Line(find('place'));

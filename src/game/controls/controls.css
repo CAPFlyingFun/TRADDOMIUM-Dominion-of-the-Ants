@@ -266,10 +266,11 @@
 .is-folded .quests-fold svg { display: none; }
 .is-folded .quests-fold svg:first-child { display: block; width: 24px; height: 24px; transform: none; }
 /* Nothing to do for one who has died. */
-.hud-end:not([hidden]) ~ :is(.hud-quests, .hud-queen) { visibility: hidden; }
-/* The Queen speaks, until it is tapped or its time is up: over the pace picker, and above where she stands in the picture. */
+.hud-end:not([hidden]) ~ .hud-quests { visibility: hidden; }
+.hud:has(.hud-end:not([hidden])) .hud-queen { visibility: hidden; }
+/* The Queen speaks, until it is tapped or its time is up: under the compass, so that neither she nor the ant before her is behind it, and what else is said there comes below it. */
 .hud-queen {
-  position: absolute; left: 50%; bottom: 34%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(480px, calc(100vw - 340px)); margin: 0; padding: 8px 18px 9px;
+  flex: none; box-sizing: border-box; width: max-content; max-width: min(350px, calc(100vw - 440px)); margin: 4px 0 2px; padding: 7px 16px 8px;
   pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border-radius: 17px; border: 1.6px solid var(--rim); background: rgba(30, 20, 12, 0.84); color: var(--ink); text-align: center; animation: end-comes 0.4s ease-out;
 }
 .hud-queen p { margin: 0; font-size: 15.5px; line-height: 21px; }
