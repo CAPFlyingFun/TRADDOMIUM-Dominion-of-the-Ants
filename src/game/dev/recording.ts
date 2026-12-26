@@ -8,6 +8,7 @@
  * Pure.
  */
 import type { MoveMode } from '../ants/body';
+import type { Spent } from '../map/MapCost';
 import type { Vec3 } from '../vec';
 
 /** Seconds, and how many of them go into one line. */
@@ -42,9 +43,13 @@ export interface Moment {
   readonly now: { readonly seeThrough: boolean; readonly speedBlur: boolean; readonly menuOpen: boolean; readonly squaresLoading: number; /** How much of the graphics chosen is there, 0..1. */ readonly graphicsThere: number; /** Advanced Detail, %, which can be moved while the recording runs. */ readonly textureDistance: number; readonly materialComplexityDistance: number; /** What was chosen, and what the close ground really wore: `sheets`, painted once, `each`, worked out anew, or `both` while it changes over. */ readonly groundShader: string; readonly groundOff: string };
   /** How often lists were made anew and buffers sent to the chip since the game began. In the recording: during that second. */
   readonly rewrites: Readonly<Record<string, number>>;
+  /** The small map since the game began: how often it was drawn, how long that took, and all the time it took (`map/MapCost.ts`). */
+  readonly minimap?: Spent;
 }
 
-export interface Sample extends Moment {
+export interface Sample extends Omit<Moment, 'minimap'> {
+  /** The same during that second: draws, ms for one of them, and ms for all that is done for it. */
+  readonly minimap?: { readonly draws: number; readonly msADraw: number; readonly msInAll: number };
   /** Seconds since it began, and how long this line is of. */
   readonly t: number;
   readonly seconds: number;
@@ -58,6 +63,11 @@ export interface Sample extends Moment {
 
 /** And no minus before a 0. */
 const to = (n: number, places: number): number => Math.round(n * 10 ** places) / 10 ** places + 0;
+
+const sinceThen = (was: Spent, now: Spent): Sample['minimap'] => {
+  const draws = now.draws - was.draws;
+  return { draws, msADraw: draws === 0 ? 0 : to((now.drawMs - was.drawMs) / draws, 2), msInAll: to(now.allMs - was.allMs, 1) };
+};
 
 /** Which way a direction points on the compass. */
 export const bearingOf = (x: number, z: number): number => (180 - (Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
@@ -75,10 +85,12 @@ export class Recording {
   private due = RECORD_EVERY;
   private open: Omit<Sample, 'triangles'> | null = null;
   private before: Readonly<Record<string, number>> | null = null;
+  private map: Spent | undefined;
 
-  /** `began`: how often everything had been rewritten by then. */
-  begin(began: Readonly<Record<string, number>>): void {
+  /** `began`: how often everything had been rewritten by then, and what the small map had taken. */
+  begin(began: Readonly<Record<string, number>>, map?: Spent): void {
     this.before = began;
+    this.map = map;
   }
 
   get secondsLeft(): number {
@@ -109,18 +121,19 @@ export class Recording {
 
   /** How things are as the line is full. Its triangles come with the next picture (`drawn`). */
   take(moment: Moment): void {
-    const n = this.frames.length, { before } = this;
+    const n = this.frames.length, { before, map = moment.minimap } = this, { minimap, ...rest } = moment;
     const { at, camera, ant, land, stick } = moment, point = (v: Vec3, places: number): Vec3 => ({ x: to(v.x, places), y: to(v.y, places), z: to(v.z, places) });
     this.open = {
       t: to(this.total, 2), seconds: to(this.time, 3), fps: to(n / this.time, 1), frameMs: this.frames.map((ms) => to(ms, 1)),
       codeMs: { update: to(this.update / n, 1), draw: to(this.draw / n, 1) },
-      ...moment, at: point(at, 1), aboveGround: to(moment.aboveGround, 1), land: { kind: land.kind, slope: to(land.slope, 0) },
+      ...rest, ...(minimap === undefined || map === undefined ? {} : { minimap: sinceThen(map, minimap) }), at: point(at, 1), aboveGround: to(moment.aboveGround, 1), land: { kind: land.kind, slope: to(land.slope, 0) },
       ant: { ...ant, speed: to(ant.speed, 1), going: ant.going === null ? null : to(ant.going, 0) % 360, climbing: to(ant.climbing, 1), facing: to(ant.facing, 0), up: point(ant.up, 2), stamina: to(ant.stamina, 2) },
       stick: { ...stick, right: to(stick.right, 2), ahead: to(stick.ahead, 2), push: to(stick.push, 2), steer: to(stick.steer, 2) },
       camera: { ...camera, at: point(camera.at, 1), facing: to(camera.facing, 0), tilt: to(camera.tilt, 0), fromHer: to(camera.fromHer, 1) },
       rewrites: Object.fromEntries(Object.entries(moment.rewrites).map(([name, count]) => [name, count - (before?.[name] ?? count)])),
     };
     this.before = moment.rewrites;
+    this.map = minimap;
     this.frames = [];
     this.update = this.draw = this.time = 0;
   }
@@ -177,8 +190,10 @@ export function recordingWords(recording: Recording): string {
   const line = (s: Sample): string => `${s.fps.toFixed(0)} FPS at ${Math.round(s.t)} s, ${spot(s)}, ${s.sharpness.toFixed(2)}x, ${thousands(s.triangles.total)} triangles`;
   const sorted = [...samples].sort((a, b) => a.fps - b.fps), spots = new Map<string, Sample[]>();
   for (const s of samples) spots.set(spot(s), [...(spots.get(spot(s)) ?? []), s]);
+  const maps = samples.flatMap((s) => s.minimap ?? []), draws = maps.reduce((all, m) => all + m.draws, 0);
   return [
-    `Slowest second    ${line(sorted[0])}`, `Fastest second    ${line(sorted[sorted.length - 1])}`, `Longest frame     ${Math.max(...samples.flatMap((s) => s.frameMs)).toFixed(0)} ms`, '',
+    `Slowest second    ${line(sorted[0])}`, `Fastest second    ${line(sorted[sorted.length - 1])}`, `Longest frame     ${Math.max(...samples.flatMap((s) => s.frameMs)).toFixed(0)} ms`,
+    ...(maps.length === 0 ? [] : [`Small map         ${mean(maps.map((m) => m.msInAll)).toFixed(1)} ms a second, ${(maps.reduce((all, m) => all + m.msADraw * m.draws, 0) / Math.max(1, draws)).toFixed(2)} ms for each of ${(draws / maps.length).toFixed(0)} draws`]), '',
     'WHERE SHE WAS     SECONDS   FPS   SHARPNESS   TRIANGLES',
     ...[...spots].sort(([, a], [, b]) => b.length - a.length).map(([name, list]) => `${name.padEnd(18)}${String(list.length).padStart(7)}${rate(list).toFixed(0).padStart(6)}${`${mean(list.map((s) => s.sharpness)).toFixed(2)}x`.padStart(12)}${thousands(mean(list.map((s) => s.triangles.total))).padStart(12)}`),
     ...(note === '' ? [] : ['', note]), '', 'The file has all of it, second by second.',

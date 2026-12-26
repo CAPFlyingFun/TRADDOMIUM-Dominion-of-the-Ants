@@ -339,7 +339,7 @@ export class World {
     this.maps = new Maps({
       land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },
       known: this.known, shelf: options.shelf, base: import.meta.env.BASE_URL, below: () => this.below, home: () => link.life.home, design: () => link.settings.now.nestDesign,
-      beacons: () => knownTo(link.profile, link.life.home).map((b) => b.name), offers: () => this.forage.offers(), has: (name) => link.stock.has(name, link.worldMs()), neighbours: () => this.neighbours, noTravel: this.noTravel,
+      beacons: () => knownTo(link.profile, link.life.home).map((b) => b.name), offers: () => this.forage.offers(), has: (name) => link.stock.has(name, link.worldMs()), neighbours: () => this.neighbours, wishes: () => this.mine.now, noTravel: this.noTravel,
     });
     this.sample();
 
@@ -643,7 +643,7 @@ export class World {
       this.stress.update(rawDt, dt, toWorld(local(x, z)), y);
     }
 
-    this.maps.update({ body, looks: cockpit.bearing, aims, shown: this.mine.now.minimap || cockpit.panelOpen }, dt);
+    this.maps.update({ body, looks: cockpit.bearing, aims, needs: link.life, shown: this.mine.now.minimap || cockpit.panelOpen }, dt);
     const online = link.status.state === 'online', ways = this.ways.look(body.at, link.life.home, link.profile, online ? link.regions : undefined, online ? link.status.players : undefined);
     cockpit.travel = ways !== null && body.mode === 'surface' && !down;
     // It is filled in when she first sees it, so that nothing it says is over before then.
@@ -669,13 +669,10 @@ export class World {
     return home.hasIn(body) ? { name: home.site.name, at: home.nest.at, base: home.nest.base, plan: home.nest.plan, known: known.nest(home.site.name) } : null;
   }
 
-  /** The other ants round her, for her maps. */
+  /** The other ants, for her maps. In a world of her own they are her helpers, out of her own nest. In a room nobody is anybody's friend until there are groups. */
   private get neighbours(): readonly Neighbour[] {
-    const { body, home, options: { link } } = this, settings = link.settings.now, mine = bodyLength(body, settings), within = home.hasIn(body), alone = link.status.state === 'solo';
-    return link.others().map(({ id, name, kind, growth, pose }) => ({
-      id, name, at: pose.at, height: pose.height, mate: alone,
-      seen: Math.hypot(pose.at.wx - body.at.wx, pose.height - body.height, pose.at.wz - body.at.wz) < fadeReach(bodyLength({ kind, growth }, settings), mine).gone && home.hasIn(pose) === within,
-    }));
+    const { link } = this.options, friend = link.status.state === 'solo' ? 'nest' as const : undefined;
+    return link.others().map(({ id, name, pose: { at, height } }) => ({ id, name, at, height, friend }));
   }
 
   /** Her jaws, and what they have hold of. */
@@ -831,7 +828,7 @@ export class World {
         version: options.version, when: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
         place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
         ant: `${ANT_KINDS[body.kind].name}, ${this.camera.firstPerson ? 'seen through her own eyes' : 'seen from behind'}`,
-        graphics: this.graphicsWords, textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`, detail: [...this.detailWords(), ['Set up with', this.setUpWords]],
+        graphics: this.graphicsWords, textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`, detail: [...this.detailWords(), ['Set up with', this.setUpWords], ['Small map', this.smallMapWords]],
         screen: `${window.innerWidth} × ${window.innerHeight}`, sharpness: this.sharpness,
       },
     };
@@ -1013,8 +1010,13 @@ export class World {
       ['Ant, and how far down she looks', `${ANT_KINDS[body.kind].name}, ${tilt.toFixed(0)} degrees`],
       ['Sharpness', this.sharpness], ['Graphics', this.graphicsWords],
       ['Textures', pictures.now === 'original' ? 'Original' : `${textures.pixels} pixels, depth maps ${textures.depthMaps ? 'on' : 'off'}`],
-      ...this.detailWords(), ['Set up with', this.setUpWords], ['Triangles', trianglesWords(this.passes.triangles.now)],
+      ...this.detailWords(), ['Set up with', this.setUpWords], ['Triangles', trianglesWords(this.passes.triangles.now)], ['Small map', this.smallMapWords],
     ];
+  }
+
+  /** What the small map took. In a test it isn't there, so that was before it. */
+  private get smallMapWords(): string {
+    return this.mine.now.minimap ? `${this.maps.cost.words}, before the test` : 'off';
   }
 
   /** What a thing in the scene belongs to, in words for the recorder. */
@@ -1063,6 +1065,7 @@ export class World {
       sharpness: gl.getPixelRatio(), dots: gl.domElement.width * gl.domElement.height,
       around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size, wildInsects: this.insects?.about.filter((c) => c.tier !== 'far').length ?? 0 },
       now: { seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading, graphicsThere: Number(this.arrived.toFixed(2)), textureDistance: this.mine.now.textureReach, materialComplexityDistance: this.mine.now.materialReach, groundShader: this.mine.now.groundShader, groundOff: detail.paint.style },
+      minimap: { draws: this.maps.cost.draws, drawMs: this.maps.cost.drawMs, allMs: this.maps.cost.allMs },
       rewrites: { plantLists: island.objects.work.refreshes, groundThingLists: detail.parts.thingLists, plants: sent(island.objects.group), groundThings: sent(parts.things), closeGround: sent(parts.ground), groundDotsPainted: detail.paint.sheets.allDots, islandGround: sent(island.terrain.group), sea: sent(island.ocean.group) },
     };
   }

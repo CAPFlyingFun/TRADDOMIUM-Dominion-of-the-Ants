@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { newBody } from '../../src/game/ants/body';
 import { looseShelf } from '../../src/game/app/shelf';
-import { complete, DEFAULT, designText, parseDesign, readDesign, withNewcomers } from '../../src/game/controls/design';
+import { complete, DEFAULT, designText, parseDesign, pointOf, readDesign, withNewcomers } from '../../src/game/controls/design';
 import { Hud, type HudFrame } from '../../src/game/controls/Hud';
 import { LayoutBox } from '../../src/game/controls/layout';
 import { grownLife } from '../../src/game/life/life';
@@ -20,7 +20,7 @@ import { FOUGHT_MS, whyNot, type Traveller } from '../../src/game/travel/travel'
 
 const WIDE = 932, HIGH = 430, GOAL = 'b:kealia.0';
 const known: Known = { versions: { island: 0, ground: 0, nests: 0 }, cells: { island: 10_000, ground: 20 }, region: (id) => id === 'kealia', island: (at) => Math.hypot(at.wx - HOME.wx, at.wz - HOME.wz) < 50_000, ground: () => false, nest: () => ({ rooms: new Set(), tunnels: new Set(), mouths: new Set() }) };
-let hud: Hud, maps: Maps, mine: MineBox, layout: LayoutBox, no = '', clock = 1000;
+let hud: Hud, maps: Maps, mine: MineBox, layout: LayoutBox, no = '', clock = 1000, needs = { food: 1, water: 1 };
 const asked: string[] = [];
 const q = <E extends HTMLElement>(what: string): E => document.querySelector(what) as E;
 const press = (what: string): void => q(`[data-do="${what}"]`).click();
@@ -29,7 +29,7 @@ const card = (): string => q('.bigmap-card').textContent ?? '';
 function update(more: Partial<HudFrame> = {}): void {
   clock += 100;
   const body = newBody('worker', HOME, 0);
-  maps.update({ body, looks: 0, aims: [], shown: true }, 0.1);
+  maps.update({ body, looks: 0, aims: [], needs, shown: true }, 0.1);
   hud.update({
     body, life: { ...grownLife('a1', 'worker'), home: 'n:0' }, end: null, topSpeed: 18, place: '', clock: '', link: { state: 'solo', players: 1, roundTripMs: null, refused: 0 }, fps: 60, slowest: 60, sharpness: '',
     triangles: { seen: 0, shade: 0 }, loadingSquares: 0, arrived: 1, ...more,
@@ -53,12 +53,13 @@ beforeEach(() => {
   localStorage.clear();
   asked.length = 0;
   no = '';
+  needs = { food: 1, water: 1 };
   document.body.innerHTML = '<div id="ui"></div>';
   mine = new MineBox();
   layout = new LayoutBox();
   const options: MapsOptions = {
     land: { heightAt: () => 12, habitatAt: () => { throw new Error('nothing is painted here'); }, moundAt: () => 0, cleared: () => false, populationOf: () => null, changedNear: () => 0 },
-    known, shelf: looseShelf(), base: '/', below: () => null, home: () => 'n:0', design: () => 1, beacons: () => [GOAL], offers: () => [], has: () => true, neighbours: () => [], noTravel: () => no,
+    known, shelf: looseShelf(), base: '/', below: () => null, home: () => 'n:0', design: () => 1, beacons: () => [GOAL], offers: () => [], has: () => true, neighbours: () => [], wishes: () => mine.now, noTravel: () => no,
   };
   maps = new Maps(options);
   hud = new Hud({ settings: new SettingsBox(), mine, layout, maps, noTravel: () => no, changeSetting: () => {}, onLeave: () => {}, onTravel: (to) => asked.push(to), version: 'v' });
@@ -79,19 +80,25 @@ describe('the small map', () => {
     expect([q('.bigmap').hidden, q('.panel').hidden]).toEqual([true, true]);
   });
   it('is hers to hide, turn and shape, and the big one stays in the menu', () => {
-    mine.change({ minimap: false, mapShape: 'square', mapUp: 'heading' });
+    expect(q('.hud-map').classList.contains('is-round')).toBe(false);
+    mine.change({ minimap: false, mapShape: 'round', mapUp: 'heading' });
     update();
-    expect([q('.hud-map').hidden, q('.hud-map').classList.contains('is-round')]).toEqual([true, false]);
+    expect([q('.hud-map').hidden, q('.hud-map').classList.contains('is-round')]).toEqual([true, true]);
     q('.hud-menu').click();
     q('.panel-map').click();
     expect(q('.bigmap').hidden).toBe(false);
-    expect(readMine({ minimap: 'no', mapShape: 'star', mapUp: 4 })).toMatchObject({ minimap: true, mapShape: 'round', mapUp: 'north' });
+    expect(readMine({ minimap: 'no', mapShape: 'star', mapUp: 4 })).toMatchObject({ minimap: true, mapShape: 'square', mapUp: 'north' });
   });
   it('is a piece of the layout, and moves nothing in one from before there was a map', () => {
     expect(layout.items.some((i) => i.id === 'map')).toBe(true);
     const old = readDesign({ dominionHud: 1, name: 'old', both: { needs: { from: 'left top', x: 90, y: 90, size: 1 } }, ground: DEFAULT.ground, air: DEFAULT.air })!;
     expect(withNewcomers(old, { wide: WIDE, high: HIGH, left: 59, right: 59, top: 0, bottom: 21 })).toEqual(old);
     expect(complete(old).both.map).toBeUndefined();
+    // Whoever had put the quests where the map comes keeps them there, and the map stands elsewhere.
+    const glass = { wide: WIDE, high: HIGH, left: 59, right: 59, top: 0, bottom: 21 }, quests = { from: 'right top', x: 125, y: 115, size: 1 } as const, both = withNewcomers({ ...old, both: { quests } }, glass).both;
+    expect(both.quests).toEqual(quests);
+    expect(pointOf(both.map, glass)).not.toEqual({ x: WIDE - 59 - 66, y: 112 });
+    expect(withNewcomers({ ...old, both: { quests: { ...quests, from: 'left bottom' } } }, glass).both.map).toBeUndefined();
     const moved = { ...old, both: { ...old.both, map: { from: 'right middle', x: 60, y: 10, size: 1.5 } } } as const;
     expect(parseDesign(designText(moved))?.both.map).toEqual(moved.both.map);
   });

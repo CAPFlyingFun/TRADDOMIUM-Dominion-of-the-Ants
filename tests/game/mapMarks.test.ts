@@ -3,12 +3,14 @@ import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { looseShelf } from '../../src/game/app/shelf';
 import type { Aim } from '../../src/game/guide/aims';
 import type { Offer } from '../../src/game/forage/offers';
-import type { Known } from '../../src/game/map/contract';
+import type { Known, MapMark } from '../../src/game/map/contract';
 import { GroundPainter, landColour } from '../../src/game/map/ground';
-import { Finds, movingMarks, placeMarks, signature, type MovingSources, type Neighbour } from '../../src/game/map/marks';
+import { MapCost } from '../../src/game/map/MapCost';
+import { Finds, foodShown, isWanted, movingMarks, placeMarks, runsLow, signature, type MovingSources, type Neighbour } from '../../src/game/map/marks';
 import { readWaypoints, Waypoints } from '../../src/game/map/waypoints';
 import { NESTS } from '../../src/game/nest/catalog';
 import { HOME, moundAt } from '../../src/game/nest/site';
+import { MY_DEFAULTS, readMine } from '../../src/game/mine';
 import { MAPS } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
 import { PLACES, testIsland } from './groundIsland';
@@ -31,11 +33,11 @@ describe('what stays where it is', () => {
 });
 
 describe('what comes and goes', () => {
-  const ask = (more: Partial<MovingSources>) => movingMarks({ within: null, aims: [], neighbours: [], waypoints: { marks: [] }, finds: [], ...more });
-  const ant = (id: string, mate: boolean, seen: boolean): Neighbour => ({ id, name: id, at: HOME, height: 0, mate, seen });
+  const ask = (more: Partial<MovingSources>) => movingMarks({ within: null, aims: [], neighbours: [], waypoints: { marks: [] }, ...more });
+  const ant = (id: string, friend?: Neighbour['friend']): Neighbour => ({ id, name: id, at: HOME, height: 0, friend });
 
-  it('shows a player only while she could be seen, and a nestmate always', () => {
-    expect(ask({ neighbours: [ant('hides', false, false), ant('near', false, true), ant('mate', true, false)] }).map((m) => [m.id, m.kind])).toEqual([['near', 'ally'], ['mate', 'colony']]);
+  it('never shows another player, however near, but nestmates and who is in her group', () => {
+    expect(ask({ neighbours: [ant('hides'), ant('mate', 'nest'), ant('pal', 'group')] }).map((m) => [m.id, m.kind])).toEqual([['mate', 'colony'], ['pal', 'ally']]);
   });
 
   it('never shows the animal she is after, only the hole it went into', () => {
@@ -46,18 +48,70 @@ describe('what comes and goes', () => {
 
   it('remembers food and water she has found, while there is any left', () => {
     const offer = (name: string, food: Offer['food'], inside = false): Offer => ({ name, food, at: v3(1, 2, 3), out: v3(0, 1, 0), round: 0.2, flat: false, falls: 0, drop: true, inside }), finds = new Finds();
-    finds.look([offer('a', 'dew'), offer('b', 'honeydew'), offer('c', 'seeds'), offer('d', 'store', true)]);
-    finds.look([]);
+    const known = (): boolean => true;
+    finds.look([offer('a', 'dew')], () => false);
+    expect(finds.marks(() => true)).toEqual([]);
+    finds.look([offer('a', 'dew'), offer('b', 'honeydew'), offer('c', 'seeds'), offer('d', 'store', true)], known);
+    finds.look([], known);
     expect(finds.marks(() => true).map((m) => [m.id, m.picture])).toEqual([['a', 'water'], ['b', 'food']]);
     expect(finds.marks((name) => name !== 'a').map((m) => m.id)).toEqual(['b']);
-    finds.look(Array.from({ length: 900 }, (_, i) => offer(`x${i}`, 'dew')));
+    finds.look(Array.from({ length: 900 }, (_, i) => offer(`x${i}`, 'dew')), known);
     expect(finds.marks(() => true)).toHaveLength(300);
   });
 
   it('is the same for the same marks, and another when one has moved', () => {
-    const [a] = ask({ neighbours: [ant('n', true, true)] });
+    const [a] = ask({ neighbours: [ant('n', 'nest')] });
     expect(signature([a])).toBe(signature([{ ...a }]));
     expect(signature([a])).not.toBe(signature([{ ...a, at: world(HOME.wx + 1, HOME.wz) }]));
+  });
+});
+
+describe('what she wants to see of it', () => {
+  const mark = (kind: MapMark['kind'], picture: MapMark['picture'] = null, away = 0): MapMark => ({ id: `${kind} ${picture} ${away}`, kind, at: world(HOME.wx + away, HOME.wz), height: 0, name: '', tint: '', picture, within: null });
+  const finds = [mark('resource', 'food', 50), mark('resource', 'water', 100), mark('resource', 'water', 900)], none = { food: false, water: false };
+
+  it('is food and water by themselves when that bar is low, until it is well up again', () => {
+    // Under 30 %, gone over 60 %, and in between as it was.
+    let low = false;
+    const said = [1, 0.31, 0.3, 0.299, 0.31, 0.45, 0.6, 0.61, 0.45, 0.31, 0.1, 0].map((share) => (low = runsLow(low, share)));
+    expect(said).toEqual([false, false, false, true, true, true, true, false, false, false, true, true]);
+    const smart = (short: typeof none) => foodShown(finds, 'smart', short, HOME, 180).map((m) => m.picture);
+    expect([smart(none), smart({ food: true, water: false }), smart({ food: false, water: true }), smart({ food: true, water: true })]).toEqual([[], ['food'], ['water', 'water'], ['food', 'water', 'water']]);
+  });
+  it('is none, what is within the small map’s range, or all of it, however full she is', () => {
+    expect((['off', 'nearby', 'all'] as const).map((how) => foodShown(finds, how, none, HOME, 180).length)).toEqual([0, 2, 3]);
+  });
+  it('is each other sort by its own switch, and what is on for everybody always', () => {
+    const kinds = ['home', 'nest', 'beacon', 'quest', 'resource', 'colony', 'ally', 'waypoint', 'landmark', 'event'] as const, left = (more: object) => kinds.filter((k) => !isWanted(mark(k), { ...MY_DEFAULTS, ...more }));
+    expect([left({}), left({ mapQuests: false }), left({ mapPins: false }), left({ mapFriends: false }), left({ mapShelters: false })]).toEqual([[], ['quest'], ['waypoint'], ['colony', 'ally'], ['home', 'nest']]);
+  });
+  it('is kept apart for the two maps, and rubbish is nothing', () => {
+    expect(readMine({ foodSmall: 'off', foodBig: 'all', mapPins: false, mapFriends: 'no' })).toMatchObject({ foodSmall: 'off', foodBig: 'all', mapPins: false, mapFriends: true });
+    expect(readMine({ foodSmall: 'known', foodBig: 3 })).toMatchObject({ foodSmall: 'smart', foodBig: 'smart', mapShape: 'square' });
+  });
+});
+
+describe('what the small map costs', () => {
+  it('is counted over two seconds in which it is seen', () => {
+    const cost = new MapCost();
+    const second = (from: number, seen: boolean): void => {
+      for (let i = 0; i < 60; i += 1) {
+        cost.pass(from + i * (1000 / 60), seen);
+        if (!seen) continue;
+        cost.allMs += 0.05;
+        if (i % 6 === 0) {
+          cost.draws += 1;
+          cost.drawMs += 0.2;
+          cost.allMs += 0.2;
+        }
+      }
+    };
+    [0, 1000, 2000].forEach((t) => second(t, true));
+    expect(cost.words).toBe('0.20 ms a draw, 10 draws and 5.0 ms a second');
+    // With the menu open it stands still, and that is no time in which it cost nothing.
+    second(3000, false);
+    second(60_000, true);
+    expect(cost.words).toBe('0.20 ms a draw, 10 draws and 5.0 ms a second');
   });
 });
 

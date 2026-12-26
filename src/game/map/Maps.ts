@@ -12,7 +12,8 @@ import { MAPS } from '../settings';
 import type { Known, MapMark, MapView, NestKnown } from './contract';
 import { partOf, UNKNOWN, type Fog } from './Fog';
 import { IslandPicture } from './islandPicture';
-import { Finds, movingMarks, placeMarks, signature, type Neighbour } from './marks';
+import { MapCost } from './MapCost';
+import { Finds, foodShown, isWanted, movingMarks, placeMarks, runsLow, signature, type MapWishes, type Neighbour } from './marks';
 import type { MapNest } from './nestMap';
 import { ORDER, Sprites } from './Sprites';
 import { dotOf, levelFor, Tiles, type TileLand } from './Tiles';
@@ -40,6 +41,8 @@ export interface MapsOptions {
   /** Is there anything left of this food or water? */
   readonly has: (name: string) => boolean;
   readonly neighbours: () => readonly Neighbour[];
+  /** What she wants to see marked. */
+  readonly wishes: () => MapWishes;
   /** Why she can't travel there just now, in words, or ''. */
   readonly noTravel: (to: string) => string;
 }
@@ -49,10 +52,14 @@ export interface MapsFrame {
   /** Which way she looks, as on the compass, degrees. */
   readonly looks: number;
   readonly aims: readonly Aim[];
+  /** How full her bars are, 0..1. */
+  readonly needs: { readonly food: number; readonly water: number };
   /** One of the maps can be seen, or could be in a moment. */
   readonly shown: boolean;
 }
 
+/** The face of the small map, points a side, before anybody has made it larger. */
+export const FACE = 104;
 /** The whole island is the same in every world, and is worked out once. */
 let island: IslandPicture | null = null;
 /** Straighter up or down than this she faces nowhere, and is shown as she stood before. */
@@ -67,9 +74,15 @@ export class Maps {
   readonly her = { at: world(0, 0), height: 0, facing: 0, looks: 0 };
   /** What she is in under the ground, or null. */
   within: Below | null = null;
-  /** What is marked, what lies on top of the rest last. The same list until something in it changes, and a number that counts those changes. */
-  marks: readonly MapMark[] = [];
+  /** What is marked on the small map and on the big one, what lies on top of the rest last. The same lists until something in them changes, and a number that counts those changes. */
+  small: readonly MapMark[] = [];
+  big: readonly MapMark[] = [];
   marked = 0;
+  /** How far the small one reaches over the ground, cm, to its corners. It says so itself. */
+  range: number = FACE * MAPS.small.ground * Math.SQRT1_2;
+  /** What the small one takes. */
+  readonly cost = new MapCost();
+  private short = { food: false, water: false };
   private readonly finds = new Finds();
   private readonly island: IslandPicture;
   private signed = '';
@@ -79,6 +92,7 @@ export class Maps {
   private age = Infinity;
   private asked: readonly Aim[] | null = null;
   private waypointsWere = -1;
+  private wished: MapWishes | null = null;
 
   constructor(readonly options: MapsOptions) {
     this.known = options.known;
@@ -88,38 +102,54 @@ export class Maps {
   }
 
   /** Once a frame, however many maps there are to be seen. */
-  update({ body, looks, aims, shown }: MapsFrame, dt: number): void {
-    const { her, options } = this, { x, z } = body.forward;
+  update(f: MapsFrame, dt: number): void {
+    const began = performance.now();
+    this.gather(f, dt);
+    this.cost.allMs += performance.now() - began;
+  }
+
+  private gather({ body, looks, aims, needs, shown }: MapsFrame, dt: number): void {
+    const { her, options, short } = this, { x, z } = body.forward;
     her.at = body.at;
     her.height = body.height;
     her.looks = looks;
     if (Math.hypot(x, z) > UPRIGHT) her.facing = (180 - (Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
     this.tiles.her = body.at;
     this.age += dt;
+    const food = runsLow(short.food, needs.food), water = runsLow(short.water, needs.water);
+    if (food !== short.food || water !== short.water) {
+      this.short = { food, water };
+      this.age = Infinity;
+    }
     if (!shown) {
       // What she comes across is remembered all the same.
       if (this.age > 1) {
         this.age = 0;
-        this.finds.look(options.offers());
+        this.finds.look(options.offers(), (at) => this.known.ground(at));
       }
       return;
     }
-    const now = options.below();
-    if (this.age < 1 / MAPS.marks && aims === this.asked && now?.name === this.within?.name && this.waypoints.version === this.waypointsWere) return;
+    const now = options.below(), wishes = options.wishes();
+    if (this.age < 1 / MAPS.marks && wishes === this.wished && aims === this.asked && now?.name === this.within?.name && this.waypoints.version === this.waypointsWere) return;
     this.age = 0;
     this.asked = aims;
+    this.wished = wishes;
     this.within = now;
     this.waypointsWere = this.waypoints.version;
-    this.finds.look(options.offers());
+    this.finds.look(options.offers(), (at) => this.known.ground(at));
     const { known } = this, home = options.home(), design = options.design(), beacons = options.beacons(), of = `${known.versions.ground} ${home} ${design} ${beacons.length}`;
     if (of !== this.placesOf) {
       this.placesOf = of;
       this.places = placeMarks({ known, home, design, heightAt: options.land.heightAt, beacons });
     }
-    const moving = movingMarks({ within: now?.name ?? null, aims, neighbours: options.neighbours(), waypoints: this.waypoints, finds: this.finds.marks(options.has) }), signed = `${signature(moving)}${of} ${now?.name ?? ''} ${this.waypoints.active?.id ?? ''}`;
+    const finds = this.finds.marks(options.has), small = foodShown(finds, wishes.foodSmall, this.short, her.at, this.range), big = foodShown(finds, wishes.foodBig, this.short, her.at, this.range);
+    const moving = movingMarks({ within: now?.name ?? null, aims, neighbours: options.neighbours(), waypoints: this.waypoints }), { mapQuests, mapPins, mapFriends, mapShelters } = wishes;
+    const signed = `${signature(moving)}|${signature(small)}|${signature(big)}|${mapQuests} ${mapPins} ${mapFriends} ${mapShelters} ${of} ${now?.name ?? ''} ${this.waypoints.active?.id ?? ''}`;
     if (signed === this.signed) return;
     this.signed = signed;
-    this.marks = [...this.places, ...moving].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+    const rest = [...this.places, ...moving].filter((m) => isWanted(m, wishes)), laid = (food: readonly MapMark[]): readonly MapMark[] => [...food, ...rest].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+    this.small = laid(small);
+    this.big = laid(big);
     this.marked += 1;
   }
 
