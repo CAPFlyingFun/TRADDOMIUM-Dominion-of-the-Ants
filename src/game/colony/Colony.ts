@@ -409,6 +409,8 @@ export class Colony implements Around, Grounds {
     if (mates.walks !== this.walks) this.begin(mates.walks);
     const many = Math.min(f.many, this.folk.kinds.length);
     if (this.walkers.length > many || (this.walks !== null && this.walkers.length < many)) this.count(many);
+    // Whoever calls is told that nobody can come, too.
+    this.passCalls(f.dt);
     if (this.walkers.length === 0) {
       this.cost_ = null;
       return;
@@ -424,7 +426,6 @@ export class Colony implements Around, Grounds {
       this.still = null;
       if (since > GOES_ON) for (const w of this.walkers) this.place(w);
     }
-    this.passCalls(f.dt);
     if (this.frame % DROPS_EVERY === 0) this.drops = [...this.options.forage.offers()].filter((o) => o.drop && this.leftIn(o.name) > 0).map(({ name, at, round }) => ({ name, body: { at: world(at.x, at.z), height: at.y }, length: round * 2 }));
     let thinks = 0, close = 0;
     for (const w of this.walkers) {
