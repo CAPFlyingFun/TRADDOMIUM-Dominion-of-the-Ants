@@ -688,6 +688,8 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 .stress-live:has(button[hidden]) { padding-right: 18px; }
 /* She plays on while it records: small, and under the compass and the clock. */
 .is-recorder .stress-live { top: calc(90px + var(--safe-t)); height: 34px; padding: 0 3px 0 14px; gap: 10px; border-radius: 17px; font-size: 14px; }
+/* In a fight under the worm's health bar and its button, and clear of how fast it runs. */
+.hud:has(.hud-foe:not([hidden])) .is-recorder .stress-live { top: calc(146px + var(--safe-t)); left: calc(50% + 48px); }
 .is-recorder .stress-live button { height: 28px; min-width: 58px; padding: 0 12px; border-radius: 14px; font-size: 13px; }
 .is-recorder .stress-live button::after { inset: -9px; }
 .stress-over { width: 620px; max-width: 100%; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; box-sizing: border-box; }
