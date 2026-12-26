@@ -37,7 +37,9 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/travel/` | beacons, the rules of travelling, how a beacon looks | `Beacon`, `knownTo`, `whyNot` |
 | `src/game/data/` | the numbers behind all that, as plain JSON that another engine can read too | |
 | `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
-| `src/game/scene/`, `app/`, `ui/` | joining it together, menu, loading | |
+| `src/game/scene/`, `ui/` | joining it together, menu, loading | |
+| `src/game/app/` | the app itself, and what is kept on this phone: her worlds, the characters in them, a shelf for each | `Roster`, `Place`, `Shelf` |
+| `src/game/colony/`, `harvest/`, `school/` | contracts only so far: nestmates who live in the nest, what is left of a dead animal, the tutorial anthill | |
 
 Change a contract only when both sides change in the same commit.
 
@@ -172,7 +174,7 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 
 **A save without a life in it is somebody grown**, with full bars and at level 1: it is from before there were lives, and nobody's ant may wake up tiny. Only a new player hatches.
 
-**Her crop** (`life/crop.ts`) is an ant's second stomach, the social one, and her store on the way: honeydew and water, a list of kinds and amounts with one capacity for all of it, as much again as her own stomach holds. It fills once her own bar is full, and nothing leaves it unless she asks. (A real ant lets some of it through by herself.) `give` moves an amount from one ant's to another's and is where sharing goes. Nothing uses it yet.
+**Her crop** (`life/crop.ts`) is an ant's second stomach, the social one, and her store on the way: honeydew and water, a list of kinds and amounts with one capacity for all of it, as much again as her own stomach holds. It takes whatever there is to eat, of what is solid the juices. One press fills her, and ends when she is full; the next one fills the crop (`forHer` in `forage/Forage.ts`). Nothing leaves it unless she asks. (A real ant lets some of it through by herself.) `give` moves an amount from one ant's to another's and is where sharing goes. Nothing uses it yet.
 
 **What can be eaten and drunk.** Which plant offers what is the engine's to say (`world/ecology`), and `forage/offers.ts` puts it where it can be seen: nectar on a flower, oil in a grass's seed head, sap on a trunk, honeydew under the tip of a broad leaf and low on a bush. The nest's store has honeydew that nestmates brought home: grown ants live on sweet liquid, and solid prey, when it comes, is for the larvae (`kind` in `foods.json` is there for that). **The island has no fresh water of its own yet**, neither drawn nor known to the ecology, so there are drops of dew (`forage/dew.ts`), thrown from the world's seed: many round the nest, one here and there everywhere else, none by the sea. When streams are drawn, `water: null` in `offers.ts` is the place to join them on.
 
@@ -274,6 +276,17 @@ It is hers alone: nothing of it is sent, and it lies on her character's shelf as
 Playing alone, the host in the phone hands over its `RoomSave` every five seconds, when the game is put away and when it is left (`openLocalWorld` in `net/link.ts`), and `app/savedGame.ts` keeps it. The next time the menu says Continue: she stands where she stood, on a trunk or under a leaf (`ants/arrive.ts`), what she moved lies where she left it, and the sun is where it was, because her world stands still without her. If she was flying she is on the ground below. A room is kept by its server in the same words, but goes on without her. The world's settings are kept apart, so that new defaults still reach old worlds.
 
 **What is added to a save must be allowed to be missing.** And a moved pebble is known by its name, which only says which one in which square: whenever the ground is laid out another way, `LAY` in `ground/things.ts` goes up by one. `tests/game/lay.test.ts` fails if that was forgotten.
+
+## The menu
+After the pictures Joshua and ChatGPT made (Menu Shell v1). `ui/Menu.ts` is plain DOM with a page for each step: title, worlds, room, colony, making an ant, where she hatches, saves, settings. It shows what `app/roster.ts` knows and hands back a `Choice`; it starts nothing itself. All its sizes go by one unit, `--u`, a point on a phone of 932 by 430, so it looks the same on any screen. The backgrounds are in `public/menu/`; those with `empty` in their name have no ant in them.
+
+**She stands on her log in 3D** (`ui/menu/Showcase.ts`): the same `AntView` as in the game, drawn by the game's own renderer over the picture without an ant, 30 times a second at most and only on the two pages that show her. A finger turns her, two bring her nearer. Where she stands goes by the picture, so another picture needs other numbers at the top of that file.
+
+**A character is a person in a save** (`app/roster.ts`), known by her player id, and level, growth, home and health are read out of the save and written down nowhere else. The roster keeps only what a save doesn't know: names of worlds, who has been made and hasn't hatched yet, colours, and who she is in which room. Several of hers live in one world, one at a time: the host keeps everybody but the helpers. **The one ant there was before v3.0.51 is the first character of the first world**, under the same keys as ever (`dominion.game`, `dominion.world`, `dominion.player`): nothing was moved. Another world has its own name behind those keys. What belongs to a character and not to the world (lessons, tracked quests, what she has discovered, waypoints) is on her shelf, `dominion.her.<id>.<what>` (`app/shelf.ts`), and goes with her when she is deleted.
+
+**Colours** (`ants/looks.ts`) are a tint over her own skin, and only on her own phone so far.
+
+**Behind the loading screen** everything is made ready: her portrait, the ground, the plants round her, every shader. Until `World.begin` nothing of the game's screen is seen or filled in, and no frame counts for the FPS or for automatic settings.
 
 ## Grab, carry, drop
 From Thronemound's Carry Room and what came after it there (`CarryScene.ts`, `mandibleReach.ts`, `islandCarry.ts`, `Prop`). One system for every ant (`carry/`).
