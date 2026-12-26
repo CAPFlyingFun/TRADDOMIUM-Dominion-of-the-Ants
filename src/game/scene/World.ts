@@ -198,6 +198,11 @@ export class World {
   private readonly frames = new FrameCount();
   /** The last two seconds of them. */
   private readonly pace = new FrameWindow();
+  /** Time the page is out of sight is in neither of them. */
+  private readonly onAway = (): void => {
+    this.frames.away();
+    this.pace.away();
+  };
   /** What Auto sharpness has come to. */
   private readonly hold = new HoldFps();
   /** What the camera sees, and what of the plants and the things on the ground is in it. */
@@ -253,6 +258,7 @@ export class World {
       this.setGraphics(s);
     });
     const { link, identity } = options;
+    document.addEventListener('visibilitychange', this.onAway);
     this.passes = new TwoPass(options.gl, island.seam.value);
     this.passes.setFov(mine.now.fov);
     this.sharpen();
@@ -578,7 +584,7 @@ export class World {
     cockpit.travel = ways !== null && body.mode === 'surface' && !down;
     this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
-      link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
+      link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
       arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, foe: this.fight?.now ?? null, ways, journey: this.life.journey,
     });
   }
@@ -1146,6 +1152,7 @@ export class World {
   }
 
   dispose(): void {
+    document.removeEventListener('visibilitychange', this.onAway);
     this.offCorrection();
     this.offNo();
     this.helpers?.dispose();

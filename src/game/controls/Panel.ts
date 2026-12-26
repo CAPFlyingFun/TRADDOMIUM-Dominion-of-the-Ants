@@ -3,11 +3,13 @@
  * up; the world carries on. The journal and the settings are screens of their own
  * (`JournalScreen.ts`, `SettingsScreen.ts`).
  */
+import { INFO_CHOICES, type InfoChoice } from '../mine';
 import type { Journal } from '../quest/view';
 import { JournalScreen, type JournalOptions } from './JournalScreen';
 import { TravelPage, type TravelOptions } from './TravelPage';
 import type { Ways } from '../ui/ways';
 import { SettingsScreen, type SettingsScreenOptions } from './SettingsScreen';
+import { Choices } from './widgets';
 
 export type { PicturesNow } from './SettingsScreen';
 
@@ -18,22 +20,12 @@ export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'on
   readonly onOpen: (open: boolean) => void;
 }
 
-const TEST_KEY = 'dominion.testInfo';
-
-function readTestInfo(): boolean {
-  try {
-    return localStorage.getItem(TEST_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 export class Panel {
   readonly element = document.createElement('div');
-  testInfo = readTestInfo();
   private readonly settings: SettingsScreen;
   private readonly journal: JournalScreen;
   private readonly travel: TravelPage;
+  private readonly offMine: () => void;
 
   constructor(private readonly options: PanelOptions) {
     const { element } = this;
@@ -46,14 +38,15 @@ export class Panel {
         <button type="button" class="panel-big panel-settings">Settings</button>
         <button type="button" class="panel-big panel-leave">Leave</button>
         <p class="panel-where" hidden></p>
-        <div class="panel-foot">
-          <button type="button" class="panel-switch" role="switch"><i></i>Test info</button>
-          <span class="panel-version"></span>
-        </div>
+        <span class="panel-version"></span>
       </section>`;
     const find = (name: string): HTMLElement => element.querySelector(`.panel-${name}`) as HTMLElement;
     find('version').textContent = options.version;
-    const test = find('switch');
+    // How much it says of how fast it runs, while she plays.
+    const { mine } = options, info = new Choices<InfoChoice>('Performance', INFO_CHOICES, (id) => mine.change({ testInfo: id }));
+    find('version').before(info.element);
+    info.show(mine.now.testInfo);
+    this.offMine = mine.onChange((s) => info.show(s.testInfo));
     const ways = { onBack: () => this.turnTo('home'), onResume: () => this.close() };
     this.settings = new SettingsScreen({ ...options, ...ways });
     this.journal = new JournalScreen({ pins: options.pins, onPinned: options.onPinned, ...ways });
@@ -64,17 +57,6 @@ export class Panel {
     find('journal').addEventListener('click', () => this.turnTo('journal'));
     find('settings').addEventListener('click', () => this.turnTo('settings'));
     find('leave').addEventListener('click', () => options.onLeave());
-    const showTest = (): void => test.setAttribute('aria-checked', String(this.testInfo));
-    showTest();
-    test.addEventListener('click', () => {
-      this.testInfo = !this.testInfo;
-      showTest();
-      try {
-        localStorage.setItem(TEST_KEY, this.testInfo ? '1' : '0');
-      } catch {
-        // Storage can be off or full. The switch works until the game is closed.
-      }
-    });
     // A tap beside the card goes back to the game.
     element.addEventListener('click', (e) => {
       if (e.target === element) this.close();
@@ -132,6 +114,7 @@ export class Panel {
   }
 
   dispose(): void {
+    this.offMine();
     this.settings.dispose();
     this.journal.dispose();
     this.travel.dispose();

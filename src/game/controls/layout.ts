@@ -21,6 +21,8 @@ export interface Movable {
   readonly element: HTMLElement;
   /** Its size before anyone changes it. Left out: 1. */
   readonly size?: number;
+  /** Points of it that hang out under its box, at size 1. They are kept clear of the others too. */
+  readonly hangs?: number;
   /** It moves itself: only its place is kept here. */
   readonly own?: boolean;
   /** A button: it has a shape, and a place of its own in each layout. In the air it is this one. */

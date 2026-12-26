@@ -13,7 +13,7 @@ import type { AntDetail } from '../graphics';
 import { ANT_KINDS, canFly } from '../ants/kinds';
 import { isFlying } from '../ants/motion';
 import { levelAt, PACES, speedAt } from '../ants/paces';
-import { MineBox } from '../mine';
+import { MineBox, type InfoChoice } from '../mine';
 import type { LinkState, LinkStatus } from '../net/link';
 import { farTo, nextOf, type Aim } from '../guide/aims';
 import type { Way } from '../trail/Trails';
@@ -28,6 +28,7 @@ import { homeWords } from '../ui/placeNames';
 import type { Ways } from '../ui/ways';
 import { cockpit } from './cockpit';
 import { DeathCard } from './DeathCard';
+import { compactWords, folded, framesWords, UNKNOWN, type Lately } from './frameWords';
 import { ICONS } from './icons';
 import { JourneyView, type Journey } from './JourneyView';
 import { LayoutBox } from './layout';
@@ -38,7 +39,7 @@ import { Panel, type PicturesNow } from './Panel';
 import { Pins } from './pins';
 import { LessonCard } from './LessonCard';
 import { DoneCard, newsOf, QueenCard } from './QuestCards';
-import { QuestMarks, STRIP } from './QuestMarks';
+import { QuestMarks, STRIP, TAG } from './QuestMarks';
 import { QuestTracker } from './QuestTracker';
 import { Vitals } from './Vitals';
 
@@ -56,6 +57,8 @@ export interface HudFrame {
   /** Frames a second, counted twice a second, and what the slowest moment lately came to. */
   readonly fps: number;
   readonly slowest: number;
+  /** And over the last two seconds. Read only while it is shown. */
+  readonly lately?: Lately;
   /** How sharp the picture is just now, in words. */
   readonly sharpness: string;
   /** What the last picture was drawn with. */
@@ -180,7 +183,9 @@ export class Hud {
   private readonly alert: Line;
   private readonly people: Line;
   private readonly loading: Line;
+  /** How fast it runs, in one line or in all of them. */
   private readonly test: Line;
+  private readonly mine: MineBox;
 
   private frames = 0;
   private stripAt = NaN;
@@ -203,8 +208,8 @@ export class Hud {
   private home: string | null = null;
   private foe: HudFrame['foe'] = null;
   private ways: Ways | null = null;
-  /** Was the test info on when it was last told? */
-  private told = false;
+  /** How much of that there was when it was last told. */
+  private told: InfoChoice = 'off';
   /** What her paces were last worked out for. */
   private pacedFor: { kind: string; growth: number; settings: WorldSettings } | null = null;
   private readonly layout: LayoutBox;
@@ -213,6 +218,7 @@ export class Hud {
 
   constructor(private readonly options: HudOptions) {
     const { element } = this;
+    this.mine = options.mine ?? new MineBox();
     this.pins = new Pins(options.shelf);
     this.lessons = new Lessons(options.shelf);
     this.lesson = new LessonCard({ lessons: this.lessons, piece: (id) => (id === 'call' ? element.querySelector<HTMLElement>('.foe-call') : this.layout.items.find((i) => i.id === id)?.element ?? null) });
@@ -220,16 +226,15 @@ export class Hud {
     element.className = 'hud';
     element.innerHTML = `
       <div class="hud-top">
-        <div class="hud-compass" aria-hidden="true"><div class="hud-dial"><div class="hud-strip">${stripMarks()}</div></div><div class="hud-marks"></div></div>
-        <div class="hud-aim"></div>
+        <div class="hud-compass"><div class="hud-dial" aria-hidden="true"><div class="hud-strip">${stripMarks()}</div></div><div class="hud-aim"></div><div class="hud-marks" aria-hidden="true"></div></div>
         <div class="hud-foe" hidden><span></span><b></b><i><u></u></i><button type="button" class="foe-call">Call for help</button></div>
         <div class="hud-place"></div>
         <div class="hud-alert" role="status"></div>
       </div>
       <div class="hud-side">
+        <div class="hud-test"></div>
         <div class="hud-people"></div>
         <div class="hud-loading"></div>
-        <div class="hud-test"></div>
       </div>
       <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}</button>`;
     element.prepend(this.end.element, this.journey.element, this.vitals.element, this.needs.element, this.tracker.element);
@@ -248,7 +253,7 @@ export class Hud {
     this.loading = new Line(find('loading'));
     this.test = new Line(find('test'));
     this.panel = new Panel({
-      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), mine: options.mine ?? new MineBox(), pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
+      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), mine: this.mine, pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);
@@ -264,8 +269,8 @@ export class Hud {
       antTriangles: options.antTriangles,
     });
     this.layout = options.layout ?? new LayoutBox();
-    for (const [name, label] of [['vitals', 'Portrait and stamina'], ['needs', 'Health, food and water'], ['quests', 'Quests'], ['compass', 'Compass'], ['aim', 'What is nearest'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {
-      this.off.push(this.layout.track({ id: name, label, element: find(name) }));
+    for (const [name, label] of [['vitals', 'Portrait and stamina'], ['needs', 'Health, food and water'], ['quests', 'Quests'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, performance'], ['menu', 'Menu']]) {
+      this.off.push(this.layout.track({ id: name, label, element: find(name), hangs: name === 'compass' ? TAG : 0 }));
     }
     element.append(this.panel.element);
     const menu = find('menu');
@@ -338,19 +343,21 @@ export class Hud {
 
     if (f.loadingSquares === 0) this.loadingSince = null;
     else this.loadingSince ??= now;
-    this.loading.say(this.loadingSince !== null && now - this.loadingSince > LOADING_AFTER && !this.panel.testInfo ? 'Loading land nearby' : '');
+    const { testInfo } = this.mine.now;
+    this.loading.say(this.loadingSince !== null && now - this.loadingSince > LOADING_AFTER && testInfo !== 'detailed' ? 'Loading land nearby' : '');
 
-    const { testInfo } = this.panel;
-    if (!testInfo) this.test.say('');
+    if (testInfo === 'off') this.test.say('');
     // Asked for just now, it doesn't wait.
     if (now - this.toldAt < TELL && testInfo === this.told) return;
     this.told = testInfo;
     this.toldAt = now;
     this.panel.tell(f.fps, f.slowest, arrivingWords(f.arrived));
-    if (testInfo) {
+    const { lately = UNKNOWN } = f;
+    if (testInfo === 'compact') this.test.say(compactWords(f.fps, lately));
+    else if (testInfo === 'detailed') {
       const room = link.roundTripMs === null ? '' : `\n${link.roundTripMs.toFixed(0)} ms to the room\n${link.refused} moves refused`;
-      const dress = this.options.pictures === undefined ? '' : `\n${this.options.pictures.brief}`;
-      this.test.say(`${f.fps.toFixed(0)} FPS now, slowest moment ${f.slowest.toFixed(0)}\nSharpness: ${f.sharpness}\nTriangles: ${trianglesWords(f.triangles)}\n${f.loadingSquares} squares loading${dress}${room}`);
+      const dress = this.options.pictures === undefined ? '' : `\n${folded(this.options.pictures.brief)}`;
+      this.test.say(`${framesWords(f.fps, f.slowest, lately)}\n${folded(`Sharpness: ${f.sharpness}`)}\n${folded(`Triangles: ${trianglesWords(f.triangles)}`)}\n${f.loadingSquares} squares loading${dress}${room}`);
     }
   }
 
