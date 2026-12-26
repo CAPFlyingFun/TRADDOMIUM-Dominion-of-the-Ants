@@ -1221,17 +1221,57 @@ describe('the menu panel', () => {
     expect(all()).not.toContain('worker 1.6');
   });
 
-  it('keeps the test numbers behind their switch and remembers it on this phone', () => {
+  /** The performance display: off, one line, or all of it. */
+  const info = (id: string): HTMLElement => ui.querySelector(`.panel-home [data-choice="${id}"]`) as HTMLElement;
+  const lately = { average: 48.8, lowest: 31.25 };
+
+  it('says how fast it runs in one line, in all of them or not at all, and remembers which on this phone', () => {
     const h = screen();
     h.update(hudFrame());
     expect(part('hud-test').hidden).toBe(true);
-    part('panel-switch').click();
-    for (let i = 0; i < 40; i++) h.update(hudFrame('worker', { loadingSquares: 2 }));
-    expect(part('hud-test').textContent).toBe('60 FPS now, slowest moment 41\nSharpness: 2x\nTriangles: 457,000 seen, 39,000 in shadows\n2 squares loading');
+    expect(info('off').getAttribute('aria-checked')).toBe('true');
+    info('compact').click();
+    h.update(hudFrame('worker', { loadingSquares: 2, lately }));
+    expect(part('hud-test').textContent).toBe('60 FPS · avg 49 · low 31');
+    info('detailed').click();
+    h.update(hudFrame('worker', { loadingSquares: 2, lately }));
+    expect(part('hud-test').textContent).toBe('60 FPS · avg 49 · low 31\nSlowest moment 41\nFrame 20.5 ms, worst 32.0\nSharpness: 2x\nTriangles: 457,000 seen,\n39,000 in shadows\n2 squares loading');
     h.dispose();
     const again = screen();
     again.update(hudFrame());
     expect(part('hud-test').hidden).toBe(false);
+    info('off').click();
+    again.update(hudFrame());
+    expect(part('hud-test').hidden).toBe(true);
+  });
+
+  it('has all of it where the test info was on up to v3.0.50, and none where it was off', () => {
+    localStorage.setItem('dominion.mine', JSON.stringify({ fov: 70 }));
+    localStorage.setItem('dominion.testInfo', '1');
+    expect(new MineBox().now).toEqual({ ...MY_DEFAULTS, fov: 70, testInfo: 'detailed' });
+    // Once, and from then on it is what she picks.
+    new MineBox().change({ testInfo: 'compact' });
+    expect([new MineBox().now.testInfo, localStorage.getItem('dominion.testInfo')]).toEqual(['compact', null]);
+    localStorage.clear();
+    localStorage.setItem('dominion.testInfo', '0');
+    expect(new MineBox().now).toEqual(MY_DEFAULTS);
+  });
+
+  it('writes how fast it runs no more than four times a second', () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    try {
+      const h = screen(), seen = new Set<string | null>();
+      info('compact').click();
+      for (let i = 0; i < 120; i += 1) {
+        vi.advanceTimersByTime(1000 / 60);
+        h.update(hudFrame('worker', { fps: 100 + i, lately }));
+        seen.add(part('hud-test').textContent);
+      }
+      expect(seen.size).toBeGreaterThan(5);
+      expect(seen.size).toBeLessThanOrEqual(9);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('steps in whole steps, even from an end that isn’t one', () => {
@@ -1306,6 +1346,22 @@ describe('Edit controls', () => {
     const spots: Record<string, [number, number]> = { paces: [0, 180], view: [250, -180], vitals: [-350, -180], needs: [-350, -60], quests: [330, -100], compass: [0, -190], place: [0, -140], alert: [0, -90], side: [-350, -130], menu: [380, -180] };
     for (const [id, [dx, dy]] of Object.entries(spots)) drag(id, dx, dy);
   };
+
+  it('keeps clear what hangs from the compass, and puts the compass itself where it was dropped', () => {
+    const { layout } = start();
+    // It is 60 by 40 here like all else, and the tag under it 25 more.
+    expect([outline('compass').style.height, outline('place').style.height]).toEqual(['65px', '40px']);
+    expect([part('hud-aim').hidden, part('hud-aim').textContent]).toEqual([false, 'Dew85 cm']);
+    spread();
+    drag('compass', 0, 5);
+    const at = layout.point('compass')!;
+    // Its box' middle, and not that of the outline, which is lower by half the tag. The top of the screen is what it ends at.
+    expect(outline('compass').style.transform).toBe(`translate(${at.x - 30}px, ${at.y - 20}px)`);
+    drag('compass', 0, -300);
+    expect(layout.point('compass')!.y).toBeCloseTo(20, 5);
+    drag('compass', 0, 600);
+    expect(layout.point('compass')!.y).toBeLessThanOrEqual(430 - 25 - 20);
+  });
 
   it('shows every control there is, hers to use now or not, and stills the game under them', () => {
     const { c } = start();

@@ -65,6 +65,8 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   /** What the browser is asked for when the picture is first set up, so either counts from the next start on. */
   readonly power: PowerChoice;
   readonly smoothEdges: boolean;
+  /** How much she is told of how fast it runs while she plays. */
+  readonly testInfo: InfoChoice;
   /** What automatic settings leave as it is (`tune/autoRun.ts`). */
   readonly autoLocks: readonly TuneId[];
 }
@@ -72,6 +74,10 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
 /** `PaintWay` in `ground/paint.ts`. */
 export const GROUND_SHADERS = [{ id: 'new', label: 'Painted once' }, { id: 'each', label: 'Every frame' }, { id: 'original', label: 'Original' }] as const;
 export type GroundShader = (typeof GROUND_SHADERS)[number]['id'];
+
+/** Nothing, one short line, or everything (`controls/frameWords.ts`). */
+export const INFO_CHOICES = [{ id: 'off', label: 'Off' }, { id: 'compact', label: 'Compact' }, { id: 'detailed', label: 'Detailed' }] as const;
+export type InfoChoice = (typeof INFO_CHOICES)[number]['id'];
 
 /** WebGL's `powerPreference`. */
 export const POWER_CHOICES = [{ id: 'high-performance', label: 'High performance' }, { id: 'default', label: 'Default' }] as const;
@@ -110,7 +116,7 @@ const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off',
-  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', groundShader: 'new', power: 'high-performance', smoothEdges: true, autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
+  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -133,6 +139,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (GROUND_SHADERS.some((c) => c.id === from.groundShader)) out.groundShader = from.groundShader;
   if (POWER_CHOICES.some((c) => c.id === from.power)) out.power = from.power;
   if (typeof from.smoothEdges === 'boolean') out.smoothEdges = from.smoothEdges;
+  if (INFO_CHOICES.some((c) => c.id === from.testInfo)) out.testInfo = from.testInfo;
   // All of them at once: a distance that isn't there follows its multiplier again.
   if ('ownReach' in from) out.ownReach = readOwn(from.ownReach);
   if (Array.isArray(from.autoLocks)) {
@@ -150,7 +157,7 @@ const KEY = 'dominion.mine';
 function load(): MySettings {
   try {
     const kept = localStorage.getItem(KEY);
-    return moved(kept === null ? MY_DEFAULTS : readMine(JSON.parse(kept)));
+    return informed(moved(kept === null ? MY_DEFAULTS : readMine(JSON.parse(kept))));
   } catch {
     // Storage can be off, full or holding rubbish.
     return MY_DEFAULTS;
@@ -172,6 +179,16 @@ function moved(now: MySettings): MySettings {
   const next = readMine({ shadows, foliage, view, water }, now);
   keep(next);
   localStorage.setItem(START, JSON.stringify(rest));
+  return next;
+}
+
+/** Up to v3.0.50 the test info was on or off, and kept by itself. On was all there is, so it is `detailed`, once. */
+function informed(now: MySettings): MySettings {
+  const WAS = 'dominion.testInfo', was = localStorage.getItem(WAS);
+  if (was === null) return now;
+  const next = was === '1' ? readMine({ testInfo: 'detailed' }, now) : now;
+  keep(next);
+  localStorage.removeItem(WAS);
   return next;
 }
 
