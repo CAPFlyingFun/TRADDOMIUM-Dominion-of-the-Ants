@@ -1068,8 +1068,10 @@ export class World {
   private keepUp(rawDt: number): void {
     const { sharpness, leastSharp } = this.mine.now;
     if (this.stress?.on === true || this.timing) return;
-    if (sharpness === 'auto') this.hold.add(rawDt, this.holding, mostDots(window.devicePixelRatio), leastSharp);
-    else if (!this.sharper.update(Math.min(rawDt, 0.1), this.under && this.home.deep, this.mine.now, this.mine.tuned.now)) return;
+    if (sharpness === 'auto') {
+      this.sharper.rest();
+      this.hold.add(rawDt, this.holding, mostDots(window.devicePixelRatio), leastSharp);
+    } else if (!this.sharper.update(Math.min(rawDt, 0.1), this.under && this.home.deep, this.mine.now, this.mine.tuned.now)) return;
     this.sharpen();
   }
 
