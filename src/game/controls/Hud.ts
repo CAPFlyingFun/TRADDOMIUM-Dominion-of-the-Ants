@@ -73,7 +73,7 @@ export interface HudFrame {
   /** She is in a nest. */
   readonly within?: boolean;
   /** Whom she fights, and how much of it is left, points. The same object until that changes. */
-  readonly foe?: { readonly name: string; readonly health: number; readonly most: number; readonly calls?: boolean } | null;
+  readonly foe?: { readonly name: string; readonly health: number; readonly most: number; readonly calls?: boolean; readonly grip?: number | null } | null;
   /** How to get to one of them where the way isn't straight. */
   readonly wayOf?: (aim: Aim) => Way | null;
   /** Where she could travel from the place she stands at. The same object until something in it changes. */
@@ -120,6 +120,8 @@ const LOADING_AFTER = 2000;
 const REFUSED_FOR = 4000;
 
 const NOWHERE: readonly Aim[] = [];
+/** With less of her grip left than this she had better let go. */
+const SLIPPING = 0.3;
 /** One who has lived no longer than this, seconds, and learned nothing yet, has just hatched. */
 const NEWBORN = 20;
 /** Nearer than this, cm, she is by what she is to climb, and with her back turned so far from up she is climbing. */
@@ -227,7 +229,7 @@ export class Hud {
     element.innerHTML = `
       <div class="hud-top">
         <div class="hud-compass"><div class="hud-dial" aria-hidden="true"><div class="hud-strip">${stripMarks()}</div></div><div class="hud-aim"></div><div class="hud-marks" aria-hidden="true"></div></div>
-        <div class="hud-foe" hidden><span></span><b></b><i><u></u></i><button type="button" class="foe-call">Call for help</button></div>
+        <div class="hud-foe" hidden><span></span><b></b><i><u></u></i><em class="foe-grip" hidden>Grip<i><u></u></i></em><button type="button" class="foe-call">Call for help</button></div>
         <div class="hud-place"></div>
         <div class="hud-alert" role="status"></div>
       </div>
@@ -400,6 +402,12 @@ export class Hud {
     (element.querySelector('b') as HTMLElement).textContent = `${foe.health} / ${foe.most}`;
     (element.querySelector('u') as HTMLElement).style.transform = `scaleX(${(foe.health / foe.most).toFixed(3)})`;
     (element.querySelector('button') as HTMLElement).hidden = foe.calls !== true;
+    // How much longer her jaws will hold, for as long as they do.
+    const grip = element.querySelector('.foe-grip') as HTMLElement, left = foe.grip ?? null;
+    grip.hidden = left === null;
+    if (left === null) return;
+    grip.classList.toggle('is-slipping', left < SLIPPING);
+    (grip.querySelector('u') as HTMLElement).style.transform = `scaleX(${left.toFixed(2)})`;
   }
 
   /** Something to be proud of, for a moment at the top. */

@@ -18,7 +18,10 @@
  * host for it when she taps. Her head sets off at once; if the answer is no, she
  * lifts it again.
  *
- * BROUGHT HOME: a seed let go of in the food store of a nest is that nest's from
+ * CUT OFF A DEAD ANIMAL (`harvest/`): with her jaws at one, a tap takes a piece of it. Her head goes to it as to a pebble, and the host, who makes
+ * the piece, says which it is.
+ *
+ * BROUGHT HOME: a seed or such a piece let go of in the food store of a nest is that nest's from
  * then on. Her phone sees where it came to lie, and tells the host, who decides.
  * It goes on lying there, and nobody takes it out again.
  *
@@ -49,6 +52,10 @@ import { copy, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import { holdOf, type Hold } from './hold';
 import { findReach, type Found } from './reach';
 import { carriedBy, headAt, newStand, standAt, stationFor, type Gauge, type Stand, type Station } from './team';
+import type { Bite } from '../harvest/contract';
+import { isPiece } from '../harvest/contract';
+import { pieceFor, pieceLoad } from '../harvest/piece';
+import type { Ask } from '../life/happenings';
 import { mostFor, speedOf, strengthOf } from './weight';
 
 /** What the button can do. */
@@ -112,6 +119,17 @@ interface Asked {
   readonly found: Found;
   readonly roll: number;
   t: number;
+  /** It is to be cut off an animal, and has no name yet. */
+  readonly cut?: true;
+}
+
+/** A dead animal, and where on it her jaws are. */
+export interface Carrion {
+  readonly name: string;
+  readonly species: string;
+  /** Points of food that are left of it. */
+  readonly left: number;
+  readonly at: Bite;
 }
 
 /** What I have hold of with others, for whoever wants to help. */
@@ -139,6 +157,9 @@ const COME_ROUND = 0.35, UP_EASE = 0.08;
 /** cm over a floor. What lies on one is a hair's breadth in it, and is asked after from here. */
 const OVER = 0.15;
 
+/** What a piece is called before the host has named it. */
+const LIKE_ANY = 'm:1';
+
 const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
 const matrix = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), at3 = new THREE.Vector3();
@@ -163,7 +184,9 @@ export class Loads {
   private readonly movers: Mover[] = [];
   private readonly off: () => void;
   private asked: Asked | null = null;
-  /** The seed I have let go of, until it is heard where it lies. */
+  /** What her mouth is at, if that is something to cut a piece off, or null. Written by the world. */
+  carrion: Carrion | null = null;
+  /** The seed or the piece I have let go of, until it is heard where it lies. */
   private laying: string | null = null;
   /** What there is to take hold of: all that lies about but what is in a nest's store. It is all `findReach` asks for. */
   private readonly free: ThingStore;
@@ -191,7 +214,13 @@ export class Loads {
     this.here = me.body.at;
     this.free = { square: (size: number, ix: number, iz: number) => detail.lying.square(size, ix, iz), lying: { values: () => this.notStored() } } as unknown as ThingStore;
     for (const thing of link.things.values()) this.hear(thing, false);
-    this.off = link.onThing((thing, fresh) => this.hear(thing, fresh));
+    const offThing = link.onThing((thing, fresh) => this.hear(thing, fresh)), offNo = link.onNo(() => {
+      if (this.asked?.cut === true) this.asked = null;
+    });
+    this.off = () => {
+      offThing();
+      offNo();
+    };
   }
 
   private *notStored(): Generator<Laid> {
@@ -206,6 +235,7 @@ export class Loads {
   get state(): GrabState {
     if (this.mine !== undefined) return 'full';
     if (this.asked !== null) return 'none';
+    if (this.cuts) return 'ready';
     return this.since < LINGER ? 'ready' : this.found !== null && !this.canTake(this.found) ? 'heavy' : 'none';
   }
 
@@ -216,7 +246,13 @@ export class Loads {
 
   /** What has the rim round it and a tap on the button would pick up, in a word, or ''. */
   get offers(): string {
+    if (this.cuts) return 'meat';
     return this.marked === null || this.found === null ? '' : wordOf(this.found.load);
+  }
+
+  /** A tap would cut a piece off an animal. One that lies there cut already comes first. */
+  private get cuts(): boolean {
+    return this.carrion !== null && this.found?.load.look !== LOOK.meat;
   }
 
   /** She has hold of something with others, or of something she can't lift: no hopping and no flying with that. */
@@ -267,6 +303,7 @@ export class Loads {
     }
     if (this.asked !== null) return '';
     this.search(settings, this.marked);
+    if (this.cuts && this.carrion !== null) return this.cut(this.carrion, settings);
     const { found } = this, { body, view } = this.me, gauge = view.gauge(settings);
     if (found === null || gauge === null) return 'Nothing to grab here';
     if (!this.canTake(found)) return `Too heavy ${this.company ? `even for ${MOST_HANDS} ants` : 'for her'}: ${wordOf(found.load)}`;
@@ -277,9 +314,39 @@ export class Loads {
     return '';
   }
 
+  /** A piece off this animal, there. Returns what there is to say about it, or ''. */
+  cut(from: Carrion, settings: WorldSettings): string {
+    const wants = this.mine !== undefined || this.asked !== null ? null : this.slice(from, this.me.body, this.me.body, this.me.view, settings);
+    if (wants === null) return '';
+    this.asked = { found: wants.found, roll: readHoldOut(wants.hold).hold.roll, t: 0, cut: true };
+    this.link.ask({ ask: 'cut', from: from.name, along: from.at.along, hold: wants.hold });
+    return '';
+  }
+
+  /** What the host is to be asked for when somebody else, a nestmate for one, cuts a piece off. Null: she isn't to be seen, or there is nothing. */
+  cutBy(who: string, from: Carrion, settings: WorldSettings): Ask | null {
+    const ant = this.others.find((o) => o.id === who), view = this.viewOf(who), wants = ant === undefined || view === null ? null : this.slice(from, ant, ant.pose, view, settings);
+    return wants === null ? null : { ask: 'cut', from: from.name, along: from.at.along, hold: wants.hold };
+  }
+
+  /** How she would have it. Which piece it is the host says, and one is much like another: the hold fits them all. */
+  private slice({ species, left, at: { at, out } }: Carrion, who: Living, her: Pick<AntPose, 'at' | 'height' | 'up' | 'forward'>, view: AntView, settings: WorldSettings): { readonly found: Found; readonly hold: WireHold } | null {
+    const gauge = view.gauge(settings), piece = pieceFor(who, species, left, settings);
+    if (gauge === null || piece === null || !this.mouthOf(view, b)) return null;
+    const load = pieceLoad(LIKE_ANY, piece), place = newPlace(), grip = v3();
+    // It comes out of the body: half of it is still in there.
+    set(place.up, out.x, out.y, out.z);
+    square(copy(place.forward, her.forward), place.up, her.up);
+    place.wx = at.x;
+    place.height = at.y;
+    place.wz = at.z;
+    const thick = nearestOn(load, inward(place, set(a, b.x - place.wx, b.y - place.height, b.z - place.wz), a), grip), station = stationFor(load, place, grip, her);
+    return { found: { load, place, grip, thick, heavy: false }, hold: graspOf(load, station, place, her, gauge) };
+  }
+
   /** Down it goes, from where it is in her jaws; on the ground just far enough ahead of them that it doesn't land on her. */
   private release({ load, place, way }: Carried): void {
-    this.laying = load.look === LOOK.seed ? load.name : null;
+    this.laying = load.look === LOOK.seed || load.look === LOOK.meat ? load.name : null;
     if (way === 'lies') {
       this.link.drop();
       return;
@@ -325,9 +392,9 @@ export class Loads {
   }
 
   /** The host has spoken. */
-  private hear({ name, n, by = [], at, in: stored }: ThingState, fresh: boolean): void {
+  private hear({ name, n, by = [], at, in: stored, piece }: ThingState, fresh: boolean): void {
     const { detail, link } = this, { me } = link;
-    const load = detail.lying.load(name);
+    const load = !isPiece(name) ? detail.lying.load(name) : piece !== undefined ? pieceLoad(name, piece) : this.carried.get(name)?.load ?? detail.lying.lying.get(name)?.load ?? null;
     if (this.asked?.found.load.name === name && !by.some((h) => h.id === me)) this.asked = null;
     if (load === null) return;
     let c = this.carried.get(name);
@@ -360,7 +427,7 @@ export class Loads {
     const members = by.map((h) => c?.members.find((m) => m.id === h.id) ?? this.join(load, h, h.id === me && asked !== null ? Math.min(asked.t, CARRY.aim) : fresh ? 0 : Infinity));
     if (by.some((h) => h.id === me)) this.asked = null;
     if (c === undefined) {
-      const from = copyPlace(was ?? load.home);
+      const from = copyPlace(was ?? (isPiece(name) ? this.cutFrom(by[0].id, asked) : load.home));
       c = { load, way: 'lies', members, from, t: Infinity, wait: 0, at, n, lies: from, place: copyPlace(from), drawn: false };
       this.carried.set(name, c);
       this.turnTo(c, this.wayOf(c), true, fresh);
@@ -370,6 +437,18 @@ export class Loads {
     }
     for (const m of members) this.holders.set(m.id, c);
     if (fresh && members.some((m) => m.id === me)) this.tell(c, joined);
+  }
+
+  /** Where a piece comes from that nobody has seen before: off the animal where she asked for it, or right at the jaws of whoever has it. */
+  private cutFrom(id: string, asked: Asked | null): Place {
+    const place = newPlace(), view = id === this.link.me ? this.me.view : this.viewOf(id);
+    if (id === this.link.me && asked?.cut === true) return asked.found.place;
+    if (view !== null && this.mouthOf(view, b)) {
+      place.wx = b.x;
+      place.height = b.y;
+      place.wz = b.z;
+    }
+    return place;
   }
 
   /** What she should know about those who have hold of it with her. */
@@ -400,6 +479,7 @@ export class Loads {
       const seen = !first && before !== 'lies' && c.drawn && fresh;
       c.way = way;
       if (c.at !== undefined) c.lies = this.layDown(load, c.n, c.at, seen ? was : null);
+      else if (isPiece(name)) c.lies = copyPlace(was ?? c.from);
       else {
         if (before !== 'lies') detail.goHome(name);
         c.lies = load.home;
@@ -409,7 +489,7 @@ export class Loads {
     }
     if (way === before && !first) return;
     // In somebody's jaws on the way down to it, it stays where it is until they have closed.
-    c.from = copyPlace(was ?? load.home);
+    c.from = copyPlace(was ?? (isPiece(name) ? c.from : load.home));
     const t = Math.min(...c.members.map((m) => m.t));
     c.t = t === Infinity ? Infinity : joined ? Math.min(t, CARRY.aim) : 0;
     c.wait = joined ? CARRY.aim : 0;
@@ -644,7 +724,7 @@ export class Loads {
     const { found } = this, takes = found !== null && this.canTake(found);
     this.since = takes ? 0 : this.mine !== undefined ? Infinity : this.since + dt;
     this.steady += dt;
-    const mark = takes && this.steady >= STEADY ? found : null;
+    const mark = takes && !this.cuts && this.steady >= STEADY ? found : null;
     this.marked = mark?.load.name ?? null;
     this.detail.showMoved(body.at, body.height, movers, mark, mark !== null && this.wantsSeed && mark.load.look === LOOK.seed);
   }
@@ -666,7 +746,7 @@ export class Loads {
     const { body, view } = this.me;
     const was = this.found?.load.name;
     this.looked = 0;
-    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.free, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings), { look: this.wantsSeed ? LOOK.seed : null, name: marked }) : null;
+    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.free, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings), { look: this.carrion !== null ? LOOK.meat : this.wantsSeed ? LOOK.seed : null, name: marked }) : null;
     if (this.found?.load.name !== was) this.steady = 0;
   }
 

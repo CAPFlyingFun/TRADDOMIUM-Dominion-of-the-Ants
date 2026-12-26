@@ -8,14 +8,16 @@
  *   b:kealia.0           a place to travel to and from (`travel/contract.ts`)
  *   f:41                 food that came to be in play: the 41st of this world
  *   s:flower:12.-7.31    where food or water comes up again: a plant, or a drop of dew, by its place (`forage/foods.ts`)
+ *   m:12                 a piece cut off a dead animal: the 12th of this world (`harvest/contract.ts`)
  *   h:7                  an ant raised in a nest, or an insect that was won over
  *   a3                   a player
  *
  * Pure. The server runs this file.
  */
 import { addressOf } from '../ground/thingName';
+import { isPiece } from '../harvest/contract';
 
-export type NameSort = 'thing' | 'insect' | 'nest' | 'beacon' | 'food' | 'source' | 'ally' | 'player';
+export type NameSort = 'thing' | 'insect' | 'nest' | 'beacon' | 'food' | 'source' | 'piece' | 'ally' | 'player';
 
 const SORTS: readonly (readonly [NameSort, RegExp])[] = [
   ['insect', /^i:[a-z-]{2,24}:-?\d{1,6}\.-?\d{1,6}\.\d{1,4}$/],
@@ -30,7 +32,7 @@ const SORTS: readonly (readonly [NameSort, RegExp])[] = [
 /** What sort of thing is called that, or null when nothing can be. */
 export function sortOf(name: unknown): NameSort | null {
   if (typeof name !== 'string') return null;
-  return SORTS.find(([, is]) => is.test(name))?.[0] ?? (addressOf(name) === null ? null : 'thing');
+  return SORTS.find(([, is]) => is.test(name))?.[0] ?? (isPiece(name) ? 'piece' : addressOf(name) === null ? null : 'thing');
 }
 
 export const insectName = (species: string, cx: number, cz: number, i: number): string => `i:${species}:${cx}.${cz}.${i}`;

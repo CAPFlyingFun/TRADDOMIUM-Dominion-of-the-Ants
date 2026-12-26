@@ -50,6 +50,9 @@ export class Hollow {
   private ox = 0;
   private oy = 1;
   private oz = 0;
+  /** Of a tunnel that is still being dug: the last of its pieces that there is, and how much of that. */
+  private ends = Infinity;
+  private share = 1;
   /** The box it all lies in, walls included. */
   readonly low = v3(Infinity, Infinity, Infinity);
   readonly high = v3(-Infinity, -Infinity, -Infinity);
@@ -73,6 +76,23 @@ export class Hollow {
     for (const r of plan.rooms) take(r.at.x, r.at.y, r.at.z, r.wide + 1, r.high + 1);
     this.bars = new Float64Array(bars);
     this.rooms = new Float64Array(plan.rooms.flatMap((r) => [r.at.x, r.at.y, r.at.z, r.wide, r.high, r.floor]));
+  }
+
+  /** Its first tunnel is dug only so far from where it begins, cm, and ends there in the round. All of it: Infinity. */
+  openTo(far: number): void {
+    const { bars } = this;
+    this.ends = Infinity;
+    this.share = 1;
+    let left = far;
+    for (let i = 0; i < this.tunnelOf.length && this.tunnelOf[i] === 0; i += 1) {
+      const long = Math.sqrt(1 / bars[i * BAR + 8]);
+      if (left < long) {
+        this.ends = i * BAR;
+        this.share = Math.max(0, left / long);
+        return;
+      }
+      left -= long;
+    }
   }
 
   private near(x: number, y: number, z: number): Near {
@@ -106,9 +126,10 @@ export class Hollow {
     return byTunnel.size === 0 && rooms.length === 0 ? NOTHING : { bars: [...byTunnel].map(([tunnel, pieces]) => ({ tunnel, pieces })), rooms };
   }
 
-  private bar(o: number, x: number, y: number, z: number, out: Vec3): number {
+  /** `most`: only so much of it is there. */
+  private bar(o: number, x: number, y: number, z: number, out: Vec3, most = 1): number {
     const b = this.bars, px = x - b[o], py = y - b[o + 1], pz = z - b[o + 2], dx = b[o + 3], dy = b[o + 4], dz = b[o + 5];
-    const t = Math.min(1, Math.max(0, (px * dx + py * dy + pz * dz) * b[o + 8]));
+    const t = Math.min(most, Math.max(0, (px * dx + py * dy + pz * dz) * b[o + 8]));
     const ax = px - dx * t, ay = py - dy * t, az = pz - dz * t, d = Math.sqrt(ax * ax + ay * ay + az * az), k = d > 1e-9 ? 1 / d : 0;
     set(out, ax * k, ay * k, az * k);
     return d - b[o + 6] - b[o + 7] * t;
@@ -152,16 +173,18 @@ export class Hollow {
     this.d = Infinity;
     for (let k = 0; k < near.bars.length; k += 1) {
       // Along one tunnel the nearest piece alone counts: rounding them off against each other would swell every joint.
-      const { pieces } = near.bars[k];
+      const { tunnel, pieces } = near.bars[k];
       let least = Infinity, lx = 0, ly = 0, lz = 0;
       for (let i = 0; i < pieces.length; i += 1) {
-        const e = this.bar(pieces[i], x, y, z, g);
+        if (tunnel === 0 && pieces[i] > this.ends) continue;
+        const e = this.bar(pieces[i], x, y, z, g, pieces[i] === this.ends ? this.share : 1);
         if (e >= least) continue;
         least = e;
         lx = g.x;
         ly = g.y;
         lz = g.z;
       }
+      if (least === Infinity) continue;
       set(g, lx, ly, lz);
       this.add(least);
     }
@@ -187,6 +210,7 @@ export class Hollow {
       // A mouth is smooth and round: the ground is drawn with a round hole there.
       if (away < CALM_TO * CALM_TO) calm = Math.min(calm, Math.max(0, (Math.sqrt(away) - CALM) / (CALM_TO - CALM)));
     }
+    calm *= this.plan.rough ?? 1;
     if (calm === 0) return this.told(this.d, this.ox, this.oy, this.oz, out);
     const swell = SWELL * calm, lump = LUMP * calm;
     const ax = x * 0.83 + 1.1, ay = y * 0.91 + 0.4, az = z * 0.79 + 2.3, bx = x * 2.1 + 0.7, by = y * 2.3 + 1.9, bz = z * 1.9 + 0.2;

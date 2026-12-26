@@ -22,6 +22,10 @@
  * knows no pebble by sight, only which square it belongs to and where it was
  * last let go of, and that is enough to say whether she can have reached it.
  *
+ * WHAT IS LEFT OF A DEAD ANIMAL is one number, kept like that of any other source. A piece that somebody cuts off is made here
+ * (`onCut`): what it is worth is taken off that number, and only that comes into a store, once. How the animal lies, and a tunnel a worm has
+ * dug, a phone says and the host keeps (`harvest/carcass.ts`). As wild animals are in worlds of one's own only, so is that.
+ *
  * HOW IT IS WITH EVERYBODY is kept here as well: how hungry, thirsty, hurt and grown
  * each of them is (`life/Keeper.ts`). It runs on only while her phone is with us and
  * she is in the world and not in a menu, so nobody starves while the game is closed.
@@ -44,8 +48,12 @@ import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
 import { terminalSpeed } from '../ants/aero';
 import { canFly, hopHeightOf, topSpeedOf, type AntKindId, type Living } from '../ants/kinds';
 import { REPOSES } from '../ants/repose';
-import { placeOf } from '../forage/foods';
+import { readTunnel, type TunnelState } from '../fight/tunnel';
+import { foodOf, placeOf } from '../forage/foods';
 import { MOST_SOURCES, readSource, type SourceState } from '../forage/Stock';
+import { readCarcass, type CarcassState, type Left } from '../harvest/carcass';
+import { isPiece, pieceName } from '../harvest/contract';
+import { pieceFor } from '../harvest/piece';
 import { Keeper, type Kept } from '../life/Keeper';
 import { grownLife, newLife, readLife, type Life } from '../life/life';
 import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
@@ -54,9 +62,10 @@ import { birthSpot, homeOf, wakeSpot } from '../nest/site';
 import { QuestKeeper } from '../quest/QuestKeeper';
 import type { Quester } from '../quest/deeds';
 import { MOST_FOUND, newProfile, readProfile, type Profile } from '../quest/profile';
-import type { Happened } from '../life/happenings';
+import type { Ask, Happened } from '../life/happenings';
+import { insectParts } from '../life/names';
 import foods from '../data/foods.json';
-import { readSettings, type WorldSettings } from '../settings';
+import { HARVEST, readSettings, type WorldSettings } from '../settings';
 import { beaconNear, beaconOf } from '../travel/beacons';
 import { NO_TRAVEL, type Beacon } from '../travel/contract';
 import { ARRIVALS, arrivalSpot, HERE, placeHere, whyNot } from '../travel/travel';
@@ -72,7 +81,7 @@ import {
   type Hello, type HostMessage, type Person, type Regions, type RoomState, type SorryReason,
 } from './protocol';
 import { HEARD_WITHIN, missingFrom, Surroundings } from './Surroundings';
-import { MOST_HANDS, MOST_MOVED, MOST_MOVED_IN_ALL, MOST_STORED, readThing, type ThingState, type WireHold, type WireSpot } from './things';
+import { MOST_HANDS, MOST_MOVED, MOST_MOVED_IN_ALL, MOST_STORED, readThing, type Holder, type ThingState, type WireHold, type WireSpot } from './things';
 
 // ---- Moving ----------------------------------------------------------------
 /** Slack on top speed, for rounding and for a phone's clock running a touch fast. */
@@ -139,6 +148,10 @@ const REPEAT_GAP_MS = 500;
 /** cm past a thing's place that she may be when she takes hold of it, and from herself when she lets go: a twig's length, and how far she may fly while word of it travels. */
 const ARMS = 60;
 
+// ---- What dead animals leave behind ---------------------------------------------
+/** It is looked over this often, ms. */
+const TIDY_MS = 5_000;
+
 // ---- Living ---------------------------------------------------------------------
 /** However long the host was held up, no more than this of anybody's life goes by at once, ms. */
 const LIVES_MOST_MS = 250;
@@ -195,6 +208,9 @@ export interface RoomSave {
   readonly lay?: number;
   /** Where somebody has eaten or drunk, and what was left. Left out by worlds from before there was eating. */
   readonly sources?: readonly SourceState[];
+  /** Dead animals and a worm's tunnel, and how many pieces were ever cut off: no name is given twice. Left out by worlds from before there was harvesting (up to v3.0.51). */
+  readonly remains?: Left<TunnelState>;
+  readonly pieces?: number;
   readonly people: readonly {
     readonly player: string;
     readonly id: string;
@@ -235,6 +251,9 @@ export interface Connection {
   /** @internal What it has been told of what lies about. */
   readonly around: Surroundings;
 }
+
+/** Whoever does something with her jaws. */
+type Doer = Pick<Member, 'id' | 'ant' | 'life' | 'pose' | 'footing' | 'holding' | 'laid'>;
 
 /** Somebody who has joined this room at some point. Without a seat she is only remembered. */
 interface Member extends Kept {
@@ -307,7 +326,7 @@ const forWire = (life: Life): Life => ({ ...life, owner: null });
 const hasBegun = ({ life, profile }: Member): boolean => life.growth >= HARDLY_GROWN || life.level > 1 || profile.tally.quests > 0;
 
 /** What she is and how grown: how fast and how high she can go follows from that. */
-const antOf = ({ ant, life }: Member): Living => ({ kind: ant, growth: life.growth });
+const antOf = ({ ant, life }: Pick<Member, 'ant' | 'life'>): Living => ({ kind: ant, growth: life.growth });
 
 const MOST_SEATS = 64;
 const HALF_ISLAND = (ISLAND_SPAN / 2) * STEPS_PER_CM;
@@ -346,6 +365,11 @@ export class Host {
   /** How many of them are in each square of the island, but for what lies in a store, and in all. */
   private readonly loose = new Map<number, number>();
   private looseInAll = 0;
+  /** How many pieces were cut off so far, the dead animals they are of, and the tunnel a worm has dug. */
+  private pieces = 0;
+  private readonly carcasses = new Map<string, CarcassState>();
+  private tunnel: TunnelState | null = null;
+  private tidiedAt = -Infinity;
   /** How many were in each region when that was last counted, and when. */
   private regions: Regions = {};
   private countedAt = -Infinity;
@@ -501,7 +525,9 @@ export class Host {
     else if (message.kind === 'ask' && message.ask.ask === 'travel') this.onTravel(link, link.member, message.ask.to, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'fell') {
       if (this.alone) this.keeper.fell(link.member, message.ask.prey, message.ask.size, this.worldMs(nowMs));
-    } else if (message.kind === 'ask') this.keeper.serve(link.member, message.ask, nowMs, this.worldMs(nowMs), (name) => this.isAt(link.member as Member, name));
+    } else if (message.kind === 'ask' && message.ask.ask === 'cut') this.onCut(link, link.member, message.ask.from, message.ask.along, message.ask.hold, nowMs);
+    else if (message.kind === 'ask' && (message.ask.ask === 'lies' || message.ask.ask === 'digs')) this.onLeft(message.ask, nowMs);
+    else if (message.kind === 'ask') this.keeper.serve(link.member, message.ask, nowMs, this.worldMs(nowMs), (name) => this.isAt(link.member as Member, name));
     else if (message.kind === 'rest') link.member.resting = message.on;
     // Nobody to be fair to in a world of one's own. In a room it is turned down without a word.
     else if (message.kind === 'try') {
@@ -604,7 +630,7 @@ export class Host {
     link.port.send({
       kind: 'welcome', you: member.id, worldMs: this.worldMs(nowMs), hostMs: nowMs - this.startedAt,
       at: { wx, wz }, room: this.room(), moved: link.around.open(wx, wz), life: forWire(member.life), profile: member.profile,
-      ...(member.stood === null ? {} : { stood: member.stood }), ...(member.put === 'travel' ? { travelled: true } : {}),
+      ...(member.stood === null ? {} : { stood: member.stood }), ...(member.put === 'travel' ? { travelled: true } : {}), ...(this.carcasses.size > 0 || this.tunnel !== null ? { remains: this.left() } : {}),
     });
     link.around.greet();
   }
@@ -770,7 +796,9 @@ export class Host {
   /** This is so from now on, and everybody hears of it whom it concerns, and always whoever did it. */
   private change(thing: Omit<ThingState, 'n'>, her?: Member): void {
     this.changes += 1;
-    const now: ThingState = { ...thing, n: this.changes }, home = missingFrom(now.name);
+    // A piece says what it is for as long as there is anything to say of it.
+    const piece = thing.piece ?? this.moved.get(thing.name)?.piece;
+    const now: ThingState = { ...thing, ...(piece === undefined ? {} : { piece }), n: this.changes }, home = missingFrom(now.name);
     this.keepOut(now.name, now.by !== undefined || now.at !== undefined ? now : undefined);
     for (const link of this.links) {
       if (link.member === null) continue;
@@ -788,14 +816,39 @@ export class Host {
       return;
     }
     m.holding = name;
-    const { growth } = m.life;
-    this.change({ name, by: [...others, { id: m.id, ant: m.ant, ...(growth < 1 ? { grown: Math.round(growth * 1000) / 1000 } : {}), hold }], ...(now?.at === undefined ? {} : { at: now.at }) });
+    this.change({ name, by: [...others, this.holder(m, hold)], ...(now?.at === undefined ? {} : { at: now.at }) });
     this.makeRoom(name);
   }
 
-  private canReach(m: Member, name: string, now: ThingState | undefined): boolean {
+  private holder({ id, ant, life: { growth } }: Doer, hold: WireHold): Holder {
+    return { id, ant, ...(growth < 1 ? { grown: Math.round(growth * 1000) / 1000 } : {}), hold };
+  }
+
+  /**
+   * A piece of a dead animal, as big as she can carry, right into her jaws. What it is worth is no longer in the animal, and the
+   * next one to ask gets what is left.
+   */
+  private onCut(link: Connection, m: Doer, from: string, along: number, hold: WireHold, nowMs: number): void {
+    const worldMs = this.worldMs(nowMs), { stock } = this.keeper, able = !isDead(m.life) && m.holding === null && foodOf(from) === 'meat' && this.isAt(m, from);
+    const piece = able ? pieceFor(antOf(m), insectParts(from)?.species ?? '', stock.left(from, worldMs), this.settings) : null;
+    if (piece === null) {
+      // Somebody was quicker, or it has spoiled.
+      link.around.taste(stock.now(from, worldMs));
+      if (link.member === m) link.port.send({ kind: 'no', words: 'Nothing left to cut off' });
+      return;
+    }
+    this.pieces += 1;
+    m.holding = pieceName(this.pieces);
+    this.change({ name: m.holding, by: [this.holder(m, hold)], piece: { ...piece, cut: Math.round(worldMs) } }, m as Member);
+    this.wasEaten(stock.take(from, piece.worth, worldMs, along));
+    this.makeRoom(m.holding);
+    this.mustSave += 1;
+  }
+
+  private canReach(m: Doer, name: string, now: ThingState | undefined): boolean {
     const home = addressOf(name);
-    if (home === null) return false;
+    // A piece is only where somebody has it or has left it.
+    if (home === null && (!isPiece(name) || now === undefined)) return false;
     if (this.alone) return true;
     const x = m.pose.x / STEPS_PER_CM, z = m.pose.z / STEPS_PER_CM;
     if (now?.by !== undefined) {
@@ -804,6 +857,7 @@ export class Host {
       return first !== undefined && Math.hypot(first.pose.x - m.pose.x, first.pose.z - m.pose.z) / STEPS_PER_CM < ARMS;
     }
     if (now?.at !== undefined) return Math.hypot(now.at[0] / STEPS_PER_CM - x, now.at[2] / STEPS_PER_CM - z) < ARMS;
+    if (home === null) return false;
     const { wx, wz } = squareMiddle(home), half = spanOf(home.size) / 2;
     return Math.hypot(Math.max(0, Math.abs(wx - x) - half), Math.max(0, Math.abs(wz - z) - half)) < ARMS;
   }
@@ -840,16 +894,17 @@ export class Host {
   /**
    * What she has just laid down in the store of a nest is that nest's from now on. That it really is something to eat the
    * host has to take her phone's word for, as with all that lies about; that it is as small as a seed, and lies there, it can see.
+   * What a piece of an animal is worth it knows.
    */
   private onDeliver(m: Member, name: string, to: string, nowMs: number): void {
     const thing = this.moved.get(name), place = placeOf(to, this.settings.nestDesign);
-    if (isDead(m.life) || place === null || m.laid !== name || thing?.at === undefined || thing.by !== undefined || thing.in !== undefined || addressOf(name)?.size !== CRUMBS) return;
+    if (isDead(m.life) || place === null || m.laid !== name || thing?.at === undefined || thing.by !== undefined || thing.in !== undefined || (thing.piece === undefined && addressOf(name)?.size !== CRUMBS)) return;
     if (Math.hypot(thing.at[0] / STEPS_PER_CM - place.wx, thing.at[2] / STEPS_PER_CM - place.wz) > place.within) return;
     m.laid = null;
     this.change({ name, at: thing.at, in: to });
     const lies = [...this.moved.values()].filter((t) => t.in === to);
     for (const t of lies.slice(0, Math.max(0, lies.length - MOST_STORED))) this.change({ name: t.name });
-    this.wasEaten(this.keeper.stock.add(to, foods.delivered, this.worldMs(nowMs)));
+    this.wasEaten(this.keeper.stock.add(to, thing.piece?.worth ?? foods.delivered, this.worldMs(nowMs)));
     this.hasHappened({ what: 'delivered', who: m.id, thing: name, to }, undefined, nowMs);
     this.mustSave += 1;
   }
@@ -877,6 +932,31 @@ export class Host {
       this.change({ name: t.name });
       if (!full() && this.looseInAll <= MOST_MOVED_IN_ALL) return;
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // What dead animals leave behind
+  // ---------------------------------------------------------------------------
+
+  /** How one that was brought down lies, and how far a worm's tunnel is dug. Only in a world of her own: there her phone runs the animals. */
+  private onLeft(ask: Extract<Ask, { ask: 'lies' | 'digs' }>, nowMs: number): void {
+    if (!this.alone) return;
+    if (ask.ask === 'digs') this.tunnel = ask.tunnel;
+    else if (this.keeper.stock.has(ask.carcass.name, this.worldMs(nowMs))) this.carcasses.set(ask.carcass.name, ask.carcass);
+    this.mustSave += 1;
+  }
+
+  private left(): Left<TunnelState> {
+    return { carcasses: [...this.carcasses.values()].filter((c) => this.keeper.stock.has(c.name, this.worldNow())), tunnel: this.tunnel };
+  }
+
+  /** Now and then: an animal nothing is left of is forgotten, and a piece that has lain about for too long is gone. */
+  private spoil(nowMs: number): void {
+    if (nowMs - this.tidiedAt < TIDY_MS) return;
+    this.tidiedAt = nowMs;
+    const worldMs = this.worldMs(nowMs);
+    for (const name of [...this.carcasses.keys()]) if (!this.keeper.stock.has(name, worldMs)) this.carcasses.delete(name);
+    for (const { name, piece, by, in: stored } of [...this.moved.values()]) if (piece !== undefined && by === undefined && stored === undefined && worldMs - (piece.cut ?? 0) > HARVEST.lasts * 60_000) this.change({ name });
   }
 
   // ---------------------------------------------------------------------------
@@ -925,7 +1005,7 @@ export class Host {
   }
 
   /** Can she have her mouth at the source of this name? As with a pebble: it knows about where that is, and not how high. */
-  private isAt(m: Member, name: string): boolean {
+  private isAt(m: Pick<Member, 'pose'>, name: string): boolean {
     const place = placeOf(name, this.settings.nestDesign);
     if (place === null) return false;
     return this.alone || Math.hypot(m.pose.x / STEPS_PER_CM - place.wx, m.pose.z / STEPS_PER_CM - place.wz) < place.within + ARMS;
@@ -1226,6 +1306,7 @@ export class Host {
       around.step(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM, !m.placed);
     }
     this.countRegions(nowMs);
+    this.spoil(nowMs);
   }
 
   /** Send one phone whatever has changed around its ant. */
@@ -1284,9 +1365,9 @@ export class Host {
     // Nobody holds anything after a restart: it lies where she stood.
     const things = [...this.moved.values()].map((t): ThingState => {
       const f = t.by === undefined ? undefined : this.byId(t.by[0].id)?.footing;
-      return f === undefined ? t : { name: t.name, n: t.n, at: [f.x, f.height, f.z, f.turn] };
+      return f === undefined ? t : { name: t.name, n: t.n, at: [f.x, f.height, f.z, f.turn], ...(t.piece === undefined ? {} : { piece: t.piece }) };
     });
-    return { format: 1, at: nowMs, lay: LAY, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, sources: this.keeper.stock.list(this.worldMs(nowMs)), people };
+    return { format: 1, at: nowMs, lay: LAY, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, sources: this.keeper.stock.list(this.worldMs(nowMs)), remains: this.left(), pieces: this.pieces, people };
   }
 
   private restore(raw: unknown, nowMs: number): void {
@@ -1299,9 +1380,12 @@ export class Host {
     this.bornAt = Math.min(nowMs, this.alone && saved.at !== undefined ? nowMs - Math.max(0, saved.at - saved.bornAt) : saved.bornAt);
     this.joined = saved.joined;
     // Laid out anew since, a name would mean another pebble.
-    for (const raw of (saved.lay ?? 1) === LAY ? saved.things ?? [] : []) {
+    const same = (saved.lay ?? 1) === LAY;
+    this.pieces = Number.isSafeInteger(saved.pieces) ? Math.max(0, saved.pieces as number) : 0;
+    for (const raw of saved.things ?? []) {
       const t = readThing(raw);
-      if (t?.at === undefined) continue;
+      if (t?.at === undefined || (!same && !isPiece(t.name))) continue;
+      if (isPiece(t.name)) this.pieces = Math.max(this.pieces, Number(t.name.slice(2)));
       this.keepOut(t.name, t);
       this.changes = Math.max(this.changes, t.n);
     }
@@ -1309,6 +1393,11 @@ export class Host {
       const source = readSource(raw);
       if (source !== null) this.keeper.stock.put(source);
     }
+    for (const raw of saved.remains?.carcasses ?? []) {
+      const carcass = readCarcass(raw);
+      if (carcass !== null) this.carcasses.set(carcass.name, carcass);
+    }
+    this.tunnel = readTunnel(saved.remains?.tunnel);
     for (const p of saved.people) {
       // SOMEBODY WITHOUT A LIFE IS GROWN. Up to v3.0.34 everybody was, and those worlds are still being played: Joshua's own
       // Flyer is in one. She must not wake up tiny and unable to fly because of an update, so only who is new hatches.

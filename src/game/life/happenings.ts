@@ -7,20 +7,29 @@
  *
  * Pure. The server runs this file.
  */
+import { readTunnel, type TunnelState } from '../fight/tunnel';
+import { readCarcass, type CarcassState } from '../harvest/carcass';
+import { readHold, type WireHold } from '../net/things';
 import { STAT_IDS, type StatId } from './life';
 import { sortOf } from './names';
 
 /**
  * What a phone may ask for. The host checks that she can reach it, that there is any, and that it is hers. Eating or drinking from
  * her own name is having some of what she carries in her crop. What she delivers she has just let go of in the store of that nest.
+ * `along`: where on a dead animal her jaws are, 0 its head .. 1 its end.
  */
 export type Ask =
-  | { readonly ask: 'eat' | 'drink'; readonly from: string }
+  | { readonly ask: 'eat' | 'drink'; readonly from: string; readonly along?: number }
+  /** A piece of a dead animal, as big as she can carry, and how she will have it in her jaws. What comes of it is told as of anything else that is grabbed. */
+  | { readonly ask: 'cut'; readonly from: string; readonly along: number; readonly hold: WireHold }
   | { readonly ask: 'deliver'; readonly thing: string; readonly to: string }
   | { readonly ask: 'travel'; readonly to: string }
   | { readonly ask: 'spend'; readonly on: StatId }
   /** She has brought down a wild animal, so many times as big as the one in the species table. Only in a world of her own: there is nobody else it could be taken from. */
-  | { readonly ask: 'fell'; readonly prey: string; readonly size: number };
+  | { readonly ask: 'fell'; readonly prey: string; readonly size: number }
+  /** And how it has come to lie; and the tunnel a worm has dug, as far as it is, or that it is no more. The same goes for these. */
+  | { readonly ask: 'lies'; readonly carcass: CarcassState }
+  | { readonly ask: 'digs'; readonly tunnel: TunnelState | null };
 
 /** What the host says came of it, or of the world going its way. `who` is always the name of a living thing. */
 export type Happened =
@@ -73,13 +82,25 @@ export class Happenings {
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, size } = raw as Record<string, unknown>, sort = sortOf(from);
+  const { ask, from, thing, to, on, prey, size, along, hold, carcass, tunnel } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
   switch (ask) {
     case 'eat':
     case 'drink':
-      return sort === 'source' || sort === 'nest' || sort === 'food' || sort === 'player' || sort === 'insect' ? { ask, from: from as string } : null;
+      return sort === 'source' || sort === 'nest' || sort === 'food' || sort === 'player' || sort === 'insect' ? { ask, from: from as string, ...(place === null ? {} : { along: place }) } : null;
+    case 'cut': {
+      const held = readHold(hold);
+      return sort === 'insect' && place !== null && held !== null ? { ask, from: from as string, along: place, hold: held } : null;
+    }
+    case 'lies': {
+      const lies = readCarcass(carcass);
+      return lies === null ? null : { ask, carcass: lies };
+    }
+    case 'digs': {
+      const dug = readTunnel(tunnel);
+      return dug === null && tunnel !== null ? null : { ask, tunnel: dug };
+    }
     case 'deliver':
-      return sortOf(thing) !== 'thing' || sortOf(to) !== 'nest' ? null : { ask, thing: thing as string, to: to as string };
+      return (sortOf(thing) !== 'thing' && sortOf(thing) !== 'piece') || sortOf(to) !== 'nest' ? null : { ask, thing: thing as string, to: to as string };
     case 'travel':
       return sortOf(to) === 'beacon' || sortOf(to) === 'nest' ? { ask, to: to as string } : null;
     case 'fell':

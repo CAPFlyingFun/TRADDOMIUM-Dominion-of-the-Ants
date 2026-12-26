@@ -90,6 +90,7 @@ export class HostedLink implements WorldLink {
   life: Life;
   readonly happenings = new Happenings();
   readonly stock = new Stock();
+  remains: WorldLink['remains'] = null;
   profile: Profile = newProfile();
   private readonly wakings = new Set<(at: WorldPoint, travelled: boolean) => void>();
   /** Where the host has put her last, as the game knows. */
@@ -511,6 +512,7 @@ export class HostedLink implements WorldLink {
     this.ageAt = now;
     this.begin = world(m.at.wx, m.at.wz);
     this.stood = m.stood === undefined ? null : readSpotOut(m.stood);
+    this.remains = m.remains ?? null;
     this.letIn();
   }
 

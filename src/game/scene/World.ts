@@ -49,6 +49,7 @@ import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
 import { Fight } from '../fight/Fight';
+import { Carcasses } from '../harvest/Carcasses';
 import { Forage } from '../forage/Forage';
 import { placesOf, type Aim } from '../guide/aims';
 import { Guide } from '../guide/Guide';
@@ -174,6 +175,8 @@ export class World {
   private readonly insects: Insects | null;
   /** Her jaws against one of them. */
   private readonly fight: Fight | null;
+  /** What is left of dead animals. As wild ones are only in worlds of one's own, so are they. */
+  readonly carcasses: Carcasses | null;
   /** What she is shown the way to: her quests' and what she fights, and what that was put together from. */
   private shownAims: { readonly quests: readonly Aim[]; readonly prey: readonly Aim[]; readonly all: readonly Aim[]; readonly marked: readonly Aim[] } = { quests: NOWHERE, prey: NOWHERE, all: NOWHERE, marked: NOWHERE };
   private readonly offCorrection: () => void;
@@ -313,9 +316,17 @@ export class World {
       still: new CombinedSurface(this.detail, this.detail.still), lying: new CombinedSurface(NO_GROUND, this.detail.still), nest: () => ({ at: this.home.nest.at, radius: this.home.nest.plan.mound.radius }), bump: (solids) => this.detail.setMoving(solids),
     });
     if (this.insects !== null) this.scene.add(this.insects.group);
-    this.fight = this.insects === null ? null : new Fight({
-      insects: this.insects, detail: this.detail, home: this.home, link, scene: this.scene, baseHeight: (at) => island.groundAt(at), onWon: (name, xp) => this.hud.cheer(`${name} brought down`, `+${xp} XP`),
+    const { insects } = this;
+    this.carcasses = insects === null ? null : new Carcasses({
+      link, loads: this.loads, viewOf: (species) => (species === 'earthworm' ? insects.worms : null), ask: (who, ask) => {
+        if (who === link.me) link.ask(ask);
+      },
     });
+    this.fight = insects === null || this.carcasses === null ? null : new Fight({
+      insects, carcasses: this.carcasses, detail: this.detail, home: this.home, link, scene: this.scene, baseHeight: (at) => island.groundAt(at), onWon: (name, xp) => this.hud.cheer(`${name} brought down`, `+${xp} XP`),
+    });
+    // She may have left the game down in a worm's tunnel, or on a dead worm, and neither was there yet.
+    if (link.remains !== null) arrive(this.body, link.stood, this.surface);
     this.sample();
 
     this.controls = new Controls(options.host, this.mine, this.layout);
@@ -569,12 +580,14 @@ export class World {
     if (queen !== null) this.camera.keepIn(queen, length);
     this.long = length;
     const shot = this.fight?.steady(body, dt) ?? body;
-    this.camera.follow(shot, length, inTheWay, dt);
+    // Down a worm's tunnel the camera keeps to the middle of that, and hanging on to something that throws her about it stands back.
+    const rail = this.fight?.burrow.rail(shot) ?? null, lay = { rail, farther: rail === null && this.fight?.hangs === true ? 1.8 : 1 };
+    this.camera.follow(shot, length, inTheWay, dt, lay);
     const hour = gameHour(link.worldMs(), settings);
     this.passes.sync();
     this.island.update(body.at, this.passes.near.position.y, this.passes.far, hour, dt);
     // The island may have moved the drawing origin; the camera has to follow it.
-    this.camera.follow(shot, length, inTheWay, 0);
+    this.camera.follow(shot, length, inTheWay, 0, lay);
     this.detail.update(body.at, body.height, dt, length);
     // In the air nothing is so near her eyes, and the far end is the better for it.
     this.passes.lookOut(this.camera.firstPerson && !(body.mode === 'air' && body.height - this.detail.heightAt(body.at) > CLOSE_BY));
@@ -590,6 +603,7 @@ export class World {
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson && this.life.journey === null;
+    this.me.closeTo(this.passes.near.position, length);
     this.drawOthers(others, dt);
     this.loads.resting = cockpit.testing;
     this.loads.wantsSeed = this.hud.pinned.some((q) => q.seeks?.sort === 'seed');
@@ -599,6 +613,7 @@ export class World {
     cockpit.carries = this.loads.carrying;
     this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, idle: down || this.loads.taken || cockpit.testing }));
     this.battle(input.bite, down, length, dt);
+    this.harvest(dt);
     this.stir(others, dt);
     const { all: aims, marked } = this.aimsOf(down || cockpit.testing, settings, dt);
     this.guideMarks.update({ aims: marked, her: body, eye: this.passes.near.position, dt });
@@ -621,12 +636,20 @@ export class World {
 
   /** Her jaws, and what they have hold of. */
   private battle(held: boolean, down: boolean, length: number, dt: number): void {
-    const { fight, forage, body, me } = this;
+    const { fight, body, me } = this;
     if (fight === null) return;
     // With something in her jaws already, and down in her own nest, there is nothing to bite.
     const idle = down || cockpit.testing || this.under || this.loads.taken || this.loads.carrying !== '' || this.life.journey !== null;
     this.say(fight.update({ body, view: me, length, dt, held, idle }));
-    forage.carcass = fight.carcass;
+  }
+
+  /** What is left of dead animals, and what of it her mouth is at. */
+  private harvest(dt: number): void {
+    const { carcasses, forage, loads } = this;
+    if (carcasses === null) return;
+    carcasses.update(dt);
+    forage.carcass = carcasses.offers;
+    loads.carrion = this.under ? null : carcasses.carrionAt(forage.at);
   }
 
   /** What she is shown the way to, each place once. The same lists until something in them changes. */

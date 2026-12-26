@@ -363,7 +363,7 @@ const TURN_FRAGMENT = `
 export function thingMaterial(kind: ThingShape, paint: GroundPaint, own: ThingUniforms, see?: SeeThrough['uniforms'] | null, turned = false): THREE.MeshLambertMaterial {
   const thins = see !== undefined;
   const material = new THREE.MeshLambertMaterial({ fog: true, side: kind === 'tuft' || kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide });
-  material.customProgramCacheKey = () => `dominion:things:15:${kind}`;
+  material.customProgramCacheKey = () => `dominion:things:16:${kind}`;
   material.defines = { ...(thins ? SEE_THROUGH_DEFINES : {}), ...(turned ? { TURNED: '' } : {}) };
   material.onBeforeCompile = (shader) => {
     for (const u of ['uTiles', 'uPhoto', 'uDeep', 'uHer', 'uDepthTo', 'uSoil', 'uDryLeaf', 'uBark', 'uLava', 'uGrass', 'uMoss', 'uRelief', ...REACH_UNIFORMS]) shader.uniforms[u] = paint.uniforms[u];
@@ -508,6 +508,14 @@ const DETAIL = {
               if (pics > 0.0) pic = mix(average, laid(${reads('moss')}, q / ${MATERIALS.moss.repeat.toFixed(2)}, qx / ${MATERIALS.moss.repeat.toFixed(2)}, qy / ${MATERIALS.moss.repeat.toFixed(2)}, ${MATERIALS.moss.repeat.toFixed(2)}, pics * 1.0), pics);
               bump *= 1.0 - 0.6 * uPhoto * stands * pics;
               diffuseColor.rgb = mix(diffuseColor.rgb, mix(plain * 1.35 * against(pic, average), pic * ${(MATERIALS.moss.lift / 0.62).toFixed(3)}, ${MATERIALS.moss.own.toFixed(2)}), uPhoto);
+            }
+            // Cut off a worm: on its back the ringed skin, and all round smooth and paler where it was cut.
+            if (what == 10) {
+              vec3 own = INWARD(inverseTransformDirection(normalize(vNormal), viewMatrix));
+              float skin = smoothstep(0.1, 0.5, own.y), ring = fract(vFrom.z / 0.15), groove = 1.0 - smoothstep(0.0, 0.16, min(ring, 1.0 - ring));
+              vec3 flesh = vec3(0.72, 0.4, 0.33);
+              diffuseColor.rgb = mix(flesh * (0.86 + 0.2 * speck), plain * (0.85 + 0.3 * speck) * (1.0 - 0.45 * groove), skin);
+              bump = mix(bump * 0.35, vec3(0.0, 0.0, (ring - 0.5) * 0.5) * groove, skin);
             }
             // A pebble is a bit of lava rock, but for the pale ones, which are shell and coral.
             if (uPhoto > 0.0 && what == 2) {

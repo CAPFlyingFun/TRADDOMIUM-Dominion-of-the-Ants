@@ -25,11 +25,13 @@ export class WorldPage {
   private sendTimer = 0;
   private answerTimer = 0;
 
-  constructor(into: HTMLElement, private readonly settings: SettingsBox, private readonly changeSetting: (id: string, value: number) => void) {
+  /** `only`: these and nothing else, for a place on another page. */
+  constructor(into: HTMLElement, private readonly settings: SettingsBox, private readonly changeSetting: (id: string, value: number) => void, only?: readonly [SettingGroup, string]) {
     this.note.className = 'set-note';
     this.note.setAttribute('role', 'status');
-    into.append(this.note, saying('The same for everyone in this world. In an online room, only the player who made it can change these.'));
-    for (const [group, title] of GROUPS) {
+    into.append(this.note);
+    if (only === undefined) into.append(saying('The same for everyone in this world. In an online room, only the player who made it can change these.'));
+    for (const [group, title] of only === undefined ? GROUPS : [only]) {
       into.append(heading(title));
       if (group === 'fall') into.append(this.falls);
       if (group === 'speed') into.append(saying('The soldier and the flyer are slower than the worker at every speed, by as much as they are at Rush.'));
@@ -39,6 +41,13 @@ export class WorldPage {
         into.append(row.element);
       }
     }
+    if (only === undefined) this.listLater(into);
+    this.say('');
+    this.sync(settings.now);
+    this.off = settings.onChange((s) => this.sync(s));
+  }
+
+  private listLater(into: HTMLElement): void {
     into.append(heading('Not in the game yet'));
     const later = document.createElement('div');
     later.className = 'set-later';
@@ -49,9 +58,6 @@ export class WorldPage {
       later.append(line);
     }
     into.append(later);
-    this.say('');
-    this.sync(settings.now);
-    this.off = settings.onChange((s) => this.sync(s));
   }
 
   /** It is being turned to. */

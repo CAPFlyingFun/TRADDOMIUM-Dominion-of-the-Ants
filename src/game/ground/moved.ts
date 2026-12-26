@@ -14,6 +14,7 @@ import type { WorldPoint } from '../../engine/world/coords';
 import type { Hollowed } from './surface';
 import type { Load, Place } from './load';
 import { ASIDE, settle } from './settle';
+import { isPiece } from '../harvest/contract';
 import type { Solid } from './surface';
 import { addressOf } from './thingName';
 import type { ThingStore } from './thingStore';
@@ -53,11 +54,12 @@ export class MovedThings {
   /** What nature or somebody laid down under this name has been picked up. */
   lift(name: string): void {
     const at = addressOf(name), was = this.all.get(name);
-    if (at === null) return;
+    // What was cut off an animal has no place of its own that it could be missing from.
+    if (at === null && !isPiece(name)) return;
     const spot = was?.rest ?? (was === undefined ? this.store.load(name)?.home : undefined), size = was?.load.size ?? 0;
     this.all.delete(name);
     this.store.liftLaid(name);
-    this.store.setGone(at, true);
+    if (at !== null) this.store.setGone(at, true);
     this.stirred();
     if (spot !== undefined) this.disturb(spot, Math.max(size, 5));
   }
@@ -71,11 +73,11 @@ export class MovedThings {
     return moved.rest;
   }
 
-  /** Back where nature put it. */
+  /** Back where nature put it, or, for what nature never put anywhere, gone. */
   goHome(name: string): void {
     const at = addressOf(name);
-    if (at === null) return;
     this.lift(name);
+    if (at === null) return;
     this.store.setGone(at, false);
     this.stirred();
   }

@@ -11,6 +11,7 @@
  * Pure. The server runs this file.
  */
 import { foodOf } from '../forage/foods';
+import { isPiece } from '../harvest/contract';
 import { mostOf } from '../life/stats';
 import type { Landmark } from '../nest/catalog';
 import { homeOf } from '../nest/site';
@@ -78,7 +79,8 @@ export class QuestKeeper {
       case 'delivered':
         this.adds(her, 'delivered', 1);
         for (const { quest, state } of this.open(her)) {
-          if (quest.goal.do !== 'deliver' || state.nest !== h.to || state.counted.includes(h.thing)) continue;
+          // They are for the brood, and what they ask for is seeds.
+          if (quest.goal.do !== 'deliver' || isPiece(h.thing) || state.nest !== h.to || state.counted.includes(h.thing)) continue;
           state.counted.push(h.thing);
           this.goesOn(her, quest, state);
         }

@@ -60,6 +60,39 @@ export function colourAt(s: number, up: number, out: THREE.Color): THREE.Color {
   return out.multiplyScalar((1 + own * 0.14) * (0.72 + 0.28 * smooth(1 - GROOVE, 1 - GROOVE * 0.4, bulge(ring))));
 }
 
+/** A cut end is round and smooth, and a little paler than the skin: linear, and how far it stands out, a share of how thick the worm is there. */
+const FLESH = new THREE.Color(0xd8a594), STANDS = 0.42;
+/** The most ends one worm shows. */
+export const MOST_ENDS = 10;
+
+/** The rounded ends of what is left of a worm, as many as there can be, each on a joint of its own: 1 wide, z out of it. With everything a worm's own points have, so that the same skin fits. */
+export function wormEnds(): THREE.BufferGeometry {
+  const rings = 5, sides = 16, position: number[] = [], normal: number[] = [], uv: number[] = [], colour: number[] = [], joint: number[] = [], weight: number[] = [], index: number[] = [];
+  for (let end = 0; end < MOST_ENDS; end += 1) {
+    const first = position.length / 3;
+    for (let k = 0; k <= rings; k += 1) {
+      for (let i = 0; i <= sides; i += 1) {
+        const a = (i / sides) * Math.PI * 2, b = (k / rings) * Math.PI * 0.5, x = Math.cos(a) * Math.cos(b), y = Math.sin(a) * Math.cos(b), z = Math.sin(b), l = Math.hypot(x * STANDS, y * STANDS, z), shade = 0.82 + 0.18 * z;
+        position.push(x, y, z * STANDS);
+        normal.push((x * STANDS) / l, (y * STANDS) / l, z / l);
+        // Between a groove and the row of bristles, where the skin is smooth.
+        uv.push(0.3 + x * 0.05, 0.06 + y * 0.02);
+        colour.push(FLESH.r * shade, FLESH.g * shade, FLESH.b * shade);
+        joint.push(end, 0, 0, 0);
+        weight.push(1, 0, 0, 0);
+        if (k === rings || i === sides) continue;
+        const o = first + k * (sides + 1) + i, p = o + sides + 1;
+        index.push(o, o + 1, p, o + 1, p + 1, p);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['color', colour, 3], ['skinWeight', weight, 4]] as const) geometry.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  geometry.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(joint, 4));
+  geometry.setIndex(index);
+  return geometry;
+}
+
 export interface WormShapes {
   /** The whole shape, and lighter ones. */
   readonly levels: readonly THREE.BufferGeometry[];

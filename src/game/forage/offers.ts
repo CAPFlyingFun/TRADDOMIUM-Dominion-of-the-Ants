@@ -39,6 +39,8 @@ export interface Offer {
   readonly drop: boolean;
   /** Under the ground, in the nest. */
   readonly inside: boolean;
+  /** Of a dead animal: which part of its body that is, 0 the head .. 1 the end (`harvest/`). */
+  readonly along?: number;
 }
 
 /** The families that offer something. */

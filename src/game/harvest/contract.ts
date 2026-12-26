@@ -9,6 +9,7 @@
  * Pure. The server runs this file.
  */
 import type { Vec3 } from '../vec';
+import type { CarcassState } from './carcass';
 
 /** A place on it that jaws can get at. */
 export interface Bite {
@@ -34,6 +35,18 @@ export interface Remains {
 export const pieceName = (n: number): string => `m:${n}`;
 const NAME = /^m:([1-9]\d{0,14})$/;
 export const isPiece = (name: unknown): name is string => typeof name === 'string' && NAME.test(name);
+
+/** Whoever draws a sort of animal, for those of them that lie dead: a worm's is `insects/worm/WormView.ts`. */
+export interface BodyView {
+  /** One lies here from now on. `was`: the living one it was until now, by its id among the insects. */
+  lay(carcass: CarcassState, was?: string): void;
+  /** So much is left of each part of it, from head to end, 0..1 (`parts.ts`). */
+  wear(name: string, shares: readonly number[]): void;
+  /** Where jaws can get at what is left, with the middle of its body there and how far round that goes, cm. */
+  spots(name: string): readonly (Bite & { readonly middle: Vec3; readonly round: number })[];
+  /** It is no more. */
+  leave(name: string): void;
+}
 
 /** What everybody who carries, a player or a nestmate, may count on. */
 export interface Harvest {

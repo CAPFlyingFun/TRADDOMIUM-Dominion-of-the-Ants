@@ -20,7 +20,6 @@ import { nearSunLoop, SKY_SHARE } from '../ground/NearShadow';
 import { LEVELS_GLSL, PICTURES_GLSL, REACH_UNIFORMS, reads } from '../ground/Pictures';
 import { LAYER } from '../ground/tiles';
 import type { Nest } from './Nest';
-import { LIP } from './Nest';
 import { lightInNest } from './nestLight';
 import { mouthBar, type Mouth } from './plan';
 import type { Skin } from './skin';
@@ -71,12 +70,16 @@ export class NestView {
   private readonly lumps: Lump[] = [];
   private readonly holes: { from: THREE.Vector3; along: THREE.Vector3; radius: number }[];
   readonly triangles: number;
+  /** How wide the hole of a tunnel is by now, 0..1: it all grows from the middle of that. */
+  wide = 1;
+  private readonly position: THREE.BufferAttribute;
+  private readonly normal: THREE.BufferAttribute;
 
   constructor(private readonly nest: Nest, skin: Skin, private readonly paint: GroundPaint, private readonly coats: NestCoats, baseAt: (wx: number, wz: number) => number) {
     this.group.name = 'nest';
     this.walls.name = 'nest walls';
     const { plan } = nest;
-    const position = new THREE.BufferAttribute(skin.position, 3), normal = new THREE.BufferAttribute(skin.normal, 3), open = new THREE.BufferAttribute(opened(skin.open, skin.position, plan.mouths), 2);
+    const position = this.position = new THREE.BufferAttribute(skin.position, 3), normal = this.normal = new THREE.BufferAttribute(skin.normal, 3), open = new THREE.BufferAttribute(opened(skin.open, skin.position, plan.mouths), 2);
     let triangles = 0;
     for (const { index, middle, radius } of skin.lumps) {
       const geometry = new THREE.BufferGeometry();
@@ -97,17 +100,30 @@ export class NestView {
     this.group.add(this.walls, ...(this.mound === null ? [] : [this.mound]));
     this.holes = plan.mouths.map((m) => {
       const [from, to] = mouthBar(m);
-      return { from: new THREE.Vector3(from.x, from.y, from.z), along: new THREE.Vector3(to.x - from.x, to.y - from.y, to.z - from.z), radius: m.radius + LIP - LAP };
+      return { from: new THREE.Vector3(from.x, from.y, from.z), along: new THREE.Vector3(to.x - from.x, to.y - from.y, to.z - from.z), radius: m.radius + nest.lip - LAP };
     });
+  }
+
+  /** A tunnel is dug on (`fight/bore.ts`): these corners were moved, and so much of each lump is there. */
+  show({ from, to, shown }: { readonly from: number; readonly to: number; readonly shown: readonly number[] }): void {
+    if (to > from) for (const a of [this.position, this.normal]) {
+      // What was moved before and hasn't been drawn yet goes with it.
+      const [last] = a.updateRanges, start = Math.min(last?.start ?? Infinity, from * 3), end = Math.max(last === undefined ? 0 : last.start + last.count, to * 3);
+      a.clearUpdateRanges();
+      a.addUpdateRange(start, end - start);
+      a.needsUpdate = true;
+    }
+    this.lumps.forEach(({ mesh }, i) => mesh.geometry.setDrawRange(0, shown[i]));
   }
 
   /** Once a frame, and after the origin has moved. `her`: where she is in the scene. `inside`: the eye is in the nest. `fine`: how far round her the fine ground is drawn, cm. */
   update(her: THREE.Vector3, inside: boolean, fine: number): void {
-    const { nest, group } = this, { lx, lz } = toLocal(nest.at), x = lx - her.x, z = lz - her.z;
-    group.position.set(lx, nest.base, lz);
+    const { nest, group, wide } = this, { lx, lz } = toLocal(nest.at), x = lx - her.x, z = lz - her.z, [{ at }] = nest.plan.mouths, less = 1 - wide;
+    group.position.set(lx + at.x * less, nest.base + at.y * less, lz + at.z * less);
+    group.scale.setScalar(wide);
     for (const { mesh, shows } of this.lumps) mesh.visible = inside || shows;
     // Every dot of the ground asks whether it lies in a hole, so there are none where none can be.
-    const holes = (Math.hypot(x, z) < fine + nest.plan.mound.radius ? this.holes : []).map(({ from, along, radius }): Hole => ({ from: { x: from.x + x, y: from.y + nest.base, z: from.z + z }, along, radius }));
+    const holes = (Math.hypot(x, z) < fine + nest.plan.mound.radius ? this.holes : []).map(({ from, along, radius }): Hole => ({ from: { x: from.x + x, y: from.y + nest.base, z: from.z + z }, along, radius: radius * wide }));
     if (this.mound === null) {
       this.paint.bored(holes[0] ?? null);
       return;
