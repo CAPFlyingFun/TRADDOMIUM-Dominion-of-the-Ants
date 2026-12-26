@@ -108,6 +108,8 @@ const STEADY = 0.22, BACK = 0.14;
 const OPENS = 0.24;
 /** How near they have to be to take hold, body lengths. In a tunnel they look so far ahead, cm. */
 const TAKES = 0.7, AHEAD = 2.2;
+/** The host is told how far it is dug every so many cm. */
+const TELLS = 12;
 /** ms of a frame for finding a worm's way through the soil. */
 const SEEKS = 2.5;
 const stone = newHit();
@@ -162,6 +164,8 @@ export class Fight {
   /** The way in, along its floor, and out again; and the plan it was dug by. */
   private paths: { readonly into: TrailPath; readonly out: TrailPath } | null = null;
   private dug: BurrowPlan | null = null;
+  /** As far as the host knows it, cm. */
+  private told = 0;
   /** The way that is just being looked for. */
   private search: ReturnType<typeof laying> | null = null;
   private last: readonly Aim[] = [];
@@ -177,6 +181,7 @@ export class Fight {
     this.lay(burrowFrom(tunnel, options.baseHeight));
     this.burrow.prepare(tunnel.dug);
     this.burrow.dig(tunnel.dug);
+    this.told = this.burrow.dug;
     this.findPaths();
     this.quiet = 0;
   }
@@ -539,6 +544,7 @@ export class Fight {
   /** The host keeps what is dug, or hears that it is no more. */
   private tellDug(): void {
     const { burrow: { open, nest, dug }, options: { link } } = this;
+    this.told = open ? dug : 0;
     link.ask({ ask: 'digs', tunnel: open && nest !== null && this.dug !== null ? tunnelOf(this.dug, nest.base, dug) : null });
   }
 
@@ -555,10 +561,11 @@ export class Fight {
       }
       return;
     }
-    const { prey, way } = foe, there = way === null || foe.step >= way.length - 1, was = prey.mood, long = insects.worms.jointsOf(foe.id)?.length ?? WORM.long;
+    const { prey, way } = foe, there = way === null || foe.step >= way.length - 1, long = insects.worms.jointsOf(foe.id)?.length ?? WORM.long;
     prey.step(dt, { open: !foe.seeks, there, safe: foe.deep >= long + BURROW.farther, reacts: settings.wormReaction });
     if (prey.mood === 'flees' && way !== null) this.crawl(foe, way, dt);
-    if (prey.mood !== was && burrow.open && prey.mood !== 'flees') this.tellDug();
+    // Now and then on its way, and always where it stops: whoever is in there wants to find it again.
+    if (burrow.open && burrow.dug - this.told > (prey.mood === 'flees' ? TELLS : 0)) this.tellDug();
     if (prey.mood === 'dead' && prey.since >= HARVEST.rests) {
       this.layDown(foe);
       return;
