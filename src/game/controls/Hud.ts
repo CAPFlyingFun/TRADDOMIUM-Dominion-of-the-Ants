@@ -19,7 +19,7 @@ import { farTo, nextOf, type Aim } from '../guide/aims';
 import type { Way } from '../trail/Trails';
 import type { Shelf } from '../app/shelf';
 import type { Maps } from '../map/Maps';
-import { Minimap } from '../map/Minimap';
+import { Minimap, usualSize } from '../map/Minimap';
 import { Lessons } from '../lessons/Lessons';
 import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';
@@ -30,7 +30,7 @@ import { homeWords } from '../ui/placeNames';
 import type { Ways } from '../ui/ways';
 import { cockpit } from './cockpit';
 import { DeathCard } from './DeathCard';
-import { compactWords, folded, framesWords, UNKNOWN, type Lately } from './frameWords';
+import { compactWords, framesWords, UNKNOWN, type Lately } from './frameWords';
 import { ICONS } from './icons';
 import { JourneyView, type Journey } from './JourneyView';
 import { LayoutBox } from './layout';
@@ -281,10 +281,10 @@ export class Hud {
     for (const [name, label] of [['vitals', 'Portrait and stamina'], ['needs', 'Health, food and water'], ['quests', 'Quests'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, performance'], ['menu', 'Menu']]) {
       this.off.push(this.layout.track({ id: name, label, element: find(name), hangs: name === 'compass' ? TAG : 0 }));
     }
-    this.map = options.maps === undefined ? null : new Minimap(options.maps, this.mine, () => this.layout.get('map')?.size ?? 1, () => this.panel.open('map'));
+    this.map = options.maps === undefined ? null : new Minimap(options.maps, this.mine, () => this.layout.get('map')?.size ?? usualSize(), () => this.panel.open('map'));
     if (this.map !== null) {
       this.queen.element.closest('.hud-top')?.before(this.map.element);
-      this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: this.map.element }));
+      this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: this.map.element, get size() { return usualSize(); } }));
     }
     element.append(this.panel.element);
     const menu = find('menu');
@@ -376,9 +376,9 @@ export class Hud {
     const { lately = UNKNOWN } = f;
     if (testInfo === 'compact') this.test.say(compactWords(f.fps, lately));
     else if (testInfo === 'detailed') {
-      const room = link.roundTripMs === null ? '' : `\n${link.roundTripMs.toFixed(0)} ms to the room\n${link.refused} moves refused`;
-      const dress = this.options.pictures === undefined ? '' : `\n${folded(this.options.pictures.brief)}`;
-      this.test.say(`${framesWords(f.fps, f.slowest, lately)}\n${folded(`Sharpness: ${f.sharpness}`)}\n${folded(`Triangles: ${trianglesWords(f.triangles)}`)}\n${f.loadingSquares} squares loading${dress}${room}`);
+      const room = link.roundTripMs === null ? '' : `\n${link.roundTripMs.toFixed(0)} ms to the room, ${link.refused} moves refused`;
+      const { pictures, maps } = this.options, dress = pictures === undefined ? '' : ` · ${pictures.brief}`, map = maps === undefined || !this.mine.now.minimap ? '' : `\nSmall map: ${maps.cost.words}`;
+      this.test.say(`${framesWords(f.fps, f.slowest, lately)}\nSharpness: ${f.sharpness}\nTriangles: ${trianglesWords(f.triangles)}\n${f.loadingSquares} squares loading${dress}${map}${room}`);
     }
   }
 

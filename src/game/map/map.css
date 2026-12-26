@@ -2,23 +2,33 @@
 
 /* ---- The small one ------------------------------------------------------- */
 
-/* Under the needs and as far to the right as they go, over the joystick, and beside its padlock, which stands 51 to 99 points in: that has to be seen and hit. */
+/* In the upper right corner, under View and the menu button and in line with that, and what she is at right beneath it (`.hud-quests`). */
 .hud-map {
-  position: absolute; left: calc(112px + var(--safe-l)); top: calc(158px + var(--safe-t)); width: 104px; height: 104px; box-sizing: border-box; margin: 0; padding: 0; overflow: hidden;
-  pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; border-radius: 18px; background: rgb(30, 21, 13); color: var(--ink);
+  position: absolute; right: calc(14px + var(--safe-r)); top: calc(60px + var(--safe-t)); width: 104px; height: 104px; box-sizing: border-box; margin: 0; padding: 0; overflow: hidden;
+  pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; border-radius: 12px; background: rgb(30, 21, 13); color: var(--ink);
   /* A layer of its own: when it is drawn anew nothing round it is. */
   will-change: transform;
 }
 .hud-map.is-round { border-radius: 50%; }
 .hud-map canvas { display: block; width: 100%; height: 100%; }
 /* The rim lies over the picture, or its edge would show past it. */
-.hud-map::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--tint); box-shadow: inset 0 0 0 1.5px rgba(24, 14, 7, 0.75), inset 0 0 10px rgba(13, 8, 3, 0.55); pointer-events: none; }
+.hud-map::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1.6px solid var(--rim); box-shadow: inset 0 0 0 1.2px rgba(24, 14, 7, 0.7), inset 0 0 10px rgba(13, 8, 3, 0.5); pointer-events: none; }
 .hud-map:active::after { border-color: #ffd29a; box-shadow: inset 0 0 0 60px rgba(238, 140, 42, 0.25); }
 /* How long that much of the ground is. */
 .hud-map-bar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); box-sizing: border-box; height: 5px; border: solid var(--ink); border-width: 0 1.5px 1.5px; font-style: normal; filter: drop-shadow(0 0 1px rgb(13, 8, 3)) drop-shadow(0 0 1px rgba(13, 8, 3, 0.8)); }
 .hud-map-bar b { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); font-size: 10px; line-height: 12px; font-weight: 700; white-space: nowrap; }
 .hud-map:not(.is-round) .hud-map-bar { left: 9px; transform: none; }
-.hud:is(.is-open, .is-testing) .hud-map { visibility: hidden; }
+.hud:is(.is-open, .is-testing) .hud-map, .hud-end:not([hidden]) ~ .hud-map, .hud-journey:not([hidden], .is-going) ~ .hud-map { visibility: hidden; }
+.hud.is-arranging .hud-map { visibility: visible; }
+.hud:not(:has(.hud-map:not([hidden]))) .hud-quests { top: calc(60px + var(--safe-t)); }
+/* The lower phones: seven tenths of it (`usualSize`), its corner where it was, and the quests as much higher. */
+@media (max-height: 400px) {
+  .hud-map { right: calc(-1.6px + var(--safe-r)); top: calc(44.4px + var(--safe-t)); transform: scale(0.7); }
+  .hud:has(.hud-map:not([hidden])) .hud-quests { top: calc(136.8px + var(--safe-t)); }
+  /* The two come nearer to each other there. */
+  .hud .hud-quests { max-width: 212px; }
+  .hud .hud-queen { max-width: min(270px, calc(100vw - 440px)); }
+}
 
 /* ---- The big one --------------------------------------------------------- */
 

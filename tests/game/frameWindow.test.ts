@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactWords, folded, framesWords, UNKNOWN } from '../../src/game/controls/frameWords';
+import { compactWords, framesWords, UNKNOWN } from '../../src/game/controls/frameWords';
 import { FrameCount } from '../../src/game/scene/frameCount';
 import { FrameWindow, WINDOW } from '../../src/game/scene/frameWindow';
 
@@ -54,12 +54,7 @@ describe('how fast it runs, in words', () => {
   it('is one short line, or that and more', () => {
     const lately = { average: 48.8, lowest: 31.25 };
     expect(compactWords(52.4, lately)).toBe('52 FPS · avg 49 · low 31');
-    expect(framesWords(52.4, 20, lately).split('\n')).toEqual(['52 FPS · avg 49 · low 31', 'Slowest moment 20', 'Frame 20.5 ms, worst 32.0']);
+    expect(framesWords(52.4, 20, lately).split('\n')).toEqual(['52 FPS · avg 49 · low 31', 'Slowest moment 20 · frame 20.5 ms, worst 32.0']);
     expect(compactWords(0, UNKNOWN)).toBe('– FPS · avg – · low –');
-  });
-
-  it('goes on in the next line where one is too long, at its last comma that isn’t in a number', () => {
-    expect(folded('Sharpness: 2x')).toBe('Sharpness: 2x');
-    expect(folded('Triangles: 457,000 seen, 39,000 in shadows')).toBe('Triangles: 457,000 seen,\n39,000 in shadows');
   });
 });

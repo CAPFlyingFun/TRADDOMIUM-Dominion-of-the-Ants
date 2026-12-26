@@ -13,7 +13,7 @@ import { WORLD_SEED } from '../../engine/world/objects/seed';
 import { MAPS } from '../settings';
 import { offMap, type MapView } from './contract';
 import { GroundPainter, type Land, type Piece } from './ground';
-import { cellsOf, drawFamily, farthest, MAJORS, MINORS, type Square } from './plants';
+import { cellsOf, CROWNS, drawFamily, farthest, MAJORS, MINORS, type Square } from './plants';
 
 export interface TileLand extends Land {
   /** What has grown in a square for the picture of the world, or null: it isn't there. */
@@ -47,10 +47,17 @@ export const dotOf = (level: number): number => MAPS.finest * 2 ** level;
 /** The pieces for a map of this scale: a dot of ground to a point, or up to two where it isn't one of the sizes there are. */
 export const levelFor = (scale: number): number => Math.max(0, Math.min(LAST, Math.ceil(Math.log2(scale / MAPS.finest) - 0.1)));
 
+/** How trees are drawn: by their trunks and shade, as crowns, or not one by one. */
+type Trees = 'trunks' | 'crowns' | 'none';
+const LOOKS: readonly Trees[] = ['trunks', 'crowns', 'none'];
+const treesAt = (level: number): Trees => (dotOf(level) < CROWNS ? 'trunks' : dotOf(level) <= MAJORS_TO ? 'crowns' : 'none');
+
 interface Tile {
   readonly level: number;
   readonly x: number;
   readonly z: number;
+  /** As in the pieces it is laid down beside, and not as its own size would have it: a crown would end where the next piece begins. */
+  readonly trees: Trees;
   readonly canvas: HTMLCanvasElement;
   /** The ground it was drawn from, and whether something that grows there hadn't come yet. */
   ground: number;
@@ -58,10 +65,10 @@ interface Tile {
   used: number;
 }
 
-type Wanted = Pick<Tile, 'level' | 'x' | 'z'>;
+type Wanted = Pick<Tile, 'level' | 'x' | 'z' | 'trees'>;
 
-const keyOf = ({ level, x, z }: Wanted): string => `${level}:${x},${z}`;
-const pieceOf = ({ level, x, z }: Wanted): Piece => {
+const keyOf = ({ level, x, z, trees }: Wanted): string => `${level}:${x},${z}:${trees}`;
+const pieceOf = ({ level, x, z }: Omit<Wanted, 'trees'>): Piece => {
   const dot = dotOf(level), long = SIDE * dot;
   return { wx: x * long, wz: z * long, side: SIDE, dot };
 };
@@ -102,22 +109,22 @@ export class Tiles {
    * all of it is made first, for a view as large as the screen.
    */
   lay(ink: CanvasRenderingContext2D, view: MapView, sharp: number, soon: boolean): void {
-    const level = levelFor(view.scale), nw = offMap(view, 0, 0), se = offMap(view, view.wide, view.high), long = SIDE * dotOf(level);
+    const level = levelFor(view.scale), trees = treesAt(level), nw = offMap(view, 0, 0), se = offMap(view, view.wide, view.high), long = SIDE * dotOf(level);
     const x0 = Math.floor(nw.wx / long), x1 = Math.floor(se.wx / long), z0 = Math.floor(nw.wz / long), z1 = Math.floor(se.wz / long);
     const missing: (Wanted & { far: number })[] = [], first = new Map<string, Wanted & { far: number }>(), here: Tile[] = [], over = new Set<Tile>();
     this.turn += 1;
     this.unripe = false;
     for (let z = z0; z <= z1; z += 1) {
       for (let x = x0; x <= x1; x += 1) {
-        const want = { level, x, z }, tile = this.tiles.get(keyOf(want)), old = tile !== undefined && this.isOld(tile), far = Math.hypot((x + 0.5) * long - view.at.wx, (z + 0.5) * long - view.at.wz);
+        const want = { level, x, z, trees }, tile = this.tiles.get(keyOf(want)), old = tile !== undefined && this.isOld(tile), far = Math.hypot((x + 0.5) * long - view.at.wx, (z + 0.5) * long - view.at.wz);
         if (tile === undefined || old) missing.push({ ...want, far });
         if (tile?.thin === true) this.unripe = true;
         if (tile !== undefined) here.push(tile);
         else {
           const stand = this.above(want);
           if (stand !== null) over.add(stand);
-          if (soon && level + SOON <= LAST && (stand === null || stand.level > level + SOON)) {
-            const rough = { level: level + SOON, x: x >> SOON, z: z >> SOON };
+          if (soon && level + SOON <= LAST && (stand === null || stand.level > level + SOON || stand.trees !== trees)) {
+            const rough = { level: level + SOON, x: x >> SOON, z: z >> SOON, trees };
             if (!first.has(keyOf(rough))) first.set(keyOf(rough), { ...rough, far: far - 1e9 });
           }
         }
@@ -169,11 +176,13 @@ export class Tiles {
     if (tile !== undefined && this.spare.length < 24) this.spare.push(tile.canvas);
   }
 
-  /** The nearest coarser piece that this one is a part of. */
-  private above({ level, x, z }: Wanted): Tile | null {
-    for (let up = 1; level + up <= LAST; up += 1) {
-      const tile = this.tiles.get(keyOf({ level: level + up, x: x >> up, z: z >> up }));
-      if (tile !== undefined) return tile;
+  /** The nearest coarser piece that this one is a part of, and rather one with the same trees. */
+  private above({ level, x, z, trees }: Wanted): Tile | null {
+    for (const as of [trees, ...LOOKS.filter((t) => t !== trees)]) {
+      for (let up = 1; level + up <= LAST; up += 1) {
+        const tile = this.tiles.get(keyOf({ level: level + up, x: x >> up, z: z >> up, trees: as }));
+        if (tile !== undefined) return tile;
+      }
     }
     return null;
   }
@@ -205,18 +214,18 @@ export class Tiles {
       thin = !this.isGrown(piece);
       const near = cellsOf(piece, farthest(MINORS)).flatMap((id) => land.populationOf(id) ?? []);
       for (const family of MINORS) {
-        for (const square of near) drawFamily(ink, square, family, piece, sharp);
+        for (const square of near) drawFamily(ink, square, family, piece, sharp, false);
         yield;
       }
     }
-    if (dot <= MAJORS_TO) {
+    if (want.trees !== 'none') {
       const near: Square[] = [];
       for (const id of cellsOf(piece, farthest(MAJORS))) {
         near.push(this.majorsIn(id));
         yield;
       }
       for (const family of MAJORS) {
-        for (const square of near) drawFamily(ink, square, family, piece, sharp);
+        for (const square of near) drawFamily(ink, square, family, piece, sharp, want.trees === 'crowns');
         yield;
       }
     }

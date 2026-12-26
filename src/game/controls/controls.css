@@ -276,32 +276,34 @@
 .hud-done span:empty { display: none; }
 .hud-done.is-going { opacity: 0; transform: translateY(-10px); transition: opacity 0.22s, transform 0.22s; }
 @keyframes done-comes { from { opacity: 0; transform: translateY(-16px); } }
-/* Beside her bars and the map under them, and left of her. No wider than that: a long line goes on in the next. */
-.hud-side { position: absolute; top: calc(158px + var(--safe-t)); left: calc(226px + var(--safe-l)); }
-.hud-side .hud-test { width: max-content; max-width: 160px; font-size: 11.5px; line-height: 14px; white-space: pre-line; }
-/* What she is at. Its box is as high as three lines, whatever is in it, so that a piece that was moved stays where it was put. */
-.hud-quests { position: absolute; right: calc(14px + var(--safe-r)); top: calc(61px + var(--safe-t)); width: clamp(168px, calc(50vw - 164px - var(--safe-r)), 210px); height: 97px; text-shadow: var(--shade); }
-.quests-plate { box-sizing: border-box; padding: 31px 12px 6px; border-radius: 14px; background: var(--plate); }
+/* Under her bars and over the joystick. */
+.hud-side { position: absolute; top: calc(158px + var(--safe-t)); left: calc(14px + var(--safe-l)); }
+.hud-side .hud-test { width: max-content; font-size: 11.5px; line-height: 14px; white-space: pre; }
+/* What she is at, right under the small map (`map.css`) or, without one, where that would be. Its box is as high as one line, whatever is in it, so that a piece that was moved stays where it was put. */
+.hud-quests { position: absolute; right: calc(14px + var(--safe-r)); top: calc(168px + var(--safe-t)); width: clamp(168px, calc(50vw - 140px - var(--safe-r)), 224px); height: 26px; text-shadow: var(--shade); }
+.quests-box { position: relative; }
+.quests-plate { box-sizing: border-box; padding: 6.5px 32px 6.5px 11px; border-radius: 14px; background: var(--plate); }
 .quests-plate ul { margin: 0; padding: 0; list-style: none; }
-.quests-plate li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 17px; padding-top: 3px; }
+.quests-plate li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 17px; }
+.quests-plate li + li { padding-top: 3px; }
 .quests-plate li > img { flex: none; align-self: flex-start; width: 16px; height: 16px; margin: 0.5px -2px 0 -1px; }
 .quests-plate li > span { flex: 1; min-width: 0; color: var(--ink); }
 .quests-plate li > b { flex: none; font-weight: 650; color: var(--gold); font-variant-numeric: tabular-nums; }
-/* Both can be hit over 44 points, a little past the plate. */
-.quests-head, .quests-fold {
-  position: absolute; top: -5px; height: 44px; margin: 0; padding: 0; display: flex; align-items: center; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
-  border: 0; background: none; color: var(--ink); text-shadow: inherit;
-}
-.quests-head { left: 0; right: 44px; gap: 6px; padding-left: 11px; font-size: 13.5px; font-weight: 700; }
-.quests-head svg { width: 17px; height: 17px; color: var(--gold); }
-.quests-fold { right: 0; width: 44px; justify-content: center; color: var(--gold); }
+/* The one is all of the plate but the arrow, and both can be hit a little past it. Not below: a button may begin there. */
+.quests-head, .quests-fold { position: absolute; margin: 0; padding: 0; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; background: none; color: var(--ink); text-shadow: inherit; }
+.quests-head { inset: -4px 38px 0 -6px; border-radius: 14px; }
+.quests-fold { right: -8px; top: -4px; width: 46px; height: 34px; display: grid; place-items: center; color: var(--gold); }
 .quests-fold svg { width: 13px; height: 10px; transform: rotate(180deg); }
 .quests-fold svg:first-child { display: none; }
-:is(.quests-head, .quests-fold):active { color: var(--ember); }
+/* It has no words of its own, so the lines under it light up. */
+.quests-fold:active { color: var(--ember); }
+.quests-box:has(.quests-head:active) .quests-plate { background: rgba(92, 48, 14, 0.72); }
 .is-folded :is(.quests-plate, .quests-head) { display: none; }
-.is-folded .quests-fold { top: 0; box-sizing: border-box; border-radius: 50%; border: 1.6px solid var(--rim); background: var(--plate); }
+.is-folded .quests-box { height: 36px; }
+.is-folded .quests-fold { right: 0; top: 0; width: 36px; height: 36px; box-sizing: border-box; border-radius: 50%; border: 1.6px solid var(--rim); background: var(--plate); }
 .is-folded .quests-fold svg { display: none; }
-.is-folded .quests-fold svg:first-child { display: block; width: 24px; height: 24px; transform: none; }
+.is-folded .quests-fold svg:first-child { display: block; width: 21px; height: 21px; transform: none; }
+.is-folded .quests-fold::after { content: ''; position: absolute; inset: -4px -6px -4px -10px; }
 /* Nothing to do for one who has died. */
 .hud-end:not([hidden]) ~ .hud-quests { visibility: hidden; }
 .hud:has(.hud-end:not([hidden])) .hud-queen { visibility: hidden; }
@@ -315,7 +317,7 @@
 .hud-queen div { margin-top: 3px; font-size: 13px; line-height: 17px; color: var(--dim); }
 .hud-queen strong { margin-right: 7px; font-weight: 650; color: var(--ink); }
 /* The tutorial: one short line under her quests, wherever those are. Open it says a little more. */
-.hud-lesson { position: relative; box-sizing: border-box; margin-top: 6px; border-radius: 13px; border: 1.4px solid rgba(255, 194, 71, 0.75); background: rgba(30, 20, 12, 0.8); color: var(--ink); animation: end-comes 0.25s ease-out; }
+.hud-lesson { position: relative; box-sizing: border-box; margin-top: 4px; border-radius: 13px; border: 1.4px solid rgba(255, 194, 71, 0.75); background: rgba(30, 20, 12, 0.8); color: var(--ink); animation: end-comes 0.25s ease-out; }
 .hud-lesson button { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; margin: 0; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; background: none; font: inherit; text-align: left; text-shadow: inherit; }
 .hud-lesson .lesson-line { padding: 5px 9px 5px 11px; min-height: 30px; font-size: 13px; line-height: 16.5px; font-weight: 600; color: inherit; }
 .lesson-line > span { flex: 1; min-width: 0; text-wrap: pretty; }
@@ -332,7 +334,6 @@
 .hud-lesson.is-done :is(.lesson-line > svg:last-child, .lesson-skip) { display: none; }
 .hud-quests.is-empty > :not(.hud-lesson) { display: none; }
 .hud-quests.is-empty .hud-lesson { margin-top: 0; }
-.hud-quests.is-folded:not(.is-empty) .hud-lesson { margin-top: 50px; }
 /* What it points with: a thumb that does what hers is to do, a ring round a button, a frame round a bar. */
 .hud-pointer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; box-sizing: border-box; will-change: transform; }
 .hud-pointer:is(.is-slide, .is-push) i { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%; border: 2.6px solid #ffe2ae; background: rgba(246, 174, 69, 0.42); box-shadow: 0 0 16px rgba(246, 174, 69, 0.6); }
@@ -341,7 +342,7 @@
 .hud-pointer:is(.is-ring, .is-frame) { border: 3px solid var(--gold); box-shadow: 0 0 16px rgba(246, 174, 69, 0.65), inset 0 0 12px rgba(246, 174, 69, 0.3); animation: lesson-pulse 1.1s ease-in-out infinite alternate; }
 .hud-pointer.is-ring { border-radius: 26px; }
 .hud-pointer.is-frame { border-radius: 16px; }
-@keyframes lesson-slide { 0% { opacity: 0; transform: translateX(60px); } 18% { opacity: 1; transform: translateX(60px); } 78% { opacity: 1; transform: translateX(-70px); } 100% { opacity: 0; transform: translateX(-70px); } }
+@keyframes lesson-slide { 0% { opacity: 0; transform: translateX(var(--far)); } 18% { opacity: 1; transform: translateX(var(--far)); } 78% { opacity: 1; transform: translateX(calc(-1 * var(--far))); } 100% { opacity: 0; transform: translateX(calc(-1 * var(--far))); } }
 @keyframes lesson-push { 0% { opacity: 0; transform: none; } 20% { opacity: 1; transform: none; } 55%, 80% { opacity: 1; transform: translateY(-46px); } 100% { opacity: 0; transform: translateY(-46px); } }
 @keyframes lesson-pulse { from { opacity: 0.55; } to { opacity: 1; } }
 .hud:is(.is-open, .is-testing, .is-arranging) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-lesson, .hud.is-arranging .hud-lesson { display: none; }

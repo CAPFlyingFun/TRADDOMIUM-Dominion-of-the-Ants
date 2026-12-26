@@ -1235,7 +1235,7 @@ describe('the menu panel', () => {
     expect(part('hud-test').textContent).toBe('60 FPS · avg 49 · low 31');
     info('detailed').click();
     h.update(hudFrame('worker', { loadingSquares: 2, lately }));
-    expect(part('hud-test').textContent).toBe('60 FPS · avg 49 · low 31\nSlowest moment 41\nFrame 20.5 ms, worst 32.0\nSharpness: 2x\nTriangles: 457,000 seen,\n39,000 in shadows\n2 squares loading');
+    expect(part('hud-test').textContent).toBe('60 FPS · avg 49 · low 31\nSlowest moment 41 · frame 20.5 ms, worst 32.0\nSharpness: 2x\nTriangles: 457,000 seen, 39,000 in shadows\n2 squares loading');
     h.dispose();
     const again = screen();
     again.update(hudFrame());
@@ -1627,6 +1627,8 @@ describe('Edit controls', () => {
       spread();
       drag('hop', -200, 0);
       drag('stick', 100, -60);
+      // Without a place for the map it would be a design from before that, and get one.
+      layout.put('map', { x: 700, y: 250 }, 1);
       const mine = parseDesign(designText(layout.now('Mine')));
       part('arrange-designs').click();
       type('Mine');

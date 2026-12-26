@@ -32,7 +32,7 @@ export const farthest = (families: readonly ObjectFamily[]): number => Math.max(
 /** Smaller than this, dots, a thing isn't worth drawing. */
 const SMALLEST = 0.7;
 /** From so many cm to a dot of ground on, a tree is its crown. */
-const CROWNS = 20;
+export const CROWNS = 20;
 const PETALS = ['#f6f1e4', '#f3cf4e', '#d8573f', '#a77bd0'] as const;
 const TAU = Math.PI * 2;
 
@@ -52,8 +52,8 @@ export function cellsOf({ wx, wz, side, dot }: Piece, reach: number): { readonly
   return out;
 }
 
-/** One sort of thing out of one square, onto the canvas of a piece that has `dots` dots to a cm. */
-export function drawFamily(ink: Ink, { batches }: Square, family: ObjectFamily, piece: Piece, dots: number): void {
+/** One sort of thing out of one square, onto the canvas of a piece that has `dots` dots to a cm. `crowns`: a tree is its crown. */
+export function drawFamily(ink: Ink, { batches }: Square, family: ObjectFamily, piece: Piece, dots: number, crowns: boolean): void {
   const batch = batches[family], { count, wx, wz, size, rank } = batch, long = piece.side * piece.dot;
   if (count === 0 || LARGEST[family] * REACH[family] * dots < SMALLEST) return;
   const limit = limitOf(batch), put = PUT[family], begin = BEGIN[family];
@@ -62,7 +62,7 @@ export function drawFamily(ink: Ink, { batches }: Square, family: ObjectFamily, 
     if (rank[i] >= limit) continue;
     const x = wx[i] - piece.wx, z = wz[i] - piece.wz, out = size[i] * REACH[family];
     if (x < -out || z < -out || x > long + out || z > long + out || out * dots < SMALLEST) continue;
-    put(ink, x * dots, z * dots, size[i] * dots, batch, i, piece.dot < CROWNS);
+    put(ink, x * dots, z * dots, size[i] * dots, batch, i, !crowns);
   }
   if (begin !== undefined) ink.stroke();
 }

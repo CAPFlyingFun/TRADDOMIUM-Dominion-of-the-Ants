@@ -34,7 +34,8 @@ export function offMap({ at, scale, up, wide, high }: MapView, x: number, y: num
   return { wx: at.wx + right * Math.cos(turn) - down * Math.sin(turn), wz: at.wz + right * Math.sin(turn) + down * Math.cos(turn) } as WorldPoint;
 }
 
-export type MarkKind = 'home' | 'nest' | 'beacon' | 'quest' | 'resource' | 'colony' | 'ally' | 'waypoint' | 'landmark';
+/** `colony`: a nestmate, `ally`: somebody in her group. `event`: something that is on for everybody, which there isn't yet; it is always shown. */
+export type MarkKind = 'home' | 'nest' | 'beacon' | 'quest' | 'resource' | 'colony' | 'ally' | 'waypoint' | 'landmark' | 'event';
 
 /** Something marked on a map. Never an enemy she hasn't noticed: whoever hands these over has seen to that. */
 export interface MapMark {

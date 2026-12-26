@@ -74,12 +74,23 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly minimap: boolean;
   readonly mapUp: MapUp;
   readonly mapShape: MapShape;
+  /** Which food and water she has found is marked, on the small map and on the big one (`map/marks.ts`). */
+  readonly foodSmall: FoodShown;
+  readonly foodBig: FoodShown;
+  /** And of the rest, on both: where her quests lead, her waypoints, her friends, her home and the nests she knows. */
+  readonly mapQuests: boolean;
+  readonly mapPins: boolean;
+  readonly mapFriends: boolean;
+  readonly mapShelters: boolean;
 }
 
 export const MAP_UPS = [{ id: 'north', label: 'North' }, { id: 'heading', label: 'Where you look' }] as const;
 export type MapUp = (typeof MAP_UPS)[number]['id'];
-export const MAP_SHAPES = [{ id: 'round', label: 'Round' }, { id: 'square', label: 'Square' }] as const;
+export const MAP_SHAPES = [{ id: 'square', label: 'Square' }, { id: 'round', label: 'Circle' }] as const;
 export type MapShape = (typeof MAP_SHAPES)[number]['id'];
+/** Joshua's four (2026-12-26): none; only while she runs low on it; what she has found within the small map's range; all she has found. */
+export const FOOD_SHOWN = [{ id: 'off', label: 'Off' }, { id: 'smart', label: 'Smart' }, { id: 'nearby', label: 'Nearby' }, { id: 'all', label: 'All' }] as const;
+export type FoodShown = (typeof FOOD_SHOWN)[number]['id'];
 
 /** `PaintWay` in `ground/paint.ts`. */
 export const GROUND_SHADERS = [{ id: 'new', label: 'Painted once' }, { id: 'each', label: 'Every frame' }, { id: 'original', label: 'Original' }] as const;
@@ -127,7 +138,7 @@ const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
-  minimap: true, mapUp: 'north', mapShape: 'round',
+  minimap: true, mapUp: 'north', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true,
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -160,9 +171,10 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   if (isTiltMode(from.tilt)) out.tilt = from.tilt;
-  if (typeof from.minimap === 'boolean') out.minimap = from.minimap;
+  for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
   if (MAP_UPS.some((c) => c.id === from.mapUp)) out.mapUp = from.mapUp;
   if (MAP_SHAPES.some((c) => c.id === from.mapShape)) out.mapShape = from.mapShape;
+  for (const id of ['foodSmall', 'foodBig'] as const) if (FOOD_SHOWN.some((c) => c.id === from[id])) out[id] = from[id];
   return Object.freeze(out as unknown as MySettings);
 }
 

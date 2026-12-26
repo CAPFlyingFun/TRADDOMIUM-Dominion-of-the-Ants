@@ -270,12 +270,14 @@ export const TRAIL = Object.freeze({
  * `finest`: cm to a dot of the finest pieces of ground. They are made a little at a time, `making` ms a frame while she plays and `open` with the big map before her, and so many are `kept` of each.
  * `veil`: how much of the ground she hasn't been near is hidden, on the small map and on the big one; that thins out between the two scales of `veiled`, where nothing small is shown any more.
  * `resources`: from how far out food and water are left off, cm to a point. `waypoints`: the most she can have.
+ * `smart`: under which share of her bar food and water come onto a map by themselves, and over which they go again.
  */
 export const MAPS = Object.freeze({
   closest: 0.625, step: 4, glide: 0.28, dots: 2, marks: 4,
   small: Object.freeze({ ground: 2.5, air: 10, nest: 0.62, settles: 0.8, spare: 26 }),
   finest: 1.25, making: 0.8, open: 7, kept: Object.freeze({ small: 48, big: 260 }),
   veil: Object.freeze({ small: 0.55, big: 0.8 }), veiled: Object.freeze([5, 60] as const), resources: 12, waypoints: 12,
+  smart: Object.freeze({ under: 0.3, over: 0.6 }),
 });
 
 /**

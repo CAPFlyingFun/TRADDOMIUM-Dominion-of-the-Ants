@@ -11,8 +11,12 @@ import { ICONS } from './icons';
 
 /** Points round what is pointed at, and frames between two looks at where that is now: a piece can be moved, and a phone turned. */
 const ROUND = 7, LOOKS = 20;
-/** Where a thumb looks round, as shares of the screen: right of the ant and above the buttons. */
-const SLIDE = { x: 0.7, y: 0.46 } as const;
+/** Where a thumb looks round: on what glass is free right of the ant, so far down as a share of the screen. It needs so many points for itself, goes so far to either side at the most, and stays so far from her. */
+const SLIDE = { y: 0.62, thumb: 26, far: 48, ant: 34, to: 0.86 } as const;
+/** What may stand there, and in the way of the card: the pieces round it and the thumb's buttons. */
+const BUTTONS = ['fly', 'hop', 'land', 'grab', 'eat', 'bite', 'rest', 'travel'] as const, PIECES = ['map', 'quests', ...BUTTONS] as const;
+/** The card may reach so far over a button's box, points, which are hexagons mostly, and stands so far beside it otherwise. */
+const OVER = 8, BESIDE = 6;
 
 const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'bite', 'call', 'rest', 'fly']);
 /** With these the button that ends it all shows without a tap. */
@@ -32,6 +36,8 @@ export class LessonCard {
   private praised = false;
   private frames = 0;
   private at = '';
+  /** How far it has moved to the left to be clear of the buttons, points. */
+  private aside = 0;
 
   constructor(private readonly options: LessonCardOptions) {
     const { element, pointer } = this, { lessons } = options;
@@ -81,18 +87,46 @@ export class LessonCard {
         this.open(lessons.reading && !lessons.praised);
       }
     }
+    const looks = this.frames++ % LOOKS === 0;
+    if (now !== null && looks) this.clear();
     if (now === null || lessons.praised || now.shown === null) {
       if (!pointer.hidden) pointer.hidden = true;
       return;
     }
-    if (this.frames++ % LOOKS === 0) this.point(now.shown);
+    if (looks) this.point(now.shown);
+  }
+
+  private boxes(ids: readonly string[]): DOMRect[] {
+    return ids.flatMap((id) => this.options.piece(id)?.getBoundingClientRect() ?? []).filter((b) => b.width > 0);
+  }
+
+  /** It hangs under the quests, where they are put and where the thumb's buttons may be: then it stands beside those. */
+  private clear(): void {
+    const { element, aside } = this, own = element.getBoundingClientRect(), right = own.right + aside, left = own.left + aside;
+    let by = 0;
+    for (const b of this.boxes(BUTTONS)) if (b.top + OVER < own.bottom && b.bottom > own.top && b.left < right && b.right > left) by = Math.max(by, right - b.left + BESIDE);
+    if (left - by < 0) by = 0;
+    if (Math.abs(by - aside) < 1) return;
+    this.aside = by;
+    element.style.transform = by === 0 ? '' : `translateX(${(-by * (element.offsetWidth / own.width)).toFixed(1)}px)`;
+  }
+
+  /** The free glass to the right of her: its middle, and how far a thumb can go to either side of that. */
+  private glass(): { x: number; y: number; far: number } {
+    const { y: down, thumb, far, ant, to: most } = SLIDE, y = innerHeight * down, from = innerWidth / 2 + ant;
+    let to = innerWidth * most;
+    for (const b of [...this.boxes(PIECES), this.element.getBoundingClientRect()]) if (b.left > from && b.top < y + thumb && b.bottom > y - thumb) to = Math.min(to, b.left);
+    return { x: (from + to) / 2, y, far: Math.max(0, Math.min(far, (to - from) / 2 - thumb)) };
   }
 
   private point(what: Exclude<Shown, null>): void {
     const { pointer, options: { piece } } = this;
     let box: { left: number; top: number; width: number; height: number } | null;
-    if (what === 'look') box = { left: innerWidth * SLIDE.x, top: innerHeight * SLIDE.y, width: 0, height: 0 };
-    else {
+    if (what === 'look') {
+      const { x, y, far } = this.glass();
+      pointer.style.setProperty('--far', `${far.toFixed(0)}px`);
+      box = { left: x, top: y, width: 0, height: 0 };
+    } else {
       const it = what === 'flask' ? piece('needs')?.querySelector('.vital-crop') : piece(what);
       box = it?.getBoundingClientRect() ?? null;
       if (box !== null && box.width === 0) box = null;

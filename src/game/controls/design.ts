@@ -142,7 +142,21 @@ export function withNewcomers(design: Design, glass: Glass): Design {
       if (at !== null) out[part] = { ...out[part], [id]: { ...measured(at, cornerOf(at, glass), glass), size: usual.size, shape: usual.shape } };
     }
   }
-  return out;
+  return withMap(out, glass, spotOf);
+}
+
+/** The small map came with v3.0.51, into the corner where the quests were. Whoever had put those there herself keeps them, and it takes the nearest free place. */
+const MAP = { x: 66, y: 112, w: 104, h: 104 }, QUESTS = { w: 210, h: 97 }, ABOVE = { x: 66, y: 33, w: 104, h: 46 };
+
+function withMap(design: Design, glass: Glass, spotOf: (p: Placement) => Spot): Design {
+  const { quests, map, stick } = { ...DEFAULT.both, ...design.both } as Record<string, Placement | undefined>;
+  if (quests === undefined || map !== undefined) return design;
+  const corner = ({ x, y, w, h }: typeof MAP): Spot => ({ ...pointOf({ from: 'right top', x, y, size: 1 }, glass), w, h });
+  const hers: Spot = { ...pointOf(quests, glass), w: QUESTS.w * quests.size, h: QUESTS.h * quests.size }, want = corner(MAP);
+  if (!onTop(want, hers)) return design;
+  const wide = STICK_WIDE * (stick?.size ?? 1), { ground, air } = complete(design);
+  const at = freeSpot(want, [hers, corner(ABOVE), ...(stick === undefined ? [] : [{ ...pointOf(stick, glass), w: wide, h: wide, shape: 'circle' as const }]), ...[...Object.values(ground), ...Object.values(air)].map(spotOf)], { left: glass.left, top: glass.top, right: glass.wide - glass.right, bottom: glass.high - glass.bottom });
+  return at === null ? design : { ...design, both: { ...design.both, map: { ...measured(at, cornerOf(at, glass), glass), size: 1 } } };
 }
 
 // ---- Places and points -------------------------------------------------------

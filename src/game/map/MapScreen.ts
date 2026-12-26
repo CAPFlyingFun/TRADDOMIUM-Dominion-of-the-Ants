@@ -87,7 +87,7 @@ export function meant(marks: readonly MapMark[], view: MapView, x: number, y: nu
 }
 
 const KINDS: Readonly<Record<MapMark['kind'], string>> = {
-  home: 'Your nest', nest: 'Nest', beacon: 'Pheromone beacon', quest: 'Quest', resource: 'Found by you', colony: 'Nestmate', ally: 'Player', waypoint: '', landmark: 'Landmark',
+  home: 'Your nest', nest: 'Nest', beacon: 'Pheromone beacon', quest: 'Quest', resource: 'Found by you', colony: 'Nestmate', ally: 'In your group', waypoint: '', landmark: 'Landmark', event: 'Event',
 };
 
 export class MapScreen {
@@ -388,7 +388,7 @@ export class MapScreen {
   // ---- The picture -------------------------------------------------------------------
 
   private get marks(): readonly MapMark[] {
-    const { maps: { marks, within, her } } = this.options, { below, view: { scale } } = this, nest = below ? within?.name : null;
+    const { maps: { big: marks, within, her } } = this.options, { below, view: { scale } } = this, nest = below ? within?.name : null;
     return marks.filter(({ kind, at, within: there }) => {
       if (there !== nest || below) return there === nest;
       if (kind === 'resource' || kind === 'landmark') return scale < MAPS.resources;

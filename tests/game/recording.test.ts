@@ -47,6 +47,18 @@ describe('a recording', () => {
     }
   });
 
+  it('says what the small map took in each second, by a clock that goes by whole milliseconds', () => {
+    const r = new Recording();
+    let draws = 40, ms = 7;
+    r.begin({}, { draws, drawMs: ms, allMs: ms * 2 });
+    play(r, 3.2, () => 20, () => ({ minimap: { draws: draws += 8, drawMs: ms += 1, allMs: ms * 2 } }));
+    expect(r.samples.map((s) => s.minimap)).toEqual(Array.from({ length: 3 }, () => ({ draws: 8, msADraw: 0.13, msInAll: 2 })));
+    expect(recordingWords(r)).toContain('Small map         2.0 ms a second, 0.13 ms for each of 8 draws');
+    const none = begun();
+    play(none, 1.2, () => 20);
+    expect([none.samples[0].minimap, recordingWords(none).includes('Small map')]).toEqual([undefined, false]);
+  });
+
   it('writes down where she was, where the camera looked and what was drawn, in round numbers', () => {
     const r = begun();
     play(r, 1.2, () => 20);
