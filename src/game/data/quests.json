@@ -9,7 +9,7 @@
     {
       "id": "first-steps", "revision": 1, "layer": "personal", "place": "school", "title": "First Steps",
       "why": "Welcome, little one. Look around, stretch your legs and follow the scent to our store.",
-      "task": "Follow the trail to the store",
+      "task": "Follow the scent trail",
       "goal": { "do": "go", "to": "food", "count": 1 }, "xp": 10, "growth": 0, "after": []
     },
     {
@@ -61,8 +61,8 @@
       "goal": { "do": "bite", "count": 5 }, "xp": 20, "growth": 0, "after": []
     },
     {
-      "id": "never-alone", "revision": 1, "layer": "personal", "place": "school", "off": true, "title": "Never Alone",
-      "why": "No ant fights alone. Call, and your sisters come.",
+      "id": "never-alone", "revision": 1, "layer": "personal", "place": "school", "title": "Never Alone",
+      "why": "Whatever is too big for you isn’t too big for all of us. Call, and your sisters come.",
       "task": "Call for help",
       "goal": { "do": "call", "count": 1 }, "xp": 20, "growth": 0, "after": []
     },

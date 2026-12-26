@@ -30,6 +30,8 @@ export interface Schooling {
   readonly back?: readonly [number, number, number, number];
 }
 export const NEW_SCHOOLING: Schooling = Object.freeze({ state: 'in', how: null, paid: false });
+/** Whoever is new to a world that asks nobody to go through it (`WorldSettings.requireTutorial`). */
+export const LEFT_OUT: Schooling = Object.freeze({ state: 'out', how: 'skipped', paid: false });
 /** Whoever is in a save from before there was one has nothing to learn there, and gets nothing for it. */
 export const BEFORE: Schooling = Object.freeze({ state: 'out', how: 'before', paid: true });
 
@@ -37,7 +39,7 @@ export const BEFORE: Schooling = Object.freeze({ state: 'out', how: 'before', pa
 export const isIn = ({ school }: { readonly school: Schooling }): boolean => school.state === 'in';
 export const isVisiting = ({ school }: { readonly school: Schooling }): boolean => school.state === 'in' && school.how !== null;
 
-/** What she can ask the host for: to go out when she has learned all of it, to go out before that, or to come back in. */
+/** What she can ask the host for: to go out when she has learned all of it, to go out before that (only a visitor may, or where the world allows it: `WorldSettings.allowSkipping`), or to come back in. */
 export const SCHOOL_WAYS = ['done', 'skip', 'visit'] as const;
 export type SchoolWay = (typeof SCHOOL_WAYS)[number];
 

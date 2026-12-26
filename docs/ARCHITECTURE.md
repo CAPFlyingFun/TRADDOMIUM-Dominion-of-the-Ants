@@ -27,19 +27,20 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/life/` | what a living thing is, its name, how it grows, hungers and dies, its levels, and what happened to it | `Life`, `Ask`, `Happened`, `Keeper`, `MyLife` |
 | `src/game/forage/` | what there is to eat and drink, where, and how much is left of it | `Offer`, `Stock`, `Forage` |
 | `src/game/insects/` | the wild insects round her: how many, how they are set, what she bumps into | `Insects`, `WILD` |
-| `src/game/fight/` | her jaws against a wild insect: what it does when it is bitten, the tunnel it gets away through, nestmates who help | `Fight`, `Prey`, `Burrow` |
+| `src/game/fight/` | her jaws against a wild insect: what it does when it is bitten, the tunnel it gets away through, where helpers take hold | `Fight`, `Prey`, `Burrow` |
 | `src/game/quest/` | quests, what adds up over a lifetime, milestones, the journal | `Profile`, `QuestKeeper`, `Journal` |
 | `src/game/guide/` | where the nearest of what a quest asks for is, and the marks over it | `Aim`, `Guide`, `MarkView` |
 | `src/game/trail/` | trails of scent along the way there | `TrailPath`, `Trails`, `TrailView` |
 | `src/game/lessons/` | the tutorial: a list of lessons, and which she has learned | `LESSONS`, `Lessons` |
 | `src/game/discovery/` | what she has discovered: the parts of the island she was near, the ground she saw close to, the rooms and tunnels she walked | `Discovery`, `allOf` |
-| `src/game/map/` | what the maps agree on (`contract.ts`), and the map of a nest | `MapView`, `Known`, `NestPicture` |
+| `src/game/map/` | the small map and the big one, the map of a nest, waypoints, and what they all agree on (`contract.ts`) | `Maps`, `Minimap`, `MapScreen`, `NestPicture`, `Waypoints`, `MapView`, `Known` |
 | `src/game/travel/` | beacons, the rules of travelling, how a beacon looks | `Beacon`, `knownTo`, `whyNot` |
 | `src/game/data/` | the numbers behind all that, as plain JSON that another engine can read too | |
 | `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
 | `src/game/scene/`, `ui/` | joining it together, menu, loading | |
 | `src/game/app/` | the app itself, and what is kept on this phone: her worlds, the characters in them, a shelf for each | `Roster`, `Place`, `Shelf` |
-| `src/game/colony/`, `harvest/`, `school/` | contracts only so far: nestmates who live in the nest, what is left of a dead animal, the tutorial anthill | |
+| `src/game/colony/` | the twelve who live in a nest: their days, their ways, what they carry, who comes when she calls | `Colony`, `Household`, `MateLine`, `Walks` |
+| `src/game/harvest/`, `school/` | contracts only so far: what is left of a dead animal, the tutorial anthill | |
 
 Change a contract only when both sides change in the same commit.
 
@@ -225,6 +226,7 @@ A nest to the next region is days on foot, so an ant can go along a trail of sce
 
 - **What she knows** (`knownTo` in `travel/travel.ts`, for the host and the screen alike): the main beacon of her own region, of every region she has been in, and of the six nearest to each of those. That way all 30 can be reached from any of them, one after another. The others she has to find, by standing within 60 cm of one.
 - **The host decides** (`whyNot`): she is within 60 cm of a beacon or of her nest's middle, has nothing in her jaws, has stood still for a second, and hasn't arrived or woken within the last 20. If not, her phone is told why, in words.
+- **Nobody travels within 30 s of a bite**, hers or a helper's (`FOUGHT_MS`, `Fight.fought`). Only her phone checks that, where the button is and again where it asks: fights are in worlds of one's own, and the host isn't told of bites. When there are fights in rooms, it has to be.
 - **It is the way she wakes at home**, without the dying: the host puts her there, her phone keeps a quiet view up until the ground there has come (25 s at the most), and she looks at the beacon. It costs nothing, refills nothing, and adds nothing to how far she has gone.
 - **A beacon** (`BeaconView.ts`) is a stone some 4 cm high with trails of resin that glow a little at night, and wisps of scent. It is made in code, only the nearest within 6 m is drawn, and it is climbed as it is drawn.
 
@@ -252,12 +254,38 @@ A nest to the next region is days on foot, so an ant can go along a trail of sce
 
 **Brought down**, the host is told (`fell`), gives the XP and keeps what there is to eat of it like any other source, only that it doesn't come back and spoils. As wild insects are in worlds of one's own only, so are fights.
 
-**Help** is the test helpers (`dev/Helpers.ts`), grown, called by a button on the worm's health bar: they run to it, down its tunnel too, hold on and bite with 0.4 of their strength, and run off 10 s after it is over.
+**Help** is whoever of the colony hears her call (see The colony). `Fight.hunt` is there as long as something can be bitten: it says where on the worm somebody can take hold (`toward`), holds them there and bites for them with 0.4 of their strength (`cling`), six at the most.
+
+## The colony
+**Eight workers and four soldiers live in a nest, and stay the same twelve** (`colony/`, numbers in `data/colony.json`). Each has a name (`c:<nest>:<n>`), a life of her own, and a day of her own, worked out from the world's seed and the time (`mind.ts`): what she would like to be at, for how long. What she then does also goes by how hungry she is and by who is at it already, so they are never all at one thing. Workers lean to food and seeds, soldiers to guarding and patrolling, and nothing is barred to either. Who lives in which nest and what they may do there is the table `nests`.
+
+**The host keeps them, one phone walks them.** The host doesn't know the ground, so it names one phone near the nest (`Household.ts`), which moves all twelve and says where they are, in one message for all, ten times a second and once a second in a world of her own (`MateLine.ts`). What they take, eat and bring home they ask the host for, by name, like a player. When that phone goes or falls silent, the next one goes on from where they were. The others see them as they see each other. They are in the save; one without them gets twelve grown ones.
+
+**Near her they walk, elsewhere they are moved** (`Walker.ts`). In sight of the player they walk with `stepAnt` like she does. Out of sight the clock moves them along the same way (`route.ts`, through the tunnels by `TrailPath`), every sixth frame and without limbs. With nobody within 8.5 m of the nest nobody stirs, and whoever comes back later finds them where their day has brought them. What they do is `errands.ts`, one generator each: a `yield` is until the next frame.
+
+**What they may take has a limit**, so that nothing runs out for her: a source down to half, no seed within 55 cm of the nest or near her, never the one a lesson shows, and eight of theirs in the store at the most. Nobody among them starves.
+
+**She calls** with the button on the bar of a worm that is near, before the first bite too. The host asks the phone that walks them who can be there in time (`answers` in `mind.ts`): soldiers first, five at the most, and one stays to guard. They come from where they are, on their feet, and go back to what they were at when it is over (`calls.ts`). From what is left of a dead animal they carry pieces home once `Colony` is given a `Harvest`.
+
+What it costs is in the performance reports as `colony`, and Settings → DEV → Colony ants has 0, 4, 8 or 12 of them.
 
 ## What she has discovered
 `discovery/Discovery.ts`, from TRADDOMIUM v0's mask of the island, on three scales that know nothing of each other (`DISCOVERY` in `settings.ts`). **The island** by territory, 109 m: what is within 500 m of her is known, and the regions she has been in. **The ground** in cells of 20 cm, 1.1 m round her, in squares of 32 by 32 of which only the last 160 are kept, a kilometre in a line. **Nests** by name, above. In a nest she learns nothing of the ground over it. Farther than a metre in one frame she was put there, and nothing between is marked.
 
 It is hers alone: nothing of it is sent, and it lies on her character's shelf as `known`, about 300 letters after her first way out of the nest and 21,000 with every nest and all the ground there is room for. It is written every four seconds at the most, and when the game is put away or left. A part that can't be read costs only that part. The host has a list of its own of the regions she has been in, which is what travelling goes by (`Profile.regions`); the two are put together when the game opens.
+
+## The maps
+**One hub, two maps** (`map/Maps.ts`): it gathers where she is, what is marked and what she knows, and owns the pictures, so the small map (`Minimap.ts`, a piece of the layout like any other, `map`) and the big one (`MapScreen.ts`, a page of the menu) never disagree and nothing is drawn twice. Both are flat canvases; there is no second 3D picture. The sums (`view.ts`), the colours of the land (`ground.ts`), the marks (`marks.ts`) and the waypoints are Pure. Numbers: `MAPS` in `settings.ts`.
+
+**The land is painted by the game's own rules** (`ground.ts`), so sand, soil and wood are where she finds them. `Tiles.ts` keeps it in squares, in twelve sizes from 1.25 cm a dot upward, made in slices of 0.8 ms a frame (7 while the big map is open); until one is there a coarser one stands in for it. Plants are simple shapes from the same lists the world is made from. Far out it is `islandPicture.ts`, the whole island once, 1024 dots a side. That is why the big map goes from 56 km to a few metres in one view.
+
+**The small map lays its land out only now and then**, on a canvas a little larger than its face, and moves that; it draws when something would look different (`worthDrawing`), at a dot of the screen, and marks are gathered four times a second. While she stands it does nothing else. It stands in the upper right corner with what she is at right under it (`map.css`, `.hud-quests`), and what it takes is counted (`MapCost.ts`) for the performance display, the recorder and the reports.
+
+**What she hasn't discovered is under a veil** (`Fog.ts`, one dot for each cell of `Known`), its region is "Unexplored land", and nothing on it is marked. Only the coast shows through from far off, as it does on the pages where she travels and hatches. **Marked are** home, nests and beacons she knows, where quests lead (the aims and colours of the compass), food and water she has found, waypoints, and her friends: nestmates, and later whoever is in her group. **Never other players or wild insects**: that would show who hides. Sort by sort she can switch it off (`isWanted` in `marks.ts`). Food and water go by one of four modes, apart for either map: Off, Smart (each by itself once its bar is under 30 %, until it is over 60 % again, `runsLow`), Nearby (within the small map's range) and All. A mark of the sort `event` would always be shown; there are none yet.
+
+**A piece that stands in for a finer one draws its trees as that would** (`Tile.trees`). Close by a tree is its trunk and a little shade, from afar its crown, and side by side the one would end in a straight line where the other begins.
+
+**A tap only looks.** It shows a card: what is there, how far, which way. "Set waypoint" and "Travel" are on the card, and Travel asks once more. Waypoints (`waypoints.ts`) lie on her character's shelf, twelve at most, and one of them is followed. An autopilot, when there is one, asks for `Waypoints.active`; the head of that file says how.
 
 ## The nest
 `nest/plan.ts` lays one out: tunnels as lines of points, rooms as flat balls with a level floor, one or two mouths, in three designs with small differences by seed. `nest/hollow.ts` turns that into one answer: how far is the wall, and which way. **What she walks on, what stops the camera and what is drawn all come from that answer** (`nest/skin.ts` makes the triangles), so they can't disagree. `tests/game/nest.test.ts` walks every ant through every design, out and back.
@@ -301,7 +329,7 @@ From Thronemound's Carry Room and what came after it there (`CarryScene.ts`, `ma
 
 **Several on one thing** (`carry/team.ts`). Each has a station, told in the thing's own frame: where her jaws are, and which way she faces it. The first one walks freely, the thing lies flat between them just off the ground and goes where she goes, and everybody else is put at her station with her feet on whatever is under her, so she may go sideways or backward (`AntPose.led`). All of that every phone works out for itself from where the first one is, or the others would be seen trailing behind by the length of the wire. Only the stations are sent, once, when somebody takes hold. Their strengths add up, and their speed goes by the weight against all of it; what they can't lift lies where it is while they hold on to it. That too follows from who they are: the host doesn't know what a thing weighs. When the first lets go the next one steers, and what is then too heavy goes down where it is. With others at it she turns more slowly (`CARRY.turn`), and can't hop or fly off.
 
-**Helper ants for trying it** (`dev/Helpers.ts`, Settings → DEV, off unless switched on): 3, 6 or 10 ants who follow her in her own world and take hold when what she has is too heavy for her. Each is a player to the host in the phone, with a link of her own (`WorldLink.guest`), so what is tried is what happens online. They are a test and no brains: insects that live in the world come later.
+**Helper ants for trying it** (`dev/Helpers.ts`, Settings → DEV, off unless switched on): 3, 6 or 10 ants who follow her in her own world and take hold when what she has is too heavy for her. Each is a player to the host in the phone, with a link of her own (`WorldLink.guest`), so what is tried is what happens online. They are a test and no brains. Those who live in the nest are the colony.
 
 **Drawing.** `ThingsView` leaves out what is gone (`GONE`). `ground/MovedView.ts` draws what is held, falling or laid somewhere, in the same materials with one more number each: the turn since it lay in its own place, or a pebble's grain would swim over it. What is laid down is solid and can be climbed. The jaws open and close to its thickness (`useJaws`); the winged queen's stand a millimetre apart at rest and close past that (`JAW_SHUT`), and the worker's are too short in the model to be seen to do much.
 
@@ -314,7 +342,7 @@ Where the game and its server live, and what is planned for both: [HOSTING.md](H
 
 **A phone hears only of what is within 300 m of its ant** (`net/Surroundings.ts`): the ants there, what was moved, what was eaten from, and what happened. Who comes near later is told how things are there, a little at a time. How many players are in the world and in each region everybody is told; how many are near her nobody is, for it would give away one who hides. **Players and rooms are kept for 180 days**, 1,000 players at the most, for what adds up over a lifetime must still be there after a holiday. A room is written down in several pieces (`net/keeping.ts`), each well below the 2 MB that one entry may weigh.
 
-World ants fill a territory up to its population and give places up to players. Helper ants belong to a player and are never removed to make room. When they get senses, they follow [SENSES.md](SENSES.md): a brain is given what it noticed, never where the players are.
+World ants fill a territory up to its population and give places up to players. The twelve of a nest are not among them. Helper ants belong to a player and are never removed to make room. When they get senses, they follow [SENSES.md](SENSES.md): a brain is given what it noticed, never where the players are.
 
 ## Settings
 `src/game/settings.ts`: defaults → the world's own → the live test panel.

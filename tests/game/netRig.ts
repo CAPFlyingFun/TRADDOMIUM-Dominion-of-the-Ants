@@ -105,7 +105,7 @@ export class Phone {
     this.net = networkConditions(options.net ?? {});
     this.link = new HostedLink({
       identity: { playerId: player, name: options.name ?? player, kind: this.kind },
-      settings: { ...DEFAULT_SETTINGS, ...options.settings },
+      settings: { ...DEFAULT_SETTINGS, requireTutorial: 0, ...options.settings },
       solo: false, now: () => room.t, random: seededRandom(seed), dial: () => this.dial(seed + 77), onOver: () => {
         this.over = true;
       },
@@ -208,9 +208,9 @@ export class Room {
   private nextStep = 0;
   private nextFrame = 0;
 
-  /** Grown ants out in the world, unless a test is about growing or the tutorial anthill: how far and how fast is what most of them are about. */
+  /** Grown ants, unless a test is about growing: how far and how fast is what most of them are about. And out in the world: a phone's settings ask nobody to begin in the tutorial anthill. */
   constructor(options: HostOptions = {}) {
-    this.host = new Host(this.t, { bornAs: 1, bornOutside: true, ...options });
+    this.host = new Host(this.t, { bornAs: 1, ...options });
   }
 
   phone(player: string, options: PhoneOptions = {}): Phone {

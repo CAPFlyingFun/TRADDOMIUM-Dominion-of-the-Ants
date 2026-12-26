@@ -33,7 +33,8 @@ export class Recorder {
     const { ui, version, setup, moment } = this.options;
     this.setup = { version, when: new Date().toString(), ...setup() };
     this.now = new Recording();
-    this.now.begin(moment().rewrites);
+    const { rewrites, minimap } = moment();
+    this.now.begin(rewrites, minimap);
     ui.append(this.card.element);
     cockpit.testing = false;
     this.tell();

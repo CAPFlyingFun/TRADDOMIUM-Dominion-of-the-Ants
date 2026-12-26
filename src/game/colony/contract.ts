@@ -12,26 +12,59 @@
  * Pure. The server runs this file.
  */
 import type { AntKindId } from '../ants/kinds';
+import numbers from '../data/colony.json';
+import type { Life } from '../life/life';
+import type { WirePose } from '../net/pose';
 import type { Vec3 } from '../vec';
 
-/** Who lives in a nest, by number from 1: eight workers and four soldiers, all of them grown. */
+/** Who lives in a nest, by number from 1: eight workers and four soldiers, all of them grown. Some nests have others (`folkOf`). */
 export const COLONY: readonly AntKindId[] = Object.freeze(['worker', 'worker', 'soldier', 'worker', 'worker', 'soldier', 'worker', 'worker', 'soldier', 'worker', 'worker', 'soldier']);
 
+/** What one of them can set out for. `seed`, `sweet`, `dew` and `meat` are looked for, taken home and put where they belong; `tends`: she goes from room to room in the nest. */
+export const WISHES = ['tends', 'explores', 'seed', 'sweet', 'dew', 'meat', 'guards', 'patrols', 'escorts', 'rests'] as const;
+export type Wish = (typeof WISHES)[number];
+
+/** Who lives in one nest and what they may set out for. */
+export interface Folk {
+  readonly kinds: readonly AntKindId[];
+  readonly may: ReadonlySet<Wish>;
+}
+const DOZEN: Folk = Object.freeze({ kinds: COLONY, may: new Set(WISHES) });
+/** The nests that have not the twelve but others, or whose ants may not do everything (`data/colony.json`, `nests`): the tutorial anthill has a few who never leave it. */
+const OTHERS: ReadonlyMap<string, Folk> = new Map(Object.entries(numbers.nests).map(([nest, { kinds, may }]) => [nest, Object.freeze({ kinds: kinds as AntKindId[], may: new Set(may as Wish[]) })]));
+export const folkOf = (nest: string): Folk => OTHERS.get(nest) ?? DOZEN;
+
 /**
- * What one of them is at. `hauls`: something is in her jaws, on its way home. `fills`: she eats or drinks into her crop, to share.
+ * What one of them is at. `tends`: she sees to the brood and the store, in the nest. `hauls`: something is in her jaws or her crop, on its way home. `fills`: she eats or drinks into her crop, to share.
  * `answers`: somebody has called and she is on her way. `fights`: she is at it. `returns`: on her way back to what she was doing.
  */
-export type Activity = 'explores' | 'seeks' | 'hauls' | 'fills' | 'stores' | 'rests' | 'patrols' | 'guards' | 'escorts' | 'answers' | 'fights' | 'returns';
-export const ACTIVITIES: readonly Activity[] = Object.freeze(['explores', 'seeks', 'hauls', 'fills', 'stores', 'rests', 'patrols', 'guards', 'escorts', 'answers', 'fights', 'returns']);
+export type Activity = 'tends' | 'explores' | 'seeks' | 'hauls' | 'fills' | 'stores' | 'rests' | 'patrols' | 'guards' | 'escorts' | 'answers' | 'fights' | 'returns';
+export const ACTIVITIES: readonly Activity[] = Object.freeze(['tends', 'explores', 'seeks', 'hauls', 'fills', 'stores', 'rests', 'patrols', 'guards', 'escorts', 'answers', 'fights', 'returns']);
 
 export const mateName = (nest: string, n: number): string => `c:${nest}:${n}`;
 const NAME = /^c:(n:\d{1,4}):(\d{1,2})$/;
 /** Null: that is nobody's name. */
 export function matePartsOf(name: unknown): { readonly nest: string; readonly n: number; readonly kind: AntKindId } | null {
-  const m = typeof name === 'string' ? NAME.exec(name) : null, n = Number(m?.[2]);
-  return m === null || n < 1 || n > COLONY.length ? null : { nest: m[1], n, kind: COLONY[n - 1] };
+  const m = typeof name === 'string' ? NAME.exec(name) : null, n = Number(m?.[2]), kind = m === null ? undefined : folkOf(m[1]).kinds[n - 1];
+  return m === null || kind === undefined ? null : { nest: m[1], n, kind };
 }
 export const isMate = (name: unknown): boolean => matePartsOf(name) !== null;
+
+/** How it is with one of them, as the host tells it to the phone that walks them. */
+export interface MateState {
+  readonly n: number;
+  readonly life: Life;
+  readonly doing: Activity;
+  /** Where she was last. Left out: nobody has walked her yet. */
+  readonly at?: WirePose;
+}
+
+/** And what that phone says of her: where she is, and what she is at. */
+export interface MateReport {
+  readonly n: number;
+  readonly doing: Activity;
+  readonly pose: WirePose;
+}
 
 /** A call for help, by whoever made it: where, and what is there. */
 export interface Call {

@@ -47,12 +47,9 @@ export function furnish(nest: Nest, surface: SurfaceWorld, queenLong: number): F
   const { plan, at: site } = nest, hit = newHit(), solids = new SolidList();
   const roll = (what: number, i: number): number => stableHash(what, i, SALT + plan.design);
   const paths = plan.tunnels.flatMap((t) => t.points);
-  /** Somebody stands there already (`school/things.ts`). */
-  const kept = plan.school?.company ?? [];
 
   /** Set down on the floor of a room at a point measured from the nest's middle, looking a way round. Null: something else is there, or a way through. */
   const lay = (room: Room, x: number, z: number, turn: number, long: number, dice: number, clear = CLEAR): Lying | null => {
-    if (kept.some((p) => Math.hypot(p.x - x, p.z - z) < CLEAR * 0.6 + long / 2)) return null;
     if (paths.some((p) => Math.abs(p.y - room.at.y) < 4 && Math.hypot(p.x - x, p.z - z) < clear)) return null;
     const at = world(site.wx + x, site.wz + z), from = nest.base + room.at.y;
     if (nest.outside(at.wx, from, at.wz) > -0.3) return null;

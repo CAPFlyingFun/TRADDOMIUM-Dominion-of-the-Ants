@@ -1,13 +1,14 @@
 /**
  * WHAT THERE IS TO LEARN ON in the tutorial anthill, put in its place on the real floors and walls: the root, the raised soil,
- * the husks, the water that comes out of the wall, the fungus that gives light, and the grown ants who stand about. Where each
- * goes is in the plan (`nest/plan.ts`); what is in her way is a solid like any other, so her feet and the camera know of it.
+ * the husks, the water that comes out of the wall, and the fungus that gives light. Where each goes is in the plan
+ * (`nest/plan.ts`); what is in her way is a solid like any other, so her feet and the camera know of it. The grown ants who are
+ * about are the nestmates of this nest (`colony/`).
  *
  * Centimetres from the middle of the nest, y from the ground over it, as in the plan.
  *
  * Pure.
  */
-import { world, type WorldPoint } from '../../engine/world/coords';
+import { world } from '../../engine/world/coords';
 import { SolidList } from '../ground/solidBox';
 import type { Solid } from '../ground/surface';
 import type { Nest } from '../nest/Nest';
@@ -34,14 +35,6 @@ export interface Clod {
   readonly wide: number;
   readonly high: number;
 }
-export interface Companion {
-  readonly at: WorldPoint;
-  readonly height: number;
-  readonly up: Vec3;
-  readonly turn: number;
-  readonly kind: 'worker' | 'soldier';
-  readonly sleeps: boolean;
-}
 
 export interface Equipped {
   readonly plan: SchoolPlan;
@@ -52,7 +45,6 @@ export interface Equipped {
   readonly seep: readonly { readonly at: Vec3; readonly out: Vec3 }[];
   /** Drops to drink from, as `Furnished.honey`. */
   readonly water: readonly Lying[];
-  readonly company: readonly Companion[];
   /** All of it that is in the way, by itself: the camera keeps out of this, where a plant outside only fades. */
   readonly solids: SolidList;
 }
@@ -63,15 +55,13 @@ export const HUSK = Object.freeze({ wide: 0.3, high: 0.42, over: 0.05, root: 1.7
 export const stemThick = (t: number): number => HUSK.thick * (1 - 0.55 * t);
 /** How far over the floor of its room the water comes out of the wall, cm, and how wide the drops are that lie below. */
 const SEEPS = 2.1, DROPS = [0.62, 0.46, 0.38, 0.3] as const;
-/** An ant's body as something to walk round: how wide, high and long, half, and how high its middle is, in her own lengths. */
-const BODY = Object.freeze({ wide: 0.12, high: 0.1, long: 0.42, over: 0.15 });
 /** Raised soil has steep sides: its middle is this share of its height over the floor. */
 export const STEEP = 0.36;
 const UP: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 });
 const n = v3();
 
-/** `inRooms`: what there is in the rooms already. What of this she can walk into is added to it. `longOf`: how long a grown one is, cm. */
-export function equip(nest: Nest, plan: SchoolPlan, inRooms: SolidList, longOf: (kind: 'worker' | 'soldier') => number): Equipped {
+/** `inRooms`: what there is in the rooms already. What of this she can walk into is added to it. */
+export function equip(nest: Nest, plan: SchoolPlan, inRooms: SolidList): Equipped {
   const { at: site, base, hollow, plan: { rooms } } = nest;
   const roomAt = (x: number, z: number): Room => [...rooms].sort((a, b) => Math.hypot(a.at.x - x, a.at.z - z) - Math.hypot(b.at.x - x, b.at.z - z))[0];
   const floor = (x: number, z: number): number => (nest.floorUnder(site.wx + x, base + roomAt(x, z).at.y, site.wz + z, base) ?? base + roomAt(x, z).floor) - base;
@@ -127,11 +117,5 @@ export function equip(nest: Nest, plan: SchoolPlan, inRooms: SolidList, longOf: 
     return [{ at: world(site.wx + x, site.wz + z), height: base + floor(x, z), up: normalize(v3(-n.x, -n.y, -n.z)), forward: v3(1, 0, 0), long, dice: i / 4 }];
   });
 
-  const company = plan.company.map(({ x, z, turn, kind, sleeps = false }): Companion => {
-    const height = floor(x, z), long = longOf(kind);
-    hollow.distance(x, height, z, n);
-    ball('plant', v3(x, height + long * BODY.over, z), long * BODY.wide, long * BODY.high, long * BODY.long, turn);
-    return { at: world(site.wx + x, site.wz + z), height: base + height, up: normalize(v3(-n.x, -n.y, -n.z)), turn, kind, sleeps };
-  });
-  return { plan, soil, husks, lamps, seep, water, company, solids };
+  return { plan, soil, husks, lamps, seep, water, solids };
 }

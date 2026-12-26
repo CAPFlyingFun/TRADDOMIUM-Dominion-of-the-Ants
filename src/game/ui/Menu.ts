@@ -32,8 +32,6 @@ export interface Choice {
   readonly look: LookId;
   /** The nest she will live in, by name. One who goes on with a life there keeps her own. */
   readonly nest: string;
-  /** For tests and pictures (`?debug`), in a world of one's own: whoever is new begins in that nest and not in the tutorial anthill. */
-  readonly outside?: boolean;
 }
 
 export type Stage = Pick<Showcase, 'show' | 'turn' | 'zoom' | 'light' | 'step' | 'resize' | 'dispose' | 'act' | 'side'>;

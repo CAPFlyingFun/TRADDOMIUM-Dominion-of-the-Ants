@@ -66,12 +66,19 @@ export interface WorldSettings {
   readonly respawnProtectionMinutes: number;
   /** Wandering waystones in each grid square. */
   readonly waystonesPerSquare: number;
+  /**
+   * 1 or 0, for custom rooms and private servers one day (Joshua, 2026-12-26). `requireTutorial`: whoever is new hatches in the
+   * tutorial anthill (`school/`); without it she begins outside, a hatchling all the same. `allowSkipping`: she may go out before
+   * she has learned it all, and then gets nothing for it. The standard game has the first and not the second.
+   */
+  readonly requireTutorial: number;
+  readonly allowSkipping: number;
 }
 
 export type SettingId = keyof WorldSettings;
 
-/** Where a setting is listed. */
-export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world';
+/** Where a setting is listed. Those of the tutorial are on no page of the world yet, only under DEV. */
+export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'tutorial';
 
 export interface SettingSpec {
   readonly id: SettingId;
@@ -124,6 +131,8 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('world', 'questGrowth', 'Growth from quests', '×', 3, 0, 20, 0.5, false),
   spec('world', 'respawnProtectionMinutes', 'Protection after respawning', 'min', 10, 0, 60, 1, false),
   spec('world', 'waystonesPerSquare', 'Wandering waystones per square', '', 3, 0, 20, 1, false),
+  spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
+  spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),
 ]);
 
 /**
@@ -270,12 +279,14 @@ export const TRAIL = Object.freeze({
  * `finest`: cm to a dot of the finest pieces of ground. They are made a little at a time, `making` ms a frame while she plays and `open` with the big map before her, and so many are `kept` of each.
  * `veil`: how much of the ground she hasn't been near is hidden, on the small map and on the big one; that thins out between the two scales of `veiled`, where nothing small is shown any more.
  * `resources`: from how far out food and water are left off, cm to a point. `waypoints`: the most she can have.
+ * `smart`: under which share of her bar food and water come onto a map by themselves, and over which they go again.
  */
 export const MAPS = Object.freeze({
   closest: 0.625, step: 4, glide: 0.28, dots: 2, marks: 4,
   small: Object.freeze({ ground: 2.5, air: 10, nest: 0.62, settles: 0.8, spare: 26 }),
   finest: 1.25, making: 0.8, open: 7, kept: Object.freeze({ small: 48, big: 260 }),
   veil: Object.freeze({ small: 0.55, big: 0.8 }), veiled: Object.freeze([5, 60] as const), resources: 12, waypoints: 12,
+  smart: Object.freeze({ under: 0.3, over: 0.6 }),
 });
 
 /**

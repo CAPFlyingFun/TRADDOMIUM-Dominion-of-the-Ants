@@ -20,7 +20,7 @@ import { roomIn, soilTop } from '../school/place';
 import type { Deed, Passed, Quester, QuestOut } from './deeds';
 import { nextAfter } from './milestones';
 import { COUNTS, MOST_FOUND, MOST_QUESTS, type Count, type Profile, type QuestState, type Tally } from './profile';
-import { ASLEEP_SECONDS, canBeDone, EXPLORE, isHere, isOnTop, landmarkOf, LESSON_QUESTS, ON_TOP_SECONDS, pays, questOf, questsOf, REGION_SECONDS, SITTING, WORLD_QUESTS, type Quest, type Taken } from './quests';
+import { ASLEEP_SECONDS, canBeDone, EXPLORE, isHere, isOnTop, landmarkOf, LESSON_QUESTS, ON_TOP_SECONDS, questOf, questsOf, REGION_SECONDS, SITTING, WORLD_QUESTS, type Quest, type Taken } from './quests';
 
 /** One drink or one meal: when the last mouthful was, world time ms, what she took in it, points, and whether it has counted. */
 interface Sitting {
@@ -120,6 +120,11 @@ export class QuestKeeper {
         break;
       default:
     }
+  }
+
+  /** She has called, and they have come, or nobody could. */
+  answered(her: Quester): void {
+    this.counts(her, 'call');
   }
 
   /** A little of her time went by. Called many times a second for everybody in the world: nothing is made in here, and nothing gone through that needn't be. */
@@ -242,11 +247,11 @@ export class QuestKeeper {
 
   // ---- The tutorial anthill -----------------------------------------------------------
 
-  /** She has come in. The first time its lessons are hers as any quest is; on a visit they are a list of their own. */
-  enter(her: Quester): void {
+  /** She has come in, or begins again from nothing. The first time its lessons are hers as any quest is; on a visit they are a list of their own. `home`: the nest she lives in. */
+  enter(her: Quester, home: string): void {
     const { profile } = her;
     if (isVisiting(profile)) profile.visit = [];
-    this.offer(her, SCHOOL);
+    this.offer(her, home);
     this.out.changed(her);
   }
 
@@ -268,11 +273,9 @@ export class QuestKeeper {
 
   private finish(her: Quester, quest: Quest, state: QuestState): void {
     if (state.status === 'done') return;
-    const { profile } = her, paid = pays(profile, quest.id);
+    const { profile } = her, paid = !isVisiting(profile);
     state.status = 'done';
     state.done = quest.goal.count;
-    // On a visit, one she had left out the first time is hers now, and never paid for again.
-    if (paid && profile.visit !== undefined) profile.quests.push({ ...state, counted: [] });
     if (paid) this.adds(her, 'quests', 1);
     this.out.happened(her, { what: 'finished', who: her.id, quest: quest.id, xp: paid ? quest.xp : 0 });
     if (paid) this.out.reward(her, quest.xp, quest.growth);

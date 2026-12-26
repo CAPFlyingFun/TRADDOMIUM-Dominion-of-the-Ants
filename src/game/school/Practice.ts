@@ -14,12 +14,17 @@ import type { WorldLink } from '../net/link';
 import { v3 } from '../vec';
 
 const { every, reach, least } = school.bite;
+/** What it is called on the screen, and nearer than this she stands before it, cm. */
+export const HUSK_NAME = 'Old husk';
+const BESIDE = 4;
 /** The button stays this long once she has moved off it, s, and her jaws are open this long before they close. */
 const LINGERS = 0.35, OPENS = 0.26;
 
 export class Practice {
   /** What her jaws are at, for `AntView.work`, or null. */
   work: JawWork | null = null;
+  /** She stands before one of them, whichever way she looks. */
+  beside = false;
   private wait = 0;
   private since = Infinity;
   private snap = Infinity;
@@ -36,6 +41,7 @@ export class Practice {
     this.wait -= dt;
     this.snap += dt;
     this.work = null;
+    this.beside = false;
     if (things === null || idle || body.mode !== 'surface' || !view.mouth(this.head)) {
       this.since = Infinity;
       cockpit.bite = false;
@@ -46,6 +52,7 @@ export class Practice {
     mouth.y = e[13] - nest.base;
     mouth.z = at.wz - nest.at.wz;
     const { i, far } = things.nearest(mouth), near = far < Math.max(least, reach * length);
+    this.beside = far < BESIDE;
     this.since = near ? 0 : this.since + dt;
     cockpit.bite = this.since < LINGERS;
     if (!near || !held) return;

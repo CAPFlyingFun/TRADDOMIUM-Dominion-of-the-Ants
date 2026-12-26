@@ -8,9 +8,6 @@
  * in. Those of the world are offered to whoever has come out. Three of the lessons (`sweet-discovery`, `first-drink` and
  * `stock-the-nursery`) were taught outside up to v3.0.50, and whoever has one open from then still finishes it out there.
  *
- *   `off`       not yet: nobody is asked it, and nothing waits for it. THE CALL FOR HELP (`never-alone`) is there already: once
- *               nestmates come when they are called (`colony/`), take its `off` away, count the call in `QuestKeeper.ts`, and
- *               its hint in `lessons/list.ts` comes by itself.
  *   `retired`   nobody gets it any more, but whoever has it can finish it.
  *   `was`       the lesson that asked for the same before there was a tutorial anthill: whoever had that then isn't asked again.
  *
@@ -23,7 +20,7 @@ import type { WorldPoint } from '../../engine/world/coords';
 import type { FoodId } from '../forage/foods';
 import { siteOf, type Landmark } from '../nest/catalog';
 import type { RoomName } from '../nest/plan';
-import { isIn, isVisiting, SCHOOL } from '../school/contract';
+import { isIn, SCHOOL } from '../school/contract';
 import type { Profile, QuestState } from './profile';
 import type { Layer } from './view';
 
@@ -34,7 +31,7 @@ export type Taken = FoodId | 'crop';
  * What has to be done, and how often. Mouthfuls of something, different pieces of food laid down in the store of the
  * quest's nest, standing on top of that nest's landmark, places round about where she hasn't been, or falling asleep at home.
  * And in the tutorial anthill: walking into a room, putting some by in her second stomach when she is full, having some of
- * that, landing on the raised soil after a hop, and bites at a husk. `call`: not heard of yet.
+ * that, landing on the raised soil after a hop, bites at a husk, and a call that was answered.
  */
 export type Goal =
   | { readonly do: 'drink' | 'eat'; readonly of: readonly Taken[]; readonly count: number }
@@ -46,7 +43,6 @@ export interface Quest {
   readonly revision: number;
   readonly layer: Layer;
   readonly place: 'school' | 'world';
-  readonly off?: boolean;
   readonly retired?: boolean;
   readonly was?: string;
   readonly title: string;
@@ -66,21 +62,21 @@ export interface Quest {
 export const QUESTS = quests.quests as readonly Quest[];
 
 /** The lessons of the tutorial anthill, one after another. */
-export const LESSON_QUESTS: readonly Quest[] = QUESTS.filter((q) => q.place === 'school' && q.off !== true);
+export const LESSON_QUESTS: readonly Quest[] = QUESTS.filter((q) => q.place === 'school');
 /** And what the world asks of whoever has come out. */
-export const WORLD_QUESTS: readonly Quest[] = QUESTS.filter((q) => q.place === 'world' && q.off !== true && q.retired !== true);
+export const WORLD_QUESTS: readonly Quest[] = QUESTS.filter((q) => q.place === 'world' && q.retired !== true);
 
 /** What she is at: on a visit to the tutorial anthill its lessons once more, and all her own wait for her outside. */
 export const questsOf = (profile: Pick<Profile, 'quests' | 'visit'>): Profile['quests'] => profile.visit ?? profile.quests;
-
-/** Does she get anything for finishing it? Not for a lesson she has had already, nor if she never had need of any. */
-export const pays = (profile: Pick<Profile, 'quests' | 'school'>, id: string): boolean => !isVisiting(profile) || (!profile.school.paid && !profile.quests.some((q) => q.id === id && q.nest === SCHOOL && q.status === 'done'));
 
 /** Has she learned all there is to learn in there, this time? */
 export const isThrough = (profile: Pick<Profile, 'quests' | 'visit'>): boolean => LESSON_QUESTS.every(({ id }) => questsOf(profile).some((q) => q.id === id && q.nest === SCHOOL && q.status === 'done'));
 
 /** In the tutorial anthill there is only what is learned there. Everything else waits outside. */
 export const isHere = (profile: Pick<Profile, 'school'>, { nest }: Pick<QuestState, 'nest'>): boolean => !isIn(profile) || nest === SCHOOL;
+
+/** Is she asked for something like that just now? */
+export const asks = (profile: Profile, does: Goal['do']): boolean => questsOf(profile).some((q) => q.status === 'open' && isHere(profile, q) && questOf(q.id)?.goal.do === does);
 
 const BY_ID = new Map(QUESTS.map((q) => [q.id, q]));
 

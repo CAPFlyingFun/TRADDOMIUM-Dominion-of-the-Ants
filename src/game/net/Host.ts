@@ -28,6 +28,10 @@
  * How fast she may go and whether she can fly goes by how grown she is here, and what
  * her phone says about that is written over before anybody else hears it.
  *
+ * WHO LIVES IN A NEST is kept here too (`colony/Household.ts`): one dozen to a nest. As the host doesn't know the ground, one
+ * phone walks them, and what they do is asked for in their name and decided like a player's. They take no seats, have no
+ * quests, and are no players to anybody.
+ *
  * WHO HEARS OF WHAT. Everybody shares one island, but a phone is told only of the ants, of
  * what was moved and eaten, and of what happened within 300 m of its own ant
  * (`Surroundings.ts`). How many are in each region everybody may know.
@@ -47,18 +51,22 @@ import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
 import { terminalSpeed } from '../ants/aero';
 import { canFly, hopHeightOf, topSpeedOf, type AntKindId, type Living } from '../ants/kinds';
 import { REPOSES } from '../ants/repose';
-import { placeOf } from '../forage/foods';
+import { isMate, type MateReport } from '../colony/contract';
+import { Household, leavesOf, type HouseSave, type Mate } from '../colony/Household';
+import { foodOf, placeOf } from '../forage/foods';
 import { MOST_SOURCES, readSource, type SourceState } from '../forage/Stock';
 import { Keeper, type Kept } from '../life/Keeper';
+import { takeOut } from '../life/crop';
 import { grownLife, newLife, readLife, type Life } from '../life/life';
 import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
-import { FIRST_HOME, type NestSite } from '../nest/catalog';
-import { birthSpot, homeOf, SCHOOL_SITE, wakeSpot } from '../nest/site';
+import { FIRST_HOME, siteOf, type NestSite } from '../nest/catalog';
+import { roomOf } from '../nest/plan';
+import { birthSpot, homeOf, planOf, SCHOOL_SITE, wakeSpot } from '../nest/site';
 import { QuestKeeper } from '../quest/QuestKeeper';
 import type { Quester } from '../quest/deeds';
 import { MOST_FOUND, newProfile, readProfile, type Profile } from '../quest/profile';
 import { isThrough } from '../quest/quests';
-import { BEFORE, isIn, isVisiting, NEW_SCHOOLING, SCHOOL, type SchoolWay } from '../school/contract';
+import { BEFORE, isIn, isSchool, isVisiting, LEFT_OUT, NEW_SCHOOLING, SCHOOL, type SchoolWay } from '../school/contract';
 import { isInSchool, roomIn } from '../school/place';
 import { beginHungry, BITES_APART, growsIn, growthDue, hungry, PEACE_MS, protect } from '../school/rules';
 import { LooseSeeds } from '../school/seeds';
@@ -76,8 +84,8 @@ import { CRUMBS, LAY } from '../ground/things';
 import { ClockLine } from './ClockLine';
 import { AIR, OUT_OF_SIGHT, SPEED_STEPS, STEPS_PER_CM, SURFACE, WATER, copyWirePose, newWirePose, readPose, sameWirePose, type WirePose } from './pose';
 import {
-  CLAIM, CLAIM_BYTES, CLAIM_MS, PING, PING_BYTES, PROTOCOL, ViewWriter, readPhoneMessage, viewOf, writeClock, writeCorrection,
-  type Hello, type HostMessage, type Person, type Regions, type RoomState, type SorryReason,
+  CLAIM, CLAIM_BYTES, CLAIM_MS, MATES, MATES_SEEN, PING, PING_BYTES, PROTOCOL, ViewWriter, readMates, readPhoneMessage, viewOf, writeClock, writeCorrection, writeMates,
+  type Hello, type HostMessage, type MateDeed, type Person, type PhoneMessage, type Regions, type RoomState, type SorryReason,
 } from './protocol';
 import { HEARD_WITHIN, missingFrom, Surroundings } from './Surroundings';
 import { MOST_HANDS, MOST_MOVED, MOST_MOVED_IN_ALL, MOST_STORED, readThing, type ThingState, type WireHold, type WireSpot } from './things';
@@ -147,6 +155,10 @@ const REPEAT_GAP_MS = 500;
 /** cm past a thing's place that she may be when she takes hold of it, and from herself when she lets go: a twig's length, and how far she may fly while word of it travels. */
 const ARMS = 60;
 
+// ---- Nestmates -------------------------------------------------------------------
+/** cm. Whoever is nearer to a nest than this is told where its ants are: farther than anybody sees one, and they go about near it. */
+export const MATES_WITHIN = 2_500;
+
 // ---- Living ---------------------------------------------------------------------
 /** However long the host was held up, no more than this of anybody's life goes by at once, ms. */
 const LIVES_MOST_MS = 250;
@@ -185,8 +197,6 @@ export interface HostOptions {
   readonly alone?: boolean;
   /** How grown a newcomer is, 0..1. Left out: just hatched, as in the game. For tests that are about something else. */
   readonly bornAs?: number;
-  /** A newcomer begins in her nest, and not in the tutorial anthill. For tests that are about something else. */
-  readonly bornOutside?: boolean;
 }
 
 type Put = 'home' | 'travel';
@@ -205,6 +215,8 @@ export interface RoomSave {
   readonly lay?: number;
   /** Where somebody has eaten or drunk, and what was left. Left out by worlds from before there was eating. */
   readonly sources?: readonly SourceState[];
+  /** Those who live in the nests somebody has been to. Left out by worlds from before there were any (up to v3.0.51). */
+  readonly houses?: readonly HouseSave[];
   readonly people: readonly {
     readonly player: string;
     readonly id: string;
@@ -244,7 +256,12 @@ export interface Connection {
   /** @internal */ readonly repeats: Uint8Array;
   /** @internal What it has been told of what lies about. */
   readonly around: Surroundings;
+  /** @internal The nests whose ants it is told of, and has been told all of. */
+  readonly nests: Set<string>;
 }
+
+/** Whoever does something: a player or a nestmate. */
+type Doer = Pick<Member, 'id' | 'ant' | 'life' | 'pose' | 'footing' | 'holding' | 'laid'>;
 
 /** Somebody who has joined this room at some point. Without a seat she is only remembered. */
 interface Member extends Kept {
@@ -331,8 +348,10 @@ function squareOf({ name, at }: ThingState): number {
   return Math.floor((z + ISLAND_SPAN / 2) / SQUARE_SPAN) * SQUARES_ACROSS + Math.floor((x + ISLAND_SPAN / 2) / SQUARE_SPAN);
 }
 
-/** Are they so apart that neither ever hears of the other? The tutorial anthill is a world of its own. */
-const isApart = (a: Member, b: Member): boolean => a !== b && isIn(a.profile) !== isIn(b.profile);
+/** Is she in the tutorial anthill, a player or one of the nestmates there? */
+const isTaught = (her: Doer): boolean => (isMate(her.id) ? isSchool((her as Mate).nest) : isIn((her as Member).profile));
+/** Are they so apart that neither ever hears of the other? It is a world of its own. */
+const isApart = (a: Doer, b: Doer): boolean => a !== b && isTaught(a) !== isTaught(b);
 
 /** Where she is, over the ground. */
 const spotOf = ({ pose }: Member): WorldPoint => world(pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM);
@@ -372,15 +391,21 @@ export class Host {
   /** Goes up when somebody has left, come back or been forgotten. As long as it doesn't, all who are away are as they were. */
   away = 0;
 
+  /** Who lives in the nests, and whose phone walks them. */
+  private readonly homes = new Household<Member>({
+    send: (walker, message) => walker.link?.port.send(message),
+    hears: ({ link }) => link !== null && this.steppedAt - link.heardAt <= IN_TOUCH_MS,
+    letsGo: (mate) => this.letGo(mate, undefined, true),
+  });
+
   private readonly alone: boolean;
   /** Somebody has come in since this host was made. */
   private greeted = false;
   private readonly bornAs: number;
-  private readonly bornOutside: boolean;
   /** Who is hungry, who is grown, what was eaten. */
   private readonly keeper = new Keeper({
     happened: (happened, own) => this.hasHappened(happened, own),
-    tell: (her) => this.tellLife(her as Member),
+    tell: (her) => (isMate(her.id) ? this.homes.tell([her as Mate]) : this.tellLife(her as Member)),
     source: (source, only) => (only === undefined ? this.wasEaten(source) : (only as Member).link?.around.taste(source)),
   });
 
@@ -409,7 +434,6 @@ export class Host {
     this.before = this.settings;
     this.alone = options.alone === true;
     this.bornAs = options.bornAs ?? 0;
-    this.bornOutside = options.bornOutside === true;
     this.restore(options.saved, nowMs);
   }
 
@@ -436,7 +460,7 @@ export class Host {
   connect(port: HostPort, nowMs: number): Connection {
     const link: Connection = {
       port, member: null, open: true, since: nowMs, heardAt: nowMs, tokens: LUMP, tokensAt: nowMs, strikes: 0,
-      shown: new Uint32Array(MOST_SEATS), shownAt: new Float64Array(MOST_SEATS), repeats: new Uint8Array(MOST_SEATS),
+      shown: new Uint32Array(MOST_SEATS), shownAt: new Float64Array(MOST_SEATS), repeats: new Uint8Array(MOST_SEATS), nests: new Set(),
       around: new Surroundings({
         things: this.moved, sources: () => this.keeper.stock.list(this.worldNow()), source: (name) => this.keeper.stock.now(name, this.worldNow()),
         sourceAt: (name) => this.sourceAt(name), sees: (id) => this.isShown(link, id), send: (message) => port.send(message),
@@ -451,6 +475,8 @@ export class Host {
   }
 
   private isShown({ member, shown }: Connection, id: string): boolean {
+    const mate = this.homes.mate(id);
+    if (mate !== undefined) return member !== null && Math.hypot(mate.pose.x - member.pose.x, mate.pose.z - member.pose.z) < HEARD_WITHIN * STEPS_PER_CM;
     const her = this.byId(id);
     return her !== undefined && (her === member || (her.seat >= 0 && shown[her.seat] !== 0));
   }
@@ -466,6 +492,7 @@ export class Host {
       member.link = null;
       member.seenAt = nowMs;
       this.away += 1;
+      this.homes.leave(member, this.worldMs(nowMs));
     }
   }
 
@@ -509,6 +536,7 @@ export class Host {
         link.port.send(writeClock(pingMs, nowMs - this.startedAt, this.worldMs(nowMs), this.roomVersion, m.life));
         return true;
       }
+      if (raw[0] === MATES) return this.onMates(link.member, raw, nowMs);
       return false;
     }
     const message = readPhoneMessage(raw);
@@ -528,6 +556,10 @@ export class Host {
       if (this.alone) this.keeper.fell(link.member, message.ask.prey, message.ask.size, this.worldMs(nowMs));
     } else if (message.kind === 'ask') this.keeper.serve(link.member, message.ask, nowMs, this.worldMs(nowMs), (name) => this.isAt(link.member as Member, name));
     else if (message.kind === 'rest') link.member.resting = message.on;
+    else if (message.kind === 'walks') this.homes.offer(link.member, message.nest, this.worldMs(nowMs));
+    else if (message.kind === 'for') this.onDeed(link, link.member, message.who, message.does, nowMs);
+    else if (message.kind === 'call') this.onCall(link.member, message);
+    else if (message.kind === 'answer') this.onAnswer(link.member, message);
     // Nobody to be fair to in a world of one's own. In a room it is turned down without a word.
     else if (message.kind === 'try') {
       if (this.alone && message.what.hatch === true) this.hatchAnew(link.member, nowMs);
@@ -574,8 +606,8 @@ export class Host {
       this.joined += 1;
       const id = `a${this.joined}`;
       member = this.newMember(hello.player, id, hello.name, hello.ant, nowMs, this.lifeOfNew(id, hello));
-      if (this.bornOutside || this.isHelper(hello.player) || (this.alone && hello.outside === true)) member.profile.school = BEFORE;
-      else beginHungry(member.life);
+      if (this.isHelper(hello.player)) member.profile.school = BEFORE;
+      else this.begins(member.profile, member.life);
       this.members.set(member.player, member);
       this.mustSave += 1;
     }
@@ -812,7 +844,7 @@ export class Host {
     }
   }
 
-  private onGrab(link: Connection, m: Member, name: string, hold: WireHold): void {
+  private onGrab(link: Connection, m: Doer, name: string, hold: WireHold): void {
     const now = this.moved.get(name), others = now?.by ?? [];
     if (isDead(m.life) || m.holding !== null || now?.in !== undefined || others.length >= MOST_HANDS || !this.canReach(m, name, now)) {
       // Not hers. Say how it really is with it, so her phone puts it back.
@@ -825,14 +857,14 @@ export class Host {
     this.makeRoom(name);
   }
 
-  private canReach(m: Member, name: string, now: ThingState | undefined): boolean {
+  private canReach(m: Doer, name: string, now: ThingState | undefined): boolean {
     const home = addressOf(name);
     if (home === null) return false;
     if (this.alone) return true;
     const x = m.pose.x / STEPS_PER_CM, z = m.pose.z / STEPS_PER_CM;
     if (now?.by !== undefined) {
       // Somebody has it already: it is wherever she is.
-      const first = this.byId(now.by[0].id);
+      const first = this.whoIs(now.by[0].id);
       return first !== undefined && Math.hypot(first.pose.x - m.pose.x, first.pose.z - m.pose.z) / STEPS_PER_CM < ARMS;
     }
     if (now?.at !== undefined) return Math.hypot(now.at[0] / STEPS_PER_CM - x, now.at[2] / STEPS_PER_CM - z) < ARMS;
@@ -851,11 +883,16 @@ export class Host {
     return undefined;
   }
 
+  /** Somebody who is here, or a nestmate. */
+  private whoIs(id: string): Member | Mate | undefined {
+    return this.homes.mate(id) ?? this.byId(id);
+  }
+
   /**
    * She has nothing in her jaws any more. Whoever else has hold of it keeps it, and the next of them steers. Without `at` it
    * never left the ground, and lies where it lay. `gone`: she left without a word, and it lies where her feet last were.
    */
-  private letGo(m: Member, at?: WireSpot, gone = false): void {
+  private letGo(m: Doer, at?: WireSpot, gone = false, teller = m as Member): void {
     if (m.holding === null) return;
     const name = m.holding, { pose, footing } = m, was = this.moved.get(name), by = (was?.by ?? []).filter((h) => h.id !== m.id);
     m.holding = null;
@@ -865,7 +902,7 @@ export class Host {
       const far = at === undefined ? Infinity : Math.hypot(at[0] - pose.x, at[1] - pose.height, at[2] - pose.z) / STEPS_PER_CM;
       spot = at !== undefined && (this.alone || far < ARMS) ? at : [footing.x, footing.height, footing.z, footing.turn];
     }
-    this.change({ name, ...(by.length > 0 ? { by } : {}), ...(spot === undefined ? {} : { at: spot }) }, m);
+    this.change({ name, ...(by.length > 0 ? { by } : {}), ...(spot === undefined ? {} : { at: spot }) }, teller);
     this.makeRoom(name);
   }
 
@@ -873,7 +910,7 @@ export class Host {
    * What she has just laid down in the store of a nest is that nest's from now on. That it really is something to eat the
    * host has to take her phone's word for, as with all that lies about; that it is as small as a seed, and lies there, it can see.
    */
-  private onDeliver(m: Member, name: string, to: string, nowMs: number): void {
+  private onDeliver(m: Doer, name: string, to: string, nowMs: number): void {
     const thing = this.moved.get(name), place = placeOf(to, this.settings.nestDesign);
     if (isDead(m.life) || place === null || m.laid !== name || thing?.at === undefined || thing.by !== undefined || thing.in !== undefined || addressOf(name)?.size !== CRUMBS) return;
     if (Math.hypot(thing.at[0] / STEPS_PER_CM - place.wx, thing.at[2] / STEPS_PER_CM - place.wz) > place.within) return;
@@ -881,6 +918,8 @@ export class Host {
     this.change({ name, at: thing.at, in: to });
     const lies = [...this.moved.values()].filter((t) => t.in === to);
     for (const t of lies.slice(0, Math.max(0, lies.length - MOST_STORED))) this.change({ name: t.name });
+    const mate = this.homes.mate(m.id);
+    if (mate !== undefined) for (const old of this.homes.brings(mate, name)) if (this.moved.get(old)?.in === to) this.change({ name: old });
     this.wasEaten(this.keeper.stock.add(to, foods.delivered, this.worldMs(nowMs)));
     this.hasHappened({ what: 'delivered', who: m.id, thing: name, to }, undefined, nowMs);
     this.mustSave += 1;
@@ -912,11 +951,86 @@ export class Host {
   }
 
   // ---------------------------------------------------------------------------
+  // Nestmates
+  // ---------------------------------------------------------------------------
+
+  /** Where they are, from the phone that walks them. False: it makes no sense. */
+  private onMates(walker: Member | null, raw: Uint8Array, nowMs: number): boolean {
+    const said = readMates(raw);
+    if (said === null || walker === null) return said !== null;
+    const { nest } = said, believed = this.homes.report(walker, nest, said.mates, this.worldMs(nowMs), this.alone ? null : this.settings);
+    if (believed.length === 0) return true;
+    const { wx, wz } = Household.placeOf(nest), all = new Map<string, Uint8Array>(), stamp = Math.min(nowMs, walker.clock.known ? walker.clock.toOurs(said.ms) : nowMs) - this.startedAt;
+    for (const link of this.links) {
+      const { member: m, nests } = link;
+      if (m === null || m === walker) continue;
+      if (isIn(m.profile) !== isSchool(nest) || Math.hypot(m.pose.x / STEPS_PER_CM - wx, m.pose.z / STEPS_PER_CM - wz) > MATES_WITHIN) {
+        nests.delete(nest);
+        continue;
+      }
+      // Who has just come near is told of all of them, for those who stand still are not spoken of again.
+      const whole = !nests.has(nest), key = whole ? 'whole' : 'new';
+      nests.add(nest);
+      const mates = whole ? [...this.homes.walked()].filter((o) => o.nest === nest && o.placed) : believed;
+      const bytes = all.get(key) ?? writeMates(MATES_SEEN, nest, stamp, mates.map(({ n, doing, pose }): MateReport => ({ n, doing, pose })));
+      all.set(key, bytes);
+      link.port.send(bytes);
+      if (whole) for (const o of mates) if ((o as Mate).holding !== null) this.seesWith(link, o as Mate, (o as Mate).holding as string);
+    }
+    return true;
+  }
+
+  /** What one of them does: only the phone that walks her may ask for it. */
+  private onDeed(link: Connection, walker: Member, who: string, does: MateDeed, nowMs: number): void {
+    const mate = this.homes.mate(who), worldMs = this.worldMs(nowMs);
+    if (mate === undefined || this.homes.walkerOf(mate.nest) !== walker) return;
+    if (does.kind === 'grab') this.onGrab(link, mate, does.name, does.hold);
+    else if (does.kind === 'drop') this.letGo(mate, does.at, false, walker);
+    else if (does.ask.ask === 'deliver') this.onDeliver(mate, does.ask.thing, does.ask.to, nowMs);
+    else if (does.ask.ask === 'share') this.onShare(mate, does.ask.what, does.ask.to, worldMs);
+    else if (does.ask.ask === 'eat' || does.ask.ask === 'drink') this.keeper.serve(mate, does.ask, nowMs, worldMs, (name) => this.isAt(mate, name), leavesOf(does.ask.from));
+  }
+
+  /** What she carries in her crop she gives to those at home: honeydew goes into the store, water to the brood in the nursery. */
+  private onShare(mate: Mate, what: 'honeydew' | 'water', to: string, worldMs: number): void {
+    const site = siteOf(to);
+    if (site === null || isDead(mate.life)) return;
+    const { at, wide } = roomOf(planOf(site, this.settings.nestDesign), what === 'honeydew' ? 'food' : 'nursery');
+    if (Math.hypot(mate.pose.x / STEPS_PER_CM - site.at.wx - at.x, mate.pose.z / STEPS_PER_CM - site.at.wz - at.z) > wide) return;
+    const gives = takeOut(mate.life, what, Infinity);
+    if (gives <= 0) return;
+    if (what === 'honeydew' && foodOf(to) === 'store') this.wasEaten(this.keeper.stock.add(to, gives, worldMs));
+    this.homes.tell([mate]);
+  }
+
+  /** Somebody calls. Those who are walked nearest to her hear it, and if nobody is, nobody can come. */
+  private onCall(m: Member, { at, about }: Extract<PhoneMessage, { kind: 'call' }>): void {
+    let best: Member | null = null, least = HEARD_WITHIN;
+    for (const { nest, walker } of this.homes.tended()) {
+      const { wx, wz } = Household.placeOf(nest), far = Math.hypot(at.x - wx, at.z - wz);
+      if (far >= least || isIn(m.profile) !== isSchool(nest)) continue;
+      least = far;
+      best = walker;
+    }
+    if (best === null) {
+      this.quests.answered(m);
+      m.link?.port.send({ kind: 'answer', now: { state: 'none', coming: 0, there: 0, seconds: 0 } });
+    } else best.link?.port.send({ kind: 'called', call: { by: m.id, at, about } });
+  }
+
+  private onAnswer(walker: Member, { to, now }: Extract<PhoneMessage, { kind: 'answer' }>): void {
+    const her = this.homes.walksFor(walker) === null ? undefined : this.byId(to);
+    if (her === undefined) return;
+    if (now.state !== 'coming') this.quests.answered(her);
+    her.link?.port.send({ kind: 'answer', now });
+  }
+
+  // ---------------------------------------------------------------------------
   // Living
   // ---------------------------------------------------------------------------
 
   /** She hears of what happened to her, and so does everybody near. */
-  private tellNear(her: Member, happened: Happened): void {
+  private tellNear(her: Doer, happened: Happened): void {
     for (const link of this.links) {
       const m = link.member;
       if (m !== null && !isApart(m, her) && (m === her || Math.hypot(m.pose.x - her.pose.x, m.pose.z - her.pose.z) < HEARD_WITHIN * STEPS_PER_CM)) link.port.send({ kind: 'happened', happened });
@@ -936,6 +1050,12 @@ export class Host {
 
   /** Whoever is near hears that it happened. Where it was only her quests do. */
   private hasHappened(happened: Happened, own?: number, nowMs = this.steppedAt): void {
+    const mate = this.homes.mate(happened.who);
+    // What nestmates eat is no news to anybody, and nothing they do is any quest's.
+    if (mate !== undefined) {
+      if (happened.what === 'delivered') this.tellNear(mate, happened);
+      return;
+    }
     const m = this.byId(happened.who);
     if (m === undefined) return;
     this.tellNear(m, happened);
@@ -957,7 +1077,7 @@ export class Host {
   }
 
   /** Can she have her mouth at the source of this name? As with a pebble: it knows about where that is, and not how high. */
-  private isAt(m: Member, name: string): boolean {
+  private isAt(m: Doer, name: string): boolean {
     const place = placeOf(name, this.settings.nestDesign);
     if (place === null) return false;
     return this.alone || Math.hypot(m.pose.x / STEPS_PER_CM - place.wx, m.pose.z / STEPS_PER_CM - place.wz) < place.within + ARMS;
@@ -967,6 +1087,7 @@ export class Host {
   private keepAll(passed: number, nowMs: number): void {
     const seconds = Math.min(LIVES_MOST_MS, Math.max(0, passed)) / 1000;
     let taught = false;
+    this.homes.pass(seconds, this.worldMs(nowMs), this.keeper);
     for (const m of this.seats) {
       if (m === null || m.link === null || nowMs - m.link.heardAt > IN_TOUCH_MS || this.isHelper(m.player)) continue;
       const school = isIn(m.profile);
@@ -1021,11 +1142,10 @@ export class Host {
     this.letGo(m, [pose.x, pose.height, pose.z, pose.turn]);
     const { profile } = m, life = newLife(m.id, m.ant, m.player, homeOf(m.life.home).name);
     // From nothing is through the tutorial anthill again, as if she had never been in it. All she has done elsewhere stays.
-    profile.school = NEW_SCHOOLING;
+    this.begins(profile, life);
     delete profile.visit;
     for (let i = profile.quests.length - 1; i >= 0; i -= 1) if (profile.quests[i].nest === SCHOOL) profile.quests.splice(i, 1);
-    beginHungry(life);
-    this.quests.enter(m);
+    this.quests.enter(m, homeOf(life.home).name);
     this.tellProfile(m, nowMs);
     this.wakeUp(m, nowMs, life);
   }
@@ -1069,6 +1189,12 @@ export class Host {
   // The tutorial anthill
   // ---------------------------------------------------------------------------
 
+  /** Where somebody new begins, or one who begins again from nothing: in there, but in a world that asks nobody to. Then she is outside, the same hatchling. */
+  private begins(profile: Profile, life: Life): void {
+    profile.school = this.settings.requireTutorial === 0 ? LEFT_OUT : NEW_SCHOOLING;
+    if (isIn(profile)) beginHungry(life);
+  }
+
   /** Out of it, or back in for a visit. */
   private onSchool(link: Connection, m: Member, way: SchoolWay, nowMs: number): void {
     if (isDead(m.life)) return;
@@ -1077,7 +1203,8 @@ export class Host {
       if (why !== '') link.port.send({ kind: 'no', words: why });
       else if (!isIn(m.profile)) this.goIn(m, nowMs);
     } else if (isIn(m.profile)) {
-      if (way === 'done' && !isThrough(m.profile)) link.port.send({ kind: 'no', words: 'There’s still something to learn first' });
+      // Only where the world allows it. Whoever has been through it before may always go.
+      if (!isThrough(m.profile) && !isVisiting(m.profile) && (way === 'done' || this.settings.allowSkipping === 0)) link.port.send({ kind: 'no', words: 'There’s still something to learn first' });
       else this.goOut([m], nowMs);
     }
   }
@@ -1090,21 +1217,21 @@ export class Host {
   private goIn(m: Member, nowMs: number): void {
     const { pose, profile } = m;
     profile.school = { ...profile.school, state: 'in', back: [pose.x, pose.height, pose.z, pose.turn] };
-    this.quests.enter(m);
+    this.quests.enter(m, SCHOOL);
     this.goesTo(m, this.freeSpot(m, birthSpot), homeOf(m.life.home).name, SCHOOL, nowMs);
   }
 
   /**
    * Out into the world, all of them to the same nest, so that a group can come out together one day: `nest`, or left out the one
-   * the first of them lives in. Whoever has learned it all gets what that gives, once. Whoever only came to visit goes back to where she was.
+   * the first of them lives in. Whoever has learned it all gets what that gives, once; for a visit there is nothing. Whoever only came to visit goes back to where she was.
    */
   private goOut(them: readonly Member[], nowMs: number, nest = homeOf(them[0].life.home)): void {
     for (const m of them) {
       const { profile, life, pose } = m, { how, paid, back } = profile.school, visits = isVisiting(profile), through = isThrough(profile);
       this.letGo(m, [pose.x, pose.height, pose.z, pose.turn]);
-      profile.school = { state: 'out', how: through ? 'done' : how ?? 'skipped', paid: paid || through };
+      profile.school = { state: 'out', how: how ?? (through ? 'done' : 'skipped'), paid: paid || (through && !visits) };
       this.quests.leave(m, homeOf(life.home).name);
-      if (through && !paid) this.keeper.reward(m, 0, growthDue(life));
+      if (through && !visits && !paid) this.keeper.reward(m, 0, growthDue(life));
       if (!visits) Object.assign(life, { health: 1, stamina: 1, food: 1, water: 1 });
       this.goesTo(m, back === undefined ? this.freeSpot(m, wakeSpot, nest) : world(back[0] / STEPS_PER_CM, back[2] / STEPS_PER_CM), SCHOOL, nest.name, nowMs, back);
     }
@@ -1382,7 +1509,7 @@ export class Host {
   }
 
   /** Somebody with this in her jaws has come into sight or gone out of it. */
-  private seesWith({ around }: Connection, { pose }: Member, thing: string): void {
+  private seesWith({ around }: Connection, { pose }: Doer, thing: string): void {
     around.carried(thing, pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM);
   }
 
@@ -1402,10 +1529,11 @@ export class Host {
     }));
     // Nobody holds anything after a restart: it lies where she stood.
     const things = [...this.moved.values()].map((t): ThingState => {
-      const f = t.by === undefined ? undefined : this.byId(t.by[0].id)?.footing;
+      const f = t.by === undefined ? undefined : this.whoIs(t.by[0].id)?.footing;
       return f === undefined ? t : { name: t.name, n: t.n, at: [f.x, f.height, f.z, f.turn] };
     });
-    return { format: 1, at: nowMs, lay: LAY, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, sources: this.keeper.stock.list(this.worldMs(nowMs)), people };
+    const houses = this.homes.save(this.worldMs(nowMs));
+    return { format: 1, at: nowMs, lay: LAY, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, sources: this.keeper.stock.list(this.worldMs(nowMs)), ...(houses.length === 0 ? {} : { houses }), people };
   }
 
   private restore(raw: unknown, nowMs: number): void {
@@ -1428,6 +1556,7 @@ export class Host {
       const source = readSource(raw);
       if (source !== null) this.keeper.stock.put(source);
     }
+    this.homes.restore(saved.houses);
     for (const p of saved.people) {
       // SOMEBODY WITHOUT A LIFE IS GROWN. Up to v3.0.34 everybody was, and those worlds are still being played: Joshua's own
       // Flyer is in one. She must not wake up tiny and unable to fly because of an update, so only who is new hatches.

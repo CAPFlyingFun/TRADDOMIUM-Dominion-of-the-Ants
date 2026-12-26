@@ -44,8 +44,8 @@ export const BITES = Object.freeze({ every: fight.bite.every, tires: fight.bite.
 /** How fast a bitten animal is, of what it was made with: how it throws itself about, how soon it flees and how fast (Joshua, 2026-12-26: 60 % slower, so that one can see what goes on and stay on it). */
 export const TEMPO: number = fight.tempo;
 
-/** Nestmates who come when she calls: what they are, seconds from one of their bites to the next, how much one does of what hers would, and how many seconds they stay on when it is over. */
-export const HELP = Object.freeze({ kinds: fight.help.kinds as readonly AntKindId[], every: fight.help.every, share: fight.help.share, stays: fight.help.stays });
+/** Nestmates who come when she calls (`colony/calls.ts`): seconds from one of their bites to the next, and how much one does of what hers would. */
+export const HELP = Object.freeze({ every: fight.help.every, share: fight.help.share });
 
 /** What one bite does, points: by her kind's jaws, and by how grown she is. */
 export const biteOf = ({ kind, growth }: { readonly kind: AntKindId; readonly growth: number }): number =>

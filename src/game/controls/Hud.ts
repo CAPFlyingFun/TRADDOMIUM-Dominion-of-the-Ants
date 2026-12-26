@@ -9,6 +9,7 @@
  */
 import './controls.css';
 import type { AntBody } from '../ants/body';
+import type { CallNow } from '../colony/contract';
 import type { AntDetail } from '../graphics';
 import { ANT_KINDS, canFly } from '../ants/kinds';
 import { isFlying } from '../ants/motion';
@@ -19,7 +20,7 @@ import { farTo, nextOf, type Aim } from '../guide/aims';
 import type { Way } from '../trail/Trails';
 import type { Shelf } from '../app/shelf';
 import type { Maps } from '../map/Maps';
-import { Minimap } from '../map/Minimap';
+import { Minimap, usualSize } from '../map/Minimap';
 import { Lessons } from '../lessons/Lessons';
 import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';
@@ -30,7 +31,7 @@ import { homeWords } from '../ui/placeNames';
 import type { Ways } from '../ui/ways';
 import { cockpit } from './cockpit';
 import { DeathCard } from './DeathCard';
-import { compactWords, folded, framesWords, UNKNOWN, type Lately } from './frameWords';
+import { compactWords, framesWords, UNKNOWN, type Lately } from './frameWords';
 import { ICONS } from './icons';
 import { JourneyView, type Journey } from './JourneyView';
 import { LayoutBox } from './layout';
@@ -79,7 +80,9 @@ export interface HudFrame {
   /** How it is with her in the tutorial anthill, or null: she is out in the world. The same object until something in it changes. */
   readonly school?: SchoolNow | null;
   /** Whom she fights, and how much of it is left, points. The same object until that changes. */
-  readonly foe?: { readonly name: string; readonly health: number; readonly most: number; readonly calls?: boolean } | null;
+  readonly foe?: { readonly name: string; readonly health: number; readonly most: number } | null;
+  /** What there is to call her nestmates about, or '', and what has come of a call. Left out: there is nobody to call. */
+  readonly call?: { readonly about: string; readonly now: CallNow } | null;
   /** How to get to one of them where the way isn't straight. */
   readonly wayOf?: (aim: Aim) => Way | null;
   /** Where she could travel from the place she stands at. The same object until something in it changes. */
@@ -107,7 +110,7 @@ export interface HudOptions {
   readonly onSlow?: () => void;
   readonly onSlowGround?: () => void;
   readonly trials?: LifeTrials;
-  /** She calls her nestmates to help her in a fight. */
+  /** She calls her nestmates to help her. */
   readonly onCall?: () => void;
   /** She wants to go out of the tutorial anthill, or back into it. */
   readonly onSchool?: (way: SchoolWay) => void;
@@ -141,6 +144,13 @@ const IN_ROOM = 2;
 
 /** What to say while the graphics she chose are on their way, or ''. Pure. */
 export const arrivingWords = (arrived: number): string => (arrived < 1 ? `Updating graphics, ${Math.floor(arrived * 100)}%` : '');
+
+/** What has come of her call, or '' when there is nothing to say. Pure. */
+export function callWords({ state, coming, there, seconds }: CallNow): string {
+  if (state === 'none') return 'Nobody is near enough';
+  if (state === 'coming') return `${coming} ${coming === 1 ? 'nestmate' : 'nestmates'} on the way · ${Math.max(1, Math.round(seconds))} s`;
+  return state === 'there' ? (coming > 0 ? `Help is here, ${coming} more coming` : there === 1 ? 'Help is here' : `Help is here: ${there} nestmates`) : '';
+}
 
 /** What to say about the connection, or '' when there is nothing to say. Pure. */
 export function linkWords(state: LinkState): string {
@@ -221,6 +231,9 @@ export class Hud {
   private greeted = false;
   private home: string | null = null;
   private foe: HudFrame['foe'] = null;
+  /** She could call for help now, and has called. */
+  private calls = { can: false, called: false };
+  private callShown = '';
   private ways: Ways | null = null;
   /** How much of that there was when it was last told. */
   private told: InfoChoice = 'off';
@@ -235,8 +248,9 @@ export class Hud {
     this.mine = options.mine ?? new MineBox();
     this.pins = new Pins(options.shelf);
     this.lessons = new Lessons(options.shelf);
-    this.out = new SchoolCard((way) => options.onSchool?.(way));
-    this.lesson = new LessonCard({ lessons: this.lessons, onSkip: () => this.out.skip(), piece: (id) => (id === 'call' ? element.querySelector<HTMLElement>('.foe-call') : this.layout.items.find((i) => i.id === id)?.element ?? null) });
+    const piece = (id: string): HTMLElement | null => (id === 'call' ? element.querySelector<HTMLElement>('.foe-call') : this.layout.items.find((i) => i.id === id)?.element ?? null);
+    this.out = new SchoolCard((way) => options.onSchool?.(way), piece);
+    this.lesson = new LessonCard({ lessons: this.lessons, onSkip: () => this.out.skip(), piece });
     const under = document.createElement('div');
     under.className = 'hud-under';
     under.append(this.lesson.element, this.out.element);
@@ -245,7 +259,7 @@ export class Hud {
     element.innerHTML = `
       <div class="hud-top">
         <div class="hud-compass"><div class="hud-dial" aria-hidden="true"><div class="hud-strip">${stripMarks()}</div></div><div class="hud-aim"></div><div class="hud-marks" aria-hidden="true"></div></div>
-        <div class="hud-foe" hidden><span></span><b></b><i><u></u></i><button type="button" class="foe-call">Call for help</button></div>
+        <div class="hud-foe" hidden><span></span><b></b><i><u></u></i><em hidden></em><button type="button" class="foe-call">Call for help</button></div>
         <div class="hud-place"></div>
         <div class="hud-alert" role="status"></div>
       </div>
@@ -290,10 +304,10 @@ export class Hud {
     for (const [name, label] of [['vitals', 'Portrait and stamina'], ['needs', 'Health, food and water'], ['quests', 'Quests'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, performance'], ['menu', 'Menu']]) {
       this.off.push(this.layout.track({ id: name, label, element: find(name), hangs: name === 'compass' ? TAG : 0 }));
     }
-    this.map = options.maps === undefined ? null : new Minimap(options.maps, this.mine, () => this.layout.get('map')?.size ?? 1, () => this.panel.open('map'));
+    this.map = options.maps === undefined ? null : new Minimap(options.maps, this.mine, () => this.layout.get('map')?.size ?? usualSize(), () => this.panel.open('map'));
     if (this.map !== null) {
       this.queen.element.closest('.hud-top')?.before(this.map.element);
-      this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: this.map.element }));
+      this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: this.map.element, get size() { return usualSize(); } }));
     }
     element.append(this.panel.element, this.out.question);
     const menu = find('menu');
@@ -386,9 +400,9 @@ export class Hud {
     const { lately = UNKNOWN } = f;
     if (testInfo === 'compact') this.test.say(compactWords(f.fps, lately));
     else if (testInfo === 'detailed') {
-      const room = link.roundTripMs === null ? '' : `\n${link.roundTripMs.toFixed(0)} ms to the room\n${link.refused} moves refused`;
-      const dress = this.options.pictures === undefined ? '' : `\n${folded(this.options.pictures.brief)}`;
-      this.test.say(`${framesWords(f.fps, f.slowest, lately)}\n${folded(`Sharpness: ${f.sharpness}`)}\n${folded(`Triangles: ${trianglesWords(f.triangles)}`)}\n${f.loadingSquares} squares loading${dress}${room}`);
+      const room = link.roundTripMs === null ? '' : `\n${link.roundTripMs.toFixed(0)} ms to the room, ${link.refused} moves refused`;
+      const { pictures, maps } = this.options, dress = pictures === undefined ? '' : ` · ${pictures.brief}`, map = maps === undefined || !this.mine.now.minimap ? '' : `\nSmall map: ${maps.cost.words}`;
+      this.test.say(`${framesWords(f.fps, f.slowest, lately)}\nSharpness: ${f.sharpness}\nTriangles: ${trianglesWords(f.triangles)}\n${f.loadingSquares} squares loading${dress}${map}${room}`);
     }
   }
 
@@ -408,9 +422,9 @@ export class Hud {
   /** Into the tutorial anthill, through all of it, and out again. True when she has gone in or out: her quests are others now. */
   private schooled({ school = null }: HudFrame): boolean {
     const was = this.school, moved = this.journal !== null && (was === null) !== (school === null);
+    this.out.show(school);
     if (school === was) return false;
     this.school = school;
-    this.out.show(school);
     if (moved && school !== null) {
       // Once more from the first thing on.
       this.pins.startAfresh();
@@ -441,16 +455,23 @@ export class Hud {
     this.queen.pass(passed);
   }
 
-  private fights({ foe = null }: HudFrame): void {
-    if (foe === this.foe) return;
+  /** Whom she fights, and calling for help: before the first bite too, when something big is near. */
+  private fights({ foe = null, call = null }: HudFrame): void {
+    const about = call?.about ?? '', words = call === null ? '' : callWords(call.now), can = about !== '' && call?.now.state === 'quiet', shown = `${about}|${words}|${can}`;
+    if (foe === this.foe && shown === this.callShown) return;
     this.foe = foe;
-    const element = this.element.querySelector('.hud-foe') as HTMLElement;
-    element.hidden = foe === null;
-    if (foe === null) return;
-    (element.querySelector('span') as HTMLElement).textContent = foe.name;
-    (element.querySelector('b') as HTMLElement).textContent = `${foe.health} / ${foe.most}`;
-    (element.querySelector('u') as HTMLElement).style.transform = `scaleX(${(foe.health / foe.most).toFixed(3)})`;
-    (element.querySelector('button') as HTMLElement).hidden = foe.calls !== true;
+    this.callShown = shown;
+    this.calls = { can, called: words !== '' };
+    const element = this.element.querySelector('.hud-foe') as HTMLElement, part = (tag: string): HTMLElement => element.querySelector(tag) as HTMLElement;
+    element.hidden = foe === null && !can && words === '';
+    if (element.hidden) return;
+    part('span').textContent = foe?.name ?? (about === '' ? 'Nestmates' : about);
+    part('b').textContent = foe === null ? '' : `${foe.health} / ${foe.most}`;
+    part('i').hidden = foe === null;
+    if (foe !== null) part('u').style.transform = `scaleX(${(foe.health / foe.most).toFixed(3)})`;
+    part('em').textContent = words;
+    part('em').hidden = words === '';
+    part('button').hidden = !can;
   }
 
   /** Something to be proud of, for a moment at the top. */
@@ -472,10 +493,10 @@ export class Hud {
         mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', grabs: cockpit.grabs, carries: cockpit.carries,
         full: cockpit.eatStore, school: this.school !== null, pace: this.mine.now.pace, stamina: body.stamina, repose: body.repose,
         byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
-        canFly: canFly(body), flying: isFlying(body), canBite: cockpit.bite, bites: cockpit.bites, canCall: this.foe?.calls === true, foe: this.foe !== null, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
+        canFly: canFly(body), flying: isFlying(body), canBite: cockpit.bite, bites: cockpit.bites, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
       }, passed);
     }
-    this.lesson.show(free, this.school?.visits === true);
+    this.lesson.show(free, this.school);
     this.tracker.say(!this.lesson.element.hidden || !this.out.element.hidden);
   }
 

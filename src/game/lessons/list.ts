@@ -68,7 +68,10 @@ export interface Doing {
   readonly hunts: boolean;
   /** She is in a fight, and could call for help. */
   readonly foe: boolean;
+  /** Or something big is near, and nobody has bitten it yet. */
   readonly canCall: boolean;
+  /** She has called, and those who heard it are on their way or there, or nobody can come. */
+  readonly called: boolean;
 }
 
 /** What a line points at: the glass itself, a control of the layout by its id, or a bar. */
@@ -150,8 +153,8 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   follow('bite-follow', BITE, 'Follow the trail to the old husk', 'It hangs by a thread, and nobody needs it any more.'),
   closer('bite-closer', BITE, 'Walk up to the husk, head first', 'The Bite button comes when her jaws can reach it.', ({ canBite }) => canBite),
 
-  // THE CALL FOR HELP. Its quest is still `off` in `data/quests.json`: until nestmates come when they are called this never shows.
-  { id: 'call-here', quest: CALL, words: 'Tap Call for help', more: 'Grown nestmates come running to wherever you are.', shown: 'call', again: true, when: ({ canCall }) => canCall, done: ({ canCall }) => !canCall, teaches: ['call'] },
+  { id: 'call-here', quest: CALL, words: 'Tap Call for help', more: 'Grown nestmates come running to wherever you are.', shown: 'call', when: ({ canCall }) => canCall, done: ({ called }) => called, teaches: ['call'] },
+  follow('call-follow', CALL, 'Follow the trail back to the old husk', 'Pretend it’s something big.'),
 
   { id: 'sleep-here', quest: SLEEP, words: 'Tap Rest to lie down', more: 'Lying down you get your breath back three times as fast.', shown: 'rest', again: true, when: ({ there, repose }) => there && repose === 'up', done: ({ repose }) => repose !== 'up', teaches: ['rest'] },
   { id: 'sleep-now', quest: SLEEP, words: 'Tap it again to sleep', more: 'Asleep you heal faster still. Walk, or tap Get up, to wake.', shown: 'rest', again: true, when: ({ repose }) => repose === 'rest', done: ({ repose }) => repose === 'sleep', teaches: ['sleep'] },
@@ -159,7 +162,7 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
 
   // Tips. A fight doesn’t wait.
   { id: 'bite', words: 'Hold Bite to hang on and keep biting', more: 'Let go and it throws you off. Every bite costs stamina.', shown: 'bite', when: ({ canBite }) => canBite, done: ({ bitten }) => bitten >= 3 },
-  { id: 'call', words: 'Tap Call for help', more: 'Grown nestmates come running and bite along. They follow it down its tunnel too.', shown: 'call', when: ({ canCall }) => canCall, done: ({ canCall, foe }) => foe && !canCall },
+  { id: 'call', words: 'Tap Call for help', more: 'Grown nestmates come running and bite along. They follow it down its tunnel too.', shown: 'call', when: ({ canCall }) => canCall, done: ({ called }) => called },
   { id: 'hunt', words: 'It dug in! Follow the red trail after it', more: 'Down there it rests and heals. Finish it before it gets away for good.', shown: null, when: ({ hunts }) => hunts, done: ({ hunts, seconds }) => !hunts && seconds > 1 },
   { id: 'needs', words: 'Food and water run down all the time. Keep both bars up', more: 'Below a third you stop healing and growing. At zero you lose health.', shown: 'needs', when: ({ least }) => least < LOW, done: ({ seconds }) => seconds > READS },
   { id: 'flask', words: 'Tap Eat or Drink anywhere to use your reserve', more: 'That’s your second stomach, by the flask. It’s never used by itself.', shown: 'flask', when: ({ flask, least }) => flask > 0.02 && least < LOW, done: ({ seconds, fromFlask }) => seconds > READS || fromFlask },

@@ -20,7 +20,6 @@ import type { GroundDetail } from '../ground/GroundDetail';
 import type { SolidList } from '../ground/solidBox';
 import type { Solid, SolidSource, SurfaceWorld } from '../ground/surface';
 import { CAVE, type WorldSettings } from '../settings';
-import { Company } from '../school/Company';
 import { isSchool } from '../school/contract';
 import { SchoolView } from '../school/SchoolView';
 import type { Vec3 } from '../vec';
@@ -101,16 +100,14 @@ export class HomeNest {
   inside = false;
   /** The nest without a way out that she is in, or null. Set before she is put there or put out (`settle`). */
   closed: NestSite | null;
-  /** What there is to learn on, and who stands about, in the tutorial anthill alone. */
+  /** What there is to learn on in the tutorial anthill alone. */
   school: SchoolView | null = null;
-  private company: Company | null = null;
   /** What stands about in there, for the camera to keep out of. */
   readonly standing: SolidSource = { solidsNear: (at, height, reach) => this.near(at, height, reach) };
   private inTheWay: SolidList | null = null;
   private readonly nearby: Solid[] = [];
   private lamps: Parameters<typeof lightLamps>[1] = [];
-  /** How fine other ants may be drawn at the most, and the camera. Written by the world. */
-  finest = 0;
+  /** The camera. Written by the world. */
   eye: THREE.Camera = new THREE.Camera();
 
   constructor(private readonly options: HomeNestOptions) {
@@ -145,7 +142,7 @@ export class HomeNest {
 
   private begin(site: NestSite): Coming {
     const { settings, options: { baseHeight, detail } } = this, design = designOf(site, settings.nestDesign);
-    return { site, design, work: dig(site, design, { baseHeight, heightAt: (at) => detail.heightAt(at) }, (kind) => bodyLength(kind, settings)), dug: null };
+    return { site, design, work: dig(site, design, { baseHeight, heightAt: (at) => detail.heightAt(at) }, bodyLength('queen', settings)), dug: null };
   }
 
   /** What is being dug of this one, if that is still how it is to be. */
@@ -215,14 +212,11 @@ export class HomeNest {
     this.lean.z = (base(wx, wz + step) - base(wx, wz - step)) / (2 * step);
     this.residents.moveInto(rooms, { wx, height: nest.base, wz });
     this.school?.dispose();
-    this.company?.dispose();
     this.school = school === null ? null : new SchoolView(school, nest, this.coats);
-    this.company = school === null ? null : new Company(school.company);
     this.lamps = school?.lamps ?? [];
     this.water = school?.water ?? [];
     this.inTheWay = school?.solids ?? null;
     if (this.school !== null) this.view.group.add(this.school.group);
-    if (this.company !== null) this.residents.group.parent?.add(this.company.group);
     detail.setResidents(rooms.solids);
     scene.add(this.view.group);
     this.unseen = 0;
@@ -236,7 +230,7 @@ export class HomeNest {
 
   /** All that is drawn of it. */
   get parts(): readonly THREE.Object3D[] {
-    return [this.view.group, this.residents.group, this.residents.her, ...(this.company === null ? [] : [this.company.group])];
+    return [this.view.group, this.residents.group, this.residents.her];
   }
 
   /** The drops of honeydew in its store. Another list whenever another nest was dug, or this one anew. */
@@ -286,10 +280,6 @@ export class HomeNest {
     this.deep = this.inside && nest.plan.mouths.every((m) => Math.hypot(m.at.x - e.x, m.at.y - e.y, m.at.z - e.z) > CAVE.wakes);
     this.view.update(this.her, this.inside, detail.fine);
     this.residents.update(settings, dt, this.bare, this.inside, eye);
-    if (this.company !== null) {
-      this.company.group.visible = this.inside;
-      if (this.inside) this.company.update(this.her, this.finest, settings, dt, this.bare);
-    }
     if (this.inside) this.school?.update(dt, this.eye);
     lightNest(nest, this.lean, this.her);
     lightLamps(nest, this.lamps);
@@ -306,7 +296,6 @@ export class HomeNest {
     lightNest(null, this.lean, this.her);
     lightLamps(null, []);
     this.school?.dispose();
-    this.company?.dispose();
     this.view.dispose();
     this.coats.dispose();
     this.residents.dispose();

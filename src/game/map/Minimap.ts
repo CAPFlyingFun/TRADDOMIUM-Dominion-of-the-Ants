@@ -13,12 +13,13 @@ import { MAPS } from '../settings';
 import './map.css';
 import { onMap, type MapView } from './contract';
 import { Fog } from './Fog';
-import type { Maps } from './Maps';
+import { FACE, type Maps } from './Maps';
 import { NestPicture } from './nestMap';
 import { scaleBar, worthDrawing, type Frame } from './view';
 
-/** Its face, points a side, before anybody has made it larger. */
-export const FACE = 104;
+/** On a phone lower than this, points, it is so much smaller to begin with, or what hangs under it would reach down to her thumb. `map.css` has the same two. */
+const LOW = 400, SMALLER = 0.7;
+export const usualSize = (): number => (window.innerHeight <= LOW ? SMALLER : 1);
 /** Marks are so big beside those of the big map, and she herself. */
 const MARKS = 0.68, HER = 0.62;
 /** What she is on her way to waits at the rim, so far in, points. The letter for north is a little nearer to it. */
@@ -79,13 +80,21 @@ export class Minimap {
 
   /** Once a frame, after the maps were told where she is. `resting`: something lies over it, and nobody sees it. */
   update(flying: boolean, resting: boolean, dt: number): void {
+    const began = performance.now(), { cost } = this.maps, seen = !resting && this.mine.now.minimap;
     this.dress();
-    if (resting || !this.mine.now.minimap) return;
+    cost.pass(began, seen);
+    if (!seen) return;
+    this.go(flying, dt);
+    cost.allMs += performance.now() - began;
+  }
+
+  private go(flying: boolean, dt: number): void {
     const { maps, mine } = this, { her, within, tiles, known, sprites } = maps, now = performance.now();
     this.aloft = Math.min(MAPS.small.settles, Math.max(0, this.aloft + (flying ? dt : -dt)));
     // On her wings she sees farther. A short hop changes nothing.
     if (within !== null) this.zoom(MAPS.small.nest);
     else if (this.aloft === 0 || this.aloft === MAPS.small.settles || this.scale === MAPS.small.nest) this.zoom(this.aloft > 0 && flying ? MAPS.small.air : MAPS.small.ground);
+    if (within === null) maps.range = (FACE / 2) * this.scale * (this.round ? 1 : Math.SQRT2);
 
     if (within === null) {
       // Laying it and making more of it never fall into the same frame.
@@ -105,7 +114,10 @@ export class Minimap {
     this.drawnAt = now;
     if (maps.marked !== this.markedWas && within !== null) this.again = now + TOGETHER;
     this.markedWas = maps.marked;
+    const began = performance.now();
     this.draw(next);
+    maps.cost.draws += 1;
+    maps.cost.drawMs += performance.now() - began;
   }
 
   // ---- The plate ------------------------------------------------------------------
@@ -144,7 +156,7 @@ export class Minimap {
   // ---- The face -------------------------------------------------------------------
 
   private draw({ at, bearing, up }: Frame): void {
-    const { canvas, maps, sharp, scale, laid } = this, { within, marks, sprites, her } = maps, ink = canvas.getContext('2d'), half = FACE / 2;
+    const { canvas, maps, sharp, scale, laid } = this, { within, small: marks, sprites, her } = maps, ink = canvas.getContext('2d'), half = FACE / 2;
     if (ink === null) return;
     const view: MapView = { at, scale, up, wide: FACE, high: FACE };
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
@@ -166,10 +178,10 @@ export class Minimap {
   }
 
   private mark(ink: CanvasRenderingContext2D, view: MapView): void {
-    const { maps: { marks, sprites, waypoints }, sharp } = this, half = FACE / 2, active = waypoints.active?.id;
+    const { maps: { small: marks, sprites, waypoints }, sharp } = this, half = FACE / 2, active = waypoints.active?.id;
     for (const m of marks) {
       if (m.within !== null) continue;
-      const { x, y } = onMap(view, m.at.wx, m.at.wz), wanted = m.kind === 'quest' || m.id === active, edge = half - RIM;
+      const { x, y } = onMap(view, m.at.wx, m.at.wz), wanted = m.kind === 'quest' || m.kind === 'event' || m.id === active, edge = half - RIM;
       if (this.isOn(x - half, y - half, wanted ? edge : half + 6)) sprites.mark(ink, m, x, y, sharp, MARKS);
       else if (wanted) {
         const long = Math.hypot(x - half, y - half) || 1, [rx, ry] = this.toRim((x - half) / long, (y - half) / long, edge);

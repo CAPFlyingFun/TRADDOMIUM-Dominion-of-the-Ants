@@ -7,6 +7,7 @@
  *
  * Pure. The server runs this file.
  */
+import { CROP_KINDS, type CropKind } from './crop';
 import { STAT_IDS, type StatId } from './life';
 import { sortOf } from './names';
 import { SCHOOL_WAYS, type SchoolWay } from '../school/contract';
@@ -25,7 +26,9 @@ export type Ask =
   /** Out of the tutorial anthill, with all of it learned (`done`) or without (`skip`), or back into it for a visit. */
   | { readonly ask: 'school'; readonly way: SchoolWay }
   /** She has bitten the husk there. */
-  | { readonly ask: 'practise' };
+  | { readonly ask: 'practise' }
+  /** A nestmate gives what she has in her crop to those at home: honeydew into the store, water to the brood. So far only nestmates do (`colony/Household.ts`). */
+  | { readonly ask: 'share'; readonly what: CropKind; readonly to: string };
 
 /** What the host says came of it, or of the world going its way. `who` is always the name of a living thing. */
 export type Happened =
@@ -79,11 +82,11 @@ export class Happenings {
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, size, way } = raw as Record<string, unknown>, sort = sortOf(from);
+  const { ask, from, thing, to, on, prey, size, way, what } = raw as Record<string, unknown>, sort = sortOf(from);
   switch (ask) {
     case 'eat':
     case 'drink':
-      return sort === 'source' || sort === 'nest' || sort === 'food' || sort === 'player' || sort === 'insect' ? { ask, from: from as string } : null;
+      return sort === 'source' || sort === 'nest' || sort === 'food' || sort === 'player' || sort === 'mate' || sort === 'insect' ? { ask, from: from as string } : null;
     case 'deliver':
       return sortOf(thing) !== 'thing' || sortOf(to) !== 'nest' ? null : { ask, thing: thing as string, to: to as string };
     case 'travel':
@@ -94,6 +97,8 @@ export function readAsk(raw: unknown): Ask | null {
       return SCHOOL_WAYS.includes(way as SchoolWay) ? { ask, way: way as SchoolWay } : null;
     case 'practise':
       return { ask };
+    case 'share':
+      return sortOf(to) === 'nest' && CROP_KINDS.includes(what as CropKind) ? { ask, what: what as CropKind, to: to as string } : null;
     case 'spend':
       return STAT_IDS.includes(on as StatId) ? { ask, on: on as StatId } : null;
     default:

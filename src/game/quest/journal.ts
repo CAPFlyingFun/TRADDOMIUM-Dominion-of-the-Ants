@@ -5,11 +5,11 @@
  * Pure.
  */
 import type { RoomName } from '../nest/plan';
-import { isIn, SCHOOL } from '../school/contract';
+import { isIn, isVisiting, SCHOOL } from '../school/contract';
 import { huskSpot, roomIn, rootFoot, soilTop } from '../school/place';
 import { milestonesOf } from './milestones';
 import type { Profile, QuestState } from './profile';
-import { isHere, landmarkOf, pays, QUESTS, questsOf, type Quest } from './quests';
+import { isHere, landmarkOf, QUESTS, questsOf, type Quest } from './quests';
 import type { Journal, QuestRow, Seeks } from './view';
 
 const ROOMS: Readonly<Partial<Record<RoomName, string>>> = { food: 'Food store' };
@@ -41,7 +41,8 @@ function seeksOf({ goal }: Quest, { nest, status }: QuestState): Seeks | null {
     case 'hop':
       return soil();
     case 'bite':
-      return { sort: 'place', nest, what: 'Husk', ...huskSpot(), round: 0.4, take: true };
+    case 'call':
+      return { sort: 'place', nest, what: 'Old husk', ...huskSpot(), round: 0.4, take: true };
     case 'climb': {
       const top = landmarkOf(nest);
       return top === null ? null : { sort: 'climb', name: top.name, at: top.at, height: top.height, what: top.what, ...(nest === SCHOOL ? { nest, foot: rootFoot() } : {}) };
@@ -52,7 +53,7 @@ function seeksOf({ goal }: Quest, { nest, status }: QuestState): Seeks | null {
 }
 
 function rowOf(quest: Quest, state: QuestState, profile: Profile): QuestRow {
-  const { id, title, why, task, layer, goal } = quest, finished = state.status === 'done', xp = pays(profile, id) ? quest.xp : 0;
+  const { id, title, why, task, layer, goal } = quest, finished = state.status === 'done', xp = isVisiting(profile) ? 0 : quest.xp;
   return {
     id, title, why, task: task.replace('{what}', landmarkOf(state.nest)?.what ?? 'plant'), layer, done: finished ? goal.count : Math.min(state.done, goal.count), of: goal.count, finished, intro: isIn(profile), xp,
     seeks: seeksOf(quest, state),

@@ -30,8 +30,8 @@ export interface Soil {
   readonly heightAt: (at: WorldPoint) => number;
 }
 
-/** `longOf`: how long a grown ant of a kind is, cm. */
-export function* dig(site: NestSite, design: number, { baseHeight, heightAt }: Soil, longOf: (kind: 'queen' | 'worker' | 'soldier') => number): Generator<undefined, Dug> {
+/** `queenLong`: how long its queen is, cm. */
+export function* dig(site: NestSite, design: number, { baseHeight, heightAt }: Soil, queenLong: number): Generator<undefined, Dug> {
   const nest = new Nest(site.at, design, site.seed, site.faces), { wx, wz } = site.at;
   nest.base = baseHeight(site.at);
   yield;
@@ -42,6 +42,6 @@ export function* dig(site: NestSite, design: number, { baseHeight, heightAt }: S
     return heightAt(spot) - nest.base;
   });
   yield;
-  const bare = new CombinedSurface({ heightAt, nest }, null), rooms = furnish(nest, bare, longOf('queen')), { school } = nest.plan;
-  return { site, nest, bare, skin, rooms, school: school === undefined ? null : equip(nest, school, rooms.solids, longOf) };
+  const bare = new CombinedSurface({ heightAt, nest }, null), rooms = furnish(nest, bare, queenLong), { school } = nest.plan;
+  return { site, nest, bare, skin, rooms, school: school === undefined ? null : equip(nest, school, rooms.solids) };
 }

@@ -9,8 +9,8 @@
  * that was dug meanwhile. Its scent leads her in after it. At the end of the tunnel it lies in a hollow and gets its
  * strength back; left alone there, it digs on and is gone. Brought down it stays where it is, and there is something to eat.
  *
- * SHE CAN CALL FOR HELP (Joshua, 2026-12-26: a hatchling is no match for a worm). Grown nestmates come running (`dev/Helpers.ts`),
- * hang on to it beside her and bite too, and follow it down its tunnel. For now that is a button; later it is an ant call.
+ * SHE CAN CALL FOR HELP (Joshua, 2026-12-26: a hatchling is no match for a worm). Grown nestmates come running (`colony/calls.ts`),
+ * hang on to it beside her and bite too, and follow it down its tunnel. What they have to know of it is `hunt`.
  *
  * She fights one at a time. What comes of it the host hears (`ask: 'fell'`): what she learns and what there is to eat is kept there.
  */
@@ -20,7 +20,6 @@ import { toLocal, toWorld } from '../../engine/world/origin';
 import { sizeRatio } from '../../engine/creatures/species';
 import type { AntBody } from '../ants/body';
 import type { AntView, JawWork } from '../ants/AntView';
-import type { AntKindId } from '../ants/kinds';
 import { isFlying } from '../ants/motion';
 import { spend } from '../ants/stamina';
 import { cockpit } from '../controls/cockpit';
@@ -37,6 +36,7 @@ import { TrailPath } from '../trail/path';
 import { FIGHT } from '../settings';
 import { copy, cross, dot, normalize, set, v3, type Vec3 } from '../vec';
 import { Burrow } from './Burrow';
+import type { Hunt } from './contract';
 import { biteOf, BITES, HELP, isPrey, Prey, PREY, TEMPO } from './prey';
 import { planBurrow, WIDE } from './tunnel';
 
@@ -68,18 +68,6 @@ export interface FoeNow {
   readonly name: string;
   readonly health: number;
   readonly most: number;
-  /** She can call for help: nobody is on the way yet. */
-  readonly calls: boolean;
-}
-
-/** What nestmates who help are told: `n` is which of them. */
-export interface Hunt {
-  /** Where she is put down, out of sight behind the player or in the tunnel behind her, or null: anywhere. */
-  muster(n: number): Vec3 | null;
-  /** She holds on to it, and bites, and goes where it goes. False: she isn't there yet. */
-  cling(body: AntBody, n: number, length: number, dt: number): boolean;
-  /** Where she has to go next to get at it. */
-  toward(body: AntBody, n: number): Vec3 | null;
 }
 
 interface Foe {
@@ -111,7 +99,6 @@ interface Hold {
   age: number;
 }
 
-const NOBODY: readonly AntKindId[] = Object.freeze([]);
 const X = v3(), Y = v3(), Z = v3(), spot = v3();
 const UP: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 });
 /** The button stays so long once she has moved off what it was for, s. */
@@ -120,8 +107,10 @@ const LINGERS = 0.4;
 const CLINGS = 0.06, STEADY = 0.4, BACK = 0.14;
 /** A bite: seconds her jaws are open before they close. */
 const OPENS = 0.24;
-/** Two who help hold on to it no nearer together than so many joints. How near they have to be to take hold, body lengths. In a tunnel they look so far ahead, cm, and are put down so far behind her. */
-const APART = 4, TAKES = 0.7, AHEAD = 2.2, BEHIND = 9;
+/** Two who help hold on to it no nearer together than so many joints. How near they have to be to take hold, body lengths. In a tunnel they look so far ahead, cm. */
+const APART = 4, TAKES = 0.7, AHEAD = 2.2;
+/** So many find a place on it. */
+const MOST = 6;
 /** Something to eat is offered at every so many joints of it. */
 const EVERY = 3;
 
@@ -134,12 +123,9 @@ export class Fight {
   private foe: Foe | null = null;
   private hold: Hold | null = null;
   /** Those who help: what each has hold of, and seconds until she bites again. */
-  private readonly mates = new Map<number, Hold & { wait: number }>();
-  private called = false;
-  /** Seconds since there was anything to help with. */
-  private idle = 0;
-  /** Where the player is, for whoever comes to help. */
-  private her: AntBody | null = null;
+  private readonly mates = new Map<string, Hold & { wait: number }>();
+  /** Which of them came as the how manieth: each goes for a place of her own. */
+  private readonly places: string[] = [];
   private wait = 0;
   private since = Infinity;
   private snap = Infinity;
@@ -229,7 +215,6 @@ export class Fight {
   /** Once a frame, before the insects move. Returns what there is to say, or ''. */
   update({ body, view, length, dt, held, idle }: FightFrame): string {
     const { insects } = this.options, { worms } = insects;
-    this.her = body;
     this.wait -= dt;
     this.snap += dt;
     this.thrown -= dt;
@@ -327,6 +312,7 @@ export class Fight {
     if (prey.health > 0) return;
     this.hold = null;
     this.mates.clear();
+    this.places.length = 0;
     this.options.link.ask({ ask: 'fell', prey: foe.name, size: Number(foe.prey.size.toFixed(3)) });
     this.options.onWon(foe.prey.spec.name, foe.prey.xp);
   }
@@ -337,39 +323,36 @@ export class Fight {
     return this.foe !== null && this.foe.prey.mood !== 'dead' && this.foe.prey.mood !== 'away';
   }
 
-  /** She calls, and they come running. */
-  call(): void {
-    if (this.alive) this.called = true;
-  }
-
-  /** Who is there to help her now, or on the way: they stay a little when it is over. */
-  get help(): readonly AntKindId[] {
-    return this.called && this.idle < HELP.stays ? HELP.kinds : NOBODY;
-  }
-
   /** What they are told while there is something to bite. */
   get hunt(): Hunt | null {
-    return this.called && this.alive ? this.orders : null;
+    return this.alive ? this.orders : null;
   }
 
-  private readonly orders: Hunt = {
-    muster: (n) => {
-      const { burrow, her, paths } = this;
-      if (her === null || paths === null || !burrow.hasIn(her)) return null;
-      const s = paths.into.spotAt(Math.max(0.5, paths.into.nearest(her, 0, true, Infinity).along - BEHIND - 1.5 * n));
-      return s === null ? null : v3(s.at.x, s.at.y, s.at.z);
+  private placeOf(who: string): number {
+    const n = this.places.indexOf(who);
+    return n >= 0 ? n : this.places.push(who) - 1;
+  }
+
+  private readonly orders: Hunt = ((fight: Fight): Hunt => ({
+    most: MOST,
+    get prey() {
+      return fight.foe?.name ?? '';
     },
-    cling: (body, n, length, dt) => {
+    leave: (who) => {
+      this.mates.delete(who);
+      if (this.places.includes(who)) this.places.splice(this.places.indexOf(who), 1);
+    },
+    cling: (body, who, length, dt) => {
       const { foe, mates, options: { insects: { worms } } } = this;
       if (foe === null) return false;
-      let mate = mates.get(n);
+      let mate = mates.get(who);
       if (mate === undefined || mate.id !== foe.id) {
         const touch = worms.touch(body.at, body.height, TAKES * length, foe.id);
-        if (touch === null || [...mates].some(([o, m]) => o !== n && Math.abs(m.joint - touch.joint) < APART)) return false;
+        if (touch === null || [...mates].some(([o, m]) => o !== who && Math.abs(m.joint - touch.joint) < APART)) return false;
         const hold = this.holdAt(foe.id, touch.joint, body);
         if (hold === null) return false;
         mate = { ...hold, wait: HELP.every * 0.5 };
-        mates.set(n, mate);
+        mates.set(who, mate);
       }
       if (!this.cling(body, mate, dt)) return false;
       mate.wait -= dt;
@@ -379,10 +362,11 @@ export class Fight {
       }
       return true;
     },
-    toward: (body, n) => {
+    toward: (body, who) => {
+      const n = this.placeOf(who);
       const { foe, burrow, paths, options: { insects: { worms }, detail } } = this, worm = foe === null ? null : worms.jointsOf(foe.id);
       if (foe === null || worm === null) return null;
-      const i = Math.max(1, Math.min(worm.x.length - 2, Math.round(((n + 0.8) / (HELP.kinds.length + 0.6)) * (worm.x.length - 1)))), there = v3(worm.x[i], worm.y[i], worm.z[i]), { nest } = burrow;
+      const i = Math.max(1, Math.min(worm.x.length - 2, Math.round((((n * 2) % 5 + 0.9) / 5.8) * (worm.x.length - 1)))), there = v3(worm.x[i], worm.y[i], worm.z[i]), { nest } = burrow;
       // What of it is still outside she can get at from there.
       if (nest === null || paths === null || !burrow.open || !burrow.holds(world(there.x, there.z), there.y)) return there;
       if (!burrow.hasIn(body) && burrow.off(body.at) > WIDE) return v3(nest.at.wx, detail.heightAt(nest.at), nest.at.wz);
@@ -390,7 +374,7 @@ export class Fight {
       const s = paths.into.spotAt(paths.into.nearest(body, 0, true, Infinity).along + AHEAD);
       return s === null ? there : v3(s.at.x, s.at.y, s.at.z);
     },
-  };
+  }))(this);
 
   /** Her jaws open and close on it. */
   private gnaw(length: number): void {
@@ -417,6 +401,7 @@ export class Fight {
     if (c === null || parts === null || !isPrey(c.species)) return false;
     this.leave();
     this.mates.clear();
+    this.places.length = 0;
     const [, species, cx, cz, n] = parts, size = sizeRatio(c, WILD[c.species]), prey = new Prey(PREY[c.species], size, c.phase);
     this.foe = {
       id, name: insectName(species, Number(cx), Number(cz), Number(n)), prey, at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, dive: 0, step: 0, inside: false, over: 0,
@@ -448,8 +433,6 @@ export class Fight {
   private step(dt: number, body: AntBody): void {
     const { foe, burrow, options: { insects, link } } = this;
     burrow.dig();
-    this.idle = this.alive ? 0 : this.idle + dt;
-    if (this.called && this.idle > HELP.stays) this.called = false;
     if (foe === null) {
       if (burrow.nest !== null && this.quiet > FIGHT.falls && !burrow.hasIn(body) && burrow.off(body.at) > FIGHT.clear) burrow.close();
       return;
@@ -519,8 +502,8 @@ export class Fight {
       this.shown = null;
       return;
     }
-    const { spec: { name }, most } = foe.prey, health = Math.ceil(foe.prey.health), calls = this.alive && !this.called;
-    if (shown === null || shown.health !== health || shown.most !== most || shown.calls !== calls) this.shown = { name, health, most, calls };
+    const { spec: { name }, most } = foe.prey, health = Math.ceil(foe.prey.health);
+    if (shown === null || shown.health !== health || shown.most !== most) this.shown = { name, health, most };
   }
 
   /** Where it has gone, or how to get out again: for the compass, the marks and the trail. The same list until something in it changes. */

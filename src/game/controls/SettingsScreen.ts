@@ -10,9 +10,9 @@
 import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
 import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
-import { GROUND_SHADERS, HELPER_COUNTS, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
+import { FOOD_SHOWN, type FoodShown, GROUND_SHADERS, COLONY_COUNTS, HELPER_COUNTS, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type ColonyCount, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
-import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
+import { SETTING_SPECS, SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { buildLifeTests, type LifeTrials } from './LifeTests';
 import { motion, MOTION_WORDS } from './motion';
 import type { SchoolNow } from './SchoolCard';
@@ -75,7 +75,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   tune: ['holdFps', 'autoLocks'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
-  controls: ['lock', 'minimap', 'mapUp', 'mapShape', 'tilt', 'tiltSense', 'pitchSense'],
+  controls: ['lock', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'mapUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters'],
 };
 
 const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings' };
@@ -328,15 +328,6 @@ export class SettingsScreen {
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }), 'Slide the joystick into the padlock and she keeps going by herself.');
     this.shows.push((s) => lock.show(s.lock));
     into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size, and save, load or share a layout.').element, lock.element);
-    const map = new Switch('Minimap', (on) => mine.change({ minimap: on }), 'What lies around you. Tap it for the big map, which is in the menu too.');
-    const up = new Choices<MapUp>('Top of the minimap', MAP_UPS, (id) => mine.change({ mapUp: id })), shape = new Choices<MapShape>('Shape of the minimap', MAP_SHAPES, (id) => mine.change({ mapShape: id }));
-    this.shows.push((s) => {
-      map.show(s.minimap);
-      up.show(s.mapUp);
-      shape.show(s.mapShape);
-      up.element.hidden = shape.element.hidden = !s.minimap;
-    });
-    into.append(map.element, up.element, shape.element);
     if (tutorial !== undefined) {
       const taught = new Switch('Hints', (on) => tutorial.set(on), 'A short line when there is something new to do.');
       const go = (does: () => void) => (): void => {
@@ -349,7 +340,7 @@ export class SettingsScreen {
         const now = tutorial.school();
         taught.show(tutorial.on());
         begin.element.hidden = now !== null;
-        leave.element.hidden = now === null;
+        leave.element.hidden = now === null || !(now.mayGo || now.through);
         (leave.element.querySelector('button') as HTMLElement).textContent = now?.through === true ? 'Go out' : now?.visits === true ? 'Leave' : 'Skip';
       });
       into.append(taught.element, begin.element, leave.element);
@@ -373,6 +364,30 @@ export class SettingsScreen {
     this.shows.push(show);
     this.offs.push(motion.onChange(show));
     into.append(center.element);
+    this.buildMaps(into);
+  }
+
+  /** The small map, and what is marked on it and on the big one. */
+  private buildMaps(into: HTMLElement): void {
+    const { mine } = this.options;
+    const map = new Switch('Minimap', (on) => mine.change({ minimap: on }), 'What lies around you. Tap it for the big map, which is in the menu too. Edit controls moves it and changes its size.');
+    const shape = new Choices<MapShape>('Shape', MAP_SHAPES, (id) => mine.change({ mapShape: id })), up = new Choices<MapUp>('Top of the minimap', MAP_UPS, (id) => mine.change({ mapUp: id }));
+    const FOOD = 'Smart: when supplies are low. Nearby: what you’ve found within the minimap’s range. All: everything you’ve found.';
+    const small = new Choices<FoodShown>('Food and water, minimap', FOOD_SHOWN, (id) => mine.change({ foodSmall: id }), FOOD), big = new Choices<FoodShown>('Food and water, big map', FOOD_SHOWN, (id) => mine.change({ foodBig: id }), 'The same, for the big map.');
+    this.shows.push((s) => {
+      map.show(s.minimap);
+      shape.show(s.mapShape);
+      up.show(s.mapUp);
+      small.show(s.foodSmall);
+      big.show(s.foodBig);
+      up.element.hidden = shape.element.hidden = small.element.hidden = !s.minimap;
+    });
+    into.append(heading('Maps'), map.element, shape.element, up.element, small.element, big.element);
+    for (const [id, label, words] of [['mapQuests', 'Quest targets', ''], ['mapPins', 'Waypoints', ''], ['mapFriends', 'Friends', 'Your nestmates. Nobody else is ever on the map.'], ['mapShelters', 'Nests', 'Your own, and those you’ve found.']] as const) {
+      const row = new Switch(label, (on) => mine.change({ [id]: on }), words);
+      this.shows.push((s) => row.show(s[id]));
+      into.append(row.element);
+    }
   }
 
   /** Things to try out. The settings make way for them. */
@@ -388,7 +403,19 @@ export class SettingsScreen {
     if (onStress !== undefined) {
       const { mine } = this.options, helpers = new Choices<HelperCount>('Helper ants', HELPER_COUNTS, (id) => mine.change({ helpers: id }), 'Test ants who walk with you and help when you grab something too heavy for one. Only in your own world.');
       this.shows.push((s) => helpers.show(s.helpers));
-      into.append(helpers.element);
+      const colony = new Choices<ColonyCount>('Colony ants', COLONY_COUNTS, (id) => mine.change({ colony: id }), 'The ants who live in your nest. Fewer of them, to see what they cost. Only in your own world.');
+      this.shows.push((s) => colony.show(s.colony));
+      into.append(helpers.element, colony.element);
+    }
+    if (onStress !== undefined) {
+      const { settings, changeSetting } = this.options, words = { requireTutorial: 'Off, whoever is new begins outside at the nest she picked, a hatchling all the same.', allowSkipping: 'On, the tutorial can be skipped, for no growth and no XP.' };
+      for (const id of ['requireTutorial', 'allowSkipping'] as const) {
+        const row = new Switch(SETTING_SPECS.find((s) => s.id === id)?.label ?? id, (on) => changeSetting(id, on ? 1 : 0), `${words[id]} For custom rooms later. Only in your own world.`);
+        const show = (): void => row.show(settings.now[id] > 0);
+        show();
+        this.offs.push(settings.onChange(show));
+        into.append(row.element);
+      }
     }
     if (trials !== undefined) this.shows.push(buildLifeTests(into, trials, onResume));
     const { mine } = this.options, shader = new Choices<GroundShader>('Ground shader', GROUND_SHADERS, (id) => mine.change({ groundShader: id }), 'Painted once: the ground around you is painted when you come to it, and after that only looked at. From higher up it is worked out as before. Every frame: worked out again for every picture, as it was before. Original: as it was up to v3.0.33, without the material distances.');

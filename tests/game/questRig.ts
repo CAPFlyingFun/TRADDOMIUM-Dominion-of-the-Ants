@@ -12,6 +12,7 @@ import { Host, type HostOptions, type RoomSave } from '../../src/game/net/Host';
 import { AIR, copyWirePose, STEPS_PER_CM, SURFACE, WATER, type WirePose } from '../../src/game/net/pose';
 import { PROTOCOL, readHostMessage, writePing } from '../../src/game/net/protocol';
 import type { Profile, QuestState } from '../../src/game/quest/profile';
+import type { WorldSettings } from '../../src/game/settings';
 
 const HOLD = [0, 0, 512, 0, 0, 0, 0, 0, 0, 0, 1];
 const STEP = 50;
@@ -49,7 +50,7 @@ export class Player {
         if (m?.kind === 'profile') this.told += 1;
       },
     }, t);
-    this.say({ kind: 'hello', protocol: PROTOCOL, player: this.player, name: this.player, ant: this.ant, settings: {}, again: false, ...(this.nest === undefined ? {} : { nest: this.nest }) });
+    this.say({ kind: 'hello', protocol: PROTOCOL, player: this.player, name: this.player, ant: this.ant, settings: this.talk.settings, again: false, ...(this.nest === undefined ? {} : { nest: this.nest }) });
   }
 
   say(raw: unknown): void {
@@ -99,9 +100,9 @@ export class Talk {
   host: Host;
   readonly players: Player[] = [];
 
-  /** A world of one's own, unless it is said that it is a room: there everybody is a player, and not only the first. */
-  constructor(private readonly options: HostOptions = {}) {
-    this.host = new Host(this.t, { alone: true, bornOutside: true, ...options });
+  /** A world of one's own, unless it is said that it is a room: there everybody is a player, and not only the first. Nobody has to go through the tutorial anthill, or `settings` say so. */
+  constructor(private readonly options: HostOptions = {}, readonly settings: Partial<WorldSettings> = { requireTutorial: 0 }) {
+    this.host = new Host(this.t, { alone: true, ...options });
   }
 
   /** She is home and standing. */
@@ -128,7 +129,7 @@ export class Talk {
 
   /** The host is gone and another goes on from what was saved. Everybody comes back. */
   restart(saved: RoomSave): void {
-    this.host = new Host(this.t, { alone: true, bornOutside: true, ...this.options, saved });
+    this.host = new Host(this.t, { alone: true, ...this.options, saved });
     for (const p of this.players) p.dial();
   }
 }

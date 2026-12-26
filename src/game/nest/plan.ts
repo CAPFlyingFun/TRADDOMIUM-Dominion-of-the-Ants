@@ -85,8 +85,6 @@ export interface SchoolPlan {
   readonly seeds: readonly Stand[];
   /** Fungus that glows on walls: the room, the way from its middle, radians, and how high over that, against how far. */
   readonly lamps: readonly { readonly from: Vec3; readonly way: number; readonly rise: number; readonly strong: number }[];
-  /** Grown ants who are there for company. */
-  readonly company: readonly (Stand & { readonly kind: 'worker' | 'soldier'; readonly sleeps?: true })[];
 }
 
 /** Half the width of a tunnel: eight workers long from wall to wall. The camera has to fit in behind her. */
@@ -265,10 +263,6 @@ function planSchool(): NestPlan {
       lamps: [
         lamp(queen, 2.9, 0.6), lamp(queen, -1.3, 0.75, 0.8), lamp(food, 3, 0.6), lamp(food, 1.35, 0.8, 0.7), lamp(spring, -0.6, 0.55), lamp(seeds, -0.9, 0.55), lamp(seeds, 1.2, 0.7, 0.8),
         lamp(climb, 0.3, 0.75, 1.3), lamp(climb, -2.5, 0.5), lamp(practice, 0.9, 0.55), lamp(practice, -0.4, 0.75, 0.7), lamp(nursery, 1.6, 0.6, 0.75),
-      ],
-      company: [
-        { ...on(queen, 4.6, -1.5, -1.26), kind: 'soldier' }, { ...on(food, -3.8, 2.2, 2.09), kind: 'worker' }, { ...on(spring, 3, 2.2, -2.2), kind: 'worker' }, { ...on(seeds, -3.2, 3.4, 2.38), kind: 'worker' },
-        { ...on(climb, -3.4, 3.2, 2.33), kind: 'worker' }, { ...on(practice, -2.8, 3, 1.31), kind: 'soldier' }, { ...on(nursery, 1.4, 3.8, 2.4), kind: 'worker', sleeps: true },
       ],
     },
   };

@@ -1,0 +1,303 @@
+/** The living colony: twelve nestmates on the real ground, over minutes of their lives. */
+import { describe, expect, it } from 'vitest';
+import type { AntBody } from '../../src/game/ants/body';
+import { newBody } from '../../src/game/ants/body';
+import { sprintSpeedOf } from '../../src/game/ants/kinds';
+import { COLONY_NUMBERS } from '../../src/game/colony/mind';
+import { guardPosts, isClear, patrolTo, restPlaces, wanderTo } from '../../src/game/colony/places';
+import { Route, Trodden } from '../../src/game/colony/route';
+import { Walker, type Grounds } from '../../src/game/colony/Walker';
+import type { Hunt } from '../../src/game/fight/contract';
+import type { Load } from '../../src/game/ground/load';
+import { squareMiddle, addressOf } from '../../src/game/ground/thingName';
+import type { Harvest, Remains } from '../../src/game/harvest/contract';
+import { planNest } from '../../src/game/nest/plan';
+import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { from, gapOf, heightAt, holds, Life, nest, offHome, path, site, surface, v3 } from './colonyRig';
+
+const plan = nest.plan, floor = (name: string): { at: ReturnType<typeof offHome>; height: number } => {
+  const r = plan.rooms.find((o) => o.name === name)!, at = offHome(r.at.x + 1.5, r.at.z);
+  return { at, height: nest.floorUnder(at.wx, nest.base + r.at.y, at.wz, heightAt(at))! };
+}, out = (dx: number, dz: number) => ({ at: offHome(dx, dz), height: heightAt(offHome(dx, dz)) });
+
+const grounds = (others: () => readonly AntBody[] = () => []): Grounds => ({
+  surface, path, settings: DEFAULT_SETTINGS, trodden: new Trodden(), holds, enough: () => false,
+  near: (of) => others().filter((b) => b !== of.body && Math.hypot(b.at.wx - of.body.at.wx, b.at.wz - of.body.at.wz) < 2).map((body) => ({ body, length: 0.45 })),
+});
+/** Goes there, a frame at a time. Returns how long it took, s, or null: she gave up. */
+function walk(w: Walker, to: Parameters<Walker['goes']>[0], close: boolean, each: () => void = () => undefined): number | null {
+  const dt = close ? 1 / 60 : 0.2;
+  let got: boolean | null = null, t = 0;
+  w.comesNear(close);
+  w.work = (function* () { got = yield* w.goes(to, 1); })();
+  for (; got === null && t < 200; t += dt) {
+    w.tick(dt);
+    each();
+  }
+  return got === true ? t : null;
+}
+
+describe('getting about', () => {
+  it('leads through the tunnels and over the ground, on her own feet and by the clock alike', () => {
+    for (const close of [true, false]) for (const [a, b] of [[floor('queen'), out(80, 50)], [out(-70, 60), floor('food')], [floor('nursery'), floor('food')], [out(60, 0), out(20, 90)]] as const) {
+      const w = new Walker('c:n:0:1', 1, 'worker', grounds());
+      w.put(a.at, a.height);
+      let gap = 0;
+      const took = walk(w, b, close, () => { gap = Math.max(gap, gapOf(w.body)); });
+      expect(took, `${close} ${a.at.wx} ${b.at.wx} ${w.tale.join()}`).not.toBeNull();
+      expect(Math.hypot(w.body.at.wx - b.at.wx, w.body.at.wz - b.at.wz)).toBeLessThan(1.2);
+      // On her feet all the way, but for a pull or two over something she had got under.
+      if (close) expect(gap).toBeLessThan(0.75);
+      expect(w.inNest).toBe(holds(b.at, b.height + 0.3));
+    }
+  });
+
+  it('takes as long out of sight as in it, near enough', () => {
+    const go = (close: boolean): number => {
+      const w = new Walker('c:n:0:2', 2, 'worker', grounds());
+      w.put(floor('nursery').at, floor('nursery').height);
+      return walk(w, out(90, 20), close)!;
+    }, near = go(true), far = go(false);
+    expect(far / near).toBeGreaterThan(0.6);
+    expect(far / near).toBeLessThan(1.6);
+  });
+
+  it('uses a way again, there and back', () => {
+    const g = grounds(), w = new Walker('c:n:0:3', 3, 'soldier', g), a = out(60, 20), b = out(110, 60);
+    w.put(a.at, a.height);
+    walk(w, b, true);
+    expect(g.trodden.find(a.at, b.at)).not.toBeNull();
+    expect(g.trodden.find(b.at, a.at)!.steps[0].at.x).toBeCloseTo(g.trodden.find(a.at, b.at)!.steps.at(-1)!.at.x);
+    expect(g.trodden.find(a.at, out(200, 0).at)).toBeNull();
+    const back = new Route(b, a, { from: false, to: false }, false, path, g.trodden);
+    expect(back.isLine).toBe(false);
+  });
+
+  it('two who meet in a tunnel pass each other, and nobody walks through the player', () => {
+    const all: AntBody[] = [], g = grounds(() => all), one = new Walker('c:n:0:1', 1, 'worker', g), two = new Walker('c:n:0:5', 5, 'worker', g), her = newBody('worker', site.at, 0);
+    const a = floor('queen'), b = floor('nursery');
+    one.put(a.at, a.height);
+    two.put(b.at, b.height);
+    all.push(one.body, two.body);
+    for (const w of [one, two]) w.comesNear(true);
+    const done = [false, false];
+    one.work = (function* () { done[0] = yield* one.goes(b, 1); })();
+    two.work = (function* () { done[1] = yield* two.goes(a, 1); })();
+    let least = Infinity;
+    for (let t = 0; t < 60 && !(done[0] && done[1]); t += 1 / 60) {
+      one.tick(1 / 60);
+      two.tick(1 / 60);
+      least = Math.min(least, one.farFrom(two.body));
+    }
+    expect(done).toEqual([true, true]);
+    expect(least).toBeGreaterThan(0.2);
+    // She stands in the middle of a tunnel. They go round her.
+    const way = path.ways.between(v3(a.at.wx - site.at.wx, a.height + 1 - nest.base, a.at.wz - site.at.wz), v3(b.at.wx - site.at.wx, b.height + 1 - nest.base, b.at.wz - site.at.wz)), mid = way[way.length >> 1], at = offHome(mid.x, mid.z);
+    her.at = at;
+    her.height = nest.floorUnder(at.wx, nest.base + mid.y, at.wz, heightAt(at))!;
+    all.length = 0;
+    all.push(one.body, her);
+    one.put(a.at, a.height);
+    least = Infinity;
+    expect(walk(one, b, true, () => { least = Math.min(least, one.farFrom(her)); })).not.toBeNull();
+    expect(least).toBeGreaterThan(0.2);
+    expect(least).toBeLessThan(3);
+  });
+});
+
+describe('where they stay', () => {
+  it('is never in anybody’s way, in any design', () => {
+    for (const design of [1, 2, 3]) for (const seed of [1, 41, 302]) {
+      const p = planNest(design, seed, 0.4), all = guardPosts(p);
+      expect(all.length).toBe(3 + p.mouths.length);
+      expect(all.filter((o) => o.inside)).toHaveLength(3);
+      for (let n = 1; n <= 12; n += 1) for (const piece of [0, 9, 77]) {
+        const beds = restPlaces(p, seed, n, piece);
+        expect(beds.length).toBeGreaterThan(3);
+        for (const b of beds) expect(p.rooms.some((r) => Math.abs(r.floor - b.floor) < 1e-9 && isClear(p, r, b))).toBe(true);
+      }
+    }
+  });
+
+  it('and where they go is round the nest, near and far, never on its mound', () => {
+    const { near, far, patrol } = COLONY_NUMBERS.ranges, away = (p: { wx: number; wz: number }): number => Math.hypot(p.wx - site.at.wx, p.wz - site.at.wz);
+    const wander = Array.from({ length: 200 }, (_, i) => away(wanderTo(site, 1 + (i % 12), i >> 3, i % 6)));
+    expect(Math.min(...wander)).toBeGreaterThanOrEqual(near);
+    expect(Math.max(...wander)).toBeLessThanOrEqual(far + 1);
+    expect(Math.max(...wander) - Math.min(...wander)).toBeGreaterThan(90);
+    for (let i = 0; i < 50; i += 1) expect(away(patrolTo(site, 3, i, i % 7))).toBeGreaterThanOrEqual(patrol[0]);
+  });
+});
+
+describe('ten minutes of their lives', () => {
+  it('are twelve different ones: they look about, bring things home, guard, rest and get up again', async () => {
+    const life = await new Life().begin(), { colony, link } = life, did = new Map<string, Set<string>>(), brought: string[] = [], quests = JSON.stringify(link.profile.quests);
+    link.happenings.on('delivered', ({ who, thing }) => {
+      expect(who).toMatch(/^c:n:0:/);
+      brought.push(thing);
+    });
+    expect(colony.doings).toHaveLength(12);
+    let few = Infinity, last = colony.doings.map((d) => d.at), jump = 0, lowest = Infinity, frame = 0, away = 0;
+    const went = last.map(() => 0);
+    await life.run(600, () => {
+      const now = colony.doings;
+      for (const d of now) did.set(d.name, (did.get(d.name) ?? new Set()).add(d.doing));
+      if ((frame += 1) % 200 === 0) few = Math.min(few, new Set(now.map((d) => d.doing)).size);
+      now.forEach((d, i) => {
+        const far = from(d.at, last[i]);
+        jump = Math.max(jump, far);
+        went[i] += far;
+        lowest = Math.min(lowest, d.at.y);
+      });
+      last = now.map((d) => d.at);
+      away = Math.max(away, [...link.things.values()].filter((t) => t.in === undefined && t.by === undefined).length);
+    });
+    // Never all at one thing, and nobody at one thing only.
+    expect(few).toBeGreaterThanOrEqual(3);
+    for (const [name, all] of did) expect(all.size, `${name} ${[...all].join()}`).toBeGreaterThanOrEqual(3);
+    expect([...did.values()].filter((all) => all.has('rests')).length).toBeGreaterThanOrEqual(8);
+    expect(new Set([...did.values()].map((all) => [...all].sort().join())).size).toBeGreaterThan(5);
+    // By the clock they are moved every sixth frame: no farther than they could have run, and over the rim of a mouth.
+    expect(jump).toBeLessThan(sprintSpeedOf('worker', DEFAULT_SETTINGS) * 0.05 * 6 + 6);
+    expect(Math.min(...went)).toBeGreaterThan(100);
+    expect(lowest).toBeGreaterThan(-60);
+    // They brought seeds, none of them from right by the nest, and no more are gone than may be.
+    expect(brought.length).toBeGreaterThan(3);
+    for (const name of brought) {
+      const { wx, wz } = squareMiddle(addressOf(name)!);
+      expect(Math.hypot(wx - site.at.wx, wz - site.at.wz)).toBeGreaterThanOrEqual(COLONY_NUMBERS.takes.seedFrom);
+    }
+    expect([...link.things.values()].filter((t) => t.in !== undefined).length).toBeLessThanOrEqual(COLONY_NUMBERS.takes.seeds);
+    expect(away).toBeLessThan(4);
+    // Nothing of it is a quest of hers.
+    expect(JSON.stringify(link.profile.quests)).toBe(quests);
+    expect(colony.cost(0, 0)).toMatchObject({ population: 12, awake: 12 });
+  }, 120_000);
+
+  it('go on while she is away: later they are where their day has brought them, and not in a heap', async () => {
+    const life = await new Life().begin(), { colony } = life;
+    await life.run(20);
+    const were = colony.doings.map((d) => d.at);
+    life.her.at = offHome(1500, 0);
+    await life.run(5);
+    const left = colony.doings.map((d) => d.at);
+    // Nobody stirs.
+    await life.run(10);
+    expect(colony.doings.map((d) => d.at)).toEqual(left);
+    expect(colony.ants()).toEqual([]);
+    await life.run(200);
+    life.her.at = offHome(300, 0);
+    await life.run(2);
+    const now = colony.doings;
+    expect(now.filter((d, i) => from(d.at, were[i]) > 5).length).toBeGreaterThan(5);
+    expect(new Set(now.map((d) => d.doing)).size).toBeGreaterThanOrEqual(3);
+    for (const d of now) expect(now.filter((o) => o !== d && from(o.at, d.at) < 0.4)).toEqual([]);
+    // None of them came to be where she could have seen it.
+    for (const d of now) if (!d.inside) expect(Math.hypot(d.at.x - 300, d.at.z)).toBeGreaterThan(60);
+  }, 60_000);
+
+  it('go on from where they were in a world that is opened again', async () => {
+    const life = await new Life().begin();
+    await life.run(90);
+    const were = life.colony.doings.map((d) => d.at), saved = JSON.parse(JSON.stringify(life.host.save(life.t))) as unknown;
+    const again = await new Life(saved).begin();
+    again.colony.doings.forEach((d, i) => expect(from(d.at, were[i]), d.name).toBeLessThan(16));
+  }, 60_000);
+});
+
+describe('something dead lies near', () => {
+  it('and they cut pieces off it and carry them to the store', async () => {
+    const life = await new Life().begin(), cuts: string[] = [], asked: string[] = [], at = { at: v3(offHome(75, 0).wx, heightAt(offHome(75, 0)) + 0.3, offHome(75, 0).wz), out: v3(0, 1, 0), along: 0.5 };
+    const remains: Remains = { name: 'i:earthworm:1593.-572.1', species: 'earthworm', left: 500, most: 900, bites: [at, { ...at, at: v3(at.at.x + 3, at.at.y, at.at.z), along: 0.7 }] };
+    // With nobody to cut for them nobody goes there.
+    await life.run(60);
+    expect(life.colony.doings.some((d) => d.wish === 'meat')).toBe(false);
+    life.harvest = { remains: [remains], cut: (who, name, bite) => {
+      expect([name, bite.along >= 0.5]).toEqual([remains.name, true]);
+      cuts.push(who);
+      life.pieces.set(who, { name: `m:${cuts.length}`, mg: 20 } as Load);
+    } } satisfies Harvest;
+    const { mates } = life.link, ask = mates.ask.bind(mates);
+    mates.ask = (who, what) => {
+      if (what.ask !== 'deliver') return ask(who, what);
+      if (what.thing.startsWith('m:')) {
+        asked.push(what.thing);
+        life.pieces.delete(who);
+      } else ask(who, what);
+      return undefined;
+    };
+    await life.run(240);
+    expect(cuts.length).toBeGreaterThan(1);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked[0]).toBe('m:1');
+  }, 60_000);
+});
+
+describe('she calls', () => {
+  const near = (life: Life, name: string): number => {
+    const d = life.colony.doings.find((o) => o.name === name)!, { her } = life;
+    return from(d.at, { x: her.at.wx - site.at.wx, y: her.height - nest.base, z: her.at.wz - site.at.wz });
+  };
+
+  it('and those who are near enough come on their own feet, soldiers and workers, and go back when nothing comes of it', async () => {
+    const life = await new Life().begin(), { link, colony, her } = life;
+    await life.run(30);
+    const were = new Map(colony.doings.map((d) => [d.name, near(life, d.name)])), before = new Map(colony.doings.map((d) => [d.name, d.wish]));
+    link.mates.call(v3(her.at.wx, her.height, her.at.wz), '');
+    await life.run(0.3);
+    expect(link.mates.callNow.state).toBe('coming');
+    const team = colony.doings.filter((d) => d.doing === 'answers').map((d) => d.name);
+    expect(team.length).toBe(link.mates.callNow.coming);
+    expect(team.length).toBeGreaterThan(1);
+    expect(team.length).toBeLessThanOrEqual(COLONY_NUMBERS.call.most);
+    expect(colony.cost(0, 0).answering).toBe(team.length);
+    // Nobody is there sooner than she could have run.
+    let t = 0;
+    const came = new Map<string, number>();
+    await life.run(40, () => {
+      t += 0.05;
+      for (const name of team) if (!came.has(name) && near(life, name) < 7) came.set(name, t);
+    });
+    expect(came.size).toBeGreaterThan(1);
+    for (const [name, when] of came) expect(when).toBeGreaterThanOrEqual((were.get(name)! - 7) / 16 - 0.3);
+    expect(link.mates.callNow.state).toBe('there');
+    expect(link.mates.callNow.there).toBe(came.size);
+    await life.run(70);
+    expect(link.mates.callNow.state).toBe('quiet');
+    expect(colony.doings.some((d) => d.doing === 'answers')).toBe(false);
+    expect(team.some((name) => colony.doings.find((d) => d.name === name)!.wish === before.get(name))).toBe(true);
+  }, 60_000);
+
+  it('and once there is something to bite they are at it, as many as find a place, until it is over', async () => {
+    const life = await new Life().begin(), { link, colony, her } = life, clung = new Set<string>(), let_ = new Set<string>();
+    const prey = { x: her.at.wx + 4, y: her.height, z: her.at.wz };
+    life.hunt = {
+      prey: 'i:earthworm:1.1.1', most: 3, leave: (who) => { let_.add(who); }, toward: () => v3(prey.x, prey.y, prey.z),
+      cling: (body, who) => {
+        if (Math.hypot(body.at.wx - prey.x, body.at.wz - prey.z) > 1.5) return false;
+        clung.add(who);
+        return true;
+      },
+    } satisfies Hunt;
+    link.mates.call(v3(her.at.wx, her.height, her.at.wz), 'i:earthworm:1.1.1');
+    await life.run(30);
+    expect(clung.size).toBeGreaterThan(1);
+    expect(clung.size).toBeLessThanOrEqual(3);
+    expect(colony.doings.filter((d) => d.doing === 'fights').length).toBeGreaterThan(1);
+    life.hunt = null;
+    await life.run(COLONY_NUMBERS.call.stays + 1);
+    expect(link.mates.callNow.state).toBe('quiet');
+    expect(colony.doings.some((d) => d.doing === 'fights')).toBe(false);
+    expect(let_.size).toBeLessThanOrEqual(12);
+  }, 60_000);
+
+  it('and far from the nest nobody can come, and she is told so', async () => {
+    const life = await new Life().begin(), { link, her } = life;
+    her.at = offHome(1200, 0);
+    her.height = heightAt(her.at);
+    await life.run(1);
+    link.mates.call(v3(her.at.wx, her.height, her.at.wz), '');
+    await life.run(0.5);
+    expect(link.mates.callNow).toMatchObject({ state: 'none', coming: 0 });
+  }, 30_000);
+});

@@ -5,8 +5,9 @@
  * Things said many times a second are a few bytes, laid out at the bottom.
  *
  *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
+ *                  walks · for · call · answer                                       + mates
  *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · no · sorry
- *                                                                                    + view, correction, clock
+ *                  mates · called · answer                                           + view, correction, clock, mates seen
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
  *
@@ -17,13 +18,19 @@
  * What lies about, what was eaten from and what happened is told only to those near it
  * (`Surroundings.ts`), and to whoever comes near later.
  *
+ * NESTMATES (`colony/`) are walked by one phone, which offers to (`walks`) and is told by the host that it does (`mates`). What
+ * they do it asks for in their name (`for`), and where they are goes to the host in one message for all of them, which passes it
+ * on to whoever is near.
+ *
  * Nobody is ever told anybody else's player id: it is what lets a phone take
  * its own seat back, so sharing it would let others take it too.
  *
  * Pure. The server runs this file.
  */
 import { ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
-import { POSE_BYTES, readPose, writePose, type WirePose } from './pose';
+import { ACTIVITIES, COLONY, isMate, type Call, type CallNow, type MateReport, type MateState } from '../colony/contract';
+import { readMate } from '../colony/readMate';
+import { newWirePose, POSE_BYTES, readPose, writePose, type WirePose } from './pose';
 import { readHold, readPlaceSpot, readThing, type ThingState, type WireHold, type WireSpot } from './things';
 import { addressOf } from '../ground/thingName';
 import { readSource, type SourceState } from '../forage/Stock';
@@ -34,6 +41,7 @@ import { isSchool } from '../school/contract';
 import { readProfile, type Profile } from '../quest/profile';
 import { NO_TRAVEL, type NoTravel } from '../travel/contract';
 import { regionOf } from '../world/regions';
+import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
 export const PROTOCOL = 7;
@@ -86,8 +94,6 @@ export interface Hello {
   readonly again: boolean;
   /** The nest she would like to live in, by name. Only somebody new is asked. */
   readonly nest?: string;
-  /** For tests: somebody new begins in that nest and not in the tutorial anthill. Only a world of one's own goes by it. */
-  readonly outside?: true;
 }
 
 export type SorryReason = 'full' | 'version' | 'gone' | 'replaced' | 'rubbish';
@@ -134,7 +140,18 @@ export type PhoneMessage =
   /** The menu is open, or the game has been put away: until she is back, nothing of hers runs out, and she doesn't grow. */
   | { readonly kind: 'rest'; readonly on: boolean }
   | { readonly kind: 'try'; readonly what: Trial }
+  /** This nest is dug near her, and her phone could walk those who live in it. Null: none is any more. */
+  | { readonly kind: 'walks'; readonly nest: string | null }
+  /** One of those her phone walks does this. */
+  | { readonly kind: 'for'; readonly who: string; readonly does: MateDeed }
+  /** She calls for help. */
+  | { readonly kind: 'call'; readonly at: Vec3; readonly about: string }
+  /** What has come of somebody's call, from the phone that walks those who were called. */
+  | { readonly kind: 'answer'; readonly to: string; readonly now: CallNow }
   | { readonly kind: 'bye' };
+
+/** What a nestmate does through the host, as a player would. */
+export type MateDeed = Extract<PhoneMessage, { readonly kind: 'grab' | 'drop' | 'ask' }>;
 
 export type HostMessage =
   | Welcome
@@ -162,6 +179,16 @@ export type HostMessage =
   | { readonly kind: 'sources'; readonly sources: readonly SourceState[] }
   /** How it is with one source now. */
   | { readonly kind: 'source'; readonly source: SourceState }
+  /**
+   * To the phone that walks the ants of this nest: how it is with some of them. `begins`: it has now heard of all of them and
+   * walks them from here on, and it is so long since anybody last did, ms of the world's age, or -1: nobody ever has. `over`:
+   * another one does from now on.
+   */
+  | { readonly kind: 'mates'; readonly nest: string; readonly begins?: number; readonly over?: true; readonly mates: readonly MateState[] }
+  /** To the same: somebody calls them. */
+  | { readonly kind: 'called'; readonly call: Call }
+  /** To whoever called: what has come of it. */
+  | { readonly kind: 'answer'; readonly now: CallNow }
   | { readonly kind: 'sorry'; readonly why: SorryReason; readonly words: string };
 
 type Loose = Readonly<Record<string, unknown>>;
@@ -196,7 +223,7 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       return {
         kind: 'hello', protocol: raw.protocol, player: raw.player, name: safeName(raw.name),
         ant: isAntKindId(raw.ant) ? raw.ant : ANT_KIND_IDS[0], settings: raw.settings, again: raw.again === true,
-        ...(sortOf(raw.nest) === 'nest' && !isSchool(raw.nest as string) ? { nest: raw.nest as string } : {}), ...(raw.outside === true ? { outside: true as const } : {}),
+        ...(sortOf(raw.nest) === 'nest' && !isSchool(raw.nest as string) ? { nest: raw.nest as string } : {}),
       };
     case 'settings':
       return isObject(raw.settings) ? { kind: 'settings', settings: raw.settings } : null;
@@ -217,6 +244,20 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       return { kind: 'rest', on: raw.on === true };
     case 'try':
       return isObject(raw.what) ? { kind: 'try', what: readTrial(raw.what) } : null;
+    case 'walks':
+      return raw.nest === null ? { kind: 'walks', nest: null } : sortOf(raw.nest) === 'nest' ? { kind: 'walks', nest: raw.nest as string } : null;
+    case 'for': {
+      const does = isMate(raw.who) ? readPhoneMessage(raw.does) : null;
+      return does?.kind === 'grab' || does?.kind === 'drop' || does?.kind === 'ask' ? { kind: 'for', who: raw.who as string, does } : null;
+    }
+    case 'call': {
+      const at = readAt(raw.at);
+      return at === null ? null : { kind: 'call', at, about: sortOf(raw.about) === 'insect' ? (raw.about as string) : '' };
+    }
+    case 'answer': {
+      const now = readCallNow(raw.now);
+      return sortOf(raw.to) !== 'player' || now === null ? null : { kind: 'answer', to: raw.to as string, now };
+    }
     case 'who':
     case 'bye':
       return { kind: raw.kind };
@@ -232,6 +273,17 @@ function readTrial(raw: Loose): Trial {
   if (raw.hatch === true) out.hatch = true;
   if (isNumber(raw.growing)) out.growing = Math.min(100, Math.max(0, raw.growing));
   return out;
+}
+
+function readAt(raw: unknown): Vec3 | null {
+  return isObject(raw) && isNumber(raw.x) && isNumber(raw.y) && isNumber(raw.z) ? v3(raw.x, raw.y, raw.z) : null;
+}
+
+const CALL_STATES: readonly CallNow['state'][] = ['quiet', 'none', 'coming', 'there'];
+function readCallNow(raw: unknown): CallNow | null {
+  if (!isObject(raw) || !CALL_STATES.includes(raw.state as CallNow['state']) || !isNumber(raw.coming) || !isNumber(raw.there) || !isNumber(raw.seconds)) return null;
+  const many = (v: number): number => Math.min(COLONY.length, Math.max(0, Math.round(v)));
+  return { state: raw.state as CallNow['state'], coming: many(raw.coming), there: many(raw.there), seconds: Math.min(600, Math.max(0, raw.seconds)) };
 }
 
 function readPerson(raw: unknown): Person | null {
@@ -297,6 +349,18 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       const source = readSource(raw.source);
       return source === null ? null : { kind: 'source', source };
     }
+    case 'mates':
+      return sortOf(raw.nest) !== 'nest' || !Array.isArray(raw.mates) ? null : {
+        kind: 'mates', nest: raw.nest as string, ...(isNumber(raw.begins) ? { begins: raw.begins } : {}), ...(raw.over === true ? { over: true as const } : {}), mates: raw.mates.map(readMate).filter((m) => m !== null),
+      };
+    case 'called': {
+      const call = isObject(raw.call) ? raw.call : {}, at = readAt(call.at);
+      return at === null || sortOf(call.by) !== 'player' ? null : { kind: 'called', call: { by: call.by as string, at, about: sortOf(call.about) === 'insect' ? (call.about as string) : '' } };
+    }
+    case 'answer': {
+      const now = readCallNow(raw.now);
+      return now === null ? null : { kind: 'answer', now };
+    }
     case 'sorry':
       return { kind: 'sorry', why: raw.why as SorryReason, words: typeof raw.words === 'string' ? raw.words : '' };
     default:
@@ -318,6 +382,10 @@ export const CORRECTION = 3;
 export const PING = 4;
 /** host:  [5] the ping's own clock back (4), host clock ms (4), the world's age in ms (8), room version (2), her health, food, water and growth (2 each) */
 export const CLOCK = 5;
+/** phone: [6] phone clock ms (4), the nest's number (2), then for each nestmate it has something to say of: her number, what she is at, pose (20) */
+export const MATES = 6;
+/** host:  [7] the same, by the host's clock */
+export const MATES_SEEN = 7;
 
 export const CLAIM_BYTES = 6 + POSE_BYTES;
 export const VIEW_HEAD_BYTES = 5;
@@ -325,6 +393,8 @@ export const VIEW_ANT_BYTES = 3 + POSE_BYTES;
 export const CORRECTION_BYTES = 2 + POSE_BYTES;
 export const PING_BYTES = 5;
 export const CLOCK_BYTES = 27;
+export const MATES_HEAD_BYTES = 7;
+export const MATE_BYTES = 2 + POSE_BYTES;
 
 /** The longest JSON a phone may send, in characters. A hello with every setting is about 500. */
 export const MAX_TEXT = 4096;
@@ -381,6 +451,34 @@ export function writeClock(pingMs: number, hostMs: number, worldMs: number, room
   // What is nearly nothing is still something: only somebody dead is told she has no health.
   BARS.forEach((id, i) => view.setUint16(19 + i * 2, bars[id] <= 0 ? 0 : Math.max(1, Math.floor(bars[id] * BAR_STEPS + 1e-6)), true));
   return out;
+}
+
+/** Where some of the ants of a nest are, and what they are at. `ms`: the clock of whoever says so. A nest goes by its number: `n:305` is 305. */
+export function writeMates(type: typeof MATES | typeof MATES_SEEN, nest: string, ms: number, mates: readonly MateReport[]): Uint8Array {
+  const out = new Uint8Array(MATES_HEAD_BYTES + mates.length * MATE_BYTES), view = viewOf(out);
+  view.setUint8(0, type);
+  view.setUint32(1, ms32(ms), true);
+  view.setUint16(5, Number(nest.slice(2)), true);
+  mates.forEach(({ n, doing, pose }, i) => {
+    const at = MATES_HEAD_BYTES + i * MATE_BYTES;
+    view.setUint8(at, n);
+    view.setUint8(at + 1, ACTIVITIES.indexOf(doing));
+    writePose(view, at + 2, pose);
+  });
+  return out;
+}
+
+/** Either of the two, off the wire, or null when it makes no sense. */
+export function readMates(bytes: Uint8Array): { readonly nest: string; readonly ms: number; readonly mates: readonly MateReport[] } | null {
+  const many = (bytes.byteLength - MATES_HEAD_BYTES) / MATE_BYTES;
+  if (!Number.isInteger(many) || many < 0 || many > COLONY.length) return null;
+  const view = viewOf(bytes), mates: MateReport[] = [];
+  for (let i = 0; i < many; i += 1) {
+    const at = MATES_HEAD_BYTES + i * MATE_BYTES, n = view.getUint8(at), doing = ACTIVITIES[view.getUint8(at + 1)] as MateReport['doing'] | undefined;
+    if (n < 1 || n > COLONY.length || doing === undefined) return null;
+    mates.push({ n, doing, pose: readPose(view, at + 2, newWirePose()) });
+  }
+  return { nest: `n:${view.getUint16(5, true)}`, ms: view.getUint32(1, true), mates };
 }
 
 /** Builds one phone's view. The buffer is reused; `finish` hands back a copy of the used part. */
