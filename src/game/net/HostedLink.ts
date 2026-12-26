@@ -20,10 +20,11 @@ import { newProfile, type Profile } from '../quest/profile';
 import { DEFAULT_SETTINGS, SettingsBox, type WorldSettings } from '../settings';
 import { ClockLine } from './ClockLine';
 import type { Identity, LinkState, LinkStatus, RemoteAnt, WorldLink } from './link';
+import { MateLine } from './MateLine';
 import { Others } from './Others';
 import { OUT_OF_SIGHT, copyWirePose, fromWire, newWirePose, readPose, sameWirePose, toWire, type WirePose } from './pose';
 import {
-  CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, PING_MS, PROTOCOL, VIEW, readBars, readHostMessage, readView, viewOf,
+  CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, MATES_SEEN, PING_MS, PROTOCOL, VIEW, readBars, readHostMessage, readMates, readView, viewOf,
   writeClaim, writePing, type HostMessage, type PhoneMessage, type Regions, type RoomState, type SorryReason, type Trial, type Welcome,
 } from './protocol';
 import { readSpotOut, sameThing, type ThingState, type WireHold, type WireSpot } from './things';
@@ -91,6 +92,8 @@ export class HostedLink implements WorldLink {
   readonly happenings = new Happenings();
   readonly stock = new Stock();
   profile: Profile = newProfile();
+  /** Her nestmates (`colony/`). */
+  readonly mates: MateLine;
   private readonly wakings = new Set<(at: WorldPoint, travelled: boolean) => void>();
   /** Where the host has put her last, as the game knows. */
   private put: WorldPoint | null = null;
@@ -130,6 +133,7 @@ export class HostedLink implements WorldLink {
   constructor(private readonly options: HostedLinkOptions) {
     this.settings = new SettingsBox(options.settings);
     this.life = newLife('a0', options.identity.kind);
+    this.mates = new MateLine({ alone: options.solo, now: () => options.now() - this.bornAt, send: (message) => { if (this.phase === 'in') this.send(message); } });
     this.ready = new Promise((resolve, reject) => {
       this.letIn = resolve;
       this.turnAway = reject;
@@ -190,6 +194,10 @@ export class HostedLink implements WorldLink {
 
   others(): readonly RemoteAnt[] {
     return this.crowd.draw(this.hostNow(this.options.now()));
+  }
+
+  matesAbout(): readonly RemoteAnt[] {
+    return this.mates.others(this.hostNow(this.options.now()));
   }
 
   onCorrection(cb: (pose: AntPose) => void): () => void {
@@ -465,6 +473,11 @@ export class HostedLink implements WorldLink {
       case 'source':
         this.stock.put(message.source);
         return;
+      case 'mates':
+      case 'called':
+      case 'answer':
+        this.mates.hear(message);
+        return;
       case 'sorry':
         this.end(ENDINGS[message.why] ?? 'failed', message.words !== '' ? message.words : NO_ANSWER);
     }
@@ -501,6 +514,7 @@ export class HostedLink implements WorldLink {
       this.sendHome();
     }
     this.crowd.restart(this.hostNow(now));
+    this.mates.welcomed(this.hostNow(now));
     this.ping(now);
     // The host takes everyone who comes in to be up and about.
     if (this.resting) this.send({ kind: 'rest', on: true });
@@ -536,6 +550,12 @@ export class HostedLink implements WorldLink {
           else if (pose.mode === OUT_OF_SIGHT) this.crowd.lose(id);
           else this.crowd.hear(id, stamp, pose, hostNow);
         });
+        return;
+      }
+      case MATES_SEEN: {
+        const said = readMates(bytes);
+        if (said === null) return;
+        this.mates.seen(said.nest, said.ms, said.mates, this.hostNow(now));
         return;
       }
       case CLOCK: {

@@ -9,13 +9,14 @@
  *   f:41                 food that came to be in play: the 41st of this world
  *   s:flower:12.-7.31    where food or water comes up again: a plant, or a drop of dew, by its place (`forage/foods.ts`)
  *   h:7                  an ant raised in a nest, or an insect that was won over
+ *   c:n:0:7              one of the twelve who live in a nest: the 7th of the first home (`colony/contract.ts`)
  *   a3                   a player
  *
  * Pure. The server runs this file.
  */
 import { addressOf } from '../ground/thingName';
 
-export type NameSort = 'thing' | 'insect' | 'nest' | 'beacon' | 'food' | 'source' | 'ally' | 'player';
+export type NameSort = 'thing' | 'insect' | 'nest' | 'beacon' | 'food' | 'source' | 'ally' | 'mate' | 'player';
 
 const SORTS: readonly (readonly [NameSort, RegExp])[] = [
   ['insect', /^i:[a-z-]{2,24}:-?\d{1,6}\.-?\d{1,6}\.\d{1,4}$/],
@@ -24,6 +25,7 @@ const SORTS: readonly (readonly [NameSort, RegExp])[] = [
   ['food', /^f:\d{1,9}$/],
   ['source', /^s:[a-z]{2,12}:-?\d{1,6}\.-?\d{1,6}\.\d{1,5}$/],
   ['ally', /^h:\d{1,9}$/],
+  ['mate', /^c:n:\d{1,4}:\d{1,2}$/],
   ['player', /^a\d{1,9}$/],
 ];
 

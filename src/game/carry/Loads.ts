@@ -32,6 +32,7 @@ import type { AntView, JawWork } from '../ants/AntView';
 import type { AntBody, AntPose } from '../ants/body';
 import { bodyLength, type AntKindId, type Living } from '../ants/kinds';
 import { square } from '../ants/turn';
+import { isMate } from '../colony/contract';
 import { placeOf } from '../forage/foods';
 import type { GroundDetail } from '../ground/GroundDetail';
 import { inward, nearestOn, newPlace, outward, wordOf, type Load, type Place } from '../ground/load';
@@ -466,6 +467,11 @@ export class Loads {
     return c === undefined ? null : c === this.mine ? 'mine' : 'other';
   }
 
+  /** What somebody has in her jaws, or null. */
+  loadOf(id: string): Load | null {
+    return this.holders.get(id)?.load ?? null;
+  }
+
   /** Where it would be if somebody joined whoever has it by herself. */
   private asTeam(c: Carried, settings: WorldSettings): Place | null {
     const [first] = c.members, her = this.standOf(first.id), gauge = this.viewOf(first.id)?.gauge(settings) ?? null;
@@ -674,7 +680,8 @@ export class Loads {
   private shareable(settings: WorldSettings): { load: Load; place: Place }[] {
     const out: { load: Load; place: Place }[] = [];
     for (const c of this.carried.values()) {
-      if (c.way === 'lies' || !c.drawn || c.members.length >= MOST_HANDS) continue;
+      // What a nestmate has she takes home by herself: whoever took hold of it would only be dragged along.
+      if (c.way === 'lies' || !c.drawn || c.members.length >= MOST_HANDS || isMate(c.members[0].id)) continue;
       const place = c.way === 'jaws' ? this.asTeam(c, settings) : c.place;
       if (place !== null) out.push({ load: c.load, place });
     }

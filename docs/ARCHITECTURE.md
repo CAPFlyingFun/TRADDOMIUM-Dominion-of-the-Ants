@@ -27,7 +27,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/life/` | what a living thing is, its name, how it grows, hungers and dies, its levels, and what happened to it | `Life`, `Ask`, `Happened`, `Keeper`, `MyLife` |
 | `src/game/forage/` | what there is to eat and drink, where, and how much is left of it | `Offer`, `Stock`, `Forage` |
 | `src/game/insects/` | the wild insects round her: how many, how they are set, what she bumps into | `Insects`, `WILD` |
-| `src/game/fight/` | her jaws against a wild insect: what it does when it is bitten, the tunnel it gets away through, nestmates who help | `Fight`, `Prey`, `Burrow` |
+| `src/game/fight/` | her jaws against a wild insect: what it does when it is bitten, the tunnel it gets away through, where helpers take hold | `Fight`, `Prey`, `Burrow` |
 | `src/game/quest/` | quests, what adds up over a lifetime, milestones, the journal | `Profile`, `QuestKeeper`, `Journal` |
 | `src/game/guide/` | where the nearest of what a quest asks for is, and the marks over it | `Aim`, `Guide`, `MarkView` |
 | `src/game/trail/` | trails of scent along the way there | `TrailPath`, `Trails`, `TrailView` |
@@ -39,7 +39,8 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
 | `src/game/scene/`, `ui/` | joining it together, menu, loading | |
 | `src/game/app/` | the app itself, and what is kept on this phone: her worlds, the characters in them, a shelf for each | `Roster`, `Place`, `Shelf` |
-| `src/game/colony/`, `harvest/`, `school/` | contracts only so far: nestmates who live in the nest, what is left of a dead animal, the tutorial anthill | |
+| `src/game/colony/` | the twelve who live in a nest: their days, their ways, what they carry, who comes when she calls | `Colony`, `Household`, `MateLine`, `Walks` |
+| `src/game/harvest/`, `school/` | contracts only so far: what is left of a dead animal, the tutorial anthill | |
 
 Change a contract only when both sides change in the same commit.
 
@@ -253,7 +254,20 @@ A nest to the next region is days on foot, so an ant can go along a trail of sce
 
 **Brought down**, the host is told (`fell`), gives the XP and keeps what there is to eat of it like any other source, only that it doesn't come back and spoils. As wild insects are in worlds of one's own only, so are fights.
 
-**Help** is the test helpers (`dev/Helpers.ts`), grown, called by a button on the worm's health bar: they run to it, down its tunnel too, hold on and bite with 0.4 of their strength, and run off 10 s after it is over.
+**Help** is whoever of the colony hears her call (see The colony). `Fight.hunt` is there as long as something can be bitten: it says where on the worm somebody can take hold (`toward`), holds them there and bites for them with 0.4 of their strength (`cling`), six at the most.
+
+## The colony
+**Eight workers and four soldiers live in a nest, and stay the same twelve** (`colony/`, numbers in `data/colony.json`). Each has a name (`c:<nest>:<n>`), a life of her own, and a day of her own, worked out from the world's seed and the time (`mind.ts`): what she would like to be at, for how long. What she then does also goes by how hungry she is and by who is at it already, so they are never all at one thing. Workers lean to food and seeds, soldiers to guarding and patrolling, and nothing is barred to either. Who lives in which nest and what they may do there is the table `nests`.
+
+**The host keeps them, one phone walks them.** The host doesn't know the ground, so it names one phone near the nest (`Household.ts`), which moves all twelve and says where they are, in one message for all, ten times a second and once a second in a world of her own (`MateLine.ts`). What they take, eat and bring home they ask the host for, by name, like a player. When that phone goes or falls silent, the next one goes on from where they were. The others see them as they see each other. They are in the save; one without them gets twelve grown ones.
+
+**Near her they walk, elsewhere they are moved** (`Walker.ts`). In sight of the player they walk with `stepAnt` like she does. Out of sight the clock moves them along the same way (`route.ts`, through the tunnels by `TrailPath`), every sixth frame and without limbs. With nobody within 8.5 m of the nest nobody stirs, and whoever comes back later finds them where their day has brought them. What they do is `errands.ts`, one generator each: a `yield` is until the next frame.
+
+**What they may take has a limit**, so that nothing runs out for her: a source down to half, no seed within 55 cm of the nest or near her, never the one a lesson shows, and eight of theirs in the store at the most. Nobody among them starves.
+
+**She calls** with the button on the bar of a worm that is near, before the first bite too. The host asks the phone that walks them who can be there in time (`answers` in `mind.ts`): soldiers first, five at the most, and one stays to guard. They come from where they are, on their feet, and go back to what they were at when it is over (`calls.ts`). From what is left of a dead animal they carry pieces home once `Colony` is given a `Harvest`.
+
+What it costs is in the performance reports as `colony`, and Settings → DEV → Colony ants has 0, 4, 8 or 12 of them.
 
 ## What she has discovered
 `discovery/Discovery.ts`, from TRADDOMIUM v0's mask of the island, on three scales that know nothing of each other (`DISCOVERY` in `settings.ts`). **The island** by territory, 109 m: what is within 500 m of her is known, and the regions she has been in. **The ground** in cells of 20 cm, 1.1 m round her, in squares of 32 by 32 of which only the last 160 are kept, a kilometre in a line. **Nests** by name, above. In a nest she learns nothing of the ground over it. Farther than a metre in one frame she was put there, and nothing between is marked.
@@ -315,7 +329,7 @@ From Thronemound's Carry Room and what came after it there (`CarryScene.ts`, `ma
 
 **Several on one thing** (`carry/team.ts`). Each has a station, told in the thing's own frame: where her jaws are, and which way she faces it. The first one walks freely, the thing lies flat between them just off the ground and goes where she goes, and everybody else is put at her station with her feet on whatever is under her, so she may go sideways or backward (`AntPose.led`). All of that every phone works out for itself from where the first one is, or the others would be seen trailing behind by the length of the wire. Only the stations are sent, once, when somebody takes hold. Their strengths add up, and their speed goes by the weight against all of it; what they can't lift lies where it is while they hold on to it. That too follows from who they are: the host doesn't know what a thing weighs. When the first lets go the next one steers, and what is then too heavy goes down where it is. With others at it she turns more slowly (`CARRY.turn`), and can't hop or fly off.
 
-**Helper ants for trying it** (`dev/Helpers.ts`, Settings → DEV, off unless switched on): 3, 6 or 10 ants who follow her in her own world and take hold when what she has is too heavy for her. Each is a player to the host in the phone, with a link of her own (`WorldLink.guest`), so what is tried is what happens online. They are a test and no brains: insects that live in the world come later.
+**Helper ants for trying it** (`dev/Helpers.ts`, Settings → DEV, off unless switched on): 3, 6 or 10 ants who follow her in her own world and take hold when what she has is too heavy for her. Each is a player to the host in the phone, with a link of her own (`WorldLink.guest`), so what is tried is what happens online. They are a test and no brains. Those who live in the nest are the colony.
 
 **Drawing.** `ThingsView` leaves out what is gone (`GONE`). `ground/MovedView.ts` draws what is held, falling or laid somewhere, in the same materials with one more number each: the turn since it lay in its own place, or a pebble's grain would swim over it. What is laid down is solid and can be climbed. The jaws open and close to its thickness (`useJaws`); the winged queen's stand a millimetre apart at rest and close past that (`JAW_SHUT`), and the worker's are too short in the model to be seen to do much.
 
@@ -328,7 +342,7 @@ Where the game and its server live, and what is planned for both: [HOSTING.md](H
 
 **A phone hears only of what is within 300 m of its ant** (`net/Surroundings.ts`): the ants there, what was moved, what was eaten from, and what happened. Who comes near later is told how things are there, a little at a time. How many players are in the world and in each region everybody is told; how many are near her nobody is, for it would give away one who hides. **Players and rooms are kept for 180 days**, 1,000 players at the most, for what adds up over a lifetime must still be there after a holiday. A room is written down in several pieces (`net/keeping.ts`), each well below the 2 MB that one entry may weigh.
 
-World ants fill a territory up to its population and give places up to players. Helper ants belong to a player and are never removed to make room. When they get senses, they follow [SENSES.md](SENSES.md): a brain is given what it noticed, never where the players are.
+World ants fill a territory up to its population and give places up to players. The twelve of a nest are not among them. Helper ants belong to a player and are never removed to make room. When they get senses, they follow [SENSES.md](SENSES.md): a brain is given what it noticed, never where the players are.
 
 ## Settings
 `src/game/settings.ts`: defaults → the world's own → the live test panel.

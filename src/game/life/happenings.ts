@@ -7,6 +7,7 @@
  *
  * Pure. The server runs this file.
  */
+import { CROP_KINDS, type CropKind } from './crop';
 import { STAT_IDS, type StatId } from './life';
 import { sortOf } from './names';
 
@@ -20,7 +21,9 @@ export type Ask =
   | { readonly ask: 'travel'; readonly to: string }
   | { readonly ask: 'spend'; readonly on: StatId }
   /** She has brought down a wild animal, so many times as big as the one in the species table. Only in a world of her own: there is nobody else it could be taken from. */
-  | { readonly ask: 'fell'; readonly prey: string; readonly size: number };
+  | { readonly ask: 'fell'; readonly prey: string; readonly size: number }
+  /** A nestmate gives what she has in her crop to those at home: honeydew into the store, water to the brood. So far only nestmates do (`colony/Household.ts`). */
+  | { readonly ask: 'share'; readonly what: CropKind; readonly to: string };
 
 /** What the host says came of it, or of the world going its way. `who` is always the name of a living thing. */
 export type Happened =
@@ -73,17 +76,19 @@ export class Happenings {
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, size } = raw as Record<string, unknown>, sort = sortOf(from);
+  const { ask, from, thing, to, on, prey, size, what } = raw as Record<string, unknown>, sort = sortOf(from);
   switch (ask) {
     case 'eat':
     case 'drink':
-      return sort === 'source' || sort === 'nest' || sort === 'food' || sort === 'player' || sort === 'insect' ? { ask, from: from as string } : null;
+      return sort === 'source' || sort === 'nest' || sort === 'food' || sort === 'player' || sort === 'mate' || sort === 'insect' ? { ask, from: from as string } : null;
     case 'deliver':
       return sortOf(thing) !== 'thing' || sortOf(to) !== 'nest' ? null : { ask, thing: thing as string, to: to as string };
     case 'travel':
       return sortOf(to) === 'beacon' || sortOf(to) === 'nest' ? { ask, to: to as string } : null;
     case 'fell':
       return sortOf(prey) === 'insect' && typeof size === 'number' && size > 0 && size < 20 ? { ask, prey: prey as string, size } : null;
+    case 'share':
+      return sortOf(to) === 'nest' && CROP_KINDS.includes(what as CropKind) ? { ask, what: what as CropKind, to: to as string } : null;
     case 'spend':
       return STAT_IDS.includes(on as StatId) ? { ask, on: on as StatId } : null;
     default:
