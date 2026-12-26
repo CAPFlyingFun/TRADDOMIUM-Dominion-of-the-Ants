@@ -15,7 +15,7 @@
  * Pure.
  */
 import { world } from '../../engine/world/coords';
-import type { SurfaceWorld } from '../ground/surface';
+import { slips, type SurfaceWorld } from '../ground/surface';
 import { shareAt } from '../life/growth';
 import type { WorldSettings } from '../settings';
 import { copy, cross, dot, length as size, normalize, set, tangent, v3, type Vec3 } from '../vec';
@@ -217,7 +217,9 @@ export function moveInAir(body: AntBody, notes: Notes, intent: AntIntent, ground
     const m = probe.hit.normal;
     if (d < radius * 1.02) {
       const into = dot(v, m);
-      if (!notes.flying) {
+      if (slips(probe.hit)) {
+        // Off the side of a drop she glances. There is no landing on that.
+      } else if (!notes.flying) {
         if (!(rising && m.y > 0.3) && (into <= 0 || d < radius * 0.5)) landed = true;
       } else if (notes.leaving <= 0 && dot(pushing, m) < 0.25) {
         if (size(v) - Math.max(0, -into) <= fly * LAND_SHARE) landed = into < fly * 0.05;

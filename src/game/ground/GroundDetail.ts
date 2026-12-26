@@ -62,6 +62,8 @@ export const NO_GROUND = { heightAt: (): number => -1e9 };
 const JUMP = 6, FASTEST = 1500;
 /** Lower than this over the ground, cm, she stands on it, or as good as. */
 const ON_FOOT = 0.5;
+/** So near to the nest, cm, the ground it is dug in has to be the one that is there. */
+const COMES_HOME = 60_000;
 /** Habitat grid points known each way round her. */
 const KNOWN = 30;
 
@@ -82,6 +84,8 @@ export class GroundDetail implements SolidSource {
   /** What hides her from the camera goes see-through. */
   readonly see: SeeThrough;
   private thinned = false;
+  /** Nothing goes see-through just now: the chip is still building what that is drawn with. */
+  keepWhole = false;
   /** How far round her the fine ground is drawn, cm. */
   fine = 0;
   private hidden = false;
@@ -253,6 +257,12 @@ export class GroundDetail implements SolidSource {
     this.mesh.group.visible = this.things.group.visible = this.fine > 0 && !on;
   }
 
+  /** Has a finer piece of the survey come for the nest's own ground? While she was far off nobody looked. */
+  private nestMoved(at: WorldPoint): boolean {
+    const { nest } = this;
+    return nest !== null && Math.hypot(at.wx - nest.at.wx, at.wz - nest.at.wz) < COMES_HOME && this.options.baseHeight(nest.at) !== nest.base;
+  }
+
   /** The ground is another: everything on it stands somewhere else. */
   private layAnew(): void {
     this.store.clear();
@@ -319,7 +329,8 @@ export class GroundDetail implements SolidSource {
       const rests = this.hidden && this.resting && this.mesh.settled && this.things.settled;
       if (this.rested && !rests) this.mesh.wake(at);
       this.rested = rests;
-      if (rests ? this.mesh.renewed() : this.mesh.update(at, above, this.speed)) {
+      const moved = rests ? this.mesh.renewed() : this.mesh.update(at, above, this.speed);
+      if (moved || this.nestMoved(at)) {
         // A finer piece of the survey arrived: everything stands somewhere else now.
         if (this.nest !== null) this.nest.base = this.options.baseHeight(this.nest.at);
         this.layAnew();
@@ -365,7 +376,7 @@ export class GroundDetail implements SolidSource {
   /** After the camera is in its place: fade what is between it and her. `seen` is false when she looks out of her own eyes. */
   clearTheView(camera: THREE.PerspectiveCamera, body: AntBody, length: number, seen: boolean, dt: number): void {
     this.see.update(camera, body, length, seen, dt);
-    this.wearThinned(this.see.on);
+    this.wearThinned(this.see.on && !this.keepWhole);
   }
 
   /** The suns that draw shadow maps, and what goes into which. */

@@ -48,6 +48,8 @@ export class NearShadow {
     if (!light.visible || sun === null) return;
     light.shadow.intensity = sun.shadow.intensity;
     this.frame += 1;
+    // Too faint to see: at night and under cloud the map stays as it is, and nobody looks at it.
+    if (light.shadow.intensity === 0 && light.shadow.map !== null) return;
     if (this.frame % size.every !== 0 && this.frame > 2) return;
     // From high up nothing this small shows; an empty patch shades nothing.
     if (above > size.reach * 6) return;
@@ -139,6 +141,10 @@ export const nearSunLoop = (sunlit: string, one?: string): string => {
   if (!TAKE.test(LOOP)) throw new Error('ground: three changed its shadow code; NearShadow.ts needs another look');
   return `
     bool looks = true;
+    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+      // At night and under cloud no shadow is to be seen, and no map is looked at.
+      looks = looks && directionalLightShadows[ 0 ].shadowIntensity > 0.0;
+    #endif
     float sunShade = 1.0;
     float wideShade = 1.0;
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1

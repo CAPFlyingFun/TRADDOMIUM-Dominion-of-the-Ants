@@ -248,6 +248,7 @@ export const HOLES = /* glsl */ `
           if (wide > uHoleFrom[i].w) continue;
           // The rim crumbles: no clean line between the ground and what is under it.
           vec4 crumbs = textureLod(uTiles, vec3(from.xz / 2.9, FINE_SOIL), 1.0), clods = textureLod(uTiles, vec3(from.zx / 8.7, MID_SOIL), 1.0);
-          if (wide < uHoleFrom[i].w - 0.95 * smoothstep(0.25, 0.85, 0.55 * crumbs.b + 0.45 * clods.b)) discard;
+          // From under it they would hang in the air: there it ends where the wall does.
+          if (!gl_FrontFacing || wide < uHoleFrom[i].w - 0.95 * smoothstep(0.25, 0.85, 0.55 * crumbs.b + 0.45 * clods.b)) discard;
         }`.replace('FINE_SOIL', f(LAYER.fineSoil)).replace('MID_SOIL', f(LAYER.midSoil));
 export const HOLES_HEAD = 'uniform vec4 uHoleFrom[2];\nuniform vec3 uHoleAlong[2];';

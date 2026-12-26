@@ -11,8 +11,8 @@
  * crossed in long steps at two questions each.
  *
  * QUESTIONS PER FRAME for a worker at 60 frames a second: 1 standing, 3 walking
- * and 4 sprinting over open ground or up a stem, 5 to 7 over pebbles. At 20
- * frames a second, 7 to 9 and up to 17.
+ * and 4 sprinting over open ground or up a stem, 6 to 8 over pebbles. At 20
+ * frames a second, 8 to 10 and up to 18.
  *
  * In a gap too narrow for the ball it shrinks, to a quarter at the least, and
  * grows again where there is room.
@@ -20,10 +20,13 @@
  * Meeting something steep: nearly head-on she climbs it, glancingly she goes
  * round it. Without the second half every stem she brushed would pull her up it.
  *
+ * A drop of water carries her on top and nowhere else. Coming to one she stops
+ * with her mouth at it, and from the top of one she doesn't get down its side.
+ *
  * Pure.
  */
 import { world } from '../../engine/world/coords';
-import type { SurfaceWorld } from '../ground/surface';
+import { slips, type SurfaceWorld } from '../ground/surface';
 import { shareAt } from '../life/growth';
 import type { WorldSettings } from '../settings';
 import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
@@ -54,6 +57,8 @@ const SLIMMEST = 0.25;
 const ROUND_IT = 1.75;
 /** Two surfaces turned less than this from each other (cosine) are one surface, bending. */
 const SAME = 0.6;
+/** Where her mouth is, body lengths ahead of her middle and over her feet: water there stops her. */
+const MOUTH = 0.4, MOUTH_UP = 0.2;
 
 const probe = new Probe();
 const centre = v3();
@@ -177,6 +182,13 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
   else if (lag < (stem ? STEM_FREE : BEND_FREE)) notes.bendHeld = false;
   let bendLeft = (stem ? STEM_RATE : UP_RATE) * dt + (notes.bendHeld ? 0 : BEND_HOLD - lag);
 
+  // Where the long steps find nothing in the way there is no water either.
+  if (left > 1e-7 && (notes.rough > 0 || left <= stride * 1.5)) {
+    const h = notes.heading, ahead = MOUTH * length, up = MOUTH_UP * length;
+    set(trial, body.at.wx + h.x * ahead + n.x * up, body.height + h.y * ahead + n.y * up, body.at.wz + h.z * ahead + n.z * up);
+    if (probe.at(trial) < 0 && slips(probe.hit) && dot(h, probe.hit.normal) < 0) left = notes.pace = 0;
+  }
+
   while (left > 1e-7) {
     let step = Math.min(left, stride);
     if (left > stride * 1.5 && notes.rough <= 0 && notes.slim === 1 && !notes.bendHeld) {
@@ -214,7 +226,10 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
     // Climb what she walks into. Slide along what she brushes, unless the ground
     // she is on has ended.
     const headOn = -dot(flat, notes.heading);
-    const caught = same <= SAME && headOn <= CLIMB_AIM && bumps > 0 && dot(met, bumped) < 0.5;
+    const slick = slips(probe.hit);
+    // On top of a drop this is where it gets too steep. From the ground it is a wall with nothing to hold on to.
+    if (slick && (same > SAME || headOn > CLIMB_AIM)) break;
+    const caught = !slick && same <= SAME && headOn <= CLIMB_AIM && bumps > 0 && dot(met, bumped) < 0.5;
     if (caught && notes.slim > SLIMMEST) {
       // Between two things too close together for her: draw in, and take the step again.
       notes.slim /= 2;
@@ -226,7 +241,7 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
     }
     // Still too tight. She doesn't get through.
     if (caught && same < 0) break;
-    if (same > SAME || headOn > CLIMB_AIM || caught || !stillThere(notes, radius)) {
+    if (!slick && (same > SAME || headOn > CLIMB_AIM || caught || !stillThere(notes, radius))) {
       const turned = Math.acos(same);
       const climbing = same <= SAME && lean < 0;
       if (turned > 0.02 && lean > 0) {
@@ -272,6 +287,11 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
     if (d > radius * LOST) return false;
     const m = probe.hit.normal;
     const same = dot(m, n) > SAME;
+    // Hanging on water she comes off it. Beside it, it is not what she stands on.
+    if (slips(probe.hit)) {
+      if (same) return false;
+      break;
+    }
     if (i === 0 && same) wet = probe.wet;
     // Standing still, or put down where her surface has ended: she takes the one that is there.
     if (moved === 0 ? same : !same && d > 0.01 * length) onto(notes, copy(met, m));

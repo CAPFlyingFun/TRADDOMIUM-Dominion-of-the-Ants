@@ -62,13 +62,15 @@ export class WormView {
 
   /** Once a frame: every worm there is, near enough to be drawn. */
   update(all: readonly CreatureState[], eye: WorldPoint, eyeHeight: number, dt: number): void {
-    const { worms } = this;
+    const { worms, spare } = this;
+    // Nobody wears these. One of them was only shown to the chip (`tryOn`), and lay in the air for good (Joshua, 2026-12-25).
+    for (const { mesh } of spare) mesh.visible = false;
     for (const w of worms.values()) w.here = false;
     for (const c of all) {
       if (c.species !== 'earthworm' || c.tier === 'far') continue;
       let w = worms.get(c.id);
       if (w === undefined) {
-        w = { crawl: new Crawl(sizeRatio(c, WILD.earthworm), hash01(c.phase * 1e6, 5), this.groundAt, this.liftAt), drawn: this.spare.pop() ?? this.make(), at: c.at, height: c.height, heading: c.heading, alarmed: false, here: true };
+        w = { crawl: new Crawl(sizeRatio(c, WILD.earthworm), hash01(c.phase * 1e6, 5), this.groundAt, this.liftAt), drawn: spare.pop() ?? this.make(), at: c.at, height: c.height, heading: c.heading, alarmed: false, here: true };
         worms.set(c.id, w);
       }
       w.at = c.at;
@@ -81,7 +83,7 @@ export class WormView {
       w.crawl.step(w, dt);
       if (!w.here && (w.crawl.shown <= 0 || !w.crawl.out)) {
         w.drawn.mesh.visible = false;
-        this.spare.push(w.drawn);
+        spare.push(w.drawn);
         worms.delete(id);
         continue;
       }

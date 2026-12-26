@@ -153,7 +153,9 @@ export class GroundMesh {
     const { forced } = this, cuts = forced === null || wants === 'rim' ? wants : forced.cuts, style = forced?.style ?? this.paint.style;
     const name = `${cuts}:${style}`, known = this.materials.get(name), last = cuts === 'rim';
     if (known !== undefined) return known;
-    const material = new THREE.MeshLambertMaterial({ fog: true });
+    // Round a mouth the ground sticks out over the hole in crumbs, and out of her own eyes she sees it from under it: without
+    // an underside she looked right through it (Joshua, 2026-12-25: "I can see through the terrain a little bit").
+    const both = cuts === 'mouths', material = new THREE.MeshLambertMaterial({ fog: true, side: both ? THREE.DoubleSide : THREE.FrontSide });
     material.customProgramCacheKey = () => `dominion:ground:6:${this.size.steps}:${cuts}:${this.paint.keyOf(style)}`;
     const reach = this.size.steps / 2 - 2;
     material.onBeforeCompile = (shader) => {
@@ -182,6 +184,12 @@ export class GroundMesh {
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vWorldY;\n${HOLES_HEAD}`);
       this.paint.patch(shader, style, last);
       shader.fragmentShader = shader.fragmentShader.replace('vec3 toEye = inverseTransformDirection(', `${cuts === 'none' ? '' : `#ifndef WITHOUT_EDGES\n${HOLES}\n#endif\n`}        vec3 toEye = inverseTransformDirection(`);
+      if (both) {
+        shader.fragmentShader = shader.fragmentShader
+          // three turns the normal of an underside round. The paint reckons with the top's, and it is turned round after that.
+          .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (!gl_FrontFacing) normal = -normal;')
+          .replace('bool looks = true;', 'if (!gl_FrontFacing) {\n normal = -normal;\n ground.sun = 0.0;\n }\n    bool looks = true;');
+      }
       // The same wet look below the tide line as the big sheet has (`engine/terrain/TerrainView.ts`).
       shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.rgb = ground.colour;', `diffuseColor.rgb = ground.colour * mix(vec3(0.62, 0.66, 0.72), vec3(1.0), smoothstep(${WET_SAND.top.toFixed(2)}, ${(WET_SAND.top + WET_SAND.fade).toFixed(2)}, vWorldY));`);
     };

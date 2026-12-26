@@ -15,7 +15,7 @@
 import type { WorldPoint } from '../../engine/world/coords';
 import { cross, dot, normalize, set, v3, type Vec3 } from '../vec';
 
-export type SurfaceKind = 'soil' | 'sand' | 'rock' | 'wood' | 'leaf' | 'plant';
+export type SurfaceKind = 'soil' | 'sand' | 'rock' | 'wood' | 'leaf' | 'plant' | 'drop';
 
 /** A tapering round bar: a twig, a stem, a trunk, a root. */
 export interface CapsuleSolid {
@@ -63,6 +63,12 @@ export interface SurfaceHit {
   readonly normal: Vec3;
   kind: SurfaceKind;
 }
+
+/** A drop holds her where it looks up at least so much, the cosine of how steep it is: on top. */
+const DROP_HOLDS = 0.25;
+
+/** Water or honey that hangs over or stands steep. Nobody walks on that (Joshua, 2026-12-25: "it shouldn't let me crawl on it on the downside"). */
+export const slips = ({ kind, normal }: SurfaceHit): boolean => kind === 'drop' && normal.y < DROP_HOLDS;
 
 export const newHit = (): SurfaceHit => ({ distance: Infinity, normal: v3(0, 1, 0), kind: 'soil' });
 

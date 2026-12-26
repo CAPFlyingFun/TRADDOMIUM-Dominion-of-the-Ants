@@ -237,6 +237,17 @@ describe('what is seen of it', () => {
   });
 });
 
+describe('the one that is only shown to the chip', () => {
+  it('is gone again with the next picture, however few worms there are (Joshua, 2026-12-25: a worm hung in the air)', () => {
+    const view = new WormView(flat, () => 100), seen = (): number => view.group.children.filter((m) => m.visible).length;
+    view.tryOn(START, 503);
+    expect(seen()).toBe(1);
+    view.update([], START, 503, at60);
+    expect(seen()).toBe(0);
+    view.dispose();
+  });
+});
+
 describe('how a fly sits', () => {
   const fly = (more: Partial<CreatureState> = {}): CreatureState => ({ ...newCreature({ id: 'housefly:0,0:0', species: 'housefly', cellKey: '', at: START, height: 500, heading: 0, phase: 0 }), tier: 'full', behaviour: 'idle', lengthMm: 6.5, ...more }) as CreatureState;
   const settle = (seats: Seats, c: CreatureState): CreatureState => {

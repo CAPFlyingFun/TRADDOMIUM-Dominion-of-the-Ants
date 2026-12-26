@@ -471,6 +471,11 @@ export class AntView implements Living<AntLookId> {
     return this.model !== null;
   }
 
+  /** Her model couldn't be had, and something plain is shown in its place. */
+  get standIn(): boolean {
+    return this.model?.root.userData.isPlaceholder === true;
+  }
+
   /** What she is drawn as just now: 0 the whole model. */
   get detail(): number {
     return this.level;

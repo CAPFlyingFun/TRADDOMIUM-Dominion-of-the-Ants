@@ -206,7 +206,23 @@ export class Island {
     this.sunElevation = (sun.elevation * 180) / Math.PI;
     this.drawnSky.update(sun, this.weather, dt);
     this.sky.update(skyLook(this.weather, sun), camera);
+    this.keepCasting();
     this.objects.update(eye, eyeHeight);
+  }
+
+  /**
+   * The sky has the sun stop casting when its shadow is too faint to see, at dusk and under thick cloud. To three that is
+   * another shader for everything the sun lights, and a phone stands still for seconds while it builds them all. So the sun
+   * goes on casting, only its map isn't drawn, and the shaders don't look at it (`nearSunLoop`).
+   */
+  private keepCasting(): void {
+    const { sun, sky: { shadow: { mapSize, casting } } } = this;
+    if (mapSize === 0) return;
+    sun.castShadow = true;
+    sun.shadow.autoUpdate = casting;
+    if (!casting) sun.shadow.intensity = 0;
+    // Without any map there is nothing for the shaders to hold on to.
+    if (sun.shadow.map === null) sun.shadow.needsUpdate = true;
   }
 
   private lookForSea(eye: WorldPoint, eyeHeight: number): void {

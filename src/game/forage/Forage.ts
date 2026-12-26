@@ -224,7 +224,7 @@ export class Forage {
     });
   }
 
-  /** So small as she is, she bumps into a drop and can stand on it. Made anew when one comes, goes or has got smaller. */
+  /** So small as she is, she bumps into a drop and can stand on top of it (`slips` in `ground/surface.ts`). Made anew when one comes, goes or has got smaller. */
   private harden(): void {
     let now = '';
     for (const { offer: { name, at }, scale } of this.shown) now += `${name}${at.x.toFixed(1)}${scale.toFixed(1)} `;
@@ -233,7 +233,7 @@ export class Forage {
     const list = new SolidList();
     for (const { offer: { at, out, round }, scale } of this.shown) {
       const r = round * scale, side = Math.abs(out.y) > 0.9 ? v3(1, 0, 0) : v3(0, 1, 0), k = side.x * out.x + side.y * out.y + side.z * out.z, x = side.x - out.x * k, y = side.y - out.y * k, z = side.z - out.z * k, l = Math.hypot(x, y, z);
-      list.add({ shape: 'ellipsoid', kind: 'plant', x: at.x, y: at.y, z: at.z, rx: r, ry: r * DROPS.flat, rz: r, up: out, side: v3(x / l, y / l, z / l) });
+      list.add({ shape: 'ellipsoid', kind: 'drop', x: at.x, y: at.y, z: at.z, rx: r, ry: r * DROPS.flat, rz: r, up: out, side: v3(x / l, y / l, z / l) });
     }
     this.options.detail.setDrops(list);
   }

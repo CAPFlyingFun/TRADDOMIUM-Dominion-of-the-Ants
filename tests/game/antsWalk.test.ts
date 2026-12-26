@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { levelAt, MARCH, RUSH } from '../../src/game/ants/paces';
+import { levelAt, levelOf, MARCH, RUSH } from '../../src/game/ants/paces';
 import { bodyLength, sprintSpeedOf, type AntKindId } from '../../src/game/ants/kinds';
 import { DEFAULT_SETTINGS, readSettings } from '../../src/game/settings';
 import type { Solid } from '../../src/game/ground/surface';
 import { camera, FRAMES, OX, OZ, pebble, place, push, rod, slab, Walker as AnyWalker, type Place } from './antsWorlds';
 import { world } from '../../src/engine/world/coords';
+import { set, v3 } from '../../src/game/vec';
 
 const L = bodyLength('worker', DEFAULT_SETTINGS);
 
@@ -410,6 +411,70 @@ describe('falling, water and being moved', () => {
       return JSON.stringify(w.body);
     };
     expect(go()).toBe(go());
+  });
+});
+
+describe('a drop of water', () => {
+  /** As `Forage` makes it: on the ground, or hanging. */
+  const drop = (x: number, z: number, r: number, y = r * 0.72 * 0.62): Solid => ({ shape: 'ellipsoid', kind: 'drop', x: OX + x, y, z: OZ + z, rx: r, ry: r * 0.72, rz: r, up: v3(0, 1, 0), side: v3(1, 0, 0) });
+
+  it('stops her with her mouth at it, and she is never on its side or under it (Joshua, 2026-12-25)', () => {
+    for (const dt of FRAMES) for (const r of [0.22, 0.3, 0.4]) for (let k = 0; k < 9; k += 1) for (const pace of [levelOf('scout'), MARCH, RUSH]) {
+      const w = new Walker(place([drop((k - 4) * 0.09, 2, r)]), 'flyer');
+      w.body.growth = 0;
+      w.run(push(0, 1, { pace }), 4, dt, () => {
+        expect(w.body.up.y, `r ${r}, ${k}, ${dt}`).toBeGreaterThan(0.2);
+        expect(w.distance() / 0.5).toBeGreaterThan(-0.05);
+      });
+      // Head-on she stands before it; past its edge she went round or on.
+      if (k === 4 && r > 0.25) {
+        expect(w.y).toBeLessThan(0.05);
+        const mouth = w.z + 0.4 * bodyLength(w.body, SPEEDS);
+        expect(mouth).toBeLessThan(2 - r * 0.6);
+        expect(mouth).toBeGreaterThan(2 - r - 0.25);
+      }
+    }
+  });
+
+  it('lets her turn round at it and go', () => {
+    const w = new Walker(place([drop(0, 2, 0.35)]), 'flyer');
+    w.body.growth = 0;
+    w.run(push(0, 1), 3, 1 / 60);
+    const there = w.z;
+    w.run(push(0, -1), 2, 1 / 60);
+    expect(w.z).toBeLessThan(there - 2);
+  });
+
+  it('carries her on top, and not down its side', () => {
+    for (let k = 0; k < 12; k += 1) {
+      const r = 0.4, top = r * 0.72 * 1.62, w = new Walker(place([drop(0, 0, r)]), 'flyer', 0, top, 0), a = (k * Math.PI) / 6;
+      w.body.growth = 0;
+      w.run(push(Math.sin(a), Math.cos(a), { pace: levelOf('scout') }), 2, 1 / 60);
+      expect(w.body.mode).toBe('surface');
+      expect(w.body.up.y).toBeGreaterThan(0.2);
+      expect(w.y).toBeGreaterThan(r * 0.72 * 0.62);
+    }
+  });
+
+  it('drops her when she hangs on it, and she lands beside it on her feet', () => {
+    const w = new Walker(place([drop(0, 0, 0.4, 3)]), 'flyer', 0, 3 - 0.4 * 0.72, 0);
+    w.body.growth = 0;
+    set(w.body.up, 0, -1, 0);
+    set(w.body.forward, 0, 0, 1);
+    w.step(push(0, 0), 1 / 60);
+    expect(w.body.mode).toBe('air');
+    w.run(push(0, 0), 2, 1 / 60);
+    expect(w.body.mode).toBe('surface');
+    expect(w.y).toBeLessThan(0.05);
+    expect(w.body.up.y).toBeGreaterThan(0.95);
+  });
+
+  it('is nothing to land on from the side or from under it', () => {
+    const w = new Walker(place([drop(0, 0, 0.4, 3)]), 'flyer', 0, 1, 0);
+    w.body.growth = 1;
+    w.run(push(0, 0, { fly: true }), 0.05, 1 / 60);
+    w.run(push(0, 0, { lift: 1 }), 3, 1 / 60, () => { if (w.body.mode === 'surface') expect(w.body.up.y).toBeGreaterThan(0.2); });
+    expect(w.y).toBeGreaterThan(1.5);
   });
 });
 

@@ -54,6 +54,15 @@ const EYES_AHEAD = 0.46;
 /** cm. The near edge of the picture (`TwoPass.NEAREST`) is 0.1 away and its corners 0.17; out of her eyes 0.04 and 0.07. */
 const CLEAR = 0.2;
 const CLEAR_EYES = 0.075;
+/**
+ * That near edge is a little window before her eyes: across and up from its middle, in halves of it, the spots that are kept
+ * so far out of everything, cm. What of a slope came through it was cut open, and she saw through the ground (Joshua, 2026-12-25).
+ * In a nest the walls are drawn up to 0.07 cm nearer than they are.
+ */
+const WINDOW = [[0, -1], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]] as const;
+const CLEAR_WINDOW = 0.06;
+/** How often it is moved at the most. In a corner it is pushed off the one side onto the other. */
+const MOVES = 5;
 /** Body lengths. Squeezed in a corner, the camera never comes nearer than this. */
 const SQUEEZED = 1;
 
@@ -67,6 +76,7 @@ const hit = newHit();
 const arm = v3();
 const base = v3();
 const top = v3();
+const out = v3();
 const X = new THREE.Vector3();
 const Y = new THREE.Vector3();
 const Z = new THREE.Vector3();
@@ -208,6 +218,7 @@ export class AntCamera {
       const f = L * EYES_AHEAD;
       set(offset, up.x * h + ahead.x * f, up.y * h + ahead.y * f, up.z * h + ahead.z * f);
       this.keepClear(body, ground, CLEAR_EYES, dt);
+      this.keepWindowClear(body, ground);
       return;
     }
 
@@ -296,6 +307,26 @@ export class AntCamera {
     }
     set(offset, offset.x + nudge.x, offset.y + nudge.y, offset.z + nudge.z);
     return gap >= 0;
+  }
+
+  /** Out of her own eyes: move them until nothing comes through the near edge of the picture either. */
+  private keepWindowClear(body: AntBody, ground: SurfaceWorld): void {
+    const { camera: { near, fov, aspect }, offset, nudge, answer: { look, right } } = this, high = Math.tan((fov * Math.PI) / 360) * near, wide = high * aspect;
+    this.view.directions(this.down, look, right, top);
+    for (let i = 0; i < MOVES; i += 1) {
+      let least = CLEAR_WINDOW;
+      for (const [a, b] of WINDOW) {
+        const x = a * wide, y = b * high;
+        const gap = this.gapAt(body, ground, offset.x + look.x * near + right.x * x + top.x * y, offset.y + look.y * near + right.y * x + top.y * y, offset.z + look.z * near + right.z * x + top.z * y);
+        if (gap >= least) continue;
+        least = gap;
+        set(out, hit.normal.x, hit.normal.y, hit.normal.z);
+      }
+      const by = CLEAR_WINDOW - least;
+      if (by <= 0) return;
+      set(offset, offset.x + out.x * by, offset.y + out.y * by, offset.z + out.z * by);
+      set(nudge, nudge.x + out.x * by, nudge.y + out.y * by, nudge.z + out.z * by);
+    }
   }
 
   private gapAt(body: AntBody, ground: SurfaceWorld, x: number, y: number, z: number): number {

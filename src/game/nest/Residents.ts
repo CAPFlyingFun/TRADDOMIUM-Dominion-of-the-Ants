@@ -8,7 +8,7 @@ import { insectModel } from '../../engine/fauna/insects';
 import { toLocal } from '../../engine/world/origin';
 import type { AntPose } from '../ants/body';
 import { lightLikeGround } from '../ants/antModel';
-import { AntView } from '../ants/AntView';
+import { AntView, prepareAnt } from '../ants/AntView';
 import type { SurfaceWorld } from '../ground/surface';
 import { INSECT_DETAIL, type WorldSettings } from '../settings';
 import { EGG_THICK, LARVA_THICK, SEED_THICK, type Furnished, type Lying } from './rooms';
@@ -20,6 +20,20 @@ const TURNS = 0.5, STIRS = 0.55;
 
 /** How far outside a room, cm, it can still be looked into through its tunnel. */
 const LOOKS_IN = 14;
+
+/** The queen's model didn't come: it is asked for again after so many seconds. */
+const AGAIN = 10;
+
+const larvaModel = (): Promise<THREE.Object3D> => insectModel('models/larva.glb', () => new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 9), new THREE.MeshLambertMaterial({ color: EGG })), INSECT_DETAIL);
+
+/**
+ * The queen and the larvae, fetched and made behind the loading screen. They used to come when they came, and whoever went on
+ * with a world where the phone was slow to get them found an empty room (Joshua, 2026-12-25: "I had to restart for the queen
+ * to show").
+ */
+export async function prepareResidents(): Promise<void> {
+  await Promise.all([prepareAnt('queen'), larvaModel()]);
+}
 
 const near = (eye: THREE.Vector3, at: THREE.Vector3, from: THREE.Vector3): number => Math.hypot(from.x + at.x - eye.x, from.y + at.y - eye.y, from.z + at.z - eye.z);
 
@@ -39,7 +53,12 @@ const size = new THREE.Vector3();
 
 export class Residents {
   readonly group = new THREE.Group();
-  private readonly queen = new AntView('queen', true);
+  private queen = new AntView('queen', true);
+  /** What holds her, whichever model that is. Drawn in the scene's own place, and not from the middle of the nest. */
+  readonly her = new THREE.Group();
+  /** Another try at her model, and how long it is until there is one, s. */
+  private another: AntView | null = null;
+  private patience = AGAIN;
   /** Where the queen stands. */
   readonly pose: AntPose;
   private larvae: { readonly mesh: THREE.InstancedMesh; readonly own: THREE.Matrix4; readonly thick: number } | null = null;
@@ -51,13 +70,15 @@ export class Residents {
   /** Everything is placed from the middle of the nest, `middle`: the group is moved with it. */
   constructor(private readonly in_: Furnished, private readonly middle: { readonly wx: number; readonly height: number; readonly wz: number }) {
     this.group.name = 'nest residents';
+    this.her.name = 'queen';
+    this.her.add(this.queen.group);
     const { queen, eggs, seeds } = in_;
     this.pose = { at: queen.at, height: queen.height, up: queen.up, forward: queen.forward, mode: 'surface', speed: 0 };
     const ball = new THREE.IcosahedronGeometry(0.5, 1), grain = new THREE.SphereGeometry(0.5, 14, 9);
     this.eggs = this.many(eggs, ball, () => EGG, EGG_THICK, 0.5);
     this.seeds = this.many(seeds, grain, (l) => SEED_COLOURS[Math.floor(l.dice * SEED_COLOURS.length)], SEED_THICK, 0.42);
     this.group.add(this.eggs, this.seeds);
-    void insectModel('models/larva.glb', () => new THREE.Mesh(grain, new THREE.MeshLambertMaterial({ color: EGG })), INSECT_DETAIL).then((root) => {
+    void larvaModel().then((root) => {
       if (!this.gone) this.dressLarvae(root);
     });
   }
@@ -139,9 +160,31 @@ export class Residents {
       if (mesh !== undefined && ball !== null) mesh.visible = near(eye, ball.center, this.group.position) < ball.radius + LOOKS_IN;
     }
     if (this.larvae?.mesh.visible === true) this.stir();
+    this.askAgain(dt);
     // The queen is always there, from wherever in the nest: one ant costs nothing where nobody looks at her.
     this.queen.group.visible = true;
     this.queen.update(this.pose, 0, settings, dt, undefined, surface);
+  }
+
+  /** Something plain stands there for the queen: is her own model to be had by now? */
+  private askAgain(dt: number): void {
+    const { another, queen, her } = this;
+    if (another === null) {
+      if (!queen.standIn) return;
+      this.patience -= dt;
+      if (this.patience > 0) return;
+      this.patience = AGAIN;
+      this.another = new AntView('queen', true);
+    } else if (another.ready) {
+      this.another = null;
+      if (another.standIn) another.dispose();
+      else {
+        her.remove(queen.group);
+        queen.dispose();
+        her.add(another.group);
+        this.queen = another;
+      }
+    }
   }
 
   /** The drops in the store. */
@@ -149,16 +192,12 @@ export class Residents {
     return this.in_.honey;
   }
 
-  /** Drawn in the scene's own place, and not from the middle of the nest. */
-  get her(): THREE.Object3D {
-    return this.queen.group;
-  }
-
   dispose(): void {
     this.gone = true;
     this.queen.dispose();
+    this.another?.dispose();
     this.group.removeFromParent();
-    this.queen.group.removeFromParent();
+    this.her.removeFromParent();
     for (const mesh of [this.eggs, this.seeds, this.larvae?.mesh]) {
       if (mesh === undefined) continue;
       if (mesh !== this.larvae?.mesh) mesh.geometry.dispose();

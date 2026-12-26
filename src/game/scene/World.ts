@@ -51,6 +51,7 @@ import { Forage } from '../forage/Forage';
 import { Insects, type InsectsOptions } from '../insects/Insects';
 import { MyLife } from '../life/MyLife';
 import { HomeNest } from '../nest/HomeNest';
+import { prepareResidents } from '../nest/Residents';
 import { queenPlace, wakePlace } from '../nest/plan';
 import { wakeSpot } from '../nest/site';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
@@ -81,7 +82,7 @@ export interface WorldOptions {
 
 const SKYWARD = v3(0, 1, 0);
 /** Milliseconds the loading screen waits for the pictures once everything else is there. */
-const PICTURES_WAIT = 4000;
+const PICTURES_WAIT = 4000, HOUSEHOLD_WAIT = 15_000;
 /** Slower than this over the ground, cm/s, she is going nowhere. */
 const STANDS = 0.1;
 /** Higher than this over the ground, cm, none of it is right before her eyes. */
@@ -96,6 +97,9 @@ interface Other {
   readonly view: AntView;
   travelled: number;
 }
+
+/** Has the chip built every shader it was told of? Where a phone can't say, it is told so, and builds the rest when they are drawn. */
+const isThrough = (gl: THREE.WebGLRenderer): boolean => (gl.info.programs ?? []).every((program) => (program as unknown as { isReady(): boolean }).isReady());
 
 export class World {
   readonly scene = new THREE.Scene();
@@ -142,6 +146,10 @@ export class World {
   /** Pictures drawn so far. */
   private drawn = 0;
   private readonly feet = new THREE.Vector3();
+  /** The settings her graphics were last built for, whether anything has to be built anew since, and whether the chip is at it. */
+  private builtFor = '';
+  private outdated = false;
+  private building = false;
   /** Nothing outside the nest is drawn. */
   private under = false;
   /** How she really moved over the last few frames, cm/s, world axes. */
@@ -174,12 +182,14 @@ export class World {
     const pictures = new Pictures({ gl: options.gl, base: import.meta.env.BASE_URL });
     const dressed = pictures.use(mine.now.textures, mine.now.depth);
     try {
-      const look = new GroundLook();
+      const look = new GroundLook(), household = prepareResidents();
       const island = await Island.load(options.link.spawn, {
         graphics: mine.now, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look,
       });
       options.onProgress(0.97, 'Waking your ant');
       await (options.link.status.state === 'solo' ? prepareAnt(options.identity.kind) : prepareOthers());
+      // Whoever lives in the nest is the first thing there is to see. If they can't be had the nest asks again by itself.
+      await Promise.race([household, new Promise((done) => setTimeout(done, HOUSEHOLD_WAIT))]);
       await Promise.race([dressed, new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
       pictures.settle();
       const world = new World(options, island, look, mine, pictures);
@@ -238,7 +248,7 @@ export class World {
       still: new CombinedSurface(this.detail, this.detail.still), lying: new CombinedSurface(NO_GROUND, this.detail.still), nest: () => ({ at: this.home.nest.at, radius: this.home.nest.plan.mound.radius }), bump: (solids) => this.detail.setMoving(solids),
     });
     if (this.insects !== null) this.scene.add(this.insects.group);
-    for (const kind of link.status.state === 'solo' ? [identity.kind] : ANT_KIND_IDS) this.samples.push(new AntView(kind, true));
+    this.sample();
 
     this.controls = new Controls(options.host, this.mine, this.layout);
     this.camera = new AntCamera(this.passes.near);
@@ -340,15 +350,27 @@ export class World {
   }
 
   /** What of the settings is not the island's own to see to. */
-  private setGraphics({ view, foliage, shadows, groundShader, ...reach }: MySettings): void {
+  private setGraphics({ view, foliage, shadows, water, groundShader, ...reach }: MySettings): void {
     reachUniforms(reachesOf(reach), this.pictures.uniforms);
-    const repainted = this.paintWay(groundShader);
+    this.paintWay(groundShader);
     // What the painted ground takes on the chip is given back where it isn't used.
     if (groundShader !== 'new') this.detail.paint.sheets.letGo();
-    const remade = this.detail.setFoliage(foliage);
+    this.detail.setFoliage(foliage);
     this.detail.setShadow(SHADOWS[shadows].near);
-    // While she is in the settings, and not with her first jump. Before the first picture all of it is still to come.
-    if ((repainted || remade) && this.drawn > 1) this.tryGround();
+    const wanted = [view, foliage, shadows, water, groundShader].join(' ');
+    // Before the first picture all of it is still to come.
+    if (wanted !== this.builtFor && this.drawn > 1) {
+      this.outdated = true;
+      this.sample();
+    }
+    this.builtFor = wanted;
+  }
+
+  /** One of each kind that she may come to see, for `tryAnts`. */
+  private sample(): void {
+    const { link, identity } = this.options;
+    for (const view of this.samples.splice(0)) view.dispose();
+    for (const kind of link.status.state === 'solo' ? [identity.kind, 'queen'] as const : [...ANT_KIND_IDS, 'queen'] as const) this.samples.push(new AntView(kind, true));
   }
 
   /** The ground, the big sheet beyond it and a far mound share their shader. */
@@ -624,8 +646,7 @@ export class World {
   render(): void {
     const began = performance.now(), apart = this.recorder.wantsTriangles;
     this.markFar();
-    // The second picture is the last one behind the loading screen (`app/Game.ts`).
-    if (this.drawn === 1) this.drawAll();
+    this.getReady();
     this.drawn += 1;
     this.look();
     this.detail.paintAhead(this.options.gl, this.passes.near.position);
@@ -855,26 +876,59 @@ export class World {
     sight.cut(island.objects.group, island.objects.work.refreshes, view, detail.shades());
   }
 
-  /** Have the chip get everything ready that she may come to see, or it would stop the picture as she comes out, and again with the first leaf in the way. */
+  /**
+   * Everything she may come to see is got ready for her before she sees it: behind the loading screen, and again after she
+   * has chosen other graphics. Another choice of shadows is another shader for nearly everything. Half of them were built at
+   * once with the first rock between her and the camera, and the phone stood still for five seconds (Joshua, 2026-12-25). Now
+   * the chip begins on all of them right away and builds them beside the game. Until it is through nothing goes see-through.
+   */
+  private getReady(): void {
+    const { detail, options: { gl } } = this;
+    // The second picture is the last one behind the loading screen (`app/Game.ts`).
+    if (this.drawn === 1) {
+      const { x, y, z } = this.passes.near.position;
+      this.insects?.tryOn(toWorld(local(x, z)), y);
+      this.drawAll();
+    } else if (this.outdated) {
+      // While she lets the game find her settings they change all the time, and what is timed must not be held up.
+      if (this.timing || !this.samples.every((view) => view.ready)) return;
+      this.outdated = false;
+      this.building = detail.keepWhole = true;
+      for (const other of [false, true]) {
+        detail.wearThinned(other);
+        gl.compile(this.scene, this.passes.near);
+      }
+      detail.wearThinned(false);
+      for (const _ of detail.tryOn()) gl.compile(detail.parts.ground, this.passes.near, this.scene);
+      this.tryAnts();
+    } else if (this.building && isThrough(gl)) {
+      this.building = detail.keepWhole = false;
+      this.drawAll();
+    }
+  }
+
+  /** A picture of a little of everything, good for nothing but having the chip get it ready. Without that it would stop the picture as she comes out, and again with the first leaf in the way. */
   private drawAll(): void {
-    const { island, detail, passes } = this, outside = [island.terrain.group, island.ocean.group, island.objects.group, detail.group];
+    const { island, detail, passes } = this, outside = [island.terrain.group, island.ocean.group, island.objects.group, detail.group, ...this.home.parts];
     this.showOutside(true);
     for (const other of [false, true]) {
       detail.wearThinned(other);
       drawEach(outside, () => passes.render(this.scene, island.background));
     }
     this.tryGround();
-    // And whatever she and other ants wear from farther off, whole and fading.
+    this.tryAnts();
+    detail.wearThinned(detail.see.on);
+    this.showOutside(!this.under);
+  }
+
+  /** And whatever she and other ants wear from farther off, whole and fading. */
+  private tryAnts(): void {
     for (const view of this.samples) {
       view.tryOn();
       this.scene.add(view.group);
     }
-    const { x, y, z } = passes.near.position;
-    this.insects?.tryOn(toWorld(local(x, z)), y);
     this.options.gl.compile(this.scene, this.passes.near);
     for (const view of this.samples.splice(0)) view.dispose();
-    detail.wearThinned(detail.see.on);
-    this.showOutside(!this.under);
   }
 
   /** As many dots as she asked for and the screen has. */

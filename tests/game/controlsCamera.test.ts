@@ -465,6 +465,27 @@ describe('through her eyes', () => {
     for (let i = 0; i < 20; i++) frame();
     expect(eye(lens).z).toBeLessThan(10 - 0.04);
   });
+
+  it('keeps the whole near edge of the picture out of the ground, on every slope and whichever way she looks (Joshua, 2026-12-25: "I can see through the terrain a little bit")', () => {
+    for (const fov of [60, 90]) for (const steep of [0, 0.4, 0.9]) for (const hand of [-1, 1]) for (let k = 0; k < 8; k += 1) for (const tilt of [-0.9, 0, 0.7]) {
+      // A floor and, right beside her eyes, a bank. Looking along it is the hard part.
+      const a = (k * Math.PI) / 4, s = Math.sin(a), c = Math.cos(a), out: [number, number, number] = [hand * c * Math.cos(steep), Math.sin(steep), -hand * s * Math.cos(steep)];
+      const lean = new Faces([{ at: [0, 0, 0], out: [0, 1, 0] }, { at: [s * 0.2 - out[0] * 0.03, 0.16 - out[1] * 0.03, c * 0.2 - out[2] * 0.03], out }]);
+      const { lens, frame, body } = rig(lean);
+      lens.fov = fov;
+      lens.updateProjectionMatrix();
+      set(body.forward, s, 0, c);
+      frame({ switchView: true });
+      frame({ tilt });
+      for (let i = 0; i < 30; i += 1) frame();
+      lens.updateMatrixWorld();
+      for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
+        const p = new THREE.Vector3(x, y, -1).unproject(lens), here = toLocal(HERE), at = world(HERE.wx + p.x - here.lx, HERE.wz + p.z - here.lz);
+        const { distance } = lean.nearest(at, p.y, { distance: 0, normal: v3(), kind: 'soil' });
+        expect(distance, `${fov}°, slope ${steep}, ${k}, tilt ${tilt}, corner ${x} ${y}`).toBeGreaterThan(0.03);
+      }
+    }
+  });
 });
 
 describe('the field of view', () => {
