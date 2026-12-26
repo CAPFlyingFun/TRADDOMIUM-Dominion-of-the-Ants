@@ -229,7 +229,7 @@ export class World {
     });
     this.setGraphics(mine.now);
     this.scene.add(this.detail.group);
-    this.home = new HomeNest({ detail: this.detail, scene: this.scene, baseHeight: (at) => island.groundAt(at), settings: options.link.settings.now });
+    this.home = new HomeNest({ detail: this.detail, scene: this.scene, baseHeight: (at) => island.groundAt(at), settings: options.link.settings.now, at: options.link.spawn });
     const spot = { wx: 0, wz: 0 } as Parameters<GroundDetail['heightAt']>[0] & { wx: number; wz: number };
     island.objects.layOn((wx, wz) => {
       spot.wx = wx;
@@ -324,7 +324,7 @@ export class World {
     });
 
     this.offSettings = link.settings.onChange((s) => {
-      if (s.nestDesign !== this.home.nest.design) this.digAnew(s);
+      if (this.home.isOutdated(s)) this.digAnew(s);
     });
     this.offCorrection = link.onCorrection((truth) => {
       this.body.at = worldPoint(truth.at.wx, truth.at.wz);
@@ -553,7 +553,7 @@ export class World {
   private digAnew(settings: WorldSettings): void {
     const { body, home } = this, within = home.hasIn(body);
     home.build(settings);
-    if (within) this.wakeAtHome(wakeSpot(0, home.nest.design));
+    if (within) this.wakeAtHome(wakeSpot(0, settings.nestDesign, home.site));
   }
 
   /** Dead, or on her way to waking up at home: once the ground there has come, she does. */
@@ -571,6 +571,7 @@ export class World {
   /** On the floor of that room, on her feet. */
   private wakeAtHome(at: WorldPoint): void {
     const { body } = this;
+    this.home.settle(at);
     body.at = worldPoint(at.wx, at.wz);
     body.height = this.surface.groundAt(body.at, this.floorAt(at));
     set(body.up, 0, 1, 0);
