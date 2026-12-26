@@ -950,7 +950,7 @@ export class Host {
         if (mode === SURFACE) this.findPlace(m, at);
         this.quests.pass(m, {
           seconds, at, height: m.pose.height / STEPS_PER_CM, region: regionAt(at).id, worldMs: this.worldMs(nowMs), active: nowMs - m.activeAt < ACTIVE_MS,
-          mode: mode === SURFACE ? 'surface' : mode === AIR ? 'air' : 'water', walked: m.walked, flown: m.flown,
+          mode: mode === SURFACE ? 'surface' : mode === AIR ? 'air' : 'water', asleep: REPOSES[m.pose.repose] === 'sleep', walked: m.walked, flown: m.flown,
         });
         m.walked = m.flown = 0;
       }

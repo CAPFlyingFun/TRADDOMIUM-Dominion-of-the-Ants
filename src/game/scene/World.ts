@@ -621,7 +621,7 @@ export class World {
     if (this.seen) this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, foe: this.fight?.now ?? null, ways, journey: this.life.journey,
+      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, atHome: this.home.site.name === link.life.home && this.home.hasIn(body), foe: this.fight?.now ?? null, ways, journey: this.life.journey,
     });
   }
 

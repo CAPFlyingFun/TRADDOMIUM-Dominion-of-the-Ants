@@ -17,11 +17,11 @@ export type Taken = FoodId | 'crop';
 
 /**
  * What has to be done, and how often. Mouthfuls of something, different pieces of food laid down in the store of the
- * quest's nest, or standing on top of that nest's landmark.
+ * quest's nest, standing on top of that nest's landmark, places round about where she hasn't been, or falling asleep at home.
  */
 export type Goal =
   | { readonly do: 'drink' | 'eat'; readonly of: readonly Taken[]; readonly count: number }
-  | { readonly do: 'deliver' | 'climb'; readonly count: number };
+  | { readonly do: 'deliver' | 'climb' | 'explore' | 'sleep'; readonly count: number };
 
 export interface Quest {
   readonly id: string;
@@ -59,6 +59,10 @@ export const canBeDone = ({ goal }: Quest, nest: string): boolean => goal.do !==
 export const SITTING = quests.sitting;
 /** She has been in a region once she was there for so long without a break, s. */
 export const REGION_SECONDS = quests.regionSeconds;
+/** Exploring, a place counts that is so far from every other that did and from where she set out, and from the middle of her nest, cm. */
+export const EXPLORE = quests.explore;
+/** So long asleep in her own nest is having slept there, s. */
+export const ASLEEP_SECONDS = quests.asleepSeconds;
 /** How long she has to stand on top of something, s. */
 export const ON_TOP_SECONDS = quests.onTop.seconds;
 

@@ -72,6 +72,8 @@ export interface HudFrame {
   readonly aims?: readonly Aim[];
   /** She is in a nest. */
   readonly within?: boolean;
+  /** And that nest is her own. */
+  readonly atHome?: boolean;
   /** Whom she fights, and how much of it is left, points. The same object until that changes. */
   readonly foe?: { readonly name: string; readonly health: number; readonly most: number; readonly calls?: boolean } | null;
   /** How to get to one of them where the way isn't straight. */
@@ -377,7 +379,12 @@ export class Hud {
   /** What she is at, where that is, and what has just come of it. */
   private quests({ journal = null, aims = NOWHERE, wayOf, body, life, end }: HudFrame, passed: number, soon: boolean): void {
     if (journal !== this.journal) {
-      if (this.journal !== null && journal !== null) this.done.tell(newsOf(this.journal, journal));
+      if (this.journal !== null && journal !== null) {
+        this.done.tell(newsOf(this.journal, journal));
+        const before = this.journal, next = journal.quests.find((q) => q.intro && !q.finished && !before.quests.some((b) => b.id === q.id));
+        // One that wasn't there before comes of what she has just done, and the Queen says why.
+        if (next !== undefined && !this.lessons.off) this.queen.tell(next);
+      }
       this.journal = journal;
       this.panel.tellJournal(journal);
       if (journal !== null) this.greet(life);
@@ -408,7 +415,7 @@ export class Hud {
   }
 
   /** The line of the tutorial that is on, when nothing else is being said and she can do what it asks. */
-  private teach({ body, life, end, aims = NOWHERE, wayOf, within = false, journey = null }: HudFrame, passed: number): void {
+  private teach({ body, life, end, aims = NOWHERE, wayOf, within = false, atHome = false, journey = null }: HudFrame, passed: number): void {
     const free = !cockpit.panelOpen && !cockpit.testing && end === null && journey === null && this.queen.silent && this.done.element.hidden;
     if (free) {
       const at = this.pinned.length === 1 ? this.pinned[0] : null, aim = at === null ? undefined : aims.find((a) => a.quest === at.id), top = aim?.shape === 'top' ? aim.foot : null;
@@ -418,7 +425,7 @@ export class Hud {
         inStore: aim?.shape === 'go' && Math.hypot(aim.at.wx - body.at.wx, aim.at.wz - body.at.wz) < aim.round * IN_ROOM && Math.abs(aim.height - body.height) < IN_ROOM,
         bearing: cockpit.bearing, travelled: body.travelled, food: life.food, water: life.water, held: inCrop(life), flask: inCrop(life) / cropSpace(life),
         mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', grabs: cockpit.grabs, carries: cockpit.carries,
-        stamina: body.stamina, repose: body.repose,
+        atHome, stamina: body.stamina, repose: body.repose,
         byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
         canFly: canFly(body), flying: isFlying(body), canBite: cockpit.bite, bites: cockpit.bites, canCall: this.foe?.calls === true, foe: this.foe !== null, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
       }, passed);

@@ -43,9 +43,10 @@ const learned = ({ own: { life } }: Player): number => {
 const open = (p: Player): string[] => p.own.profile.quests.filter((q) => q.status === 'open').map((q) => q.id);
 
 describe('the quests there are', () => {
-  it('are the four, in their order, and none asks for what can’t be kept or never comes', () => {
+  it('are the first four and what comes of them, in their order, and none asks for what can’t be kept or never comes', () => {
     expect(QUESTS.map((q) => [q.id, q.title, q.xp, q.growth])).toEqual([
       ['sweet-discovery', 'Sweet Discovery', 45, 0], ['first-drink', 'A First Drink', 65, 0], ['stock-the-nursery', 'Stock the Nursery', 100, 0], ['above-the-grass', 'Above the Grass', 75, 0],
+      ['lay-of-the-land', 'The Lay of the Land', 50, 0], ['home-to-sleep', 'Home to Sleep', 40, 0],
     ]);
     for (const q of QUESTS) {
       expect(q.goal.count).toBeLessThanOrEqual(MOST_COUNTED);
@@ -189,6 +190,61 @@ describe('Stock the Nursery', () => {
   });
 });
 
+describe('what comes after the climb', () => {
+  /** She has climbed the blade: that is behind her. */
+  const climbed = (): { w: Talk; a: Player } => {
+    const w = new Talk(), a = w.join('p-anna');
+    a.put(BLADE.at, BLADE.height);
+    w.run(1);
+    return { w, a };
+  };
+
+  it('is offered only then, to somebody from before there was any of it too', () => {
+    const { w, a } = climbed();
+    expect(open(a)).toEqual(['sweet-discovery', 'first-drink', 'stock-the-nursery', 'lay-of-the-land']);
+    const saved = w.save(), [her] = saved.people;
+    (her.profile as unknown as { quests: { id: string }[] }).quests = (her.profile as unknown as { quests: { id: string }[] }).quests.filter((q) => IDS.includes(q.id));
+    w.restart(saved);
+    expect(open(a)).toContain('lay-of-the-land');
+  });
+
+  it('is going to four places, each well away from the others and from home, on foot', () => {
+    const { w, a } = climbed(), from = BLADE.at, go = (dx: number, dz: number, mode: 'surface' | 'air' = 'surface'): number => {
+      a.put(world(from.wx + dx, from.wz + dz), 200, mode);
+      w.run(0.3);
+      return a.quest('lay-of-the-land')!.done;
+    };
+    // Where she sets out from doesn't count, and neither does walking round it.
+    expect([go(0, 0), go(60, 0), go(0, 80)]).toEqual([0, 0, 0]);
+    expect([go(130, 0), go(130, 30), go(260, 0, 'air'), go(260, 0), go(130, 0)]).toEqual([1, 1, 1, 2, 2]);
+    // Right over the nest is no place to discover.
+    a.put(HOME);
+    w.run(0.3);
+    expect(a.quest('lay-of-the-land')!.done).toBe(2);
+    // It goes on after a restart where it was.
+    w.restart(w.save());
+    expect([go(260, 0), go(390, 0), go(390, 130)]).toEqual([2, 3, 4]);
+    expect(a.finished('lay-of-the-land')).toHaveLength(1);
+    expect(open(a)).toContain('home-to-sleep');
+  });
+
+  it('is falling asleep at home, and nowhere else', () => {
+    const { w, a } = climbed(), sleep = (at: WorldPoint, repose: number, seconds: number): string => {
+      a.put(at);
+      a.own.pose.repose = repose;
+      w.run(seconds);
+      return a.quest('home-to-sleep')!.status;
+    };
+    for (const d of [0, 130, 260, 390, 520]) {
+      a.put(world(BLADE.at.wx + d, BLADE.at.wz));
+      w.run(0.3);
+    }
+    expect([sleep(world(HOME.wx + 200, HOME.wz), 2, 9), sleep(HOME, 1, 9), sleep(HOME, 2, 2), sleep(HOME, 0, 1), sleep(HOME, 2, 2), sleep(HOME, 2, 2)]).toEqual(['open', 'open', 'open', 'open', 'open', 'done']);
+    w.run(20);
+    expect(a.finished('home-to-sleep')).toHaveLength(1);
+  });
+});
+
 describe('Above the Grass', () => {
   const top = BLADE.at, high = BLADE.height;
 
@@ -302,7 +358,7 @@ describe('a finished quest pays once', () => {
     const w = new Talk(), a = w.join('p-anna');
     doAll(w, a);
     expect(learned(a)).toBe(ALL);
-    expect(a.own.profile.quests.every((q) => q.status === 'done')).toBe(true);
+    expect(open(a)).toEqual(['lay-of-the-land']);
     for (let i = 0; i < 3; i += 1) doAll(w, a);
     expect(learned(a)).toBe(ALL);
     for (const id of IDS) expect(a.finished(id)).toHaveLength(1);
@@ -335,7 +391,7 @@ describe('a finished quest pays once', () => {
     w.run(8);
     expect(a.own.profile.tally.deaths).toBe(1);
     expect(a.own.life.health).toBeGreaterThan(0);
-    expect(a.own.profile.quests.map((q) => q.status)).toEqual(['done', 'done', 'done', 'done']);
+    expect(a.own.profile.quests.map((q) => q.status)).toEqual(['done', 'done', 'done', 'done', 'open']);
     doAll(w, a);
     for (const id of IDS) expect(a.finished(id)).toHaveLength(1);
   });
@@ -355,7 +411,7 @@ describe('a finished quest pays once', () => {
 it('helpers in a world of one’s own have none of it', () => {
   const w = new Talk();
   w.join('p-anna');
-  const helper = w.join('p-helper');
+  const helper = w.join('helper-1');
   helper.ask({ ask: 'drink', from: sourceOf('dew') });
   w.run(1);
   expect(helper.own.profile).toEqual(newProfile());
