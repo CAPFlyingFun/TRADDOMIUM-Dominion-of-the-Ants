@@ -10,7 +10,7 @@
 import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
 import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
-import { FOOD_SHOWN, type FoodShown, GROUND_SHADERS, COLONY_COUNTS, HELPER_COUNTS, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type ColonyCount, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
+import { FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { buildLifeTests, type LifeTrials } from './LifeTests';
@@ -389,6 +389,17 @@ export class SettingsScreen {
     this.offs.push(() => fight.dispose());
   }
 
+  /** Who goes with a young one, and how many live in a nest: the world's own numbers too. And what her guardians are at, in words, on this screen only. */
+  private buildGuards(into: HTMLElement): void {
+    const { settings, changeSetting, mine } = this.options, page = document.createElement('div');
+    into.append(page);
+    const guards = new WorldPage(page, settings, changeSetting, ['guard', 'Guardians and colony, for everyone in this world']);
+    const words = new Switch('Guardian info', (on) => mine.change({ guardWords: on }), 'What each of your guardians is doing and why, how far off she is, and her health. On your screen only.');
+    this.shows.push((s) => words.show(s.guardWords));
+    page.append(new Press('set-guard-reset', 'All six', 'As they were', () => guards.reset(), 'Guardians go with you from Juvenile on. The minutes are ones you play.').element, words.element);
+    this.offs.push(() => guards.dispose());
+  }
+
   /** Things to try out. The settings make way for them. */
   private buildDev(into: HTMLElement): void {
     const { onRecord, onSlow, onSlowGround, onStress, onResume, trials } = this.options;
@@ -402,11 +413,10 @@ export class SettingsScreen {
     if (onStress !== undefined) {
       const { mine } = this.options, helpers = new Choices<HelperCount>('Helper ants', HELPER_COUNTS, (id) => mine.change({ helpers: id }), 'Test ants who walk with you and help when you grab something too heavy for one. Only in your own world.');
       this.shows.push((s) => helpers.show(s.helpers));
-      const colony = new Choices<ColonyCount>('Colony ants', COLONY_COUNTS, (id) => mine.change({ colony: id }), 'The ants who live in your nest. Fewer of them, to see what they cost. Only in your own world.');
-      this.shows.push((s) => colony.show(s.colony));
-      into.append(helpers.element, colony.element);
+      into.append(helpers.element);
     }
     if (trials !== undefined) this.shows.push(buildLifeTests(into, trials, onResume));
+    this.buildGuards(into);
     this.buildFight(into);
     const { mine } = this.options, shader = new Choices<GroundShader>('Ground shader', GROUND_SHADERS, (id) => mine.change({ groundShader: id }), 'Painted once: the ground around you is painted when you come to it, and after that only looked at. From higher up it is worked out as before. Every frame: worked out again for every picture, as it was before. Original: as it was up to v3.0.33, without the material distances.');
     this.shows.push((s) => shader.show(s.groundShader));

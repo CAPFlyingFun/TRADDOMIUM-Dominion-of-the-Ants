@@ -27,6 +27,24 @@ export interface Scene {
   wayOut(body: AntBody): readonly Vec3[];
 }
 
+/** One tick at something there is to bite, for whoever helps: she holds on to it, or is on her way to it, or (null) there is no getting at it. `there`: she has been at it already. */
+export function goesFor(w: Walker, hunt: Hunt, there: boolean): 'holds' | 'comes' | null {
+  if (w.close && hunt.cling(w.body, w.name, w.length, w.dt)) {
+    w.clings();
+    w.doing = 'fights';
+    return 'holds';
+  }
+  const to = hunt.toward(w.body, w.name);
+  if (to === null) return null;
+  const goal: Place = { at: world(to.x, to.z), height: to.y };
+  w.doing = there ? 'fights' : 'answers';
+  if (w.farFrom(goal) < numbers.there * 2 && w.close) {
+    w.forget();
+    w.straightTo(goal, RUSH);
+  } else w.chase(goal, RUSH, 7);
+  return 'comes';
+}
+
 /** One call, from when it was heard until everybody has gone back. */
 export class CallState {
   readonly team: Walker[] = [];
@@ -88,25 +106,11 @@ export class CallState {
       if (her === null) return;
       const far = w.farFrom(her);
       if (far < numbers.there) there.add(w);
-      if (hunt !== null && place < hunt.most) {
-        if (w.close && hunt.cling(w.body, w.name, w.length, w.dt)) {
-          there.add(w);
-          w.clings();
-          w.doing = 'fights';
-          yield;
-          continue;
-        }
-        const to = hunt.toward(w.body, w.name);
-        if (to !== null) {
-          const goal: Place = { at: world(to.x, to.z), height: to.y }, off = w.farFrom(goal);
-          w.doing = there.has(w) ? 'fights' : 'answers';
-          if (off < numbers.there * 2 && w.close) {
-            w.forget();
-            w.straightTo(goal, RUSH);
-          } else w.chase(goal, RUSH, 7);
-          yield;
-          continue;
-        }
+      const at = hunt !== null && place < hunt.most ? goesFor(w, hunt, there.has(w)) : null;
+      if (at !== null) {
+        if (at === 'holds') there.add(w);
+        yield;
+        continue;
       }
       const out = scene.wayOut(w.body);
       if (hunt === null && out.length > 0) {

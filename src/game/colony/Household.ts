@@ -97,6 +97,20 @@ export function leavesOf(source: string): number {
   return food === null ? 0 : FOODS[food].lastsMinutes === undefined ? FOODS[food].holds * takes.leaves : 0;
 }
 
+/** Somebody whom a phone walks for the host. */
+type Walked = Pick<Mate, 'ant' | 'pose' | 'footing'> & { placed: boolean; doing: Activity };
+
+/** What a phone says of her, `passed` seconds after its last word. False: nobody gets so far in that time. `checks`: null in a world of one's own. */
+export function believe(m: Walked, { doing, pose }: Pick<MateReport, 'doing' | 'pose'>, passed: number, checks: WorldSettings | null): boolean {
+  if (checks !== null && m.placed && Math.hypot(pose.x - m.pose.x, pose.height - m.pose.height, pose.z - m.pose.z) / STEPS_PER_CM > sprintSpeedOf(m.ant, checks) * SLACK * (passed + SAVED_S)) return false;
+  copyWirePose(m.pose, pose);
+  m.pose.growth = 255;
+  copyWirePose(m.footing, m.pose);
+  m.placed = true;
+  m.doing = doing;
+  return true;
+}
+
 export class Household<W extends object> {
   private readonly houses = new Map<string, House<W>>();
 
@@ -193,16 +207,9 @@ export class Household<W extends object> {
     if (h?.walker !== walker) return [];
     const passed = Math.max(0, worldMs - h.at) / 1000;
     h.at = worldMs;
-    return reports.flatMap(({ n, doing, pose }) => {
-      const m = h.mates[n - 1] as Mate | undefined;
-      if (m === undefined) return [];
-      if (checks !== null && m.placed && Math.hypot(pose.x - m.pose.x, pose.height - m.pose.height, pose.z - m.pose.z) / STEPS_PER_CM > sprintSpeedOf(m.ant, checks) * SLACK * (passed + SAVED_S)) return [];
-      copyWirePose(m.pose, pose);
-      m.pose.growth = 255;
-      copyWirePose(m.footing, m.pose);
-      m.placed = true;
-      m.doing = doing;
-      return [m];
+    return reports.flatMap((r) => {
+      const m = h.mates[r.n - 1] as Mate | undefined;
+      return m !== undefined && believe(m, r, passed, checks) ? [m] : [];
     });
   }
 

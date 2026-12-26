@@ -15,6 +15,7 @@ import type { AntKindId } from '../ants/kinds';
 import numbers from '../data/colony.json';
 import type { Life } from '../life/life';
 import type { WirePose } from '../net/pose';
+import type { WorldSettings } from '../settings';
 import type { Vec3 } from '../vec';
 
 /** Who lives in a nest, by number from 1: eight workers and four soldiers, all of them grown. Some nests have others (`folkOf`). */
@@ -33,6 +34,12 @@ const DOZEN: Folk = Object.freeze({ kinds: COLONY, may: new Set(WISHES) });
 /** The nests that have not the twelve but others, or whose ants may not do everything (`data/colony.json`, `nests`): the tutorial anthill has a few who never leave it. */
 const OTHERS: ReadonlyMap<string, Folk> = new Map(Object.entries(numbers.nests).map(([nest, { kinds, may }]) => [nest, Object.freeze({ kinds: kinds as AntKindId[], may: new Set(may as Wish[]) })]));
 export const folkOf = (nest: string): Folk => OTHERS.get(nest) ?? DOZEN;
+
+/** Those of them who go about their business, by number: in a colony like any other as many workers and majors as the world has it (`colonyWorkers`, `colonyMajors`), the first of each. The rest are kept as they are. */
+export function aboutIn(nest: string, { colonyWorkers, colonyMajors }: Pick<WorldSettings, 'colonyWorkers' | 'colonyMajors'>): readonly number[] {
+  const { kinds } = folkOf(nest), left = OTHERS.has(nest) ? { worker: Infinity, soldier: Infinity, flyer: Infinity } : { worker: Math.round(colonyWorkers), soldier: Math.round(colonyMajors), flyer: 0 };
+  return kinds.flatMap((kind, i) => ((left[kind] -= 1) >= 0 ? [i + 1] : []));
+}
 
 /**
  * What one of them is at. `tends`: she sees to the brood and the store, in the nest. `hauls`: something is in her jaws or her crop, on its way home. `fills`: she eats or drinks into her crop, to share.

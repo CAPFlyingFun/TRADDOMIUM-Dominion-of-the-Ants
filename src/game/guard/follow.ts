@@ -1,0 +1,374 @@
+/**
+ * GOING WITH SOMEBODY: how a few who follow keep near her, each on her own feet. It knows nothing of guardians or players, so that any
+ * later companion can go along in the same way.
+ *
+ * WHERE THERE IS ROOM, on open ground, each has a place of her own beside her or behind, a few body lengths off, and goes to it
+ * straight. The places turn with the way SHE goes, and not with where she looks. No place is right in her way, none
+ * between her and the eye the picture is taken from, and no two are close together. Whoever has one keeps it, until it is a bad one.
+ *
+ * WHERE THERE ISN'T, in a tunnel or up a stem, they come after her one behind the other, along the very way she went (`Track`): she
+ * got through there, so they do. That takes no looking for a way. It is far enough behind her that she can turn round.
+ *
+ * WHEN SHE STANDS so do they, not all at once, and look about, and now and then one shifts a little. They set off when she has gone some
+ * way and not with her every step, or they would seem to be tied to her.
+ *
+ * Taken over from Thronemound (`Colonist.follow`, `antStroll`, `creatureBrain`): she who is followed is read anew each tick; one is content standing off
+ * and not standing on; what one has decided for holds for a while, and is harder to leave than to enter; the thinking is a few times a second, each at
+ * another time, and the walking every frame. From TRADDOMIUM v0 (`missionBrain`): deciding where to and getting there are two things.
+ *
+ * Pure.
+ */
+import { world, type WorldPoint } from '../../engine/world/coords';
+import type { AntBody } from '../ants/body';
+import { levelAt, RUSH } from '../ants/paces';
+import type { Way } from '../colony/route';
+import type { Body, Walker } from '../colony/Walker';
+import type { WorldSettings } from '../settings';
+import type { Place, Step } from '../trail/path';
+import { copy, set, v3, type Vec3 } from '../vec';
+import { GUARD_NUMBERS } from './contract';
+
+const { places, view, way: AHEAD, file, thinks } = GUARD_NUMBERS, RAD = Math.PI / 180;
+
+/** cm from one mark of her way to the next, and how many are kept: five metres. */
+const STRIDE = 0.5, KEPT = 1000;
+/** cm. What she leaps farther than this, or up or down more than that, nobody can walk after her. */
+const LEAP = 2.5, STEEP = 1;
+/** cm. As near as this to where she went lately, whoever follows takes the short way; and so far off it she is on it no longer. */
+const SHORT = 0.9, OFF_IT = 4.5;
+/** cm: she stands on the ground, and not on something, when she is no higher over it than this. How straight up she has to be. */
+const LOW = 0.8, LEVEL = 0.75;
+/** cm from her within which one goes to a place beside her, and beyond which she no longer does. */
+const NEAR = 12, FAR = 17;
+/** Seconds one keeps to what she has decided for, at the least, and goes by her way after something was in hers. */
+const KEEPS = 0.5, ROUND = 1.6;
+/** A place she doesn't get nearer to in so long, s, is behind something. */
+const HELD = 0.9;
+
+/** The way she has gone. */
+export class Track {
+  /** The first of them is the `first` there ever was. */
+  readonly steps: Step[] = [];
+  first = 0;
+  /** Another number whenever it was broken off: nobody can go on along it. */
+  piece = 0;
+
+  get long(): number {
+    return this.steps[this.steps.length - 1]?.along ?? 0;
+  }
+
+  note({ at, height, up, mode }: Pick<AntBody, 'at' | 'height' | 'up' | 'mode'>): void {
+    if (mode !== 'surface') return;
+    const { steps } = this, last = steps[steps.length - 1] as Step | undefined, far = last === undefined ? 0 : Math.hypot(at.wx - last.at.x, height - last.at.y, at.wz - last.at.z);
+    if (last !== undefined && far < STRIDE) return;
+    if (last !== undefined && (far > LEAP || Math.abs(height - last.at.y) > STEEP)) this.breakOff();
+    steps.push({ at: v3(at.wx, height, at.wz), up: copy(v3(), up), along: steps.length === 0 ? 0 : this.long + far });
+    if (steps.length <= KEPT) return;
+    steps.shift();
+    this.first += 1;
+  }
+
+  breakOff(): void {
+    this.steps.length = 0;
+    this.first = 0;
+    this.piece += 1;
+  }
+}
+
+/** Where one of them is on it, and how far behind she stays. */
+class Behind implements Way {
+  /** Out of all there ever were, the one she is at, and how far along that is. */
+  private k = 0;
+  private along = 0;
+  private piece = -1;
+  off = 0;
+  /** cm she stays behind. */
+  behind = 0;
+
+  constructor(private readonly track: Track, private readonly leader: () => Place) {}
+
+  get to(): Place {
+    return this.leader();
+  }
+
+  get left(): number {
+    return Math.max(0, this.track.long - this.behind - this.along);
+  }
+
+  readonly isLine = false;
+  readonly isShort = false;
+
+  get isOver(): boolean {
+    return this.left < 0.05;
+  }
+
+  grow(): boolean {
+    return true;
+  }
+
+  /** She gets onto it where it is nearest to her. False: she is nowhere near it. */
+  begin({ at, height }: Place): boolean {
+    const { steps, first, piece } = this.track;
+    if (this.piece === piece && this.k >= first && this.off < OFF_IT) return true;
+    let least = OFF_IT;
+    this.piece = -1;
+    steps.forEach((s, i) => {
+      const d = Math.hypot(s.at.x - at.wx, s.at.y - height, s.at.z - at.wz);
+      if (d > least + 0.05) return;
+      least = Math.min(d, least);
+      this.k = first + i;
+      this.along = s.along;
+      this.piece = piece;
+    });
+    this.off = least;
+    return this.piece === piece;
+  }
+
+  leave(): void {
+    this.piece = -1;
+  }
+
+  follow({ at, height }: Place): void {
+    const { steps, first } = this.track, from = Math.max(0, this.k - first), far = (s: Step): number => Math.hypot(s.at.x - at.wx, s.at.y - height, s.at.z - at.wz);
+    let best = from, least = Infinity;
+    for (let i = from; i < Math.min(steps.length, from + 9); i += 1) {
+      const d = far(steps[i]);
+      // Of two that are as near the one farther on.
+      if (d > least + 0.05) continue;
+      least = Math.min(least, d);
+      best = i;
+    }
+    // She has come back this way since: there is no need to go to where she turned.
+    for (let i = steps.length - 1; i > from + 9; i -= 1) if (far(steps[i]) < SHORT) {
+      best = i;
+      least = far(steps[i]);
+      break;
+    }
+    this.k = first + best;
+    this.off = least;
+    this.along = steps[best]?.along ?? 0;
+  }
+
+  ahead(cm: number): Step | null {
+    const { steps, first } = this.track, to = Math.min(this.along + cm, this.track.long - this.behind);
+    let i = Math.max(0, this.k - first);
+    while (i < steps.length - 1 && steps[i].along < to) i += 1;
+    return steps[i] ?? null;
+  }
+
+  move(cm: number, at: Vec3, up: Vec3, forward: Vec3): void {
+    const { steps, first } = this.track;
+    this.along = Math.min(this.along + cm, Math.max(this.along, this.track.long - this.behind));
+    this.off = 0;
+    let i = Math.max(0, this.k - first);
+    while (i < steps.length - 1 && steps[i + 1].along <= this.along) i += 1;
+    this.k = first + i;
+    const a = steps[i] as Step | undefined, b = steps[Math.min(steps.length - 1, i + 1)];
+    if (a === undefined) return;
+    const long = b.along - a.along, t = long > 0 ? Math.min(1, Math.max(0, (this.along - a.along) / long)) : 0;
+    set(at, a.at.x + (b.at.x - a.at.x) * t, a.at.y + (b.at.y - a.at.y) * t, a.at.z + (b.at.z - a.at.z) * t);
+    set(up, a.up.x, a.up.y, a.up.z);
+    if (long > 0) set(forward, b.at.x - a.at.x, b.at.y - a.at.y, b.at.z - a.at.z);
+  }
+}
+
+/** What following asks of the world. */
+export interface Country {
+  readonly settings: WorldSettings;
+  heightAt(at: WorldPoint): number;
+  /** Dry land where an ant would go. */
+  isGood(at: WorldPoint): boolean;
+}
+
+/** One who follows. */
+export class Follower {
+  /** `beside`: at a place of her own. `behind`: along the way she who is followed went. `after`: she has lost her, and finds a way of her own. */
+  mode: 'beside' | 'behind' | 'after' = 'after';
+  readonly behind: Behind;
+  /** Which place she has: how far round from the way ahead, radians, and how far off, cm; and where that is now. */
+  turn = 0;
+  far = 0;
+  readonly place = v3();
+  has = false;
+  /** Seconds: until she thinks again, that she has been at what she is at, that she goes by the way for something was in hers, and until she shifts. */
+  thinks: number;
+  kept = 0;
+  round = 0;
+  shifts = 0;
+  /** She is on her way to it, where she was, and how long ago that was looked at. */
+  goes = false;
+  readonly was = { wx: 0, wz: 0, since: 0 };
+  /** Which way she looks when she stands. */
+  looks = 0;
+
+  constructor(track: Track, leader: () => Place, readonly n: number) {
+    this.behind = new Behind(track, leader);
+    // Each at another time.
+    this.thinks = (n % 5) * thinks * 0.2;
+  }
+}
+
+export class Company {
+  readonly track = new Track();
+  private leader: AntBody | null = null;
+  private eye: Body | null = null;
+  /** The way she goes, flat, and whether she does. */
+  readonly heading = v3(0, 0, 1);
+  isGoing = false;
+  /** Seconds she has stood still. */
+  still = 0;
+  /** She is on open ground, with room beside her. */
+  isOpen = false;
+  private readonly was = { wx: NaN, wz: NaN };
+  private readonly all: Follower[] = [];
+
+  constructor(private readonly country: Country) {}
+
+  join(n: number): Follower {
+    const f = new Follower(this.track, () => this.leader as Place, n);
+    this.all.push(f);
+    return f;
+  }
+
+  leave(f: Follower): void {
+    this.all.splice(this.all.indexOf(f), 1);
+  }
+
+  /** Once a frame, when she has moved: she who is followed, whether she is under the ground, and where the picture is taken from, if anybody looks. */
+  lead(leader: AntBody, under: boolean, eye: Body | null, dt: number): void {
+    const { was, heading } = this, { at, height, up, mode } = leader, dx = at.wx - was.wx, dz = at.wz - was.wz, far = Math.hypot(dx, dz);
+    this.leader = leader;
+    this.eye = eye;
+    this.track.note(leader);
+    Object.assign(was, { wx: at.wx, wz: at.wz });
+    if (dt > 0 && far > 0.6 * dt && far < 10) {
+      const k = 1 - Math.exp(-dt / 0.3), x = heading.x + (dx / far - heading.x) * k, z = heading.z + (dz / far - heading.z) * k, l = Math.hypot(x, z);
+      if (l > 0.05) set(heading, x / l, 0, z / l);
+    }
+    this.isGoing = leader.speed > (this.isGoing ? 0.3 : 0.8);
+    this.still = this.isGoing ? 0 : this.still + dt;
+    this.isOpen = !under && mode === 'surface' && up.y > LEVEL && Math.abs(height - this.country.heightAt(at)) < LOW;
+  }
+
+  /** One tick for one of them: she keeps near her. `roll`: 0..1, another number each time. */
+  follow(w: Walker, f: Follower, roll: () => number): void {
+    const { leader } = this;
+    if (leader === null) return;
+    const far = w.farFrom(leader), i = this.all.indexOf(f);
+    f.thinks -= w.dt;
+    f.kept += w.dt;
+    f.round -= w.dt;
+    if (f.kept > KEEPS) this.decide(w, f, far);
+    if (f.mode === 'beside') this.beside(w, f, leader, roll);
+    else if (f.mode === 'behind') {
+      const { behind } = f;
+      behind.behind = (file.first + i * file.apart * (this.isOpen ? 0.5 : 1)) * (this.isOpen && f.round > 0 ? 0.3 : 1);
+      if (behind.left < (f.goes ? 0.3 : 1.2)) {
+        f.goes = false;
+        w.stop();
+      } else {
+        f.goes = true;
+        w.along(behind, this.paceFor(w, leader.speed, behind.left));
+      }
+    } else w.chase(leader, this.paceFor(w, leader.speed, far), 6);
+  }
+
+  private decide(w: Walker, f: Follower, far: number): void {
+    // Harder to leave than to enter.
+    const open = this.isOpen && !w.inNest && Math.abs(w.body.height - this.country.heightAt(w.body.at)) < LOW * 2 && f.round <= 0 && far < (f.mode === 'beside' ? FAR : NEAR);
+    const mode = open ? 'beside' : f.behind.begin(w.body) ? 'behind' : 'after';
+    if (mode === f.mode) return;
+    f.mode = mode;
+    f.kept = 0;
+    f.has = false;
+    f.was.since = 0;
+    if (mode !== 'behind') f.behind.leave();
+    w.forget();
+  }
+
+  /** As fast as she who is followed, and faster the farther behind. */
+  private paceFor(w: Walker, speed: number, far: number): number {
+    return Math.max(1.6, Math.min(RUSH, levelAt(w.kind, speed + far * 1.5, this.country.settings)));
+  }
+
+  private beside(w: Walker, f: Follower, leader: AntBody, roll: () => number): void {
+    if (f.thinks <= 0) {
+      f.thinks = thinks;
+      this.choose(w, f, leader);
+    }
+    if (!this.isGoing && (f.shifts -= w.dt) <= 0) {
+      f.shifts = places.shifts[0] + (places.shifts[1] - places.shifts[0]) * roll();
+      f.looks = (roll() - 0.5) * 2.4;
+      f.turn += (roll() - 0.5) * 0.9;
+      f.far = Math.min(places.lengths[2] * w.length, Math.max(places.lengths[0] * w.length * 0.8, f.far * (0.85 + 0.3 * roll())));
+      f.goes = true;
+    }
+    this.whereIs(leader, f.turn, f.far, f.place);
+    const to: Place = { at: world(f.place.x, f.place.z), height: f.place.y }, d = w.flatTo(to), l = w.length;
+    if (d < l * places.stands || (!f.goes && d < l * places.goes * (this.isGoing ? 0.6 : 1))) {
+      f.goes = false;
+      f.was.since = 0;
+      // Out and away from her, each to her own side.
+      const turn = f.turn + f.looks, { x, z } = this.heading;
+      if (this.isGoing || w.faces(v3(x * Math.cos(turn) - z * Math.sin(turn), 0, z * Math.cos(turn) + x * Math.sin(turn)))) w.stop();
+      return;
+    }
+    f.goes = true;
+    w.forget();
+    const pace = this.paceFor(w, leader.speed, d);
+    w.straightTo(to, pace);
+    // Something is in her way that she doesn't get over: by the way she who is followed went, for a while.
+    const { was } = f, { at } = w.body;
+    if ((was.since += w.dt) < HELD) return;
+    if (Math.hypot(at.wx - was.wx, at.wz - was.wz) < 0.8 && w.close) f.round = ROUND;
+    Object.assign(was, { wx: at.wx, wz: at.wz, since: 0 });
+  }
+
+  /** So far round from the way ahead, and so far off. */
+  private whereIs({ at }: Place, turn: number, far: number, into: Vec3): Vec3 {
+    const { x, z } = this.heading, c = Math.cos(turn), s = Math.sin(turn), p = world(at.wx + (x * c - z * s) * far, at.wz + (z * c + x * s) * far);
+    return set(into, p.wx, this.country.heightAt(p), p.wz);
+  }
+
+  /** The best place there is for her, the one she has if that is still a good one. */
+  private choose(w: Walker, f: Follower, leader: AntBody): void {
+    const i = this.all.indexOf(f), l = w.length, p = v3(), now = f.has ? this.cost(w, f, leader, f.turn, f.far, p, i) - 1.2 : Infinity;
+    let best = now;
+    // Good enough, and she stays with it.
+    if (now < 1.2) return;
+    places.turns.forEach((degrees, k) => places.lengths.forEach((many, m) => {
+      const turn = degrees * RAD, far = many * l, cost = this.cost(w, f, leader, turn, far, p, i) + Math.min(2, Math.abs(k - i) * 0.4) + m * 0.1;
+      if (cost >= best || !this.country.isGood(world(p.x, p.z))) return;
+      best = cost;
+      f.turn = turn;
+      f.far = far;
+      f.has = true;
+    }));
+  }
+
+  /** What speaks against a place: that it is a long way there, in her way, in the picture's, or somebody else's. */
+  private cost(w: Walker, f: Follower, leader: AntBody, turn: number, far: number, p: Vec3, i: number): number {
+    this.whereIs(leader, turn, far, p);
+    let cost = Math.hypot(p.x - w.body.at.wx, p.z - w.body.at.wz) * 0.22;
+    const round = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+    if (round < AHEAD.turn * RAD && far < AHEAD.ahead) cost += 5;
+    cost += this.blocks(p, leader) * 6;
+    this.all.forEach((o, k) => {
+      if (o === f || !o.has || o.mode !== 'beside') return;
+      const gap = Math.hypot(o.place.x - p.x, o.place.z - p.z) / (places.apart * w.length);
+      // The one who was there first keeps it.
+      if (gap < 1) cost += (1 - gap) * (k < i ? 5 : 3);
+    });
+    return cost;
+  }
+
+  /** 0..1: how much of the view of her somebody at this place would take away. */
+  private blocks(p: Vec3, { at, height }: Place): number {
+    const { eye } = this;
+    if (eye === null) return 0;
+    const ex = eye.at.wx, ey = eye.height, ez = eye.at.wz, dx = at.wx - ex, dy = height + 0.1 - ey, dz = at.wz - ez, long = dx * dx + dy * dy + dz * dz;
+    const px = p.x - ex, py = p.y + 0.1 - ey, pz = p.z - ez, t = long > 0 ? Math.min(1, Math.max(0, (px * dx + py * dy + pz * dz) / long)) : 0;
+    const line = Math.hypot(px - dx * t, py - dy * t, pz - dz * t), near = Math.hypot(px, py, pz);
+    return Math.max(0, 1 - line / view.clear, 1 - near / view.eye);
+  }
+}

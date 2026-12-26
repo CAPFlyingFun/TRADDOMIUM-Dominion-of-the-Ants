@@ -81,6 +81,8 @@ export interface HudFrame {
   readonly foe?: { readonly name: string; readonly health: number; readonly most: number; readonly grip?: number | null } | null;
   /** What there is to call her nestmates about, or '', and what has come of a call. Left out: there is nobody to call. */
   readonly call?: { readonly about: string; readonly now: CallNow } | null;
+  /** What each of her guardians is at, a line for each, when she wants to be told (Settings → DEV). */
+  readonly guards?: readonly string[];
   /** How to get to one of them where the way isn't straight. */
   readonly wayOf?: (aim: Aim) => Way | null;
   /** Where she could travel from the place she stands at. The same object until something in it changes. */
@@ -206,6 +208,7 @@ export class Hud {
   private readonly loading: Line;
   /** How fast it runs, in one line or in all of them. */
   private readonly test: Line;
+  private readonly guards: Line;
   private readonly mine: MineBox;
 
   private frames = 0;
@@ -257,6 +260,7 @@ export class Hud {
       </div>
       <div class="hud-side">
         <div class="hud-test"></div>
+        <div class="hud-test hud-guards"></div>
         <div class="hud-people"></div>
         <div class="hud-loading"></div>
       </div>
@@ -276,6 +280,7 @@ export class Hud {
     this.people = new Line(find('people'));
     this.loading = new Line(find('loading'));
     this.test = new Line(find('test'));
+    this.guards = new Line(find('guards'));
     this.panel = new Panel({
       settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), noTravel: options.noTravel, maps: options.maps, mine: this.mine, pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
@@ -320,6 +325,11 @@ export class Hud {
       button.click();
     }, { passive: false });
     window.addEventListener('keydown', this.onKey);
+  }
+
+  /** A few words from the Queen. */
+  queenSays(words: string): void {
+    this.queen.say(words, 0.5);
   }
 
   /** Behind the loading screen: what would take a moment is done now. */
@@ -387,6 +397,7 @@ export class Hud {
     if (now - this.toldAt < TELL && testInfo === this.told) return;
     this.told = testInfo;
     this.toldAt = now;
+    this.guards.say((f.guards ?? []).join('\n'));
     this.panel.tell(f.fps, f.slowest, arrivingWords(f.arrived));
     const { lately = UNKNOWN } = f;
     if (testInfo === 'compact') this.test.say(compactWords(f.fps, lately));

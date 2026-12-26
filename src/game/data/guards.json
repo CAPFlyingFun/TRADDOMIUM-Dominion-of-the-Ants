@@ -1,0 +1,23 @@
+{
+  "names": ["Amber", "Briar", "Clover", "Dusk", "Ember", "Fern", "Ginger", "Hazel", "Ivy", "Juniper", "Laurel", "Maple", "Nettle", "Olive", "Pepper", "Quill", "Rowan", "Russet", "Sorrel", "Tansy", "Umber", "Violet", "Willow", "Yarrow"],
+  "from": "juvenile",
+  "calm": 30,
+  "forgets": 60,
+  "hurt": { "quits": 0.25, "again": 0.5 },
+  "least": 0.45,
+  "lies": 12,
+  "setsOut": 2000,
+  "lost": 1500,
+  "travels": 100,
+  "gone": 500,
+  "goesFor": 10,
+  "leash": 45,
+  "patience": 12,
+  "thinks": 0.2,
+  "keepsTo": 2,
+  "places": { "turns": [58, -62, 150, -150, 100, -100, 178], "lengths": [6.2, 6.8, 7.4], "apart": 2.4, "stands": 1.1, "goes": 2.8, "shifts": [7, 15] },
+  "view": { "clear": 0.9, "eye": 1.4 },
+  "way": { "turn": 42, "ahead": 5 },
+  "file": { "first": 8, "apart": 2.4 },
+  "watch": 3
+}

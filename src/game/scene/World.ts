@@ -19,7 +19,7 @@ import { AntView, prepareAnt, prepareOthers, type JawWork } from '../ants/AntVie
 import { CrowdDetail, fadeReach } from '../ants/crowd';
 import { arrive } from '../ants/arrive';
 import { newBody, poseOf, STILL, type AntBody } from '../ants/body';
-import { ANT_KIND_IDS, ANT_KINDS, bodyLength, flightSpeedOf, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
+import { ANT_KIND_IDS, ANT_KINDS, type AntKindId, bodyLength, flightSpeedOf, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
 import { allowedSpeed, levelAt, levelOf, MARCH, RUSH } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
 import { tire } from '../ants/stamina';
@@ -55,6 +55,8 @@ import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
 import { Fight } from '../fight/Fight';
+import { isGuard, untilBy } from '../guard/contract';
+import { Guards, isOwn } from '../guard/Guards';
 import { Carcasses } from '../harvest/Carcasses';
 import { Forage } from '../forage/Forage';
 import { placesOf, type Aim } from '../guide/aims';
@@ -136,10 +138,13 @@ const QUEEN_MIDDLE = 0.25;
 const DANGER_EVERY = 0.4, DANGER_FOR = 1.5;
 /** Those who live in a nest, as they are fetched and drawn. */
 const MATE_KINDS = [...new Set(COLONY)];
+/** Those whose models are needed in a world of her own, besides her. */
+const othersIn = ({ colonyWorkers, colonyMajors, guardWorkers, guardMajors }: WorldSettings): readonly AntKindId[] => (colonyWorkers + colonyMajors + guardWorkers + guardMajors === 0 ? [] : MATE_KINDS);
 /** What things wear while it is measured what their colours take. */
 const PLAIN = new THREE.MeshBasicMaterial({ color: 0x8a8578 });
 
 const NOWHERE: readonly Aim[] = [];
+const NO_WORDS: readonly string[] = [];
 
 interface Other {
   readonly view: AntView;
@@ -192,6 +197,10 @@ export class World {
   private readonly measures = new Map(MATE_KINDS.map((kind) => [kind, new AntView(kind, true)]));
   /** How many of them were drawn in the last picture, and ms their limbs took. */
   private readonly matesDrawn = { count: 0, ms: 0 };
+  /** Those who go with her while she is young, how many guardians were drawn, hers and others', and her bites so far. */
+  private readonly guards: Guards;
+  private readonly guardsDrawn = { count: 0, ms: 0 };
+  private bites = 0;
   private readonly sips = { reach: new THREE.Vector3(), gape: 0, yaw: 0, roll: 0 };
   /** Something much bigger than she is near her, and near her nest; seconds since it was there, and until it is looked for again. */
   private danger: { near: Danger | null; home: Danger | null; gone: number; wait: number } = { near: null, home: null, gone: Infinity, wait: 0 };
@@ -283,7 +292,7 @@ export class World {
       options.onProgress(0.97, 'Waking your ant');
       const face = pictureOf(faceOf(options.identity.kind));
       if (options.link.status.state !== 'solo') await prepareOthers();
-      else for (const kind of new Set([options.identity.kind, ...(mine.now.colony === '0' ? [] : MATE_KINDS)])) await prepareAnt(kind);
+      else for (const kind of new Set([options.identity.kind, ...othersIn(options.link.settings.now)])) await prepareAnt(kind);
       // Whoever lives in the nest is the first thing there is to see. If they can't be had the nest asks again by itself.
       await Promise.race([household, new Promise((done) => setTimeout(done, HOUSEHOLD_WAIT))]);
       await Promise.race([dressed, new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
@@ -372,8 +381,9 @@ export class World {
     }
     this.colony = new Colony({
       link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at),
-      path: () => this.trailGround, gauge: (kind) => this.measures.get(kind)?.gauge(link.settings.now) ?? null, hunt: () => this.fight?.hunt ?? null, harvest: () => this.carcasses, tunnel: () => (this.fight?.burrow.open === true ? this.fight.burrow : null),
+      path: () => this.trailGround, gauge: (kind) => this.measures.get(kind)?.gauge(link.settings.now) ?? null, hunt: () => this.fight?.hunt ?? null, harvest: () => this.carcasses, tunnel: () => (this.fight?.burrow.open === true ? this.fight.burrow : null), besides: () => this.guards.walkers,
     });
+    this.guards = new Guards({ link, colony: this.colony, hunt: () => this.fight?.hunt ?? null });
     this.maps = new Maps({
       land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },
       known: this.known, shelf: options.shelf, base: import.meta.env.BASE_URL, below: () => this.below, home: () => link.life.home, design: () => link.settings.now.nestDesign,
@@ -513,7 +523,7 @@ export class World {
   private sample(): void {
     const { link, identity } = this.options;
     for (const view of this.samples.splice(0)) view.dispose();
-    for (const kind of link.status.state === 'solo' ? new Set([identity.kind, 'queen', ...(this.mine.now.colony === '0' ? [] : MATE_KINDS)] as const) : [...ANT_KIND_IDS, 'queen'] as const) this.samples.push(new AntView(kind, true));
+    for (const kind of link.status.state === 'solo' ? new Set([identity.kind, 'queen', ...othersIn(link.settings.now)] as const) : [...ANT_KIND_IDS, 'queen'] as const) this.samples.push(new AntView(kind, true));
   }
 
   /** The ground, the big sheet beyond it and a far mound share their shader. */
@@ -617,7 +627,7 @@ export class World {
     }, this.surface, settings, dt);
     if (this.life.journey === null) this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings);
     this.live(dt, settings);
-    const people = link.others(), others = [...people, ...link.matesAbout(), ...this.colony.ants()];
+    const people = link.others(), others = [...people, ...link.matesAbout(), ...this.colony.ants(), ...link.guardsAbout(), ...this.guards.ants()];
     this.loads.step(dt, settings, others, this.surface);
     this.say(this.loads.news());
     if (!down && performance.now() > cockpit.noticeUntil) this.say(this.life.news());
@@ -698,7 +708,7 @@ export class World {
     else this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, atHome: this.home.site.name === link.life.home && this.home.hasIn(body), foe: this.fight?.now ?? null, call: { about: down || this.fight?.now?.health === 0 ? '' : this.danger.near?.what ?? (this.fight?.hunt == null ? '' : this.fight.now?.name ?? ''), now: this.fight?.now?.health === 0 ? QUIET : link.mates.callNow }, ways, journey: this.life.journey,
+      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, atHome: this.home.site.name === link.life.home && this.home.hasIn(body), foe: this.fight?.now ?? null, call: { about: down || this.fight?.now?.health === 0 ? '' : this.danger.near?.what ?? (this.fight?.hunt == null ? '' : this.fight.now?.name ?? ''), now: this.fight?.now?.health === 0 ? QUIET : this.guards.answering(link.mates.callNow) }, guards: this.mine.now.guardWords ? this.guards.lines : NO_WORDS, ways, journey: this.life.journey,
     });
   }
 
@@ -724,21 +734,27 @@ export class World {
   private get neighbours(): readonly Neighbour[] {
     const { body, home, colony, options: { link } } = this, within = home.hasIn(body), alone = link.status.state === 'solo';
     // Of those who live in her nest she knows where they are as long as there is no ground between.
-    const mates = [...link.matesAbout(), ...colony.ants()].filter(({ pose }) => home.hasIn(pose) === within);
-    return [...link.others(), ...mates].map(({ id, name, pose: { at, height } }) => ({ id, name, at, height, friend: alone || isMate(id) ? 'nest' as const : undefined }));
+    const mates = [...link.matesAbout(), ...colony.ants(), ...this.guards.ants()].filter(({ pose }) => home.hasIn(pose) === within);
+    return [...link.others(), ...mates].map(({ id, name, pose: { at, height } }) => ({ id, name, at, height, friend: alone || isMate(id) || isOwn(id, link.me) ? 'nest' as const : undefined }));
   }
 
   /** Those who live in her nest go about their business. */
   private live(dt: number, settings: WorldSettings): void {
-    const { body, home, shownAims, options: { link } } = this;
+    const { body, home, shownAims } = this;
     this.mindDanger(dt, bodyLength(body, settings));
     // On her way somewhere, and while something is measured, nobody else stirs.
     if (this.life.journey !== null || cockpit.testing) return;
     const { x, y, z } = this.passes.near.position;
     this.colony.update({
-      her: body, length: bodyLength(body, settings), dt, eye: { at: toWorld(local(x, z)), height: y }, outside: home.outside, many: link.status.state === 'solo' ? Number(this.mine.now.colony) : COLONY.length,
+      her: body, length: bodyLength(body, settings), dt, eye: { at: toWorld(local(x, z)), height: y }, outside: home.outside,
       shown: shownAims.quests.flatMap((a) => (a.sort === 'seed' ? [a.at] : [])), trouble: this.danger.home?.at ?? null,
     });
+    const bit = cockpit.bites !== this.bites || this.fight?.hangs === true;
+    this.bites = cockpit.bites;
+    this.guards.update({ her: body, dt, eye: this.camera.firstPerson ? null : { at: toWorld(local(x, z)), height: y }, fights: bit, gone: this.life.down, young: body.growth < untilBy(settings) });
+    const news = this.guards.takeNews();
+    if (news?.queen === true) this.hud.queenSays(news.words);
+    else if (news !== null) this.say(news.words, 2500);
   }
 
   /** Is there something near that she had better not go up to by herself? */
@@ -757,6 +773,7 @@ export class World {
   private callForHelp(): void {
     const { body, danger: { near } } = this, { mates } = this.options.link;
     if (mates.callNow.state !== 'quiet') return;
+    this.guards.called();
     mates.call(v3(body.at.wx, body.height, body.at.wz), near?.name ?? '');
     this.fight?.calledAbout(near?.name ?? '');
   }
@@ -1157,7 +1174,7 @@ export class World {
         fromHer: Math.hypot(eye.wx - body.at.wx, y - body.height, eye.wz - body.at.wz), fov: near.fov, herOwnEyes: this.camera.firstPerson,
       },
       sharpness: gl.getPixelRatio(), dots: gl.domElement.width * gl.domElement.height,
-      around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size, colony: this.colony.cost(this.matesDrawn.count, this.matesDrawn.ms), wildInsects: this.insects?.about.filter((c) => c.tier !== 'far').length ?? 0 },
+      around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size, colony: this.colony.cost(this.matesDrawn.count, this.matesDrawn.ms), guards: this.guards.cost(this.guardsDrawn.count, link.guardsAbout().length, this.guardsDrawn.ms), wildInsects: this.insects?.about.filter((c) => c.tier !== 'far').length ?? 0 },
       now: { ...(this.fight?.burrow.cost ?? {}), seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading, graphicsThere: Number(this.arrived.toFixed(2)), textureDistance: this.mine.now.textureReach, materialComplexityDistance: this.mine.now.materialReach, groundShader: this.mine.now.groundShader, groundOff: detail.paint.style },
       minimap: { draws: this.maps.cost.draws, drawMs: this.maps.cost.drawMs, allMs: this.maps.cost.allMs },
       rewrites: { plantLists: island.objects.work.refreshes, groundThingLists: detail.parts.thingLists, plants: sent(island.objects.group), groundThings: sent(parts.things), closeGround: sent(parts.ground), groundDotsPainted: detail.paint.sheets.allDots, islandGround: sent(island.terrain.group), sea: sent(island.ocean.group) },
@@ -1315,7 +1332,7 @@ export class World {
     const mine = bodyLength(body, settings);
     const seen = new Set<string>();
     let drawn = 0;
-    this.matesDrawn.count = this.matesDrawn.ms = 0;
+    this.matesDrawn.count = this.matesDrawn.ms = this.guardsDrawn.count = this.guardsDrawn.ms = 0;
     fadeFrom(this.me.group.position, mine);
     for (const ant of list) {
       seen.add(ant.id);
@@ -1327,10 +1344,10 @@ export class World {
         this.scene.add(other.view.group);
       }
       other.travelled += ant.pose.speed * dt;
-      const { from, gone } = fadeReach(bodyLength(ant, settings), mine), pose = this.loads.poseOf(ant), mate = isMate(ant.id);
+      const { from, gone } = fadeReach(bodyLength(ant, settings), mine), pose = this.loads.poseOf(ant), mate = isMate(ant.id), guard = !mate && isGuard(ant.id);
       const apart = Math.hypot(pose.at.wx - body.at.wx, pose.height - body.height, pose.at.wz - body.at.wz);
       const { view } = other;
-      view.group.visible = apart < gone && !(mate && (this.stress?.on === true || this.colony.hides(ant.id)));
+      view.group.visible = apart < gone && !((mate || guard) && (this.stress?.on === true || (mate ? this.colony : this.guards).hides(ant.id)));
       if (!view.group.visible) continue;
       drawn += 1;
       view.fading = apart > from;
@@ -1339,9 +1356,10 @@ export class World {
       view.work = this.loads.workOf(ant.id, settings, view) ?? (mate ? this.sipOf(ant) : null);
       const began = performance.now();
       view.update(pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
-      if (!mate) continue;
-      this.matesDrawn.count += 1;
-      this.matesDrawn.ms += performance.now() - began;
+      if (!mate && !guard) continue;
+      const those = mate ? this.matesDrawn : this.guardsDrawn;
+      those.count += 1;
+      those.ms += performance.now() - began;
     }
     this.crowd.update(this.frames.now, drawn, dt);
     for (const [id, other] of this.others) {

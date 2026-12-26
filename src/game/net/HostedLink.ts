@@ -20,11 +20,12 @@ import { newProfile, type Profile } from '../quest/profile';
 import { DEFAULT_SETTINGS, SettingsBox, type WorldSettings } from '../settings';
 import { ClockLine } from './ClockLine';
 import type { Identity, LinkState, LinkStatus, RemoteAnt, WorldLink } from './link';
+import { GuardLine } from './GuardLine';
 import { MateLine } from './MateLine';
 import { Others } from './Others';
 import { OUT_OF_SIGHT, copyWirePose, fromWire, newWirePose, readPose, sameWirePose, toWire, type WirePose } from './pose';
 import {
-  CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, MATES_SEEN, PING_MS, PROTOCOL, VIEW, readBars, readHostMessage, readMates, readView, viewOf,
+  CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, GUARDS_SEEN, MATES_SEEN, PING_MS, PROTOCOL, VIEW, readBars, readHostMessage, readGuards, readMates, readView, viewOf,
   writeClaim, writePing, type HostMessage, type PhoneMessage, type Regions, type RoomState, type SorryReason, type Trial, type Welcome,
 } from './protocol';
 import { readSpotOut, sameThing, type ThingState, type WireHold, type WireSpot } from './things';
@@ -95,6 +96,8 @@ export class HostedLink implements WorldLink {
   profile: Profile = newProfile();
   /** Her nestmates (`colony/`). */
   readonly mates: MateLine;
+  /** Those who go with her while she is young (`guard/`). */
+  readonly guards: GuardLine;
   private readonly wakings = new Set<(at: WorldPoint, travelled: boolean) => void>();
   /** Where the host has put her last, as the game knows. */
   private put: WorldPoint | null = null;
@@ -134,7 +137,9 @@ export class HostedLink implements WorldLink {
   constructor(private readonly options: HostedLinkOptions) {
     this.settings = new SettingsBox(options.settings);
     this.life = newLife('a0', options.identity.kind);
-    this.mates = new MateLine({ alone: options.solo, now: () => options.now() - this.bornAt, send: (message) => { if (this.phase === 'in') this.send(message); } });
+    const line = { alone: options.solo, now: (): number => options.now() - this.bornAt, send: (message: PhoneMessage | Uint8Array): void => { if (this.phase === 'in') this.send(message); } };
+    this.mates = new MateLine(line);
+    this.guards = new GuardLine(line);
     this.ready = new Promise((resolve, reject) => {
       this.letIn = resolve;
       this.turnAway = reject;
@@ -199,6 +204,10 @@ export class HostedLink implements WorldLink {
 
   matesAbout(): readonly RemoteAnt[] {
     return this.mates.others(this.hostNow(this.options.now()));
+  }
+
+  guardsAbout(): readonly RemoteAnt[] {
+    return this.guards.others(this.hostNow(this.options.now()));
   }
 
   onCorrection(cb: (pose: AntPose) => void): () => void {
@@ -479,6 +488,9 @@ export class HostedLink implements WorldLink {
       case 'answer':
         this.mates.hear(message);
         return;
+      case 'guards':
+        this.guards.hear(message.guards);
+        return;
       case 'sorry':
         this.end(ENDINGS[message.why] ?? 'failed', message.words !== '' ? message.words : NO_ANSWER);
     }
@@ -516,6 +528,7 @@ export class HostedLink implements WorldLink {
     }
     this.crowd.restart(this.hostNow(now));
     this.mates.welcomed(this.hostNow(now));
+    this.guards.welcomed(this.hostNow(now));
     this.ping(now);
     // The host takes everyone who comes in to be up and about.
     if (this.resting) this.send({ kind: 'rest', on: true });
@@ -558,6 +571,11 @@ export class HostedLink implements WorldLink {
         const said = readMates(bytes);
         if (said === null) return;
         this.mates.seen(said.nest, said.ms, said.mates, this.hostNow(now));
+        return;
+      }
+      case GUARDS_SEEN: {
+        const said = readGuards(bytes);
+        if (said?.owner != null) this.guards.seen(said.owner, said.ms, said.guards, this.hostNow(now));
         return;
       }
       case CLOCK: {

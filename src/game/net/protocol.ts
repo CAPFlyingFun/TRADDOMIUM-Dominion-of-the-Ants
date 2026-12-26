@@ -5,9 +5,9 @@
  * Things said many times a second are a few bytes, laid out at the bottom.
  *
  *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
- *                  walks · for · call · answer                                       + mates
+ *                  walks · for · call · answer                                       + mates, guards
  *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · no · sorry
- *                  mates · called · answer                                           + view, correction, clock, mates seen
+ *                  mates · called · answer · guards                                  + view, correction, clock, mates seen, guards seen
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
  *
@@ -22,6 +22,9 @@
  * they do it asks for in their name (`for`), and where they are goes to the host in one message for all of them, which passes it
  * on to whoever is near.
  *
+ * GUARDIANS (`guard/`) are walked by the phone of the player they go with. The host tells it who they are and how it is with them
+ * (`guards`), always all of them, and everybody near is told where they are, always all of them too: whoever isn't named is gone.
+ *
  * Nobody is ever told anybody else's player id: it is what lets a phone take
  * its own seat back, so sharing it would let others take it too.
  *
@@ -30,6 +33,8 @@
 import { ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
 import { ACTIVITIES, COLONY, isMate, type Call, type CallNow, type MateReport, type MateState } from '../colony/contract';
 import { readMate } from '../colony/readMate';
+import { type GuardReport, type GuardSeen, type GuardState, MOST_GUARDS } from '../guard/contract';
+import { readGuardState } from '../guard/Escort';
 import { newWirePose, POSE_BYTES, readPose, writePose, type WirePose } from './pose';
 import { readHold, readPlaceSpot, readThing, type ThingState, type WireHold, type WireSpot } from './things';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
@@ -193,6 +198,8 @@ export type HostMessage =
   | { readonly kind: 'called'; readonly call: Call }
   /** To whoever called: what has come of it. */
   | { readonly kind: 'answer'; readonly now: CallNow }
+  /** To the player they go with: all her guardians. */
+  | { readonly kind: 'guards'; readonly guards: readonly GuardState[] }
   | { readonly kind: 'sorry'; readonly why: SorryReason; readonly words: string };
 
 type Loose = Readonly<Record<string, unknown>>;
@@ -365,6 +372,8 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       const now = readCallNow(raw.now);
       return now === null ? null : { kind: 'answer', now };
     }
+    case 'guards':
+      return Array.isArray(raw.guards) ? { kind: 'guards', guards: raw.guards.slice(0, MOST_GUARDS).map(readGuardState).filter((g) => g !== null) } : null;
     case 'sorry':
       return { kind: 'sorry', why: raw.why as SorryReason, words: typeof raw.words === 'string' ? raw.words : '' };
     default:
@@ -390,6 +399,10 @@ export const CLOCK = 5;
 export const MATES = 6;
 /** host:  [7] the same, by the host's clock */
 export const MATES_SEEN = 7;
+/** phone: [8] phone clock ms (4), then for each of her guardians: her number (2), what she is at, how much breath she has, pose (20) */
+export const GUARDS = 8;
+/** host:  [9] host clock ms (4), the number of the player they go with (4), then the same for all of them, with what they are beside what they are at */
+export const GUARDS_SEEN = 9;
 
 export const CLAIM_BYTES = 6 + POSE_BYTES;
 export const VIEW_HEAD_BYTES = 5;
@@ -399,6 +412,9 @@ export const PING_BYTES = 5;
 export const CLOCK_BYTES = 27;
 export const MATES_HEAD_BYTES = 7;
 export const MATE_BYTES = 2 + POSE_BYTES;
+export const GUARDS_HEAD_BYTES = 5;
+export const GUARDS_SEEN_HEAD_BYTES = 9;
+export const GUARD_BYTES = 4 + POSE_BYTES;
 
 /** The longest JSON a phone may send, in characters. A hello with every setting is about 500. */
 export const MAX_TEXT = 4096;
@@ -483,6 +499,38 @@ export function readMates(bytes: Uint8Array): { readonly nest: string; readonly 
     mates.push({ n, doing, pose: readPose(view, at + 2, newWirePose()) });
   }
   return { nest: `n:${view.getUint16(5, true)}`, ms: view.getUint32(1, true), mates };
+}
+
+/** What she is at takes the lower five bits of a byte, and what she is the upper three. */
+const AT_BITS = 5;
+
+/** Where a player's guardians are. `owner`: whose they are, for others, or null from her own phone. */
+export function writeGuards(owner: string | null, ms: number, guards: readonly (GuardReport & { readonly ant?: AntKindId })[]): Uint8Array {
+  const head = owner === null ? GUARDS_HEAD_BYTES : GUARDS_SEEN_HEAD_BYTES, out = new Uint8Array(head + guards.length * GUARD_BYTES), view = viewOf(out);
+  view.setUint8(0, owner === null ? GUARDS : GUARDS_SEEN);
+  view.setUint32(1, ms32(ms), true);
+  if (owner !== null) view.setUint32(5, Number(owner.slice(1)), true);
+  guards.forEach(({ n, ant, doing, stamina, pose }, i) => {
+    const at = head + i * GUARD_BYTES;
+    view.setUint16(at, n, true);
+    view.setUint8(at + 2, ACTIVITIES.indexOf(doing) | ((ant === undefined ? 0 : ANT_KIND_IDS.indexOf(ant)) << AT_BITS));
+    view.setUint8(at + 3, Math.round(Math.min(1, Math.max(0, stamina)) * 255));
+    writePose(view, at + 4, pose);
+  });
+  return out;
+}
+
+/** Either of the two, off the wire, or null when it makes no sense. */
+export function readGuards(bytes: Uint8Array): { readonly owner: string | null; readonly ms: number; readonly guards: readonly GuardSeen[] } | null {
+  const seen = bytes[0] === GUARDS_SEEN, head = seen ? GUARDS_SEEN_HEAD_BYTES : GUARDS_HEAD_BYTES, many = (bytes.byteLength - head) / GUARD_BYTES;
+  if (!Number.isInteger(many) || many < 0 || many > MOST_GUARDS) return null;
+  const view = viewOf(bytes), guards: GuardSeen[] = [];
+  for (let i = 0; i < many; i += 1) {
+    const at = head + i * GUARD_BYTES, both = view.getUint8(at + 2), doing = ACTIVITIES[both & ((1 << AT_BITS) - 1)] as GuardSeen['doing'] | undefined, ant = ANT_KIND_IDS[both >> AT_BITS] as AntKindId | undefined;
+    if (doing === undefined || ant === undefined) return null;
+    guards.push({ n: view.getUint16(at, true), ant, doing, stamina: view.getUint8(at + 3) / 255, pose: readPose(view, at + 4, newWirePose()) });
+  }
+  return { owner: seen ? `a${view.getUint32(5, true)}` : null, ms: view.getUint32(1, true), guards };
 }
 
 /** Builds one phone's view. The buffer is reused; `finish` hands back a copy of the used part. */

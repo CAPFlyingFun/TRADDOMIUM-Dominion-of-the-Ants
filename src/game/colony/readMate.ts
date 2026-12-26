@@ -13,7 +13,7 @@ export function readMate(raw: unknown): MateState | null {
   return { n, life, doing: doing as Activity, ...(pose === null ? {} : { at: pose }) };
 }
 
-function readWirePose(raw: unknown): WirePose | null {
+export function readWirePose(raw: unknown): WirePose | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const out = newWirePose() as unknown as Record<string, number>, from = raw as Record<string, unknown>;
   for (const id of Object.keys(out)) {

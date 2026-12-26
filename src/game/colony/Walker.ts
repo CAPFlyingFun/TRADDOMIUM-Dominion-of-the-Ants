@@ -22,7 +22,7 @@ import type { WorldSettings } from '../settings';
 import type { PathWorld, Place } from '../trail/path';
 import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import type { Activity, Wish } from './contract';
-import { Route, type Trodden } from './route';
+import { Route, type Trodden, type Way } from './route';
 
 /** Somebody who may be in her way. */
 export interface Body {
@@ -93,7 +93,7 @@ export class Walker {
   chosen = 0;
   /** How often something came to nothing: for the tests and the reports. */
   readonly tale: string[] = [];
-  private route: Route | null = null;
+  private route: Way | null = null;
   private lane: number;
   /** So near to the end of her way she is to stop, cm. */
   private stopsAt = 0;
@@ -193,7 +193,8 @@ export class Walker {
     yield;
   }
 
-  private stop(): void {
+  /** She stands, for this tick. */
+  stop(): void {
     const { body } = this;
     if (this.stands) return;
     if (this.close) {
@@ -253,8 +254,22 @@ export class Walker {
     const { route } = this;
     this.stopsAt = 0;
     if (route === null || Math.hypot(route.to.at.wx - to.at.wx, route.to.height - to.height, route.to.at.wz - to.at.wz) > Math.max(moved, route.left * 0.15) || route.off > LOST || route.isOver) this.route = this.find({ at: world(to.at.wx, to.at.wz), height: to.height });
-    const { was, body } = this, left = this.route?.left ?? 0;
-    if (this.onward(pace) !== 'goes' || !this.close || this.pulls > 0 || left < 6) was.since = 0;
+    const left = this.route?.left ?? 0;
+    this.gets(this.onward(pace), pace, left < 6);
+    return left;
+  }
+
+  /** One tick along a way that goes on as somebody else does. */
+  along(way: Way, pace: number): void {
+    this.route = way;
+    this.stopsAt = 0;
+    this.gets(this.onward(pace), pace, way.left < 1);
+  }
+
+  /** Does she get on? `near`: she is all but there, and need not. */
+  private gets(went: 'goes' | 'waits' | 'over', pace: number, near: boolean): void {
+    const { was, body } = this;
+    if (went !== 'goes' || !this.close || this.pulls > 0 || near) was.since = 0;
     else if (was.since === 0) Object.assign(was, { wx: body.at.wx, wz: body.at.wz, height: body.height, since: this.dt });
     else if ((was.since += this.dt) > PATIENCE) {
       // Held up by something for so long, and the way is found anew each time it moves: she pulls herself on, farther each time.
@@ -263,7 +278,6 @@ export class Walker {
       if (held) this.pulls = PULLS * was.tries;
       was.since = 0;
     }
-    return left;
   }
 
   /** One tick straight at it, over whatever is there. */
@@ -348,7 +362,7 @@ export class Walker {
   }
 
   /** Right along her way, and not by what her feet find. */
-  private pull(route: Route, pace: number): void {
+  private pull(route: Way, pace: number): void {
     const { body } = this, at = v3(body.at.wx, body.height, body.at.wz), up = copy(v3(), body.up), forward = copy(v3(), body.forward), goes = this.speed(pace) * SLOWLY * this.dt;
     route.move(goes, at, up, forward);
     set(a, at.x - body.at.wx, at.y - body.height, at.z - body.at.wz);
@@ -421,20 +435,23 @@ export class Walker {
 
   /** She turns on the spot, until she looks this way or that takes too long. */
   *turns(way: Vec3, fast: number = LOOKS): Generator<undefined, void> {
-    const { body } = this;
-    for (let t = 0; t < 3; t += this.dt) {
-      tangent(a, way, body.up);
-      if (Math.hypot(a.x, a.y, a.z) < 1e-3 || dot(normalize(a), body.forward) > 0.97) break;
-      if (this.close) {
-        this.stands = false;
-        this.step(copy(out, way), 0.03, 1, fast);
-      } else {
-        copy(body.forward, way);
-        square(body);
-      }
-      yield;
-    }
+    for (let t = 0; t < 3 && !this.faces(way, fast); t += this.dt) yield;
     this.stop();
+  }
+
+  /** One tick of that. True: she looks that way. */
+  faces(way: Vec3, fast: number = LOOKS): boolean {
+    const { body } = this;
+    tangent(a, way, body.up);
+    if (Math.hypot(a.x, a.y, a.z) < 1e-3 || dot(normalize(a), body.forward) > 0.97) return true;
+    if (this.close) {
+      this.stands = false;
+      this.step(copy(out, way), 0.03, 1, fast);
+    } else {
+      copy(body.forward, way);
+      square(body);
+    }
+    return false;
   }
 
   /** She stands there so many seconds, and now and then looks another way. */

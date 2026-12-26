@@ -102,6 +102,15 @@ export class QueenCard {
     this.left = AFTER + STAYS;
   }
 
+  /** Only a few words. `after`: seconds until then. */
+  say(words: string, after = AFTER): void {
+    const { element } = this;
+    (element.querySelector('p > span') as HTMLElement).textContent = words;
+    (element.querySelector('div') as HTMLElement).hidden = true;
+    element.hidden = true;
+    this.left = after + STAYS;
+  }
+
   /** What is next, and why an ant would do that. She waits until what is finished has been said. */
   tell({ why, title, task }: QuestRow): void {
     const { element } = this, find = (what: string): HTMLElement => element.querySelector(what) as HTMLElement;
