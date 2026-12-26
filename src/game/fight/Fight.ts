@@ -201,6 +201,11 @@ export class Fight {
     return this.holds.at(this.options.link.me) !== undefined;
   }
 
+  /** One of them lies right beside her, alive or dead, or she is on it. */
+  isBeside(body: { readonly at: WorldPoint; readonly height: number }): boolean {
+    return this.options.insects.worms.isNear(body.at, body.height, FIGHT.beside);
+  }
+
   // ---- Her --------------------------------------------------------------------------
 
   /** She holds on: she goes where it goes, and nowhere by herself. False: she is on her own feet, and has been taken along by what she stands on. */

@@ -57,6 +57,7 @@ import { placesOf, type Aim } from '../guide/aims';
 import { Guide } from '../guide/Guide';
 import { MarkView } from '../guide/MarkView';
 import { Insects, type InsectsOptions } from '../insects/Insects';
+import { seePast } from '../insects/worm/skin';
 import { Maps, type Below } from '../map/Maps';
 import type { Neighbour } from '../map/marks';
 import { MyLife } from '../life/MyLife';
@@ -614,7 +615,7 @@ export class World {
     this.long = length;
     const shot = this.fight?.steady(body, dt) ?? body;
     // Down a worm's tunnel the camera keeps to the middle of that, and hanging on to something that throws her about it stands back.
-    const rail = this.fight?.burrow.rail(shot) ?? null, lay = { rail, farther: rail === null && this.fight?.hangs === true ? 1.8 : 1 };
+    const rail = this.fight?.burrow.rail(shot) ?? null, full = rail !== null && this.fight?.isBeside(shot) === true, lay = { rail, full, farther: rail === null && this.fight?.hangs === true ? 1.8 : 1 };
     this.camera.follow(shot, length, inTheWay, dt, lay);
     const hour = gameHour(link.worldMs(), settings);
     this.passes.sync();
@@ -638,6 +639,7 @@ export class World {
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson && this.life.journey === null;
     this.me.closeTo(this.passes.near.position, length);
+    seePast(this.passes.near, full && this.me.group.visible ? this.me.group.position : null, body.up, length * 0.35);
     this.drawOthers(others, dt);
     this.loads.resting = cockpit.testing;
     this.loads.wantsSeed = this.hud.pinned.some((q) => q.seeks?.sort === 'seed');

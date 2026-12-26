@@ -262,9 +262,9 @@ export const GUIDE = Object.freeze({
  * A FIGHT (`fight/`). What bites do and what an animal can take is in `data/fight.json`; this is how it is played out. `throws`: from so
  * wild on, 0..1, it throws off whoever stands on it or in its way, `flung` so fast aside and up, cm/s. `told`: so near to its hole,
  * cm, she is shown the way in, and so near to an animal she can call for help against it (`calls`). For so many seconds after a bite she is `busy`, and nothing but the fight is shown.
- * `shows`: seconds one that was brought down still stands on the screen.
+ * `shows`: seconds one that was brought down still stands on the screen. `beside`: in its tunnel the camera makes room for a worm no farther from her, cm.
  */
-export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] as const), told: 400, calls: 30, busy: 20, shows: 3 });
+export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] as const), told: 400, calls: 30, busy: 20, shows: 3, beside: 1.2 });
 
 /**
  * THE TUNNEL OF A WORM (`fight/tunnel.ts`, `Burrow.ts`), cm. It is as wide as the worm is where it is thickest, and `spare` more all round; its rim is
