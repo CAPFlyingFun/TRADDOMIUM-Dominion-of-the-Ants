@@ -1,0 +1,15 @@
+{
+  "revision": 1,
+  "series": [
+    { "id": "drinks", "title": "Drinks", "count": "drinks", "unit": "number", "says": "{n} drinks", "xp": 0, "at": [5, 25, 100, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1000000] },
+    { "id": "meals", "title": "Meals", "count": "meals", "unit": "number", "says": "{n} meals", "xp": 0, "at": [5, 25, 100, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1000000] },
+    { "id": "drunk", "title": "Water drunk", "count": "drunk", "unit": "number", "says": "{n} points of water drunk", "xp": 0, "at": [1000, 10000, 50000, 100000, 500000, 1000000] },
+    { "id": "eaten", "title": "Food eaten", "count": "eaten", "unit": "number", "says": "{n} points of food eaten", "xp": 0, "at": [1000, 10000, 50000, 100000, 500000, 1000000] },
+    { "id": "walked", "title": "On foot", "count": "walked", "unit": "cm", "says": "{n} on foot", "xp": 0, "at": [100, 1000, 10000, 100000, 1000000, 10000000] },
+    { "id": "flown", "title": "In the air", "count": "flown", "unit": "cm", "says": "{n} in the air", "xp": 0, "at": [100, 1000, 10000, 100000, 1000000, 10000000] },
+    { "id": "played", "title": "Time played", "count": "played", "unit": "seconds", "says": "{n} played", "xp": 0, "at": [300, 900, 3600, 21600, 86400, 432000, 2592000, 31536000] },
+    { "id": "longest", "title": "Longest life", "count": "longest", "unit": "seconds", "says": "{n} without dying", "xp": 0, "at": [86400, 432000, 2592000, 8640000, 31536000] },
+    { "id": "delivered", "title": "Food brought home", "count": "delivered", "unit": "number", "says": "{n} pieces of food brought home", "xp": 0, "at": [5, 25, 100, 500, 1000, 10000, 100000] },
+    { "id": "regions", "title": "Regions explored", "count": "regions", "unit": "number", "says": "{n} regions explored", "xp": 0, "at": [2, 5, 10, 20, 30] }
+  ]
+}

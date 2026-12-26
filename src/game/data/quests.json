@@ -1,0 +1,32 @@
+{
+  "revision": 1,
+  "onTop": { "seconds": 0.5, "near": 0.6, "share": 0.1 },
+  "sitting": { "apartSeconds": 10, "share": 0.05 },
+  "regionSeconds": 3,
+  "quests": [
+    {
+      "id": "first-drink", "revision": 1, "layer": "personal", "title": "A First Drink",
+      "why": "You’re small, and small things dry out fast. Find a drop of dew before the sun does.",
+      "task": "Drink some fresh water",
+      "goal": { "do": "drink", "of": ["dew", "crop"], "count": 1 }, "xp": 65, "growth": 0, "after": []
+    },
+    {
+      "id": "sweet-discovery", "revision": 1, "layer": "personal", "title": "Sweet Discovery",
+      "why": "Something sweet keeps an ant on her feet all day. Taste it once, and you’ll always know the smell.",
+      "task": "Eat something sweet",
+      "goal": { "do": "eat", "of": ["nectar", "sap", "honeydew", "store", "crop"], "count": 1 }, "xp": 45, "growth": 0, "after": []
+    },
+    {
+      "id": "stock-the-nursery", "revision": 1, "layer": "local", "title": "Stock the Nursery",
+      "why": "Your little sisters can’t go out for food yet. What you lay in our store, we feed to them.",
+      "task": "Bring seeds to the food store",
+      "goal": { "do": "deliver", "count": 3 }, "xp": 100, "growth": 0, "after": []
+    },
+    {
+      "id": "above-the-grass", "revision": 1, "layer": "local", "title": "Above the Grass",
+      "why": "Down here the world is all stems. Climb up once and look back, so you’ll know where home is.",
+      "task": "Climb to the top of the {what}",
+      "goal": { "do": "climb", "count": 1 }, "xp": 75, "growth": 0, "after": []
+    }
+  ]
+}

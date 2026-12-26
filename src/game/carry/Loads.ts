@@ -18,6 +18,10 @@
  * host for it when she taps. Her head sets off at once; if the answer is no, she
  * lifts it again.
  *
+ * BROUGHT HOME: a seed let go of in the food store of a nest is that nest's from
+ * then on. Her phone sees where it came to lie, and tells the host, who decides.
+ * It goes on lying there, and nobody takes it out again.
+ *
  * ONCE A FRAME: `step` when she has moved and before anybody is drawn, `workOf`
  * and `poseOf` for each of them, and `update` when all of them are posed.
  */
@@ -28,11 +32,16 @@ import type { AntView, JawWork } from '../ants/AntView';
 import type { AntBody, AntPose } from '../ants/body';
 import { bodyLength, type AntKindId, type Living } from '../ants/kinds';
 import { square } from '../ants/turn';
+import { placeOf } from '../forage/foods';
 import type { GroundDetail } from '../ground/GroundDetail';
 import { inward, nearestOn, newPlace, outward, wordOf, type Load, type Place } from '../ground/load';
 import { quaternionOf, type Mover } from '../ground/MovedView';
 import { fallen, fallSpeed, fallTime, turnOnto } from '../ground/settle';
 import type { SurfaceWorld } from '../ground/surface';
+import type { Laid, ThingStore } from '../ground/thingStore';
+import { LOOK } from '../ground/things';
+import { nestNear } from '../nest/catalog';
+import { roomOf } from '../nest/plan';
 import type { RemoteAnt, WorldLink } from '../net/link';
 import { holdFor, MOST_HANDS, readHoldOut, readSpotOut, spotOf, type Holder, type ThingState, type WireHold, type WireSpot } from '../net/things';
 import { CARRY, type WorldSettings } from '../settings';
@@ -127,6 +136,8 @@ const AGAPE = 0.2, RELEASED = 0.18;
 const TOO_FAST = 45;
 /** Seconds she takes to come round to her station, and back to where her own phone says she is; and to follow a new slope. */
 const COME_ROUND = 0.35, UP_EASE = 0.08;
+/** cm over a floor. What lies on one is a hair's breadth in it, and is asked after from here. */
+const OVER = 0.15;
 
 const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
@@ -152,6 +163,10 @@ export class Loads {
   private readonly movers: Mover[] = [];
   private readonly off: () => void;
   private asked: Asked | null = null;
+  /** The seed I have let go of, until it is heard where it lies. */
+  private laying: string | null = null;
+  /** What there is to take hold of: all that lies about but what is in a nest's store. It is all `findReach` asks for. */
+  private readonly free: ThingStore;
   private found: Found | null = null;
   private looked = LOOK_EVERY;
   /** Seconds the same thing has been the likeliest, and since there was anything she could lift. */
@@ -170,8 +185,13 @@ export class Loads {
     private readonly viewOf: (id: string) => AntView | null,
   ) {
     this.here = me.body.at;
+    this.free = { square: (size: number, ix: number, iz: number) => detail.lying.square(size, ix, iz), lying: { values: () => this.notStored() } } as unknown as ThingStore;
     for (const thing of link.things.values()) this.hear(thing, false);
     this.off = link.onThing((thing, fresh) => this.hear(thing, fresh));
+  }
+
+  private *notStored(): Generator<Laid> {
+    for (const laid of this.detail.lying.lying.values()) if (this.link.things.get(laid.load.name)?.in === undefined) yield laid;
   }
 
   private get mine(): Carried | undefined {
@@ -250,6 +270,7 @@ export class Loads {
 
   /** Down it goes, from where it is in her jaws; on the ground just far enough ahead of them that it doesn't land on her. */
   private release({ load, place, way }: Carried): void {
+    this.laying = load.look === LOOK.seed ? load.name : null;
     if (way === 'lies') {
       this.link.drop();
       return;
@@ -266,11 +287,36 @@ export class Loads {
       for (let i = 0; i < load.points.length; i += 3) nearest = Math.min(nearest, dot(outward(flat, set(a, load.points[i], load.points[i + 1], load.points[i + 2]), a), ahead));
       shift = Math.max(0, mouth - nearest);
     }
-    this.link.drop(spotOf(place.wx + ahead.x * shift, place.height, place.wz + ahead.z * shift, place.up, place.forward));
+    set(a, place.wx + ahead.x * shift, place.height, place.wz + ahead.z * shift);
+    this.offTheWall(a);
+    this.link.drop(spotOf(a.x, a.y, a.z, place.up, place.forward));
+  }
+
+  /**
+   * With her head to the wall of a nest she would let go of it in the soil, and it would come to lie on top of the mound. So
+   * there it is as high as her middle, and as much nearer to her as it has to be.
+   */
+  private offTheWall(at: Vec3): void {
+    const { detail: { nest }, me: { body } } = this, { up } = body, over = bodyLength(body, this.link.settings.now) * 0.3;
+    const x = body.at.wx + up.x * over, y = body.height + up.y * over, z = body.at.wz + up.z * over, clear = over * 0.5;
+    if (nest === null || !nest.holds(x, y, z, this.detail.heightAt(world(x, z))) || nest.outside(at.x, at.y, at.z) < -clear) return;
+    at.y = Math.max(at.y, y);
+    for (let k = 0; k < 10 && nest.outside(at.x, at.y, at.z) > -clear; k += 1) set(at, at.x + (x - at.x) * 0.2, at.y + (y - at.y) * 0.2, at.z + (z - at.z) * 0.2);
+  }
+
+  /** The seed I let go of lies here now. In a store it is brought home; anywhere else in a nest she hears where it belongs. */
+  private bringHome(name: string, at: WireSpot, { wx, height, wz }: Place): void {
+    const { detail, link } = this, { nest } = detail;
+    if (nest === null || !nest.holds(wx, height + OVER, wz, detail.heightAt(world(wx, wz)))) return;
+    const to = nestNear(nest.at, 1), store = to === null ? null : placeOf(to.name, link.settings.now.nestDesign), room = roomOf(nest.plan, 'food');
+    // Where she let go of it is all the host knows. Where it lies is what everybody sees.
+    const letGo = readSpotOut(at).at, isIn = (x: number, z: number): boolean => store !== null && Math.hypot(x - store.wx, z - store.wz) < store.within;
+    if (to !== null && isIn(letGo.x, letGo.z) && isIn(wx, wz) && Math.abs(height - nest.base - room.at.y) < room.high) link.ask({ ask: 'deliver', thing: name, to: to.name });
+    else this.words = 'Lay it down in the food store';
   }
 
   /** The host has spoken. */
-  private hear({ name, n, by = [], at }: ThingState, fresh: boolean): void {
+  private hear({ name, n, by = [], at, in: stored }: ThingState, fresh: boolean): void {
     const { detail, link } = this, { me } = link;
     const load = detail.lying.load(name);
     if (this.asked?.found.load.name === name && !by.some((h) => h.id === me)) this.asked = null;
@@ -285,12 +331,22 @@ export class Loads {
     }
     this.found = null;
     if (by.length === 0) {
+      const down = this.falling.get(name), mine = this.laying === name;
       this.carried.delete(name);
       this.falling.delete(name);
-      if (at === undefined) detail.goHome(name);
-      else this.layDown(load, n, at, seen && fresh ? was : null);
+      if (mine) this.laying = null;
+      if (at === undefined) {
+        detail.goHome(name);
+        return;
+      }
+      const rest = this.layDown(load, n, at, seen && fresh ? was : null);
+      // Word that it is in the store comes while it is still on its way down.
+      if (stored !== undefined && down !== undefined) this.falling.set(name, { ...down, rest });
+      else if (mine && stored === undefined) this.bringHome(name, at, rest);
       return;
     }
+    // Somebody else still has hold of it: it is she who will bring it home.
+    if (this.laying === name && !by.some((h) => h.id === me)) this.laying = null;
     const joined = by.some((h) => !(c?.members ?? []).some((m) => m.id === h.id)), asked = this.asked;
     const members = by.map((h) => c?.members.find((m) => m.id === h.id) ?? this.join(load, h, h.id === me && asked !== null ? Math.min(asked.t, CARRY.aim) : fresh ? 0 : Infinity));
     if (by.some((h) => h.id === me)) this.asked = null;
@@ -599,7 +655,7 @@ export class Loads {
     const { body, view } = this.me;
     const was = this.found?.load.name;
     this.looked = 0;
-    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.detail.lying, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings)) : null;
+    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.free, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings)) : null;
     if (this.found?.load.name !== was) this.steady = 0;
   }
 

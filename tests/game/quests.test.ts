@@ -1,0 +1,362 @@
+/** The four quests to begin with, through the real host: who has them, what counts, what doesn't, and that each pays once whatever happens. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { world, type WorldPoint } from '../../src/engine/world/coords';
+import { setOrigin } from '../../src/engine/world/origin';
+import { newBody } from '../../src/game/ants/body';
+import { ANT_KIND_IDS } from '../../src/game/ants/kinds';
+import { stepAnt } from '../../src/game/ants/motion';
+import { MARCH } from '../../src/game/ants/paces';
+import { FOODS, type FoodId } from '../../src/game/forage/foods';
+import { GroundDetail } from '../../src/game/ground/GroundDetail';
+import { GroundLook } from '../../src/game/ground/look';
+import { CombinedSurface, type Solid } from '../../src/game/ground/surface';
+import { putIn } from '../../src/game/life/crop';
+import { xpFor } from '../../src/game/life/life';
+import type { Landmark } from '../../src/game/nest/catalog';
+import { HOME } from '../../src/game/nest/site';
+import { MOST_STORED } from '../../src/game/net/things';
+import { MOST_COUNTED, newProfile } from '../../src/game/quest/profile';
+import { isOnTop, QUESTS } from '../../src/game/quest/quests';
+import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { cross, v3 } from '../../src/game/vec';
+import { testIsland } from './groundIsland';
+import { beside, seed, sourceOf, Talk, type Player } from './questRig';
+
+/** What stands beside each nest is up to these tests, whatever the catalog says. */
+const landmarks = vi.hoisted(() => new Map<string, unknown>());
+vi.mock('../../src/game/nest/catalog', async (original) => {
+  const real = await original<typeof import('../../src/game/nest/catalog')>();
+  return { ...real, siteOf: (name: string) => { const site = real.siteOf(name); return site === null ? null : { ...site, landmark: landmarks.get(name) ?? null }; } };
+});
+
+const BLADE: Landmark = { name: 's:grass:1594.-572.2900', what: 'blade of grass', at: world(HOME.wx + 90, HOME.wz + 20), height: 214, tall: 14 };
+const IDS = ['first-drink', 'sweet-discovery', 'stock-the-nursery', 'above-the-grass'];
+
+beforeEach(() => { landmarks.clear(); landmarks.set('n:0', BLADE); });
+
+/** All she has learned, over however many levels. */
+const learned = ({ own: { life } }: Player): number => {
+  let xp = life.xp;
+  for (let level = 1; level < life.level; level += 1) xp += xpFor(level);
+  return xp;
+};
+const open = (p: Player): string[] => p.own.profile.quests.filter((q) => q.status === 'open').map((q) => q.id);
+
+describe('the quests there are', () => {
+  it('are the four, in their order, and none asks for what can’t be kept or never comes', () => {
+    expect(QUESTS.map((q) => [q.id, q.title, q.xp, q.growth])).toEqual([
+      ['first-drink', 'A First Drink', 65, 0], ['sweet-discovery', 'Sweet Discovery', 45, 0], ['stock-the-nursery', 'Stock the Nursery', 100, 0], ['above-the-grass', 'Above the Grass', 75, 0],
+    ]);
+    for (const q of QUESTS) {
+      expect(q.goal.count).toBeLessThanOrEqual(MOST_COUNTED);
+      expect(q.after.every((id) => QUESTS.findIndex((o) => o.id === id) >= 0 && id !== q.id)).toBe(true);
+    }
+  });
+
+  it('are open from the start for everybody new, for her own nest, and her phone hears of them as she comes in', () => {
+    for (const kind of ANT_KIND_IDS) {
+      const p = new Talk().join('p-anna', kind);
+      expect(p.profile.quests.map((q) => [q.id, q.status, q.nest, q.done])).toEqual(IDS.map((id) => [id, 'open', 'n:0', 0]));
+    }
+  });
+
+  it('are there for somebody from before there were quests, who keeps all she had', () => {
+    const w = new Talk({ bornAs: 1 }), a = w.join('p-anna');
+    Object.assign(a.own.life, { level: 7, xp: 33 });
+    const saved = w.save();
+    for (const p of saved.people) delete (p as { profile?: unknown }).profile;
+    w.restart(saved);
+    expect(open(a)).toEqual(IDS);
+    expect(a.own.life).toMatchObject({ level: 7, xp: 33, growth: 1 });
+  });
+
+  it('wait for a landmark where there is none yet, and are offered once there is one', () => {
+    landmarks.clear();
+    const w = new Talk(), a = w.join('p-anna');
+    expect(open(a)).toEqual(IDS.slice(0, 3));
+    w.restart(w.save());
+    expect(open(a)).toEqual(IDS.slice(0, 3));
+    landmarks.set('n:0', BLADE);
+    w.restart(w.save());
+    expect(open(a)).toEqual(IDS);
+    expect(a.own.profile.quests).toHaveLength(4);
+  });
+
+  it('that are no longer among them stay in the save', () => {
+    const w = new Talk(), a = w.join('p-anna'), old = { id: 'find-the-raft', revision: 3, nest: 'n:0', done: 2, status: 'open' as const, counted: ['x'] };
+    a.own.profile.quests.unshift(old);
+    w.restart(w.save());
+    w.run(1);
+    expect(w.save().people[0].profile!.quests[0]).toEqual(old);
+    expect(open(a)).toEqual([old.id, ...IDS]);
+  });
+});
+
+describe('A First Drink', () => {
+  it('is one mouthful of dew, for each kind, and pays 65: with what her first dew teaches her that is a level', () => {
+    for (const kind of ANT_KIND_IDS) {
+      const w = new Talk(), a = w.join('p-anna', kind);
+      w.run(1);
+      expect(a.finished('first-drink')).toEqual([]);
+      a.ask({ ask: 'drink', from: sourceOf('dew') });
+      w.run(0.1);
+      expect(a.finished('first-drink')).toEqual([{ what: 'finished', who: a.own.life.name, quest: 'first-drink', xp: 65 }]);
+      expect(learned(a)).toBe(65 + 35);
+      expect(a.own.life.level).toBe(2);
+      expect(a.profile.quests[0]).toMatchObject({ status: 'done', done: 1 });
+      expect(a.profile.tally.quests).toBe(1);
+    }
+  });
+  it('or water out of her crop, but not honeydew, and nothing when there was nothing to be had', () => {
+    const w = new Talk(), a = w.join('p-anna');
+    a.own.life.water = a.own.life.food = 0.5;
+    a.ask({ ask: 'drink', from: a.own.life.name });
+    putIn(a.own.life, 'honeydew', 40);
+    w.run(1);
+    a.ask({ ask: 'eat', from: a.own.life.name });
+    expect(a.finished('first-drink')).toEqual([]);
+    putIn(a.own.life, 'water', 40);
+    w.run(1);
+    a.ask({ ask: 'drink', from: a.own.life.name });
+    expect(a.finished('first-drink')).toHaveLength(1);
+  });
+});
+
+describe('Sweet Discovery', () => {
+  it('is nectar, sap, honeydew or the store’s; seed oil isn’t sweet', () => {
+    for (const food of ['nectar', 'sap', 'honeydew', 'store', 'seeds'] as FoodId[]) {
+      const w = new Talk(), a = w.join('p-anna');
+      a.own.life.food = 0.5;
+      a.ask({ ask: 'eat', from: sourceOf(food) });
+      expect(a.heard.some((h) => h.what === 'ate'), FOODS[food].name).toBe(true);
+      expect(a.finished('sweet-discovery').length, food).toBe(food === 'seeds' ? 0 : 1);
+      expect(learned(a)).toBe(35 + (food === 'seeds' ? 0 : 45));
+      expect(a.finished('first-drink')).toEqual([]);
+    }
+  });
+});
+
+describe('Stock the Nursery', () => {
+  it('is three different pieces, for each kind, and saying it again doesn’t help', () => {
+    for (const kind of ANT_KIND_IDS) {
+      const w = new Talk(), a = w.join('p-anna', kind);
+      for (let i = 0; i < 3; i += 1) {
+        a.bring(seed(i));
+        for (let k = 0; k < 3; k += 1) a.ask({ ask: 'deliver', thing: seed(i), to: 'n:0' });
+        a.bring(seed(i));
+        expect(a.quest('stock-the-nursery')).toMatchObject({ done: i + 1, status: i === 2 ? 'done' : 'open' });
+      }
+      expect(a.finished('stock-the-nursery')).toHaveLength(1);
+      expect(learned(a)).toBe(100);
+      a.bring(seed(3));
+      expect(learned(a)).toBe(100);
+      expect(a.own.profile.tally.delivered).toBe(4);
+    }
+  });
+
+  it('counts a piece once for her, even when it was eaten and lies out there again', () => {
+    const w = new Talk({ alone: false }), a = w.join('p-anna'), b = w.join('p-ben');
+    a.bring(seed(0));
+    for (let i = 1; i <= MOST_STORED; i += 1) {
+      b.bring(seed(i));
+      w.run(0.2);
+    }
+    a.bring(seed(0));
+    expect(a.own.profile.tally.delivered).toBe(2);
+    expect(a.quest('stock-the-nursery')).toMatchObject({ done: 1, status: 'open' });
+  });
+
+  it('is whoever laid it down, when two are at the same piece', () => {
+    const w = new Talk({ alone: false }), a = w.join('p-anna'), b = w.join('p-ben');
+    a.bring(seed(0));
+    b.bring(seed(0));
+    b.ask({ ask: 'deliver', thing: seed(0), to: 'n:0' });
+    expect([a, b].map((p) => p.quest('stock-the-nursery')!.done)).toEqual([1, 0]);
+  });
+
+  it('goes on where it was after a restart in the middle of it', () => {
+    const w = new Talk(), a = w.join('p-anna');
+    a.bring(seed(0));
+    a.bring(seed(1));
+    w.restart(w.save());
+    expect(a.profile.quests[2]).toMatchObject({ done: 2, status: 'open' });
+    a.ask({ ask: 'deliver', thing: seed(1), to: 'n:0' });
+    a.bring(seed(1));
+    expect(a.quest('stock-the-nursery')!.done).toBe(2);
+    a.bring(seed(2));
+    expect(a.quest('stock-the-nursery')!.status).toBe('done');
+    expect(learned(a)).toBe(100);
+  });
+});
+
+describe('Above the Grass', () => {
+  const top = BLADE.at, high = BLADE.height;
+
+  it('is standing on top of it for half a second, for each kind', () => {
+    for (const kind of ANT_KIND_IDS) {
+      const w = new Talk({ bornAs: kind === 'flyer' ? 1 : 0 }), a = w.join('p-anna', kind);
+      a.put(top, high);
+      w.run(0.4);
+      expect(a.finished('above-the-grass')).toEqual([]);
+      // Off it and on again, she begins anew.
+      a.put(beside(top, 9), high);
+      w.run(0.1);
+      a.put(top, high);
+      w.run(0.4);
+      expect(a.finished('above-the-grass')).toEqual([]);
+      w.run(0.2);
+      expect(a.heard.filter((h) => h.what === 'reached' || h.what === 'finished')).toEqual([
+        { what: 'reached', who: a.own.life.name, place: BLADE.name }, { what: 'finished', who: a.own.life.name, quest: 'above-the-grass', xp: 75 },
+      ]);
+      expect(a.own.profile.found).toEqual([BLADE.name]);
+      w.run(5);
+      expect(learned(a)).toBe(75);
+      expect(a.finished('above-the-grass')).toHaveLength(1);
+    }
+  });
+
+  it('is not half way up, nor beside it, nor in the air over it', () => {
+    const w = new Talk({ bornAs: 1 }), a = w.join('p-anna', 'flyer');
+    for (const [at, height, mode] of [[top, high - BLADE.tall / 2, 'surface'], [top, high - BLADE.tall, 'surface'], [beside(top, 4), high, 'surface'], [top, high, 'air'], [top, high + 5, 'surface'], [top, high, 'water']] as const) {
+      a.put(at, height, mode);
+      w.run(3);
+      expect(a.finished('above-the-grass'), `${height} ${mode}`).toEqual([]);
+    }
+  });
+
+  it('is no trouble on real plants, for a hatchling or a grown Soldier: they climb as high as it goes, stop there, and are on top; and nothing lower than three quarters counts', () => {
+    const island = testIsland();
+    setOrigin(HOME);
+    const detail = new GroundDetail({ baseHeight: island.baseHeight, habitatAt: island.habitatAt, look: new GroundLook() }), surface = new CombinedSurface(detail, detail), seen: Record<string, number> = {};
+    for (const { family, foot, top } of plantsNear(detail, HOME, 220)) {
+      const from = Math.hypot(foot.wx - HOME.wx, foot.wz - HOME.wz);
+      if (!['grass', 'flower', 'broadleaf'].includes(family) || top.tall < 8 || top.tall > 30 || from < 55 || (seen[family] = (seen[family] ?? 0) + 1) > 3) continue;
+      for (const [kind, growth] of [['worker', 0], ['soldier', 1]] as const) {
+        const { longest, lowest } = climb(top, foot, kind, growth, detail, surface);
+        expect(longest, `${kind} on a ${family} of ${top.tall.toFixed(0)} cm`).toBeGreaterThan(0.5);
+        expect((lowest - top.height) / top.tall, `${kind} on a ${family}`).toBeGreaterThan(-0.25);
+      }
+    }
+    for (const family of ['grass', 'flower', 'broadleaf']) expect(seen[family], family).toBeGreaterThan(1);
+  }, 60_000);
+});
+
+/** Every plant there with the highest point of all it is made of, which is where a script would say its top is. */
+function plantsNear(detail: GroundDetail, at: WorldPoint, reach: number): { readonly family: string; readonly foot: WorldPoint; readonly top: Landmark }[] {
+  interface Plant { readonly family: string; readonly wx: number; readonly wz: number }
+  const { plants } = detail as unknown as { plants: { tile(tx: number, tz: number): readonly Plant[]; unfold(p: Plant): { touching(...box: unknown[]): void } } }, all = new Set<Plant>();
+  for (let x = -reach; x <= reach; x += 50) for (let z = -reach; z <= reach; z += 50) for (const p of plants.tile(Math.floor((at.wx + x) / 50), Math.floor((at.wz + z) / 50))) all.add(p);
+  return [...all].filter((p) => p.family !== 'tree').map((p) => {
+    const solids: Solid[] = [], foot = world(p.wx, p.wz);
+    let best = v3(0, -Infinity, 0);
+    const see = (x: number, y: number, z: number): void => { if (y > best.y) best = v3(x, y, z); };
+    plants.unfold(p).touching(-1e9, -1e9, -1e9, 1e9, 1e9, 1e9, solids);
+    for (const s of solids) {
+      if (s.shape === 'capsule') {
+        see(s.ax, s.ay + s.ra, s.az);
+        see(s.bx, s.by + s.rb, s.bz);
+      } else if (s.shape === 'slab') {
+        const along = cross(v3(), s.side, s.up), corners = s.corners ?? [-s.hx, -s.hz, s.hx, -s.hz, s.hx, s.hz, -s.hx, s.hz], over = Math.abs(s.up.y) * s.hy;
+        for (let i = 0; i < corners.length; i += 2) see(s.x + s.side.x * corners[i] + along.x * corners[i + 1], s.y + s.side.y * corners[i] + along.y * corners[i + 1] + over, s.z + s.side.z * corners[i] + along.z * corners[i + 1]);
+      }
+    }
+    return { family: p.family, foot, top: { name: 's:grass:0.0.0', what: p.family, at: world(best.x, best.z), height: best.y, tall: best.y - detail.heightAt(foot) } };
+  });
+}
+
+/** She is steered up to it as a player would, and stops once she is over it. How long she was on top without a break, s, and the lowest height that counted. */
+function climb(mark: Landmark, foot: WorldPoint, kind: 'worker' | 'soldier', growth: number, detail: GroundDetail, surface: CombinedSurface): { longest: number; lowest: number } {
+  let longest = 0, lowest = Infinity;
+  for (let a = 0; a < 8 && longest <= 0.5; a += 1) {
+    const from = world(foot.wx + 2.5 * Math.cos(a * 0.785), foot.wz + 2.5 * Math.sin(a * 0.785)), body = newBody(kind, from, detail.heightAt(from)), ground = body.height;
+    body.growth = growth;
+    let stood = 0, there = false, highest = -Infinity;
+    for (let f = 0; f < 60 * 30; f += 1) {
+      const on = isOnTop(mark, body.at, body.height), low = body.height < ground + 0.6 && Math.hypot(foot.wx - body.at.wx, foot.wz - body.at.wz) > 0.4, to = low ? foot : mark.at;
+      stood = on ? stood + 1 / 60 : 0;
+      longest = Math.max(longest, stood);
+      if (on) lowest = Math.min(lowest, body.height);
+      // It goes down again: she lets go of the stick.
+      highest = Math.max(highest, body.height);
+      there ||= on && body.height < highest - 0.1;
+      const x = to.wx - body.at.wx, y = low ? 0 : mark.height - body.height, z = to.wz - body.at.wz, l = Math.hypot(x, y, z) || 1, flat = Math.hypot(x, z) || 1;
+      stepAnt(body, { moveX: 0, moveY: there ? 0 : 1, look: { x: x / l, y: y / l, z: z / l }, right: { x: -z / flat, y: 0, z: x / flat }, pace: MARCH, fly: false, lift: 0, jump: false }, surface, DEFAULT_SETTINGS, 1 / 60);
+    }
+  }
+  return { longest, lowest };
+}
+
+describe('a finished quest pays once', () => {
+  const doAll = (w: Talk, a: Player): void => {
+    a.ask({ ask: 'drink', from: sourceOf('dew') });
+    w.run(1);
+    a.own.life.food = 0.5;
+    a.ask({ ask: 'eat', from: sourceOf('nectar') });
+    for (let i = 0; i < 3; i += 1) a.bring(seed(i));
+    a.put(BLADE.at, BLADE.height);
+    w.run(1);
+  };
+  const ALL = 65 + 45 + 100 + 75 + 2 * 35;
+
+  it('however often she drinks, eats, brings and climbs afterwards', () => {
+    const w = new Talk(), a = w.join('p-anna');
+    doAll(w, a);
+    expect(learned(a)).toBe(ALL);
+    expect(a.own.profile.quests.every((q) => q.status === 'done')).toBe(true);
+    for (let i = 0; i < 3; i += 1) doAll(w, a);
+    expect(learned(a)).toBe(ALL);
+    for (const id of IDS) expect(a.finished(id)).toHaveLength(1);
+  });
+
+  it('also when the host is gone in that very moment, whether that was written down or not', () => {
+    const w = new Talk(), a = w.join('p-anna');
+    for (let i = 0; i < 2; i += 1) a.bring(seed(i));
+    const before = w.save();
+    a.bring(seed(2));
+    const after = w.save();
+    // Written down: she has it, and is paid for nothing more.
+    w.restart(after);
+    a.bring(seed(2));
+    a.bring(seed(7));
+    w.run(1);
+    expect(learned(a)).toBe(100);
+    expect(a.own.profile.tally.quests).toBe(1);
+    // Not written down: the last seed was never brought, and neither was anything paid for it.
+    w.restart(before);
+    expect(learned(a)).toBe(0);
+    a.bring(seed(2));
+    expect(learned(a)).toBe(100);
+  });
+
+  it('and dying takes none of them away', () => {
+    const w = new Talk(), a = w.join('p-anna');
+    doAll(w, a);
+    a.own.life.health = 0;
+    w.run(8);
+    expect(a.own.profile.tally.deaths).toBe(1);
+    expect(a.own.life.health).toBeGreaterThan(0);
+    expect(a.own.profile.quests.map((q) => q.status)).toEqual(['done', 'done', 'done', 'done']);
+    doAll(w, a);
+    for (const id of IDS) expect(a.finished(id)).toHaveLength(1);
+  });
+
+  it('one that asks for less than when she took it on is hers when she comes back', () => {
+    const w = new Talk(), a = w.join('p-anna'), saved = w.save(), quest = saved.people[0].profile!.quests.find((q) => q.id === 'stock-the-nursery')!;
+    Object.assign(quest, { revision: 0, done: 4, counted: [seed(0), seed(1), seed(2), seed(3)] });
+    w.restart(saved);
+    expect(quest.status).toBe('open');
+    expect(a.quest('stock-the-nursery')!.status).toBe('done');
+    expect(learned(a)).toBe(100);
+    w.restart(w.save());
+    expect(learned(a)).toBe(100);
+  });
+});
+
+it('helpers in a world of one’s own have none of it', () => {
+  const w = new Talk();
+  w.join('p-anna');
+  const helper = w.join('p-helper');
+  helper.ask({ ask: 'drink', from: sourceOf('dew') });
+  w.run(1);
+  expect(helper.own.profile).toEqual(newProfile());
+});
