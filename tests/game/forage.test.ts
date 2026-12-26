@@ -8,7 +8,7 @@ import { newBody } from '../../src/game/ants/body';
 import { clearCockpit, cockpit } from '../../src/game/controls/cockpit';
 import { dewAt, DEW_APART } from '../../src/game/forage/dew';
 import { Forage } from '../../src/game/forage/Forage';
-import { BITE_SECONDS, foodOf, FOODS, placeOf, type FoodId } from '../../src/game/forage/foods';
+import { BITE_SECONDS, foodOf, FOOD_IDS, FOODS, placeOf, type FoodId } from '../../src/game/forage/foods';
 import { FEEDING, gapTo, offersOf, touchOf, type Offer } from '../../src/game/forage/offers';
 import { Stock } from '../../src/game/forage/Stock';
 import { GroundDetail } from '../../src/game/ground/GroundDetail';
@@ -230,6 +230,32 @@ describe('the button', () => {
     phone.held = false;
     phone.run(2);
     expect(phone.asked).toHaveLength(3);
+  });
+
+  it('fills her first, and what she carries only when it is pressed again', () => {
+    near(0.1);
+    phone.life.water = 0.9;
+    phone.run(0.1);
+    expect(cockpit.eatStore).toBe(false);
+    phone.held = true;
+    phone.run(0.1);
+    expect(phone.asked).toHaveLength(1);
+    // She is full: it ends there, and she is told once that she could go on.
+    phone.life.water = 1;
+    phone.said = '';
+    phone.run(BITE_SECONDS * 3);
+    expect([phone.asked.length, cockpit.eatStore, cockpit.eatDim]).toEqual([1, true, false]);
+    expect(phone.said).toMatch(/Drink again/);
+    phone.held = false;
+    phone.run(0.1);
+    phone.said = '';
+    phone.held = true;
+    phone.run(BITE_SECONDS * 1.5);
+    expect([phone.asked.length, phone.said]).toEqual([3, 'Saving it in your reserve']);
+  });
+
+  it('puts by whatever there is to eat', () => {
+    for (const id of FOOD_IDS) expect(FOODS[id].keeps, id).toBe(FOODS[id].fills === 'water' ? 'water' : 'honeydew');
   });
 
   it('says why when there is no use in it, and asks for nothing', () => {

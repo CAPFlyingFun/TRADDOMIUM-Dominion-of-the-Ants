@@ -386,14 +386,14 @@ export class Controls {
 
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
-    const { flies, tooYoung, flying, spent, firstPerson, editing } = cockpit, repose = editing ? 'up' : cockpit.repose, grab = editing ? 'ready' : cockpit.grab, eat = editing ? 'eat' : cockpit.eat, eatDim = cockpit.eatDim && !editing, eatOwn = cockpit.eatOwn && !editing, travel = editing || cockpit.travel, bite = editing || cockpit.bite;
+    const { flies, tooYoung, flying, spent, firstPerson, editing } = cockpit, repose = editing ? 'up' : cockpit.repose, grab = editing ? 'ready' : cockpit.grab, eat = editing ? 'eat' : cockpit.eat, eatDim = cockpit.eatDim && !editing, eatOwn = cockpit.eatOwn && !editing, eatStore = cockpit.eatStore && !editing, travel = editing || cockpit.travel, bite = editing || cockpit.bite;
     const panelOpen = hushed();
     if (panelOpen) this.picker.open(false);
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, spent, flying: flying && !editing });
     // The buttons have a layout for each. While they are being arranged, the tab says which.
     const air = editing ? this.layout.mode === 'air' : flying;
     this.layout.turn(air ? 'air' : 'ground');
-    const now = `${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +bite * 1024} ${grab} ${eat} ${repose}`;
+    const now = `${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +bite * 1024 + +eatStore * 2048} ${grab} ${eat} ${repose}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
@@ -422,9 +422,9 @@ export class Controls {
       const says = eat === 'eat' ? 'Eat' : 'Drink';
       b('eat').classList.toggle('is-water', eat === 'drink');
       b('eat').classList.toggle('is-resting', eatDim);
-      // Out of the flask it shows the flask, so that nobody has to wonder where that came from (Joshua, 2026-12-26).
-      b('eat').classList.toggle('is-own', eatOwn);
-      b('eat').setAttribute('aria-label', eatOwn ? `${says} from what you carry` : says);
+      // Out of the flask and into it, it shows the flask, so that nobody has to wonder where that comes from or goes (Joshua, 2026-12-26).
+      b('eat').classList.toggle('is-own', eatOwn || eatStore);
+      b('eat').setAttribute('aria-label', eatOwn ? `${says} from your reserve` : eatStore ? `${says} and save it in your reserve` : says);
       (b('eat').querySelector('span') as HTMLElement).textContent = says;
     }
     b('rest').hidden = air;

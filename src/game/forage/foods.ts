@@ -38,8 +38,8 @@ export interface Food {
   readonly kind: 'water' | 'sugar' | 'oil' | 'protein';
   /** The bar it fills. */
   readonly fills: 'food' | 'water';
-  /** What it is kept as in her crop, or null: it doesn't keep there. */
-  readonly keeps: CropKind | null;
+  /** What it is kept as in her crop: of what is solid, the juices and the oil (Joshua, 2026-12-26: whatever fills her fills her reserve too). */
+  readonly keeps: CropKind;
   /** How much a full source holds, and how long it takes to come back from nothing. */
   readonly holds: number;
   readonly refillMinutes: number;

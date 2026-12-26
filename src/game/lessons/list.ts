@@ -108,7 +108,7 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
 
   follow('eat-follow', EAT, 'Follow the green trail to something sweet', 'Ants find their way by scent. Each color leads to something else, and the compass says how far it is.'),
   closer('eat-closer', EAT, 'Get closer to it', 'A ring shows round what her mouth can reach.', at('eat')),
-  { id: 'eat-here', quest: EAT, words: 'Hold Eat', more: 'Keep holding until you’ve had enough. What you can’t hold goes into your flask.', shown: 'eat', again: true, when: at('eat'), done: ({ ate }) => ate },
+  { id: 'eat-here', quest: EAT, words: 'Hold Eat', more: 'Keep holding until you’re full. Then press it again: more goes into your reserve stomach.', shown: 'eat', again: true, when: at('eat'), done: ({ ate }) => ate },
 
   follow('drink-follow', DRINK, 'Follow the blue trail to fresh water', 'Dew lies on the ground round your nest.'),
   closer('drink-closer', DRINK, 'Get closer to the water', 'A ring shows round what her mouth can reach.', at('drink')),
@@ -126,7 +126,7 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
 
   // Tips.
   { id: 'needs', words: 'Food and water run down all the time. Keep both bars up', more: 'Below a third you stop healing and growing. At zero you lose health.', shown: 'needs', when: ({ finished }) => finished.includes(DRINK), done: ({ seconds }) => seconds > READS },
-  { id: 'flask', words: 'Tap Eat or Drink anywhere to use your flask', more: 'What you can’t hold goes in there. It’s never used by itself.', shown: 'flask', when: ({ flask, finished }) => flask > 0.02 && finished.includes(EAT), done: ({ seconds, fromFlask }) => seconds > READS || fromFlask },
+  { id: 'flask', words: 'Tap Eat or Drink anywhere to use your reserve', more: 'That’s your second stomach, by the flask. It’s never used by itself.', shown: 'flask', when: ({ flask, finished }) => flask > 0.02 && finished.includes(EAT), done: ({ seconds, fromFlask }) => seconds > READS || fromFlask },
   { id: 'rest', words: 'Tap Rest to get your breath back faster', more: 'Stamina comes back three times as fast, and you heal a little faster.', shown: 'rest', when: ({ stamina, flying, finished }) => !flying && (stamina < 0.6 || finished.includes(CLIMB)), done: ({ repose }) => repose !== 'up' },
   { id: 'sleep', words: 'Tap again to sleep. That heals you faster still', more: 'Five times as fast now. Walk, or tap Get up, to wake.', shown: 'rest', when: ({ repose }) => repose !== 'up', done: ({ repose }) => repose === 'sleep' },
   { id: 'fly', words: 'Your wings are ready. Tap Fly', more: 'Hold Up to climb and Down to sink. Tap Land to come down.', shown: 'fly', when: ({ canFly }) => canFly, done: ({ flying }) => flying },

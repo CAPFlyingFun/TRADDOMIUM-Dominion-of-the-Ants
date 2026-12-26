@@ -55,12 +55,17 @@ export interface ForageFrame {
   readonly idle: boolean;
 }
 
+/** So full counts as full, 0..1. */
+const FULL = 0.995;
+
 /** What a press would do now. */
 interface Chance {
   readonly verb: 'eat' | 'drink';
   readonly from: string;
   /** Why it would come to nothing, in words, or ''. */
   readonly but: string;
+  /** She has had enough herself: it goes into her reserve. */
+  readonly store?: boolean;
 }
 
 /** She moves this far, cm, before what is round her is looked up anew, and at the least it is this often, s: plants are forgotten and come again. */
@@ -107,6 +112,10 @@ export class Forage {
   private readonly way = v3();
   /** What this press began with. While it lasts she keeps to that. */
   private pressed: string | null = null;
+  /** She wasn't full when it began: then it ends when she is, and another one goes into her reserve. */
+  private forHer = false;
+  /** What she has been told already since she came: that she could go on, and that it is being put by. */
+  private readonly told = new Set<string>();
   private wait = 0;
   private nod = 0;
   private readonly aim = new THREE.Vector3();
@@ -147,6 +156,7 @@ export class Forage {
     cockpit.eat = chance?.verb ?? null;
     cockpit.eatDim = chance !== null && chance.but !== '';
     cockpit.eatOwn = chance !== null && chance.from === this.options.link.me;
+    cockpit.eatStore = chance?.store === true;
     return this.press(held && !idle, chance);
   }
 
@@ -289,9 +299,9 @@ export class Forage {
     if (life.health <= 0) return null;
     const own: Chance | null = kind === null ? null : { verb: kind === 'water' ? 'drink' : 'eat', from: link.me, but: '' };
     if (near === null) return own;
-    const food = FOODS[near.food], verb = food.fills === 'water' ? 'drink' : 'eat', room = life[food.fills] < 0.995 || (food.keeps !== null && cropRoom(life) > 0.5);
-    if (room && link.stock.has(near.name, link.worldMs())) return { verb, from: near.name, but: '' };
-    return own ?? { verb, from: near.name, but: room ? 'Nothing left here. It comes back in a while' : food.keeps === null ? 'You’re full' : 'You’re full, and so is what you carry' };
+    const { fills } = FOODS[near.food], verb = fills === 'water' ? 'drink' : 'eat', full = life[fills] >= FULL, room = !full || cropRoom(life) > 0.5;
+    if (room && link.stock.has(near.name, link.worldMs())) return { verb, from: near.name, but: '', store: full };
+    return own ?? { verb, from: near.name, but: room ? 'Nothing left here. It comes back in a while' : 'You’re full, and so is your reserve' };
   }
 
   /** `held`: the button is down. Returns what there is to say about it, or ''. */
@@ -301,14 +311,24 @@ export class Forage {
       return '';
     }
     const first = this.pressed === null;
-    if (first) this.pressed = chance?.from ?? '';
+    if (first) {
+      this.pressed = chance?.from ?? '';
+      this.forHer = chance !== null && chance.store !== true;
+    }
     if (chance === null || chance.from !== this.pressed || (this.wait > 0 && !first)) return '';
     if (chance.but !== '') return first ? chance.but : '';
+    if (chance.store === true && this.forHer) return this.once(chance.verb, chance.verb === 'eat' ? 'You’re full. Eat again to save some for later' : 'You’re full. Drink again to save some for later');
     if (this.wait > 0) return '';
     this.wait = BITE_SECONDS;
     this.options.link.ask({ ask: chance.verb, from: chance.from });
     if (chance.from === this.near?.name) this.nod = NOD;
-    return '';
+    return chance.store === true && first ? 'Saving it in your reserve' : '';
+  }
+
+  private once(what: string, words: string): string {
+    if (this.told.has(what)) return '';
+    this.told.add(what);
+    return words;
   }
 
   // ---- The picture ------------------------------------------------------------------
