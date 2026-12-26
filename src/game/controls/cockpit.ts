@@ -39,6 +39,9 @@ export interface Cockpit {
   eat: 'eat' | 'drink' | null;
   /** It would come to nothing: she is full, or it is empty. */
   eatDim: boolean;
+  /** Written by the world: she stands at a beacon or at her own nest, and knows a way from there. And by the button: she wants to see where to. */
+  travel: boolean;
+  wantsAway: boolean;
   /** Written by the screen: on her feet, lying down or asleep (`ants/repose.ts`). */
   repose: Repose;
   /** Written by the lock: why it let go, in words, and until when to say so (`performance.now()`). */
@@ -46,7 +49,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', eat: null, eatDim: false, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', eat: null, eatDim: false, travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

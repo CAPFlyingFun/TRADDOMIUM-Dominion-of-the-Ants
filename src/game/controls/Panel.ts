@@ -5,13 +5,15 @@
  */
 import type { Journal } from '../quest/view';
 import { JournalScreen, type JournalOptions } from './JournalScreen';
+import { TravelPage, type TravelOptions } from './TravelPage';
+import type { Ways } from '../ui/ways';
 import { SettingsScreen, type SettingsScreenOptions } from './SettingsScreen';
 
 export type { PicturesNow } from './SettingsScreen';
 
-type PanelPage = 'home' | 'journal' | 'settings';
+type PanelPage = 'home' | 'journal' | 'settings' | 'travel';
 
-export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'onResume'>, Pick<JournalOptions, 'pins' | 'onPinned'> {
+export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'onResume'>, Pick<JournalOptions, 'pins' | 'onPinned'>, Pick<TravelOptions, 'onTravel'> {
   readonly onLeave: () => void;
   readonly onOpen: (open: boolean) => void;
 }
@@ -31,6 +33,7 @@ export class Panel {
   testInfo = readTestInfo();
   private readonly settings: SettingsScreen;
   private readonly journal: JournalScreen;
+  private readonly travel: TravelPage;
 
   constructor(private readonly options: PanelOptions) {
     const { element } = this;
@@ -54,7 +57,8 @@ export class Panel {
     const ways = { onBack: () => this.turnTo('home'), onResume: () => this.close() };
     this.settings = new SettingsScreen({ ...options, ...ways });
     this.journal = new JournalScreen({ pins: options.pins, onPinned: options.onPinned, ...ways });
-    element.append(this.settings.element, this.journal.element);
+    this.travel = new TravelPage({ onTravel: options.onTravel, onResume: ways.onResume });
+    element.append(this.settings.element, this.journal.element, this.travel.element);
 
     find('resume').addEventListener('click', () => this.close());
     find('journal').addEventListener('click', () => this.turnTo('journal'));
@@ -94,6 +98,7 @@ export class Panel {
     if (!this.isOpen) return;
     this.settings.show(false);
     this.journal.show(false);
+    this.travel.show(false);
     this.element.hidden = true;
     this.options.onOpen(false);
   }
@@ -114,6 +119,11 @@ export class Panel {
     (this.element.querySelector('.panel-journal') as HTMLElement).hidden = this.journal.empty;
   }
 
+  /** Where she could go from here, or null while she isn't at a place to go from. */
+  tellWays(ways: Ways | null): void {
+    this.travel.tell(ways);
+  }
+
   /** Where she lives, in words, or ''. */
   tellHome(words: string): void {
     const where = this.element.querySelector('.panel-where') as HTMLElement;
@@ -124,6 +134,7 @@ export class Panel {
   dispose(): void {
     this.settings.dispose();
     this.journal.dispose();
+    this.travel.dispose();
     this.element.remove();
   }
 
@@ -131,5 +142,6 @@ export class Panel {
     (this.element.querySelector('.panel-home') as HTMLElement).hidden = page !== 'home';
     this.settings.show(page === 'settings');
     this.journal.show(page === 'journal');
+    this.travel.show(page === 'travel');
   }
 }

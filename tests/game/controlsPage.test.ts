@@ -1309,7 +1309,7 @@ describe('Edit controls', () => {
 
   it('shows every control there is, hers to use now or not, and stills the game under them', () => {
     const { c } = start();
-    for (const id of ['stick', 'paces', 'fly', 'hop', 'grab', 'eat', 'view', 'vitals', 'needs', 'quests', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id).hidden).toBe(false);
+    for (const id of ['stick', 'paces', 'fly', 'hop', 'grab', 'eat', 'rest', 'travel', 'view', 'vitals', 'needs', 'quests', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id).hidden).toBe(false);
     // Land is for in the air, and that is the other tab.
     expect([button('rise'), button('jump'), button('land')].map((b) => b.hidden)).toEqual([false, false, true]);
     expect(outline('land').hidden).toBe(true);
@@ -1332,8 +1332,8 @@ describe('Edit controls', () => {
 
   it('moves and resizes, keeps it for next time, and puts everything back at once', () => {
     const { c, layout } = start();
-    drag('hop', -200, -70);
-    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 239, y: expect.closeTo(103.83, 5), size: 1 });
+    drag('hop', -260, -70);
+    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 299, y: expect.closeTo(103.83, 5), size: 1 });
     slide(150);
     expect(button('jump').style.transform).toContain('scale(1.5)');
     const again = new LayoutBox();
@@ -1392,7 +1392,7 @@ describe('Edit controls', () => {
     shape('hexagon-flat');
     expect(layout.spots('air').map((s) => s.shape)).toEqual(Array(5).fill('hexagon-flat'));
     // The other layout keeps its own.
-    expect(layout.spots('ground').map((s) => s.shape)).toEqual(Array(5).fill('circle'));
+    expect(layout.spots('ground').map((s) => s.shape)).toEqual(Array(6).fill('circle'));
     // Grab and Eat out of the way.
     drag('grab', -110, 10);
     drag('eat', -110, 0);

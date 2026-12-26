@@ -5,6 +5,7 @@
  */
 import type { Environment } from '../../engine/world/spawn';
 import { FIRST_HOME, siteOf } from '../nest/catalog';
+import { beaconOf } from '../travel/beacons';
 import { regionOf, type Region } from '../world/regions';
 
 export const LANDS: readonly { readonly id: Environment; readonly label: string }[] = [
@@ -25,3 +26,18 @@ export function homeWords(name: string | null): string {
   const site = name === null ? null : siteOf(name), region = site === null ? null : regionOf(site.region);
   return site === null || region === null ? '' : `${region.name} · ${nestLabel(site.name)}`;
 }
+
+/** A beacon: the one in the middle of a region goes by the region's name, the others are told apart. Or '' when there is no such beacon. */
+export function beaconWords(name: string): string {
+  const beacon = beaconOf(name), region = beacon === null ? null : regionOf(beacon.region);
+  return beacon === null || region === null ? '' : beacon.main ? region.name : `${region.name} · Beacon ${Number(name.slice(-1)) + 1}`;
+}
+
+/** `Līhuʻe Plain`, or `home` for her own nest: what she is on the way to. */
+export const wayWords = (to: string): string => {
+  const words = beaconWords(to);
+  return words === '' ? 'On the way home' : `On the way to ${words}`;
+};
+
+/** How far, for a journey: `340 m`, `14.2 km`. */
+export const farWords = (cm: number): string => (cm < 99_500 ? `${Math.max(1, Math.round(cm / 100))} m` : `${(cm / 100_000).toFixed(1)} km`);

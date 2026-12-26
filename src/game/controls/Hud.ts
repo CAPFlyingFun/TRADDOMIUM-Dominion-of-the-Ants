@@ -20,9 +20,11 @@ import type { Journal, QuestRow } from '../quest/view';
 import { trianglesWords, type Triangles } from '../scene/triangles';
 import type { SettingsBox, WorldSettings } from '../settings';
 import { homeWords } from '../ui/placeNames';
+import type { Ways } from '../ui/ways';
 import { cockpit } from './cockpit';
 import { DeathCard } from './DeathCard';
 import { ICONS } from './icons';
+import { JourneyView, type Journey } from './JourneyView';
 import { LayoutBox } from './layout';
 import { LayoutEditor } from './LayoutEditor';
 import type { LifeTrials } from './LifeTests';
@@ -57,6 +59,10 @@ export interface HudFrame {
   readonly arrived: number;
   /** Her quests and what has added up. The same object until something in it changes. Left out: nothing is known of any. */
   readonly journal?: Journal | null;
+  /** Where she could travel from the place she stands at. The same object until something in it changes. */
+  readonly ways?: Ways | null;
+  /** She is on her way somewhere far, or null. */
+  readonly journey?: Journey | null;
 }
 
 export interface HudOptions {
@@ -76,6 +82,8 @@ export interface HudOptions {
   readonly onSlow?: () => void;
   readonly onSlowGround?: () => void;
   readonly trials?: LifeTrials;
+  /** She wants to travel to the place of this name. */
+  readonly onTravel?: (to: string) => void;
   /** How many triangles an ant of her kind has, drawn this fine. */
   readonly antTriangles?: (detail: AntDetail) => number | null;
   readonly onLeave: () => void;
@@ -137,6 +145,7 @@ export class Hud {
   private readonly vitals = new Vitals();
   private readonly needs = new Needs();
   private readonly end = new DeathCard();
+  private readonly journey = new JourneyView();
   private readonly pins = new Pins();
   private readonly tracker = new QuestTracker(this.pins, () => this.panel.open('journal'));
   private readonly marks: QuestMarks;
@@ -164,6 +173,7 @@ export class Hud {
   private frameAt = 0;
   private greeted = false;
   private home: string | null = null;
+  private ways: Ways | null = null;
   /** Was the test info on when it was last told? */
   private told = false;
   /** What her paces were last worked out for. */
@@ -187,7 +197,7 @@ export class Hud {
         <div class="hud-test"></div>
       </div>
       <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}</button>`;
-    element.prepend(this.end.element, this.vitals.element, this.needs.element, this.tracker.element);
+    element.prepend(this.end.element, this.journey.element, this.vitals.element, this.needs.element, this.tracker.element);
     const find = (name: string): HTMLElement => element.querySelector(`.hud-${name}`) as HTMLElement;
     find('place').after(this.queen.element, this.done.element);
     this.marks = new QuestMarks(find('marks'));
@@ -198,7 +208,7 @@ export class Hud {
     this.loading = new Line(find('loading'));
     this.test = new Line(find('test'));
     this.panel = new Panel({
-      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), mine: options.mine ?? new MineBox(), pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
+      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), mine: options.mine ?? new MineBox(), pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);
@@ -260,6 +270,7 @@ export class Hud {
       this.home = f.life.home;
       this.panel.tellHome(homeWords(this.home));
     }
+    this.away(f, passed);
     this.quests(f, passed);
     if (f.place !== this.placeShown || f.clock !== this.clockShown) {
       this.placeShown = f.place;
@@ -298,6 +309,19 @@ export class Hud {
       const dress = this.options.pictures === undefined ? '' : `\n${this.options.pictures.brief}`;
       this.test.say(`${f.fps.toFixed(0)} FPS now, slowest moment ${f.slowest.toFixed(0)}\nSharpness: ${f.sharpness}\nTriangles: ${trianglesWords(f.triangles)}\n${f.loadingSquares} squares loading${dress}${room}`);
     }
+  }
+
+  /** Travelling: what there is to choose from, and the way there. */
+  private away({ ways = null, journey = null }: HudFrame, passed: number): void {
+    if (ways !== this.ways) {
+      this.ways = ways;
+      this.panel.tellWays(ways);
+    }
+    if (cockpit.wantsAway) {
+      cockpit.wantsAway = false;
+      if (ways !== null) this.panel.open('travel');
+    }
+    this.journey.show(journey, passed);
   }
 
   /** What she is at, where that is, and what has just come of it. */

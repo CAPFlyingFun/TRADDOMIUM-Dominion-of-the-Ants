@@ -56,12 +56,13 @@ describe('a design as text', () => {
 describe('a layout from before Eat was there', () => {
   /** Joshua's own as v3.0.34 kept it: his places, and nothing about Eat or about her health, food and water. */
   const old = (places: Partial<Design> = {}): Design => {
-    const without = ({ eat: _, ...rest }: Places): Places => rest;
+    const without = ({ eat: _, travel: __, ...rest }: Places): Places => rest;
     return readDesign({ dominionHud: 1, name: 'mine', both: DEFAULT.both, ground: without(DEFAULT.ground), air: without(DEFAULT.air), ...places })!;
   };
   it('loads, and the new pieces are in their usual places', () => {
     const now = complete(withNewcomers(old(), PLUS));
-    expect([now.ground.eat, now.air.eat]).toEqual([DEFAULT.ground.eat, DEFAULT.air.eat]);
+    expect([now.ground.eat, now.air.eat, now.ground.travel]).toEqual([DEFAULT.ground.eat, DEFAULT.air.eat, DEFAULT.ground.travel]);
+    expect(now.both.quests).toBeUndefined();
     expect(now.both.needs).toBeUndefined();
     expect(withNewcomers({ name: '', both: {}, ground: {}, air: {} }, PLUS)).toEqual({ name: '', both: {}, ground: {}, air: {} });
   });

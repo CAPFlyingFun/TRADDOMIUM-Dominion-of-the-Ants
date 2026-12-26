@@ -109,6 +109,7 @@ input { -webkit-user-select: text; user-select: text; }
 .map-dot { r: 520px; fill: rgba(241, 230, 208, 0.62); }
 .map-faint { r: 360px; fill: rgba(241, 230, 208, 0.24); }
 .map-bright { r: 660px; fill: var(--gold); }
+.map-here { r: 620px; fill: none; stroke: var(--ink); stroke-width: 300; }
 .map-dot.is-chosen { r: 860px; fill: var(--ember); stroke: var(--ink); stroke-width: 300; }
 
 .loading {

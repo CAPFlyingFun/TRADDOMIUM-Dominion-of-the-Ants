@@ -51,6 +51,8 @@ export const ICONS = Object.freeze({
   circle: svg('<circle cx="12" cy="12" r="8.6" fill="currentColor"/>'),
   hexagon: svg('<path d="M12 2.6 20.2 7.3v9.4L12 21.4 3.8 16.7V7.3Z" fill="currentColor"/>'),
   'hexagon-flat': svg('<path d="M2.6 12 7.3 3.8h9.4L21.4 12l-4.7 8.2H7.3Z" fill="currentColor"/>'),
+  /** A trail of scent, and the place it leads to. */
+  travel: svg(`<g fill="currentColor"><circle cx="4.2" cy="20.2" r="1.5"/><circle cx="8.8" cy="20.6" r="1.6"/><circle cx="12.6" cy="18" r="1.7"/><path d="M16.2 2.4a5.4 5.4 0 0 1 5.4 5.4c0 3.4-2.6 5.4-5.4 8.6-2.8-3.2-5.4-5.2-5.4-8.6a5.4 5.4 0 0 1 5.4-5.4Zm0 3.2a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4Z" fill-rule="evenodd"/></g>`),
   /** A sprig with a drop on it: what the Queen asks for. */
   quest: svg(`${line('M12 21.4V11.6M12 15.4c-3.8.4-6.4-1.2-7.4-4.6 3.8-.6 6.4 1 7.4 4.6ZM12 12.6c3.8.4 6.4-1.2 7.4-4.6-3.8-.6-6.4 1-7.4 4.6Z', 1.9)}<circle cx="12" cy="5.4" r="2.7" fill="currentColor"/>`),
   /** On the screen, and done. */
