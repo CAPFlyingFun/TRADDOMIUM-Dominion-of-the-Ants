@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { setOrigin, toLocal } from '../../src/engine/world/origin';
 import { newBody, type AntBody } from '../../src/game/ants/body';
-import { AntCamera } from '../../src/game/controls/AntCamera';
+import { AntCamera, type Rail } from '../../src/game/controls/AntCamera';
 import type { ControlFrame } from '../../src/game/controls/Controls';
 import { angleBetween, IGNORE_TILT, ViewFrame } from '../../src/game/controls/viewFrame';
 import { CombinedSurface, type Solid, type SurfaceHit, type SurfaceWorld } from '../../src/game/ground/surface';
@@ -436,6 +436,69 @@ describe('staying out of things', () => {
     ground.asked = 0;
     camera.follow(body, L, ground, 0);
     expect(ground.asked).toBe(0);
+  });
+});
+
+describe('down a worm’s tunnel', () => {
+  const WIDE = 0.71;
+  /** One that goes along z, with its middle 5 cm up. */
+  const rail = (body: AntBody): Rail => ({ along: v3(0, 0, 1), up: v3(0, 1, 0), wide: WIDE, at: (on, out) => set(out, HERE.wx, 5, body.at.wz + on) });
+  /** So far round from its roof she stands on its wall. */
+  const down = (round: number, full = false) => {
+    const lens = new THREE.PerspectiveCamera(60, 844 / 390, 0.04, 6000), camera = new AntCamera(lens), body = newBody('worker', world(HERE.wx + Math.sin(round) * WIDE, HERE.wz), 5 + Math.cos(round) * WIDE);
+    set(body.up, -Math.sin(round), -Math.cos(round), 0);
+    set(body.forward, 0, 0, 1);
+    const run = (seconds: number, input: Partial<ControlFrame> = {}): void => {
+      for (let t = 0; t < seconds; t += DT) {
+        body.at = world(body.at.wx, body.at.wz + body.speed * DT);
+        camera.aim({ ...IDLE, ...input });
+        camera.follow(body, L, open(), DT, { rail: rail(body), full });
+      }
+      lens.updateMatrixWorld(true);
+    };
+    const off = (): number => Math.hypot(lens.position.x - toLocal(HERE).lx, lens.position.y - 5);
+    const seen = (): THREE.Vector3 => {
+      const at = toLocal(body.at);
+      return new THREE.Vector3(at.lx, body.height, at.lz).project(lens);
+    };
+    return { lens, camera, body, run, off, seen };
+  };
+
+  it('stays between its walls and has her in the picture, whichever wall she is on and with a worm in there too', () => {
+    for (const full of [false, true]) for (let round = 0; round < 6.2; round += 0.5) {
+      const t = down(round, full);
+      t.run(2);
+      expect(t.off()).toBeLessThan(WIDE - 0.2);
+      const { x, y, z } = t.seen();
+      expect(Math.abs(x)).toBeLessThan(0.6);
+      expect(Math.abs(y)).toBeLessThan(0.6);
+      expect(z).toBeLessThan(1);
+      // The right way up on every wall.
+      expect(new THREE.Vector3(0, 1, 0).applyQuaternion(t.lens.quaternion).y).toBeGreaterThan(0.5);
+    }
+  });
+
+  it('keeps under the roof over a worm’s back, and begins looking along it', () => {
+    const t = down(Math.PI, true);
+    t.run(2);
+    expect(t.lens.position.y).toBeGreaterThan(5.4);
+    const across = down(Math.PI);
+    set(across.body.forward, 1, 0, 0.2);
+    across.run(DT);
+    expect(across.camera.ahead.z).toBeGreaterThan(0.99);
+  });
+
+  it('comes round with the tunnel as she goes, but not while the thumb turns it', () => {
+    const t = down(Math.PI);
+    t.run(0.5);
+    t.run(0.4, { turn: 0.04 });
+    const turned = t.camera.ahead.z;
+    expect(turned).toBeLessThan(0.7);
+    t.run(1);
+    expect(t.camera.ahead.z).toBeCloseTo(turned, 5);
+    t.body.speed = 5;
+    t.run(1.5);
+    expect(t.camera.ahead.z).toBeGreaterThan(0.99);
   });
 });
 
