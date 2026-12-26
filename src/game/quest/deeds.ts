@@ -38,6 +38,7 @@ export interface Passed {
   readonly height: number;
   readonly region: string;
   readonly mode: 'surface' | 'air' | 'water';
+  readonly asleep: boolean;
   /** She has done something lately. One who has put the phone down is alive, but isn't playing. */
   readonly active: boolean;
   /** cm she got on in it by herself, on her feet or on her wings. */

@@ -10,7 +10,7 @@
 import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
 import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
-import { GROUND_SHADERS, COLONY_COUNTS, HELPER_COUNTS, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type ColonyCount, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
+import { GROUND_SHADERS, COLONY_COUNTS, HELPER_COUNTS, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type ColonyCount, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { buildLifeTests, type LifeTrials } from './LifeTests';
@@ -18,6 +18,7 @@ import { motion, MOTION_WORDS } from './motion';
 import { SharePage } from './SharePage';
 import { TILT_MODES, type TiltMode } from './tilt';
 import { TUNED, wordOf } from '../tune/autoRun';
+import { TunedPanel } from '../tune/TunedPanel';
 import { Choices, heading, OwnSlider, Press, saying, Slider, Switch } from './widgets';
 import { WorldPage } from './WorldPage';
 
@@ -73,7 +74,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   tune: ['holdFps', 'autoLocks'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
-  controls: ['lock', 'tilt', 'tiltSense', 'pitchSense'],
+  controls: ['lock', 'minimap', 'mapUp', 'mapShape', 'tilt', 'tiltSense', 'pitchSense'],
 };
 
 const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings' };
@@ -255,12 +256,14 @@ export class SettingsScreen {
     const { mine, onAuto, onResume } = this.options;
     into.append(saying('The game tries different settings on your phone and shows you the best it found. You choose whether to keep them.'));
     this.dial(into, 'holdFps', 'Auto sharpness aims for this too.');
-    into.append(new Press('set-tune-start', 'Find settings', 'Start', () => {
+    into.append(new Press('set-tune-start', 'Find the best settings', 'Start', () => {
       onResume();
       onAuto?.();
-    }, 'Stand on the ground somewhere busy first. It takes one to two minutes, and she stands still meanwhile.').element);
+    }, 'Measures the place you’re in. Do it once deep in a nest and once outside, somewhere busy. It takes about two minutes, and you stand still.').element);
     const back = new Press('set-tune-back', 'Settings from before', 'Put back', () => mine.putBack(), 'What you had before you kept the last ones it found.');
-    into.append(back.element, heading('Lock what you want to keep as it is'));
+    const measured = new TunedPanel(mine);
+    this.shows.push(() => measured.show());
+    into.append(back.element, heading('What your phone can do'), measured.element, heading('Lock what you want to keep as it is'));
     for (const { id, label } of TUNED) {
       const row = new Switch(`Lock ${label.toLowerCase()}`, (on) => mine.change({ autoLocks: TUNED.map((t) => t.id).filter((t) => (t === id ? on : mine.now.autoLocks.includes(t))) }));
       this.shows.push((s) => {
@@ -324,6 +327,15 @@ export class SettingsScreen {
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }), 'Slide the joystick into the padlock and she keeps going by herself.');
     this.shows.push((s) => lock.show(s.lock));
     into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size, and save, load or share a layout.').element, lock.element);
+    const map = new Switch('Minimap', (on) => mine.change({ minimap: on }), 'What lies around you. Tap it for the big map, which is in the menu too.');
+    const up = new Choices<MapUp>('Top of the minimap', MAP_UPS, (id) => mine.change({ mapUp: id })), shape = new Choices<MapShape>('Shape of the minimap', MAP_SHAPES, (id) => mine.change({ mapShape: id }));
+    this.shows.push((s) => {
+      map.show(s.minimap);
+      up.show(s.mapUp);
+      shape.show(s.mapShape);
+      up.element.hidden = shape.element.hidden = !s.minimap;
+    });
+    into.append(map.element, up.element, shape.element);
     if (tutorial !== undefined) {
       const taught = new Switch('Tutorial', (on) => tutorial.set(on), 'Short hints, and one quest at a time until the first ones are done. Off, you track up to three.');
       this.shows.push(() => taught.show(tutorial.on()));

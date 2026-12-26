@@ -264,6 +264,21 @@ export const TRAIL = Object.freeze({
 });
 
 /**
+ * THE MAPS (`map/`). `closest`: cm of the world to a point of the screen where the big one is nearest; it goes out to the whole island, `step` times as far with each press, in `glide` s.
+ * The small one shows `ground` on her feet, `air` once she has flown for `settles` s, and `nest` in a nest, all cm to a point. It keeps the ground drawn `spare` points
+ * past its rim, and only that moves as she goes. A canvas has at most `dots` dots to a point. What is marked is looked up `marks` times a second.
+ * `finest`: cm to a dot of the finest pieces of ground. They are made a little at a time, `making` ms a frame while she plays and `open` with the big map before her, and so many are `kept` of each.
+ * `veil`: how much of the ground she hasn't been near is hidden, on the small map and on the big one; that thins out between the two scales of `veiled`, where nothing small is shown any more.
+ * `resources`: from how far out food and water are left off, cm to a point. `waypoints`: the most she can have.
+ */
+export const MAPS = Object.freeze({
+  closest: 0.625, step: 4, glide: 0.28, dots: 2, marks: 4,
+  small: Object.freeze({ ground: 2.5, air: 10, nest: 0.62, settles: 0.8, spare: 26 }),
+  finest: 1.25, making: 0.8, open: 7, kept: Object.freeze({ small: 48, big: 260 }),
+  veil: Object.freeze({ small: 0.55, big: 0.8 }), veiled: Object.freeze([5, 60] as const), resources: 12, waypoints: 12,
+});
+
+/**
  * LIGHT IN A NEST (`nest/nestLight.ts`). `sky`: how far in, cm, the light of the sky falls to a third. `sun`: how far in a sunbeam
  * begins to fade, and where it is gone. Where none of that comes there is a dim light everywhere, `base`, and more of it
  * round her, `near`, which has halved `reach` cm off. Ants take `ants` times as much of it.
@@ -271,6 +286,25 @@ export const TRAIL = Object.freeze({
  * Daylight is seen from 24 cm at the most, and catching up takes a few frames.
  */
 export const CAVE = Object.freeze({ sky: 7, sun: Object.freeze([9, 18] as const), base: 0.08, near: 0.46, reach: 5.5, ants: 2, wakes: 32 });
+
+/**
+ * WHAT SHE DISCOVERS as she goes (`discovery/`), for the fog on the maps. `island`: so far round her, cm, the map of the island is known: 500 m. Walking it takes her
+ * well over an hour and flying it 12 minutes, so in the air the fog gives way every few minutes, and where a beacon takes her
+ * there is a clearing one can see on the map of the whole island. v0's 2 km would hardly ever have moved.
+ * `ground`: the map round her, in cells of so many cm, known to `radius` cm from her, in at most so many `squares` of 32 by 32 cells: one is 6.4 m across, so that is a kilometre in a line.
+ * `nest`: cm of tunnel known to either side of where she is (`ahead`) and out of a room she is in (`glimpse`), and how near a `mouth` she has to come.
+ * Farther than `jump` cm in one frame she was put there, and saw nothing on the way. `every`: written down that often at the most, s.
+ */
+export const DISCOVERY = Object.freeze({
+  island: 50_000, ground: Object.freeze({ cell: 20, radius: 110, squares: 160 }), nest: Object.freeze({ ahead: 4, glimpse: 5, mouth: 5 }), jump: 100, every: 4,
+});
+
+/**
+ * THE MAP OF A NEST (`map/nestMap.ts`), by how much higher or lower than she a place is, cm: to `own` it is as bright as can be, and at `far` as dim as it gets.
+ * It is drawn anew when she is `step` higher or lower. `through`: how much of what is on her own level shows through what lies over it, 0..1.
+ * Where she hasn't gone on yet a tunnel is seen for another `stub` cm. `dots`: the most a kept picture may have.
+ */
+export const NEST_MAP = Object.freeze({ own: 2, far: 11, step: 1, through: 0.62, stub: 6, dots: 2_400_000 });
 
 /** The soft spot under her where no shadow map draws her own shade: how dark in the middle, and how wide, in body lengths. */
 export const SPOT = Object.freeze({ dark: 0.95, wide: 0.8 });
@@ -327,6 +361,12 @@ export const SHARPNESS_AUTO = Object.freeze({
   least: 1, most: 3, start: 1.5, step: 0.05, stride: 0.1, every: 0.5, slow: 0.95, fair: 0.985, quick: 1.12,
   tries: Object.freeze({ first: 1, unsure: 3, proven: 3, longest: 20 }),
 });
+
+/**
+ * Sharper deep in the nest (`tune/Sharper.ts`), where that was measured. `after`: so long she has been in there first, s. `up`
+ * and `back`: dots a point at a time, and how often, s. Back is quicker: from where it begins to the mouth it is a second or two.
+ */
+export const SHARPER_INSIDE = Object.freeze({ after: 8, up: Object.freeze({ step: 0.05, every: 0.5 }), back: Object.freeze({ step: 0.1, every: 0.2 }) });
 
 export const DEFAULT_SETTINGS: WorldSettings = Object.freeze(
   Object.fromEntries(SETTING_SPECS.map((s) => [s.id, s.value])) as unknown as WorldSettings,

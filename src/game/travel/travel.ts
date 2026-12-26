@@ -18,6 +18,8 @@ import type { Beacon, NoTravel } from './contract';
 export const HERE = 60;
 /** ms she has to have stood still before she goes, and ms from one arrival, or from waking, until she can go again. */
 export const STILL_MS = 1_000, AGAIN_MS = 20_000;
+/** ms after a bite until she can go: nobody gets out of a fight by travelling (Joshua). */
+export const FOUGHT_MS = 30_000;
 /** Of how many regions next to one she knows she has heard. With fewer than six some of the island could never be reached from Keālia. */
 const NEIGHBOURS = 6;
 
@@ -68,6 +70,12 @@ export interface Traveller {
   readonly still: number;
   /** ms since she last came from a journey, woke, or was hurt. */
   readonly since: number;
+  /**
+   * ms since she last bit something. Left out, nobody knows of a fight. There are fights only in a world of one's own so far, and the host
+   * hears of none until something has been brought down, so it is the phone that says so (`World.noTravel`). Once players can fight
+   * one another the host has to know by itself.
+   */
+  readonly fought?: number;
 }
 
 /** Why she can't go there, or null: she can. */
@@ -77,6 +85,7 @@ export function whyNot(her: Traveller, to: string): NoTravel | null {
   if (place === null || !(own || knownTo(her.profile, her.home).some((b) => b.name === to))) return 'unknown';
   if (placeHere(her.at, her.home) === null || near(her.at, place)) return 'notHere';
   if (her.holds) return 'carrying';
+  if ((her.fought ?? Infinity) < FOUGHT_MS) return 'fought';
   if (her.still < STILL_MS) return 'moving';
   return her.since < AGAIN_MS ? 'soon' : null;
 }

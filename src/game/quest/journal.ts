@@ -14,6 +14,8 @@ function seeksOf({ goal }: Quest, { nest, status }: QuestState): Seeks | null {
   if (status === 'done') return null;
   if (goal.do === 'deliver') return { sort: 'seed', nest };
   if (goal.do === 'eat' || goal.do === 'drink') return { sort: goal.do === 'eat' ? 'food' : 'water', of: goal.of.filter((what) => what !== 'crop') };
+  if (goal.do === 'explore') return { sort: 'explore' };
+  if (goal.do === 'sleep') return { sort: 'home', nest };
   const top = landmarkOf(nest);
   return top === null ? null : { sort: 'climb', name: top.name, at: top.at, height: top.height, what: top.what };
 }

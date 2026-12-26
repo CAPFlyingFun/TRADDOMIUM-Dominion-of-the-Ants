@@ -5,6 +5,8 @@
  */
 import { INFO_CHOICES, type InfoChoice } from '../mine';
 import type { Journal } from '../quest/view';
+import type { Maps } from '../map/Maps';
+import { MapScreen } from '../map/MapScreen';
 import { JournalScreen, type JournalOptions } from './JournalScreen';
 import { TravelPage, type TravelOptions } from './TravelPage';
 import type { Ways } from '../ui/ways';
@@ -13,9 +15,11 @@ import { Choices } from './widgets';
 
 export type { PicturesNow } from './SettingsScreen';
 
-type PanelPage = 'home' | 'journal' | 'settings' | 'travel';
+type PanelPage = 'home' | 'journal' | 'map' | 'settings' | 'travel';
 
-export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'onResume'>, Pick<JournalOptions, 'pins' | 'onPinned'>, Pick<TravelOptions, 'onTravel'> {
+export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'onResume'>, Pick<JournalOptions, 'pins' | 'onPinned'>, Pick<TravelOptions, 'onTravel' | 'noTravel'> {
+  /** What the big map is drawn from. Left out: there is none. */
+  readonly maps?: Maps;
   readonly onLeave: () => void;
   readonly onOpen: (open: boolean) => void;
 }
@@ -25,6 +29,7 @@ export class Panel {
   private readonly settings: SettingsScreen;
   private readonly journal: JournalScreen;
   private readonly travel: TravelPage;
+  private readonly map: MapScreen | null;
   private readonly offMine: () => void;
 
   constructor(private readonly options: PanelOptions) {
@@ -35,6 +40,7 @@ export class Panel {
       <section class="panel-home" role="dialog" aria-modal="true" aria-label="Menu">
         <button type="button" class="panel-big panel-resume">Resume</button>
         <button type="button" class="panel-big panel-journal" hidden>Journal</button>
+        <button type="button" class="panel-big panel-map">Map</button>
         <button type="button" class="panel-big panel-settings">Settings</button>
         <button type="button" class="panel-big panel-leave">Leave</button>
         <p class="panel-where" hidden></p>
@@ -50,8 +56,11 @@ export class Panel {
     const ways = { onBack: () => this.turnTo('home'), onResume: () => this.close() };
     this.settings = new SettingsScreen({ ...options, ...ways });
     this.journal = new JournalScreen({ pins: options.pins, onPinned: options.onPinned, ...ways });
-    this.travel = new TravelPage({ onTravel: options.onTravel, onResume: ways.onResume });
-    element.append(this.settings.element, this.journal.element, this.travel.element);
+    this.travel = new TravelPage({ onTravel: options.onTravel, noTravel: options.noTravel, onResume: ways.onResume });
+    this.map = options.maps === undefined ? null : new MapScreen({ maps: options.maps, onTravel: options.onTravel, onResume: ways.onResume });
+    element.append(this.settings.element, this.journal.element, this.travel.element, ...(this.map === null ? [] : [this.map.element]));
+    find('map').hidden = this.map === null;
+    find('map').addEventListener('click', () => this.turnTo('map'));
 
     find('resume').addEventListener('click', () => this.close());
     find('journal').addEventListener('click', () => this.turnTo('journal'));
@@ -71,8 +80,9 @@ export class Panel {
 
   open(page: PanelPage = 'home'): void {
     if (this.isOpen) return;
-    this.turnTo(page);
+    // Shown first: the map has to be laid out to know how large it is.
     this.element.hidden = false;
+    this.turnTo(page);
     this.options.onOpen(true);
   }
 
@@ -81,6 +91,7 @@ export class Panel {
     this.settings.show(false);
     this.journal.show(false);
     this.travel.show(false);
+    this.map?.show(false);
     this.element.hidden = true;
     this.options.onOpen(false);
   }
@@ -106,6 +117,13 @@ export class Panel {
     this.travel.tell(ways);
   }
 
+  /** Once a frame. `soon`: it is time to look again at what changes slowly. */
+  pass(dt: number, soon: boolean): void {
+    if (!this.isOpen) return;
+    this.map?.pass(dt);
+    if (soon) this.travel.pass();
+  }
+
   /** Where she lives, in words, or ''. */
   tellHome(words: string): void {
     const where = this.element.querySelector('.panel-where') as HTMLElement;
@@ -118,6 +136,7 @@ export class Panel {
     this.settings.dispose();
     this.journal.dispose();
     this.travel.dispose();
+    this.map?.dispose();
     this.element.remove();
   }
 
@@ -126,5 +145,6 @@ export class Panel {
     this.settings.show(page === 'settings');
     this.journal.show(page === 'journal');
     this.travel.show(page === 'travel');
+    this.map?.show(page === 'map');
   }
 }

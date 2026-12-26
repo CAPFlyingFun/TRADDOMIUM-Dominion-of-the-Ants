@@ -24,7 +24,7 @@ if (import.meta.env.PROD) {
     },
     navigate: (href) => location.replace(href),
     rewrite: (href) => history.replaceState(history.state, '', href),
-    mayReload: () => !game.playing,
+    mayReload: () => game.idle,
     now: () => Date.now(),
     onVisible: (cb) => {
       const on = (): void => {
