@@ -96,9 +96,14 @@ export class QueenCard {
     element.innerHTML = '<p><small>The Queen</small><span></span></p><div><strong></strong><span></span></div>';
     element.addEventListener('click', () => {
       element.blur();
-      this.left = 0;
-      element.hidden = true;
+      this.hush();
     });
+  }
+
+  /** What she was saying is of no more use. */
+  hush(): void {
+    this.left = 0;
+    this.element.hidden = true;
   }
 
   /** `first`: the first thing she is to do, if there is any. */

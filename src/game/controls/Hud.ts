@@ -427,6 +427,8 @@ export class Hud {
     this.out.show(school);
     if (school === was) return false;
     this.school = school;
+    // Of what was to be done on the one side nothing goes for the other.
+    if (moved) this.queen.hush();
     if (moved && school !== null) {
       // Once more from the first thing on.
       this.pins.startAfresh();

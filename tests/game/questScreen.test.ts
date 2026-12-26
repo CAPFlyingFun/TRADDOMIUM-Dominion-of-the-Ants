@@ -247,6 +247,15 @@ describe('the Queen', () => {
     play(3, OUTSIDE, { school: null });
     expect(card()).toMatch(/how you’ve grown/);
     expect(way().hidden).toBe(true);
+    // On a visit there is a way out as soon as she wants one, and what was said in there isn't said on outside.
+    const visits = { visits: true, through: false, mayGo: true };
+    play(20, OUTSIDE, { school: null });
+    play(2, SAMPLE_JOURNAL, { school: visits });
+    expect(card()).toMatch(/A First Drink/);
+    play(0.2, OUTSIDE, { school: null });
+    expect(card()).toBeNull();
+    play(3, OUTSIDE, { school: null });
+    expect(card()).toBeNull();
   });
 
   it('greets whoever was here before once, and every new life', () => {

@@ -37,6 +37,7 @@ export class LessonCard {
   readonly pointer = document.createElement('div');
   private shown: Lesson | null = null;
   private praised = false;
+  private school: SchoolNow | null = null;
   private frames = 0;
   private at = '';
   private readonly beside: Beside;
@@ -81,8 +82,9 @@ export class LessonCard {
   /** Once a frame. `free`: nothing else is being said just now. `school`: how it is with her in the tutorial anthill. */
   show(free: boolean, school: SchoolNow | null = null): void {
     const { element, pointer, options: { lessons } } = this, now = free ? lessons.now : null;
-    if (now !== this.shown || lessons.praised !== this.praised) {
+    if (now !== this.shown || lessons.praised !== this.praised || school !== this.school) {
       this.shown = now;
+      this.school = school;
       this.praised = lessons.praised;
       this.frames = 0;
       this.at = '';

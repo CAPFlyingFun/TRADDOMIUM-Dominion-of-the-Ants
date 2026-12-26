@@ -1,8 +1,9 @@
 /**
  * TWO PLAYERS IN ONE ROOM, for real: the built game in two headless pages, and
- * the real server running on this machine. One ant walks; the other page has to
- * see her where she is, and both travel to another region and back. Starts and
- * stops everything itself.
+ * the real server running on this machine. Both begin in the tutorial anthill,
+ * and go out when the room's maker has allowed it. One ant walks; the other page
+ * has to see her where she is, and both travel to another region and back. Starts
+ * and stops everything itself.
  *
  *   npm run relay:try                     builds the game first
  *   node scripts/two-players.mjs [out-dir] [--no-build] [--restart]
@@ -211,6 +212,40 @@ try {
   check(a.status.state === 'online' && b.status.state === 'online' && b.status.players === 2, 'both are in the room and each counts two people');
   check(b.other.length > 0 && a.other.length > 0, 'each can see the other');
   check(gapOf(a.mine.at(-1), b.mine.at(-1)) > 1, `they arrived ${gapOf(a.mine.at(-1), b.mine.at(-1)).toFixed(1)} cm apart`);
+
+  // As everybody who is new they are in the tutorial anthill, with the grown ants of that nest, and nobody can skip it unless the room says so.
+  const lives = ({ page }) => page.evaluate(() => {
+    const { link, inside } = window.dominion, { body, home, colony } = inside;
+    return { school: link.profile.school.state, how: link.profile.school.how, nest: home.site.name, in: home.hasIn(body), place: document.querySelector('.hud-place').textContent, open: link.profile.quests.filter((q) => q.status === 'open').map((q) => q.id), mates: link.matesAbout().length + colony.ants().length, regions: Object.keys(link.regions).length, down: inside.life.down };
+  });
+  const wants = ({ page }, way) => page.evaluate((w) => {
+    const { link } = window.dominion;
+    window.told = [];
+    link.onNo((words) => window.told.push(words));
+    link.ask({ ask: 'school', way: w });
+  }, way);
+  await Promise.all([play(anna, 2500), play(ben, 2500)]);
+  let [one, two] = [await lives(anna), await lives(ben)];
+  check(one.school === 'in' && two.school === 'in' && one.nest === 'n:1' && two.nest === 'n:1' && one.in && two.in, `both begin in the tutorial anthill: "${one.place}"`);
+  check(one.open.join() === 'first-steps' && two.open.join() === 'first-steps', 'and each has her first lesson');
+  check(one.mates === 4 && two.mates === 4, `each sees the grown ants of that nest: ${one.mates} and ${two.mates}`);
+  check(one.regions === 0, 'and neither of them counts in any region');
+  await face(ben);
+  await shot(ben, 'ben-sees-anna-in-the-tutorial-anthill');
+  await wants(ben, 'skip');
+  await Promise.all([play(anna, 700), play(ben, 700)]);
+  const refused = await ben.page.evaluate(() => window.told.join());
+  two = await lives(ben);
+  check(two.school === 'in' && refused !== '', `Ben can’t skip it: "${refused}"`);
+  await anna.page.evaluate(() => window.dominion.link.requestSettings({ allowSkipping: 1 }));
+  await Promise.all([play(anna, 700), play(ben, 700)]);
+  await Promise.all([wants(anna, 'skip'), wants(ben, 'skip')]);
+  for (let i = 0; i < 40 && (i < 3 || (await lives(anna)).down || (await lives(ben)).down); i++) await Promise.all([play(anna, 500), play(ben, 500)]);
+  [a, b] = await Promise.all([play(anna, 1500), play(ben, 1500)]);
+  [one, two] = [await lives(anna), await lives(ben)];
+  check(one.how === 'skipped' && two.how === 'skipped' && one.nest === 'n:0' && two.nest === 'n:0' && one.in && two.in, 'Anna’s room allows it now, and both come out in the first nest');
+  check(a.status.refused === 0 && b.status.refused === 0, 'with nothing refused');
+  check(gapOf(b.other.at(-1), a.mine.at(-1)) < 0.05 && gapOf(a.mine.at(-1), b.mine.at(-1)) > 0.5, `${gapOf(a.mine.at(-1), b.mine.at(-1)).toFixed(1)} cm from each other, and Ben sees Anna where she is`);
 
   // What each of them has in her jaws or sees lying about.
   const things = ({ page }) => page.evaluate(() => {

@@ -15,8 +15,9 @@ import { CombinedSurface, newHit } from '../../src/game/ground/surface';
 import { SLEEP_SECONDS } from '../../src/game/life/needs';
 import { nestAround, NESTS, nestNear, siteOf, type NestSite } from '../../src/game/nest/catalog';
 import { HomeNest } from '../../src/game/nest/HomeNest';
-import { queenPlace, wakePlace } from '../../src/game/nest/plan';
-import { birthSpot, cleared, CLEARED, planOf, wakeSpot } from '../../src/game/nest/site';
+import { queenPlace, roomOf, wakePlace } from '../../src/game/nest/plan';
+import { birthSpot, cleared, CLEARED, planOf, SCHOOL_SITE, wakeSpot } from '../../src/game/nest/site';
+import { schoolPlan } from '../../src/game/school/place';
 import { Host } from '../../src/game/net/Host';
 import { newWirePose, STEPS_PER_CM } from '../../src/game/net/pose';
 import { PROTOCOL, writeClaim } from '../../src/game/net/protocol';
@@ -189,6 +190,29 @@ describe('the nest she is at', () => {
     expect(phone.changes.map((c) => c.to)).toEqual(['n:41', 'n:42']);
     expect(phone.changes[1].far).toBeGreaterThan(900);
     expect(phone.home.nest.design).toBe(3);
+  }, 60_000);
+
+  it('is the tutorial anthill as long as she is in it, whatever lies nearer, and as soon as she is put out the nest she is put at', () => {
+    const below = SCHOOL_SITE, queen = birthSpot(0, 1, below);
+    phone = new Phone(queen);
+    const { home } = phone, inside = (at: WorldPoint, floor: number): void => {
+      const { lx, lz } = toLocal(at), height = home.nest.base + floor + 1;
+      home.update(new THREE.Vector3(lx, height, lz), new THREE.Vector3(lx, height + 1, lz), phone.settings, 1 / 30);
+    };
+    expect(home.site.name).toBe('n:41');
+    home.closed = below;
+    home.settle(queen);
+    expect([home.site.name, home.nest.plan.mouths.length, home.school !== null, home.water.length > 0]).toEqual([below.name, 0, true, true]);
+    for (let i = 0; i < 60; i += 1) inside(queen, roomOf(home.nest.plan, 'queen').floor);
+    // Nothing of the world outside is seen from in there, and nothing of it from the world.
+    expect([home.site.name, home.inside, home.outside, home.school!.group.parent !== null]).toEqual([below.name, true, false, true]);
+    // The camera keeps out of the root.
+    const { top } = schoolPlan();
+    expect(home.standing.solidsNear(world(below.at.wx + top.x, below.at.wz + top.z), home.nest.base + top.y, 1).length).toBeGreaterThan(0);
+    home.closed = null;
+    home.settle(nest('n:0').at);
+    expect([home.site.name, home.school, home.water.length, home.standing.solidsNear(nest('n:0').at, home.nest.base - 10, 20).length]).toEqual(['n:0', null, 0, 0]);
+    phone.frame(nest('n:0').at);
   }, 60_000);
 
   it('does not go to and fro when she stands on the line between two', () => {
