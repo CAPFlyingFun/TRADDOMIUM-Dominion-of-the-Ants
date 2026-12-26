@@ -36,6 +36,8 @@ export interface Led {
   readonly height: number;
   readonly heading: number;
   readonly wild: number;
+  /** How fast that goes, 1 being as it was made. */
+  readonly tempo?: number;
   readonly limp: boolean;
   /** Its head is in its tunnel. */
   readonly tunnel: boolean;
@@ -59,6 +61,7 @@ interface Worm {
   alarmed: boolean;
   here: boolean;
   wild: number;
+  tempo?: number;
   limp: boolean;
   tunnel: boolean;
 }
@@ -103,7 +106,7 @@ export class WormView {
         worms.set(c.id, w);
       }
       const led = this.led.get(c.id);
-      Object.assign(w, led ?? { at: c.at, height: c.height, heading: c.heading, here: true, wild: 0, limp: false, tunnel: false });
+      Object.assign(w, led ?? { at: c.at, height: c.height, heading: c.heading, here: true, wild: 0, tempo: 1, limp: false, tunnel: false });
       w.alarmed = led === undefined && c.behaviour === 'flee';
     }
     for (const [id, w] of worms) {

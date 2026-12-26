@@ -37,7 +37,7 @@ import { TrailPath } from '../trail/path';
 import { FIGHT } from '../settings';
 import { copy, cross, dot, normalize, set, v3, type Vec3 } from '../vec';
 import { Burrow } from './Burrow';
-import { biteOf, BITES, HELP, isPrey, Prey, PREY } from './prey';
+import { biteOf, BITES, HELP, isPrey, Prey, PREY, TEMPO } from './prey';
 import { planBurrow, WIDE } from './tunnel';
 
 export interface FightOptions {
@@ -452,7 +452,7 @@ export class Fight {
     }
     const { prey, way } = foe, there = way !== null && foe.step >= way.length - 1;
     prey.step(dt, { open: way === null || burrow.ready, there: there || way === null });
-    if (prey.mood === 'flees' && way !== null) this.crawl(foe, way, prey.spec.flees * (1 - 0.5 * prey.wild) * dt);
+    if (prey.mood === 'flees' && way !== null) this.crawl(foe, way, prey.spec.flees * TEMPO * (1 - 0.5 * prey.wild) * dt);
     const eaten = prey.mood === 'dead' && prey.since > 3 && !link.stock.has(foe.name, link.worldMs()), done = prey.mood === 'away' || (prey.mood === 'rests' && way === null) || (prey.mood === 'dead' && (prey.since > prey.spec.lies * 60 || eaten));
     if (done || insects.find(foe.id) === null) {
       insects.away(foe.id, prey.spec.away * 60);
@@ -461,7 +461,7 @@ export class Fight {
       this.offer(null);
       return;
     }
-    const led: Led = { at: world(foe.at.wx, foe.at.wz), height: foe.height, heading: foe.heading, wild: prey.wild, limp: prey.mood === 'dead', tunnel: foe.inside, here: true };
+    const led: Led = { at: world(foe.at.wx, foe.at.wz), height: foe.height, heading: foe.heading, wild: prey.wild, tempo: TEMPO, limp: prey.mood === 'dead', tunnel: foe.inside, here: true };
     insects.lead(foe.id, led);
     this.offer(prey.mood === 'dead' ? foe : null);
   }
