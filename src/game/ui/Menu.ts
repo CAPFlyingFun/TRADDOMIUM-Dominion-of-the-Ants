@@ -114,6 +114,11 @@ export class Menu {
     if (at !== null) at.textContent = words;
   }
 
+  /** She is on the title page, and has nothing begun. */
+  get atRest(): boolean {
+    return this.screen === 'home' && (this.find('.m-modal') as HTMLElement).hidden;
+  }
+
   dispose(): void {
     this.leaveStage();
     this.hatch?.dispose();
