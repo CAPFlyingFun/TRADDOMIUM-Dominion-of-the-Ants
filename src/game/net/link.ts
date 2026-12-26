@@ -21,6 +21,7 @@ import type { Vec3 } from '../vec';
 import { Host, type RoomSave } from './Host';
 import { HostedLink } from './HostedLink';
 import { localWire } from './loopback';
+import type { MateLine } from './MateLine';
 import { STEP_MS, type Regions, type Trial } from './protocol';
 import type { ThingState, WireHold, WireSpot } from './things';
 
@@ -76,6 +77,10 @@ export interface WorldLink {
   /** Once a frame: where my ant is, and what she looks like doing it. Null while there is nothing to say about that: she is dead, or still waking. */
   update(pose: AntPose | null, growth: number): void;
   others(): readonly RemoteAnt[];
+  /** Nestmates: walking them, calling them, and how it is with them (`colony/`). */
+  readonly mates: MateLine;
+  /** Those of them that another phone walks, where to draw them right now. */
+  matesAbout(): readonly RemoteAnt[];
   /** The host said no and this is where she really is. */
   onCorrection(cb: (pose: AntPose) => void): () => void;
   /** My own id in this world, as in `ThingState.by`. */

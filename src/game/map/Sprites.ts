@@ -12,9 +12,9 @@ const PLATE = 'rgba(34, 22, 13, 0.95)', SHADE = 'rgba(13, 8, 3, 0.85)', CREAM = 
 const TAU = Math.PI * 2;
 
 /** How wide each is on the big map, points. The small one has them at a share of that. */
-const WIDE: Readonly<Record<MapMark['kind'], number>> = { home: 28, nest: 21, beacon: 22, quest: 26, resource: 15, colony: 11, ally: 11, waypoint: 24, landmark: 17 };
+const WIDE: Readonly<Record<MapMark['kind'], number>> = { home: 28, nest: 21, beacon: 22, quest: 26, resource: 15, colony: 11, ally: 11, waypoint: 24, landmark: 17, event: 30 };
 /** What lies on top of what. */
-export const ORDER: Readonly<Record<MapMark['kind'], number>> = { resource: 0, landmark: 1, nest: 2, beacon: 3, colony: 4, ally: 5, home: 6, quest: 7, waypoint: 8 };
+export const ORDER: Readonly<Record<MapMark['kind'], number>> = { resource: 0, landmark: 1, nest: 2, beacon: 3, colony: 4, ally: 5, home: 6, quest: 7, waypoint: 8, event: 9 };
 /** Room round a mark for its shade, points. */
 const ROOM = 3;
 
@@ -101,7 +101,7 @@ export class Sprites {
     ink.shadowColor = SHADE;
     ink.shadowBlur = 3;
     switch (kind) {
-      case 'quest': {
+      case 'quest': case 'event': {
         // As on the compass.
         const face = new Path2D(hexagon(24, 26));
         ink.save();

@@ -1,11 +1,11 @@
 /**
- * WHAT SHE IS AT, at the edge of the screen: a line for each quest that stands there. Its head opens the journal, the arrow
- * folds it to a small mark and back. It is a piece of the layout like the rest.
+ * WHAT SHE IS AT, under the small map: a line for each quest that stands there, and no more than that. A tap on it opens the
+ * journal, the arrow folds it to a small mark and back. It is a piece of the layout like the rest.
  *
  * What the tutorial has to say hangs under it (`LessonCard.ts`), and goes wherever it is put.
  *
- * Its box keeps its size whatever is in it: a piece that was moved is held by its middle, and would wander as quests come
- * and go.
+ * Its box is as high as one line whatever is in it, and more of them hang out below: a piece that was moved is held by its
+ * middle, and would wander as quests come and go.
  */
 import type { QuestRow } from '../quest/view';
 import { TINTS } from '../guide/aims';
@@ -31,9 +31,11 @@ export class QuestTracker {
     const { element } = this;
     element.className = 'hud-quests';
     element.innerHTML = `
-      <div class="quests-plate"><ul></ul></div>
-      <button type="button" class="quests-head" aria-label="Quests. Open the journal">${ICONS.quest}<span>Quests</span></button>
-      <button type="button" class="quests-fold">${ICONS.quest}${ICONS.caret}</button>`;
+      <div class="quests-box">
+        <div class="quests-plate"><ul></ul></div>
+        <button type="button" class="quests-head" aria-label="Quests. Open the journal"></button>
+        <button type="button" class="quests-fold">${ICONS.quest}${ICONS.caret}</button>
+      </div>`;
     this.lines = element.querySelector('ul') as HTMLElement;
     this.fold = element.querySelector('.quests-fold') as HTMLButtonElement;
     const head = element.querySelector('.quests-head') as HTMLElement;

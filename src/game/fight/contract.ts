@@ -3,9 +3,9 @@
  * (`colony/`) knows them. `who` is one of them, by name.
  */
 import type { AntBody } from '../ants/body';
-import type { WorldPoint } from '../../engine/world/coords';
 import type { Vec3 } from '../vec';
 
+/** There as long as there is something to bite: what she fights, or the animal somebody has called about, whether anybody has bitten it yet or not. */
 export interface Hunt {
   /** The animal, by name. */
   readonly prey: string;
@@ -20,15 +20,4 @@ export interface Hunt {
   toward(body: AntBody, who: string): Vec3 | null;
   /** She has let go, or was called away. */
   leave(who: string): void;
-}
-
-/** An animal near her that a call for help would be about, whether anybody has bitten it yet or not. */
-export interface Threat {
-  /** Its name, as in `Hunt.prey`, and what it is called on the screen. */
-  readonly name: string;
-  readonly title: string;
-  /** Where the nearest of it is, and how far from her, cm. */
-  readonly at: WorldPoint;
-  readonly height: number;
-  readonly away: number;
 }

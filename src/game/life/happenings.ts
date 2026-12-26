@@ -7,6 +7,7 @@
  *
  * Pure. The server runs this file.
  */
+import { CROP_KINDS, type CropKind } from './crop';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { readCarcass, type CarcassState } from '../harvest/carcass';
 import { readHold, type WireHold } from '../net/things';
@@ -29,7 +30,9 @@ export type Ask =
   | { readonly ask: 'fell'; readonly prey: string; readonly size: number }
   /** And how it has come to lie; and the tunnel a worm has dug, as far as it is, or that it is no more. The same goes for these. */
   | { readonly ask: 'lies'; readonly carcass: CarcassState }
-  | { readonly ask: 'digs'; readonly tunnel: TunnelState | null };
+  | { readonly ask: 'digs'; readonly tunnel: TunnelState | null }
+  /** A nestmate gives what she has in her crop to those at home: honeydew into the store, water to the brood. So far only nestmates do (`colony/Household.ts`). */
+  | { readonly ask: 'share'; readonly what: CropKind; readonly to: string };
 
 /** What the host says came of it, or of the world going its way. `who` is always the name of a living thing. */
 export type Happened =
@@ -82,11 +85,11 @@ export class Happenings {
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, size, along, hold, carcass, tunnel } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
+  const { ask, from, thing, to, on, prey, size, along, hold, carcass, tunnel, what } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
   switch (ask) {
     case 'eat':
     case 'drink':
-      return sort === 'source' || sort === 'nest' || sort === 'food' || sort === 'player' || sort === 'insect' ? { ask, from: from as string, ...(place === null ? {} : { along: place }) } : null;
+      return sort === 'source' || sort === 'nest' || sort === 'food' || sort === 'player' || sort === 'mate' || sort === 'insect' ? { ask, from: from as string, ...(place === null ? {} : { along: place }) } : null;
     case 'cut': {
       const held = readHold(hold);
       return sort === 'insect' && place !== null && held !== null ? { ask, from: from as string, along: place, hold: held } : null;
@@ -105,6 +108,8 @@ export function readAsk(raw: unknown): Ask | null {
       return sortOf(to) === 'beacon' || sortOf(to) === 'nest' ? { ask, to: to as string } : null;
     case 'fell':
       return sortOf(prey) === 'insect' && typeof size === 'number' && size > 0 && size < 20 ? { ask, prey: prey as string, size } : null;
+    case 'share':
+      return sortOf(to) === 'nest' && CROP_KINDS.includes(what as CropKind) ? { ask, what: what as CropKind, to: to as string } : null;
     case 'spend':
       return STAT_IDS.includes(on as StatId) ? { ask, on: on as StatId } : null;
     default:

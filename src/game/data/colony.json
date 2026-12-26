@@ -1,0 +1,18 @@
+{
+  "nests": {
+    "n:1": { "kinds": ["worker", "soldier", "worker", "worker"], "may": ["tends", "guards", "rests"] }
+  },
+  "rhythm": { "cycle": [420, 660], "rests": [0.17, 0.27], "slots": [3, 5] },
+  "likes": {
+    "worker": { "tends": 1.3, "explores": 2.4, "seed": 3, "sweet": 2.6, "dew": 2.2, "meat": 5, "guards": 0.35, "patrols": 0.35, "escorts": 0.5 },
+    "soldier": { "tends": 0.3, "explores": 0.5, "seed": 0.35, "sweet": 0.35, "dew": 0.5, "meat": 0.8, "guards": 4, "patrols": 4, "escorts": 2 },
+    "flyer": { "tends": 1, "explores": 1, "seed": 1, "sweet": 1, "dew": 1, "meat": 1, "guards": 1, "patrols": 1, "escorts": 1 }
+  },
+  "today": 3,
+  "most": { "tends": 2, "explores": 3, "seed": 2, "sweet": 2, "dew": 2, "meat": 3, "guards": 3, "patrols": 2, "escorts": 2, "rests": 5 },
+  "needs": { "enough": 0.4, "least": 0.25 },
+  "takes": { "leaves": 0.5, "worth": 0.7, "seeds": 8, "seedFrom": 55, "fromHer": 18, "sweetWithin": 260, "low": 3.2 },
+  "ranges": { "near": 48, "far": 165, "patrol": [36, 95], "meatWithin": 300 },
+  "stays": { "tends": [4, 10], "explores": [2, 5], "patrols": [2.5, 6], "guards": [4, 11], "sleepsAfter": 14 },
+  "call": { "within": 45, "most": 5, "soldiersFirst": 14, "resting": 3, "hauling": 5, "guarding": 4, "there": 7, "waits": 45, "stays": 8, "tells": 5, "sees": 45 }
+}

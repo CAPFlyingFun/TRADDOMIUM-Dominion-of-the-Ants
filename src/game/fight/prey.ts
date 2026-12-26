@@ -10,7 +10,6 @@
  * Pure.
  */
 import fight from '../data/fight.json';
-import type { AntKindId } from '../ants/kinds';
 import { ANT_KINDS, type Living } from '../ants/kinds';
 
 export type PreyId = keyof typeof fight.prey;
@@ -41,8 +40,8 @@ export const isPrey = (species: string): species is PreyId => Object.hasOwn(PREY
 /** Seconds from one bite to the next, what one costs her of her stamina, 0..1, and how near her jaws have to be: body lengths, and the least, cm. */
 export const BITES = Object.freeze({ every: fight.bite.every, tires: fight.bite.tires, reach: fight.bite.reach, least: fight.bite.least });
 
-/** Nestmates who come when she calls: what they are, seconds from one of their bites to the next, how much one does of what hers would, and how many seconds they stay on when it is over. */
-export const HELP = Object.freeze({ kinds: fight.help.kinds as readonly AntKindId[], every: fight.help.every, share: fight.help.share, stays: fight.help.stays });
+/** Nestmates who come when she calls (`colony/calls.ts`): seconds from one of their bites to the next, and how much one does of what hers would. */
+export const HELP = Object.freeze({ every: fight.help.every, share: fight.help.share });
 
 /** How strong her jaws are, a grown worker's being 1: by her kind, and by how grown she is. */
 export const jawsOf = ({ kind, growth }: Living): number => ANT_KINDS[kind].bite * (fight.bite.young + (1 - fight.bite.young) * Math.min(1, Math.max(0, growth)));

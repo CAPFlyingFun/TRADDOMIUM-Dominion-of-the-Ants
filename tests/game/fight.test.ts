@@ -335,7 +335,7 @@ describe('what comes of it', () => {
   });
 
   it('is known by the square it hatched in, and only sound words of it pass', () => {
-    expect(insectParts(NAME)).toEqual({ species: 'earthworm', cx: 9, cz: -4 });
+    expect(insectParts(NAME)).toEqual({ species: 'earthworm', cx: 9, cz: -4, n: 1 });
     expect(insectParts('s:dew:1.2.0')).toBeNull();
     const place = placeOf(NAME, 1)!;
     expect(Math.hypot(place.wx - 9.5 * 1600, place.wz + 3.5 * 1600)).toBe(0);

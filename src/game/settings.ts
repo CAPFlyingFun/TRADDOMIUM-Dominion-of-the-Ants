@@ -261,10 +261,10 @@ export const GUIDE = Object.freeze({
 /**
  * A FIGHT (`fight/`). What bites do and what an animal can take is in `data/fight.json`; this is how it is played out. `throws`: from so
  * wild on, 0..1, it throws off whoever stands on it or in its way, `flung` so fast aside and up, cm/s. `told`: so near to its hole,
- * cm, she is shown the way in, and so near to an animal she can call for help against it (`calls`). For so many seconds after a bite she is `busy`, and nothing but the fight is shown.
+ * cm, she is shown the way in. Whoever comes when she calls about one goes for it for `waits` s at the most, if nobody finds a hold on it. For so many seconds after a bite she is `busy`, and nothing but the fight is shown.
  * `shows`: seconds one that was brought down still stands on the screen. `beside`: in its tunnel the camera makes room for a worm no farther from her, cm.
  */
-export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] as const), told: 400, calls: 30, busy: 20, shows: 3, beside: 1.2 });
+export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] as const), told: 400, waits: 60, busy: 20, shows: 3, beside: 1.2 });
 
 /**
  * THE TUNNEL OF A WORM (`fight/tunnel.ts`, `Burrow.ts`), cm. It is as wide as the worm is where it is thickest, and `spare` more all round; its rim is
@@ -308,12 +308,14 @@ export const TRAIL = Object.freeze({
  * `finest`: cm to a dot of the finest pieces of ground. They are made a little at a time, `making` ms a frame while she plays and `open` with the big map before her, and so many are `kept` of each.
  * `veil`: how much of the ground she hasn't been near is hidden, on the small map and on the big one; that thins out between the two scales of `veiled`, where nothing small is shown any more.
  * `resources`: from how far out food and water are left off, cm to a point. `waypoints`: the most she can have.
+ * `smart`: under which share of her bar food and water come onto a map by themselves, and over which they go again.
  */
 export const MAPS = Object.freeze({
   closest: 0.625, step: 4, glide: 0.28, dots: 2, marks: 4,
   small: Object.freeze({ ground: 2.5, air: 10, nest: 0.62, settles: 0.8, spare: 26 }),
   finest: 1.25, making: 0.8, open: 7, kept: Object.freeze({ small: 48, big: 260 }),
   veil: Object.freeze({ small: 0.55, big: 0.8 }), veiled: Object.freeze([5, 60] as const), resources: 12, waypoints: 12,
+  smart: Object.freeze({ under: 0.3, over: 0.6 }),
 });
 
 /**

@@ -61,8 +61,8 @@ export class Keeper {
     this.out.tell(her);
   }
 
-  /** `near`: can she be at the source of this name? */
-  serve(her: Kept, ask: Ask, nowMs: number, worldMs: number, near: (name: string) => boolean): void {
+  /** `near`: can she be at the source of this name? `leaves`: so many points of it she lets be. */
+  serve(her: Kept, ask: Ask, nowMs: number, worldMs: number, near: (name: string) => boolean, leaves = 0): void {
     if ((ask.ask !== 'eat' && ask.ask !== 'drink') || isDead(her.life) || nowMs - her.ateAt < BITE_SECONDS * 1000 * EARLY) return;
     // The bigger she is, the bigger her mouthfuls: it takes her as many to be full at any age.
     const { from } = ask, bar = ask.ask === 'eat' ? 'food' : 'water', what = ask.ask === 'eat' ? 'ate' : 'drank', mouthful = BITE * mostOf(her.life, bar);
@@ -76,7 +76,7 @@ export class Keeper {
     }
     const id = foodOf(from);
     if (id === null || FOODS[id].fills !== bar || !near(from)) return;
-    const { stock } = this, had = her.life[bar], there = stock.left(from, worldMs), amount = there < DREGS ? 0 : takeIn(her.life, bar, Math.min(mouthful, there), FOODS[id].keeps);
+    const { stock } = this, had = her.life[bar], there = stock.left(from, worldMs) - leaves, amount = there < DREGS ? 0 : takeIn(her.life, bar, Math.min(mouthful, there), FOODS[id].keeps);
     if (amount <= 0) {
       // Somebody was quicker, or she is full. Say how it really is with it.
       this.out.source(stock.now(from, worldMs), her);

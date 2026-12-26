@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The tutorial: one line at a time, most of them steps of the quest she is at, and gone once she has done it. */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LessonCard } from '../../src/game/controls/LessonCard';
 import { Lessons, LINGERS, PAUSE, PRAISE, type Sight } from '../../src/game/lessons/Lessons';
 import { LESSONS } from '../../src/game/lessons/list';
@@ -8,7 +8,7 @@ import { QUESTS } from '../../src/game/quest/quests';
 
 const STANDS: Sight = {
   bearing: 0, travelled: 0, food: 0.8, water: 0.8, held: 0, flask: 0, mouth: null, mouthFrom: 'here', quest: null, count: 0, finished: [], away: Infinity, leads: false, grabs: '', carries: '', inStore: false,
-  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, canBite: false, bites: 0, hunts: false, foe: false, canCall: false, atHome: false,
+  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, canBite: false, bites: 0, hunts: false, foe: false, canCall: false, called: false, atHome: false,
 };
 const EAT = 'sweet-discovery', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', CLIMB = 'above-the-grass';
 let lessons: Lessons, now: Sight;
@@ -211,7 +211,7 @@ describe('the tips', () => {
     pass(1, { foe: false, canCall: false, canBite: false });
     expect(learned()).not.toContain('call');
     expect(next({ foe: true, canCall: true })).toBe('call');
-    pass(0.1, { canCall: false });
+    pass(0.1, { canCall: false, called: true });
     expect(learned()).toContain('call');
   });
 
@@ -262,5 +262,31 @@ describe('the line on the screen', () => {
     card.show(true);
     part('.lesson-skip').click();
     expect([card.element.hidden, lessons.off]).toEqual([true, true]);
+  });
+
+  it('stands beside a button that would be under it, and points at free glass right of the ant', () => {
+    vi.stubGlobal('innerWidth', 932);
+    vi.stubGlobal('innerHeight', 430);
+    const at = (left: number, top: number, right: number, bottom: number): DOMRect => ({ left, top, right, bottom, width: right - left, height: bottom - top }) as DOMRect;
+    const boxes: Record<string, DOMRect> = { map: at(755, 60, 859, 164), quests: at(635, 168, 859, 194), hop: at(795, 341, 873, 409), rest: at(671, 341, 749, 409) };
+    const card = new LessonCard({ lessons, piece: (id) => (boxes[id] === undefined ? null : ({ getBoundingClientRect: () => boxes[id] }) as HTMLElement) });
+    Object.defineProperty(card.element, 'offsetWidth', { value: 224 });
+    const aside = (): number => -Number(/-?[\d.]+/.exec(card.element.style.transform)?.[0] ?? 0);
+    card.element.getBoundingClientRect = () => at(635 - aside(), 202, 859 - aside(), 261);
+    const looks = (): void => {
+      for (let i = 0; i < 20; i += 1) card.show(true);
+    };
+    pass(PAUSE + 0.2);
+    looks();
+    expect([card.element.style.transform, card.pointer.style.transform]).toEqual(['', 'translate(567.5px, 266.6px)']);
+    // Up in the air there is a button at its end, and then there isn't.
+    boxes.fly = at(795, 198, 873, 266);
+    looks();
+    looks();
+    expect(card.element.style.transform).toBe('translateX(-70.0px)');
+    delete boxes.fly;
+    looks();
+    expect(card.element.style.transform).toBe('');
+    vi.unstubAllGlobals();
   });
 });

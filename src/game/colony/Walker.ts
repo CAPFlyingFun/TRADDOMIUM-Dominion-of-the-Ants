@@ -1,0 +1,466 @@
+/**
+ * ONE NESTMATE'S BODY, and how she gets about. She walks as the player does (`ants/motion.ts`), over whatever is there, along a
+ * way that was found for her (`route.ts`), and goes round whoever is in it.
+ *
+ * NEAR THE PLAYER AND IN SIGHT she takes every step. Out of sight she is moved along her way by the clock, now and then,
+ * and is put on her feet where she is when somebody comes near enough to see her: that is never a jump, for it is the same way.
+ *
+ * What she does and why is `errands.ts`. All of it is written as if it took no time: a `yield` is until the next time her body is
+ * moved, and `dt` how long that was.
+ *
+ * Pure.
+ */
+import { world, type WorldPoint } from '../../engine/world/coords';
+import { newBody, STILL, type AntBody } from '../ants/body';
+import { bodyLength, type AntKindId } from '../ants/kinds';
+import { stepAnt } from '../ants/motion';
+import { MARCH, RUSH, speedAt } from '../ants/paces';
+import type { Repose } from '../ants/repose';
+import { speedWith } from '../carry/weight';
+import { newHit, type SurfaceWorld } from '../ground/surface';
+import type { WorldSettings } from '../settings';
+import type { PathWorld, Place } from '../trail/path';
+import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
+import type { Activity, Wish } from './contract';
+import { Route, type Trodden } from './route';
+
+/** Somebody who may be in her way. */
+export interface Body {
+  readonly at: WorldPoint;
+  readonly height: number;
+}
+
+/** What a body asks of the world. */
+export interface Grounds {
+  readonly surface: SurfaceWorld;
+  readonly path: PathWorld;
+  readonly settings: WorldSettings;
+  readonly trodden: Trodden;
+  /** Is this place in the nest, under the ground? */
+  holds(at: WorldPoint, height: number): boolean;
+  /** Everybody else who is near enough to her to be walked round, and every drop but the one she has come for: how long they are, cm. */
+  near(of: Walker): readonly { readonly body: Body; readonly length: number }[];
+  /** This frame has spent enough on finding ways. */
+  readonly enough: () => boolean;
+}
+
+/** cm: how far ahead on her way she looks, and how far off it she may be before she looks for another one. */
+const AHEAD = 1.9, LOST = 4.5;
+/** Seconds without getting on before she tries another way, and so often before she gives it up. */
+const PATIENCE = 0.9, TRIES = 9;
+/** From the second try on she pulls herself through: so many cm right along her way, over whatever it was, and so fast against her walk. */
+const PULLS = 2.6, SLOWLY = 0.55;
+/** Whoever is moved along by the clock gets on as fast as one who has to go round things. */
+const REAL = 0.86;
+/** cm to the right of the middle that she keeps, so that two who meet pass each other. */
+const LANE = 0.42;
+/** Body lengths: how near to somebody she begins to go round her. */
+const ROUND = 1.5;
+/** rad/s: how fast one who only looks about turns. */
+const LOOKS = 1.5;
+/** What a tick may be for one who takes every step, s. */
+const STEP = 0.05;
+
+const out = v3(), side = v3(), a = v3(), look = v3(), right = v3();
+const hit = newHit();
+
+export class Walker {
+  readonly body: AntBody;
+  /** What she has set out for, and what others see her at. */
+  wish: Wish = 'explores';
+  doing: Activity = 'explores';
+  /** What she is doing about it (`errands.ts`). */
+  work: Generator<undefined, void> | null = null;
+  /** She is near and in sight: she takes every step. */
+  close = false;
+  /** Seconds since she was last moved, and since that was looked at. */
+  owed = 0;
+  dt = 0;
+  /** What she has in her jaws, by name, and what it weighs, mg. */
+  holds: string | null = null;
+  weighs = 0;
+  /** What her mouth is at, or null, and the name of what she has come to drink or eat from. */
+  sips: Vec3 | null = null;
+  meal: string | null = null;
+  /** How often she has failed to bring home what she has. */
+  failed = 0;
+  /** A thing she had to let go of on the way home. */
+  left: string | null = null;
+  /** The piece of her day she is in, for what is left to chance in it, and how often she has chosen. */
+  piece = 0;
+  chosen = 0;
+  /** How often something came to nothing: for the tests and the reports. */
+  readonly tale: string[] = [];
+  private route: Route | null = null;
+  private lane: number;
+  /** So near to the end of her way she is to stop, cm. */
+  private stopsAt = 0;
+  /** How far she still pulls herself along, cm. */
+  private pulls = 0;
+  /** After something that moves: where she was a moment ago, since when, s, and how often she has not got on since. */
+  private readonly was = { wx: 0, wz: 0, height: 0, since: 0, tries: 0 };
+  /** She has come to stand and needs no more steps. */
+  private stands = false;
+
+  constructor(readonly name: string, readonly n: number, readonly kind: AntKindId, private readonly grounds: Grounds) {
+    this.body = newBody(kind, world(0, 0), 0);
+    this.lane = LANE * (0.8 + 0.05 * n);
+  }
+
+  get length(): number {
+    return bodyLength(this.body, this.grounds.settings);
+  }
+
+  get place(): Place {
+    return this.body;
+  }
+
+  /** How much of the way she is on is still before her, cm. */
+  get toGo(): number {
+    return this.route?.left ?? 0;
+  }
+
+  /** How fast she gets on when she runs, cm/s. */
+  get runs(): number {
+    return this.speed(RUSH) * REAL;
+  }
+
+  farFrom({ at, height }: Body): number {
+    return Math.hypot(at.wx - this.body.at.wx, height - this.body.height, at.wz - this.body.at.wz);
+  }
+
+  get inNest(): boolean {
+    const { at, height, up } = this.body;
+    return this.grounds.holds(at, height + 0.05) || this.grounds.holds(world(at.wx + up.x * 0.25, at.wz + up.z * 0.25), height + up.y * 0.25);
+  }
+
+  // ---- Being somewhere -----------------------------------------------------------------
+
+  /** She is here now, however she came to be. */
+  put(at: WorldPoint, height: number, forward?: Vec3): void {
+    const { body } = this;
+    body.at = world(at.wx, at.wz);
+    body.height = height;
+    body.mode = 'surface';
+    body.speed = 0;
+    set(body.up, 0, 1, 0);
+    if (forward !== undefined) copy(body.forward, forward);
+    square(body);
+    this.route = null;
+    this.stands = false;
+    if (this.close) this.settle();
+  }
+
+  /** On whatever really is there. */
+  private settle(): void {
+    const { body, grounds: { surface } } = this;
+    for (let i = 0; i < 4; i += 1) {
+      surface.nearest(body.at, body.height, hit);
+      if (Math.abs(hit.distance) < 0.004) break;
+      const { normal: n, distance: d } = hit;
+      body.at = world(body.at.wx - n.x * d, body.at.wz - n.z * d);
+      body.height -= n.y * d;
+    }
+    copy(body.up, hit.normal);
+    square(body);
+    body.mode = 'surface';
+  }
+
+  /** From now on she takes every step, or is moved along. */
+  comesNear(close: boolean): void {
+    if (close === this.close) return;
+    this.close = close;
+    this.stands = false;
+    this.pulls = 0;
+    if (!close) return;
+    this.settle();
+    // A line is good enough only as long as nobody sees her on it.
+    if (this.route?.isLine === true) this.route = this.find(this.route.to);
+  }
+
+  private find(to: Place): Route {
+    const { grounds, body } = this;
+    return new Route({ at: body.at, height: body.height }, to, { from: this.inNest, to: grounds.holds(to.at, to.height + 0.3) }, this.close, grounds.path, grounds.trodden);
+  }
+
+  // ---- Going ---------------------------------------------------------------------------
+
+  /** Another tick, in which she stands. */
+  *rests(): Generator<undefined, void> {
+    this.stop();
+    yield;
+  }
+
+  private stop(): void {
+    const { body } = this;
+    if (this.stands) return;
+    if (this.close) {
+      this.step(null, 0, MARCH);
+      this.stands = body.speed === 0 && body.mode === 'surface';
+    } else {
+      body.speed = 0;
+      this.stands = true;
+    }
+  }
+
+  /** She goes there. `near`: how near to it is there, cm, over the ground. False: there is no getting there. */
+  *goes(to: Place, near = 0.8, pace: () => number = () => MARCH): Generator<undefined, boolean> {
+    this.route = this.find(to);
+    this.stopsAt = near * 0.9;
+    const { body } = this;
+    let best = Infinity, since = 0, tries = 0;
+    for (;;) {
+      if (this.isAt(to, near)) {
+        this.route = null;
+        return true;
+      }
+      const went = this.onward(pace());
+      if (went === 'over') {
+        // At the end of it, and not there: the last bit straight on.
+        if (this.close && this.flatTo(to) > near) this.straightTo(to, pace());
+        else {
+          this.route = null;
+          return true;
+        }
+      }
+      yield;
+      if (went !== 'waits') since += this.dt;
+      const left = went === 'over' ? this.flatTo(to) : this.route?.left ?? 0;
+      if (left < best - 0.5) {
+        best = left;
+        since = 0;
+      }
+      if (this.route !== null && since <= PATIENCE && this.route.off <= LOST) continue;
+      if ((tries += 1) > TRIES) {
+        this.tale.push(`gave up, ${this.doing}, ${left.toFixed(1)} cm left, ${since.toFixed(1)} s without getting on, ${this.route?.off.toFixed(1)} cm off it, ${this.close ? 'near' : 'far'}, ${this.inNest ? 'in' : 'out'} at ${body.at.wx.toFixed(1)} ${body.height.toFixed(1)} ${body.at.wz.toFixed(1)} up ${body.up.y.toFixed(2)} ${body.mode}, to ${to.at.wx.toFixed(1)} ${to.at.wz.toFixed(1)}`);
+        this.route = null;
+        return false;
+      }
+      best = Infinity;
+      since = 0;
+      // Another way round, and on the other side of it. Under a leaf or in a crack that comes to nothing, and there she pulls herself out.
+      this.lane = -this.lane;
+      if (tries === 1 || this.route === null || this.route.off > LOST) this.route = this.find(to);
+      // What stands there may be bigger than one pull.
+      else this.pulls = PULLS * Math.max(1, tries - 2);
+    }
+  }
+
+  /** One tick after something that may move: the way is found anew when it has. Returns how far it is, cm. */
+  chase(to: Place, pace: number, moved = 5): number {
+    const { route } = this;
+    this.stopsAt = 0;
+    if (route === null || Math.hypot(route.to.at.wx - to.at.wx, route.to.height - to.height, route.to.at.wz - to.at.wz) > Math.max(moved, route.left * 0.15) || route.off > LOST || route.isOver) this.route = this.find({ at: world(to.at.wx, to.at.wz), height: to.height });
+    const { was, body } = this, left = this.route?.left ?? 0;
+    if (this.onward(pace) !== 'goes' || !this.close || this.pulls > 0 || left < 6) was.since = 0;
+    else if (was.since === 0) Object.assign(was, { wx: body.at.wx, wz: body.at.wz, height: body.height, since: this.dt });
+    else if ((was.since += this.dt) > PATIENCE) {
+      // Held up by something for so long, and the way is found anew each time it moves: she pulls herself on, farther each time.
+      const held = Math.hypot(body.at.wx - was.wx, body.height - was.height, body.at.wz - was.wz) < this.speed(pace) * PATIENCE * 0.3;
+      was.tries = held ? Math.min(4, was.tries + 1) : 0;
+      if (held) this.pulls = PULLS * was.tries;
+      was.since = 0;
+    }
+    return left;
+  }
+
+  /** One tick straight at it, over whatever is there. */
+  straightTo(to: Place, pace: number, push = 1): void {
+    const { body } = this;
+    set(out, to.at.wx - body.at.wx, to.height - body.height, to.at.wz - body.at.wz);
+    if (this.close) {
+      this.stands = false;
+      this.step(out, push, pace);
+      return;
+    }
+    const far = Math.hypot(out.x, out.y, out.z), goes = Math.min(far, this.speed(pace) * push * this.dt);
+    if (far > 1e-6) this.shift(v3(body.at.wx + (out.x / far) * goes, body.height + (out.y / far) * goes, body.at.wz + (out.z / far) * goes), body.up, out, goes);
+  }
+
+  forget(): void {
+    this.route = null;
+  }
+
+  flatTo({ at }: Place): number {
+    return Math.hypot(at.wx - this.body.at.wx, at.wz - this.body.at.wz);
+  }
+
+  isAt(to: Place, near: number): boolean {
+    return this.flatTo(to) < near && Math.abs(to.height - this.body.height) < Math.max(2, near);
+  }
+
+  private speed(pace: number): number {
+    const { kind, weighs, grounds: { settings } } = this;
+    return speedAt(kind, pace, settings) * (weighs > 0 ? speedWith(weighs, kind, settings) : 1);
+  }
+
+  private onward(pace: number): 'goes' | 'waits' | 'over' {
+    const { route, body, grounds } = this;
+    if (route === null) return 'over';
+    if (!route.grow(grounds.enough)) {
+      this.stop();
+      return 'waits';
+    }
+    if (!this.close) {
+      const at = v3(), up = v3(0, 1, 0), forward = copy(v3(), body.forward), goes = Math.min(this.speed(pace) * REAL * this.dt, Math.max(0.02, route.left - this.stopsAt));
+      set(at, body.at.wx, body.height, body.at.wz);
+      route.move(goes, at, up, forward);
+      this.shift(at, up, forward, goes);
+      return route.isOver ? 'over' : route.isShort ? 'waits' : 'goes';
+    }
+    if (route.isLine) {
+      this.route = this.find(route.to);
+      return 'waits';
+    }
+    if (this.pulls > 0) {
+      this.pull(route, pace);
+      return 'goes';
+    }
+    route.follow(body);
+    if (route.isOver) return 'over';
+    const next = route.ahead(AHEAD);
+    if (next === null) return 'waits';
+    set(out, next.at.x - body.at.wx, next.at.y - body.height, next.at.z - body.at.wz);
+    // To the right of the middle, but for where the way ends.
+    const calm = Math.min(1, route.left / 6);
+    if (calm > 0.05 && Math.hypot(out.x, out.z) > 0.4) {
+      cross(side, normalize(copy(a, out)), next.up);
+      set(out, out.x + side.x * this.lane * calm, out.y + side.y * this.lane * calm, out.z + side.z * this.lane * calm);
+    }
+    this.stands = false;
+    this.step(out, 1, pace);
+    return route.isShort ? 'waits' : 'goes';
+  }
+
+  /** Right along her way, and not by what her feet find. */
+  private pull(route: Route, pace: number): void {
+    const { body } = this, at = v3(body.at.wx, body.height, body.at.wz), up = copy(v3(), body.up), forward = copy(v3(), body.forward), goes = this.speed(pace) * SLOWLY * this.dt;
+    route.move(goes, at, up, forward);
+    set(a, at.x - body.at.wx, at.y - body.height, at.z - body.at.wz);
+    // From where she is onto it, no faster than she could run.
+    const far = Math.hypot(a.x, a.y, a.z), most = this.runs * this.dt, k = far > most ? most / far : 1, turn = Math.min(1, this.dt * 12);
+    set(at, body.at.wx + a.x * k, body.height + a.y * k, body.at.wz + a.z * k);
+    set(up, body.up.x + (up.x - body.up.x) * turn, body.up.y + (up.y - body.up.y) * turn, body.up.z + (up.z - body.up.z) * turn);
+    normalize(forward, body.forward);
+    set(forward, body.forward.x + (forward.x - body.forward.x) * turn, body.forward.y + (forward.y - body.forward.y) * turn, body.forward.z + (forward.z - body.forward.z) * turn);
+    this.shift(at, up, forward, goes);
+    this.pulls -= goes;
+    if (this.pulls <= 0 || route.isOver) {
+      this.pulls = 0;
+      this.settle();
+    }
+  }
+
+  /** Moved, not walking. */
+  private shift(at: Vec3, up: Vec3, forward: Vec3, went: number): void {
+    const { body } = this;
+    body.at = world(at.x, at.z);
+    body.height = at.y;
+    copy(body.up, up);
+    copy(body.forward, forward);
+    square(body);
+    body.mode = 'surface';
+    body.repose = 'up';
+    body.speed = this.dt > 0 ? went / this.dt : 0;
+    body.travelled += went;
+    this.stands = false;
+  }
+
+  /** One step on her own feet. `along`: where to, or null: nowhere. */
+  private step(along: Vec3 | null, push: number, pace: number, turn?: number): void {
+    const { body, grounds, weighs, kind } = this, { settings, surface } = grounds, { length } = this;
+    let share = 0;
+    if (along !== null && push > 0) {
+      normalize(along, body.forward);
+      if (turn === undefined) this.goRound(along, length);
+      normalize(tangent(look, along, body.up), body.forward);
+      cross(right, look, body.up);
+      share = push * (weighs > 0 ? speedWith(weighs, kind, settings) : 1);
+    }
+    const dt = Math.min(STEP, this.dt);
+    // Nobody gives an order to one who has lost her footing.
+    if (body.mode === 'air') stepAnt(body, STILL, surface, settings, dt);
+    else stepAnt(body, share === 0 ? STILL : { ...STILL, moveY: share, look: copy(v3(), look), right: copy(v3(), right), pace: body.spent ? Math.min(pace, MARCH) : pace, ...(turn === undefined ? {} : { turn }) }, surface, settings, dt);
+  }
+
+  /** Not through anybody: to her right of whoever comes toward her, and off from whoever is too near. */
+  private goRound(along: Vec3, length: number): void {
+    const { body, grounds } = this;
+    for (const { body: o, length: theirs } of grounds.near(this)) {
+      set(a, body.at.wx - o.at.wx, body.height - o.height, body.at.wz - o.at.wz);
+      const far = Math.hypot(a.x, a.y, a.z), room = ROUND * 0.5 * (length + theirs), near = 1 - far / room;
+      if (near <= 0 || far < 1e-6) continue;
+      const ahead = -dot(a, along) / far;
+      if (ahead > 0.2) {
+        cross(side, along, body.up);
+        const k = near * ahead * 1.1;
+        set(along, along.x + side.x * k, along.y + side.y * k, along.z + side.z * k);
+      }
+      const k = near * 0.9;
+      set(along, along.x + (a.x / far) * k, along.y + (a.y / far) * k, along.z + (a.z / far) * k);
+      normalize(along, body.forward);
+    }
+  }
+
+  // ---- Staying -------------------------------------------------------------------------
+
+  /** She turns on the spot, until she looks this way or that takes too long. */
+  *turns(way: Vec3, fast: number = LOOKS): Generator<undefined, void> {
+    const { body } = this;
+    for (let t = 0; t < 3; t += this.dt) {
+      tangent(a, way, body.up);
+      if (Math.hypot(a.x, a.y, a.z) < 1e-3 || dot(normalize(a), body.forward) > 0.97) break;
+      if (this.close) {
+        this.stands = false;
+        this.step(copy(out, way), 0.03, 1, fast);
+      } else {
+        copy(body.forward, way);
+        square(body);
+      }
+      yield;
+    }
+    this.stop();
+  }
+
+  /** She stands there so many seconds, and now and then looks another way. */
+  *stays(seconds: number, looks: () => Vec3 | null = () => null, every: readonly number[] = [2, 6], roll: () => number = () => 0.5): Generator<undefined, void> {
+    let next = every[0] + (every[1] - every[0]) * roll();
+    for (let t = 0; t < seconds; t += this.dt) {
+      if ((next -= this.dt) <= 0) {
+        next = every[0] + (every[1] - every[0]) * roll();
+        const way = looks();
+        if (way !== null) yield* this.turns(way);
+      }
+      this.stop();
+      yield;
+    }
+  }
+
+  /** Somebody else says where she is just now: she holds on to it. */
+  clings(): void {
+    this.route = null;
+    this.stands = false;
+  }
+
+  /** Lies down, sleeps or gets up. */
+  lies(repose: Repose): void {
+    const { body } = this;
+    if (body.mode !== 'surface') return;
+    body.repose = repose;
+    body.speed = 0;
+  }
+
+  /** So many seconds go by for her. */
+  tick(dt: number): void {
+    this.dt = dt;
+    this.sips = null;
+    if (this.work === null) return;
+    if (this.work.next().done === true) this.work = null;
+  }
+}
+
+/** Her forward square to her up. */
+function square(body: AntBody): void {
+  normalize(body.up);
+  normalize(tangent(body.forward, copy(a, body.forward), body.up), Math.abs(body.up.x) < 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 });
+}
