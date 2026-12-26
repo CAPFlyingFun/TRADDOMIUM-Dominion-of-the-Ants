@@ -233,6 +233,40 @@ describe('something dead lies near', () => {
   }, 60_000);
 });
 
+describe('something dead lies down a worm’s tunnel', () => {
+  it('and they go in by its hole and come out by it again, and nowhere through the ground', async () => {
+    const life = await new Life().begin(), hole = offHome(75, 0), top = heightAt(hole), way = Array.from({ length: 11 }, (_, i) => v3(hole.wx + i * 1.2, top - i * 0.6, hole.wz)), end = way.at(-1)!, cuts: string[] = [];
+    // So far off that they are moved by the clock: there is nothing here for feet to stand on.
+    life.her.at = offHome(-500, 0);
+    life.her.height = heightAt(life.her.at);
+    life.tunnel = {
+      wayDown: (to) => (Math.hypot(to.x - end.x, to.z - end.z) < 1 ? way : []),
+      wayOut: (body) => (body.height < heightAt(body.at) - 1 && Math.abs(body.at.wz - hole.wz) < 2 && body.at.wx > hole.wx - 2 && body.at.wx < end.x + 2 ? way.filter((p) => p.y >= body.height - 0.3).reverse() : []),
+    };
+    life.harvest = { remains: [{ name: 'i:earthworm:1593.-572.1', species: 'earthworm', left: 500, most: 900, bites: [{ at: end, out: v3(0, 1, 0), along: 0.5 }] }], cut: (who) => {
+      cuts.push(who);
+      life.pieces.set(who, { name: `m:${cuts.length}`, mg: 20 } as Load);
+    } } satisfies Harvest;
+    let deepest = 0, stray = 0, out = 0;
+    await life.run(260, () => {
+      for (const d of life.colony.doings) {
+        if (d.inside) continue;
+        const at = offHome(d.at.x, d.at.z), deep = heightAt(at) - d.at.y - nest.base;
+        if (d.wish !== 'meat' || deep < 1) {
+          if (d.holds?.startsWith('m:') === true) out += 1;
+          continue;
+        }
+        deepest = Math.max(deepest, deep);
+        stray = Math.max(stray, Math.min(...way.map((p) => Math.hypot(p.x - at.wx, p.y - d.at.y - nest.base, p.z - at.wz))));
+      }
+    });
+    expect(cuts.length).toBeGreaterThan(0);
+    expect(deepest).toBeGreaterThan(5);
+    expect(stray).toBeLessThan(2.5);
+    expect(out).toBeGreaterThan(0);
+  }, 60_000);
+});
+
 describe('she calls', () => {
   const near = (life: Life, name: string): number => {
     const d = life.colony.doings.find((o) => o.name === name)!, { her } = life;
