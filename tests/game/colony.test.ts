@@ -325,6 +325,15 @@ describe('she calls', () => {
     expect(let_.size).toBeLessThanOrEqual(12);
   }, 60_000);
 
+  it('which is over when she is put into another nest: they stay behind', async () => {
+    const life = await new Life().begin(), { link, her } = life;
+    link.mates.call(v3(her.at.wx, her.height, her.at.wz), '');
+    await life.run(0.5);
+    expect(link.mates.callNow.state).toBe('coming');
+    link.mates.offer('n:1');
+    expect(link.mates.callNow.state).toBe('quiet');
+  }, 30_000);
+
   it('and far from the nest nobody can come, and she is told so', async () => {
     const life = await new Life().begin(), { link, her } = life;
     her.at = offHome(1200, 0);

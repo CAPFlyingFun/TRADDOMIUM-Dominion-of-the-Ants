@@ -234,7 +234,7 @@ export class Menu {
         <div class="m-looks" role="radiogroup" aria-label="Color"><span>Color</span>${LOOKS.map((l) => `<button type="button" role="radio" data-look="${l.id}" aria-checked="${l.id === draft.look}" aria-label="${l.name}" style="--dot:${l.swatch}"></button>`).join('')}<small>${lookOf(draft.look).name}</small></div>
         <div class="m-acts" role="radiogroup" aria-label="Preview">${acts.map(([id, words, icon]) => `<button type="button" role="radio" data-act="${id}" aria-checked="${id === this.act}">${icon}<span>${words}</span></button>`).join('')}<button type="button" disabled>${MENU_ICONS.call}<span>Call<small>Later</small></span></button></div>
         <p class="m-note" role="status"></p>
-        <div class="m-ends"><button type="button" class="m-chip" data-do="unmake">${MENU_ICONS.back}<span>Back</span></button><button type="button" class="m-go" data-do="made">${old ? 'Save' : 'Choose birthplace'}</button></div>
+        <div class="m-ends"><button type="button" class="m-chip" data-do="unmake">${MENU_ICONS.back}<span>Back</span></button><button type="button" class="m-go" data-do="made">${old ? 'Save' : 'Choose your nest'}</button></div>
       </section>
       <div class="m-stage is-wide" data-stage></div>
       <label class="m-day" aria-label="Daylight">${MENU_ICONS.sun}<input type="range" min="0" max="1" step="0.02" value="${1 - this.day}" data-day>${ICONS.rest}</label>
