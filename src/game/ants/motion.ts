@@ -16,10 +16,10 @@ import type { WorldSettings } from '../settings';
 import { copy, v3 } from '../vec';
 import { drop, hop, moveInAir, takeOff } from './air';
 import type { AntBody, AntIntent } from './body';
-import { HOP_COST } from './feel';
+import { HOP_COST, SWIM_SHARE } from './feel';
 import { ANT_KINDS, canFly } from './kinds';
 import { notesOf, sign } from './notes';
-import { allowedSpeed, strainOf } from './paces';
+import { allowedSpeed, shareOfTop } from './paces';
 import { lies } from './repose';
 import { spend, tire } from './stamina';
 import { steer } from './steer';
@@ -44,27 +44,26 @@ export function stepAnt(body: AntBody, wish: AntIntent, ground: SurfaceWorld, se
   }
 
   if (body.mode !== 'air') {
-    // What a full push comes to just now, and how hard what she is asked for is.
+    // What a full push comes to just now.
     const most = allowedSpeed(body, intent.pace, body.spent, settings);
-    const strain = pushed ? strainOf(body, push * most, settings) : 0;
     notes.hopRest = Math.max(0, notes.hopRest - dt);
     if (intent.jump === true && ANT_KINDS[body.kind].hop !== null && !body.spent && notes.hopRest === 0) {
       copy(along, notes.heading);
       const way = steer(notes.steering, intent, notes.normal, dt, along);
-      hop(body, notes, along, way * most, strain, settings);
+      hop(body, notes, along, way * most, shareOfTop(body, way * most, settings, intent.slowed), settings);
       if (way > 0) copy(notes.heading, along);
       spend(body, HOP_COST);
     } else if (walk(body, notes, intent, ground, settings, most, dt)) {
-      if (strain > 0) tire(body, 'sprint', dt * strain);
-      else tire(body, 'ease', dt);
+      // By how far her own legs took her: not by what was asked, and nothing for being pushed or taken along.
+      tire(body, shareOfTop(body, body.speed, settings, (intent.slowed ?? 1) * (body.mode === 'water' ? SWIM_SHARE : 1)), settings, dt);
       sign(body, notes);
       return;
     } else drop(body, notes);
   }
 
   moveInAir(body, notes, intent, ground, settings, body.spent, dt);
-  // In the air her legs may be still, but it was a sprint that threw her there. Or hopping along would be the cheapest way to run.
-  if (notes.hop.on && notes.hop.strain > 0) tire(body, 'sprint', dt * notes.hop.strain);
-  if (body.mode === 'air' && notes.flying) tire(body, body.spent ? 'none' : intent.lift > 0.1 ? 'climb' : 'fly', dt);
+  // In the air her legs may be still, but it was a run that threw her there. Or hopping along would be the cheapest way to go. Her breath doesn't come back up there, though.
+  if (notes.hop.on) tire(body, Math.max(notes.hop.strain, settings.staminaNeutral / 100), settings, dt);
+  if (body.mode === 'air' && notes.flying) tire(body, body.spent ? 'none' : intent.lift > 0.1 ? 'climb' : 'fly', settings, dt);
   sign(body, notes);
 }

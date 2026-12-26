@@ -8,7 +8,15 @@
  * Pure.
  */
 
-// ── Stamina. What a rush costs and how it comes back is in `data/stats.json`. ──
+// ── Stamina. What running costs and how it comes back is in `data/stats.json`. ──
+
+/** Out of breath, and when cruise control saves it, she goes at the fastest pace that is no more than this share of the speed at which her breath neither comes nor goes. */
+export const EASY = 0.75;
+/**
+ * CRUISE CONTROL MINDS HER BREATH (`controls/cruise.ts`). Down to `low` of it, she goes on at the easy pace until `back` of it is there. They are far apart, or she would
+ * change every few steps. Then she is given a whole pace more every `up` s, until she is at the one that was picked.
+ */
+export const CRUISE = Object.freeze({ low: 0.15, back: 0.6, up: 1.5 });
 
 /** Level flight on a full bar, s: at 70 cm/s that is about one territory across. */
 export const FLY_SECONDS = 150;
@@ -59,7 +67,7 @@ export const GUIDE_EASE = 12;
 export const HOP_FLOOR = 0.55;
 /** Letting go of a stem, a wall or the underside of a leaf, she pushes off this hard, L per second. */
 export const LET_GO = 29;
-/** What a hop takes from the bar, and the least time between two, s. Off a run faster than March it goes on costing what that costs. */
+/** What a hop takes from the bar, and the least time between two, s. While she is up it goes on costing what the run she came off cost. */
 export const HOP_COST = 0.05;
 export const HOP_GAP = 0.12;
 

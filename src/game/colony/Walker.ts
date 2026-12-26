@@ -14,7 +14,7 @@ import { world, type WorldPoint } from '../../engine/world/coords';
 import { newBody, STILL, type AntBody } from '../ants/body';
 import { bodyLength, type AntKindId } from '../ants/kinds';
 import { stepAnt } from '../ants/motion';
-import { MARCH, RUSH, speedAt } from '../ants/paces';
+import { allowedSpeed, MARCH, RUSH } from '../ants/paces';
 import type { Repose } from '../ants/repose';
 import { speedWith } from '../carry/weight';
 import { newHit, type SurfaceWorld } from '../ground/surface';
@@ -306,7 +306,7 @@ export class Walker {
 
   private speed(pace: number): number {
     const { kind, weighs, grounds: { settings } } = this;
-    return speedAt(kind, pace, settings) * (weighs > 0 ? speedWith(weighs, kind, settings) : 1);
+    return allowedSpeed(kind, pace, this.body.spent, settings) * (weighs > 0 ? speedWith(weighs, kind, settings) : 1);
   }
 
   private onward(pace: number): 'goes' | 'waits' | 'over' {
@@ -384,18 +384,19 @@ export class Walker {
   /** One step on her own feet. `along`: where to, or null: nowhere. */
   private step(along: Vec3 | null, push: number, pace: number, turn?: number): void {
     const { body, grounds, weighs, kind } = this, { settings, surface } = grounds, { length } = this;
+    const slowed = weighs > 0 ? speedWith(weighs, kind, settings) : 1;
     let share = 0;
     if (along !== null && push > 0) {
       normalize(along, body.forward);
       if (turn === undefined) this.goRound(along, length);
       normalize(tangent(look, along, body.up), body.forward);
       cross(right, look, body.up);
-      share = push * (weighs > 0 ? speedWith(weighs, kind, settings) : 1);
+      share = push * slowed;
     }
     const dt = Math.min(STEP, this.dt);
     // Nobody gives an order to one who has lost her footing.
     if (body.mode === 'air') stepAnt(body, STILL, surface, settings, dt);
-    else stepAnt(body, share === 0 ? STILL : { ...STILL, moveY: share, look: copy(v3(), look), right: copy(v3(), right), pace: body.spent ? Math.min(pace, MARCH) : pace, ...(turn === undefined ? {} : { turn }) }, surface, settings, dt);
+    else stepAnt(body, share === 0 ? STILL : { ...STILL, moveY: share, look: copy(v3(), look), right: copy(v3(), right), pace, slowed, ...(turn === undefined ? {} : { turn }) }, surface, settings, dt);
   }
 
   /** Not through anybody: to her right of whoever comes toward her, and off from whoever is too near. */
