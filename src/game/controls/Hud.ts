@@ -144,7 +144,7 @@ export const arrivingWords = (arrived: number): string => (arrived < 1 ? `Updati
 /** What has come of her call, or '' when there is nothing to say. Pure. */
 export function callWords({ state, coming, there, seconds }: CallNow): string {
   if (state === 'none') return 'Nobody is near enough';
-  if (state === 'coming') return `${coming} ${coming === 1 ? 'nestmate' : 'nestmates'} on the way, about ${Math.max(1, Math.round(seconds))} s`;
+  if (state === 'coming') return `${coming} ${coming === 1 ? 'nestmate' : 'nestmates'} on the way · ${Math.max(1, Math.round(seconds))} s`;
   return state === 'there' ? (coming > 0 ? `Help is here, ${coming} more coming` : there === 1 ? 'Help is here' : `Help is here: ${there} nestmates`) : '';
 }
 

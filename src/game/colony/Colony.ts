@@ -409,7 +409,10 @@ export class Colony implements Around, Grounds {
     if (mates.walks !== this.walks) this.begin(mates.walks);
     const many = Math.min(f.many, this.folk.kinds.length);
     if (this.walkers.length > many || (this.walks !== null && this.walkers.length < many)) this.count(many);
-    if (this.walkers.length === 0) return;
+    if (this.walkers.length === 0) {
+      this.cost_ = null;
+      return;
+    }
     const far = Math.hypot(f.her.at.wx - site.at.wx, f.her.at.wz - site.at.wz), busy = [...this.calls.values()].some((c) => c.team.length > 0);
     if (far > AWAKE && !busy) {
       this.still ??= this.seconds;
