@@ -221,7 +221,17 @@
 /* Where a quest on the screen is. Each lies as wide as the compass has room, and its mark is in the middle of it. */
 .hud-marks { position: absolute; inset: 0 12px; pointer-events: none; }
 .hud-marks i { position: absolute; inset: 0; will-change: transform; }
-.hud-marks i::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 1.5px; background: var(--gold); box-shadow: 0 0 0 1.5px rgba(30, 20, 12, 0.85); transform: rotate(45deg); }
+.hud-marks i::after { content: ''; position: absolute; left: 50%; bottom: 2.5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 1.5px rgba(30, 20, 12, 0.9); }
+/* What the one she looks toward is, and how far. */
+.hud-aim { display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 22px; padding: 0 11px 0 9px; border-radius: 11px; background: rgba(30, 20, 12, 0.72); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-aim[hidden] { display: none; }
+.hud-aim svg { flex: none; width: 14px; height: 14px; }
+.hud-aim b { font-weight: 700; color: var(--ink); }
+.hud-aim.is-left svg:first-child, .hud-aim.is-right svg:last-child { width: 13px; height: 10px; }
+.hud-aim.is-left svg:first-child { transform: rotate(90deg); }
+.hud-aim.is-right svg:last-child { transform: rotate(-90deg); }
+/* While the Queen speaks what is nearest matters more than what time it is. */
+.hud-top:has(.hud-aim:not([hidden])):has(.hud-queen:not([hidden])) .hud-place { display: none; }
 .hud-place, .hud-people, .hud-loading, .hud-test {
   font-size: 13px; line-height: 18px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap;
   text-shadow: 0 0 3px rgba(13, 8, 3, 0.95), 0 1px 2px rgba(13, 8, 3, 0.9), 0 0 8px rgba(13, 8, 3, 0.6);
@@ -248,7 +258,8 @@
 .quests-plate { box-sizing: border-box; padding: 31px 12px 6px; border-radius: 14px; background: var(--plate); }
 .quests-plate ul { margin: 0; padding: 0; list-style: none; }
 .quests-plate li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 17px; padding-top: 3px; }
-.quests-plate li > span { flex: 1; min-width: 0; }
+.quests-plate li > svg { flex: none; align-self: flex-start; width: 13px; height: 13px; margin: 2px -2px 0 0; }
+.quests-plate li > span { flex: 1; min-width: 0; color: var(--ink); }
 .quests-plate li > b { flex: none; font-weight: 650; color: var(--gold); font-variant-numeric: tabular-nums; }
 /* Both can be hit over 44 points, a little past the plate. */
 .quests-head, .quests-fold {

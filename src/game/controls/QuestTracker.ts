@@ -6,6 +6,7 @@
  * and go.
  */
 import type { QuestRow } from '../quest/view';
+import { TINTS } from '../guide/aims';
 import { ICONS } from './icons';
 import type { Pins } from './pins';
 
@@ -13,7 +14,7 @@ import type { Pins } from './pins';
 export const countWords = ({ done, of }: Pick<QuestRow, 'done' | 'of'>): string => (of > 1 ? `${Math.floor(Math.min(done, of))} / ${of}` : '');
 
 /** Something to see while the controls are arranged. */
-const SAMPLE: readonly Pick<QuestRow, 'task' | 'done' | 'of'>[] = [{ task: 'Your quests show here', done: 0, of: 1 }];
+const SAMPLE: readonly Pick<QuestRow, 'task' | 'done' | 'of' | 'seeks'>[] = [{ task: 'Your quests show here', done: 0, of: 1, seeks: null }];
 
 export class QuestTracker {
   readonly element = document.createElement('div');
@@ -66,6 +67,10 @@ export class QuestTracker {
     this.lines.replaceChildren(...rows.map((q) => {
       const line = document.createElement('li'), task = document.createElement('span'), count = countWords(q);
       task.textContent = q.task;
+      if (q.seeks != null) {
+        line.innerHTML = ICONS[q.seeks.sort];
+        line.style.color = TINTS[q.seeks.sort];
+      }
       line.append(task);
       if (count !== '') {
         const number = document.createElement('b');

@@ -148,6 +148,18 @@ export class Forage {
 
   // ---- What there is --------------------------------------------------------------
 
+  /** Everything that has been found round her so far, empty or not. */
+  *offers(): Generator<Offer> {
+    yield* this.dew;
+    yield* this.plants;
+    yield* this.store;
+  }
+
+  /** She has looked at that place, and there is nothing there. */
+  isBare(name: string): boolean {
+    return this.known.get(name) === null;
+  }
+
   private lookRound(body: AntBody, dt: number): void {
     const { detail, home, link } = this.options, { at, height, speed } = body;
     this.age += dt;

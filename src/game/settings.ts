@@ -230,6 +230,19 @@ export const CARRY = Object.freeze({ most: 40, slowest: 0.5, reach: 0.45, side: 
 export const DROPS = Object.freeze({ reach: 0.55, least: 0.12, plants: 60, dew: 130, most: 48, high: 60, flat: 0.72, smallest: 0.35, linger: 0.35 });
 
 /**
+ * SHOWING THE WAY to the nearest of what a quest asks for (`guide/`). `every`: looked for anew that often, s. `sweetWithin`: plants this
+ * near are looked over for something sweet, cm, `plantsAtOnce` a time, and the list of them is made anew once she has `moved` so far.
+ * `tunnel`: how much farther something in a nest counts than its mouth, cm.
+ * The marks: `reach`: from the first on they thin out and at the second they are gone, cm. `near`: with her this near to it a mark makes way,
+ * gone at the first and whole at the second, cm, and so it does right before the `eye`. `ring`, `beam` and `badge`: how big those are, cm, and `share`: and the least of the way from the eye.
+ */
+export const GUIDE = Object.freeze({
+  every: 0.4, sweetWithin: 300, plantsAtOnce: 2, moved: 20, tunnel: 25,
+  reach: Object.freeze([700, 1100] as const), near: Object.freeze([1.4, 4] as const), eye: Object.freeze([1.8, 4.5] as const),
+  ring: 0.75, beam: Object.freeze([0.12, 9] as const), badge: 0.3, share: Object.freeze({ ring: 0.02, beam: 0.003, badge: 0.028 }),
+});
+
+/**
  * LIGHT IN A NEST (`nest/nestLight.ts`). `sky`: how far in, cm, the light of the sky falls to a third. `sun`: how far in a sunbeam
  * begins to fade, and where it is gone. Where none of that comes there is a dim light everywhere, `base`, and more of it
  * round her, `near`, which has halved `reach` cm off. Ants take `ants` times as much of it.

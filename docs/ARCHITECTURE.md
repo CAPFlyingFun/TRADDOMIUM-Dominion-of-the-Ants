@@ -28,6 +28,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/forage/` | what there is to eat and drink, where, and how much is left of it | `Offer`, `Stock`, `Forage` |
 | `src/game/insects/` | the wild insects round her: how many, how they are set, what she bumps into | `Insects`, `WILD` |
 | `src/game/quest/` | quests, what adds up over a lifetime, milestones, the journal | `Profile`, `QuestKeeper`, `Journal` |
+| `src/game/guide/` | where the nearest of what a quest asks for is, and the marks over it | `Aim`, `Guide`, `MarkView` |
 | `src/game/travel/` | beacons, the rules of travelling, how a beacon looks | `Beacon`, `knownTo`, `whyNot` |
 | `src/game/data/` | the numbers behind all that, as plain JSON that another engine can read too | |
 | `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
@@ -196,7 +197,11 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 
 **Milestones** (`quest/milestones.ts`, `data/milestones.json`) are kept nowhere: one is reached when its number is. A phone sees that by comparing the profile it had with the one that came. They pay nothing for now.
 
-**On the screen** (`controls/QuestTracker.ts`, `JournalScreen.ts`, `QuestCards.ts`, `QuestMarks.ts`) is only what `quest/journal.ts` makes of a profile. Which quests stand on it is her own phone's to remember (`controls/pins.ts`), and the tracker is a piece of the layout like the others. A mark on the compass says which way it is to the store or to the landmark.
+**On the screen** (`controls/QuestTracker.ts`, `JournalScreen.ts`, `QuestCards.ts`, `QuestMarks.ts`) is only what `quest/journal.ts` makes of a profile. Which quests stand on it is her own phone's to remember (`controls/pins.ts`), and the tracker is a piece of the layout like the others.
+
+**Showing the way** (`guide/`). Every quest on the screen says what it seeks (`Seeks` in `quest/view.ts`), and `Guide.ts` finds the nearest of it, two or three times a second: dew with something in it, something sweet she can get at, a seed she can lift. With a seed in her jaws it is the store. Whatever has a nest's wall between is behind its mouth, so that is shown first: `Way out`, `Way in`. It stays with one until another is clearly nearer. Nectar is shown only to one who can fly, for a flower's stem ends below its head and nobody gets up there on foot.
+
+One colour goes with each sort (`TINTS`), and the same picture: beside the quest, on the compass, and over the thing itself. Under the compass stands what the one she looks toward is and how far (`controls/QuestMarks.ts`). In the world (`MarkView.ts`) it is a ring, a beam and a badge, drawn in one call, and once more faintly where something covers it; right beside the thing the mark makes way. A new sort is a line in `Seeks`, a colour, a picture in `ICONS`, and how to find it.
 
 ## Travelling far
 A nest to the next region is days on foot, so an ant can go along a trail of scent: **from a pheromone beacon or from her own nest, to any beacon she knows, or home** (`travel/`). Beacons are written down like nests (`data/beacons.json`, by the same script): `b:kealia.0` in the middle of a region's nests, `.1` to `.3` farther out.

@@ -8,6 +8,7 @@ import { LayoutBox } from '../../src/game/controls/layout';
 import { Pins } from '../../src/game/controls/pins';
 import { newsOf, reachedWords } from '../../src/game/controls/QuestCards';
 import { bearingTo, turnTo } from '../../src/game/controls/QuestMarks';
+import type { Aim } from '../../src/game/guide/aims';
 import { grownLife, newLife, type Life } from '../../src/game/life/life';
 import { HOME } from '../../src/game/nest/site';
 import { SAMPLE_JOURNAL, sampleAfter } from '../../src/game/quest/sample';
@@ -235,6 +236,8 @@ describe('the Queen', () => {
 });
 
 describe('where to', () => {
+  const aim = (quest: string, sort: Aim['sort'], what: string, dx: number, dz: number): Aim => ({ quest, sort, what, at: world(HOME.wx + dx, HOME.wz + dz), height: 0, round: 0.2, shape: 'take' });
+  const words = (): string | null => (part('hud-aim').hidden ? null : [...part('hud-aim').querySelectorAll('span, b')].map((e) => e.textContent).join(' '));
   const marks = (): (string | null)[] => [...ui.querySelectorAll<HTMLElement>('.hud-marks i')].map((m) => (m.hidden ? null : m.style.transform));
 
   it('is on the compass at its bearing, and at the edge when it is out of sight', () => {
@@ -243,20 +246,39 @@ describe('where to', () => {
     expect([turnTo(350, 10), turnTo(10, 350), turnTo(0, 180)]).toEqual([20, -20, -180]);
     open();
     cockpit.bearing = 90;
-    const to = { at: world(HOME.wx + 100, HOME.wz), what: 'blade of grass' }, journal = { ...SAMPLE_JOURNAL, quests: [{ ...SAMPLE_JOURNAL.quests[3], to }] };
-    play(0.1, journal);
+    const east = aim('above-the-grass', 'climb', 'Grass blade', 100, 0);
+    play(0.1, SAMPLE_JOURNAL, { aims: [east] });
     expect(marks()).toEqual(['translateX(clamp(-50%, 0.0px, 50%))', null, null]);
     cockpit.bearing = 60;
-    play(0.1, journal);
+    play(0.1, SAMPLE_JOURNAL, { aims: [east] });
     expect(marks()[0]).toBe('translateX(clamp(-50%, 57.0px, 50%))');
-    // Right at it there is no way to go any more, and a quest that is off the screen has no mark.
-    play(0.1, journal, { body: newBody('worker', world(HOME.wx + 99, HOME.wz), 0) });
+    play(0.1, SAMPLE_JOURNAL, { aims: [] });
     expect(marks()).toEqual([null, null, null]);
-    new Pins().toggle('above-the-grass', journal.quests);
-    hud.dispose();
+    expect(words()).toBeNull();
+  });
+
+  it('is said in words for the one she looks toward: what it is, and how far', () => {
+    const dew = aim('first-drink', 'water', 'Dew', 85.6, 0), seed = aim('stock-the-nursery', 'seed', 'Seed', 0, 130), aims = [dew, seed];
     open();
-    play(0.1, journal);
-    expect(marks()).toEqual([null, null, null]);
+    cockpit.bearing = 90;
+    play(1, SAMPLE_JOURNAL, { aims });
+    expect(words()).toBe('Dew 85 cm');
+    cockpit.bearing = 180;
+    play(1, SAMPLE_JOURNAL, { aims });
+    expect(words()).toBe('Seed 1.3 m');
+    // With both of them behind her it is the first, and which way to turn.
+    cockpit.bearing = 315;
+    play(1, SAMPLE_JOURNAL, { aims });
+    expect([words(), part('hud-aim').className]).toEqual(['Dew 85 cm', 'hud-aim is-right']);
+    play(1, SAMPLE_JOURNAL, { aims, body: newBody('worker', world(HOME.wx + 85, HOME.wz), 0) });
+    expect(words()).toBe('Dew here');
+  });
+
+  it('and every quest on the screen has the picture and the colour of its mark', () => {
+    open();
+    play(0.1, SAMPLE_JOURNAL);
+    const tints = [...ui.querySelectorAll<HTMLElement>('.quests-plate li')].map((l) => [l.querySelectorAll('svg').length, l.style.color]);
+    expect(tints).toEqual([[1, 'rgb(99, 189, 255)'], [1, 'rgb(163, 220, 82)'], [1, 'rgb(255, 194, 71)']]);
   });
 });
 

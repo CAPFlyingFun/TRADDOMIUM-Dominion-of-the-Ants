@@ -55,6 +55,9 @@ export const ICONS = Object.freeze({
   travel: svg(`<g fill="currentColor"><circle cx="4.2" cy="20.2" r="1.5"/><circle cx="8.8" cy="20.6" r="1.6"/><circle cx="12.6" cy="18" r="1.7"/><path d="M16.2 2.4a5.4 5.4 0 0 1 5.4 5.4c0 3.4-2.6 5.4-5.4 8.6-2.8-3.2-5.4-5.2-5.4-8.6a5.4 5.4 0 0 1 5.4-5.4Zm0 3.2a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4Z" fill-rule="evenodd"/></g>`),
   /** A sprig with a drop on it: what the Queen asks for. */
   quest: svg(`${line('M12 21.4V11.6M12 15.4c-3.8.4-6.4-1.2-7.4-4.6 3.8-.6 6.4 1 7.4 4.6ZM12 12.6c3.8.4 6.4-1.2 7.4-4.6-3.8-.6-6.4 1-7.4 4.6Z', 1.9)}<circle cx="12" cy="5.4" r="2.7" fill="currentColor"/>`),
+  /** A seed, and a blade of grass to climb. Water and food are as on their bars. */
+  seed: svg('<path d="M12 2.6c4.4 3.4 6.4 7.2 6.4 11.2 0 4.4-2.8 7.6-6.4 7.6s-6.4-3.2-6.4-7.6c0-4 2-7.8 6.4-11.2Z" fill="currentColor"/><path d="M12 6.4c-1.6 4-1.8 8-.6 12.2" fill="none" stroke="#1e140c" stroke-opacity=".6" stroke-width="1.7" stroke-linecap="round"/>'),
+  climb: svg('<path d="M8.2 21.8C7.4 13.6 9 7 14.8 1.8c1 7-.2 13.8-2.4 20Z" fill="currentColor"/><path d="M19.4 20V9.4M16.4 12.4l3-3.2 3 3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
   /** On the screen, and done. */
   pin: svg(`<path d="M8.4 2.8h7.2l-.9 6.4 3.3 3.6v1.8H6v-1.8l3.3-3.6-.9-6.4Z" fill="currentColor"/>${line('M12 14.6v6.6', 2)}`),
   check: svg(line('M4.6 12.8 9.8 18 19.6 6.8', 2.6)),

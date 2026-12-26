@@ -113,8 +113,9 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.45 Quests** | The first four quests with the Queen's words, a tracker and a journal, a food store in the nest to fill, and counters for a lifetime: drinks, meals, distance on foot and in the air, time played | Five side by side, see below |
 | **v3.0.46 Regions and nests** | Whoever begins a new life chooses one of the 30 regions and one of its nests. Up to five nests in each, every one with its own queen, store and landmark. Everybody who plays already stays where she lives. | |
 | **v3.0.47 Travel** | From a pheromone beacon or from home to any beacon she knows, and how many players are in each region | |
-| **v3.0.48 World ants** | Ants going in and out of the nests, Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, and quests in every region that come again | |
-| **v3.0.49 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
+| **v3.0.48 Showing the way** | The nearest water, food or seed gets a mark in the world and on the compass, with how far it is, in a colour for each | |
+| **v3.0.49 World ants** | Ants going in and out of the nests, Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, and quests in every region that come again | |
+| **v3.0.50 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 
@@ -149,6 +150,21 @@ Joshua approved the start on December 26 with these; what is marked *open* waits
 | How many players are near? | Never said, for it would give hidden ants away. How many are in a region and in the world is. |
 | Fight numbers | Not touched. *Open:* ten times the old ones, and how often one can bite. |
 
+## Autopilot: bring it over, don't build it again
+
+Joshua and another agent worked on this for a long time, and it is right (December 26). It is in TRADDOMIUM v0, in Micro Battle's repository at the branch `legacy-v0`: tap the map, and she takes off, flies there round what is in the way, rests when she has to, and lands, with her own clock running up to ten times as fast. Copy these files and their tests whole, then connect them to this game's flying and tune:
+
+| What | Files in `legacy-v0` |
+|---|---|
+| Flying by itself | `src/ant/autopilot.ts`, `autopilotConfig.ts`, `routePlanner.ts`, `lookout.ts`, `hazards.ts`, `waveClearance.ts`, `wander.ts` |
+| What for | `src/ant/autonomy/mission.ts`, `missionBrain.ts`, `autonomyConfig.ts` |
+| Ten times as fast | `src/ant/travelScale.ts` |
+| Map, compass, button | `src/ui/MapScreen.ts`, `mapView.ts`, `islandMap.ts`, `Compass.ts`, `compassMath.ts`, `AutopilotChip.ts` |
+| Nearest water | `src/world/nearestWater.ts` |
+| Tests | `autopilot`, `routePlanner`, `missionBrain`, `lookout`, `waveClearance`, `travelScale`, `travelPath`, `mapMission`, `mapScreen`, `mapView` in `tests/` |
+
+Only online it needs a thought first: a clock of her own that runs faster is not something the other players share.
+
 ## Your ten points
 
 | First playable milestone | When |
@@ -160,7 +176,7 @@ Joshua approved the start on December 26 with these; what is marked *open* waits
 | 5. Eat, drink, manage survival | v3.0.38, and v3.0.40 for her numbers |
 | 6. Complete a basic quest | v3.0.45 |
 | 7. Earn experience and progress | v3.0.38 |
-| 8. Meet AI insects | v3.0.41, and v3.0.48 for ants |
+| 8. Meet AI insects | v3.0.41, and v3.0.49 for ants |
 | 9. Save and continue later | v3.0.32 for the world, then each system as it arrives |
 | 10. Works the same in multiplayer | Tested with every update |
 

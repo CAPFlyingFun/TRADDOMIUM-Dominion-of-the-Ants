@@ -1,0 +1,193 @@
+/**
+ * WHERE THE NEAREST ONE IS, for each quest on her screen: dew when she is to drink, something sweet that she can get at, a
+ * seed she can lift, or the store once she has one in her jaws.
+ *
+ * IN A NEST THE WAY IS WHAT SHE NEEDS TO KNOW. What lies outside is behind a way out, and the store of a nest behind its
+ * mouth. So with a wall between, the mouth is what she is shown first.
+ *
+ * It looks a few times a second and goes on showing the same one until another is clearly nearer.
+ */
+import { world, type WorldPoint } from '../../engine/world/coords';
+import type { Habitat } from '../../engine/world/habitat';
+import type { AntBody } from '../ants/body';
+import { canFly } from '../ants/kinds';
+import type { Loads } from '../carry/Loads';
+import { mostFor } from '../carry/weight';
+import type { Forage } from '../forage/Forage';
+import { FOODS, type FoodId } from '../forage/foods';
+import { FEEDING, offersOf } from '../forage/offers';
+import type { GroundDetail } from '../ground/GroundDetail';
+import type { Growing } from '../ground/plantSolids';
+import type { SurfaceWorld } from '../ground/surface';
+import { sourceName } from '../life/names';
+import { siteOf } from '../nest/catalog';
+import type { HomeNest } from '../nest/HomeNest';
+import { roomOf } from '../nest/plan';
+import { planOf } from '../nest/site';
+import type { WorldLink } from '../net/link';
+import type { QuestRow, Seeks } from '../quest/view';
+import { GUIDE, type WorldSettings } from '../settings';
+import type { Aim, MarkShape, Standing } from './aims';
+import { nearestDew, nearestSeed, seemsFar, type Spot } from './look';
+
+export interface GuideOptions {
+  readonly link: WorldLink;
+  readonly detail: GroundDetail;
+  readonly home: HomeNest;
+  readonly forage: Forage;
+  readonly loads: Loads;
+  readonly surface: SurfaceWorld;
+  readonly habitatAt: (at: WorldPoint) => Habitat;
+}
+
+/** Plants with something sweet on them. Seed oil isn't. */
+const SWEET: ReadonlySet<string> = new Set([...FEEDING].filter((family) => family !== 'grass'));
+const NAMES: Readonly<Record<FoodId, string>> = { nectar: 'Nectar', sap: 'Tree sap', honeydew: 'Honeydew', seeds: 'Seed oil', store: 'Food store', dew: 'Dew' };
+const HIDDEN: readonly Aim[] = [];
+/** What is known of plants farther off is forgotten beyond so many. */
+const KEPT = 400;
+
+const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+
+export class Guide {
+  private aims: readonly Aim[] = HIDDEN;
+  private quests: readonly QuestRow[] = [];
+  private how = '';
+  private age = Infinity;
+  /** What each quest was shown last. */
+  private readonly last = new Map<string, string>();
+  /** Plants farther off, the nearest first, from where that was, and what those that were looked at have. */
+  private plants: readonly { readonly name: string; readonly plant: Growing }[] = [];
+  private readonly from = { wx: NaN, wz: NaN };
+  private readonly known = new Map<string, Spot | null>();
+
+  constructor(private readonly options: GuideOptions) {}
+
+  /** Once a frame, with the quests that stand on the screen. The same list until something in it changes. */
+  update(body: AntBody, quests: readonly QuestRow[], settings: WorldSettings, dt: number): readonly Aim[] {
+    const { home, loads } = this.options;
+    this.age += dt;
+    const within = home.hasIn(body) ? home.site.name : null, carries = loads.carrying === 'seed', how = `${within} ${carries}`;
+    if (quests === this.quests && how === this.how && this.age < GUIDE.every) return this.aims;
+    this.age = 0;
+    this.quests = quests;
+    this.how = how;
+    const now = quests.flatMap((q): Aim[] => {
+      const spot = q.seeks === null ? null : this.find(q.id, q.seeks, body, settings, within, carries);
+      if (spot === null || q.seeks === null) return [];
+      this.last.set(q.id, spot.name);
+      return [this.lead(q.id, q.seeks.sort, spot, body, settings, within)];
+    });
+    if (now.length !== this.aims.length || now.some((a, i) => !same(a, this.aims[i]))) this.aims = now;
+    return this.aims;
+  }
+
+  // ---- What it is ---------------------------------------------------------------
+
+  private find(quest: string, seeks: Seeks, body: AntBody, settings: WorldSettings, within: string | null, carries: boolean): Spot | null {
+    const { detail, forage, link, home } = this.options, last = this.last.get(quest) ?? null;
+    switch (seeks.sort) {
+      case 'climb':
+        return { name: seeks.what, what: capital(seeks.what), at: seeks.at, height: seeks.height, round: 0.4, inside: null };
+      case 'seed': {
+        if (carries) return this.storeOf(seeks.nest, settings);
+        return within !== null ? OUT : nearestSeed(detail.lying, body, mostFor(body, settings), (name) => link.things.get(name)?.in !== undefined, last);
+      }
+      default: {
+        // She may be told of a drop that is empty by now: what she knows of it counts.
+        const now = link.worldMs(), of = new Set(seeks.of), flies = canFly(body);
+        let best: Spot | null = null, least = Infinity;
+        const weigh = (spot: Spot, far: number): void => {
+          const seems = seemsFar(spot.name, far, last);
+          if (seems >= least) return;
+          least = seems;
+          best = spot;
+        };
+        for (const { name, food, at, round, inside } of forage.offers()) {
+          if (!of.has(food) || !link.stock.has(name, now) || (food === 'nectar' && !flies)) continue;
+          const spot: Spot = { name, what: NAMES[food], at: world(at.x, at.z), height: at.y, round, inside: inside ? home.site.name : null };
+          if ((spot.inside === null) !== (within === null)) {
+            // Through the mouth it is farther than it looks.
+            if (spot.inside !== null) weigh(spot, this.toMouth(body, spot.inside, settings) + GUIDE.tunnel);
+          } else weigh(spot, Math.hypot(at.x - body.at.wx, at.y - body.height, at.z - body.at.wz));
+        }
+        if (within !== null) return best ?? OUT;
+        const more = seeks.sort === 'water' ? nearestDew(body, (name) => link.stock.has(name, now) && !forage.isBare(name), (at) => detail.heightAt(at), last) : this.scout(body, of, flies, now);
+        if (more !== null) weigh(more, Math.hypot(more.at.wx - body.at.wx, more.height - body.height, more.at.wz - body.at.wz));
+        return best;
+      }
+    }
+  }
+
+  private storeOf(nest: string, settings: WorldSettings): Spot | null {
+    const site = siteOf(nest), { home } = this.options;
+    if (site === null) return null;
+    const plan = home.site.name === nest ? home.nest.plan : planOf(site, settings.nestDesign), { at, floor, wide } = roomOf(plan, 'food');
+    const base = home.site.name === nest ? home.nest.base : this.options.detail.heightAt(site.at);
+    return { name: nest, what: 'Food store', at: world(site.at.wx + at.x, site.at.wz + at.z), height: base + floor, round: wide * 0.4, inside: nest };
+  }
+
+  /** Something sweet on a plant that is too far off for `Forage` to have looked at it. The nearest are looked at first, a few at a time. */
+  private scout({ at }: Standing, of: ReadonlySet<string>, flies: boolean, now: number): Spot | null {
+    const { detail, surface, habitatAt, link } = this.options, { known, from } = this;
+    if (!(Math.hypot(at.wx - from.wx, at.wz - from.wz) < GUIDE.moved)) {
+      if (known.size > KEPT) known.clear();
+      this.plants = detail.growing(at, GUIDE.sweetWithin, SWEET)
+        .map((plant) => ({ plant, name: sourceName(plant.source.family, plant.cell.cx, plant.cell.cz, plant.site), far: Math.hypot(plant.source.at.wx - at.wx, plant.source.at.wz - at.wz) }))
+        .filter(({ plant }) => flies || plant.source.family !== 'flower').sort((a, b) => a.far - b.far);
+      from.wx = at.wx;
+      from.wz = at.wz;
+    }
+    let left: number = GUIDE.plantsAtOnce;
+    for (const { name, plant } of this.plants) {
+      let spot = known.get(name);
+      if (spot === undefined) {
+        if (left === 0) return null;
+        left -= 1;
+        const [offer] = offersOf([plant], surface, habitatAt);
+        spot = offer === undefined ? null : { name, what: NAMES[offer.food], at: world(offer.at.x, offer.at.z), height: offer.at.y, round: offer.round, inside: null };
+        known.set(name, spot);
+      }
+      const food = FOODS_OF.get(plant.source.family);
+      if (spot !== null && food !== undefined && of.has(food) && link.stock.has(name, now)) return spot;
+    }
+    return null;
+  }
+
+  // ---- The way there -------------------------------------------------------------
+
+  private lead(quest: string, sort: Seeks['sort'], spot: Spot, body: Standing, settings: WorldSettings, within: string | null): Aim {
+    if (spot !== OUT && spot.inside === within) {
+      const shape: MarkShape = sort === 'climb' ? 'top' : sort === 'seed' && spot.inside !== null ? 'go' : 'take';
+      return { quest, sort, what: spot.what, at: spot.at, height: spot.height, round: spot.round, shape };
+    }
+    const mouth = this.mouthOf(within ?? (spot.inside as string), body, settings);
+    return { quest, sort, what: within !== null ? 'Way out' : 'Way in', ...mouth, shape: 'go' };
+  }
+
+  /** The nearest way in or out of a nest. */
+  private mouthOf(name: string, { at, height }: Standing, settings: WorldSettings): { at: WorldPoint; height: number; round: number } {
+    const { home, detail } = this.options, dug = home.site.name === name, site = siteOf(name) ?? home.site, plan = dug ? home.nest.plan : planOf(site, settings.nestDesign);
+    let best = { at: site.at, height: NaN, round: plan.mouths[0].radius }, least = Infinity;
+    for (const m of plan.mouths) {
+      const there = world(site.at.wx + m.at.x, site.at.wz + m.at.z), high = dug ? home.nest.base + m.at.y : detail.heightAt(there), far = Math.hypot(there.wx - at.wx, high - height, there.wz - at.wz);
+      if (far >= least) continue;
+      least = far;
+      best = { at: there, height: high, round: m.radius };
+    }
+    return best;
+  }
+
+  private toMouth(from: Standing, nest: string, settings: WorldSettings): number {
+    const { at, height } = this.mouthOf(nest, from, settings);
+    return Math.hypot(at.wx - from.at.wx, height - from.height, at.wz - from.at.wz);
+  }
+}
+
+/** Whatever it is, it is outside. */
+const OUT: Spot = Object.freeze({ name: 'out', what: '', at: world(0, 0), height: 0, round: 0, inside: null });
+
+const FOODS_OF = new Map((Object.keys(FOODS) as FoodId[]).flatMap((id) => FOODS[id].plants.map((family) => [family, id] as const)));
+
+/** A hair's breadth is no news. */
+const same = (a: Aim, b: Aim): boolean => a.quest === b.quest && a.what === b.what && a.shape === b.shape && Math.abs(a.at.wx - b.at.wx) + Math.abs(a.at.wz - b.at.wz) + Math.abs(a.height - b.height) < 0.05;

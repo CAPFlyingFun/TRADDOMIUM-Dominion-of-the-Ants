@@ -8,6 +8,15 @@ import type { WorldPoint } from '../../engine/world/coords';
 
 export type Layer = 'personal' | 'local' | 'colony' | 'story';
 
+/** What has to be found for a quest. Where the nearest one is `guide/` says. */
+export type Seeks =
+  /** Something to drink or to eat: any of these (`forage/foods.ts`). */
+  | { readonly sort: 'water' | 'food'; readonly of: readonly string[] }
+  /** Seeds, and then the store of this nest. */
+  | { readonly sort: 'seed'; readonly nest: string }
+  /** The top of something, cm above the sea. */
+  | { readonly sort: 'climb'; readonly at: WorldPoint; readonly height: number; readonly what: string };
+
 export interface QuestRow {
   readonly id: string;
   readonly title: string;
@@ -20,8 +29,8 @@ export interface QuestRow {
   readonly of: number;
   readonly finished: boolean;
   readonly xp: number;
-  /** Where to go for it, when that is one place, or null. */
-  readonly to: { readonly at: WorldPoint; readonly what: string } | null;
+  /** What there is to look for, or null: she is through with it. */
+  readonly seeks: Seeks | null;
 }
 
 export interface MilestoneRow {

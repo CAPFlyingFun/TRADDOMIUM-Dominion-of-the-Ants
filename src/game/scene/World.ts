@@ -48,6 +48,9 @@ import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
 import { Forage } from '../forage/Forage';
+import type { Aim } from '../guide/aims';
+import { Guide } from '../guide/Guide';
+import { MarkView } from '../guide/MarkView';
 import { Insects, type InsectsOptions } from '../insects/Insects';
 import { MyLife } from '../life/MyLife';
 import { HomeNest } from '../nest/HomeNest';
@@ -99,6 +102,8 @@ const QUEEN_MIDDLE = 0.25;
 /** What things wear while it is measured what their colours take. */
 const PLAIN = new THREE.MeshBasicMaterial({ color: 0x8a8578 });
 
+const NOWHERE: readonly Aim[] = [];
+
 interface Other {
   readonly view: AntView;
   travelled: number;
@@ -133,9 +138,12 @@ export class World {
   private readonly forage: Forage;
   /** Her quests and milestones as the screen is told of them, and what that was made of. */
   private journal: Journal | null = null;
-  private readonly journalFrom: { profile: Profile | null; home: string | null; design: number } = { profile: null, home: null, design: NaN };
+  private readonly journalFrom: { profile: Profile | null; home: string | null } = { profile: null, home: null };
   /** Where she could travel from here, for the screen. */
   private readonly ways = new WayFinder();
+  /** Where the nearest of what her quests ask for is, and the marks over it. */
+  private readonly guide: Guide;
+  private readonly guideMarks: MarkView;
   /** Who has what in her jaws. */
   private readonly loads: Loads;
   /** Ants to try carrying together with, in a world of one's own. */
@@ -258,6 +266,9 @@ export class World {
     this.loads = new Loads(this.detail, link, { body: this.body, view: this.me }, this.viewOf);
     this.forage = new Forage({ link, detail: this.detail, home: this.home, surface: this.surface, habitatAt: (at) => island.habitat.at(at) });
     this.scene.add(this.forage.group);
+    this.guide = new Guide({ link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at) });
+    this.guideMarks = new MarkView((at) => this.detail.heightAt(at));
+    this.scene.add(this.guideMarks.group);
     this.helpers = link.guest === undefined ? null : new Helpers({ link, body: this.body, view: this.me, loads: this.loads, ground: this.surface });
     this.insects = link.status.state !== 'solo' ? null : new Insects({
       ...this.wildGround, seed: WORLD_SEED, rung: mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL), dotsAt: this.dotsAt,
@@ -524,6 +535,8 @@ export class World {
     cockpit.grab = this.loads.state;
     this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, idle: down || this.loads.taken || cockpit.testing }));
     this.stir(others, dt);
+    const aims = down || cockpit.testing ? NOWHERE : this.guide.update(body, this.hud.pinned, settings, dt);
+    this.guideMarks.update({ aims, her: body, eye: this.passes.near.position, dt });
     if (this.stress !== null) {
       const { x, y, z } = this.passes.near.position;
       this.stress.update(rawDt, dt, toWorld(local(x, z)), y);
@@ -534,16 +547,16 @@ export class World {
     this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(settings.nestDesign), ways, journey: this.life.journey,
+      arrived: this.arrived, journal: this.herJournal(), aims, ways, journey: this.life.journey,
     });
   }
 
   /** Made anew only when something in it has changed. */
-  private herJournal(design: number): Journal {
+  private herJournal(): Journal {
     const { journalFrom: from, options: { link: { profile, life: { home } } } } = this;
-    if (this.journal === null || from.profile !== profile || from.home !== home || from.design !== design) {
-      this.journal = journalOf(profile, homeOf(home).name, design);
-      Object.assign(from, { profile, home, design });
+    if (this.journal === null || from.profile !== profile || from.home !== home) {
+      this.journal = journalOf(profile, homeOf(home).name);
+      Object.assign(from, { profile, home });
     }
     return this.journal;
   }
@@ -792,6 +805,7 @@ export class World {
       ...(this.insects === null ? [] : [{ label: 'Wild insects', without: gone(this.insects.group) }]),
       { label: 'The nest', without: gone(...this.home.parts) },
       { label: 'The beacon', without: gone(this.beacon.group) },
+      { label: 'Quest marks', without: gone(this.guideMarks.group) },
       { label: 'Your ant', without: gone(this.me.group) },
       ...(this.others.size === 0 ? [] : [{ label: 'Other ants', without: gone(...[...this.others.values()].map((o) => o.view.group)) }]),
       { label: 'The panels at the top', without: () => {
@@ -847,6 +861,7 @@ export class World {
       if (p === detail.parts.ground) return 'close ground';
       if (this.home.parts.includes(p)) return 'nest';
       if (p === this.beacon.group) return 'beacon';
+      if (p === this.guideMarks.group) return 'quest marks';
       if (p === this.forage.group) return 'dew and honeydew';
       if (p === this.insects?.group) return 'wild insects';
       if (p === island.objects.group) return `plants: ${thing.name}`;
@@ -1088,6 +1103,7 @@ export class World {
     for (const other of this.others.values()) other.view.dispose();
     this.home.dispose();
     this.beacon.dispose();
+    this.guideMarks.dispose();
     this.detail.dispose();
     this.pictures.dispose();
     this.island.dispose();

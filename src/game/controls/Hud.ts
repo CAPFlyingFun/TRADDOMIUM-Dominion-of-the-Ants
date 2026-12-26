@@ -15,6 +15,7 @@ import { isFlying } from '../ants/motion';
 import { levelAt, PACES, speedAt } from '../ants/paces';
 import { MineBox } from '../mine';
 import type { LinkState, LinkStatus } from '../net/link';
+import type { Aim } from '../guide/aims';
 import type { Life } from '../life/life';
 import type { Journal, QuestRow } from '../quest/view';
 import { trianglesWords, type Triangles } from '../scene/triangles';
@@ -59,6 +60,8 @@ export interface HudFrame {
   readonly arrived: number;
   /** Her quests and what has added up. The same object until something in it changes. Left out: nothing is known of any. */
   readonly journal?: Journal | null;
+  /** Where the nearest of what they ask for is, for those that stand on the screen. The same object until something in it changes. */
+  readonly aims?: readonly Aim[];
   /** Where she could travel from the place she stands at. The same object until something in it changes. */
   readonly ways?: Ways | null;
   /** She is on her way somewhere far, or null. */
@@ -98,6 +101,7 @@ const TELL = 250;
 const LOADING_AFTER = 2000;
 const REFUSED_FOR = 4000;
 
+const NOWHERE: readonly Aim[] = [];
 /** One who has lived no longer than this, seconds, and learned nothing yet, has just hatched. */
 const NEWBORN = 20;
 
@@ -168,7 +172,7 @@ export class Hud {
   private toldAt = -Infinity;
   private journal: Journal | null = null;
   /** Those of her quests that stand on the screen. */
-  private pinned: readonly QuestRow[] = [];
+  pinned: readonly QuestRow[] = [];
   /** When the last frame was, ms. */
   private frameAt = 0;
   private greeted = false;
@@ -188,6 +192,7 @@ export class Hud {
     element.innerHTML = `
       <div class="hud-top">
         <div class="hud-compass" aria-hidden="true"><div class="hud-strip">${stripMarks()}</div><div class="hud-marks"></div></div>
+        <div class="hud-aim"></div>
         <div class="hud-place"></div>
         <div class="hud-alert" role="status"></div>
       </div>
@@ -200,7 +205,7 @@ export class Hud {
     element.prepend(this.end.element, this.journey.element, this.vitals.element, this.needs.element, this.tracker.element);
     const find = (name: string): HTMLElement => element.querySelector(`.hud-${name}`) as HTMLElement;
     find('place').after(this.queen.element, this.done.element);
-    this.marks = new QuestMarks(find('marks'));
+    this.marks = new QuestMarks(find('marks'), find('aim'));
     this.strip = find('strip');
     this.place = new Line(find('place'));
     this.alert = new Line(find('alert'));
@@ -223,7 +228,7 @@ export class Hud {
       antTriangles: options.antTriangles,
     });
     this.layout = options.layout ?? new LayoutBox();
-    for (const [name, label] of [['vitals', 'Portrait and stamina'], ['needs', 'Health, food and water'], ['quests', 'Quests'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {
+    for (const [name, label] of [['vitals', 'Portrait and stamina'], ['needs', 'Health, food and water'], ['quests', 'Quests'], ['compass', 'Compass'], ['aim', 'What is nearest'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {
       this.off.push(this.layout.track({ id: name, label, element: find(name) }));
     }
     element.append(this.panel.element);
@@ -271,7 +276,7 @@ export class Hud {
       this.panel.tellHome(homeWords(this.home));
     }
     this.away(f, passed);
-    this.quests(f, passed);
+    this.quests(f, passed, soon);
     if (f.place !== this.placeShown || f.clock !== this.clockShown) {
       this.placeShown = f.place;
       this.clockShown = f.clock;
@@ -325,7 +330,7 @@ export class Hud {
   }
 
   /** What she is at, where that is, and what has just come of it. */
-  private quests({ journal = null, body, life, end }: HudFrame, passed: number): void {
+  private quests({ journal = null, aims = NOWHERE, body, life, end }: HudFrame, passed: number, soon: boolean): void {
     if (journal !== this.journal) {
       if (this.journal !== null && journal !== null) this.done.tell(newsOf(this.journal, journal));
       this.journal = journal;
@@ -333,7 +338,7 @@ export class Hud {
       if (journal !== null) this.greet(life);
       this.pin();
     }
-    this.marks.show(body.at, cockpit.bearing);
+    this.marks.show(body, cockpit.bearing, aims, soon);
     // What she reads has to wait while something else is in front of it.
     if (cockpit.panelOpen || cockpit.testing || end !== null) return;
     this.done.pass(passed);
@@ -355,7 +360,6 @@ export class Hud {
   private pin(): void {
     this.pinned = this.pins.shown(this.journal?.quests ?? []);
     this.tracker.show(this.pinned);
-    this.marks.go(this.pinned.flatMap((q) => (q.to === null ? [] : [q.to.at])));
   }
 
   /** What the pace picker says: what each pace is for this ant in this world, and which one she is really at. */
@@ -395,6 +399,7 @@ export class Hud {
     this.alert.sample(on ? 'Messages show here' : null);
     this.loading.sample(on ? 'Loading land nearby' : null);
     this.tracker.sample(on);
+    this.marks.sample(on);
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {
