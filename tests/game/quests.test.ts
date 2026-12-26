@@ -53,6 +53,7 @@ function before(w: Talk, ids: readonly string[] = IDS): void {
     old.quests = ids.map((id) => ({ id, revision: 1, nest: 'n:0', done: 0, status: 'open', counted: [] }));
   }
   w.restart(saved);
+  for (const p of w.players) p.put(HOME);
 }
 /** The same, all at once. */
 function fromBefore(options: HostOptions = {}, kind?: AntKindId): { w: Talk; a: Player } {
@@ -65,7 +66,7 @@ const open = (p: Player): string[] => p.own.profile.quests.filter((q) => q.statu
 describe('the quests there are', () => {
   it('are the lessons and then those of the world, in their order, and none asks for what can’t be kept or never comes', () => {
     expect(LESSON_QUESTS.map((q) => [q.id, q.xp])).toEqual([
-      ['first-steps', 10], ['sweet-discovery', 45], ['save-for-later', 10], ['first-drink', 65], ['stock-the-nursery', 100], ['up-the-root', 20], ['little-hop', 20], ['packed-lunch', 10], ['first-bites', 20], ['sound-asleep', 40],
+      ['first-steps', 10], ['sweet-discovery', 45], ['save-for-later', 10], ['first-drink', 65], ['stock-the-nursery', 100], ['up-the-root', 20], ['little-hop', 20], ['packed-lunch', 10], ['first-bites', 20], ['never-alone', 20], ['sound-asleep', 40],
     ]);
     expect(WORLD_QUESTS.map((q) => [q.id, q.title, q.xp])).toEqual([['morning-dew', 'Morning Dew', 40], ['wild-sweetness', 'Wild Sweetness', 40], ['above-the-grass', 'Above the Grass', 75], ['lay-of-the-land', 'The Lay of the Land', 50]]);
     // What pays growth is the tutorial anthill itself, once.
@@ -151,7 +152,7 @@ describe('A First Drink, begun outside', () => {
       w.run(1);
       expect(a.finished('first-drink')).toEqual([]);
       a.ask({ ask: 'drink', from: sourceOf('dew') });
-      w.run(0.3);
+      w.run(1);
       expect(a.finished('first-drink')).toEqual([{ what: 'finished', who: a.own.life.name, quest: 'first-drink', xp: 65 }]);
       expect(learned(a)).toBe(65 + 35);
       expect(a.own.life.level).toBe(2);

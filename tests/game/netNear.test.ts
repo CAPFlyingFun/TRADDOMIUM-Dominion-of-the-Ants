@@ -11,10 +11,9 @@ import { COUNT_MS, Host, SEEN_WITHIN, type HostOptions, type RoomSave } from '..
 import { newWirePose, STEPS_PER_CM, toWire } from '../../src/game/net/pose';
 import { PROTOCOL, writeClaim, type HostMessage } from '../../src/game/net/protocol';
 import { MOST_MOVED, MOST_MOVED_IN_ALL, sameThing, spotOf, type ThingState } from '../../src/game/net/things';
-import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
 import { regionAt } from '../../src/game/world/regions';
-import { groundHeight, Room, type Phone } from './netRig';
+import { groundHeight, Room, type Phone, OUTSIDE } from './netRig';
 
 const UP = v3(0, 1, 0), AHEAD = v3(0, 0, 1);
 const HOLD = [0, 0, 512, 0, 0, 0, 0, 0, 0, 0, 1];
@@ -28,7 +27,7 @@ function roomWith(places: Readonly<Record<string, WorldPoint>>, options: HostOpt
     toWire({ at, height: groundHeight(at), up: UP, forward: AHEAD, mode: 'surface', speed: 0 }, 1, pose);
     return { player, id: `a${i + 1}`, name: player, ant: 'worker' as const, seenAt: 1000, pose, life: grownLife(`a${i + 1}`, 'worker', player, 'n:0') };
   });
-  const saved: RoomSave = { format: 1, at: 1000, bornAt: 0, creator: people[0].player, settings: DEFAULT_SETTINGS, joined: people.length, people };
+  const saved: RoomSave = { format: 1, at: 1000, bornAt: 0, creator: people[0].player, settings: OUTSIDE, joined: people.length, people };
   const room = new Room({ saved, ...options });
   return [room, people.map((p) => room.phone(p.player))];
 }
@@ -68,8 +67,8 @@ describe('what was moved, eaten and done', () => {
     (room.host as unknown as { members: Map<string, { life: { health: number } }> }).members.get('p-anna')!.life.health = 0;
     await room.run(300);
     const sorts = (heard: HostMessage[]): string[] => heard.filter((m) => m.kind === 'thing' || m.kind === 'source' || m.kind === 'happened').map((m) => (m.kind === 'happened' ? m.happened.what : m.kind));
-    expect(sorts(ben)).toEqual(['thing', 'thing', 'source', 'drank', 'finished', 'levelled', 'died']);
-    expect(sorts(hers)).toEqual(['thing', 'thing', 'source', 'drank', 'finished', 'levelled', 'died']);
+    expect(sorts(ben)).toEqual(['thing', 'thing', 'source', 'drank', 'finished', 'died']);
+    expect(sorts(hers)).toEqual(['thing', 'thing', 'source', 'drank', 'finished', 'died']);
     expect(sorts(cleo)).toEqual([]);
     expect(c.link.things.size).toBe(0);
     expect(b.link.things.get(name())?.at).toBeDefined();

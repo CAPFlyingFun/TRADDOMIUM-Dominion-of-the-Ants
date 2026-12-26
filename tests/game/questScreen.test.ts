@@ -38,6 +38,8 @@ const play = (seconds: number, journal: Journal | null, more: Partial<HudFrame> 
 };
 const part = (name: string): HTMLElement => ui.querySelector(`.${name}`) as HTMLElement;
 const all = (what: string): string[] => [...ui.querySelectorAll(what)].map((e) => e.textContent ?? '');
+/** The same when they are no lessons: out in the world she is at as many as she likes. */
+const OUTSIDE: Journal = { ...SAMPLE_JOURNAL, quests: SAMPLE_JOURNAL.quests.map((q) => ({ ...q, intro: false })) };
 const lines = (): string[] => all('.quests-plate li');
 
 beforeEach(() => {
@@ -208,17 +210,43 @@ describe('the card for what she has finished', () => {
 describe('the Queen', () => {
   const card = (): string | null => (part('hud-queen').hidden ? null : part('hud-queen').textContent);
 
-  it('greets somebody who has just hatched with her first quest, for twelve seconds', () => {
+  it('greets somebody who has just hatched outside with her first quest, for twelve seconds', () => {
     open();
     const life = newLife('a1', 'worker');
-    play(0.5, SAMPLE_JOURNAL, { life });
+    play(0.5, OUTSIDE, { life });
     expect(card()).toBeNull();
-    play(1, SAMPLE_JOURNAL, { life });
+    play(1, OUTSIDE, { life });
     expect(card()).toMatch(/^The QueenWelcome, little one\..*A First DrinkDrink some fresh water$/);
-    play(11, SAMPLE_JOURNAL, { life });
+    play(11, OUTSIDE, { life });
     expect(card()).not.toBeNull();
-    play(1, SAMPLE_JOURNAL, { life });
+    play(1, OUTSIDE, { life });
     expect(card()).toBeNull();
+  });
+
+  it('and one in the tutorial anthill with her first lesson, for as long as it takes to read', () => {
+    open();
+    const life = newLife('a1', 'worker'), one: Journal = { ...SAMPLE_JOURNAL, quests: SAMPLE_JOURNAL.quests.slice(0, 1) };
+    play(1.5, one, { life });
+    expect(card()).toMatch(/^The QueenWater keeps us all alive.*A First DrinkDrink some fresh water$/);
+    play(7, one, { life });
+    expect(card()).toBeNull();
+    // And as each is done she speaks of the next.
+    play(6, sampleAfter('first-drink'), { life });
+    expect(card()).toMatch(/Sweet Discovery/);
+  });
+
+  it('says goodbye once all is learned, and has a word for her on the other side', () => {
+    open();
+    const last = sampleAfter(...SAMPLE_JOURNAL.quests.slice(1).map((q) => q.id)), all = sampleAfter(...SAMPLE_JOURNAL.quests.map((q) => q.id)), school = { visits: false, through: false, mayGo: false }, way = (): HTMLElement => part('hud-out');
+    play(10, last, { school });
+    expect(way().hidden).toBe(true);
+    const through = { ...school, through: true };
+    play(5, all, { school: through });
+    expect(card()).toMatch(/You’re ready, little one/);
+    expect([way().hidden, way().querySelector('button')?.textContent]).toEqual([false, 'Go out into the world']);
+    play(3, OUTSIDE, { school: null });
+    expect(card()).toMatch(/how you’ve grown/);
+    expect(way().hidden).toBe(true);
   });
 
   it('greets whoever was here before once, and every new life', () => {
@@ -235,7 +263,7 @@ describe('the Queen', () => {
     expect(card()).toBeNull();
     hud.dispose();
     open();
-    play(3, SAMPLE_JOURNAL, { life: newLife('a1', 'worker') });
+    play(3, OUTSIDE, { life: newLife('a1', 'worker') });
     expect(card()).toContain('Welcome');
   });
 
@@ -370,10 +398,9 @@ describe('where to', () => {
 
   it('and every quest on the screen has the picture and the colour of its mark', () => {
     // She is through with the tutorial: now she may have three.
-    localStorage.setItem('dominion.lessons', '{"off":true}');
-    for (const id of ['sweet-discovery', 'stock-the-nursery']) new Pins().toggle(id, SAMPLE_JOURNAL.quests);
+    for (const id of ['sweet-discovery', 'stock-the-nursery']) new Pins().toggle(id, OUTSIDE.quests);
     open();
-    play(0.1, SAMPLE_JOURNAL);
+    play(0.1, OUTSIDE);
     const tints = [...ui.querySelectorAll<HTMLElement>('.quests-plate li')].map((l) => [l.querySelectorAll('img').length, l.style.color]);
     expect(tints).toEqual([[1, 'rgb(99, 189, 255)'], [1, 'rgb(163, 220, 82)'], [1, 'rgb(255, 194, 71)']]);
   });
@@ -421,9 +448,8 @@ describe('the journal', () => {
     second().click();
     expect([pressed(), lines(), second().querySelector('small')?.textContent]).toEqual([['false', 'true'], ['Eat something sweet'], 'Tracked']);
     hud.dispose();
-    localStorage.setItem('dominion.lessons', '{"off":true}');
     open();
-    play(0.1, SAMPLE_JOURNAL);
+    play(0.1, OUTSIDE);
     part('quests-head').click();
     part('journal-quest').click();
     expect([pressed(), lines()]).toEqual([['true', 'true'], ['Drink some fresh water', 'Eat something sweet']]);

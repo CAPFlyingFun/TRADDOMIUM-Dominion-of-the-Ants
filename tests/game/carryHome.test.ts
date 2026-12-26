@@ -24,11 +24,11 @@ import { Host } from '../../src/game/net/Host';
 import { HostedLink } from '../../src/game/net/HostedLink';
 import { localWire } from '../../src/game/net/loopback';
 import { toWire, type WirePose } from '../../src/game/net/pose';
-import type { QuestState } from '../../src/game/quest/profile';
+import type { Profile, QuestState } from '../../src/game/quest/profile';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { copy, cross, v3 } from '../../src/game/vec';
 import { testIsland, type TestIsland } from './groundIsland';
-import { settle } from './netRig';
+import { settle, OUTSIDE } from './netRig';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -52,7 +52,7 @@ class Phone {
     const { design, host } = world, now = (): number => world.t;
     this.nest = new Nest(HOME, design, HOME_SEED, HOME_FACES);
     this.detail.setNest(this.nest);
-    this.link = new HostedLink({ identity: { playerId: player, name: player, kind }, settings: { ...DEFAULT_SETTINGS, nestDesign: design }, solo: true, now, random: () => 0.5, dial: () => localWire(host, now) });
+    this.link = new HostedLink({ identity: { playerId: player, name: player, kind }, settings: { ...OUTSIDE, nestDesign: design }, solo: true, now, random: () => 0.5, dial: () => localWire(host, now) });
     for (const what of ['delivered', 'finished'] as const) this.link.happenings.on(what, (h) => this.heard.push(h));
     this.body = newBody(kind, HOME, this.detail.heightAt(HOME));
     this.loads = new Loads(this.detail, this.link, { body: this.body, view: this.viewOf(this.body) }, (id) => {
@@ -143,6 +143,10 @@ class World {
     const p = new Phone(this, player, kind);
     this.phones.push(p);
     await settle();
+    // Bringing three seeds home is a lesson of the tutorial anthill now, and whoever had begun it before there was one finishes it at home.
+    const her = (this.host as unknown as { members: Map<string, { profile: Profile; profileNews: string }> }).members.get(player)!;
+    her.profile.quests.push({ id: 'stock-the-nursery', revision: 1, nest: 'n:0', done: 0, status: 'open', counted: [] });
+    her.profileNews = 'now';
     await this.run(0.3);
     return p;
   }

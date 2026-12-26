@@ -22,6 +22,7 @@ import { newWirePose, STEPS_PER_CM } from '../../src/game/net/pose';
 import { PROTOCOL, writeClaim } from '../../src/game/net/protocol';
 import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
+import { OUTSIDE } from './netRig';
 
 // A handful round the first home, one of each design, and one in another region.
 vi.mock('../../src/game/data/nests.json', () => ({
@@ -120,7 +121,7 @@ class Phone {
   readonly home: HomeNest;
   /** Everything that was built, in turn, and how far off it was, cm. */
   readonly changes: { readonly to: string; readonly far: number }[] = [];
-  settings: WorldSettings = DEFAULT_SETTINGS;
+  settings: WorldSettings = OUTSIDE;
   /** The survey is so much higher than it will be, cm. */
   off = 0;
   at: WorldPoint;
@@ -328,7 +329,7 @@ describe('whose home it is', () => {
     const host = new Host(0, { alone: true }), heard: Record<string, unknown>[] = [], link = host.connect({ send: (m) => { if (!(m instanceof Uint8Array)) heard.push(m as unknown as Record<string, unknown>); }, close: () => {} }, 0);
     let t = 0;
     const say = (m: unknown): void => host.receive(link, m, (t += 100)), told = (kind: string): WorldPoint => (heard.find((m) => m.kind === kind) as { at: WorldPoint }).at;
-    say({ kind: 'hello', protocol: PROTOCOL, player: 'p-anna', name: 'Anna', ant: 'worker', settings: {}, again: false, nest: 'n:41' });
+    say({ kind: 'hello', protocol: PROTOCOL, player: 'p-anna', name: 'Anna', ant: 'worker', settings: OUTSIDE, again: false, nest: 'n:41' });
     expect(apart(told('welcome'), birthSpot(0, 1, nest('n:41')))).toBeLessThan(0.01);
     // In a world of her own she is where she says: a few steps from the mouth of the next nest.
     const { at } = nest('n:42');

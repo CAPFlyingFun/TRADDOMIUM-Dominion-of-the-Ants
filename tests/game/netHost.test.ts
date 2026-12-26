@@ -9,10 +9,11 @@ import { fromWire, newWirePose, readPose, toWire } from '../../src/game/net/pose
 import {
   CLOCK, CORRECTION, PROTOCOL, STEP_MS, VIEW, readFrame, readView, safeName, viewOf, writeClaim, writePing, type HostMessage, type Welcome,
 } from '../../src/game/net/protocol';
-import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
+import { type WorldSettings } from '../../src/game/settings';
 import { birthSpot } from '../../src/game/nest/site';
 import { START } from '../../src/game/world/start';
 import { v3 } from '../../src/game/vec';
+import { OUTSIDE } from './netRig';
 
 /** A phone reduced to what it sends and what it is sent. */
 class Caller {
@@ -63,7 +64,7 @@ class Caller {
   }
 
   hello(player: string, more: { name?: unknown; ant?: AntKindId; settings?: Partial<WorldSettings>; again?: boolean; protocol?: number } = {}): this {
-    this.say({ kind: 'hello', protocol: PROTOCOL, player, name: player, ant: 'worker', settings: DEFAULT_SETTINGS, again: false, ...more });
+    this.say({ kind: 'hello', protocol: PROTOCOL, player, name: player, ant: 'worker', settings: OUTSIDE, again: false, ...more });
     const w = this.welcome;
     if (w !== undefined) {
       this.x = w.at.wx;
@@ -133,7 +134,7 @@ class Table {
 
 describe('in the air without wings', () => {
   const start = (more: Partial<WorldSettings> = {}, ant: AntKindId = 'worker'): Caller => {
-    const c = new Table().call().hello('p-anna', { ant, settings: { ...DEFAULT_SETTINGS, ...more } });
+    const c = new Table().call().hello('p-anna', { ant, settings: { ...OUTSIDE, ...more } });
     c.move(0);
     c.walk(300, 5);
     return c;
@@ -206,8 +207,8 @@ describe('in the air without wings', () => {
 describe('joining', () => {
   it('gives everyone the settings the first player chose, not their own', () => {
     const table = new Table();
-    const a = table.call().hello('p-anna', { settings: { ...DEFAULT_SETTINGS, sprintSpeed: 30, dayMinutes: 60 } });
-    const b = table.call().hello('p-ben', { settings: { ...DEFAULT_SETTINGS, sprintSpeed: 99 } });
+    const a = table.call().hello('p-anna', { settings: { ...OUTSIDE, sprintSpeed: 30, dayMinutes: 60 } });
+    const b = table.call().hello('p-ben', { settings: { ...OUTSIDE, sprintSpeed: 99 } });
     for (const c of [a, b]) expect(c.welcome?.room.settings).toMatchObject({ sprintSpeed: 30, dayMinutes: 60 });
     expect(b.welcome?.room.creator).toBe(a.welcome?.you);
   });
@@ -226,7 +227,7 @@ describe('joining', () => {
 
   it('says a room is full, and lets the next one in when somebody leaves', () => {
     const table = new Table();
-    const a = table.call().hello('p-anna', { settings: { ...DEFAULT_SETTINGS, maxPlayers: 2 } });
+    const a = table.call().hello('p-anna', { settings: { ...OUTSIDE, maxPlayers: 2 } });
     const b = table.call().hello('p-ben');
     const c = table.call().hello('p-cara');
     expect(c.sorry).toBe('full');
@@ -526,7 +527,7 @@ describe('what a phone is sent', () => {
   it('is everything nearby, less from far away, and nothing from out of sight', () => {
     const rate = (distance: number): number => {
       const table = new Table();
-      const a = table.call().hello('p-anna', { ant: 'flyer', settings: { ...DEFAULT_SETTINGS, flightSpeed: 300 } });
+      const a = table.call().hello('p-anna', { ant: 'flyer', settings: { ...OUTSIDE, flightSpeed: 300 } });
       const b = table.call().hello('p-ben');
       a.move(0);
       b.move(0);
@@ -625,7 +626,7 @@ describe('rubbish', () => {
 describe('a room that was written down', () => {
   it('comes back with its maker, its settings, its age, and people where they were', () => {
     const table = new Table();
-    const a = table.call().hello('p-anna', { settings: { ...DEFAULT_SETTINGS, sprintSpeed: 30 } });
+    const a = table.call().hello('p-anna', { settings: { ...OUTSIDE, sprintSpeed: 30 } });
     a.move(0);
     a.walk(4000, 25);
     const kept = JSON.parse(JSON.stringify(table.host.save(table.t))) as unknown;
@@ -633,7 +634,7 @@ describe('a room that was written down', () => {
 
     const later = new Table(new Host(table.t + 60_000, { saved: kept }));
     later.t = table.t + 60_000;
-    const b = later.call().hello('p-ben', { settings: { ...DEFAULT_SETTINGS, sprintSpeed: 99 } });
+    const b = later.call().hello('p-ben', { settings: { ...OUTSIDE, sprintSpeed: 99 } });
     expect(b.welcome?.room.settings).toMatchObject({ sprintSpeed: 30 });
     expect(b.welcome?.worldMs).toBeCloseTo(age + 60_000, 0);
     b.say({ kind: 'settings', settings: { sprintSpeed: 50 } });
