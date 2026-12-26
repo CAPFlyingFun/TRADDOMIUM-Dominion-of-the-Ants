@@ -1,5 +1,5 @@
 {
   "aphid": { "times": 8, "clump": 0.9, "most": 14, "reachM": 5, "nearM": 2, "fullM": 1 },
-  "earthworm": { "times": 40, "clump": 0.1, "most": 3, "reachM": 6, "nearM": 5, "fullM": 2.5, "alarmMm": 3, "surfaceS": [40, 120], "betweenSurfacingsS": [30, 120] },
+  "earthworm": { "times": 40, "clump": 0.1, "most": 3, "reachM": 6, "nearM": 5, "fullM": 2.5, "alarmMm": 7, "turnRadS": 0.5, "digDiscount": 1.5, "surfaceS": [60, 150], "betweenSurfacingsS": [30, 120], "crawlsOut": { "legMm": [120, 300], "turn": 0.35, "pauseS": [2, 8] } },
   "housefly": { "times": 50, "clump": 0.2, "most": 5, "reachM": 5, "nearM": 4, "fullM": 3, "contactMm": 4, "perchS": [12, 60], "restS": [15, 60] }
 }

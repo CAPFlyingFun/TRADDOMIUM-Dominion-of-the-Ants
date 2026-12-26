@@ -7,8 +7,8 @@
  *   most      no more of a kind than this move at once, the nearest ones
  *   reachM .. how near they have to be to exist, to think, and to move in every frame, m
  *
- * and for the worm how often it comes up by day, and that a footstep as light as hers doesn't send it down: only a touch of
- * its head does. A fly sits longer than a real one, or she would never get to it, and doesn't mind an ant until she is right
+ * and for the worm how often it comes up by day, that it crawls about up there instead of lying still (`crawlsOut`), in wide
+ * bends, and that a footstep as light as hers doesn't send it down: only a touch of its head does. A fly sits longer than a real one, or she would never get to it, and doesn't mind an ant until she is right
  * beside it (`contactMm`) or comes on fast (`disturbanceOf`). GAME TUNING, all of it.
  *
  * WHERE THEY ARE follows from the world's seed (`engine/creatures/population.ts`), so it is the same on every phone and
@@ -35,14 +35,17 @@ interface Tuning {
   readonly contactMm?: number;
   readonly perchS?: readonly number[];
   readonly restS?: readonly number[];
+  readonly turnRadS?: number;
+  readonly digDiscount?: number;
   readonly surfaceS?: readonly number[];
   readonly betweenSurfacingsS?: readonly number[];
+  readonly crawlsOut?: { readonly legMm: readonly number[]; readonly turn: number; readonly pauseS: readonly number[] };
 }
 
 type Span = readonly [number, number];
 
 function tuned(species: CreatureSpecies, t: Tuning): CreatureSpecies {
-  const { population: p, senses, burrow, flight, needs } = species, span = (own: readonly number[] | undefined, was: Span): Span => (own === undefined ? was : (own as unknown as Span));
+  const { population: p, senses, burrow, flight, needs, pace } = species, { crawlsOut } = t, span = (own: readonly number[] | undefined, was: Span): Span => (own === undefined ? was : (own as unknown as Span));
   return Object.freeze({
     ...species,
     population: Object.freeze({
@@ -53,7 +56,12 @@ function tuned(species: CreatureSpecies, t: Tuning): CreatureSpecies {
     senses: Object.freeze({ ...senses, alarmMm: t.alarmMm ?? senses.alarmMm, contactMm: t.contactMm ?? senses.contactMm }),
     needs: Object.freeze({ ...needs, restS: span(t.restS, needs.restS) }),
     flight: flight === null ? null : Object.freeze({ ...flight, perchS: span(t.perchS, flight.perchS) }),
-    burrow: burrow === null ? null : Object.freeze({ ...burrow, surfaceS: span(t.surfaceS, burrow.surfaceS), betweenSurfacingsS: span(t.betweenSurfacingsS, burrow.betweenSurfacingsS) }),
+    pace: Object.freeze({ ...pace, turnRadS: t.turnRadS ?? pace.turnRadS }),
+    burrow: burrow === null ? null : Object.freeze({
+      ...burrow, digDiscount: t.digDiscount ?? burrow.digDiscount,
+      ...(crawlsOut === undefined ? {} : { crawlsOut: Object.freeze({ legMm: span(crawlsOut.legMm, [0, 0]), turn: crawlsOut.turn, pauseS: span(crawlsOut.pauseS, [0, 0]) }) }),
+      surfaceS: span(t.surfaceS, burrow.surfaceS), betweenSurfacingsS: span(t.betweenSurfacingsS, burrow.betweenSurfacingsS),
+    }),
   });
 }
 
@@ -61,6 +69,9 @@ function tuned(species: CreatureSpecies, t: Tuning): CreatureSpecies {
 export const WILD: Readonly<Record<WildCreatureId, CreatureSpecies>> = Object.freeze(
   Object.fromEntries(WILD_IDS.map((id) => [id, tuned(CREATURE_SPECIES[id], tuning[id])])) as unknown as Record<WildCreatureId, CreatureSpecies>,
 );
+
+/** What an insect does while it sits, or stands. */
+export const SITTING: ReadonlySet<string> = new Set(['idle', 'feed', 'rest', 'wander']);
 
 /** Somebody they may take notice of. */
 export interface Passer {

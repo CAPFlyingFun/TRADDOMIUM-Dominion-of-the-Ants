@@ -57,6 +57,10 @@ const TOO_HIGH = 520;
 const clock = (): number => performance.now();
 /** For a ray that asks only about what stands on the ground. */
 const NO_GROUND = { heightAt: (): number => -1e9 };
+/** Farther than this in one frame, cm, and faster than this, cm/s, and she didn't go there: she was put there. */
+const JUMP = 6, FASTEST = 1500;
+/** Lower than this over the ground, cm, she stands on it, or as good as. */
+const ON_FOOT = 0.5;
 /** Habitat grid points known each way round her. */
 const KNOWN = 30;
 
@@ -284,12 +288,17 @@ export class GroundDetail implements SolidSource {
     const first = !this.was.known;
     this.above = above;
     if (dt > 0 && !first) {
-      const vx = (at.wx - this.was.wx) / dt, vz = (at.wz - this.was.wz) / dt;
-      const moved = Math.min(2000, Math.hypot(vx, vz));
-      // Quick to notice speed, slow to forget it, so squares don't flicker on and off.
-      this.speed = Math.max(moved, this.speed * Math.exp(-dt * 3));
+      // Set down somewhere else, waking up at home for one, she isn't fast: she goes nowhere.
+      const far = Math.hypot(at.wx - this.was.wx, at.wz - this.was.wz), jumped = far > JUMP + FASTEST * dt;
+      const vx = jumped ? 0 : (at.wx - this.was.wx) / dt, vz = jumped ? 0 : (at.wz - this.was.wz) / dt;
+      const moved = Math.hypot(vx, vz);
+      // Quick to notice speed, slow to forget it, so squares don't flicker on and off. On her feet she needs the finest at
+      // once: the coarser ones lie up to a leg's height over what she stands on, and she looks sunk into them (Joshua, 2026-12-25).
+      this.speed = jumped ? 0 : Math.max(moved, this.speed * Math.exp(-dt * (above < ON_FOOT ? 12 : 3)));
       // The painting has to know at once that she has landed.
-      this.pace = Math.max(moved, this.pace * Math.exp(-dt * 12));
+      this.pace = jumped ? 0 : Math.max(moved, this.pace * Math.exp(-dt * 12));
+      // Where she was put nothing is painted yet, and until it is it must not be looked at.
+      if (jumped) this.paint.sheets.rest();
       this.heading.x = vx;
       this.heading.z = vz;
     }

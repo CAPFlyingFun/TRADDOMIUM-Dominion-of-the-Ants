@@ -250,6 +250,9 @@ export function paceOf(state: CreatureState, species: CreatureSpecies): number {
       return digFactor(state, species, 'burrow') * ratio * unitsOfMm(species.pace.wanderMmS);
     case 'feed':
       return state.target === null ? 0 : ratio * unitsOfMm(species.pace.wanderMmS);
+    case 'surface':
+      // Lying out on the ground, unless it is one that crawls about up there.
+      return species.burrow?.crawlsOut === undefined ? 0 : ratio * unitsOfMm(species.pace.wanderMmS);
     default:
       return 0;
   }

@@ -272,6 +272,13 @@ export interface BurrowSpec {
   /** It comes up when it rains, and at night. BIOLOGICAL SHAPE: anecic worms surface to feed and in wet weather. */
   readonly surfacesInRain: boolean;
   readonly surfacesAtNight: boolean;
+  /**
+   * Once up it crawls about instead of lying where it came up: legs so
+   * long, mm for the cited animal, each turned by up to `turn` of a
+   * half-turn, with rests of `pauseS` between them. Absent: it lies still,
+   * as it did.
+   */
+  readonly crawlsOut?: { readonly legMm: readonly [number, number]; readonly turn: number; readonly pauseS: readonly [number, number] };
 }
 
 export interface CreatureNeeds {
@@ -1272,6 +1279,10 @@ export function speciesProblems(species: CreatureSpecies): string[] {
     range('burrow.headingS', species.burrow.headingS);
     if (species.burrow.turn < 0 || species.burrow.turn > 1) problems.push(`${where}: burrow.turn must be 0..1`);
     range('burrow.surfaceS', species.burrow.surfaceS);
+    if (species.burrow.crawlsOut !== undefined) {
+      range('burrow.crawlsOut.legMm', species.burrow.crawlsOut.legMm);
+      range('burrow.crawlsOut.pauseS', species.burrow.crawlsOut.pauseS);
+    }
     range('burrow.betweenSurfacingsS', species.burrow.betweenSurfacingsS);
   }
   finite('needs.hungerPerS', species.needs.hungerPerS);

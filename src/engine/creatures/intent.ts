@@ -1086,7 +1086,10 @@ function thinkSoil(
       newHeading(state, species, spec, rand, ground);
       return;
     case 'surface': {
-      if (!done) return;
+      if (!done) {
+        if (spec.crawlsOut !== undefined) crawlAbout(state, species, spec.crawlsOut, rand);
+        return;
+      }
       if (state.hunger >= needs.feedAt) {
         const litter = nearestSite(world, state.at, needs.eats, unitsOfMm(species.senses.sightMm));
         state.target = litter === null ? null : litter.at;
@@ -1133,6 +1136,17 @@ function thinkSoil(
       if (state.behaviour !== 'burrow' || done) newHeading(state, species, spec, rand, ground);
     }
   }
+}
+
+/** Out on the ground: a leg, a rest where it ends, and the next leg. */
+function crawlAbout(state: CreatureState, species: CreatureSpecies, out: NonNullable<NonNullable<CreatureSpecies['burrow']>['crawlsOut']>, rand: () => number): void {
+  const { target } = state, ratio = sizeRatio(state, species);
+  if (target !== null) {
+    if (distance(state.at, target) > ratio * unitsOfMm(species.lengthMm) * 0.02) return;
+    if (rand() > species.thinkS / Math.max(species.thinkS, (out.pauseS[0] + out.pauseS[1]) / 2)) return;
+  }
+  const heading = wrapHeading(state.heading + (rand() * 2 - 1) * out.turn * Math.PI);
+  state.target = ahead(state.at, heading, ratio * unitsOfMm(draw(rand, out.legMm)));
 }
 
 /** A fresh heading in the band: turned by up to `turn` of a half-turn either way, held for `headingS`, aimed at the band's middle. */

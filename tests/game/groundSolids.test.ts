@@ -62,6 +62,42 @@ describe('a three-cornered plate', () => {
   });
 });
 
+describe('the ground she is drawn on', () => {
+  /** How far the drawn ground is from the one she stands on, at the worst within half a centimetre of her, cm. */
+  const off = (detail: GroundDetail, p: WorldPoint): number => {
+    const { mesh } = detail as unknown as { mesh: { drawnAt(wx: number, wz: number, at: WorldPoint): number } };
+    let worst = 0;
+    for (let i = 0; i < 40; i += 1) {
+      const wx = p.wx + 0.5 * Math.cos(i * 2.4) * Math.sqrt(i / 40), wz = p.wz + 0.5 * Math.sin(i * 2.4) * Math.sqrt(i / 40);
+      worst = Math.max(worst, Math.abs(mesh.drawnAt(wx, wz, p) - detail.heightAt(world(wx, wz))));
+    }
+    return worst;
+  };
+  const go = (detail: GroundDetail, p: WorldPoint, above = 0): void => detail.update(p, detail.heightAt(p) + above, 1 / 60, 0.25);
+  it('is the fine one from the first frame after she was put somewhere else, waking up at home for one', () => {
+    const [from] = Object.values(PLACES), detail = detailAt(from), to = world(from.wx + 100, from.wz + 60);
+    for (let i = 0; i < 30; i += 1) go(detail, from);
+    go(detail, to);
+    // As many squares as there are come one a frame.
+    for (let i = 0; i < 8; i += 1) go(detail, to);
+    expect(off(detail, to)).toBeLessThan(0.02);
+  });
+  it('is there again a quarter of a second after she came down at a Flyer’s speed', () => {
+    let worst = 0;
+    for (const from of Object.values(PLACES)) {
+      const detail = detailAt(from);
+      let at = from;
+      for (let i = 0; i < 60; i += 1) {
+        at = world(from.wx + (i * 150) / 60, from.wz);
+        go(detail, at, 1);
+      }
+      for (let i = 0; i < 15; i += 1) go(detail, at);
+      worst = Math.max(worst, off(detail, at));
+    }
+    expect(worst).toBeLessThan(0.02);
+  });
+});
+
 describe('standing on the ground', () => {
   it('leaves no plant, leaf, twig or stone floating, from an ant’s eye', () => {
     const seen = new Map<string, number>();

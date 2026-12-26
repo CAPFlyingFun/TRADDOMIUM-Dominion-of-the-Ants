@@ -263,6 +263,19 @@ export const INSECT_DETAIL = Object.freeze({
 });
 
 /**
+ * THE EARTHWORM (`insects/worm/`), which is drawn by the game itself. `long` and `thick`, its radius, are those of the worm in
+ * the species table, cm; a bigger one is bigger all over. `segments` are its rings, `belt` the three pale ones that are grown
+ * together, and `joints` how many places it bends at. Crawling, a wave runs down it from head to tail, `wave` of its length
+ * long: where it is thick it is shorter by `squeeze`, where it is thin longer by as much. `pull` is how much of its length the
+ * front shrinks back by when it is touched. `dots` is how tall one ring must come out on the screen for the whole shape, and
+ * for the next lighter one; under that it is the lightest.
+ */
+export const WORM = Object.freeze({
+  long: 15, thick: 0.3, segments: 100, belt: 14, joints: 64, sides: 20,
+  wave: 0.6, squeeze: 0.35, pull: 0.13, dots: Object.freeze([6, 1.2]),
+});
+
+/**
  * OTHER ANTS (`ants/crowd.ts`), in body lengths of the bigger of the two insects. Joshua's numbers: they fade from `fadeFrom`
  * and are gone at `goneAt`, 27 and 60 cm between two workers. Under `slow` frames a second, looked at every so many seconds,
  * they get simpler sooner, down to `least` of the way; over `quick` that is taken back.

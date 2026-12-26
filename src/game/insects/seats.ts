@@ -1,0 +1,77 @@
+/**
+ * HOW AN INSECT SITS. The engine puts it on the one point under its middle, upright. The ground is lumps as high as a fly is
+ * wide, so that way three of its feet were in the soil and three in the air. Here the ground is asked under all six, and the
+ * fly leans as they lie and stands on the highest: a flat floor laid through six points. It is asked once, when it sits down.
+ * Pure.
+ */
+import { unitsOfMm } from '../../engine/creatures/species';
+import type { CreatureState } from '../../engine/creatures/state';
+import { world, type WorldPoint } from '../../engine/world/coords';
+import { SITTING } from './wild';
+
+/** Where the fly's feet are, read off the model, from its middle: to its right, and ahead. In its own lengths. */
+const FEET = [[-0.41, 0.62], [0.41, 0.62], [-0.56, 0.2], [0.56, 0.2], [-0.44, -0.41], [0.44, -0.41]] as const;
+/** The steepest it leans, and how much of the highest lump under a foot it stands on. */
+const STEEPEST = 0.8, ON_TOP = 0.7;
+/** It settles in so many seconds. */
+const SETTLES = 0.12;
+
+interface Seat {
+  wx: number;
+  wz: number;
+  heading: number;
+  /** cm over the point under its middle. */
+  rise: number;
+  up: CreatureState['up'];
+  settled: number;
+}
+
+export class Seats {
+  private readonly seats = new Map<string, Seat>();
+
+  /** `topAt`: how high whatever lies on top is there. */
+  constructor(private readonly topAt: (at: WorldPoint) => number) {}
+
+  /** The same insect as it sits, or just as it is while it is in the air, on a plant or far off. */
+  sit(c: CreatureState, dt: number): CreatureState {
+    if (c.tier === 'far' || !SITTING.has(c.behaviour) || c.up.y < 0.99 || Math.abs(this.topAt(c.at) - c.height) > unitsOfMm(c.lengthMm) * 0.2) {
+      this.seats.delete(c.id);
+      return c;
+    }
+    let seat = this.seats.get(c.id);
+    if (seat === undefined || Math.hypot(seat.wx - c.at.wx, seat.wz - c.at.wz) > 0.02 || Math.abs(seat.heading - c.heading) > 0.1) {
+      seat = { ...this.seatAt(c), settled: seat?.settled ?? 0 };
+      this.seats.set(c.id, seat);
+    }
+    seat.settled = Math.min(1, seat.settled + dt / SETTLES);
+    return { ...c, height: c.height + seat.rise * seat.settled, up: seat.up };
+  }
+
+  /** Let go of those that are no longer there. */
+  forget(all: readonly CreatureState[]): void {
+    if (this.seats.size <= all.length) return;
+    const here = new Set(all.map((c) => c.id));
+    for (const id of this.seats.keys()) if (!here.has(id)) this.seats.delete(id);
+  }
+
+  private seatAt(c: CreatureState): Omit<Seat, 'settled'> {
+    const long = unitsOfMm(c.lengthMm), s = Math.sin(c.heading), k = Math.cos(c.heading), n = FEET.length;
+    const feet = FEET.map(([x, z]) => {
+      const dx = (x * k + z * s) * long, dz = (-x * s + z * k) * long, top = this.topAt(world(c.at.wx + dx, c.at.wz + dz));
+      return { dx, dz, h: (Number.isFinite(top) ? top : c.height) - c.height };
+    });
+    // The flat floor that comes nearest to all six: h = a + p dx + q dz.
+    const mean = (f: (foot: (typeof feet)[number]) => number): number => feet.reduce((sum, foot) => sum + f(foot), 0) / n;
+    const mx = mean((f) => f.dx), mz = mean((f) => f.dz), mh = mean((f) => f.h);
+    const xx = mean((f) => (f.dx - mx) ** 2), xz = mean((f) => (f.dx - mx) * (f.dz - mz)), zz = mean((f) => (f.dz - mz) ** 2), xh = mean((f) => (f.dx - mx) * (f.h - mh)), zh = mean((f) => (f.dz - mz) * (f.h - mh));
+    const det = xx * zz - xz * xz;
+    let p = (xh * zz - zh * xz) / det, q = (zh * xx - xh * xz) / det;
+    const steep = Math.hypot(p, q);
+    if (steep > STEEPEST) {
+      p *= STEEPEST / steep;
+      q *= STEEPEST / steep;
+    }
+    const a = mh - p * mx - q * mz, over = Math.max(...feet.map((f) => f.h - (a + p * f.dx + q * f.dz))), l = Math.hypot(p, 1, q);
+    return { wx: c.at.wx, wz: c.at.wz, heading: c.heading, rise: a + ON_TOP * Math.max(0, over), up: { x: -p / l, y: 1 / l, z: -q / l } };
+  }
+}

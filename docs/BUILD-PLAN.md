@@ -107,9 +107,10 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.39 The queen in sight** | A new life begins right before the queen, and she stays in the picture when you turn small beside her | Agent 1 |
 | **v3.0.40 Her numbers** | Health, food, water and stamina in points, by kind and stage, as in Path of Titans. Rest and Sleep: stamina comes back 3 and 5 times as fast. Young ones turn tighter and are sooner fresh again. | Agent 2 |
 | **v3.0.41 Living insects** | A few aphids, earthworms and flies round you wherever you are, thinking for themselves. Flies take off when you rush at them, worms come up now and then by day and all of them at night, and you can climb over a worm or an aphid. In a world of your own to begin with. | Agent 3 |
-| **v3.0.42 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
-| **v3.0.43 World ants** | Ants going in and out of the nest, Flyers that fly with you, small insects to carry, and the insects the same for everyone in a room | Agents 3 and 1 |
-| **v3.0.44 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
+| **v3.0.42 A real worm** | The earthworm is drawn by the game: smooth, wet, with rings, and it crawls by squeezing along. Ants and flies stand on the ground right after landing or waking up, not in it. | Agent 3 |
+| **v3.0.43 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
+| **v3.0.44 World ants** | Ants going in and out of the nest, Flyers that fly with you, small insects to carry, and the insects the same for everyone in a room | Agents 3 and 1 |
+| **v3.0.45 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 
@@ -134,9 +135,9 @@ Each agent works in its own folder. Only agent 5 changes shared files, joins the
 | 3. Find and collect food | v3.0.38 |
 | 4. Carry and release objects | Done. Food joins in v3.0.38. |
 | 5. Eat, drink, manage survival | v3.0.38, and v3.0.40 for her numbers |
-| 6. Complete a basic quest | v3.0.42 |
+| 6. Complete a basic quest | v3.0.43 |
 | 7. Earn experience and progress | v3.0.38 |
-| 8. Meet AI insects | v3.0.41, and v3.0.43 for ants |
+| 8. Meet AI insects | v3.0.41, and v3.0.44 for ants |
 | 9. Save and continue later | v3.0.32 for the world, then each system as it arrives |
 | 10. Works the same in multiplayer | Tested with every update |
 

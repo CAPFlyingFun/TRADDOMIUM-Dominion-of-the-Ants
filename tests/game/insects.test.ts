@@ -1,8 +1,4 @@
-import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { speciesProblems, type WildCreatureId } from '../../src/engine/creatures/species';
 import type { CreatureState } from '../../src/engine/creatures/state';
 import { distance, world, type WorldPoint } from '../../src/engine/world/coords';
@@ -10,10 +6,9 @@ import type { Habitat } from '../../src/engine/world/habitat';
 import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import { setOrigin } from '../../src/engine/world/origin';
 import { SolidIndex } from '../../src/game/ground/SolidIndex';
-import { CombinedSurface, newHit, solidDistance, type Solid } from '../../src/game/ground/surface';
+import { CombinedSurface, newHit, type Solid } from '../../src/game/ground/surface';
 import { SolidList } from '../../src/game/ground/solidBox';
 import type { ThingStore } from '../../src/game/ground/thingStore';
-import { layChain, ringsOf } from '../../src/game/insects/chainShape';
 import { Insects, type InsectsOptions } from '../../src/game/insects/Insects';
 import { awayFromNest, disturbanceOf, onNest, WILD, WILD_IDS } from '../../src/game/insects/wild';
 import { v3 } from '../../src/game/vec';
@@ -104,6 +99,23 @@ describe('the wild ones round her', () => {
     expect(insects.group.visible).toBe(true);
   }, 60_000);
 
+  it('crawl about once they are up, at the pace of a worm', async () => {
+    const { insects } = await live({ weather: () => ({ rainMmHr: 0, windX: 0, windZ: 0, night: true }) });
+    pass(insects, 5);
+    const worm = of(insects, 'earthworm')[0], from = worm.at;
+    let way = 0, was = worm.at;
+    for (let i = 0; i < 60; i += 1) {
+      pass(insects, 1);
+      way += distance(was, worm.at);
+      was = worm.at;
+    }
+    expect(worm.behaviour).toBe('surface');
+    // 1.5 cm a second for one of 15 cm, less its rests, and quicker for a while should it meet her.
+    expect(way).toBeGreaterThan(25);
+    expect(way).toBeLessThan(60 * 1.5 * (worm.lengthMm / 150) * 1.3);
+    expect(distance(from, worm.at)).toBeGreaterThan(5);
+  }, 60_000);
+
   it('come up now and then by day, and a fly lets her come close but not fast', async () => {
     const { insects } = await live();
     let up = false;
@@ -129,37 +141,6 @@ describe('a fly', () => {
 });
 
 describe('what she bumps into', () => {
-  it('is a worm as thick as it is drawn, joint by joint', async () => {
-    // No pictures here, only the shape.
-    vi.stubGlobal('self', globalThis);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const file = readFileSync(`public/${WILD.earthworm.model.path}`), loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
-    const { scene } = await loader.parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, '');
-    const names = WILD.earthworm.model.chain!, rings = ringsOf(scene, names)!;
-    expect(rings).toHaveLength(17);
-    const bones = names.map((n) => scene.getObjectByName(n)!), list = new SolidList();
-    // Bent, turned and somewhere else: the bars go with it.
-    scene.position.set(7, 2, -3);
-    scene.rotation.set(0.1, 1.2, 0);
-    bones[8].rotation.z += 0.4;
-    layChain(bones, rings, (x, z) => ({ wx: x, wz: z }), list);
-    expect(list.solids).toHaveLength(16);
-    scene.updateMatrixWorld(true);
-    let mesh!: THREE.SkinnedMesh;
-    scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) mesh = o as THREE.SkinnedMesh; });
-    mesh.skeleton.update();
-    const p = new THREE.Vector3(), off: number[] = [], thick = list.solids.map((s) => (s.shape === 'capsule' ? s.ra : 0)).sort((a, b) => a - b)[8];
-    for (let i = 0; i < mesh.geometry.attributes.position.count; i += 9) {
-      mesh.localToWorld(mesh.getVertexPosition(i, p));
-      off.push(Math.min(...list.solids.map((s) => solidDistance(s, p.x, p.y, p.z, v3()))) / thick);
-    }
-    off.sort((a, b) => a - b);
-    // Nearly all of its skin is within a quarter of its thickness of what she stands on.
-    expect(off[Math.floor(off.length * 0.05)]).toBeGreaterThan(-0.3);
-    expect(off[Math.floor(off.length * 0.95)]).toBeLessThan(0.3);
-  });
-
   it('is asked for afresh every time, and nothing for whoever goes by what stands still', () => {
     const index = new SolidIndex({ gather: () => undefined, gatherNatural: () => undefined } as unknown as ThingStore, null), at = world(10, 10), ground = { heightAt: () => 0 };
     const surface = new CombinedSurface(ground, index), still = new CombinedSurface(ground, { solidsNear: (p, h, r) => index.stillNear(p, h, r) });
