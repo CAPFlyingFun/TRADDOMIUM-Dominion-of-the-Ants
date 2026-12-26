@@ -37,8 +37,21 @@ export async function prepareResidents(): Promise<void> {
 
 const near = (eye: THREE.Vector3, at: THREE.Vector3, from: THREE.Vector3): number => Math.hypot(from.x + at.x - eye.x, from.y + at.y - eye.y, from.z + at.z - eye.z);
 
+/** The middle of the nest. */
+interface Middle {
+  readonly wx: number;
+  readonly height: number;
+  readonly wz: number;
+}
+
+/** What there is many of looks like. */
+interface Heaped {
+  readonly shape: THREE.BufferGeometry;
+  readonly skin: THREE.Material;
+}
+
 /** A ball that holds all of these, however they turn, measured from the middle of the nest. */
-function ballRound(list: readonly Lying[], middle: { readonly wx: number; readonly height: number; readonly wz: number }): THREE.Sphere {
+function ballRound(list: readonly Lying[], middle: Middle): THREE.Sphere {
   const ball = new THREE.Sphere().setFromPoints(list.map((l) => new THREE.Vector3(l.at.wx - middle.wx, l.height - middle.height, l.at.wz - middle.wz)));
   ball.radius += 0.5;
   return ball;
@@ -59,28 +72,46 @@ export class Residents {
   /** Another try at her model, and how long it is until there is one, s. */
   private another: AntView | null = null;
   private patience = AGAIN;
+  private in_!: Furnished;
+  /** The middle of the nest: everything is placed from there, and the group is moved with it. */
+  private middle!: Middle;
   /** Where the queen stands. */
-  readonly pose: AntPose;
-  private larvae: { readonly mesh: THREE.InstancedMesh; readonly own: THREE.Matrix4; readonly thick: number } | null = null;
-  private readonly eggs: THREE.InstancedMesh;
-  private readonly seeds: THREE.InstancedMesh;
+  pose!: AntPose;
+  private readonly egg: Heaped = { shape: new THREE.IcosahedronGeometry(0.5, 1), skin: this.skin(new THREE.MeshLambertMaterial({ color: 0xffffff })) };
+  private readonly seed: Heaped = { shape: new THREE.SphereGeometry(0.5, 14, 9), skin: this.skin(new THREE.MeshLambertMaterial({ color: 0xffffff })) };
+  private eggs: THREE.InstancedMesh | null = null;
+  private seeds: THREE.InstancedMesh | null = null;
+  /** The larva's model, once it is here: its shape and skin, how it is turned and how thick it is for its length. */
+  private larva: (Heaped & { readonly own: THREE.Matrix4; readonly thick: number }) | null = null;
+  private larvae: THREE.InstancedMesh | null = null;
   private clock = 0;
   private gone = false;
 
-  /** Everything is placed from the middle of the nest, `middle`: the group is moved with it. */
-  constructor(private readonly in_: Furnished, private readonly middle: { readonly wx: number; readonly height: number; readonly wz: number }) {
+  constructor() {
     this.group.name = 'nest residents';
     this.her.name = 'queen';
     this.her.add(this.queen.group);
-    const { queen, eggs, seeds } = in_;
-    this.pose = { at: queen.at, height: queen.height, up: queen.up, forward: queen.forward, mode: 'surface', speed: 0 };
-    const ball = new THREE.IcosahedronGeometry(0.5, 1), grain = new THREE.SphereGeometry(0.5, 14, 9);
-    this.eggs = this.many(eggs, ball, () => EGG, EGG_THICK, 0.5);
-    this.seeds = this.many(seeds, grain, (l) => SEED_COLOURS[Math.floor(l.dice * SEED_COLOURS.length)], SEED_THICK, 0.42);
-    this.group.add(this.eggs, this.seeds);
     void larvaModel().then((root) => {
-      if (!this.gone) this.dressLarvae(root);
+      if (!this.gone) this.meetLarva(root);
     });
+  }
+
+  /** They live here now. What they look like stays from one nest to the next, or the chip would build it anew. */
+  moveInto(rooms: Furnished, middle: Middle): void {
+    const { queen, eggs, seeds } = rooms;
+    this.in_ = rooms;
+    this.middle = middle;
+    this.pose = { at: queen.at, height: queen.height, up: queen.up, forward: queen.forward, mode: 'surface', speed: 0 };
+    for (const mesh of [this.eggs, this.seeds, this.larvae]) this.clearOut(mesh);
+    this.eggs = this.many(eggs, this.egg, () => EGG, EGG_THICK, 0.5);
+    this.seeds = this.many(seeds, this.seed, (l) => SEED_COLOURS[Math.floor(l.dice * SEED_COLOURS.length)], SEED_THICK, 0.42);
+    this.group.add(this.eggs, this.seeds);
+    this.layLarvae();
+  }
+
+  private clearOut(mesh: THREE.InstancedMesh | null): void {
+    mesh?.removeFromParent();
+    mesh?.dispose();
   }
 
   private skin(material: THREE.Material): THREE.Material {
@@ -88,8 +119,8 @@ export class Residents {
     return material;
   }
 
-  private many(list: readonly Lying[], shape: THREE.BufferGeometry, colour: (l: Lying) => number, thick: number, over: number): THREE.InstancedMesh {
-    const mesh = new THREE.InstancedMesh(shape, this.skin(new THREE.MeshLambertMaterial({ color: 0xffffff })), list.length), c = new THREE.Color();
+  private many(list: readonly Lying[], { shape, skin }: Heaped, colour: (l: Lying) => number, thick: number, over: number): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(shape, skin, list.length), c = new THREE.Color();
     list.forEach((l, i) => {
       this.frame(l, l.long * thick * over);
       place.scale(size.set(l.long * thick, l.long * thick, l.long));
@@ -109,8 +140,8 @@ export class Residents {
     place.makeBasis(X, Y, Z).setPosition(l.at.wx - middle.wx + Y.x * up, l.height - middle.height + Y.y * up, l.at.wz - middle.wz + Y.z * up);
   }
 
-  /** One of the model for each larva, its longest side along the way it lies. */
-  private dressLarvae(root: THREE.Object3D): void {
+  /** The model, its longest side along the way a larva lies. */
+  private meetLarva(root: THREE.Object3D): void {
     let found: THREE.Mesh | null = null;
     root.updateMatrixWorld(true);
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) found ??= o as THREE.Mesh; });
@@ -123,17 +154,27 @@ export class Residents {
     const long = Math.max(wide.x, wide.y, wide.z), [, second] = [wide.x, wide.y, wide.z].sort((a, b) => b - a);
     own.premultiply(roll.makeScale(1 / long, 1 / long, 1 / long));
     // Small as they are, their lightest shape is all that can be made out.
-    const copies = new THREE.InstancedMesh(shapeAt(mesh.geometry, INSECT_DETAIL.steps.length), this.skin((isPlain(mesh.geometry, INSECT_DETAIL.steps.length) ? plainSkin(mesh.material as THREE.Material) : mesh.material as THREE.Material).clone()), this.in_.larvae.length);
+    const shape = shapeAt(mesh.geometry, INSECT_DETAIL.steps.length), skin = this.skin((isPlain(mesh.geometry, INSECT_DETAIL.steps.length) ? plainSkin(mesh.material as THREE.Material) : mesh.material as THREE.Material).clone());
+    this.larva = { shape, skin, own, thick: second / long };
+    this.layLarvae();
+  }
+
+  /** One of the model for each of them. */
+  private layLarvae(): void {
+    const { larva, in_, middle } = this;
+    if (larva === null) return;
+    const copies = new THREE.InstancedMesh(larva.shape, larva.skin, in_.larvae.length);
     copies.name = 'larvae';
-    copies.boundingSphere = ballRound(this.in_.larvae, this.middle);
-    this.larvae = { mesh: copies, own, thick: second / long };
+    copies.boundingSphere = ballRound(in_.larvae, middle);
+    this.larvae = copies;
     this.group.add(copies);
     this.stir();
   }
 
   private stir(): void {
-    if (this.larvae === null) return;
-    const { mesh, own, thick } = this.larvae;
+    const { larvae: mesh, larva } = this;
+    if (mesh === null || larva === null) return;
+    const { own, thick } = larva;
     this.in_.larvae.forEach((l, i) => {
       const t = this.clock * STIRS * (0.7 + 0.6 * l.dice) + l.dice * 40;
       this.frame(l, l.long * Math.max(thick, LARVA_THICK) * 0.42);
@@ -155,11 +196,11 @@ export class Residents {
     this.group.position.set(lx, this.middle.height, lz);
     this.clock += dt;
     // What lies in a room is behind its walls from anywhere else in the nest.
-    for (const mesh of [this.eggs, this.seeds, this.larvae?.mesh]) {
+    for (const mesh of [this.eggs, this.seeds, this.larvae]) {
       const ball = mesh?.boundingSphere ?? null;
-      if (mesh !== undefined && ball !== null) mesh.visible = near(eye, ball.center, this.group.position) < ball.radius + LOOKS_IN;
+      if (mesh !== null && ball !== null) mesh.visible = near(eye, ball.center, this.group.position) < ball.radius + LOOKS_IN;
     }
-    if (this.larvae?.mesh.visible === true) this.stir();
+    if (this.larvae?.visible === true) this.stir();
     this.askAgain(dt);
     // The queen is always there, from wherever in the nest: one ant costs nothing where nobody looks at her.
     this.queen.group.visible = true;
@@ -198,11 +239,8 @@ export class Residents {
     this.another?.dispose();
     this.group.removeFromParent();
     this.her.removeFromParent();
-    for (const mesh of [this.eggs, this.seeds, this.larvae?.mesh]) {
-      if (mesh === undefined) continue;
-      if (mesh !== this.larvae?.mesh) mesh.geometry.dispose();
-      (mesh.material as THREE.Material).dispose();
-      mesh.dispose();
-    }
+    for (const mesh of [this.eggs, this.seeds, this.larvae]) this.clearOut(mesh);
+    for (const { shape } of [this.egg, this.seed]) shape.dispose();
+    for (const kind of [this.egg, this.seed, this.larva]) kind?.skin.dispose();
   }
 }

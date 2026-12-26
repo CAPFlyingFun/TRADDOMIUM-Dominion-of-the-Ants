@@ -11,12 +11,10 @@ import type { WorldPoint } from '../../engine/world/coords';
 import type { SurfaceHit } from '../ground/surface';
 import { set, v3 } from '../vec';
 import { Hollow } from './hollow';
-import { moundHeight, planNest, type NestPlan } from './plan';
+import { moundOver, planNest, type NestPlan } from './plan';
 
 /** How widely the rim of the mouth is rounded, cm. */
 export const LIP = 0.8;
-/** The lumps of a mound: how high, and how many to a cm, along and across. */
-const LUMPS = 0.55;
 /** cm of soil that is certainly over the hollow this deep: no need to ask how high the ground is. */
 const DEEP = 6;
 
@@ -41,10 +39,7 @@ export class Nest {
 
   /** How much higher the ground is here because of the mound, cm. */
   mound(wx: number, wz: number): number {
-    const x = wx - this.at.wx, z = wz - this.at.wz, { mound } = this.plan, away2 = x * x + z * z;
-    if (away2 >= mound.radius * mound.radius) return 0;
-    const h = moundHeight(mound, Math.sqrt(away2)), share = Math.min(1, h / 4);
-    return h + share * LUMPS * (Math.sin(x * 0.61 + 0.8 * Math.sin(z * 0.37)) * Math.sin(z * 0.53 + 1.3) + 0.5 * Math.sin(x * 1.37 + z * 0.9) * Math.sin(z * 1.21 - x * 0.7));
+    return moundOver(this.plan.mound, wx - this.at.wx, wz - this.at.wz);
   }
 
   /** How far a point is outside the hollow, cm: negative in it. */

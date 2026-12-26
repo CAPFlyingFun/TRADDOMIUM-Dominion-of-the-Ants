@@ -17,6 +17,7 @@ import { CombinedSurface, newHit } from '../../src/game/ground/surface';
 import { cropSpace, type InCrop } from '../../src/game/life/crop';
 import type { Ask } from '../../src/game/life/happenings';
 import { newLife, type Life } from '../../src/game/life/life';
+import type { NestSite } from '../../src/game/nest/catalog';
 import type { HomeNest } from '../../src/game/nest/HomeNest';
 import { furnish, type Lying } from '../../src/game/nest/rooms';
 import { HOME } from '../../src/game/nest/site';
@@ -130,7 +131,7 @@ class Phone {
   life = newLife('a1', 'worker', null, 'n:0') as Life & { crop: InCrop[] };
   readonly me = 'a1';
   readonly link = this as unknown as WorldLink;
-  readonly home: { honey: readonly Lying[]; deep: boolean; inside: boolean } = { honey: [], deep: false, inside: false };
+  readonly home: { site: Pick<NestSite, 'name' | 'at'>; honey: readonly Lying[]; deep: boolean; inside: boolean } = { site: { name: 'n:0', at: HOME }, honey: [], deep: false, inside: false };
   readonly body;
   readonly mouth = v3();
   readonly forage: Forage;
@@ -306,5 +307,20 @@ describe('the button', () => {
     expect(phone.asked).toEqual([{ ask: 'eat', from: 'n:0' }]);
     expect(phone.offers.every((o) => o.name === 'n:0')).toBe(true);
     expect(FOODS.store.fills).toBe('food');
+  });
+
+  it('is the store of the nest she is in, and the dew round her stays where it is when that becomes another far off', () => {
+    const { at } = phone.body, honey = (wx: number, wz: number): Lying[] => [{ at: world(wx, wz), height: phone.body.height, up: v3(0, 1, 0), forward: v3(1, 0, 0), long: 0.5 }] as unknown as Lying[];
+    // Halfway between two nests, with drops round her.
+    phone.home.site = { name: 'n:41', at: world(at.wx + 1200, at.wz) };
+    phone.home.honey = honey(at.wx + 1200, at.wz);
+    phone.run(1);
+    const dew = phone.offers.filter((o) => o.food === 'dew');
+    expect(dew.length).toBeGreaterThan(1);
+    phone.home.site = { name: 'n:42', at: world(at.wx - 1000, at.wz) };
+    phone.home.honey = honey(at.wx - 1000, at.wz);
+    phone.run(1 / 60);
+    expect(phone.offers.filter((o) => o.food === 'dew')).toEqual(dew);
+    expect(phone.offers.filter((o) => o.food === 'store').map((o) => o.name)).toEqual(['n:42']);
   });
 });

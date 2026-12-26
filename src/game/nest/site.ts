@@ -5,8 +5,8 @@
  * Pure. The server runs this file.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
-import { FIRST_HOME, NESTS, siteOf, type NestSite } from './catalog';
-import { birthPlace, planNest, wakePlace, type FloorPlace, type NestPlan } from './plan';
+import { FIRST_HOME, nestAround, siteOf, type NestSite } from './catalog';
+import { birthPlace, MOUND, moundOver, planNest, wakePlace, type FloorPlace, type NestPlan } from './plan';
 
 const first = siteOf(FIRST_HOME) as NestSite;
 
@@ -21,7 +21,16 @@ export const HOME_SEED = first.seed, HOME_FACES = first.faces;
 export const CLEARED = 41;
 
 /** Is this in the way of a nest? */
-export const cleared = (wx: number, wz: number): boolean => NESTS.some(({ at }) => (wx - at.wx) ** 2 + (wz - at.wz) ** 2 < CLEARED * CLEARED);
+export const cleared = (wx: number, wz: number): boolean => nestAround(wx, wz, CLEARED) !== null;
+
+/**
+ * How much higher the ground is here because of a nest, cm. It goes by the place alone, whether that nest has been dug on this
+ * phone or not: a twig that was laid across its foot while she was far off lies on it when she comes.
+ */
+export function moundAt(wx: number, wz: number): number {
+  const site = nestAround(wx, wz, MOUND.radius);
+  return site === null ? 0 : moundOver(MOUND, wx - site.at.wx, wz - site.at.wz);
+}
 
 const plans = new Map<string, NestPlan>();
 

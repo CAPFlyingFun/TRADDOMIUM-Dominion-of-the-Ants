@@ -22,6 +22,7 @@ import type { SurfaceWorld } from '../ground/surface';
 import { SolidList } from '../ground/solidBox';
 import { cropRoom, wants } from '../life/crop';
 import { sourceName } from '../life/names';
+import type { NestSite } from '../nest/catalog';
 import type { HomeNest } from '../nest/HomeNest';
 import type { Lying } from '../nest/rooms';
 import type { WorldLink } from '../net/link';
@@ -68,6 +69,8 @@ const MOVED = 12, AGAIN = 3;
 const PASSING = 45;
 /** This many plants a frame are looked over that weren't yet, and this many things are kept in mind before all is forgotten. */
 const AT_ONCE = 4, KEPT = 800;
+/** A nest farther off than this, cm, has nothing to do with what was found round her. */
+const APART = 500;
 /** Dew is felt for from this high over the ground, cm. */
 const ABOVE = 2.5;
 /** Seconds her head is down for a mouthful, and how wide her jaws open, body lengths. */
@@ -88,6 +91,7 @@ export class Forage {
   private searching = false;
   private store: readonly Offer[] = [];
   private storeOf: readonly Lying[] | null = null;
+  private storeAt: WorldPoint | null = null;
   private readonly here = { wx: NaN, wz: NaN };
   private age = 0;
   /** What the drops' solids were made of: a change of that makes them anew. */
@@ -147,7 +151,7 @@ export class Forage {
   private lookRound(body: AntBody, dt: number): void {
     const { detail, home, link } = this.options, { at, height, speed } = body;
     this.age += dt;
-    if (home.honey !== this.storeOf) this.stockUp(home.honey);
+    if (home.honey !== this.storeOf) this.stockUp(home.honey, home.site, at);
     if (home.deep || height - detail.heightAt(at) > DROPS.high) {
       this.plants = this.dew = [];
       this.here.wx = NaN;
@@ -214,13 +218,16 @@ export class Forage {
     this.options.detail.setDrops(null);
   }
 
-  /** The drops in the nest's store. They are one source, however many there are. */
-  private stockUp(honey: readonly Lying[]): void {
+  /** The drops in the store of the nest that is dug. They are one source, however many there are. */
+  private stockUp(honey: readonly Lying[], { name, at: middle }: NestSite, { wx, wz }: WorldPoint): void {
+    const near = (p: { readonly wx: number; readonly wz: number } | null): boolean => p === null || Math.hypot(p.wx - wx, p.wz - wz) < APART;
+    // On her way from one nest to the next the ground under her stays as it is, and the dew where it lies.
+    if (near(this.storeAt) || near(middle)) this.forget();
     this.storeOf = honey;
-    this.forget();
+    this.storeAt = middle;
     this.store = honey.map((l) => {
       const round = l.long / 2, over = round * DROPS.flat * 0.7;
-      return { name: 'n:0', food: 'store', at: v3(l.at.wx + l.up.x * over, l.height + l.up.y * over, l.at.wz + l.up.z * over), out: l.up, round, flat: false, falls: 0, drop: true, inside: true };
+      return { name, food: 'store', at: v3(l.at.wx + l.up.x * over, l.height + l.up.y * over, l.at.wz + l.up.z * over), out: l.up, round, flat: false, falls: 0, drop: true, inside: true };
     });
   }
 

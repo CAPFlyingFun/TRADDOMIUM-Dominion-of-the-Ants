@@ -23,7 +23,7 @@ import type { Nest } from './Nest';
 import { LIP } from './Nest';
 import { lightInNest } from './nestLight';
 import { mouthBar, type Mouth } from './plan';
-import { skinOf } from './skin';
+import type { Skin } from './skin';
 
 /** From outside only the lumps this near a mouth can be seen, cm. */
 const LOOKED_INTO = 27;
@@ -44,6 +44,25 @@ interface Lump {
   readonly shows: boolean;
 }
 
+/**
+ * What walls and a far mound wear. The same for every nest and kept from one to the next: with the last thing that wears it
+ * the chip forgets a shader, and would stand still building it again.
+ */
+export class NestCoats {
+  readonly wall: THREE.Material;
+  readonly mound: THREE.Material;
+
+  constructor(paint: GroundPaint) {
+    this.wall = wallMaterial(paint);
+    this.mound = moundMaterial(paint);
+  }
+
+  dispose(): void {
+    this.wall.dispose();
+    this.mound.dispose();
+  }
+}
+
 export class NestView {
   readonly group = new THREE.Group();
   readonly walls = new THREE.Group();
@@ -52,11 +71,11 @@ export class NestView {
   private readonly holes: { from: THREE.Vector3; along: THREE.Vector3; radius: number }[];
   readonly triangles: number;
 
-  constructor(private readonly nest: Nest, private readonly paint: GroundPaint, heightAt: (wx: number, wz: number) => number, baseAt: (wx: number, wz: number) => number) {
+  constructor(private readonly nest: Nest, skin: Skin, private readonly paint: GroundPaint, private readonly coats: NestCoats, baseAt: (wx: number, wz: number) => number) {
     this.group.name = 'nest';
     this.walls.name = 'nest walls';
-    const { at, base, hollow, plan } = nest, skin = skinOf(hollow, (x, z) => heightAt(at.wx + x, at.wz + z) - base);
-    const position = new THREE.BufferAttribute(skin.position, 3), normal = new THREE.BufferAttribute(skin.normal, 3), open = new THREE.BufferAttribute(opened(skin.open, skin.position, plan.mouths), 2), material = wallMaterial(paint);
+    const { plan } = nest;
+    const position = new THREE.BufferAttribute(skin.position, 3), normal = new THREE.BufferAttribute(skin.normal, 3), open = new THREE.BufferAttribute(opened(skin.open, skin.position, plan.mouths), 2);
     let triangles = 0;
     for (const { index, middle, radius } of skin.lumps) {
       const geometry = new THREE.BufferGeometry();
@@ -65,7 +84,7 @@ export class NestView {
       geometry.setAttribute('aOpen', open);
       geometry.setIndex(new THREE.BufferAttribute(index, 1));
       geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(middle.x, middle.y, middle.z), radius);
-      const mesh = new THREE.Mesh(geometry, material);
+      const mesh = new THREE.Mesh(geometry, coats.wall);
       mesh.name = 'nest wall';
       mesh.receiveShadow = true;
       this.walls.add(mesh);
@@ -73,7 +92,7 @@ export class NestView {
       triangles += index.length / 3;
     }
     this.triangles = triangles;
-    this.mound = moundOf(nest, paint, baseAt);
+    this.mound = moundOf(nest, coats.mound, baseAt);
     this.group.add(this.walls, this.mound);
     this.holes = plan.mouths.map((m) => {
       const [from, to] = mouthBar(m);
@@ -94,16 +113,14 @@ export class NestView {
 
   /** The ground has another shader from now on, and the mound with it. */
   repaint(): void {
-    (this.mound.material as THREE.Material).needsUpdate = true;
+    this.coats.mound.needsUpdate = true;
   }
 
   dispose(): void {
     this.paint.dug(0, 0, 0, []);
     this.group.removeFromParent();
     for (const { mesh } of this.lumps) mesh.geometry.dispose();
-    (this.lumps[0]?.mesh.material as THREE.Material | undefined)?.dispose();
     this.mound.geometry.dispose();
-    (this.mound.material as THREE.Material).dispose();
   }
 }
 
@@ -111,14 +128,19 @@ export class NestView {
 function opened(open: Float32Array, position: Float32Array, mouths: readonly Mouth[]): Float32Array {
   const out = new Float32Array(open.length * 2);
   for (let i = 0; i < open.length; i += 1) {
+    let least = Infinity;
+    for (let m = 0; m < mouths.length; m += 1) {
+      const { at } = mouths[m], x = at.x - position[i * 3], y = at.y - position[i * 3 + 1], z = at.z - position[i * 3 + 2];
+      least = Math.min(least, x * x + y * y + z * z);
+    }
     out[i * 2] = open[i];
-    out[i * 2 + 1] = Math.min(...mouths.map(({ at }) => Math.hypot(at.x - position[i * 3], at.y - position[i * 3 + 1], at.z - position[i * 3 + 2])));
+    out[i * 2 + 1] = Math.sqrt(least);
   }
   return out;
 }
 
 /** The mound as it is seen from beyond the fine ground. The mouths are only dark there. */
-function moundOf(nest: Nest, paint: GroundPaint, baseAt: (wx: number, wz: number) => number): THREE.Mesh {
+function moundOf(nest: Nest, coat: THREE.Material, baseAt: (wx: number, wz: number) => number): THREE.Mesh {
   const { at, base, plan: { mound: { radius }, mouths } } = nest, position: number[] = [], dark: number[] = [], index: number[] = [];
   for (let r = 0; r <= RINGS; r += 1) {
     for (let a = 0; a < ROUND; a += 1) {
@@ -137,6 +159,13 @@ function moundOf(nest: Nest, paint: GroundPaint, baseAt: (wx: number, wz: number
   geometry.setAttribute('aDark', new THREE.Float32BufferAttribute(dark, 1));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, coat);
+  mesh.name = 'nest mound';
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function moundMaterial(paint: GroundPaint): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ color: 0x6d5338 });
   material.customProgramCacheKey = () => `dominion:mound:2:${paint.shader}`;
   material.onBeforeCompile = (shader) => {
@@ -148,10 +177,7 @@ function moundOf(nest: Nest, paint: GroundPaint, baseAt: (wx: number, wz: number
       .replace('#include <common>', '#include <common>\nvarying float vDark;')
       .replace('diffuseColor.rgb = ground.colour;', 'diffuseColor.rgb = ground.colour * (1.0 - 0.9 * smoothstep(0.1, 0.5, vDark));');
   };
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = 'nest mound';
-  mesh.receiveShadow = true;
-  return mesh;
+  return material;
 }
 
 /** The grain's own two pictures on a wall, cm across. */

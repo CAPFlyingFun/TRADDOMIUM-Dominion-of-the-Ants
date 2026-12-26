@@ -35,6 +35,15 @@ export interface Skin {
 
 /** `ground`: the ground's height over a point, mound and bumps and all, from the nest's own zero. */
 export function skinOf(hollow: Hollow, ground: (x: number, z: number) => number): Skin {
+  const work = skinning(hollow, ground);
+  for (;;) {
+    const { done, value } = work.next();
+    if (done === true) return value;
+  }
+}
+
+/** The same bit by bit, a block or a part of one to a step: all of it at once would hold up a phone for a third of a second. */
+export function* skinning(hollow: Hollow, ground: (x: number, z: number) => number): Generator<undefined, Skin> {
   const { low, high } = hollow, n = v3(), m = v3();
   // The ground's height over every point of the grid, asked for once.
   const iLow = Math.floor(low.x / STEP) - 20, kLow = Math.floor(low.z / STEP) - 20, across = Math.ceil(high.x / STEP) + 20 - iLow, heights = new Float32Array(across * (Math.ceil(high.z / STEP) + 20 - kLow)).fill(NaN);
@@ -91,9 +100,11 @@ export function skinOf(hollow: Hollow, ground: (x: number, z: number) => number)
             }
           }
         }
+        yield;
         if (!less || !more) continue;
         values.push({ bx, by, bz, at });
         for (let k = 0; k < CELLS; k += 1) for (let i = 0; i < CELLS; i += 1) for (let j = 0; j < CELLS; j += 1) {
+          if (i === 0 && j === 0 && k > 0) yield;
           // Where the wall crosses the cell's twelve edges, on average.
           let x = 0, y = 0, z = 0, crossed = 0;
           const o = (k * side + i) * side + j;
@@ -131,6 +142,7 @@ export function skinOf(hollow: Hollow, ground: (x: number, z: number) => number)
 
   const lumps = new Map<number, number[]>();
   for (const { bx, by, bz, at } of values) {
+    yield;
     const i0 = bx * CELLS, j0 = by * CELLS, k0 = bz * CELLS, key = keyOf(Math.floor(bx / LUMP), Math.floor(by / LUMP), Math.floor(bz / LUMP));
     const index = lumps.get(key) ?? [];
     lumps.set(key, index);

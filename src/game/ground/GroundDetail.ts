@@ -18,7 +18,7 @@ import type { GroundLook } from './look';
 import type { PictureUniforms } from './Pictures';
 import type { Load, Place } from './load';
 import type { Nest } from '../nest/Nest';
-import { cleared } from '../nest/site';
+import { cleared, moundAt } from '../nest/site';
 import { MovedThings } from './moved';
 import { MovedView, type Mover } from './MovedView';
 import { NearShadow } from './NearShadow';
@@ -64,6 +64,8 @@ const JUMP = 6, FASTEST = 1500;
 const ON_FOOT = 0.5;
 /** So near to the nest, cm, the ground it is dug in has to be the one that is there. */
 const COMES_HOME = 60_000;
+/** Nothing that is kept laid round her lies farther off than this, cm: a nest beyond it can become another without any of that knowing. */
+const LAID = 500;
 /** Habitat grid points known each way round her. */
 const KNOWN = 30;
 
@@ -92,7 +94,7 @@ export class GroundDetail implements SolidSource {
   /** She is so deep in a nest that none of this need follow her: it is caught up with on her way out, before she can see it. */
   resting = false;
   private rested = false;
-  /** The nest under all this. Its mound is part of the ground. */
+  /** The nest that is dug: of all of them, the one she can come to. The mounds are part of the ground, every one of them. */
   nest: Nest | null = null;
   private readonly was = { wx: 0, wz: 0, known: false };
   private shadow: NearShadow | null = null;
@@ -118,9 +120,8 @@ export class GroundDetail implements SolidSource {
     this.see = new SeeThrough(new CombinedSurface(NO_GROUND, this.still), () => this.solids.built);
     this.props = new PropDress(this.paint, this.see.uniforms);
     options.look.paint = this.paint;
-    const mound = (wx: number, wz: number): number => this.nest?.mound(wx, wz) ?? 0;
-    const heightAt = (wx: number, wz: number): number => options.baseHeight({ wx, wz } as WorldPoint) + this.shape.rise(wx, wz) + mound(wx, wz);
-    this.meshOf = (foliage) => new GroundMesh(MESH_SIZES[foliage], this.paint, heightAt, options.baseHeight, mound);
+    const heightAt = (wx: number, wz: number): number => options.baseHeight({ wx, wz } as WorldPoint) + this.shape.rise(wx, wz) + moundAt(wx, wz);
+    this.meshOf = (foliage) => new GroundMesh(MESH_SIZES[foliage], this.paint, heightAt, options.baseHeight, moundAt);
     this.mesh = this.meshOf(this.foliage);
     this.plants = new PlantSolids({
       seed: WORLD_SEED, habitatAt: options.habitatAt, baseHeight: options.baseHeight, groundAt: heightAt, cleared, shapes: plantShapes(),
@@ -216,22 +217,20 @@ export class GroundDetail implements SolidSource {
 
   /** The walkable ground: survey plus small bumps, and the mound over a nest. What feet and drawing both use. */
   heightAt(at: WorldPoint): number {
-    return this.options.baseHeight(at) + this.shape.rise(at.wx, at.wz) + (this.nest?.mound(at.wx, at.wz) ?? 0);
+    return this.options.baseHeight(at) + this.shape.rise(at.wx, at.wz) + moundAt(at.wx, at.wz);
   }
 
   kindAt(at: WorldPoint): SurfaceKind {
-    return this.nest !== null && this.nest.mound(at.wx, at.wz) > 1 ? 'soil' : this.shape.kindAt(at.wx, at.wz);
+    return moundAt(at.wx, at.wz) > 1 ? 'soil' : this.shape.kindAt(at.wx, at.wz);
   }
 
-  /** A nest here, or none. Everything that lies on the ground is laid anew. */
+  /** Another nest is dug, or none. What lies on the ground is laid anew if any of it can be in the one or the other. */
   setNest(nest: Nest | null): void {
+    const { was } = this, near = (n: Nest | null): boolean => n !== null && Math.hypot(n.at.wx - was.wx, n.at.wz - was.wz) < LAID;
+    const about = !was.known || near(this.nest) || near(nest);
     this.nest = nest;
     if (nest !== null) nest.base = this.options.baseHeight(nest.at);
-    this.mesh.dispose();
-    this.mesh = this.meshOf(this.foliage);
-    this.mesh.group.visible = !this.hidden;
-    this.group.add(this.mesh.group);
-    this.layAnew();
+    if (about) this.layAnew();
   }
 
   /** Whoever stands or lies in the nest, to be walked round and over. */
@@ -274,10 +273,11 @@ export class GroundDetail implements SolidSource {
 
   /** What nature laid that isn't there because of the nest: nothing big lies on the mound, and nothing at all in its mouths. */
   private readonly inTheWay = (size: number, wx: number, wz: number): boolean => {
-    const { nest } = this;
-    if (nest === null || nest.mound(wx, wz) <= 0) return false;
+    if (moundAt(wx, wz) <= 0) return false;
     if (size === BITS) return true;
-    return nest.plan.mouths.some(({ at, radius }) => Math.hypot(wx - nest.at.wx - at.x, wz - nest.at.wz - at.z) < radius + (size === CRUMBS ? 3 : 1.2));
+    // Anything smaller is only laid close to her, and that nest is dug by then.
+    const { nest } = this;
+    return nest !== null && nest.plan.mouths.some(({ at, radius }) => Math.hypot(wx - nest.at.wx - at.x, wz - nest.at.wz - at.z) < radius + (size === CRUMBS ? 3 : 1.2));
   };
 
   /** What there is to climb near a point. The list is reused: read it now, don't keep it. */

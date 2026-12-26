@@ -61,15 +61,46 @@ export const siteOf = (name: string): NestSite | null => BY_NAME.get(name) ?? nu
 
 export const nestsIn = (region: string): readonly NestSite[] => NESTS.filter((n) => n.region === region);
 
-/** The nearest one within so many cm, or null. */
-export function nestNear(at: WorldPoint, within: number): NestSite | null {
+/** The side of the squares they are kept by, cm. There are few to a square, and nearly all squares have none. */
+const SQUARE = 2_000;
+const squareOf = (x: number, z: number): number => (x + 2_048) * 4_096 + z + 2_048;
+
+const BY_SQUARE = new Map<number, NestSite[]>();
+for (const n of NESTS) {
+  const key = squareOf(Math.floor(n.at.wx / SQUARE), Math.floor(n.at.wz / SQUARE)), list = BY_SQUARE.get(key);
+  if (list === undefined) BY_SQUARE.set(key, [n]);
+  else list.push(n);
+}
+
+/**
+ * The nearest one within so many cm, or null. Asked for every blade of grass and every corner of the ground, so it looks only
+ * into the squares that are near enough, which is mostly one.
+ */
+export function nestAround(wx: number, wz: number, within: number): NestSite | null {
+  const x0 = Math.floor((wx - within) / SQUARE), x1 = Math.floor((wx + within) / SQUARE), z0 = Math.floor((wz - within) / SQUARE), z1 = Math.floor((wz + within) / SQUARE);
+  if (!((x1 - x0 + 1) * (z1 - z0 + 1) <= NESTS.length)) return nearest(NESTS, wx, wz, within);
   let best: NestSite | null = null, least = within;
-  for (const n of NESTS) {
-    const far = Math.hypot(n.at.wx - at.wx, n.at.wz - at.wz);
-    if (far < least) {
-      least = far;
-      best = n;
+  for (let z = z0; z <= z1; z += 1) {
+    for (let x = x0; x <= x1; x += 1) {
+      const there = BY_SQUARE.get(squareOf(x, z)), one = there === undefined ? null : nearest(there, wx, wz, least);
+      if (one === null) continue;
+      best = one;
+      least = Math.hypot(one.at.wx - wx, one.at.wz - wz);
     }
   }
   return best;
 }
+
+function nearest(of: readonly NestSite[], wx: number, wz: number, within: number): NestSite | null {
+  let best: NestSite | null = null, least = within * within;
+  for (let i = 0; i < of.length; i += 1) {
+    const { at } = of[i], far = (at.wx - wx) ** 2 + (at.wz - wz) ** 2;
+    if (far < least) {
+      least = far;
+      best = of[i];
+    }
+  }
+  return best;
+}
+
+export const nestNear = (at: WorldPoint, within: number): NestSite | null => nestAround(at.wx, at.wz, within);

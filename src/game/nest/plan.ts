@@ -64,15 +64,26 @@ const STRAIGHT = 3;
 const PIECE = 2;
 /** A room's floor lies this share of its half height under its middle. */
 const FLOOR = 0.55;
-const MOUND = Object.freeze({ radius: 30, height: 13 });
+/** Every nest has the same mound, whatever is under it. */
+export const MOUND = Object.freeze({ radius: 30, height: 13 });
+/** Its lumps, cm. */
+const LUMPS = 0.55;
 const SALT = 0x4e57;
 
 /** 0..1, the same for the same seed and question. */
 const chance = (seed: number, question: number): number => stableHash(seed, question, SALT);
 
-/** How high the mound is so far from its middle, cm. Its lumps are added in `Nest.ts`. */
+/** How high the mound is so far from its middle, cm, without its lumps. */
 export function moundHeight({ radius, height }: NestPlan['mound'], away: number): number {
   return away >= radius ? 0 : height * 0.5 * (1 + Math.cos((Math.PI * away) / radius));
+}
+
+/** How much higher the ground is because of a mound, lumps and all, so far along x and z from its middle, cm. */
+export function moundOver(mound: NestPlan['mound'], x: number, z: number): number {
+  const away2 = x * x + z * z;
+  if (away2 >= mound.radius * mound.radius) return 0;
+  const h = moundHeight(mound, Math.sqrt(away2)), share = Math.min(1, h / 4);
+  return h + share * LUMPS * (Math.sin(x * 0.61 + 0.8 * Math.sin(z * 0.37)) * Math.sin(z * 0.53 + 1.3) + 0.5 * Math.sin(x * 1.37 + z * 0.9) * Math.sin(z * 1.21 - x * 0.7));
 }
 
 const along = (p: Vec3, way: Vec3, far: number): Vec3 => v3(p.x + way.x * far, p.y + way.y * far, p.z + way.z * far);
