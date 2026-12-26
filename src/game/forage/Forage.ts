@@ -143,6 +143,7 @@ export class Forage {
     const chance = idle ? null : this.chance();
     cockpit.eat = chance?.verb ?? null;
     cockpit.eatDim = chance !== null && chance.but !== '';
+    cockpit.eatOwn = chance !== null && chance.from === this.options.link.me;
     return this.press(held && !idle, chance);
   }
 

@@ -1,0 +1,45 @@
+/**
+ * PAINTED PICTURES of what there is to find, for the compass, the quests and the marks in the world: a drop with the light in
+ * it, honeydew under a leaf, a seed, a blade of grass, the way into a nest. Drawn for this game, 32 by 32, with their own
+ * colours. `ICONS` are flat and take the colour of what they stand in; these don't.
+ *
+ * Each is a picture of its own (`<img>`), and not a part of the page: a gradient in the page is only found while the drawing
+ * that names it is shown.
+ */
+const svg = (defs: string, inside: string): string => `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 32 32"><defs>${defs}</defs>${inside}</svg>`;
+const stops = (...all: readonly [number, string][]): string => all.map(([at, colour]) => `<stop offset="${at}" stop-color="${colour}"/>`).join('');
+const down = (id: string, ...all: readonly [number, string][]): string => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${stops(...all)}</linearGradient>`;
+const across = (id: string, ...all: readonly [number, string][]): string => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0.35">${stops(...all)}</linearGradient>`;
+const ball = (id: string, ...all: readonly [number, string][]): string => `<radialGradient id="${id}" cx="0.36" cy="0.3" r="0.85">${stops(...all)}</radialGradient>`;
+
+const DRAWN = {
+  water: svg(
+    ball('w', [0, '#e9f9ff'], [0.35, '#8fd6ff'], [0.75, '#2f93e6'], [1, '#1259a8']),
+    '<path d="M16 2.4C21.6 9.6 26 14.4 26 20a10 10 0 0 1-20 0C6 14.4 10.4 9.6 16 2.4Z" fill="url(#w)" stroke="#0d3f78" stroke-width="1.1"/><path d="M21.8 21.6a6.2 6.2 0 0 1-5 5" fill="none" stroke="#dff6ff" stroke-width="1.7" stroke-linecap="round" opacity=".8"/><ellipse cx="12.2" cy="16.6" rx="2" ry="3.4" transform="rotate(24 12.2 16.6)" fill="#fff" opacity=".9"/>',
+  ),
+  food: svg(
+    across('l', [0, '#d6f089'], [0.5, '#7cb93a'], [1, '#3b7a1e']) + ball('h', [0, '#fff6c8'], [0.3, '#ffd45e'], [0.75, '#ee9a1c'], [1, '#a85a08']),
+    '<path d="M2 6.6C9.6.8 22.4 1 30 9.4c-7 5-15.6 5.2-21.6 2.6C5.4 10.8 3.2 8.8 2 6.6Z" fill="url(#l)" stroke="#275412" stroke-width="1"/><path d="M4 7c7.6-.8 15.6-.2 23.6 2.4" fill="none" stroke="#e9f7b8" stroke-width="1" opacity=".75"/><path d="M16 12c3.9 5 6.8 7.9 6.8 11.2a6.8 6.8 0 0 1-13.6 0C9.2 19.9 12.1 17 16 12Z" fill="url(#h)" stroke="#7c4106" stroke-width="1"/><ellipse cx="13.3" cy="21.6" rx="1.5" ry="2.5" transform="rotate(22 13.3 21.6)" fill="#fff" opacity=".9"/>',
+  ),
+  seed: svg(
+    across('s', [0, '#fbe3a4'], [0.45, '#d99b45'], [1, '#7c4517']),
+    '<g transform="rotate(24 16 16)"><path d="M16 1.8c6 4.6 8.6 9.8 8.6 15.2 0 7.2-3.8 12.6-8.6 12.6S7.4 24.2 7.4 17C7.4 11.6 10 6.4 16 1.8Z" fill="url(#s)" stroke="#54290a" stroke-width="1.1"/><path d="M16 4.6c-2.6 7-2.8 15-.4 23M19.6 7.8c2 6 2 12.4-.2 18.6M12.2 8.2c-1.8 5.6-1.8 11.6.2 17.2" fill="none" stroke="#6b3a12" stroke-width="1" stroke-linecap="round" opacity=".6"/><path d="M11.4 11.6c-1.2 3.6-1.3 6.6-.7 9.8" fill="none" stroke="#fffbe6" stroke-width="1.7" stroke-linecap="round" opacity=".85"/></g>',
+  ),
+  climb: svg(
+    across('g', [0, '#e2f58e'], [0.5, '#86c440'], [1, '#2f7220']),
+    '<path d="M8.6 30C6.8 19.2 9.8 9.4 19.4 1.6 20.8 12 18.8 21.4 14.6 30Z" fill="url(#g)" stroke="#1f4d12" stroke-width="1.1" stroke-linejoin="round"/><path d="M11.6 29.4C11.4 19.6 13.4 11 18.4 4.2" fill="none" stroke="#f3fbd0" stroke-width="1.2" stroke-linecap="round" opacity=".85"/><path d="M25 28V12.6M20.6 17l4.4-4.8 4.4 4.8" fill="none" stroke="#2a1840" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 28V12.6M20.6 17l4.4-4.8 4.4 4.8" fill="none" stroke="#e6d0ff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  /** The way in or out: a mound of crumbs with a dark hole in it. */
+  mouth: svg(
+    down('m', [0, '#e0a566'], [0.5, '#a3683a'], [1, '#5c3417']) + ball('o', [0, '#000'], [0.7, '#170c05'], [1, '#3a200e']),
+    '<path d="M1.4 27.2C5.2 24.6 7.4 17.6 10.6 12.2c2.2-3.6 8.6-3.6 10.8 0 3.2 5.4 5.4 12.4 9.2 15-6.4 2.4-22.8 2.4-29.2 0Z" fill="url(#m)" stroke="#3c200d" stroke-width="1.1" stroke-linejoin="round"/><ellipse cx="16" cy="14.6" rx="5.8" ry="3.7" fill="url(#o)" stroke="#f1c48c" stroke-width="1.3"/><g fill="#f4d1a0" opacity=".75"><circle cx="8.8" cy="22.6" r="1"/><circle cx="13.4" cy="24.8" r="1.2"/><circle cx="19" cy="22.4" r="1"/><circle cx="23.8" cy="24.6" r="1.1"/><circle cx="15.6" cy="20.6" r=".7"/></g><path d="M16 11V3.4M12.8 6.2 16 3l3.2 3.2" fill="none" stroke="#fff3da" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+} as const;
+
+export type Painted = keyof typeof DRAWN;
+
+/** What `<img>` takes. */
+export const PAINTED = Object.freeze(Object.fromEntries(Object.entries(DRAWN).map(([name, drawing]) => [name, `data:image/svg+xml,${encodeURIComponent(drawing)}`]))) as Readonly<Record<Painted, string>>;
+
+/** One of them for the page. It says nothing by itself: words stand beside it. */
+export const painted = (name: Painted): string => `<img src="${PAINTED[name]}" alt="" draggable="false">`;

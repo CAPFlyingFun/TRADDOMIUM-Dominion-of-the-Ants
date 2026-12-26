@@ -48,7 +48,7 @@ import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
 import { Forage } from '../forage/Forage';
-import type { Aim } from '../guide/aims';
+import { placesOf, type Aim } from '../guide/aims';
 import { Guide } from '../guide/Guide';
 import { MarkView } from '../guide/MarkView';
 import { Insects, type InsectsOptions } from '../insects/Insects';
@@ -63,6 +63,10 @@ import type { Profile } from '../quest/profile';
 import type { Journal } from '../quest/view';
 import { WayFinder } from '../ui/ways';
 import { INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
+import { NestWays } from '../nest/ways';
+import type { PathWorld } from '../trail/path';
+import { Trails } from '../trail/Trails';
+import { TrailView } from '../trail/TrailView';
 import { shareThere } from '../travel/arriving';
 import { BeaconView } from '../travel/BeaconView';
 import { copy, set, v3, type Vec3 } from '../vec';
@@ -144,6 +148,10 @@ export class World {
   /** Where the nearest of what her quests ask for is, and the marks over it. */
   private readonly guide: Guide;
   private readonly guideMarks: MarkView;
+  /** The trails of scent that lead to it, and the ways through the nest they were laid along last. */
+  private readonly trails = new Trails(() => this.trailGround);
+  private readonly trailView = new TrailView();
+  private nestWays: { readonly nest: HomeNest['nest']; readonly ways: NestWays } | null = null;
   /** Who has what in her jaws. */
   private readonly loads: Loads;
   /** Ants to try carrying together with, in a world of one's own. */
@@ -268,7 +276,7 @@ export class World {
     this.scene.add(this.forage.group);
     this.guide = new Guide({ link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at) });
     this.guideMarks = new MarkView((at) => this.detail.heightAt(at));
-    this.scene.add(this.guideMarks.group);
+    this.scene.add(this.guideMarks.group, this.trailView.group);
     this.helpers = link.guest === undefined ? null : new Helpers({ link, body: this.body, view: this.me, loads: this.loads, ground: this.surface });
     this.insects = link.status.state !== 'solo' ? null : new Insects({
       ...this.wildGround, seed: WORLD_SEED, rung: mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL), dotsAt: this.dotsAt,
@@ -535,8 +543,10 @@ export class World {
     cockpit.grab = this.loads.state;
     this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, idle: down || this.loads.taken || cockpit.testing }));
     this.stir(others, dt);
-    const aims = down || cockpit.testing ? NOWHERE : this.guide.update(body, this.hud.pinned, settings, dt);
+    const aims = down || cockpit.testing ? NOWHERE : placesOf(this.guide.update(body, this.hud.pinned, settings, dt));
     this.guideMarks.update({ aims, her: body, eye: this.passes.near.position, dt });
+    this.trails.update(aims, body, this.home.hasIn(body), dt);
+    this.trailView.update(this.trails.all, length, dt);
     if (this.stress !== null) {
       const { x, y, z } = this.passes.near.position;
       this.stress.update(rawDt, dt, toWorld(local(x, z)), y);
@@ -547,7 +557,7 @@ export class World {
     this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims, ways, journey: this.life.journey,
+      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body), ways, journey: this.life.journey,
     });
   }
 
@@ -559,6 +569,15 @@ export class World {
       Object.assign(from, { profile, home });
     }
     return this.journal;
+  }
+
+  private readonly wayOf = (aim: Aim): ReturnType<Trails['wayOf']> => this.trails.wayOf(aim);
+
+  /** What a trail is laid on. */
+  private get trailGround(): PathWorld {
+    const { home: { nest }, detail, surface } = this;
+    if (this.nestWays?.nest !== nest) this.nestWays = { nest, ways: new NestWays(nest.plan, nest.hollow) };
+    return { surface, nest, ways: this.nestWays.ways, heightAt: (at) => detail.heightAt(at) };
   }
 
   /** The nest, and whether there is anything to be seen outside it. */
@@ -805,7 +824,7 @@ export class World {
       ...(this.insects === null ? [] : [{ label: 'Wild insects', without: gone(this.insects.group) }]),
       { label: 'The nest', without: gone(...this.home.parts) },
       { label: 'The beacon', without: gone(this.beacon.group) },
-      { label: 'Quest marks', without: gone(this.guideMarks.group) },
+      { label: 'Quest marks and trails', without: gone(this.guideMarks.group, this.trailView.group) },
       { label: 'Your ant', without: gone(this.me.group) },
       ...(this.others.size === 0 ? [] : [{ label: 'Other ants', without: gone(...[...this.others.values()].map((o) => o.view.group)) }]),
       { label: 'The panels at the top', without: () => {
@@ -861,7 +880,7 @@ export class World {
       if (p === detail.parts.ground) return 'close ground';
       if (this.home.parts.includes(p)) return 'nest';
       if (p === this.beacon.group) return 'beacon';
-      if (p === this.guideMarks.group) return 'quest marks';
+      if (p === this.guideMarks.group || p === this.trailView.group) return 'quest marks';
       if (p === this.forage.group) return 'dew and honeydew';
       if (p === this.insects?.group) return 'wild insects';
       if (p === island.objects.group) return `plants: ${thing.name}`;
@@ -1104,6 +1123,7 @@ export class World {
     this.home.dispose();
     this.beacon.dispose();
     this.guideMarks.dispose();
+    this.trailView.dispose();
     this.detail.dispose();
     this.pictures.dispose();
     this.island.dispose();

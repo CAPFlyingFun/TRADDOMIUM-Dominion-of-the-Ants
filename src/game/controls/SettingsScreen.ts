@@ -36,6 +36,8 @@ export interface SettingsScreenOptions {
   readonly changeSetting: (id: string, value: number) => void;
   /** The player wants to move the controls about. */
   readonly onArrange: () => void;
+  /** Teach her from the first lesson on. */
+  readonly onTutorial?: () => void;
   /** Start the stress test (`dev/`). Left out where there can't be one. */
   readonly onStress?: () => void;
   /** Record the game for a minute while it is played on (`dev/`). */
@@ -318,10 +320,14 @@ export class SettingsScreen {
   }
 
   private buildControls(into: HTMLElement): void {
-    const { mine, onArrange } = this.options;
+    const { mine, onArrange, onTutorial, onResume } = this.options;
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }), 'Slide the joystick into the padlock and she keeps going by herself.');
     this.shows.push((s) => lock.show(s.lock));
     into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size, and save, load or share a layout.').element, lock.element);
+    if (onTutorial !== undefined) into.append(new Press('set-tutorial', 'Tutorial', 'Start over', () => {
+      onTutorial();
+      onResume();
+    }, 'Shows the basics again, one at a time.').element);
     const TILTS = 'In flight: tilt left or right to turn, away from you to dive and toward you to climb. The joystick becomes a throttle that stays where you leave it. Always: on foot, small tilts also turn the camera.';
     const tilt = new Choices<TiltMode>('Tilt controls', TILT_MODES, (id) => mine.change({ tilt: id }), TILTS).announce();
     into.append(tilt.element);

@@ -4,6 +4,9 @@
  * be done there its own ring: jaws that close for something to take, honeycomb for a place to go to, two arms going round
  * for something to climb.
  *
+ * WHAT IS CLIMBED TO HAS TWO: over the top the badge that points at it, and round its foot the big ring, with the beam going up
+ * from there (Joshua, 2026-12-26). The rim of a nest's mouth has only a fine line: she goes through the middle of it.
+ *
  * A mark leads her there and then makes way: right beside it she sees the thing itself. What stands before it covers most
  * of it but not all, so she isn't lost behind a leaf.
  *
@@ -12,14 +15,19 @@
 import * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
-import { hexagon, ICONS } from '../controls/icons';
+import { hexagon } from '../controls/icons';
+import { PAINTED, type Painted } from '../controls/painted';
 import { MOST_PINNED } from '../controls/pins';
 import { GUIDE } from '../settings';
 import type { Vec3 } from '../vec';
-import { farTo, TINTS, type Aim, type MarkShape, type Sort, type Standing } from './aims';
+import { signsOf, type Look, type Sign } from './signs';
+import { farTo, TINTS, type Aim, type Sort, type Standing } from './aims';
 
 const SORTS: readonly Sort[] = ['water', 'food', 'seed', 'climb'];
-const SHAPES: Readonly<Record<MarkShape, number>> = { take: 0, go: 1, top: 2 };
+/** Which ring each has, and how much there is of its ring, its beam and its badge. */
+const LOOKS: Readonly<Record<Look, { readonly ring: number; readonly has: readonly [number, number, number] }>> = {
+  take: { ring: 0, has: [1, 1, 1] }, go: { ring: 1, has: [1, 1, 1] }, mouth: { ring: 3, has: [1, 0.8, 1] }, tip: { ring: 0, has: [0, 0, 1] }, high: { ring: 0, has: [1, 0, 1] }, foot: { ring: 2, has: [1, 1, 0] },
+};
 /** Dots to a badge, both ways. */
 const DOTS = 128;
 /** How much of a mark is seen through what covers it. */
@@ -29,34 +37,18 @@ const COMES = 0.35;
 
 // ---- The badges ------------------------------------------------------------------
 
-/** One of `ICONS`, drawn into a square. */
-function drawIcon(c: CanvasRenderingContext2D, svg: string, x: number, y: number, size: number, tint: string): void {
-  c.save();
-  c.translate(x, y);
-  c.scale(size / 24, size / 24);
-  c.lineCap = c.lineJoin = 'round';
-  for (const [tag] of svg.matchAll(/<path [^>]*>/g)) {
-    const is = (name: string): string | null => new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1] ?? null, path = new Path2D(is('d') ?? ''), colour = (v: string | null): string => (v === null || v === 'currentColor' ? tint : v);
-    c.globalAlpha = Number(is('opacity') ?? is('stroke-opacity') ?? 1);
-    if (is('fill') !== 'none') {
-      c.fillStyle = colour(is('fill'));
-      c.fill(path);
-    }
-    if (is('stroke') !== null) {
-      c.strokeStyle = colour(is('stroke'));
-      c.lineWidth = Number(is('stroke-width') ?? 1);
-      c.stroke(path);
-    }
-  }
-  c.restore();
-}
+/** Which there are: for each sort what is there, and then the mouth of a nest. */
+const BADGES: readonly { readonly sort: Sort; readonly picture: Painted }[] = [...SORTS.map((sort) => ({ sort, picture: sort })), ...SORTS.map((sort) => ({ sort, picture: 'mouth' as const }))];
 
-/** All of them side by side: a plate like the buttons', a rim and a point in its colour, and what is there. */
+/** All of them side by side: a plate like the buttons', with a rim and a point in the colour of its sort. */
 function badges(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas'), c = canvas.getContext('2d');
-  canvas.width = DOTS * SORTS.length;
+  canvas.width = DOTS * BADGES.length;
   canvas.height = DOTS;
-  if (c !== null) SORTS.forEach((sort, i) => {
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 2;
+  if (c !== null) BADGES.forEach(({ sort, picture }, i) => {
     const tint = TINTS[sort], wide = DOTS * 0.68, high = DOTS * 0.76, left = i * DOTS + (DOTS - wide) / 2, top = DOTS * 0.03;
     c.save();
     c.translate(left, top);
@@ -74,12 +66,13 @@ function badges(): THREE.CanvasTexture {
     c.lineTo(i * DOTS + DOTS * 0.6, DOTS * 0.83);
     c.lineTo(i * DOTS + DOTS * 0.5, DOTS * 0.99);
     c.fill();
-    const size = DOTS * 0.42;
-    drawIcon(c, ICONS[sort], i * DOTS + (DOTS - size) / 2, top + (high - size) / 2, size, tint);
+    const size = DOTS * 0.46, image = new Image();
+    image.onload = () => {
+      c.drawImage(image, i * DOTS + (DOTS - size) / 2, top + (high - size) / 2, size, size);
+      texture.needsUpdate = true;
+    };
+    image.src = PAINTED[picture];
   });
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 2;
   return texture;
 }
 
@@ -170,6 +163,11 @@ void main() {
       float a = atan( p.y, p.x ) * 2.8648 + uTime * 0.5, piece = smoothstep( 0.0, 0.06, fract( a ) ) * ( 1.0 - smoothstep( 0.55, 0.61, fract( a ) ) );
       solid = max( solid, line( hex - 0.68, 0.055 ) * piece );
       light = 0.5 * glow( hex - 0.84, 0.05 ) + 0.4 * glow( hex - 0.68, 0.07 ) * piece + 0.22 * exp( -r * r * 5.0 );
+    } else if ( uShape > 2.5 ) {
+      // The rim of a hole: a fine line, and three brighter pieces that go round on it.
+      float a = fract( atan( p.y, p.x ) * 0.4775 - uTime * 0.08 ), piece = smoothstep( 0.0, 0.12, a ) * ( 1.0 - smoothstep( 0.22, 0.34, a ) );
+      solid = line( r - 0.86, 0.008 ) * ( 0.45 + 0.55 * piece );
+      light = glow( r - 0.86, 0.03 ) * ( 0.16 + 0.3 * piece );
     } else {
       // Two arms that run round it, thick ahead and thin behind, and a dotted ring.
       vec2 q = turn( -uTime * 1.1 ) * p;
@@ -190,7 +188,7 @@ void main() {
     solid = 0.5 * smoothstep( 0.86, 1.0, across ) * fade * uThere.y;
     light = 0.75 * across * across * fade * rises * uThere.y;
   } else {
-    vec4 b = texture2D( uBadges, vec2( ( uSort + vAt.x * 0.5 + 0.5 ) / ${SORTS.length.toFixed(1)}, vAt.y * 0.5 + 0.5 ) );
+    vec4 b = texture2D( uBadges, vec2( ( uSort + vAt.x * 0.5 + 0.5 ) / ${BADGES.length.toFixed(1)}, vAt.y * 0.5 + 0.5 ) );
     gl_FragColor = vec4( b.rgb * b.a, b.a ) * uThere.z * uAlpha;
     #include <colorspace_fragment>
     return;
@@ -211,7 +209,7 @@ interface Mark {
   readonly group: THREE.Group;
   readonly uniforms: Uniforms;
   readonly skins: readonly THREE.ShaderMaterial[];
-  aim: Aim | null;
+  sign: Sign | null;
   /** 0..1: it has come. */
   there: number;
 }
@@ -226,16 +224,21 @@ export interface MarkFrame {
 
 const between = ([a, b]: readonly [number, number], v: number): number => Math.min(1, Math.max(0, (v - a) / (b - a)));
 
+/** The same mark, though the thing may have moved by a hair. */
+const stays = (a: Sign, b: Sign): boolean => a.sort === b.sort && a.look === b.look && Math.hypot(a.at.wx - b.at.wx, a.at.wz - b.at.wz) < 1;
+
 export class MarkView {
   readonly group = new THREE.Group();
   private readonly shape = shape();
   private readonly badges = badges();
   private readonly marks: readonly Mark[];
   private time = 0;
+  private aims: readonly Aim[] = [];
+  private signs: readonly Sign[] = [];
 
   constructor(private readonly heightAt: (at: WorldPoint) => number) {
     this.group.name = 'quest marks';
-    this.marks = Array.from({ length: MOST_PINNED }, () => this.mark());
+    this.marks = Array.from({ length: MOST_PINNED * 2 }, () => this.mark());
   }
 
   private mark(): Mark {
@@ -253,29 +256,32 @@ export class MarkView {
     }
     group.visible = false;
     this.group.add(group);
-    return { group, uniforms, skins, aim: null, there: 0 };
+    return { group, uniforms, skins, sign: null, there: 0 };
   }
 
   /** Once a frame, when she and the camera are in their places. */
   update({ aims, her, eye, dt }: MarkFrame): void {
     // Whole turns of all that goes round, so that it can begin again without a jump.
     this.time = (this.time + dt) % (40 * Math.PI);
-    this.marks.forEach((mark, i) => {
-      const aim = i < aims.length ? aims[i] : null;
-      // Two that lead through the same mouth share one mark.
-      const twice = aim !== null && aims.findIndex((a) => Math.hypot(a.at.wx - aim.at.wx, a.at.wz - aim.at.wz) < 0.5) < i;
-      this.show(mark, twice ? null : aim, her, eye, dt);
-    });
+    if (aims !== this.aims) {
+      this.aims = aims;
+      this.signs = signsOf(aims);
+    }
+    // Each keeps the mark it has, wherever in the list it comes now.
+    const { signs, marks } = this, taken = new Set(marks.map(({ sign }) => (sign === null ? undefined : signs.find((s) => stays(s, sign)))));
+    const waiting = signs.filter((s) => !taken.has(s));
+    for (const mark of marks) {
+      const mine = mark.sign === null ? undefined : signs.find((s) => stays(s, mark.sign as Sign));
+      this.show(mark, mine ?? (mark.there <= 0 ? waiting.shift() ?? null : null), her, eye, dt);
+    }
   }
 
-  private show(mark: Mark, aim: Aim | null, her: Standing, eye: Vec3, dt: number): void {
+  private show(mark: Mark, sign: Sign | null, her: Standing, eye: Vec3, dt: number): void {
     const { group, uniforms: u } = mark;
-    // Another one: this one goes first.
-    const stays = aim !== null && mark.aim !== null && aim.sort === mark.aim.sort && aim.shape === mark.aim.shape && Math.hypot(aim.at.wx - mark.aim.at.wx, aim.at.wz - mark.aim.at.wz) < 1;
-    if (stays || (mark.there <= 0 && aim !== null)) this.dress(mark, aim as Aim);
-    mark.there = Math.min(1, Math.max(0, mark.there + (stays || mark.aim === aim ? dt : -dt) / COMES));
-    if (mark.there <= 0) mark.aim = null;
-    const now = mark.aim;
+    if (sign !== null) this.dress(mark, sign);
+    mark.there = Math.min(1, Math.max(0, mark.there + (sign !== null ? dt : -dt) / COMES));
+    if (mark.there <= 0) mark.sign = null;
+    const now = mark.sign;
     if (now === null) {
       group.visible = false;
       return;
@@ -285,27 +291,29 @@ export class MarkView {
     const seen = mark.there * (1 - between(GUIDE.reach, off)) * between(GUIDE.eye, off - now.round), clear = between(GUIDE.near, far - now.round);
     group.visible = seen > 0;
     if (!group.visible) return;
-    group.position.set(lx, now.height - (now.shape === 'take' ? now.round * 0.7 : 0), lz);
+    const { look } = now, { has } = LOOKS[look];
+    group.position.set(lx, now.height - (look === 'take' || look === 'high' ? now.round * 0.7 : 0), lz);
     const { ring, beam, badge, share } = GUIDE;
     u.uTime.value = this.time;
-    u.uRing.value = Math.max(ring + now.round, share.ring * off);
-    u.uBeam.value.set(Math.max(beam[0], share.beam * off), beam[1] + 0.12 * off);
+    // The line round a hole is on its rim, however far off.
+    u.uRing.value = look === 'mouth' ? now.round * 1.08 : Math.max(ring + now.round, share.ring * off * (look === 'foot' ? 1.6 : 1));
+    u.uBeam.value.set(Math.max(beam[0], share.beam * off), Math.max(beam[1] + 0.12 * off, now.up));
     const half = Math.max(badge, share.badge * off);
     u.uBadge.value.set(half, now.round * 1.7 + 0.25 + half * 1.1);
     // From close by the beam is a haze before everything, and the ring is what counts.
-    u.uThere.value.set(seen * (0.35 + 0.65 * clear), seen * clear * (0.25 + 0.75 * between([10, 60], off)), seen * clear);
+    u.uThere.value.set(seen * has[0] * (0.35 + 0.65 * clear), seen * has[1] * clear * (0.25 + 0.75 * between([10, 60], off)), seen * has[2] * clear);
   }
 
-  private dress(mark: Mark, aim: Aim): void {
+  private dress(mark: Mark, sign: Sign): void {
     const { uniforms: u } = mark;
-    if (mark.aim === aim) return;
-    mark.aim = aim;
-    u.uTint.value.set(TINTS[aim.sort]);
-    u.uSort.value = SORTS.indexOf(aim.sort);
-    u.uShape.value = SHAPES[aim.shape];
-    // On top of a blade there is no ground to lie on.
-    const { wx, wz } = aim.at, d = GUIDE.ring, h = (x: number, z: number): number => this.heightAt({ wx: wx + x, wz: wz + z } as WorldPoint);
-    if (aim.shape === 'top' || Math.abs(h(0, 0) - aim.height) > 2) u.uSlope.value.set(0, 0);
+    if (mark.sign === sign) return;
+    mark.sign = sign;
+    u.uTint.value.set(TINTS[sign.sort]);
+    u.uSort.value = SORTS.indexOf(sign.sort) + (sign.look === 'mouth' ? SORTS.length : 0);
+    u.uShape.value = LOOKS[sign.look].ring;
+    // High up there is no ground to lie on.
+    const { wx, wz } = sign.at, d = GUIDE.ring, h = (x: number, z: number): number => this.heightAt({ wx: wx + x, wz: wz + z } as WorldPoint);
+    if (Math.abs(h(0, 0) - sign.height) > 2) u.uSlope.value.set(0, 0);
     else u.uSlope.value.set((h(d, 0) - h(-d, 0)) / (2 * d), (h(0, d) - h(0, -d)) / (2 * d));
   }
 

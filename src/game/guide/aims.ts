@@ -11,8 +11,8 @@ import type { Seeks } from '../quest/view';
 
 export type Sort = Seeks['sort'];
 
-/** `take`: a thing to be had where it lies. `go`: a place to go to, or a way in or out. `top`: to climb. */
-export type MarkShape = 'take' | 'go' | 'top';
+/** `take`: a thing to be had where it lies. `go`: a place to go to. `mouth`: a way in or out of a nest. `top`: to climb. */
+export type MarkShape = 'take' | 'go' | 'mouth' | 'top';
 
 export interface Aim {
   /** The quest it is for. */
@@ -26,6 +26,8 @@ export interface Aim {
   /** How far round its middle it goes, cm. */
   readonly round: number;
   readonly shape: MarkShape;
+  /** What stands high over the ground is climbed to: where its stem or trunk comes out of it. Else null. */
+  readonly foot: Standing | null;
 }
 
 /** Water and food as their bars are. */
@@ -37,6 +39,23 @@ export interface Standing {
 }
 
 export const farTo = ({ at, height }: Standing, to: Standing): number => Math.hypot(to.at.wx - at.wx, to.height - height, to.at.wz - at.wz);
+
+/** Within so much of the foot, cm, or so much over it, she is at it, and what counts from there on is the top. */
+const AT_FOOT = 2.2, UP = 1.5;
+
+/** Where she is to go next: to the foot of what she has to climb, and from there to the top of it. */
+export function nextOf(her: Standing, aim: Aim): Standing {
+  const { foot } = aim;
+  if (foot === null) return aim;
+  const flat = Math.hypot(foot.at.wx - her.at.wx, foot.at.wz - her.at.wz), reach = Math.hypot(aim.at.wx - foot.at.wx, aim.at.wz - foot.at.wz) + AT_FOOT;
+  return flat <= AT_FOOT || (her.height - foot.height > UP && flat <= reach) ? aim : foot;
+}
+
+/** One for each place: two quests that lead through the same mouth are one way, in the colour of the first. The same list if there is nothing to leave out. */
+export function placesOf(aims: readonly Aim[]): readonly Aim[] {
+  const out = aims.filter((a, i) => aims.findIndex((b) => Math.hypot(a.at.wx - b.at.wx, a.at.wz - b.at.wz) < 0.5 && Math.abs(a.height - b.height) < 1) === i);
+  return out.length === aims.length ? aims : out;
+}
 
 /** Nearer than this, cm, she is there. */
 const HERE = 1;

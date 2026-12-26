@@ -16,6 +16,9 @@ import { levelAt, PACES, speedAt } from '../ants/paces';
 import { MineBox } from '../mine';
 import type { LinkState, LinkStatus } from '../net/link';
 import type { Aim } from '../guide/aims';
+import type { Way } from '../trail/Trails';
+import { Lessons } from '../lessons/Lessons';
+import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';
 import type { Journal, QuestRow } from '../quest/view';
 import { trianglesWords, type Triangles } from '../scene/triangles';
@@ -32,6 +35,7 @@ import type { LifeTrials } from './LifeTests';
 import { Needs } from './Needs';
 import { Panel, type PicturesNow } from './Panel';
 import { Pins } from './pins';
+import { LessonCard } from './LessonCard';
 import { DoneCard, newsOf, QueenCard } from './QuestCards';
 import { QuestMarks, STRIP } from './QuestMarks';
 import { QuestTracker } from './QuestTracker';
@@ -62,6 +66,10 @@ export interface HudFrame {
   readonly journal?: Journal | null;
   /** Where the nearest of what they ask for is, for those that stand on the screen. The same object until something in it changes. */
   readonly aims?: readonly Aim[];
+  /** She is in a nest. */
+  readonly within?: boolean;
+  /** How to get to one of them where the way isn't straight. */
+  readonly wayOf?: (aim: Aim) => Way | null;
   /** Where she could travel from the place she stands at. The same object until something in it changes. */
   readonly ways?: Ways | null;
   /** She is on her way somewhere far, or null. */
@@ -104,6 +112,8 @@ const REFUSED_FOR = 4000;
 const NOWHERE: readonly Aim[] = [];
 /** One who has lived no longer than this, seconds, and learned nothing yet, has just hatched. */
 const NEWBORN = 20;
+/** Nearer than this, cm, she is by what she is to climb, and with her back turned so far from up she is climbing. */
+const BY_CLIMB = 12, STEEP = 0.6;
 
 /** What to say while the graphics she chose are on their way, or ''. Pure. */
 export const arrivingWords = (arrived: number): string => (arrived < 1 ? `Updating graphics, ${Math.floor(arrived * 100)}%` : '');
@@ -155,6 +165,8 @@ export class Hud {
   private readonly marks: QuestMarks;
   private readonly done = new DoneCard();
   private readonly queen = new QueenCard();
+  private readonly lessons = new Lessons();
+  private readonly lesson: LessonCard;
   private readonly place: Line;
   private readonly alert: Line;
   private readonly people: Line;
@@ -191,7 +203,7 @@ export class Hud {
     element.className = 'hud';
     element.innerHTML = `
       <div class="hud-top">
-        <div class="hud-compass" aria-hidden="true"><div class="hud-strip">${stripMarks()}</div><div class="hud-marks"></div></div>
+        <div class="hud-compass" aria-hidden="true"><div class="hud-dial"><div class="hud-strip">${stripMarks()}</div></div><div class="hud-marks"></div></div>
         <div class="hud-aim"></div>
         <div class="hud-place"></div>
         <div class="hud-alert" role="status"></div>
@@ -204,7 +216,9 @@ export class Hud {
       <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}</button>`;
     element.prepend(this.end.element, this.journey.element, this.vitals.element, this.needs.element, this.tracker.element);
     const find = (name: string): HTMLElement => element.querySelector(`.hud-${name}`) as HTMLElement;
-    find('place').after(this.queen.element, this.done.element);
+    this.lesson = new LessonCard({ lessons: this.lessons, piece: (id) => this.layout.items.find((i) => i.id === id)?.element ?? null });
+    find('place').after(this.queen.element, this.lesson.element, this.done.element);
+    this.queen.element.closest('.hud-top')?.before(this.lesson.pointer);
     this.marks = new QuestMarks(find('marks'), find('aim'));
     this.strip = find('strip');
     this.place = new Line(find('place'));
@@ -219,6 +233,7 @@ export class Hud {
         element.classList.toggle('is-open', open);
       },
       onArrange: () => this.arrange(),
+      onTutorial: () => this.lessons.startAfresh(),
       onStress: options.onStress,
       onRecord: options.onRecord,
       onAuto: options.onAuto,
@@ -277,6 +292,7 @@ export class Hud {
     }
     this.away(f, passed);
     this.quests(f, passed, soon);
+    this.teach(f, passed);
     if (f.place !== this.placeShown || f.clock !== this.clockShown) {
       this.placeShown = f.place;
       this.clockShown = f.clock;
@@ -330,7 +346,7 @@ export class Hud {
   }
 
   /** What she is at, where that is, and what has just come of it. */
-  private quests({ journal = null, aims = NOWHERE, body, life, end }: HudFrame, passed: number, soon: boolean): void {
+  private quests({ journal = null, aims = NOWHERE, wayOf, body, life, end }: HudFrame, passed: number, soon: boolean): void {
     if (journal !== this.journal) {
       if (this.journal !== null && journal !== null) this.done.tell(newsOf(this.journal, journal));
       this.journal = journal;
@@ -338,11 +354,27 @@ export class Hud {
       if (journal !== null) this.greet(life);
       this.pin();
     }
-    this.marks.show(body, cockpit.bearing, aims, soon);
+    this.marks.show(body, cockpit.bearing, aims, soon, wayOf);
     // What she reads has to wait while something else is in front of it.
     if (cockpit.panelOpen || cockpit.testing || end !== null) return;
     this.done.pass(passed);
     this.queen.pass(passed);
+  }
+
+  /** The lesson that is on, when nothing else is being said and she can do what it asks. */
+  private teach({ body, life, end, aims = NOWHERE, within = false, journey = null }: HudFrame, passed: number): void {
+    const free = !cockpit.panelOpen && !cockpit.testing && end === null && journey === null && this.queen.silent && this.done.element.hidden;
+    if (free) {
+      const top = aims.find((a) => a.shape === 'top')?.foot ?? null;
+      this.lessons.pass({
+        bearing: cockpit.bearing, travelled: body.travelled, food: life.food, water: life.water, held: inCrop(life), flask: inCrop(life) / cropSpace(life),
+        mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', inReach: cockpit.grab === 'ready', carries: cockpit.grab === 'full',
+        stamina: body.stamina, repose: body.repose, outside: !within, trail: aims.length > 0,
+        byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
+        canFly: canFly(body), flying: isFlying(body),
+      }, passed);
+    }
+    this.lesson.show(free);
   }
 
   /** The Queen speaks to everybody who has just hatched, and once to whoever was here before she had anything to say. */
@@ -351,7 +383,10 @@ export class Hud {
     this.greeted = true;
     const newborn = life.lived < NEWBORN && life.firsts.length === 0;
     if (!newborn && this.pins.greeted) return;
-    if (newborn) this.pins.startAfresh();
+    if (newborn) {
+      this.pins.startAfresh();
+      this.lessons.startAfresh();
+    }
     this.pins.set({ greeted: true });
     this.queen.speak(newborn, this.journal?.quests.find((q) => !q.finished) ?? null);
   }

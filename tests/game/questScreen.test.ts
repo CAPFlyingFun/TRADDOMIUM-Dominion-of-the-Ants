@@ -236,7 +236,7 @@ describe('the Queen', () => {
 });
 
 describe('where to', () => {
-  const aim = (quest: string, sort: Aim['sort'], what: string, dx: number, dz: number): Aim => ({ quest, sort, what, at: world(HOME.wx + dx, HOME.wz + dz), height: 0, round: 0.2, shape: 'take' });
+  const aim = (quest: string, sort: Aim['sort'], what: string, dx: number, dz: number): Aim => ({ quest, sort, what, at: world(HOME.wx + dx, HOME.wz + dz), height: 0, round: 0.2, shape: 'take', foot: null });
   const words = (): string | null => (part('hud-aim').hidden ? null : [...part('hud-aim').querySelectorAll('span, b')].map((e) => e.textContent).join(' '));
   const marks = (): (string | null)[] => [...ui.querySelectorAll<HTMLElement>('.hud-marks i')].map((m) => (m.hidden ? null : m.style.transform));
 
@@ -274,10 +274,30 @@ describe('where to', () => {
     expect(words()).toBe('Dew here');
   });
 
+  it('goes by the tunnels in a nest: which way to turn next, and how far there is to walk', () => {
+    const out: Aim = { ...aim('first-drink', 'water', 'Way out', 10, 0), shape: 'mouth' }, wayOf = () => ({ left: 134, toward: world(HOME.wx, HOME.wz + 5) });
+    open();
+    cockpit.bearing = 180;
+    play(1, SAMPLE_JOURNAL, { aims: [out], wayOf });
+    expect(words()).toBe('Way out 1.3 m');
+    expect(marks()[0]).toBe('translateX(clamp(-50%, 0.0px, 50%))');
+    expect(ui.querySelector('.hud-marks i')?.className).toBe('is-first');
+  });
+
+  it('is to the foot of what she has to climb, until she is there', () => {
+    const top: Aim = { ...aim('above-the-grass', 'climb', 'Grass blade', 102, 0), shape: 'top', height: 20, foot: { at: world(HOME.wx + 100, HOME.wz), height: 0 } };
+    open();
+    cockpit.bearing = 90;
+    play(1, SAMPLE_JOURNAL, { aims: [top] });
+    expect(words()).toBe('Grass blade 1 m');
+    play(1, SAMPLE_JOURNAL, { aims: [top], body: newBody('worker', world(HOME.wx + 99, HOME.wz), 0) });
+    expect(words()).toBe('Grass blade 20 cm up');
+  });
+
   it('and every quest on the screen has the picture and the colour of its mark', () => {
     open();
     play(0.1, SAMPLE_JOURNAL);
-    const tints = [...ui.querySelectorAll<HTMLElement>('.quests-plate li')].map((l) => [l.querySelectorAll('svg').length, l.style.color]);
+    const tints = [...ui.querySelectorAll<HTMLElement>('.quests-plate li')].map((l) => [l.querySelectorAll('img').length, l.style.color]);
     expect(tints).toEqual([[1, 'rgb(99, 189, 255)'], [1, 'rgb(163, 220, 82)'], [1, 'rgb(255, 194, 71)']]);
   });
 });

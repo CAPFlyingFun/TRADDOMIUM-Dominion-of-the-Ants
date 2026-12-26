@@ -102,6 +102,11 @@ export class QueenCard {
     this.left = AFTER + STAYS;
   }
 
+  /** She has nothing to say, or has said it. */
+  get silent(): boolean {
+    return this.left <= 0;
+  }
+
   /** Once a frame. */
   pass(seconds: number): void {
     if (this.left <= 0) return;

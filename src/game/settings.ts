@@ -233,13 +233,26 @@ export const DROPS = Object.freeze({ reach: 0.55, least: 0.12, plants: 60, dew: 
  * SHOWING THE WAY to the nearest of what a quest asks for (`guide/`). `every`: looked for anew that often, s. `sweetWithin`: plants this
  * near are looked over for something sweet, cm, `plantsAtOnce` a time, and the list of them is made anew once she has `moved` so far.
  * `tunnel`: how much farther something in a nest counts than its mouth, cm.
+ * What is more than `high` cm over the ground is climbed to, and its stem is no farther than `spread` cm from it.
  * The marks: `reach`: from the first on they thin out and at the second they are gone, cm. `near`: with her this near to it a mark makes way,
  * gone at the first and whole at the second, cm, and so it does right before the `eye`. `ring`, `beam` and `badge`: how big those are, cm, and `share`: and the least of the way from the eye.
  */
 export const GUIDE = Object.freeze({
   every: 0.4, sweetWithin: 300, plantsAtOnce: 2, moved: 20, tunnel: 25,
-  reach: Object.freeze([700, 1100] as const), near: Object.freeze([1.4, 4] as const), eye: Object.freeze([1.8, 4.5] as const),
+  high: 3, spread: 90, reach: Object.freeze([700, 1100] as const), near: Object.freeze([1.4, 4] as const), eye: Object.freeze([1.8, 4.5] as const),
   ring: 0.75, beam: Object.freeze([0.12, 9] as const), badge: 0.3, share: Object.freeze({ ring: 0.02, beam: 0.003, badge: 0.028 }),
+});
+
+/**
+ * TRAILS OF SCENT (`trail/`). They are laid `reach` cm ahead of her, a frame takes no more than `laying` ms over it, and they `run` out from her at
+ * so many cm/s. One she is farther than `stray` cm from is laid anew, but none before it is `stays` s old. Nearer than `near`, cm, there is no need of one.
+ * `ahead`: how far along it the compass looks for the way to turn, cm. `comes`: seconds a trail takes to come and to go.
+ * What it is made of: `dots` and `puffs` to a cm, and in body lengths how big those are, how far they lie to the `side`, how far apart two trails are that go the same way (`lane`) and how high over the ground. `share`: and the least of the way from the eye.
+ * Round her feet it is `clear`, from the first to the second, cm, and its far end thins out over `fade` cm.
+ */
+export const TRAIL = Object.freeze({
+  reach: 60, laying: 0.7, runs: 55, stray: 5, stays: 1.2, near: 2.6, ahead: 4.5, comes: 0.45,
+  dots: 7, puffs: 0.7, dot: 0.034, puff: 0.45, share: Object.freeze({ dot: 0.0017, puff: 0.012 }), side: 0.32, lane: 0.75, lift: 0.1, clear: Object.freeze([0.5, 2] as const), fade: 16,
 });
 
 /**

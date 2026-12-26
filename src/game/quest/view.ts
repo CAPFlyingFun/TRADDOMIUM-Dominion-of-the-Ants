@@ -14,8 +14,8 @@ export type Seeks =
   | { readonly sort: 'water' | 'food'; readonly of: readonly string[] }
   /** Seeds, and then the store of this nest. */
   | { readonly sort: 'seed'; readonly nest: string }
-  /** The top of something, cm above the sea. */
-  | { readonly sort: 'climb'; readonly at: WorldPoint; readonly height: number; readonly what: string };
+  /** The top of something, by its own name, cm above the sea. */
+  | { readonly sort: 'climb'; readonly name: string; readonly at: WorldPoint; readonly height: number; readonly what: string };
 
 export interface QuestRow {
   readonly id: string;

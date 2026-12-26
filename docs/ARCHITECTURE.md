@@ -29,6 +29,8 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/insects/` | the wild insects round her: how many, how they are set, what she bumps into | `Insects`, `WILD` |
 | `src/game/quest/` | quests, what adds up over a lifetime, milestones, the journal | `Profile`, `QuestKeeper`, `Journal` |
 | `src/game/guide/` | where the nearest of what a quest asks for is, and the marks over it | `Aim`, `Guide`, `MarkView` |
+| `src/game/trail/` | trails of scent along the way there | `TrailPath`, `Trails`, `TrailView` |
+| `src/game/lessons/` | the tutorial: a list of lessons, and which she has learned | `LESSONS`, `Lessons` |
 | `src/game/travel/` | beacons, the rules of travelling, how a beacon looks | `Beacon`, `knownTo`, `whyNot` |
 | `src/game/data/` | the numbers behind all that, as plain JSON that another engine can read too | |
 | `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
@@ -198,6 +200,12 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 **Milestones** (`quest/milestones.ts`, `data/milestones.json`) are kept nowhere: one is reached when its number is. A phone sees that by comparing the profile it had with the one that came. They pay nothing for now.
 
 **On the screen** (`controls/QuestTracker.ts`, `JournalScreen.ts`, `QuestCards.ts`, `QuestMarks.ts`) is only what `quest/journal.ts` makes of a profile. Which quests stand on it is her own phone's to remember (`controls/pins.ts`), and the tracker is a piece of the layout like the others.
+
+**What is high up has a foot** (`Aim.foot`). The top of a blade or honeydew on a leaf is reached by its stem, so the way leads there first (`nextOf`): the badge at the top points at it, and the big ring lies round the foot (`guide/signs.ts`). Quests that lead through the same mouth are one way, in the colour of the first (`placesOf`).
+
+**Trails of scent** (`trail/`) lie along the way: in a nest on the floor along the middle of its tunnels, the shortest way through (`nest/ways.ts`), and outside over the ground, round what is taller than 1.3 cm. A trail is felt out a step at a time, less than a millisecond in a frame, and stays where it is while she follows it. She has another laid when she leaves it. In a nest the compass goes by the trail too: it points where the tunnel leads next and says how far there is still to walk, not how far off the mouth is through the soil.
+
+**The tutorial** (`lessons/list.ts`) is a list. Each lesson says when it makes sense and what shows that she has learned it, and waits until then. To teach something new, add it there. What she has learned is her own phone's to remember, a new life begins with the first again, and Settings → Controls starts it over.
 
 **Showing the way** (`guide/`). Every quest on the screen says what it seeks (`Seeks` in `quest/view.ts`), and `Guide.ts` finds the nearest of it, two or three times a second: dew with something in it, something sweet she can get at, a seed she can lift. With a seed in her jaws it is the store. Whatever has a nest's wall between is behind its mouth, so that is shown first: `Way out`, `Way in`. It stays with one until another is clearly nearer. Nectar is shown only to one who can fly, for a flower's stem ends below its head and nobody gets up there on foot.
 

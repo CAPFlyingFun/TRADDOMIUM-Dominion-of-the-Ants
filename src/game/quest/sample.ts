@@ -25,7 +25,7 @@ const QUESTS: readonly QuestRow[] = [
   },
   {
     id: 'above-the-grass', title: 'Above the Grass', why: 'From high up you see what no one on the ground can. Climb, and look round.', task: 'Climb the tall blade of grass',
-    layer: 'local', done: 0, of: 1, finished: false, xp: 75, seeks: { sort: 'climb', at: near(-140, 60), height: 235, what: 'grass blade' },
+    layer: 'local', done: 0, of: 1, finished: false, xp: 75, seeks: { sort: 'climb', name: 's:grass:0.0.0', at: near(-140, 60), height: 235, what: 'grass blade' },
   },
 ];
 

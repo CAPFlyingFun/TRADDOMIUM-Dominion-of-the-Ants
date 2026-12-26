@@ -11,9 +11,10 @@ import { GroundShape } from '../../src/game/ground/shape';
 import { addressOf } from '../../src/game/ground/thingName';
 import { ThingStore } from '../../src/game/ground/thingStore';
 import { CRUMBS, LOOK, ThingMaker } from '../../src/game/ground/things';
-import { rangeWords, type Aim } from '../../src/game/guide/aims';
+import { nextOf, placesOf, rangeWords, type Aim } from '../../src/game/guide/aims';
 import { Guide, type GuideOptions } from '../../src/game/guide/Guide';
 import { nearestDew, nearestSeed } from '../../src/game/guide/look';
+import { signsOf } from '../../src/game/guide/signs';
 import { siteOf } from '../../src/game/nest/catalog';
 import { roomOf } from '../../src/game/nest/plan';
 import { HOME, planOf } from '../../src/game/nest/site';
@@ -88,12 +89,12 @@ describe('the way that is shown', () => {
   const site = siteOf('n:0')!, plan = planOf(site, 1), base = 215, empty = new Set<string>();
   const row = (id: string, seeks: Seeks): QuestRow => ({ id, title: id, why: '', task: '', layer: 'personal', done: 0, of: 1, finished: false, xp: 0, seeks });
   const DRINK = row('drink', { sort: 'water', of: ['dew'] }), EAT = row('eat', { sort: 'food', of: ['nectar', 'sap', 'honeydew', 'store'] }), SEEDS = row('seeds', { sort: 'seed', nest: 'n:0' });
-  const CLIMB = row('climb', { sort: 'climb', at: off(-130, 30), height: 236, what: 'grass blade' });
+  const CLIMB = row('climb', { sort: 'climb', name: 's:grass:0.0.0', at: off(-130, 30), height: 236, what: 'grass blade' });
   const offer = (food: FoodId, dx: number, dz: number, inside = false): Offer => ({ name: inside ? 'n:0' : `s:${food}:${dx}`, food, at: v3(HOME.wx + dx, inside ? base - 20 : base, HOME.wz + dz), out: v3(0, 1, 0), round: 0.2, flat: false, falls: 0, drop: true, inside });
-  let there: Offer[], within: boolean, carrying: string;
+  let there: Offer[], within: boolean, carrying: string, grows: unknown[];
   const guide = (): Guide => new Guide({
     link: { worldMs: () => 0, stock: { has: (name: string) => !empty.has(name) }, things: new Map() },
-    detail: { heightAt: () => base, growing: () => [], lying: { has: () => false, lying: new Map() } },
+    detail: { heightAt: () => base, growing: () => grows, lying: { has: () => false, lying: new Map() } },
     home: { site, nest: { plan, base, at: site.at }, hasIn: () => within }, forage: { offers: () => there, isBare: () => false }, loads: { get carrying() { return carrying; } },
     surface: {}, habitatAt: () => null,
   } as unknown as GuideOptions);
@@ -104,6 +105,7 @@ describe('the way that is shown', () => {
   };
   beforeEach(() => {
     there = [];
+    grows = [];
     within = false;
     carrying = '';
     empty.clear();
@@ -119,8 +121,10 @@ describe('the way that is shown', () => {
     within = true;
     there = [offer('store', 5, 5, true)];
     const aims = see([DRINK, EAT, SEEDS, CLIMB], off(0, 0)), [m] = plan.mouths;
-    expect(aims.map((a) => [a.quest, a.what, a.shape])).toEqual([['drink', 'Way out', 'go'], ['eat', 'Food store', 'take'], ['seeds', 'Way out', 'go'], ['climb', 'Way out', 'go']]);
+    expect(aims.map((a) => [a.quest, a.what, a.shape])).toEqual([['drink', 'Way out', 'mouth'], ['eat', 'Food store', 'take'], ['seeds', 'Way out', 'mouth'], ['climb', 'Way out', 'mouth']]);
     expect(aims[0]).toMatchObject({ at: { wx: site.at.wx + m.at.x, wz: site.at.wz + m.at.z }, height: base + m.at.y });
+    // Three that lead through the same mouth are one way, in the colour of the first.
+    expect(placesOf(aims).map((a) => a.quest)).toEqual(['drink', 'eat']);
     // With nothing left in the store she has to look outside.
     empty.add('n:0');
     expect(see([EAT], off(0, 0))[0].what).toBe('Way out');
@@ -128,7 +132,7 @@ describe('the way that is shown', () => {
 
   it('is home once she has a seed: to the mouth, and in the nest to the store', () => {
     carrying = 'seed';
-    expect(see([SEEDS])[0]).toMatchObject({ what: 'Way in', shape: 'go' });
+    expect(see([SEEDS])[0]).toMatchObject({ what: 'Way in', shape: 'mouth' });
     within = true;
     const { at, floor } = roomOf(plan, 'food');
     expect(see([SEEDS], off(0, 0))[0]).toMatchObject({ what: 'Food store', shape: 'go', at: { wx: site.at.wx + at.x, wz: site.at.wz + at.z }, height: base + floor });
@@ -151,6 +155,25 @@ describe('the way that is shown', () => {
 
   it('to the top of something is as high as that is', () => {
     expect(see([CLIMB])[0]).toMatchObject({ what: 'Grass blade', shape: 'top', height: 236 });
+    // What lies on the ground has no foot.
+    there = [offer('dew', 130, 0)];
+    expect(see([DRINK])[0].foot).toBeNull();
+  });
+
+  it('is to the foot of what is high up, and from there to the top', () => {
+    const [climb] = see([CLIMB]), foot = climb.foot!;
+    expect(foot).toEqual({ at: climb.at, height: base });
+    expect(nextOf({ at: off(-90, 30), height: base }, climb)).toBe(foot);
+    expect(nextOf({ at: off(-129, 30), height: base }, climb)).toBe(climb);
+    expect(nextOf({ at: off(-131, 31), height: base + 12 }, climb)).toBe(climb);
+    // Up on something else she isn't on her way up this one.
+    expect(nextOf({ at: off(-100, 30), height: base + 12 }, climb)).toBe(foot);
+    // The badge at the top points at it, and the big ring is round the foot, with a beam up to the top.
+    expect(signsOf([climb]).map((s) => [s.look, s.height])).toEqual([['tip', 236], ['foot', base]]);
+    expect(signsOf([climb])[1].up).toBeGreaterThan(236 - base);
+    // The stem of a plant that leans comes out of the ground somewhere else.
+    grows = [{ source: { family: 'grass', at: off(-133, 31) }, cell: { cx: 0, cz: 0 }, site: 0 }];
+    expect(see([CLIMB])[0].foot).toEqual({ at: off(-133, 31), height: base });
   });
 
   it('is the same list until something in it changes, and is looked for anew at once when she comes out', () => {

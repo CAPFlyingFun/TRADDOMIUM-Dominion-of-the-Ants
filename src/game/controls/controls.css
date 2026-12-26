@@ -108,7 +108,7 @@
 .thumb-grab > svg { width: 32px; height: 32px; }
 .thumb-grab:not(.is-full) > svg + svg, .thumb-grab.is-full > i + svg { display: none; }
 /* The second picture is for water. */
-.thumb-eat:not(.is-water) > svg + svg, .thumb-eat.is-water > i + svg { display: none; }
+.thumb-eat:not(.is-own) > svg:nth-of-type(3), .thumb-eat.is-own > svg:not(:nth-of-type(3)), .thumb-eat:not(.is-water) > svg:nth-of-type(2), .thumb-eat.is-water > svg:nth-of-type(1) { display: none; }
 .thumb-eat.is-water > svg { color: #8fd0f0; }
 .thumb-button.is-on { --edge: var(--gold); --fill: rgba(92, 48, 14, 0.72); }
 .thumb-button.is-resting { opacity: 0.45; }
@@ -209,25 +209,31 @@
   display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
 }
 .hud-compass {
-  position: relative; width: min(236px, calc(100vw - 474px - var(--safe-l) - var(--safe-r))); min-width: 150px; height: 30px; box-sizing: border-box; overflow: hidden; border-radius: 15px; border: 1.6px solid var(--rim); background: var(--plate); contain: strict;
+  position: relative; width: min(236px, calc(100vw - 474px - var(--safe-l) - var(--safe-r))); min-width: 150px; height: 30px;
 }
-.hud-compass::after { content: ''; position: absolute; left: 50%; bottom: 1px; margin-left: -6px; border: solid transparent; border-width: 0 6px 6px; border-bottom-color: var(--ember); }
+.hud-dial { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border-radius: 15px; border: 1.6px solid var(--rim); background: linear-gradient(to bottom, rgba(52, 35, 20, 0.7), rgba(24, 15, 8, 0.62)); box-shadow: inset 0 1px 0 rgba(255, 236, 200, 0.14); contain: strict; }
+.hud-dial::after { content: ''; position: absolute; left: 50%; top: 0; margin-left: -6px; border: solid transparent; border-width: 6px 6px 0; border-top-color: var(--ember); }
 .hud-strip { position: absolute; left: 50%; top: 0; height: 100%; width: 0; will-change: transform; text-shadow: var(--shade); }
 .hud-strip i { position: absolute; top: 0; width: 40px; margin-left: -20px; text-align: center; font-style: normal; line-height: 21px; }
 .hud-main { font-size: 14.5px; font-weight: 700; color: var(--ink); }
 .hud-north { color: var(--gold); }
 .hud-half { font-size: 12.5px; color: var(--dim); }
 .hud-tick::after { content: ''; position: absolute; left: 50%; top: 7px; width: 1px; height: 7px; background: rgba(246, 226, 190, 0.45); }
-/* Where a quest on the screen is. Each lies as wide as the compass has room, and its mark is in the middle of it. */
-.hud-marks { position: absolute; inset: 0 12px; pointer-events: none; }
+/* Where a quest on the screen is. Each lies as wide as the compass has room, and its badge is in the middle of it, half over the compass' lower edge so that the letters can still be read. */
+.hud-marks { position: absolute; inset: 0 13px; pointer-events: none; }
 .hud-marks i { position: absolute; inset: 0; will-change: transform; }
-.hud-marks i::after { content: ''; position: absolute; left: 50%; bottom: 2.5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 1.5px rgba(30, 20, 12, 0.9); }
+.hud-marks b { position: absolute; left: 50%; bottom: -10px; width: 22px; height: 24px; margin-left: -11px; transform: scale(0.88); transform-origin: 50% 55%; transition: transform 0.16s; filter: drop-shadow(0 1px 2px rgba(13, 8, 3, 0.75)); }
+.hud-marks .is-first { z-index: 1; }
+.hud-marks .is-first b { transform: scale(1.12); }
+.hud-marks svg { width: 100%; height: 100%; fill: rgba(34, 22, 13, 0.95); stroke: currentColor; stroke-width: 1.9; }
+.hud-marks img { position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; }
+.hud-top:has(.hud-marks i:not([hidden])) .hud-compass { margin-bottom: 9px; }
 /* What the one she looks toward is, and how far. */
 .hud-aim { display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 22px; padding: 0 11px 0 9px; border-radius: 11px; background: rgba(30, 20, 12, 0.72); font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hud-aim[hidden] { display: none; }
-.hud-aim svg { flex: none; width: 14px; height: 14px; }
+.hud-aim img { flex: none; width: 17px; height: 17px; margin: 0 1px 0 -1px; }
 .hud-aim b { font-weight: 700; color: var(--ink); }
-.hud-aim.is-left svg:first-child, .hud-aim.is-right svg:last-child { width: 13px; height: 10px; }
+.hud-aim svg { flex: none; width: 13px; height: 10px; }
 .hud-aim.is-left svg:first-child { transform: rotate(90deg); }
 .hud-aim.is-right svg:last-child { transform: rotate(-90deg); }
 /* While the Queen speaks what is nearest matters more than what time it is. */
@@ -258,7 +264,7 @@
 .quests-plate { box-sizing: border-box; padding: 31px 12px 6px; border-radius: 14px; background: var(--plate); }
 .quests-plate ul { margin: 0; padding: 0; list-style: none; }
 .quests-plate li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 17px; padding-top: 3px; }
-.quests-plate li > svg { flex: none; align-self: flex-start; width: 13px; height: 13px; margin: 2px -2px 0 0; }
+.quests-plate li > img { flex: none; align-self: flex-start; width: 16px; height: 16px; margin: 0.5px -2px 0 -1px; }
 .quests-plate li > span { flex: 1; min-width: 0; color: var(--ink); }
 .quests-plate li > b { flex: none; font-weight: 650; color: var(--gold); font-variant-numeric: tabular-nums; }
 /* Both can be hit over 44 points, a little past the plate. */
@@ -288,6 +294,40 @@
 .hud-queen small { margin-right: 8px; font-size: 13px; font-weight: 650; color: var(--gold); }
 .hud-queen div { margin-top: 3px; font-size: 13px; line-height: 17px; color: var(--dim); }
 .hud-queen strong { margin-right: 7px; font-weight: 650; color: var(--ink); }
+/* A lesson: where the Queen speaks, and like her words. */
+.hud-lesson {
+  flex: none; box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 440px)); margin: 4px 0 2px; padding: 8px 14px 7px; text-align: left; border-radius: 15px; border: 1.6px solid var(--gold); background: rgba(30, 20, 12, 0.86); color: var(--ink);
+  position: relative; animation: end-comes 0.35s ease-out;
+}
+.hud-lesson p { margin: 0; font-size: 13.5px; line-height: 18px; }
+.hud-lesson strong { display: block; font-size: 15px; line-height: 20px; font-weight: 700; color: var(--gold); }
+.hud-lesson div { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 3px; }
+.hud-lesson button {
+  position: relative; height: 26px; margin: 0; padding: 0; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; background: none; color: var(--dim); font: inherit; font-size: 12.5px; line-height: 26px;
+}
+/* Both can be hit over more than they show. */
+.hud-lesson button::after { content: ''; position: absolute; inset: -9px -12px; }
+.hud-lesson .lesson-read { padding: 0 16px; border-radius: 13px; background: var(--ember); color: #24150a; font-weight: 700; font-size: 13.5px; }
+.hud-lesson button:active { color: var(--ember); }
+.hud-lesson .lesson-read:active { background: var(--gold); color: #24150a; }
+.hud-lesson > i { display: none; position: absolute; right: 12px; top: 9px; width: 20px; height: 20px; color: #b7e36a; }
+.hud-lesson.is-done { border-color: #b7e36a; }
+.hud-lesson.is-done > i { display: block; }
+.hud-lesson.is-done > div { visibility: hidden; }
+.hud-lesson.is-done strong { color: #b7e36a; }
+.hud-top:has(.hud-lesson:not([hidden])) .hud-place { display: none; }
+/* What it points with: a thumb that does what hers is to do, a ring round a button, a frame round a bar. */
+.hud-pointer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; box-sizing: border-box; will-change: transform; }
+.hud-pointer:is(.is-slide, .is-push) i { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%; border: 2.6px solid #ffe2ae; background: rgba(246, 174, 69, 0.42); box-shadow: 0 0 16px rgba(246, 174, 69, 0.6); }
+.hud-pointer.is-slide i { animation: lesson-slide 2.2s ease-in-out infinite; }
+.hud-pointer.is-push i { animation: lesson-push 1.9s ease-in-out infinite; }
+.hud-pointer:is(.is-ring, .is-frame) { border: 3px solid var(--gold); box-shadow: 0 0 16px rgba(246, 174, 69, 0.65), inset 0 0 12px rgba(246, 174, 69, 0.3); animation: lesson-pulse 1.1s ease-in-out infinite alternate; }
+.hud-pointer.is-ring { border-radius: 26px; }
+.hud-pointer.is-frame { border-radius: 16px; }
+@keyframes lesson-slide { 0% { opacity: 0; transform: translateX(60px); } 18% { opacity: 1; transform: translateX(60px); } 78% { opacity: 1; transform: translateX(-70px); } 100% { opacity: 0; transform: translateX(-70px); } }
+@keyframes lesson-push { 0% { opacity: 0; transform: none; } 20% { opacity: 1; transform: none; } 55%, 80% { opacity: 1; transform: translateY(-46px); } 100% { opacity: 0; transform: translateY(-46px); } }
+@keyframes lesson-pulse { from { opacity: 0.55; } to { opacity: 1; } }
+.hud:is(.is-open, .is-testing, .is-arranging) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-lesson, .hud.is-arranging .hud-lesson { display: none; }
 .hud-menu {
   position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + var(--safe-r)); width: 46px; height: 46px; padding: 0;
   display: grid; place-items: center; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
@@ -315,7 +355,7 @@
 }
 .hud-journey.is-going { opacity: 0; }
 .hud-journey p { margin: 0; font-size: 19px; line-height: 26px; font-weight: 650; text-align: center; }
-.hud-journey:not([hidden], .is-going) ~ :is(.hud-top, .hud-vitals, .hud-needs, .hud-quests, .hud-queen, .hud-side) { visibility: hidden; }
+.hud-journey:not([hidden], .is-going) ~ :is(.hud-pointer, .hud-top, .hud-vitals, .hud-needs, .hud-quests, .hud-queen, .hud-side) { visibility: hidden; }
 .journey-trail { position: relative; width: min(420px, 60vw); height: 84px; }
 .journey-trail i { position: absolute; border-radius: 50%; background: var(--gold); opacity: 0; will-change: transform, opacity; animation: speck linear infinite; }
 @keyframes speck { 0% { opacity: 0; transform: translate(-16px, 5px) scale(0.6); } 30% { opacity: 0.85; } 100% { opacity: 0; transform: translate(26px, -9px) scale(1.15); } }
@@ -644,6 +684,7 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 
 @media (prefers-reduced-motion: reduce) {
   .picker-caret, .panel-switch i, .panel-switch i::after { transition: none; }
-  .hud-done, .hud-queen, .hud-journey { animation: none; }
+  .hud-done, .hud-queen, .hud-journey, .hud-lesson { animation: none; }
+  .hud-pointer, .hud-pointer i { animation: none !important; opacity: 1; }
   .journey-trail i { animation: none; opacity: 0.6; }
 }

@@ -5,6 +5,8 @@
  * IN A NEST THE WAY IS WHAT SHE NEEDS TO KNOW. What lies outside is behind a way out, and the store of a nest behind its
  * mouth. So with a wall between, the mouth is what she is shown first.
  *
+ * WHAT IS HIGH UP HAS A FOOT: the top of a blade, or honeydew on a leaf, is reached by its stem, so she is told where that is.
+ *
  * It looks a few times a second and goes on showing the same one until another is clearly nearer.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
@@ -43,6 +45,8 @@ export interface GuideOptions {
 /** Plants with something sweet on them. Seed oil isn't. */
 const SWEET: ReadonlySet<string> = new Set([...FEEDING].filter((family) => family !== 'grass'));
 const NAMES: Readonly<Record<FoodId, string>> = { nectar: 'Nectar', sap: 'Tree sap', honeydew: 'Honeydew', seeds: 'Seed oil', store: 'Food store', dew: 'Dew' };
+/** What is climbed by a stem of its own, not by a trunk she could go up anywhere on. */
+const STEMS: ReadonlySet<string> = new Set(['grass', 'flower', 'shrub', 'broadleaf']);
 const HIDDEN: readonly Aim[] = [];
 /** What is known of plants farther off is forgotten beyond so many. */
 const KEPT = 400;
@@ -60,6 +64,8 @@ export class Guide {
   private plants: readonly { readonly name: string; readonly plant: Growing }[] = [];
   private readonly from = { wx: NaN, wz: NaN };
   private readonly known = new Map<string, Spot | null>();
+  /** Where the stems of those that are high up come out of the ground. */
+  private readonly feet = new Map<string, Standing>();
 
   constructor(private readonly options: GuideOptions) {}
 
@@ -88,7 +94,7 @@ export class Guide {
     const { detail, forage, link, home } = this.options, last = this.last.get(quest) ?? null;
     switch (seeks.sort) {
       case 'climb':
-        return { name: seeks.what, what: capital(seeks.what), at: seeks.at, height: seeks.height, round: 0.4, inside: null };
+        return { name: seeks.name, what: capital(seeks.what), at: seeks.at, height: seeks.height, round: 0.4, inside: null };
       case 'seed': {
         if (carries) return this.storeOf(seeks.nest, settings);
         return within !== null ? OUT : nearestSeed(detail.lying, body, mostFor(body, settings), (name) => link.things.get(name)?.in !== undefined, last);
@@ -159,10 +165,28 @@ export class Guide {
   private lead(quest: string, sort: Seeks['sort'], spot: Spot, body: Standing, settings: WorldSettings, within: string | null): Aim {
     if (spot !== OUT && spot.inside === within) {
       const shape: MarkShape = sort === 'climb' ? 'top' : sort === 'seed' && spot.inside !== null ? 'go' : 'take';
-      return { quest, sort, what: spot.what, at: spot.at, height: spot.height, round: spot.round, shape };
+      return { quest, sort, what: spot.what, at: spot.at, height: spot.height, round: spot.round, shape, foot: spot.inside === null ? this.footOf(spot) : null };
     }
     const mouth = this.mouthOf(within ?? (spot.inside as string), body, settings);
-    return { quest, sort, what: within !== null ? 'Way out' : 'Way in', ...mouth, shape: 'go' };
+    return { quest, sort, what: within !== null ? 'Way out' : 'Way in', ...mouth, shape: 'mouth', foot: null };
+  }
+
+  /** Where one begins to climb to it, or null: it is as good as on the ground. */
+  private footOf({ name, at, height }: Spot): Standing | null {
+    const { detail } = this.options, ground = detail.heightAt(at);
+    if (!(height - ground > GUIDE.high)) return null;
+    const known = this.feet.get(name);
+    if (known !== undefined) return known;
+    const family = name.split(':')[1] ?? '', under = { at, height: ground };
+    // A drop on a trunk is right over where one climbs to it. On anything thinner the way up is its stem.
+    if (!STEMS.has(family)) return under;
+    const plant = detail.growing(at, GUIDE.spread, new Set([family])).find(({ source, cell, site }) => sourceName(source.family, cell.cx, cell.cz, site) === name);
+    // Its square isn't there yet.
+    if (plant === undefined) return under;
+    const foot = { at: plant.source.at, height: detail.heightAt(plant.source.at) };
+    if (this.feet.size > KEPT) this.feet.clear();
+    this.feet.set(name, foot);
+    return foot;
   }
 
   /** The nearest way in or out of a nest. */
@@ -190,4 +214,4 @@ const OUT: Spot = Object.freeze({ name: 'out', what: '', at: world(0, 0), height
 const FOODS_OF = new Map((Object.keys(FOODS) as FoodId[]).flatMap((id) => FOODS[id].plants.map((family) => [family, id] as const)));
 
 /** A hair's breadth is no news. */
-const same = (a: Aim, b: Aim): boolean => a.quest === b.quest && a.what === b.what && a.shape === b.shape && Math.abs(a.at.wx - b.at.wx) + Math.abs(a.at.wz - b.at.wz) + Math.abs(a.height - b.height) < 0.05;
+const same = (a: Aim, b: Aim): boolean => a.quest === b.quest && a.foot === b.foot && a.what === b.what && a.shape === b.shape && Math.abs(a.at.wx - b.at.wx) + Math.abs(a.at.wz - b.at.wz) + Math.abs(a.height - b.height) < 0.05;

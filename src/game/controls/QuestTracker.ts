@@ -8,6 +8,7 @@
 import type { QuestRow } from '../quest/view';
 import { TINTS } from '../guide/aims';
 import { ICONS } from './icons';
+import { painted } from './painted';
 import type { Pins } from './pins';
 
 /** `1 / 3`, or '' where there is only once. */
@@ -68,7 +69,7 @@ export class QuestTracker {
       const line = document.createElement('li'), task = document.createElement('span'), count = countWords(q);
       task.textContent = q.task;
       if (q.seeks != null) {
-        line.innerHTML = ICONS[q.seeks.sort];
+        line.innerHTML = painted(q.seeks.sort);
         line.style.color = TINTS[q.seeks.sort];
       }
       line.append(task);
