@@ -14,6 +14,8 @@ import { newWirePose, STEPS_PER_CM } from '../../src/game/net/pose';
 import { MATES, readMates, writeMates } from '../../src/game/net/protocol';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { DEW_APART } from '../../src/game/forage/dew';
+import type { Stock } from '../../src/game/forage/Stock';
+import type { WireHold } from '../../src/game/net/things';
 import { Room, type Phone } from './netRig';
 
 const NEST = 'n:0', site = siteOf(NEST)!, store = roomOf(planOf(site, DEFAULT_SETTINGS.nestDesign), 'food'), nursery = roomOf(planOf(site, DEFAULT_SETTINGS.nestDesign), 'nursery');
@@ -300,4 +302,40 @@ describe('in a room', () => {
 it('a host that nobody ever came to has nothing to write down of any nest', () => {
   expect(new Host(0, { alone: true }).save(0)).toBeNull();
   expect(world(0, 0)).toBeDefined();
+});
+
+describe('a dead animal and those who cut it up', () => {
+  it('is one and the same for her and her nestmates: what one of them has, no other gets, and the store counts each piece once', async () => {
+    const { room, her } = await solo(), { mates } = her.link, dead = 'i:earthworm:1593.-572.1', most = FOODS.meat.holds, hold = HOLD as unknown as WireHold;
+    her.link.ask({ ask: 'fell', prey: dead, size: 1 });
+    await room.run(100);
+    const stock = (room.host as unknown as { keeper: { stock: Stock } }).keeper.stock, pieces = () => [...her.link.things.values()].filter((t) => t.piece !== undefined);
+    const cut = (n: number): void => mates.ask(mateName(NEST, n), { ask: 'cut', from: dead, along: 0.1 * n, hold });
+    mates.tell(all());
+    for (const n of [1, 2, 3]) cut(n);
+    her.link.ask({ ask: 'cut', from: dead, along: 0.9, hold });
+    // With her jaws full she gets no second one, and who is nobody gets none.
+    cut(1);
+    mates.ask('c:n:0:40', { ask: 'cut', from: dead, along: 0.5, hold });
+    await room.run(200);
+    const had = pieces(), worth = had.map((t) => t.piece!.worth);
+    expect(had.map((t) => t.by![0].id).sort()).toEqual([her.link.me, mateName(NEST, 1), mateName(NEST, 2), mateName(NEST, 3)].sort());
+    expect(new Set(had.map((t) => t.name)).size).toBe(4);
+    expect(stock.left(dead, 0) + worth.reduce((a, b) => a + b, 0)).toBeCloseTo(most, 1);
+    // A soldier takes more than a worker.
+    const of = (n: number): number => had.find((t) => t.by![0].id === mateName(NEST, n))!.piece!.worth;
+    expect(of(3)).toBeGreaterThan(of(1));
+    // Home with it, and said more than once.
+    stock.put({ name: NEST, left: 500, at: room.host.save(room.t)!.at! });
+    const before = stock.left(NEST, 0), { name } = had.find((t) => t.by![0].id === mateName(NEST, 1))!;
+    mates.tellNow([report(1, store.at.x, store.at.z, 'stores')]);
+    mates.drop(mateName(NEST, 1));
+    for (let i = 0; i < 3; i += 1) mates.ask(mateName(NEST, 1), { ask: 'deliver', thing: name, to: NEST });
+    // Another one can't bring it once more, nor what is still in somebody's jaws.
+    mates.ask(mateName(NEST, 2), { ask: 'deliver', thing: name, to: NEST });
+    mates.ask(mateName(NEST, 2), { ask: 'deliver', thing: had.find((t) => t.by![0].id === mateName(NEST, 2))!.name, to: NEST });
+    await room.run(200);
+    expect(stock.left(NEST, 0) - before).toBeCloseTo(of(1), 0);
+    expect(pieces().filter((t) => t.in === NEST).map((t) => t.name)).toEqual([name]);
+  });
 });
