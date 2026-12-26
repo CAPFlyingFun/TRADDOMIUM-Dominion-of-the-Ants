@@ -246,14 +246,18 @@ try {
   check(one.how === 'skipped' && two.how === 'skipped' && one.nest === 'n:0' && two.nest === 'n:0' && one.in && two.in, 'Anna’s room allows it now, and both come out in the first nest');
   check(a.status.refused === 0 && b.status.refused === 0, 'with nothing refused');
   check(gapOf(b.other.at(-1), a.mine.at(-1)) < 0.05 && gapOf(a.mine.at(-1), b.mine.at(-1)) > 0.5, `${gapOf(a.mine.at(-1), b.mine.at(-1)).toFixed(1)} cm from each other, and Ben sees Anna where she is`);
+  // Whoever has just come from somewhere has to wait for twenty seconds before she travels on.
+  await Promise.all([play(anna, 19_000), play(ben, 19_000)]);
 
-  // What each of them has in her jaws or sees lying about.
+  // What each of them has in her jaws or sees lying about. What a nestmate has in hers is nothing to do with them.
   const things = ({ page }) => page.evaluate(() => {
     const { loads, detail } = window.dominion.inside, spots = {};
-    for (const c of loads.carried.values()) spots[c.load.name] = { who: c.members[0].id, hands: c.members.length, way: c.way, at: [c.place.wx, c.place.height, c.place.wz], drawn: c.drawn };
+    for (const c of loads.carried.values()) if (!c.members[0].id.startsWith('c:')) spots[c.load.name] = { who: c.members[0].id, hands: c.members.length, way: c.way, at: [c.place.wx, c.place.height, c.place.wz], drawn: c.drawn };
     for (const l of detail.lying.lying.values()) spots[l.load.name] ??= { at: [l.at.wx, l.at.height, l.at.wz] };
     return { state: loads.state, near: loads.found?.load.name, spots };
   });
+  /** The name of what a player has in her jaws. */
+  const held = ({ spots }) => Object.entries(spots).find(([, t]) => t.who !== undefined)?.[0];
   const both = async (ms) => {
     await Promise.all([play(anna, ms), play(ben, ms)]);
     return [await things(anna), await things(ben)];
@@ -309,7 +313,7 @@ try {
     await findSomething();
     await anna.page.keyboard.press('KeyG');
     [hers, his] = await both(1500);
-    const [name] = Object.entries(his.spots).find(([, t]) => t.who !== undefined) ?? [];
+    const name = held(his);
     check(hers.state === 'full' && name !== undefined, `Anna takes ${name}, and Ben sees her with it`);
     await ask(anna, 'n:0');
     [a, b] = await Promise.all([play(anna, 1500), play(ben, 1500)]);
@@ -433,31 +437,28 @@ try {
   await shot(anna, 'anna-sees-ben');
 
   // Anna picks something up, holds it, puts it down, and picks it up again. Where is it for each of them?
-  const same = (one, other) => {
-    const names = Object.keys(one.spots);
-    return names.length === 1 && other.spots[names[0]] !== undefined ? hyp(...one.spots[names[0]].at.map((v, i) => v - other.spots[names[0]].at[i])) : Infinity;
-  };
+  const same = (name) => (hers.spots[name] !== undefined && his.spots[name] !== undefined ? hyp(...hers.spots[name].at.map((v, i) => v - his.spots[name].at[i])) : Infinity);
   await findSomething();
   check(hers.state === 'ready', 'Anna finds something she can take');
   await anna.page.keyboard.press('KeyG');
   [hers, his] = await both(1500);
-  const [name] = Object.keys(hers.spots);
+  const name = held(hers);
   check(hers.state === 'full' && his.spots[name]?.who !== undefined && his.spots[name].drawn, `Anna has ${name}, and Ben sees her with it`);
-  check(same(hers, his) < 0.12, `in the same place to ${same(hers, his).toFixed(3)} cm`);
+  check(same(name) < 0.12, `in the same place to ${same(name).toFixed(3)} cm`);
   await shot(ben, 'ben-sees-anna-carry');
   await anna.page.keyboard.press('KeyG');
   [hers, his] = await both(1500);
-  check(hers.state !== 'full' && his.spots[name]?.who === undefined && same(hers, his) < 0.01, `put down, it lies in the same place for both to ${same(hers, his).toFixed(4)} cm`);
+  check(hers.state !== 'full' && his.spots[name]?.who === undefined && same(name) < 0.01, `put down, it lies in the same place for both to ${same(name).toFixed(4)} cm`);
   await shot(ben, 'ben-sees-it-lie');
   // A long seed comes to lie a step ahead of her.
   await findSomething();
   await anna.page.keyboard.press('KeyG');
   [hers, his] = await both(1200);
-  check(hers.state === 'full' && Object.values(his.spots).some((t) => t.who !== undefined), 'and she takes it up again');
+  check(hers.state === 'full' && held(hers) !== undefined && held(his) === held(hers), 'and she takes it up again');
 
   // Ben comes and takes hold of it too: they carry it between them, Anna steers, and Ben goes along without touching a key.
   await face(ben);
-  const [shared] = Object.entries(hers.spots).find(([, t]) => t.who !== undefined);
+  const shared = held(hers);
   for (let i = 0; i < 90 && his.near !== shared; i++) {
     // As small as he is he can walk right past it. Then he turns round.
     if (i % 5 === 4) await face(ben);
@@ -496,10 +497,11 @@ try {
   check(hers.state === 'full', 'he puts it down, and Anna takes something again');
 
   // Anna leaves by the door; Ben is alone straight away.
+  const last = held(hers);
   await anna.page.evaluate(() => window.dominion.leave());
   b = await play(ben, 800);
   his = await things(ben);
-  check(Object.values(his.spots).every((t) => t.who === undefined) && Object.keys(his.spots).length > 0, 'what she had in her jaws lies where she stood');
+  check(last !== undefined && his.spots[last] !== undefined && his.spots[last].who === undefined, 'what she had in her jaws lies where she stood');
   check(b.status.players === 1 && b.other.at(-1)?.[0] !== b.mine.at(-1)[0], 'when Anna leaves, she is gone from Ben’s world');
 } finally {
   await browser.close();

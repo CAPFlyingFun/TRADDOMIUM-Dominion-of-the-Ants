@@ -72,6 +72,11 @@ export class Burrow {
     return n;
   }
 
+  /** For the performance reports, while something goes on at it. */
+  get cost(): { readonly digging: { readonly ms: number; readonly dug: number; readonly of: number } } | null {
+    return this.took === 0 ? null : { digging: { ms: Math.round(this.took * 1000) / 1000, dug: Math.round(this.dug * 10) / 10, of: Math.round(this.long * 10) / 10 } };
+  }
+
   /** Begin on another. The last one is gone. */
   begin({ at, plan }: BurrowPlan): void {
     this.close();

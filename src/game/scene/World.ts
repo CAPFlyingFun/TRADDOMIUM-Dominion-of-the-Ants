@@ -1212,7 +1212,7 @@ export class World {
       },
       sharpness: gl.getPixelRatio(), dots: gl.domElement.width * gl.domElement.height,
       around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size, colony: this.colony.cost(this.matesDrawn.count, this.matesDrawn.ms), wildInsects: this.insects?.about.filter((c) => c.tier !== 'far').length ?? 0 },
-      now: { seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading, graphicsThere: Number(this.arrived.toFixed(2)), textureDistance: this.mine.now.textureReach, materialComplexityDistance: this.mine.now.materialReach, groundShader: this.mine.now.groundShader, groundOff: detail.paint.style },
+      now: { ...(this.fight?.burrow.cost ?? {}), seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading, graphicsThere: Number(this.arrived.toFixed(2)), textureDistance: this.mine.now.textureReach, materialComplexityDistance: this.mine.now.materialReach, groundShader: this.mine.now.groundShader, groundOff: detail.paint.style },
       minimap: { draws: this.maps.cost.draws, drawMs: this.maps.cost.drawMs, allMs: this.maps.cost.allMs },
       rewrites: { plantLists: island.objects.work.refreshes, groundThingLists: detail.parts.thingLists, plants: sent(island.objects.group), groundThings: sent(parts.things), closeGround: sent(parts.ground), groundDotsPainted: detail.paint.sheets.allDots, islandGround: sent(island.terrain.group), sea: sent(island.ocean.group) },
     };

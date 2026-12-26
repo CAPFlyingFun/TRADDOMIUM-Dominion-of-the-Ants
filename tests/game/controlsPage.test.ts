@@ -881,12 +881,17 @@ describe('the menu panel', () => {
 
   it('lists every setting, and only the ones in the game can be moved', () => {
     screen();
-    const live = SETTING_SPECS.filter((s) => s.live), world = live.filter((s) => s.group !== 'tutorial' && s.group !== 'fight');
-    expect(ui.querySelectorAll('.set-world .set-dial')).toHaveLength(world.length);
-    // Whether the tutorial has to be gone through is for custom rooms one day, and is on no page of the world yet.
-    expect(live.filter((s) => s.group === 'tutorial')).toHaveLength(2);
+    const live = SETTING_SPECS.filter((s) => s.live), tried = live.filter((s) => s.group === 'fight'), later = live.filter((s) => s.group === 'tutorial');
+    expect(ui.querySelectorAll('.set-world .set-dial')).toHaveLength(live.length - tried.length - later.length);
+    // Whether the tutorial has to be gone through is for custom rooms one day, and only on the DEV page so far.
+    expect(later).toHaveLength(2);
     expect(ui.querySelector('.set-world')?.textContent).not.toMatch(/tutorial/i);
-    expect(ui.querySelectorAll('.set-page:not(.set-world, .set-tune) .set-dial:not(.has-auto)')).toHaveLength(MY_DIALS.length);
+    // How a worm fights is tried out on the DEV page, where there is one.
+    expect(tried).toHaveLength(6);
+    const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onLeave: () => {}, onRecord: () => {}, version: 'v' });
+    expect(h.element.querySelectorAll('.set-dev .set-dial')).toHaveLength(tried.length);
+    h.dispose();
+    expect(ui.querySelectorAll('.set-page:not(.set-world, .set-tune, .set-dev) .set-dial:not(.has-auto)')).toHaveLength(MY_DIALS.length);
     expect(ui.querySelectorAll('.set-detail .has-auto')).toHaveLength(REACHES.length);
     expect(ui.querySelectorAll('.set-later > div')).toHaveLength(SETTING_SPECS.length - live.length);
     expect(ui.querySelectorAll('.set-later :is(input, button)')).toHaveLength(0);
