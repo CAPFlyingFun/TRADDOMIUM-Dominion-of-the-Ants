@@ -2,6 +2,9 @@
  * MY OWN LIFE, ON MY PHONE. The host has the record; this makes it felt: she grows from one word of the host's to the next
  * without a step in it, lies still when she is dead, and hears in a few words when something changes for her.
  *
+ * WAKING AT HOME AND TRAVELLING are the same to it: the host says where she is now, and until the ground there has come she
+ * is nowhere. But a journey costs her nothing, refills nothing, and is no death.
+ *
  * It decides nothing. While the menu is open, a test runs or the game has been put away the host is told that she rests,
  * and nothing of hers runs out.
  */
@@ -10,6 +13,10 @@ import type { AntBody } from '../ants/body';
 import { ANT_KINDS, canFly } from '../ants/kinds';
 import type { WorldLink } from '../net/link';
 import { FOODS, type FoodId } from '../forage/foods';
+import { homeOf } from '../nest/site';
+import { beaconNear } from '../travel/beacons';
+import { HERE } from '../travel/travel';
+import { normalize, set } from '../vec';
 import { STAGES, startOf } from './growth';
 import { ENOUGH, isDead, XP_NEW } from './needs';
 
@@ -19,6 +26,8 @@ const EASE = 0.9, MOST = 0.5, LEAST = 0.005;
 const ROUNDING = 5e-5, BACK = 2e-3;
 /** The frames the ground at home has to have been there for before she is put on it: one to be drawn finely, one for the nest to follow. */
 const SETTLED = 3;
+/** ms after which she is put down at the end of a journey, whatever is there by then. A pause between two frames counts as no more than this much of it: the game was put away. */
+const LONGEST_WAY = 25_000, PAUSE = 1_000;
 
 export type Lack = 'food' | 'water';
 
@@ -28,10 +37,28 @@ const WORDS: Readonly<Record<Lack, readonly [string, string]>> = {
   water: ['You’re getting thirsty', 'You need water now. Find something to drink'],
 };
 
+/** A journey she is on: where to, by name, and how much of the ground there has come, 0..1. */
+export interface Journey {
+  readonly to: string;
+  readonly share: number;
+}
+
+/** Turn her to the marked place she stands beside. False: there is none. */
+export function faceBeacon(body: Pick<AntBody, 'at' | 'forward'>): boolean {
+  const beacon = beaconNear(body.at, HERE);
+  if (beacon === null) return false;
+  normalize(set(body.forward, beacon.at.wx - body.at.wx, 0, beacon.at.wz - body.at.wz), { x: 0, y: 0, z: 1 });
+  return true;
+}
+
 export class MyLife {
   /** Where she is to wake, once the ground is there. */
   private bed: WorldPoint | null = null;
   private there = 0;
+  /** The journey she is on, how long she has been on it, ms, and when that was last looked at. */
+  private way: { to: string; share: number } | null = null;
+  private underway = 0;
+  private lookedAt = 0;
   private words: string[] = [];
   /** What each bar has been spoken of: 0 plenty, 1 low, 2 empty. */
   private readonly said: Record<Lack, number> = { food: 0, water: 0 };
@@ -47,7 +74,8 @@ export class MyLife {
     if (document.visibilityState === 'hidden') this.link.rest(true);
   };
 
-  constructor(private readonly link: WorldLink, private readonly body: AntBody) {
+  /** `now`: ms, steady, from anywhere. */
+  constructor(private readonly link: WorldLink, private readonly body: AntBody, private readonly now = (): number => performance.now()) {
     body.growth = link.life.growth;
     this.wasDead = this.died = isDead(link.life);
     this.firsts = link.life.firsts.length;
@@ -55,9 +83,11 @@ export class MyLife {
     for (const lack of ['food', 'water'] as const) this.said[lack] = this.lowness(lack);
     const { happenings } = link;
     this.offs.push(
-      link.onWake((at) => {
+      link.onWake((at, travelled) => {
         this.bed = at;
-        this.there = 0;
+        this.there = this.underway = 0;
+        this.lookedAt = this.now();
+        this.way = travelled ? { to: beaconNear(at, HERE)?.name ?? homeOf(link.life.home).name, share: 0 } : null;
         // With a new life she is small at once: she isn't where anybody saw her last.
         body.growth = link.life.growth;
       }),
@@ -91,13 +121,22 @@ export class MyLife {
     return food && water ? 'You ran out of food and water' : food ? 'You ran out of food' : water ? 'You ran out of water' : 'You died';
   }
 
-  /** Where she wakes, when all of the ground there has come, once. `ready`: is it there? */
-  wakes(ready: (at: WorldPoint) => boolean): WorldPoint | null {
-    const { bed } = this;
+  /** The journey she is on, or null. */
+  get journey(): Journey | null {
+    return this.way;
+  }
+
+  /** Where she wakes or arrives, when all of the ground there has come, once. `ground`: how much of it is there, 0..1, or whether it is. */
+  wakes(ground: (at: WorldPoint) => number | boolean): WorldPoint | null {
+    const { bed, way } = this;
     if (bed === null || isDead(this.link.life)) return null;
-    this.there = ready(bed) ? this.there + 1 : 0;
-    if (this.there < SETTLED) return null;
-    this.bed = null;
+    const share = Number(ground(bed)), now = this.now();
+    this.underway += Math.min(PAUSE, now - this.lookedAt);
+    this.lookedAt = now;
+    if (way !== null) way.share = Math.max(way.share, share);
+    this.there = share >= 1 ? this.there + 1 : 0;
+    if (this.there < SETTLED && (way === null || this.underway < LONGEST_WAY)) return null;
+    this.bed = this.way = null;
     this.died = false;
     return bed;
   }

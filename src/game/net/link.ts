@@ -19,7 +19,7 @@ import type { Vec3 } from '../vec';
 import { Host, type RoomSave } from './Host';
 import { HostedLink } from './HostedLink';
 import { localWire } from './loopback';
-import { STEP_MS, type Trial } from './protocol';
+import { STEP_MS, type Regions, type Trial } from './protocol';
 import type { ThingState, WireHold, WireSpot } from './things';
 
 export interface Identity {
@@ -61,6 +61,8 @@ export interface WorldLink {
   /** The world's settings. In a room these are the room's, and they can change. */
   readonly settings: SettingsBox;
   readonly status: LinkStatus;
+  /** How many players are in each region that has anybody in it, by its id (`world/regions.ts`). A few seconds old. */
+  readonly regions: Regions;
   /** Where this player begins. Known once `ready` resolves. */
   readonly spawn: WorldPoint;
   /** And where and how she stood there when she left, or null: she is new, or she was in the air. */
@@ -76,7 +78,7 @@ export interface WorldLink {
   onCorrection(cb: (pose: AntPose) => void): () => void;
   /** My own id in this world, as in `ThingState.by`. */
   readonly me: string;
-  /** Everything that isn't in its own place, by name (`things.ts`). */
+  /** Everything round me that isn't in its own place, by name (`things.ts`). */
   readonly things: ReadonlyMap<string, ThingState>;
   /** One of them changed, or (`fresh` false) was so already when we came in. */
   onThing(cb: (thing: ThingState, fresh: boolean) => void): () => void;
@@ -88,7 +90,7 @@ export interface WorldLink {
   readonly life: Life;
   /** Her quests, and what she has done so far (`quest/profile.ts`). Another object whenever the host has told of a change. */
   readonly profile: Profile;
-  /** What happened to anybody, as the host says it. */
+  /** What happened to me, or to anybody near me, as the host says it. */
   readonly happenings: Happenings;
   /** How much is left where somebody has eaten or drunk. */
   readonly stock: Stock;
@@ -125,15 +127,18 @@ export interface OpenLocalOptions extends OpenWorldOptions {
 
 /** Milliseconds between two savings of a world of one's own. */
 export const KEEP_MS = 5_000;
+/** But what must not be lost, a journey for one, is written down this soon. Not at once: somebody may be moving a slider. */
+const SOON_MS = 500;
 
 export function openLocalWorld(options: OpenLocalOptions): WorldLink {
   // The time of day, but one that never jumps: a save has to mean something on another day.
   const start = Date.now() - performance.now(), now = (): number => start + performance.now();
   const host = new Host(now(), { alone: true, saved: options.saved });
-  let stepAt = 0, keptAt = now(), over = false;
+  let stepAt = 0, keptAt = now(), written: number | null = null, over = false;
   const keep = (): void => {
     if (over) return;
     keptAt = now();
+    written = host.mustSave;
     const world = host.save(keptAt);
     if (world !== null) options.keep?.(world);
   };
@@ -144,7 +149,9 @@ export function openLocalWorld(options: OpenLocalOptions): WorldLink {
       if (nowMs < stepAt) return;
       stepAt = nowMs + STEP_MS;
       host.step(nowMs);
-      if (nowMs - keptAt >= KEEP_MS) keep();
+      // That she has come in is no news.
+      written ??= host.mustSave;
+      if (nowMs - keptAt >= (host.mustSave === written ? KEEP_MS : SOON_MS)) keep();
     },
   }));
   // A phone that puts the game away may never come back to it, and says so only here.

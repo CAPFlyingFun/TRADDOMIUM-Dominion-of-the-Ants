@@ -12,14 +12,14 @@
  * and it would mean rebuilding the whole host each time it wakes. Phones here
  * talk all the time, so it would never happen while it could matter.
  */
-import { Host, type Connection } from '../../src/game/net/Host';
+import { Host, REMEMBER_MS, type Connection } from '../../src/game/net/Host';
+import { PIECES, fromPieces, toPieces } from '../../src/game/net/keeping';
 import { STEP_MS, readFrame } from '../../src/game/net/protocol';
 
 /** While people are in, the room is written down this often in case the server restarts. */
 const SAVE_MS = 60_000;
-/** A room nobody has opened for this long is forgotten, settings and all. */
-const FORGET_MS = 7 * 24 * 3_600_000;
-const SAVED = 'room';
+/** A room nobody has opened for this long is forgotten, settings and all: as long as the host remembers a player. */
+const FORGET_MS = REMEMBER_MS;
 
 export class Room implements DurableObject {
   private host: Host;
@@ -27,12 +27,16 @@ export class Room implements DurableObject {
   private timer: ReturnType<typeof setInterval> | null = null;
   private savedAt = 0;
   private savedCount = 0;
+  /** What is in the storage, by piece, and which of the host's `away` that is about. */
+  private readonly written = new Map<string, string>();
+  private writtenAway = -1;
 
   constructor(private readonly state: DurableObjectState, _env: unknown) {
     this.host = new Host(Date.now());
     // Nobody gets in until we've read what this room was.
     void state.blockConcurrencyWhile(async () => {
-      const saved = await state.storage.get(SAVED);
+      const pieces = await state.storage.get([...PIECES]), saved = fromPieces(pieces);
+      for (const [name, text] of pieces) if (typeof text === 'string') this.written.set(name, text);
       if (saved !== undefined) this.host = new Host(Date.now(), { saved });
     });
   }
@@ -103,15 +107,22 @@ export class Room implements DurableObject {
   private save(): void {
     this.savedAt = Date.now();
     this.savedCount = this.host.mustSave;
-    const room = this.host.save(this.savedAt);
-    if (room !== null) void this.state.storage.put(SAVED, room);
+    const room = this.host.save(this.savedAt), { away } = this.host;
+    if (room === null) return;
+    const news = Object.entries(toPieces(room, (id) => this.host.isHere(id), away !== this.writtenAway)).filter(([name, text]) => this.written.get(name) !== text);
+    this.writtenAway = away;
+    for (const [name, text] of news) this.written.set(name, text);
+    // Every piece is a row written, and those there are free are counted. All of them at once, so that no two are from different moments.
+    void this.state.storage.put(Object.fromEntries(news));
   }
 
-  /** Nobody has been here for a week. */
+  /** Nobody has been here for half a year. */
   async alarm(): Promise<void> {
     if (this.links.size > 0) return;
     await this.state.storage.deleteAll();
     this.host = new Host(Date.now());
     this.savedCount = 0;
+    this.written.clear();
+    this.writtenAway = -1;
   }
 }

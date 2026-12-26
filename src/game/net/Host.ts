@@ -28,6 +28,10 @@
  * How fast she may go and whether she can fly goes by how grown she is here, and what
  * her phone says about that is written over before anybody else hears it.
  *
+ * WHO HEARS OF WHAT. Everybody shares one island, but a phone is told only of the ants, of
+ * what was moved and eaten, and of what happened within 300 m of its own ant
+ * (`Surroundings.ts`). How many are in each region everybody may know.
+ *
  * TIME IN THE AIR IS HERS, NOT THE CLOCK'S. A phone that stops for a second in the
  * middle of a hop has an ant that stopped too, so a long silence counts as next to
  * no time aloft. And playing alone nobody can be cheated: there her word is good.
@@ -41,7 +45,7 @@ import { terminalSpeed } from '../ants/aero';
 import { canFly, hopHeightOf, topSpeedOf, type AntKindId, type Living } from '../ants/kinds';
 import { REPOSES } from '../ants/repose';
 import { placeOf } from '../forage/foods';
-import { MOST_SOURCES, readSource, SOURCES_AT_ONCE, type SourceState } from '../forage/Stock';
+import { MOST_SOURCES, readSource, type SourceState } from '../forage/Stock';
 import { Keeper, type Kept } from '../life/Keeper';
 import { grownLife, newLife, readLife, type Life } from '../life/life';
 import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
@@ -49,11 +53,14 @@ import { FIRST_HOME, siteOf } from '../nest/catalog';
 import { birthSpot, homeOf, wakeSpot } from '../nest/site';
 import { QuestKeeper } from '../quest/QuestKeeper';
 import type { Quester } from '../quest/deeds';
-import { newProfile, readProfile, type Profile } from '../quest/profile';
+import { MOST_FOUND, newProfile, readProfile, type Profile } from '../quest/profile';
 import type { Happened } from '../life/happenings';
 import foods from '../data/foods.json';
 import { readSettings, type WorldSettings } from '../settings';
-import { territoryAt, territoryName } from '../world/grid';
+import { beaconNear, beaconOf } from '../travel/beacons';
+import { NO_TRAVEL, type Beacon } from '../travel/contract';
+import { ARRIVALS, arrivalSpot, HERE, placeHere, whyNot } from '../travel/travel';
+import { SQUARE_SPAN, SQUARES_ACROSS, territoryAt, territoryName } from '../world/grid';
 import { regionAt } from '../world/regions';
 import { Territories, type Visitor } from '../world/territories';
 import { addressOf, spanOf, squareMiddle } from '../ground/thingName';
@@ -62,9 +69,10 @@ import { ClockLine } from './ClockLine';
 import { AIR, OUT_OF_SIGHT, SPEED_STEPS, STEPS_PER_CM, SURFACE, WATER, copyWirePose, newWirePose, readPose, sameWirePose, type WirePose } from './pose';
 import {
   CLAIM, CLAIM_BYTES, CLAIM_MS, PING, PING_BYTES, PROTOCOL, ViewWriter, readPhoneMessage, viewOf, writeClock, writeCorrection,
-  type Hello, type HostMessage, type Person, type RoomState, type SorryReason,
+  type Hello, type HostMessage, type Person, type Regions, type RoomState, type SorryReason,
 } from './protocol';
-import { MOST_HANDS, MOST_MOVED, MOST_STORED, readThing, THINGS_AT_ONCE, type ThingState, type WireHold, type WireSpot } from './things';
+import { HEARD_WITHIN, missingFrom, Surroundings } from './Surroundings';
+import { MOST_HANDS, MOST_MOVED, MOST_MOVED_IN_ALL, MOST_STORED, readThing, type ThingState, type WireHold, type WireSpot } from './things';
 
 // ---- Moving ----------------------------------------------------------------
 /** Slack on top speed, for rounding and for a phone's clock running a touch fast. */
@@ -103,9 +111,12 @@ export const SILENT_MS = 20_000;
 export const HOLD_MS = 30_000;
 /** Starting the game again within this long puts you back where you were. */
 export const RETURN_MS = 5 * 60_000;
-/** A phone still in the game but out of touch is remembered this long. */
-export const REMEMBER_MS = 24 * 3_600_000;
-const REMEMBER_MOST = 200;
+/** Somebody who has left is remembered this long, with all she has done. */
+export const REMEMBER_MS = 180 * 24 * 3_600_000;
+/** And no more than so many are, those who are here included. How much room they take: `keeping.ts`. */
+export const REMEMBER_MOST = 1_000;
+/** Whoever has grown no more than this, about eight minutes of playing, has done next to nothing yet. */
+const HARDLY_GROWN = 0.1;
 /** A connection has this long to say who it is. */
 const HELLO_MS = 10_000;
 
@@ -117,7 +128,7 @@ export const MIDDLE = 10_000;
 const MIDDLE_GAP_MS = 200;
 const FAR_GAP_MS = 1000;
 /** 300 m. An ant is under a pixel long after four; past this she isn't sent at all. */
-export const SEEN_WITHIN = 30_000;
+export const SEEN_WITHIN = HEARD_WITHIN;
 /** She has to go this much further to vanish than to appear, so nobody flickers at the edge. */
 const EDGE = 1.1;
 /** A finished movement is repeated this often after it ends, in case the last word was lost. */
@@ -137,6 +148,10 @@ const IN_TOUCH_MS = 4_500;
 const ACTIVE_MS = 5 * 60_000;
 /** What only adds up (`quest/profile.ts`) is told her phone this often, ms. A quest that changed at once. */
 const TALLY_MS = 10_000;
+
+// ---- The whole island ------------------------------------------------------------
+/** How many are in each region is counted this often, ms, and told when it has changed. */
+export const COUNT_MS = 5_000;
 
 // ---- Rubbish ------------------------------------------------------------------
 /** Messages a phone may send each second; honest ones send about 16. */
@@ -164,6 +179,8 @@ export interface HostOptions {
   readonly bornAs?: number;
 }
 
+type Put = 'home' | 'travel';
+
 /** Everything about a room worth keeping while nobody is in it. */
 export interface RoomSave {
   readonly format: 1;
@@ -189,6 +206,8 @@ export interface RoomSave {
     readonly life?: Life;
     /** Left out by worlds from before there were quests (up to v3.0.44). */
     readonly profile?: Profile;
+    /** The host had put her there, and her phone hadn't said yet how high that is: home, or at the end of a journey. */
+    readonly put?: Put;
   }[];
 }
 
@@ -213,6 +232,8 @@ export interface Connection {
   readonly shown: Uint32Array;
   /** @internal */ readonly shownAt: Float64Array;
   /** @internal */ readonly repeats: Uint8Array;
+  /** @internal What it has been told of what lies about. */
+  readonly around: Surroundings;
 }
 
 /** Somebody who has joined this room at some point. Without a seat she is only remembered. */
@@ -239,6 +260,11 @@ interface Member extends Kept {
   stood: WireSpot | null;
   /** Her next claim's height is news, not travel. */
   freeHeight: boolean;
+  /** The host has put her somewhere else, and her phone hasn't said yet that she stands there. */
+  put: Put | null;
+  /** When she last got from one place to another on her own feet or wings, and when she last came from a journey, woke or was hurt. Nothing can hurt her from outside yet: whatever will has to say so here. */
+  movedAt: number;
+  arrivedAt: number;
   /** Centimetres she may still travel, and still fall. */
   budget: number;
   fall: number;
@@ -277,11 +303,23 @@ interface Member extends Kept {
 /** Her life as it is told to her own phone: whose she is stays here, for that is what lets a phone take its seat back. */
 const forWire = (life: Life): Life => ({ ...life, owner: null });
 
+/** Has she done anything here that she would miss? */
+const hasBegun = ({ life, profile }: Member): boolean => life.growth >= HARDLY_GROWN || life.level > 1 || profile.tally.quests > 0;
+
 /** What she is and how grown: how fast and how high she can go follows from that. */
 const antOf = ({ ant, life }: Member): Living => ({ kind: ant, growth: life.growth });
 
 const MOST_SEATS = 64;
 const HALF_ISLAND = (ISLAND_SPAN / 2) * STEPS_PER_CM;
+
+/** The square of the island a thing is in, as a number: where it lies, or was picked up. */
+function squareOf({ name, at }: ThingState): number {
+  const home = at === undefined ? missingFrom(name) : null, x = home?.x ?? (at?.[0] ?? 0) / STEPS_PER_CM, z = home?.z ?? (at?.[2] ?? 0) / STEPS_PER_CM;
+  return Math.floor((z + ISLAND_SPAN / 2) / SQUARE_SPAN) * SQUARES_ACROSS + Math.floor((x + ISLAND_SPAN / 2) / SQUARE_SPAN);
+}
+
+/** Where she is, over the ground. */
+const spotOf = ({ pose }: Member): WorldPoint => world(pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM);
 
 export class Host {
   readonly stats: HostStats = { accepted: 0, refused: 0, dropped: 0 };
@@ -305,10 +343,18 @@ export class Host {
   /** By name, everything that isn't in its own place, in the order it was last changed. */
   private readonly moved = new Map<string, ThingState>();
   private changes = 0;
+  /** How many of them are in each square of the island, but for what lies in a store, and in all. */
+  private readonly loose = new Map<number, number>();
+  private looseInAll = 0;
+  /** How many were in each region when that was last counted, and when. */
+  private regions: Regions = {};
+  private countedAt = -Infinity;
   /** Which parts of the island are awake. */
   readonly territories = new Territories();
   /** Goes up when something changed that must not be lost: who is in the room, who made it, its settings. */
   mustSave = 0;
+  /** Goes up when somebody has left, come back or been forgotten. As long as it doesn't, all who are away are as they were. */
+  away = 0;
 
   private readonly alone: boolean;
   /** Somebody has come in since this host was made. */
@@ -318,13 +364,13 @@ export class Host {
   private readonly keeper = new Keeper({
     happened: (happened, own) => this.hasHappened(happened, own),
     tell: (her) => this.tellLife(her as Member),
-    source: (source, only) => (only === undefined ? this.toAll({ kind: 'source', source }) : (only as Member).link?.port.send({ kind: 'source', source })),
+    source: (source, only) => (only === undefined ? this.wasEaten(source) : (only as Member).link?.around.taste(source)),
   });
 
   /** What everybody is asked to do, and what adds up. */
   private readonly quests = new QuestKeeper({
     reward: (her, xp, growth) => this.keeper.reward(her as Quester as Member, xp, growth),
-    happened: (_, happened) => this.toAll({ kind: 'happened', happened }),
+    happened: (her, happened) => this.tellNear(her as Quester as Member, happened),
     changed: (her) => {
       (her as Quester as Member).profileNews = 'now';
       this.mustSave += 1;
@@ -369,9 +415,22 @@ export class Host {
     const link: Connection = {
       port, member: null, open: true, since: nowMs, heardAt: nowMs, tokens: LUMP, tokensAt: nowMs, strikes: 0,
       shown: new Uint32Array(MOST_SEATS), shownAt: new Float64Array(MOST_SEATS), repeats: new Uint8Array(MOST_SEATS),
+      around: new Surroundings({
+        things: this.moved, sources: () => this.keeper.stock.list(this.worldNow()), source: (name) => this.keeper.stock.now(name, this.worldNow()),
+        sourceAt: (name) => this.sourceAt(name), sees: (id) => this.isShown(link, id), send: (message) => port.send(message),
+      }),
     };
     this.links.add(link);
     return link;
+  }
+
+  private worldNow(): number {
+    return this.worldMs(this.steppedAt);
+  }
+
+  private isShown({ member, shown }: Connection, id: string): boolean {
+    const her = this.byId(id);
+    return her !== undefined && (her === member || (her.seat >= 0 && shown[her.seat] !== 0));
   }
 
   /** The wire is gone. Her ant stands where she was for a while, in case the phone comes back. */
@@ -384,6 +443,7 @@ export class Host {
     if (member !== null && member.link === link) {
       member.link = null;
       member.seenAt = nowMs;
+      this.away += 1;
     }
   }
 
@@ -438,6 +498,7 @@ export class Host {
     else if (message.kind === 'grab') this.onGrab(link, link.member, message.name, message.hold);
     else if (message.kind === 'drop') this.letGo(link.member, message.at);
     else if (message.kind === 'ask' && message.ask.ask === 'deliver') this.onDeliver(link.member, message.ask.thing, message.ask.to, nowMs);
+    else if (message.kind === 'ask' && message.ask.ask === 'travel') this.onTravel(link, link.member, message.ask.to, nowMs);
     else if (message.kind === 'ask') this.keeper.serve(link.member, message.ask, nowMs, this.worldMs(nowMs), (name) => this.isAt(link.member as Member, name));
     else if (message.kind === 'rest') link.member.resting = message.on;
     // Nobody to be fair to in a world of one's own. In a room it is turned down without a word.
@@ -514,6 +575,7 @@ export class Host {
       member.pose.repose = member.footing.repose = 0;
     }
     member.link = link;
+    this.away += 1;
     member.seenAt = nowMs;
     link.member = member;
     member.activeAt = nowMs;
@@ -536,24 +598,20 @@ export class Host {
   }
 
   private welcome(link: Connection, member: Member, nowMs: number): void {
+    const { wx, wz } = spotOf(member);
     link.port.send({
       kind: 'welcome', you: member.id, worldMs: this.worldMs(nowMs), hostMs: nowMs - this.startedAt,
-      at: { wx: member.pose.x / STEPS_PER_CM, wz: member.pose.z / STEPS_PER_CM }, room: this.room(), moved: this.moved.size, life: forWire(member.life), profile: member.profile,
-      ...(member.stood === null ? {} : { stood: member.stood }),
+      at: { wx, wz }, room: this.room(), moved: link.around.open(wx, wz), life: forWire(member.life), profile: member.profile,
+      ...(member.stood === null ? {} : { stood: member.stood }), ...(member.put === 'travel' ? { travelled: true } : {}),
     });
-    const things = [...this.moved.values()];
-    for (let i = 0; i < things.length; i += THINGS_AT_ONCE) {
-      link.port.send({ kind: 'things', first: i === 0, last: i + THINGS_AT_ONCE >= things.length, things: things.slice(i, i + THINGS_AT_ONCE) });
-    }
-    const sources = this.keeper.stock.list(this.worldMs(nowMs));
-    for (let i = 0; i < sources.length; i += SOURCES_AT_ONCE) link.port.send({ kind: 'sources', sources: sources.slice(i, i + SOURCES_AT_ONCE) });
+    link.around.greet();
   }
 
   private newMember(player: string, id: string, name: string, ant: AntKindId, nowMs: number, life: Life, profile = newProfile()): Member {
     return {
       life, resting: false, wakeAt: null, ateAt: -Infinity,
       player, id, name, ant, color: '', seat: -1, link: null, seenAt: nowMs,
-      pose: newWirePose(), footing: newWirePose(), hasPlace: false, placed: false, stood: null, freeHeight: true,
+      pose: newWirePose(), footing: newWirePose(), hasPlace: false, placed: false, stood: null, freeHeight: true, put: null, movedAt: nowMs, arrivedAt: -Infinity,
       budget: 0, fall: 0, budgetAt: nowMs, agreedAt: nowMs, creditUntil: 0,
       correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airMs: null, airFrom: 0, version: 0, holding: null, laid: null,
       profile, profileNews: null, profileAt: nowMs, walked: 0, flown: 0, activeAt: nowMs,
@@ -579,9 +637,15 @@ export class Host {
     for (const link of this.links) link.shown[seat] = 0;
   }
 
-  /** Before the queen with a new life, in the nursery with one that goes on. How high that is she finds out for herself. */
+  /** Before the queen with a new life, in the nursery with one that goes on. */
   private putHome(member: Member, spotOf = birthSpot): void {
-    const spot = this.freeSpot(member, spotOf), { pose } = member;
+    this.putAt(member, this.freeSpot(member, spotOf));
+    member.put = 'home';
+  }
+
+  /** How high that is she finds out for herself. */
+  private putAt(member: Member, spot: WorldPoint): void {
+    const { pose } = member;
     pose.x = Math.round(spot.wx * STEPS_PER_CM);
     pose.z = Math.round(spot.wz * STEPS_PER_CM);
     member.hasPlace = true;
@@ -593,10 +657,12 @@ export class Host {
   private freeSpot(member: Member, spotOf: typeof birthSpot): WorldPoint {
     for (let i = 0; ; i += 1) {
       const spot = spotOf(i, this.settings.nestDesign, homeOf(member.life.home));
-      const taken = this.seats.some((m) => m !== null && m !== member
-        && Math.hypot(m.pose.x / STEPS_PER_CM - spot.wx, m.pose.z / STEPS_PER_CM - spot.wz) < 1.4);
-      if (!taken || i > 4 * MOST_SEATS) return spot;
+      if (i > 4 * MOST_SEATS || !this.isTaken(spot, member)) return spot;
     }
+  }
+
+  private isTaken(spot: WorldPoint, by: Member): boolean {
+    return this.seats.some((m) => m !== null && m !== by && Math.hypot(m.pose.x / STEPS_PER_CM - spot.wx, m.pose.z / STEPS_PER_CM - spot.wz) < 1.4);
   }
 
   /** Her usual colour if nobody here has it, else one that is free, else her usual one anyway. */
@@ -619,7 +685,7 @@ export class Host {
     this.leaveSeat(member);
   }
 
-  /** Give up on phones that went quiet, places held too long, and people gone for a day. */
+  /** Give up on phones that went quiet, places held too long, and people gone for half a year. */
   private tidy(nowMs: number): void {
     for (const link of [...this.links]) {
       const quiet = link.member === null ? nowMs - link.since > HELLO_MS : nowMs - link.heardAt > SILENT_MS;
@@ -630,12 +696,19 @@ export class Host {
       const gone = nowMs - member.seenAt;
       if (member.seat >= 0 && gone > HOLD_MS) this.leaveSeat(member);
       // In a world of her own nobody is ever forgotten: she may come back next year.
-      if (member.seat < 0 && gone > REMEMBER_MS && !this.alone) this.members.delete(member.player);
+      if (member.seat < 0 && gone > REMEMBER_MS && !this.alone) this.forget(member);
     }
     if (this.members.size > REMEMBER_MOST) {
-      const away = [...this.members.values()].filter((m) => m.seat < 0).sort((a, b) => a.seenAt - b.seenAt);
-      for (const m of away.slice(0, this.members.size - REMEMBER_MOST)) this.members.delete(m.player);
+      // Whoever only looked in goes first, however lately that was: somebody else's half a year isn't to be lost for it.
+      const away = [...this.members.values()].filter((m) => m.seat < 0).map((m) => ({ m, begun: hasBegun(m) ? 1 : 0 }));
+      away.sort((a, b) => a.begun - b.begun || a.m.seenAt - b.m.seenAt);
+      for (const { m } of away.slice(0, this.members.size - REMEMBER_MOST)) this.forget(m);
     }
+  }
+
+  private forget(member: Member): void {
+    this.members.delete(member.player);
+    this.away += 1;
   }
 
   // ---------------------------------------------------------------------------
@@ -647,7 +720,23 @@ export class Host {
     let creator = '';
     for (const m of this.members.values()) if (m.player === this.creator) creator = m.id;
     for (const m of this.seats) if (m !== null) people.push({ id: m.id, seat: m.seat, name: m.name, ant: m.ant, color: m.color });
-    return { version: this.roomVersion, creator, settings: this.settings, people };
+    return { version: this.roomVersion, creator, settings: this.settings, people, regions: this.regions };
+  }
+
+  /** How many are in each region, now and then, and to everybody when it isn't as it was. */
+  private countRegions(nowMs: number): void {
+    if (nowMs - this.countedAt < COUNT_MS || this.players === 0) return;
+    this.countedAt = nowMs;
+    const now: Record<string, number> = {};
+    for (const m of this.seats) {
+      if (m === null || !m.hasPlace || this.isHelper(m.player)) continue;
+      const { id } = regionAt(spotOf(m));
+      now[id] = (now[id] ?? 0) + 1;
+    }
+    const was = this.regions, ids = Object.keys(now);
+    if (ids.length === Object.keys(was).length && ids.every((id) => now[id] === was[id])) return;
+    this.regions = now;
+    for (const link of this.links) if (link.member !== null) link.port.send({ kind: 'regions', regions: now });
   }
 
   /** Tell everyone, except the one who is about to hear it another way. */
@@ -676,30 +765,30 @@ export class Host {
   // Carrying
   // ---------------------------------------------------------------------------
 
-  /** This is so from now on, and everybody hears of it. */
-  private change(thing: Omit<ThingState, 'n'>): void {
+  /** This is so from now on, and everybody hears of it whom it concerns, and always whoever did it. */
+  private change(thing: Omit<ThingState, 'n'>, her?: Member): void {
     this.changes += 1;
-    const now: ThingState = { ...thing, n: this.changes };
-    this.moved.delete(now.name);
-    if (now.by !== undefined || now.at !== undefined) this.moved.set(now.name, now);
-    this.tell(now);
-  }
-
-  private tell(thing: ThingState): void {
-    for (const link of this.links) if (link.member !== null) link.port.send({ kind: 'thing', thing });
+    const now: ThingState = { ...thing, n: this.changes }, home = missingFrom(now.name);
+    this.keepOut(now.name, now.by !== undefined || now.at !== undefined ? now : undefined);
+    for (const link of this.links) {
+      if (link.member === null) continue;
+      const { x, z } = link.member.pose;
+      if (link.member === her) link.around.putRight(now);
+      else link.around.changed(now, home, x / STEPS_PER_CM, z / STEPS_PER_CM);
+    }
   }
 
   private onGrab(link: Connection, m: Member, name: string, hold: WireHold): void {
     const now = this.moved.get(name), others = now?.by ?? [];
     if (isDead(m.life) || m.holding !== null || now?.in !== undefined || others.length >= MOST_HANDS || !this.canReach(m, name, now)) {
       // Not hers. Say how it really is with it, so her phone puts it back.
-      link.port.send({ kind: 'thing', thing: now ?? { name, n: this.changes } });
+      link.around.putRight(now ?? { name, n: this.changes });
       return;
     }
     m.holding = name;
     const { growth } = m.life;
     this.change({ name, by: [...others, { id: m.id, ant: m.ant, ...(growth < 1 ? { grown: Math.round(growth * 1000) / 1000 } : {}), hold }], ...(now?.at === undefined ? {} : { at: now.at }) });
-    this.makeRoom();
+    this.makeRoom(name);
   }
 
   private canReach(m: Member, name: string, now: ThingState | undefined): boolean {
@@ -717,8 +806,14 @@ export class Host {
     return Math.hypot(Math.max(0, Math.abs(wx - x) - half), Math.max(0, Math.abs(wz - z) - half)) < ARMS;
   }
 
+  /** Is she of this id connected? */
+  isHere(id: string): boolean {
+    return (this.byId(id)?.link ?? null) !== null;
+  }
+
+  /** Somebody who is here. */
   private byId(id: string): Member | undefined {
-    for (const m of this.members.values()) if (m.id === id) return m;
+    for (const m of this.seats) if (m !== null && m.id === id) return m;
     return undefined;
   }
 
@@ -736,7 +831,8 @@ export class Host {
       const far = at === undefined ? Infinity : Math.hypot(at[0] - pose.x, at[1] - pose.height, at[2] - pose.z) / STEPS_PER_CM;
       spot = at !== undefined && (this.alone || far < ARMS) ? at : [footing.x, footing.height, footing.z, footing.turn];
     }
-    this.change({ name, ...(by.length > 0 ? { by } : {}), ...(spot === undefined ? {} : { at: spot }) });
+    this.change({ name, ...(by.length > 0 ? { by } : {}), ...(spot === undefined ? {} : { at: spot }) }, m);
+    this.makeRoom(name);
   }
 
   /**
@@ -751,20 +847,33 @@ export class Host {
     this.change({ name, at: thing.at, in: to });
     const lies = [...this.moved.values()].filter((t) => t.in === to);
     for (const t of lies.slice(0, Math.max(0, lies.length - MOST_STORED))) this.change({ name: t.name });
-    this.toAll({ kind: 'source', source: this.keeper.stock.add(to, foods.delivered, this.worldMs(nowMs)) });
+    this.wasEaten(this.keeper.stock.add(to, foods.delivered, this.worldMs(nowMs)));
     this.hasHappened({ what: 'delivered', who: m.id, thing: name, to }, undefined, nowMs);
     this.mustSave += 1;
   }
 
-  /** No more is remembered than a room can hold. What is in a store has a limit of its own. */
-  private makeRoom(): void {
-    let loose = 0;
-    for (const t of this.moved.values()) if (t.in === undefined) loose += 1;
+  /** The last word on where this is, or that it is at home. The latest of them is the last in the list. */
+  private keepOut(name: string, now: ThingState | undefined): void {
+    const { moved, loose } = this;
+    for (const [t, more] of [[moved.get(name), -1], [now, 1]] as const) {
+      if (t === undefined || t.in !== undefined) continue;
+      const square = squareOf(t);
+      loose.set(square, (loose.get(square) ?? 0) + more);
+      this.looseInAll += more;
+    }
+    moved.delete(name);
+    if (now !== undefined) moved.set(name, now);
+  }
+
+  /** No more is remembered than there is room for, in the square where this one is and in all. What is in a store has a limit of its own. */
+  private makeRoom(name: string): void {
+    const latest = this.moved.get(name), square = latest === undefined ? NaN : squareOf(latest);
+    const full = (): boolean => (this.loose.get(square) ?? 0) > MOST_MOVED;
+    if (!full() && this.looseInAll <= MOST_MOVED_IN_ALL) return;
     for (const t of this.moved.values()) {
-      if (loose <= MOST_MOVED) return;
-      if (t.by !== undefined || t.in !== undefined) continue;
+      if (t.by !== undefined || t.in !== undefined || (this.looseInAll <= MOST_MOVED_IN_ALL && squareOf(t) !== square)) continue;
       this.change({ name: t.name });
-      loose -= 1;
+      if (!full() && this.looseInAll <= MOST_MOVED_IN_ALL) return;
     }
   }
 
@@ -772,16 +881,32 @@ export class Host {
   // Living
   // ---------------------------------------------------------------------------
 
-  private toAll(message: HostMessage): void {
-    for (const link of this.links) if (link.member !== null) link.port.send(message);
+  /** She hears of what happened to her, and so does everybody near. */
+  private tellNear(her: Member, happened: Happened): void {
+    for (const link of this.links) {
+      const m = link.member;
+      if (m !== null && (m === her || Math.hypot(m.pose.x - her.pose.x, m.pose.z - her.pose.z) < HEARD_WITHIN * STEPS_PER_CM)) link.port.send({ kind: 'happened', happened });
+    }
   }
 
-  /** Everybody hears that it happened. Where it was only her quests do. */
+  private sourceAt(name: string): { readonly x: number; readonly z: number } | null {
+    const place = placeOf(name, this.settings.nestDesign);
+    return place === null ? null : { x: place.wx, z: place.wz };
+  }
+
+  /** There is less in a source than there was, or more. */
+  private wasEaten(source: SourceState): void {
+    const at = this.sourceAt(source.name);
+    for (const link of this.links) if (link.member !== null) link.around.eaten(source, at, link.member.pose.x / STEPS_PER_CM, link.member.pose.z / STEPS_PER_CM);
+  }
+
+  /** Whoever is near hears that it happened. Where it was only her quests do. */
   private hasHappened(happened: Happened, own?: number, nowMs = this.steppedAt): void {
-    this.toAll({ kind: 'happened', happened });
     const m = this.byId(happened.who);
-    if (m === undefined || this.isHelper(m.player)) return;
-    const at = world(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM);
+    if (m === undefined) return;
+    this.tellNear(m, happened);
+    if (this.isHelper(m.player)) return;
+    const at = spotOf(m);
     this.quests.hear(m, { happened, at, region: regionAt(at).id, territory: territoryName(territoryAt(at)), worldMs: this.worldMs(nowMs), ...(own === undefined ? {} : { own }) });
   }
 
@@ -819,7 +944,8 @@ export class Host {
       this.keeper.pass(m, seconds, REPOSES[m.pose.repose]);
       if (isDead(m.life)) this.lieDown(m, nowMs);
       else {
-        const at = world(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM), { mode } = m.pose;
+        const at = spotOf(m), { mode } = m.pose;
+        if (mode === SURFACE) this.findPlace(m, at);
         this.quests.pass(m, {
           seconds, at, height: m.pose.height / STEPS_PER_CM, region: regionAt(at).id, worldMs: this.worldMs(nowMs), active: nowMs - m.activeAt < ACTIVE_MS,
           mode: mode === SURFACE ? 'surface' : mode === AIR ? 'air' : 'water', walked: m.walked, flown: m.flown,
@@ -844,7 +970,7 @@ export class Host {
     m.wakeAt = nowMs + SLEEP_SECONDS * 1000;
     pose.speed = pose.repose = 0;
     m.airMs = null;
-    this.hasHappened({ what: 'died', who: m.id, at: territoryName(territoryAt(world(pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM))) });
+    this.hasHappened({ what: 'died', who: m.id, at: territoryName(territoryAt(spotOf(m))) });
     this.tellLife(m);
     this.mustSave += 1;
   }
@@ -867,15 +993,69 @@ export class Host {
 
   private wakeUp(m: Member, nowMs: number, life?: Life): void {
     this.rise(m, life);
-    // Whatever her phone said before it heard of this was about the other place.
+    this.tellLife(m);
+    this.isElsewhere(m, nowMs);
+    this.hasHappened({ what: life === undefined ? 'woke' : 'hatched', who: m.id, at: homeOf(m.life.home).name });
+    this.mustSave += 1;
+  }
+
+  /** The host has put her somewhere else, and nothing her phone said before it heard of that counts any more. */
+  private isElsewhere(m: Member, nowMs: number): void {
     m.correction = (m.correction + 1) % 256;
     m.correctedAt = nowMs;
     m.corrected = true;
-    m.budgetAt = nowMs;
+    // She may have to step aside from where she is put, and has said nothing for a while that would have earned her that.
+    m.budget = Math.max(m.budget, this.earned(m, SAVED_MS, nowMs));
+    m.budgetAt = m.arrivedAt = nowMs;
+    m.airMs = null;
+    m.walked = m.flown = 0;
     copyWirePose(m.footing, m.pose);
-    this.tellLife(m);
-    m.link?.port.send({ kind: 'wake', at: { wx: m.pose.x / STEPS_PER_CM, wz: m.pose.z / STEPS_PER_CM }, correction: m.correction });
-    this.hasHappened({ what: life === undefined ? 'woke' : 'hatched', who: m.id, at: homeOf(m.life.home).name });
+    this.sayPut(m);
+  }
+
+  private sayPut({ link, put, pose, correction }: Member): void {
+    link?.port.send({ kind: 'wake', at: { wx: pose.x / STEPS_PER_CM, wz: pose.z / STEPS_PER_CM }, correction, ...(put === 'travel' ? { by: put } : {}) });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Travelling
+  // ---------------------------------------------------------------------------
+
+  /** From one marked place to another. Nothing of her life changes by it, and it is no way she went. */
+  private onTravel(link: Connection, m: Member, to: string, nowMs: number): void {
+    const { life: { home }, profile, pose } = m, at = spotOf(m);
+    const still = m.placed && pose.mode === SURFACE ? nowMs - m.movedAt : 0;
+    const no = whyNot({ dead: isDead(m.life), profile, home, at, holds: m.holding !== null, still, since: nowMs - m.arrivedAt }, to);
+    const beacon = beaconOf(to), spot = no !== null ? null : beacon === null ? this.freeSpot(m, wakeSpot) : this.freeArrival(beacon, m);
+    if (spot === null) {
+      const why = no ?? 'full';
+      link.port.send({ kind: 'no', words: NO_TRAVEL[why], why });
+      return;
+    }
+    const from = placeHere(at, home) ?? '';
+    this.putAt(m, spot);
+    m.freeHeight = true;
+    m.put = 'travel';
+    pose.speed = pose.repose = 0;
+    this.isElsewhere(m, nowMs);
+    this.hasHappened({ what: 'travelled', who: m.id, from, to }, undefined, nowMs);
+    this.mustSave += 1;
+  }
+
+  private freeArrival(beacon: Beacon, m: Member): WorldPoint | null {
+    for (let i = 0; i < ARRIVALS; i += 1) {
+      const spot = arrivalSpot(beacon, i);
+      if (!this.isTaken(spot, m)) return spot;
+    }
+    return null;
+  }
+
+  /** At one of the hidden places on her own feet: from now on she knows the way there. */
+  private findPlace(m: Member, at: WorldPoint): void {
+    const beacon = beaconNear(at, HERE), { found } = m.profile;
+    if (beacon === null || beacon.main || found.length >= MOST_FOUND || found.includes(beacon.name)) return;
+    found.push(beacon.name);
+    m.profileNews = 'now';
     this.mustSave += 1;
   }
 
@@ -902,7 +1082,8 @@ export class Host {
       // Sent before she heard about the last refusal. If that goes on, it got lost.
       if (nowMs - m.correctedAt > 1000) {
         m.correctedAt = nowMs;
-        link.port.send(writeCorrection(m.correction, m.pose));
+        if (m.put === null) link.port.send(writeCorrection(m.correction, m.pose));
+        else this.sayPut(m);
       }
       return;
     }
@@ -952,6 +1133,7 @@ export class Host {
     m.budget -= cost;
     m.fall -= dropped + (bobbing ? rise : 0);
     m.freeHeight = false;
+    m.put = null;
     this.stats.accepted += 1;
     // How fast the legs go is only for show, but nobody should be shown nonsense.
     const fastest = Math.max(this.topSpeed(m, nowMs) * SPEED_SLACK, airborne ? FALL_SPEED : 0) * SPEED_STEPS;
@@ -959,7 +1141,7 @@ export class Host {
     m.stamp = Math.max(m.stamp + 1, Math.min(nowMs, m.clock.toOurs(phoneMs)));
     m.agreedAt = Math.max(m.agreedAt, Math.min(nowMs, m.stamp));
     if (m.placed && sameWirePose(next, m.pose)) return;
-    if (next.x !== m.pose.x || next.z !== m.pose.z || next.height !== m.pose.height) m.activeAt = nowMs;
+    if (next.x !== m.pose.x || next.z !== m.pose.z || next.height !== m.pose.height) m.activeAt = m.movedAt = nowMs;
     m.placed = true;
     copyWirePose(m.pose, next);
     if (next.mode !== AIR) copyWirePose(m.footing, next);
@@ -1031,11 +1213,17 @@ export class Host {
     // before anybody is told anything. World ants will move here too.
     this.visitors.length = 0;
     for (const m of this.seats) {
-      if (m !== null && m.placed) this.visitors.push({ id: m.id, at: world(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM) });
+      if (m !== null && m.placed) this.visitors.push({ id: m.id, at: spotOf(m) });
     }
     this.territories.step(this.visitors, this.worldMs(nowMs));
 
-    for (const link of this.links) if (link.member !== null) this.show(link, link.member, nowMs);
+    for (const link of this.links) {
+      const { member: m, around } = link;
+      if (m === null) continue;
+      this.show(link, m, nowMs);
+      around.step(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM, !m.placed);
+    }
+    this.countRegions(nowMs);
   }
 
   /** Send one phone whatever has changed around its ant. */
@@ -1044,12 +1232,16 @@ export class Host {
     this.writer.begin(nowMs - this.startedAt);
     for (let seat = 0; seat < MOST_SEATS; seat += 1) {
       const her = this.seats[seat];
-      if (her === null || her === me || !her.placed) continue;
-      const far = Math.hypot(her.pose.x - me.pose.x, her.pose.z - me.pose.z, her.pose.height - me.pose.height) / STEPS_PER_CM;
+      if (her === null || her === me) continue;
+      // How high she is herself isn't known yet when she has only just been put somewhere.
+      const far = Math.hypot(her.pose.x - me.pose.x, her.pose.z - me.pose.z, me.freeHeight ? 0 : her.pose.height - me.pose.height) / STEPS_PER_CM;
       const known = shown[seat] !== 0;
-      if (far > (known ? SEEN_WITHIN * EDGE : SEEN_WITHIN)) {
-        if (known) this.writer.ant(seat, nowMs - her.stamp, her.pose, OUT_OF_SIGHT);
+      // Nor is one who was put somewhere else still standing where she was.
+      if (!her.placed || far > (known ? SEEN_WITHIN * EDGE : SEEN_WITHIN)) {
+        if (!known) continue;
+        this.writer.ant(seat, nowMs - her.stamp, her.pose, OUT_OF_SIGHT);
         shown[seat] = 0;
+        if (her.holding !== null) this.seesWith(link, me, her.holding);
         continue;
       }
       const waited = nowMs - shownAt[seat];
@@ -1058,6 +1250,7 @@ export class Host {
         if (known && far > NEAR && waited < (far > MIDDLE ? FAR_GAP_MS : MIDDLE_GAP_MS) - 5) continue;
         shown[seat] = her.version;
         repeats[seat] = 0;
+        if (!known && her.holding !== null) this.seesWith(link, me, her.holding);
       } else if (repeats[seat] < REPEATS && waited >= REPEAT_GAP_MS) repeats[seat] += 1;
       else continue;
       shownAt[seat] = nowMs;
@@ -1065,6 +1258,11 @@ export class Host {
     }
     const view = this.writer.finish();
     if (view !== null) link.port.send(view);
+  }
+
+  /** Somebody with this in her jaws has come into sight or gone out of it. */
+  private seesWith({ around }: Connection, { pose }: Member, thing: string): void {
+    around.carried(thing, pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM);
   }
 
   // ---------------------------------------------------------------------------
@@ -1078,6 +1276,8 @@ export class Host {
     const people = [...this.members.values()].filter((m) => !this.alone || m.player === this.creator).map((m) => ({
       player: m.player, id: m.id, name: m.name, ant: m.ant,
       seenAt: m.link === null ? m.seenAt : nowMs, pose: m.hasPlace ? { ...m.pose } : null, life: m.life, profile: m.profile,
+      // Nobody knows yet how high she is there.
+      ...(m.freeHeight && m.stood === null ? { put: m.put ?? 'home' } : {}),
     }));
     // Nobody holds anything after a restart: it lies where she stood.
     const things = [...this.moved.values()].map((t): ThingState => {
@@ -1100,7 +1300,7 @@ export class Host {
     for (const raw of (saved.lay ?? 1) === LAY ? saved.things ?? [] : []) {
       const t = readThing(raw);
       if (t?.at === undefined) continue;
-      this.moved.set(t.name, t);
+      this.keepOut(t.name, t);
       this.changes = Math.max(this.changes, t.n);
     }
     for (const raw of (saved.sources ?? []).slice(0, MOST_SOURCES)) {
@@ -1118,8 +1318,9 @@ export class Host {
         // She got up when she left. In a world from before v3.0.40 nobody ever lay down.
         member.pose.repose = member.footing.repose = 0;
         member.hasPlace = true;
-        member.placed = true;
-        member.freeHeight = false;
+        member.placed = p.put === undefined;
+        member.freeHeight = p.put !== undefined;
+        member.put = p.put === 'travel' || p.put === 'home' ? p.put : null;
       }
       this.members.set(p.player, member);
     }

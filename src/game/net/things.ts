@@ -56,8 +56,11 @@ export const MOST_STORED = 40;
 /** No more than this many can have hold of one thing. */
 export const MOST_HANDS = 12;
 
-/** The most things a room remembers out of place. Then the one that was laid down longest ago goes home. */
-export const MOST_MOVED = 400;
+/**
+ * The most things that are remembered out of place in one square of the island (875 m, `world/grid.ts`), and in all of it. Then the
+ * one that was laid down there longest ago goes home. By squares, so that nobody's heap falls apart because somebody is busy at the other end of the island.
+ */
+export const MOST_MOVED = 400, MOST_MOVED_IN_ALL = 4_000;
 /** How many are said at once to somebody who has just come in. */
 export const THINGS_AT_ONCE = 25;
 
@@ -113,6 +116,12 @@ export const spotOf = (x: number, height: number, z: number, up: Vec3, forward: 
   [Math.round(x * STEPS_PER_CM), Math.round(height * STEPS_PER_CM), Math.round(z * STEPS_PER_CM), packTurn(up, forward)];
 
 const q: Quat = { x: 0, y: 0, z: 0, w: 1 };
+
+/** Is it said to be just so already? A number is never used twice, but a room that starts again from an older save counts on from there. */
+export function sameThing(a: ThingState, b: ThingState): boolean {
+  if (a.n !== b.n || a.in !== b.in || a.by?.length !== b.by?.length || (a.at === undefined) !== (b.at === undefined)) return false;
+  return (a.by ?? []).every((h, i) => h.id === b.by?.[i].id) && (a.at ?? []).every((v, i) => v === b.at?.[i]);
+}
 
 /** The same in centimetres and two unit directions. */
 export function readSpotOut(spot: WireSpot): { readonly at: Vec3; readonly up: Vec3; readonly forward: Vec3 } {

@@ -24,9 +24,9 @@ import { Others } from './Others';
 import { OUT_OF_SIGHT, copyWirePose, fromWire, newWirePose, readPose, sameWirePose, toWire, type WirePose } from './pose';
 import {
   CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, PING_MS, PROTOCOL, VIEW, readBars, readHostMessage, readView, viewOf,
-  writeClaim, writePing, type HostMessage, type PhoneMessage, type RoomState, type SorryReason, type Trial, type Welcome,
+  writeClaim, writePing, type HostMessage, type PhoneMessage, type Regions, type RoomState, type SorryReason, type Trial, type Welcome,
 } from './protocol';
-import { readSpotOut, type ThingState, type WireHold, type WireSpot } from './things';
+import { readSpotOut, sameThing, type ThingState, type WireHold, type WireSpot } from './things';
 
 /** One try at connecting may take this long. */
 const TRY_MS = 8000;
@@ -83,6 +83,7 @@ export class HostedLink implements WorldLink {
   private begin: WorldPoint = birthSpot(0, DEFAULT_SETTINGS.nestDesign);
   stood: WorldLink['stood'] = null;
   me = '';
+  regions: Regions = {};
   readonly things = new Map<string, ThingState>();
   /** While they are being told after a welcome: those we knew of that haven't been named yet. */
   private unsaid = new Set<string>();
@@ -91,6 +92,8 @@ export class HostedLink implements WorldLink {
   readonly stock = new Stock();
   profile: Profile = newProfile();
   private readonly wakings = new Set<(at: WorldPoint, travelled: boolean) => void>();
+  /** Where the host has put her last, as the game knows. */
+  private put: WorldPoint | null = null;
   private readonly refusals = new Set<(words: string) => void>();
   /** She rests, and the host has been told so. */
   private resting = false;
@@ -416,15 +419,21 @@ export class HostedLink implements WorldLink {
       case 'room':
         this.onRoom(message.room);
         return;
+      case 'regions':
+        this.regions = message.regions;
+        return;
       case 'thing':
+        this.unsaid.delete(message.thing.name);
         this.sayThing(message.thing, true);
         return;
       case 'things': {
         // What we knew before and isn't said again has gone home meanwhile.
         if (message.first) this.unsaid = new Set(this.things.keys());
         for (const t of message.things) {
+          const known = this.things.get(t.name);
           this.unsaid.delete(t.name);
-          this.sayThing(t, false);
+          // It costs something to work out where a thing lies.
+          if (known === undefined || !sameThing(known, t)) this.sayThing(t, false);
         }
         if (message.last) this.sendHome();
         return;
@@ -433,11 +442,13 @@ export class HostedLink implements WorldLink {
         this.life = message.life;
         return;
       case 'wake':
+        // The same one twice: ours crossed with the host's on the way.
+        if (message.correction === this.correction) return;
         // What is said from now on is about where she is now.
         this.correction = message.correction;
         this.hasTold = false;
         this.dueAt = now;
-        for (const cb of [...this.wakings]) cb(world(message.at.wx, message.at.wz), message.by === 'travel');
+        this.isPut(world(message.at.wx, message.at.wz), message.by === 'travel');
         return;
       case 'profile':
         this.profile = message.profile;
@@ -459,6 +470,11 @@ export class HostedLink implements WorldLink {
     }
   }
 
+  private isPut(at: WorldPoint, travelled: boolean): void {
+    this.put = at;
+    for (const cb of [...this.wakings]) cb(at, travelled);
+  }
+
   private onWelcome(m: Welcome, now: number): void {
     if (this.phase === 'in') return;
     // Half the time since our hello is the best guess at how old this is.
@@ -473,8 +489,9 @@ export class HostedLink implements WorldLink {
     this.bestTrip = Infinity;
     this.onAge(m.worldMs, trip, now);
     this.me = m.you;
-    // She woke while nobody could tell us.
+    // She woke, or came to the end of a journey, while nobody could tell us.
     const woke = this.entered && this.life.health <= 0 && m.life.health > 0;
+    const travelled = this.entered && m.travelled === true && (this.put?.wx !== m.at.wx || this.put.wz !== m.at.wz);
     this.life = m.life;
     this.profile = m.profile;
     this.stock.clear();
@@ -487,7 +504,7 @@ export class HostedLink implements WorldLink {
     this.ping(now);
     // The host takes everyone who comes in to be up and about.
     if (this.resting) this.send({ kind: 'rest', on: true });
-    if (woke) for (const cb of [...this.wakings]) cb(world(m.at.wx, m.at.wz), false);
+    if (woke || travelled) this.isPut(world(m.at.wx, m.at.wz), !woke);
     if (this.entered) return;
     this.entered = true;
     this.age = this.ageWanted;
@@ -499,6 +516,7 @@ export class HostedLink implements WorldLink {
 
   private onRoom(room: RoomState): void {
     this.room = room;
+    this.regions = room.regions ?? this.regions;
     this.seats.clear();
     for (const p of room.people) this.seats.set(p.seat, p.id);
     this.crowd.setPeople(room.people.filter((p) => p.id !== this.me));

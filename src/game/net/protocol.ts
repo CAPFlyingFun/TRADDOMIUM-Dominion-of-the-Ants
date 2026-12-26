@@ -5,7 +5,7 @@
  * Things said many times a second are a few bytes, laid out at the bottom.
  *
  *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
- *   host → phone   welcome · room · things · thing · life · profile · wake · happened · sources · source · no · sorry
+ *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · no · sorry
  *                                                                                    + view, correction, clock
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
@@ -13,6 +13,9 @@
  * How hungry, thirsty and grown she is runs on all the time, so it comes with the clock,
  * every two seconds. The whole of her life (`life/life.ts`) comes only when something
  * happened to it.
+ *
+ * What lies about, what was eaten from and what happened is told only to those near it
+ * (`Surroundings.ts`), and to whoever comes near later.
  *
  * Nobody is ever told anybody else's player id: it is what lets a phone take
  * its own seat back, so sharing it would let others take it too.
@@ -28,6 +31,8 @@ import { readAsk, readHappened, type Ask, type Happened } from '../life/happenin
 import { readLife, type Life } from '../life/life';
 import { sortOf } from '../life/names';
 import { readProfile, type Profile } from '../quest/profile';
+import { NO_TRAVEL, type NoTravel } from '../travel/contract';
+import { regionOf } from '../world/regions';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
 export const PROTOCOL = 6;
@@ -62,7 +67,11 @@ export interface RoomState {
   /** Read with `readSettings`. */
   readonly settings: unknown;
   readonly people: readonly Person[];
+  /** How many are in each region that has anybody in it, by its id. Not how many are near: that would give a hidden ant away. */
+  readonly regions?: Regions;
 }
+
+export type Regions = Readonly<Record<string, number>>;
 
 export interface Hello {
   readonly kind: 'hello';
@@ -90,7 +99,9 @@ export interface Welcome {
   /** Where and how she stood when she left, if she is back there. Left out when she was in the air or is new. */
   readonly stood?: WireSpot;
   readonly room: RoomState;
-  /** How many things aren't in their own places. They follow in `things`, if there are any. */
+  /** The host has put her there while nobody could tell her: she has travelled. */
+  readonly travelled?: true;
+  /** How many things round her aren't in their own places. They follow in `things`, if there are any. */
   readonly moved: number;
   /** How it is with her. */
   readonly life: Life;
@@ -125,7 +136,12 @@ export type PhoneMessage =
 export type HostMessage =
   | Welcome
   | { readonly kind: 'room'; readonly room: RoomState }
-  /** Everything out of its place, in parts, after a welcome. What a phone knew of and none of them names has gone home. */
+  /** People have gone from one region to another. */
+  | { readonly kind: 'regions'; readonly regions: Regions }
+  /**
+   * What lies round her out of its place, in parts, after a welcome: from `first` to `last`, what a phone knew of and none of them
+   * names has gone home. Later, without either, what she has come near to, and what is of no more concern to her and may as well be at home.
+   */
   | { readonly kind: 'things'; readonly first: boolean; readonly last: boolean; readonly things: readonly ThingState[] }
   /** One thing changed hands. */
   | { readonly kind: 'thing'; readonly thing: ThingState }
@@ -135,11 +151,11 @@ export type HostMessage =
   | { readonly kind: 'profile'; readonly profile: Profile }
   /** She wakes, here, or (`by`) has travelled here. Claims count again from this correction on (`CORRECTION`). */
   | { readonly kind: 'wake'; readonly at: { readonly wx: number; readonly wz: number }; readonly correction: number; readonly by?: 'travel' }
-  /** Nothing came of what she asked for, and why, in words. */
-  | { readonly kind: 'no'; readonly words: string }
-  /** To everybody. */
+  /** Nothing came of what she asked for, and why, in words. `why`: a journey. */
+  | { readonly kind: 'no'; readonly words: string; readonly why?: NoTravel }
+  /** To everybody near, and to whoever it happened to. */
   | { readonly kind: 'happened'; readonly happened: Happened }
-  /** Every source that isn't full, in parts, after a welcome. All others are. */
+  /** The sources round her that aren't full, in parts, after a welcome and when she has gone on. All others are. */
   | { readonly kind: 'sources'; readonly sources: readonly SourceState[] }
   /** How it is with one source now. */
   | { readonly kind: 'source'; readonly source: SourceState }
@@ -224,8 +240,11 @@ function readPerson(raw: unknown): Person | null {
 function readRoom(raw: unknown): RoomState | null {
   if (!isObject(raw) || !isNumber(raw.version) || typeof raw.creator !== 'string' || !Array.isArray(raw.people)) return null;
   const people = raw.people.map(readPerson).filter((p) => p !== null);
-  return { version: raw.version, creator: raw.creator, settings: raw.settings, people };
+  return { version: raw.version, creator: raw.creator, settings: raw.settings, people, ...(isObject(raw.regions) ? { regions: readRegions(raw.regions) } : {}) };
 }
+
+const readRegions = (raw: Loose): Regions =>
+  Object.fromEntries(Object.entries(raw).filter(([id, n]) => regionOf(id) !== null && Number.isSafeInteger(n) && (n as number) > 0)) as Regions;
 
 export function readHostMessage(raw: unknown): HostMessage | null {
   if (!isObject(raw)) return null;
@@ -237,13 +256,15 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       const stood = readPlaceSpot(raw.stood);
       return {
         kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room, moved: isNumber(raw.moved) ? raw.moved : 0, life, profile: readProfile(raw.profile),
-        ...(stood === null ? {} : { stood }),
+        ...(stood === null ? {} : { stood }), ...(raw.travelled === true ? { travelled: true as const } : {}),
       };
     }
     case 'room': {
       const room = readRoom(raw.room);
       return room === null ? null : { kind: 'room', room };
     }
+    case 'regions':
+      return isObject(raw.regions) ? { kind: 'regions', regions: readRegions(raw.regions) } : null;
     case 'things':
       return Array.isArray(raw.things) ? { kind: 'things', first: raw.first === true, last: raw.last === true, things: raw.things.map(readThing).filter((t) => t !== null) } : null;
     case 'thing': {
@@ -257,7 +278,7 @@ export function readHostMessage(raw: unknown): HostMessage | null {
     case 'profile':
       return isObject(raw.profile) ? { kind: 'profile', profile: readProfile(raw.profile) } : null;
     case 'no':
-      return typeof raw.words === 'string' ? { kind: 'no', words: raw.words.slice(0, 120) } : null;
+      return typeof raw.words === 'string' ? { kind: 'no', words: raw.words.slice(0, 120), ...(typeof raw.why === 'string' && Object.hasOwn(NO_TRAVEL, raw.why) ? { why: raw.why as NoTravel } : {}) } : null;
     case 'wake':
       return isObject(raw.at) && isNumber(raw.at.wx) && isNumber(raw.at.wz) && isNumber(raw.correction)
         ? { kind: 'wake', at: { wx: raw.at.wx, wz: raw.at.wz }, correction: raw.correction, ...(raw.by === 'travel' ? { by: 'travel' as const } : {}) } : null;
