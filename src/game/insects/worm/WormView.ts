@@ -253,12 +253,15 @@ export class WormView implements Quarry, BodyView {
     return best;
   }
 
-  /** Is one of them, alive or dead, no farther from there than `most`, cm? */
-  isNear(at: WorldPoint, height: number, most: number): boolean {
-    const near = ({ x, y, z, r }: Lain): boolean => x.some((v, i) => Math.hypot(v - at.wx, y[i] - height, z[i] - at.wz) - r[i] < most);
-    for (const { crawl, drawn } of this.worms.values()) if (drawn.mesh.visible && near(crawl)) return true;
-    for (const { lies, leaves } of this.dead.values()) if (!leaves && near(lies)) return true;
-    return false;
+  /** How far it is from there to the skin of the nearest one, alive or dead, cm. Less than 0: it is inside one. */
+  gapTo(at: WorldPoint, height: number): number {
+    let least = Infinity;
+    const look = ({ x, y, z, r }: Lain): void => {
+      for (let i = 0; i < x.length; i += 1) least = Math.min(least, Math.hypot(x[i] - at.wx, y[i] - height, z[i] - at.wz) - r[i]);
+    };
+    for (const { crawl, drawn } of this.worms.values()) if (drawn.mesh.visible) look(crawl);
+    for (const { lies, drawn } of this.dead.values()) if (drawn.mesh.visible) look(lies);
+    return least;
   }
 
   placesOf(id: string): number {

@@ -643,7 +643,10 @@ export class World {
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson && this.life.journey === null;
     this.me.closeTo(this.passes.near.position, length);
-    seePast(this.passes.near, full && this.me.group.visible ? this.me.group.position : null, body.up, length * 0.35);
+    if (this.insects !== null) {
+      const { x, y, z } = this.passes.near.position;
+      seePast(this.passes.near, this.me.group.visible ? this.me.group.position : null, body.up, length * 0.35, this.insects.worms.gapTo(toWorld(local(x, z)), y));
+    }
     this.drawOthers(others, dt);
     this.loads.resting = cockpit.testing;
     this.loads.wantsSeed = this.hud.pinned.some((q) => q.seeks?.sort === 'seed');

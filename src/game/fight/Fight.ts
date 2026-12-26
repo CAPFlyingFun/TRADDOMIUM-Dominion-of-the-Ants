@@ -137,6 +137,8 @@ export class Fight {
   private readonly holds: Holds;
   /** Whoever was thrown off, and seconds until she can take hold again. */
   private readonly dazed = new Map<string, number>();
+  /** That was her, in the last frame. */
+  private lostHold = false;
   /** The animal somebody has called about, by its number among the insects. */
   private called: string | null = null;
   /** Those who help: which of them each is, and where she is. */
@@ -203,7 +205,7 @@ export class Fight {
 
   /** One of them lies right beside her, alive or dead, or she is on it. */
   isBeside(body: { readonly at: WorldPoint; readonly height: number }): boolean {
-    return this.options.insects.worms.isNear(body.at, body.height, FIGHT.beside);
+    return this.options.insects.worms.gapTo(body.at, body.height) < FIGHT.beside;
   }
 
   // ---- Her --------------------------------------------------------------------------
@@ -231,6 +233,7 @@ export class Fight {
     if (hold.grip.left > 0) return true;
     holds.letGo(who);
     this.dazed.set(who, GRIP.dazed);
+    this.lostHold = who === this.options.link.me;
     this.fling(body, body.up);
     return false;
   }
@@ -275,7 +278,8 @@ export class Fight {
     this.since = touch === null && hold === undefined ? this.since + dt : 0;
     cockpit.bite = can && this.since < LINGERS;
     let says = '';
-    if (this.dazed.get(me) === GRIP.dazed) says = 'It shook you off!';
+    if (this.lostHold) says = 'It shook you off!';
+    this.lostHold = false;
     if (!held || !can) this.letGo(me, body);
     else if (body.spent) {
       if (hold !== undefined || (touch !== null && this.wait <= 0)) says = 'Out of breath. Rest for a moment';

@@ -72,11 +72,17 @@ const past = { value: new THREE.Vector4() };
 /** What she stands on is not in the way: the way up from it as the eye has it, and how high along that her feet are, cm. */
 const floor = { value: new THREE.Vector4() };
 
+/** So near to the eye none of it is left, and from there on all of it, cm; and so much farther when the eye is inside it, all of that from so deep in it on. */
+const CLOSE = [0.1, 0.22] as const, WITHIN = 3, DEEP = 0.2;
+const near = { value: 0 };
+
 /**
- * In its tunnel a worm lies between the eye and her, and there is nowhere else for the eye to be. So what of it is right before the eye, or between that
- * and her, isn't drawn, but for what is under her feet. `her`: where they are, local; `wide`: so far round her, cm. Null: all of it is drawn.
+ * WHAT OF A WORM IS IN THE WAY. The camera stands back from the ground alone, and in its tunnel a worm lies between the eye and her, with nowhere else for the
+ * eye to be. So what of it is right before the eye, or between that and her, isn't drawn, but for what is under her feet. `her`: where they are, local; `wide`: so far
+ * round her, cm; `gap`: from the eye to the nearest one's skin, cm. Null: all of it is drawn.
  */
-export function seePast(eye: THREE.Camera, her: THREE.Vector3 | null, up: Readonly<Vec3>, wide: number): void {
+export function seePast(eye: THREE.Camera, her: THREE.Vector3 | null, up: Readonly<Vec3>, wide: number, gap: number): void {
+  near.value = WITHIN * Math.min(1, Math.max(0, -gap / DEEP));
   if (her === null) {
     past.value.w = 0;
     return;
@@ -114,8 +120,9 @@ export function wormSkin(): THREE.MeshStandardMaterial {
     light.call(skin, shader, gl);
     shader.uniforms.uPast = past;
     shader.uniforms.uPastFloor = floor;
+    shader.uniforms.uPastNear = near;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec4 uPast;\nuniform vec4 uPastFloor;\n${DOTS_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform vec4 uPast;\nuniform vec4 uPastFloor;\nuniform float uPastNear;\n${DOTS_GLSL}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${PAST}`)
       .replace('#include <aomap_fragment>', `${WET}\n#include <aomap_fragment>`);
   };
@@ -127,8 +134,9 @@ const PAST = `
     if (uPast.w > 0.0) {
       vec3 seen = - vViewPosition;
       float herFar = length(uPast.xyz), share = dot(seen, uPast.xyz) / (herFar * herFar), aside = length(seen - uPast.xyz * share) / (uPast.w * mix(0.3, 1.0, clamp(share, 0.0, 1.0)));
-      float gone = max(1.0 - smoothstep(0.1, 0.22, length(seen)), (1.0 - smoothstep(0.6, 0.85, share)) * (1.0 - smoothstep(0.6, 1.1, aside)));
-      if (dotPlace() < gone && dot(seen, uPastFloor.xyz) > uPastFloor.w) discard;
+      float close = 1.0 - smoothstep(${CLOSE[0].toFixed(2)} + uPastNear, ${CLOSE[1].toFixed(2)} + 1.3 * uPastNear, length(seen));
+      float between = (1.0 - smoothstep(0.6, 0.85, share)) * (1.0 - smoothstep(0.6, 1.1, aside));
+      if (dotPlace() < close || (dotPlace() < between && dot(seen, uPastFloor.xyz) > uPastFloor.w)) discard;
     }`;
 
 /** It is wet all over: the sky lies on it, most where it is seen aslant. The sun's own shine comes with its light. */
