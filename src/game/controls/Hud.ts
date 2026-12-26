@@ -18,6 +18,8 @@ import type { LinkState, LinkStatus } from '../net/link';
 import { farTo, nextOf, type Aim } from '../guide/aims';
 import type { Way } from '../trail/Trails';
 import type { Shelf } from '../app/shelf';
+import type { Maps } from '../map/Maps';
+import { Minimap } from '../map/Minimap';
 import { Lessons } from '../lessons/Lessons';
 import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';
@@ -102,6 +104,10 @@ export interface HudOptions {
   readonly onCall?: () => void;
   /** She wants to travel to the place of this name. */
   readonly onTravel?: (to: string) => void;
+  /** Why she can't just now, in words, or ''. */
+  readonly noTravel?: (to: string) => string;
+  /** What her maps are drawn from. Left out: she has none. */
+  readonly maps?: Maps;
   /** How many triangles an ant of her kind has, drawn this fine. */
   readonly antTriangles?: (detail: AntDetail) => number | null;
   readonly onLeave: () => void;
@@ -176,6 +182,7 @@ export class Hud {
   private readonly lessons: Lessons;
   private readonly lesson: LessonCard;
   private readonly tracker: QuestTracker;
+  private readonly map: Minimap | null;
   private readonly place: Line;
   private readonly alert: Line;
   private readonly people: Line;
@@ -247,8 +254,9 @@ export class Hud {
     this.people = new Line(find('people'));
     this.loading = new Line(find('loading'));
     this.test = new Line(find('test'));
+    const mine = options.mine ?? new MineBox();
     this.panel = new Panel({
-      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), mine: options.mine ?? new MineBox(), pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
+      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), noTravel: options.noTravel, maps: options.maps, mine, pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);
@@ -266,6 +274,11 @@ export class Hud {
     this.layout = options.layout ?? new LayoutBox();
     for (const [name, label] of [['vitals', 'Portrait and stamina'], ['needs', 'Health, food and water'], ['quests', 'Quests'], ['compass', 'Compass'], ['aim', 'What is nearest'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {
       this.off.push(this.layout.track({ id: name, label, element: find(name) }));
+    }
+    this.map = options.maps === undefined ? null : new Minimap(options.maps, mine, () => this.layout.get('map')?.size ?? 1, () => this.panel.open('map'));
+    if (this.map !== null) {
+      this.queen.element.closest('.hud-top')?.before(this.map.element);
+      this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: this.map.element }));
     }
     element.append(this.panel.element);
     const menu = find('menu');
@@ -312,6 +325,8 @@ export class Hud {
       this.panel.tellHome(homeWords(this.home));
     }
     this.away(f, passed);
+    this.map?.update(cockpit.flying, cockpit.panelOpen || cockpit.testing, passed);
+    this.panel.pass(passed, soon);
     this.quests(f, passed, soon);
     this.fights(f);
     this.teach(f, passed);

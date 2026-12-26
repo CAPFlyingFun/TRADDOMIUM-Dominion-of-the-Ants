@@ -147,6 +147,8 @@ export class Fight {
   private shown: FoeNow | null = null;
   /** Seconds since she had anything to do with it. */
   private quiet = Infinity;
+  /** Seconds since the last bite, hers or that of somebody who helps her. */
+  fought = Infinity;
   private readonly head = new THREE.Matrix4();
   private readonly mouth = v3();
   private readonly bitten = new THREE.Vector3();
@@ -232,6 +234,7 @@ export class Fight {
     this.snap += dt;
     this.thrown -= dt;
     this.quiet += dt;
+    this.fought += dt;
     if (view.mouth(this.head)) {
       const { elements: e } = this.head, at = toWorld(local(e[12], e[14]));
       set(this.mouth, at.wx, e[13], at.wz);
@@ -319,6 +322,7 @@ export class Fight {
   private wound(foe: Foe, points: number): void {
     const { prey } = foe;
     if (prey.health <= 0) return;
+    this.fought = 0;
     prey.bite(points);
     if (prey.health > 0) return;
     this.hold = null;

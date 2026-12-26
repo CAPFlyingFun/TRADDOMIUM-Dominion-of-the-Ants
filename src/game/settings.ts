@@ -264,6 +264,21 @@ export const TRAIL = Object.freeze({
 });
 
 /**
+ * THE MAPS (`map/`). `closest`: cm of the world to a point of the screen where the big one is nearest; it goes out to the whole island, `step` times as far with each press, in `glide` s.
+ * The small one shows `ground` on her feet, `air` once she has flown for `settles` s, and `nest` in a nest, all cm to a point. It keeps the ground drawn `spare` points
+ * past its rim, and only that moves as she goes. A canvas has at most `dots` dots to a point. What is marked is looked up `marks` times a second.
+ * `finest`: cm to a dot of the finest pieces of ground. They are made a little at a time, `making` ms a frame while she plays and `open` with the big map before her, and so many are `kept` of each.
+ * `veil`: how much of the ground she hasn't been near is hidden, on the small map and on the big one; that thins out between the two scales of `veiled`, where nothing small is shown any more.
+ * `resources`: from how far out food and water are left off, cm to a point. `waypoints`: the most she can have.
+ */
+export const MAPS = Object.freeze({
+  closest: 0.625, step: 4, glide: 0.28, dots: 2, marks: 4,
+  small: Object.freeze({ ground: 2.5, air: 10, nest: 0.62, settles: 0.8, spare: 26 }),
+  finest: 1.25, making: 0.8, open: 7, kept: Object.freeze({ small: 48, big: 260 }),
+  veil: Object.freeze({ small: 0.55, big: 0.8 }), veiled: Object.freeze([20, 80] as const), resources: 12, waypoints: 12,
+});
+
+/**
  * LIGHT IN A NEST (`nest/nestLight.ts`). `sky`: how far in, cm, the light of the sky falls to a third. `sun`: how far in a sunbeam
  * begins to fade, and where it is gone. Where none of that comes there is a dim light everywhere, `base`, and more of it
  * round her, `near`, which has halved `reach` cm off. Ants take `ants` times as much of it.

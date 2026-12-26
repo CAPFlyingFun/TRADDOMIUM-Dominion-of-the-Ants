@@ -1,0 +1,59 @@
+/* The maps, dressed like the rest of the screen: see-through brown, a rim of gold and cream. */
+
+/* ---- The small one ------------------------------------------------------- */
+
+/* Under the needs and as far to the right as they go, over the joystick, and beside its padlock, which stands 51 to 99 points in: that has to be seen and hit. */
+.hud-map {
+  position: absolute; left: calc(112px + var(--safe-l)); top: calc(158px + var(--safe-t)); width: 104px; height: 104px; box-sizing: border-box; margin: 0; padding: 0; overflow: hidden;
+  pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; border-radius: 18px; background: rgb(30, 21, 13); color: var(--ink);
+  /* A layer of its own: when it is drawn anew nothing round it is. */
+  will-change: transform;
+}
+.hud-map.is-round { border-radius: 50%; }
+.hud-map canvas { display: block; width: 100%; height: 100%; }
+/* The rim lies over the picture, or its edge would show past it. */
+.hud-map::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--tint); box-shadow: inset 0 0 0 1.5px rgba(24, 14, 7, 0.75), inset 0 0 10px rgba(13, 8, 3, 0.55); pointer-events: none; }
+.hud-map:active::after { border-color: #ffd29a; box-shadow: inset 0 0 0 60px rgba(238, 140, 42, 0.25); }
+/* How long that much of the ground is. */
+.hud-map-bar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); box-sizing: border-box; height: 14px; border: solid var(--ink); border-width: 0 1.5px 1.5px; font-style: normal; font-size: 10px; line-height: 11px; font-weight: 700; text-align: center; white-space: nowrap; display: flex; justify-content: center; clip-path: inset(-4px -20px 0); text-shadow: 0 0 2px rgb(13, 8, 3), 0 0 3px rgb(13, 8, 3), 0 1px 2px rgb(13, 8, 3); filter: drop-shadow(0 0 1px rgba(13, 8, 3, 0.9)); }
+.hud-map-bar::before { content: ''; }
+.hud-map:not(.is-round) .hud-map-bar { left: 9px; transform: none; }
+.hud:is(.is-open, .is-testing) .hud-map { visibility: hidden; }
+
+/* ---- The big one --------------------------------------------------------- */
+
+.bigmap { position: absolute; inset: 0; overflow: hidden; background: rgb(30, 21, 13); color: var(--ink); font-size: 14px; }
+.bigmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.bigmap header { position: absolute; left: calc(12px + var(--safe-l)); top: calc(10px + var(--safe-t)); display: flex; align-items: center; gap: 10px; pointer-events: none; }
+.bigmap-where { margin: 0; padding: 0 14px; height: 32px; line-height: 31px; border-radius: 16px; background: rgba(30, 20, 12, 0.78); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.panel .bigmap-round {
+  pointer-events: auto; box-sizing: border-box; width: 46px; height: 46px; margin: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1.6px solid var(--rim); background: rgba(30, 20, 12, 0.82); color: var(--ink);
+}
+.panel .bigmap-round[hidden] { display: none; }
+.bigmap-round svg { width: 23px; height: 23px; }
+.panel .bigmap-round:active { background: var(--ember); border-color: #ffd29a; color: #24150a; }
+.bigmap-tools { position: absolute; right: calc(12px + var(--safe-r)); top: calc(10px + var(--safe-t)); display: flex; flex-direction: column; gap: 9px; }
+.bigmap-scale { position: absolute; left: calc(16px + var(--safe-l)); bottom: calc(10px + var(--safe-b)); margin: 0; pointer-events: none; filter: drop-shadow(0 0 1.5px rgba(13, 8, 3, 0.95)) drop-shadow(0 1px 1px rgba(13, 8, 3, 0.8)); }
+.bigmap-scale b { display: block; font-size: 12.5px; line-height: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bigmap-scale i { display: block; height: 6px; box-sizing: border-box; border: solid var(--ink); border-width: 0 2px 2px; }
+
+/* What she has tapped. Low in the middle, so that the place itself is seldom under it. */
+.bigmap-card {
+  position: absolute; left: 50%; bottom: calc(10px + var(--safe-b)); transform: translateX(-50%); box-sizing: border-box; width: max-content; min-width: 300px; max-width: calc(100% - 300px - var(--safe-l) - var(--safe-r)); padding: 9px 12px 11px 16px;
+  border-radius: 16px; border: 1.6px solid var(--gold); background: rgba(30, 20, 12, 0.93); display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px;
+}
+.bigmap-card[hidden] { display: none; }
+.bigmap-card :is(h3, p) { margin: 0; }
+.bigmap-card h3 { font-size: 16px; line-height: 21px; font-weight: 700; }
+.bigmap-card p { font-size: 13.5px; line-height: 18px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.bigmap-card small { display: block; font-size: 13px; line-height: 17px; color: var(--gold); }
+.bigmap-card small:empty { display: none; }
+.panel .bigmap-away { grid-column: 2; grid-row: 1; align-self: start; width: 44px; height: 44px; margin: -6px -9px 0 0; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--dim); }
+.bigmap-away svg { width: 17px; height: 17px; }
+.bigmap-presses { grid-column: 1 / 3; display: flex; gap: 8px; margin-top: 8px; }
+.panel .bigmap-presses button { flex: 1 1 auto; min-height: 44px; margin: 0; padding: 0 16px; border-radius: 11px; border: 1px solid var(--line); background: rgba(241, 230, 208, 0.08); font-size: 14.5px; font-weight: 650; white-space: nowrap; }
+.panel .bigmap-presses button:active { background: rgba(241, 230, 208, 0.2); }
+.panel .bigmap-presses .is-on { border-color: var(--gold); background: rgba(246, 174, 69, 0.2); }
+.panel .bigmap-presses .is-main { background: var(--ember); border-color: var(--ember); color: #24150a; }
+.panel .bigmap-presses .is-main:active { background: #ffab52; }
+.panel .bigmap-presses button:disabled { opacity: 0.42; }

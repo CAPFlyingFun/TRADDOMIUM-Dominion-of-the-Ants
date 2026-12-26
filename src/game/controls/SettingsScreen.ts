@@ -10,7 +10,7 @@
 import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
 import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
-import { GROUND_SHADERS, HELPER_COUNTS, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
+import { GROUND_SHADERS, HELPER_COUNTS, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { buildLifeTests, type LifeTrials } from './LifeTests';
@@ -73,7 +73,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   tune: ['holdFps', 'autoLocks'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
-  controls: ['lock', 'tilt', 'tiltSense', 'pitchSense'],
+  controls: ['lock', 'minimap', 'mapUp', 'mapShape', 'tilt', 'tiltSense', 'pitchSense'],
 };
 
 const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings' };
@@ -324,6 +324,15 @@ export class SettingsScreen {
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }), 'Slide the joystick into the padlock and she keeps going by herself.');
     this.shows.push((s) => lock.show(s.lock));
     into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size, and save, load or share a layout.').element, lock.element);
+    const map = new Switch('Minimap', (on) => mine.change({ minimap: on }), 'What lies around you. Tap it for the big map, which is in the menu too.');
+    const up = new Choices<MapUp>('Top of the minimap', MAP_UPS, (id) => mine.change({ mapUp: id })), shape = new Choices<MapShape>('Shape of the minimap', MAP_SHAPES, (id) => mine.change({ mapShape: id }));
+    this.shows.push((s) => {
+      map.show(s.minimap);
+      up.show(s.mapUp);
+      shape.show(s.mapShape);
+      up.element.hidden = shape.element.hidden = !s.minimap;
+    });
+    into.append(map.element, up.element, shape.element);
     if (tutorial !== undefined) {
       const taught = new Switch('Tutorial', (on) => tutorial.set(on), 'Short hints, and one quest at a time until the first ones are done. Off, you track up to three.');
       this.shows.push(() => taught.show(tutorial.on()));

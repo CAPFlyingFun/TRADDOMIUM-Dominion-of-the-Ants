@@ -1,0 +1,205 @@
+/**
+ * THE SMALL MAP on the screen: what lies round her at her own scale, a hand's breadth to a point, and in a nest the nest. A tap
+ * opens the big one.
+ *
+ * IT COSTS NEXT TO NOTHING, and the ways it does are v0's (`Minimap.ts`), which ran on Joshua's phone. The ground, with what she
+ * doesn't know laid over it, is drawn once onto a plate somewhat larger than the face, and as she goes only that plate moves
+ * under her; it is laid anew when she has come to the end of it, or something on it has changed. And while nothing is to be seen that
+ * wasn't there before, half a dot or a degree, nothing is drawn at all. There is no second picture of the world.
+ */
+import { world } from '../../engine/world/coords';
+import type { MineBox } from '../mine';
+import { MAPS } from '../settings';
+import './map.css';
+import { onMap, type MapMark, type MapView } from './contract';
+import { Fog } from './Fog';
+import type { Maps } from './Maps';
+import { ORDER } from './Sprites';
+import { scaleBar, worthDrawing, type Frame } from './view';
+
+/** Its face, points a side, before anybody has made it larger. */
+export const FACE = 104;
+/** Marks are so big beside those of the big map, and she herself. */
+const MARKS = 0.68, HER = 0.62;
+/** What she is on her way to waits at the rim, so far in, points. The letter for north is a little nearer to it. */
+const RIM = 9, NORTH = 7;
+/** The most points the scale may take. */
+const BAR = 38;
+/** ms: what comes one after another, pieces of ground and what she discovers, is laid down together, and a nest is drawn no more often than this. And a plate with something on it that hadn't grown yet is looked at again. */
+const TOGETHER = 300, NEST = 66, UNRIPE = 2_000;
+/** What she sees of it in the very first moment is made behind the loading screen, ms. */
+const FIRST = 120;
+
+export class Minimap {
+  readonly element = document.createElement('button');
+  private readonly canvas = document.createElement('canvas');
+  private readonly plate = document.createElement('canvas');
+  private readonly bar = document.createElement('i');
+  private readonly fog = new Fog();
+  /** What the plate shows, or null: nothing yet. */
+  private laid: MapView | null = null;
+  private laidOf = NaN;
+  private laidAt = -Infinity;
+  private shown: Frame | null = null;
+  private drawnAt = -Infinity;
+  private sharp = 0;
+  private scale: number = MAPS.small.ground;
+  private aloft = 0;
+  private wore = '';
+  private first = true;
+
+  /** `size`: how much larger she has made it. */
+  constructor(private readonly maps: Maps, private readonly mine: MineBox, private readonly size: () => number, onOpen: () => void) {
+    const { element, canvas, bar } = this;
+    element.type = 'button';
+    element.className = 'hud-map';
+    element.setAttribute('aria-label', 'Map');
+    bar.className = 'hud-map-bar';
+    element.append(canvas, bar);
+    element.addEventListener('click', () => {
+      element.blur();
+      onOpen();
+    });
+    this.dress();
+  }
+
+  /** Once a frame, after the maps were told where she is. `resting`: something lies over it, and nobody sees it. */
+  update(flying: boolean, resting: boolean, dt: number): void {
+    this.dress();
+    if (resting || !this.mine.now.minimap) return;
+    const { maps, mine } = this, { her, within, tiles, known, sprites } = maps, now = performance.now();
+    this.aloft = Math.min(MAPS.small.settles, Math.max(0, this.aloft + (flying ? dt : -dt)));
+    // On her wings she sees farther. A short hop changes nothing.
+    if (within !== null) this.zoom(MAPS.small.nest);
+    else if (this.aloft === 0 || this.aloft === MAPS.small.settles || this.scale === MAPS.small.nest) this.zoom(this.aloft > 0 && flying ? MAPS.small.air : MAPS.small.ground);
+
+    if (within === null) {
+      // Laying it and making more of it never fall into the same frame.
+      if (this.needsLaying(now)) this.lay(now);
+      else if (!tiles.settled) tiles.work(now + MAPS.making);
+    }
+    const next: Frame = {
+      at: her.at, bearing: her.goes, up: mine.now.mapUp === 'heading' ? her.looks : 0, scale: this.scale,
+      rest: maps.marked + sprites.version + (within === null ? this.laidAt : known.versions.nests),
+    };
+    if (!worthDrawing(this.shown, next, this.scale / this.sharp) || (within !== null && now - this.drawnAt < NEST)) return;
+    this.shown = next;
+    this.drawnAt = now;
+    this.draw(next);
+  }
+
+  // ---- The plate ------------------------------------------------------------------
+
+  /** Points along its side: it reaches past the corners of the face, however that is turned, and then some. */
+  private get wide(): number {
+    return Math.ceil(FACE * Math.SQRT2) + 2 * MAPS.small.spare;
+  }
+
+  /** One number for all that is on it but the place. */
+  private get plateOf(): number {
+    const { tiles, known: { versions } } = this.maps;
+    return tiles.version + versions.island + versions.ground;
+  }
+
+  private needsLaying(now: number): boolean {
+    const { laid, maps: { her, tiles } } = this;
+    if (laid === null || laid.scale !== this.scale) return true;
+    if (Math.max(Math.abs(her.at.wx - laid.at.wx), Math.abs(her.at.wz - laid.at.wz)) > MAPS.small.spare * laid.scale) return true;
+    return (this.plateOf !== this.laidOf && now - this.laidAt > TOGETHER) || (tiles.unripe && now - this.laidAt > UNRIPE);
+  }
+
+  private lay(now: number): void {
+    const { plate, maps, sharp, wide } = this, { her, tiles } = maps, dots = Math.round(wide * sharp);
+    if (plate.width !== dots) plate.width = plate.height = dots;
+    const ink = plate.getContext('2d');
+    if (ink === null) return;
+    ink.setTransform(sharp, 0, 0, sharp, 0, 0);
+    const view: MapView = { at: world(her.at.wx, her.at.wz), scale: this.scale, up: 0, wide, high: wide };
+    maps.land(ink, view, sharp, this.fog, MAPS.veil.small);
+    if (this.first) {
+      // Before anybody sees it there is time for all of it.
+      this.first = false;
+      tiles.work(now + FIRST);
+      maps.land(ink, view, sharp, this.fog, MAPS.veil.small);
+    }
+    this.laid = view;
+    this.laidAt = now;
+    this.laidOf = this.plateOf;
+  }
+
+  // ---- The face -------------------------------------------------------------------
+
+  private draw({ at, bearing, up }: Frame): void {
+    const { canvas, maps, sharp, scale, laid } = this, { within, marks, sprites, known, her } = maps, ink = canvas.getContext('2d'), half = FACE / 2;
+    if (ink === null) return;
+    const view: MapView = { at, scale, up, wide: FACE, high: FACE };
+    ink.setTransform(sharp, 0, 0, sharp, 0, 0);
+    if (within !== null) maps.nestPicture.draw(ink, view, within, known.nest(within.name), { at, height: her.height }, marks.filter((m) => m.within === within.name));
+    else if (laid !== null) {
+      const x = (laid.at.wx - at.wx) / scale, y = (laid.at.wz - at.wz) / scale, wide = laid.wide;
+      ink.save();
+      ink.translate(half, half);
+      if (up !== 0) ink.rotate((-up * Math.PI) / 180);
+      // With north up it comes to lie dot on dot, and stays as sharp as it is.
+      const snap = (v: number): number => (up === 0 ? Math.round(v * sharp) / sharp : v);
+      ink.drawImage(this.plate, snap(x - wide / 2 + half) - half, snap(y - wide / 2 + half) - half, wide, wide);
+      ink.restore();
+      this.mark(ink, view);
+      sprites.her(ink, half, half, bearing - up, HER);
+    }
+    const a = (-up * Math.PI) / 180, far = half - NORTH;
+    sprites.north(ink, ...this.toRim(Math.sin(a), -Math.cos(a), far), sharp);
+  }
+
+  private mark(ink: CanvasRenderingContext2D, view: MapView): void {
+    const { maps: { marks, sprites, waypoints }, sharp } = this, half = FACE / 2, active = waypoints.active?.id;
+    const inOrder = [...marks].filter((m) => m.within === null).sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+    for (const m of inOrder) {
+      const { x, y } = onMap(view, m.at.wx, m.at.wz), wanted = m.kind === 'quest' || m.id === active, edge = half - RIM;
+      if (this.isOn(x - half, y - half, wanted ? edge : half + 6)) sprites.mark(ink, m, x, y, sharp, MARKS);
+      else if (wanted) {
+        const long = Math.hypot(x - half, y - half) || 1, [rx, ry] = this.toRim((x - half) / long, (y - half) / long, edge);
+        sprites.mark(ink, upright(m), rx, ry, sharp, MARKS * 0.8);
+      }
+    }
+  }
+
+  private get round(): boolean {
+    return this.mine.now.mapShape === 'round';
+  }
+
+  private isOn(x: number, y: number, far: number): boolean {
+    return this.round ? Math.hypot(x, y) <= far : Math.max(Math.abs(x), Math.abs(y)) <= far;
+  }
+
+  /** The point of the rim that lies this way from the middle. */
+  private toRim(x: number, y: number, far: number): [number, number] {
+    const out = this.round ? far : far / Math.max(Math.abs(x), Math.abs(y));
+    return [FACE / 2 + x * out, FACE / 2 + y * out];
+  }
+
+  // ---- How it is worn ----------------------------------------------------------------
+
+  private zoom(scale: number): void {
+    if (scale === this.scale && this.bar.textContent !== '') return;
+    this.scale = scale;
+    const { points, words } = scaleBar(scale, BAR);
+    this.bar.textContent = words;
+    this.bar.style.width = `${points.toFixed(1)}px`;
+  }
+
+  private dress(): void {
+    const { minimap, mapShape, mapUp } = this.mine.now, sharp = Math.min(MAPS.dots, window.devicePixelRatio || 1) * Math.min(1.5, Math.max(1, this.size())), now = `${minimap} ${mapShape} ${mapUp} ${sharp}`;
+    if (now === this.wore) return;
+    this.wore = now;
+    this.element.hidden = !minimap;
+    this.element.classList.toggle('is-round', mapShape === 'round');
+    this.sharp = sharp;
+    // Setting its size empties it.
+    this.canvas.width = this.canvas.height = Math.round(FACE * sharp);
+    this.laid = this.shown = null;
+  }
+}
+
+/** At the rim a waypoint is a dot: its tip would point at nothing. */
+const upright = (m: MapMark): MapMark => (m.kind === 'waypoint' ? { ...m, kind: 'colony' } : m);
