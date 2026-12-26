@@ -254,6 +254,11 @@
 .hud-foe em { grid-column: 1 / 3; margin: 2px 0 0; font-style: normal; font-size: 13px; line-height: 17px; letter-spacing: -0.01em; white-space: nowrap; color: var(--gold); font-variant-numeric: tabular-nums; }
 .hud-foe em[hidden] { display: none; }
 /* On its lower edge, and easier to hit than it looks. */
+.hud-foe .foe-grip { grid-column: 1 / 3; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; margin-top: 1px; color: var(--dim); font-size: 11.5px; line-height: 13px; font-style: normal; font-weight: 650; }
+.hud-foe .foe-grip[hidden] { display: none; }
+.hud-foe .foe-grip i { grid-column: auto; height: 5px; }
+.hud-foe .foe-grip u { background: linear-gradient(to bottom, #ffd98a, var(--gold)); }
+.hud-foe .foe-grip.is-slipping u { background: linear-gradient(to bottom, #ffb06b, #e0631f); }
 .foe-call { grid-column: 1 / 3; position: relative; height: 26px; margin: 5px 0 0; padding: 0 12px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; border-radius: 13px; background: var(--ember); color: #24150a; font: inherit; font-size: 13px; font-weight: 700; line-height: 26px; }
 .foe-call::after { content: ''; position: absolute; inset: -6px -10px -10px; }
 .foe-call:active { background: var(--gold); }

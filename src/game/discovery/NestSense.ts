@@ -91,10 +91,10 @@ export class NestSense {
   }
 }
 
-/** All there is to know of it: a worm's tunnel is there for so short a time that nobody has to find her way in it. */
-export function allOf(plan: NestPlan): Learned {
+/** All there is to know of it: a worm's tunnel has no turnings, and nobody has to find her way in it. `dug`: only so many stretches of a tunnel's line are there yet. */
+export function allOf(plan: NestPlan, dug = Infinity): Learned {
   return {
     rooms: new Set(plan.rooms.keys()), mouths: new Set(plan.mouths.keys()),
-    tunnels: new Set(plan.tunnels.flatMap(({ points }, t) => points.slice(1).map((_, i) => pieceName(t, i)).slice(firstPiece(plan, t)))),
+    tunnels: new Set(plan.tunnels.flatMap(({ points }, t) => points.slice(1).map((_, i) => pieceName(t, i)).slice(0, dug).slice(firstPiece(plan, t)))),
   };
 }

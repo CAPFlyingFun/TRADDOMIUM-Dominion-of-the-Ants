@@ -19,8 +19,7 @@ import { v3, type Vec3 } from '../vec';
 
 export const DESIGNS = ['Winding', 'Branches', 'Ring'] as const;
 
-/** `lair`: the end of a worm's tunnel (`fight/tunnel.ts`). */
-export type RoomName = 'hall' | 'food' | 'nursery' | 'queen' | 'lair';
+export type RoomName = 'hall' | 'food' | 'nursery' | 'queen';
 
 /** A round hollow, flatter than it is wide, with a level floor. */
 export interface Room {
@@ -53,6 +52,9 @@ export interface NestPlan {
   readonly mouths: readonly Mouth[];
   readonly tunnels: readonly Tunnel[];
   readonly rooms: readonly Room[];
+  /** How widely the rim of its mouths is rounded, cm (`LIP` in `Nest.ts` when it is left out), and how lumpy its walls are, 1 being a nest's. For a worm's tunnel, which is much narrower. */
+  readonly lip?: number;
+  readonly rough?: number;
 }
 
 /** Half the width of a tunnel: eight workers long from wall to wall. The camera has to fit in behind her. */

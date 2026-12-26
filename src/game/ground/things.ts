@@ -34,7 +34,7 @@ export const GONE = 255;
  */
 export const LAY = 1;
 
-export const LOOK = Object.freeze({ crumb: 0, grain: 1, stone: 2, seed: 3, moss: 4, wood: 5, straw: 6, leaf: 7, shell: 8, bark: 9 });
+export const LOOK = Object.freeze({ crumb: 0, grain: 1, stone: 2, seed: 3, moss: 4, wood: 5, straw: 6, leaf: 7, shell: 8, bark: 9, meat: 10 });
 
 export interface SizeClass {
   /** cm between neighbouring places, and places along a square's side. */

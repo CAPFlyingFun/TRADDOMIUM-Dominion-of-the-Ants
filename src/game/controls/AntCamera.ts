@@ -8,6 +8,10 @@
  * open ground; small rises are taken up by a short lag instead of jolting the
  * picture; and the camera's own squeezing out of walls is quick in, slow out.
  *
+ * IN A NARROW TUNNEL, a worm's, there is no room above her or beside her. There it runs on a rail: along the middle of the tunnel, behind her, round
+ * every bend, with the picture the right way up whichever wall she walks on (`Rail`). As she goes the view comes round with the tunnel.
+ * While something throws her about it stands farther off.
+ *
  * Everything kept from one frame to the next is a direction, a distance in body
  * lengths, or a true position. The drawing origin can move between two calls.
  */
@@ -17,7 +21,7 @@ import { toLocal } from '../../engine/world/origin';
 import type { AntBody } from '../ants/body';
 import { isFlying } from '../ants/motion';
 import { newHit, type SurfaceWorld } from '../ground/surface';
-import { set, v3, type Vec3 } from '../vec';
+import { cross, dot, set, v3, type Vec3 } from '../vec';
 import { cockpit } from './cockpit';
 import type { ControlFrame } from './Controls';
 import { ViewFrame } from './viewFrame';
@@ -27,6 +31,34 @@ export interface CameraAnswer {
   readonly look: Vec3;
   readonly right: Vec3;
 }
+
+/** The middle of a narrow tunnel where she is. x = wx, y = height, z = wz. */
+export interface Rail {
+  /** Along it, and square to that as near to the sky as can be. */
+  readonly along: Vec3;
+  readonly up: Vec3;
+  /** Half as wide as it is, cm. */
+  readonly wide: number;
+  /** The point so far on, cm, or back. */
+  readonly at: (on: number, out: Vec3) => Vec3;
+}
+
+/** How it is where she is. `farther`: so many times as far off as the player has it. */
+export interface Lay {
+  readonly rail?: Rail | null;
+  /** Something lies in the tunnel beside her that nearly fills it. */
+  readonly full?: boolean;
+  readonly farther?: number;
+}
+const OPEN: Lay = Object.freeze({});
+/** Seconds it takes to get onto the rail and off it, how near to a tunnel's roof it runs, cm, and no farther behind her than so many times half its width, or a bend would be between them. */
+const BOARDS = 0.18, UNDER_ROOF = 0.24, BEHIND = 6;
+/** It leans to her side by so much of how far round from the roof she is, and no longer when she is farther round than this, on the floor, radians. */
+const LEANS = 0.6, ON_FLOOR = 2.7;
+/** She is that far under the middle of the picture there, radians. */
+const HER_PLACE = 0.08;
+/** Going faster than this, cm/s, the view comes round with the tunnel, so quickly, a second, unless it is turned farther from it than this, radians, or the player is turning it. */
+const UNDER_WAY = 0.4, COMES_ROUND = 4, ACROSS = 1.5;
 
 /** Body lengths from her to the camera: to begin with, and as near and far as a pinch goes. For a worker 1 to 50 cm, Joshua's numbers; for a bigger insect that much more. */
 export const START_DISTANCE = 4;
@@ -77,6 +109,7 @@ const arm = v3();
 const base = v3();
 const top = v3();
 const out = v3();
+const turnedBy = v3();
 const X = new THREE.Vector3();
 const Y = new THREE.Vector3();
 const Z = new THREE.Vector3();
@@ -106,6 +139,17 @@ export class AntCamera {
   /** The share of that distance there is room for, and how long to wait before easing back out. */
   private room = 1;
   private wait = 0;
+  /** 1 on the rail of a narrow tunnel, 0 off it; where that has it, cm from her feet; and whether the player is turning the view. */
+  private railed = 0;
+  private readonly onRail = v3();
+  /** How far it leans to her side there, radians, and how far it is from the tunnel's middle, cm. */
+  private leaning = 0;
+  private risen = 0;
+  /** How far down she is from there, radians. */
+  private toHer = START_PITCH;
+  private dragged = false;
+  /** So many times as far off, on its way there. */
+  private farther = 1;
   /** cm, world axes: pushed off a surface the camera would otherwise touch. */
   private readonly nudge = v3();
   /** cm, world axes, from her feet to the camera. */
@@ -130,7 +174,14 @@ export class AntCamera {
 
   /** How far down it looks, all told. */
   private get down(): number {
-    return this.firstPerson ? clamp(this.eyesPitch + this.nod, -EYES_PITCH, EYES_PITCH) : clamp(this.pitch + this.nod - this.lift, PITCH_UP, PITCH_DOWN);
+    if (this.firstPerson) return clamp(this.eyesPitch + this.nod, -EYES_PITCH, EYES_PITCH);
+    // On the rail it can't be as high over her as it likes: it looks to where she is from there, and by as much farther up or down as the player has it.
+    return clamp(this.asked + (this.toHer - START_PITCH) * this.railed, PITCH_UP, PITCH_DOWN);
+  }
+
+  /** That, as the player has it. */
+  private get asked(): number {
+    return clamp(this.pitch + this.nod - this.lift, PITCH_UP, PITCH_DOWN);
   }
 
   /** Turn the view by this frame's drag, before the ant moves. `along`: how far she is being steered to the right, for the view to come round with her, radians. */
@@ -140,6 +191,7 @@ export class AntCamera {
       this.eyesPitch = 0;
       set(this.nudge, 0, 0, 0);
     }
+    this.dragged = input.turn !== 0;
     // Dragging right looks right, which is a turn the other way about `up`.
     this.view.turn(-input.turn - along);
     if (this.firstPerson) this.eyesPitch = clamp(this.eyesPitch + input.tilt, -EYES_PITCH, EYES_PITCH);
@@ -183,14 +235,14 @@ export class AntCamera {
     // To her side or behind her it isn't in the picture, and isn't looked for.
     if (off <= 0 || Math.sqrt(Math.max(0, x * x + y * y + z * z - off * off - high * high)) > off) return;
     for (; this.lift < START_PITCH - PITCH_UP; this.lift += 0.02) {
-      const { out, over } = this.armFor(this.down);
-      if (this.down - Math.atan2((CENTRE + over) * L - high, off + out * L) < IN_SIGHT) return;
+      const { out, over } = this.armFor(this.asked);
+      if (this.asked - Math.atan2((CENTRE + over) * L - high, off + out * L) < IN_SIGHT) return;
     }
   }
 
   /** Place the camera, after the ant has moved. With `dt` 0 it is only put back where it was, for a moved origin. */
-  follow(body: AntBody, lengthCm: number, ground: SurfaceWorld, dt: number): void {
-    if (dt > 0 || !this.placed) this.work(body, lengthCm, ground, dt);
+  follow(body: AntBody, lengthCm: number, ground: SurfaceWorld, dt: number, lay = OPEN): void {
+    if (dt > 0 || !this.placed) this.work(body, lengthCm, ground, dt, lay);
     const p = toLocal(body.at);
     this.camera.position.set(p.lx + this.offset.x, body.height + this.offset.y, p.lz + this.offset.z);
     const { look, right } = this.answer;
@@ -201,11 +253,12 @@ export class AntCamera {
     this.camera.quaternion.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
   }
 
-  private work(body: AntBody, L: number, ground: SurfaceWorld, dt: number): void {
-    const { view, offset } = this;
-    if (!this.placed) view.face(body.up, body.forward);
+  private work(body: AntBody, L: number, ground: SurfaceWorld, dt: number, { rail = null, full = false, farther = 1 }: Lay): void {
+    const { view, offset } = this, begins = !this.placed, upward = rail !== null && !this.firstPerson ? rail.up : body.mode === 'surface' || begins ? body.up : SKYWARD;
+    if (begins) view.face(upward, body.forward);
     // Banking and tumbling in the air are hers, not the picture's.
-    else view.settle(body.mode === 'surface' ? body.up : SKYWARD, dt);
+    else view.settle(upward, dt);
+    if (rail !== null) this.comeRound(rail, body.speed, dt);
     this.catchUp(body, L, dt);
     if (this.toward !== null) this.takeIn(this.toward, L);
     this.toward = null;
@@ -222,12 +275,15 @@ export class AntCamera {
       return;
     }
 
-    this.distance += (this.wanted - this.distance) * (dt > 0 ? closing(dt, 0.07) : 1);
-    const { out: behind, over: risen } = this.armFor(this.down), out = behind * L, rise = risen * L;
+    this.farther += (farther - this.farther) * (dt > 0 ? closing(dt, 0.35) : 1);
+    this.distance += (this.wanted * this.farther - this.distance) * (dt > 0 ? closing(dt, 0.07) : 1);
     // From her own middle, wherever the picture has got to: uphill the lag would begin the arm under her feet, in the ground, and leave no room for it.
-    const h = L * CENTRE, over = rise + this.lag;
+    const h = L * CENTRE;
     set(base, up.x * h, up.y * h, up.z * h);
+    const { out: behind, over: risen } = this.armFor(this.asked), out = behind * L, over = risen * L + this.lag;
     set(arm, up.x * over - ahead.x * out, up.y * over - ahead.y * out, up.z * over - ahead.z * out);
+    this.railed += ((rail === null ? 0 : 1) - this.railed) * (begins ? 1 : closing(dt, BOARDS));
+    if (rail !== null) this.board(rail, body, out, full ? Infinity : risen * L, begins ? 0 : dt);
 
     const long = Math.hypot(arm.x, arm.y, arm.z);
     const least = Math.min(1, (SQUEEZED * L) / long);
@@ -245,6 +301,37 @@ export class AntCamera {
       this.reach(open);
       set(this.nudge, 0, 0, 0);
     }
+    const { railed, onRail } = this;
+    if (railed > 0.01) set(offset, offset.x + (onRail.x - offset.x) * railed, offset.y + (onRail.y - offset.y) * railed, offset.z + (onRail.z - offset.z) * railed);
+  }
+
+  /**
+   * Where the rail has it: so far behind her along the tunnel, whichever way she looks along it, and as high over its middle as the player looks down, but no
+   * nearer to the roof. With a worm in there most of it is full, and she is beside that or on it: then the camera keeps right under the roof, over its
+   * back (`high` without end), and leans to her side, where there is a way past it.
+   */
+  private board(rail: Rail, body: AntBody, behind: number, high: number, dt: number): void {
+    const { up, wide, along } = rail, here = rail.at(0, this.onRail), side = cross(turnedBy, up, along), x = body.at.wx - here.x, y = body.height - here.y, z = body.at.wz - here.z;
+    // How far round the tunnel she is from its roof, to that side.
+    const round = Math.atan2(x * side.x + y * side.y + z * side.z, x * up.x + y * up.y + z * up.z), most = Math.min(Math.max(0, high - wide), wide - UNDER_ROOF), k = dt > 0 ? closing(dt, 0.2) : 1;
+    const leans = LEANS * round * clamp((ON_FLOOR - Math.abs(round)) / 0.7, 0, 1);
+    this.leaning += (leans - this.leaning) * k;
+    const over = (this.risen += (most - this.risen) * k);
+    const u = Math.cos(this.leaning) * over, s = Math.sin(this.leaning) * over, sx = side.x * s, sy = side.y * s, sz = side.z * s, to = rail.at(-Math.min(behind, BEHIND * wide) * dot(this.view.ahead, along), this.onRail);
+    set(to, to.x + up.x * u + sx - body.at.wx, to.y + up.y * u + sy - body.height, to.z + up.z * u + sz - body.at.wz);
+    const dx = base.x - to.x, dy = base.y - to.y, dz = base.z - to.z, deep = -(dx * up.x + dy * up.y + dz * up.z), down = Math.atan2(deep, Math.sqrt(Math.max(1e-6, dx * dx + dy * dy + dz * dz - deep * deep))) - HER_PLACE;
+    this.toHer += (down - this.toHer) * k;
+  }
+
+  /** The view turns with the tunnel as she goes along it, or she would have to be steered round every bend. The first picture down there looks along it. */
+  private comeRound({ along }: Rail, speed: number, dt: number): void {
+    const { ahead, up } = this.view, off = dot(along, up), way = dot(along, ahead) < 0 ? -1 : 1;
+    const begins = !this.placed;
+    if (!begins && (this.dragged || speed < UNDER_WAY || dt <= 0)) return;
+    set(out, (along.x - up.x * off) * way, (along.y - up.y * off) * way, (along.z - up.z * off) * way);
+    const turned = Math.atan2(dot(cross(turnedBy, ahead, out), up), dot(ahead, out));
+    if (begins) this.view.turn(turned);
+    else if (Math.abs(turned) < ACROSS) this.view.turn(turned * closing(dt, 1 / COMES_ROUND));
   }
 
   private reach(share: number): void {

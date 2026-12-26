@@ -137,8 +137,13 @@ export class Forage {
     return this.jaws;
   }
 
-  /** Of an animal that was brought down: where there is something to eat of it (`fight/`). */
+  /** Of animals that were brought down: where there is something to eat of them (`harvest/`). Written by the world. */
   carcass: readonly Offer[] = [];
+
+  /** What her mouth is at, or null. */
+  get at(): Offer | null {
+    return this.near;
+  }
 
   /** Once a frame, when she has moved and is where she is drawn. Returns what there is to say, or ''. */
   update({ body, view, length, dt, held, idle }: ForageFrame): string {
@@ -320,7 +325,8 @@ export class Forage {
     if (chance.store === true && this.forHer) return this.once(chance.verb, chance.verb === 'eat' ? 'You’re full. Eat again to save some for later' : 'You’re full. Drink again to save some for later');
     if (this.wait > 0) return '';
     this.wait = BITE_SECONDS;
-    this.options.link.ask({ ask: chance.verb, from: chance.from });
+    const along = chance.from === this.near?.name ? this.near.along : undefined;
+    this.options.link.ask({ ask: chance.verb, from: chance.from, ...(along === undefined ? {} : { along }) });
     if (chance.from === this.near?.name) this.nod = NOD;
     return chance.store === true && first ? 'Saving it in your reserve' : '';
   }
@@ -340,8 +346,8 @@ export class Forage {
     const { near, ring, touch } = this;
     ring.visible = near !== null;
     if (!ring.visible || near === null) return;
-    // Round the whole of a drop. On something bigger it only shows the spot.
-    const whole = !near.flat && near.round < length, spot = whole ? near.at : touch, { lx, lz } = toLocal(world(spot.x, spot.z));
+    // Round the whole of a drop. On something bigger, and on an animal, it only shows the spot.
+    const whole = !near.flat && near.round < length && near.along === undefined, spot = whole ? near.at : touch, { lx, lz } = toLocal(world(spot.x, spot.z));
     ring.position.set(lx, spot.y, lz);
     ring.quaternion.copy(camera.quaternion);
     ring.scale.setScalar(whole ? near.round * 1.18 + length * 0.05 : length * 0.22);

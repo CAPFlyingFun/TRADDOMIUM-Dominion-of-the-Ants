@@ -27,6 +27,6 @@ export function dangerNear(insects: Pick<Insects, 'worms' | 'find'>, at: WorldPo
   const parts = /^([a-z-]+):(-?\d+),(-?\d+):(\d+)$/.exec(touch?.id ?? '');
   // What lies dead does nobody any harm.
   if (touch === null || insects.worms.led.get(touch.id)?.limp === true || c === null || worm === null || parts === null || !isPrey(c.species) || unitsOfMm(c.lengthMm) < BIGGER * length) return null;
-  const { joint: i } = touch, [, species, cx, cz, n] = parts;
+  const { place: i } = touch, [, species, cx, cz, n] = parts;
   return { name: insectName(species, Number(cx), Number(cz), Number(n)), what: PREY[c.species].name, at: { at: world(worm.x[i], worm.z[i]), height: worm.y[i] }, far: touch.gap };
 }

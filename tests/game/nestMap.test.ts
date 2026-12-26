@@ -12,7 +12,7 @@ import { HOME, HOME_FACES, HOME_SEED } from '../../src/game/nest/site';
 import { NEST_MAP } from '../../src/game/settings';
 
 const PLANS = [1, 2, 3].map((d) => planNest(d, HOME_SEED, HOME_FACES));
-const burrow = (): NestPlan => (planBurrow({ at: HOME, heading: 1 }, 41, 7, { baseHeight: () => 0, heightAt: () => 0, roomAt: () => true, taken: () => false }) as { plan: NestPlan }).plan;
+const burrow = (): NestPlan => (planBurrow({ at: HOME, heading: 1 }, 29, 0.52, 7, { baseHeight: () => 0, heightAt: () => 0, roomAt: () => true, taken: () => false }) as { plan: NestPlan }).plan;
 const knows = (of: Partial<Learned>): NestKnown => ({ rooms: new Set(), tunnels: new Set(), mouths: new Set(), ...of });
 const roomNo = (plan: NestPlan, name: string): number => plan.rooms.findIndex((r) => r.name === name);
 

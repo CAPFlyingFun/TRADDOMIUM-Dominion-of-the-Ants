@@ -21,7 +21,7 @@ import { toLocal } from '../../engine/world/origin';
 import { INSECT_DETAIL, type WorldSettings } from '../settings';
 import { castShade, isPlain, plainSkin, shapeAt, trianglesIn } from '../../engine/fauna/detail';
 import { detailLevel } from '../../engine/fauna/detailLevel';
-import { fadingSkin } from './antFade';
+import { closeFrom, closeSkin, fadingSkin } from './antFade';
 import { stillAnt, type FarAnt } from './antFar';
 import { stepLegs, type Stride } from './antLegs';
 import { antModel, copyAnt, isSkinned, lightLikeGround, type AntModel, type AntRig } from './antModel';
@@ -72,6 +72,9 @@ const LIES = Object.freeze({
   sleep: { low: 0.76, level: 0.6, nod: 0.12, stirs: 0.22 },
   ease: 0.22,
 });
+
+/** With the eye nearer than this to her, in her own lengths, a wing of hers may be right before it. */
+const NEAR_BY = 2.4;
 
 /** Her head reaching for something, or lifting it: how far it turns either way, up and down, rad (Thronemound's numbers), how far up it is held under a load, and how quickly, s. */
 const NECK = Object.freeze({ aside: 0.78, up: 0.5, down: 0.6, held: -0.12, ease: 0.05 });
@@ -167,6 +170,7 @@ export class AntView implements Living<AntLookId> {
   private gone = false;
   private level = 0;
   private fades = false;
+  private isClose = false;
   /** The whole shape and skin of each of her meshes. */
   private readonly whole: { mesh: THREE.Mesh; geometry: THREE.BufferGeometry; skin: THREE.Material | THREE.Material[] }[] = [];
   /** When last drawn: how tall she came out, dots, how far off she was, in her own lengths, and frames since. */
@@ -240,6 +244,16 @@ export class AntView implements Living<AntLookId> {
   set fading(on: boolean) {
     if (on === this.fades || this.model === null) return;
     this.fades = on;
+    this.wear();
+  }
+
+  /** The eye is right behind her: what of her is nearest to it makes way (`antFade.ts`). My own ant's alone. `length`: how long she is, cm. */
+  closeTo(eye: THREE.Vector3, length: number): void {
+    if (this.model === null) return;
+    const far = eye.distanceTo(this.group.position) / length, on = far < (this.isClose ? NEAR_BY * 1.1 : NEAR_BY);
+    if (on) closeFrom(length);
+    if (on === this.isClose) return;
+    this.isClose = on;
     this.wear();
   }
 
@@ -446,7 +460,7 @@ export class AntView implements Living<AntLookId> {
     this.wear();
     const both = (skin: THREE.Material, long: number): THREE.Material[] => [skin, fadingSkin(skin, long, lightLikeGround)];
     this.far!.material = both(this.far!.material as THREE.Material, this.longIn(this.far!));
-    for (const { mesh, skin } of this.whole) mesh.material = (Array.isArray(skin) ? skin : [skin]).flatMap((s) => [...both(s, this.longIn(mesh)), ...both(plainSkin(s, lightLikeGround), this.longIn(mesh))]);
+    for (const { mesh, skin } of this.whole) mesh.material = (Array.isArray(skin) ? skin : [skin]).flatMap((s) => [...both(s, this.longIn(mesh)), ...both(plainSkin(s, lightLikeGround), this.longIn(mesh)), closeSkin(s, lightLikeGround)]);
     this.rig.root.visible = true;
   }
 
@@ -477,7 +491,7 @@ export class AntView implements Living<AntLookId> {
       const plain = isPlain(geometry, this.level);
       const skinned = (own: THREE.Material): THREE.Material => {
         const worn = plain ? plainSkin(own, lightLikeGround) : own;
-        return fades ? fadingSkin(worn, this.longIn(mesh), lightLikeGround) : worn;
+        return fades ? fadingSkin(worn, this.longIn(mesh), lightLikeGround) : this.isClose ? closeSkin(worn, lightLikeGround) : worn;
       };
       mesh.material = Array.isArray(skin) ? skin.map(skinned) : skinned(skin);
       mesh.castShadow = !fades;

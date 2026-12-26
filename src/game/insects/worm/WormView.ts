@@ -7,6 +7,9 @@
  * ONE THAT IS IN A FIGHT is led by that (`fight/Fight.ts`): it says where its head goes and how wildly it throws itself about
  * (`lead`), and the engine's worm is only a name meanwhile.
  *
+ * ONE THAT LIES DEAD (`remnant.ts`) is told from outside how it lies and how much is left of it (`harvest/`). It wears the same
+ * skin on the same joints, thinner where something is missing, and each cut end has a cap.
+ *
  * One that comes into being or is forgotten rises out of the ground and sinks into it. It is never there or gone at once.
  */
 import * as THREE from 'three';
@@ -17,10 +20,16 @@ import type { CreatureState } from '../../../engine/creatures/state';
 import type { WorldPoint } from '../../../engine/world/coords';
 import { toLocal } from '../../../engine/world/origin';
 import type { SolidList } from '../../ground/solidBox';
-import { WORM } from '../../settings';
+import { softly, unpackLine, type CarcassState } from '../../harvest/carcass';
+import type { BodyView } from '../../harvest/contract';
+import type { Quarry, Seat, Touch } from '../../fight/quarry';
+import { rotateAbout } from '../../ants/turn';
+import { cross, normalize, set, type Vec3 } from '../../vec';
+import { HARVEST, WORM } from '../../settings';
 import { WILD } from '../wild';
-import { wormShapes, type WormShapes } from './body';
+import { MOST_ENDS, wormEnds, wormShapes, type WormShapes } from './body';
 import { Crawl } from './crawl';
+import { Remnant, type Spot } from './remnant';
 import { wormSkin } from './skin';
 
 interface Drawn {
@@ -39,17 +48,24 @@ export interface Led {
   /** How fast that goes, 1 being as it was made. */
   readonly tempo?: number;
   readonly limp: boolean;
-  /** Its head is in its tunnel. */
+  /** Its head is in its tunnel, and half as wide as that is, cm. */
   readonly tunnel: boolean;
+  readonly wide?: number;
   /** False: it is gone, or there is nothing left of it. */
   readonly here: boolean;
 }
 
-/** Where somebody touches one: which, at which joint, and how far it is to its skin there, cm. */
-export interface Touch {
-  readonly id: string;
-  readonly joint: number;
-  readonly gap: number;
+/** How a worm lies, joint by joint. */
+type Lain = Pick<Crawl, 'x' | 'y' | 'z' | 'r' | 'swell' | 'roll' | 'size' | 'length'>;
+
+/** One that is dead. `leaves`: it is sinking into the ground. */
+interface Dead {
+  readonly lies: Remnant;
+  readonly drawn: Drawn;
+  ends: THREE.SkinnedMesh | null;
+  leaves: boolean;
+  /** So far it has sunk, cm. */
+  sunk: number;
 }
 
 interface Worm {
@@ -64,21 +80,30 @@ interface Worm {
   tempo?: number;
   limp: boolean;
   tunnel: boolean;
+  wide?: number;
 }
 
 /** A step to a finer shape only when it is so much nearer than it must be. */
 const BACK = 1.15;
 /** Every other joint is enough to stand on, but for this many at both ends, where it is rounded. */
 const STRIDE = 2, ROUNDED = 4;
+/** How one that has died lies is told in so many points. */
+const LINE = 17;
+const NONE: readonly Spot[] = [];
 
-const along = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(), last = new THREE.Vector3();
+const along = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(), last = new THREE.Vector3(), across = new THREE.Vector3();
+/** What lies farther from the eye than this isn't drawn, cm: under a dot thick. */
+const UNSEEN = 700;
 
-export class WormView {
+export class WormView implements Quarry, BodyView {
   readonly group = new THREE.Group();
   private readonly shapes: WormShapes = wormShapes();
   private readonly skin = wormSkin();
   private readonly worms = new Map<string, Worm>();
   private readonly spare: Drawn[] = [];
+  /** Those that lie dead, by name. */
+  private readonly dead = new Map<string, Dead>();
+  private readonly caps = wormEnds();
   /** Those that a fight leads, by id. */
   readonly led = new Map<string, Led>();
 
@@ -118,11 +143,102 @@ export class WormView {
         continue;
       }
       w.drawn.mesh.visible = w.crawl.out;
-      if (w.crawl.out) this.lay(w, eye, eyeHeight);
+      if (w.crawl.out) this.put(w.crawl, w.drawn, eye, eyeHeight);
+    }
+    for (const [name, d] of this.dead) {
+      if (d.leaves) {
+        const deep = WORM.thick * 2.6 * d.lies.size;
+        d.sunk += (dt / HARVEST.sinks) * deep;
+        if (d.sunk > deep) {
+          this.drop(name, d);
+          continue;
+        }
+      }
+      const { x, y, z } = d.lies, mid = x.length >> 1;
+      d.drawn.mesh.visible = Math.hypot(x[mid] - eye.wx, y[mid] - eyeHeight, z[mid] - eye.wz) < UNSEEN;
+      if (d.drawn.mesh.visible) this.put(d.lies, d.drawn, eye, eyeHeight, d.sunk);
+      if (d.ends !== null) {
+        d.ends.visible = d.drawn.mesh.visible;
+        if (d.ends.visible) this.cap(d, d.ends);
+      }
     }
   }
 
-  /** The nearest place on any of them to a point, no farther from its skin than `most`, cm. `only`: this one alone. */
+  // ---- Those that lie dead -------------------------------------------------------------
+
+  /** One lies here from now on. `was`: the living one it was until now, by id. */
+  lay({ name, size, line }: CarcassState, was?: string): void {
+    const live = was === undefined ? undefined : this.worms.get(was), old = this.dead.get(name);
+    if (old !== undefined) this.drop(name, old);
+    if (was !== undefined) {
+      this.worms.delete(was);
+      this.led.delete(was);
+    }
+    this.dead.set(name, { lies: new Remnant(softly(unpackLine(line), WORM.joints), size), drawn: live?.drawn ?? this.spare.pop() ?? this.make(), ends: null, leaves: false, sunk: 0 });
+  }
+
+  /** How it lies, for the host to keep: every so many of its joints. */
+  lineOf(id: string): readonly Vec3[] | null {
+    const crawl = this.worms.get(id)?.crawl;
+    if (crawl === undefined) return null;
+    const n = crawl.x.length;
+    return Array.from({ length: LINE }, (_, k) => Math.round((k / (LINE - 1)) * (n - 1))).map((i) => ({ x: crawl.x[i], y: crawl.y[i], z: crawl.z[i] }));
+  }
+
+  /** So much is left of each part of it, 0..1. */
+  wear(name: string, shares: readonly number[]): void {
+    const d = this.dead.get(name);
+    if (d === undefined) return;
+    d.lies.wear(shares);
+    if (d.lies.ends.length === 0 || d.ends !== null) return;
+    d.ends = new THREE.SkinnedMesh(this.caps, this.skin);
+    d.ends.bind(new THREE.Skeleton(this.bones(MOST_ENDS), Array.from({ length: MOST_ENDS }, () => new THREE.Matrix4())), new THREE.Matrix4());
+    d.ends.boundingSphere = new THREE.Sphere();
+    d.ends.receiveShadow = true;
+    this.group.add(d.ends);
+  }
+
+  /** Nothing is left of it, or it has spoiled: it goes down where it lies. */
+  leave(name: string): void {
+    const d = this.dead.get(name);
+    if (d !== undefined) d.leaves = true;
+  }
+
+  /** Where something can be had of it. */
+  spots(name: string): readonly Spot[] {
+    const d = this.dead.get(name);
+    return d === undefined || d.leaves ? NONE : d.lies.spots;
+  }
+
+  private drop(name: string, { drawn, ends }: Dead): void {
+    this.dead.delete(name);
+    drawn.mesh.visible = false;
+    this.spare.push(drawn);
+    ends?.removeFromParent();
+    ends?.skeleton.dispose();
+  }
+
+  private cap({ lies: { ends, length }, sunk }: Dead, mesh: THREE.SkinnedMesh): void {
+    mesh.skeleton.bones.forEach((bone, i) => {
+      const end = ends[i];
+      if (end === undefined) {
+        bone.matrixWorld.makeScale(0, 0, 0);
+        return;
+      }
+      const { lx, lz } = toLocal({ wx: end.at.x, wz: end.at.z } as unknown as WorldPoint), { r } = end;
+      along.set(end.out.x, end.out.y, end.out.z);
+      side.set(along.z, 0, -along.x);
+      if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+      side.normalize();
+      up.crossVectors(along, side);
+      bone.matrixWorld.makeBasis(side.multiplyScalar(r), up.multiplyScalar(r), along.multiplyScalar(r)).setPosition(lx, end.at.y - sunk, lz);
+      if (i === 0) mesh.boundingSphere?.set(across.set(lx, end.at.y, lz), length);
+    });
+  }
+
+  // ---- Holding on to one ------------------------------------------------------------
+
+  /** The nearest place on any of the living to a point, no farther from its skin than `most`, cm. `only`: this one alone. */
   touch(at: WorldPoint, height: number, most: number, only: string | null = null): Touch | null {
     let best: Touch | null = null, least = most;
     for (const [id, { crawl: { x, y, z, r }, drawn }] of this.worms) {
@@ -131,13 +247,45 @@ export class WormView {
         const gap = Math.hypot(x[i] - at.wx, y[i] - height, z[i] - at.wz) - r[i];
         if (gap >= least) continue;
         least = gap;
-        best = { id, joint: i, gap };
+        best = { id, place: i, gap };
       }
     }
     return best;
   }
 
-  /** The joints of one of them as they lie now, or null: it isn't drawn. Read it now, don't keep it. */
+  /** How far it is from there to the skin of the nearest one, alive or dead, cm. Less than 0: it is inside one. */
+  gapTo(at: WorldPoint, height: number): number {
+    let least = Infinity;
+    const look = ({ x, y, z, r }: Lain): void => {
+      for (let i = 0; i < x.length; i += 1) least = Math.min(least, Math.hypot(x[i] - at.wx, y[i] - height, z[i] - at.wz) - r[i]);
+    };
+    for (const { crawl, drawn } of this.worms.values()) if (drawn.mesh.visible) look(crawl);
+    for (const { lies, drawn } of this.dead.values()) if (drawn.mesh.visible) look(lies);
+    return least;
+  }
+
+  placesOf(id: string): number {
+    return this.worms.get(id)?.crawl.x.length ?? 0;
+  }
+
+  seatOf(id: string, i: number, out: Seat): boolean {
+    const crawl = this.worms.get(id)?.crawl;
+    if (crawl === undefined || i < 1 || i > crawl.x.length - 2) return false;
+    const { x, y, z, r, roll } = crawl, { at, x: X, y: Y, z: Z } = out;
+    set(at, x[i], y[i], z[i]);
+    out.r = r[i];
+    normalize(set(Z, x[i + 1] - x[i - 1], y[i + 1] - y[i - 1], z[i + 1] - z[i - 1]));
+    set(X, Z.z, 0, -Z.x);
+    if (Math.hypot(X.x, X.z) < 1e-3) set(X, 1, 0, 0);
+    normalize(X);
+    cross(Y, Z, X);
+    // It rolls about itself, and whoever is on it goes round with it.
+    rotateAbout(X, Z, roll[i]);
+    rotateAbout(Y, Z, roll[i]);
+    return true;
+  }
+
+  /** The joints of one of the living as they lie now, or null: it isn't drawn. Read it now, don't keep it. */
   jointsOf(id: string): Pick<Crawl, 'x' | 'y' | 'z' | 'r' | 'length' | 'size' | 'shown'> | null {
     return this.worms.get(id)?.crawl ?? null;
   }
@@ -145,16 +293,8 @@ export class WormView {
   /** What of them she can stand on within `near` of there. */
   harden(at: WorldPoint, height: number, near: number, into: SolidList): number {
     let laid = 0;
-    for (const { crawl: { x, y, z, r }, drawn } of this.worms.values()) {
-      if (!drawn.mesh.visible) continue;
-      const end = x.length - 1;
-      for (let i = 0, j = 0; i < end; i = j) {
-        j = Math.min(end, i + (i < ROUNDED || i >= end - ROUNDED - 1 ? 1 : STRIDE));
-        if (Math.hypot((x[i] + x[j]) / 2 - at.wx, (y[i] + y[j]) / 2 - height, (z[i] + z[j]) / 2 - at.wz) > near) continue;
-        into.add({ shape: 'capsule', kind: 'plant', ax: x[i], ay: y[i], az: z[i], bx: x[j], by: y[j], bz: z[j], ra: r[i], rb: r[j] });
-        laid += 1;
-      }
-    }
+    for (const { crawl, drawn } of this.worms.values()) if (drawn.mesh.visible) laid += bars(crawl, at, height, near, into);
+    for (const { lies, leaves } of this.dead.values()) if (!leaves) laid += bars(lies, at, height, near, into);
     return laid;
   }
 
@@ -167,12 +307,17 @@ export class WormView {
     this.spare.push(drawn);
   }
 
-  private make(): Drawn {
-    const bones = this.shapes.inverses.map(() => {
+  /** Joints that stand in the world by themselves. */
+  private bones(count: number): THREE.Bone[] {
+    return Array.from({ length: count }, () => {
       const bone = new THREE.Bone();
       bone.matrixAutoUpdate = bone.matrixWorldAutoUpdate = false;
       return bone;
     });
+  }
+
+  private make(): Drawn {
+    const bones = this.bones(this.shapes.inverses.length);
     const mesh = new THREE.SkinnedMesh(this.shapes.levels[0], this.skin);
     // The joints stand in the world by themselves, and the mesh nowhere in particular.
     mesh.bind(new THREE.Skeleton(bones, [...this.shapes.inverses]), new THREE.Matrix4());
@@ -184,8 +329,9 @@ export class WormView {
     return { mesh, bones, level: 0 };
   }
 
-  private lay({ crawl, drawn }: Worm, eye: WorldPoint, eyeHeight: number): void {
-    const { x, y, z, swell, size } = crawl, n = x.length, here = toLocal({ wx: x[0], wz: z[0] } as unknown as WorldPoint), ox = here.lx - x[0], oz = here.lz - z[0];
+  /** Its skin onto its joints. `down`: so much lower, cm. */
+  private put(crawl: Lain, drawn: Drawn, eye: WorldPoint, eyeHeight: number, down = 0): void {
+    const { x, y, z, swell, roll, size } = crawl, n = x.length, here = toLocal({ wx: x[0], wz: z[0] } as unknown as WorldPoint), ox = here.lx - x[0], oz = here.lz - z[0];
     let near = Infinity;
     last.set(0, 0, 0);
     for (let i = 0; i < n; i += 1) {
@@ -198,9 +344,13 @@ export class WormView {
       side.normalize();
       last.copy(side);
       up.crossVectors(along, side);
+      if (roll[i] !== 0) {
+        side.applyAxisAngle(along, roll[i]);
+        up.applyAxisAngle(along, roll[i]);
+      }
       drawn.bones[i].matrixWorld.set(
         side.x * wide, up.x * wide, along.x * size, x[i] + ox,
-        side.y * wide, up.y * wide, along.y * size, y[i],
+        side.y * wide, up.y * wide, along.y * size, y[i] - down,
         side.z * wide, up.z * wide, along.z * size, z[i] + oz,
         0, 0, 0, 1,
       );
@@ -220,9 +370,26 @@ export class WormView {
     this.group.removeFromParent();
     for (const mesh of this.group.children) (mesh as THREE.SkinnedMesh).skeleton.dispose();
     for (const level of this.shapes.levels) level.dispose();
+    this.caps.dispose();
     this.skin.map?.dispose();
     this.skin.normalMap?.dispose();
     this.skin.dispose();
     this.worms.clear();
+    this.dead.clear();
   }
+}
+
+/** What of one can be stood on within `near` of there: a bar from joint to joint. */
+function bars({ x, y, z, r }: Lain, at: WorldPoint, height: number, near: number, into: SolidList): number {
+  const end = x.length - 1;
+  let laid = 0;
+  for (let i = 0, j = 0; i < end; i = j) {
+    j = Math.min(end, i + (i < ROUNDED || i >= end - ROUNDED - 1 ? 1 : STRIDE));
+    // Not across a gap: up to the last joint before it.
+    if (j - i > 1 && r[j] === 0) j = i + 1;
+    if (r[i] === 0 || r[j] === 0 || Math.hypot((x[i] + x[j]) / 2 - at.wx, (y[i] + y[j]) / 2 - height, (z[i] + z[j]) / 2 - at.wz) > near) continue;
+    into.add({ shape: 'capsule', kind: 'plant', ax: x[i], ay: y[i], az: z[i], bx: x[j], by: y[j], bz: z[j], ra: r[i], rb: r[j] });
+    laid += 1;
+  }
+  return laid;
 }

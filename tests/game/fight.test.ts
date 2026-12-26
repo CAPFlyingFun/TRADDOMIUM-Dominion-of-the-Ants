@@ -1,8 +1,13 @@
 /** Her first fight: the worm that is bitten, the tunnel it gets away through, and what there is to it once it is down. */
 import { describe, expect, it } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
-import { biteOf, BITES, isPrey, Prey, PREY, TEMPO } from '../../src/game/fight/prey';
-import { planBurrow, WIDE, type BurrowGround } from '../../src/game/fight/tunnel';
+import { newBody, STILL } from '../../src/game/ants/body';
+import { ANT_KIND_IDS, bodyLength } from '../../src/game/ants/kinds';
+import { stepAnt } from '../../src/game/ants/motion';
+import { MARCH } from '../../src/game/ants/paces';
+import { Bore } from '../../src/game/fight/bore';
+import { biteOf, BITES, isPrey, Prey, PREY } from '../../src/game/fight/prey';
+import { BEYOND, burrowFrom, planBurrow, readTunnel, tunnelOf, wideFor, type BurrowGround, type BurrowPlan } from '../../src/game/fight/tunnel';
 import { FOODS, foodOf, placeOf } from '../../src/game/forage/foods';
 import { Stock } from '../../src/game/forage/Stock';
 import { Crawl } from '../../src/game/insects/worm/crawl';
@@ -11,9 +16,13 @@ import { Keeper } from '../../src/game/life/Keeper';
 import { newLife } from '../../src/game/life/life';
 import { insectName, insectParts } from '../../src/game/life/names';
 import { Nest } from '../../src/game/nest/Nest';
-import { WORM } from '../../src/game/settings';
+import { CombinedSurface } from '../../src/game/ground/surface';
+import { skinning, type Skin } from '../../src/game/nest/skin';
+import { BURROW, DEFAULT_SETTINGS, WORM, WORM_THICKEST } from '../../src/game/settings';
+import { cross, normalize, v3 } from '../../src/game/vec';
 
-const { earthworm } = PREY, SHUT = { open: false, there: false }, OPEN = { open: true, there: false };
+const { wormReaction: TEMPO } = DEFAULT_SETTINGS;
+const { earthworm } = PREY, SHUT = { open: false, there: false, reacts: TEMPO }, OPEN = { ...SHUT, open: true }, THERE = { ...OPEN, there: true };
 const go = (prey: Prey, seconds: number, way = SHUT): void => {
   for (let i = 0; i < seconds * 30; i += 1) prey.step(1 / 30, way);
 };
@@ -48,21 +57,25 @@ describe('a worm that is bitten', () => {
     const stuck = new Prey(earthworm, 1, 0.5);
     go(stuck, 30);
     expect(stuck.mood).toBe('thrashes');
+    // As fast as the world has it.
+    const quick = new Prey(earthworm, 1, 0.5);
+    go(quick, 3.2, { ...OPEN, reacts: 1 });
+    expect(quick.mood).toBe('flees');
   });
 
   it('rests at the end of its tunnel, gets its strength back there, and is gone if it is left alone', () => {
     const prey = new Prey(earthworm, 1, 0);
     prey.bite(60);
     go(prey, 8 / TEMPO, OPEN);
-    go(prey, 0.2, { open: true, there: true });
+    go(prey, 0.2, THERE);
     expect([prey.mood, Math.round(prey.health)]).toEqual(['rests', earthworm.health - 60]);
-    go(prey, 13, { open: true, there: true });
+    go(prey, 13, THERE);
     expect(prey.health).toBeGreaterThan(earthworm.health - 60);
     prey.bite(5);
     expect(prey.mood).toBe('rests');
-    go(prey, earthworm.rests - 1, { open: true, there: true });
+    go(prey, earthworm.rests - 1, THERE);
     expect(prey.mood).toBe('rests');
-    go(prey, 2, { open: true, there: true });
+    go(prey, 2, THERE);
     expect(prey.mood).toBe('away');
   });
 
@@ -72,13 +85,13 @@ describe('a worm that is bitten', () => {
     prey.bite(1e4);
     expect([prey.mood, prey.health, prey.wild]).toEqual(['dead', 0, 0]);
     prey.bite(5);
-    go(prey, 200, { open: true, there: true });
+    go(prey, 200, THERE);
     expect(prey.mood).toBe('dead');
   });
 });
 
 describe('the tunnel it gets away through', () => {
-  const HEAD = world(120_000, -80_000), LONG = 41;
+  const HEAD = world(120_000, -80_000), LONG = 29, SIZES = [0.8, 1, 1.67], WIDE = wideFor(1);
   const lands: Readonly<Record<string, (at: WorldPoint) => number>> = {
     level: () => 500,
     uphill: ({ wz }) => 500 + (wz + 80_000) * 0.45,
@@ -87,39 +100,166 @@ describe('the tunnel it gets away through', () => {
     lumpy: ({ wx, wz }) => 500 + 0.4 * Math.sin(wx * 0.9) * Math.cos(wz * 0.7),
   };
   const ground = (heightAt: (at: WorldPoint) => number, more: Partial<BurrowGround> = {}): BurrowGround => ({ baseHeight: heightAt, heightAt, roomAt: () => true, taken: () => false, ...more });
+  const nestOf = ({ at, plan }: BurrowPlan, heightAt: (at: WorldPoint) => number): Nest => {
+    const nest = new Nest(at, 0, 0, 0, plan);
+    nest.base = heightAt(at);
+    return nest;
+  };
 
-  for (const [name, heightAt] of Object.entries(lands)) it(`is under the ground but at its hole, has a floor all along and room for her, ${name}`, () => {
+  it('is as wide as the worm at its thickest and a little more, and far narrower than it was', () => {
+    for (const size of SIZES) expect(wideFor(size) - WORM_THICKEST * size).toBeCloseTo(BURROW.spare, 9);
+    // 1.15 cm up to v3.0.51, for every worm.
+    expect(WIDE).toBeLessThan(1.15 / 2);
+    expect(wideFor(1.67)).toBeLessThan(0.8);
+  });
+
+  for (const [name, heightAt] of Object.entries(lands)) it(`is under the ground but at its hole, right before its head, and has a floor all along, ${name}`, () => {
     for (let seed = 0; seed < 6; seed += 1) {
-      const made = planBurrow({ at: HEAD, heading: seed }, LONG, seed, ground(heightAt));
-      expect(made).not.toBeNull();
-      const { at, plan } = made!, nest = new Nest(at, 0, 0, 0, plan), [{ points }] = plan.tunnels;
-      nest.base = heightAt(at);
-      expect(Math.hypot(at.wx - HEAD.wx, at.wz - HEAD.wz)).toBeLessThan(11);
+      const made = planBurrow({ at: HEAD, heading: seed }, LONG, WIDE, seed, ground(heightAt))!, { at, plan } = made, nest = nestOf(made, heightAt), [{ points }] = plan.tunnels;
+      expect(Math.hypot(at.wx - HEAD.wx, at.wz - HEAD.wz)).toBeLessThan(2);
       let far = 0;
       points.forEach((p, i) => {
         if (i < 2) return;
         far += Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y, p.z - points[i - 1].z);
         const here = world(at.wx + p.x, at.wz + p.z), under = heightAt(here) - (nest.base + p.y);
         // Past its slanting mouth there is soil over it.
-        if (far > 7) expect(under, `${name} ${seed} ${far}`).toBeGreaterThan(WIDE + 0.4);
+        if (far > 6) expect(under, `${name} ${seed} ${far}`).toBeGreaterThan(WIDE + 0.4);
         const floor = nest.floorUnder(here.wx, nest.base + p.y, here.wz, heightAt(here));
         expect(floor, `${name} ${seed} ${far}`).not.toBeNull();
-        // Straight down it is a little farther on a slope.
-        if (far > 7) expect(Math.abs(nest.base + p.y - floor! - WIDE - 0.3)).toBeLessThan(0.8);
+        if (far > 7) expect(Math.abs(nest.base + p.y - floor! - WIDE)).toBeLessThan(0.45);
       });
       expect(far).toBeGreaterThan(LONG * 0.8);
-      expect(plan.rooms.map((r) => r.name)).toEqual(['lair']);
+      // Nothing but the tunnel: no hollow at its end.
+      expect(plan.rooms).toEqual([]);
     }
   });
 
   it('is the same for the same worm, keeps out of a nest, and looks elsewhere when something stands there', () => {
-    const plain = planBurrow({ at: HEAD, heading: 0 }, LONG, 3, ground(lands.level))!;
-    expect(planBurrow({ at: HEAD, heading: 0 }, LONG, 3, ground(lands.level))).toEqual(plain);
-    const nest = (p: WorldPoint): boolean => Math.hypot(p.wx - HEAD.wx, p.wz - (HEAD.wz + 22)) < 12, round = planBurrow({ at: HEAD, heading: 0 }, LONG, 3, ground(lands.level, { taken: nest }))!;
+    const at = (more: Partial<BurrowGround> = {}): BurrowPlan | null => planBurrow({ at: HEAD, heading: 0 }, LONG, WIDE, 3, ground(lands.level, more)), plain = at()!;
+    expect(at()).toEqual(plain);
+    const nest = (p: WorldPoint): boolean => Math.hypot(p.wx - HEAD.wx, p.wz - (HEAD.wz + 22)) < 12, round = at({ taken: nest })!;
     for (const p of round.plan.tunnels[0].points) expect(nest(world(round.at.wx + p.x, round.at.wz + p.z))).toBe(false);
-    const stone = (p: WorldPoint): boolean => Math.hypot(p.wx - plain.at.wx, p.wz - plain.at.wz) > 2, beside = planBurrow({ at: HEAD, heading: 0 }, LONG, 3, ground(lands.level, { roomAt: stone }))!;
-    expect(stone(beside.at)).toBe(true);
-    expect(planBurrow({ at: HEAD, heading: 0 }, LONG, 3, ground(lands.level, { roomAt: () => false }))).toBeNull();
+    const stone = (p: WorldPoint): boolean => Math.hypot(p.wx - plain.at.wx, p.wz - plain.at.wz) > 2;
+    expect(stone(at({ roomAt: stone })!.at)).toBe(true);
+    expect(at({ roomAt: () => false })).toBeNull();
+  });
+
+  it('is there no farther than it is dug, and ends there in the round', () => {
+    const made = planBurrow({ at: HEAD, heading: 0 }, LONG, WIDE, 3, ground(lands.level))!, nest = nestOf(made, lands.level), [{ points }] = made.plan.tunnels, dug = 9;
+    nest.hollow.openTo(BEYOND + dug);
+    let far = 0, last = 0;
+    for (let i = 2; i < points.length; i += 1) {
+      far += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y, points[i].z - points[i - 1].z);
+      const { x, y, z } = points[i], out = nest.outside(nest.at.wx + x, nest.base + y, nest.at.wz + z);
+      if (far < dug) expect(out).toBeLessThan(0);
+      // Past its head by no more than it is wide.
+      if (far > dug + WIDE + 0.1) expect(out, `${far}`).toBeGreaterThan(0);
+      if (out < 0) last = far;
+    }
+    expect(last).toBeGreaterThan(dug - 1);
+    nest.hollow.openTo(Infinity);
+    expect(nest.outside(nest.at.wx + points[points.length - 1].x, nest.base + points[points.length - 1].y, nest.at.wz + points[points.length - 1].z)).toBeLessThan(0);
+  });
+
+  it('has walls that grow with it: what is drawn is where the hollow is, however far that goes', () => {
+    const made = planBurrow({ at: HEAD, heading: 0 }, LONG, WIDE, 3, ground(lands.lumpy))!, nest = nestOf(made, lands.lumpy), step = WIDE * BURROW.dots, work = skinning(new Nest(made.at, 0, 0, 0, made.plan).hollow, (x, z) => lands.lumpy(world(made.at.wx + x, made.at.wz + z)) - nest.base, step);
+    let skin: Skin | null = null, most = 0, began = performance.now();
+    while (skin === null) {
+      const { done, value } = work.next();
+      most = Math.max(most, performance.now() - began);
+      began = performance.now();
+      if (done === true) skin = value;
+    }
+    const [{ points, radii }] = made.plan.tunnels, making = Bore.making(skin, points, radii);
+    let bore: Bore | null = null;
+    while (bore === null) {
+      const { done, value } = making.next();
+      if (done === true) bore = value;
+    }
+    expect(skin.lumps.reduce((n, l) => n + l.index.length / 3, 0)).toBeLessThan(16_000);
+    for (const dug of [0, 0.5, 4, 4.3, 12, 20]) {
+      nest.hollow.openTo(BEYOND + dug);
+      const { shown, to, from } = bore.cut(BEYOND + dug, step), { position, normal, lumps } = bore.skin, n = v3();
+      if (dug === 4.3) expect(to - from).toBeLessThan(500);
+      let worst = 0, checked = 0;
+      lumps.forEach(({ index }, k) => {
+        for (let i = 0; i < shown[k]; i += 7) {
+          const o = index[i] * 3, x = position[o], y = position[o + 1], z = position[o + 2];
+          // Round the hole the ground itself is part of it.
+          if (y > -2) continue;
+          checked += 1;
+          worst = Math.max(worst, Math.abs(nest.hollow.distance(x, y, z, n)));
+          expect(Math.hypot(normal[o], normal[o + 1], normal[o + 2])).toBeGreaterThan(0.5);
+        }
+      });
+      expect(worst, `dug ${dug}`).toBeLessThan(0.2);
+      if (dug >= 12) expect(checked).toBeGreaterThan(100);
+    }
+    // All of it, exactly as it was laid out.
+    bore.cut(Infinity, step);
+    expect(bore.skin.position.length).toBe(skin.position.length);
+    expect([...bore.skin.position].reduce((s, v) => s + v, 0)).toBeCloseTo([...skin.position].reduce((s, v) => s + v, 0), 2);
+  });
+
+  it('lets every ant in and through, a grown flyer too, to its end and out again', () => {
+    for (const kind of ANT_KIND_IDS) for (const size of SIZES) {
+      const wide = wideFor(size), made = planBurrow({ at: HEAD, heading: 0.4 }, LONG, wide, 5, ground(lands.lumpy))!, nest = nestOf(made, lands.lumpy), surface = new CombinedSurface({ heightAt: lands.lumpy, burrow: nest }, null), [{ points }] = made.plan.tunnels;
+      const line = points.slice(2).map((p) => v3(made.at.wx + p.x, nest.base + p.y - wide, made.at.wz + p.z)), outside = points[0], from = world(made.at.wx + outside.x, made.at.wz + outside.z), body = newBody(kind, from, lands.lumpy(from));
+      const walk = (way: readonly { x: number; y: number; z: number }[]): number => {
+        let seconds = 0;
+        for (const to of way) {
+          for (let i = 0; Math.hypot(to.x - body.at.wx, to.z - body.at.wz, to.y - body.height) > wide * 1.2; i += 1) {
+            if (i > 600) return Infinity;
+            seconds += 1 / 60;
+            const look = normalize(v3(to.x - body.at.wx, to.y - body.height, to.z - body.at.wz)), right = normalize(cross(v3(), look, body.up));
+            stepAnt(body, { ...STILL, moveY: 1, look, right, pace: MARCH }, surface, DEFAULT_SETTINGS, 1 / 60);
+          }
+        }
+        return seconds;
+      };
+      expect(walk(line), `${kind} into ${size}`).toBeLessThan(25);
+      expect(nest.holds(body.at.wx, body.height + 0.1, body.at.wz, lands.lumpy(body.at)), `${kind} ${size}`).toBe(true);
+      expect(walk([...line].reverse()), `${kind} out of ${size}`).toBeLessThan(25);
+      expect(bodyLength(kind, DEFAULT_SETTINGS)).toBeLessThan(2 * wide + 0.1);
+    }
+  });
+
+  it('is kept by the host as a line, and dug again the same', () => {
+    const made = planBurrow({ at: HEAD, heading: 0 }, LONG, WIDE, 3, ground(lands.lumpy))!, base = lands.lumpy(made.at), state = readTunnel(JSON.parse(JSON.stringify(tunnelOf(made, base, 21))))!, again = burrowFrom(state, lands.lumpy);
+    expect(state.dug).toBe(21);
+    expect(again.plan.mouths[0].radius).toBeCloseTo(WIDE, 2);
+    made.plan.tunnels[0].points.forEach((p, i) => {
+      const q = again.plan.tunnels[0].points[i];
+      expect(Math.hypot(p.x + made.at.wx - q.x - again.at.wx, p.y - q.y, p.z + made.at.wz - q.z - again.at.wz)).toBeLessThan(0.15);
+    });
+    expect(JSON.stringify(state).length).toBeLessThan(1500);
+    for (const bad of [null, {}, { ...state, wide: 0 }, { ...state, line: [1, 2] }, { ...state, line: [...state.line.slice(0, 3), 1e6, 0, 0, 0, 0, 0] }, { ...state, dug: -1 }]) expect(readTunnel(bad)).toBeNull();
+  });
+
+  it('is as wide as what goes on in it: however the worm squirms, it stays between its walls', () => {
+    for (const size of SIZES) {
+      const wide = wideFor(size), crawl = new Crawl(size, 0.3, () => 500), deep = 8, floor = 500 - deep - wide;
+      let aside = 0, high = 0, low = Infinity, moved = 0;
+      const was = new Float64Array(WORM.joints);
+      for (let i = 0; i < 900; i += 1) {
+        const z = HEAD.wz + Math.min(40, i * 0.06), hurt = i > 720;
+        crawl.step({ at: world(HEAD.wx, z), height: floor, heading: 0, alarmed: false, here: true, tunnel: true, wide, wild: hurt ? 0.32 : 0, tempo: 0.4 }, 1 / 60);
+        if (i <= 760) continue;
+        for (let k = 3; k < WORM.joints - 3; k += 1) {
+          aside = Math.max(aside, Math.abs(crawl.x[k] - HEAD.wx) + crawl.r[k]);
+          high = Math.max(high, crawl.y[k] + crawl.r[k]);
+          low = Math.min(low, crawl.y[k] - crawl.r[k]);
+          moved = Math.max(moved, Math.abs(crawl.x[k] - was[k]));
+          was[k] = crawl.x[k];
+        }
+      }
+      expect(aside, `size ${size}`).toBeLessThan(wide + 0.02);
+      expect(aside).toBeGreaterThan(wide - 0.12);
+      expect(high).toBeLessThan(floor + 2 * wide + 0.02);
+      // Its belly gives a little.
+      expect(low).toBeGreaterThan(floor - 0.12 * wide);
+      expect(moved).toBeGreaterThan(0.001);
+    }
   });
 });
 
@@ -195,7 +335,7 @@ describe('what comes of it', () => {
   });
 
   it('is known by the square it hatched in, and only sound words of it pass', () => {
-    expect(insectParts(NAME)).toEqual({ species: 'earthworm', cx: 9, cz: -4 });
+    expect(insectParts(NAME)).toEqual({ species: 'earthworm', cx: 9, cz: -4, n: 1 });
     expect(insectParts('s:dew:1.2.0')).toBeNull();
     const place = placeOf(NAME, 1)!;
     expect(Math.hypot(place.wx - 9.5 * 1600, place.wz + 3.5 * 1600)).toBe(0);

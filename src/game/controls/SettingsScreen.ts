@@ -380,6 +380,15 @@ export class SettingsScreen {
     }
   }
 
+  /** The world's own numbers for a fight, to be tuned for a while. */
+  private buildFight(into: HTMLElement): void {
+    const { settings, changeSetting } = this.options, page = document.createElement('div');
+    into.append(page);
+    const fight = new WorldPage(page, settings, changeSetting, ['fight', 'The worm, for everyone in this world']);
+    page.append(new Press('set-fight-reset', 'All six', 'As they were', () => fight.reset(), '0.4× is 60% slower than the worm was made. For Holding on, higher strength means she is thrown off later.').element);
+    this.offs.push(() => fight.dispose());
+  }
+
   /** Things to try out. The settings make way for them. */
   private buildDev(into: HTMLElement): void {
     const { onRecord, onSlow, onSlowGround, onStress, onResume, trials } = this.options;
@@ -398,6 +407,7 @@ export class SettingsScreen {
       into.append(helpers.element, colony.element);
     }
     if (trials !== undefined) this.shows.push(buildLifeTests(into, trials, onResume));
+    this.buildFight(into);
     const { mine } = this.options, shader = new Choices<GroundShader>('Ground shader', GROUND_SHADERS, (id) => mine.change({ groundShader: id }), 'Painted once: the ground around you is painted when you come to it, and after that only looked at. From higher up it is worked out as before. Every frame: worked out again for every picture, as it was before. Original: as it was up to v3.0.33, without the material distances.');
     this.shows.push((s) => shader.show(s.groundShader));
     into.append(shader.element);

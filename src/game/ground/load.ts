@@ -49,7 +49,7 @@ const DENSITY: Readonly<Record<number, number>> = Object.freeze({
 
 /** What it is called on the screen. */
 const WORDS: Readonly<Record<number, string>> = Object.freeze({
-  [LOOK.crumb]: 'soil', [LOOK.grain]: 'sand', [LOOK.stone]: 'pebble', [LOOK.seed]: 'seed', [LOOK.wood]: 'twig', [LOOK.straw]: 'straw', [LOOK.leaf]: 'leaf', [LOOK.shell]: 'shell', [LOOK.bark]: 'bark',
+  [LOOK.crumb]: 'soil', [LOOK.grain]: 'sand', [LOOK.stone]: 'pebble', [LOOK.seed]: 'seed', [LOOK.wood]: 'twig', [LOOK.straw]: 'straw', [LOOK.leaf]: 'leaf', [LOOK.shell]: 'shell', [LOOK.bark]: 'bark', [LOOK.meat]: 'meat',
 });
 export const wordOf = (load: Load): string => WORDS[load.look] ?? 'thing';
 
@@ -124,11 +124,19 @@ export function loadOf(sq: SquareOfThings, i: number, name: string): Load | null
       pieces[k + e + 2] = b.z;
     }
   }
-  const forms = form.slice(i, i + count), points = outline(forms, pieces);
+  const forms = form.slice(i, i + count);
+  return put(name, forms, pieces, volume(forms, pieces) * (DENSITY[look] ?? 1) * 1000, home);
+}
+
+function put(name: string, forms: Uint8Array, pieces: Float32Array, mg: number, home: Place): Load {
+  const points = outline(forms, pieces);
   let size = 0;
   for (let k = 0; k < points.length; k += 3) size = Math.max(size, Math.hypot(points[k], points[k + 1], points[k + 2]));
-  return { name, form: form[i], look, count, pieces, forms, points, size, mg: volume(forms, pieces) * (DENSITY[look] ?? 1) * 1000, home };
+  return { name, form: forms[0], look: pieces[AT_LOOK], count: forms.length, pieces, forms, points, size, mg, home };
 }
+
+/** A thing that nature didn't lay: one piece of it, told from its own middle. It has no place of its own to go back to. */
+export const loadFrom = (name: string, form: number, piece: Float32Array, mg: number): Load => put(name, Uint8Array.of(form), piece, mg, newPlace());
 
 const CORNER = 1 / Math.sqrt(3);
 

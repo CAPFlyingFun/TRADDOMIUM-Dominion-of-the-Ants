@@ -250,7 +250,8 @@ export class Insects {
 
   // ---- What she bumps into -----------------------------------------------------------
 
-  private harden({ at, height, length }: Passer): void {
+  /** What of them is near her can be stood on and walked round. Once a frame, and before she comes back to where she stood. */
+  harden({ at, height, length }: Pick<Passer, 'at' | 'height' | 'length'>): void {
     const near = NEAR + length;
     let list: SolidList | null = new SolidList();
     if (this.worms.harden(at, height, near, list) === 0) list = null;
