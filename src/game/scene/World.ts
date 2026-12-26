@@ -34,6 +34,7 @@ import { cockpit, hushed } from '../controls/cockpit';
 import { ringOf, shareOfPush } from '../controls/thumbs';
 import { Hud } from '../controls/Hud';
 import { faceOf } from '../controls/Vitals';
+import { Discovery } from '../discovery/Discovery';
 import { Recorder } from '../dev/Recorder';
 import { bearingOf, type Moment } from '../dev/recording';
 import { SlowBench, type SlowPart } from '../dev/SlowBench';
@@ -55,6 +56,7 @@ import { Guide } from '../guide/Guide';
 import { MarkView } from '../guide/MarkView';
 import { Insects, type InsectsOptions } from '../insects/Insects';
 import { MyLife } from '../life/MyLife';
+import type { Known } from '../map/contract';
 import { HomeNest } from '../nest/HomeNest';
 import { prepareResidents } from '../nest/Residents';
 import { queenPlace, wakePlace } from '../nest/plan';
@@ -178,6 +180,9 @@ export class World {
   private readonly fight: Fight | null;
   /** What she is shown the way to: her quests' and what she fights, and what that was put together from. */
   private shownAims: { readonly quests: readonly Aim[]; readonly prey: readonly Aim[]; readonly all: readonly Aim[]; readonly marked: readonly Aim[] } = { quests: NOWHERE, prey: NOWHERE, all: NOWHERE, marked: NOWHERE };
+  /** What she has discovered, for the maps. */
+  readonly known: Known;
+  private readonly discovery: Discovery;
   private readonly offCorrection: () => void;
   private readonly offNo: () => void;
   private readonly offMine: () => void;
@@ -302,6 +307,9 @@ export class World {
     // A life begins on the floor of the nest, before the queen. Anywhere else that height says nothing, and she is put on the ground.
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn, this.floorAt(link.spawn)));
     this.life = new MyLife(link, this.body);
+    this.known = this.discovery = new Discovery(options.shelf, { regions: link.profile.regions, home: homeOf(link.life.home).at });
+    document.addEventListener('visibilitychange', this.putAway);
+    window.addEventListener('pagehide', this.putAway);
     arrive(this.body, link.stood, this.surface);
     this.me = new AntView(identity.kind, false, options.look);
     this.scene.add(this.me.group);
@@ -586,6 +594,7 @@ export class World {
     this.passes.lookOut(this.camera.firstPerson && !(body.mode === 'air' && body.height - this.detail.heightAt(body.at) > CLOSE_BY));
     this.passes.sync();
     this.stayIn(dt);
+    this.discovery.update(body, this.home, dt);
     this.detail.clearTheView(this.passes.near, body, length, !this.camera.firstPerson, dt);
     this.beacon.update({ at: body.at, height: body.height, eye: this.passes.near.position, sun: this.island.sunElevation, under: this.under, dt });
     this.pictures.tick(dt);
@@ -1196,8 +1205,14 @@ export class World {
     }
   }
 
+  /** The game is put away, and may never come back. */
+  private readonly putAway = (): void => this.discovery.save();
+
   dispose(): void {
     document.removeEventListener('visibilitychange', this.onAway);
+    document.removeEventListener('visibilitychange', this.putAway);
+    window.removeEventListener('pagehide', this.putAway);
+    this.discovery.save();
     this.offCorrection();
     this.offNo();
     this.helpers?.dispose();
