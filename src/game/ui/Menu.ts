@@ -142,6 +142,8 @@ export class Menu {
     const page = this.find('.m-page') as HTMLElement;
     page.innerHTML = this[this.screen]();
     if (this.screen === 'birth') this.askWhere(page);
+    // With more of them than there is room for, whoever is shown is among those in sight.
+    if (this.screen === 'roster') page.querySelector('.m-card[aria-pressed="true"]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
     if (this.note !== '' && this.screen !== 'home' && this.screen !== 'room') this.note = '';
     this.showHer();
   }
