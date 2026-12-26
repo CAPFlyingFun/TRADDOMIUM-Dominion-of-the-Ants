@@ -32,6 +32,8 @@ export interface Part {
   readonly line: readonly Slice[];
   /** Those there is a way into from here, by their place in the list. */
   readonly beside: readonly number[];
+  /** Those of them that aren't the same tunnel going on: its edges would lie across them. */
+  readonly across: readonly number[];
   /** The room it lies in with both its ends: when that is drawn there is nothing of this one to be seen. */
   readonly within: number | null;
 }
@@ -78,7 +80,7 @@ function bent({ points }: Tunnel, radii: readonly number[], piece: number): Slic
 /** All of a plan, the deepest first. */
 export function partsOf(plan: NestPlan): readonly Part[] {
   const { tunnels, rooms } = plan;
-  type Made = Omit<Part, 'beside'> & { readonly tunnel: number; readonly piece: number; readonly end: readonly Vec3[] };
+  type Made = Omit<Part, 'beside' | 'across'> & { readonly tunnel: number; readonly piece: number; readonly end: readonly Vec3[] };
   const pieces = tunnels.flatMap((line, tunnel): Made[] => {
     const { points } = line, wide = widths(plan, tunnel), first = firstPiece(plan, tunnel), last = points.length - 2;
     return points.slice(first, -1).map((a, k) => {
@@ -97,7 +99,10 @@ export function partsOf(plan: NestPlan): readonly Part[] {
     // Close to where one of them ends in the other, or in a third one.
     return (p.tunnel !== q.tunnel || (p.end.length > 0 && q.end.length > 0)) && [...p.end, ...q.end].some((e) => (near(e, p) <= MEETS && near(e, q) <= OPEN) || (near(e, q) <= MEETS && near(e, p) <= OPEN));
   };
-  return all.map(({ tunnel: _, piece: _p, end: _e, ...part }, i) => ({ ...part, beside: all.flatMap((q, k) => (k !== i && joined(all[i], q) ? [k] : [])) }));
+  return all.map(({ tunnel, piece: _p, end: _e, ...part }, i) => {
+    const beside = all.flatMap((q, k) => (k !== i && joined(all[i], q) ? [k] : []));
+    return { ...part, beside, across: beside.filter((k) => all[k].tunnel !== tunnel) };
+  });
 }
 
 /** How far a point is from the middle of a piece, anywhere along it. */

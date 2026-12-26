@@ -92,7 +92,8 @@ export class NestPicture {
   private box: readonly [number, number, number, number] = [0, 0, 0, 0];
   private kept: Kept | null = null;
   private readonly shapes = new Map<RoomName, Path2D>();
-  private soil: CanvasPattern | null = null;
+  /** Undefined until it was made, and null if it can't be. */
+  private soil: CanvasPattern | null | undefined;
   private readonly pictures = new Map<Painted, HTMLImageElement>();
   /** Where she was when she last went anywhere, and which way that was. */
   private went: { at: WorldPoint; facing: number | null } | null = null;
@@ -143,7 +144,7 @@ export class NestPicture {
     const { wide, high, scale } = view, far = Math.hypot(wide, high) * scale;
     ctx.fillStyle = css(SOIL);
     ctx.fillRect(0, 0, wide, high);
-    this.soil ??= soilOf(ctx);
+    if (this.soil === undefined) this.soil = soilOf(ctx);
     ctx.save();
     this.turnTo(ctx, view, at);
     if (radius > 0) {
@@ -201,11 +202,11 @@ export class NestPicture {
   private paint({ canvas, x, z, dots, wide, high }: Kept, plan: NestPlan, known: NestKnown, level: number | null, finer: number): void {
     const ctx = canvas.getContext('2d');
     if (ctx === null) return;
-    const lay = (to: CanvasRenderingContext2D, bare: boolean, which: (p: Part) => boolean): void => {
+    const colours = new Map<Part, Colours>(), lay = (to: CanvasRenderingContext2D, bare: boolean, which: (p: Part) => boolean): void => {
       to.setTransform(1, 0, 0, 1, 0, 0);
       to.clearRect(0, 0, wide, high);
       to.setTransform(dots, 0, 0, dots, -x * dots, -z * dots);
-      new Brush(to, 1 / (dots * finer), level, bare).draw(this.parts, (p) => isShown(p, known) && which(p));
+      new Brush(to, 1 / (dots * finer), level, bare, colours).draw(this.parts, (p) => isShown(p, known) && which(p));
     };
     lay(ctx, false, () => true);
     // Where it goes on, under all the rest.
@@ -421,12 +422,15 @@ function say(ctx: CanvasRenderingContext2D, words: string, x: number, y: number,
   ctx.globalAlpha = was;
 }
 
-/** Draws rooms and tunnels in cm. `point`: how many cm one of the screen's own dots is. `bare`: without the dark round them. */
+/** What a room's or a piece's floor is filled with, and the worn line along a tunnel. */
+interface Colours { readonly floor: string | CanvasGradient; readonly path: string | CanvasGradient }
+
+/** Draws rooms and tunnels in cm. `point`: how many cm one of the screen's own dots is. `bare`: without the dark round them. `colours`: those that were made already for this picture. */
 class Brush {
   private readonly edge: number;
   private readonly rim: number;
 
-  constructor(private readonly ctx: CanvasRenderingContext2D, point: number, private readonly level: number | null, private readonly bare: boolean) {
+  constructor(private readonly ctx: CanvasRenderingContext2D, point: number, private readonly level: number | null, private readonly bare: boolean, private readonly colours: Map<Part, Colours>) {
     // Never thinner than can be seen on a small map.
     this.rim = Math.max(0.2, point * 2.7);
     this.edge = Math.max(0.14, point * 2);
@@ -438,7 +442,7 @@ class Brush {
       if (!shown(p)) return;
       this.casing(p);
       // The casing lies across whatever this one opens into, and there the way must be free.
-      const open = p.beside.filter((k) => done.has(k)).map((k) => parts[k]);
+      const open = p.across.filter((k) => done.has(k)).map((k) => parts[k]);
       for (const o of [...open, p]) this.floor(o);
       for (const o of [...open, p]) this.path(o);
       done.add(i);
@@ -474,25 +478,36 @@ class Brush {
     ctx.fill();
   }
 
-  private floor(p: Part): void {
-    const { ctx, level } = this;
+  private coloursOf(p: Part): Colours {
+    const made = this.colours.get(p);
+    if (made !== undefined) return made;
+    const { level, ctx } = this;
+    let floor: Colours['floor'], path: Colours['path'] = '';
     if (p.room === null) {
-      ctx.fillStyle = this.along(p, (y) => shade(FLOOR, y, level));
-      this.piece(p, 1, 0, 0.12);
-      return;
+      floor = this.along(p, (y) => shade(FLOOR, y, level));
+      path = this.along(p, (y) => mix(shade(FLOOR, y, level), [255, 238, 205], 0.26));
+    } else {
+      const own = shade(FLOOR, p.y, level), { at: { x, z }, wide } = p.room;
+      floor = ctx.createRadialGradient(x, z, 0, x, z, wide);
+      floor.addColorStop(0, css(mix(own, [255, 236, 200], 0.2)));
+      floor.addColorStop(0.7, css(own));
+      floor.addColorStop(1, css(mix(own, [30, 16, 8], 0.22)));
     }
-    const own = shade(FLOOR, p.y, level), { at: { x, z }, wide } = p.room, light = ctx.createRadialGradient(x, z, 0, x, z, wide);
-    light.addColorStop(0, css(mix(own, [255, 236, 200], 0.2)));
-    light.addColorStop(0.7, css(own));
-    light.addColorStop(1, css(mix(own, [30, 16, 8], 0.22)));
-    ctx.fillStyle = light;
-    this.disc(p.room, 0);
+    const colours = { floor, path };
+    this.colours.set(p, colours);
+    return colours;
+  }
+
+  private floor(p: Part): void {
+    this.ctx.fillStyle = this.coloursOf(p).floor;
+    if (p.room === null) this.piece(p, 1, 0, 0.12);
+    else this.disc(p.room, 0);
   }
 
   /** The middle of a tunnel is worn by all who walk there, and that shows which way it goes. */
   private path(p: Part): void {
     if (p.room !== null) return;
-    this.ctx.fillStyle = this.along(p, (y) => mix(shade(FLOOR, y, this.level), [255, 238, 205], 0.26));
+    this.ctx.fillStyle = this.coloursOf(p).path;
     this.piece(p, 0.34, 0, 0.12);
   }
 
