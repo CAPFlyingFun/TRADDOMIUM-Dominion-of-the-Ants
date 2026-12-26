@@ -132,7 +132,7 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   closer('drink-closer', DRINK, 'Get closer to the water', 'A ring shows round what her mouth can reach.', at('drink')),
   { id: 'drink-here', quest: DRINK, words: 'Hold Drink', more: 'Keep holding until you’ve had enough. Water goes into your reserve too.', shown: 'eat', again: true, when: at('drink'), done: ({ drank }) => drank },
 
-  { id: 'seed-wrong', quest: SEEDS, words: 'That’s no seed. Tap Drop', more: 'Only seeds go into the food store.', shown: 'grab', again: true, when: ({ carries }) => carries !== '' && !isSeed(carries), done: ({ carries }) => carries === '' },
+  { id: 'seed-wrong', quest: SEEDS, words: 'That’s no seed. Tap Drop', more: 'This time it’s seeds that are wanted.', shown: 'grab', again: true, when: ({ carries }) => carries !== '' && !isSeed(carries), done: ({ carries }) => carries === '' },
   { id: 'seed-drop', quest: SEEDS, words: 'This is the food store. Tap Drop', more: 'Anywhere in this room will do.', shown: 'grab', again: true, when: ({ there, carries }) => there && isSeed(carries), done: ({ count }) => count > 0 },
   { id: 'seed-carry', quest: SEEDS, words: 'Now follow the trail to the food store', more: 'What she carries slows her down.', shown: null, when: ({ carries, there }) => isSeed(carries) && !there, done: ({ came }) => came > FOLLOWS },
   { id: 'seed-grab', quest: SEEDS, words: 'Tap Grab to pick up the seed', more: 'Whatever has the glowing outline is what Grab picks up.', shown: 'grab', again: true, when: ({ grabs, carries }) => carries === '' && isSeed(grabs), done: ({ carries }) => isSeed(carries) },
