@@ -19,7 +19,7 @@
     {
       "id": "stock-the-nursery", "revision": 1, "layer": "local", "title": "Stock the Nursery",
       "why": "Your little sisters can’t go out for food yet. What you lay in our store, we feed to them.",
-      "task": "Bring seeds to the food store",
+      "task": "Bring seeds to the store",
       "goal": { "do": "deliver", "count": 3 }, "xp": 100, "growth": 0, "after": []
     },
     {

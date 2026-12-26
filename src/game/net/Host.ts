@@ -327,6 +327,7 @@ export class Host {
     happened: (_, happened) => this.toAll({ kind: 'happened', happened }),
     changed: (her) => {
       (her as Quester as Member).profileNews = 'now';
+      this.mustSave += 1;
     },
     counted: (her) => {
       (her as Quester as Member).profileNews ??= 'soon';

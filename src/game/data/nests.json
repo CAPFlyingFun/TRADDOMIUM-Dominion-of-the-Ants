@@ -1,6 +1,6 @@
 {
   "revision": 1,
   "nests": [
-    { "name": "n:0", "region": "kealia", "wx": 2551077, "wz": -914732, "seed": 1, "faces": -0.35, "design": null, "landmark": null }
+    {"name":"n:0","region":"kealia","wx":2551077,"wz":-914732,"seed":1,"faces":-0.35,"design":null,"landmark":{"name":"s:grass:1594.-572.3777","what":"grass blade","wx":2550946.92,"wz":-914700.4,"height":235.83,"tall":19.9}}
   ]
 }

@@ -25,7 +25,7 @@ describe('the journal', () => {
     expect(quests.map((q) => [q.id, q.finished, q.done, q.of])).toEqual([
       ['stock-the-nursery', false, 1, 3], ['above-the-grass', false, 0, 1], ['first-drink', true, 1, 1], ['sweet-discovery', true, 1, 1],
     ]);
-    expect(quests[0]).toMatchObject({ title: 'Stock the Nursery', task: 'Bring seeds to the food store', layer: 'local', xp: 100 });
+    expect(quests[0]).toMatchObject({ title: 'Stock the Nursery', task: 'Bring seeds to the store', layer: 'local', xp: 100 });
     for (const q of quests) expect(q.why.length).toBeGreaterThan(20);
     expect(journalOf(newProfile(), 'n:0').quests).toEqual([]);
     expect(journalOf(newProfile(), 'n:0').milestones).toHaveLength(10);

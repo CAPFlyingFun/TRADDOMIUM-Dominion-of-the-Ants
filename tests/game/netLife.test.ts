@@ -260,10 +260,11 @@ describe('eating and drinking', () => {
       a.link.ask({ ask: 'drink', from });
       await room.run(700);
     }
-    expect(a.link.life).toMatchObject({ xp: 35, firsts: ['drink:dew'] });
+    // 35 for a new taste and 65 for the first quest.
+    expect(a.link.life).toMatchObject({ level: 2, xp: 0, firsts: ['drink:dew'] });
     a.link.ask({ ask: 'eat', from: 'n:0' });
     await room.run(700);
-    expect(a.link.life.xp).toBe(70);
+    expect(a.link.life.xp).toBe(80);
     expect(a.link.life.firsts).toEqual(['drink:dew', 'eat:honeydew']);
   });
 
@@ -397,7 +398,7 @@ describe('a world of her own', () => {
     const again = await open();
     // Fifty hours on, and she is no hungrier.
     expect(again.life.food).toBeCloseTo(was.food, 2);
-    expect(again.life).toMatchObject({ growth: expect.closeTo(was.growth, 3), xp: 35, firsts: ['drink:dew'] });
+    expect(again.life).toMatchObject({ growth: expect.closeTo(was.growth, 3), level: 2, xp: 0, firsts: ['drink:dew'] });
     expect(again.stock.left(DEW, again.worldMs()) / (FOODS.dew.holds - BITE * 50)).toBeCloseTo(1, 1);
     again.close();
   });

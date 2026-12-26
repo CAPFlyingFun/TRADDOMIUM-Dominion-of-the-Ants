@@ -50,6 +50,11 @@ export class Pins {
     this.write(change);
   }
 
+  /** A new life begins with the first few again, whatever she took off in another. */
+  startAfresh(): void {
+    this.write({ room: MOST_PINNED, picked: [], off: [] });
+  }
+
   /** Those of them that stand on the screen, in the journal's order. */
   shown(quests: readonly QuestRow[]): readonly QuestRow[] {
     const { room, picked, off } = this.kept, open = quests.filter((q) => !q.finished);

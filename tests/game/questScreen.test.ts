@@ -220,6 +220,18 @@ describe('the Queen', () => {
     play(3, SAMPLE_JOURNAL, { life: newLife('a1', 'worker') });
     expect(card()).toContain('Welcome');
   });
+
+  it('gives a new life its first quests, whatever was taken off in another', () => {
+    for (const { id } of SAMPLE_JOURNAL.quests.slice(0, 2)) new Pins().toggle(id, SAMPLE_JOURNAL.quests);
+    open();
+    play(0.1, SAMPLE_JOURNAL);
+    expect(lines()).toHaveLength(1);
+    hud.dispose();
+    open();
+    play(0.1, SAMPLE_JOURNAL, { life: newLife('a1', 'worker') });
+    expect(lines()[0]).toBe('Drink some fresh water');
+    expect(lines()).toHaveLength(3);
+  });
 });
 
 describe('where to', () => {

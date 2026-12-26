@@ -53,8 +53,11 @@ import { MyLife } from '../life/MyLife';
 import { HomeNest } from '../nest/HomeNest';
 import { prepareResidents } from '../nest/Residents';
 import { queenPlace, wakePlace } from '../nest/plan';
-import { wakeSpot } from '../nest/site';
+import { homeOf, wakeSpot } from '../nest/site';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
+import { journalOf } from '../quest/journal';
+import type { Profile } from '../quest/profile';
+import type { Journal } from '../quest/view';
 import { INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
 import { copy, set, v3, type Vec3 } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
@@ -123,6 +126,9 @@ export class World {
   private readonly life: MyLife;
   /** What there is to eat and drink round her. */
   private readonly forage: Forage;
+  /** Her quests and milestones as the screen is told of them, and what that was made of. */
+  private journal: Journal | null = null;
+  private readonly journalFrom: { profile: Profile | null; home: string | null; design: number } = { profile: null, home: null, design: NaN };
   /** Who has what in her jaws. */
   private readonly loads: Loads;
   /** Ants to try carrying together with, in a world of one's own. */
@@ -513,8 +519,18 @@ export class World {
     this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
-      arrived: this.arrived,
+      arrived: this.arrived, journal: this.herJournal(settings.nestDesign),
     });
+  }
+
+  /** Made anew only when something in it has changed. */
+  private herJournal(design: number): Journal {
+    const { journalFrom: from, options: { link: { profile, life: { home } } } } = this;
+    if (this.journal === null || from.profile !== profile || from.home !== home || from.design !== design) {
+      this.journal = journalOf(profile, homeOf(home).name, design);
+      Object.assign(from, { profile, home, design });
+    }
+    return this.journal;
   }
 
   /** The nest, and whether there is anything to be seen outside it. */

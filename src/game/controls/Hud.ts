@@ -301,8 +301,8 @@ export class Hud {
       if (this.journal !== null && journal !== null) this.done.tell(newsOf(this.journal, journal));
       this.journal = journal;
       this.panel.tellJournal(journal);
-      this.pin();
       if (journal !== null) this.greet(life);
+      this.pin();
     }
     this.marks.show(body.at, cockpit.bearing);
     // What she reads has to wait while something else is in front of it.
@@ -317,6 +317,7 @@ export class Hud {
     this.greeted = true;
     const newborn = life.lived < NEWBORN && life.firsts.length === 0;
     if (!newborn && this.pins.greeted) return;
+    if (newborn) this.pins.startAfresh();
     this.pins.set({ greeted: true });
     this.queen.speak(newborn, this.journal?.quests.find((q) => !q.finished) ?? null);
   }

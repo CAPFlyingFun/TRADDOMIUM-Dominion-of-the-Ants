@@ -27,6 +27,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/life/` | what a living thing is, its name, how it grows, hungers and dies, its levels, and what happened to it | `Life`, `Ask`, `Happened`, `Keeper`, `MyLife` |
 | `src/game/forage/` | what there is to eat and drink, where, and how much is left of it | `Offer`, `Stock`, `Forage` |
 | `src/game/insects/` | the wild insects round her: how many, how they are set, what she bumps into | `Insects`, `WILD` |
+| `src/game/quest/` | quests, what adds up over a lifetime, milestones, the journal | `Profile`, `QuestKeeper`, `Journal` |
 | `src/game/data/` | the numbers behind all that, as plain JSON that another engine can read too | |
 | `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
 | `src/game/scene/`, `app/`, `ui/` | joining it together, menu, loading | |
@@ -169,6 +170,30 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 **Dying** costs a tenth of the way to the next level and never a level or a stage. What she had in her jaws lies where she fell, her crop is empty, and after five seconds she wakes in the nursery with half of both bars. The host moves her there (`wakeUp`), and her phone keeps the quiet screen up until the ground there has come.
 
 **Settings → DEV → Life**, in a world of one's own only: Hatch anew (a new life from the beginning, before the queen, for whoever has an old save), any stage, full or empty bars, dying, and growing 20x as fast until the next start.
+
+## Quests and what adds up
+**A profile is the player's and not the ant's** (`quest/profile.ts`): her quests, a tally of all that adds up, the regions she has been in and the places she has found. It is kept by the host with her life, stays when the ant dies, and only the host adds to it. Everything that might ever be asked for is counted from the start, for what wasn't counted can't be made up for. A save without one is somebody who hasn't done anything yet, and goes on as it was.
+
+**Quests hear what happened, and nothing calls them** (`quest/QuestKeeper.ts`). Whatever the host says came of something, it hands to them with the place where it was (`quest/deeds.ts`); the others hear only that it happened, or a hidden ant could be found by it. What a quest asks for, pays and says is in `data/quests.json`. A quest is marked done before anything comes of it, and mark and pay are written down in the same save, so nothing pays twice.
+
+| Quest | Done when | XP |
+|---|---|---|
+| A First Drink | a mouthful of dew, or of water from her crop | 65 |
+| Sweet Discovery | a mouthful of nectar, sap, honeydew or what is in the store. Seed oil isn't sweet. | 45 |
+| Stock the Nursery | three different seeds laid down in the store of her own nest | 100 |
+| Above the Grass | half a second with her feet on top of the nest's landmark | 75 |
+
+`growth` in the data is what a quest could add to her growing up. It is 0 until Joshua says otherwise.
+
+**Bringing food home.** A seed she lets go of in the store room is asked about by her phone (`deliver`, `carry/Loads.ts`), and from then on belongs to the nest: `in` its state on the wire says so, nobody can take it out, and the store has 25 points more in it. The host sees that it was she who had it last, that it lies there, and that it is as small as a seed. That it is one it has to take her phone's word for, as with all that lies about. The last 40 stay lying there.
+
+**A landmark** is written down with its nest (`nest/catalog.ts`), for the host can't see how high a blade of grass is: which plant, where her feet are at its top, how tall it is. It is a broad blade that a hatchling can climb from every side.
+
+**One drink is one sitting**, not one mouthful: it goes on while the next comes within ten seconds, and counts once it has filled a twentieth of what she can hold. How much she drank is counted as well, in points. Time played is time with the game open in which she did something within five minutes. The distance is what the host let her move, never where she was put.
+
+**Milestones** (`quest/milestones.ts`, `data/milestones.json`) are kept nowhere: one is reached when its number is. A phone sees that by comparing the profile it had with the one that came. They pay nothing for now.
+
+**On the screen** (`controls/QuestTracker.ts`, `JournalScreen.ts`, `QuestCards.ts`, `QuestMarks.ts`) is only what `quest/journal.ts` makes of a profile. Which quests stand on it is her own phone's to remember (`controls/pins.ts`), and the tracker is a piece of the layout like the others. A mark on the compass says which way it is to the store or to the landmark.
 
 ## Wild insects
 **The engine thinks, moves and draws** (`engine/creatures`, `engine/fauna`, from Micro Battle), and `insects/Insects.ts` joins that to the island: the ground with its bumps, the plants, the weather, her, and what she bumps into. The same `CreatureSim` and `FaunaView` run the stress test; while that runs the wild ones are put away, and in the nest, with nothing outside to be seen, no time goes by for them.
