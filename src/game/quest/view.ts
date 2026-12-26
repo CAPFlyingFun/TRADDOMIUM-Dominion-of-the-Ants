@@ -11,14 +11,16 @@ export type Layer = 'personal' | 'local' | 'colony' | 'story';
 /** What has to be found for a quest. Where the nearest one is `guide/` says. */
 export type Seeks =
   /** Something to drink or to eat: any of these (`forage/foods.ts`). */
-  | { readonly sort: 'water' | 'food'; readonly of: readonly string[] }
+  | { readonly sort: 'water' | 'food'; readonly of: readonly string[]; /** Only while there is nothing in her second stomach. */ readonly unlessSaved?: true }
   /** Seeds, and then the store of this nest. */
   | { readonly sort: 'seed'; readonly nest: string }
-  /** The top of something, by its own name, cm above the sea. */
-  | { readonly sort: 'climb'; readonly name: string; readonly at: WorldPoint; readonly height: number; readonly what: string }
+  /** The top of something, by its own name, cm above the sea. `foot`: where one begins to climb, for what stands in a nest: that is written down with it. */
+  | { readonly sort: 'climb'; readonly name: string; readonly at: WorldPoint; readonly height: number; readonly what: string; readonly nest?: string; readonly foot?: { readonly at: WorldPoint; readonly height: number } }
+  /** A place in the nest of that name, `round` cm wide. `take`: something small right there, and not a room. */
+  | { readonly sort: 'place'; readonly nest: string; readonly what: string; readonly at: WorldPoint; readonly height: number; readonly round: number; readonly take?: boolean }
   /** Nothing in particular: whatever there is where she hasn't been. */
   | { readonly sort: 'explore' }
-  /** The nest she lives in. */
+  /** The nest she lives in. In the tutorial anthill it is the nursery, where she is to sleep. */
   | { readonly sort: 'home'; readonly nest: string };
 
 export interface QuestRow {
@@ -32,7 +34,7 @@ export interface QuestRow {
   readonly done: number;
   readonly of: number;
   readonly finished: boolean;
-  /** One of those she learns the game by. */
+  /** One of the lessons of the tutorial anthill, and she is in there. */
   readonly intro: boolean;
   readonly xp: number;
   /** What there is to look for, or null: she is through with it. */

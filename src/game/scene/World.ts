@@ -20,12 +20,12 @@ import { CrowdDetail, fadeReach } from '../ants/crowd';
 import { arrive } from '../ants/arrive';
 import { newBody, poseOf, STILL, type AntBody } from '../ants/body';
 import { ANT_KIND_IDS, ANT_KINDS, bodyLength, flightSpeedOf, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
-import { allowedSpeed, levelAt, levelOf, MARCH, RUSH } from '../ants/paces';
+import { allowedSpeed, easyPace, levelAt, levelOf, PACES } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
 import { tire } from '../ants/stamina';
 import { Loads } from '../carry/Loads';
 import { Colony } from '../colony/Colony';
-import { COLONY, isMate, QUIET } from '../colony/contract';
+import { COLONY, isMate, QUIET, type CallNow } from '../colony/contract';
 import { dangerNear, type Danger } from '../colony/danger';
 import { COLONY_NUMBERS } from '../colony/mind';
 import { Helpers } from '../dev/Helpers';
@@ -33,6 +33,7 @@ import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
 import { Course, STEER_RATE } from '../controls/course';
 import { LayoutBox } from '../controls/layout';
+import { Cruise } from '../controls/cruise';
 import { Pacing } from '../controls/pacing';
 import { cockpit, hushed } from '../controls/cockpit';
 import { ringOf, shareOfPush } from '../controls/thumbs';
@@ -69,11 +70,16 @@ import type { Known, NestKnown } from '../map/contract';
 import { HomeNest } from '../nest/HomeNest';
 import { prepareResidents } from '../nest/Residents';
 import { queenPlace, wakePlace, type NestPlan } from '../nest/plan';
-import { cleared, homeOf, moundAt, wakeSpot } from '../nest/site';
+import { cleared, homeOf, moundAt, SCHOOL_SITE, wakeSpot } from '../nest/site';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
 import { journalOf } from '../quest/journal';
 import type { Profile } from '../quest/profile';
 import type { Journal } from '../quest/view';
+import type { SchoolNow } from '../controls/SchoolCard';
+import { asks, isThrough as hasLearnedAll } from '../quest/quests';
+import { isIn, isVisiting, type SchoolWay } from '../school/contract';
+import { HUSK_NAME, Practice } from '../school/Practice';
+import { homeWords } from '../ui/placeNames';
 import { WayFinder } from '../ui/ways';
 import { INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
 import { NestWays } from '../nest/ways';
@@ -139,6 +145,9 @@ const MATE_KINDS = [...new Set(COLONY)];
 /** What things wear while it is measured what their colours take. */
 const PLAIN = new THREE.MeshBasicMaterial({ color: 0x8a8578 });
 
+/** Said of what needs the open ground. */
+const NOT_IN_HERE = 'Not in the tutorial anthill';
+
 const NOWHERE: readonly Aim[] = [];
 
 interface Other {
@@ -175,6 +184,10 @@ export class World {
   private readonly forage: Forage;
   /** Her quests and milestones as the screen is told of them, and what that was made of. */
   private journal: Journal | null = null;
+  /** How it is with her in the tutorial anthill, or null, and what was made of that last. */
+  private school: SchoolNow | null = null;
+  /** Her jaws on the husks there. */
+  private readonly practice: Practice;
   private readonly journalFrom: { profile: Profile | null; home: string | null } = { profile: null, home: null };
   /** Where she could travel from here, for the screen. */
   private readonly ways = new WayFinder();
@@ -220,6 +233,7 @@ export class World {
   private readonly mine: MineBox;
   private readonly layout = new LayoutBox();
   private readonly pacing = new Pacing();
+  private readonly cruise = new Cruise();
   /** Where a locked ant is headed, whether she was locked last frame, and whether she has flown since she last stood on something. */
   private readonly course = new Course();
   private wasLocked = false;
@@ -321,7 +335,8 @@ export class World {
     });
     this.setGraphics(mine.now);
     this.scene.add(this.detail.group);
-    this.home = new HomeNest({ detail: this.detail, scene: this.scene, baseHeight: (at) => island.groundAt(at), settings: options.link.settings.now, at: options.link.spawn });
+    this.home = new HomeNest({ detail: this.detail, scene: this.scene, baseHeight: (at) => island.groundAt(at), settings: options.link.settings.now, at: options.link.spawn, closed: this.closed });
+    this.practice = new Practice(this.home, link);
     const spot = { wx: 0, wz: 0 } as Parameters<GroundDetail['heightAt']>[0] & { wx: number; wz: number };
     island.objects.layOn((wx, wz) => {
       spot.wx = wx;
@@ -331,7 +346,7 @@ export class World {
     this.beacon = new BeaconView(this.detail, (at) => this.detail.heightAt(at));
     this.scene.add(this.beacon.group);
     this.surface = new CombinedSurface(this.detail, this.beacon, (at) => island.waterAt(at));
-    this.bare = new CombinedSurface(this.detail, null, (at) => island.waterAt(at));
+    this.bare = new CombinedSurface(this.detail, this.home.standing, (at) => island.waterAt(at));
 
     // A life begins on the floor of the nest, before the queen. Anywhere else that height says nothing, and she is put on the ground.
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn, this.floorAt(link.spawn)));
@@ -393,7 +408,7 @@ export class World {
       changeSetting: (id, value) => link.requestSettings({ [id as SettingId]: value }),
       onStress: link.status.state === 'solo' ? () => {
         if (this.under) {
-          this.say('Go out of the nest first');
+          this.say(this.school === null ? 'Go out of the nest first' : NOT_IN_HERE);
           return;
         }
         this.closeTests();
@@ -419,7 +434,7 @@ export class World {
         this.slow.start();
       },
       onSlowGround: () => {
-        const words = this.under ? 'Go out of the nest first' : this.body.mode !== 'surface' ? 'Stand on the ground first' : this.mine.now.groundShader === 'original' ? 'Set Ground shader to Painted once first' : '';
+        const words = this.under ? (this.school === null ? 'Go out of the nest first' : NOT_IN_HERE) : this.body.mode !== 'surface' ? 'Stand on the ground first' : this.mine.now.groundShader === 'original' ? 'Set Ground shader to Painted once first' : '';
         if (words !== '') {
           this.say(words);
           return;
@@ -434,6 +449,7 @@ export class World {
         else this.say(why, 3500);
       },
       noTravel: this.noTravel,
+      onSchool: (way) => this.goSchool(way),
       maps: this.maps,
       onCall: () => this.callForHelp(),
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
@@ -470,6 +486,17 @@ export class World {
       copy(this.body.forward, truth.forward);
       this.body.mode = truth.mode;
     });
+  }
+
+  /** The tutorial anthill while she is in it: there is no other way in or out than the host's word. */
+  private get closed(): typeof SCHOOL_SITE | null {
+    return isIn(this.options.link.profile) ? SCHOOL_SITE : null;
+  }
+
+  /** Out of the tutorial anthill or back in. The host has the last word, but of a fight only this phone knows. */
+  private goSchool(way: SchoolWay): void {
+    if (way === 'visit' && (this.fight?.fought ?? Infinity) * 1000 < FOUGHT_MS) this.say(NO_TRAVEL.fought, 3500);
+    else this.options.link.ask({ ask: 'school', way });
   }
 
   /** A height a little over the floor of the room a life begins in, or goes on in. */
@@ -596,9 +623,10 @@ export class World {
     const push = Math.hypot(input.moveX, input.moveY);
     let share: number;
     if (isFlying(body)) {
+      this.cruise.off();
       share = shareOfPush(push);
       this.pacing.carryOn(Math.min(levelOf(this.mine.now.pace), levelAt(body, body.speed, settings)));
-    } else share = this.pacing.step(input.moveX, input.moveY, Math.min(levelOf(this.mine.now.pace), body.spent ? MARCH : RUSH), dt) > 0 ? 1 : 0;
+    } else share = this.pacing.step(input.moveX, input.moveY, Math.min(levelOf(this.mine.now.pace), this.breathes(locked, dt, settings)), dt) > 0 ? 1 : 0;
     if (input.fly && !down) this.say(this.life.noWings);
     if (input.grab && !down) this.say(this.loads.press(settings));
     // With her jaws on something that others have hold of too, or that she can't lift, she keeps her feet on the ground.
@@ -608,14 +636,14 @@ export class World {
     const out = push > 0 ? (share / push) * this.loads.speed(settings) : 0;
     // For anything with her jaws she gets up first, and nobody is taken along lying down.
     if (input.grab || input.eat || this.loads.taken) body.repose = 'up';
-    if (this.loads.taken) tire(body, 'ease', dt);
+    if (this.loads.taken) tire(body, 0, settings, dt);
     // Dead, she comes down from wherever she was. On her way home she isn't anywhere yet.
     else if (down) {
       if (this.life.sleepsAt === null) stepAnt(body, { ...STILL, fly: isFlying(body) }, this.surface, settings, dt);
     } else if (this.fight?.carry(body, dt) !== true) stepAnt(body, {
-      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, rest: input.rest && !bound, turn: this.loads.turn,
+      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, rest: input.rest && !bound, turn: this.loads.turn, slowed: this.loads.speed(settings),
     }, this.surface, settings, dt);
-    if (this.life.journey === null) this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings);
+    if (this.life.journey === null) this.helpers?.update(cockpit.testing || this.closed !== null ? 0 : Number(this.mine.now.helpers), dt, settings);
     this.live(dt, settings);
     const people = link.others(), others = [...people, ...link.matesAbout(), ...this.colony.ants()];
     this.loads.step(dt, settings, others, this.surface);
@@ -661,7 +689,7 @@ export class World {
 
     this.me.finest = FINEST[this.mine.now.myAnt];
     this.me.growth = body.growth;
-    this.me.work = this.loads.workOf(link.me, settings, this.me) ?? this.fight?.work ?? this.forage.work;
+    this.me.work = this.loads.workOf(link.me, settings, this.me) ?? this.practice.work ?? this.fight?.work ?? this.forage.work;
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson && this.life.journey === null;
@@ -691,19 +719,20 @@ export class World {
     }
 
     this.maps.update({ body, looks: cockpit.bearing, aims, needs: link.life, shown: this.mine.now.minimap || cockpit.panelOpen }, dt);
-    const online = link.status.state === 'online', ways = this.ways.look(body.at, link.life.home, link.profile, online ? link.regions : undefined, online ? link.status.players : undefined);
+    const online = link.status.state === 'online', ways = this.closed !== null ? null : this.ways.look(body.at, link.life.home, link.profile, online ? link.regions : undefined, online ? link.status.players : undefined);
     cockpit.travel = ways !== null && body.mode === 'surface' && !down;
     // It is filled in when she first sees it, so that nothing it says is over before then.
     if (!this.seen) this.hud.warm();
     else this.hud.update({
-      body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
-      link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, atHome: this.home.site.name === link.life.home && this.home.hasIn(body), foe: this.fight?.now ?? null, call: { about: down || this.fight?.now?.health === 0 ? '' : this.danger.near?.what ?? (this.fight?.hunt == null ? '' : this.fight.now?.name ?? ''), now: this.fight?.now?.health === 0 ? QUIET : link.mates.callNow }, ways, journey: this.life.journey,
+      body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: this.placeWords, clock: clockText(hour),
+      link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.closed !== null ? 0 : this.island.status().loading,
+      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, school: this.schoolNow(), foe: this.fight?.now ?? null, call: this.toCallAbout(down), ways, journey: this.life.journey,
     });
   }
 
   /** Why she can't travel there just now, as far as this phone knows, or ''. The host is asked all the same, and has the last word. */
   private readonly noTravel = (to: string): string => {
+    if (this.closed !== null) return isVisiting(this.options.link.profile) ? 'Leave the tutorial anthill first' : 'Finish the tutorial first';
     const { body, loads, options: { link } } = this, fought = (this.fight?.fought ?? Infinity) * 1000;
     const no = whyNot({ dead: this.life.down, profile: link.profile, home: link.life.home, at: body.at, holds: loads.taken || loads.carrying !== '', still: body.mode === 'surface' && body.speed < STANDS ? Infinity : 0, since: Infinity, fought }, to);
     return no === null ? '' : no === 'fought' ? `You’ve just been in a fight. Wait ${Math.ceil((FOUGHT_MS - fought) / 1000)} s` : NO_TRAVEL[no];
@@ -754,6 +783,14 @@ export class World {
     danger.home = this.under ? null : dangerNear(insects, nest.at, nest.base + nest.plan.mound.height, length, COLONY_NUMBERS.ranges.far);
   }
 
+  /** What there is to call her nestmates about, and what has come of a call. In the tutorial anthill that is a husk, once it is time to learn it. */
+  private toCallAbout(down: boolean): { readonly about: string; readonly now: CallNow } {
+    const { danger, fight, options: { link: { mates: { callNow }, profile } } } = this;
+    if (this.closed !== null) return { about: this.practice.beside && asks(profile, 'call') ? HUSK_NAME : '', now: callNow };
+    if (fight?.now?.health === 0) return { about: '', now: QUIET };
+    return { about: down ? '' : danger.near?.what ?? (fight?.hunt == null ? '' : fight.now?.name ?? ''), now: callNow };
+  }
+
   private callForHelp(): void {
     const { body, danger: { near } } = this, { mates } = this.options.link;
     if (mates.callNow.state !== 'quiet') return;
@@ -761,12 +798,29 @@ export class World {
     this.fight?.calledAbout(near?.name ?? '');
   }
 
+  /** Where she is, for the top of the screen. */
+  private get placeWords(): string {
+    const { closed } = this;
+    return closed === null ? territoryName(territoryAt(this.body.at)) : homeWords(closed.name);
+  }
+
+  /** The same one until something in it changes. */
+  private schoolNow(): SchoolNow | null {
+    const { profile } = this.options.link, was = this.school;
+    if (!isIn(profile)) return (this.school = null);
+    const visits = isVisiting(profile), through = hasLearnedAll(profile), mayGo = visits || this.options.link.settings.now.allowSkipping > 0;
+    if (was === null || was.visits !== visits || was.through !== through || was.mayGo !== mayGo) this.school = { visits, through, mayGo };
+    return this.school;
+  }
+
   /** Her jaws, and what they have hold of. */
   private battle(held: boolean, down: boolean, length: number, dt: number): void {
-    const { fight, body, me } = this;
-    if (fight === null) return;
+    const { fight, body, me } = this, busy = down || cockpit.testing || this.loads.taken || this.loads.carrying !== '' || this.life.journey !== null;
+    // In the tutorial anthill there is nobody to fight, and there are husks to try it on.
+    this.practice.update({ body, view: me, length, dt, held, idle: busy || this.closed === null });
+    if (fight === null || this.closed !== null) return;
     // With something in her jaws already, and down in her own nest, there is nothing to bite.
-    const idle = down || cockpit.testing || this.under || this.loads.taken || this.loads.carrying !== '' || this.life.journey !== null;
+    const idle = busy || this.under;
     this.say(fight.update({ body, view: me, length, dt, held, idle }));
   }
 
@@ -813,6 +867,7 @@ export class World {
   /** The nest, and whether there is anything to be seen outside it. */
   private stayIn(dt: number): void {
     const { home, detail, body } = this, { lx, lz } = toLocal(body.at);
+    home.eye = this.passes.near;
     home.update(this.feet.set(lx, body.height, lz), this.passes.near.position, this.options.link.settings.now, dt);
     detail.resting = home.deep;
     this.fight?.burrow.update(this.feet, this.passes.near.position);
@@ -839,7 +894,7 @@ export class World {
     const { life, body, controls, island } = this, travels = life.journey !== null, bed = life.wakes((at) => (travels ? shareThere(island, at) : island.readyAt(at))), at = bed ?? life.sleepsAt;
     controls.unlock('player');
     body.speed = 0;
-    if (at !== null) this.wakeAtHome(at);
+    if (at !== null) this.wakeAtHome(at, life.stood);
     if (bed === null) return;
     body.repose = 'up';
     // A journey is no rest.
@@ -848,16 +903,18 @@ export class World {
     body.spent = false;
   }
 
-  /** On the floor of that room, on her feet. */
-  private wakeAtHome(at: WorldPoint): void {
+  /** On the floor of that room, on her feet. Or as she `stood` there before. */
+  private wakeAtHome(at: WorldPoint, stood: WorldLink['stood'] = null): void {
     const { body } = this;
+    this.home.closed = this.closed;
     this.home.settle(at);
     body.at = worldPoint(at.wx, at.wz);
     body.height = this.surface.groundAt(body.at, this.floorAt(at));
     set(body.up, 0, 1, 0);
     body.mode = 'surface';
-    arrive(body, null, this.surface);
-    this.faceHome();
+    arrive(body, stood, this.surface);
+    if (stood === null) this.faceHome();
+    else this.camera.startAfresh(null);
   }
 
   /** The ant of this id as she is drawn, or null when she isn't. */
@@ -894,7 +951,7 @@ export class World {
   private stir(others: readonly RemoteAnt[], dt: number): void {
     const { insects, body } = this;
     if (insects === null) return;
-    if (this.under || this.stress?.on === true) {
+    if (this.under || this.closed !== null || this.stress?.on === true) {
       insects.rest();
       return;
     }
@@ -926,6 +983,13 @@ export class World {
         screen: `${window.innerWidth} × ${window.innerHeight}`, sharpness: this.sharpness,
       },
     };
+  }
+
+  /** The pace her breath lets her go at just now. Cruise control saves it for her, and says so. */
+  private breathes(locked: boolean, dt: number, settings: WorldSettings): number {
+    const { body, cruise } = this, saved = cruise.eases, most = cruise.most(body, locked, settings, dt), chosen = levelOf(this.mine.now.pace), easy = easyPace(body, settings);
+    if (locked && cruise.eases !== saved && chosen > easy) this.say(cruise.eases ? `Low on stamina. Cruising at ${PACES[easy - 1].name} for a while` : `Rested. Back to ${PACES[chosen - 1].name}`);
+    return cockpit.most = most;
   }
 
   /** Everything outside the thumbs that ends a locked run. */

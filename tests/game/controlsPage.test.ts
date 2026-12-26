@@ -285,12 +285,13 @@ describe('the buttons', () => {
     expect(pick('tray').hidden).toBe(true);
   });
 
-  it('show how fast she really is, which pace that is, and dim Rush while she is out of breath', () => {
+  it('show how fast she really is, which pace that is, and dim those her breath doesn’t let her go at', () => {
     const c = thumbs();
     const h = screen();
     const body = newBody('worker', world(0, 0), 0);
-    const now = (speed: number, spent = false): string[] => {
-      Object.assign(body, { speed, spent });
+    const now = (speed: number, most = 5): string[] => {
+      Object.assign(body, { speed });
+      cockpit.most = most;
       for (let i = 0; i < 60; i++) {
         h.update(hudFrame('worker', { body }));
         c.read();
@@ -304,9 +305,13 @@ describe('the buttons', () => {
     expect(now(5)).toEqual(['pace-scout']);
     expect(now(16)).toEqual(['pace-rush']);
     expect(pick('speed').textContent).toBe('16.0 cm/s');
-    expect(now(10, true)).toEqual(['pace-march']);
-    expect(pace('rush').classList.contains('is-resting')).toBe(true);
-    expect(pace('march').classList.contains('is-resting')).toBe(false);
+    const dimmed = (): string[] => ['creep', 'forage', 'scout', 'march', 'rush'].filter((name) => pace(name).classList.contains('is-resting'));
+    expect(dimmed()).toEqual([]);
+    expect(now(5, 3)).toEqual(['pace-scout']);
+    expect(dimmed()).toEqual(['march', 'rush']);
+    // On her way back up a pace is hers again as soon as she is given any of it.
+    now(7, 3.4);
+    expect(dimmed()).toEqual(['rush']);
   });
 
   it('let a mouse take hold of the stick itself, and look round everywhere else', () => {
@@ -881,10 +886,13 @@ describe('the menu panel', () => {
 
   it('lists every setting, and only the ones in the game can be moved', () => {
     screen();
-    const live = SETTING_SPECS.filter((s) => s.live), tried = live.filter((s) => s.group === 'fight');
-    expect(ui.querySelectorAll('.set-world .set-dial')).toHaveLength(live.length - tried.length);
-    // How a worm fights is tried out on the DEV page, where there is one.
-    expect(tried).toHaveLength(6);
+    const live = SETTING_SPECS.filter((s) => s.live), tried = live.filter((s) => s.group === 'fight' || s.group === 'stamina'), later = live.filter((s) => s.group === 'tutorial');
+    expect(ui.querySelectorAll('.set-world .set-dial')).toHaveLength(live.length - tried.length - later.length);
+    // Whether the tutorial has to be gone through is for custom rooms one day, and only on the DEV page so far.
+    expect(later).toHaveLength(2);
+    expect(ui.querySelector('.set-world')?.textContent).not.toMatch(/tutorial/i);
+    // How a worm fights and what running costs are tried out on the DEV page, where there is one.
+    expect(tried).toHaveLength(9);
     const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onLeave: () => {}, onRecord: () => {}, version: 'v' });
     expect(h.element.querySelectorAll('.set-dev .set-dial')).toHaveLength(tried.length);
     h.dispose();

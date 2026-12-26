@@ -6,13 +6,15 @@
  * What was brought down (`lastsMinutes`) is the other way about: there is none until somebody says so, none comes back, and
  * when it is eaten or spoiled it is forgotten. With it goes how what is left is spread along its body (`harvest/parts.ts`).
  *
+ * And what there is in the tutorial anthill never gets less at all, so that nobody there can take it from the others.
+ *
  * The host keeps the one that counts, so two who ask for the same thing are served one after the other and can never both
  * have it. A phone keeps a copy to know what there is to be had.
  *
  * Pure. The server runs this file.
  */
 import { evenParts, readParts, takeParts } from '../harvest/parts';
-import { DREGS, FOODS, foodOf } from './foods';
+import { DREGS, FOODS, foodOf, isEndless } from './foods';
 
 export interface SourceState {
   readonly name: string;
@@ -61,6 +63,7 @@ export class Stock {
 
   /** So much of it is gone. `along`: where on an animal, 0 the head .. 1 the end. Returns how it is now, for telling everybody. */
   take(name: string, amount: number, worldMs: number, along = 1): SourceState {
+    if (isEndless(name)) return this.now(name, worldMs);
     const had = this.left(name, worldMs), left = Math.max(0, had - Math.max(0, amount)), was = this.touched.get(name);
     const now = spoils(name) && was !== undefined ? { name, left, at: was.at, parts: readParts(takeParts(was.parts ?? evenParts(had), had - left, along), left) ?? evenParts(left) } : { name, left, at: Math.round(worldMs) };
     this.put(now);
@@ -77,6 +80,7 @@ export class Stock {
 
   /** How it is with a source, whatever that is: known from earlier or heard from the host. */
   put(state: SourceState): void {
+    if (isEndless(state.name)) return;
     this.touched.delete(state.name);
     this.touched.set(state.name, state);
   }

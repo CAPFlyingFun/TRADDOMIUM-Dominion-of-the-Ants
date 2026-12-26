@@ -11,7 +11,9 @@ import { MOST_STORED, readThing } from '../../src/game/net/things';
 import { MOST_FOUND, newProfile, readProfile } from '../../src/game/quest/profile';
 import { regionAt, regionOf, REGIONS } from '../../src/game/world/regions';
 import { START } from '../../src/game/world/start';
-import { Room } from './netRig';
+import { PROTOCOL } from '../../src/game/net/protocol';
+import { BEFORE } from '../../src/game/school/contract';
+import { OUTSIDE, Room } from './netRig';
 
 const HOLD = [0, 0, 512, 0, 0, 0, 0, 0, 0, 0, 1];
 
@@ -39,6 +41,9 @@ describe('regions', () => {
   });
 });
 
+/** Whoever is in a save has begun already: the tutorial anthill is behind her, or there was none. */
+const BEGUN = { ...newProfile(), school: BEFORE };
+
 describe('a world from before there were quests', () => {
   it('goes on with everything as it was: where she stood, how grown, what she knew, what she had moved', async () => {
     const room = new Room({ bornAs: 0.6 }), a = room.phone('p-anna', { kind: 'flyer' });
@@ -55,7 +60,7 @@ describe('a world from before there were quests', () => {
     expect(now.pose).toEqual(her.pose);
     expect(now.life).toEqual({ ...life, lived: 0 });
     expect(now.life).toMatchObject({ home: 'n:0' });
-    expect(now.profile).toEqual(newProfile());
+    expect(now.profile).toEqual(BEGUN);
     expect(again.things).toEqual(saved.things);
     expect(again.bornAt - again.at!).toBe(saved.bornAt - saved.at!);
   });
@@ -69,9 +74,9 @@ describe('what a player has done', () => {
     one.regions.push('kealia');
     one.found.push('s:grass:1594.-572.2900');
     expect(readProfile(JSON.parse(JSON.stringify(one)))).toEqual(one);
-    for (const no of [null, 5, [], { quests: 3, tally: 'x', regions: {}, found: null }]) expect(readProfile(no)).toEqual(newProfile());
+    for (const no of [null, 5, [], { quests: 3, tally: 'x', regions: {}, found: null }]) expect(readProfile(no)).toEqual(BEGUN);
     expect(readProfile({ quests: [{ id: 'A B', nest: 'n:0', status: 'open' }, { id: 'ok', nest: 'x', status: 'open' }], tally: { drunk: -4, eaten: NaN, walked: Infinity, x: 1 }, regions: ['atlantis', 'poipu', 'poipu'] }))
-      .toEqual({ ...newProfile(), regions: ['poipu'] });
+      .toEqual({ ...BEGUN, regions: ['poipu'] });
     expect(readProfile({ found: Array.from({ length: MOST_FOUND + 50 }, (_, i) => `f${i}`) }).found).toHaveLength(MOST_FOUND);
   });
 });
@@ -83,7 +88,7 @@ describe('bringing food home', () => {
     const host = new Host(0, { alone: true }), heard: Record<string, unknown>[] = [], link = host.connect({ send: (m) => { if (!(m instanceof Uint8Array)) heard.push(m as unknown as Record<string, unknown>); }, close: () => {} }, 0);
     let t = 0;
     const say = (m: unknown): void => host.receive(link, m, (t += 100));
-    say({ kind: 'hello', protocol: 6, player: 'p-anna', name: 'Anna', ant: 'worker', settings: {}, again: false });
+    say({ kind: 'hello', protocol: PROTOCOL, player: 'p-anna', name: 'Anna', ant: 'worker', settings: OUTSIDE, again: false });
     return { say, heard, host };
   }
   const delivered = (heard: Record<string, unknown>[]): unknown[] => heard.filter((m) => m.kind === 'happened' && (m.happened as { what: string }).what === 'delivered');

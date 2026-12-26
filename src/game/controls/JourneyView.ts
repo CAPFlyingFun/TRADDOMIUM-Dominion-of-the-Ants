@@ -14,6 +14,8 @@ export interface Journey {
   readonly to: string;
   /** How much of the ground there has come, 0..1. */
   readonly share: number;
+  /** What to say of it instead of where it goes. */
+  readonly words?: string;
 }
 
 export class JourneyView {
@@ -54,7 +56,7 @@ export class JourneyView {
       this.to = journey.to;
       this.share = -1;
       this.lifting = 0;
-      this.words.textContent = wayWords(journey.to);
+      this.words.textContent = journey.words ?? wayWords(journey.to);
       element.classList.remove('is-going');
       element.hidden = false;
     }

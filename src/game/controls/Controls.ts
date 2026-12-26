@@ -21,7 +21,7 @@
  * it was, never locks her, and everything in the paragraph above unlocks her too,
  * except the lifting of fingers, which is the whole point of it.
  */
-import { PACES, type PaceId } from '../ants/paces';
+import { PACES, RUSH, type PaceId } from '../ants/paces';
 import { MineBox } from '../mine';
 import { cockpit, clearCockpit, hushed } from './cockpit';
 import type { Point } from './design';
@@ -389,7 +389,7 @@ export class Controls {
     const { flies, tooYoung, flying, spent, firstPerson, editing } = cockpit, repose = editing ? 'up' : cockpit.repose, grab = editing ? 'ready' : cockpit.grab, eat = editing ? 'eat' : cockpit.eat, eatDim = cockpit.eatDim && !editing, eatOwn = cockpit.eatOwn && !editing, eatStore = cockpit.eatStore && !editing, travel = editing || cockpit.travel, bite = editing || cockpit.bite;
     const panelOpen = hushed();
     if (panelOpen) this.picker.open(false);
-    this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, spent, flying: flying && !editing });
+    this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, most: editing ? RUSH : cockpit.most, flying: flying && !editing });
     // The buttons have a layout for each. While they are being arranged, the tab says which.
     const air = editing ? this.layout.mode === 'air' : flying;
     this.layout.turn(air ? 'air' : 'ground');

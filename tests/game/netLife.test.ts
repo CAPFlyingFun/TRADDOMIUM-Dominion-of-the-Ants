@@ -19,7 +19,7 @@ import { PROTOCOL } from '../../src/game/net/protocol';
 import { readSpotOut } from '../../src/game/net/things';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
-import { Room, type Phone } from './netRig';
+import { Room, type Phone, OUTSIDE } from './netRig';
 
 const HOLD = [0, 0, 512, 0, 0, 0, 0, 0, 0, 0, 1];
 /** A drop of dew near the nest, by its name, and the empty place of another. */
@@ -260,11 +260,12 @@ describe('eating and drinking', () => {
       a.link.ask({ ask: 'drink', from });
       await room.run(700);
     }
-    // 35 for a new taste and 65 for the first quest.
-    expect(a.link.life).toMatchObject({ level: 2, xp: 0, firsts: ['drink:dew'] });
+    // 35 for a new taste and 40 for the first quest.
+    expect(a.link.life).toMatchObject({ level: 1, xp: 75, firsts: ['drink:dew'] });
     a.link.ask({ ask: 'eat', from: 'n:0' });
     await room.run(700);
-    expect(a.link.life.xp).toBe(80);
+    // What the store has is no find.
+    expect(a.link.life).toMatchObject({ level: 2, xp: 10 });
     expect(a.link.life.firsts).toEqual(['drink:dew', 'eat:honeydew']);
   });
 
@@ -377,7 +378,7 @@ describe('a world of her own', () => {
   };
   let kept: RoomSave | null = null;
   const open = async (): Promise<WorldLink> => {
-    const link = openLocalWorld({ identity: me, settings: DEFAULT_SETTINGS, saved: kept, keep: (w) => { kept = JSON.parse(JSON.stringify(w)) as RoomSave; } });
+    const link = openLocalWorld({ identity: me, settings: OUTSIDE, saved: kept, keep: (w) => { kept = JSON.parse(JSON.stringify(w)) as RoomSave; } });
     await link.ready;
     return link;
   };
@@ -398,7 +399,7 @@ describe('a world of her own', () => {
     const again = await open();
     // Fifty hours on, and she is no hungrier.
     expect(again.life.food).toBeCloseTo(was.food, 2);
-    expect(again.life).toMatchObject({ growth: expect.closeTo(was.growth, 3), level: 2, xp: 0, firsts: ['drink:dew'] });
+    expect(again.life).toMatchObject({ growth: expect.closeTo(was.growth, 3), level: 1, xp: 75, firsts: ['drink:dew'] });
     expect(again.stock.left(DEW, again.worldMs()) / (FOODS.dew.holds - BITE * 50)).toBeCloseTo(1, 1);
     again.close();
   });

@@ -16,6 +16,7 @@ import { PROTOCOL, readHostMessage, readPhoneMessage } from '../../src/game/net/
 import { readThing, type ThingState } from '../../src/game/net/things';
 import { DEFAULT_SETTINGS, HARVEST, WORM } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
+import { OUTSIDE } from './netRig';
 
 const HOLD = [0, 0, 512, 0, 0, 0, 0, 0, 0, 0, 1], sum = (v: readonly number[]): number => v.reduce((s, n) => s + n, 0);
 const DEAD = 'i:earthworm:1594.-572.80', BIG = FOODS.meat.holds;
@@ -177,7 +178,7 @@ describe('the host', () => {
     let t = start;
     const link = host.connect({ send: (m) => { if (!(m instanceof Uint8Array)) heard.push(readHostMessage(JSON.parse(JSON.stringify(m))) as unknown as Record<string, unknown>); }, close: () => {} }, t);
     const say = (m: unknown): void => host.receive(link, m as never, (t += 100));
-    say({ kind: 'hello', protocol: PROTOCOL, player: 'p-anna', name: 'Anna', ant: 'worker', settings: {}, again: false });
+    say({ kind: 'hello', protocol: PROTOCOL, player: 'p-anna', name: 'Anna', ant: 'worker', settings: OUTSIDE, again: false });
     const save = (): RoomSave => JSON.parse(JSON.stringify(host.save(t))) as RoomSave;
     return { say, ask: (a) => say({ kind: 'ask', ask: a }), heard, host, save, things: () => save().things ?? [], left: () => save().sources?.find((s) => s.name === DEAD)?.left ?? 0, stock: (host as unknown as { keeper: { stock: Stock } }).keeper.stock };
   }

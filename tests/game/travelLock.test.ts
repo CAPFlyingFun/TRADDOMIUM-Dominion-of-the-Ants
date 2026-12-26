@@ -1,10 +1,11 @@
 /** The movement lock: cruise control that steers only when she is steered. */
 import { describe, expect, it } from 'vitest';
 import { newBody, type AntBody } from '../../src/game/ants/body';
-import { bodyLength, sprintSpeedOf } from '../../src/game/ants/kinds';
+import { bodyLength } from '../../src/game/ants/kinds';
 import { stepAnt } from '../../src/game/ants/motion';
-import { MARCH, RUSH, speedAt } from '../../src/game/ants/paces';
+import { levelOf, MARCH, RUSH, speedAt } from '../../src/game/ants/paces';
 import { Course, STEER_RATE } from '../../src/game/controls/course';
+import { Cruise } from '../../src/game/controls/cruise';
 import { Pacing } from '../../src/game/controls/pacing';
 import { LOCK_LANE, STICK_RADIUS, STICK_SIZE, Thumbs } from '../../src/game/controls/thumbs';
 import { STUCK_SECONDS, TravelLock } from '../../src/game/controls/travelLock';
@@ -20,7 +21,7 @@ const NORTH = v3(0, 0, 1);
 interface Run { body: AntBody; course: Course; go(seconds: number, steer?: number, each?: () => void): void; readonly x: number; readonly z: number }
 /** She is locked at once, as `World.ts` does it: a full push ahead that nobody holds. */
 function locked(where: Place, kind: 'worker' | 'soldier' | 'flyer' = 'worker', thumb: [number, number] = [0, 1], chosen = RUSH): Run {
-  const body = newBody(kind, world(OX, OZ), 0), course = new Course(), pacing = new Pacing();
+  const body = newBody(kind, world(OX, OZ), 0), course = new Course(), pacing = new Pacing(), cruise = new Cruise();
   course.begin(body, NORTH, ...thumb);
   return {
     body, course,
@@ -29,7 +30,7 @@ function locked(where: Place, kind: 'worker' | 'soldier' | 'flyer' = 'worker', t
     go(seconds, steer = 0, each) {
       for (let t = 0; t < seconds - 1e-9; t += DT) {
         const { look, right } = course.update(body, steer * STEER_RATE * DT, DT);
-        const pace = pacing.step(0, 1, body.spent ? Math.min(chosen, MARCH) : chosen, DT);
+        const pace = pacing.step(0, 1, Math.min(chosen, cruise.most(body, true, DEFAULT_SETTINGS, DT)), DT);
         stepAnt(body, { moveX: 0, moveY: 1, look, right, pace, fly: false, lift: 0 }, where.surface, DEFAULT_SETTINGS, DT);
         each?.();
       }
@@ -125,23 +126,40 @@ describe('a locked ant', () => {
     expect(high).toBeGreaterThan(5);
   });
 
-  it('runs on when she is out of breath, gets it back, and sprints again', () => {
-    const run = locked(place([]));
-    // Nearly out of it to begin with.
-    run.body.stamina = 0.05;
-    const seen: { spent: boolean; speed: number }[] = [];
-    run.go(90, 0, () => seen.push({ spent: run.body.spent, speed: run.body.speed }));
-    const top = sprintSpeedOf('worker', DEFAULT_SETTINGS), march = speedAt('worker', MARCH, DEFAULT_SETTINGS);
-    const settled = seen.slice(180);
-    expect(Math.min(...settled.map((s) => s.speed))).toBeGreaterThan(march * 0.98);
-    expect(Math.max(...settled.map((s) => s.speed))).toBeLessThan(top * 1.001);
-    // Without breath the lock gets her no faster than a march.
-    settled.forEach((s, i) => { if (s.spent && settled[i - 15]?.spent) expect(s.speed).toBeLessThan(march * 1.01); });
-    // Rush, breath, rush: three changes in 90 seconds, not a flicker.
-    let changes = 0;
-    for (let i = 1; i < seen.length; i++) if (seen[i].spent !== seen[i - 1].spent) changes += 1;
-    expect(changes).toBe(3);
-    expect(Math.max(...seen.slice(60 * 50).map((s) => s.speed))).toBeCloseTo(top, 1);
+  it('saves her breath before it is gone: on at a Scout’s pace until there is plenty again, then little by little back to what was picked', () => {
+    for (const [chosen, name] of [[RUSH, 'rush'], [MARCH, 'march']] as const) {
+      const run = locked(place([]), 'worker', [0, 1], chosen), scout = speedAt('worker', levelOf('scout'), DEFAULT_SETTINGS), full = speedAt('worker', chosen, DEFAULT_SETTINGS);
+      run.body.stamina = 0.2;
+      const seen: number[] = [];
+      let least = 1;
+      run.go(chosen === RUSH ? 420 : 900, 0, () => {
+        seen.push(run.body.speed);
+        least = Math.min(least, run.body.stamina);
+        expect(run.body.spent).toBe(false);
+      });
+      expect(least).toBeGreaterThan(0.14);
+      const settled = seen.slice(180);
+      expect(Math.min(...settled)).toBeGreaterThan(scout * 0.98);
+      // Never to and fro: twenty minutes would have only a handful of changes.
+      const slow = seen.map((s) => s < (scout + full) / 2);
+      let changes = 0;
+      for (let i = 181; i < slow.length; i += 1) if (slow[i] !== slow[i - 1]) changes += 1;
+      expect(changes, name).toBeLessThanOrEqual(6);
+      expect(changes, name).toBeGreaterThanOrEqual(2);
+      // Building up takes a second and a half to a pace.
+      const from = slow.findIndex((s, i) => i > 600 && slow[i - 1] && !s);
+      expect(seen[from + 30] - seen[from]).toBeLessThan(full - scout);
+    }
+  });
+
+  it('isn’t minded for a thumb that is on the stick, but for one that has nothing left', () => {
+    const cruise = new Cruise(), her = { kind: 'worker', growth: 1, stamina: 0.05, spent: false } as const;
+    expect(cruise.most(her, false, DEFAULT_SETTINGS, DT)).toBe(RUSH);
+    expect(cruise.most({ ...her, spent: true }, false, DEFAULT_SETTINGS, DT)).toBe(levelOf('scout'));
+    expect(cruise.most(her, true, DEFAULT_SETTINGS, DT)).toBe(levelOf('scout'));
+    // Between the two marks nothing changes, and letting go of the lock gives everything back at once.
+    expect(cruise.most({ ...her, stamina: 0.5 }, true, DEFAULT_SETTINGS, DT)).toBe(levelOf('scout'));
+    expect(cruise.most({ ...her, stamina: 0.5 }, false, DEFAULT_SETTINGS, DT)).toBe(RUSH);
   });
 
   it('keeps to the pace that was chosen, for as long as she is locked', () => {
@@ -151,7 +169,8 @@ describe('a locked ant', () => {
       run.go(60, 0, () => { fastest = Math.max(fastest, run.body.speed); });
       expect(fastest).toBeLessThan(speed * 1.001);
       expect(run.body.speed).toBeCloseTo(speed, 1);
-      expect(run.body.stamina).toBe(1);
+      // At March a little goes all the while. Slower than that, none.
+      expect(run.body.stamina).toBeCloseTo(speed === 10 ? 0.9 : 1, 1);
     });
   });
 

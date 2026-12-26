@@ -3,29 +3,32 @@
  * screen itself that shows what is meant: a thumb that slides where hers is to, or a ring round the button or the bars it is
  * about. It turns green when she has done it, and is gone.
  *
- * A tap opens it: a little more to read, and the button that ends the tutorial. In the settings it can be begun again.
+ * A tap opens it: a little more to read, and the button that skips the tutorial, or outside the one that ends the tips. In the
+ * settings both can be had again.
  */
 import type { Lessons } from '../lessons/Lessons';
 import type { Lesson, Shown } from '../lessons/list';
+import { Beside, boxesOf, BUTTONS } from './beside';
+import type { SchoolNow } from './SchoolCard';
 import { ICONS } from './icons';
 
 /** Points round what is pointed at, and frames between two looks at where that is now: a piece can be moved, and a phone turned. */
 const ROUND = 7, LOOKS = 20;
 /** Where a thumb looks round: on what glass is free right of the ant, so far down as a share of the screen. It needs so many points for itself, goes so far to either side at the most, and stays so far from her. */
 const SLIDE = { y: 0.62, thumb: 26, far: 48, ant: 34, to: 0.86 } as const;
-/** What may stand there, and in the way of the card: the pieces round it and the thumb's buttons. */
-const BUTTONS = ['fly', 'hop', 'land', 'grab', 'eat', 'bite', 'rest', 'travel'] as const, PIECES = ['map', 'quests', ...BUTTONS] as const;
-/** The card may reach so far over a button's box, points, which are hexagons mostly, and stands so far beside it otherwise. */
-const OVER = 8, BESIDE = 6;
+/** What may stand there. */
+const PIECES = ['map', 'quests', ...BUTTONS] as const;
 
-const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'bite', 'call', 'rest', 'fly']);
+const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'bite', 'call', 'rest', 'fly', 'hop']);
 /** With these the button that ends it all shows without a tap. */
-const FIRST: ReadonlySet<string> = new Set(['look', 'walk']);
+const FIRST: ReadonlySet<string> = new Set(['look', 'walk', 'pace']);
 
 export interface LessonCardOptions {
   readonly lessons: Lessons;
   /** The piece of the layout of this id, or null. */
   readonly piece: (id: string) => HTMLElement | null;
+  /** She wants to skip the tutorial. */
+  readonly onSkip: () => void;
 }
 
 export class LessonCard {
@@ -34,13 +37,14 @@ export class LessonCard {
   readonly pointer = document.createElement('div');
   private shown: Lesson | null = null;
   private praised = false;
+  private school: SchoolNow | null = null;
   private frames = 0;
   private at = '';
-  /** How far it has moved to the left to be clear of the buttons, points. */
-  private aside = 0;
+  private readonly beside: Beside;
 
   constructor(private readonly options: LessonCardOptions) {
     const { element, pointer } = this, { lessons } = options;
+    this.beside = new Beside(element, options.piece);
     element.className = 'hud-lesson';
     element.hidden = true;
     element.setAttribute('role', 'status');
@@ -58,6 +62,11 @@ export class LessonCard {
     };
     on('.lesson-line', () => this.open(!lessons.reading));
     on('.lesson-skip', () => {
+      if (this.shown?.quest !== undefined) {
+        this.open(false);
+        options.onSkip();
+        return;
+      }
       lessons.set(false);
       this.show(true);
     });
@@ -70,11 +79,12 @@ export class LessonCard {
     element.querySelector('.lesson-line')?.setAttribute('aria-expanded', String(on));
   }
 
-  /** Once a frame. `free`: nothing else is being said just now. */
-  show(free: boolean): void {
+  /** Once a frame. `free`: nothing else is being said just now. `school`: how it is with her in the tutorial anthill. */
+  show(free: boolean, school: SchoolNow | null = null): void {
     const { element, pointer, options: { lessons } } = this, now = free ? lessons.now : null;
-    if (now !== this.shown || lessons.praised !== this.praised) {
+    if (now !== this.shown || lessons.praised !== this.praised || school !== this.school) {
       this.shown = now;
+      this.school = school;
       this.praised = lessons.praised;
       this.frames = 0;
       this.at = '';
@@ -83,12 +93,16 @@ export class LessonCard {
       if (now !== null) {
         (element.querySelector('span') as HTMLElement).textContent = now.words;
         (element.querySelector('p') as HTMLElement).textContent = now.more;
+        const skip = element.querySelector('.lesson-skip') as HTMLElement;
+        skip.textContent = now.quest === undefined ? 'No more tips' : school?.visits === true ? 'Leave the tutorial' : 'Skip tutorial';
+        // Out of the tutorial anthill only where the world lets her go.
+        skip.hidden = now.quest !== undefined && school?.mayGo !== true;
         element.classList.toggle('is-first', FIRST.has(now.id));
         this.open(lessons.reading && !lessons.praised);
       }
     }
     const looks = this.frames++ % LOOKS === 0;
-    if (now !== null && looks) this.clear();
+    if (now !== null && looks) this.beside.look();
     if (now === null || lessons.praised || now.shown === null) {
       if (!pointer.hidden) pointer.hidden = true;
       return;
@@ -96,26 +110,11 @@ export class LessonCard {
     if (looks) this.point(now.shown);
   }
 
-  private boxes(ids: readonly string[]): DOMRect[] {
-    return ids.flatMap((id) => this.options.piece(id)?.getBoundingClientRect() ?? []).filter((b) => b.width > 0);
-  }
-
-  /** It hangs under the quests, where they are put and where the thumb's buttons may be: then it stands beside those. */
-  private clear(): void {
-    const { element, aside } = this, own = element.getBoundingClientRect(), right = own.right + aside, left = own.left + aside;
-    let by = 0;
-    for (const b of this.boxes(BUTTONS)) if (b.top + OVER < own.bottom && b.bottom > own.top && b.left < right && b.right > left) by = Math.max(by, right - b.left + BESIDE);
-    if (left - by < 0) by = 0;
-    if (Math.abs(by - aside) < 1) return;
-    this.aside = by;
-    element.style.transform = by === 0 ? '' : `translateX(${(-by * (element.offsetWidth / own.width)).toFixed(1)}px)`;
-  }
-
   /** The free glass to the right of her: its middle, and how far a thumb can go to either side of that. */
   private glass(): { x: number; y: number; far: number } {
     const { y: down, thumb, far, ant, to: most } = SLIDE, y = innerHeight * down, from = innerWidth / 2 + ant;
     let to = innerWidth * most;
-    for (const b of [...this.boxes(PIECES), this.element.getBoundingClientRect()]) if (b.left > from && b.top < y + thumb && b.bottom > y - thumb) to = Math.min(to, b.left);
+    for (const b of [...boxesOf(this.options.piece, PIECES), this.element.getBoundingClientRect()]) if (b.left > from && b.top < y + thumb && b.bottom > y - thumb) to = Math.min(to, b.left);
     return { x: (from + to) / 2, y, far: Math.max(0, Math.min(far, (to - from) / 2 - thumb)) };
   }
 

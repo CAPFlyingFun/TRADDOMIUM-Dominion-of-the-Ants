@@ -44,7 +44,7 @@ import { fallen, fallSpeed, fallTime, turnOnto } from '../ground/settle';
 import type { SurfaceWorld } from '../ground/surface';
 import type { Laid, ThingStore } from '../ground/thingStore';
 import { LOOK } from '../ground/things';
-import { nestNear } from '../nest/catalog';
+import { siteAt } from '../nest/catalog';
 import { roomOf } from '../nest/plan';
 import type { RemoteAnt, WorldLink } from '../net/link';
 import { holdFor, MOST_HANDS, readHoldOut, readSpotOut, spotOf, type Holder, type ThingState, type WireHold, type WireSpot } from '../net/things';
@@ -385,7 +385,7 @@ export class Loads {
   private bringHome(name: string, at: WireSpot, { wx, height, wz }: Place): void {
     const { detail, link } = this, { nest } = detail;
     if (nest === null || !nest.holds(wx, height + OVER, wz, detail.heightAt(world(wx, wz)))) return;
-    const to = nestNear(nest.at, 1), store = to === null ? null : placeOf(to.name, link.settings.now.nestDesign), room = roomOf(nest.plan, 'food');
+    const to = siteAt(nest.at), store = to === null ? null : placeOf(to.name, link.settings.now.nestDesign), room = roomOf(nest.plan, 'food');
     // Where she let go of it is all the host knows. Where it lies is what everybody sees.
     const letGo = readSpotOut(at).at, isIn = (x: number, z: number): boolean => store !== null && Math.hypot(x - store.wx, z - store.wz) < store.within;
     if (to !== null && isIn(letGo.x, letGo.z) && isIn(wx, wz) && Math.abs(height - nest.base - room.at.y) < room.high) link.ask({ ask: 'deliver', thing: name, to: to.name });

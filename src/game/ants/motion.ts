@@ -36,7 +36,6 @@ export function stepAnt(body: AntBody, wish: AntIntent, ground: SurfaceWorld, se
   const asked = Math.min(1, Math.hypot(wish.moveX, wish.moveY));
   // Down on the ground, or not quite up yet, nothing she is asked for comes of it.
   const down = lies(body, notes, wish, asked > 0.02, dt), intent = down ? { ...wish, moveX: 0, moveY: 0, fly: false, jump: false } : wish;
-  const push = down ? 0 : asked, pushed = push > 0.02;
 
   if (intent.fly && canFly(body)) {
     if (body.mode === 'air' && notes.flying) drop(body, notes);

@@ -4,6 +4,7 @@ import { rateOf } from '../../src/game/ants/stamina';
 import { MARCH, RUSH } from '../../src/game/ants/paces';
 import type { Life } from '../../src/game/life/life';
 import { numberOf } from '../../src/game/life/stats';
+import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { fromWire, newWirePose, readPose, toWire, writePose } from '../../src/game/net/pose';
 import { place, push, rod, Walker } from './antsWorlds';
 import { Room } from './netRig';
@@ -78,7 +79,7 @@ describe('what it is worth', () => {
       expect(inASecond()).toBeCloseTo(standing * 3, 5);
       w.step(press, 1e-9);
       expect(inASecond()).toBeCloseTo(standing * 5, 5);
-      expect(rateOf(w.body, 'none')).toBe(0);
+      expect(rateOf(w.body, 'none', DEFAULT_SETTINGS)).toBe(0);
     }
   });
 });
