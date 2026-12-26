@@ -28,6 +28,7 @@ import { newHit, type SurfaceWorld } from '../ground/surface';
 import { INSECT_DETAIL } from '../settings';
 import { Seats } from './seats';
 import { awayFromNest, disturbanceOf, onNest, SITTING, WILD, WILD_IDS, type Ground, type Passer } from './wild';
+import { Underway } from './worm/underway';
 import { WormView } from './worm/WormView';
 
 export interface InsectsOptions {
@@ -42,6 +43,8 @@ export interface InsectsOptions {
   readonly weather: () => CreatureWeather;
   /** The ground with everything that lies and grows on it, but none of the insects. */
   readonly still: SurfaceWorld;
+  /** Only that, without the ground. */
+  readonly lying: SurfaceWorld;
   readonly nest: () => Ground;
   /** How many dots tall one so long comes out so far from the eye, cm. */
   readonly dotsAt: (length: number, distance: number) => number;
@@ -101,7 +104,8 @@ export class Insects {
       },
       resourcesOf: () => null, water: null, weather, disturbances: () => this.passers,
     };
-    this.walkers = new CreatureSim({ world: ground, species: [WILD.aphid, WILD.earthworm], seed, rung });
+    const under = new Underway(options.lying, groundAt);
+    this.walkers = new CreatureSim({ world: { ...ground, roomAt: under.roomAt }, species: [WILD.aphid, WILD.earthworm], seed, rung });
     this.fliers = new CreatureSim({ world: { ...ground, groundAt: (at) => this.topAt(at, bare(at)) }, species: [WILD.housefly], seed, rung });
     this.view = new FaunaView({
       species: [WILD.aphid, WILD.housefly], rung, groundAt,
@@ -115,7 +119,7 @@ export class Insects {
     this.view.setUncapped(true);
     this.group = this.view.group;
     this.group.name = 'wild insects';
-    this.worms = new WormView(groundAt, dotsAt);
+    this.worms = new WormView(groundAt, dotsAt, under.liftAt);
     this.group.add(this.worms.group);
     this.seats = new Seats((at) => this.topAt(at, groundAt(at)));
   }

@@ -8,11 +8,12 @@ import { newCreature } from '../../src/engine/creatures/state';
 import { local, world, type WorldPoint } from '../../src/engine/world/coords';
 import { setOrigin, toWorld } from '../../src/engine/world/origin';
 import { SolidList } from '../../src/game/ground/solidBox';
-import { solidDistance } from '../../src/game/ground/surface';
+import { CombinedSurface, solidDistance, type Solid } from '../../src/game/ground/surface';
 import { Seats } from '../../src/game/insects/seats';
 import { radiusAt, wormShapes } from '../../src/game/insects/worm/body';
 import { Crawl } from '../../src/game/insects/worm/crawl';
 import { skinDots } from '../../src/game/insects/worm/skin';
+import { OVER, Underway } from '../../src/game/insects/worm/underway';
 import { WormView } from '../../src/game/insects/worm/WormView';
 import { WORM } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
@@ -144,6 +145,50 @@ describe('its crawl', () => {
     expect(was - crawl.x[0]).toBeGreaterThan(WORM.pull * WORM.long * 0.5);
     pass(12, false);
     expect(Math.abs(was - crawl.x[0])).toBeLessThan(0.4);
+  });
+});
+
+describe('what lies in its way', () => {
+  const NOWHERE = { heightAt: (): number => -1e9 };
+  const pebble = (x: number, z: number, r: number, high = r): Solid => ({ shape: 'ellipsoid', kind: 'rock', x: START.wx + x, y: 500, z: START.wz + z, rx: r, ry: high, rz: r, up: v3(0, 1, 0), side: v3(1, 0, 0) });
+  /** A dead leaf's corner, thin and standing up. */
+  const shard = (x: number, z: number, high: number): Solid => ({ shape: 'capsule', kind: 'leaf', ax: START.wx + x, ay: 500, az: START.wz + z, bx: START.wx + x + 0.1, by: 500 + high, bz: START.wz + z, ra: 0.02, rb: 0.02 });
+  const among = (things: readonly Solid[]): Underway => new Underway(new CombinedSurface(NOWHERE, { solidsNear: () => things }), flat);
+
+  it('it crawls over when it is low, and nothing of it runs through the worm', () => {
+    const things = [pebble(20, 0, 0.35), pebble(24, 0.25, 0.4, 0.3), shard(27, 0.1, 0.4), shard(29.5, -0.2, 0.3), pebble(33, -0.3, 0.45)], under = among(things), crawl = new Crawl(1, 0.4, flat, under.liftAt), way = v3();
+    let highest = 0, worst = 0, looked = 0, where = '';
+    crawlOn(crawl, 34, 0, 1.5, flat, () => 0, (_x, s) => {
+      if (s < 3) return;
+      for (let i = 9; i < WORM.joints - 2; i += 1) {
+        highest = Math.max(highest, crawl.y[i] - crawl.r[i] - 500);
+        for (const thing of things) {
+          if (Math.abs(crawl.x[i] - ('ax' in thing ? thing.ax : thing.x)) > 1.5) continue;
+          looked += 1;
+          const into = crawl.r[i] - solidDistance(thing, crawl.x[i], crawl.y[i], crawl.z[i], way);
+          if (into > worst) [worst, where] = [into, `joint ${i} at ${(crawl.x[i] - START.wx).toFixed(2)}, ${(crawl.y[i] - 500).toFixed(2)} high, ${crawl.r[i].toFixed(2)} thick, after ${s.toFixed(1)} s, ${thing.shape}`];
+        }
+      }
+    });
+    expect(looked).toBeGreaterThan(5000);
+    // It hangs into what it lies on by a tenth of itself, and no more.
+    expect(worst, where).toBeLessThan(0.07);
+    expect(highest).toBeGreaterThan(0.25);
+    expect(highest).toBeLessThan(WORM.thick * OVER);
+  });
+
+  it('is nothing to it when it is beside it or it goes under it', () => {
+    const under = among([pebble(20, 0, 0.35)]);
+    expect(under.liftAt(world(START.wx + 20, START.wz), WORM.thick)).toBeGreaterThan(0.3);
+    expect(under.liftAt(world(START.wx + 20, START.wz + 1), WORM.thick)).toBe(0);
+    const crawl = new Crawl(1, 0.4, flat, under.liftAt);
+    crawlOn(crawl, 18, 0, 1.5, flat, () => 1.2, () => { expect(crawl.out).toBe(false); });
+  });
+
+  it('there is room over what is low, and none where something is higher', () => {
+    const under = among([pebble(20, 0, 0.35), pebble(40, 0, 0.9), shard(60, 0, 3)]);
+    const room = (x: number, z = 0): boolean => under.roomAt(world(START.wx + x, START.wz + z), WORM.thick * 1.2);
+    expect([room(20), room(40), room(60), room(30), room(40, 1.6)]).toEqual([true, false, false, true, true]);
   });
 });
 

@@ -1087,7 +1087,7 @@ function thinkSoil(
       return;
     case 'surface': {
       if (!done) {
-        if (spec.crawlsOut !== undefined) crawlAbout(state, species, spec.crawlsOut, rand);
+        if (spec.crawlsOut !== undefined && !crawlAbout(state, species, world, spec.crawlsOut, rand)) newHeading(state, species, spec, rand, ground);
         return;
       }
       if (state.hunger >= needs.feedAt) {
@@ -1121,7 +1121,7 @@ function thinkSoil(
       // Its own schedule: one surfacing per `betweenSurfacingsS` on average, as a chance per think. BIOLOGICAL SHAPE.
       const between = (spec.betweenSurfacingsS[0] + spec.betweenSurfacingsS[1]) / 2;
       const scheduled = rand() < species.thinkS / Math.max(species.thinkS, between);
-      if (wantsUp || litterNear || scheduled) {
+      if ((wantsUp || litterNear || scheduled) && (spec.crawlsOut === undefined || clearFor(state, species, world, null, sizeRatio(state, species) * unitsOfMm(species.lengthMm) * COMES_UP) === Infinity)) {
         state.target = null;
         state.hostId = null;
         state.targetHeight = ground;
@@ -1138,15 +1138,66 @@ function thinkSoil(
   }
 }
 
-/** Out on the ground: a leg, a rest where it ends, and the next leg. */
-function crawlAbout(state: CreatureState, species: CreatureSpecies, out: NonNullable<NonNullable<CreatureSpecies['burrow']>['crawlsOut']>, rand: () => number): void {
-  const { target } = state, ratio = sizeRatio(state, species);
+/** Of its length, all three: how much room it wants before it to come up, how far it looks ahead on its way, and how near the end of a leg it stops, short of where it would turn on the spot to be there. */
+const COMES_UP = 0.35, LOOKS_AHEAD = 0.4, STOPS = 0.3;
+/** Ways it tries before it gives up and goes down, and the shortest one worth going, in the same. */
+const TRIES = 9, SHORTEST = 0.3;
+
+/**
+ * Out on the ground: a leg, a rest where it ends, and the next leg, over
+ * what is low and round what is not. False: there is no way on, and it
+ * had better go down again.
+ */
+function crawlAbout(
+  state: CreatureState, species: CreatureSpecies, world: CreatureWorld, out: NonNullable<NonNullable<CreatureSpecies['burrow']>['crawlsOut']>, rand: () => number,
+): boolean {
+  const { target } = state, body = sizeRatio(state, species) * unitsOfMm(species.lengthMm);
   if (target !== null) {
-    if (distance(state.at, target) > ratio * unitsOfMm(species.lengthMm) * 0.02) return;
-    if (rand() > species.thinkS / Math.max(species.thinkS, (out.pauseS[0] + out.pauseS[1]) / 2)) return;
+    const left = distance(state.at, target);
+    if (left > body * STOPS) {
+      if (clearFor(state, species, world, target, body * LOOKS_AHEAD) === Infinity) return true;
+    } else {
+      // It stands on its target, which is how one stands still.
+      state.target = state.at;
+      if (rand() > species.thinkS / Math.max(species.thinkS, (out.pauseS[0] + out.pauseS[1]) / 2)) return true;
+    }
   }
-  const heading = wrapHeading(state.heading + (rand() * 2 - 1) * out.turn * Math.PI);
-  state.target = ahead(state.at, heading, ratio * unitsOfMm(draw(rand, out.legMm)));
+  let best: WorldPoint | null = null, far = body * SHORTEST;
+  for (let i = 0; i < TRIES; i += 1) {
+    // Wider and wider, up to right round.
+    const heading = wrapHeading(state.heading + (rand() * 2 - 1) * Math.min(1, out.turn * (1 + i / 3)) * Math.PI);
+    const leg = sizeRatio(state, species) * unitsOfMm(draw(rand, out.legMm)), to = ahead(state.at, heading, leg + body * STOPS);
+    const clear = clearFor(state, species, world, to, leg);
+    if (clear > far) {
+      best = clear === Infinity ? to : ahead(state.at, heading, clear * 0.8 + body * STOPS);
+      far = clear;
+    }
+    if (clear === Infinity) break;
+  }
+  if (best === null) return false;
+  state.target = best;
+  return true;
+}
+
+/**
+ * How far it gets toward a target, or straight on, before there is no
+ * room for it, by the bends it can make; Infinity when nothing is in the
+ * way for as far as `most`.
+ */
+function clearFor(state: CreatureState, species: CreatureSpecies, world: CreatureWorld, target: WorldPoint | null, most: number): number {
+  if (world.roomAt === undefined || species.burrow === null) return Infinity;
+  const ratio = sizeRatio(state, species), step = 0.5 * unitsOfMm(species.burrow.boreMm) * ratio, radius = 0.6 * unitsOfMm(species.burrow.boreMm) * ratio;
+  const bend = (species.pace.turnRadS * step) / (paceRatio(state, species) * unitsOfMm(species.pace.wanderMmS));
+  let { at, heading } = state;
+  for (let gone = step; gone <= most; gone += step) {
+    if (target !== null) {
+      const off = wrapHeading(headingToward(at, target) - heading);
+      heading = wrapHeading(heading + Math.min(bend, Math.max(-bend, off)));
+    }
+    at = ahead(at, heading, step);
+    if (!world.roomAt(at, radius)) return gone;
+  }
+  return Infinity;
 }
 
 /** A fresh heading in the band: turned by up to `turn` of a half-turn either way, held for `headingS`, aimed at the band's middle. */

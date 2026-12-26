@@ -146,6 +146,13 @@ export interface CreatureWorld {
    * floor; a box is never entered, only stood on.
    */
   readonly climbables?: readonly Climbable[];
+  /**
+   * ROOM ON THE GROUND for a body so wide that lies on it: false where
+   * something stands or lies that it can't crawl over. Asked by a worm
+   * that crawls about (`BurrowSpec.crawlsOut`), of where it comes up and
+   * of the way before it. Absent: there is room everywhere.
+   */
+  roomAt?(at: WorldPoint, radius: number): boolean;
   /** What belongs at a point — the same classifier the objects use, so a worm and a fern agree on what a wetland is. */
   habitatAt(at: WorldPoint): Habitat;
   /** The plants of a 16 m cell, by cell address. Null for a cell not generated. */

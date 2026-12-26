@@ -39,7 +39,7 @@ import { SlowBench, type SlowPart } from '../dev/SlowBench';
 import { StressBench } from '../dev/StressBench';
 import type { StressRunOptions } from '../dev/StressRun';
 import { FINEST, FPS_LIMITS, LEVELS, presetOf, SHADOWS } from '../graphics';
-import { GroundDetail } from '../ground/GroundDetail';
+import { GroundDetail, NO_GROUND } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
 import { GROUND_PIECES, type GroundPiece } from '../ground/paintFast';
 import { TEXTURE_CHOICES } from '../ground/materials';
@@ -235,7 +235,7 @@ export class World {
     this.helpers = link.guest === undefined ? null : new Helpers({ link, body: this.body, view: this.me, loads: this.loads, ground: this.surface });
     this.insects = link.status.state !== 'solo' ? null : new Insects({
       ...this.wildGround, seed: WORLD_SEED, rung: mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL), dotsAt: this.dotsAt,
-      still: new CombinedSurface(this.detail, this.detail.still), nest: () => ({ at: this.home.nest.at, radius: this.home.nest.plan.mound.radius }), bump: (solids) => this.detail.setMoving(solids),
+      still: new CombinedSurface(this.detail, this.detail.still), lying: new CombinedSurface(NO_GROUND, this.detail.still), nest: () => ({ at: this.home.nest.at, radius: this.home.nest.plan.mound.radius }), bump: (solids) => this.detail.setMoving(solids),
     });
     if (this.insects !== null) this.scene.add(this.insects.group);
     for (const kind of link.status.state === 'solo' ? [identity.kind] : ANT_KIND_IDS) this.samples.push(new AntView(kind, true));

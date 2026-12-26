@@ -56,7 +56,8 @@ export interface GroundDetailOptions {
 const TOO_HIGH = 520;
 const clock = (): number => performance.now();
 /** For a ray that asks only about what stands on the ground. */
-const NO_GROUND = { heightAt: (): number => -1e9 };
+/** For whoever asks about what lies on the ground and not about the ground. */
+export const NO_GROUND = { heightAt: (): number => -1e9 };
 /** Farther than this in one frame, cm, and faster than this, cm/s, and she didn't go there: she was put there. */
 const JUMP = 6, FASTEST = 1500;
 /** Lower than this over the ground, cm, she stands on it, or as good as. */

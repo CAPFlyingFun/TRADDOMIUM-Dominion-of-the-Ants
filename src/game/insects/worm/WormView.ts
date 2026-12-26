@@ -54,6 +54,8 @@ export class WormView {
     private readonly groundAt: (at: WorldPoint) => number,
     /** How many dots tall one so long comes out so far from the eye, cm. */
     private readonly dotsAt: (length: number, distance: number) => number,
+    /** How far one so thick has to lift itself to lie on what is on the ground there, cm. */
+    private readonly liftAt?: (at: WorldPoint, thick: number) => number,
   ) {
     this.group.name = 'earthworms';
   }
@@ -66,7 +68,7 @@ export class WormView {
       if (c.species !== 'earthworm' || c.tier === 'far') continue;
       let w = worms.get(c.id);
       if (w === undefined) {
-        w = { crawl: new Crawl(sizeRatio(c, WILD.earthworm), hash01(c.phase * 1e6, 5), this.groundAt), drawn: this.spare.pop() ?? this.make(), at: c.at, height: c.height, heading: c.heading, alarmed: false, here: true };
+        w = { crawl: new Crawl(sizeRatio(c, WILD.earthworm), hash01(c.phase * 1e6, 5), this.groundAt, this.liftAt), drawn: this.spare.pop() ?? this.make(), at: c.at, height: c.height, heading: c.heading, alarmed: false, here: true };
         worms.set(c.id, w);
       }
       w.at = c.at;

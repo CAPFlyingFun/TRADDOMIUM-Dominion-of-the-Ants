@@ -28,7 +28,7 @@ const live = async (more: Partial<InsectsOptions> = {}): Promise<{ insects: Inse
   const insects = new Insects({
     seed: WORLD_SEED, rung: 'medium', loadModel: async (_path, standIn) => Object.assign(standIn(), { userData: { isPlaceholder: true } }),
     groundAt: () => GROUND, normalAt: () => ({ nx: 0, ny: 1, nz: 0 }), habitatAt: () => meadow, plantsOf: () => [], weather: () => ({ rainMmHr: 0, windX: 0, windZ: 0, night: false }),
-    still: new CombinedSurface({ heightAt: () => GROUND }, { solidsNear: () => NOTHING }), nest: () => NEST, dotsAt: () => 100, bump: (solids) => bumped.push(solids), ...more,
+    still: new CombinedSurface({ heightAt: () => GROUND }, { solidsNear: () => NOTHING }), lying: new CombinedSurface({ heightAt: () => -1e9 }, { solidsNear: () => NOTHING }), nest: () => NEST, dotsAt: () => 100, bump: (solids) => bumped.push(solids), ...more,
   });
   await insects.ready();
   made.push(insects);
@@ -114,6 +114,32 @@ describe('the wild ones round her', () => {
     expect(way).toBeGreaterThan(25);
     expect(way).toBeLessThan(60 * 1.5 * (worm.lengthMm / 150) * 1.3);
     expect(distance(from, worm.at)).toBeGreaterThan(5);
+  }, 60_000);
+
+  it('go round what is too high to crawl over, and come up under nothing', async () => {
+    // A stone of a centimetre and a half every six centimetres, all over.
+    const stone = (i: number, k: number): Solid => ({ shape: 'ellipsoid', kind: 'rock', x: i * 6, y: GROUND, z: k * 6, rx: 0.8, ry: 1.5, rz: 0.8, up: v3(0, 1, 0), side: v3(1, 0, 0) });
+    const lying = new CombinedSurface({ heightAt: () => -1e9 }, { solidsNear: (at) => {
+      const i = Math.floor(at.wx / 6), k = Math.floor(at.wz / 6);
+      return [stone(i, k), stone(i + 1, k), stone(i, k + 1), stone(i + 1, k + 1)];
+    } });
+    const { insects } = await live({ lying, weather: () => ({ rainMmHr: 0, windX: 0, windZ: 0, night: true }) }), hit = newHit();
+    let up = 0, near = 0;
+    const was = new Map<string, WorldPoint>();
+    let way = 0;
+    for (let i = 0; i < 900; i += 1) {
+      pass(insects, 0.2);
+      for (const c of of(insects, 'earthworm')) {
+        if (c.behaviour !== 'surface' || c.height < GROUND - 0.05) continue;
+        up += 1;
+        way += distance(was.get(c.id) ?? c.at, c.at);
+        was.set(c.id, c.at);
+        if (lying.nearest(c.at, GROUND + 0.8, hit).distance < 0.3 * (c.lengthMm / 150) * 0.9) near += 1;
+      }
+    }
+    expect(up).toBeGreaterThan(600);
+    expect(way).toBeGreaterThan(200);
+    expect(near / up).toBeLessThan(0.02);
   }, 60_000);
 
   it('come up now and then by day, and a fly lets her come close but not fast', async () => {
