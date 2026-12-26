@@ -27,6 +27,12 @@ export interface Region {
 /** In the registry's order, which never changes: a nest's number is counted from it (`nest/catalog.ts`). */
 export const REGIONS: readonly Region[] = Object.freeze(REGISTRY.map(({ around, ...r }) => Object.freeze({ ...r, at: geoToWorld(around) })));
 
+/**
+ * Where somebody new is sent, best first: easy, gentle ground with a great deal to eat close by, each on another side of the
+ * island. Keālia is where the game began.
+ */
+export const RECOMMENDED: readonly string[] = Object.freeze(['kealia', 'hanalei-bay', 'koloa', 'mana']);
+
 const BY_ID = new Map(REGIONS.map((r) => [r.id, r]));
 
 export const regionOf = (id: string): Region | null => BY_ID.get(id) ?? null;

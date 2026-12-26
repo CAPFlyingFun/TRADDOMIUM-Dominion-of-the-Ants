@@ -3,12 +3,9 @@
  * Plain DOM. It is made when it is needed and gone when it is left.
  */
 import { FIRST_HOME, nestsIn, type NestSite } from '../nest/catalog';
-import { regionOf, REGIONS, type Region } from '../world/regions';
+import { RECOMMENDED, regionOf, REGIONS, type Region } from '../world/regions';
 import { IslandMap } from './IslandMap';
 import { counted, hardnessOf, landOf, LANDS, nestLabel } from './placeNames';
-
-/** Good places to begin, the best first. */
-const RECOMMENDED: readonly string[] = ['kealia', 'hanalei-bay', 'lihue', 'koloa', 'mana'];
 
 export interface HatchOptions {
   /** The nest chosen last time, or ''. */

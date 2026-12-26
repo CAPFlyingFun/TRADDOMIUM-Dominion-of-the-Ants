@@ -4,7 +4,7 @@
  */
 import type { WorldPoint } from '../../engine/world/coords';
 import { UNITS_PER_METRE } from '../../engine/world/dem';
-import { COAST } from './coast';
+import { OUTLINE } from '../world/outline';
 
 export interface MapDot {
   readonly id: string;
@@ -15,6 +15,8 @@ export interface MapDot {
   readonly still?: boolean;
 }
 
+/** The map is laid out in metres. */
+const COAST = OUTLINE.map((ring) => ring.map(([x, z]) => [x / UNITS_PER_METRE, z / UNITS_PER_METRE] as const));
 const SVG = 'http://www.w3.org/2000/svg';
 /** Metres of sea round the land, and how far from a dot a tap still means it, points. */
 const MARGIN = 1200, REACH = 40;
