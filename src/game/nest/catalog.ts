@@ -72,17 +72,32 @@ for (const n of NESTS) {
   else list.push(n);
 }
 
+/** The last square that was asked for: the next question is mostly about the same one. */
+let lastKey = NaN, last: readonly NestSite[] | undefined;
+function inSquare(x: number, z: number): readonly NestSite[] | undefined {
+  const key = squareOf(x, z);
+  if (key !== lastKey) {
+    last = BY_SQUARE.get(key);
+    lastKey = key;
+  }
+  return last;
+}
+
 /**
  * The nearest one within so many cm, or null. Asked for every blade of grass and every corner of the ground, so it looks only
  * into the squares that are near enough, which is mostly one.
  */
 export function nestAround(wx: number, wz: number, within: number): NestSite | null {
   const x0 = Math.floor((wx - within) / SQUARE), x1 = Math.floor((wx + within) / SQUARE), z0 = Math.floor((wz - within) / SQUARE), z1 = Math.floor((wz + within) / SQUARE);
+  if (x0 === x1 && z0 === z1) {
+    const there = inSquare(x0, z0);
+    return there === undefined ? null : nearest(there, wx, wz, within);
+  }
   if (!((x1 - x0 + 1) * (z1 - z0 + 1) <= NESTS.length)) return nearest(NESTS, wx, wz, within);
   let best: NestSite | null = null, least = within;
   for (let z = z0; z <= z1; z += 1) {
     for (let x = x0; x <= x1; x += 1) {
-      const there = BY_SQUARE.get(squareOf(x, z)), one = there === undefined ? null : nearest(there, wx, wz, least);
+      const there = inSquare(x, z), one = there === undefined ? null : nearest(there, wx, wz, least);
       if (one === null) continue;
       best = one;
       least = Math.hypot(one.at.wx - wx, one.at.wz - wz);
