@@ -228,7 +228,7 @@ export class Fight {
     const prey = foe?.id === hold.id ? foe.prey : null, wild = prey?.wild ?? 0, cost = costOf(wild, now);
     hold.grip.step(body, body.stamina, { wild, size: prey?.size ?? 1 }, now, dt);
     if (cost > 0) spend(body, cost * dt);
-    else tire(body, 'ease', dt);
+    else tire(body, 0, now, dt);
     if (hold.grip.left > 0) return true;
     holds.letGo(who);
     this.dazed.set(who, GRIP.dazed);

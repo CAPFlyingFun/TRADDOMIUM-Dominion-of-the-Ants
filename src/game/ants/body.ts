@@ -34,7 +34,7 @@ export interface AntBody {
   readonly velocity: Vec3;
   /** 0..1 */
   stamina: number;
-  /** She ran the bar dry: no faster than March and no take-off until she has her second wind (`stamina.ts`). */
+  /** She ran the bar dry: no faster than the easy pace (`paces.ts`) and no take-off until she has her second wind (`stamina.ts`). */
   spent: boolean;
   /** Distance walked, cm. The legs step from this, so feet don't slide. */
   travelled: number;
@@ -76,6 +76,8 @@ export interface AntIntent {
   readonly jump?: boolean;
   /** On foot: she turns no faster than this, rad/s. Left out, as fast as she can. */
   readonly turn?: number;
+  /** On foot: the share of her speed that what she carries leaves her. Left out, all of it. */
+  readonly slowed?: number;
   /** Pressed this frame: lie down, sleep, or get up. */
   readonly rest?: boolean;
 }

@@ -19,6 +19,8 @@ export interface Cockpit {
   /** Up on her wings. Not while she hops or falls. */
   flying: boolean;
   spent: boolean;
+  /** The pace her breath lets her go at, 1 a creep .. 5 a rush. */
+  most: number;
   /** The pace she is really going at, 1 a creep .. 5 a rush. 0 while she stands or flies. */
   going: number;
   /** How fast she really is, cm/s, and what each pace comes to for her, in words. */
@@ -59,7 +61,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, bite: false, bites: 0, travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, bite: false, bites: 0, travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

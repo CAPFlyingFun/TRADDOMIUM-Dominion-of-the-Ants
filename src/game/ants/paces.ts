@@ -9,16 +9,18 @@
  * Every other ant goes as much slower than the worker at each of them as she
  * does flat out, and a young one as much slower again. Rush is her top speed.
  *
- * WHAT IT COSTS. Up to March she gets her breath back while she goes. Faster
- * than that costs, by how much faster it is, and out of breath she can go no
- * faster than March. The movement code works that out from the speed she is
- * asked for (`motion.ts`), so no button and no lock gets round it.
+ * WHAT IT COSTS goes by the share of her top speed she really goes at, not by the
+ * pace that was picked (`stamina.ts`). Out of breath she can go no faster than
+ * the easy pace (`easyPace`), at which it still comes back: Scout, as the numbers
+ * are. The movement code sees to both (`motion.ts`), so no button and no lock
+ * gets round it.
  *
  * All of this is for her feet. The air has a speed of its own.
  *
  * Pure.
  */
 import type { SettingId, WorldSettings } from '../settings';
+import { EASY } from './feel';
 import { sprintSpeedOf, type Ant } from './kinds';
 
 export type PaceId = 'creep' | 'forage' | 'scout' | 'march' | 'rush';
@@ -44,7 +46,7 @@ export function isPaceId(value: unknown): value is PaceId {
 
 /** The number of a pace: Creep is 1. */
 export const levelOf = (pace: PaceId): number => PACES.findIndex((p) => p.id === pace) + 1;
-/** The fastest she can go for as long as she likes, and all she has when she is out of breath. */
+/** What she goes at if nobody says otherwise. */
 export const MARCH = levelOf('march');
 export const RUSH = levelOf('rush');
 
@@ -74,14 +76,18 @@ export function levelAt(ant: Ant, speed: number, settings: WorldSettings): numbe
   return PACES.length;
 }
 
-/** What she may do of what is asked, cm/s: out of breath, no more than March. */
-export function allowedSpeed(ant: Ant, level: number, spent: boolean, settings: WorldSettings): number {
-  const asked = speedAt(ant, level, settings);
-  return spent ? Math.min(asked, own(ant, MARCH, settings)) : asked;
+/** The fastest of the five at which a good part of her breath still comes back. */
+export function easyPace(ant: Ant, settings: WorldSettings): number {
+  const most = (sprintSpeedOf(ant, settings) * EASY * settings.staminaNeutral) / 100;
+  let level = 1;
+  while (level < PACES.length && own(ant, level + 1, settings) <= most) level += 1;
+  return level;
 }
 
-/** How hard going this fast is: 0 up to March, 1 flat out. */
-export function strainOf(ant: Ant, speed: number, settings: WorldSettings): number {
-  const easy = own(ant, MARCH, settings), top = sprintSpeedOf(ant, settings);
-  return speed <= easy + 1e-6 || top <= easy ? 0 : Math.min(1, (speed - easy) / (top - easy));
+/** What she may do of what is asked, cm/s: out of breath, no more than the easy pace. */
+export function allowedSpeed(ant: Ant, level: number, spent: boolean, settings: WorldSettings): number {
+  return speedAt(ant, spent ? Math.min(level, easyPace(ant, settings)) : level, settings);
 }
+
+/** The share of her top speed that this is, 0 .. 1. `slowed`: the share of it that is left to her, swimming or with something heavy in her jaws. */
+export const shareOfTop = (ant: Ant, speed: number, settings: WorldSettings, slowed = 1): number => Math.min(1, Math.max(0, speed / (sprintSpeedOf(ant, settings) * slowed)));

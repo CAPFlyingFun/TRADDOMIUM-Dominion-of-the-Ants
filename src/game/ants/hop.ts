@@ -23,7 +23,7 @@ export interface Hop {
   height: number;
   /** How quickly she slows down along the way, per second. */
   slow: number;
-  /** How hard she was running, and goes on paying for: 0 .. 1 (`strainOf`). */
+  /** The share of her top speed she came off at, and goes on paying for: 0 .. 1. */
   strain: number;
 }
 

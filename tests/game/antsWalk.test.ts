@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { levelAt, levelOf, MARCH, RUSH } from '../../src/game/ants/paces';
-import { bodyLength, sprintSpeedOf, type AntKindId } from '../../src/game/ants/kinds';
-import { DEFAULT_SETTINGS, readSettings } from '../../src/game/settings';
+import { newBody, type AntIntent } from '../../src/game/ants/body';
+import { levelAt, levelOf, MARCH, RUSH, speedAt } from '../../src/game/ants/paces';
+import { rateOf } from '../../src/game/ants/stamina';
+import { numberOf } from '../../src/game/life/stats';
+import { ANT_KIND_IDS, bodyLength, sprintSpeedOf, type AntKindId } from '../../src/game/ants/kinds';
+import { DEFAULT_SETTINGS, readSettings, type WorldSettings } from '../../src/game/settings';
 import type { Solid } from '../../src/game/ground/surface';
 import { camera, FRAMES, OX, OZ, pebble, place, push, rod, slab, Walker as AnyWalker, type Place } from './antsWorlds';
 import { world } from '../../src/engine/world/coords';
@@ -328,18 +331,66 @@ describe('stamina', () => {
     expect(secondsToEmpty('soldier')).toBeCloseTo(100 / 0.8, 0);
   });
 
-  it('only walks once spent, until she has a quarter of it back', () => {
+  it('goes by the share of her top speed she really goes at: all of it back standing, half at a quarter, none at half, and the same the other way', () => {
+    for (const kind of ANT_KIND_IDS) for (const growth of [0, 0.3, 1]) {
+      const back = numberOf(kind, 'recovers', growth), goes = numberOf(kind, 'rush', growth);
+      for (const [share, points] of [[0, back], [0.25, back / 2], [0.5, 0], [0.75, -goes / 2], [1, -goes]] as const) {
+        const w = new Walker(flat, kind), top = sprintSpeedOf({ kind, growth }, SPEEDS);
+        Object.assign(w.body, { growth, stamina: 0.5 });
+        const go = push(0, 1, { pace: levelAt({ kind, growth }, share * top, SPEEDS) });
+        w.run(go, 0.5, 1 / 60);
+        const had = w.body.stamina;
+        w.run(share === 0 ? push(0, 0) : go, 2, 1 / 60);
+        expect((w.body.stamina - had) * 50).toBeCloseTo(points, 2);
+      }
+    }
+  });
+
+  it('counts what her own legs do: nothing goes while she runs against something she can’t get up, falls, or is taken along', () => {
+    // On top of a drop of water she can't get over its edge, however hard she is pushed that way.
     const w = new Walker(flat);
+    w.body.stamina = 0.5;
+    for (const [effort, rate] of [['none', 0], [0, numberOf('worker', 'recovers', 1) / 100]] as const) expect(rateOf(w.body, effort, SPEEDS)).toBeCloseTo(rate, 9);
+    const up = new Walker(flat, 'worker', 0, 40);
+    Object.assign(up.body, { stamina: 0.5, mode: 'air' });
+    up.run(push(0, 1, { pace: RUSH }), 0.1, 1 / 60);
+    expect([up.body.mode, up.body.stamina]).toEqual(['air', 0.5]);
+  });
+
+  it('costs her as much, flat out, with a load that slows her, and afloat', () => {
+    const run = (more: Partial<AntIntent>, share: number, where = flat, z = 0): number => {
+      const w = new Walker(where, 'worker', 0, 0, z);
+      w.run(push(0, share, { pace: RUSH, ...more }), 0.5, 1 / 60);
+      const had = w.body.stamina;
+      w.run(push(0, share, { pace: RUSH, ...more }), 1, 1 / 60);
+      return (had - w.body.stamina) * 100;
+    };
+    const flatOut = run({}, 1);
+    expect(flatOut).toBeCloseTo(0.65, 2);
+    expect(run({ slowed: 0.4 }, 0.4)).toBeCloseTo(flatOut, 2);
+    expect(run({}, 1, place([], () => -5, () => -0.2))).toBeCloseTo(flatOut, 2);
+  });
+
+  it('goes by the world’s settings', () => {
+    const with_ = (more: Partial<WorldSettings>, share: number): number => rateOf(newBody('worker', world(0, 0), 0), share, { ...DEFAULT_SETTINGS, ...more }) / rateOf(newBody('worker', world(0, 0), 0), share < 0.5 ? 0 : 1, DEFAULT_SETTINGS);
+    expect(with_({ staminaRecovery: 3 }, 0)).toBeCloseTo(3, 9);
+    expect(with_({ staminaDrain: 2 }, 1)).toBeCloseTo(2, 9);
+    expect(with_({ staminaNeutral: 80 }, 0.4)).toBeCloseTo(0.5, 9);
+    expect(with_({ staminaNeutral: 80 }, 0.9)).toBeCloseTo(0.5, 9);
+  });
+
+  it('leaves her a Scout’s pace once it is all gone, until she has a quarter of it back, and what counts as her top speed stays what it was', () => {
+    const w = new Walker(flat), top = sprintSpeedOf('worker', SPEEDS), scout = speedAt('worker', levelOf('scout'), SPEEDS);
     w.body.stamina = 0.001;
     w.run(push(0, 1, { pace: RUSH }), 0.5, 1 / 60);
     expect(w.body.spent).toBe(true);
-    w.run(push(0, 1, { pace: RUSH }), 34, 1 / 60);
-    expect([w.body.spent, w.body.speed]).toEqual([true, expect.closeTo(18 * 0.75, 1)]);
-    w.run(push(0, 0), 2, 1 / 60);
+    // At five sixteenths of her top speed three eighths of the most comes back.
+    const long = 25 / (numberOf('worker', 'recovers', 1) * (1 - scout / top / 0.5));
+    w.run(push(0, 1, { pace: RUSH }), long - 2, 1 / 60);
+    expect([w.body.spent, w.body.speed]).toEqual([true, expect.closeTo(scout, 1)]);
+    w.run(push(0, 1, { pace: RUSH }), 4, 1 / 60);
     expect(w.body.spent).toBe(false);
-    expect(w.body.stamina).toBeCloseTo(0.25, 2);
-    w.run(push(0, 1, { pace: RUSH }), 0.5, 1 / 60);
-    expect(w.body.speed).toBeCloseTo(18, 1);
+    expect(w.body.speed).toBeCloseTo(top, 1);
   });
 });
 

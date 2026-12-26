@@ -399,6 +399,15 @@ export class SettingsScreen {
     this.offs.push(() => fight.dispose());
   }
 
+  /** What running takes of her breath, the same for everyone in the world. */
+  private buildStamina(into: HTMLElement): void {
+    const { settings, changeSetting } = this.options, page = document.createElement('div');
+    into.append(page);
+    const stamina = new WorldPage(page, settings, changeSetting, ['stamina', 'Stamina, for everyone in this world']);
+    page.append(new Press('set-stamina-reset', 'All three', 'As they were', () => stamina.reset(), 'By how fast she really goes against her own top speed. At 0% her stamina comes back fastest, at the first number it holds steady, and at 100% it goes fastest.').element);
+    this.offs.push(() => stamina.dispose());
+  }
+
   /** Things to try out. The settings make way for them. */
   private buildDev(into: HTMLElement): void {
     const { onRecord, onSlow, onSlowGround, onStress, onResume, trials } = this.options;
@@ -427,6 +436,7 @@ export class SettingsScreen {
       }
     }
     if (trials !== undefined) this.shows.push(buildLifeTests(into, trials, onResume));
+    this.buildStamina(into);
     this.buildFight(into);
     const { mine } = this.options, shader = new Choices<GroundShader>('Ground shader', GROUND_SHADERS, (id) => mine.change({ groundShader: id }), 'Painted once: the ground around you is painted when you come to it, and after that only looked at. From higher up it is worked out as before. Every frame: worked out again for every picture, as it was before. Original: as it was up to v3.0.33, without the material distances.');
     this.shows.push((s) => shader.show(s.groundShader));

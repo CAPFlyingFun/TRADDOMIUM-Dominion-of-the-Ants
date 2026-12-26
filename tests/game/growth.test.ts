@@ -13,7 +13,7 @@ import { newBody, STILL } from '../../src/game/ants/body';
 import { fadeReach } from '../../src/game/ants/crowd';
 import { ANT_KIND_IDS, bodyLength, canFly, flightSpeedOf, hopHeightOf, sprintSpeedOf, topSpeedOf } from '../../src/game/ants/kinds';
 import { isFlying, stepAnt } from '../../src/game/ants/motion';
-import { MARCH, PACES, RUSH, speedAt, strainOf } from '../../src/game/ants/paces';
+import { easyPace, MARCH, PACES, RUSH, shareOfTop, speedAt } from '../../src/game/ants/paces';
 import { rateOf } from '../../src/game/ants/stamina';
 import { mostFor } from '../../src/game/carry/weight';
 import { AntCamera, NEAREST_DISTANCE, START_DISTANCE } from '../../src/game/controls/AntCamera';
@@ -82,13 +82,14 @@ describe('growing up', () => {
   it('makes a small one slower at every pace, lighter, and sooner fresh again', () => {
     const young = { kind: 'worker', growth: 0 } as const;
     PACES.forEach((_, i) => expect(speedAt(young, i + 1, S)).toBeCloseTo(0.72 * speedAt('worker', i + 1, S), 9));
-    expect(strainOf(young, speedAt(young, MARCH, S), S)).toBe(0);
-    expect(strainOf(young, speedAt(young, RUSH, S), S)).toBe(1);
+    // What a pace is of her own top speed is the same for small and big, and so is what it takes of her breath.
+    for (const level of [1, 2, 3, MARCH, RUSH]) expect(shareOfTop(young, speedAt(young, level, S), S)).toBeCloseTo(shareOfTop('worker', speedAt('worker', level, S), S), 12);
+    expect([easyPace(young, S), easyPace('worker', S)]).toEqual([3, 3]);
     expect(fallingOf(young, S, 0).mass / fallingOf('worker', S, 0).mass).toBeCloseTo(0.55 ** 3, 9);
     for (const kind of ANT_KIND_IDS) {
       const grown = newBody(kind, world(0, 0), 0), small = { ...grown, growth: 0 };
-      expect(rateOf(small, 'ease') / rateOf(grown, 'ease')).toBeGreaterThan(1.7);
-      expect(rateOf(small, 'sprint')).toBeGreaterThan(rateOf(grown, 'sprint'));
+      expect(rateOf(small, 0, S) / rateOf(grown, 0, S)).toBeGreaterThan(1.7);
+      expect(rateOf(small, 1, S)).toBeGreaterThan(rateOf(grown, 1, S));
     }
   });
 
