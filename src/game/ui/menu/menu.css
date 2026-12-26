@@ -159,7 +159,11 @@
 .m-make .m-note:empty { display: none; }
 .m-day { position: absolute; right: var(--side-r); top: calc(14 * var(--u) + var(--safe-t)); display: flex; align-items: center; gap: calc(9 * var(--u)); padding: calc(5 * var(--u)) calc(13 * var(--u)); border-radius: 99px; border: 1.3px solid var(--edge); background: var(--brown); z-index: 1; }
 .m-day svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); color: var(--gold-1); }
-.m-day input { width: calc(140 * var(--u)); height: 30px; margin: 0; accent-color: #f6ae45; touch-action: none; }
+.menu .m-day input { width: calc(140 * var(--u)); height: 30px; margin: 0; background: none; -webkit-appearance: none; appearance: none; touch-action: none; }
+.m-day input::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, #f6ae45, #54658f); }
+.m-day input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7.5px; border-radius: 50%; border: 2px solid #fff3d6; background: var(--gold-2, #d8871a); }
+.m-day input::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, #f6ae45, #54658f); }
+.m-day input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff3d6; background: #d8871a; }
 .m-hint { position: absolute; right: calc(var(--side-r) + 130 * var(--u)); bottom: calc(20 * var(--u)); display: flex; align-items: center; gap: calc(7 * var(--u)); padding: calc(6 * var(--u)) calc(14 * var(--u)); border-radius: 99px; background: rgba(30, 21, 12, 0.72); font-size: calc(12.5 * var(--u)); pointer-events: none; }
 .m-hint svg { width: calc(17 * var(--u)); height: calc(17 * var(--u)); color: var(--gold-1); }
 

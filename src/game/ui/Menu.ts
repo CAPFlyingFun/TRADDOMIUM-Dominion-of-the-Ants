@@ -238,7 +238,7 @@ export class Menu {
       </section>
       <div class="m-stage is-wide" data-stage></div>
       <label class="m-day" aria-label="Daylight">${MENU_ICONS.sun}<input type="range" min="0" max="1" step="0.02" value="${1 - this.day}" data-day>${ICONS.rest}</label>
-      <p class="m-hint">${MENU_ICONS.turn}Drag to rotate</p>`;
+      <p class="m-hint">${MENU_ICONS.turn}Drag to turn, ${window.matchMedia?.('(pointer: coarse)').matches === true ? 'pinch' : 'scroll'} to zoom</p>`;
   }
 
   private birth(): string {
@@ -441,10 +441,10 @@ export class Menu {
     element.addEventListener('pointermove', (e) => {
       const at = fingers.get(e.pointerId);
       if (at === undefined) return;
-      const was = apart(), dx = e.clientX - at.x, dy = e.clientY - at.y;
+      const was = apart(), dx = e.clientX - at.x;
       at.x = e.clientX;
       at.y = e.clientY;
-      if (fingers.size === 1) this.stage?.turn(dx, dy);
+      if (fingers.size === 1) this.stage?.turn(dx);
       else if (was > TAP) this.stage?.zoom(1 + (apart() - was) * PINCH);
     });
     for (const end of ['pointerup', 'pointercancel'] as const) element.addEventListener(end, (e) => fingers.delete(e.pointerId));
