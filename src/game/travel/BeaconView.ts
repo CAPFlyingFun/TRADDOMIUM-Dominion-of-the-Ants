@@ -37,8 +37,11 @@ const STONE: readonly Solid[] = [
   { shape: 'ellipsoid', kind: 'rock', x: 0.6, y: 0.1, z: -0.2, rx: 1.3, ry: 1.05, rz: 1.1, up: v3(0, 1, 0), side: v3(1, 0, 0) },
 ];
 const CORE = v3(0, 1.4, 0);
-/** Which way from there a drop hangs, and how big it is, cm. */
-const DROPS: readonly (readonly [number, number, number, number])[] = [[0.3, 0.42, 0.85, 0.31], [-0.3, 0.8, 0.55, 0.2], [0.95, 0.35, 0.3, 0.26], [-0.8, 0.45, -0.5, 0.19], [0.15, 0.55, -0.9, 0.28], [0.5, -0.12, 0.8, 0.15]];
+/**
+ * Which way from there a drop hangs, and how big it is, cm. Resin runs: three trails, each from a bigger drop down to smaller
+ * ones and each from another height. Two alike side by side look like a pair of eyes.
+ */
+const DROPS: readonly (readonly [number, number, number, number])[] = [[0.34, 1.15, 0.94, 0.27], [0.42, 0.62, 0.91, 0.19], [0.37, 0.3, 0.93, 0.13], [0.44, 0.05, 0.9, 0.09], [0.42, 0.42, -0.91, 0.24], [0.52, 0.12, -0.86, 0.15], [0.47, -0.14, -0.88, 0.1], [-0.99, 0.86, -0.14, 0.2], [-1.0, 0.55, -0.05, 0.14], [-0.93, -0.02, -0.37, 0.21]];
 
 const out = v3();
 /** How far it is from the middle to the skin that way: from outside in, until something is there. */
