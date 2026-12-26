@@ -110,9 +110,11 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.42 A real worm** | The earthworm is drawn by the game: smooth, wet, with rings, and it crawls by squeezing along. Ants and flies stand on the ground right after landing or waking up, not in it. | Agent 3 |
 | **v3.0.43 Over and around** | The worm crawls over leaves, twigs and small pebbles and around what is higher, and nothing pokes through it any more. | Agent 3 |
 | **v3.0.44 Five fixes** | What Joshua met in v3.0.43: a worm that hung in the air, a queen that wasn't there, five seconds of standing still after a change of settings, walking on the underside of water, and looking through the ground at the nest's mouth. | Agent 3 |
-| **v3.0.45 Quests** | The first four quests, and a food store in the nest to fill | Agent 4 |
-| **v3.0.46 World ants** | Ants going in and out of the nest, Flyers that fly with you, small insects to carry, and the insects the same for everyone in a room | Agents 3 and 1 |
-| **v3.0.47 First playable** | Quest tracker, stats page, reconnecting, and the whole list below tested with two players | Agent 5 |
+| **v3.0.45 Quests** | The first four quests with the Queen's words, a tracker and a journal, a food store in the nest to fill, and counters for a lifetime: drinks, meals, distance on foot and in the air, time played | Five side by side, see below |
+| **v3.0.46 Regions and nests** | Whoever begins a new life chooses one of the 30 regions and one of its nests. Up to five nests in each, every one with its own queen, store and landmark. Everybody who plays already stays where she lives. | |
+| **v3.0.47 Travel** | From a pheromone beacon or from home to any beacon she knows, and how many players are in each region | |
+| **v3.0.48 World ants** | Ants going in and out of the nests, Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, and quests in every region that come again | |
+| **v3.0.49 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 
@@ -128,6 +130,25 @@ Growing, quests and insects are built at the same time, once the anthill is appr
 
 Each agent works in its own folder. Only agent 5 changes shared files, joins the pieces and tests them. Each system is its own commit on `claude-work`.
 
+**For v3.0.45 to v3.0.47** (Joshua's Game Design Document 2.1, December 26) the split was another. The shared parts came first: names for regions, nests and beacons that never change, a profile kept by the host, and tests that an older save goes on unchanged. Then five agents worked at once, each in a copy of its own: regions and sites, nests, quests and milestones, travel and the shared world, screens. The lead joined them.
+
+## What was decided for quests, regions and travel
+
+Joshua approved the start on December 26 with these; what is marked *open* waits for his word.
+
+| Question | Answer |
+|---|---|
+| One island or one per region? | One. A region is a name on the map. It stops nobody and hides nobody. |
+| Which nests can be chosen? | All that were found good, in all 30 regions. A few regions are recommended to somebody new. Friends may choose the same nest. |
+| Who already plays? | Keeps home, place, growth, levels and all she moved. The first home at Keālia is `n:0` for good. |
+| What counts as a drink? | One sitting that fills at least 5% of what she can hold. A million of those would take years, so the amount she drank is counted too, and has milestones of its own. |
+| What do quests pay? | XP: 65, 45, 100 and 75. *Open:* whether they should help her grow as well. The data has a place for it, set to 0. |
+| What do milestones pay? | Nothing for now, they are there to look back on. *Open.* |
+| How are quests worth it later on? | *Open:* quests that come again should pay a share of the next level, or they mean nothing by level 20. |
+| Where can she travel? | To the main beacon of her own region, of every region she has been in, and of the four next to each of those; to others once she has found them; and home. Not with something in her jaws, not on the move, and not again within 20 seconds. |
+| How many players are near? | Never said, for it would give hidden ants away. How many are in a region and in the world is. |
+| Fight numbers | Not touched. *Open:* ten times the old ones, and how often one can bite. |
+
 ## Your ten points
 
 | First playable milestone | When |
@@ -139,7 +160,7 @@ Each agent works in its own folder. Only agent 5 changes shared files, joins the
 | 5. Eat, drink, manage survival | v3.0.38, and v3.0.40 for her numbers |
 | 6. Complete a basic quest | v3.0.45 |
 | 7. Earn experience and progress | v3.0.38 |
-| 8. Meet AI insects | v3.0.41, and v3.0.46 for ants |
+| 8. Meet AI insects | v3.0.41, and v3.0.48 for ants |
 | 9. Save and continue later | v3.0.32 for the world, then each system as it arrives |
 | 10. Works the same in multiplayer | Tested with every update |
 
@@ -226,7 +247,7 @@ interface Life {
 type Ask =
   | { ask: 'eat' | 'drink'; from: string }
   | { ask: 'deliver'; thing: string; to: string }
-  | { ask: 'take'; quest: string }
+  | { ask: 'travel'; to: string }
   | { ask: 'spend'; on: StatId };
 
 /** What the host says came of it. Quests, XP and the screen listen. */
@@ -236,6 +257,7 @@ type Happened =
   | { what: 'delivered'; who: string; thing: string; to: string }
   | { what: 'reached'; who: string; place: string }
   | { what: 'finished'; who: string; quest: string; xp: number }
+  | { what: 'travelled'; who: string; from: string; to: string }
   | { what: 'grew'; who: string; stage: string }
   | { what: 'levelled'; who: string; level: number };
 ```
