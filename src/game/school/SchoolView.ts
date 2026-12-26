@@ -145,7 +145,13 @@ export class SchoolView {
 
     // In the walls' own coat, so that it is the same soil.
     for (const { at: { x, y, z }, wide, high } of soil) {
-      const clod = new THREE.SphereGeometry(1, 48, 24).scale(wide, high * (1 - STEEP), wide).translate(x, y + high * STEEP, z), at3 = clod.getAttribute('position');
+      const clod = new THREE.SphereGeometry(1, 48, 24), at3 = clod.getAttribute('position');
+      // Straight down from where it is widest, or it would seem to lie on the floor and not to belong to it.
+      for (let i = 0; i < at3.count; i += 1) {
+        const px = at3.getX(i), py = at3.getY(i), pz = at3.getZ(i), r = Math.hypot(px, pz);
+        if (py < 0 && r > 0.05) at3.setXYZ(i, (px / r) * (1 - 0.08 * py), py, (pz / r) * (1 - 0.08 * py));
+      }
+      clod.scale(wide, high * (1 - STEEP), wide).translate(x, y + high * STEEP, z).computeVertexNormals();
       // Dried out on top and so a little paler, and dark at its foot.
       clod.setAttribute('aOpen', new THREE.BufferAttribute(new Float32Array(at3.count * 2).map((_, i) => (i % 2 === 1 ? 99 : 0.3 + 1.5 * Math.min(1, Math.max(0, (at3.getY(i / 2) - y) / high)))), 2));
       this.add(clod, coats.wall, 'raised soil');
