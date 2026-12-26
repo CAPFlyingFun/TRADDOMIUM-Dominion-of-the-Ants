@@ -40,9 +40,9 @@ export function readPiece(raw: unknown): Piece | null {
   return typeof of === 'string' && /^[a-z-]{2,24}$/.test(of) && typeof mg === 'number' && mg > 0 && mg < 1e4 && typeof worth === 'number' && worth > 0 && worth < 1e5 ? { of, mg, worth, ...(typeof cut === 'number' && Number.isFinite(cut) ? { cut } : {}) } : null;
 }
 
-/** How it is made: longer than it is wide, and flat, and no two quite alike. */
-const SHAPE = [1, 0.74, 1.3] as const;
-const VARIES = 0.14, SALT = 0x3ea7;
+/** How it is made: a lump longer than it is wide, and no two quite alike. Not so flat that she would turn her head for it. */
+const SHAPE = [1, 0.9, 1.3] as const;
+const VARIES = 0.06, SALT = 0x3ea7;
 /** Its colour, linear, by the animal. */
 const TINTS: Readonly<Record<string, readonly [number, number, number]>> = Object.freeze({ earthworm: [0.36, 0.13, 0.1] });
 
