@@ -29,6 +29,22 @@ export function loadGame(world: string = FIRST_WORLD): RoomSave | null {
   }
 }
 
+/** What was last read of each, and out of which words. */
+const seen = new Map<string, { readonly raw: string | null; readonly save: RoomSave | null }>();
+
+/** The same to look at only. With fifty ants in a world that is a long text, and a list of them asks for it again and again. */
+export function peekGame(world: string = FIRST_WORLD): RoomSave | null {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(keyOf(KEY, world));
+  } catch {
+    // See `loadGame`.
+  }
+  let kept = seen.get(world);
+  if (kept === undefined || kept.raw !== raw) seen.set(world, kept = { raw, save: loadGame(world) });
+  return kept.save;
+}
+
 /** False: there is no room for it on this phone. What was written before is still there. */
 export function keepGame(save: RoomSave, world: string = FIRST_WORLD): boolean {
   const text = JSON.stringify({ format: FORMAT, world: save });

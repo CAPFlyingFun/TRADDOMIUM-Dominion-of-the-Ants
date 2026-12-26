@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+/** How many there may be, a long list in order, and creatures that a save can hold before there are any. */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { arrange } from '../../src/game/app/arrange';
+import { limitsOf, MOST_WORLDS } from '../../src/game/app/limits';
+import { Roster, type Character } from '../../src/game/app/roster';
+import { hasRoom, readAllRecruited, readRecruited, type Recruited } from '../../src/game/life/recruited';
+import { Host, type RoomSave } from '../../src/game/net/Host';
+
+beforeEach(() => localStorage.clear());
+
+describe('how many there may be', () => {
+  it('is fifty characters and ten worlds of one’s own, and what a private server says there', () => {
+    expect([limitsOf('own').characters, limitsOf('room').characters, limitsOf('server').characters, MOST_WORLDS]).toEqual([50, 50, 200, 10]);
+    expect(limitsOf('server', { characters: 350, recruited: 'many' })).toEqual({ characters: 350, recruited: limitsOf('server').recruited });
+    expect(limitsOf('server', { characters: 1e9 }).characters).toBeLessThanOrEqual(2000);
+    expect(limitsOf('server', { characters: -3 }).characters).toBe(200);
+    // Nobody but a server has a say of its own.
+    expect(limitsOf('own', { characters: 999 }).characters).toBe(50);
+  });
+
+  it('holds in the roster, and fifty of one kind are fifty different ants', () => {
+    const roster = new Roster(), place = { mode: 'solo', world: 'first' } as const;
+    for (let i = 0; i < 50; i += 1) roster.add(place, { name: `Ant ${i}`, kind: 'worker', look: i % 2 === 0 ? 'dark' : 'copper', nest: 'n:0' });
+    expect(roster.add(place, { name: 'One more', kind: 'worker', look: 'dark', nest: 'n:0' })).toBeNull();
+    const all = new Roster().charactersIn(place);
+    expect([all.length, new Set(all.map((c) => c.id)).size, new Set(all.map((c) => c.name)).size]).toEqual([50, 50, 50]);
+    for (let i = 1; i < 10; i += 1) expect(roster.addWorld(`World ${i}`)).not.toBeNull();
+    expect([roster.addWorld('One more'), roster.worlds.length]).toEqual([null, 10]);
+  });
+});
+
+describe('a long list', () => {
+  const ant = (name: string, kind: Character['kind'], level: number, seenAt: number, favourite = false): Character => ({ id: `p-${name}`, name, kind, look: 'natural', nest: 'n:0', life: { level } as Character['life'], seenAt, favourite });
+  const all = [ant('Ash 10', 'worker', 3, 50), ant('ash 2', 'flyer', 9, 90), ant('Brick', 'soldier', 3, 10, true), ant('Dot', 'worker', 1, 0)];
+  const names = (list: readonly Character[]): string[] => list.map((c) => c.name);
+
+  it('goes by when they were played, by name, level or kind', () => {
+    expect(names(arrange(all, { by: 'played' }))).toEqual(['Dot', 'ash 2', 'Ash 10', 'Brick']);
+    expect(names(arrange(all, { by: 'name' }))).toEqual(['ash 2', 'Ash 10', 'Brick', 'Dot']);
+    expect(names(arrange(all, { by: 'level' }))).toEqual(['ash 2', 'Ash 10', 'Brick', 'Dot']);
+    expect(names(arrange(all, { by: 'kind', kinds: ['worker', 'soldier'] }))).toEqual(['Ash 10', 'Dot', 'Brick']);
+    expect(names(all)[0]).toBe('Ash 10');
+  });
+
+  it('can have favourites first, or only those, and the roster remembers them', () => {
+    expect(names(arrange(all, { by: 'name', favouritesFirst: true }))[0]).toBe('Brick');
+    expect(names(arrange(all, { by: 'name', favouritesOnly: true }))).toEqual(['Brick']);
+    const place = { mode: 'solo', world: 'first' } as const, roster = new Roster(), her = roster.add(place, { name: 'Brick', kind: 'soldier', look: 'dark', nest: 'n:0' });
+    roster.favour(her?.id ?? '', true);
+    expect(new Roster().charactersIn(place)[0].favourite).toBe(true);
+    roster.forget(place, her?.id ?? '');
+    expect(JSON.parse(localStorage.getItem('dominion.roster') ?? '{}').favourites).toEqual([]);
+  });
+});
+
+const SPIDER = {
+  id: 'o:7', owner: 'p-joshua0001', species: 'jumping-spider', name: 'Hopper', home: 'n:41', steered: 'away', since: 1234,
+  life: { growth: 0.6, level: 12, xp: 40, points: { bite: 3 }, health: 0.5, stamina: 1, food: 0.7, water: 0.2, lived: 900 }, abilities: ['pounce', 'silk-line'],
+} satisfies Recruited;
+
+describe('a creature that was won over', () => {
+  it('comes out of a save as it went in, whatever she is', () => {
+    expect(readRecruited(JSON.parse(JSON.stringify(SPIDER)))).toEqual(SPIDER);
+    // Nobody steers her when a world is opened.
+    expect(readRecruited({ ...SPIDER, steered: 'player' })?.steered).toBe('itself');
+  });
+
+  it('is none when it makes no sense, and is there once', () => {
+    for (const bad of [null, 5, {}, { ...SPIDER, id: 'o:0' }, { ...SPIDER, owner: 'joshua' }, { ...SPIDER, species: '<b>' }]) expect(readRecruited(bad)).toBeNull();
+    expect(readRecruited({ ...SPIDER, home: 'moon', life: { level: -4, health: 7 }, abilities: ['fly', 5, 'X Y'] })).toMatchObject({ home: null, life: { level: 1, health: 1, growth: 1 }, abilities: ['fly'] });
+    expect(readAllRecruited([SPIDER, SPIDER, 'x', { ...SPIDER, id: 'o:8' }]).map((r) => r.id)).toEqual(['o:7', 'o:8']);
+    expect(readAllRecruited('x')).toEqual([]);
+  });
+
+  it('is counted by herself: she takes no character’s place', () => {
+    const many = Array.from({ length: 3 }, (_, i): Recruited => ({ ...SPIDER, id: `o:${i + 1}`, owner: i < 2 ? 'p-joshua0001' : 'p-other00001' }));
+    expect([hasRoom(many, 'p-joshua0001', 2), hasRoom(many, 'p-joshua0001', 3), hasRoom(many, 'p-other00001', 2)]).toEqual([false, true, true]);
+    expect(limitsOf('own').recruited).toBeGreaterThan(0);
+  });
+
+  it('is kept by the host from one save to the next, though nothing makes one yet', () => {
+    const host = new Host(0, { alone: true, saved: { format: 1, at: 5, bornAt: 0, creator: 'p-joshua0001', settings: {}, joined: 1, people: [], things: [], recruited: [SPIDER, { id: 'rubbish' }] } });
+    const save = JSON.parse(JSON.stringify(host.save(9))) as RoomSave;
+    expect(save.recruited).toEqual([SPIDER]);
+    expect(JSON.parse(JSON.stringify(new Host(9, { alone: true, saved: save }).save(20)))).toMatchObject({ recruited: [SPIDER] });
+    // A world without any has no word of it.
+    expect(new Host(0, { alone: true, saved: { ...save, recruited: [] } }).save(9)).not.toHaveProperty('recruited');
+  });
+});
