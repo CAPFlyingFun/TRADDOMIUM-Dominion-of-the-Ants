@@ -33,7 +33,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/trail/` | trails of scent along the way there | `TrailPath`, `Trails`, `TrailView` |
 | `src/game/lessons/` | the tutorial: a list of lessons, and which she has learned | `LESSONS`, `Lessons` |
 | `src/game/discovery/` | what she has discovered: the parts of the island she was near, the ground she saw close to, the rooms and tunnels she walked | `Discovery`, `allOf` |
-| `src/game/map/` | what the maps agree on (`contract.ts`), and the map of a nest | `MapView`, `Known`, `NestPicture` |
+| `src/game/map/` | the small map and the big one, the map of a nest, waypoints, and what they all agree on (`contract.ts`) | `Maps`, `Minimap`, `MapScreen`, `NestPicture`, `Waypoints`, `MapView`, `Known` |
 | `src/game/travel/` | beacons, the rules of travelling, how a beacon looks | `Beacon`, `knownTo`, `whyNot` |
 | `src/game/data/` | the numbers behind all that, as plain JSON that another engine can read too | |
 | `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
@@ -223,6 +223,7 @@ A nest to the next region is days on foot, so an ant can go along a trail of sce
 
 - **What she knows** (`knownTo` in `travel/travel.ts`, for the host and the screen alike): the main beacon of her own region, of every region she has been in, and of the six nearest to each of those. That way all 30 can be reached from any of them, one after another. The others she has to find, by standing within 60 cm of one.
 - **The host decides** (`whyNot`): she is within 60 cm of a beacon or of her nest's middle, has nothing in her jaws, has stood still for a second, and hasn't arrived or woken within the last 20. If not, her phone is told why, in words.
+- **Nobody travels within 30 s of a bite**, hers or a helper's (`FOUGHT_MS`, `Fight.fought`). Only her phone checks that, where the button is and again where it asks: fights are in worlds of one's own, and the host isn't told of bites. When there are fights in rooms, it has to be.
 - **It is the way she wakes at home**, without the dying: the host puts her there, her phone keeps a quiet view up until the ground there has come (25 s at the most), and she looks at the beacon. It costs nothing, refills nothing, and adds nothing to how far she has gone.
 - **A beacon** (`BeaconView.ts`) is a stone some 4 cm high with trails of resin that glow a little at night, and wisps of scent. It is made in code, only the nearest within 6 m is drawn, and it is climbed as it is drawn.
 
@@ -256,6 +257,17 @@ A nest to the next region is days on foot, so an ant can go along a trail of sce
 `discovery/Discovery.ts`, from TRADDOMIUM v0's mask of the island, on three scales that know nothing of each other (`DISCOVERY` in `settings.ts`). **The island** by territory, 109 m: what is within 500 m of her is known, and the regions she has been in. **The ground** in cells of 20 cm, 1.1 m round her, in squares of 32 by 32 of which only the last 160 are kept, a kilometre in a line. **Nests** by name, above. In a nest she learns nothing of the ground over it. Farther than a metre in one frame she was put there, and nothing between is marked.
 
 It is hers alone: nothing of it is sent, and it lies on her character's shelf as `known`, about 300 letters after her first way out of the nest and 21,000 with every nest and all the ground there is room for. It is written every four seconds at the most, and when the game is put away or left. A part that can't be read costs only that part. The host has a list of its own of the regions she has been in, which is what travelling goes by (`Profile.regions`); the two are put together when the game opens.
+
+## The maps
+**One hub, two maps** (`map/Maps.ts`): it gathers where she is, what is marked and what she knows, and owns the pictures, so the small map (`Minimap.ts`, a piece of the layout like any other, `map`) and the big one (`MapScreen.ts`, a page of the menu) never disagree and nothing is drawn twice. Both are flat canvases; there is no second 3D picture. The sums (`view.ts`), the colours of the land (`ground.ts`), the marks (`marks.ts`) and the waypoints are Pure. Numbers: `MAPS` in `settings.ts`.
+
+**The land is painted by the game's own rules** (`ground.ts`), so sand, soil and wood are where she finds them. `Tiles.ts` keeps it in squares, in twelve sizes from 1.25 cm a dot upward, made in slices of 0.8 ms a frame (7 while the big map is open); until one is there a coarser one stands in for it. Plants are simple shapes from the same lists the world is made from. Far out it is `islandPicture.ts`, the whole island once, 1024 dots a side. That is why the big map goes from 56 km to a few metres in one view.
+
+**The small map lays its land out only now and then**, on a canvas a little larger than its face, and moves that; it draws when something would look different (`worthDrawing`), at a dot of the screen, and marks are gathered four times a second. While she stands it does nothing else.
+
+**What she hasn't discovered is under a veil** (`Fog.ts`, one dot for each cell of `Known`), its region is "Unexplored land", and nothing on it is marked. Only the coast shows through from far off, as it does on the pages where she travels and hatches. **Marked are** home, nests and beacons she knows, where quests lead (the aims and colours of the compass), food and water she has seen, waypoints, nestmates, and other players as far as they are drawn in the world and on her side of the ground. **Never wild insects**: that would show what hides.
+
+**A tap only looks.** It shows a card: what is there, how far, which way. "Set waypoint" and "Travel" are on the card, and Travel asks once more. Waypoints (`waypoints.ts`) lie on her character's shelf, twelve at most, and one of them is followed. An autopilot, when there is one, asks for `Waypoints.active`; the head of that file says how.
 
 ## The nest
 `nest/plan.ts` lays one out: tunnels as lines of points, rooms as flat balls with a level floor, one or two mouths, in three designs with small differences by seed. `nest/hollow.ts` turns that into one answer: how far is the wall, and which way. **What she walks on, what stops the camera and what is drawn all come from that answer** (`nest/skin.ts` makes the triangles), so they can't disagree. `tests/game/nest.test.ts` walks every ant through every design, out and back.
