@@ -18,8 +18,8 @@ import type { Beacon, NoTravel } from './contract';
 export const HERE = 60;
 /** ms she has to have stood still before she goes, and ms from one arrival, or from waking, until she can go again. */
 export const STILL_MS = 1_000, AGAIN_MS = 20_000;
-/** Of how many regions next to one she knows she has heard. */
-const NEIGHBOURS = 4;
+/** Of how many regions next to one she knows she has heard. With fewer than six some of the island could never be reached from Keālia. */
+const NEIGHBOURS = 6;
 
 const near = (a: WorldPoint, b: WorldPoint): boolean => Math.hypot(a.wx - b.wx, a.wz - b.wz) < HERE;
 

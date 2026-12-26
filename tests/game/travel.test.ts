@@ -55,16 +55,22 @@ describe('what she knows', () => {
 
   it('is the main place at home and next door, more with every region she has been in, and what she has found', () => {
     const start = names([]);
-    expect(start).toHaveLength(5);
+    expect(start).toHaveLength(7);
     expect(start).toEqual(expect.arrayContaining([KEALIA, ...neighboursOf('kealia').map((id) => `b:${id}.0`)]));
-    expect(neighboursOf('kealia')).toEqual(['kealia-forest', 'kapaa', 'makaleha', 'nounou']);
+    expect(neighboursOf('kealia').slice(0, 4)).toEqual(['kealia-forest', 'kapaa', 'makaleha', 'nounou']);
     // Going to one of them opens up those round it.
     const more = names(['nounou']);
-    expect(more).toHaveLength(7);
+    expect(more.length).toBeGreaterThan(start.length);
     for (const id of ['nounou', ...neighboursOf('nounou')]) expect(more).toContain(`b:${id}.0`);
     expect(start).not.toContain('b:kealia.1');
     expect(names([], ['b:kealia.1', 's:grass:1.1.1'])).toContain('b:kealia.1');
     expect(names(REGIONS.map((r) => r.id))).toHaveLength(30);
+    // From wherever she lives all of the island can be reached, in a few journeys.
+    for (const { id } of REGIONS) {
+      let been = [id];
+      for (let journeys = 0; journeys < 7; journeys += 1) been = [...new Set([...been, ...been.flatMap(neighboursOf)])];
+      expect(been).toHaveLength(30);
+    }
     // Somebody whose nest nobody knows lives at the first one.
     expect(names([], [], null)).toEqual(start);
   });

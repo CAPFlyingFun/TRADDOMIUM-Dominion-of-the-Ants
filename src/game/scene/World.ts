@@ -58,6 +58,7 @@ import type { Identity, RemoteAnt, WorldLink } from '../net/link';
 import { journalOf } from '../quest/journal';
 import type { Profile } from '../quest/profile';
 import type { Journal } from '../quest/view';
+import { WayFinder } from '../ui/ways';
 import { INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
 import { shareThere } from '../travel/arriving';
 import { BeaconView } from '../travel/BeaconView';
@@ -133,6 +134,8 @@ export class World {
   /** Her quests and milestones as the screen is told of them, and what that was made of. */
   private journal: Journal | null = null;
   private readonly journalFrom: { profile: Profile | null; home: string | null; design: number } = { profile: null, home: null, design: NaN };
+  /** Where she could travel from here, for the screen. */
+  private readonly ways = new WayFinder();
   /** Who has what in her jaws. */
   private readonly loads: Loads;
   /** Ants to try carrying together with, in a world of one's own. */
@@ -140,6 +143,7 @@ export class World {
   /** Wild ones round her, in a world of her own. */
   private readonly insects: Insects | null;
   private readonly offCorrection: () => void;
+  private readonly offNo: () => void;
   private readonly offMine: () => void;
   private readonly offSettings: () => void;
   private readonly blur: SpeedBlur;
@@ -307,6 +311,7 @@ export class World {
         this.slowGround.start();
       },
       trials: link.status.state === 'solo' ? { life: () => link.life, tryOut: (what) => link.tryOut(what) } : undefined,
+      onTravel: (to) => link.ask({ ask: 'travel', to }),
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
       onLeave: options.onLeave,
       version: options.version,
@@ -332,6 +337,7 @@ export class World {
     this.offSettings = link.settings.onChange((s) => {
       if (this.home.isOutdated(s)) this.digAnew(s);
     });
+    this.offNo = link.onNo((words) => this.say(words, 3500));
     this.offCorrection = link.onCorrection((truth) => {
       this.body.at = worldPoint(truth.at.wx, truth.at.wz);
       this.body.height = truth.height;
@@ -523,10 +529,12 @@ export class World {
       this.stress.update(rawDt, dt, toWorld(local(x, z)), y);
     }
 
+    const online = link.status.state === 'online', ways = this.ways.look(body.at, link.life.home, link.profile, online ? link.regions : undefined, online ? link.status.players : undefined);
+    cockpit.travel = ways !== null && body.mode === 'surface' && !down;
     this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(settings.nestDesign),
+      arrived: this.arrived, journal: this.herJournal(settings.nestDesign), ways, journey: this.life.journey,
     });
   }
 
@@ -597,10 +605,10 @@ export class World {
   };
 
   /** A few words over the game for a moment. */
-  private say(words: string): void {
+  private say(words: string, ms = 1800): void {
     if (words === '') return;
     cockpit.notice = words;
-    cockpit.noticeUntil = performance.now() + 1800;
+    cockpit.noticeUntil = performance.now() + ms;
   }
 
   /** How many dots tall one so long comes out so far from the eye, cm. */
@@ -1060,6 +1068,7 @@ export class World {
 
   dispose(): void {
     this.offCorrection();
+    this.offNo();
     this.helpers?.dispose();
     this.life.dispose();
     this.loads.dispose();
