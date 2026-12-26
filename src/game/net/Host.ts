@@ -883,7 +883,8 @@ export class Host {
     m.holding = null;
     m.laid = by.length === 0 ? name : null;
     let spot = was?.at;
-    if (gone || at !== undefined) {
+    // What has never lain anywhere can't be left where it lay.
+    if (gone || at !== undefined || (spot === undefined && by.length === 0 && isPiece(name))) {
       const far = at === undefined ? Infinity : Math.hypot(at[0] - pose.x, at[1] - pose.height, at[2] - pose.z) / STEPS_PER_CM;
       spot = at !== undefined && (this.alone || far < ARMS) ? at : [footing.x, footing.height, footing.z, footing.turn];
     }

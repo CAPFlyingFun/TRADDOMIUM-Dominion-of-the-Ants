@@ -1,8 +1,8 @@
 /**
  * WHERE OF A DEAD ANIMAL SOMETHING IS MISSING. How much food is left in it is one number (`forage/Stock.ts`). Beside that the host keeps how it is
  * spread along the body, in `PARTS` equal parts from head to end, and together they are always that number. Whoever eats or
- * cuts takes from the part her jaws are at, and when nothing is left of that, from those beside it. So all phones see it get
- * smaller in the same places.
+ * cuts takes from the part her jaws are at and a little from those beside it, so it gets thin there and then comes apart. All
+ * phones see it get smaller in the same places.
  *
  * What is drawn, stood on and bitten goes by the shares (`keepAt`): a part that half is left of has half of its flesh, and is
  * thinner. One with nothing in it is gone, and the body is in two pieces there.
@@ -14,6 +14,9 @@ export const PARTS = 16;
 /** With less than this share left there is nothing to be seen of a part, and one that is there is never thinner than so much of what it was. */
 const GONE = 0.02, THINNEST = 0.3;
 
+/** How much is taken from each part, against the one her jaws are at: from that on to either side. What one of them hasn't got the others give, in so many rounds. */
+const ROUND = [1, 0.55, 0.25] as const, PASSES = 6;
+
 const tidy = (v: number): number => Math.round(v * 100) / 100;
 
 /** All of it alike: a whole animal, or one nobody knows better of. */
@@ -21,19 +24,23 @@ export const evenParts = (left: number): number[] => Array.from({ length: PARTS 
 
 export const partAt = (along: number): number => Math.min(PARTS - 1, Math.max(0, Math.floor(along * PARTS)));
 
-/** So much is taken where her jaws are, 0 the head .. 1 the end, and what there isn't enough of there comes from beside it. */
+/** So much is taken where her jaws are, 0 the head .. 1 the end, less of it to either side, and what there isn't enough of there comes from the next parts beside that. */
 export function takeParts(parts: readonly number[], amount: number, along: number): number[] {
   const out = [...parts], at = partAt(along);
   let left = amount;
-  for (let off = 0; off < PARTS && left > 0; off += 1) {
-    for (const i of off === 0 ? [at] : [at - off, at + off]) {
-      const goes = Math.min(out[i] ?? 0, left);
-      if (goes <= 0) continue;
-      out[i] = tidy(out[i] - goes);
-      left -= goes;
-    }
+  const take = (i: number, much: number): void => {
+    const goes = Math.min(out[i] ?? 0, much, left);
+    if (goes <= 0) return;
+    out[i] -= goes;
+    left -= goes;
+  };
+  for (let pass = 0; pass < PASSES && left > 1e-6; pass += 1) {
+    const round = ROUND.flatMap((share, off) => (off === 0 ? [at] : [at - off, at + off]).filter((i) => (out[i] ?? 0) > 0).map((i) => ({ i, share }))), all = round.reduce((s, r) => s + r.share, 0), wants = left;
+    if (all === 0) break;
+    for (const { i, share } of round) take(i, (wants * share) / all);
   }
-  return out;
+  for (let off = 0; off < PARTS && left > 1e-6; off += 1) for (const i of off === 0 ? [at] : [at - off, at + off]) take(i, left);
+  return out.map(tidy);
 }
 
 /** From a save or off the wire: only what makes sense, and never another amount than `left`. */
