@@ -12,9 +12,9 @@ import { Stock, type SourceState } from '../forage/Stock';
 import type { Repose } from '../ants/repose';
 import type { Trial } from '../net/protocol';
 import type { CropKind } from './crop';
-import { stageOf } from './growth';
+import { stageOf, type Stage } from './growth';
 import type { Ask, Happened } from './happenings';
-import type { Life } from './life';
+import { learn, type Life } from './life';
 import { firstTime, fromCrop, isDead, live, takeIn, xpOfStage, XP_NEW } from './needs';
 import { mostOf } from './stats';
 
@@ -31,8 +31,8 @@ export interface Kept {
 }
 
 export interface KeeperOut {
-  /** Everybody is to hear of this. */
-  happened(h: Happened): void;
+  /** Everybody is to hear of this. `own`: of what she ate or drank, how much went into her own stomach, points. */
+  happened(h: Happened, own?: number): void;
   /** Her own phone is to hear how it is with her. */
   tell(her: Kept): void;
   /** And how it is with a source: everybody, or only somebody who got it wrong. */
@@ -53,10 +53,8 @@ export class Keeper {
   pass(her: Kept, seconds: number, repose: Repose): void {
     const { life } = her, was = stageOf(life.growth);
     live(life, seconds, this.growing, repose);
-    const now = stageOf(life.growth);
-    if (now === was) return;
-    this.out.happened({ what: 'grew', who: her.id, stage: now.id });
-    this.learns(her, `stage:${now.id}`, xpOfStage(life.growth));
+    if (stageOf(life.growth) === was) return;
+    this.stageUp(her, was);
     this.out.tell(her);
   }
 
@@ -69,13 +67,13 @@ export class Keeper {
       const kind: CropKind = bar === 'food' ? 'honeydew' : 'water', amount = fromCrop(her.life, kind, mouthful);
       if (amount <= 0) return;
       her.ateAt = nowMs;
-      this.out.happened({ what, who: her.id, from, amount });
+      this.out.happened({ what, who: her.id, from, amount }, amount);
       this.out.tell(her);
       return;
     }
     const id = foodOf(from);
     if (id === null || FOODS[id].fills !== bar || !near(from)) return;
-    const { stock } = this, there = stock.left(from, worldMs), amount = there < DREGS ? 0 : takeIn(her.life, bar, Math.min(mouthful, there), FOODS[id].keeps);
+    const { stock } = this, had = her.life[bar], there = stock.left(from, worldMs), amount = there < DREGS ? 0 : takeIn(her.life, bar, Math.min(mouthful, there), FOODS[id].keeps);
     if (amount <= 0) {
       // Somebody was quicker, or she is full. Say how it really is with it.
       this.out.source(stock.now(from, worldMs), her);
@@ -83,7 +81,7 @@ export class Keeper {
     }
     her.ateAt = nowMs;
     this.out.source(stock.take(from, amount, worldMs));
-    this.out.happened({ what, who: her.id, from, amount });
+    this.out.happened({ what, who: her.id, from, amount }, (her.life[bar] - had) * mostOf(her.life, bar));
     this.learns(her, `${ask.ask}:${id === 'store' ? 'honeydew' : id}`, XP_NEW[ask.ask]);
     this.out.tell(her);
   }
@@ -91,6 +89,24 @@ export class Keeper {
   private learns(her: Kept, what: string, xp: number): void {
     const levels = firstTime(her.life, what, xp);
     if (levels !== null && levels > 0) this.out.happened({ what: 'levelled', who: her.id, level: her.life.level });
+  }
+
+  /** What a quest pays: so much to learn from, and so much of growing up (0..1). */
+  reward(her: Kept, xp: number, growth: number): void {
+    const { life } = her, was = stageOf(life.growth), levels = learn(life, xp);
+    if (levels > 0) this.out.happened({ what: 'levelled', who: her.id, level: life.level });
+    if (growth > 0 && !isDead(life)) {
+      life.growth = Math.min(1, life.growth + growth);
+      this.stageUp(her, was);
+    }
+    this.out.tell(her);
+  }
+
+  private stageUp(her: Kept, was: Stage): void {
+    const now = stageOf(her.life.growth);
+    if (now === was) return;
+    this.out.happened({ what: 'grew', who: her.id, stage: now.id });
+    this.learns(her, `stage:${now.id}`, xpOfStage(her.life.growth));
   }
 
   /** In a world of one's own. What is set like that teaches her nothing. */

@@ -13,7 +13,8 @@ import { lightNest } from './nestLight';
 import { Lookout } from './lookout';
 import { NestView } from './NestView';
 import { seesOut, spotsOf } from './outlook';
-import { HOME, HOME_FACES, HOME_SEED } from './site';
+import { siteOf, type NestSite, FIRST_HOME } from './catalog';
+import { designOf } from './site';
 import type { AntPose } from '../ants/body';
 import { bodyLength } from '../ants/kinds';
 import { CombinedSurface, type SurfaceWorld } from '../ground/surface';
@@ -63,7 +64,8 @@ export class HomeNest {
   build(settings: WorldSettings): void {
     const { detail } = this.options;
     this.settings = settings;
-    this.nest = new Nest(HOME, settings.nestDesign, HOME_SEED, HOME_FACES);
+    const site = siteOf(FIRST_HOME) as NestSite;
+    this.nest = new Nest(site.at, designOf(site, settings.nestDesign), site.seed, site.faces);
     detail.setNest(this.nest);
     this.dress();
     this.spots = spotsOf(this.nest.plan.mouths);

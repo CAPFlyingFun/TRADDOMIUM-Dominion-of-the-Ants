@@ -1,0 +1,6 @@
+{
+  "revision": 1,
+  "nests": [
+    { "name": "n:0", "region": "kealia", "wx": 2551077, "wz": -914732, "seed": 1, "faces": -0.35, "design": null, "landmark": null }
+  ]
+}

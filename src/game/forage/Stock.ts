@@ -54,6 +54,13 @@ export class Stock {
     return now;
   }
 
+  /** So much more is there, but never more than it holds. */
+  add(name: string, amount: number, worldMs: number): SourceState {
+    const now = { name, left: Math.min(holds(name), this.left(name, worldMs) + Math.max(0, amount)), at: Math.round(worldMs) };
+    this.put(now);
+    return now;
+  }
+
   /** How it is with a source, whatever that is: known from earlier or heard from the host. */
   put(state: SourceState): void {
     this.touched.delete(state.name);

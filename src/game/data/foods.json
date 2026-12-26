@@ -1,6 +1,7 @@
 {
   "bite": 0.2,
   "biteSeconds": 0.6,
+  "delivered": 25,
   "foods": {
     "nectar": { "name": "nectar", "kind": "sugar", "fills": "food", "keeps": "honeydew", "holds": 400, "refillMinutes": 30, "site": "nectar", "plants": ["flower"] },
     "sap": { "name": "tree sap", "kind": "sugar", "fills": "food", "keeps": "honeydew", "holds": 800, "refillMinutes": 30, "site": "sap", "plants": ["tree"] },

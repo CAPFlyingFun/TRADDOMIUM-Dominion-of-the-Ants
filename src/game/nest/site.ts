@@ -1,41 +1,45 @@
 /**
- * WHERE THE HOME NEST IS: on open ground a few steps from where the raft comes
- * ashore (`world/start.ts`), its mouth toward the sea. The next tree is a metre
- * off, and so is the next bush.
+ * WHERE A NEST IS and what is where in it, for whoever only knows its name. The first home is on open ground a few steps
+ * from where the raft comes ashore (`world/start.ts`), its mouth toward the sea; the others are in `catalog.ts`.
  *
  * Pure. The server runs this file.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
-import { START } from '../world/start';
+import { FIRST_HOME, NESTS, siteOf, type NestSite } from './catalog';
 import { birthPlace, planNest, wakePlace, type FloorPlace, type NestPlan } from './plan';
 
-export const HOME: WorldPoint = world(START.wx + 62, START.wz - 40);
+const first = siteOf(FIRST_HOME) as NestSite;
 
-/** What a nest's shape is thrown from. One that is founded later gets its own, from where it lies. */
-export const HOME_SEED = 1;
+/** The nest of this name, or the first home when there is none: an ant always has somewhere to go. */
+export const homeOf = (name: string | null): NestSite => (name === null ? null : siteOf(name)) ?? first;
 
-/** Which way the mouth looks, radians round from +x toward +z: down the slope, to the sea. */
-export const HOME_FACES = -0.35;
+export const HOME: WorldPoint = first.at;
+/** What its shape is thrown from, and which way its mouth looks: down the slope, to the sea. */
+export const HOME_SEED = first.seed, HOME_FACES = first.faces;
 
-/** Nothing grows nearer to the middle than this, cm: they have cleared it. */
+/** Nothing grows nearer to the middle of a nest than this, cm: they have cleared it. */
 export const CLEARED = 41;
 
-/** Is this in the way of the nest? */
-export const cleared = (wx: number, wz: number): boolean => (wx - HOME.wx) ** 2 + (wz - HOME.wz) ** 2 < CLEARED * CLEARED;
+/** Is this in the way of a nest? */
+export const cleared = (wx: number, wz: number): boolean => NESTS.some(({ at }) => (wx - at.wx) ** 2 + (wz - at.wz) ** 2 < CLEARED * CLEARED);
 
-const plans = new Map<number, NestPlan>();
+const plans = new Map<string, NestPlan>();
 
-/** The home nest in one of its designs. */
-export function homePlan(design: number): NestPlan {
-  let plan = plans.get(design);
-  if (plan === undefined) plans.set(design, plan = planNest(design, HOME_SEED, HOME_FACES));
+/** Which design it is dug to. `design`: what the world's settings say, which only the first home goes by. */
+export const designOf = (site: NestSite, design: number): number => site.design ?? design;
+
+/** How it is laid out. */
+export function planOf(site: NestSite, design: number): NestPlan {
+  const kind = designOf(site, design), key = `${site.name} ${kind}`;
+  let plan = plans.get(key);
+  if (plan === undefined) plans.set(key, plan = planNest(kind, site.seed, site.faces));
   return plan;
 }
 
-const inHome = ({ x, z }: FloorPlace): WorldPoint => world(HOME.wx + x, HOME.wz + z);
+const within = ({ at }: NestSite, { x, z }: FloorPlace): WorldPoint => world(at.wx + x, at.wz + z);
 
-/** Where a life begins: in the home nest, before the queen, nobody on top of anybody. How high the floor is each phone finds for itself. */
-export const birthSpot = (index: number, design: number): WorldPoint => inHome(birthPlace(homePlan(design), index));
+/** Where a life begins: in her nest, before the queen, nobody on top of anybody. How high the floor is each phone finds for itself. */
+export const birthSpot = (index: number, design: number, site = first): WorldPoint => within(site, birthPlace(planOf(site, design), index));
 
 /** Where she wakes after she has died: in its nursery. */
-export const wakeSpot = (index: number, design: number): WorldPoint => inHome(wakePlace(homePlan(design), index));
+export const wakeSpot = (index: number, design: number, site = first): WorldPoint => within(site, wakePlace(planOf(site, design), index));

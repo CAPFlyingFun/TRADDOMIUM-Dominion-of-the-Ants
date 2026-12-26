@@ -30,6 +30,7 @@ export const isWellFed = (life: Pick<Life, 'food' | 'water'>): boolean => life.f
 /** So many seconds of her life go by, on her feet, lying down or asleep. `growing`: how many times as fast she grows, for trying it out. */
 export function live(life: Life, seconds: number, growing = 1, repose: Repose = 'up'): void {
   if (isDead(life) || !(seconds > 0)) return;
+  life.lived += seconds;
   const { species, growth } = life, lasts = numberOf(species, 'lasts', growth) * MINUTE;
   // What her points have added to her stomach lasts her that much longer.
   for (const bar of ['food', 'water'] as const) life[bar] = Math.max(0, life[bar] - seconds / (lasts * trained(life, bar)));
@@ -67,6 +68,7 @@ export function die(life: Life): void {
   life.health = 0;
   life.xp *= 1 - needs.death.costs;
   life.crop.length = 0;
+  life.lived = 0;
 }
 
 /** She wakes at home. */

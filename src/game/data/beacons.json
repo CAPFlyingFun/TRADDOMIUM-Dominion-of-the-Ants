@@ -1,0 +1,6 @@
+{
+  "revision": 1,
+  "beacons": [
+    { "name": "b:kealia.0", "region": "kealia", "wx": 2553300, "wz": -915600 }
+  ]
+}

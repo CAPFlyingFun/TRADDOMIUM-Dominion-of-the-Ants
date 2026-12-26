@@ -44,21 +44,27 @@ import { placeOf } from '../forage/foods';
 import { MOST_SOURCES, readSource, SOURCES_AT_ONCE, type SourceState } from '../forage/Stock';
 import { Keeper, type Kept } from '../life/Keeper';
 import { grownLife, newLife, readLife, type Life } from '../life/life';
-import { nestName } from '../life/names';
 import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
-import { birthSpot, wakeSpot } from '../nest/site';
+import { FIRST_HOME, siteOf } from '../nest/catalog';
+import { birthSpot, homeOf, wakeSpot } from '../nest/site';
+import { QuestKeeper } from '../quest/QuestKeeper';
+import type { Quester } from '../quest/deeds';
+import { newProfile, readProfile, type Profile } from '../quest/profile';
+import type { Happened } from '../life/happenings';
+import foods from '../data/foods.json';
 import { readSettings, type WorldSettings } from '../settings';
 import { territoryAt, territoryName } from '../world/grid';
+import { regionAt } from '../world/regions';
 import { Territories, type Visitor } from '../world/territories';
 import { addressOf, spanOf, squareMiddle } from '../ground/thingName';
-import { LAY } from '../ground/things';
+import { CRUMBS, LAY } from '../ground/things';
 import { ClockLine } from './ClockLine';
 import { AIR, OUT_OF_SIGHT, SPEED_STEPS, STEPS_PER_CM, SURFACE, WATER, copyWirePose, newWirePose, readPose, sameWirePose, type WirePose } from './pose';
 import {
   CLAIM, CLAIM_BYTES, CLAIM_MS, PING, PING_BYTES, PROTOCOL, ViewWriter, readPhoneMessage, viewOf, writeClock, writeCorrection,
   type Hello, type HostMessage, type Person, type RoomState, type SorryReason,
 } from './protocol';
-import { MOST_HANDS, MOST_MOVED, readThing, THINGS_AT_ONCE, type ThingState, type WireHold, type WireSpot } from './things';
+import { MOST_HANDS, MOST_MOVED, MOST_STORED, readThing, THINGS_AT_ONCE, type ThingState, type WireHold, type WireSpot } from './things';
 
 // ---- Moving ----------------------------------------------------------------
 /** Slack on top speed, for rounding and for a phone's clock running a touch fast. */
@@ -123,12 +129,14 @@ const REPEAT_GAP_MS = 500;
 const ARMS = 60;
 
 // ---- Living ---------------------------------------------------------------------
-/** The home nest, where everybody hatches and wakes. */
-const HOME_NAME = nestName(0);
 /** However long the host was held up, no more than this of anybody's life goes by at once, ms. */
 const LIVES_MOST_MS = 250;
 /** Nothing heard from her phone for this long, two of its pings: time stands still for her until there is, or she could starve in a tunnel and never hear of it. */
 const IN_TOUCH_MS = 4_500;
+/** One who has done nothing at all for this long has put the phone down: she lives on, but isn't playing. */
+const ACTIVE_MS = 5 * 60_000;
+/** What only adds up (`quest/profile.ts`) is told her phone this often, ms. A quest that changed at once. */
+const TALLY_MS = 10_000;
 
 // ---- Rubbish ------------------------------------------------------------------
 /** Messages a phone may send each second; honest ones send about 16. */
@@ -179,6 +187,8 @@ export interface RoomSave {
     readonly pose: WirePose | null;
     /** Left out by worlds from before there were lives (up to v3.0.34). */
     readonly life?: Life;
+    /** Left out by worlds from before there were quests (up to v3.0.44). */
+    readonly profile?: Profile;
   }[];
 }
 
@@ -250,8 +260,18 @@ interface Member extends Kept {
   airFrom: number;
   /** Changes with every new pose; 0 is never used. */
   version: number;
-  /** The name of what she has in her jaws. */
+  /** The name of what she has in her jaws, and of what she let go of last. */
   holding: string | null;
+  laid: string | null;
+  readonly profile: Profile;
+  /** Her phone is to be told of her quests: at once, or when it is time again, or not at all; and when it was last. */
+  profileNews: 'now' | 'soon' | null;
+  profileAt: number;
+  /** cm she got on by herself since that was last counted, on her feet and on her wings. */
+  walked: number;
+  flown: number;
+  /** When she last did anything. */
+  activeAt: number;
 }
 
 /** Her life as it is told to her own phone: whose she is stays here, for that is what lets a phone take its seat back. */
@@ -296,9 +316,21 @@ export class Host {
   private readonly bornAs: number;
   /** Who is hungry, who is grown, what was eaten. */
   private readonly keeper = new Keeper({
-    happened: (happened) => this.toAll({ kind: 'happened', happened }),
+    happened: (happened, own) => this.hasHappened(happened, own),
     tell: (her) => this.tellLife(her as Member),
     source: (source, only) => (only === undefined ? this.toAll({ kind: 'source', source }) : (only as Member).link?.port.send({ kind: 'source', source })),
+  });
+
+  /** What everybody is asked to do, and what adds up. */
+  private readonly quests = new QuestKeeper({
+    reward: (her, xp, growth) => this.keeper.reward(her as Quester as Member, xp, growth),
+    happened: (_, happened) => this.toAll({ kind: 'happened', happened }),
+    changed: (her) => {
+      (her as Quester as Member).profileNews = 'now';
+    },
+    counted: (her) => {
+      (her as Quester as Member).profileNews ??= 'soon';
+    },
   });
 
   constructor(nowMs: number, options: HostOptions = {}) {
@@ -375,6 +407,7 @@ export class Host {
     link.tokens -= 1;
     link.strikes = Math.max(0, link.strikes - 1);
     link.heardAt = nowMs;
+    if (!(raw instanceof Uint8Array) && link.member !== null) link.member.activeAt = nowMs;
   }
 
   /** False when it was rubbish. */
@@ -403,6 +436,7 @@ export class Host {
     else if (message.kind === 'who') link.port.send({ kind: 'room', room: this.room() });
     else if (message.kind === 'grab') this.onGrab(link, link.member, message.name, message.hold);
     else if (message.kind === 'drop') this.letGo(link.member, message.at);
+    else if (message.kind === 'ask' && message.ask.ask === 'deliver') this.onDeliver(link.member, message.ask.thing, message.ask.to, nowMs);
     else if (message.kind === 'ask') this.keeper.serve(link.member, message.ask, nowMs, this.worldMs(nowMs), (name) => this.isAt(link.member as Member, name));
     else if (message.kind === 'rest') link.member.resting = message.on;
     // Nobody to be fair to in a world of one's own. In a room it is turned down without a word.
@@ -481,15 +515,18 @@ export class Host {
     member.link = link;
     member.seenAt = nowMs;
     link.member = member;
+    member.activeAt = nowMs;
+    if (!this.isHelper(member.player)) this.quests.greet(member, homeOf(member.life.home).name);
     this.roomChanged(link);
     this.welcome(link, member, nowMs);
-    if (fresh) this.toAll({ kind: 'happened', happened: { what: 'hatched', who: member.id, at: HOME_NAME } });
+    if (fresh) this.hasHappened({ what: 'hatched', who: member.id, at: homeOf(member.life.home).name });
   }
 
   /** Whoever comes new into a world has just hatched. The test helpers in a world of one's own are grown: they are there to lift things. */
-  private lifeOfNew(id: string, { player, ant }: Hello): Life {
-    if (this.isHelper(player)) return grownLife(id, ant, null, HOME_NAME);
-    return { ...newLife(id, ant, player, HOME_NAME), growth: this.bornAs };
+  private lifeOfNew(id: string, { player, ant, nest = FIRST_HOME }: Hello): Life {
+    if (this.isHelper(player)) return grownLife(id, ant, null, FIRST_HOME);
+    // A nest nobody has heard of is as good as none.
+    return { ...newLife(id, ant, player, siteOf(nest)?.name ?? FIRST_HOME), growth: this.bornAs };
   }
 
   /** In a world of one's own everybody but its maker is a test helper (`dev/Helpers.ts`). */
@@ -500,7 +537,7 @@ export class Host {
   private welcome(link: Connection, member: Member, nowMs: number): void {
     link.port.send({
       kind: 'welcome', you: member.id, worldMs: this.worldMs(nowMs), hostMs: nowMs - this.startedAt,
-      at: { wx: member.pose.x / STEPS_PER_CM, wz: member.pose.z / STEPS_PER_CM }, room: this.room(), moved: this.moved.size, life: forWire(member.life),
+      at: { wx: member.pose.x / STEPS_PER_CM, wz: member.pose.z / STEPS_PER_CM }, room: this.room(), moved: this.moved.size, life: forWire(member.life), profile: member.profile,
       ...(member.stood === null ? {} : { stood: member.stood }),
     });
     const things = [...this.moved.values()];
@@ -511,13 +548,14 @@ export class Host {
     for (let i = 0; i < sources.length; i += SOURCES_AT_ONCE) link.port.send({ kind: 'sources', sources: sources.slice(i, i + SOURCES_AT_ONCE) });
   }
 
-  private newMember(player: string, id: string, name: string, ant: AntKindId, nowMs: number, life: Life): Member {
+  private newMember(player: string, id: string, name: string, ant: AntKindId, nowMs: number, life: Life, profile = newProfile()): Member {
     return {
       life, resting: false, wakeAt: null, ateAt: -Infinity,
       player, id, name, ant, color: '', seat: -1, link: null, seenAt: nowMs,
       pose: newWirePose(), footing: newWirePose(), hasPlace: false, placed: false, stood: null, freeHeight: true,
       budget: 0, fall: 0, budgetAt: nowMs, agreedAt: nowMs, creditUntil: 0,
-      correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airMs: null, airFrom: 0, version: 0, holding: null,
+      correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airMs: null, airFrom: 0, version: 0, holding: null, laid: null,
+      profile, profileNews: null, profileAt: nowMs, walked: 0, flown: 0, activeAt: nowMs,
     };
   }
 
@@ -553,7 +591,7 @@ export class Host {
   /** The first of those places that nobody else is standing on. */
   private freeSpot(member: Member, spotOf: typeof birthSpot): WorldPoint {
     for (let i = 0; ; i += 1) {
-      const spot = spotOf(i, this.settings.nestDesign);
+      const spot = spotOf(i, this.settings.nestDesign, homeOf(member.life.home));
       const taken = this.seats.some((m) => m !== null && m !== member
         && Math.hypot(m.pose.x / STEPS_PER_CM - spot.wx, m.pose.z / STEPS_PER_CM - spot.wz) < 1.4);
       if (!taken || i > 4 * MOST_SEATS) return spot;
@@ -652,7 +690,7 @@ export class Host {
 
   private onGrab(link: Connection, m: Member, name: string, hold: WireHold): void {
     const now = this.moved.get(name), others = now?.by ?? [];
-    if (isDead(m.life) || m.holding !== null || others.length >= MOST_HANDS || !this.canReach(m, name, now)) {
+    if (isDead(m.life) || m.holding !== null || now?.in !== undefined || others.length >= MOST_HANDS || !this.canReach(m, name, now)) {
       // Not hers. Say how it really is with it, so her phone puts it back.
       link.port.send({ kind: 'thing', thing: now ?? { name, n: this.changes } });
       return;
@@ -691,6 +729,7 @@ export class Host {
     if (m.holding === null) return;
     const name = m.holding, { pose, footing } = m, was = this.moved.get(name), by = (was?.by ?? []).filter((h) => h.id !== m.id);
     m.holding = null;
+    m.laid = by.length === 0 ? name : null;
     let spot = was?.at;
     if (gone || at !== undefined) {
       const far = at === undefined ? Infinity : Math.hypot(at[0] - pose.x, at[1] - pose.height, at[2] - pose.z) / STEPS_PER_CM;
@@ -699,11 +738,32 @@ export class Host {
     this.change({ name, ...(by.length > 0 ? { by } : {}), ...(spot === undefined ? {} : { at: spot }) });
   }
 
-  /** No more is remembered than a room can hold. */
+  /**
+   * What she has just laid down in the store of a nest is that nest's from now on. That it really is something to eat the
+   * host has to take her phone's word for, as with all that lies about; that it is as small as a seed, and lies there, it can see.
+   */
+  private onDeliver(m: Member, name: string, to: string, nowMs: number): void {
+    const thing = this.moved.get(name), place = placeOf(to, this.settings.nestDesign);
+    if (isDead(m.life) || place === null || m.laid !== name || thing?.at === undefined || thing.by !== undefined || thing.in !== undefined || addressOf(name)?.size !== CRUMBS) return;
+    if (Math.hypot(thing.at[0] / STEPS_PER_CM - place.wx, thing.at[2] / STEPS_PER_CM - place.wz) > place.within) return;
+    m.laid = null;
+    this.change({ name, at: thing.at, in: to });
+    const lies = [...this.moved.values()].filter((t) => t.in === to);
+    for (const t of lies.slice(0, Math.max(0, lies.length - MOST_STORED))) this.change({ name: t.name });
+    this.toAll({ kind: 'source', source: this.keeper.stock.add(to, foods.delivered, this.worldMs(nowMs)) });
+    this.hasHappened({ what: 'delivered', who: m.id, thing: name, to }, undefined, nowMs);
+    this.mustSave += 1;
+  }
+
+  /** No more is remembered than a room can hold. What is in a store has a limit of its own. */
   private makeRoom(): void {
+    let loose = 0;
+    for (const t of this.moved.values()) if (t.in === undefined) loose += 1;
     for (const t of this.moved.values()) {
-      if (this.moved.size <= MOST_MOVED) return;
-      if (t.by === undefined) this.change({ name: t.name });
+      if (loose <= MOST_MOVED) return;
+      if (t.by !== undefined || t.in !== undefined) continue;
+      this.change({ name: t.name });
+      loose -= 1;
     }
   }
 
@@ -713,6 +773,23 @@ export class Host {
 
   private toAll(message: HostMessage): void {
     for (const link of this.links) if (link.member !== null) link.port.send(message);
+  }
+
+  /** Everybody hears that it happened. Where it was only her quests do. */
+  private hasHappened(happened: Happened, own?: number, nowMs = this.steppedAt): void {
+    this.toAll({ kind: 'happened', happened });
+    const m = this.byId(happened.who);
+    if (m === undefined || this.isHelper(m.player)) return;
+    const at = world(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM);
+    this.quests.hear(m, { happened, at, region: regionAt(at).id, territory: territoryName(territoryAt(at)), worldMs: this.worldMs(nowMs), ...(own === undefined ? {} : { own }) });
+  }
+
+  /** What has changed in her quests at once, and what only adds up now and then. */
+  private tellProfile(m: Member, nowMs: number): void {
+    if (m.link === null || m.profileNews === null || (m.profileNews === 'soon' && nowMs - m.profileAt < TALLY_MS)) return;
+    m.profileNews = null;
+    m.profileAt = nowMs;
+    m.link.port.send({ kind: 'profile', profile: m.profile });
   }
 
   private tellLife(m: Member): void {
@@ -740,6 +817,15 @@ export class Host {
       if (!m.placed || m.resting) continue;
       this.keeper.pass(m, seconds, REPOSES[m.pose.repose]);
       if (isDead(m.life)) this.lieDown(m, nowMs);
+      else {
+        const at = world(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM), { mode } = m.pose;
+        this.quests.pass(m, {
+          seconds, at, height: m.pose.height / STEPS_PER_CM, region: regionAt(at).id, worldMs: this.worldMs(nowMs), active: nowMs - m.activeAt < ACTIVE_MS,
+          mode: mode === SURFACE ? 'surface' : mode === AIR ? 'air' : 'water', walked: m.walked, flown: m.flown,
+        });
+        m.walked = m.flown = 0;
+      }
+      this.tellProfile(m, nowMs);
       const grown = Math.round(m.life.growth * 255);
       if (grown === m.pose.growth) continue;
       // The others see her a little bigger, whether she moves or not.
@@ -757,7 +843,7 @@ export class Host {
     m.wakeAt = nowMs + SLEEP_SECONDS * 1000;
     pose.speed = pose.repose = 0;
     m.airMs = null;
-    this.toAll({ kind: 'happened', happened: { what: 'died', who: m.id, at: territoryName(territoryAt(world(pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM))) } });
+    this.hasHappened({ what: 'died', who: m.id, at: territoryName(territoryAt(world(pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM))) });
     this.tellLife(m);
     this.mustSave += 1;
   }
@@ -766,7 +852,7 @@ export class Host {
   private hatchAnew(m: Member, nowMs: number): void {
     const { pose } = m;
     this.letGo(m, [pose.x, pose.height, pose.z, pose.turn]);
-    this.wakeUp(m, nowMs, newLife(m.id, m.ant, m.player, HOME_NAME));
+    this.wakeUp(m, nowMs, newLife(m.id, m.ant, m.player, homeOf(m.life.home).name));
   }
 
   /** Alive again, in the nursery, or with a new life altogether. */
@@ -788,7 +874,7 @@ export class Host {
     copyWirePose(m.footing, m.pose);
     this.tellLife(m);
     m.link?.port.send({ kind: 'wake', at: { wx: m.pose.x / STEPS_PER_CM, wz: m.pose.z / STEPS_PER_CM }, correction: m.correction });
-    this.toAll({ kind: 'happened', happened: { what: life === undefined ? 'woke' : 'hatched', who: m.id, at: HOME_NAME } });
+    this.hasHappened({ what: life === undefined ? 'woke' : 'hatched', who: m.id, at: homeOf(m.life.home).name });
     this.mustSave += 1;
   }
 
@@ -856,6 +942,12 @@ export class Host {
       return;
     }
 
+    // Where she is put is no way she went. Nor is more than she could have gone, whatever her phone says of her own world.
+    if (m.placed && !m.freeHeight) {
+      const went = Math.min(cost, this.earned(m, Math.min(passed, SAVED_MS), nowMs));
+      if (next.mode === SURFACE && m.pose.mode === SURFACE) m.walked += went;
+      else if (next.mode === AIR && m.pose.mode === AIR && canFly(antOf(m))) m.flown += went;
+    }
     m.budget -= cost;
     m.fall -= dropped + (bobbing ? rise : 0);
     m.freeHeight = false;
@@ -866,6 +958,7 @@ export class Host {
     m.stamp = Math.max(m.stamp + 1, Math.min(nowMs, m.clock.toOurs(phoneMs)));
     m.agreedAt = Math.max(m.agreedAt, Math.min(nowMs, m.stamp));
     if (m.placed && sameWirePose(next, m.pose)) return;
+    if (next.x !== m.pose.x || next.z !== m.pose.z || next.height !== m.pose.height) m.activeAt = nowMs;
     m.placed = true;
     copyWirePose(m.pose, next);
     if (next.mode !== AIR) copyWirePose(m.footing, next);
@@ -983,7 +1076,7 @@ export class Host {
     // In a world of her own the others are test helpers, who come anew each time.
     const people = [...this.members.values()].filter((m) => !this.alone || m.player === this.creator).map((m) => ({
       player: m.player, id: m.id, name: m.name, ant: m.ant,
-      seenAt: m.link === null ? m.seenAt : nowMs, pose: m.hasPlace ? { ...m.pose } : null, life: m.life,
+      seenAt: m.link === null ? m.seenAt : nowMs, pose: m.hasPlace ? { ...m.pose } : null, life: m.life, profile: m.profile,
     }));
     // Nobody holds anything after a restart: it lies where she stood.
     const things = [...this.moved.values()].map((t): ThingState => {
@@ -1016,8 +1109,8 @@ export class Host {
     for (const p of saved.people) {
       // SOMEBODY WITHOUT A LIFE IS GROWN. Up to v3.0.34 everybody was, and those worlds are still being played: Joshua's own
       // Flyer is in one. She must not wake up tiny and unable to fly because of an update, so only who is new hatches.
-      const life = readLife(p.life) ?? grownLife(p.id, p.ant, p.player, HOME_NAME);
-      const member = this.newMember(p.player, p.id, p.name, p.ant, p.seenAt, life.species === p.ant ? life : { ...life, species: p.ant });
+      const life = readLife(p.life) ?? grownLife(p.id, p.ant, p.player, FIRST_HOME);
+      const member = this.newMember(p.player, p.id, p.name, p.ant, p.seenAt, life.species === p.ant ? life : { ...life, species: p.ant }, readProfile(p.profile));
       if (p.pose !== null) {
         copyWirePose(member.pose, p.pose);
         copyWirePose(member.footing, p.pose);

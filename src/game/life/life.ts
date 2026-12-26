@@ -44,6 +44,8 @@ export interface Life {
   water: number;
   /** What she carries inside her for later, in her second stomach (`crop.ts`). */
   readonly crop: InCrop[];
+  /** Seconds she has lived since she hatched or last died. */
+  lived: number;
 }
 
 /** The most first times that are remembered, and what one is called. */
@@ -52,7 +54,7 @@ const FIRST = /^[a-z]{2,12}:[a-z-]{2,24}$/;
 
 /** Newly hatched, and well. */
 export const newLife = (name: string, species: AntKindId, owner: string | null = null, home: string | null = null): Life =>
-  ({ name, species, owner, home, growth: 0, level: 1, xp: 0, firsts: [], points: {}, health: 1, stamina: 1, food: 1, water: 1, crop: [] });
+  ({ name, species, owner, home, growth: 0, level: 1, xp: 0, firsts: [], points: {}, health: 1, stamina: 1, food: 1, water: 1, crop: [], lived: 0 });
 
 /** Grown, and well. */
 export const grownLife = (name: string, species: AntKindId, owner: string | null = null, home: string | null = null): Life =>
@@ -104,7 +106,7 @@ const whole = (v: unknown, least: number, otherwise: number): number => (typeof 
 export function readLife(raw: unknown): Life | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { name, species, owner, home, points, ...r } = raw as Record<string, unknown>, sort = sortOf(name);
-  if (sort === null || sort === 'thing' || sort === 'nest' || sort === 'food' || sort === 'source' || !isAntKindId(species)) return null;
+  if (sort === null || sort === 'thing' || sort === 'nest' || sort === 'beacon' || sort === 'food' || sort === 'source' || !isAntKindId(species)) return null;
   const life = newLife(name as string, species, typeof owner === 'string' ? owner : null, sortOf(home) === 'nest' ? (home as string) : null);
   life.growth = share(r.growth, 0);
   life.level = whole(r.level, 1, 1);
@@ -114,6 +116,7 @@ export function readLife(raw: unknown): Life | null {
     if (typeof what === 'string' && FIRST.test(what) && !life.firsts.includes(what) && life.firsts.length < MOST_FIRSTS) life.firsts.push(what);
   }
   for (const id of ['health', 'stamina', 'food', 'water'] as const) life[id] = share(r[id], 1);
+  life.lived = typeof r.lived === 'number' && r.lived > 0 && Number.isFinite(r.lived) ? r.lived : 0;
   for (const id of STAT_IDS) {
     // Never more than she has earned, whatever it says.
     const spent = Math.min(whole((points as Record<string, unknown> | null | undefined)?.[id], 1, 0), pointsLeft(life));

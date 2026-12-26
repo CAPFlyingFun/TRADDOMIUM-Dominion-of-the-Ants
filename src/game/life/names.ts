@@ -4,7 +4,8 @@
  *
  *   1.2999.-1066.17      a pebble, a twig, a seed (`ground/thingName.ts`)
  *   i:aphid:12.-7.3      a wild insect: its kind, the cell it hatched in and which one there
- *   n:0                  a nest
+ *   n:0                  a nest (`nest/catalog.ts`)
+ *   b:kealia.0           a place to travel to and from (`travel/contract.ts`)
  *   f:41                 food that came to be in play: the 41st of this world
  *   s:flower:12.-7.31    where food or water comes up again: a plant, or a drop of dew, by its place (`forage/foods.ts`)
  *   h:7                  an ant raised in a nest, or an insect that was won over
@@ -14,11 +15,12 @@
  */
 import { addressOf } from '../ground/thingName';
 
-export type NameSort = 'thing' | 'insect' | 'nest' | 'food' | 'source' | 'ally' | 'player';
+export type NameSort = 'thing' | 'insect' | 'nest' | 'beacon' | 'food' | 'source' | 'ally' | 'player';
 
 const SORTS: readonly (readonly [NameSort, RegExp])[] = [
   ['insect', /^i:[a-z-]{2,24}:-?\d{1,6}\.-?\d{1,6}\.\d{1,4}$/],
   ['nest', /^n:\d{1,6}$/],
+  ['beacon', /^b:[a-z-]{2,24}\.\d$/],
   ['food', /^f:\d{1,9}$/],
   ['source', /^s:[a-z]{2,12}:-?\d{1,6}\.-?\d{1,6}\.\d{1,5}$/],
   ['ally', /^h:\d{1,9}$/],
@@ -33,6 +35,7 @@ export function sortOf(name: unknown): NameSort | null {
 
 export const insectName = (species: string, cx: number, cz: number, i: number): string => `i:${species}:${cx}.${cz}.${i}`;
 export const nestName = (n: number): string => `n:${n}`;
+export const beaconName = (region: string, i: number): string => `b:${region}.${i}`;
 export const foodName = (n: number): string => `f:${n}`;
 export const allyName = (n: number): string => `h:${n}`;
 

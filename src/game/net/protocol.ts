@@ -5,7 +5,7 @@
  * Things said many times a second are a few bytes, laid out at the bottom.
  *
  *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
- *   host → phone   welcome · room · things · thing · life · wake · happened · sources · source · sorry
+ *   host → phone   welcome · room · things · thing · life · profile · wake · happened · sources · source · no · sorry
  *                                                                                    + view, correction, clock
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
@@ -26,9 +26,11 @@ import { addressOf } from '../ground/thingName';
 import { readSource, type SourceState } from '../forage/Stock';
 import { readAsk, readHappened, type Ask, type Happened } from '../life/happenings';
 import { readLife, type Life } from '../life/life';
+import { sortOf } from '../life/names';
+import { readProfile, type Profile } from '../quest/profile';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -72,6 +74,8 @@ export interface Hello {
   readonly settings: unknown;
   /** The game is already running on this phone and only the connection broke. */
   readonly again: boolean;
+  /** The nest she would like to begin in, by name. Only somebody new is asked. */
+  readonly nest?: string;
 }
 
 export type SorryReason = 'full' | 'version' | 'gone' | 'replaced' | 'rubbish';
@@ -90,6 +94,8 @@ export interface Welcome {
   readonly moved: number;
   /** How it is with her. */
   readonly life: Life;
+  /** Her quests, and what she has done so far. */
+  readonly profile: Profile;
 }
 
 /** Trying things out, in a world of one's own: how grown she is, how full her bars are, the end of her, a new life from the very beginning, and how many times as fast she grows from now on. */
@@ -125,8 +131,12 @@ export type HostMessage =
   | { readonly kind: 'thing'; readonly thing: ThingState }
   /** Her own life, whole. */
   | { readonly kind: 'life'; readonly life: Life }
-  /** She wakes, here. Claims count again from this correction on (`CORRECTION`). */
-  | { readonly kind: 'wake'; readonly at: { readonly wx: number; readonly wz: number }; readonly correction: number }
+  /** Her quests and counters, whole. */
+  | { readonly kind: 'profile'; readonly profile: Profile }
+  /** She wakes, here, or (`by`) has travelled here. Claims count again from this correction on (`CORRECTION`). */
+  | { readonly kind: 'wake'; readonly at: { readonly wx: number; readonly wz: number }; readonly correction: number; readonly by?: 'travel' }
+  /** Nothing came of what she asked for, and why, in words. */
+  | { readonly kind: 'no'; readonly words: string }
   /** To everybody. */
   | { readonly kind: 'happened'; readonly happened: Happened }
   /** Every source that isn't full, in parts, after a welcome. All others are. */
@@ -167,6 +177,7 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       return {
         kind: 'hello', protocol: raw.protocol, player: raw.player, name: safeName(raw.name),
         ant: isAntKindId(raw.ant) ? raw.ant : ANT_KIND_IDS[0], settings: raw.settings, again: raw.again === true,
+        ...(sortOf(raw.nest) === 'nest' ? { nest: raw.nest as string } : {}),
       };
     case 'settings':
       return isObject(raw.settings) ? { kind: 'settings', settings: raw.settings } : null;
@@ -225,7 +236,7 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       if (!isObject(raw.at) || !isNumber(raw.at.wx) || !isNumber(raw.at.wz)) return null;
       const stood = readPlaceSpot(raw.stood);
       return {
-        kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room, moved: isNumber(raw.moved) ? raw.moved : 0, life,
+        kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room, moved: isNumber(raw.moved) ? raw.moved : 0, life, profile: readProfile(raw.profile),
         ...(stood === null ? {} : { stood }),
       };
     }
@@ -243,8 +254,13 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       const life = readLife(raw.life);
       return life === null ? null : { kind: 'life', life };
     }
+    case 'profile':
+      return isObject(raw.profile) ? { kind: 'profile', profile: readProfile(raw.profile) } : null;
+    case 'no':
+      return typeof raw.words === 'string' ? { kind: 'no', words: raw.words.slice(0, 120) } : null;
     case 'wake':
-      return isObject(raw.at) && isNumber(raw.at.wx) && isNumber(raw.at.wz) && isNumber(raw.correction) ? { kind: 'wake', at: { wx: raw.at.wx, wz: raw.at.wz }, correction: raw.correction } : null;
+      return isObject(raw.at) && isNumber(raw.at.wx) && isNumber(raw.at.wz) && isNumber(raw.correction)
+        ? { kind: 'wake', at: { wx: raw.at.wx, wz: raw.at.wz }, correction: raw.correction, ...(raw.by === 'travel' ? { by: 'travel' as const } : {}) } : null;
     case 'happened': {
       const happened = readHappened(raw.happened);
       return happened === null ? null : { kind: 'happened', happened };

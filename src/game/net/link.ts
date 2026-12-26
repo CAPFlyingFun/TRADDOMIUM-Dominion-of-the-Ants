@@ -13,6 +13,7 @@ import type { AntKindId } from '../ants/kinds';
 import type { Stock } from '../forage/Stock';
 import type { Ask, Happenings } from '../life/happenings';
 import type { Life } from '../life/life';
+import type { Profile } from '../quest/profile';
 import type { SettingsBox, WorldSettings } from '../settings';
 import type { Vec3 } from '../vec';
 import { Host, type RoomSave } from './Host';
@@ -26,6 +27,8 @@ export interface Identity {
   readonly playerId: string;
   readonly name: string;
   readonly kind: AntKindId;
+  /** The nest she would like to begin in, by name, if she is new to that world. */
+  readonly nest?: string;
 }
 
 export interface RemoteAnt {
@@ -83,6 +86,8 @@ export interface WorldLink {
   drop(at?: WireSpot): void;
   /** How it is with my ant, as the host last had it (`life/life.ts`). */
   readonly life: Life;
+  /** Her quests, and what she has done so far (`quest/profile.ts`). Another object whenever the host has told of a change. */
+  readonly profile: Profile;
   /** What happened to anybody, as the host says it. */
   readonly happenings: Happenings;
   /** How much is left where somebody has eaten or drunk. */
@@ -93,8 +98,10 @@ export interface WorldLink {
   rest(on: boolean): void;
   /** For trying things out. Only in a world of one's own does anything come of it. */
   tryOut(what: Trial): void;
-  /** My ant was dead and wakes, here: over a room's floor, how high is for the phone to find. */
-  onWake(cb: (at: WorldPoint) => void): () => void;
+  /** My ant was dead and wakes, or has travelled (`travelled`), here. How high that is is for the phone to find. */
+  onWake(cb: (at: WorldPoint, travelled: boolean) => void): () => void;
+  /** Nothing came of what I asked for, and why, in words a player can read. */
+  onNo(cb: (words: string) => void): () => void;
   /** Ask for a settings change. In a room only its creator may. */
   requestSettings(next: Partial<WorldSettings>): void;
   /** Only in a world of one's own: let somebody else in who is run by this phone too, over a link of her own (`dev/Helpers.ts`). */

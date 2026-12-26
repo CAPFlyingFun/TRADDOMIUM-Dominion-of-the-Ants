@@ -16,6 +16,7 @@ import { Stock } from '../forage/Stock';
 import { Happenings, type Ask } from '../life/happenings';
 import { newLife, type Life } from '../life/life';
 import { birthSpot } from '../nest/site';
+import { newProfile, type Profile } from '../quest/profile';
 import { DEFAULT_SETTINGS, SettingsBox, type WorldSettings } from '../settings';
 import { ClockLine } from './ClockLine';
 import type { Identity, LinkState, LinkStatus, RemoteAnt, WorldLink } from './link';
@@ -88,7 +89,9 @@ export class HostedLink implements WorldLink {
   life: Life;
   readonly happenings = new Happenings();
   readonly stock = new Stock();
-  private readonly wakings = new Set<(at: WorldPoint) => void>();
+  profile: Profile = newProfile();
+  private readonly wakings = new Set<(at: WorldPoint, travelled: boolean) => void>();
+  private readonly refusals = new Set<(words: string) => void>();
   /** She rests, and the host has been told so. */
   private resting = false;
   private readonly heardOfThings = new Set<(thing: ThingState, fresh: boolean) => void>();
@@ -224,10 +227,17 @@ export class HostedLink implements WorldLink {
     if (this.phase === 'in') this.send({ kind: 'try', what });
   }
 
-  onWake(cb: (at: WorldPoint) => void): () => void {
+  onWake(cb: (at: WorldPoint, travelled: boolean) => void): () => void {
     this.wakings.add(cb);
     return () => {
       this.wakings.delete(cb);
+    };
+  }
+
+  onNo(cb: (words: string) => void): () => void {
+    this.refusals.add(cb);
+    return () => {
+      this.refusals.delete(cb);
     };
   }
 
@@ -341,7 +351,7 @@ export class HostedLink implements WorldLink {
     const { identity, settings } = this.options;
     this.send({
       kind: 'hello', protocol: PROTOCOL, player: identity.playerId, name: identity.name, ant: identity.kind,
-      settings, again: this.entered,
+      settings, again: this.entered, ...(identity.nest === undefined ? {} : { nest: identity.nest }),
     });
   }
 
@@ -427,7 +437,13 @@ export class HostedLink implements WorldLink {
         this.correction = message.correction;
         this.hasTold = false;
         this.dueAt = now;
-        for (const cb of [...this.wakings]) cb(world(message.at.wx, message.at.wz));
+        for (const cb of [...this.wakings]) cb(world(message.at.wx, message.at.wz), message.by === 'travel');
+        return;
+      case 'profile':
+        this.profile = message.profile;
+        return;
+      case 'no':
+        for (const cb of [...this.refusals]) cb(message.words);
         return;
       case 'happened':
         this.happenings.tell(message.happened);
@@ -460,6 +476,7 @@ export class HostedLink implements WorldLink {
     // She woke while nobody could tell us.
     const woke = this.entered && this.life.health <= 0 && m.life.health > 0;
     this.life = m.life;
+    this.profile = m.profile;
     this.stock.clear();
     this.onRoom(m.room);
     if (m.moved === 0) {
@@ -470,7 +487,7 @@ export class HostedLink implements WorldLink {
     this.ping(now);
     // The host takes everyone who comes in to be up and about.
     if (this.resting) this.send({ kind: 'rest', on: true });
-    if (woke) for (const cb of [...this.wakings]) cb(world(m.at.wx, m.at.wz));
+    if (woke) for (const cb of [...this.wakings]) cb(world(m.at.wx, m.at.wz), false);
     if (this.entered) return;
     this.entered = true;
     this.age = this.ageWanted;

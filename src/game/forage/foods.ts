@@ -10,7 +10,7 @@
  *
  *   s:flower:12.-7.31    the plant in that place of the 16 m square's own grid (`objects/populate.ts`)
  *   s:dew:42518.-15240.0 a drop of dew, by its place in the grid they are thrown on (`dew.ts`)
- *   n:0                  the store of a nest
+ *   n:0                  the store of a nest (`nest/catalog.ts`)
  *
  * From it the host knows about where it is without knowing the land: enough to say whether she can be at it. As with a
  * pebble (`net/things.ts`), it takes a phone's word that something really grows there.
@@ -25,7 +25,8 @@ import type { ResourceKind } from '../../engine/world/ecology/resources';
 import type { CropKind } from '../life/crop';
 import { sourceParts } from '../life/names';
 import { roomOf } from '../nest/plan';
-import { HOME, homePlan } from '../nest/site';
+import { siteOf } from '../nest/catalog';
+import { planOf } from '../nest/site';
 import { dewAt } from './dew';
 
 export type FoodId = keyof typeof foods.foods;
@@ -59,7 +60,7 @@ export const foodOfPlant = (family: string): FoodId | null => FOOD_IDS.find((id)
 
 /** What there is at a source of this name, or null when it can't be one. */
 export function foodOf(name: string): FoodId | null {
-  if (name === 'n:0') return 'store';
+  if (siteOf(name) !== null) return 'store';
   const parts = sourceParts(name);
   if (parts === null) return null;
   if (parts.of === 'dew') return dewAt(parts.x, parts.z) !== null && parts.i === 0 ? 'dew' : null;
@@ -71,9 +72,11 @@ export function foodOf(name: string): FoodId | null {
 export function placeOf(name: string, design: number): { readonly wx: number; readonly wz: number; readonly within: number } | null {
   const food = foodOf(name), parts = sourceParts(name);
   if (food === null) return null;
-  if (food === 'store' || parts === null) {
-    const { at, wide } = roomOf(homePlan(design), 'food');
-    return { wx: HOME.wx + at.x, wz: HOME.wz + at.z, within: wide };
+  const site = siteOf(name);
+  if (site !== null || parts === null) {
+    if (site === null) return null;
+    const { at, wide } = roomOf(planOf(site, design), 'food');
+    return { wx: site.at.wx + at.x, wz: site.at.wz + at.z, within: wide };
   }
   if (food === 'dew') {
     const { at, wide } = dewAt(parts.x, parts.z) as NonNullable<ReturnType<typeof dewAt>>;
