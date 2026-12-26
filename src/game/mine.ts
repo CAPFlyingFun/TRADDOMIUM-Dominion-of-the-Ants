@@ -70,7 +70,16 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly testInfo: InfoChoice;
   /** What automatic settings leave as it is (`tune/autoRun.ts`). */
   readonly autoLocks: readonly TuneId[];
+  /** The small map (`map/Minimap.ts`): is it there, what is up on it, and its shape. */
+  readonly minimap: boolean;
+  readonly mapUp: MapUp;
+  readonly mapShape: MapShape;
 }
+
+export const MAP_UPS = [{ id: 'north', label: 'North' }, { id: 'heading', label: 'Where you look' }] as const;
+export type MapUp = (typeof MAP_UPS)[number]['id'];
+export const MAP_SHAPES = [{ id: 'round', label: 'Round' }, { id: 'square', label: 'Square' }] as const;
+export type MapShape = (typeof MAP_SHAPES)[number]['id'];
 
 /** `PaintWay` in `ground/paint.ts`. */
 export const GROUND_SHADERS = [{ id: 'new', label: 'Painted once' }, { id: 'each', label: 'Every frame' }, { id: 'original', label: 'Original' }] as const;
@@ -118,6 +127,7 @@ const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
+  minimap: true, mapUp: 'north', mapShape: 'round',
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -150,6 +160,9 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   if (isTiltMode(from.tilt)) out.tilt = from.tilt;
+  if (typeof from.minimap === 'boolean') out.minimap = from.minimap;
+  if (MAP_UPS.some((c) => c.id === from.mapUp)) out.mapUp = from.mapUp;
+  if (MAP_SHAPES.some((c) => c.id === from.mapShape)) out.mapShape = from.mapShape;
   return Object.freeze(out as unknown as MySettings);
 }
 
