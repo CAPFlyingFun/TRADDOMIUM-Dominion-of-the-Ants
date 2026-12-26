@@ -36,6 +36,8 @@ export const ICONS = Object.freeze({
   /** Her jaws from above, shut round something, and open with it on its way down. */
   grab: svg(`${line('M9.6 3.2C4.4 5.4 3 11.6 5.4 17.2c.7 1.6 2 2.9 3.7 3.4-1.1-2.2-1.5-4.6-1.1-7M14.4 3.2c5.2 2.2 6.6 8.4 4.2 14-.7 1.6-2 2.9-3.7 3.4 1.1-2.2 1.5-4.6 1.1-7', 1.9)}<circle cx="12" cy="14.2" r="3.1" fill="currentColor"/>`),
   drop: svg(`${line('M8.4 2.4C3.4 3.6 1.4 8.2 2.6 12.6c.4 1.6 1.4 2.8 2.8 3.4-.6-2-.6-4 .2-6M15.6 2.4c5 1.2 7 5.8 5.8 10.2-.4 1.6-1.4 2.8-2.8 3.4.6-2 .6-4-.2-6', 1.9)}<circle cx="12" cy="18.2" r="3.1" fill="currentColor"/>${line('M12 4.6v6.6M9.4 8.8 12 11.4l2.6-2.6', 1.8)}`),
+  /** Her jaws from above, wide open, and the marks they leave. */
+  bite: svg(`${line('M10.4 21.4C4.6 19.6 2.2 13.8 4 8.2 4.8 5.8 6.6 4 9 3.2 7.8 5.6 7.4 7.6 7.8 9.6l2.600-.8-1.400 3.400 2.200.6M13.6 21.4c5.800-1.800 8.200-7.600 6.400-13.200-.8-2.400-2.600-4.200-5-5 1.200 2.400 1.600 4.400 1.200 6.400l-2.600-.8 1.400 3.400-2.200.6', 1.8)}<path d="M12 15.2l1.500 2.500L12 20.800l-1.500-3.100Z" fill="currentColor"/>`),
   eye: svg(`${line('M2.4 12C5 7.6 8.2 5.6 12 5.6s7 2 9.6 6.4c-2.6 4.4-5.8 6.4-9.6 6.4S5 16.4 2.4 12Z', 1.9)}<circle cx="12" cy="12" r="3.1" fill="currentColor"/>`),
   menu: svg(line('M4 6.5h16M4 12h16M4 17.5h16', 2.4)),
   bolt: svg('<path d="M13.8 2 4.6 13.6h5.8L8.8 22l10.6-12.8h-6.2L13.8 2Z" fill="currentColor"/>'),

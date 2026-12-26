@@ -23,7 +23,7 @@ import type { Vec3 } from '../vec';
 import { signsOf, type Look, type Sign } from './signs';
 import { farTo, TINTS, type Aim, type Sort, type Standing } from './aims';
 
-const SORTS: readonly Sort[] = ['water', 'food', 'seed', 'climb'];
+const SORTS: readonly Sort[] = ['water', 'food', 'seed', 'climb', 'prey'];
 /** Which ring each has, and how much there is of its ring, its beam and its badge. */
 const LOOKS: Readonly<Record<Look, { readonly ring: number; readonly has: readonly [number, number, number] }>> = {
   take: { ring: 0, has: [1, 1, 1] }, go: { ring: 1, has: [1, 1, 1] }, mouth: { ring: 3, has: [1, 0.8, 1] }, tip: { ring: 0, has: [0, 0, 1] }, high: { ring: 0, has: [1, 0, 1] }, foot: { ring: 2, has: [1, 1, 0] },
@@ -238,7 +238,7 @@ export class MarkView {
 
   constructor(private readonly heightAt: (at: WorldPoint) => number) {
     this.group.name = 'quest marks';
-    this.marks = Array.from({ length: MOST_PINNED * 2 }, () => this.mark());
+    this.marks = Array.from({ length: MOST_PINNED * 2 + 1 }, () => this.mark());
   }
 
   private mark(): Mark {

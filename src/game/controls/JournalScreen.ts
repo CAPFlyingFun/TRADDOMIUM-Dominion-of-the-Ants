@@ -1,6 +1,6 @@
 /**
  * THE JOURNAL, over the whole screen and dressed like the settings: her quests by whom they are for, and what has added up
- * over all her time here. A tap on a quest puts it on the screen or takes it off.
+ * over all her time here. A tap on a quest tracks it, or lets it go.
  *
  * It is made anew when it is opened and when the host tells of a change while it is, and is empty the rest of the time.
  */
@@ -112,7 +112,7 @@ export class JournalScreen {
     }
     const mine = of(open), finished = mine.filter((q) => q.finished), pinned = this.options.pins.shown(quests);
     this.page.replaceChildren(
-      ...(finished.length === mine.length ? [] : [saying(`Tap a quest to put it on your screen, or to take it off. Up to ${MOST_PINNED}.`)]),
+      ...(finished.length === mine.length ? [] : [saying(this.options.pins.learning ? 'Tap a quest to track it. For now it’s one at a time.' : `Tap a quest to track it, or to let it go. Up to ${MOST_PINNED} at a time.`)]),
       ...mine.filter((q) => !q.finished).map((q) => this.quest(q, pinned.includes(q))),
       ...(finished.length === 0 ? [] : [heading('Finished'), ...finished.map(done)]),
     );
@@ -125,7 +125,7 @@ export class JournalScreen {
     row.setAttribute('aria-pressed', String(pinned));
     row.innerHTML = `<strong></strong><em></em><span class="journal-task"><span></span><b></b></span><span class="journal-xp"></span><i>${ICONS.pin}<small></small></i>`;
     fill(row, q);
-    (row.querySelector('i small') as HTMLElement).textContent = pinned ? 'On screen' : 'Show';
+    (row.querySelector('i small') as HTMLElement).textContent = pinned ? 'Tracked' : 'Track';
     row.addEventListener('click', () => {
       this.options.pins.toggle(q.id, this.journal?.quests ?? []);
       this.options.onPinned();

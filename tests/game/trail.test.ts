@@ -96,7 +96,7 @@ describe('the trails that are there', () => {
     return { quest, sort, what: quest, at, height: foot ? 20 : 0, round: 0.2, shape: 'take', foot: foot ? { at, height: 0 } : null };
   };
   const her = (dx: number, dz: number, height = 0) => newBody('worker', world(OX + dx, OZ + dz), height);
-  const laid = (): Trails => new Trails(() => ground, () => 0);
+  const laid = (): Trails => new Trails(() => ground, () => null, () => 0);
 
   it('are one for each place, side by side, and none to what is right beside her', () => {
     const t = laid();
@@ -129,7 +129,7 @@ describe('the trails that are there', () => {
   });
 
   it('say in a nest how far there is still to walk, and which way to turn', () => {
-    const { nest: n, surface: s, heightAt } = nestPlace(1), w: PathWorld = { surface: s, nest: n, ways: new NestWays(n.plan, n.hollow), heightAt: (p) => heightAt(p.wx, p.wz) }, t = new Trails(() => w, () => 0);
+    const { nest: n, surface: s, heightAt } = nestPlace(1), w: PathWorld = { surface: s, nest: n, ways: new NestWays(n.plan, n.hollow), heightAt: (p) => heightAt(p.wx, p.wz) }, t = new Trails(() => w, () => null, () => 0);
     const [m] = n.plan.mouths, q = roomOf(n.plan, 'queen'), body = newBody('worker', world(n.at.wx + q.at.x, n.at.wz + q.at.z), n.base + q.floor);
     const out: Aim = { ...aim('a', 'water', 0, 0), at: world(n.at.wx + m.at.x, n.at.wz + m.at.z), height: n.base + m.at.y, shape: 'mouth' };
     for (let i = 0; i < 5; i += 1) t.update([out], body, true, 0.1);

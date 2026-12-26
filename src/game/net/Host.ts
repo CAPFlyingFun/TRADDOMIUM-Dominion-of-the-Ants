@@ -499,7 +499,9 @@ export class Host {
     else if (message.kind === 'drop') this.letGo(link.member, message.at);
     else if (message.kind === 'ask' && message.ask.ask === 'deliver') this.onDeliver(link.member, message.ask.thing, message.ask.to, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'travel') this.onTravel(link, link.member, message.ask.to, nowMs);
-    else if (message.kind === 'ask') this.keeper.serve(link.member, message.ask, nowMs, this.worldMs(nowMs), (name) => this.isAt(link.member as Member, name));
+    else if (message.kind === 'ask' && message.ask.ask === 'fell') {
+      if (this.alone) this.keeper.fell(link.member, message.ask.prey, message.ask.size, this.worldMs(nowMs));
+    } else if (message.kind === 'ask') this.keeper.serve(link.member, message.ask, nowMs, this.worldMs(nowMs), (name) => this.isAt(link.member as Member, name));
     else if (message.kind === 'rest') link.member.resting = message.on;
     // Nobody to be fair to in a world of one's own. In a room it is turned down without a word.
     else if (message.kind === 'try') {

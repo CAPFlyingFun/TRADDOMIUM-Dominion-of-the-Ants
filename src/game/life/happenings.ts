@@ -18,7 +18,9 @@ export type Ask =
   | { readonly ask: 'eat' | 'drink'; readonly from: string }
   | { readonly ask: 'deliver'; readonly thing: string; readonly to: string }
   | { readonly ask: 'travel'; readonly to: string }
-  | { readonly ask: 'spend'; readonly on: StatId };
+  | { readonly ask: 'spend'; readonly on: StatId }
+  /** She has brought down a wild animal, so many times as big as the one in the species table. Only in a world of her own: there is nobody else it could be taken from. */
+  | { readonly ask: 'fell'; readonly prey: string; readonly size: number };
 
 /** What the host says came of it, or of the world going its way. `who` is always the name of a living thing. */
 export type Happened =
@@ -29,7 +31,8 @@ export type Happened =
   | { readonly what: 'finished'; readonly who: string; readonly quest: string; readonly xp: number }
   | { readonly what: 'travelled'; readonly who: string; readonly from: string; readonly to: string }
   | { readonly what: 'grew'; readonly who: string; readonly stage: string }
-  | { readonly what: 'levelled'; readonly who: string; readonly level: number };
+  | { readonly what: 'levelled'; readonly who: string; readonly level: number }
+  | { readonly what: 'felled'; readonly who: string; readonly prey: string; readonly xp: number };
 
 type What = Happened['what'];
 type Of<W extends What> = Happened & { readonly what: W };
@@ -70,15 +73,17 @@ export class Happenings {
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on } = raw as Record<string, unknown>, sort = sortOf(from);
+  const { ask, from, thing, to, on, prey, size } = raw as Record<string, unknown>, sort = sortOf(from);
   switch (ask) {
     case 'eat':
     case 'drink':
-      return sort === 'source' || sort === 'nest' || sort === 'food' || sort === 'player' ? { ask, from: from as string } : null;
+      return sort === 'source' || sort === 'nest' || sort === 'food' || sort === 'player' || sort === 'insect' ? { ask, from: from as string } : null;
     case 'deliver':
       return sortOf(thing) !== 'thing' || sortOf(to) !== 'nest' ? null : { ask, thing: thing as string, to: to as string };
     case 'travel':
       return sortOf(to) === 'beacon' || sortOf(to) === 'nest' ? { ask, to: to as string } : null;
+    case 'fell':
+      return sortOf(prey) === 'insect' && typeof size === 'number' && size > 0 && size < 20 ? { ask, prey: prey as string, size } : null;
     case 'spend':
       return STAT_IDS.includes(on as StatId) ? { ask, on: on as StatId } : null;
     default:
@@ -89,7 +94,7 @@ export function readAsk(raw: unknown): Ask | null {
 /** What each sort of happening says besides who: words, and numbers. */
 const SAYS: Readonly<Record<What, readonly string[]>> = {
   hatched: ['at'], died: ['at'], woke: ['at'], ate: ['from', '#amount'], drank: ['from', '#amount'], delivered: ['thing', 'to'], reached: ['place'],
-  finished: ['quest', '#xp'], travelled: ['from', 'to'], grew: ['stage'], levelled: ['#level'],
+  finished: ['quest', '#xp'], travelled: ['from', 'to'], grew: ['stage'], levelled: ['#level'], felled: ['prey', '#xp'],
 };
 
 export function readHappened(raw: unknown): Happened | null {

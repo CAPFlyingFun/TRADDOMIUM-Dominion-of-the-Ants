@@ -38,6 +38,15 @@ const STYLE_GLSL: Readonly<Record<GroundStyle, string>> = Object.freeze({ sheets
 
 type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
 
+/** A round hole in the ground: from where, how far along, and how wide, measured from her. */
+export interface Hole {
+  readonly from: Vec3;
+  readonly along: Vec3;
+  readonly radius: number;
+}
+/** The two mouths a nest can have, and a worm's. */
+const HOLES_MOST = 3;
+
 export class GroundPaint {
   readonly uniforms: Record<string, THREE.IUniform> = {};
   private readonly lay = ORDER.map(() => new THREE.Vector4());
@@ -51,8 +60,10 @@ export class GroundPaint {
   private readonly pictures: THREE.DataArrayTexture;
   readonly contact = new Contact();
   private readonly contactAt = new THREE.Vector2();
-  private readonly holeFrom = [new THREE.Vector4(), new THREE.Vector4()];
-  private readonly holeAlong = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0)];
+  private readonly holeFrom = Array.from({ length: HOLES_MOST }, () => new THREE.Vector4());
+  private readonly holeAlong = Array.from({ length: HOLES_MOST }, () => new THREE.Vector3(0, 1, 0));
+  private nestHoles: readonly Hole[] = [];
+  private tunnel: Hole | null = null;
   private readonly heap = new THREE.Vector3();
   /** Where the holes are, measured from her, and how far round that they reach, cm. */
   mouths: readonly { readonly x: number; readonly z: number; readonly radius: number }[] = [];
@@ -116,8 +127,21 @@ export class GroundPaint {
    * Dug-up soil in a heap `radius` cm wide round a place, measured from her, and the round holes in it: from where, how far
    * along, and how wide. The fine ground is left out of those (`HOLES`), by the squares they lie on. Both are nothing by default.
    */
-  dug(x: number, z: number, radius: number, holes: readonly { readonly from: Vec3; readonly along: Vec3; readonly radius: number }[]): void {
+  dug(x: number, z: number, radius: number, holes: readonly Hole[]): void {
     this.heap.set(x, z, radius);
+    this.nestHoles = holes;
+    this.cutHoles();
+  }
+
+  /** One more hole, without a heap: where a worm has gone into the ground. */
+  bored(hole: Hole | null): void {
+    if (hole === null && this.tunnel === null) return;
+    this.tunnel = hole;
+    this.cutHoles();
+  }
+
+  private cutHoles(): void {
+    const holes = this.tunnel === null ? this.nestHoles : [...this.nestHoles, this.tunnel];
     this.mouths = holes.map(({ from, along, radius: wide }) => ({ x: from.x + along.x / 2, z: from.z + along.z / 2, radius: Math.hypot(along.x, along.y, along.z) / 2 + wide }));
     this.holeFrom.forEach((from, i) => {
       const hole = holes[i];
@@ -241,7 +265,7 @@ export class GroundPaint {
 
 /** Leaves out what lies in one of the holes: for whoever knows the height of a point as `vWorldY`. */
 export const HOLES = /* glsl */ `
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < ${HOLES_MOST}; i++) {
           if (uHoleFrom[i].w == 0.0) continue;
           vec3 from = vec3(vGroundXZ.x, vWorldY, vGroundXZ.y) - uHoleFrom[i].xyz;
           float wide = length(from - uHoleAlong[i] * clamp(dot(from, uHoleAlong[i]) / dot(uHoleAlong[i], uHoleAlong[i]), 0.0, 1.0));
@@ -251,4 +275,4 @@ export const HOLES = /* glsl */ `
           // From under it they would hang in the air: there it ends where the wall does.
           if (!gl_FrontFacing || wide < uHoleFrom[i].w - 0.95 * smoothstep(0.25, 0.85, 0.55 * crumbs.b + 0.45 * clods.b)) discard;
         }`.replace('FINE_SOIL', f(LAYER.fineSoil)).replace('MID_SOIL', f(LAYER.midSoil));
-export const HOLES_HEAD = 'uniform vec4 uHoleFrom[2];\nuniform vec3 uHoleAlong[2];';
+export const HOLES_HEAD = `uniform vec4 uHoleFrom[${HOLES_MOST}];\nuniform vec3 uHoleAlong[${HOLES_MOST}];`;

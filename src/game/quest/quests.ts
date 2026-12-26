@@ -27,6 +27,8 @@ export interface Quest {
   readonly id: string;
   readonly revision: number;
   readonly layer: Layer;
+  /** One of those a new ant learns the game by (`lessons/list.ts`). */
+  readonly intro?: boolean;
   readonly title: string;
   /** Why an ant would do that. The Queen says it. */
   readonly why: string;

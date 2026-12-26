@@ -2,8 +2,8 @@
  * WHAT CAN BE EATEN AND DRUNK, how much of it there is, and where, as far as that follows from a name.
  *
  * A grown ant lives on sweet liquid (Joshua's biology reference, 17 to 19): nectar, sap, the honeydew of aphids, and what
- * nestmates bring home of it, which is what the nest's store holds. Solid prey is for the larvae, so there is none here:
- * `kind` is there for the day protein comes. Which plant offers what is the engine's to say (`world/ecology`), and the
+ * nestmates bring home of it, which is what the nest's store holds. Solid prey a real ant takes home for the larvae and only
+ * licks the juice of. Here she may eat of what she has brought down herself, or there would be nothing in it for her. Which plant offers what is the engine's to say (`world/ecology`), and the
  * numbers are in `data/foods.json`. Amounts are points, as in her own stomach (`life/stats.ts`). GAME TUNING, all of them.
  *
  * EVERY SOURCE HAS A NAME that is the same on every phone:
@@ -11,6 +11,7 @@
  *   s:flower:12.-7.31    the plant in that place of the 16 m square's own grid (`objects/populate.ts`)
  *   s:dew:42518.-15240.0 a drop of dew, by its place in the grid they are thrown on (`dew.ts`)
  *   n:0                  the store of a nest (`nest/catalog.ts`)
+ *   i:earthworm:9.-4.1   an animal that was brought down (`fight/`): only once it has been, and for a while
  *
  * From it the host knows about where it is without knowing the land: enough to say whether she can be at it. As with a
  * pebble (`net/things.ts`), it takes a phone's word that something really grows there.
@@ -23,7 +24,7 @@ import type { ObjectFamily } from '../../engine/world/objects/families';
 import { SITES_PER_SIDE } from '../../engine/world/objects/populate';
 import type { ResourceKind } from '../../engine/world/ecology/resources';
 import type { CropKind } from '../life/crop';
-import { sourceParts } from '../life/names';
+import { insectParts, sortOf, sourceParts } from '../life/names';
 import { roomOf } from '../nest/plan';
 import { siteOf } from '../nest/catalog';
 import { planOf } from '../nest/site';
@@ -42,6 +43,8 @@ export interface Food {
   /** How much a full source holds, and how long it takes to come back from nothing. */
   readonly holds: number;
   readonly refillMinutes: number;
+  /** It is only there once somebody has brought it down, doesn't come back, and spoils after so long. Left out: it is always there. */
+  readonly lastsMinutes?: number;
   /** The sort of site the ecology makes of it, and the plants it is on. */
   readonly site: ResourceKind | null;
   readonly plants: readonly string[];
@@ -61,6 +64,7 @@ export const foodOfPlant = (family: string): FoodId | null => FOOD_IDS.find((id)
 /** What there is at a source of this name, or null when it can't be one. */
 export function foodOf(name: string): FoodId | null {
   if (siteOf(name) !== null) return 'store';
+  if (sortOf(name) === 'insect') return 'meat';
   const parts = sourceParts(name);
   if (parts === null) return null;
   if (parts.of === 'dew') return dewAt(parts.x, parts.z) !== null && parts.i === 0 ? 'dew' : null;
@@ -72,6 +76,9 @@ export function foodOf(name: string): FoodId | null {
 export function placeOf(name: string, design: number): { readonly wx: number; readonly wz: number; readonly within: number } | null {
   const food = foodOf(name), parts = sourceParts(name);
   if (food === null) return null;
+  const animal = insectParts(name);
+  // Where it fell only a phone knows, but it isn't far from where it hatched.
+  if (animal !== null) return { wx: (animal.cx + 0.5) * CELL_SPAN, wz: (animal.cz + 0.5) * CELL_SPAN, within: CELL_SPAN };
   const site = siteOf(name);
   if (site !== null || parts === null) {
     if (site === null) return null;

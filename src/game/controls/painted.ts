@@ -29,6 +29,11 @@ const DRAWN = {
     across('g', [0, '#e2f58e'], [0.5, '#86c440'], [1, '#2f7220']),
     '<path d="M8.6 30C6.8 19.2 9.8 9.4 19.4 1.6 20.8 12 18.8 21.4 14.6 30Z" fill="url(#g)" stroke="#1f4d12" stroke-width="1.1" stroke-linejoin="round"/><path d="M11.6 29.4C11.4 19.6 13.4 11 18.4 4.2" fill="none" stroke="#f3fbd0" stroke-width="1.2" stroke-linecap="round" opacity=".85"/><path d="M25 28V12.6M20.6 17l4.4-4.8 4.4 4.8" fill="none" stroke="#2a1840" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 28V12.6M20.6 17l4.4-4.8 4.4 4.8" fill="none" stroke="#e6d0ff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>',
   ),
+  /** An earthworm, curled, with its pale belt. */
+  prey: svg(
+    across('e', [0, '#f0a898'], [0.45, '#c06a5c'], [1, '#6e2f30']),
+    '<path d="M5 24.5c4.5 3.6 10 2.6 11.2-2.4C17.5 16.7 10.5 15 11.6 9.4 12.8 3.8 21.5 3.2 26.5 8.2" fill="none" stroke="#3d1719" stroke-width="8.4" stroke-linecap="round"/><path d="M5 24.5c4.5 3.6 10 2.6 11.2-2.4C17.5 16.7 10.5 15 11.6 9.4 12.8 3.8 21.5 3.2 26.5 8.2" fill="none" stroke="url(#e)" stroke-width="6.2" stroke-linecap="round"/><path d="M12.2 7.8c1-2.2 2.6-3.3 4.6-3.7" fill="none" stroke="#f6d3b4" stroke-width="6.2"/><path d="M6.8 22.4l-2 3.6M10.4 23.4l-.8 3.8M13.4 21.6l3 2.6M13.6 18l3.8-1.4M10.2 14l3.6-1.6M20.6 3l-.8 4M24 4.4l-2 3.6" fill="none" stroke="#5a2325" stroke-width="1" stroke-linecap="round" opacity=".7"/><path d="M8 22.8c2.2.9 4.2.4 5-1.4M13 9.2c.8-2.2 3.4-3.2 6.4-2.9" fill="none" stroke="#ffe9df" stroke-width="1.3" stroke-linecap="round" opacity=".8"/>',
+  ),
   /** The way in or out: a mound of crumbs with a dark hole in it. */
   mouth: svg(
     down('m', [0, '#e0a566'], [0.5, '#a3683a'], [1, '#5c3417']) + ball('o', [0, '#000'], [0.7, '#170c05'], [1, '#3a200e']),

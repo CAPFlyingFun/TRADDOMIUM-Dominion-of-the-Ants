@@ -13,7 +13,7 @@ import { lengthWords } from '../quest/words';
 import type { Way } from '../trail/Trails';
 import { hexagon, ICONS } from './icons';
 import { painted, type Painted } from './painted';
-import { MOST_PINNED } from './pins';
+import { MOST_SHOWN } from './pins';
 
 /** Points of compass strip to a degree. */
 export const STRIP = 1.9;
@@ -41,10 +41,11 @@ export class QuestMarks {
   private readonly marks: { readonly element: HTMLElement; shown: number; dressed: string; first: boolean }[] = [];
   /** The quest the words are about. */
   private quest = '';
+  private what = '';
   private said = '';
 
   constructor(into: HTMLElement, private readonly line: HTMLElement) {
-    for (let i = 0; i < MOST_PINNED; i++) {
+    for (let i = 0; i < MOST_SHOWN; i++) {
       const element = document.createElement('i');
       element.hidden = true;
       into.append(element);
@@ -72,6 +73,8 @@ export class QuestMarks {
       mark.shown = at;
       mark.element.style.transform = `translateX(clamp(-50%, ${at.toFixed(1)}px, 50%))`;
     }
+    // What she is after in a fight comes before all else.
+    if (aims.length > 0 && aims[0].sort === 'prey') facing = null;
     if (facing === null && aims.length > 0) {
       facing = aims[0];
       off = turnTo(bearing, bearingTo(here.at, wayOf(facing)?.toward ?? nextOf(here, facing).at));
@@ -81,8 +84,9 @@ export class QuestMarks {
       if (mark.first !== first) mark.element.classList.toggle('is-first', mark.first = first);
     }
     if (facing === null) this.say('');
-    else if (soon || facing.quest !== this.quest || this.said === '') this.say(farWords(here, facing, wayOf(facing)), facing, Math.abs(off) <= BEFORE ? 0 : Math.sign(off));
+    else if (soon || facing.quest !== this.quest || facing.what !== this.what || this.said === '') this.say(farWords(here, facing, wayOf(facing)), facing, Math.abs(off) <= BEFORE ? 0 : Math.sign(off));
     this.quest = facing?.quest ?? '';
+    this.what = facing?.what ?? '';
   }
 
   /** While the controls are arranged it is there, with something in it. */

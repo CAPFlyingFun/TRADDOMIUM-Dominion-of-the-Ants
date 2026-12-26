@@ -158,7 +158,7 @@ describe('all of her', () => {
   }, 60_000);
 
   it('is followed by a camera that comes nearer, in her own lengths', () => {
-    const look: ControlFrame = { moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, rest: false, switchView: false, locked: false, lockX: 0, lockY: 1, steer: 0 };
+    const look: ControlFrame = { moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, bite: false, rest: false, switchView: false, locked: false, lockX: 0, lockY: 1, steer: 0 };
     const far = (growth: number, zoom: number): number => {
       const lens = new THREE.PerspectiveCamera(), camera = new AntCamera(lens), body = newBody('flyer', world(OX, OZ), 0), { surface } = place([]);
       body.growth = growth;

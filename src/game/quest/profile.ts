@@ -22,6 +22,8 @@ export const COUNTS = [
   /** The longest an ant of hers has lived without dying, seconds. */
   'longest',
   'delivered', 'quests', 'deaths',
+  /** Animals she has brought down. */
+  'felled',
 ] as const;
 export type Count = (typeof COUNTS)[number];
 export type Tally = Record<Count, number>;

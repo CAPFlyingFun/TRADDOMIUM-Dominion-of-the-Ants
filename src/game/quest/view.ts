@@ -28,6 +28,8 @@ export interface QuestRow {
   readonly done: number;
   readonly of: number;
   readonly finished: boolean;
+  /** One of those she learns the game by. */
+  readonly intro: boolean;
   readonly xp: number;
   /** What there is to look for, or null: she is through with it. */
   readonly seeks: Seeks | null;

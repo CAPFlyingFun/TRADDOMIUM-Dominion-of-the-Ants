@@ -3,6 +3,9 @@
  * pebble in its own place isn't. What was taken comes back bit by bit, by the world's own clock, and once a source is full
  * again it is forgotten.
  *
+ * What was brought down (`lastsMinutes`) is the other way about: there is none until somebody says so, none comes back, and
+ * when it is eaten or spoiled it is forgotten.
+ *
  * The host keeps the one that counts, so two who ask for the same thing are served one after the other and can never both
  * have it. A phone keeps a copy to know what there is to be had.
  *
@@ -22,13 +25,15 @@ export const MOST_SOURCES = 400;
 /** How many are said at once to somebody who has just come in. */
 export const SOURCES_AT_ONCE = 40;
 
+const spoils = (name: string): boolean => FOODS[foodOf(name) ?? 'dew'].lastsMinutes !== undefined;
 const holds = (name: string): number => FOODS[foodOf(name) ?? 'dew'].holds;
 
 /** What there is by now. */
 export function leftIn({ name, left, at }: SourceState, worldMs: number): number {
   const food = foodOf(name);
   if (food === null) return 0;
-  const { holds: most, refillMinutes } = FOODS[food];
+  const { holds: most, refillMinutes, lastsMinutes } = FOODS[food];
+  if (lastsMinutes !== undefined) return worldMs - at > lastsMinutes * 60_000 ? 0 : Math.min(most, left);
   return Math.min(most, left + (most * Math.max(0, worldMs - at)) / (refillMinutes * 60_000));
 }
 
@@ -38,7 +43,7 @@ export class Stock {
   /** How much there is at a source now, points. */
   left(name: string, worldMs: number): number {
     const was = this.touched.get(name);
-    return was === undefined ? (foodOf(name) === null ? 0 : holds(name)) : leftIn(was, worldMs);
+    return was === undefined ? (foodOf(name) === null || spoils(name) ? 0 : holds(name)) : leftIn(was, worldMs);
   }
 
   /** Is there anything to be had? */
@@ -77,7 +82,7 @@ export class Stock {
     let fullest = '', most = -1;
     for (const s of this.touched.values()) {
       const share = leftIn(s, worldMs) / holds(s.name);
-      if (share >= 1) this.touched.delete(s.name);
+      if (spoils(s.name) ? share <= 0 : share >= 1) this.touched.delete(s.name);
       else if (share > most) {
         most = share;
         fullest = s.name;
@@ -88,7 +93,7 @@ export class Stock {
 
   /** All that isn't full. */
   list(worldMs: number): SourceState[] {
-    return [...this.touched.values()].filter((s) => leftIn(s, worldMs) < holds(s.name));
+    return [...this.touched.values()].filter((s) => (spoils(s.name) ? leftIn(s, worldMs) > 0 : leftIn(s, worldMs) < holds(s.name)));
   }
 
   clear(): void {

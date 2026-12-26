@@ -47,7 +47,7 @@ export class MovedThings {
     private readonly heightAt: (wx: number, wz: number) => number,
     private readonly changed: () => void = () => {},
     /** The nest there is, if any. */
-    private readonly nest: () => Hollowed | null = () => null,
+    private readonly nest: () => Pick<Hollowed, 'floorUnder'> | null = () => null,
   ) {}
 
   /** What nature or somebody laid down under this name has been picked up. */

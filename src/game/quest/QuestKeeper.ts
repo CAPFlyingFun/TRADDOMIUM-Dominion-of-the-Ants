@@ -83,6 +83,9 @@ export class QuestKeeper {
           this.goesOn(her, quest, state);
         }
         break;
+      case 'felled':
+        this.adds(her, 'felled', 1);
+        break;
       case 'died':
         this.adds(her, 'deaths', 1);
         break;

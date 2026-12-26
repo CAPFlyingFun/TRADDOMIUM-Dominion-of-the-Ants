@@ -29,7 +29,7 @@ import { INSECT_DETAIL } from '../settings';
 import { Seats } from './seats';
 import { awayFromNest, disturbanceOf, onNest, SITTING, WILD, WILD_IDS, type Ground, type Passer } from './wild';
 import { Underway } from './worm/underway';
-import { WormView } from './worm/WormView';
+import { WormView, type Led } from './worm/WormView';
 
 export interface InsectsOptions {
   readonly seed: number;
@@ -87,11 +87,15 @@ export class Insects {
   private her: WorldPoint = { wx: Infinity, wz: Infinity } as WorldPoint;
   private bumping = false;
   /** The worms, which the game draws itself. */
-  private readonly worms: WormView;
+  readonly worms: WormView;
+  /** Those that were brought down or got away, by id, and when there may be one again, ms. */
+  private readonly gone = new Map<string, number>();
   /** How flies and aphids sit on what is under them. */
   private readonly seats: Seats;
   /** What the view is shown: the same, sitting properly. */
   private readonly shown: CreatureState[] = [];
+  /** There is nothing there that a worm so thick, cm, can't crawl over. */
+  readonly roomAt: (at: WorldPoint, radius: number) => boolean;
   /** What throws a shadow just now. */
   private readonly shading = new Set<THREE.Mesh>();
 
@@ -113,6 +117,7 @@ export class Insects {
       resourcesOf: () => null, water: null, weather, disturbances: () => this.passers,
     };
     const under = new Underway(options.lying, groundAt);
+    this.roomAt = under.roomAt;
     this.walkers = new CreatureSim({ world: { ...ground, roomAt: under.roomAt }, species: [WILD.aphid, WILD.earthworm], seed, rung });
     this.fliers = new CreatureSim({ world: { ...ground, groundAt: (at) => this.topAt(at, bare(at)) }, species: [WILD.housefly], seed, rung });
     this.view = new FaunaView({
@@ -151,7 +156,7 @@ export class Insects {
     this.walkers.update(her.at, dt);
     this.fliers.update(her.at, dt);
     this.all.length = 0;
-    this.all.push(...this.walkers.creatures(), ...this.fliers.creatures());
+    for (const list of [this.walkers.creatures(), this.fliers.creatures()]) for (const c of list) if (!this.isGone(c.id)) this.all.push(c);
     this.shown.length = 0;
     for (const c of this.all) if (c.species !== 'earthworm') this.shown.push(this.seats.sit(c, dt));
     this.seats.forget(this.all);
@@ -159,6 +164,43 @@ export class Insects {
     this.worms.update(this.all, eye, eyeHeight, dt);
     this.shadeNear(her);
     this.harden(her);
+  }
+
+  // ---- In a fight (`fight/Fight.ts`) -------------------------------------------------
+
+  /** One that is about, or null. */
+  find(id: string): CreatureState | null {
+    return this.all.find((c) => c.id === id) ?? null;
+  }
+
+  /** From now on a fight says where this worm is and what it does, or, with null, it lives on from where it was left. */
+  lead(id: string, led: Led | null): void {
+    if (led === null) {
+      this.worms.led.delete(id);
+      return;
+    }
+    this.worms.led.set(id, led);
+    const c = this.find(id);
+    if (c === null) return;
+    c.at = led.at;
+    c.height = led.height;
+    c.heading = led.heading;
+    c.target = null;
+    c.alarm = 0;
+  }
+
+  /** There is none of this name for so many seconds. It goes down where it lies. */
+  away(id: string, seconds: number): void {
+    this.worms.led.delete(id);
+    this.gone.set(id, performance.now() + seconds * 1000);
+  }
+
+  private isGone(id: string): boolean {
+    const until = this.gone.get(id);
+    if (until === undefined) return false;
+    if (performance.now() < until) return true;
+    this.gone.delete(id);
+    return false;
   }
 
   /** Nobody sees them just now, and for them no time goes by. */

@@ -87,7 +87,7 @@ describe('seeds', () => {
 
 describe('the way that is shown', () => {
   const site = siteOf('n:0')!, plan = planOf(site, 1), base = 215, empty = new Set<string>();
-  const row = (id: string, seeks: Seeks): QuestRow => ({ id, title: id, why: '', task: '', layer: 'personal', done: 0, of: 1, finished: false, xp: 0, seeks });
+  const row = (id: string, seeks: Seeks): QuestRow => ({ id, title: id, why: '', task: '', layer: 'personal', done: 0, of: 1, finished: false, intro: true, xp: 0, seeks });
   const DRINK = row('drink', { sort: 'water', of: ['dew'] }), EAT = row('eat', { sort: 'food', of: ['nectar', 'sap', 'honeydew', 'store'] }), SEEDS = row('seeds', { sort: 'seed', nest: 'n:0' });
   const CLIMB = row('climb', { sort: 'climb', name: 's:grass:0.0.0', at: off(-130, 30), height: 236, what: 'grass blade' });
   const offer = (food: FoodId, dx: number, dz: number, inside = false): Offer => ({ name: inside ? 'n:0' : `s:${food}:${dx}`, food, at: v3(HOME.wx + dx, inside ? base - 20 : base, HOME.wz + dz), out: v3(0, 1, 0), round: 0.2, flat: false, falls: 0, drop: true, inside });

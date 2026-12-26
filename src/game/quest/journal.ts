@@ -21,7 +21,7 @@ function seeksOf({ goal }: Quest, { nest, status }: QuestState): Seeks | null {
 function rowOf(quest: Quest, state: QuestState): QuestRow {
   const { id, title, why, task, layer, xp, goal } = quest, finished = state.status === 'done';
   return {
-    id, title, why, task: task.replace('{what}', landmarkOf(state.nest)?.what ?? 'plant'), layer, done: finished ? goal.count : Math.min(state.done, goal.count), of: goal.count, finished, xp,
+    id, title, why, task: task.replace('{what}', landmarkOf(state.nest)?.what ?? 'plant'), layer, done: finished ? goal.count : Math.min(state.done, goal.count), of: goal.count, finished, intro: quest.intro === true, xp,
     seeks: seeksOf(quest, state),
   };
 }

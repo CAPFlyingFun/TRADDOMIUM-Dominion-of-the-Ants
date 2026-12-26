@@ -30,7 +30,7 @@ vi.mock('../../src/game/nest/catalog', async (original) => {
 });
 
 const BLADE: Landmark = { name: 's:grass:1594.-572.2900', what: 'blade of grass', at: world(HOME.wx + 90, HOME.wz + 20), height: 214, tall: 14 };
-const IDS = ['first-drink', 'sweet-discovery', 'stock-the-nursery', 'above-the-grass'];
+const IDS = ['sweet-discovery', 'first-drink', 'stock-the-nursery', 'above-the-grass'];
 
 beforeEach(() => { landmarks.clear(); landmarks.set('n:0', BLADE); });
 
@@ -45,7 +45,7 @@ const open = (p: Player): string[] => p.own.profile.quests.filter((q) => q.statu
 describe('the quests there are', () => {
   it('are the four, in their order, and none asks for what can’t be kept or never comes', () => {
     expect(QUESTS.map((q) => [q.id, q.title, q.xp, q.growth])).toEqual([
-      ['first-drink', 'A First Drink', 65, 0], ['sweet-discovery', 'Sweet Discovery', 45, 0], ['stock-the-nursery', 'Stock the Nursery', 100, 0], ['above-the-grass', 'Above the Grass', 75, 0],
+      ['sweet-discovery', 'Sweet Discovery', 45, 0], ['first-drink', 'A First Drink', 65, 0], ['stock-the-nursery', 'Stock the Nursery', 100, 0], ['above-the-grass', 'Above the Grass', 75, 0],
     ]);
     for (const q of QUESTS) {
       expect(q.goal.count).toBeLessThanOrEqual(MOST_COUNTED);
@@ -103,7 +103,7 @@ describe('A First Drink', () => {
       expect(a.finished('first-drink')).toEqual([{ what: 'finished', who: a.own.life.name, quest: 'first-drink', xp: 65 }]);
       expect(learned(a)).toBe(65 + 35);
       expect(a.own.life.level).toBe(2);
-      expect(a.profile.quests[0]).toMatchObject({ status: 'done', done: 1 });
+      expect(a.profile.quests.find((q) => q.id === 'first-drink')).toMatchObject({ status: 'done', done: 1 });
       expect(a.profile.tally.quests).toBe(1);
     }
   });

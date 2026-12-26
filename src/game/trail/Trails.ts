@@ -31,6 +31,8 @@ export interface Trail {
   goes: boolean;
   /** Seconds since it was laid. */
   age: number;
+  /** What it leads to is only so far along it, cm. */
+  to?: number;
 }
 
 /** What the compass can say of a way that isn't straight. */
@@ -50,7 +52,12 @@ export class Trails {
   private readonly of = new Map<string, Trail>();
 
   /** `clock`: ms, for how long a frame may take over laying them. */
-  constructor(private readonly world: () => PathWorld, private readonly clock: () => number = () => performance.now()) {}
+  constructor(
+    private readonly world: () => PathWorld,
+    /** A trail that is known already, and how far along it what she looks for is: a worm's, down its tunnel. */
+    private readonly known: (aim: Aim) => { readonly path: TrailPath; readonly to: number } | null = () => null,
+    private readonly clock: () => number = () => performance.now(),
+  ) {}
 
   /** Once a frame. `places`: what she is shown, each place once. `within`: she is in the nest that is dug. */
   update(places: readonly Aim[], body: AntBody, within: boolean, dt: number): void {
@@ -61,7 +68,20 @@ export class Trails {
       if ((aim.foot !== null && to === aim) || (away < TRAIL.near && Math.abs(to.height - body.height) < TRAIL.near)) continue;
       wanted.add(aim.quest);
       let trail = of.get(aim.quest);
-      if (trail !== undefined && (trail.within !== within || trail.sort !== aim.sort || !near(trail.path.to, to) || this.strayed(trail, body))) {
+      const known = this.known(aim);
+      if (known !== null) {
+        if (trail?.path !== known.path) {
+          if (trail !== undefined) trail.goes = true;
+          trail = { sort: aim.sort, path: known.path, within: true, lane: 0, along: 0, shown: 0, there: 0, goes: false, age: 0, to: known.to };
+          of.set(aim.quest, trail);
+          this.all.push(trail);
+        }
+        trail.to = known.to;
+        trail.along = known.path.nearest(body, 0, true, Infinity).along;
+        trail.shown = Math.max(trail.shown, trail.along);
+        continue;
+      }
+      if (trail !== undefined && (trail.to !== undefined || trail.within !== within || trail.sort !== aim.sort || !near(trail.path.to, to) || this.strayed(trail, body))) {
         trail.goes = true;
         trail = undefined;
       }
@@ -84,7 +104,7 @@ export class Trails {
       t.age += dt;
       t.there = Math.min(1, Math.max(0, t.there + (t.goes ? -dt : dt) / TRAIL.comes));
       // It runs ahead of her as if somebody were laying it.
-      t.shown = Math.min(t.path.end, t.along + TRAIL.reach, t.shown + TRAIL.runs * dt);
+      t.shown = Math.min(t.to ?? t.path.end, t.along + TRAIL.reach, t.shown + TRAIL.runs * dt);
       if (t.goes && t.there === 0) this.all.splice(i, 1);
     }
   }
@@ -102,6 +122,6 @@ export class Trails {
     const trail = this.of.get(aim.quest);
     if (trail === undefined || !trail.within || !(trail.path.long > 0)) return null;
     const { path, along } = trail, next = path.spotAt(along + TRAIL.ahead);
-    return next === null ? null : { left: Math.max(0, path.long - along), toward: world(next.at.x, next.at.z) };
+    return next === null ? null : { left: Math.max(0, (trail.to ?? path.long) - along), toward: world(next.at.x, next.at.z) };
   }
 }

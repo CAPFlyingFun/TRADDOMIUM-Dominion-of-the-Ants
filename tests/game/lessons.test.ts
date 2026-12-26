@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-/** The tutorial: one thing at a time, learned by doing it. */
+/** The tutorial: one line at a time, most of them steps of the quest she is at, and gone once she has done it. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LessonCard } from '../../src/game/controls/LessonCard';
-import { Lessons, PAUSE, PRAISE, type Sight } from '../../src/game/lessons/Lessons';
+import { Lessons, LINGERS, PAUSE, PRAISE, type Sight } from '../../src/game/lessons/Lessons';
 import { LESSONS } from '../../src/game/lessons/list';
+import { QUESTS } from '../../src/game/quest/quests';
 
 const STANDS: Sight = {
-  bearing: 0, travelled: 0, food: 0.8, water: 0.8, held: 0, flask: 0, mouth: null, mouthFrom: 'here', inReach: false, carries: false, stamina: 1, repose: 'up',
-  outside: false, trail: false, byClimb: false, steep: false, canFly: false, flying: false,
+  bearing: 0, travelled: 0, food: 0.8, water: 0.8, held: 0, flask: 0, mouth: null, mouthFrom: 'here', quest: null, count: 0, finished: [], away: Infinity, leads: false, grabs: '', carries: '', inStore: false,
+  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, canBite: false, bites: 0, hunts: false, foe: false, canCall: false,
 };
+const EAT = 'sweet-discovery', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', CLIMB = 'above-the-grass';
 let lessons: Lessons, now: Sight;
 /** So many seconds go by, a tenth at a time, with this changed. */
 const pass = (seconds: number, change: Partial<Sight> = {}): string | null => {
@@ -16,7 +18,11 @@ const pass = (seconds: number, change: Partial<Sight> = {}): string | null => {
   for (let i = 0; i < Math.round(seconds * 10); i += 1) lessons.pass(now, 0.1);
   return lessons.now?.id ?? null;
 };
-const next = (): string | null => pass(PRAISE + PAUSE + 0.3);
+const next = (change: Partial<Sight> = {}): string | null => pass(PRAISE + PAUSE + 0.3, change);
+/** She goes so far along the trail. */
+const follow = (cm: number): void => {
+  for (let i = 0; i < cm; i += 1) pass(0.1, { away: now.away - 1, travelled: now.travelled + 1 });
+};
 /** Looks round and walks a little. */
 const begin = (): void => {
   pass(PAUSE + 0.2);
@@ -34,24 +40,20 @@ beforeEach(() => {
 });
 
 describe('the list', () => {
-  it('has a name of its own for each, and none waits for one that comes later or never', () => {
-    const ids = LESSONS.map((l) => l.id);
+  it('has a name of its own for each, and steps only for quests that teach', () => {
+    const ids = LESSONS.map((l) => l.id), teach = QUESTS.filter((q) => q.intro === true).map((q) => q.id);
     expect(new Set(ids).size).toBe(ids.length);
-    LESSONS.forEach((l, i) => {
-      for (const id of l.after) expect(ids.slice(0, i)).toContain(id);
-    });
-    expect(ids).toEqual(expect.arrayContaining(['look', 'walk', 'needs', 'drink', 'eat', 'flask', 'grab', 'climb', 'rest', 'sleep', 'fly']));
+    expect(new Set(LESSONS.flatMap((l) => l.quest ?? []))).toEqual(new Set(teach));
+    expect(ids).toEqual(expect.arrayContaining(['look', 'walk', 'bite', 'needs', 'flask', 'rest', 'sleep', 'fly']));
   });
-  it('is short enough to be read while she stands there', () => {
-    for (const { title, words } of LESSONS) {
-      expect(title.length).toBeLessThan(26);
-      expect(words.length).toBeLessThan(135);
-    }
+  it('is one short line each', () => {
+    for (const { id, words } of LESSONS) expect(words.length, id).toBeLessThan(id === 'flask' ? 90 : 60);
   });
 });
 
-describe('the lessons', () => {
-  it('begin with looking and walking, and each is learned by doing it', () => {
+describe('the basics', () => {
+  it('come first, and each is learned by doing it', () => {
+    now = { ...STANDS, quest: EAT, away: 90 };
     expect(pass(PAUSE + 0.2)).toBe('look');
     expect(pass(5)).toBe('look');
     for (let i = 1; i <= 4; i += 1) pass(0.1, { bearing: -i * 25 });
@@ -64,65 +66,160 @@ describe('the lessons', () => {
     pass(0.1, { travelled: 906 });
     expect(lessons.praised).toBe(true);
     expect(learned()).toEqual(['look', 'walk']);
+    expect(next()).toBe('eat-follow');
   });
+});
 
-  it('say that food and water run down and that the flask is never used by itself, and wait until that is read', () => {
+describe('the steps of a quest', () => {
+  it('lead her to it, say to get closer, and say what to press only once a press would do it', () => {
     begin();
-    expect(lessons.now?.id).toBe('needs');
-    expect(pass(30)).toBe('needs');
-    lessons.read();
-    expect(pass(2)).toBeNull();
-    expect(pass(PAUSE, { flask: 0.3, held: 15 })).toBe('flask');
-    expect(lessons.now?.words).toContain('never used by itself');
-    lessons.read();
-    expect(learned()).toEqual(['look', 'walk', 'needs', 'flask']);
-  });
-
-  it('come when they are of use and wait when they aren’t', () => {
-    begin();
-    lessons.read();
-    expect(pass(PAUSE + 0.2, { mouth: 'drink' })).toBe('drink');
-    // She has walked on.
-    expect(pass(2, { mouth: null })).toBeNull();
-    expect(pass(PAUSE + 0.2, { mouth: 'drink' })).toBe('drink');
-    pass(0.1, { water: 0.95 });
+    expect(next({ quest: DRINK, away: 30 })).toBe('drink-follow');
+    follow(10);
     expect(lessons.praised).toBe(true);
-    next();
-    // Out of her flask it isn't what this one is about.
-    expect(pass(1, { mouth: 'eat', mouthFrom: 'flask' })).toBeNull();
+    // She knows now. On the way there is nothing to be said.
+    expect(next()).toBeNull();
+    expect(pass(3)).toBeNull();
+    // At the mouth of the nest it is still the way out.
+    expect(pass(2, { away: 5 })).toBeNull();
+    expect(pass(0.2, { leads: true })).toBe('drink-closer');
+    // Out of her flask doesn't count.
+    expect(pass(1, { away: 1, mouth: 'drink', mouthFrom: 'flask' })).toBe('drink-closer');
+    pass(0.1, { mouthFrom: 'here' });
+    expect(next()).toBe('drink-here');
+    expect(pass(9)).toBe('drink-here');
+    pass(0.1, { water: 0.95 });
+    expect([lessons.now?.id, lessons.praised]).toEqual(['drink-here', true]);
+    // None of it is kept: how far she is with the quest says enough.
+    expect(learned()).toEqual(['look', 'walk']);
   });
 
-  it('teach rest and sleep', () => {
+  it('take her through the first seed, and leave the other two to her', () => {
     begin();
-    lessons.read();
-    expect(pass(PAUSE + 0.2, { stamina: 0.5 })).toBe('rest');
+    expect(next({ quest: SEEDS, away: 12 })).toBe('seed-follow');
+    follow(10);
+    expect(next({ leads: true })).toBe('seed-closer');
+    // A twig is in reach, and that is what Grab would take: no word of Grab.
+    expect(pass(3, { grabs: 'twig' })).toBe('seed-closer');
+    pass(0.1, { grabs: 'seed' });
+    expect(next()).toBe('seed-grab');
+    pass(0.1, { grabs: '', carries: 'seed', away: 60, leads: false });
+    expect([lessons.now?.id, lessons.praised]).toEqual(['seed-grab', true]);
+    expect(next()).toBe('seed-carry');
+    follow(10);
+    expect(next()).toBeNull();
+    // She drops it on the way: back to where she was.
+    expect(next({ carries: '', grabs: 'seed', away: 0.5, leads: true })).toBe('seed-grab');
+    pass(0.1, { grabs: '', carries: 'seed', away: 40, leads: false });
+    expect(next()).toBeNull();
+    expect(next({ away: 0.5, leads: true, inStore: true })).toBe('seed-drop');
+    pass(0.1, { carries: '', count: 1, inStore: false, away: 80, leads: false });
+    expect(lessons.praised).toBe(true);
+    expect(next()).toBeNull();
+    for (const change of [{ away: 5, leads: true }, { grabs: 'seed' }, { grabs: '', carries: 'seed' }, { inStore: true }] satisfies Partial<Sight>[]) expect(next(change)).toBeNull();
+  });
+
+  it('tell her when what she has is no seed', () => {
+    begin();
+    expect(next({ quest: SEEDS, away: 12, carries: 'twig' })).toBe('seed-wrong');
+    pass(0.1, { carries: '' });
+    expect(next()).toBe('seed-follow');
+  });
+
+  it('don’t flicker at the edge of her reach, and are taken over by what comes before them', () => {
+    begin();
+    expect(next({ quest: DRINK, away: 3, leads: true })).toBe('drink-closer');
+    pass(PRAISE + 1, { mouth: 'drink' });
+    expect(lessons.now?.id).toBe('drink-here');
+    expect(pass(LINGERS - 0.2, { mouth: null })).toBe('drink-here');
+    expect(pass(0.2, { mouth: 'drink' })).toBe('drink-here');
+    expect(pass(LINGERS + 0.4, { mouth: null })).toBe('drink-closer');
+    expect(pass(LINGERS + 0.4, { canBite: true })).toBe('bite');
+  });
+
+  it('show how to climb', () => {
+    begin();
+    expect(next({ quest: CLIMB, away: 20 })).toBe('climb-follow');
+    follow(10);
+    // At its foot it goes on for as long as the blade is.
+    expect(next({ away: 19, leads: true, byClimb: true })).toBe('climb-up');
+    pass(2, { steep: true });
+    expect(next()).toBeNull();
+  });
+});
+
+describe('the tips', () => {
+  it('say that food and water run down and what the flask is for, and go by themselves', () => {
+    begin();
+    expect(pass(5, { flask: 0.3, held: 15 })).toBeNull();
+    expect(pass(1, { finished: [EAT] })).toBe('flask');
+    expect(next()).toBe('flask');
+    pass(6);
+    expect(next({ finished: [EAT, DRINK] })).toBe('needs');
+    pass(6);
+    expect(next()).toBeNull();
+    expect(learned()).toEqual(['look', 'walk', 'flask', 'needs']);
+  });
+
+  it('wait for whoever has opened one to read more', () => {
+    begin();
+    expect(next({ finished: [EAT, DRINK] })).toBe('needs');
+    lessons.reading = true;
+    expect(pass(30)).toBe('needs');
+    expect(lessons.praised).toBe(false);
+    lessons.reading = false;
+    pass(8);
+    expect(learned()).toContain('needs');
+  });
+
+  it('teach rest and sleep: when she is out of breath, or at the latest after her first quests', () => {
+    begin();
+    expect(next({ stamina: 0.5 })).toBe('rest');
     pass(0.1, { repose: 'rest' });
     expect(next()).toBe('sleep');
     pass(0.1, { repose: 'sleep' });
     expect(learned()).toEqual(expect.arrayContaining(['rest', 'sleep']));
+    lessons.startAfresh();
+    now = STANDS;
+    begin();
+    expect(next({ finished: [CLIMB] })).toBe('rest');
   });
 
-  it('are over once she skips them, stay learned on this phone, and begin again for a new life', () => {
+  it('tell her to call for help once she has bitten something bigger than she is', () => {
     begin();
-    lessons.skip();
-    expect(pass(10, { mouth: 'drink' })).toBeNull();
+    expect(next({ canBite: true })).toBe('bite');
+    pass(0.1, { foe: true, canCall: true, bites: 3 });
+    expect(next()).toBe('call');
+    // It is gone: nothing was learned.
+    pass(1, { foe: false, canCall: false, canBite: false });
+    expect(learned()).not.toContain('call');
+    expect(next({ foe: true, canCall: true })).toBe('call');
+    pass(0.1, { canCall: false });
+    expect(learned()).toContain('call');
+  });
+
+  it('are over once she skips them, stay so on this phone, and go on or begin again when she wants', () => {
+    begin();
+    lessons.set(false);
+    expect(pass(10, { quest: DRINK, away: 3, leads: true })).toBeNull();
     lessons = new Lessons();
     expect([lessons.off, pass(10)]).toEqual([true, null]);
+    lessons.set(true);
+    expect(pass(PAUSE + 0.2)).toBe('drink-closer');
     lessons.startAfresh();
-    expect(pass(PAUSE + 0.2, STANDS)).toBe('look');
+    expect(pass(PAUSE + 0.2)).toBe('look');
   });
 });
 
-describe('the card', () => {
-  it('says what to do, points at it, and has a button only for what is read', () => {
+describe('the line on the screen', () => {
+  it('says what to do, points at it, turns green, and a tap opens it for more', () => {
     const stick = document.createElement('div');
     stick.getBoundingClientRect = () => ({ left: 20, top: 200, width: 100, height: 100 }) as DOMRect;
-    const card = new LessonCard({ lessons, piece: (id) => (id === 'stick' ? stick : null) }), part = (name: string): HTMLElement => card.element.querySelector(name) as HTMLElement;
+    const card = new LessonCard({ lessons, piece: (id) => (id === 'stick' ? stick : null) }), part = (name: string): HTMLElement => card.element.querySelector(name) as HTMLElement, has = (name: string): boolean => card.element.classList.contains(name);
     card.show(true);
     expect(card.element.hidden).toBe(true);
     pass(PAUSE + 0.2);
     card.show(true);
-    expect([card.element.hidden, part('strong').textContent, part('.lesson-read').hidden, card.pointer.className]).toEqual([false, 'Look around', true, 'hud-pointer is-slide']);
+    expect([card.element.hidden, part('span').textContent, has('is-first'), card.pointer.className]).toEqual([false, 'Slide here to look around', true, 'hud-pointer is-slide']);
     // Something else is being said.
     card.show(false);
     expect([card.element.hidden, card.pointer.hidden]).toEqual([true, true]);
@@ -133,12 +230,17 @@ describe('the card', () => {
     card.show(true);
     expect([card.pointer.className, card.pointer.style.transform]).toEqual(['hud-pointer is-push', 'translate(70.0px, 250.0px)']);
     pass(0.1, { travelled: 5 });
-    next();
+    next({ quest: DRINK, away: 30 });
     card.show(true);
-    expect(part('.lesson-read').hidden).toBe(false);
-    part('.lesson-read').click();
-    expect(learned()).toContain('needs');
-    pass(PAUSE + 0.2, { mouth: 'drink' });
+    expect([has('is-first'), has('is-open'), card.pointer.hidden]).toEqual([false, false, true]);
+    part('.lesson-line').click();
+    expect([has('is-open'), lessons.reading, part('p').textContent]).toEqual([true, true, 'Dew lies on the ground round your nest.']);
+    // The next one is closed again.
+    pass(LINGERS + 0.6, { away: 4, leads: true });
+    card.show(true);
+    expect([part('span').textContent, has('is-open')]).toEqual(['Get closer to the water', false]);
+    lessons.startAfresh();
+    pass(PAUSE + 0.2);
     card.show(true);
     part('.lesson-skip').click();
     expect([card.element.hidden, lessons.off]).toEqual([true, true]);

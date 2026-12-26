@@ -8,6 +8,7 @@
     "honeydew": { "name": "honeydew", "kind": "sugar", "fills": "food", "keeps": "honeydew", "holds": 400, "refillMinutes": 20, "site": "honeydew-host", "plants": ["shrub", "broadleaf"] },
     "seeds": { "name": "seed oil", "kind": "oil", "fills": "food", "keeps": null, "holds": 200, "refillMinutes": 60, "site": "seed", "plants": ["grass"] },
     "store": { "name": "honeydew", "kind": "sugar", "fills": "food", "keeps": "honeydew", "holds": 2000, "refillMinutes": 40, "site": null, "plants": [] },
+    "meat": { "name": "worm meat", "kind": "protein", "fills": "food", "keeps": null, "holds": 900, "refillMinutes": 0, "site": null, "plants": [], "lastsMinutes": 10 },
     "dew": { "name": "dew", "kind": "water", "fills": "water", "keeps": "water", "holds": 600, "refillMinutes": 15, "site": null, "plants": [] }
   },
   "dewdrops": { "apart": 60, "wide": [0.44, 0.8], "nearHome": { "within": 170, "chance": 0.6 }, "elsewhere": 0.09, "offTheMound": 36 }

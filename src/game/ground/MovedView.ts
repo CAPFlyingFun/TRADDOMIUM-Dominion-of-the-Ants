@@ -4,7 +4,8 @@
  * are kept out of the long lists in `ThingsView.ts`, which are only written now
  * and then: these may move in every frame, and there are only a few of them.
  *
- * And the gold rim round the one thing she would take hold of now.
+ * And the rim round the one thing she would take hold of now: pale round just anything, and gold, with a slow pulse, round
+ * what the quest she is at asks for.
  */
 import * as THREE from 'three';
 import { world } from '../../engine/world/coords';
@@ -29,7 +30,9 @@ export interface Mover {
 const ROOM = Object.freeze({ ball: 256, stick: 224, scrap: 64 });
 /** cm she may go before it is all written from where she is now. */
 const REBASE = 40;
-const RIM = 0xffb347;
+const RIM = Object.freeze({ wanted: new THREE.Color(0xffc247), other: new THREE.Color(0xffe9c4) });
+/** Seconds a pulse takes. */
+const PULSE = 1.25;
 
 interface Stamp {
   readonly mesh: THREE.InstancedMesh;
@@ -57,6 +60,8 @@ export class MovedView {
   private readonly worn: { mesh: THREE.InstancedMesh; whole: THREE.Material; thinned: THREE.Material }[] = [];
   private readonly made: { dispose(): void }[] = [];
   private readonly uniforms: ThingUniforms = { ant: { value: new THREE.Vector3() }, eye: { value: new THREE.Vector3() } };
+  /** For all the rims: the colour, and how strong it is in the middle and at the edge. */
+  private readonly shine = { uColor: { value: new THREE.Color() }, uGlow: { value: new THREE.Vector2() } };
   private readonly base = { wx: NaN, height: 0, wz: NaN };
   private wrote = { version: -1, moving: false };
   /** Goes up whenever the lists were written anew. */
@@ -101,7 +106,7 @@ export class MovedView {
     this.worn.push({ mesh, whole, thinned });
     this.stamps.push({ mesh, thing, turn });
 
-    const line = new THREE.InstancedMesh(shape.clone(), rimMaterial(kind), 4);
+    const line = new THREE.InstancedMesh(shape.clone(), rimMaterial(kind, this.shine), 4);
     line.geometry.setAttribute('aThing', new THREE.InstancedBufferAttribute(new Float32Array(16), 4));
     line.geometry.deleteAttribute('aTurn');
     line.count = 0;
@@ -119,9 +124,9 @@ export class MovedView {
 
   /**
    * Once a frame, after everybody has moved. `movers`: what is not at rest. `version`: goes up when something lies elsewhere.
-   * `reach`: what she could take hold of now. Returns whether anything was written.
+   * `reach`: what she could take hold of now, and whether her quest asks for it.
    */
-  update(at: { readonly wx: number; readonly wz: number }, height: number, movers: readonly Mover[], version: number, reach: Mover | null): void {
+  update(at: { readonly wx: number; readonly wz: number }, height: number, movers: readonly Mover[], version: number, reach: Mover | null, wanted = false): void {
     const { base, stamps } = this, moving = movers.length > 0;
     // Written not!(x < y), so that the first time counts.
     const far = !(Math.max(Math.abs(at.wx - base.wx), Math.abs(at.wz - base.wz), Math.abs(height - base.height)) < REBASE);
@@ -151,6 +156,11 @@ export class MovedView {
     this.rim.position.copy(this.group.position);
     this.uniforms.ant.value.set(at.wx - base.wx, height - base.height, at.wz - base.wz);
     this.outline(reach);
+    if (reach === null) return;
+    const { uColor, uGlow } = this.shine, beat = wanted ? 0.5 + 0.5 * Math.sin((performance.now() / 1000 / PULSE) * 2 * Math.PI) : 0;
+    uColor.value.copy(wanted ? RIM.wanted : RIM.other);
+    if (wanted) uGlow.value.set(0.16 + 0.26 * beat, 1);
+    else uGlow.value.set(0.05, 0.75);
   }
 
   /** One thing's matrix, piece by piece, from the base. */
@@ -217,10 +227,10 @@ export class MovedView {
 }
 
 /** Brightest where the thing turns away from the eye, and a hair outside it, so it reads as a rim round it at any distance. */
-function rimMaterial(kind: ThingShape): THREE.ShaderMaterial {
+function rimMaterial(kind: ThingShape, shine: Record<'uColor' | 'uGlow', THREE.IUniform>): THREE.ShaderMaterial {
   const stick = kind === 'stick';
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(RIM) } }, transparent: true, depthWrite: false, side: kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide,
+    uniforms: { ...shine }, transparent: true, depthWrite: false, side: kind === 'scrap' ? THREE.DoubleSide : THREE.FrontSide,
     vertexShader: /* glsl */ `
       attribute vec4 aThing;
       ${stick ? 'attribute vec2 aRoll;' : ''}
@@ -235,17 +245,18 @@ function rimMaterial(kind: ThingShape): THREE.ShaderMaterial {
         vec3 size = vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2]));
         vN = normalize(normalMatrix * (turn * (${stick ? 'vec3(normal.x, normal.y / aThing.w, normal.z)' : 'normal'} / size)));
         vec4 seen = modelViewMatrix * instanceMatrix * vec4(at, 1.0);
-        seen.xyz += vN * 0.004 * -seen.z;
+        seen.xyz += vN * 0.0055 * -seen.z;
         vV = -seen.xyz;
         gl_Position = projectionMatrix * seen;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
+      uniform vec2 uGlow;
       varying vec3 vN;
       varying vec3 vV;
       void main() {
         float edge = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-        gl_FragColor = vec4(uColor, mix(0.1, 0.95, edge * edge));
+        gl_FragColor = vec4(uColor, mix(uGlow.x, uGlow.y, edge * edge));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

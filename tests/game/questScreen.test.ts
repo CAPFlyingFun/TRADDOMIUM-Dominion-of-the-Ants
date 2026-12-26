@@ -53,15 +53,15 @@ afterEach(() => {
 });
 
 describe('her quests at the edge of the screen', () => {
-  it('are the first three that are open, with how far she is, and nothing where there are none', () => {
+  it('are one at a time while she learns the game by them, with how far she is, and nothing where there are none', () => {
     open();
     play(0.1, null);
     expect(part('hud-quests').hidden).toBe(true);
     play(0.1, SAMPLE_JOURNAL);
     expect(part('hud-quests').hidden).toBe(false);
-    expect(lines()).toEqual(['Drink some fresh water', 'Eat something sweet', 'Bring food to the store1 / 3']);
-    play(0.1, sampleAfter('first-drink'));
-    expect(lines()).toEqual(['Eat something sweet', 'Bring food to the store1 / 3', 'Climb the tall blade of grass']);
+    expect(lines()).toEqual(['Drink some fresh water']);
+    play(0.1, sampleAfter('first-drink', 'sweet-discovery'));
+    expect(lines()).toEqual(['Bring food to the store1 / 3']);
     play(0.1, sampleAfter(...SAMPLE_JOURNAL.quests.map((q) => q.id)));
     expect(part('hud-quests').hidden).toBe(true);
   });
@@ -116,33 +116,50 @@ describe('her quests at the edge of the screen', () => {
 describe('which of them stand there', () => {
   const { quests } = SAMPLE_JOURNAL, now = (pins = new Pins(), of = quests): string[] => pins.shown(of).map((q) => q.id);
 
-  it('is hers to say: off means off, and another one finds room', () => {
+  it('is the first that is open, and then the next, until she says otherwise', () => {
     const pins = new Pins();
-    pins.toggle('sweet-discovery', quests);
-    // The fourth doesn't slip in where she wanted one less.
+    expect(now(pins)).toEqual(['first-drink']);
+    expect(now(pins, sampleAfter('first-drink').quests)).toEqual(['sweet-discovery']);
+    pins.toggle('stock-the-nursery', quests);
     expect(now(pins)).toEqual(['first-drink', 'stock-the-nursery']);
     pins.toggle('above-the-grass', quests);
     expect(now(pins)).toEqual(['first-drink', 'stock-the-nursery', 'above-the-grass']);
+    // There is room for three. The last makes way.
     pins.toggle('sweet-discovery', quests);
-    expect(now(pins)).toHaveLength(3);
-    expect(now(pins)).toContain('sweet-discovery');
+    expect(now(pins)).toEqual(['first-drink', 'sweet-discovery', 'stock-the-nursery']);
     // Kept on the phone.
     expect(now()).toEqual(now(pins));
+    // None slips in where one is finished or taken off, but when it was the last.
+    expect(now(pins, sampleAfter('first-drink', 'sweet-discovery').quests)).toEqual(['stock-the-nursery']);
+    expect(now(pins, sampleAfter('first-drink', 'sweet-discovery', 'stock-the-nursery').quests)).toEqual(['above-the-grass']);
   });
 
-  it('goes on by itself when one is finished', () => {
+  it('can be none at all', () => {
     const pins = new Pins();
-    expect(now(pins, sampleAfter('first-drink').quests)).toEqual(['sweet-discovery', 'stock-the-nursery', 'above-the-grass']);
-    for (const q of quests) if (now(pins).includes(q.id)) pins.toggle(q.id, quests);
+    pins.toggle('first-drink', quests);
     expect(now(pins)).toEqual([]);
+    expect(now()).toEqual([]);
+    pins.toggle('above-the-grass', quests);
+    expect(now(pins)).toEqual(['above-the-grass']);
+  });
+
+  it('is never more than one while she learns the game, and a tap changes which', () => {
+    const pins = new Pins();
+    for (const { id } of quests.slice(1, 3)) pins.toggle(id, quests);
+    pins.learning = true;
+    expect(now(pins)).toHaveLength(1);
+    pins.toggle('above-the-grass', quests);
+    expect(now(pins)).toEqual(['above-the-grass']);
+    pins.toggle('above-the-grass', quests);
+    expect(now(pins)).toEqual(['above-the-grass']);
   });
 
   it('survives rubbish in the phone’s storage', () => {
     localStorage.setItem('dominion.quests', '{"room":99,"picked":7,"off":[1,null,"first-drink"],"folded":"yes"}');
     const pins = new Pins();
-    expect([pins.folded, now(pins)]).toEqual([false, ['sweet-discovery', 'stock-the-nursery', 'above-the-grass']]);
+    expect([pins.folded, now(pins)]).toEqual([false, ['first-drink']]);
     localStorage.setItem('dominion.quests', '{oops');
-    expect(now()).toHaveLength(3);
+    expect(now()).toHaveLength(1);
   });
 });
 
@@ -222,16 +239,16 @@ describe('the Queen', () => {
     expect(card()).toContain('Welcome');
   });
 
-  it('gives a new life its first quests, whatever was taken off in another', () => {
-    for (const { id } of SAMPLE_JOURNAL.quests.slice(0, 2)) new Pins().toggle(id, SAMPLE_JOURNAL.quests);
+  it('gives a new life its first quest, whatever was picked in another', () => {
+    new Pins().toggle('above-the-grass', SAMPLE_JOURNAL.quests);
+    new Pins().toggle('first-drink', SAMPLE_JOURNAL.quests);
     open();
     play(0.1, SAMPLE_JOURNAL);
-    expect(lines()).toHaveLength(1);
+    expect(lines()).toEqual(['Climb the tall blade of grass']);
     hud.dispose();
     open();
     play(0.1, SAMPLE_JOURNAL, { life: newLife('a1', 'worker') });
-    expect(lines()[0]).toBe('Drink some fresh water');
-    expect(lines()).toHaveLength(3);
+    expect(lines()).toEqual(['Drink some fresh water']);
   });
 });
 
@@ -248,12 +265,12 @@ describe('where to', () => {
     cockpit.bearing = 90;
     const east = aim('above-the-grass', 'climb', 'Grass blade', 100, 0);
     play(0.1, SAMPLE_JOURNAL, { aims: [east] });
-    expect(marks()).toEqual(['translateX(clamp(-50%, 0.0px, 50%))', null, null]);
+    expect(marks()).toEqual(['translateX(clamp(-50%, 0.0px, 50%))', null, null, null]);
     cockpit.bearing = 60;
     play(0.1, SAMPLE_JOURNAL, { aims: [east] });
     expect(marks()[0]).toBe('translateX(clamp(-50%, 57.0px, 50%))');
     play(0.1, SAMPLE_JOURNAL, { aims: [] });
-    expect(marks()).toEqual([null, null, null]);
+    expect(marks()).toEqual([null, null, null, null]);
     expect(words()).toBeNull();
   });
 
@@ -295,6 +312,9 @@ describe('where to', () => {
   });
 
   it('and every quest on the screen has the picture and the colour of its mark', () => {
+    // She is through with the tutorial: now she may have three.
+    localStorage.setItem('dominion.lessons', '{"off":true}');
+    for (const id of ['sweet-discovery', 'stock-the-nursery']) new Pins().toggle(id, SAMPLE_JOURNAL.quests);
     open();
     play(0.1, SAMPLE_JOURNAL);
     const tints = [...ui.querySelectorAll<HTMLElement>('.quests-plate li')].map((l) => [l.querySelectorAll('img').length, l.style.color]);
@@ -335,15 +355,23 @@ describe('the journal', () => {
     expect(tabs()).toEqual(['Story']);
   });
 
-  it('puts a quest on the screen and takes it off with a tap', () => {
+  it('tracks another quest with a tap: in its place while she learns, beside it after that', () => {
     open();
     play(0.1, SAMPLE_JOURNAL);
     part('quests-head').click();
-    expect(part('journal-quest').getAttribute('aria-pressed')).toBe('true');
+    const pressed = (): (string | null)[] => [...ui.querySelectorAll('.journal-quest')].map((q) => q.getAttribute('aria-pressed')), second = (): HTMLElement => ui.querySelectorAll<HTMLElement>('.journal-quest')[1];
+    expect([pressed(), second().querySelector('small')?.textContent]).toEqual([['true', 'false'], 'Track']);
+    second().click();
+    expect([pressed(), lines(), second().querySelector('small')?.textContent]).toEqual([['false', 'true'], ['Eat something sweet'], 'Tracked']);
+    hud.dispose();
+    localStorage.setItem('dominion.lessons', '{"off":true}');
+    open();
+    play(0.1, SAMPLE_JOURNAL);
+    part('quests-head').click();
     part('journal-quest').click();
-    expect([part('journal-quest').getAttribute('aria-pressed'), lines().length]).toEqual(['false', 2]);
+    expect([pressed(), lines()]).toEqual([['true', 'true'], ['Drink some fresh water', 'Eat something sweet']]);
     part('journal-quest').click();
-    expect([part('journal-quest').getAttribute('aria-pressed'), lines()[0]]).toEqual(['true', 'Drink some fresh water']);
+    expect(lines()).toEqual(['Eat something sweet']);
   });
 
   it('leaves nothing behind when it is closed, however often', () => {

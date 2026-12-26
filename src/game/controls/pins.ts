@@ -1,34 +1,36 @@
 /**
- * WHICH QUESTS STAND ON THE SCREEN, kept on this phone. Left alone it is the first few that are open. She can put another
- * there or take one off, and when one is finished the next open one takes its place.
+ * WHICH QUESTS SHE IS AT, kept on this phone: those that stand on the screen and have a trail, a mark and a badge on the
+ * compass. The others wait in the journal.
+ *
+ * Left alone it is one, the first that is open, and when that is finished the next takes its place. While she learns the
+ * game by her first quests it is never more than one, and a tap in the journal changes which (Joshua, 2026-12-26: three at a
+ * time were too much). After that she can put more beside it, or take all of them off.
  */
 import type { QuestRow } from '../quest/view';
 
 const KEY = 'dominion.quests';
 /** The most there is room for. */
 export const MOST_PINNED = 3;
+/** The most places the compass shows: one for each of them, and what she is after in a fight. */
+export const MOST_SHOWN = MOST_PINNED + 1;
 
 interface Kept {
   /** Folded to a small mark. */
   folded: boolean;
   /** The Queen has spoken to her on this phone. */
   greeted: boolean;
-  /** How many she wants, which she picked herself, and which she took off, by id. */
-  room: number;
+  /** She wants none on the screen, and which she picked herself, by id. */
+  none: boolean;
   picked: readonly string[];
-  off: readonly string[];
 }
 
-const FRESH: Kept = { folded: false, greeted: false, room: MOST_PINNED, picked: [], off: [] };
+const FRESH: Kept = { folded: false, greeted: false, none: false, picked: [] };
 const ids = (v: unknown): readonly string[] => (Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string').slice(-64) : []);
 
 function load(): Kept {
   try {
-    const { folded, greeted, room, picked, off } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
-    return {
-      folded: folded === true, greeted: greeted === true, picked: ids(picked), off: ids(off),
-      room: Number.isInteger(room) ? Math.min(MOST_PINNED, Math.max(0, room as number)) : MOST_PINNED,
-    };
+    const { folded, greeted, none, picked } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+    return { folded: folded === true, greeted: greeted === true, none: none === true, picked: ids(picked) };
   } catch {
     // Storage can be off or holding rubbish.
     return { ...FRESH };
@@ -37,6 +39,8 @@ function load(): Kept {
 
 export class Pins {
   private kept = load();
+  /** She is still learning the game by her first quests: one at a time. Written by the screen. */
+  learning = false;
 
   get folded(): boolean {
     return this.kept.folded;
@@ -50,30 +54,24 @@ export class Pins {
     this.write(change);
   }
 
-  /** A new life begins with the first few again, whatever she took off in another. */
+  /** A new life begins with the first again, whatever she picked in another. */
   startAfresh(): void {
-    this.write({ room: MOST_PINNED, picked: [], off: [] });
+    this.write({ none: false, picked: [] });
   }
 
   /** Those of them that stand on the screen, in the journal's order. */
   shown(quests: readonly QuestRow[]): readonly QuestRow[] {
-    const { room, picked, off } = this.kept, open = quests.filter((q) => !q.finished);
-    const chosen = new Set([...open.filter((q) => picked.includes(q.id)), ...open.filter((q) => !off.includes(q.id))].map((q) => q.id));
-    const first = [...chosen].slice(0, room);
-    return open.filter((q) => first.includes(q.id));
+    const { none, picked } = this.kept, open = quests.filter((q) => !q.finished), hers = open.filter((q) => picked.includes(q.id));
+    if (this.learning) return (hers.length > 0 ? hers : open).slice(0, 1);
+    return none ? [] : hers.length > 0 ? hers.slice(0, MOST_PINNED) : open.slice(0, 1);
   }
 
-  /** On the screen, or off it. When there is no room for another, the last one makes way. */
+  /** She taps one in the journal: on the screen, or off it. When there is no room for another, the last one makes way. */
   toggle(id: string, quests: readonly QuestRow[]): void {
-    const now = this.shown(quests).map((q) => q.id), { off, room } = this.kept;
-    if (now.includes(id)) {
-      // What she takes off isn't filled up with one she didn't ask for.
-      const more = quests.some((q) => !q.finished && !now.includes(q.id) && !off.includes(q.id));
-      this.write({ room: more ? now.length - 1 : room, picked: now.filter((o) => o !== id), off: [...off.filter((o) => o !== id), id] });
-    } else {
-      const stay = now.slice(0, MOST_PINNED - 1);
-      this.write({ room: Math.max(room, stay.length + 1), picked: [...stay, id], off: off.filter((o) => o !== id) });
-    }
+    const now = this.shown(quests).map((q) => q.id);
+    if (this.learning) this.write({ none: false, picked: [id] });
+    else if (now.includes(id)) this.write({ none: now.length === 1, picked: now.filter((o) => o !== id) });
+    else this.write({ none: false, picked: [...now.slice(0, MOST_PINNED - 1), id] });
   }
 
   private write(change: Partial<Kept>): void {

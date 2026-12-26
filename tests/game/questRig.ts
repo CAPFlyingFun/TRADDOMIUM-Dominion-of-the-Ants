@@ -139,6 +139,7 @@ export const seed = (i: number): string => nameOf(1, 159_442, -57_171 - i, 3);
 /** Somewhere to have some of this, by name. */
 export function sourceOf(food: FoodId): string {
   if (food === 'store') return 'n:0';
+  if (food === 'meat') return 'i:earthworm:9.-4.1';
   const family = { nectar: 'flower', sap: 'tree', honeydew: 'shrub', seeds: 'grass', dew: 'dew' }[food];
   if (food !== 'dew') return sourceName(family, 1594, -572, 2);
   for (let x = Math.floor(HOME.wx / 60) - 4; ; x += 1) for (let z = Math.floor(HOME.wz / 60) - 4; z < Math.floor(HOME.wz / 60) + 4; z += 1) if (dewAt(x, z) !== null) return sourceName('dew', x, z);

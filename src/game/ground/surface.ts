@@ -198,6 +198,8 @@ export interface GroundSource {
   heightAt(at: WorldPoint): number;
   kindAt?(at: WorldPoint): SurfaceKind;
   readonly nest?: Hollowed | null;
+  /** A second hollow: a worm's tunnel. */
+  readonly burrow?: Hollowed | null;
 }
 
 /** How far into the soil a point deep under the ground is said to be, cm. */
@@ -241,7 +243,9 @@ export class CombinedSurface implements SurfaceWorld {
 
   groundAt(at: WorldPoint, from?: number): number {
     const height = this.ground.heightAt(at);
-    return from === undefined ? height : this.ground.nest?.floorUnder(at.wx, from, at.wz, height) ?? height;
+    if (from === undefined) return height;
+    const { nest, burrow } = this.ground;
+    return nest?.floorUnder(at.wx, from, at.wz, height) ?? burrow?.floorUnder(at.wx, from, at.wz, height) ?? height;
   }
 
   waterAt(at: WorldPoint): number | null {
@@ -272,6 +276,7 @@ export class CombinedSurface implements SurfaceWorld {
       out.kind = this.ground.kindAt?.(at) ?? 'soil';
     }
     nest?.carve(at, height, out);
+    this.ground.burrow?.carve(at, height, out);
     if (this.solids !== null) {
       const near = this.solids.solidsNear(at, height, this.reach);
       for (let i = 0; i < near.length; i += 1) {

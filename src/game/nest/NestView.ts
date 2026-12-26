@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three';
 import { toLocal } from '../../engine/world/origin';
-import type { GroundPaint } from '../ground/paint';
+import type { GroundPaint, Hole } from '../ground/paint';
 import { SPARING_GLSL } from '../ground/paintFast';
 import { LIGHT_GAIN } from '../ground/paintNumbers';
 import { MATERIALS } from '../ground/materials';
@@ -66,7 +66,8 @@ export class NestCoats {
 export class NestView {
   readonly group = new THREE.Group();
   readonly walls = new THREE.Group();
-  readonly mound: THREE.Mesh;
+  /** A tunnel has none. */
+  readonly mound: THREE.Mesh | null;
   private readonly lumps: Lump[] = [];
   private readonly holes: { from: THREE.Vector3; along: THREE.Vector3; radius: number }[];
   readonly triangles: number;
@@ -92,8 +93,8 @@ export class NestView {
       triangles += index.length / 3;
     }
     this.triangles = triangles;
-    this.mound = moundOf(nest, coats.mound, baseAt);
-    this.group.add(this.walls, this.mound);
+    this.mound = plan.mound.radius > 0 ? moundOf(nest, coats.mound, baseAt) : null;
+    this.group.add(this.walls, ...(this.mound === null ? [] : [this.mound]));
     this.holes = plan.mouths.map((m) => {
       const [from, to] = mouthBar(m);
       return { from: new THREE.Vector3(from.x, from.y, from.z), along: new THREE.Vector3(to.x - from.x, to.y - from.y, to.z - from.z), radius: m.radius + LIP - LAP };
@@ -105,10 +106,14 @@ export class NestView {
     const { nest, group } = this, { lx, lz } = toLocal(nest.at), x = lx - her.x, z = lz - her.z;
     group.position.set(lx, nest.base, lz);
     for (const { mesh, shows } of this.lumps) mesh.visible = inside || shows;
-    this.mound.visible = !inside && Math.hypot(x, z) + nest.plan.mound.radius > fine - 2;
     // Every dot of the ground asks whether it lies in a hole, so there are none where none can be.
-    const holes = Math.hypot(x, z) < fine + nest.plan.mound.radius ? this.holes : [];
-    this.paint.dug(x, z, nest.plan.mound.radius, holes.map(({ from, along, radius }) => ({ from: { x: from.x + x, y: from.y + nest.base, z: from.z + z }, along, radius })));
+    const holes = (Math.hypot(x, z) < fine + nest.plan.mound.radius ? this.holes : []).map(({ from, along, radius }): Hole => ({ from: { x: from.x + x, y: from.y + nest.base, z: from.z + z }, along, radius }));
+    if (this.mound === null) {
+      this.paint.bored(holes[0] ?? null);
+      return;
+    }
+    this.mound.visible = !inside && Math.hypot(x, z) + nest.plan.mound.radius > fine - 2;
+    this.paint.dug(x, z, nest.plan.mound.radius, holes);
   }
 
   /** The ground has another shader from now on, and the mound with it. */
@@ -117,10 +122,11 @@ export class NestView {
   }
 
   dispose(): void {
-    this.paint.dug(0, 0, 0, []);
+    if (this.mound === null) this.paint.bored(null);
+    else this.paint.dug(0, 0, 0, []);
     this.group.removeFromParent();
     for (const { mesh } of this.lumps) mesh.geometry.dispose();
-    this.mound.geometry.dispose();
+    this.mound?.geometry.dispose();
   }
 }
 

@@ -26,8 +26,9 @@ export class Nest {
   /** The height the survey's ground has in its middle: where the plan's y is 0. */
   base = 0;
 
-  constructor(readonly at: WorldPoint, readonly design: number, seed: number, faces: number) {
-    this.plan = planNest(design, seed, faces);
+  /** `plan`: laid out already, as a worm's tunnel is (`fight/tunnel.ts`), which has no mound. */
+  constructor(readonly at: WorldPoint, readonly design: number, seed: number, faces: number, plan: NestPlan = planNest(design, seed, faces)) {
+    this.plan = plan;
     this.hollow = new Hollow(this.plan);
   }
 
@@ -54,7 +55,8 @@ export class Nest {
 
   /** Deep enough under it all that nothing but the hollow matters. */
   isDeep(wx: number, height: number, wz: number): boolean {
-    return height - this.base < -DEEP && this.under(wx, wz);
+    // A nest lies under level ground. A tunnel goes on wherever the ground does.
+    return this.plan.mound.radius > 0 && height - this.base < -DEEP && this.under(wx, wz);
   }
 
   /** Cut the hollow out of the ground. `hit` holds the nearest ground as if it were whole. */

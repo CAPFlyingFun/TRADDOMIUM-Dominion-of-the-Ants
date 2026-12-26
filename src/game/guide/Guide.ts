@@ -44,7 +44,7 @@ export interface GuideOptions {
 
 /** Plants with something sweet on them. Seed oil isn't. */
 const SWEET: ReadonlySet<string> = new Set([...FEEDING].filter((family) => family !== 'grass'));
-const NAMES: Readonly<Record<FoodId, string>> = { nectar: 'Nectar', sap: 'Tree sap', honeydew: 'Honeydew', seeds: 'Seed oil', store: 'Food store', dew: 'Dew' };
+const NAMES: Readonly<Record<FoodId, string>> = { nectar: 'Nectar', sap: 'Tree sap', honeydew: 'Honeydew', seeds: 'Seed oil', store: 'Food store', meat: 'Worm meat', dew: 'Dew' };
 /** What is climbed by a stem of its own, not by a trunk she could go up anywhere on. */
 const STEMS: ReadonlySet<string> = new Set(['grass', 'flower', 'shrub', 'broadleaf']);
 const HIDDEN: readonly Aim[] = [];

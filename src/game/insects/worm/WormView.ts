@@ -4,6 +4,9 @@
  * the worm is there just now, so the thick and thin of its crawl is in the joints and is the same in the picture, in its
  * shadow and underfoot.
  *
+ * ONE THAT IS IN A FIGHT is led by that (`fight/Fight.ts`): it says where its head goes and how wildly it throws itself about
+ * (`lead`), and the engine's worm is only a name meanwhile.
+ *
  * One that comes into being or is forgotten rises out of the ground and sinks into it. It is never there or gone at once.
  */
 import * as THREE from 'three';
@@ -26,6 +29,27 @@ interface Drawn {
   level: number;
 }
 
+/** What a fight has one of them do. */
+export interface Led {
+  /** Where its head is to be, and which way it goes there. On the ground its height is the ground's. */
+  readonly at: WorldPoint;
+  readonly height: number;
+  readonly heading: number;
+  readonly wild: number;
+  readonly limp: boolean;
+  /** Its head is in its tunnel. */
+  readonly tunnel: boolean;
+  /** False: it is gone, or there is nothing left of it. */
+  readonly here: boolean;
+}
+
+/** Where somebody touches one: which, at which joint, and how far it is to its skin there, cm. */
+export interface Touch {
+  readonly id: string;
+  readonly joint: number;
+  readonly gap: number;
+}
+
 interface Worm {
   readonly crawl: Crawl;
   readonly drawn: Drawn;
@@ -34,6 +58,9 @@ interface Worm {
   heading: number;
   alarmed: boolean;
   here: boolean;
+  wild: number;
+  limp: boolean;
+  tunnel: boolean;
 }
 
 /** A step to a finer shape only when it is so much nearer than it must be. */
@@ -49,6 +76,8 @@ export class WormView {
   private readonly skin = wormSkin();
   private readonly worms = new Map<string, Worm>();
   private readonly spare: Drawn[] = [];
+  /** Those that a fight leads, by id. */
+  readonly led = new Map<string, Led>();
 
   constructor(
     private readonly groundAt: (at: WorldPoint) => number,
@@ -67,17 +96,15 @@ export class WormView {
     for (const { mesh } of spare) mesh.visible = false;
     for (const w of worms.values()) w.here = false;
     for (const c of all) {
-      if (c.species !== 'earthworm' || c.tier === 'far') continue;
+      if (c.species !== 'earthworm' || (c.tier === 'far' && !this.led.has(c.id))) continue;
       let w = worms.get(c.id);
       if (w === undefined) {
-        w = { crawl: new Crawl(sizeRatio(c, WILD.earthworm), hash01(c.phase * 1e6, 5), this.groundAt, this.liftAt), drawn: spare.pop() ?? this.make(), at: c.at, height: c.height, heading: c.heading, alarmed: false, here: true };
+        w = { crawl: new Crawl(sizeRatio(c, WILD.earthworm), hash01(c.phase * 1e6, 5), this.groundAt, this.liftAt), drawn: spare.pop() ?? this.make(), at: c.at, height: c.height, heading: c.heading, alarmed: false, here: true, wild: 0, limp: false, tunnel: false };
         worms.set(c.id, w);
       }
-      w.at = c.at;
-      w.height = c.height;
-      w.heading = c.heading;
-      w.alarmed = c.behaviour === 'flee';
-      w.here = true;
+      const led = this.led.get(c.id);
+      Object.assign(w, led ?? { at: c.at, height: c.height, heading: c.heading, here: true, wild: 0, limp: false, tunnel: false });
+      w.alarmed = led === undefined && c.behaviour === 'flee';
     }
     for (const [id, w] of worms) {
       w.crawl.step(w, dt);
@@ -90,6 +117,26 @@ export class WormView {
       w.drawn.mesh.visible = w.crawl.out;
       if (w.crawl.out) this.lay(w, eye, eyeHeight);
     }
+  }
+
+  /** The nearest place on any of them to a point, no farther from its skin than `most`, cm. `only`: this one alone. */
+  touch(at: WorldPoint, height: number, most: number, only: string | null = null): Touch | null {
+    let best: Touch | null = null, least = most;
+    for (const [id, { crawl: { x, y, z, r }, drawn }] of this.worms) {
+      if (!drawn.mesh.visible || (only !== null && id !== only)) continue;
+      for (let i = 1; i < x.length - 1; i += 1) {
+        const gap = Math.hypot(x[i] - at.wx, y[i] - height, z[i] - at.wz) - r[i];
+        if (gap >= least) continue;
+        least = gap;
+        best = { id, joint: i, gap };
+      }
+    }
+    return best;
+  }
+
+  /** The joints of one of them as they lie now, or null: it isn't drawn. Read it now, don't keep it. */
+  jointsOf(id: string): Pick<Crawl, 'x' | 'y' | 'z' | 'r' | 'length' | 'size' | 'shown'> | null {
+    return this.worms.get(id)?.crawl ?? null;
   }
 
   /** What of them she can stand on within `near` of there. */

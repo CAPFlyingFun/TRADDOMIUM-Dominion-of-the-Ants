@@ -13,19 +13,19 @@ const near = (dx: number, dz: number): WorldPoint => world(HOME.wx + dx, HOME.wz
 const QUESTS: readonly QuestRow[] = [
   {
     id: 'first-drink', title: 'A First Drink', why: 'Water keeps us all alive, little one. Find a drop of dew and drink.', task: 'Drink some fresh water',
-    layer: 'personal', done: 0, of: 1, finished: false, xp: 65, seeks: { sort: 'water', of: ['dew'] },
+    layer: 'personal', done: 0, of: 1, finished: false, intro: true, xp: 65, seeks: { sort: 'water', of: ['dew'] },
   },
   {
     id: 'sweet-discovery', title: 'Sweet Discovery', why: 'Sweetness gives you the strength to work. The flowers and the aphids have plenty of it.', task: 'Eat something sweet',
-    layer: 'personal', done: 0, of: 1, finished: false, xp: 45, seeks: { sort: 'food', of: ['honeydew', 'store'] },
+    layer: 'personal', done: 0, of: 1, finished: false, intro: true, xp: 45, seeks: { sort: 'food', of: ['honeydew', 'store'] },
   },
   {
     id: 'stock-the-nursery', title: 'Stock the Nursery', why: 'My larvae can’t look for food themselves. Bring some home, and lay it down in our store.', task: 'Bring food to the store',
-    layer: 'colony', done: 1, of: 3, finished: false, xp: 100, seeks: { sort: 'seed', nest: 'n:0' },
+    layer: 'colony', done: 1, of: 3, finished: false, intro: true, xp: 100, seeks: { sort: 'seed', nest: 'n:0' },
   },
   {
     id: 'above-the-grass', title: 'Above the Grass', why: 'From high up you see what no one on the ground can. Climb, and look round.', task: 'Climb the tall blade of grass',
-    layer: 'local', done: 0, of: 1, finished: false, xp: 75, seeks: { sort: 'climb', name: 's:grass:0.0.0', at: near(-140, 60), height: 235, what: 'grass blade' },
+    layer: 'local', done: 0, of: 1, finished: false, intro: true, xp: 75, seeks: { sort: 'climb', name: 's:grass:0.0.0', at: near(-140, 60), height: 235, what: 'grass blade' },
   },
 ];
 

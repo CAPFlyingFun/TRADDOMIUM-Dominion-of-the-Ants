@@ -47,6 +47,7 @@ import { Pictures, reachUniforms } from '../ground/Pictures';
 import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
+import { Fight } from '../fight/Fight';
 import { Forage } from '../forage/Forage';
 import { placesOf, type Aim } from '../guide/aims';
 import { Guide } from '../guide/Guide';
@@ -149,7 +150,7 @@ export class World {
   private readonly guide: Guide;
   private readonly guideMarks: MarkView;
   /** The trails of scent that lead to it, and the ways through the nest they were laid along last. */
-  private readonly trails = new Trails(() => this.trailGround);
+  private readonly trails = new Trails(() => this.trailGround, (aim) => this.fight?.trailOf(aim) ?? null);
   private readonly trailView = new TrailView();
   private nestWays: { readonly nest: HomeNest['nest']; readonly ways: NestWays } | null = null;
   /** Who has what in her jaws. */
@@ -158,6 +159,10 @@ export class World {
   private readonly helpers: Helpers | null;
   /** Wild ones round her, in a world of her own. */
   private readonly insects: Insects | null;
+  /** Her jaws against one of them. */
+  private readonly fight: Fight | null;
+  /** What she is shown the way to: her quests' and what she fights, and what that was put together from. */
+  private shownAims: { readonly quests: readonly Aim[]; readonly prey: readonly Aim[]; readonly all: readonly Aim[]; readonly marked: readonly Aim[] } = { quests: NOWHERE, prey: NOWHERE, all: NOWHERE, marked: NOWHERE };
   private readonly offCorrection: () => void;
   private readonly offNo: () => void;
   private readonly offMine: () => void;
@@ -283,6 +288,9 @@ export class World {
       still: new CombinedSurface(this.detail, this.detail.still), lying: new CombinedSurface(NO_GROUND, this.detail.still), nest: () => ({ at: this.home.nest.at, radius: this.home.nest.plan.mound.radius }), bump: (solids) => this.detail.setMoving(solids),
     });
     if (this.insects !== null) this.scene.add(this.insects.group);
+    this.fight = this.insects === null ? null : new Fight({
+      insects: this.insects, detail: this.detail, home: this.home, link, scene: this.scene, baseHeight: (at) => island.groundAt(at), onWon: (name, xp) => this.hud.cheer(`${name} brought down`, `+${xp} XP`),
+    });
     this.sample();
 
     this.controls = new Controls(options.host, this.mine, this.layout);
@@ -331,6 +339,7 @@ export class World {
       },
       trials: link.status.state === 'solo' ? { life: () => link.life, tryOut: (what) => link.tryOut(what) } : undefined,
       onTravel: (to) => link.ask({ ask: 'travel', to }),
+      onCall: () => this.fight?.call(),
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
       onLeave: options.onLeave,
       version: options.version,
@@ -489,10 +498,10 @@ export class World {
     // Dead, she comes down from wherever she was. On her way home she isn't anywhere yet.
     else if (down) {
       if (this.life.sleepsAt === null) stepAnt(body, { ...STILL, fly: isFlying(body) }, this.surface, settings, dt);
-    } else stepAnt(body, {
+    } else if (this.fight?.carry(body, dt) !== true) stepAnt(body, {
       moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, rest: input.rest && !bound, turn: this.loads.turn,
     }, this.surface, settings, dt);
-    if (this.life.journey === null) this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings);
+    if (this.life.journey === null) this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings, this.fight?.help, this.fight?.hunt);
     const others = link.others();
     this.loads.step(dt, settings, others, this.surface);
     this.say(this.loads.news());
@@ -516,12 +525,13 @@ export class World {
     const queen = length < this.long ? this.toQueen() : null;
     if (queen !== null) this.camera.keepIn(queen, length);
     this.long = length;
-    this.camera.follow(body, length, inTheWay, dt);
+    const shot = this.fight?.steady(body, dt) ?? body;
+    this.camera.follow(shot, length, inTheWay, dt);
     const hour = gameHour(link.worldMs(), settings);
     this.passes.sync();
     this.island.update(body.at, this.passes.near.position.y, this.passes.far, hour, dt);
     // The island may have moved the drawing origin; the camera has to follow it.
-    this.camera.follow(body, length, inTheWay, 0);
+    this.camera.follow(shot, length, inTheWay, 0);
     this.detail.update(body.at, body.height, dt, length);
     // In the air nothing is so near her eyes, and the far end is the better for it.
     this.passes.lookOut(this.camera.firstPerson && !(body.mode === 'air' && body.height - this.detail.heightAt(body.at) > CLOSE_BY));
@@ -533,18 +543,22 @@ export class World {
 
     this.me.finest = FINEST[this.mine.now.myAnt];
     this.me.growth = body.growth;
-    this.me.work = this.loads.workOf(link.me, settings, this.me) ?? this.forage.work;
+    this.me.work = this.loads.workOf(link.me, settings, this.me) ?? this.fight?.work ?? this.forage.work;
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson && this.life.journey === null;
     this.drawOthers(others, dt);
     this.loads.resting = cockpit.testing;
+    this.loads.wantsSeed = this.hud.pinned.some((q) => q.seeks?.sort === 'seed');
     this.loads.update(dt, settings, !this.camera.firstPerson);
     cockpit.grab = this.loads.state;
+    cockpit.grabs = this.loads.offers;
+    cockpit.carries = this.loads.carrying;
     this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, idle: down || this.loads.taken || cockpit.testing }));
+    this.battle(input.bite, down, length, dt);
     this.stir(others, dt);
-    const aims = down || cockpit.testing ? NOWHERE : placesOf(this.guide.update(body, this.hud.pinned, settings, dt));
-    this.guideMarks.update({ aims, her: body, eye: this.passes.near.position, dt });
+    const { all: aims, marked } = this.aimsOf(down || cockpit.testing, settings, dt);
+    this.guideMarks.update({ aims: marked, her: body, eye: this.passes.near.position, dt });
     this.trails.update(aims, body, this.home.hasIn(body), dt);
     this.trailView.update(this.trails.all, length, dt);
     if (this.stress !== null) {
@@ -557,8 +571,30 @@ export class World {
     this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body), ways, journey: this.life.journey,
+      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, foe: this.fight?.now ?? null, ways, journey: this.life.journey,
     });
+  }
+
+  /** Her jaws, and what they have hold of. */
+  private battle(held: boolean, down: boolean, length: number, dt: number): void {
+    const { fight, forage, body, me } = this;
+    if (fight === null) return;
+    // With something in her jaws already, and down in her own nest, there is nothing to bite.
+    const idle = down || cockpit.testing || this.under || this.loads.taken || this.loads.carrying !== '' || this.life.journey !== null;
+    this.say(fight.update({ body, view: me, length, dt, held, idle }));
+    forage.carcass = fight.carcass;
+  }
+
+  /** What she is shown the way to, each place once. The same lists until something in them changes. */
+  private aimsOf(none: boolean, settings: WorldSettings, dt: number): World['shownAims'] {
+    const { body, fight, shownAims: was } = this, prey = none ? NOWHERE : fight?.aims(body) ?? NOWHERE;
+    // In a fight, and down a worm's tunnel, there is only that and the way out.
+    const quests = none || fight?.busy === true || fight?.burrow.hasIn(body) === true ? NOWHERE : placesOf(this.guide.update(body, this.hud.pinned, settings, dt));
+    if (quests !== was.quests || prey !== was.prey) {
+      const all = prey.length === 0 ? quests : [...prey, ...quests];
+      this.shownAims = { quests, prey, all, marked: all.filter((a) => a.sort !== 'prey' || a.shape !== 'take') };
+    }
+    return this.shownAims;
   }
 
   /** Made anew only when something in it has changed. */
@@ -585,6 +621,7 @@ export class World {
     const { home, detail, body } = this, { lx, lz } = toLocal(body.at);
     home.update(this.feet.set(lx, body.height, lz), this.passes.near.position, this.options.link.settings.now, dt);
     detail.resting = home.deep;
+    this.fight?.burrow.update(this.feet, this.passes.near.position);
     if (this.under === !home.outside) return;
     this.under = !home.outside;
     this.showOutside(!this.under);
@@ -1080,7 +1117,7 @@ export class World {
         this.scene.add(other.view.group);
       }
       other.travelled += ant.pose.speed * dt;
-      const { from, gone } = fadeReach(bodyLength(ant, settings), mine), pose = this.loads.poseOf(ant);
+      const { from, gone } = fadeReach(bodyLength(ant, settings), mine), pose = this.helpers?.poseOf(ant.id) ?? this.loads.poseOf(ant);
       const apart = Math.hypot(pose.at.wx - body.at.wx, pose.height - body.height, pose.at.wz - body.at.wz);
       const { view } = other;
       view.group.visible = apart < gone;
@@ -1107,6 +1144,7 @@ export class World {
     this.life.dispose();
     this.loads.dispose();
     this.forage.dispose();
+    this.fight?.dispose();
     this.insects?.dispose();
     this.offMine();
     this.offSettings();

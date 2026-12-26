@@ -83,7 +83,7 @@ export function wormSkin(): THREE.MeshStandardMaterial {
   skin.shadowSide = THREE.FrontSide;
   lightLikeGround(skin);
   const light = skin.onBeforeCompile;
-  skin.customProgramCacheKey = () => 'dominion:worm:1';
+  skin.customProgramCacheKey = () => 'dominion:worm:2';
   skin.onBeforeCompile = (shader, gl) => {
     light.call(skin, shader, gl);
     shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', `${WET}\n#include <aomap_fragment>`);
@@ -95,5 +95,5 @@ export function wormSkin(): THREE.MeshStandardMaterial {
 const WET = `
     #if NUM_HEMI_LIGHTS > 0
       float aslant = pow( 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ), 4.0 );
-      reflectedLight.indirectSpecular += getHemisphereLightIrradiance( hemisphereLights[ 0 ], reflect( - geometryViewDir, geometryNormal ) ) * RECIPROCAL_PI * ( 0.05 + 0.4 * aslant );
+      reflectedLight.indirectSpecular += getHemisphereLightIrradiance( hemisphereLights[ 0 ], reflect( - geometryViewDir, geometryNormal ) ) * RECIPROCAL_PI * ( 0.05 + 0.4 * aslant ) * nest.y;
     #endif`;

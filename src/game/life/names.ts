@@ -41,6 +41,13 @@ export const allyName = (n: number): string => `h:${n}`;
 
 export const sourceName = (of: string, x: number, z: number, i = 0): string => `s:${of}:${x}.${z}.${i}`;
 
+/** The kind of a wild insect and the square it hatched in, or null when it is no insect's name. */
+export function insectParts(name: string): { readonly species: string; readonly cx: number; readonly cz: number } | null {
+  if (sortOf(name) !== 'insect') return null;
+  const [, species, place] = name.split(':'), [cx, cz] = place.split('.').map(Number);
+  return { species, cx, cz };
+}
+
 /** What a source's name says, or null when it is no source's. */
 export function sourceParts(name: string): { readonly of: string; readonly x: number; readonly z: number; readonly i: number } | null {
   if (sortOf(name) !== 'source') return null;

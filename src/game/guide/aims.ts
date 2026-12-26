@@ -9,7 +9,8 @@ import type { WorldPoint } from '../../engine/world/coords';
 import { lengthWords } from '../quest/words';
 import type { Seeks } from '../quest/view';
 
-export type Sort = Seeks['sort'];
+/** `prey`: what she is after in a fight (`fight/`), and the way out of its tunnel. */
+export type Sort = Seeks['sort'] | 'prey';
 
 /** `take`: a thing to be had where it lies. `go`: a place to go to. `mouth`: a way in or out of a nest. `top`: to climb. */
 export type MarkShape = 'take' | 'go' | 'mouth' | 'top';
@@ -31,7 +32,7 @@ export interface Aim {
 }
 
 /** Water and food as their bars are. */
-export const TINTS: Readonly<Record<Sort, string>> = Object.freeze({ water: '#63bdff', food: '#a3dc52', seed: '#ffc247', climb: '#cf9bff' });
+export const TINTS: Readonly<Record<Sort, string>> = Object.freeze({ water: '#63bdff', food: '#a3dc52', seed: '#ffc247', climb: '#cf9bff', prey: '#ff8f6e' });
 
 export interface Standing {
   readonly at: WorldPoint;

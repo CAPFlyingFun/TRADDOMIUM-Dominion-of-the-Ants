@@ -38,7 +38,9 @@ import type { SolidList } from './solidBox';
 import { SolidIndex } from './SolidIndex';
 import { ThingsView } from './ThingsView';
 import { ThingStore } from './thingStore';
-import { BITS, CRUMBS, ThingMaker } from './things';
+import { firstOf } from './load';
+import { spanOf, type ThingAddress } from './thingName';
+import { BITS, CRUMBS, GONE, GRAINS, STRIDE, ThingMaker } from './things';
 
 export interface GroundDetailOptions {
   /** The survey's own height. */
@@ -96,6 +98,8 @@ export class GroundDetail implements SolidSource {
   private rested = false;
   /** The nest that is dug: of all of them, the one she can come to. The mounds are part of the ground, every one of them. */
   nest: Nest | null = null;
+  /** The tunnel of a worm near her, if one has just dug itself in. */
+  burrow: Nest | null = null;
   private readonly was = { wx: 0, wz: 0, known: false };
   private shadow: NearShadow | null = null;
   private shadowSize: NearShadowSize | null = null;
@@ -132,7 +136,7 @@ export class GroundDetail implements SolidSource {
     this.moved = new MovedThings(this.store, (x0, y0, z0, x1, y1, z1, out) => this.solids.standing(x0, y0, z0, x1, y1, z1, out), heightAt, () => {
       this.solids.clear();
       this.things.touch();
-    }, () => this.nest);
+    }, () => this.floors);
     this.movedView = new MovedView(this.store, this.paint, this.see.uniforms);
     this.group.add(this.mesh.group, this.things.group, this.movedView.group, this.movedView.rim);
     this.sun = options.sun ?? null;
@@ -231,6 +235,41 @@ export class GroundDetail implements SolidSource {
     this.nest = nest;
     if (nest !== null) nest.base = this.options.baseHeight(nest.at);
     if (about) this.layAnew();
+  }
+
+  /** A worm has dug itself a tunnel (`fight/`), or it has fallen in again. */
+  setBurrow(burrow: Nest | null): void {
+    this.burrow = burrow;
+    this.solids.clear();
+  }
+
+  /** The floor under a point, in the nest or in a tunnel. */
+  private readonly floors: Pick<Nest, 'floorUnder'> = {
+    floorUnder: (wx, from, wz, ground) => this.nest?.floorUnder(wx, from, wz, ground) ?? this.burrow?.floorUnder(wx, from, wz, ground) ?? null,
+  };
+
+  /** Takes away the small things that lie so near a place, cm, as if somebody had carried them off. Returns how to put them back. */
+  clearRound({ wx, wz }: WorldPoint, radius: number): () => void {
+    const gone: ThingAddress[] = [], { store } = this;
+    for (const size of [GRAINS, CRUMBS, BITS]) {
+      const span = spanOf(size);
+      for (let iz = Math.floor((wz - radius) / span); iz <= Math.floor((wz + radius) / span); iz += 1) {
+        for (let ix = Math.floor((wx - radius) / span); ix <= Math.floor((wx + radius) / span); ix += 1) {
+          if (!store.has(size, ix, iz)) continue;
+          const sq = store.square(size, ix, iz), { data: d } = sq;
+          for (let i = 0; i < sq.count; i += 1) if (sq.form[i] !== GONE && Math.hypot(sq.x + d[i * STRIDE + 9] - wx, sq.z + d[i * STRIDE + 11] - wz) < radius) gone.push({ size, ix, iz, i: firstOf(sq, i) });
+        }
+      }
+    }
+    const put = (away: boolean): void => {
+      for (const a of gone) store.setGone(a, away);
+      this.solids.clear();
+      this.things.touch();
+    };
+    if (gone.length > 0) put(true);
+    return () => {
+      if (gone.length > 0) put(false);
+    };
   }
 
   /** Whoever stands or lies in the nest, to be walked round and over. */
@@ -369,8 +408,8 @@ export class GroundDetail implements SolidSource {
   }
 
   /** After everybody has moved: draw what is in jaws or on its way down, what was laid somewhere, and the rim round what she could take. */
-  showMoved(at: WorldPoint, height: number, movers: readonly Mover[], reach: Mover | null): void {
-    this.movedView.update(at, height, movers, this.moved.version, reach);
+  showMoved(at: WorldPoint, height: number, movers: readonly Mover[], reach: Mover | null, wanted = false): void {
+    this.movedView.update(at, height, movers, this.moved.version, reach, wanted);
   }
 
   /** After the camera is in its place: fade what is between it and her. `seen` is false when she looks out of her own eyes. */

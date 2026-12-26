@@ -173,6 +173,10 @@ export class Loads {
   private steady = 0;
   private since = Infinity;
   private words = '';
+  /** A seed is what the quest she is at asks for: it comes before whatever else is in reach. Written by the world. */
+  wantsSeed = false;
+  /** The one that has the rim round it: that is the one she gets. */
+  private marked: string | null = null;
   /** Not looking for anything: the stress test is on. */
   resting = false;
   private here: WorldPoint;
@@ -208,6 +212,11 @@ export class Loads {
   /** What she carries, in a word, or ''. */
   get carrying(): string {
     return this.mine === undefined ? '' : wordOf(this.mine.load);
+  }
+
+  /** What has the rim round it and a tap on the button would pick up, in a word, or ''. */
+  get offers(): string {
+    return this.marked === null || this.found === null ? '' : wordOf(this.found.load);
   }
 
   /** She has hold of something with others, or of something she can't lift: no hopping and no flying with that. */
@@ -257,7 +266,7 @@ export class Loads {
       return '';
     }
     if (this.asked !== null) return '';
-    this.search(settings);
+    this.search(settings, this.marked);
     const { found } = this, { body, view } = this.me, gauge = view.gauge(settings);
     if (found === null || gauge === null) return 'Nothing to grab here';
     if (!this.canTake(found)) return `Too heavy ${this.company ? `even for ${MOST_HANDS} ants` : 'for her'}: ${wordOf(found.load)}`;
@@ -635,7 +644,9 @@ export class Loads {
     const { found } = this, takes = found !== null && this.canTake(found);
     this.since = takes ? 0 : this.mine !== undefined ? Infinity : this.since + dt;
     this.steady += dt;
-    this.detail.showMoved(body.at, body.height, movers, !takes || this.steady < STEADY ? null : found);
+    const mark = takes && this.steady >= STEADY ? found : null;
+    this.marked = mark?.load.name ?? null;
+    this.detail.showMoved(body.at, body.height, movers, mark, mark !== null && this.wantsSeed && mark.load.look === LOOK.seed);
   }
 
   /** Where a thing is that one of them has to herself: on its way up, or in her jaws. */
@@ -651,11 +662,11 @@ export class Loads {
     return true;
   }
 
-  private search(settings: WorldSettings): void {
+  private search(settings: WorldSettings, marked: string | null = null): void {
     const { body, view } = this.me;
     const was = this.found?.load.name;
     this.looked = 0;
-    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.free, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings)) : null;
+    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.free, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings), { look: this.wantsSeed ? LOOK.seed : null, name: marked }) : null;
     if (this.found?.load.name !== was) this.steady = 0;
   }
 

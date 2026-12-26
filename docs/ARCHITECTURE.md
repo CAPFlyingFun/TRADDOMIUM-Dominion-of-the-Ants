@@ -27,6 +27,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/life/` | what a living thing is, its name, how it grows, hungers and dies, its levels, and what happened to it | `Life`, `Ask`, `Happened`, `Keeper`, `MyLife` |
 | `src/game/forage/` | what there is to eat and drink, where, and how much is left of it | `Offer`, `Stock`, `Forage` |
 | `src/game/insects/` | the wild insects round her: how many, how they are set, what she bumps into | `Insects`, `WILD` |
+| `src/game/fight/` | her jaws against a wild insect: what it does when it is bitten, the tunnel it gets away through, nestmates who help | `Fight`, `Prey`, `Burrow` |
 | `src/game/quest/` | quests, what adds up over a lifetime, milestones, the journal | `Profile`, `QuestKeeper`, `Journal` |
 | `src/game/guide/` | where the nearest of what a quest asks for is, and the marks over it | `Aim`, `Guide`, `MarkView` |
 | `src/game/trail/` | trails of scent along the way there | `TrailPath`, `Trails`, `TrailView` |
@@ -199,13 +200,13 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 
 **Milestones** (`quest/milestones.ts`, `data/milestones.json`) are kept nowhere: one is reached when its number is. A phone sees that by comparing the profile it had with the one that came. They pay nothing for now.
 
-**On the screen** (`controls/QuestTracker.ts`, `JournalScreen.ts`, `QuestCards.ts`, `QuestMarks.ts`) is only what `quest/journal.ts` makes of a profile. Which quests stand on it is her own phone's to remember (`controls/pins.ts`), and the tracker is a piece of the layout like the others.
+**On the screen** (`controls/QuestTracker.ts`, `JournalScreen.ts`, `QuestCards.ts`, `QuestMarks.ts`) is only what `quest/journal.ts` makes of a profile. Which quests stand on it is her own phone's to remember (`controls/pins.ts`): only those have a trail, a mark and a badge, and the others wait in the journal. It is one, the first that is open. While she learns the game by the quests marked `intro` it is never more; after that she tracks up to three. The tracker is a piece of the layout like the others.
 
 **What is high up has a foot** (`Aim.foot`). The top of a blade or honeydew on a leaf is reached by its stem, so the way leads there first (`nextOf`): the badge at the top points at it, and the big ring lies round the foot (`guide/signs.ts`). Quests that lead through the same mouth are one way, in the colour of the first (`placesOf`).
 
 **Trails of scent** (`trail/`) lie along the way: in a nest on the floor along the middle of its tunnels, the shortest way through (`nest/ways.ts`), and outside over the ground, round what is taller than 1.3 cm. A trail is felt out a step at a time, less than a millisecond in a frame, and stays where it is while she follows it. She has another laid when she leaves it. In a nest the compass goes by the trail too: it points where the tunnel leads next and says how far there is still to walk, not how far off the mouth is through the soil.
 
-**The tutorial** (`lessons/list.ts`) is a list. Each lesson says when it makes sense and what shows that she has learned it, and waits until then. To teach something new, add it there. What she has learned is her own phone's to remember, a new life begins with the first again, and Settings → Controls starts it over.
+**The tutorial** (`lessons/list.ts`) is a list of short lines, one at a time, under her quests. Most are steps of a quest (`quest`): they come while that is the one she is at, go by how things stand, and never come again once she has done it a first time, so the first of three seeds is taught and the other two are hers. The rest are taught once and for all, and wait for their moment. Whichever stands first in the list goes first. What to press is said only when a press would do it. To teach something new, add it there. What she has learned is her own phone's to remember, a new life begins with the first again, and Settings → Controls turns it off or starts it over.
 
 **Showing the way** (`guide/`). Every quest on the screen says what it seeks (`Seeks` in `quest/view.ts`), and `Guide.ts` finds the nearest of it, two or three times a second: dew with something in it, something sweet she can get at, a seed she can lift. With a seed in her jaws it is the store. Whatever has a nest's wall between is behind its mouth, so that is shown first: `Way out`, `Way in`. It stays with one until another is clearly nearer. Nectar is shown only to one who can fly, for a flower's stem ends below its head and nobody gets up there on foot.
 
@@ -234,6 +235,17 @@ A nest to the next region is days on foot, so an ant can go along a trail of sce
 
 **What a fly sits on is looked for only within 3 m of her** (`LOOKED_AT` in `insects/Insects.ts`); farther off it sits on the ground. Looking for it anywhere else had the plants and pebbles of that place laid out first, and the game stood still for up to a second and a half on the test machine whenever she came near a new square.
 
+## A fight
+**Bite, held, is holding on** (`fight/Fight.ts`, numbers in `data/fight.json`). Her jaws close on the nearest joint of the worm, and until she lets go she stands on that joint, wherever it goes, and bites every 0.6 s. The camera follows somebody who takes it more calmly (`steady`). Whoever lets go or stands in its way is thrown.
+
+**What the worm wants is `prey.ts`, where it goes is `Fight.ts`, how it looks is `insects/worm/`.** It throws itself about (`Crawl.whip`: the joints are laid from its middle outward in directions that swing, so it never gets longer), then goes into a tunnel, rests at its end and mends, and left alone it is gone for a quarter of an hour. `Insects.lead` takes it out of the engine's hands meanwhile.
+
+**Its tunnel is a small nest** (`tunnel.ts` lays it out as a `NestPlan`, `Burrow.ts` digs it, 2.5 ms a frame at most, while it throws itself about). So floors, walls, the hole in the ground, the light and the way back out are the nest's own code. The ground knows two hollows at once: her home and one burrow. It falls in when nobody has been near it for a while.
+
+**Brought down**, the host is told (`fell`), gives the XP and keeps what there is to eat of it like any other source, only that it doesn't come back and spoils. As wild insects are in worlds of one's own only, so are fights.
+
+**Help** is the test helpers (`dev/Helpers.ts`), grown, called by a button on the worm's health bar: they run to it, down its tunnel too, hold on and bite with 0.4 of their strength, and run off 10 s after it is over.
+
 ## The nest
 `nest/plan.ts` lays one out: tunnels as lines of points, rooms as flat balls with a level floor, one or two mouths, in three designs with small differences by seed. `nest/hollow.ts` turns that into one answer: how far is the wall, and which way. **What she walks on, what stops the camera and what is drawn all come from that answer** (`nest/skin.ts` makes the triangles), so they can't disagree. `tests/game/nest.test.ts` walks every ant through every design, out and back.
 
@@ -257,7 +269,7 @@ From Thronemound's Carry Room and what came after it there (`CarryScene.ts`, `ma
 
 **Who has what is the host's to say** (`net/things.ts`, `Host.onGrab`). One thing at a time each, within reach of her, and up to 12 of them on one thing: whoever was first steers. It keeps only what isn't in its own place, 400 in a square of 875 m and 4,000 in all, writes it down with the room, and lays down whatever somebody was holding when she leaves. It doesn't know the ground, so it says where a thing was LET GO OF, never where it came to rest. That every phone works out (`ground/settle.ts`): straight down, along anything too steep to lie on, onto the highest of what is under it. `ground/moved.ts` does so for those near her, each against what was laid down before it, so all phones agree in whatever order they hear of things, and a heap comes down when something is taken out from under it.
 
-**She holds it where she took it** (`carry/hold.ts`), in her mouth's frame (`AntView.mouth`), turned as little as will do: clear of the ground, a leaf on edge over her head. **Her jaws close from side to side and no other way**, so the thin way through a thing must lie between them. A twig is never held straight across: her head turns and tilts, and the twig is 45 degrees off straight ahead of her at the most. A flat pebble leans half way and her head tilts the other half. The one who picks it up works that out and the host passes it on. `carry/reach.ts` picks what the button would take: in front, not under her, light enough, and a twig before a grain. It looks ten times a second and costs about a tenth of a millisecond.
+**She holds it where she took it** (`carry/hold.ts`), in her mouth's frame (`AntView.mouth`), turned as little as will do: clear of the ground, a leaf on edge over her head. **Her jaws close from side to side and no other way**, so the thin way through a thing must lie between them. A twig is never held straight across: her head turns and tilts, and the twig is 45 degrees off straight ahead of her at the most. A flat pebble leans half way and her head tilts the other half. The one who picks it up works that out and the host passes it on. `carry/reach.ts` picks what the button would take: in front, not under her, light enough, and a twig before a grain. A seed her quest asks for comes before both, from twice as far. **What has the rim round it is what she gets**, and the tutorial says Grab only for that. It looks ten times a second and costs about a tenth of a millisecond.
 
 **Weight** (`carry/weight.ts`, `CARRY` in `settings.ts`, `carry` in `kinds.ts`): the worker lifts 40 mg, the soldier 60, the flyer 12. The most she can lift takes half her speed, on foot and in the air. What is heavier stays where it is, and she says so, unless there are others about. There is no dragging.
 

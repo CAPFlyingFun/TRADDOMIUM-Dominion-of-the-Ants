@@ -19,7 +19,8 @@ import { v3, type Vec3 } from '../vec';
 
 export const DESIGNS = ['Winding', 'Branches', 'Ring'] as const;
 
-export type RoomName = 'hall' | 'food' | 'nursery' | 'queen';
+/** `lair`: the end of a worm's tunnel (`fight/tunnel.ts`). */
+export type RoomName = 'hall' | 'food' | 'nursery' | 'queen' | 'lair';
 
 /** A round hollow, flatter than it is wide, with a level floor. */
 export interface Room {

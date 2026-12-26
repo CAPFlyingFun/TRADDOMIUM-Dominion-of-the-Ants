@@ -215,11 +215,11 @@ export const TILT = Object.freeze({ side: Object.freeze({ still: 3, full: 24, ge
 
 /**
  * PICKING THINGS UP (`carry/`). `most`: what the worker can lift, mg; the others' go by `carry` in `ants/kinds.ts`. `slowest`: the share
- * of her speed she has with that much. `reach`: how far from her jaws she can take hold of something, `side`: how far round to the side, against
+ * of her speed she has with that much. `reach`: how far from her jaws she can take hold of something, `stretch` times as far for what her quest asks for, `side`: how far round to the side, against
  * how far ahead, and `bigger`: how much nearer a big thing counts than a grain, all in her body lengths. `aim`, `lift` and `lay` are the seconds her head
  * takes to go down to it, to bring it up, and to put it down. `turn` is how fast she may turn with others at it, rad/s.
  */
-export const CARRY = Object.freeze({ most: 40, slowest: 0.5, reach: 0.45, side: 1.1, bigger: 0.3, aim: 0.16, lift: 0.26, lay: 0.24, turn: 1.6 });
+export const CARRY = Object.freeze({ most: 40, slowest: 0.5, reach: 0.45, stretch: 2, side: 1.1, bigger: 0.3, aim: 0.16, lift: 0.26, lay: 0.24, turn: 1.6 });
 
 /**
  * WHAT THERE IS TO EAT AND DRINK ROUND HER (`forage/`). How much and how often is in `data/foods.json`; this is how it is
@@ -242,6 +242,14 @@ export const GUIDE = Object.freeze({
   high: 3, spread: 90, reach: Object.freeze([700, 1100] as const), near: Object.freeze([1.4, 4] as const), eye: Object.freeze([1.8, 4.5] as const),
   ring: 0.75, beam: Object.freeze([0.12, 9] as const), badge: 0.3, share: Object.freeze({ ring: 0.02, beam: 0.003, badge: 0.028 }),
 });
+
+/**
+ * A FIGHT (`fight/`). What bites do and what an animal can take is in `data/fight.json`; this is how it is played out. `throws`: from so
+ * wild on, 0..1, it throws off whoever stands on it or in its way, `flung` so fast aside and up, cm/s. Its tunnel is `farther` longer than the
+ * animal, cm, and keeps `apart` so far from a nest. With nobody in it or nearer than `clear`, cm, it falls in `falls` s after the last of it. `told`: so near to its hole,
+ * cm, she is shown the way in. For so many seconds after a bite she is `busy`, and nothing but the fight is shown. `shows`: seconds one that was brought down still stands on the screen, times a hundred for one that lives.
+ */
+export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] as const), farther: 26, apart: 3, falls: 45, clear: 25, told: 400, busy: 20, shows: 10 });
 
 /**
  * TRAILS OF SCENT (`trail/`). They are laid `reach` cm ahead of her, a frame takes no more than `laying` ms over it, and they `run` out from her at

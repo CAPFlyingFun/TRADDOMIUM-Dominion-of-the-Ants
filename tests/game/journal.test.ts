@@ -21,7 +21,7 @@ describe('the journal', () => {
   it('has the open ones first, in the order they come, then the finished, and nothing it doesn’t know', () => {
     const { quests } = journalOf(having([['above-the-grass', 0, 'open'], ['find-the-raft', 1, 'open'], ['first-drink', 1, 'done'], ['stock-the-nursery', 1, 'open'], ['sweet-discovery', 1, 'done']]), 'n:0');
     expect(quests.map((q) => [q.id, q.finished, q.done, q.of])).toEqual([
-      ['stock-the-nursery', false, 1, 3], ['above-the-grass', false, 0, 1], ['first-drink', true, 1, 1], ['sweet-discovery', true, 1, 1],
+      ['stock-the-nursery', false, 1, 3], ['above-the-grass', false, 0, 1], ['sweet-discovery', true, 1, 1], ['first-drink', true, 1, 1],
     ]);
     expect(quests[0]).toMatchObject({ title: 'Stock the Nursery', task: 'Bring seeds home', layer: 'local', xp: 100 });
     for (const q of quests) expect(q.why.length).toBeGreaterThan(20);

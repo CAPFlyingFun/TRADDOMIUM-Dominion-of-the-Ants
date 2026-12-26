@@ -128,6 +128,9 @@ export class Forage {
     return this.jaws;
   }
 
+  /** Of an animal that was brought down: where there is something to eat of it (`fight/`). */
+  carcass: readonly Offer[] = [];
+
   /** Once a frame, when she has moved and is where she is drawn. Returns what there is to say, or ''. */
   update({ body, view, length, dt, held, idle }: ForageFrame): string {
     this.lookRound(body, dt);
@@ -264,7 +267,7 @@ export class Forage {
     const { link, home } = this.options, { mouth } = this;
     let best: Offer | null = null, least = Infinity, bestHas = false;
     if (!idle) {
-      for (const list of [home.deep ? this.store : this.plants, home.deep ? [] : this.shown.map((s) => s.offer), home.inside ? this.store : []]) for (const o of list) {
+      for (const list of [home.deep ? this.store : this.plants, home.deep ? [] : this.shown.map((s) => s.offer), home.inside ? this.store : [], this.carcass]) for (const o of list) {
         const gap = gapTo(o, mouth);
         if (gap > reach) continue;
         // What she has before her comes before what is beside her or behind, and one with something in it before an empty one.

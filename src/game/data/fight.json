@@ -1,0 +1,10 @@
+{
+  "bite": { "every": 0.6, "damage": 12, "young": 0.45, "tires": 0.022, "reach": 1.1, "least": 0.55 },
+  "help": { "kinds": ["worker", "soldier", "worker"], "every": 1.2, "share": 0.4, "stays": 10 },
+  "prey": {
+    "earthworm": {
+      "name": "Earthworm", "health": 150, "xp": 80, "heals": 2.5,
+      "thrashes": [2.4, 3.4], "more": 0.35, "most": 6, "flees": 3.6, "rests": 75, "away": 15, "lies": 10
+    }
+  }
+}

@@ -35,12 +35,18 @@ export interface Cockpit {
   testing: boolean;
   /** Written by the carrying (`carry/Loads.ts`): what a tap on Grab would do now. */
   grab: 'none' | 'ready' | 'heavy' | 'full';
+  /** What that would be, and what she has in her jaws, in a word, or ''. */
+  grabs: string;
+  carries: string;
   /** Written by whoever looks for food (`forage/Forage.ts`): what a tap on Eat would do now, or null: there is nothing to be had, and no button. */
   eat: 'eat' | 'drink' | null;
   /** It would come to nothing: she is full, or it is empty. */
   eatDim: boolean;
   /** It would come out of her second stomach: there is nothing before her. */
   eatOwn: boolean;
+  /** Written by the fight (`fight/Fight.ts`): there is something to bite in reach, or she holds on to it; and how often she has bitten. */
+  bite: boolean;
+  bites: number;
   /** Written by the world: she stands at a beacon or at her own nest, and knows a way from there. And by the button: she wants to see where to. */
   travel: boolean;
   wantsAway: boolean;
@@ -51,7 +57,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', eat: null, eatDim: false, eatOwn: false, travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, bite: false, bites: 0, travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

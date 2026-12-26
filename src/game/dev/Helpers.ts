@@ -7,16 +7,20 @@
  * with a link of her own, so all that is tried here is what happens online. They
  * know two things: to stay near her, and to find a free place at what she holds.
  * When she lets go, so do they.
+ *
+ * NESTMATES WHO COME WHEN SHE CALLS in a fight are the same ants (`fight/Fight.ts`): then they run to what she fights, hold on
+ * to it and bite, and when it is over they run off again.
  */
 import { world } from '../../engine/world/coords';
-import { newBody, poseOf, STILL, type AntBody } from '../ants/body';
-import { bodyLength } from '../ants/kinds';
+import { newBody, poseOf, STILL, type AntBody, type AntPose } from '../ants/body';
+import { bodyLength, type AntKindId } from '../ants/kinds';
 import { stepAnt } from '../ants/motion';
 import { MARCH, RUSH } from '../ants/paces';
 import type { AntView } from '../ants/AntView';
 import { graspOf, type Loads, type Task } from '../carry/Loads';
 import { ELBOW, newStand, roomAt, SQUEEZED, standAt, stationsRound, type Gauge, type Station } from '../carry/team';
 import { mostFor } from '../carry/weight';
+import type { Hunt } from '../fight/Fight';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import { STICK } from '../ground/things';
 import type { Identity, WorldLink } from '../net/link';
@@ -28,6 +32,8 @@ import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec
 const BEHIND = 2, SETS_OFF = 1.1, THERE = 0.35;
 /** Farther off than this they are put down again, this far behind her. */
 const LOST = 30, FETCHED = 7;
+/** Called, they come from so far behind her, and are only lost this far off. When it is over they run off, and are gone after so many seconds or so far away. */
+const COMES = 26, FAR = 130, GOES = 6, GONE = 45;
 /** Near enough to a free place to take hold, and how wide a way they go round the thing. */
 const TAKES = 0.45, ROUND = 0.9;
 /** This near to straight before her place, rad, she goes straight in. */
@@ -39,9 +45,15 @@ const SPREAD = 3;
 /** Seconds before one who got no answer looks for another place. */
 const PATIENCE = 1, GIVES_UP = 4;
 
+const NOBODY: readonly AntKindId[] = Object.freeze([]);
+
 interface Helper {
   readonly link: WorldLink;
   readonly body: AntBody;
+  /** She came because she was called. */
+  readonly called: boolean;
+  /** Seconds she has been on her way home, or -1. */
+  leaves: number;
   in: boolean;
   placed: boolean;
   walking: boolean;
@@ -66,28 +78,55 @@ export interface HelpersOptions {
 
 export class Helpers {
   private readonly all: Helper[] = [];
+  /** How many there have been. */
+  private n = 0;
 
   constructor(private readonly options: HelpersOptions) {}
 
   /** Once a frame, before `Loads.step`. `wanted`: how many there should be. */
-  update(wanted: number, dt: number, settings: WorldSettings): void {
-    while (this.all.length > wanted) this.dismiss(this.all.pop() as Helper);
-    while (this.all.length < wanted) this.hire(this.all.length + 1);
-    if (this.all.length === 0) return;
+  update(wanted: number, dt: number, settings: WorldSettings, help: readonly AntKindId[] = NOBODY, hunt: Hunt | null = null): void {
+    const { all } = this;
+    // A nestmate who is no longer needed runs off by herself, and once she is out of the way she is gone.
+    for (let i = all.length - 1; i >= 0; i -= 1) {
+      const h = all[i];
+      if (!h.called) continue;
+      h.leaves = help.length > 0 ? -1 : Math.max(0, h.leaves) + dt;
+      if (h.leaves > GOES || (h.leaves >= 0 && this.away(h) > GONE * bodyLength(h.body, settings))) this.dismiss(all.splice(i, 1)[0]);
+    }
+    const mates = all.filter((h) => h.called).length;
+    if (mates === 0) for (const kind of help) this.hire(this.n += 1, kind, true);
+    const own = all.filter((h) => !h.called);
+    for (const h of own.slice(wanted)) this.dismiss(all.splice(all.indexOf(h), 1)[0]);
+    for (let more = wanted - own.length; more > 0; more -= 1) this.hire(this.n += 1, this.options.body.kind, false);
+    if (all.length === 0) return;
     const task = this.options.loads.task(settings), gauge = this.options.view.gauge(settings);
     this.all.forEach((h, i) => {
       if (!h.in) return;
-      if (!h.placed) this.fetch(h, i, settings);
-      this.guide(h, i, task, gauge, dt, settings);
+      if (!h.placed) this.fetch(h, i, settings, hunt);
+      if (h.leaves >= 0) this.goHome(h, dt, settings);
+      else if (h.called && hunt !== null) this.goHunting(h, i, hunt, dt, settings);
+      else this.guide(h, i, task, gauge, dt, settings);
       h.link.update(poseOf(h.body), 1);
     });
   }
 
-  private hire(n: number): void {
-    const { link, body } = this.options, who: Identity = { playerId: `helper-${n}`, name: `Helper ${n}`, kind: body.kind };
+  /** How far she is from the player, cm. */
+  private away({ body }: Helper): number {
+    const { body: hers } = this.options;
+    return Math.hypot(hers.at.wx - body.at.wx, hers.height - body.height, hers.at.wz - body.at.wz);
+  }
+
+  /** As she stands in this phone, without the way over the host: she may be hanging on to something that whips about. */
+  poseOf(id: string): AntPose | null {
+    const h = this.all.find((o) => o.called && o.link.me === id);
+    return h === undefined || !h.placed ? null : poseOf(h.body);
+  }
+
+  private hire(n: number, kind: AntKindId, called: boolean): void {
+    const { link, body } = this.options, who: Identity = { playerId: `helper-${n}`, name: called ? 'Nestmate' : `Helper ${n}`, kind };
     const own = link.guest?.(who);
     if (own === undefined) return;
-    const h: Helper = { link: own, body: newBody(body.kind, body.at, body.height), in: false, placed: false, walking: false, station: null, asked: -1, going: 0 };
+    const h: Helper = { link: own, body: newBody(kind, body.at, body.height), called, leaves: -1, in: false, placed: false, walking: false, station: null, asked: -1, going: 0 };
     own.ready.then(() => { h.in = true; }, () => {});
     this.all.push(h);
   }
@@ -105,10 +144,10 @@ export class Helpers {
   }
 
   /** Put down behind the player, on whatever is there. */
-  private fetch(h: Helper, i: number, settings: WorldSettings): void {
+  private fetch(h: Helper, i: number, settings: WorldSettings, hunt: Hunt | null = null): void {
     const { body: hers, ground } = this.options, { body } = h;
     if (hers.mode !== 'surface') return;
-    const length = bodyLength(body, settings), p = this.slot(i, length, FETCHED);
+    const length = bodyLength(body, settings), p = hunt?.muster(i) ?? this.slot(i, length, h.called ? COMES : FETCHED);
     for (let k = 0; k < 3; k += 1) {
       ground.nearest(world(p.x, p.z), p.y, hit);
       set(p, p.x - hit.normal.x * hit.distance, p.y - hit.normal.y * hit.distance, p.z - hit.normal.z * hit.distance);
@@ -119,6 +158,21 @@ export class Helpers {
     copy(body.up, hit.normal);
     normalize(tangent(body.forward, hers.forward, body.up), { x: 0, y: 0, z: 1 });
     h.placed = true;
+  }
+
+  /** At what she fights: there, and hold on. */
+  private goHunting(h: Helper, i: number, hunt: Hunt, dt: number, settings: WorldSettings): void {
+    const { body } = h, length = bodyLength(body, settings);
+    if (hunt.cling(body, i, length, dt)) return;
+    if (this.away(h) > FAR * length) h.placed = false;
+    const p = hunt.toward(body, i);
+    if (p !== null) this.walk(h, set(out, p.x - body.at.wx, p.y - body.height, p.z - body.at.wz), 1, RUSH, dt, settings);
+  }
+
+  /** Off she goes, away from the player. */
+  private goHome(h: Helper, dt: number, settings: WorldSettings): void {
+    const { body: hers } = this.options, { body } = h;
+    this.walk(h, set(out, body.at.wx - hers.at.wx, body.height - hers.height, body.at.wz - hers.at.wz), 1, RUSH, dt, settings);
   }
 
   private guide(h: Helper, i: number, task: Task | null, gauge: Gauge | null, dt: number, settings: WorldSettings): void {

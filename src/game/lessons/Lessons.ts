@@ -1,6 +1,7 @@
 /**
- * WHICH LESSON IS ON, and which she has learned, kept on this phone. A new life begins with the first again. She can leave
- * the rest out, and start over from the settings.
+ * WHICH LINE OF THE TUTORIAL IS ON, and which she has learned, kept on this phone. A new life begins with the first again.
+ * She can leave the rest out, and start over from the settings. Steps of a quest aren't kept: how far she is with it says
+ * enough.
  *
  * Pure, but for where it is kept.
  */
@@ -8,12 +9,14 @@ import { LESSONS, type Doing, type Lesson } from './list';
 
 const KEY = 'dominion.lessons';
 /** Seconds one that was done goes on being shown, and the pause until the next. */
-export const PRAISE = 1.3, PAUSE = 0.9;
-/** One that makes no sense any more stays so long, or it would come and go with every step beside a drop. */
-const LINGERS = 1.2;
+export const PRAISE = 0.8, PAUSE = 0.5;
+/** Things have to stand otherwise for so long, or it would come and go with every step beside a drop. */
+export const LINGERS = 0.45;
+/** Farther than this in one frame, cm, she hasn't walked: she is led somewhere else now. */
+const LEAP = 5;
 
 /** What the screen knows of her at every frame. The rest is worked out from how it changes. */
-export interface Sight extends Omit<Doing, 'seconds' | 'turned' | 'walked' | 'drank' | 'ate' | 'fromFlask'> {
+export interface Sight extends Omit<Doing, 'seconds' | 'turned' | 'walked' | 'came' | 'drank' | 'ate' | 'fromFlask' | 'bitten'> {
   /** Which way the camera looks, degrees, and how far she has walked in this life, cm. */
   readonly bearing: number;
   readonly travelled: number;
@@ -21,6 +24,8 @@ export interface Sight extends Omit<Doing, 'seconds' | 'turned' | 'walked' | 'dr
   readonly food: number;
   readonly water: number;
   readonly held: number;
+  /** How often she has bitten something in this game. */
+  readonly bites: number;
 }
 
 interface Kept {
@@ -41,18 +46,23 @@ function load(): Kept {
 
 /** Less than this isn't a mouthful: she may have grown. */
 const MOUTHFUL = 0.004;
+const NONE = { seconds: 0, turned: 0, walked: 0, came: 0, drank: false, ate: false, fromFlask: false, bitten: 0 } as const;
 
 export class Lessons {
   private kept = load();
+  /** Steps of quests that come only once, and have. */
+  private readonly passed = new Set<string>();
   /** The one that is on, or null, and whether she has just done it. */
   now: Lesson | null = null;
   praised = false;
+  /** She has opened it to read more: it stays until she closes it or has done it. Written by the screen. */
+  reading = false;
   /** Seconds: until the next may come, since the one that is on was done, and since it last made sense. */
-  private wait = PAUSE;
+  private wait: number = PAUSE;
   private since = 0;
   private idle = 0;
   private last: Sight | null = null;
-  private readonly did = { seconds: 0, turned: 0, walked: 0, drank: false, ate: false, fromFlask: false };
+  private readonly did: { -readonly [K in keyof typeof NONE]: (typeof NONE)[K] extends boolean ? boolean : number } = { ...NONE };
 
   constructor(private readonly list: readonly Lesson[] = LESSONS) {}
 
@@ -68,7 +78,7 @@ export class Lessons {
     if (this.now === null) {
       this.wait -= dt;
       if (this.wait > 0) return;
-      const { learned } = this.kept, next = this.list.find((l) => !learned.includes(l.id) && l.after.every((id) => learned.includes(id)) && l.when(doing));
+      const next = this.list.find((l) => this.isNew(l, doing) && l.when(doing));
       if (next !== undefined) this.begin(next);
       return;
     }
@@ -77,44 +87,47 @@ export class Lessons {
       if (this.since >= PRAISE) this.end();
       return;
     }
-    if (this.now.done?.(doing) === true) {
+    if (this.now.done(doing)) {
       this.learn();
       return;
     }
-    this.idle = this.now.when(doing) ? 0 : this.idle + dt;
-    if (this.idle > LINGERS) this.end();
+    // On to the one that fits now, or comes before it, and without a pause: it is the same piece of work.
+    const { now } = this, before = this.list.find((l) => l === now || (this.isNew(l, doing) && l.when(doing)));
+    this.idle = before === now && now.when(doing) ? 0 : this.idle + dt;
+    if (this.idle > LINGERS) this.end(0);
   }
 
-  /** She has read it. */
-  read(): void {
-    if (this.now?.done === null && !this.praised) {
-      this.learn();
-      this.end();
-    }
-  }
-
-  /** No more of it. */
-  skip(): void {
+  /** No more of it, or on with it where she was. */
+  set(on: boolean): void {
     this.end();
-    this.keep({ ...this.kept, off: true });
+    this.keep({ ...this.kept, off: !on });
   }
 
   /** From the first one on: a new life, or she asked for it. */
   startAfresh(): void {
     this.end();
+    this.passed.clear();
     this.keep({ learned: [], off: false });
+  }
+
+  /** Has it still to be taught? */
+  private isNew({ id, quest, again }: Lesson, { quest: at, count }: Doing): boolean {
+    if (quest !== undefined) return quest === at && count < 1 && (again === true || !this.passed.has(id));
+    return !this.kept.learned.includes(id);
   }
 
   /** What she has done since the last frame. */
   private count(sight: Sight, dt: number): void {
     const { did, last } = this;
     this.last = sight;
-    did.seconds += dt;
+    if (!this.reading) did.seconds += dt;
     if (last === null) return;
-    const turn = Math.abs(((sight.bearing - last.bearing + 540) % 360) - 180), step = sight.travelled - last.travelled;
+    const turn = Math.abs(((sight.bearing - last.bearing + 540) % 360) - 180), step = sight.travelled - last.travelled, nearer = last.away - sight.away;
     // Put somewhere else she hasn't turned or walked there.
     if (turn < 60) did.turned += (turn * Math.PI) / 180;
     if (step > 0 && step < 20) did.walked += step;
+    if (Math.abs(nearer) < LEAP) did.came = Math.max(0, did.came + nearer);
+    did.bitten += Math.max(0, sight.bites - last.bites);
     const ate = sight.food - last.food > MOUTHFUL, drank = sight.water - last.water > MOUTHFUL, less = sight.held < last.held - 1e-6;
     if (less) did.fromFlask ||= ate || drank;
     else {
@@ -127,20 +140,21 @@ export class Lessons {
     this.now = lesson;
     this.praised = false;
     this.since = this.idle = 0;
-    Object.assign(this.did, { seconds: 0, turned: 0, walked: 0, drank: false, ate: false, fromFlask: false });
+    Object.assign(this.did, NONE);
   }
 
   private learn(): void {
-    const { learned } = this.kept, { id } = this.now as Lesson;
+    const { learned } = this.kept, { id, quest } = this.now as Lesson;
     this.praised = true;
     this.since = 0;
-    if (!learned.includes(id)) this.keep({ ...this.kept, learned: [...learned, id] });
+    if (quest !== undefined) this.passed.add(id);
+    else if (!learned.includes(id)) this.keep({ ...this.kept, learned: [...learned, id] });
   }
 
-  private end(): void {
+  private end(pause: number = PAUSE): void {
     this.now = null;
-    this.praised = false;
-    this.wait = PAUSE;
+    this.praised = this.reading = false;
+    this.wait = pause;
   }
 
   private keep(kept: Kept): void {

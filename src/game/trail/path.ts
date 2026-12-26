@@ -49,6 +49,7 @@ const THERE = 1.1;
 /** Twice as many steps as the straight way takes, and some: whoever isn't there by then is walled in, and the line ends. */
 const PATIENCE = 2.2, SPARE = 40;
 
+const UP: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 });
 const hit = newHit();
 const n = v3();
 
@@ -67,6 +68,15 @@ export class TrailPath {
   /** Through the nest she is in, to a place in it or to one of its mouths. */
   static within(from: Place, to: Place, world: PathWorld): TrailPath {
     return new TrailPath(to, (path) => path.through(from, world));
+  }
+
+  /** Along places that are known already. */
+  static along(places: readonly Vec3[]): TrailPath {
+    const path = new TrailPath({ at: { wx: 0, wz: 0 } as WorldPoint, height: 0 }, function* () { /* All of it is there. */ });
+    for (const p of places) path.lay(p.x, p.y, p.z, UP);
+    path.long = path.end;
+    path.done = true;
+    return path;
   }
 
   /** Over the ground. */
@@ -182,11 +192,11 @@ export class TrailPath {
   }
 
   /** The place on it nearest to her: how far along that is, and how far off it she stands, cm: in a nest up and down too. It is looked for near where she was last, `was`. */
-  nearest({ at, height }: Place, was: number, within: boolean): { along: number; off: number } {
+  nearest({ at, height }: Place, was: number, within: boolean, ahead = 25): { along: number; off: number } {
     let along = 0, off = Infinity;
     for (const s of this.steps) {
       if (s.along < was - 12) continue;
-      if (s.along > was + 25) break;
+      if (s.along > was + ahead) break;
       const d = Math.hypot(s.at.x - at.wx, within ? s.at.y - height : 0, s.at.z - at.wz);
       if (d >= off) continue;
       off = d;

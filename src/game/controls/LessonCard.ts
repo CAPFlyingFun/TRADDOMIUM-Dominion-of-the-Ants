@@ -1,7 +1,9 @@
 /**
- * A LESSON ON THE SCREEN: a few words under the compass, and something on the screen itself that shows what is meant: a thumb
- * that slides where hers is to, or a ring round the button or the bars it is about. None of it takes a touch but its own two
- * buttons.
+ * THE TUTORIAL ON THE SCREEN: one short line under her quests, out of the way of what she looks at, and something on the
+ * screen itself that shows what is meant: a thumb that slides where hers is to, or a ring round the button or the bars it is
+ * about. It turns green when she has done it, and is gone.
+ *
+ * A tap opens it: a little more to read, and the button that ends the tutorial. In the settings it can be begun again.
  */
 import type { Lessons } from '../lessons/Lessons';
 import type { Lesson, Shown } from '../lessons/list';
@@ -12,7 +14,9 @@ const ROUND = 7, LOOKS = 20;
 /** Where a thumb looks round, as shares of the screen: right of the ant and above the buttons. */
 const SLIDE = { x: 0.7, y: 0.46 } as const;
 
-const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'rest', 'fly']);
+const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'bite', 'call', 'rest', 'fly']);
+/** With these the button that ends it all shows without a tap. */
+const FIRST: ReadonlySet<string> = new Set(['look', 'walk']);
 
 export interface LessonCardOptions {
   readonly lessons: Lessons;
@@ -34,17 +38,30 @@ export class LessonCard {
     element.className = 'hud-lesson';
     element.hidden = true;
     element.setAttribute('role', 'status');
-    element.innerHTML = `<p><strong></strong><span></span></p><div><button type="button" class="lesson-skip">Skip tutorial</button><button type="button" class="lesson-read">Got it</button></div><i>${ICONS.check}</i>`;
+    element.innerHTML = `<button type="button" class="lesson-line" aria-expanded="false">${ICONS.check}<span></span>${ICONS.caret}</button><p></p><button type="button" class="lesson-skip">Skip tutorial</button>`;
     pointer.className = 'hud-pointer';
     pointer.hidden = true;
     pointer.innerHTML = '<i></i>';
-    const button = (name: string, does: () => void): void => element.querySelector(`.lesson-${name}`)?.addEventListener('click', (e) => {
-      (e.currentTarget as HTMLElement).blur();
-      does();
+    const on = (what: string, does: () => void): void => {
+      const button = element.querySelector(what) as HTMLButtonElement;
+      button.addEventListener('click', () => {
+        // Or a later press of Space on a keyboard would press it again.
+        button.blur();
+        does();
+      });
+    };
+    on('.lesson-line', () => this.open(!lessons.reading));
+    on('.lesson-skip', () => {
+      lessons.set(false);
       this.show(true);
     });
-    button('skip', () => lessons.skip());
-    button('read', () => lessons.read());
+  }
+
+  private open(on: boolean): void {
+    const { element, options: { lessons } } = this;
+    lessons.reading = on;
+    element.classList.toggle('is-open', on);
+    element.querySelector('.lesson-line')?.setAttribute('aria-expanded', String(on));
   }
 
   /** Once a frame. `free`: nothing else is being said just now. */
@@ -58,9 +75,10 @@ export class LessonCard {
       element.hidden = now === null;
       element.classList.toggle('is-done', now !== null && lessons.praised);
       if (now !== null) {
-        (element.querySelector('strong') as HTMLElement).textContent = now.title;
-        (element.querySelector('p > span') as HTMLElement).textContent = now.words;
-        (element.querySelector('.lesson-read') as HTMLElement).hidden = now.done !== null;
+        (element.querySelector('span') as HTMLElement).textContent = now.words;
+        (element.querySelector('p') as HTMLElement).textContent = now.more;
+        element.classList.toggle('is-first', FIRST.has(now.id));
+        this.open(lessons.reading && !lessons.praised);
       }
     }
     if (now === null || lessons.praised || now.shown === null) {

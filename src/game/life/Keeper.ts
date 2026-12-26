@@ -10,11 +10,13 @@
 import { BITE, BITE_SECONDS, DREGS, FOODS, foodOf } from '../forage/foods';
 import { Stock, type SourceState } from '../forage/Stock';
 import type { Repose } from '../ants/repose';
+import { isPrey, PREY } from '../fight/prey';
 import type { Trial } from '../net/protocol';
 import type { CropKind } from './crop';
 import { stageOf, type Stage } from './growth';
 import type { Ask, Happened } from './happenings';
 import { learn, type Life } from './life';
+import { insectParts } from './names';
 import { firstTime, fromCrop, isDead, live, takeIn, xpOfStage, XP_NEW } from './needs';
 import { mostOf } from './stats';
 
@@ -41,6 +43,8 @@ export interface KeeperOut {
 
 /** Mouthfuls may come this much sooner than they should: word of them travels unevenly. */
 const EARLY = 0.7;
+/** The biggest an animal is taken for, times the one in the species table. */
+const BIGGEST = 3;
 
 export class Keeper {
   readonly stock = new Stock();
@@ -84,6 +88,16 @@ export class Keeper {
     this.out.happened({ what, who: her.id, from, amount }, (her.life[bar] - had) * mostOf(her.life, bar));
     this.learns(her, `${ask.ask}:${id === 'store' ? 'honeydew' : id}`, XP_NEW[ask.ask]);
     this.out.tell(her);
+  }
+
+  /** She has brought it down: she learns from it, and there is something to eat. Once for each. */
+  fell(her: Kept, name: string, size: number, worldMs: number): void {
+    const species = insectParts(name)?.species ?? '';
+    if (isDead(her.life) || !isPrey(species) || foodOf(name) !== 'meat' || this.stock.has(name, worldMs)) return;
+    const xp = Math.round(PREY[species].xp * Math.min(BIGGEST, size));
+    this.out.source(this.stock.add(name, FOODS.meat.holds * Math.min(1, size), worldMs));
+    this.out.happened({ what: 'felled', who: her.id, prey: name, xp });
+    this.reward(her, xp, 0);
   }
 
   private learns(her: Kept, what: string, xp: number): void {

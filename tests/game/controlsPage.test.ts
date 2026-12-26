@@ -1333,7 +1333,7 @@ describe('Edit controls', () => {
   it('moves and resizes, keeps it for next time, and puts everything back at once', () => {
     const { c, layout } = start();
     drag('hop', -260, -70);
-    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 299, y: expect.closeTo(103.83, 5), size: 1 });
+    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 287.26, y: expect.closeTo(105.45, 5), size: 1 });
     slide(150);
     expect(button('jump').style.transform).toContain('scale(1.5)');
     const again = new LayoutBox();
@@ -1365,8 +1365,8 @@ describe('Edit controls', () => {
     c.read();
     const now = (): (string | undefined)[] => [button('jump').style.left, button('jump').style.top, button('jump').style.transform, button('jump').dataset.shape];
     const ground = now();
-    // Out of the way of Rest, which stands there.
-    expect(ground[0]).toContain('- 245.93px');
+    // Out of the way of Rest and Bite, which stand there.
+    expect(ground[0]).toContain('- 287.00px');
     expect(ground[3]).toBe('hexagon-flat');
     const up = newBody('flyer', world(0, 0), 0);
     up.mode = 'air';
@@ -1392,7 +1392,7 @@ describe('Edit controls', () => {
     shape('hexagon-flat');
     expect(layout.spots('air').map((s) => s.shape)).toEqual(Array(5).fill('hexagon-flat'));
     // The other layout keeps its own.
-    expect(layout.spots('ground').map((s) => s.shape)).toEqual(Array(6).fill('circle'));
+    expect(layout.spots('ground').map((s) => s.shape)).toEqual(Array(7).fill('circle'));
     // Grab and Eat out of the way.
     drag('grab', -110, 10);
     drag('eat', -110, 0);
@@ -1578,7 +1578,7 @@ describe('Edit controls', () => {
       await later();
       expect(said()).toMatch(/^Copied/);
       const text = board;
-      expect(JSON.parse(text)).toMatchObject({ dominionHud: 1, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 245.93, y: 33.75, size: 1, shape: 'hexagon-flat' } } });
+      expect(JSON.parse(text)).toMatchObject({ dominionHud: 1, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 287, y: 33.83, size: 1, shape: 'hexagon-flat' } } });
       press('Load Honeycomb');
       shelf('clip').click();
       await later();

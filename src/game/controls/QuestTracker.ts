@@ -2,6 +2,8 @@
  * WHAT SHE IS AT, at the edge of the screen: a line for each quest that stands there. Its head opens the journal, the arrow
  * folds it to a small mark and back. It is a piece of the layout like the rest.
  *
+ * What the tutorial has to say hangs under it (`LessonCard.ts`), and goes wherever it is put.
+ *
  * Its box keeps its size whatever is in it: a piece that was moved is held by its middle, and would wander as quests come
  * and go.
  */
@@ -23,8 +25,9 @@ export class QuestTracker {
   private readonly fold: HTMLButtonElement;
   private quests: readonly QuestRow[] = [];
   private arranging = false;
+  private saying = false;
 
-  constructor(private readonly pins: Pins, onOpen: () => void) {
+  constructor(private readonly pins: Pins, onOpen: () => void, under?: HTMLElement) {
     const { element } = this;
     element.className = 'hud-quests';
     element.innerHTML = `
@@ -44,6 +47,14 @@ export class QuestTracker {
       pins.set({ folded: !pins.folded });
       this.draw();
     });
+    if (under !== undefined) element.append(under);
+    this.draw();
+  }
+
+  /** Something is said under it, so it is there even without a quest. Once a frame. */
+  say(on: boolean): void {
+    if (on === this.saying) return;
+    this.saying = on;
     this.draw();
   }
 
@@ -61,7 +72,8 @@ export class QuestTracker {
 
   private draw(): void {
     const { arranging, quests } = this, folded = this.pins.folded && !arranging, rows = arranging && quests.length === 0 ? SAMPLE : quests;
-    this.element.hidden = rows.length === 0;
+    this.element.hidden = rows.length === 0 && !this.saying;
+    this.element.classList.toggle('is-empty', rows.length === 0);
     this.element.classList.toggle('is-folded', folded);
     this.fold.setAttribute('aria-expanded', String(!folded));
     this.fold.setAttribute('aria-label', folded ? 'Show your quests' : 'Fold your quests away');
