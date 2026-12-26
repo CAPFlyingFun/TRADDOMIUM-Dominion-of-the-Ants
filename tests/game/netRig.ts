@@ -22,6 +22,8 @@ import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
 import { START } from '../../src/game/world/start';
 
 export const FRAME_MS = 1000 / 60;
+/** The settings of a world where whoever is new begins at her nest, and not in the tutorial anthill: most tests are about something else. */
+export const OUTSIDE: WorldSettings = Object.freeze({ ...DEFAULT_SETTINGS, requireTutorial: 0 });
 
 /** Gently rolling ground, about two metres up. */
 export const groundHeight = (at: WorldPoint): number => 200 + Math.sin((at.wx - START.wx) * 0.05) * 1.5 + Math.cos((at.wz - START.wz) * 0.04) * 1.5;
@@ -105,7 +107,7 @@ export class Phone {
     this.net = networkConditions(options.net ?? {});
     this.link = new HostedLink({
       identity: { playerId: player, name: options.name ?? player, kind: this.kind },
-      settings: { ...DEFAULT_SETTINGS, ...options.settings },
+      settings: { ...OUTSIDE, ...options.settings },
       solo: false, now: () => room.t, random: seededRandom(seed), dial: () => this.dial(seed + 77), onOver: () => {
         this.over = true;
       },
@@ -208,7 +210,7 @@ export class Room {
   private nextStep = 0;
   private nextFrame = 0;
 
-  /** Grown ants, unless a test is about growing: how far and how fast is what most of them are about. */
+  /** Grown ants, unless a test is about growing: how far and how fast is what most of them are about. And out in the world: a phone's settings ask nobody to begin in the tutorial anthill. */
   constructor(options: HostOptions = {}) {
     this.host = new Host(this.t, { bornAs: 1, ...options });
   }

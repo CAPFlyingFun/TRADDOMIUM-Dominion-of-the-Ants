@@ -5,6 +5,7 @@
  */
 import type { Environment } from '../../engine/world/spawn';
 import { FIRST_HOME, siteOf } from '../nest/catalog';
+import { isSchool } from '../school/contract';
 import { beaconOf } from '../travel/beacons';
 import { regionOf, type Region } from '../world/regions';
 
@@ -23,6 +24,7 @@ export const nestLabel = (name: string): string => (name === FIRST_HOME ? 'First
 
 /** Where somebody lives, or '' when there is no such nest. */
 export function homeWords(name: string | null): string {
+  if (isSchool(name)) return 'Tutorial anthill';
   const site = name === null ? null : siteOf(name), region = site === null ? null : regionOf(site.region);
   return site === null || region === null ? '' : `${region.name} · ${nestLabel(site.name)}`;
 }

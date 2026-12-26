@@ -61,6 +61,8 @@ export class MateLine {
   offer(nest: string | null): void {
     if (nest === this.offered) return;
     this.offered = nest;
+    // Those who came to her stay behind in their nest, and there is nobody left to say that it is over.
+    if (this.walks !== null) this.callNow = QUIET;
     this.walks = null;
     this.heard.clear();
     this.options.send({ kind: 'walks', nest });

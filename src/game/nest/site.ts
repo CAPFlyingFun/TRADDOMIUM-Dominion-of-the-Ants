@@ -5,13 +5,17 @@
  * Pure. The server runs this file.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
+import { isSchool, SCHOOL } from '../school/contract';
 import { FIRST_HOME, nestAround, siteOf, type NestSite } from './catalog';
 import { birthPlace, MOUND, moundOver, planNest, wakePlace, type FloorPlace, type NestPlan } from './plan';
 
 const first = siteOf(FIRST_HOME) as NestSite;
 
-/** The nest of this name, or the first home when there is none: an ant always has somewhere to go. */
-export const homeOf = (name: string | null): NestSite => (name === null ? null : siteOf(name)) ?? first;
+/** The nest of this name, or the first home when there is none: an ant always has somewhere to go. The tutorial anthill is nobody's home. */
+export const homeOf = (name: string | null): NestSite => (name === null || isSchool(name) ? null : siteOf(name)) ?? first;
+
+/** The tutorial anthill: where she begins, for as long as she is in it. */
+export const SCHOOL_SITE = siteOf(SCHOOL) as NestSite;
 
 export const HOME: WorldPoint = first.at;
 /** What its shape is thrown from, and which way its mouth looks: down the slope, to the sea. */

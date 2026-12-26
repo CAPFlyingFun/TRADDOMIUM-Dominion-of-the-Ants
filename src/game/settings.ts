@@ -74,12 +74,19 @@ export interface WorldSettings {
   /** Holding on to an animal (`fight/grip.ts`): how long jaws hold, and what that takes of her stamina, against `GRIP`. */
   readonly gripStrength: number;
   readonly gripStamina: number;
+  /**
+   * 1 or 0, for custom rooms and private servers one day (Joshua, 2026-12-26). `requireTutorial`: whoever is new hatches in the
+   * tutorial anthill (`school/`); without it she begins outside, a hatchling all the same. `allowSkipping`: she may go out before
+   * she has learned it all, and then gets nothing for it. The standard game has the first and not the second.
+   */
+  readonly requireTutorial: number;
+  readonly allowSkipping: number;
 }
 
 export type SettingId = keyof WorldSettings;
 
-/** Where a setting is listed. */
-export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight';
+/** Where a setting is listed. Those of a fight and of the tutorial are on the DEV page. */
+export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight' | 'tutorial';
 
 export interface SettingSpec {
   readonly id: SettingId;
@@ -139,6 +146,8 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('fight', 'wormDigging', 'Worm: digging speed', '×', 0.4, 0.1, 2, 0.05, true),
   spec('fight', 'gripStrength', 'Holding on: strength', '×', 1, 0.2, 4, 0.1, true),
   spec('fight', 'gripStamina', 'Holding on: stamina cost', '×', 1, 0, 4, 0.1, true),
+  spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
+  spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),
 ]);
 
 /**
@@ -326,6 +335,13 @@ export const MAPS = Object.freeze({
  * Daylight is seen from 24 cm at the most, and catching up takes a few frames.
  */
 export const CAVE = Object.freeze({ sky: 7, sun: Object.freeze([9, 18] as const), base: 0.08, near: 0.46, reach: 5.5, ants: 2, wakes: 32 });
+
+/**
+ * LIGHT IN THE TUTORIAL ANTHILL, which has no daylight and is to be a friendly place: `glow` more than the dim light everywhere, and
+ * glowing fungus on its walls. A lamp has halved `reach` cm off, and `strong` is how bright it is close to. The nearest to her are
+ * lit: they come in over the last `fades` cm before one is among those. Of what `CAVE.ants` gives ants more, they get `ants` here: they are seen well enough.
+ */
+export const LAMPS = Object.freeze({ glow: 0.12, strong: 0.62, reach: 4.6, fades: 8, ants: 0.2 });
 
 /**
  * WHAT SHE DISCOVERS as she goes (`discovery/`), for the fog on the maps. `island`: so far round her, cm, the map of the island is known: 500 m. Walking it takes her

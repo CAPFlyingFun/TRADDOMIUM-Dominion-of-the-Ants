@@ -39,6 +39,11 @@ const DRAWN = {
     down('n', [0, '#e0a566'], [0.5, '#a3683a'], [1, '#5c3417']) + ball('c', [0, '#fffbe2'], [0.5, '#ffe28a'], [1, '#eeb03c']),
     '<path d="M20.800 2.200a9 9 0 1 0 8 13.200A7.600 7.600 0 0 1 20.800 2.200Z" fill="url(#c)" stroke="#8a5a14" stroke-width="1"/><path d="M1.600 29.200c3.200-2.200 5-6.800 7.200-10.400 1.800-3 6.400-3 8.200 0 2.200 3.600 4 8.200 7.200 10.400-5.600 1.800-17 1.800-22.600 0Z" fill="url(#n)" stroke="#3c200d" stroke-width="1.100" stroke-linejoin="round"/><ellipse cx="12.900" cy="19.400" rx="3" ry="1.300" fill="#170c05"/>',
   ),
+  /** Right here: a place to go to. */
+  place: svg(
+    across('t', [0, '#d9fff4'], [0.45, '#5fd0b8'], [1, '#1f7f74']),
+    '<ellipse cx="16" cy="27.4" rx="9.600" ry="3" fill="none" stroke="#7be3cd" stroke-width="1.600" opacity=".8"/><path d="M16 27C10.400 20.200 6.800 16.400 6.800 11.200a9.200 9.200 0 0 1 18.400 0C25.200 16.400 21.600 20.200 16 27Z" fill="url(#t)" stroke="#0f4f48" stroke-width="1.200" stroke-linejoin="round"/><circle cx="16" cy="11.200" r="3.700" fill="#0f4f48"/><path d="M10.200 9.600a6.200 6.200 0 0 1 3.600-4" fill="none" stroke="#f2fffb" stroke-width="1.600" stroke-linecap="round" opacity=".85"/>',
+  ),
   /** An earthworm, curled, with its pale belt. */
   prey: svg(
     across('e', [0, '#f0a898'], [0.45, '#c06a5c'], [1, '#6e2f30']),

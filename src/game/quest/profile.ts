@@ -9,6 +9,7 @@
  *
  * Pure. The server runs this file.
  */
+import { BEFORE, NEW_SCHOOLING, readSchooling, SCHOOL, type Schooling } from '../school/contract';
 import { regionOf } from '../world/regions';
 
 /** What adds up. All of them whole or broken numbers that only ever grow. */
@@ -50,13 +51,17 @@ export interface Profile {
   /** The regions she has been in, by id, and the landmarks and travel points she has found, by name. */
   readonly regions: string[];
   readonly found: string[];
+  /** Whether she is in the tutorial anthill, or how she got out of it. */
+  school: Schooling;
+  /** On a visit there: how far she is with its lessons this time. It is gone when she leaves. */
+  visit?: QuestState[];
 }
 
 /** The most that is remembered of each. */
 export const MOST_QUESTS = 64, MOST_FOUND = 400, MOST_COUNTED = 24;
 
 export const newProfile = (): Profile =>
-  ({ quests: [], tally: Object.fromEntries(COUNTS.map((c) => [c, 0])) as Tally, regions: [], found: [] });
+  ({ quests: [], tally: Object.fromEntries(COUNTS.map((c) => [c, 0])) as Tally, regions: [], found: [], school: NEW_SCHOOLING });
 
 const NEST = /^n:\d{1,6}$/, QUEST = /^[a-z][a-z0-9-]{1,39}$/;
 const text = (v: unknown, most: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= most;
@@ -72,15 +77,27 @@ function readQuest(raw: unknown): QuestState | null {
   };
 }
 
-/** Out of a save or off the wire. Never fails: what is missing or broken is as in somebody new, so a world from before there was any of this goes on. */
+function readQuests(raw: unknown): QuestState[] {
+  const out: QuestState[] = [];
+  for (const q of list(raw)) {
+    const quest = readQuest(q);
+    if (quest !== null && out.length < MOST_QUESTS && !out.some((o) => o.id === quest.id && o.nest === quest.nest)) out.push(quest);
+  }
+  return out;
+}
+
+/**
+ * Out of a save or off the wire. Never fails: what is missing or broken is as in somebody new, so a world from before there was
+ * any of this goes on. But for the tutorial anthill: WHOEVER IS IN A SAVE FROM BEFORE IT is out in the world, and stays there.
+ */
 export function readProfile(raw: unknown): Profile {
   const out = newProfile();
+  out.school = BEFORE;
   if (typeof raw !== 'object' || raw === null) return out;
-  const { quests, tally, regions, found } = raw as Record<string, unknown>;
-  for (const q of list(quests)) {
-    const quest = readQuest(q);
-    if (quest !== null && out.quests.length < MOST_QUESTS && !out.quests.some((o) => o.id === quest.id && o.nest === quest.nest)) out.quests.push(quest);
-  }
+  const { quests, tally, regions, found, school, visit } = raw as Record<string, unknown>;
+  out.quests.push(...readQuests(quests));
+  out.school = readSchooling(school) ?? BEFORE;
+  if (Array.isArray(visit) && out.school.state === 'in' && out.school.how !== null) out.visit = readQuests(visit).filter((q) => q.nest === SCHOOL);
   for (const c of COUNTS) {
     const v = (tally as Record<string, unknown> | null | undefined)?.[c];
     if (typeof v === 'number' && Number.isFinite(v) && v > 0) out.tally[c] = Math.min(Number.MAX_SAFE_INTEGER, v);

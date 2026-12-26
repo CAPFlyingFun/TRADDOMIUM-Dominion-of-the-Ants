@@ -128,9 +128,9 @@ function* explores(w: Walker, c: Around): Work {
   }
 }
 
-/** From room to room, seeing to the brood, the queen and the store. */
+/** From room to room, seeing to the brood, the queen and the store, and in the tutorial anthill to the little ones. */
 function* tends(w: Walker, c: Around): Work {
-  const { until } = c.dayOf(w), rooms = (['nursery', 'queen', 'food', 'nursery', 'hall'] as const).filter((name) => c.nest.plan.rooms.some((r) => r.name === name)), start = Math.floor(dice(c.site.seed, w.n, 45 + w.chosen) * rooms.length);
+  const { until } = c.dayOf(w), rooms = (['nursery', 'queen', 'food', 'nursery', 'hall', 'practice', 'spring', 'seeds'] as const).filter((name) => c.nest.plan.rooms.some((r) => r.name === name)), start = Math.floor(dice(c.site.seed, w.n, 45 + w.chosen) * rooms.length);
   for (let i = 0; i < 6 && (i < 2 || c.seconds < until); i += 1) {
     sets(w, 'tends');
     if (!(yield* w.goes(floorOf(c, roomPlace(c.nest.plan, rooms[(start + i) % rooms.length], c.site.seed, w.n, w.chosen * 8 + i)), 0.9, strolls(w)))) return;

@@ -21,6 +21,7 @@ import { HostedLink } from '../../src/game/net/HostedLink';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
 import { testIsland } from './groundIsland';
+import { OUTSIDE } from './netRig';
 
 const NEST = 'n:0';
 export const site = siteOf(NEST)!;
@@ -61,7 +62,7 @@ export class Life {
   constructor(saved?: unknown, kind: AntKindId = 'worker', at = offHome(70, 40)) {
     this.host = new Host(this.t, { alone: true, saved });
     this.link = new HostedLink({
-      identity: { playerId: 'her-phone', name: 'Her', kind }, settings: DEFAULT_SETTINGS, solo: true, now: () => this.t, random: () => 0.5, dial: () => {
+      identity: { playerId: 'her-phone', name: 'Her', kind }, settings: OUTSIDE, solo: true, now: () => this.t, random: () => 0.5, dial: () => {
         const [phone, far] = LoopbackTransport.pair();
         void far.connect();
         const end = this.host.connect({ send: (m) => far.state === 'open' && far.send(m), close: () => far.disconnect() }, this.t);
