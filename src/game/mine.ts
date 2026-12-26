@@ -12,7 +12,8 @@ import { isTextureChoice } from './ground/materials';
 import { readOwn, type ReachChoice } from './ground/reach';
 import { isTiltMode, type TiltMode } from './controls/tilt';
 import { isSharpness, type Sharpness } from './scene/sharpness';
-import { isTuneId, type TuneId } from './tune/autoRun';
+import { isTuneId, triedOf, type TuneId } from './tune/autoRun';
+import { TuneBook } from './tune/TuneBook';
 
 /** A number that can be moved: everything a slider needs to know about it. */
 export interface Dial {
@@ -196,6 +197,8 @@ function informed(now: MySettings): MySettings {
 export class MineBox {
   private value = load();
   private had: MySettings | null = null;
+  /** What automatic settings measured on this phone, in the nest and outside. */
+  readonly tuned = new TuneBook((raw) => triedOf(readMine(raw)));
   private readonly listeners = new Set<(s: MySettings) => void>();
 
   get now(): MySettings {

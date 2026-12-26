@@ -83,6 +83,8 @@ import { FrameCount } from './frameCount';
 import { FrameWindow } from './frameWindow';
 import { HoldFps } from './holdFps';
 import { AutoBench } from '../tune/AutoBench';
+import { spotOf, type Spot } from '../tune/places';
+import { Sharper } from '../tune/Sharper';
 import { dotsFor, mostDots, sharpnessWords } from './sharpness';
 import { trianglesWords } from './triangles';
 import { reachesFar, show, SPLIT, TwoPass } from './TwoPass';
@@ -214,6 +216,8 @@ export class World {
   };
   /** What Auto sharpness has come to. */
   private readonly hold = new HoldFps();
+  /** And how much sharper it is deep in the nest, where that was measured. */
+  private readonly sharper = new Sharper();
   /** What the camera sees, and what of the plants and the things on the ground is in it. */
   private readonly view = new View();
   private readonly sight = new InSight();
@@ -342,12 +346,13 @@ export class World {
         this.recorder.start();
       },
       onAuto: () => {
-        const words = this.under ? 'Go out of the nest first' : this.body.mode !== 'surface' ? 'Stand on the ground first' : '';
-        if (words !== '') {
-          this.say(words);
+        const { why } = this.spot;
+        if (why !== '') {
+          this.say(why, 3500);
           return;
         }
         this.closeTests();
+        this.sharper.rest();
         this.auto.start();
       },
       onSlow: () => {
@@ -384,8 +389,9 @@ export class World {
     });
 
     this.auto = new AutoBench({
-      ...report, mine: this.mine, most: () => mostDots(window.devicePixelRatio), say: (words) => this.say(words),
-      ready: () => this.arrived >= 1 && (this.mine.now.groundShader !== 'new' || this.detail.paint.sheets.settled),
+      ...report, mine: this.mine, most: () => mostDots(window.devicePixelRatio), say: (words) => this.say(words, 3500), spot: () => this.spot,
+      // Deep in the nest the ground outside isn't painted, and so is never through.
+      ready: () => this.arrived >= 1 && (this.home.deep || this.mine.now.groundShader !== 'new' || this.detail.paint.sheets.settled),
     });
 
     this.offSettings = link.settings.onChange((s) => {
@@ -809,6 +815,12 @@ export class World {
     this.took.draw = performance.now() - began;
   }
 
+  /** Where she is for automatic settings. */
+  private get spot(): Spot {
+    const { life, fight, body, home } = this;
+    return spotOf({ down: life.down, inTunnel: fight?.burrow.hasIn(body) === true, onGround: body.mode === 'surface', within: home.hasIn(body), alone: this.under && home.deep });
+  }
+
   /** Pictures are being timed. */
   private get timing(): boolean {
     return this.slow.on || this.slowGround.on || this.auto.on;
@@ -1084,15 +1096,18 @@ export class World {
 
   /** As many dots as she asked for and the screen has. */
   private sharpen(): void {
-    const { gl } = this.options, dots = dotsFor(this.mine.now.sharpness, window.devicePixelRatio, this.hold.now);
+    const { gl } = this.options, dots = Math.min(mostDots(window.devicePixelRatio), dotsFor(this.mine.now.sharpness, window.devicePixelRatio, this.hold.now) + this.sharper.more);
     if (gl.getPixelRatio() !== dots) gl.setPixelRatio(dots);
   }
 
   /** Auto: a little softer or sharper, to hold the frames she asked for. A stress test measures the insects, so there it stays as it is. */
   private keepUp(rawDt: number): void {
     const { sharpness, leastSharp } = this.mine.now;
-    if (sharpness !== 'auto' || this.stress?.on === true || this.timing) return;
-    this.hold.add(rawDt, this.holding, mostDots(window.devicePixelRatio), leastSharp);
+    if (this.stress?.on === true || this.timing) return;
+    if (sharpness === 'auto') {
+      this.sharper.rest();
+      this.hold.add(rawDt, this.holding, mostDots(window.devicePixelRatio), leastSharp);
+    } else if (!this.sharper.update(Math.min(rawDt, 0.1), this.under && this.home.deep, this.mine.now, this.mine.tuned.now)) return;
     this.sharpen();
   }
 
