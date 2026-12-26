@@ -1,7 +1,8 @@
 /**
  * TWO PLAYERS IN ONE ROOM, for real: the built game in two headless pages, and
  * the real server running on this machine. One ant walks; the other page has to
- * see her where she is. Starts and stops everything itself.
+ * see her where she is, and both travel to another region and back. Starts and
+ * stops everything itself.
  *
  *   npm run relay:try                     builds the game first
  *   node scripts/two-players.mjs [out-dir] [--no-build] [--restart]
@@ -13,7 +14,7 @@
  */
 import { createRequire } from 'node:module';
 import { execSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { crawlOut } from './crawl.mjs';
@@ -210,6 +211,116 @@ try {
   check(b.other.length > 0 && a.other.length > 0, 'each can see the other');
   check(gapOf(a.mine.at(-1), b.mine.at(-1)) > 1, `they arrived ${gapOf(a.mine.at(-1), b.mine.at(-1)).toFixed(1)} cm apart`);
 
+  // What each of them has in her jaws or sees lying about.
+  const things = ({ page }) => page.evaluate(() => {
+    const { loads, detail } = window.dominion.inside, spots = {};
+    for (const c of loads.carried.values()) spots[c.load.name] = { who: c.members[0].id, hands: c.members.length, way: c.way, at: [c.place.wx, c.place.height, c.place.wz], drawn: c.drawn };
+    for (const l of detail.lying.lying.values()) spots[l.load.name] ??= { at: [l.at.wx, l.at.height, l.at.wz] };
+    return { state: loads.state, near: loads.found?.load.name, spots };
+  });
+  const both = async (ms) => {
+    await Promise.all([play(anna, ms), play(ben, ms)]);
+    return [await things(anna), await things(ben)];
+  };
+  let hers, his;
+
+  /** From the nest to another region and back: one of them after the other, with her jaws full, and with the connection gone in the middle. */
+  async function travelling() {
+    const { beacons } = JSON.parse(readFileSync('src/game/data/beacons.json', 'utf8')), main = (region) => beacons.find((p) => p.name === `b:${region}.0`);
+    // One of those next door, which they have heard of. Without any the beacon on their own beach will do.
+    const there = ['kapaa', 'nounou', 'makaleha', 'kealia-forest'].map(main).find((p) => p !== undefined) ?? main('kealia'), abroad = there.region !== 'kealia';
+    const ask = ({ page }, to) => page.evaluate((name) => {
+      const { link } = window.dominion;
+      if (window.said === undefined) {
+        window.said = [];
+        link.onNo((words) => window.said.push(words));
+      }
+      window.said.length = 0;
+      link.ask({ ask: 'travel', to: name });
+    }, to);
+    const said = ({ page }) => page.evaluate(() => window.said);
+    const onHerWay = ({ page }) => page.evaluate(() => window.dominion.inside.life.down);
+    /** Until she is there, or a minute at the most. */
+    const until = async (who) => {
+      let seconds = 0;
+      for (; seconds < 60 && (seconds < 1 || await onHerWay(who)); seconds += 0.5) await Promise.all([play(anna, 500), play(ben, 500)]);
+      return seconds;
+    };
+    const off = (spot) => Math.hypot(spot[1] - there.wx, spot[3] - there.wz);
+    const inNest = ({ page }) => page.evaluate(() => window.dominion.inside.home.hasIn(window.dominion.inside.body));
+    const regions = ({ page }) => page.evaluate(() => window.dominion.link.regions);
+
+    await Promise.all([play(anna, 1200), play(ben, 1200)]);
+    await ask(ben, there.name);
+    let took = await until(ben), [a, b] = await Promise.all([play(anna, 6000), play(ben, 6000)]);
+    check(!await onHerWay(ben) && off(b.mine.at(-1)) > 7 && off(b.mine.at(-1)) < 26, `Ben travels to ${there.name} in ${took} s and stands ${off(b.mine.at(-1)).toFixed(1)} cm from it`);
+    if (abroad) {
+      check(a.other.length === 0 && b.other.length === 0, 'they are in different regions, and neither sees the other');
+      const [one, two] = [await regions(anna), await regions(ben)];
+      check(one.kealia === 1 && one[there.region] === 1 && JSON.stringify(one) === JSON.stringify(two), `both know how many are where: ${JSON.stringify(one)}`);
+    } else console.log('skip there is no beacon in another region yet: both stay in this one');
+
+    await ask(anna, there.name);
+    took = await until(anna);
+    [a, b] = await Promise.all([play(anna, 1500), play(ben, 1500)]);
+    check(off(a.mine.at(-1)) < 26 && gapOf(a.mine.at(-1), b.mine.at(-1)) > 1, `Anna follows in ${took} s and stands ${gapOf(a.mine.at(-1), b.mine.at(-1)).toFixed(1)} cm from him`);
+    check(gapOf(b.other.at(-1), a.mine.at(-1)) < 0.05 && gapOf(a.other.at(-1), b.mine.at(-1)) < 0.05, 'and each sees the other where she is');
+    check(a.status.refused === 0 && b.status.refused === 0, 'the server refused nothing');
+    await shot(anna, 'anna-at-the-beacon');
+    await face(ben);
+    await shot(ben, 'ben-sees-anna-there');
+
+    await findSomething();
+    await anna.page.keyboard.press('KeyG');
+    [hers, his] = await both(1500);
+    const [name] = Object.entries(his.spots).find(([, t]) => t.who !== undefined) ?? [];
+    check(hers.state === 'full' && name !== undefined, `Anna takes ${name}, and Ben sees her with it`);
+    await ask(anna, 'n:0');
+    [a, b] = await Promise.all([play(anna, 1500), play(ben, 1500)]);
+    const [words] = await said(anna);
+    check(words === 'Put down what you’re carrying first' && off(a.mine.at(-1)) < 60, `with that in her jaws she can’t go home: "${words}"`);
+    await anna.page.keyboard.press('KeyG');
+    [hers, his] = await both(1500);
+    check(hers.state !== 'full' && his.spots[name]?.who === undefined, 'she puts it down');
+
+    // Twenty seconds after she came she may go again. Her connection breaks just as she does.
+    await Promise.all([play(anna, 18_000), play(ben, 18_000)]);
+    await anna.page.evaluate(() => {
+      const { link } = window.dominion;
+      window.broken = link.wire;
+      window.toldBy = null;
+      link.onWake(() => { window.toldBy = link.wire; });
+      // In one breath: whatever the server answers finds nobody there.
+      link.ask({ ask: 'travel', to: 'n:0' });
+      link.wire.socket.close();
+    });
+    for (let i = 0; i < 60 && await anna.page.evaluate(() => window.toldBy === null); i++) await Promise.all([play(anna, 500), play(ben, 500)]);
+    await until(anna);
+    [a, b] = await Promise.all([play(anna, 1500), play(ben, 1500)]);
+    const anew = await anna.page.evaluate(() => window.toldBy !== null && window.toldBy !== window.broken);
+    check(anew && a.status.state === 'online', 'her connection breaks as she sets off for home, and only the next one tells her where she is');
+    check(await inNest(anna) && a.status.refused === 0, 'and she comes out in her nest, with nothing refused');
+    if (abroad) check(b.other.length === 0, 'Ben no longer sees her');
+    await shot(anna, 'anna-home-again');
+    await ask(ben, 'n:0');
+    await until(ben);
+    [a, b] = await Promise.all([play(anna, 1500), play(ben, 1500)]);
+    check(await inNest(ben) && gapOf(b.other.at(-1), a.mine.at(-1)) < 0.05, 'he follows her home, and sees her there');
+  }
+
+  /** Anna goes on a step at a time until there is something she can take. */
+  const findSomething = async () => {
+    [hers, his] = await both(200);
+    for (let i = 0; i < 120 && hers.state !== 'ready'; i++) {
+      await anna.page.keyboard.down('KeyW');
+      await both(60);
+      await anna.page.keyboard.up('KeyW');
+      [hers, his] = await both(250);
+    }
+  };
+
+  await travelling();
+
   // Out of the nest they were born in: Ben waits inside the mouth until Anna is out, then he follows. Both have only just hatched and are slower and weaker than a grown ant.
   const inNest = ({ page }) => page.evaluate(() => window.dominion.inside.home.inside);
   check(await inNest(anna) && await inNest(ben), 'both begin in the nest');
@@ -286,27 +397,11 @@ try {
   await shot(anna, 'anna-sees-ben');
 
   // Anna picks something up, holds it, puts it down, and picks it up again. Where is it for each of them?
-  const things = ({ page }) => page.evaluate(() => {
-    const { loads, detail } = window.dominion.inside, spots = {};
-    for (const c of loads.carried.values()) spots[c.load.name] = { who: c.members[0].id, hands: c.members.length, way: c.way, at: [c.place.wx, c.place.height, c.place.wz], drawn: c.drawn };
-    for (const l of detail.lying.lying.values()) spots[l.load.name] ??= { at: [l.at.wx, l.at.height, l.at.wz] };
-    return { state: loads.state, near: loads.found?.load.name, spots };
-  });
-  const both = async (ms) => {
-    await Promise.all([play(anna, ms), play(ben, ms)]);
-    return [await things(anna), await things(ben)];
-  };
   const same = (one, other) => {
     const names = Object.keys(one.spots);
     return names.length === 1 && other.spots[names[0]] !== undefined ? hyp(...one.spots[names[0]].at.map((v, i) => v - other.spots[names[0]].at[i])) : Infinity;
   };
-  let [hers, his] = await both(200);
-  for (let i = 0; i < 120 && hers.state !== 'ready'; i++) {
-    await anna.page.keyboard.down('KeyW');
-    await both(60);
-    await anna.page.keyboard.up('KeyW');
-    [hers, his] = await both(250);
-  }
+  await findSomething();
   check(hers.state === 'ready', 'Anna finds something she can take');
   await anna.page.keyboard.press('KeyG');
   [hers, his] = await both(1500);

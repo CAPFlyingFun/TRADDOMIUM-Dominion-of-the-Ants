@@ -16,7 +16,6 @@ import { FOODS, type FoodId } from '../forage/foods';
 import { homeOf } from '../nest/site';
 import { beaconNear } from '../travel/beacons';
 import { HERE } from '../travel/travel';
-import { normalize, set } from '../vec';
 import { STAGES, startOf } from './growth';
 import { ENOUGH, isDead, XP_NEW } from './needs';
 
@@ -41,14 +40,6 @@ const WORDS: Readonly<Record<Lack, readonly [string, string]>> = {
 export interface Journey {
   readonly to: string;
   readonly share: number;
-}
-
-/** Turn her to the marked place she stands beside. False: there is none. */
-export function faceBeacon(body: Pick<AntBody, 'at' | 'forward'>): boolean {
-  const beacon = beaconNear(body.at, HERE);
-  if (beacon === null) return false;
-  normalize(set(body.forward, beacon.at.wx - body.at.wx, 0, beacon.at.wz - body.at.wz), { x: 0, y: 0, z: 1 });
-  return true;
 }
 
 export class MyLife {

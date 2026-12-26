@@ -19,6 +19,7 @@ import { SEE_THROUGH } from '../settings';
 import { normalize, tangent, v3, type Vec3 } from '../vec';
 import { beaconNear } from './beacons';
 import type { Beacon } from './contract';
+import { HERE } from './travel';
 
 /** cm from the eye: from the first on it thins out, at the second it is gone. */
 const FADES = Object.freeze([300, 600] as const);
@@ -37,7 +38,7 @@ const STONE: readonly Solid[] = [
 ];
 const CORE = v3(0, 1.4, 0);
 /** Which way from there a drop hangs, and how big it is, cm. */
-const DROPS: readonly (readonly [number, number, number, number])[] = [[0.3, 0.42, 0.85, 0.36], [-0.3, 0.8, 0.55, 0.27], [0.95, 0.35, 0.3, 0.31], [-0.8, 0.45, -0.5, 0.25], [0.15, 0.55, -0.9, 0.33], [0.5, -0.12, 0.8, 0.22]];
+const DROPS: readonly (readonly [number, number, number, number])[] = [[0.3, 0.42, 0.85, 0.31], [-0.3, 0.8, 0.55, 0.2], [0.95, 0.35, 0.3, 0.26], [-0.8, 0.45, -0.5, 0.19], [0.15, 0.55, -0.9, 0.28], [0.5, -0.12, 0.8, 0.15]];
 
 const out = v3();
 /** How far it is from the middle to the skin that way: from outside in, until something is there. */
@@ -130,12 +131,13 @@ float broad = beaconNoise( vOn * 1.7 + 3.0 ), fine = beaconNoise( vOn * 9.0 ), g
 vec3 stone = mix( vec3( 0.17, 0.155, 0.14 ), vec3( 0.36, 0.335, 0.3 ), 0.45 * broad + 0.35 * fine + 0.2 * grain );
 stone = mix( vec3( 0.25, 0.135, 0.075 ), stone, smoothstep( 0.1, 1.5, vOn.y + broad * 0.9 - 0.3 ) );
 stone = mix( stone, vec3( 0.52, 0.5, 0.33 ), 0.75 * smoothstep( 0.62, 0.7, beaconNoise( vOn * 2.6 + 11.0 ) + 0.1 * grain ) * smoothstep( 1.0, 2.4, vOn.y ) );
-diffuseColor.rgb = mix( stone, vec3( 0.78, 0.33, 0.045 ), vAmber );`)
+diffuseColor.rgb = mix( stone, vec3( 0.42, 0.13, 0.012 ), vAmber );`)
       // Resin shines, and one looks a little way into it; the stone does neither.
       .replace('#include <specularmap_fragment>', 'float specularStrength = mix( 0.03, 0.9, vAmber );')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float into = saturate( dot( normal, normalize( vViewPosition ) ) );
-totalEmissiveRadiance += vAmber * vec3( 1.0, 0.45, 0.07 ) * uGlow * ( 0.35 + 0.65 * into * into );`)
+// The way through it is longest in the middle, and what light there is comes back out of there, clouded a little.
+totalEmissiveRadiance += vAmber * vec3( 1.0, 0.42, 0.06 ) * uGlow * ( 0.2 + 0.8 * into * into ) * ( 0.65 + 0.5 * beaconNoise( vOn * 7.0 ) );`)
       .replace('#include <lights_fragment_begin>', nearSunLoop('1.0'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SKY_SHARE}`);
   };
@@ -178,12 +180,13 @@ void main() {
     return;
   }
   // Straight up at first, and swaying more the higher it is.
-  float a = one * 1.57 + 0.6, sway = t * t * 1.5;
-  vec3 mid = vec3( cos( a ) * 0.55, ${FROM.toFixed(2)} + t * ${(RISE - FROM).toFixed(2)} * ( 0.8 + 0.2 * sin( one * 5.0 ) ), sin( a ) * 0.4 );
+  // From far off they are a little higher and wider, or there would be less than a dot of them, and the scent is what leads her here.
+  float a = one * 1.57 + 0.6, sway = t * t * 1.5, off = length( ( modelViewMatrix * vec4( 0.0, 3.0, 0.0, 1.0 ) ).xyz );
+  vec3 mid = vec3( cos( a ) * 0.55, ${FROM.toFixed(2)} + t * ( ${(RISE - FROM).toFixed(2)} + 0.025 * off ) * ( 0.8 + 0.2 * sin( one * 5.0 ) ), sin( a ) * 0.4 );
   mid.x += sway * sin( t * 5.0 - uTime * 0.7 + one * 2.1 );
   mid.z += sway * cos( t * 4.2 - uTime * 0.55 + one * 1.3 );
   vec4 eye = modelViewMatrix * vec4( mid, 1.0 );
-  eye.x += position.x * mix( 0.1, 0.5, t );
+  eye.x += position.x * max( mix( 0.1, 0.5, t ), 0.003 * off );
   gl_Position = projectionMatrix * eye;
 }`,
   fragmentShader: /* glsl */ `
@@ -194,11 +197,11 @@ void main() {
   vec3 tint;
   if ( vAt.z > ${(WISPS - 0.5).toFixed(1)} ) {
     float far = length( vec2( vAt.x, vAt.y * 2.0 - 1.0 ) );
-    much = 0.3 * uGlow * pow( max( 0.0, 1.0 - far ), 2.0 );
+    much = 0.55 * max( 0.0, uGlow - 0.28 ) * pow( max( 0.0, 1.0 - far ), 2.0 );
     tint = vec3( 1.0, 0.52, 0.12 );
   } else {
     float t = vAt.y;
-    much = 0.42 * across * across * smoothstep( 0.0, 0.1, t ) * pow( 1.0 - t, 1.4 ) * ( 0.5 + 0.5 * sin( t * 11.0 - uTime * 1.3 + vAt.z * 2.4 ) * ( 1.0 - 0.5 * t ) );
+    much = 0.5 * across * across * smoothstep( 0.0, 0.1, t ) * pow( 1.0 - t, 1.4 ) * ( 0.5 + 0.5 * sin( t * 11.0 - uTime * 1.3 + vAt.z * 2.4 ) * ( 1.0 - 0.5 * t ) );
     tint = mix( vec3( 0.5, 0.3, 0.1 ), vec3( 1.0, 0.86, 0.56 ), uDay );
   }
   gl_FragColor = vec4( tint, much * uThere );
@@ -252,9 +255,11 @@ export class BeaconView implements SolidSource {
     this.group.visible = false;
   }
 
-  /** The one that is there, if any. */
-  get now(): Beacon | null {
-    return this.beacon;
+  /** From her feet to its middle, or null when she isn't at one. */
+  from({ at, height }: { readonly at: WorldPoint; readonly height: number }): Vec3 | null {
+    this.stand(at);
+    const { beacon } = this;
+    return beacon === null || Math.hypot(beacon.at.wx - at.wx, beacon.at.wz - at.wz) > HERE ? null : v3(beacon.at.wx - at.wx, this.height + CORE.y * this.big - height, beacon.at.wz - at.wz);
   }
 
   /** What there is to climb near a point. The list is reused: read it now, don't keep it. */
@@ -305,7 +310,7 @@ export class BeaconView implements SolidSource {
     stone.castShadow = close && this.whole > 0.9;
     const day = Math.min(1, Math.max(0, (sun + 8) / 16));
     uniforms.uDay.value = day;
-    uniforms.uGlow.value = 0.1 + 0.6 * (1 - day);
+    uniforms.uGlow.value = 0.28 + 0.32 * (1 - day);
     uniforms.uThere.value = there * this.whole;
     // A whole number of turns of everything that sways, so that it can begin again without a jump: 0.7, 0.55 and 1.3 go into 40π.
     uniforms.uTime.value = (uniforms.uTime.value + dt) % (40 * Math.PI);
