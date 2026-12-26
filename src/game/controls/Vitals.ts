@@ -26,7 +26,7 @@ const VITALS: readonly Vital[] = Object.freeze([
 ]);
 
 /** Her portrait, taken of the model she is played with. */
-const faceOf = (kind: AntKindId): string => `${import.meta.env.BASE_URL}ui/${kind}.webp`;
+export const faceOf = (kind: AntKindId): string => `${import.meta.env.BASE_URL}ui/${kind}.webp`;
 
 export class Vitals {
   readonly element = document.createElement('div');

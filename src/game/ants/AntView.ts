@@ -28,6 +28,7 @@ import { antModel, copyAnt, isSkinned, lightLikeGround, type AntModel, type AntR
 import type { AntPose } from './body';
 import type { Gauge } from '../carry/team';
 import { Grip } from './grip';
+import { lookOf, type LookId } from './looks';
 import { ANT_KIND_IDS, bodyLength, type AntLookId, type Living } from './kinds';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import { WingBlur } from './wingBlur';
@@ -99,6 +100,27 @@ const turn = new THREE.Quaternion();
 const ease = (from: number, to: number, time: number, dt: number): number => from + (to - from) * (1 - Math.exp(-dt / time));
 
 const below = newHit();
+
+/** The skins that were dyed, for each colour, so that two of the same share one. */
+const dyes = new Map<LookId, WeakMap<THREE.Material, THREE.Material>>();
+
+/** A skin in another colour. A wing stays as clear as it is. */
+function dyed(skin: THREE.Material, look: LookId): THREE.Material {
+  const { color } = skin as THREE.MeshStandardMaterial;
+  if (color === undefined || skin.transparent) return skin;
+  let made = dyes.get(look);
+  if (made === undefined) dyes.set(look, (made = new WeakMap()));
+  let own = made.get(skin);
+  if (own === undefined) {
+    own = skin.clone();
+    const [r, g, b] = lookOf(look).tint, c = (own as THREE.MeshStandardMaterial).color;
+    c.setRGB(c.r * r, c.g * g, c.b * b);
+    // A copy forgets how it is lit.
+    lightLikeGround(own);
+    made.set(skin, own);
+  }
+  return own;
+}
 
 const farAnts = new Map<string, FarAnt>();
 let born = 0;
@@ -178,8 +200,8 @@ export class AntView implements Living<AntLookId> {
   /** Where she was last frame, true position, to know how fast the ground is coming. */
   private readonly was = { wx: 0, height: 0, wz: 0, known: false };
 
-  /** `other`: somebody else's, one of a crowd. */
-  constructor(readonly kind: AntLookId, other = false) {
+  /** `other`: somebody else's, one of a crowd. `look`: the colour she wears. */
+  constructor(readonly kind: AntLookId, other = false, private readonly look: LookId = 'natural') {
     // Still until she has been seen, or a crowd arriving would all be drawn whole once.
     if (other) this.dots = 0;
     void antModel(kind).then((model) => this.dress(model));
@@ -193,6 +215,7 @@ export class AntView implements Living<AntLookId> {
     this.grip = new Grip(this.rig.legs, model.drop, model.length);
     this.hips = this.rig.legs.reduce((sum, leg) => sum + leg.plan.root.y + model.drop, 0) / Math.max(1, this.rig.legs.length);
     for (const mesh of this.rig.meshes) {
+      if (this.look !== 'natural') mesh.material = Array.isArray(mesh.material) ? mesh.material.map((m) => dyed(m, this.look)) : dyed(mesh.material, this.look);
       castShade(mesh);
       mesh.onBeforeRender = this.notice;
       this.whole.push({ mesh, geometry: mesh.geometry, skin: mesh.material });

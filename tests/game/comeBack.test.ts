@@ -106,6 +106,33 @@ describe('her own world', () => {
     again.close();
   });
 
+  it('has room for several of hers, one at a time, each with her own place and life', async () => {
+    let kept: RoomSave | null = null;
+    const open = async (id: string, name: string): Promise<WorldLink> => {
+      const link = openLocalWorld({ identity: { ...me, playerId: id, name }, settings: DEFAULT_SETTINGS, saved: kept, keep: (w) => { kept = JSON.parse(JSON.stringify(w)) as RoomSave; } });
+      await link.ready;
+      await breathe();
+      return link;
+    };
+    const anna = await open('p-anna', 'Anna');
+    await play(anna, onTrunk, 1);
+    anna.close();
+    const age = (kept as unknown as RoomSave).at;
+    later(3);
+    // Another of hers begins before the queen, and the first is not in the world meanwhile.
+    const brick = await open('p-brick', 'Brick');
+    expect([brick.stood, brick.others().length]).toEqual([null, 0]);
+    await play(brick, { ...onTrunk, at: START, height: 10 }, 1);
+    brick.close();
+    expect((kept as unknown as RoomSave).people.map((p) => p.player).sort()).toEqual(['p-anna', 'p-brick']);
+    expect((kept as unknown as RoomSave).at ?? 0).toBeGreaterThan(age ?? 0);
+    later(3);
+    const again = await open('p-anna', 'Cinder');
+    expect(again.stood?.at.y).toBeCloseTo(240, 2);
+    again.close();
+    expect((kept as unknown as RoomSave).people.find((p) => p.player === 'p-anna')?.name).toBe('Cinder');
+  });
+
   it('is a new one when what was kept is rubbish, and forgets what was moved if the ground is laid out anew', async () => {
     for (const saved of [undefined, null, 7, 'x', {}, { format: 9, people: [] }]) {
       const link = openLocalWorld({ identity: me, settings: DEFAULT_SETTINGS, saved });

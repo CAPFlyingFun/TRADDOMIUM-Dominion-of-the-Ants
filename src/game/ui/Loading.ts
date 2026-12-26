@@ -1,3 +1,6 @@
+/** Milliseconds it takes to fade: as long as in `style.css`. */
+const FADES = 450;
+
 /** The bar between the menu and the island. It shows real progress, never a timer, and which version this is. */
 export class Loading {
   readonly element = document.createElement('div');
@@ -16,6 +19,12 @@ export class Loading {
   show(fraction: number, words: string): void {
     this.bar.style.width = `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`;
     this.words.textContent = words;
+  }
+
+  /** The world is there: it fades into it. */
+  leave(): void {
+    this.element.classList.add('is-leaving');
+    setTimeout(() => this.dispose(), FADES);
   }
 
   dispose(): void {

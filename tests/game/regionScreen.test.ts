@@ -7,7 +7,8 @@ import { grownLife } from '../../src/game/life/life';
 import type { NestSite } from '../../src/game/nest/catalog';
 import { SettingsBox } from '../../src/game/settings';
 import { HatchPage, type HatchOptions } from '../../src/game/ui/HatchPage';
-import { Menu, rememberRoom, type Choice, type MenuOptions } from '../../src/game/ui/Menu';
+import { Menu, type Choice, type MenuOptions } from '../../src/game/ui/Menu';
+import { Roster } from '../../src/game/app/roster';
 import { homeWords, nestLabel } from '../../src/game/ui/placeNames';
 import { REGIONS } from '../../src/game/world/regions';
 
@@ -105,68 +106,74 @@ describe('where will you hatch?', () => {
 describe('the menu asks for it', () => {
   const start = (more: Partial<MenuOptions> = {}): Choice[] => {
     const choices: Choice[] = [];
-    document.body.replaceChildren(new Menu({ version: 'v0', online: true, onChoose: (c) => choices.push(c), ...more }).element);
+    document.body.replaceChildren(new Menu({ version: 'v0', roster: new Roster(), online: true, onChoose: (c) => choices.push(c), ...more }).element);
     return choices;
   };
-  const join = (code: string): void => {
-    q<HTMLInputElement>('.menu-code').value = code;
-    q('.menu-join').click();
+  const go = (...what: readonly string[]): void => what.forEach((w) => q(w).click());
+  const make = (name: string): void => {
+    q<HTMLInputElement>('[data-field="name"]').value = name;
+    go('[data-do="made"]');
   };
 
-  it('of somebody who begins alone, and hands on what she chose', () => {
+  it('of somebody new, who is played as soon as she has a nest, and not before', () => {
     const choices = start();
-    q('.menu-solo').click();
+    go('[data-do="first"]');
+    make('Cinder');
     expect([choices.length, document.querySelectorAll('.hatch').length]).toEqual([0, 1]);
-    q('.hatch-back').click();
-    expect([choices.length, document.querySelector('.hatch')]).toEqual([0, null]);
-    q('.menu-solo').click();
-    q('.hatch-go').click();
-    expect(choices).toEqual([{ mode: 'solo', room: '', name: 'Ant', kind: 'worker', nest: 'n:0' }]);
+    go('.hatch-back');
+    expect([choices.length, document.querySelector('.hatch'), q<HTMLInputElement>('[data-field="name"]').value]).toEqual([0, null, 'Cinder']);
+    go('[data-kind="soldier"]', '[data-look="dark"]', '[data-do="made"]');
+    pick('koloa');
+    go('.hatch-go');
+    expect(choices).toMatchObject([{ place: { mode: 'solo', world: 'first' }, name: 'Cinder', kind: 'soldier', look: 'dark' }]);
+    expect(choices[0].nest).not.toBe('n:0');
+    expect(new Roster().last?.character).toMatchObject({ id: choices[0].id, name: 'Cinder', nest: choices[0].nest });
   });
 
-  it('never of somebody who goes on with her world, but again once she has let go of it', () => {
-    let choices = start({ begun: true });
-    q('.menu-solo').click();
-    expect([choices.length, document.querySelector('.hatch')]).toEqual([1, null]);
-    choices = start({ begun: true });
-    q('.menu-anew').click();
-    q('.menu-anew').click();
-    q('.menu-solo').click();
-    expect([choices.length, document.querySelectorAll('.hatch').length]).toEqual([0, 1]);
-  });
-
-  it('for a room she has never been let into, and not for one where she lives', () => {
+  it('never of somebody who goes on', () => {
     let choices = start();
-    join('red-ant-7');
-    expect([choices.length, document.querySelectorAll('.hatch').length]).toEqual([0, 1]);
-    q('.hatch-go').click();
-    expect(choices[0]).toMatchObject({ mode: 'room', room: 'red-ant-7', nest: 'n:0' });
-    // It was full: nobody let her in, so she is asked again.
+    go('[data-do="first"]');
+    make('Cinder');
+    go('.hatch-go');
     choices = start();
-    join('red-ant-7');
-    expect(choices).toHaveLength(0);
-    rememberRoom('red-ant-7');
-    choices = start();
-    join('red-ant-7');
-    expect([choices.length, document.querySelector('.hatch')]).toEqual([1, null]);
-    join('blue-ant');
-    expect(document.querySelectorAll('.hatch')).toHaveLength(1);
+    go('[data-do="continue"]');
+    expect([choices.length, choices[0].name, document.querySelector('.hatch')]).toEqual([1, 'Cinder', null]);
   });
 
-  it('doesn’t ask who was in a room before there was a choice', () => {
-    localStorage.setItem('dominion.menu', '{"name":"Ant","kind":"flyer","room":"old-room"}');
-    const choices = start();
-    join('old-room');
-    expect(choices).toEqual([{ mode: 'room', room: 'old-room', name: 'Ant', kind: 'flyer', nest: 'n:0' }]);
+  it('for a room she has never been in, and not for one where she lives', () => {
+    const join = (code: string): void => {
+      go('[data-go="worlds"]', '[data-sort="room"]', '[data-do="enter-place"]');
+      q<HTMLInputElement>('[data-field="code"]').value = code;
+      go('[data-do="enter-room"]');
+    };
+    start();
+    go('[data-do="first"]');
+    make('Ant');
+    go('.hatch-go');
+    let choices = start();
+    join('no');
+    expect(q('.m-note').textContent).toMatch(/3 to 24/);
+    q<HTMLInputElement>('[data-field="code"]').value = 'Red-Ant-7';
+    go('[data-do="enter-room"]', '[data-do="new"]');
+    make('Ember');
+    go('.hatch-go');
+    expect(choices).toMatchObject([{ place: { mode: 'room', room: 'red-ant-7' }, name: 'Ember', nest: 'n:0' }]);
+    choices = start();
+    join('red-ant-7');
+    go('[data-do="play"]');
+    expect(choices).toMatchObject([{ place: { mode: 'room', room: 'red-ant-7' }, name: 'Ember' }]);
   });
 
   it('leaves nothing behind when it is opened and closed again and again', () => {
     start();
+    go('[data-do="first"]');
+    make('Cinder');
+    go('.hatch-back');
     const before = document.querySelectorAll('*').length;
     for (let i = 0; i < 50; i++) {
-      q('.menu-solo').click();
+      go('[data-do="made"]');
       pick('koloa');
-      q('.hatch-back').click();
+      go('.hatch-back');
     }
     expect(document.querySelectorAll('*').length).toBe(before);
   });

@@ -33,6 +33,7 @@ import { Pacing } from '../controls/pacing';
 import { cockpit, hushed } from '../controls/cockpit';
 import { ringOf, shareOfPush } from '../controls/thumbs';
 import { Hud } from '../controls/Hud';
+import { faceOf } from '../controls/Vitals';
 import { Recorder } from '../dev/Recorder';
 import { bearingOf, type Moment } from '../dev/recording';
 import { SlowBench, type SlowPart } from '../dev/SlowBench';
@@ -77,6 +78,7 @@ import { clockText, gameHour } from '../world/time';
 import { drawEach } from './drawEach';
 import { SpeedBlur } from './SpeedBlur';
 import type { Shelf } from '../app/shelf';
+import type { LookId } from '../ants/looks';
 import { FrameCount } from './frameCount';
 import { FrameWindow } from './frameWindow';
 import { HoldFps } from './holdFps';
@@ -92,13 +94,20 @@ export interface WorldOptions {
   readonly identity: Identity;
   readonly link: WorldLink;
   readonly version: string;
-  /** What she keeps on this phone besides her world. */
+  /** What she keeps on this phone besides her world, and the colour she wears. */
   readonly shelf: Shelf;
+  readonly look?: LookId;
   readonly onLeave: () => void;
   readonly onProgress: (fraction: number, words: string) => void;
 }
 
 const SKYWARD = v3(0, 1, 0);
+/** A picture for the page, there and unpacked. If it can't be had the page is none the worse. */
+const pictureOf = async (src: string): Promise<void> => {
+  const image = new Image();
+  image.src = src;
+  await image.decode().catch(() => undefined);
+};
 /** Milliseconds the loading screen waits for the pictures once everything else is there. */
 const PICTURES_WAIT = 4000, HOUSEHOLD_WAIT = 15_000;
 /** Slower than this over the ground, cm/s, she is going nowhere. */
@@ -214,6 +223,8 @@ export class World {
   /** The ground in bigger triangles, while it is timed. */
   private bigger: ReturnType<GroundDetail['otherTriangles']> | null = null;
   private readonly took = { update: 0, draw: 0 };
+  /** She can see it. Until then it is behind the loading screen, and nothing about frames is counted or gone by. */
+  private seen = false;
 
   static async open(options: WorldOptions): Promise<World> {
     options.onProgress(0, 'Finding your colony');
@@ -228,10 +239,12 @@ export class World {
         graphics: mine.now, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look,
       });
       options.onProgress(0.97, 'Waking your ant');
+      const face = pictureOf(faceOf(options.identity.kind));
       await (options.link.status.state === 'solo' ? prepareAnt(options.identity.kind) : prepareOthers());
       // Whoever lives in the nest is the first thing there is to see. If they can't be had the nest asks again by itself.
       await Promise.race([household, new Promise((done) => setTimeout(done, HOUSEHOLD_WAIT))]);
       await Promise.race([dressed, new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
+      await Promise.race([face, new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
       pictures.settle();
       const world = new World(options, island, look, mine, pictures);
       // Without them the island is only emptier.
@@ -280,7 +293,7 @@ export class World {
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn, this.floorAt(link.spawn)));
     this.life = new MyLife(link, this.body);
     arrive(this.body, link.stood, this.surface);
-    this.me = new AntView(identity.kind);
+    this.me = new AntView(identity.kind, false, options.look);
     this.scene.add(this.me.group);
     this.loads = new Loads(this.detail, link, { body: this.body, view: this.me }, this.viewOf);
     this.forage = new Forage({ link, detail: this.detail, home: this.home, surface: this.surface, habitatAt: (at) => island.habitat.at(at) });
@@ -454,6 +467,18 @@ export class World {
     return maxFps === 'none' ? null : Number(maxFps);
   }
 
+  /** 0..1: how much of what is round her there is. At 1 there is nothing left to wait for. */
+  get settled(): number {
+    return this.drawn < 3 || this.building ? 0 : this.island.status().loading > 0 ? 0.5 * this.arrived : this.arrived;
+  }
+
+  /** The loading screen is about to go. */
+  begin(): void {
+    this.seen = true;
+    this.frames.clear();
+    this.pace.clear();
+  }
+
   update(rawDt: number): void {
     const began = performance.now();
     this.recorder.frame(rawDt, this.took.update, this.took.draw);
@@ -466,9 +491,11 @@ export class World {
 
   private move(rawDt: number): void {
     const dt = Math.min(rawDt, 0.05);
-    this.frames.add(rawDt);
-    this.pace.add(rawDt);
-    this.keepUp(rawDt);
+    if (this.seen) {
+      this.frames.add(rawDt);
+      this.pace.add(rawDt);
+      this.keepUp(rawDt);
+    }
     const { link } = this.options;
     const settings = link.settings.now;
     const body = this.body;
@@ -576,7 +603,8 @@ export class World {
 
     const online = link.status.state === 'online', ways = this.ways.look(body.at, link.life.home, link.profile, online ? link.regions : undefined, online ? link.status.players : undefined);
     cockpit.travel = ways !== null && body.mode === 'surface' && !down;
-    this.hud.update({
+    // It is filled in when she first sees it, so that nothing it says is over before then.
+    if (this.seen) this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
       arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, foe: this.fight?.now ?? null, ways, journey: this.life.journey,

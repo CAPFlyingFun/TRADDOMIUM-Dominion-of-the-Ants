@@ -1,243 +1,540 @@
 /**
- * THE WAY IN: your name, your ant, and either your own world or a room. Whoever begins in a world is asked where (`HatchPage.ts`).
- * Plain DOM. It hands back what was chosen and starts nothing itself.
+ * THE WAY IN, after the pictures Joshua and ChatGPT made (Menu Shell v1, 2026-12-26): the title, her worlds, her colony with
+ * each ant to be looked at from all sides, making a new one, where she hatches, her saves, and the few settings that matter
+ * before there is a world. Everything else is set in the game's own menu.
+ *
+ * Plain DOM. It shows what `Roster` knows, changes that when she says so, and hands back whom she wants to play and where. It
+ * starts nothing itself. `Stage` is the ant on her log behind it (`menu/Showcase.ts`); without one the painting stays.
+ *
+ * All sizes go by one unit, `--u`, which is a point on the phone it was drawn for (932 by 430), so it looks the same on any.
  */
-import { ANT_KINDS, ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
-import { LEVELS, presetOf, PRESETS, type Level } from '../graphics';
+import { ANT_KINDS, ANT_KIND_IDS, type AntKindId } from '../ants/kinds';
+import { LOOKS, lookOf, type LookId } from '../ants/looks';
+import { MOST, NAME_LONG, placeKey, samePlace, type Character, type Place, type Roster } from '../app/roster';
+import { FIRST_WORLD } from '../app/savedGame';
+import { ICONS } from '../controls/icons';
+import { FPS_LIMITS, LEVELS, presetOf, PRESETS, type FpsLimit, type Level } from '../graphics';
 import { MineBox } from '../mine';
 import { FIRST_HOME } from '../nest/catalog';
 import { HatchPage, type HatchOptions } from './HatchPage';
+import './menu/menu.css';
+import { MENU_ICONS } from './menu/icons';
+import type { Act, Showcase } from './menu/Showcase';
+import { growthOf, homeOfHer, kindWords, levelWords, metersOf } from './menu/words';
+import { counted } from './placeNames';
 
 export interface Choice {
-  readonly mode: 'solo' | 'room';
-  readonly room: string;
+  readonly place: Place;
+  /** Her player id there. */
+  readonly id: string;
   readonly name: string;
   readonly kind: AntKindId;
-  /** The nest she would like to begin in, by name. One who goes on with a life there keeps her own. */
+  readonly look: LookId;
+  /** The nest she begins in, by name. One who goes on with a life there keeps her own. */
   readonly nest: string;
 }
 
+export type Stage = Pick<Showcase, 'show' | 'turn' | 'zoom' | 'light' | 'step' | 'resize' | 'dispose' | 'act' | 'side'>;
+
 export interface MenuOptions {
   readonly version: string;
-  /** False until the game's server exists: the room button then says so. */
+  readonly roster: Roster;
+  /** False until the game's server exists: rooms then say so. */
   readonly online: boolean;
   readonly onChoose: (choice: Choice) => void;
-  /** There is a world of her own to go back to, and this lets go of it for good. */
-  readonly begun?: boolean;
-  readonly onForget?: () => void;
+  /** Puts her on her log. `onReady`: she can be seen. Left out: there is only the painting. */
+  readonly stage?: (onReady: () => void) => Stage;
   /** How many players are in each region, by id, where that is known. */
   readonly players?: HatchOptions['players'];
 }
 
-const KEY = 'dominion.menu';
+type Screen = 'home' | 'worlds' | 'room' | 'roster' | 'create' | 'birth' | 'saves' | 'settings';
+type WorldSort = 'solo' | 'room';
 
-interface Remembered {
+/** Somebody who is being made, or changed when she has an id. */
+interface Draft {
+  id: string | null;
   name: string;
   kind: AntKindId;
-  room: string;
-  nest: string;
-  /** The rooms she has a life in, the latest first. */
-  rooms: readonly string[];
+  look: LookId;
 }
 
-/** The most rooms that are remembered. */
-const MOST_ROOMS = 30;
+/** What is behind each of them. With her on her log it is the picture without ants. */
+const BEHIND: Readonly<Record<Screen, string>> = { home: 'title', worlds: 'world', room: 'world', roster: 'preview-empty', create: 'preview-empty', birth: 'world-empty', saves: 'world-empty', settings: 'title-empty' };
+/** A finger that has gone no farther than this, points, was a tap. */
+const TAP = 6;
+/** How much nearer she comes for each point two fingers go apart. */
+const PINCH = 0.004;
 
-function remembered(): Remembered {
-  const out: Remembered = { name: 'Ant', kind: 'worker', room: '', nest: FIRST_HOME, rooms: [] };
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Remembered>;
-    if (typeof raw.name === 'string' && raw.name.trim() !== '') out.name = raw.name.slice(0, 24);
-    if (isAntKindId(raw.kind)) out.kind = raw.kind;
-    if (typeof raw.room === 'string') out.room = raw.room.slice(0, 24);
-    if (typeof raw.nest === 'string') out.nest = raw.nest.slice(0, 24);
-    // Up to v3.0.45 only the last one was written down.
-    out.rooms = Array.isArray(raw.rooms) ? raw.rooms.filter((r): r is string => typeof r === 'string').slice(0, MOST_ROOMS) : out.room === '' ? [] : [out.room];
-  } catch {
-    // Storage can be off or full. The menu still works; it just forgets.
-  }
-  return out;
-}
-
-function remember(what: Remembered): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(what));
-  } catch {
-    // See `remembered`.
-  }
-}
-
-/** She has been let into this room, and has a life there from now on. */
-export function rememberRoom(room: string): void {
-  const now = remembered();
-  remember({ ...now, rooms: [room, ...now.rooms.filter((r) => r !== room)].slice(0, MOST_ROOMS) });
-}
+const text = (value: string): string => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const hex = (icon: string): string => `<i class="m-hex"><svg viewBox="0 0 44 48" aria-hidden="true"><path d="M22 1.5 42 12.8v22.400L22 46.500 2 35.200V12.800Z"/></svg>${icon}</i>`;
 
 export class Menu {
   readonly element = document.createElement('div');
-  /** Before what is remembered: it takes the old graphics choice out of there. */
   private readonly mine = new MineBox();
-  private readonly saved = remembered();
-  private begun: boolean;
+  private screen: Screen = 'home';
+  private sort: WorldSort = 'solo';
+  private place: Place;
+  /** Whom the colony page shows, by id. */
+  private chosen: string | null = null;
+  private draft: Draft | null = null;
   private hatch: HatchPage | null = null;
+  private stage: Stage | null = null;
+  private act: Act = 'stand';
+  private day = 1;
+  private note = '';
+  private readonly fingers = new Map<number, { x: number; y: number }>();
 
   constructor(private readonly options: MenuOptions) {
-    this.begun = options.begun === true;
-    this.element.className = 'menu';
-    this.element.innerHTML = `
-      <div class="menu-head">
-        <div class="menu-over">TRADDOMIUM</div>
-        <h1>Dominion of the Ants</h1>
-      </div>
-      <div class="menu-ants" role="radiogroup" aria-label="Your ant"></div>
-      <div class="menu-row">
-        <label>Name <input class="menu-name" maxlength="24" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
-        <button type="button" class="menu-done">Done</button>
-        <label>Graphics
-          <select class="menu-quality">${LEVELS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('')}</select>
-        </label>
-      </div>
-      <div class="menu-row menu-go">
-        <button class="menu-solo"></button>
-        <button type="button" class="menu-anew">Start over</button>
-        <span class="menu-room"><input class="menu-code" maxlength="24" placeholder="room code" autocapitalize="none" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="menu-join">Join room</button></span>
-      </div>
-      <p class="menu-note" role="status"></p>
-      <div class="menu-version"></div>`;
-    const q = <T extends HTMLElement>(s: string): T => this.element.querySelector(s) as T;
-    const ants = q('.menu-ants');
-    for (const id of ANT_KIND_IDS) {
-      const b = document.createElement('button');
-      b.className = 'menu-ant';
-      b.dataset.kind = id;
-      b.setAttribute('role', 'radio');
-      b.innerHTML = `<strong>${ANT_KINDS[id].name}</strong><span>${ANT_KINDS[id].blurb}</span>`;
-      b.onclick = () => this.pick(id);
-      ants.append(b);
-    }
-    q<HTMLInputElement>('.menu-name').value = this.saved.name;
-    q<HTMLInputElement>('.menu-code').value = this.saved.room;
-    // The presets of the settings screen. What she set for herself there is none of them, and stays as long as it is not touched here.
-    const preset = q<HTMLSelectElement>('.menu-quality'), now = presetOf(this.mine.now);
-    if (now === 'custom') preset.add(new Option('Custom', 'custom'));
-    preset.value = now;
-    q('.menu-version').textContent = options.version;
-    q<HTMLButtonElement>('.menu-solo').onclick = () => this.go('solo');
-    this.offerAnew(q('.menu-solo'), q('.menu-anew'));
-    const join = q<HTMLButtonElement>('.menu-join');
-    join.disabled = !options.online;
-    q<HTMLInputElement>('.menu-code').disabled = !options.online;
-    join.onclick = () => this.go('room');
-    if (!options.online) this.say('Online rooms need the game’s server, which isn’t set up yet.');
-    this.pick(this.saved.kind);
+    const { element, options: { roster } } = this;
+    this.place = roster.last?.place ?? { mode: 'solo', world: roster.worlds[0]?.id ?? FIRST_WORLD };
+    this.chosen = roster.last?.character.id ?? null;
+    this.sort = this.place.mode;
+    element.className = 'menu';
+    element.innerHTML = '<div class="m-behind"></div><div class="m-shade"></div><div class="m-page"></div><div class="m-modal" hidden></div>';
+    element.addEventListener('click', (e) => this.press(e));
     this.mindKeyboard();
+    this.mindFingers();
+    this.go('home');
   }
 
-  /** She goes on where she left off, or lets go of that world. Letting go takes two taps, for there is no getting it back. */
-  private offerAnew(solo: HTMLButtonElement, anew: HTMLButtonElement): void {
-    const show = (begun: boolean): void => {
-      this.begun = begun;
-      solo.textContent = begun ? 'Continue' : 'Play solo';
-      anew.hidden = !begun;
-    };
-    let sure = 0;
-    const calm = (): void => {
-      window.clearTimeout(sure);
-      sure = 0;
-      anew.textContent = 'Start over';
-    };
-    anew.onclick = () => {
-      if (sure === 0) {
-        anew.textContent = 'Tap again to erase this world';
-        sure = window.setTimeout(calm, 4000);
-        return;
-      }
-      calm();
-      this.options.onForget?.();
-      show(false);
-    };
-    show(this.begun);
+  /** Once a frame, while no world is open. */
+  step(dt: number): void {
+    this.stage?.step(dt);
   }
 
-  /**
-   * A phone held sideways has a keyboard over more than half of it: over the very box being typed in, and with nothing on
-   * it that puts it away. So while she types only that box is shown, at the top, with a button beside it. Return
-   * does the same.
-   */
-  private mindKeyboard(): void {
-    let leaving = 0;
-    const typed = (e: Event): HTMLInputElement | null => (e.target instanceof HTMLInputElement ? e.target : null);
-    this.element.addEventListener('focusin', (e) => {
-      if (typed(e) === null) return;
-      window.clearTimeout(leaving);
-      this.element.classList.add('is-typing');
-      this.element.classList.toggle('is-room', typed(e)?.classList.contains('menu-code') === true);
-    });
-    this.element.addEventListener('focusout', (e) => {
-      if (typed(e) === null) return;
-      window.clearTimeout(leaving);
-      // Not at once: the tap that ended it may be on a button, which mustn't move from under it.
-      leaving = window.setTimeout(() => this.element.classList.remove('is-typing', 'is-room'), 250);
-    });
-    this.element.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.isComposing) typed(e)?.blur();
-    });
-    const close = (): void => (document.activeElement as HTMLElement | null)?.blur();
-    (this.element.querySelector('.menu-done') as HTMLElement).onclick = close;
-    // A tap beside it, too.
-    this.element.addEventListener('pointerdown', (e) => {
-      if (this.element.classList.contains('is-typing') && (e.target as Element).closest('input, label, button, select') === null) close();
-    });
+  resize(): void {
+    this.stage?.resize();
   }
 
+  /** Something she should know: why a world didn't open. */
   say(words: string): void {
-    (this.element.querySelector('.menu-note') as HTMLElement).textContent = words;
-  }
-
-  private pick(kind: AntKindId): void {
-    this.saved.kind = kind;
-    for (const b of this.element.querySelectorAll<HTMLElement>('.menu-ant')) b.setAttribute('aria-checked', String(b.dataset.kind === kind));
-  }
-
-  private go(mode: 'solo' | 'room'): void {
-    const q = <T extends HTMLElement>(s: string): T => this.element.querySelector(s) as T;
-    this.saved.name = q<HTMLInputElement>('.menu-name').value.trim() || 'Ant';
-    const preset = q<HTMLSelectElement>('.menu-quality').value as Level | 'custom';
-    if (preset !== 'custom' && preset !== presetOf(this.mine.now)) this.mine.change(PRESETS[preset]);
-    this.saved.room = q<HTMLInputElement>('.menu-code').value.trim().toLowerCase();
-    if (mode === 'room' && !/^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(this.saved.room)) {
-      this.say('A room code is 3 to 24 letters, numbers or dashes, like red-ant-7.');
-      return;
-    }
-    remember(this.saved);
-    if (mode === 'solo' ? this.begun : this.saved.rooms.includes(this.saved.room)) this.choose(mode);
-    else this.askWhere(mode);
-  }
-
-  private choose(mode: 'solo' | 'room'): void {
-    const { room, name, kind, nest } = this.saved;
-    this.options.onChoose({ mode, room, name, kind, nest });
-  }
-
-  /** She begins in that world, so she says where. */
-  private askWhere(mode: 'solo' | 'room'): void {
-    this.hatch?.dispose();
-    this.hatch = new HatchPage({
-      last: this.saved.nest, players: this.options.players,
-      onChoose: (nest) => {
-        this.saved.nest = nest;
-        remember(this.saved);
-        this.choose(mode);
-      },
-      onBack: () => {
-        this.hatch?.dispose();
-        this.hatch = null;
-      },
-    });
-    this.element.append(this.hatch.element);
+    this.note = words;
+    const at = this.find('.m-note');
+    if (at !== null) at.textContent = words;
   }
 
   dispose(): void {
+    this.leaveStage();
+    this.hatch?.dispose();
     this.element.remove();
+  }
+
+  // ---- Going about -------------------------------------------------------------------
+
+  private find<E extends HTMLElement>(what: string): E | null {
+    return this.element.querySelector<E>(what);
+  }
+
+  private go(screen: Screen): void {
+    this.screen = screen;
+    this.hatch?.dispose();
+    this.hatch = null;
+    const { element } = this;
+    element.dataset.screen = screen;
+    (this.find('.m-behind') as HTMLElement).style.backgroundImage = `url("${import.meta.env.BASE_URL}menu/${BEHIND[screen]}.webp")`;
+    this.draw();
+    if (screen === 'roster' || screen === 'create') this.enterStage();
+    else this.leaveStage();
+  }
+
+  private draw(): void {
+    const page = this.find('.m-page') as HTMLElement;
+    page.innerHTML = this[this.screen]();
+    if (this.screen === 'birth') this.askWhere(page);
+    if (this.note !== '' && this.screen !== 'home' && this.screen !== 'room') this.note = '';
+    this.showHer();
+  }
+
+  /** The line on top: the way back, what this is, and whoever is playing. */
+  private head(back: Screen | null, words: string, title: string): string {
+    return `<header class="m-head">${back === null ? '<span></span>' : `<button type="button" class="m-chip" data-go="${back}">${MENU_ICONS.back}<span>${words}</span></button>`}<h2>${text(title)}</h2><button type="button" class="m-chip m-me" data-do="me">${hex(MENU_ICONS.person)}<span>${text(this.options.roster.name)}</span></button></header>`;
+  }
+
+  // ---- The pages ----------------------------------------------------------------------
+
+  private home(): string {
+    const { roster, version } = this.options, { last } = roster;
+    const big = (icon: string, words: string, small: string, action: string, first = false): string =>
+      `<button type="button" class="m-big${first ? ' is-first' : ''}" ${action}>${hex(icon)}<span><b>${words}</b>${small === '' ? '' : `<small>${text(small)}</small>`}</span></button>`;
+    return `${this.head(null, '', '')}
+      <div class="m-title"><svg class="m-comb" viewBox="0 0 300 40" aria-hidden="true"><path d="M0 27H124M176 27H300"/><path d="M150.0 2.0L158.7 7.0L158.7 17.0L150.0 22.0L141.3 17.0L141.3 7.0ZM141.3 17.0L150.0 22.0L150.0 32.0L141.3 37.0L132.7 32.0L132.7 22.0ZM158.7 17.0L167.3 22.0L167.3 32.0L158.7 37.0L150.0 32.0L150.0 22.0Z"/></svg><h1>TRADDOMIUM</h1><p>Dominion of the Ants</p></div>
+      <nav class="m-main">
+        ${last === null ? '' : big(ICONS.ant, 'Continue', `${last.character.name} · ${levelWords(last.character)} · ${roster.worldName(last.place)}`, 'data-do="continue"', true)}
+        ${big(MENU_ICONS.sprout, 'Play', last === null ? 'Hatch your first ant' : 'Choose world', last === null ? 'data-do="first"' : 'data-go="worlds"', last === null)}
+        ${big(MENU_ICONS.gear, 'Settings', '', 'data-go="settings"')}
+      </nav>
+      <p class="m-note" role="status">${text(this.note)}</p><p class="m-version">${text(version)}</p>`;
+  }
+
+  private worlds(): string {
+    const { roster, online } = this.options, { sort, place } = this;
+    const card = (id: WorldSort | 'open', picture: string, icon: string, name: string, words: string, off = false): string =>
+      `<button type="button" class="m-world" ${off ? 'disabled' : `data-sort="${id}"`} aria-pressed="${id === sort}"><img src="${import.meta.env.BASE_URL}menu/${picture}.webp" alt=""><span>${hex(icon)}<span><b>${name}</b><small>${words}</small></span></span></button>`;
+    const own = roster.worlds.map((w) => {
+      const here: Place = { mode: 'solo', world: w.id };
+      return `<button type="button" class="m-chip" data-world="${w.id}" aria-pressed="${samePlace(place, here)}"><span>${text(w.name)}</span><small>${counted(roster.charactersIn(here).length, 'ant')}</small></button>`;
+    }).join('');
+    return `${this.head('home', 'Main menu', 'Choose a world')}
+      <div class="m-worlds">
+        ${card('solo', 'worker', MENU_ICONS.hills, 'Solo world', 'Kauaʻi, all to yourself')}
+        ${card('room', 'world', ICONS.lock, 'Private room', online ? 'Play with friends by a code' : 'Coming with the game’s server', !online)}
+        ${card('open', 'title', MENU_ICONS.people, 'Online rooms', 'Open to everyone. Coming later', true)}
+      </div>
+      <div class="m-row m-own">${sort === 'solo' ? `${own}${roster.worlds.length < MOST.worlds ? '<button type="button" class="m-chip is-plain" data-do="new-world">+ New world</button>' : ''}` : '<p>You choose the code. Whoever knows it can come in.</p>'}</div>
+      <footer class="m-foot"><button type="button" class="m-chip" data-go="saves">Manage saves</button><button type="button" class="m-go" data-do="enter-place">Continue</button></footer>`;
+  }
+
+  private room(): string {
+    const { roster } = this.options, code = this.place.mode === 'room' ? this.place.room : roster.rooms[0] ?? '';
+    return `${this.head('worlds', 'Worlds', 'Private room')}
+      <section class="m-panel m-narrow">
+        <label class="m-field"><span>Room code</span><input data-field="code" maxlength="${NAME_LONG}" value="${text(code)}" placeholder="red-ant-7" autocapitalize="none" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+        <p>3 to 24 letters, numbers or dashes. The first to use a code opens the room.</p>
+        ${roster.rooms.length === 0 ? '' : `<div class="m-row">${roster.rooms.slice(0, 5).map((r) => `<button type="button" class="m-chip is-plain" data-room="${r}">${text(r)}</button>`).join('')}</div>`}
+        <p class="m-note" role="status">${text(this.note)}</p>
+        <button type="button" class="m-go" data-do="enter-room">Continue</button>
+      </section>`;
+  }
+
+  private roster(): string {
+    const { roster } = this.options, all = roster.charactersIn(this.place), her = all.find((c) => c.id === this.chosen) ?? all[0] ?? null;
+    this.chosen = her?.id ?? null;
+    const head = this.head('worlds', 'Worlds', roster.worldName(this.place) === 'Kauaʻi' ? 'My colony' : roster.worldName(this.place));
+    if (her === null) return `${head}<section class="m-panel m-narrow m-empty"><h3>Nobody lives here yet</h3><p>Every ant begins as a hatchling in a nest of your choice.</p><button type="button" class="m-go" data-do="new">Hatch your first ant</button></section>`;
+    const meters = metersOf(her), icons = { health: ICONS.heart, stamina: ICONS.bolt, food: ICONS.food, water: ICONS.water };
+    const strip = all.map((c) => `<button type="button" class="m-card" data-her="${c.id}" aria-pressed="${c.id === her.id}"><i class="m-face is-${c.kind}" style="background-image:url('${import.meta.env.BASE_URL}menu/${c.kind}.webp')"></i><span><b>${text(c.name)}</b><small>${ANT_KINDS[c.kind].name} · ${levelWords(c)}</small></span></button>`).join('');
+    return `${head}
+      <section class="m-panel m-her">
+        <div class="m-who">${hex(ICONS.ant)}<div><h3>${text(her.name)}</h3><p>${kindWords(her)}</p></div></div>
+        <div class="m-facts"><span>${MENU_ICONS.level}${her.life === null ? (this.place.mode === 'room' ? 'Lives in this room' : 'Not hatched yet') : `Level ${her.life.level}`}</span><span>${MENU_ICONS.pin}${homeOfHer(her)}</span></div>
+        ${meters.map((m) => `<div class="m-meter is-${m.id}" role="img" aria-label="${m.label} ${m.now} of ${m.most}">${icons[m.id]}<div><i style="width:${Math.min(100, (100 * m.now) / Math.max(1, m.most)).toFixed(0)}%"></i></div><b>${m.now} / ${m.most}</b></div>`).join('')}
+        ${her.life === null ? '' : `<div class="m-meter is-growth" role="img" aria-label="Growth ${growthOf(her)} percent">${MENU_ICONS.sprout}<div><i style="width:${growthOf(her)}%"></i></div><b>${growthOf(her)}%</b></div>`}
+      </section>
+      <div class="m-stage" data-stage></div>
+      <footer class="m-strip"><div class="m-cards">${strip}${all.length < MOST.characters ? '<button type="button" class="m-card is-new" data-do="new"><b>+</b><small>New</small></button>' : ''}</div>
+        <button type="button" class="m-chip m-more" data-do="more" aria-label="More about ${text(her.name)}">•••</button><button type="button" class="m-chip" data-do="change">Customize</button><button type="button" class="m-go" data-do="play">Enter world</button></footer>`;
+  }
+
+  private create(): string {
+    const draft = this.draft as Draft, old = draft.id !== null, acts: readonly (readonly [Act, string, string])[] = [['stand', 'Idle', ICONS.ant], ['walk', 'Walk', ICONS.jump], ['rest', 'Rest', ICONS.rest]];
+    return `<section class="m-panel m-make">
+        <div class="m-who">${hex(ICONS.ant)}<h3>${old ? 'Customize' : 'Create your ant'}</h3></div>
+        <label class="m-field is-beside"><span>Name</span><input data-field="name" maxlength="${NAME_LONG}" value="${text(draft.name)}" placeholder="Give her a name" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+        ${old ? '' : `<div class="m-kinds" role="radiogroup" aria-label="Kind">${ANT_KIND_IDS.map((k) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === draft.kind}">${ANT_KINDS[k].name}</button>`).join('')}</div>`}
+        <p class="m-blurb">${ANT_KINDS[draft.kind].blurb}</p>
+        <div class="m-looks" role="radiogroup" aria-label="Color"><span>Color</span>${LOOKS.map((l) => `<button type="button" role="radio" data-look="${l.id}" aria-checked="${l.id === draft.look}" aria-label="${l.name}" style="--dot:${l.swatch}"></button>`).join('')}<small>${lookOf(draft.look).name}</small></div>
+        <div class="m-acts" role="radiogroup" aria-label="Preview">${acts.map(([id, words, icon]) => `<button type="button" role="radio" data-act="${id}" aria-checked="${id === this.act}">${icon}<span>${words}</span></button>`).join('')}<button type="button" disabled>${MENU_ICONS.call}<span>Call<small>Later</small></span></button></div>
+        <p class="m-note" role="status"></p>
+        <div class="m-ends"><button type="button" class="m-chip" data-do="unmake">${MENU_ICONS.back}<span>Back</span></button><button type="button" class="m-go" data-do="made">${old ? 'Save' : 'Choose birthplace'}</button></div>
+      </section>
+      <div class="m-stage is-wide" data-stage></div>
+      <label class="m-day" aria-label="Daylight">${MENU_ICONS.sun}<input type="range" min="0" max="1" step="0.02" value="${1 - this.day}" data-day>${ICONS.rest}</label>
+      <p class="m-hint">${MENU_ICONS.turn}Drag to rotate</p>`;
+  }
+
+  private birth(): string {
+    return '';
+  }
+
+  private saves(): string {
+    const { roster } = this.options;
+    const row = (name: string, words: string, buttons: string): string => `<li><span><b>${text(name)}</b><small>${words}</small></span>${buttons}</li>`;
+    return `${this.head('worlds', 'Worlds', 'Manage saves')}
+      <section class="m-panel m-saves"><p>Your solo worlds are kept on this phone, in this browser. Rooms are kept by the game’s server.</p><ul>
+        ${roster.worlds.map((w) => row(w.name, counted(roster.charactersIn({ mode: 'solo', world: w.id }).length, 'ant'), `<button type="button" class="m-chip is-plain" data-rename="${w.id}">Rename</button><button type="button" class="m-chip is-bad" data-erase="${w.id}">Delete</button>`)).join('')}
+      </ul></section>`;
+  }
+
+  private settings(): string {
+    const { now } = this.mine, preset = presetOf(now);
+    const pick = (label: string, field: string, all: readonly { readonly id: string; readonly label: string }[], is: string): string =>
+      `<div class="m-pick"><span>${label}</span><div class="m-kinds" role="radiogroup" aria-label="${label}">${all.map((o) => `<button type="button" role="radio" data-${field}="${o.id}" aria-checked="${o.id === is}">${o.label}</button>`).join('')}</div></div>`;
+    return `${this.head('home', 'Main menu', 'Settings')}
+      <section class="m-panel m-narrow m-settings">
+        ${pick('Graphics', 'preset', preset === 'custom' ? [...LEVELS, { id: 'custom', label: 'Custom' }] : LEVELS, preset)}
+        ${pick('Max FPS', 'fps', FPS_LIMITS, now.maxFps)}
+        <p>Buttons, camera, tilt and automatic graphics are set in the game: tap the menu button at the top right.</p>
+      </section>`;
+  }
+
+  // ---- What a tap does -------------------------------------------------------------------
+
+  private press(e: Event): void {
+    const button = (e.target as Element).closest<HTMLElement>('button');
+    if (button === null || (button as HTMLButtonElement).disabled || this.hatch?.element.contains(button) === true) return;
+    const { roster } = this.options, { dataset: d } = button;
+    if (d.go !== undefined) this.go(d.go as Screen);
+    else if (d.sort !== undefined) {
+      this.sort = d.sort as WorldSort;
+      this.draw();
+    } else if (d.world !== undefined) {
+      this.place = { mode: 'solo', world: d.world };
+      this.draw();
+    } else if (d.room !== undefined) (this.find<HTMLInputElement>('[data-field="code"]') as HTMLInputElement).value = d.room;
+    else if (d.her !== undefined) {
+      this.chosen = d.her;
+      this.draw();
+    } else if (d.kind !== undefined || d.look !== undefined || d.act !== undefined) this.dress(d);
+    else if (d.preset !== undefined) {
+      if (d.preset !== 'custom') this.mine.change(PRESETS[d.preset as Level]);
+      this.draw();
+    } else if (d.fps !== undefined) {
+      this.mine.change({ maxFps: d.fps as FpsLimit });
+      this.draw();
+    } else if (d.rename !== undefined) {
+      const world = roster.worlds.find((w) => w.id === d.rename);
+      this.ask('Rename world', world?.name ?? '', (name) => roster.nameWorld(d.rename as string, name));
+    } else if (d.erase !== undefined) this.eraseWorld(d.erase);
+    else if (d.do !== undefined) this.follow(d.do);
+  }
+
+  private follow(what: string): void {
+    const { roster } = this.options, her = this.chosen === null ? null : roster.characterIn(this.place, this.chosen);
+    switch (what) {
+      case 'continue': {
+        const { last } = roster;
+        if (last !== null) this.choose(last.place, last.character);
+        break;
+      }
+      case 'first':
+        this.place = { mode: 'solo', world: roster.worlds[0].id };
+        this.make(null);
+        break;
+      case 'me': this.ask('Your name', roster.name, (name) => { roster.name = name; }); break;
+      case 'new-world': this.ask('New world', 'New colony', (name) => {
+        const world = roster.addWorld(name);
+        if (world !== null) this.place = { mode: 'solo', world: world.id };
+      }); break;
+      case 'enter-place':
+        if (this.sort === 'room') this.go('room');
+        else {
+          if (this.place.mode === 'room') this.place = { mode: 'solo', world: roster.worlds[0].id };
+          this.go('roster');
+        }
+        break;
+      case 'enter-room': {
+        const code = (this.find<HTMLInputElement>('[data-field="code"]')?.value ?? '').trim().toLowerCase();
+        if (!/^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/.test(code)) {
+          this.say('A room code is 3 to 24 letters, numbers or dashes, like red-ant-7.');
+          break;
+        }
+        this.note = '';
+        this.place = { mode: 'room', room: code };
+        this.go('roster');
+        break;
+      }
+      case 'new': this.make(null); break;
+      case 'change': if (her !== null) this.make(her); break;
+      case 'more': if (her !== null) this.eraseHer(her); break;
+      case 'play': if (her !== null) this.choose(this.place, her); break;
+      case 'unmake': this.go(roster.charactersIn(this.place).length === 0 ? 'home' : 'roster'); break;
+      case 'made': this.made(); break;
+      default:
+    }
+  }
+
+  private choose(place: Place, { id, name, kind, look, nest }: Character): void {
+    this.options.roster.play(place, id);
+    this.options.onChoose({ place, id, name, kind, look, nest });
+  }
+
+  // ---- Making somebody -----------------------------------------------------------------------
+
+  private make(her: Character | null): void {
+    const taken = this.options.roster.charactersIn(this.place).length;
+    this.draft = her === null ? { id: null, name: taken === 0 && this.options.roster.name !== 'Ant' ? this.options.roster.name : '', kind: 'worker', look: 'natural' } : { id: her.id, name: her.name, kind: her.kind, look: her.look };
+    this.act = 'stand';
+    this.go('create');
+  }
+
+  /** Something about her is changed: only what has to be is drawn anew, or the keyboard and the page would jump. */
+  private dress({ kind, look, act }: DOMStringMap): void {
+    const { draft } = this;
+    if (draft === null) return;
+    if (kind !== undefined) draft.kind = kind as AntKindId;
+    if (look !== undefined) draft.look = look as LookId;
+    if (act !== undefined) this.act = act as Act;
+    for (const [name, is] of [['kind', draft.kind], ['look', draft.look], ['act', this.act]] as const) {
+      for (const b of this.element.querySelectorAll<HTMLElement>(`[data-${name}]`)) b.setAttribute('aria-checked', String(b.dataset[name] === is));
+    }
+    (this.find('.m-blurb') as HTMLElement).textContent = ANT_KINDS[draft.kind].blurb;
+    (this.find('.m-looks small') as HTMLElement).textContent = lookOf(draft.look).name;
+    this.showHer();
+  }
+
+  private made(): void {
+    const { draft, options: { roster } } = this;
+    if (draft === null) return;
+    draft.name = (this.find<HTMLInputElement>('[data-field="name"]')?.value ?? '').trim();
+    if (draft.name === '') {
+      (this.find('.m-note') as HTMLElement).textContent = 'Give her a name first.';
+      return;
+    }
+    if (draft.id === null) this.go('birth');
+    else {
+      roster.change(this.place, draft.id, draft);
+      this.go('roster');
+    }
+  }
+
+  /** Where she hatches. Then she is played at once: nobody makes an ant to look at a list. */
+  private askWhere(page: HTMLElement): void {
+    const { draft, place, options: { roster, players } } = this;
+    this.hatch = new HatchPage({
+      last: roster.last?.character.nest ?? FIRST_HOME, players,
+      onChoose: (nest) => {
+        const her = draft === null ? null : roster.add(place, { ...draft, nest });
+        if (her !== null) this.choose(place, her);
+      },
+      onBack: () => this.go('create'),
+    });
+    page.append(this.hatch.element);
+  }
+
+  // ---- Her on her log ------------------------------------------------------------------------
+
+  private enterStage(): void {
+    if (this.stage === null) this.stage = this.options.stage?.(() => this.element.classList.add('is-live')) ?? null;
+    if (this.stage !== null) this.stage.side = this.screen === 'create' ? 'create' : 'roster';
+    this.showHer();
+  }
+
+  private leaveStage(): void {
+    this.stage?.dispose();
+    this.stage = null;
+    this.element.classList.remove('is-live');
+  }
+
+  private showHer(): void {
+    const { stage, draft, options: { roster } } = this;
+    if (stage === null) return;
+    if (this.screen === 'create' && draft !== null) {
+      stage.act = this.act;
+      stage.light(this.day);
+      stage.show({ kind: draft.kind, look: draft.look, growth: draft.id === null ? 0 : roster.characterIn(this.place, draft.id)?.life?.growth ?? 0 });
+      return;
+    }
+    const her = this.chosen === null ? null : roster.characterIn(this.place, this.chosen);
+    stage.act = 'stand';
+    stage.light(1);
+    stage.show({ kind: her?.kind ?? 'worker', look: her?.look ?? 'natural', growth: her?.life?.growth ?? (this.place.mode === 'room' ? 1 : 0) });
+  }
+
+  /** One finger turns her, two bring her nearer. */
+  private mindFingers(): void {
+    const { element, fingers } = this, apart = (): number => {
+      const [a, b] = [...fingers.values()];
+      return b === undefined ? 0 : Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    element.addEventListener('pointerdown', (e) => {
+      if ((e.target as Element).closest('[data-stage]') !== null) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    });
+    element.addEventListener('pointermove', (e) => {
+      const at = fingers.get(e.pointerId);
+      if (at === undefined) return;
+      const was = apart(), dx = e.clientX - at.x, dy = e.clientY - at.y;
+      at.x = e.clientX;
+      at.y = e.clientY;
+      if (fingers.size === 1) this.stage?.turn(dx, dy);
+      else if (was > TAP) this.stage?.zoom(1 + (apart() - was) * PINCH);
+    });
+    for (const end of ['pointerup', 'pointercancel'] as const) element.addEventListener(end, (e) => fingers.delete(e.pointerId));
+    element.addEventListener('wheel', (e) => this.stage?.zoom(e.deltaY < 0 ? 1.08 : 0.93), { passive: true });
+    element.addEventListener('input', (e) => {
+      const { target } = e;
+      if (!(target instanceof HTMLInputElement) || target.dataset.day === undefined) return;
+      this.day = 1 - Number(target.value);
+      this.stage?.light(this.day);
+    });
+  }
+
+  // ---- Little windows --------------------------------------------------------------------------
+
+  private open(inside: string): HTMLElement {
+    const modal = this.find('.m-modal') as HTMLElement;
+    modal.innerHTML = `<section class="m-panel" role="dialog" aria-modal="true">${inside}</section>`;
+    modal.hidden = false;
+    return modal;
+  }
+
+  private shut(): void {
+    const modal = this.find('.m-modal') as HTMLElement;
+    modal.hidden = true;
+    modal.replaceChildren();
+  }
+
+  private ask(title: string, value: string, then: (value: string) => void): void {
+    const modal = this.open(`<h3>${title}</h3><label class="m-field"><input data-field="ask" maxlength="${NAME_LONG}" value="${text(value)}" aria-label="${title}" autocomplete="off" spellcheck="false" enterkeyhint="done"></label><div class="m-ends"><button type="button" class="m-chip" data-no>Cancel</button><button type="button" class="m-go" data-yes>Save</button></div>`);
+    (modal.querySelector('[data-no]') as HTMLElement).onclick = () => this.shut();
+    (modal.querySelector('[data-yes]') as HTMLElement).onclick = () => {
+      const now = (modal.querySelector('input') as HTMLInputElement).value.trim();
+      this.shut();
+      if (now === '') return;
+      then(now);
+      this.draw();
+    };
+  }
+
+  /** There is no getting it back, so it takes a second tap, on a button that says what goes. */
+  private sure(title: string, words: string, button: string, then: () => void): void {
+    const modal = this.open(`<h3>${text(title)}</h3><p>${text(words)}</p><div class="m-ends"><button type="button" class="m-chip" data-no>Keep</button><button type="button" class="m-chip is-bad" data-yes>${text(button)}</button></div>`);
+    (modal.querySelector('[data-no]') as HTMLElement).onclick = () => this.shut();
+    (modal.querySelector('[data-yes]') as HTMLElement).onclick = () => {
+      this.shut();
+      then();
+      this.draw();
+    };
+  }
+
+  private eraseHer(her: Character): void {
+    const { roster } = this.options, { place } = this;
+    const words = place.mode === 'room' ? 'She is only taken off this list. Her life in the room is kept by the server.' : 'Her level, quests and everything she has done are gone for good. The world and your other ants stay.';
+    this.sure(`Delete ${her.name}?`, words, `Delete ${her.name}`, () => {
+      roster.forget(place, her.id);
+      this.chosen = null;
+    });
+  }
+
+  private eraseWorld(id: string): void {
+    const { roster } = this.options, place: Place = { mode: 'solo', world: id }, many = roster.charactersIn(place).length;
+    this.sure(`Delete ${roster.worldName(place)}?`, many === 0 ? 'Nobody lives there yet.' : `The world and ${counted(many, 'ant')} in it are gone for good.`, 'Delete world', () => {
+      roster.forgetWorld(id);
+      if (placeKey(this.place) === id) this.place = { mode: 'solo', world: roster.worlds[0].id };
+    });
+  }
+
+  // ---- Typing -------------------------------------------------------------------------------------
+
+  /**
+   * A phone held sideways has a keyboard over more than half of it: over the very box being typed in, and with nothing on
+   * it that puts it away. So while she types only that box is shown, at the top, with a button beside it. Return does the same.
+   */
+  private mindKeyboard(): void {
+    const { element } = this, typed = (e: Event): HTMLInputElement | null => (e.target instanceof HTMLInputElement && e.target.dataset.field !== undefined ? e.target : null);
+    let leaving = 0;
+    element.addEventListener('focusin', (e) => {
+      const field = typed(e);
+      if (field === null) return;
+      window.clearTimeout(leaving);
+      element.classList.add('is-typing');
+      for (const label of element.querySelectorAll('.m-field')) label.classList.toggle('is-typed', label.contains(field));
+    });
+    element.addEventListener('focusout', (e) => {
+      if (typed(e) === null) return;
+      window.clearTimeout(leaving);
+      // Not at once: the tap that ended it may be on a button, which mustn't move from under it.
+      leaving = window.setTimeout(() => element.classList.remove('is-typing'), 250);
+    });
+    element.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) typed(e)?.blur();
+    });
+    element.addEventListener('pointerdown', (e) => {
+      if (element.classList.contains('is-typing') && (e.target as Element).closest('input, button') === null) (document.activeElement as HTMLElement | null)?.blur();
+    });
+    element.addEventListener('focusout', (e) => {
+      const field = typed(e);
+      if (field?.dataset.field === 'name' && this.draft !== null) this.draft.name = field.value.trim();
+    });
   }
 }

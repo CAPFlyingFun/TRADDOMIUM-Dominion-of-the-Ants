@@ -20,6 +20,12 @@ export class FrameCount {
   private longest = 0;
   private readonly longestOnes: number[] = [];
 
+  /** From the beginning: what was before doesn't count. */
+  clear(): void {
+    this.now = this.slowest = this.frames = this.time = this.longest = 0;
+    this.longestOnes.length = 0;
+  }
+
   /** Once a frame, with what it really took, s. */
   add(rawDt: number): void {
     if (!(rawDt > 0) || rawDt > AWAY) return;

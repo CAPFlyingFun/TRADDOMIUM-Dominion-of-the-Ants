@@ -594,9 +594,9 @@ export class Host {
     return { ...newLife(id, ant, player, siteOf(nest)?.name ?? FIRST_HOME), growth: this.bornAs };
   }
 
-  /** In a world of one's own everybody but its maker is a test helper (`dev/Helpers.ts`). */
+  /** In a world of one's own whoever comes along with the player is a helper (`dev/Helpers.ts`). The others are characters of hers, one at a time (`app/roster.ts`). */
   private isHelper(player: string): boolean {
-    return this.alone && player !== this.creator;
+    return this.alone && player.startsWith('helper-');
   }
 
   private welcome(link: Connection, member: Member, nowMs: number): void {
@@ -1274,8 +1274,8 @@ export class Host {
   /** Times in a save are on the caller's clock, so only a caller with a wall clock should keep one. */
   save(nowMs: number): RoomSave | null {
     if (this.creator === '') return null;
-    // In a world of her own the others are test helpers, who come anew each time.
-    const people = [...this.members.values()].filter((m) => !this.alone || m.player === this.creator).map((m) => ({
+    // In a world of her own the helpers come anew each time.
+    const people = [...this.members.values()].filter((m) => !this.isHelper(m.player)).map((m) => ({
       player: m.player, id: m.id, name: m.name, ant: m.ant,
       seenAt: m.link === null ? m.seenAt : nowMs, pose: m.hasPlace ? { ...m.pose } : null, life: m.life, profile: m.profile,
       // Nobody knows yet how high she is there.
