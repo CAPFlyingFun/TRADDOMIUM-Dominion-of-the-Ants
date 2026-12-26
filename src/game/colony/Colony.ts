@@ -1,0 +1,675 @@
+/**
+ * THE LIVING COLONY, on the phone that walks it: twelve nestmates who go about their own business in and round the nest that is
+ * dug near the player (Joshua, 2026-12-26). Who they are, how it is with them and what they bring home the host keeps
+ * (`Household.ts`); it doesn't know the ground, so here their bodies are moved.
+ *
+ *   mind.ts     what each of them wants to do next, and who comes when somebody calls
+ *   errands.ts  what that is, step by step        calls.ts   those who have been called
+ *   Walker.ts   her body and how she gets about   route.ts, places.ts   which way, and where to
+ *
+ * AS LITTLE AS CAN BE SEEN. Those who are near the player and in sight take every step. The others are moved along their way by
+ * the clock, a few times a second. With the player so far off that nobody could come if she called, nobody stirs at all, and
+ * when she comes back they are where their day has brought them by then. Never more than `THINKS` ms of a frame go into finding ways.
+ *
+ * THEY LEAVE ENOUGH: no seed from right by the nest, none near the player, and never the one she is being shown; from drops and
+ * plants no more than half (`Household.ts`).
+ *
+ * Another phone's nestmates are drawn as it says they are (`WorldLink.matesAbout`).
+ *
+ * Pure, but for the parts of the world it is handed.
+ */
+import { world, type WorldPoint } from '../../engine/world/coords';
+import { poseOf, type AntBody } from '../ants/body';
+import type { AntKindId } from '../ants/kinds';
+import { fadeReach } from '../ants/crowd';
+import type { Loads } from '../carry/Loads';
+import { graspOf } from '../carry/Loads';
+import { stationFor, type Gauge } from '../carry/team';
+import { mostFor } from '../carry/weight';
+import type { Hunt } from '../fight/contract';
+import type { Forage } from '../forage/Forage';
+import { FOODS, foodOf } from '../forage/foods';
+import { FEEDING, offersOf } from '../forage/offers';
+import type { GroundDetail } from '../ground/GroundDetail';
+import type { Growing } from '../ground/plantSolids';
+import { inward, nearestOn } from '../ground/load';
+import { newHit, type SurfaceWorld } from '../ground/surface';
+import { addressOf, spanOf, squareMiddle } from '../ground/thingName';
+import { CRUMBS } from '../ground/things';
+import { nearestDew, nearestSeed } from '../guide/look';
+import type { Harvest, Remains } from '../harvest/contract';
+import type { Habitat } from '../../engine/world/habitat';
+import type { Ask } from '../life/happenings';
+import type { Life } from '../life/life';
+import type { NestSite } from '../nest/catalog';
+import type { HomeNest } from '../nest/HomeNest';
+import type { Nest } from '../nest/Nest';
+import type { RemoteAnt, WorldLink } from '../net/link';
+import type { Walks } from '../net/MateLine';
+import { newWirePose, STEPS_PER_CM, directionsOf, toWire, unpackTurn, type WirePose } from '../net/pose';
+import { spotOf } from '../net/things';
+import { WET_SAND, type WorldSettings } from '../settings';
+import type { PathWorld, Place } from '../trail/path';
+import { v3, type Vec3 } from '../vec';
+import { CallState } from './calls';
+import { COLONY, mateName, type Activity, type Call, type CallNow, type ColonyCost, type MateReport } from './contract';
+import { carriesOn, errandOf, goesBackFor, placeByDay, type Around, type Find, type Meal } from './errands';
+import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Day, type Wish } from './mind';
+import type { Post } from './places';
+import { mouthBetween, Trodden } from './route';
+import { Walker, type Body, type Grounds } from './Walker';
+
+const { takes, ranges } = COLONY_NUMBERS;
+
+/** ms of a frame for finding ways. */
+const THINKS = 0.7;
+/** cm. With the player farther from the nest than this nobody stirs. A little more than they could run when she calls. */
+const AWAKE = 850;
+/** Seconds they may have stood still and still go on from where they are. After more their day has gone on without them. */
+const GOES_ON = 25;
+/** Those who are moved along are moved every so many frames. */
+const EVERY = 6;
+/** Whether she is in sight is looked at every so many frames, and for so long after, s, she counts as seen. */
+const LOOKS_EVERY = 5, SEEN_FOR = 0.6;
+/** cm more than anybody is drawn, for one who walks into sight. */
+const SPARE = 8;
+/** cm between two places on the line of sight that are looked at. */
+const SIGHT = 0.7;
+/** The drops round the player are listed every so many frames. */
+const DROPS_EVERY = 20;
+/** Seconds nobody goes for what there was none of. */
+const NONE_FOR = 75;
+/** Plants with something sweet that an ant without wings can get at. */
+const SWEET: ReadonlySet<string> = new Set([...FEEDING].filter((family) => family !== 'grass' && family !== 'flower'));
+/** Squares of small things that are laid out round where somebody looks for a seed, each way, and so many in one go. */
+const SEED_RINGS = 2, AT_ONCE = 2;
+/** The seed she is being shown is one that lies this near to the mark over it, cm. */
+const SHOWN = 2.5;
+/** What a thing weighs whose weight nobody knows, mg. */
+const SOME = 15;
+
+export interface ColonyOptions {
+  readonly link: Pick<WorldLink, 'mates' | 'stock' | 'things' | 'worldMs' | 'settings' | 'me' | 'others'>;
+  readonly detail: Pick<GroundDetail, 'heightAt' | 'lying' | 'growing'>;
+  readonly home: Pick<HomeNest, 'site' | 'nest' | 'holds'>;
+  readonly forage: Pick<Forage, 'offers' | 'isBare'>;
+  readonly loads: Pick<Loads, 'loadOf' | 'dropSpot'>;
+  readonly surface: SurfaceWorld;
+  readonly habitatAt: (at: WorldPoint) => Habitat;
+  /** The ways through the nest that is dug. */
+  readonly path: () => PathWorld;
+  /** The measures of one of this kind, or null while there is nothing of any. */
+  readonly gauge: (kind: AntKindId) => Gauge | null;
+  /** What there is to bite, once somebody has bitten it. */
+  readonly hunt: () => Hunt | null;
+  /** What lies dead. Left out: nobody can cut anything off it. */
+  readonly harvest?: () => Harvest | null;
+  readonly clock?: () => number;
+}
+
+/** One frame. */
+export interface ColonyFrame {
+  readonly her: AntBody;
+  /** Her length, cm. */
+  readonly length: number;
+  readonly dt: number;
+  /** Where the picture is taken from. */
+  readonly eye: Body;
+  /** Something outside the nest is in it. */
+  readonly outside: boolean;
+  /** How many of them are to be walked (Settings → DEV), 12 as a rule. */
+  readonly many: number;
+  /** Where the things are that she is being shown. */
+  readonly shown: readonly WorldPoint[];
+  /** An animal that is about, for soldiers to have a look at. */
+  readonly trouble: Place | null;
+}
+
+/** One of them as the rest of the game sees her: like any other ant. */
+interface Shown {
+  readonly id: string;
+  readonly name: string;
+  readonly color: string;
+  readonly kind: AntKindId;
+  readonly growth: number;
+  pose: ReturnType<typeof poseOf>;
+}
+
+const q = { x: 0, y: 0, z: 0, w: 1 };
+
+export class Colony implements Around, Grounds {
+  private walkers: Walker[] = [];
+  private readonly shows = new Map<Walker, Shown>();
+  private walks: Walks | null = null;
+  readonly trodden = new Trodden();
+  private frame = 0;
+  private f!: ColonyFrame;
+  /** They stand still: the player is far off, or something else is being tried out. Since when, s. */
+  private still: number | null = null;
+  private readonly wire = new Map<Walker, WirePose>();
+  /** By walker: seconds since she was last in sight. */
+  private readonly unseen = new Map<Walker, number>();
+  /** What somebody is after already, by name, and which post is whose. */
+  private readonly claimed = new Map<string, Walker>();
+  private readonly posts = new Map<Walker, number>();
+  /** Until when there is none of it, as far as they know, s. */
+  private readonly none = new Map<Wish, number>();
+  private sweets: Meal[] | null = null;
+  private plants: Growing[] | null = null;
+  private readonly calls = new Map<string, CallState>();
+  private readonly told = new Map<string, CallNow>();
+  private readonly off: () => void;
+  /** The drops that lie near the player, where those are who take every step. */
+  private drops: { readonly name: string; readonly body: Body; readonly length: number }[] = [];
+  private began = 0;
+  private cost_: ColonyCost | null = null;
+  private readonly hit = newHit();
+  private readonly neighbours: { body: Body; length: number }[] = [];
+  private readonly clock: () => number;
+
+  constructor(private readonly options: ColonyOptions) {
+    this.clock = options.clock ?? ((): number => performance.now());
+    this.off = options.link.mates.onCalled((call) => this.called(call));
+  }
+
+  // ---- What they ask of the world ----------------------------------------------------
+
+  get seconds(): number {
+    return this.options.link.worldMs() / 1000;
+  }
+
+  get site(): NestSite {
+    return this.options.home.site;
+  }
+
+  get nest(): Nest {
+    return this.options.home.nest;
+  }
+
+  get surface(): SurfaceWorld {
+    return this.options.surface;
+  }
+
+  get settings(): WorldSettings {
+    return this.options.link.settings.now;
+  }
+
+  get path(): PathWorld {
+    return this.options.path();
+  }
+
+  readonly heightAt = (at: WorldPoint): number => this.options.detail.heightAt(at);
+
+  holds(at: WorldPoint, height: number): boolean {
+    return this.options.home.holds(at, height);
+  }
+
+  readonly enough = (): boolean => this.clock() - this.began > THINKS;
+
+  near(of: Walker): readonly { readonly body: Body; readonly length: number }[] {
+    const { neighbours, f } = this, { at, height } = of.body;
+    neighbours.length = 0;
+    const by = (body: Body, length: number): void => {
+      if (Math.abs(body.at.wx - at.wx) < 2 && Math.abs(body.at.wz - at.wz) < 2 && Math.abs(body.height - height) < 2) neighbours.push({ body, length });
+    };
+    for (const w of this.walkers) if (w !== of && w.close) by(w.body, w.length);
+    // Water holds nobody up, and whoever walks into a drop stops there.
+    for (const o of this.drops) if (o.name !== of.meal) by(o.body, o.length);
+    // Round the player they make a wider way: she is not to be run into.
+    by(f.her, f.length * 1.5);
+    return neighbours;
+  }
+
+  isGood(at: WorldPoint): boolean {
+    return this.surface.waterAt(at) === null && this.heightAt(at) > WET_SAND.top + WET_SAND.fade + 2;
+  }
+
+  isTaken(at: WorldPoint, height: number, by: Walker): boolean {
+    if (this.walkers.some((w) => w !== by && Math.hypot(w.body.at.wx - at.wx, w.body.at.wz - at.wz) < 1 && Math.abs(w.body.height - height) < 2)) return true;
+    return this.surface.nearest(at, height + 0.35, this.hit).distance < 0.22;
+  }
+
+  lifeOf(w: Walker): Life {
+    return this.options.link.mates.lifeOf(w.name);
+  }
+
+  dayOf(w: Walker): Day {
+    return dayOf(this.site.seed, w.n, w.kind, this.seconds);
+  }
+
+  ask(w: Walker, ask: Ask): void {
+    const { mates } = this.options.link;
+    // Where she is counts for whether she can.
+    mates.tellNow([this.reportOf(w)]);
+    mates.ask(w.name, ask);
+  }
+
+  leftIn(name: string): number {
+    const { stock, worldMs } = { stock: this.options.link.stock, worldMs: this.options.link.worldMs() };
+    return stock.left(name, worldMs);
+  }
+
+  fullOf(name: string): number {
+    return FOODS[foodOf(name) ?? 'dew'].holds;
+  }
+
+  noneOf(wish: Wish): void {
+    this.none.set(wish, this.seconds + NONE_FOR);
+  }
+
+  private has(wish: Wish): boolean {
+    return (this.none.get(wish) ?? -1) < this.seconds;
+  }
+
+  get harvest(): Harvest | null {
+    return this.options.harvest?.() ?? null;
+  }
+
+  get remains(): Remains | null {
+    const { at } = this.site;
+    return this.harvest?.remains.find(({ left, bites }) => left > 0 && bites.length > 0 && Math.hypot(bites[0].at.x - at.wx, bites[0].at.z - at.wz) < ranges.meatWithin) ?? null;
+  }
+
+  hasInJaws(w: Walker): { readonly name: string; readonly mg: number } | null {
+    const load = this.options.loads.loadOf(w.name);
+    return load === null ? null : { name: load.name, mg: load.mg > 0 ? load.mg : SOME };
+  }
+
+  /** The nearest of those who are out for something and have nobody with them. */
+  company(w: Walker): Walker | null {
+    const out = this.walkers.filter((o) => o !== w && o.kind === 'worker' && !o.inNest && (o.wish === 'explores' || o.wish === 'seed' || o.wish === 'sweet' || o.wish === 'dew' || o.wish === 'meat'));
+    return out.sort((a, b) => w.farFrom(a.body) - w.farFrom(b.body))[0] ?? null;
+  }
+
+  postOf(w: Walker, posts: readonly Post[]): Post {
+    const taken = new Set([...this.posts].filter(([o]) => o !== w && o.wish === 'guards').map(([, i]) => i));
+    let i = 0;
+    while (i < posts.length - 1 && taken.has(i)) i += 1;
+    this.posts.set(w, i);
+    return posts[i];
+  }
+
+  get disturbance(): Place | null {
+    return this.f.trouble;
+  }
+
+  // ---- Looking for something -----------------------------------------------------------
+
+  /** Is it somebody's already, or not for them to take? */
+  private isSpokenFor(name: string, by: Walker): boolean {
+    const { link } = this.options, after = this.claimed.get(name), address = addressOf(name), { f, site } = this;
+    if (address === null || (after !== undefined && after !== by) || link.things.has(name)) return true;
+    const { wx, wz } = squareMiddle(address), half = spanOf(address.size) / 2;
+    return Math.hypot(wx - site.at.wx, wz - site.at.wz) < takes.seedFrom || Math.hypot(wx - f.her.at.wx, wz - f.her.at.wz) < takes.fromHer
+      || f.shown.some((s) => Math.abs(s.wx - wx) < half + SHOWN && Math.abs(s.wz - wz) < half + SHOWN);
+  }
+
+  *findSeed(w: Walker, near: WorldPoint): Generator<undefined, Find | null> {
+    const { detail: { lying } } = this.options, span = spanOf(CRUMBS), cx = Math.floor(near.wx / span), cz = Math.floor(near.wz / span);
+    let made = 0;
+    // What lies there is laid out where the player is anyway. Elsewhere it is, a little at a time, as somebody comes to look.
+    for (let iz = cz - SEED_RINGS; iz <= cz + SEED_RINGS; iz += 1) for (let ix = cx - SEED_RINGS; ix <= cx + SEED_RINGS; ix += 1) {
+      if (lying.has(CRUMBS, ix, iz)) continue;
+      lying.square(CRUMBS, ix, iz);
+      if ((made += 1) % AT_ONCE === 0) yield* w.rests();
+    }
+    const seed = nearestSeed(lying, { at: near, height: this.heightAt(near) }, mostFor(w.kind, this.settings), (name) => this.isSpokenFor(name, w));
+    if (seed === null) return null;
+    this.claimed.set(seed.name, w);
+    return this.find(seed.name);
+  }
+
+  private find(name: string): Find | null {
+    const { lying } = this.options.detail, laid = lying.lying.get(name);
+    if (laid !== undefined) return laid;
+    const load = lying.load(name);
+    return load === null ? null : { load, at: load.home };
+  }
+
+  *findMeal(w: Walker, what: 'sweet' | 'dew'): Generator<undefined, Meal | null> {
+    const worth = (name: string): boolean => this.leftIn(name) > takes.worth * this.fullOf(name) && (this.claimed.get(name) ?? w) === w, { at: home } = this.site;
+    let meal: Meal | null = null;
+    if (what === 'dew') {
+      const from = w.inNest ? home : w.body.at, drop = nearestDew({ at: from, height: 0 }, (name) => worth(name) && !this.options.forage.isBare(name), (at) => this.heightAt(at));
+      if (drop !== null && Math.hypot(drop.at.wx - home.wx, drop.at.wz - home.wz) < ranges.far + 40) {
+        const known = [...this.options.forage.offers()].find((o) => o.name === drop.name), at = known?.at ?? v3(drop.at.wx, drop.height + drop.round * 0.45, drop.at.wz);
+        meal = { name: drop.name, at, round: drop.round * Math.max(0.35, Math.cbrt(this.leftIn(drop.name) / this.fullOf(drop.name))), foot: { at: drop.at, height: drop.height } };
+      }
+    } else {
+      yield* this.scout(w);
+      const { body } = w;
+      meal = (this.sweets ?? []).filter(({ name }) => worth(name)).sort((a, b) => Math.hypot(a.at.x - body.at.wx, a.at.z - body.at.wz) - Math.hypot(b.at.x - body.at.wx, b.at.z - body.at.wz))[0] ?? null;
+    }
+    if (meal !== null) this.claimed.set(meal.name, w);
+    return meal;
+  }
+
+  /** What is sweet and low enough round the nest: looked over once, a plant at a time. */
+  private *scout(w: Walker): Generator<undefined, void> {
+    if (this.sweets !== null) return;
+    const { detail, surface, habitatAt } = this.options, { at: home } = this.site, found: Meal[] = [];
+    this.plants ??= detail.growing(home, takes.sweetWithin, SWEET);
+    for (const plant of this.plants) {
+      const [offer] = offersOf([plant], surface, habitatAt);
+      yield* w.rests();
+      if (offer === undefined) continue;
+      const { at, out, round, name } = offer, foot = world(at.x + out.x * (round + 0.5), at.z + out.z * (round + 0.5)), height = this.heightAt(foot);
+      if (at.y - height < takes.low && out.y > -0.5) found.push({ name, at, round, foot: { at: foot, height } });
+    }
+    this.sweets = found;
+  }
+
+  *take(w: Walker, { load, at }: Find): Generator<undefined, boolean> {
+    const { link } = this.options, l = w.length, near = load.size * 0.8 + 0.4 * l + 0.1;
+    if (!(yield* w.goes({ at: world(at.wx, at.wz), height: at.height }, near))) return false;
+    yield* w.turns(v3(at.wx - w.body.at.wx, at.height - w.body.height, at.wz - w.body.at.wz), 4);
+    const gauge = this.options.gauge(w.kind), had = link.things.get(load.name), { body } = w;
+    if (gauge === null || had?.by !== undefined || had?.in !== undefined) return false;
+    const mouth = v3(body.at.wx + body.forward.x * 0.43 * l - at.wx, body.height + 0.2 * l - at.height, body.at.wz + body.forward.z * 0.43 * l - at.wz), grip = v3();
+    nearestOn(load, inward(at, mouth, v3()), grip);
+    link.mates.tellNow([this.reportOf(w)]);
+    link.mates.grab(w.name, load.name, graspOf(load, stationFor(load, at, grip, body), at, body, gauge));
+    for (let t = 0; t < 2.5; t += w.dt) {
+      yield* w.rests();
+      if (this.hasInJaws(w)?.name !== load.name) continue;
+      w.holds = load.name;
+      w.weighs = load.mg;
+      yield* w.stays(0.5);
+      return true;
+    }
+    return false;
+  }
+
+  letGo(w: Walker): string | null {
+    const has = this.hasInJaws(w), { body } = w, l = w.length, { up, forward } = body;
+    w.holds = null;
+    w.weighs = 0;
+    if (has === null) return null;
+    // Where it is drawn, if it is, and else before her jaws.
+    const drawn = w.close ? this.options.loads.dropSpot(w.name) : undefined;
+    const spot = drawn ?? spotOf(body.at.wx + (forward.x * 0.5 + up.x * 0.3) * l, body.height + (forward.y * 0.5 + up.y * 0.3) * l, body.at.wz + (forward.z * 0.5 + up.z * 0.3) * l, up, forward);
+    this.options.link.mates.drop(w.name, spot);
+    return has.name;
+  }
+
+  // ---- Every frame -----------------------------------------------------------------------
+
+  /** Once a frame, when the player has moved. */
+  update(f: ColonyFrame): void {
+    const { link: { mates } } = this.options, { site } = this, began = this.clock();
+    this.f = f;
+    this.frame += 1;
+    this.began = began;
+    mates.offer(f.many > 0 ? site.name : null);
+    if (mates.walks !== this.walks) this.begin(mates.walks);
+    if (this.walkers.length > f.many || (this.walks !== null && this.walkers.length < f.many)) this.count(f.many);
+    if (this.walkers.length === 0) return;
+    const far = Math.hypot(f.her.at.wx - site.at.wx, f.her.at.wz - site.at.wz), busy = [...this.calls.values()].some((c) => c.team.length > 0);
+    if (far > AWAKE && !busy) {
+      this.still ??= this.seconds;
+      this.cost_ = null;
+      return;
+    }
+    if (this.still !== null) {
+      const since = this.seconds - this.still;
+      this.still = null;
+      if (since > GOES_ON) for (const w of this.walkers) this.place(w);
+    }
+    this.passCalls(f.dt);
+    if (this.frame % DROPS_EVERY === 0) this.drops = [...this.options.forage.offers()].filter((o) => o.drop && this.leftIn(o.name) > 0).map(({ name, at, round }) => ({ name, body: { at: world(at.x, at.z), height: at.y }, length: round * 2 }));
+    let thinks = 0, close = 0;
+    for (const w of this.walkers) {
+      w.owed += f.dt;
+      if ((this.frame + w.n) % LOOKS_EVERY === 0) this.lookFor(w);
+      if (!w.close && (this.frame + w.n) % EVERY !== 0) continue;
+      if (w.close) close += 1;
+      if (w.work === null) {
+        const from = this.clock();
+        this.choose(w);
+        thinks += this.clock() - from;
+      }
+      const dt = w.owed;
+      w.owed = 0;
+      w.tick(dt);
+    }
+    mates.tell(this.walkers.map((w) => this.reportOf(w)));
+    const took = this.clock() - began;
+    this.count_(close, thinks, took - thinks);
+  }
+
+  /** The ants of another nest, or the same ones anew. */
+  private begin(walks: Walks | null): void {
+    this.walks = walks;
+    this.walkers = [];
+    for (const map of [this.shows, this.unseen, this.claimed, this.posts, this.none, this.calls, this.wire, this.told]) map.clear();
+    this.sweets = this.plants = null;
+    this.trodden.clear();
+    this.still = null;
+  }
+
+  /** So many of them are walked. */
+  private count(many: number): void {
+    const { walks } = this;
+    if (walks === null || walks.nest !== this.site.name) return;
+    for (const w of this.walkers.splice(many)) this.drop(w);
+    while (this.walkers.length < many) {
+      const n = this.walkers.length + 1, w = new Walker(mateName(walks.nest, n), n, COLONY[n - 1], this), state = walks.mates.find((m) => m.n === n);
+      this.walkers.push(w);
+      w.piece = this.dayOf(w).piece;
+      w.wish = this.dayOf(w).wish;
+      if (state?.at !== undefined && walks.since !== null && walks.since < GOES_ON) this.standAt(w, state.at, state.doing);
+      else this.place(w);
+    }
+  }
+
+  private drop(w: Walker): void {
+    if (this.hasInJaws(w) !== null) this.letGo(w);
+    this.shows.delete(w);
+    this.wire.delete(w);
+    this.posts.delete(w);
+    for (const [name, by] of this.claimed) if (by === w) this.claimed.delete(name);
+  }
+
+  /** Where she stood when she was walked last. */
+  private standAt(w: Walker, at: WirePose, doing: Activity): void {
+    const up = v3(), forward = v3();
+    directionsOf(unpackTurn(at.turn, q), up, forward);
+    w.put(world(at.x / STEPS_PER_CM, at.z / STEPS_PER_CM), at.height / STEPS_PER_CM, forward);
+    // Who lay asleep sleeps on.
+    if (doing === 'rests') w.wish = 'rests';
+    if (doing === 'rests' && at.repose > 0) w.lies('sleep');
+  }
+
+  /** Where her day has brought her by now. */
+  private place(w: Walker): void {
+    if (this.hasInJaws(w) !== null) this.letGo(w);
+    const day = this.dayOf(w), { her, eye } = this.f, out = !this.holds(her.at, her.height + 0.2);
+    w.piece = day.piece;
+    w.wish = this.can(w, day.wish) ? day.wish : 'explores';
+    w.chosen += 1;
+    const { at, height } = placeByDay(w, this, (p) => !out || Math.min(Math.hypot(p.wx - her.at.wx, p.wz - her.at.wz), Math.hypot(p.wx - eye.at.wx, p.wz - eye.at.wz)) > fadeReach(w.length, this.f.length).gone + SPARE);
+    const turn = dice(this.site.seed, w.n, 30 + w.chosen) * Math.PI * 2;
+    w.put(at, height, v3(Math.cos(turn), 0, Math.sin(turn)));
+    if (w.wish === 'rests' && day.until - this.seconds > 20) w.lies('sleep');
+    w.doing = w.wish === 'rests' ? 'rests' : w.doing;
+    w.work = errandOf(w, this);
+  }
+
+  private can(w: Walker, wish: Wish): boolean {
+    const at = this.walkers.reduce((sum, o) => sum + (o !== w && o.wish === wish ? 1 : 0), 0);
+    return at < COLONY_NUMBERS.most[wish];
+  }
+
+  /** She is done with something. What next? */
+  private choose(w: Walker): void {
+    for (const [name, by] of this.claimed) if (by === w) this.claimed.delete(name);
+    w.meal = null;
+    const day = this.dayOf(w), left = w.left === null ? null : this.find(w.left);
+    w.piece = day.piece;
+    w.chosen += 1;
+    if (this.hasInJaws(w) !== null) {
+      w.wish = 'seed';
+      w.work = carriesOn(w, this);
+      return;
+    }
+    if (left !== null) {
+      w.wish = 'seed';
+      w.work = goesBackFor(w, this, left);
+      return;
+    }
+    w.left = null;
+    const home: AtHome = {
+      at: (wish) => this.walkers.reduce((sum, o) => sum + (o !== w && o.wish === wish ? 1 : 0), 0),
+      has: (wish) => this.has(wish) && (wish !== 'meat' || this.remains !== null) && (wish !== 'sweet' || this.sweets === null || this.sweets.length > 0), company: this.has('escorts') && this.company(w) !== null,
+    };
+    w.wish = chooses(w.kind, day, this.lifeOf(w), home, dice(this.site.seed, w.n, 1000 + w.chosen * 7 + day.piece));
+    w.work = errandOf(w, this);
+  }
+
+  // ---- In sight or not --------------------------------------------------------------------
+
+  private lookFor(w: Walker): void {
+    const { f: { her, eye, length } } = this, far = Math.min(w.farFrom(her), w.farFrom(eye)), near = far < fadeReach(w.length, length).gone + SPARE;
+    const seen = near && this.isSeen(w);
+    this.unseen.set(w, seen ? 0 : (this.unseen.get(w) ?? Infinity) + LOOKS_EVERY * this.f.dt);
+    // Who is at it takes every step whether she can be seen or not: down a worm's tunnel for one.
+    w.comesNear((near && (this.unseen.get(w) ?? Infinity) < SEEN_FOR) || (w.doing === 'fights' && far < 100) || (w.doing === 'answers' && far < 30));
+  }
+
+  /** Is there nothing but air between the eye and her? In the open plants may hide her, and that is well. */
+  private isSeen(w: Walker): boolean {
+    const { f: { eye, outside } } = this, within = w.inNest, eyeIn = this.holds(eye.at, eye.height);
+    if (!within && !eyeIn) return true;
+    if (!within && !outside) return false;
+    const { at, height, up } = w.body, over = w.length * 0.35, dx = at.wx + up.x * over - eye.at.wx, dy = height + up.y * over - eye.height, dz = at.wz + up.z * over - eye.at.wz, far = Math.hypot(dx, dy, dz), steps = Math.ceil(far / SIGHT);
+    const p = { wx: 0, wz: 0 } as { wx: number; wz: number };
+    for (let i = 1; i < steps; i += 1) {
+      const t = i / steps, y = eye.height + dy * t;
+      p.wx = eye.at.wx + dx * t;
+      p.wz = eye.at.wz + dz * t;
+      if (y < this.heightAt(p as WorldPoint) && !this.holds(p as WorldPoint, y)) return false;
+    }
+    return true;
+  }
+
+  /** She isn't to be drawn: there is soil between her and the eye. */
+  hides(id: string): boolean {
+    const w = this.walkers.find((o) => o.name === id);
+    return w !== undefined && !w.close;
+  }
+
+  /** All of them, as other ants are (`net/link.ts`). The same objects every time. */
+  ants(): readonly RemoteAnt[] {
+    if (this.still !== null) return NOBODY;
+    return this.walkers.map((w) => {
+      let shown = this.shows.get(w);
+      if (shown === undefined) this.shows.set(w, shown = { id: w.name, name: 'Nestmate', color: '#d9b08c', kind: w.kind, growth: 1, pose: poseOf(w.body) });
+      shown.pose = w.body.mode === 'air' ? { ...poseOf(w.body), falling: true } : poseOf(w.body);
+      return shown;
+    });
+  }
+
+  /** What her mouth is at, or null. */
+  sipsOf(id: string): Vec3 | null {
+    return this.walkers.find((w) => w.name === id)?.sips ?? null;
+  }
+
+  private reportOf(w: Walker): MateReport {
+    let pose = this.wire.get(w);
+    if (pose === undefined) this.wire.set(w, pose = newWirePose());
+    toWire(poseOf(w.body), 1, pose);
+    return { n: w.n, doing: w.doing, pose };
+  }
+
+  // ---- Calls --------------------------------------------------------------------------------
+
+  private readonly scene = ((colony: Colony) => ({
+    caller: (by: string): Body | null => (by === colony.options.link.me ? colony.f.her : colony.options.link.others().find((o) => o.id === by)?.pose ?? null),
+    get hunt(): Hunt | null {
+      return colony.options.hunt();
+    },
+  }))(this);
+
+  /** Somebody has called. */
+  private called(call: Call): void {
+    if (this.f === undefined || this.calls.get(call.by)?.over === false) return;
+    const state = new CallState(call, this.scene), at: Place = { at: world(call.at.x, call.at.z), height: call.at.y };
+    this.calls.set(call.by, state);
+    if (this.still !== null) return;
+    const seconds = new Map(this.walkers.map((w) => [w.name, this.wayTo(w, at) / w.runs]));
+    const come = answers(this.walkers.map((w) => ({ name: w.name, kind: w.kind, doing: w.doing, seconds: seconds.get(w.name) as number })));
+    for (const name of come) {
+      const w = this.walkers.find((o) => o.name === name) as Walker, has = this.letGo(w);
+      if (has !== null) w.left = has;
+      state.team.push(w);
+      w.sips = null;
+      w.doing = 'answers';
+    }
+    for (const w of state.team) w.work = this.goes(w, state);
+  }
+
+  /** She comes, and when it is over she goes back to what she was at. */
+  private *goes(w: Walker, state: CallState): Generator<undefined, void> {
+    const { wish } = w;
+    yield* state.answer(w);
+    w.forget();
+    w.doing = 'returns';
+    if (w.left !== null || wish === 'rests') return;
+    w.wish = wish;
+    yield* errandOf(w, this);
+  }
+
+  /** About how far she has to go, cm. */
+  private wayTo(w: Walker, to: Place): number {
+    const { nest, site } = this, here = (at: WorldPoint, height: number): Vec3 => v3(at.wx - site.at.wx, height - nest.base, at.wz - site.at.wz), a = here(w.body.at, w.body.height), b = here(to.at, to.height);
+    const within = w.inNest, there = this.holds(to.at, to.height + 0.2), long = (p: Vec3, r: Vec3): number => {
+      const line = this.path.ways.between(p, r);
+      return line.reduce((sum, s, i) => (i === 0 ? 0 : sum + Math.hypot(s.x - line[i - 1].x, s.y - line[i - 1].y, s.z - line[i - 1].z)), 0);
+    }, flat = (p: Vec3, r: Vec3): number => Math.hypot(p.x - r.x, p.z - r.z) * 1.15;
+    if (within && there) return long(a, b);
+    if (!within && !there) return flat(a, b);
+    const [inside, outside] = within ? [a, b] : [b, a], m = mouthBetween(nest.plan, inside, outside);
+    return long(inside, m.at) + flat(m.at, outside);
+  }
+
+  private passCalls(dt: number): void {
+    const { link: { mates } } = this.options;
+    for (const [by, state] of this.calls) {
+      state.pass(dt);
+      const last = this.told.get(by), { now } = state;
+      if (last === undefined || last.state !== now.state || last.coming !== now.coming || last.there !== now.there || Math.abs(last.seconds - now.seconds) >= 1) {
+        this.told.set(by, now);
+        mates.answer(by, now);
+      }
+      if (!state.over) continue;
+      this.calls.delete(by);
+      this.told.delete(by);
+    }
+  }
+
+  // ---- For the reports -------------------------------------------------------------------------
+
+  private count_(close: number, thinks: number, moves: number): void {
+    const doing: Partial<Record<Activity, number>> = {};
+    for (const w of this.walkers) doing[w.doing] = (doing[w.doing] ?? 0) + 1;
+    this.cost_ = { population: COLONY.length, awake: this.walkers.length, close, drawn: 0, answering: [...this.calls.values()].reduce((sum, c) => sum + c.team.length, 0), doing, thinks, moves };
+  }
+
+  /** `drawn`: how many of them are in the picture, and `limbs`: ms their legs and feelers took. */
+  cost(drawn: number, limbs: number): ColonyCost {
+    const { cost_: c } = this;
+    return c === null ? { population: this.walks === null ? 0 : COLONY.length, awake: 0, close: 0, drawn, answering: 0, doing: {}, thinks: 0, moves: limbs } : { ...c, drawn, moves: c.moves + limbs };
+  }
+
+  /** What each of them is at, for the tests and whoever looks. */
+  get doings(): readonly { readonly name: string; readonly kind: AntKindId; readonly doing: Activity; readonly wish: Wish; readonly at: Vec3; readonly inside: boolean; readonly close: boolean; readonly holds: string | null; readonly tale: readonly string[] }[] {
+    return this.walkers.map((w) => ({ name: w.name, kind: w.kind, doing: w.doing, wish: w.wish, at: v3(w.body.at.wx - this.site.at.wx, w.body.height - this.nest.base, w.body.at.wz - this.site.at.wz), inside: w.inNest, close: w.close, holds: w.holds, tale: w.tale }));
+  }
+
+  dispose(): void {
+    this.off();
+    this.walkers = [];
+  }
+}
+
+const NOBODY: readonly RemoteAnt[] = Object.freeze([]);
