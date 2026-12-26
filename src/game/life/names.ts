@@ -4,7 +4,8 @@
  *
  *   1.2999.-1066.17      a pebble, a twig, a seed (`ground/thingName.ts`)
  *   i:aphid:12.-7.3      a wild insect: its kind, the cell it hatched in and which one there
- *   n:0                  a nest (`nest/catalog.ts`)
+ *   n:0                  a nest (`nest/catalog.ts`), or the tutorial anthill, n:1 (`school/contract.ts`)
+ *   r:3                  a resting burrow. Only the name is settled so far (`school/contract.ts`)
  *   b:kealia.0           a place to travel to and from (`travel/contract.ts`)
  *   f:41                 food that came to be in play: the 41st of this world
  *   s:flower:12.-7.31    where food or water comes up again: a plant, or a drop of dew, by its place (`forage/foods.ts`)
@@ -17,8 +18,9 @@
  */
 import { addressOf } from '../ground/thingName';
 import { isPiece } from '../harvest/contract';
+import { isBurrow } from '../school/contract';
 
-export type NameSort = 'thing' | 'insect' | 'nest' | 'beacon' | 'food' | 'source' | 'piece' | 'ally' | 'mate' | 'player';
+export type NameSort = 'thing' | 'insect' | 'nest' | 'burrow' | 'beacon' | 'food' | 'source' | 'piece' | 'ally' | 'mate' | 'player';
 
 const SORTS: readonly (readonly [NameSort, RegExp])[] = [
   ['insect', /^i:[a-z-]{2,24}:-?\d{1,6}\.-?\d{1,6}\.\d{1,4}$/],
@@ -34,6 +36,7 @@ const SORTS: readonly (readonly [NameSort, RegExp])[] = [
 /** What sort of thing is called that, or null when nothing can be. */
 export function sortOf(name: unknown): NameSort | null {
   if (typeof name !== 'string') return null;
+  if (isBurrow(name)) return 'burrow';
   return SORTS.find(([, is]) => is.test(name))?.[0] ?? (isPiece(name) ? 'piece' : addressOf(name) === null ? null : 'thing');
 }
 

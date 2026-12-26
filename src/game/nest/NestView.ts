@@ -124,7 +124,7 @@ export class NestView {
 
   /** Once a frame, and after the origin has moved. `her`: where she is in the scene. `inside`: the eye is in the nest. `fine`: how far round her the fine ground is drawn, cm. */
   update(her: THREE.Vector3, inside: boolean, fine: number): void {
-    const { nest, group, wide } = this, { lx, lz } = toLocal(nest.at), x = lx - her.x, z = lz - her.z, [{ at }] = nest.plan.mouths, less = 1 - wide;
+    const { nest, group, wide } = this, { lx, lz } = toLocal(nest.at), x = lx - her.x, z = lz - her.z, at = nest.plan.mouths[0]?.at ?? nest.plan.rooms[0].at, less = 1 - wide;
     group.position.set(lx + at.x * less, nest.base + at.y * less, lz + at.z * less);
     group.scale.setScalar(wide);
     for (const { mesh, shows } of this.lumps) mesh.visible = inside || shows;

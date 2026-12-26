@@ -10,6 +10,7 @@ import { birthSpot } from '../../src/game/nest/site';
 import { START } from '../../src/game/world/start';
 import { v3 } from '../../src/game/vec';
 import { mayConnect } from '../../worker/src/origins';
+import { OUTSIDE } from './netRig';
 
 const me: Identity = { playerId: 'p-anna', name: 'Anna', kind: 'worker' };
 const poseAt = (wx: number, speed: number, wz = START.wz): AntPose => ({ at: world(wx, wz), height: 200, up: v3(0, 1, 0), forward: v3(1, 0, 0), mode: 'surface', speed });
@@ -31,7 +32,7 @@ afterEach(() => {
 
 describe('playing solo', () => {
   it('goes through the same host: it lets you in, keeps the time, and takes your word for where you are', async () => {
-    const link = openLocalWorld({ identity: me, settings: { ...DEFAULT_SETTINGS, sprintSpeed: 25 } });
+    const link = openLocalWorld({ identity: me, settings: { ...OUTSIDE, sprintSpeed: 25 } });
     await link.ready;
     expect(link.status).toMatchObject({ state: 'solo', players: 1, refused: 0, mayChangeSettings: true });
     expect(link.settings.now.sprintSpeed).toBe(25);
@@ -74,7 +75,7 @@ describe('playing solo', () => {
   });
 
   it('costs next to nothing', async () => {
-    const link = openLocalWorld({ identity: me, settings: DEFAULT_SETTINGS });
+    const link = openLocalWorld({ identity: me, settings: OUTSIDE });
     await link.ready;
     let x = START.wx;
     let spent = 0n;
@@ -135,17 +136,17 @@ class FakeSocket {
 describe('playing in a room', () => {
   it('is offered only when there is a server to go to', () => {
     expect(onlineReady()).toBe(false);
-    expect(() => openRoom({ identity: me, settings: DEFAULT_SETTINGS, room: 'red-ant-7' })).toThrow(/aren’t set up/);
+    expect(() => openRoom({ identity: me, settings: OUTSIDE, room: 'red-ant-7' })).toThrow(/aren’t set up/);
     vi.stubGlobal('location', { search: '?debug&relay=ws://127.0.0.1:8787' });
     expect(onlineReady()).toBe(true);
-    expect(() => openRoom({ identity: me, settings: DEFAULT_SETTINGS, room: 'no' })).toThrow(/3–24/);
+    expect(() => openRoom({ identity: me, settings: OUTSIDE, room: 'no' })).toThrow(/3–24/);
   });
 
   it('opens a socket to that room and plays through it, packed messages and all', async () => {
     vi.stubGlobal('location', { search: '?relay=https://dominion.example' });
     vi.stubGlobal('WebSocket', FakeSocket);
     FakeSocket.host = new Host(performance.now(), { bornAs: 1 });
-    const open = (playerId: string, name: string) => openRoom({ identity: { ...me, playerId, name }, settings: DEFAULT_SETTINGS, room: 'Red-Ant-7' });
+    const open = (playerId: string, name: string) => openRoom({ identity: { ...me, playerId, name }, settings: OUTSIDE, room: 'Red-Ant-7' });
     const anna = open('p-anna', 'Anna');
     const ben = open('p-ben', 'Ben');
     await Promise.all([anna.ready, ben.ready]);

@@ -131,7 +131,7 @@ class Phone {
   life = newLife('a1', 'worker', null, 'n:0') as Life & { crop: InCrop[] };
   readonly me = 'a1';
   readonly link = this as unknown as WorldLink;
-  readonly home: { site: Pick<NestSite, 'name' | 'at'>; honey: readonly Lying[]; deep: boolean; inside: boolean } = { site: { name: 'n:0', at: HOME }, honey: [], deep: false, inside: false };
+  readonly home: { site: Pick<NestSite, 'name' | 'at'>; honey: readonly Lying[]; water: readonly Lying[]; deep: boolean; inside: boolean } = { site: { name: 'n:0', at: HOME }, honey: [], water: [], deep: false, inside: false };
   readonly body;
   readonly mouth = v3();
   readonly forage: Forage;

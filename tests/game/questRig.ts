@@ -2,7 +2,7 @@
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import type { AntKindId } from '../../src/game/ants/kinds';
 import { dewAt } from '../../src/game/forage/dew';
-import { placeOf, type FoodId } from '../../src/game/forage/foods';
+import { placeOf, SPRING, type FoodId } from '../../src/game/forage/foods';
 import { addressOf, nameOf, squareMiddle } from '../../src/game/ground/thingName';
 import type { Ask, Happened } from '../../src/game/life/happenings';
 import type { Life } from '../../src/game/life/life';
@@ -12,6 +12,8 @@ import { Host, type HostOptions, type RoomSave } from '../../src/game/net/Host';
 import { AIR, copyWirePose, STEPS_PER_CM, SURFACE, WATER, type WirePose } from '../../src/game/net/pose';
 import { PROTOCOL, readHostMessage, writePing } from '../../src/game/net/protocol';
 import type { Profile, QuestState } from '../../src/game/quest/profile';
+import { roomIn } from '../../src/game/school/place';
+import type { WorldSettings } from '../../src/game/settings';
 
 const HOLD = [0, 0, 512, 0, 0, 0, 0, 0, 0, 0, 1];
 const STEP = 50;
@@ -28,6 +30,8 @@ interface Member {
 
 export class Player {
   readonly heard: Happened[] = [];
+  /** What she asked for and didn't get, in the words she was told. */
+  readonly no: string[] = [];
   /** Her profile as her phone was told of it, and how often. */
   profile!: Profile;
   told = 0;
@@ -45,11 +49,12 @@ export class Player {
       send: (raw) => {
         const m = raw instanceof Uint8Array ? null : readHostMessage(JSON.parse(JSON.stringify(raw)));
         if (m?.kind === 'happened') this.heard.push(m.happened);
+        if (m?.kind === 'no') this.no.push(m.words);
         if (m?.kind === 'welcome' || m?.kind === 'profile') this.profile = m.profile;
         if (m?.kind === 'profile') this.told += 1;
       },
     }, t);
-    this.say({ kind: 'hello', protocol: PROTOCOL, player: this.player, name: this.player, ant: this.ant, settings: {}, again: false, ...(this.nest === undefined ? {} : { nest: this.nest }) });
+    this.say({ kind: 'hello', protocol: PROTOCOL, player: this.player, name: this.player, ant: this.ant, settings: this.talk.settings, again: false, ...(this.nest === undefined ? {} : { nest: this.nest }) });
   }
 
   say(raw: unknown): void {
@@ -86,6 +91,16 @@ export class Player {
     this.ask({ ask: 'deliver', thing: seed, to });
   }
 
+  /** The same with one that lies somewhere else than it grew. `to`: null, and it is left lying before the queen there. */
+  fetch(seed: string, from: readonly number[], to: string | null): void {
+    const { wx, wz } = to === null ? roomIn('queen').at : placeOf(to, 1)!, [x, height, z] = from.map((v) => v / STEPS_PER_CM);
+    this.put(world(x, z), height);
+    this.say({ kind: 'grab', name: seed, hold: HOLD });
+    this.put(world(wx, wz), height);
+    this.say({ kind: 'drop', at: [wx, height, wz].map((v) => Math.round(v * STEPS_PER_CM)).concat(0) });
+    if (to !== null) this.ask({ ask: 'deliver', thing: seed, to });
+  }
+
   quest(id: string): QuestState | undefined {
     return this.own.profile.quests.find((q) => q.id === id);
   }
@@ -99,8 +114,8 @@ export class Talk {
   host: Host;
   readonly players: Player[] = [];
 
-  /** A world of one's own, unless it is said that it is a room: there everybody is a player, and not only the first. */
-  constructor(private readonly options: HostOptions = {}) {
+  /** A world of one's own, unless it is said that it is a room: there everybody is a player, and not only the first. Nobody has to go through the tutorial anthill, or `settings` say so. */
+  constructor(private readonly options: HostOptions = {}, readonly settings: Partial<WorldSettings> = { requireTutorial: 0 }) {
     this.host = new Host(this.t, { alone: true, ...options });
   }
 
@@ -139,6 +154,7 @@ export const seed = (i: number): string => nameOf(1, 159_442, -57_171 - i, 3);
 /** Somewhere to have some of this, by name. */
 export function sourceOf(food: FoodId): string {
   if (food === 'store') return 'n:0';
+  if (food === 'spring') return SPRING;
   if (food === 'meat') return 'i:earthworm:9.-4.1';
   const family = { nectar: 'flower', sap: 'tree', honeydew: 'shrub', seeds: 'grass', dew: 'dew' }[food];
   if (food !== 'dew') return sourceName(family, 1594, -572, 2);

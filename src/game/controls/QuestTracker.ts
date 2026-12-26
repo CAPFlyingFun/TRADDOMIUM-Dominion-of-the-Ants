@@ -2,7 +2,7 @@
  * WHAT SHE IS AT, under the small map: a line for each quest that stands there, and no more than that. A tap on it opens the
  * journal, the arrow folds it to a small mark and back. It is a piece of the layout like the rest.
  *
- * What the tutorial has to say hangs under it (`LessonCard.ts`), and goes wherever it is put.
+ * What the tutorial has to say hangs under it (`LessonCard.ts`, `SchoolCard.ts`), and goes wherever it is put.
  *
  * Its box is as high as one line whatever is in it, and more of them hang out below: a piece that was moved is held by its
  * middle, and would wander as quests come and go.

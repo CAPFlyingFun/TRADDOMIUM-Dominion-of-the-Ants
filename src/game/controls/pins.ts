@@ -36,7 +36,7 @@ function load(shelf: Shelf): Kept {
 
 export class Pins {
   private kept: Kept;
-  /** She is still learning the game by her first quests: one at a time. Written by the screen. */
+  /** She is in the tutorial anthill, and it is one at a time. Written by the screen. */
   learning = false;
 
   constructor(private readonly shelf: Shelf = phoneShelf) {
