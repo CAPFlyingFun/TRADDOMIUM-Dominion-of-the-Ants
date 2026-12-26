@@ -372,7 +372,7 @@ export class World {
     }
     this.colony = new Colony({
       link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at),
-      path: () => this.trailGround, gauge: (kind) => this.measures.get(kind)?.gauge(link.settings.now) ?? null, hunt: () => this.fight?.hunt ?? null, harvest: () => this.carcasses,
+      path: () => this.trailGround, gauge: (kind) => this.measures.get(kind)?.gauge(link.settings.now) ?? null, hunt: () => this.fight?.hunt ?? null, harvest: () => this.carcasses, tunnel: () => (this.fight?.burrow.open === true ? this.fight.burrow : null),
     });
     this.maps = new Maps({
       land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },

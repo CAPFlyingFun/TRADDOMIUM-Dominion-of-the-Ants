@@ -6,10 +6,11 @@
  * Pure.
  */
 import { world } from '../../engine/world/coords';
+import type { AntBody } from '../ants/body';
 import { MARCH, RUSH } from '../ants/paces';
 import type { Hunt } from '../fight/contract';
 import type { Place } from '../trail/path';
-import { v3 } from '../vec';
+import { v3, type Vec3 } from '../vec';
 import { QUIET, type Call, type CallNow } from './contract';
 import { COLONY_NUMBERS } from './mind';
 import type { Body, Walker } from './Walker';
@@ -20,8 +21,10 @@ const { call: numbers } = COLONY_NUMBERS;
 export interface Scene {
   /** Whoever called, or null: gone. */
   caller(by: string): Body | null;
-  /** What there is to bite, once somebody has. */
+  /** What there is to bite, once somebody has, or once somebody has called about it. */
   readonly hunt: Hunt | null;
+  /** Out of the tunnel it was in, from where she is. None: she isn't down there. */
+  wayOut(body: AntBody): readonly Vec3[];
 }
 
 /** One call, from when it was heard until everybody has gone back. */
@@ -104,6 +107,12 @@ export class CallState {
           yield;
           continue;
         }
+      }
+      const out = scene.wayOut(w.body);
+      if (hunt === null && out.length > 0) {
+        yield* w.passes(out, MARCH);
+        yield;
+        continue;
       }
       // By her side, in a ring round her, and out of her way.
       const turn = 0.9 + place * 1.9, ring = 2.4 + 0.5 * (place % 2), side: Place = { at: world(her.at.wx + Math.cos(turn) * ring, her.at.wz + Math.sin(turn) * ring), height: her.height };

@@ -26,6 +26,9 @@ const WORKING = 2.5;
 const CLEARED = 0.3;
 /** From one place on its floor to the next, cm. */
 const PIECE = 0.5;
+/** Whoever is told the way through it is told every so manieth of those. */
+const STRIDE = 3;
+const NO_WAY: readonly Vec3[] = Object.freeze([]);
 /** A step this small is not worth moving a corner for, cm. */
 const LEAST = 0.02;
 
@@ -187,6 +190,32 @@ export class Burrow {
     // Evened out over a stretch as long as it is wide, or it would go round a bend in jerks.
     const before = at(-wide, v3()), after = at(wide, v3()), along = normalize(v3(after.x - before.x, after.y - before.y, after.z - before.z)), up = normalize(tangent(v3(), { x: 0, y: 1, z: 0 }, along));
     return { along, up, wide, at };
+  }
+
+  /** From its hole down to that place, a step at a time, for whoever walks there. None: that isn't in it. */
+  wayDown({ x, y, z }: Vec3): readonly Vec3[] {
+    return this.holds(world(x, z), y) ? this.steps(x, y, z) : NO_WAY;
+  }
+
+  /** From there up to its hole and a little way off. None: she isn't in it. */
+  wayOut(body: { readonly at: WorldPoint; readonly height: number; readonly up: Vec3 }): readonly Vec3[] {
+    if (!this.hasIn(body)) return NO_WAY;
+    const way = [...this.steps(body.at.wx, body.height, body.at.wz)].reverse(), { floor, wide } = this, a = floor[0], b = floor[Math.min(floor.length - 1, 6)], l = Math.hypot(a.x - b.x, a.z - b.z) || 1, off = 3 * wide + 1;
+    const at = world(a.x + ((a.x - b.x) / l) * off, a.z + ((a.z - b.z) / l) * off);
+    return [...way, v3(at.wx, this.options.detail.heightAt(at), at.wz)];
+  }
+
+  /** Along its floor from the hole to where that is nearest to a point. */
+  private steps(x: number, y: number, z: number): readonly Vec3[] {
+    const { floor } = this;
+    let to = 0, least = Infinity;
+    floor.forEach((p, i) => {
+      const far = Math.hypot(p.x - x, p.y - y, p.z - z);
+      if (far >= least) return;
+      least = far;
+      to = i;
+    });
+    return floor.filter((_, i) => i <= to && (i % STRIDE === 0 || i === to));
   }
 
   /** How far it is from its hole, cm. */
