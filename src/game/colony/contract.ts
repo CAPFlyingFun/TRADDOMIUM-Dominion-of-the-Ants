@@ -12,13 +12,15 @@
  * Pure. The server runs this file.
  */
 import type { AntKindId } from '../ants/kinds';
+import type { Life } from '../life/life';
+import type { WirePose } from '../net/pose';
 import type { Vec3 } from '../vec';
 
 /** Who lives in a nest, by number from 1: eight workers and four soldiers, all of them grown. */
 export const COLONY: readonly AntKindId[] = Object.freeze(['worker', 'worker', 'soldier', 'worker', 'worker', 'soldier', 'worker', 'worker', 'soldier', 'worker', 'worker', 'soldier']);
 
 /**
- * What one of them is at. `hauls`: something is in her jaws, on its way home. `fills`: she eats or drinks into her crop, to share.
+ * What one of them is at. `hauls`: something is in her jaws or her crop, on its way home. `fills`: she eats or drinks into her crop, to share.
  * `answers`: somebody has called and she is on her way. `fights`: she is at it. `returns`: on her way back to what she was doing.
  */
 export type Activity = 'explores' | 'seeks' | 'hauls' | 'fills' | 'stores' | 'rests' | 'patrols' | 'guards' | 'escorts' | 'answers' | 'fights' | 'returns';
@@ -32,6 +34,22 @@ export function matePartsOf(name: unknown): { readonly nest: string; readonly n:
   return m === null || n < 1 || n > COLONY.length ? null : { nest: m[1], n, kind: COLONY[n - 1] };
 }
 export const isMate = (name: unknown): boolean => matePartsOf(name) !== null;
+
+/** How it is with one of them, as the host tells it to the phone that walks them. */
+export interface MateState {
+  readonly n: number;
+  readonly life: Life;
+  readonly doing: Activity;
+  /** Where she was last. Left out: nobody has walked her yet. */
+  readonly at?: WirePose;
+}
+
+/** And what that phone says of her: where she is, and what she is at. */
+export interface MateReport {
+  readonly n: number;
+  readonly doing: Activity;
+  readonly pose: WirePose;
+}
 
 /** A call for help, by whoever made it: where, and what is there. */
 export interface Call {
