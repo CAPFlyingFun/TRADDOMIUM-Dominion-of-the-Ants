@@ -41,6 +41,10 @@ const NAMES: Readonly<Record<RoomName, string>> = { hall: 'Hall', food: 'Food st
 const MIDDLE = 1.5;
 /** One point of soil is about one of these, and it goes on again after so many. */
 const GRAIN = 256;
+/** A map higher and wider than this, points, has names on it and bigger signs. */
+const BIG = 220;
+/** How big a mark is, points from its middle to its rim. */
+const MARK = Object.freeze({ big: 12, small: 7.5 });
 
 const mix = (a: Colour, b: Colour, t: number): Colour => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const css = ([r, g, b]: Colour, alpha = 1): string => `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${alpha})`;
@@ -76,6 +80,8 @@ interface Kept {
   readonly known: NestKnown;
 }
 
+/** A way out as it stands on the map: which way the arrow points, radians from the right clockwise, and whether the mouth itself is `away` off the map. */
+interface Out { readonly x: number; readonly y: number; readonly r: number; readonly turn: number; readonly away: boolean }
 interface Box { readonly x: number; readonly y: number; readonly wide: number; readonly high: number }
 const meet = (a: Box, b: Box): boolean => Math.abs(a.x - b.x) * 2 < a.wide + b.wide && Math.abs(a.y - b.y) * 2 < a.high + b.high;
 
@@ -103,8 +109,11 @@ export class NestPicture {
     this.ground(ctx, view, nest);
     this.lay(ctx, view, nest, known, level);
     const here = marks.filter((m) => m.within === nest.name);
-    this.rooms(ctx, view, nest, known, level, her, here);
-    this.mouths(ctx, view, nest, known, her);
+    // Names keep clear of each other and of what is put on the map as a sign.
+    const taken: Box[] = [], outs = this.mouths(view, nest, known, her);
+    for (const { x, y, r } of outs) taken.push({ x, y, wide: r * 2 + 4, high: r * 2 + 4 });
+    this.rooms(ctx, view, nest, known, level, her, here, taken);
+    for (const out of outs) this.mouth(ctx, view, out, taken);
     for (const mark of here) this.mark(ctx, view, mark, her);
     if (her !== null) this.arrow(ctx, view, her);
     ctx.restore();
@@ -192,13 +201,13 @@ export class NestPicture {
   private paint({ canvas, x, z, dots, wide, high }: Kept, plan: NestPlan, known: NestKnown, level: number | null, finer: number): void {
     const ctx = canvas.getContext('2d');
     if (ctx === null) return;
-    const lay = (to: CanvasRenderingContext2D, which: (p: Part) => boolean): void => {
+    const lay = (to: CanvasRenderingContext2D, bare: boolean, which: (p: Part) => boolean): void => {
       to.setTransform(1, 0, 0, 1, 0, 0);
       to.clearRect(0, 0, wide, high);
       to.setTransform(dots, 0, 0, dots, -x * dots, -z * dots);
-      new Brush(to, 1 / (dots * finer), level).draw(this.parts, (p) => isShown(p, known) && which(p));
+      new Brush(to, 1 / (dots * finer), level, bare).draw(this.parts, (p) => isShown(p, known) && which(p));
     };
-    lay(ctx, () => true);
+    lay(ctx, false, () => true);
     // Where it goes on, under all the rest.
     ctx.globalCompositeOperation = 'destination-over';
     for (const stub of stubsOf(plan, known, NEST_MAP.stub)) fadeOut(ctx, stub.points, stub.wide, level);
@@ -207,7 +216,7 @@ export class NestPicture {
     // Her own level once more by itself, laid thinly over what covers it.
     const own = scratch(wide, high);
     if (own === null) return;
-    lay(own, ({ y }) => Math.abs(y - level) <= NEST_MAP.own * 1.5);
+    lay(own, true, ({ y }) => Math.abs(y - level) <= NEST_MAP.own * 1.5);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = NEST_MAP.through;
     ctx.drawImage(own.canvas, 0, 0, wide, high, 0, 0, wide, high);
@@ -215,22 +224,22 @@ export class NestPicture {
   }
 
   /** What the rooms are: an icon, and a name where there is room for one. Those nearest to her level choose their place first. */
-  private rooms(ctx: CanvasRenderingContext2D, view: MapView, { at, base, plan }: MapNest, known: NestKnown, level: number | null, her: MapHer | null, marks: readonly MapMark[]): void {
-    const taken: Box[] = [], here = her === null ? null : onMap(view, her.at.wx, her.at.wz);
+  private rooms(ctx: CanvasRenderingContext2D, view: MapView, { at, base, plan }: MapNest, known: NestKnown, level: number | null, her: MapHer | null, marks: readonly MapMark[], taken: Box[]): void {
+    const here = her === null ? null : onMap(view, her.at.wx, her.at.wz);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     for (const { room, over } of plan.rooms.flatMap((r, i) => (known.rooms.has(i) ? [{ room: r, over: level === null ? 0 : r.floor + MIDDLE - level }] : [])).sort((p, q) => Math.abs(p.over) - Math.abs(q.over))) {
       const { x, y } = onMap(view, at.wx + room.at.x, at.wz + room.at.z), wide = room.wide / view.scale;
       if (wide < 5 || x < -wide || y < -wide || x > view.wide + wide || y > view.high + wide) continue;
-      const strong = 0.55 + 0.45 * (level === null ? 1 : nearness(over)), named = wide > 21, icon = Math.min(named ? 11 : 8, wide * 0.62), shape = this.shapeOf(room.name);
-      // A mark that lies in it says more than its icon.
+      const strong = 0.65 + 0.35 * (level === null ? 1 : nearness(over)), words = NAMES[room.name], named = wide > 21, shape = this.shapeOf(room.name);
+      // A mark that lies in it says more than its icon, and stands in its middle.
       const marked = marks.some((m) => Math.hypot(m.at.wx - at.wx - room.at.x, m.at.wz - at.wz - room.at.z) < room.wide * 0.5 && Math.abs(m.height - base - room.floor) < room.high);
-      const words = NAMES[room.name], size = named ? 13 : 0;
+      const icon = marked ? MARK.big + 2 : Math.min(named ? 11 : 8, wide * 0.62), size = named ? 13 : 0;
       ctx.font = `650 ${size}px ${FONT}`;
-      const text = named ? ctx.measureText(words).width : 0, tall = (shape === null ? 0 : icon * 2) + (named ? size + 5 : 0), box = { wide: Math.max(text, icon * 2) + 4, high: tall + 2 };
-      // In its middle, and if something else is there already, over or under it.
-      const place = [0, wide + tall * 0.6, -wide - tall * 0.6].map((off) => ({ x, y: y + off, ...box })).find((b) => !taken.some((t) => meet(t, b)));
+      const tall = (shape === null ? 0 : icon * 2) + (named ? size + 5 : 0), box = { wide: Math.max(named ? ctx.measureText(words).width : 0, icon * 2) + 4, high: tall + 2 }, middle = marked ? y + tall / 2 - icon : y;
+      // In its middle, or as little under or over that as there is room for it.
+      const place = Array.from({ length: 1 + 2 * Math.ceil((wide + tall) / 8) }, (_, i) => ({ x, y: middle + Math.ceil(i / 2) * (i % 2 === 1 ? 4 : -4), ...box })).find((b) => !taken.some((t) => meet(t, b)));
       if (place === undefined) continue;
       taken.push(place);
       const top = place.y - tall / 2;
@@ -260,52 +269,57 @@ export class NestPicture {
     return shape;
   }
 
-  /** Where it goes out: daylight, and an arrow into it. The nearest one that isn't on the map is shown at its edge. */
-  private mouths(ctx: CanvasRenderingContext2D, view: MapView, { at, base, plan }: MapNest, known: NestKnown, her: MapHer | null): void {
-    const { wide, high, scale, up } = view, big = Math.min(wide, high) > 220, inset = big ? 26 : 9;
+  /** Where it goes out, on the map. If none of them is on it, the nearest at the map's edge. */
+  private mouths({ at: middle, wide, high, scale, up }: MapView, { at, base, plan }: MapNest, known: NestKnown, her: MapHer | null): readonly Out[] {
+    const big = Math.min(wide, high) > BIG, inset = big ? 26 : 9, view = { at: middle, wide, high, scale, up };
     const found = plan.mouths.filter((_, i) => known.mouths.has(i)).map(({ at: m, out, radius }) => {
-      const spot = onMap(view, at.wx + m.x, at.wz + m.z), x = spot.x - wide / 2, y = spot.y - high / 2;
-      const u = Math.abs(x) / (wide / 2 - inset), v = Math.abs(y) / (high / 2 - inset), off = this.round && !big ? Math.hypot(u, v) : Math.max(u, v);
-      return { ...spot, x, y, off, turn: Math.atan2(out.z, out.x) - (up * Math.PI) / 180, r: Math.max(big ? 10 : 6.5, Math.min(16, (radius / scale) * 0.9)), far: her === null ? 0 : Math.hypot(at.wx + m.x - her.at.wx, base + m.y - her.height, at.wz + m.z - her.at.wz) };
+      const { x, y } = onMap(view, at.wx + m.x, at.wz + m.z), dx = x - wide / 2, dy = y - high / 2, u = Math.abs(dx) / (wide / 2 - inset), v = Math.abs(dy) / (high / 2 - inset);
+      return {
+        x, y, dx, dy, off: this.round && !big ? Math.hypot(u, v) : Math.max(u, v), far: her === null ? 0 : Math.hypot(at.wx + m.x - her.at.wx, base + m.y - her.height, at.wz + m.z - her.at.wz),
+        turn: Math.atan2(out.z, out.x) - (up * Math.PI) / 180, r: Math.max(big ? 10 : 6.5, Math.min(16, (radius / scale) * 0.9)), away: false,
+      };
     });
     const seen = found.filter((m) => m.off <= 1);
-    const [next] = seen.length > 0 ? [] : [...found].sort((p, q) => p.far - q.far);
-    for (const m of next === undefined ? seen : [{ ...next, x: next.x / next.off, y: next.y / next.off, turn: Math.atan2(next.y, next.x), r: next.r * 0.85 }]) {
-      const x = wide / 2 + m.x, y = high / 2 + m.y;
-      ctx.save();
-      ctx.translate(x, y);
-      const day = ctx.createRadialGradient(0, 0, 0, 0, 0, m.r);
-      day.addColorStop(0, '#fffdf2');
-      day.addColorStop(0.62, '#ffe9b4');
-      day.addColorStop(1, '#ffc75e');
-      ctx.beginPath();
-      ctx.arc(0, 0, m.r, 0, Math.PI * 2);
-      ctx.lineWidth = m.r * 0.5;
-      ctx.strokeStyle = DARK;
-      ctx.stroke();
-      ctx.fillStyle = day;
-      ctx.fill();
-      ctx.rotate(m.turn);
-      ctx.beginPath();
-      ctx.moveTo(-m.r * 0.55, 0);
-      ctx.lineTo(m.r * 0.5, 0);
-      ctx.moveTo(m.r * 0.05, -m.r * 0.45);
-      ctx.lineTo(m.r * 0.55, 0);
-      ctx.lineTo(m.r * 0.05, m.r * 0.45);
-      ctx.lineWidth = m.r * 0.27;
-      ctx.lineCap = ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#4a2708';
-      ctx.stroke();
-      ctx.restore();
-      if (big && next === undefined) {
-        ctx.font = `650 13px ${FONT}`;
-        say(ctx, 'Way out', x, y + m.r + 13, '#ffe3a6', 1);
-      }
-    }
+    if (seen.length > 0) return seen;
+    return found.sort((p, q) => p.far - q.far).slice(0, 1).map((m) => ({ x: wide / 2 + m.dx / m.off, y: high / 2 + m.dy / m.off, turn: Math.atan2(m.dy, m.dx), r: m.r * 0.85, away: true }));
+  }
+
+  /** Daylight, and an arrow into it. */
+  private mouth(ctx: CanvasRenderingContext2D, { wide, high }: MapView, { x, y, r, turn, away }: Out, taken: readonly Box[]): void {
+    ctx.save();
+    ctx.translate(x, y);
+    const day = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    day.addColorStop(0, '#fffdf2');
+    day.addColorStop(0.62, '#ffe9b4');
+    day.addColorStop(1, '#ffc75e');
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.lineWidth = r * 0.5;
+    ctx.strokeStyle = DARK;
+    ctx.stroke();
+    ctx.fillStyle = day;
+    ctx.fill();
+    ctx.rotate(turn);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.55, 0);
+    ctx.lineTo(r * 0.5, 0);
+    ctx.moveTo(r * 0.05, -r * 0.45);
+    ctx.lineTo(r * 0.55, 0);
+    ctx.lineTo(r * 0.05, r * 0.45);
+    ctx.lineWidth = r * 0.27;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#4a2708';
+    ctx.stroke();
+    ctx.restore();
+    if (away || Math.min(wide, high) <= BIG) return;
+    ctx.font = `650 13px ${FONT}`;
+    const words = 'Way out', long = ctx.measureText(words).width, beside = r + 6 + long / 2;
+    const place = [[0, r + 13], [0, -r - 13], [beside, 0], [-beside, 0]].map(([dx, dy]) => ({ x: x + dx, y: y + dy, wide: long + 2, high: 14 })).find((b) => !taken.some((t) => meet(t, b)));
+    if (place !== undefined) say(ctx, words, place.x, place.y, '#ffe3a6', 1);
   }
 
   private mark(ctx: CanvasRenderingContext2D, view: MapView, { at, height, picture, tint, name }: MapMark, her: MapHer | null): void {
-    const { x, y } = onMap(view, at.wx, at.wz), big = Math.min(view.wide, view.high) > 220, r = big ? 12 : 7.5;
+    const { x, y } = onMap(view, at.wx, at.wz), big = Math.min(view.wide, view.high) > BIG, r = big ? MARK.big : MARK.small;
     if (x < -r || y < -r || x > view.wide + r || y > view.high + r) return;
     const over = her === null ? 0 : height - her.height;
     ctx.save();
@@ -363,7 +377,7 @@ export class NestPicture {
     const { went } = this, x = went === null ? 0 : at.wx - went.at.wx, z = went === null ? 0 : at.wz - went.at.wz;
     if (went === null || Math.hypot(x, z) > 0.4) this.went = { at, facing: went === null || Math.hypot(x, z) > 20 ? went?.facing ?? null : (Math.atan2(x, -z) * 180) / Math.PI };
     // On a map that turns with her she always looks up.
-    const looks = facing ?? (view.up !== 0 ? view.up : this.went?.facing ?? 0), spot = onMap(view, at.wx, at.wz), big = Math.min(view.wide, view.high) > 220, s = big ? 1.35 : 1;
+    const looks = facing ?? (view.up !== 0 ? view.up : this.went?.facing ?? 0), spot = onMap(view, at.wx, at.wz), big = Math.min(view.wide, view.high) > BIG, s = big ? 1.35 : 1;
     ctx.save();
     ctx.translate(spot.x, spot.y);
     ctx.scale(s, s);
@@ -407,12 +421,12 @@ function say(ctx: CanvasRenderingContext2D, words: string, x: number, y: number,
   ctx.globalAlpha = was;
 }
 
-/** Draws rooms and tunnels in cm. `point`: how many cm one of the screen's own dots is. */
+/** Draws rooms and tunnels in cm. `point`: how many cm one of the screen's own dots is. `bare`: without the dark round them. */
 class Brush {
   private readonly edge: number;
   private readonly rim: number;
 
-  constructor(private readonly ctx: CanvasRenderingContext2D, point: number, private readonly level: number | null) {
+  constructor(private readonly ctx: CanvasRenderingContext2D, point: number, private readonly level: number | null, private readonly bare: boolean) {
     // Never thinner than can be seen on a small map.
     this.rim = Math.max(0.2, point * 2.7);
     this.edge = Math.max(0.14, point * 2);
@@ -446,7 +460,7 @@ class Brush {
   /** Its shade on what lies under it, a dark edge and a rim. */
   private casing(p: Part): void {
     const { ctx, rim, edge, level } = this, layers = [[rim + edge + 0.65, 'rgba(12, 6, 2, 0.34)', 0], [rim + edge, DARK, 0.04], [rim, css(shade(RIM, p.y, level)), 0.06]] as const;
-    for (const [more, colour, longer] of layers) {
+    for (const [more, colour, longer] of this.bare ? layers.slice(2) : layers) {
       ctx.fillStyle = colour;
       if (p.room === null) this.piece(p, 1, more, longer);
       else this.disc(p.room, more);

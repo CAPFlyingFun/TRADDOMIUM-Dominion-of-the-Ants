@@ -44,14 +44,26 @@ export interface Stub {
 
 /** Two tunnels meet where the end of one is no farther than this from the other, cm (`nest/ways.ts`). */
 const MEETS = 3;
+/** And so far round there the one is open to the other, edges, shade and all, cm. */
+const OPEN = 4.5;
 /** A piece is drawn in so many. */
 const SLICES = 3;
+/** Of its width, at the end of a tunnel that runs into another, one point before that, and so on. */
+const NARROW: readonly number[] = [0.72, 0.84, 0.95];
 
 const apart = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const inside = ({ at, wide, high }: Room, p: Vec3): boolean => Math.hypot(p.x - at.x, p.z - at.z) < wide && Math.abs(p.y - at.y) < high;
 
+/** Half as wide as it is drawn, point by point: narrower at the last where it runs into another one, or its edges would stand out beyond that one's. */
+function widths({ tunnels }: NestPlan, tunnel: number): readonly number[] {
+  const { points, radii } = tunnels[tunnel], last = points.length - 1;
+  const runsIn = (e: Vec3): boolean => tunnels.some(({ points: ps }, t) => t !== tunnel && ps.some((p, i) => i < ps.length - 1 && near(e, { a: p, b: ps[i + 1] }) <= MEETS));
+  const ends = [...(runsIn(points[0]) ? [0] : []), ...(runsIn(points[last]) ? [last] : [])];
+  return radii.map((r, i) => r * ends.reduce((least, e) => Math.min(least, NARROW[Math.abs(i - e)] ?? 1), 1));
+}
+
 /** The piece from one point of a tunnel to the next, along the same soft line that the points are on. */
-function bent({ points, radii }: Tunnel, piece: number): Slice[] {
+function bent({ points }: Tunnel, radii: readonly number[], piece: number): Slice[] {
   const last = points.length - 1, closed = apart(points[0], points[last]) < 1e-6;
   const get = (i: number): Vec3 => points[closed ? (i + last) % last : Math.min(last, Math.max(0, i))];
   const a = get(piece - 1), b = points[piece], c = points[piece + 1], d = get(piece + 2);
@@ -68,10 +80,10 @@ export function partsOf(plan: NestPlan): readonly Part[] {
   const { tunnels, rooms } = plan;
   type Made = Omit<Part, 'beside'> & { readonly tunnel: number; readonly piece: number; readonly end: readonly Vec3[] };
   const pieces = tunnels.flatMap((line, tunnel): Made[] => {
-    const { points } = line, first = firstPiece(plan, tunnel), last = points.length - 2;
+    const { points } = line, wide = widths(plan, tunnel), first = firstPiece(plan, tunnel), last = points.length - 2;
     return points.slice(first, -1).map((a, k) => {
       const piece = first + k, b = points[piece + 1], within = rooms.findIndex((r) => inside(r, a) && inside(r, b));
-      return { y: (a.y + b.y) / 2, name: pieceName(tunnel, piece), room: null, a, b, line: bent(line, piece), within: within < 0 ? null : within, tunnel, piece, end: [...(piece === first ? [a] : []), ...(piece === last ? [b] : [])] };
+      return { y: (a.y + b.y) / 2, name: pieceName(tunnel, piece), room: null, a, b, line: bent(line, wide, piece), within: within < 0 ? null : within, tunnel, piece, end: [...(piece === first ? [a] : []), ...(piece === last ? [b] : [])] };
     });
   });
   // On a level with its tunnels' middles, or the way in would lie under its floor.
@@ -83,7 +95,7 @@ export function partsOf(plan: NestPlan): readonly Part[] {
     }
     if (p.tunnel === q.tunnel && Math.abs(p.piece - q.piece) === 1) return true;
     // Close to where one of them ends in the other, or in a third one.
-    return (p.tunnel !== q.tunnel || (p.end.length > 0 && q.end.length > 0)) && [...p.end, ...q.end].some((e) => near(e, p) <= MEETS && near(e, q) <= MEETS);
+    return (p.tunnel !== q.tunnel || (p.end.length > 0 && q.end.length > 0)) && [...p.end, ...q.end].some((e) => (near(e, p) <= MEETS && near(e, q) <= OPEN) || (near(e, q) <= MEETS && near(e, p) <= OPEN));
   };
   return all.map(({ tunnel: _, piece: _p, end: _e, ...part }, i) => ({ ...part, beside: all.flatMap((q, k) => (k !== i && joined(all[i], q) ? [k] : [])) }));
 }
