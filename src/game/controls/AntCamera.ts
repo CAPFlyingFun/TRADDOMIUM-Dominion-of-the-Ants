@@ -58,7 +58,7 @@ const LEANS = 0.6, ON_FLOOR = 2.7;
 /** She is that far under the middle of the picture there, radians. */
 const HER_PLACE = 0.08;
 /** Going faster than this, cm/s, the view comes round with the tunnel, so quickly, a second, unless it is turned farther from it than this, radians, or the player is turning it. */
-const UNDER_WAY = 0.4, COMES_ROUND = 4, ACROSS = 1.25;
+const UNDER_WAY = 0.4, COMES_ROUND = 4, ACROSS = 1.5;
 
 /** Body lengths from her to the camera: to begin with, and as near and far as a pinch goes. For a worker 1 to 50 cm, Joshua's numbers; for a bigger insect that much more. */
 export const START_DISTANCE = 4;
@@ -254,10 +254,10 @@ export class AntCamera {
   }
 
   private work(body: AntBody, L: number, ground: SurfaceWorld, dt: number, { rail = null, full = false, farther = 1 }: Lay): void {
-    const { view, offset } = this;
-    if (!this.placed) view.face(body.up, body.forward);
+    const { view, offset } = this, begins = !this.placed, upward = rail !== null && !this.firstPerson ? rail.up : body.mode === 'surface' || begins ? body.up : SKYWARD;
+    if (begins) view.face(upward, body.forward);
     // Banking and tumbling in the air are hers, not the picture's.
-    else view.settle(rail !== null && !this.firstPerson ? rail.up : body.mode === 'surface' ? body.up : SKYWARD, dt);
+    else view.settle(upward, dt);
     if (rail !== null) this.comeRound(rail, body.speed, dt);
     this.catchUp(body, L, dt);
     if (this.toward !== null) this.takeIn(this.toward, L);
@@ -282,8 +282,8 @@ export class AntCamera {
     set(base, up.x * h, up.y * h, up.z * h);
     const { out: behind, over: risen } = this.armFor(this.asked), out = behind * L, over = risen * L + this.lag;
     set(arm, up.x * over - ahead.x * out, up.y * over - ahead.y * out, up.z * over - ahead.z * out);
-    this.railed += ((rail === null ? 0 : 1) - this.railed) * closing(dt, BOARDS);
-    if (rail !== null) this.board(rail, body, out, full ? Infinity : risen * L, dt);
+    this.railed += ((rail === null ? 0 : 1) - this.railed) * (begins ? 1 : closing(dt, BOARDS));
+    if (rail !== null) this.board(rail, body, out, full ? Infinity : risen * L, begins ? 0 : dt);
 
     const long = Math.hypot(arm.x, arm.y, arm.z);
     const least = Math.min(1, (SQUEEZED * L) / long);
@@ -323,13 +323,15 @@ export class AntCamera {
     this.toHer += (down - this.toHer) * k;
   }
 
-  /** The view turns with the tunnel as she goes along it, or she would have to be steered round every bend. */
+  /** The view turns with the tunnel as she goes along it, or she would have to be steered round every bend. The first picture down there looks along it. */
   private comeRound({ along }: Rail, speed: number, dt: number): void {
     const { ahead, up } = this.view, off = dot(along, up), way = dot(along, ahead) < 0 ? -1 : 1;
-    if (this.dragged || speed < UNDER_WAY || dt <= 0) return;
+    const begins = !this.placed;
+    if (!begins && (this.dragged || speed < UNDER_WAY || dt <= 0)) return;
     set(out, (along.x - up.x * off) * way, (along.y - up.y * off) * way, (along.z - up.z * off) * way);
     const turned = Math.atan2(dot(cross(turnedBy, ahead, out), up), dot(ahead, out));
-    if (Math.abs(turned) < ACROSS) this.view.turn(turned * closing(dt, 1 / COMES_ROUND));
+    if (begins) this.view.turn(turned);
+    else if (Math.abs(turned) < ACROSS) this.view.turn(turned * closing(dt, 1 / COMES_ROUND));
   }
 
   private reach(share: number): void {

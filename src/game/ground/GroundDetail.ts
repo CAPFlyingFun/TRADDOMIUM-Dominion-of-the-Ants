@@ -239,8 +239,11 @@ export class GroundDetail implements SolidSource {
 
   /** A worm has dug itself a tunnel (`fight/`), or it has fallen in again. */
   setBurrow(burrow: Nest | null): void {
+    const { at, plan } = burrow ?? this.burrow ?? { at: null, plan: null };
     this.burrow = burrow;
     this.solids.clear();
+    // What was let go of down there has a floor under it now, or none any more.
+    if (at !== null && plan !== null) this.moved.floorChanged(at, Math.max(...plan.tunnels.flatMap((t) => t.points.map((p) => Math.hypot(p.x, p.z)))));
   }
 
   /** The floor under a point, in the nest or in a tunnel. */

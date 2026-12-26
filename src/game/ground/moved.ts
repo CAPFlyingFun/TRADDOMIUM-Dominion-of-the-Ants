@@ -108,6 +108,16 @@ export class MovedThings {
     }
   }
 
+  /** Under the ground, so near to there, there is a floor that wasn't there, or the other way round. */
+  floorChanged(at: WorldPoint, reach: number): void {
+    for (const m of this.all.values()) {
+      const { from: { wx, wz, height }, load: { size } } = m;
+      if (m.rest === null || Math.hypot(wx - at.wx, wz - at.wz) > reach + size || height > this.heightAt(wx, wz) - size) continue;
+      m.rest = null;
+      this.store.liftLaid(m.name);
+    }
+  }
+
   private stirred(): void {
     this.version += 1;
     this.changed();

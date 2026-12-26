@@ -347,7 +347,11 @@ export class World {
       insects, carcasses: this.carcasses, detail: this.detail, home: this.home, link, scene: this.scene, baseHeight: (at) => island.groundAt(at), onWon: (name, xp) => this.hud.cheer(`${name} brought down`, `+${xp} XP`),
     });
     // She may have left the game down in a worm's tunnel, or on a dead worm, and neither was there yet.
-    if (link.remains !== null) arrive(this.body, link.stood, this.surface);
+    if (link.remains !== null && link.stood !== null) {
+      const { at, up, forward } = link.stood;
+      insects?.harden({ at: worldPoint(at.x, at.z), height: at.y, length: 1 });
+      arrive(this.body, { at, up, forward }, this.surface);
+    }
     this.maps = new Maps({
       land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },
       known: this.known, shelf: options.shelf, base: import.meta.env.BASE_URL, below: () => this.below, home: () => link.life.home, design: () => link.settings.now.nestDesign,
