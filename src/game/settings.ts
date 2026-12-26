@@ -328,6 +328,12 @@ export const SHARPNESS_AUTO = Object.freeze({
   tries: Object.freeze({ first: 1, unsure: 3, proven: 3, longest: 20 }),
 });
 
+/**
+ * Sharper deep in the nest (`tune/Sharper.ts`), where that was measured. `after`: so long she has been in there first, s. `up`
+ * and `back`: dots a point at a time, and how often, s. Back is quicker: from where it begins to the mouth it is a second or two.
+ */
+export const SHARPER_INSIDE = Object.freeze({ after: 8, up: Object.freeze({ step: 0.05, every: 0.5 }), back: Object.freeze({ step: 0.1, every: 0.2 }) });
+
 export const DEFAULT_SETTINGS: WorldSettings = Object.freeze(
   Object.fromEntries(SETTING_SPECS.map((s) => [s.id, s.value])) as unknown as WorldSettings,
 );
