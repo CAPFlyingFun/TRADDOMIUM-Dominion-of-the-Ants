@@ -30,12 +30,13 @@ import { readSource, type SourceState } from '../forage/Stock';
 import { readAsk, readHappened, type Ask, type Happened } from '../life/happenings';
 import { readLife, type Life } from '../life/life';
 import { sortOf } from '../life/names';
+import { isSchool } from '../school/contract';
 import { readProfile, type Profile } from '../quest/profile';
 import { NO_TRAVEL, type NoTravel } from '../travel/contract';
 import { regionOf } from '../world/regions';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 6;
+export const PROTOCOL = 7;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -83,8 +84,10 @@ export interface Hello {
   readonly settings: unknown;
   /** The game is already running on this phone and only the connection broke. */
   readonly again: boolean;
-  /** The nest she would like to begin in, by name. Only somebody new is asked. */
+  /** The nest she would like to live in, by name. Only somebody new is asked. */
   readonly nest?: string;
+  /** For tests: somebody new begins in that nest and not in the tutorial anthill. Only a world of one's own goes by it. */
+  readonly outside?: true;
 }
 
 export type SorryReason = 'full' | 'version' | 'gone' | 'replaced' | 'rubbish';
@@ -150,7 +153,7 @@ export type HostMessage =
   /** Her quests and counters, whole. */
   | { readonly kind: 'profile'; readonly profile: Profile }
   /** She wakes, here, or (`by`) has travelled here. Claims count again from this correction on (`CORRECTION`). */
-  | { readonly kind: 'wake'; readonly at: { readonly wx: number; readonly wz: number }; readonly correction: number; readonly by?: 'travel' }
+  | { readonly kind: 'wake'; readonly at: { readonly wx: number; readonly wz: number }; readonly correction: number; readonly by?: 'travel'; /** Where and how she stood there before. */ readonly stood?: WireSpot }
   /** Nothing came of what she asked for, and why, in words. `why`: a journey. */
   | { readonly kind: 'no'; readonly words: string; readonly why?: NoTravel }
   /** To everybody near, and to whoever it happened to. */
@@ -193,7 +196,7 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       return {
         kind: 'hello', protocol: raw.protocol, player: raw.player, name: safeName(raw.name),
         ant: isAntKindId(raw.ant) ? raw.ant : ANT_KIND_IDS[0], settings: raw.settings, again: raw.again === true,
-        ...(sortOf(raw.nest) === 'nest' ? { nest: raw.nest as string } : {}),
+        ...(sortOf(raw.nest) === 'nest' && !isSchool(raw.nest as string) ? { nest: raw.nest as string } : {}), ...(raw.outside === true ? { outside: true as const } : {}),
       };
     case 'settings':
       return isObject(raw.settings) ? { kind: 'settings', settings: raw.settings } : null;
@@ -279,9 +282,11 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       return isObject(raw.profile) ? { kind: 'profile', profile: readProfile(raw.profile) } : null;
     case 'no':
       return typeof raw.words === 'string' ? { kind: 'no', words: raw.words.slice(0, 120), ...(typeof raw.why === 'string' && Object.hasOwn(NO_TRAVEL, raw.why) ? { why: raw.why as NoTravel } : {}) } : null;
-    case 'wake':
+    case 'wake': {
+      const stood = readPlaceSpot(raw.stood);
       return isObject(raw.at) && isNumber(raw.at.wx) && isNumber(raw.at.wz) && isNumber(raw.correction)
-        ? { kind: 'wake', at: { wx: raw.at.wx, wz: raw.at.wz }, correction: raw.correction, ...(raw.by === 'travel' ? { by: 'travel' as const } : {}) } : null;
+        ? { kind: 'wake', at: { wx: raw.at.wx, wz: raw.at.wz }, correction: raw.correction, ...(raw.by === 'travel' ? { by: 'travel' as const } : {}), ...(stood === null ? {} : { stood }) } : null;
+    }
     case 'happened': {
       const happened = readHappened(raw.happened);
       return happened === null ? null : { kind: 'happened', happened };

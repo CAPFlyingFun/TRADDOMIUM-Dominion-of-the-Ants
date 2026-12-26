@@ -6,12 +6,14 @@
  * What was brought down (`lastsMinutes`) is the other way about: there is none until somebody says so, none comes back, and
  * when it is eaten or spoiled it is forgotten.
  *
+ * And what there is in the tutorial anthill never gets less at all, so that nobody there can take it from the others.
+ *
  * The host keeps the one that counts, so two who ask for the same thing are served one after the other and can never both
  * have it. A phone keeps a copy to know what there is to be had.
  *
  * Pure. The server runs this file.
  */
-import { DREGS, FOODS, foodOf } from './foods';
+import { DREGS, FOODS, foodOf, isEndless } from './foods';
 
 export interface SourceState {
   readonly name: string;
@@ -53,6 +55,7 @@ export class Stock {
 
   /** So much of it is gone. Returns how it is now, for telling everybody. */
   take(name: string, amount: number, worldMs: number): SourceState {
+    if (isEndless(name)) return this.now(name, worldMs);
     const now = { name, left: Math.max(0, this.left(name, worldMs) - Math.max(0, amount)), at: Math.round(worldMs) };
     this.put(now);
     this.tidy(worldMs);
@@ -68,6 +71,7 @@ export class Stock {
 
   /** How it is with a source, whatever that is: known from earlier or heard from the host. */
   put(state: SourceState): void {
+    if (isEndless(state.name)) return;
     this.touched.delete(state.name);
     this.touched.set(state.name, state);
   }

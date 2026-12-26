@@ -53,10 +53,10 @@ export class Keeper {
 
   constructor(private readonly out: KeeperOut) {}
 
-  /** So many seconds go by for her, on her feet, lying down or asleep. */
-  pass(her: Kept, seconds: number, repose: Repose): void {
+  /** So many seconds go by for her, on her feet, lying down or asleep. `grows`: how many times as fast she grows where she is. */
+  pass(her: Kept, seconds: number, repose: Repose, grows = 1): void {
     const { life } = her, was = stageOf(life.growth);
-    live(life, seconds, this.growing, repose);
+    live(life, seconds, this.growing * grows, repose);
     if (stageOf(life.growth) === was) return;
     this.stageUp(her, was);
     this.out.tell(her);

@@ -2,7 +2,7 @@
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import type { AntKindId } from '../../src/game/ants/kinds';
 import { dewAt } from '../../src/game/forage/dew';
-import { placeOf, type FoodId } from '../../src/game/forage/foods';
+import { placeOf, SPRING, type FoodId } from '../../src/game/forage/foods';
 import { addressOf, nameOf, squareMiddle } from '../../src/game/ground/thingName';
 import type { Ask, Happened } from '../../src/game/life/happenings';
 import type { Life } from '../../src/game/life/life';
@@ -101,7 +101,7 @@ export class Talk {
 
   /** A world of one's own, unless it is said that it is a room: there everybody is a player, and not only the first. */
   constructor(private readonly options: HostOptions = {}) {
-    this.host = new Host(this.t, { alone: true, ...options });
+    this.host = new Host(this.t, { alone: true, bornOutside: true, ...options });
   }
 
   /** She is home and standing. */
@@ -128,7 +128,7 @@ export class Talk {
 
   /** The host is gone and another goes on from what was saved. Everybody comes back. */
   restart(saved: RoomSave): void {
-    this.host = new Host(this.t, { alone: true, ...this.options, saved });
+    this.host = new Host(this.t, { alone: true, bornOutside: true, ...this.options, saved });
     for (const p of this.players) p.dial();
   }
 }
@@ -139,6 +139,7 @@ export const seed = (i: number): string => nameOf(1, 159_442, -57_171 - i, 3);
 /** Somewhere to have some of this, by name. */
 export function sourceOf(food: FoodId): string {
   if (food === 'store') return 'n:0';
+  if (food === 'spring') return SPRING;
   if (food === 'meat') return 'i:earthworm:9.-4.1';
   const family = { nectar: 'flower', sap: 'tree', honeydew: 'shrub', seeds: 'grass', dew: 'dew' }[food];
   if (food !== 'dew') return sourceName(family, 1594, -572, 2);

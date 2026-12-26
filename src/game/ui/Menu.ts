@@ -1,6 +1,6 @@
 /**
  * THE WAY IN, after the pictures Joshua and ChatGPT made (Menu Shell v1, 2026-12-26): the title, her worlds, her colony with
- * each ant to be looked at from all sides, making a new one, where she hatches, her saves, and the few settings that matter
+ * each ant to be looked at from all sides, making a new one, where she will live, her saves, and the few settings that matter
  * before there is a world. Everything else is set in the game's own menu.
  *
  * Plain DOM. It shows what `Roster` knows, changes that when she says so, and hands back whom she wants to play and where. It
@@ -30,8 +30,10 @@ export interface Choice {
   readonly name: string;
   readonly kind: AntKindId;
   readonly look: LookId;
-  /** The nest she begins in, by name. One who goes on with a life there keeps her own. */
+  /** The nest she will live in, by name. One who goes on with a life there keeps her own. */
   readonly nest: string;
+  /** For tests and pictures (`?debug`), in a world of one's own: whoever is new begins in that nest and not in the tutorial anthill. */
+  readonly outside?: boolean;
 }
 
 export type Stage = Pick<Showcase, 'show' | 'turn' | 'zoom' | 'light' | 'step' | 'resize' | 'dispose' | 'act' | 'side'>;
@@ -208,7 +210,7 @@ export class Menu {
     const { roster } = this.options, all = roster.charactersIn(this.place), her = all.find((c) => c.id === this.chosen) ?? all[0] ?? null;
     this.chosen = her?.id ?? null;
     const head = this.head('worlds', 'Worlds', roster.worldName(this.place) === 'Kauaʻi' ? 'My colony' : roster.worldName(this.place));
-    if (her === null) return `${head}<section class="m-panel m-narrow m-empty"><h3>Nobody lives here yet</h3><p>Every ant begins as a hatchling in a nest of your choice.</p><button type="button" class="m-go" data-do="new">Hatch your first ant</button></section>`;
+    if (her === null) return `${head}<section class="m-panel m-narrow m-empty"><h3>Nobody lives here yet</h3><p>Every ant begins as a hatchling, and comes out into the world at a nest of your choice.</p><button type="button" class="m-go" data-do="new">Hatch your first ant</button></section>`;
     const meters = metersOf(her), icons = { health: ICONS.heart, stamina: ICONS.bolt, food: ICONS.food, water: ICONS.water };
     const strip = all.map((c) => `<button type="button" class="m-card" data-her="${c.id}" aria-pressed="${c.id === her.id}"><i class="m-face is-${c.kind}" style="background-image:url('${import.meta.env.BASE_URL}menu/${c.kind}.webp')"></i><span><b>${text(c.name)}</b><small>${ANT_KINDS[c.kind].name} · ${levelWords(c)}</small></span></button>`).join('');
     return `${head}
@@ -385,7 +387,7 @@ export class Menu {
     }
   }
 
-  /** Where she hatches. Then she is played at once: nobody makes an ant to look at a list. */
+  /** Where she comes out. Then she is played at once: nobody makes an ant to look at a list. */
   private askWhere(page: HTMLElement): void {
     const { draft, place, options: { roster, players } } = this;
     this.hatch = new HatchPage({

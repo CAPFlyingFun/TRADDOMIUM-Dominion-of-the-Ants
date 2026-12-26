@@ -39,7 +39,7 @@ export interface Character {
   readonly name: string;
   readonly kind: AntKindId;
   readonly look: LookId;
-  /** The nest she lives in, or will hatch in. */
+  /** The nest she lives in, or will come out in. */
   readonly nest: string;
   /** All that is true of her, or null: she hasn't hatched yet, or a server keeps it. */
   readonly life: Life | null;

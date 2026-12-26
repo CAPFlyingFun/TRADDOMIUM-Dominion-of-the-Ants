@@ -24,7 +24,7 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 input { -webkit-user-select: text; user-select: text; }
 
-/* Where will you hatch? The map at the left, what is there at the right. */
+/* Where will you come out? The map at the left, what is there at the right. */
 .hatch {
   position: fixed; inset: 0; z-index: 1; box-sizing: border-box; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.12fr); column-gap: 22px;
   padding: calc(6px + var(--safe-t)) calc(18px + var(--safe-r)) calc(10px + var(--safe-b)) calc(18px + var(--safe-l));

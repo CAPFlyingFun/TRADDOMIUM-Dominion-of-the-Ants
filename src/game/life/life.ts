@@ -12,6 +12,7 @@ import growth from '../data/growth.json';
 import { isAntKindId, type AntKindId } from '../ants/kinds';
 import { readCrop, type InCrop } from './crop';
 import { shareAt } from './growth';
+import { readRested, type Rested } from '../school/contract';
 import { sortOf } from './names';
 import { mostOf, STAMINA, trained } from './stats';
 
@@ -46,6 +47,8 @@ export interface Life {
   readonly crop: InCrop[];
   /** Seconds she has lived since she hatched or last died. */
   lived: number;
+  /** For later: how well she has slept in a resting burrow. Nothing writes it or goes by it yet. */
+  rested?: Rested;
 }
 
 /** The most first times that are remembered, and what one is called. */
@@ -106,7 +109,7 @@ const whole = (v: unknown, least: number, otherwise: number): number => (typeof 
 export function readLife(raw: unknown): Life | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { name, species, owner, home, points, ...r } = raw as Record<string, unknown>, sort = sortOf(name);
-  if (sort === null || sort === 'thing' || sort === 'nest' || sort === 'beacon' || sort === 'food' || sort === 'source' || !isAntKindId(species)) return null;
+  if (sort === null || sort === 'thing' || sort === 'nest' || sort === 'burrow' || sort === 'beacon' || sort === 'food' || sort === 'source' || !isAntKindId(species)) return null;
   const life = newLife(name as string, species, typeof owner === 'string' ? owner : null, sortOf(home) === 'nest' ? (home as string) : null);
   life.growth = share(r.growth, 0);
   life.level = whole(r.level, 1, 1);
@@ -123,5 +126,7 @@ export function readLife(raw: unknown): Life | null {
     if (spent > 0) life.points[id] = spent;
   }
   life.crop.push(...readCrop(r.crop, life));
+  const rested = readRested(r.rested);
+  if (rested !== null) life.rested = rested;
   return life;
 }

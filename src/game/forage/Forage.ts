@@ -31,7 +31,7 @@ import { DROPS, WET_SAND } from '../settings';
 import { dot, set, v3, type Vec3 } from '../vec';
 import { DEW_APART, dewAt } from './dew';
 import { DropsView, type Shown } from './DropsView';
-import { BITE_SECONDS, FOODS } from './foods';
+import { BITE_SECONDS, FOODS, SPRING } from './foods';
 import { FEEDING, gapTo, meet, offersOf, touchOf, type Offer } from './offers';
 
 export interface ForageOptions {
@@ -177,7 +177,7 @@ export class Forage {
   private lookRound(body: AntBody, dt: number): void {
     const { detail, home, link } = this.options, { at, height, speed } = body;
     this.age += dt;
-    if (home.honey !== this.storeOf) this.stockUp(home.honey, home.site, at);
+    if (home.honey !== this.storeOf) this.stockUp(home.honey, home.water, home.site, at);
     if (home.deep || height - detail.heightAt(at) > DROPS.high) {
       this.plants = this.dew = [];
       this.here.wx = NaN;
@@ -244,16 +244,16 @@ export class Forage {
     this.options.detail.setDrops(null);
   }
 
-  /** The drops in the store of the nest that is dug. They are one source, however many there are. */
-  private stockUp(honey: readonly Lying[], { name, at: middle }: NestSite, { wx, wz }: WorldPoint): void {
+  /** The drops in the store of the nest that is dug. They are one source, however many there are. And in the tutorial anthill those of its spring. */
+  private stockUp(honey: readonly Lying[], water: readonly Lying[], { name, at: middle }: NestSite, { wx, wz }: WorldPoint): void {
     const near = (p: { readonly wx: number; readonly wz: number } | null): boolean => p === null || Math.hypot(p.wx - wx, p.wz - wz) < APART;
     // On her way from one nest to the next the ground under her stays as it is, and the dew where it lies.
     if (near(this.storeAt) || near(middle)) this.forget();
     this.storeOf = honey;
     this.storeAt = middle;
-    this.store = honey.map((l) => {
-      const round = l.long / 2, over = round * DROPS.flat * 0.7;
-      return { name, food: 'store', at: v3(l.at.wx + l.up.x * over, l.height + l.up.y * over, l.at.wz + l.up.z * over), out: l.up, round, flat: false, falls: 0, drop: true, inside: true };
+    this.store = [...honey, ...water].map((l) => {
+      const round = l.long / 2, over = round * DROPS.flat * 0.7, wet = water.includes(l);
+      return { name: wet ? SPRING : name, food: wet ? 'spring' : 'store', at: v3(l.at.wx + l.up.x * over, l.height + l.up.y * over, l.at.wz + l.up.z * over), out: l.up, round, flat: false, falls: 0, drop: true, inside: true };
     });
   }
 

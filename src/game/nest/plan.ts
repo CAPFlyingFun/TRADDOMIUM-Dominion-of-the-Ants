@@ -5,6 +5,8 @@
  *   2 Branches a short way in to a hall, and from there a tunnel to every room
  *   3 Ring     a round gallery with the rooms outside it, two mouths, two ways to everything
  *
+ * And one that is nobody's home, the tutorial anthill (`school/`): closed all round, one walk past a room for each lesson.
+ *
  * No two nests of a design are quite alike: the seed turns the rooms a little,
  * makes them bigger or smaller, and may lay the whole out mirrored. The same seed
  * is the same nest on every phone.
@@ -18,9 +20,11 @@ import { stableHash } from '../../engine/world/random';
 import { v3, type Vec3 } from '../vec';
 
 export const DESIGNS = ['Winding', 'Branches', 'Ring'] as const;
+/** The tutorial anthill's. No world can be set to it. */
+export const SCHOOL_DESIGN = 4;
 
-/** `lair`: the end of a worm's tunnel (`fight/tunnel.ts`). */
-export type RoomName = 'hall' | 'food' | 'nursery' | 'queen' | 'lair';
+/** `lair`: the end of a worm's tunnel (`fight/tunnel.ts`). The last four are in the tutorial anthill alone. */
+export type RoomName = 'hall' | 'food' | 'nursery' | 'queen' | 'lair' | 'spring' | 'seeds' | 'climb' | 'practice';
 
 /** A round hollow, flatter than it is wide, with a level floor. */
 export interface Room {
@@ -50,9 +54,39 @@ export interface Mouth {
 export interface NestPlan {
   readonly design: number;
   readonly mound: { readonly radius: number; readonly height: number };
+  /** None: it is closed. */
   readonly mouths: readonly Mouth[];
   readonly tunnels: readonly Tunnel[];
   readonly rooms: readonly Room[];
+  /** What the tutorial anthill has besides. */
+  readonly school?: SchoolPlan;
+}
+
+/** Somewhere on a floor: from the middle of the nest, and which way something there looks, radians, ahead being (sin, cos). */
+export interface Stand {
+  readonly x: number;
+  readonly z: number;
+  readonly turn: number;
+}
+
+/** What there is to learn on. How high the floor is just there is found out as it is set up (`school/things.ts`). */
+export interface SchoolPlan {
+  /** A root that comes out of the floor, rises and goes into the wall: points along its middle, and how thick it is at each, half. */
+  readonly root: Tunnel;
+  /** Its highest place, to stand on. */
+  readonly top: Vec3;
+  /** Raised soil, half as wide and as high as it is: low enough to be hopped onto. The first is the one she is sent to. */
+  readonly soil: readonly { readonly x: number; readonly z: number; readonly wide: number; readonly high: number }[];
+  /** Husks to bite that hang from a root of their own. */
+  readonly husks: readonly Stand[];
+  /** Where water comes out of the wall: the way there from the middle of its room, radians. */
+  readonly spring: number;
+  /** Where loose seeds lie. */
+  readonly seeds: readonly Stand[];
+  /** Fungus that glows on walls: the room, the way from its middle, radians, and how high over that, against how far. */
+  readonly lamps: readonly { readonly from: Vec3; readonly way: number; readonly rise: number; readonly strong: number }[];
+  /** Grown ants who are there for company. */
+  readonly company: readonly (Stand & { readonly kind: 'worker' | 'soldier'; readonly sleeps?: true })[];
 }
 
 /** Half the width of a tunnel: eight workers long from wall to wall. The camera has to fit in behind her. */
@@ -92,13 +126,13 @@ const along = (p: Vec3, way: Vec3, far: number): Vec3 => v3(p.x + way.x * far, p
 /** The two ends of the straight bar a mouth is cut with, for whoever draws the ground round it. */
 export const mouthBar = ({ at, out }: Mouth): readonly [Vec3, Vec3] => [along(at, out, BEYOND), along(at, out, -STRAIGHT)];
 
-/** A soft line through a few points, cut in short pieces. */
-function through(points: readonly Vec3[], closed: boolean): Vec3[] {
+/** A soft line through a few points, cut in pieces so long, cm. */
+export function through(points: readonly Vec3[], closed: boolean, piece = PIECE): Vec3[] {
   const out: Vec3[] = [], n = points.length;
   const get = (i: number): Vec3 => points[closed ? (i + n) % n : Math.min(n - 1, Math.max(0, i))];
   for (let i = 0; i < (closed ? n : n - 1); i += 1) {
     const a = get(i - 1), b = get(i), c = get(i + 1), d = get(i + 2);
-    const pieces = Math.max(1, Math.round(Math.hypot(c.x - b.x, c.y - b.y, c.z - b.z) / PIECE));
+    const pieces = Math.max(1, Math.round(Math.hypot(c.x - b.x, c.y - b.y, c.z - b.z) / piece));
     for (let k = 0; k < pieces; k += 1) {
       const t = k / pieces, on = (p: number, q: number, r: number, s: number): number => 0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t * t * t);
       out.push(v3(on(a.x, b.x, c.x, d.x), on(a.y, b.y, c.y, d.y), on(a.z, b.z, c.z, d.z)));
@@ -110,6 +144,7 @@ function through(points: readonly Vec3[], closed: boolean): Vec3[] {
 }
 
 export function planNest(design: number, seed: number, faces: number): NestPlan {
+  if (design === SCHOOL_DESIGN) return planSchool();
   const kind = Math.min(DESIGNS.length, Math.max(1, Math.round(design)));
   let asked = kind * 100;
   /** Up to `much` either way. */
@@ -176,6 +211,67 @@ export function planNest(design: number, seed: number, faces: number): NestPlan 
     tunnel([at(0.375, RING, LOW), at(0.42, 9.2, -11.4), at(0.62, 7.6, -15), at(0.88, 8.4, -19), at(1.12, 7.2, -23), into(queen)]);
   }
   return { design: kind, mound: MOUND, mouths, tunnels, rooms };
+}
+
+/** Half as wide as a tunnel of the tutorial anthill: there are several about at once, each with a camera behind her. */
+const ROOMY = 2;
+/** All of it lies within this of its middle, cm. It is no higher ground for that. */
+const SCHOOL_WIDE = 40;
+
+/**
+ * THE TUTORIAL ANTHILL, the same for everybody. A ring to walk round once: from the Queen to the store with its honeydew, to
+ * the spring, to the loose seeds, which are next door to the store again, to the high chamber, to the husks, to the nursery
+ * and back to the Queen. It is so deep that nothing that lives or lies on the ground ever comes near it.
+ */
+function planSchool(): NestPlan {
+  const rooms: Room[] = [], tunnels: Tunnel[] = [];
+  const room = (name: RoomName, x: number, y: number, z: number, wide: number, high: number): Room => {
+    const made = { name, at: v3(x, y, z), wide, high, floor: y - high * FLOOR };
+    rooms.push(made);
+    return made;
+  };
+  const queen = room('queen', -22, -27, 5, 6.6, 3.4), food = room('food', -14, -24, -14, 5.8, 2.9), spring = room('spring', 3, -25.6, -25, 5, 2.7), seeds = room('seeds', 5, -24.4, -6, 6, 2.8);
+  const climb = room('climb', 23, -22, 1, 6.8, 5), practice = room('practice', 18, -24.8, 21, 5.6, 3), nursery = room('nursery', -3, -27.2, 20, 5.8, 2.9);
+  /** From the middle of one room to the middle of another, with a bend `aside`. */
+  const tunnel = (a: Room, b: Room, aside: number): void => {
+    const from = v3(a.at.x, a.floor + ROOMY, a.at.z), to = v3(b.at.x, b.floor + ROOMY, b.at.z), long = Math.hypot(to.x - from.x, to.z - from.z), ux = (to.x - from.x) / long, uz = (to.z - from.z) / long;
+    const at = (t: number, off: number): Vec3 => v3(from.x + ux * long * t - uz * off, from.y + (to.y - from.y) * (t * t * (3 - 2 * t)), from.z + uz * long * t + ux * off);
+    const points = through([from, at(0.33, aside * 0.8), at(0.67, aside), to], false);
+    tunnels.push({ points, radii: points.map(() => ROOMY) });
+  };
+  // Whoever is in the Queen's chamber looks at the way that goes on: that one ends there.
+  tunnel(food, queen, 1.6);
+  tunnel(food, spring, -1.6);
+  tunnel(spring, seeds, 1.4);
+  tunnel(seeds, food, 1.4);
+  tunnel(seeds, climb, -1.5);
+  tunnel(climb, practice, 1.5);
+  tunnel(practice, nursery, 1.4);
+  tunnel(nursery, queen, -1.6);
+
+  const on = (r: Room, x: number, z: number, turn = 0): Stand => ({ x: r.at.x + x, z: r.at.z + z, turn });
+  // Out of the floor on the side of the husks' tunnel, up over the middle and into the wall across.
+  const foot = v3(climb.at.x + 1.2, climb.floor, climb.at.z - 4.4), top = v3(climb.at.x + 3.4, climb.floor + 4.4, climb.at.z - 1.2);
+  const root = through([v3(foot.x - 0.5, foot.y - 1.6, foot.z - 0.3), foot, v3(foot.x + 0.55, foot.y + 1.9, foot.z + 0.8), v3(foot.x + 1.3, foot.y + 3.6, foot.z + 1.9), top, v3(top.x + 1.4, top.y + 0.02, top.z + 1.6), v3(top.x + 3.4, top.y - 0.4, top.z + 3.4), v3(top.x + 5, top.y - 0.8, top.z + 4.6)], false, 0.4);
+  const lamp = (from: Room, way: number, rise = 0.55, strong = 1): SchoolPlan['lamps'][number] => ({ from: from.at, way, rise, strong });
+  return {
+    design: SCHOOL_DESIGN, mound: { radius: SCHOOL_WIDE, height: 0 }, mouths: [], tunnels, rooms,
+    school: {
+      root: { points: root, radii: root.map((_, i) => 0.52 - (0.26 * i) / (root.length - 1)) }, top,
+      soil: [{ x: climb.at.x + 2.4, z: climb.at.z + 3.2, wide: 1.5, high: 0.31 }, { x: climb.at.x + 4, z: climb.at.z + 1.9, wide: 0.9, high: 0.55 }],
+      husks: [on(practice, 2.6, 1.4), on(practice, -0.6, 3.6)],
+      spring: -1.9,
+      seeds: [[2.2, -2.8], [1.2, 3], [3.2, -2.4], [0, 3.6], [2.9, -3.7], [2.2, 3.4], [4.1, -1.6], [-0.9, 2.8], [1.6, -3.9], [1, 4.3], [3.9, -2.9], [-0.6, 4.4], [3.3, -1.2], [2.9, 2.6]].map(([x, z], i) => on(seeds, x, z, i * 2.4)),
+      lamps: [
+        lamp(queen, 2.9, 0.6), lamp(queen, -1.3, 0.75, 0.8), lamp(food, 3, 0.6), lamp(food, 1.35, 0.8, 0.7), lamp(spring, -0.6, 0.55), lamp(seeds, -0.9, 0.55), lamp(seeds, 1.2, 0.7, 0.8),
+        lamp(climb, 0.3, 0.75, 1.3), lamp(climb, -2.5, 0.5), lamp(practice, 0.9, 0.55), lamp(practice, -0.4, 0.75, 0.7), lamp(nursery, 1.6, 0.6, 0.75),
+      ],
+      company: [
+        { ...on(queen, 4.6, -1.5, -1.26), kind: 'soldier' }, { ...on(food, -3.8, 2.2, 2.09), kind: 'worker' }, { ...on(spring, 3, 2.2, -2.2), kind: 'worker' }, { ...on(seeds, -3.2, 3.4, 2.38), kind: 'worker' },
+        { ...on(climb, -3.4, 3.2, 2.33), kind: 'worker' }, { ...on(practice, -2.8, 3, 1.31), kind: 'soldier' }, { ...on(nursery, 1.4, 3.8, 2.4), kind: 'worker', sleeps: true },
+      ],
+    },
+  };
 }
 
 export const roomOf = (plan: NestPlan, name: RoomName): Room => plan.rooms.find((r) => r.name === name) as Room;

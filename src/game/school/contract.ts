@@ -26,10 +26,30 @@ export interface Schooling {
   readonly how: 'done' | 'skipped' | 'before' | null;
   /** What it gives was given. It never is a second time, however often she comes back to it. */
   readonly paid: boolean;
+  /** Where she stood when she came back in for a visit (`net/things.ts`, WireSpot): that is where she goes out to. Left out: to her own nest. */
+  readonly back?: readonly [number, number, number, number];
 }
 export const NEW_SCHOOLING: Schooling = Object.freeze({ state: 'in', how: null, paid: false });
 /** Whoever is in a save from before there was one has nothing to learn there, and gets nothing for it. */
 export const BEFORE: Schooling = Object.freeze({ state: 'out', how: 'before', paid: true });
+
+/** Is she in there, and has she been through it before? Then she is a visitor, and all she does in there is for nothing. */
+export const isIn = ({ school }: { readonly school: Schooling }): boolean => school.state === 'in';
+export const isVisiting = ({ school }: { readonly school: Schooling }): boolean => school.state === 'in' && school.how !== null;
+
+/** What she can ask the host for: to go out when she has learned all of it, to go out before that, or to come back in. */
+export const SCHOOL_WAYS = ['done', 'skip', 'visit'] as const;
+export type SchoolWay = (typeof SCHOOL_WAYS)[number];
+
+const isStep = (v: unknown): v is number => Number.isSafeInteger(v);
+/** Out of a save or off the wire. Null: there is nothing in it that makes sense. */
+export function readSchooling(raw: unknown): Schooling | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { state, how, paid, back } = raw as Record<string, unknown>;
+  if ((state !== 'in' && state !== 'out') || !(how === null || how === 'done' || how === 'skipped' || how === 'before') || typeof paid !== 'boolean' || (state === 'out' && how === null)) return null;
+  const spot = Array.isArray(back) && back.length === 4 && back.every(isStep) ? (back as unknown as NonNullable<Schooling['back']>) : null;
+  return { state, how, paid, ...(state === 'in' && spot !== null ? { back: spot } : {}) };
+}
 
 const BURROW = /^r:([1-9]\d{0,8})$/;
 export const isBurrow = (name: unknown): name is string => typeof name === 'string' && BURROW.test(name);
@@ -42,4 +62,10 @@ export interface Rested {
   readonly burrow: string;
   readonly since: number;
   readonly quests: number;
+}
+/** Null: anything about it is not as it should be. */
+export function readRested(raw: unknown): Rested | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { burrow, since, quests } = raw as Record<string, unknown>;
+  return isBurrow(burrow) && typeof since === 'number' && Number.isFinite(since) && since >= 0 && Number.isSafeInteger(quests) && (quests as number) >= 0 && (quests as number) <= 100 ? { burrow, since, quests: quests as number } : null;
 }

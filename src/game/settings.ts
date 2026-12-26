@@ -288,6 +288,13 @@ export const MAPS = Object.freeze({
 export const CAVE = Object.freeze({ sky: 7, sun: Object.freeze([9, 18] as const), base: 0.08, near: 0.46, reach: 5.5, ants: 2, wakes: 32 });
 
 /**
+ * LIGHT IN THE TUTORIAL ANTHILL, which has no daylight and is to be a friendly place: `glow` more than the dim light everywhere, and
+ * glowing fungus on its walls. A lamp has halved `reach` cm off, and `strong` is how bright it is close to. The nearest to her are
+ * lit: they come in over the last `fades` cm before one is among those. Of what `CAVE.ants` gives ants more, they get `ants` here: they are seen well enough.
+ */
+export const LAMPS = Object.freeze({ glow: 0.12, strong: 0.62, reach: 4.6, fades: 8, ants: 0.2 });
+
+/**
  * WHAT SHE DISCOVERS as she goes (`discovery/`), for the fog on the maps. `island`: so far round her, cm, the map of the island is known: 500 m. Walking it takes her
  * well over an hour and flying it 12 minutes, so in the air the fog gives way every few minutes, and where a beacon takes her
  * there is a clearing one can see on the map of the whole island. v0's 2 km would hardly ever have moved.

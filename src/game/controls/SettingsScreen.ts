@@ -15,6 +15,7 @@ import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { buildLifeTests, type LifeTrials } from './LifeTests';
 import { motion, MOTION_WORDS } from './motion';
+import type { SchoolNow } from './SchoolCard';
 import { SharePage } from './SharePage';
 import { TILT_MODES, type TiltMode } from './tilt';
 import { TUNED, wordOf } from '../tune/autoRun';
@@ -37,8 +38,8 @@ export interface SettingsScreenOptions {
   readonly changeSetting: (id: string, value: number) => void;
   /** The player wants to move the controls about. */
   readonly onArrange: () => void;
-  /** Is she taught, and shall she be; and from the first thing on. */
-  readonly tutorial?: { readonly on: () => boolean; readonly set: (on: boolean) => void; readonly startOver: () => void };
+  /** Is she given hints, and shall she be; how it is with her in the tutorial anthill, back into it, and out of it. */
+  readonly tutorial?: { readonly on: () => boolean; readonly set: (on: boolean) => void; readonly school: () => SchoolNow | null; readonly begin: () => void; readonly leave: () => void };
   /** Start the stress test (`dev/`). Left out where there can't be one. */
   readonly onStress?: () => void;
   /** Record the game for a minute while it is played on (`dev/`). */
@@ -337,12 +338,21 @@ export class SettingsScreen {
     });
     into.append(map.element, up.element, shape.element);
     if (tutorial !== undefined) {
-      const taught = new Switch('Tutorial', (on) => tutorial.set(on), 'Short hints, and one quest at a time until the first ones are done. Off, you track up to three.');
-      this.shows.push(() => taught.show(tutorial.on()));
-      into.append(taught.element, new Press('set-tutorial', 'Tutorial from the beginning', 'Start over', () => {
-        tutorial.startOver();
+      const taught = new Switch('Hints', (on) => tutorial.set(on), 'A short line when there is something new to do.');
+      const go = (does: () => void) => (): void => {
         onResume();
-      }).element);
+        does();
+      };
+      const begin = new Press('set-tutorial', 'Tutorial from the beginning', 'Start over', go(tutorial.begin), 'Takes you back into the tutorial anthill for a visit. You keep everything, and when you leave you’re back where you stood.');
+      const leave = new Press('set-tutorial-out', 'Tutorial', '', go(tutorial.leave));
+      this.shows.push(() => {
+        const now = tutorial.school();
+        taught.show(tutorial.on());
+        begin.element.hidden = now !== null;
+        leave.element.hidden = now === null;
+        (leave.element.querySelector('button') as HTMLElement).textContent = now?.through === true ? 'Go out' : now?.visits === true ? 'Leave' : 'Skip';
+      });
+      into.append(taught.element, begin.element, leave.element);
     }
     const TILTS = 'In flight: tilt left or right to turn, away from you to dive and toward you to climb. The joystick becomes a throttle that stays where you leave it. Always: on foot, small tilts also turn the camera.';
     const tilt = new Choices<TiltMode>('Tilt controls', TILT_MODES, (id) => mine.change({ tilt: id }), TILTS).announce();

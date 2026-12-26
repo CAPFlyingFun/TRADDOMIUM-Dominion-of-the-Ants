@@ -1,5 +1,6 @@
 /**
- * WHERE WILL YOU HATCH? For somebody who begins a world: the island, its regions, and the nests in the one she picks.
+ * WHERE WILL YOU COME OUT? For somebody new: the island, its regions, and the nests in the one she picks. She hatches in the tutorial
+ * anthill, wherever that is (`school/contract.ts`); what is picked here is where she comes out of it, and lives from then on.
  * Plain DOM. It is made when it is needed and gone when it is left.
  */
 import { FIRST_HOME, nestsIn, type NestSite } from '../nest/catalog';
@@ -36,9 +37,9 @@ export class HatchPage {
     this.open = new Set(REGIONS.filter((r) => this.nestsIn(r.id).length > 0).map((r) => r.id));
     element.className = 'hatch';
     element.setAttribute('role', 'dialog');
-    element.setAttribute('aria-label', 'Where will you hatch?');
+    element.setAttribute('aria-label', 'Where will you come out?');
     element.innerHTML = `
-      <header><button type="button" class="hatch-back">Back</button><h2>Where will you hatch?</h2><button type="button" class="hatch-go">Hatch here</button></header>
+      <header><button type="button" class="hatch-back">Back</button><h2>Where will you come out?</h2><button type="button" class="hatch-go">Live here</button></header>
       <div class="hatch-side">
         <div class="hatch-regions"><div class="hatch-first" role="radiogroup" aria-label="Good places to begin"></div><select class="hatch-list" aria-label="All regions"></select></div>
         <div class="hatch-about" role="status"><h3></h3><p class="hatch-facts"></p><p class="hatch-words"></p></div>
@@ -121,7 +122,7 @@ export class HatchPage {
       });
       return chip;
     }));
-    this.find('.hatch-friends').textContent = nests.length === 0 ? 'There are no nests here yet. Pick another region.' : 'Friends who pick the same nest start together.';
+    this.find('.hatch-friends').textContent = nests.length === 0 ? 'There are no nests here yet. Pick another region.' : 'You learn to be an ant in the tutorial anthill first. Then you come out here, and this nest is your home. Friends who pick the same one come out in the same place.';
     this.find<HTMLButtonElement>('.hatch-go').disabled = this.nest === null;
   }
 }

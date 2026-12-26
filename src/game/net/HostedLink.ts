@@ -91,7 +91,7 @@ export class HostedLink implements WorldLink {
   readonly happenings = new Happenings();
   readonly stock = new Stock();
   profile: Profile = newProfile();
-  private readonly wakings = new Set<(at: WorldPoint, travelled: boolean) => void>();
+  private readonly wakings = new Set<Parameters<WorldLink['onWake']>[0]>();
   /** Where the host has put her last, as the game knows. */
   private put: WorldPoint | null = null;
   private readonly refusals = new Set<(words: string) => void>();
@@ -230,7 +230,7 @@ export class HostedLink implements WorldLink {
     if (this.phase === 'in') this.send({ kind: 'try', what });
   }
 
-  onWake(cb: (at: WorldPoint, travelled: boolean) => void): () => void {
+  onWake(cb: Parameters<WorldLink['onWake']>[0]): () => void {
     this.wakings.add(cb);
     return () => {
       this.wakings.delete(cb);
@@ -354,7 +354,7 @@ export class HostedLink implements WorldLink {
     const { identity, settings } = this.options;
     this.send({
       kind: 'hello', protocol: PROTOCOL, player: identity.playerId, name: identity.name, ant: identity.kind,
-      settings, again: this.entered, ...(identity.nest === undefined ? {} : { nest: identity.nest }),
+      settings, again: this.entered, ...(identity.nest === undefined ? {} : { nest: identity.nest }), ...(identity.outside === true ? { outside: true as const } : {}),
     });
   }
 
@@ -448,7 +448,7 @@ export class HostedLink implements WorldLink {
         this.correction = message.correction;
         this.hasTold = false;
         this.dueAt = now;
-        this.isPut(world(message.at.wx, message.at.wz), message.by === 'travel');
+        this.isPut(world(message.at.wx, message.at.wz), message.by === 'travel', message.stood);
         return;
       case 'profile':
         this.profile = message.profile;
@@ -470,9 +470,9 @@ export class HostedLink implements WorldLink {
     }
   }
 
-  private isPut(at: WorldPoint, travelled: boolean): void {
+  private isPut(at: WorldPoint, travelled: boolean, stood?: WireSpot): void {
     this.put = at;
-    for (const cb of [...this.wakings]) cb(at, travelled);
+    for (const cb of [...this.wakings]) cb(at, travelled, stood === undefined ? null : readSpotOut(stood));
   }
 
   private onWelcome(m: Welcome, now: number): void {
@@ -504,7 +504,7 @@ export class HostedLink implements WorldLink {
     this.ping(now);
     // The host takes everyone who comes in to be up and about.
     if (this.resting) this.send({ kind: 'rest', on: true });
-    if (woke || travelled) this.isPut(world(m.at.wx, m.at.wz), !woke);
+    if (woke || travelled) this.isPut(world(m.at.wx, m.at.wz), !woke, travelled ? m.stood : undefined);
     if (this.entered) return;
     this.entered = true;
     this.age = this.ageWanted;

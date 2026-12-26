@@ -14,6 +14,7 @@ import { ANT_KINDS, canFly } from '../ants/kinds';
 import type { WorldLink } from '../net/link';
 import { FOODS, type FoodId } from '../forage/foods';
 import { homeOf } from '../nest/site';
+import { isIn, SCHOOL } from '../school/contract';
 import { beaconNear } from '../travel/beacons';
 import { HERE } from '../travel/travel';
 import { STAGES, startOf } from './growth';
@@ -36,10 +37,11 @@ const WORDS: Readonly<Record<Lack, readonly [string, string]>> = {
   water: ['You’re getting thirsty', 'You need water now. Find something to drink'],
 };
 
-/** A journey she is on: where to, by name, and how much of the ground there has come, 0..1. */
+/** A journey she is on: where to, by name, and how much of the ground there has come, 0..1. `words`: what to say of it instead. */
 export interface Journey {
   readonly to: string;
   readonly share: number;
+  readonly words?: string;
 }
 
 export class MyLife {
@@ -47,7 +49,11 @@ export class MyLife {
   private bed: WorldPoint | null = null;
   private there = 0;
   /** The journey she is on, how long she has been on it, ms, and when that was last looked at. */
-  private way: { to: string; share: number } | null = null;
+  private way: { to: string; share: number; words?: string } | null = null;
+  /** Where and how she stood there before, or null: her phone finds out. */
+  stood: WorldLink['stood'] = null;
+  /** She was in the tutorial anthill when that was last looked at. */
+  private schooled: boolean;
   private underway = 0;
   private lookedAt = 0;
   private words: string[] = [];
@@ -68,17 +74,22 @@ export class MyLife {
   /** `now`: ms, steady, from anywhere. */
   constructor(private readonly link: WorldLink, private readonly body: AntBody, private readonly now = (): number => performance.now()) {
     body.growth = link.life.growth;
+    this.schooled = isIn(link.profile);
     this.wasDead = this.died = isDead(link.life);
     this.firsts = link.life.firsts.length;
     // What was low already when she came in is no news.
     for (const lack of ['food', 'water'] as const) this.said[lack] = this.lowness(lack);
     const { happenings } = link;
     this.offs.push(
-      link.onWake((at, travelled) => {
+      link.onWake((at, travelled, stood) => {
+        const schooled = isIn(link.profile), moved = schooled !== this.schooled;
+        this.schooled = schooled;
+        this.stood = stood;
         this.bed = at;
         this.there = this.underway = 0;
         this.lookedAt = this.now();
-        this.way = travelled ? { to: beaconNear(at, HERE)?.name ?? homeOf(link.life.home).name, share: 0 } : null;
+        this.way = !travelled ? null : schooled ? { to: SCHOOL, share: 0, words: 'Into the tutorial anthill' }
+          : { to: beaconNear(at, HERE)?.name ?? homeOf(link.life.home).name, share: 0, ...(moved ? { words: 'Out into the world' } : {}) };
         // With a new life she is small at once: she isn't where anybody saw her last.
         body.growth = link.life.growth;
       }),

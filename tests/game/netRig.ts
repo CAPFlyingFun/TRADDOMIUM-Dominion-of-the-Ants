@@ -208,9 +208,9 @@ export class Room {
   private nextStep = 0;
   private nextFrame = 0;
 
-  /** Grown ants, unless a test is about growing: how far and how fast is what most of them are about. */
+  /** Grown ants out in the world, unless a test is about growing or the tutorial anthill: how far and how fast is what most of them are about. */
   constructor(options: HostOptions = {}) {
-    this.host = new Host(this.t, { bornAs: 1, ...options });
+    this.host = new Host(this.t, { bornAs: 1, bornOutside: true, ...options });
   }
 
   phone(player: string, options: PhoneOptions = {}): Phone {

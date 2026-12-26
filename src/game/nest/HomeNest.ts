@@ -5,6 +5,9 @@
  * 20 m and more apart, so on her way from one to the next it changes halfway, far from both, and the next is dug bit by bit
  * before she is there. Whoever is put somewhere at once finds the right one there (`settle`).
  *
+ * THE TUTORIAL ANTHILL is in no list, so nobody comes near it by walking. She is in it when the host says so (`closed`), and as
+ * long as she is, it is the one that is dug, whatever nest is nearer on the ground over it.
+ *
  * THERE IS ALWAYS ONE, so nobody has to ask whether there is. Far from every nest it is the one she was at last: it stays where
  * it is, out of sight, and nothing of it reaches her.
  */
@@ -16,12 +19,15 @@ import { bodyLength } from '../ants/kinds';
 import type { GroundDetail } from '../ground/GroundDetail';
 import type { SurfaceWorld } from '../ground/surface';
 import { CAVE, type WorldSettings } from '../settings';
+import { Company } from '../school/Company';
+import { isSchool } from '../school/contract';
+import { SchoolView } from '../school/SchoolView';
 import type { Vec3 } from '../vec';
 import { nestNear, type NestSite } from './catalog';
 import { dig, type Dug } from './dig';
 import { Lookout } from './lookout';
 import type { Nest } from './Nest';
-import { lightNest } from './nestLight';
+import { lightLamps, lightNest } from './nestLight';
 import { NestCoats, NestView } from './NestView';
 import { seesOut, spotsOf } from './outlook';
 import { Residents } from './Residents';
@@ -53,6 +59,8 @@ export interface HomeNestOptions {
   readonly settings: WorldSettings;
   /** Where she is put into the world. Left out, that is the first home. */
   readonly at?: WorldPoint;
+  /** The nest without a way out that she is in, if she is. */
+  readonly closed?: NestSite | null;
 }
 
 /** One that is being dug. */
@@ -90,12 +98,22 @@ export class HomeNest {
   deep = false;
   /** Is the eye in the nest? */
   inside = false;
+  /** The nest without a way out that she is in, or null. Set before she is put there or put out (`settle`). */
+  closed: NestSite | null;
+  /** What there is to learn on, and who stands about, in the tutorial anthill alone. */
+  school: SchoolView | null = null;
+  private company: Company | null = null;
+  private lamps: Parameters<typeof lightLamps>[1] = [];
+  /** How fine other ants may be drawn at the most, and the camera. Written by the world. */
+  finest = 0;
+  eye: THREE.Camera = new THREE.Camera();
 
   constructor(private readonly options: HomeNestOptions) {
     this.settings = options.settings;
     this.coats = new NestCoats(options.detail.paint);
     options.scene.add(this.residents.group, this.residents.her);
-    this.finish(nestNear(options.at ?? HOME, Infinity) as NestSite);
+    this.closed = options.closed ?? null;
+    this.finish(this.closed ?? (nestNear(options.at ?? HOME, Infinity) as NestSite));
   }
 
   /** Is the nest she is at to be dug to another design in this world? */
@@ -109,9 +127,9 @@ export class HomeNest {
     this.finish(this.site);
   }
 
-  /** She is about to be put down here, all at once: born, awake again, or at the end of a journey. The nest here is ready when this returns. */
+  /** She is about to be put down here, all at once: born, awake again, or at the end of a journey. The nest here is ready when this returns. Out in the open the last one stays, but never the closed one. */
   settle(at: WorldPoint): void {
-    const site = nestNear(at, SIGHT) ?? this.site;
+    const site = this.closed ?? nestNear(at, SIGHT) ?? (isSchool(this.site.name) ? (nestNear(at, Infinity) as NestSite) : this.site);
     if (site !== this.site || this.moved) this.finish(site);
   }
 
@@ -122,7 +140,7 @@ export class HomeNest {
 
   private begin(site: NestSite): Coming {
     const { settings, options: { baseHeight, detail } } = this, design = designOf(site, settings.nestDesign);
-    return { site, design, work: dig(site, design, { baseHeight, heightAt: (at) => detail.heightAt(at) }, bodyLength('queen', settings)), dug: null };
+    return { site, design, work: dig(site, design, { baseHeight, heightAt: (at) => detail.heightAt(at) }, (kind) => bodyLength(kind, settings)), dug: null };
   }
 
   /** What is being dug of this one, if that is still how it is to be. */
@@ -151,7 +169,7 @@ export class HomeNest {
 
   /** The nearest one is the one there is. */
   private follow(at: WorldPoint, dt: number): void {
-    const next = nestNear(this.ahead(at, dt), SIGHT);
+    const ahead = this.ahead(at, dt), next = this.closed ?? nestNear(ahead, SIGHT);
     if (next === null || (next === this.site && !this.moved)) return;
     const far = apart(next.at, at);
     this.coming = this.begun(next);
@@ -176,7 +194,7 @@ export class HomeNest {
   }
 
   /** In the place of the last. */
-  private put({ site, nest, bare, skin, rooms }: Dug): void {
+  private put({ site, nest, bare, skin, rooms, school }: Dug): void {
     const { detail, scene, baseHeight } = this.options, base = (wx: number, wz: number): number => baseHeight({ wx, wz } as WorldPoint);
     this.coming = null;
     this.site = site;
@@ -191,6 +209,14 @@ export class HomeNest {
     this.lean.x = (base(wx + step, wz) - base(wx - step, wz)) / (2 * step);
     this.lean.z = (base(wx, wz + step) - base(wx, wz - step)) / (2 * step);
     this.residents.moveInto(rooms, { wx, height: nest.base, wz });
+    this.school?.dispose();
+    this.company?.dispose();
+    this.school = school === null ? null : new SchoolView(school, nest, this.coats);
+    this.company = school === null ? null : new Company(school.company);
+    this.lamps = school?.lamps ?? [];
+    this.water = school?.water ?? [];
+    if (this.school !== null) this.view.group.add(this.school.group);
+    if (this.company !== null) this.residents.group.parent?.add(this.company.group);
     detail.setResidents(rooms.solids);
     scene.add(this.view.group);
     this.unseen = 0;
@@ -198,13 +224,16 @@ export class HomeNest {
 
   /** All that is drawn of it. */
   get parts(): readonly THREE.Object3D[] {
-    return [this.view.group, this.residents.group, this.residents.her];
+    return [this.view.group, this.residents.group, this.residents.her, ...(this.company === null ? [] : [this.company.group])];
   }
 
   /** The drops of honeydew in its store. Another list whenever another nest was dug, or this one anew. */
   get honey(): readonly Lying[] {
     return this.residents.honey;
   }
+
+  /** And of the water that comes out of its wall, if any does. */
+  water: readonly Lying[] = [];
 
   /** Where the queen stands, and which way she looks. */
   get queen(): AntPose {
@@ -245,7 +274,13 @@ export class HomeNest {
     this.deep = this.inside && nest.plan.mouths.every((m) => Math.hypot(m.at.x - e.x, m.at.y - e.y, m.at.z - e.z) > CAVE.wakes);
     this.view.update(this.her, this.inside, detail.fine);
     this.residents.update(settings, dt, this.bare, this.inside, eye);
+    if (this.company !== null) {
+      this.company.group.visible = this.inside;
+      if (this.inside) this.company.update(this.her, this.finest, settings, dt, this.bare);
+    }
+    if (this.inside) this.school?.update(dt, this.eye);
     lightNest(nest, this.lean, this.her);
+    lightLamps(nest, this.lamps);
   }
 
   /** What she is told as she comes up to a mouth: whether any of these players is close outside it. */
@@ -257,6 +292,9 @@ export class HomeNest {
 
   dispose(): void {
     lightNest(null, this.lean, this.her);
+    lightLamps(null, []);
+    this.school?.dispose();
+    this.company?.dispose();
     this.view.dispose();
     this.coats.dispose();
     this.residents.dispose();

@@ -22,7 +22,7 @@ export interface Deed {
   /** Eating and drinking: how much of it went into her own stomach, points. The rest she only carries. */
   readonly own?: number;
   readonly at: WorldPoint;
-  /** The region's id (`world/regions.ts`), and the territory's name (`world/grid.ts`). */
+  /** The region's id (`world/regions.ts`), and the territory's name (`world/grid.ts`), or '' in the tutorial anthill, which is in none. */
   readonly region: string;
   readonly territory: string;
   /** The world's age, ms. */
@@ -36,6 +36,7 @@ export interface Passed {
   readonly at: WorldPoint;
   /** cm above the sea, where her feet are. */
   readonly height: number;
+  /** '' in the tutorial anthill. */
   readonly region: string;
   readonly mode: 'surface' | 'air' | 'water';
   readonly asleep: boolean;
@@ -51,6 +52,8 @@ export interface QuestOut {
   reward(her: Quester, xp: number, growth: number): void;
   /** Everybody is to hear of this. */
   happened(her: Quester, h: Happened): void;
+  /** She is asked to have some of what she has saved: she is to be a little hungry by then. */
+  hungry(her: Quester): void;
   /** Her own phone is to hear how it is with her quests, at once. */
   changed(her: Quester): void;
   /** Something has only added up a little: her phone hears of it now and then. Not for time alone, or one who sits still would be told for ever. */

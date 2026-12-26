@@ -27,8 +27,10 @@ export interface Identity {
   readonly playerId: string;
   readonly name: string;
   readonly kind: AntKindId;
-  /** The nest she would like to begin in, by name, if she is new to that world. */
+  /** The nest she would like to live in, by name, if she is new to that world. */
   readonly nest?: string;
+  /** For tests and pictures, in a world of one's own: begin in that nest and not in the tutorial anthill. */
+  readonly outside?: boolean;
 }
 
 export interface RemoteAnt {
@@ -100,8 +102,8 @@ export interface WorldLink {
   rest(on: boolean): void;
   /** For trying things out. Only in a world of one's own does anything come of it. */
   tryOut(what: Trial): void;
-  /** My ant was dead and wakes, or has travelled (`travelled`), here. How high that is is for the phone to find. */
-  onWake(cb: (at: WorldPoint, travelled: boolean) => void): () => void;
+  /** My ant was dead and wakes, or has travelled (`travelled`), here. How high that is is for the phone to find, but where she has `stood` before. */
+  onWake(cb: (at: WorldPoint, travelled: boolean, stood: WorldLink['stood']) => void): () => void;
   /** Nothing came of what I asked for, and why, in words a player can read. */
   onNo(cb: (words: string) => void): () => void;
   /** Ask for a settings change. In a room only its creator may. */

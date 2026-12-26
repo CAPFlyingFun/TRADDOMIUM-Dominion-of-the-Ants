@@ -3,7 +3,8 @@
  * screen itself that shows what is meant: a thumb that slides where hers is to, or a ring round the button or the bars it is
  * about. It turns green when she has done it, and is gone.
  *
- * A tap opens it: a little more to read, and the button that ends the tutorial. In the settings it can be begun again.
+ * A tap opens it: a little more to read, and the button that skips the tutorial, or outside the one that ends the tips. In the
+ * settings both can be had again.
  */
 import type { Lessons } from '../lessons/Lessons';
 import type { Lesson, Shown } from '../lessons/list';
@@ -14,14 +15,16 @@ const ROUND = 7, LOOKS = 20;
 /** Where a thumb looks round, as shares of the screen: right of the ant and above the buttons. */
 const SLIDE = { x: 0.7, y: 0.46 } as const;
 
-const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'bite', 'call', 'rest', 'fly']);
+const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'bite', 'call', 'rest', 'fly', 'hop']);
 /** With these the button that ends it all shows without a tap. */
-const FIRST: ReadonlySet<string> = new Set(['look', 'walk']);
+const FIRST: ReadonlySet<string> = new Set(['look', 'walk', 'pace']);
 
 export interface LessonCardOptions {
   readonly lessons: Lessons;
   /** The piece of the layout of this id, or null. */
   readonly piece: (id: string) => HTMLElement | null;
+  /** She wants to skip the tutorial. */
+  readonly onSkip: () => void;
 }
 
 export class LessonCard {
@@ -52,6 +55,11 @@ export class LessonCard {
     };
     on('.lesson-line', () => this.open(!lessons.reading));
     on('.lesson-skip', () => {
+      if (this.shown?.quest !== undefined) {
+        this.open(false);
+        options.onSkip();
+        return;
+      }
       lessons.set(false);
       this.show(true);
     });
@@ -64,8 +72,8 @@ export class LessonCard {
     element.querySelector('.lesson-line')?.setAttribute('aria-expanded', String(on));
   }
 
-  /** Once a frame. `free`: nothing else is being said just now. */
-  show(free: boolean): void {
+  /** Once a frame. `free`: nothing else is being said just now. `visits`: she can leave whenever she likes. */
+  show(free: boolean, visits = false): void {
     const { element, pointer, options: { lessons } } = this, now = free ? lessons.now : null;
     if (now !== this.shown || lessons.praised !== this.praised) {
       this.shown = now;
@@ -77,6 +85,7 @@ export class LessonCard {
       if (now !== null) {
         (element.querySelector('span') as HTMLElement).textContent = now.words;
         (element.querySelector('p') as HTMLElement).textContent = now.more;
+        (element.querySelector('.lesson-skip') as HTMLElement).textContent = now.quest === undefined ? 'No more tips' : visits ? 'Leave the tutorial' : 'Skip tutorial';
         element.classList.toggle('is-first', FIRST.has(now.id));
         this.open(lessons.reading && !lessons.praised);
       }

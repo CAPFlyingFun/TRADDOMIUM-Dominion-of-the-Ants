@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { LessonCard } from '../../src/game/controls/LessonCard';
 import { Lessons, LINGERS, PAUSE, PRAISE, type Sight } from '../../src/game/lessons/Lessons';
 import { LESSONS } from '../../src/game/lessons/list';
-import { QUESTS } from '../../src/game/quest/quests';
+import { LESSON_QUESTS } from '../../src/game/quest/quests';
 
 const STANDS: Sight = {
   bearing: 0, travelled: 0, food: 0.8, water: 0.8, held: 0, flask: 0, mouth: null, mouthFrom: 'here', quest: null, count: 0, finished: [], away: Infinity, leads: false, grabs: '', carries: '', inStore: false,
@@ -41,7 +41,7 @@ beforeEach(() => {
 
 describe('the list', () => {
   it('has a name of its own for each, and steps only for quests that teach', () => {
-    const ids = LESSONS.map((l) => l.id), teach = QUESTS.filter((q) => q.intro === true).map((q) => q.id);
+    const ids = LESSONS.map((l) => l.id), teach = LESSON_QUESTS.map((q) => q.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(LESSONS.flatMap((l) => l.quest ?? []))).toEqual(new Set(teach));
     expect(ids).toEqual(expect.arrayContaining(['look', 'walk', 'bite', 'needs', 'flask', 'rest', 'sleep', 'fly']));

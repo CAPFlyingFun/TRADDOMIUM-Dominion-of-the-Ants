@@ -20,6 +20,8 @@ import type { ThingStore } from './thingStore';
 
 /** Closer than this, cm, a thing is laid down; farther than that it is forgotten until she comes back. Past what is drawn. */
 const NEAR = 330, FAR = 420;
+/** Let go of deeper than this under the ground, cm, and not in a nest she knows of, it is in one she doesn't. */
+const BURIED = 8;
 /** How many are worked out in one frame when she comes upon a heap. */
 const A_FRAME = 4;
 
@@ -30,6 +32,8 @@ interface Moved {
   readonly n: number;
   readonly from: Place;
   rest: Place | null;
+  /** It lies deep in a nest that isn't dug on this phone: for her it is nowhere. */
+  buried: boolean;
 }
 
 /** All that stands in a box but was not laid there by anyone. */
@@ -65,7 +69,7 @@ export class MovedThings {
   /** It was let go of here. Returns where it comes to rest, or null if that is too far off to be worth knowing. */
   drop(load: Load, n: number, from: Place, at: WorldPoint): Place | null {
     this.lift(load.name);
-    const moved: Moved = { name: load.name, load, n, from, rest: null };
+    const moved: Moved = { name: load.name, load, n, from, rest: null, buried: false };
     this.all.set(load.name, moved);
     if (Math.hypot(from.wx - at.wx, from.wz - at.wz) < NEAR) this.settle(moved);
     return moved.rest;
@@ -85,11 +89,12 @@ export class MovedThings {
     let laid = 0;
     for (const m of this.all.values()) {
       const far = Math.hypot(m.from.wx - at.wx, m.from.wz - at.wz);
+      if (far > FAR) m.buried = false;
       if (m.rest !== null && far > FAR) {
         m.rest = null;
         this.store.liftLaid(m.name);
         this.stirred();
-      } else if (m.rest === null && far < NEAR && laid < A_FRAME) {
+      } else if (m.rest === null && !m.buried && far < NEAR && laid < A_FRAME) {
         this.settle(m);
         // Whatever was laid on top of it can only now be told.
         this.disturb(m.rest ?? m.from, m.load.size, m.n);
@@ -102,6 +107,7 @@ export class MovedThings {
   groundChanged(): void {
     for (const m of this.all.values()) {
       m.rest = null;
+      m.buried = false;
       this.store.liftLaid(m.name);
     }
   }
@@ -120,6 +126,9 @@ export class MovedThings {
   }
 
   private settle(m: Moved): void {
+    const over = this.heightAt(m.from.wx, m.from.wz);
+    m.buried = m.from.height < over - BURIED && (this.nest()?.floorUnder(m.from.wx, m.from.height, m.from.wz, over) ?? null) === null;
+    if (m.buried) return;
     // From high up it may slide a way down a trunk; put down, it stays where it is put.
     const { from, load } = m, heightAt = this.under(from), under = heightAt(from.wx, from.wz), high = from.height - under > load.size + 1, r = load.size + (high ? ASIDE : 0.6), solids = this.solids;
     const low = under - load.size * 2 - (high ? ASIDE : 1);

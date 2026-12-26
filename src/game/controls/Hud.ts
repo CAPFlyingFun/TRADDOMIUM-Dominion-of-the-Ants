@@ -40,9 +40,11 @@ import { Needs } from './Needs';
 import { Panel, type PicturesNow } from './Panel';
 import { Pins } from './pins';
 import { LessonCard } from './LessonCard';
-import { DoneCard, newsOf, QueenCard } from './QuestCards';
+import { DoneCard, newsOf, QUEEN_SAYS, QueenCard } from './QuestCards';
 import { QuestMarks, STRIP, TAG } from './QuestMarks';
 import { QuestTracker } from './QuestTracker';
+import { SchoolCard, type SchoolNow } from './SchoolCard';
+import type { SchoolWay } from '../school/contract';
 import { Vitals } from './Vitals';
 
 export interface HudFrame {
@@ -74,8 +76,8 @@ export interface HudFrame {
   readonly aims?: readonly Aim[];
   /** She is in a nest. */
   readonly within?: boolean;
-  /** And that nest is her own. */
-  readonly atHome?: boolean;
+  /** How it is with her in the tutorial anthill, or null: she is out in the world. The same object until something in it changes. */
+  readonly school?: SchoolNow | null;
   /** Whom she fights, and how much of it is left, points. The same object until that changes. */
   readonly foe?: { readonly name: string; readonly health: number; readonly most: number; readonly calls?: boolean } | null;
   /** How to get to one of them where the way isn't straight. */
@@ -107,6 +109,8 @@ export interface HudOptions {
   readonly trials?: LifeTrials;
   /** She calls her nestmates to help her in a fight. */
   readonly onCall?: () => void;
+  /** She wants to go out of the tutorial anthill, or back into it. */
+  readonly onSchool?: (way: SchoolWay) => void;
   /** She wants to travel to the place of this name. */
   readonly onTravel?: (to: string) => void;
   /** Why she can't just now, in words, or ''. */
@@ -209,8 +213,9 @@ export class Hud {
   /** The quests she is at: those that stand on the screen. And those that are behind her, by id. */
   pinned: readonly QuestRow[] = [];
   private behind: readonly string[] = [];
-  /** Was the tutorial off when that was worked out? */
-  private untaught = false;
+  /** The way out of the tutorial anthill, and how it was with her in there in the last frame. */
+  private readonly out: SchoolCard;
+  private school: SchoolNow | null = null;
   /** When the last frame was, ms. */
   private frameAt = 0;
   private greeted = false;
@@ -230,8 +235,12 @@ export class Hud {
     this.mine = options.mine ?? new MineBox();
     this.pins = new Pins(options.shelf);
     this.lessons = new Lessons(options.shelf);
-    this.lesson = new LessonCard({ lessons: this.lessons, piece: (id) => (id === 'call' ? element.querySelector<HTMLElement>('.foe-call') : this.layout.items.find((i) => i.id === id)?.element ?? null) });
-    this.tracker = new QuestTracker(this.pins, () => this.panel.open('journal'), this.lesson.element);
+    this.out = new SchoolCard((way) => options.onSchool?.(way));
+    this.lesson = new LessonCard({ lessons: this.lessons, onSkip: () => this.out.skip(), piece: (id) => (id === 'call' ? element.querySelector<HTMLElement>('.foe-call') : this.layout.items.find((i) => i.id === id)?.element ?? null) });
+    const under = document.createElement('div');
+    under.className = 'hud-under';
+    under.append(this.lesson.element, this.out.element);
+    this.tracker = new QuestTracker(this.pins, () => this.panel.open('journal'), under);
     element.className = 'hud';
     element.innerHTML = `
       <div class="hud-top">
@@ -268,7 +277,7 @@ export class Hud {
         element.classList.toggle('is-open', open);
       },
       onArrange: () => this.arrange(),
-      tutorial: { on: () => !this.lessons.off, set: (on) => this.lessons.set(on), startOver: () => this.lessons.startAfresh() },
+      tutorial: { on: () => !this.lessons.off, set: (on) => this.lessons.set(on), school: () => this.school, begin: () => options.onSchool?.('visit'), leave: () => this.out.skip() },
       onStress: options.onStress,
       onRecord: options.onRecord,
       onAuto: options.onAuto,
@@ -286,7 +295,7 @@ export class Hud {
       this.queen.element.closest('.hud-top')?.before(this.map.element);
       this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: this.map.element }));
     }
-    element.append(this.panel.element);
+    element.append(this.panel.element, this.out.question);
     const menu = find('menu');
     menu.addEventListener('click', () => {
       // Or a later press of Space on a keyboard would press it again.
@@ -338,7 +347,8 @@ export class Hud {
     this.away(f, passed);
     this.map?.update(cockpit.flying, cockpit.panelOpen || cockpit.testing, passed);
     this.panel.pass(passed, soon);
-    this.quests(f, passed, soon);
+    const moved = this.schooled(f);
+    this.quests(f, passed, soon, moved);
     this.fights(f);
     this.teach(f, passed);
     if (f.place !== this.placeShown || f.clock !== this.clockShown) {
@@ -395,23 +405,38 @@ export class Hud {
     this.journey.show(journey, passed);
   }
 
-  /** What she is at, where that is, and what has just come of it. */
-  private quests({ journal = null, aims = NOWHERE, wayOf, body, life, end }: HudFrame, passed: number, soon: boolean): void {
+  /** Into the tutorial anthill, through all of it, and out again. True when she has gone in or out: her quests are others now. */
+  private schooled({ school = null }: HudFrame): boolean {
+    const was = this.school, moved = this.journal !== null && (was === null) !== (school === null);
+    if (school === was) return false;
+    this.school = school;
+    this.out.show(school);
+    if (moved && school !== null) {
+      // Once more from the first thing on.
+      this.pins.startAfresh();
+      this.lessons.startAfresh();
+    } else if (moved && was !== null && !was.visits) this.queen.say(QUEEN_SAYS[was.through ? 'done' : 'skipped']);
+    else if (this.journal !== null && school?.through === true && was?.through === false && !school.visits) this.queen.say(QUEEN_SAYS.goodbye, 3.5);
+    return moved;
+  }
+
+  /** What she is at, where that is, and what has just come of it. `moved`: what she was at before has nothing to do with it. */
+  private quests({ journal = null, aims = NOWHERE, wayOf, body, life, end, journey = null }: HudFrame, passed: number, soon: boolean, moved: boolean): void {
     if (journal !== this.journal) {
-      if (this.journal !== null && journal !== null) {
+      if (this.journal !== null && journal !== null && !moved) {
         this.done.tell(newsOf(this.journal, journal));
         const before = this.journal, next = journal.quests.find((q) => q.intro && !q.finished && !before.quests.some((b) => b.id === q.id));
         // One that wasn't there before comes of what she has just done, and the Queen says why.
-        if (next !== undefined && !this.lessons.off) this.queen.tell(next);
-      }
+        if (next !== undefined) this.queen.tell(next);
+      } else if (moved && this.school !== null && journal !== null && journal.quests.length > 0) this.queen.tell(journal.quests[0], 1);
       this.journal = journal;
       this.panel.tellJournal(journal);
       if (journal !== null) this.greet(life);
       this.pin();
-    } else if (this.lessons.off !== this.untaught) this.pin();
+    }
     this.marks.show(body, cockpit.bearing, aims, soon, wayOf);
     // What she reads has to wait while something else is in front of it.
-    if (cockpit.panelOpen || cockpit.testing || end !== null) return;
+    if (cockpit.panelOpen || cockpit.testing || end !== null || journey !== null) return;
     this.done.pass(passed);
     this.queen.pass(passed);
   }
@@ -434,23 +459,24 @@ export class Hud {
   }
 
   /** The line of the tutorial that is on, when nothing else is being said and she can do what it asks. */
-  private teach({ body, life, end, aims = NOWHERE, wayOf, within = false, atHome = false, journey = null }: HudFrame, passed: number): void {
-    const free = !cockpit.panelOpen && !cockpit.testing && end === null && journey === null && this.queen.silent && this.done.element.hidden;
+  private teach({ body, life, end, aims = NOWHERE, wayOf, within = false, journey = null }: HudFrame, passed: number): void {
+    // In the tutorial anthill what to do now stands beside what the Queen says about it.
+    const free = !cockpit.panelOpen && !cockpit.testing && end === null && journey === null && (this.school !== null || (this.queen.silent && this.done.element.hidden));
     if (free) {
       const at = this.pinned.length === 1 ? this.pinned[0] : null, aim = at === null ? undefined : aims.find((a) => a.quest === at.id), top = aim?.shape === 'top' ? aim.foot : null;
       this.lessons.pass({
         quest: at?.intro === true ? at.id : null, count: at?.done ?? 0, finished: this.behind,
         away: aim === undefined ? Infinity : wayOf?.(aim)?.left ?? farTo(body, nextOf(body, aim)), leads: aim !== undefined && aim.shape !== 'mouth',
-        inStore: aim?.shape === 'go' && Math.hypot(aim.at.wx - body.at.wx, aim.at.wz - body.at.wz) < aim.round * IN_ROOM && Math.abs(aim.height - body.height) < IN_ROOM,
+        there: aim?.shape === 'go' && Math.hypot(aim.at.wx - body.at.wx, aim.at.wz - body.at.wz) < aim.round * IN_ROOM && Math.abs(aim.height - body.height) < IN_ROOM,
         bearing: cockpit.bearing, travelled: body.travelled, food: life.food, water: life.water, held: inCrop(life), flask: inCrop(life) / cropSpace(life),
         mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', grabs: cockpit.grabs, carries: cockpit.carries,
-        atHome, stamina: body.stamina, repose: body.repose,
+        full: cockpit.eatStore, school: this.school !== null, pace: this.mine.now.pace, stamina: body.stamina, repose: body.repose,
         byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
         canFly: canFly(body), flying: isFlying(body), canBite: cockpit.bite, bites: cockpit.bites, canCall: this.foe?.calls === true, foe: this.foe !== null, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
       }, passed);
     }
-    this.lesson.show(free);
-    this.tracker.say(!this.lesson.element.hidden);
+    this.lesson.show(free, this.school?.visits === true);
+    this.tracker.say(!this.lesson.element.hidden || !this.out.element.hidden);
   }
 
   /** The Queen speaks to everybody who has just hatched, and once to whoever was here before she had anything to say. */
@@ -464,15 +490,17 @@ export class Hud {
       this.lessons.startAfresh();
     }
     this.pins.set({ greeted: true });
-    this.queen.speak(newborn, this.journal?.quests.find((q) => !q.finished) ?? null);
+    const first = this.journal?.quests.find((q) => q.intro && !q.finished);
+    if (newborn && first !== undefined) this.queen.tell(first, 1);
+    else this.queen.speak(newborn, this.journal?.quests.find((q) => !q.finished) ?? null);
   }
 
   /** Which quests she is at has changed, or something about one of them. */
   private pin(): void {
     const quests = this.journal?.quests ?? [];
     this.behind = quests.filter((q) => q.finished).map((q) => q.id);
-    // While she is taught it is one at a time, until the last of those that teach her is behind her.
-    this.pins.learning = !(this.untaught = this.lessons.off) && quests.some((q) => q.intro && !q.finished);
+    // In the tutorial anthill it is one at a time.
+    this.pins.learning = quests.some((q) => q.intro && !q.finished);
     this.pinned = this.pins.shown(quests);
     this.tracker.show(this.pinned);
   }

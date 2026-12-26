@@ -97,7 +97,7 @@ export class Game {
     this.ui.append(loading.element);
     // Nothing of the game's own screen until there is a game to see behind it.
     this.ui.classList.add('is-opening');
-    const { place, id, look } = choice, identity: Identity = { playerId: id, name: choice.name, kind: choice.kind, nest: choice.nest };
+    const { place, id, look } = choice, identity: Identity = { playerId: id, name: choice.name, kind: choice.kind, nest: choice.nest, outside: choice.outside };
     try {
       if (place.mode === 'room') this.link = openRoom({ identity, settings: DEFAULT_SETTINGS, room: place.room });
       else {

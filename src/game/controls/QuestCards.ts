@@ -11,6 +11,8 @@ import { ICONS } from './icons';
 const SHOWN = 3.5, GOING = 0.25, PAUSE = 0.2;
 /** Seconds the Queen waits until there is something to be seen, and how long her words stay. */
 const AFTER = 1, STAYS = 12;
+/** In the tutorial anthill she is brief: what there is to do now shows beside it. */
+const BRIEF = 7;
 
 export interface News {
   readonly words: string;
@@ -74,10 +76,17 @@ export class DoneCard {
 
 /** To somebody who has just hatched, and to one who has been here longer than there were quests. */
 const HELLO = { newborn: 'Welcome, little one. We need every one of you.', known: 'There you are. I have work for you.' } as const;
+/** When all is learned in the tutorial anthill, and on the other side of it, however she came there. */
+export const QUEEN_SAYS = Object.freeze({
+  goodbye: 'You’re ready, little one. The world is waiting, and wherever you go, you’re one of us.',
+  done: 'Look at you, how you’ve grown! This nest is your home now. Come back whenever you like.',
+  skipped: 'So small, and off already? Then be careful out there. This nest is your home.',
+});
 
 export class QueenCard {
   readonly element = document.createElement('button');
   private left = 0;
+  private stays = STAYS;
 
   constructor() {
     const { element } = this;
@@ -99,18 +108,27 @@ export class QueenCard {
     find('div').hidden = first === null;
     find('strong').textContent = first?.title ?? '';
     find('div > span').textContent = first?.task ?? '';
-    this.left = AFTER + STAYS;
+    this.left = AFTER + (this.stays = STAYS);
   }
 
-  /** What is next, and why an ant would do that. She waits until what is finished has been said. */
-  tell({ why, title, task }: QuestRow): void {
+  /** Only a few words. `after`: seconds until then. */
+  say(words: string, after = AFTER): void {
+    const { element } = this;
+    (element.querySelector('p > span') as HTMLElement).textContent = words;
+    (element.querySelector('div') as HTMLElement).hidden = true;
+    element.hidden = true;
+    this.left = after + (this.stays = STAYS);
+  }
+
+  /** What is next, and why an ant would do that. She waits until what is finished has been said, or `after` seconds. */
+  tell({ why, title, task, intro }: QuestRow, after = SHOWN): void {
     const { element } = this, find = (what: string): HTMLElement => element.querySelector(what) as HTMLElement;
     find('p > span').textContent = why;
     find('div').hidden = false;
     find('strong').textContent = title;
     find('div > span').textContent = task;
     element.hidden = true;
-    this.left = SHOWN + STAYS;
+    this.left = after + (this.stays = intro ? BRIEF : STAYS);
   }
 
   /** She has nothing to say, or has said it. */
@@ -122,7 +140,7 @@ export class QueenCard {
   pass(seconds: number): void {
     if (this.left <= 0) return;
     this.left -= seconds;
-    const up = this.left > 0 && this.left <= STAYS;
+    const up = this.left > 0 && this.left <= this.stays;
     if (this.element.hidden === up) this.element.hidden = !up;
   }
 }
