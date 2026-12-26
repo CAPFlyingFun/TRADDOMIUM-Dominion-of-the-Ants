@@ -11,6 +11,8 @@ import type { WorldPoint } from '../../engine/world/coords';
 import type { AntPose } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
 import type { Stock } from '../forage/Stock';
+import type { TunnelState } from '../fight/tunnel';
+import type { Left } from '../harvest/carcass';
 import type { Ask, Happenings } from '../life/happenings';
 import type { Life } from '../life/life';
 import type { Profile } from '../quest/profile';
@@ -99,6 +101,8 @@ export interface WorldLink {
   readonly happenings: Happenings;
   /** How much is left where somebody has eaten or drunk. */
   readonly stock: Stock;
+  /** The dead animals that lay there when we came in, and the tunnel a worm had dug, or null: there was none of it. */
+  readonly remains: Left<TunnelState> | null;
   /** Ask the host for something. What comes of it is told through `happenings` and shows in `life`. */
   ask(ask: Ask): void;
   /** While on, time doesn't go by for my ant: the menu is open, or the game is put away. */

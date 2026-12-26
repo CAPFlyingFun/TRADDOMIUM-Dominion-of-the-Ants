@@ -25,10 +25,13 @@ export class Nest {
   readonly hollow: Hollow;
   /** The height the survey's ground has in its middle: where the plan's y is 0. */
   base = 0;
+  /** How widely the rim of its mouths is rounded, cm. */
+  readonly lip: number;
 
   /** `plan`: laid out already, as a worm's tunnel is (`fight/tunnel.ts`), which has no mound. */
   constructor(readonly at: WorldPoint, readonly design: number, seed: number, faces: number, plan: NestPlan = planNest(design, seed, faces)) {
     this.plan = plan;
+    this.lip = plan.lip ?? LIP;
     this.hollow = new Hollow(this.plan);
   }
 
@@ -61,17 +64,17 @@ export class Nest {
 
   /** Cut the hollow out of the ground. `hit` holds the nearest ground as if it were whole. */
   carve(at: WorldPoint, height: number, hit: SurfaceHit): void {
-    const x = at.wx - this.at.wx, y = height - this.base, z = at.wz - this.at.wz, { low, high } = this.hollow;
+    const x = at.wx - this.at.wx, y = height - this.base, z = at.wz - this.at.wz, { hollow: { low, high }, lip } = this;
     if (x < low.x || x > high.x || z < low.z || z > high.z || y < low.y || y > high.y) return;
     // In the hollow the ground is as far as the wall; in the air over the mound it is as far as it was.
-    const wall = -this.hollow.distance(x, y, z, n), h = Math.min(1, Math.max(0, 0.5 + (0.5 * (wall - hit.distance)) / LIP));
+    const wall = -this.hollow.distance(x, y, z, n), h = Math.min(1, Math.max(0, 0.5 + (0.5 * (wall - hit.distance)) / lip));
     if (h <= 0) return;
     const { normal } = hit;
     set(normal, normal.x * (1 - h) - n.x * h, normal.y * (1 - h) - n.y * h, normal.z * (1 - h) - n.z * h);
     const l = Math.sqrt(normal.x * normal.x + normal.y * normal.y + normal.z * normal.z);
     if (l > 1e-6) set(normal, normal.x / l, normal.y / l, normal.z / l);
     else set(normal, 0, 1, 0);
-    hit.distance = hit.distance * (1 - h) + wall * h + LIP * h * (1 - h);
+    hit.distance = hit.distance * (1 - h) + wall * h + lip * h * (1 - h);
     hit.kind = 'soil';
   }
 
@@ -82,7 +85,7 @@ export class Nest {
   floorUnder(wx: number, from: number, wz: number, ground: number): number | null {
     if (!this.under(wx, wz)) return null;
     const lowest = this.base + this.hollow.low.y;
-    let y = Math.min(from, ground - LIP);
+    let y = Math.min(from, ground - this.lip);
     if (this.outside(wx, y, wz) >= 0) return null;
     let above = y;
     while (y > lowest) {

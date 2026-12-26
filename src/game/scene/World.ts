@@ -55,11 +55,13 @@ import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
 import { Fight } from '../fight/Fight';
+import { Carcasses } from '../harvest/Carcasses';
 import { Forage } from '../forage/Forage';
 import { placesOf, type Aim } from '../guide/aims';
 import { Guide } from '../guide/Guide';
 import { MarkView } from '../guide/MarkView';
 import { Insects, type InsectsOptions } from '../insects/Insects';
+import { seePast } from '../insects/worm/skin';
 import { Maps, type Below } from '../map/Maps';
 import type { Neighbour } from '../map/marks';
 import { MyLife } from '../life/MyLife';
@@ -211,6 +213,8 @@ export class World {
   private readonly insects: Insects | null;
   /** Her jaws against one of them. */
   private readonly fight: Fight | null;
+  /** What is left of dead animals. As wild ones are only in worlds of one's own, so are they. */
+  readonly carcasses: Carcasses | null;
   /** What she is shown the way to: her quests' and what she fights, and what that was put together from. */
   private shownAims: { readonly quests: readonly Aim[]; readonly prey: readonly Aim[]; readonly all: readonly Aim[]; readonly marked: readonly Aim[] } = { quests: NOWHERE, prey: NOWHERE, all: NOWHERE, marked: NOWHERE };
   /** What she has discovered, for the maps. */
@@ -218,7 +222,7 @@ export class World {
   private readonly discovery: Discovery;
   /** What both of her maps are drawn from. */
   private readonly maps: Maps;
-  private tunnelKnown: { readonly plan: NestPlan; readonly all: NestKnown } | null = null;
+  private tunnelKnown: { readonly plan: NestPlan; readonly dug: number; readonly all: NestKnown } | null = null;
   private readonly offCorrection: () => void;
   private readonly offNo: () => void;
   private readonly offMine: () => void;
@@ -363,12 +367,25 @@ export class World {
       still: new CombinedSurface(this.detail, this.detail.still), lying: new CombinedSurface(NO_GROUND, this.detail.still), nest: () => ({ at: this.home.nest.at, radius: this.home.nest.plan.mound.radius }), bump: (solids) => this.detail.setMoving(solids),
     });
     if (this.insects !== null) this.scene.add(this.insects.group);
-    this.fight = this.insects === null ? null : new Fight({
-      insects: this.insects, detail: this.detail, home: this.home, link, scene: this.scene, baseHeight: (at) => island.groundAt(at), onWon: (name, xp) => this.hud.cheer(`${name} brought down`, `+${xp} XP`),
+    const { insects } = this;
+    this.carcasses = insects === null ? null : new Carcasses({
+      link, loads: this.loads, viewOf: (species) => (species === 'earthworm' ? insects.worms : null), ask: (who, ask) => {
+        if (who === link.me) link.ask(ask);
+        else link.mates.ask(who, ask);
+      },
     });
+    this.fight = insects === null || this.carcasses === null ? null : new Fight({
+      insects, carcasses: this.carcasses, detail: this.detail, home: this.home, link, scene: this.scene, baseHeight: (at) => island.groundAt(at), onWon: (name, xp) => this.hud.cheer(`${name} brought down`, `+${xp} XP`),
+    });
+    // She may have left the game down in a worm's tunnel, or on a dead worm, and neither was there yet.
+    if (link.remains !== null && link.stood !== null) {
+      const { at, up, forward } = link.stood;
+      insects?.harden({ at: worldPoint(at.x, at.z), height: at.y, length: 1 });
+      arrive(this.body, { at, up, forward }, this.surface);
+    }
     this.colony = new Colony({
       link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at),
-      path: () => this.trailGround, gauge: (kind) => this.measures.get(kind)?.gauge(link.settings.now) ?? null, hunt: () => this.fight?.hunt ?? null,
+      path: () => this.trailGround, gauge: (kind) => this.measures.get(kind)?.gauge(link.settings.now) ?? null, hunt: () => this.fight?.hunt ?? null, harvest: () => this.carcasses, tunnel: () => (this.fight?.burrow.open === true ? this.fight.burrow : null),
     });
     this.maps = new Maps({
       land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },
@@ -649,12 +666,14 @@ export class World {
     if (queen !== null) this.camera.keepIn(queen, length);
     this.long = length;
     const shot = this.fight?.steady(body, dt) ?? body;
-    this.camera.follow(shot, length, inTheWay, dt);
+    // Down a worm's tunnel the camera keeps to the middle of that, and hanging on to something that throws her about it stands back.
+    const rail = this.fight?.burrow.rail(shot) ?? null, full = rail !== null && this.fight?.isBeside(shot) === true, lay = { rail, full, farther: rail === null && this.fight?.hangs === true ? 1.8 : 1 };
+    this.camera.follow(shot, length, inTheWay, dt, lay);
     const hour = gameHour(link.worldMs(), settings);
     this.passes.sync();
     this.island.update(body.at, this.passes.near.position.y, this.passes.far, hour, dt);
     // The island may have moved the drawing origin; the camera has to follow it.
-    this.camera.follow(shot, length, inTheWay, 0);
+    this.camera.follow(shot, length, inTheWay, 0, lay);
     this.detail.update(body.at, body.height, dt, length);
     // In the air nothing is so near her eyes, and the far end is the better for it.
     this.passes.lookOut(this.camera.firstPerson && !(body.mode === 'air' && body.height - this.detail.heightAt(body.at) > CLOSE_BY));
@@ -671,6 +690,11 @@ export class World {
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson && this.life.journey === null;
+    this.me.closeTo(this.passes.near.position, length);
+    if (this.insects !== null) {
+      const { x, y, z } = this.passes.near.position;
+      seePast(this.passes.near, this.me.group.visible ? this.me.group.position : null, body.up, length * 0.35, this.insects.worms.gapTo(toWorld(local(x, z)), y));
+    }
     this.drawOthers(others, dt);
     this.loads.resting = cockpit.testing;
     this.loads.wantsSeed = this.hud.pinned.some((q) => q.seeks?.sort === 'seed');
@@ -680,6 +704,7 @@ export class World {
     cockpit.carries = this.loads.carrying;
     this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, idle: down || this.loads.taken || cockpit.testing }));
     this.battle(input.bite, down, length, dt);
+    this.harvest(dt);
     this.stir(others, dt);
     const { all: aims, marked } = this.aimsOf(down || cockpit.testing, settings, dt);
     this.guideMarks.update({ aims: marked, her: body, eye: this.passes.near.position, dt });
@@ -710,10 +735,14 @@ export class World {
     return no === null ? '' : no === 'fought' ? `You’ve just been in a fight. Wait ${Math.ceil((FOUGHT_MS - fought) / 1000)} s` : NO_TRAVEL[no];
   };
 
-  /** What she is in under the ground, for her maps. A worm's tunnel isn't there long enough to be discovered: she knows all of it. */
+  /** What she is in under the ground, for her maps. Of a worm's tunnel she knows all there is of it by now. */
   private get below(): Below | null {
-    const { body, home, fight, known } = this, tunnel = fight?.burrow.hasIn(body) === true ? fight.burrow.nest : null;
-    if (tunnel !== null) return { name: 'tunnel', at: tunnel.at, base: tunnel.base, plan: tunnel.plan, known: (this.tunnelKnown = this.tunnelKnown?.plan === tunnel.plan ? this.tunnelKnown : { plan: tunnel.plan, all: allOf(tunnel.plan) }).all };
+    const { body, home, fight, known } = this, tunnel = fight?.burrow.hasIn(body) === true ? fight.burrow.nest : null, dug = fight?.burrow.pieces ?? 0;
+    if (tunnel !== null) {
+      const { plan } = tunnel;
+      if (this.tunnelKnown?.plan !== plan || this.tunnelKnown.dug !== dug) this.tunnelKnown = { plan, dug, all: allOf(plan, dug) };
+      return { name: 'tunnel', at: tunnel.at, base: tunnel.base, plan, known: this.tunnelKnown.all };
+    }
     return home.hasIn(body) ? { name: home.site.name, at: home.nest.at, base: home.nest.base, plan: home.nest.plan, known: known.nest(home.site.name) } : null;
   }
 
@@ -761,7 +790,9 @@ export class World {
 
   private callForHelp(): void {
     const { body, danger: { near } } = this, { mates } = this.options.link;
-    if (mates.callNow.state === 'quiet') mates.call(v3(body.at.wx, body.height, body.at.wz), near?.name ?? '');
+    if (mates.callNow.state !== 'quiet') return;
+    mates.call(v3(body.at.wx, body.height, body.at.wz), near?.name ?? '');
+    this.fight?.calledAbout(near?.name ?? '');
   }
 
   /** Where she is, for the top of the screen. */
@@ -781,14 +812,22 @@ export class World {
 
   /** Her jaws, and what they have hold of. */
   private battle(held: boolean, down: boolean, length: number, dt: number): void {
-    const { fight, forage, body, me } = this, busy = down || cockpit.testing || this.loads.taken || this.loads.carrying !== '' || this.life.journey !== null;
+    const { fight, body, me } = this, busy = down || cockpit.testing || this.loads.taken || this.loads.carrying !== '' || this.life.journey !== null;
     // In the tutorial anthill there is nobody to fight, and there are husks to try it on.
     this.practice.update({ body, view: me, length, dt, held, idle: busy || this.closed === null });
     if (fight === null || this.closed !== null) return;
     // With something in her jaws already, and down in her own nest, there is nothing to bite.
     const idle = busy || this.under;
     this.say(fight.update({ body, view: me, length, dt, held, idle }));
-    forage.carcass = fight.carcass;
+  }
+
+  /** What is left of dead animals, and what of it her mouth is at. */
+  private harvest(dt: number): void {
+    const { carcasses, forage, loads } = this;
+    if (carcasses === null) return;
+    carcasses.update(dt);
+    forage.carcass = carcasses.offers;
+    loads.carrion = this.under ? null : carcasses.carrionAt(forage.at);
   }
 
   /** What she is shown the way to, each place once. The same lists until something in them changes. */

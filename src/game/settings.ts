@@ -66,6 +66,14 @@ export interface WorldSettings {
   readonly respawnProtectionMinutes: number;
   /** Wandering waystones in each grid square. */
   readonly waystonesPerSquare: number;
+  /** A bitten worm (`fight/`), each against how it was made: how soon it goes from one thing to the next, how fast it writhes, gets away and digs. */
+  readonly wormReaction: number;
+  readonly wormWrithing: number;
+  readonly wormEscape: number;
+  readonly wormDigging: number;
+  /** Holding on to an animal (`fight/grip.ts`): how long jaws hold, and what that takes of her stamina, against `GRIP`. */
+  readonly gripStrength: number;
+  readonly gripStamina: number;
   /**
    * 1 or 0, for custom rooms and private servers one day (Joshua, 2026-12-26). `requireTutorial`: whoever is new hatches in the
    * tutorial anthill (`school/`); without it she begins outside, a hatchling all the same. `allowSkipping`: she may go out before
@@ -77,8 +85,8 @@ export interface WorldSettings {
 
 export type SettingId = keyof WorldSettings;
 
-/** Where a setting is listed. Those of the tutorial are on no page of the world yet, only under DEV. */
-export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'tutorial';
+/** Where a setting is listed. Those of a fight and of the tutorial are on the DEV page. */
+export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight' | 'tutorial';
 
 export interface SettingSpec {
   readonly id: SettingId;
@@ -131,6 +139,13 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('world', 'questGrowth', 'Growth from quests', '×', 3, 0, 20, 0.5, false),
   spec('world', 'respawnProtectionMinutes', 'Protection after respawning', 'min', 10, 0, 60, 1, false),
   spec('world', 'waystonesPerSquare', 'Wandering waystones per square', '', 3, 0, 20, 1, false),
+  // Joshua, 2026-12-26: 60 % slower than it was made, so that one can see what goes on and stay on it. They are on the DEV page.
+  spec('fight', 'wormReaction', 'Worm: reactions', '×', 0.4, 0.1, 2, 0.05, true),
+  spec('fight', 'wormWrithing', 'Worm: writhing', '×', 0.4, 0.1, 2, 0.05, true),
+  spec('fight', 'wormEscape', 'Worm: escape speed', '×', 0.4, 0.1, 2, 0.05, true),
+  spec('fight', 'wormDigging', 'Worm: digging speed', '×', 0.4, 0.1, 2, 0.05, true),
+  spec('fight', 'gripStrength', 'Holding on: strength', '×', 1, 0.2, 4, 0.1, true),
+  spec('fight', 'gripStamina', 'Holding on: stamina cost', '×', 1, 0, 4, 0.1, true),
   spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
   spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),
 ]);
@@ -254,11 +269,34 @@ export const GUIDE = Object.freeze({
 
 /**
  * A FIGHT (`fight/`). What bites do and what an animal can take is in `data/fight.json`; this is how it is played out. `throws`: from so
- * wild on, 0..1, it throws off whoever stands on it or in its way, `flung` so fast aside and up, cm/s. Its tunnel is `farther` longer than the
- * animal, cm, and keeps `apart` so far from a nest. With nobody in it or nearer than `clear`, cm, it falls in `falls` s after the last of it. `told`: so near to its hole,
- * cm, she is shown the way in. For so many seconds after a bite she is `busy`, and nothing but the fight is shown. `shows`: seconds one that was brought down still stands on the screen, times a hundred for one that lives.
+ * wild on, 0..1, it throws off whoever stands on it or in its way, `flung` so fast aside and up, cm/s. `told`: so near to its hole,
+ * cm, she is shown the way in. Whoever comes when she calls about one goes for it for `waits` s at the most, if nobody finds a hold on it. For so many seconds after a bite she is `busy`, and nothing but the fight is shown.
+ * `shows`: seconds one that was brought down still stands on the screen. `beside`: in its tunnel the camera makes room for a worm no farther from her, cm.
  */
-export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] as const), farther: 26, apart: 3, falls: 45, clear: 25, told: 400, busy: 20, shows: 10 });
+export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] as const), told: 400, waits: 60, busy: 20, shows: 3, beside: 1.2 });
+
+/**
+ * THE TUNNEL OF A WORM (`fight/tunnel.ts`, `Burrow.ts`), cm. It is as wide as the worm is where it is thickest, and `spare` more all round; its rim is
+ * rounded by `lip`, and it is dug `ahead` of its head. Its hollow is `farther` longer than the worm, so that all of it is in there, and keeps `apart` so far from a nest.
+ * One that is there already is used again by a worm no farther than `again` from its hole. It falls in when nothing has been going on in it for `falls` s and
+ * nobody is nearer than `clear`. `dots`: how far apart the corners of its walls are, a share of how wide it is.
+ */
+export const BURROW = Object.freeze({ spare: 0.15, lip: 0.3, ahead: 0.3, farther: 14, apart: 3, again: 25, falls: 900, clear: 300, dots: 0.4 });
+
+/**
+ * HOLDING ON (`fight/grip.ts`). A grown worker's jaws hold `lasts` seconds on an animal as big as in its table that throws itself about as wildly
+ * as it can; others by how hard they bite, and with no breath left `tired` of it. It slips from so wild on (`calm`), and comes back within `back` s when it is calmer.
+ * `tires`: what it takes of her stamina a second at the wildest, 0..1. With less than `saves` of that she no longer bites and only holds on.
+ * Thrown off, she can't take hold again for `dazed` s.
+ */
+export const GRIP = Object.freeze({ lasts: 9, tired: 0.5, calm: 0.25, back: 3, tires: 0.015, saves: 0.08, dazed: 0.8 });
+
+/**
+ * WHAT IS LEFT OF A DEAD ANIMAL, and the pieces that are cut off it (`harvest/`). A piece weighs `share` of the most its ant can lift, is worth `perMg` points of food
+ * to the milligram, and is as big as if a cubic centimetre weighed `density` g. It is drawn to `seen` cm. One that lies about anywhere but in a store is gone after `lasts` minutes.
+ * How long the animal itself lies there is in `data/foods.json` (`lastsMinutes`). `rests`: seconds one that was brought down has to come to lie, and `sinks`: how long it takes to be gone.
+ */
+export const HARVEST = Object.freeze({ share: 0.75, perMg: 2, density: 0.4, seen: 260, lasts: 30, rests: 1.9, sinks: 2.5 });
 
 /**
  * TRAILS OF SCENT (`trail/`). They are laid `reach` cm ahead of her, a frame takes no more than `laying` ms over it, and they `run` out from her at
@@ -360,6 +398,9 @@ export const WORM = Object.freeze({
   long: 15, thick: 0.3, segments: 100, belt: 14, joints: 64, sides: 20,
   wave: 0.6, squeeze: 0.35, pull: 0.13, dots: Object.freeze([6, 1.2]),
 });
+
+/** As thick as it ever gets where its muscles draw tight, its radius, cm: that is what its tunnel has to be wide enough for. */
+export const WORM_THICKEST = WORM.thick / Math.sqrt(1 - WORM.squeeze);
 
 /**
  * OTHER ANTS (`ants/crowd.ts`), in body lengths of the bigger of the two insects. Joshua's numbers: they fade from `fadeFrom`

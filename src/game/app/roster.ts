@@ -14,17 +14,13 @@ import { isAntKindId, type AntKindId } from '../ants/kinds';
 import { isLook, type LookId } from '../ants/looks';
 import { FIRST_HOME, siteOf } from '../nest/catalog';
 import type { Life } from '../life/life';
-import { FIRST_WORLD, forgetGame, forgetPerson, loadGame } from './savedGame';
+import { limitsOf, MOST_ROOMS, MOST_WORLDS, NAME_LONG } from './limits';
+import { FIRST_WORLD, forgetGame, forgetPerson, peekGame } from './savedGame';
 import { forgetWorldSettings } from './savedWorld';
 import { clearShelf, phoneShelf, shelfOf } from './shelf';
 
 const KEY = 'dominion.roster', PLAYER_KEY = 'dominion.player', START_KEY = 'dominion.menu';
 const FORMAT = 1;
-/** How many there may be: of characters in one world, of her own worlds, and of rooms that are remembered. */
-export const MOST = Object.freeze({ characters: 10, worlds: 6, rooms: 30 });
-/** Letters in a name. */
-export const NAME_LONG = 24;
-
 /** Where she plays: one of her own worlds, or a room. */
 export type Place = { readonly mode: 'solo'; readonly world: string } | { readonly mode: 'room'; readonly room: string };
 
@@ -45,6 +41,7 @@ export interface Character {
   readonly life: Life | null;
   /** When she was played last, ms, or 0. */
   readonly seenAt: number;
+  readonly favourite: boolean;
 }
 
 /** Somebody no save knows of. */
@@ -63,9 +60,13 @@ interface Kept {
   /** By character. */
   readonly looks: Readonly<Record<string, LookId>>;
   readonly rooms: readonly string[];
+  /** By character. */
+  readonly favourites: readonly string[];
   readonly last: { readonly place: Place; readonly id: string } | null;
 }
 
+/** How many characters she may have there. */
+export const mostIn = (place: Place): number => limitsOf(place.mode === 'solo' ? 'own' : 'room').characters;
 export const placeKey = (place: Place): string => (place.mode === 'solo' ? place.world : `room:${place.room}`);
 export const samePlace = (a: Place, b: Place): boolean => placeKey(a) === placeKey(b);
 /** The shelf on this phone that is hers there. */
@@ -126,11 +127,11 @@ export class Roster {
 
   /** Who there is in that place, whoever was played last first. */
   charactersIn(place: Place): readonly Character[] {
-    const made = this.kept.made[placeKey(place)] ?? [], born = place.mode === 'solo' ? loadGame(place.world)?.people ?? [] : [];
+    const made = this.kept.made[placeKey(place)] ?? [], born = place.mode === 'solo' ? peekGame(place.world)?.people ?? [] : [];
     const out = born.filter((p) => isPlayer(p.player)).map((p): Character => ({
-      id: p.player, name: made.find((m) => m.id === p.player)?.name ?? p.name, kind: p.ant, look: this.lookOf(p.player), nest: p.life?.home ?? FIRST_HOME, life: p.life ?? null, seenAt: p.seenAt,
+      id: p.player, name: made.find((m) => m.id === p.player)?.name ?? p.name, kind: p.ant, look: this.lookOf(p.player), nest: p.life?.home ?? FIRST_HOME, life: p.life ?? null, seenAt: p.seenAt, favourite: this.isFavourite(p.player),
     })).sort((a, b) => b.seenAt - a.seenAt);
-    return [...made.filter((m) => !out.some((c) => c.id === m.id)).map((m): Character => ({ ...m, look: this.lookOf(m.id), life: null, seenAt: 0 })), ...out];
+    return [...made.filter((m) => !out.some((c) => c.id === m.id)).map((m): Character => ({ ...m, look: this.lookOf(m.id), life: null, seenAt: 0, favourite: this.isFavourite(m.id) })), ...out];
   }
 
   characterIn(place: Place, id: string): Character | null {
@@ -139,6 +140,15 @@ export class Roster {
 
   lookOf(id: string): LookId {
     return this.kept.looks[id] ?? 'natural';
+  }
+
+  private isFavourite(id: string): boolean {
+    return this.kept.favourites.includes(id);
+  }
+
+  favour(id: string, on: boolean): void {
+    const others = this.kept.favourites.filter((f) => f !== id);
+    this.write({ favourites: on ? [...others, id] : others });
   }
 
   /** Whom Continue goes on with, or null: there is nobody. */
@@ -162,7 +172,7 @@ export class Roster {
 
   /** Null: there is no room for another. */
   addWorld(name: string): OwnWorld | null {
-    if (this.worlds.length >= MOST.worlds) return null;
+    if (this.worlds.length >= MOST_WORLDS) return null;
     const world = { id: freshId().slice(2), name: text(name) ?? 'New colony' };
     this.write({ worlds: [...this.worlds, world] });
     return world;
@@ -186,12 +196,12 @@ export class Roster {
   /** Somebody new, who hatches when she is first played. Null: there is no room for another. */
   add(place: Place, { name, kind, look, nest }: { readonly name: string; readonly kind: AntKindId; readonly look: LookId; readonly nest: string }): Character | null {
     const there = this.charactersIn(place);
-    if (there.length >= MOST.characters) return null;
+    if (there.length >= mostIn(place)) return null;
     // The first in a room is whoever this phone always was there: the server may know her already.
     const id = place.mode === 'room' && there.length === 0 && !this.isTaken(this.eldest, place) ? this.eldest : freshId(), key = placeKey(place);
     const made: Made = { id, name: text(name) ?? 'Ant', kind, nest: siteOf(nest)?.name ?? FIRST_HOME };
     this.write({ made: { ...this.kept.made, [key]: [...(this.kept.made[key] ?? []), made] }, looks: { ...this.kept.looks, [id]: look } });
-    return { ...made, look, life: null, seenAt: 0 };
+    return { ...made, look, life: null, seenAt: 0, favourite: false };
   }
 
   /** Another name or another colour. A save hears of the name when she is next played (`Host.onHello`). */
@@ -217,14 +227,14 @@ export class Roster {
     const key = placeKey(place), { [id]: _look, ...looks } = this.kept.looks;
     clearShelf(shelfName(place, id));
     this.write({
-      made: { ...this.kept.made, [key]: (this.kept.made[key] ?? []).filter((m) => m.id !== id) }, looks: id === this.eldest ? this.kept.looks : looks,
+      made: { ...this.kept.made, [key]: (this.kept.made[key] ?? []).filter((m) => m.id !== id) }, looks: id === this.eldest ? this.kept.looks : looks, favourites: this.kept.favourites.filter((f) => f !== id),
       last: this.kept.last?.id === id && samePlace(this.kept.last.place, place) ? null : this.kept.last,
     });
   }
 
   /** She is played now. */
   play(place: Place, id: string): void {
-    const rooms = place.mode === 'room' ? [place.room, ...this.kept.rooms.filter((r) => r !== place.room)].slice(0, MOST.rooms) : this.kept.rooms;
+    const rooms = place.mode === 'room' ? [place.room, ...this.kept.rooms.filter((r) => r !== place.room)].slice(0, MOST_ROOMS) : this.kept.rooms;
     this.write({ last: { place, id }, rooms });
     // What the tutorial had taught, and which quests were tracked, was the phone's while there was one ant on it.
     if (id !== this.eldest) return;
@@ -255,18 +265,19 @@ export class Roster {
   }
 
   private read(): Kept {
-    const { format, name, worlds, made, looks, rooms, last } = (stored(KEY) ?? {}) as Record<string, unknown>;
+    const { format, name, worlds, made, looks, rooms, favourites, last } = (stored(KEY) ?? {}) as Record<string, unknown>;
     if (format !== FORMAT) return this.before();
     const own = (Array.isArray(worlds) ? worlds : []).flatMap((w: Record<string, unknown>): OwnWorld[] => (typeof w?.id === 'string' && /^[a-z0-9]{1,24}$/.test(w.id) ? [{ id: w.id, name: text(w.name) ?? 'Kauaʻi' }] : []));
     // A world whose name got lost is still a world.
-    const lost = !own.some((w) => w.id === FIRST_WORLD) && loadGame() !== null;
+    const lost = !own.some((w) => w.id === FIRST_WORLD) && peekGame() !== null;
     const place = readPlace((last as Record<string, unknown> | null)?.place), id = (last as Record<string, unknown> | null)?.id;
     return {
       name: text(name) ?? 'Ant',
       worlds: own.length === 0 || lost ? [{ id: FIRST_WORLD, name: 'Kauaʻi' }, ...own] : own,
       made: Object.fromEntries(Object.entries((made ?? {}) as Record<string, unknown>).map(([key, list]) => [key, (Array.isArray(list) ? list : []).flatMap((m) => readMade(m) ?? [])])),
       looks: Object.fromEntries(Object.entries((looks ?? {}) as Record<string, unknown>).filter((e): e is [string, LookId] => isLook(e[1]))),
-      rooms: (Array.isArray(rooms) ? rooms : []).filter(isRoom).slice(0, MOST.rooms),
+      rooms: (Array.isArray(rooms) ? rooms : []).filter(isRoom).slice(0, MOST_ROOMS),
+      favourites: (Array.isArray(favourites) ? favourites : []).filter(isPlayer),
       last: place !== null && isPlayer(id) ? { place, id } : null,
     };
   }
@@ -274,9 +285,9 @@ export class Roster {
   /** The first time: what the start screen of older versions had written down. */
   private before(): Kept {
     const { name, kind, nest, room, rooms } = (stored(START_KEY) ?? {}) as Record<string, unknown>;
-    const mine = text(name) ?? 'Ant', all = [...(Array.isArray(rooms) ? rooms : []), room].filter(isRoom), known = [...new Set(all)].slice(0, MOST.rooms);
+    const mine = text(name) ?? 'Ant', all = [...(Array.isArray(rooms) ? rooms : []), room].filter(isRoom), known = [...new Set(all)].slice(0, MOST_ROOMS);
     const her: Made = { id: this.eldest, name: mine, kind: isAntKindId(kind) ? kind : 'worker', nest: siteOf(String(nest))?.name ?? FIRST_HOME };
-    return { name: mine, worlds: [{ id: FIRST_WORLD, name: 'Kauaʻi' }], made: Object.fromEntries(known.map((r) => [`room:${r}`, [her]])), looks: {}, rooms: known, last: null };
+    return { name: mine, worlds: [{ id: FIRST_WORLD, name: 'Kauaʻi' }], made: Object.fromEntries(known.map((r) => [`room:${r}`, [her]])), looks: {}, rooms: known, favourites: [], last: null };
   }
 
   private write(change: Partial<Kept>): void {

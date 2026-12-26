@@ -239,8 +239,11 @@ export class GroundDetail implements SolidSource {
 
   /** A worm has dug itself a tunnel (`fight/`), or it has fallen in again. */
   setBurrow(burrow: Nest | null): void {
+    const { at, plan } = burrow ?? this.burrow ?? { at: null, plan: null };
     this.burrow = burrow;
     this.solids.clear();
+    // What was let go of down there has a floor under it now, or none any more.
+    if (at !== null && plan !== null) this.moved.floorChanged(at, Math.max(...plan.tunnels.flatMap((t) => t.points.map((p) => Math.hypot(p.x, p.z)))));
   }
 
   /** The floor under a point, in the nest or in a tunnel. */
@@ -312,6 +315,8 @@ export class GroundDetail implements SolidSource {
 
   /** What nature laid that isn't there because of the nest: nothing big lies on the mound, and nothing at all in its mouths. */
   private readonly inTheWay = (size: number, wx: number, wz: number): boolean => {
+    const { burrow } = this;
+    if (burrow !== null && Math.hypot(wx - burrow.at.wx, wz - burrow.at.wz) < burrow.plan.mouths[0].radius + burrow.lip) return true;
     if (moundAt(wx, wz) <= 0) return false;
     if (size === BITS) return true;
     // Anything smaller is only laid close to her, and that nest is dug by then.

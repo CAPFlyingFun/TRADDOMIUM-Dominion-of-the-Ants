@@ -3,6 +3,9 @@
  * hear of them. Everything else on the ground is where every phone can work out
  * for itself that it is, so it is never spoken of.
  *
+ * A piece that was cut off a dead animal (`harvest/`) has no place of its own to be back in. It says of itself what it is and
+ * what it is worth (`piece`), and when it is neither held nor lies anywhere it is no more.
+ *
  * A thing is held by somebody, or by several, or was let go of somewhere, or
  * (none of these) is back where nature put it. Where it came to REST is not said:
  * the host doesn't know the ground, and a phone does (`ground/settle.ts`). Nor
@@ -16,6 +19,8 @@ import { isAntKindId, type AntKindId } from '../ants/kinds';
 import type { Hold } from '../carry/hold';
 import type { Station } from '../carry/team';
 import { addressOf } from '../ground/thingName';
+import { isPiece } from '../harvest/contract';
+import { readPiece, type Piece } from '../harvest/piece';
 import { sortOf } from '../life/names';
 import { v3, type Vec3 } from '../vec';
 import { directionsOf, packTurn, STEPS_PER_CM, unpackTurn, type Quat } from './pose';
@@ -48,6 +53,8 @@ export interface ThingState {
   readonly at?: WireSpot;
   /** The nest it was brought home to, by name. It lies in the store there, and nobody takes it out again. */
   readonly in?: string;
+  /** What it is, of a piece that was cut off an animal. */
+  readonly piece?: Piece;
 }
 
 /** The most that lies in one nest's store. Then the one that has been there longest is eaten, and somewhere another falls. */
@@ -90,9 +97,11 @@ export const readPlaceSpot = (raw: unknown): WireSpot | null => readSpot(raw, ST
 
 export function readThing(raw: unknown): ThingState | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { name, n, by, at, in: home } = raw as Record<string, unknown>;
-  if (addressOf(name) === null || !whole(n, Number.MAX_SAFE_INTEGER)) return null;
-  const out: { name: string; n: number; by?: Holder[]; at?: WireSpot; in?: string } = { name: name as string, n };
+  const { name, n, by, at, in: home } = raw as Record<string, unknown>, cut = isPiece(name), piece = cut ? readPiece((raw as ThingState).piece) : null;
+  if ((!cut && addressOf(name) === null) || !whole(n, Number.MAX_SAFE_INTEGER)) return null;
+  const out: { name: string; n: number; by?: Holder[]; at?: WireSpot; in?: string; piece?: Piece } = { name: name as string, n, ...(piece === null ? {} : { piece }) };
+  // Nobody could make anything of a piece that doesn't say what it is.
+  if (cut && piece === null) return by === undefined && (at === undefined || at === null) ? out : null;
   if (by !== undefined) {
     if (!Array.isArray(by) || by.length === 0 || by.length > MOST_HANDS) return null;
     out.by = [];

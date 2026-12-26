@@ -15,10 +15,11 @@
  *
  * BITTEN, IT THROWS ITSELF ABOUT (`whip`). Then its joints no longer lie on its way: from its middle outward each is laid at its
  * own distance from the last, in a direction that swings wildly to either side and up, so it whips and flops and never gets
- * longer or shorter. As it calms down it comes to lie on its way again. Pure.
+ * longer or shorter. Its muscles draw tight and let go meanwhile, so rings run along it, and it rolls to and fro about itself. As
+ * it calms down it comes to lie on its way again. What of it is in its tunnel can only squirm there: no farther than it has room. Pure.
  */
 import type { WorldPoint } from '../../../engine/world/coords';
-import { WORM } from '../../settings';
+import { WORM, WORM_THICKEST } from '../../settings';
 import { radiusAt } from './body';
 
 /** Crumbs a body length, and how many lengths of way are kept: it may lie a little behind the end of its own length. */
@@ -41,8 +42,10 @@ const CALM = 0.18, BREATHES = 0.7;
 /** The front of it that feels its way about, a share of its length. */
 const FEELS = 0.13;
 /** How far its belly gives, a share of how thick it is. */
-const GIVES = 0.1;
+export const GIVES = 0.1;
 const TAU = Math.PI * 2;
+/** The thickest it gets, times how thick it is at rest. */
+const SWOLLEN = WORM_THICKEST / WORM.thick;
 
 export interface CrawlStep {
   readonly at: WorldPoint;
@@ -60,12 +63,18 @@ export interface CrawlStep {
   readonly limp?: boolean;
   /** It is in a tunnel, and there to be seen though the ground is over it. */
   readonly tunnel?: boolean;
+  /** Half as wide as that tunnel is, cm. */
+  readonly wide?: number;
 }
 
 /** How far to either side and up its body swings, radians; how many swings there are along it, and how fast they run, a second: two together never come out the same. */
 const SWINGS = Object.freeze({ aside: [1.25, 0.75], up: [0.5, 0.3], along: [0.85, 1.7], turns: [12.5, 8.3] });
 /** It throws all of itself into the air this high, in how thick it is, and so often a second. */
 const TOSS = 3.2, TOSSES = 1.7;
+/** How far its muscles draw tight then, a share of how thick it is, over how much of it, and how fast that runs along it, a second; and how far it rolls about itself, radians: two waves of that, the same way. */
+const CLENCHES = Object.freeze({ by: 0.2, along: 3.4, turns: 9.2 }), ROLLS = Object.freeze({ by: [0.8, 0.45], along: [0.6, 1.9], turns: [4.1, 7.7] });
+/** In a tunnel it presses to the one side and the other by turns: so much of the room there is, and how that runs along it. */
+const SQUIRM = Object.freeze({ share: 0.85, along: 2.3, turns: 7.4 });
 /** Seconds it takes to get going, and to come to lie as it lay. */
 const BURSTS = 0.09, SETTLES = 0.35;
 
@@ -77,6 +86,8 @@ export class Crawl {
   readonly r = new Float64Array(WORM.joints);
   /** How many times as thick as at rest. */
   readonly swell = new Float64Array(WORM.joints).fill(1);
+  /** How far it is rolled about itself there, radians. */
+  readonly roll = new Float64Array(WORM.joints);
   /** 0 all under the ground .. 1 as it should be. */
   shown = 0;
   private readonly way = new Float64Array(CAPACITY * CRUMB);
@@ -89,6 +100,7 @@ export class Crawl {
   wild = 0;
   private limp = false;
   private hidden = false;
+  private wide = 0;
   private clock: number;
   private wx = 0;
   private wz = 0;
@@ -124,7 +136,7 @@ export class Crawl {
   /** The most of it that stands out of the ground anywhere, cm; less than 0 under it. */
   private top = 0;
 
-  step({ at, height, heading, alarmed, here, wild = 0, tempo = 1, limp = false, tunnel = false }: CrawlStep, dt: number): void {
+  step({ at, height, heading, alarmed, here, wild = 0, tempo = 1, limp = false, tunnel = false, wide = 0 }: CrawlStep, dt: number): void {
     const L = this.length, thick = WORM.thick * this.size, ground = this.groundAt(at), depth = Number.isFinite(ground) ? Math.max(0, ground - height) : 0;
     // Down in a tunnel it lies on the floor of that, whatever lumps the ground has over it.
     const deep = Math.min(1, depth / (thick * UNDER)), lumps = deep < 1 || !Number.isFinite(ground) ? this.bedAt(at.wx, at.wz, thick) : ground, bed = lumps + ((Number.isFinite(ground) ? ground : lumps) - lumps) * deep;
@@ -147,6 +159,7 @@ export class Crawl {
       if (this.wild < 0.005 && wild === 0) this.wild = 0;
       this.limp = limp;
       this.hidden = tunnel && this.shown > 0;
+      this.wide = wide;
       this.going = ease(this.going, real / dt > GOING ? 1 : 0, STARTS);
       this.shrunk = ease(this.shrunk, alarmed ? 1 : 0, alarmed ? SHRINKS : DARES);
       this.shown = Math.min(1, Math.max(0, this.shown + (here ? dt : -dt) / SHOWS));
@@ -261,17 +274,56 @@ export class Crawl {
       // The bed is where it lies: how far its back is over that is how far it is out, or under.
       y[i] += lies + lifts[i];
     }
-    if (this.wild > 0) this.whip(thick);
+    if (this.wild > 0) this.writhe(thick);
+    else if (this.rolled) this.roll.fill(0);
+    this.rolled = this.wild > 0;
     for (let i = 0; i < n; i += 4) {
       const g = this.groundAt({ wx: x[i], wz: z[i] } as unknown as WorldPoint);
       if (Number.isFinite(g)) this.top = Math.max(this.top, y[i] + r[i] - g);
     }
   }
 
-  /** It throws itself about, from its middle outward. */
+  private rolled = false;
+  /** Where each joint lies while nothing hurts it, and how much of it is in the tunnel, 0..1. */
+  private readonly lies = new Float64Array(WORM.joints * 3);
+  private readonly within = new Float64Array(WORM.joints);
+
+  /** It throws itself about. What of it is in its tunnel squirms there. */
+  private writhe(thick: number): void {
+    const { x, y, z, r, swell, roll, size, wild, clock, hidden, lies, within } = this, n = WORM.joints;
+    for (let i = 0; i < n; i += 1) {
+      const s = i / (n - 1), [a, b] = ROLLS.by;
+      const tight = 1 + CLENCHES.by * wild * Math.sin(TAU * CLENCHES.along * s - CLENCHES.turns * clock), was = swell[i];
+      swell[i] = Math.min(SWOLLEN, was * tight);
+      r[i] = radiusAt(s) * size * swell[i];
+      // Where it is thick it lies as deep in the soil as before, and higher by as much as it is thicker.
+      y[i] += (r[i] - r[i] * (was / swell[i])) * (1 - GIVES);
+      roll[i] = wild * (a * Math.sin(TAU * ROLLS.along[0] * s - ROLLS.turns[0] * clock) + b * Math.sin(TAU * ROLLS.along[1] * s + ROLLS.turns[1] * clock));
+      if (!hidden) continue;
+      lies[i * 3] = x[i];
+      lies[i * 3 + 1] = y[i];
+      lies[i * 3 + 2] = z[i];
+      const over = this.groundAt({ wx: x[i], wz: z[i] } as unknown as WorldPoint) - y[i] - r[i];
+      within[i] = Number.isFinite(over) ? Math.min(1, Math.max(0, over / thick)) : 0;
+    }
+    this.whip(thick);
+    if (!hidden) return;
+    for (let i = 0; i < n; i += 1) {
+      const w = within[i], o = i * 3;
+      if (w === 0) continue;
+      // To its side, level: and up the wall it is pressed to.
+      const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = lies[b * 3] - lies[a * 3], dz = lies[b * 3 + 2] - lies[a * 3 + 2], l = Math.hypot(dx, dz) || 1;
+      const room = Math.max(0, this.wide - r[i]) * SQUIRM.share, off = Math.sin(TAU * SQUIRM.along * (i / (n - 1)) - SQUIRM.turns * clock) * Math.min(1, wild * 2.5), aside = room * off, up = room * (1 - Math.sqrt(Math.max(0, 1 - off * off)));
+      x[i] += (lies[o] + (dz / l) * aside - x[i]) * w;
+      y[i] += (lies[o + 1] + up - y[i]) * w;
+      z[i] += (lies[o + 2] - (dx / l) * aside - z[i]) * w;
+    }
+  }
+
+  /** From its middle outward, each joint at its own distance from the last. */
   private whip(thick: number): void {
-    const { x, y, z, r, wild, clock, hidden } = this, n = WORM.joints, mid = n >> 1, { aside, up, along, turns } = SWINGS;
-    const toss = hidden ? 0 : Math.max(0, Math.sin(clock * TOSSES * TAU)) ** 2 * TOSS * thick * wild;
+    const { x, y, z, r, wild, clock } = this, n = WORM.joints, mid = n >> 1, { aside, up, along, turns } = SWINGS;
+    const toss = this.hidden ? 0 : Math.max(0, Math.sin(clock * TOSSES * TAU)) ** 2 * TOSS * thick * wild;
     const swing = (i: number, [a, b]: readonly number[], lag: number): number => {
       const s = i / (n - 1);
       return wild * (a * Math.sin(TAU * along[0] * s - turns[0] * clock + lag) + b * Math.sin(TAU * along[1] * s + turns[1] * clock + lag * 2.3));
@@ -281,14 +333,14 @@ export class Crawl {
     for (const k of [1, -1]) {
       let px = x[mid], py = y[mid] + toss, pz = z[mid], ax = dx(mid, k), ay = dy(mid, k), az = dz(mid, k);
       for (let i = mid; i + k >= 0 && i + k < n; i += k) {
-        const long = Math.hypot(ax, ay, az), yaw = Math.atan2(ax, az) + (hidden ? 0.45 : 1) * swing(i, aside, 0), pitch = Math.asin(Math.max(-1, Math.min(1, long > 0 ? ay / long : 0))) + (hidden ? 0.3 : 1) * swing(i, up, 1.9), flat = Math.cos(pitch) * long;
+        const long = Math.hypot(ax, ay, az), yaw = Math.atan2(ax, az) + swing(i, aside, 0), pitch = Math.asin(Math.max(-1, Math.min(1, long > 0 ? ay / long : 0))) + swing(i, up, 1.9), flat = Math.cos(pitch) * long;
         const more = i + 2 * k >= 0 && i + 2 * k < n, bx = more ? dx(i + k, k) : 0, by = more ? dy(i + k, k) : 0, bz = more ? dz(i + k, k) : 0;
         px += Math.sin(yaw) * flat;
         pz += Math.cos(yaw) * flat;
         py += Math.sin(pitch) * long;
         // The ground stops it.
-        const ground = hidden ? -Infinity : this.groundAt({ wx: px, wz: pz } as unknown as WorldPoint) + r[i + k] * (1 - GIVES);
-        if (Number.isFinite(ground)) py = Math.max(py, ground);
+        const ground = this.groundAt({ wx: px, wz: pz } as unknown as WorldPoint) + r[i + k] * (1 - GIVES);
+        if (Number.isFinite(ground) && (!this.hidden || this.within[i + k] === 0)) py = Math.max(py, ground);
         x[i + k] = px;
         y[i + k] = py;
         z[i + k] = pz;

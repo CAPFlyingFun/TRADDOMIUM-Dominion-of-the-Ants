@@ -32,7 +32,10 @@ import { ACTIVITIES, COLONY, isMate, type Call, type CallNow, type MateReport, t
 import { readMate } from '../colony/readMate';
 import { newWirePose, POSE_BYTES, readPose, writePose, type WirePose } from './pose';
 import { readHold, readPlaceSpot, readThing, type ThingState, type WireHold, type WireSpot } from './things';
+import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { addressOf } from '../ground/thingName';
+import { readCarcass, type Left } from '../harvest/carcass';
+import { isPiece } from '../harvest/contract';
 import { readSource, type SourceState } from '../forage/Stock';
 import { readAsk, readHappened, type Ask, type Happened } from '../life/happenings';
 import { readLife, type Life } from '../life/life';
@@ -116,6 +119,8 @@ export interface Welcome {
   readonly life: Life;
   /** Her quests, and what she has done so far. */
   readonly profile: Profile;
+  /** Dead animals that lie there, and a worm's tunnel. Left out: there are none. */
+  readonly remains?: Left<TunnelState>;
 }
 
 /** Trying things out, in a world of one's own: how grown she is, how full her bars are, the end of her, a new life from the very beginning, and how many times as fast she grows from now on. */
@@ -229,7 +234,7 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       return isObject(raw.settings) ? { kind: 'settings', settings: raw.settings } : null;
     case 'grab': {
       const hold = readHold(raw.hold);
-      return hold === null || addressOf(raw.name) === null ? null : { kind: 'grab', name: raw.name as string, hold };
+      return hold === null || (addressOf(raw.name) === null && !isPiece(raw.name)) ? null : { kind: 'grab', name: raw.name as string, hold };
     }
     case 'drop': {
       if (raw.at === undefined) return { kind: 'drop' };
@@ -298,6 +303,8 @@ function readRoom(raw: unknown): RoomState | null {
   return { version: raw.version, creator: raw.creator, settings: raw.settings, people, ...(isObject(raw.regions) ? { regions: readRegions(raw.regions) } : {}) };
 }
 
+const readLeft = ({ carcasses, tunnel }: Loose): Left<TunnelState> => ({ carcasses: Array.isArray(carcasses) ? carcasses.map(readCarcass).filter((c) => c !== null) : [], tunnel: readTunnel(tunnel) });
+
 const readRegions = (raw: Loose): Regions =>
   Object.fromEntries(Object.entries(raw).filter(([id, n]) => regionOf(id) !== null && Number.isSafeInteger(n) && (n as number) > 0)) as Regions;
 
@@ -311,7 +318,7 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       const stood = readPlaceSpot(raw.stood);
       return {
         kind: 'welcome', you: raw.you, worldMs: raw.worldMs, hostMs: raw.hostMs, at: { wx: raw.at.wx, wz: raw.at.wz }, room, moved: isNumber(raw.moved) ? raw.moved : 0, life, profile: readProfile(raw.profile),
-        ...(stood === null ? {} : { stood }), ...(raw.travelled === true ? { travelled: true as const } : {}),
+        ...(stood === null ? {} : { stood }), ...(raw.travelled === true ? { travelled: true as const } : {}), ...(isObject(raw.remains) ? { remains: readLeft(raw.remains) } : {}),
       };
     }
     case 'room': {

@@ -1,0 +1,8 @@
+{
+  "nameLetters": 24,
+  "worlds": 10,
+  "rooms": 30,
+  "own": { "characters": 50, "recruited": 100 },
+  "room": { "characters": 50, "recruited": 100 },
+  "server": { "characters": 200, "recruited": 400 }
+}

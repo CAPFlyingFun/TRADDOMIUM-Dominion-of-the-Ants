@@ -10,8 +10,7 @@
  * Pure.
  */
 import fight from '../data/fight.json';
-import type { AntKindId } from '../ants/kinds';
-import { ANT_KINDS } from '../ants/kinds';
+import { ANT_KINDS, type Living } from '../ants/kinds';
 
 export type PreyId = keyof typeof fight.prey;
 
@@ -27,12 +26,12 @@ export interface PreySpec {
   readonly thrashes: readonly number[];
   readonly more: number;
   readonly most: number;
-  /** cm/s, on its way into the ground and through it. */
+  /** cm/s, on its way to the ground and through a tunnel that is there, and where it has to dig. */
   readonly flees: number;
-  /** Seconds it lies at the end of its tunnel before it digs on; minutes until one that got away or was brought down is there again; and minutes there is something to eat of it. */
+  readonly digs: number;
+  /** Seconds it lies at the end of its tunnel before it digs on; and minutes until one that got away or was brought down is there again. How long there is something to eat of it is its food's to say (`data/foods.json`). */
   readonly rests: number;
   readonly away: number;
-  readonly lies: number;
 }
 
 export const PREY = fight.prey as Readonly<Record<PreyId, PreySpec>>;
@@ -41,15 +40,14 @@ export const isPrey = (species: string): species is PreyId => Object.hasOwn(PREY
 /** Seconds from one bite to the next, what one costs her of her stamina, 0..1, and how near her jaws have to be: body lengths, and the least, cm. */
 export const BITES = Object.freeze({ every: fight.bite.every, tires: fight.bite.tires, reach: fight.bite.reach, least: fight.bite.least });
 
-/** How fast a bitten animal is, of what it was made with: how it throws itself about, how soon it flees and how fast (Joshua, 2026-12-26: 60 % slower, so that one can see what goes on and stay on it). */
-export const TEMPO: number = fight.tempo;
-
 /** Nestmates who come when she calls (`colony/calls.ts`): seconds from one of their bites to the next, and how much one does of what hers would. */
 export const HELP = Object.freeze({ every: fight.help.every, share: fight.help.share });
 
-/** What one bite does, points: by her kind's jaws, and by how grown she is. */
-export const biteOf = ({ kind, growth }: { readonly kind: AntKindId; readonly growth: number }): number =>
-  fight.bite.damage * ANT_KINDS[kind].bite * (fight.bite.young + (1 - fight.bite.young) * Math.min(1, Math.max(0, growth)));
+/** How strong her jaws are, a grown worker's being 1: by her kind, and by how grown she is. */
+export const jawsOf = ({ kind, growth }: Living): number => ANT_KINDS[kind].bite * (fight.bite.young + (1 - fight.bite.young) * Math.min(1, Math.max(0, growth)));
+
+/** What one bite does, points. */
+export const biteOf = (who: Living): number => fight.bite.damage * jawsOf(who);
 
 /** `thrashes`: it throws itself about. `flees`: it is on its way into the ground. `rests`: it lies at the end of its tunnel. `dead`, and `away`: it has got away for good. */
 export type Mood = 'thrashes' | 'flees' | 'rests' | 'dead' | 'away';
@@ -89,11 +87,11 @@ export class Prey {
     else if (this.mood === 'thrashes') this.until = Math.min(this.spec.most, this.until + this.spec.more);
   }
 
-  /** `open`: its way into the ground is ready. `there`: it has come to the end of it. */
-  step(dt: number, { open, there }: { readonly open: boolean; readonly there: boolean }): void {
-    this.since += this.mood === 'thrashes' ? dt * TEMPO : dt;
+  /** `open`: its way into the ground is ready. `there`: it has come to the end of it. `reacts`: how quickly it goes from one thing to the next, 1 being as it was made (`wormReaction` in the world's settings). */
+  step(dt: number, { open, there, reacts }: { readonly open: boolean; readonly there: boolean; readonly reacts: number }): void {
+    this.since += this.mood === 'thrashes' ? dt * reacts : dt;
     this.unhurt += dt;
-    this.pain = Math.max(0, this.pain - EASES * dt);
+    this.pain = Math.max(0, this.pain - EASES * reacts * dt);
     if (this.mood === 'thrashes' && this.since >= this.until && open) this.turn('flees');
     else if (this.mood === 'flees' && there) this.turn('rests');
     else if (this.mood === 'rests') {

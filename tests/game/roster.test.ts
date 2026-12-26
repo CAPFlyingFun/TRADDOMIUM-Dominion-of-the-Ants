@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MOST, Roster, shelfName, type Place } from '../../src/game/app/roster';
+import { mostIn, Roster, shelfName, type Place } from '../../src/game/app/roster';
 import { FIRST_WORLD, keepGame, loadGame } from '../../src/game/app/savedGame';
 import { shelfOf } from '../../src/game/app/shelf';
 import { loadWorldSettings, keepWorldSettings } from '../../src/game/app/savedWorld';
@@ -89,9 +89,9 @@ describe('several of them', () => {
 
   it('are no more than there is room for', () => {
     const roster = new Roster(), more = { name: 'Ant', kind: 'worker', look: 'natural', nest: 'n:0' } as const;
-    for (let i = 0; i < MOST.characters; i += 1) expect(roster.add(HOME, more)).not.toBeNull();
+    for (let i = 0; i < mostIn(HOME); i += 1) expect(roster.add(HOME, more)).not.toBeNull();
     expect(roster.add(HOME, more)).toBeNull();
-    expect(new Set(roster.charactersIn(HOME).map((c) => c.id)).size).toBe(MOST.characters);
+    expect(new Set(roster.charactersIn(HOME).map((c) => c.id)).size).toBe(mostIn(HOME));
   });
 
   it('in a room are whoever this phone always was there, first of all', () => {

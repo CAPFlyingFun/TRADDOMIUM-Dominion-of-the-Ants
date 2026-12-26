@@ -36,7 +36,7 @@ const SOIL: Colour = [38, 25, 16], INK = '#f7ebd3', DARK = '#140b05';
 const FLOOR = { own: [218, 162, 100], over: [110, 86, 62], under: [82, 53, 33] } as const satisfies Record<string, Colour>;
 const RIM = { own: [255, 205, 102], over: [156, 124, 84], under: [128, 88, 48] } as const satisfies Record<string, Colour>;
 const FONT = '-apple-system, system-ui, sans-serif';
-const NAMES: Readonly<Record<RoomName, string>> = { hall: 'Hall', food: 'Food store', nursery: 'Nursery', queen: 'Queen’s chamber', lair: 'Hollow', spring: 'Spring', seeds: 'Loose seeds', climb: 'High chamber', practice: 'Husks' };
+const NAMES: Readonly<Record<RoomName, string>> = { hall: 'Hall', food: 'Food store', nursery: 'Nursery', queen: 'Queen’s chamber', spring: 'Spring', seeds: 'Loose seeds', climb: 'High chamber', practice: 'Husks' };
 /** Her feet are on the floor, and a tunnel's middle is so much higher, cm. */
 const MIDDLE = 1.5;
 /** One point of soil is about one of these, and it goes on again after so many. */

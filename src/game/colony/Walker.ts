@@ -58,6 +58,8 @@ const LANE = 0.42;
 const ROUND = 1.5;
 /** rad/s: how fast one who only looks about turns. */
 const LOOKS = 1.5;
+/** cm: this near to one place on her way through a tunnel she makes for the next. She goes on its wall as well as on its floor. */
+const PASSED = 1.1;
 /** What a tick may be for one who takes every step, s. */
 const STEP = 0.05;
 
@@ -275,6 +277,19 @@ export class Walker {
     }
     const far = Math.hypot(out.x, out.y, out.z), goes = Math.min(far, this.speed(pace) * push * this.dt);
     if (far > 1e-6) this.shift(v3(body.at.wx + (out.x / far) * goes, body.height + (out.y / far) * goes, body.at.wz + (out.z / far) * goes), body.up, out, goes);
+  }
+
+  /** Along these places one after the other, through where no way is found for her: a worm's tunnel. What she can't get to in time she leaves out. */
+  *passes(places: readonly Vec3[], pace: number): Generator<undefined, void> {
+    if (places.length === 0) return;
+    this.route = null;
+    for (const { x, y, z } of places) {
+      const to: Place = { at: world(x, z), height: y };
+      for (let t = 0; t < PATIENCE * 2 && this.farFrom(to) > PASSED; t += this.dt) {
+        this.straightTo(to, pace);
+        yield;
+      }
+    }
   }
 
   forget(): void {

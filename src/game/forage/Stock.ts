@@ -4,7 +4,7 @@
  * again it is forgotten.
  *
  * What was brought down (`lastsMinutes`) is the other way about: there is none until somebody says so, none comes back, and
- * when it is eaten or spoiled it is forgotten.
+ * when it is eaten or spoiled it is forgotten. With it goes how what is left is spread along its body (`harvest/parts.ts`).
  *
  * And what there is in the tutorial anthill never gets less at all, so that nobody there can take it from the others.
  *
@@ -13,13 +13,16 @@
  *
  * Pure. The server runs this file.
  */
+import { evenParts, readParts, takeParts } from '../harvest/parts';
 import { DREGS, FOODS, foodOf, isEndless } from './foods';
 
 export interface SourceState {
   readonly name: string;
-  /** How much was left, points, and how old the world was then, ms. */
+  /** How much was left, points, and how old the world was then, ms. What spoils: when it was brought down. */
   readonly left: number;
   readonly at: number;
+  /** Of an animal: where along it that is, `left` in all. Left out: it is spread evenly. */
+  readonly parts?: readonly number[];
 }
 
 /** The most sources that are remembered. Then the fullest is taken to be full. */
@@ -53,10 +56,16 @@ export class Stock {
     return this.left(name, worldMs) >= DREGS;
   }
 
-  /** So much of it is gone. Returns how it is now, for telling everybody. */
-  take(name: string, amount: number, worldMs: number): SourceState {
+  /** How it was when it was last heard of, or undefined: it is full, or there is none. */
+  known(name: string): SourceState | undefined {
+    return this.touched.get(name);
+  }
+
+  /** So much of it is gone. `along`: where on an animal, 0 the head .. 1 the end. Returns how it is now, for telling everybody. */
+  take(name: string, amount: number, worldMs: number, along = 1): SourceState {
     if (isEndless(name)) return this.now(name, worldMs);
-    const now = { name, left: Math.max(0, this.left(name, worldMs) - Math.max(0, amount)), at: Math.round(worldMs) };
+    const had = this.left(name, worldMs), left = Math.max(0, had - Math.max(0, amount)), was = this.touched.get(name);
+    const now = spoils(name) && was !== undefined ? { name, left, at: was.at, parts: readParts(takeParts(was.parts ?? evenParts(had), had - left, along), left) ?? evenParts(left) } : { name, left, at: Math.round(worldMs) };
     this.put(now);
     this.tidy(worldMs);
     return now;
@@ -78,7 +87,8 @@ export class Stock {
 
   /** How it is, for somebody who may have got it wrong. */
   now(name: string, worldMs: number): SourceState {
-    return { name, left: this.left(name, worldMs), at: Math.round(worldMs) };
+    const was = this.touched.get(name), left = this.left(name, worldMs);
+    return spoils(name) && was !== undefined && left > 0 ? was : { name, left, at: Math.round(worldMs) };
   }
 
   private tidy(worldMs: number): void {
@@ -87,7 +97,8 @@ export class Stock {
     for (const s of this.touched.values()) {
       const share = leftIn(s, worldMs) / holds(s.name);
       if (spoils(s.name) ? share <= 0 : share >= 1) this.touched.delete(s.name);
-      else if (share > most) {
+      // What spoils is there only because it is remembered.
+      else if (share > most && !spoils(s.name)) {
         most = share;
         fullest = s.name;
       }
@@ -107,8 +118,10 @@ export class Stock {
 
 export function readSource(raw: unknown): SourceState | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { name, left, at } = raw as Record<string, unknown>;
+  const { name, left, at, parts } = raw as Record<string, unknown>;
   if (typeof name !== 'string' || typeof left !== 'number' || typeof at !== 'number' || !Number.isFinite(at) || !Number.isFinite(left)) return null;
   const food = foodOf(name);
-  return food === null ? null : { name, left: Math.min(FOODS[food].holds, Math.max(0, left)), at };
+  if (food === null) return null;
+  const now = Math.min(FOODS[food].holds, Math.max(0, left)), spread = spoils(name) ? readParts(parts, now) : null;
+  return { name, left: now, at, ...(spread === null ? {} : { parts: spread }) };
 }

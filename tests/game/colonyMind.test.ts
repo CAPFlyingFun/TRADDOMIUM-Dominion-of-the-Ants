@@ -131,7 +131,7 @@ describe('what she reads when she calls', () => {
 describe('something big near her', () => {
   const about = (limp: boolean, species = 'earthworm', lengthMm = 120) => ({
     find: () => ({ species, lengthMm }),
-    worms: { touch: () => ({ id: `${species}:1,-2:3`, gap: 4, joint: 1 }), jointsOf: () => ({ x: [1, 2], y: [0, 0.3], z: [5, 6] }), led: new Map([[`${species}:1,-2:3`, { limp }]]) },
+    worms: { touch: () => ({ id: `${species}:1,-2:3`, gap: 4, place: 1 }), jointsOf: () => ({ x: [1, 2], y: [0, 0.3], z: [5, 6] }), led: new Map([[`${species}:1,-2:3`, { limp }]]) },
   }) as unknown as Parameters<typeof dangerNear>[0];
   const near = (insects: Parameters<typeof dangerNear>[0]) => dangerNear(insects, world(0, 0), 0, 0.6, 40);
 

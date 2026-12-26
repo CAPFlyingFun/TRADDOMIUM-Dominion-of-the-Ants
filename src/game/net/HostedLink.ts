@@ -91,6 +91,7 @@ export class HostedLink implements WorldLink {
   life: Life;
   readonly happenings = new Happenings();
   readonly stock = new Stock();
+  remains: WorldLink['remains'] = null;
   profile: Profile = newProfile();
   /** Her nestmates (`colony/`). */
   readonly mates: MateLine;
@@ -525,6 +526,7 @@ export class HostedLink implements WorldLink {
     this.ageAt = now;
     this.begin = world(m.at.wx, m.at.wz);
     this.stood = m.stood === undefined ? null : readSpotOut(m.stood);
+    this.remains = m.remains ?? null;
     this.letIn();
   }
 

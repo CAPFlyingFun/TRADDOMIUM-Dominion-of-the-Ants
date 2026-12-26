@@ -23,8 +23,8 @@ export const DESIGNS = ['Winding', 'Branches', 'Ring'] as const;
 /** The tutorial anthill's. No world can be set to it. */
 export const SCHOOL_DESIGN = 4;
 
-/** `lair`: the end of a worm's tunnel (`fight/tunnel.ts`). The last four are in the tutorial anthill alone. */
-export type RoomName = 'hall' | 'food' | 'nursery' | 'queen' | 'lair' | 'spring' | 'seeds' | 'climb' | 'practice';
+/** The last four are in the tutorial anthill alone. */
+export type RoomName = 'hall' | 'food' | 'nursery' | 'queen' | 'spring' | 'seeds' | 'climb' | 'practice';
 
 /** A round hollow, flatter than it is wide, with a level floor. */
 export interface Room {
@@ -58,6 +58,9 @@ export interface NestPlan {
   readonly mouths: readonly Mouth[];
   readonly tunnels: readonly Tunnel[];
   readonly rooms: readonly Room[];
+  /** How widely the rim of its mouths is rounded, cm (`LIP` in `Nest.ts` when it is left out), and how lumpy its walls are, 1 being a nest's. For a worm's tunnel, which is much narrower. */
+  readonly lip?: number;
+  readonly rough?: number;
   /** What the tutorial anthill has besides. */
   readonly school?: SchoolPlan;
 }

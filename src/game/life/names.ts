@@ -9,6 +9,7 @@
  *   b:kealia.0           a place to travel to and from (`travel/contract.ts`)
  *   f:41                 food that came to be in play: the 41st of this world
  *   s:flower:12.-7.31    where food or water comes up again: a plant, or a drop of dew, by its place (`forage/foods.ts`)
+ *   m:12                 a piece cut off a dead animal: the 12th of this world (`harvest/contract.ts`)
  *   h:7                  an ant raised in a nest, or an insect that was won over
  *   c:n:0:7              one of the twelve who live in a nest: the 7th of the first home (`colony/contract.ts`)
  *   a3                   a player
@@ -16,9 +17,10 @@
  * Pure. The server runs this file.
  */
 import { addressOf } from '../ground/thingName';
+import { isPiece } from '../harvest/contract';
 import { isBurrow } from '../school/contract';
 
-export type NameSort = 'thing' | 'insect' | 'nest' | 'burrow' | 'beacon' | 'food' | 'source' | 'ally' | 'mate' | 'player';
+export type NameSort = 'thing' | 'insect' | 'nest' | 'burrow' | 'beacon' | 'food' | 'source' | 'piece' | 'ally' | 'mate' | 'player';
 
 const SORTS: readonly (readonly [NameSort, RegExp])[] = [
   ['insect', /^i:[a-z-]{2,24}:-?\d{1,6}\.-?\d{1,6}\.\d{1,4}$/],
@@ -35,7 +37,7 @@ const SORTS: readonly (readonly [NameSort, RegExp])[] = [
 export function sortOf(name: unknown): NameSort | null {
   if (typeof name !== 'string') return null;
   if (isBurrow(name)) return 'burrow';
-  return SORTS.find(([, is]) => is.test(name))?.[0] ?? (addressOf(name) === null ? null : 'thing');
+  return SORTS.find(([, is]) => is.test(name))?.[0] ?? (isPiece(name) ? 'piece' : addressOf(name) === null ? null : 'thing');
 }
 
 export const insectName = (species: string, cx: number, cz: number, i: number): string => `i:${species}:${cx}.${cz}.${i}`;
@@ -47,10 +49,10 @@ export const allyName = (n: number): string => `h:${n}`;
 export const sourceName = (of: string, x: number, z: number, i = 0): string => `s:${of}:${x}.${z}.${i}`;
 
 /** The kind of a wild insect and the square it hatched in, or null when it is no insect's name. */
-export function insectParts(name: string): { readonly species: string; readonly cx: number; readonly cz: number } | null {
+export function insectParts(name: string): { readonly species: string; readonly cx: number; readonly cz: number; readonly n: number } | null {
   if (sortOf(name) !== 'insect') return null;
-  const [, species, place] = name.split(':'), [cx, cz] = place.split('.').map(Number);
-  return { species, cx, cz };
+  const [, species, place] = name.split(':'), [cx, cz, n] = place.split('.').map(Number);
+  return { species, cx, cz, n };
 }
 
 /** What a source's name says, or null when it is no source's. */

@@ -881,10 +881,10 @@ describe('the menu panel', () => {
 
   it('lists every setting, and only the ones in the game can be moved', () => {
     screen();
-    const live = SETTING_SPECS.filter((s) => s.live), world = live.filter((s) => s.group !== 'tutorial');
+    const live = SETTING_SPECS.filter((s) => s.live), world = live.filter((s) => s.group !== 'tutorial' && s.group !== 'fight');
     expect(ui.querySelectorAll('.set-world .set-dial')).toHaveLength(world.length);
     // Whether the tutorial has to be gone through is for custom rooms one day, and is on no page of the world yet.
-    expect(live.length - world.length).toBe(2);
+    expect(live.filter((s) => s.group === 'tutorial')).toHaveLength(2);
     expect(ui.querySelector('.set-world')?.textContent).not.toMatch(/tutorial/i);
     expect(ui.querySelectorAll('.set-page:not(.set-world, .set-tune) .set-dial:not(.has-auto)')).toHaveLength(MY_DIALS.length);
     expect(ui.querySelectorAll('.set-detail .has-auto')).toHaveLength(REACHES.length);

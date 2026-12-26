@@ -10,7 +10,8 @@
  */
 import { ANT_KINDS, ANT_KIND_IDS, type AntKindId } from '../ants/kinds';
 import { LOOKS, lookOf, type LookId } from '../ants/looks';
-import { MOST, NAME_LONG, placeKey, samePlace, type Character, type Place, type Roster } from '../app/roster';
+import { MOST_WORLDS, NAME_LONG } from '../app/limits';
+import { mostIn, placeKey, samePlace, type Character, type Place, type Roster } from '../app/roster';
 import { FIRST_WORLD } from '../app/savedGame';
 import { ICONS } from '../controls/icons';
 import { FPS_LIMITS, LEVELS, presetOf, PRESETS, type FpsLimit, type Level } from '../graphics';
@@ -188,7 +189,7 @@ export class Menu {
         ${card('room', 'world', ICONS.lock, 'Private room', online ? 'Play with friends by a code' : 'Coming with the game’s server', !online)}
         ${card('open', 'title', MENU_ICONS.people, 'Online rooms', 'Open to everyone. Coming later', true)}
       </div>
-      <div class="m-row m-own">${sort === 'solo' ? `${own}${roster.worlds.length < MOST.worlds ? '<button type="button" class="m-chip is-plain" data-do="new-world">+ New world</button>' : ''}` : '<p>You choose the code. Whoever knows it can come in.</p>'}</div>
+      <div class="m-row m-own">${sort === 'solo' ? `${own}${roster.worlds.length < MOST_WORLDS ? '<button type="button" class="m-chip is-plain" data-do="new-world">+ New world</button>' : ''}` : '<p>You choose the code. Whoever knows it can come in.</p>'}</div>
       <footer class="m-foot"><button type="button" class="m-chip" data-go="saves">Manage saves</button><button type="button" class="m-go" data-do="enter-place">Continue</button></footer>`;
   }
 
@@ -219,7 +220,7 @@ export class Menu {
         ${her.life === null ? '' : `<div class="m-meter is-growth" role="img" aria-label="Growth ${growthOf(her)} percent">${MENU_ICONS.sprout}<div><i style="width:${growthOf(her)}%"></i></div><b>${growthOf(her)}%</b></div>`}
       </section>
       <div class="m-stage" data-stage></div>
-      <footer class="m-strip"><div class="m-cards">${strip}${all.length < MOST.characters ? '<button type="button" class="m-card is-new" data-do="new"><b>+</b><small>New</small></button>' : ''}</div>
+      <footer class="m-strip"><div class="m-cards">${strip}${all.length < mostIn(this.place) ? '<button type="button" class="m-card is-new" data-do="new"><b>+</b><small>New</small></button>' : ''}</div>
         <button type="button" class="m-chip m-more" data-do="more" aria-label="More about ${text(her.name)}">•••</button><button type="button" class="m-chip" data-do="change">Customize</button><button type="button" class="m-go" data-do="play">Enter world</button></footer>`;
   }
 
