@@ -70,7 +70,7 @@ function tube(skin: Skin, points: readonly Vec3[], thick: (i: number) => number,
   skin.sheet(line.length, round, (i, a, out) => {
     const k = Math.round((a / (Math.PI * 2)) * round) % round, groove = Math.sin(a * 5 + seed + 0.6 * Math.sin(i * 0.55)) * 0.6 + Math.sin(a * 9 + i * 0.21 + seed) * 0.4, ring = roll(seed + Math.floor(i / 2), 2), speck = roll(seed + i * round + k, 1), r = thick(i) * (1 + 0.035 * groove);
     out.copy(line[i]).addScaledVector(frames[i].u, Math.cos(a) * r).addScaledVector(frames[i].v, Math.sin(a) * r);
-    return shade(hex, (0.62 + 0.24 * groove + 0.22 * ring + 0.3 * speck) * lit(out), c);
+    return shade(hex, (0.56 + 0.34 * groove + 0.22 * ring + 0.34 * speck) * lit(out), c);
   });
 }
 
@@ -147,7 +147,7 @@ export class SchoolView {
     for (const { at: { x, y, z }, wide, high } of soil) {
       const clod = new THREE.SphereGeometry(1, 48, 24).scale(wide, high * (1 - STEEP), wide).translate(x, y + high * STEEP, z), at3 = clod.getAttribute('position');
       // Dried out on top and so a little paler, and dark at its foot.
-      clod.setAttribute('aOpen', new THREE.BufferAttribute(new Float32Array(at3.count * 2).map((_, i) => (i % 2 === 1 ? 99 : 0.3 + 1.25 * Math.min(1, Math.max(0, (at3.getY(i / 2) - y) / high)))), 2));
+      clod.setAttribute('aOpen', new THREE.BufferAttribute(new Float32Array(at3.count * 2).map((_, i) => (i % 2 === 1 ? 99 : 0.3 + 1.5 * Math.min(1, Math.max(0, (at3.getY(i / 2) - y) / high)))), 2));
       this.add(clod, coats.wall, 'raised soil');
     }
 
@@ -188,7 +188,11 @@ export class SchoolView {
     const [pool] = water, puddle = new THREE.SphereGeometry(1, 28, 10).scale(1.25, 0.075, 0.95).rotateY(-Math.atan2(seep[0].out.z, seep[0].out.x) + Math.PI / 2);
     puddle.applyQuaternion(q.setFromUnitVectors(up, way.set(pool.up.x, pool.up.y, pool.up.z)));
     puddle.translate(pool.at.wx - nest.at.wx, pool.height - nest.base, pool.at.wz - nest.at.wz);
-    this.add(puddle, wet, 'puddle');
+    const still = wet.clone();
+    lightLikeGround(still);
+    still.opacity = 0.3;
+    this.made.push(still);
+    this.add(puddle, still, 'puddle');
 
     const drop = new THREE.SphereGeometry(1, 12, 8), flake = new THREE.CircleGeometry(1, 5);
     flake.setAttribute('color', new THREE.BufferAttribute(new Float32Array(flake.getAttribute('position').count * 3).fill(0.6), 3));

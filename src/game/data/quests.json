@@ -37,12 +37,6 @@
       "goal": { "do": "deliver", "count": 3 }, "xp": 100, "growth": 0, "after": []
     },
     {
-      "id": "packed-lunch", "revision": 1, "layer": "personal", "place": "school", "title": "Packed Lunch",
-      "why": "All that carrying has made you hungry. Good thing you saved some!",
-      "task": "Eat from your reserve",
-      "goal": { "do": "use", "count": 1 }, "xp": 10, "growth": 0, "after": []
-    },
-    {
       "id": "up-the-root", "revision": 1, "layer": "personal", "place": "school", "title": "Up the Root",
       "why": "Walls, roots, even ceilings: our feet hold on to all of it. Climb up and have a look.",
       "task": "Climb the root",
@@ -53,6 +47,12 @@
       "why": "Some steps are too high for small legs. So hop!",
       "task": "Hop onto the raised soil",
       "goal": { "do": "hop", "count": 1 }, "xp": 20, "growth": 0, "after": []
+    },
+    {
+      "id": "packed-lunch", "revision": 1, "layer": "personal", "place": "school", "title": "Packed Lunch",
+      "why": "All that climbing has made you hungry. Good thing you saved some!",
+      "task": "Eat from your reserve",
+      "goal": { "do": "use", "count": 1 }, "xp": 10, "growth": 0, "after": []
     },
     {
       "id": "first-bites", "revision": 1, "layer": "personal", "place": "school", "title": "First Bites",

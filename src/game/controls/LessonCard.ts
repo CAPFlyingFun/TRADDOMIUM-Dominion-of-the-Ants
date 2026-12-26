@@ -13,7 +13,7 @@ import { ICONS } from './icons';
 /** Points round what is pointed at, and frames between two looks at where that is now: a piece can be moved, and a phone turned. */
 const ROUND = 7, LOOKS = 20;
 /** Where a thumb looks round, as shares of the screen: right of the ant and above the buttons. */
-const SLIDE = { x: 0.7, y: 0.46 } as const;
+const SLIDE = { x: 0.7, y: 0.51 } as const;
 
 const RING: ReadonlySet<Shown> = new Set(['eat', 'grab', 'bite', 'call', 'rest', 'fly', 'hop']);
 /** With these the button that ends it all shows without a tap. */

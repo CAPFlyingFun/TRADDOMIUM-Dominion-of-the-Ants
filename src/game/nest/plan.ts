@@ -250,15 +250,15 @@ function planSchool(): NestPlan {
   tunnel(nursery, queen, -1.6);
 
   const on = (r: Room, x: number, z: number, turn = 0): Stand => ({ x: r.at.x + x, z: r.at.z + z, turn });
-  // Out of the floor on the side of the husks' tunnel, up over the middle and into the wall across.
-  const foot = v3(climb.at.x + 1.2, climb.floor, climb.at.z - 4.4), top = v3(climb.at.x + 3.4, climb.floor + 4.4, climb.at.z - 1.2);
-  const root = through([v3(foot.x - 0.5, foot.y - 1.6, foot.z - 0.3), foot, v3(foot.x + 0.55, foot.y + 1.9, foot.z + 0.8), v3(foot.x + 1.3, foot.y + 3.6, foot.z + 1.9), top, v3(top.x + 1.4, top.y + 0.02, top.z + 1.6), v3(top.x + 3.4, top.y - 0.4, top.z + 3.4), v3(top.x + 5, top.y - 0.8, top.z + 4.6)], false, 0.4);
+  // Out of the floor right before whoever comes from the seeds, and away from her: she walks at it, and up its back. Then into the wall across.
+  const foot = v3(climb.at.x + 1.3, climb.floor, climb.at.z - 0.5), LEAN = v3(0.86, 0, 0.51), up = (along: number, high: number): Vec3 => v3(foot.x + LEAN.x * along, foot.y + high, foot.z + LEAN.z * along);
+  const top = up(3, 4.4), root = through([up(-0.7, -1.7), foot, up(0.75, 1.6), up(1.7, 3.3), top, up(4.6, 4.7), up(6.6, 4.4), up(8.4, 4)], false, 0.4);
   const lamp = (from: Room, way: number, rise = 0.55, strong = 1): SchoolPlan['lamps'][number] => ({ from: from.at, way, rise, strong });
   return {
     design: SCHOOL_DESIGN, mound: { radius: SCHOOL_WIDE, height: 0 }, mouths: [], tunnels, rooms,
     school: {
-      root: { points: root, radii: root.map((_, i) => 0.52 - (0.26 * i) / (root.length - 1)) }, top,
-      soil: [{ x: climb.at.x + 2.4, z: climb.at.z + 3.2, wide: 1.5, high: 0.31 }, { x: climb.at.x + 4, z: climb.at.z + 1.9, wide: 0.9, high: 0.55 }],
+      root: { points: root, radii: root.map((_, i) => 0.78 - (0.38 * i) / (root.length - 1)) }, top,
+      soil: [{ x: climb.at.x + 0.6, z: climb.at.z - 4.3, wide: 1.5, high: 0.31 }, { x: climb.at.x + 2.5, z: climb.at.z - 4.1, wide: 0.9, high: 0.55 }],
       husks: [on(practice, 2.6, 1.4), on(practice, -0.6, 3.6)],
       spring: -1.9,
       seeds: [[2.2, -2.8], [1.2, 3], [3.2, -2.4], [0, 3.6], [2.9, -3.7], [2.2, 3.4], [4.1, -1.6], [-0.9, 2.8], [1.6, -3.9], [1, 4.3], [3.9, -2.9], [-0.6, 4.4], [3.3, -1.2], [2.9, 2.6]].map(([x, z], i) => on(seeds, x, z, i * 2.4)),

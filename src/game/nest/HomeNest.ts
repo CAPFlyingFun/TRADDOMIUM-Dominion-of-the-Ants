@@ -17,7 +17,8 @@ import { toWorld } from '../../engine/world/origin';
 import type { AntPose } from '../ants/body';
 import { bodyLength } from '../ants/kinds';
 import type { GroundDetail } from '../ground/GroundDetail';
-import type { SurfaceWorld } from '../ground/surface';
+import type { SolidList } from '../ground/solidBox';
+import type { Solid, SolidSource, SurfaceWorld } from '../ground/surface';
 import { CAVE, type WorldSettings } from '../settings';
 import { Company } from '../school/Company';
 import { isSchool } from '../school/contract';
@@ -103,6 +104,10 @@ export class HomeNest {
   /** What there is to learn on, and who stands about, in the tutorial anthill alone. */
   school: SchoolView | null = null;
   private company: Company | null = null;
+  /** What stands about in there, for the camera to keep out of. */
+  readonly standing: SolidSource = { solidsNear: (at, height, reach) => this.near(at, height, reach) };
+  private inTheWay: SolidList | null = null;
+  private readonly nearby: Solid[] = [];
   private lamps: Parameters<typeof lightLamps>[1] = [];
   /** How fine other ants may be drawn at the most, and the camera. Written by the world. */
   finest = 0;
@@ -215,11 +220,18 @@ export class HomeNest {
     this.company = school === null ? null : new Company(school.company);
     this.lamps = school?.lamps ?? [];
     this.water = school?.water ?? [];
+    this.inTheWay = school?.solids ?? null;
     if (this.school !== null) this.view.group.add(this.school.group);
     if (this.company !== null) this.residents.group.parent?.add(this.company.group);
     detail.setResidents(rooms.solids);
     scene.add(this.view.group);
     this.unseen = 0;
+  }
+
+  private near({ wx, wz }: WorldPoint, height: number, reach: number): readonly Solid[] {
+    this.nearby.length = 0;
+    this.inTheWay?.touching(wx - reach, height - reach, wz - reach, wx + reach, height + reach, wz + reach, this.nearby);
+    return this.nearby;
   }
 
   /** All that is drawn of it. */

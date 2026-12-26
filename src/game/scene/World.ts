@@ -325,7 +325,7 @@ export class World {
     this.beacon = new BeaconView(this.detail, (at) => this.detail.heightAt(at));
     this.scene.add(this.beacon.group);
     this.surface = new CombinedSurface(this.detail, this.beacon, (at) => island.waterAt(at));
-    this.bare = new CombinedSurface(this.detail, null, (at) => island.waterAt(at));
+    this.bare = new CombinedSurface(this.detail, this.home.standing, (at) => island.waterAt(at));
 
     // A life begins on the floor of the nest, before the queen. Anywhere else that height says nothing, and she is put on the ground.
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn, this.floorAt(link.spawn)));

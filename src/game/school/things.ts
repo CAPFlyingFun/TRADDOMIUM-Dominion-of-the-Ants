@@ -8,7 +8,8 @@
  * Pure.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
-import type { SolidList } from '../ground/solidBox';
+import { SolidList } from '../ground/solidBox';
+import type { Solid } from '../ground/surface';
 import type { Nest } from '../nest/Nest';
 import { roomOf, through, type Room, type SchoolPlan } from '../nest/plan';
 import type { Lying } from '../nest/rooms';
@@ -52,6 +53,8 @@ export interface Equipped {
   /** Drops to drink from, as `Furnished.honey`. */
   readonly water: readonly Lying[];
   readonly company: readonly Companion[];
+  /** All of it that is in the way, by itself: the camera keeps out of this, where a plant outside only fades. */
+  readonly solids: SolidList;
 }
 
 /** A husk: half as wide and half as high, cm, how high over the floor its lower end is, and how high its root goes. */
@@ -67,8 +70,8 @@ export const STEEP = 0.36;
 const UP: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 });
 const n = v3();
 
-/** `solids`: what there is in the rooms already. What of this she can walk into is added to it. `longOf`: how long a grown one is, cm. */
-export function equip(nest: Nest, plan: SchoolPlan, solids: SolidList, longOf: (kind: 'worker' | 'soldier') => number): Equipped {
+/** `inRooms`: what there is in the rooms already. What of this she can walk into is added to it. `longOf`: how long a grown one is, cm. */
+export function equip(nest: Nest, plan: SchoolPlan, inRooms: SolidList, longOf: (kind: 'worker' | 'soldier') => number): Equipped {
   const { at: site, base, hollow, plan: { rooms } } = nest;
   const roomAt = (x: number, z: number): Room => [...rooms].sort((a, b) => Math.hypot(a.at.x - x, a.at.z - z) - Math.hypot(b.at.x - x, b.at.z - z))[0];
   const floor = (x: number, z: number): number => (nest.floorUnder(site.wx + x, base + roomAt(x, z).at.y, site.wz + z, base) ?? base + roomAt(x, z).floor) - base;
@@ -84,11 +87,15 @@ export function equip(nest: Nest, plan: SchoolPlan, solids: SolidList, longOf: (
     return { at: p, out: v3(-n.x, -n.y, -n.z) };
   };
 
+  const solids = new SolidList(), add = (solid: Solid): void => {
+    inRooms.add(solid);
+    solids.add(solid);
+  };
   const bar = (points: readonly Vec3[], radii: (i: number) => number): void => points.slice(1).forEach((b, i) => {
     const a = points[i];
-    solids.add({ shape: 'capsule', kind: 'wood', ax: site.wx + a.x, ay: base + a.y, az: site.wz + a.z, bx: site.wx + b.x, by: base + b.y, bz: site.wz + b.z, ra: radii(i), rb: radii(i + 1) });
+    add({ shape: 'capsule', kind: 'wood', ax: site.wx + a.x, ay: base + a.y, az: site.wz + a.z, bx: site.wx + b.x, by: base + b.y, bz: site.wz + b.z, ra: radii(i), rb: radii(i + 1) });
   });
-  const ball = (kind: 'soil' | 'plant', { x, y, z }: Vec3, rx: number, ry: number, rz: number, turn = 0): void => solids.add({ shape: 'ellipsoid', kind, x: site.wx + x, y: base + y, z: site.wz + z, rx, ry, rz, up: UP, side: v3(Math.cos(turn), 0, -Math.sin(turn)) });
+  const ball = (kind: 'soil' | 'plant', { x, y, z }: Vec3, rx: number, ry: number, rz: number, turn = 0): void => add({ shape: 'ellipsoid', kind, x: site.wx + x, y: base + y, z: site.wz + z, rx, ry, rz, up: UP, side: v3(Math.cos(turn), 0, -Math.sin(turn)) });
 
   bar(plan.root.points, (i) => plan.root.radii[i]);
   const soil = plan.soil.map(({ x, z, wide, high }): Clod => ({ at: v3(x, floor(x, z), z), wide, high }));
@@ -126,5 +133,5 @@ export function equip(nest: Nest, plan: SchoolPlan, solids: SolidList, longOf: (
     ball('plant', v3(x, height + long * BODY.over, z), long * BODY.wide, long * BODY.high, long * BODY.long, turn);
     return { at: world(site.wx + x, site.wz + z), height: base + height, up: normalize(v3(-n.x, -n.y, -n.z)), turn, kind, sleeps };
   });
-  return { plan, soil, husks, lamps, seep, water, company };
+  return { plan, soil, husks, lamps, seep, water, company, solids };
 }
