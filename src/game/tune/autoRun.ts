@@ -57,7 +57,7 @@ const WORTH_ALL = 0.02;
 /** Under so many times what two looks at the same picture differ by, a step is looked at again. */
 const CHANCE = 3;
 /** Quick enough is within so much of what is wanted, and hitches and all within `HITCHES`. With less than `ROOM` to spare, or two seconds under `DIPS` of it, it is only just. */
-const NEARLY = 1.02, HITCHES = 1.06, ROOM = 1.04, DIPS = 0.95;
+const NEARLY = 1.02, HITCHES = 1.05, ROOM = 1.04, DIPS = 0.95;
 /** Frames a second a phone's screen shows at the most: more to spare than that can't be seen. */
 const SCREEN = 60;
 
@@ -350,9 +350,12 @@ const labelOf = (id: TuneId): string => TUNED.find((t) => t.id === id)?.label ??
 /** For what isn't enough: never the number that was wanted, however near it came. */
 export const fpsShort = (perSecond: number, goal: number): string => Math.min(goal - 1, Math.round(perSecond)).toFixed(0);
 
+/** The time that hitches took is enough to miss it by a frame or two. */
+export const isShort = (perSecond: number, goal: number): boolean => Math.round(perSecond) < goal;
+
 export function tuneHeadline(r: TuneResult): string {
   if (r.lowest) return `This phone reaches about ${fpsShort(1000 / r.after, r.goal)} FPS here, even at the lowest quality. ${r.goal} isn’t possible.`;
-  if (r.reach === 'just') return `${r.goal} FPS here, but only just`;
+  if (r.reach === 'just') return isShort(1000 / r.after, r.goal) ? `Nearly ${r.goal} FPS here: about ${fps(r.after)}` : `${r.goal} FPS here, but only just`;
   if (r.changes.length === 0) return r.reached ? `Your settings already reach ${r.goal} FPS` : `Nothing it may change gets closer to ${r.goal} FPS`;
   return r.reached ? `Found settings for ${r.goal} FPS` : `Got to ${fpsShort(1000 / r.after, r.goal)} FPS, not ${r.goal}`;
 }

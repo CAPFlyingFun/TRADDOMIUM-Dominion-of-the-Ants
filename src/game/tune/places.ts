@@ -12,7 +12,7 @@
  * What is said to the player about all that is here too. Pure.
  */
 import type { MySettings } from '../mine';
-import { fpsShort, higher, TUNED, withOne, wordOf, type Reach, type Tried, type TuneId, type TuneResult } from './autoRun';
+import { fpsShort, higher, isShort, TUNED, withOne, wordOf, type Reach, type Tried, type TuneId, type TuneResult } from './autoRun';
 
 export type TunePlace = 'nest' | 'outside';
 
@@ -103,7 +103,7 @@ const about = (m: Measured): string => `about ${m.reach === 'no' ? fpsShort(m.fp
 export function tunedWords(tuned: Tuned, goal: number): string {
   const [nest, outside] = PLACES.map((p) => (tuned[p]?.goal === goal ? tuned[p] : null)), old = tuned.nest ?? tuned.outside;
   if (nest === null && outside === null) return old === null ? 'Nothing measured yet. Do it once in a nest and once outside.' : `This was measured for ${old.goal} FPS. You want ${goal} now, so measure again.`;
-  const just = (m: Measured): string => (m.reach === 'just' ? 'only just works' : 'works');
+  const just = (m: Measured): string => (m.reach !== 'just' ? 'works' : isShort(m.fps, goal) ? `nearly works (${about(m)})` : 'only just works');
   if (outside === null) {
     const m = nest as Measured, first = m.reach === 'no' ? `In the nest you get ${about(m)} FPS, not ${goal}.` : `${goal} FPS ${just(m)} in the nest.`;
     return `${first} Outside is mostly harder for a phone, so measure there too. Until then nothing is turned up.`;
@@ -112,8 +112,7 @@ export function tunedWords(tuned: Tuned, goal: number): string {
   if (nest.reach === 'no' && outside.reach === 'no') return `${goal} FPS isn’t ${nest.lowest && outside.lowest ? 'possible on this phone, even at the lowest quality' : 'reached'}: you get ${about(nest)} in the nest and ${about(outside)} outside.`;
   if (outside.reach === 'no') return `${goal} FPS ${just(nest)} in the nest, but not outside. There you get ${about(outside)}.`;
   if (nest.reach === 'no') return `${goal} FPS ${just(outside)} outside, but not in the nest. There you get ${about(nest)}.`;
-  if (nest.reach === outside.reach) return `${goal} FPS ${just(nest)} in the nest and outside.`;
-  return `${goal} FPS works in the nest and outside, but only just ${nest.reach === 'just' ? 'in the nest' : 'outside'}.`;
+  return `${goal} FPS ${just(nest)} in the nest and ${just(nest) === just(outside) ? '' : `${just(outside)} `}outside.`;
 }
 
 const timeOf = (when: number): string => new Date(when).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
