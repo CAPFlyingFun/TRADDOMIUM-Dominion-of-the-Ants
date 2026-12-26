@@ -1,6 +1,6 @@
 /**
  * THE TUNNEL OF ONE WORM, from the plan (`tunnel.ts`) to a hollow one can walk into. Its walls are worked out a little in every
- * frame while the worm throws itself about. Then it is dug right before the worm's head (`dig`), no farther than that, for feet, camera, light and
+ * frame: the first stretch while the worm throws itself about, and each of the others a little before it gets there. It is dug right before the worm's head (`dig`), no farther than that, for feet, camera, light and
  * the picture alike: her ground, the floor for what is let go of in there and the walls all ask the one hollow, and that ends
  * where the worm has come to. What it has dug stays (`BURROW.falls`), so that ants can go in after it.
  *
@@ -14,10 +14,10 @@ import type { GroundDetail } from '../ground/GroundDetail';
 import { Nest } from '../nest/Nest';
 import { lightTunnel } from '../nest/nestLight';
 import { NestCoats, NestView } from '../nest/NestView';
-import { skinning } from '../nest/skin';
+import { skinning, type Skin } from '../nest/skin';
 import { BURROW } from '../settings';
 import { normalize, set, tangent, v3, type Vec3 } from '../vec';
-import { Bore } from './bore';
+import { Bore, stretchesOf } from './bore';
 import { BEYOND, type BurrowPlan } from './tunnel';
 
 /** What working out its walls may take of a frame, ms. */
@@ -29,6 +29,8 @@ const PIECE = 0.5;
 /** Whoever is told the way through it is told every so manieth of those. */
 const STRIDE = 3;
 const NO_WAY: readonly Vec3[] = Object.freeze([]);
+/** Its walls come later, stretch by stretch. */
+const NO_SKIN: Skin = { position: new Float32Array(0), normal: new Float32Array(0), open: new Float32Array(0), lumps: [] };
 /** A step this small is not worth moving a corner for, cm. */
 const LEAST = 0.02;
 
@@ -45,8 +47,10 @@ export class Burrow {
   long = 0;
   /** What was dug and what was worked out in the last frame, ms. */
   took = 0;
-  private bore: Bore | null = null;
-  private work: Generator<undefined, Bore> | null = null;
+  /** Its walls, stretch by stretch, and how far those go that are worked out, cm from where its line begins, out in the air. */
+  private readonly bores: Bore[] = [];
+  private worked = 0;
+  private work: Generator<undefined, void> | null = null;
   private view: NestView | null = null;
   private putBack: (() => void) | null = null;
   private step = 0;
@@ -91,49 +95,70 @@ export class Burrow {
     this.lean.x = (base(far, 0) - base(-far, 0)) / (2 * far);
     this.lean.z = (base(0, far) - base(0, -far)) / (2 * far);
     this.step = this.wide * BURROW.dots;
-    // A hollow of its own for the walls: this one is dug bit by bit.
-    this.work = walled(new Nest(at, 0, 0, 0, plan), (x, z) => height(x, z) - nest.base, this.step);
-    Object.assign(this, floorOf(nest, height));
-    this.long = this.floorAt[this.floorAt.length - 1] ?? 0;
+    this.work = this.working(nest, height);
   }
 
-  /** Its walls are worked out, and it can be dug. */
+  /** The walls of its first stretch are worked out, and it can be dug. */
   get ready(): boolean {
-    return this.bore !== null;
+    return this.bores.length > 0;
   }
 
-  /** Once a frame: work on. `all`: until it is done, however long that takes. */
-  prepare(all = false): void {
+  /** How far it can be dug by now, cm from the hole: up to where its walls are worked out, less what its round end takes. */
+  get room(): number {
+    return this.worked >= this.long + BEYOND ? this.long : Math.max(0, this.worked - BEYOND - this.wide - 4 * this.step);
+  }
+
+  /** Once a frame: work on, but never much farther than the worm has come. `to`: until so much of it is done, cm, however long that takes. */
+  prepare(to: number | null = null): void {
     const began = performance.now();
     this.took = 0;
-    if (this.work === null || this.nest === null) return;
-    do {
-      const { done, value } = this.work.next();
-      if (done !== true) continue;
-      this.bore = value;
-      this.work = null;
-      break;
-    } while (all || performance.now() - began < WORKING);
-    this.took = performance.now() - began;
+    while (this.work !== null && (to === null ? performance.now() - began < WORKING && (!this.ready || this.room < Math.min(this.long, this.dug + BURROW.sees)) : !this.ready || this.room < Math.min(this.long, to))) if (this.work.next().done === true) this.work = null;
+    if (this.work !== null || to !== null) this.took = performance.now() - began;
+  }
+
+  /** From one end to the other, a little to a step. */
+  private *working(nest: Nest, height: (x: number, z: number) => number): Generator<undefined, void> {
+    // A hollow of its own for the walls: this one is dug bit by bit.
+    const { hollow, plan: { tunnels: [{ points, radii }] } } = new Nest(nest.at, 0, 0, 0, nest.plan), { floor, floorAt } = yield* floorOf(nest, height);
+    this.floor = floor;
+    this.floorAt = floorAt;
+    this.long = floorAt[floorAt.length - 1] ?? 0;
+    for (const { to, only } of stretchesOf(points, radii, BURROW.stretch)) {
+      const bore = yield* Bore.making(yield* skinning(hollow, (x, z) => height(x, z) - nest.base, this.step, only), points, radii);
+      this.bores.push(bore);
+      this.worked = to;
+      this.show(bore);
+      yield;
+    }
+  }
+
+  /** Its walls are there, as much of them as is dug. */
+  private show(bore: Bore): void {
+    const { view, dug, long } = this;
+    if (view === null) return;
+    view.grow(bore.skin);
+    view.show(this.bores.indexOf(bore), bore.cut(dug >= long ? Infinity : BEYOND + dug, this.step));
   }
 
   /** It is dug as far as this now, cm from the hole on, if it wasn't already. The first of it is a small hole that gets wider. */
   dig(far: number): void {
-    const { nest, bore, options: { detail, scene, baseHeight } } = this, to = Math.min(this.long, far);
-    if (nest === null || bore === null || (this.open && to < this.dug + LEAST && !(to === this.long && this.dug < to))) return;
+    const { nest, bores, options: { detail, scene, baseHeight } } = this, to = Math.min(this.room, far);
+    if (nest === null || !this.ready || (this.open && to < this.dug + LEAST && !(to === this.long && this.dug < to))) return;
     const began = performance.now();
+    this.dug = Math.max(this.dug, to);
     if (!this.open) {
       this.open = true;
       this.coats ??= new NestCoats(detail.paint);
       this.putBack = detail.clearRound(nest.at, this.wide + nest.lip + CLEARED);
       nest.hollow.openTo(BEYOND);
       detail.setBurrow(nest);
-      this.view = new NestView(nest, bore.skin, detail.paint, this.coats, (wx, wz) => baseHeight(world(wx, wz)));
+      this.view = new NestView(nest, NO_SKIN, detail.paint, this.coats, (wx, wz) => baseHeight(world(wx, wz)));
       scene.add(this.view.group);
+      for (const bore of bores) this.show(bore);
     }
-    this.dug = Math.max(this.dug, to);
-    nest.hollow.openTo(this.dug >= this.long ? Infinity : BEYOND + this.dug);
-    this.view?.show(bore.cut(this.dug >= this.long ? Infinity : BEYOND + this.dug, this.step));
+    const end = this.dug >= this.long ? Infinity : BEYOND + this.dug;
+    nest.hollow.openTo(end);
+    bores.forEach((bore, i) => this.view?.show(i, bore.cut(end, this.step)));
     if (this.view !== null) this.view.wide = Math.min(1, 0.25 + this.dug / (1.5 * this.wide));
     this.took += performance.now() - began;
   }
@@ -146,11 +171,12 @@ export class Burrow {
       this.putBack?.();
       lightTunnel(null, this.lean);
     }
-    this.view = this.putBack = this.nest = this.bore = this.work = null;
+    this.view = this.putBack = this.nest = this.work = null;
+    this.bores.length = 0;
     this.open = false;
     this.floor = [];
     this.floorAt = [];
-    this.dug = this.long = 0;
+    this.dug = this.long = this.worked = 0;
   }
 
   /** Is this point in it, under the ground? */
@@ -246,17 +272,13 @@ export class Burrow {
   }
 }
 
-/** Its walls, a little to a step. */
-function* walled({ hollow, plan: { tunnels: [{ points, radii }] } }: Nest, ground: (x: number, z: number) => number, step: number): Generator<undefined, Bore> {
-  return yield* Bore.making(yield* skinning(hollow, ground, step), points, radii);
-}
-
 /** Down from its middle to its floor, all along it. */
-function floorOf(nest: Nest, height: (x: number, z: number) => number): { readonly floor: Vec3[]; readonly floorAt: number[] } {
+function* floorOf(nest: Nest, height: (x: number, z: number) => number): Generator<undefined, { readonly floor: Vec3[]; readonly floorAt: number[] }> {
   const { at, base, plan: { tunnels: [{ points }] } } = nest, floor: Vec3[] = [], floorAt: number[] = [];
   let far = 0;
   // Its first point is out in the air.
   for (let i = 2; i < points.length; i += 1) {
+    yield;
     const a = points[i - 1], b = points[i], long = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), pieces = Math.max(1, Math.round(long / PIECE));
     for (let k = i === 2 ? 0 : 1; k <= pieces; k += 1) {
       const t = k / pieces, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t, ground = height(x, z);

@@ -26,7 +26,8 @@ import type { AntView, JawWork } from '../ants/AntView';
 import { isFlying } from '../ants/motion';
 import { spend, tire } from '../ants/stamina';
 import { cockpit } from '../controls/cockpit';
-import type { GroundDetail } from '../ground/GroundDetail';
+import { NO_GROUND, type GroundDetail } from '../ground/GroundDetail';
+import { CombinedSurface, newHit } from '../ground/surface';
 import type { Aim } from '../guide/aims';
 import type { Carcasses } from '../harvest/Carcasses';
 import { packLine } from '../harvest/carcass';
@@ -38,14 +39,14 @@ import { insectName, insectParts } from '../life/names';
 import type { HomeNest } from '../nest/HomeNest';
 import type { WorldLink } from '../net/link';
 import { TrailPath } from '../trail/path';
-import { BURROW, FIGHT, GRIP, HARVEST, WORM } from '../settings';
+import { BURROW, FIGHT, GRIP, HARVEST, WET_SAND, WORM } from '../settings';
 import { set, v3, type Vec3 } from '../vec';
 import { Burrow } from './Burrow';
 import type { Hunt } from './contract';
 import { costOf } from './grip';
 import { APART, Holds } from './Holds';
 import { biteOf, BITES, HELP, isPrey, Prey, PREY } from './prey';
-import { burrowFrom, planBurrow, tunnelOf, wideFor, type BurrowPlan } from './tunnel';
+import { burrowFrom, laying, tunnelOf, wideFor, type BurrowPlan } from './tunnel';
 
 export interface FightOptions {
   readonly insects: Insects;
@@ -88,8 +89,9 @@ interface Foe {
   readonly at: { wx: number; wz: number };
   height: number;
   heading: number;
-  /** Where its head goes: over the ground to the hole and down to the end of the tunnel. Null: it finds no way in. */
+  /** Where its head goes: over the ground to the hole and down to the end of the tunnel. Null: it has none yet (`seeks`), or finds no way in. */
   way: readonly Vec3[] | null;
+  seeks: boolean;
   /** How far into the tunnel each of those is, cm: less than 0 before the hole. */
   far: readonly number[];
   /** The place of its way it has come to last, and how far into the tunnel its head is. */
@@ -106,6 +108,9 @@ const STEADY = 0.22, BACK = 0.14;
 const OPENS = 0.24;
 /** How near they have to be to take hold, body lengths. In a tunnel they look so far ahead, cm. */
 const TAKES = 0.7, AHEAD = 2.2;
+/** ms of a frame for finding a worm's way through the soil. */
+const SEEKS = 2.5;
+const stone = newHit();
 /** No more than so many at one animal. */
 const MOST = 12;
 
@@ -157,6 +162,8 @@ export class Fight {
   /** The way in, along its floor, and out again; and the plan it was dug by. */
   private paths: { readonly into: TrailPath; readonly out: TrailPath } | null = null;
   private dug: BurrowPlan | null = null;
+  /** The way that is just being looked for. */
+  private search: ReturnType<typeof laying> | null = null;
   private last: readonly Aim[] = [];
   /** What `leftIn` was worked out for last. */
   private lookedIn: { readonly at: readonly Remains[] | null; readonly is: boolean } = { at: null, is: false };
@@ -168,8 +175,9 @@ export class Fight {
     if (tunnel === null) return;
     // Dug before the game was left.
     this.lay(burrowFrom(tunnel, options.baseHeight));
-    this.burrow.prepare(true);
+    this.burrow.prepare(tunnel.dug);
     this.burrow.dig(tunnel.dug);
+    this.findPaths();
     this.quiet = 0;
   }
 
@@ -444,10 +452,11 @@ export class Fight {
     const { insects } = this.options, c = insects.find(id), name = nameOf(id);
     if (c === null || name === null || !isPrey(c.species)) return false;
     this.leave();
+    this.search = null;
     this.called = null;
     this.fallen = null;
     const size = sizeRatio(c, WILD[c.species]);
-    this.foe = { id, name, prey: new Prey(PREY[c.species], size, c.phase), at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, far: [], step: 0, deep: -Infinity };
+    this.foe = { id, name, prey: new Prey(PREY[c.species], size, c.phase), at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, far: [], seeks: false, step: 0, deep: -Infinity };
     this.plan(this.foe);
     return true;
   }
@@ -465,18 +474,40 @@ export class Fight {
     return burrow.open && ((her !== null && burrow.hasIn(her)) || [...mates.values()].some((m) => burrow.hasIn(m.body)) || this.leftIn);
   }
 
-  /** Where it will go into the ground: down a tunnel that is there and wide enough, or one of its own. */
+  /** Where it will go into the ground: down a tunnel that is there and wide enough, and on from its end; or one of its own, which it has to look for first. */
   private plan(foe: Foe): void {
-    const { burrow, options: { insects, detail, home, baseHeight } } = this, long = (insects.worms.jointsOf(foe.id)?.length ?? WORM.long) + BURROW.farther, wide = wideFor(foe.prey.size), { nest } = home, head = foe.at as WorldPoint;
-    const again = burrow.open && burrow.off(head) < BURROW.again && burrow.wide > wide - BURROW.spare / 2 && burrow.dug > long - BURROW.farther && !this.isUsed;
-    if (!again) {
-      const made = this.isUsed ? null : planBurrow({ at: head, heading: foe.heading }, long, wide, Math.round(foe.at.wx * 7 + foe.at.wz * 13), {
-        baseHeight, heightAt: (at) => detail.heightAt(at), roomAt: (at) => insects.roomAt(at, wide), taken: (at) => nest.under(at.wx, at.wz, BURROW.apart),
-      });
-      if (made === null) return;
-      this.lay(made);
+    const { burrow, options: { insects, detail, home, baseHeight } } = this, least = (insects.worms.jointsOf(foe.id)?.length ?? WORM.long) + BURROW.farther, wide = wideFor(foe.prey.size), { nest } = home, head = foe.at as WorldPoint;
+    if (this.isUsed) return;
+    if (burrow.open && burrow.off(head) < BURROW.again && burrow.wide > wide - BURROW.spare / 2 && burrow.long > least) {
+      this.enter(foe);
+      return;
     }
-    const { floor, floorAt } = burrow, [hole] = floor, over: Vec3[] = [], before: number[] = [], far = Math.hypot(hole.x - foe.at.wx, hole.z - foe.at.wz), steps = Math.max(1, Math.round(far / 0.7));
+    const lying = new CombinedSurface(NO_GROUND, detail.still);
+    foe.seeks = true;
+    this.search = laying({ at: head, heading: foe.heading }, least, BURROW.most, wide, Math.round(foe.at.wx * 7 + foe.at.wz * 13), {
+      baseHeight, heightAt: (at) => detail.heightAt(at), roomAt: (at) => insects.roomAt(at, wide), taken: (at) => nest.under(at.wx, at.wz, BURROW.apart), solid: (at, height, near) => lying.nearest(at, height, stone).distance < near, wet: WET_SAND.top,
+    });
+  }
+
+  /** It looks for a way, a little in every frame, and has the walls of it worked out. */
+  private seek(foe: Foe | null): void {
+    const { burrow } = this, began = performance.now();
+    while (this.search !== null && performance.now() - began < SEEKS) {
+      const { done, value } = this.search.next();
+      if (done !== true) continue;
+      this.search = null;
+      if (value !== null) this.lay(value);
+      else if (foe !== null) foe.seeks = false;
+    }
+    if (this.search !== null) return;
+    burrow.prepare();
+    this.findPaths();
+    if (foe?.seeks === true && burrow.ready) this.enter(foe);
+  }
+
+  /** From where its head is over the ground to the hole, and down. */
+  private enter(foe: Foe): void {
+    const { burrow: { floor, floorAt }, options: { detail } } = this, [hole] = floor, over: Vec3[] = [], before: number[] = [], far = Math.hypot(hole.x - foe.at.wx, hole.z - foe.at.wz), steps = Math.max(1, Math.round(far / 0.7));
     for (let i = 0; i < steps; i += 1) {
       const t = i / steps, at = world(foe.at.wx + (hole.x - foe.at.wx) * t, foe.at.wz + (hole.z - foe.at.wz) * t);
       over.push(v3(at.wx, detail.heightAt(at), at.wz));
@@ -484,6 +515,7 @@ export class Fight {
     }
     foe.way = [...over, ...floor.map((p, i) => v3(p.x, p.y + this.leans(floor, i, foe.prey.size), p.z))];
     foe.far = [...before, ...floorAt];
+    foe.seeks = false;
   }
 
   /** Where the tunnel goes down steeply a worm so thick lies that much higher over the floor straight under it, cm. */
@@ -495,6 +527,12 @@ export class Fight {
   private lay(plan: BurrowPlan): void {
     this.burrow.begin(plan);
     this.dug = plan;
+    this.paths = null;
+  }
+
+  /** The ways through it, once its floor is known. */
+  private findPaths(): void {
+    if (this.paths !== null || !this.burrow.ready) return;
     this.paths = { into: TrailPath.along(this.burrow.floor), out: TrailPath.along([...this.burrow.floor].reverse()) };
   }
 
@@ -506,7 +544,7 @@ export class Fight {
 
   private step(dt: number, body: AntBody): void {
     const { foe, burrow, options: { insects, link } } = this, settings = link.settings.now;
-    burrow.prepare();
+    this.seek(foe);
     if (this.fallen !== null && (this.fallen.left -= dt) <= 0) this.fallen = null;
     if (this.called !== null && ((this.waited += dt) > FIGHT.waits || insects.find(this.called) === null)) this.called = null;
     if (this.target === null) this.mates.clear();
@@ -517,8 +555,8 @@ export class Fight {
       }
       return;
     }
-    const { prey, way } = foe, there = way === null || foe.step >= way.length - 1, was = prey.mood;
-    prey.step(dt, { open: way === null || burrow.ready, there, reacts: settings.wormReaction });
+    const { prey, way } = foe, there = way === null || foe.step >= way.length - 1, was = prey.mood, long = insects.worms.jointsOf(foe.id)?.length ?? WORM.long;
+    prey.step(dt, { open: !foe.seeks, there, safe: foe.deep >= long + BURROW.farther, reacts: settings.wormReaction });
     if (prey.mood === 'flees' && way !== null) this.crawl(foe, way, dt);
     if (prey.mood !== was && burrow.open && prey.mood !== 'flees') this.tellDug();
     if (prey.mood === 'dead' && prey.since >= HARVEST.rests) {
@@ -552,6 +590,8 @@ export class Fight {
     const { burrow } = this, { prey: { spec, wild } } = foe, settings = this.options.link.settings.now, slowed = 1 - 0.5 * wild, digs = spec.digs * settings.wormDigging * slowed, flees = spec.flees * settings.wormEscape * slowed;
     let time = dt;
     while (time > 1e-6 && foe.step < way.length - 1) {
+      // Its walls are worked out before it gets there, but for a slow phone.
+      if (burrow.room < burrow.long && foe.far[foe.step + 1] > burrow.room - BURROW.ahead) break;
       const to = way[foe.step + 1], dx = to.x - foe.at.wx, dy = to.y - foe.height, dz = to.z - foe.at.wz, long = Math.hypot(dx, dy, dz);
       const speed = foe.far[foe.step + 1] > 0 && foe.far[foe.step + 1] + BURROW.ahead > burrow.dug && burrow.dug < burrow.long ? digs : flees, t = long <= speed * time ? 1 : (speed * time) / long;
       foe.at.wx += dx * t;

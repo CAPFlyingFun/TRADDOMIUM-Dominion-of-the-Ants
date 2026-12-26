@@ -24,7 +24,7 @@ export interface CarcassState {
 
 const STEPS = 32;
 /** The most points of a line, and how far apart two of them may be, cm. */
-export const MOST_POINTS = 64;
+export const MOST_POINTS = 96;
 const APART = 12;
 /** The biggest an animal is taken for, times the one in the species table. */
 export const BIGGEST = 3;

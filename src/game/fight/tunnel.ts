@@ -1,7 +1,12 @@
 /**
- * THE TUNNEL A WORM DIGS: a hole right before its head and down through the soil in a long bend. It is laid out like a nest
+ * THE TUNNEL A WORM DIGS: a hole right before its head, down through the soil, and on from there. It is laid out like a nest
  * (`nest/plan.ts`), so floors, walls, the hole in the ground and the light in it are what they are there, and she walks in the
  * same way.
+ *
+ * ITS HEAD FINDS THE WAY, centimetre by centimetre, as Thronemound Colony Sim's worms did (`islandWorm.ts` there; Joshua, 2026-12-26: "review the original
+ * worm"). It keeps to a heading for a while and takes another. It turns only so sharply that its body can lie in what it has dug. It keeps between the ground over
+ * it and the wet sand below. What it can't dig through it feels before it is there: a nest, a stone, a trunk's foot, its own way, the beach; then it turns off, and
+ * with no way on it ends there. That one went on for good; this one goes as far as it has to (`prey.ts`), and `BURROW.most` at the most.
  *
  * IT IS AS WIDE AS THE WORM, and `BURROW.spare` more to every side (Joshua, 2026-12-26: "match the tunnel width to its actual body
  * dimensions, allowing only the clearance needed for movement"). Here it is only planned. It is there no farther than the worm
@@ -22,14 +27,22 @@ export const wideFor = (size: number): number => WORM_THICKEST * size + BURROW.s
 /** How steep it goes in, radians, how far straight, and how far the hole goes on into the air, cm. */
 const STEEP = 0.7, STRAIGHT = 3;
 export const BEYOND = 5;
-/** Its middle lies this deep in the end, cm, and so far along it is that deep. */
+/** Its middle lies this deep, cm, once it has gone so far. */
 const DEEP = 7.5, DOWN_BY = 14;
-/** How wide its bend is, cm, and how it wavers to either side, radians, over 2 pi of so many cm. */
-const BEND = 19, WAVERS = 0.28, WAVER = 5;
+/** After that it goes on level or nearly so, at another depth with every stretch, cm, and no steeper than so. */
+const DEPTHS = [5.5, 10.5] as const, SLOPE = 0.3, SLIPS = 0.7;
+/** It keeps to one heading for so far, cm, and then takes another, so much to either side at the most, radians. The first is a bend to one side. */
+const STRETCH = [15, 27] as const, TURNS = 1.15, FIRST = [0.7, 1.2] as const;
+/** It turns no more sharply than round a bend so many times half as wide as it is, or its body wouldn't fit into what it has dug; and never more sharply than this, cm. */
+const BENDS = 13, SHARPEST = 9;
+/** What its head feels for: so far ahead, cm, and when it can't go on there, so far to either side, radians. */
+const FEELS = [3, 6, 10] as const, LOOKS = [0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4] as const;
+/** So much soil stays over it, cm, and between it and where it has been itself. What stands on the ground reaches down to it from so far on. */
+const ROOF = 2.5, BETWEEN = 1.2, ROOTS = 8;
 /** Where the hole may be, before its head: so far, and so far to the side, cm and radians. */
 const AHEAD = [1.4, 2.2, 3.2, 4.5, 6, 8] as const, ASIDE = [0, 0.3, -0.3, 0.65, -0.65, 1, -1] as const;
-/** From one of its points to the next, cm. */
-const PIECE = 1;
+/** From one of its points to the next, cm: while it goes down, and from there on. */
+const PIECE = 1, PIECES = 2;
 /** How lumpy its walls are, against a nest's. */
 const ROUGH = 0.2;
 const SALT = 0xb0e2;
@@ -48,17 +61,31 @@ export interface BurrowGround {
   readonly roomAt: (at: WorldPoint) => boolean;
   /** Something else is in the ground here: a nest. */
   readonly taken: (at: WorldPoint) => boolean;
+  /** Is something that can't be dug through nearer to that point than so, cm: a stone, a trunk? Left out: nothing is. */
+  readonly solid?: (at: WorldPoint, height: number, near: number) => boolean;
+  /** Lower than this it is wet, cm. Left out: nowhere. */
+  readonly wet?: number;
 }
 
-/** `head`: where that is and which way it lies, radians, ahead being (sin, cos). `long`: how much of it has to fit in, and `wide`: half as wide as it is, cm. Null: there is no room for one. */
-export function planBurrow(head: { readonly at: WorldPoint; readonly heading: number }, long: number, wide: number, seed: number, ground: BurrowGround): BurrowPlan | null {
-  const first = stableHash(seed, 1, SALT) < 0.5 ? 1 : -1, phase = stableHash(seed, 2, SALT) * Math.PI * 2;
+/** `head`: where that is and which way it lies, radians, ahead being (sin, cos). `least`: how long it has to be, or it is none, and `long`: how long it may be. `wide`: half as wide as it is, cm. Null: there is no room for one. */
+export function planBurrow(head: { readonly at: WorldPoint; readonly heading: number }, least: number, long: number, wide: number, seed: number, ground: BurrowGround): BurrowPlan | null {
+  const work = laying(head, least, long, wide, seed, ground);
+  for (;;) {
+    const { done, value } = work.next();
+    if (done === true) return value;
+  }
+}
+
+/** The same bit by bit, a centimetre of it to a step: what lies in the soil has to be looked up. */
+export function* laying(head: { readonly at: WorldPoint; readonly heading: number }, least: number, long: number, wide: number, seed: number, ground: BurrowGround): Generator<undefined, BurrowPlan | null> {
+  const first = stableHash(seed, 1, SALT) < 0.5 ? 1 : -1;
   const at = (wx: number, wz: number): WorldPoint => ({ wx, wz }) as WorldPoint;
   for (const far of AHEAD) for (const aside of ASIDE) {
     const way = head.heading + aside, mouth = at(head.at.wx + Math.sin(way) * far, head.at.wz + Math.cos(way) * far);
+    yield;
     if (!ground.roomAt(mouth) || ground.taken(mouth)) continue;
     for (const side of [first, -first]) {
-      const line = lineFrom(mouth, way, side, phase, long, wide, ground);
+      const line = yield* finding(mouth, way, side, seed, least, long, wide, ground);
       if (line === null) continue;
       return burrowOf([v3(mouth.wx, ground.heightAt(mouth) - sunk(wide), mouth.wz), ...line], wide, ground.baseHeight);
     }
@@ -98,22 +125,74 @@ export function readTunnel(raw: unknown): TunnelState | null {
 /** So deep in the ground is its middle at the hole, cm: its lower edge lies on the ground, so that one walks in and doesn't fall. */
 const sunk = (wide: number): number => 0.13 * wide;
 
-/** Its middle from the hole on, x = wx, y = height, z = wz, or null: it would run into something. */
-function lineFrom(mouth: WorldPoint, way: number, side: number, phase: number, long: number, wide: number, { heightAt, taken }: BurrowGround): Vec3[] | null {
-  const out: Vec3[] = [], spot = { wx: mouth.wx, wz: mouth.wz }, top = heightAt(mouth);
+/** Its middle from the hole on, x = wx, y = height, z = wz, or null: it can't get so far as it has to. */
+function* finding(mouth: WorldPoint, way: number, side: number, seed: number, least: number, long: number, wide: number, { heightAt, baseHeight, taken, solid = () => false, wet = -Infinity }: BurrowGround): Generator<undefined, Vec3[] | null> {
+  const all: Vec3[] = [], out: Vec3[] = [], spot = { wx: mouth.wx, wz: mouth.wz }, here = spot as unknown as WorldPoint, top = heightAt(mouth), low = wet + wide, roof = wide + ROOF;
+  const roll = (n: number, [a, b]: readonly number[]): number => a + (b - a) * stableHash(seed, n, SALT), sharpest = 1 / Math.max(SHARPEST, BENDS * wide), probe = { wx: 0, wz: 0 };
+  let heading = way, wanted = way, until = STRAIGHT, stretch = 0, deep = DEEP, y = top - sunk(wide), was = y;
+
+  /** Can it be there, with its middle this high? */
+  const isFree = (wx: number, height: number, wz: number, far: number, spare: number): boolean => {
+    probe.wx = wx;
+    probe.wz = wz;
+    const at = probe as WorldPoint, ground = heightAt(at);
+    if (taken(at) || ground - roof < low || (far >= ROOTS && solid(at, height, wide + 0.3))) return false;
+    // Where it has been itself, but for the last of it.
+    for (let i = 0; i < all.length - Math.ceil(4 * wide + 6); i += 1) if (Math.hypot(all[i].x - wx, all[i].y - height, all[i].z - wz) < 2 * wide + BETWEEN + spare) return false;
+    return true;
+  };
+  /** And go on that way? What it feels ahead of it, it feels at the height it would get to. */
+  const isOpen = (to: number, far: number): boolean => FEELS.every((on) => {
+    const wx = spot.wx + Math.sin(to) * on, wz = spot.wz + Math.cos(to) * on;
+    probe.wx = wx;
+    probe.wz = wz;
+    const roofed = heightAt(probe as WorldPoint) - roof;
+    // The ground comes down faster than it can go down itself.
+    return (far < DOWN_BY || y - roofed < SLIPS * on) && isFree(wx, Math.min(y, roofed), wz, far + on, 0.6);
+  });
+
   for (let far = 0; far <= long; far += PIECE) {
-    const straight = Math.min(far, STRAIGHT), turned = way + side * (far - straight) / BEND + WAVERS * Math.min(1, (far - straight) / 8) * Math.sin(phase + far / WAVER);
-    // In the first stretch it goes down as steeply as it goes in.
-    const flat = far <= STRAIGHT + PIECE ? Math.cos(STEEP) : 0.96;
     if (far > 0) {
-      spot.wx += Math.sin(turned) * PIECE * flat;
-      spot.wz += Math.cos(turned) * PIECE * flat;
+      if (far > STRAIGHT) {
+        if (far >= until) {
+          stretch += 1;
+          wanted = heading + (stretch === 1 ? side * roll(3, FIRST) : roll(10 + stretch * 3, [-TURNS, TURNS]));
+          until = far + roll(11 + stretch * 3, STRETCH);
+          if (stretch > 1) deep = roll(12 + stretch * 3, DEPTHS);
+        }
+        if (!isOpen(wanted, far)) {
+          const other = LOOKS.find((turn) => isOpen(heading + turn, far));
+          if (other !== undefined) {
+            wanted = heading + other;
+            until = Math.max(until, far + FEELS[1]);
+          }
+        }
+        const off = Math.atan2(Math.sin(wanted - heading), Math.cos(wanted - heading));
+        heading += Math.min(sharpest, Math.max(-sharpest, off)) * PIECE;
+      }
+      // In the first stretch it goes down as steeply as it goes in.
+      const flat = far <= STRAIGHT + PIECE ? Math.cos(STEEP) : 0.96;
+      spot.wx += Math.sin(heading) * PIECE * flat;
+      spot.wz += Math.cos(heading) * PIECE * flat;
     }
-    const here = spot as unknown as WorldPoint;
-    if (taken(here)) return null;
-    const share = Math.min(1, far / DOWN_BY), deep = Math.max(Math.sin(STEEP) * Math.min(far, STRAIGHT), DEEP * share * (2 - share)), wander = 0.5 * share * Math.sin(phase * 1.7 + far / 6.5);
-    const ground = far < DOWN_BY ? top + (heightAt(here) - top) * share : heightAt(here);
-    if (far >= STRAIGHT) out.push(v3(spot.wx, ground - sunk(wide) - deep + wander, spot.wz));
+    if (far <= DOWN_BY) {
+      const share = far / DOWN_BY;
+      y = top + (heightAt(here) - top) * share - sunk(wide) - Math.max(Math.sin(STEEP) * Math.min(far, STRAIGHT), DEEP * share * (2 - share));
+    } else {
+      y += Math.min(SLOPE, Math.max(-SLOPE, Math.max(low, baseHeight(here) - deep) - y)) * PIECE;
+      y = Math.min(y, heightAt(here) - roof);
+    }
+    // At the end of what can be dug.
+    if ((far > DOWN_BY && Math.abs(y - was) > SLIPS + 0.1) || (far > STRAIGHT && (y < low || !isFree(spot.wx, y, spot.wz, far, 0)))) break;
+    was = y;
+    all.push(v3(spot.wx, y, spot.wz));
+    yield;
   }
+  // The last point ends it, wherever that falls.
+  const last = all.length - 1;
+  if (last * PIECE < least) return null;
+  all.forEach((p, i) => {
+    if (i >= STRAIGHT && (i <= DOWN_BY || (i - DOWN_BY) % PIECES === 0 || i === last)) out.push(p);
+  });
   return out;
 }

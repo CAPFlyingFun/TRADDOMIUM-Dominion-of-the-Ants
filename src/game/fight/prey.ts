@@ -29,7 +29,9 @@ export interface PreySpec {
   /** cm/s, on its way to the ground and through a tunnel that is there, and where it has to dig. */
   readonly flees: number;
   readonly digs: number;
-  /** Seconds it lies at the end of its tunnel before it digs on; and minutes until one that got away or was brought down is there again. How long there is something to eat of it is its food's to say (`data/foods.json`). */
+  /** Seconds nothing has hurt it, before it stops on its way. */
+  readonly calms: number;
+  /** Seconds it lies in its tunnel before it digs on; and minutes until one that got away or was brought down is there again. How long there is something to eat of it is its food's to say (`data/foods.json`). */
   readonly rests: number;
   readonly away: number;
 }
@@ -49,7 +51,7 @@ export const jawsOf = ({ kind, growth }: Living): number => ANT_KINDS[kind].bite
 /** What one bite does, points. */
 export const biteOf = (who: Living): number => fight.bite.damage * jawsOf(who);
 
-/** `thrashes`: it throws itself about. `flees`: it is on its way into the ground. `rests`: it lies at the end of its tunnel. `dead`, and `away`: it has got away for good. */
+/** `thrashes`: it throws itself about. `flees`: it is on its way into the ground, and on from there for as long as it is hurt. `rests`: it lies in its tunnel. `dead`, and `away`: it has got away for good. */
 export type Mood = 'thrashes' | 'flees' | 'rests' | 'dead' | 'away';
 
 /** How quickly the pain of a bite goes, a second, and how much it squirms for it once it is on its way. */
@@ -87,13 +89,15 @@ export class Prey {
     else if (this.mood === 'thrashes') this.until = Math.min(this.spec.most, this.until + this.spec.more);
   }
 
-  /** `open`: its way into the ground is ready. `there`: it has come to the end of it. `reacts`: how quickly it goes from one thing to the next, 1 being as it was made (`wormReaction` in the world's settings). */
-  step(dt: number, { open, there, reacts }: { readonly open: boolean; readonly there: boolean; readonly reacts: number }): void {
+  /** `open`: its way into the ground is ready. `there`: it has come to the end of it. `safe`: all of it is in there, and it may stop where it is once nothing has hurt it for a while. `reacts`: how quickly it goes from one thing to the next, 1 being as it was made (`wormReaction` in the world's settings). */
+  step(dt: number, { open, there, safe = false, reacts }: { readonly open: boolean; readonly there: boolean; readonly safe?: boolean; readonly reacts: number }): void {
     this.since += this.mood === 'thrashes' ? dt * reacts : dt;
     this.unhurt += dt;
     this.pain = Math.max(0, this.pain - EASES * reacts * dt);
     if (this.mood === 'thrashes' && this.since >= this.until && open) this.turn('flees');
-    else if (this.mood === 'flees' && there) this.turn('rests');
+    else if (this.mood === 'flees' && (there || (safe && this.unhurt >= this.spec.calms))) this.turn('rests');
+    // Hurt again, it digs on, as long as there is any way on.
+    else if (this.mood === 'rests' && !there && this.pain > 0) this.turn('flees');
     else if (this.mood === 'rests') {
       if (this.unhurt > 3) this.health = Math.min(this.most, this.health + this.spec.heals * dt);
       if (this.unhurt >= this.spec.rests) this.turn('away');

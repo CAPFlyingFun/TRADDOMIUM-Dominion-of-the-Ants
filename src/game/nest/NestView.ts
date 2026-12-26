@@ -69,18 +69,28 @@ export class NestView {
   readonly mound: THREE.Mesh | null;
   private readonly lumps: Lump[] = [];
   private readonly holes: { from: THREE.Vector3; along: THREE.Vector3; radius: number }[];
-  readonly triangles: number;
+  triangles = 0;
   /** How wide the hole of a tunnel is by now, 0..1: it all grows from the middle of that. */
   wide = 1;
-  private readonly position: THREE.BufferAttribute;
-  private readonly normal: THREE.BufferAttribute;
+  /** By stretch of a tunnel, or the whole nest in one: its corners, and which of the lumps are its own. */
+  private readonly parts: { readonly position: THREE.BufferAttribute; readonly normal: THREE.BufferAttribute; readonly lumps: readonly Lump[] }[] = [];
 
   constructor(private readonly nest: Nest, skin: Skin, private readonly paint: GroundPaint, private readonly coats: NestCoats, baseAt: (wx: number, wz: number) => number) {
     this.group.name = 'nest';
     this.walls.name = 'nest walls';
     const { plan } = nest;
-    const position = this.position = new THREE.BufferAttribute(skin.position, 3), normal = this.normal = new THREE.BufferAttribute(skin.normal, 3), open = new THREE.BufferAttribute(opened(skin.open, skin.position, plan.mouths), 2);
-    let triangles = 0;
+    if (skin.lumps.length > 0) this.grow(skin);
+    this.mound = plan.mound.radius > 0 ? moundOf(nest, coats.mound, baseAt) : null;
+    this.group.add(this.walls, ...(this.mound === null ? [] : [this.mound]));
+    this.holes = plan.mouths.map((m) => {
+      const [from, to] = mouthBar(m);
+      return { from: new THREE.Vector3(from.x, from.y, from.z), along: new THREE.Vector3(to.x - from.x, to.y - from.y, to.z - from.z), radius: m.radius + nest.lip - LAP };
+    });
+  }
+
+  /** More of its walls. */
+  grow(skin: Skin): void {
+    const { coats, nest: { plan } } = this, position = new THREE.BufferAttribute(skin.position, 3), normal = new THREE.BufferAttribute(skin.normal, 3), open = new THREE.BufferAttribute(opened(skin.open, skin.position, plan.mouths), 2), lumps: Lump[] = [];
     for (const { index, middle, radius } of skin.lumps) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', position);
@@ -92,28 +102,24 @@ export class NestView {
       mesh.name = 'nest wall';
       mesh.receiveShadow = true;
       this.walls.add(mesh);
-      this.lumps.push({ mesh, shows: plan.mouths.some((m) => Math.hypot(m.at.x - middle.x, m.at.y - middle.y, m.at.z - middle.z) - radius < LOOKED_INTO) });
-      triangles += index.length / 3;
+      lumps.push({ mesh, shows: plan.mouths.some((m) => Math.hypot(m.at.x - middle.x, m.at.y - middle.y, m.at.z - middle.z) - radius < LOOKED_INTO) });
+      this.triangles += index.length / 3;
     }
-    this.triangles = triangles;
-    this.mound = plan.mound.radius > 0 ? moundOf(nest, coats.mound, baseAt) : null;
-    this.group.add(this.walls, ...(this.mound === null ? [] : [this.mound]));
-    this.holes = plan.mouths.map((m) => {
-      const [from, to] = mouthBar(m);
-      return { from: new THREE.Vector3(from.x, from.y, from.z), along: new THREE.Vector3(to.x - from.x, to.y - from.y, to.z - from.z), radius: m.radius + nest.lip - LAP };
-    });
+    this.lumps.push(...lumps);
+    this.parts.push({ position, normal, lumps });
   }
 
-  /** A tunnel is dug on (`fight/bore.ts`): these corners were moved, and so much of each lump is there. */
-  show({ from, to, shown }: { readonly from: number; readonly to: number; readonly shown: readonly number[] }): void {
-    if (to > from) for (const a of [this.position, this.normal]) {
+  /** A tunnel is dug on (`fight/bore.ts`): these corners of its so-manieth part were moved, and so much of each lump is there. */
+  show(part: number, { from, to, shown }: { readonly from: number; readonly to: number; readonly shown: readonly number[] }): void {
+    const { position, normal, lumps } = this.parts[part];
+    if (to > from) for (const a of [position, normal]) {
       // What was moved before and hasn't been drawn yet goes with it.
       const [last] = a.updateRanges, start = Math.min(last?.start ?? Infinity, from * 3), end = Math.max(last === undefined ? 0 : last.start + last.count, to * 3);
       a.clearUpdateRanges();
       a.addUpdateRange(start, end - start);
       a.needsUpdate = true;
     }
-    this.lumps.forEach(({ mesh }, i) => mesh.geometry.setDrawRange(0, shown[i]));
+    lumps.forEach(({ mesh }, i) => mesh.geometry.setDrawRange(0, shown[i]));
   }
 
   /** Once a frame, and after the origin has moved. `her`: where she is in the scene. `inside`: the eye is in the nest. `fine`: how far round her the fine ground is drawn, cm. */
