@@ -62,6 +62,12 @@ export interface InsectsFrame {
 
 /** A fly looks for something to sit on this far over the ground, cm, and is this near when it sits. */
 const OVER = 3, SITS = 0.02;
+/**
+ * What a fly sits on is looked for only this near to her, cm. The plants and pebbles there are laid out already; for one
+ * anywhere in a square she comes near to they had to be laid out first, and the game stood still for it. Farther off it
+ * sits on the ground, and at that distance nobody can tell.
+ */
+const LOOKED_AT = 300;
 /** Insects this near to her, cm, are solid, and these throw a shadow. */
 const NEAR = 6, SHADES = 10;
 /** How thick they are against how long, and where their middle is over their feet. */
@@ -77,6 +83,8 @@ export class Insects {
   /** Where flies sat last, and how high that is: they mostly sit still. */
   private readonly tops = new Map<string, number>();
   private readonly hit = newHit();
+  /** Where she is. */
+  private her: WorldPoint = { wx: Infinity, wz: Infinity } as WorldPoint;
   private bumping = false;
   /** The worms, which the game draws itself. */
   private readonly worms: WormView;
@@ -137,6 +145,7 @@ export class Insects {
   /** Once a frame while there is anything of them to be seen. The first of `passers` is her. */
   update({ passers, eye, eyeHeight, dt }: InsectsFrame): void {
     const her = passers[0];
+    this.her = her.at;
     this.group.visible = true;
     this.passers = passers.map(disturbanceOf);
     this.walkers.update(her.at, dt);
@@ -168,7 +177,7 @@ export class Insects {
 
   /** The top of whatever lies there. */
   private topAt(at: WorldPoint, ground: number): number {
-    if (!Number.isFinite(ground)) return ground;
+    if (!Number.isFinite(ground) || Math.hypot(at.wx - this.her.wx, at.wz - this.her.wz) > LOOKED_AT) return ground;
     const { tops, hit, options: { still } } = this, key = `${at.wx.toFixed(2)},${at.wz.toFixed(2)}`, known = tops.get(key);
     if (known !== undefined) return known;
     let height = ground + OVER;
