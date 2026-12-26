@@ -1,7 +1,10 @@
 /** What nestmates want to do, and when: their days, their needs, and who comes when somebody calls. */
 import { describe, expect, it } from 'vitest';
+import { world } from '../../src/engine/world/coords';
 import { COLONY, folkOf, matePartsOf, WISHES, type Wish } from '../../src/game/colony/contract';
+import { dangerNear } from '../../src/game/colony/danger';
 import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Hearer } from '../../src/game/colony/mind';
+import { callWords } from '../../src/game/controls/Hud';
 
 const ALL: AtHome = { at: () => 0, has: () => true, company: true }, WELL = { food: 1, water: 1 };
 const at = (seconds: number, seed = 1) => COLONY.map((kind, i) => dayOf(seed, i + 1, kind, seconds));
@@ -108,5 +111,36 @@ describe('who comes when somebody calls', () => {
   it('takes one who sleeps or carries longer to set off', () => {
     const { within, resting } = COLONY_NUMBERS.call;
     expect(answers([one('a', 'worker', within - resting + 1, 'rests'), one('b', 'worker', within - resting + 1)])).toEqual(['b']);
+  });
+});
+
+describe('what she reads when she calls', () => {
+  const words = (state: 'none' | 'quiet' | 'coming' | 'there', coming = 0, there = 0, seconds = 0) => callWords({ state, coming, there, seconds });
+
+  it('is how many come and how soon, that they are there, or that nobody can', () => {
+    expect(words('quiet')).toBe('');
+    expect(words('coming', 3, 0, 7.6)).toBe('3 nestmates on the way · 8 s');
+    expect(words('coming', 1, 0, 0.2)).toBe('1 nestmate on the way · 1 s');
+    expect(words('there', 2, 1)).toBe('Help is here, 2 more coming');
+    expect(words('there', 0, 1)).toBe('Help is here');
+    expect(words('there', 0, 4)).toBe('Help is here: 4 nestmates');
+    expect(words('none')).toBe('Nobody is near enough');
+  });
+});
+
+describe('something big near her', () => {
+  const about = (limp: boolean, species = 'earthworm', lengthMm = 120) => ({
+    find: () => ({ species, lengthMm }),
+    worms: { touch: () => ({ id: `${species}:1,-2:3`, gap: 4, joint: 1 }), jointsOf: () => ({ x: [1, 2], y: [0, 0.3], z: [5, 6] }), led: new Map([[`${species}:1,-2:3`, { limp }]]) },
+  }) as unknown as Parameters<typeof dangerNear>[0];
+  const near = (insects: Parameters<typeof dangerNear>[0]) => dangerNear(insects, world(0, 0), 0, 0.6, 40);
+
+  it('is a living worm, and where of it is nearest', () => {
+    expect(near(about(false))).toMatchObject({ what: 'Earthworm', far: 4, at: { height: 0.3 } });
+  });
+
+  it('is nothing dead, and nothing of her own size', () => {
+    expect(near(about(true))).toBeNull();
+    expect(near(about(false, 'earthworm', 9))).toBeNull();
   });
 });

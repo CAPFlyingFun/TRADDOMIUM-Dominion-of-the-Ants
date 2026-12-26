@@ -97,6 +97,8 @@ export class Walker {
   private stopsAt = 0;
   /** How far she still pulls herself along, cm. */
   private pulls = 0;
+  /** After something that moves: where she was a moment ago, since when, s, and how often she has not got on since. */
+  private readonly was = { wx: 0, wz: 0, height: 0, since: 0, tries: 0 };
   /** She has come to stand and needs no more steps. */
   private stands = false;
 
@@ -249,8 +251,17 @@ export class Walker {
     const { route } = this;
     this.stopsAt = 0;
     if (route === null || Math.hypot(route.to.at.wx - to.at.wx, route.to.height - to.height, route.to.at.wz - to.at.wz) > Math.max(moved, route.left * 0.15) || route.off > LOST || route.isOver) this.route = this.find({ at: world(to.at.wx, to.at.wz), height: to.height });
-    this.onward(pace);
-    return this.route?.left ?? 0;
+    const { was, body } = this, left = this.route?.left ?? 0;
+    if (this.onward(pace) !== 'goes' || !this.close || this.pulls > 0 || left < 6) was.since = 0;
+    else if (was.since === 0) Object.assign(was, { wx: body.at.wx, wz: body.at.wz, height: body.height, since: this.dt });
+    else if ((was.since += this.dt) > PATIENCE) {
+      // Held up by something for so long, and the way is found anew each time it moves: she pulls herself on, farther each time.
+      const held = Math.hypot(body.at.wx - was.wx, body.height - was.height, body.at.wz - was.wz) < this.speed(pace) * PATIENCE * 0.3;
+      was.tries = held ? Math.min(4, was.tries + 1) : 0;
+      if (held) this.pulls = PULLS * was.tries;
+      was.since = 0;
+    }
+    return left;
   }
 
   /** One tick straight at it, over whatever is there. */

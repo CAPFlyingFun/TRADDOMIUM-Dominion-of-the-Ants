@@ -25,7 +25,7 @@ import { isFlying, stepAnt } from '../ants/motion';
 import { tire } from '../ants/stamina';
 import { Loads } from '../carry/Loads';
 import { Colony } from '../colony/Colony';
-import { COLONY, isMate } from '../colony/contract';
+import { COLONY, isMate, QUIET } from '../colony/contract';
 import { dangerNear, type Danger } from '../colony/danger';
 import { COLONY_NUMBERS } from '../colony/mind';
 import { Helpers } from '../dev/Helpers';
@@ -673,7 +673,7 @@ export class World {
     else this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, atHome: this.home.site.name === link.life.home && this.home.hasIn(body), foe: this.fight?.now ?? null, call: { about: down ? '' : this.danger.near?.what ?? (this.fight?.hunt == null ? '' : this.fight.now?.name ?? ''), now: link.mates.callNow }, ways, journey: this.life.journey,
+      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, atHome: this.home.site.name === link.life.home && this.home.hasIn(body), foe: this.fight?.now ?? null, call: { about: down || this.fight?.now?.health === 0 ? '' : this.danger.near?.what ?? (this.fight?.hunt == null ? '' : this.fight.now?.name ?? ''), now: this.fight?.now?.health === 0 ? QUIET : link.mates.callNow }, ways, journey: this.life.journey,
     });
   }
 
