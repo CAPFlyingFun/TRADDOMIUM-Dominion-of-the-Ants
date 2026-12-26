@@ -95,6 +95,11 @@ export class Guide {
     switch (seeks.sort) {
       case 'climb':
         return { name: seeks.name, what: capital(seeks.what), at: seeks.at, height: seeks.height, round: 0.4, inside: null };
+      case 'explore':
+        return null;
+      case 'home':
+        // In it she is there. In another one she has to get out first.
+        return within === seeks.nest ? null : within !== null ? OUT : { name: seeks.nest, what: 'Home', at: siteOf(seeks.nest)?.at ?? home.site.at, height: 0, round: 0, inside: seeks.nest };
       case 'seed': {
         if (carries) return this.storeOf(seeks.nest, settings);
         return within !== null ? OUT : nearestSeed(detail.lying, body, mostFor(body, settings), (name) => link.things.get(name)?.in !== undefined, last);

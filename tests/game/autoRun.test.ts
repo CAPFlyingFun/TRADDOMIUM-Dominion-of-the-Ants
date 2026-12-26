@@ -189,7 +189,7 @@ describe('the test itself', () => {
     bench = null;
   });
   const begin = (mine: MineBox): AutoBench => {
-    bench = new AutoBench({ ui: document.body, version: 'v3.0.36', mine, most: () => 3, ready: () => true, conditions: () => [['Where', 'BJ22']], say: said });
+    bench = new AutoBench({ ui: document.body, version: 'v3.0.36', mine, most: () => 3, ready: () => true, spot: () => ({ place: 'outside', why: '' }), conditions: () => [['Where', 'BJ22']], say: said });
     bench.start();
     return bench;
   };

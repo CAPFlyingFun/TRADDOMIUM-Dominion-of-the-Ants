@@ -117,8 +117,10 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.49 Trails and tutorial** | Trails of scent to what a quest asks for, along the tunnels too, a pointer at the top of what is climbed and a ring at its foot, pictures on the compass, and the first lessons: look, walk, food and water, the second stomach, carry, climb, rest, sleep, fly | Joshua, December 26. More lessons come with what they teach |
 | **v3.0.50 First fight, calmer beginning** | She bites, and the earthworm can be fought: it whips about, flops and gets away underground, and leaves a tunnel she can follow. She can call nestmates to help. The tutorial is part of the first quests, one quest and one trail at a time | In a world of one's own first |
 | **v3.0.51 Menu, maps and screen** | The new main menu with character slots (ChatGPT's Menu Shell v1), the minimap and maps of v0 with discovery, a compact compass, three performance displays, automatic graphics in and out of the nest | Joshua, December 26. Several agents side by side |
-| **v3.0.52 World ants** | Ants going in and out of the nests, Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, and quests in every region that come again | |
-| **v3.0.53 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
+| **v3.0.52 The tutorial anthill** | Everybody hatches in a closed nest of its own and learns everything there, one thing at a time, then goes out into the world as a Juvenile, at the nest she picked. What was taught outside becomes the first quests of the world. Old ants skip it | Joshua, December 26 (`school/`) |
+| **v3.0.53 The living colony** | Eight workers and four soldiers who live in the nest, go about their own business and come when she calls; a worm that digs no wider than it is, that can be eaten up, cut up and carried home, and that she can grip | Joshua, December 26. Built at the same time as the anthill; whichever is ready first goes first |
+| **v3.0.54 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
+| **v3.0.55 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 
@@ -179,7 +181,7 @@ Only online it needs a thought first: a clock of her own that runs faster is not
 | 5. Eat, drink, manage survival | v3.0.38, and v3.0.40 for her numbers |
 | 6. Complete a basic quest | v3.0.45 |
 | 7. Earn experience and progress | v3.0.38 |
-| 8. Meet AI insects | v3.0.41, and v3.0.52 for ants |
+| 8. Meet AI insects | v3.0.41, and v3.0.53 for ants |
 | 9. Save and continue later | v3.0.32 for the world, then each system as it arrives |
 | 10. Works the same in multiplayer | Tested with every update |
 

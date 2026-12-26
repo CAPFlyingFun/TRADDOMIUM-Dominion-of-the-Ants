@@ -8,7 +8,7 @@ import { QUESTS } from '../../src/game/quest/quests';
 
 const STANDS: Sight = {
   bearing: 0, travelled: 0, food: 0.8, water: 0.8, held: 0, flask: 0, mouth: null, mouthFrom: 'here', quest: null, count: 0, finished: [], away: Infinity, leads: false, grabs: '', carries: '', inStore: false,
-  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, canBite: false, bites: 0, hunts: false, foe: false, canCall: false,
+  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, canBite: false, bites: 0, hunts: false, foe: false, canCall: false, atHome: false,
 };
 const EAT = 'sweet-discovery', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', CLIMB = 'above-the-grass';
 let lessons: Lessons, now: Sight;
@@ -118,6 +118,28 @@ describe('the steps of a quest', () => {
     for (const change of [{ away: 5, leads: true }, { grabs: 'seed' }, { grabs: '', carries: 'seed' }, { inStore: true }] satisfies Partial<Sight>[]) expect(next(change)).toBeNull();
   });
 
+  it('let her go where she likes, and then take her home to sleep', () => {
+    begin();
+    expect(next({ quest: 'lay-of-the-land', away: Infinity })).toBe('explore-go');
+    for (let i = 0; i < 7; i += 1) pass(0.1, { travelled: now.travelled + 10 });
+    expect(lessons.praised).toBe(true);
+    expect(next()).toBeNull();
+    expect(next({ quest: 'home-to-sleep', away: 90 })).toBe('sleep-follow');
+    // One of a quest she has done meanwhile doesn't stay.
+    lessons = new Lessons();
+    begin();
+    expect(next({ quest: 'lay-of-the-land', away: Infinity })).toBe('explore-go');
+    expect(pass(LINGERS + 0.4, { quest: 'home-to-sleep', away: 90 })).toBe('sleep-follow');
+    follow(10);
+    expect(next()).toBeNull();
+    // Lying down out there is a tip for another time.
+    expect(next({ away: Infinity, atHome: true })).toBe('sleep-here');
+    pass(0.1, { repose: 'rest' });
+    expect(next()).toBe('sleep-now');
+    pass(0.1, { repose: 'sleep' });
+    expect(lessons.praised).toBe(true);
+  });
+
   it('tell her when what she has is no seed', () => {
     begin();
     expect(next({ quest: SEEDS, away: 12, carries: 'twig' })).toBe('seed-wrong');
@@ -171,17 +193,13 @@ describe('the tips', () => {
     expect(learned()).toContain('needs');
   });
 
-  it('teach rest and sleep: when she is out of breath, or at the latest after her first quests', () => {
+  it('teach rest and sleep when she is out of breath', () => {
     begin();
     expect(next({ stamina: 0.5 })).toBe('rest');
     pass(0.1, { repose: 'rest' });
     expect(next()).toBe('sleep');
     pass(0.1, { repose: 'sleep' });
     expect(learned()).toEqual(expect.arrayContaining(['rest', 'sleep']));
-    lessons.startAfresh();
-    now = STANDS;
-    begin();
-    expect(next({ finished: [CLIMB] })).toBe('rest');
   });
 
   it('tell her to call for help once she has bitten something bigger than she is', () => {

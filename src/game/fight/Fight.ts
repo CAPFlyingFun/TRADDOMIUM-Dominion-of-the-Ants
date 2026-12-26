@@ -155,6 +155,8 @@ export class Fight {
   private shown: FoeNow | null = null;
   /** Seconds since anything went on at the tunnel. */
   private quiet = Infinity;
+  /** Seconds since the last bite, hers or that of somebody who helps her. */
+  fought = Infinity;
   private readonly head = new THREE.Matrix4();
   private readonly mouth = v3();
   /** Where her jaws are in it. */
@@ -252,6 +254,7 @@ export class Fight {
     this.snap += dt;
     this.thrown -= dt;
     this.quiet += dt;
+    this.fought += dt;
     for (const [who, left] of this.dazed) {
       if (left > dt) this.dazed.set(who, left - dt);
       else this.dazed.delete(who);
@@ -333,6 +336,7 @@ export class Fight {
   /** Her bite, or that of somebody who helps her. Whoever does the last one, she has brought it down. */
   private wound({ prey, name }: Foe, points: number): void {
     if (prey.health <= 0) return;
+    this.fought = 0;
     prey.bite(points);
     if (prey.health > 0) return;
     this.holds.clear();

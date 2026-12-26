@@ -102,6 +102,17 @@ export class QueenCard {
     this.left = AFTER + STAYS;
   }
 
+  /** What is next, and why an ant would do that. She waits until what is finished has been said. */
+  tell({ why, title, task }: QuestRow): void {
+    const { element } = this, find = (what: string): HTMLElement => element.querySelector(what) as HTMLElement;
+    find('p > span').textContent = why;
+    find('div').hidden = false;
+    find('strong').textContent = title;
+    find('div > span').textContent = task;
+    element.hidden = true;
+    this.left = SHOWN + STAYS;
+  }
+
   /** She has nothing to say, or has said it. */
   get silent(): boolean {
     return this.left <= 0;

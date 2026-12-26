@@ -91,8 +91,9 @@ export class Lessons {
       return;
     }
     // On to the one that fits now, or comes before it, and without a pause: it is the same piece of work.
-    const { now } = this, before = this.list.find((l) => l === now || (this.isNew(l, doing) && l.when(doing)));
-    this.idle = before === now && now.when(doing) ? 0 : this.idle + dt;
+    // A step of a quest that is behind her is of no more use to her.
+    const { now } = this, before = this.list.find((l) => l === now || (this.isNew(l, doing) && l.when(doing))), fits = now.when(doing) && (now.quest === undefined || now.quest === doing.quest);
+    this.idle = before === now && fits ? 0 : this.idle + dt;
     if (this.idle > LINGERS) this.end(0);
   }
 

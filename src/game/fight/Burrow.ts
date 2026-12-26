@@ -58,6 +58,17 @@ export class Burrow {
     return this.nest?.plan.mouths[0].radius ?? 0;
   }
 
+  /** So many stretches of its line are dug, the one out in the air counted. */
+  get pieces(): number {
+    const points = this.nest?.plan.tunnels[0].points ?? [];
+    let n = 1;
+    for (let far = 0; n + 1 < points.length; n += 1) {
+      far += Math.hypot(points[n + 1].x - points[n].x, points[n + 1].y - points[n].y, points[n + 1].z - points[n].z);
+      if (far > this.dug + LEAST) break;
+    }
+    return n;
+  }
+
   /** Begin on another. The last one is gone. */
   begin({ at, plan }: BurrowPlan): void {
     this.close();

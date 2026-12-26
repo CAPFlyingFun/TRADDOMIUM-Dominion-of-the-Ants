@@ -34,6 +34,8 @@ import { cockpit, hushed } from '../controls/cockpit';
 import { ringOf, shareOfPush } from '../controls/thumbs';
 import { Hud } from '../controls/Hud';
 import { faceOf } from '../controls/Vitals';
+import { Discovery } from '../discovery/Discovery';
+import { allOf } from '../discovery/NestSense';
 import { Recorder } from '../dev/Recorder';
 import { bearingOf, type Moment } from '../dev/recording';
 import { SlowBench, type SlowPart } from '../dev/SlowBench';
@@ -55,11 +57,14 @@ import { placesOf, type Aim } from '../guide/aims';
 import { Guide } from '../guide/Guide';
 import { MarkView } from '../guide/MarkView';
 import { Insects, type InsectsOptions } from '../insects/Insects';
+import { Maps, type Below } from '../map/Maps';
+import type { Neighbour } from '../map/marks';
 import { MyLife } from '../life/MyLife';
+import type { Known, NestKnown } from '../map/contract';
 import { HomeNest } from '../nest/HomeNest';
 import { prepareResidents } from '../nest/Residents';
-import { queenPlace, wakePlace } from '../nest/plan';
-import { homeOf, wakeSpot } from '../nest/site';
+import { queenPlace, wakePlace, type NestPlan } from '../nest/plan';
+import { cleared, homeOf, moundAt, wakeSpot } from '../nest/site';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
 import { journalOf } from '../quest/journal';
 import type { Profile } from '../quest/profile';
@@ -72,6 +77,8 @@ import { Trails } from '../trail/Trails';
 import { TrailView } from '../trail/TrailView';
 import { shareThere } from '../travel/arriving';
 import { BeaconView } from '../travel/BeaconView';
+import { NO_TRAVEL } from '../travel/contract';
+import { FOUGHT_MS, knownTo, whyNot } from '../travel/travel';
 import { copy, set, v3, type Vec3 } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island } from '../world/Island';
@@ -84,6 +91,8 @@ import { FrameCount } from './frameCount';
 import { FrameWindow } from './frameWindow';
 import { HoldFps } from './holdFps';
 import { AutoBench } from '../tune/AutoBench';
+import { spotOf, type Spot } from '../tune/places';
+import { Sharper } from '../tune/Sharper';
 import { dotsFor, mostDots, sharpnessWords } from './sharpness';
 import { trianglesWords } from './triangles';
 import { reachesFar, show, SPLIT, TwoPass } from './TwoPass';
@@ -179,6 +188,12 @@ export class World {
   readonly carcasses: Carcasses | null;
   /** What she is shown the way to: her quests' and what she fights, and what that was put together from. */
   private shownAims: { readonly quests: readonly Aim[]; readonly prey: readonly Aim[]; readonly all: readonly Aim[]; readonly marked: readonly Aim[] } = { quests: NOWHERE, prey: NOWHERE, all: NOWHERE, marked: NOWHERE };
+  /** What she has discovered, for the maps. */
+  readonly known: Known;
+  private readonly discovery: Discovery;
+  /** What both of her maps are drawn from. */
+  private readonly maps: Maps;
+  private tunnelKnown: { readonly plan: NestPlan; readonly dug: number; readonly all: NestKnown } | null = null;
   private readonly offCorrection: () => void;
   private readonly offNo: () => void;
   private readonly offMine: () => void;
@@ -217,6 +232,8 @@ export class World {
   };
   /** What Auto sharpness has come to. */
   private readonly hold = new HoldFps();
+  /** And how much sharper it is deep in the nest, where that was measured. */
+  private readonly sharper = new Sharper();
   /** What the camera sees, and what of the plants and the things on the ground is in it. */
   private readonly view = new View();
   private readonly sight = new InSight();
@@ -301,6 +318,9 @@ export class World {
     // A life begins on the floor of the nest, before the queen. Anywhere else that height says nothing, and she is put on the ground.
     this.body = newBody(identity.kind, link.spawn, this.surface.groundAt(link.spawn, this.floorAt(link.spawn)));
     this.life = new MyLife(link, this.body);
+    this.known = this.discovery = new Discovery(options.shelf, { regions: link.profile.regions, home: homeOf(link.life.home).at });
+    document.addEventListener('visibilitychange', this.putAway);
+    window.addEventListener('pagehide', this.putAway);
     arrive(this.body, link.stood, this.surface);
     this.me = new AntView(identity.kind, false, options.look);
     this.scene.add(this.me.group);
@@ -327,6 +347,11 @@ export class World {
     });
     // She may have left the game down in a worm's tunnel, or on a dead worm, and neither was there yet.
     if (link.remains !== null) arrive(this.body, link.stood, this.surface);
+    this.maps = new Maps({
+      land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },
+      known: this.known, shelf: options.shelf, base: import.meta.env.BASE_URL, below: () => this.below, home: () => link.life.home, design: () => link.settings.now.nestDesign,
+      beacons: () => knownTo(link.profile, link.life.home).map((b) => b.name), offers: () => this.forage.offers(), has: (name) => link.stock.has(name, link.worldMs()), neighbours: () => this.neighbours, noTravel: this.noTravel,
+    });
     this.sample();
 
     this.controls = new Controls(options.host, this.mine, this.layout);
@@ -353,12 +378,13 @@ export class World {
         this.recorder.start();
       },
       onAuto: () => {
-        const words = this.under ? 'Go out of the nest first' : this.body.mode !== 'surface' ? 'Stand on the ground first' : '';
-        if (words !== '') {
-          this.say(words);
+        const { why } = this.spot;
+        if (why !== '') {
+          this.say(why, 3500);
           return;
         }
         this.closeTests();
+        this.sharper.rest();
         this.auto.start();
       },
       onSlow: () => {
@@ -375,7 +401,13 @@ export class World {
         this.slowGround.start();
       },
       trials: link.status.state === 'solo' ? { life: () => link.life, tryOut: (what) => link.tryOut(what) } : undefined,
-      onTravel: (to) => link.ask({ ask: 'travel', to }),
+      onTravel: (to) => {
+        const why = this.noTravel(to);
+        if (why === '') link.ask({ ask: 'travel', to });
+        else this.say(why, 3500);
+      },
+      noTravel: this.noTravel,
+      maps: this.maps,
       onCall: () => this.fight?.call(),
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
       onLeave: options.onLeave,
@@ -395,8 +427,9 @@ export class World {
     });
 
     this.auto = new AutoBench({
-      ...report, mine: this.mine, most: () => mostDots(window.devicePixelRatio), say: (words) => this.say(words),
-      ready: () => this.arrived >= 1 && (this.mine.now.groundShader !== 'new' || this.detail.paint.sheets.settled),
+      ...report, mine: this.mine, most: () => mostDots(window.devicePixelRatio), say: (words) => this.say(words, 3500), spot: () => this.spot,
+      // Deep in the nest the ground outside isn't painted, and so is never through.
+      ready: () => this.arrived >= 1 && (this.home.deep || this.mine.now.groundShader !== 'new' || this.detail.paint.sheets.settled),
     });
 
     this.offSettings = link.settings.onChange((s) => {
@@ -593,6 +626,7 @@ export class World {
     this.passes.lookOut(this.camera.firstPerson && !(body.mode === 'air' && body.height - this.detail.heightAt(body.at) > CLOSE_BY));
     this.passes.sync();
     this.stayIn(dt);
+    this.discovery.update(body, this.home, dt);
     this.detail.clearTheView(this.passes.near, body, length, !this.camera.firstPerson, dt);
     this.beacon.update({ at: body.at, height: body.height, eye: this.passes.near.position, sun: this.island.sunElevation, under: this.under, dt });
     this.pictures.tick(dt);
@@ -624,14 +658,43 @@ export class World {
       this.stress.update(rawDt, dt, toWorld(local(x, z)), y);
     }
 
+    this.maps.update({ body, looks: cockpit.bearing, aims, shown: this.mine.now.minimap || cockpit.panelOpen }, dt);
     const online = link.status.state === 'online', ways = this.ways.look(body.at, link.life.home, link.profile, online ? link.regions : undefined, online ? link.status.players : undefined);
     cockpit.travel = ways !== null && body.mode === 'surface' && !down;
     // It is filled in when she first sees it, so that nothing it says is over before then.
-    if (this.seen) this.hud.update({
+    if (!this.seen) this.hud.warm();
+    else this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, foe: this.fight?.now ?? null, ways, journey: this.life.journey,
+      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, atHome: this.home.site.name === link.life.home && this.home.hasIn(body), foe: this.fight?.now ?? null, ways, journey: this.life.journey,
     });
+  }
+
+  /** Why she can't travel there just now, as far as this phone knows, or ''. The host is asked all the same, and has the last word. */
+  private readonly noTravel = (to: string): string => {
+    const { body, loads, options: { link } } = this, fought = (this.fight?.fought ?? Infinity) * 1000;
+    const no = whyNot({ dead: this.life.down, profile: link.profile, home: link.life.home, at: body.at, holds: loads.taken || loads.carrying !== '', still: body.mode === 'surface' && body.speed < STANDS ? Infinity : 0, since: Infinity, fought }, to);
+    return no === null ? '' : no === 'fought' ? `You’ve just been in a fight. Wait ${Math.ceil((FOUGHT_MS - fought) / 1000)} s` : NO_TRAVEL[no];
+  };
+
+  /** What she is in under the ground, for her maps. Of a worm's tunnel she knows all there is of it by now. */
+  private get below(): Below | null {
+    const { body, home, fight, known } = this, tunnel = fight?.burrow.hasIn(body) === true ? fight.burrow.nest : null, dug = fight?.burrow.pieces ?? 0;
+    if (tunnel !== null) {
+      const { plan } = tunnel;
+      if (this.tunnelKnown?.plan !== plan || this.tunnelKnown.dug !== dug) this.tunnelKnown = { plan, dug, all: allOf(plan, dug) };
+      return { name: 'tunnel', at: tunnel.at, base: tunnel.base, plan, known: this.tunnelKnown.all };
+    }
+    return home.hasIn(body) ? { name: home.site.name, at: home.nest.at, base: home.nest.base, plan: home.nest.plan, known: known.nest(home.site.name) } : null;
+  }
+
+  /** The other ants round her, for her maps. */
+  private get neighbours(): readonly Neighbour[] {
+    const { body, home, options: { link } } = this, settings = link.settings.now, mine = bodyLength(body, settings), within = home.hasIn(body), alone = link.status.state === 'solo';
+    return link.others().map(({ id, name, kind, growth, pose }) => ({
+      id, name, at: pose.at, height: pose.height, mate: alone,
+      seen: Math.hypot(pose.at.wx - body.at.wx, pose.height - body.height, pose.at.wz - body.at.wz) < fadeReach(bodyLength({ kind, growth }, settings), mine).gone && home.hasIn(pose) === within,
+    }));
   }
 
   /** Her jaws, and what they have hold of. */
@@ -830,6 +893,12 @@ export class World {
       });
     }
     this.took.draw = performance.now() - began;
+  }
+
+  /** Where she is for automatic settings. */
+  private get spot(): Spot {
+    const { life, fight, body, home } = this;
+    return spotOf({ down: life.down, inTunnel: fight?.burrow.hasIn(body) === true, onGround: body.mode === 'surface', within: home.hasIn(body), alone: this.under && home.deep });
   }
 
   /** Pictures are being timed. */
@@ -1107,15 +1176,18 @@ export class World {
 
   /** As many dots as she asked for and the screen has. */
   private sharpen(): void {
-    const { gl } = this.options, dots = dotsFor(this.mine.now.sharpness, window.devicePixelRatio, this.hold.now);
+    const { gl } = this.options, dots = Math.min(mostDots(window.devicePixelRatio), dotsFor(this.mine.now.sharpness, window.devicePixelRatio, this.hold.now) + this.sharper.more);
     if (gl.getPixelRatio() !== dots) gl.setPixelRatio(dots);
   }
 
   /** Auto: a little softer or sharper, to hold the frames she asked for. A stress test measures the insects, so there it stays as it is. */
   private keepUp(rawDt: number): void {
     const { sharpness, leastSharp } = this.mine.now;
-    if (sharpness !== 'auto' || this.stress?.on === true || this.timing) return;
-    this.hold.add(rawDt, this.holding, mostDots(window.devicePixelRatio), leastSharp);
+    if (this.stress?.on === true || this.timing) return;
+    if (sharpness === 'auto') {
+      this.sharper.rest();
+      this.hold.add(rawDt, this.holding, mostDots(window.devicePixelRatio), leastSharp);
+    } else if (!this.sharper.update(Math.min(rawDt, 0.1), this.under && this.home.deep, this.mine.now, this.mine.tuned.now)) return;
     this.sharpen();
   }
 
@@ -1204,8 +1276,14 @@ export class World {
     }
   }
 
+  /** The game is put away, and may never come back. */
+  private readonly putAway = (): void => this.discovery.save();
+
   dispose(): void {
     document.removeEventListener('visibilitychange', this.onAway);
+    document.removeEventListener('visibilitychange', this.putAway);
+    window.removeEventListener('pagehide', this.putAway);
+    this.discovery.save();
     this.offCorrection();
     this.offNo();
     this.helpers?.dispose();
@@ -1228,6 +1306,7 @@ export class World {
     for (const other of this.others.values()) other.view.dispose();
     this.home.dispose();
     this.beacon.dispose();
+    this.maps.dispose();
     this.guideMarks.dispose();
     this.trailView.dispose();
     this.detail.dispose();

@@ -3,6 +3,8 @@
   "onTop": { "seconds": 0.5, "near": 0.6, "share": 0.1 },
   "sitting": { "apartSeconds": 10, "share": 0.05 },
   "regionSeconds": 3,
+  "explore": { "apart": 100, "away": 60 },
+  "asleepSeconds": 3,
   "quests": [
     {
       "id": "sweet-discovery", "revision": 1, "layer": "personal", "intro": true, "title": "Sweet Discovery",
@@ -27,6 +29,18 @@
       "why": "Down here the world is all stems. Climb up once and look back, so you’ll know where home is.",
       "task": "Climb the {what}",
       "goal": { "do": "climb", "count": 1 }, "xp": 75, "growth": 0, "after": []
+    },
+    {
+      "id": "lay-of-the-land", "revision": 1, "layer": "local", "intro": true, "title": "The Lay of the Land",
+      "why": "Look how far you can see from here! Explore a little, but remember the way back to our nest.",
+      "task": "Explore nearby",
+      "goal": { "do": "explore", "count": 4 }, "xp": 50, "growth": 0, "after": ["above-the-grass"]
+    },
+    {
+      "id": "home-to-sleep", "revision": 1, "layer": "personal", "intro": true, "title": "Home to Sleep",
+      "why": "That’s enough for a first day. Come home and curl up with us. Small ants mend while they sleep.",
+      "task": "Sleep at home",
+      "goal": { "do": "sleep", "count": 1 }, "xp": 40, "growth": 0, "after": ["lay-of-the-land"]
     }
   ]
 }

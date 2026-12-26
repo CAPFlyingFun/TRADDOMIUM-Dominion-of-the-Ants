@@ -16,7 +16,7 @@ export interface Beacon {
 }
 
 /** Why she can't go, for the host to say and the phone to put into words. */
-export type NoTravel = 'unknown' | 'notHere' | 'carrying' | 'moving' | 'soon' | 'dead' | 'full';
+export type NoTravel = 'unknown' | 'notHere' | 'carrying' | 'moving' | 'soon' | 'fought' | 'dead' | 'full';
 
 /** What a phone is told when it asked and nothing comes of it. */
 export const NO_TRAVEL: Readonly<Record<NoTravel, string>> = Object.freeze({
@@ -25,6 +25,7 @@ export const NO_TRAVEL: Readonly<Record<NoTravel, string>> = Object.freeze({
   carrying: 'Put down what you’re carrying first',
   moving: 'Stand still to travel',
   soon: 'You’ve only just arrived. Wait a little',
+  fought: 'You’ve just been in a fight. Wait a little',
   dead: '',
   full: 'There’s no room there right now',
 });

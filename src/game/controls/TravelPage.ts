@@ -14,6 +14,8 @@ import type { Ways } from '../ui/ways';
 export interface TravelOptions {
   /** Off she goes, to the place of this name. */
   readonly onTravel: (to: string) => void;
+  /** Why she can't go there just now, in words, or ''. */
+  readonly noTravel?: (to: string) => string;
   /** Back to the game. */
   readonly onResume: () => void;
 }
@@ -45,7 +47,7 @@ export class TravelPage {
   private map: IslandMap | null = null;
   private to: string | null = null;
 
-  constructor(options: TravelOptions) {
+  constructor(private readonly options: TravelOptions) {
     const { element } = this;
     element.className = 'set travel';
     element.hidden = true;
@@ -87,14 +89,18 @@ export class TravelPage {
     if (!this.element.hidden) this.draw();
   }
 
+  /** Now and then while it is open: whether she can go changes by itself. */
+  pass(): void {
+    if (!this.element.hidden) this.allow();
+  }
+
   dispose(): void {
     this.element.remove();
   }
 
   private draw(): void {
-    const { ways } = this, goals = ways === null ? [] : goalsOf(ways), { players, everybody } = ways ?? {};
+    const { ways } = this, goals = ways === null ? [] : goalsOf(ways), { players } = ways ?? {};
     if (!goals.some((g) => g.name === this.to)) this.to = goals[0]?.name ?? null;
-    (this.element.querySelector('.travel-all') as HTMLElement).textContent = everybody === undefined ? '' : `${counted(everybody, 'player')} on the island`;
     const map = (this.map = new IslandMap((id) => this.pick(id, true))), left = document.createElement('div'), list = document.createElement('div'), key = document.createElement('p');
     left.className = 'travel-map';
     key.className = 'map-key';
@@ -119,6 +125,14 @@ export class TravelPage {
     this.mark();
   }
 
+  /** The button, and what stands in the way. */
+  private allow(): void {
+    const { to, ways } = this, why = to === null ? '' : this.options.noTravel?.(to) ?? '', { everybody } = ways ?? {};
+    this.go.disabled = to === null || why !== '';
+    const all = this.element.querySelector('.travel-all') as HTMLElement, now = why !== '' ? why : everybody === undefined ? '' : `${counted(everybody, 'player')} on the island`;
+    if (all.textContent !== now) all.textContent = now;
+  }
+
   private pick(to: string, bring: boolean): void {
     this.to = to;
     this.mark();
@@ -129,7 +143,7 @@ export class TravelPage {
   private mark(): void {
     const { ways, to } = this;
     for (const row of this.body.querySelectorAll<HTMLElement>('[data-to]')) row.setAttribute('aria-checked', String(row.dataset.to === to));
-    this.go.disabled = to === null;
+    this.allow();
     if (ways === null) return;
     const goals = goalsOf(ways), known = new Set(ways.known), nest = siteOf(ways.home);
     const dots: MapDot[] = BEACONS.filter((b) => !known.has(b.name)).map((b) => ({ id: b.name, at: b.at, look: 'faint', still: true }));
