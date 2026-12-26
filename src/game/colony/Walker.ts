@@ -93,6 +93,8 @@ export class Walker {
   readonly tale: string[] = [];
   private route: Route | null = null;
   private lane: number;
+  /** So near to the end of her way she is to stop, cm. */
+  private stopsAt = 0;
   /** How far she still pulls herself along, cm. */
   private pulls = 0;
   /** She has come to stand and needs no more steps. */
@@ -202,6 +204,7 @@ export class Walker {
   /** She goes there. `near`: how near to it is there, cm, over the ground. False: there is no getting there. */
   *goes(to: Place, near = 0.8, pace: () => number = () => MARCH): Generator<undefined, boolean> {
     this.route = this.find(to);
+    this.stopsAt = near * 0.9;
     const { body } = this;
     let best = Infinity, since = 0, tries = 0;
     for (;;) {
@@ -244,6 +247,7 @@ export class Walker {
   /** One tick after something that may move: the way is found anew when it has. Returns how far it is, cm. */
   chase(to: Place, pace: number, moved = 5): number {
     const { route } = this;
+    this.stopsAt = 0;
     if (route === null || Math.hypot(route.to.at.wx - to.at.wx, route.to.height - to.height, route.to.at.wz - to.at.wz) > Math.max(moved, route.left * 0.15) || route.off > LOST || route.isOver) this.route = this.find({ at: world(to.at.wx, to.at.wz), height: to.height });
     this.onward(pace);
     return this.route?.left ?? 0;
@@ -287,7 +291,7 @@ export class Walker {
       return 'waits';
     }
     if (!this.close) {
-      const at = v3(), up = v3(0, 1, 0), forward = copy(v3(), body.forward), goes = this.speed(pace) * REAL * this.dt;
+      const at = v3(), up = v3(0, 1, 0), forward = copy(v3(), body.forward), goes = Math.min(this.speed(pace) * REAL * this.dt, Math.max(0.02, route.left - this.stopsAt));
       set(at, body.at.wx, body.height, body.at.wz);
       route.move(goes, at, up, forward);
       this.shift(at, up, forward, goes);
