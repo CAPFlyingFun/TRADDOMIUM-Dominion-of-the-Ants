@@ -12,6 +12,7 @@ import { Host, type HostOptions, type RoomSave } from '../../src/game/net/Host';
 import { AIR, copyWirePose, STEPS_PER_CM, SURFACE, WATER, type WirePose } from '../../src/game/net/pose';
 import { PROTOCOL, readHostMessage, writePing } from '../../src/game/net/protocol';
 import type { Profile, QuestState } from '../../src/game/quest/profile';
+import { roomIn } from '../../src/game/school/place';
 import type { WorldSettings } from '../../src/game/settings';
 
 const HOLD = [0, 0, 512, 0, 0, 0, 0, 0, 0, 0, 1];
@@ -29,6 +30,8 @@ interface Member {
 
 export class Player {
   readonly heard: Happened[] = [];
+  /** What she asked for and didn't get, in the words she was told. */
+  readonly no: string[] = [];
   /** Her profile as her phone was told of it, and how often. */
   profile!: Profile;
   told = 0;
@@ -46,6 +49,7 @@ export class Player {
       send: (raw) => {
         const m = raw instanceof Uint8Array ? null : readHostMessage(JSON.parse(JSON.stringify(raw)));
         if (m?.kind === 'happened') this.heard.push(m.happened);
+        if (m?.kind === 'no') this.no.push(m.words);
         if (m?.kind === 'welcome' || m?.kind === 'profile') this.profile = m.profile;
         if (m?.kind === 'profile') this.told += 1;
       },
@@ -85,6 +89,16 @@ export class Player {
     this.put(world(store.wx, store.wz), height);
     this.say({ kind: 'drop', at: [store.wx, height, store.wz].map((v) => Math.round(v * STEPS_PER_CM)).concat(0) });
     this.ask({ ask: 'deliver', thing: seed, to });
+  }
+
+  /** The same with one that lies somewhere else than it grew. `to`: null, and it is left lying before the queen there. */
+  fetch(seed: string, from: readonly number[], to: string | null): void {
+    const { wx, wz } = to === null ? roomIn('queen').at : placeOf(to, 1)!, [x, height, z] = from.map((v) => v / STEPS_PER_CM);
+    this.put(world(x, z), height);
+    this.say({ kind: 'grab', name: seed, hold: HOLD });
+    this.put(world(wx, wz), height);
+    this.say({ kind: 'drop', at: [wx, height, wz].map((v) => Math.round(v * STEPS_PER_CM)).concat(0) });
+    if (to !== null) this.ask({ ask: 'deliver', thing: seed, to });
   }
 
   quest(id: string): QuestState | undefined {

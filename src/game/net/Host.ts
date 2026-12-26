@@ -476,7 +476,7 @@ export class Host {
 
   private isShown({ member, shown }: Connection, id: string): boolean {
     const mate = this.homes.mate(id);
-    if (mate !== undefined) return member !== null && Math.hypot(mate.pose.x - member.pose.x, mate.pose.z - member.pose.z) < HEARD_WITHIN * STEPS_PER_CM;
+    if (mate !== undefined) return member !== null && !isApart(member, mate) && Math.hypot(mate.pose.x - member.pose.x, mate.pose.z - member.pose.z) < HEARD_WITHIN * STEPS_PER_CM;
     const her = this.byId(id);
     return her !== undefined && (her === member || (her.seat >= 0 && shown[her.seat] !== 0));
   }
