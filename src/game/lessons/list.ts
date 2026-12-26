@@ -126,7 +126,7 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   { id: 'climb-up', quest: CLIMB, words: 'Walk straight at it and up, all the way to the top', more: 'Ants can climb almost anything, even upside down.', shown: null, when: ({ byClimb }) => byClimb, done: ({ steep, seconds }) => steep && seconds > 1.5 },
   follow('climb-follow', CLIMB, 'Follow the purple trail', 'It leads to the foot of what you climb. The mark high up is the top.'),
 
-  { id: 'explore-go', quest: EXPLORE, words: 'Walk wherever you like', more: 'A new place counts once it’s about a meter from the last. Nothing round here will hurt you if you leave it alone.', shown: null, when: () => true, done: ({ walked }) => walked > 60 },
+  { id: 'explore-go', quest: EXPLORE, words: 'Walk wherever you like', more: 'A new place counts once it’s about a meter from the last. Nothing round here will hurt you if you leave it alone.', shown: null, when: ({ count }) => count === 0, done: ({ walked }) => walked > 60 },
 
   follow('sleep-follow', SLEEP, 'Follow the pink trail home', 'It leads to the nearest way into your nest.'),
   { id: 'sleep-here', quest: SLEEP, words: 'You’re home. Tap Rest', more: 'Lying down you get your breath back three times as fast.', shown: 'rest', again: true, when: ({ atHome, repose }) => atHome && repose === 'up', done: ({ repose }) => repose !== 'up' },

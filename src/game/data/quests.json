@@ -33,7 +33,7 @@
     {
       "id": "lay-of-the-land", "revision": 1, "layer": "local", "intro": true, "title": "The Lay of the Land",
       "why": "Look how far you can see from here! Explore a little, but remember the way back to our nest.",
-      "task": "Explore round the nest",
+      "task": "Explore nearby",
       "goal": { "do": "explore", "count": 4 }, "xp": 50, "growth": 0, "after": ["above-the-grass"]
     },
     {

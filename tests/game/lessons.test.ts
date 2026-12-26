@@ -125,6 +125,11 @@ describe('the steps of a quest', () => {
     expect(lessons.praised).toBe(true);
     expect(next()).toBeNull();
     expect(next({ quest: 'home-to-sleep', away: 90 })).toBe('sleep-follow');
+    // One of a quest she has done meanwhile doesn't stay.
+    lessons = new Lessons();
+    begin();
+    expect(next({ quest: 'lay-of-the-land', away: Infinity })).toBe('explore-go');
+    expect(pass(LINGERS + 0.4, { quest: 'home-to-sleep', away: 90 })).toBe('sleep-follow');
     follow(10);
     expect(next()).toBeNull();
     // Lying down out there is a tip for another time.
