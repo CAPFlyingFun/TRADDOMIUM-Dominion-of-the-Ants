@@ -413,6 +413,8 @@ try {
   [hers, his] = await both(1500);
   check(hers.state !== 'full' && his.spots[name]?.who === undefined && same(hers, his) < 0.01, `put down, it lies in the same place for both to ${same(hers, his).toFixed(4)} cm`);
   await shot(ben, 'ben-sees-it-lie');
+  // A long seed comes to lie a step ahead of her.
+  await findSomething();
   await anna.page.keyboard.press('KeyG');
   [hers, his] = await both(1200);
   check(hers.state === 'full' && Object.values(his.spots).some((t) => t.who !== undefined), 'and she takes it up again');

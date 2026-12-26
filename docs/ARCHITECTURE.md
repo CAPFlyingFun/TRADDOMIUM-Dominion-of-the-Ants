@@ -28,6 +28,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/forage/` | what there is to eat and drink, where, and how much is left of it | `Offer`, `Stock`, `Forage` |
 | `src/game/insects/` | the wild insects round her: how many, how they are set, what she bumps into | `Insects`, `WILD` |
 | `src/game/quest/` | quests, what adds up over a lifetime, milestones, the journal | `Profile`, `QuestKeeper`, `Journal` |
+| `src/game/travel/` | beacons, the rules of travelling, how a beacon looks | `Beacon`, `knownTo`, `whyNot` |
 | `src/game/data/` | the numbers behind all that, as plain JSON that another engine can read too | |
 | `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
 | `src/game/scene/`, `app/`, `ui/` | joining it together, menu, loading | |
@@ -197,6 +198,14 @@ What a player sets for herself is `mine.ts`, kept on her phone and never sent. T
 
 **On the screen** (`controls/QuestTracker.ts`, `JournalScreen.ts`, `QuestCards.ts`, `QuestMarks.ts`) is only what `quest/journal.ts` makes of a profile. Which quests stand on it is her own phone's to remember (`controls/pins.ts`), and the tracker is a piece of the layout like the others. A mark on the compass says which way it is to the store or to the landmark.
 
+## Travelling far
+A nest to the next region is days on foot, so an ant can go along a trail of scent: **from a pheromone beacon or from her own nest, to any beacon she knows, or home** (`travel/`). Beacons are written down like nests (`data/beacons.json`, by the same script): `b:kealia.0` in the middle of a region's nests, `.1` to `.3` farther out.
+
+- **What she knows** (`knownTo` in `travel/travel.ts`, for the host and the screen alike): the main beacon of her own region, of every region she has been in, and of the six nearest to each of those. That way all 30 can be reached from any of them, one after another. The others she has to find, by standing within 60 cm of one.
+- **The host decides** (`whyNot`): she is within 60 cm of a beacon or of her nest's middle, has nothing in her jaws, has stood still for a second, and hasn't arrived or woken within the last 20. If not, her phone is told why, in words.
+- **It is the way she wakes at home**, without the dying: the host puts her there, her phone keeps a quiet view up until the ground there has come (25 s at the most), and she looks at the beacon. It costs nothing, refills nothing, and adds nothing to how far she has gone.
+- **A beacon** (`BeaconView.ts`) is a stone some 4 cm high with trails of resin that glow a little at night, and wisps of scent. It is made in code, only the nearest within 6 m is drawn, and it is climbed as it is drawn.
+
 ## Wild insects
 **The engine thinks, moves and draws** (`engine/creatures`, `engine/fauna`, from Micro Battle), and `insects/Insects.ts` joins that to the island: the ground with its bumps, the plants, the weather, her, and what she bumps into. The same `CreatureSim` and `FaunaView` run the stress test; while that runs the wild ones are put away, and in the nest, with nothing outside to be seen, no time goes by for them.
 
@@ -233,7 +242,7 @@ From Thronemound's Carry Room and what came after it there (`CarryScene.ts`, `ma
 
 **A thing is known by its name** (`ground/thingName.ts`): size, square, and its number in the square. Every phone makes the same squares, so the name is all that has to be sent. `ground/load.ts` takes a thing out of its square into its own frame, with its weight from its size and what it is made of. Bent twigs are one thing. Moss stays where it is.
 
-**Who has what is the host's to say** (`net/things.ts`, `Host.onGrab`). One thing at a time each, within reach of her, and up to 12 of them on one thing: whoever was first steers. It keeps only what isn't in its own place, 400 at the most, writes it down with the room, and lays down whatever somebody was holding when she leaves. It doesn't know the ground, so it says where a thing was LET GO OF, never where it came to rest. That every phone works out (`ground/settle.ts`): straight down, along anything too steep to lie on, onto the highest of what is under it. `ground/moved.ts` does so for those near her, each against what was laid down before it, so all phones agree in whatever order they hear of things, and a heap comes down when something is taken out from under it.
+**Who has what is the host's to say** (`net/things.ts`, `Host.onGrab`). One thing at a time each, within reach of her, and up to 12 of them on one thing: whoever was first steers. It keeps only what isn't in its own place, 400 in a square of 875 m and 4,000 in all, writes it down with the room, and lays down whatever somebody was holding when she leaves. It doesn't know the ground, so it says where a thing was LET GO OF, never where it came to rest. That every phone works out (`ground/settle.ts`): straight down, along anything too steep to lie on, onto the highest of what is under it. `ground/moved.ts` does so for those near her, each against what was laid down before it, so all phones agree in whatever order they hear of things, and a heap comes down when something is taken out from under it.
 
 **She holds it where she took it** (`carry/hold.ts`), in her mouth's frame (`AntView.mouth`), turned as little as will do: clear of the ground, a leaf on edge over her head. **Her jaws close from side to side and no other way**, so the thin way through a thing must lie between them. A twig is never held straight across: her head turns and tilts, and the twig is 45 degrees off straight ahead of her at the most. A flat pebble leans half way and her head tilts the other half. The one who picks it up works that out and the host passes it on. `carry/reach.ts` picks what the button would take: in front, not under her, light enough, and a twig before a grain. It looks ten times a second and costs about a tenth of a millisecond.
 
@@ -251,6 +260,8 @@ Not in it yet: insects, eggs and the like as things to carry. They won't have a 
 Every world has a host (`net/Host.ts`), and the host keeps the territories (`world/territories.ts`). Playing solo, the host runs inside the phone and is spoken to through a loopback, so solo and online are the same code. The one difference is that alone (`alone: true`) her word is good: there is nobody to cheat, so she is never moved back. Phones say where they are; the host checks how far that is against the room's own settings and refuses what is impossible. Room settings go to every phone that joins. The host doesn't know the ground, so it trusts a phone about what is underfoot; it checks speed, time in the air and the edges of the island. Time in the air is what she lived of it, not what the clock says, so a phone that stops in the middle of a hop isn't taken for one that hovers.
 
 Where the game and its server live, and what is planned for both: [HOSTING.md](HOSTING.md). The server is `worker/`, named `dominion-relay`. How to put it up: [worker/README.md](../worker/README.md). `npm run relay:try` plays two people in one room on this computer.
+
+**A phone hears only of what is within 300 m of its ant** (`net/Surroundings.ts`): the ants there, what was moved, what was eaten from, and what happened. Who comes near later is told how things are there, a little at a time. How many players are in the world and in each region everybody is told; how many are near her nobody is, for it would give away one who hides. **Players and rooms are kept for 180 days**, 1,000 players at the most, for what adds up over a lifetime must still be there after a holiday. A room is written down in several pieces (`net/keeping.ts`), each well below the 2 MB that one entry may weigh.
 
 World ants fill a territory up to its population and give places up to players. Helper ants belong to a player and are never removed to make room. When they get senses, they follow [SENSES.md](SENSES.md): a brain is given what it noticed, never where the players are.
 

@@ -68,8 +68,8 @@ describe('what was moved, eaten and done', () => {
     (room.host as unknown as { members: Map<string, { life: { health: number } }> }).members.get('p-anna')!.life.health = 0;
     await room.run(300);
     const sorts = (heard: HostMessage[]): string[] => heard.filter((m) => m.kind === 'thing' || m.kind === 'source' || m.kind === 'happened').map((m) => (m.kind === 'happened' ? m.happened.what : m.kind));
-    expect(sorts(ben)).toEqual(['thing', 'thing', 'source', 'drank', 'died']);
-    expect(sorts(hers)).toEqual(['thing', 'thing', 'source', 'drank', 'died']);
+    expect(sorts(ben)).toEqual(['thing', 'thing', 'source', 'drank', 'finished', 'levelled', 'died']);
+    expect(sorts(hers)).toEqual(['thing', 'thing', 'source', 'drank', 'finished', 'levelled', 'died']);
     expect(sorts(cleo)).toEqual([]);
     expect(c.link.things.size).toBe(0);
     expect(b.link.things.get(name())?.at).toBeDefined();

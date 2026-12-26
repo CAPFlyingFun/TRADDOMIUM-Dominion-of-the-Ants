@@ -145,7 +145,7 @@ Joshua approved the start on December 26 with these; what is marked *open* waits
 | What do quests pay? | XP: 65, 45, 100 and 75. *Open:* whether they should help her grow as well. The data has a place for it, set to 0. |
 | What do milestones pay? | Nothing for now, they are there to look back on. *Open.* |
 | How are quests worth it later on? | *Open:* quests that come again should pay a share of the next level, or they mean nothing by level 20. |
-| Where can she travel? | To the main beacon of her own region, of every region she has been in, and of the four next to each of those; to others once she has found them; and home. Not with something in her jaws, not on the move, and not again within 20 seconds. |
+| Where can she travel? | To the main beacon of her own region, of every region she has been in, and of the six nearest to each of those, so that all 30 can be reached; to others once she has found them; and home. Not with something in her jaws, not on the move, and not again within 20 seconds. |
 | How many players are near? | Never said, for it would give hidden ants away. How many are in a region and in the world is. |
 | Fight numbers | Not touched. *Open:* ten times the old ones, and how often one can bite. |
 

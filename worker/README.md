@@ -48,7 +48,7 @@ Messages from the server to phones are free. An empty room costs nothing. If a d
 
 - **Whoever opens a room first makes it.** Its settings are theirs, and only their phone can change them.
 - **A room code is a meeting place, not a lock.** Anyone who knows it can walk in.
-- **A room is remembered** for a week after the last person leaves: who made it, its settings, and where people were.
+- **A room is remembered** for 180 days after the last person leaves: who made it, its settings, and where people were.
 - **Only the game's own page may connect,** plus pages on your own computer for testing. If the game ever moves to another address, add it to `ALLOWED_ORIGINS` in `wrangler.toml`.
 
 ## Trying it without Cloudflare
