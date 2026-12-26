@@ -1303,13 +1303,13 @@ describe('Edit controls', () => {
   const title = (): string | null | undefined => ui.querySelector('.arrange-bar strong')?.textContent;
   /** Put everything somewhere of its own: jsdom has all but the buttons in the middle. */
   const spread = (): void => {
-    const spots: Record<string, [number, number]> = { paces: [0, 180], view: [250, -180], vitals: [-350, -180], needs: [-350, -60], compass: [0, -190], place: [0, -140], alert: [0, -90], side: [-350, -130], menu: [380, -180] };
+    const spots: Record<string, [number, number]> = { paces: [0, 180], view: [250, -180], vitals: [-350, -180], needs: [-350, -60], quests: [330, -100], compass: [0, -190], place: [0, -140], alert: [0, -90], side: [-350, -130], menu: [380, -180] };
     for (const [id, [dx, dy]] of Object.entries(spots)) drag(id, dx, dy);
   };
 
   it('shows every control there is, hers to use now or not, and stills the game under them', () => {
     const { c } = start();
-    for (const id of ['stick', 'paces', 'fly', 'hop', 'grab', 'eat', 'view', 'vitals', 'needs', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id).hidden).toBe(false);
+    for (const id of ['stick', 'paces', 'fly', 'hop', 'grab', 'eat', 'view', 'vitals', 'needs', 'quests', 'compass', 'place', 'alert', 'side', 'menu']) expect(outline(id).hidden).toBe(false);
     // Land is for in the air, and that is the other tab.
     expect([button('rise'), button('jump'), button('land')].map((b) => b.hidden)).toEqual([false, false, true]);
     expect(outline('land').hidden).toBe(true);

@@ -1,13 +1,17 @@
 /**
- * THE MENU while playing: resume, settings, leave. She stands still while it is
- * up; the world carries on. The settings are a screen of their own
- * (`SettingsScreen.ts`).
+ * THE MENU while playing: resume, journal, settings, leave. She stands still while it is
+ * up; the world carries on. The journal and the settings are screens of their own
+ * (`JournalScreen.ts`, `SettingsScreen.ts`).
  */
+import type { Journal } from '../quest/view';
+import { JournalScreen, type JournalOptions } from './JournalScreen';
 import { SettingsScreen, type SettingsScreenOptions } from './SettingsScreen';
 
 export type { PicturesNow } from './SettingsScreen';
 
-export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'onResume'> {
+type PanelPage = 'home' | 'journal' | 'settings';
+
+export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'onResume'>, Pick<JournalOptions, 'pins' | 'onPinned'> {
   readonly onLeave: () => void;
   readonly onOpen: (open: boolean) => void;
 }
@@ -26,6 +30,7 @@ export class Panel {
   readonly element = document.createElement('div');
   testInfo = readTestInfo();
   private readonly settings: SettingsScreen;
+  private readonly journal: JournalScreen;
 
   constructor(private readonly options: PanelOptions) {
     const { element } = this;
@@ -34,6 +39,7 @@ export class Panel {
     element.innerHTML = `
       <section class="panel-home" role="dialog" aria-modal="true" aria-label="Menu">
         <button type="button" class="panel-big panel-resume">Resume</button>
+        <button type="button" class="panel-big panel-journal" hidden>Journal</button>
         <button type="button" class="panel-big panel-settings">Settings</button>
         <button type="button" class="panel-big panel-leave">Leave</button>
         <div class="panel-foot">
@@ -44,10 +50,13 @@ export class Panel {
     const find = (name: string): HTMLElement => element.querySelector(`.panel-${name}`) as HTMLElement;
     find('version').textContent = options.version;
     const test = find('switch');
-    this.settings = new SettingsScreen({ ...options, onBack: () => this.turnTo('home'), onResume: () => this.close() });
-    element.append(this.settings.element);
+    const ways = { onBack: () => this.turnTo('home'), onResume: () => this.close() };
+    this.settings = new SettingsScreen({ ...options, ...ways });
+    this.journal = new JournalScreen({ pins: options.pins, onPinned: options.onPinned, ...ways });
+    element.append(this.settings.element, this.journal.element);
 
     find('resume').addEventListener('click', () => this.close());
+    find('journal').addEventListener('click', () => this.turnTo('journal'));
     find('settings').addEventListener('click', () => this.turnTo('settings'));
     find('leave').addEventListener('click', () => options.onLeave());
     const showTest = (): void => test.setAttribute('aria-checked', String(this.testInfo));
@@ -73,9 +82,9 @@ export class Panel {
     return !this.element.hidden;
   }
 
-  open(): void {
+  open(page: PanelPage = 'home'): void {
     if (this.isOpen) return;
-    this.turnTo('home');
+    this.turnTo(page);
     this.element.hidden = false;
     this.options.onOpen(true);
   }
@@ -83,6 +92,7 @@ export class Panel {
   close(): void {
     if (!this.isOpen) return;
     this.settings.show(false);
+    this.journal.show(false);
     this.element.hidden = true;
     this.options.onOpen(false);
   }
@@ -97,13 +107,21 @@ export class Panel {
     if (this.isOpen) this.settings.tell(fps, slowest, busy);
   }
 
+  /** Her quests and milestones have changed. */
+  tellJournal(journal: Journal | null): void {
+    this.journal.tell(journal);
+    (this.element.querySelector('.panel-journal') as HTMLElement).hidden = this.journal.empty;
+  }
+
   dispose(): void {
     this.settings.dispose();
+    this.journal.dispose();
     this.element.remove();
   }
 
-  private turnTo(page: 'home' | 'settings'): void {
+  private turnTo(page: PanelPage): void {
     (this.element.querySelector('.panel-home') as HTMLElement).hidden = page !== 'home';
     this.settings.show(page === 'settings');
+    this.journal.show(page === 'journal');
   }
 }

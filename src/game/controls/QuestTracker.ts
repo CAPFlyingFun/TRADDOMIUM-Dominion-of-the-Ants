@@ -1,0 +1,78 @@
+/**
+ * WHAT SHE IS AT, at the edge of the screen: a line for each quest that stands there. Its head opens the journal, the arrow
+ * folds it to a small mark and back. It is a piece of the layout like the rest.
+ *
+ * Its box keeps its size whatever is in it: a piece that was moved is held by its middle, and would wander as quests come
+ * and go.
+ */
+import type { QuestRow } from '../quest/view';
+import { ICONS } from './icons';
+import type { Pins } from './pins';
+
+/** `1 / 3`, or '' where there is only once. */
+export const countWords = ({ done, of }: Pick<QuestRow, 'done' | 'of'>): string => (of > 1 ? `${Math.floor(Math.min(done, of))} / ${of}` : '');
+
+/** Something to see while the controls are arranged. */
+const SAMPLE: readonly Pick<QuestRow, 'task' | 'done' | 'of'>[] = [{ task: 'Your quests show here', done: 0, of: 1 }];
+
+export class QuestTracker {
+  readonly element = document.createElement('div');
+  private readonly lines: HTMLElement;
+  private readonly fold: HTMLButtonElement;
+  private quests: readonly QuestRow[] = [];
+  private arranging = false;
+
+  constructor(private readonly pins: Pins, onOpen: () => void) {
+    const { element } = this;
+    element.className = 'hud-quests';
+    element.innerHTML = `
+      <div class="quests-plate"><ul></ul></div>
+      <button type="button" class="quests-head" aria-label="Quests. Open the journal">${ICONS.quest}<span>Quests</span></button>
+      <button type="button" class="quests-fold">${ICONS.quest}${ICONS.caret}</button>`;
+    this.lines = element.querySelector('ul') as HTMLElement;
+    this.fold = element.querySelector('.quests-fold') as HTMLButtonElement;
+    const head = element.querySelector('.quests-head') as HTMLElement;
+    head.addEventListener('click', () => {
+      // Or a later press of Space on a keyboard would press it again.
+      head.blur();
+      onOpen();
+    });
+    this.fold.addEventListener('click', () => {
+      this.fold.blur();
+      pins.set({ folded: !pins.folded });
+      this.draw();
+    });
+    this.draw();
+  }
+
+  /** The ones that stand here now. Called when that has changed, not every frame. */
+  show(quests: readonly QuestRow[]): void {
+    this.quests = quests;
+    this.draw();
+  }
+
+  /** While the controls are arranged it is there and open, with something in it. */
+  sample(on: boolean): void {
+    this.arranging = on;
+    this.draw();
+  }
+
+  private draw(): void {
+    const { arranging, quests } = this, folded = this.pins.folded && !arranging, rows = arranging && quests.length === 0 ? SAMPLE : quests;
+    this.element.hidden = rows.length === 0;
+    this.element.classList.toggle('is-folded', folded);
+    this.fold.setAttribute('aria-expanded', String(!folded));
+    this.fold.setAttribute('aria-label', folded ? 'Show your quests' : 'Fold your quests away');
+    this.lines.replaceChildren(...rows.map((q) => {
+      const line = document.createElement('li'), task = document.createElement('span'), count = countWords(q);
+      task.textContent = q.task;
+      line.append(task);
+      if (count !== '') {
+        const number = document.createElement('b');
+        number.textContent = count;
+        line.append(number);
+      }
+      return line;
+    }));
+  }
+}

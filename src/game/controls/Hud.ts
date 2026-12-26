@@ -16,6 +16,7 @@ import { levelAt, PACES, speedAt } from '../ants/paces';
 import { MineBox } from '../mine';
 import type { LinkState, LinkStatus } from '../net/link';
 import type { Life } from '../life/life';
+import type { Journal, QuestRow } from '../quest/view';
 import { trianglesWords, type Triangles } from '../scene/triangles';
 import type { SettingsBox, WorldSettings } from '../settings';
 import { cockpit } from './cockpit';
@@ -26,6 +27,10 @@ import { LayoutEditor } from './LayoutEditor';
 import type { LifeTrials } from './LifeTests';
 import { Needs } from './Needs';
 import { Panel, type PicturesNow } from './Panel';
+import { Pins } from './pins';
+import { DoneCard, newsOf, QueenCard } from './QuestCards';
+import { QuestMarks, STRIP } from './QuestMarks';
+import { QuestTracker } from './QuestTracker';
 import { Vitals } from './Vitals';
 
 export interface HudFrame {
@@ -49,6 +54,8 @@ export interface HudFrame {
   readonly loadingSquares: number;
   /** How much of the graphics chosen is there, 0..1. */
   readonly arrived: number;
+  /** Her quests and what has added up. The same object until something in it changes. Left out: nothing is known of any. */
+  readonly journal?: Journal | null;
 }
 
 export interface HudOptions {
@@ -74,8 +81,6 @@ export interface HudOptions {
   readonly version: string;
 }
 
-/** Points of compass strip to a degree. */
-const STRIP = 1.9;
 /** Frames between two readings of numbers that flicker: ten a second, and two. */
 const SOON = 6;
 /** The test info goes by the clock, ms: by frames, a slow phone would be told late how slow it is. */
@@ -83,6 +88,9 @@ const TELL = 250;
 /** Milliseconds of loading before it is worth a word, and how long a refused move is talked about. */
 const LOADING_AFTER = 2000;
 const REFUSED_FOR = 4000;
+
+/** One who has lived no longer than this, seconds, and learned nothing yet, has just hatched. */
+const NEWBORN = 20;
 
 /** What to say while the graphics she chose are on their way, or ''. Pure. */
 export const arrivingWords = (arrived: number): string => (arrived < 1 ? `Updating graphics, ${Math.floor(arrived * 100)}%` : '');
@@ -128,6 +136,11 @@ export class Hud {
   private readonly vitals = new Vitals();
   private readonly needs = new Needs();
   private readonly end = new DeathCard();
+  private readonly pins = new Pins();
+  private readonly tracker = new QuestTracker(this.pins, () => this.panel.open('journal'));
+  private readonly marks: QuestMarks;
+  private readonly done = new DoneCard();
+  private readonly queen = new QueenCard();
   private readonly place: Line;
   private readonly alert: Line;
   private readonly people: Line;
@@ -143,6 +156,12 @@ export class Hud {
   private refused = 0;
   private refusedUntil = 0;
   private toldAt = -Infinity;
+  private journal: Journal | null = null;
+  /** Those of her quests that stand on the screen. */
+  private pinned: readonly QuestRow[] = [];
+  /** When the last frame was, ms. */
+  private frameAt = 0;
+  private greeted = false;
   /** Was the test info on when it was last told? */
   private told = false;
   /** What her paces were last worked out for. */
@@ -156,7 +175,7 @@ export class Hud {
     element.className = 'hud';
     element.innerHTML = `
       <div class="hud-top">
-        <div class="hud-compass" aria-hidden="true"><div class="hud-strip">${stripMarks()}</div></div>
+        <div class="hud-compass" aria-hidden="true"><div class="hud-strip">${stripMarks()}</div><div class="hud-marks"></div></div>
         <div class="hud-place"></div>
         <div class="hud-alert" role="status"></div>
       </div>
@@ -166,8 +185,11 @@ export class Hud {
         <div class="hud-test"></div>
       </div>
       <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}</button>`;
-    element.prepend(this.end.element, this.vitals.element, this.needs.element);
+    element.prepend(this.end.element, this.vitals.element, this.needs.element, this.tracker.element);
     const find = (name: string): HTMLElement => element.querySelector(`.hud-${name}`) as HTMLElement;
+    find('place').after(this.done.element);
+    find('menu').before(this.queen.element);
+    this.marks = new QuestMarks(find('marks'));
     this.strip = find('strip');
     this.place = new Line(find('place'));
     this.alert = new Line(find('alert'));
@@ -175,7 +197,7 @@ export class Hud {
     this.loading = new Line(find('loading'));
     this.test = new Line(find('test'));
     this.panel = new Panel({
-      settings: options.settings, mine: options.mine ?? new MineBox(), pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
+      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), mine: options.mine ?? new MineBox(), pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);
@@ -190,7 +212,7 @@ export class Hud {
       antTriangles: options.antTriangles,
     });
     this.layout = options.layout ?? new LayoutBox();
-    for (const [name, label] of [['vitals', 'Portrait and stamina'], ['needs', 'Health, food and water'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {
+    for (const [name, label] of [['vitals', 'Portrait and stamina'], ['needs', 'Health, food and water'], ['quests', 'Quests'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, test info'], ['menu', 'Menu']]) {
       this.off.push(this.layout.track({ id: name, label, element: find(name) }));
     }
     element.append(this.panel.element);
@@ -218,7 +240,8 @@ export class Hud {
     // What shows is only there to be moved.
     if (cockpit.editing) return;
     const { body, link } = f;
-    const now = performance.now();
+    const now = performance.now(), passed = Math.min(0.25, (now - this.frameAt) / 1000);
+    this.frameAt = now;
     cockpit.flies = ANT_KINDS[body.kind].fliesFrom !== null;
     cockpit.tooYoung = cockpit.flies && !canFly(body);
     cockpit.flying = isFlying(body);
@@ -232,6 +255,7 @@ export class Hud {
       const turn = ((this.stripAt % 360) + 360) % 360;
       this.strip.style.transform = `translateX(${(-turn * STRIP).toFixed(1)}px)`;
     }
+    this.quests(f, passed);
     if (f.place !== this.placeShown || f.clock !== this.clockShown) {
       this.placeShown = f.place;
       this.clockShown = f.clock;
@@ -271,6 +295,39 @@ export class Hud {
     }
   }
 
+  /** What she is at, where that is, and what has just come of it. */
+  private quests({ journal = null, body, life, end }: HudFrame, passed: number): void {
+    if (journal !== this.journal) {
+      if (this.journal !== null && journal !== null) this.done.tell(newsOf(this.journal, journal));
+      this.journal = journal;
+      this.panel.tellJournal(journal);
+      this.pin();
+      if (journal !== null) this.greet(life);
+    }
+    this.marks.show(body.at, cockpit.bearing);
+    // What she reads has to wait while something else is in front of it.
+    if (cockpit.panelOpen || cockpit.testing || end !== null) return;
+    this.done.pass(passed);
+    this.queen.pass(passed);
+  }
+
+  /** The Queen speaks to everybody who has just hatched, and once to whoever was here before she had anything to say. */
+  private greet(life: Life): void {
+    if (this.greeted) return;
+    this.greeted = true;
+    const newborn = life.lived < NEWBORN && life.firsts.length === 0;
+    if (!newborn && this.pins.greeted) return;
+    this.pins.set({ greeted: true });
+    this.queen.speak(newborn, this.journal?.quests.find((q) => !q.finished) ?? null);
+  }
+
+  /** Which quests stand on the screen has changed, or something about one of them. */
+  private pin(): void {
+    this.pinned = this.pins.shown(this.journal?.quests ?? []);
+    this.tracker.show(this.pinned);
+    this.marks.go(this.pinned.flatMap((q) => (q.to === null ? [] : [q.to.at])));
+  }
+
   /** What the pace picker says: what each pace is for this ant in this world, and which one she is really at. */
   private pace(body: AntBody): void {
     const { kind, mode } = body, settings = this.options.settings.now, { pacedFor } = this;
@@ -307,6 +364,7 @@ export class Hud {
     this.element.classList.toggle('is-arranging', on);
     this.alert.sample(on ? 'Messages show here' : null);
     this.loading.sample(on ? 'Loading land nearby' : null);
+    this.tracker.sample(on);
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {

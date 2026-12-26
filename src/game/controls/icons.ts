@@ -51,5 +51,10 @@ export const ICONS = Object.freeze({
   circle: svg('<circle cx="12" cy="12" r="8.6" fill="currentColor"/>'),
   hexagon: svg('<path d="M12 2.6 20.2 7.3v9.4L12 21.4 3.8 16.7V7.3Z" fill="currentColor"/>'),
   'hexagon-flat': svg('<path d="M2.6 12 7.3 3.8h9.4L21.4 12l-4.7 8.2H7.3Z" fill="currentColor"/>'),
+  /** A sprig with a drop on it: what the Queen asks for. */
+  quest: svg(`${line('M12 21.4V11.6M12 15.4c-3.8.4-6.4-1.2-7.4-4.6 3.8-.6 6.4 1 7.4 4.6ZM12 12.6c3.8.4 6.4-1.2 7.4-4.6-3.8-.6-6.4 1-7.4 4.6Z', 1.9)}<circle cx="12" cy="5.4" r="2.7" fill="currentColor"/>`),
+  /** On the screen, and done. */
+  pin: svg(`<path d="M8.4 2.8h7.2l-.9 6.4 3.3 3.6v1.8H6v-1.8l3.3-3.6-.9-6.4Z" fill="currentColor"/>${line('M12 14.6v6.6', 2)}`),
+  check: svg(line('M4.6 12.8 9.8 18 19.6 6.8', 2.6)),
   caret: svg('<path d="M1.4 2h9.2L6 7.6 1.4 2Z" fill="currentColor"/>', '0 0 12 9'),
 });

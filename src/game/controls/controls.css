@@ -218,6 +218,10 @@
 .hud-north { color: var(--gold); }
 .hud-half { font-size: 12.5px; color: var(--dim); }
 .hud-tick::after { content: ''; position: absolute; left: 50%; top: 7px; width: 1px; height: 7px; background: rgba(246, 226, 190, 0.45); }
+/* Where a quest on the screen is. Each lies as wide as the compass has room, and its mark is in the middle of it. */
+.hud-marks { position: absolute; inset: 0 12px; pointer-events: none; }
+.hud-marks i { position: absolute; inset: 0; will-change: transform; }
+.hud-marks i::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 1.5px; background: var(--gold); box-shadow: 0 0 0 1.5px rgba(30, 20, 12, 0.85); transform: rotate(45deg); }
 .hud-place, .hud-people, .hud-loading, .hud-test {
   font-size: 13px; line-height: 18px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap;
   text-shadow: 0 0 3px rgba(13, 8, 3, 0.95), 0 1px 2px rgba(13, 8, 3, 0.9), 0 0 8px rgba(13, 8, 3, 0.6);
@@ -226,8 +230,52 @@
   padding: 7px 15px; border-radius: 17px; border: 1.6px solid var(--ember); background: rgba(30, 20, 12, 0.84);
   font-size: 14px; line-height: 19px; width: max-content; max-width: 300px; box-sizing: border-box;
 }
+/* What she has just finished. It comes down from under the clock and is gone again soon, always high above her. */
+.hud-done {
+  display: flex; align-items: center; gap: 9px; box-sizing: border-box; max-width: 300px; padding: 6px 15px 6px 11px; border-radius: 17px; border: 1.6px solid var(--gold); background: rgba(30, 20, 12, 0.84);
+  font-size: 15px; line-height: 20px; animation: done-comes 0.28s ease-out;
+}
+.hud-done svg { flex: none; width: 17px; height: 17px; color: var(--gold); }
+.hud-done strong { font-weight: 650; }
+.hud-done span { flex: none; font-weight: 700; color: var(--gold); }
+.hud-done span:empty { display: none; }
+.hud-done.is-going { opacity: 0; transform: translateY(-10px); transition: opacity 0.22s, transform 0.22s; }
+@keyframes done-comes { from { opacity: 0; transform: translateY(-16px); } }
 .hud-test { white-space: pre; }
 .hud-side { position: absolute; top: calc(158px + var(--safe-t)); left: calc(16px + var(--safe-l)); }
+/* What she is at. Its box is as high as three lines, whatever is in it, so that a piece that was moved stays where it was put. */
+.hud-quests { position: absolute; right: calc(14px + var(--safe-r)); top: calc(61px + var(--safe-t)); width: clamp(168px, calc(50vw - 164px - var(--safe-r)), 210px); height: 97px; text-shadow: var(--shade); }
+.quests-plate { box-sizing: border-box; padding: 31px 12px 6px; border-radius: 14px; background: var(--plate); }
+.quests-plate ul { margin: 0; padding: 0; list-style: none; }
+.quests-plate li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 17px; padding-top: 3px; }
+.quests-plate li > span { flex: 1; min-width: 0; }
+.quests-plate li > b { flex: none; font-weight: 650; color: var(--gold); font-variant-numeric: tabular-nums; }
+/* Both can be hit over 44 points, a little past the plate. */
+.quests-head, .quests-fold {
+  position: absolute; top: -5px; height: 44px; margin: 0; padding: 0; display: flex; align-items: center; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
+  border: 0; background: none; color: var(--ink); text-shadow: inherit;
+}
+.quests-head { left: 0; right: 44px; gap: 6px; padding-left: 11px; font-size: 13.5px; font-weight: 700; }
+.quests-head svg { width: 17px; height: 17px; color: var(--gold); }
+.quests-fold { right: 0; width: 44px; justify-content: center; color: var(--gold); }
+.quests-fold svg { width: 13px; height: 10px; transform: rotate(180deg); }
+.quests-fold svg:first-child { display: none; }
+:is(.quests-head, .quests-fold):active { color: var(--ember); }
+.is-folded :is(.quests-plate, .quests-head) { display: none; }
+.is-folded .quests-fold { top: 0; box-sizing: border-box; border-radius: 50%; border: 1.6px solid var(--rim); background: var(--plate); }
+.is-folded .quests-fold svg { display: none; }
+.is-folded .quests-fold svg:first-child { display: block; width: 24px; height: 24px; transform: none; }
+/* Nothing to do for one who has died. */
+.hud-end:not([hidden]) ~ :is(.hud-quests, .hud-queen) { visibility: hidden; }
+/* The Queen speaks, until it is tapped or its time is up: over the pace picker, and above where she stands in the picture. */
+.hud-queen {
+  position: absolute; left: 50%; bottom: 34%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(480px, calc(100vw - 340px)); margin: 0; padding: 8px 18px 9px;
+  pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border-radius: 17px; border: 1.6px solid var(--rim); background: rgba(30, 20, 12, 0.84); color: var(--ink); text-align: center; animation: end-comes 0.4s ease-out;
+}
+.hud-queen p { margin: 0; font-size: 15.5px; line-height: 21px; }
+.hud-queen small { margin-right: 8px; font-size: 13px; font-weight: 650; color: var(--gold); }
+.hud-queen div { margin-top: 3px; font-size: 13px; line-height: 17px; color: var(--dim); }
+.hud-queen strong { margin-right: 7px; font-weight: 650; color: var(--ink); }
 .hud-menu {
   position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + var(--safe-r)); width: 46px; height: 46px; padding: 0;
   display: grid; place-items: center; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
@@ -235,7 +283,7 @@
 }
 .hud-menu svg { width: 24px; height: 24px; }
 .hud-menu:active { background: var(--ember); border-color: #ffd29a; color: #24150a; }
-.hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-needs, .hud-side, .hud-menu) { visibility: hidden; }
+.hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-needs, .hud-quests, .hud-queen, .hud-side, .hud-menu) { visibility: hidden; }
 
 /* When she has died. Under the menu button, so that still works. */
 .hud-end {
@@ -250,8 +298,8 @@
 
 /* ---- Edit controls ----------------------------------------------------- */
 
-.hud.is-arranging .hud-top, .hud.is-arranging .hud-vitals, .hud.is-arranging .hud-needs, .hud.is-arranging .hud-side, .hud.is-arranging .hud-menu { visibility: visible; }
-.hud.is-arranging .panel { display: none; }
+.hud.is-arranging .hud-top, .hud.is-arranging .hud-vitals, .hud.is-arranging .hud-needs, .hud.is-arranging .hud-quests, .hud.is-arranging .hud-side, .hud.is-arranging .hud-menu { visibility: visible; }
+.hud.is-arranging :is(.panel, .hud-done, .hud-queen) { display: none; }
 .arrange { position: fixed; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; background: rgba(13, 11, 8, 0.3); }
 .arrange-item, .arrange-ghost {
   --edge: rgba(241, 230, 208, 0.75); --fill: rgba(241, 230, 208, 0.08);
@@ -463,6 +511,8 @@
 @media (max-width: 760px) {
   .set-row:is(.set-pick, .set-dial) { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
   .set-tabs button { min-width: 108px; }
+  .journal-miles { column-gap: 20px; }
+  .hud-done { gap: 7px; padding: 5px 12px 5px 9px; font-size: 13.5px; }
 }
 /* Narrower still: the pages along the top. */
 @media (max-width: 560px) {
@@ -474,6 +524,39 @@
   .set-tabs button[aria-selected='true'] { box-shadow: none; }
   .set-pages { padding-left: calc(14px + var(--safe-l)); padding-right: calc(14px + var(--safe-r)); }
 }
+
+/* ---- The journal --------------------------------------------------------- */
+
+.journal .set-resume { margin-left: auto; }
+.journal-page { padding-bottom: 4px; }
+.journal-quest {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 62px; column-gap: 16px; align-items: center; width: 100%; box-sizing: border-box; padding: 10px 0; text-align: left;
+  border: 0; border-bottom: 1px solid rgba(241, 230, 208, 0.1); background: none;
+}
+button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
+.journal-quest strong { grid-column: 1; font-size: 16px; font-weight: 650; }
+.journal-quest em { grid-column: 1; margin: 1px 0 4px; font-size: 14px; line-height: 19px; font-style: normal; color: var(--dim); }
+.journal-task { grid-column: 1; font-size: 14.5px; line-height: 19px; font-weight: 600; }
+.journal-task b { margin-left: 9px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+.journal-xp { grid-column: 2; grid-row: 1 / 4; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.journal-quest i { grid-column: 3; grid-row: 1 / 4; display: grid; justify-items: center; gap: 3px; font-style: normal; color: var(--dim); }
+.journal-quest i svg { width: 22px; height: 22px; opacity: 0.55; }
+.journal-quest small { font-size: 12px; line-height: 14px; font-weight: 600; white-space: nowrap; }
+.journal-quest[aria-pressed='true'] i { color: var(--ember); }
+.journal-quest[aria-pressed='true'] i svg { opacity: 1; }
+.journal-quest.is-finished { padding: 8px 0; }
+.journal-quest.is-finished :is(strong, .journal-task, .journal-task b, .journal-xp) { color: var(--dim); font-weight: 600; }
+.journal-quest.is-finished strong { font-size: 15px; }
+.journal-quest.is-finished i svg { width: 19px; height: 19px; opacity: 1; }
+.journal-miles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 34px; }
+.journal-mile { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; padding: 11px 0 12px; border-bottom: 1px solid rgba(241, 230, 208, 0.1); font-variant-numeric: tabular-nums; }
+.journal-mile strong { font-weight: 650; }
+.journal-mile :is(small, span) { justify-self: end; }
+.journal-mile small { font-size: 13px; color: var(--gold); }
+.journal-track { grid-column: 1 / 3; height: 5px; border-radius: 3px; background: rgba(241, 230, 208, 0.16); overflow: hidden; }
+.journal-track > div { height: 100%; background: var(--ember); transform-origin: left; }
+.journal-mile b { font-size: 14px; font-weight: 650; }
+.journal-mile span { font-size: 13px; color: var(--dim); }
 
 /* ---- The stress test and the recorder ----------------------------------- */
 
@@ -504,4 +587,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .picker-caret, .panel-switch i, .panel-switch i::after { transition: none; }
+  .hud-done, .hud-queen { animation: none; }
 }

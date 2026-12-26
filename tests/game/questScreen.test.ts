@@ -1,0 +1,314 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { world } from '../../src/engine/world/coords';
+import { newBody } from '../../src/game/ants/body';
+import { cockpit } from '../../src/game/controls/cockpit';
+import { Hud, type HudFrame } from '../../src/game/controls/Hud';
+import { LayoutBox } from '../../src/game/controls/layout';
+import { Pins } from '../../src/game/controls/pins';
+import { newsOf, reachedWords } from '../../src/game/controls/QuestCards';
+import { bearingTo, turnTo } from '../../src/game/controls/QuestMarks';
+import { grownLife, newLife, type Life } from '../../src/game/life/life';
+import { HOME } from '../../src/game/nest/site';
+import { SAMPLE_JOURNAL, sampleAfter } from '../../src/game/quest/sample';
+import type { Journal } from '../../src/game/quest/view';
+import { SettingsBox } from '../../src/game/settings';
+
+let ui: HTMLElement;
+let hud: Hud;
+const old = (): Life => ({ ...grownLife('a1', 'worker'), lived: 5000, firsts: ['drink:dew'] });
+
+function open(layout?: LayoutBox): Hud {
+  hud = new Hud({ settings: new SettingsBox(), layout, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
+  ui.replaceChildren(hud.element);
+  return hud;
+}
+const frame = (journal: Journal | null | undefined, more: Partial<HudFrame> = {}): HudFrame => ({
+  body: newBody('worker', world(HOME.wx, HOME.wz), 0), life: old(), end: null, topSpeed: 18, place: 'BJ22-b5', clock: '9:00 AM', link: { state: 'solo', players: 1, roundTripMs: null, refused: 0 }, fps: 60, slowest: 41, sharpness: '2x',
+  triangles: { seen: 0, shade: 0 }, loadingSquares: 0, arrived: 1, journal, ...more,
+});
+/** So many seconds of the game, a tenth at a time. */
+const play = (seconds: number, journal: Journal | null, more: Partial<HudFrame> = {}): void => {
+  const f = frame(journal, more);
+  for (let i = 0; i < Math.round(seconds * 10); i++) {
+    vi.advanceTimersByTime(100);
+    hud.update(f);
+  }
+};
+const part = (name: string): HTMLElement => ui.querySelector(`.${name}`) as HTMLElement;
+const all = (what: string): string[] => [...ui.querySelectorAll(what)].map((e) => e.textContent ?? '');
+const lines = (): string[] => all('.quests-plate li');
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['performance'] });
+  localStorage.clear();
+  document.body.innerHTML = '<div id="ui"></div>';
+  ui = document.getElementById('ui') as HTMLElement;
+  Object.assign(cockpit, { panelOpen: false, editing: false, testing: false, bearing: 0 });
+});
+afterEach(() => {
+  hud?.dispose();
+  vi.useRealTimers();
+});
+
+describe('her quests at the edge of the screen', () => {
+  it('are the first three that are open, with how far she is, and nothing where there are none', () => {
+    open();
+    play(0.1, null);
+    expect(part('hud-quests').hidden).toBe(true);
+    play(0.1, SAMPLE_JOURNAL);
+    expect(part('hud-quests').hidden).toBe(false);
+    expect(lines()).toEqual(['Drink some fresh water', 'Eat something sweet', 'Bring food to the store1 / 3']);
+    play(0.1, sampleAfter('first-drink'));
+    expect(lines()).toEqual(['Eat something sweet', 'Bring food to the store1 / 3', 'Climb the tall blade of grass']);
+    play(0.1, sampleAfter(...SAMPLE_JOURNAL.quests.map((q) => q.id)));
+    expect(part('hud-quests').hidden).toBe(true);
+  });
+
+  it('fold to a small mark and back, and are so the next time', () => {
+    open();
+    play(0.1, SAMPLE_JOURNAL);
+    const fold = (): HTMLElement => part('quests-fold');
+    expect(fold().getAttribute('aria-expanded')).toBe('true');
+    fold().click();
+    expect([part('hud-quests').className, fold().getAttribute('aria-expanded'), fold().getAttribute('aria-label')]).toEqual(['hud-quests is-folded', 'false', 'Show your quests']);
+    hud.dispose();
+    open();
+    play(0.1, SAMPLE_JOURNAL);
+    expect(part('hud-quests').classList.contains('is-folded')).toBe(true);
+    fold().click();
+    expect(part('hud-quests').classList.contains('is-folded')).toBe(false);
+  });
+
+  it('are not written anew while nothing changes', async () => {
+    open();
+    const body = newBody('worker', world(HOME.wx, HOME.wz), 0);
+    play(15, SAMPLE_JOURNAL, { body });
+    let writes = 0;
+    const watch = new MutationObserver((list) => {
+      writes += list.length;
+    });
+    watch.observe(ui, { subtree: true, childList: true, characterData: true, attributes: true });
+    play(3, SAMPLE_JOURNAL, { body });
+    await Promise.resolve();
+    expect(writes).toBe(0);
+    watch.disconnect();
+  });
+
+  it('are a piece of the layout: an older one gets them in their usual place, and moves nothing else', () => {
+    localStorage.setItem('dominion.hud', JSON.stringify({ dominionHud: 1, name: 'mine', both: { menu: { from: 'left bottom', x: 40, y: 200, size: 1.5 }, needs: { from: 'right top', x: 120, y: 110, size: 1 } }, ground: {}, air: {} }));
+    const layout = new LayoutBox(), before = JSON.stringify(layout.now());
+    open(layout);
+    play(0.1, SAMPLE_JOURNAL);
+    expect(layout.get('quests')).toBeUndefined();
+    expect(part('hud-quests').style.position).toBe('');
+    expect(layout.get('menu')).toEqual({ from: 'left bottom', x: 40, y: 200, size: 1.5 });
+    expect(JSON.stringify(layout.now())).toBe(before);
+    layout.put('quests', { x: 200, y: 300 }, 1.3);
+    layout.keep();
+    expect(part('hud-quests').style.transform).toContain('scale(1.3)');
+    expect(new LayoutBox().get('quests')).toEqual(layout.get('quests'));
+    expect(layout.get('quests')).toMatchObject({ size: 1.3 });
+  });
+});
+
+describe('which of them stand there', () => {
+  const { quests } = SAMPLE_JOURNAL, now = (pins = new Pins(), of = quests): string[] => pins.shown(of).map((q) => q.id);
+
+  it('is hers to say: off means off, and another one finds room', () => {
+    const pins = new Pins();
+    pins.toggle('sweet-discovery', quests);
+    // The fourth doesn't slip in where she wanted one less.
+    expect(now(pins)).toEqual(['first-drink', 'stock-the-nursery']);
+    pins.toggle('above-the-grass', quests);
+    expect(now(pins)).toEqual(['first-drink', 'stock-the-nursery', 'above-the-grass']);
+    pins.toggle('sweet-discovery', quests);
+    expect(now(pins)).toHaveLength(3);
+    expect(now(pins)).toContain('sweet-discovery');
+    // Kept on the phone.
+    expect(now()).toEqual(now(pins));
+  });
+
+  it('goes on by itself when one is finished', () => {
+    const pins = new Pins();
+    expect(now(pins, sampleAfter('first-drink').quests)).toEqual(['sweet-discovery', 'stock-the-nursery', 'above-the-grass']);
+    for (const q of quests) if (now(pins).includes(q.id)) pins.toggle(q.id, quests);
+    expect(now(pins)).toEqual([]);
+  });
+
+  it('survives rubbish in the phone’s storage', () => {
+    localStorage.setItem('dominion.quests', '{"room":99,"picked":7,"off":[1,null,"first-drink"],"folded":"yes"}');
+    const pins = new Pins();
+    expect([pins.folded, now(pins)]).toEqual([false, ['sweet-discovery', 'stock-the-nursery', 'above-the-grass']]);
+    localStorage.setItem('dominion.quests', '{oops');
+    expect(now()).toHaveLength(3);
+  });
+});
+
+describe('the card for what she has finished', () => {
+  const walked = (j: Journal): Journal => ({ ...j, milestones: j.milestones.map((m) => (m.id === 'walked' ? { ...m, reached: m.reached + 1, next: '10 km' } : m)) });
+  const says = (): string | null => (part('hud-done').hidden ? null : (part('hud-done').textContent ?? '').trim());
+
+  it('comes for a quest and for a milestone, one after another and never two at once', () => {
+    open();
+    play(20, SAMPLE_JOURNAL);
+    expect(says()).toBeNull();
+    const after = walked(sampleAfter('first-drink')), seen: (string | null)[] = [];
+    for (let i = 0; i < 100; i++) {
+      play(0.1, after);
+      if (seen.at(-1) !== says()) seen.push(says());
+    }
+    expect(seen).toEqual(['A First Drink+65 XP', null, 'Milestone: On foot · 1 km', null]);
+  });
+
+  it('stays up for three and a half seconds, and waits while the menu is open', () => {
+    open();
+    play(20, SAMPLE_JOURNAL);
+    const after = sampleAfter('first-drink');
+    play(1, after);
+    part('hud-menu').click();
+    play(10, after);
+    part('panel-resume').click();
+    play(2.2, after);
+    expect(says()).not.toBeNull();
+    play(1, after);
+    expect(says()).toBeNull();
+  });
+
+  it('says nothing of what was finished before she came, or of a world where less is done', () => {
+    open();
+    play(15, sampleAfter('first-drink'));
+    expect(says()).toBeNull();
+    expect(newsOf(sampleAfter('first-drink'), SAMPLE_JOURNAL)).toEqual([]);
+  });
+
+  it('puts a milestone into words', () => {
+    expect([['Drinks', '25'], ['On foot', '10 m'], ['Longest life', '5 days']].map(([title, next]) => reachedWords({ title, next }))).toEqual(['25 drinks', 'On foot · 10 m', 'Longest life · 5 days']);
+  });
+});
+
+describe('the Queen', () => {
+  const card = (): string | null => (part('hud-queen').hidden ? null : part('hud-queen').textContent);
+
+  it('greets somebody who has just hatched with her first quest, for twelve seconds', () => {
+    open();
+    const life = newLife('a1', 'worker');
+    play(0.5, SAMPLE_JOURNAL, { life });
+    expect(card()).toBeNull();
+    play(1, SAMPLE_JOURNAL, { life });
+    expect(card()).toMatch(/^The QueenWelcome, little one\..*A First DrinkDrink some fresh water$/);
+    play(11, SAMPLE_JOURNAL, { life });
+    expect(card()).not.toBeNull();
+    play(1, SAMPLE_JOURNAL, { life });
+    expect(card()).toBeNull();
+  });
+
+  it('greets whoever was here before once, and every new life', () => {
+    open();
+    play(2, sampleAfter('first-drink'));
+    expect(card()).toMatch(/There you are.*Sweet Discovery/);
+    part('hud-queen').click();
+    expect(card()).toBeNull();
+    play(3, SAMPLE_JOURNAL);
+    expect(card()).toBeNull();
+    hud.dispose();
+    open();
+    play(3, SAMPLE_JOURNAL);
+    expect(card()).toBeNull();
+    hud.dispose();
+    open();
+    play(3, SAMPLE_JOURNAL, { life: newLife('a1', 'worker') });
+    expect(card()).toContain('Welcome');
+  });
+});
+
+describe('where to', () => {
+  const marks = (): (string | null)[] => [...ui.querySelectorAll<HTMLElement>('.hud-marks i')].map((m) => (m.hidden ? null : m.style.transform));
+
+  it('is on the compass at its bearing, and at the edge when it is out of sight', () => {
+    const here = world(0, 0);
+    expect([world(0, -10), world(10, 0), world(0, 10), world(-10, 0)].map((to) => bearingTo(here, to))).toEqual([0, 90, 180, 270]);
+    expect([turnTo(350, 10), turnTo(10, 350), turnTo(0, 180)]).toEqual([20, -20, -180]);
+    open();
+    cockpit.bearing = 90;
+    const to = { at: world(HOME.wx + 100, HOME.wz), what: 'blade of grass' }, journal = { ...SAMPLE_JOURNAL, quests: [{ ...SAMPLE_JOURNAL.quests[3], to }] };
+    play(0.1, journal);
+    expect(marks()).toEqual(['translateX(clamp(-50%, 0.0px, 50%))', null, null]);
+    cockpit.bearing = 60;
+    play(0.1, journal);
+    expect(marks()[0]).toBe('translateX(clamp(-50%, 57.0px, 50%))');
+    // Right at it there is no way to go any more, and a quest that is off the screen has no mark.
+    play(0.1, journal, { body: newBody('worker', world(HOME.wx + 99, HOME.wz), 0) });
+    expect(marks()).toEqual([null, null, null]);
+    new Pins().toggle('above-the-grass', journal.quests);
+    hud.dispose();
+    open();
+    play(0.1, journal);
+    expect(marks()).toEqual([null, null, null]);
+  });
+});
+
+describe('the journal', () => {
+  const tabs = (): string[] => all('.journal [role="tab"]');
+  const turn = (label: string): void => [...ui.querySelectorAll<HTMLElement>('.journal [role="tab"]')].find((t) => t.textContent === label)?.click();
+
+  it('opens from the quests’ head and from the menu, stills the game, and goes back', () => {
+    open();
+    play(0.1, SAMPLE_JOURNAL);
+    part('quests-head').click();
+    expect([part('journal').hidden, cockpit.panelOpen]).toEqual([false, true]);
+    (part('journal').querySelector('.set-back') as HTMLElement).click();
+    expect([part('journal').hidden, part('panel-home').hidden]).toEqual([true, false]);
+    part('panel-journal').click();
+    (part('journal').querySelector('.set-resume') as HTMLElement).click();
+    expect([part('panel').hidden, cockpit.panelOpen]).toEqual([true, false]);
+  });
+
+  it('has a tab only for what there is, and the finished below', () => {
+    open();
+    const { quests, milestones } = sampleAfter('first-drink');
+    play(0.1, { quests, milestones });
+    part('quests-head').click();
+    expect(tabs()).toEqual(['Story', 'Local', 'Colony', 'Milestones']);
+    expect(all('.journal-quest strong')).toEqual(['Sweet Discovery', 'A First Drink']);
+    expect(all('.journal-quest.is-finished strong')).toEqual(['A First Drink']);
+    turn('Colony');
+    expect(part('journal-quest').textContent).toMatch(/Stock the Nursery“My larvae.*”Bring food to the store1 \/ 3\+100 XP/);
+    turn('Milestones');
+    expect(all('.journal-mile')).toContain('Drinks1 reached12Next: 25');
+    expect(all('.journal-mile')).toContain('Regions explored5 reached30All reached');
+    play(0.1, { quests: quests.filter((q) => q.layer === 'personal'), milestones: [] });
+    expect(tabs()).toEqual(['Story']);
+  });
+
+  it('puts a quest on the screen and takes it off with a tap', () => {
+    open();
+    play(0.1, SAMPLE_JOURNAL);
+    part('quests-head').click();
+    expect(part('journal-quest').getAttribute('aria-pressed')).toBe('true');
+    part('journal-quest').click();
+    expect([part('journal-quest').getAttribute('aria-pressed'), lines().length]).toEqual(['false', 2]);
+    part('journal-quest').click();
+    expect([part('journal-quest').getAttribute('aria-pressed'), lines()[0]]).toEqual(['true', 'Drink some fresh water']);
+  });
+
+  it('leaves nothing behind when it is closed, however often', () => {
+    open();
+    play(15, SAMPLE_JOURNAL);
+    const count = (): number => document.querySelectorAll('*').length, before = count();
+    for (let i = 0; i < 50; i++) {
+      part('quests-head').click();
+      for (const t of ['Local', 'Milestones', 'Story']) turn(t);
+      expect(count()).toBeGreaterThan(before);
+      (part('journal').querySelector('.set-resume') as HTMLElement).click();
+    }
+    expect(count()).toBe(before);
+  });
+
+  it('isn’t offered while nothing is known of any quests', () => {
+    open();
+    play(0.1, null);
+    part('hud-menu').click();
+    expect(part('panel-journal').hidden).toBe(true);
+  });
+});

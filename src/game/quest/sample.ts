@@ -1,0 +1,52 @@
+/**
+ * A JOURNAL TO DRAW FROM, for tests and for pictures of the screens. Nobody plays with it: what the game shows is made
+ * out of her profile.
+ *
+ * Pure.
+ */
+import { world, type WorldPoint } from '../../engine/world/coords';
+import { HOME } from '../nest/site';
+import type { Journal, MilestoneRow, QuestRow } from './view';
+
+const near = (dx: number, dz: number): WorldPoint => world(HOME.wx + dx, HOME.wz + dz);
+
+const QUESTS: readonly QuestRow[] = [
+  {
+    id: 'first-drink', title: 'A First Drink', why: 'Water keeps us all alive, little one. Find a drop of dew and drink.', task: 'Drink some fresh water',
+    layer: 'personal', done: 0, of: 1, finished: false, xp: 65, to: null,
+  },
+  {
+    id: 'sweet-discovery', title: 'Sweet Discovery', why: 'Sweetness gives you the strength to work. The flowers and the aphids have plenty of it.', task: 'Eat something sweet',
+    layer: 'personal', done: 0, of: 1, finished: false, xp: 45, to: null,
+  },
+  {
+    id: 'stock-the-nursery', title: 'Stock the Nursery', why: 'My larvae can’t look for food themselves. Bring some home, and lay it down in our store.', task: 'Bring food to the store',
+    layer: 'colony', done: 1, of: 3, finished: false, xp: 100, to: { at: near(6, 14), what: 'food store' },
+  },
+  {
+    id: 'above-the-grass', title: 'Above the Grass', why: 'From high up you see what no one on the ground can. Climb, and look round.', task: 'Climb the tall blade of grass',
+    layer: 'local', done: 0, of: 1, finished: false, xp: 75, to: { at: near(-140, 60), what: 'blade of grass' },
+  },
+];
+
+const MILESTONES: readonly MilestoneRow[] = [
+  { id: 'drinks', title: 'Drinks', now: '12', next: '25', share: 0.35, reached: 1 },
+  { id: 'meals', title: 'Meals', now: '3', next: '5', share: 0.6, reached: 0 },
+  { id: 'drunk', title: 'Water drunk', now: '640', next: '1,000', share: 0.64, reached: 0 },
+  { id: 'eaten', title: 'Food eaten', now: '118', next: '1,000', share: 0.118, reached: 0 },
+  { id: 'walked', title: 'On foot', now: '124 m', next: '1 km', share: 0.03, reached: 3 },
+  { id: 'flown', title: 'In the air', now: '0 m', next: '1 m', share: 0, reached: 0 },
+  { id: 'played', title: 'Time played', now: '3 h 20 min', next: '6 h', share: 0.47, reached: 3 },
+  { id: 'longest', title: 'Longest life', now: '2 days', next: '5 days', share: 0.25, reached: 1 },
+  { id: 'delivered', title: 'Food brought home', now: '1', next: '5', share: 0.2, reached: 0 },
+  { id: 'regions', title: 'Regions explored', now: '30', next: '', share: 1, reached: 5 },
+];
+
+/** All four open, one of them begun. */
+export const SAMPLE_JOURNAL: Journal = Object.freeze({ quests: QUESTS, milestones: MILESTONES });
+
+/** The same with these finished. */
+export const sampleAfter = (...ids: readonly string[]): Journal => {
+  const quests = QUESTS.map((q) => (ids.includes(q.id) ? { ...q, done: q.of, finished: true } : q));
+  return { quests: [...quests.filter((q) => !q.finished), ...quests.filter((q) => q.finished)], milestones: MILESTONES };
+};
