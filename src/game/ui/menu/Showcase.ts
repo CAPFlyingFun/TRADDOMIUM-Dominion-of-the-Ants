@@ -26,8 +26,8 @@ export interface Shown {
 
 /** Seconds from one picture to the next. */
 const EVERY = 1 / 30;
-/** How far off the eye is, in her lengths, at its nearest and its farthest, and to begin with; how high it looks from, radians. */
-const FAR = { near: 1.25, far: 3.4, start: 2.15 } as const, HIGH = { low: 0.06, high: 0.75, start: 0.2 } as const;
+/** How far off the eye is, in her lengths, at its nearest and its farthest, and to begin with: never so near that it is among her feelers or wings. And how high it looks from, radians: that never changes, so she always stands on her log. */
+const FAR = { near: 1.5, far: 3.4, start: 2.15 } as const, HIGH = 0.2;
 /** She stands to begin with as she does on the paintings, turned a little to the eye, radians. */
 const TURNED = -2.05;
 /** Where in the picture she is: this share of its width right of the middle, and of its height below it, so that she stands on the moss. */
@@ -48,10 +48,9 @@ export class Showcase {
   private view: AntView | null = null;
   private shown: Shown | null = null;
   private turned = TURNED;
-  private high: number = HIGH.start;
   private away: number = FAR.start;
   /** Where those are on their way to: a flick runs out softly. */
-  private readonly to = { turned: TURNED, high: HIGH.start as number, away: FAR.start as number };
+  private readonly to = { turned: TURNED, away: FAR.start as number };
   private walked = 0;
   private wait = 0;
   private wide = 1;
@@ -87,10 +86,9 @@ export class Showcase {
     this.wait = 0;
   }
 
-  /** A finger went so far over the glass, points. */
-  turn(dx: number, dy: number): void {
-    this.to.turned += dx * 0.011;
-    this.to.high = Math.min(HIGH.high, Math.max(HIGH.low, this.to.high + dy * 0.006));
+  /** A finger went so far to the side, points: the side of her that is under it goes along (Joshua, 2026-12-26). She turns round, and never over. */
+  turn(dx: number): void {
+    this.to.turned -= dx * 0.011;
   }
 
   /** Over 1 is nearer. */
@@ -128,7 +126,6 @@ export class Showcase {
     this.wait = Math.max(0, this.wait + EVERY);
     const k = 1 - Math.exp(-step / 0.09), grown = SMALLEST + (1 - SMALLEST) * shown.growth;
     this.turned += (to.turned - this.turned) * k;
-    this.high += (to.high - this.high) * k;
     this.away += (to.away - this.away) * k;
     // In her own length, whatever she is: she fills the stage, and the young ones a little less of it.
     const long = bodyLength({ kind: shown.kind, growth: 1 }, DEFAULT_SETTINGS), at = toWorld(local(0, 0));
@@ -144,8 +141,8 @@ export class Showcase {
   }
 
   private aim(long: number): void {
-    const { camera } = this, far = this.away * long, flat = Math.cos(this.high) * far;
-    camera.position.set(Math.sin(this.turned) * flat, Math.sin(this.high) * far + 0.12 * long, Math.cos(this.turned) * flat);
+    const { camera } = this, far = this.away * long, flat = Math.cos(HIGH) * far;
+    camera.position.set(Math.sin(this.turned) * flat, Math.sin(HIGH) * far + 0.12 * long, Math.cos(this.turned) * flat);
     camera.lookAt(0, 0.12 * long, 0);
     camera.near = long * 0.05;
     camera.far = long * 20;
