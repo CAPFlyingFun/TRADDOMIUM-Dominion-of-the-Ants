@@ -1,7 +1,7 @@
 /** What nestmates want to do, and when: their days, their needs, and who comes when somebody calls. */
 import { describe, expect, it } from 'vitest';
-import { COLONY } from '../../src/game/colony/contract';
-import { answers, chooses, COLONY_NUMBERS, dayOf, dice, WISHES, type AtHome, type Hearer, type Wish } from '../../src/game/colony/mind';
+import { COLONY, folkOf, matePartsOf, WISHES, type Wish } from '../../src/game/colony/contract';
+import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Hearer } from '../../src/game/colony/mind';
 
 const ALL: AtHome = { at: () => 0, has: () => true, company: true }, WELL = { food: 1, water: 1 };
 const at = (seconds: number, seed = 1) => COLONY.map((kind, i) => dayOf(seed, i + 1, kind, seconds));
@@ -41,7 +41,7 @@ describe('their days', () => {
       return out;
     };
     const worker = count('worker'), soldier = count('soldier'), all = (c: Record<Wish, number>): number => Object.values(c).reduce((a, b) => a + b, 0) - c.rests;
-    expect((worker.explores + worker.seed + worker.sweet + worker.dew) / all(worker)).toBeGreaterThan(0.75);
+    expect((worker.tends + worker.explores + worker.seed + worker.sweet + worker.dew) / all(worker)).toBeGreaterThan(0.75);
     expect((soldier.guards + soldier.patrols + soldier.escorts) / all(soldier)).toBeGreaterThan(0.75);
     for (const w of WISHES) if (w !== 'meat') expect([w, worker[w] > 0, soldier[w] > 0]).toEqual([w, true, true]);
   });
@@ -67,6 +67,17 @@ describe('what she does next', () => {
     expect(many('rests', { ...ALL, at: (w) => (w === 'rests' ? 9 : 0) }).has('rests')).toBe(false);
     // There is always something.
     expect([...many('seed', { at: () => 99, has: () => false, company: false })]).toEqual(['explores']);
+  });
+
+  it('is only what is done in her nest: in the tutorial anthill nobody goes out', () => {
+    const { kinds, may } = folkOf('n:1'), done = new Set<Wish>();
+    expect([folkOf('n:0').kinds, folkOf('n:41').kinds.length, kinds.length]).toEqual([COLONY, 12, 4]);
+    expect([matePartsOf('c:n:1:2')?.kind, matePartsOf('c:n:1:5'), matePartsOf('c:n:0:5')?.kind]).toEqual(['soldier', null, 'worker']);
+    kinds.forEach((kind, i) => {
+      for (let t = 0; t < 9000; t += 45) done.add(dayOf(1, i + 1, kind, t, may).wish);
+      for (let k = 0; k < 40; k += 1) for (const at of [0, 9]) done.add(chooses(kind, day('explores'), { food: 0.2, water: 0.2 }, { ...ALL, may, at: () => at }, (k + 0.5) / 40));
+    });
+    expect([...done].sort()).toEqual(['guards', 'rests', 'tends']);
   });
 
   it('is the same roll of the dice on every phone', () => {

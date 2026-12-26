@@ -2,6 +2,7 @@
  * WHAT NESTMATES DO, each errand from setting out to being done with it. Everything that is taken, eaten or brought home is
  * asked of the host in her name, and comes to something only when the host says so.
  *
+ *   tends      from room to room in the nest, seeing to the brood, the queen and the store
  *   explores   from place to place round the nest, stopping to feel about her
  *   seed       looks for a seed, takes it home in her jaws and lays it down in the store
  *   sweet      honeydew or sap: has some herself, fills her crop, and gives it to the store
@@ -29,8 +30,8 @@ import type { Nest } from '../nest/Nest';
 import type { FloorPlace } from '../nest/plan';
 import type { Place } from '../trail/path';
 import { set, v3, type Vec3 } from '../vec';
-import type { Activity } from './contract';
-import { COLONY_NUMBERS, dice, type Day, type Wish } from './mind';
+import type { Activity, Wish } from './contract';
+import { COLONY_NUMBERS, dice, type Day } from './mind';
 import { guardPosts, patrolTo, restPlaces, roomPlace, wanderTo, type Post } from './places';
 import type { Walker } from './Walker';
 
@@ -121,6 +122,17 @@ function* explores(w: Walker, c: Around): Work {
     if (!(yield* w.goes({ at, height: c.heightAt(at) }, 2.5, strolls(w)))) return;
     w.doing = 'explores';
     yield* feels(w, stays.explores, 50 + i);
+  }
+}
+
+/** From room to room, seeing to the brood, the queen and the store. */
+function* tends(w: Walker, c: Around): Work {
+  const { until } = c.dayOf(w), rooms = (['nursery', 'queen', 'food', 'nursery', 'hall'] as const).filter((name) => c.nest.plan.rooms.some((r) => r.name === name)), start = Math.floor(dice(c.site.seed, w.n, 45 + w.chosen) * rooms.length);
+  for (let i = 0; i < 6 && (i < 2 || c.seconds < until); i += 1) {
+    sets(w, 'tends');
+    if (!(yield* w.goes(floorOf(c, roomPlace(c.nest.plan, rooms[(start + i) % rooms.length], c.site.seed, w.n, w.chosen * 8 + i)), 0.9, strolls(w)))) return;
+    w.doing = 'tends';
+    yield* feels(w, stays.tends, 30 + i, [1.5, 3.5]);
   }
 }
 
@@ -351,7 +363,7 @@ function* rests(w: Walker, c: Around): Work {
 }
 
 const ERRANDS: Readonly<Record<Wish, (w: Walker, c: Around) => Work>> = {
-  explores, seed: fetchesSeed, sweet: (w, c) => fetchesMeal(w, c, 'sweet'), dew: (w, c) => fetchesMeal(w, c, 'dew'), meat: fetchesMeat, guards, patrols, escorts, rests,
+  tends, explores, seed: fetchesSeed, sweet: (w, c) => fetchesMeal(w, c, 'sweet'), dew: (w, c) => fetchesMeal(w, c, 'dew'), meat: fetchesMeat, guards, patrols, escorts, rests,
 };
 
 export const errandOf = (w: Walker, c: Around): Work => ERRANDS[w.wish](w, c);
@@ -366,7 +378,7 @@ export function placeByDay(w: Walker, c: Around, isFree: (at: WorldPoint) => boo
   if (w.wish === 'guards') {
     return standsAt(c, c.postOf(w, guardPosts(plan)));
   }
-  for (let i = 0; i < 9; i += 1) {
+  for (let i = 0; i < 9 && w.wish !== 'tends'; i += 1) {
     const at = (w.wish === 'patrols' ? patrolTo : wanderTo)(c.site, w.n, piece, i);
     if (c.isGood(at) && isFree(at) && Math.hypot(at.wx - c.site.at.wx, at.wz - c.site.at.wz) <= ranges.far) return { at, height: c.heightAt(at) };
   }

@@ -1,6 +1,7 @@
 /**
  * WHO KEEPS THE NESTMATES: the host's part of a colony (`contract.ts`). Who there is in a nest, how it is with each of them, what
- * she is at and where she was last. There is one dozen to a nest, whoever asks and however often.
+ * she is at and where she was last. There is one dozen to a nest, whoever asks and however often (or whoever else lives there:
+ * `folkOf`).
  *
  * WHO WALKS THEM. A phone that has a nest dug near its ant offers to (`offer`). The first who does walks them; the others wait, and
  * when that phone goes elsewhere, leaves or falls silent the next one takes over where they stand. With nobody near, nobody
@@ -26,7 +27,7 @@ import { copyWirePose, newWirePose, STEPS_PER_CM, type WirePose } from '../net/p
 import type { HostMessage } from '../net/protocol';
 import type { WorldSettings } from '../settings';
 import { addressOf } from '../ground/thingName';
-import { COLONY, mateName, matePartsOf, type Activity, type MateReport, type MateState } from './contract';
+import { folkOf, mateName, matePartsOf, type Activity, type MateReport, type MateState } from './contract';
 import { COLONY_NUMBERS } from './mind';
 import { readMate } from './readMate';
 
@@ -86,7 +87,7 @@ export interface HouseholdOut<W> {
 }
 
 function newMate(nest: string, n: number, life?: Life): Mate {
-  const id = mateName(nest, n), ant = COLONY[n - 1];
+  const id = mateName(nest, n), ant = folkOf(nest).kinds[n - 1];
   return { id, ant, nest, n, life: life ?? grownLife(id, ant, null, nest), resting: false, wakeAt: null, ateAt: -Infinity, doing: 'rests', pose: newWirePose(), footing: newWirePose(), placed: false, holding: null, laid: null };
 }
 
@@ -146,7 +147,7 @@ export class Household<W extends object> {
 
   private house(nest: string): House<W> {
     let h = this.houses.get(nest);
-    if (h === undefined) this.houses.set(nest, h = { nest, mates: COLONY.map((_, i) => newMate(nest, i + 1)), walker: null, could: [], at: -1, toldAt: -Infinity, brought: [] });
+    if (h === undefined) this.houses.set(nest, h = { nest, mates: folkOf(nest).kinds.map((_, i) => newMate(nest, i + 1)), walker: null, could: [], at: -1, toldAt: -Infinity, brought: [] });
     if (this.houses.size > MOST_HOUSES) {
       const old = [...this.houses.values()].filter((o) => o !== h && o.walker === null).sort((a, b) => a.at - b.at)[0] as House<W> | undefined;
       if (old !== undefined) this.houses.delete(old.nest);

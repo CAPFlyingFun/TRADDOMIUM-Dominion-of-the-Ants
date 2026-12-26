@@ -7,7 +7,7 @@
  *
  * Pure.
  */
-import { matePartsOf, mateName, QUIET, COLONY, type Call, type CallNow, type MateReport, type MateState } from '../colony/contract';
+import { matePartsOf, mateName, QUIET, folkOf, type Call, type CallNow, type MateReport, type MateState } from '../colony/contract';
 import type { Ask } from '../life/happenings';
 import { grownLife, type Life } from '../life/life';
 import type { Vec3 } from '../vec';
@@ -172,7 +172,7 @@ export class MateLine {
     if (this.walks?.nest === nest) return;
     if (this.crowdOf !== nest) {
       this.crowdOf = nest;
-      this.crowd.setPeople(COLONY.map((ant, i) => ({ id: mateName(nest, i + 1), name: 'Nestmate', ant, color: COLOUR })));
+      this.crowd.setPeople(folkOf(nest).kinds.map((ant, i) => ({ id: mateName(nest, i + 1), name: 'Nestmate', ant, color: COLOUR })));
     }
     for (const { n, pose } of mates) this.crowd.hear(mateName(nest, n), stampMs, pose, hostNow);
   }

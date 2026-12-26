@@ -21,8 +21,7 @@ import { newHit, type SurfaceWorld } from '../ground/surface';
 import type { WorldSettings } from '../settings';
 import type { PathWorld, Place } from '../trail/path';
 import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
-import type { Activity } from './contract';
-import type { Wish } from './mind';
+import type { Activity, Wish } from './contract';
 import { Route, type Trodden } from './route';
 
 /** Somebody who may be in her way. */

@@ -16,13 +16,10 @@
 import { stableHash } from '../../engine/world/random';
 import type { AntKindId } from '../ants/kinds';
 import numbers from '../data/colony.json';
-import type { Activity } from './contract';
+import { WISHES, type Activity, type Wish } from './contract';
 
 export const COLONY_NUMBERS = numbers;
 
-/** What she can set out for. `seed`, `sweet`, `dew` and `meat` are looked for, taken home and put where they belong. */
-export const WISHES = ['explores', 'seed', 'sweet', 'dew', 'meat', 'guards', 'patrols', 'escorts', 'rests'] as const;
-export type Wish = (typeof WISHES)[number];
 type Work = Exclude<Wish, 'rests'>;
 const WORK = WISHES.filter((w): w is Work => w !== 'rests');
 
@@ -50,13 +47,15 @@ function likely(kind: AntKindId, roll: number, weigh: (work: Work) => number): W
   return WORK[weights.length - 1];
 }
 
-/** `seed`: her nest's. `seconds`: how old the world is. */
-export function dayOf(seed: number, n: number, kind: AntKindId, seconds: number): Day {
+const EVERYTHING: ReadonlySet<Wish> = new Set(WISHES);
+
+/** `seed`: her nest's. `seconds`: how old the world is. `may`: what is done in that nest at all. */
+export function dayOf(seed: number, n: number, kind: AntKindId, seconds: number, may: ReadonlySet<Wish> = EVERYTHING): Day {
   const cycle = between(rhythm.cycle, dice(seed, n, 1)), rests = cycle * between(rhythm.rests, dice(seed, n, 2)), at = seconds + cycle * dice(seed, n, 3), round = Math.floor(at / cycle), into = at - round * cycle, start = seconds - into;
   if (into < rests) return { wish: 'rests', from: start, until: start + rests, piece: round * 8 };
   const slots = Math.round(between(rhythm.slots, dice(seed, n, 10 + round))), long = (cycle - rests) / slots, slot = Math.min(slots - 1, Math.floor((into - rests) / long)), piece = round * 8 + slot + 1;
   // Something dead lies about only now and then: no day is built on it.
-  return { wish: likely(kind, dice(seed, n, 100 + piece), (w) => (w === 'meat' ? 0 : 1)) as Work, from: start + rests + slot * long, until: start + rests + (slot + 1) * long, piece };
+  return { wish: likely(kind, dice(seed, n, 100 + piece), (w) => (w === 'meat' || !may.has(w) ? 0 : 1)) ?? 'rests', from: start + rests + slot * long, until: start + rests + (slot + 1) * long, piece };
 }
 
 /** How it is with her, 0..1. */
@@ -73,16 +72,18 @@ export interface AtHome {
   has(wish: 'seed' | 'sweet' | 'dew' | 'meat'): boolean;
   /** There is somebody out there to go along with. */
   readonly company: boolean;
+  /** What is done in this nest at all. Left out: everything. */
+  readonly may?: ReadonlySet<Wish>;
 }
 
 /** `roll`: 0..1, another one each time she is asked. */
 export function chooses(kind: AntKindId, day: Day, her: Having, home: AtHome, roll: number): Wish {
-  const can = (w: Work): boolean => home.at(w) < most[w] && (w === 'escorts' ? home.company : w === 'seed' || w === 'sweet' || w === 'dew' || w === 'meat' ? home.has(w) : true);
+  const { may = EVERYTHING } = home, can = (w: Work): boolean => may.has(w) && home.at(w) < most[w] && (w === 'escorts' ? home.company : w === 'seed' || w === 'sweet' || w === 'dew' || w === 'meat' ? home.has(w) : true);
   // What she needs herself comes before everything.
-  if (her.water < needs.enough && her.water <= her.food && home.has('dew')) return 'dew';
-  if (her.food < needs.enough && home.has('sweet')) return 'sweet';
+  if (may.has('dew') && her.water < needs.enough && her.water <= her.food && home.has('dew')) return 'dew';
+  if (may.has('sweet') && her.food < needs.enough && home.has('sweet')) return 'sweet';
   if (day.wish === 'rests' && home.at('rests') < most.rests) return 'rests';
-  return likely(kind, roll, (w) => (can(w) ? (w === day.wish ? numbers.today : 1) : 0)) ?? 'explores';
+  return likely(kind, roll, (w) => (can(w) ? (w === day.wish ? numbers.today : 1) : 0)) ?? (may.has('explores') ? 'explores' : 'rests');
 }
 
 /** What others see her at while she is on her way to what she set out for. */

@@ -68,7 +68,8 @@ export function guardPosts(plan: NestPlan): readonly Post[] {
     const l = Math.hypot(out.x, out.z) || 1, x = out.x / l, z = out.z / l, side = (radius + 1.7) * (i % 2 === 0 ? 1 : -1);
     return { inside: false, at: v3(at.x + x * 1.2 - z * side, at.y, at.z + z * 1.2 + x * side), looks: v3(x, 0, z) };
   });
-  return [by('nursery', 1), by('food', -1), mouths[0], by('queen', 1), ...mouths.slice(1)];
+  // A nest that is closed has no mouth to guard.
+  return [by('nursery', 1), by('food', -1), ...mouths.slice(0, 1), by('queen', 1), ...mouths.slice(1)];
 }
 
 const from = ({ at }: NestSite, turn: number, far: number): WorldPoint => world(at.wx + Math.cos(turn) * far, at.wz + Math.sin(turn) * far);

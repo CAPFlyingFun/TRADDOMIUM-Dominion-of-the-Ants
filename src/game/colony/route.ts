@@ -60,9 +60,9 @@ interface Leg {
   readonly felt: boolean;
 }
 
-/** The mouth that makes the shortest way between a place in the nest and one outside. */
-export function mouthBetween(plan: NestPlan, inside: Vec3, outside: Vec3): NestPlan['mouths'][number] {
-  let best = plan.mouths[0], least = Infinity;
+/** The mouth that makes the shortest way between a place in the nest and one outside. Null: this nest is closed. */
+export function mouthBetween(plan: NestPlan, inside: Vec3, outside: Vec3): NestPlan['mouths'][number] | null {
+  let best: NestPlan['mouths'][number] | null = null, least = Infinity;
   for (const m of plan.mouths) {
     const far = Math.hypot(m.at.x - inside.x, m.at.y - inside.y, m.at.z - inside.z) * 1.6 + Math.hypot(m.at.x - outside.x, m.at.z - outside.z);
     if (far >= least) continue;
@@ -88,6 +88,10 @@ export class Route {
     else if (!inside.from && !inside.to) this.over(from, to, felt);
     else {
       const [home, away] = inside.from ? [from, to] : [to, from], m = mouthBetween(nest.plan, here(home), here(away));
+      if (m === null) {
+        this.within(from, to);
+        return;
+      }
       const mouth: Place = { at: world(nest.at.wx + m.at.x, nest.at.wz + m.at.z), height: nest.base + m.at.y }, l = Math.hypot(m.out.x, m.out.z) || 1, k = (m.radius + OUTSIDE) / l;
       const at = world(mouth.at.wx + m.out.x * k, mouth.at.wz + m.out.z * k), rim: Place = { at, height: place.heightAt(at) };
       if (inside.from) {

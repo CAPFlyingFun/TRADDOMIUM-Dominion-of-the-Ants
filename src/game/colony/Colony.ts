@@ -52,9 +52,9 @@ import { WET_SAND, type WorldSettings } from '../settings';
 import type { PathWorld, Place } from '../trail/path';
 import { v3, type Vec3 } from '../vec';
 import { CallState } from './calls';
-import { COLONY, mateName, type Activity, type Call, type CallNow, type ColonyCost, type MateReport } from './contract';
+import { folkOf, mateName, type Activity, type Call, type CallNow, type ColonyCost, type Folk, type MateReport, type Wish } from './contract';
 import { carriesOn, errandOf, goesBackFor, placeByDay, type Around, type Find, type Meal } from './errands';
-import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Day, type Wish } from './mind';
+import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Day } from './mind';
 import type { Post } from './places';
 import { mouthBetween, Trodden } from './route';
 import { Walker, type Body, type Grounds } from './Walker';
@@ -234,7 +234,12 @@ export class Colony implements Around, Grounds {
   }
 
   dayOf(w: Walker): Day {
-    return dayOf(this.site.seed, w.n, w.kind, this.seconds);
+    return dayOf(this.site.seed, w.n, w.kind, this.seconds, this.folk.may);
+  }
+
+  /** Who lives in this nest, and what they may do. */
+  private get folk(): Folk {
+    return folkOf(this.site.name);
   }
 
   ask(w: Walker, ask: Ask): void {
@@ -402,7 +407,8 @@ export class Colony implements Around, Grounds {
     this.began = began;
     mates.offer(f.many > 0 ? site.name : null);
     if (mates.walks !== this.walks) this.begin(mates.walks);
-    if (this.walkers.length > f.many || (this.walks !== null && this.walkers.length < f.many)) this.count(f.many);
+    const many = Math.min(f.many, this.folk.kinds.length);
+    if (this.walkers.length > many || (this.walks !== null && this.walkers.length < many)) this.count(many);
     if (this.walkers.length === 0) return;
     const far = Math.hypot(f.her.at.wx - site.at.wx, f.her.at.wz - site.at.wz), busy = [...this.calls.values()].some((c) => c.team.length > 0);
     if (far > AWAKE && !busy) {
@@ -453,7 +459,7 @@ export class Colony implements Around, Grounds {
     if (walks === null || walks.nest !== this.site.name) return;
     for (const w of this.walkers.splice(many)) this.drop(w);
     while (this.walkers.length < many) {
-      const n = this.walkers.length + 1, w = new Walker(mateName(walks.nest, n), n, COLONY[n - 1], this), state = walks.mates.find((m) => m.n === n);
+      const n = this.walkers.length + 1, w = new Walker(mateName(walks.nest, n), n, this.folk.kinds[n - 1], this), state = walks.mates.find((m) => m.n === n);
       this.walkers.push(w);
       w.piece = this.dayOf(w).piece;
       w.wish = this.dayOf(w).wish;
@@ -485,7 +491,7 @@ export class Colony implements Around, Grounds {
     if (this.hasInJaws(w) !== null) this.letGo(w);
     const day = this.dayOf(w), { her, eye } = this.f, out = !this.holds(her.at, her.height + 0.2);
     w.piece = day.piece;
-    w.wish = this.can(w, day.wish) ? day.wish : 'explores';
+    w.wish = this.can(w, day.wish) ? day.wish : this.folk.may.has('explores') ? 'explores' : 'rests';
     w.chosen += 1;
     const { at, height } = placeByDay(w, this, (p) => !out || Math.min(Math.hypot(p.wx - her.at.wx, p.wz - her.at.wz), Math.hypot(p.wx - eye.at.wx, p.wz - eye.at.wz)) > fadeReach(w.length, this.f.length).gone + SPARE);
     const turn = dice(this.site.seed, w.n, 30 + w.chosen) * Math.PI * 2;
@@ -520,7 +526,7 @@ export class Colony implements Around, Grounds {
     w.left = null;
     const home: AtHome = {
       at: (wish) => this.walkers.reduce((sum, o) => sum + (o !== w && o.wish === wish ? 1 : 0), 0),
-      has: (wish) => this.has(wish) && (wish !== 'meat' || this.remains !== null) && (wish !== 'sweet' || this.sweets === null || this.sweets.length > 0), company: this.has('escorts') && this.company(w) !== null,
+      has: (wish) => this.has(wish) && (wish !== 'meat' || this.remains !== null) && (wish !== 'sweet' || this.sweets === null || this.sweets.length > 0), company: this.has('escorts') && this.company(w) !== null, may: this.folk.may,
     };
     w.wish = chooses(w.kind, day, this.lifeOf(w), home, dice(this.site.seed, w.n, 1000 + w.chosen * 7 + day.piece));
     w.work = errandOf(w, this);
@@ -629,7 +635,7 @@ export class Colony implements Around, Grounds {
     if (within && there) return long(a, b);
     if (!within && !there) return flat(a, b);
     const [inside, outside] = within ? [a, b] : [b, a], m = mouthBetween(nest.plan, inside, outside);
-    return long(inside, m.at) + flat(m.at, outside);
+    return m === null ? Infinity : long(inside, m.at) + flat(m.at, outside);
   }
 
   private passCalls(dt: number): void {
@@ -652,13 +658,13 @@ export class Colony implements Around, Grounds {
   private count_(close: number, thinks: number, moves: number): void {
     const doing: Partial<Record<Activity, number>> = {};
     for (const w of this.walkers) doing[w.doing] = (doing[w.doing] ?? 0) + 1;
-    this.cost_ = { population: COLONY.length, awake: this.walkers.length, close, drawn: 0, answering: [...this.calls.values()].reduce((sum, c) => sum + c.team.length, 0), doing, thinks, moves };
+    this.cost_ = { population: this.folk.kinds.length, awake: this.walkers.length, close, drawn: 0, answering: [...this.calls.values()].reduce((sum, c) => sum + c.team.length, 0), doing, thinks, moves };
   }
 
   /** `drawn`: how many of them are in the picture, and `limbs`: ms their legs and feelers took. */
   cost(drawn: number, limbs: number): ColonyCost {
     const { cost_: c } = this;
-    return c === null ? { population: this.walks === null ? 0 : COLONY.length, awake: 0, close: 0, drawn, answering: 0, doing: {}, thinks: 0, moves: limbs } : { ...c, drawn, moves: c.moves + limbs };
+    return c === null ? { population: this.walks === null ? 0 : this.folk.kinds.length, awake: 0, close: 0, drawn, answering: 0, doing: {}, thinks: 0, moves: limbs } : { ...c, drawn, moves: c.moves + limbs };
   }
 
   /** What each of them is at, for the tests and whoever looks. */
