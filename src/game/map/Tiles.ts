@@ -8,12 +8,12 @@
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { cellKey, distanceToCell, type ObjectCellId } from '../../engine/world/objects/cells';
-import { populateCell, type CellPopulation } from '../../engine/world/objects/populate';
+import { populateCell, type CellPopulation, type FamilyBatch } from '../../engine/world/objects/populate';
 import { WORLD_SEED } from '../../engine/world/objects/seed';
 import { MAPS } from '../settings';
 import { offMap, type MapView } from './contract';
 import { GroundPainter, type Land, type Piece } from './ground';
-import { cellsOf, drawFamily, farthest, MAJORS, MINORS } from './plants';
+import { cellsOf, drawFamily, farthest, MAJORS, MINORS, type Square } from './plants';
 
 export interface TileLand extends Land {
   /** What has grown in a square for the picture of the world, or null: it isn't there. */
@@ -28,11 +28,19 @@ const SIDE = 64, SHARP = 2;
 /** The coarsest: past it the picture of the whole island is as fine. */
 const LAST = 11;
 /** Up to so many cm a dot trees, bushes and rocks are drawn one by one, and up to so many everything. */
-const MAJORS_TO = 160, MINORS_TO = 10;
+const MAJORS_TO = 40, MINORS_TO = 10;
 /** All that grows has come in a square no farther from her than this, cm (`families.ts`: grass comes last). */
 const GROWN = 1_100;
+/** The coarse picture that comes first is so many sizes coarser: a sixteenth as many pieces. */
+const SOON = 2;
 /** What was worked out of trees and rocks is kept for so many squares. */
 const SQUARES = 900;
+
+/** A copy that holds on to nothing else. */
+const thinned = (b: FamilyBatch): FamilyBatch => ({
+  ...b, wx: b.wx.slice(), wz: b.wz.slice(), size: b.size.slice(), girth: b.girth.slice(), spin: b.spin.slice(), lean: b.lean.slice(), leanDir: b.leanDir.slice(), tint: b.tint.slice(), rank: b.rank.slice(), variant: b.variant.slice(), site: b.site.slice(), ids: null,
+});
+const NOTHING = {} as Square['batches'];
 
 export const dotOf = (level: number): number => MAPS.finest * 2 ** level;
 
@@ -68,7 +76,7 @@ export class Tiles {
   private wanted: Wanted[] = [];
   private making: { readonly key: string; readonly work: Generator<void, Tile | null> } | null = null;
   private readonly painter: GroundPainter;
-  private readonly squares = new Map<string, CellPopulation>();
+  private readonly squares = new Map<string, Square>();
   private readonly scratch = document.createElement('canvas');
   private readonly dots: ImageData | null;
   private turn = 0;
@@ -90,27 +98,32 @@ export class Tiles {
 
   /**
    * Lays down what there is of the ground in a view, and remembers what is missing. The canvas has `sharp` dots to a point, and every edge comes to lie on
-   * one of them, or the island would show between two pieces. Not for a view that is turned: that is done with the whole of it.
+   * one of them, or the island would show between two pieces. Not for a view that is turned: that is done with the whole of it. `soon`: a coarse picture of
+   * all of it is made first, for a view as large as the screen.
    */
-  lay(ink: CanvasRenderingContext2D, view: MapView, sharp: number): void {
+  lay(ink: CanvasRenderingContext2D, view: MapView, sharp: number, soon: boolean): void {
     const level = levelFor(view.scale), nw = offMap(view, 0, 0), se = offMap(view, view.wide, view.high), long = SIDE * dotOf(level);
     const x0 = Math.floor(nw.wx / long), x1 = Math.floor(se.wx / long), z0 = Math.floor(nw.wz / long), z1 = Math.floor(se.wz / long);
-    const missing: (Wanted & { far: number })[] = [], here: Tile[] = [], over = new Set<Tile>();
+    const missing: (Wanted & { far: number })[] = [], first = new Map<string, Wanted & { far: number }>(), here: Tile[] = [], over = new Set<Tile>();
     this.turn += 1;
     this.unripe = false;
     for (let z = z0; z <= z1; z += 1) {
       for (let x = x0; x <= x1; x += 1) {
-        const want = { level, x, z }, tile = this.tiles.get(keyOf(want)), old = tile !== undefined && this.isOld(tile);
-        if (tile === undefined || old) missing.push({ ...want, far: Math.hypot((x + 0.5) * long - view.at.wx, (z + 0.5) * long - view.at.wz) });
+        const want = { level, x, z }, tile = this.tiles.get(keyOf(want)), old = tile !== undefined && this.isOld(tile), far = Math.hypot((x + 0.5) * long - view.at.wx, (z + 0.5) * long - view.at.wz);
+        if (tile === undefined || old) missing.push({ ...want, far });
         if (tile?.thin === true) this.unripe = true;
         if (tile !== undefined) here.push(tile);
         else {
           const stand = this.above(want);
           if (stand !== null) over.add(stand);
+          if (soon && level + SOON <= LAST && (stand === null || stand.level > level + SOON)) {
+            const rough = { level: level + SOON, x: x >> SOON, z: z >> SOON };
+            if (!first.has(keyOf(rough))) first.set(keyOf(rough), { ...rough, far: far - 1e9 });
+          }
         }
       }
     }
-    this.wanted = missing.sort((a, b) => a.far - b.far);
+    this.wanted = [...first.values(), ...missing].sort((a, b) => a.far - b.far);
     const edge = (v: number, middle: number, half: number): number => Math.round(((v - middle) / view.scale + half) * sharp) / sharp;
     for (const tile of [...[...over].sort((a, b) => b.level - a.level), ...here]) {
       const { wx, wz, dot } = pieceOf(tile), wide = SIDE * dot;
@@ -197,7 +210,7 @@ export class Tiles {
       }
     }
     if (dot <= MAJORS_TO) {
-      const near: CellPopulation[] = [];
+      const near: Square[] = [];
       for (const id of cellsOf(piece, farthest(MAJORS))) {
         near.push(this.majorsIn(id));
         yield;
@@ -210,13 +223,19 @@ export class Tiles {
     return { ...want, canvas, ground, thin, used: this.turn };
   }
 
-  /** Trees, bushes and rocks are the same for everybody and can be worked out for any square there is. */
-  private majorsIn(id: ObjectCellId): CellPopulation {
+  /**
+   * Trees, bushes and rocks are the same for everybody and can be worked out for any square there is. Only what there is of them is kept: what comes
+   * back has room in it for a whole meadow, nearly a megabyte.
+   */
+  private majorsIn(id: ObjectCellId): Square {
     const key = cellKey(id);
     let square = this.squares.get(key);
     if (square === undefined) {
       if (this.squares.size > SQUARES) this.squares.clear();
-      square = populateCell(id, { seed: WORLD_SEED, habitatAt: this.land.habitatAt, families: MAJORS, cleared: this.land.cleared });
+      const near = distanceToCell(this.her, id) < GROWN ? this.land.populationOf(id) : null;
+      if (near !== null) return near;
+      const all = populateCell(id, { seed: WORLD_SEED, habitatAt: this.land.habitatAt, families: MAJORS, cleared: this.land.cleared });
+      square = { batches: { ...NOTHING, ...Object.fromEntries(MAJORS.map((f) => [f, thinned(all.batches[f])])) } };
       this.squares.set(key, square);
     }
     return square;

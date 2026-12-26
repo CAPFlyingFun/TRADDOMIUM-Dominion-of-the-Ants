@@ -7,11 +7,16 @@
 import { CELL_SPAN } from '../../engine/world/objects/cells';
 import { shareCloseBy } from '../../engine/world/objects/closeBy';
 import type { ObjectFamily } from '../../engine/world/objects/families';
-import type { CellPopulation, FamilyBatch } from '../../engine/world/objects/populate';
+import type { FamilyBatch } from '../../engine/world/objects/populate';
 import { TREE_PALM } from '../../engine/world/objects/populate';
 import type { Piece } from './ground';
 
 type Ink = CanvasRenderingContext2D;
+
+/** What there is in one square: of the families that were asked for, at least. */
+export interface Square {
+  readonly batches: Readonly<Record<ObjectFamily, FamilyBatch>>;
+}
 
 /** These are somebody: they can be worked out anywhere on the island. The rest is known only where it has grown for the picture of the world. */
 export const MAJORS: readonly ObjectFamily[] = ['rock', 'shrub', 'tree'];
@@ -48,8 +53,8 @@ export function cellsOf({ wx, wz, side, dot }: Piece, reach: number): { readonly
 }
 
 /** One sort of thing out of one square, onto the canvas of a piece that has `dots` dots to a cm. */
-export function drawFamily(ink: Ink, population: CellPopulation, family: ObjectFamily, piece: Piece, dots: number): void {
-  const batch = population.batches[family], { count, wx, wz, size, rank } = batch, long = piece.side * piece.dot;
+export function drawFamily(ink: Ink, { batches }: Square, family: ObjectFamily, piece: Piece, dots: number): void {
+  const batch = batches[family], { count, wx, wz, size, rank } = batch, long = piece.side * piece.dot;
   if (count === 0 || LARGEST[family] * REACH[family] * dots < SMALLEST) return;
   const limit = limitOf(batch), put = PUT[family], begin = BEGIN[family];
   begin?.(ink, dots);

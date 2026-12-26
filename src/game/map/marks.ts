@@ -62,16 +62,21 @@ export interface Neighbour {
   readonly seen: boolean;
 }
 
-export interface MarkSources {
+/** What stays where it is. */
+export interface PlaceSources {
   readonly known: Known;
   /** Her own nest, by name, and which design the world's settings say. */
   readonly home: string | null;
   readonly design: number;
   readonly heightAt: (at: WorldPoint) => number;
-  /** The nest she is in, or null. */
-  readonly within: string | null;
   /** The beacons she knows the way to, by name. */
   readonly beacons: readonly string[];
+}
+
+/** What comes, goes and moves. */
+export interface MovingSources {
+  /** The nest she is in, or null. */
+  readonly within: string | null;
   readonly aims: readonly Aim[];
   readonly neighbours: readonly Neighbour[];
   readonly waypoints: Pick<Waypoints, 'marks'>;
@@ -79,15 +84,15 @@ export interface MarkSources {
 }
 
 /** One for each mouth: that is where one goes in. The first has the nest's own name for its id. */
-function mouthsOf(site: NestSite, home: boolean, { design, heightAt }: MarkSources): MapMark[] {
+function mouthsOf(site: NestSite, home: boolean, { design, heightAt }: PlaceSources): MapMark[] {
   return planOf(site, design).mouths.map(({ at: { x, z } }, i) => {
     const at = world(site.at.wx + x, site.at.wz + z);
     return { id: i === 0 ? site.name : `${site.name} ${i}`, kind: home ? 'home' : 'nest', at, height: heightAt(at), name: home ? 'Home' : homeWords(site.name), tint: home ? GOLD : CREAM, picture: 'mouth', within: null };
   });
 }
 
-export function marksOf(from: MarkSources): MapMark[] {
-  const { known, within, heightAt } = from, own = homeOf(from.home), out: MapMark[] = [...from.finds];
+export function placeMarks(from: PlaceSources): MapMark[] {
+  const { known, heightAt } = from, own = homeOf(from.home), out: MapMark[] = [];
   for (const site of NESTS) {
     if (site !== own && !known.ground(site.at)) continue;
     out.push(...mouthsOf(site, site === own, from));
@@ -98,6 +103,11 @@ export function marksOf(from: MarkSources): MapMark[] {
     const beacon = beaconOf(name);
     if (beacon !== null) out.push({ id: name, kind: 'beacon', at: beacon.at, height: heightAt(beacon.at), name: beaconWords(name), tint: AMBER, picture: null, within: null });
   }
+  return out;
+}
+
+export function movingMarks(from: MovingSources): MapMark[] {
+  const { within } = from, out: MapMark[] = [...from.finds];
   for (const { id, name, at, height, mate, seen } of from.neighbours) if (mate || seen) out.push({ id, kind: mate ? 'colony' : 'ally', at, height, name, tint: mate ? MATE : PLAYER, picture: null, within });
   for (const { quest, sort, shape, what, at, height } of from.aims) {
     // Whom she fights is before her eyes. Only the hole it went into is a place.

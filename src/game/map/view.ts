@@ -16,20 +16,23 @@ export const isDrag = (dx: number, dy: number): boolean => Math.hypot(dx, dy) >=
 const EDGE = ISLAND_SPAN / 2;
 const clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));
 
-/** What lies in the middle is always on the island's own square, or a thumb could lose it. */
-const held = (at: WorldPoint): WorldPoint => world(clamp(at.wx, -EDGE, EDGE), clamp(at.wz, -EDGE, EDGE));
+/** No more than the island's own square is shown, or a thumb could lose it. Where that is smaller than the picture it stands in the middle. */
+function held(at: WorldPoint, scale: number, wide: number, high: number): WorldPoint {
+  const x = Math.max(0, EDGE - (wide * scale) / 2), z = Math.max(0, EDGE - (high * scale) / 2);
+  return world(clamp(at.wx, -x, x), clamp(at.wz, -z, z));
+}
 
 /** cm to a point where all of the island is in the picture: it is fitted to the shorter side. Before the page is laid out that is nothing, and counts as one point. */
 export const widest = (wide: number, high: number): number => ISLAND_SPAN / Math.max(1, Math.min(wide, high));
 
 const inReach = (scale: number, wide: number, high: number): number => clamp(scale, MAPS.closest, widest(wide, high));
 
-export const lookAt = (at: WorldPoint, scale: number, wide: number, high: number): MapView => ({ at: held(at), scale: inReach(scale, wide, high), up: 0, wide, high });
+export const lookAt = (at: WorldPoint, scale: number, wide: number, high: number): MapView => centred({ at, scale: inReach(scale, wide, high), up: 0, wide, high }, at);
 
 /** The same place in a window of another size. */
-export const resized = (view: MapView, wide: number, high: number): MapView => ({ ...view, wide, high, scale: inReach(view.scale, wide, high) });
+export const resized = (view: MapView, wide: number, high: number): MapView => lookAt(view.at, view.scale, wide, high);
 
-export const centred = (view: MapView, at: WorldPoint): MapView => ({ ...view, at: held(at) });
+export const centred = (view: MapView, at: WorldPoint): MapView => ({ ...view, at: held(at, view.scale, view.wide, view.high) });
 
 /** The finger went so far, points, and the map with it like a sheet of paper: to the right shows what is farther west. */
 export const panned = (view: MapView, dx: number, dy: number): MapView => centred(view, offMap(view, view.wide / 2 - dx, view.high / 2 - dy));

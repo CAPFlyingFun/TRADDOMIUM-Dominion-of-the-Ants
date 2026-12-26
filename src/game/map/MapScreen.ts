@@ -12,11 +12,10 @@
  * to know is in `waypoints.ts`.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
-import { regionAt } from '../world/regions';
-import { REGIONS } from '../world/regions';
 import { lengthWords } from '../quest/words';
 import { MAPS } from '../settings';
 import { beaconOf } from '../travel/beacons';
+import { REGIONS, regionAt } from '../world/regions';
 import { offMap, onMap, type MapMark, type MapView } from './contract';
 import { Fog } from './Fog';
 import { MAP_ICONS } from './icons';
@@ -32,6 +31,15 @@ export interface MapScreenOptions {
   readonly onResume: () => void;
 }
 
+/** Where a name stands, points, and how wide it is. */
+interface Name {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+}
+
+const overlaps = (a: Name, b: Name): boolean => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < 14;
+
 /** What the card is about. */
 interface Picked {
   readonly mark: MapMark | null;
@@ -43,9 +51,12 @@ interface Picked {
 const REACH = 24;
 /** The scale takes no more points than this. And it opens as near as this, cm to a point, outside and in a nest, where it can be so near and so far. */
 const BAR = 130, OPENS = 5, NEST = Object.freeze({ opens: 0.16, closest: 0.03, widest: 0.5 });
-/** Names: of marks nearer than the first, cm to a point, but those of home, quests and waypoints always; of regions between the second and the third. */
-const NAMED = 1_500, REGION = Object.freeze([1_200, 16_000] as const);
-/** The names nothing else may come over: each keeps so many points round it. */
+/** From how far out, cm to a point: the names of nests and beacons are left off, and those of regions take their place; and other nests than her own aren't shown. */
+const NAMED = 1_500, NESTS_TO = 320;
+/** Beacons are so much smaller out there. */
+const FAR = 0.6;
+/** A quest nearer to her on the map than this, points, is where she is. */
+const AT_HER = 18;
 const FONT = '650 12px system-ui, sans-serif', REGION_FONT = '700 11.5px system-ui, sans-serif';
 /** Seconds between two looks at whether she can travel. */
 const ASKS = 0.25;
@@ -357,7 +368,7 @@ export class MapScreen {
     const button = (what: string, label: string, look = '', off = false): string => `<button type="button" data-do="${what}" class="${look}"${off ? ' disabled' : ''}>${label}</button>`;
     const own = mark?.kind === 'waypoint', active = own && waypoints.active?.id === mark.id;
     const presses = sure ? [button('stay', 'Stay here'), button('go', 'Travel now', 'is-main', why !== '')]
-      : [own ? button('remove', 'Remove') : button('set', waypoints.full ? 'No room for more waypoints' : 'Set waypoint', '', waypoints.full), ...(own ? [button('track', active ? 'On the small map' : 'Show on the small map', active ? 'is-on' : '')] : []), ...(goal === null ? [] : [button('travel', 'Travel', 'is-main', why !== '')])];
+      : [own ? button('remove', 'Remove') : button('set', waypoints.full ? 'No room for more waypoints' : 'Set waypoint', '', waypoints.full), ...(own ? [button('track', active ? 'Tracked' : 'Track', active ? 'is-on' : '')] : []), ...(goal === null ? [] : [button('travel', 'Travel', 'is-main', why !== '')])];
     const now = `${name}|${kind}|${far}|${why}|${presses.join('')}`;
     this.card.hidden = false;
     if (now === this.said) return;
@@ -374,8 +385,13 @@ export class MapScreen {
   // ---- The picture -------------------------------------------------------------------
 
   private get marks(): readonly MapMark[] {
-    const { marks, within } = this.options.maps, nest = this.below ? within?.name : null;
-    return marks.filter((m) => m.within === nest && (m.kind !== 'resource' || this.view.scale < MAPS.resources));
+    const { maps: { marks, within, her } } = this.options, { below, view: { scale } } = this, nest = below ? within?.name : null;
+    return marks.filter(({ kind, at, within: there }) => {
+      if (there !== nest || below) return there === nest;
+      if (kind === 'resource' || kind === 'landmark') return scale < MAPS.resources;
+      if (kind === 'nest') return scale < NESTS_TO;
+      return kind !== 'quest' || scale < MAPS.resources || Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz) > AT_HER * scale;
+    });
   }
 
   private draw(): void {
@@ -385,8 +401,7 @@ export class MapScreen {
     const marks = this.marks, id = this.picked?.mark?.id;
     if (this.below && within !== null) maps.nestPicture.draw(ink, view, within, maps.known.nest(within.name), { at: her.at, height: her.height }, marks);
     else {
-      maps.land(ink, view, sharp, this.fog, MAPS.veil.big);
-      this.nameRegions(ink);
+      maps.land(ink, view, sharp, this.fog, true);
       const here = onMap(view, her.at.wx, her.at.wz), sorted = [...marks].sort((a, b) => Number(a.id === id) - Number(b.id === id) || ORDER[a.kind] - ORDER[b.kind]);
       if (this.picked !== null) this.lineTo(ink, here, onMap(view, this.picked.at.wx, this.picked.at.wz));
       // One on another, the same sort of thing is drawn once: from far up all the drops of a meadow are one.
@@ -397,36 +412,41 @@ export class MapScreen {
         taken.add(spot);
         names.push({ mark, x, y });
       }
-      for (const { mark, x, y } of [...names].reverse()) sprites.mark(ink, mark, x, y, sharp, 1, mark.id === id || mark.id === waypoints.active?.id);
+      const size = view.scale < NAMED ? 1 : FAR;
+      for (const { mark, x, y } of [...names].reverse()) sprites.mark(ink, mark, x, y, sharp, mark.kind === 'beacon' && mark.id !== id ? size : 1, mark.id === id || mark.id === waypoints.active?.id);
+      const named = this.nameRegions(ink);
       sprites.her(ink, here.x, here.y, her.goes, 1);
       if (this.picked !== null && this.picked.mark === null) this.ring(ink, onMap(view, this.picked.at.wx, this.picked.at.wz));
-      this.name(ink, names, id);
+      this.name(ink, names, id, named);
     }
     this.place();
   }
 
-  /** The names of regions she has been in, as on any map: large, and under everything else. */
-  private nameRegions(ink: CanvasRenderingContext2D): void {
-    const { view, options: { maps: { known } } } = this;
-    if (view.scale < REGION[0] || view.scale > REGION[1]) return;
-    ink.globalAlpha = 0.86;
-    for (const { id, name, at } of REGIONS) {
-      const { x, y } = onMap(view, at.wx, at.wz);
-      if (known.region(id) && x > -60 && y > -20 && x < view.wide + 60 && y < view.high + 20) words(ink, name, x, y - 21, REGION_FONT, '#f3dfb4', 3.4);
+  /** The names of regions she has been in, each over its beacon. Where two would lie on one another the one nearer to her is said. */
+  private nameRegions(ink: CanvasRenderingContext2D): Name[] {
+    const { view, options: { maps: { known, her } } } = this, done: Name[] = [];
+    if (view.scale < NAMED) return done;
+    ink.font = REGION_FONT;
+    const far = (at: WorldPoint): number => Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz);
+    for (const { name, at } of REGIONS.filter((r) => known.region(r.id)).sort((a, b) => far(a.at) - far(b.at))) {
+      const p = onMap(view, at.wx, at.wz), to = { x: p.x, y: p.y - 15, w: ink.measureText(name).width };
+      if (to.x < -60 || to.y < -20 || to.x > view.wide + 60 || to.y > view.high + 20 || done.some((o) => overlaps(o, to))) continue;
+      done.push(to);
+      words(ink, name, to.x, to.y, REGION_FONT, '#f3dfb4', 3.4);
     }
-    ink.globalAlpha = 1;
+    return done;
   }
 
   /** Names under their marks, the ones that matter first, and none over another. */
-  private name(ink: CanvasRenderingContext2D, at: readonly { readonly mark: MapMark; readonly x: number; readonly y: number }[], picked: string | undefined): void {
-    const { view } = this, done: { x: number; y: number; w: number }[] = [];
-    const named = at.filter(({ mark: { id, kind } }) => id === picked || kind === 'home' || kind === 'quest' || kind === 'waypoint' || (view.scale < NAMED && (kind === 'beacon' || kind === 'nest' || kind === 'colony' || kind === 'ally' || (kind === 'landmark' && view.scale < MAPS.resources))));
+  private name(ink: CanvasRenderingContext2D, at: readonly { readonly mark: MapMark; readonly x: number; readonly y: number }[], picked: string | undefined, done: Name[]): void {
+    const { view } = this;
+    const named = at.filter(({ mark: { id, kind } }) => id === picked || kind === 'home' || kind === 'quest' || kind === 'waypoint' || (view.scale < NAMED && kind !== 'resource'));
     ink.font = FONT;
     for (const { mark, x, y } of named) {
-      const w = ink.measureText(mark.name).width, below = y + (mark.kind === 'waypoint' ? 9 : 22);
-      if (done.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 + 6 && Math.abs(o.y - below) < 14)) continue;
-      done.push({ x, y: below, w });
-      words(ink, mark.name, x, below, FONT);
+      const to = { x, y: y + (mark.kind === 'waypoint' ? 9 : 22), w: ink.measureText(mark.name).width };
+      if (done.some((o) => overlaps(o, to))) continue;
+      done.push(to);
+      words(ink, mark.name, x, to.y, FONT);
     }
   }
 

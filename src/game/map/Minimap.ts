@@ -14,7 +14,6 @@ import './map.css';
 import { onMap, type MapMark, type MapView } from './contract';
 import { Fog } from './Fog';
 import type { Maps } from './Maps';
-import { ORDER } from './Sprites';
 import { scaleBar, worthDrawing, type Frame } from './view';
 
 /** Its face, points a side, before anybody has made it larger. */
@@ -24,7 +23,7 @@ const MARKS = 0.68, HER = 0.62;
 /** What she is on her way to waits at the rim, so far in, points. The letter for north is a little nearer to it. */
 const RIM = 9, NORTH = 7;
 /** The most points the scale may take. */
-const BAR = 38;
+const BAR = 42;
 /** ms: what comes one after another, pieces of ground and what she discovers, is laid down together, and a nest is drawn no more often than this. And a plate with something on it that hadn't grown yet is looked at again. */
 const TOGETHER = 300, NEST = 66, UNRIPE = 2_000;
 /** What she sees of it in the very first moment is made behind the loading screen, ms. */
@@ -115,12 +114,12 @@ export class Minimap {
     if (ink === null) return;
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
     const view: MapView = { at: world(her.at.wx, her.at.wz), scale: this.scale, up: 0, wide, high: wide };
-    maps.land(ink, view, sharp, this.fog, MAPS.veil.small);
+    maps.land(ink, view, sharp, this.fog, false);
     if (this.first) {
       // Before anybody sees it there is time for all of it.
       this.first = false;
       tiles.work(now + FIRST);
-      maps.land(ink, view, sharp, this.fog, MAPS.veil.small);
+      maps.land(ink, view, sharp, this.fog, false);
     }
     this.laid = view;
     this.laidAt = now;
@@ -153,8 +152,8 @@ export class Minimap {
 
   private mark(ink: CanvasRenderingContext2D, view: MapView): void {
     const { maps: { marks, sprites, waypoints }, sharp } = this, half = FACE / 2, active = waypoints.active?.id;
-    const inOrder = [...marks].filter((m) => m.within === null).sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
-    for (const m of inOrder) {
+    for (const m of marks) {
+      if (m.within !== null) continue;
       const { x, y } = onMap(view, m.at.wx, m.at.wz), wanted = m.kind === 'quest' || m.id === active, edge = half - RIM;
       if (this.isOn(x - half, y - half, wanted ? edge : half + 6)) sprites.mark(ink, m, x, y, sharp, MARKS);
       else if (wanted) {

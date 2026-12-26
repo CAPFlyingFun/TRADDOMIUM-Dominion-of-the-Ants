@@ -58,14 +58,14 @@ export class Sprites {
     ink.lineTo(-7.4, 8);
     ink.closePath();
     ink.lineJoin = 'round';
-    ink.lineWidth = 3.4;
+    ink.lineWidth = 6;
     ink.strokeStyle = SHADE;
     ink.stroke();
-    ink.fillStyle = '#fff6e0';
-    ink.fill();
-    ink.lineWidth = 1.2;
-    ink.strokeStyle = '#ee8c2a';
+    ink.lineWidth = 3.2;
+    ink.strokeStyle = '#fff6e0';
     ink.stroke();
+    ink.fillStyle = '#f0781c';
+    ink.fill();
     ink.restore();
   }
 

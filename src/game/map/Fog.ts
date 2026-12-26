@@ -7,16 +7,21 @@
  * round her it is thin: there it says where she hasn't been, and not that there is something to hide.
  */
 import { ISLAND_SPAN, world } from '../../engine/world/coords';
-import { offMap, type Known, type MapView } from './contract';
+import { OUTLINE } from '../world/outline';
+import { offMap, onMap, type Known, type MapView } from './contract';
 
 /** The colour of what isn't known, everywhere on the maps. */
 export const UNKNOWN = [30, 21, 13] as const;
-/** The most dots along the longer side of a mask of the ground. Farther out one stands for several squares. */
-const MOST = 200;
-/** A mask of the ground reaches this many times as far as the view, so that a small move needs no other. */
+/** The most dots along the longer side of a mask. Farther out one stands for several squares. */
+const MOST = 300;
+/** A mask reaches this many times as far as the view, so that a small move needs no other. */
 const WIDER = 1.5;
 
+/** The coast shows from so far out, cm to a point: nearer it would be seen how roughly it is drawn. Whole at the second. */
+const COAST = Object.freeze([900, 2_400] as const);
+
 type Asks = 'island' | 'ground';
+const HALF = ISLAND_SPAN / 2;
 
 interface Mask {
   canvas: HTMLCanvasElement | null;
@@ -47,28 +52,44 @@ export class Fog {
   /** Over a view with north up. `veil`: how much of the ground that isn't known is hidden, 0..1. */
   lay(ink: CanvasRenderingContext2D, view: MapView, known: Known, veil: number): void {
     if (veil > 0) {
-      this.lookRound(view, known);
+      this.look(this.ground, 'ground', view, known);
       this.draw(ink, view, this.ground, veil);
     }
-    this.lookFar(known);
+    this.look(this.island, 'island', view, known);
     this.draw(ink, view, this.island, 1);
   }
 
-  private lookFar(known: Known): void {
-    const mask = this.island, cell = known.cells.island, across = Math.ceil(ISLAND_SPAN / cell);
-    if (mask.known === known && mask.version === known.versions.island) return;
-    Object.assign(mask, { wx: -ISLAND_SPAN / 2, wz: -ISLAND_SPAN / 2, cell, wide: across, high: across });
-    this.fill(mask, 'island', known);
+  /** The line of the coast, known or not. */
+  coast(ink: CanvasRenderingContext2D, view: MapView): void {
+    const share = Math.min(1, (view.scale - COAST[0]) / (COAST[1] - COAST[0]));
+    if (share <= 0) return;
+    ink.beginPath();
+    for (const ring of OUTLINE) {
+      ring.forEach(([wx, wz], i) => {
+        const { x, y } = onMap(view, wx, wz);
+        if (i === 0) ink.moveTo(x, y);
+        else ink.lineTo(x, y);
+      });
+      ink.closePath();
+    }
+    ink.lineJoin = 'round';
+    ink.lineWidth = 1.2;
+    ink.strokeStyle = `rgba(246, 226, 190, ${(0.42 * share).toFixed(3)})`;
+    ink.stroke();
+    ink.fillStyle = `rgba(246, 210, 160, ${(0.07 * share).toFixed(3)})`;
+    ink.fill();
   }
 
-  private lookRound(view: MapView, known: Known): void {
-    const mask = this.ground, wide = view.wide * view.scale, high = view.high * view.scale, cell = known.cells.ground * Math.max(1, Math.ceil((Math.max(wide, high) * WIDER) / (known.cells.ground * MOST)));
+  /** A mask that holds this view, a new one only if the last doesn't or she has discovered something since. */
+  private look(mask: Mask, asks: Asks, view: MapView, known: Known): void {
+    const wide = view.wide * view.scale, high = view.high * view.scale, square = known.cells[asks], cell = square * Math.max(1, Math.ceil((Math.max(wide, high) * WIDER) / (square * MOST)));
     const { wx, wz } = view.at, holds = mask.cell === cell && wx - wide / 2 >= mask.wx + cell && wz - high / 2 >= mask.wz + cell && wx + wide / 2 <= mask.wx + (mask.wide - 1) * cell && wz + high / 2 <= mask.wz + (mask.high - 1) * cell;
-    if (holds && mask.known === known && mask.version === known.versions.ground) return;
+    if (holds && mask.known === known && mask.version === known.versions[asks]) return;
     const across = Math.ceil((wide * WIDER) / cell) + 4, down = Math.ceil((high * WIDER) / cell) + 4;
-    // On the squares themselves, or it would shimmer as she goes.
-    Object.assign(mask, { cell, wide: across, high: down, wx: Math.round(wx / cell - across / 2) * cell, wz: Math.round(wz / cell - down / 2) * cell });
-    this.fill(mask, 'ground', known);
+    // On the squares themselves, or it would shimmer as she goes. They are counted from the island's north-west corner.
+    const on = (v: number): number => Math.round((v + HALF) / cell) * cell - HALF;
+    Object.assign(mask, { cell, wide: across, high: down, wx: on(wx - (across / 2) * cell), wz: on(wz - (down / 2) * cell) });
+    this.fill(mask, asks, known);
   }
 
   private fill(mask: Mask, asks: Asks, known: Known): void {

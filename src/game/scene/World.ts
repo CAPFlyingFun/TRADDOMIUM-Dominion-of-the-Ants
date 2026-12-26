@@ -594,7 +594,7 @@ export class World {
       this.stress.update(rawDt, dt, toWorld(local(x, z)), y);
     }
 
-    this.maps.update({ body, looks: cockpit.bearing, aims, within: this.home.hasIn(body) }, dt);
+    this.maps.update({ body, looks: cockpit.bearing, aims, within: this.home.hasIn(body), shown: this.mine.now.minimap || cockpit.panelOpen }, dt);
     const online = link.status.state === 'online', ways = this.ways.look(body.at, link.life.home, link.profile, online ? link.regions : undefined, online ? link.status.players : undefined);
     cockpit.travel = ways !== null && body.mode === 'surface' && !down;
     this.hud.update({

@@ -12,6 +12,7 @@
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { Habitat } from '../../engine/world/habitat';
+import { valueNoise } from '../../engine/world/random';
 import { GroundShape, newSpot, recipeOf } from '../ground/shape';
 import { WET_SAND } from '../settings';
 
@@ -39,7 +40,9 @@ const SHALLOW: Colour = [74, 146, 156], DEEP: Colour = [18, 54, 82];
 /** The sea is as dark as it gets this deep, cm. */
 const DARK = 9_000;
 /** To this many cm a dot the ground is painted as she sees it, and from the second on as what grows there. */
-const CLOSE = 20, FAR = 320;
+const CLOSE = 20, FAR = 160;
+/** From this many cm a dot on trees are no longer drawn one by one, and the wood is uneven instead: so wide are its crowns, cm, and so much lighter or darker one is than the next. */
+const WOOD = Object.freeze({ from: 80, wide: 900, much: 0.5 });
 /** How hard the light falls on a slope, close by and far off: a lump under her feet is little beside a mountain. And the most it can do. */
 const LIGHT = [0.62, 0.24] as const, MOST = 0.5;
 
@@ -69,7 +72,7 @@ export class GroundPainter {
 
   /**
    * Paints a piece into `out`, four bytes a dot, and hands over after each row. `grain`: a little lighter or darker by the place, for a
-   * picture of its own to be laid over; it is told how much grows there.
+   * picture of its own to be laid over; it is told how much wood there is.
    */
   *paint({ wx, wz, side, dot }: Piece, out: Uint8ClampedArray, grain?: (x: number, y: number, cover: number) => number): Generator<void, void> {
     const { shape, spot, land } = this, far = clamp01((Math.log2(dot) - Math.log2(CLOSE)) / Math.log2(FAR / CLOSE)), light = LIGHT[0] + (LIGHT[1] - LIGHT[0]) * far;
@@ -85,7 +88,7 @@ export class GroundPainter {
         nodes[o] = colour[0];
         nodes[o + 1] = colour[1];
         nodes[o + 2] = colour[2];
-        nodes[o + 3] = h.forest + h.shrub + h.grass;
+        nodes[o + 3] = Math.min(1, h.forest + 0.4 * h.shrub);
       }
       if (z % 4 === 3) yield;
     }
@@ -103,23 +106,18 @@ export class GroundPainter {
         let red = 0, green = 0, blue = 0, here = base;
         const u = col / stride, c0 = Math.floor(u), fu = u - c0, n = (r0 * across + c0) * 4, s = n + across * 4;
         const wa = (1 - fu) * (1 - fv), wb = fu * (1 - fv), wc = (1 - fu) * fv, wd = fu * fv;
-        const share = (k: number): number => nodes[n + k] * wa + nodes[n + 4 + k] * wb + nodes[s + k] * wc + nodes[s + 4 + k] * wd;
         if (far > 0) {
-          red = share(0) * far;
-          green = share(1) * far;
-          blue = share(2) * far;
+          red = (nodes[n] * wa + nodes[n + 4] * wb + nodes[s] * wc + nodes[s + 4] * wd) * far;
+          green = (nodes[n + 1] * wa + nodes[n + 5] * wb + nodes[s + 1] * wc + nodes[s + 5] * wd) * far;
+          blue = (nodes[n + 2] * wa + nodes[n + 6] * wb + nodes[s + 2] * wc + nodes[s + 6] * wd) * far;
         }
         if (far < 1) {
           shape.spot(x, z, spot);
           here += spot.rise * (1 - far);
-          const { soil, sand, rock, litter } = spot, near = (1 - far) * (0.9 + 0.2 * spot.vary), film = spot.cover * (1 - sand) * (0.12 + 0.3 * spot.gather);
-          const of = (c: 0 | 1 | 2): number => {
-            const bare = soil * (SOIL[c] + (RUST[c] - SOIL[c]) * spot.red) + sand * SAND[c] + rock * ROCK[c] + litter * LITTER[c];
-            return (bare + (GRASS[c] - bare) * film) * near;
-          };
-          red += of(0);
-          green += of(1);
-          blue += of(2);
+          const { sand, rock, litter } = spot, rust = spot.soil * spot.red, soil = spot.soil - rust, near = (1 - far) * (0.9 + 0.2 * spot.vary), film = spot.cover * (1 - sand) * (0.12 + 0.3 * spot.gather), bare = near * (1 - film), grown = near * film;
+          red += (soil * SOIL[0] + rust * RUST[0] + sand * SAND[0] + rock * ROCK[0] + litter * LITTER[0]) * bare + GRASS[0] * grown;
+          green += (soil * SOIL[1] + rust * RUST[1] + sand * SAND[1] + rock * ROCK[1] + litter * LITTER[1]) * bare + GRASS[1] * grown;
+          blue += (soil * SOIL[2] + rust * RUST[2] + sand * SAND[2] + rock * ROCK[2] + litter * LITTER[2]) * bare + GRASS[2] * grown;
         }
         if (dot <= FAR) here += land.moundAt(x, z);
         if (base <= 0) {
@@ -135,7 +133,13 @@ export class GroundPainter {
             green += (WET[1] - green) * wet;
             blue += (WET[2] - blue) * wet;
           }
-          const slope = (here - west + (here - heights[col + 1])) / dot, lit = (1 + Math.max(-MOST, Math.min(MOST, slope * light))) * (grain?.(col, row, clamp01(share(3))) ?? 1);
+          const slope = (here - west + (here - heights[col + 1])) / dot;
+          let lit = 1 + Math.max(-MOST, Math.min(MOST, slope * light));
+          if (dot >= WOOD.from) {
+            const wood = nodes[n + 3] * wa + nodes[n + 7] * wb + nodes[s + 3] * wc + nodes[s + 7] * wd;
+            if (grain !== undefined) lit *= grain(col, row, wood);
+            else if (wood > 0.05) lit *= 1 + (valueNoise(x / WOOD.wide, z / WOOD.wide, 7) - 0.5) * WOOD.much * wood;
+          }
           red *= lit;
           green *= lit;
           blue *= lit;
