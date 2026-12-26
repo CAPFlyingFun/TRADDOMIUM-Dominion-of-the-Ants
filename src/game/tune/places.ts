@@ -105,8 +105,8 @@ export function tunedWords(tuned: Tuned, goal: number): string {
   if (nest === null && outside === null) return old === null ? 'Nothing measured yet. Do it once in a nest and once outside.' : `This was measured for ${old.goal} FPS. You want ${goal} now, so measure again.`;
   const just = (m: Measured): string => (m.reach !== 'just' ? 'works' : isShort(m.fps, goal) ? `nearly works (${about(m)})` : 'only just works');
   if (outside === null) {
-    const m = nest as Measured, first = m.reach === 'no' ? `In the nest you get ${about(m)} FPS, not ${goal}.` : `${goal} FPS ${just(m)} in the nest.`;
-    return `${first} Outside is mostly harder for a phone, so measure there too. Until then nothing is turned up.`;
+    const m = nest as Measured, harder = 'Outside is mostly harder for a phone, so measure there too.';
+    return m.reach === 'no' ? `In the nest you get ${about(m)} FPS, not ${goal}. ${harder}` : `${goal} FPS ${just(m)} in the nest. ${harder} Until then nothing is turned up.`;
   }
   if (nest === null) return outside.reach === 'no' ? `Outside you get ${about(outside)} FPS, not ${goal}. The nest isn’t measured yet.` : `${goal} FPS ${just(outside)} outside. The nest is mostly easier. Measure there too, and it may get sharper in there.`;
   if (nest.reach === 'no' && outside.reach === 'no') return `${goal} FPS isn’t ${nest.lowest && outside.lowest ? 'possible on this phone, even at the lowest quality' : 'reached'}: you get ${about(nest)} in the nest and ${about(outside)} outside.`;
