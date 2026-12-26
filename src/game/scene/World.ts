@@ -59,6 +59,8 @@ import { journalOf } from '../quest/journal';
 import type { Profile } from '../quest/profile';
 import type { Journal } from '../quest/view';
 import { INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
+import { shareThere } from '../travel/arriving';
+import { BeaconView } from '../travel/BeaconView';
 import { copy, set, v3, type Vec3 } from '../vec';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island } from '../world/Island';
@@ -119,6 +121,8 @@ export class World {
   private readonly hud: Hud;
   private readonly detail: GroundDetail;
   private readonly home: HomeNest;
+  /** The marked place near her, if there is one. */
+  private readonly beacon: BeaconView;
   private readonly surface: CombinedSurface;
   /** The ground alone: all that stops the camera behind her. What stands on it goes see-through instead. */
   private readonly bare: CombinedSurface;
@@ -236,7 +240,9 @@ export class World {
       spot.wz = wz;
       return this.detail.heightAt(spot);
     });
-    this.surface = new CombinedSurface(this.detail, this.detail, (at) => island.waterAt(at));
+    this.beacon = new BeaconView(this.detail, (at) => this.detail.heightAt(at));
+    this.scene.add(this.beacon.group);
+    this.surface = new CombinedSurface(this.detail, this.beacon, (at) => island.waterAt(at));
     this.bare = new CombinedSurface(this.detail, null, (at) => island.waterAt(at));
 
     // A life begins on the floor of the nest, before the queen. Anywhere else that height says nothing, and she is put on the ground.
@@ -347,9 +353,9 @@ export class World {
     return Math.hypot(to.x, to.y, to.z) < BY_QUEEN ? to : null;
   }
 
-  /** Turned to the queen if she is right there, and with her in the picture. */
+  /** Turned to the queen if she is right there, or to the beacon she has come to, and with that in the picture. */
   private faceHome(): void {
-    const to = this.toQueen(), far = to === null ? 0 : Math.hypot(to.x, to.z);
+    const to = this.toQueen() ?? this.beacon.from(this.body), far = to === null ? 0 : Math.hypot(to.x, to.z);
     if (to !== null && far > 0) set(this.body.forward, to.x / far, 0, to.z / far);
     else set(this.body.forward, 0, 0, 1);
     this.camera.startAfresh(to);
@@ -461,7 +467,7 @@ export class World {
     } else stepAnt(body, {
       moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, rest: input.rest && !bound, turn: this.loads.turn,
     }, this.surface, settings, dt);
-    this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings);
+    if (this.life.journey === null) this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings);
     const others = link.others();
     this.loads.step(dt, settings, others, this.surface);
     this.say(this.loads.news());
@@ -497,6 +503,7 @@ export class World {
     this.passes.sync();
     this.stayIn(dt);
     this.detail.clearTheView(this.passes.near, body, length, !this.camera.firstPerson, dt);
+    this.beacon.update({ at: body.at, height: body.height, eye: this.passes.near.position, sun: this.island.sunElevation, under: this.under, dt });
     this.pictures.tick(dt);
 
     this.me.finest = FINEST[this.mine.now.myAnt];
@@ -504,7 +511,7 @@ export class World {
     this.me.work = this.loads.workOf(link.me, settings, this.me) ?? this.forage.work;
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
-    this.me.group.visible = !this.camera.firstPerson;
+    this.me.group.visible = !this.camera.firstPerson && this.life.journey === null;
     this.drawOthers(others, dt);
     this.loads.resting = cockpit.testing;
     this.loads.update(dt, settings, !this.camera.firstPerson);
@@ -556,16 +563,18 @@ export class World {
     if (within) this.wakeAtHome(wakeSpot(0, settings.nestDesign, home.site));
   }
 
-  /** Dead, or on her way to waking up at home: once the ground there has come, she does. */
+  /** Dead, or on her way to waking up at home or to a beacon: once the ground there has come, she is there. */
   private lieStill(): void {
-    const { life, body, controls, island } = this, bed = life.wakes((at) => island.readyAt(at)), at = bed ?? life.sleepsAt;
+    const { life, body, controls, island } = this, travels = life.journey !== null, bed = life.wakes((at) => (travels ? shareThere(island, at) : island.readyAt(at))), at = bed ?? life.sleepsAt;
     controls.unlock('player');
     body.speed = 0;
     if (at !== null) this.wakeAtHome(at);
     if (bed === null) return;
+    body.repose = 'up';
+    // A journey is no rest.
+    if (travels) return;
     body.stamina = 1;
     body.spent = false;
-    body.repose = 'up';
   }
 
   /** On the floor of that room, on her feet. */
@@ -774,6 +783,7 @@ export class World {
       { label: 'Dew and honeydew', without: gone(this.forage.group) },
       ...(this.insects === null ? [] : [{ label: 'Wild insects', without: gone(this.insects.group) }]),
       { label: 'The nest', without: gone(...this.home.parts) },
+      { label: 'The beacon', without: gone(this.beacon.group) },
       { label: 'Your ant', without: gone(this.me.group) },
       ...(this.others.size === 0 ? [] : [{ label: 'Other ants', without: gone(...[...this.others.values()].map((o) => o.view.group)) }]),
       { label: 'The panels at the top', without: () => {
@@ -828,6 +838,7 @@ export class World {
       if (p === detail.parts.things || p === detail.parts.moved) return 'ground things';
       if (p === detail.parts.ground) return 'close ground';
       if (this.home.parts.includes(p)) return 'nest';
+      if (p === this.beacon.group) return 'beacon';
       if (p === this.forage.group) return 'dew and honeydew';
       if (p === this.insects?.group) return 'wild insects';
       if (p === island.objects.group) return `plants: ${thing.name}`;
@@ -926,7 +937,7 @@ export class World {
 
   /** A picture of a little of everything, good for nothing but having the chip get it ready. Without that it would stop the picture as she comes out, and again with the first leaf in the way. */
   private drawAll(): void {
-    const { island, detail, passes } = this, outside = [island.terrain.group, island.ocean.group, island.objects.group, detail.group, ...this.home.parts];
+    const { island, detail, passes } = this, outside = [island.terrain.group, island.ocean.group, island.objects.group, detail.group, this.beacon.group, ...this.home.parts];
     this.showOutside(true);
     for (const other of [false, true]) {
       detail.wearThinned(other);
@@ -1067,6 +1078,7 @@ export class World {
     this.me.dispose();
     for (const other of this.others.values()) other.view.dispose();
     this.home.dispose();
+    this.beacon.dispose();
     this.detail.dispose();
     this.pictures.dispose();
     this.island.dispose();
