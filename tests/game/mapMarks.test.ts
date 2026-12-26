@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import { world, type WorldPoint } from '../../src/engine/world/coords';
+import { looseShelf } from '../../src/game/app/shelf';
+import type { Aim } from '../../src/game/guide/aims';
+import type { Offer } from '../../src/game/forage/offers';
+import type { Known } from '../../src/game/map/contract';
+import { GroundPainter, landColour } from '../../src/game/map/ground';
+import { Finds, movingMarks, placeMarks, signature, type MovingSources, type Neighbour } from '../../src/game/map/marks';
+import { readWaypoints, Waypoints } from '../../src/game/map/waypoints';
+import { NESTS } from '../../src/game/nest/catalog';
+import { HOME, moundAt } from '../../src/game/nest/site';
+import { MAPS } from '../../src/game/settings';
+import { v3 } from '../../src/game/vec';
+import { PLACES, testIsland } from './groundIsland';
+
+const knows = (ground: (at: WorldPoint) => boolean): Known => ({ versions: { island: 0, ground: 0, nests: 0 }, cells: { island: 10_000, ground: 20 }, region: () => false, island: () => false, ground, nest: () => ({ rooms: new Set(), tunnels: new Set(), mouths: new Set() }) });
+const places = (known: Known, home = 'n:0') => placeMarks({ known, home, design: 1, heightAt: () => 5, beacons: ['b:kealia.0', 'b:nowhere.9'] });
+
+describe('what stays where it is', () => {
+  it('is her home, and no other nest until she has been there', () => {
+    expect(places(knows(() => false)).map((m) => m.kind)).toEqual(['home', 'beacon']);
+    const other = NESTS[7], found = places(knows((at) => Math.hypot(at.wx - other.at.wx, at.wz - other.at.wz) < 50)).filter((m) => m.kind === 'nest');
+    expect(found.map((m) => m.id.split(' ')[0])).toEqual(found.map(() => other.name));
+    expect(found.length).toBeGreaterThan(0);
+  });
+  it('has a mark for each mouth of a nest, where one goes in', () => {
+    const ring = placeMarks({ known: knows(() => false), home: 'n:0', design: 3, heightAt: () => 0, beacons: [] });
+    expect(ring.map((m) => m.id)).toEqual(['n:0', 'n:0 1']);
+    for (const m of ring) expect(Math.hypot(m.at.wx - HOME.wx, m.at.wz - HOME.wz)).toBeGreaterThan(5);
+  });
+});
+
+describe('what comes and goes', () => {
+  const ask = (more: Partial<MovingSources>) => movingMarks({ within: null, aims: [], neighbours: [], waypoints: { marks: [] }, finds: [], ...more });
+  const ant = (id: string, mate: boolean, seen: boolean): Neighbour => ({ id, name: id, at: HOME, height: 0, mate, seen });
+
+  it('shows a player only while she could be seen, and a nestmate always', () => {
+    expect(ask({ neighbours: [ant('hides', false, false), ant('near', false, true), ant('mate', true, false)] }).map((m) => [m.id, m.kind])).toEqual([['near', 'ally'], ['mate', 'colony']]);
+  });
+
+  it('never shows the animal she is after, only the hole it went into', () => {
+    const aim = (sort: Aim['sort'], shape: Aim['shape'], what: string): Aim => ({ quest: 'fight', sort, shape, what, at: HOME, height: 0, round: 1, foot: null });
+    const got = ask({ aims: [aim('prey', 'take', 'Earthworm'), aim('prey', 'mouth', 'Way in'), aim('water', 'take', 'Dew')] });
+    expect(got.map((m) => [m.name, m.picture])).toEqual([['Way in', 'mouth'], ['Dew', 'water']]);
+  });
+
+  it('remembers food and water she has found, while there is any left', () => {
+    const offer = (name: string, food: Offer['food'], inside = false): Offer => ({ name, food, at: v3(1, 2, 3), out: v3(0, 1, 0), round: 0.2, flat: false, falls: 0, drop: true, inside }), finds = new Finds();
+    finds.look([offer('a', 'dew'), offer('b', 'honeydew'), offer('c', 'seeds'), offer('d', 'store', true)]);
+    finds.look([]);
+    expect(finds.marks(() => true).map((m) => [m.id, m.picture])).toEqual([['a', 'water'], ['b', 'food']]);
+    expect(finds.marks((name) => name !== 'a').map((m) => m.id)).toEqual(['b']);
+    finds.look(Array.from({ length: 900 }, (_, i) => offer(`x${i}`, 'dew')));
+    expect(finds.marks(() => true)).toHaveLength(300);
+  });
+
+  it('is the same for the same marks, and another when one has moved', () => {
+    const [a] = ask({ neighbours: [ant('n', true, true)] });
+    expect(signature([a])).toBe(signature([{ ...a }]));
+    expect(signature([a])).not.toBe(signature([{ ...a, at: world(HOME.wx + 1, HOME.wz) }]));
+  });
+});
+
+describe('her waypoints', () => {
+  it('are kept on her own shelf, the last one set being where she is going', () => {
+    const shelf = looseShelf(), mine = new Waypoints(shelf);
+    const a = mine.add(world(100, 200), 7)!, b = mine.add(HOME, 9, 'By the tree')!;
+    expect([a.name, b.name, mine.active?.id]).toEqual(['Waypoint 1', 'By the tree', b.id]);
+    mine.choose(a.id);
+    const again = new Waypoints(shelf);
+    expect(again.all).toEqual(mine.all);
+    expect(again.active).toEqual(a);
+    expect(new Waypoints(looseShelf()).all).toEqual([]);
+  });
+  it('can be taken away, and the number is free again', () => {
+    const mine = new Waypoints(), a = mine.add(HOME, 0)!, b = mine.add(HOME, 0)!, { version } = mine;
+    mine.remove(a.id);
+    expect(mine.version).toBeGreaterThan(version);
+    expect(mine.active).toEqual(b);
+    expect(mine.add(HOME, 0)?.id).toBe(a.id);
+    mine.reach(a.id);
+    expect([mine.active, mine.all.length]).toEqual([null, 2]);
+  });
+  it('are only so many, and only places', () => {
+    const mine = new Waypoints();
+    expect(mine.add(world(NaN, 0), 0)).toBeNull();
+    expect(mine.add(world(9e9, 0), 0)).toBeNull();
+    for (let i = 0; i < MAPS.waypoints + 3; i += 1) mine.add(HOME, 0);
+    expect([mine.all.length, mine.full]).toEqual([MAPS.waypoints, true]);
+  });
+  it('make sense of rubbish', () => {
+    for (const raw of [null, 4, 'x', [], { all: 3 }, { all: [null, 1, {}, { id: 'w:1', wx: '1', wz: 2 }, { id: 'evil', wx: 1, wz: 2 }] }]) expect(readWaypoints(raw)).toEqual({ all: [], active: null });
+    expect(readWaypoints({ active: 'w:9', all: [{ id: 'w:2', wx: 1, wz: 2 }, { id: 'w:2', wx: 3, wz: 4 }] })).toEqual({ active: null, all: [{ id: 'w:2', name: 'Waypoint', at: world(1, 2), height: 0 }] });
+  });
+});
+
+describe('the ground from above', () => {
+  const { habitatAt, baseHeight } = testIsland(), painter = new GroundPainter({ heightAt: baseHeight, habitatAt, moundAt });
+  const middle = ({ wx, wz }: WorldPoint, dot: number): number[] => {
+    const side = 16, out = new Uint8ClampedArray(side * side * 4), sum = [0, 0, 0];
+    for (const _ of painter.paint({ wx: wx - (side / 2) * dot, wz: wz - (side / 2) * dot, side, dot }, out)) { /* A row at a time. */ }
+    for (let i = 0; i < out.length; i += 1) if (i % 4 < 3) sum[i % 4] += out[i] / (side * side);
+    expect(out[3]).toBe(255);
+    return sum;
+  };
+  it('is blue at sea, green in a forest and pale on a beach, near and far', () => {
+    for (const dot of [2.5, 40, 640]) {
+      const [r, , b] = middle(world(2_700_000, 2_400_000), dot);
+      expect(b).toBeGreaterThan(r * 1.5);
+    }
+    const [r, g, b] = middle(PLACES.forest, 160), sand = middle(PLACES.beach, 2.5);
+    expect(g).toBeGreaterThan(Math.max(r, b));
+    expect(Math.min(...sand)).toBeGreaterThan(100);
+  });
+  it('is the same every time, wherever else it was asked for meanwhile', () => {
+    const first = middle(PLACES.start, 2.5);
+    middle(PLACES.rocky, 2.5);
+    expect(middle(PLACES.start, 2.5)).toEqual(first);
+  });
+  it('gives a place in the sea the colour of its shore', () => {
+    expect(landColour(habitatAt(world(2_790_000, 2_700_000)), []).every((v) => v > 100)).toBe(true);
+  });
+});
