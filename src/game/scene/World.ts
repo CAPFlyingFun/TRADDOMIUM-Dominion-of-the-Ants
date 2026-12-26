@@ -15,7 +15,7 @@ import { WORLD_SEED } from '../../engine/world/objects/seed';
 import { InSight } from '../../engine/view/InSight';
 import { View } from '../../engine/view/View';
 import { fadeFrom } from '../ants/antFade';
-import { AntView, prepareAnt, prepareOthers } from '../ants/AntView';
+import { AntView, prepareAnt, prepareOthers, type JawWork } from '../ants/AntView';
 import { CrowdDetail, fadeReach } from '../ants/crowd';
 import { arrive } from '../ants/arrive';
 import { newBody, poseOf, STILL, type AntBody } from '../ants/body';
@@ -24,6 +24,10 @@ import { allowedSpeed, levelAt, levelOf, MARCH, RUSH } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
 import { tire } from '../ants/stamina';
 import { Loads } from '../carry/Loads';
+import { Colony } from '../colony/Colony';
+import { COLONY, isMate } from '../colony/contract';
+import { dangerNear, type Danger } from '../colony/danger';
+import { COLONY_NUMBERS } from '../colony/mind';
 import { Helpers } from '../dev/Helpers';
 import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
@@ -117,6 +121,10 @@ const CLOSE_BY = 5;
 /** Nearer to the queen than this, cm, is in her room; and how high over the floor her middle is. */
 const BY_QUEEN = 8;
 const QUEEN_MIDDLE = 0.25;
+/** What is dangerous near her is looked for this often, s, and she can call about it for so long after it is gone. */
+const DANGER_EVERY = 0.4, DANGER_FOR = 1.5;
+/** Those who live in a nest, as they are fetched and drawn. */
+const MATE_KINDS = [...new Set(COLONY)];
 /** What things wear while it is measured what their colours take. */
 const PLAIN = new THREE.MeshBasicMaterial({ color: 0x8a8578 });
 
@@ -168,6 +176,14 @@ export class World {
   private nestWays: { readonly nest: HomeNest['nest']; readonly ways: NestWays } | null = null;
   /** Who has what in her jaws. */
   private readonly loads: Loads;
+  /** Those who live in her nest, and one of each kind that is never drawn, for their measures. */
+  private readonly colony: Colony;
+  private readonly measures = new Map(MATE_KINDS.map((kind) => [kind, new AntView(kind, true)]));
+  /** How many of them were drawn in the last picture, and ms their limbs took. */
+  private readonly matesDrawn = { count: 0, ms: 0 };
+  private readonly sips = { reach: new THREE.Vector3(), gape: 0, yaw: 0, roll: 0 };
+  /** Something much bigger than she is near her, and near her nest; seconds since it was there, and until it is looked for again. */
+  private danger: { near: Danger | null; home: Danger | null; gone: number; wait: number } = { near: null, home: null, gone: Infinity, wait: 0 };
   /** Ants to try carrying together with, in a world of one's own. */
   private readonly helpers: Helpers | null;
   /** Wild ones round her, in a world of her own. */
@@ -245,7 +261,8 @@ export class World {
       });
       options.onProgress(0.97, 'Waking your ant');
       const face = pictureOf(faceOf(options.identity.kind));
-      await (options.link.status.state === 'solo' ? prepareAnt(options.identity.kind) : prepareOthers());
+      if (options.link.status.state !== 'solo') await prepareOthers();
+      else for (const kind of new Set([options.identity.kind, ...(mine.now.colony === '0' ? [] : MATE_KINDS)])) await prepareAnt(kind);
       // Whoever lives in the nest is the first thing there is to see. If they can't be had the nest asks again by itself.
       await Promise.race([household, new Promise((done) => setTimeout(done, HOUSEHOLD_WAIT))]);
       await Promise.race([dressed, new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
@@ -316,6 +333,10 @@ export class World {
     this.fight = this.insects === null ? null : new Fight({
       insects: this.insects, detail: this.detail, home: this.home, link, scene: this.scene, baseHeight: (at) => island.groundAt(at), onWon: (name, xp) => this.hud.cheer(`${name} brought down`, `+${xp} XP`),
     });
+    this.colony = new Colony({
+      link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at),
+      path: () => this.trailGround, gauge: (kind) => this.measures.get(kind)?.gauge(link.settings.now) ?? null, hunt: () => this.fight?.hunt ?? null,
+    });
     this.sample();
 
     this.controls = new Controls(options.host, this.mine, this.layout);
@@ -365,7 +386,7 @@ export class World {
       },
       trials: link.status.state === 'solo' ? { life: () => link.life, tryOut: (what) => link.tryOut(what) } : undefined,
       onTravel: (to) => link.ask({ ask: 'travel', to }),
-      onCall: () => this.fight?.call(),
+      onCall: () => this.callForHelp(),
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
       onLeave: options.onLeave,
       version: options.version,
@@ -442,7 +463,7 @@ export class World {
   private sample(): void {
     const { link, identity } = this.options;
     for (const view of this.samples.splice(0)) view.dispose();
-    for (const kind of link.status.state === 'solo' ? [identity.kind, 'queen'] as const : [...ANT_KIND_IDS, 'queen'] as const) this.samples.push(new AntView(kind, true));
+    for (const kind of link.status.state === 'solo' ? new Set([identity.kind, 'queen', ...(this.mine.now.colony === '0' ? [] : MATE_KINDS)] as const) : [...ANT_KIND_IDS, 'queen'] as const) this.samples.push(new AntView(kind, true));
   }
 
   /** The ground, the big sheet beyond it and a far mound share their shader. */
@@ -544,13 +565,14 @@ export class World {
     } else if (this.fight?.carry(body, dt) !== true) stepAnt(body, {
       moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, rest: input.rest && !bound, turn: this.loads.turn,
     }, this.surface, settings, dt);
-    if (this.life.journey === null) this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings, this.fight?.help, this.fight?.hunt);
-    const others = link.others();
+    if (this.life.journey === null) this.helpers?.update(cockpit.testing ? 0 : Number(this.mine.now.helpers), dt, settings);
+    this.live(dt, settings);
+    const people = link.others(), others = [...people, ...link.matesAbout(), ...this.colony.ants()];
     this.loads.step(dt, settings, others, this.surface);
     this.say(this.loads.news());
     if (!down && performance.now() > cockpit.noticeUntil) this.say(this.life.news());
     // In a world of her own the others are only her helpers.
-    if (link.status.state !== 'solo') this.say(this.home.warn(body, others.map((o) => o.pose)));
+    if (link.status.state !== 'solo') this.say(this.home.warn(body, people.map((o) => o.pose)));
     if (dt > 0) {
       const k = 1 - Math.exp(-dt / 0.12);
       const { going } = this;
@@ -615,8 +637,39 @@ export class World {
     if (this.seen) this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: territoryName(territoryAt(body.at)), clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, foe: this.fight?.now ?? null, ways, journey: this.life.journey,
+      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, foe: this.fight?.now ?? null, call: { about: down ? '' : this.danger.near?.what ?? (this.fight?.hunt == null ? '' : this.fight.now?.name ?? ''), now: link.mates.callNow }, ways, journey: this.life.journey,
     });
+  }
+
+  /** Those who live in her nest go about their business. */
+  private live(dt: number, settings: WorldSettings): void {
+    const { body, home, shownAims, options: { link } } = this;
+    this.mindDanger(dt, bodyLength(body, settings));
+    // On her way somewhere, and while something is measured, nobody else stirs.
+    if (this.life.journey !== null || cockpit.testing) return;
+    const { x, y, z } = this.passes.near.position;
+    this.colony.update({
+      her: body, length: bodyLength(body, settings), dt, eye: { at: toWorld(local(x, z)), height: y }, outside: home.outside, many: link.status.state === 'solo' ? Number(this.mine.now.colony) : COLONY.length,
+      shown: shownAims.quests.flatMap((a) => (a.sort === 'seed' ? [a.at] : [])), trouble: this.danger.home?.at ?? null,
+    });
+  }
+
+  /** Is there something near that she had better not go up to by herself? */
+  private mindDanger(dt: number, length: number): void {
+    const { insects, danger, body, home: { nest } } = this;
+    danger.gone += dt;
+    danger.wait -= dt;
+    if (insects === null || danger.wait > 0) return;
+    danger.wait = DANGER_EVERY;
+    const { sees } = COLONY_NUMBERS.call, near = this.under ? null : dangerNear(insects, body.at, body.height, length, sees);
+    if (near !== null) danger.gone = 0;
+    if (near !== null || danger.gone > DANGER_FOR) danger.near = near;
+    danger.home = this.under ? null : dangerNear(insects, nest.at, nest.base + nest.plan.mound.height, length, COLONY_NUMBERS.ranges.far);
+  }
+
+  private callForHelp(): void {
+    const { body, danger: { near } } = this, { mates } = this.options.link;
+    if (mates.callNow.state === 'quiet') mates.call(v3(body.at.wx, body.height, body.at.wz), near?.name ?? '');
   }
 
   /** Her jaws, and what they have hold of. */
@@ -996,7 +1049,7 @@ export class World {
         fromHer: Math.hypot(eye.wx - body.at.wx, y - body.height, eye.wz - body.at.wz), fov: near.fov, herOwnEyes: this.camera.firstPerson,
       },
       sharpness: gl.getPixelRatio(), dots: gl.domElement.width * gl.domElement.height,
-      around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size, wildInsects: this.insects?.about.filter((c) => c.tier !== 'far').length ?? 0 },
+      around: { groundThings: parts.thingCount, plants: island.objects.cost.drawn, otherAnts: this.others.size, colony: this.colony.cost(this.matesDrawn.count, this.matesDrawn.ms), wildInsects: this.insects?.about.filter((c) => c.tier !== 'far').length ?? 0 },
       now: { seeThrough: parts.seeThrough, speedBlur: this.blur.showing, menuOpen: cockpit.panelOpen, squaresLoading: island.status().loading, graphicsThere: Number(this.arrived.toFixed(2)), textureDistance: this.mine.now.textureReach, materialComplexityDistance: this.mine.now.materialReach, groundShader: this.mine.now.groundShader, groundOff: detail.paint.style },
       rewrites: { plantLists: island.objects.work.refreshes, groundThingLists: detail.parts.thingLists, plants: sent(island.objects.group), groundThings: sent(parts.things), closeGround: sent(parts.ground), groundDotsPainted: detail.paint.sheets.allDots, islandGround: sent(island.terrain.group), sea: sent(island.ocean.group) },
     };
@@ -1150,6 +1203,7 @@ export class World {
     const mine = bodyLength(body, settings);
     const seen = new Set<string>();
     let drawn = 0;
+    this.matesDrawn.count = this.matesDrawn.ms = 0;
     fadeFrom(this.me.group.position, mine);
     for (const ant of list) {
       seen.add(ant.id);
@@ -1161,17 +1215,21 @@ export class World {
         this.scene.add(other.view.group);
       }
       other.travelled += ant.pose.speed * dt;
-      const { from, gone } = fadeReach(bodyLength(ant, settings), mine), pose = this.helpers?.poseOf(ant.id) ?? this.loads.poseOf(ant);
+      const { from, gone } = fadeReach(bodyLength(ant, settings), mine), pose = this.loads.poseOf(ant), mate = isMate(ant.id);
       const apart = Math.hypot(pose.at.wx - body.at.wx, pose.height - body.height, pose.at.wz - body.at.wz);
       const { view } = other;
-      view.group.visible = apart < gone;
+      view.group.visible = apart < gone && !(mate && (this.stress?.on === true || this.colony.hides(ant.id)));
       if (!view.group.visible) continue;
       drawn += 1;
       view.fading = apart > from;
       view.finest = FINEST[this.mine.now.otherAnts];
       view.growth = ant.growth;
-      view.work = this.loads.workOf(ant.id, settings, view);
+      view.work = this.loads.workOf(ant.id, settings, view) ?? (mate ? this.sipOf(ant) : null);
+      const began = performance.now();
       view.update(pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
+      if (!mate) continue;
+      this.matesDrawn.count += 1;
+      this.matesDrawn.ms += performance.now() - began;
     }
     this.crowd.update(this.frames.now, drawn, dt);
     for (const [id, other] of this.others) {
@@ -1181,11 +1239,23 @@ export class World {
     }
   }
 
+  /** A nestmate with her mouth at something. */
+  private sipOf({ id, kind }: RemoteAnt): JawWork | null {
+    const at = this.colony.sipsOf(id);
+    if (at === null) return null;
+    const { lx, lz } = toLocal(worldPoint(at.x, at.z));
+    this.sips.reach.set(lx, at.y, lz);
+    this.sips.gape = 0.05 * bodyLength(kind, this.options.link.settings.now);
+    return this.sips;
+  }
+
   dispose(): void {
     document.removeEventListener('visibilitychange', this.onAway);
     this.offCorrection();
     this.offNo();
     this.helpers?.dispose();
+    this.colony.dispose();
+    for (const view of this.measures.values()) view.dispose();
     this.life.dispose();
     this.loads.dispose();
     this.forage.dispose();

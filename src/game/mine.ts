@@ -60,6 +60,8 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly otherAnts: AntDetail;
   /** Test helpers who walk with her in a world of her own (`dev/Helpers.ts`). */
   readonly helpers: HelperCount;
+  /** How many of the nest's own ants are walked in a world of her own (`colony/`): all twelve, or fewer to see what they cost. */
+  readonly colony: ColonyCount;
   /** To compare: the ground's shader, or the one it had before (`ground/paintOriginal.ts`). */
   readonly groundShader: GroundShader;
   /** What the browser is asked for when the picture is first set up, so either counts from the next start on. */
@@ -86,6 +88,9 @@ export type PowerChoice = (typeof POWER_CHOICES)[number]['id'];
 /** How many helpers there may be. */
 export const HELPER_COUNTS = [{ id: '0', label: 'Off' }, { id: '3', label: '3' }, { id: '6', label: '6' }, { id: '10', label: '10' }] as const;
 export type HelperCount = (typeof HELPER_COUNTS)[number]['id'];
+
+export const COLONY_COUNTS = [{ id: '0', label: 'Off' }, { id: '4', label: '4' }, { id: '8', label: '8' }, { id: '12', label: '12' }] as const;
+export type ColonyCount = (typeof COLONY_COUNTS)[number]['id'];
 
 export type DialId = keyof MyDials;
 
@@ -116,7 +121,7 @@ const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off',
-  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
+  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', colony: '12', groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -136,6 +141,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (isFpsLimit(from.maxFps)) out.maxFps = from.maxFps;
   for (const id of ['myAnt', 'otherAnts'] as const) if (isAntDetail(from[id])) out[id] = from[id];
   if (HELPER_COUNTS.some((c) => c.id === from.helpers)) out.helpers = from.helpers;
+  if (COLONY_COUNTS.some((c) => c.id === from.colony)) out.colony = from.colony;
   if (GROUND_SHADERS.some((c) => c.id === from.groundShader)) out.groundShader = from.groundShader;
   if (POWER_CHOICES.some((c) => c.id === from.power)) out.power = from.power;
   if (typeof from.smoothEdges === 'boolean') out.smoothEdges = from.smoothEdges;

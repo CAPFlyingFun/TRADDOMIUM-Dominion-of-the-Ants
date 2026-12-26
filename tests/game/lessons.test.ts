@@ -8,7 +8,7 @@ import { QUESTS } from '../../src/game/quest/quests';
 
 const STANDS: Sight = {
   bearing: 0, travelled: 0, food: 0.8, water: 0.8, held: 0, flask: 0, mouth: null, mouthFrom: 'here', quest: null, count: 0, finished: [], away: Infinity, leads: false, grabs: '', carries: '', inStore: false,
-  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, canBite: false, bites: 0, hunts: false, foe: false, canCall: false,
+  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, canBite: false, bites: 0, hunts: false, foe: false, canCall: false, called: false,
 };
 const EAT = 'sweet-discovery', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', CLIMB = 'above-the-grass';
 let lessons: Lessons, now: Sight;
@@ -193,7 +193,7 @@ describe('the tips', () => {
     pass(1, { foe: false, canCall: false, canBite: false });
     expect(learned()).not.toContain('call');
     expect(next({ foe: true, canCall: true })).toBe('call');
-    pass(0.1, { canCall: false });
+    pass(0.1, { canCall: false, called: true });
     expect(learned()).toContain('call');
   });
 

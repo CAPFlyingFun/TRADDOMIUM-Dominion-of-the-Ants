@@ -61,7 +61,10 @@ export interface Doing {
   readonly hunts: boolean;
   /** She is in a fight, and could call for help. */
   readonly foe: boolean;
+  /** Or something big is near, and nobody has bitten it yet. */
   readonly canCall: boolean;
+  /** She has called, and those who heard it are on their way or there, or nobody can come. */
+  readonly called: boolean;
 }
 
 /** What a line points at: the glass itself, a control of the layout by its id, or a bar. */
@@ -103,7 +106,7 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
 
   // A fight doesn't wait.
   { id: 'bite', words: 'Hold Bite to hang on and keep biting', more: 'Let go and it throws you off. Every bite costs stamina.', shown: 'bite', when: ({ canBite }) => canBite, done: ({ bitten }) => bitten >= 3 },
-  { id: 'call', words: 'Tap Call for help', more: 'Grown nestmates come running and bite along. They follow it down its tunnel too.', shown: 'call', when: ({ canCall }) => canCall, done: ({ canCall, foe }) => foe && !canCall },
+  { id: 'call', words: 'Tap Call for help', more: 'Grown nestmates come running and bite along. They follow it down its tunnel too.', shown: 'call', when: ({ canCall }) => canCall, done: ({ called }) => called },
   { id: 'hunt', words: 'It dug in! Follow the red trail after it', more: 'Down there it rests and heals. Finish it before it gets away for good.', shown: null, when: ({ hunts }) => hunts, done: ({ hunts, seconds }) => !hunts && seconds > 1 },
 
   follow('eat-follow', EAT, 'Follow the green trail to something sweet', 'Ants find their way by scent. Each color leads to something else, and the compass says how far it is.'),
