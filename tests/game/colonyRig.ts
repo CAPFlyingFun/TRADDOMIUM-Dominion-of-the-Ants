@@ -4,7 +4,7 @@ import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { newBody, type AntBody } from '../../src/game/ants/body';
 import { bodyLength, type AntKindId } from '../../src/game/ants/kinds';
 import type { Gauge } from '../../src/game/carry/team';
-import { Colony, type ColonyFrame, type ColonyOptions } from '../../src/game/colony/Colony';
+import { Colony, type ColonyFrame, type ColonyOptions, type Tunnel } from '../../src/game/colony/Colony';
 import type { Hunt } from '../../src/game/fight/contract';
 import { GroundShape } from '../../src/game/ground/shape';
 import type { Load } from '../../src/game/ground/load';
@@ -54,6 +54,7 @@ export class Life {
   frame: Partial<ColonyFrame> = {};
   hunt: Hunt | null = null;
   harvest: Harvest | null = null;
+  tunnel: Tunnel | null = null;
   /** Pieces of meat in somebody's jaws, which the host here knows nothing of. */
   readonly pieces = new Map<string, Load>();
 
@@ -76,7 +77,7 @@ export class Life {
     };
     this.colony = new Colony({
       link: this.link, detail: { heightAt, lying, growing: () => [] }, home: { site, nest, holds } as unknown as ColonyOptions['home'], forage: { offers: () => [][Symbol.iterator]() as never, isBare: () => false },
-      loads: { loadOf: (id) => this.pieces.get(id) ?? this.loadOf(id), dropSpot: () => undefined }, surface, habitatAt: island.habitatAt, path: () => path, gauge, hunt: () => this.hunt, harvest: () => this.harvest,
+      loads: { loadOf: (id) => this.pieces.get(id) ?? this.loadOf(id), dropSpot: () => undefined }, surface, habitatAt: island.habitatAt, path: () => path, gauge, hunt: () => this.hunt, harvest: () => this.harvest, tunnel: () => this.tunnel,
       // Finding ways may take as long as it likes here, or the test would go by how fast the machine is.
       clock: () => 0,
     });

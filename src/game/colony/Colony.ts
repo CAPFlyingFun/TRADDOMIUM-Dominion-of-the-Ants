@@ -21,6 +21,7 @@
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { poseOf, type AntBody } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
+import { MARCH } from '../ants/paces';
 import { fadeReach } from '../ants/crowd';
 import type { Loads } from '../carry/Loads';
 import { graspOf } from '../carry/Loads';
@@ -102,10 +103,19 @@ export interface ColonyOptions {
   readonly gauge: (kind: AntKindId) => Gauge | null;
   /** What there is to bite, once somebody has bitten it. */
   readonly hunt: () => Hunt | null;
+  /** The ways through a worm's tunnel, if there is one (`fight/Burrow.ts`): nobody finds those by herself. */
+  readonly tunnel?: () => Tunnel | null;
   /** What lies dead. Left out: nobody can cut anything off it. */
   readonly harvest?: () => Harvest | null;
   readonly clock?: () => number;
 }
+
+/** A tunnel that isn't the nest's: down to a place in it and out of it again, step by step, from the hole and to the hole. None: that isn't in it. */
+export interface Tunnel {
+  wayDown(to: Vec3): readonly Vec3[];
+  wayOut(body: AntBody): readonly Vec3[];
+}
+const NO_WAY: readonly Vec3[] = Object.freeze([]);
 
 /** One frame. */
 export interface ColonyFrame {
@@ -264,6 +274,14 @@ export class Colony implements Around, Grounds {
 
   private has(wish: Wish): boolean {
     return (this.none.get(wish) ?? -1) < this.seconds;
+  }
+
+  wayDown(to: Vec3): readonly Vec3[] {
+    return this.options.tunnel?.()?.wayDown(to) ?? NO_WAY;
+  }
+
+  wayOut(w: Walker): readonly Vec3[] {
+    return this.options.tunnel?.()?.wayOut(w.body) ?? NO_WAY;
   }
 
   get harvest(): Harvest | null {
@@ -598,6 +616,7 @@ export class Colony implements Around, Grounds {
     get hunt(): Hunt | null {
       return colony.options.hunt();
     },
+    wayOut: (body: AntBody): readonly Vec3[] => colony.options.tunnel?.()?.wayOut(body) ?? NO_WAY,
   }))(this);
 
   /** Somebody has called. */
@@ -624,6 +643,7 @@ export class Colony implements Around, Grounds {
     yield* state.answer(w);
     w.forget();
     w.doing = 'returns';
+    yield* w.passes(this.wayOut(w), MARCH);
     if (w.left !== null || wish === 'rests') return;
     w.wish = wish;
     yield* errandOf(w, this);

@@ -81,6 +81,9 @@ export interface Around {
   /** There was none to be had: nobody goes for it for a while. */
   noneOf(wish: Wish): void;
   readonly harvest: Harvest | null;
+  /** Down a worm's tunnel to a place in it, and out again from where she is. None: that isn't in one. */
+  wayDown(to: Vec3): readonly Vec3[];
+  wayOut(w: Walker): readonly Vec3[];
   /** What lies dead near enough to the nest, or null. */
   readonly remains: Remains | null;
   /** The name of what she has in her jaws, as the host says it. */
@@ -257,7 +260,9 @@ function* fetchesMeat(w: Walker, c: Around): Work {
   }
   // Each of them somewhere else along it.
   const bite = remains.bites[Math.floor(dice(c.site.seed, w.n, 80 + w.chosen) * remains.bites.length)], { at, out } = bite, to: Place = { at: world(at.x + out.x * 0.3, at.z + out.z * 0.3), height: at.y };
-  if (!(yield* w.goes(to, 1.1, march))) return;
+  const down = c.wayDown(at), [hole] = down;
+  if (!(yield* w.goes(hole === undefined ? to : { at: world(hole.x, hole.z), height: hole.y }, 1.1, march))) return;
+  yield* w.passes(down, MARCH);
   yield* w.turns(v3(at.x - w.body.at.wx, at.y - w.body.height, at.z - w.body.at.wz), 4);
   w.sips = at;
   harvest.cut(w.name, remains.name, bite);
@@ -267,12 +272,14 @@ function* fetchesMeat(w: Walker, c: Around): Work {
       w.holds = has.name;
       w.weighs = has.mg;
       yield* w.stays(0.5);
+      yield* w.passes(c.wayOut(w), MARCH);
       yield* bringsHome(w, c);
       return;
     }
     yield* w.rests();
   }
   // Nothing came of it: there is no more to be had here.
+  yield* w.passes(c.wayOut(w), MARCH);
   c.noneOf('meat');
 }
 
