@@ -44,6 +44,11 @@ export class Game {
   /** The world is there and she can see it. */
   private opened = false;
 
+  /** Nothing is going on but the menu, and nobody is typing or making an ant in it. */
+  get idle(): boolean {
+    return this.world === null && this.menu?.atRest === true;
+  }
+
   get playing(): boolean {
     return this.opened;
   }
