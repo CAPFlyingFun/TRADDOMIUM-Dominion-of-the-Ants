@@ -127,8 +127,8 @@ function aside(want: Spot, others: readonly Spot[], room: Room, apart = APART, r
     const x = (o.w + want.w) / 2 + apart, y = (o.h + want.h) / 2 + apart;
     return [{ ...want, x: o.x - x }, { ...want, x: o.x + x }, { ...want, y: o.y - y }, { ...want, y: o.y + y }];
   }).filter(isFree);
-  const far = (s: Spot): number => Math.hypot(s.x - want.x, s.y - want.y), free = freeSpot(want, others, room);
-  if (free !== null && !isCut(free)) tries.push(free);
+  const far = (s: Spot): number => Math.hypot(s.x - want.x, s.y - want.y), corner = { y: room.bottom, w: round, h: round }, free = freeSpot(want, round === 0 ? others : [...others, { ...corner, x: room.left }, { ...corner, x: room.right }], room);
+  if (free !== null) tries.push(free);
   return tries.sort((a, b) => far(a) - far(b))[0] ?? inside(want, room);
 }
 
