@@ -1,0 +1,124 @@
+/**
+ * A CONTROL FOR SOMETHING SHE CAN DO, whichever that is: a slot of the hotbar, the big one for the main attack, a line of the little menu, or a button of its
+ * own. It shows what `uses.ts` says of it and keeps nothing of that itself, so two of them for the same thing always agree. The ring along its edge fills while it
+ * is being held, empties while she has to wait, and is what is left of her stamina while it goes on and takes of that. A bar under its name is how much longer it
+ * lasts by itself: of Grip, how well her jaws still hold.
+ *
+ * Pressing it is the thumbs' business (`Controls.ts`). The page is touched only when something looks different.
+ */
+import type { SlotUse } from '../hotbar/contract';
+import { BUTTON } from './design';
+import { FACES, ICONS } from './icons';
+import { SLOT } from './places';
+import { SHAPES, type Shape } from './room';
+import { nowOf, pictureOfUse } from './uses';
+
+/** So far inside the button's edge the ring runs, points at size 1. And how round a slot's corners are. */
+const INSIDE = 3.2, IN_SLOT = 1.6, ROUND = 9;
+
+/** Once round just inside a button of this shape, clockwise from the middle of its top. */
+function round(shape: Shape): string {
+  const { w, h } = BUTTON[shape];
+  if (shape === 'circle') return `<path d="M${w / 2} ${INSIDE}a${w / 2 - INSIDE} ${w / 2 - INSIDE} 0 1 1-.01 0"/>`;
+  const corners = shape === 'hexagon' ? [[0, -2], [1, -1], [1, 1], [0, 2], [-1, 1], [-1, -1]] : [[0, -1], [1, -1], [2, 0], [1, 1], [-1, 1], [-2, 0], [-1, -1]], by = 1 - (2 * INSIDE) / Math.min(w, h);
+  const [across, down] = shape === 'hexagon' ? [w / 2, h / 4] : [w / 4, h / 2];
+  return `<path d="${corners.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${(w / 2 + x * across * by).toFixed(1)} ${(h / 2 + y * down * by).toFixed(1)}`).join('')}Z"/>`;
+}
+/** The same in a rounded square. */
+function square(): string {
+  const { w, h } = SLOT, r = ROUND, a = IN_SLOT, across = (w - 2 * r - 2 * a).toFixed(1), down = (h - 2 * r - 2 * a).toFixed(1);
+  return `<path d="M${w / 2} ${a}H${(w - a - r).toFixed(1)}a${r} ${r} 0 0 1 ${r} ${r}v${down}a${r} ${r} 0 0 1-${r} ${r}h-${across}a${r} ${r} 0 0 1-${r}-${r}v-${down}a${r} ${r} 0 0 1 ${r}-${r}Z"/>`;
+}
+const twice = (path: string): string => path + path.replace('/>', ' pathLength="100"/>');
+const REST = '<u class="ability-lasts" hidden><i></i></u><b class="use-wait" hidden></b><i class="use-why"></i>';
+const RING = `<i class="ability-ring">${SHAPES.map((shape) => `<svg viewBox="0 0 ${BUTTON[shape].w} ${BUTTON[shape].h}" class="is-${shape}" aria-hidden="true">${twice(round(shape))}</svg>`).join('')}</i>`;
+const SQUARE = `<i class="ability-ring"><svg viewBox="0 0 ${SLOT.w} ${SLOT.h}" class="is-square" aria-hidden="true">${twice(square())}</svg></i>`;
+
+/** What is in it, for a button with a shape and for a slot. */
+export const INSIDE_BUTTON = `${FACES}<i class="use-icon"></i><span></span>${RING}${REST}`;
+export const INSIDE_SLOT = `<i class="use-icon"></i><span></span>${SQUARE}${REST}<kbd hidden></kbd>`;
+
+/** The ring is drawn in so many steps, and the bar too. Below this share of it her hold is running out. */
+const STEPS = 60, SLIPPING = 0.4;
+/** What stands in a corner of it when she can't. */
+const WHY: Partial<Record<string, string>> = { locked: ICONS.lock, tired: ICONS.bolt };
+
+export class UseButton {
+  private readonly icon: HTMLElement;
+  private readonly word: HTMLElement;
+  private readonly ring: HTMLElement;
+  private readonly bar: HTMLElement;
+  private readonly wait: HTMLElement;
+  private readonly why: HTMLElement;
+  /** What it is for. Null: nothing, an empty slot. */
+  private use: SlotUse | null | undefined = undefined;
+  private shown = '';
+  private landed = 0;
+  private failed = 0;
+  private turn = 0;
+
+  constructor(readonly element: HTMLElement) {
+    const find = (what: string): HTMLElement => element.querySelector(what) as HTMLElement;
+    this.icon = find('.use-icon');
+    this.word = find('span');
+    this.ring = find('.ability-ring');
+    this.bar = find('.ability-lasts');
+    this.wait = find('.use-wait');
+    this.why = find('.use-why');
+    element.classList.add('is-ability');
+  }
+
+  /** `calm`: the controls are being arranged, and it lies there as if she could use it. */
+  show(use: SlotUse | null, calm = false): void {
+    if (use !== this.use) this.wear(use);
+    if (use === null) return;
+    const { element } = this, now = nowOf(use), state = calm ? 'ready' : now.state, ring = calm ? 0 : Math.round(STEPS * now.ring), lasts = calm ? STEPS : Math.ceil(now.lasts * STEPS), wait = calm ? 0 : now.wait;
+    if (now.landed !== this.landed) this.flash('landed');
+    if (now.failed !== this.failed) this.flash('failed');
+    this.landed = now.landed;
+    this.failed = now.failed;
+    const shown = `${state} ${ring} ${lasts} ${wait} ${now.low} ${now.word}`;
+    if (shown === this.shown) return;
+    this.shown = shown;
+    element.dataset.state = state;
+    element.classList.toggle('is-low', now.low && !calm);
+    this.ring.style.setProperty('--left', `${(100 - (100 * ring) / STEPS).toFixed(1)}px`);
+    this.ring.classList.toggle('is-empty', ring === 0);
+    this.bar.hidden = lasts >= STEPS;
+    this.bar.classList.toggle('is-slipping', lasts < STEPS * SLIPPING);
+    (this.bar.firstElementChild as HTMLElement).style.transform = `scaleX(${(lasts / STEPS).toFixed(3)})`;
+    this.wait.hidden = wait === 0;
+    if (wait > 0) this.wait.textContent = String(wait);
+    this.why.innerHTML = WHY[state] ?? '';
+    if (this.word.textContent === now.word) return;
+    this.word.textContent = now.word;
+    element.setAttribute('aria-label', now.word);
+  }
+
+  private wear(use: SlotUse | null): void {
+    const { element } = this;
+    this.use = use;
+    this.shown = '';
+    delete element.dataset.flash;
+    element.classList.toggle('is-empty', use === null);
+    element.dataset.use = use ?? '';
+    if (use === null) {
+      this.icon.innerHTML = this.why.innerHTML = this.word.textContent = '';
+      this.ring.classList.add('is-empty');
+      this.bar.hidden = this.wait.hidden = true;
+      element.dataset.state = 'none';
+      element.setAttribute('aria-label', 'Empty slot');
+      return;
+    }
+    this.icon.innerHTML = pictureOfUse(use);
+    const { landed, failed } = nowOf(use);
+    this.landed = landed;
+    this.failed = failed;
+  }
+
+  /** For a moment. Two that look the same take turns, so that one right after another is seen too. */
+  private flash(what: 'landed' | 'failed'): void {
+    this.turn = 1 - this.turn;
+    this.element.dataset.flash = `${what}-${this.turn}`;
+  }
+}

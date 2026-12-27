@@ -653,7 +653,7 @@ export class World {
     // What she carries slows her down, on foot and on her wings.
     const out = push > 0 ? (share / push) * this.loads.speed(settings) : 0;
     // For anything with her jaws she gets up first, and nobody is taken along lying down.
-    if (input.grab || input.eat || this.loads.taken) body.repose = 'up';
+    if (input.grab || input.eat || input.wake || this.loads.taken) body.repose = 'up';
     if (this.loads.taken) tire(body, 0, settings, dt);
     // Dead, she comes down from wherever she was. On her way home she isn't anywhere yet.
     else if (down) {
@@ -721,9 +721,11 @@ export class World {
     this.loads.wantsSeed = this.hud.pinned.some((q) => q.seeks?.sort === 'seed');
     this.loads.update(dt, settings, !this.camera.firstPerson);
     cockpit.grab = this.loads.state;
+    cockpit.cuts = this.loads.cuts;
+    cockpit.stores = this.loads.stores;
     cockpit.grabs = this.loads.offers;
     cockpit.carries = this.loads.carrying;
-    this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, own: input.reserve, idle: down || this.loads.taken || cockpit.testing }));
+    this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, own: input.reserve, here: input.here, idle: down || this.loads.taken || cockpit.testing }));
     this.battle(down, length, settings, dt);
     this.harvest(dt);
     this.stir(others, dt);

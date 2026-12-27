@@ -53,6 +53,8 @@ export interface ForageFrame {
   readonly held: boolean;
   /** She wants it out of her second stomach, whatever is before her. */
   readonly own?: boolean;
+  /** What is in there has a control of its own: `held` is only for what is before her. */
+  readonly here?: boolean;
   /** She can't eat just now, whatever is there. */
   readonly idle: boolean;
 }
@@ -148,7 +150,7 @@ export class Forage {
   }
 
   /** Once a frame, when she has moved and is where she is drawn. Returns what there is to say, or ''. */
-  update({ body, view, length, dt, held, own = false, idle }: ForageFrame): string {
+  update({ body, view, length, dt, held, own = false, here = false, idle }: ForageFrame): string {
     this.lookRound(body, dt);
     this.wait -= dt;
     this.nod -= dt;
@@ -159,7 +161,7 @@ export class Forage {
       set(this.ahead, e[8], e[9], e[10]);
     }
     this.pick(idle || !has || body.mode === 'air', Math.max(DROPS.least, DROPS.reach * length), dt);
-    const chance = idle ? null : this.chance();
+    const chance = idle ? null : this.chance(here);
     cockpit.eat = chance?.verb ?? null;
     cockpit.eatDim = chance !== null && chance.but !== '';
     cockpit.eatOwn = chance !== null && chance.from === this.options.link.me;
@@ -315,9 +317,9 @@ export class Forage {
     return { verb: 'eat', from: me, but: inCrop(life) > 0 ? 'You don’t need anything from your reserve' : 'Your reserve is empty' };
   }
 
-  /** What a press would do now, or null: there is nothing to be had. */
-  private chance(): Chance | null {
-    const { near, options: { link } } = this, { life } = link, own = this.reserve();
+  /** What a press would do now, or null: there is nothing to be had. `here`: nothing of her own counts. */
+  private chance(here: boolean): Chance | null {
+    const { near, options: { link } } = this, { life } = link, own = here ? null : this.reserve();
     if (life.health <= 0) return null;
     if (near === null) return own;
     const { fills } = FOODS[near.food], verb = fills === 'water' ? 'drink' : 'eat', full = life[fills] >= FULL, room = !full || cropRoom(life) > 0.5;

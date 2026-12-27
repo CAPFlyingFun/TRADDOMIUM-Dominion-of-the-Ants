@@ -40,6 +40,12 @@ export const ICONS = Object.freeze({
   bite: svg(`${line('M10.4 21.4C4.6 19.6 2.2 13.8 4 8.2 4.8 5.8 6.6 4 9 3.2 7.8 5.6 7.4 7.6 7.8 9.6l2.600-.8-1.400 3.400 2.200.6M13.6 21.4c5.800-1.800 8.200-7.600 6.400-13.200-.8-2.400-2.600-4.200-5-5 1.200 2.400 1.600 4.400 1.200 6.400l-2.600-.8 1.400 3.400-2.200.6', 1.8)}<path d="M12 15.2l1.500 2.500L12 20.800l-1.500-3.100Z" fill="currentColor"/>`),
   /** Her jaws from above, shut on something that is longer than she is. */
   grip: svg(`<rect x="1.4" y="12.6" width="21.2" height="6.8" rx="3.4" fill="currentColor" opacity=".45"/>${line('M9.4 2.6C5.2 4.600 3.200 9.400 4.600 14c.7 2.300 2.300 3.900 4.700 4.500-1-1.700-1.200-3.500-.8-5.300M14.600 2.600c4.200 2 6.200 6.800 4.800 11.400-.7 2.300-2.300 3.900-4.700 4.500 1-1.700 1.200-3.500.8-5.300', 2)}`),
+  /** A piece cut off along the dotted line. */
+  harvest: svg(`<path d="M3 9.4C3 6.2 5.600 4 8.800 4H12v16H8.800C5.600 20 3 17.800 3 14.600Z" fill="currentColor" opacity=".45"/>${line('M12 3v2.600M12 8.200v2.600M12 13.400V16M12 18.600V21', 1.8)}<path d="M15.600 6.400c3.200.8 5.200 3 5.200 5.600s-2 4.800-5.200 5.600Z" fill="currentColor"/>`),
+  /** Down into the heap. */
+  deposit: svg(`${line('M12 2.800v7.600M8.600 7.400 12 10.800l3.400-3.400', 2.1)}<g fill="currentColor"><circle cx="6.600" cy="18.600" r="2.900"/><circle cx="12" cy="17.200" r="2.900"/><circle cx="17.400" cy="18.600" r="2.900"/></g>`),
+  more: svg('<g fill="currentColor"><circle cx="4.600" cy="12" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="19.400" cy="12" r="2.200"/></g>'),
+  empty: svg('<rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 3.200"/>'),
   eye: svg(`${line('M2.4 12C5 7.6 8.2 5.6 12 5.6s7 2 9.6 6.4c-2.6 4.4-5.8 6.4-9.6 6.4S5 16.4 2.4 12Z', 1.9)}<circle cx="12" cy="12" r="3.1" fill="currentColor"/>`),
   menu: svg(line('M4 6.5h16M4 12h16M4 17.5h16', 2.4)),
   bolt: svg('<path d="M13.8 2 4.6 13.6h5.8L8.8 22l10.6-12.8h-6.2L13.8 2Z" fill="currentColor"/>'),

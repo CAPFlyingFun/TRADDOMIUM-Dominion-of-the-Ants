@@ -10,6 +10,8 @@ import { isPaceId, PACES, type PaceId } from './ants/paces';
 import { isAntDetail, isFpsLimit, isLevel, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics } from './graphics';
 import { isTextureChoice } from './ground/materials';
 import { readOwn, type ReachChoice } from './ground/reach';
+import type { Buttons } from './controls/design';
+import { SCREENS } from './controls/devices';
 import { TOUCH_SHOWN, type TouchShown } from './controls/hands';
 import { isTiltMode, type TiltMode } from './controls/tilt';
 import { isSharpness, type Sharpness } from './scene/sharpness';
@@ -55,6 +57,10 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly tilt: TiltMode;
   /** Are there buttons for her thumbs (`controls/hands.ts`)? */
   readonly touchShown: TouchShown;
+  /** A hotbar for most of it, or a button for each thing (`controls/design.ts`). */
+  readonly buttons: Buttons;
+  /** Which screen this is (`controls/devices.ts`), or `auto`: whatever it is found to be. */
+  readonly screen: string;
   /** How many dots are drawn (`scene/sharpness.ts`). */
   readonly sharpness: Sharpness;
   /** The most frames a second there may be (`app/frameLimit.ts`). */
@@ -143,7 +149,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
 const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
-  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off', touchShown: 'auto',
+  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
   minimap: true, mapUp: 'north', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false,
 });
@@ -180,6 +186,8 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   if (isTiltMode(from.tilt)) out.tilt = from.tilt;
   if (TOUCH_SHOWN.some((c) => c.id === from.touchShown)) out.touchShown = from.touchShown;
+  if (from.buttons === 'hotbar' || from.buttons === 'each') out.buttons = from.buttons;
+  if (from.screen === 'auto' || SCREENS.some((d) => d.id === from.screen)) out.screen = from.screen as string;
   for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
   if (MAP_UPS.some((c) => c.id === from.mapUp)) out.mapUp = from.mapUp;
   if (MAP_SHAPES.some((c) => c.id === from.mapShape)) out.mapShape = from.mapShape;

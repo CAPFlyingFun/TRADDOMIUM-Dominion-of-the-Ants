@@ -147,6 +147,8 @@ export class LayoutBox {
       this.write();
     }
     this.usual = placesFor(design, glass, missing, fitted);
+    // How far the camera reaches in from the left, for what the style sheet puts in its place.
+    document.documentElement.style.setProperty('--cam-l', `${missing.hole !== null && missing.hole.left < glass.wide / 2 ? missing.hole.right : 0}px`);
     return true;
   }
 
@@ -291,6 +293,7 @@ export class LayoutBox {
     style.setProperty('--see', opacity === undefined ? '' : String(opacity));
     if (item.own === true) return;
     const place = this.get(item.id);
+    if (!isButton(item) && place !== undefined) dataset.side = place.from.startsWith('left') ? 'left' : 'right';
     if (hasShape(item)) {
       const shape: Shape = place?.shape ?? 'circle';
       dataset.shape = shape;

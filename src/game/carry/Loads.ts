@@ -149,6 +149,8 @@ const LOOK_EVERY = 0.1, ANSWER_WITHIN = 3;
 const PUT_DOWN = 1;
 /** Seconds something has to be the likeliest before it gets its gold rim, and seconds the button stays lit after the last of them: running over gravel, both would flicker. */
 const STEADY = 0.18, LINGER = 0.4;
+/** What is handed in at the food store. */
+const BELONGS: ReadonlySet<unknown> = new Set([LOOK.seed, LOOK.meat]);
 /** How wide her jaws stand open on the way down to a thing, body lengths, and for how long after she has let go, s. */
 const AGAPE = 0.2, RELEASED = 0.18;
 /** cm/s. Faster than this nobody picks anything up. */
@@ -252,8 +254,14 @@ export class Loads {
   }
 
   /** A tap would cut a piece off an animal. One that lies there cut already comes first. */
-  private get cuts(): boolean {
+  get cuts(): boolean {
     return this.carrion !== null && this.found?.load.look !== LOOK.meat;
+  }
+
+  /** Let go of here, what she carries is handed in: a seed or a piece of meat, in the food store. */
+  get stores(): boolean {
+    const { mine, me: { body } } = this;
+    return mine !== undefined && mine.way === 'jaws' && BELONGS.has(mine.load.look) && this.storeAt(body.at.wx, body.height, body.at.wz) !== null;
   }
 
   /** She has hold of something with others, or of something she can't lift: no hopping and no flying with that. */
@@ -347,7 +355,7 @@ export class Loads {
 
   /** Down it goes, from where it is in her jaws; on the ground just far enough ahead of them that it doesn't land on her. */
   private release({ load, place, way }: Carried): void {
-    this.laying = load.look === LOOK.seed || load.look === LOOK.meat ? load.name : null;
+    this.laying = BELONGS.has(load.look) ? load.name : null;
     if (way === 'lies') {
       this.link.drop();
       return;
@@ -385,11 +393,18 @@ export class Loads {
   private bringHome(name: string, at: WireSpot, { wx, height, wz }: Place): void {
     const { detail, link } = this, { nest } = detail;
     if (nest === null || !nest.holds(wx, height + OVER, wz, detail.heightAt(world(wx, wz)))) return;
-    const to = siteAt(nest.at), store = to === null ? null : placeOf(to.name, link.settings.now.nestDesign), room = roomOf(nest.plan, 'food');
     // Where she let go of it is all the host knows. Where it lies is what everybody sees.
-    const letGo = readSpotOut(at).at, isIn = (x: number, z: number): boolean => store !== null && Math.hypot(x - store.wx, z - store.wz) < store.within;
-    if (to !== null && isIn(letGo.x, letGo.z) && isIn(wx, wz) && Math.abs(height - nest.base - room.at.y) < room.high) link.ask({ ask: 'deliver', thing: name, to: to.name });
+    const letGo = readSpotOut(at).at, to = this.storeAt(letGo.x, height, letGo.z) === null ? null : this.storeAt(wx, height, wz);
+    if (to !== null) link.ask({ ask: 'deliver', thing: name, to });
     else this.words = 'Lay it down in the food store';
+  }
+
+  /** The nest whose food store this is in, by name, or null. */
+  private storeAt(wx: number, height: number, wz: number): string | null {
+    const { nest } = this.detail, to = nest === null ? null : siteAt(nest.at), store = to === null ? null : placeOf(to.name, this.link.settings.now.nestDesign);
+    if (nest === null || to === null || store === null || Math.hypot(wx - store.wx, wz - store.wz) >= store.within) return null;
+    const room = roomOf(nest.plan, 'food');
+    return Math.abs(height - nest.base - room.at.y) < room.high ? to.name : null;
   }
 
   /** The host has spoken. */

@@ -41,6 +41,9 @@ export interface Cockpit {
   testing: boolean;
   /** Written by the carrying (`carry/Loads.ts`): what a tap on Grab would do now. */
   grab: 'none' | 'ready' | 'heavy' | 'full';
+  /** It would first have to be cut off what lies there. And with something in her jaws: she stands where that belongs, in the food store. */
+  cuts: boolean;
+  stores: boolean;
   /** What that would be, and what she has in her jaws, in a word, or ''. */
   grabs: string;
   carries: string;
@@ -68,7 +71,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

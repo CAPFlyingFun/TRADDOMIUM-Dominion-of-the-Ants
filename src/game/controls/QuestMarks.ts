@@ -1,13 +1,12 @@
 /**
  * WHERE TO, on the compass: a badge with the picture of each thing her quests ask for at its bearing (`guide/`). The one she
- * looks toward is bigger and has a tag, which hangs from the compass under it and says what it is and how far. One that lies
- * outside the piece of compass there is to see waits at its edge, on the side to turn to, and the one with the tag has an
- * arrow there. If all of them do, the tag is the first one's.
+ * looks toward is bigger, and a chip in the middle under the compass says what it is and how far. One that lies
+ * outside the piece of compass there is to see waits at its edge, on the side to turn to, and that one has an
+ * arrow there. If all of them do, the chip is about the first.
  *
  * In a nest the way isn't straight: there the badge stands where the tunnel leads next, and what is told is how far she still has to walk.
  *
- * What moves is as wide as the compass and moves by `transform`, so its own half is how far a mark may go. The tag stays
- * under its badge as far as it can, but never sticks out past an end of the compass (`--half` in the stylesheet, half of it).
+ * What moves is as wide as the compass and moves by `transform`, so its own half is how far a mark may go.
  */
 import type { WorldPoint } from '../../engine/world/coords';
 import { nextOf, rangeWords, TINTS, type Aim, type Standing } from '../guide/aims';
@@ -19,8 +18,8 @@ import { MOST_SHOWN } from './pins';
 
 /** Points of compass strip to a degree. */
 export const STRIP = 1.9;
-/** So many points of the tag hang out under the compass (`.hud-aim` in the stylesheet). */
-export const TAG = 25;
+/** So many points the chip reaches out under the compass (`.hud-aim` in the stylesheet). */
+export const TAG = 31.7;
 /** Farther round than this, degrees, it isn't before her; and one is turned to when it is nearer the middle by so many. */
 const BEFORE = 50, CLEARLY = 5;
 /** Farther round than this it is behind her, and stays at the end of the compass where it is: it would jump to and fro. */
@@ -58,14 +57,15 @@ interface Mark {
 
 export class QuestMarks {
   private readonly marks: Mark[] = [];
+  private readonly picture = document.createElement('i');
   private readonly name = document.createElement('span');
   private readonly range = document.createElement('b');
-  /** The quest the tag is about, and where the tag is. */
+  private pictured: Painted | null = null;
+  /** The quest the chip is about. */
   private quest = '';
   private what = '';
   private said = '';
   private side = 0;
-  private hangs = NaN;
 
   constructor(into: HTMLElement, private readonly tag: HTMLElement) {
     for (let i = 0; i < MOST_SHOWN; i++) {
@@ -74,7 +74,7 @@ export class QuestMarks {
       into.append(element);
       this.marks.push({ element, turn: 0, shown: NaN, dressed: '', first: false, side: 0 });
     }
-    tag.append(this.name, this.range);
+    tag.append(this.picture, this.name, this.range);
     tag.hidden = true;
   }
 
@@ -107,12 +107,11 @@ export class QuestMarks {
     const aim = facing < 0 ? null : aims[facing];
     if (aim === null) this.say('');
     else {
-      const { turn, shown } = this.marks[facing];
+      const { turn } = this.marks[facing];
       if (soon || aim.quest !== this.quest || aim.what !== this.what || this.said === '') {
         this.side = Math.abs(turn) <= BEFORE ? 0 : Math.sign(turn);
         this.say(farWords(here, aim, wayOf(aim)), aim);
       }
-      this.hang(shown);
     }
     for (let i = 0; i < this.marks.length; i++) this.point(this.marks[i], i === facing, i === facing ? this.side : 0);
     this.quest = aim?.quest ?? '';
@@ -131,7 +130,6 @@ export class QuestMarks {
     this.point(mark, true, 0);
     mark.element.style.transform = 'none';
     mark.shown = NaN;
-    this.hang(0);
   }
 
   private dress(mark: Mark, aim: Pick<Aim, 'sort' | 'shape'>): void {
@@ -150,13 +148,6 @@ export class QuestMarks {
     mark.element.className = first ? `is-first${side < 0 ? ' is-left' : side > 0 ? ' is-right' : ''}` : '';
   }
 
-  /** Under its badge, but no farther than to the end of the compass. */
-  private hang(at: number): void {
-    if (Math.abs(at - this.hangs) < 0.4) return;
-    this.hangs = at;
-    this.tag.style.transform = `translateX(clamp(-1 * var(--half), ${at.toFixed(1)}px - 50%, var(--half) - 100%))`;
-  }
-
   private say(far: string, aim?: Aim): void {
     const now = aim === undefined ? '' : `${aim.sort} ${aim.what} ${far}`;
     if (now === this.said) return;
@@ -165,9 +156,10 @@ export class QuestMarks {
     if (aim !== undefined) this.write(aim, aim.what, far);
   }
 
-  private write({ sort }: Pick<Aim, 'sort'>, what: string, far: string): void {
-    const { name, range, tag } = this;
+  private write({ sort, shape }: Pick<Aim, 'sort' | 'shape'>, what: string, far: string): void {
+    const { name, range, tag, picture } = this, seen = pictureOf({ sort, shape });
     tag.style.color = TINTS[sort];
+    if (this.pictured !== seen) picture.innerHTML = painted(this.pictured = seen);
     name.textContent = what;
     range.textContent = far;
     range.style.minWidth = `${roomFor(far)}ch`;

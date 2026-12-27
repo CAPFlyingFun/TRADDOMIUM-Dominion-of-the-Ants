@@ -1,7 +1,6 @@
 /**
- * HOW FAST SHE MAY GO, AND HOW FAST SHE IS GOING: the pill at the bottom of the
- * screen. On the left the pace that was picked, on the right her real speed. A tap
- * opens the five paces over it, each with what it is for this ant in this world; a
+ * HOW FAST SHE MAY GO, AND HOW FAST SHE IS GOING: a slim line at the bottom of the
+ * screen, the pace that was picked and her real speed. A tap opens the five paces over it, each with what it is for this ant in this world; a
  * tap on one picks it and closes them again.
  *
  * It is only a picture. `Controls.ts` hears the taps, as it does every button's, so
@@ -10,7 +9,6 @@
  */
 import { PACES, type PaceId } from '../ants/paces';
 import { measureGlass } from './glass';
-import { ICONS } from './icons';
 
 export interface PickerState {
   readonly pace: PaceId;
@@ -56,7 +54,7 @@ export class PacePicker {
     element.innerHTML = `
       <div class="picker-tray" role="radiogroup" aria-label="Speed" hidden></div>
       <button type="button" class="picker-pill" data-button="pace-menu" tabindex="-1" aria-haspopup="true" aria-expanded="false">
-        <i class="picker-ant">${ICONS.ant}${ICONS.fly}</i><span class="picker-name"></span><i class="picker-caret">${ICONS.caret}</i><b></b><span class="picker-speed">0 cm/s</span>
+        <span class="picker-name"></span><b>·</b><span class="picker-speed">0 cm/s</span>
       </button>`;
     const find = (name: string): HTMLElement => element.querySelector(`.picker-${name}`) as HTMLElement;
     this.tray = find('tray');

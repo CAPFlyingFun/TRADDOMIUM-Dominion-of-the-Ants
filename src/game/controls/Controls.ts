@@ -23,26 +23,31 @@
  */
 import { ABILITIES, ABILITY_IDS, isAbilityId, type AbilityId } from '../abilities/table';
 import { RUSH, type PaceId } from '../ants/paces';
-import { pageAfter } from '../hotbar/bar';
-import type { HotbarBox, SlotUse } from '../hotbar/contract';
+import { isDeed, pageAfter } from '../hotbar/bar';
+import { SHOWN, type HotbarBox, type SlotUse } from '../hotbar/contract';
 import { Hotbar } from '../hotbar/Hotbar';
 import type { ActionId, Hands, KeyCode, KeysBox } from '../keys/contract';
 import { isAction, PlayerKeys } from '../keys/keys';
 import { MineBox } from '../mine';
-import { AbilityButton, RING } from './AbilityButton';
+import { Chooser, PICK as CHOICE, type Spot as SlotAt } from './Chooser';
 import { cockpit, clearCockpit, hushed } from './cockpit';
 import type { Point } from './design';
 import { measureGlass, type Glass } from './glass';
 import { firstHands, handsOf, isTyping } from './hands';
+import { HotbarView } from './HotbarView';
 import { FACES, ICONS } from './icons';
-import { LayoutBox, type Movable } from './layout';
+import { isButton, LayoutBox, type Movable } from './layout';
+import { DO, MoreMenu } from './MoreMenu';
 import { PacePicker } from './PacePicker';
+import { Pills } from './Pills';
 import type { Room } from './room';
 import { TILT } from '../settings';
 import { motion } from './motion';
 import { Throttle } from './throttle';
 import { placeStick, ringOf, RINGS, shareOfPush, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
+import { INSIDE_BUTTON, UseButton } from './UseButton';
+import { NEXT, nowOf } from './uses';
 
 export interface ControlFrame {
   /** Where the stick is, the rim at 1, and never past it. Up is away from the camera. */
@@ -66,8 +71,11 @@ export interface ControlFrame {
   readonly eat: boolean;
   /** The same, and out of her second stomach, whatever is before her. */
   readonly reserve: boolean;
-  /** Pressed since the last frame: lie down, sleep, get up. */
+  /** What she has in her second stomach has a control of its own, so `eat` is only for what is before her. */
+  readonly here: boolean;
+  /** Pressed since the last frame: lie down, sleep, get up. And: get up, and nothing else. */
   readonly rest: boolean;
+  readonly wake: boolean;
   readonly switchView: boolean;
   /** She keeps going by herself (`course.ts`). `lockX`, `lockY`: which way the push was when she was locked. */
   readonly locked: boolean;
@@ -80,13 +88,10 @@ export interface ControlFrame {
 /** What the buttons of the pace picker are called, before the pace's own name, and the one that opens it. */
 const PACE = 'pace-';
 const PICK = 'pace-menu';
-type ButtonId = 'rise' | 'land' | 'jump' | 'grab' | 'eat' | 'bite' | 'grip' | 'rest' | 'travel' | 'view' | 'lock';
+type ButtonId = 'rise' | 'land' | 'jump' | 'main' | 'grab' | 'eat' | 'bite' | 'grip' | 'rest' | 'travel' | 'view' | 'lock';
 
-/** What she can do in a fight and has a button of its own, which goes by the same name. */
+/** What she can do in a fight and has a button of its own when there is one for each, which goes by the same name. */
 const FIGHTS = ['grip', 'bite'] as const satisfies readonly (AbilityId & ButtonId)[];
-
-/** What the button that lies her down would do next. */
-const NEXT = { up: 'Rest', rest: 'Sleep', sleep: 'Get up' } as const;
 
 /** Shares of the stick's reach: a sideways wobble that isn't steering, and how far back is a wish to stop. */
 const STEER_FROM = 0.2;
@@ -95,10 +100,16 @@ const STOP_FROM = 0.45;
 const SAY_FOR = 2600;
 /** Where the drawn thumb rests while she is locked, as a share of the reach. A thumb on the glass moves it from there. */
 const LOCKED_REST = 0.72;
+/** Milliseconds a slot is held until it asks what is to go in it. */
+const HELD = 550;
+const SLOT = 'slot-';
 /** Milliseconds: the thumb that locked her is still on the padlock, and one that bounces isn't a tap to unlock. */
 const LOCK_BOUNCE = 250;
 /** How far the throttle's handle goes either way from the middle, as a share of the stick's radius. */
 const TRAVEL = 0.8;
+
+/** What the pills are pressed as (`interact.ts`). As long as one is, they stay as they are. */
+const PILLS = ['act', 'other', 'wake', 'rest'] as const;
 
 /** Keys that would scroll the page or press whatever was last clicked. */
 const PAGE_KEYS = new Set(['Space', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
@@ -113,6 +124,8 @@ export class Controls {
   private readonly keys = new Map<KeyCode, ActionId>();
   /** What is being pressed, by the button or the key it is pressed with: it is let go of with that, whatever lies in the slot by then. */
   private readonly presses = new Map<string, SlotUse>();
+  /** The slot, or the big button, a finger has landed on: what lies in it, and whether holding it does nothing else. */
+  private landed: { readonly finger: number; readonly button: string; readonly at: number; readonly use: SlotUse | null; readonly opens: boolean } | null = null;
   /** What was used last. */
   private used: Hands = firstHands();
   /** The mouse took hold of a button or of the stick. */
@@ -137,6 +150,7 @@ export class Controls {
   private grab = false;
   private eat = false;
   private lie = false;
+  private wake = false;
   private view = false;
   /** The panel was open last frame, and everything has been let go of. */
   private still = false;
@@ -147,9 +161,14 @@ export class Controls {
   private readonly lane = document.createElement('div');
   private readonly rings: HTMLElement[] = [];
   private readonly picker = new PacePicker((tray) => this.makeWay(tray));
+  private readonly bar: HotbarView;
+  private readonly pills: Pills;
+  private readonly more: MoreMenu;
+  private readonly chooser: Chooser;
   private readonly buttons = new Map<ButtonId, HTMLButtonElement>();
-  /** Those of `FIGHTS`, in the same order. */
-  private readonly fights: AbilityButton[] = [];
+  /** The big one, and those of `FIGHTS`, in the same order. */
+  private readonly big: UseButton[] = [];
+  private readonly fights: UseButton[] = [];
   /** What the buttons last showed, so the page is touched only on a change. */
   private shown = '';
   /** The pointer that landed last. */
@@ -157,7 +176,7 @@ export class Controls {
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
-    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, reserve: false, rest: false, switchView: false,
+    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, reserve: false, here: false, rest: false, wake: false, switchView: false,
     locked: false, lockX: 0, lockY: 1, steer: 0,
   };
 
@@ -167,6 +186,10 @@ export class Controls {
   ) {
     clearCockpit();
     this.using(this.used);
+    this.bar = new HotbarView(hotbar, box);
+    this.pills = new Pills(box);
+    this.more = new MoreMenu(box, (tray) => this.makeWay(tray));
+    this.chooser = new Chooser(hotbar, (tray) => this.makeWay(tray));
     this.build();
     this.listen();
     this.measure();
@@ -188,6 +211,7 @@ export class Controls {
       f.zoom = 1;
     }
     this.still = hushed();
+    this.holdOn();
     const { tilt, tiltSense, pitchSense } = this.mine.now, tilted = motion.tilt.read(tilt, cockpit.flying, this.still, tiltSense / 100, pitchSense / 100, dt);
     f.turn += tilted.turn;
     f.tilt += tilted.pitch;
@@ -260,6 +284,7 @@ export class Controls {
     // A tap is one mouthful, however short it was.
     f.eat = this.eat || this.thumbs.held('eat') || this.thumbs.held('act') || this.held('act') === 1;
     f.reserve = this.pressing('reserve');
+    f.here = this.layout.fit.buttons === 'hotbar';
     // However a press ended, it is over.
     for (const [by, use] of this.presses) {
       if (this.thumbs.held(by) || this.held(by) === 1) continue;
@@ -267,10 +292,11 @@ export class Controls {
       if (isAbilityId(use) && !this.pressing(use)) cockpit.abilities.letGo(use);
     }
     f.rest = this.lie;
+    f.wake = this.wake;
     f.switchView = this.view;
     f.lift = Math.min(1, Math.max(-1, lift + this.held('up') - this.held('down')
       + (cockpit.flying ? +this.thumbs.held('rise') - +this.thumbs.held('jump') : 0)));
-    this.fly = this.jump = this.grab = this.eat = this.lie = this.view = false;
+    this.fly = this.jump = this.grab = this.eat = this.lie = this.wake = this.view = false;
     this.show();
   }
 
@@ -312,7 +338,9 @@ export class Controls {
     this.keys.clear();
     this.presses.clear();
     for (const id of ABILITY_IDS) cockpit.abilities.still(id);
-    this.fly = this.jump = this.grab = this.eat = this.lie = this.view = false;
+    this.fly = this.jump = this.grab = this.eat = this.lie = this.wake = this.view = false;
+    this.landed = null;
+    this.putAway();
     this.unpress();
     this.drawStick();
   }
@@ -382,27 +410,33 @@ export class Controls {
     const movable = (button: ButtonId, inside: string, into: HTMLElement, item: Omit<Movable, 'element'>, says = item.label): void => {
       off.push(layout.track({ ...item, element: add(button, inside, says, into) }));
     };
+    // Under the round ones, so that what they can be hit by beyond their edge takes nothing of those.
+    pad.append(this.pills.element, this.more.element);
+    off.push(layout.track({ id: 'act', label: 'Eat, Grab', element: this.pills.element, air: { id: 'act', label: 'Eat, Grab' }, only: 'hotbar' }), layout.track({ id: 'more', label: 'More', element: this.more.element, air: { id: 'more', label: 'More' }, only: 'hotbar' }));
+    movable('main', INSIDE_BUTTON, pad, { id: 'main', label: 'Main attack', air: { id: 'main', label: 'Main attack' }, only: 'hotbar' });
+    this.big.push(new UseButton(this.buttons.get('main') as HTMLButtonElement));
     movable('rise', `${FACES}${ICONS.fly}${ICONS.up}<span>Fly</span>`, pad, { id: 'fly', label: 'Fly', air: { id: 'up', label: 'Up' } });
     movable('land', `${FACES}${ICONS.land}<span>Land</span>`, pad, { id: 'land', label: 'Land', airOnly: true });
     movable('jump', `${FACES}${ICONS.jump}${ICONS.down}<span>Hop</span>`, pad, { id: 'hop', label: 'Hop', air: { id: 'down', label: 'Down' } });
-    movable('grab', `${FACES}${ICONS.grab}${ICONS.drop}<span>Grab</span>`, pad, { id: 'grab', label: 'Grab', air: { id: 'grab', label: 'Grab' } });
-    movable('eat', `${FACES}${ICONS.food}${ICONS.water}${ICONS.crop}<span>Eat</span>`, pad, { id: 'eat', label: 'Eat', air: { id: 'eat', label: 'Eat' } });
+    movable('grab', `${FACES}${ICONS.grab}${ICONS.drop}<span>Grab</span>`, pad, { id: 'grab', label: 'Grab', air: { id: 'grab', label: 'Grab' }, only: 'each' });
+    movable('eat', `${FACES}${ICONS.food}${ICONS.water}${ICONS.crop}<span>Eat</span>`, pad, { id: 'eat', label: 'Eat', air: { id: 'eat', label: 'Eat' }, only: 'each' });
     for (const id of FIGHTS) {
       const { name } = ABILITIES[id];
-      movable(id, `${FACES}${ICONS[id]}<span>${name}</span>${RING}`, pad, { id, label: name, air: { id, label: name } });
-      this.fights.push(new AbilityButton(id, this.buttons.get(id) as HTMLButtonElement, cockpit.abilities.now(id)));
+      movable(id, INSIDE_BUTTON, pad, { id, label: name, air: { id, label: name }, only: 'each' });
+      this.fights.push(new UseButton(this.buttons.get(id) as HTMLButtonElement));
     }
-    movable('rest', `${FACES}${ICONS.rest}<span>Rest</span>`, pad, { id: 'rest', label: 'Rest', groundOnly: true });
-    movable('travel', `${FACES}${ICONS.travel}<span>Travel</span>`, pad, { id: 'travel', label: 'Travel', groundOnly: true });
+    movable('rest', `${FACES}${ICONS.rest}<span>Rest</span>`, pad, { id: 'rest', label: 'Rest', groundOnly: true, only: 'each' });
+    movable('travel', `${FACES}${ICONS.travel}<span>Travel</span>`, pad, { id: 'travel', label: 'Travel', groundOnly: true, only: 'each' });
     movable('view', `${ICONS.eye}<span>View</span>`, layer, { id: 'view', label: 'View' }, 'Look through her eyes');
-    // Last, so it lies over a stick that was put down close to it.
-    layer.append(picker.element);
-    off.push(layout.track({ id: 'paces', label: 'Speed', element: picker.element }));
+    // Last, so they lie over a stick that was put down close to them.
+    layer.append(this.bar.element, picker.element);
+    off.push(layout.track({ id: 'hotbar', label: 'Hotbar', element: this.bar.element, only: 'hotbar' }), layout.track({ id: 'paces', label: 'Speed', element: picker.element }));
+    layer.append(this.more.tray, this.chooser.element);
     add('lock', ICONS.lock, 'Unlock', ring);
     off.push(layout.onChange(() => {
       this.measure();
       this.show();
-    }));
+    }), this.box.onChange(() => this.show()));
     this.surface.append(layer);
   }
 
@@ -414,6 +448,17 @@ export class Controls {
     this.thumbs.radius = STICK_RADIUS * this.size;
     this.rest = placeStick(x, y, this.size, this.glass);
     this.drawStick();
+    this.bar.dress(this.layout.look('hotbar'));
+    if (this.layout.fit.buttons !== 'hotbar') return;
+    const spots = this.layout.spots(this.layout.mode), act = this.layout.items.filter(isButton).findIndex((i) => i.id === 'act'), at = spots[act];
+    if (at !== undefined) this.pills.place(at, spots.filter((o) => o !== at), { left: 0, top: 0, right: this.glass.wide, bottom: this.glass.high });
+  }
+
+  /** The phone was turned, or the page is another size: whatever nobody has moved goes where it belongs now. */
+  private turned(): void {
+    this.putAway();
+    this.layout.measure();
+    this.measure();
   }
 
   /** Where the pace picker is, or null while it isn't on the page. */
@@ -422,10 +467,10 @@ export class Controls {
     return box.width === 0 ? null : box;
   }
 
-  /** Whatever the open paces lie over fades and lets touches through, until they are put away. */
+  /** Whatever something that has opened lies over fades and lets touches through, until that is put away. */
   private makeWay(tray: DOMRect | null): void {
     for (const { id, element } of this.layout.items) {
-      const box = tray === null || id === 'paces' ? null : element.getBoundingClientRect();
+      const box = tray === null || id === 'paces' || id === 'hotbar' ? null : element.getBoundingClientRect();
       element.classList.toggle('is-behind', tray !== null && box !== null && box.left < tray.right && tray.left < box.right && box.top < tray.bottom && tray.top < box.bottom);
     }
   }
@@ -442,29 +487,52 @@ export class Controls {
   private show(): void {
     const { flies, tooYoung, flying, spent, firstPerson, editing } = cockpit, repose = editing ? 'up' : cockpit.repose, grab = editing ? 'ready' : cockpit.grab, eat = editing ? 'eat' : cockpit.eat, eatDim = cockpit.eatDim && !editing, eatOwn = cockpit.eatOwn && !editing, eatStore = cockpit.eatStore && !editing, travel = editing || cockpit.travel;
     const panelOpen = hushed();
-    if (panelOpen) this.picker.open(false);
+    if (panelOpen) this.putAway();
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, most: editing ? RUSH : cockpit.most, flying: flying && !editing });
+    const { hands } = cockpit, touch = hands === 'touch', { mine: { now: own }, layout } = this, wings = flies && !tooYoung;
+    layout.suit({ buttons: touch ? own.buttons : 'hotbar', slots: SHOWN[hands], wings, screen: own.screen });
+    const one = layout.fit.buttons === 'hotbar';
     // The buttons have a layout for each. While they are being arranged, the tab says which.
     const air = editing ? this.layout.mode === 'air' : flying;
     this.layout.turn(air ? 'air' : 'ground');
-    this.fights.forEach((button, i) => button.show(cockpit.abilities.now(FIGHTS[i]), cockpit.stamina, editing));
-    const now = `${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +eatStore * 1024} ${grab} ${eat} ${repose}`;
+    if (one) {
+      const byKeys = !touch;
+      this.bar.show(SHOWN[hands], byKeys, editing);
+      this.big[0].show(this.hotbar.now.main, editing);
+      this.pills.show(cockpit, { held: PILLS.some((id) => this.thumbs.held(id)), byKeys, editing });
+      this.more.show();
+    } else this.fights.forEach((button, i) => {
+      button.show(FIGHTS[i], editing);
+      const { element } = button, hides = !editing && !cockpit.abilities.now(FIGHTS[i]).shown;
+      if (element.hidden !== hides) element.hidden = hides;
+    });
+    const now = `${one} ${touch} ${this.lock.on} ${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +eatStore * 1024} ${grab} ${eat} ${repose}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
     this.layer.hidden = panelOpen && !editing;
-    b('rise').hidden = !flies && !editing;
+    this.layer.classList.toggle('is-keys', !touch);
+    // Without a finger on the glass there is no stick. Locked, it shows that she is.
+    this.ring.hidden = !touch && !this.lock.on;
+    this.bar.element.hidden = this.pills.element.hidden = !one;
+    this.more.element.hidden = b('main').hidden = !one || !touch;
+    b('jump').hidden = !touch;
+    b('rise').hidden = !touch || (one ? !wings : !flies && !editing);
+    if (one) for (const id of ['grab', 'eat', 'rest', 'travel', ...FIGHTS] as const) b(id).hidden = true;
     // Too young for her wings she can still press it, and is told so.
     b('rise').classList.toggle('is-resting', (spent || tooYoung) && !air);
     b('rise').classList.toggle('is-lift', air);
     b('rise').setAttribute('aria-label', air ? 'Up' : 'Fly');
     (b('rise').querySelector('span') as HTMLElement).textContent = air ? 'Up' : 'Fly';
-    b('land').hidden = !air;
+    b('land').hidden = !touch || !air;
     // On her feet every ant hops, wings or not. Up in the air the same button is Down.
     b('jump').classList.toggle('is-resting', spent && !air);
     b('jump').classList.toggle('is-sink', air);
     b('jump').setAttribute('aria-label', air ? 'Down' : 'Hop');
     (b('jump').querySelector('span') as HTMLElement).textContent = air ? 'Down' : 'Hop';
+    b('view').classList.toggle('is-on', firstPerson);
+    b('view').setAttribute('aria-pressed', String(firstPerson));
+    if (one) return;
     // Dim while there is nothing in reach, or nothing she could lift. Up in the air that is nearly always, so there it is gone.
     b('grab').hidden = grab === 'none' && air;
     b('grab').classList.toggle('is-resting', grab === 'none' || grab === 'heavy');
@@ -487,8 +555,6 @@ export class Controls {
     b('rest').setAttribute('aria-label', NEXT[repose]);
     (b('rest').querySelector('span') as HTMLElement).textContent = NEXT[repose];
     b('travel').hidden = air || !travel;
-    b('view').classList.toggle('is-on', firstPerson);
-    b('view').setAttribute('aria-pressed', String(firstPerson));
   }
 
   /** Straight from the touch, not once a frame: the drawn thumb must never trail the real one. */
@@ -552,11 +618,13 @@ export class Controls {
       this.newest = e.pointerId;
       // Any other touch puts the paces away, and does what it came for.
       if (!id.startsWith(PACE)) this.picker.open(false);
+      if (!id.startsWith(DO) && id !== 'more') this.more.open(false);
+      if (!id.startsWith(CHOICE) && !id.startsWith(SLOT)) this.chooser.close();
       // A touch stays with what it landed on by itself. A mouse has to be told to.
       if (!touch) surface.setPointerCapture?.(e.pointerId);
       if (id !== '') {
         button?.classList.add('is-down');
-        this.press(id);
+        this.press(id, e.pointerId);
       }
       if (job === 'stick') {
         if (!this.lock.on && !this.throttle.on) this.anchor = spot;
@@ -584,6 +652,11 @@ export class Controls {
       // A pace is picked by a tap, not by landing on it: a thumb may only be on its way to walk her.
       if (tapped === PICK) this.picker.open(!this.picker.isOpen && !cockpit.flying);
       else if (tapped.startsWith(PACE)) this.pick(tapped.slice(PACE.length) as PaceId);
+      else if (tapped === 'more') this.openMore();
+      else if (tapped.startsWith(CHOICE)) this.chooser.pick(tapped);
+      else if (tapped.startsWith(DO)) this.does(tapped.slice(DO.length));
+      else if (tapped !== '' && tapped === this.landed?.button && this.landed.finger === e.pointerId) this.does(this.landed.use);
+      if (this.landed?.finger === e.pointerId) this.landed = null;
       if (lock && s !== null) this.engage(s.x - s.fromX, s.fromY - s.y);
       this.unpress();
       this.drawStick();
@@ -607,8 +680,13 @@ export class Controls {
 
     this.on(window, 'blur', drop);
     this.on(window, 'pagehide', drop);
-    this.on(window, 'orientationchange', drop);
-    this.on(window, 'resize', () => this.measure());
+    this.on(window, 'orientationchange', () => {
+      drop();
+      this.turned();
+    });
+    // From one side to the other the page stays as big as it was, and some phones say it only here.
+    if (window.screen?.orientation !== undefined && 'addEventListener' in window.screen.orientation) this.on(window.screen.orientation, 'change', () => this.turned());
+    this.on(window, 'resize', () => this.turned());
     this.on(document, 'visibilitychange', () => {
       if (document.visibilityState !== 'visible') drop();
     });
@@ -676,7 +754,10 @@ export class Controls {
       case 'faster': return mine.nextPace();
       case 'slower': return mine.nextPace(-1);
       case 'cruise': return this.turnLock();
-      case 'page': return this.hotbar.turn(pageAfter(now.page));
+      case 'page':
+        this.chooser.close();
+        return this.hotbar.turn(pageAfter(now.page));
+      case 'more': return this.openMore();
       default: if (does.startsWith('slot-')) this.use(does, now.pages[now.page][Number(does.slice(5)) - 1]);
     }
   }
@@ -689,7 +770,21 @@ export class Controls {
     else if (use !== 'reserve') this.act(use);
   }
 
-  private press(id: string): void {
+  /** `finger`: the one that landed on it. */
+  private press(id: string, finger: number): void {
+    if (id === 'main' || id.startsWith(SLOT)) {
+      this.pressSlot(id, finger);
+      return;
+    }
+    // These wait for the finger to lift: it may only be on its way.
+    if (id === 'more' || id.startsWith(CHOICE) || id.startsWith(DO)) {
+      if (id === `${DO}reserve`) this.use(id, 'reserve');
+      return;
+    }
+    if (id === 'wake') {
+      if (cockpit.repose === 'sleep') this.lieDown();
+      else this.wake = true;
+    }
     if (id === 'lock' && performance.now() - this.lockedAt > LOCK_BOUNCE) this.unlock('player');
     // The same button climbs once she is up, so tap and keep holding just works.
     if (id === 'land' || (id === 'rise' && !cockpit.flying)) this.fly = true;
@@ -700,6 +795,54 @@ export class Controls {
     // Any other button goes by the name of what it does.
     else if (isAction(id)) this.act(id);
     this.show();
+  }
+
+  /** An ability begins when the finger lands. What she lies down or travels with waits until it lifts, for held on the slot asks what is to go in it. */
+  private pressSlot(id: string, finger: number): void {
+    const { hotbar: { now }, chooser } = this, slot = id === 'main' ? 'main' : Number(id.slice(SLOT.length)) - 1, use = slot === 'main' ? now.main : now.pages[now.page][slot];
+    if (chooser.at !== null) {
+      if (slot === 'main') chooser.close();
+      else chooser.swap(slot);
+      return;
+    }
+    const waits = use === 'rest' || use === 'travel', isBusy = use !== null && isAbilityId(use) && (cockpit.abilities.now(use).shown || nowOf(use).state !== 'far' && nowOf(use).state !== 'ready');
+    this.landed = { finger, button: id, at: performance.now(), use: waits ? use : null, opens: !isBusy && !(use === 'reserve' && cockpit.reserve !== null) };
+    if (!waits) this.use(id, use);
+  }
+
+  /** Held for a moment where there is nothing else to be done by it, a slot asks what is to go in it. Once a frame. */
+  private holdOn(): void {
+    const { landed, thumbs } = this;
+    if (landed === null || !landed.opens || performance.now() - landed.at < HELD) return;
+    this.landed = null;
+    const { button } = landed, use = this.presses.get(button);
+    if (thumbs.tapping(landed.finger) !== button) return;
+    this.presses.delete(button);
+    if (use !== undefined && isAbilityId(use)) cockpit.abilities.still(use);
+    const at: SlotAt = button === 'main' ? 'main' : Number(button.slice(SLOT.length)) - 1, element = this.layer.querySelector(`[data-button="${button}"]`);
+    this.picker.open(false);
+    this.more.open(false);
+    if (element !== null) this.chooser.open(at, (at === 'main' ? element : this.bar.element).getBoundingClientRect());
+  }
+
+  /** One of what she does besides (`DEED_IDS`), once the finger has lifted. */
+  private does(what: string | null): void {
+    if (!isDeed(what)) return;
+    this.more.open(false);
+    if (what !== 'reserve') this.act(what);
+  }
+
+  private openMore(): void {
+    this.chooser.close();
+    this.picker.open(false);
+    if (this.layout.fit.buttons === 'hotbar') this.more.open(!this.more.isOpen, cockpit.hands === 'keys');
+  }
+
+  /** Whatever has opened over a control. */
+  private putAway(): void {
+    this.picker.open(false);
+    this.more.open(false);
+    this.chooser.close();
   }
 
   /** Going by herself she couldn't lie down. */

@@ -1,7 +1,6 @@
 /**
- * HOW IT IS WITH HER: health, food and water, and under them what she carries inside her for later. It stands under her
- * portrait and looks like it, but is a piece of its own, so a layout from before it was there keeps its portrait where
- * and as big as it was, and this appears in its usual place.
+ * HOW IT IS WITH HER, all of it in one panel under her portrait: her stamina, for that is what she watches in a fight, then health, food and water, and
+ * last what she carries inside her for later.
  *
  * The number beside a bar is points, what she has of it now, so it goes up as she grows even while the bar stays full.
  *
@@ -10,9 +9,10 @@
 import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';
 import { ENOUGH } from '../life/needs';
-import { mostOf } from '../life/stats';
+import { mostOf, STAMINA } from '../life/stats';
 import { ICONS } from './icons';
 
+/** Her stamina is her body's, on this phone, and the others are her life's, as the host has them. */
 const BARS = [
   { id: 'health', label: 'Health', icon: ICONS.heart },
   { id: 'food', label: 'Food', icon: ICONS.food },
@@ -30,9 +30,11 @@ interface Row {
 export class Needs {
   readonly element = document.createElement('div');
   private readonly rows = new Map<string, Row>();
+  private spent = false;
 
   constructor() {
     this.element.className = 'hud-needs';
+    this.add('stamina', 'Stamina', ICONS.bolt, 1);
     for (const { id, label, icon } of BARS) this.add(id, label, icon, 1);
     this.add('crop', 'Carried inside you', ICONS.crop, 2);
   }
@@ -48,7 +50,9 @@ export class Needs {
   }
 
   /** Once a frame. Writes to the page only what changed. */
-  show(life: Life): void {
+  show(life: Life, { stamina, spent }: { readonly stamina: number; readonly spent: boolean }): void {
+    this.write('stamina', [stamina], stamina * STAMINA);
+    if (spent !== this.spent) this.element.classList.toggle('is-spent', this.spent = spent);
     for (const { id } of BARS) {
       const share = life[id], { element } = this.rows.get(id) as Row;
       this.write(id, [share], share * mostOf(life, id));

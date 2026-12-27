@@ -59,7 +59,7 @@ export interface MapsFrame {
 }
 
 /** The face of the small map, points a side, before anybody has made it larger. */
-export const FACE = 104;
+export const FACE = Object.freeze({ wide: 130.4, high: 104.9 });
 /** The whole island is the same in every world, and is worked out once. */
 let island: IslandPicture | null = null;
 /** Straighter up or down than this she faces nowhere, and is shown as she stood before. */
@@ -79,7 +79,7 @@ export class Maps {
   big: readonly MapMark[] = [];
   marked = 0;
   /** How far the small one reaches over the ground, cm, to its corners. It says so itself. */
-  range: number = FACE * MAPS.small.ground * Math.SQRT1_2;
+  range: number = Math.hypot(FACE.wide, FACE.high) * MAPS.small.ground / 2;
   /** What the small one takes. */
   readonly cost = new MapCost();
   private short = { food: false, water: false };

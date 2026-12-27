@@ -5,7 +5,11 @@
 .thumbs, .hud {
   --ink: #f7ebd3; --dim: #cfbb98; --ember: #ee8c2a; --gold: #f6ae45; --tint: #f0b473; --line: rgba(246, 224, 186, 0.24);
   --plate: rgba(30, 20, 12, 0.62); --rim: rgba(246, 226, 190, 0.5); --shade: 0 1px 3px rgba(13, 8, 3, 0.85);
+  /* What the pieces of the screen are made of (Joshua and ChatGPT, 2026-12-26): dark brown with an edge of amber. */
+  --amber: rgba(205, 138, 66, 0.92); --brown: linear-gradient(to bottom, rgba(50, 32, 19, 0.8), rgba(26, 16, 9, 0.8));
 }
+/* How well she wants each to be seen (`layout.ts`). What dims a button for a while counts on top of it. */
+:is(.stick, .picker, .hotbar, .acts, .thumb-view, .more, .hud-vitals, .hud-needs, .hud-quests, .hud-compass, .hud-map, .hud-menu, .hud-place, .hud-side, .hud-alert) { opacity: var(--see, 1); }
 .thumbs { position: absolute; inset: 0; pointer-events: none; color: var(--ink); }
 .thumbs[hidden], .thumbs [hidden], .hud [hidden] { display: none !important; }
 .thumbs svg, .hud svg { display: block; }
@@ -84,7 +88,7 @@
   pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; margin: 0; padding: 0; box-sizing: border-box;
   min-width: 44px; min-height: 44px; border-radius: 50%; border: 1.6px solid var(--edge); background: var(--fill);
   color: var(--ink); font-size: 13.5px; font-weight: 650; line-height: 1; text-shadow: var(--shade);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; isolation: isolate;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; isolation: isolate; opacity: var(--see, 1);
   /* A layer of its own. In one it shares with the others, an iPhone painted only a slice of a button that had just
      appeared, until it was pressed. The fade as it comes makes the phone paint all of it, too. */
   will-change: opacity; animation: thumb-comes 0.18s;
@@ -99,7 +103,11 @@
 :is([data-shape='hexagon'], [data-shape='hexagon-flat']) > .thumb-face { display: block; }
 [data-shape='hexagon'] > .thumb-face .is-hexagon, [data-shape='hexagon-flat'] > .thumb-face .is-hexagon-flat { display: block; }
 @keyframes thumb-comes { from { opacity: 0; } }
-.thumb-button > svg { width: 30px; height: 30px; color: var(--tint); }
+.thumb-button { --fill: rgba(40, 25, 15, 0.78); --edge: var(--amber); }
+.use-icon { display: block; color: var(--tint); }
+.thumb-button > svg, .thumb-button > .use-icon svg { width: 30px; height: 30px; color: var(--tint); }
+.thumb-main > .use-icon svg { width: 34px; height: 34px; color: #f3dcb6; }
+.thumb-main { font-size: 12px; }
 .thumb-jump > svg { width: 38px; height: 34px; margin-top: -3px; }
 /* Fly shows a wing. Once she is up, the same button climbs, and the one that made her hop goes down. */
 .thumb-rise > svg + svg, .thumb-rise.is-lift > i + svg, .thumb-jump > svg + svg, .thumb-jump.is-sink > i + svg { display: none; }
@@ -110,19 +118,30 @@
 /* The second picture is for water. */
 .thumb-eat:not(.is-own) > svg:nth-of-type(3), .thumb-eat.is-own > svg:not(:nth-of-type(3)), .thumb-eat:not(.is-water) > svg:nth-of-type(2), .thumb-eat.is-water > svg:nth-of-type(1) { display: none; }
 .thumb-eat.is-water > svg { color: #8fd0f0; }
-.thumb-bite > svg { color: #ff9c7a; }
+.thumb-bite > .use-icon svg { color: #ff9c7a; }
 .thumb-bite .thumb-face path, .thumb-grip .thumb-face path { stroke: rgba(255, 156, 122, 0.8); }
-/* What she can do in a fight (AbilityButton.ts): a ring along the edge, in the button's own shape, and under the word how well it still holds. */
+/* What she can do (UseButton.ts): a ring along the edge, in the button's own shape, and under the word how well it still holds. */
 .ability-ring { position: absolute; inset: 0; pointer-events: none; color: var(--gold); }
 .ability-ring svg { display: none; width: 100%; height: 100%; }
-[data-shape='hexagon'] > .ability-ring .is-hexagon, [data-shape='hexagon-flat'] > .ability-ring .is-hexagon-flat, .is-ability:not([data-shape^='hexagon']) > .ability-ring .is-circle { display: block; }
+[data-shape='hexagon'] > .ability-ring .is-hexagon, .slot > .ability-ring .is-square, [data-shape='hexagon-flat'] > .ability-ring .is-hexagon-flat, .thumb-button.is-ability:not([data-shape^='hexagon']) > .ability-ring .is-circle { display: block; }
 .ability-ring path { fill: none; stroke: none; stroke-width: 4; stroke-linejoin: round; }
 .ability-ring path + path { stroke: currentColor; stroke-dasharray: 100; stroke-dashoffset: var(--left, 100px); }
 .ability-ring.is-empty path + path { stroke: none; }
 .is-ability:is([data-state='holding'], [data-state='active']) .ability-ring path:first-child { stroke: rgba(13, 8, 3, 0.55); }
 .is-ability[data-state='cooling'] > .ability-ring { color: rgba(247, 235, 211, 0.75); }
 .is-ability.is-down > .ability-ring { color: #fff6e0; }
-.is-ability:is([data-state='far'], [data-state='tired'], [data-state='busy'], [data-state='locked']):not(.is-down) { opacity: 0.45; }
+/* Out of reach it is only quieter. What keeps her from it dims all of it, and says so in a corner. */
+.is-ability[data-state='far']:not(.is-down) > :is(.use-icon, span) { opacity: 0.55; }
+.is-ability:is([data-state='tired'], [data-state='busy'], [data-state='locked']):not(.is-down) { opacity: calc(0.6 * var(--see, 1)); }
+.is-ability:is([data-state='tired'], [data-state='busy'], [data-state='locked']):not(.is-down) > :is(.use-icon, span) { opacity: 0.55; }
+.is-ability[data-state='cooling'] > .use-icon { opacity: 0.4; }
+.use-why { position: absolute; right: 18%; top: 14%; color: #ffb27a; }
+.use-why svg { width: 13px; height: 13px; }
+.slot > .use-why { right: 3px; top: 3px; }
+.use-why:empty { display: none; }
+/* Seconds until she can do it again. */
+.use-wait { position: absolute; left: 0; right: 0; top: 14%; text-align: center; font-size: 21px; line-height: 26px; font-weight: 750; color: #fff3da; font-variant-numeric: tabular-nums; }
+.slot > .use-wait { top: 5px; }
 .is-ability[data-state='active'] { --edge: var(--gold); --fill: rgba(92, 48, 14, 0.78); }
 .is-ability[data-state='active'] .thumb-face path { stroke: var(--gold); }
 /* A longer word has to stay clear of the ring. */
@@ -133,10 +152,10 @@
 .ability-lasts i { display: block; height: 100%; border-radius: 2px; background: #ffd98a; transform-origin: 0 50%; }
 .ability-lasts.is-slipping i { background: #ff7a4a; }
 /* It came off: her jaws jump. It came to nothing: they shake, and the ring is red for a moment. Each of the two there twice, so that it begins anew when it comes again at once. */
-.is-ability[data-flash='landed-0'] > .thumb-face + svg { animation: ability-lands 0.26s; }
-.is-ability[data-flash='landed-1'] > .thumb-face + svg { animation: ability-lands-too 0.26s; }
-.is-ability[data-flash='failed-0'] > .thumb-face + svg { animation: ability-fails 0.42s; }
-.is-ability[data-flash='failed-1'] > .thumb-face + svg { animation: ability-fails-too 0.42s; }
+.is-ability[data-flash='landed-0'] > .use-icon { animation: ability-lands 0.26s; }
+.is-ability[data-flash='landed-1'] > .use-icon { animation: ability-lands-too 0.26s; }
+.is-ability[data-flash='failed-0'] > .use-icon { animation: ability-fails 0.42s; }
+.is-ability[data-flash='failed-1'] > .use-icon { animation: ability-fails-too 0.42s; }
 .is-ability[data-flash='failed-0'] .ability-ring path:first-child { animation: ability-red 0.7s; }
 .is-ability[data-flash='failed-1'] .ability-ring path:first-child { animation: ability-red-too 0.7s; }
 @keyframes ability-lands { 25% { transform: scale(1.38); color: #fff; } }
@@ -146,40 +165,106 @@
 @keyframes ability-red { from, 50% { stroke: #ff5a3a; } to { stroke: rgba(255, 90, 58, 0); } }
 @keyframes ability-red-too { from, 50% { stroke: #ff5a3a; } to { stroke: rgba(255, 90, 58, 0); } }
 .thumb-button.is-on { --edge: var(--gold); --fill: rgba(92, 48, 14, 0.72); }
-.thumb-button.is-resting { opacity: 0.45; }
+.thumb-button.is-resting { opacity: calc(0.45 * var(--see, 1)); }
 .thumb-button.is-down { --fill: var(--ember); --edge: #ffd29a; color: #24150a; text-shadow: none; opacity: 1; }
-.thumb-button.is-down > svg { color: #24150a; }
+.thumb-button.is-down > :is(svg, .use-icon svg) { color: #24150a; }
+/* So small it is drawn, and so far beyond its edge it can still be hit: up to its neighbours, but not into them. */
+:is(.thumb-view, .hud-menu, .pill, .more, .picker-pill, .hotbar-page)::after { content: ''; position: absolute; inset: var(--more, -8px); }
 .thumb-view {
-  position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + 46px + 10px + var(--safe-r)); height: 46px; padding: 0 16px 0 13px; border-radius: 23px;
-  flex-direction: row; gap: 8px; font-size: 14.5px;
+  position: absolute; min-width: 0; min-height: 0; width: 79.9px; height: 25.2px; padding: 0 9px 0 8px; border: 1.3px solid var(--amber); border-radius: 12.6px; background: var(--brown);
+  flex-direction: row; gap: 6px; font-size: 13px; --more: -8.6px -4.3px -7.5px -8px;
 }
-.thumb-view > svg { width: 25px; height: 25px; }
+.thumb-view.is-on { background: linear-gradient(to bottom, rgba(120, 66, 20, 0.86), rgba(84, 44, 12, 0.86)); }
+.thumb-view.is-down { background: var(--ember); }
+.thumb-view > svg { width: 20px; height: 20px; }
+
+/* ---- The hotbar --------------------------------------------------------- */
+
+/* Its size is `barBox` in places.ts. */
+.hotbar { position: absolute; display: flex; gap: 4.7px; width: max-content; pointer-events: none; }
+.hotbar.is-upright { flex-direction: column; }
+.slot {
+  position: relative; flex: none; box-sizing: border-box; width: 56.6px; height: 54.4px; margin: 0; padding: 0 1px 1px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 1.3px solid var(--amber); border-radius: 10px; background: var(--brown); color: var(--ink); font: inherit; font-size: 11.5px; line-height: 14px; font-weight: 600; text-shadow: var(--shade); isolation: isolate;
+}
+.slot > .use-icon svg { width: 28px; height: 28px; color: #f3dcb6; }
+.slot > span { max-width: 100%; overflow: hidden; white-space: nowrap; }
+.slot > .ability-ring { inset: -1.3px; }
+.slot .ability-lasts { position: absolute; left: 10px; right: 10px; width: auto; bottom: 2.5px; margin: 0; height: 3px; }
+/* There is room for something, and no more than that. */
+.slot.is-empty { border-color: rgba(205, 138, 66, 0.34); background: rgba(26, 16, 9, 0.3); }
+.slot.is-ability[data-state='active'] { background: linear-gradient(to bottom, rgba(126, 70, 20, 0.88), rgba(86, 45, 12, 0.88)); border-color: var(--gold); }
+.slot.is-down { background: var(--ember); border-color: #ffd29a; color: #24150a; text-shadow: none; }
+.slot.is-down > .use-icon svg { color: #24150a; }
+.is-bare .slot > span { display: none; }
+.is-bare .slot > .use-icon svg { width: 35px; height: 35px; }
+/* The name of the page, over the first of them, and a dot for each there is. A tap there turns it. */
+.hotbar-page {
+  position: absolute; left: 50%; bottom: calc(100% + 1px); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; height: 15px; margin: 0; padding: 0 6px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
+  border: 0; background: none; color: var(--ink); font: inherit; font-size: 11px; line-height: 15px; font-weight: 650; text-shadow: 0 0 3px rgba(13, 8, 3, 0.95), 0 1px 2px rgba(13, 8, 3, 0.9); --more: -27px -14px -1px;
+}
+.hotbar-page span { margin-right: 2px; }
+.hotbar-page i { width: 5px; height: 5px; border-radius: 50%; background: rgba(247, 235, 211, 0.4); box-shadow: 0 0 2px rgba(13, 8, 3, 0.9); }
+.hotbar-page i.is-on { background: var(--gold); }
+.hotbar-page.is-down { color: var(--gold); }
+/* What is written on the key that does the same. */
+.thumbs kbd { position: absolute; left: 3px; top: 2px; max-width: calc(100% - 8px); overflow: hidden; white-space: nowrap; font: inherit; font-size: 10px; line-height: 12px; font-weight: 700; color: var(--gold); }
+.thumbs kbd[hidden] { display: none; }
+.hotbar-page kbd { position: static; margin-left: 2px; }
+
+/* ---- The pill, the little menu, and what goes in a slot ------------------- */
+
+.acts { position: absolute; width: 87.4px; height: 30.2px; pointer-events: none; }
+.pill {
+  position: absolute; inset: 0; box-sizing: border-box; margin: 0; padding: 0 8px 0 6px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; display: flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1.3px solid var(--amber); border-radius: 15.1px; background: var(--brown); color: var(--ink); font: inherit; font-size: 14px; line-height: 17px; font-weight: 600; text-shadow: var(--shade); white-space: nowrap; --more: -11px -8px -4px -5px;
+}
+.pill > .use-icon svg { width: 21px; height: 21px; color: #f3dcb6; }
+.pill[data-verb='drink'] > .use-icon svg { color: #8fd0f0; }
+.pill:is([data-verb='harvest'], [data-verb='wake']) { font-size: 13px; padding: 0 6px 0 4px; gap: 4px; }
+.pill[data-verb='deposit'] { font-size: 13px; padding: 0 6px 0 4px; gap: 4px; border-color: var(--gold); }
+.pill.is-resting { opacity: 0.5; }
+.pill-other { inset: auto; width: 76px; height: 26px; border-radius: 13px; font-size: 12.5px; --more: -10px -3px -8px -8px; }
+.pill-other > .use-icon svg { width: 18px; height: 18px; }
+.acts[data-other='left'] > .pill-other { right: calc(100% + 6px); top: 2.1px; }
+.acts[data-other='right'] > .pill-other { left: calc(100% + 6px); top: 2.1px; }
+.acts[data-other='over'] > .pill-other { left: 5.7px; bottom: calc(100% + 6px); }
+.acts[data-other='under'] > .pill-other { left: 5.7px; top: calc(100% + 6px); }
+.pill kbd { position: static; }
+.more {
+  position: absolute; box-sizing: border-box; width: 38.9px; height: 29.2px; margin: 0; padding: 0; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; display: grid; place-items: center;
+  border: 1.3px solid var(--amber); border-radius: 14.6px; background: var(--brown); color: var(--ink); --more: -10px -8px -5px;
+}
+.more svg { width: 21px; height: 21px; }
+:is(.pill, .more, .picker-pill).is-down, .more.is-on { background: var(--ember); border-color: #ffd29a; color: #24150a; text-shadow: none; }
+.pill.is-down > .use-icon svg { color: #24150a; }
+.more-tray, .chooser { position: fixed; z-index: 2; box-sizing: border-box; padding: 6px; border: 1.3px solid var(--amber); border-radius: 14px; background: rgba(28, 18, 10, 0.92); pointer-events: auto; animation: thumb-comes 0.12s; }
+.more-tray, .chooser-row { display: flex; gap: 5px; }
+.chooser { padding: 5px 9px 9px; }
+.chooser-row { flex-wrap: wrap; justify-content: center; max-width: 372px; }
+.chooser p { margin: 0 0 6px; font-size: 13px; line-height: 17px; font-weight: 600; text-align: center; color: var(--ink); }
+.chooser .is-there { border-color: var(--gold); box-shadow: inset 0 0 0 1.2px var(--gold); }
 
 /* ---- How fast ---------------------------------------------------------- */
 
-.picker { position: absolute; left: 50%; bottom: calc(12px + var(--safe-b)); transform: translateX(-50%); width: 244px; height: 44px; }
+/* A slim line beside the hotbar, 128.4 by 22.7. */
+.picker { position: absolute; width: 128.4px; height: 22.7px; }
+.picker::before, .picker::after { content: ''; position: absolute; top: 50%; width: 26px; height: 1.2px; background: linear-gradient(to right, transparent, var(--amber)); }
+.picker::before { right: calc(100% + 1px); }
+.picker::after { left: calc(100% + 1px); transform: scaleX(-1); }
 .picker-pill {
-  pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; margin: 0; padding: 0 16px 0 13px; box-sizing: border-box; width: 100%; height: 100%;
-  display: flex; align-items: center; gap: 8px; border-radius: 22px; border: 1.6px solid var(--rim); background: var(--plate); color: var(--ink);
-  font-size: 15.5px; font-weight: 650; line-height: 1; text-shadow: var(--shade); font-variant-numeric: tabular-nums; white-space: nowrap;
+  position: relative; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; margin: 0; padding: 0 6px; box-sizing: border-box; width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 11.4px; border: 1.3px solid var(--amber); background: var(--brown); color: var(--ink);
+  font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1; text-shadow: var(--shade); font-variant-numeric: tabular-nums; white-space: nowrap; --more: -12px -10px -9px;
 }
-.picker-ant { flex: none; color: var(--ink); }
-.picker-ant svg { width: 28px; height: 19px; }
-.picker-ant svg + svg, .picker.is-flying .picker-ant svg:first-child { display: none; }
-.picker.is-flying .picker-ant svg + svg { display: block; width: 28px; height: 24px; color: var(--tint); }
-.picker-name { flex: none; text-align: left; color: var(--gold); }
-.picker-caret { flex: none; color: var(--gold); transition: transform 0.15s; }
-.picker-caret svg { width: 12px; height: 9px; }
-.picker.is-open .picker-caret { transform: rotate(180deg); }
-.picker-pill b { flex: none; margin-left: auto; width: 1.5px; height: 20px; background: var(--rim); opacity: 0.7; }
-.picker-speed { flex: none; min-width: 72px; text-align: right; }
+.picker-name { color: var(--gold); }
+.picker-pill b { font-weight: 700; opacity: 0.7; }
+.picker-speed { min-width: 52px; text-align: left; }
 .picker.is-resting .picker-name { opacity: 0.55; }
-.picker.is-flying .picker-caret { display: none; }
-.picker-pill.is-down { background: rgba(110, 60, 18, 0.8); border-color: var(--gold); }
 /* The five of them stand in a row over the pill, low enough to leave her in the picture. */
 .picker-tray {
   position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(calc(-50% + var(--aside, 0px))); box-sizing: border-box;
-  width: clamp(300px, calc(100vw - 344px - var(--safe-l) - var(--safe-r)), 424px); padding: 3px; display: flex; gap: 4px;
+  width: clamp(300px, calc(100vw - 344px), 424px); padding: 3px; display: flex; gap: 4px;
   border-radius: 18px; border: 1.6px solid var(--rim); background: rgba(30, 20, 12, 0.82); pointer-events: auto;
 }
 .picker.is-under .picker-tray { bottom: auto; top: calc(100% + 6px); }
@@ -199,35 +284,34 @@
 
 #ui > .hud { position: absolute; inset: 0; pointer-events: none; touch-action: none; color: var(--ink); }
 
-/* Her face, and a bar for each thing the game keeps count of. */
-.hud-vitals { position: absolute; left: calc(12px + var(--safe-l)); top: calc(8px + var(--safe-t)); display: flex; align-items: center; }
-.vitals-face {
-  position: relative; z-index: 1; flex: none; width: 58px; height: 58px; box-sizing: border-box; border-radius: 50%; overflow: hidden;
-  border: 2.4px solid var(--tint); background: #2a1a0e; box-shadow: 0 1px 5px rgba(13, 8, 3, 0.6);
-}
-.vitals-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.vitals-plate { margin-left: -18px; padding: 6px 12px 7px 27px; min-width: 164px; box-sizing: border-box; border-radius: 0 14px 14px 0; background: var(--plate); text-shadow: var(--shade); }
-.vitals-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14.5px; line-height: 18px; }
-.vitals-head strong { font-weight: 700; }
-.hud-tired { font-size: 12px; font-weight: 600; color: var(--gold); white-space: nowrap; }
-.vitals-stage { margin-top: -1px; font-size: 11.5px; line-height: 13px; font-weight: 600; color: var(--dim); white-space: nowrap; }
-/* The rest of how she is, under her portrait and as wide as that. */
+/* Her portrait in a cell of the comb, and her name on the plate behind it. The sizes are Joshua's (`places.ts`). */
+.hud-vitals { position: absolute; left: 10px; top: 5px; width: 162.2px; height: 47.9px; }
+.vitals-face { position: absolute; z-index: 1; left: 0; top: 0; width: 44.5px; height: 47.9px; }
+.vitals-face img { display: block; width: 100%; height: 100%; object-fit: cover; background: #2a1a0e; clip-path: polygon(50% 1.5%, 98.500% 25.500%, 98.500% 74.500%, 50% 98.500%, 1.500% 74.500%, 1.500% 25.500%); }
+.vitals-face svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vitals-face path { fill: none; stroke: #d9954a; stroke-width: 2.2; }
+.vitals-plate { position: absolute; left: 22.2px; top: 5.6px; width: 140px; height: 36.8px; box-sizing: border-box; padding: 2px 6px 0 28px; border-radius: 4px 9px 9px 4px; border: 1.3px solid var(--amber); background: var(--brown); text-shadow: var(--shade); overflow: hidden; }
+.vitals-plate strong { display: block; font-size: 14.5px; line-height: 17px; font-weight: 700; }
+.vitals-stage, .hud-tired { font-size: 11px; line-height: 13px; font-weight: 600; white-space: nowrap; }
+.vitals-stage { color: var(--dim); }
+/* She has no breath left, and that comes before how grown she is. */
+.hud-tired { display: block; color: var(--gold); }
+.is-spent .vitals-stage { display: none; }
+/* How she is, all five of it. */
 .hud-needs {
-  position: absolute; left: calc(12px + var(--safe-l)); top: calc(74px + var(--safe-t)); width: 204px; box-sizing: border-box; padding: 3px 12px 6px 12px;
-  border-radius: 14px; background: var(--plate); text-shadow: var(--shade);
+  position: absolute; left: 10px; top: 52px; width: 132.4px; height: 86.2px; box-sizing: border-box; padding: 1.5px 6px 1.5px 6px; display: flex; flex-direction: column; justify-content: space-evenly;
+  border-radius: 8px; border: 1.3px solid var(--amber); background: var(--brown); text-shadow: var(--shade);
 }
-.vital { display: flex; align-items: center; gap: 6px; height: 15px; margin-top: 3px; }
+.vital { display: flex; align-items: center; gap: 5px; height: 14px; }
 .vital i { flex: none; }
 .vital svg { width: 13px; height: 13px; color: var(--gold); }
-.hud-needs .vital { height: 15px; margin-top: 2px; }
-.vital-track { position: relative; flex: 1; min-width: 78px; height: 8px; border-radius: 4px; background: rgba(13, 8, 3, 0.6); box-shadow: 0 0 0 1px rgba(246, 226, 190, 0.2); overflow: hidden; }
-.vital-bar { height: 100%; border-radius: 4px; background: linear-gradient(#ffc766, #ec9a2c); transform-origin: left; will-change: transform; }
-.vital-health svg { color: #e8705a; } .vital-health .vital-bar { background: linear-gradient(#f08a72, #cf4f3a); }
-.vital-food svg { color: #a9c25a; } .vital-food .vital-bar { background: linear-gradient(#bfd36c, #86a23a); }
-.vital-water svg { color: #6fb9e2; } .vital-water .vital-bar { background: linear-gradient(#8fd0f0, #3f8fc4); }
+.vital-track { position: relative; flex: 1; min-width: 0; height: 7px; border-radius: 3px; background: rgba(13, 8, 3, 0.72); box-shadow: 0 0 0 1px rgba(205, 138, 66, 0.55); overflow: hidden; }
+.vital-bar { height: 100%; border-radius: 2px; background: linear-gradient(#ffd667, #e8a92c); transform-origin: left; will-change: transform; }
+.vital-health svg { color: #e8604f; } .vital-health .vital-bar { background: linear-gradient(#f2806a, #cf4736); }
+.vital-food svg { color: #8fc257; } .vital-food .vital-bar { background: linear-gradient(#a7d36c, #6da23a); }
+.vital-water svg { color: #6fb9e2; } .vital-water .vital-bar { background: linear-gradient(#7cc4ee, #3a86c0); }
 /* What she carries inside: honeydew, and water behind it. Quieter than the bars she lives by. */
-.vital-crop svg { width: 14px; height: 14px; color: var(--dim); }
-.vital-crop .vital-track { height: 6px; }
+.vital-crop svg { color: #e0a04a; }
 .vital-crop .vital-bar { position: absolute; inset: 0; background: linear-gradient(#8fd0f0, #3f8fc4); }
 .vital-crop .vital-bar:first-child { z-index: 1; background: linear-gradient(#ffc766, #d98a1f); }
 .vital-crop .vital-words { color: var(--dim); }
@@ -236,46 +320,49 @@
 .vital.is-low .vital-track { box-shadow: 0 0 0 1.5px #e8703a; }
 .vital.is-empty .vital-track { animation: vital-empty 1.2s ease-in-out infinite alternate; }
 @keyframes vital-empty { to { box-shadow: 0 0 0 1.5px rgba(232, 112, 58, 0.25); } }
-.vital-words { flex: none; min-width: 34px; text-align: right; font-size: 12px; line-height: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.hud-vitals.is-spent .vital-stamina .vital-bar { background: repeating-linear-gradient(115deg, var(--dim) 0 5px, rgba(207, 187, 152, 0.45) 5px 10px); }
+.vital-words { flex: none; min-width: 23px; text-align: right; font-size: 10.5px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hud-needs.is-spent .vital-stamina .vital-bar { background: repeating-linear-gradient(115deg, var(--dim) 0 5px, rgba(207, 187, 152, 0.45) 5px 10px); }
 
 .hud-top {
-  position: absolute; top: calc(10px + var(--safe-t)); left: 50%; width: 300px; margin-left: -150px;
+  position: absolute; top: 7.1px; left: 50%; width: 300px; margin-left: -150px;
   display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
 }
 .hud-compass {
-  --half: max(75px, min(118px, calc(50vw - 237px - (var(--safe-l) + var(--safe-r)) / 2)));
-  position: relative; width: calc(2 * var(--half)); height: 30px;
+  /* Half of it: 237 where there is room between her name and the map. */
+  --half: max(75px, min(118.5px, calc(50vw - 190px)));
+  position: relative; width: calc(2 * var(--half)); height: 19.7px;
 }
-.hud-dial { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border-radius: 15px; border: 1.6px solid var(--rim); background: linear-gradient(to bottom, rgba(52, 35, 20, 0.7), rgba(24, 15, 8, 0.62)); box-shadow: inset 0 1px 0 rgba(255, 236, 200, 0.14); contain: strict; }
-.hud-dial::after { content: ''; position: absolute; left: 50%; top: 0; margin-left: -6px; border: solid transparent; border-width: 6px 6px 0; border-top-color: var(--ember); }
+.hud-dial { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border-radius: 9.9px; border: 1.3px solid var(--amber); background: var(--brown); contain: strict; }
+.hud-dial::after { content: ''; position: absolute; left: 50%; top: 0; margin-left: -6px; border: solid transparent; border-width: 5px 5px 0; border-top-color: var(--ember); }
 .hud-strip { position: absolute; left: 50%; top: 0; height: 100%; width: 0; will-change: transform; text-shadow: var(--shade); }
-.hud-strip i { position: absolute; top: 0; width: 40px; margin-left: -20px; text-align: center; font-style: normal; line-height: 21px; }
-.hud-main { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+.hud-strip i { position: absolute; top: 0; width: 40px; margin-left: -20px; text-align: center; font-style: normal; line-height: 17px; }
+.hud-main { font-size: 13px; font-weight: 700; color: var(--ink); }
 .hud-north { color: var(--gold); }
-.hud-half { font-size: 12.5px; color: var(--dim); }
-.hud-tick::after { content: ''; position: absolute; left: 50%; top: 7px; width: 1px; height: 7px; background: rgba(246, 226, 190, 0.45); }
+.hud-half { font-size: 12px; color: var(--dim); }
+.hud-tick::after { content: ''; position: absolute; left: 50%; top: 5.500px; width: 1px; height: 6px; background: rgba(246, 226, 190, 0.45); }
 /* Where a quest on the screen is. Each lies as wide as the compass has room, and its badge is in the middle of it, half over the compass' lower edge so that the letters can still be read. */
 .hud-marks { position: absolute; inset: 0 13px; pointer-events: none; }
 .hud-marks i { position: absolute; inset: 0; will-change: transform; }
-.hud-marks b { position: absolute; left: 50%; bottom: -10px; width: 22px; height: 24px; margin-left: -11px; transform: scale(0.88); transform-origin: 50% 55%; transition: transform 0.16s; filter: drop-shadow(0 1px 2px rgba(13, 8, 3, 0.75)); }
+.hud-marks b { position: absolute; left: 50%; bottom: -12px; width: 22px; height: 24px; margin-left: -11px; transform: scale(0.68); transform-origin: 50% 60%; transition: transform 0.16s; filter: drop-shadow(0 1px 2px rgba(13, 8, 3, 0.75)); }
 .hud-marks .is-first { z-index: 1; }
-.hud-marks .is-first b { transform: scale(1.08); }
+.hud-marks .is-first b { transform: scale(0.8); }
 .hud-marks b svg { width: 100%; height: 100%; fill: rgba(34, 22, 13, 0.95); stroke: currentColor; stroke-width: 1.9; }
 .hud-marks img { position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; }
 /* Which way to turn for the one with the tag: beside its badge, outside the compass. */
-.hud-marks i > svg { display: none; position: absolute; left: 50%; bottom: -3px; width: 14px; height: 10.5px; overflow: visible; stroke: rgba(20, 12, 6, 0.9); stroke-width: 2.4; stroke-linejoin: round; paint-order: stroke; }
+.hud-marks i > svg { display: none; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 9px; overflow: visible; stroke: rgba(20, 12, 6, 0.9); stroke-width: 2.4; stroke-linejoin: round; paint-order: stroke; }
 .hud-marks .is-left > svg { display: block; margin-left: -28px; transform: rotate(90deg); }
 .hud-marks .is-right > svg { display: block; margin-left: 14px; transform: rotate(-90deg); }
-/* What the one she looks toward is, and how far. It hangs from the compass, and its upper third is for the badges. */
+/* What the one she looks toward is, and how far: a chip of its own under the compass, and its badge between the two. */
 .hud-aim {
-  position: absolute; left: 50%; top: calc(100% - 1.6px); display: flex; align-items: baseline; gap: 6px; box-sizing: border-box; height: 26.6px; max-width: 100%; padding: 10px 9px 0; border: 1.4px solid var(--rim); border-top: 0; border-radius: 0 0 12px 12px;
-  background: rgba(30, 20, 12, 0.78); font-size: 13px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; will-change: transform;
+  position: absolute; left: 50%; top: 30.2px; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 5px; box-sizing: border-box; height: 21.2px; min-width: 149px; max-width: 260px; padding: 0 11px 0 8px; border: 1.3px solid var(--amber); border-radius: 10.6px;
+  background: var(--brown); font-size: 12.5px; line-height: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .hud-aim[hidden] { display: none; }
+.hud-aim img { flex: none; width: 15px; height: 15px; }
 .hud-aim span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.hud-aim b { flex: none; font-weight: 700; color: var(--ink); text-align: right; }
-.hud-compass:has(.hud-aim:not([hidden])) { margin-bottom: 25px; }
+.hud-aim b { flex: none; font-weight: 650; color: var(--ink); }
+.hud-aim b::before { content: '·'; margin-right: 5px; }
+.hud-compass:has(.hud-aim:not([hidden])) { margin-bottom: 33px; }
 /* Whom she fights, and how much of it is left. */
 .hud-foe { display: grid; grid-template: auto auto / 1fr auto; column-gap: 14px; row-gap: 3px; box-sizing: border-box; width: 226px; padding: 4px 12px 7px; border-radius: 12px; background: rgba(30, 20, 12, 0.8); border: 1.4px solid rgba(255, 143, 110, 0.6); font-size: 13.5px; line-height: 17px; font-weight: 650; text-align: left; }
 .hud-foe[hidden] { display: none; }
@@ -314,14 +401,17 @@
 .hud-done.is-going { opacity: 0; transform: translateY(-10px); transition: opacity 0.22s, transform 0.22s; }
 @keyframes done-comes { from { opacity: 0; transform: translateY(-16px); } }
 /* Under her bars and over the joystick. */
-.hud-side { position: absolute; top: calc(158px + var(--safe-t)); left: calc(14px + var(--safe-l)); }
+.hud-side { position: absolute; top: 145px; left: calc(max(10px, var(--cam-l, 0px)) + 4px); }
 .hud-side .hud-test { width: max-content; font-size: 11.5px; line-height: 14px; white-space: pre; }
 /* What she is at, right under the small map (`map.css`) or, without one, where that would be. Its box is as high as one line, whatever is in it, so that a piece that was moved stays where it was put. */
-.hud-quests { position: absolute; right: calc(14px + var(--safe-r)); top: calc(168px + var(--safe-t)); width: clamp(168px, calc(50vw - 140px - var(--safe-r)), 224px); height: 26px; text-shadow: var(--shade); }
+.hud-quests { position: absolute; right: 6.6px; top: 153.8px; width: 149.1px; height: 26.2px; text-shadow: var(--shade); }
 .quests-box { position: relative; }
-.quests-plate { box-sizing: border-box; padding: 6.5px 32px 6.5px 11px; border-radius: 14px; background: var(--plate); }
+.quests-plate { box-sizing: border-box; min-height: 26.2px; padding: 3.5px 22px 3.5px 8px; border: 1.3px solid var(--amber); border-radius: 13.1px; background: var(--brown); }
+/* What hangs under it needs more room, on the side away from the edge. */
+.hud-under { position: relative; width: clamp(149px, calc(50vw - 140px), 224px); margin-left: auto; }
+.hud-quests[data-side='right'] .hud-under { left: calc(149.1px - clamp(149px, calc(50vw - 140px), 224px)); }
 .quests-plate ul { margin: 0; padding: 0; list-style: none; }
-.quests-plate li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 17px; }
+.quests-plate li { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; line-height: 16.5px; }
 .quests-plate li + li { padding-top: 3px; }
 .quests-plate li > img { flex: none; align-self: flex-start; width: 16px; height: 16px; margin: 0.5px -2px 0 -1px; }
 .quests-plate li > span { flex: 1; min-width: 0; color: var(--ink); }
@@ -329,7 +419,7 @@
 /* The one is all of the plate but the arrow, and both can be hit a little past it. Not below: a button may begin there. */
 .quests-head, .quests-fold { position: absolute; margin: 0; padding: 0; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; background: none; color: var(--ink); text-shadow: inherit; }
 .quests-head { inset: -4px 38px 0 -6px; border-radius: 14px; }
-.quests-fold { right: -8px; top: -4px; width: 46px; height: 34px; display: grid; place-items: center; color: var(--gold); }
+.quests-fold { right: -6px; top: -4px; width: 40px; height: 36px; display: grid; place-items: center; color: var(--gold); }
 .quests-fold svg { width: 13px; height: 10px; transform: rotate(180deg); }
 .quests-fold svg:first-child { display: none; }
 /* It has no words of its own, so the lines under it light up. */
@@ -400,11 +490,11 @@
 @keyframes lesson-pulse { from { opacity: 0.55; } to { opacity: 1; } }
 .hud:is(.is-open, .is-testing, .is-arranging) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-lesson, .hud.is-arranging :is(.hud-lesson, .hud-out, .hud-ask) { display: none; }
 .hud-menu {
-  position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + var(--safe-r)); width: 46px; height: 46px; padding: 0;
+  position: absolute; top: 8.6px; right: 8.6px; width: 35.9px; height: 25.2px; box-sizing: border-box; margin: 0; padding: 0; --more: -8.6px -8.6px -7.500px -4.3px;
   display: grid; place-items: center; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
-  border-radius: 50%; border: 1.6px solid var(--rim); background: var(--plate); color: var(--ink);
+  border-radius: 12.6px; border: 1.3px solid var(--amber); background: var(--brown); color: var(--ink);
 }
-.hud-menu svg { width: 24px; height: 24px; }
+.hud-menu svg { width: 18px; height: 18px; }
 .hud-menu:active { background: var(--ember); border-color: #ffd29a; color: #24150a; }
 .hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-needs, .hud-quests, .hud-queen, .hud-side, .hud-menu) { visibility: hidden; }
 
@@ -771,7 +861,7 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 .panel .stress-done { background: var(--ember); border-color: var(--ember); color: #24150a; }
 
 @media (prefers-reduced-motion: reduce) {
-  .picker-caret, .panel-switch i, .panel-switch i::after { transition: none; }
+  .panel-switch i, .panel-switch i::after { transition: none; }
   .hud-done, .hud-queen, .hud-journey, .hud-lesson, .hud-out, .hud-ask > div { animation: none; }
   .hud-pointer, .hud-pointer i { animation: none !important; opacity: 1; }
   .journey-trail i { animation: none; opacity: 0.6; }

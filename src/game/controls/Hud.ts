@@ -20,7 +20,7 @@ import { farTo, nextOf, type Aim } from '../guide/aims';
 import type { Way } from '../trail/Trails';
 import type { Shelf } from '../app/shelf';
 import type { Maps } from '../map/Maps';
-import { Minimap, usualSize } from '../map/Minimap';
+import { Minimap } from '../map/Minimap';
 import { Lessons } from '../lessons/Lessons';
 import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';
@@ -313,13 +313,13 @@ export class Hud {
       antTriangles: options.antTriangles,
     });
     this.layout = options.layout ?? new LayoutBox();
-    for (const [name, label] of [['vitals', 'Portrait and stamina'], ['needs', 'Health, food and water'], ['quests', 'Quests'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, performance'], ['menu', 'Menu']]) {
+    for (const [name, label] of [['vitals', 'Portrait and name'], ['needs', 'Stamina, health, food and water'], ['quests', 'Quests'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, performance'], ['menu', 'Menu']]) {
       this.off.push(this.layout.track({ id: name, label, element: find(name), hangs: name === 'compass' ? TAG : 0 }));
     }
-    this.map = options.maps === undefined ? null : new Minimap(options.maps, this.mine, () => this.layout.get('map')?.size ?? usualSize(), () => this.panel.open('map'));
+    this.map = options.maps === undefined ? null : new Minimap(options.maps, this.mine, () => this.layout.get('map')?.size ?? 1, () => this.panel.open('map'));
     if (this.map !== null) {
       this.queen.element.closest('.hud-top')?.before(this.map.element);
-      this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: this.map.element, get size() { return usualSize(); } }));
+      this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: this.map.element }));
     }
     element.append(this.panel.element, this.out.question);
     const menu = find('menu');
@@ -389,7 +389,7 @@ export class Hud {
       this.place.say(`${f.place} · ${f.clock}`);
     }
     this.vitals.show(body, f.life.level);
-    this.needs.show(f.life);
+    this.needs.show(f.life, body);
     this.end.show(f.end);
     // With the jolt of every single pebble taken out, but no later than she is.
     cockpit.speed += (body.speed - cockpit.speed) * 0.35;

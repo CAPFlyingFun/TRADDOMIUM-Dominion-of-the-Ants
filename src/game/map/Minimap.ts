@@ -17,9 +17,6 @@ import { FACE, type Maps } from './Maps';
 import { NestPicture } from './nestMap';
 import { scaleBar, worthDrawing, type Frame } from './view';
 
-/** On a phone lower than this, points, it is so much smaller to begin with, or what hangs under it would reach down to her thumb. `map.css` has the same two. */
-const LOW = 400, SMALLER = 0.7;
-export const usualSize = (): number => (window.innerHeight <= LOW ? SMALLER : 1);
 /** Marks are so big beside those of the big map, and she herself. */
 const MARKS = 0.68, HER = 0.62;
 /** What she is on her way to waits at the rim, so far in, points. The letter for north is a little nearer to it. */
@@ -94,7 +91,7 @@ export class Minimap {
     // On her wings she sees farther. A short hop changes nothing.
     if (within !== null) this.zoom(MAPS.small.nest);
     else if (this.aloft === 0 || this.aloft === MAPS.small.settles || this.scale === MAPS.small.nest) this.zoom(this.aloft > 0 && flying ? MAPS.small.air : MAPS.small.ground);
-    if (within === null) maps.range = (FACE / 2) * this.scale * (this.round ? 1 : Math.SQRT2);
+    if (within === null) maps.range = (this.round ? this.high : Math.hypot(this.wide, this.high)) / 2 * this.scale;
 
     if (within === null) {
       // Laying it and making more of it never fall into the same frame.
@@ -123,8 +120,8 @@ export class Minimap {
   // ---- The plate ------------------------------------------------------------------
 
   /** Points along its side: it reaches past the corners of the face, however that is turned, and then some. */
-  private get wide(): number {
-    return Math.ceil(FACE * Math.SQRT2) + 2 * MAPS.small.spare;
+  private get side(): number {
+    return Math.ceil(Math.hypot(FACE.wide, FACE.high)) + 2 * MAPS.small.spare;
   }
 
   /** One number for all that is on it but the place. */
@@ -141,7 +138,7 @@ export class Minimap {
   }
 
   private lay(now: number): void {
-    const { plate, maps, sharp, wide } = this, { her } = maps, dots = Math.round(wide * sharp);
+    const { plate, maps, sharp, side: wide } = this, { her } = maps, dots = Math.round(wide * sharp);
     if (plate.width !== dots) plate.width = plate.height = dots;
     const ink = plate.getContext('2d');
     if (ink === null) return;
@@ -156,35 +153,35 @@ export class Minimap {
   // ---- The face -------------------------------------------------------------------
 
   private draw({ at, bearing, up }: Frame): void {
-    const { canvas, maps, sharp, scale, laid } = this, { within, small: marks, sprites, her } = maps, ink = canvas.getContext('2d'), half = FACE / 2;
+    const { canvas, maps, sharp, scale, laid } = this, { within, small: marks, sprites, her } = maps, ink = canvas.getContext('2d'), halfX = this.wide / 2, halfY = this.high / 2;
     if (ink === null) return;
-    const view: MapView = { at, scale, up, wide: FACE, high: FACE };
+    const view: MapView = { at, scale, up, wide: this.wide, high: this.high };
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
     if (within !== null) this.nest.draw(ink, view, within, within.known, her, marks);
     else if (laid !== null) {
       const x = (laid.at.wx - at.wx) / scale, y = (laid.at.wz - at.wz) / scale, wide = laid.wide;
       ink.save();
-      ink.translate(half, half);
+      ink.translate(halfX, halfY);
       if (up !== 0) ink.rotate((-up * Math.PI) / 180);
       // With north up it comes to lie dot on dot, and stays as sharp as it is.
       const snap = (v: number): number => (up === 0 ? Math.round(v * sharp) / sharp : v);
-      ink.drawImage(this.plate, snap(x - wide / 2 + half) - half, snap(y - wide / 2 + half) - half, wide, wide);
+      ink.drawImage(this.plate, snap(x - wide / 2 + halfX) - halfX, snap(y - wide / 2 + halfY) - halfY, wide, wide);
       ink.restore();
       this.mark(ink, view);
-      sprites.her(ink, half, half, bearing - up, HER);
+      sprites.her(ink, halfX, halfY, bearing - up, HER);
     }
-    const a = (-up * Math.PI) / 180, far = half - NORTH;
-    sprites.north(ink, ...this.toRim(Math.sin(a), -Math.cos(a), far), sharp);
+    const a = (-up * Math.PI) / 180;
+    sprites.north(ink, ...this.toRim(Math.sin(a), -Math.cos(a), NORTH), sharp);
   }
 
   private mark(ink: CanvasRenderingContext2D, view: MapView): void {
-    const { maps: { small: marks, sprites, waypoints }, sharp } = this, half = FACE / 2, active = waypoints.active?.id;
+    const { maps: { small: marks, sprites, waypoints }, sharp } = this, halfX = this.wide / 2, halfY = this.high / 2, active = waypoints.active?.id;
     for (const m of marks) {
       if (m.within !== null) continue;
-      const { x, y } = onMap(view, m.at.wx, m.at.wz), wanted = m.kind === 'quest' || m.kind === 'event' || m.id === active, edge = half - RIM;
-      if (this.isOn(x - half, y - half, wanted ? edge : half + 6)) sprites.mark(ink, m, x, y, sharp, MARKS);
+      const { x, y } = onMap(view, m.at.wx, m.at.wz), wanted = m.kind === 'quest' || m.kind === 'event' || m.id === active;
+      if (this.isOn(x - halfX, y - halfY, wanted ? RIM : -6)) sprites.mark(ink, m, x, y, sharp, MARKS);
       else if (wanted) {
-        const long = Math.hypot(x - half, y - half) || 1, [rx, ry] = this.toRim((x - half) / long, (y - half) / long, edge);
+        const long = Math.hypot(x - halfX, y - halfY) || 1, [rx, ry] = this.toRim((x - halfX) / long, (y - halfY) / long, RIM);
         // A waypoint is a dot there: its tip would point at nothing.
         if (m.kind === 'waypoint') sprites.mark(ink, { ...m, kind: 'colony' }, rx, ry, sharp);
         else sprites.mark(ink, m, rx, ry, sharp, MARKS * 0.8);
@@ -196,14 +193,23 @@ export class Minimap {
     return this.mine.now.mapShape === 'round';
   }
 
-  private isOn(x: number, y: number, far: number): boolean {
-    return this.round ? Math.hypot(x, y) <= far : Math.max(Math.abs(x), Math.abs(y)) <= far;
+  /** How big its face is, points. A round one is as high as the other. */
+  private get wide(): number {
+    return this.round ? FACE.high : FACE.wide;
+  }
+  private get high(): number {
+    return FACE.high;
   }
 
-  /** The point of the rim that lies this way from the middle. */
-  private toRim(x: number, y: number, far: number): [number, number] {
-    const out = this.round ? far : far / Math.max(Math.abs(x), Math.abs(y));
-    return [FACE / 2 + x * out, FACE / 2 + y * out];
+  /** On the face, and no nearer to its edge than this? `x`, `y`: from the middle. */
+  private isOn(x: number, y: number, rim: number): boolean {
+    return this.round ? Math.hypot(x, y) <= this.high / 2 - rim : Math.abs(x) <= this.wide / 2 - rim && Math.abs(y) <= this.high / 2 - rim;
+  }
+
+  /** The point so far in from the edge that lies this way from the middle. */
+  private toRim(x: number, y: number, rim: number): [number, number] {
+    const halfX = this.wide / 2, halfY = this.high / 2, out = this.round ? halfY - rim : Math.min((halfX - rim) / Math.max(1e-6, Math.abs(x)), (halfY - rim) / Math.max(1e-6, Math.abs(y)));
+    return [halfX + x * out, halfY + y * out];
   }
 
   // ---- How it is worn ----------------------------------------------------------------
@@ -225,7 +231,8 @@ export class Minimap {
     this.sharp = sharp;
     this.nest.round = mapShape === 'round';
     // Setting its size empties it.
-    this.canvas.width = this.canvas.height = Math.round(FACE * sharp);
+    this.canvas.width = Math.round(this.wide * sharp);
+    this.canvas.height = Math.round(this.high * sharp);
     this.laid = this.shown = null;
   }
 }
