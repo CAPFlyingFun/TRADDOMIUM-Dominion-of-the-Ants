@@ -10,7 +10,7 @@ import { isPaceId, PACES, type PaceId } from './ants/paces';
 import { isAntDetail, isFpsLimit, isLevel, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics } from './graphics';
 import { isTextureChoice } from './ground/materials';
 import { readOwn, type ReachChoice } from './ground/reach';
-import type { Buttons } from './controls/design';
+import { BUTTON_SETS, type Buttons } from './controls/design';
 import { SCREENS } from './controls/devices';
 import { TOUCH_SHOWN, type TouchShown } from './controls/hands';
 import { isTiltMode, type TiltMode } from './controls/tilt';
@@ -45,6 +45,8 @@ export interface MyDials {
   /** How little of a tilt is a whole one, %: left and right, and up and down. */
   readonly tiltSense: number;
   readonly pitchSense: number;
+  /** How loud the sounds of the island are, % (`sound/`). */
+  readonly ambience: number;
 }
 
 export interface MySettings extends MyDials, MyGraphics, ReachChoice {
@@ -146,6 +148,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('materialReach', 'Material Complexity Distance', '%', 100, 10, 200, 5),
   dial('tiltSense', 'Yaw, left and right', '%', 100, 30, 300, 10),
   dial('pitchSense', 'Pitch, up and down', '%', 100, 30, 300, 10),
+  dial('ambience', 'Ambient sounds', '%', 70, 0, 100, 5),
 ]);
 
 const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
@@ -189,7 +192,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   if (isTiltMode(from.tilt)) out.tilt = from.tilt;
   if (TOUCH_SHOWN.some((c) => c.id === from.touchShown)) out.touchShown = from.touchShown;
-  if (from.buttons === 'hotbar' || from.buttons === 'each') out.buttons = from.buttons;
+  if (BUTTON_SETS.some((c) => c.id === from.buttons)) out.buttons = from.buttons as Buttons;
   if (from.screen === 'auto' || SCREENS.some((d) => d.id === from.screen)) out.screen = from.screen as string;
   for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
   if (MAP_UPS.some((c) => c.id === from.mapUp)) out.mapUp = from.mapUp;

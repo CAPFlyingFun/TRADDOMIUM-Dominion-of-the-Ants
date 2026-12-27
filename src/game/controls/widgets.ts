@@ -165,6 +165,30 @@ export class Choices<T extends string> extends Line {
   }
 }
 
+/** One out of many: the phone's own list for it. */
+export class Picked<T extends string> extends Line {
+  private readonly list: HTMLSelectElement;
+
+  constructor(label: string, first: readonly { readonly id: T; readonly label: string }[], groups: readonly { readonly label: string; readonly choices: readonly { readonly id: T; readonly label: string }[] }[], onPick: (id: T) => void, words = '') {
+    super('set-list', label, words);
+    const list = document.createElement('select'), option = ({ id, label: says }: { readonly id: T; readonly label: string }): HTMLOptionElement => new Option(says, id);
+    list.setAttribute('aria-label', label);
+    list.append(...first.map(option), ...groups.map((g) => {
+      const group = document.createElement('optgroup');
+      group.label = g.label;
+      group.append(...g.choices.map(option));
+      return group;
+    }));
+    list.addEventListener('change', () => onPick(list.value as T));
+    this.list = list;
+    this.control.append(list);
+  }
+
+  show(id: T): void {
+    if (this.list.value !== id) this.list.value = id;
+  }
+}
+
 /** Something to press. */
 export class Press extends Line {
   constructor(name: string, label: string, button: string, onPress: () => void, words = '') {

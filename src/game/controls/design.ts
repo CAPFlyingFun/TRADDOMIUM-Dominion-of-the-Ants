@@ -83,7 +83,8 @@ export const PARTS = Object.freeze({
 });
 
 /** A hotbar for most of what she does and one button that says what it would do (v3.0.56), or a button for each. */
-export type Buttons = 'hotbar' | 'each';
+export const BUTTON_SETS = [{ id: 'hotbar', label: 'Hotbar' }, { id: 'each', label: 'One for each' }] as const;
+export type Buttons = (typeof BUTTON_SETS)[number]['id'];
 /** Which buttons there are then. A design keeps the places of both, so whoever turns back finds hers as it was. */
 export const PAD: Readonly<Record<Buttons, Readonly<Record<Mode, readonly string[]>>>> = Object.freeze({
   hotbar: { ground: ['hop', 'fly', 'main', 'act', 'more'], air: ['down', 'up', 'land', 'main', 'act', 'more'] },

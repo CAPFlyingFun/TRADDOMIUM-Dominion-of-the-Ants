@@ -12,7 +12,11 @@ import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/mate
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
 import { FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
+import { heardWords } from '../sound/heard';
 import { SETTING_SPECS, SHARPNESS_AUTO, type SettingsBox } from '../settings';
+import { BUTTON_SETS, type Buttons } from './design';
+import { SCREENS, screenWords, type Screen } from './devices';
+import { measureGlass, thisScreen } from './glass';
 import { buildLifeTests, type LifeTrials } from './LifeTests';
 import type { KeysBox } from '../keys/contract';
 import { TOUCH_SHOWN, type TouchShown } from './hands';
@@ -23,7 +27,7 @@ import { SharePage } from './SharePage';
 import { TILT_MODES, type TiltMode } from './tilt';
 import { TUNED, wordOf } from '../tune/autoRun';
 import { TunedPanel } from '../tune/TunedPanel';
-import { Choices, heading, OwnSlider, Press, saying, Slider, Switch } from './widgets';
+import { Choices, heading, OwnSlider, Picked, Press, saying, Slider, Switch } from './widgets';
 import { WorldPage } from './WorldPage';
 
 /** How the island's pictures are getting on (`ground/Pictures.ts`). */
@@ -67,10 +71,10 @@ export interface SettingsScreenOptions {
 }
 
 /** `detail` and `tune` are Graphics' own second pages and `keys` is one of Controls'. They have no tab. */
-export type PageId = 'detail' | 'tune' | 'keys' | 'graphics' | 'water' | 'camera' | 'controls' | 'world' | 'dev' | 'share';
+export type PageId = 'detail' | 'tune' | 'keys' | 'graphics' | 'water' | 'camera' | 'sound' | 'controls' | 'world' | 'dev' | 'share';
 
 const PAGES: readonly (readonly [PageId, string])[] = [
-  ['graphics', 'Graphics'], ['water', 'Water'], ['camera', 'Camera'], ['controls', 'Controls'], ['world', 'World'], ['dev', 'DEV'], ['share', 'Copy and share'],
+  ['graphics', 'Graphics'], ['water', 'Water'], ['camera', 'Camera'], ['sound', 'Sound'], ['controls', 'Controls'], ['world', 'World'], ['dev', 'DEV'], ['share', 'Copy and share'],
 ];
 
 /** What Reset puts back, page by page. The pages that aren't here have no Reset, but for the world's own. */
@@ -80,7 +84,8 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   tune: ['holdFps', 'autoLocks'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
-  controls: ['lock', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'mapUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'],
+  sound: ['ambience'],
+  controls: ['lock', 'buttons', 'screen', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'mapUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'],
 };
 
 const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings', keys: 'Keyboard and mouse' };
@@ -133,6 +138,7 @@ export class SettingsScreen {
     this.buildAuto(this.pages.get('tune') as HTMLElement);
     this.buildWater(this.pages.get('water') as HTMLElement);
     this.buildCamera(this.pages.get('camera') as HTMLElement);
+    this.buildSound(this.pages.get('sound') as HTMLElement);
     this.buildControls(this.pages.get('controls') as HTMLElement);
     this.keys = options.keys === undefined ? null : new KeysPage(this.pages.get('keys') as HTMLElement, options.keys);
     this.world = new WorldPage(this.pages.get('world') as HTMLElement, options.settings, options.changeSetting);
@@ -339,11 +345,28 @@ export class SettingsScreen {
     for (const id of ['blurFrom', 'blurFull', 'blurStrength'] as const) this.dial(into, id);
   }
 
+  /** How loud it is, and what is to be heard just now: with that a phone that keeps quiet can be told from a place that is. */
+  private buildSound(into: HTMLElement): void {
+    const line = document.createElement('p');
+    line.className = 'set-note set-heard';
+    this.dial(into, 'ambience', 'The sea, the jungle, the night and the nest, by where she is. They play with the phone on silent too, so use the volume buttons.');
+    into.append(line);
+    const say = (): void => {
+      const words = heardWords();
+      if (!into.hidden && line.textContent !== words) line.textContent = words;
+    };
+    const every = window.setInterval(say, 500);
+    this.offs.push(() => window.clearInterval(every));
+    line.textContent = heardWords();
+  }
+
   private buildControls(into: HTMLElement): void {
     const { mine, onArrange, tutorial, onResume } = this.options;
     const lock = new Switch('Movement lock', (on) => mine.change({ lock: on }), 'Slide the joystick into the padlock and she keeps going by herself.');
     this.shows.push((s) => lock.show(s.lock));
-    into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size, and save, load or share a layout.').element, lock.element);
+    const buttons = new Choices<Buttons>('Buttons', BUTTON_SETS, (id) => mine.change({ buttons: id }), 'Hotbar: slots for what she can do, and one button that says what it would do. One for each: Bite, Grip, Grab, Eat, Rest and Travel each have their own. Both keep the places you gave them.');
+    this.shows.push((s) => buttons.show(s.buttons));
+    into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size and how clearly they show, and save, load or share a layout.').element, buttons.element, this.buildScreen(), lock.element);
     if (tutorial !== undefined) {
       const taught = new Switch('Hints', (on) => tutorial.set(on), 'A short line when there is something new to do.');
       const go = (does: () => void) => (): void => {
@@ -388,6 +411,18 @@ export class SettingsScreen {
   }
 
   /** The small map, and what is marked on it and on the big one. */
+  /** Which phone this is, or what it is taken for (`devices.ts`). */
+  private buildScreen(): HTMLElement {
+    const { mine } = this.options, SAYS = 'Whatever you haven’t moved yourself keeps clear of the camera and the round corners, also when you turn the phone round.';
+    const named = ({ id, name, also }: Screen): { id: string; label: string } => ({ id, label: also === undefined ? name : `${name} (${also})` }), sorts = [['iPhone', /^iphone/], ['iPad', /^ipad/], ['Other', /^(phone|computer)$/]] as const;
+    const screen = new Picked('Your screen', [{ id: 'auto', label: 'Automatic' }], sorts.map(([label, is]) => ({ label, choices: SCREENS.filter((s) => is.test(s.id)).map(named) })), (id) => mine.change({ screen: id }));
+    this.shows.push((s) => {
+      screen.show(s.screen);
+      screen.say(s.screen === 'auto' ? `Found: ${screenWords(thisScreen(measureGlass()))}. ${SAYS}` : SAYS);
+    });
+    return screen.element;
+  }
+
   private buildMaps(into: HTMLElement): void {
     const { mine } = this.options;
     const map = new Switch('Minimap', (on) => mine.change({ minimap: on }), 'What lies around you. Tap it for the big map, which is in the menu too. Edit controls moves it and changes its size.');
