@@ -89,6 +89,8 @@ try {
     }
   };
   await page.waitForSelector('.menu');
+  // The cover goes when the menu's picture is there and the page has its size.
+  await page.waitForSelector('#cover.is-up', { state: 'detached', timeout: 60_000 });
   if (flag('menu', '0') === '1') await shot('menu');
   // `--start=0`: the steps begin on the menu.
   const start = flag('start', '1') === '1';

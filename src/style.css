@@ -11,12 +11,13 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 html, body {
-  margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0d0b08; color: var(--ink);
+  margin: 0; width: 100%; height: var(--app-h, 100%); overflow: hidden; background: #0d0b08; color: var(--ink);
   font: 15px/1.4 system-ui, -apple-system, sans-serif;
   touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
-#app, #ui { position: fixed; top: 0; left: 0; right: 0; height: 100dvh; }
+/* As high as the screen is, which an iPhone doesn't always say itself (`game/app/fullScreen.ts`). Never `inset: 0`. */
+#app, #ui { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100dvh); }
 #app canvas { display: block; width: 100%; height: 100%; }
 #ui { z-index: 10; pointer-events: none; }
 #ui > * { pointer-events: auto; }
@@ -26,7 +27,7 @@ input { -webkit-user-select: text; user-select: text; }
 
 /* Where will you come out? The map at the left, what is there at the right. */
 .hatch {
-  position: fixed; inset: 0; z-index: 1; box-sizing: border-box; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.12fr); column-gap: 22px;
+  position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100dvh); z-index: 1; box-sizing: border-box; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.12fr); column-gap: 22px;
   padding: calc(6px + var(--safe-t)) calc(18px + var(--safe-r)) calc(10px + var(--safe-b)) calc(18px + var(--safe-l));
 }
 .hatch header { grid-column: 1 / 3; display: flex; align-items: center; gap: 12px; padding-bottom: 6px; }
@@ -51,15 +52,13 @@ input { -webkit-user-select: text; user-select: text; }
 .hatch .hatch-go { min-width: 190px; margin-left: auto; background: var(--ember); border-color: var(--ember); color: #1b0f06; font-size: 16px; font-weight: 700; }
 .hatch .hatch-go:active { background: #f08a48; }
 /* No room for two rows of good places: they slide by. */
-@media (max-height: 400px) {
-  .hatch { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 16px; }
-  .hatch-nests { gap: 6px; }
-  .hatch-nests button { padding: 0 9px; font-size: 14px; }
-  .hatch-first { flex: 1 0 100%; min-width: 0; display: flex; flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
-  .hatch-first::-webkit-scrollbar { display: none; }
-  .hatch-regions { gap: 7px; }
-  .hatch-side { gap: 6px; }
-}
+.is-low .hatch { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 16px; }
+.is-low .hatch-nests { gap: 6px; }
+.is-low .hatch-nests button { padding: 0 9px; font-size: 14px; }
+.is-low .hatch-first { flex: 1 0 100%; min-width: 0; display: flex; flex-wrap: nowrap; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
+.is-low .hatch-first::-webkit-scrollbar { display: none; }
+.is-low .hatch-regions { gap: 7px; }
+.is-low .hatch-side { gap: 6px; }
 
 /* The small map of the island: when choosing where to begin, and when travelling. */
 .map { min-width: 0; min-height: 0; display: flex; }
@@ -82,11 +81,7 @@ input { -webkit-user-select: text; user-select: text; }
 .loading-version { margin-top: 6px; font-size: 16px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
 .loading-bar { height: 100%; width: 0; background: var(--ember); }
 
-#orient { display: none; }
+/* Held upright there is the cover instead (`index.html`), and nothing of the game. */
 @media (orientation: portrait) and (pointer: coarse) {
-  #orient {
-    display: flex; position: fixed; inset: 0; z-index: 200; background: #0d0b08; align-items: center; justify-content: center;
-    text-align: center; padding: 24px; font-size: 18px;
-  }
   #app, #ui { visibility: hidden; }
 }

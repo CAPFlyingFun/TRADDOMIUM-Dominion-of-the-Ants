@@ -12,11 +12,100 @@
     <link rel="apple-touch-icon" href="./icon-180.png" />
     <link rel="icon" type="image/png" href="./icon-192.png" />
     <title>TRADDOMIUM: Dominion of the Ants</title>
+    <!-- THE COVER: the first thing on the screen, written here so that it is there before any of the game has arrived, however slow the connection.
+         src/game/ui/Cover.ts says what is on it and when it goes. Whichever way it is held, the title is at the top and what there
+         is to read in the very middle (Joshua, 2026-12-27). The picture is the main menu's; upright it shows its left part, for the ant on her log is too long for that. -->
+    <style>
+      html { background: #0d0b08; }
+      #cover {
+        --u: clamp(0.72px, min(calc(100vw / 932), calc(var(--app-h, 100dvh) / 430)), 1.9px);
+        --t: env(safe-area-inset-top, 0px);
+        display: none; position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100dvh); z-index: 200; overflow: hidden; box-sizing: border-box;
+        background: #14100a; color: #fbeed7; font: calc(13.5 * var(--u))/1.35 ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+        padding-top: calc(12 * var(--u) + var(--t)); text-align: center;
+        touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+      }
+      #cover.is-up { display: block; }
+      #cover.is-leaving { opacity: 0; pointer-events: none; transition: opacity 0.35s ease-out; }
+      /* Not a strip at a time as it comes in, but all of it once it is there. */
+      #cover .c-art { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.4s; }
+      #cover .c-art.is-there { opacity: 1; }
+      #cover::before { content: ''; position: absolute; z-index: 1; inset: 0; background: radial-gradient(ellipse 62% 78% at 50% 44%, rgba(8, 6, 3, 0.78), rgba(8, 6, 3, 0.62) 45%, rgba(8, 6, 3, 0.22)); }
+      #cover > div { position: relative; z-index: 1; }
+      #cover :is(h1, p) { margin: 0; }
+      .c-name { width: calc(304 * var(--u)); margin: 0 auto; }
+      .c-name svg { display: block; width: 100%; height: calc(38 * var(--u)); fill: none; stroke: #f6ae45; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+      .c-name h1 { margin: 0 -1em !important; font-size: calc(41.5 * var(--u)); white-space: nowrap; line-height: 1.02; font-weight: 760; letter-spacing: 0.01em; background: linear-gradient(180deg, #ffe7ad, #f6ae45 58%, #c97a1c); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.55)); }
+      .c-name p { padding-bottom: calc(8 * var(--u)); border-bottom: 1.2px solid rgba(246, 174, 69, 0.6); font-size: calc(14 * var(--u)); letter-spacing: 0.24em; text-indent: 0.24em; text-transform: uppercase; font-weight: 550; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
+      /* In the middle of the whole screen, however much of it there is. */
+      #cover :is(.c-load, .c-turn) { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(360 * var(--u)); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+      #cover.is-loading .c-load { display: block; }
+      .c-load { font-size: calc(16 * var(--u)); font-weight: 600; }
+      .c-track { height: calc(7 * var(--u)); margin-top: calc(9 * var(--u)); border-radius: 9px; background: rgba(251, 238, 215, 0.2); overflow: hidden; }
+      .c-bar { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ef9f26, #ffcf78); transition: width 0.25s; }
+      /* Nobody knows how much of it is there yet. */
+      .c-bar.is-unknown { width: 32%; animation: c-goes 1.5s ease-in-out infinite alternate; }
+      @keyframes c-goes { from { transform: translateX(0); } to { transform: translateX(212%); } }
+      .c-hint { display: none; }
+      @media (orientation: portrait) and (pointer: coarse) {
+        #cover { --u: clamp(0.72px, min(calc(100vw / 430), calc(var(--app-h, 100dvh) / 780)), 1.9px); display: block; padding-top: calc(var(--t) + 34 * var(--u)); }
+        #cover .c-art { object-position: 31% 50%; }
+        #cover::before { background: linear-gradient(180deg, rgba(8, 6, 3, 0.8), rgba(8, 6, 3, 0.6) 54%, transparent 74%); }
+        .c-name { width: calc(330 * var(--u)); }
+        .c-name h1 { font-size: calc(45 * var(--u)); }
+        #cover :is(.c-load, .c-turn) { width: calc(330 * var(--u)); }
+        .c-hint, .c-turn p { text-wrap: balance; }
+        #cover .c-hint { display: block; margin-top: calc(16 * var(--u)); font-size: calc(14 * var(--u)); font-weight: 500; color: #d8c6a8; }
+        #cover:not(.is-loading) .c-turn { display: block; }
+        .c-turn b { display: block; font-size: calc(25 * var(--u)); line-height: 1.2; font-weight: 750; color: #ffcf78; }
+        #cover .c-turn p { margin-top: calc(6 * var(--u)); font-size: calc(17 * var(--u)); font-weight: 600; }
+        .c-turn small { display: block; margin-top: calc(14 * var(--u)); font-size: calc(13 * var(--u)); color: #d8c6a8; }
+        .c-phone { display: block; box-sizing: border-box; width: calc(44 * var(--u)); height: calc(80 * var(--u)); margin: 0 auto calc(30 * var(--u)); border: calc(3 * var(--u)) solid #ffcf78; border-radius: calc(10 * var(--u)); background: rgba(20, 14, 7, 0.55); animation: c-turns 2.4s ease-in-out infinite; }
+        #cover:not(.is-begun) .c-on, #cover.is-begun .c-first { display: none; }
+      }
+      @keyframes c-turns { 0%, 28% { transform: rotate(0deg); } 62%, 100% { transform: rotate(-90deg); } }
+      @media (prefers-reduced-motion: reduce) { .c-phone { animation: none; transform: rotate(-90deg); } }
+    </style>
+    <!-- An iPhone may say its screen is a status bar lower than it is (src/game/app/fullScreen.ts). Until the game has arrived and sees to it, this does. -->
+    <script>
+      (function () {
+        var root = document.documentElement;
+        function fit() {
+          if (root.dataset.fit || !navigator.standalone) return;
+          var long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height), wide = innerWidth, high = innerHeight, upright = high >= wide;
+          var down = upright ? long : short, whole = Math.abs((upright ? short : long) - wide) < 2 && down - high <= 120;
+          if (whole) root.style.setProperty('--app-h', down + 'px');
+          else root.style.removeProperty('--app-h');
+        }
+        function soon() { fit(); [100, 300, 700, 1300].forEach(function (ms) { setTimeout(fit, ms); }); }
+        addEventListener('resize', soon);
+        addEventListener('orientationchange', soon);
+        soon();
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>
     <div id="ui"></div>
-    <div id="orient">Turn your phone sideways to play.</div>
+    <div id="cover" class="is-up is-loading">
+      <img class="c-art" src="/menu/title.webp" alt="" fetchpriority="high" onload="this.classList.add('is-there')" />
+      <div class="c-name">
+        <svg viewBox="0 0 300 40" aria-hidden="true"><path d="M0 27H124M176 27H300"/><path d="M150 2L158.700 7L158.700 17L150 22L141.300 17L141.300 7ZM141.300 17L150 22L150 32L141.300 37L132.700 32L132.700 22ZM158.700 17L167.300 22L167.300 32L158.700 37L150 32L150 22Z"/></svg>
+        <h1>TRADDOMIUM</h1><p>Dominion of the Ants</p>
+      </div>
+      <div class="c-load">
+        <p class="c-words" role="status">Loading the game</p>
+        <div class="c-track"><i class="c-bar is-unknown"></i></div>
+        <p class="c-hint">It is played sideways. You can turn your phone when it’s ready.</p>
+      </div>
+      <div class="c-turn">
+        <i class="c-phone"></i>
+        <b class="c-first">Ready!</b>
+        <p class="c-first">Turn your phone sideways to play.</p>
+        <p class="c-on">Turn your phone sideways to keep playing.</p>
+        <small>Nothing happens? Turn off your phone’s rotation lock.</small>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

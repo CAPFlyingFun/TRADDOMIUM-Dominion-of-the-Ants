@@ -103,6 +103,7 @@ async function join_(name, kind) {
   page.on('pageerror', (e) => failures.push(`${name}: ${e}`));
   await page.goto(`http://localhost:${sitePort}/?debug&relay=ws://127.0.0.1:${relayPort}`);
   await page.waitForSelector('.menu');
+  await page.waitForSelector('#cover.is-up', { state: 'detached', timeout: 60_000 });
   await page.evaluate(({ name: n, kind: k }) => {
     window.dominion.held = true;
     localStorage.setItem('dominion.mine', JSON.stringify({ shadows: 'off', foliage: 'low', view: 'low', water: 'low' }));

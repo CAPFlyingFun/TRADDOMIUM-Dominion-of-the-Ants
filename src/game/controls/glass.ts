@@ -4,6 +4,7 @@
  * Pages with text keep inside those edges. The controls and what is on the screen while she walks about don't (Joshua, 2026-12-26: "you shouldn't block part of the
  * screen just because of the island"): of the glass itself only two things are missing, the hole the camera looks out of and the round corners (`devices.ts`).
  */
+import { screenHigh } from '../app/fullScreen';
 import { findScreen, missingOf, screenOf, screenWords, type Missing, type Screen } from './devices';
 
 export interface Glass {
@@ -26,7 +27,7 @@ export function measureGlass(): Glass {
   }
   const style = getComputedStyle(edges);
   const of = (side: string): number => parseFloat(style.getPropertyValue(`padding-${side}`)) || 0;
-  return { wide: window.innerWidth, high: window.innerHeight, left: of('left'), right: of('right'), top: of('top'), bottom: of('bottom') };
+  return { wide: window.innerWidth, high: screenHigh(), left: of('left'), right: of('right'), top: of('top'), bottom: of('bottom') };
 }
 
 /** Which way a phone was turned: its upper end, where the camera is, is on the left when it was turned to the left. */
@@ -42,7 +43,7 @@ export function thisScreen({ left, right }: Glass): Screen | null {
 }
 
 /** How big it is and which screen that is, for the test reports. `picked`: as below. */
-export const glassWords = (picked: string): string => `${window.innerWidth} × ${window.innerHeight}, ${screenWords(screenOf(picked) ?? thisScreen(measureGlass()))}${picked === 'auto' ? '' : ' (picked)'}`;
+export const glassWords = (picked: string): string => `${window.innerWidth} × ${screenHigh()}, ${screenWords(screenOf(picked) ?? thisScreen(measureGlass()))}${picked === 'auto' ? '' : ' (picked)'}`;
 
 /** `picked`: the one she says it is (`mine.ts`), or `auto`. */
 export function measureMissing(glass: Glass, picked = 'auto'): Missing {

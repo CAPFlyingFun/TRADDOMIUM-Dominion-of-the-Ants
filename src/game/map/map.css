@@ -23,7 +23,7 @@
 .hud-map:not(.is-round) .hud-map-bar { left: 9px; transform: none; }
 .hud:is(.is-open, .is-testing) .hud-map, .hud-end:not([hidden]) ~ .hud-map, .hud-journey:not([hidden], .is-going) ~ .hud-map { visibility: hidden; }
 .hud.is-arranging .hud-map { visibility: visible; }
-@media (max-height: 400px) { .hud .hud-queen { max-width: min(270px, calc(100vw - 440px)); } }
+.is-low .hud .hud-queen { max-width: min(270px, calc(100vw - 440px)); }
 
 /* ---- The big one --------------------------------------------------------- */
 

@@ -108,7 +108,9 @@ import { Island } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
 import { drawEach } from './drawEach';
 import { SpeedBlur } from './SpeedBlur';
+import { screenHigh } from '../app/fullScreen';
 import type { Shelf } from '../app/shelf';
+import type { Updates } from '../app/updates';
 import type { LookId } from '../ants/looks';
 import { FrameCount } from './frameCount';
 import { FrameWindow } from './frameWindow';
@@ -130,6 +132,8 @@ export interface WorldOptions {
   /** What she keeps on this phone besides her world, and the colour she wears. */
   readonly shelf: Shelf;
   readonly look?: LookId;
+  /** Whether there is a newer version. */
+  readonly updates?: Updates;
   readonly onLeave: () => void;
   readonly onProgress: (fraction: number, words: string) => void;
 }
@@ -442,6 +446,7 @@ export class World {
     if (link.stood === null) this.faceHome();
     this.hud = new Hud({
       settings: link.settings,
+      updates: options.updates,
       shelf: options.shelf,
       mine: this.mine,
       layout: this.layout,
@@ -1017,7 +1022,7 @@ export class World {
   };
 
   /** A few words over the game for a moment. */
-  private say(words: string, ms = 1800): void {
+  say(words: string, ms = 1800): void {
     if (words === '') return;
     cockpit.notice = words;
     cockpit.noticeUntil = performance.now() + ms;
@@ -1329,7 +1334,7 @@ export class World {
       textures: { choice: mine.now.textures, pixels: pictures.sideOf('soil'), megabytes: Math.round(pictures.bytes / 1_048_576), depthMaps: pictures.deep },
       advancedDetail: Object.fromEntries(this.detailWords()), setUpWith: this.setUpWords,
       sharpness: sharpness === 'auto' ? `auto, holding ${holdFps} FPS, no lower than ${leastSharp}x` : sharpness, fov, motionBlur: blur, room: link.status.state !== 'solo',
-      screen: { width: window.innerWidth, height: window.innerHeight, dotsToAPoint: window.devicePixelRatio }, chip: told === null ? '' : String(context.getParameter(told.UNMASKED_RENDERER_WEBGL)), browser: navigator.userAgent,
+      screen: { width: window.innerWidth, height: screenHigh(), dotsToAPoint: window.devicePixelRatio }, chip: told === null ? '' : String(context.getParameter(told.UNMASKED_RENDERER_WEBGL)), browser: navigator.userAgent,
     };
   }
 

@@ -1,7 +1,7 @@
 /* THE MENU, after the four pictures of Menu Shell v1. One unit, --u, is a point on the phone it was drawn for (932 by 430), so
    everything keeps its place on any screen; on a big one it stops growing. */
 .menu {
-  --u: clamp(0.72px, min(calc(100vw / 932), calc(100dvh / 430)), 1.9px);
+  --u: clamp(0.72px, min(calc(100vw / 932), calc(var(--app-h, 100dvh) / 430)), 1.9px);
   --gold-1: #ffcf78; --gold-2: #f6ae45; --brown: rgba(30, 21, 12, 0.86); --edge: rgba(190, 142, 88, 0.72); --cream: #fbeed7; --soft: #d8c6a8;
   --side-l: max(calc(22 * var(--u)), calc(var(--safe-l) + 6px)); --side-r: max(calc(22 * var(--u)), calc(var(--safe-r) + 6px));
   position: absolute; inset: 0; isolation: isolate; overflow: hidden; color: var(--cream); background: #14100a; font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif; font-size: calc(13.5 * var(--u)); line-height: 1.35;
@@ -62,6 +62,10 @@
 .m-big.is-first .m-hex { color: #ffe6b0; }
 .menu .m-big:active { background: rgba(110, 72, 34, 0.95); }
 .m-version { position: absolute; left: var(--side-l); bottom: max(calc(9 * var(--u)), calc(var(--safe-b) * 0.5)); font-size: calc(11.5 * var(--u)); color: var(--soft); text-shadow: 0 1px 4px #000; }
+.m-version .m-chip { min-height: calc(26 * var(--u)); margin-left: calc(8 * var(--u)); padding: 0 calc(10 * var(--u)); border-radius: calc(9 * var(--u)); font-size: inherit; position: relative; }
+/* A finger needs more than that. */
+.m-version .m-chip::after { content: ''; position: absolute; inset: calc(-10 * var(--u)) calc(-6 * var(--u)); }
+.menu .m-chip.is-news { border-color: var(--gold-1); color: var(--gold-1); }
 .m-note { min-height: 0; color: #ffd9a0; font-size: calc(12.5 * var(--u)); }
 .menu[data-screen='home'] .m-note { position: absolute; right: var(--side-r); bottom: calc(14 * var(--u)); max-width: 46%; text-align: right; text-shadow: 0 1px 5px #000; }
 

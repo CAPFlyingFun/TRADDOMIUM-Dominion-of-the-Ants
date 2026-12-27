@@ -11,13 +11,17 @@ import { Roster, shelfName } from './roster';
 import { keepGame, loadGame } from './savedGame';
 import { keepWorldSettings, loadWorldSettings } from './savedWorld';
 import { shelfOf } from './shelf';
+import type { Cover } from '../ui/Cover';
 import { Loading } from '../ui/Loading';
 import { Menu, type Choice } from '../ui/Menu';
 import { Showcase } from '../ui/menu/Showcase';
 import { FrameLimit } from './frameLimit';
+import { Updates } from './updates';
 
 /** The bar is so full when the world is there, and what is left is for what grows in it. Milliseconds that is waited for at most. */
 const OPENS = 0.9, SETTLES = 8000;
+/** Milliseconds she is told about a newer version. */
+const UPDATE_SHOWS = 7000;
 
 export class Game {
   private readonly gl: THREE.WebGLRenderer;
@@ -29,7 +33,7 @@ export class Game {
   private readonly limit = new FrameLimit();
   readonly version = `v${__APP_VERSION__} · ${__BUILD_COMMIT__}`;
 
-  constructor(private readonly host: HTMLElement, private readonly ui: HTMLElement) {
+  constructor(private readonly host: HTMLElement, private readonly ui: HTMLElement, private readonly cover: Cover | null = null, private readonly updates = new Updates()) {
     const { power, smoothEdges } = new MineBox().now;
     this.gl = new THREE.WebGLRenderer({ antialias: smoothEdges, powerPreference: power });
     // Every dot the screen has, up to three to a point, which is all an iPhone has.
@@ -38,6 +42,7 @@ export class Game {
     new ResizeObserver(() => this.fit()).observe(host);
     this.fit();
     this.showMenu();
+    updates.onChange(() => this.tellOfUpdate());
     requestAnimationFrame(this.frame);
   }
 
@@ -83,7 +88,7 @@ export class Game {
 
   private showMenu(words = ''): void {
     this.menu = new Menu({
-      version: this.version, roster: this.roster, online: onlineReady(), onChoose: (c) => void this.start(c), stage: (onReady) => new Showcase(this.gl, import.meta.env.BASE_URL, onReady),
+      version: this.version, roster: this.roster, online: onlineReady(), updates: this.updates, onChoose: (c) => void this.start(c), stage: (onReady) => new Showcase(this.gl, import.meta.env.BASE_URL, onReady),
     });
     if (words !== '') this.menu.say(words);
     this.ui.append(this.menu.element);
@@ -93,7 +98,7 @@ export class Game {
     if (this.menu === null) return;
     this.menu.dispose();
     this.menu = null;
-    const loading = new Loading(this.version);
+    const loading = new Loading(this.version, this.cover);
     this.ui.append(loading.element);
     // Nothing of the game's own screen until there is a game to see behind it.
     this.ui.classList.add('is-opening');
@@ -106,7 +111,7 @@ export class Game {
         this.link.settings.onChange((now) => keepWorldSettings(now, world));
       }
       this.world = await World.open({
-        gl: this.gl, host: this.host, ui: this.ui, identity, link: this.link, version: this.version, shelf: shelfOf(shelfName(place, id)), look,
+        gl: this.gl, host: this.host, ui: this.ui, identity, link: this.link, version: this.version, shelf: shelfOf(shelfName(place, id)), look, updates: this.updates,
         onLeave: () => this.leave(), onProgress: (f, w) => loading.show(f * OPENS, w),
       });
       this.fit();
@@ -122,6 +127,7 @@ export class Game {
       this.step(1 / 60);
       this.opened = true;
       loading.leave();
+      this.tellOfUpdate();
     } catch (error) {
       console.error('[game] the world did not open', error);
       this.world?.dispose();
@@ -143,6 +149,15 @@ export class Game {
       await new Promise((done) => setTimeout(done, 60));
     }
   }
+
+  /** Once for each, and never in her way: the button is in the game's own menu. */
+  private tellOfUpdate(): void {
+    const { version, state } = this.updates;
+    if (!this.opened || state !== 'ready' || version === this.told) return;
+    this.told = version;
+    this.world?.say(`Version ${version} is out. Tap the menu button to update.`, UPDATE_SHOWS);
+  }
+  private told = '';
 
   leave(words = ''): void {
     this.opened = false;

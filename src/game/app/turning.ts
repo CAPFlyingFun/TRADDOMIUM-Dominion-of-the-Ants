@@ -12,30 +12,26 @@
  *  - is it the size it must be, held like this? If not, the "viewport" setting is
  *    written out afresh, which makes the phone work it out again. As in Beyond
  *    Extinction and Galaxy Defenders, but looked at until it is right.
+ *  - is it a status bar too low? That isn't mended by writing it out afresh, so
+ *    the screen's own height is written down for everyone (`fullScreen.ts`).
  *  - did its size or the room the notch takes change without anybody being told?
  *    Then they are told now, by an ordinary `resize`.
  */
 import { cameraSide, measureGlass } from '../controls/glass';
+import { fullHeight, laidOut, type Laid } from './fullScreen';
 
 /** What there is to go by, points. */
-export interface Held {
-  readonly wide: number;
-  readonly high: number;
-  /** The phone's own screen. An iPhone gives it upright, whichever way it is held. */
-  readonly screen: readonly [number, number];
+export interface Held extends Laid {
   /** On its side? `null` where the browser doesn't say. */
   readonly sideways: boolean | null;
-  /** Opened from the home screen: then the page is the whole screen. */
-  readonly app: boolean;
 }
 
 /** Has the page kept the shape it had the other way up? Pure. */
-export function isStale({ wide, high, screen, sideways, app }: Held): boolean {
+export function isStale(held: Held): boolean {
+  const { wide, high, sideways, app } = held;
   if (sideways === null) return false;
   if (wide > high !== sideways) return true;
-  if (!app) return false;
-  const long = Math.max(...screen), short = Math.min(...screen);
-  return Math.abs(wide - (sideways ? long : short)) > 1 || Math.abs(high - (sideways ? short : long)) > 1;
+  return app && fullHeight(held) === null;
 }
 
 /** Milliseconds after a turn at which the page is looked at. The turning itself takes about a third of a second. */
@@ -43,15 +39,45 @@ const LOOKS = [0, 120, 350, 700, 1200, 2000];
 const EVERY = 1000;
 /** So often at the most is the setting written out for one turn: in a window of its own a page is never the whole screen. */
 const TRIES = 6;
+/** It is steady when it was the same so often, so many milliseconds apart. */
+const STEADY = { every: 60, times: 5 };
+/** As high as this or less, points: a phone on its side with the browser's bars over it. */
+const LOW = 400;
 
 function held(): Held {
   const { orientation } = window.screen as { orientation?: { type?: string } };
   const angle = (window as { orientation?: number }).orientation;
-  return {
-    wide: window.innerWidth, high: window.innerHeight, screen: [window.screen.width, window.screen.height],
-    sideways: orientation?.type !== undefined ? orientation.type.startsWith('landscape') : typeof angle === 'number' ? Math.abs(angle) === 90 : null,
-    app: (navigator as { standalone?: boolean }).standalone === true,
-  };
+  return { ...laidOut(), sideways: orientation?.type !== undefined ? orientation.type.startsWith('landscape') : typeof angle === 'number' ? Math.abs(angle) === 90 : null };
+}
+
+/** Everything the size of the page has a say in, in one word. */
+const size = (): string => [...Object.values(measureGlass()), cameraSide()].join();
+
+/** So high is whatever is as high as the screen (`style.css`), and on a low one some things stand closer together. */
+function fit(): void {
+  const { style, classList, dataset } = document.documentElement, { high } = measureGlass();
+  // From here on `index.html` leaves it to this.
+  dataset.fit = 'game';
+  if (style.getPropertyValue('--app-h') !== `${high}px`) style.setProperty('--app-h', `${high}px`);
+  classList.toggle('is-low', high <= LOW);
+}
+let lookNow = fit;
+
+/** Resolves once the page has the size it is to have and keeps it, or after `most` milliseconds whatever it is like. For whoever uncovers the game. */
+export function settled(most = 2000): Promise<void> {
+  return new Promise((done) => {
+    let left = Math.ceil(most / STEADY.every), same = 0, was = '';
+    const check = (): void => {
+      lookNow();
+      const now = size();
+      same = now === was && !isStale(held()) ? same + 1 : 0;
+      was = now;
+      left -= 1;
+      if (same >= STEADY.times || left <= 0) done();
+      else window.setTimeout(check, STEADY.every);
+    };
+    check();
+  });
 }
 
 /** Look after it from here on. Call what comes back to stop. */
@@ -60,7 +86,6 @@ export function watchTurning(): () => void {
   const content = viewport?.getAttribute('content') ?? '';
   const timers = new Set<number>();
   let tries = 0, told = '';
-  const size = (): string => [...Object.values(measureGlass()), cameraSide()].join();
 
   const look = (): void => {
     // With the keyboard up the phone moves the page about as it needs to.
@@ -71,6 +96,7 @@ export function watchTurning(): () => void {
       viewport.setAttribute('content', 'width=device-width');
       requestAnimationFrame(() => viewport.setAttribute('content', content));
     }
+    fit();
     if (size() !== told) window.dispatchEvent(new Event('resize'));
   };
   const heard = (): void => {
@@ -86,6 +112,9 @@ export function watchTurning(): () => void {
     if (document.visibilityState === 'visible') turned();
   };
 
+  lookNow = look;
+  // First of all who listen: they measure what is written down here.
+  window.addEventListener('resize', fit, true);
   const upright = window.matchMedia('(orientation: portrait)');
   const every = window.setInterval(look, EVERY);
   // Last of all who listen: whoever measures has done so by then.
@@ -94,9 +123,12 @@ export function watchTurning(): () => void {
   window.addEventListener('pageshow', turned);
   document.addEventListener('visibilitychange', shown);
   upright.addEventListener('change', turned);
+  fit();
   heard();
   turned();
   return () => {
+    lookNow = fit;
+    window.removeEventListener('resize', fit, true);
     window.clearInterval(every);
     for (const t of timers) window.clearTimeout(t);
     window.removeEventListener('resize', heard);

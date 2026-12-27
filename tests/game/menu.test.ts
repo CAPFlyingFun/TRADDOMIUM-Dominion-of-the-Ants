@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Roster } from '../../src/game/app/roster';
 import { loadWorldSettings } from '../../src/game/app/savedWorld';
+import { Updates } from '../../src/game/app/updates';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { PRESETS } from '../../src/game/graphics';
 import { MineBox } from '../../src/game/mine';
@@ -224,5 +225,46 @@ describe('the settings on the start screen', () => {
     expect([q('.menu-set').hidden, cockpit.editing, document.querySelector('.thumbs'), shown()]).toEqual([false, false, null, ['page-controls']]);
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
     expect(document.querySelector('.menu-set')).toBeNull();
+  });
+});
+
+describe('a newer version, on the start screen', () => {
+  const served = (): { updates: Updates; done: string[] } => {
+    const updates = new Updates(), done: string[] = [];
+    updates.serve({ ask: async () => ({ kind: 'current', live: 'aaaaaaa' }), install: () => done.push('installed') });
+    return { updates, done };
+  };
+
+  it('can be asked for beside the version', async () => {
+    const { updates } = served();
+    open({ updates });
+    go('[data-do="update"]');
+    expect(q<HTMLButtonElement>('[data-do="update"]').disabled).toBe(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(q('[data-do="update"]').textContent).toBe('You have the newest');
+  });
+
+  it('is offered once, and stands beside the version after that', () => {
+    const { updates, done } = served();
+    open({ updates });
+    updates.found({ commit: 'bbbbbbb', version: '3.0.61' });
+    expect(words('.m-modal h3')).toEqual(['Update ready']);
+    go('[data-no]');
+    expect([q('.m-modal').hidden, q('[data-do="update"]').textContent]).toEqual([true, 'Update to v3.0.61']);
+    updates.found({ commit: 'bbbbbbb', version: '3.0.61' });
+    expect(q('.m-modal').hidden).toBe(true);
+    go('[data-do="update"]');
+    expect(done).toEqual(['installed']);
+  });
+
+  it('waits until she is back on the title', () => {
+    const { updates } = served();
+    open({ updates, roster: two() });
+    go('[data-go="worlds"]');
+    updates.found({ commit: 'bbbbbbb', version: '3.0.61' });
+    expect(q('.m-modal').hidden).toBe(true);
+    go('[data-go="home"]');
+    expect(words('.m-modal h3')).toEqual(['Update ready']);
   });
 });

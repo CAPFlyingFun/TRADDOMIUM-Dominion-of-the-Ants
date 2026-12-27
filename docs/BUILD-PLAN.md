@@ -125,8 +125,9 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.57 Abilities in slots, and a new HUD** | His hotbar: five slots on a phone and ten on a computer, pages for combat, survival and colony, fewer buttons under the right thumb, keys that can be chosen | Joshua and ChatGPT, December 26 |
 | **v3.0.58 One button, calm ants, straight ways** | One big button for whatever is before her, with her target marked; nestmates and guardians at the five paces; trails and their ways straight and round obstacles the shortest way; Balanced Mobile as a candidate preset | Joshua, December 27 |
 | **v3.0.59 Settings before you start** | The main menu's Settings are the game's own, page for page, with Edit controls and the numbers of each of her worlds | Joshua, December 27 |
-| **v3.0.60 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
-| **v3.0.61 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
+| **v3.0.60 Start upright, real height, updates** | A loading screen from the first moment that takes a phone held either way and asks for it to be turned when all is ready (as Galaxy Defenders), the screen's real height on iPhones (as TOTL), and a message with a button when a newer version comes out | Joshua, December 27 |
+| **v3.0.61 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
+| **v3.0.62 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 

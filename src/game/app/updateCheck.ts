@@ -28,11 +28,11 @@
  * Once the right build is running it takes the parameter back off the
  * address, so the next reload is judged on its own.
  *
- * NEVER MID-GAME. A reload throws away the world the player is standing
- * in, so a stale verdict found while a session is live is HELD and acted
- * on at the next check that finds the app back at the menu. Nothing here
- * writes storage, so a build on a phone that forbids it updates exactly
- * the same way.
+ * NEVER IN THE MIDDLE OF SOMETHING. When the game starts, or comes back to
+ * the front with nothing begun, the newer one is simply loaded. Found at any
+ * other time it is HELD: the player is told (`onHeld`, `updates.ts`) and
+ * loads it when it suits, with `install`. Nothing here writes storage, so a
+ * build on a phone that forbids it updates exactly the same way.
  *
  * Every browser fact is a parameter (`UpdateWatchDeps`), so the decisions
  * are testable under plain node and `main.ts` supplies the real fetch,
@@ -80,8 +80,11 @@ export type UpdatePlan =
   | { readonly kind: 'reload'; readonly live: string; readonly href: string }
   /** Stale, and this page already IS the reload for `live`: the server has not caught up. */
   | { readonly kind: 'stuck'; readonly live: string }
-  /** Stale, but a game is in progress; try again later. */
+  /** Stale, but something is going on: the player says when. */
   | { readonly kind: 'held'; readonly live: string };
+
+/** What made it look: the game has just started, it came back to the front, some time has passed, or the player asked. */
+export type Why = 'start' | 'back' | 'timer' | 'asked';
 
 /** Pure: given the running commit, the live one and the address, what to do. */
 export function planUpdate(running: string, live: string, href: string): UpdatePlan {
@@ -118,11 +121,13 @@ export interface UpdateWatchDeps {
   /** GET `url`, resolving the parsed JSON body; rejects on a network or HTTP failure. */
   readonly fetchJson: (url: string) => Promise<unknown>;
   /** `location.replace`: load the reload address in place of this page. */
-  readonly navigate: (href: string) => void;
+  readonly navigate: (href: string, live: LiveStamp) => void;
   /** `history.replaceState`: put the tidied address in the bar without loading anything. */
   readonly rewrite: (href: string) => void;
-  /** True when nothing would be lost by loading the page again (no live session). */
-  readonly mayReload: () => boolean;
+  /** True when the page may be loaded again without asking: nothing would be lost, and nobody is looking at it. */
+  readonly mayReload: (why: Why) => boolean;
+  /** There is a newer one, and it wasn't loaded. */
+  readonly onHeld?: (live: LiveStamp) => void;
   readonly now: () => number;
   /** Subscribe to "the page came back on screen"; returns the unsubscribe. */
   readonly onVisible: (cb: () => void) => () => void;
@@ -132,16 +137,18 @@ export interface UpdateWatchDeps {
 }
 
 export interface UpdateWatch {
-  /** Ask the server now (throttled by `CHECK_GAP_MS`) and act on the answer. */
-  check(): Promise<UpdatePlan | null>;
+  /** Ask the server now (throttled by `CHECK_GAP_MS`, unless the player asked) and act on the answer. Null: no answer. */
+  check(why: Why): Promise<UpdatePlan | null>;
+  /** Load the one that was held. */
+  install(): void;
   /** The last verdict, `null` before the first answer or when the server gave none. */
   readonly last: UpdatePlan | null;
   stop(): void;
 }
 
 /**
- * Tidy the address, check now, and keep checking on every return to the
- * screen and every `RECHECK_MS` while on it. Every failure is logged and
+ * Tidy the address, and check on every return to the screen and every
+ * `RECHECK_MS` while on it. The first check, `start`, is `boot.ts`'s. Every failure is logged and
  * swallowed: an update check that could take the game down would be
  * worse than a stale one.
  */
@@ -150,6 +157,8 @@ export function watchForUpdates(deps: UpdateWatchDeps): UpdateWatch {
   let last: UpdatePlan | null = null;
   let lastAskedAt = -Infinity;
   let stopped = false;
+  let asking: Promise<UpdatePlan | null> | null = null;
+  let held: LiveStamp | null = null;
 
   // The commit this page was reloaded FOR, remembered before the address
   // is tidied: the page that booted is the build the server served for
@@ -160,17 +169,25 @@ export function watchForUpdates(deps: UpdateWatchDeps): UpdateWatch {
   const tidied = tidyHref(deps.href());
   if (tidied !== null) deps.rewrite(tidied);
 
-  const decide = (live: string): UpdatePlan => {
-    if (live !== deps.running && live === bootedFor) return { kind: 'stuck', live };
+  const decide = (live: string, why: Why): UpdatePlan => {
+    // Whoever asks may try it once more: the server may have caught up since.
+    if (why !== 'asked' && live !== deps.running && live === bootedFor) return { kind: 'stuck', live };
     const plan = planUpdate(deps.running, live, deps.href());
-    if (plan.kind === 'reload' && !deps.mayReload()) return { kind: 'held', live };
+    if (plan.kind === 'reload' && !deps.mayReload(why)) return { kind: 'held', live };
     return plan;
   };
 
-  const check = async (): Promise<UpdatePlan | null> => {
+  const check = (why: Why): Promise<UpdatePlan | null> => {
+    asking ??= look(why).finally(() => {
+      asking = null;
+    });
+    return asking;
+  };
+
+  const look = async (why: Why): Promise<UpdatePlan | null> => {
     if (stopped) return last;
     const now = deps.now();
-    if (now - lastAskedAt < CHECK_GAP_MS) return last;
+    if (why !== 'asked' && now - lastAskedAt < CHECK_GAP_MS) return last;
     lastAskedAt = now;
 
     let stamp: LiveStamp | null;
@@ -178,25 +195,27 @@ export function watchForUpdates(deps: UpdateWatchDeps): UpdateWatch {
       stamp = readStamp(await deps.fetchJson(stampUrl(deps.href(), now)));
     } catch (err) {
       log(`update check: no answer (${err instanceof Error ? err.message : String(err)})`);
-      return last;
+      return null;
     }
     if (stamp === null) {
       log('update check: version.json carried no commit');
-      return last;
+      return null;
     }
     if (stopped) return last;
 
-    const plan = decide(stamp.commit);
+    const plan = decide(stamp.commit, why);
     last = plan;
+    held = plan.kind === 'held' ? stamp : null;
     switch (plan.kind) {
       case 'current':
         break;
       case 'reload':
         log(`update: ${deps.running} → ${plan.live} (v${stamp.version}), reloading`);
-        deps.navigate(plan.href);
+        deps.navigate(plan.href, stamp);
         break;
       case 'held':
-        log(`update: ${plan.live} is live, waiting for the game to end`);
+        log(`update: ${plan.live} is live, waiting for the player`);
+        deps.onHeld?.(stamp);
         break;
       case 'stuck':
         log(`update: ${plan.live} is live but this address still served ${deps.running}; will not loop`);
@@ -206,15 +225,19 @@ export function watchForUpdates(deps: UpdateWatchDeps): UpdateWatch {
   };
 
   const offVisible = deps.onVisible(() => {
-    void check();
+    void check('back');
   });
   const offTimer = deps.every(RECHECK_MS, () => {
-    void check();
+    void check('timer');
   });
-  void check();
 
   return {
     check,
+    install() {
+      if (held === null) return;
+      const plan = planUpdate(deps.running, held.commit, deps.href());
+      if (plan.kind === 'reload') deps.navigate(plan.href, held);
+    },
     get last() {
       return last;
     },

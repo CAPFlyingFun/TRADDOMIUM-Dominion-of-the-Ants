@@ -3,6 +3,7 @@
  * up; the world carries on. The journal and the settings are screens of their own
  * (`JournalScreen.ts`, `SettingsScreen.ts`).
  */
+import { updateWords, type Updates } from '../app/updates';
 import { INFO_CHOICES, type InfoChoice } from '../mine';
 import type { Journal } from '../quest/view';
 import type { Maps } from '../map/Maps';
@@ -23,6 +24,8 @@ export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'on
   readonly maps?: Maps;
   /** What she can do and has equipped. Left out: there is no page for it. */
   readonly loadout?: LoadoutOptions;
+  /** Whether there is a newer version. */
+  readonly updates?: Updates;
   readonly onLeave: () => void;
   readonly onOpen: (open: boolean) => void;
 }
@@ -34,7 +37,7 @@ export class Panel {
   private readonly travel: TravelPage;
   private readonly map: MapScreen | null;
   private readonly abilities: AbilitiesPage | null;
-  private readonly offMine: () => void;
+  private readonly offs: (() => void)[] = [];
   private page: PanelPage = 'home';
 
   constructor(private readonly options: PanelOptions) {
@@ -44,6 +47,7 @@ export class Panel {
     element.innerHTML = `
       <section class="panel-home" role="dialog" aria-modal="true" aria-label="Menu">
         <button type="button" class="panel-big panel-resume">Resume</button>
+        <button type="button" class="panel-big panel-update" hidden><b></b><small>Your game is saved first</small></button>
         <div class="panel-pair">
           <button type="button" class="panel-big panel-journal" hidden>Journal</button>
           <button type="button" class="panel-big panel-abilities">Abilities</button>
@@ -60,7 +64,17 @@ export class Panel {
     const { mine } = options, info = new Choices<InfoChoice>('Performance', INFO_CHOICES, (id) => mine.change({ testInfo: id }));
     find('version').before(info.element);
     info.show(mine.now.testInfo);
-    this.offMine = mine.onChange((s) => info.show(s.testInfo));
+    this.offs.push(mine.onChange((s) => info.show(s.testInfo)));
+    const { updates } = options;
+    if (updates !== undefined) {
+      const button = find('update'), tell = (): void => {
+        button.hidden = updates.state !== 'ready';
+        (button.querySelector('b') as HTMLElement).textContent = updateWords(updates);
+      };
+      button.addEventListener('click', () => updates.install());
+      tell();
+      this.offs.push(updates.onChange(tell));
+    }
     const ways = { onBack: () => this.turnTo('home'), onResume: () => this.close() };
     this.settings = new SettingsScreen({ ...options, ...ways });
     this.journal = new JournalScreen({ pins: options.pins, onPinned: options.onPinned, ...ways });
@@ -155,7 +169,7 @@ export class Panel {
   }
 
   dispose(): void {
-    this.offMine();
+    for (const off of this.offs) off();
     this.settings.dispose();
     this.journal.dispose();
     this.travel.dispose();

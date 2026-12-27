@@ -14,6 +14,7 @@ import { MOST_WORLDS, NAME_LONG } from '../app/limits';
 import { mostIn, placeKey, samePlace, shelfName, type Character, type Place, type Roster } from '../app/roster';
 import { FIRST_WORLD } from '../app/savedGame';
 import { shelfOf } from '../app/shelf';
+import { updateWords, type Updates } from '../app/updates';
 import { ICONS } from '../controls/icons';
 import { FIRST_HOME } from '../nest/catalog';
 import { HatchPage, type HatchOptions } from './HatchPage';
@@ -47,6 +48,8 @@ export interface MenuOptions {
   readonly stage?: (onReady: () => void) => Stage;
   /** How many players are in each region, by id, where that is known. */
   readonly players?: HatchOptions['players'];
+  /** Whether there is a newer version. */
+  readonly updates?: Updates;
 }
 
 type Screen = 'home' | 'worlds' | 'room' | 'roster' | 'create' | 'birth' | 'saves';
@@ -80,6 +83,7 @@ export class Menu {
   private draft: Draft | null = null;
   private hatch: HatchPage | null = null;
   private settings: MenuSettings | null = null;
+  private readonly offUpdates: (() => void) | undefined;
   private stage: Stage | null = null;
   private act: Act = 'stand';
   private day = 1;
@@ -97,6 +101,9 @@ export class Menu {
     this.mindKeyboard();
     this.mindFingers();
     this.go('home');
+    this.offUpdates = options.updates?.onChange(() => {
+      if (this.atRest) this.draw();
+    });
   }
 
   /** Once a frame, while no world is open. */
@@ -125,6 +132,7 @@ export class Menu {
     this.leaveStage();
     this.hatch?.dispose();
     this.settings?.dispose();
+    this.offUpdates?.();
     this.element.remove();
   }
 
@@ -149,6 +157,7 @@ export class Menu {
   private draw(): void {
     const page = this.find('.m-page') as HTMLElement;
     page.innerHTML = this[this.screen]();
+    if (this.screen === 'home') this.offerUpdate();
     if (this.screen === 'birth') this.askWhere(page);
     // With more of them than there is room for, whoever is shown is among those in sight.
     if (this.screen === 'roster') page.querySelector('.m-card[aria-pressed="true"]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
@@ -164,7 +173,7 @@ export class Menu {
   // ---- The pages ----------------------------------------------------------------------
 
   private home(): string {
-    const { roster, version } = this.options, { last } = roster;
+    const { roster, version, updates } = this.options, { last } = roster;
     const big = (icon: string, words: string, small: string, action: string, first = false): string =>
       `<button type="button" class="m-big${first ? ' is-first' : ''}" ${action}>${hex(icon)}<span><b>${words}</b>${small === '' ? '' : `<small>${text(small)}</small>`}</span></button>`;
     return `${this.head(null, '', '')}
@@ -174,7 +183,7 @@ export class Menu {
         ${big(MENU_ICONS.sprout, 'Play', last === null ? 'Hatch your first ant' : 'Choose world', last === null ? 'data-do="first"' : 'data-go="worlds"', last === null)}
         ${big(MENU_ICONS.gear, 'Settings', '', 'data-do="settings"')}
       </nav>
-      <p class="m-note" role="status">${text(this.note)}</p><p class="m-version">${text(version)}</p>`;
+      <p class="m-note" role="status">${text(this.note)}</p><p class="m-version">${text(version)}${updates?.can === true ? `<button type="button" class="m-chip is-plain${updates.state === 'ready' ? ' is-news' : ''}" data-do="update" ${updates.state === 'asking' ? 'disabled' : ''}>${text(updateWords(updates))}</button>` : ''}</p>`;
   }
 
   private worlds(): string {
@@ -334,6 +343,10 @@ export class Menu {
         break;
       }
       case 'settings': this.openSettings(); break;
+      case 'update':
+        if (this.options.updates?.state === 'ready') this.options.updates.install();
+        else void this.options.updates?.ask();
+        break;
       case 'new': this.make(null); break;
       case 'change': if (her !== null) this.make(her); break;
       case 'more': if (her !== null) this.eraseHer(her); break;
@@ -484,6 +497,18 @@ export class Menu {
       then(now);
       this.draw();
     };
+  }
+
+  /** A newer version came out while the game was open. She is asked once, and after that it stands beside the version. */
+  private offerUpdate(): void {
+    const { updates, version } = this.options;
+    if (updates === undefined || updates.state !== 'ready' || updates.later) return;
+    const modal = this.open(`<h3>Update ready</h3><p>Version ${text(updates.version)} is out. You have ${text(version.split(' ')[0].replace('v', ''))}. Your ants and settings stay as they are.</p><div class="m-ends"><button type="button" class="m-chip" data-no>Later</button><button type="button" class="m-go" data-yes>Update now</button></div>`);
+    (modal.querySelector('[data-no]') as HTMLElement).onclick = () => {
+      this.shut();
+      updates.putOff();
+    };
+    (modal.querySelector('[data-yes]') as HTMLElement).onclick = () => updates.install();
   }
 
   /** There is no getting it back, so it takes a second tap, on a button that says what goes. */

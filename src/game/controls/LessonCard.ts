@@ -6,6 +6,7 @@
  * A tap opens it: a little more to read, and the button that skips the tutorial, or outside the one that ends the tips. In the
  * settings both can be had again.
  */
+import { screenHigh } from '../app/fullScreen';
 import type { Lessons } from '../lessons/Lessons';
 import type { Lesson, Shown } from '../lessons/list';
 import { Beside, boxesOf, BUTTONS } from './beside';
@@ -121,7 +122,7 @@ export class LessonCard {
 
   /** The free glass to the right of her: its middle, and how far a thumb can go to either side of that. */
   private glass(): { x: number; y: number; far: number } {
-    const { y: down, thumb, far, ant, to: most } = SLIDE, y = innerHeight * down, from = innerWidth / 2 + ant;
+    const { y: down, thumb, far, ant, to: most } = SLIDE, y = screenHigh() * down, from = innerWidth / 2 + ant;
     let to = innerWidth * most;
     for (const b of [...boxesOf(this.options.piece, PIECES), this.element.getBoundingClientRect()]) if (b.left > from && b.top < y + thumb && b.bottom > y - thumb) to = Math.min(to, b.left);
     return { x: (from + to) / 2, y, far: Math.max(0, Math.min(far, (to - from) / 2 - thumb)) };

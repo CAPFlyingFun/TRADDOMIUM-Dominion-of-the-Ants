@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isStale, watchTurning, type Held } from '../../src/game/app/turning';
+import { fullHeight } from '../../src/game/app/fullScreen';
+import { isStale, settled, watchTurning, type Held } from '../../src/game/app/turning';
+import { measureGlass } from '../../src/game/controls/glass';
 
 const PLUS: readonly [number, number] = [430, 932];
 
@@ -15,11 +17,25 @@ describe('is the page still the shape it had before the phone was turned?', () =
   it('knows one that was left behind', () => {
     expect(isStale(at(430, 932, true))).toBe(true);
     expect(isStale(at(430, 932, true, false))).toBe(true);
-    // As wide as it should be and not as high, or laid out as if it were upright and made to fit.
-    expect(isStale(at(932, 371, true))).toBe(true);
+    // Laid out as if it were upright and made to fit.
     expect(isStale(at(980, 452, true))).toBe(true);
+    // Only as much too low as a status bar is high: having it laid out afresh doesn't mend that, its height is put right instead.
+    expect(isStale(at(932, 371, true))).toBe(false);
   });
   it('leaves a page alone where the browser doesn’t say how it is held', () => expect(isStale(at(430, 932, null))).toBe(false));
+});
+
+describe('how high the screen is', () => {
+  const app = (wide: number, high: number): number | null => fullHeight({ wide, high, screen: PLUS, app: true });
+  it('is the phone’s own height where the page was laid out a status bar short of it', () => {
+    expect([app(932, 430), app(932, 371), app(430, 932), app(430, 873)]).toEqual([430, 430, 932, 932]);
+    // Safari's page zoom, which the game on the home screen takes from its website: 115 %.
+    expect(app(810, 323)).toBe(374);
+  });
+  it('is what the browser says in a tab, in part of an iPad’s screen, and while the page still has its old shape', () => {
+    expect(fullHeight({ wide: 932, high: 369, screen: PLUS, app: false })).toBeNull();
+    expect([app(500, 430), app(932, 200)]).toEqual([null, null]);
+  });
 });
 
 describe('a turn', () => {
@@ -36,6 +52,8 @@ describe('a turn', () => {
     window.scrollTo = vi.fn();
     written = [];
     hold(430, 932, 'portrait-primary');
+    for (const [key, value] of [['width', 430], ['height', 932]] as const) Object.defineProperty(window.screen, key, { value, configurable: true });
+    Object.defineProperty(navigator, 'standalone', { value: false, configurable: true });
     const meta = document.querySelector('meta')!, set = meta.setAttribute.bind(meta);
     meta.setAttribute = (k, v) => {
       written.push(v);
@@ -79,6 +97,23 @@ describe('a turn', () => {
     vi.advanceTimersByTime(5000);
     expect(told).toHaveBeenCalledTimes(1);
     window.removeEventListener('resize', told);
+  });
+
+  it('writes the real height down for everybody, and says when it has come to rest', async () => {
+    const root = document.documentElement, high = (): string => root.style.getPropertyValue('--app-h');
+    expect(high()).toBe('932px');
+    Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+    // It is told of the turn before it has its new size.
+    hold(430, 932, 'landscape-primary');
+    window.dispatchEvent(new Event('orientationchange'));
+    const rest = vi.fn();
+    void settled().then(rest);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(rest).not.toHaveBeenCalled();
+    hold(932, 371, 'landscape-primary');
+    await vi.advanceTimersByTimeAsync(700);
+    expect(rest).toHaveBeenCalled();
+    expect([high(), measureGlass().high, root.classList.contains('is-low')]).toEqual(['430px', 430, false]);
   });
 
   it('puts back a page that was left lying to one side', () => {

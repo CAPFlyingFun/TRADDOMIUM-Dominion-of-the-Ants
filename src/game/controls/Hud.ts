@@ -19,6 +19,7 @@ import type { LinkState, LinkStatus } from '../net/link';
 import { farTo, nextOf, type Aim } from '../guide/aims';
 import type { Way } from '../trail/Trails';
 import type { Shelf } from '../app/shelf';
+import type { Updates } from '../app/updates';
 import type { Maps } from '../map/Maps';
 import { Minimap } from '../map/Minimap';
 import { Lessons } from '../lessons/Lessons';
@@ -132,6 +133,7 @@ export interface HudOptions {
   readonly maps?: Maps;
   /** How many triangles an ant of her kind has, drawn this fine. */
   readonly antTriangles?: (detail: AntDetail) => number | null;
+  readonly updates?: Updates;
   readonly onLeave: () => void;
   readonly version: string;
   /** It is only there to be arranged, and what isn't drawn without a world has something in its place. */
@@ -304,7 +306,7 @@ export class Hud {
     this.test = new Line(find('test'));
     this.guards = new Line(find('guards'));
     this.panel = new Panel({
-      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), noTravel: options.noTravel, maps: options.maps, loadout: options.loadout, keys: this.keys, mine: this.mine, pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
+      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), noTravel: options.noTravel, maps: options.maps, loadout: options.loadout, updates: options.updates, keys: this.keys, mine: this.mine, pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);

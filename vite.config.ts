@@ -156,10 +156,30 @@ const versionStamp: Plugin = {
   },
 };
 
+/**
+ * The cover (`index.html`) is to be seen as soon as the page itself has come, and a
+ * stylesheet in the head keeps everything back until it is there too. At the end of
+ * the body it keeps back only the game, which waits for it all the same.
+ */
+const coverFirst: Plugin = {
+  name: 'dominion-cover-first',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html) {
+      const styles: string[] = [];
+      const rest = html.replace(/\s*<link rel="stylesheet"[^>]*>/g, (link) => {
+        styles.push(link);
+        return '';
+      });
+      return rest.replace('</body>', `${styles.map((s) => s.trim()).join('')}</body>`);
+    },
+  },
+};
+
 export default defineConfig({
   // Relative base so the build works from a GitHub Pages project path.
   base: './',
-  plugins: [versionStamp],
+  plugins: [versionStamp, coverFirst],
   server: { allowedHosts: ['terminal.local'] },
   define: {
     __APP_VERSION__: JSON.stringify(version),
