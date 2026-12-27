@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { newBody } from '../../src/game/ants/body';
 import { bodyLength, hopHeightOf, sprintSpeedOf, type AntKindId } from '../../src/game/ants/kinds';
-import { levelAt, MARCH, RUSH, speedAt, strainOf } from '../../src/game/ants/paces';
+import { allowedSpeed, easyPace, levelAt, levelOf, MARCH, RUSH, speedAt } from '../../src/game/ants/paces';
 import { isFlying, stepAnt } from '../../src/game/ants/motion';
 import { DEFAULT_SETTINGS, readSettings, type WorldSettings } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
@@ -99,7 +99,7 @@ describe('a hop', () => {
     for (const pace of [RUSH, 4.5, MARCH, 3]) {
       const run = go(false, pace), hops = go(true, pace);
       expect(hops.speed).toBeLessThanOrEqual(run.speed * 1.005);
-      expect(hops.perCm).toBeGreaterThan(1.5 * run.perCm);
+      expect(hops.perCm).toBeGreaterThan(1.5 * Math.max(0, run.perCm));
     }
   });
 
@@ -243,31 +243,31 @@ describe('the five paces', () => {
     for (let level = 0; level <= 5; level += 0.1) expect(levelAt('worker', speedAt('worker', level, DEFAULT_SETTINGS), DEFAULT_SETTINGS)).toBeCloseTo(level, 6);
   });
 
-  it('cost nothing up to March, and beyond it by how much faster she goes', () => {
-    for (let pace = 1; pace <= MARCH; pace++) expect(run('worker', pace, 4).used).toBeLessThanOrEqual(0);
-    // Rush takes 0.65 of her 100 points a second, and she goes 6 cm/s faster than March on it.
-    expect(run('worker', RUSH, 6).used).toBeCloseTo(0.039, 4);
-    expect(run('worker', 4.5, 6).used).toBeCloseTo(0.0195, 4);
-    // Tired, and getting it back at March.
-    const body = newBody('worker', world(OX, OZ), 0), { surface } = place([]);
-    body.stamina = 0.5;
-    for (let i = 0; i < 9 * 60; i++) stepAnt(body, push(0, 1, { pace: MARCH }), surface, DEFAULT_SETTINGS, 1 / 60);
-    expect(body.stamina).toBeCloseTo(0.5 + 9 * 0.007, 3);
+  it('cost nothing up to a Scout’s, a quarter of the most at March, and all of it at Rush', () => {
+    for (const pace of [1, 2, levelOf('scout')]) expect(run('worker', pace, 4).used).toBeLessThanOrEqual(0);
+    // Rush takes 0.65 of her 100 points a second. March is five eighths of that speed: a quarter of the way from the middle to it.
+    expect(run('worker', RUSH, 60).used).toBeCloseTo(0.39, 2);
+    expect(run('worker', MARCH, 60).used).toBeCloseTo(0.0975, 2);
   });
 
   it('can’t be had without the breath for them, whatever asks', () => {
     for (const kind of ['worker', 'soldier', 'flyer'] as const) {
-      const march = speedAt(kind, MARCH, DEFAULT_SETTINGS);
-      expect(run(kind, RUSH, 3, 1, true).speed).toBeCloseTo(march, 1);
+      const scout = speedAt(kind, levelOf('scout'), DEFAULT_SETTINGS);
+      expect(allowedSpeed(kind, RUSH, true, DEFAULT_SETTINGS)).toBeCloseTo(scout, 9);
+      expect(run(kind, RUSH, 3, 1, true).speed).toBeCloseTo(scout, 1);
       expect(run(kind, RUSH, 3, 1, true).used).toBeLessThan(0);
       expect(run(kind, 99, 3).speed).toBeLessThan(speedAt(kind, RUSH, DEFAULT_SETTINGS) + 0.01);
     }
+  });
+
+  it('leave her one she can keep up, wherever the middle is put', () => {
+    for (const [neutral, pace] of [[10, 1], [25, 2], [50, 3], [90, 4]] as const) expect(easyPace('worker', settings({ staminaNeutral: neutral }))).toBe(pace);
   });
 
   it('never go past her top speed, however the sliders are set', () => {
     const odd = readSettings({ marchSpeed: 40, sprintSpeed: 8 });
     expect(speedAt('worker', MARCH, odd)).toBe(8);
     expect(speedAt('soldier', MARCH, odd)).toBeLessThanOrEqual(odd.soldierSpeed);
-    expect(strainOf('worker', 8, odd)).toBe(0);
+    expect(allowedSpeed('worker', RUSH, false, odd)).toBe(8);
   });
 });

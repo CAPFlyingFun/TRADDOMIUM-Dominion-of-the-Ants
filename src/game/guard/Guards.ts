@@ -348,7 +348,7 @@ export class Guards {
     if (state.leaves === true && this.calm > CALM) return ['leaves', this.f.young ? 'is not needed any more' : 'she is grown enough'];
     if (gone) return ['follows', 'she is not there'];
     if (this.company.still > 3 && her.repose !== 'up' && far < 20) return this.watcher === m ? ['watches', 'she rests'] : ['rests', 'she rests'];
-    return ['follows', m.f.mode === 'beside' ? 'keeps by her side' : m.f.mode === 'behind' ? 'comes after her, the way she went' : 'looks for a way to her'];
+    return ['follows', m.f.mode === 'beside' ? 'keeps by her side' : m.f.mode === 'behind' ? 'comes after her, the way she went' : far < 5 ? 'is with her' : 'looks for a way to her'];
   }
 
   /** The one who keeps watch while the others rest: a soldier if there is one, and whoever has most health. */

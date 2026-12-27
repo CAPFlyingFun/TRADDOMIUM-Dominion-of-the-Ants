@@ -214,7 +214,7 @@ export class Company {
   readonly track = new Track();
   private leader: AntBody | null = null;
   private eye: Body | null = null;
-  /** The way she goes, flat, and whether she does. */
+  /** The way she goes or faces, flat, and whether she goes. */
   readonly heading = v3(0, 0, 1);
   isGoing = false;
   /** Seconds she has stood still. */
@@ -238,14 +238,17 @@ export class Company {
 
   /** Once a frame, when she has moved: she who is followed, whether she is under the ground, and where the picture is taken from, if anybody looks. */
   lead(leader: AntBody, under: boolean, eye: Body | null, dt: number): void {
-    const { was, heading } = this, { at, height, up, mode } = leader, dx = at.wx - was.wx, dz = at.wz - was.wz, far = Math.hypot(dx, dz);
+    const { was, heading } = this, { at, height, up, mode, forward } = leader, dx = at.wx - was.wx, dz = at.wz - was.wz, far = Math.hypot(dx, dz), goes = far > 0.6 * dt && far < 10, flat = Math.hypot(forward.x, forward.z);
     this.leader = leader;
     this.eye = eye;
     this.track.note(leader);
     Object.assign(was, { wx: at.wx, wz: at.wz });
-    if (dt > 0 && far > 0.6 * dt && far < 10) {
-      const k = 1 - Math.exp(-dt / 0.3), x = heading.x + (dx / far - heading.x) * k, z = heading.z + (dz / far - heading.z) * k, l = Math.hypot(x, z);
+    // As she goes the way she goes, and as she stands the way she faces: at once, when she has only just come here.
+    if (dt > 0 && (goes || flat > 0.3)) {
+      const k = Number.isNaN(far) || far >= 10 ? 1 : 1 - Math.exp(-dt / (goes ? 0.3 : 0.8)), wx = goes ? dx / far : forward.x / flat, wz = goes ? dz / far : forward.z / flat;
+      const x = heading.x + (wx - heading.x) * k, z = heading.z + (wz - heading.z) * k, l = Math.hypot(x, z);
       if (l > 0.05) set(heading, x / l, 0, z / l);
+      else set(heading, wx, 0, wz);
     }
     this.isGoing = leader.speed > (this.isGoing ? 0.3 : 0.8);
     this.still = this.isGoing ? 0 : this.still + dt;

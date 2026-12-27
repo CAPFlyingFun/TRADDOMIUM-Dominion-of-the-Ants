@@ -26,6 +26,10 @@ export interface WorldSettings {
   readonly sprintSpeed: number;
   readonly soldierSpeed: number;
   readonly flyerSpeed: number;
+  /** Her breath on her feet (`ants/stamina.ts`): at which percentage of her top speed it neither comes nor goes, and how fast it comes and goes, against `data/stats.json`. */
+  readonly staminaNeutral: number;
+  readonly staminaRecovery: number;
+  readonly staminaDrain: number;
   /** The flyer's top speed in the air, cm/s. A real winged fire ant cruises near 70. */
   readonly flightSpeed: number;
   /** How high each ant's hop goes, in her own body lengths above what she hops from. Fire ants aren't jumpers: 2 at the very most. */
@@ -93,8 +97,8 @@ export interface WorldSettings {
 
 export type SettingId = keyof WorldSettings;
 
-/** Where a setting is listed. Those of a fight, of guardians and of the tutorial are on the DEV page. */
-export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight' | 'guard' | 'tutorial';
+/** Where a setting is listed. Those of a fight, of guardians, of her breath and of the tutorial are on the DEV page. */
+export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight' | 'guard' | 'stamina' | 'tutorial';
 
 export interface SettingSpec {
   readonly id: SettingId;
@@ -148,6 +152,9 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('world', 'respawnProtectionMinutes', 'Protection after respawning', 'min', 10, 0, 60, 1, false),
   spec('world', 'waystonesPerSquare', 'Wandering waystones per square', '', 3, 0, 20, 1, false),
   // Joshua, 2026-12-26: 60 % slower than it was made, so that one can see what goes on and stay on it. They are on the DEV page.
+  spec('stamina', 'staminaNeutral', 'Stamina: holds steady at this share of top speed', '%', 50, 10, 90, 5, true),
+  spec('stamina', 'staminaRecovery', 'Stamina: recovery', '×', 1, 0, 5, 0.1, true),
+  spec('stamina', 'staminaDrain', 'Stamina: drain', '×', 1, 0, 5, 0.1, true),
   spec('fight', 'wormReaction', 'Worm: reactions', '×', 0.4, 0.1, 2, 0.05, true),
   spec('fight', 'wormWrithing', 'Worm: writhing', '×', 0.4, 0.1, 2, 0.05, true),
   spec('fight', 'wormEscape', 'Worm: escape speed', '×', 0.4, 0.1, 2, 0.05, true),

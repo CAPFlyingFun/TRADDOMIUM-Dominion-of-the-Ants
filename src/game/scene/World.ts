@@ -20,7 +20,7 @@ import { CrowdDetail, fadeReach } from '../ants/crowd';
 import { arrive } from '../ants/arrive';
 import { newBody, poseOf, STILL, type AntBody } from '../ants/body';
 import { ANT_KIND_IDS, ANT_KINDS, type AntKindId, bodyLength, flightSpeedOf, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
-import { allowedSpeed, levelAt, levelOf, MARCH, RUSH } from '../ants/paces';
+import { allowedSpeed, easyPace, levelAt, levelOf, PACES } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
 import { tire } from '../ants/stamina';
 import { Loads } from '../carry/Loads';
@@ -33,6 +33,7 @@ import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
 import { Course, STEER_RATE } from '../controls/course';
 import { LayoutBox } from '../controls/layout';
+import { Cruise } from '../controls/cruise';
 import { Pacing } from '../controls/pacing';
 import { cockpit, hushed } from '../controls/cockpit';
 import { ringOf, shareOfPush } from '../controls/thumbs';
@@ -241,6 +242,7 @@ export class World {
   private readonly mine: MineBox;
   private readonly layout = new LayoutBox();
   private readonly pacing = new Pacing();
+  private readonly cruise = new Cruise();
   /** Where a locked ant is headed, whether she was locked last frame, and whether she has flown since she last stood on something. */
   private readonly course = new Course();
   private wasLocked = false;
@@ -631,9 +633,10 @@ export class World {
     const push = Math.hypot(input.moveX, input.moveY);
     let share: number;
     if (isFlying(body)) {
+      this.cruise.off();
       share = shareOfPush(push);
       this.pacing.carryOn(Math.min(levelOf(this.mine.now.pace), levelAt(body, body.speed, settings)));
-    } else share = this.pacing.step(input.moveX, input.moveY, Math.min(levelOf(this.mine.now.pace), body.spent ? MARCH : RUSH), dt) > 0 ? 1 : 0;
+    } else share = this.pacing.step(input.moveX, input.moveY, Math.min(levelOf(this.mine.now.pace), this.breathes(locked, dt, settings)), dt) > 0 ? 1 : 0;
     if (input.fly && !down) this.say(this.life.noWings);
     if (input.grab && !down) this.say(this.loads.press(settings));
     // With her jaws on something that others have hold of too, or that she can't lift, she keeps her feet on the ground.
@@ -643,12 +646,12 @@ export class World {
     const out = push > 0 ? (share / push) * this.loads.speed(settings) : 0;
     // For anything with her jaws she gets up first, and nobody is taken along lying down.
     if (input.grab || input.eat || this.loads.taken) body.repose = 'up';
-    if (this.loads.taken) tire(body, 'ease', dt);
+    if (this.loads.taken) tire(body, 0, settings, dt);
     // Dead, she comes down from wherever she was. On her way home she isn't anywhere yet.
     else if (down) {
       if (this.life.sleepsAt === null) stepAnt(body, { ...STILL, fly: isFlying(body) }, this.surface, settings, dt);
     } else if (this.fight?.carry(body, dt) !== true) stepAnt(body, {
-      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, rest: input.rest && !bound, turn: this.loads.turn,
+      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, rest: input.rest && !bound, turn: this.loads.turn, slowed: this.loads.speed(settings),
     }, this.surface, settings, dt);
     if (this.life.journey === null) this.helpers?.update(cockpit.testing || this.closed !== null ? 0 : Number(this.mine.now.helpers), dt, settings);
     this.live(dt, settings);
@@ -997,6 +1000,13 @@ export class World {
         screen: `${window.innerWidth} × ${window.innerHeight}`, sharpness: this.sharpness,
       },
     };
+  }
+
+  /** The pace her breath lets her go at just now. Cruise control saves it for her, and says so. */
+  private breathes(locked: boolean, dt: number, settings: WorldSettings): number {
+    const { body, cruise } = this, saved = cruise.eases, most = cruise.most(body, locked, settings, dt), chosen = levelOf(this.mine.now.pace), easy = easyPace(body, settings);
+    if (locked && cruise.eases !== saved && chosen > easy) this.say(cruise.eases ? `Low on stamina. Cruising at ${PACES[easy - 1].name} for a while` : `Rested. Back to ${PACES[chosen - 1].name}`);
+    return cockpit.most = most;
   }
 
   /** Everything outside the thumbs that ends a locked run. */

@@ -8,7 +8,7 @@
  * it works with the other thumb on the stick, and while she is locked: a pace is
  * all it changes, never which way she goes.
  */
-import { MARCH, PACES, type PaceId } from '../ants/paces';
+import { PACES, type PaceId } from '../ants/paces';
 import { measureGlass } from './glass';
 import { ICONS } from './icons';
 
@@ -20,7 +20,8 @@ export interface PickerState {
   readonly speed: number;
   /** What each pace comes to for her, in words. */
   readonly speeds: readonly string[];
-  readonly spent: boolean;
+  /** The pace her breath lets her go at just now: faster ones are dimmed. */
+  readonly most: number;
   /** On her wings: her feet's paces mean nothing there. */
   readonly flying: boolean;
 }
@@ -104,18 +105,18 @@ export class PacePicker {
       const words = speedWords(s.speed);
       if (words !== this.speedShown) this.speed.textContent = this.speedShown = words;
     }
-    const now = `${s.pace} ${s.going} ${s.spent} ${s.flying} ${s.speeds.join()}`;
+    const now = `${s.pace} ${s.going} ${Math.ceil(s.most)} ${s.flying} ${s.speeds.join()}`;
     if (now === this.shown) return;
     this.shown = now;
     if (s.flying) this.open(false);
     this.element.classList.toggle('is-flying', s.flying);
     this.name.textContent = s.flying ? 'Flying' : (PACES.find((p) => p.id === s.pace)?.name ?? '');
-    this.element.classList.toggle('is-resting', s.spent && !s.flying && PACES.findIndex((p) => p.id === s.pace) + 1 > MARCH);
+    this.element.classList.toggle('is-resting', !s.flying && PACES.findIndex((p) => p.id === s.pace) + 1 > Math.ceil(s.most));
     PACES.forEach(({ id }, i) => {
       const { button, speed } = this.paces.get(id) as { button: HTMLElement; speed: HTMLElement };
       button.classList.toggle('is-on', id === s.pace);
       button.classList.toggle('is-now', s.going === i + 1);
-      button.classList.toggle('is-resting', s.spent && i + 1 > MARCH);
+      button.classList.toggle('is-resting', i + 1 > Math.ceil(s.most));
       button.setAttribute('aria-checked', String(id === s.pace));
       speed.textContent = s.speeds[i] ?? '';
     });

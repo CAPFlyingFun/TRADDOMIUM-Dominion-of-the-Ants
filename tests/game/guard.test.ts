@@ -124,6 +124,25 @@ describe('going with her', () => {
     expect(p.guards.doings.every((d) => d.aim === 'follows' && d.body.repose === 'up')).toBe(true);
   }, 30_000);
 
+  it('they are not worn out by it: at her pace they lose no breath, and what running after her took comes back when she stands', async () => {
+    const s = new Some(true), p = await s.join('p-anna'), breath = (): number => Math.min(...p.guards.doings.map((d) => d.body.stamina));
+    await s.run(2);
+    let least = 1, turn = 0;
+    for (let i = 0; i < 40; i += 1) {
+      // Five minutes at March, round and round on open ground.
+      turn += 0.45;
+      p.goes = { x: Math.cos(turn), z: Math.sin(turn) };
+      await s.run(7.5);
+      least = Math.min(least, breath());
+    }
+    console.log('breath after five minutes at March', least.toFixed(2));
+    expect(least).toBeGreaterThan(0.5);
+    p.goes = null;
+    for (const { body } of p.guards.doings) body.stamina = 0.3;
+    await s.run(30);
+    expect(breath()).toBeGreaterThan(0.45);
+  }, 60_000);
+
   it('they find their way to one who got away from them, and never by a leap', async () => {
     const s = new Some(true), p = await s.join('p-anna');
     await s.run(2);
