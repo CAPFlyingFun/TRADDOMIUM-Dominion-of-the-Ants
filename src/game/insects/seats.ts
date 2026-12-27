@@ -2,11 +2,14 @@
  * HOW AN INSECT SITS. The engine puts it on the one point under its middle, upright. The ground is lumps as high as a fly is
  * wide, so that way three of its feet were in the soil and three in the air. Here the ground is asked under all six, and the
  * fly leans as they lie and stands on the highest: a flat floor laid through six points. It is asked once, when it sits down.
+ * ON A PLANT the engine goes by a round stem and the middle of a leaf, and what is drawn has flat sides: an aphid hung as much as two of its own lengths
+ * beside it (Joshua, 2026-12-27). There it is set on whatever really is nearest.
  * Pure.
  */
 import { unitsOfMm } from '../../engine/creatures/species';
 import type { CreatureState } from '../../engine/creatures/state';
 import { world, type WorldPoint } from '../../engine/world/coords';
+import { newHit, type SurfaceHit } from '../ground/surface';
 import { SITTING } from './wild';
 
 /** Where the fly's feet are, read off the model, from its middle: to its right, and ahead. In its own lengths. */
@@ -15,6 +18,17 @@ const FEET = [[-0.41, 0.62], [0.41, 0.62], [-0.56, 0.2], [0.56, 0.2], [-0.44, -0
 const STEEPEST = 0.8, ON_TOP = 0.7;
 /** It settles in so many seconds. */
 const SETTLES = 0.12;
+
+/** cm: no farther than this is a plant from an insect that sits on it, and so near it is on it. */
+const HOLDS = 1.2, TOUCHES = 0.004;
+
+/** Where one sits on a plant. */
+interface Perch {
+  readonly from: { readonly wx: number; readonly height: number; readonly wz: number };
+  readonly at: WorldPoint;
+  readonly height: number;
+  readonly up: CreatureState['up'];
+}
 
 interface Seat {
   wx: number;
@@ -28,12 +42,15 @@ interface Seat {
 
 export class Seats {
   private readonly seats = new Map<string, Seat>();
+  private readonly perches = new Map<string, Perch>();
+  private readonly hit = newHit();
 
-  /** `topAt`: how high whatever lies on top is there. */
-  constructor(private readonly topAt: (at: WorldPoint) => number) {}
+  /** `topAt`: how high whatever lies on top is there. `nearest`: what is nearest, near her; false: too far off to be looked at. */
+  constructor(private readonly topAt: (at: WorldPoint) => number, private readonly nearest: (at: WorldPoint, height: number, out: SurfaceHit) => boolean = () => false) {}
 
   /** The same insect as it sits, or just as it is while it is in the air, on a plant or far off. */
   sit(c: CreatureState, dt: number): CreatureState {
+    if (c.hostId !== null && c.tier !== 'far') return this.cling(c);
     if (c.tier === 'far' || !SITTING.has(c.behaviour) || c.up.y < 0.99 || Math.abs(this.topAt(c.at) - c.height) > unitsOfMm(c.lengthMm) * 0.2) {
       this.seats.delete(c.id);
       return c;
@@ -47,8 +64,32 @@ export class Seats {
     return { ...c, height: c.height + seat.rise * seat.settled, up: seat.up };
   }
 
+  /** The same one on the leaf or stem it is on, as that is drawn. */
+  private cling(c: CreatureState): CreatureState {
+    const { hit } = this;
+    let perch = this.perches.get(c.id);
+    if (perch === undefined || Math.hypot(perch.from.wx - c.at.wx, perch.from.height - c.height, perch.from.wz - c.at.wz) > 0.01) {
+      let { at, height } = c, up = c.up;
+      if (!this.nearest(at, height, hit) || Math.abs(hit.distance) > HOLDS) return c;
+      for (let i = 0; i < 4 && Math.abs(hit.distance) > TOUCHES; i += 1) {
+        const { normal: n, distance: d } = hit;
+        at = world(at.wx - n.x * d, at.wz - n.z * d);
+        height -= n.y * d;
+        this.nearest(at, height, hit);
+      }
+      up = { ...hit.normal };
+      perch = { from: { wx: c.at.wx, height: c.height, wz: c.at.wz }, at, height, up };
+      this.perches.set(c.id, perch);
+    }
+    return { ...c, at: perch.at, height: perch.height, up: perch.up };
+  }
+
   /** Let go of those that are no longer there. */
   forget(all: readonly CreatureState[]): void {
+    if (this.perches.size > all.length) {
+      const here = new Set(all.map((c) => c.id));
+      for (const id of this.perches.keys()) if (!here.has(id)) this.perches.delete(id);
+    }
     if (this.seats.size <= all.length) return;
     const here = new Set(all.map((c) => c.id));
     for (const id of this.seats.keys()) if (!here.has(id)) this.seats.delete(id);

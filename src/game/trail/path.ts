@@ -40,6 +40,8 @@ export interface PathWorld {
 
 /** How far one step goes, cm, over the ground and in a tunnel. */
 const STRIDE = 1, SHORT = 0.7;
+/** cm: so near under the ground, and not in the hollow, it is the rim of a mouth, and that is gone over on top. */
+const RIM = 1.5;
 /** What stands higher than this over the ground, cm, is gone round. */
 const TALL = 1.3;
 /** How much room there is beside what lies there is felt at this height over the ground, cm: a leaf that lies flat, or a crumb, is as good as ground. What still
@@ -57,6 +59,17 @@ const PATIENCE = 2.2, SPARE = 40;
 const UP: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 });
 const hit = newHit();
 const n = v3();
+
+/** How high it is on the rim of a mouth, which falls away before the ground is gone altogether. */
+function onTop(surface: SurfaceWorld, at: WorldPoint, ground: number): number {
+  let y = ground;
+  for (let i = 0; i < 10; i += 1) {
+    const { distance: d } = surface.nearest(at, y, hit);
+    if (d < 0.02) break;
+    y -= d;
+  }
+  return y;
+}
 
 export class TrailPath {
   readonly steps: Step[] = [];
@@ -109,7 +122,7 @@ export class TrailPath {
 
   // ---- In a nest ------------------------------------------------------------
 
-  private *through(from: Place, { nest, ways, heightAt }: PathWorld): Generator<undefined, void> {
+  private *through(from: Place, { surface, nest, ways, heightAt }: PathWorld): Generator<undefined, void> {
     const { at, base } = nest, here = ({ at: p, height }: Place): Vec3 => v3(p.wx - at.wx, height - base, p.wz - at.wz);
     // Her feet are on the floor, or on a wall: the way begins a little off it.
     const start = here(from), d = nest.hollow.distance(start.x, start.y, start.z, n), off = Math.max(0, 0.8 + d);
@@ -123,7 +136,7 @@ export class TrailPath {
         const t = k / pieces, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t;
         under.wx = at.wx + x;
         under.wz = at.wz + z;
-        const ground = heightAt(under as WorldPoint), floor = nest.floorUnder(under.wx, base + y, under.wz, ground) ?? Math.min(ground, base + y);
+        const ground = heightAt(under as WorldPoint), floor = nest.floorUnder(under.wx, base + y, under.wz, ground) ?? (base + y > ground - RIM ? onTop(surface, under as WorldPoint, ground) : base + y);
         nest.hollow.distance(x, floor - base, z, n);
         // Out of the hollow is into the floor. On the rim it is neither, and up is up.
         this.lay(under.wx, floor, under.wz, n.y < -0.2 ? set(n, -n.x, -n.y, -n.z) : set(n, 0, 1, 0));

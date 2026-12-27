@@ -51,6 +51,11 @@ export function isLittered(surface: SurfaceWorld, { at, height, up }: AntBody, w
   return top(surface, there, height + length * REACH) - surface.groundAt(there) > LIES;
 }
 
+/** Is there no ground there, but the mouth of a nest or of a worm's tunnel? */
+export function isHole(surface: SurfaceWorld, at: WorldPoint): boolean {
+  return Number.isNaN(top(surface, at, surface.groundAt(at) + LIES));
+}
+
 /** Does something higher than she climbs over stand there? */
 export const isBlocked = (surface: SurfaceWorld, at: WorldPoint, room: number): boolean => surface.nearest(at, surface.groundAt(at) + HIGH, hit).distance < room;
 

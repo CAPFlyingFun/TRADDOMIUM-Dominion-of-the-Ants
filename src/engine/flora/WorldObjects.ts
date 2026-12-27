@@ -1389,7 +1389,8 @@ export function reedGeometry(): THREE.BufferGeometry {
  */
 export function flowerGeometry(): THREE.BufferGeometry {
   const soup = new Soup();
-  tube(soup, 3, 0, 0.88, 0.02, 0.015, STEM_GREEN, 0.03);
+  // Right up into the head: with room between them an ant got in on top of the stem (Joshua, 2026-12-27).
+  tube(soup, 3, 0, 0.955, 0.02, 0.0146, STEM_GREEN, 0.0326);
   const ring: P3[] = [];
   for (let i = 0; i < 6; i += 1) {
     const a = (i / 6) * Math.PI * 2;

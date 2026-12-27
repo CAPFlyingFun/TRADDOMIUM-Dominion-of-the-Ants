@@ -27,11 +27,13 @@ import { seatOf } from '../../engine/world/objects/seat';
 export interface PlantShape {
   /** Nine numbers a triangle, in the shape's own units. */
   readonly corners: Float32Array;
-  /** For a solid body, the middle of it seen from each corner. Null for a sheet. */
+  /** For a solid body, the middle of it seen from each corner. Null for a sheet, and NaN where only that triangle is one: a bush has a stem and leaves. */
   readonly cores: Float32Array | null;
   readonly kind: SurfaceKind;
   /** How much of the way to its middle a body is filled in. */
   readonly fill: number;
+  /** It has leaves as well as a body. */
+  readonly leafy?: boolean;
 }
 export type PlantShapes = Readonly<Record<ObjectFamily, readonly PlantShape[]>>;
 
@@ -328,7 +330,7 @@ export class PlantSolids {
     for (let o = 0; o < shape.corners.length; o += 9) {
       v.length = 0;
       for (let k = 0; k < 9; k += 3) place(shape.corners, o + k, v);
-      if (shape.cores === null) {
+      if (shape.cores === null || Number.isNaN(shape.cores[o])) {
         const plate = plateOf(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], SHEET, 0.5, shape.kind);
         if (plate !== null) list.add(plate);
         continue;
@@ -348,7 +350,7 @@ export class PlantSolids {
         side += d;
         deep = Math.min(deep, Math.abs(d));
       }
-      deep = Math.max(0.01, deep * shape.fill);
+      deep = Math.max(shape.leafy === true ? SHEET : 0.01, deep * shape.fill);
       const plate = side >= 0
         ? plateOf(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], deep, 1, shape.kind)
         : plateOf(v[0], v[1], v[2], v[6], v[7], v[8], v[3], v[4], v[5], deep, 1, shape.kind);

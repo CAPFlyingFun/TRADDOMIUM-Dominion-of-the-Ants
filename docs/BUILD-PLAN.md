@@ -129,8 +129,9 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.61 True loading numbers** | On the loading screens: the version, how far it is, about how long is left, how much has come in and how fast (as PocketForge and TOTL) | Joshua, December 27 |
 | **v3.0.62 Bare ground, and eating what was handed in** | Ways of nestmates and her own trails keep to the ground and go round what lies there, big things above all; no circling on the edge of food; in the store she can eat at the seeds and at pieces that were handed in, and fill her reserve stomach there | Joshua, December 27 |
 | **v3.0.63 One loading screen** | Going into the island shows the title's picture, the name, the bar and the numbers with the phone on its side too, where it was a bar on black | Joshua, December 27 |
-| **v3.0.64 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
-| **v3.0.65 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
+| **v3.0.64 Feet on the ground** | No ant hangs in the air at the nest's opening and no aphid beside its stem; stems of flowers and bushes are solid and closed at the top; the helper ants keep loosely behind the player | Joshua, December 27 |
+| **v3.0.65 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
+| **v3.0.66 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 

@@ -134,7 +134,11 @@ export class Insects {
     this.group.name = 'wild insects';
     this.worms = new WormView(groundAt, dotsAt, under.liftAt);
     this.group.add(this.worms.group);
-    this.seats = new Seats((at) => this.topAt(at, groundAt(at)));
+    this.seats = new Seats((at) => this.topAt(at, groundAt(at)), (at, height, out) => {
+      if (Math.hypot(at.wx - this.her.wx, at.wz - this.her.wz) > LOOKED_AT) return false;
+      options.still.nearest(at, height, out);
+      return true;
+    });
   }
 
   /** The models are here. */

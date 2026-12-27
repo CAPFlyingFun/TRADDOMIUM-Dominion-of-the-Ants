@@ -83,7 +83,7 @@ function limb(soup: Soup, points: readonly P3[], thick: number, sides: number): 
   for (let i = 0; i < n; i += 1) {
     for (let k = 0; k < sides; k += 1) {
       const j = (k + 1) % sides;
-      soup.quad(rings[i][k], rings[i + 1][k], rings[i + 1][j], rings[i][j], STEM_BROWN, undefined, [lit[i][k], lit[i + 1][k], lit[i + 1][j], lit[i][j]]);
+      soup.quad(rings[i][k], rings[i + 1][k], rings[i + 1][j], rings[i][j], STEM_BROWN, undefined, [lit[i][k], lit[i + 1][k], lit[i + 1][j], lit[i][j]], [points[i], points[i + 1], points[i + 1], points[i]]);
     }
   }
 }

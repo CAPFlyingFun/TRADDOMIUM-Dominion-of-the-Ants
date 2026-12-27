@@ -10,6 +10,7 @@ import { CombinedSurface, newHit, type Solid } from '../../src/game/ground/surfa
 import { SolidList } from '../../src/game/ground/solidBox';
 import type { ThingStore } from '../../src/game/ground/thingStore';
 import { Insects, type InsectsOptions } from '../../src/game/insects/Insects';
+import { Seats } from '../../src/game/insects/seats';
 import { awayFromNest, disturbanceOf, onNest, WILD, WILD_IDS } from '../../src/game/insects/wild';
 import { v3 } from '../../src/game/vec';
 
@@ -164,6 +165,25 @@ describe('a fly', () => {
     const { insects } = await live({ still: new CombinedSurface({ heightAt: () => GROUND }, { solidsNear: () => stone }) });
     expect(sitting(insects).height).toBeCloseTo(GROUND + 1.5, 1);
   }, 60_000);
+});
+
+describe('an aphid', () => {
+  it('sits on the stem or leaf as it is drawn, and not beside it', () => {
+    // A stem with three flat sides, where the engine goes by a round one (Joshua, 2026-12-27: they floated).
+    const stem: Solid[] = [{ shape: 'slab', kind: 'plant', x: 0, y: 10, z: 0, hx: 0.5, hy: 10, hz: 0.3, up: v3(0, 1, 0), side: v3(1, 0, 0), round: 0 }], surface = new CombinedSurface({ heightAt: () => 0 }, { solidsNear: () => stem });
+    const seats = new Seats(() => 0, (at, height, out) => {
+      surface.nearest(at, height, out);
+      return true;
+    });
+    const one = { id: 'a', species: 'aphid', hostId: 'flower:0,0:1', tier: 'full', behaviour: 'feed', at: world(0.1, 0.52), height: 8, up: { x: 0, y: 0, z: 1 }, heading: 0, lengthMm: 1.4 } as unknown as CreatureState, sits = seats.sit(one, 0.1);
+    expect(sits.at.wz).toBeCloseTo(0.3, 2);
+    expect([sits.at.wx, sits.height, sits.up.z]).toEqual([expect.closeTo(0.1, 5), expect.closeTo(8, 5), expect.closeTo(1, 5)]);
+    // It is asked for once and not every frame, and again when it has moved.
+    expect(seats.sit(one, 0.1).at).toBe(sits.at);
+    expect(seats.sit({ ...one, height: 9 }, 0.1).height).toBeCloseTo(9, 5);
+    // What is on nothing is left alone.
+    expect(seats.sit({ ...one, id: 'b', at: world(5, 5) }, 0.1).at.wx).toBe(5);
+  });
 });
 
 describe('what she bumps into', () => {

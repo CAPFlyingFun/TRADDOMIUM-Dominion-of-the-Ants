@@ -4,9 +4,9 @@
  *
  * WHERE THERE IS ROOM, on open ground, each has a place of her own beside her or behind, a few body lengths off, and goes to it
  * straight, over the leaves, sticks and stones that lie there (`colony/clamber.ts`). While she goes they move along with their places.
- * The places turn with the way SHE goes, and not with where she looks. No place is right in her way, none between her and the eye the
- * picture is taken from, and no two are close together. The first two like to be ahead of her at either side, where she sees them, and
- * the others behind. Whoever has a place keeps it, until there is a much better one.
+ * The places turn with the way SHE goes, and not with where she looks, nor when she turns round on the spot. All of them are behind her, loosely, to either
+ * side: whoever walks ahead of her seems to lead her (Joshua, 2026-12-27: he followed them before he saw that they were following him). None is
+ * between her and the eye the picture is taken from, and no two are close together. Whoever has a place keeps it, until there is a much better one.
  *
  * WHERE THERE ISN'T, in a tunnel or up a stem, they come after her one behind the other, along the very way she went (`Track`): she
  * got through there, so they do. That takes no looking for a way. It is far enough behind her that she can turn round.
@@ -66,8 +66,6 @@ const IN = 0.9;
 const DOWN = 1;
 /** What speaks against a place that something stands in. */
 const TAKEN = 4;
-/** How far from where they like best the first two may shift, radians: they stay in the picture. */
-const STAYS = 0.12;
 
 /** The way she has gone. */
 export class Track {
@@ -208,6 +206,12 @@ class Behind implements Way {
   }
 }
 
+/** As far round from the way ahead, but no farther forward than `least`. */
+function behindHer(turn: number): number {
+  const t = Math.atan2(Math.sin(turn), Math.cos(turn));
+  return Math.sign(t) * Math.max(places.least * RAD, Math.abs(t));
+}
+
 /** What following asks of the world. */
 export interface Country {
   readonly settings: WorldSettings;
@@ -288,9 +292,9 @@ export class Company {
     Object.assign(was, { wx: at.wx, wz: at.wz });
     if (dt > 0) set(drift, here ? drift.x + (dx / dt - drift.x) * ease : 0, 0, here ? drift.z + (dz / dt - drift.z) * ease : 0);
     const fast = Math.hypot(drift.x, drift.z), goes = fast > 0.8;
-    // As she goes the way she goes, and as she stands the way she faces: at once, when she has only just come here.
-    if (dt > 0 && (goes || (flat > 0.3 && leader.speed < 0.3))) {
-      const k = here ? 1 - Math.exp(-dt / (goes ? 0.15 : 0.8)) : 1, wx = goes ? drift.x / fast : forward.x / flat, wz = goes ? drift.z / fast : forward.z / flat;
+    // The way she goes, or went last: they don't run round her whenever she looks about. Only when she has just come here it is the way she faces.
+    if (dt > 0 && (goes || (!here && flat > 0.3))) {
+      const k = here ? 1 - Math.exp(-dt / 0.15) : 1, wx = goes ? drift.x / fast : forward.x / flat, wz = goes ? drift.z / fast : forward.z / flat;
       const x = heading.x + (wx - heading.x) * k, z = heading.z + (wz - heading.z) * k, l = Math.hypot(x, z);
       if (l > 0.05) set(heading, x / l, 0, z / l);
       else set(heading, wx, 0, wz);
@@ -391,8 +395,7 @@ export class Company {
       f.shifts = places.shifts[0] + (places.shifts[1] - places.shifts[0]) * roll();
       f.looks = (roll() - 0.5) * 2.4;
       f.turn += (roll() - 0.5) * 0.9;
-      const i = this.all.indexOf(f), likes = Math.abs(places.turns[0]) * RAD;
-      if (i < places.ahead && Math.abs(f.turn) < Math.PI / 2) f.turn = Math.sign(f.turn) * Math.min(likes + STAYS, Math.max(likes - STAYS, Math.abs(f.turn)));
+      f.turn = behindHer(f.turn);
       f.far = Math.min(places.lengths[2] * w.length, Math.max(places.lengths[0] * w.length * 0.8, f.far * (0.85 + 0.3 * roll())));
       f.goes = true;
     }
@@ -477,7 +480,7 @@ export class Company {
   /** What speaks against a place: that it is a long way there, that it isn't where this one likes to be, that it is in her way, in the picture's, or somebody else's. */
   private cost(w: Walker, f: Follower, leader: AntBody, turn: number, far: number, p: Vec3, i: number): number {
     this.whereIs(leader, turn, far, p);
-    const round = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))), likes = Math.abs(places.turns[i < places.ahead ? 0 : places.ahead]) * RAD;
+    const round = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))), likes = Math.abs(places.turns[0]) * RAD;
     let cost = Math.hypot(p.x - w.body.at.wx, p.z - w.body.at.wz) * 0.12 + Math.abs(round - likes) * 1.1;
     if (round < AHEAD.turn * RAD && far < AHEAD.ahead) cost += 5;
     cost += this.blocks(p, leader) * 6;

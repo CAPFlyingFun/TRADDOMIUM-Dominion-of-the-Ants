@@ -112,11 +112,11 @@ export class Route implements Way {
       const mouth: Place = { at: world(nest.at.wx + m.at.x, nest.at.wz + m.at.z), height: nest.base + m.at.y }, l = Math.hypot(m.out.x, m.out.z) || 1, k = (m.radius + OUTSIDE) / l;
       const at = world(mouth.at.wx + m.out.x * k, mouth.at.wz + m.out.z * k), rim: Place = { at, height: place.heightAt(at) };
       if (inside.from) {
-        this.within(from, mouth);
+        this.within(from, rim);
         this.over(rim, to, felt);
       } else {
         this.over(from, rim, felt);
-        this.within(mouth, to);
+        this.within(rim, to);
       }
     }
   }

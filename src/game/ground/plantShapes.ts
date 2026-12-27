@@ -36,6 +36,12 @@ function sheet(g: THREE.BufferGeometry, kind: SurfaceKind): PlantShape {
   return { corners: Float32Array.from(trianglesOf(g).corners), cores: null, kind, fill: 0 };
 }
 
+/** Leaves on a stem: they are sheets, and it is solid, or she would get into it where it ends (Joshua, 2026-12-27: inside a flower's). */
+function leafy(g: THREE.BufferGeometry): PlantShape {
+  const cores = g.userData.cores as Float32Array;
+  return { corners: Float32Array.from(trianglesOf(g).corners), cores, kind: 'plant', fill: 0.95, leafy: true };
+}
+
 /** A solid body: `core` says where its middle is, seen from a corner. The skin is filled `fill` of the way there. */
 function body(corners: readonly number[], kind: SurfaceKind, fill: number, core: (corner: number, y: number) => readonly [number, number, number]): PlantShape {
   const cores: number[] = [];
@@ -147,11 +153,11 @@ export function plantShapes(): PlantShapes {
     tree: TREES.map(wood),
     fern: [sheet(fernGeometry(), 'plant')],
     reed: [sheet(reedGeometry(), 'plant')],
-    flower: [sheet(flowerGeometry(), 'plant')],
+    flower: [leafy(flowerGeometry())],
     leaf: [sheet(leafGeometry(), 'leaf')],
-    shrub: [sheet(shrubGeometry(), 'plant')],
+    shrub: [leafy(shrubGeometry())],
     broadleaf: [sheet(broadleafGeometry(), 'plant')],
-    coastal: [sheet(coastalGeometry(), 'plant')],
+    coastal: [leafy(coastalGeometry())],
   } satisfies Record<ObjectFamily, readonly PlantShape[]>);
   return shared;
 }

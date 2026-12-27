@@ -27,18 +27,12 @@ function offView(p: Player, at: { at: { wx: number; wz: number }; height: number
   return Math.hypot(q[0] - d[0] * t, q[1] - d[1] * t, q[2] - d[2] * t);
 }
 
-/** Is she in the picture, as wide as a phone held sideways has it? */
-function inPicture(p: Player, at: { at: { wx: number; wz: number } }): boolean {
-  const { eye, her } = p, look = Math.atan2(her.at.wz - eye.at.wz, her.at.wx - eye.at.wx), to = Math.atan2(at.at.wz - eye.at.wz, at.at.wx - eye.at.wx), off = Math.abs(Math.atan2(Math.sin(to - look), Math.cos(to - look)));
-  return off < (48 * Math.PI) / 180;
-}
-
 describe('going with her', () => {
-  it('keeps them near her with room between, out of the view and out of her way, on their own feet', async () => {
+  it('keeps them loosely behind her with room between, never ahead, out of the view and out of her way, on their own feet', async () => {
     const s = new Some(true), p = await s.join('p-anna');
     await s.run(1);
     expect(p.guards.doings.map((d) => d.kind).sort()).toEqual(['soldier', 'worker', 'worker']);
-    const before = { far: 0, n: 0, seen: 0, frames: 0, view: 0, way: 0, near: Infinity, gap: 0, jump: 0, close: Infinity }, last = new Map<string, { wx: number; wz: number; h: number }>();
+    const before = { far: 0, n: 0, ahead: 0, behind: 0, view: 0, way: 0, near: Infinity, gap: 0, jump: 0, close: Infinity }, last = new Map<string, { wx: number; wz: number; h: number }>();
     const ways = [offHome(150, 90), offHome(120, -60), offHome(60, -90), offHome(-70, -80), offHome(-90, 60), offHome(70, 95)];
     const look = (): void => {
       const { doings } = p.guards;
@@ -53,11 +47,9 @@ describe('going with her', () => {
         before.far += d;
         before.near = Math.min(before.near, d);
         if (offView(p, b) < view.clear * 0.6) before.view += 1;
+        if (ahead > 1) before.ahead += 1;
+        if (ahead < -1) before.behind += 1;
         if (ahead > 0.3 && ahead < 3 && Math.abs(dx * z - dz * x) / Math.hypot(x, z) < 0.6) before.way += 1;
-      }
-      if (p.goes !== null) {
-        before.frames += 1;
-        if (doings.some((d) => inPicture(p, d.body))) before.seen += 1;
       }
       for (const a of doings) for (const b of doings) if (a !== b) before.close = Math.min(before.close, apart(a.body, b.body));
     };
@@ -70,19 +62,20 @@ describe('going with her', () => {
       p.goes = null;
       await s.run(3, look);
     }
-    console.log('walk', JSON.stringify({ ...before, far: before.far / before.n, view: before.view / before.n, way: before.way / before.n, seen: before.seen / before.frames }), p.guards.doings.map((d) => d.tale.length));
+    console.log('walk', JSON.stringify({ ...before, far: before.far / before.n, view: before.view / before.n, way: before.way / before.n, ahead: before.ahead / before.n, behind: before.behind / before.n }), p.guards.doings.map((d) => d.tale.length));
     expect(before.far / before.n).toBeLessThan(7);
     expect(before.near).toBeGreaterThan(0.2);
     expect(before.close).toBeGreaterThan(0.2);
     expect(before.view / before.n).toBeLessThan(0.03);
     expect(before.way / before.n).toBeLessThan(0.03);
-    // She sees that she isn't alone.
-    expect(before.seen / before.frames).toBeGreaterThan(0.7);
+    // Nobody leads her: only where she turns round one may be ahead for a moment (Joshua, 2026-12-27).
+    expect(before.ahead / before.n).toBeLessThan(0.08);
+    expect(before.behind / before.n).toBeGreaterThan(0.8);
     expect(before.jump).toBeLessThan(sprintSpeedOf('worker', DEFAULT_SETTINGS) * DT * 1.6);
     expect(p.guards.doings.every((d) => d.tale.length === 0)).toBe(true);
   }, 60_000);
 
-  it('over leaves, sticks and stones they keep up with her, on top of them, and she sees them', async () => {
+  it('over leaves, sticks and stones they keep up with her, on top of them', async () => {
     const from = offHome(70, 40), to = { wx: from.wx + 220, wz: from.wz + 60 }, l = Math.hypot(220, 60), x = 220 / l, z = 60 / l, any = (n: number): number => (Math.sin(n * 127.1) * 43758.5453) % 1;
     // Something every four centimetres, on either side of her way and across it: a leaf that lies hollow, a stick, a stone.
     for (let i = 0; i < 52; i += 1) {
@@ -94,21 +87,17 @@ describe('going with her', () => {
     try {
       const s = new Some(true), p = await s.join('p-anna', { at: from });
       await s.run(12);
-      const was = { n: 0, near: 0, seen: 0, first: 0, far: 0, over: 0, under: 0, jump: 0, gap: 0, t: 0 }, last = new Map<string, { wx: number; wz: number; h: number }>();
+      const was = { n: 0, near: 0, far: 0, over: 0, under: 0, jump: 0, gap: 0, t: 0 }, last = new Map<string, { wx: number; wz: number; h: number }>();
       p.over = true;
       while (Math.hypot(to.wx - p.her.at.wx, to.wz - p.her.at.wz) > 12 && was.t < 60) {
         p.toward(to as never);
         await s.run(0.5, () => {
           was.t += DT;
-          p.guards.doings.forEach(({ body: b, name, kind }) => {
+          p.guards.doings.forEach(({ body: b, name }) => {
             const d = apart(b, p.her), o = last.get(name), h = b.height - heightAt(b.at);
             was.n += 1;
             was.far = Math.max(was.far, d);
             if (d < 6) was.near += 1;
-            if (kind === 'worker') {
-              was.first += 1;
-              if (inPicture(p, b)) was.seen += 1;
-            }
             if (h > 0.12) was.over += 1;
             if (b.up.y < 0) was.under += 1;
             was.gap = Math.max(was.gap, gapOf(b));
@@ -117,13 +106,12 @@ describe('going with her', () => {
           });
         });
       }
-      console.log('over things', JSON.stringify({ ...was, near: was.near / was.n, seen: was.seen / was.first, over: was.over / was.n, under: was.under / was.n }));
+      console.log('over things', JSON.stringify({ ...was, near: was.near / was.n, over: was.over / was.n, under: was.under / was.n }));
       expect(was.t).toBeLessThan(60);
       // It is over things that they went.
       expect(was.over / was.n).toBeGreaterThan(0.15);
       expect(was.near / was.n).toBeGreaterThan(0.95);
       expect(was.far).toBeLessThan(10);
-      expect(was.seen / was.first).toBeGreaterThan(0.75);
       expect(was.under / was.n).toBeLessThan(0.02);
       // On foot: no farther in a tick than she can run in it, and nobody up in the air.
       expect(was.jump).toBeLessThan(sprintSpeedOf('worker', DEFAULT_SETTINGS) * DT * 1.3);

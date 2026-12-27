@@ -23,7 +23,7 @@ import { newHit, type SurfaceWorld } from '../ground/surface';
 import type { WorldSettings } from '../settings';
 import type { PathWorld, Place } from '../trail/path';
 import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
-import { clamber, isLittered } from './clamber';
+import { clamber, isHole, isLittered } from './clamber';
 import type { Activity, Wish } from './contract';
 import { ALERT, DAILY, eased, FASTEST, HASTE, hastes, isWinded, URGENT } from './gaits';
 import { Route, type Trodden, type Way } from './route';
@@ -64,6 +64,8 @@ const LANE = 0.42;
 const DIZZY = 5.5, SPOT = 1;
 /** cm round a mouth of the nest that belong to its rim. */
 const RIM = 1.6;
+/** Body lengths: where it is looked for a hole, from her on the way she goes. */
+const HOLES = [0, 0.3, 0.7] as const;
 /** cm over the ground: at this height she feels whether something lies there. */
 const BESIDE = 0.35;
 /** Body lengths: how near to somebody she begins to go round her. */
@@ -341,7 +343,9 @@ export class Walker {
     const { body, grounds: { surface }, length } = this;
     this.goRound(way, length);
     normalize(set(way, way.x, 0, way.z), body.forward);
-    if (!isLittered(surface, body, way, length)) return false;
+    if (this.isByMouth() || !isLittered(surface, body, way, length)) return false;
+    // Over a hole nothing holds her up. There her own feet take her on, round it or down into it.
+    if (HOLES.some((k) => isHole(surface, world(body.at.wx + way.x * length * k, body.at.wz + way.z * length * k)))) return false;
     const at = v3(body.at.wx, body.height, body.at.wz), up = copy(v3(), body.up), forward = copy(v3(), body.forward);
     const goes = Math.min(far, (body.speed + (this.speed(this.quickens(pace)) * push - body.speed) * (1 - Math.exp(-this.dt / STARTS))) * this.dt);
     clamber(surface, way, goes, length, this.dt, at, up, forward);
@@ -449,7 +453,7 @@ export class Walker {
     const went = route.isShort ? 'waits' : 'goes', flat = Math.hypot(out.x, out.z);
     // On open ground whatever lies there is crossed on top of it. Her feet alone would take her round its rim, and there round and round where the way leads down
     // (Joshua, 2026-12-27: they spun on the edge of the food).
-    if (route.onGround && body.mode === 'surface' && flat > 0.05 && !this.isByMouth() && this.clambers(set(a, out.x / flat, 0, out.z / flat), flat, pace)) return went;
+    if (route.onGround && body.mode === 'surface' && flat > 0.05 && this.clambers(set(a, out.x / flat, 0, out.z / flat), flat, pace)) return went;
     this.step(out, 1, pace);
     return went;
   }

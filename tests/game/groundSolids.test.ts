@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { detailFor, objectRadius } from '../../src/engine/assets/detailQuality';
 import { WorldObjects } from '../../src/engine/flora/WorldObjects';
 import { local, world, type WorldPoint } from '../../src/engine/world/coords';
+import { plantPointOf, plantTransformOf } from '../../src/engine/world/objects/plantTransform';
+import { seatOf } from '../../src/engine/world/objects/seat';
 import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import { setOrigin, toLocal, toWorld } from '../../src/engine/world/origin';
 import { GroundDetail } from '../../src/game/ground/GroundDetail';
@@ -173,6 +175,25 @@ describe("climbing the engine's plants and stones", () => {
     expect(worst.has('tree')).toBe(true);
     expect(worst.has('stone')).toBe(true);
     for (const [name, off] of worst) expect(off, name).toBeLessThan(0.04);
+  }, 60_000);
+
+  it('has no stem that is open at its top, not a flower’s, a shrub’s or a coastal bush’s', () => {
+    // Joshua, 2026-12-27: she got into a flower's stem at its top, and there was room under its head.
+    const plants = newPlants();
+    for (const [family, long, lean] of [['flower', 0.95, 0.0326 / 0.955], ['shrub', 0.38, 0], ['coastal', 0.13, 0]] as const) {
+      let n = 0;
+      for (const p of Object.values(PLACES)) for (const g of plants.growing(p, 200, new Set([family])).slice(0, 6)) {
+        const t = plantTransformOf(g.source, g.normals), solids: Solid[] = [], { wx, wz } = g.source.at, R = g.source.size * 1.2 + 2;
+        plants.gather(wx - R, g.foot - 5, wz - R, wx + R, g.foot + R, wz + R, solids);
+        for (const y of [long, long * 0.97, long * 0.94]) {
+          const q = plantPointOf(t, { x: y * lean, y, z: 0 }), out = v3(), seat = seatOf(family, t, wx, wz, g.foot, groundAt), room = Math.min(...solids.map((s) => solidDistance(s, wx + q.x, g.foot + seat + q.y, wz + q.z, out)));
+          // Lower down, where it is thicker, there may be some room, but there is no way in.
+          expect(room, `${family} ${y}`).toBeLessThan(0.12);
+        }
+        n += 1;
+      }
+      expect(n, family).toBeGreaterThan(0);
+    }
   }, 60_000);
 
   it('gives nothing to climb that is not drawn', () => {

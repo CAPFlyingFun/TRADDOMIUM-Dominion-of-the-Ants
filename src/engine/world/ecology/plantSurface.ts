@@ -142,7 +142,7 @@ export function plantSurfaceAt(
   let radius: number;
   switch (family) {
     case 'flower':
-      // flowerGeometry: tube(3, 0, .88, .02, .015, ..., x1=.03).
+      // flowerGeometry: tube(3, 0, .955, .02, .0146, ..., x1=.0326), which at .88 is .03 out and .015 thick.
       centre = { x: 0.03 * f, y: 0.88 * f, z: 0 };
       path = { x: 0.03, y: 0.88, z: 0 };
       radius = 0.02 - 0.005 * f;

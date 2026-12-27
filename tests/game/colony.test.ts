@@ -9,7 +9,8 @@ import { Route, Trodden } from '../../src/game/colony/route';
 import { Walker, type Grounds } from '../../src/game/colony/Walker';
 import type { Hunt } from '../../src/game/fight/contract';
 import type { Load } from '../../src/game/ground/load';
-import type { Solid } from '../../src/game/ground/surface';
+import { newHit, type Solid } from '../../src/game/ground/surface';
+import type { Vec3 } from '../../src/game/vec';
 import { squareMiddle, addressOf } from '../../src/game/ground/thingName';
 import type { Harvest, Remains } from '../../src/game/harvest/contract';
 import { planNest } from '../../src/game/nest/plan';
@@ -51,6 +52,38 @@ describe('getting about', () => {
       if (close) expect(gap).toBeLessThan(0.75);
       expect(w.inNest).toBe(holds(b.at, b.height + 0.3));
     }
+  });
+
+  it('goes over the rim of the nest on it, without a gap, and nobody goes across the hole in the air', () => {
+    // Joshua, 2026-12-27: they hung in the middle of the opening.
+    const [m] = nest.plan.mouths, l = Math.hypot(m.out.x, m.out.z), ox = m.out.x / l, oz = m.out.z / l, food = floor('food'), away = out(m.at.x + ox * 25, m.at.z + oz * 25);
+    for (const [a, b, inside] of [[food, away, true], [away, food, false]] as const) {
+      const route = new Route(a, b, { from: inside, to: !inside }, true, path, new Trodden());
+      let was: Vec3 | null = null;
+      for (let i = 0; i < 400 && !route.isOver; i += 1) {
+        const at = v3(), up = v3(), forward = v3();
+        route.grow(() => false);
+        route.move(0.5, at, up, forward);
+        const near = Math.hypot(at.x - nest.at.wx - m.at.x, at.z - nest.at.wz - m.at.z) < 6;
+        // Where the two pieces of it meet, out on the ground, there may be a step or two between them.
+        if (was !== null && near) expect(Math.hypot(at.x - was.x, at.z - was.z)).toBeLessThan(2.2);
+        if (near) expect(Math.abs(surface.nearest({ wx: at.x, wz: at.z } as never, at.y, newHit()).distance)).toBeLessThan(0.4);
+        was = at;
+      }
+      expect(route.isOver).toBe(true);
+    }
+    // Straight across, as somebody goes who keeps beside a player.
+    const w = new Walker('c:n:0:1', 1, 'worker', grounds()), side = { x: -oz, z: ox };
+    w.comesNear(true);
+    const from = out(m.at.x + side.x * 5, m.at.z + side.z * 5), to = out(m.at.x - side.x * 5, m.at.z - side.z * 5);
+    w.put(from.at, from.height);
+    let gap = 0;
+    for (let i = 0; i < 600; i += 1) {
+      w.work = (function* () { w.across(to, 1); yield; })();
+      w.tick(1 / 60);
+      gap = Math.max(gap, gapOf(w.body));
+    }
+    expect(gap).toBeLessThan(0.3);
   });
 
   it('leads round what lies there, and over it without going round and round on its edge', () => {
