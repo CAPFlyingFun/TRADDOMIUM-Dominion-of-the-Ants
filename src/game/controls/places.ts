@@ -4,13 +4,15 @@
  * THE SIZES AND PLACES ARE JOSHUA'S OWN (2026-12-26): measured on his picture of the screen, in points of an iPhone 15 Plus held sideways, 932 x 430. On another
  * screen each piece keeps its size and how far it is from the edge or the corner it belongs to; the hotbar, the speed and the compass go by the middle.
  *
- * All of the glass counts. Only where the camera looks out and beyond the round corners there is none (`glass.ts`), and what would stand there, or where she
+ * All of the glass counts. Only where the camera looks out and beyond the round corners there is none (`devices.ts`), and what would stand there, or where she
  * has put something else, moves out by as little as it takes. So on his phone, held the way he holds it, nothing moves but two pieces in the upper corners.
  *
  * Pure.
  */
 import { BUTTON, mirrored, across, cornerOf, measured, oldPlaces, PAD, pointOf, STICK_WIDE, whole, type Buttons, type Corner, type Design, type Mode, type Placement, type Places } from './design';
-import type { Glass, Missing } from './glass';
+import type { Missing } from './devices';
+import type { Glass } from './glass';
+import { SHOWN } from '../hotbar/contract';
 import { freeSpot, inside, onTop, type Room, type Spot } from './room';
 
 export interface Box {
@@ -61,6 +63,9 @@ const THUMB: Readonly<Record<string, Placement>> = Object.freeze({
   hotbar: { from: 'middle bottom', x: 46.25, y: 51.4, size: 1 },
   paces: { from: 'middle bottom', x: -213.8, y: 34.05, size: 1 },
 });
+/** One slot over the other, it stands beside the buttons. And with a keyboard, where there are none, in the middle, and the speed beside it. */
+const UPRIGHT: Placement = { from: 'right middle', x: 287, y: 0, size: 1 }, WIDE_BAR: Placement = { ...THUMB.hotbar, x: 0 };
+const beside = (slots: number): Placement => ({ ...THUMB.paces, x: -(barBox(slots).w + PACES.w) / 2 - 14 });
 /** With wings what she can do and the rest stand so much higher, to make room for that button. On a screen too low for that it is this size instead and stands between them. */
 const LIFTED = 25.4, SMALL_WING = { size: 0.72, y: 135.4 } as const;
 /** A design's places are to a hundredth of a point. Two pieces keep this between them where one has to make way, and so far they are inside a round corner. */
@@ -74,6 +79,8 @@ export interface Kit {
   readonly wings: boolean;
 }
 
+/** The middle of a piece, whichever way it is held. */
+export const middleOf = ({ from, x, y, size, edge }: Usual): Placement => ({ from, x: x + (edge?.w ?? 0) / 2, y: y + (edge?.h ?? 0) / 2, size });
 /** A place, and whether it is held by the edges it is measured from and not by its middle: it may grow away from them. */
 export interface Usual extends Placement {
   readonly edge?: Box;
@@ -113,15 +120,22 @@ function aside(want: Spot, others: readonly Spot[], room: Room): Spot {
   return tries.sort((a, b) => far(a) - far(b))[0] ?? inside(want, room);
 }
 
-const spotOfRoom = ({ left, top, right, bottom }: Room): Spot => ({ x: (left + right) / 2, y: (top + bottom) / 2, w: right - left, h: bottom - top });
+/** What the camera looks out of. One that is known to the point has round ends, and there a round piece may stand close to it. */
+export function holeSpots(hole: Missing['hole']): Spot[] {
+  if (hole === null) return [];
+  const { left, top, right, bottom, pill } = hole, x = (left + right) / 2, w = right - left;
+  if (!pill) return [{ x, y: (top + bottom) / 2, w, h: bottom - top }];
+  const end = (y: number): Spot => ({ x, y, w, h: w, shape: 'circle' });
+  return [{ x, y: (top + bottom) / 2, w, h: bottom - top - w }, end(top + w / 2), end(bottom - w / 2)];
+}
 
 /** Where everything goes that this design says nothing about. `design`: one of today's (`renewed`). `edges`: what the phone's edges take, for the single buttons. */
 export function placesFor(design: Design, edges: Glass, missing: Missing, kit: Kit): UsualPlaces {
   const { wide } = edges;
   if (design.left === true) {
     // The other way round everything is the same, and then all of it is turned round again but what only says something.
-    const { hole, round } = missing, turnedHole = hole === null ? null : { ...hole, left: wide - hole.right, right: wide - hole.left }, back = (places: Places): Places => Object.fromEntries(Object.entries(places).map(([id, p]) => [id, across(p)]));
-    const upright = placesFor({ ...design, left: undefined, ground: {}, air: {}, both: said(design.both) }, edges, missing, kit), mirror = mirrored(design), { both, ground, air } = placesFor({ ...mirror, both: { ...mirror.both, ...turnedSaid(upright.both, design.both) } }, { ...edges, left: edges.right, right: edges.left }, { hole: turnedHole, round }, kit);
+    const { hole } = missing, turnedHole = hole === null ? null : { ...hole, left: wide - hole.right, right: wide - hole.left }, back = (places: Places): Places => Object.fromEntries(Object.entries(places).map(([id, p]) => [id, across(p)]));
+    const upright = placesFor({ ...design, left: undefined, ground: {}, air: {}, both: said(design.both) }, edges, missing, kit), mirror = mirrored(design), { both, ground, air } = placesFor({ ...mirror, both: { ...mirror.both, ...turnedSaid(upright.both, design.both) } }, { ...edges, left: edges.right, right: edges.left }, { ...missing, hole: turnedHole }, kit);
     return { both: { ...upright.both, ...back(Object.fromEntries(Object.entries(both).filter(([id]) => id in THUMB))) }, ground: back(ground), air: back(air) };
   }
   const glass = whole(edges), room: Room = { left: 0, top: 0, right: glass.wide, bottom: glass.high }, { buttons, slots, wings } = kit, hotbar = buttons === 'hotbar';
@@ -129,22 +143,24 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
     const shape = p.shape ?? 'circle', { w, h } = box ?? BUTTON[shape];
     return { ...pointOf(p, glass), w: w * p.size, h: h * p.size, ...(box === undefined ? { shape } : {}) };
   };
-  const both: Record<string, Usual> = {}, taken: Spot[] = missing.hole === null ? [] : [spotOfRoom(missing.hole)], stands = design.both;
+  const both: Record<string, Usual> = {}, taken: Spot[] = holeSpots(missing.hole), stands = design.both, isUpright = design.looks?.hotbar?.upright === true, keys = slots > SHOWN.touch;
   for (const [id, box] of Object.entries({ ...LOOSE, ...SAID })) if (stands[id] !== undefined) taken.push(spotOf(stands[id], box));
   if (stands.stick !== undefined) taken.push(spotOf({ ...stands.stick, shape: 'circle' }, undefined));
   if (stands.paces !== undefined) taken.push(spotOf(stands.paces, PACES));
-  if (hotbar && stands.hotbar !== undefined) taken.push(spotOf(stands.hotbar, barBox(slots, stands.hotbar.upright)));
+  if (hotbar && stands.hotbar !== undefined) taken.push(spotOf(stands.hotbar, barBox(slots, isUpright)));
 
   // What only says something.
   for (const [id, piece] of Object.entries(SAID)) {
     if (stands[id] !== undefined) continue;
-    const { from, w, h } = piece, [dx, dy] = outOfCurve(piece, missing.round, id === 'vitals' ? PORTRAIT : undefined), x = piece.x + dx, y = piece.y + dy, isLeft = from === 'left top';
+    const { from, w, h } = piece, [dx, dy] = outOfCurve({ ...piece, y: piece.y + missing.above }, missing.round, id === 'vitals' ? PORTRAIT : undefined), x = piece.x + dx, y = piece.y + dy, isLeft = from === 'left top';
     const want: Spot = { x: isLeft ? x + w / 2 : glass.wide - x - w / 2, y: y + h / 2, w, h }, at = aside(want, taken, room);
     both[id] = { from, x: isLeft ? at.x - w / 2 : glass.wide - at.x - w / 2, y: at.y - h / 2, size: 1, edge: { w, h } };
     // The next of them may lie on the edge of this one, as they do in the picture.
     taken.push({ ...at, w: w - 2, h: h - 4 });
   }
 
+  // With keys in her hands there is nothing for thumbs (`cockpit.hands`), and nothing to make room for.
+  const clear = keys ? [...taken] : taken;
   const circle = (p: Placement): Spot => ({ ...pointOf(p, glass), w: STICK_WIDE * p.size, h: STICK_WIDE * p.size, shape: 'circle' });
   if (stands.stick === undefined) {
     const at = aside(circle(THUMB.stick), taken.filter((s) => !(s.x > glass.wide / 2 && s.y < glass.high / 2)), room);
@@ -177,7 +193,7 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
   for (const id of ['hop', 'down', ...(wings ? ['fly', 'up'] : []), 'land', 'main', 'act', 'more', 'fly', 'up']) {
     if (seen.has(id)) continue;
     const hers = design.ground[id] ?? design.air[id], twin = { down: 'hop', up: 'fly' }[id], usual = raise(id, { ...THUMB[id], ...(worn === undefined || THUMB[id].shape === undefined ? {} : { shape: worn }) });
-    let p = hers;
+    let p: Placement | undefined = hers;
     if (p === undefined && twin !== undefined && design.ground[twin] === undefined) p = seen.get(twin);
     if (p === undefined) {
       // Land is there only in the air, and there what can be aimed at is seldom near: it may stand by the hotbar's end.
@@ -191,12 +207,15 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
   for (const mode of ['ground', 'air'] as const) for (const id of PAD.hotbar[mode]) if (design[mode][id] === undefined) parts[mode][id] = seen.get(id) as Placement;
 
   if (stands.hotbar === undefined) {
-    const at = aside(spotOf(THUMB.hotbar, barBox(slots)), taken, room);
-    both.hotbar = placed(at, THUMB.hotbar, glass);
+    const usual = isUpright ? UPRIGHT : keys ? WIDE_BAR : THUMB.hotbar, want = spotOf(usual, barBox(slots, isUpright)), at = aside(want, clear, room);
+    both.hotbar = at === want ? usual : placed(at, usual, glass);
     // The name of the page is on it.
-    taken.push({ ...at, y: at.y - 9, h: at.h + 18 });
+    clear.push({ ...at, y: at.y - 9, h: at.h + 18 });
   }
-  if (stands.paces === undefined) both.paces = placed(aside(spotOf(THUMB.paces, PACES), taken, room), THUMB.paces, glass);
+  if (stands.paces === undefined) {
+    const usual = keys ? beside(slots) : THUMB.paces, want = spotOf(usual, PACES), at = aside(want, clear, room);
+    both.paces = at === want ? usual : placed(at, usual, glass);
+  }
   return { both, ...parts };
 }
 

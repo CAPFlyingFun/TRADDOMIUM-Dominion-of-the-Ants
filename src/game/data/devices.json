@@ -1,0 +1,38 @@
+{
+  "from": {
+    "sizes": "Points and pixel ratio: https://iosref.com/res, https://useyourloaf.com/blog/iphone-17-screen-sizes/, https://useyourloaf.com/blog/ipad-2024-screen-sizes. iPhone 18 Pro, pixels: https://www.apple.com/ie/iphone-18-pro/specs/",
+    "insets": "`inset` and `home`, what a phone held sideways takes off its ends and its lower edge: https://useyourloaf.com/blog/iphone-13-screen-sizes/, and the same for the iPhone 14, 16 and 17; iPads: https://useyourloaf.com/blog/ipad-2021-screen-sizes/",
+    "round": "How round the corners are: https://swiftpackageregistry.com/kylebshr/ScreenCorners",
+    "island": "How long and how deep, 125.34 x 36.67 on every model: https://www.appetiteui.com/blog/dynamic-island-live-activity-figma. That of the iPhone 15 Plus, and how far it lies from the edge: Joshua's own measure of his phone, 2026-12-26",
+    "notch": "Its length: 34.83 mm on the iPhone 12, 34.80 mm on the 11 Pro, 35.96 mm on the 11 (https://forums.macrumors.com/threads/official-bezel-and-notch-measurements.2261182), in points of each screen by its pixels to the inch. The later ones on the same screens are shorter. That of the iPhone X, 209 x 31: https://julian.is/article/iphone-x-notch/",
+    "leftOut": "What is written down nowhere is left out here, and then all of what it could be is kept free: a hole is as deep as the inset, a corner as round as the roundest. The outer screen of the iPhone Duo isn't here: nobody says where on it the camera is."
+  },
+  "screens": [
+    { "id": "iphone-17-pro-max", "name": "iPhone 17 Pro Max", "also": "16 Pro Max, 18 Pro Max", "wide": 956, "high": 440, "ratio": 3, "inset": 62, "home": 20, "round": 62, "hole": { "kind": "island", "deep": 36.67, "long": 125.34 } },
+    { "id": "iphone-15-plus", "name": "iPhone 15 Plus", "also": "14 Pro Max, 15 Pro Max, 16 Plus", "wide": 932, "high": 430, "ratio": 3, "inset": 59, "home": 21, "round": 55, "hole": { "kind": "island", "from": 11, "deep": 37, "long": 126 } },
+    { "id": "iphone-14-plus", "name": "iPhone 14 Plus", "also": "12 Pro Max, 13 Pro Max", "wide": 926, "high": 428, "ratio": 3, "inset": 47, "home": 21, "round": 53.33, "hole": { "kind": "notch", "long": 209.3 } },
+    { "id": "iphone-air", "name": "iPhone Air", "wide": 912, "high": 420, "ratio": 3, "inset": 68, "home": 29, "round": 62, "hole": { "kind": "island", "deep": 36.67, "long": 125.34 } },
+    { "id": "iphone-11-pro-max", "name": "iPhone 11 Pro Max", "also": "XS Max", "wide": 896, "high": 414, "ratio": 3, "round": 39, "hole": { "kind": "notch", "long": 209.2 } },
+    { "id": "iphone-11", "name": "iPhone 11", "also": "XR", "wide": 896, "high": 414, "ratio": 2, "round": 41.5, "hole": { "kind": "notch", "long": 230.8 } },
+    { "id": "iphone-17", "name": "iPhone 17", "also": "17 Pro, 16 Pro, 18 Pro", "wide": 874, "high": 402, "ratio": 3, "inset": 62, "home": 20, "round": 62, "hole": { "kind": "island", "deep": 36.67, "long": 125.34 } },
+    { "id": "iphone-15", "name": "iPhone 15", "also": "14 Pro, 15 Pro, 16", "wide": 852, "high": 393, "ratio": 3, "inset": 59, "home": 21, "round": 55, "hole": { "kind": "island", "deep": 36.67, "long": 125.34 } },
+    { "id": "iphone-14", "name": "iPhone 14", "also": "12, 12 Pro, 13, 13 Pro, 16e, 17e", "wide": 844, "high": 390, "ratio": 3, "inset": 47, "home": 21, "round": 47.33, "hole": { "kind": "notch", "long": 210.3 } },
+    { "id": "iphone-13-mini", "name": "iPhone 13 mini", "also": "12 mini", "wide": 812, "high": 375, "ratio": 3, "inset": 50, "home": 21, "round": 44, "hole": { "kind": "notch", "long": 226.6 } },
+    { "id": "iphone-x", "name": "iPhone X", "also": "XS, 11 Pro", "wide": 812, "high": 375, "ratio": 3, "round": 39, "hole": { "kind": "notch", "deep": 31, "long": 209.2 } },
+    { "id": "iphone-8-plus", "name": "iPhone 8 Plus", "also": "7 Plus, 6S Plus", "wide": 736, "high": 414, "ratio": 3, "inset": 0, "home": 0, "round": 0, "hole": null },
+    { "id": "iphone-se", "name": "iPhone SE", "also": "8, 7, 6S", "wide": 667, "high": 375, "ratio": 2, "inset": 0, "home": 0, "round": 0, "hole": null },
+    { "id": "iphone-duo", "name": "iPhone Duo, open", "wide": 951, "high": 669, "ratio": 3, "hole": null },
+    { "id": "ipad-pro-13", "name": "iPad Pro 13-inch", "wide": 1376, "high": 1032, "ratio": 2, "hole": null },
+    { "id": "ipad-air-13", "name": "iPad Air 13-inch", "also": "Pro 12.9-inch", "wide": 1366, "high": 1024, "ratio": 2, "round": 18, "hole": null },
+    { "id": "ipad-pro-11", "name": "iPad Pro 11-inch", "wide": 1210, "high": 834, "ratio": 2, "round": 18, "hole": null },
+    { "id": "ipad-pro-11-older", "name": "iPad Pro 11-inch, 2018 to 2022", "wide": 1194, "high": 834, "ratio": 2, "round": 18, "hole": null },
+    { "id": "ipad-air-11", "name": "iPad Air 11-inch", "also": "iPad 10th generation, iPad A16", "wide": 1180, "high": 820, "ratio": 2, "hole": null },
+    { "id": "ipad-mini", "name": "iPad mini", "also": "6th generation, A17 Pro", "wide": 1133, "high": 744, "ratio": 2, "inset": 0, "home": 20, "hole": null },
+    { "id": "ipad-mini-newest", "name": "iPad mini A20 Pro", "wide": 1158, "high": 756, "ratio": 2, "hole": null },
+    { "id": "ipad-air-3", "name": "iPad Air 3rd generation", "also": "Pro 10.5-inch", "wide": 1112, "high": 834, "ratio": 2, "inset": 0, "home": 0, "round": 0, "hole": null },
+    { "id": "ipad-9", "name": "iPad 9th generation", "also": "7th, 8th", "wide": 1080, "high": 810, "ratio": 2, "inset": 0, "home": 0, "round": 0, "hole": null },
+    { "id": "ipad-6", "name": "iPad 6th generation", "also": "5th, Air 2, mini 5", "wide": 1024, "high": 768, "ratio": 2, "inset": 0, "home": 0, "round": 0, "hole": null },
+    { "id": "phone", "name": "Phone without a cut-out", "round": 0, "hole": null },
+    { "id": "computer", "name": "Computer", "round": 0, "hole": null }
+  ]
+}

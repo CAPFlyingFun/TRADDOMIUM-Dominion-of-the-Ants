@@ -35,12 +35,17 @@ export interface Placement {
   readonly size: number;
   /** Buttons only. Left out: a circle. */
   readonly shape?: Shape;
+}
+
+/** How a control looks, wherever it stands. */
+export interface Look {
   /** How well it is to be seen, `FAINTEST` .. 1. Left out: 1. */
   readonly opacity?: number;
   /** The hotbar: its slots one over the other, and without a word under each picture. */
-  readonly upright?: boolean;
-  readonly bare?: boolean;
+  readonly upright?: true;
+  readonly bare?: true;
 }
+export type Looks = Readonly<Record<string, Look>>;
 
 export type Places = Readonly<Record<string, Placement>>;
 
@@ -50,6 +55,8 @@ export interface Design {
   readonly left?: true;
   /** Its places are from inside the phone's own edges, as they were up to v3.0.55. */
   readonly measure?: 1;
+  /** By the name a control has on the ground. */
+  readonly looks?: Looks;
   readonly both: Places;
   readonly ground: Places;
   readonly air: Places;
@@ -228,7 +235,7 @@ const own = (raw: unknown, key: string): unknown => (typeof raw === 'object' && 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 function readPlace(raw: unknown, button: boolean): Placement | null {
-  const from = own(raw, 'from'), x = own(raw, 'x'), y = own(raw, 'y'), size = own(raw, 'size') ?? 1, shape = own(raw, 'shape'), opacity = own(raw, 'opacity');
+  const from = own(raw, 'from'), x = own(raw, 'x'), y = own(raw, 'y'), size = own(raw, 'size') ?? 1, shape = own(raw, 'shape');
   if (typeof from !== 'string' || !isNumber(x) || !isNumber(y) || !isNumber(size)) return null;
   const [side, level, more] = from.split(' ');
   if (more !== undefined || !(SIDES as readonly string[]).includes(side) || !(LEVELS as readonly string[]).includes(level)) return null;
@@ -238,9 +245,6 @@ function readPlace(raw: unknown, button: boolean): Placement | null {
     y: clamp(y, level === 'middle' ? -FAR : 0, FAR),
     size: clamp(size, SMALLEST, LARGEST),
     ...(button && SHAPES.includes(shape as Shape) ? { shape: shape as Shape } : {}),
-    ...(isNumber(opacity) && opacity < 1 ? { opacity: Math.max(FAINTEST, opacity) } : {}),
-    ...(own(raw, 'upright') === true ? { upright: true } : {}),
-    ...(own(raw, 'bare') === true ? { bare: true } : {}),
   };
 }
 
@@ -253,13 +257,32 @@ function readPlaces(raw: unknown, part: keyof typeof PARTS): Places {
   return out;
 }
 
+/** Every control by the name it has on the ground, or its only one. */
+const NAMES = [...new Set([...PARTS.both, ...PARTS.ground, 'land'])];
+
+/** Only what is out of the ordinary. */
+export function cleanLook(raw: unknown): Look {
+  const opacity = own(raw, 'opacity');
+  return {
+    ...(isNumber(opacity) && opacity < 1 ? { opacity: Math.max(FAINTEST, opacity) } : {}),
+    ...(own(raw, 'upright') === true ? { upright: true as const } : {}),
+    ...(own(raw, 'bare') === true ? { bare: true as const } : {}),
+  };
+}
+
+function readLooks(raw: unknown): Looks | undefined {
+  const all = NAMES.map((id) => [id, cleanLook(own(raw, id))] as const).filter(([, look]) => Object.keys(look).length > 0);
+  return all.length === 0 ? undefined : Object.fromEntries(all);
+}
+
 export const cleanName = (raw: unknown): string => (typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, LONGEST_NAME).trim() : '');
 
 /** Anything at all turned into a design that is safe to use, or null when it isn't one. */
 export function readDesign(raw: unknown): Design | null {
   const version = own(raw, 'dominionHud');
   if (!isNumber(version)) return null;
-  return { name: cleanName(own(raw, 'name')), ...(own(raw, 'left') === true ? { left: true as const } : {}), ...(version < 2 ? { measure: 1 as const } : {}), both: readPlaces(own(raw, 'both'), 'both'), ground: readPlaces(own(raw, 'ground'), 'ground'), air: readPlaces(own(raw, 'air'), 'air') };
+  const looks = readLooks(own(raw, 'looks'));
+  return { name: cleanName(own(raw, 'name')), ...(own(raw, 'left') === true ? { left: true as const } : {}), ...(version < 2 ? { measure: 1 as const } : {}), ...(looks === undefined ? {} : { looks }), both: readPlaces(own(raw, 'both'), 'both'), ground: readPlaces(own(raw, 'ground'), 'ground'), air: readPlaces(own(raw, 'air'), 'air') };
 }
 
 /** Text somebody pasted. There may be words round it, and a phone may have bent its quotation marks. */
@@ -279,17 +302,15 @@ export function parseDesign(text: string): Design | null {
 const tidy = (v: number): number => Number(v.toFixed(2));
 
 /** A design as text to copy or to put in a file, one control to a line. */
-export function designText({ name, left, measure, ...parts }: Design, glass?: Glass): string {
-  const line = (id: string, p: Placement): string => {
-    const words = Object.entries({ ...p, x: tidy(p.x), y: tidy(p.y), size: tidy(p.size), ...(p.opacity === undefined ? {} : { opacity: tidy(p.opacity) }) }).map(([key, v]) => `"${key}": ${JSON.stringify(v)}`);
-    return `    "${id}": { ${words.join(', ')} }`;
-  };
-  const part = (id: keyof typeof PARTS): string => {
-    const lines = Object.entries(parts[id]).map(([control, p]) => line(control, p));
+export function designText({ name, left, measure, looks, ...parts }: Design, glass?: Glass): string {
+  const line = ([id, says]: readonly [string, object]): string => `    "${id}": { ${Object.entries(says).map(([key, v]) => `"${key}": ${JSON.stringify(typeof v === 'number' ? tidy(v) : v)}`).join(', ')} }`;
+  const part = (id: keyof typeof PARTS | 'looks', from: Readonly<Record<string, object>> = parts[id as keyof typeof PARTS]): string => {
+    const lines = Object.entries(from).map(line);
     return `  "${id}": {${lines.length === 0 ? '' : `\n${lines.join(',\n')}\n  `}}`;
   };
   const head = [`  "dominionHud": ${measure ?? 2}`, `  "name": ${JSON.stringify(name)}`];
   if (left === true) head.push('  "left": true');
   if (glass !== undefined) head.push(`  "madeOn": "${glass.wide} x ${glass.high}"`);
+  if (looks !== undefined) head.push(part('looks', looks));
   return `{\n${[...head, part('both'), part('ground'), part('air')].join(',\n')}\n}\n`;
 }
