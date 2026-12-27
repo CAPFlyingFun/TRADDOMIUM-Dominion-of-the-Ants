@@ -1,0 +1,233 @@
+/** What she can do: the table, where she is with each of it, and what the host lets pass. */
+import { describe, expect, it } from 'vitest';
+import { world } from '../../src/engine/world/coords';
+import { Abilities, type User, type Wish } from '../../src/game/abilities/Abilities';
+import { Referee, type Claimant } from '../../src/game/abilities/Referee';
+import type { Target } from '../../src/game/abilities/deeds';
+import { ABILITIES, ABILITY_IDS, CATEGORIES, isAbilityId, isHers, PRESSES, reachOf } from '../../src/game/abilities/table';
+import { ANT_KIND_IDS } from '../../src/game/ants/kinds';
+import { APART } from '../../src/game/fight/Holds';
+import { readAsk } from '../../src/game/life/happenings';
+import { insectName } from '../../src/game/life/names';
+import { readHostMessage } from '../../src/game/net/protocol';
+import { DEFAULT_SETTINGS } from '../../src/game/settings';
+
+const FIT: User = { kind: 'worker', growth: 1, stamina: 1, spent: false };
+
+describe('the table', () => {
+  it('says all there is to say of each, and nothing it leaves open is ready', () => {
+    expect(ABILITY_IDS).toEqual(['bite', 'grip', 'sting', 'fireball', 'call']);
+    for (const id of ABILITY_IDS) {
+      const a = ABILITIES[id];
+      expect(CATEGORIES).toContain(a.category);
+      expect(PRESSES).toContain(a.press);
+      expect(['natural', 'fantasy']).toContain(a.nature);
+      expect(a.kinds.every((k) => ANT_KIND_IDS.includes(k)) && a.kinds.length > 0).toBe(true);
+      if (a.ready) expect([a.stamina, a.needs, a.cooldown, a.damage, a.duration]).not.toContain(null);
+      if (a.press === 'hold') expect(a.hold).toBeGreaterThan(0);
+    }
+    expect(['bite', 'grip', 'call'].every((id) => ABILITIES[id as 'bite'].ready)).toBe(true);
+    expect([ABILITIES.grip.hold, ABILITIES.grip.drain, ABILITIES.fireball.cooldown, ABILITIES.fireball.duration]).toEqual([1.5, 0.02, 45, 5]);
+    expect([isAbilityId('bite'), isAbilityId('toString'), isAbilityId(3)]).toEqual([true, false, false]);
+  });
+
+  it('gives nobody what the game can’t do yet, or what has to be learned first', () => {
+    for (const kind of ANT_KIND_IDS) expect(ABILITY_IDS.filter((id) => isHers({ kind, growth: 0 }, id))).toEqual(['bite', 'grip', 'call']);
+    expect(isHers(FIT, 'fireball') || isHers(FIT, 'sting')).toBe(false);
+  });
+
+  it('reaches as far as she is long, and never less than a little', () => {
+    expect(reachOf('bite', 1)).toBeCloseTo(1.1);
+    expect(reachOf('bite', 0.2)).toBe(ABILITIES.bite.least);
+  });
+});
+
+describe('where she is with it', () => {
+  const DT = 1 / 30;
+  /** So many seconds with this in reach; returns what she wanted meanwhile. */
+  const run = (a: Abilities, id: 'bite' | 'grip', seconds: number, near = true, who = FIT, does: (wish: Wish) => void = () => {}): Wish[] => {
+    const wishes: Wish[] = [];
+    for (let i = 0; i < Math.round(seconds / DT); i += 1) {
+      a.step(DT, who, 1.5);
+      a.offer(id, true, near);
+      const wish = a.wish(id);
+      if (wish === null) continue;
+      wishes.push(wish);
+      does(wish);
+    }
+    return wishes;
+  };
+  const bites = (a: Abilities) => (wish: Wish): void => {
+    if (wish === 'does') a.did('bite');
+  };
+
+  it('bites once for a tap, however short, and at its own pace while it is held', () => {
+    const a = new Abilities();
+    a.press('bite');
+    a.letGo('bite');
+    expect(run(a, 'bite', 2, true, FIT, bites(a))).toEqual(['does']);
+    a.press('bite');
+    const held = run(a, 'bite', 3, true, FIT, bites(a)).length;
+    expect(held).toBeGreaterThanOrEqual(5);
+    expect(held).toBeLessThanOrEqual(6);
+    a.letGo('bite');
+    expect(run(a, 'bite', 2, true, FIT, bites(a))).toEqual([]);
+    expect(a.now('bite').landed).toBe(1 + held);
+    // At nothing her jaws shut once and no more.
+    a.press('bite');
+    expect(run(a, 'bite', 2, false, FIT, bites(a))).toEqual(['does']);
+  });
+
+  it('keeps a tap that comes a little early, and forgets one that comes far too early', () => {
+    const a = new Abilities();
+    const tapAfter = (seconds: number): number => {
+      a.press('bite');
+      a.letGo('bite');
+      run(a, 'bite', seconds, true, FIT, bites(a));
+      a.press('bite');
+      a.letGo('bite');
+      return run(a, 'bite', 1.5, true, FIT, bites(a)).length;
+    };
+    expect([tapAfter(0.45), tapAfter(0.1)]).toEqual([1, 0]);
+  });
+
+  it('takes hold after a second and a half and not before, and then without a finger on it', () => {
+    const a = new Abilities();
+    a.press('grip');
+    expect(run(a, 'grip', 1.4)).toEqual(['begins']);
+    expect(a.now('grip')).toMatchObject({ state: 'holding', held: expect.closeTo(0.93, 1) });
+    expect(run(a, 'grip', 0.3, true, FIT, () => a.did('grip', { goesOn: true }))).toEqual(['does']);
+    a.letGo('grip');
+    expect(run(a, 'grip', 3)).toEqual([]);
+    expect(a.now('grip').state).toBe('active');
+    // The next tap lets go, and holding the button on doesn't take hold again.
+    a.press('grip');
+    expect(run(a, 'grip', 0.1, true, FIT, () => a.ends('grip'))).toEqual(['ends']);
+    expect(run(a, 'grip', 3)).toEqual([]);
+    expect(a.now('grip')).toMatchObject({ state: 'ready', landed: 1, failed: 0 });
+  });
+
+  it('never takes hold when the button was let go of or taken away too soon', () => {
+    const a = new Abilities();
+    for (const seconds of [0.05, 0.7, 1.4]) {
+      a.press('grip');
+      run(a, 'grip', seconds);
+      a.letGo('grip');
+      expect(run(a, 'grip', 3)).toEqual([]);
+    }
+    // Several short ones don't add up.
+    expect(a.now('grip')).toMatchObject({ state: 'ready', held: 0, landed: 0 });
+    a.press('grip');
+    run(a, 'grip', 1);
+    a.still('grip');
+    expect(run(a, 'grip', 3)).toEqual([]);
+  });
+
+  it('says why nothing came of it: too far, gone meanwhile, out of breath', () => {
+    const a = new Abilities();
+    a.press('grip');
+    expect(run(a, 'grip', 0.1, false)).toEqual(['fails']);
+    expect(a.why('grip')).toBe('far');
+    a.letGo('grip');
+    a.press('grip');
+    run(a, 'grip', 0.8);
+    // It may slip away for a moment, but not for good, and time out of reach doesn't count.
+    expect(run(a, 'grip', 0.2, false)).toEqual([]);
+    expect(run(a, 'grip', 0.5, true)).toEqual([]);
+    expect(run(a, 'grip', 0.6, false)).toEqual(['fails']);
+    expect(a.why('grip')).toBe('gone');
+    a.letGo('grip');
+    const tired = { ...FIT, stamina: 0.03 };
+    a.press('bite');
+    expect(run(a, 'bite', 1, true, tired)).toEqual(['fails']);
+    expect([a.why('bite'), a.now('bite').state]).toEqual(['tired', 'tired']);
+    a.step(DT, { ...FIT, spent: true });
+    expect(a.now('grip').state).toBe('tired');
+  });
+
+  it('lets her bite while she holds on, and says how long she has to wait', () => {
+    const a = new Abilities();
+    a.did('grip', { goesOn: true });
+    a.press('bite');
+    expect(run(a, 'bite', 0.05, true, FIT, bites(a))).toEqual(['does']);
+    expect(a.now('bite')).toMatchObject({ state: 'cooling', cooling: expect.closeTo(1, 0) });
+    expect(a.now('grip').state).toBe('active');
+    a.ends('grip', true);
+    expect(a.now('grip').failed).toBe(1);
+  });
+});
+
+describe('what the host lets pass', () => {
+  const WORM = insectName('earthworm', 9, -4, 1), S = DEFAULT_SETTINGS;
+  const her = (id = 'a1', more: Partial<Claimant> = {}): Claimant => ({ id, kind: 'worker', growth: 1, at: world(100, 200), height: 50, down: false, mate: false, ...more });
+  const at = (place: number, x = 100): Target => ({ on: WORM, place, at: [x, 50, 200] });
+  const grips = (r: Referee, who: Claimant, place: number, now = 10_000, held = 1500): string => {
+    r.judge(who, 'grip', 'begins', at(place), 1, now - held, S);
+    return r.judge(who, 'grip', 'does', at(place), 1, now, S);
+  };
+
+  it('a bite in reach, at a place there is, and no faster than anybody bites', () => {
+    const r = new Referee();
+    let ok = 0;
+    // One every 0.6 s, and the wire hands them on when it likes.
+    for (let i = 0; i < 20; i += 1) if (r.judge(her(), 'bite', 'does', at(20), 1, i * 600 + (i % 3) * 90, S) === '') ok += 1;
+    expect(ok).toBe(20);
+    ok = 0;
+    for (let i = 0; i < 40; i += 1) if (r.judge(her(), 'bite', 'does', at(20), 1, 20_000 + i * 150, S) === '') ok += 1;
+    expect(ok).toBeLessThan(12);
+    const later = 60_000;
+    expect(r.judge(her(), 'bite', 'does', at(20, 130), 1, later, S)).not.toBe('');
+    for (const place of [-1, 64, 3.5]) expect(r.judge(her(), 'bite', 'does', at(place), 1, later, S)).not.toBe('');
+    expect(r.judge(her(), 'bite', 'does', null, 1, later, S)).not.toBe('');
+    expect(r.judge(her('a1', { down: true }), 'bite', 'does', at(20), 1, later, S)).not.toBe('');
+    expect(r.judge(her(), 'bite', 'does', at(20), 0.01, later, S)).toMatch(/breath/);
+    expect(r.judge(her(), 'bite', 'does', at(20), 1, later, S)).toBe('');
+  });
+
+  it('nothing the game can’t do yet', () => {
+    const r = new Referee();
+    for (const id of ['sting', 'fireball'] as const) expect(r.judge(her(), id, 'does', at(3), 1, 0, S)).not.toBe('');
+  });
+
+  it('a grip that was held for long enough, each at a place of her own', () => {
+    const r = new Referee();
+    expect(grips(r, her(), 20, 10_000, 700)).not.toBe('');
+    expect(r.judge(her('a9'), 'grip', 'does', at(40), 1, 10_000, S)).not.toBe('');
+    expect(grips(r, her(), 20)).toBe('');
+    expect(r.heldBy('a1')).toEqual({ on: WORM, place: 20 });
+    expect(grips(r, her('a2'), 20 + APART - 1)).toMatch(/holding on/);
+    expect(grips(r, her('a2'), 20 + APART)).toBe('');
+    // A nestmate goes by her own rules, but not into the same place either.
+    const mate = her('c:n:0:7', { mate: true });
+    expect(r.judge(mate, 'grip', 'does', at(21), 1, 10_000, S)).not.toBe('');
+    expect(r.judge(mate, 'grip', 'does', at(40), 1, 10_000, S)).toBe('');
+    r.judge(her(), 'grip', 'ends', null, 1, 11_000, S);
+    expect(r.heldBy('a1')).toBeNull();
+    expect(grips(r, her('a3'), 20)).toBe('');
+    r.gone(WORM);
+    expect(['a2', 'a3', 'c:n:0:7'].map((who) => r.heldBy(who))).toEqual([null, null, null]);
+  });
+
+  it('reckons with her stamina itself: 2 % a second and every bite, and then she has to let go', () => {
+    const r = new Referee();
+    grips(r, her(), 20);
+    expect(r.step(30, S)).toEqual([]);
+    // She says she has all of it still. A bite takes what it takes all the same.
+    for (let i = 0; i < 9; i += 1) expect(r.judge(her(), 'bite', 'does', at(20), 1, 40_000 + i * 600, S)).toBe('');
+    expect(r.step(9.5, S)).toEqual([]);
+    expect(r.judge(her(), 'bite', 'does', at(20), 1, 60_000, S)).toMatch(/breath/);
+    expect(r.step(3.5, S)).toEqual(['a1']);
+    expect([r.heldBy('a1'), r.step(10, S)]).toEqual([null, []]);
+  });
+});
+
+describe('on the wire', () => {
+  const target = { on: insectName('earthworm', 1, 2, 0), place: 12, at: [1, 2, 3] }, ask = { ask: 'ability', id: 'bite', does: 'does', target, stamina: 0.5 };
+  it('only what makes sense gets through', () => {
+    expect(readAsk(JSON.parse(JSON.stringify(ask)))).toEqual(ask);
+    expect(readAsk({ ...ask, does: 'ends', target: null })).toEqual({ ...ask, does: 'ends', target: null });
+    for (const bad of [{ id: 'fly' }, { does: 'x' }, { stamina: 2 }, { stamina: NaN }, { target: { ...target, on: 'a1' } }, { target: { ...target, at: [1, 2] } }, { target: { ...target, place: 'x' } }]) expect(readAsk({ ...ask, ...bad })).toBeNull();
+    expect(readHostMessage({ kind: 'cant', id: 'grip', words: 'No' })).toEqual({ kind: 'cant', id: 'grip', words: 'No' });
+    expect(readHostMessage({ kind: 'cant', id: 'x', words: 'No' })).toBeNull();
+  });
+});

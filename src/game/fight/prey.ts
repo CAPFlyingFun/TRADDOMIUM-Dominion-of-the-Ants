@@ -4,13 +4,15 @@
  *
  * It says only what the animal wants to do. Where it goes is `Fight.ts`, how it looks `insects/worm/`.
  *
- * The numbers are in `data/fight.json`. GAME TUNING, all of them: a real worm is no match for one ant. What is real is how it
+ * The numbers are in `data/fight.json`, and those of her bite with her other abilities, in `data/abilities.json`. GAME TUNING, all of them: a real worm is no match for one ant. What is real is how it
  * answers: the earthworms under Kauaʻi's leaves (Amynthas) whip from side to side like a snake when they are touched.
  *
  * Pure.
  */
+import { ABILITIES } from '../abilities/table';
 import fight from '../data/fight.json';
 import { ANT_KINDS, type Living } from '../ants/kinds';
+import { WORM } from '../settings';
 
 export type PreyId = keyof typeof fight.prey;
 
@@ -38,18 +40,17 @@ export interface PreySpec {
 
 export const PREY = fight.prey as Readonly<Record<PreyId, PreySpec>>;
 export const isPrey = (species: string): species is PreyId => Object.hasOwn(PREY, species);
+/** How many places there are on one of them to bite and to hold on to (`quarry.ts`), by its species. */
+export const PLACES: Readonly<Record<string, number>> = Object.freeze({ earthworm: WORM.joints } satisfies Record<PreyId, number>);
 
-/** Seconds from one bite to the next, what one costs her of her stamina, 0..1, and how near her jaws have to be: body lengths, and the least, cm. */
-export const BITES = Object.freeze({ every: fight.bite.every, tires: fight.bite.tires, reach: fight.bite.reach, least: fight.bite.least });
-
-/** Nestmates who come when she calls (`colony/calls.ts`): seconds from one of their bites to the next, and how much one does of what hers would. */
-export const HELP = Object.freeze({ every: fight.help.every, share: fight.help.share });
+/** Nestmates who come when she calls (`colony/calls.ts`): seconds from one of their bites to the next, how much one does of what hers would, and what holding on takes of their stamina a second while the animal is at its wildest. */
+export const HELP = Object.freeze({ every: fight.help.every, share: fight.help.share, tires: fight.help.tires });
 
 /** How strong her jaws are, a grown worker's being 1: by her kind, and by how grown she is. */
-export const jawsOf = ({ kind, growth }: Living): number => ANT_KINDS[kind].bite * (fight.bite.young + (1 - fight.bite.young) * Math.min(1, Math.max(0, growth)));
+export const jawsOf = ({ kind, growth }: Living): number => ANT_KINDS[kind].bite * (fight.jaws.young + (1 - fight.jaws.young) * Math.min(1, Math.max(0, growth)));
 
 /** What one bite does, points. */
-export const biteOf = (who: Living): number => fight.bite.damage * jawsOf(who);
+export const biteOf = (who: Living): number => (ABILITIES.bite.damage ?? 0) * jawsOf(who);
 
 /** `thrashes`: it throws itself about. `flees`: it is on its way into the ground, and on from there for as long as it is hurt. `rests`: it lies in its tunnel. `dead`, and `away`: it has got away for good. */
 export type Mood = 'thrashes' | 'flees' | 'rests' | 'dead' | 'away';
@@ -64,6 +65,8 @@ export class Prey {
   /** Seconds it has been at that, and since it was bitten last. */
   since = 0;
   unhurt = 0;
+  /** What it has had to take, points, by the place of its body. Every place feels the same so far. */
+  readonly wounds = new Map<number, number>();
   /** 0..1, right after a bite. */
   private pain = 0;
   private until: number;
@@ -80,13 +83,22 @@ export class Prey {
     return Math.round(this.spec.xp * this.size);
   }
 
-  bite(points: number): void {
+  /** `place`: which part of its body that is, by the number it has there (`quarry.ts`). */
+  bite(points: number, place: number): void {
     if (this.mood === 'dead' || this.mood === 'away') return;
     this.health = Math.max(0, this.health - points);
+    this.wounds.set(place, (this.wounds.get(place) ?? 0) + points);
     this.pain = 1;
     this.unhurt = 0;
     if (this.health <= 0) this.turn('dead');
     else if (this.mood === 'thrashes') this.until = Math.min(this.spec.most, this.until + this.spec.more);
+  }
+
+  /** That bite can't have been: the host says so. */
+  unbite(points: number, place: number): void {
+    if (this.mood === 'dead' || this.mood === 'away') return;
+    this.health = Math.min(this.most, this.health + points);
+    this.wounds.set(place, Math.max(0, (this.wounds.get(place) ?? 0) - points));
   }
 
   /** `open`: its way into the ground is ready. `there`: it has come to the end of it. `safe`: all of it is in there, and it may stop where it is once nothing has hurt it for a while. `reacts`: how quickly it goes from one thing to the next, 1 being as it was made (`wormReaction` in the world's settings). */

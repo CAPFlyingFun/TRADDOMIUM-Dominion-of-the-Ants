@@ -451,7 +451,6 @@ export class World {
       noTravel: this.noTravel,
       onSchool: (way) => this.goSchool(way),
       maps: this.maps,
-      onCall: () => this.callForHelp(),
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
       onLeave: options.onLeave,
       version: options.version,
@@ -706,7 +705,7 @@ export class World {
     cockpit.grabs = this.loads.offers;
     cockpit.carries = this.loads.carrying;
     this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, idle: down || this.loads.taken || cockpit.testing }));
-    this.battle(input.bite, down, length, dt);
+    this.battle(down, length, settings, dt);
     this.harvest(dt);
     this.stir(others, dt);
     const { all: aims, marked } = this.aimsOf(down || cockpit.testing, settings, dt);
@@ -726,7 +725,7 @@ export class World {
     else this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: this.placeWords, clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.closed !== null ? 0 : this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, school: this.schoolNow(), foe: this.fight?.now ?? null, call: this.toCallAbout(down), ways, journey: this.life.journey,
+      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, school: this.schoolNow(), foe: this.fight?.now ?? null, call: this.heedCall(down), ways, journey: this.life.journey,
     });
   }
 
@@ -814,14 +813,26 @@ export class World {
   }
 
   /** Her jaws, and what they have hold of. */
-  private battle(held: boolean, down: boolean, length: number, dt: number): void {
-    const { fight, body, me } = this, busy = down || cockpit.testing || this.loads.taken || this.loads.carrying !== '' || this.life.journey !== null;
+  private battle(down: boolean, length: number, settings: WorldSettings, dt: number): void {
+    const { fight, body, me } = this, { abilities } = cockpit, busy = down || cockpit.testing || this.loads.taken || this.loads.carrying !== '' || this.life.journey !== null;
     // In the tutorial anthill there is nobody to fight, and there are husks to try it on.
-    this.practice.update({ body, view: me, length, dt, held, idle: busy || this.closed === null });
+    abilities.step(dt, body, settings.gripTime);
+    this.practice.update({ body, view: me, length, dt, idle: busy || this.closed === null });
     if (fight === null || this.closed !== null) return;
     // With something in her jaws already, and down in her own nest, there is nothing to bite.
     const idle = busy || this.under;
-    this.say(fight.update({ body, view: me, length, dt, held, idle }));
+    this.say(fight.update({ body, view: me, length, dt, idle }));
+  }
+
+  /** Is there anything to call her nestmates about, and does she? */
+  private heedCall(down: boolean): { readonly about: string; readonly now: CallNow } {
+    const { abilities } = cockpit, call = this.toCallAbout(down), can = call.about !== '' && call.now.state === 'quiet';
+    abilities.offer('call', can, can);
+    if (abilities.wish('call') === 'does' && can) {
+      this.callForHelp();
+      abilities.did('call');
+    }
+    return call;
   }
 
   /** What is left of dead animals, and what of it her mouth is at. */

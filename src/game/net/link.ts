@@ -8,6 +8,7 @@
 import { resolveRelayUrl, toRoomSocketUrl, RELAY_QUERY_PARAM } from '../../engine/net/relayConfig';
 import { WebSocketTransport } from '../../engine/net/WebSocketTransport';
 import type { WorldPoint } from '../../engine/world/coords';
+import type { AbilityId } from '../abilities/table';
 import type { AntPose } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
 import type { Stock } from '../forage/Stock';
@@ -113,6 +114,8 @@ export interface WorldLink {
   onWake(cb: (at: WorldPoint, travelled: boolean, stood: WorldLink['stood']) => void): () => void;
   /** Nothing came of what I asked for, and why, in words a player can read. */
   onNo(cb: (words: string) => void): () => void;
+  /** What I did with this ability can't have been, or can't go on. */
+  onCant(cb: (id: AbilityId, words: string) => void): () => void;
   /** Ask for a settings change. In a room only its creator may. */
   requestSettings(next: Partial<WorldSettings>): void;
   /** Only in a world of one's own: let somebody else in who is run by this phone too, over a link of her own (`dev/Helpers.ts`). */

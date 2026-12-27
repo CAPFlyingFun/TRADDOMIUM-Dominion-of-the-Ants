@@ -27,6 +27,7 @@
  *
  * Pure. The server runs this file.
  */
+import { isAbilityId, type AbilityId } from '../abilities/table';
 import { ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
 import { ACTIVITIES, COLONY, isMate, type Call, type CallNow, type MateReport, type MateState } from '../colony/contract';
 import { readMate } from '../colony/readMate';
@@ -178,6 +179,8 @@ export type HostMessage =
   | { readonly kind: 'wake'; readonly at: { readonly wx: number; readonly wz: number }; readonly correction: number; readonly by?: 'travel'; /** Where and how she stood there before. */ readonly stood?: WireSpot }
   /** Nothing came of what she asked for, and why, in words. `why`: a journey. */
   | { readonly kind: 'no'; readonly words: string; readonly why?: NoTravel }
+  /** What she has just done with this ability can't have been, or can't go on: her phone takes it back. */
+  | { readonly kind: 'cant'; readonly id: AbilityId; readonly words: string }
   /** To everybody near, and to whoever it happened to. */
   | { readonly kind: 'happened'; readonly happened: Happened }
   /** The sources round her that aren't full, in parts, after a welcome and when she has gone on. All others are. */
@@ -341,6 +344,8 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       return isObject(raw.profile) ? { kind: 'profile', profile: readProfile(raw.profile) } : null;
     case 'no':
       return typeof raw.words === 'string' ? { kind: 'no', words: raw.words.slice(0, 120), ...(typeof raw.why === 'string' && Object.hasOwn(NO_TRAVEL, raw.why) ? { why: raw.why as NoTravel } : {}) } : null;
+    case 'cant':
+      return isAbilityId(raw.id) && typeof raw.words === 'string' ? { kind: 'cant', id: raw.id, words: raw.words.slice(0, 120) } : null;
     case 'wake': {
       const stood = readPlaceSpot(raw.stood);
       return isObject(raw.at) && isNumber(raw.at.wx) && isNumber(raw.at.wz) && isNumber(raw.correction)

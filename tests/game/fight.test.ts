@@ -6,7 +6,8 @@ import { ANT_KIND_IDS, bodyLength } from '../../src/game/ants/kinds';
 import { stepAnt } from '../../src/game/ants/motion';
 import { MARCH } from '../../src/game/ants/paces';
 import { Bore, stretchesOf } from '../../src/game/fight/bore';
-import { biteOf, BITES, isPrey, Prey, PREY } from '../../src/game/fight/prey';
+import { ABILITIES } from '../../src/game/abilities/table';
+import { biteOf, isPrey, Prey, PREY } from '../../src/game/fight/prey';
 import { BEYOND, burrowFrom, planBurrow, readTunnel, tunnelOf, wideFor, type BurrowGround, type BurrowPlan } from '../../src/game/fight/tunnel';
 import { FOODS, foodOf, placeOf } from '../../src/game/forage/foods';
 import { Stock } from '../../src/game/forage/Stock';
@@ -35,7 +36,7 @@ describe('what a bite does', () => {
     expect(biteOf({ kind: 'worker', growth: 0 })).toBeLessThan(worker * 0.6);
     // Even a hatchling can bring one down before she is out of breath more than twice.
     const bites = earthworm.health / biteOf({ kind: 'flyer', growth: 0 });
-    expect(bites * BITES.tires).toBeLessThan(2.5);
+    expect(bites * ABILITIES.bite.stamina!).toBeLessThan(2.5);
     expect(earthworm.health / soldier).toBeGreaterThan(4);
   });
 });
@@ -43,14 +44,14 @@ describe('what a bite does', () => {
 describe('a worm that is bitten', () => {
   it('throws itself about, longer with every bite, and then gets away as soon as there is a way', () => {
     const calm = new Prey(earthworm, 1, 0.5), hurt = new Prey(earthworm, 1, 0.5);
-    for (let i = 0; i < 4; i += 1) hurt.bite(1);
+    for (let i = 0; i < 4; i += 1) hurt.bite(1, 20);
     // Everything it does takes it so much longer.
     go(calm, 3.2 / TEMPO, OPEN);
     go(hurt, 3.2 / TEMPO, OPEN);
     expect([calm.mood, hurt.mood]).toEqual(['flees', 'thrashes']);
     expect(hurt.wild).toBe(1);
     // Never longer than so.
-    for (let i = 0; i < 40; i += 1) hurt.bite(0.1);
+    for (let i = 0; i < 40; i += 1) hurt.bite(0.1, 20);
     go(hurt, earthworm.most / TEMPO, OPEN);
     expect(hurt.mood).toBe('flees');
     // With no way into the ground yet it goes on.
@@ -65,13 +66,13 @@ describe('a worm that is bitten', () => {
 
   it('rests at the end of its tunnel, gets its strength back there, and is gone if it is left alone', () => {
     const prey = new Prey(earthworm, 1, 0);
-    prey.bite(60);
+    prey.bite(60, 20);
     go(prey, 8 / TEMPO, OPEN);
     go(prey, 0.2, THERE);
     expect([prey.mood, Math.round(prey.health)]).toEqual(['rests', earthworm.health - 60]);
     go(prey, 13, THERE);
     expect(prey.health).toBeGreaterThan(earthworm.health - 60);
-    prey.bite(5);
+    prey.bite(5, 20);
     expect(prey.mood).toBe('rests');
     go(prey, earthworm.rests - 1, THERE);
     expect(prey.mood).toBe('rests');
@@ -82,11 +83,23 @@ describe('a worm that is bitten', () => {
   it('is brought down once, wherever it is, and what is dead feels nothing', () => {
     const prey = new Prey(earthworm, 1.5, 0);
     expect(prey.most).toBe(Math.round(earthworm.health * 1.5));
-    prey.bite(1e4);
+    prey.bite(1e4, 20);
     expect([prey.mood, prey.health, prey.wild]).toEqual(['dead', 0, 0]);
-    prey.bite(5);
+    prey.bite(5, 20);
     go(prey, 200, THERE);
     expect(prey.mood).toBe('dead');
+  });
+});
+
+describe('where it was bitten', () => {
+  it('is kept with every bite, and one that can’t have been is taken back', () => {
+    const prey = new Prey(earthworm, 1, 0);
+    prey.bite(12, 5);
+    prey.bite(4, 5);
+    prey.bite(9, 40);
+    expect([...prey.wounds]).toEqual([[5, 16], [40, 9]]);
+    prey.unbite(9, 40);
+    expect([prey.wounds.get(40), prey.health]).toEqual([0, prey.most - 16]);
   });
 });
 

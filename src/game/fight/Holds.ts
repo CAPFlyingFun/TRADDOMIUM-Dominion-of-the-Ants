@@ -54,9 +54,19 @@ export class Holds {
   }
 
   /** Is this place free for her? */
-  isFree({ id, place }: Touch, who: string): boolean {
+  isFree({ id, place }: Pick<Touch, 'id' | 'place'>, who: string): boolean {
     for (const [other, h] of this.by) if (other !== who && h.id === id && Math.abs(h.place - place) < APART) return false;
     return true;
+  }
+
+  /** The free place nearest to one, no farther from her jaws than `most`, cm, or null: others hold on all round it. */
+  freeBy(touch: Touch, who: string, { x, y, z }: Vec3, most: number): number | null {
+    const { id } = touch, many = this.quarry.placesOf(id);
+    for (let off = 0; off <= APART; off += 1) for (const place of off === 0 ? [touch.place] : [touch.place - off, touch.place + off]) {
+      if (place < 1 || place > many - 2 || !this.isFree({ id, place }, who) || !this.quarry.seatOf(id, place, seat)) continue;
+      if (off === 0 || Math.hypot(x - seat.at.x, y - seat.at.y, z - seat.at.z) - seat.r < most) return place;
+    }
+    return null;
   }
 
   /** Her jaws close on it there: from here on she goes where that goes. */

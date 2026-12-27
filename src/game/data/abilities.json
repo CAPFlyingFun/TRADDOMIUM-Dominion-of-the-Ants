@@ -1,0 +1,27 @@
+{
+  "bite": {
+    "name": "Bite", "stop": null, "category": "mandibles", "nature": "natural", "press": "tap", "repeats": true, "hold": 0, "gripping": true,
+    "stamina": 0.022, "drain": 0, "needs": 0.08, "cooldown": 0.6, "range": 1.1, "least": 0.55, "damage": 12, "duration": 0,
+    "kinds": ["worker", "soldier", "flyer"], "from": "hatchling", "unlock": false, "stinger": false, "ready": true
+  },
+  "grip": {
+    "name": "Grip", "stop": "Release", "category": "mandibles", "nature": "natural", "press": "hold", "repeats": false, "hold": 1.5, "gripping": true,
+    "stamina": 0, "drain": 0.02, "needs": 0.05, "cooldown": 0, "range": 1.1, "least": 0.55, "damage": 0, "duration": 0,
+    "kinds": ["worker", "soldier", "flyer"], "from": "hatchling", "unlock": false, "stinger": false, "ready": true
+  },
+  "sting": {
+    "name": "Sting", "stop": null, "category": "abdomen", "nature": "natural", "press": "tap", "repeats": false, "hold": 0, "gripping": true,
+    "stamina": null, "drain": 0, "needs": null, "cooldown": null, "range": null, "least": 0, "damage": null, "duration": null,
+    "kinds": ["worker", "soldier", "flyer"], "from": "hatchling", "unlock": false, "stinger": true, "ready": false
+  },
+  "fireball": {
+    "name": "Fire Ball", "stop": null, "category": "special", "nature": "fantasy", "press": "tap", "repeats": false, "hold": 0, "gripping": false,
+    "stamina": null, "drain": 0, "needs": null, "cooldown": 45, "range": null, "least": 0, "damage": null, "duration": 5,
+    "kinds": ["worker", "soldier", "flyer"], "from": "juvenile", "unlock": true, "stinger": false, "ready": false
+  },
+  "call": {
+    "name": "Call for help", "stop": null, "category": "communication", "nature": "natural", "press": "tap", "repeats": false, "hold": 0, "gripping": true,
+    "stamina": 0, "drain": 0, "needs": 0, "cooldown": 0, "range": null, "least": 0, "damage": 0, "duration": 0,
+    "kinds": ["worker", "soldier", "flyer"], "from": "hatchling", "unlock": false, "stinger": false, "ready": true
+  }
+}

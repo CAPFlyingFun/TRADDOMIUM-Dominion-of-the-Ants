@@ -65,6 +65,9 @@ export interface Doing {
   /** There is something to bite before her; she has bitten it so often; and it has got away into its tunnel. */
   readonly canBite: boolean;
   readonly bitten: number;
+  /** And to hold on to; and she has done that so often. */
+  readonly canGrip: boolean;
+  readonly gripped: number;
   readonly hunts: boolean;
   /** She is in a fight, and could call for help. */
   readonly foe: boolean;
@@ -75,7 +78,7 @@ export interface Doing {
 }
 
 /** What a line points at: the glass itself, a control of the layout by its id, or a bar. */
-export type Shown = 'look' | 'stick' | 'paces' | 'hop' | 'eat' | 'grab' | 'bite' | 'rest' | 'fly' | 'needs' | 'flask' | 'call' | null;
+export type Shown = 'look' | 'stick' | 'paces' | 'hop' | 'eat' | 'grab' | 'bite' | 'grip' | 'rest' | 'fly' | 'needs' | 'flask' | 'call' | null;
 
 export interface Lesson {
   readonly id: string;
@@ -149,9 +152,9 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   { id: 'hop-now', quest: HOP, words: 'Walk at the raised soil and tap Hop', more: 'She keeps going while she’s in the air.', shown: 'hop', again: true, when: ({ away }) => away < HOPS, done: ({ count }) => count > 0 },
   follow('hop-follow', HOP, 'Follow the trail to the raised soil', 'Come down the way you went up. Falling doesn’t hurt you either.'),
 
-  { id: 'bite-here', quest: BITE, words: 'Hold Bite and keep biting', more: 'In a real fight every bite costs stamina, and letting go can throw you off.', shown: 'bite', again: true, when: ({ canBite }) => canBite, done: ({ bitten }) => bitten > 0 },
+  { id: 'bite-here', quest: BITE, words: 'Tap Bite, or hold it to keep biting', more: 'In a real fight every bite costs stamina.', shown: 'bite', again: true, when: ({ canBite }) => canBite, done: ({ bitten }) => bitten > 0 },
   follow('bite-follow', BITE, 'Follow the trail to the old husk', 'It hangs by a thread, and nobody needs it any more.'),
-  closer('bite-closer', BITE, 'Walk up to the husk, head first', 'The Bite button comes when her jaws can reach it.', ({ canBite }) => canBite),
+  closer('bite-closer', BITE, 'Walk up to the husk, head first', 'Bite lights up when her jaws can reach it.', ({ canBite }) => canBite),
 
   { id: 'call-here', quest: CALL, words: 'Tap Call for help', more: 'Grown nestmates come running to wherever you are.', shown: 'call', when: ({ canCall }) => canCall, done: ({ called }) => called, teaches: ['call'] },
   follow('call-follow', CALL, 'Follow the trail back to the old husk', 'Pretend it’s something big.'),
@@ -161,7 +164,8 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   follow('sleep-follow', SLEEP, 'Follow the pink trail to the nursery', 'It’s quiet there.'),
 
   // Tips. A fight doesn’t wait.
-  { id: 'bite', words: 'Hold Bite to hang on and keep biting', more: 'Let go and it throws you off. Every bite costs stamina.', shown: 'bite', when: ({ canBite }) => canBite, done: ({ bitten }) => bitten >= 3 },
+  { id: 'grip', words: 'Hold Grip until the ring is full to hang on', more: 'Then take your finger off and bite away. Tap Release to let go. Holding on uses up stamina.', shown: 'grip', when: ({ canGrip }) => canGrip, done: ({ gripped }) => gripped > 0 },
+  { id: 'bite', words: 'Tap Bite, or hold it to keep biting', more: 'Every bite costs stamina. If you’re not holding on, it may throw you off.', shown: 'bite', when: ({ canBite }) => canBite, done: ({ bitten }) => bitten >= 3 },
   { id: 'call', words: 'Tap Call for help', more: 'Grown nestmates come running and bite along. They follow it down its tunnel too.', shown: 'call', when: ({ canCall }) => canCall, done: ({ called }) => called },
   { id: 'hunt', words: 'It dug in! Follow the red trail after it', more: 'Down there it rests and heals. Finish it before it gets away for good.', shown: null, when: ({ hunts }) => hunts, done: ({ hunts, seconds }) => !hunts && seconds > 1 },
   { id: 'needs', words: 'Food and water run down all the time. Keep both bars up', more: 'Below a third you stop healing and growing. At zero you lose health.', shown: 'needs', when: ({ least }) => least < LOW, done: ({ seconds }) => seconds > READS },

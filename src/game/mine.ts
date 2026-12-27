@@ -84,6 +84,8 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly mapPins: boolean;
   readonly mapFriends: boolean;
   readonly mapShelters: boolean;
+  /** How much an animal she fights can still take, in numbers and as a bar. Off, it shows in how the animal moves (Joshua, 2026-12-26). */
+  readonly foeHealth: boolean;
 }
 
 export const MAP_UPS = [{ id: 'north', label: 'North' }, { id: 'heading', label: 'Where you look' }] as const;
@@ -143,7 +145,7 @@ const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', colony: '12', groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
-  minimap: true, mapUp: 'north', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true,
+  minimap: true, mapUp: 'north', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false,
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -177,7 +179,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   if (isTiltMode(from.tilt)) out.tilt = from.tilt;
-  for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
+  for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
   if (MAP_UPS.some((c) => c.id === from.mapUp)) out.mapUp = from.mapUp;
   if (MAP_SHAPES.some((c) => c.id === from.mapShape)) out.mapShape = from.mapShape;
   for (const id of ['foodSmall', 'foodBig'] as const) if (FOOD_SHOWN.some((c) => c.id === from[id])) out[id] = from[id];

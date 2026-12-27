@@ -57,6 +57,7 @@ import { canFly, hopHeightOf, topSpeedOf, type AntKindId, type Living } from '..
 import { REPOSES } from '../ants/repose';
 import { isMate, type MateReport } from '../colony/contract';
 import { Household, leavesOf, type HouseSave, type Mate } from '../colony/Household';
+import { Referee } from '../abilities/Referee';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { foodOf, placeOf } from '../forage/foods';
 import { MOST_SOURCES, readSource, type SourceState } from '../forage/Stock';
@@ -421,6 +422,9 @@ export class Host {
     letsGo: (mate) => this.letGo(mate, undefined, true),
   });
 
+  /** What everybody does with her abilities, and who holds on to what. */
+  private readonly referee = new Referee();
+
   private readonly alone: boolean;
   /** Only kept, from one save to the next. */
   private recruited: readonly Recruited[] = [];
@@ -576,8 +580,10 @@ export class Host {
     else if (message.kind === 'ask' && message.ask.ask === 'travel') this.onTravel(link, link.member, message.ask.to, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'school') this.onSchool(link, link.member, message.ask.way, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'practise') this.onPractice(link.member, nowMs);
+    else if (message.kind === 'ask' && message.ask.ask === 'ability') this.onAbility(link, link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'fell') {
       link.member.foughtAt = nowMs;
+      this.referee.gone(message.ask.prey);
       if (this.alone) this.keeper.fell(link.member, message.ask.prey, message.ask.size, this.worldMs(nowMs));
     } else if (message.kind === 'ask' && message.ask.ask === 'cut') this.onCut(link, link.member, message.ask.from, message.ask.along, message.ask.hold, nowMs);
     else if (message.kind === 'ask' && (message.ask.ask === 'lies' || message.ask.ask === 'digs')) this.onLeft(message.ask, nowMs);
@@ -768,6 +774,7 @@ export class Host {
   private leaveSeat(member: Member): void {
     if (member.seat < 0) return;
     this.letGo(member, undefined, true);
+    this.referee.forget(member.id);
     this.seats[member.seat] = null;
     member.seat = -1;
     this.roomChanged(null);
@@ -1071,6 +1078,7 @@ export class Host {
     else if (does.ask.ask === 'deliver') this.onDeliver(mate, does.ask.thing, does.ask.to, nowMs);
     else if (does.ask.ask === 'cut') this.onCut(link, mate, does.ask.from, does.ask.along, does.ask.hold, nowMs);
     else if (does.ask.ask === 'share') this.onShare(mate, does.ask.what, does.ask.to, worldMs);
+    else if (does.ask.ask === 'ability') this.referee.judge({ id: who, kind: mate.ant, growth: 1, at: world(mate.pose.x / STEPS_PER_CM, mate.pose.z / STEPS_PER_CM), height: mate.pose.height / STEPS_PER_CM, down: isDead(mate.life), mate: true }, does.ask.id, does.ask.does, does.ask.target, 1, nowMs, this.settings);
     else if (does.ask.ask === 'eat' || does.ask.ask === 'drink') this.keeper.serve(mate, does.ask, nowMs, worldMs, (name) => this.isAt(mate, name), leavesOf(does.ask.from));
   }
 
@@ -1211,6 +1219,7 @@ export class Host {
     const { pose } = m;
     this.letGo(m, [pose.x, pose.height, pose.z, pose.turn]);
     die(m.life);
+    this.referee.forget(m.id);
     m.wakeAt = nowMs + SLEEP_SECONDS * 1000;
     pose.speed = pose.repose = 0;
     m.airMs = null;
@@ -1261,6 +1270,7 @@ export class Host {
     m.airMs = null;
     m.walked = m.flown = 0;
     copyWirePose(m.footing, m.pose);
+    this.referee.forget(m.id);
     this.sayPut(m);
   }
 
@@ -1346,6 +1356,27 @@ export class Host {
     if (!isInSchool(her, m.pose.height / STEPS_PER_CM) || Math.hypot(her.wx - at.wx, her.wz - at.wz) > wide) return;
     m.practisedAt = nowMs;
     this.hasHappened({ what: 'practised', who: m.id }, undefined, nowMs);
+  }
+
+  // ---------------------------------------------------------------------------
+  // What she can do
+  // ---------------------------------------------------------------------------
+
+  /** Her phone has shown it already. If it can't have been, it hears so and takes it back. */
+  private onAbility(link: Connection, m: Member, { id, does, target, stamina }: Ask & { readonly ask: 'ability' }, nowMs: number): void {
+    const { kind, growth } = antOf(m), no = this.referee.judge({ id: m.id, kind, growth, at: spotOf(m), height: m.pose.height / STEPS_PER_CM, down: !m.placed || isDead(m.life), mate: false }, id, does, target, stamina, nowMs, this.settings);
+    if (no !== '') link.port.send({ kind: 'cant', id, words: no });
+    else if (does === 'does' && target !== null) m.foughtAt = nowMs;
+  }
+
+  /** Whoever holds on is in a fight for as long as she does, and has to let go when she can't have any breath left. */
+  private holdOn(passed: number, nowMs: number): void {
+    const spent = this.referee.step(Math.min(LIVES_MOST_MS, Math.max(0, passed)) / 1000, this.settings);
+    for (const m of this.seats) {
+      if (m === null) continue;
+      if (this.referee.heldBy(m.id) !== null) m.foughtAt = nowMs;
+      if (spent.includes(m.id)) m.link?.port.send({ kind: 'cant', id: 'grip', words: 'Out of breath. You had to let go' });
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1539,6 +1570,7 @@ export class Host {
     this.steppedAt = nowMs;
     this.tidy(nowMs);
     this.keepAll(passed, nowMs);
+    this.holdOn(passed, nowMs);
 
     // TERRITORIES WAKE AND SLEEP HERE: after everyone's place is settled and
     // before anybody is told anything. World ants will move here too.

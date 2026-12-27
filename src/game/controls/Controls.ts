@@ -21,8 +21,10 @@
  * it was, never locks her, and everything in the paragraph above unlocks her too,
  * except the lifting of fingers, which is the whole point of it.
  */
+import { ABILITIES, isAbilityId, type AbilityId } from '../abilities/table';
 import { PACES, RUSH, type PaceId } from '../ants/paces';
 import { MineBox } from '../mine';
+import { AbilityButton, RING } from './AbilityButton';
 import { cockpit, clearCockpit, hushed } from './cockpit';
 import type { Point } from './design';
 import { measureGlass, type Glass } from './glass';
@@ -56,8 +58,6 @@ export interface ControlFrame {
   readonly grab: boolean;
   /** Eat or Drink: held, for as long as she keeps at it. */
   readonly eat: boolean;
-  /** Bite: held, she hangs on. */
-  readonly bite: boolean;
   /** Pressed since the last frame: lie down, sleep, get up. */
   readonly rest: boolean;
   readonly switchView: boolean;
@@ -72,7 +72,10 @@ export interface ControlFrame {
 /** What the buttons of the pace picker are called, before the pace's own name, and the one that opens it. */
 const PACE = 'pace-';
 const PICK = 'pace-menu';
-type ButtonId = 'rise' | 'land' | 'jump' | 'grab' | 'eat' | 'bite' | 'rest' | 'travel' | 'view' | 'lock';
+type ButtonId = 'rise' | 'land' | 'jump' | 'grab' | 'eat' | 'bite' | 'grip' | 'rest' | 'travel' | 'view' | 'lock';
+
+/** What she can do in a fight, by its name, which its button has too, and the key for it. */
+const FIGHTS = [['grip', 'KeyH'], ['bite', 'KeyB']] as const satisfies readonly (readonly [AbilityId & ButtonId, string])[];
 
 /** What the button that lies her down would do next. */
 const NEXT = { up: 'Rest', rest: 'Sleep', sleep: 'Get up' } as const;
@@ -112,7 +115,6 @@ export class Controls {
   private jump = false;
   private grab = false;
   private eat = false;
-  private bite = false;
   private lie = false;
   private view = false;
   /** The panel was open last frame, and everything has been let go of. */
@@ -125,6 +127,8 @@ export class Controls {
   private readonly rings: HTMLElement[] = [];
   private readonly picker = new PacePicker((tray) => this.makeWay(tray));
   private readonly buttons = new Map<ButtonId, HTMLButtonElement>();
+  /** Those of `FIGHTS`, in the same order. */
+  private readonly fights: AbilityButton[] = [];
   /** What the buttons last showed, so the page is touched only on a change. */
   private shown = '';
   /** The pointer that landed last. */
@@ -132,7 +136,7 @@ export class Controls {
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
-    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, bite: false, rest: false, switchView: false,
+    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, rest: false, switchView: false,
     locked: false, lockX: 0, lockY: 1, steer: 0,
   };
 
@@ -230,12 +234,13 @@ export class Controls {
     f.grab = this.grab;
     // A tap is one mouthful, however short it was.
     f.eat = this.eat || this.thumbs.held('eat') || this.held('KeyF') === 1;
-    f.bite = this.bite || this.thumbs.held('bite') || this.held('KeyB') === 1;
+    // However a press ended, it is over.
+    for (const [id, key] of FIGHTS) if (!this.thumbs.held(id) && this.held(key) === 0) cockpit.abilities.letGo(id);
     f.rest = this.lie;
     f.switchView = this.view;
     f.lift = Math.min(1, Math.max(-1, lift + this.held('KeyE') - this.held('KeyQ')
       + (cockpit.flying ? +this.thumbs.held('rise') - +this.thumbs.held('jump') : 0)));
-    this.fly = this.jump = this.grab = this.eat = this.bite = this.lie = this.view = false;
+    this.fly = this.jump = this.grab = this.eat = this.lie = this.view = false;
     this.show();
   }
 
@@ -275,7 +280,8 @@ export class Controls {
     this.throttle.at = 0;
     this.thumbs.clear();
     this.keys.clear();
-    this.fly = this.jump = this.grab = this.eat = this.bite = this.lie = this.view = false;
+    for (const [id] of FIGHTS) cockpit.abilities.still(id);
+    this.fly = this.jump = this.grab = this.eat = this.lie = this.view = false;
     this.unpress();
     this.drawStick();
   }
@@ -337,7 +343,11 @@ export class Controls {
     movable('jump', `${FACES}${ICONS.jump}${ICONS.down}<span>Hop</span>`, pad, { id: 'hop', label: 'Hop', air: { id: 'down', label: 'Down' } });
     movable('grab', `${FACES}${ICONS.grab}${ICONS.drop}<span>Grab</span>`, pad, { id: 'grab', label: 'Grab', air: { id: 'grab', label: 'Grab' } });
     movable('eat', `${FACES}${ICONS.food}${ICONS.water}${ICONS.crop}<span>Eat</span>`, pad, { id: 'eat', label: 'Eat', air: { id: 'eat', label: 'Eat' } });
-    movable('bite', `${FACES}${ICONS.bite}<span>Bite</span>`, pad, { id: 'bite', label: 'Bite', groundOnly: true });
+    for (const [id] of FIGHTS) {
+      const { name } = ABILITIES[id];
+      movable(id, `${FACES}${ICONS[id]}<span>${name}</span>${RING}`, pad, { id, label: name, air: { id, label: name } });
+      this.fights.push(new AbilityButton(id, this.buttons.get(id) as HTMLButtonElement, cockpit.abilities.now(id)));
+    }
     movable('rest', `${FACES}${ICONS.rest}<span>Rest</span>`, pad, { id: 'rest', label: 'Rest', groundOnly: true });
     movable('travel', `${FACES}${ICONS.travel}<span>Travel</span>`, pad, { id: 'travel', label: 'Travel', groundOnly: true });
     movable('view', `${ICONS.eye}<span>View</span>`, layer, { id: 'view', label: 'View' }, 'Look through her eyes');
@@ -386,14 +396,15 @@ export class Controls {
 
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
-    const { flies, tooYoung, flying, spent, firstPerson, editing } = cockpit, repose = editing ? 'up' : cockpit.repose, grab = editing ? 'ready' : cockpit.grab, eat = editing ? 'eat' : cockpit.eat, eatDim = cockpit.eatDim && !editing, eatOwn = cockpit.eatOwn && !editing, eatStore = cockpit.eatStore && !editing, travel = editing || cockpit.travel, bite = editing || cockpit.bite;
+    const { flies, tooYoung, flying, spent, firstPerson, editing } = cockpit, repose = editing ? 'up' : cockpit.repose, grab = editing ? 'ready' : cockpit.grab, eat = editing ? 'eat' : cockpit.eat, eatDim = cockpit.eatDim && !editing, eatOwn = cockpit.eatOwn && !editing, eatStore = cockpit.eatStore && !editing, travel = editing || cockpit.travel;
     const panelOpen = hushed();
     if (panelOpen) this.picker.open(false);
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, most: editing ? RUSH : cockpit.most, flying: flying && !editing });
     // The buttons have a layout for each. While they are being arranged, the tab says which.
     const air = editing ? this.layout.mode === 'air' : flying;
     this.layout.turn(air ? 'air' : 'ground');
-    const now = `${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +bite * 1024 + +eatStore * 2048} ${grab} ${eat} ${repose}`;
+    this.fights.forEach((button, i) => button.show(cockpit.abilities.now(FIGHTS[i][0]), cockpit.stamina, editing));
+    const now = `${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +eatStore * 1024} ${grab} ${eat} ${repose}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
@@ -432,7 +443,6 @@ export class Controls {
     b('rest').setAttribute('aria-label', NEXT[repose]);
     (b('rest').querySelector('span') as HTMLElement).textContent = NEXT[repose];
     b('travel').hidden = air || !travel;
-    b('bite').hidden = air || !bite;
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
   }
@@ -572,6 +582,7 @@ export class Controls {
         else this.jump = true;
       }
       if (e.code === 'KeyG') this.grab = true;
+      for (const [id, key] of FIGHTS) if (e.code === key) cockpit.abilities.press(id);
       if (e.code === 'KeyR') this.lieDown();
       if (e.code === 'KeyC') this.mine.nextPace();
       const pace = PACES[Number(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0) - 1];
@@ -591,7 +602,7 @@ export class Controls {
     if (id === 'jump' && !cockpit.flying) this.jump = true;
     if (id === 'grab') this.grab = true;
     if (id === 'eat') this.eat = true;
-    if (id === 'bite') this.bite = true;
+    if (isAbilityId(id)) cockpit.abilities.press(id);
     if (id === 'rest') this.lieDown();
     if (id === 'travel') cockpit.wantsAway = true;
     if (id === 'view') this.view = true;

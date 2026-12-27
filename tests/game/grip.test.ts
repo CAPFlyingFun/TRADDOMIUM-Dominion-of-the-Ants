@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { newBody, type AntBody } from '../../src/game/ants/body';
-import { costOf, Grip, holdsFor } from '../../src/game/fight/grip';
+import { costOf, drainOf, Grip, holdsFor, strain } from '../../src/game/fight/grip';
 import { APART, Holds } from '../../src/game/fight/Holds';
+import { HELP } from '../../src/game/fight/prey';
 import type { Quarry, Seat, Touch } from '../../src/game/fight/quarry';
 import { DEFAULT_SETTINGS, GRIP } from '../../src/game/settings';
-import { dot, length, set } from '../../src/game/vec';
+import { dot, length, set, v3 } from '../../src/game/vec';
 
 const S = DEFAULT_SETTINGS, worker = { kind: 'worker', growth: 1 } as const, WILD = { wild: 1, size: 1 }, CALM = { wild: 0, size: 1 };
 const lasts = (who: Parameters<typeof holdsFor>[0], what = WILD, stamina = 1, settings = S): number => {
@@ -40,11 +41,22 @@ describe('how long her jaws hold', () => {
     expect(grip.left).toBe(1);
   });
 
-  it('takes stamina only while it throws itself about', () => {
+  it('takes 2 % of all her stamina a second, calm or wild, and none comes back before she lets go', () => {
+    expect(drainOf(S)).toBeCloseTo(0.02, 9);
+    const her = newBody('worker', world(0, 0), 0);
+    for (let i = 0; i < 300; i += 1) strain(her, S, 1 / 30);
+    expect(her.stamina).toBeCloseTo(0.8, 6);
+    for (let i = 0; i < 40 * 30 + 2; i += 1) strain(her, S, 1 / 30);
+    expect([her.stamina, her.spent]).toEqual([0, true]);
+    // The world's own number for it.
+    expect(drainOf({ ...S, gripStamina: 0.5 })).toBeCloseTo(0.01, 9);
+  });
+
+  it('takes a nestmate’s stamina only while it throws itself about', () => {
     expect([costOf(0, S), costOf(GRIP.calm, S)]).toEqual([0, 0]);
-    expect(costOf(1, S)).toBeCloseTo(GRIP.tires);
+    expect(costOf(1, S)).toBeCloseTo(HELP.tires);
     expect(costOf(1, { ...S, gripStamina: 0 })).toBe(0);
-    expect(costOf(1, { ...S, gripStamina: 2 })).toBeCloseTo(2 * GRIP.tires);
+    expect(costOf(1, { ...S, gripStamina: 2 })).toBeCloseTo(2 * HELP.tires);
   });
 });
 
@@ -105,18 +117,29 @@ describe('whoever holds on', () => {
     const stick = new Stick(), holds = new Holds(stick), names = ['a1', 'c:n:0:1', 'c:n:0:2', 'c:n:0:3'];
     names.forEach((who, i) => {
       const place = 2 + i * APART;
-      expect(holds.isFree({ id: 'stick', place, gap: 0 }, who)).toBe(true);
+      expect(holds.isFree({ id: 'stick', place }, who)).toBe(true);
       holds.take(who, 'stick', place, on(place));
-      expect(holds.isFree({ id: 'stick', place: place + 1, gap: 0 }, 'another')).toBe(false);
-      expect(holds.isFree({ id: 'stick', place: place + 1, gap: 0 }, who)).toBe(true);
+      expect(holds.isFree({ id: 'stick', place: place + 1 }, 'another')).toBe(false);
+      expect(holds.isFree({ id: 'stick', place: place + 1 }, who)).toBe(true);
     });
     expect(new Set(names.map((who) => holds.at(who)!.place)).size).toBe(names.length);
     // One lets go: the others hold on, and hers is free.
     holds.letGo(names[1]);
     expect(names.map((who) => holds.at(who) !== undefined)).toEqual([true, false, true, true]);
-    expect(holds.isFree({ id: 'stick', place: 2 + APART, gap: 0 }, 'another')).toBe(true);
+    expect(holds.isFree({ id: 'stick', place: 2 + APART }, 'another')).toBe(true);
     holds.clear('a1');
     expect(names.map((who) => holds.at(who) !== undefined)).toEqual([true, false, false, false]);
+  });
+
+  it('takes the free place nearest to one that is taken, if her jaws get there', () => {
+    const stick = new Stick(), holds = new Holds(stick), at = (place: number, x = place) => holds.freeBy({ id: 'stick', place, gap: 0 }, 'a2', v3(x, 5.5, 0), 5);
+    expect(at(7)).toBe(7);
+    holds.take('a1', 'stick', 8, on(8));
+    expect(at(7)).toBe(4);
+    expect(at(9)).toBe(12);
+    expect(holds.freeBy({ id: 'stick', place: 7, gap: 0 }, 'a2', v3(7, 5.5, 0), 1)).toBeNull();
+    // Its very ends are none.
+    expect(at(0)).toBe(1);
   });
 });
 

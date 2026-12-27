@@ -75,7 +75,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   tune: ['holdFps', 'autoLocks'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
-  controls: ['lock', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'mapUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters'],
+  controls: ['lock', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'mapUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'],
 };
 
 const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings' };
@@ -363,7 +363,9 @@ export class SettingsScreen {
     };
     this.shows.push(show);
     this.offs.push(motion.onChange(show));
-    into.append(center.element);
+    const health = new Switch('Animals’ health', (on) => mine.change({ foeHealth: on }), 'How much the animal you fight can still take. Off, you tell by how it moves.');
+    this.shows.push((s) => health.show(s.foeHealth));
+    into.append(center.element, heading('In a fight'), health.element);
     this.buildMaps(into);
   }
 
@@ -395,7 +397,7 @@ export class SettingsScreen {
     const { settings, changeSetting } = this.options, page = document.createElement('div');
     into.append(page);
     const fight = new WorldPage(page, settings, changeSetting, ['fight', 'The worm, for everyone in this world']);
-    page.append(new Press('set-fight-reset', 'All six', 'As they were', () => fight.reset(), '0.4× is 60% slower than the worm was made. For Holding on, higher strength means she is thrown off later.').element);
+    page.append(new Press('set-fight-reset', 'All seven', 'As they were', () => fight.reset(), '0.4× is 60% slower than the worm was made. For Holding on, higher strength means she is thrown off later.').element);
     this.offs.push(() => fight.dispose());
   }
 

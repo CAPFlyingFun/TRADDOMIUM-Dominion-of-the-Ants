@@ -16,6 +16,8 @@
  * Pure: no three, no DOM. The server runs this file too.
  */
 
+import abilities from './data/abilities.json';
+
 export interface WorldSettings {
   /** The worker's four slower speeds, cm/s (`ants/paces.ts`). The other ants' follow from hers. */
   readonly creepSpeed: number;
@@ -75,9 +77,10 @@ export interface WorldSettings {
   readonly wormWrithing: number;
   readonly wormEscape: number;
   readonly wormDigging: number;
-  /** Holding on to an animal (`fight/grip.ts`): how long jaws hold, and what that takes of her stamina, against `GRIP`. */
+  /** Holding on to an animal (`fight/grip.ts`): how long jaws hold, against `GRIP`, what that takes of her stamina, against the table (`data/abilities.json`), and how long the button has to be held for it, s. */
   readonly gripStrength: number;
   readonly gripStamina: number;
+  readonly gripTime: number;
   /**
    * 1 or 0, for custom rooms and private servers one day (Joshua, 2026-12-26). `requireTutorial`: whoever is new hatches in the
    * tutorial anthill (`school/`); without it she begins outside, a hatchling all the same. `allowSkipping`: she may go out before
@@ -153,6 +156,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('fight', 'wormDigging', 'Worm: digging speed', '×', 0.4, 0.1, 2, 0.05, true),
   spec('fight', 'gripStrength', 'Holding on: strength', '×', 1, 0.2, 4, 0.1, true),
   spec('fight', 'gripStamina', 'Holding on: stamina cost', '×', 1, 0, 4, 0.1, true),
+  spec('fight', 'gripTime', 'Holding on: time to take hold', 's', abilities.grip.hold, 0.2, 4, 0.1, true),
   spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
   spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),
 ]);
@@ -279,8 +283,9 @@ export const GUIDE = Object.freeze({
  * wild on, 0..1, it throws off whoever stands on it or in its way, `flung` so fast aside and up, cm/s. `told`: so near to its hole,
  * cm, she is shown the way in. Whoever comes when she calls about one goes for it for `waits` s at the most, if nobody finds a hold on it. For so many seconds after a bite she is `busy`, and nothing but the fight is shown.
  * `shows`: seconds one that was brought down still stands on the screen. `beside`: in its tunnel the camera makes room for a worm no farther from her, cm.
+ * She aims at one no farther from her jaws than `aims` cm, when it is before her, and then what she can do to it is on the screen.
  */
-export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] as const), told: 400, waits: 60, busy: 20, shows: 3, beside: 1.2 });
+export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] as const), told: 400, waits: 60, busy: 20, shows: 3, beside: 1.2, aims: 6 });
 
 /**
  * THE TUNNEL OF A WORM (`fight/tunnel.ts`, `Burrow.ts`), cm. It is as wide as the worm is where it is thickest, and `spare` more all round; its rim is
@@ -294,10 +299,9 @@ export const BURROW = Object.freeze({ spare: 0.15, lip: 0.3, ahead: 0.3, farther
 /**
  * HOLDING ON (`fight/grip.ts`). A grown worker's jaws hold `lasts` seconds on an animal as big as in its table that throws itself about as wildly
  * as it can; others by how hard they bite, and with no breath left `tired` of it. It slips from so wild on (`calm`), and comes back within `back` s when it is calmer.
- * `tires`: what it takes of her stamina a second at the wildest, 0..1. With less than `saves` of that she no longer bites and only holds on.
- * Thrown off, she can't take hold again for `dazed` s.
+ * Thrown off, she can't take hold again for `dazed` s. What it takes of her stamina and how long the button is held for it stands with her other abilities, in `data/abilities.json`.
  */
-export const GRIP = Object.freeze({ lasts: 9, tired: 0.5, calm: 0.25, back: 3, tires: 0.015, saves: 0.08, dazed: 0.8 });
+export const GRIP = Object.freeze({ lasts: 9, tired: 0.5, calm: 0.25, back: 3, dazed: 0.8 });
 
 /**
  * WHAT IS LEFT OF A DEAD ANIMAL, and the pieces that are cut off it (`harvest/`). A piece weighs `share` of the most its ant can lift, is worth `perMg` points of food

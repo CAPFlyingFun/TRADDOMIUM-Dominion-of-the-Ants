@@ -111,7 +111,35 @@
 .thumb-eat:not(.is-own) > svg:nth-of-type(3), .thumb-eat.is-own > svg:not(:nth-of-type(3)), .thumb-eat:not(.is-water) > svg:nth-of-type(2), .thumb-eat.is-water > svg:nth-of-type(1) { display: none; }
 .thumb-eat.is-water > svg { color: #8fd0f0; }
 .thumb-bite > svg { color: #ff9c7a; }
-.thumb-bite .thumb-face path { stroke: rgba(255, 156, 122, 0.8); }
+.thumb-bite .thumb-face path, .thumb-grip .thumb-face path { stroke: rgba(255, 156, 122, 0.8); }
+/* What she can do in a fight (AbilityButton.ts): a ring inside the button, whatever its shape, and under its word how well it still holds. */
+.is-ability > .ability-ring { position: absolute; inset: 3px; width: auto; height: auto; transform: rotate(-90deg); pointer-events: none; color: var(--gold); }
+.ability-ring circle { fill: none; stroke: none; stroke-width: 6; }
+.ability-ring circle + circle { stroke: currentColor; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; }
+.is-ability:is([data-state='holding'], [data-state='active']) .ability-ring circle:first-child { stroke: rgba(13, 8, 3, 0.55); }
+.is-ability[data-state='cooling'] > .ability-ring { color: rgba(247, 235, 211, 0.75); }
+.is-ability.is-down > .ability-ring { color: #fff6e0; }
+.is-ability:is([data-state='far'], [data-state='tired'], [data-state='busy'], [data-state='locked']):not(.is-down) { opacity: 0.45; }
+.is-ability[data-state='active'] { --edge: var(--gold); --fill: rgba(92, 48, 14, 0.78); }
+.is-ability[data-state='active'] .thumb-face path { stroke: var(--gold); }
+.is-ability.is-low > .ability-ring { color: #ff7a4a; }
+.ability-lasts { width: 34px; height: 4px; margin-top: -1px; border-radius: 2px; background: rgba(13, 8, 3, 0.7); overflow: hidden; text-decoration: none; }
+.ability-lasts[hidden] { display: none; }
+.ability-lasts i { display: block; height: 100%; border-radius: 2px; background: #ffd98a; transform-origin: 0 50%; }
+.ability-lasts.is-slipping i { background: #ff7a4a; }
+/* It came off: her jaws jump. It came to nothing: they shake, and the ring is red for a moment. Each of the two there twice, so that it begins anew when it comes again at once. */
+.is-ability[data-flash='landed-0'] > .thumb-face + svg { animation: ability-lands 0.26s; }
+.is-ability[data-flash='landed-1'] > .thumb-face + svg { animation: ability-lands-too 0.26s; }
+.is-ability[data-flash='failed-0'] > .thumb-face + svg { animation: ability-fails 0.42s; }
+.is-ability[data-flash='failed-1'] > .thumb-face + svg { animation: ability-fails-too 0.42s; }
+.is-ability[data-flash='failed-0'] .ability-ring circle:first-child { animation: ability-red 0.7s; }
+.is-ability[data-flash='failed-1'] .ability-ring circle:first-child { animation: ability-red-too 0.7s; }
+@keyframes ability-lands { 25% { transform: scale(1.38); color: #fff; } }
+@keyframes ability-lands-too { 25% { transform: scale(1.38); color: #fff; } }
+@keyframes ability-fails { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+@keyframes ability-fails-too { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+@keyframes ability-red { from, 50% { stroke: #ff5a3a; } to { stroke: rgba(255, 90, 58, 0); } }
+@keyframes ability-red-too { from, 50% { stroke: #ff5a3a; } to { stroke: rgba(255, 90, 58, 0); } }
 .thumb-button.is-on { --edge: var(--gold); --fill: rgba(92, 48, 14, 0.72); }
 .thumb-button.is-resting { opacity: 0.45; }
 .thumb-button.is-down { --fill: var(--ember); --edge: #ffd29a; color: #24150a; text-shadow: none; opacity: 1; }
@@ -249,16 +277,11 @@
 .hud-foe b { font-variant-numeric: tabular-nums; font-weight: 650; color: var(--dim); }
 .hud-foe i { grid-column: 1 / 3; height: 7px; border-radius: 4px; background: rgba(13, 8, 3, 0.75); overflow: hidden; }
 .hud-foe u { display: block; height: 100%; border-radius: 4px; background: linear-gradient(to bottom, #f2806a, #c2402f); transform-origin: 0 50%; transition: transform 0.18s ease-out; }
-.hud-foe i[hidden] { display: none; }
+.hud-foe :is(i, b)[hidden] { display: none; }
 /* What has come of her call, in the button's place. */
 .hud-foe em { grid-column: 1 / 3; margin: 2px 0 0; font-style: normal; font-size: 13px; line-height: 17px; letter-spacing: -0.01em; white-space: nowrap; color: var(--gold); font-variant-numeric: tabular-nums; }
 .hud-foe em[hidden] { display: none; }
 /* On its lower edge, and easier to hit than it looks. */
-.hud-foe .foe-grip { grid-column: 1 / 3; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 8px; margin-top: 1px; color: var(--dim); font-size: 11.5px; line-height: 13px; font-style: normal; font-weight: 650; }
-.hud-foe .foe-grip[hidden] { display: none; }
-.hud-foe .foe-grip i { grid-column: auto; height: 5px; }
-.hud-foe .foe-grip u { background: linear-gradient(to bottom, #ffd98a, var(--gold)); }
-.hud-foe .foe-grip.is-slipping u { background: linear-gradient(to bottom, #ffb06b, #e0631f); }
 .foe-call { grid-column: 1 / 3; position: relative; height: 26px; margin: 5px 0 0; padding: 0 12px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; border-radius: 13px; background: var(--ember); color: #24150a; font: inherit; font-size: 13px; font-weight: 700; line-height: 26px; }
 .foe-call::after { content: ''; position: absolute; inset: -6px -10px -10px; }
 .foe-call:active { background: var(--gold); }

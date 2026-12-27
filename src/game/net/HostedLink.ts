@@ -11,6 +11,7 @@
 import { backoffDelay } from '../../engine/net/WebSocketTransport';
 import type { Transport } from '../../engine/net/Transport';
 import { world, type WorldPoint } from '../../engine/world/coords';
+import type { AbilityId } from '../abilities/table';
 import type { AntPose } from '../ants/body';
 import { Stock } from '../forage/Stock';
 import { Happenings, type Ask } from '../life/happenings';
@@ -99,6 +100,7 @@ export class HostedLink implements WorldLink {
   /** Where the host has put her last, as the game knows. */
   private put: WorldPoint | null = null;
   private readonly refusals = new Set<(words: string) => void>();
+  private readonly cants = new Set<(id: AbilityId, words: string) => void>();
   /** She rests, and the host has been told so. */
   private resting = false;
   private readonly heardOfThings = new Set<(thing: ThingState, fresh: boolean) => void>();
@@ -250,6 +252,13 @@ export class HostedLink implements WorldLink {
     this.refusals.add(cb);
     return () => {
       this.refusals.delete(cb);
+    };
+  }
+
+  onCant(cb: (id: AbilityId, words: string) => void): () => void {
+    this.cants.add(cb);
+    return () => {
+      this.cants.delete(cb);
     };
   }
 
@@ -464,6 +473,9 @@ export class HostedLink implements WorldLink {
         return;
       case 'no':
         for (const cb of [...this.refusals]) cb(message.words);
+        return;
+      case 'cant':
+        for (const cb of [...this.cants]) cb(message.id, message.words);
         return;
       case 'happened':
         this.happenings.tell(message.happened);

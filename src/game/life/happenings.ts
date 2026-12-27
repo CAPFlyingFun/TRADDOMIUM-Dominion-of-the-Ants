@@ -7,6 +7,8 @@
  *
  * Pure. The server runs this file.
  */
+import { DEEDS, type Deed, type Target } from '../abilities/deeds';
+import { isAbilityId, type AbilityId } from '../abilities/table';
 import { CROP_KINDS, type CropKind } from './crop';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { readCarcass, type CarcassState } from '../harvest/carcass';
@@ -36,6 +38,8 @@ export type Ask =
   | { readonly ask: 'school'; readonly way: SchoolWay }
   /** She has bitten the husk there. */
   | { readonly ask: 'practise' }
+  /** What she does with one of her abilities (`abilities/Referee.ts`), to which place of which animal, and how much stamina she had for it, 0..1. */
+  | { readonly ask: 'ability'; readonly id: AbilityId; readonly does: Deed; readonly target: Target | null; readonly stamina: number }
   /** A nestmate gives what she has in her crop to those at home: honeydew into the store, water to the brood. So far only nestmates do (`colony/Household.ts`). */
   | { readonly ask: 'share'; readonly what: CropKind; readonly to: string };
 
@@ -91,7 +95,7 @@ export class Happenings {
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, size, along, hold, carcass, tunnel, way, what } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
+  const { ask, from, thing, to, on, prey, size, along, hold, carcass, tunnel, way, what, id, does, target, stamina } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
   switch (ask) {
     case 'eat':
     case 'drink':
@@ -118,6 +122,10 @@ export function readAsk(raw: unknown): Ask | null {
       return SCHOOL_WAYS.includes(way as SchoolWay) ? { ask, way: way as SchoolWay } : null;
     case 'practise':
       return { ask };
+    case 'ability': {
+      const at = readTarget(target);
+      return isAbilityId(id) && DEEDS.includes(does as Deed) && at !== undefined && typeof stamina === 'number' && stamina >= 0 && stamina <= 1 ? { ask, id, does: does as Deed, target: at, stamina } : null;
+    }
     case 'share':
       return sortOf(to) === 'nest' && CROP_KINDS.includes(what as CropKind) ? { ask, what: what as CropKind, to: to as string } : null;
     case 'spend':
@@ -125,6 +133,14 @@ export function readAsk(raw: unknown): Ask | null {
     default:
       return null;
   }
+}
+
+/** Null: there is none. Undefined: it makes no sense. */
+function readTarget(raw: unknown): Target | null | undefined {
+  if (raw === null || raw === undefined) return null;
+  const { on, place, at } = raw as Record<string, unknown>;
+  if (sortOf(on) !== 'insect' || typeof place !== 'number' || !Array.isArray(at) || at.length !== 3 || !at.every((v) => typeof v === 'number' && Number.isFinite(v))) return undefined;
+  return { on: on as string, place, at: at as unknown as Target['at'] };
 }
 
 /** What each sort of happening says besides who: words, and numbers. */

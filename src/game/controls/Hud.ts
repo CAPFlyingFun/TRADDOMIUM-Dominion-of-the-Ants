@@ -80,7 +80,7 @@ export interface HudFrame {
   /** How it is with her in the tutorial anthill, or null: she is out in the world. The same object until something in it changes. */
   readonly school?: SchoolNow | null;
   /** Whom she fights, and how much of it is left, points. The same object until that changes. */
-  readonly foe?: { readonly name: string; readonly health: number; readonly most: number; readonly grip?: number | null } | null;
+  readonly foe?: { readonly name: string; readonly health: number; readonly most: number } | null;
   /** What there is to call her nestmates about, or '', and what has come of a call. Left out: there is nobody to call. */
   readonly call?: { readonly about: string; readonly now: CallNow } | null;
   /** How to get to one of them where the way isn't straight. */
@@ -110,8 +110,6 @@ export interface HudOptions {
   readonly onSlow?: () => void;
   readonly onSlowGround?: () => void;
   readonly trials?: LifeTrials;
-  /** She calls her nestmates to help her. */
-  readonly onCall?: () => void;
   /** She wants to go out of the tutorial anthill, or back into it. */
   readonly onSchool?: (way: SchoolWay) => void;
   /** She wants to travel to the place of this name. */
@@ -135,8 +133,6 @@ const LOADING_AFTER = 2000;
 const REFUSED_FOR = 4000;
 
 const NOWHERE: readonly Aim[] = [];
-/** With less of her grip left than this she had better let go. */
-const SLIPPING = 0.3;
 /** One who has lived no longer than this, seconds, and learned nothing yet, has just hatched. */
 const NEWBORN = 20;
 /** Nearer than this, cm, she is by what she is to climb, and with her back turned so far from up she is climbing. */
@@ -261,7 +257,7 @@ export class Hud {
     element.innerHTML = `
       <div class="hud-top">
         <div class="hud-compass"><div class="hud-dial" aria-hidden="true"><div class="hud-strip">${stripMarks()}</div></div><div class="hud-aim"></div><div class="hud-marks" aria-hidden="true"></div></div>
-        <div class="hud-foe" hidden><span></span><b></b><i><u></u></i><div class="foe-grip" hidden>Grip<i><u></u></i></div><em hidden></em><button type="button" class="foe-call">Call for help</button></div>
+        <div class="hud-foe" hidden><span></span><b></b><i><u></u></i><em hidden></em><button type="button" class="foe-call">Call for help</button></div>
         <div class="hud-place"></div>
         <div class="hud-alert" role="status"></div>
       </div>
@@ -278,7 +274,8 @@ export class Hud {
     this.marks = new QuestMarks(find('marks'), find('aim'));
     find('foe').querySelector('button')?.addEventListener('click', (e) => {
       (e.currentTarget as HTMLElement).blur();
-      options.onCall?.();
+      cockpit.abilities.press('call');
+      cockpit.abilities.letGo('call');
     });
     this.strip = find('strip');
     this.place = new Line(find('place'));
@@ -347,6 +344,7 @@ export class Hud {
     cockpit.tooYoung = cockpit.flies && !canFly(body);
     cockpit.flying = isFlying(body);
     cockpit.spent = body.spent;
+    cockpit.stamina = body.stamina;
     cockpit.repose = body.repose;
     const soon = this.frames % SOON === 0;
     this.frames++;
@@ -461,27 +459,24 @@ export class Hud {
 
   /** Whom she fights, and calling for help: before the first bite too, when something big is near. */
   private fights({ foe = null, call = null }: HudFrame): void {
-    const about = call?.about ?? '', words = call === null ? '' : callWords(call.now), can = about !== '' && call?.now.state === 'quiet', shown = `${about}|${words}|${can}`;
+    const about = call?.about ?? '', words = call === null ? '' : callWords(call.now), can = cockpit.abilities.now('call').shown, health = this.mine.now.foeHealth, shown = `${about}|${words}|${can}|${health}`;
     if (foe === this.foe && shown === this.callShown) return;
     this.foe = foe;
     this.callShown = shown;
     this.calls = { can, called: words !== '' };
-    const element = this.element.querySelector('.hud-foe') as HTMLElement, part = (tag: string): HTMLElement => element.querySelector(tag) as HTMLElement;
-    element.hidden = foe === null && !can && words === '';
+    // What it can still take shows in how it moves. Only who has asked for it sees it in numbers (`mine.ts`).
+    const element = this.element.querySelector('.hud-foe') as HTMLElement, part = (tag: string): HTMLElement => element.querySelector(tag) as HTMLElement, sees = foe !== null && health, there = foe !== null && (sees || foe.health > 0);
+    element.hidden = !there && !can && words === '';
     if (element.hidden) return;
     part('span').textContent = foe?.name ?? (about === '' ? 'Nestmates' : about);
-    part('b').textContent = foe === null ? '' : `${foe.health} / ${foe.most}`;
-    part('i').hidden = foe === null;
-    if (foe !== null) part('u').style.transform = `scaleX(${(foe.health / foe.most).toFixed(3)})`;
+    part('b').hidden = part('i').hidden = !sees;
+    if (sees) {
+      part('b').textContent = `${foe.health} / ${foe.most}`;
+      part('u').style.transform = `scaleX(${(foe.health / foe.most).toFixed(3)})`;
+    }
     part('em').textContent = words;
     part('em').hidden = words === '';
     part('button').hidden = !can;
-    // How much longer her jaws will hold, for as long as they do.
-    const grip = part('.foe-grip'), left = foe?.grip ?? null;
-    grip.hidden = left === null;
-    if (left === null) return;
-    grip.classList.toggle('is-slipping', left < SLIPPING);
-    (grip.querySelector('u') as HTMLElement).style.transform = `scaleX(${left.toFixed(2)})`;
   }
 
   /** Something to be proud of, for a moment at the top. */
@@ -495,6 +490,7 @@ export class Hud {
     const free = !cockpit.panelOpen && !cockpit.testing && end === null && journey === null && (this.school !== null || (this.queen.silent && this.done.element.hidden));
     if (free) {
       const at = this.pinned.length === 1 ? this.pinned[0] : null, aim = at === null ? undefined : aims.find((a) => a.quest === at.id), top = aim?.shape === 'top' ? aim.foot : null;
+      const { abilities } = cockpit, bite = abilities.now('bite'), grip = abilities.now('grip');
       this.lessons.pass({
         quest: at?.intro === true ? at.id : null, count: at?.done ?? 0, finished: this.behind,
         away: aim === undefined ? Infinity : wayOf?.(aim)?.left ?? farTo(body, nextOf(body, aim)), leads: aim !== undefined && aim.shape !== 'mouth',
@@ -503,7 +499,7 @@ export class Hud {
         mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', grabs: cockpit.grabs, carries: cockpit.carries,
         full: cockpit.eatStore, school: this.school !== null, pace: this.mine.now.pace, stamina: body.stamina, repose: body.repose,
         byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
-        canFly: canFly(body), flying: isFlying(body), canBite: cockpit.bite, bites: cockpit.bites, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
+        canFly: canFly(body), flying: isFlying(body), canBite: bite.shown && bite.near, bites: bite.landed, canGrip: grip.shown && grip.near, grips: grip.landed, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
       }, passed);
     }
     this.lesson.show(free, this.school);
