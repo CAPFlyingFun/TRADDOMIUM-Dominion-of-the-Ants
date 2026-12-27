@@ -1,5 +1,5 @@
 /**
- * THE FIRST THING ON THE SCREEN, and what lies over it while the phone is held upright.
+ * THE FIRST THING ON THE SCREEN, what is seen while a world is loaded, and what lies over the game while the phone is held upright.
  *
  * It is written into `index.html` with all of its looks, so it is there before any of the game has arrived. This only says what is on it and when it goes. As in
  * Galaxy Defenders the game loads whichever way the phone is held, and when all of it is there it asks for the phone to be turned. The picture is the main
@@ -31,12 +31,14 @@ export class Cover {
   ) {
     upright.addEventListener('change', () => {
       this.turn += 1;
-      if (upright.matches) this.up();
-      else if (!this.held) void this.away();
+      if (upright.matches) {
+        if (!this.held) this.loaded();
+        this.up();
+      } else if (!this.held) void this.away();
     });
   }
 
-  /** Something is being loaded: how much of it is there, 0..1, or null where nobody knows, and the two lines under the bar. Seen while the phone is upright, or the game isn't there yet. */
+  /** Something is being loaded: how much of it is there, 0..1, or null where nobody knows, and the two lines under the bar. */
   say(share: number | null, words: string, numbers: readonly [string, string] = share === null ? ['', ''] : numbersOf(share, null, null)): void {
     this.element?.classList.add('is-loading');
     const bar = this.element?.querySelector<HTMLElement>('.c-bar') ?? null;
@@ -58,15 +60,21 @@ export class Cover {
   /** The game may be seen. Resolves when it is, or at once while the phone is upright: then it goes when it is turned. */
   async open(): Promise<void> {
     this.held = false;
-    this.loaded();
-    if (!this.upright.matches) await this.away();
+    if (this.upright.matches) this.loaded();
+    // The bar goes with everything else, and not before it.
+    else await this.away();
+  }
+
+  /** Over everything, until `open`. */
+  close(): void {
+    this.held = true;
+    this.turn += 1;
+    this.up();
   }
 
   /** Over everything until the page is loaded anew. */
   raise(words: string): void {
-    this.held = true;
-    this.turn += 1;
-    this.up();
+    this.close();
     this.say(null, words);
   }
 
@@ -82,6 +90,6 @@ export class Cover {
     // From now on, held upright, it says to go on with the game and not to begin it.
     element.classList.add('is-leaving', 'is-begun');
     await new Promise((done) => setTimeout(done, FADES));
-    if (this.turn === turn) element.classList.remove('is-up', 'is-leaving');
+    if (this.turn === turn) element.classList.remove('is-up', 'is-leaving', 'is-loading');
   }
 }

@@ -33,7 +33,7 @@ export class Game {
   private readonly limit = new FrameLimit();
   readonly version = `v${__APP_VERSION__} · ${__BUILD_COMMIT__}`;
 
-  constructor(private readonly host: HTMLElement, private readonly ui: HTMLElement, private readonly cover: Cover | null = null, private readonly updates = new Updates()) {
+  constructor(private readonly host: HTMLElement, private readonly ui: HTMLElement, private readonly cover: Cover, private readonly updates = new Updates()) {
     const { power, smoothEdges } = new MineBox().now;
     this.gl = new THREE.WebGLRenderer({ antialias: smoothEdges, powerPreference: power });
     // Every dot the screen has, up to three to a point, which is all an iPhone has.
@@ -96,10 +96,9 @@ export class Game {
 
   async start(choice: Choice): Promise<void> {
     if (this.menu === null) return;
+    const loading = new Loading(this.cover);
     this.menu.dispose();
     this.menu = null;
-    const loading = new Loading(this.version, this.cover);
-    this.ui.append(loading.element);
     // Nothing of the game's own screen until there is a game to see behind it.
     this.ui.classList.add('is-opening');
     const { place, id, look } = choice, identity: Identity = { playerId: id, name: choice.name, kind: choice.kind, nest: choice.nest };

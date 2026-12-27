@@ -45,7 +45,25 @@ describe('the cover', () => {
     const { it: over, rests } = made(false);
     void over.open();
     await vi.advanceTimersByTimeAsync(1000);
-    expect(cover()).toBe('is-up');
+    expect(cover()).toBe('is-up is-loading');
+    await rests();
+    expect(cover()).toBe('is-begun');
+  });
+
+  it('is there for a world too, on its side as well as upright, and asks for a turn if she turns it as it goes', async () => {
+    const { it: over, phone, rests } = made(false);
+    void over.open();
+    await rests();
+    over.say(0, 'Getting ready');
+    over.close();
+    expect([cover(), words()]).toEqual(['is-begun is-loading is-up', 'Getting ready']);
+    await rests();
+    expect(cover()).toBe('is-begun is-loading is-up');
+    void over.open();
+    phone.turn(true);
+    await rests();
+    expect(cover()).toBe('is-begun is-up');
+    phone.turn(false);
     await rests();
     expect(cover()).toBe('is-begun');
   });

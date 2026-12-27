@@ -70,19 +70,8 @@ input { -webkit-user-select: text; user-select: text; }
 .map-here { r: 620px; fill: none; stroke: var(--ink); stroke-width: 300; }
 .map-dot.is-chosen { r: 860px; fill: var(--ember); stroke: var(--ink); stroke-width: 300; }
 
-.loading {
-  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px;
-  background: #0d0b08; z-index: 5; transition: opacity 0.45s ease-out;
-}
-.loading.is-leaving { opacity: 0; pointer-events: none; }
-/* While it is there, it is all there is. What comes after it comes out of the dark with the world. */
-.is-opening > :not(.loading) { opacity: 0 !important; visibility: hidden !important; }
-.loading-track { width: min(420px, 60vw); height: 6px; border-radius: 3px; background: rgba(241, 230, 208, 0.14); overflow: hidden; }
-.loading :is(.loading-numbers, .loading-come) { min-height: 1.4em; margin-top: -4px; font-variant-numeric: tabular-nums; }
-.loading-numbers { font-weight: 600; }
-.loading .loading-come { margin-top: -10px; color: var(--dim); font-size: 13.5px; }
-.loading-version { margin-top: 6px; font-size: 16px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
-.loading-bar { height: 100%; width: 0; background: var(--ember); }
+/* While a world is loaded there is the cover (`index.html`), and nothing of the game under it. */
+.is-opening > * { opacity: 0 !important; visibility: hidden !important; }
 
 /* Held upright there is the cover instead (`index.html`), and nothing of the game. */
 @media (orientation: portrait) and (pointer: coarse) {

@@ -63,30 +63,36 @@ describe('the time a load takes', () => {
 describe('the loading screen of a world', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
-  const lines = (l: Loading): (string | null)[] => ['words', 'numbers', 'version'].map((n) => l.element.querySelector(`.loading-${n}`)?.textContent ?? null);
+  const screen = (): { cover: ConstructorParameters<typeof Loading>[0]; said: unknown[] } => {
+    const said: unknown[] = [];
+    return { said, cover: { close: () => said.push('closed'), say: (_share, words, numbers) => said.push(words, numbers), open: async () => { said.push('open'); } } };
+  };
 
-  it('says the same upright, and knows the next time how long it takes', async () => {
-    const shelf = looseShelf(), said: unknown[] = [], cover = { say: (...all: unknown[]) => said.push(all[1], all[2]), loaded: () => said.push('loaded') };
-    const first = new Loading('v3.0.61 · abc1234', cover, shelf);
+  it('is the cover, and knows the next time how long it takes', async () => {
+    const shelf = looseShelf(), { said, cover } = screen(), first = new Loading(cover, shelf);
+    // Nothing of the last one is on it when it is seen.
+    expect(said).toEqual(['Getting ready', ['0%', ''], 'closed']);
     first.show(0.4, 'Mapping the island');
-    expect(lines(first)).toEqual(['Mapping the island', '40%', 'v3.0.61 · abc1234']);
     expect(said.slice(-2)).toEqual(['Mapping the island', ['40%', '']]);
     await vi.advanceTimersByTimeAsync(4000);
     first.show(0.8, 'Opening your eyes');
     await vi.advanceTimersByTimeAsync(4000);
     first.leave();
-    expect(said.at(-1)).toBe('loaded');
-    const next = new Loading('v3.0.61 · abc1234', null, shelf);
-    expect(lines(next)[1]).toBe('0% · about 8 s left');
+    expect(said.at(-1)).toBe('open');
+    const again = screen(), next = new Loading(again.cover, shelf);
+    expect(again.said[1]).toEqual(['0% · about 8 s left', '']);
+    // It didn't come about, and it is said only once.
     next.dispose();
+    next.dispose();
+    expect(again.said.filter((s) => s === 'open').length).toBe(1);
   });
 
   it('doesn’t learn from one that was put away in between, or didn’t get there', async () => {
-    const shelf = looseShelf(), away = new Loading('v', null, shelf);
+    const shelf = looseShelf(), away = new Loading(screen().cover, shelf);
     away.show(0.5, 'x');
     document.dispatchEvent(new Event('visibilitychange'));
     away.leave();
-    const failed = new Loading('v', null, shelf);
+    const failed = new Loading(screen().cover, shelf);
     failed.show(0.5, 'x');
     failed.dispose();
     expect(shelf.read('loading')).toBeNull();
