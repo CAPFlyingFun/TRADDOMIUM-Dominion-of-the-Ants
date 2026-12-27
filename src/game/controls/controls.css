@@ -336,13 +336,29 @@
 .hud-lesson p { display: none; margin: 0; padding: 0 11px 5px; font-size: 12.5px; line-height: 16px; color: var(--ink); opacity: 0.86; }
 .hud-lesson .lesson-skip { display: none; height: 27px; padding: 0 11px 3px; font-size: 12px; color: var(--gold); }
 .hud-lesson.is-open p { display: block; }
-.hud-lesson:is(.is-open, .is-first) .lesson-skip { display: flex; }
+.hud-lesson:is(.is-open, .is-first) .lesson-skip:not([hidden]) { display: flex; }
 .hud-lesson button:active { color: var(--ember); }
 .hud-lesson.is-done { border-color: #b7e36a; color: #cdef94; }
 .hud-lesson.is-done .lesson-line > svg:first-child { display: block; color: #b7e36a; }
 .hud-lesson.is-done :is(.lesson-line > svg:last-child, .lesson-skip) { display: none; }
-.hud-quests.is-empty > :not(.hud-lesson) { display: none; }
-.hud-quests.is-empty .hud-lesson { margin-top: 0; }
+.hud-quests.is-empty > :not(.hud-under) { display: none; }
+.hud-quests.is-empty :is(.hud-lesson, .hud-out) { margin-top: 0; }
+/* The way out of the tutorial anthill, when she has learned it all. */
+.hud-out { box-sizing: border-box; margin-top: 4px; padding: 9px 11px 11px; border-radius: 14px; border: 1.6px solid var(--gold); background: rgba(30, 20, 12, 0.84); color: var(--ink); animation: end-comes 0.4s ease-out; }
+.hud-out p { margin: 0 0 8px; font-size: 13px; line-height: 17px; text-wrap: pretty; }
+.hud-out button { width: 100%; min-height: 44px; }
+:is(.hud-out button, .hud-ask button) {
+  pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; margin: 0; padding: 6px 12px; border: 0; border-radius: 12px; background: var(--gold); color: #2a190a; font: inherit; font-size: 15px; line-height: 19px; font-weight: 750; text-shadow: none;
+}
+:is(.hud-out button, .hud-ask button):active { background: var(--ember); }
+/* The one question that is asked: to skip all of it. */
+.hud-ask { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: auto; touch-action: none; background: rgba(12, 7, 3, 0.55); }
+.hud-ask > div { box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(400px, calc(100vw - 80px)); padding: 16px 18px 18px; border-radius: 18px; border: 1.6px solid var(--rim); background: rgba(30, 20, 12, 0.94); text-align: center; animation: end-comes 0.2s ease-out; }
+.hud-ask :is(h2, p) { grid-column: 1 / -1; margin: 0; }
+.hud-ask h2 { font-size: 20px; line-height: 25px; font-weight: 700; }
+.hud-ask p { margin-bottom: 4px; font-size: 14.5px; line-height: 20px; color: var(--dim); text-wrap: pretty; }
+.hud-ask button { min-height: 46px; }
+.hud-ask .ask-go { background: rgba(246, 226, 190, 0.14); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--rim); }
 /* What it points with: a thumb that does what hers is to do, a ring round a button, a frame round a bar. */
 .hud-pointer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; box-sizing: border-box; will-change: transform; }
 .hud-pointer:is(.is-slide, .is-push) i { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%; border: 2.6px solid #ffe2ae; background: rgba(246, 174, 69, 0.42); box-shadow: 0 0 16px rgba(246, 174, 69, 0.6); }
@@ -354,7 +370,7 @@
 @keyframes lesson-slide { 0% { opacity: 0; transform: translateX(var(--far)); } 18% { opacity: 1; transform: translateX(var(--far)); } 78% { opacity: 1; transform: translateX(calc(-1 * var(--far))); } 100% { opacity: 0; transform: translateX(calc(-1 * var(--far))); } }
 @keyframes lesson-push { 0% { opacity: 0; transform: none; } 20% { opacity: 1; transform: none; } 55%, 80% { opacity: 1; transform: translateY(-46px); } 100% { opacity: 0; transform: translateY(-46px); } }
 @keyframes lesson-pulse { from { opacity: 0.55; } to { opacity: 1; } }
-.hud:is(.is-open, .is-testing, .is-arranging) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-lesson, .hud.is-arranging .hud-lesson { display: none; }
+.hud:is(.is-open, .is-testing, .is-arranging) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-lesson, .hud.is-arranging :is(.hud-lesson, .hud-out, .hud-ask) { display: none; }
 .hud-menu {
   position: absolute; top: calc(10px + var(--safe-t)); right: calc(14px + var(--safe-r)); width: 46px; height: 46px; padding: 0;
   display: grid; place-items: center; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
@@ -726,7 +742,7 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 
 @media (prefers-reduced-motion: reduce) {
   .picker-caret, .panel-switch i, .panel-switch i::after { transition: none; }
-  .hud-done, .hud-queen, .hud-journey, .hud-lesson { animation: none; }
+  .hud-done, .hud-queen, .hud-journey, .hud-lesson, .hud-out, .hud-ask > div { animation: none; }
   .hud-pointer, .hud-pointer i { animation: none !important; opacity: 1; }
   .journey-trail i { animation: none; opacity: 0.6; }
 }

@@ -16,7 +16,7 @@ import type { FoodId } from './foods';
 import type { Offer } from './offers';
 
 const LOOK: Readonly<Partial<Record<FoodId, { readonly colour: number; readonly thick: number }>>> = {
-  dew: { colour: 0x8ecbee, thick: 0.5 }, honeydew: { colour: 0xf2a83a, thick: 0.72 }, store: { colour: 0xf2a83a, thick: 0.78 }, sap: { colour: 0xc4691c, thick: 0.86 },
+  dew: { colour: 0x8ecbee, thick: 0.5 }, spring: { colour: 0x8ecbee, thick: 0.5 }, honeydew: { colour: 0xf2a83a, thick: 0.72 }, store: { colour: 0xf2a83a, thick: 0.78 }, sap: { colour: 0xc4691c, thick: 0.86 },
 };
 
 /** A drop to draw: an offer, and how big it is just now against when it is full. */

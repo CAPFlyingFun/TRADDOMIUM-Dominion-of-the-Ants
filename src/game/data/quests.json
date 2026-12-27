@@ -1,5 +1,5 @@
 {
-  "revision": 1,
+  "revision": 2,
   "onTop": { "seconds": 0.5, "near": 0.6, "share": 0.1 },
   "sitting": { "apartSeconds": 10, "share": 0.05 },
   "regionSeconds": 3,
@@ -7,37 +7,97 @@
   "asleepSeconds": 3,
   "quests": [
     {
-      "id": "sweet-discovery", "revision": 1, "layer": "personal", "intro": true, "title": "Sweet Discovery",
+      "id": "first-steps", "revision": 1, "layer": "personal", "place": "school", "title": "First Steps",
+      "why": "Welcome, little one. Look around, stretch your legs and follow the scent to our store.",
+      "task": "Follow the scent trail",
+      "goal": { "do": "go", "to": "food", "count": 1 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
+      "id": "sweet-discovery", "revision": 1, "layer": "personal", "place": "school", "title": "Sweet Discovery",
       "why": "Something sweet keeps an ant on her feet all day. Taste it once, and you’ll always know the smell.",
       "task": "Eat something sweet",
       "goal": { "do": "eat", "of": ["nectar", "sap", "honeydew", "store", "crop"], "count": 1 }, "xp": 45, "growth": 0, "after": []
     },
     {
-      "id": "first-drink", "revision": 1, "layer": "personal", "intro": true, "title": "A First Drink",
-      "why": "You’re small, and small things dry out fast. Find a drop of dew before the sun does.",
-      "task": "Drink some fresh water",
-      "goal": { "do": "drink", "of": ["dew", "crop"], "count": 1 }, "xp": 65, "growth": 0, "after": []
+      "id": "save-for-later", "revision": 1, "layer": "personal", "place": "school", "title": "Some for Later",
+      "why": "Did you know you have two stomachs? One is for now, and one is for the road.",
+      "task": "Fill your reserve stomach",
+      "goal": { "do": "save", "count": 1 }, "xp": 10, "growth": 0, "after": []
     },
     {
-      "id": "stock-the-nursery", "revision": 1, "layer": "local", "intro": true, "title": "Stock the Nursery",
+      "id": "first-drink", "revision": 1, "layer": "personal", "place": "school", "title": "A First Drink",
+      "why": "You’re small, and small things dry out fast. Drink whenever you find fresh water.",
+      "task": "Drink some fresh water",
+      "goal": { "do": "drink", "of": ["spring", "dew", "crop"], "count": 1 }, "xp": 65, "growth": 0, "after": []
+    },
+    {
+      "id": "stock-the-nursery", "revision": 1, "layer": "local", "place": "school", "title": "Stock the Nursery",
       "why": "Your little sisters can’t go out for food yet. What you lay in our store, we feed to them.",
       "task": "Bring seeds home",
       "goal": { "do": "deliver", "count": 3 }, "xp": 100, "growth": 0, "after": []
     },
     {
-      "id": "above-the-grass", "revision": 1, "layer": "local", "intro": true, "title": "Above the Grass",
+      "id": "up-the-root", "revision": 1, "layer": "personal", "place": "school", "title": "Up the Root",
+      "why": "Walls, roots, even ceilings: our feet hold on to all of it. Climb up and have a look.",
+      "task": "Climb the root",
+      "goal": { "do": "climb", "count": 1 }, "xp": 20, "growth": 0, "after": []
+    },
+    {
+      "id": "little-hop", "revision": 1, "layer": "personal", "place": "school", "title": "A Little Hop",
+      "why": "Some steps are too high for small legs. So hop!",
+      "task": "Hop onto the raised soil",
+      "goal": { "do": "hop", "count": 1 }, "xp": 20, "growth": 0, "after": []
+    },
+    {
+      "id": "packed-lunch", "revision": 1, "layer": "personal", "place": "school", "title": "Packed Lunch",
+      "why": "All that climbing has made you hungry. Good thing you saved some!",
+      "task": "Eat from your reserve",
+      "goal": { "do": "use", "count": 1 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
+      "id": "first-bites", "revision": 1, "layer": "personal", "place": "school", "title": "First Bites",
+      "why": "Your jaws are for more than seeds. Try them on an old husk. It doesn’t mind.",
+      "task": "Bite the husk",
+      "goal": { "do": "bite", "count": 5 }, "xp": 20, "growth": 0, "after": []
+    },
+    {
+      "id": "never-alone", "revision": 1, "layer": "personal", "place": "school", "title": "Never Alone",
+      "why": "Whatever is too big for you isn’t too big for all of us. Call, and your sisters come.",
+      "task": "Call for help",
+      "goal": { "do": "call", "count": 1 }, "xp": 20, "growth": 0, "after": []
+    },
+    {
+      "id": "sound-asleep", "revision": 1, "layer": "personal", "place": "school", "title": "Sound Asleep",
+      "why": "You’ve earned a rest. Curl up in the nursery. Small ants mend while they sleep.",
+      "task": "Sleep in the nursery",
+      "goal": { "do": "sleep", "count": 1 }, "xp": 40, "growth": 0, "after": []
+    },
+    {
+      "id": "morning-dew", "revision": 1, "layer": "personal", "place": "world", "was": "first-drink", "title": "Morning Dew",
+      "why": "Out here nobody brings you water. Find a drop of dew before the sun does.",
+      "task": "Drink some dew",
+      "goal": { "do": "drink", "of": ["dew"], "count": 1 }, "xp": 40, "growth": 0, "after": []
+    },
+    {
+      "id": "wild-sweetness", "revision": 1, "layer": "personal", "place": "world", "was": "sweet-discovery", "title": "Wild Sweetness",
+      "why": "Honeydew on the leaves, sap on the trees, nectar in the flowers. Find something sweet of your own.",
+      "task": "Find something sweet outside",
+      "goal": { "do": "eat", "of": ["nectar", "sap", "honeydew"], "count": 1 }, "xp": 40, "growth": 0, "after": []
+    },
+    {
+      "id": "above-the-grass", "revision": 1, "layer": "local", "place": "world", "title": "Above the Grass",
       "why": "Down here the world is all stems. Climb up once and look back, so you’ll know where home is.",
       "task": "Climb the {what}",
       "goal": { "do": "climb", "count": 1 }, "xp": 75, "growth": 0, "after": []
     },
     {
-      "id": "lay-of-the-land", "revision": 1, "layer": "local", "intro": true, "title": "The Lay of the Land",
+      "id": "lay-of-the-land", "revision": 1, "layer": "local", "place": "world", "title": "The Lay of the Land",
       "why": "Look how far you can see from here! Explore a little, but remember the way back to our nest.",
       "task": "Explore nearby",
       "goal": { "do": "explore", "count": 4 }, "xp": 50, "growth": 0, "after": ["above-the-grass"]
     },
     {
-      "id": "home-to-sleep", "revision": 1, "layer": "personal", "intro": true, "title": "Home to Sleep",
+      "id": "home-to-sleep", "revision": 1, "layer": "personal", "place": "world", "retired": true, "title": "Home to Sleep",
       "why": "That’s enough for a first day. Come home and curl up with us. Small ants mend while they sleep.",
       "task": "Sleep at home",
       "goal": { "do": "sleep", "count": 1 }, "xp": 40, "growth": 0, "after": ["lay-of-the-land"]

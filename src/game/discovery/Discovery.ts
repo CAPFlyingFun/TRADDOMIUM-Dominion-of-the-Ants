@@ -12,6 +12,7 @@ import { world, type WorldPoint } from '../../engine/world/coords';
 import type { Shelf } from '../app/shelf';
 import type { Known, NestKnown } from '../map/contract';
 import type { NestPlan } from '../nest/plan';
+import { isSchool } from '../school/contract';
 import { DISCOVERY } from '../settings';
 import { TERRITORY_SPAN } from '../world/grid';
 import { regionAt, regionOf } from '../world/regions';
@@ -94,7 +95,10 @@ export class Discovery implements Known {
     this.x = wx;
     this.y = height;
     this.z = wz;
-    if (!this.lookIn(wx, height, wz, nest)) this.lookRound(from, at);
+    const within = this.lookIn(wx, height, wz, nest);
+    // What is over the tutorial anthill she hasn't seen anything of.
+    if (isSchool(nest.site.name)) return;
+    if (!within) this.lookRound(from, at);
     this.lookAfar(from, at);
   }
 

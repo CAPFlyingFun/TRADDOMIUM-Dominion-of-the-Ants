@@ -8,7 +8,7 @@ import { grownLife } from '../../src/game/life/life';
 import { mostOf } from '../../src/game/life/stats';
 import { HOLD_MS } from '../../src/game/net/Host';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
-import { apart, DT, gapOf, heightAt, holds, nest, offHome, site, Some, v3, type Player } from './guardRig';
+import { apart, DT, gapOf, heightAt, holds, nest, offHome, QUIET, site, Some, v3, type Player } from './guardRig';
 
 const { view, calm, leash } = GUARD_NUMBERS;
 const floor = (name: string): { at: ReturnType<typeof offHome>; height: number } => {
@@ -247,6 +247,29 @@ describe('when she is grown enough', () => {
     expect(jump).toBeLessThan(sprintSpeedOf('worker', DEFAULT_SETTINGS) * 0.3 + 6);
     await s.run(60);
     expect(p.guards.doings).toHaveLength(0);
+  }, 30_000);
+});
+
+describe('out of the tutorial anthill', () => {
+  it('she comes to her nest and they are there, once, and wait outside when she goes back in for a visit', async () => {
+    const s = new Some(true), p = await s.join('p-anna', { settings: { ...QUIET, requireTutorial: 1, allowSkipping: 1 }, at: floor('queen').at, height: floor('queen').height });
+    await s.run(5);
+    expect(p.link.profile.school.state).toBe('in');
+    expect(p.guards.doings).toHaveLength(0);
+    p.link.ask({ ask: 'school', way: 'skip' });
+    await s.run(2);
+    expect(p.link.profile.school.state).toBe('out');
+    const names = p.guards.doings.map((d) => d.name);
+    expect(names).toHaveLength(3);
+    for (const far of p.far) expect(far).toBeLessThan(14);
+    expect(p.guards.doings.every(({ body }) => holds(body.at, body.height + 0.2))).toBe(true);
+    p.link.ask({ ask: 'school', way: 'visit' });
+    await s.run(2);
+    expect(p.link.profile.school.state).toBe('in');
+    p.link.ask({ ask: 'school', way: 'skip' });
+    await s.run(2);
+    expect(p.guards.doings.map((d) => d.name)).toEqual(names);
+    for (const far of p.far) expect(far).toBeLessThan(14);
   }, 30_000);
 });
 

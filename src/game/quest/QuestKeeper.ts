@@ -16,10 +16,12 @@ import { isPiece } from '../harvest/contract';
 import { mostOf } from '../life/stats';
 import type { Landmark } from '../nest/catalog';
 import { homeOf } from '../nest/site';
+import { isIn, isVisiting, SCHOOL } from '../school/contract';
+import { roomIn, soilTop } from '../school/place';
 import type { Deed, Passed, Quester, QuestOut } from './deeds';
 import { nextAfter } from './milestones';
 import { COUNTS, MOST_FOUND, MOST_QUESTS, type Count, type Profile, type QuestState, type Tally } from './profile';
-import { ASLEEP_SECONDS, canBeDone, EXPLORE, isOnTop, landmarkOf, ON_TOP_SECONDS, questOf, QUESTS, REGION_SECONDS, SITTING, type Quest, type Taken } from './quests';
+import { ASLEEP_SECONDS, canBeDone, EXPLORE, isHere, isOnTop, landmarkOf, LESSON_QUESTS, ON_TOP_SECONDS, questOf, questsOf, REGION_SECONDS, SITTING, WORLD_QUESTS, type Quest, type Taken } from './quests';
 
 /** One drink or one meal: when the last mouthful was, world time ms, what she took in it, points, and whether it has counted. */
 interface Sitting {
@@ -36,13 +38,17 @@ interface Climb {
   stood: number;
 }
 
-/** One that goes by where she is: she explores, or is to sleep at home. */
+/** One that goes by where she is: she explores, or is to sleep at home, to walk into a room or to hop onto something. */
 interface Stay {
   readonly quest: Quest;
   readonly state: QuestState;
-  readonly nest: WorldPoint;
-  /** Seconds she has been asleep there. */
+  /** Where that is, how high its floor is, and how far round it it counts, cm. */
+  readonly at: WorldPoint;
+  readonly height: number;
+  readonly wide: number;
+  /** Seconds she has been asleep there, and whether she has been in the air since she last stood on something. */
   slept: number;
+  aloft: boolean;
 }
 
 /** What is only so just now. */
@@ -67,8 +73,12 @@ const TAKES = {
 
 /** In the ground so near the middle of her nest she is in it, cm. The host doesn't know the ground, and who sleeps on the mound sleeps at home too. */
 const HOME_WIDE = 45;
+/** Asleep this far past the walls of the nursery she is still in it, and the raised soil she stands on is this much lower at its rim, cm. */
+const BESIDE = 1.5, RIM = 0.3;
 const far = (a: WorldPoint, b: WorldPoint): number => Math.hypot(a.wx - b.wx, a.wz - b.wz);
 
+/** With no more than this share of what she can hold still to go she was full. */
+const FULL = 0.02;
 /** Points. What was poured from one number into another comes out a hair less. */
 const ROUNDING = 1e-6;
 
@@ -89,14 +99,18 @@ export class QuestKeeper {
     switch (h.what) {
       case 'drank':
       case 'ate':
-        this.takes(her, h.what === 'ate' ? 'eat' : 'drink', h.from === her.id ? 'crop' : foodOf(h.from), own, worldMs);
+        this.takes(her, h.what === 'ate' ? 'eat' : 'drink', h.from === her.id ? 'crop' : foodOf(h.from), h.amount, own, worldMs);
+        break;
+      case 'practised':
+        this.counts(her, 'bite');
         break;
       case 'delivered':
         this.adds(her, 'delivered', 1);
         for (const { quest, state } of this.open(her)) {
           // They are for the brood, and what they ask for is seeds.
           if (quest.goal.do !== 'deliver' || isPiece(h.thing) || state.nest !== h.to || state.counted.includes(h.thing)) continue;
-          state.counted.push(h.thing);
+          // In the tutorial anthill the same seeds come back, and it is no matter whether she has had one already.
+          if (state.nest !== SCHOOL) state.counted.push(h.thing);
           this.goesOn(her, quest, state);
         }
         break;
@@ -110,6 +124,11 @@ export class QuestKeeper {
     }
   }
 
+  /** She has called, and they have come, or nobody could. */
+  answered(her: Quester): void {
+    this.counts(her, 'call');
+  }
+
   /** A little of her time went by. Called many times a second for everybody in the world: nothing is made in here, and nothing gone through that needn't be. */
   pass(her: Quester, passed: Passed): void {
     const { life: { lived }, profile } = her, { seconds } = passed, now = this.of(her);
@@ -118,13 +137,13 @@ export class QuestKeeper {
     if (passed.walked > 0) this.adds(her, 'walked', passed.walked);
     if (passed.flown > 0) this.adds(her, 'flown', passed.flown);
 
-    if (passed.region !== now.region) {
+    if (passed.region !== '' && passed.region !== now.region) {
       now.region = passed.region;
       now.isNew = !profile.regions.includes(passed.region);
       now.there = 0;
     }
     // Running along a border she is now in the one, now in the other, and hasn't been in either.
-    if (now.isNew && (now.there += seconds) >= REGION_SECONDS) {
+    if (passed.region !== '' && now.isNew && (now.there += seconds) >= REGION_SECONDS) {
       now.isNew = false;
       profile.regions.push(passed.region);
       this.out.changed(her);
@@ -139,19 +158,39 @@ export class QuestKeeper {
       break;
     }
     for (const stay of now.stays) {
-      if (!(stay.quest.goal.do === 'sleep' ? this.sleeps(stay, passed) : this.explores(stay, passed))) continue;
+      if (!this.stays(stay, passed)) continue;
       this.goesOn(her, stay.quest, stay.state);
       break;
     }
   }
 
+  private stays(stay: Stay, passed: Passed): boolean {
+    switch (stay.quest.goal.do) {
+      case 'sleep':
+        return this.sleeps(stay, passed);
+      case 'explore':
+        return this.explores(stay, passed);
+      case 'hop':
+        return this.hops(stay, passed);
+      default:
+        return passed.mode === 'surface' && far(passed.at, stay.at) < stay.wide;
+    }
+  }
+
   private sleeps(stay: Stay, { asleep, at, seconds }: Passed): boolean {
-    stay.slept = asleep && far(at, stay.nest) < HOME_WIDE ? stay.slept + seconds : 0;
+    stay.slept = asleep && far(at, stay.at) < stay.wide ? stay.slept + seconds : 0;
     return stay.slept >= ASLEEP_SECONDS;
   }
 
+  /** She comes down on it, wherever she has hopped from. */
+  private hops(stay: Stay, { mode, at, height }: Passed): boolean {
+    const landed = stay.aloft && mode === 'surface';
+    stay.aloft = mode === 'air';
+    return landed && far(at, stay.at) < stay.wide && height > stay.height - RIM;
+  }
+
   /** The places that counted are written down as `x_z`, cm. The first is where she set out. */
-  private explores({ state: { counted }, nest }: Stay, { mode, at }: Passed): boolean {
+  private explores({ state: { counted }, at: nest }: Stay, { mode, at }: Passed): boolean {
     if (mode !== 'surface') return false;
     for (const place of counted) {
       const [wx, wz] = place.split('_').map(Number);
@@ -165,27 +204,66 @@ export class QuestKeeper {
   // ---- Quests -----------------------------------------------------------------------
 
   /** Those she is at and that there still are. */
-  private open({ profile: { quests } }: Quester): { readonly quest: Quest; readonly state: QuestState }[] {
-    return quests.flatMap((state) => {
-      const quest = state.status === 'open' ? questOf(state.id) : null;
+  private open({ profile }: Quester): { readonly quest: Quest; readonly state: QuestState }[] {
+    return questsOf(profile).flatMap((state) => {
+      const quest = state.status === 'open' && isHere(profile, state) ? questOf(state.id) : null;
       return quest === null ? [] : [{ quest, state }];
     });
   }
 
-  /** Everything she could have and hasn't had is hers from now on. */
+  /** Everything she could have and hasn't had is hers from now on. In the tutorial anthill that is one lesson, the next. */
   private offer(her: Quester, home: string): void {
-    const { quests } = her.profile, done = (id: string): boolean => quests.some((q) => q.id === id && q.status === 'done');
-    for (const quest of QUESTS) {
-      const { id, revision, after } = quest;
-      if (quests.length >= MOST_QUESTS || quests.some((q) => q.id === id) || !after.every(done) || !canBeDone(quest, home)) continue;
-      quests.push({ id, revision, nest: home, done: 0, status: 'open', counted: [] });
+    const { profile } = her, quests = questsOf(profile), has = (id: string): boolean => quests.some((q) => q.id === id && isHere(profile, q)), done = (id: string): boolean => quests.some((q) => q.id === id && q.status === 'done' && isHere(profile, q));
+    const take = ({ id, revision, goal }: Quest, nest: string): void => {
+      quests.push({ id, revision, nest, done: 0, status: 'open', counted: [] });
+      if (goal.do === 'use') this.out.hungry(her);
       this.out.changed(her);
+    };
+    if (isIn(profile)) {
+      const next = LESSON_QUESTS.find(({ id }) => !done(id));
+      if (next !== undefined && !has(next.id)) take(next, SCHOOL);
+    } else for (const quest of WORLD_QUESTS) {
+      const { id, after, was } = quest;
+      if (quests.length >= MOST_QUESTS || has(id) || !after.every(done) || !canBeDone(quest, home) || (profile.school.how === 'before' && was !== undefined && has(was))) continue;
+      take(quest, home);
     }
     this.of(her).climbs = this.open(her).flatMap(({ quest, state }) => {
       const top = quest.goal.do === 'climb' ? landmarkOf(state.nest) : null;
       return top === null ? [] : [{ quest, state, top, stood: 0 }];
     });
-    this.of(her).stays = this.open(her).flatMap(({ quest, state }) => (quest.goal.do === 'explore' || quest.goal.do === 'sleep' ? [{ quest, state, nest: homeOf(state.nest).at, slept: 0 }] : []));
+    this.of(her).stays = this.open(her).flatMap(({ quest, state }) => {
+      const spot = this.spotOf(quest, state);
+      return spot === null ? [] : [{ quest, state, ...spot, slept: 0, aloft: false }];
+    });
+  }
+
+  /** Where one is done that goes by where she is, or null: this one doesn't. */
+  private spotOf({ goal }: Quest, { nest }: QuestState): Pick<Stay, 'at' | 'height' | 'wide'> | null {
+    if (goal.do === 'go') return roomIn(goal.to);
+    if (goal.do === 'hop') return soilTop();
+    if (goal.do !== 'explore' && goal.do !== 'sleep') return null;
+    if (nest !== SCHOOL) return { at: homeOf(nest).at, height: 0, wide: HOME_WIDE };
+    const nursery = roomIn('nursery');
+    return { ...nursery, wide: nursery.wide + BESIDE };
+  }
+
+  // ---- The tutorial anthill -----------------------------------------------------------
+
+  /** She has come in, or begins again from nothing. The first time its lessons are hers as any quest is; on a visit they are a list of their own. `home`: the nest she lives in. */
+  enter(her: Quester, home: string): void {
+    const { profile } = her;
+    if (isVisiting(profile)) profile.visit = [];
+    this.offer(her, home);
+    this.out.changed(her);
+  }
+
+  /** And out again. What she hadn't come to in there doesn't follow her. `home`: the nest she lives in. */
+  leave(her: Quester, home: string): void {
+    const { profile } = her, { quests } = profile;
+    delete profile.visit;
+    for (let i = quests.length - 1; i >= 0; i -= 1) if (quests[i].nest === SCHOOL && quests[i].status !== 'done') quests.splice(i, 1);
+    this.offer(her, home);
+    this.out.changed(her);
   }
 
   /** Once more. */
@@ -197,11 +275,12 @@ export class QuestKeeper {
 
   private finish(her: Quester, quest: Quest, state: QuestState): void {
     if (state.status === 'done') return;
+    const { profile } = her, paid = !isVisiting(profile);
     state.status = 'done';
     state.done = quest.goal.count;
-    this.adds(her, 'quests', 1);
-    this.out.happened(her, { what: 'finished', who: her.id, quest: quest.id, xp: quest.xp });
-    this.out.reward(her, quest.xp, quest.growth);
+    if (paid) this.adds(her, 'quests', 1);
+    this.out.happened(her, { what: 'finished', who: her.id, quest: quest.id, xp: paid ? quest.xp : 0 });
+    if (paid) this.out.reward(her, quest.xp, quest.growth);
     this.out.changed(her);
     this.offer(her, homeOf(her.life.home).name);
   }
@@ -215,8 +294,12 @@ export class QuestKeeper {
 
   // ---- What adds up -------------------------------------------------------------------
 
-  /** A mouthful. `own`: what of it went into her own stomach, points. */
-  private takes(her: Quester, does: 'drink' | 'eat', what: Taken | null, own: number, worldMs: number): void {
+  private counts(her: Quester, does: Quest['goal']['do']): void {
+    for (const { quest, state } of this.open(her)) if (quest.goal.do === does) this.goesOn(her, quest, state);
+  }
+
+  /** A mouthful of so many points. `own`: what of it went into her own stomach. */
+  private takes(her: Quester, does: 'drink' | 'eat', what: Taken | null, amount: number, own: number, worldMs: number): void {
     const { points, times, bar } = TAKES[does], sitting = this.of(her)[does];
     if (worldMs - sitting.at > SITTING.apartSeconds * 1000) {
       sitting.took = 0;
@@ -229,7 +312,13 @@ export class QuestKeeper {
       sitting.counted = true;
       this.adds(her, times, 1);
     }
-    for (const { quest, state } of this.open(her)) if (quest.goal.do === does && what !== null && quest.goal.of.includes(what)) this.goesOn(her, quest, state);
+    const open = this.open(her);
+    for (const { quest, state } of open) if (quest.goal.do === does && what !== null && quest.goal.of.includes(what)) this.goesOn(her, quest, state);
+    // She has to have been full: what is over of the mouthful that fills her is no more than an overflow.
+    const saves = what !== 'crop' && amount - own > ROUNDING && own <= FULL * mostOf(her.life, bar);
+    // Whoever eats at the store in the middle of that lesson would be too full to use what she has saved.
+    if (what !== 'crop' && open.some(({ quest }) => quest.goal.do === 'use')) this.out.hungry(her);
+    for (const { quest, state } of open) if ((quest.goal.do === 'save' && saves) || (quest.goal.do === 'use' && what === 'crop')) this.goesOn(her, quest, state);
   }
 
   private adds(her: Quester, count: Count, amount: number): void {

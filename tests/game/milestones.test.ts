@@ -254,7 +254,7 @@ describe('milestones', () => {
 });
 
 it('costs next to nothing: 32 players, twenty times a second', () => {
-  const heard: Happened[] = [], keeper = new QuestKeeper({ reward: () => {}, happened: (_, h) => heard.push(h), changed: () => {}, counted: () => {} });
+  const heard: Happened[] = [], keeper = new QuestKeeper({ reward: () => {}, happened: (_, h) => heard.push(h), hungry: () => {}, changed: () => {}, counted: () => {} });
   const all = Array.from({ length: 32 }, (_, i): Quester => ({ id: `a${i}`, life: newLife(`a${i}`, 'worker', null, 'n:0'), profile: newProfile() }));
   for (const her of all) keeper.greet(her, 'n:0');
   const passed: Passed = { seconds: 0.05, worldMs: 0, at: beside(HOME, 90), height: 200, region: 'kealia', mode: 'surface', asleep: false, active: true, walked: 0.4, flown: 0 };

@@ -47,6 +47,8 @@ const { hurt: HURT, calm: CALM, setsOut: SETS_OUT, thinks: THINKS, keepsTo: KEEP
 const EVERY = 6, LOOKS_EVERY = 5, SEEN_FOR = 0.6;
 /** Seconds after she bit or held on to an animal that it is still her fight, and after she called about one that they go for it. */
 const HER_FIGHT = 3, HER_CALL = 45;
+/** So much faster than she whom they follow they may go, and it costs them no breath. */
+const WITH_HER = 1.15;
 /** cm: how near they stand to a player who has attacked her, between the two; and so far at a time they go home. */
 const BETWEEN = 2, A_WAY = 600;
 /** What the Queen says when they leave (Joshua, 2026-12-26). */
@@ -186,11 +188,14 @@ export class Guards {
     }
     const thought = this.clock();
     this.thought = thought - began;
-    for (const { w } of this.minds) {
+    for (const m of this.minds) {
+      const { w } = m;
       if (!w.close && (this.frame + w.n) % EVERY !== 0) continue;
-      const long = w.owed;
+      const long = w.owed, { body } = w, had = body.stamina, { spent } = body;
       w.owed = 0;
       w.tick(long);
+      // At the pace of somebody young a grown ant goes for as long as she has to. What costs her is running after her, and fighting.
+      if (m.aim === 'follows' && body.stamina < had && body.speed <= Math.max(f.her.speed * WITH_HER, 1)) Object.assign(body, { stamina: had, spent });
     }
     guards.tell(this.minds.filter((m) => m.aim !== 'beaten').map((m) => this.reportOf(m)));
     this.moved = this.clock() - thought;

@@ -20,8 +20,8 @@ import { gapOf, heightAt, holds, lying, nest, offHome, path, site, surface } fro
 
 export { gapOf, heightAt, holds, nest, offHome, site, surface, v3 };
 const island = testIsland();
-/** No ants at home, unless a test is about them. */
-export const QUIET: WorldSettings = { ...DEFAULT_SETTINGS, colonyWorkers: 0, colonyMajors: 0 };
+/** No ants at home and no tutorial, unless a test is about them. */
+export const QUIET: WorldSettings = { ...DEFAULT_SETTINGS, colonyWorkers: 0, colonyMajors: 0, requireTutorial: 0 };
 export const DT = 0.05;
 
 export interface PlayerOptions {
@@ -71,7 +71,7 @@ export class Player {
     this.her = newBody(kind, at, height ?? heightAt(at));
     this.link.onWake((to) => {
       const under = nest.under(to.wx, to.wz) && Math.hypot(to.wx - site.at.wx, to.wz - site.at.wz) < 30;
-      Object.assign(this.her, { at: to, height: (under ? nest.floorUnder(to.wx, nest.base - 2, to.wz, heightAt(to)) : null) ?? heightAt(to), mode: 'surface', speed: 0 });
+      Object.assign(this.her, { at: to, height: (under ? nest.floorUnder(to.wx, nest.base + nest.plan.rooms.find((r) => r.name === 'nursery')!.at.y, to.wz, heightAt(to)) : null) ?? heightAt(to), mode: 'surface', speed: 0 });
     });
     this.colony = new Colony({
       link: this.link, detail: { heightAt, lying, growing: () => [] }, home: { site, nest, holds } as unknown as ColonyOptions['home'], forage: { offers: () => [][Symbol.iterator]() as never, isBare: () => false },

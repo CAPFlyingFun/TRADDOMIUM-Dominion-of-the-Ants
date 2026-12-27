@@ -17,7 +17,7 @@ export const LINGERS = 0.45;
 const LEAP = 5;
 
 /** What the screen knows of her at every frame. The rest is worked out from how it changes. */
-export interface Sight extends Omit<Doing, 'seconds' | 'turned' | 'walked' | 'came' | 'drank' | 'ate' | 'fromFlask' | 'bitten'> {
+export interface Sight extends Omit<Doing, 'seconds' | 'turned' | 'walked' | 'came' | 'drank' | 'ate' | 'fromFlask' | 'bitten' | 'paced' | 'least'> {
   /** Which way the camera looks, degrees, and how far she has walked in this life, cm. */
   readonly bearing: number;
   readonly travelled: number;
@@ -27,6 +27,8 @@ export interface Sight extends Omit<Doing, 'seconds' | 'turned' | 'walked' | 'ca
   readonly held: number;
   /** How often she has bitten something in this game. */
   readonly bites: number;
+  /** The speed she has picked. */
+  readonly pace: string;
 }
 
 interface Kept {
@@ -43,7 +45,7 @@ function load(shelf: Shelf): Kept {
 
 /** Less than this isn't a mouthful: she may have grown. */
 const MOUTHFUL = 0.004;
-const NONE = { seconds: 0, turned: 0, walked: 0, came: 0, drank: false, ate: false, fromFlask: false, bitten: 0 } as const;
+const NONE = { seconds: 0, turned: 0, walked: 0, came: 0, drank: false, ate: false, fromFlask: false, bitten: 0, paced: false } as const;
 
 export class Lessons {
   private kept: Kept;
@@ -73,7 +75,7 @@ export class Lessons {
   pass(sight: Sight, dt: number): void {
     this.count(sight, dt);
     if (this.kept.off) return;
-    const doing: Doing = { ...sight, ...this.did };
+    const doing: Doing = { ...sight, ...this.did, least: Math.min(sight.food, sight.water) };
     if (this.now === null) {
       this.wait -= dt;
       if (this.wait > 0) return;
@@ -111,7 +113,8 @@ export class Lessons {
   }
 
   /** Has it still to be taught? */
-  private isNew({ id, quest, again }: Lesson, { quest: at, count }: Doing): boolean {
+  private isNew({ id, quest, again }: Lesson, { quest: at, count, school }: Doing): boolean {
+    if (quest === undefined && school) return false;
     if (quest !== undefined) return quest === at && count < 1 && (again === true || !this.passed.has(id));
     return !this.kept.learned.includes(id);
   }
@@ -128,6 +131,7 @@ export class Lessons {
     if (step > 0 && step < 20) did.walked += step;
     if (Math.abs(nearer) < LEAP) did.came = Math.max(0, did.came + nearer);
     did.bitten += Math.max(0, sight.bites - last.bites);
+    did.paced ||= sight.pace !== last.pace;
     const ate = sight.food - last.food > MOUTHFUL, drank = sight.water - last.water > MOUTHFUL, less = sight.held < last.held - 1e-6;
     if (less) did.fromFlask ||= ate || drank;
     else {
@@ -144,11 +148,12 @@ export class Lessons {
   }
 
   private learn(): void {
-    const { learned } = this.kept, { id, quest } = this.now as Lesson;
+    const { learned } = this.kept, { id, quest, teaches = [] } = this.now as Lesson;
     this.praised = true;
     this.since = 0;
     if (quest !== undefined) this.passed.add(id);
-    else if (!learned.includes(id)) this.keep({ ...this.kept, learned: [...learned, id] });
+    const fresh = [...(quest === undefined ? [id] : []), ...teaches].filter((what) => !learned.includes(what));
+    if (fresh.length > 0) this.keep({ ...this.kept, learned: [...learned, ...fresh] });
   }
 
   private end(pause: number = PAUSE): void {

@@ -9,11 +9,11 @@ import { KEEP_MS, openLocalWorld, type Identity, type WorldLink } from '../../sr
 import { spotOf } from '../../src/game/net/things';
 import { newHit } from '../../src/game/ground/surface';
 import { LAY } from '../../src/game/ground/things';
-import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
 import { birthSpot } from '../../src/game/nest/site';
 import { START } from '../../src/game/world/start';
 import { OX, OZ, pebble, place, rod } from './antsWorlds';
+import { OUTSIDE } from './netRig';
 
 const me: Identity = { playerId: 'p-anna', name: 'Anna', kind: 'flyer' };
 const breathe = async (): Promise<void> => {
@@ -55,7 +55,7 @@ function later(hours: number): void {
 describe('her own world', () => {
   it('is kept every few seconds and when it is left, and goes on from there after any time at all', async () => {
     const kept: RoomSave[] = [], keep = (w: RoomSave): void => void kept.push(JSON.parse(JSON.stringify(w)) as RoomSave);
-    const first = openLocalWorld({ identity: me, settings: DEFAULT_SETTINGS, saved: null, keep });
+    const first = openLocalWorld({ identity: me, settings: OUTSIDE, saved: null, keep });
     await first.ready;
     expect(first.stood).toBeNull();
     expect(Math.hypot(first.spawn.wx - birthSpot(0, 1).wx, first.spawn.wz - birthSpot(0, 1).wz), 'before the queen').toBeLessThan(0.05);
@@ -73,7 +73,7 @@ describe('her own world', () => {
     expect(kept.length).toBe(n);
 
     later(50);
-    const again = openLocalWorld({ identity: { ...me, kind: 'worker' }, settings: { ...DEFAULT_SETTINGS, sprintSpeed: 30 }, saved: kept.at(-1), keep });
+    const again = openLocalWorld({ identity: { ...me, kind: 'worker' }, settings: { ...OUTSIDE, sprintSpeed: 30 }, saved: kept.at(-1), keep });
     await again.ready;
     await breathe();
     expect(again.spawn.wx).toBeCloseTo(onTrunk.at.wx, 2);
@@ -91,7 +91,7 @@ describe('her own world', () => {
 
   it('puts her on the ground if she was flying, and does not remember the test helpers', async () => {
     let kept: RoomSave | null = null;
-    const link = openLocalWorld({ identity: me, settings: DEFAULT_SETTINGS, keep: (w) => { kept = w; } });
+    const link = openLocalWorld({ identity: me, settings: OUTSIDE, keep: (w) => { kept = w; } });
     await link.ready;
     const friend = link.guest?.({ playerId: 'helper-1', name: 'Helper', kind: 'flyer' }) as WorldLink;
     await friend.ready;
@@ -99,7 +99,7 @@ describe('her own world', () => {
     link.close();
     expect((kept as unknown as RoomSave).people.map((p) => p.player)).toEqual(['p-anna']);
     later(1);
-    const again = openLocalWorld({ identity: me, settings: DEFAULT_SETTINGS, saved: kept });
+    const again = openLocalWorld({ identity: me, settings: OUTSIDE, saved: kept });
     await again.ready;
     expect(again.stood).toBeNull();
     expect(again.spawn.wx).toBeCloseTo(onTrunk.at.wx, 2);
@@ -109,7 +109,7 @@ describe('her own world', () => {
   it('has room for several of hers, one at a time, each with her own place and life', async () => {
     let kept: RoomSave | null = null;
     const open = async (id: string, name: string): Promise<WorldLink> => {
-      const link = openLocalWorld({ identity: { ...me, playerId: id, name }, settings: DEFAULT_SETTINGS, saved: kept, keep: (w) => { kept = JSON.parse(JSON.stringify(w)) as RoomSave; } });
+      const link = openLocalWorld({ identity: { ...me, playerId: id, name }, settings: OUTSIDE, saved: kept, keep: (w) => { kept = JSON.parse(JSON.stringify(w)) as RoomSave; } });
       await link.ready;
       await breathe();
       return link;
@@ -135,13 +135,13 @@ describe('her own world', () => {
 
   it('is a new one when what was kept is rubbish, and forgets what was moved if the ground is laid out anew', async () => {
     for (const saved of [undefined, null, 7, 'x', {}, { format: 9, people: [] }]) {
-      const link = openLocalWorld({ identity: me, settings: DEFAULT_SETTINGS, saved });
+      const link = openLocalWorld({ identity: me, settings: OUTSIDE, saved });
       await link.ready;
       expect(Math.hypot(link.spawn.wx - birthSpot(0, 1).wx, link.spawn.wz - birthSpot(0, 1).wz), 'before the queen').toBeLessThan(0.05);
       link.close();
     }
     const host = new Host(0, { alone: true });
-    const base = { format: 1, at: 5, bornAt: 0, creator: 'p-anna', settings: DEFAULT_SETTINGS, joined: 1, people: [], things: [{ name: PEBBLE, n: 1, at: [0, 0, 0, 0] }] };
+    const base = { format: 1, at: 5, bornAt: 0, creator: 'p-anna', settings: OUTSIDE, joined: 1, people: [], things: [{ name: PEBBLE, n: 1, at: [0, 0, 0, 0] }] };
     expect(host.save(1)).toBeNull();
     expect(new Host(9, { alone: true, saved: { ...base, lay: LAY } }).save(9)?.things).toHaveLength(1);
     expect(new Host(9, { alone: true, saved: { ...base, lay: LAY + 1 } }).save(9)?.things).toHaveLength(0);

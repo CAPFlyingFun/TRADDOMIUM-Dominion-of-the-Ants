@@ -14,8 +14,9 @@ import { world, type WorldPoint } from '../../engine/world/coords';
 import { newBody, STILL, type AntBody } from '../ants/body';
 import { bodyLength, type AntKindId } from '../ants/kinds';
 import { stepAnt } from '../ants/motion';
-import { MARCH, RUSH, speedAt } from '../ants/paces';
+import { MARCH, RUSH, speedAt, strainOf } from '../ants/paces';
 import type { Repose } from '../ants/repose';
+import { tire } from '../ants/stamina';
 import { speedWith } from '../carry/weight';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import type { WorldSettings } from '../settings';
@@ -103,6 +104,8 @@ export class Walker {
   private readonly was = { wx: 0, wz: 0, height: 0, since: 0, tries: 0 };
   /** She has come to stand and needs no more steps. */
   private stands = false;
+  /** Her breath has been seen to in this tick: by the step she took, or by the animal she hangs on to. */
+  private breathed = false;
 
   constructor(readonly name: string, readonly n: number, readonly kind: AntKindId, private readonly grounds: Grounds) {
     this.body = newBody(kind, world(0, 0), 0);
@@ -407,6 +410,7 @@ export class Walker {
       share = push * (weighs > 0 ? speedWith(weighs, kind, settings) : 1);
     }
     const dt = Math.min(STEP, this.dt);
+    this.breathed = true;
     // Nobody gives an order to one who has lost her footing.
     if (body.mode === 'air') stepAnt(body, STILL, surface, settings, dt);
     else stepAnt(body, share === 0 ? STILL : { ...STILL, moveY: share, look: copy(v3(), look), right: copy(v3(), right), pace: body.spent ? Math.min(pace, MARCH) : pace, ...(turn === undefined ? {} : { turn }) }, surface, settings, dt);
@@ -472,6 +476,7 @@ export class Walker {
   clings(): void {
     this.route = null;
     this.stands = false;
+    this.breathed = true;
   }
 
   /** Lies down, sleeps or gets up. */
@@ -486,8 +491,13 @@ export class Walker {
   tick(dt: number): void {
     this.dt = dt;
     this.sips = null;
-    if (this.work === null) return;
-    if (this.work.next().done === true) this.work = null;
+    this.breathed = false;
+    if (this.work?.next().done === true) this.work = null;
+    if (this.breathed || this.body.mode !== 'surface') return;
+    // Whoever stands, lies or is moved along took no step, and gets her breath back or loses it all the same.
+    const { body, kind, grounds: { settings } } = this, strain = strainOf(kind, body.speed, settings);
+    if (strain > 0) tire(body, 'sprint', dt * strain);
+    else tire(body, 'ease', dt);
   }
 }
 

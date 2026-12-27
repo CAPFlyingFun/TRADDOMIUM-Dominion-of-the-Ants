@@ -11,6 +11,7 @@
  *   s:flower:12.-7.31    the plant in that place of the 16 m square's own grid (`objects/populate.ts`)
  *   s:dew:42518.-15240.0 a drop of dew, by its place in the grid they are thrown on (`dew.ts`)
  *   n:0                  the store of a nest (`nest/catalog.ts`)
+ *   s:spring:1.0.0       the spring in the tutorial anthill
  *   i:earthworm:9.-4.1   an animal that was brought down (`fight/`): only once it has been, and for a while
  *
  * From it the host knows about where it is without knowing the land: enough to say whether she can be at it. As with a
@@ -24,10 +25,11 @@ import type { ObjectFamily } from '../../engine/world/objects/families';
 import { SITES_PER_SIDE } from '../../engine/world/objects/populate';
 import type { ResourceKind } from '../../engine/world/ecology/resources';
 import type { CropKind } from '../life/crop';
-import { insectParts, sortOf, sourceParts } from '../life/names';
+import { insectParts, sortOf, sourceName, sourceParts } from '../life/names';
 import { roomOf } from '../nest/plan';
 import { siteOf } from '../nest/catalog';
-import { planOf } from '../nest/site';
+import { planOf, SCHOOL_SITE } from '../nest/site';
+import { isSchool } from '../school/contract';
 import { dewAt } from './dew';
 
 export type FoodId = keyof typeof foods.foods;
@@ -58,6 +60,11 @@ export const BITE = foods.bite, BITE_SECONDS = foods.biteSeconds;
 /** With less than this left, points, there is nothing to be had until some has come back. */
 export const DREGS = 5;
 
+/** Where water comes out of the wall in the tutorial anthill. */
+export const SPRING = sourceName('spring', 1, 0);
+/** What there is for those who learn never gets less, however many of them there are. */
+export const isEndless = (name: string): boolean => name === SPRING || isSchool(name);
+
 /** What a plant of this family offers, or null. */
 export const foodOfPlant = (family: string): FoodId | null => FOOD_IDS.find((id) => FOODS[id].plants.includes(family)) ?? null;
 
@@ -67,6 +74,7 @@ export function foodOf(name: string): FoodId | null {
   if (sortOf(name) === 'insect') return 'meat';
   const parts = sourceParts(name);
   if (parts === null) return null;
+  if (parts.of === 'spring') return name === SPRING ? 'spring' : null;
   if (parts.of === 'dew') return dewAt(parts.x, parts.z) !== null && parts.i === 0 ? 'dew' : null;
   const side = SITES_PER_SIDE[parts.of as ObjectFamily] as number | undefined;
   return side !== undefined && parts.i < side * side ? foodOfPlant(parts.of) : null;
@@ -84,6 +92,10 @@ export function placeOf(name: string, design: number): { readonly wx: number; re
     if (site === null) return null;
     const { at, wide } = roomOf(planOf(site, design), 'food');
     return { wx: site.at.wx + at.x, wz: site.at.wz + at.z, within: wide };
+  }
+  if (food === 'spring') {
+    const { at, wide } = roomOf(planOf(SCHOOL_SITE, design), 'spring');
+    return { wx: SCHOOL_SITE.at.wx + at.x, wz: SCHOOL_SITE.at.wz + at.z, within: wide };
   }
   if (food === 'dew') {
     const { at, wide } = dewAt(parts.x, parts.z) as NonNullable<ReturnType<typeof dewAt>>;

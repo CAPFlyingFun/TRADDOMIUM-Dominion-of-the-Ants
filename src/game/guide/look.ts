@@ -22,6 +22,10 @@ export interface Spot {
   readonly round: number;
   /** The nest it lies in, by name, or null: outside. */
   readonly inside: string | null;
+  /** What stands in a nest and is climbed: where that begins. */
+  readonly foot?: Standing;
+  /** A place to go to, and not a thing to be had. */
+  readonly go?: boolean;
 }
 
 /** So many squares round hers are looked through for a seed (16 cm each), and so many places of dew each way (60 cm). */
@@ -59,6 +63,19 @@ export function nearestSeed(store: Lying, { at, height }: Standing, most: number
         }
       }
     }
+  }
+  return best;
+}
+
+/** The nearest of the loose seeds of a nest. `under`: what lies higher than that, cm, is on the ground over it. */
+export function nearestLaid(store: Pick<Lying, 'lying'>, { at, height }: Standing, most: number, under: number, stored: (name: string) => boolean, inside: string, last: string | null): Spot | null {
+  let best: Spot | null = null, least = Infinity;
+  for (const { load, at: place } of store.lying.values()) {
+    if (load.look !== LOOK.seed || load.mg > most || place.height > under || stored(load.name)) continue;
+    const far = seemsFar(load.name, Math.hypot(place.wx - at.wx, place.height - height, place.wz - at.wz), last);
+    if (far >= least) continue;
+    least = far;
+    best = { name: load.name, what: 'Seed', at: world(place.wx, place.wz), height: place.height, round: load.size, inside };
   }
   return best;
 }

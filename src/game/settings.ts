@@ -82,12 +82,19 @@ export interface WorldSettings {
   /** And how many of each go about their business in a nest (`colony/`). */
   readonly colonyWorkers: number;
   readonly colonyMajors: number;
+  /**
+   * 1 or 0, for custom rooms and private servers one day (Joshua, 2026-12-26). `requireTutorial`: whoever is new hatches in the
+   * tutorial anthill (`school/`); without it she begins outside, a hatchling all the same. `allowSkipping`: she may go out before
+   * she has learned it all, and then gets nothing for it. The standard game has the first and not the second.
+   */
+  readonly requireTutorial: number;
+  readonly allowSkipping: number;
 }
 
 export type SettingId = keyof WorldSettings;
 
-/** Where a setting is listed. */
-export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight' | 'guard';
+/** Where a setting is listed. Those of a fight, of guardians and of the tutorial are on the DEV page. */
+export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight' | 'guard' | 'tutorial';
 
 export interface SettingSpec {
   readonly id: SettingId;
@@ -154,6 +161,8 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('guard', 'guardReplaced', 'A lost one is replaced after (0: never)', 'min', 10, 0, 60, 1, true),
   spec('guard', 'colonyWorkers', 'Colony: Workers', 'ants', 8, 0, 8, 1, true),
   spec('guard', 'colonyMajors', 'Colony: Majors', 'ants', 4, 0, 4, 1, true),
+  spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
+  spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),
 ]);
 
 /**
@@ -283,11 +292,12 @@ export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] 
 
 /**
  * THE TUNNEL OF A WORM (`fight/tunnel.ts`, `Burrow.ts`), cm. It is as wide as the worm is where it is thickest, and `spare` more all round; its rim is
- * rounded by `lip`, and it is dug `ahead` of its head. Its hollow is `farther` longer than the worm, so that all of it is in there, and keeps `apart` so far from a nest.
+ * rounded by `lip`, and it is dug `ahead` of its head. It goes `farther` in than the worm is long, so that all of it is in there, and on from there for as long as it is hurt, `most` in all; and keeps `apart` so far from a nest.
+ * Its walls are worked out in pieces about a `stretch` long, as far as the worm `sees` ahead.
  * One that is there already is used again by a worm no farther than `again` from its hole. It falls in when nothing has been going on in it for `falls` s and
  * nobody is nearer than `clear`. `dots`: how far apart the corners of its walls are, a share of how wide it is.
  */
-export const BURROW = Object.freeze({ spare: 0.15, lip: 0.3, ahead: 0.3, farther: 14, apart: 3, again: 25, falls: 900, clear: 300, dots: 0.4 });
+export const BURROW = Object.freeze({ spare: 0.15, lip: 0.3, ahead: 0.3, farther: 14, most: 130, stretch: 16, sees: 26, apart: 3, again: 25, falls: 900, clear: 300, dots: 0.4 });
 
 /**
  * HOLDING ON (`fight/grip.ts`). A grown worker's jaws hold `lasts` seconds on an animal as big as in its table that throws itself about as wildly
@@ -341,6 +351,13 @@ export const MAPS = Object.freeze({
  * Daylight is seen from 24 cm at the most, and catching up takes a few frames.
  */
 export const CAVE = Object.freeze({ sky: 7, sun: Object.freeze([9, 18] as const), base: 0.08, near: 0.46, reach: 5.5, ants: 2, wakes: 32 });
+
+/**
+ * LIGHT IN THE TUTORIAL ANTHILL, which has no daylight and is to be a friendly place: `glow` more than the dim light everywhere, and
+ * glowing fungus on its walls. A lamp has halved `reach` cm off, and `strong` is how bright it is close to. The nearest to her are
+ * lit: they come in over the last `fades` cm before one is among those. Of what `CAVE.ants` gives ants more, they get `ants` here: they are seen well enough.
+ */
+export const LAMPS = Object.freeze({ glow: 0.12, strong: 0.62, reach: 4.6, fades: 8, ants: 0.2 });
 
 /**
  * WHAT SHE DISCOVERS as she goes (`discovery/`), for the fog on the maps. `island`: so far round her, cm, the map of the island is known: 500 m. Walking it takes her
