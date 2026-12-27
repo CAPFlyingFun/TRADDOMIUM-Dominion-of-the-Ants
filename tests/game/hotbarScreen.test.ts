@@ -234,7 +234,8 @@ describe('the little menu', () => {
     touch(button('do-reserve'), 'pointerdown');
     expect([controls.read().reserve, controls.read().reserve]).toEqual([true, true]);
     touch(window, 'pointerup');
-    expect(controls.read().reserve).toBe(false);
+    // However short a tap was, it is one mouthful.
+    expect([controls.read().reserve, controls.read().reserve]).toEqual([true, false]);
     touch(host, 'pointerdown', 3, 600, 200);
     expect(one('.more-tray').hidden).toBe(true);
   });

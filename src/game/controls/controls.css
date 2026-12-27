@@ -132,8 +132,8 @@
 .is-ability.is-down > .ability-ring { color: #fff6e0; }
 /* Out of reach it is only quieter. What keeps her from it dims all of it, and says so in a corner. */
 .is-ability[data-state='far']:not(.is-down) > :is(.use-icon, span) { opacity: 0.55; }
-.is-ability:is([data-state='tired'], [data-state='busy'], [data-state='locked']):not(.is-down) { opacity: calc(0.6 * var(--see, 1)); }
-.is-ability:is([data-state='tired'], [data-state='busy'], [data-state='locked']):not(.is-down) > :is(.use-icon, span) { opacity: 0.55; }
+.is-ability:is([data-state='tired'], [data-state='busy'], [data-state='unequipped'], [data-state='locked']):not(.is-down) { opacity: calc(0.6 * var(--see, 1)); }
+.is-ability:is([data-state='tired'], [data-state='busy'], [data-state='unequipped'], [data-state='locked']):not(.is-down) > :is(.use-icon, span) { opacity: 0.55; }
 .is-ability[data-state='cooling'] > .use-icon { opacity: 0.4; }
 .use-why { position: absolute; right: 18%; top: 14%; color: #ffb27a; }
 .use-why svg { width: 13px; height: 13px; }

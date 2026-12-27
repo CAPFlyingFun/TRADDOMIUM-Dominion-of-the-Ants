@@ -17,6 +17,7 @@ const { newBody } = await import('../../src/game/ants/body');
 const { cockpit } = await import('../../src/game/controls/cockpit');
 const { Controls } = await import('../../src/game/controls/Controls');
 const { Hud } = await import('../../src/game/controls/Hud');
+const { MineBox } = await import('../../src/game/mine');
 const { goalsOf } = await import('../../src/game/controls/TravelPage');
 const { grownLife } = await import('../../src/game/life/life');
 const { HOME } = await import('../../src/game/nest/site');
