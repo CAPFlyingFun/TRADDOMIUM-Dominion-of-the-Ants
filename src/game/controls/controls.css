@@ -566,7 +566,7 @@
 .arrange-bar .arrange-shape { display: grid; place-items: center; padding: 0; width: 48px; color: var(--dim); }
 .arrange-shape svg { width: 24px; height: 24px; }
 .arrange-bar button[aria-pressed='true'], .arrange-bar button[aria-selected='true'] { border-color: var(--ember); color: var(--ink); background: rgba(238, 140, 42, 0.24); }
-.arrange .arrange-done { background: var(--ember); border-color: var(--ember); color: #24150a; }
+.arrange .arrange-done { flex: 1; background: var(--ember); border-color: var(--ember); color: #24150a; }
 
 /* ---- HUD designs -------------------------------------------------------- */
 
