@@ -2,6 +2,7 @@
  * THE LINE A TRAIL OF SCENT LIES ON, from her feet to where she is to go. In a nest it runs along the floor of the tunnels
  * (`nest/ways.ts`). Outside it goes straight over the ground, over pebbles and twigs, and the shortest way round what stands up too
  * high to be walked over without a thought (`round.ts`): a trail that winds without a reason only looks lost (Joshua, 2026-12-27).
+ * What only lies there it goes round as well where that is no great way, so that most of it is on the bare ground.
  *
  * It is felt out bit by bit, so that a frame does a little of it (`grow`). What there is of it can be shown already.
  *
@@ -12,7 +13,7 @@ import type { Nest } from '../nest/Nest';
 import type { NestWays } from '../nest/ways';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import { normalize, set, v3, type Vec3 } from '../vec';
-import { alongIt, lengthOf, wayRound, type Flat, type RoomAt } from './round';
+import { alongIt, lengthOf, wayOnGround, wayRound, type Flat, type Litter, type RoomAt } from './round';
 
 /** Somewhere on the line: x = wx, y = height, z = wz, the way up from what it lies on, and how far along it is, cm. */
 export interface Step {
@@ -29,6 +30,8 @@ export interface Place {
 /** What is asked of the world. */
 export interface PathWorld {
   readonly surface: SurfaceWorld;
+  /** What lies and stands on the ground, without the ground itself. Left out: ways go over whatever is low. */
+  readonly things?: SurfaceWorld;
   /** The nest that is dug, and the ways through it. */
   readonly nest: Nest;
   readonly ways: NestWays;
@@ -39,6 +42,9 @@ export interface PathWorld {
 const STRIDE = 1, SHORT = 0.7;
 /** What stands higher than this over the ground, cm, is gone round. */
 const TALL = 1.3;
+/** How much room there is beside what lies there is felt at this height over the ground, cm: a leaf that lies flat, or a crumb, is as good as ground. What still
+    is there at the other one isn't small. */
+const KNEE = 0.45, BIG = 0.4;
 /** So far it looks ahead before it goes on, cm, and so much of that it goes before it looks again: it bends in good time, and not when it is there. */
 const LOOKS = 42, GOES = 20;
 /** It turns no sharper than an ant does, radians a step, and makes for what is so far ahead on its way, cm. */
@@ -129,7 +135,7 @@ export class TrailPath {
 
   // ---- Over the ground --------------------------------------------------------
 
-  private *over(from: Place, { surface, heightAt }: PathWorld): Generator<undefined, void> {
+  private *over(from: Place, { surface, things, heightAt }: PathWorld): Generator<undefined, void> {
     const { at: goal } = this.to, spot = { x: from.at.wx, z: from.at.wz }, straight = Math.hypot(goal.wx - spot.x, goal.wz - spot.z), most = (straight / STRIDE) * PATIENCE + SPARE;
     this.long = straight;
     /** How much room there is here at an ant's height. */
@@ -137,6 +143,11 @@ export class TrailPath {
       const p = { wx: x, wz: z } as WorldPoint;
       return surface.nearest(p, heightAt(p) + TALL, hit).distance;
     };
+    const beside = (x: number, z: number, over: number, lies: SurfaceWorld): number => {
+      const p = { wx: x, wz: z } as WorldPoint;
+      return lies.nearest(p, heightAt(p) + over, hit).distance;
+    };
+    const litter: Litter | null = things === undefined ? null : { clear: (x, z) => Math.min(beside(x, z, KNEE, things), room(x, z)), big: (x, z) => beside(x, z, BIG, things) };
     /** On top of whatever lies here. */
     const down = (x: number, z: number): void => {
       const p = { wx: x, wz: z } as WorldPoint, ground = heightAt(p);
@@ -156,7 +167,7 @@ export class TrailPath {
       const left = Math.hypot(goal.wx - spot.x, goal.wz - spot.z);
       if (left < THERE) break;
       const far = Math.min(LOOKS, left - AT_IT), end = { x: spot.x + ((goal.wx - spot.x) * far) / left, z: spot.z + ((goal.wz - spot.z) * far) / left };
-      const line = far <= STRIDE ? null : yield* wayRound(spot, end, { x: goal.wx, z: goal.wz }, room);
+      const line = far <= STRIDE ? null : yield* (litter === null ? wayRound(spot, end, { x: goal.wx, z: goal.wz }, room) : wayOnGround(spot, end, { x: goal.wx, z: goal.wz }, room, litter));
       // The last bit is straight at it.
       const way: Flat[] = [{ ...spot }, ...(line ?? [{ x: goal.wx, z: goal.wz }])], long = lengthOf(way);
       // All of a way round is gone, and of a straight one only the first part.

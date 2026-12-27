@@ -62,6 +62,8 @@ export interface Way {
   readonly isLine: boolean;
   readonly isOver: boolean;
   readonly isShort: boolean;
+  /** It leads over the ground here, and not through a tunnel or up something. */
+  readonly onGround: boolean;
   grow(enough: () => boolean): boolean;
   follow(at: Place): void;
   ahead(cm: number): Step | null;
@@ -144,6 +146,10 @@ export class Route implements Way {
   /** The piece of it she is on leads through the nest. */
   get inNest(): boolean {
     return this.legs[this.leg].within;
+  }
+
+  get onGround(): boolean {
+    return !this.inNest;
   }
 
   /** What she is on is only a line, good for one nobody sees. */

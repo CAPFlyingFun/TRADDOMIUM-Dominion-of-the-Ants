@@ -9,11 +9,12 @@ import { Route, Trodden } from '../../src/game/colony/route';
 import { Walker, type Grounds } from '../../src/game/colony/Walker';
 import type { Hunt } from '../../src/game/fight/contract';
 import type { Load } from '../../src/game/ground/load';
+import type { Solid } from '../../src/game/ground/surface';
 import { squareMiddle, addressOf } from '../../src/game/ground/thingName';
 import type { Harvest, Remains } from '../../src/game/harvest/contract';
 import { planNest } from '../../src/game/nest/plan';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
-import { from, gapOf, heightAt, holds, Life, nest, offHome, path, site, surface, v3 } from './colonyRig';
+import { from, gapOf, heightAt, holds, laid, Life, nest, offHome, path, site, surface, v3 } from './colonyRig';
 
 const plan = nest.plan, floor = (name: string): { at: ReturnType<typeof offHome>; height: number } => {
   const r = plan.rooms.find((o) => o.name === name)!, at = offHome(r.at.x + 1.5, r.at.z);
@@ -49,6 +50,38 @@ describe('getting about', () => {
       // On her feet all the way, but for a pull or two over something she had got under.
       if (close) expect(gap).toBeLessThan(0.75);
       expect(w.inNest).toBe(holds(b.at, b.height + 0.3));
+    }
+  });
+
+  it('leads round what lies there, and over it without going round and round on its edge', () => {
+    // A worm across the way that is too long to go round, and she begins and ends on it (Joshua, 2026-12-27: they spun on the edge of the food).
+    const piece = (i: number): Solid => {
+      const a = offHome(100, -30 + i * 3), b = offHome(100, -27 + i * 3);
+      return { shape: 'capsule', kind: 'plant', ax: a.wx, ay: heightAt(a) + 0.35, az: a.wz, bx: b.wx, by: heightAt(b) + 0.35, bz: b.wz, ra: 0.45, rb: 0.45 };
+    };
+    laid.push(...Array.from({ length: 20 }, (_, i) => piece(i)));
+    try {
+      for (const [n, from, to] of [[1, out(99.5, 0), out(70, 4)], [2, out(100, 6), out(70, 0)], [3, out(100.4, -6), out(74, -20)], [4, out(120, 2), out(80, 0)]] as const) {
+        const w = new Walker(`c:n:0:${n}`, n, 'worker', grounds());
+        w.put(from.at, from.height + (Math.abs(from.at.wx - offHome(100, 0).wx) < 0.45 ? 0.8 : 0));
+        let turned = 0, most = 0, way: number | null = null, spot = w.body.at;
+        const took = walk(w, to, true, () => {
+          const { at, forward } = w.body, now = Math.atan2(forward.z, forward.x);
+          if (way !== null) turned += Math.atan2(Math.sin(now - way), Math.cos(now - way));
+          way = now;
+          if (Math.hypot(at.wx - spot.wx, at.wz - spot.wz) > 1) {
+            spot = at;
+            turned = 0;
+          }
+          most = Math.max(most, Math.abs(turned));
+        });
+        expect(took, w.tale.join()).not.toBeNull();
+        expect(took).toBeLessThan(45);
+        // Never all the way round within a centimetre.
+        expect(most, `${n}`).toBeLessThan(6);
+      }
+    } finally {
+      laid.length = 0;
     }
   });
 
@@ -231,7 +264,7 @@ describe('something dead lies near', () => {
       } else ask(who, what);
       return undefined;
     };
-    await life.run(240);
+    await life.run(330);
     expect(cuts.length).toBeGreaterThan(1);
     expect(asked.length).toBeGreaterThan(0);
     expect(asked[0]).toBe('m:1');

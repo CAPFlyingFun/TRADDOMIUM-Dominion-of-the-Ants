@@ -79,6 +79,8 @@ const MOVED = 12, AGAIN = 3;
 const PASSING = 45;
 /** This many plants a frame are looked over that weren't yet, and this many things are kept in mind before all is forgotten. */
 const AT_ONCE = 4, KEPT = 800;
+/** Seconds between two looks at what has been brought into the store. */
+const HANDED_IN = 0.4;
 /** A nest farther off than this, cm, has nothing to do with what was found round her. */
 const APART = 500;
 /** Dew is felt for from this high over the ground, cm. */
@@ -99,6 +101,10 @@ export class Forage {
   /** Some dew round her may still have to be set down. */
   private searching = false;
   private store: readonly Offer[] = [];
+  /** What else lies in the store: its seeds, and whatever was brought in, by her or by anybody else. All of it is the one store. */
+  private grain: readonly Offer[] = [];
+  private brought: readonly Offer[] = [];
+  private broughtAge = 0;
   private storeOf: readonly Lying[] | null = null;
   private storeAt: WorldPoint | null = null;
   private readonly here = { wx: NaN, wz: NaN };
@@ -186,7 +192,8 @@ export class Forage {
   private lookRound(body: AntBody, dt: number): void {
     const { detail, home, link } = this.options, { at, height, speed } = body;
     this.age += dt;
-    if (home.honey !== this.storeOf) this.stockUp(home.honey, home.water, home.site, at);
+    if (home.honey !== this.storeOf) this.stockUp(home.honey, home.water, home.grain, home.site, at);
+    this.seeBrought(dt);
     if (home.deep || height - detail.heightAt(at) > DROPS.high) {
       this.plants = this.dew = [];
       this.here.wx = NaN;
@@ -254,16 +261,37 @@ export class Forage {
   }
 
   /** The drops in the store of the nest that is dug. They are one source, however many there are. And in the tutorial anthill those of its spring. */
-  private stockUp(honey: readonly Lying[], water: readonly Lying[], { name, at: middle }: NestSite, { wx, wz }: WorldPoint): void {
+  private stockUp(honey: readonly Lying[], water: readonly Lying[], grain: readonly Lying[], { name, at: middle }: NestSite, { wx, wz }: WorldPoint): void {
     const near = (p: { readonly wx: number; readonly wz: number } | null): boolean => p === null || Math.hypot(p.wx - wx, p.wz - wz) < APART;
     // On her way from one nest to the next the ground under her stays as it is, and the dew where it lies.
     if (near(this.storeAt) || near(middle)) this.forget();
     this.storeOf = honey;
     this.storeAt = middle;
+    this.grain = grain.map((l) => ({ name, food: 'store', at: v3(l.at.wx, l.height + l.long * 0.2, l.at.wz), out: l.up, round: l.long * 0.4, flat: false, falls: 0, drop: false, inside: true }));
     this.store = [...honey, ...water].map((l) => {
       const round = l.long / 2, over = round * DROPS.flat * 0.7, wet = water.includes(l);
       return { name: wet ? SPRING : name, food: wet ? 'spring' : 'store', at: v3(l.at.wx + l.up.x * over, l.height + l.up.y * over, l.at.wz + l.up.z * over), out: l.up, round, flat: false, falls: 0, drop: true, inside: true };
     });
+  }
+
+  /** The pieces and seeds that were handed in and lie there. Until 2026-12-27 she could eat only at the drops, and stood hungry before what she had just brought. */
+  private seeBrought(dt: number): void {
+    const { home, detail, link } = this.options;
+    if (!home.inside) {
+      this.brought = [];
+      this.broughtAge = 0;
+      return;
+    }
+    if ((this.broughtAge -= dt) > 0) return;
+    this.broughtAge = HANDED_IN;
+    const { name } = home.site, all: Offer[] = [];
+    for (const thing of link.things.values()) {
+      const lies = thing.in === name ? detail.lying.lying.get(thing.name) : undefined;
+      if (lies === undefined) continue;
+      const { load: { size }, at } = lies;
+      all.push({ name, food: 'store', at: v3(at.wx, at.height, at.wz), out: v3(0, 1, 0), round: size * 0.7, flat: false, falls: 0, drop: false, inside: true });
+    }
+    this.brought = all;
   }
 
   /** So small as she is, she bumps into a drop and can stand on top of it (`slips` in `ground/surface.ts`). Made anew when one comes, goes or has got smaller. */
@@ -286,7 +314,7 @@ export class Forage {
     const { link, home } = this.options, { mouth } = this;
     let best: Offer | null = null, least = Infinity, bestHas = false;
     if (!idle) {
-      for (const list of [home.deep ? this.store : this.plants, home.deep ? [] : this.shown.map((s) => s.offer), home.inside ? this.store : [], this.carcass]) for (const o of list) {
+      for (const list of [home.deep ? this.store : this.plants, home.deep ? [] : this.shown.map((s) => s.offer), home.inside ? this.store : [], home.inside ? this.grain : [], this.brought, this.carcass]) for (const o of list) {
         const gap = gapTo(o, mouth);
         if (gap > reach) continue;
         // What she has before her comes before what is beside her or behind, and one with something in it before an empty one.

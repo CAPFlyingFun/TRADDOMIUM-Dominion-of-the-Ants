@@ -127,11 +127,13 @@ describe('the store in the nest', () => {
 class Phone {
   readonly asked: Ask[] = [];
   readonly stock = new Stock();
+  /** What was moved, by name: here only what was handed in. */
+  readonly things = new Map<string, { readonly name: string; readonly in?: string }>();
   now = 1000;
   life = newLife('a1', 'worker', null, 'n:0') as Life & { crop: InCrop[] };
   readonly me = 'a1';
   readonly link = this as unknown as WorldLink;
-  readonly home: { site: Pick<NestSite, 'name' | 'at'>; honey: readonly Lying[]; water: readonly Lying[]; deep: boolean; inside: boolean } = { site: { name: 'n:0', at: HOME }, honey: [], water: [], deep: false, inside: false };
+  readonly home: { site: Pick<NestSite, 'name' | 'at'>; honey: readonly Lying[]; water: readonly Lying[]; grain: readonly Lying[]; deep: boolean; inside: boolean } = { site: { name: 'n:0', at: HOME }, honey: [], water: [], grain: [], deep: false, inside: false };
   readonly body;
   readonly mouth = v3();
   readonly forage: Forage;
@@ -333,6 +335,34 @@ describe('the button', () => {
     expect(phone.asked).toEqual([{ ask: 'eat', from: 'n:0' }]);
     expect(phone.offers.every((o) => o.name === 'n:0')).toBe(true);
     expect(FOODS.store.fills).toBe('food');
+  });
+
+  it('in the store it is whatever lies there: its seeds, and the piece that was just handed in', () => {
+    const { at } = phone.body, y = phone.body.height, lies = { load: { size: 0.4 }, at: { wx: at.wx + 3, height: y + 0.2, wz: at.wz } }, { lying } = phone.ground.detail;
+    phone.home.grain = [{ at: world(at.wx, at.wz), height: y, up: v3(0, 1, 0), forward: v3(1, 0, 0), long: 0.3 } as unknown as Lying];
+    phone.home.honey = [];
+    phone.home.inside = phone.home.deep = true;
+    phone.life.food = 0.2;
+    phone.put(v3(at.wx - 0.2, y + 0.1, at.wz));
+    phone.run(0.1);
+    expect(cockpit.eat).toBe('eat');
+    // Before the piece, and it is still somebody's until it was handed in.
+    phone.put(v3(at.wx + 2.6, y + 0.2, at.wz));
+    phone.run(1);
+    expect(cockpit.eat).toBeNull();
+    (lying.lying as Map<string, unknown>).set('p:1', lies);
+    phone.things.set('p:1', { name: 'p:1' });
+    phone.run(1);
+    expect(cockpit.eat).toBeNull();
+    phone.things.set('p:1', { name: 'p:1', in: 'n:0' });
+    phone.run(1);
+    expect(cockpit.eat).toBe('eat');
+    phone.held = true;
+    phone.run(0.1);
+    expect(phone.asked).toEqual([{ ask: 'eat', from: 'n:0' }]);
+    // None of it is on the map or drawn as a drop.
+    expect(phone.offers.some((o) => o.name === 'n:0')).toBe(false);
+    (lying.lying as Map<string, unknown>).delete('p:1');
   });
 
   it('is the store of the nest she is in, and the dew round her stays where it is when that becomes another far off', () => {

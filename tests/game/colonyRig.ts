@@ -41,7 +41,7 @@ const stones: SolidSource = { solidsNear: ({ wx, wz }, y, r) => {
 export const surface = new CombinedSurface({ heightAt, nest }, stones);
 const ways = new NestWays(plan, nest.hollow);
 export const holds = (at: WorldPoint, height: number): boolean => nest.under(at.wx, at.wz) && nest.holds(at.wx, height, at.wz, heightAt(at));
-export const path = { surface, nest, ways, heightAt };
+export const path = { surface, things: new CombinedSurface({ heightAt: () => -1e9 }, stones), nest, ways, heightAt };
 export const offHome = (dx: number, dz: number): WorldPoint => world(site.at.wx + dx, site.at.wz + dz);
 const hit = newHit();
 /** How far somebody's feet are from what they stand on, cm. */

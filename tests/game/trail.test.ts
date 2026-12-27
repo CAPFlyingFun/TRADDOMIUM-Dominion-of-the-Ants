@@ -9,7 +9,7 @@ import { TRAIL } from '../../src/game/settings';
 import { TrailPath, type PathWorld } from '../../src/game/trail/path';
 import { Trails } from '../../src/game/trail/Trails';
 import { v3, type Vec3 } from '../../src/game/vec';
-import { OX, OZ, place, rod } from './antsWorlds';
+import { OX, OZ, pebble, place, rod, slab } from './antsWorlds';
 import { nestPlace, wayThrough } from './nestPlace';
 
 const long = (line: readonly Vec3[]): number => line.reduce((sum, p, i) => sum + (i === 0 ? 0 : Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y, p.z - line[i - 1].z)), 0);
@@ -121,6 +121,61 @@ describe('a trail over the ground', () => {
     path.grow(Infinity, never);
     expect(path.done).toBe(true);
     expect(path.steps[path.steps.length - 1].at.x - OX).toBeGreaterThan(38);
+  });
+
+  describe('where a lot lies about', () => {
+    const on = (solids: Parameters<typeof place>[0], to = 40): TrailPath => {
+      const { surface } = place(solids), { surface: things } = place(solids, () => -1e9), w: PathWorld = { surface, things, nest, ways, heightAt: (at) => surface.groundAt(at) };
+      const path = TrailPath.outside({ at: world(OX, OZ), height: 0 }, { at: world(OX + to, OZ), height: 0 }, w);
+      path.grow(Infinity, never);
+      return path;
+    };
+    /** How much of it is higher than the ground, 0..1. */
+    const lifted = ({ steps }: TrailPath): number => steps.filter((s) => s.at.y > 0.08).length / steps.length;
+
+    it('goes round a big thing that could be carried off, by the shorter side and without a bend too many', () => {
+      const path = on([pebble(20, 0.5, -0.4, 1.4, 0.8, 1.2)]);
+      expect(lifted(path)).toBe(0);
+      expect(path.steps.every((s) => s.at.z - OZ > -0.4)).toBe(true);
+      expect(path.long).toBeLessThan(41.5);
+      expect(weaves(path)).toBeLessThanOrEqual(2);
+      // Where nobody says what lies there, it goes over it.
+      const { path: over } = lay([pebble(20, 0.5, -0.4, 1.4, 0.8, 1.2)]);
+      over.grow(Infinity, never);
+      expect(lifted(over)).toBeGreaterThan(0);
+    });
+
+    it('keeps to the ground for the most part, goes over a small thing now and then, and never winds', () => {
+      let over = 0, met = 0, high = 0, all = 0;
+      for (let run = 0; run < 12; run += 1) {
+        const stones = Array.from({ length: 8 }, (_, i) => ({ x: 6 + i * 11 + run * 0.7, z: ((i * 1.37 + run * 0.61) % 0.8) - 0.4, r: 0.22 + 0.03 * (i % 4) })), path = on(stones.map(({ x, z, r }) => pebble(x, r * 0.7, z, r, r * 0.8, r)), 100);
+        for (const { x, z, r } of stones) {
+          // Between its steps as well: the smallest are narrower than one.
+          const passes = Math.min(...path.steps.slice(1).map(({ at }, i) => {
+            const from = path.steps[i].at, dx = at.x - from.x, dz = at.z - from.z, t = Math.max(0, Math.min(1, ((OX + x - from.x) * dx + (OZ + z - from.z) * dz) / (dx * dx + dz * dz || 1)));
+            return Math.hypot(from.x + dx * t - OX - x, from.z + dz * t - OZ - z);
+          }));
+          met += 1;
+          if (passes < r) over += 1;
+        }
+        high += lifted(path) * path.steps.length;
+        all += path.steps.length;
+        expect(path.long).toBeLessThan(104);
+        expect(Math.max(...path.steps.map((s) => Math.abs(s.at.z - OZ)))).toBeLessThan(2);
+      }
+      // Some three in ten.
+      expect(over / met).toBeGreaterThan(0.1);
+      expect(over / met).toBeLessThan(0.45);
+      expect(high / all).toBeLessThan(0.05);
+    });
+
+    it('goes straight on where there is no ground to be seen, and over a stick too long to go round', () => {
+      const leaves = Array.from({ length: 200 }, (_, i) => slab(4 + ((i * 2.9) % 34), 0.3, ((i * 5.3) % 60) - 30, 2.4, 0.03, 2.4)), under = on(leaves), stick = on([rod(20, 0.2, -30, 20, 0.2, 30, 0.3)]);
+      expect(under.long).toBeLessThan(48);
+      expect(under.steps[under.steps.length - 1].at.x - OX).toBeGreaterThan(38);
+      expect(stick.long).toBeLessThan(42.5);
+      expect(lifted(stick)).toBeGreaterThan(0);
+    });
   });
 
   it('is laid a little at a time, and no farther ahead than it is asked for', () => {

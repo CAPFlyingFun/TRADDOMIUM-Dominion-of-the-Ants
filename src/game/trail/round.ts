@@ -4,10 +4,16 @@
  * It goes along the straight way first, which is nearly always free. Where it isn't, the way round is looked for on a grid as fine as what stands there is
  * wide (A*), and that is pulled tight like a string: straight to where it just gets past, close by, and straight on.
  *
+ * WHAT ONLY LIES THERE could be walked over, but an ant goes on the ground where she can (Joshua, 2026-12-27: some seven times in ten, and never over a big
+ * thing that could be carried off): so it is gone round too, as long as that is no great way (`wayOnGround`). Three small things in ten she walks over, always
+ * the same ones, and where everything is covered she goes straight on over it.
+ *
  * All of it is a little work at a time: a `yield` is where a frame may stop.
  *
  * Pure.
  */
+import { stableHash } from '../../engine/world/random';
+
 /** Somewhere on the ground: wx and wz. */
 export interface Flat {
   readonly x: number;
@@ -33,6 +39,13 @@ const PATIENCE = 900, TRIES = 3, COARSER = 2.4;
 const SEES = 42;
 /** So many places are looked at before a frame may stop. */
 const PIECE = 6;
+/** Round what only lies there it is looked for no longer than this, in cells. */
+const BRIEFLY = 320;
+/** It may be so much longer than straight over it, cm, and besides so many times what is lying in the way: a small thing, and a big one. */
+const DETOUR = 0.8, FOR_SMALL = 1.2, FOR_BIG = 4;
+/** As wide as this at the most, cm, the room beside it counted in, a thing is small. So many of those are walked over. */
+const SMALL = 2.6, OVER = 0.3;
+const SALT = 0x0f007;
 
 const far = (a: Flat, b: Flat): number => Math.hypot(b.x - a.x, b.z - a.z);
 const between = (a: Flat, b: Flat, t: number): Flat => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
@@ -81,7 +94,7 @@ function* comesOut(from: Flat, to: Flat, room: RoomAt): Work<number | null> {
 }
 
 /** On a grid laid along the way from a to b. Null: there is none within reach. */
-function* search(a: Flat, b: Flat, cell: number, wide: number, room: RoomAt): Work<Flat[] | null> {
+function* search(a: Flat, b: Flat, cell: number, wide: number, room: RoomAt, patience: number): Work<Flat[] | null> {
   const long = far(a, b), ux = (b.x - a.x) / long, uz = (b.z - a.z) / long, n = Math.max(1, Math.round(long / cell)), by = long / n, side = Math.ceil(wide / cell), back = Math.ceil(wide / by), across = 2 * side + 1;
   const at = (i: number, k: number): Flat => ({ x: a.x + ux * i * by - uz * k * cell, z: a.z + uz * i * by + ux * k * cell });
   const name = (i: number, k: number): number => (i + back) * across + k + side;
@@ -122,7 +135,7 @@ function* search(a: Flat, b: Flat, cell: number, wide: number, room: RoomAt): Wo
   };
   push({ i: 0, k: 0, came: null, gone: 0, all: long });
   best.set(name(0, 0), 0);
-  for (let looked = 0; open.length > 0 && looked < PATIENCE; looked += 1) {
+  for (let looked = 0; open.length > 0 && looked < patience; looked += 1) {
     const c = pop();
     if (c.gone > (best.get(name(c.i, c.k)) as number)) continue;
     if (c.i === n && c.k === 0) {
@@ -186,9 +199,9 @@ function* leaves(way: readonly Flat[], goal: Flat, ahead: number, room: RoomAt):
 /**
  * The way from `a` toward `b`: where it leads, one place after the other, without `a` itself. One place: it is straight, and free as far as that.
  * More than one: round what stands there, as far as to where it can go straight on. Null: there is no way round, or `a` is in the middle of something.
- * `goal`: what it is on the way to in the end, behind `b`.
+ * `goal`: what it is on the way to in the end, behind `b`. `tries`, `patience`: how hard it is looked for.
  */
-export function* wayRound(a: Flat, b: Flat, goal: Flat, room: RoomAt): Work<Flat[] | null> {
+export function* wayRound(a: Flat, b: Flat, goal: Flat, room: RoomAt, tries = TRIES, patience = PATIENCE): Work<Flat[] | null> {
   const long = far(a, b), free = yield* gets(a, b, room, ROOM);
   if (free >= long) return [b];
   const hit = between(a, b, free / long), out = yield* comesOut(hit, goal, room);
@@ -196,11 +209,41 @@ export function* wayRound(a: Flat, b: Flat, goal: Flat, room: RoomAt): Work<Flat
   if (out === null) return free > 1 ? [hit] : null;
   const there = between(hit, goal, Math.min(1, out / far(hit, goal)));
   let cell = Math.min(BIGGEST, Math.max(SMALLEST, out / CELLS)), wide = out * WIDE + BESIDES;
-  for (let i = 0; i < TRIES; i += 1, cell *= COARSER, wide *= COARSER) {
-    const line = yield* search(hit, there, cell, wide, room);
+  for (let i = 0; i < tries; i += 1, cell *= COARSER, wide *= COARSER) {
+    const line = yield* search(hit, there, cell, wide, room, patience);
     if (line === null) continue;
     const way = yield* tight([a, ...line], room);
     return (yield* leaves(way, goal, Math.min(SEES, out + BESIDES), room)).slice(1);
   }
   return free > 1 ? [hit] : null;
+}
+
+/** What lies about, for a way that keeps to the ground. */
+export interface Litter {
+  /** The room there is here beside everything that lies or stands on the ground, and higher up beside what isn't small. As `RoomAt`. */
+  readonly clear: RoomAt;
+  readonly big: RoomAt;
+}
+
+/** The same way, but on the ground as far as that can be had: round what lies there, unless that is a great way round or it is one of those that are walked over. */
+export function* wayOnGround(a: Flat, b: Flat, goal: Flat, room: RoomAt, { clear, big }: Litter): Work<Flat[] | null> {
+  const long = far(a, b), free = yield* gets(a, b, clear, ROOM);
+  if (free >= long) return [b];
+  const hit = between(a, b, free / long), out = yield* comesOut(hit, goal, clear), end = far(hit, goal), past = out === null ? null : between(hit, goal, Math.min(1, out / end));
+  let small = out !== null && out <= SMALL;
+  // Of what lies there, how much is in the way, and is all of it low?
+  let covered = 0;
+  if (past !== null && out !== null) for (let s = 0, k = 1; s < out; s += FINE, k += 1) {
+    const p = between(hit, goal, Math.min(1, s / end));
+    if (clear(p.x, p.z) <= ROOM) covered += FINE;
+    if (small && big(p.x, p.z) <= 0) small = false;
+    if (k % PIECE === 0) yield;
+  }
+  const over = small && past !== null && stableHash(Math.round(hit.x / 3), Math.round(hit.z / 3), SALT) < OVER;
+  if (over && past !== null && (yield* gets(a, past, room, ROOM)) >= far(a, past)) return [past];
+  const round = past === null ? null : yield* wayRound(a, b, goal, clear, 1, BRIEFLY), straight = yield* wayRound(a, b, goal, room);
+  // No more than straight up to it: there is no way past.
+  if (round === null || (round.length === 1 && far(a, round[0]) + far(round[0], b) - long < 1e-6)) return straight;
+  const all = (way: readonly Flat[]): number => lengthOf([a, ...way]) + far(way[way.length - 1], goal);
+  return straight !== null && all(round) - all(straight) > DETOUR + covered * (small ? FOR_SMALL : FOR_BIG) ? straight : round;
 }

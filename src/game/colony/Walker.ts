@@ -60,6 +60,12 @@ const PULLS = 2.6, SLOWLY = 0.55;
 const REAL = 0.86;
 /** cm to the right of the middle that she keeps, so that two who meet pass each other. */
 const LANE = 0.42;
+/** Turned so far, radians, within so many cm, she is only going round in circles. */
+const DIZZY = 5.5, SPOT = 1;
+/** cm round a mouth of the nest that belong to its rim. */
+const RIM = 1.6;
+/** cm over the ground: at this height she feels whether something lies there. */
+const BESIDE = 0.35;
 /** Body lengths: how near to somebody she begins to go round her. */
 const ROUND = 1.5;
 /** rad/s: how fast one who only looks about turns. */
@@ -111,6 +117,8 @@ export class Walker {
   private pulls = 0;
   /** After something that moves: where she was a moment ago, since when, s, and how often she has not got on since. */
   private readonly was = { wx: 0, wz: 0, height: 0, since: 0, tries: 0 };
+  /** Where she was when she began to turn, how far she has turned since, radians, and which way she looks. */
+  private readonly spun = { wx: 0, wz: 0, turned: 0, way: 0 };
   /** She has come to stand and needs no more steps. */
   private stands = false;
   /** The pace she really goes at: it comes to the one she wants. And she has run herself short of breath. */
@@ -321,17 +329,24 @@ export class Walker {
   }
 
   /** One tick toward there on open ground: over the leaves, sticks and stones that lie in between, and round what stands there. */
-  across(to: Place, pace: number): void {
-    const { body, grounds: { surface }, length } = this, far = this.flatTo(to);
-    if (!this.close || body.mode !== 'surface' || far < 1e-3) return this.straightTo(to, pace);
+  across(to: Place, pace: number, push = 1): void {
+    const { body } = this, far = this.flatTo(to);
+    if (!this.close || body.mode !== 'surface' || far < 1e-3) return this.straightTo(to, pace, push);
     set(out, (to.at.wx - body.at.wx) / far, 0, (to.at.wz - body.at.wz) / far);
-    this.goRound(out, length);
-    normalize(set(out, out.x, 0, out.z), body.forward);
-    if (!isLittered(surface, body, out, length)) return this.straightTo(to, pace);
+    if (!this.clambers(out, far, pace, push)) this.straightTo(to, pace, push);
+  }
+
+  /** One tick that way over what lies there, `far` cm at the most, always on top of it. `way`: over the ground, one long. False: there is nothing there. */
+  private clambers(way: Vec3, far: number, pace: number, push = 1): boolean {
+    const { body, grounds: { surface }, length } = this;
+    this.goRound(way, length);
+    normalize(set(way, way.x, 0, way.z), body.forward);
+    if (!isLittered(surface, body, way, length)) return false;
     const at = v3(body.at.wx, body.height, body.at.wz), up = copy(v3(), body.up), forward = copy(v3(), body.forward);
-    const goes = Math.min(far, (body.speed + (this.speed(this.quickens(pace)) - body.speed) * (1 - Math.exp(-this.dt / STARTS))) * this.dt);
-    clamber(surface, out, goes, length, this.dt, at, up, forward);
+    const goes = Math.min(far, (body.speed + (this.speed(this.quickens(pace)) * push - body.speed) * (1 - Math.exp(-this.dt / STARTS))) * this.dt);
+    clamber(surface, way, goes, length, this.dt, at, up, forward);
     this.shift(at, up, forward, goes);
+    return true;
   }
 
   /** Along these places one after the other, through where no way is found for her: a worm's tunnel. What she can't get to in time she leaves out. */
@@ -350,6 +365,29 @@ export class Walker {
 
   forget(): void {
     this.route = null;
+  }
+
+  /** Is she in the nest, or so near to a way into it that the ground may be gone from under her at the next step? */
+  private isByMouth(): boolean {
+    const { body: { at }, grounds: { path: { nest } } } = this;
+    return this.inNest || nest.plan.mouths.some((m) => Math.hypot(at.wx - nest.at.wx - m.at.x, at.wz - nest.at.wz - m.at.z) < m.radius + RIM);
+  }
+
+  /** Has she turned all the way round without getting anywhere? */
+  private spins(): boolean {
+    const { spun, body: { at, forward } } = this, way = Math.atan2(forward.z, forward.x);
+    if (Math.hypot(at.wx - spun.wx, at.wz - spun.wz) > SPOT) Object.assign(spun, { wx: at.wx, wz: at.wz, turned: 0, way });
+    spun.turned += Math.atan2(Math.sin(way - spun.way), Math.cos(way - spun.way));
+    spun.way = way;
+    if (Math.abs(spun.turned) < DIZZY) return false;
+    spun.turned = 0;
+    return true;
+  }
+
+  /** Does nothing lie there that she would have to climb? */
+  private isBare(wx: number, wz: number): boolean {
+    const { things, heightAt } = this.grounds.path, at = world(wx, wz);
+    return things === undefined || things.nearest(at, heightAt(at) + BESIDE, hit).distance > BESIDE * 0.7;
   }
 
   flatTo({ at }: Place): number {
@@ -388,6 +426,8 @@ export class Walker {
       this.route = this.find(route.to);
       return 'waits';
     }
+    // Round and round on one spot: her feet don't find it, wherever that is.
+    if (this.spins() && this.pulls <= 0) this.pulls = PULLS;
     if (this.pulls > 0) {
       this.pull(route, pace);
       return 'goes';
@@ -398,14 +438,20 @@ export class Walker {
     if (next === null) return 'waits';
     set(out, next.at.x - body.at.wx, next.at.y - body.height, next.at.z - body.at.wz);
     // To the right of the middle, but for where the way ends.
-    const calm = Math.min(1, route.left / 6);
-    if (calm > 0.05 && Math.hypot(out.x, out.z) > 0.4) {
+    const calm = Math.min(1, route.left / 6), far = Math.hypot(out.x, out.z);
+    if (calm > 0.05 && far > 0.4) {
       cross(side, normalize(copy(a, out)), next.up);
-      set(out, out.x + side.x * this.lane * calm, out.y + side.y * this.lane * calm, out.z + side.z * this.lane * calm);
+      const { x, y, z } = side, k = this.lane * calm;
+      // Her way was laid clear of what lies about, and her side of it needn't be.
+      if (!route.onGround || this.isBare(next.at.x + x * k, next.at.z + z * k)) set(out, out.x + x * k, out.y + y * k, out.z + z * k);
     }
     this.stands = false;
+    const went = route.isShort ? 'waits' : 'goes', flat = Math.hypot(out.x, out.z);
+    // On open ground whatever lies there is crossed on top of it. Her feet alone would take her round its rim, and there round and round where the way leads down
+    // (Joshua, 2026-12-27: they spun on the edge of the food).
+    if (route.onGround && body.mode === 'surface' && flat > 0.05 && !this.isByMouth() && this.clambers(set(a, out.x / flat, 0, out.z / flat), flat, pace)) return went;
     this.step(out, 1, pace);
-    return route.isShort ? 'waits' : 'goes';
+    return went;
   }
 
   /** Right along her way, and not by what her feet find. */

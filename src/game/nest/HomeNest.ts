@@ -238,6 +238,11 @@ export class HomeNest {
     return this.residents.honey;
   }
 
+  /** The heaps of seeds there. */
+  get grain(): readonly Lying[] {
+    return this.residents.grain;
+  }
+
   /** And of the water that comes out of its wall, if any does. */
   water: readonly Lying[] = [];
 

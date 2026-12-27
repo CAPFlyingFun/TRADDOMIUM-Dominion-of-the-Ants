@@ -961,11 +961,14 @@ export class World {
 
   private readonly wayOf = (aim: Aim): ReturnType<Trails['wayOf']> => this.trails.wayOf(aim);
 
+  /** What lies and stands on the ground, by itself, and a worm as well. */
+  private readonly lying = new CombinedSurface(NO_GROUND, { solidsNear: (at, height, reach) => this.detail.solidsNear(at, height, reach) });
+
   /** What a trail is laid on. */
   private get trailGround(): PathWorld {
     const { home: { nest }, detail, surface } = this;
     if (this.nestWays?.nest !== nest) this.nestWays = { nest, ways: new NestWays(nest.plan, nest.hollow) };
-    return { surface, nest, ways: this.nestWays.ways, heightAt: (at) => detail.heightAt(at) };
+    return { surface, things: this.lying, nest, ways: this.nestWays.ways, heightAt: (at) => detail.heightAt(at) };
   }
 
   /** The nest, and whether there is anything to be seen outside it. */

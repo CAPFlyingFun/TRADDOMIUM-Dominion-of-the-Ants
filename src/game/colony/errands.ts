@@ -210,7 +210,12 @@ function* fills(w: Walker, c: Around, meal: Meal, ask: 'eat' | 'drink'): Work<bo
     set(mouth, at.wx + (f.x * MOUTH + up.x * HIGH) * l, height + (f.y * MOUTH + up.y * HIGH) * l, at.wz + (f.z * MOUTH + up.z * HIGH) * l);
     return Math.hypot(mouth.x - meal.at.x, mouth.y - meal.at.y, mouth.z - meal.at.z) - meal.round;
   }, to: Place = { at: world(meal.at.x, meal.at.z), height: meal.at.y };
-  if (w.close) for (let t = 0; t < 5 && gap() > 0.16; t += w.dt) {
+  // Up to it, and no longer than that brings her nearer: a drop is hard enough to stand on, and up there she would go round and round for what is under her.
+  if (w.close) for (let t = 0, since = 0, best = Infinity; t < 5 && since < 0.4 && gap() > 0.16; t += w.dt, since += w.dt) {
+    if (gap() < best - 0.02) {
+      best = gap();
+      since = 0;
+    }
     w.straightTo(to, 2);
     yield;
   }
@@ -341,7 +346,7 @@ function* escorts(w: Walker, c: Around): Work {
       w.doing = 'escorts';
       w.forget();
       // She stops when the other one does, or she would dance round her.
-      if (far > (b.speed > 0.5 ? 0.5 : 1.6)) w.straightTo(to, far > 3 ? ALERT : DAILY, Math.min(1, far / (1.5 * l)));
+      if (far > (b.speed > 0.5 ? 0.5 : 1.6)) w.across(to, far > 3 ? ALERT : DAILY, Math.min(1, far / (1.5 * l)));
       else {
         yield* w.rests();
         continue;

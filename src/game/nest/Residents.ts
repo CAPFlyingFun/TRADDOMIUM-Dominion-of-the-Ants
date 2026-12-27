@@ -233,6 +233,11 @@ export class Residents {
     return this.in_.honey;
   }
 
+  /** The seeds in it. */
+  get grain(): readonly Lying[] {
+    return this.in_.seeds;
+  }
+
   dispose(): void {
     this.gone = true;
     this.queen.dispose();

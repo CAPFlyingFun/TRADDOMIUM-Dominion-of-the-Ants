@@ -126,7 +126,7 @@ export class CallState {
       if (far > numbers.there * 2) w.chase({ at: her.at, height: her.height }, w.hastens(far), 7);
       else if (w.flatTo(side) > (w.body.speed > 0.3 ? 0.5 : 1.8)) {
         w.forget();
-        w.straightTo(side, w.flatTo(side) > 4 ? ALERT : DAILY, Math.min(1, w.flatTo(side) / 1.2));
+        w.across(side, w.flatTo(side) > 4 ? ALERT : DAILY, Math.min(1, w.flatTo(side) / 1.2));
       } else {
         yield* w.turns(v3(her.at.wx - w.body.at.wx, 0, her.at.wz - w.body.at.wz));
         yield* w.rests();

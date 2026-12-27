@@ -106,6 +106,7 @@ class Behind implements Way {
   private along = 0;
   private piece = -1;
   off = 0;
+  readonly onGround = false;
   /** cm she stays behind. */
   behind = 0;
 
