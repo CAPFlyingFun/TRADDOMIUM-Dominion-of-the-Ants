@@ -8,7 +8,7 @@
  *   PLACE  there is such a place on such an animal, and nobody else holds on there (`APART`), or right beside it.
  *   BREATH what it takes is reckoned here too, and so is what holding on takes a second. She may have less than that, never more. When nothing can be left she has to let go.
  *
- * Nestmates are walked by a phone and go by their own rules (`colony/calls.ts`). Of these only where they hold on is kept, so that everybody has a place of her own.
+ * Nestmates and guardians are walked by a phone and go by their own rules (`colony/calls.ts`, `guard/`). Of these only where they hold on is kept, so that everybody has a place of her own.
  *
  * Pure. The server runs this file.
  */
@@ -17,6 +17,7 @@ import { bodyLength, type Living } from '../ants/kinds';
 import { drainOf } from '../fight/grip';
 import { APART } from '../fight/Holds';
 import { PLACES } from '../fight/prey';
+import { guardPartsOf } from '../guard/contract';
 import { insectParts } from '../life/names';
 import type { WorldSettings } from '../settings';
 import type { Deed, Target } from './deeds';
@@ -28,7 +29,7 @@ export interface Claimant extends Living {
   readonly height: number;
   /** She can do nothing: she lies dead, or isn't there yet. */
   readonly down: boolean;
-  /** A nestmate. */
+  /** A nestmate or a guardian. */
   readonly mate: boolean;
 }
 
@@ -106,9 +107,10 @@ export class Referee {
     for (const book of this.books.values()) if (book.held?.on === on) book.held = null;
   }
 
-  /** She is somewhere else now, or not here at all. */
+  /** She is somewhere else now, or not here at all, and those who go with her with her. */
   forget(who: string): void {
     this.books.delete(who);
+    for (const other of [...this.books.keys()]) if (guardPartsOf(other)?.owner === who) this.books.delete(other);
   }
 
   // ---------------------------------------------------------------------------------------

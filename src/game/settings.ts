@@ -81,6 +81,14 @@ export interface WorldSettings {
   readonly gripStrength: number;
   readonly gripStamina: number;
   readonly gripTime: number;
+  /** Who goes with a young one (`guard/`): so many workers and soldiers, until this stage (its number, a hatchling's being 0), and minutes she plays until one who was lost is replaced, 0 being never. */
+  readonly guardWorkers: number;
+  readonly guardMajors: number;
+  readonly guardUntil: number;
+  readonly guardReplaced: number;
+  /** And how many of each go about their business in a nest (`colony/`). */
+  readonly colonyWorkers: number;
+  readonly colonyMajors: number;
   /**
    * 1 or 0, for custom rooms and private servers one day (Joshua, 2026-12-26). `requireTutorial`: whoever is new hatches in the
    * tutorial anthill (`school/`); without it she begins outside, a hatchling all the same. `allowSkipping`: she may go out before
@@ -92,8 +100,8 @@ export interface WorldSettings {
 
 export type SettingId = keyof WorldSettings;
 
-/** Where a setting is listed. Those of a fight, of her breath and of the tutorial are on the DEV page. */
-export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight' | 'stamina' | 'tutorial';
+/** Where a setting is listed. Those of a fight, of guardians, of her breath and of the tutorial are on the DEV page. */
+export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight' | 'guard' | 'stamina' | 'tutorial';
 
 export interface SettingSpec {
   readonly id: SettingId;
@@ -157,6 +165,13 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('fight', 'gripStrength', 'Holding on: strength', '×', 1, 0.2, 4, 0.1, true),
   spec('fight', 'gripStamina', 'Holding on: stamina cost', '×', 1, 0, 4, 0.1, true),
   spec('fight', 'gripTime', 'Holding on: time to take hold', 's', abilities.grip.hold, 0.2, 4, 0.1, true),
+  // Joshua, 2026-12-26: two workers and a major until Sub-adult, and eight and four at home. On the DEV page as well.
+  spec('guard', 'guardWorkers', 'Guardians: Workers', 'ants', 2, 0, 4, 1, true),
+  spec('guard', 'guardMajors', 'Guardians: Majors', 'ants', 1, 0, 3, 1, true),
+  spec('guard', 'guardUntil', 'They leave at stage: 2 Adolescent, 3 Sub-adult, 4 Adult', '', 3, 2, 4, 1, true),
+  spec('guard', 'guardReplaced', 'A lost one is replaced after (0: never)', 'min', 10, 0, 60, 1, true),
+  spec('guard', 'colonyWorkers', 'Colony: Workers', 'ants', 8, 0, 8, 1, true),
+  spec('guard', 'colonyMajors', 'Colony: Majors', 'ants', 4, 0, 4, 1, true),
   spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
   spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),
 ]);

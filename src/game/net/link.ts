@@ -22,6 +22,7 @@ import type { Vec3 } from '../vec';
 import { Host, type RoomSave } from './Host';
 import { HostedLink } from './HostedLink';
 import { localWire } from './loopback';
+import type { GuardLine } from './GuardLine';
 import type { MateLine } from './MateLine';
 import { STEP_MS, type Regions, type Trial } from './protocol';
 import type { ThingState, WireHold, WireSpot } from './things';
@@ -82,6 +83,9 @@ export interface WorldLink {
   readonly mates: MateLine;
   /** Those of them that another phone walks, where to draw them right now. */
   matesAbout(): readonly RemoteAnt[];
+  /** Those who go with my ant while she is young (`guard/`), and those who go with somebody else, where to draw them right now. */
+  readonly guards: GuardLine;
+  guardsAbout(): readonly RemoteAnt[];
   /** The host said no and this is where she really is. */
   onCorrection(cb: (pose: AntPose) => void): () => void;
   /** My own id in this world, as in `ThingState.by`. */

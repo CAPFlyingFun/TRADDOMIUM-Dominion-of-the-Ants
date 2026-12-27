@@ -20,7 +20,7 @@ import type { WireHold, WireSpot } from './things';
 /** Where they are is told this often, ms, when others may be looking, and in a world of one's own, where it is only written down. */
 const TOLD_MS = 100, ALONE_MS = 1_000;
 /** Their colour on the screen, where names are shown. */
-const COLOUR = '#d9b08c';
+export const MATE_COLOUR = '#d9b08c';
 
 /** The nest whose ants this phone walks. */
 export interface Walks {
@@ -174,7 +174,7 @@ export class MateLine {
     if (this.walks?.nest === nest) return;
     if (this.crowdOf !== nest) {
       this.crowdOf = nest;
-      this.crowd.setPeople(folkOf(nest).kinds.map((ant, i) => ({ id: mateName(nest, i + 1), name: 'Nestmate', ant, color: COLOUR })));
+      this.crowd.setPeople(folkOf(nest).kinds.map((ant, i) => ({ id: mateName(nest, i + 1), name: 'Nestmate', ant, color: MATE_COLOUR })));
     }
     for (const { n, pose } of mates) this.crowd.hear(mateName(nest, n), stampMs, pose, hostNow);
   }

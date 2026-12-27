@@ -886,13 +886,13 @@ describe('the menu panel', () => {
 
   it('lists every setting, and only the ones in the game can be moved', () => {
     screen();
-    const live = SETTING_SPECS.filter((s) => s.live), tried = live.filter((s) => s.group === 'fight' || s.group === 'stamina'), later = live.filter((s) => s.group === 'tutorial');
+    const live = SETTING_SPECS.filter((s) => s.live), tried = live.filter((s) => s.group === 'fight' || s.group === 'stamina' || s.group === 'guard'), later = live.filter((s) => s.group === 'tutorial');
     expect(ui.querySelectorAll('.set-world .set-dial')).toHaveLength(live.length - tried.length - later.length);
     // Whether the tutorial has to be gone through is for custom rooms one day, and only on the DEV page so far.
     expect(later).toHaveLength(2);
     expect(ui.querySelector('.set-world')?.textContent).not.toMatch(/tutorial/i);
-    // How a worm fights and what running costs are tried out on the DEV page, where there is one.
-    expect(tried).toHaveLength(10);
+    // How a worm fights, what running costs and who goes with a young one are tried out on the DEV page, where there is one.
+    expect(tried).toHaveLength(16);
     const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onLeave: () => {}, onRecord: () => {}, version: 'v' });
     expect(h.element.querySelectorAll('.set-dev .set-dial')).toHaveLength(tried.length);
     h.dispose();

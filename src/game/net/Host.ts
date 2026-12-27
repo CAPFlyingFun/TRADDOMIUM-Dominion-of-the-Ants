@@ -36,6 +36,9 @@
  * phone walks them, and what they do is asked for in their name and decided like a player's. They take no seats, have no
  * quests, and are no players to anybody.
  *
+ * WHO GOES WITH A YOUNG ONE is kept with her (`guard/Escort.ts`): there is one set of guardians to a character, whoever asks. Her own
+ * phone walks them. If there was fighting a moment ago and her phone says goodbye, she and they stand there as after a broken connection.
+ *
  * WHO HEARS OF WHAT. Everybody shares one island, but a phone is told only of the ants, of
  * what was moved and eaten, and of what happened within 300 m of its own ant
  * (`Surroundings.ts`). How many are in each region everybody may know.
@@ -60,6 +63,9 @@ import { Household, leavesOf, type HouseSave, type Mate } from '../colony/Househ
 import { Referee } from '../abilities/Referee';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { foodOf, placeOf } from '../forage/foods';
+import { guardPartsOf } from '../guard/contract';
+import { Escort, type EscortSave } from '../guard/Escort';
+import { Quarrels, sideOf } from '../guard/rules';
 import { MOST_SOURCES, readSource, type SourceState } from '../forage/Stock';
 import { readCarcass, type CarcassState, type Left } from '../harvest/carcass';
 import { isPiece, pieceName } from '../harvest/contract';
@@ -95,7 +101,7 @@ import { CRUMBS, LAY } from '../ground/things';
 import { ClockLine } from './ClockLine';
 import { AIR, OUT_OF_SIGHT, SPEED_STEPS, STEPS_PER_CM, SURFACE, WATER, copyWirePose, newWirePose, readPose, sameWirePose, type WirePose } from './pose';
 import {
-  CLAIM, CLAIM_BYTES, CLAIM_MS, MATES, MATES_SEEN, PING, PING_BYTES, PROTOCOL, ViewWriter, readMates, readPhoneMessage, viewOf, writeClock, writeCorrection, writeMates,
+  CLAIM, CLAIM_BYTES, CLAIM_MS, GUARDS, MATES, MATES_SEEN, PING, PING_BYTES, PROTOCOL, ViewWriter, readGuards, readMates, readPhoneMessage, viewOf, writeClock, writeCorrection, writeGuards, writeMates,
   type Hello, type HostMessage, type MateDeed, type Person, type PhoneMessage, type Regions, type RoomState, type SorryReason,
 } from './protocol';
 import { HEARD_WITHIN, missingFrom, Surroundings } from './Surroundings';
@@ -172,6 +178,11 @@ const TIDY_MS = 5_000;
 // ---- Nestmates -------------------------------------------------------------------
 /** cm. Whoever is nearer to a nest than this is told where its ants are: farther than anybody sees one, and they go about near it. */
 export const MATES_WITHIN = 2_500;
+// ---- Guardians --------------------------------------------------------------------
+/** Whoever comes near enough to somebody's guardians, as near as to a nest's ants, is told of them this soon, ms. */
+const LOOK_MS = 250;
+/** She has come into the world, or from a journey, so lately that whoever is with her came with her, ms. */
+const ARRIVED_MS = 5_000;
 
 // ---- Living ---------------------------------------------------------------------
 /** However long the host was held up, no more than this of anybody's life goes by at once, ms. */
@@ -249,6 +260,8 @@ export interface RoomSave {
     readonly profile?: Profile;
     /** The host had put her there, and her phone hadn't said yet how high that is: home, or at the end of a journey. */
     readonly put?: Put;
+    /** Those who go with her. Left out by worlds from before there were any (up to v3.0.53), and by whoever never had any. */
+    readonly escort?: EscortSave;
   }[];
 }
 
@@ -277,6 +290,8 @@ export interface Connection {
   readonly around: Surroundings;
   /** @internal The nests whose ants it is told of, and has been told all of. */
   readonly nests: Set<string>;
+  /** @internal Whose guardians it has been told of, by that player's id, and which state of them. */
+  readonly guards: Map<string, number>;
 }
 
 /** Whoever does something: a player or a nestmate. */
@@ -347,6 +362,10 @@ interface Member extends Kept {
   /** When she was last in a fight, and when she last bit the husk in the tutorial anthill. Whatever will hurt her has to say so in the first. */
   foughtAt: number;
   practisedAt: number;
+  /** Those who go with her, when her phone last said where they are, and when she last had no place yet: she had just come into the world or was on a journey. */
+  readonly escort: Escort;
+  guardedAt: number;
+  cameAt: number;
 }
 
 /** Her life as it is told to her own phone: whose she is stays here, for that is what lets a phone take its seat back. */
@@ -357,6 +376,11 @@ const hasBegun = ({ life, profile }: Member): boolean => life.growth >= HARDLY_G
 
 /** What she is and how grown: how fast and how high she can go follows from that. */
 const antOf = ({ ant, life }: Pick<Member, 'ant' | 'life'>): Living => ({ kind: ant, growth: life.growth });
+
+const escortOf = ({ escort }: Member): { readonly escort?: EscortSave } => {
+  const saved = escort.save();
+  return saved === null ? {} : { escort: saved };
+};
 
 const MOST_SEATS = 64;
 const HALF_ISLAND = (ISLAND_SPAN / 2) * STEPS_PER_CM;
@@ -424,6 +448,9 @@ export class Host {
 
   /** What everybody does with her abilities, and who holds on to what. */
   private readonly referee = new Referee();
+  /** Who has hurt whom lately, and who began it. */
+  private readonly quarrels = new Quarrels();
+  private lookedAt = -Infinity;
 
   private readonly alone: boolean;
   /** Only kept, from one save to the next. */
@@ -489,7 +516,7 @@ export class Host {
   connect(port: HostPort, nowMs: number): Connection {
     const link: Connection = {
       port, member: null, open: true, since: nowMs, heardAt: nowMs, tokens: LUMP, tokensAt: nowMs, strikes: 0,
-      shown: new Uint32Array(MOST_SEATS), shownAt: new Float64Array(MOST_SEATS), repeats: new Uint8Array(MOST_SEATS), nests: new Set(),
+      shown: new Uint32Array(MOST_SEATS), shownAt: new Float64Array(MOST_SEATS), repeats: new Uint8Array(MOST_SEATS), nests: new Set(), guards: new Map(),
       around: new Surroundings({
         things: this.moved, sources: () => this.keeper.stock.list(this.worldNow()), source: (name) => this.keeper.stock.now(name, this.worldNow()),
         sourceAt: (name) => this.sourceAt(name), sees: (id) => this.isShown(link, id), send: (message) => port.send(message),
@@ -566,6 +593,7 @@ export class Host {
         return true;
       }
       if (raw[0] === MATES) return this.onMates(link.member, raw, nowMs);
+      if (raw[0] === GUARDS) return this.onGuards(link.member, raw, nowMs);
       return false;
     }
     const message = readPhoneMessage(raw);
@@ -699,6 +727,7 @@ export class Host {
       ...(member.stood === null ? {} : { stood: member.stood }), ...(member.put === 'travel' ? { travelled: true } : {}), ...(this.carcasses.size > 0 || this.tunnel !== null ? { remains: this.left() } : {}),
     });
     link.around.greet();
+    this.tellGuards(member, nowMs);
   }
 
   private newMember(player: string, id: string, name: string, ant: AntKindId, nowMs: number, life: Life, profile = newProfile()): Member {
@@ -708,7 +737,7 @@ export class Host {
       pose: newWirePose(), footing: newWirePose(), hasPlace: false, placed: false, stood: null, freeHeight: true, put: null, movedAt: nowMs, arrivedAt: -Infinity,
       budget: 0, fall: 0, budgetAt: nowMs, agreedAt: nowMs, creditUntil: 0,
       correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airMs: null, airFrom: 0, version: 0, holding: null, laid: null,
-      profile, profileNews: null, profileAt: nowMs, walked: 0, flown: 0, activeAt: nowMs, foughtAt: -Infinity, practisedAt: -Infinity,
+      profile, profileNews: null, profileAt: nowMs, walked: 0, flown: 0, activeAt: nowMs, foughtAt: -Infinity, practisedAt: -Infinity, escort: new Escort(id), guardedAt: nowMs, cameAt: -Infinity,
     };
   }
 
@@ -718,7 +747,10 @@ export class Host {
     member.stood = null;
     if (member.hasPlace && (again || this.alone || nowMs - member.seenAt <= RETURN_MS)) {
       if (member.placed && pose.mode !== AIR && pose.mode !== WATER) member.stood = [pose.x, pose.height, pose.z, pose.turn];
-    } else this.putHome(member);
+    } else {
+      this.putHome(member);
+      member.escort.travels(pose, true);
+    }
     if (!again) member.placed = false;
     pose.speed = 0;
     const seat = this.seats.indexOf(null);
@@ -782,7 +814,8 @@ export class Host {
 
   private onBye(link: Connection, member: Member, nowMs: number): void {
     this.hangUp(link, nowMs);
-    this.leaveSeat(member);
+    // Nobody is out of a fight because she closes the game: she stands there for as long as one whose connection broke (`HOLD_MS`).
+    if (this.alone || !member.escort.inDanger) this.leaveSeat(member);
   }
 
   /** Give up on phones that went quiet, places held too long, and people gone for half a year. */
@@ -1071,14 +1104,16 @@ export class Host {
 
   /** What one of them does: only the phone that walks her may ask for it. */
   private onDeed(link: Connection, walker: Member, who: string, does: MateDeed, nowMs: number): void {
-    const mate = this.homes.mate(who), worldMs = this.worldMs(nowMs);
+    const mate = this.homes.mate(who), worldMs = this.worldMs(nowMs), guard = guardPartsOf(who);
+    // Of a guardian the host has to know only where she holds on. The rest of what she does shows in where she is.
+    if (guard?.owner === walker.id && does.kind === 'ask' && does.ask.ask === 'ability') this.onHelper(who, walker.escort.guards.find((g) => g.n === guard.n), does.ask, nowMs);
     if (mate === undefined || this.homes.walkerOf(mate.nest) !== walker) return;
     if (does.kind === 'grab') this.onGrab(link, mate, does.name, does.hold);
     else if (does.kind === 'drop') this.letGo(mate, does.at, false, walker);
     else if (does.ask.ask === 'deliver') this.onDeliver(mate, does.ask.thing, does.ask.to, nowMs);
     else if (does.ask.ask === 'cut') this.onCut(link, mate, does.ask.from, does.ask.along, does.ask.hold, nowMs);
     else if (does.ask.ask === 'share') this.onShare(mate, does.ask.what, does.ask.to, worldMs);
-    else if (does.ask.ask === 'ability') this.referee.judge({ id: who, kind: mate.ant, growth: 1, at: world(mate.pose.x / STEPS_PER_CM, mate.pose.z / STEPS_PER_CM), height: mate.pose.height / STEPS_PER_CM, down: isDead(mate.life), mate: true }, does.ask.id, does.ask.does, does.ask.target, 1, nowMs, this.settings);
+    else if (does.ask.ask === 'ability') this.onHelper(who, mate, does.ask, nowMs);
     else if (does.ask.ask === 'eat' || does.ask.ask === 'drink') this.keeper.serve(mate, does.ask, nowMs, worldMs, (name) => this.isAt(mate, name), leavesOf(does.ask.from));
   }
 
@@ -1114,6 +1149,70 @@ export class Host {
     if (her === undefined) return;
     if (now.state !== 'coming') this.quests.answered(her);
     her.link?.port.send({ kind: 'answer', now });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Guardians
+  // ---------------------------------------------------------------------------
+
+  private tellGuards({ link, escort }: Member, nowMs: number): void {
+    link?.port.send({ kind: 'guards', guards: escort.tell((guard) => this.quarrels.foesOf(guard, nowMs)) });
+  }
+
+  /** Where they are, from her phone, for the host and for whoever is near. False: it makes no sense. */
+  private onGuards(m: Member | null, raw: Uint8Array, nowMs: number): boolean {
+    const said = readGuards(raw);
+    if (said === null || m === null) return said !== null;
+    const passed = Math.max(0, nowMs - m.guardedAt) / 1000;
+    m.guardedAt = nowMs;
+    if (m.escort.report(said.guards, m.pose, passed, this.alone ? null : this.settings)) this.showGuards(m, Math.min(nowMs, m.clock.known ? m.clock.toOurs(said.ms) : nowMs));
+    return true;
+  }
+
+  /** Always all of them, so that whoever isn't named is gone. `stamp`: when that was so, host time. `only`: whoever hasn't heard of them as they are now. */
+  private showGuards(m: Member, stamp: number, only = false): void {
+    const { escort: { guards, version }, id } = m;
+    let bytes: Uint8Array | null = null;
+    for (const { member: other, guards: known, port } of this.links) {
+      if (other === null || other === m) continue;
+      const near = Math.hypot(other.pose.x - m.pose.x, other.pose.z - m.pose.z) < MATES_WITHIN * STEPS_PER_CM, there = near && !isApart(other, m) ? guards.filter((g) => g.placed) : [];
+      if (there.length === 0) {
+        if (known.delete(id)) port.send(writeGuards(id, stamp - this.startedAt, []));
+        continue;
+      }
+      if (only && known.get(id) === version) continue;
+      known.set(id, version);
+      port.send(bytes ??= writeGuards(id, stamp - this.startedAt, there.map(({ n, ant, doing, life: { stamina }, pose }) => ({ n, ant, doing, stamina, pose }))));
+    }
+  }
+
+  /** Whoever has come near hears of them, and whoever knows of some that are gone with their player. */
+  private lookForGuards(nowMs: number): void {
+    if (nowMs - this.lookedAt < LOOK_MS) return;
+    this.lookedAt = nowMs;
+    for (const m of this.seats) if (m !== null && m.escort.guards.length > 0) this.showGuards(m, nowMs, true);
+    for (const { guards: known, port } of this.links) for (const id of [...known.keys()]) {
+      if ((this.byId(id)?.escort.guards.length ?? 0) > 0) continue;
+      known.delete(id);
+      port.send(writeGuards(id, nowMs - this.startedAt, []));
+    }
+  }
+
+  /**
+   * Somebody has hurt somebody else, by their names, a guardian so many points. It is what her guardians go by (`guard/rules.ts`).
+   * NOTHING IN THE GAME SAYS IT YET: no animal does anybody any harm, and players can't bite each other. Whatever will has to.
+   */
+  struck(by: string, whom: string, points = 0, nowMs = this.steppedAt): void {
+    this.quarrels.struck(by, whom, nowMs);
+    for (const who of [by, whom]) {
+      const m = this.byId(sideOf(who));
+      if (m === undefined) continue;
+      m.foughtAt = nowMs;
+      m.escort.fights();
+      m.escort.news = true;
+    }
+    const guard = guardPartsOf(whom);
+    if (guard !== null && this.byId(guard.owner)?.escort.hurt(guard.n, points) === true) this.mustSave += 1;
   }
 
   // ---------------------------------------------------------------------------
@@ -1180,11 +1279,18 @@ export class Host {
     let taught = false;
     this.homes.pass(seconds, this.worldMs(nowMs), this.keeper);
     for (const m of this.seats) {
+      // However long it takes until her phone shows her where she has been put.
+      if (m !== null && !m.placed) m.cameAt = nowMs;
       if (m === null || m.link === null || nowMs - m.link.heardAt > IN_TOUCH_MS || this.isHelper(m.player)) continue;
       const school = isIn(m.profile);
       taught ||= school;
       // Before anything else: nobody dies in there.
       if (school) protect(m.life);
+      if (m.placed && !m.resting) {
+        m.escort.home = homeOf(m.life.home).name;
+        m.escort.pass(seconds, { growth: m.life.growth, pose: m.pose, out: !school, arrived: nowMs - m.cameAt < ARRIVED_MS }, this.settings, this.keeper);
+        if (m.escort.news) this.tellGuards(m, nowMs);
+      }
       if (isDead(m.life)) {
         // Killed a moment ago, or found dead in what was written down.
         if (m.wakeAt === null) this.lieDown(m, nowMs);
@@ -1232,6 +1338,9 @@ export class Host {
   private hatchAnew(m: Member, nowMs: number): void {
     const { pose } = m;
     this.letGo(m, [pose.x, pose.height, pose.z, pose.turn]);
+    m.escort.clear();
+    this.quarrels.forget(m.id);
+    this.tellGuards(m, nowMs);
     const { profile } = m, life = newLife(m.id, m.ant, m.player, homeOf(m.life.home).name);
     // From nothing is through the tutorial anthill again, as if she had never been in it. All she has done elsewhere stays.
     this.begins(profile, life);
@@ -1369,6 +1478,13 @@ export class Host {
     else if (does === 'does' && target !== null) m.foughtAt = nowMs;
   }
 
+  /** Of a nestmate or a guardian, who go by their own rules. */
+  private onHelper(id: string, helper: { readonly ant: AntKindId; readonly life: Life; readonly pose: WirePose } | undefined, { id: ability, does, target }: Ask & { readonly ask: 'ability' }, nowMs: number): void {
+    if (helper === undefined) return;
+    const { ant, life, pose } = helper;
+    this.referee.judge({ id, kind: ant, growth: life.growth, at: world(pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM), height: pose.height / STEPS_PER_CM, down: isDead(life), mate: true }, ability, does, target, 1, nowMs, this.settings);
+  }
+
   /** Whoever holds on is in a fight for as long as she does, and has to let go when she can't have any breath left. */
   private holdOn(passed: number, nowMs: number): void {
     const spent = this.referee.step(Math.min(LIVES_MOST_MS, Math.max(0, passed)) / 1000, this.settings);
@@ -1395,6 +1511,7 @@ export class Host {
       return;
     }
     const from = placeHere(at, home) ?? '';
+    m.escort.travels(pose);
     this.putAt(m, spot);
     m.freeHeight = true;
     m.put = 'travel';
@@ -1586,6 +1703,7 @@ export class Host {
       this.show(link, m, nowMs);
       around.step(m.pose.x / STEPS_PER_CM, m.pose.z / STEPS_PER_CM, !m.placed);
     }
+    this.lookForGuards(nowMs);
     this.countRegions(nowMs);
     this.spoil(nowMs);
   }
@@ -1641,7 +1759,7 @@ export class Host {
       player: m.player, id: m.id, name: m.name, ant: m.ant,
       seenAt: m.link === null ? m.seenAt : nowMs, pose: m.hasPlace ? { ...m.pose } : null, life: m.life, profile: m.profile,
       // Nobody knows yet how high she is there.
-      ...(m.freeHeight && m.stood === null ? { put: m.put ?? 'home' } : {}),
+      ...(m.freeHeight && m.stood === null ? { put: m.put ?? 'home' } : {}), ...escortOf(m),
     }));
     // Nobody holds anything after a restart: it lies where she stood.
     const things = [...this.moved.values()].map((t): ThingState => {
@@ -1697,6 +1815,7 @@ export class Host {
         member.freeHeight = p.put !== undefined;
         member.put = p.put === 'travel' || p.put === 'home' ? p.put : null;
       }
+      member.escort.restore(p.escort);
       this.members.set(p.player, member);
     }
   }

@@ -9,6 +9,7 @@
  */
 import type { MoveMode } from '../ants/body';
 import type { ColonyCost } from '../colony/contract';
+import type { GuardCost } from '../guard/contract';
 import type { Spent } from '../map/MapCost';
 import type { Vec3 } from '../vec';
 
@@ -39,7 +40,7 @@ export interface Moment {
   /** Dots a point along a side, and in the whole picture. */
   readonly sharpness: number;
   readonly dots: number;
-  readonly around: { readonly groundThings: number; readonly plants: Readonly<Record<string, number>>; readonly otherAnts: number; readonly wildInsects?: number; /** The nest's own ants: how many there are, are walked and are drawn, what they are at, and ms they took in the last frame. */ readonly colony?: ColonyCost };
+  readonly around: { readonly groundThings: number; readonly plants: Readonly<Record<string, number>>; readonly otherAnts: number; readonly wildInsects?: number; /** The nest's own ants: how many there are, are walked and are drawn, what they are at, and ms they took in the last frame. */ readonly colony?: ColonyCost; /** Guardians, hers and other players': the same. */ readonly guards?: GuardCost };
   /** What costs something only now and then. */
   readonly now: { /** A worm's tunnel while it is worked out or dug: ms that took in the last frame, and how far it is dug and will be, cm. */ readonly digging?: { readonly ms: number; readonly dug: number; readonly of: number }; readonly seeThrough: boolean; readonly speedBlur: boolean; readonly menuOpen: boolean; readonly squaresLoading: number; /** How much of the graphics chosen is there, 0..1. */ readonly graphicsThere: number; /** Advanced Detail, %, which can be moved while the recording runs. */ readonly textureDistance: number; readonly materialComplexityDistance: number; /** What was chosen, and what the close ground really wore: `sheets`, painted once, `each`, worked out anew, or `both` while it changes over. */ readonly groundShader: string; readonly groundOff: string };
   /** How often lists were made anew and buffers sent to the chip since the game began. In the recording: during that second. */

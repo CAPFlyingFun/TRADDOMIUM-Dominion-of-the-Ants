@@ -53,6 +53,21 @@ export class Trodden {
   }
 }
 
+/** A way somebody goes and how far along it she is: one that was found for her (`Route`), or one somebody else goes ahead on (`guard/follow.ts`). */
+export interface Way {
+  readonly to: Place;
+  /** She is off it by so much, cm, and so much of it is still before her. */
+  readonly off: number;
+  readonly left: number;
+  readonly isLine: boolean;
+  readonly isOver: boolean;
+  readonly isShort: boolean;
+  grow(enough: () => boolean): boolean;
+  follow(at: Place): void;
+  ahead(cm: number): Step | null;
+  move(cm: number, at: Vec3, up: Vec3, forward: Vec3): void;
+}
+
 interface Leg {
   path: TrailPath;
   readonly within: boolean;
@@ -72,7 +87,7 @@ export function mouthBetween(plan: NestPlan, inside: Vec3, outside: Vec3): NestP
   return best;
 }
 
-export class Route {
+export class Route implements Way {
   private readonly legs: Leg[] = [];
   private leg = 0;
   /** The step of that leg she is at, and for one who is moved along it how far along that is, cm. */

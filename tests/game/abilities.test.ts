@@ -9,7 +9,7 @@ import { ANT_KIND_IDS } from '../../src/game/ants/kinds';
 import { APART } from '../../src/game/fight/Holds';
 import { readAsk } from '../../src/game/life/happenings';
 import { insectName } from '../../src/game/life/names';
-import { readHostMessage } from '../../src/game/net/protocol';
+import { readHostMessage, readPhoneMessage } from '../../src/game/net/protocol';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { groundHeight, Room, type Phone } from './netRig';
 
@@ -205,8 +205,14 @@ describe('what the host lets pass', () => {
     r.judge(her(), 'grip', 'ends', null, 1, 11_000, S);
     expect(r.heldBy('a1')).toBeNull();
     expect(grips(r, her('a3'), 20)).toBe('');
+    // Nor does a guardian, and she isn't there without the player she goes with.
+    const guard = her('g:a3:2', { mate: true });
+    expect(r.judge(guard, 'grip', 'does', at(41), 1, 10_000, S)).not.toBe('');
+    expect(r.judge(guard, 'grip', 'does', at(50), 1, 10_000, S)).toBe('');
+    r.forget('a3');
+    expect([r.heldBy('g:a3:2'), r.heldBy('a3')]).toEqual([null, null]);
     r.gone(WORM);
-    expect(['a2', 'a3', 'c:n:0:7'].map((who) => r.heldBy(who))).toEqual([null, null, null]);
+    expect(['a2', 'c:n:0:7'].map((who) => r.heldBy(who))).toEqual([null, null]);
   });
 
   it('reckons with her stamina itself: 2 % a second and every bite, and then she has to let go', () => {
@@ -230,6 +236,9 @@ describe('on the wire', () => {
     for (const bad of [{ id: 'fly' }, { does: 'x' }, { stamina: 2 }, { stamina: NaN }, { target: { ...target, on: 'a1' } }, { target: { ...target, at: [1, 2] } }, { target: { ...target, place: 'x' } }]) expect(readAsk({ ...ask, ...bad })).toBeNull();
     expect(readHostMessage({ kind: 'cant', id: 'grip', words: 'No' })).toEqual({ kind: 'cant', id: 'grip', words: 'No' });
     expect(readHostMessage({ kind: 'cant', id: 'x', words: 'No' })).toBeNull();
+    // For somebody she walks: a nestmate or a guardian, and nobody else.
+    const by = (who: string): unknown => readPhoneMessage({ kind: 'for', who, does: { kind: 'ask', ask } });
+    expect([by('c:n:0:3'), by('g:a1:2'), by('a2')].map((m) => m !== null)).toEqual([true, true, false]);
   });
 });
 

@@ -96,7 +96,7 @@ export class Life {
       this.host.step(this.t);
       this.link.update({ at: this.her.at, height: this.her.height, up: this.her.up, forward: this.her.forward, mode: 'surface', speed: 0 }, 0);
       const { her } = this;
-      if (this.link.status.state === 'solo' && this.link.me !== '') this.colony.update({ her, length: bodyLength(her, DEFAULT_SETTINGS), dt: 0.05, eye: { at: her.at, height: her.height + 1.5 }, outside: true, many: 12, shown: [], trouble: null, ...this.frame });
+      if (this.link.status.state === 'solo' && this.link.me !== '') this.colony.update({ her, length: bodyLength(her, DEFAULT_SETTINGS), dt: 0.05, eye: { at: her.at, height: her.height + 1.5 }, outside: true, shown: [], trouble: null, ...this.frame });
       for (let k = 0; k < 4; k += 1) await Promise.resolve();
       each();
     }

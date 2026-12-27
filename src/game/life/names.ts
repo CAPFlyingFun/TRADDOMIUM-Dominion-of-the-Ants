@@ -12,6 +12,7 @@
  *   m:12                 a piece cut off a dead animal: the 12th of this world (`harvest/contract.ts`)
  *   h:7                  an ant raised in a nest, or an insect that was won over
  *   c:n:0:7              one of the twelve who live in a nest: the 7th of the first home (`colony/contract.ts`)
+ *   g:a3:2               one of the guardians who go with a young player: the 2nd who ever went with a3 (`guard/contract.ts`)
  *   a3                   a player
  *
  * Pure. The server runs this file.
@@ -20,7 +21,7 @@ import { addressOf } from '../ground/thingName';
 import { isPiece } from '../harvest/contract';
 import { isBurrow } from '../school/contract';
 
-export type NameSort = 'thing' | 'insect' | 'nest' | 'burrow' | 'beacon' | 'food' | 'source' | 'piece' | 'ally' | 'mate' | 'player';
+export type NameSort = 'thing' | 'insect' | 'nest' | 'burrow' | 'beacon' | 'food' | 'source' | 'piece' | 'ally' | 'mate' | 'guard' | 'player';
 
 const SORTS: readonly (readonly [NameSort, RegExp])[] = [
   ['insect', /^i:[a-z-]{2,24}:-?\d{1,6}\.-?\d{1,6}\.\d{1,4}$/],
@@ -30,6 +31,7 @@ const SORTS: readonly (readonly [NameSort, RegExp])[] = [
   ['source', /^s:[a-z]{2,12}:-?\d{1,6}\.-?\d{1,6}\.\d{1,5}$/],
   ['ally', /^h:\d{1,9}$/],
   ['mate', /^c:n:\d{1,4}:\d{1,2}$/],
+  ['guard', /^g:a\d{1,9}:\d{1,5}$/],
   ['player', /^a\d{1,9}$/],
 ];
 
