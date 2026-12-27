@@ -62,9 +62,11 @@ import { isMate, type MateReport } from '../colony/contract';
 import { Household, leavesOf, type HouseSave, type Mate } from '../colony/Household';
 import { isEquipped, isUnlocked, putAway, whyKept, withEquipped } from '../abilities/loadout';
 import { Referee } from '../abilities/Referee';
+import { biteOf, HELP } from '../fight/prey';
+import { Merits, type Doer as Fighter, type Stands } from '../merit/Merits';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { foodOf, placeOf } from '../forage/foods';
-import { guardPartsOf } from '../guard/contract';
+import { guardPartsOf, isGuard } from '../guard/contract';
 import { Escort, type EscortSave } from '../guard/Escort';
 import { Quarrels, sideOf } from '../guard/rules';
 import { MOST_SOURCES, readSource, type SourceState } from '../forage/Stock';
@@ -362,6 +364,8 @@ interface Member extends Kept {
   flown: number;
   /** When she last did anything. */
   activeAt: number;
+  /** When she last did anything with her own hands: went somewhere, or asked for something herself. What her phone does for nestmates and guardians is none of hers. */
+  handsAt: number;
   /** When she was last in a fight, and when she last bit the husk in the tutorial anthill. Whatever will hurt her has to say so in the first. */
   foughtAt: number;
   practisedAt: number;
@@ -370,6 +374,12 @@ interface Member extends Kept {
   guardedAt: number;
   cameAt: number;
 }
+
+/** Somebody who is at an animal, by her name. */
+const doerOf = (id: string): Fighter => ({ id, kind: isGuard(id) ? 'guardian' : isMate(id) ? 'nestmate' : 'player' });
+/** Did she do that herself? What her phone says by itself, of an animal it leads or of nestmates it walks, is none of it. */
+const isByHand = (m: PhoneMessage): boolean =>
+  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
 
 /** Her life as it is told to her own phone: whose she is stays here, for that is what lets a phone take its seat back. */
 const forWire = (life: Life): Life => ({ ...life, owner: null });
@@ -451,6 +461,8 @@ export class Host {
 
   /** What everybody does with her abilities, and who holds on to what. */
   private readonly referee = new Referee();
+  /** Who took part in bringing an animal down, and what of its XP is hers. */
+  private readonly merits = new Merits();
   /** Who has hurt whom lately, and who began it. */
   private readonly quarrels = new Quarrels();
   private lookedAt = -Infinity;
@@ -601,6 +613,7 @@ export class Host {
     }
     const message = readPhoneMessage(raw);
     if (message === null) return false;
+    if (link.member !== null && isByHand(message)) link.member.handsAt = nowMs;
     if (message.kind === 'hello') this.onHello(link, message, nowMs);
     else if (link.member === null) return false;
     else if (message.kind === 'settings') this.onSettings(link, link.member, message.settings, nowMs);
@@ -614,9 +627,7 @@ export class Host {
     else if (message.kind === 'ask' && message.ask.ask === 'ability') this.onAbility(link, link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'equip') this.onEquip(link, link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'fell') {
-      link.member.foughtAt = nowMs;
-      this.referee.gone(message.ask.prey);
-      if (this.alone) this.keeper.fell(link.member, message.ask.prey, message.ask.size, this.worldMs(nowMs));
+      this.onFell(link.member, message.ask.prey, message.ask.size, nowMs);
     } else if (message.kind === 'ask' && message.ask.ask === 'cut') this.onCut(link, link.member, message.ask.from, message.ask.along, message.ask.hold, nowMs);
     else if (message.kind === 'ask' && (message.ask.ask === 'lies' || message.ask.ask === 'digs')) this.onLeft(message.ask, nowMs);
     else if (message.kind === 'ask') this.keeper.serve(link.member, message.ask, nowMs, this.worldMs(nowMs), (name) => this.isAt(link.member as Member, name));
@@ -741,7 +752,7 @@ export class Host {
       pose: newWirePose(), footing: newWirePose(), hasPlace: false, placed: false, stood: null, freeHeight: true, put: null, movedAt: nowMs, arrivedAt: -Infinity,
       budget: 0, fall: 0, budgetAt: nowMs, agreedAt: nowMs, creditUntil: 0,
       correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airMs: null, airFrom: 0, version: 0, holding: null, laid: null,
-      profile, profileNews: null, profileAt: nowMs, walked: 0, flown: 0, activeAt: nowMs, foughtAt: -Infinity, practisedAt: -Infinity, escort: new Escort(id), guardedAt: nowMs, cameAt: -Infinity,
+      profile, profileNews: null, profileAt: nowMs, walked: 0, flown: 0, activeAt: nowMs, handsAt: nowMs, foughtAt: -Infinity, practisedAt: -Infinity, escort: new Escort(id), guardedAt: nowMs, cameAt: -Infinity,
     };
   }
 
@@ -1139,6 +1150,7 @@ export class Host {
       m.link?.port.send({ kind: 'no', words: putAway('call') });
       return;
     }
+    this.merits.called(doerOf(m.id), about, this.steppedAt);
     let best: Member | null = null, least = HEARD_WITHIN;
     for (const { nest, walker } of this.homes.tended()) {
       const { wx, wz } = Household.placeOf(nest), far = Math.hypot(at.x - wx, at.z - wz);
@@ -1344,6 +1356,7 @@ export class Host {
 
   /** Trying things out: she begins again from nothing, before the queen. Whoever has a world from before there were lives is grown in it, and could never see how it begins. */
   private hatchAnew(m: Member, nowMs: number): void {
+    this.merits.forget(m.id);
     const { pose } = m;
     this.letGo(m, [pose.x, pose.height, pose.z, pose.turn]);
     m.escort.clear();
@@ -1484,7 +1497,29 @@ export class Host {
   private onAbility(link: Connection, m: Member, { id, does, target, stamina }: Ask & { readonly ask: 'ability' }, nowMs: number): void {
     const { kind, growth } = antOf(m), no = this.referee.judge({ id: m.id, kind, growth, unequipped: m.life.unequipped, at: spotOf(m), height: m.pose.height / STEPS_PER_CM, down: !m.placed || isDead(m.life), mate: false }, id, does, target, stamina, nowMs, this.settings);
     if (no !== '') link.port.send({ kind: 'cant', id, words: no });
-    else if (does === 'does' && target !== null) m.foughtAt = nowMs;
+    else if (does === 'does' && target !== null) {
+      m.foughtAt = nowMs;
+      if (id === 'bite') this.merits.bit(doerOf(m.id), target.on, biteOf({ kind, growth }), world(target.at[0], target.at[2]), nowMs);
+    }
+  }
+
+  /** Her phone says that an animal is dead: how much one can take only a phone knows so far. Who gets what for it the host has seen for itself. */
+  private onFell(m: Member, prey: string, size: number, nowMs: number): void {
+    m.foughtAt = nowMs;
+    this.referee.gone(prey);
+    const xp = this.alone ? this.keeper.fell(m, prey, size, this.worldMs(nowMs)) : null;
+    if (xp === null) return;
+    const stands = (id: string): Stands | null => {
+      const her = this.byId(id);
+      return her === undefined || her.seat < 0 || !her.placed || isDead(her.life) ? null : { at: spotOf(her), idle: nowMs - her.handsAt };
+    };
+    for (const { id, kind, way, percent, beside } of this.merits.settle(prey, doerOf(m.id), nowMs, this.settings, stands)) {
+      const her = kind === 'player' ? this.byId(id) : undefined, hers = Math.round((xp * percent) / 100);
+      // She who was there as it fell hears of it in any case, and so do her quests: they have their own rules.
+      if (her === undefined || (hers <= 0 && her !== m)) continue;
+      this.hasHappened({ what: 'felled', who: id, prey, xp: hers, why: way, ...(beside === null ? {} : { beside }) }, undefined, nowMs);
+      this.keeper.reward(her, hers, 0);
+    }
   }
 
   /** She takes something up or puts it away. Where her nest's ground is the host doesn't know, so on its mound counts as in it; her phone is stricter. */
@@ -1518,10 +1553,20 @@ export class Host {
 
   /** Whoever holds on is in a fight for as long as she does, and has to let go when she can't have any breath left. */
   private holdOn(passed: number, nowMs: number): void {
-    const spent = this.referee.step(Math.min(LIVES_MOST_MS, Math.max(0, passed)) / 1000, this.settings);
+    const seconds = Math.min(LIVES_MOST_MS, Math.max(0, passed)) / 1000;
+    for (const [who, { on }] of this.referee.holding()) {
+      const guard = guardPartsOf(who), mate = guard === null ? this.homes.mate(who) : this.byId(guard.owner)?.escort.guards.find((g) => g.n === guard.n), her = mate ?? this.byId(who);
+      if (her === undefined) continue;
+      // Whoever hangs on it bites on the beat (`Fight.cling`). What she herself bites comes as a bite.
+      const points = mate === undefined ? 0 : (biteOf({ kind: her.ant, growth: her.life.growth }) * HELP.share * seconds) / HELP.every;
+      this.merits.held(doerOf(who), on, seconds, world(her.pose.x / STEPS_PER_CM, her.pose.z / STEPS_PER_CM), nowMs, points);
+    }
+    this.merits.tidy(nowMs);
+    const spent = this.referee.step(seconds, this.settings);
     for (const m of this.seats) {
       if (m === null) continue;
-      if (this.referee.heldBy(m.id) !== null) m.foughtAt = nowMs;
+      // Nobody can hold on for long without her own doing: it takes her breath.
+      if (this.referee.heldBy(m.id) !== null) m.foughtAt = m.handsAt = nowMs;
       if (spent.includes(m.id)) m.link?.port.send({ kind: 'cant', id: 'grip', words: 'Out of breath. You had to let go' });
     }
   }
@@ -1651,7 +1696,11 @@ export class Host {
     m.stamp = Math.max(m.stamp + 1, Math.min(nowMs, m.clock.toOurs(phoneMs)));
     m.agreedAt = Math.max(m.agreedAt, Math.min(nowMs, m.stamp));
     if (m.placed && sameWirePose(next, m.pose)) return;
-    if (next.x !== m.pose.x || next.z !== m.pose.z || next.height !== m.pose.height) m.activeAt = m.movedAt = nowMs;
+    if (next.x !== m.pose.x || next.z !== m.pose.z || next.height !== m.pose.height) {
+      m.activeAt = m.movedAt = nowMs;
+      // Taken along by what she stands on her own legs are still.
+      if (next.speed > 0) m.handsAt = nowMs;
+    }
     m.placed = true;
     copyWirePose(m.pose, next);
     if (next.mode !== AIR) copyWirePose(m.footing, next);

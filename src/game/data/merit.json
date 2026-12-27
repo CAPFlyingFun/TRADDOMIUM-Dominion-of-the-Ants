@@ -1,0 +1,14 @@
+{
+  "percent": { "own": 100, "beside": 100, "held": 100, "helped": 100, "called": 25, "others": 0 },
+  "calledEvery": 10,
+  "most": 0.5,
+  "bites": 3,
+  "holds": 6,
+  "helps": 3,
+  "share": 0.1,
+  "halves": 60,
+  "within": 240,
+  "near": 100,
+  "idle": 45,
+  "forgets": 900
+}

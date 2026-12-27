@@ -183,6 +183,19 @@ describe('a journey', () => {
     e.travels(at(0));
     expect(e.guards.map((g) => g.placed)).toEqual([false, true, true]);
   });
+
+  it('what her phone still says of where they were before it puts nobody back there, in a world of her own as in a room', () => {
+    for (const checks of [null, DAY]) {
+      const e = new Escort('a1');
+      live(e, 1, ward(0.3));
+      e.report([1, 2, 3].map((n) => says(n, n)), at(0), 100, null);
+      e.travels(at(0));
+      e.report([1, 2, 3].map((n) => says(n, n)), at(3500), 0.1, checks);
+      expect(e.guards.map((g) => g.placed)).toEqual([false, false, false]);
+      e.report([1, 2, 3].map((n) => says(n, 3500 + n)), at(3500), 0.1, checks);
+      expect(e.guards.map((g) => g.placed)).toEqual([true, true, true]);
+    }
+  });
 });
 
 describe('written down and read again', () => {

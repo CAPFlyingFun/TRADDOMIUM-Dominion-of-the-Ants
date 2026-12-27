@@ -105,6 +105,11 @@ export class Referee {
     return this.books.get(who)?.held ?? null;
   }
 
+  /** Everybody who holds on to something. */
+  *holding(): Generator<readonly [string, Held]> {
+    for (const [who, { held }] of this.books) if (held !== null) yield [who, held];
+  }
+
   /** The animal is dead or gone: nobody holds on to it any more. */
   gone(on: string): void {
     for (const book of this.books.values()) if (book.held?.on === on) book.held = null;

@@ -73,6 +73,7 @@ import { Maps, type Below } from '../map/Maps';
 import type { Neighbour } from '../map/marks';
 import { MyLife } from '../life/MyLife';
 import type { Known, NestKnown } from '../map/contract';
+import { wordsFor } from '../merit/words';
 import { HomeNest } from '../nest/HomeNest';
 import { prepareResidents } from '../nest/Residents';
 import { queenPlace, wakePlace, type NestPlan } from '../nest/plan';
@@ -244,6 +245,7 @@ export class World {
   private readonly maps: Maps;
   private tunnelKnown: { readonly plan: NestPlan; readonly dug: number; readonly all: NestKnown } | null = null;
   private readonly offCorrection: () => void;
+  private readonly offFelled: () => void;
   private readonly offNo: () => void;
   private readonly offMine: () => void;
   private readonly offSettings: () => void;
@@ -405,7 +407,13 @@ export class World {
       },
     });
     this.fight = insects === null || this.carcasses === null ? null : new Fight({
-      insects, carcasses: this.carcasses, detail: this.detail, home: this.home, link, scene: this.scene, baseHeight: (at) => island.groundAt(at), onWon: (name, xp) => this.hud.cheer(`${name} brought down`, `+${xp} XP`),
+      insects, carcasses: this.carcasses, detail: this.detail, home: this.home, link, scene: this.scene, baseHeight: (at) => island.groundAt(at),
+    });
+    // What she did for it the host has seen, and what that is worth to her.
+    this.offFelled = link.happenings.on('felled', (h) => {
+      if (h.who !== link.me) return;
+      const { words, gain } = wordsFor(h);
+      this.hud.cheer(words, gain);
     });
     // She may have left the game down in a worm's tunnel, or on a dead worm, and neither was there yet.
     if (link.remains !== null && link.stood !== null) {
@@ -1517,6 +1525,7 @@ export class World {
     this.discovery.save();
     this.offCorrection();
     this.offNo();
+    this.offFelled();
     this.helpers?.dispose();
     this.colony.dispose();
     for (const view of this.measures.values()) view.dispose();
