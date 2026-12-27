@@ -29,9 +29,13 @@ import { trianglesWords, type Triangles } from '../scene/triangles';
 import type { SettingsBox, WorldSettings } from '../settings';
 import { homeWords } from '../ui/placeNames';
 import type { Ways } from '../ui/ways';
+import type { HotbarBox } from '../hotbar/contract';
+import type { KeysBox } from '../keys/contract';
+import { PlayerKeys } from '../keys/keys';
 import { cockpit } from './cockpit';
 import { DeathCard } from './DeathCard';
 import { compactWords, framesWords, UNKNOWN, type Lately } from './frameWords';
+import { isTyping } from './hands';
 import { ICONS } from './icons';
 import { JourneyView, type Journey } from './JourneyView';
 import { LayoutBox } from './layout';
@@ -99,8 +103,10 @@ export interface HudOptions {
   readonly shelf?: Shelf;
   /** What this player set for herself. */
   readonly mine?: MineBox;
-  /** Where she put the controls. */
+  /** Where she put the controls, which key does what, and what lies in her slots. */
   readonly layout?: LayoutBox;
+  readonly keys?: KeysBox;
+  readonly hotbar?: HotbarBox;
   readonly pictures?: PicturesNow;
   /** Send a change to the world. In a room, only its creator's changes stick. */
   readonly changeSetting: (id: string, value: number) => void;
@@ -241,12 +247,14 @@ export class Hud {
   /** What her paces were last worked out for. */
   private pacedFor: { kind: string; growth: number; settings: WorldSettings } | null = null;
   private readonly layout: LayoutBox;
+  private readonly keys: KeysBox;
   private readonly off: (() => void)[] = [];
   private editor: LayoutEditor | null = null;
 
   constructor(private readonly options: HudOptions) {
     const { element } = this;
     this.mine = options.mine ?? new MineBox();
+    this.keys = options.keys ?? new PlayerKeys();
     this.pins = new Pins(options.shelf);
     this.lessons = new Lessons(options.shelf);
     const piece = (id: string): HTMLElement | null => (id === 'call' ? element.querySelector<HTMLElement>('.foe-call') : this.layout.items.find((i) => i.id === id)?.element ?? null);
@@ -584,10 +592,12 @@ export class Hud {
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {
-    if (e.code !== 'Escape' || e.repeat || cockpit.testing) return;
+    const does = this.keys.actionOf(e.code), map = does === 'map';
+    if ((does !== 'menu' && !map) || e.repeat || cockpit.testing || (map && isTyping(e))) return;
     if (this.editor !== null) {
-      if (!this.editor.back()) this.arranged();
-    } else this.panel.toggle();
+      if (!map && !this.editor.back()) this.arranged();
+    } else if (map) this.panel.turnMap();
+    else this.panel.toggle();
   };
 
   dispose(): void {

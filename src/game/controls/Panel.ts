@@ -31,6 +31,7 @@ export class Panel {
   private readonly travel: TravelPage;
   private readonly map: MapScreen | null;
   private readonly offMine: () => void;
+  private page: PanelPage = 'home';
 
   constructor(private readonly options: PanelOptions) {
     const { element } = this;
@@ -101,6 +102,14 @@ export class Panel {
     else this.open();
   }
 
+  /** The map's own key: there it is, and away again. */
+  turnMap(): void {
+    if (this.map === null) return;
+    if (!this.isOpen) this.open('map');
+    else if (this.page === 'map') this.close();
+    else this.turnTo('map');
+  }
+
   /** How fast the game is just now, for the top of the settings, and what it is busy with, or ''. */
   tell(fps: number, slowest: number, busy: string): void {
     if (this.isOpen) this.settings.tell(fps, slowest, busy);
@@ -141,6 +150,7 @@ export class Panel {
   }
 
   private turnTo(page: PanelPage): void {
+    this.page = page;
     (this.element.querySelector('.panel-home') as HTMLElement).hidden = page !== 'home';
     this.settings.show(page === 'settings');
     this.journal.show(page === 'journal');

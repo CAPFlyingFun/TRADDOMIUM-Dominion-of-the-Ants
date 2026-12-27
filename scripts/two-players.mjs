@@ -384,7 +384,7 @@ try {
   check(warned === 'Somebody is close outside', `on his way out he was told: "${warned}"`);
 
   // Anna runs off for four seconds.
-  await anna.page.keyboard.press('Digit5');
+  await anna.page.evaluate(() => window.dominion.inside.mine.change({ pace: 'rush' }));
   await anna.page.keyboard.down('KeyW');
   [a, b] = await Promise.all([play(anna, 4000), play(ben, 4000)]);
   await anna.page.keyboard.up('KeyW');

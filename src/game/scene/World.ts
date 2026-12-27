@@ -33,6 +33,8 @@ import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
 import { Course, STEER_RATE } from '../controls/course';
 import { LayoutBox } from '../controls/layout';
+import { Hotbar } from '../hotbar/Hotbar';
+import { PlayerKeys } from '../keys/keys';
 import { Cruise } from '../controls/cruise';
 import { Pacing } from '../controls/pacing';
 import { cockpit, hushed } from '../controls/cockpit';
@@ -241,6 +243,8 @@ export class World {
   /** What this player set for herself. */
   private readonly mine: MineBox;
   private readonly layout = new LayoutBox();
+  readonly keys = new PlayerKeys();
+  readonly hotbar: Hotbar;
   private readonly pacing = new Pacing();
   private readonly cruise = new Cruise();
   /** Where a locked ant is headed, whether she was locked last frame, and whether she has flown since she last stood on something. */
@@ -406,7 +410,10 @@ export class World {
     });
     this.sample();
 
-    this.controls = new Controls(options.host, this.mine, this.layout);
+    this.hotbar = new Hotbar({
+      shelf: options.shelf, who: () => ({ kind: link.life.species, growth: link.life.growth }), world: () => link.settings.now, fought: () => this.fight?.fought ?? Infinity,
+    });
+    this.controls = new Controls(options.host, this.mine, this.layout, this.keys, this.hotbar);
     this.camera = new AntCamera(this.passes.near);
     if (link.stood === null) this.faceHome();
     this.hud = new Hud({
@@ -414,6 +421,8 @@ export class World {
       shelf: options.shelf,
       mine: this.mine,
       layout: this.layout,
+      keys: this.keys,
+      hotbar: this.hotbar,
       pictures,
       changeSetting: (id, value) => link.requestSettings({ [id as SettingId]: value }),
       onStress: link.status.state === 'solo' ? () => {
@@ -714,7 +723,7 @@ export class World {
     cockpit.grab = this.loads.state;
     cockpit.grabs = this.loads.offers;
     cockpit.carries = this.loads.carrying;
-    this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, idle: down || this.loads.taken || cockpit.testing }));
+    this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, own: input.reserve, idle: down || this.loads.taken || cockpit.testing }));
     this.battle(down, length, settings, dt);
     this.harvest(dt);
     this.stir(others, dt);

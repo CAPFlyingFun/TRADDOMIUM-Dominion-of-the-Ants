@@ -219,12 +219,16 @@ describe('the buttons', () => {
     tapPace('menu');
     tapPace('menu');
     expect(pick('tray').hidden).toBe(true);
-    // On a computer: the numbers, and C for the next.
+    // On a computer: C for the next, Z for the one before.
     const key = (code: string): void => void window.dispatchEvent(new KeyboardEvent('keydown', { code }));
-    key('Digit2');
-    c.read();
-    expect(chosen()).toEqual(['pace-forage']);
     key('KeyC');
+    c.read();
+    expect(chosen()).toEqual(['pace-march']);
+    key('KeyC');
+    key('KeyC');
+    c.read();
+    expect(chosen()).toEqual(['pace-creep']);
+    for (let i = 0; i < 3; i += 1) key('KeyZ');
     c.read();
     expect(chosen()).toEqual(['pace-scout']);
     c.dispose();
