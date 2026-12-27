@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Roster } from '../../src/game/app/roster';
+import { loadWorldSettings } from '../../src/game/app/savedWorld';
+import { cockpit } from '../../src/game/controls/cockpit';
 import { PRESETS } from '../../src/game/graphics';
 import { MineBox } from '../../src/game/mine';
 import { Menu, type Choice, type MenuOptions, type Stage } from '../../src/game/ui/Menu';
@@ -43,7 +45,7 @@ describe('the title', () => {
     const { menu } = open();
     menu.say('The room is full.');
     expect(q('.m-note').textContent).toBe('The room is full.');
-    go('[data-go="settings"]', '[data-go="home"]');
+    go('[data-do="settings"]', '.set-back');
     expect(q('.m-note').textContent).toBe('');
   });
 });
@@ -156,22 +158,71 @@ describe('typing on a phone', () => {
   });
 });
 
-describe('the graphics on the start screen', () => {
-  const offered = (): [string[], string[]] => [words('[data-preset]'), words('[data-preset][aria-checked="true"]')];
+describe('the settings on the start screen', () => {
+  const tab = (id: string): void => go(`#tab-${id}`);
+  const shown = (): string[] => [...document.querySelectorAll<HTMLElement>('.set-page')].filter((p) => !p.hidden).map((p) => p.id);
 
-  it('are the presets of the settings, and leave alone what she set for herself unless she picks another', () => {
+  it('are the ones of the game, page for page, and go back to the title', () => {
+    const { menu } = open();
+    expect(menu.atRest).toBe(true);
+    go('[data-do="settings"]');
+    expect(words('.set-tabs button')).toEqual(['Graphics', 'Water', 'Camera', 'Sound', 'Controls', 'World', 'DEV', 'Copy and share']);
+    // Nothing runs that could be measured or gone back to, and a new version doesn't load over it.
+    expect([q('.set-resume').hidden, q('.set-speed').hidden, menu.atRest]).toEqual([true, true, false]);
+    for (const id of ['water', 'camera', 'sound', 'controls', 'world', 'dev', 'share']) {
+      tab(id);
+      expect(shown()).toEqual([`page-${id}`]);
+    }
+    go('.set-back');
+    expect([document.querySelector('.set'), menu.atRest]).toEqual([null, true]);
+    go('[data-do="settings"]');
+    expect(shown()).toEqual(['page-graphics']);
+    menu.dispose();
+    expect(document.querySelector('.set')).toBeNull();
+  });
+
+  it('are kept where the game reads them, and show what was set in it', () => {
+    new MineBox().change({ ...PRESETS.high, textures: 'low' });
     open();
-    go('[data-go="settings"]');
-    expect(offered()).toEqual([['Low', 'Medium', 'High'], ['Medium']]);
-    go('[data-preset="high"]');
-    expect(new MineBox().now).toMatchObject(PRESETS.high);
-    new MineBox().change({ textures: 'low', sharpness: '2x' });
-    open();
-    go('[data-go="settings"]');
-    expect(offered()).toEqual([['Low', 'Medium', 'High', 'Custom'], ['Custom']]);
-    go('[data-preset="custom"]');
-    expect(new MineBox().now).toMatchObject({ ...PRESETS.high, textures: 'low' });
-    go('[data-preset="low"]', '[data-fps="30"]');
-    expect(new MineBox().now).toMatchObject({ ...PRESETS.low, sharpness: '2x', maxFps: '30' });
+    go('[data-do="settings"]');
+    expect(words('.set-preset [aria-checked="true"]')).toEqual(['Custom']);
+    go('.set-preset [data-choice="low"]');
+    expect(new MineBox().now).toMatchObject(PRESETS.low);
+    tab('controls');
+    go('.set-page:not([hidden]) [data-choice="each"]');
+    expect(new MineBox().now.buttons).toBe('each');
+  });
+
+  it('are those of the world she was in last, or of another of hers', () => {
+    const roster = two(), other = roster.addWorld('Second home');
+    open({ roster });
+    go('[data-do="settings"]');
+    tab('world');
+    const list = (): HTMLSelectElement => q<HTMLSelectElement>('#page-world .set-list select');
+    expect([...list().options].map((o) => o.value)).toEqual(['first', other?.id]);
+    expect(list().value).toBe('first');
+    list().value = other?.id ?? '';
+    list().dispatchEvent(new Event('change'));
+    expect([shown(), list().value]).toEqual([['page-world'], other?.id]);
+    tab('dev');
+    go('.set-dev .set-onoff button');
+    expect(loadWorldSettings(other?.id).requireTutorial).toBe(0);
+    expect(loadWorldSettings('first').requireTutorial).toBe(1);
+  });
+
+  it('let her move the buttons before she plays, and come back to where she was', () => {
+    open({ roster: two() });
+    go('[data-do="settings"]');
+    tab('controls');
+    go('.set-arrange');
+    expect([q('.menu-set').hidden, cockpit.editing, document.querySelectorAll('.thumbs .stick, .hud .arrange').length]).toEqual([true, true, 2]);
+    // She was a flyer.
+    expect(cockpit.flies).toBe(true);
+    const ids = [...document.querySelectorAll<HTMLElement>('.arrange-item')].length;
+    expect(ids).toBeGreaterThan(8);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+    expect([q('.menu-set').hidden, cockpit.editing, document.querySelector('.thumbs'), shown()]).toEqual([false, false, null, ['page-controls']]);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+    expect(document.querySelector('.menu-set')).toBeNull();
   });
 });

@@ -124,7 +124,7 @@ const NOWHERE: Move = Object.freeze({ x: 0, y: 0 });
 const onKeys = (main: Chance): readonly Chance[] => (main.verb === 'strike' || main.verb === 'land' ? [] : [main]);
 
 /** A bar for whoever has none: only as long as the game is open. */
-const looseBar = (): HotbarBox => new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => Infinity });
+export const looseBar = (): HotbarBox => new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => Infinity });
 
 export class Controls {
   /** The keys and buttons that are down, and what each of them does. */

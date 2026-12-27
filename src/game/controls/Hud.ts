@@ -134,6 +134,8 @@ export interface HudOptions {
   readonly antTriangles?: (detail: AntDetail) => number | null;
   readonly onLeave: () => void;
   readonly version: string;
+  /** It is only there to be arranged, and what isn't drawn without a world has something in its place. */
+  readonly still?: boolean;
 }
 
 /** Frames between two readings of numbers that flicker: ten a second, and two. */
@@ -254,6 +256,7 @@ export class Hud {
   private readonly keys: KeysBox;
   private readonly off: (() => void)[] = [];
   private editor: LayoutEditor | null = null;
+  private after: () => void = () => {};
 
   constructor(private readonly options: HudOptions) {
     const { element } = this;
@@ -324,6 +327,12 @@ export class Hud {
     if (this.map !== null) {
       this.queen.element.closest('.hud-top')?.before(this.map.element);
       this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: this.map.element }));
+    } else if (options.still === true) {
+      const map = document.createElement('div');
+      map.className = 'hud-map is-still';
+      map.innerHTML = ICONS.pin;
+      this.queen.element.closest('.hud-top')?.before(map);
+      this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: map }));
     }
     element.append(this.panel.element, this.out.question);
     const menu = find('menu');
@@ -601,21 +610,21 @@ export class Hud {
     if (Math.abs(level - cockpit.going) > 0.58 || level < 0.5) cockpit.going = Math.round(level);
   }
 
-  /** The menu makes way, and everything that can be moved shows, with something in it. */
-  private arrange(): void {
+  /** The menu makes way, and everything that can be moved shows, with something in it. `done`: what comes after it, or else it is back into the game. */
+  arrange(done = (): void => this.panel.close()): void {
     if (this.editor !== null) return;
+    this.after = done;
     this.dressForMoving(true);
     this.editor = new LayoutEditor(this.layout, () => this.arranged());
     this.element.append(this.editor.element);
     this.editor.open();
   }
 
-  /** Done: back into the game. */
   private arranged(): void {
     this.editor?.dispose();
     this.editor = null;
     this.dressForMoving(false);
-    this.panel.close();
+    this.after();
   }
 
   private dressForMoving(on: boolean): void {

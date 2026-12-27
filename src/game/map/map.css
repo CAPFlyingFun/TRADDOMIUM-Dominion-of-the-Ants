@@ -11,6 +11,9 @@
 }
 .hud-map.is-round { width: 104.9px; border-radius: 50%; }
 .hud-map canvas { display: block; width: 100%; height: 100%; }
+/* Arranged from the start screen there is nothing to draw on it. */
+.hud-map.is-still { display: grid; place-items: center; color: var(--dim); }
+.hud-map.is-still svg { width: 34px; height: 34px; }
 /* The rim lies over the picture, or its edge would show past it. */
 .hud-map::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1.6px solid var(--amber); box-shadow: inset 0 0 0 1.2px rgba(24, 14, 7, 0.7), inset 0 0 10px rgba(13, 8, 3, 0.5); pointer-events: none; }
 .hud-map:active::after { border-color: #ffd29a; box-shadow: inset 0 0 0 60px rgba(238, 140, 42, 0.25); }

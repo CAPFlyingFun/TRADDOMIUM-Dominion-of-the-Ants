@@ -4,7 +4,7 @@
   --u: clamp(0.72px, min(calc(100vw / 932), calc(100dvh / 430)), 1.9px);
   --gold-1: #ffcf78; --gold-2: #f6ae45; --brown: rgba(30, 21, 12, 0.86); --edge: rgba(190, 142, 88, 0.72); --cream: #fbeed7; --soft: #d8c6a8;
   --side-l: max(calc(22 * var(--u)), calc(var(--safe-l) + 6px)); --side-r: max(calc(22 * var(--u)), calc(var(--safe-r) + 6px));
-  position: absolute; inset: 0; overflow: hidden; color: var(--cream); background: #14100a; font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif; font-size: calc(13.5 * var(--u)); line-height: 1.35;
+  position: absolute; inset: 0; isolation: isolate; overflow: hidden; color: var(--cream); background: #14100a; font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif; font-size: calc(13.5 * var(--u)); line-height: 1.35;
 }
 .menu.is-live { background: none; }
 .menu :is(h1, h2, h3, p, ul) { margin: 0; padding: 0; }
@@ -105,9 +105,6 @@
 .menu .m-kinds button:first-child { border-radius: calc(11 * var(--u)) 0 0 calc(11 * var(--u)); }
 .menu .m-kinds button:last-child { border-radius: 0 calc(11 * var(--u)) calc(11 * var(--u)) 0; }
 .menu .m-kinds [aria-checked='true'] { background: linear-gradient(180deg, #e8941d, #b7680a); color: #fff6e2; box-shadow: none; }
-.m-pick { display: flex; align-items: center; gap: calc(14 * var(--u)); font-weight: 650; }
-.m-pick > span { width: calc(76 * var(--u)); }
-.m-pick .m-kinds { flex: 1; }
 
 /* ---- Her colony ---- */
 .m-her { width: calc(272 * var(--u)); gap: calc(5.5 * var(--u)); padding: calc(10 * var(--u)) calc(15 * var(--u)) calc(11 * var(--u)); position: relative; z-index: 1; }
@@ -196,3 +193,7 @@
 /* Up to fifty of them slide by; what makes another stays where it is. A card out of sight costs nothing. */
 .m-cards .m-card:not(.is-new) { content-visibility: auto; contain-intrinsic-size: auto calc(130 * var(--u)) auto calc(60 * var(--u)); }
 .menu .m-cards .is-new, .menu .m-own .is-plain { position: sticky; right: 0; z-index: 1; background: #1f160c; }
+
+/* ---- The settings, and the game's screen while it is arranged from there (`MenuSettings.ts`) ---- */
+.menu-glass, #ui > .menu-set { background: #14100a center / cover; }
+#ui > .menu-glass { position: absolute; inset: 0; pointer-events: none; }

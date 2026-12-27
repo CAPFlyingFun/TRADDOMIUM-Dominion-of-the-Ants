@@ -65,6 +65,8 @@ export interface SettingsScreenOptions {
   /** How many triangles an ant of her kind has, drawn this fine, or null while that isn't known. */
   readonly antTriangles?: (detail: AntDetail) => number | null;
   readonly version: string;
+  /** No world is open: it is the start screen's (`ui/MenuSettings.ts`). Every page is there, the first of them this one, and World is about one of her own worlds. */
+  readonly before?: { readonly page: PageId; readonly worlds: readonly { readonly id: string; readonly name: string }[]; readonly world: string; readonly onWorld: (id: string) => void };
   /** Back to the menu, and back to the game. */
   readonly onBack: () => void;
   readonly onResume: () => void;
@@ -107,8 +109,8 @@ export class SettingsScreen {
   private page: PageId = 'graphics';
 
   constructor(private readonly options: SettingsScreenOptions) {
-    const { element } = this, { mine, onStress, onRecord } = options;
-    const there = PAGES.filter(([id]) => id !== 'dev' || onStress !== undefined || onRecord !== undefined);
+    const { element } = this, { mine, onStress, onRecord, before } = options;
+    const there = PAGES.filter(([id]) => id !== 'dev' || onStress !== undefined || onRecord !== undefined || before !== undefined);
     element.className = 'set';
     element.hidden = true;
     element.setAttribute('role', 'dialog');
@@ -133,6 +135,12 @@ export class SettingsScreen {
     this.reset = find('.set-reset');
     for (const id of [...there.map(([page]) => page), 'detail' as const, 'tune' as const, 'keys' as const]) this.pages.set(id, find(`#page-${id}`));
 
+    if (before !== undefined) {
+      this.page = before.page;
+      this.buildWhich(this.pages.get('world') as HTMLElement, before);
+      // There is nothing to go back to, and nothing that runs.
+      find('.set-resume').hidden = find('.set-speed').hidden = true;
+    }
     this.buildGraphics(this.pages.get('graphics') as HTMLElement);
     this.buildDetail(this.pages.get('detail') as HTMLElement);
     this.buildAuto(this.pages.get('tune') as HTMLElement);
@@ -227,7 +235,7 @@ export class SettingsScreen {
     preset.element.classList.add('set-preset');
     const own = preset.element.querySelector('[data-choice="custom"]') as HTMLButtonElement;
 
-    if (this.options.onAuto !== undefined) add(new Press('set-open-tune', SECOND.tune as string, 'Open', () => this.turnTo('tune'), 'Finds settings that reach the frame rate you want on this phone.'));
+    if (this.options.onAuto !== undefined || this.options.before !== undefined) add(new Press('set-open-tune', SECOND.tune as string, 'Open', () => this.turnTo('tune'), 'Finds settings that reach the frame rate you want on this phone.'));
 
     const sharp = add(new Choices<Sharpness>('Sharpness', SHARPNESS_CHOICES, (id) => mine.change({ sharpness: id }), `Changes the speed the most. Auto goes up and down, to ${SHARPNESS_AUTO.most}x at most, to hold a frame rate.`));
     const hold = this.dial(into, 'holdFps', 'What Auto sharpness aims for.'), least = this.dial(into, 'leastSharp', 'As soft as Auto may get.');
@@ -279,7 +287,8 @@ export class SettingsScreen {
     const { mine, onAuto, onResume } = this.options;
     into.append(saying('The game tries different settings on your phone and shows you the best it found. You choose whether to keep them.'));
     this.dial(into, 'holdFps', 'Auto sharpness aims for this too.');
-    into.append(new Press('set-tune-start', 'Find the best settings', 'Start', () => {
+    if (this.options.before !== undefined) into.append(saying('It measures the place you’re in, so start it from this page in the game.'));
+    else into.append(new Press('set-tune-start', 'Find the best settings', 'Start', () => {
       onResume();
       onAuto?.();
     }, 'Measures the place you’re in. Do it once deep in a nest and once outside, somewhere busy. It takes about two minutes, and you stand still.').element);
@@ -350,6 +359,8 @@ export class SettingsScreen {
     const line = document.createElement('p');
     line.className = 'set-note set-heard';
     this.dial(into, 'ambience', 'The sea, the jungle, the night and the nest, by where she is. They play with the phone on silent too, so use the volume buttons.');
+    // On the start screen nothing plays.
+    if (this.options.before !== undefined) return;
     into.append(line);
     const say = (): void => {
       const words = heardWords();
@@ -378,7 +389,8 @@ export class SettingsScreen {
       this.shows.push(() => {
         const now = tutorial.school();
         taught.show(tutorial.on());
-        begin.element.hidden = now !== null;
+        // Out of the start screen there is nobody to be taken there.
+        begin.element.hidden = now !== null || this.options.before !== undefined;
         leave.element.hidden = now === null || !(now.mayGo || now.through);
         (leave.element.querySelector('button') as HTMLElement).textContent = now?.through === true ? 'Go out' : now?.visits === true ? 'Leave' : 'Skip';
       });
@@ -397,7 +409,9 @@ export class SettingsScreen {
       const { tilt: mode } = mine.now;
       tilt.show(mode);
       tilt.say((mode !== 'off' && MOTION_WORDS[motion.state]) || TILTS);
-      for (const row of [...senses, center.element]) row.hidden = mode === 'off';
+      for (const row of senses) row.hidden = mode === 'off';
+      // What is level is measured anew in every game.
+      center.element.hidden = mode === 'off' || this.options.before !== undefined;
       center.say(LEVEL);
     };
     this.shows.push(show);
@@ -476,7 +490,18 @@ export class SettingsScreen {
     this.offs.push(() => stamina.dispose());
   }
 
-  /** Things to try out. The settings make way for them. */
+  /** Which of her worlds the page is about. */
+  private buildWhich(into: HTMLElement, { worlds, world, onWorld }: NonNullable<SettingsScreenOptions['before']>): void {
+    const words = 'Your own worlds each have their own numbers. A room’s are changed in the room.', now = worlds.find((w) => w.id === world);
+    if (worlds.length < 2) {
+      into.append(saying(`For ${now?.name ?? 'your world'}. ${words}`));
+      return;
+    }
+    const which = new Picked('Which world', worlds.map(({ id, name }) => ({ id, label: name })), [], onWorld, words);
+    which.show(world);
+    into.append(which.element);
+  }
+
   /** Presets to be measured first, and the way back to what she had. */
   private buildCandidates(into: HTMLElement): void {
     const { mine } = this.options, back = new Press('set-candidate-back', 'Settings from before', 'Put back', () => mine.putBack(), 'What you had before you tried it.');
@@ -487,8 +512,10 @@ export class SettingsScreen {
     into.append(...rows.map((r) => r.element), back.element);
   }
 
+  /** Things to try out. The settings make way for them. */
   private buildDev(into: HTMLElement): void {
-    const { onRecord, onSlow, onSlowGround, onStress, onResume, trials } = this.options;
+    const { onRecord, onSlow, onSlowGround, onStress, onResume, trials, before } = this.options, alone = onStress !== undefined || before !== undefined;
+    if (before !== undefined) into.append(saying('The recorder, the tests that measure the game and those for growing and hunger are on this page while you play.'));
     const run = (name: string, label: string, button: string, words: string, go: (() => void) | undefined): void => {
       if (go === undefined) return;
       into.append(new Press(name, label, button, () => {
@@ -496,12 +523,12 @@ export class SettingsScreen {
         go();
       }, words).element);
     };
-    if (onStress !== undefined) {
+    if (alone) {
       const { mine } = this.options, helpers = new Choices<HelperCount>('Helper ants', HELPER_COUNTS, (id) => mine.change({ helpers: id }), 'Test ants who walk with you and help when you grab something too heavy for one. Only in your own world.');
       this.shows.push((s) => helpers.show(s.helpers));
       into.append(helpers.element);
     }
-    if (onStress !== undefined) {
+    if (alone) {
       const { settings, changeSetting } = this.options, words = { requireTutorial: 'Off, whoever is new begins outside at the nest she picked, a hatchling all the same.', allowSkipping: 'On, the tutorial can be skipped, for no growth and no XP.' };
       for (const id of ['requireTutorial', 'allowSkipping'] as const) {
         const row = new Switch(SETTING_SPECS.find((s) => s.id === id)?.label ?? id, (on) => changeSetting(id, on ? 1 : 0), `${words[id]} For custom rooms later. Only in your own world.`);

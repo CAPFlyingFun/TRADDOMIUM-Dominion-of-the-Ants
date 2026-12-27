@@ -1,7 +1,7 @@
 /**
  * THE WAY IN, after the pictures Joshua and ChatGPT made (Menu Shell v1, 2026-12-26): the title, her worlds, her colony with
- * each ant to be looked at from all sides, making a new one, where she will live, her saves, and the few settings that matter
- * before there is a world. Everything else is set in the game's own menu.
+ * each ant to be looked at from all sides, making a new one, where she will live, her saves, and the same settings as in the
+ * game (`MenuSettings.ts`).
  *
  * Plain DOM. It shows what `Roster` knows, changes that when she says so, and hands back whom she wants to play and where. It
  * starts nothing itself. `Stage` is the ant on her log behind it (`menu/Showcase.ts`); without one the painting stays.
@@ -11,13 +11,13 @@
 import { ANT_KINDS, ANT_KIND_IDS, type AntKindId } from '../ants/kinds';
 import { LOOKS, lookOf, type LookId } from '../ants/looks';
 import { MOST_WORLDS, NAME_LONG } from '../app/limits';
-import { mostIn, placeKey, samePlace, type Character, type Place, type Roster } from '../app/roster';
+import { mostIn, placeKey, samePlace, shelfName, type Character, type Place, type Roster } from '../app/roster';
 import { FIRST_WORLD } from '../app/savedGame';
+import { shelfOf } from '../app/shelf';
 import { ICONS } from '../controls/icons';
-import { FPS_LIMITS, LEVELS, presetOf, PRESETS, type FpsLimit, type Level } from '../graphics';
-import { MineBox } from '../mine';
 import { FIRST_HOME } from '../nest/catalog';
 import { HatchPage, type HatchOptions } from './HatchPage';
+import { MenuSettings } from './MenuSettings';
 import './menu/menu.css';
 import { MENU_ICONS } from './menu/icons';
 import type { Act, Showcase } from './menu/Showcase';
@@ -49,7 +49,7 @@ export interface MenuOptions {
   readonly players?: HatchOptions['players'];
 }
 
-type Screen = 'home' | 'worlds' | 'room' | 'roster' | 'create' | 'birth' | 'saves' | 'settings';
+type Screen = 'home' | 'worlds' | 'room' | 'roster' | 'create' | 'birth' | 'saves';
 type WorldSort = 'solo' | 'room';
 
 /** Somebody who is being made, or changed when she has an id. */
@@ -61,7 +61,7 @@ interface Draft {
 }
 
 /** What is behind each of them. With her on her log it is the picture without ants. */
-const BEHIND: Readonly<Record<Screen, string>> = { home: 'title', worlds: 'world', room: 'world', roster: 'preview-empty', create: 'preview-empty', birth: 'world-empty', saves: 'world-empty', settings: 'title-empty' };
+const BEHIND: Readonly<Record<Screen, string>> = { home: 'title', worlds: 'world', room: 'world', roster: 'preview-empty', create: 'preview-empty', birth: 'world-empty', saves: 'world-empty' };
 /** A finger that has gone no farther than this, points, was a tap. */
 const TAP = 6;
 /** How much nearer she comes for each point two fingers go apart. */
@@ -72,7 +72,6 @@ const hex = (icon: string): string => `<i class="m-hex"><svg viewBox="0 0 44 48"
 
 export class Menu {
   readonly element = document.createElement('div');
-  private readonly mine = new MineBox();
   private screen: Screen = 'home';
   private sort: WorldSort = 'solo';
   private place: Place;
@@ -80,6 +79,7 @@ export class Menu {
   private chosen: string | null = null;
   private draft: Draft | null = null;
   private hatch: HatchPage | null = null;
+  private settings: MenuSettings | null = null;
   private stage: Stage | null = null;
   private act: Act = 'stand';
   private day = 1;
@@ -102,6 +102,7 @@ export class Menu {
   /** Once a frame, while no world is open. */
   step(dt: number): void {
     this.stage?.step(dt);
+    this.settings?.step(dt);
   }
 
   resize(): void {
@@ -117,12 +118,13 @@ export class Menu {
 
   /** She is on the title page, and has nothing begun. */
   get atRest(): boolean {
-    return this.screen === 'home' && (this.find('.m-modal') as HTMLElement).hidden;
+    return this.screen === 'home' && this.settings === null && (this.find('.m-modal') as HTMLElement).hidden;
   }
 
   dispose(): void {
     this.leaveStage();
     this.hatch?.dispose();
+    this.settings?.dispose();
     this.element.remove();
   }
 
@@ -170,7 +172,7 @@ export class Menu {
       <nav class="m-main">
         ${last === null ? '' : big(ICONS.ant, 'Continue', `${last.character.name} · ${levelWords(last.character)} · ${roster.worldName(last.place)}`, 'data-do="continue"', true)}
         ${big(MENU_ICONS.sprout, 'Play', last === null ? 'Hatch your first ant' : 'Choose world', last === null ? 'data-do="first"' : 'data-go="worlds"', last === null)}
-        ${big(MENU_ICONS.gear, 'Settings', '', 'data-go="settings"')}
+        ${big(MENU_ICONS.gear, 'Settings', '', 'data-do="settings"')}
       </nav>
       <p class="m-note" role="status">${text(this.note)}</p><p class="m-version">${text(version)}</p>`;
   }
@@ -254,18 +256,6 @@ export class Menu {
       </ul></section>`;
   }
 
-  private settings(): string {
-    const { now } = this.mine, preset = presetOf(now);
-    const pick = (label: string, field: string, all: readonly { readonly id: string; readonly label: string }[], is: string): string =>
-      `<div class="m-pick"><span>${label}</span><div class="m-kinds" role="radiogroup" aria-label="${label}">${all.map((o) => `<button type="button" role="radio" data-${field}="${o.id}" aria-checked="${o.id === is}">${o.label}</button>`).join('')}</div></div>`;
-    return `${this.head('home', 'Main menu', 'Settings')}
-      <section class="m-panel m-narrow m-settings">
-        ${pick('Graphics', 'preset', preset === 'custom' ? [...LEVELS, { id: 'custom', label: 'Custom' }] : LEVELS, preset)}
-        ${pick('Max FPS', 'fps', FPS_LIMITS, now.maxFps)}
-        <p>Buttons, camera, tilt and automatic graphics are set in the game: tap the menu button at the top right.</p>
-      </section>`;
-  }
-
   // ---- What a tap does -------------------------------------------------------------------
 
   private press(e: Event): void {
@@ -284,17 +274,28 @@ export class Menu {
       this.chosen = d.her;
       this.draw();
     } else if (d.kind !== undefined || d.look !== undefined || d.act !== undefined) this.dress(d);
-    else if (d.preset !== undefined) {
-      if (d.preset !== 'custom') this.mine.change(PRESETS[d.preset as Level]);
-      this.draw();
-    } else if (d.fps !== undefined) {
-      this.mine.change({ maxFps: d.fps as FpsLimit });
-      this.draw();
-    } else if (d.rename !== undefined) {
+    else if (d.rename !== undefined) {
       const world = roster.worlds.find((w) => w.id === d.rename);
       this.ask('Rename world', world?.name ?? '', (name) => roster.nameWorld(d.rename as string, name));
     } else if (d.erase !== undefined) this.eraseWorld(d.erase);
     else if (d.do !== undefined) this.follow(d.do);
+  }
+
+  /** Over all of it, as in the game, and for the world and the ant she was with last. */
+  private openSettings(): void {
+    if (this.settings !== null) return;
+    const { roster, version } = this.options, { last, worlds } = roster, was = last?.place.mode === 'solo' ? last.place.world : null;
+    this.settings = new MenuSettings({
+      version, worlds, world: worlds.find((w) => w.id === was)?.id ?? worlds[0]?.id ?? FIRST_WORLD,
+      her: last === null ? null : { kind: last.character.kind, name: last.character.name, shelf: shelfOf(shelfName(last.place, last.character.id)) },
+      onClose: () => {
+        this.settings?.dispose();
+        this.settings = null;
+        this.note = '';
+        this.draw();
+      },
+    });
+    this.element.after(this.settings.element);
   }
 
   private follow(what: string): void {
@@ -332,6 +333,7 @@ export class Menu {
         this.go('roster');
         break;
       }
+      case 'settings': this.openSettings(); break;
       case 'new': this.make(null); break;
       case 'change': if (her !== null) this.make(her); break;
       case 'more': if (her !== null) this.eraseHer(her); break;
