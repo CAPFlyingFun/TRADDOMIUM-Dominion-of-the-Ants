@@ -11,6 +11,7 @@ import { readAsk } from '../../src/game/life/happenings';
 import { insectName } from '../../src/game/life/names';
 import { readHostMessage } from '../../src/game/net/protocol';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { groundHeight, Room, type Phone } from './netRig';
 
 const FIT: User = { kind: 'worker', growth: 1, stamina: 1, spent: false };
 
@@ -230,4 +231,72 @@ describe('on the wire', () => {
     expect(readHostMessage({ kind: 'cant', id: 'grip', words: 'No' })).toEqual({ kind: 'cant', id: 'grip', words: 'No' });
     expect(readHostMessage({ kind: 'cant', id: 'x', words: 'No' })).toBeNull();
   });
+});
+
+describe('phones and their host', () => {
+  const WORM = insectName('earthworm', 9, -4, 1);
+  const target = (p: Phone, place: number, off = 0): Target => ({ on: WORM, place, at: [p.body!.at.wx + off, groundHeight(p.body!.at), p.body!.at.wz] });
+  const told = (p: Phone): string[] => {
+    const words: string[] = [];
+    p.link.onCant((id, w) => words.push(`${id}: ${w}`));
+    return words;
+  };
+  const does = (p: Phone, id: 'bite' | 'grip', deed: 'begins' | 'does' | 'ends', place: number, off = 0, stamina = 1): void => p.link.ask({ ask: 'ability', id, does: deed, target: target(p, place, off), stamina });
+
+  it('a phone hears of what can’t have been, and of nothing else', async () => {
+    const room = new Room({ alone: true }), her = room.phone('p-her');
+    await room.run(2500);
+    const words = told(her);
+    does(her, 'bite', 'does', 12);
+    await room.run(700);
+    does(her, 'bite', 'does', 12);
+    await room.run(100);
+    expect(words).toEqual([]);
+    await room.run(700);
+    does(her, 'bite', 'does', 12, 40);
+    await room.run(100);
+    expect(words).toEqual(['bite: Nothing in reach']);
+    // Never begun.
+    does(her, 'grip', 'does', 12);
+    await room.run(100);
+    expect(words.at(-1)).toMatch(/^grip: /);
+  });
+
+  it('two hold on to one animal at two places and never at one, and whoever has no breath left has to let go', async () => {
+    const room = new Room(), a = room.phone('p-anna'), b = room.phone('p-ben');
+    await room.run(2500);
+    const [toA, toB] = [told(a), told(b)], holds = async (p: Phone, place: number): Promise<void> => {
+      does(p, 'grip', 'begins', place);
+      await room.run(1500);
+      does(p, 'grip', 'does', place, 0, 0.1);
+      await room.run(200);
+    };
+    await holds(a, 20);
+    await holds(b, 21);
+    expect([toA, toB]).toEqual([[], ['grip: Somebody else is holding on there']]);
+    await holds(b, 30);
+    expect([toA.length, toB.length]).toEqual([0, 1]);
+    // A tenth of it lasts five seconds, and a little more is let pass. She says nothing more of it herself.
+    await room.run(6500);
+    expect(toA).toEqual(['grip: Out of breath. You had to let go']);
+  });
+
+  it('is in a fight for as long as she holds on, and for thirty seconds after', async () => {
+    const room = new Room({ alone: true }), her = room.phone('p-her'), no: string[] = [];
+    await room.run(2500);
+    her.link.onNo((w) => no.push(w));
+    does(her, 'grip', 'begins', 12);
+    await room.run(1500);
+    does(her, 'grip', 'does', 12);
+    await room.run(20_000);
+    does(her, 'grip', 'ends', 12);
+    await room.run(28_000);
+    her.link.ask({ ask: 'school', way: 'visit' });
+    await room.run(200);
+    expect(no).toEqual([expect.stringMatching(/fight/)]);
+    await room.run(2500);
+    her.link.ask({ ask: 'school', way: 'visit' });
+    await room.run(300);
+    expect(no).toHaveLength(1);
+  }, 60_000);
 });

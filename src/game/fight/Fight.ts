@@ -108,6 +108,10 @@ const LINGERS = 0.6, BEFORE = 0.4;
 const STEADY = 0.22, BACK = 0.14;
 /** A bite: seconds her jaws are open before the next one, and her head stays with it after one that isn't followed by another. */
 const OPENS = 0.24, STAYS = 0.3;
+/** Thrown, she isn't thrown again for so long, s. And with her back so far down she hangs under it. */
+const AGAIN = 0.25, UNDER = -0.2;
+/** She begins so far off its skin, cm. */
+const CLEAR = 0.2;
 /** A free place to hold on to beside one that isn't may be so much farther off than she reaches otherwise. */
 const ASIDE = 1.6;
 /** How near they have to be to take hold, body lengths. In a tunnel they look so far ahead, cm. */
@@ -247,7 +251,7 @@ export class Fight {
     if (!slips && !(hers && body.stamina <= 0)) return true;
     this.comesOff(who, slips ? 'It shook you off!' : 'Out of breath. You had to let go');
     if (slips) this.dazed.set(who, GRIP.dazed);
-    if (slips || wild >= FIGHT.throws) this.fling(body, body.up);
+    if (slips || wild >= FIGHT.throws) this.throwOff(body);
     return false;
   }
 
@@ -376,27 +380,39 @@ export class Fight {
     const hold = this.holds.at(who), { foe } = this;
     if (hold === undefined) return;
     this.comesOff(who);
-    if (foe?.id === hold.id && foe.prey.wild >= FIGHT.throws) this.fling(body, body.up);
+    if (foe?.id === hold.id && foe.prey.wild >= FIGHT.throws) this.throwOff(body);
   }
 
+  /** She is thrown that way. Hanging under it she only drops: up would be into it again. */
   private fling(body: AntBody, way: Vec3): void {
-    const far = Math.hypot(way.x, way.z) || 1;
+    const far = Math.hypot(way.x, way.z) || 1, [aside, up] = FIGHT.flung;
+    set(body.velocity, (way.x / far) * aside, body.up.y < UNDER ? 0 : up, (way.z / far) * aside);
     body.mode = 'air';
-    set(body.velocity, (way.x / far) * FIGHT.flung[0], FIGHT.flung[1], (way.z / far) * FIGHT.flung[0]);
     if (body !== this.her) return;
-    this.thrown = 0.8;
+    this.thrown = AGAIN;
     if (!cockpit.abilities.is('grip', 'holding')) return;
     cockpit.abilities.fails('grip', 'gone');
     this.said = 'It threw you off!';
   }
 
-  /** Whoever stands on one that throws itself about, or in its way, is thrown. */
+  /** Whoever hung on it a moment ago. */
+  private throwOff(body: AntBody): void {
+    const { up } = body;
+    body.at = world(body.at.wx + up.x * CLEAR, body.at.wz + up.z * CLEAR);
+    body.height += up.y * CLEAR;
+    this.fling(body, up);
+  }
+
+  /** Whoever stands on one that throws itself about, or in its way, is thrown: away from it, or off to one side when she is right on top. */
   private toss(body: AntBody, dt: number): void {
     const { foe, options: { insects: { worms } } } = this;
     if (foe === null || body.mode !== 'surface' || (body === this.her && this.thrown > 0) || dt <= 0 || foe.prey.mood !== 'thrashes' || foe.prey.wild < FIGHT.throws) return;
-    const touch = worms.touch(body.at, body.height, 0.12, foe.id), worm = touch === null ? null : worms.jointsOf(foe.id);
-    if (touch === null || worm === null) return;
-    this.fling(body, v3(body.at.wx - worm.x[touch.place], 0, body.at.wz - worm.z[touch.place]));
+    const touch = worms.touch(body.at, body.height, 0.12, foe.id);
+    if (touch === null || !worms.seatOf(foe.id, touch.place, seat)) return;
+    const x = body.at.wx - seat.at.x, z = body.at.wz - seat.at.z, way = Math.hypot(x, z) > 0.3 * seat.r ? v3(x, 0, z) : v3(seat.x.x, 0, seat.x.z), far = Math.hypot(way.x, way.z) || 1, off = Math.max(0, CLEAR - touch.gap);
+    // Touching it she would be standing on it again at once.
+    body.at = world(body.at.wx + (way.x / far) * off, body.at.wz + (way.z / far) * off);
+    this.fling(body, way);
   }
 
   /** Her jaws shut, on this place of it or on nothing. */

@@ -285,7 +285,7 @@ export const GUIDE = Object.freeze({
  * `shows`: seconds one that was brought down still stands on the screen. `beside`: in its tunnel the camera makes room for a worm no farther from her, cm.
  * She aims at one no farther from her jaws than `aims` cm, when it is before her, and then what she can do to it is on the screen.
  */
-export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] as const), told: 400, waits: 60, busy: 20, shows: 3, beside: 1.2, aims: 6 });
+export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([30, 45] as const), told: 400, waits: 60, busy: 20, shows: 3, beside: 1.2, aims: 6 });
 
 /**
  * THE TUNNEL OF A WORM (`fight/tunnel.ts`, `Burrow.ts`), cm. It is as wide as the worm is where it is thickest, and `spare` more all round; its rim is
