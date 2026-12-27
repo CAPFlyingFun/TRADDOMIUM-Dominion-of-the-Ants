@@ -172,7 +172,7 @@
 :is(.thumb-view, .hud-menu, .pill, .more, .picker-pill, .hotbar-page)::after { content: ''; position: absolute; inset: var(--more, -8px); }
 .thumb-view {
   position: absolute; min-width: 0; min-height: 0; width: 79.9px; height: 25.2px; padding: 0 9px 0 8px; border: 1.3px solid var(--amber); border-radius: 12.6px; background: var(--brown);
-  flex-direction: row; gap: 6px; font-size: 13px; --more: -8.6px -4.3px -7.5px -8px;
+  flex-direction: row; gap: 6px; font-size: 13px; --more: -8.6px -4px -7.5px -8px;
 }
 .thumb-view.is-on { background: linear-gradient(to bottom, rgba(120, 66, 20, 0.86), rgba(84, 44, 12, 0.86)); }
 .thumb-view.is-down { background: var(--ember); }
@@ -224,7 +224,7 @@
 .pill:is([data-verb='harvest'], [data-verb='wake']) { font-size: 13px; padding: 0 6px 0 4px; gap: 4px; }
 .pill[data-verb='deposit'] { font-size: 13px; padding: 0 6px 0 4px; gap: 4px; border-color: var(--gold); }
 .pill.is-resting { opacity: 0.5; }
-.pill-other { inset: auto; width: 76px; height: 26px; border-radius: 13px; font-size: 12.5px; --more: -10px -3px -8px -8px; }
+.pill-other { inset: auto; width: 76px; height: 26px; border-radius: 13px; font-size: 12.5px; --more: -10px -1px -8px -8px; }
 .pill-other > .use-icon svg { width: 18px; height: 18px; }
 .acts[data-other='left'] > .pill-other { right: calc(100% + 6px); top: 2.1px; }
 .acts[data-other='right'] > .pill-other { left: calc(100% + 6px); top: 2.1px; }
@@ -492,7 +492,7 @@
 @keyframes lesson-pulse { from { opacity: 0.55; } to { opacity: 1; } }
 .hud:is(.is-open, .is-testing, .is-arranging) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-pointer, .hud:has(.hud-end:not([hidden])) .hud-lesson, .hud.is-arranging :is(.hud-lesson, .hud-out, .hud-ask) { display: none; }
 .hud-menu {
-  position: absolute; top: 8.6px; right: 8.6px; width: 35.9px; height: 25.2px; box-sizing: border-box; margin: 0; padding: 0; --more: -8.6px -8.6px -7.500px -4.3px;
+  position: absolute; top: 8.6px; right: 8.6px; width: 35.9px; height: 25.2px; box-sizing: border-box; margin: 0; padding: 0; --more: -13px -8.6px -3px -0.2px;
   display: grid; place-items: center; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
   border-radius: 12.6px; border: 1.3px solid var(--amber); background: var(--brown); color: var(--ink);
 }
