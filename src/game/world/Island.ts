@@ -49,7 +49,8 @@ export interface IslandOptions {
   /** How the ground is painted up close (`ground/look.ts`). */
   readonly look?: TerrainLook;
   /** 0..1 and a few words, for the loading screen. */
-  readonly onProgress?: (fraction: number, words: string) => void;
+  /** `coming`: bytes there are of a file that isn't all there. */
+  readonly onProgress?: (fraction: number, words: string, coming?: number) => void;
 }
 
 const HORIZON = 0x9db6c6;
@@ -91,10 +92,10 @@ export class Island {
     const say = options.onProgress ?? (() => {});
     say(0, 'Mapping the island');
     const coarseBytes = await fetchCoarseDem({
-      onBytes: (got, total) => say(0.45 * Math.min(1, got / (total ?? 2_101_250)), 'Mapping the island'),
+      onBytes: (got, total) => say(0.45 * Math.min(1, got / (total ?? 2_101_250)), 'Mapping the island', got),
     });
     const vegBytes = await fetchVeg({
-      onBytes: (got, total) => say(0.45 + 0.1 * Math.min(1, got / (total ?? 442_380)), 'Finding what grows where'),
+      onBytes: (got, total) => say(0.45 + 0.1 * Math.min(1, got / (total ?? 442_380)), 'Finding what grows where', got),
     });
     const island = new Island(coarseBytes, vegBytes, options);
     say(0.6, 'Filling in the ground');

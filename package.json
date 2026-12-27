@@ -1,7 +1,7 @@
 {
   "name": "traddomium-dominion-of-the-ants",
   "private": true,
-  "version": "3.0.60",
+  "version": "3.0.61",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,6 +24,7 @@
     "@cloudflare/workers-types": "^5.20260904.1",
     "@types/node": "^24.0.0",
     "@types/three": "^0.185.0",
+    "esbuild": "^0.28.2",
     "jsdom": "^26.1.0",
     "playwright": "^1.62.1",
     "typescript": "~5.8.3",

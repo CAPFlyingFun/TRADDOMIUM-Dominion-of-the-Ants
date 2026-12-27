@@ -1,7 +1,9 @@
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, posix, relative, sep } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { buildSync } from 'esbuild';
 import { defineConfig, type Plugin } from 'vitest/config';
 
 const { version } = JSON.parse(readFileSync('./package.json', 'utf8')) as { version: string };
@@ -157,22 +159,37 @@ const versionStamp: Plugin = {
 };
 
 /**
- * The cover (`index.html`) is to be seen as soon as the page itself has come, and a
- * stylesheet in the head keeps everything back until it is there too. At the end of
- * the body it keeps back only the game, which waits for it all the same.
+ * THE COVER COMES FIRST (`index.html`). It is to be seen as soon as the page itself
+ * has come, and a stylesheet in the head keeps everything back until it is there too:
+ * at the end of the body it keeps back only the game. What runs before the game
+ * (`src/arrive.ts`) is written into the page, and in a finished build it is what
+ * fetches the game, told how big it is, so that the bar on the cover is a true one.
  */
 const coverFirst: Plugin = {
   name: 'dominion-cover-first',
   transformIndexHtml: {
     order: 'post',
     handler(html) {
+      const { outputFiles } = buildSync({ entryPoints: ['src/arrive.ts'], bundle: true, write: false, format: 'iife', target: 'es2020', minify: true, legalComments: 'none' });
       const styles: string[] = [];
       const rest = html.replace(/\s*<link rel="stylesheet"[^>]*>/g, (link) => {
-        styles.push(link);
+        styles.push(link.trim());
         return '';
       });
-      return rest.replace('</body>', `${styles.map((s) => s.trim()).join('')}</body>`);
+      // Not as a plain string: `$` means something in one.
+      return rest.replace('<!--arrive-->', () => `<script>${outputFiles[0].text.trim()}</script>`)
+        .replace('%GAME_VERSION%', `v${version} · ${HEAD}`)
+        .replace('</body>', () => `${styles.join('')}</body>`);
     },
+  },
+  writeBundle({ dir = 'dist' }) {
+    const page = join(dir, 'index.html'), html = readFileSync(page, 'utf8');
+    const next = html.replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/, (_tag, src: string) => {
+      const code = readFileSync(join(dir, src));
+      return `<script>bringGame(${JSON.stringify(src)}, ${code.byteLength}, ${gzipSync(code).byteLength})</script>`;
+    });
+    if (next === html) throw new Error('index.html has no game to bring: look at coverFirst in vite.config.ts');
+    writeFileSync(page, next);
   },
 };
 

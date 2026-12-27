@@ -7,6 +7,7 @@
  *
  * WHEN IT GOES is up to here and never to the turn alone: the page has to have its new size first (`settled`), or she would see the game drawn for the old one.
  */
+import { numbersOf } from '../app/pace';
 import { settled } from '../app/turning';
 
 /** Milliseconds it takes to fade: as long as in `index.html`. */
@@ -35,15 +36,18 @@ export class Cover {
     });
   }
 
-  /** Something is being loaded: how much of it is there, 0..1, or null where nobody knows. Seen while the phone is upright, or the game isn't there yet. */
-  say(share: number | null, words: string): void {
+  /** Something is being loaded: how much of it is there, 0..1, or null where nobody knows, and the two lines under the bar. Seen while the phone is upright, or the game isn't there yet. */
+  say(share: number | null, words: string, numbers: readonly [string, string] = share === null ? ['', ''] : numbersOf(share, null, null)): void {
     this.element?.classList.add('is-loading');
-    const bar = this.element?.querySelector<HTMLElement>('.c-bar') ?? null, line = this.element?.querySelector('.c-words') ?? null;
+    const bar = this.element?.querySelector<HTMLElement>('.c-bar') ?? null;
     if (bar !== null) {
       bar.classList.toggle('is-unknown', share === null);
       bar.style.width = share === null ? '' : `${Math.round(Math.min(1, Math.max(0, share)) * 100)}%`;
     }
-    if (line !== null && line.textContent !== words) line.textContent = words;
+    for (const [name, says] of [['words', words], ['numbers', numbers[0]], ['come', numbers[1]]]) {
+      const line = this.element?.querySelector(`.c-${name}`) ?? null;
+      if (line !== null && line.textContent !== says) line.textContent = says;
+    }
   }
 
   /** It is all there. Held upright it asks to be turned now. */

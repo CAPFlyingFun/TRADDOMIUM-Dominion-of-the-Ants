@@ -4,6 +4,7 @@
  * longer: without a signal the game opens all the same.
  */
 import type { Cover } from '../ui/Cover';
+import { ARRIVED, ASKED } from './shares';
 import type { UpdateWatch } from './updateCheck';
 
 /** Milliseconds: for the server's answer, for the picture, and until a newer version that was asked for should have taken over. */
@@ -16,12 +17,12 @@ export async function boot(cover: Cover, watch: UpdateWatch | null, picture: Pro
   // It may fail before anybody waits for it.
   const drawn = picture.catch(() => null);
   if (watch !== null) {
-    cover.say(0.4, 'Checking for updates');
+    cover.say(ARRIVED, 'Checking for updates');
     const plan = await within(watch.check('start'), WAITS.answer);
     // It says so itself, and this page is about to go. If it doesn't, she plays the one she has.
     if (plan?.kind === 'reload') await wait(WAITS.takeover);
   }
-  cover.say(0.7, 'Getting the main menu ready');
+  cover.say(ASKED, 'Getting the main menu ready');
   await within(drawn, WAITS.picture);
   cover.say(1, 'Ready');
   await cover.open();

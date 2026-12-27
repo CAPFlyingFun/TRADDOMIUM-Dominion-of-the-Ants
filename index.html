@@ -30,7 +30,7 @@
       /* Not a strip at a time as it comes in, but all of it once it is there. */
       #cover .c-art { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.4s; }
       #cover .c-art.is-there { opacity: 1; }
-      #cover::before { content: ''; position: absolute; z-index: 1; inset: 0; background: radial-gradient(ellipse 62% 78% at 50% 44%, rgba(8, 6, 3, 0.78), rgba(8, 6, 3, 0.62) 45%, rgba(8, 6, 3, 0.22)); }
+      #cover::before { content: ''; position: absolute; z-index: 1; inset: 0; background: radial-gradient(ellipse 62% 78% at 50% 44%, rgba(8, 6, 3, 0.78), rgba(8, 6, 3, 0.62) 45%, rgba(8, 6, 3, 0.22)), linear-gradient(0deg, rgba(8, 6, 3, 0.6), transparent 16%); }
       #cover > div { position: relative; z-index: 1; }
       #cover :is(h1, p) { margin: 0; }
       .c-name { width: calc(304 * var(--u)); margin: 0 auto; }
@@ -46,11 +46,15 @@
       /* Nobody knows how much of it is there yet. */
       .c-bar.is-unknown { width: 32%; animation: c-goes 1.5s ease-in-out infinite alternate; }
       @keyframes c-goes { from { transform: translateX(0); } to { transform: translateX(212%); } }
+      .c-numbers, .c-come { min-height: 1.35em; font-variant-numeric: tabular-nums; }
+      #cover .c-numbers { margin-top: calc(9 * var(--u)); font-size: calc(15 * var(--u)); }
+      .c-come { font-size: calc(13 * var(--u)); font-weight: 500; color: #d8c6a8; }
+      #cover > .c-version { position: absolute; z-index: 1; left: 0; right: 0; bottom: max(calc(11 * var(--u)), calc(env(safe-area-inset-bottom, 0px) * 0.6)); font-size: calc(12.5 * var(--u)); font-weight: 600; color: #e8d8bc; text-shadow: 0 1px 4px #000; font-variant-numeric: tabular-nums; }
       .c-hint { display: none; }
       @media (orientation: portrait) and (pointer: coarse) {
         #cover { --u: clamp(0.72px, min(calc(100vw / 430), calc(var(--app-h, 100dvh) / 780)), 1.9px); display: block; padding-top: calc(var(--t) + 34 * var(--u)); }
         #cover .c-art { object-position: 31% 50%; }
-        #cover::before { background: linear-gradient(180deg, rgba(8, 6, 3, 0.8), rgba(8, 6, 3, 0.6) 54%, transparent 74%); }
+        #cover::before { background: linear-gradient(180deg, rgba(8, 6, 3, 0.8), rgba(8, 6, 3, 0.6) 54%, transparent 74%, transparent 88%, rgba(8, 6, 3, 0.72)); }
         .c-name { width: calc(330 * var(--u)); }
         .c-name h1 { font-size: calc(45 * var(--u)); }
         #cover :is(.c-load, .c-turn) { width: calc(330 * var(--u)); }
@@ -66,23 +70,8 @@
       @keyframes c-turns { 0%, 28% { transform: rotate(0deg); } 62%, 100% { transform: rotate(-90deg); } }
       @media (prefers-reduced-motion: reduce) { .c-phone { animation: none; transform: rotate(-90deg); } }
     </style>
-    <!-- An iPhone may say its screen is a status bar lower than it is (src/game/app/fullScreen.ts). Until the game has arrived and sees to it, this does. -->
-    <script>
-      (function () {
-        var root = document.documentElement;
-        function fit() {
-          if (root.dataset.fit || !navigator.standalone) return;
-          var long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height), wide = innerWidth, high = innerHeight, upright = high >= wide;
-          var down = upright ? long : short, whole = Math.abs((upright ? short : long) - wide) < 2 && down - high <= 120;
-          if (whole) root.style.setProperty('--app-h', down + 'px');
-          else root.style.removeProperty('--app-h');
-        }
-        function soon() { fit(); [100, 300, 700, 1300].forEach(function (ms) { setTimeout(fit, ms); }); }
-        addEventListener('resize', soon);
-        addEventListener('orientationchange', soon);
-        soon();
-      })();
-    </script>
+    <!-- src/arrive.ts goes in here (vite.config.ts): the height of the screen, and bringing the game. -->
+    <!--arrive-->
   </head>
   <body>
     <div id="app"></div>
@@ -96,6 +85,8 @@
       <div class="c-load">
         <p class="c-words" role="status">Loading the game</p>
         <div class="c-track"><i class="c-bar is-unknown"></i></div>
+        <p class="c-numbers"></p>
+        <p class="c-come"></p>
         <p class="c-hint">It is played sideways. You can turn your phone when it’s ready.</p>
       </div>
       <div class="c-turn">
@@ -105,6 +96,7 @@
         <p class="c-on">Turn your phone sideways to keep playing.</p>
         <small>Nothing happens? Turn off your phone’s rotation lock.</small>
       </div>
+      <p class="c-version">%GAME_VERSION%</p>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

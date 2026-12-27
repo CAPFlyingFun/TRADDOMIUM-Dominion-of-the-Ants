@@ -135,7 +135,8 @@ export interface WorldOptions {
   /** Whether there is a newer version. */
   readonly updates?: Updates;
   readonly onLeave: () => void;
-  readonly onProgress: (fraction: number, words: string) => void;
+  /** `coming`: bytes there are of a file that isn't all there. */
+  readonly onProgress: (fraction: number, words: string, coming?: number) => void;
 }
 
 const SKYWARD = v3(0, 1, 0);
@@ -146,6 +147,8 @@ const pictureOf = async (src: string): Promise<void> => {
   await image.decode().catch(() => undefined);
 };
 /** Milliseconds the loading screen waits for the pictures once everything else is there. */
+/** So much of the way is the island itself, and the rest is whoever and whatever is on it. */
+const ISLAND = 0.6;
 const PICTURES_WAIT = 4000, HOUSEHOLD_WAIT = 15_000;
 /** Seconds between two times she listens to what the place sounds like. */
 const LISTENS = 0.25;
@@ -323,18 +326,22 @@ export class World {
     try {
       const look = new GroundLook(), household = prepareResidents();
       const island = await Island.load(options.link.spawn, {
-        graphics: mine.now, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: options.onProgress, look,
+        graphics: mine.now, maxAnisotropy: options.gl.capabilities.getMaxAnisotropy(), onProgress: (f, words, coming) => options.onProgress(f * ISLAND, words, coming), look,
       });
-      options.onProgress(0.97, 'Waking your ant');
+      options.onProgress(ISLAND, 'Waking your ant');
       const face = pictureOf(faceOf(options.identity.kind));
       if (options.link.status.state !== 'solo') await prepareOthers();
       else for (const kind of new Set([options.identity.kind, ...othersIn(options.link.settings.now)])) await prepareAnt(kind);
+      options.onProgress(0.7, 'Calling your colony');
       // Whoever lives in the nest is the first thing there is to see. If they can't be had the nest asks again by itself.
       await Promise.race([household, new Promise((done) => setTimeout(done, HOUSEHOLD_WAIT))]);
+      options.onProgress(0.8, 'Unpacking the pictures');
       await Promise.race([dressed, new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
       await Promise.race([face, new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
       pictures.settle();
+      options.onProgress(0.92, 'Digging the tunnels');
       const world = new World(options, island, look, mine, pictures);
+      options.onProgress(0.97, 'Waking the insects');
       // Without them the island is only emptier.
       await Promise.race([world.insects?.ready(), new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
       return world;

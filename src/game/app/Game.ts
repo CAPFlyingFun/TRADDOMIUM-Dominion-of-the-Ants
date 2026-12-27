@@ -112,7 +112,7 @@ export class Game {
       }
       this.world = await World.open({
         gl: this.gl, host: this.host, ui: this.ui, identity, link: this.link, version: this.version, shelf: shelfOf(shelfName(place, id)), look, updates: this.updates,
-        onLeave: () => this.leave(), onProgress: (f, w) => loading.show(f * OPENS, w),
+        onLeave: () => this.leave(), onProgress: (f, w, coming) => loading.show(f * OPENS, w, coming),
       });
       this.fit();
       // The first pictures make the phone build every shader. That wait belongs behind the bar.

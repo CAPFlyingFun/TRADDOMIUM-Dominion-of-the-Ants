@@ -78,6 +78,9 @@ input { -webkit-user-select: text; user-select: text; }
 /* While it is there, it is all there is. What comes after it comes out of the dark with the world. */
 .is-opening > :not(.loading) { opacity: 0 !important; visibility: hidden !important; }
 .loading-track { width: min(420px, 60vw); height: 6px; border-radius: 3px; background: rgba(241, 230, 208, 0.14); overflow: hidden; }
+.loading :is(.loading-numbers, .loading-come) { min-height: 1.4em; margin-top: -4px; font-variant-numeric: tabular-nums; }
+.loading-numbers { font-weight: 600; }
+.loading .loading-come { margin-top: -10px; color: var(--dim); font-size: 13.5px; }
 .loading-version { margin-top: 6px; font-size: 16px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
 .loading-bar { height: 100%; width: 0; background: var(--ember); }
 
