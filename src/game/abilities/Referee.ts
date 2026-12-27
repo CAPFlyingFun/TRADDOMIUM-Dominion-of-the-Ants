@@ -21,7 +21,7 @@ import { guardPartsOf } from '../guard/contract';
 import { insectParts } from '../life/names';
 import type { WorldSettings } from '../settings';
 import type { Deed, Target } from './deeds';
-import { ABILITIES, isHers, reachOf, type AbilityId } from './table';
+import { ABILITIES, isAllowed, isHers, reachOf, type AbilityId } from './table';
 
 export interface Claimant extends Living {
   readonly id: string;
@@ -62,7 +62,7 @@ export class Referee {
       return '';
     }
     const spec = ABILITIES[id];
-    if (her.down || !isHers(her, id)) return 'You can’t do that';
+    if (her.down || !isHers(her, id) || !isAllowed(id, settings)) return 'You can’t do that';
     const book = this.bookOf(her);
     if (deed === 'begins') {
       book.begun.set(id, nowMs);

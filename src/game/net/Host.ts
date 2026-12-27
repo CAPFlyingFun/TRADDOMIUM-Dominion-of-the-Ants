@@ -84,7 +84,7 @@ import { MOST_FOUND, newProfile, readProfile, type Profile } from '../quest/prof
 import { isThrough } from '../quest/quests';
 import { BEFORE, isIn, isSchool, isVisiting, LEFT_OUT, NEW_SCHOOLING, SCHOOL, type SchoolWay } from '../school/contract';
 import { isInSchool, roomIn } from '../school/place';
-import { beginHungry, BITES_APART, growsIn, growthDue, hungry, PEACE_MS, protect } from '../school/rules';
+import { beginHungry, BITES_APART, growsIn, growthDue, hungry, protect } from '../school/rules';
 import { LooseSeeds } from '../school/seeds';
 import type { Ask, Happened } from '../life/happenings';
 import { insectParts } from '../life/names';
@@ -92,7 +92,7 @@ import foods from '../data/foods.json';
 import { HARVEST, readSettings, type WorldSettings } from '../settings';
 import { beaconNear, beaconOf } from '../travel/beacons';
 import { NO_TRAVEL, type Beacon } from '../travel/contract';
-import { ARRIVALS, arrivalSpot, HERE, placeHere, whyNot } from '../travel/travel';
+import { ARRIVALS, arrivalSpot, FOUGHT_MS, HERE, placeHere, whyNot } from '../travel/travel';
 import { SQUARE_SPAN, SQUARES_ACROSS, territoryAt, territoryName } from '../world/grid';
 import { regionAt } from '../world/regions';
 import { Territories, type Visitor } from '../world/territories';
@@ -114,6 +114,8 @@ export const SPEED_SLACK = 1.25;
 export const SAVED_MS = 1500;
 /** After a dropped connection she is owed the time she was away, up to this. */
 export const AWAY_CREDIT_MS = 120_000;
+/** When a fight was over a phone may find so much sooner than its host, ms. */
+const AHEAD_MS = 500;
 /** The fastest anything may fall, cm/s. Only downward, and only in the air. */
 export const FALL_SPEED = 1000;
 /** An ant without wings may be in the air for as long as this world's hop lasts, and this much more, before she has to be falling... */
@@ -1411,8 +1413,9 @@ export class Host {
     }
   }
 
-  private whyNoVisit({ pose, placed, holding, foughtAt }: Member, nowMs: number): string {
-    return !placed || pose.mode !== SURFACE ? 'Stand on something first' : holding !== null ? 'Put down what you’re carrying first' : nowMs - foughtAt < PEACE_MS ? 'You’ve just been in a fight. Wait a little' : '';
+  private whyNoVisit(m: Member, nowMs: number): string {
+    const { pose, placed, holding } = m;
+    return !placed || pose.mode !== SURFACE ? 'Stand on something first' : holding !== null ? 'Put down what you’re carrying first' : this.sinceFight(m, nowMs) < FOUGHT_MS ? 'You’ve just been in a fight. Wait a little' : '';
   }
 
   /** For a visit: she keeps all she has, and nothing in there is paid for twice. */
@@ -1478,6 +1481,11 @@ export class Host {
     else if (does === 'does' && target !== null) m.foughtAt = nowMs;
   }
 
+  /** ms since she was last in a fight. Whatever could get her out of one asks here first and compares it with `FOUGHT_MS`: a shelter, a journey, another ant to be. Her phone may be ahead by a moment. */
+  private sinceFight({ foughtAt }: Member, nowMs: number): number {
+    return nowMs - foughtAt + AHEAD_MS;
+  }
+
   /** Of a nestmate or a guardian, who go by their own rules. */
   private onHelper(id: string, helper: { readonly ant: AntKindId; readonly life: Life; readonly pose: WirePose } | undefined, { id: ability, does, target }: Ask & { readonly ask: 'ability' }, nowMs: number): void {
     if (helper === undefined) return;
@@ -1503,7 +1511,7 @@ export class Host {
   private onTravel(link: Connection, m: Member, to: string, nowMs: number): void {
     const { life: { home }, profile, pose } = m, at = spotOf(m);
     const still = m.placed && pose.mode === SURFACE ? nowMs - m.movedAt : 0;
-    const no = whyNot({ dead: isDead(m.life), profile, home, at, holds: m.holding !== null, still, since: nowMs - m.arrivedAt }, to);
+    const no = whyNot({ dead: isDead(m.life), profile, home, at, holds: m.holding !== null, still, since: nowMs - m.arrivedAt, fought: this.sinceFight(m, nowMs) }, to);
     const beacon = beaconOf(to), spot = no !== null ? null : beacon === null ? this.freeSpot(m, wakeSpot) : this.freeArrival(beacon, m);
     if (spot === null) {
       const why = no ?? 'full';

@@ -19,8 +19,6 @@ import { isIn, type Schooling } from './contract';
 
 /** How grown she is who has learned it all, 0..1. */
 export const GROWN = startOf(school.until as StageId);
-/** So long after a fight she can't come in, ms: nobody gets out of one like that. */
-export const PEACE_MS = school.peaceSeconds * 1000;
 /** Seconds between two bites at a husk, at the least. */
 export const BITES_APART = school.bitesApartSeconds;
 

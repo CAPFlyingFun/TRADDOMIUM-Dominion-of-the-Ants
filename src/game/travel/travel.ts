@@ -12,14 +12,15 @@ import { homeOf } from '../nest/site';
 import type { Profile } from '../quest/profile';
 import { REGIONS } from '../world/regions';
 import { BEACONS, beaconNear, beaconOf } from './beacons';
+import { FIGHT } from '../settings';
 import type { Beacon, NoTravel } from './contract';
 
 /** Within so many cm of the middle of a marked place, or of her own nest, she is at it. All of a nest lies within that. */
 export const HERE = 60;
 /** ms she has to have stood still before she goes, and ms from one arrival, or from waking, until she can go again. */
 export const STILL_MS = 1_000, AGAIN_MS = 20_000;
-/** ms after a bite until she can go: nobody gets out of a fight by travelling (Joshua). */
-export const FOUGHT_MS = 30_000;
+/** ms after a fight until she can go: nobody gets out of one by travelling (Joshua). */
+export const FOUGHT_MS = FIGHT.peace * 1000;
 /** Of how many regions next to one she knows she has heard. With fewer than six some of the island could never be reached from Keālia. */
 const NEIGHBOURS = 6;
 
@@ -70,11 +71,7 @@ export interface Traveller {
   readonly still: number;
   /** ms since she last came from a journey, woke, or was hurt. */
   readonly since: number;
-  /**
-   * ms since she last bit something. Left out, nobody knows of a fight. There are fights only in a world of one's own so far, and the host
-   * hears of none until something has been brought down, so it is the phone that says so (`World.noTravel`). Once players can fight
-   * one another the host has to know by itself.
-   */
+  /** ms since she was last in a fight, as the host reckons it (`Host.sinceFight`) or as her own phone does. Left out, nobody knows of one. */
   readonly fought?: number;
 }
 

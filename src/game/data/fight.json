@@ -1,10 +1,12 @@
 {
   "jaws": { "young": 0.45 },
+  "intents": { "kill": { "damage": 1, "torpor": 0 }, "knockout": { "damage": null, "torpor": null } },
   "help": { "every": 1.2, "share": 0.4, "tires": 0.015 },
   "prey": {
     "earthworm": {
       "name": "Earthworm", "health": 150, "xp": 80, "heals": 2.5,
-      "thrashes": [2.4, 3.4], "more": 0.35, "most": 6, "flees": 3.6, "digs": 3.6, "calms": 5, "rests": 75, "away": 15
+      "thrashes": [2.4, 3.4], "more": 0.35, "most": 6, "flees": 3.6, "digs": 3.6, "calms": 5, "rests": 75, "away": 15,
+      "torpor": { "capacity": null, "recovers": null, "tameable": false }
     }
   }
 }

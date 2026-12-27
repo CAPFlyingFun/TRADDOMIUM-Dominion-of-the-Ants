@@ -11,7 +11,8 @@
  * Pure.
  */
 import type { Living } from '../ants/kinds';
-import { ABILITIES, ABILITY_IDS, isHers, type Ability, type AbilityId } from './table';
+import type { WorldSettings } from '../settings';
+import { ABILITIES, ABILITY_IDS, isAllowed, isHers, type Ability, type AbilityId } from './table';
 
 /**
  * `ready`: a press does it. `far`: nothing is in reach. `holding`: it is being held, and `held` says how far that is. `active`: it goes on. `cooling`: not again
@@ -50,6 +51,9 @@ export interface User extends Living {
   readonly spent: boolean;
 }
 
+/** What the world has a say in: how long Grip has to be held, and whether there is anything out of a story. */
+type World = Pick<WorldSettings, 'gripTime' | 'fantasyAbilities'>;
+
 /** A tap no more than so long before she can do it again counts for then, s. */
 const EARLY = 0.3;
 /** What she has begun to hold a press for may be out of reach for so long, s. */
@@ -81,8 +85,7 @@ export class Abilities {
     spec: ABILITIES[id], shown: false, near: false, pressed: false, down: false, held: null, slips: 0, wait: 0, active: false, lasts: 1, landed: 0, failed: 0, why: 'far',
   }])) as Readonly<Record<AbilityId, One>>;
   private who: User = NOBODY;
-  /** Seconds Grip has to be held in this world. */
-  private gripTime = ABILITIES.grip.hold;
+  private world: World = { gripTime: ABILITIES.grip.hold, fantasyAbilities: 1 };
 
   // ---- A control ----------------------------------------------------------------------
 
@@ -109,10 +112,10 @@ export class Abilities {
     return state === 'active' ? active : held !== null;
   }
 
-  /** Once a frame, before anybody asks. `gripTime`: the world's own. */
-  step(dt: number, who: User, gripTime = this.gripTime): void {
+  /** Once a frame, before anybody asks. */
+  step(dt: number, who: User, world = this.world): void {
     this.who = who;
-    this.gripTime = gripTime;
+    this.world = world;
     for (const id of ABILITY_IDS) {
       const one = this.all[id];
       one.wait = Math.max(0, one.wait - dt);
@@ -208,13 +211,13 @@ export class Abilities {
   // ---------------------------------------------------------------------------------------
 
   private holds(id: AbilityId): number {
-    return Math.max(1e-3, id === 'grip' ? this.gripTime : ABILITIES[id].hold);
+    return Math.max(1e-3, id === 'grip' ? this.world.gripTime : ABILITIES[id].hold);
   }
 
   /** What about her keeps her from it, whatever is in reach. */
   private keeps(id: AbilityId): 'locked' | 'busy' | 'tired' | null {
     const { spec: { gripping, needs } } = this.all[id], { who } = this;
-    if (!isHers(who, id)) return 'locked';
+    if (!isHers(who, id) || !isAllowed(id, this.world)) return 'locked';
     if (!gripping && this.all.grip.active) return 'busy';
     return needs !== null && needs > 0 && (who.spent || who.stamina < needs) ? 'tired' : null;
   }

@@ -12,6 +12,7 @@
 import type { AntKindId, Living } from '../ants/kinds';
 import table from '../data/abilities.json';
 import { startOf, type StageId } from '../life/growth';
+import type { WorldSettings } from '../settings';
 
 /** What of her it is done with. */
 export const CATEGORIES = ['mandibles', 'abdomen', 'antennae', 'legs', 'wings', 'special', 'communication', 'passive'] as const;
@@ -67,6 +68,9 @@ export function isHers({ kind, growth }: Living, id: AbilityId): boolean {
   const { ready, unlock, kinds, from } = ABILITIES[id];
   return ready && !unlock && kinds.includes(kind) && growth >= startOf(from);
 }
+
+/** Does the world allow it? What a real ant can do it always does. */
+export const isAllowed = (id: AbilityId, { fantasyAbilities }: Pick<WorldSettings, 'fantasyAbilities'>): boolean => ABILITIES[id].nature === 'natural' || fantasyAbilities > 0;
 
 /** How near to her jaws it has to be, cm, for somebody so long. */
 export const reachOf = (id: AbilityId, length: number): number => Math.max(ABILITIES[id].least, (ABILITIES[id].range ?? 0) * length);

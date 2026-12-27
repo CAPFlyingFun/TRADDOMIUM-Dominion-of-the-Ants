@@ -81,6 +81,8 @@ export interface WorldSettings {
   readonly gripStrength: number;
   readonly gripStamina: number;
   readonly gripTime: number;
+  /** 1 or 0: whether what no real ant can do is allowed in this world (`abilities/`). For private servers one day (Joshua, 2026-12-26). There is nothing of the kind in the game yet. */
+  readonly fantasyAbilities: number;
   /** Who goes with a young one (`guard/`): so many workers and soldiers, until this stage (its number, a hatchling's being 0), and minutes she plays until one who was lost is replaced, 0 being never. */
   readonly guardWorkers: number;
   readonly guardMajors: number;
@@ -153,6 +155,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('world', 'dayMinutes', 'Day and night length', 'min', 180, 2, 1440, 5, true),
   spec('world', 'questGrowth', 'Growth from quests', '×', 3, 0, 20, 0.5, false),
   spec('world', 'respawnProtectionMinutes', 'Protection after respawning', 'min', 10, 0, 60, 1, false),
+  spec('world', 'fantasyAbilities', 'Fantasy abilities', '', 1, 0, 1, 1, false),
   spec('world', 'waystonesPerSquare', 'Wandering waystones per square', '', 3, 0, 20, 1, false),
   // Joshua, 2026-12-26: 60 % slower than it was made, so that one can see what goes on and stay on it. They are on the DEV page.
   spec('stamina', 'staminaNeutral', 'Stamina: holds steady at this share of top speed', '%', 50, 10, 90, 5, true),
@@ -298,9 +301,10 @@ export const GUIDE = Object.freeze({
  * wild on, 0..1, it throws off whoever stands on it or in its way, `flung` so fast aside and up, cm/s. `told`: so near to its hole,
  * cm, she is shown the way in. Whoever comes when she calls about one goes for it for `waits` s at the most, if nobody finds a hold on it. For so many seconds after a bite she is `busy`, and nothing but the fight is shown.
  * `shows`: seconds one that was brought down still stands on the screen. `beside`: in its tunnel the camera makes room for a worm no farther from her, cm.
+ * A fight is over `peace` s after she last bit or held on to something, or was hurt: until then she can't travel or go into the tutorial anthill, and nothing else that would get her out of it is to let her.
  * She aims at one no farther from her jaws than `aims` cm, when it is before her, and then what she can do to it is on the screen.
  */
-export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([30, 45] as const), told: 400, waits: 60, busy: 20, shows: 3, beside: 1.2, aims: 6 });
+export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([30, 45] as const), told: 400, waits: 60, busy: 20, shows: 3, beside: 1.2, aims: 6, peace: 30 });
 
 /**
  * THE TUNNEL OF A WORM (`fight/tunnel.ts`, `Burrow.ts`), cm. It is as wide as the worm is where it is thickest, and `spare` more all round; its rim is

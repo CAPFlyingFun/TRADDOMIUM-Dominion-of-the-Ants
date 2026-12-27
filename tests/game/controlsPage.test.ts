@@ -1792,7 +1792,7 @@ describe('what she can do in a fight, on its buttons', () => {
   const frame = (c: Controls, seconds = 1 / 30, near = true, who: typeof HER | (Omit<typeof HER, 'stamina'> & { stamina: number }) = HER): (string | null)[] => {
     c.read();
     const { abilities } = cockpit;
-    abilities.step(seconds, who, 1.5);
+    abilities.step(seconds, who, DEFAULT_SETTINGS);
     for (const id of ['grip', 'bite'] as const) abilities.offer(id, true, near);
     return (['grip', 'bite'] as const).map((id) => {
       const wish = abilities.wish(id);

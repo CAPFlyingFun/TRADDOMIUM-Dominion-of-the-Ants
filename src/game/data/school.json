@@ -10,6 +10,5 @@
   "hungry": 0.85,
   "until": "juvenile",
   "bitesApartSeconds": 0.35,
-  "bite": { "reach": 0.9, "least": 0.42 },
-  "peaceSeconds": 30
+  "bite": { "reach": 0.9, "least": 0.42 }
 }

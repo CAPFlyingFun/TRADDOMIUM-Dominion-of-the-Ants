@@ -13,6 +13,7 @@ import { ABILITIES } from '../abilities/table';
 import fight from '../data/fight.json';
 import { ANT_KINDS, type Living } from '../ants/kinds';
 import { WORM } from '../settings';
+import type { TorporSpec } from './torpor';
 
 export type PreyId = keyof typeof fight.prey;
 
@@ -36,6 +37,8 @@ export interface PreySpec {
   /** Seconds it lies in its tunnel before it digs on; and minutes until one that got away or was brought down is there again. How long there is something to eat of it is its food's to say (`data/foods.json`). */
   readonly rests: number;
   readonly away: number;
+  /** Not used yet (`torpor.ts`). */
+  readonly torpor: TorporSpec;
 }
 
 export const PREY = fight.prey as Readonly<Record<PreyId, PreySpec>>;

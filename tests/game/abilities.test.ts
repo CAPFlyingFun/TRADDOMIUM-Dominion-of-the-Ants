@@ -4,13 +4,17 @@ import { world } from '../../src/engine/world/coords';
 import { Abilities, type User, type Wish } from '../../src/game/abilities/Abilities';
 import { Referee, type Claimant } from '../../src/game/abilities/Referee';
 import type { Target } from '../../src/game/abilities/deeds';
-import { ABILITIES, ABILITY_IDS, CATEGORIES, isAbilityId, isHers, PRESSES, reachOf } from '../../src/game/abilities/table';
+import { ABILITIES, ABILITY_IDS, CATEGORIES, isAbilityId, isAllowed, isHers, PRESSES, reachOf } from '../../src/game/abilities/table';
 import { ANT_KIND_IDS } from '../../src/game/ants/kinds';
 import { APART } from '../../src/game/fight/Holds';
+import { PREY } from '../../src/game/fight/prey';
+import { INTENT, INTENTS } from '../../src/game/fight/torpor';
 import { readAsk } from '../../src/game/life/happenings';
 import { insectName } from '../../src/game/life/names';
 import { readHostMessage, readPhoneMessage } from '../../src/game/net/protocol';
-import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { DEFAULT_SETTINGS, SETTING_SPECS } from '../../src/game/settings';
+import { NO_TRAVEL } from '../../src/game/travel/contract';
+import { knownTo } from '../../src/game/travel/travel';
 import { groundHeight, Room, type Phone } from './netRig';
 
 const FIT: User = { kind: 'worker', growth: 1, stamina: 1, spent: false };
@@ -43,13 +47,30 @@ describe('the table', () => {
   });
 });
 
+describe('what is prepared and not in the game yet', () => {
+  it('a world can do without what no real ant can do, and always has the rest', () => {
+    const { fantasyAbilities } = DEFAULT_SETTINGS;
+    expect(fantasyAbilities).toBe(1);
+    expect(ABILITY_IDS.filter((id) => !isAllowed(id, { fantasyAbilities: 0 }))).toEqual(['fireball']);
+    expect(ABILITY_IDS.every((id) => isAllowed(id, { fantasyAbilities: 1 }))).toBe(true);
+    // Said in the settings, but nothing there can be moved.
+    expect(SETTING_SPECS.find((s) => s.id === 'fantasyAbilities')?.live).toBe(false);
+  });
+
+  it('a fight is after one of two things, and every animal that can be fought says how it takes torpor', () => {
+    expect(Object.keys(INTENT)).toEqual([...INTENTS]);
+    expect(INTENT.kill).toEqual({ damage: 1, torpor: 0 });
+    for (const { torpor } of Object.values(PREY)) expect(torpor).toEqual({ capacity: null, recovers: null, tameable: false });
+  });
+});
+
 describe('where she is with it', () => {
   const DT = 1 / 30;
   /** So many seconds with this in reach; returns what she wanted meanwhile. */
   const run = (a: Abilities, id: 'bite' | 'grip', seconds: number, near = true, who = FIT, does: (wish: Wish) => void = () => {}): Wish[] => {
     const wishes: Wish[] = [];
     for (let i = 0; i < Math.round(seconds / DT); i += 1) {
-      a.step(DT, who, 1.5);
+      a.step(DT, who, DEFAULT_SETTINGS);
       a.offer(id, true, near);
       const wish = a.wish(id);
       if (wish === null) continue;
@@ -307,5 +328,22 @@ describe('phones and their host', () => {
     her.link.ask({ ask: 'school', way: 'visit' });
     await room.run(300);
     expect(no).toHaveLength(1);
+  }, 60_000);
+
+  it('doesn’t get out of a fight by travelling, whatever her phone says', async () => {
+    const room = new Room({ alone: true }), her = room.phone('p-her'), no: string[] = [], put: string[] = [];
+    await room.run(2500);
+    her.link.onNo((w) => no.push(w));
+    her.link.happenings.on('travelled', ({ to }) => put.push(to));
+    const home = her.link.life.home!, away = knownTo(her.link.profile, home).find((b) => b.name !== home)!.name;
+    does(her, 'bite', 'does', 12);
+    await room.run(22_000);
+    her.link.ask({ ask: 'travel', to: away });
+    await room.run(200);
+    const [first] = no;
+    await room.run(8_500);
+    her.link.ask({ ask: 'travel', to: away });
+    await room.run(300);
+    expect([first, no.length, put]).toEqual([NO_TRAVEL.fought, 1, [away]]);
   }, 60_000);
 });

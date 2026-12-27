@@ -833,7 +833,7 @@ export class World {
   private battle(down: boolean, length: number, settings: WorldSettings, dt: number): void {
     const { fight, body, me } = this, { abilities } = cockpit, busy = down || cockpit.testing || this.loads.taken || this.loads.carrying !== '' || this.life.journey !== null;
     // In the tutorial anthill there is nobody to fight, and there are husks to try it on.
-    abilities.step(dt, body, settings.gripTime);
+    abilities.step(dt, body, settings);
     this.practice.update({ body, view: me, length, dt, idle: busy || this.closed === null });
     if (fight === null || this.closed !== null) return;
     // With something in her jaws already, and down in her own nest, there is nothing to bite.
