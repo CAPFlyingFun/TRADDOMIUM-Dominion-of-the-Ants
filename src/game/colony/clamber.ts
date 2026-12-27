@@ -18,6 +18,8 @@ import { cross, dot, normalize, set, v3, type Vec3 } from '../vec';
 export const HIGH = 3;
 /** Body lengths: how high up she reaches from where she stands, how much of that she needs under something, and how far ahead she looks for what is in her way. */
 const REACH = 1.2, STOOPS = 0.4, LOOKS = 0.6;
+/** And how much farther on, each so many times that, she looks whether it only begins low: a big stone's side leans back. */
+const BEHIND = [1, 3, 5, 8] as const;
 /** cm: no more than this and it is only the ground, which is never quite even. */
 const LIES = 0.06;
 /** cm: as near as this she is on it, and as far below the ground there is a hole. */
@@ -49,12 +51,16 @@ export function isLittered(surface: SurfaceWorld, { at, height, up }: AntBody, w
   return top(surface, there, height + length * REACH) - surface.groundAt(there) > LIES;
 }
 
-/** Is it more than she climbs over? */
-function isTall(surface: SurfaceWorld, at: WorldPoint, height: number, from: number, length: number): boolean {
+/** Does something higher than she climbs over stand there? */
+export const isBlocked = (surface: SurfaceWorld, at: WorldPoint, room: number): boolean => surface.nearest(at, surface.groundAt(at) + HIGH, hit).distance < room;
+
+/** Is what is before her more than she climbs over, there or behind its edge? */
+function isTall(surface: SurfaceWorld, { x: wx, y: height, z: wz }: Vec3, from: number, length: number): boolean {
+  const ahead = (k: number): WorldPoint => world(wx + goes.x * length * LOOKS * k, wz + goes.z * length * LOOKS * k), at = ahead(1);
   const y = top(surface, at, from), ground = surface.groundAt(at);
   if (hit.kind === 'drop' && !(y <= ground + LIES)) return true;
   if (y !== Infinity) return y - ground > HIGH && y > height;
-  const { x, z } = hit.normal, tall = surface.nearest(at, ground + HIGH, hit).distance < length * 0.2;
+  const { x, z } = hit.normal, tall = BEHIND.some((k) => isBlocked(surface, ahead(k), length * 0.2));
   // Round it by the side she looks at.
   set(hit.normal, x, 0, z);
   return tall;
@@ -62,9 +68,9 @@ function isTall(surface: SurfaceWorld, at: WorldPoint, height: number, from: num
 
 /** She goes so far that way, cm. `to`, `up` and `forward` hold where she is and how she lies, and then where she is and how she lies after it. */
 export function clamber(surface: SurfaceWorld, way: Vec3, far: number, length: number, dt: number, to: Vec3, up: Vec3, forward: Vec3): void {
-  const here = world(to.x, to.z), from = to.y + length * REACH, look = length * LOOKS;
+  const { x: x0, y: y0, z: z0 } = to, here = world(x0, z0), from = to.y + length * REACH, look = length * LOOKS;
   set(goes, way.x, 0, way.z);
-  if (isTall(surface, world(to.x + goes.x * look, to.z + goes.z * look), to.y, from, length)) {
+  if (isTall(surface, to, from, length)) {
     normalize(set(on, hit.normal.x, 0, hit.normal.z), { x: -goes.x, y: 0, z: -goes.z });
     const into = Math.min(0, dot(goes, on));
     set(goes, goes.x - on.x * into, 0, goes.z - on.z * into);
@@ -91,6 +97,9 @@ export function clamber(surface: SurfaceWorld, way: Vec3, far: number, length: n
     const out = Math.min(far * 0.8, -d / flat) / flat;
     set(to, to.x + n.x * out, to.y, to.z + n.z * out);
   }
+  // And no farther than she can walk, or she would seem to leap out of it.
+  const went = Math.hypot(to.x - x0, to.y - y0, to.z - z0), most = far * 1.15;
+  if (went > most) set(to, x0 + ((to.x - x0) * most) / went, y0 + ((to.y - y0) * most) / went, z0 + ((to.z - z0) * most) / went);
   if (Math.abs(d) < length * 0.2 && n.y > FLAT) set(stands, n.x, n.y, n.z);
   else normalize(cross(stands, set(stands, -goes.z, 0, goes.x), on));
   const turn = 1 - Math.exp(-dt * TURNS);

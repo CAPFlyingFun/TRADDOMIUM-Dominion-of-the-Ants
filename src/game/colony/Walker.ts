@@ -394,7 +394,9 @@ export class Walker {
     set(forward, body.forward.x + (forward.x - body.forward.x) * turn, body.forward.y + (forward.y - body.forward.y) * turn, body.forward.z + (forward.z - body.forward.z) * turn);
     this.shift(at, up, forward, goes);
     this.pulls -= goes;
-    if (this.pulls <= 0 || route.isOver) {
+    // Let go of only where she is on it, or she would have to jump the rest of the way.
+    if (k < 1) this.pulls = Math.max(this.pulls, 1e-3);
+    else if (this.pulls <= 0 || route.isOver) {
       this.pulls = 0;
       this.settle();
     }
