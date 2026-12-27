@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MineBox } from '../../src/game/mine';
 
 // Places of its own, so that the island's may be moved, added to and renamed.
 vi.mock('../../src/game/data/beacons.json', () => ({
