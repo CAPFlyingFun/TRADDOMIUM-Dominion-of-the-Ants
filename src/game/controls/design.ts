@@ -93,15 +93,15 @@ export const READY: readonly Design[] = Object.freeze<Design[]>([
   {
     name: 'Circles',
     both: {},
-    ground: { fly: thumb(50, 132), hop: thumb(50, 50), grab: thumb(132, 50), eat: thumb(132, 132), rest: thumb(214, 50), travel: thumb(214, 132), bite: thumb(132, 214), grip: thumb(214, 214) },
-    air: { up: thumb(50, 132), down: thumb(50, 50), land: thumb(132, 50), grab: thumb(132, 132), eat: thumb(50, 214), bite: thumb(132, 214), grip: thumb(214, 214) },
+    ground: { fly: thumb(50, 132), hop: thumb(50, 50), grab: thumb(132, 50), eat: thumb(132, 132), rest: thumb(214, 50), travel: thumb(214, 132), bite: thumb(286, 96), grip: thumb(286, 172) },
+    air: { up: thumb(50, 132), down: thumb(50, 50), land: thumb(132, 50), grab: thumb(132, 132), eat: thumb(50, 214), bite: thumb(286, 96), grip: thumb(286, 172) },
   },
   {
     // Up right over Down, and Land in the notch between them.
     name: 'Small comb',
     both: {},
-    ground: { fly: thumb(50, 117.5, FLAT), hop: thumb(50, 46, FLAT), grab: thumb(112, 81.75, FLAT), eat: thumb(112, 153.25, FLAT), rest: thumb(174, 46, FLAT), travel: thumb(174, 117.5, FLAT), bite: thumb(50, 189, FLAT), grip: thumb(174, 189, FLAT) },
-    air: { up: thumb(50, 117.5, FLAT), down: thumb(50, 46, FLAT), land: thumb(112, 81.75, FLAT), grab: thumb(112, 153.25, FLAT), eat: thumb(174, 117.5, FLAT), bite: thumb(50, 189, FLAT), grip: thumb(174, 189, FLAT) },
+    ground: { fly: thumb(50, 117.5, FLAT), hop: thumb(50, 46, FLAT), grab: thumb(112, 81.75, FLAT), eat: thumb(112, 153.25, FLAT), rest: thumb(174, 46, FLAT), travel: thumb(174, 117.5, FLAT), bite: thumb(236, 81.75, FLAT), grip: thumb(236, 153.25, FLAT) },
+    air: { up: thumb(50, 117.5, FLAT), down: thumb(50, 46, FLAT), land: thumb(112, 81.75, FLAT), grab: thumb(112, 153.25, FLAT), eat: thumb(174, 117.5, FLAT), bite: thumb(236, 81.75, FLAT), grip: thumb(236, 153.25, FLAT) },
   },
   {
     // The main one in the middle, with room for a whole ring round it: two, three, two.

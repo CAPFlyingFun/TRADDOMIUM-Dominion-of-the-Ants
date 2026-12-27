@@ -112,16 +112,21 @@
 .thumb-eat.is-water > svg { color: #8fd0f0; }
 .thumb-bite > svg { color: #ff9c7a; }
 .thumb-bite .thumb-face path, .thumb-grip .thumb-face path { stroke: rgba(255, 156, 122, 0.8); }
-/* What she can do in a fight (AbilityButton.ts): a ring inside the button, whatever its shape, and under its word how well it still holds. */
-.is-ability > .ability-ring { position: absolute; inset: 3px; width: auto; height: auto; transform: rotate(-90deg); pointer-events: none; color: var(--gold); }
-.ability-ring circle { fill: none; stroke: none; stroke-width: 6; }
-.ability-ring circle + circle { stroke: currentColor; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; }
-.is-ability:is([data-state='holding'], [data-state='active']) .ability-ring circle:first-child { stroke: rgba(13, 8, 3, 0.55); }
+/* What she can do in a fight (AbilityButton.ts): a ring along the edge, in the button's own shape, and under the word how well it still holds. */
+.ability-ring { position: absolute; inset: 0; pointer-events: none; color: var(--gold); }
+.ability-ring svg { display: none; width: 100%; height: 100%; }
+[data-shape='hexagon'] > .ability-ring .is-hexagon, [data-shape='hexagon-flat'] > .ability-ring .is-hexagon-flat, .is-ability:not([data-shape^='hexagon']) > .ability-ring .is-circle { display: block; }
+.ability-ring path { fill: none; stroke: none; stroke-width: 4; stroke-linejoin: round; }
+.ability-ring path + path { stroke: currentColor; stroke-dasharray: 100; stroke-dashoffset: var(--left, 100px); }
+.ability-ring.is-empty path + path { stroke: none; }
+.is-ability:is([data-state='holding'], [data-state='active']) .ability-ring path:first-child { stroke: rgba(13, 8, 3, 0.55); }
 .is-ability[data-state='cooling'] > .ability-ring { color: rgba(247, 235, 211, 0.75); }
 .is-ability.is-down > .ability-ring { color: #fff6e0; }
 .is-ability:is([data-state='far'], [data-state='tired'], [data-state='busy'], [data-state='locked']):not(.is-down) { opacity: 0.45; }
 .is-ability[data-state='active'] { --edge: var(--gold); --fill: rgba(92, 48, 14, 0.78); }
 .is-ability[data-state='active'] .thumb-face path { stroke: var(--gold); }
+/* A longer word has to stay clear of the ring. */
+.is-ability[data-state='active'] > span { font-size: 12px; letter-spacing: -0.03em; }
 .is-ability.is-low > .ability-ring { color: #ff7a4a; }
 .ability-lasts { width: 34px; height: 4px; margin-top: -1px; border-radius: 2px; background: rgba(13, 8, 3, 0.7); overflow: hidden; text-decoration: none; }
 .ability-lasts[hidden] { display: none; }
@@ -132,8 +137,8 @@
 .is-ability[data-flash='landed-1'] > .thumb-face + svg { animation: ability-lands-too 0.26s; }
 .is-ability[data-flash='failed-0'] > .thumb-face + svg { animation: ability-fails 0.42s; }
 .is-ability[data-flash='failed-1'] > .thumb-face + svg { animation: ability-fails-too 0.42s; }
-.is-ability[data-flash='failed-0'] .ability-ring circle:first-child { animation: ability-red 0.7s; }
-.is-ability[data-flash='failed-1'] .ability-ring circle:first-child { animation: ability-red-too 0.7s; }
+.is-ability[data-flash='failed-0'] .ability-ring path:first-child { animation: ability-red 0.7s; }
+.is-ability[data-flash='failed-1'] .ability-ring path:first-child { animation: ability-red-too 0.7s; }
 @keyframes ability-lands { 25% { transform: scale(1.38); color: #fff; } }
 @keyframes ability-lands-too { 25% { transform: scale(1.38); color: #fff; } }
 @keyframes ability-fails { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }

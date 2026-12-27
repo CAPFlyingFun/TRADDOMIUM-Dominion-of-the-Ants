@@ -1,21 +1,35 @@
 /**
  * A CONTROL FOR ONE ABILITY, whichever that is: it shows what `cockpit.abilities` says of it and keeps nothing of that itself, so two of them
- * for the same ability always agree. The ring round its picture fills while it is being held, empties while she has to wait, and
+ * for the same ability always agree. The ring along its edge fills while it is being held, empties while she has to wait, and
  * is what is left of her stamina while it goes on and takes of that. A bar under its name is how much longer it lasts by itself: of Grip, how well her jaws still hold.
  *
  * Pressing it is the thumbs' business (`Controls.ts`). The page is touched only when something looks different.
  */
 import type { AbilityNow } from '../abilities/Abilities';
 import { ABILITIES, type AbilityId } from '../abilities/table';
+import { BUTTON } from './design';
+import { SHAPES, type Shape } from './room';
+
+/** So far inside the button's edge the ring runs, points at size 1. */
+const INSIDE = 3.2;
+
+/** Once round just inside a button of this shape, clockwise from the middle of its top. */
+function round(shape: Shape): string {
+  const { w, h } = BUTTON[shape];
+  if (shape === 'circle') return `<path d="M${w / 2} ${INSIDE}a${w / 2 - INSIDE} ${w / 2 - INSIDE} 0 1 1-.01 0"/>`;
+  const corners = shape === 'hexagon' ? [[0, -2], [1, -1], [1, 1], [0, 2], [-1, 1], [-1, -1]] : [[0, -1], [1, -1], [2, 0], [1, 1], [-1, 1], [-2, 0], [-1, -1]], by = 1 - (2 * INSIDE) / Math.min(w, h);
+  const [across, down] = shape === 'hexagon' ? [w / 2, h / 4] : [w / 4, h / 2];
+  return `<path d="${corners.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${(w / 2 + x * across * by).toFixed(1)} ${(h / 2 + y * down * by).toFixed(1)}`).join('')}Z"/>`;
+}
 
 /** What goes into the button after its picture and its word. */
-export const RING = '<svg class="ability-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="46" pathLength="100"/></svg><u class="ability-lasts" hidden><i></i></u>';
+export const RING = `<i class="ability-ring">${SHAPES.map((shape) => `<svg viewBox="0 0 ${BUTTON[shape].w} ${BUTTON[shape].h}" class="is-${shape}" aria-hidden="true">${round(shape)}${round(shape).replace('/>', ' pathLength="100"/>')}</svg>`).join('')}</i><u class="ability-lasts" hidden><i></i></u>`;
 /** The ring is drawn in so many steps, and the bar too. Below these shares of it her stamina and her hold are running out. */
 const STEPS = 60, LOW = 0.2, SLIPPING = 0.4;
 
 export class AbilityButton {
   private readonly word: HTMLElement;
-  private readonly arc: SVGElement;
+  private readonly ring: HTMLElement;
   private readonly bar: HTMLElement;
   private shown = '';
   private landed: number;
@@ -24,7 +38,7 @@ export class AbilityButton {
 
   constructor(private readonly id: AbilityId, private readonly element: HTMLElement, now: AbilityNow) {
     this.word = element.querySelector('span') as HTMLElement;
-    this.arc = element.querySelector('.ability-ring circle + circle') as SVGElement;
+    this.ring = element.querySelector('.ability-ring') as HTMLElement;
     this.bar = element.querySelector('.ability-lasts') as HTMLElement;
     element.classList.add('is-ability');
     this.landed = now.landed;
@@ -45,8 +59,8 @@ export class AbilityButton {
     element.hidden = !editing && !now.shown;
     element.dataset.state = state;
     element.classList.toggle('is-low', on && drain > 0 && stamina < LOW);
-    this.arc.style.strokeDashoffset = String(100 - (100 * ring) / STEPS);
-    this.arc.style.opacity = ring === 0 ? '0' : '1';
+    this.ring.style.setProperty('--left', `${(100 - (100 * ring) / STEPS).toFixed(1)}px`);
+    this.ring.classList.toggle('is-empty', ring === 0);
     this.bar.hidden = lasts >= STEPS;
     this.bar.classList.toggle('is-slipping', lasts < STEPS * SLIPPING);
     (this.bar.firstElementChild as HTMLElement).style.transform = `scaleX(${(lasts / STEPS).toFixed(3)})`;

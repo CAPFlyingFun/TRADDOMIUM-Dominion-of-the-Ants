@@ -892,7 +892,7 @@ describe('the menu panel', () => {
     expect(later).toHaveLength(2);
     expect(ui.querySelector('.set-world')?.textContent).not.toMatch(/tutorial/i);
     // How a worm fights and what running costs are tried out on the DEV page, where there is one.
-    expect(tried).toHaveLength(9);
+    expect(tried).toHaveLength(10);
     const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onLeave: () => {}, onRecord: () => {}, version: 'v' });
     expect(h.element.querySelectorAll('.set-dev .set-dial')).toHaveLength(tried.length);
     h.dispose();
@@ -1459,10 +1459,12 @@ describe('Edit controls', () => {
     tab('air');
     expect(title()).toBe('All buttons, or tap one');
     shape('hexagon-flat');
-    expect(layout.spots('air').map((s) => s.shape)).toEqual(Array(5).fill('hexagon-flat'));
+    expect(layout.spots('air').map((s) => s.shape)).toEqual(Array(7).fill('hexagon-flat'));
     // The other layout keeps its own.
-    expect(layout.spots('ground').map((s) => s.shape)).toEqual(Array(7).fill('circle'));
-    // Grab and Eat out of the way.
+    expect(layout.spots('ground').map((s) => s.shape)).toEqual(Array(8).fill('circle'));
+    // Grab and Eat out of the way, and Bite and Grip before them.
+    drag('bite', -140, 0);
+    drag('grip', -140, 0);
     drag('grab', -110, 10);
     drag('eat', -110, 0);
     // Up let go somewhere near over Down, and Land near the notch between them.
@@ -1475,7 +1477,7 @@ describe('Edit controls', () => {
     expect([land.x - down.x, down.y - land.y]).toEqual([expect.closeTo(-61.96, 1), expect.closeTo(35.75, 1)]);
     touch(part('arrange'), 'pointerdown', 1, 10, 10);
     slide(150);
-    expect(layout.spots('air').map((s) => s.w)).toEqual(Array(5).fill(117));
+    expect(layout.spots('air').map((s) => s.w)).toEqual(Array(7).fill(117));
     expect(of('Down').y - of('Up').y).toBeCloseTo(105.25, 1);
     expect(of('Land').x - of('Down').x).toBeCloseTo(-91.2, 1);
   });
@@ -1522,9 +1524,9 @@ describe('Edit controls', () => {
     spread();
     layout.use(READY.find((d) => d.name === 'Circles')!);
     spread();
-    // Where Grab is on the ground, Land is in the air, and Grab itself is over it, where Eat is on the ground.
+    // Where Grab is on the ground, Land is in the air, and Grab itself is over it, where Eat is on the ground. Bite and Grip are in the same place in both.
     touch(outline('view'), 'pointerdown', 1, 400, 200);
-    expect([...ui.querySelectorAll('.arrange-ghost')].map((g) => g.textContent).sort()).toEqual(['', '', '', '', 'Eat']);
+    expect([...ui.querySelectorAll('.arrange-ghost')].map((g) => g.textContent).sort()).toEqual(['', '', '', '', '', '', 'Eat']);
     touch(window, 'pointerup', 1, 400, 200);
     touch(outline('view'), 'pointerup', 1, 400, 200);
     const view = layout.point('view')!;
