@@ -226,8 +226,9 @@ export class Escort {
     for (const r of reports) {
       const g = this.guards.find((o) => o.n === r.n);
       if (g === undefined || g.down !== null) continue;
-      // Where one turns up who has only just come. The host doesn't know the ground, but how far that may be from her.
-      if (checks !== null && !g.placed && apart(r.pose, ward) > (g.comes === 'home' ? SETS_OUT : TRAVELS) + SLACK) continue;
+      // Where one turns up who has only just come. The host doesn't know the ground, but how far that may be from her. Of one who went along on a journey
+      // her phone may still say where she was before it, in a world of one's own as well: believed, she would be left behind there.
+      if (!g.placed && (checks !== null || g.comes === 'beside') && apart(r.pose, ward) > (g.comes === 'home' ? SETS_OUT : TRAVELS) + SLACK) continue;
       if (!believe(g, r, passed, checks)) continue;
       g.life.stamina = Math.min(1, Math.max(0, r.stamina));
       if (r.doing === 'fights') this.fights();
