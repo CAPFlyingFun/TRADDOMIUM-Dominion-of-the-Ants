@@ -395,15 +395,15 @@ export class Guards {
 
   /** In the nest, while she stays where she is: somewhere near her at the side of a room. */
   private *waits(m: Mind): Generator<undefined, void> {
-    const { w } = m, { company, options: { colony } } = this, { her } = this.f;
+    const { w } = m, { company, options: { colony } } = this, { her } = this.f, { at, height } = her, stays = (): boolean => company.still > 0 && Math.hypot(this.f.her.at.wx - at.wx, this.f.her.height - height, this.f.her.at.wz - at.wz) < 2;
     const beds = restPlaces(colony.nest.plan, colony.site.seed, w.n, w.n).map((p) => floorOf(colony, p)).filter((p) => w.farFrom(p) < 45 && Math.hypot(p.at.wx - her.at.wx, p.height - her.height, p.at.wz - her.at.wz) > 2.2 && !colony.isTaken(p.at, p.height, w));
     const [bed] = beds.sort((a, b) => Math.hypot(a.at.wx - her.at.wx, a.height - her.height, a.at.wz - her.at.wz) - Math.hypot(b.at.wx - her.at.wx, b.height - her.height, b.at.wz - her.at.wz));
     if (bed !== undefined) {
       const goes = w.goes(bed, 0.7);
-      while (company.still > 0 && goes.next().done !== true) yield;
+      while (stays() && goes.next().done !== true) yield;
     }
     w.forget();
-    while (company.still > 0) {
+    while (stays()) {
       w.stop();
       yield;
     }

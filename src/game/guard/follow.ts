@@ -40,6 +40,8 @@ const SHORT = 0.9, OFF_IT = 4.5;
 const LOW = 0.8, LEVEL = 0.75;
 /** cm from her within which one goes to a place beside her, and beyond which she no longer does. */
 const NEAR = 12, FAR = 17;
+/** cm: near enough for one who has found her by a way of her own. */
+const CLOSE = 3.2;
 /** Seconds one keeps to what she has decided for, at the least, and goes by her way after something was in hers. */
 const KEEPS = 0.5, ROUND = 1.6;
 /** A place she doesn't get nearer to in so long, s, is behind something. */
@@ -270,7 +272,8 @@ export class Company {
         f.goes = true;
         w.along(behind, this.paceFor(w, leader.speed, behind.left));
       }
-    } else w.chase(leader, this.paceFor(w, leader.speed, far), 6);
+    } else if (far < CLOSE) w.stop();
+    else w.chase(leader, this.paceFor(w, leader.speed, far), 6);
   }
 
   private decide(w: Walker, f: Follower, far: number): void {
