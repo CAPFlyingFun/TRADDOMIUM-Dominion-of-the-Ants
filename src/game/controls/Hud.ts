@@ -357,6 +357,7 @@ export class Hud {
     const call = this.element.querySelector<HTMLElement>('.foe-call:not([hidden])');
     if (!this.hasBar || pad === null || hotbar === undefined) return id === 'call' ? call : null;
     const find = (what: string): HTMLElement | null => pad.querySelector<HTMLElement>(what), pill = (...verbs: string[]): HTMLElement | null => find(verbs.map((v) => `.pill[data-verb="${v}"]:not([hidden])`).join());
+    if (id === 'other') return find('.pill-other:not([hidden])');
     if (id === 'eat') return pill('eat', 'drink');
     if (id === 'grab') return pill('drop', 'deposit', 'grab', 'harvest');
     if (id === 'rest' && cockpit.repose !== 'up') return pill('sleep', 'wake');

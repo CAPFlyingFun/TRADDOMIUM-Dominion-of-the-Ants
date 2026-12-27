@@ -405,11 +405,13 @@
 .hud-side .hud-test { width: max-content; font-size: 11.5px; line-height: 14px; white-space: pre; }
 /* What she is at, right under the small map (`map.css`) or, without one, where that would be. Its box is as high as one line, whatever is in it, so that a piece that was moved stays where it was put. */
 .hud-quests { position: absolute; right: 6.6px; top: 153.8px; width: 149.1px; height: 26.2px; text-shadow: var(--shade); }
-.quests-box { position: relative; }
+.quests-box { position: relative; width: max-content; min-width: 100%; max-width: 224px; }
+/* A longer line makes it wider, on the side away from the edge, before it takes a second one. */
+.hud-quests[data-side='right'] { display: flex; flex-direction: column; align-items: flex-end; }
+.hud-quests[data-side='right'][hidden] { display: none; }
 .quests-plate { box-sizing: border-box; min-height: 26.2px; padding: 3.5px 22px 3.5px 8px; border: 1.3px solid var(--amber); border-radius: 13.1px; background: var(--brown); }
 /* What hangs under it needs more room, on the side away from the edge. */
-.hud-under { position: relative; width: clamp(149px, calc(50vw - 140px), 224px); margin-left: auto; }
-.hud-quests[data-side='right'] .hud-under { left: calc(149.1px - clamp(149px, calc(50vw - 140px), 224px)); }
+.hud-under { flex: none; width: clamp(149px, calc(50vw - 140px), 224px); }
 .quests-plate ul { margin: 0; padding: 0; list-style: none; }
 .quests-plate li { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; line-height: 16.5px; }
 .quests-plate li + li { padding-top: 3px; }
