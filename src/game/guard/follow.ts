@@ -40,7 +40,7 @@ const LEAP = 2.5, STEEP = 1;
 /** cm. As near as this to where she went lately, whoever follows takes the short way; and so far off it she is on it no longer. */
 const SHORT = 0.9, OFF_IT = 4.5;
 /** cm from her within which one goes to a place beside her, and beyond which she no longer does. */
-const NEAR = 12, FAR = 17;
+const NEAR = 30, FAR = 40;
 /** cm: no nearer than this does anybody go past her. */
 const BY = 1.9;
 /** cm: near enough for one who has found her by a way of her own. */
@@ -51,6 +51,16 @@ const KEEPS = 0.5, ROUND = 1.6;
 const HELD = 0.9;
 /** cm/s: from this speed on whoever has a place moves along with it. 1/s: how much of what she is off it she makes good. */
 const MOVES = 3, HOLDS = 2.2;
+/** Up a stem, a trunk or a rock there is room to pass each other, and they come after her so near, cm: the first, and each of the others behind the one before. In a tunnel it is `file`. */
+const UP = { first: 4, apart: 1.8 };
+/** cm below the ground: as deep as this somebody is in a tunnel, whoever dug it. */
+const DEEP = 0.5;
+/** cm: as near as this to where she went in, whoever follows goes in as well. */
+const IN = 0.9;
+/** cm over the ground, and over her: whoever is still so high up comes down the way she went before she goes to a place of her own. */
+const DOWN = 1;
+/** What speaks against a place that something stands in. */
+const TAKEN = 4;
 /** How far from where they like best the first two may shift, radians: they stay in the picture. */
 const STAYS = 0.12;
 
@@ -137,6 +147,15 @@ class Behind implements Way {
     this.piece = -1;
   }
 
+  /** She is on it so far along. */
+  enter(along: number): void {
+    const { steps, first, piece } = this.track, i = Math.max(0, steps.findIndex((s) => s.along >= along - 1e-6));
+    this.k = first + i;
+    this.along = steps[i]?.along ?? 0;
+    this.piece = piece;
+    this.off = 0;
+  }
+
   follow({ at, height }: Place): void {
     const { steps, first } = this.track, from = Math.max(0, this.k - first), far = (s: Step): number => Math.hypot(s.at.x - at.wx, s.at.y - height, s.at.z - at.wz);
     let best = from, least = Infinity;
@@ -187,6 +206,8 @@ export interface Country {
   heightAt(at: WorldPoint): number;
   /** Dry land where an ant would go. */
   isGood(at: WorldPoint): boolean;
+  /** Nothing stands there that is too high to climb over. */
+  isFree(at: WorldPoint): boolean;
 }
 
 /** One who follows. */
@@ -207,6 +228,8 @@ export class Follower {
   /** She is on her way to it, where she was, and how long ago that was looked at. */
   goes = false;
   readonly was = { wx: 0, wz: 0, since: 0 };
+  /** Where on her way she has last gone in under the ground after her, cm along it. */
+  door = -1;
   /** Which way she looks when she stands. */
   looks = 0;
 
@@ -230,6 +253,9 @@ export class Company {
   still = 0;
   /** She is on open ground, with room beside her. */
   isOpen = false;
+  private isUnder = false;
+  /** Where she went under the ground, or else where she is, and how far along her way that was. */
+  private door: (Place & { readonly along: number }) | null = null;
   private readonly was = { wx: NaN, wz: NaN };
   private readonly all: Follower[] = [];
 
@@ -263,8 +289,11 @@ export class Company {
     }
     this.isGoing = leader.speed > (this.isGoing ? 0.3 : 0.8);
     this.still = this.isGoing ? 0 : this.still + dt;
+    const over = height - this.country.heightAt(at);
+    this.isUnder = under || over < -DEEP;
+    if (!this.isUnder || this.track.steps.length < 2) this.door = { at: world(at.wx, at.wz), height, along: this.track.long };
     // On a leaf, a stick or a stone she is still on open ground, and under one too. Up a stem or a trunk she no longer is.
-    this.isOpen = !under && mode === 'surface' && Math.abs(height - this.country.heightAt(at)) < HIGH;
+    this.isOpen = !this.isUnder && mode === 'surface' && over < HIGH;
   }
 
   /** One tick for one of them: she keeps near her. `roll`: 0..1, another number each time. */
@@ -278,8 +307,10 @@ export class Company {
     if (f.kept > KEEPS) this.decide(w, f, far);
     if (f.mode === 'beside') this.beside(w, f, leader, roll);
     else if (f.mode === 'behind') {
-      const { behind } = f;
-      behind.behind = (file.first + i * file.apart * (this.isOpen ? 0.5 : 1)) * (this.isOpen && f.round > 0 ? 0.3 : 1);
+      const { behind } = f, { first, apart } = this.isUnder ? file : UP, deep = w.body.height - this.country.heightAt(w.body.at) < -DEEP;
+      // She is out in the open again, and this one still up or down there: all of the way after her. There she goes to a place of her own.
+      behind.behind = this.isOpen && (deep || this.isUp(w)) ? 0 : (first + i * apart * (this.isOpen ? 0.5 : 1)) * (this.isOpen && f.round > 0 ? 0.3 : 1);
+      if (!deep && this.goesIn(w, f, leader, i)) return;
       if (behind.left < (f.goes ? 0.3 : 1.2)) {
         f.goes = false;
         w.stop();
@@ -291,9 +322,33 @@ export class Company {
     else w.chase(leader, this.paceFor(w, leader.speed, far), 6);
   }
 
+  /** She has gone under the ground, and this one is still over it: in after her where she went in, and not where it is nearest to her through the soil. False: she is there. */
+  private goesIn(w: Walker, f: Follower, leader: AntBody, i: number): boolean {
+    const { door, track } = this;
+    if (!this.isUnder || door === null || door.along > track.long || f.door === door.along) return false;
+    // One after the other, each when she whom she follows is far enough in for her.
+    const far = w.flatTo(door), may = track.long - door.along > f.behind.behind * 0.5;
+    if (may && far < IN) {
+      f.door = door.along;
+      f.behind.enter(door.along);
+      return false;
+    }
+    if (!may && far < IN + i * w.length * 1.5) w.stop();
+    else {
+      w.forget();
+      w.across(door, this.paceFor(w, leader.speed, far));
+    }
+    return true;
+  }
+
+  /** Is she still up there, when she whom she follows is down again? */
+  private isUp({ body: { at, height } }: Walker): boolean {
+    return height - (this.leader?.height ?? 0) > DOWN && height - this.country.heightAt(at) > DOWN;
+  }
+
   private decide(w: Walker, f: Follower, far: number): void {
     // Harder to leave than to enter.
-    const open = this.isOpen && !w.inNest && Math.abs(w.body.height - this.country.heightAt(w.body.at)) < HIGH * 1.2 && f.round <= 0 && far < (f.mode === 'beside' ? FAR : NEAR);
+    const over = w.body.height - this.country.heightAt(w.body.at), open = this.isOpen && !w.inNest && over > -DEEP && over < HIGH * 1.2 && (f.mode === 'beside' || !this.isUp(w)) && f.round <= 0 && far < (f.mode === 'beside' ? FAR : NEAR);
     const mode = open ? 'beside' : f.behind.begin(w.body) ? 'behind' : 'after';
     if (mode === f.mode) return;
     f.mode = mode;
@@ -387,11 +442,13 @@ export class Company {
   private choose(w: Walker, f: Follower, leader: AntBody): void {
     const i = this.all.indexOf(f), l = w.length, p = v3();
     let best = f.has ? this.cost(w, f, leader, f.turn, f.far, p, i) - places.keeps : Infinity;
+    // She may have led her up to a big stone since.
+    if (best < Infinity && !this.country.isFree(world(p.x, p.z))) best += TAKEN;
     // Good enough, and she stays with it.
     if (best < 0) return;
     for (const degrees of places.turns) for (const [m, many] of places.lengths.entries()) {
       const turn = degrees * RAD, far = many * l, cost = this.cost(w, f, leader, turn, far, p, i) + m * 0.1;
-      if (cost >= best || !this.country.isGood(world(p.x, p.z))) continue;
+      if (cost >= best || !this.country.isGood(world(p.x, p.z)) || !this.country.isFree(world(p.x, p.z))) continue;
       best = cost;
       f.turn = turn;
       f.far = far;

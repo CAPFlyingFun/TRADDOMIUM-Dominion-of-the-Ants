@@ -81,11 +81,6 @@ export class Prey {
     this.until = spec.thrashes[0] + (spec.thrashes[1] - spec.thrashes[0]) * own;
   }
 
-  /** What it teaches her to bring it down. */
-  get xp(): number {
-    return Math.round(this.spec.xp * this.size);
-  }
-
   /** `place`: which part of its body that is, by the number it has there (`quarry.ts`). */
   bite(points: number, place: number): void {
     if (this.mood === 'dead' || this.mood === 'away') return;

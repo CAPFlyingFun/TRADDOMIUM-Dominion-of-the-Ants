@@ -17,6 +17,7 @@
  */
 
 import abilities from './data/abilities.json';
+import merit from './data/merit.json';
 
 export interface WorldSettings {
   /** The worker's four slower speeds, cm/s (`ants/paces.ts`). The other ants' follow from hers. */
@@ -88,6 +89,14 @@ export interface WorldSettings {
   readonly guardMajors: number;
   readonly guardUntil: number;
   readonly guardReplaced: number;
+  /** XP from fights (`merit/`), % of what an animal is worth: for one she brought down herself, for biting beside others, for holding it while others bite, for helping them, for calling or doing only a little, and for one that others brought down by themselves. And minutes until calling pays again. */
+  readonly xpOwn: number;
+  readonly xpBeside: number;
+  readonly xpHeld: number;
+  readonly xpHelped: number;
+  readonly xpCalled: number;
+  readonly xpOthers: number;
+  readonly xpCalledEvery: number;
   /** And how many of each go about their business in a nest (`colony/`). */
   readonly colonyWorkers: number;
   readonly colonyMajors: number;
@@ -102,8 +111,8 @@ export interface WorldSettings {
 
 export type SettingId = keyof WorldSettings;
 
-/** Where a setting is listed. Those of a fight, of guardians, of her breath and of the tutorial are on the DEV page. */
-export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight' | 'guard' | 'stamina' | 'tutorial';
+/** Where a setting is listed. Those of a fight, of the XP from it, of guardians, of her breath and of the tutorial are on the DEV page. */
+export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight' | 'merit' | 'guard' | 'stamina' | 'tutorial';
 
 export interface SettingSpec {
   readonly id: SettingId;
@@ -168,6 +177,15 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('fight', 'gripStrength', 'Holding on: strength', '×', 1, 0.2, 4, 0.1, true),
   spec('fight', 'gripStamina', 'Holding on: stamina cost', '×', 1, 0, 4, 0.1, true),
   spec('fight', 'gripTime', 'Holding on: time to take hold', 's', abilities.grip.hold, 0.2, 4, 0.1, true),
+  // Joshua, 2026-12-26: XP for taking part, and not for the last blow.
+  spec('merit', 'xpOwn', 'Brought it down herself', '%', merit.percent.own, 0, 200, 5, true),
+  spec('merit', 'xpBeside', 'Fought beside others', '%', merit.percent.beside, 0, 200, 5, true),
+  spec('merit', 'xpHeld', 'Held it while others bit', '%', merit.percent.held, 0, 200, 5, true),
+  // Nothing in the game can help anybody in a fight yet.
+  spec('merit', 'xpHelped', 'Helped those who fought', '%', merit.percent.helped, 0, 200, 5, false),
+  spec('merit', 'xpCalled', 'Only called, or did a little, and stayed near', '%', merit.percent.called, 0, 200, 5, true),
+  spec('merit', 'xpOthers', 'Others did it all without her', '%', merit.percent.others, 0, 200, 5, true),
+  spec('merit', 'xpCalledEvery', 'Only calling pays once in', 'min', merit.calledEvery, 0, 120, 1, true),
   // Joshua, 2026-12-26: two workers and a major until Sub-adult, and eight and four at home. On the DEV page as well.
   spec('guard', 'guardWorkers', 'Guardians: Workers', 'ants', 2, 0, 4, 1, true),
   spec('guard', 'guardMajors', 'Guardians: Majors', 'ants', 1, 0, 3, 1, true),

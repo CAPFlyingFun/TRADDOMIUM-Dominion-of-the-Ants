@@ -43,6 +43,8 @@ export class Player {
   pace = MARCH;
   /** She is led over what lies in her way, and doesn't get caught on it. */
   over = false;
+  /** She goes straight down what she is on. */
+  down = false;
   /** She bites. */
   bites = false;
   /** ms her phone took for all of hers so far, the bytes it sent and was sent, and the frames that was in. */
@@ -92,7 +94,8 @@ export class Player {
   frame(): void {
     const { her, link, goes } = this, settings = link.settings.now;
     her.growth = link.life.growth;
-    if (goes === null) stepAnt(her, STILL, surface, settings, DT);
+    if (this.down) stepAnt(her, { ...STILL, moveY: 1, look: v3(0, -1, 0), right: v3(her.up.z, 0, -her.up.x), pace: this.pace }, surface, settings, DT);
+    else if (goes === null) stepAnt(her, STILL, surface, settings, DT);
     else {
       const l = Math.hypot(goes.x, goes.z), look = v3(goes.x / l, 0, goes.z / l);
       if (this.over) {

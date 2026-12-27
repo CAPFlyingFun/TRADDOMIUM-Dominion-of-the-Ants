@@ -53,6 +53,7 @@ import { WET_SAND, type WorldSettings } from '../settings';
 import type { PathWorld, Place } from '../trail/path';
 import { v3, type Vec3 } from '../vec';
 import { CallState } from './calls';
+import { isBlocked } from './clamber';
 import { aboutIn, folkOf, mateName, type Activity, type Call, type CallNow, type ColonyCost, type Folk, type MateReport, type Wish } from './contract';
 import { carriesOn, errandOf, goesBackFor, placeByDay, type Around, type Find, type Meal } from './errands';
 import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Day } from './mind';
@@ -235,6 +236,11 @@ export class Colony implements Around, Grounds {
 
   isGood(at: WorldPoint): boolean {
     return this.surface.waterAt(at) === null && this.heightAt(at) > WET_SAND.top + WET_SAND.fade + 2;
+  }
+
+  /** Nothing stands there that is too high to climb over. */
+  isFree(at: WorldPoint): boolean {
+    return !isBlocked(this.surface, at, 0.2);
   }
 
   isTaken(at: WorldPoint, height: number, by: Walker): boolean {
