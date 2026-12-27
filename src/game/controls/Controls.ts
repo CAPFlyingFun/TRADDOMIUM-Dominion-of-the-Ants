@@ -21,13 +21,19 @@
  * it was, never locks her, and everything in the paragraph above unlocks her too,
  * except the lifting of fingers, which is the whole point of it.
  */
-import { ABILITIES, isAbilityId, type AbilityId } from '../abilities/table';
-import { PACES, RUSH, type PaceId } from '../ants/paces';
+import { ABILITIES, ABILITY_IDS, isAbilityId, type AbilityId } from '../abilities/table';
+import { RUSH, type PaceId } from '../ants/paces';
+import { pageAfter } from '../hotbar/bar';
+import type { HotbarBox, SlotUse } from '../hotbar/contract';
+import { Hotbar } from '../hotbar/Hotbar';
+import type { ActionId, Hands, KeyCode, KeysBox } from '../keys/contract';
+import { isAction, PlayerKeys } from '../keys/keys';
 import { MineBox } from '../mine';
 import { AbilityButton, RING } from './AbilityButton';
 import { cockpit, clearCockpit, hushed } from './cockpit';
 import type { Point } from './design';
 import { measureGlass, type Glass } from './glass';
+import { firstHands, handsOf, isTyping } from './hands';
 import { FACES, ICONS } from './icons';
 import { LayoutBox, type Movable } from './layout';
 import { PacePicker } from './PacePicker';
@@ -58,6 +64,8 @@ export interface ControlFrame {
   readonly grab: boolean;
   /** Eat or Drink: held, for as long as she keeps at it. */
   readonly eat: boolean;
+  /** The same, and out of her second stomach, whatever is before her. */
+  readonly reserve: boolean;
   /** Pressed since the last frame: lie down, sleep, get up. */
   readonly rest: boolean;
   readonly switchView: boolean;
@@ -74,8 +82,8 @@ const PACE = 'pace-';
 const PICK = 'pace-menu';
 type ButtonId = 'rise' | 'land' | 'jump' | 'grab' | 'eat' | 'bite' | 'grip' | 'rest' | 'travel' | 'view' | 'lock';
 
-/** What she can do in a fight, by its name, which its button has too, and the key for it. */
-const FIGHTS = [['grip', 'KeyH'], ['bite', 'KeyB']] as const satisfies readonly (readonly [AbilityId & ButtonId, string])[];
+/** What she can do in a fight and has a button of its own, which goes by the same name. */
+const FIGHTS = ['grip', 'bite'] as const satisfies readonly (AbilityId & ButtonId)[];
 
 /** What the button that lies her down would do next. */
 const NEXT = { up: 'Rest', rest: 'Sleep', sleep: 'Get up' } as const;
@@ -94,9 +102,22 @@ const TRAVEL = 0.8;
 
 /** Keys that would scroll the page or press whatever was last clicked. */
 const PAGE_KEYS = new Set(['Space', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
+/** Milliseconds from one turn of the wheel that counts as a key to the next: on a flat pad one stroke is dozens. */
+const WHEEL_APART = 120;
+
+/** A bar for whoever has none: only as long as the game is open. */
+const looseBar = (): HotbarBox => new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => Infinity });
 
 export class Controls {
-  private readonly keys = new Set<string>();
+  /** The keys and buttons that are down, and what each of them does. */
+  private readonly keys = new Map<KeyCode, ActionId>();
+  /** What is being pressed, by the button or the key it is pressed with: it is let go of with that, whatever lies in the slot by then. */
+  private readonly presses = new Map<string, SlotUse>();
+  /** What was used last. */
+  private used: Hands = firstHands();
+  /** The mouse took hold of a button or of the stick. */
+  private mouseBusy = false;
+  private wheelAt = -Infinity;
   private readonly off: (() => void)[] = [];
   private readonly thumbs = new Thumbs();
   /** What the stick is while she is flown by tilting the phone. */
@@ -136,19 +157,23 @@ export class Controls {
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
-    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, rest: false, switchView: false,
+    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, reserve: false, rest: false, switchView: false,
     locked: false, lockX: 0, lockY: 1, steer: 0,
   };
 
-  constructor(private readonly surface: HTMLElement, private readonly mine = new MineBox(), private readonly layout = new LayoutBox()) {
+  constructor(
+    private readonly surface: HTMLElement, private readonly mine = new MineBox(), private readonly layout = new LayoutBox(),
+    private readonly box: KeysBox = new PlayerKeys(), private readonly hotbar: HotbarBox = looseBar(),
+  ) {
     clearCockpit();
+    this.using(this.used);
     this.build();
     this.listen();
     this.measure();
     this.show();
     const wants = (): void => motion.want(this.mine.now.tilt !== 'off');
     wants();
-    this.off.push(this.mine.onChange(wants), () => motion.want(false), motion.onChange(() => {
+    this.off.push(this.mine.onChange(wants), this.mine.onChange(() => this.using(this.used)), () => motion.want(false), motion.onChange(() => {
       if (motion.state === 'denied') this.tell('No tilt: the motion sensor was not allowed');
     }));
   }
@@ -172,8 +197,8 @@ export class Controls {
     f.yoke = this.throttle.on;
     f.nod = tilted.nod;
     const stick = this.thumbs.stick;
-    const right = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft');
-    const away = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown');
+    const right = this.held('right') - this.held('left');
+    const away = this.held('ahead') - this.held('back');
     f.steer = 0;
     const { x: sx, y: down } = this.thumbs.drag(this.push);
     const sy = -down;
@@ -233,12 +258,17 @@ export class Controls {
     f.jump = this.jump;
     f.grab = this.grab;
     // A tap is one mouthful, however short it was.
-    f.eat = this.eat || this.thumbs.held('eat') || this.held('KeyF') === 1;
+    f.eat = this.eat || this.thumbs.held('eat') || this.thumbs.held('act') || this.held('act') === 1;
+    f.reserve = this.pressing('reserve');
     // However a press ended, it is over.
-    for (const [id, key] of FIGHTS) if (!this.thumbs.held(id) && this.held(key) === 0) cockpit.abilities.letGo(id);
+    for (const [by, use] of this.presses) {
+      if (this.thumbs.held(by) || this.held(by) === 1) continue;
+      this.presses.delete(by);
+      if (isAbilityId(use) && !this.pressing(use)) cockpit.abilities.letGo(use);
+    }
     f.rest = this.lie;
     f.switchView = this.view;
-    f.lift = Math.min(1, Math.max(-1, lift + this.held('KeyE') - this.held('KeyQ')
+    f.lift = Math.min(1, Math.max(-1, lift + this.held('up') - this.held('down')
       + (cockpit.flying ? +this.thumbs.held('rise') - +this.thumbs.held('jump') : 0)));
     this.fly = this.jump = this.grab = this.eat = this.lie = this.view = false;
     this.show();
@@ -280,7 +310,8 @@ export class Controls {
     this.throttle.at = 0;
     this.thumbs.clear();
     this.keys.clear();
-    for (const [id] of FIGHTS) cockpit.abilities.still(id);
+    this.presses.clear();
+    for (const id of ABILITY_IDS) cockpit.abilities.still(id);
     this.fly = this.jump = this.grab = this.eat = this.lie = this.view = false;
     this.unpress();
     this.drawStick();
@@ -291,8 +322,21 @@ export class Controls {
     this.layer.remove();
   }
 
-  private held(key: string, or = key): number {
-    return this.keys.has(key) || this.keys.has(or) ? 1 : 0;
+  /** Is a key down that does this? */
+  private held(what: string): 0 | 1 {
+    for (const does of this.keys.values()) if (does === what) return 1;
+    return 0;
+  }
+
+  private pressing(what: SlotUse): boolean {
+    for (const use of this.presses.values()) if (use === what) return true;
+    return false;
+  }
+
+  /** Thumbs or keys: the last one counts, unless she said which. */
+  private using(used: Hands): void {
+    this.used = used;
+    cockpit.hands = handsOf(this.mine.now.touchShown, used);
   }
 
   // ---- What is drawn ------------------------------------------------------
@@ -343,7 +387,7 @@ export class Controls {
     movable('jump', `${FACES}${ICONS.jump}${ICONS.down}<span>Hop</span>`, pad, { id: 'hop', label: 'Hop', air: { id: 'down', label: 'Down' } });
     movable('grab', `${FACES}${ICONS.grab}${ICONS.drop}<span>Grab</span>`, pad, { id: 'grab', label: 'Grab', air: { id: 'grab', label: 'Grab' } });
     movable('eat', `${FACES}${ICONS.food}${ICONS.water}${ICONS.crop}<span>Eat</span>`, pad, { id: 'eat', label: 'Eat', air: { id: 'eat', label: 'Eat' } });
-    for (const [id] of FIGHTS) {
+    for (const id of FIGHTS) {
       const { name } = ABILITIES[id];
       movable(id, `${FACES}${ICONS[id]}<span>${name}</span>${RING}`, pad, { id, label: name, air: { id, label: name } });
       this.fights.push(new AbilityButton(id, this.buttons.get(id) as HTMLButtonElement, cockpit.abilities.now(id)));
@@ -403,7 +447,7 @@ export class Controls {
     // The buttons have a layout for each. While they are being arranged, the tab says which.
     const air = editing ? this.layout.mode === 'air' : flying;
     this.layout.turn(air ? 'air' : 'ground');
-    this.fights.forEach((button, i) => button.show(cockpit.abilities.now(FIGHTS[i][0]), cockpit.stamina, editing));
+    this.fights.forEach((button, i) => button.show(cockpit.abilities.now(FIGHTS[i]), cockpit.stamina, editing));
     const now = `${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +eatStore * 1024} ${grab} ${eat} ${repose}`;
     if (now === this.shown) return;
     this.shown = now;
@@ -499,7 +543,8 @@ export class Controls {
       const id = button?.dataset.button ?? '';
       const { clientX: x, clientY: y } = e;
       // A mouse looks round, unless it takes hold of the stick itself.
-      const steers = this.steers(x, y, touch);
+      const steers = (touch || cockpit.hands === 'touch') && this.steers(x, y, touch);
+      if (!touch) this.mouseBusy = steers || id !== '';
       const spot = placeStick(x, y, this.size, this.glass, this.pill());
       thumbs.lockAt = this.mine.now.lock && !this.lock.on && !this.throttle.on ? spot.lockAt : 0;
       const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE)), id);
@@ -568,31 +613,80 @@ export class Controls {
       if (document.visibilityState !== 'visible') drop();
     });
 
+    // Any finger on the glass brings the thumbs' buttons back, wherever it lands.
+    this.on<PointerEvent>(window, 'pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') this.using('touch');
+    }, true, true);
+
     this.on<WheelEvent>(surface, 'wheel', (e) => {
       e.preventDefault();
-      thumbs.zoomBy(Math.exp(e.deltaY * 0.001));
-    }, false);
-    this.on<KeyboardEvent>(window, 'keydown', (e) => {
-      if (hushed() || e.target instanceof HTMLInputElement) return;
-      if (PAGE_KEYS.has(e.code)) e.preventDefault();
-      if (e.repeat) return;
-      this.keys.add(e.code);
-      if (e.code === 'Space') {
-        if (cockpit.flies && !cockpit.tooYoung) this.fly = true;
-        else this.jump = true;
+      const key = e.deltaY < 0 ? 'WheelUp' : 'WheelDown';
+      if (hushed() || this.box.actionOf(key) === null) {
+        thumbs.zoomBy(Math.exp(e.deltaY * 0.001));
+        return;
       }
-      if (e.code === 'KeyG') this.grab = true;
-      for (const [id, key] of FIGHTS) if (e.code === key) cockpit.abilities.press(id);
-      if (e.code === 'KeyR') this.lieDown();
-      if (e.code === 'KeyC') this.mine.nextPace();
-      const pace = PACES[Number(/^Digit([1-9])$/.exec(e.code)?.[1] ?? 0) - 1];
-      if (pace !== undefined) this.pick(pace.id);
-      if (e.code === 'KeyV') this.view = true;
-      if (e.code === 'KeyL') this.turnLock();
+      if (e.timeStamp - this.wheelAt < WHEEL_APART) return;
+      this.wheelAt = e.timeStamp;
+      this.keyDown(key);
+      this.keys.delete(key);
+    }, false);
+    // Only on the world itself: what lies over it is clicked, not bitten. On a phone there are none of these.
+    this.on<MouseEvent>(surface, 'mousedown', ({ button }) => {
+      const key = `Mouse${button}`;
+      // It looks round with the same button, so without anything there to be done it does only that.
+      if (hushed() || this.mouseBusy || (this.box.actionOf(key) === 'main' && !cockpit.abilities.now(this.hotbar.now.main).shown)) return;
+      this.keyDown(key);
+    });
+    this.on<MouseEvent>(window, 'mouseup', ({ button }) => void this.keys.delete(`Mouse${button}`), true, true);
+    this.on<KeyboardEvent>(window, 'keydown', (e) => {
+      if (hushed() || isTyping(e)) return;
+      const does = this.box.actionOf(e.code);
+      if (PAGE_KEYS.has(e.code) || (does !== null && !(e.ctrlKey || e.metaKey || e.altKey))) e.preventDefault();
+      if (e.repeat || does === null) return;
+      this.using('keys');
+      this.keyDown(e.code);
     }, false);
     this.on<KeyboardEvent>(window, 'keyup', (e) => {
       this.keys.delete(e.code);
     });
+  }
+
+  /** A key, a button of the mouse or one of a controller. */
+  private keyDown(key: KeyCode): void {
+    const does = this.box.actionOf(key);
+    if (does === null) return;
+    this.keys.set(key, does);
+    // As long as flying has no key of its own, the one to hop takes her off and sets her down again. On a controller it never has.
+    const both = does === 'hop' && cockpit.flies && !cockpit.tooYoung && (key.startsWith('Pad') || this.box.now.fly.length === 0);
+    this.act(both ? 'fly' : does);
+  }
+
+  /** What is held is read once a frame (`read`); this is what happens at once. The map, the menus and what is in them are the screen's (`Hud.ts`). */
+  private act(does: ActionId): void {
+    const { hotbar: { now }, mine } = this;
+    switch (does) {
+      case 'main': return this.use(does, now.main);
+      case 'act': return void (this.eat = true);
+      case 'other': return void (this.grab = true);
+      case 'hop': return void (this.jump ||= !cockpit.flying);
+      case 'fly': return void (this.fly ||= cockpit.flies);
+      case 'rest': return this.lieDown();
+      case 'travel': return void (cockpit.wantsAway ||= cockpit.travel);
+      case 'view': return void (this.view = true);
+      case 'faster': return mine.nextPace();
+      case 'slower': return mine.nextPace(-1);
+      case 'cruise': return this.turnLock();
+      case 'page': return this.hotbar.turn(pageAfter(now.page));
+      default: if (does.startsWith('slot-')) this.use(does, now.pages[now.page][Number(does.slice(5)) - 1]);
+    }
+  }
+
+  /** What lies in a slot is pressed, with the button or the key of this name. */
+  private use(by: string, use: SlotUse | null): void {
+    if (use === null) return;
+    this.presses.set(by, use);
+    if (isAbilityId(use)) cockpit.abilities.press(use);
+    else if (use !== 'reserve') this.act(use);
   }
 
   private press(id: string): void {
@@ -602,10 +696,9 @@ export class Controls {
     if (id === 'jump' && !cockpit.flying) this.jump = true;
     if (id === 'grab') this.grab = true;
     if (id === 'eat') this.eat = true;
-    if (isAbilityId(id)) cockpit.abilities.press(id);
-    if (id === 'rest') this.lieDown();
-    if (id === 'travel') cockpit.wantsAway = true;
-    if (id === 'view') this.view = true;
+    if (isAbilityId(id)) this.use(id, id);
+    // Any other button goes by the name of what it does.
+    else if (isAction(id)) this.act(id);
     this.show();
   }
 
@@ -627,14 +720,14 @@ export class Controls {
     for (const b of this.layer.querySelectorAll<HTMLElement | SVGElement>('.is-down')) if (!this.thumbs.held(b.dataset.button ?? '')) b.classList.remove('is-down');
   }
 
-  /** The L key: on, the way the keys push her or straight ahead, and off again. */
+  /** On, the way the keys push her or straight ahead, and off again. */
   private turnLock(): void {
     if (this.lock.on) {
       this.unlock('player');
       return;
     }
-    const x = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft');
-    const y = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown');
+    const x = this.held('right') - this.held('left');
+    const y = this.held('ahead') - this.held('back');
     this.engage(y > 0 ? x : 0, y > 0 ? y : 1);
   }
 

@@ -20,7 +20,7 @@ import { cockpit } from '../controls/cockpit';
 import type { GroundDetail } from '../ground/GroundDetail';
 import type { SurfaceWorld } from '../ground/surface';
 import { SolidList } from '../ground/solidBox';
-import { cropRoom, wants } from '../life/crop';
+import { cropRoom, inCrop, wants } from '../life/crop';
 import { sourceName } from '../life/names';
 import type { NestSite } from '../nest/catalog';
 import type { HomeNest } from '../nest/HomeNest';
@@ -51,6 +51,8 @@ export interface ForageFrame {
   readonly dt: number;
   /** The button is down. */
   readonly held: boolean;
+  /** She wants it out of her second stomach, whatever is before her. */
+  readonly own?: boolean;
   /** She can't eat just now, whatever is there. */
   readonly idle: boolean;
 }
@@ -146,7 +148,7 @@ export class Forage {
   }
 
   /** Once a frame, when she has moved and is where she is drawn. Returns what there is to say, or ''. */
-  update({ body, view, length, dt, held, idle }: ForageFrame): string {
+  update({ body, view, length, dt, held, own = false, idle }: ForageFrame): string {
     this.lookRound(body, dt);
     this.wait -= dt;
     this.nod -= dt;
@@ -162,6 +164,9 @@ export class Forage {
     cockpit.eatDim = chance !== null && chance.but !== '';
     cockpit.eatOwn = chance !== null && chance.from === this.options.link.me;
     cockpit.eatStore = chance?.store === true;
+    const reserve = idle ? null : this.reserve();
+    cockpit.reserve = reserve?.verb ?? null;
+    if (own) return this.press(!idle, reserve ?? this.nothing());
     return this.press(held && !idle, chance);
   }
 
@@ -298,11 +303,22 @@ export class Forage {
     if (this.near !== null) touchOf(this.near, mouth, this.touch);
   }
 
+  /** What there would be out of her second stomach, or null. */
+  private reserve(): Chance | null {
+    const { life, me } = this.options.link, kind = life.health <= 0 ? null : wants(life);
+    return kind === null ? null : { verb: kind === 'water' ? 'drink' : 'eat', from: me, but: '' };
+  }
+
+  /** She asked for it all the same. */
+  private nothing(): Chance {
+    const { life, me } = this.options.link;
+    return { verb: 'eat', from: me, but: inCrop(life) > 0 ? 'You don’t need anything from your reserve' : 'Your reserve is empty' };
+  }
+
   /** What a press would do now, or null: there is nothing to be had. */
   private chance(): Chance | null {
-    const { near, options: { link } } = this, { life } = link, kind = wants(life);
+    const { near, options: { link } } = this, { life } = link, own = this.reserve();
     if (life.health <= 0) return null;
-    const own: Chance | null = kind === null ? null : { verb: kind === 'water' ? 'drink' : 'eat', from: link.me, but: '' };
     if (near === null) return own;
     const { fills } = FOODS[near.food], verb = fills === 'water' ? 'drink' : 'eat', full = life[fills] >= FULL, room = !full || cropRoom(life) > 0.5;
     if (room && link.stock.has(near.name, link.worldMs())) return { verb, from: near.name, but: '', store: full };

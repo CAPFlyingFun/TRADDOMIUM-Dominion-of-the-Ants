@@ -11,6 +11,7 @@
  */
 import { Abilities } from '../abilities/Abilities';
 import type { Repose } from '../ants/repose';
+import type { Hands } from '../keys/contract';
 
 export interface Cockpit {
   /** Written by the screen, from her body. */
@@ -51,6 +52,10 @@ export interface Cockpit {
   eatOwn: boolean;
   /** It would go into her second stomach: she has had enough herself. */
   eatStore: boolean;
+  /** What a mouthful out of her second stomach would be now, or null: it holds nothing she is short of. */
+  reserve: 'eat' | 'drink' | null;
+  /** Written by the controls: what the player has in her hands, by what was used last or by what she said (`controls/hands.ts`). With `keys`, nothing for thumbs is needed. */
+  hands: Hands;
   /** What she can do, and where she is with each of it: the buttons and the keys press, whoever carries it out answers, and all of them read (`abilities/Abilities.ts`). */
   abilities: Abilities;
   /** Written by the world: she stands at a beacon or at her own nest, and knows a way from there. And by the button: she wants to see where to. */
@@ -63,7 +68,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, abilities: new Abilities(), travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

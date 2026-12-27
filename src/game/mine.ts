@@ -10,6 +10,7 @@ import { isPaceId, PACES, type PaceId } from './ants/paces';
 import { isAntDetail, isFpsLimit, isLevel, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics } from './graphics';
 import { isTextureChoice } from './ground/materials';
 import { readOwn, type ReachChoice } from './ground/reach';
+import { TOUCH_SHOWN, type TouchShown } from './controls/hands';
 import { isTiltMode, type TiltMode } from './controls/tilt';
 import { isSharpness, type Sharpness } from './scene/sharpness';
 import { isTuneId, triedOf, type TuneId } from './tune/autoRun';
@@ -52,6 +53,8 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly lock: boolean;
   /** When tilting the phone counts (`controls/tilt.ts`). */
   readonly tilt: TiltMode;
+  /** Are there buttons for her thumbs (`controls/hands.ts`)? */
+  readonly touchShown: TouchShown;
   /** How many dots are drawn (`scene/sharpness.ts`). */
   readonly sharpness: Sharpness;
   /** The most frames a second there may be (`app/frameLimit.ts`). */
@@ -140,7 +143,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
 const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
-  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off',
+  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off', touchShown: 'auto',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
   minimap: true, mapUp: 'north', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false,
 });
@@ -176,6 +179,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
   if (isTiltMode(from.tilt)) out.tilt = from.tilt;
+  if (TOUCH_SHOWN.some((c) => c.id === from.touchShown)) out.touchShown = from.touchShown;
   for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
   if (MAP_UPS.some((c) => c.id === from.mapUp)) out.mapUp = from.mapUp;
   if (MAP_SHAPES.some((c) => c.id === from.mapShape)) out.mapShape = from.mapShape;
@@ -271,9 +275,9 @@ export class MineBox {
     this.change({ textures, depth, shadows, foliage, view, water, sharpness, textureReach, materialReach, maxFps });
   }
 
-  /** The next faster speed, and from the fastest round to the slowest. */
-  nextPace(): void {
-    this.change({ pace: PACES[(PACES.findIndex((p) => p.id === this.value.pace) + 1) % PACES.length].id });
+  /** The next faster speed, and from the fastest round to the slowest; or the other way. */
+  nextPace(by: 1 | -1 = 1): void {
+    this.change({ pace: PACES[(PACES.findIndex((p) => p.id === this.value.pace) + by + PACES.length) % PACES.length].id });
   }
 
   onChange(cb: (s: MySettings) => void): () => void {

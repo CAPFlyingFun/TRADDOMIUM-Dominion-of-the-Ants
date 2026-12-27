@@ -14,6 +14,7 @@ import { FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, MAP_SHAPES, 
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SETTING_SPECS, SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { buildLifeTests, type LifeTrials } from './LifeTests';
+import { TOUCH_SHOWN, type TouchShown } from './hands';
 import { motion, MOTION_WORDS } from './motion';
 import type { SchoolNow } from './SchoolCard';
 import { SharePage } from './SharePage';
@@ -75,7 +76,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   tune: ['holdFps', 'autoLocks'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
-  controls: ['lock', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'mapUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'],
+  controls: ['lock', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'mapUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'],
 };
 
 const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings' };
@@ -365,7 +366,9 @@ export class SettingsScreen {
     this.offs.push(motion.onChange(show));
     const health = new Switch('Animals’ health', (on) => mine.change({ foeHealth: on }), 'How much the animal you fight can still take. Off, you tell by how it moves.');
     this.shows.push((s) => health.show(s.foeHealth));
-    into.append(center.element, heading('In a fight'), health.element);
+    const touch = new Choices<TouchShown>('Touch controls', TOUCH_SHOWN, (id) => mine.change({ touchShown: id }), 'Automatic hides them while you use a keyboard and brings them back when you touch the screen.');
+    this.shows.push((s) => touch.show(s.touchShown));
+    into.append(center.element, heading('Keyboard and mouse'), touch.element, heading('In a fight'), health.element);
     this.buildMaps(into);
   }
 
