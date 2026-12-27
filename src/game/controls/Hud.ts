@@ -262,7 +262,7 @@ export class Hud {
     this.lessons = new Lessons(options.shelf);
     const piece = (id: string): HTMLElement | null => this.pieceOf(id);
     this.out = new SchoolCard((way) => options.onSchool?.(way), piece);
-    this.lesson = new LessonCard({ lessons: this.lessons, onSkip: () => this.out.skip(), piece, bar: () => this.hasBar });
+    this.lesson = new LessonCard({ lessons: this.lessons, onSkip: () => this.out.skip(), piece, bar: () => this.hasBar, moreKey: () => (cockpit.hands === 'keys' ? this.keys.wordsFor('more') : '') });
     const under = document.createElement('div');
     under.className = 'hud-under';
     under.append(this.lesson.element, this.out.element);
