@@ -186,6 +186,11 @@ export class Guards {
         m.w.comesNear(m.unseen < SEEN_FOR || m.w.doing === 'fights');
       }
     }
+    // That she has grown up her phone may hear a moment later than that they are to go.
+    if (!f.young && !this.said && this.minds.some((m) => m.aim === 'leaves')) {
+      this.said = true;
+      this.news = { words: GROWN, queen: true };
+    }
     const thought = this.clock();
     this.thought = thought - began;
     for (const m of this.minds) {
@@ -221,7 +226,9 @@ export class Guards {
       if (state.life.health <= 0 && m.state.life.health > 0) this.news = { words: `${m.called} is down`, queen: false };
       m.state = state;
     }
+    // They were on their way already when the game was left: she has been told.
     if (all.length === 0) this.said = false;
+    else if (fresh && all.some((s) => s.doing === 'returns')) this.said = true;
     if (fresh) this.options.link.guards.tell(this.minds.map((m) => this.reportOf(m)), true);
   }
 
@@ -479,10 +486,6 @@ export class Guards {
   /** Home, on foot. When they are out of everybody's sight, or in the nest, the host takes them back. */
   private *leaves(m: Mind): Generator<undefined, void> {
     const { w } = m, { colony } = this.options;
-    if (!this.f.young && !this.said) {
-      this.said = true;
-      this.news = { words: GROWN, queen: true };
-    }
     // Not all at once, and with a last look at her.
     yield* w.turns(v3(this.f.her.at.wx - w.body.at.wx, 0, this.f.her.at.wz - w.body.at.wz), 3);
     yield* w.stays(1 + (w.n % 3) * 0.8);

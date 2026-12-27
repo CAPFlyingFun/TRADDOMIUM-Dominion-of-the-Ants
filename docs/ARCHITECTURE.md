@@ -40,6 +40,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/scene/`, `ui/` | joining it together, menu, loading | |
 | `src/game/app/` | the app itself, and what is kept on this phone: her worlds, the characters in them, a shelf for each | `Roster`, `Place`, `Shelf` |
 | `src/game/colony/` | the twelve who live in a nest: their days, their ways, what they carry, who comes when she calls | `Colony`, `Household`, `MateLine`, `Walks` |
+| `src/game/guard/` | the grown ants who go with a young one: who they are, whom they may go for, how they keep near her | `Escort`, `Guards`, `Company` |
 | `src/game/school/` | the tutorial anthill: its rules, where everything in it is, what there is to learn on | `Schooling`, `isIn`, `roomIn`, `SchoolView`, `Practice` |
 | `src/game/harvest/` | what is left of a dead animal: eaten on the spot, or cut up and carried home | `Harvest`, `BodyView`, `Carcasses`, `Piece` |
 
@@ -304,7 +305,18 @@ A nest to the next region is days on foot, so an ant can go along a trail of sce
 
 **She calls** with the button on the bar of a worm that is near, before the first bite too. The host asks the phone that walks them who can be there in time (`answers` in `mind.ts`): soldiers first, five at the most, and one stays to guard. They come from where they are, on their feet, and go back to what they were at when it is over (`calls.ts`). From what is left of a dead animal they carry pieces home, out of a worm's tunnel as well.
 
-What it costs is in the performance reports as `colony`, and Settings → DEV → Colony ants has 0, 4, 8 or 12 of them.
+What it costs is in the performance reports as `colony`, and Settings → DEV has how many of its workers and majors go about (`colonyWorkers`, `colonyMajors`), for everyone in the world.
+
+## Guardians
+**Two workers and a major go with a character from Juvenile to Sub-adult** (`guard/`, numbers in `data/guards.json`, how many and until when in the world's settings). She gets them as she comes out of the tutorial anthill; a character who is of that age already gets them once, when her world is opened. They have names of their own (`g:<player>:<number>`) and a `Life` like everybody's.
+
+**The host keeps them with her** (`Escort.ts`), in her entry of the world's save: there is one set to a character, and no way of leaving and coming back gives another. One who is lost is replaced after `guardReplaced` minutes that she plays, never during a fight, by somebody else who sets out from the nest on foot. In a room her ant and hers stay for 30 s when she closes the game in the middle of a fight.
+
+**Her own phone walks them** (`Guards.ts`), with the colony's `Walker`; the others are told where all of them are, ten times a second. What each is at goes by what is most urgent: beaten, hurt, out of breath, fighting, leaving, resting, following.
+
+**Following is `follow.ts` and knows nothing of guardians**, so that later companions can use it: `Company.lead` once a frame with whoever is followed, `Company.follow` for each who follows. On open ground each has a place beside her or behind, out of her way and out of the picture's; in a tunnel or up a stem they come along the very way she went. At her pace they lose no breath.
+
+**Whom they may go for the host says** (`rules.ts`): whoever struck her side first, and never a player she attacked herself. Players can't hurt each other yet, and no animal hurts anybody: `Host.struck` is where that will be said, and until then guardians only stand between her and somebody who is named. An animal she fights or calls about they bite as nestmates do. They let go when she has got away.
 
 ## What she has discovered
 `discovery/Discovery.ts`, from TRADDOMIUM v0's mask of the island, on three scales that know nothing of each other (`DISCOVERY` in `settings.ts`). **The island** by territory, 109 m: what is within 500 m of her is known, and the regions she has been in. **The ground** in cells of 20 cm, 1.1 m round her, in squares of 32 by 32 of which only the last 160 are kept, a kilometre in a line. **Nests** by name, above. In a nest she learns nothing of the ground over it. Farther than a metre in one frame she was put there, and nothing between is marked.

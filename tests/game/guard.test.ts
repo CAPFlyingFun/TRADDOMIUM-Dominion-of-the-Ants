@@ -281,6 +281,24 @@ describe('when she is grown enough', () => {
   }, 30_000);
 });
 
+describe('and when nothing is going on', () => {
+  it('the Queen says it as they set out, once, and not again to one who comes back while they are on their way', async () => {
+    let s = new Some(true, 0.7), p = await s.join('p-anna', { at: offHome(150, 100) }), said = 0;
+    const listen = (): void => { if (p.guards.takeNews()?.queen === true) said += 1; };
+    await s.run(3);
+    p.link.tryOut({ growth: 0.76 });
+    await s.run(8, listen);
+    expect(said).toBe(1);
+    expect(p.guards.doings.map((d) => d.doing)).toEqual(['returns', 'returns', 'returns']);
+    const { saved } = s, at = p.her.at;
+    s = new Some(true, 0, saved);
+    p = await s.join('p-anna', { at });
+    await s.run(6, listen);
+    expect(p.guards.doings).toHaveLength(3);
+    expect(said).toBe(1);
+  }, 30_000);
+});
+
 describe('out of the tutorial anthill', () => {
   it('she comes to her nest and they are there, once, and wait outside when she goes back in for a visit', async () => {
     const s = new Some(true), p = await s.join('p-anna', { settings: { ...QUIET, requireTutorial: 1, allowSkipping: 1 }, at: floor('queen').at, height: floor('queen').height });

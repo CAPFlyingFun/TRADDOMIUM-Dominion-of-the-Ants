@@ -297,7 +297,7 @@ export class Company {
 
   /** As fast as she who is followed, and a little faster the farther off, or it would wear them out. */
   private paceFor(w: Walker, speed: number, far: number): number {
-    return Math.max(1.6, Math.min(RUSH, levelAt(w.kind, speed + (far < NEAR ? Math.max(0.4, far - 0.6) * 0.7 : far), this.country.settings)));
+    return Math.max(1.6, Math.min(RUSH, levelAt(w.kind, speed + (far < NEAR ? Math.max(0.3, far - 0.4) * 1.1 : far), this.country.settings)));
   }
 
   private beside(w: Walker, f: Follower, leader: AntBody, roll: () => number): void {
