@@ -696,7 +696,11 @@ export class Controls {
       case 'hop': return void (this.jump ||= !cockpit.flying);
       case 'fly': return void (this.fly ||= cockpit.flies);
       case 'rest': return this.lieDown();
-      case 'travel': return void (cockpit.wantsAway ||= cockpit.travel);
+      case 'travel':
+        // A slot or a key is there wherever she is.
+        if (cockpit.travel) cockpit.wantsAway = true;
+        else this.tell('You can’t travel from here. Go to a beacon or to your own nest');
+        return;
       case 'view': return void (this.view = true);
       case 'faster': return mine.nextPace();
       case 'slower': return mine.nextPace(-1);

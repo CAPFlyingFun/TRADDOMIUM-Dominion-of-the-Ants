@@ -15,6 +15,7 @@ import { newLife, readLife } from '../../src/game/life/life';
 import { insectName } from '../../src/game/life/names';
 import { HOME } from '../../src/game/nest/site';
 import { DEFAULT_SETTINGS, FIGHT, SettingsBox } from '../../src/game/settings';
+import { groundHeight, Room, type Phone } from './netRig';
 import { beside, Talk } from './questRig';
 
 const HER: Equipped = { kind: 'worker', growth: 1 };
@@ -114,6 +115,31 @@ describe('the host', () => {
     const w = new Talk({}, {}), a = w.join('p-anna');
     a.ask({ ask: 'equip', id: 'bite', on: false });
     expect([away(a), a.no]).toEqual([[], ['You need them all in here']]);
+  });
+});
+
+describe('two phones and their host', () => {
+  it('each has what she chose, and what she put away is turned down for her alone', async () => {
+    const room = new Room(), a = room.phone('p-anna'), b = room.phone('p-ben');
+    await room.run(2500);
+    const cant: string[][] = [[], []], WORM = insectName('earthworm', 9, -4, 1);
+    [a, b].forEach((p, i) => p.link.onCant((id, words) => cant[i].push(`${id}: ${words}`)));
+    const bites = (p: Phone): void => p.link.ask({ ask: 'ability', id: 'bite', does: 'does', target: { on: WORM, place: 12, at: [p.body!.at.wx, groundHeight(p.body!.at), p.body!.at.wz] }, stamina: 1 });
+    a.link.ask({ ask: 'equip', id: 'bite', on: false });
+    await room.run(300);
+    expect([a.link.life.unequipped, b.link.life.unequipped]).toEqual([['bite'], undefined]);
+    bites(a);
+    bites(b);
+    await room.run(300);
+    expect(cant).toEqual([[`bite: ${putAway('bite')}`], []]);
+    // Ben has bitten, and so he can't choose anew. Anna hasn't.
+    a.link.ask({ ask: 'equip', id: 'bite', on: true });
+    b.link.ask({ ask: 'equip', id: 'bite', on: false });
+    await room.run(300);
+    expect([a.link.life.unequipped, b.link.life.unequipped]).toEqual([undefined, undefined]);
+    bites(a);
+    await room.run(300);
+    expect(cant[0]).toHaveLength(1);
   });
 });
 
