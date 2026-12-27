@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import { local, world as worldPoint, type WorldPoint } from '../../engine/world/coords';
+import { UNITS_PER_METRE } from '../../engine/world/dem';
 import { PLANT_FAMILIES, plantSourcesOf } from '../../engine/world/objects/plants';
 import { toLocal, toWorld } from '../../engine/world/origin';
 import { insectCopy } from '../../engine/fauna/insects';
@@ -84,6 +85,10 @@ import { HUSK_NAME, Practice } from '../school/Practice';
 import { homeWords } from '../ui/placeNames';
 import { WayFinder } from '../ui/ways';
 import { INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
+import { Beds } from '../sound/Beds';
+import { insideAt, mixAt, nightAt } from '../sound/ambience';
+import { hears } from '../sound/heard';
+import { sound } from '../sound/Sound';
 import { NestWays } from '../nest/ways';
 import type { PathWorld } from '../trail/path';
 import { Trails } from '../trail/Trails';
@@ -133,6 +138,8 @@ const pictureOf = async (src: string): Promise<void> => {
 };
 /** Milliseconds the loading screen waits for the pictures once everything else is there. */
 const PICTURES_WAIT = 4000, HOUSEHOLD_WAIT = 15_000;
+/** Seconds between two times she listens to what the place sounds like. */
+const LISTENS = 0.25;
 /** Slower than this over the ground, cm/s, she is going nowhere. */
 const STANDS = 0.1;
 /** Higher than this over the ground, cm, none of it is right before her eyes. */
@@ -243,6 +250,9 @@ export class World {
   private readonly layout = new LayoutBox();
   private readonly pacing = new Pacing();
   private readonly cruise = new Cruise();
+  /** What she hears of the island, and seconds until somebody listens again. */
+  private readonly beds: Beds;
+  private listens = 0;
   /** Where a locked ant is headed, whether she was locked last frame, and whether she has flown since she last stood on something. */
   private readonly course = new Course();
   private wasLocked = false;
@@ -324,9 +334,13 @@ export class World {
 
   private constructor(private readonly options: WorldOptions, readonly island: Island, look: GroundLook, mine: MineBox, readonly pictures: Pictures) {
     this.mine = mine;
+    this.beds = new Beds(mine.now.ambience / 100);
+    hears(() => this.beds.heard);
     this.offMine = mine.onChange((s) => {
       void pictures.use(s.textures, s.depth);
       this.sharpen();
+      sound.want(s.ambience > 0);
+      this.beds.setVolume(s.ambience / 100);
       this.passes.setFov(s.fov);
       island.setGraphics(s);
       this.setGraphics(s);
@@ -654,6 +668,7 @@ export class World {
     }, this.surface, settings, dt);
     if (this.life.journey === null) this.helpers?.update(cockpit.testing || this.closed !== null ? 0 : Number(this.mine.now.helpers), dt, settings);
     this.live(dt, settings);
+    this.listen(dt);
     const people = link.others(), others = [...people, ...link.matesAbout(), ...this.colony.ants(), ...link.guardsAbout(), ...this.guards.ants()];
     this.loads.step(dt, settings, others, this.surface);
     this.say(this.loads.news());
@@ -783,6 +798,19 @@ export class World {
     const news = this.guards.takeNews();
     if (news?.queen === true) this.hud.queenSays(news.words);
     else if (news !== null) this.say(news.words, 2500);
+  }
+
+  /** What the place she is at sounds like. It changes slowly, so a few times a second will do. */
+  private listen(dt: number): void {
+    this.listens += dt;
+    if (this.listens < LISTENS) return;
+    const { body, home, fight, island } = this, habitat = island.habitat.at(body.at), nest = home.hasIn(body) ? home.nest : fight?.burrow.hasIn(body) === true ? fight.burrow.nest : null;
+    const out = nest === null ? 0 : Math.min(...nest.plan.mouths.map(({ at }) => Math.hypot(nest.at.wx + at.x - body.at.wx, nest.base + at.y - body.height, nest.at.wz + at.z - body.at.wz)));
+    const ground = Math.max(0, habitat.elevation);
+    this.beds.play(mixAt({
+      habitat, height: ground / UNITS_PER_METRE, shore: habitat.coastDistance / UNITS_PER_METRE, over: Math.max(0, body.height - ground) / UNITS_PER_METRE, night: nightAt(island.sunElevation), inside: insideAt(out),
+    }), this.listens);
+    this.listens = 0;
   }
 
   /** Is there something near that she had better not go up to by herself? */
@@ -1480,6 +1508,8 @@ export class World {
     this.slowGround.dispose();
     this.auto.dispose();
     this.blur.dispose();
+    hears(null);
+    this.beds.dispose();
     this.controls.dispose();
     this.hud.dispose();
     this.me.dispose();
