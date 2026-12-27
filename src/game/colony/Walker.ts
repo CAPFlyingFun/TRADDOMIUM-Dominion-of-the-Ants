@@ -22,6 +22,7 @@ import { newHit, type SurfaceWorld } from '../ground/surface';
 import type { WorldSettings } from '../settings';
 import type { PathWorld, Place } from '../trail/path';
 import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
+import { clamber, isLittered } from './clamber';
 import type { Activity, Wish } from './contract';
 import { Route, type Trodden, type Way } from './route';
 
@@ -61,6 +62,8 @@ const ROUND = 1.5;
 const LOOKS = 1.5;
 /** cm: this near to one place on her way through a tunnel she makes for the next. She goes on its wall as well as on its floor. */
 const PASSED = 1.1;
+/** s: how long she takes to be as fast as she wants to be. */
+const STARTS = 0.08;
 /** What a tick may be for one who takes every step, s. */
 const STEP = 0.05;
 
@@ -294,6 +297,20 @@ export class Walker {
     }
     const far = Math.hypot(out.x, out.y, out.z), goes = Math.min(far, this.speed(pace) * push * this.dt);
     if (far > 1e-6) this.shift(v3(body.at.wx + (out.x / far) * goes, body.height + (out.y / far) * goes, body.at.wz + (out.z / far) * goes), body.up, out, goes);
+  }
+
+  /** One tick toward there on open ground: over the leaves, sticks and stones that lie in between, and round what stands there. */
+  across(to: Place, pace: number): void {
+    const { body, grounds: { surface }, length } = this, far = this.flatTo(to);
+    if (!this.close || body.mode !== 'surface' || far < 1e-3) return this.straightTo(to, pace);
+    set(out, (to.at.wx - body.at.wx) / far, 0, (to.at.wz - body.at.wz) / far);
+    this.goRound(out, length);
+    normalize(set(out, out.x, 0, out.z), body.forward);
+    if (!isLittered(surface, body, out, length)) return this.straightTo(to, pace);
+    const at = v3(body.at.wx, body.height, body.at.wz), up = copy(v3(), body.up), forward = copy(v3(), body.forward);
+    const goes = Math.min(far, (body.speed + (this.speed(pace) - body.speed) * (1 - Math.exp(-this.dt / STARTS))) * this.dt);
+    clamber(surface, out, goes, length, this.dt, at, up, forward);
+    this.shift(at, up, forward, goes);
   }
 
   /** Along these places one after the other, through where no way is found for her: a worm's tunnel. What she can't get to in time she leaves out. */

@@ -8,7 +8,7 @@ import { Colony, type ColonyFrame, type ColonyOptions, type Tunnel } from '../..
 import type { Hunt } from '../../src/game/fight/contract';
 import { GroundShape } from '../../src/game/ground/shape';
 import type { Load } from '../../src/game/ground/load';
-import { CombinedSurface, newHit, type SolidSource } from '../../src/game/ground/surface';
+import { CombinedSurface, newHit, type Solid, type SolidSource } from '../../src/game/ground/surface';
 import { ThingStore } from '../../src/game/ground/thingStore';
 import { ThingMaker } from '../../src/game/ground/things';
 import type { Harvest } from '../../src/game/harvest/contract';
@@ -31,8 +31,10 @@ nest.base = island.baseHeight(site.at);
 const heightOf = (wx: number, wz: number): number => island.baseHeight(world(wx, wz)) + shape.rise(wx, wz) + moundAt(wx, wz);
 export const heightAt = (at: WorldPoint): number => heightOf(at.wx, at.wz);
 export const lying = new ThingStore(new ThingMaker(shape, heightOf), (_size, wx, wz) => cleared(wx, wz));
+/** Leaves, sticks and stones that a test has laid about, over and above what lies there. */
+export const laid: Solid[] = [];
 const stones: SolidSource = { solidsNear: ({ wx, wz }, y, r) => {
-  const out: Parameters<ThingStore['gather']>[6] = [];
+  const out: Parameters<ThingStore['gather']>[6] = [...laid];
   lying.gather(wx - r, y - r, wz - r, wx + r, y + r, wz + r, out);
   return out;
 } };

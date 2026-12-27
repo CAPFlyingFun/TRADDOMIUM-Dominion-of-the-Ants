@@ -4,7 +4,8 @@ import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { newBody, poseOf, STILL, type AntBody } from '../../src/game/ants/body';
 import { bodyLength, type AntKindId } from '../../src/game/ants/kinds';
 import { stepAnt } from '../../src/game/ants/motion';
-import { MARCH } from '../../src/game/ants/paces';
+import { allowedSpeed, MARCH } from '../../src/game/ants/paces';
+import { clamber } from '../../src/game/colony/clamber';
 import { Colony, type ColonyOptions } from '../../src/game/colony/Colony';
 import type { Hunt } from '../../src/game/fight/contract';
 import { Guards } from '../../src/game/guard/Guards';
@@ -14,11 +15,11 @@ import { HostedLink } from '../../src/game/net/HostedLink';
 import { toWire, type WirePose } from '../../src/game/net/pose';
 import { readFrame } from '../../src/game/net/protocol';
 import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
-import { v3 } from '../../src/game/vec';
+import { normalize, v3 } from '../../src/game/vec';
 import { testIsland } from './groundIsland';
-import { gapOf, heightAt, holds, lying, nest, offHome, path, site, surface } from './colonyRig';
+import { gapOf, heightAt, holds, laid, lying, nest, offHome, path, site, surface } from './colonyRig';
 
-export { gapOf, heightAt, holds, nest, offHome, site, surface, v3 };
+export { gapOf, heightAt, holds, laid, nest, offHome, site, surface, v3 };
 const island = testIsland();
 /** No ants at home and no tutorial, unless a test is about them. */
 export const QUIET: WorldSettings = { ...DEFAULT_SETTINGS, colonyWorkers: 0, colonyMajors: 0, requireTutorial: 0 };
@@ -40,6 +41,8 @@ export class Player {
   /** Which way she goes, over the ground, at what pace, or null: she stands. */
   goes: { readonly x: number; readonly z: number } | null = null;
   pace = MARCH;
+  /** She is led over what lies in her way, and doesn't get caught on it. */
+  over = false;
   /** She bites. */
   bites = false;
   /** ms her phone took for all of hers so far, the bytes it sent and was sent, and the frames that was in. */
@@ -92,7 +95,13 @@ export class Player {
     if (goes === null) stepAnt(her, STILL, surface, settings, DT);
     else {
       const l = Math.hypot(goes.x, goes.z), look = v3(goes.x / l, 0, goes.z / l);
-      stepAnt(her, { ...STILL, moveY: 1, look, right: v3(-look.z, 0, look.x), pace: this.pace }, surface, settings, DT);
+      if (this.over) {
+        const at = v3(her.at.wx, her.height, her.at.wz), speed = allowedSpeed(her, this.pace, false, settings);
+        clamber(surface, look, speed * DT, bodyLength(her, settings), DT, at, her.up, her.forward);
+        Object.assign(her, { at: world(at.x, at.z), height: at.y, speed, mode: 'surface' });
+        normalize(her.up);
+        normalize(her.forward);
+      } else stepAnt(her, { ...STILL, moveY: 1, look, right: v3(-look.z, 0, look.x), pace: this.pace }, surface, settings, DT);
     }
     link.update(poseOf(her), her.growth);
     if (link.me === '') return;

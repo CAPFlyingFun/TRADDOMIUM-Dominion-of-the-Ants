@@ -321,7 +321,7 @@ What it costs is in the performance reports as `colony`, and Settings → DEV ha
 
 **Her own phone walks them** (`Guards.ts`), with the colony's `Walker`; the others are told where all of them are, ten times a second. What each is at goes by what is most urgent: beaten, hurt, out of breath, fighting, leaving, resting, following.
 
-**Following is `follow.ts` and knows nothing of guardians**, so that later companions can use it: `Company.lead` once a frame with whoever is followed, `Company.follow` for each who follows. On open ground each has a place beside her or behind, out of her way and out of the picture's; in a tunnel or up a stem they come along the very way she went. At her pace they lose no breath.
+**Following is `follow.ts` and knows nothing of guardians**, so that later companions can use it: `Company.lead` once a frame with whoever is followed, `Company.follow` for each who follows. On open ground each has a place beside her or behind, out of her way and out of the picture's, and moves along with it over whatever lies there up to 3 cm high (`colony/clamber.ts`: always on top, never round a leaf's rim to its underside); in a tunnel or up a stem they come along the very way she went. At her pace they lose no breath.
 
 **Whom they may go for the host says** (`rules.ts`): whoever struck her side first, and never a player she attacked herself. Players can't hurt each other yet, and no animal hurts anybody: `Host.struck` is where that will be said, and until then guardians only stand between her and somebody who is named. An animal she fights or calls about they bite as nestmates do. They let go when she has got away.
 

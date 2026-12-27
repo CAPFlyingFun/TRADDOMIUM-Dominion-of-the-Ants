@@ -1,14 +1,17 @@
 /** Guardians on the real ground: how they keep near her, what they do when there is a fight, and how they go home. */
 import { describe, expect, it } from 'vitest';
+import { newBody } from '../../src/game/ants/body';
 import { RUSH } from '../../src/game/ants/paces';
 import { sprintSpeedOf } from '../../src/game/ants/kinds';
 import { GUARD_NUMBERS } from '../../src/game/guard/contract';
+import { Company } from '../../src/game/guard/follow';
 import type { Hunt } from '../../src/game/fight/contract';
+import { normalize } from '../../src/game/vec';
 import { grownLife } from '../../src/game/life/life';
 import { mostOf } from '../../src/game/life/stats';
 import { HOLD_MS } from '../../src/game/net/Host';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
-import { apart, DT, gapOf, heightAt, holds, nest, offHome, QUIET, site, Some, v3, type Player } from './guardRig';
+import { apart, DT, gapOf, heightAt, holds, laid, nest, offHome, QUIET, site, Some, v3, type Player } from './guardRig';
 
 const { view, calm, leash } = GUARD_NUMBERS;
 const floor = (name: string): { at: ReturnType<typeof offHome>; height: number } => {
@@ -76,6 +79,69 @@ describe('going with her', () => {
     expect(before.jump).toBeLessThan(sprintSpeedOf('worker', DEFAULT_SETTINGS) * DT * 1.6);
     expect(p.guards.doings.every((d) => d.tale.length === 0)).toBe(true);
   }, 60_000);
+
+  it('over leaves, sticks and stones they keep up with her, on top of them, and she sees them', async () => {
+    const from = offHome(70, 40), to = { wx: from.wx + 220, wz: from.wz + 60 }, l = Math.hypot(220, 60), x = 220 / l, z = 60 / l, any = (n: number): number => (Math.sin(n * 127.1) * 43758.5453) % 1;
+    // Something every four centimetres, on either side of her way and across it: a leaf that lies hollow, a stick, a stone.
+    for (let i = 0; i < 52; i += 1) {
+      const along = 8 + i * 4, off = any(i) * 4.5, wx = from.wx + x * along - z * off, wz = from.wz + z * along + x * off, y = heightAt({ wx, wz } as never), a = any(i + 99) * 3, side = v3(Math.cos(a), 0, Math.sin(a));
+      if (i % 3 === 0) laid.push({ shape: 'slab', kind: 'leaf', x: wx, y: y + 0.36, z: wz, hx: 2.6, hy: 0.015, hz: 1.7, round: 0.01, side, up: normalize(v3(-side.z * 0.12, 1, side.x * 0.12)) });
+      else if (i % 3 === 1) laid.push({ shape: 'capsule', kind: 'wood', ax: wx - side.x * 4, ay: heightAt({ wx: wx - side.x * 4, wz: wz - side.z * 4 } as never) + 0.3, az: wz - side.z * 4, bx: wx + side.x * 4, by: heightAt({ wx: wx + side.x * 4, wz: wz + side.z * 4 } as never) + 0.3, bz: wz + side.z * 4, ra: 0.35, rb: 0.3 });
+      else laid.push({ shape: 'ellipsoid', kind: 'rock', x: wx, y: y + 0.4, z: wz, rx: 1.1, ry: 0.8, rz: 0.9, side, up: v3(0, 1, 0) });
+    }
+    try {
+      const s = new Some(true), p = await s.join('p-anna', { at: from });
+      await s.run(12);
+      const was = { n: 0, near: 0, seen: 0, first: 0, far: 0, over: 0, under: 0, jump: 0, gap: 0, t: 0 }, last = new Map<string, { wx: number; wz: number; h: number }>();
+      p.over = true;
+      while (Math.hypot(to.wx - p.her.at.wx, to.wz - p.her.at.wz) > 12 && was.t < 60) {
+        p.toward(to as never);
+        await s.run(0.5, () => {
+          was.t += DT;
+          p.guards.doings.forEach(({ body: b, name, kind }) => {
+            const d = apart(b, p.her), o = last.get(name), h = b.height - heightAt(b.at);
+            was.n += 1;
+            was.far = Math.max(was.far, d);
+            if (d < 6) was.near += 1;
+            if (kind === 'worker') {
+              was.first += 1;
+              if (inPicture(p, b)) was.seen += 1;
+            }
+            if (h > 0.12) was.over += 1;
+            if (b.up.y < 0) was.under += 1;
+            was.gap = Math.max(was.gap, gapOf(b));
+            if (o !== undefined) was.jump = Math.max(was.jump, Math.hypot(b.at.wx - o.wx, b.height - o.h, b.at.wz - o.wz));
+            last.set(name, { wx: b.at.wx, wz: b.at.wz, h: b.height });
+          });
+        });
+      }
+      console.log('over things', JSON.stringify({ ...was, near: was.near / was.n, seen: was.seen / was.first, over: was.over / was.n, under: was.under / was.n }));
+      expect(was.t).toBeLessThan(60);
+      // It is over things that they went.
+      expect(was.over / was.n).toBeGreaterThan(0.15);
+      expect(was.near / was.n).toBeGreaterThan(0.95);
+      expect(was.far).toBeLessThan(10);
+      expect(was.seen / was.first).toBeGreaterThan(0.75);
+      expect(was.under / was.n).toBeLessThan(0.02);
+      // On foot: no farther in a tick than she can run in it, and nobody up in the air.
+      expect(was.jump).toBeLessThan(sprintSpeedOf('worker', DEFAULT_SETTINGS) * DT * 1.3);
+      expect(was.gap).toBeLessThan(0.6);
+    } finally {
+      laid.length = 0;
+    }
+  }, 60_000);
+
+  it('on a leaf or caught under one she is still on open ground, up a stem or in the nest she is not', () => {
+    const company = new Company({ settings: DEFAULT_SETTINGS, heightAt: () => 0, isGood: () => true }), her = newBody('worker', offHome(70, 40), 0);
+    const open = (height: number, up: number, under = false): boolean => {
+      Object.assign(her, { height });
+      her.up.y = up;
+      company.lead(her, under, null, DT);
+      return company.isOpen;
+    };
+    expect([open(0, 1), open(1.2, 1), open(0.4, -1), open(1.5, 0)]).toEqual([true, true, true, true]);
+    expect([open(6, 0), open(0, 1, true)]).toEqual([false, false]);
+  });
 
   it('through the nest one behind the other, and she can turn round', async () => {
     const s = new Some(true), begin = floor('queen'), p = await s.join('p-anna', begin);

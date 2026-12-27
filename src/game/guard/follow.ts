@@ -3,9 +3,10 @@
  * later companion can go along in the same way.
  *
  * WHERE THERE IS ROOM, on open ground, each has a place of her own beside her or behind, a few body lengths off, and goes to it
- * straight. The places turn with the way SHE goes, and not with where she looks. No place is right in her way, none
- * between her and the eye the picture is taken from, and no two are close together. The first two like to be ahead of her at either side,
- * where she sees them, and the others behind. Whoever has a place keeps it, until there is a much better one.
+ * straight, over the leaves, sticks and stones that lie there (`colony/clamber.ts`). While she goes they move along with their places.
+ * The places turn with the way SHE goes, and not with where she looks. No place is right in her way, none between her and the eye the
+ * picture is taken from, and no two are close together. The first two like to be ahead of her at either side, where she sees them, and
+ * the others behind. Whoever has a place keeps it, until there is a much better one.
  *
  * WHERE THERE ISN'T, in a tunnel or up a stem, they come after her one behind the other, along the very way she went (`Track`): she
  * got through there, so they do. That takes no looking for a way. It is far enough behind her that she can turn round.
@@ -22,6 +23,7 @@
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { AntBody } from '../ants/body';
 import { levelAt, RUSH } from '../ants/paces';
+import { HIGH } from '../colony/clamber';
 import type { Way } from '../colony/route';
 import type { Body, Walker } from '../colony/Walker';
 import type { WorldSettings } from '../settings';
@@ -37,8 +39,6 @@ const STRIDE = 0.5, KEPT = 1000;
 const LEAP = 2.5, STEEP = 1;
 /** cm. As near as this to where she went lately, whoever follows takes the short way; and so far off it she is on it no longer. */
 const SHORT = 0.9, OFF_IT = 4.5;
-/** cm: she stands on the ground, and not on something, when she is no higher over it than this. How straight up she has to be. */
-const LOW = 0.8, LEVEL = 0.75;
 /** cm from her within which one goes to a place beside her, and beyond which she no longer does. */
 const NEAR = 12, FAR = 17;
 /** cm: no nearer than this does anybody go past her. */
@@ -49,6 +49,10 @@ const CLOSE = 3.2;
 const KEEPS = 0.5, ROUND = 1.6;
 /** A place she doesn't get nearer to in so long, s, is behind something. */
 const HELD = 0.9;
+/** cm/s: from this speed on whoever has a place moves along with it. 1/s: how much of what she is off it she makes good. */
+const MOVES = 3, HOLDS = 2.2;
+/** How far from where they like best the first two may shift, radians: they stay in the picture. */
+const STAYS = 0.12;
 
 /** The way she has gone. */
 export class Track {
@@ -219,6 +223,8 @@ export class Company {
   private eye: Body | null = null;
   /** The way she goes or faces, flat, and whether she goes. */
   readonly heading = v3(0, 0, 1);
+  /** How fast she gets on over the ground, cm/s, and which way: round the rim of a leaf and back under it that is hardly at all. */
+  private readonly drift = v3();
   isGoing = false;
   /** Seconds she has stood still. */
   still = 0;
@@ -241,21 +247,24 @@ export class Company {
 
   /** Once a frame, when she has moved: she who is followed, whether she is under the ground, and where the picture is taken from, if anybody looks. */
   lead(leader: AntBody, under: boolean, eye: Body | null, dt: number): void {
-    const { was, heading } = this, { at, height, up, mode, forward } = leader, dx = at.wx - was.wx, dz = at.wz - was.wz, far = Math.hypot(dx, dz), goes = far > 0.6 * dt && far < 10, flat = Math.hypot(forward.x, forward.z);
+    const { was, heading, drift } = this, { at, height, mode, forward } = leader, dx = at.wx - was.wx, dz = at.wz - was.wz, far = Math.hypot(dx, dz), here = far < 10, ease = 1 - Math.exp(-dt / 0.25), flat = Math.hypot(forward.x, forward.z);
     this.leader = leader;
     this.eye = eye;
     this.track.note(leader);
     Object.assign(was, { wx: at.wx, wz: at.wz });
+    if (dt > 0) set(drift, here ? drift.x + (dx / dt - drift.x) * ease : 0, 0, here ? drift.z + (dz / dt - drift.z) * ease : 0);
+    const fast = Math.hypot(drift.x, drift.z), goes = fast > 0.8;
     // As she goes the way she goes, and as she stands the way she faces: at once, when she has only just come here.
-    if (dt > 0 && (goes || flat > 0.3)) {
-      const k = Number.isNaN(far) || far >= 10 ? 1 : 1 - Math.exp(-dt / (goes ? 0.3 : 0.8)), wx = goes ? dx / far : forward.x / flat, wz = goes ? dz / far : forward.z / flat;
+    if (dt > 0 && (goes || (flat > 0.3 && leader.speed < 0.3))) {
+      const k = here ? 1 - Math.exp(-dt / (goes ? 0.15 : 0.8)) : 1, wx = goes ? drift.x / fast : forward.x / flat, wz = goes ? drift.z / fast : forward.z / flat;
       const x = heading.x + (wx - heading.x) * k, z = heading.z + (wz - heading.z) * k, l = Math.hypot(x, z);
       if (l > 0.05) set(heading, x / l, 0, z / l);
       else set(heading, wx, 0, wz);
     }
     this.isGoing = leader.speed > (this.isGoing ? 0.3 : 0.8);
     this.still = this.isGoing ? 0 : this.still + dt;
-    this.isOpen = !under && mode === 'surface' && up.y > LEVEL && Math.abs(height - this.country.heightAt(at)) < LOW;
+    // On a leaf, a stick or a stone she is still on open ground, and under one too. Up a stem or a trunk she no longer is.
+    this.isOpen = !under && mode === 'surface' && Math.abs(height - this.country.heightAt(at)) < HIGH;
   }
 
   /** One tick for one of them: she keeps near her. `roll`: 0..1, another number each time. */
@@ -284,7 +293,7 @@ export class Company {
 
   private decide(w: Walker, f: Follower, far: number): void {
     // Harder to leave than to enter.
-    const open = this.isOpen && !w.inNest && Math.abs(w.body.height - this.country.heightAt(w.body.at)) < LOW * 2 && f.round <= 0 && far < (f.mode === 'beside' ? FAR : NEAR);
+    const open = this.isOpen && !w.inNest && Math.abs(w.body.height - this.country.heightAt(w.body.at)) < HIGH * 1.2 && f.round <= 0 && far < (f.mode === 'beside' ? FAR : NEAR);
     const mode = open ? 'beside' : f.behind.begin(w.body) ? 'behind' : 'after';
     if (mode === f.mode) return;
     f.mode = mode;
@@ -309,11 +318,14 @@ export class Company {
       f.shifts = places.shifts[0] + (places.shifts[1] - places.shifts[0]) * roll();
       f.looks = (roll() - 0.5) * 2.4;
       f.turn += (roll() - 0.5) * 0.9;
+      const i = this.all.indexOf(f), likes = Math.abs(places.turns[0]) * RAD;
+      if (i < places.ahead && Math.abs(f.turn) < Math.PI / 2) f.turn = Math.sign(f.turn) * Math.min(likes + STAYS, Math.max(likes - STAYS, Math.abs(f.turn)));
       f.far = Math.min(places.lengths[2] * w.length, Math.max(places.lengths[0] * w.length * 0.8, f.far * (0.85 + 0.3 * roll())));
       f.goes = true;
     }
     this.whereIs(leader, f.turn, f.far, f.place);
     const to: Place = { at: world(f.place.x, f.place.z), height: f.place.y }, d = w.flatTo(to), l = w.length;
+    if (this.isGoing && leader.speed > MOVES) return this.keepUp(w, f, leader, to);
     if (d < l * places.stands || (!f.goes && d < l * places.goes * (this.isGoing ? 0.6 : 1))) {
       f.goes = false;
       f.was.since = 0;
@@ -324,8 +336,27 @@ export class Company {
     }
     f.goes = true;
     w.forget();
-    w.straightTo(this.past(w, leader, to, f.turn), this.paceFor(w, leader.speed, d));
-    // Something is in her way that she doesn't get over: by the way she who is followed went, for a while.
+    w.across(this.past(w, leader, to, f.turn), this.paceFor(w, leader.speed, d));
+    this.getsOn(w, f);
+  }
+
+  /** The place moves, and she with it: as fast as she who is followed, and besides that toward where in it she should be. Stopping there each time she would always be behind. */
+  private keepUp(w: Walker, f: Follower, leader: AntBody, to: Place): void {
+    const { heading, drift } = this, { at } = w.body, past = this.past(w, leader, to, f.turn);
+    f.goes = true;
+    w.forget();
+    if (past !== to) w.across(past, this.paceFor(w, leader.speed, w.flatTo(to)));
+    else {
+      const x = drift.x + (to.at.wx - at.wx) * HOLDS, z = drift.z + (to.at.wz - at.wz) * HOLDS, fast = Math.hypot(x, z);
+      // She has got ahead of it: it comes to her.
+      if (fast < MOVES * 0.5 || (x * heading.x + z * heading.z < 0 && w.flatTo(to) < BY)) return w.stop();
+      w.across({ at: world(at.wx + x, at.wz + z), height: to.height }, Math.max(1.6, Math.min(RUSH, levelAt(w.kind, fast, this.country.settings))));
+    }
+    this.getsOn(w, f);
+  }
+
+  /** Something is in her way that she doesn't get over: by the way she who is followed went, for a while. */
+  private getsOn(w: Walker, f: Follower): void {
     const { was } = f, { at } = w.body;
     if ((was.since += w.dt) < HELD) return;
     if (Math.hypot(at.wx - was.wx, at.wz - was.wz) < 0.8 && w.close) f.round = ROUND;
