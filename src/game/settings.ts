@@ -147,7 +147,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('world', 'respawnProtectionMinutes', 'Protection after respawning', 'min', 10, 0, 60, 1, false),
   spec('world', 'waystonesPerSquare', 'Wandering waystones per square', '', 3, 0, 20, 1, false),
   // Joshua, 2026-12-26: 60 % slower than it was made, so that one can see what goes on and stay on it. They are on the DEV page.
-  spec('stamina', 'staminaNeutral', 'Stamina: holds steady at', '% of top speed', 50, 10, 90, 5, true),
+  spec('stamina', 'staminaNeutral', 'Stamina: holds steady at this share of top speed', '%', 50, 10, 90, 5, true),
   spec('stamina', 'staminaRecovery', 'Stamina: recovery', '×', 1, 0, 5, 0.1, true),
   spec('stamina', 'staminaDrain', 'Stamina: drain', '×', 1, 0, 5, 0.1, true),
   spec('fight', 'wormReaction', 'Worm: reactions', '×', 0.4, 0.1, 2, 0.05, true),
