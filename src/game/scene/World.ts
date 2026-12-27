@@ -152,7 +152,7 @@ const pictureOf = async (src: string): Promise<void> => {
 /** So much of the way is the island itself, and the rest is whoever and whatever is on it. */
 const ISLAND = 0.6;
 const PICTURES_WAIT = 4000, HOUSEHOLD_WAIT = 15_000;
-/** How much higher she is in the picture with all of the bars at the bottom (`Look.wide`), radians: clear of what she can do, which then stands over them. */
+/** How much higher she is in the picture with all of the bars at the bottom (`LayoutBox.low`), radians: clear of what she can do, which then stands over them. */
 const RAISES = 0.085;
 /** Seconds between two times she listens to what the place sounds like. */
 const LISTENS = 0.25;
@@ -733,7 +733,7 @@ export class World {
     const shot = this.fight?.steady(body, dt) ?? body;
     // Down a worm's tunnel the camera keeps to the middle of that, and hanging on to something that throws her about it stands back.
     const rail = this.fight?.burrow.rail(shot) ?? null, full = rail !== null && this.fight?.isBeside(shot) === true, lay = { rail, full, farther: Math.max(shareAt(body.growth, 'away'), rail === null && this.fight?.hangs === true ? 1.8 : 1) };
-    this.camera.raises = this.layout.look('needs').wide === true ? RAISES : 0;
+    this.camera.raises = this.layout.low ? RAISES : 0;
     this.camera.follow(shot, length, inTheWay, dt, lay);
     const hour = gameHour(link.worldMs(), settings);
     this.passes.sync();

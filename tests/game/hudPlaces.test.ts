@@ -6,6 +6,7 @@ import { barBox, boxOf, holeSpots, middleOf, PACES, placesFor, type Kit, type Us
 import { inside, onTop, type Spot } from '../../src/game/controls/room';
 
 const NOTHING: Design = { name: '', both: {}, ground: {}, air: {} };
+const CORNER: Design = { ...NOTHING, looks: { needs: { corner: true } } };
 const TOUCH: Kit = { buttons: 'hotbar', slots: 5, wings: false };
 const SIDES = ['left', 'right'] as const;
 const sized = SCREENS.filter((s) => s.wide !== undefined);
@@ -47,8 +48,13 @@ describe('on Joshua’s phone', () => {
     const s = all(places, 'ground', glass, TOUCH).find((p) => p.id === id)!;
     return [s.x - s.w / 2, s.y - s.h / 2, s.w, s.h].map((v) => Math.round(v * 10) / 10);
   };
-  it('everything is as he measured it, held the way he holds it, but for the two pieces in the corners', () => {
-    const now = placesFor(NOTHING, glass, missingIn(PLUS, 'left'), TOUCH);
+  it('how she is stands at the bottom, right under what she can do, and nothing else has moved for it', () => {
+    const now = placesFor(NOTHING, glass, missingIn(PLUS, 'left'), TOUCH), was = placesFor(CORNER, glass, missingIn(PLUS, 'left'), TOUCH);
+    expect(Object.fromEntries(['hotbar', 'growth', 'needs', 'paces'].map((id) => [id, box(id, now)]))).toEqual({ hotbar: [391.5, 317.5, 241.4, 43.5], growth: [361.3, 363, 302, 18], needs: [318.3, 383, 388, 34], paces: [188, 384.6, 128.4, 22.7] });
+    for (const id of ['view', 'menu', 'map', 'quests', 'act', 'more', 'main', 'hop', 'stick', 'vitals']) expect(box(id, now), id).toEqual(box(id, was));
+  });
+  it('with that in the corner everything is as he measured it, held the way he holds it, but for the two pieces in the corners', () => {
+    const now = placesFor(CORNER, glass, missingIn(PLUS, 'left'), TOUCH);
     expect(Object.fromEntries(['view', 'map', 'quests', 'act', 'more', 'hotbar', 'paces', 'stick'].map((id) => [id, box(id, now)]))).toEqual({
       view: [799, 8.6, 79.9, 25.2], map: [793, 41.3, 130.4, 104.9], quests: [776.3, 153.8, 149.1, 26.2], act: [771.8, 236, 87.4, 30.2], more: [880, 237, 38.9, 29.2], hotbar: [361.4, 351.4, 301.8, 54.4], paces: [188, 384.6, 128.4, 22.7], stick: [22.7, 261.2, 125.4, 125.4],
     });
@@ -91,9 +97,9 @@ describe('on Joshua’s phone', () => {
 describe('every screen in the table, both ways round', () => {
   it.each(sized.flatMap((s) => SIDES.map((side) => [s.id, side] as const)))('%s, camera on the %s', (id, side) => {
     const s = screenOf(id)!, glass = glassOf(s), missing = missingIn(s, side);
-    for (const wings of [false, true]) for (const left of [undefined, true] as const) for (const upright of [undefined, true] as const) for (const wide of [undefined, true] as const) {
-      const kit = { ...TOUCH, wings }, places = placesFor({ ...NOTHING, left, looks: { ...(upright && { hotbar: { upright } }), ...(wide && { needs: { wide } }) } }, glass, missing, kit);
-      for (const mode of ['ground', 'air'] as const) check(`${id} ${side}${wings ? ' wings' : ''}${left ? ' left-handed' : ''}${upright ? ' upright' : ''}${wide ? ' bars at the bottom' : ''} ${mode}`, all(places, mode, glass, kit, upright), glass, missing);
+    for (const wings of [false, true]) for (const left of [undefined, true] as const) for (const upright of [undefined, true] as const) for (const corner of [undefined, true] as const) {
+      const kit = { ...TOUCH, wings }, places = placesFor({ ...NOTHING, left, looks: { ...(upright && { hotbar: { upright } }), ...(corner && { needs: { corner } }) } }, glass, missing, kit);
+      for (const mode of ['ground', 'air'] as const) check(`${id} ${side}${wings ? ' wings' : ''}${left ? ' left-handed' : ''}${upright ? ' upright' : ''}${corner ? ' bars in the corner' : ''} ${mode}`, all(places, mode, glass, kit, upright), glass, missing);
     }
   });
 });

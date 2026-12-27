@@ -131,8 +131,9 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.63 One loading screen** | Going into the island shows the title's picture, the name, the bar and the numbers with the phone on its side too, where it was a bar on black | Joshua, December 27 |
 | **v3.0.64 Feet on the ground** | No ant hangs in the air at the nest's opening and no aphid beside its stem; stems of flowers and bushes are solid and closed at the top; the helper ants keep loosely behind the player | Joshua, December 27 |
 | **v3.0.65 See her grow** | A growth bar in five parts, a card at each new stage with what it brings, small and pale at first and then bigger and darker, health that jumps with each stage, and a HUD design with the bars at the bottom, after Path of Titans | Joshua, December 27 |
-| **v3.0.66 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
-| **v3.0.67 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
+| **v3.0.66 Bars at the bottom** | The new design is the Standard, for the right and the left hand; the old one can be picked, and every layout that was changed or saved looks as before | Joshua, December 27 |
+| **v3.0.67 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
+| **v3.0.68 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 

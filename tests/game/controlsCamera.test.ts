@@ -262,6 +262,13 @@ describe('beginning before the queen', () => {
     camera.follow(body, SMALL, ground, DT);
     expect(highIn(lens, UPHILL)).toBeLessThan(0.25);
     expect(highIn(lens, v3(0, SMALL * 0.3, 0)), 'and herself too').toBeGreaterThan(-0.8);
+    // With the bars at the bottom both are higher up, and she is clear of what is over those, a quarter of the picture.
+    const raised = rig();
+    raised.camera.raises = 0.085;
+    raised.camera.startAfresh(UPHILL);
+    raised.camera.follow(raised.body, SMALL, ground, DT, { farther: 1.65 });
+    expect(highIn(raised.lens, UPHILL), 'still under what the Queen says there').toBeLessThan(0.5);
+    expect(highIn(raised.lens, v3(0, 0, 0)), 'not behind the hotbar').toBeGreaterThan(-0.42);
     body.speed = 2;
     for (let i = 0; i < 240; i += 1) {
       move(body, v3(0, 0, 1), 2 * DT);

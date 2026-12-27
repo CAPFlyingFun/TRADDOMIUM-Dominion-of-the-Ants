@@ -6,8 +6,8 @@
  *
  * A bar that is too low for her to mend or grow by looks it.
  *
- * In a design with the bars at the bottom (`Look.wide`) the same rows are one block: health with its number in it, stamina and what she carries inside under
- * it, and food and water a circle each that empties from the top. All of that is the style sheet's (`is-wide`); it has the shares from `--full`.
+ * At the bottom of the screen (`isLow` in `design.ts`), where it is unless she wants it in the corner, the same rows are one block: health with its number in it, stamina and what she carries inside under
+ * it, and food and water a circle each that empties from the top. All of that is the style sheet’s (`is-wide`); it has the shares from `--full`.
  */
 import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';

@@ -342,12 +342,12 @@ export class Hud {
       this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: map }));
     }
     element.append(this.grown.element, this.panel.element, this.out.question);
-    const wide = (): void => {
+    const low = (): void => {
       // The two of them are one piece then, in two parts.
-      for (const part of [this.needs, this.growth]) part.element.classList.toggle('is-wide', this.layout.look('needs').wide === true);
+      for (const part of [this.needs, this.growth]) part.element.classList.toggle('is-wide', this.layout.low);
     };
-    wide();
-    this.off.push(this.layout.onChange(wide));
+    low();
+    this.off.push(this.layout.onChange(low));
     const menu = find('menu');
     menu.addEventListener('click', () => {
       // Or a later press of Space on a keyboard would press it again.

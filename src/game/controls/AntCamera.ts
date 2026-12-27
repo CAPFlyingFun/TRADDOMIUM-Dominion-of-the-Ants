@@ -218,7 +218,7 @@ export class AntCamera {
 
   /**
    * So much farther down it looks than it stands for, radians: she is higher in the picture by that, with room under her for a screen that has all of its
-   * bars down there (`Look.wide`). The way she is steered by isn't touched.
+   * bars down there (`LayoutBox.low`). The way she is steered by isn't touched.
    */
   raises = 0;
 
@@ -250,7 +250,8 @@ export class AntCamera {
     if (off <= 0 || Math.sqrt(Math.max(0, x * x + y * y + z * z - off * off - high * high)) > off) return;
     for (; this.lift < START_PITCH - PITCH_UP; this.lift += 0.02) {
       const { out, over } = this.armFor(this.asked);
-      if (this.asked + this.raises - Math.atan2((CENTRE + over) * L - high, off + out * L) < IN_SIGHT) return;
+      // Without `raises`: what that takes off there is room for over it, and there is none under her.
+      if (this.asked - Math.atan2((CENTRE + over) * L - high, off + out * L) < IN_SIGHT) return;
     }
   }
 

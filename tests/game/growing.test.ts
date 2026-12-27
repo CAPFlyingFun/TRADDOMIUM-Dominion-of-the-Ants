@@ -129,28 +129,37 @@ describe('how she looks', () => {
   });
 });
 
-describe('the bars at the bottom', () => {
-  it('are one of the ready-made designs, and what she had moved herself comes back whole', () => {
-    const layout = new LayoutBox(), design = READY.hotbar.find((d) => d.name === 'Bars at the bottom')!;
+describe('how she is, at the bottom', () => {
+  it('stands under what she can do, one over the other, moves down when she is grown, and can be had in the corner', () => {
+    const layout = new LayoutBox(), at = (): number[] => ['hotbar', 'growth', 'needs'].map((id) => layout.point(id)!.y);
     layout.suit({ buttons: 'hotbar', slots: 5, wings: false, screen: 'auto' });
-    const usual = layout.point('hotbar')!;
-    layout.put('map', { x: 300, y: 200 }, 1.2);
-    layout.keep();
-    const mine = layout.now('Mine'), before = layout.text();
-    layout.use(design);
-    expect(layout.look('needs').wide).toBe(true);
-    const [needs, growth, hotbar] = ['needs', 'growth', 'hotbar'].map((id) => layout.point(id)!);
-    expect(needs.y).toBeGreaterThan(growth.y);
-    expect(growth.y).toBeGreaterThan(hotbar.y);
-    expect([needs.x, hotbar.x]).toEqual([growth.x, growth.x]);
-    // Grown she needs no room for it.
+    expect(layout.low).toBe(true);
+    const [hotbar, growth, needs] = at();
+    expect(needs).toBeGreaterThan(growth);
+    expect(growth).toBeGreaterThan(hotbar);
+    expect(new Set(['hotbar', 'growth', 'needs'].map((id) => layout.point(id)!.x)).size).toBe(1);
+    // Grown she needs no room for her growth.
     layout.suit({ buttons: 'hotbar', slots: 5, wings: false, grown: true, screen: 'auto' });
-    expect(layout.point('hotbar')!.y).toBeCloseTo(hotbar.y + 20, 1);
+    expect(at()[0]).toBeCloseTo(hotbar + 20, 1);
+    layout.suit({ buttons: 'each', slots: 5, wings: false, screen: 'auto' });
+    expect(layout.low).toBe(false);
+    layout.suit({ buttons: 'hotbar', slots: 5, wings: false, screen: 'auto' });
+    layout.use(READY.hotbar.find((d) => d.name === 'Bars in the corner')!);
+    expect(layout.low).toBe(false);
+    expect(at()[2]).toBeLessThan(150);
     // Kept, and worn again by the next one who asks.
-    expect(new LayoutBox().look('needs').wide).toBe(true);
-    layout.use(mine);
-    expect(layout.text('')).toBe(before);
-    expect(layout.look('needs').wide).toBeUndefined();
-    expect(layout.point('hotbar')).toEqual(usual);
+    expect(new LayoutBox().look('needs').corner).toBe(true);
+    layout.reset();
+    expect([layout.low, at()]).toEqual([true, [hotbar, growth, needs]]);
+  });
+  it('was in the corner for somebody who had moved something, and still is, with every piece where it was', () => {
+    const map = { from: 'left middle', x: 300, y: 0, size: 1.2 };
+    localStorage.setItem('dominion.hud', JSON.stringify({ dominionHud: 2, name: '', both: { map }, ground: {}, air: {} }));
+    const layout = new LayoutBox(), corner = new LayoutBox();
+    corner.use(READY.hotbar.find((d) => d.name === 'Bars in the corner')!);
+    for (const l of [layout, corner]) l.suit({ buttons: 'hotbar', slots: 5, wings: false, screen: 'auto' });
+    expect(layout.low).toBe(false);
+    for (const id of ['needs', 'growth', 'hotbar', 'paces', 'vitals', 'stick']) expect(layout.point(id), id).toEqual(corner.point(id));
+    expect(layout.get('map')).toEqual(map);
   });
 });

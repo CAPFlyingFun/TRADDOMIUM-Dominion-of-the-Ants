@@ -6,7 +6,7 @@
  * Loading one replaces what is on the screen at once, so there is an Undo. What
  * comes from outside is read by `design.ts`, which lets nothing through but places.
  */
-import { cleanName, designText, LONGEST_NAME, LONGEST_TEXT, parseDesign, readDesign, READY, renewed, type Design } from './design';
+import { cleanName, designText, LONGEST_NAME, LONGEST_TEXT, parseDesign, readDesign, READY, renewed, VERSION, type Design } from './design';
 import { measureGlass } from './glass';
 import type { LayoutBox } from './layout';
 import { copyText, saveFile } from '../ui/handOver';
@@ -27,7 +27,7 @@ export function savedDesigns(): Design[] {
 
 function keep(designs: readonly Design[]): boolean {
   try {
-    localStorage.setItem(KEY, JSON.stringify(designs.map((d) => ({ dominionHud: d.measure ?? 2, ...d }))));
+    localStorage.setItem(KEY, JSON.stringify(designs.map((d) => ({ dominionHud: d.measure ?? VERSION, ...d }))));
     return true;
   } catch {
     return false;

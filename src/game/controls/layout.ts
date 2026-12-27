@@ -10,7 +10,7 @@
  * where it rests. `LayoutEditor.ts` is the screen that moves them.
  */
 import { SHOWN } from '../hotbar/contract';
-import { anchored, BUTTON, cleanLook, cleanName, cornerOf, designText, LARGEST, measured, mirrored, pointOf, readDesign, renewed, SMALLEST, whole, type Buttons, type Design, type Look, type Mode, type Placement, type Point } from './design';
+import { anchored, BUTTON, cleanLook, cleanName, cornerOf, designText, LARGEST, measured, mirrored, pointOf, isLow, readDesign, readWorn, renewed, SMALLEST, VERSION, whole, type Buttons, type Design, type Look, type Mode, type Placement, type Point } from './design';
 import { measureGlass, measureMissing, type Glass } from './glass';
 import { boxOf, middleOf, placesFor, type Kit, type Usual, type UsualPlaces } from './places';
 import type { Shape, Spot } from './room';
@@ -77,7 +77,7 @@ function load(): Design {
       return null;
     }
   };
-  return readDesign(kept(KEY)) ?? fromShares(kept(OLD_KEY)) ?? NOTHING_MOVED;
+  return readWorn(kept(KEY)) ?? fromShares(kept(OLD_KEY)) ?? NOTHING_MOVED;
 }
 
 const PINNED = ['position', 'left', 'top', 'right', 'bottom', 'margin', 'transform'] as const;
@@ -110,6 +110,11 @@ export class LayoutBox {
   /** For the left hand. */
   get left(): boolean {
     return this.design.left === true;
+  }
+
+  /** How she is stands at the bottom, in one block with the hotbar (`isLow`). */
+  get low(): boolean {
+    return isLow(this.design, this.fitted.buttons);
   }
 
   get fit(): Fit {
@@ -271,7 +276,7 @@ export class LayoutBox {
   private write(): void {
     try {
       // Only what was moved: the rest follows the game's own places if those ever change.
-      localStorage.setItem(KEY, JSON.stringify({ dominionHud: this.design.measure ?? 2, ...this.design }));
+      localStorage.setItem(KEY, JSON.stringify({ dominionHud: this.design.measure ?? VERSION, ...this.design }));
       localStorage.removeItem(OLD_KEY);
     } catch {
       // It holds until the game is closed.

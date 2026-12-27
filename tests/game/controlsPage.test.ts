@@ -1679,7 +1679,7 @@ describe('Edit controls', () => {
       await later();
       expect(said()).toMatch(/^Copied/);
       const text = board;
-      expect(JSON.parse(text)).toMatchObject({ dominionHud: 2, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 287, y: 33.83, size: 1, shape: 'hexagon-flat' } } });
+      expect(JSON.parse(text)).toMatchObject({ dominionHud: 3, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 287, y: 33.83, size: 1, shape: 'hexagon-flat' } } });
       press('Load Honeycomb');
       shelf('clip').click();
       await later();

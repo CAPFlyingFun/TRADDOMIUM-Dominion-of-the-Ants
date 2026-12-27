@@ -44,8 +44,8 @@ export interface Look {
   /** The hotbar: its slots one over the other, and without a word under each picture. */
   readonly upright?: true;
   readonly bare?: true;
-  /** How she is (`needs`): one wide block for the middle of the lower edge, with food and water in two circles beside it, and her growth over it. */
-  readonly wide?: true;
+  /** How she is (`needs`): in a panel under her portrait, five bars with a number each, and her growth beside her name, as it was up to v3.0.65 (`isLow`). */
+  readonly corner?: true;
 }
 export type Looks = Readonly<Record<string, Look>>;
 
@@ -150,11 +150,18 @@ export const READY: Readonly<Record<Buttons, readonly Design[]>> = Object.freeze
   hotbar: [
     { name: 'Standard', both: {}, ground: {}, air: {} },
     { name: 'Left-handed', left: true, both: {}, ground: {}, air: {} },
-    // All of how she is in one place, under what she can do, as one knows it from Path of Titans (Joshua, 2026-12-27).
-    { name: 'Bars at the bottom', looks: { needs: { wide: true } }, both: {}, ground: {}, air: {} },
+    // The Standard up to v3.0.65, Joshua's own picture of it.
+    { name: 'Bars in the corner', looks: { needs: { corner: true } }, both: {}, ground: {}, air: {} },
   ],
   each: SINGLE,
 });
+
+/**
+ * HOW SHE IS, AT THE BOTTOM: one wide block in the middle of the lower edge under what she can do, health with stamina under it, food and water in a circle to
+ * either side, and her growth on top. The Standard since v3.0.66 (Joshua, 2026-12-27: "Yes, make it the standard"). A button for each thing has no hotbar to
+ * go with it, and keeps the panel in the corner.
+ */
+export const isLow = ({ looks }: Pick<Design, 'looks'>, buttons: Buttons): boolean => buttons === 'hotbar' && looks?.needs?.corner !== true;
 
 /** All of the glass, whatever the phone's edges take of it. */
 export const whole = ({ wide, high }: Pick<Glass, 'wide' | 'high'>): Glass => ({ wide, high, left: 0, right: 0, top: 0, bottom: 0 });
@@ -281,7 +288,7 @@ export function cleanLook(raw: unknown): Look {
     ...(isNumber(opacity) && opacity < 1 ? { opacity: Math.max(FAINTEST, opacity) } : {}),
     ...(own(raw, 'upright') === true ? { upright: true as const } : {}),
     ...(own(raw, 'bare') === true ? { bare: true as const } : {}),
-    ...(own(raw, 'wide') === true ? { wide: true as const } : {}),
+    ...(own(raw, 'corner') === true ? { corner: true as const } : {}),
   };
 }
 
@@ -292,12 +299,27 @@ function readLooks(raw: unknown): Looks | undefined {
 
 export const cleanName = (raw: unknown): string => (typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, LONGEST_NAME).trim() : '');
 
-/** Anything at all turned into a design that is safe to use, or null when it isn't one. */
+/** What a design says it is, `dominionHud`. 1: its places are from inside the phone's edges (`measure`). Up to 2 how she is stood in the corner, unless it said `wide`. */
+export const VERSION = 3;
+
+/** Anything at all turned into a design that is safe to use, or null when it isn't one. One from before looks as it did then. */
 export function readDesign(raw: unknown): Design | null {
   const version = own(raw, 'dominionHud');
   if (!isNumber(version)) return null;
-  const looks = readLooks(own(raw, 'looks'));
+  const read = readLooks(own(raw, 'looks')), stays = version < 3 && own(own(own(raw, 'looks'), 'needs'), 'wide') !== true;
+  const looks = stays ? { ...read, needs: { ...read?.needs, corner: true as const } } : read;
   return { name: cleanName(own(raw, 'name')), ...(own(raw, 'left') === true ? { left: true as const } : {}), ...(version < 2 ? { measure: 1 as const } : {}), ...(looks === undefined ? {} : { looks }), both: readPlaces(own(raw, 'both'), 'both'), ground: readPlaces(own(raw, 'ground'), 'ground'), air: readPlaces(own(raw, 'air'), 'air') };
+}
+
+/**
+ * The one she has on. Whoever has moved nothing, changed nothing and given it no name of her own has the Standard, or the one for the left hand, and with that
+ * what it looks like now.
+ */
+export function readWorn(raw: unknown): Design | null {
+  const d = readDesign(raw);
+  if (d === null || own(raw, 'dominionHud') === VERSION || (d.name !== '' && !Object.values(READY).flat().some(({ name }) => name === d.name))) return d;
+  const { looks, ...rest } = d, isMoved = (['both', 'ground', 'air'] as const).some((part) => Object.entries(d[part]).some(([id, p]) => d.measure !== 1 || !isSame(p, WAS[part][id])));
+  return isMoved || Object.entries(looks ?? {}).some(([id, look]) => Object.keys(look).length > (id === 'needs' && look.corner === true ? 1 : 0)) ? d : rest;
 }
 
 /** Text somebody pasted. There may be words round it, and a phone may have bent its quotation marks. */
@@ -323,7 +345,7 @@ export function designText({ name, left, measure, looks, ...parts }: Design, gla
     const lines = Object.entries(from).map(line);
     return `  "${id}": {${lines.length === 0 ? '' : `\n${lines.join(',\n')}\n  `}}`;
   };
-  const head = [`  "dominionHud": ${measure ?? 2}`, `  "name": ${JSON.stringify(name)}`];
+  const head = [`  "dominionHud": ${measure ?? VERSION}`, `  "name": ${JSON.stringify(name)}`];
   if (left === true) head.push('  "left": true');
   if (glass !== undefined) head.push(`  "madeOn": "${glass.wide} x ${glass.high}"`);
   if (looks !== undefined) head.push(part('looks', looks));

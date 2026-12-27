@@ -9,7 +9,7 @@
  *
  * Pure.
  */
-import { BUTTON, mirrored, across, cornerOf, measured, oldPlaces, PAD, pointOf, STICK_WIDE, whole, type Buttons, type Corner, type Design, type Mode, type Placement, type Places } from './design';
+import { BUTTON, isLow, mirrored, across, cornerOf, measured, oldPlaces, PAD, pointOf, STICK_WIDE, whole, type Buttons, type Corner, type Design, type Mode, type Placement, type Places } from './design';
 import type { Missing } from './devices';
 import type { Glass } from './glass';
 import { SHOWN } from '../hotbar/contract';
@@ -54,7 +54,7 @@ const PORTRAIT = [[0, 11.98], [22.25, 0], [0, 35.93]] as const;
 const LOOSE: Readonly<Record<string, Box>> = { compass: { w: 237, h: 52 }, place: { w: 150, h: 18 }, alert: { w: 220, h: 34 }, side: { w: 140, h: 40 } };
 
 /**
- * HOW SHE IS, WIDE (`Look.wide`), in the middle of the lower edge: health and stamina under one another, food and water in a circle to either side of them, her
+ * HOW SHE IS, AT THE BOTTOM (`isLow`), in the middle of the lower edge: health and stamina under one another, food and water in a circle to either side of them, her
  * growth right over that, and over all of it what she can do, a little smaller. So much is between two of them.
  */
 const LOW: Readonly<Record<'needs' | 'growth', Box>> = { needs: { w: 388, h: 34 }, growth: { w: 302, h: 18 } };
@@ -167,8 +167,8 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
     const shape = p.shape ?? 'circle', { w, h } = box ?? BUTTON[shape];
     return { ...pointOf(p, glass), w: w * p.size, h: h * p.size, ...(box === undefined ? { shape } : {}) };
   };
-  const both: Record<string, Usual> = {}, taken: Spot[] = holeSpots(missing.hole), stands = design.both, isUpright = design.looks?.hotbar?.upright === true, isWide = design.looks?.needs?.wide === true, keys = slots > SHOWN.touch;
-  for (const [id, box] of Object.entries({ ...LOOSE, ...SAID, ...(isWide ? LOW : {}) })) if (stands[id] !== undefined) taken.push(spotOf(stands[id], box));
+  const both: Record<string, Usual> = {}, taken: Spot[] = holeSpots(missing.hole), stands = design.both, isUpright = design.looks?.hotbar?.upright === true, isLowered = isLow(design, buttons), keys = slots > SHOWN.touch;
+  for (const [id, box] of Object.entries({ ...LOOSE, ...SAID, ...(isLowered ? LOW : {}) })) if (stands[id] !== undefined) taken.push(spotOf(stands[id], box));
   if (stands.stick !== undefined) taken.push(spotOf({ ...stands.stick, shape: 'circle' }, undefined));
   if (stands.paces !== undefined) taken.push(spotOf(stands.paces, PACES));
   if (hotbar && stands.hotbar !== undefined) taken.push(spotOf(stands.hotbar, barBox(slots, isUpright)));
@@ -179,7 +179,7 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
   const lay = (straight: boolean): boolean => {
     const own: Spot[] = [], laid: Spot[] = [];
     for (const [id, usual] of Object.entries(SAID)) {
-      if (stands[id] !== undefined || (isWide && id in LOW)) continue;
+      if (stands[id] !== undefined || (isLowered && id in LOW)) continue;
       const isGrowth = id === 'growth', plate = isGrowth ? both.vitals : undefined, piece = plate === undefined ? usual : { ...usual, x: plate.x + SAID.vitals.w + BY_PLATE.x, y: plate.y + BY_PLATE.y };
       const { from, w, h } = piece, isLeft = from === 'left top', isHer = id === 'vitals', cut = { ...piece, y: piece.y + missing.above }, [dx, dy] = isHer && straight ? [toTheSide(cut, missing.round), 0] : outOfCurve(cut, missing.round, isHer ? PORTRAIT : undefined);
       const x = piece.x + dx, y = piece.y + dy, want: Spot = { x: isLeft ? x + w / 2 : glass.wide - x - w / 2, y: y + h / 2, w, h }, at = aside(want, [...taken, ...(isGrowth ? [...laid, ...top] : own)], room, isGrowth ? APART : TOUCHING);
@@ -233,10 +233,6 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
       }
     }
     if (stands.paces === undefined) both.paces = old.both.paces;
-    if (isWide) {
-      const { paces } = { ...both, ...stands }, here = [...taken, spotOf(paces, PACES), ...(['ground', 'air'] as const).flatMap((mode) => PAD.each[mode].map((id) => spotOf(design[mode][id] ?? parts[mode][id])))];
-      layLow(here, { from: 'middle bottom', x: 0, y: LOW_AT + PACES.h + APART, size: 1 });
-    }
     return { both, ...parts };
   }
 
@@ -260,7 +256,7 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
   }
   for (const mode of ['ground', 'air'] as const) for (const id of PAD.hotbar[mode]) if (design[mode][id] === undefined) parts[mode][id] = seen.get(id) as Placement;
 
-  const under = isWide ? layLow(clear, { ...THUMB.hotbar, ...(keys || isUpright ? { x: 0 } : {}), y: LOW_AT }) : null;
+  const under = isLowered ? layLow(clear, { ...THUMB.hotbar, ...(keys || isUpright ? { x: 0 } : {}), y: LOW_AT }) : null;
   if (stands.hotbar === undefined) {
     const low = under === null || isUpright || stands.needs !== undefined ? null : { ...measured({ x: under.x, y: under.y - under.h / 2 - LOW_APART - (SLOT.h * LOW_BAR) / 2 }, 'middle bottom', glass), size: LOW_BAR };
     const usual = isUpright ? UPRIGHT : low ?? (keys ? WIDE_BAR : THUMB.hotbar), want = spotOf(usual, barBox(slots, isUpright)), at = aside(want, clear, room);
@@ -269,7 +265,7 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
     clear.push({ ...at, y: at.y - 9, h: at.h + 18 });
   }
   if (stands.paces === undefined) {
-    const usual = keys ? { ...beside(slots), ...(isWide ? { x: Math.min(beside(slots).x, -(LOW.needs.w + PACES.w) / 2 - 14) } : {}) } : THUMB.paces, want = spotOf(usual, PACES), at = aside(want, clear, room);
+    const usual = keys ? { ...beside(slots), ...(isLowered ? { x: Math.min(beside(slots).x, -(LOW.needs.w + PACES.w) / 2 - 14) } : {}) } : THUMB.paces, want = spotOf(usual, PACES), at = aside(want, clear, room);
     both.paces = at === want ? usual : placed(at, usual, glass);
   }
   return { both, ...parts };
