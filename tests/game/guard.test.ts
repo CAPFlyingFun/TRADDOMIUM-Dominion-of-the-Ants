@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { newBody } from '../../src/game/ants/body';
+import { notesOf } from '../../src/game/ants/notes';
 import { RUSH } from '../../src/game/ants/paces';
 import { sprintSpeedOf } from '../../src/game/ants/kinds';
 import { GUARD_NUMBERS } from '../../src/game/guard/contract';
@@ -323,6 +324,19 @@ describe('going with her', () => {
     expect(went.slice(0, first)).toContain('to the mouth');
     expect(Number(went[first].split(' ')[1])).toBeLessThan(1);
     expect(went.filter((o) => o === 'looks for a way')).toEqual([]);
+  });
+
+  it('who has come round from the underside of something doesn’t run away from where she wants to go', async () => {
+    const s = new Some(true), p = await s.join('p-anna');
+    await s.run(10);
+    const [w] = p.guards.walkers, { body } = w, from = body.at, to = { at: world(from.wx + 8, from.wz), height: heightAt(from) }, { steering } = notesOf(body);
+    // As it is after hanging head down from a lip: on is back, and held.
+    Object.assign(steering, { hand: -1, held: true, thumbX: 0, thumbY: 1 });
+    Object.assign(steering.ahead, { x: -1, y: 0, z: 0 });
+    Object.assign(steering.right, { x: 0, y: 0, z: -1 });
+    w.dt = DT;
+    for (let t = 0; t < 0.6; t += DT) w.straightTo(to, 4);
+    expect(w.flatTo(to)).toBeLessThan(5);
   });
 
   it('a journey by beacon takes them along, in a world of her own too, and back again', async () => {

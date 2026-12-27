@@ -28,7 +28,7 @@ import type { Way } from '../colony/route';
 import type { Body, Walker } from '../colony/Walker';
 import type { WorldSettings } from '../settings';
 import type { Place, Step } from '../trail/path';
-import { copy, set, v3, type Vec3 } from '../vec';
+import { copy, dot, set, v3, type Vec3 } from '../vec';
 import { GUARD_NUMBERS } from './contract';
 
 const { places, view, way: AHEAD, file, thinks } = GUARD_NUMBERS, RAD = Math.PI / 180;
@@ -43,6 +43,8 @@ const SHORT = 0.9, OFF_IT = 4.5;
 const NEAR = 30, FAR = 40;
 /** cm: no nearer than this does anybody go past her. */
 const BY = 1.9;
+/** Cosine of how much what she went on may turn, for whoever follows to look past that. */
+const BENDS = 0.5;
 /** cm: near enough for one who has found her by a way of her own. */
 const CLOSE = 3.2;
 /** Seconds one keeps to what she has decided for, at the least, and goes by her way after something was in hers. */
@@ -179,8 +181,10 @@ class Behind implements Way {
 
   ahead(cm: number): Step | null {
     const { steps, first } = this.track, to = Math.min(this.along + cm, this.track.long - this.behind);
-    let i = Math.max(0, this.k - first);
-    while (i < steps.length - 1 && steps[i].along < to) i += 1;
+    const from = Math.max(0, this.k - first);
+    let i = from;
+    // Over a lip and on along its underside is "back", seen from this side of it: no farther than to where her way bends.
+    while (i < steps.length - 1 && steps[i].along < to && (i < from + 2 || dot(steps[i].up, steps[from].up) > BENDS)) i += 1;
     return steps[i] ?? null;
   }
 
@@ -325,9 +329,12 @@ export class Company {
   /** She has gone under the ground, and this one is still over it: in after her where she went in, and not where it is nearest to her through the soil. False: she is there. */
   private goesIn(w: Walker, f: Follower, leader: AntBody, i: number): boolean {
     const { door, track } = this;
-    if (!this.isUnder || door === null || door.along > track.long || f.door === door.along) return false;
+    if (!this.isUnder || door === null || door.along > track.long) return false;
+    const far = w.flatTo(door);
+    // She has gone in there already, unless she is still out here and somewhere else.
+    if (f.door === door.along && far < IN * 2) return false;
     // One after the other, each when she whom she follows is far enough in for her.
-    const far = w.flatTo(door), may = track.long - door.along > f.behind.behind * 0.5;
+    const may = track.long - door.along > f.behind.behind * 0.5;
     if (may && far < IN) {
       f.door = door.along;
       f.behind.enter(door.along);
@@ -349,7 +356,8 @@ export class Company {
   private decide(w: Walker, f: Follower, far: number): void {
     // Harder to leave than to enter.
     const over = w.body.height - this.country.heightAt(w.body.at), open = this.isOpen && !w.inNest && over > -DEEP && over < HIGH * 1.2 && (f.mode === 'beside' || !this.isUp(w)) && f.round <= 0 && far < (f.mode === 'beside' ? FAR : NEAR);
-    const mode = open ? 'beside' : f.behind.begin(w.body) ? 'behind' : 'after';
+    const goesIn = this.isUnder && over > -DEEP && this.door !== null && this.door.along <= this.track.long && w.flatTo(this.door) < FAR;
+    const mode = open ? 'beside' : goesIn || f.behind.begin(w.body) ? 'behind' : 'after';
     if (mode === f.mode) return;
     f.mode = mode;
     f.kept = 0;

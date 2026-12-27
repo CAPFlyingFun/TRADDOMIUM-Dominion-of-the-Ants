@@ -14,6 +14,7 @@ import { world, type WorldPoint } from '../../engine/world/coords';
 import { newBody, STILL, type AntBody } from '../ants/body';
 import { bodyLength, type AntKindId } from '../ants/kinds';
 import { stepAnt } from '../ants/motion';
+import { notesOf } from '../ants/notes';
 import { allowedSpeed, MARCH, RUSH, shareOfTop } from '../ants/paces';
 import type { Repose } from '../ants/repose';
 import { tire } from '../ants/stamina';
@@ -64,6 +65,8 @@ const LOOKS = 1.5;
 const PASSED = 1.1;
 /** s: how long she takes to be as fast as she wants to be. */
 const STARTS = 0.08;
+/** How straight up something looks that she stands on, and doesn't hang from. */
+const UPRIGHT = 0.7;
 /** What a tick may be for one who takes every step, s. */
 const STEP = 0.05;
 
@@ -428,6 +431,10 @@ export class Walker {
       normalize(tangent(look, along, body.up), body.forward);
       cross(right, look, body.up);
       share = push * slowed;
+      // What she was on last may have had "on" the other way round (`ants/steer.ts`), and that lasts for as long as a thumb is held. Nobody holds one here: up on
+      // the ground again it is where she wants to go, or she would run away from it.
+      const { steering } = notesOf(body);
+      if (body.up.y > UPRIGHT && steering.hand < 0) steering.held = false;
     }
     const dt = Math.min(STEP, this.dt);
     this.breathed = true;
