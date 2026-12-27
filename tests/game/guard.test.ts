@@ -1,5 +1,6 @@
 /** Guardians on the real ground: how they keep near her, what they do when there is a fight, and how they go home. */
 import { describe, expect, it } from 'vitest';
+import { world } from '../../src/engine/world/coords';
 import { newBody } from '../../src/game/ants/body';
 import { RUSH } from '../../src/game/ants/paces';
 import { sprintSpeedOf } from '../../src/game/ants/kinds';
@@ -250,22 +251,28 @@ describe('going with her', () => {
     try {
       const s = new Some(true), p = await s.join('p-anna', { at });
       await s.run(10);
-      let far = 0, high = 0;
+      let far = 0, high = 0, restless = 0, n = 0;
       const look = (): void => p.guards.doings.forEach(({ body: b }) => {
         far = Math.max(far, apart(b, p.her));
         high = Math.max(high, b.height - heightAt(b.at));
       });
       // Right past it, stopping beside it.
-      for (const to of [{ wx: at.wx + 26, wz: at.wz - 3 }, { wx: at.wx + 60, wz: at.wz - 3 }]) {
+      for (const to of [{ wx: x - 2, wz: z - 4.6 }, { wx: x + 2, wz: z - 4.6 }, { wx: x + 6, wz: z }, { wx: x + 2, wz: z + 4.8 }, { wx: x + 40, wz: z + 5 }]) {
         while (Math.hypot(to.wx - p.her.at.wx, to.wz - p.her.at.wz) > 1) {
           p.toward(to as never);
           await s.run(0.2, look);
         }
         p.goes = null;
-        await s.run(5, look);
+        await s.run(4, look);
+        // By then everybody has a place she can get to, and stands there.
+        await s.run(5, () => (look(), p.guards.doings.forEach(({ body: b }) => {
+          n += 1;
+          if (b.speed > 1) restless += 1;
+        })));
         for (const { body: b } of p.guards.doings) expect(Math.hypot((b.at.wx - x) / 5, (b.at.wz - z) / 4)).toBeGreaterThan(0.85);
       }
-      console.log('stone', far, high);
+      console.log('stone', far, high, restless / n);
+      expect(restless / n).toBeLessThan(0.1);
       expect(far).toBeLessThan(10);
       expect(high).toBeLessThan(1);
     } finally {
@@ -274,13 +281,14 @@ describe('going with her', () => {
   }, 60_000);
 
   it('in at the mouth of the nest after her, one behind the other, where she went in', async () => {
-    const mouth = nest.plan.mouths[0], out = offHome(mouth.at.x + mouth.out.x * 16, mouth.at.z + mouth.out.z * 16), s = new Some(true), p = await s.join('p-anna', { at: out });
-    await s.run(10);
+    // She stands right before it, and those who like to be ahead of her on the other side.
+    const mouth = nest.plan.mouths[0], out = offHome(mouth.at.x + mouth.out.x * 3.5, mouth.at.z + mouth.out.z * 3.5), s = new Some(true), p = await s.join('p-anna', { at: out });
+    p.her.forward.x = -mouth.out.x;
+    p.her.forward.z = -mouth.out.z;
+    await s.run(14);
     let far = 0, solid = 0, n = 0;
-    p.toward(offHome(mouth.at.x, mouth.at.z));
-    await s.run(1.6);
     p.goes = { x: -mouth.out.x, z: -mouth.out.z };
-    await s.run(3, () => p.guards.doings.forEach(({ body: b }) => {
+    await s.run(3.5, () => p.guards.doings.forEach(({ body: b }) => {
       n += 1;
       far = Math.max(far, apart(b, p.her));
       if (gapOf(b) > 0.25) solid += 1;
@@ -290,6 +298,32 @@ describe('going with her', () => {
     expect(far).toBeLessThan(18);
     expect(solid / n).toBeLessThan(0.02);
   }, 60_000);
+
+  it('whoever stands beyond a hole she goes down goes to its mouth first, and not to where she is nearest through the soil', () => {
+    const company = new Company({ settings: DEFAULT_SETTINGS, heightAt: () => 0, isGood: () => true, isFree: () => true }), her = newBody('worker', world(0, 0), 0), went: string[] = [];
+    const f = company.join(0), body = newBody('worker', world(6.5, 0.5), 0), w = {
+      body, kind: 'worker', length: 0.45, dt: DT, inNest: false, close: true, forget: () => undefined, stop: () => went.push('stops'),
+      farFrom: (o: typeof her) => Math.hypot(o.at.wx - body.at.wx, o.height - body.height, o.at.wz - body.at.wz), flatTo: (o: Pick<typeof her, 'at'>) => Math.hypot(o.at.wx - body.at.wx, o.at.wz - body.at.wz),
+      across: ({ at }: Pick<typeof her, 'at'>) => {
+        const x = at.wx - body.at.wx, z = at.wz - body.at.wz, l = Math.hypot(x, z) || 1, step = Math.min(l, 16 * DT);
+        body.at = world(body.at.wx + (x / l) * step, body.at.wz + (z / l) * step);
+        went.push('to the mouth');
+      },
+      along: () => went.push(`in, ${Math.hypot(body.at.wx - 4, body.at.wz).toFixed(1)} off it`), chase: () => went.push('looks for a way'),
+    };
+    // She has been following for a while.
+    f.kept = 1;
+    // Along the ground to 4, straight down there, and on under where the other one stands.
+    for (let s = 0; s < 22; s += 9 * DT) {
+      Object.assign(her, { at: world(s < 4 ? s : s < 9 ? 4 : s - 5, 0), height: s < 4 ? 0 : -Math.min(5, s - 4), speed: 9 });
+      company.lead(her, false, null, DT);
+      if (s >= 4.6) company.follow(w as never, f, () => 0.5);
+    }
+    const first = went.findIndex((o) => o.startsWith('in'));
+    expect(went.slice(0, first)).toContain('to the mouth');
+    expect(Number(went[first].split(' ')[1])).toBeLessThan(1);
+    expect(went.filter((o) => o === 'looks for a way')).toEqual([]);
+  });
 
   it('a journey by beacon takes them along, in a world of her own too, and back again', async () => {
     const s = new Some(true), p = await s.join('p-anna', { at: offHome(14, 10) }), no: string[] = [];
