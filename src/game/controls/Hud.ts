@@ -38,6 +38,7 @@ import { DeathCard } from './DeathCard';
 import { compactWords, framesWords, UNKNOWN, type Lately } from './frameWords';
 import { isTyping } from './hands';
 import { ICONS } from './icons';
+import type { Verb } from './interact';
 import { JourneyView, type Journey } from './JourneyView';
 import { LayoutBox } from './layout';
 import { LayoutEditor } from './LayoutEditor';
@@ -345,7 +346,7 @@ export class Hud {
     window.addEventListener('keydown', this.onKey);
   }
 
-  /** Most of what she does is in the hotbar and on the pill (`Controls.ts`), and not on a button for each. */
+  /** Most of what she does is in the hotbar and on the big button (`Controls.ts`), and not on a button for each. */
   private get hasBar(): boolean {
     return this.layout.fit.buttons === 'hotbar' && this.options.hotbar !== undefined;
   }
@@ -356,11 +357,12 @@ export class Hud {
     if (own !== null) return own;
     const call = this.element.querySelector<HTMLElement>('.foe-call:not([hidden])');
     if (!this.hasBar || pad === null || hotbar === undefined) return id === 'call' ? call : null;
-    const find = (what: string): HTMLElement | null => pad.querySelector<HTMLElement>(what), pill = (...verbs: string[]): HTMLElement | null => find(verbs.map((v) => `.pill[data-verb="${v}"]:not([hidden])`).join());
+    const find = (what: string): HTMLElement | null => pad.querySelector<HTMLElement>(what), does = (...verbs: Verb[]): HTMLElement | null => find(verbs.map((v) => `.thumb-main[data-verb="${v}"]:not([hidden])`).join()) ?? find(verbs.map((v) => `.pill[data-verb="${v}"]:not([hidden])`).join());
     if (id === 'other') return find('.pill-other:not([hidden])');
-    if (id === 'eat') return pill('eat', 'drink');
-    if (id === 'grab') return pill('drop', 'deposit', 'grab', 'harvest');
-    if (id === 'rest' && cockpit.repose !== 'up') return pill('sleep', 'wake');
+    if (id === 'eat') return does('eat', 'drink');
+    if (id === 'grab') return does('drop', 'deposit', 'grab', 'harvest');
+    if (id === 'land') return does('land');
+    if (id === 'rest' && cockpit.repose !== 'up') return does('sleep') ?? does('wake');
     // The big one before the small one, what is open before what isn't, and what is on another page behind the name of this one.
     const slot = find(`.hotbar .slot[data-use="${id}"]:not([hidden])`), line = find(`.more-tray:not([hidden]) [data-button="do-${id}"]`);
     if (id === 'rest' || id === 'reserve') return line ?? slot ?? find('.more:not([hidden])');

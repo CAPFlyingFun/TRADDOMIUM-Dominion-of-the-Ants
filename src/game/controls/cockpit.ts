@@ -13,6 +13,15 @@ import { Abilities } from '../abilities/Abilities';
 import type { Repose } from '../ants/repose';
 import type { Hands } from '../keys/contract';
 
+/** An animal, food and water, and what she could pick up or cut off. */
+export interface Aims {
+  readonly foe: boolean;
+  readonly food: boolean;
+  readonly things: boolean;
+}
+/** With a button for each there is one for all of it. */
+export const ALL_AIMS: Aims = Object.freeze({ foe: true, food: true, things: true });
+
 export interface Cockpit {
   /** Written by the screen, from her body. */
   flies: boolean;
@@ -55,6 +64,8 @@ export interface Cockpit {
   eatOwn: boolean;
   /** It would go into her second stomach: she has had enough herself. */
   eatStore: boolean;
+  /** Written by the controls: which of what is before her the buttons are for just now, so that only that is marked (`forage/`, `carry/`, `fight/`). */
+  aims: Aims;
   /** What a mouthful out of her second stomach would be now, or null: it holds nothing she is short of. */
   reserve: 'eat' | 'drink' | null;
   /** Written by the controls: what the player has in her hands, by what was used last or by what she said (`controls/hands.ts`). With `keys`, nothing for thumbs is needed. */
@@ -73,7 +84,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

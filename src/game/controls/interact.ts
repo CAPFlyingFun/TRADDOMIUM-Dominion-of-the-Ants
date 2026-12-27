@@ -1,19 +1,24 @@
 /**
- * WHAT THE PILL SAYS: the one thing she would do with what is before her, and beside it, smaller, another only where two are really possible at once.
+ * WHAT THE BIG BUTTON DOES, for there is one for everything that is right before her (Joshua, 2026-12-27), and what the small pill beside it says where
+ * a second thing is really possible at once.
  *
- *   LYING DOWN OR ASLEEP she gets up. Lying there she can go on to sleep.
- *   WITH SOMETHING IN HER JAWS she puts it down, in the food store she hands it in. Food or water before her comes second.
+ *   LYING DOWN OR ASLEEP it gets her up. Lying there she can go on to sleep.
+ *   WITH AN ANIMAL before her it is her attack, whatever else lies about: no seed ever comes between her and that. Food stays on the pill.
+ *   UP IN THE AIR it lands her.
+ *   WITH SOMETHING IN HER JAWS it puts that down, in the food store it hands it in.
  *   ELSE food and water come first, for those are held, and what she could pick up or cut off comes second.
+ *   WITH NOTHING THERE it is her attack.
  * What would come to nothing gives way to what wouldn't, and stands there only alone, dimmed: a tap on it then says why.
  *
- * What is in her second stomach isn't on it. That has a place of its own, in the hotbar and in the little menu.
+ * What is in her second stomach isn't on it. That has a place of its own, in the hotbar and in the little menu. And Bite and Grip have theirs there, which
+ * never do anything else.
  *
  * Pure.
  */
 import type { Repose } from '../ants/repose';
-import type { ActionId } from '../keys/contract';
 
-export type Verb = 'eat' | 'drink' | 'grab' | 'harvest' | 'drop' | 'deposit' | 'wake' | 'sleep';
+/** `strike`: her main attack, whichever she chose for it. */
+export type Verb = 'strike' | 'land' | 'eat' | 'drink' | 'grab' | 'harvest' | 'drop' | 'deposit' | 'wake' | 'sleep';
 
 export interface Chance {
   readonly verb: Verb;
@@ -23,13 +28,13 @@ export interface Chance {
   readonly store: boolean;
 }
 
-/** What each of them is pressed as (`Controls.press`), and the key that does the same, if one does. */
-export const PRESSES: Readonly<Record<Verb, 'act' | 'other' | 'wake' | 'rest'>> = Object.freeze({ eat: 'act', drink: 'act', grab: 'other', harvest: 'other', drop: 'other', deposit: 'other', wake: 'wake', sleep: 'rest' });
-export const KEYS: Readonly<Record<Verb, ActionId | null>> = Object.freeze({ eat: 'act', drink: 'act', grab: 'other', harvest: 'other', drop: 'other', deposit: 'other', wake: null, sleep: 'rest' });
-export const WORDS: Readonly<Record<Verb, string>> = Object.freeze({ eat: 'Eat', drink: 'Drink', grab: 'Grab', harvest: 'Harvest', drop: 'Drop', deposit: 'Deposit', wake: 'Get up', sleep: 'Sleep' });
+export const WORDS: Readonly<Record<Verb, string>> = Object.freeze({ strike: 'Bite', land: 'Land', eat: 'Eat', drink: 'Drink', grab: 'Grab', harvest: 'Harvest', drop: 'Drop', deposit: 'Deposit', wake: 'Get up', sleep: 'Sleep' });
 
 export interface Before {
   readonly repose: Repose;
+  /** An animal she could go for is before her, or she is in the middle of a fight. */
+  readonly foe: boolean;
+  readonly flying: boolean;
   readonly eat: 'eat' | 'drink' | null;
   readonly eatDim: boolean;
   readonly eatStore: boolean;
@@ -40,13 +45,47 @@ export interface Before {
   readonly stores: boolean;
 }
 
-const NONE: readonly Chance[] = Object.freeze([]);
-const plain = (verb: Verb, dim = false): Chance => ({ verb, dim, store: false });
+export interface Lead {
+  readonly main: Chance;
+  readonly other: Chance | null;
+}
 
-/** None, one or two. */
-export function chancesOf({ repose, eat, eatDim, eatStore, grab, cuts, stores }: Before): readonly Chance[] {
-  if (repose !== 'up') return repose === 'rest' ? [plain('wake'), plain('sleep')] : [plain('wake')];
-  const food = eat === null ? NONE : [{ verb: eat, dim: eatDim, store: eatStore }], load = grab === 'none' ? NONE : [grab === 'full' ? plain(stores ? 'deposit' : 'drop') : plain(cuts ? 'harvest' : 'grab', grab === 'heavy')];
-  const all = grab === 'full' ? [...load, ...food] : [...food, ...load], real = all.filter((c) => !c.dim);
-  return real.length > 0 ? real : all.slice(0, 1);
+const plain = (verb: Verb, dim = false): Chance => ({ verb, dim, store: false });
+const STRIKE = plain('strike'), SLEEP = plain('sleep');
+export const NOTHING: Lead = Object.freeze({ main: STRIKE, other: null });
+
+export function leadOf({ repose, foe, flying, eat, eatDim, eatStore, grab, cuts, stores }: Before): Lead {
+  if (repose !== 'up') return { main: plain('wake'), other: repose === 'rest' ? SLEEP : null };
+  const food: Chance | null = eat === null ? null : { verb: eat, dim: eatDim, store: eatStore }, load = grab === 'none' ? null : grab === 'full' ? plain(stores ? 'deposit' : 'drop') : plain(cuts ? 'harvest' : 'grab', grab === 'heavy');
+  const real = (grab === 'full' ? [load, food] : [food, load]).filter((c): c is Chance => c !== null && !c.dim);
+  if (foe) return { main: STRIKE, other: grab === 'full' ? load : food !== null && !food.dim ? food : null };
+  if (flying) return { main: plain('land'), other: real[0] ?? null };
+  return { main: real[0] ?? food ?? load ?? STRIKE, other: real[1] ?? null };
+}
+
+/** ms something to pick up has to have been there while she walks, or the button would flicker with every seed she passes. */
+const STAYS = 140;
+/** cm/s: slower than this she has come for it. */
+const WALKS = 1;
+const PICKS: readonly Verb[] = ['grab', 'harvest'];
+
+/** The same, from frame to frame: as long as a finger or a key is on one of them, they stay what they are. */
+export class Leading {
+  now: Lead = NOTHING;
+  private since = 0;
+
+  /** `held`: one of them is being pressed. `at`: ms, by any clock. */
+  step(before: Before, { held, speed, at }: { readonly held: boolean; readonly speed: number; readonly at: number }): Lead {
+    if (held) return this.now;
+    const next = leadOf(before);
+    if (!PICKS.includes(next.main.verb) || next.main.verb === this.now.main.verb || speed < WALKS) {
+      this.since = 0;
+      return (this.now = next);
+    }
+    this.since ||= at;
+    // Until then it is what it would be without that.
+    if (at - this.since < STAYS) return (this.now = leadOf({ ...before, grab: 'none' }));
+    this.since = 0;
+    return (this.now = next);
+  }
 }

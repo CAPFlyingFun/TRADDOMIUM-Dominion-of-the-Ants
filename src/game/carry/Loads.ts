@@ -30,6 +30,7 @@
  */
 import * as THREE from 'three';
 import { local, world, type WorldPoint } from '../../engine/world/coords';
+import { cockpit } from '../controls/cockpit';
 import { toLocal, toWorld } from '../../engine/world/origin';
 import type { AntView, JawWork } from '../ants/AntView';
 import type { AntBody, AntPose } from '../ants/body';
@@ -747,7 +748,8 @@ export class Loads {
     this.steady += dt;
     const mark = takes && !this.cuts && this.steady >= STEADY ? found : null;
     this.marked = mark?.load.name ?? null;
-    this.detail.showMoved(body.at, body.height, movers, mark, mark !== null && this.wantsSeed && mark.load.look === LOOK.seed);
+    // It shines only while a button is for it (`controls/interact.ts`).
+    this.detail.showMoved(body.at, body.height, movers, cockpit.aims.things ? mark : null, mark !== null && this.wantsSeed && mark.load.look === LOOK.seed);
   }
 
   /** Where a thing is that one of them has to herself: on its way up, or in her jaws. */

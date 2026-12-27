@@ -50,13 +50,12 @@ const PORTRAIT = [[0, 11.98], [22.25, 0], [0, 35.93]] as const;
 const LOOSE: Readonly<Record<string, Box>> = { compass: { w: 237, h: 52 }, place: { w: 150, h: 18 }, alert: { w: 220, h: 34 }, side: { w: 140, h: 40 } };
 
 const FLAT = 'hexagon-flat';
-/** By their middles, for the right hand. Her wings' button, and Land, aren't in his picture: the one stands over Hop like a cell of the same comb, the other under the main one. */
+/** By their middles, for the right hand. Her wings' button isn't in his picture: it stands over Hop like a cell of the same comb. Up in the air the main one lands her. */
 const HOP = { from: 'right bottom', x: 64.65, y: 69.85, size: 1.1, shape: FLAT } as const satisfies Placement;
 const OVER_HOP = HOP.y + BUTTON[FLAT].h * HOP.size + 4;
 const THUMB: Readonly<Record<string, Placement>> = Object.freeze({
   stick: { from: 'left bottom', x: 85.4, y: 106.15, size: 125.4 / STICK_WIDE },
   hop: HOP, down: HOP, fly: { ...HOP, y: OVER_HOP }, up: { ...HOP, y: OVER_HOP },
-  land: { from: 'right bottom', x: 155, y: 35.5, size: 0.85, shape: FLAT },
   main: { from: 'right bottom', x: 154.9, y: 112.2, size: 1.285, shape: FLAT },
   act: { from: 'right bottom', x: 116.5, y: 178.95, size: 1 },
   more: { from: 'right bottom', x: 32.6, y: 178.45, size: 1 },
@@ -209,17 +208,16 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
   const worn = design.ground.hop?.shape, quests = both.quests === undefined ? 0 : both.quests.y + SAID.quests.h, lifts = wings && glass.high - THUMB.act.y - LIFTED - ACT.h / 2 >= quests + 1;
   const raise = (id: string, p: Placement): Placement => (id === 'fly' || id === 'up' ? (lifts ? p : { ...p, ...SMALL_WING }) : lifts && (id === 'act' || id === 'more') ? { ...p, y: p.y + LIFTED } : p);
   const seen = new Map<string, Placement>(), low: Room = { ...room, top: Math.max(0, glass.high - REACH) };
-  for (const id of ['hop', 'down', ...(wings ? ['fly', 'up'] : []), 'land', 'main', 'act', 'more', 'fly', 'up']) {
+  for (const id of ['hop', 'down', ...(wings ? ['fly', 'up'] : []), 'main', 'act', 'more', 'fly', 'up']) {
     if (seen.has(id)) continue;
     const hers = design.ground[id] ?? design.air[id], twin = { down: 'hop', up: 'fly' }[id], usual = raise(id, { ...THUMB[id], ...(worn === undefined || THUMB[id].shape === undefined ? {} : { shape: worn }) });
     let p: Placement | undefined = hers;
     if (p === undefined && twin !== undefined && design.ground[twin] === undefined) p = seen.get(twin);
     if (p === undefined) {
-      // Land is there only in the air, and there what can be aimed at is seldom near: it may stand by the hotbar's end.
       const want = spotOf(usual, boxOf(id)), at = aside(want, taken, low, APART, missing.round);
       p = at === want ? usual : placed(at, usual, glass);
       // Without wings nobody misses them.
-      if (wings || (id !== 'fly' && id !== 'up' && id !== 'land')) taken.push(at);
+      if (wings || (id !== 'fly' && id !== 'up')) taken.push(at);
     }
     seen.set(id, p);
   }

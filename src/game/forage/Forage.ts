@@ -17,6 +17,7 @@ import type { View } from '../../engine/view/View';
 import type { AntView, JawWork } from '../ants/AntView';
 import type { AntBody } from '../ants/body';
 import { cockpit } from '../controls/cockpit';
+import { AimRing, TINT } from '../guide/AimRing';
 import type { GroundDetail } from '../ground/GroundDetail';
 import type { SurfaceWorld } from '../ground/surface';
 import { SolidList } from '../ground/solidBox';
@@ -84,14 +85,13 @@ const APART = 500;
 const ABOVE = 2.5;
 /** Seconds her head is down for a mouthful, and how wide her jaws open, body lengths. */
 const NOD = 0.38, GAPE = 0.06;
-const RING = 0xffe2a6;
 const DOWN: Vec3 = Object.freeze({ x: 0, y: -1, z: 0 });
 
 export class Forage {
   /** All of it that is drawn. */
   readonly group = new THREE.Group();
   private readonly drops = new DropsView();
-  private readonly ring: THREE.Mesh;
+  private readonly ring = new AimRing(TINT.food);
   private plants: readonly Offer[] = [];
   /** All that was looked over, by name: what there is, or null. Never twice, or a drop would be set down on itself. */
   private readonly known = new Map<string, Offer | null>();
@@ -127,10 +127,7 @@ export class Forage {
 
   constructor(private readonly options: ForageOptions) {
     this.group.name = 'food and water';
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48), new THREE.MeshBasicMaterial({ color: RING, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide }));
-    this.ring.renderOrder = 5;
-    this.ring.visible = false;
-    this.group.add(this.drops.mesh, this.ring);
+    this.group.add(this.drops.mesh, this.ring.mesh);
   }
 
   /** What her jaws are busy with, or null. */
@@ -362,20 +359,17 @@ export class Forage {
     const { home } = this.options;
     this.drops.draw(this.shown.filter((s) => (s.offer.inside ? home.inside : !under)), view);
     const { near, ring, touch } = this;
-    ring.visible = near !== null;
-    if (!ring.visible || near === null) return;
+    // Not while the buttons are for something else.
+    if (near === null || !cockpit.aims.food) return ring.look(null, 0, camera);
     // Round the whole of a drop. On something bigger, and on an animal, it only shows the spot.
-    const whole = !near.flat && near.round < length && near.along === undefined, spot = whole ? near.at : touch, { lx, lz } = toLocal(world(spot.x, spot.z));
-    ring.position.set(lx, spot.y, lz);
-    ring.quaternion.copy(camera.quaternion);
-    ring.scale.setScalar(whole ? near.round * 1.18 + length * 0.05 : length * 0.22);
+    const whole = !near.flat && near.round < length && near.along === undefined;
+    ring.look(whole ? near.at : touch, whole ? near.round * 1.18 + length * 0.05 : length * 0.22, camera);
   }
 
   dispose(): void {
     this.options.detail.setDrops(null);
     this.drops.dispose();
-    this.ring.geometry.dispose();
-    (this.ring.material as THREE.Material).dispose();
+    this.ring.dispose();
     this.group.removeFromParent();
   }
 }

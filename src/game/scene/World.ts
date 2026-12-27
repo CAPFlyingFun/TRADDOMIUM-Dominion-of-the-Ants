@@ -1337,7 +1337,9 @@ export class World {
     view.look(near);
     // What she carries goes with her into the nest. The rest of it stays outside, and nobody asks what of it is in view.
     detail.look(view, sight);
-    this.forage.look(view, near, bodyLength(this.body, this.options.link.settings.now), this.under);
+    const length = bodyLength(this.body, this.options.link.settings.now);
+    this.forage.look(view, near, length, this.under);
+    this.fight?.look(near, length);
     if (this.under) return;
     island.terrain.look(view);
     sight.cut(island.objects.group, island.objects.work.refreshes, view, detail.shades());

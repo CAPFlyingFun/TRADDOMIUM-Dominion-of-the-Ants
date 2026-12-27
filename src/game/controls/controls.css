@@ -108,6 +108,9 @@
 .thumb-button > svg, .thumb-button > .use-icon svg { width: 30px; height: 30px; color: var(--tint); }
 .thumb-main > .use-icon svg { width: 34px; height: 34px; color: #f3dcb6; }
 .thumb-main { font-size: 12px; }
+/* What is before her is put on it for as long as it is there (interact.ts): its edge is bright then, so that one sees it has changed. */
+.thumb-main[data-verb] { --edge: var(--gold); }
+.thumb-main[data-verb='drink'] > .use-icon svg { color: #8fd0f0; }
 .thumb-jump > svg { width: 38px; height: 34px; margin-top: -3px; }
 /* Fly shows a wing. Once she is up, the same button climbs, and the one that made her hop goes down. */
 .thumb-rise > svg + svg, .thumb-rise.is-lift > i + svg, .thumb-jump > svg + svg, .thumb-jump.is-sink > i + svg { display: none; }

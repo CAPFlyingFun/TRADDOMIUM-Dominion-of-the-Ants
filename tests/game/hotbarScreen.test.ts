@@ -6,7 +6,7 @@ import type { AntKindId } from '../../src/game/ants/kinds';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls, type ControlFrame } from '../../src/game/controls/Controls';
 import { Hud, type HudFrame } from '../../src/game/controls/Hud';
-import { chancesOf, type Before } from '../../src/game/controls/interact';
+import { Leading, leadOf, type Before } from '../../src/game/controls/interact';
 import { LayoutBox } from '../../src/game/controls/layout';
 import { Hotbar } from '../../src/game/hotbar/Hotbar';
 import { PlayerKeys } from '../../src/game/keys/keys';
@@ -14,22 +14,43 @@ import { grownLife } from '../../src/game/life/life';
 import { MineBox } from '../../src/game/mine';
 import { SettingsBox } from '../../src/game/settings';
 
-const NOTHING: Before = { repose: 'up', eat: null, eatDim: false, eatStore: false, grab: 'none', cuts: false, stores: false };
-const says = (more: Partial<Before>): string[] => chancesOf({ ...NOTHING, ...more }).map((c) => c.verb + (c.dim ? '?' : ''));
+const NOTHING: Before = { repose: 'up', foe: false, flying: false, eat: null, eatDim: false, eatStore: false, grab: 'none', cuts: false, stores: false };
+const says = (more: Partial<Before>): string[] => {
+  const { main, other } = leadOf({ ...NOTHING, ...more });
+  return [main, ...(other === null ? [] : [other])].map((c) => c.verb + (c.dim ? '?' : ''));
+};
 
-describe('what the pill says', () => {
-  it('is one thing, or nothing at all', () => {
-    expect(says({})).toEqual([]);
+describe('what the big button does, and the pill beside it', () => {
+  it('is her attack where there is nothing, and else the one thing there is', () => {
+    expect(says({})).toEqual(['strike']);
     expect([says({ eat: 'eat' }), says({ eat: 'drink' }), says({ grab: 'ready' }), says({ grab: 'ready', cuts: true }), says({ grab: 'full' }), says({ grab: 'full', stores: true })]).toEqual([['eat'], ['drink'], ['grab'], ['harvest'], ['drop'], ['deposit']]);
   });
   it('is two where two are really possible: food before a load, but what she carries first', () => {
     expect([says({ eat: 'eat', grab: 'ready' }), says({ eat: 'drink', grab: 'full' })]).toEqual([['eat', 'grab'], ['drop', 'drink']]);
+  });
+  it('is her attack with an animal before her, whatever else lies about', () => {
+    expect([says({ foe: true, grab: 'ready' }), says({ foe: true, grab: 'heavy' }), says({ foe: true, eat: 'drink', grab: 'ready' }), says({ foe: true, eat: 'eat', eatDim: true })]).toEqual([['strike'], ['strike'], ['strike', 'drink'], ['strike']]);
+  });
+  it('lands her up in the air, and lets her drop what she carries there', () => {
+    expect([says({ flying: true }), says({ flying: true, grab: 'full' })]).toEqual([['land'], ['land', 'drop']]);
   });
   it('leaves out what would come to nothing, unless there is nothing else', () => {
     expect([says({ eat: 'eat', eatDim: true, grab: 'ready' }), says({ eat: 'eat', grab: 'heavy' }), says({ eat: 'eat', eatDim: true }), says({ grab: 'heavy' })]).toEqual([['grab'], ['eat'], ['eat?'], ['grab?']]);
   });
   it('gets her up first of all, and lying there lets her go on to sleep', () => {
     expect([says({ repose: 'rest', eat: 'eat' }), says({ repose: 'sleep', grab: 'ready' })]).toEqual([['wake', 'sleep'], ['wake']]);
+  });
+  it('stays what it is while it is pressed, and doesn’t flicker with every seed she walks past', () => {
+    const l = new Leading(), seed: Before = { ...NOTHING, grab: 'ready' }, walks = { held: false, speed: 5 };
+    expect(l.step(seed, { ...walks, at: 1000 }).main.verb).toBe('strike');
+    expect(l.step(NOTHING, { ...walks, at: 1080 }).main.verb).toBe('strike');
+    // The next one, and that she has come up to.
+    expect(l.step(seed, { ...walks, at: 1100 }).main.verb).toBe('strike');
+    expect(l.step(seed, { ...walks, at: 1300 }).main.verb).toBe('grab');
+    // Standing before it there is nothing to wait for.
+    expect(new Leading().step(seed, { held: false, speed: 0, at: 5 }).main.verb).toBe('grab');
+    expect(l.step({ ...NOTHING, foe: true, grab: 'ready' }, { held: true, speed: 0, at: 1400 }).main.verb).toBe('grab');
+    expect(l.step({ ...NOTHING, foe: true, grab: 'ready' }, { held: false, speed: 0, at: 1410 }).main.verb).toBe('strike');
   });
 });
 
@@ -193,31 +214,67 @@ describe('what goes in a slot', () => {
   });
 });
 
-describe('the pill', () => {
-  it('presses what it says, and what that is stays as long as the finger does', () => {
+describe('the big button', () => {
+  it('is for what is before her, and what that is stays as long as the finger does', () => {
+    expect([words('.thumb-main'), words('.pill')]).toEqual([['Bite'], []]);
     cockpit.eat = 'eat';
     cockpit.grab = 'ready';
     expect(controls.read()).toMatchObject({ eat: false, here: true });
-    expect(words('.pill')).toEqual(['Eat', 'Grab']);
-    touch(button('act'), 'pointerdown');
+    expect([words('.thumb-main'), words('.pill')]).toEqual([['Eat'], ['Grab']]);
+    expect(cockpit.aims).toEqual({ foe: false, food: true, things: true });
+    touch(button('main'), 'pointerdown');
     expect(controls.read().eat).toBe(true);
     // Something else is before her now: under the finger nothing changes.
     cockpit.eat = null;
     cockpit.grab = 'full';
-    expect([controls.read().eat, words('.pill')]).toEqual([true, ['Eat', 'Grab']]);
+    expect([controls.read().eat, words('.thumb-main'), words('.pill')]).toEqual([true, ['Eat'], ['Grab']]);
     touch(window, 'pointerup');
     controls.read();
-    expect(words('.pill')).toEqual(['Drop']);
-    expect(tap('other').grab).toBe(true);
+    expect([words('.thumb-main'), words('.pill')]).toEqual([['Drop'], []]);
+    expect(tap('main')).toMatchObject({ grab: true, eat: false });
+  });
+  it('is never taken from an animal by a seed, and Bite and Grip stay in their slots all the time', () => {
+    cockpit.grab = 'ready';
+    controls.read();
+    expect([words('.thumb-main'), words('.hotbar .slot').slice(0, 2)]).toEqual([['Grab'], ['Bite', 'Grip']]);
+    cockpit.abilities.offer('bite', true, true);
+    controls.read();
+    expect([words('.thumb-main'), words('.pill'), cockpit.aims]).toEqual([['Bite'], [], { foe: true, food: false, things: false }]);
+    const press = vi.spyOn(cockpit.abilities, 'press');
+    expect(tap('main').grab).toBe(false);
+    // The slot bites whatever the big one says.
+    cockpit.abilities.offer('bite', false, false);
+    controls.read();
+    expect(words('.thumb-main')).toEqual(['Grab']);
+    tap('slot-1');
+    expect(press.mock.calls).toEqual([['bite'], ['bite']]);
   });
   it('gets her up from where she lies', () => {
     cockpit.repose = 'rest';
     controls.read();
-    expect(words('.pill')).toEqual(['Get up', 'Sleep']);
-    expect(tap('wake')).toMatchObject({ wake: true, rest: false });
+    expect([words('.thumb-main'), words('.pill')]).toEqual([['Get up'], ['Sleep']]);
+    expect(tap('main')).toMatchObject({ wake: true, rest: false });
+    cockpit.repose = 'rest';
+    expect(tap('act')).toMatchObject({ wake: false, rest: true });
     cockpit.repose = 'sleep';
     controls.read();
-    expect(tap('wake')).toMatchObject({ wake: false, rest: true });
+    expect(tap('main')).toMatchObject({ wake: false, rest: true });
+  });
+  it('lands her when she flies, and there is no button besides for that', () => {
+    cockpit.flies = cockpit.flying = true;
+    controls.read();
+    expect([words('.thumb-main'), one('.thumb-land').hidden]).toEqual([['Land'], true]);
+    expect(tap('main').fly).toBe(true);
+    // With one for each it has its own.
+    mine.change({ buttons: 'each' });
+    controls.read();
+    expect([one('.thumb-main').hidden, one('.thumb-land').hidden, cockpit.aims]).toEqual([true, false, { foe: true, food: true, things: true }]);
+  });
+  it('asks for another attack only while it is one', () => {
+    cockpit.grab = 'ready';
+    controls.read();
+    hold('main', 600);
+    expect(one('.chooser').hidden).toBe(true);
   });
 });
 
@@ -253,12 +310,28 @@ describe('with a keyboard', () => {
     cockpit.eat = 'drink';
     controls.read();
     expect([words('.pill'), one('.pill kbd').textContent]).toEqual([['Drink'], 'F']);
+    cockpit.grab = 'ready';
+    controls.read();
+    expect([words('.pill'), one('.pill-other kbd').textContent]).toEqual([['Drink', 'Grab'], 'G']);
+    // One key for whatever comes first, and the other for the second, or for that where there is only one.
+    key('KeyF');
+    expect(controls.read()).toMatchObject({ eat: true, grab: false });
+    key('KeyF', 'keyup');
+    key('KeyG');
+    expect(controls.read()).toMatchObject({ grab: true });
+    key('KeyG', 'keyup');
+    cockpit.eat = null;
+    controls.read();
+    key('KeyF');
+    expect(controls.read()).toMatchObject({ eat: false, grab: true });
+    key('KeyF', 'keyup');
+    cockpit.grab = 'none';
     key('KeyX');
     expect([one('.more-tray').hidden, [...document.querySelectorAll('.more-tray kbd:not([hidden])')].map((k) => k.textContent)]).toEqual([false, ['R', 'T']]);
     // A finger on the glass, and all of it is back.
     touch(host, 'pointerdown', 1, 600, 200);
     controls.read();
-    expect([document.querySelectorAll('.hotbar .slot:not([hidden])').length, one('.stick').hidden, one('.pill kbd').hidden]).toEqual([5, false, true]);
+    expect([document.querySelectorAll('.hotbar .slot:not([hidden])').length, one('.stick').hidden, one('.pill').hidden, words('.thumb-main')]).toEqual([5, false, true, ['Bite']]);
   });
 });
 

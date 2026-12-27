@@ -7,6 +7,8 @@
  * Pressing it is the thumbs' business (`Controls.ts`). The page is touched only when something looks different.
  */
 import type { SlotUse } from '../hotbar/contract';
+import { WORDS, type Chance } from './interact';
+import { labelOf, pictureOf } from './Pills';
 import { BUTTON } from './design';
 import { FACES, ICONS } from './icons';
 import { SLOT } from './places';
@@ -95,11 +97,32 @@ export class UseButton {
     element.setAttribute('aria-label', now.word);
   }
 
+  /** For as long as there is something else to be done with what is before her: this instead of what it is for. */
+  lend(chance: Chance): void {
+    const { element } = this, shown = `${chance.verb} ${chance.dim} ${chance.store}`;
+    if (shown === this.shown) return;
+    this.shown = shown;
+    // Whatever comes after that is put on anew.
+    this.use = undefined;
+    delete element.dataset.flash;
+    element.classList.remove('is-empty', 'is-low');
+    element.dataset.use = '';
+    element.dataset.verb = chance.verb;
+    element.dataset.state = chance.dim ? 'far' : 'ready';
+    this.icon.innerHTML = pictureOf(chance);
+    this.word.textContent = WORDS[chance.verb];
+    this.ring.classList.add('is-empty');
+    this.bar.hidden = this.wait.hidden = true;
+    this.why.innerHTML = '';
+    element.setAttribute('aria-label', labelOf(chance));
+  }
+
   private wear(use: SlotUse | null): void {
     const { element } = this;
     this.use = use;
     this.shown = '';
     delete element.dataset.flash;
+    delete element.dataset.verb;
     element.classList.toggle('is-empty', use === null);
     element.dataset.use = use ?? '';
     if (use === null) {

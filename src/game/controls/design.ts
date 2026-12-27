@@ -87,7 +87,7 @@ export const BUTTON_SETS = [{ id: 'hotbar', label: 'Hotbar' }, { id: 'each', lab
 export type Buttons = (typeof BUTTON_SETS)[number]['id'];
 /** Which buttons there are then. A design keeps the places of both, so whoever turns back finds hers as it was. */
 export const PAD: Readonly<Record<Buttons, Readonly<Record<Mode, readonly string[]>>>> = Object.freeze({
-  hotbar: { ground: ['hop', 'fly', 'main', 'act', 'more'], air: ['down', 'up', 'land', 'main', 'act', 'more'] },
+  hotbar: { ground: ['hop', 'fly', 'main', 'act', 'more'], air: ['down', 'up', 'main', 'act', 'more'] },
   each: { ground: ['fly', 'hop', 'grab', 'eat', 'rest', 'travel', 'bite', 'grip'], air: ['up', 'down', 'land', 'grab', 'eat', 'bite', 'grip'] },
 });
 

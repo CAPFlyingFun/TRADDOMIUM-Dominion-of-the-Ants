@@ -31,6 +31,7 @@ import type { AntBody } from '../ants/body';
 import type { AntView, JawWork } from '../ants/AntView';
 import { spend, tire } from '../ants/stamina';
 import { cockpit } from '../controls/cockpit';
+import { AimRing, TINT } from '../guide/AimRing';
 import { NO_GROUND, type GroundDetail } from '../ground/GroundDetail';
 import { CombinedSurface, newHit } from '../ground/surface';
 import type { Aim } from '../guide/aims';
@@ -132,6 +133,9 @@ function nameOf(id: string): string | null {
 
 export class Fight {
   readonly burrow: Burrow;
+  /** Round the spot her jaws are for. */
+  readonly ring = new AimRing(TINT.foe);
+  private spot: Touch | null = null;
   /** What her jaws are at, for `AntView.work`, or null. */
   work: JawWork | null = null;
   private foe: Foe | null = null;
@@ -187,6 +191,7 @@ export class Fight {
   constructor(private readonly options: FightOptions) {
     this.burrow = new Burrow(options);
     this.holds = new Holds(options.insects.worms);
+    options.scene.add(this.ring.mesh);
     this.offCant = options.link.onCant((id, words) => this.cant(id, words));
     const { tunnel } = options.link.remains ?? { tunnel: null };
     if (tunnel === null) return;
@@ -325,6 +330,8 @@ export class Fight {
     const shown = !idle && this.since < LINGERS, near = touch !== null || hold !== undefined;
     abilities.offer('bite', shown, near);
     abilities.offer('grip', shown, near && !this.dazed.has(me));
+    // Hanging on it she is at it.
+    this.spot = hold !== undefined ? null : touch ?? (before !== null && this.isBefore(body, before) ? before : null);
     if (hold !== undefined) this.fought = 0;
     if (idle) {
       this.letGo(me, body);
@@ -764,7 +771,15 @@ export class Fight {
     return aim.shape === 'mouth' ? null : { path: this.paths.into, to: this.paths.into.nearest(aim, 0, true, Infinity).along };
   };
 
+  /** Before the picture is taken: what she would bite is marked, and fainter as long as it is out of reach. */
+  look(camera: THREE.Camera, length: number): void {
+    const { spot, ring, options: { insects: { worms } } } = this;
+    if (spot === null || !cockpit.aims.foe || !worms.seatOf(spot.id, spot.place, seat)) return ring.look(null, 0, camera);
+    ring.look(seat.at, seat.r * 1.12 + length * 0.05, camera, spot.gap < reachOf('bite', length) ? 0.8 : 0.35);
+  }
+
   dispose(): void {
+    this.ring.dispose();
     if (this.foe !== null) this.options.insects.lead(this.foe.id, null);
     for (const id of ['bite', 'grip'] as const) cockpit.abilities.offer(id, false, false);
     this.offCant();
