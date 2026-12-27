@@ -47,7 +47,7 @@ import type { Room } from './room';
 import { TILT } from '../settings';
 import { motion } from './motion';
 import { Throttle } from './throttle';
-import { placeStick, ringOf, RINGS, shareOfPush, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
+import { placeStick, ringOf, RINGS, shareOfPush, STICK_NEAR, STICK_RADIUS, STICK_SIDE, STICK_SIZE, Thumbs, within, type Move, type StickSpot } from './thumbs';
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
 import { INSIDE_BUTTON, UseButton } from './UseButton';
 import { NEXT, nowOf } from './uses';
@@ -284,7 +284,7 @@ export class Controls {
     } else throttle.end();
     thumbs.startAfresh();
     const { stick } = thumbs;
-    this.anchor = flown || stick === null ? this.rest : placeStick(stick.x, stick.y, this.size, this.glass, this.pill());
+    this.anchor = flown || stick === null || this.isFixed ? this.rest : placeStick(stick.x, stick.y, this.size, this.glass, this.pill());
     this.drawStick();
   }
 
@@ -503,48 +503,64 @@ export class Controls {
     }
   }
 
-  /** Is a touch here the stick's? On the stick itself, or, for a thumb, anywhere on its side of the screen. */
+  /** The stick stands where it was put, or it comes to the thumb. */
+  private get isFixed(): boolean {
+    return this.mine.now.stick === 'fixed';
+  }
+
+  /** Is a touch here the stick's? On the stick itself, or, for a thumb, right beside it, or anywhere on the side of a floating one. */
   private steers(x: number, y: number, thumb: boolean): boolean {
-    const { rest, glass } = this;
-    if (Math.hypot(x - rest.x, y - rest.y) <= this.thumbs.radius) return true;
-    if (!thumb) return false;
+    const { rest, glass, isFixed } = this, off = Math.hypot(x - rest.x, y - rest.y) / this.thumbs.radius;
+    if (off <= 1) return true;
+    if (!thumb || isFixed) return thumb && off <= STICK_NEAR;
     return rest.x < glass.wide / 2 ? x < glass.wide * STICK_SIDE : x > glass.wide * (1 - STICK_SIDE);
   }
 
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
-    const { flies, tooYoung, flying, spent, firstPerson, editing } = cockpit, repose = editing ? 'up' : cockpit.repose, grab = editing ? 'ready' : cockpit.grab, eat = editing ? 'eat' : cockpit.eat, eatDim = cockpit.eatDim && !editing, eatOwn = cockpit.eatOwn && !editing, eatStore = cockpit.eatStore && !editing, travel = editing || cockpit.travel;
-    const panelOpen = hushed();
-    if (panelOpen) this.putAway();
-    this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, most: editing ? RUSH : cockpit.most, flying: flying && !editing });
-    const { hands } = cockpit, touch = hands === 'touch', { mine: { now: own }, layout } = this, wings = flies && !tooYoung;
-    layout.suit({ buttons: touch ? own.buttons : 'hotbar', slots: SHOWN[hands], wings, grown: cockpit.grown && !editing, screen: own.screen });
-    const one = layout.fit.buttons === 'hotbar';
+    const { flies, tooYoung, flying, spent, firstPerson, editing } = cockpit;
     // The buttons have a layout for each. While they are being arranged, the tab says which.
     const air = editing ? this.layout.mode === 'air' : flying;
+    // Arranged, they are as they are just now, or all of them have something in them. The other layout than the one she is in is only ever an example.
+    const posing = editing && (cockpit.examples || air !== flying);
+    const repose = posing ? 'up' : cockpit.repose, grab = posing ? 'ready' : cockpit.grab, eat = posing ? 'eat' : cockpit.eat, eatDim = cockpit.eatDim && !posing, eatOwn = cockpit.eatOwn && !posing, eatStore = cockpit.eatStore && !posing, travel = posing || cockpit.travel;
+    /** Not there just now. Arranged, only an outline of it is. */
+    const gone = (b: HTMLElement, isGone: boolean): void => {
+      b.hidden = isGone && !editing;
+      b.classList.toggle('is-absent', isGone && editing);
+    };
+    const panelOpen = hushed();
+    if (panelOpen) this.putAway();
+    this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, most: posing ? RUSH : cockpit.most, flying: flying && !posing });
+    const { hands } = cockpit, touch = hands === 'touch', { mine: { now: own }, layout } = this, wings = flies && !tooYoung;
+    layout.suit({ buttons: touch ? own.buttons : 'hotbar', slots: SHOWN[hands], wings, grown: cockpit.grown && !(editing && cockpit.examples), screen: own.screen });
+    const one = layout.fit.buttons === 'hotbar';
     this.layout.turn(air ? 'air' : 'ground');
     if (one) {
       const byKeys = !touch;
-      this.bar.show(SHOWN[hands], byKeys, editing);
-      this.leadOn(air, editing);
+      this.bar.show(SHOWN[hands], byKeys, posing);
+      this.leadOn(air, posing);
       const { main, other } = this.leading.now, second = other === null ? [] : [other];
-      if (main.verb === 'strike') this.big[0].show(this.hotbar.now.main, editing);
+      if (main.verb === 'strike') this.big[0].show(this.hotbar.now.main, posing);
       else this.big[0].lend(main);
-      this.pills.show(editing ? [SAMPLE] : byKeys ? [...onKeys(main), ...second] : second, byKeys);
+      const chances = byKeys ? [...onKeys(main), ...second] : second, none = editing && !posing && chances.length === 0;
+      this.pills.show(posing || none ? [SAMPLE] : chances, byKeys);
+      this.pills.element.classList.toggle('is-absent', none);
       this.more.show();
     } else {
       cockpit.aims = ALL_AIMS;
       this.fights.forEach((button, i) => {
-      button.show(FIGHTS[i], editing);
-      const { element } = button, hides = !editing && !cockpit.abilities.now(FIGHTS[i]).shown;
-      if (element.hidden !== hides) element.hidden = hides;
+      button.show(FIGHTS[i], posing);
+      const { element } = button, hides = !posing && !cockpit.abilities.now(FIGHTS[i]).shown;
+      if (element.hidden !== (hides && !editing) || element.classList.contains('is-absent') !== (hides && editing)) gone(element, hides);
       });
     }
-    const now = `${one} ${touch} ${this.lock.on} ${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +eatStore * 1024} ${grab} ${eat} ${repose}`;
+    const now = `${one} ${touch} ${this.lock.on} ${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +eatStore * 1024 + +this.isFixed * 2048 + +posing * 4096} ${grab} ${eat} ${repose}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
     this.layer.hidden = panelOpen && !editing;
+    this.drawStick();
     this.layer.classList.toggle('is-keys', !touch);
     // Without a finger on the glass there is no stick. Locked, it shows that she is.
     this.ring.hidden = !touch && !this.lock.on;
@@ -568,13 +584,13 @@ export class Controls {
     b('view').setAttribute('aria-pressed', String(firstPerson));
     if (one) return;
     // Dim while there is nothing in reach, or nothing she could lift. Up in the air that is nearly always, so there it is gone.
-    b('grab').hidden = grab === 'none' && air;
+    gone(b('grab'), grab === 'none' && air);
     b('grab').classList.toggle('is-resting', grab === 'none' || grab === 'heavy');
     b('grab').classList.toggle('is-full', grab === 'full');
     b('grab').setAttribute('aria-label', grab === 'full' ? 'Drop' : 'Grab');
     (b('grab').querySelector('span') as HTMLElement).textContent = grab === 'full' ? 'Drop' : 'Grab';
     // There only while there is something to be had. It keeps what it last said, so nothing changes under a thumb as it goes.
-    b('eat').hidden = eat === null;
+    gone(b('eat'), eat === null);
     if (eat !== null) {
       const says = eat === 'eat' ? 'Eat' : 'Drink';
       b('eat').classList.toggle('is-water', eat === 'drink');
@@ -588,7 +604,8 @@ export class Controls {
     b('rest').classList.toggle('is-on', repose !== 'up');
     b('rest').setAttribute('aria-label', NEXT[repose]);
     (b('rest').querySelector('span') as HTMLElement).textContent = NEXT[repose];
-    b('travel').hidden = air || !travel;
+    if (air) b('travel').hidden = true;
+    else gone(b('travel'), !travel);
   }
 
   /** Straight from the touch, not once a frame: the drawn thumb must never trail the real one. */
@@ -602,6 +619,8 @@ export class Controls {
     const { classList } = ring;
     classList.toggle('is-throttle', throttle.on);
     classList.toggle('is-held', s !== null);
+    // A floating one is there only under a thumb, and to be seen for whoever makes it bigger or smaller.
+    classList.toggle('is-away', s === null && !locked && !throttle.on && !this.isFixed && !cockpit.editing);
     classList.toggle('is-locked', locked);
     classList.toggle('has-lock', !locked && s !== null && s.lockAt > 0);
     classList.toggle('is-arming', !locked && where === 'arming');
@@ -645,8 +664,10 @@ export class Controls {
       // A mouse looks round, unless it takes hold of the stick itself.
       const steers = (touch || cockpit.hands === 'touch') && this.steers(x, y, touch);
       if (!touch) this.mouseBusy = steers || id !== '';
-      const spot = placeStick(x, y, this.size, this.glass, this.pill());
-      thumbs.lockAt = this.mine.now.lock && !this.lock.on && !this.throttle.on ? spot.lockAt : 0;
+      const { isFixed } = this, spot = isFixed ? this.rest : placeStick(x, y, this.size, this.glass, this.pill()), isStick = !this.lock.on && !this.throttle.on;
+      thumbs.lockAt = this.mine.now.lock && isStick ? spot.lockAt : 0;
+      // Locked, or as a throttle, it goes by how far the thumb moves from wherever it was put down.
+      thumbs.middle = isFixed && isStick ? spot : null;
       const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE)), id);
       if (job === null) return;
       this.newest = e.pointerId;
@@ -661,7 +682,7 @@ export class Controls {
         this.press(id, e.pointerId);
       }
       if (job === 'stick') {
-        if (!this.lock.on && !this.throttle.on) this.anchor = spot;
+        if (isStick) this.anchor = spot;
         this.drawStick();
       }
     });
@@ -670,7 +691,7 @@ export class Controls {
       if (thumbs.move(e.pointerId, e.clientX, e.clientY) && !this.lock.on && !this.throttle.on) {
         // It began on a pace, but it is driving her: the stick comes to where it landed.
         const { fromX, fromY } = thumbs.stick ?? { fromX: 0, fromY: 0 };
-        this.anchor = placeStick(fromX, fromY, this.size, this.glass, this.pill());
+        this.anchor = this.isFixed ? this.rest : placeStick(fromX, fromY, this.size, this.glass, this.pill());
         this.picker.open(false);
       }
       if (stick === null) this.unpress();

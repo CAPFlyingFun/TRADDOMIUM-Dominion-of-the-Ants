@@ -14,6 +14,7 @@ import { readOwn, type ReachChoice } from './ground/reach';
 import { BUTTON_SETS, type Buttons } from './controls/design';
 import { SCREENS } from './controls/devices';
 import { TOUCH_SHOWN, type TouchShown } from './controls/hands';
+import { STICKS, type StickKind } from './controls/thumbs';
 import { isTiltMode, type TiltMode } from './controls/tilt';
 import { isSharpness, type Sharpness } from './scene/sharpness';
 import { isTuneId, triedOf, type TuneId } from './tune/autoRun';
@@ -56,6 +57,8 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly blur: boolean;
   /** May the stick, and the L key, lock her going? */
   readonly lock: boolean;
+  /** Does the stick stand where it was put, or come to the thumb (`controls/thumbs.ts`)? */
+  readonly stick: StickKind;
   /** When tilting the phone counts (`controls/tilt.ts`). */
   readonly tilt: TiltMode;
   /** Are there buttons for her thumbs (`controls/hands.ts`)? */
@@ -155,7 +158,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
 const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
-  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
+  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, controller: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
   minimap: true, mapUp: 'north', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false,
 });
@@ -191,6 +194,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   }
   if (typeof from.blur === 'boolean') out.blur = from.blur;
   if (typeof from.lock === 'boolean') out.lock = from.lock;
+  if (STICKS.some((c) => c.id === from.stick)) out.stick = from.stick as StickKind;
   if (isTiltMode(from.tilt)) out.tilt = from.tilt;
   if (TOUCH_SHOWN.some((c) => c.id === from.touchShown)) out.touchShown = from.touchShown;
   if (BUTTON_SETS.some((c) => c.id === from.buttons)) out.buttons = from.buttons as Buttons;

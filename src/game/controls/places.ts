@@ -4,6 +4,9 @@
  * THE SIZES AND PLACES ARE JOSHUA'S OWN (2026-12-26): measured on his picture of the screen, in points of an iPhone 15 Plus held sideways, 932 x 430. On another
  * screen each piece keeps its size and how far it is from the edge or the corner it belongs to; the hotbar, the speed and the compass go by the middle.
  *
+ * WITH HOW SHE IS AT THE BOTTOM (`isLow`), which is the Standard, they are his as well where the glass is wide enough for it (`HIS_LEAST`), from the layout he made of it in the game (`CAPFlyingFun`, 2026-12-27): `HIS`.
+ * The older ones, which go with the panel in the corner, stand first.
+ *
  * All of the glass counts. Only where the camera looks out and beyond the round corners there is none (`devices.ts`), and what would stand there, or where she
  * has put something else, moves out by as little as it takes. So on his phone, held the way he holds it, nothing moves but two pieces in the upper corners.
  *
@@ -46,12 +49,21 @@ const SAID: Readonly<Record<string, Said>> = Object.freeze({
   // Her growth (v3.0.65) isn't in his picture. It goes on where her name plate ends, as high as that is.
   growth: { from: 'left top', x: 177.3, y: 10.6, w: 150, h: 36.8, round: 8 },
 });
+/** The same for how he has it with the bars at the bottom. What she is at stands in one line with the compass, and where there is no room for that, under the map as before. */
+const HIS_SAID: Readonly<Record<string, Said>> = Object.freeze({
+  ...SAID,
+  view: { ...SAID.view, x: 59.95, y: 15.69 },
+  map: { ...SAID.map, x: 8.24, y: 64.57 },
+  quests: { ...SAID.quests, x: 154.89, y: 15.7 },
+});
+/** As wide as the line of a quest is, as a rule: wider than its piece, and away from the edge. */
+const QUEST_LINE = 171, UNDER_MAP = 7.6;
 /** From her portrait's piece to it: `x` from the one's right edge, `y` from the upper one. */
 const BY_PLATE = { x: 5, y: 5.6 } as const;
 /** Of her portrait, a hexagon, only its corners come near the edge: from the corner of its piece. */
 const PORTRAIT = [[0, 11.98], [22.25, 0], [0, 35.93]] as const;
 /** What stands where the style sheet has it, as big as it is about, for whoever has put one of these down where something else is. */
-const LOOSE: Readonly<Record<string, Box>> = { compass: { w: 237, h: 52 }, place: { w: 150, h: 18 }, alert: { w: 220, h: 34 }, side: { w: 140, h: 40 } };
+const LOOSE: Readonly<Record<string, Box>> = { compass: { w: 237, h: 52 }, place: { w: 150, h: 18 }, alert: { w: 220, h: 34 }, side: { w: 132, h: 40 } };
 
 /**
  * HOW SHE IS, AT THE BOTTOM (`isLow`), in the middle of the lower edge: health and stamina under one another, food and water in a circle to either side of them, her
@@ -73,6 +85,20 @@ const THUMB: Readonly<Record<string, Placement>> = Object.freeze({
   hotbar: { from: 'middle bottom', x: 46.25, y: 51.4, size: 1 },
   paces: { from: 'middle bottom', x: -213.8, y: 34.05, size: 1 },
 });
+/** And where he has it with the bars at the bottom, by the middles too. Her wings' button isn't there with him either: it is the next cell of a comb with Hop, on the inside. */
+const HIS_HOP = { from: 'right bottom', x: 54.33, y: 97.37, size: 1.1, shape: FLAT } as const satisfies Placement;
+const HIS_WING = { ...HIS_HOP, x: HIS_HOP.x + BUTTON[FLAT].w * HIS_HOP.size * 0.75 + 3.46, y: HIS_HOP.y + (BUTTON[FLAT].h * HIS_HOP.size) / 2 + 2 } as const;
+const HIS: Readonly<Record<string, Placement>> = Object.freeze({
+  ...THUMB,
+  stick: { from: 'left bottom', x: 83.07, y: 86.7, size: 0.63 },
+  hop: HIS_HOP, down: HIS_HOP, fly: HIS_WING, up: HIS_WING,
+  main: { from: 'right bottom', x: 166.25, y: 44.42, size: 1, shape: FLAT },
+  act: { from: 'right bottom', x: 71.78, y: 215.78, size: 1 },
+});
+/** On a glass narrower than this the big button beside the bars leaves no room for them. There it stands over the hotbar as before, and the rest with it. */
+const HIS_LEAST = 890;
+/** What stands in the middle of the upper edge or at the side of it for the others: with him place and time are beside her name, and how fast the game runs under it. */
+const HIS_LOOSE: Readonly<Record<'place' | 'side', Placement>> = Object.freeze({ place: { from: 'left top', x: 260.07, y: 33.77, size: 1 }, side: { from: 'left top', x: 112.78, y: 75.06, size: 0.85 } });
 /** One slot over the other, it stands beside the buttons. And with a keyboard, where there are none, in the middle, and the speed beside it. */
 const UPRIGHT: Placement = { from: 'right middle', x: 287, y: 0, size: 1 }, WIDE_BAR: Placement = { ...THUMB.hotbar, x: 0 };
 const beside = (slots: number): Placement => ({ ...THUMB.paces, x: -(barBox(slots).w + PACES.w) / 2 - 14 });
@@ -156,18 +182,20 @@ export function holeSpots(hole: Missing['hole']): Spot[] {
 /** Where everything goes that this design says nothing about. `design`: one of today's (`renewed`). `edges`: what the phone's edges take, for the single buttons. */
 export function placesFor(design: Design, edges: Glass, missing: Missing, kit: Kit): UsualPlaces {
   const { wide } = edges;
+  if (design.free === true) return freely(design, edges, missing, kit);
   if (design.left === true) {
     // The other way round everything is the same, and then all of it is turned round again but what only says something.
     const { hole } = missing, turnedHole = hole === null ? null : { ...hole, left: wide - hole.right, right: wide - hole.left }, back = (places: Places): Places => Object.fromEntries(Object.entries(places).map(([id, p]) => [id, across(p)]));
     const upright = placesFor({ ...design, left: undefined, ground: {}, air: {}, both: said(design.both) }, edges, missing, kit), mirror = mirrored(design), { both, ground, air } = placesFor({ ...mirror, both: { ...mirror.both, ...turnedSaid(upright.both, design.both) } }, { ...edges, left: edges.right, right: edges.left }, { ...missing, hole: turnedHole }, kit);
-    return { both: { ...upright.both, ...back(Object.fromEntries(Object.entries(both).filter(([, p]) => p.edge === undefined))) }, ground: back(ground), air: back(air) };
+    return { both: { ...upright.both, ...back(Object.fromEntries(Object.entries(both).filter(([id, p]) => p.edge === undefined && !(id in HIS_LOOSE)))) }, ground: back(ground), air: back(air) };
   }
   const glass = whole(edges), room: Room = { left: 0, top: 0, right: glass.wide, bottom: glass.high }, { buttons, slots, wings } = kit, hotbar = buttons === 'hotbar';
   const spotOf = (p: Placement, box?: Box): Spot => {
     const shape = p.shape ?? 'circle', { w, h } = box ?? BUTTON[shape];
     return { ...pointOf(p, glass), w: w * p.size, h: h * p.size, ...(box === undefined ? { shape } : {}) };
   };
-  const both: Record<string, Usual> = {}, taken: Spot[] = holeSpots(missing.hole), stands = design.both, isUpright = design.looks?.hotbar?.upright === true, isLowered = isLow(design, buttons), keys = slots > SHOWN.touch;
+  const isLowered = isLow(design, buttons), isHis = isLowered && wide >= HIS_LEAST, texts = isHis ? HIS_SAID : SAID, thumb = isHis ? HIS : THUMB;
+  const both: Record<string, Usual> = {}, taken: Spot[] = holeSpots(missing.hole), stands = design.both, isUpright = design.looks?.hotbar?.upright === true, keys = slots > SHOWN.touch;
   for (const [id, box] of Object.entries({ ...LOOSE, ...SAID, ...(isLowered ? LOW : {}) })) if (stands[id] !== undefined) taken.push(spotOf(stands[id], box));
   if (stands.stick !== undefined) taken.push(spotOf({ ...stands.stick, shape: 'circle' }, undefined));
   if (stands.paces !== undefined) taken.push(spotOf(stands.paces, PACES));
@@ -175,12 +203,26 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
 
   /** What the style sheet has in the middle of the upper edge, for the one piece that comes near it. */
   const top: Spot[] = [...(stands.compass === undefined ? [{ x: wide / 2, y: 30, w: LOOSE.compass.w, h: 60 }] : []), ...(stands.place === undefined ? [{ x: wide / 2, y: 70, ...LOOSE.place }] : [])];
+  /** What she is at: in one line with the compass if all of it fits between that and View, or else under the map. */
+  const layQuests = ({ from, x, y, w, h }: Said, map: Usual | Said, others: readonly Spot[]): Usual => {
+    const line: Spot = { x: glass.wide - x - QUEST_LINE / 2, y: y + h / 2, w: QUEST_LINE, h };
+    if (!others.some((o) => onTop(line, o, 0.5))) return { from, x, y, size: 1, edge: { w, h } };
+    const want: Spot = { x: glass.wide - SAID.quests.x - w / 2, y: map.y + SAID.map.h + UNDER_MAP + h / 2, w, h }, at = aside(want, others, room, TOUCHING);
+    return { from, x: glass.wide - at.x - w / 2, y: at.y - h / 2, size: 1, edge: { w, h } };
+  };
   // What only says something. If the bars don't fit between her portrait and the camera then, she goes straight to the side and they stay.
   const lay = (straight: boolean): boolean => {
     const own: Spot[] = [], laid: Spot[] = [];
-    for (const [id, usual] of Object.entries(SAID)) {
+    for (const [id, usual] of Object.entries(texts)) {
       if (stands[id] !== undefined || (isLowered && id in LOW)) continue;
       const isGrowth = id === 'growth', plate = isGrowth ? both.vitals : undefined, piece = plate === undefined ? usual : { ...usual, x: plate.x + SAID.vitals.w + BY_PLATE.x, y: plate.y + BY_PLATE.y };
+      if (isHis && id === 'quests') {
+        both.quests = layQuests(usual, both.map ?? texts.map, [...taken, ...laid, ...top]);
+        const at: Spot = { x: glass.wide - both.quests.x - usual.w / 2, y: both.quests.y + usual.h / 2, w: usual.w, h: usual.h };
+        own.push(at);
+        laid.push(at);
+        continue;
+      }
       const { from, w, h } = piece, isLeft = from === 'left top', isHer = id === 'vitals', cut = { ...piece, y: piece.y + missing.above }, [dx, dy] = isHer && straight ? [toTheSide(cut, missing.round), 0] : outOfCurve(cut, missing.round, isHer ? PORTRAIT : undefined);
       const x = piece.x + dx, y = piece.y + dy, want: Spot = { x: isLeft ? x + w / 2 : glass.wide - x - w / 2, y: y + h / 2, w, h }, at = aside(want, [...taken, ...(isGrowth ? [...laid, ...top] : own)], room, isGrowth ? APART : TOUCHING);
       if (id === 'needs' && !straight && Math.abs(at.x - want.x) > 1) return false;
@@ -193,13 +235,20 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
     return true;
   };
   if (!lay(false)) lay(true);
+  // Beside her name and under it, where there is room for them. Where there isn't the style sheet has them in their old places.
+  if (isHis) for (const id of ['place', 'side'] as const) {
+    const usual = HIS_LOOSE[id], at = spotOf(usual, LOOSE[id]);
+    if (stands[id] !== undefined || [...taken, ...(id === 'place' ? top.slice(0, 1) : [])].some((o) => onTop(at, o, 0.5))) continue;
+    both[id] = usual;
+    taken.push(at);
+  }
 
   // With keys in her hands there is nothing for thumbs (`cockpit.hands`), and nothing to make room for.
   const clear = keys ? [...taken] : taken;
   const circle = (p: Placement): Spot => ({ ...pointOf(p, glass), w: STICK_WIDE * p.size, h: STICK_WIDE * p.size, shape: 'circle' });
   if (stands.stick === undefined) {
-    const at = aside(circle(THUMB.stick), taken.filter((s) => !(s.x > glass.wide / 2 && s.y < glass.high / 2)), room);
-    both.stick = placed(at, THUMB.stick, glass);
+    const at = aside(circle(thumb.stick), taken.filter((s) => !(s.x > glass.wide / 2 && s.y < glass.high / 2)), room);
+    both.stick = placed(at, thumb.stick, glass);
     taken.push(at);
   } else taken.push(circle(stands.stick));
 
@@ -238,14 +287,16 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
 
   for (const mode of ['ground', 'air'] as const) for (const id of PAD.hotbar[mode]) if (design[mode][id] !== undefined) taken.push(spotOf(design[mode][id], boxOf(id)));
   // Whoever has round buttons gets round ones.
-  const worn = design.ground.hop?.shape, quests = both.quests === undefined ? 0 : both.quests.y + SAID.quests.h, lifts = wings && glass.high - THUMB.act.y - LIFTED - ACT.h / 2 >= quests + 1;
-  const raise = (id: string, p: Placement): Placement => (id === 'fly' || id === 'up' ? (lifts ? p : { ...p, ...SMALL_WING }) : lifts && (id === 'act' || id === 'more') ? { ...p, y: p.y + LIFTED } : p);
+  const worn = design.ground.hop?.shape, quests = both.quests === undefined ? 0 : both.quests.y + SAID.quests.h, lifts = wings && glass.high - thumb.act.y - LIFTED - ACT.h / 2 >= quests + 1;
+  // With him there is a place for that button, and nothing has to make room.
+  const raise = (id: string, p: Placement): Placement => (isHis ? p : id === 'fly' || id === 'up' ? (lifts ? p : { ...p, ...SMALL_WING }) : lifts && (id === 'act' || id === 'more') ? { ...p, y: p.y + LIFTED } : p);
   const seen = new Map<string, Placement>(), low: Room = { ...room, top: Math.max(0, glass.high - REACH) };
   for (const id of ['hop', 'down', ...(wings ? ['fly', 'up'] : []), 'main', 'act', 'more', 'fly', 'up']) {
     if (seen.has(id)) continue;
-    const hers = design.ground[id] ?? design.air[id], twin = { down: 'hop', up: 'fly' }[id], usual = raise(id, { ...THUMB[id], ...(worn === undefined || THUMB[id].shape === undefined ? {} : { shape: worn }) });
+    const hers = design.ground[id] ?? design.air[id], twin = { down: 'hop', up: 'fly' }[id], usual = raise(id, { ...thumb[id], ...(worn === undefined || thumb[id].shape === undefined ? {} : { shape: worn }) });
     let p: Placement | undefined = hers;
-    if (p === undefined && twin !== undefined && design.ground[twin] === undefined) p = seen.get(twin);
+    // One button with two names is in one place until it is moved in the air as well.
+    if (p === undefined && twin !== undefined && (isHis || design.ground[twin] === undefined)) p = seen.get(twin);
     if (p === undefined) {
       const want = spotOf(usual, boxOf(id)), at = aside(want, taken, low, APART, missing.round);
       p = at === want ? usual : placed(at, usual, glass);
@@ -256,19 +307,37 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
   }
   for (const mode of ['ground', 'air'] as const) for (const id of PAD.hotbar[mode]) if (design[mode][id] === undefined) parts[mode][id] = seen.get(id) as Placement;
 
-  const under = isLowered ? layLow(clear, { ...THUMB.hotbar, ...(keys || isUpright ? { x: 0 } : {}), y: LOW_AT }) : null;
+  const under = isLowered ? layLow(clear, { ...thumb.hotbar, ...(keys || isUpright ? { x: 0 } : {}), y: LOW_AT }) : null;
   if (stands.hotbar === undefined) {
     const low = under === null || isUpright || stands.needs !== undefined ? null : { ...measured({ x: under.x, y: under.y - under.h / 2 - LOW_APART - (SLOT.h * LOW_BAR) / 2 }, 'middle bottom', glass), size: LOW_BAR };
-    const usual = isUpright ? UPRIGHT : low ?? (keys ? WIDE_BAR : THUMB.hotbar), want = spotOf(usual, barBox(slots, isUpright)), at = aside(want, clear, room);
+    const usual = isUpright ? { ...UPRIGHT, size: under === null ? 1 : LOW_BAR } : low ?? (keys ? WIDE_BAR : thumb.hotbar), want = spotOf(usual, barBox(slots, isUpright)), at = aside(want, clear, room);
     both.hotbar = at === want ? usual : placed(at, usual, glass);
     // The name of the page is on it.
     clear.push({ ...at, y: at.y - 9, h: at.h + 18 });
   }
   if (stands.paces === undefined) {
-    const usual = keys ? { ...beside(slots), ...(isLowered ? { x: Math.min(beside(slots).x, -(LOW.needs.w + PACES.w) / 2 - 14) } : {}) } : THUMB.paces, want = spotOf(usual, PACES), at = aside(want, clear, room);
+    const usual = keys ? { ...beside(slots), ...(isLowered ? { x: Math.min(beside(slots).x, -(LOW.needs.w + PACES.w) / 2 - 14) } : {}) } : thumb.paces, want = spotOf(usual, PACES), at = aside(want, clear, room);
     both.paces = at === want ? usual : placed(at, usual, glass);
   }
   return { both, ...parts };
+}
+
+/**
+ * From the first piece on that she moves herself (`Design.free`) nothing makes way for anything any more: what stands where nobody has moved it is where it would be if
+ * nothing had been, so what she sees while she moves things is what she gets (Joshua, 2026-12-27: "shows one thing but then after I lock it in, it shows something else").
+ * Only her wings' button does, which may come long after.
+ */
+function freely({ free: _, ...design }: Design, edges: Glass, missing: Missing, kit: Kit): UsualPlaces {
+  const still = placesFor({ ...design, both: {}, ground: {}, air: {} }, edges, missing, kit), glass = whole(edges), { wide: right, high: bottom } = glass, { hop, fly } = design.ground;
+  // One button with two names is in one place until it is moved in the air as well.
+  const plain = isLow(design, kit.buttons) && right >= HIS_LEAST ? { ...still, air: { ...still.air, ...(hop && { down: hop }), ...(fly && { up: fly }) } } : still;
+  if (kit.buttons !== 'hotbar' || !kit.wings || design.ground.fly !== undefined) return plain;
+  const spotOf = (id: string, p: Placement, box = boxOf(id)): Spot => ({ ...pointOf(p, glass), w: (box ?? BUTTON[p.shape ?? 'circle']).w * p.size, h: (box ?? BUTTON[p.shape ?? 'circle']).h * p.size, ...(box === undefined ? { shape: p.shape ?? 'circle' } : {}) });
+  const others = [...PAD.hotbar.ground.filter((id) => id !== 'fly').map((id) => spotOf(id, design.ground[id] ?? plain.ground[id])), ...(design.both.map === undefined ? [] : [spotOf('map', design.both.map, SAID.map)])];
+  const usual = plain.ground.fly, want = spotOf('fly', usual), at = aside(want, others, { left: 0, top: 0, right, bottom });
+  if (at === want) return plain;
+  const wing = placed(at, usual, glass);
+  return { ...plain, ground: { ...plain.ground, fly: wing }, air: { ...plain.air, up: wing } };
 }
 
 /** At that point, held by the corner the game measures it from, so that it stays there on the way to a screen a little larger. */
@@ -282,5 +351,6 @@ const said = (both: Places): Places => Object.fromEntries(Object.entries(both).f
 /** And that as it would lie on a screen turned round. */
 const turnedSaid = (usual: UsualPlaces['both'], hers: Places): Places => ({
   ...Object.fromEntries(Object.entries(usual).filter(([, p]) => p.edge !== undefined).map(([id, { from, x, y, edge }]) => [id, across({ from, x: x + (edge as Box).w / 2, y: y + (edge as Box).h / 2, size: 1 })])),
+  ...Object.fromEntries(Object.entries(usual).filter(([id]) => id in HIS_LOOSE).map(([id, p]) => [id, across(p)])),
   ...Object.fromEntries(Object.entries(said(hers)).map(([id, p]) => [id, across(p)])),
 });

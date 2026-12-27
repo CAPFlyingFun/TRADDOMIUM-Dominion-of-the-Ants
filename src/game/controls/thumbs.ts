@@ -2,8 +2,10 @@
  * WHERE EVERY FINGER IS AND WHAT IT IS DOING, as plain numbers.
  *
  * A finger is given one job when it lands and keeps it until it lifts:
- *   stick   landed on the stick's side with no stick up. The stick's middle is where
- *           it landed, and stays there until that finger is gone. Only a new touch moves it.
+ *   stick   landed on the stick, or, where that is a floating one (`STICKS`), anywhere on its
+ *           side with no stick up. The middle of a fixed one is where it stands, whatever part of it
+ *           is touched. That of a floating one is where the thumb landed, and stays there until that
+ *           finger is gone: only a new touch moves it.
  *   look    landed anywhere else. One turns the view, two pinch.
  *   button  landed on a button. If it then slides, it turns the view as well, so
  *           she can be steered while Up is held. One that landed on a pace, on the
@@ -12,7 +14,7 @@
  * THE STICK IS THE ONE FROM GALAXY DEFENDERS: MOTHERLANDS, drawn with its numbers:
  * 100 px from the middle to the rim at its own size, five rings each a fifth of
  * that (what they do is `pacing.ts`), and the padlock's lane up from the rim. Two
- * things are this game's own: it comes to wherever the thumb lands, and the paces
+ * things are this game's own: it can come to wherever the thumb lands, and the paces
  * are not on it but at the bottom of the screen (`PacePicker.ts`).
  *
  * `Controls.ts` hands the touches in; nothing here knows about the page.
@@ -27,8 +29,16 @@ export const STICK_RADIUS = 100;
 export const STICK_SIZE = 0.75;
 /** Where each ring begins, shares of the way to the rim. Inside the first she stands. */
 export const RINGS: readonly number[] = Object.freeze([0.2, 0.4, 0.6, 0.8]);
-/** The stick's share of the screen, from the side it rests on. */
-export const STICK_SIDE = 0.45;
+/**
+ * It stands where she has put it and is always to be seen, or it isn't there until a thumb lands on its half of the screen, and then right under that
+ * (Joshua, 2026-12-27: "make the joystick fixed … or add an option").
+ */
+export const STICKS = [{ id: 'fixed', label: 'Fixed' }, { id: 'floating', label: 'Floating' }] as const;
+export type StickKind = (typeof STICKS)[number]['id'];
+/** A floating stick's share of the screen, from the side it rests on. */
+export const STICK_SIDE = 0.5;
+/** A thumb this near to the middle of a fixed one has it, in its radii: beside it is still meant for it. */
+export const STICK_NEAR = 1.35;
 
 /**
  * The lane to the padlock, in the stick's radii: it opens this far out, the
@@ -139,6 +149,8 @@ export class Thumbs {
   radius = STICK_RADIUS * STICK_SIZE;
   /** How far up the padlock is for a thumb that lands now, points. 0: it gets none. */
   lockAt = 0;
+  /** The middle of the stick for a thumb that lands now. Null: where that lands. */
+  middle: Readonly<Move> | null = null;
 
   /** A finger lands. `steers`: where it landed is the stick's, whatever lies there. `button` is the button under it, or ''. Says which job it got. */
   down(id: number, x: number, y: number, steers: boolean, button = ''): Job | null {
@@ -149,12 +161,13 @@ export class Thumbs {
       if (this.stick !== null) return null;
       job = 'stick';
     }
-    this.fingers.set(id, { job, button, fromX: x, fromY: y, x, y, sliding: false, steers: job === 'button' && steers, lockAt: job === 'look' ? 0 : this.lockAt });
+    const { x: fromX, y: fromY } = (job === 'stick' ? this.middle : null) ?? { x, y };
+    this.fingers.set(id, { job, button, fromX, fromY, x, y, sliding: false, steers: job === 'button' && steers, lockAt: job === 'look' ? 0 : this.lockAt });
     this.pinch = this.gap();
     return job;
   }
 
-  /** True when this finger has just become the stick's: it stands where that finger landed. */
+  /** True when this finger has just become the stick's: a floating one stands where that finger landed. */
   move(id: number, x: number, y: number): boolean {
     const f = this.fingers.get(id);
     if (f === undefined) return false;
@@ -167,6 +180,7 @@ export class Thumbs {
         f.button = '';
         f.x = x;
         f.y = y;
+        if (this.middle !== null) ({ x: f.fromX, y: f.fromY } = this.middle);
         return true;
       }
       // Looking starts from here, so the view doesn't jump by the wobble.
@@ -196,7 +210,7 @@ export class Thumbs {
     return f === undefined || f.job !== 'button' || f.sliding ? '' : f.button;
   }
 
-  /** The stick's thumb from where it landed, in the stick's radii, y down. Zero with no thumb on it. */
+  /** The stick's thumb from the stick's middle, in the stick's radii, y down. Zero with no thumb on it. */
   drag(out: Move): Move {
     const f = this.stick;
     out.x = f === null ? 0 : (f.x - f.fromX) / this.radius;

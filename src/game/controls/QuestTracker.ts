@@ -25,6 +25,7 @@ export class QuestTracker {
   private readonly fold: HTMLButtonElement;
   private quests: readonly QuestRow[] = [];
   private arranging = false;
+  private posing = false;
   private saying = false;
 
   constructor(private readonly pins: Pins, onOpen: () => void, under?: HTMLElement) {
@@ -66,14 +67,16 @@ export class QuestTracker {
     this.draw();
   }
 
-  /** While the controls are arranged it is there and open, with something in it. */
-  sample(on: boolean): void {
+  /** While the controls are arranged it is there, open and with something in it, or as it is just now (`examples`). */
+  sample(on: boolean, examples = true): void {
     this.arranging = on;
+    this.posing = on && examples;
     this.draw();
   }
 
   private draw(): void {
-    const { arranging, quests } = this, folded = this.pins.folded && !arranging, rows = arranging && quests.length === 0 ? SAMPLE : quests;
+    const { arranging, posing, quests } = this, folded = this.pins.folded && !posing, rows = arranging && quests.length === 0 ? SAMPLE : quests;
+    this.element.classList.toggle('is-absent', arranging && !posing && quests.length === 0);
     this.element.hidden = rows.length === 0 && !this.saying;
     this.element.classList.toggle('is-empty', rows.length === 0);
     this.element.classList.toggle('is-folded', folded);

@@ -416,6 +416,8 @@ describe('which screen this is', () => {
     let turned = 90;
     Object.defineProperty(window, 'orientation', { get: () => turned, configurable: true });
     mine.change({ screen: 'iphone-15-plus' });
+    // Under the map, where the camera can come to be.
+    layout.use({ name: '', looks: { needs: { corner: true } }, both: {}, ground: {}, air: {} });
     controls.read();
     expect(quests()).toBe('6.6px');
     turned = -90;

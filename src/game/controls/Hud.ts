@@ -37,6 +37,7 @@ import { PlayerKeys } from '../keys/keys';
 import type { LoadoutOptions } from './AbilitiesPage';
 import { cockpit } from './cockpit';
 import { DeathCard } from './DeathCard';
+import { measureGlass } from './glass';
 import { GrowthBar } from './GrowthBar';
 import { GrownCard } from './GrownCard';
 import { compactWords, framesWords, UNKNOWN, type Lately } from './frameWords';
@@ -196,12 +197,20 @@ class Line {
     this.element.hidden = words === '';
   }
 
-  /** Something to see while the controls are arranged. `null`: whatever was last said. */
-  sample(words: string | null): void {
-    this.element.textContent = words ?? this.words;
-    this.element.hidden = words === null && this.words === '';
+  /**
+   * While the controls are arranged: something to see, or `null`: whatever was last said. `real`: the words are only there to have a place where nothing is said
+   * just now, and aren't to be seen.
+   */
+  sample(words: string | null, real = false): void {
+    const { element } = this, now = this.words !== '' && (words === null || real);
+    element.textContent = now ? this.words : words ?? '';
+    element.hidden = !now && words === null;
+    element.classList.toggle('is-absent', !now && words !== null && real);
   }
 }
+
+/** Points: how wide the line of a quest is, what hangs under it at the most and at the least, and what the Queen says at the most; so much between the two, and no farther down than this they are beside each other. */
+const CARDS = { line: 149.1, under: 224, least: 149, queen: 350, apart: 8, high: 120 } as const;
 
 export class Hud {
   readonly element = document.createElement('div');
@@ -328,7 +337,7 @@ export class Hud {
     });
     this.layout = options.layout ?? new LayoutBox();
     for (const [name, label] of [['vitals', 'Portrait and name'], ['needs', 'Stamina, health, food and water'], ['growth', 'Growth'], ['quests', 'Quests'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, performance'], ['menu', 'Menu']]) {
-      this.off.push(this.layout.track({ id: name, label, element: find(name), hangs: name === 'compass' ? TAG : 0 }));
+      this.off.push(this.layout.track({ id: name, label, element: find(name), ...(name === 'compass' ? { hangs: () => (this.marks.tagged ? TAG : 0) } : name === 'side' || name === 'quests' ? { spills: true as const } : {}) }));
     }
     this.map = options.maps === undefined ? null : new Minimap(options.maps, this.mine, () => this.layout.get('map')?.size ?? 1, () => this.panel.open('map'));
     if (this.map !== null) {
@@ -345,6 +354,7 @@ export class Hud {
     const low = (): void => {
       // The two of them are one piece then, in two parts.
       for (const part of [this.needs, this.growth]) part.element.classList.toggle('is-wide', this.layout.low);
+      this.fitCards();
     };
     low();
     this.off.push(this.layout.onChange(low));
@@ -366,6 +376,15 @@ export class Hud {
       button.click();
     }, { passive: false });
     window.addEventListener('keydown', this.onKey);
+  }
+
+  /** With what she is at up in one line with the compass, what hangs under it comes beside what the Queen says: both are narrower then. */
+  private fitCards(): void {
+    const at = this.layout.point('quests'), { style } = this.element, { wide } = measureGlass();
+    const room = at === undefined || at.y > CARDS.high ? Infinity : at.x + (CARDS.line * (this.layout.get('quests')?.size ?? 1)) / 2 - wide / 2 - CARDS.apart;
+    const tight = room > 0 && room < CARDS.queen / 2 + CARDS.under, under = Math.max(CARDS.least, room - CARDS.queen / 2);
+    style.setProperty('--under-w', tight ? `${under.toFixed(0)}px` : '');
+    style.setProperty('--queen-w', tight ? `${Math.max(CARDS.least, 2 * (room - under)).toFixed(0)}px` : '');
   }
 
   /** Most of what she does is in the hotbar and on the big button (`Controls.ts`), and not on a button for each. */
@@ -635,7 +654,7 @@ export class Hud {
     if (this.editor !== null) return;
     this.after = done;
     this.dressForMoving(true);
-    this.editor = new LayoutEditor(this.layout, () => this.arranged());
+    this.editor = new LayoutEditor(this.layout, () => this.arranged(), (on) => this.pose(on));
     this.element.append(this.editor.element);
     this.editor.open();
   }
@@ -651,11 +670,19 @@ export class Hud {
     cockpit.editing = on;
     this.layout.refresh();
     this.element.classList.toggle('is-arranging', on);
-    this.alert.sample(on ? 'Messages show here' : null);
-    this.loading.sample(on ? 'Loading land nearby' : null);
-    this.tracker.sample(on);
-    this.marks.sample(on);
-    this.growth.sample(on);
+    this.pose(on && cockpit.examples);
+  }
+
+  /** What is shown while the controls are arranged: what is there just now, or an example in every piece. Without examples a piece with nothing in it is only an outline. */
+  private pose(examples: boolean): void {
+    const { editing } = cockpit;
+    cockpit.examples = examples;
+    this.alert.sample(editing ? 'Messages show here' : null, !examples);
+    this.loading.sample(examples ? 'Loading land nearby' : null);
+    this.tracker.sample(editing, examples);
+    this.growth.sample(examples);
+    if (examples) this.marks.sample(true);
+    else this.marks.again();
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {

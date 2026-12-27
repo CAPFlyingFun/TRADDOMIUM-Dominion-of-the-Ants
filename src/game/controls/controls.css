@@ -16,6 +16,9 @@
 /* The open paces lie here: it is out of their way until one is picked. */
 .is-behind { opacity: 0.1 !important; pointer-events: none !important; }
 
+/* While everything is arranged: it isn't there just now, and only an outline shows where it would be (`LayoutEditor.ts`). */
+:is(.hud, .thumbs) .is-absent { visibility: hidden !important; }
+
 /* ---- The stick --------------------------------------------------------- */
 
 /* At its own size: 200 across. Controls.ts puts it in its place and scales all of it together. */
@@ -41,6 +44,9 @@
 }
 /* At rest it is there to be seen, and no more than that. */
 .stick:not(.is-held):not(.is-locked) .stick-face, .stick:not(.is-held):not(.is-locked) .stick-nub { opacity: 0.74; }
+
+/* A floating one until a thumb lands. */
+.stick.is-away { visibility: hidden; }
 
 /* Flown by tilting the phone, the stick is a throttle: a track with a handle that stays where it is left. */
 .throttle-fill, .throttle-name { display: none; }
@@ -471,8 +477,9 @@
 .hud-done span:empty { display: none; }
 .hud-done.is-going { opacity: 0; transform: translateY(-10px); transition: opacity 0.22s, transform 0.22s; }
 @keyframes done-comes { from { opacity: 0; transform: translateY(-16px); } }
-/* Under her bars and over the joystick. */
-.hud-side { position: absolute; top: 145px; left: calc(max(10px, var(--cam-l, 0px)) + 4px); }
+/* How fast it runs, who is here, what is loading. Its box is one line high and wide, whatever is in it, so that a second line or a longer one doesn't move it. */
+.hud-side { position: absolute; top: 145px; left: calc(max(10px, var(--cam-l, 0px)) + 4px); width: 132px; height: 14px; display: flex; flex-direction: column; align-items: flex-start; }
+.hud-side[data-side='right'] { align-items: flex-end; }
 .hud-side .hud-test { width: max-content; font-size: 11.5px; line-height: 14px; white-space: pre; }
 /* What she is at, right under the small map (`map.css`) or, without one, where that would be. Its box is as high as one line, whatever is in it, so that a piece that was moved stays where it was put. */
 .hud-quests { position: absolute; right: 6.6px; top: 153.8px; width: 149.1px; height: 26.2px; text-shadow: var(--shade); }
@@ -482,7 +489,7 @@
 .hud-quests[data-side='right'][hidden] { display: none; }
 .quests-plate { box-sizing: border-box; min-height: 26.2px; padding: 3.5px 22px 3.5px 8px; border: 1.3px solid var(--amber); border-radius: 13.1px; background: var(--brown); }
 /* What hangs under it needs more room, on the side away from the edge. */
-.hud-under { flex: none; width: clamp(149px, calc(50vw - 140px), 224px); }
+.hud-under { flex: none; width: var(--under-w, clamp(149px, calc(50vw - 140px), 224px)); }
 .quests-plate ul { margin: 0; padding: 0; list-style: none; }
 .quests-plate li { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; line-height: 16.5px; }
 .quests-plate li + li { padding-top: 3px; }
@@ -509,7 +516,7 @@
 .hud:has(.hud-end:not([hidden])) .hud-queen { visibility: hidden; }
 /* The Queen speaks, until it is tapped or its time is up: under the compass, so that neither she nor the ant before her is behind it, and what else is said there comes below it. */
 .hud-queen {
-  flex: none; box-sizing: border-box; width: max-content; max-width: min(350px, calc(100vw - 440px)); margin: 4px 0 2px; padding: 7px 16px 8px;
+  flex: none; box-sizing: border-box; width: max-content; max-width: min(var(--queen-w, 350px), calc(100vw - 440px)); margin: 4px 0 2px; padding: 7px 16px 8px;
   pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border-radius: 17px; border: 1.6px solid var(--rim); background: rgba(30, 20, 12, 0.84); color: var(--ink); text-align: center; animation: end-comes 0.4s ease-out;
 }
 .hud-queen p { margin: 0; font-size: 15.5px; line-height: 21px; }
@@ -608,12 +615,26 @@
 }
 :is(.arrange-item, .arrange-ghost)[data-shape='circle'] { border-radius: 50%; }
 :is(.arrange-item, .arrange-ghost) .thumb-face path { stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
-.arrange-item.is-picked { --edge: var(--gold); --fill: rgba(246, 174, 69, 0.18); z-index: 1; }
-.arrange-item.is-blocked { --edge: #ff6a4d; --fill: rgba(214, 60, 30, 0.34); }
+.arrange-item.is-picked { --edge: var(--gold); --fill: rgba(246, 174, 69, 0.18); }
+/* What it is called, where there is nothing in it to be seen just now. */
+.arrange-item { display: grid; place-items: center; }
+.arrange-item[hidden] { display: none; }
+.arrange-name { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 5px; text-align: center; font-size: 11px; line-height: 13px; font-weight: 600; color: var(--ink); text-shadow: var(--shade); overflow: hidden; pointer-events: none; }
+/* The grid, every fifth line stronger. */
+.arrange.has-grid {
+  --strong: 0.2; --weak: 0.09;
+  background-color: rgba(13, 11, 8, 0.3);
+  background-image: linear-gradient(90deg, rgba(247, 235, 211, var(--strong)) 1px, transparent 1px), linear-gradient(rgba(247, 235, 211, var(--strong)) 1px, transparent 1px), linear-gradient(90deg, rgba(247, 235, 211, var(--weak)) 1px, transparent 1px), linear-gradient(rgba(247, 235, 211, var(--weak)) 1px, transparent 1px);
+  background-size: calc(var(--grid) * 5) calc(var(--grid) * 5), calc(var(--grid) * 5) calc(var(--grid) * 5), var(--grid) var(--grid), var(--grid) var(--grid);
+  background-position: var(--grid-x) var(--grid-y);
+}
+.arrange.has-grid.is-dragging { --strong: 0.36; --weak: 0.17; }
+/* Nothing but a line of words: the outline goes round it, not through it. */
+.arrange-item:is([data-item='place'], [data-item='side']) { border: 0; outline: 2px dashed var(--edge); outline-offset: 3px; border-radius: 9px; }
 /* Where the buttons of the other layout are, while something is moved that has one place for both. */
 .arrange-ghost { --edge: rgba(241, 230, 208, 0.4); --fill: rgba(30, 20, 12, 0.4); display: grid; place-items: center; pointer-events: none; font-size: 12px; font-weight: 650; color: var(--dim); }
 .arrange-bar {
-  position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 2; box-sizing: border-box; width: 452px; max-width: calc(100% - 20px);
+  position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 100; box-sizing: border-box; width: 452px; max-width: calc(100% - 20px);
   display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: rgba(30, 20, 12, 0.94); font-size: 14px;
 }
 /* Over Grip, the highest of the buttons in a fight, but no higher than right under the compass. The bar is 156 high. */
@@ -644,7 +665,7 @@
 /* ---- HUD designs -------------------------------------------------------- */
 
 .shelf {
-  position: absolute; inset: 0; z-index: 3; box-sizing: border-box; display: flex; align-items: center; justify-content: center; touch-action: none; background: rgba(13, 11, 8, 0.6);
+  position: absolute; inset: 0; z-index: 101; box-sizing: border-box; display: flex; align-items: center; justify-content: center; touch-action: none; background: rgba(13, 11, 8, 0.6);
   padding: calc(10px + var(--safe-t)) calc(14px + var(--safe-r)) calc(10px + var(--safe-b)) calc(14px + var(--safe-l));
 }
 .shelf-card {

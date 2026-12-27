@@ -17,7 +17,7 @@ const PLUS = screenOf('iphone-15-plus')!;
 /** Every piece of a mode as it lies on the glass. */
 function all({ both, ...parts }: UsualPlaces, mode: 'ground' | 'air', glass: Glass, { buttons, slots, wings }: Kit, upright = false): (Spot & { id: string })[] {
   const at = (id: string, p: Placement, box?: { w: number; h: number }): Spot & { id: string } => ({ id, ...pointOf(p, whole(glass)), w: (box ?? BUTTON[p.shape ?? 'circle']).w * p.size, h: (box ?? BUTTON[p.shape ?? 'circle']).h * p.size, ...(box === undefined ? { shape: p.shape ?? 'circle' } : {}) });
-  const boxes: Record<string, { w: number; h: number }> = { hotbar: barBox(slots, upright), paces: PACES, needs: { w: 388, h: 34 }, growth: { w: 302, h: 18 } };
+  const boxes: Record<string, { w: number; h: number }> = { hotbar: barBox(slots, upright), paces: PACES, needs: { w: 388, h: 34 }, growth: { w: 302, h: 18 }, place: { w: 150, h: 18 }, side: { w: 132, h: 40 } };
   return [
     ...Object.entries(both).map(([id, p]: [string, Usual]) => (id === 'stick' ? { ...at(id, p, { w: STICK_WIDE, h: STICK_WIDE }), shape: 'circle' as const } : at(id, middleOf(p), p.edge ?? boxes[id]))),
     ...PAD[buttons][mode].filter((id) => wings || !['fly', 'up', 'land'].includes(id)).map((id) => at(id, parts[mode][id], boxOf(id))),
@@ -48,10 +48,30 @@ describe('on Joshua’s phone', () => {
     const s = all(places, 'ground', glass, TOUCH).find((p) => p.id === id)!;
     return [s.x - s.w / 2, s.y - s.h / 2, s.w, s.h].map((v) => Math.round(v * 10) / 10);
   };
-  it('how she is stands at the bottom, right under what she can do, and nothing else has moved for it', () => {
-    const now = placesFor(NOTHING, glass, missingIn(PLUS, 'left'), TOUCH), was = placesFor(CORNER, glass, missingIn(PLUS, 'left'), TOUCH);
+  it('everything is where he put it in his own layout, held the way he holds it', () => {
+    const now = placesFor(NOTHING, glass, missingIn(PLUS, 'left'), TOUCH), at = (id: string, p: Placement): (string | number)[] => {
+      const { x, y } = pointOf(p, whole(glass));
+      return [id, Math.round(x), Math.round(y), p.size];
+    };
+    // `dominion-hud-capflyingfun.json`, 2026-12-27, by their middles, points of 932 x 430.
+    const his: Record<string, Placement> = {
+      stick: { from: 'left bottom', x: 83.07, y: 86.7, size: 0.63 }, side: { from: 'left top', x: 112.78, y: 75.06, size: 0.85 }, place: { from: 'left top', x: 260.07, y: 33.77, size: 1 },
+      quests: { from: 'right top', x: 229.44, y: 28.8, size: 1 }, map: { from: 'right top', x: 73.44, y: 117.02, size: 1 }, view: { from: 'right top', x: 99.9, y: 28.29, size: 1 },
+    }, buttons: Record<string, Placement> = {
+      main: { from: 'right bottom', x: 166.25, y: 44.42, size: 1 }, hop: { from: 'right bottom', x: 54.33, y: 97.37, size: 1.1 }, act: { from: 'right middle', x: 71.78, y: -0.78, size: 1 },
+    };
+    expect(Object.keys(his).map((id) => at(id, middleOf(now.both[id])))).toEqual(Object.entries(his).map(([id, p]) => at(id, p)));
+    expect(Object.keys(buttons).map((id) => at(id, now.ground[id]))).toEqual(Object.entries(buttons).map(([id, p]) => at(id, p)));
+    // And how she is right under what she can do, where he left it.
     expect(Object.fromEntries(['hotbar', 'growth', 'needs', 'paces'].map((id) => [id, box(id, now)]))).toEqual({ hotbar: [391.5, 317.5, 241.4, 43.5], growth: [361.3, 363, 302, 18], needs: [318.3, 383, 388, 34], paces: [188, 384.6, 128.4, 22.7] });
-    for (const id of ['view', 'menu', 'map', 'quests', 'act', 'more', 'main', 'hop', 'stick', 'vitals']) expect(box(id, now), id).toEqual(box(id, was));
+  });
+  it('her wings’ button is the next cell of a comb with Hop, and moves nothing', () => {
+    const [with_, without] = [true, false].map((wings) => placesFor(NOTHING, glass, missingIn(PLUS, 'left'), { ...TOUCH, wings }));
+    expect(with_.both).toEqual(without.both);
+    for (const id of ['hop', 'main', 'act', 'more']) expect(with_.ground[id], id).toEqual(without.ground[id]);
+    const spot = (p: Placement): Spot => ({ ...pointOf(p, whole(glass)), w: 78 * p.size, h: 67.5 * p.size, shape: 'hexagon-flat' }), fly = spot(with_.ground.fly), hop = spot(with_.ground.hop);
+    expect(onTop(fly, hop)).toBe(false);
+    expect(onTop({ ...fly, x: fly.x + 1.5, y: fly.y + 1 }, hop)).toBe(true);
   });
   it('with that in the corner everything is as he measured it, held the way he holds it, but for the two pieces in the corners', () => {
     const now = placesFor(CORNER, glass, missingIn(PLUS, 'left'), TOUCH);
@@ -78,7 +98,7 @@ describe('on Joshua’s phone', () => {
     `);
   });
   it('and turned round only what the camera would cover has moved', () => {
-    const [left, right] = SIDES.map((side) => placesFor(NOTHING, glass, missingIn(PLUS, side), TOUCH));
+    const [left, right] = SIDES.map((side) => placesFor(CORNER, glass, missingIn(PLUS, side), TOUCH));
     const differ = (part: 'both' | 'ground'): string[] => Object.keys(left[part]).filter((id) => JSON.stringify(left[part][id]) !== JSON.stringify(right[part][id]));
     expect([differ('both'), differ('ground')]).toMatchInlineSnapshot(`
       [
@@ -91,6 +111,30 @@ describe('on Joshua’s phone', () => {
         ],
       ]
     `);
+  });
+});
+
+describe('once she has moved something herself', () => {
+  const glass = glassOf(PLUS), missing = missingIn(PLUS, 'left'), kit = { ...TOUCH, wings: true };
+  it('nothing makes way for it any more, wherever she puts it', () => {
+    const plain = placesFor(NOTHING, glass, missing, TOUCH), at = (id: string): Placement => middleOf(plain.both[id]);
+    const heaped: Design = { ...NOTHING, free: true, both: { view: at('needs'), stick: at('hotbar'), needs: at('map'), quests: at('vitals'), compass: at('quests') }, ground: { main: plain.ground.hop } };
+    const now = placesFor(heaped, glass, missing, TOUCH);
+    for (const id of Object.keys(plain.both)) if (!(id in heaped.both)) expect(now.both[id], id).toEqual(plain.both[id]);
+    for (const id of ['hop', 'act', 'more']) expect(now.ground[id], id).toEqual(plain.ground[id]);
+  });
+  it('Hop is still Down in the air, in one place with it, also where that was moved', () => {
+    const hop: Placement = { from: 'right bottom', x: 90, y: 120, size: 1, shape: 'hexagon-flat' };
+    for (const free of [undefined, true] as const) {
+      expect(placesFor({ ...NOTHING, free, ground: { hop } }, glass, missing, kit).air.down, String(free)).toEqual(hop);
+    }
+  });
+  it('but her wings’ button, which wasn’t there when she did, finds a free place', () => {
+    const usual = placesFor(NOTHING, glass, missing, kit).ground.fly, moved = placesFor({ ...NOTHING, free: true, ground: { main: usual } }, glass, missing, kit);
+    expect(moved.ground.fly).not.toEqual(usual);
+    expect(moved.air.up).toEqual(moved.ground.fly);
+    expect(onTop({ ...pointOf(moved.ground.fly, whole(glass)), w: 85.8, h: 74.25, shape: 'hexagon-flat' }, { ...pointOf(usual, whole(glass)), w: 85.8, h: 74.25, shape: 'hexagon-flat' })).toBe(false);
+    expect(placesFor({ ...NOTHING, free: true }, glass, missing, kit)).toEqual(placesFor(NOTHING, glass, missing, kit));
   });
 });
 

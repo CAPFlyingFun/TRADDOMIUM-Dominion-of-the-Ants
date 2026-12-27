@@ -66,6 +66,8 @@ export class QuestMarks {
   private what = '';
   private said = '';
   private side = 0;
+  /** What it was last told. */
+  private last: readonly [Standing, number, readonly Aim[], (aim: Aim) => Way | null] | null = null;
 
   constructor(into: HTMLElement, private readonly tag: HTMLElement) {
     for (let i = 0; i < MOST_SHOWN; i++) {
@@ -80,6 +82,7 @@ export class QuestMarks {
 
   /** Once a frame. `soon`: it is time to say how far it is again. `wayOf`: how to get there where the way isn't straight. */
   show(here: Standing, bearing: number, aims: readonly Aim[], soon: boolean, wayOf: (aim: Aim) => Way | null = straight): void {
+    this.last = [here, bearing, aims, wayOf];
     let facing = -1, least = BEFORE;
     for (let i = 0; i < this.marks.length; i++) {
       const mark = this.marks[i], aim = i < aims.length ? aims[i] : null;
@@ -116,6 +119,21 @@ export class QuestMarks {
     for (let i = 0; i < this.marks.length; i++) this.point(this.marks[i], i === facing, i === facing ? this.side : 0);
     this.quest = aim?.quest ?? '';
     this.what = aim?.what ?? '';
+  }
+
+  /** The chip under the compass is there. */
+  get tagged(): boolean {
+    return !this.tag.hidden;
+  }
+
+  /** As it was in the last frame, after an example or before the next. */
+  again(): void {
+    this.said = '';
+    this.sample(false);
+    if (this.last === null) return;
+    const [here, bearing, aims, wayOf] = this.last;
+    for (const mark of this.marks) mark.shown = NaN;
+    this.show(here, bearing, aims, true, wayOf);
   }
 
   /** While the controls are arranged it is there, with something in it. */

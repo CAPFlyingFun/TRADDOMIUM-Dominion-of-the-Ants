@@ -48,6 +48,8 @@ export interface Cockpit {
   panelOpen: boolean;
   /** The panel has made way for arranging the controls. It still counts as open, and every control shows. */
   editing: boolean;
+  /** And has something in all of them, also in those that have nothing to say or to do just now. */
+  examples: boolean;
   /** Written by the stress test (`dev/`): she stands still and the camera with her, so that every run looks at the same thing. */
   testing: boolean;
   /** Written by the carrying (`carry/Loads.ts`): what a tap on Grab would do now. */
@@ -88,7 +90,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

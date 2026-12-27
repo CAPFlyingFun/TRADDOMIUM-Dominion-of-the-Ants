@@ -10,7 +10,7 @@
  * where it rests. `LayoutEditor.ts` is the screen that moves them.
  */
 import { SHOWN } from '../hotbar/contract';
-import { anchored, BUTTON, cleanLook, cleanName, cornerOf, designText, LARGEST, measured, mirrored, pointOf, isLow, readDesign, readWorn, renewed, SMALLEST, VERSION, whole, type Buttons, type Design, type Look, type Mode, type Placement, type Point } from './design';
+import { anchored, BUTTON, cleanLook, cleanName, cornerOf, designText, LARGEST, measured, mirrored, pointOf, isLow, readDesign, readWorn, renewed, SMALLEST, VERSION, whole, type Buttons, type Design, type Look, type Mode, type Placement, type Places, type Point } from './design';
 import { measureGlass, measureMissing, type Glass } from './glass';
 import { boxOf, middleOf, placesFor, type Kit, type Usual, type UsualPlaces } from './places';
 import type { Shape, Spot } from './room';
@@ -21,8 +21,10 @@ export interface Movable {
   readonly element: HTMLElement;
   /** Its size before anyone changes it. Left out: 1. */
   readonly size?: number;
-  /** Points of it that hang out under its box, at size 1. They are kept clear of the others too. */
-  readonly hangs?: number;
+  /** Points that hang out under its box just now, at size 1. */
+  readonly hangs?: () => number;
+  /** What is in it can be bigger than its box, which stays as it is so that it keeps its place. */
+  readonly spills?: true;
   /** It moves itself: only its place is kept here. */
   readonly own?: boolean;
   /** A button: it has a shape, and a place of its own in each layout. In the air it is this one. */
@@ -226,8 +228,23 @@ export class LayoutBox {
     };
   }
 
+  /** From the first piece on that she moves nothing makes way for anything any more (`Design.free`). Whatever had made way until then stays where it is. */
+  private free(): void {
+    const { design, glass, usual: was } = this;
+    if (design.free === true) return;
+    this.design = { ...design, free: true };
+    this.settle();
+    const stays = (part: 'both' | Mode): Places => Object.fromEntries((Object.entries(was[part]) as [string, Usual][]).flatMap(([id, p]) => {
+      const { edge: _, ...now } = { ...p, ...middleOf(p) }, to = (this.usual[part] as Readonly<Record<string, Usual>>)[id], a = pointOf(now, glass), b = to === undefined ? null : pointOf(middleOf(to), glass);
+      return b !== null && Math.hypot(a.x - b.x, a.y - b.y) < 0.1 && Math.abs(now.size - to.size) < 1e-3 ? [] : [[id, now]];
+    }));
+    const { both, ground, air } = this.design;
+    this.design = { ...this.design, both: { ...stays('both'), ...both }, ground: { ...stays('ground'), ...ground }, air: { ...stays('air'), ...air } };
+  }
+
   /** Put one somewhere, in points of this screen. Written down only by `keep`: a drag makes many places. */
   put(id: string, at: Point, size: number, shape = this.get(id)?.shape): void {
+    this.free();
     const item = this.tracked.get(id), { glass } = this;
     const place: Placement = { ...measured(at, cornerOf(at, glass), glass), size: clamp(size, SMALLEST, LARGEST), ...(item !== undefined && hasShape(item) && shape !== undefined ? { shape } : {}) };
     const [part, key] = item === undefined ? ['both', id] as const : this.keyOf(item, this.airborne);

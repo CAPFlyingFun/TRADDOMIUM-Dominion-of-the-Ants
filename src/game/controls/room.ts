@@ -1,6 +1,7 @@
 /**
  * ROOM FOR A CONTROL: the nearest place to where it is wanted that is on the
- * screen and on top of nothing else.
+ * screen and on top of nothing else. That is for what the game places (`places.ts`).
+ * What she places herself goes wherever she likes, on the grid or off it (`onGrid`).
  *
  * Hexagons fit into one another's corners, so what counts is the shape itself and
  * not the box round it. `nested` is what makes them click together as a honeycomb.
@@ -33,7 +34,7 @@ export const APART = 4;
 const SLACK = 0.25;
 const RING = 4;
 /** A hexagon this near to a place in a honeycomb, points, goes there. */
-const MAGNET = 14;
+const MAGNET = 9;
 
 /** Which ways the sides of each shape face. The opposite sides go without saying. */
 const S = Math.sqrt(3) / 2;
@@ -90,6 +91,22 @@ export function freeSpot(want: Spot, others: readonly Spot[], room: Room): Spot 
     if (best !== null) return best;
   }
   return null;
+}
+
+/** Points between two lines of the grid. They are counted from the middle of the glass, so that both sides are alike. */
+export const GRID = 10;
+
+/**
+ * The nearest place on the grid: with the edge on a line that is nearest to the side of the glass it stands at, or in the middle third with its own middle. So a
+ * row of pieces of different sizes keeps one edge. The side of the glass itself counts as a line.
+ */
+export function onGrid(at: Spot, room: Room, step = GRID): Spot {
+  const along = (v: number, size: number, low: number, high: number): number => {
+    const middle = (low + high) / 2, third = (high - low) / 3, holds = v < low + third ? -size / 2 : v > high - third ? size / 2 : 0;
+    const line = middle + Math.round((v + holds - middle) / step) * step - holds, side = holds === 0 ? line : (holds < 0 ? low : high) - holds;
+    return Math.abs(side - v) < Math.abs(line - v) ? side : line;
+  };
+  return { ...at, x: along(at.x, at.w, room.left, room.right), y: along(at.y, at.h, room.top, room.bottom) };
 }
 
 /** The free place beside another hexagon of its kind that this one is nearly at, or null. */

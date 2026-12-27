@@ -55,6 +55,8 @@ export interface Design {
   readonly name: string;
   /** For the other hand: the stick is on the right and the buttons on the left, and so is all of it that she hasn't moved herself. */
   readonly left?: true;
+  /** Nothing the game places makes way for what she has moved (`places.ts`): she has moved it since v3.0.67. */
+  readonly free?: true;
   /** Its places are from inside the phone's own edges, as they were up to v3.0.55. */
   readonly measure?: 1;
   /** By the name a control has on the ground. */
@@ -308,7 +310,7 @@ export function readDesign(raw: unknown): Design | null {
   if (!isNumber(version)) return null;
   const read = readLooks(own(raw, 'looks')), stays = version < 3 && own(own(own(raw, 'looks'), 'needs'), 'wide') !== true;
   const looks = stays ? { ...read, needs: { ...read?.needs, corner: true as const } } : read;
-  return { name: cleanName(own(raw, 'name')), ...(own(raw, 'left') === true ? { left: true as const } : {}), ...(version < 2 ? { measure: 1 as const } : {}), ...(looks === undefined ? {} : { looks }), both: readPlaces(own(raw, 'both'), 'both'), ground: readPlaces(own(raw, 'ground'), 'ground'), air: readPlaces(own(raw, 'air'), 'air') };
+  return { name: cleanName(own(raw, 'name')), ...(own(raw, 'left') === true ? { left: true as const } : {}), ...(own(raw, 'free') === true ? { free: true as const } : {}), ...(version < 2 ? { measure: 1 as const } : {}), ...(looks === undefined ? {} : { looks }), both: readPlaces(own(raw, 'both'), 'both'), ground: readPlaces(own(raw, 'ground'), 'ground'), air: readPlaces(own(raw, 'air'), 'air') };
 }
 
 /**
@@ -339,7 +341,7 @@ export function parseDesign(text: string): Design | null {
 const tidy = (v: number): number => Number(v.toFixed(2));
 
 /** A design as text to copy or to put in a file, one control to a line. */
-export function designText({ name, left, measure, looks, ...parts }: Design, glass?: Glass): string {
+export function designText({ name, left, free, measure, looks, ...parts }: Design, glass?: Glass): string {
   const line = ([id, says]: readonly [string, object]): string => `    "${id}": { ${Object.entries(says).map(([key, v]) => `"${key}": ${JSON.stringify(typeof v === 'number' ? tidy(v) : v)}`).join(', ')} }`;
   const part = (id: keyof typeof PARTS | 'looks', from: Readonly<Record<string, object>> = parts[id as keyof typeof PARTS]): string => {
     const lines = Object.entries(from).map(line);
@@ -347,6 +349,7 @@ export function designText({ name, left, measure, looks, ...parts }: Design, gla
   };
   const head = [`  "dominionHud": ${measure ?? VERSION}`, `  "name": ${JSON.stringify(name)}`];
   if (left === true) head.push('  "left": true');
+  if (free === true) head.push('  "free": true');
   if (glass !== undefined) head.push(`  "madeOn": "${glass.wide} x ${glass.high}"`);
   if (looks !== undefined) head.push(part('looks', looks));
   return `{\n${[...head, part('both'), part('ground'), part('air')].join(',\n')}\n}\n`;

@@ -15,6 +15,7 @@ import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { heardWords } from '../sound/heard';
 import { SETTING_SPECS, SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { BUTTON_SETS, type Buttons } from './design';
+import { STICKS, type StickKind } from './thumbs';
 import { SCREENS, screenWords, type Screen } from './devices';
 import { measureGlass, thisScreen } from './glass';
 import { buildLifeTests, type LifeTrials } from './LifeTests';
@@ -377,7 +378,9 @@ export class SettingsScreen {
     this.shows.push((s) => lock.show(s.lock));
     const buttons = new Choices<Buttons>('Buttons', BUTTON_SETS, (id) => mine.change({ buttons: id }), 'Hotbar: slots for what she can do, and one button that says what it would do. One for each: Bite, Grip, Grab, Eat, Rest and Travel each have their own. Both keep the places you gave them.');
     this.shows.push((s) => buttons.show(s.buttons));
-    into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size and how clearly they show, and save, load or share a layout.').element, buttons.element, this.buildScreen(), lock.element);
+    const stick = new Choices<StickKind>('Joystick', STICKS, (id) => mine.change({ stick: id }), 'Fixed: always there, where you put it in Edit controls. Floating: hidden until your thumb lands anywhere on that half of the screen, and then right under it.');
+    this.shows.push((s) => stick.show(s.stick));
+    into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size and how clearly they show, and save, load or share a layout.').element, buttons.element, stick.element, this.buildScreen(), lock.element);
     if (tutorial !== undefined) {
       const taught = new Switch('Hints', (on) => tutorial.set(on), 'A short line when there is something new to do.');
       const go = (does: () => void) => (): void => {

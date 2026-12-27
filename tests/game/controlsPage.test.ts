@@ -51,10 +51,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Here it is about the controls as such: a button for each thing. The hotbar is `hotbarScreen.test.ts`. */
+/** Here it is about the controls as such: a button for each thing, and a stick that comes to the thumb. The hotbar is `hotbarScreen.test.ts`. */
 function each(): MineBox {
   const mine = new MineBox();
-  mine.change({ buttons: 'each' });
+  mine.change({ buttons: 'each', stick: 'floating' });
   return mine;
 }
 /** The stick as big as it was up to v3.0.56, and where: what follows is reckoned with that. */
@@ -386,6 +386,87 @@ describe('the buttons', () => {
       (host.firstElementChild as Element).dispatchEvent(e);
       expect(e.defaultPrevented).toBe(true);
     }
+  });
+});
+
+describe('a fixed stick, and a floating one', () => {
+  const ring = (): string => (host.querySelector('.stick') as HTMLElement).style.transform, away = (): boolean => (host.querySelector('.stick') as HTMLElement).classList.contains('is-away');
+  const stuck = (stick: 'fixed' | 'floating'): { c: Controls; mine: MineBox } => {
+    const mine = each();
+    mine.change({ stick });
+    const c = thumbs(mine);
+    c.read();
+    return { c, mine };
+  };
+  // Its middle is at 79, 351, and it is 75 to the rim.
+  it('is fixed to begin with', () => {
+    expect(new MineBox().now.stick).toBe('fixed');
+    expect(readMine({ stick: 'elsewhere' }).stick).toBe('fixed');
+    expect(readMine({ stick: 'floating' }).stick).toBe('floating');
+  });
+  it('fixed it never leaves its place, is always to be seen, and goes by where on it the thumb is', () => {
+    const { c } = stuck('fixed'), place = ring();
+    expect(away()).toBe(false);
+    touch(host, 'pointerdown', 1, 79, 291);
+    expect(ring()).toBe(place);
+    // Right where it was put down: 60 up of 75.
+    expect(c.read()).toMatchObject({ moveX: 0, moveY: expect.closeTo(0.8, 5), turn: 0 });
+    touch(window, 'pointermove', 1, 154, 351);
+    expect(ring()).toBe(place);
+    expect(c.read()).toMatchObject({ moveX: expect.closeTo(1, 5), moveY: expect.closeTo(0, 5) });
+    touch(window, 'pointerup', 1, 154, 351);
+    expect([c.read().moveX, ring(), away()]).toEqual([0, place, false]);
+  });
+  it('fixed it leaves the rest of that side for looking round, up by her portrait above all, but takes a thumb right beside it', () => {
+    const { c } = stuck('fixed'), place = ring();
+    touch(host, 'pointerdown', 1, 90, 80);
+    touch(window, 'pointermove', 1, 130, 80);
+    const looks = c.read();
+    expect([looks.moveX, looks.moveY]).toEqual([0, 0]);
+    expect(looks.turn).toBeGreaterThan(0);
+    expect(ring()).toBe(place);
+    touch(window, 'pointerup', 1, 130, 80);
+    touch(host, 'pointerdown', 2, 175, 351);
+    expect(c.read()).toMatchObject({ moveX: expect.closeTo(1, 5) });
+  });
+  it('floating it isn’t there until a thumb lands anywhere on that half, comes up under it, and is gone again', () => {
+    const { c } = stuck('floating');
+    expect(away()).toBe(true);
+    touch(host, 'pointerdown', 1, 460, 200);
+    expect([away(), ring()]).toEqual([false, expect.stringMatching(/^translate\(460px, 200px\)/)]);
+    expect(c.read()).toMatchObject({ moveX: 0, moveY: 0 });
+    touch(window, 'pointermove', 1, 460, 120);
+    expect(c.read().moveY).toBe(1);
+    touch(window, 'pointerup', 1, 460, 120);
+    expect(away()).toBe(true);
+    // On the other half she looks round.
+    touch(host, 'pointerdown', 2, 480, 200);
+    expect(away()).toBe(true);
+  });
+  it('floating it shows while the controls are arranged, and the choice counts at once', () => {
+    const { c, mine } = stuck('floating');
+    cockpit.panelOpen = cockpit.editing = true;
+    c.read();
+    expect(away()).toBe(false);
+    cockpit.panelOpen = cockpit.editing = false;
+    c.read();
+    expect(away()).toBe(true);
+    mine.change({ stick: 'fixed' });
+    c.read();
+    expect(away()).toBe(false);
+  });
+  it('fixed it locks at its padlock too, which stays over it', () => {
+    const { c } = stuck('fixed'), place = ring();
+    touch(host, 'pointerdown', 1, 79, 351);
+    touch(window, 'pointermove', 1, 79, 235);
+    touch(window, 'pointerup', 1, 79, 235);
+    expect(c.read()).toMatchObject({ locked: true, moveY: 1 });
+    expect(ring()).toBe(place);
+    // Pulled back from wherever the thumb is put down on it, she stops.
+    touch(host, 'pointerdown', 2, 79, 390);
+    expect(c.read().locked).toBe(true);
+    touch(window, 'pointermove', 2, 79, 428);
+    expect(c.read().locked).toBe(false);
   });
 });
 
@@ -1345,8 +1426,10 @@ describe('Edit controls', () => {
     touch(outline(id), 'pointermove', 1, 400 + dx, 200 + dy);
     touch(outline(id), end, 1, 400 + dx, 200 + dy);
   };
-  const start = (): { c: Controls; h: Hud; layout: LayoutBox } => {
+  /** Off the grid, and with something in every piece, unless it is about those two. */
+  const start = (ways = { grid: false, examples: true }): { c: Controls; h: Hud; layout: LayoutBox } => {
     boxes();
+    localStorage.setItem('dominion.arrange', JSON.stringify(ways));
     const mine = each(), layout = new LayoutBox();
     const c = thumbs(mine, layout);
     const h = new Hud({ settings: new SettingsBox(), mine, layout, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
@@ -1384,7 +1467,7 @@ describe('Edit controls', () => {
     drag('compass', 0, 5);
     const at = layout.point('compass')!;
     // Its box' middle, and not that of the outline, which is lower by half the tag. The top of the screen is what it ends at.
-    expect(outline('compass').style.transform).toBe(`translate(${at.x - 30}px, ${at.y - 20}px)`);
+    expect(outline('compass').style.transform).toBe(`translate(${at.x - 30}px, ${Number((at.y - 20).toFixed(6))}px)`);
     drag('compass', 0, -300);
     expect(layout.point('compass')!.y).toBeCloseTo(20, 5);
     drag('compass', 0, 600);
@@ -1417,7 +1500,7 @@ describe('Edit controls', () => {
   it('moves and resizes, keeps it for next time, and puts everything back at once', () => {
     const { c, layout } = start();
     drag('hop', -260, -70);
-    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 287.26, y: expect.closeTo(105.45, 5), size: 1 });
+    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 299, y: expect.closeTo(103.83, 5), size: 1 });
     slide(150);
     expect(button('jump').style.transform).toContain('scale(1.5)');
     const again = new LayoutBox();
@@ -1449,8 +1532,8 @@ describe('Edit controls', () => {
     c.read();
     const now = (): (string | undefined)[] => [button('jump').style.left, button('jump').style.top, button('jump').style.transform, button('jump').dataset.shape];
     const ground = now();
-    // Out of the way of Rest and Bite, which stand there.
-    expect(ground[0]).toBe('645px');
+    // Right where it was let go, on top of others.
+    expect(ground[0]).toBe('693px');
     expect(ground[3]).toBe('hexagon-flat');
     const up = newBody('flyer', world(0, 0), 0);
     up.mode = 'air';
@@ -1467,7 +1550,7 @@ describe('Edit controls', () => {
   });
 
   it('clicks hexagons together as a honeycomb, and keeps the pattern when all of them grow', () => {
-    const { layout } = start();
+    const { layout } = start({ grid: true, examples: true });
     spread();
     layout.use(READY.each.find((d) => d.name === 'Circles')!);
     spread();
@@ -1506,51 +1589,79 @@ describe('Edit controls', () => {
     expect(layout.point('menu')).toEqual({ x: 30, y: 410 });
   });
 
-  it('lets nothing end up on top of anything else, moved or grown', () => {
+  it('lets anything stand on top of anything else, moved or grown, and nothing else moves for it', () => {
     const { layout } = start();
     spread();
-    // Round ones: hexagons fit into each other's corners, where their boxes overlap.
-    layout.use(READY.each.find((d) => d.name === 'Circles')!);
-    spread();
-    const shown = (): typeof layout.items => layout.items.filter((i) => i.id !== 'stick' && !i.element.hidden);
-    const box = (id: string): DOMRect => layout.items.find((i) => i.id === id)!.element.getBoundingClientRect();
-    const clear = (): boolean => {
-      const all = shown().map((i) => box(i.id));
-      return all.every((a, i) => all.slice(i + 1).every((b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
-    };
-    expect(clear()).toBe(true);
-    // Hop dragged up onto Fly: red while it is there, beside it once let go.
-    touch(outline('hop'), 'pointerdown', 1, 400, 200);
-    touch(outline('hop'), 'pointermove', 1, 400, 130);
-    expect(outline('hop').classList.contains('is-blocked')).toBe(true);
-    touch(outline('hop'), 'pointerup', 1, 400, 130);
-    expect(outline('hop').classList.contains('is-blocked')).toBe(false);
-    expect(clear()).toBe(true);
-    // The pace picker, twice as big, makes itself room.
-    touch(outline('paces'), 'pointerdown', 1, 400, 200);
-    touch(outline('paces'), 'pointerup', 1, 400, 200);
+    const places = (): Record<string, unknown> => Object.fromEntries(layout.items.map((i) => [i.id, layout.point(i.id)])), before = places(), fly = layout.point('fly')!, hop = layout.point('hop')!;
+    drag('hop', fly.x - hop.x - 7, fly.y - hop.y - 3);
+    expect(layout.point('hop')).toEqual({ x: expect.closeTo(fly.x - 7, 5), y: expect.closeTo(fly.y - 3, 5) });
+    const paces = layout.point('paces')!;
+    drag('view', paces.x - layout.point('view')!.x, paces.y - layout.point('view')!.y);
+    expect(layout.point('view')).toEqual({ x: expect.closeTo(paces.x, 5), y: expect.closeTo(paces.y, 5) });
     slide(200);
-    expect(box('paces').width).toBeCloseTo(120, 1);
-    expect(clear()).toBe(true);
-    for (const i of shown()) expect(box(i.id).left >= -0.01 && box(i.id).right <= 932.01 && box(i.id).top >= -0.01 && box(i.id).bottom <= 430.01).toBe(true);
+    expect(layout.get('view')!.size).toBe(2);
+    const { hop: _, view: __, ...after } = places(), { hop: ___, view: ____, ...rest } = before;
+    expect(after).toEqual(rest);
+    // And it is all the same at the next start.
+    const again = new LayoutBox();
+    again.suit(layout.fit);
+    for (const item of layout.items) again.track({ ...item, element: document.createElement('button') });
+    for (const { id } of layout.items) expect(again.point(id), id).toEqual(layout.point(id) === undefined ? undefined : { x: expect.closeTo(layout.point(id)!.x, 1), y: expect.closeTo(layout.point(id)!.y, 1) });
   });
 
-  it('keeps what has one place for both layouts clear of the buttons of both', () => {
+  it('gives a finger the smaller of two that lie on each other', () => {
     const { layout } = start();
+    drag('view', layout.point('hop')!.x - layout.point('view')!.x, layout.point('hop')!.y - layout.point('view')!.y);
+    expect(Number(outline('view').style.zIndex)).toBeGreaterThan(Number(outline('hop').style.zIndex));
+  });
+
+  it('shows the other layout’s buttons while something is held that has one place for both', () => {
+    start();
     spread();
-    layout.use(READY.each.find((d) => d.name === 'Circles')!);
-    spread();
-    // Where Grab is on the ground, Land is in the air, and Grab itself is over it, where Eat is on the ground. Bite and Grip are in the same place in both.
     touch(outline('view'), 'pointerdown', 1, 400, 200);
-    expect([...ui.querySelectorAll('.arrange-ghost')].map((g) => g.textContent).sort()).toEqual(['', '', '', '', '', '', 'Eat']);
-    touch(window, 'pointerup', 1, 400, 200);
     touch(outline('view'), 'pointerup', 1, 400, 200);
-    const view = layout.point('view')!;
-    drag('view', 800 - view.x, 380 - view.y);
-    const at = layout.point('view')!, land = layout.spots('air').find((s) => s.label === 'Land')!;
-    expect(Math.abs(at.x - land.x) >= 69.7 || Math.abs(at.y - land.y) >= 59.7).toBe(true);
+    expect(ui.querySelectorAll('.arrange-ghost').length).toBe(7);
     drag('hop', 0, -1);
     expect(ui.querySelector('.arrange-ghost')).toBeNull();
+  });
+
+  it('shows what is really there, with the name of what isn’t, and an example in everything when asked to', () => {
+    const { c } = start({ grid: false, examples: false }), names = (): string[] => [...ui.querySelectorAll('.arrange-item:not([hidden]) .arrange-name')].map((n) => n.textContent!).filter((n) => n !== '');
+    c.read();
+    expect(part('hud-alert').classList.contains('is-absent')).toBe(true);
+    expect([part('hud-aim').hidden, part('hud-loading').hidden]).toEqual([true, true]);
+    expect(names()).toEqual(expect.arrayContaining(['Messages', 'Quests']));
+    const examples = ui.querySelector('[data-way="examples"]') as HTMLElement;
+    expect(examples.getAttribute('aria-pressed')).toBe('false');
+    examples.click();
+    c.read();
+    expect([part('hud-alert').classList.contains('is-absent'), part('hud-aim').hidden, part('hud-loading').textContent]).toEqual([false, false, 'Loading land nearby']);
+    expect(names()).toEqual([]);
+    examples.click();
+    c.read();
+    expect([part('hud-alert').classList.contains('is-absent'), part('hud-aim').hidden, part('hud-loading').hidden]).toEqual([true, true, true]);
+    part('arrange-done').click();
+    expect([part('hud-alert').hidden, part('hud-alert').classList.contains('is-absent')]).toEqual([true, false]);
+  });
+
+  it('goes from line to line on the grid, by the edge that is nearest to the side of the screen, and right to that side', () => {
+    const { layout } = start({ grid: true, examples: true }), edges = (id: string): number[] => {
+      const { x, y } = layout.point(id)!;
+      return [x - 30, x + 30, y - 20, y + 20].map((v, i) => ((v - (i < 2 ? 466 : 215)) % 10 + 10) % 10);
+    };
+    expect(part('arrange').classList.contains('has-grid')).toBe(true);
+    // Lower right: by its right and lower edge. In the middle by its middle.
+    layout.put('menu', { x: 700, y: 330 }, 1);
+    drag('menu', 23, 17);
+    expect([edges('menu')[1], edges('menu')[3]]).toEqual([expect.closeTo(0, 5), expect.closeTo(0, 5)]);
+    drag('menu', 466 - layout.point('menu')!.x + 3, 215 - layout.point('menu')!.y - 4);
+    expect(layout.point('menu')).toEqual({ x: 466, y: 215 });
+    drag('menu', 5000, -5000);
+    expect(layout.point('menu')).toEqual({ x: 902, y: 20 });
+    (ui.querySelector('[data-way="grid"]') as HTMLElement).click();
+    drag('menu', -101.5, 33.25);
+    expect(layout.point('menu')).toEqual({ x: expect.closeTo(800.5, 5), y: expect.closeTo(53.25, 5) });
+    expect(JSON.parse(localStorage.getItem('dominion.arrange')!)).toEqual({ grid: false, examples: true });
   });
 
   it('fades whatever the open paces lie over, and brings it back', () => {
@@ -1679,7 +1790,7 @@ describe('Edit controls', () => {
       await later();
       expect(said()).toMatch(/^Copied/);
       const text = board;
-      expect(JSON.parse(text)).toMatchObject({ dominionHud: 3, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 287, y: 33.83, size: 1, shape: 'hexagon-flat' } } });
+      expect(JSON.parse(text)).toMatchObject({ dominionHud: 3, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 239, y: 33.83, size: 1, shape: 'hexagon-flat' } } });
       press('Load Honeycomb');
       shelf('clip').click();
       await later();
@@ -1843,9 +1954,13 @@ describe('what she can do in a fight, on its buttons', () => {
     for (const id of ['grip', 'bite'] as const) cockpit.abilities.offer(id, false, false);
     c.read();
     expect(button('grip').hidden).toBe(true);
+    // With nothing to grip there is only an outline of it, unless there is to be an example in everything.
     cockpit.panelOpen = cockpit.editing = true;
     c.read();
-    expect([button('grip').hidden, button('grip').dataset.state]).toEqual([false, 'ready']);
+    expect([button('grip').hidden, button('grip').classList.contains('is-absent')]).toEqual([false, true]);
+    cockpit.examples = true;
+    c.read();
+    expect([button('grip').hidden, button('grip').classList.contains('is-absent'), button('grip').dataset.state]).toEqual([false, false, 'ready']);
   });
 
   it('Grip fills its ring, becomes Release with no finger on it, and a tap lets go', () => {
