@@ -23,11 +23,11 @@
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { poseOf, type AntBody } from '../ants/body';
-import { MARCH, RUSH } from '../ants/paces';
 import { goesFor } from '../colony/calls';
 import type { Colony } from '../colony/Colony';
 import type { Activity, CallNow } from '../colony/contract';
 import { floorOf } from '../colony/errands';
+import { ALERT, DAILY, FASTEST, URGENT } from '../colony/gaits';
 import { dice } from '../colony/mind';
 import { restPlaces } from '../colony/places';
 import { Walker, type Body } from '../colony/Walker';
@@ -390,7 +390,7 @@ export class Guards {
   private *follows(m: Mind): Generator<undefined, void> {
     const { w, f } = m, { company, options: { colony } } = this, roll = this.roll(m);
     // Out of a worm's tunnel first, if that is where she is and she who is followed isn't.
-    yield* w.passes(company.isOpen ? colony.wayOut(w) : [], MARCH);
+    yield* w.passes(company.isOpen ? colony.wayOut(w) : [], URGENT);
     for (;;) {
       w.doing = 'escorts';
       // At home, in a room or a tunnel, they don't stand about in everybody's way.
@@ -406,7 +406,7 @@ export class Guards {
     const beds = restPlaces(colony.nest.plan, colony.site.seed, w.n, w.n).map((p) => floorOf(colony, p)).filter((p) => w.farFrom(p) < 45 && Math.hypot(p.at.wx - her.at.wx, p.height - her.height, p.at.wz - her.at.wz) > 2.2 && !colony.isTaken(p.at, p.height, w));
     const [bed] = beds.sort((a, b) => Math.hypot(a.at.wx - her.at.wx, a.height - her.height, a.at.wz - her.at.wz) - Math.hypot(b.at.wx - her.at.wx, b.height - her.height, b.at.wz - her.at.wz));
     if (bed !== undefined) {
-      const goes = w.goes(bed, 0.7);
+      const goes = w.goes(bed, 0.7, () => (w.farFrom(this.f.her) > 10 ? ALERT : DAILY));
       while (stays() && goes.next().done !== true) yield;
     }
     w.forget();
@@ -467,10 +467,10 @@ export class Guards {
       const { at, height } = foe.pose, dx = her.at.wx - at.wx, dz = her.at.wz - at.wz, far = Math.hypot(dx, dz) || 1, side = ((w.n % 3) - 1) * 0.9, near = Math.min(BETWEEN, far * 0.5);
       const to: Place = { at: world(at.wx + (dx * near - dz * side) / far, at.wz + (dz * near + dx * side) / far), height };
       w.doing = 'fights';
-      if (w.farFrom(to) > 14) w.chase(to, RUSH, 4);
+      if (w.farFrom(to) > 14) w.chase(to, FASTEST, 4);
       else if (w.flatTo(to) > 0.5) {
         w.forget();
-        w.straightTo(to, RUSH, Math.min(1, w.flatTo(to)));
+        w.straightTo(to, FASTEST, Math.min(1, w.flatTo(to)));
       } else if (w.faces(v3(at.wx - w.body.at.wx, 0, at.wz - w.body.at.wz), 5)) w.stop();
       yield;
     }
@@ -490,16 +490,16 @@ export class Guards {
     yield* w.turns(v3(this.f.her.at.wx - w.body.at.wx, 0, this.f.her.at.wz - w.body.at.wz), 3);
     yield* w.stays(1 + (w.n % 3) * 0.8);
     w.doing = 'returns';
-    yield* w.passes(colony.wayOut(w), MARCH);
+    yield* w.passes(colony.wayOut(w), DAILY);
     for (;;) {
       const home = this.homeOf(w), { at } = w.body, dx = home.at.wx - at.wx, dz = home.at.wz - at.wz, far = Math.hypot(dx, dz);
       if (far < A_WAY && colony.site.name === home.name) {
-        yield* w.goes(this.hall(w), 1.2, () => MARCH);
+        yield* w.goes(this.hall(w), 1.2);
         yield* w.stays(5);
         continue;
       }
       const to = world(at.wx + (dx / far) * Math.min(far, A_WAY), at.wz + (dz / far) * Math.min(far, A_WAY));
-      if (!(yield* w.goes({ at: to, height: colony.heightAt(to) }, 3, () => MARCH))) yield* w.stays(1);
+      if (!(yield* w.goes({ at: to, height: colony.heightAt(to) }, 3))) yield* w.stays(1);
     }
   }
 

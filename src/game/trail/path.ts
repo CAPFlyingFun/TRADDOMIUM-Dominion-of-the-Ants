@@ -1,9 +1,9 @@
 /**
  * THE LINE A TRAIL OF SCENT LIES ON, from her feet to where she is to go. In a nest it runs along the floor of the tunnels
- * (`nest/ways.ts`). Outside it goes over the ground the way ants lay theirs: roughly straight, never quite, over pebbles and
- * twigs, and round what stands up too high to be walked over without a thought.
+ * (`nest/ways.ts`). Outside it goes straight over the ground, over pebbles and twigs, and the shortest way round what stands up too
+ * high to be walked over without a thought (`round.ts`): a trail that winds without a reason only looks lost (Joshua, 2026-12-27).
  *
- * It is felt out step by step, so that a frame does a little of it (`grow`). What there is of it can be shown already.
+ * It is felt out bit by bit, so that a frame does a little of it (`grow`). What there is of it can be shown already.
  *
  * Pure.
  */
@@ -12,6 +12,7 @@ import type { Nest } from '../nest/Nest';
 import type { NestWays } from '../nest/ways';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import { normalize, set, v3, type Vec3 } from '../vec';
+import { alongIt, lengthOf, wayRound, type Flat, type RoomAt } from './round';
 
 /** Somewhere on the line: x = wx, y = height, z = wz, the way up from what it lies on, and how far along it is, cm. */
 export interface Step {
@@ -36,16 +37,14 @@ export interface PathWorld {
 
 /** How far one step goes, cm, over the ground and in a tunnel. */
 const STRIDE = 1, SHORT = 0.7;
-/** What stands higher than this over the ground, cm, is gone round, and with so much room to the side. */
-const TALL = 1.3, ROOM = 0.3;
-/** How far it swings to either side, radians, and how long a swing is, over 2 pi, cm. None of it so near either end. */
-const SWINGS = 0.42, SWING = 4.4, CALM = 5;
-/** Which ways are tried when the straight one is shut, radians. The side it went round last comes first. */
-const TURNS = [0, 0.45, 0.9, 1.35, 1.8, 2.3] as const;
-/** It goes on hugging what it goes round for so many steps, or it would turn back into it. */
-const HUGS = 3;
-/** How near is there, cm. */
-const THERE = 1.1;
+/** What stands higher than this over the ground, cm, is gone round. */
+const TALL = 1.3;
+/** So far it looks ahead before it goes on, cm, and so much of that it goes before it looks again: it bends in good time, and not when it is there. */
+const LOOKS = 42, GOES = 20;
+/** It turns no sharper than an ant does, radians a step, and makes for what is so far ahead on its way, cm. */
+const BEND = 0.55, LEADS = 1.6;
+/** How near is there, cm. At the goal itself whatever stands there is what she wants, so nothing is gone round so near to it. */
+const THERE = 1.1, AT_IT = 2.5;
 /** Twice as many steps as the straight way takes, and some: whoever isn't there by then is walled in, and the line ends. */
 const PATIENCE = 2.2, SPARE = 40;
 
@@ -131,14 +130,12 @@ export class TrailPath {
   // ---- Over the ground --------------------------------------------------------
 
   private *over(from: Place, { surface, heightAt }: PathWorld): Generator<undefined, void> {
-    const { at: goal } = this.to, spot = { wx: from.at.wx, wz: from.at.wz }, straight = Math.hypot(goal.wx - spot.wx, goal.wz - spot.wz), most = (straight / STRIDE) * PATIENCE + SPARE;
-    // The same swings for the same goal, wherever she comes from.
-    const phase = (goal.wx * 0.37 + goal.wz * 0.61) % (2 * Math.PI);
+    const { at: goal } = this.to, spot = { x: from.at.wx, z: from.at.wz }, straight = Math.hypot(goal.wx - spot.x, goal.wz - spot.z), most = (straight / STRIDE) * PATIENCE + SPARE;
     this.long = straight;
-    /** Whether there is room to go through here at an ant's height. */
-    const open = (x: number, z: number): boolean => {
+    /** How much room there is here at an ant's height. */
+    const room: RoomAt = (x, z) => {
       const p = { wx: x, wz: z } as WorldPoint;
-      return surface.nearest(p, heightAt(p) + TALL, hit).distance > ROOM;
+      return surface.nearest(p, heightAt(p) + TALL, hit).distance;
     };
     /** On top of whatever lies here. */
     const down = (x: number, z: number): void => {
@@ -152,41 +149,30 @@ export class TrailPath {
       if (hit.normal.y < 0.2) set(hit.normal, 0, 1, 0);
       this.lay(x, y, z, normalize(hit.normal));
     };
-    down(spot.wx, spot.wz);
+    down(spot.x, spot.z);
     yield;
-    let side = 1, hugs = 0, lean = 0;
-    for (let i = 0; i < most; i += 1) {
-      const dx = goal.wx - spot.wx, dz = goal.wz - spot.wz, left = Math.hypot(dx, dz);
+    let heading: number | null = null;
+    for (let i = 0; i < most;) {
+      const left = Math.hypot(goal.wx - spot.x, goal.wz - spot.z);
       if (left < THERE) break;
-      const gone = i * STRIDE, calm = Math.min(1, gone / CALM, Math.max(0, left - THERE) / CALM), swing = SWINGS * calm * (Math.sin(gone / SWING + phase) + 0.4 * Math.sin(gone / (SWING * 0.43) + phase * 2));
-      const ahead = Math.atan2(dz, dx) + (hugs > 0 ? 0 : swing), step = Math.min(STRIDE, left);
-      let way: number | null = null;
-      // At the goal itself whatever stands there is what she wants.
-      if (left < 2.5) way = Math.atan2(dz, dx);
-      else for (const turn of TURNS) {
-        for (const s of turn === 0 ? [1] : [side, -side]) {
-          // Still going round something it first looks back toward the goal, no farther than it has to.
-          const a = ahead + s * turn;
-          if (!open(spot.wx + Math.cos(a) * step, spot.wz + Math.sin(a) * step)) continue;
-          way = a;
-          if (turn > 0) {
-            side = s;
-            hugs = HUGS;
-          } else hugs = Math.max(0, hugs - 1);
-          break;
-        }
-        if (way !== null) break;
+      const far = Math.min(LOOKS, left - AT_IT), end = { x: spot.x + ((goal.wx - spot.x) * far) / left, z: spot.z + ((goal.wz - spot.z) * far) / left };
+      const line = far <= STRIDE ? null : yield* wayRound(spot, end, { x: goal.wx, z: goal.wz }, room);
+      // The last bit is straight at it.
+      const way: Flat[] = [{ ...spot }, ...(line ?? [{ x: goal.wx, z: goal.wz }])], long = lengthOf(way);
+      // All of a way round is gone, and of a straight one only the first part.
+      const goes = line === null || line.length > 1 ? long : Math.min(long, Math.max(GOES, long - (LOOKS - GOES)));
+      for (let gone = 0; gone < goes - 1e-6 && i < most; i += 1) {
+        const step = Math.min(STRIDE, goes - gone), to = alongIt(way, Math.min(long, gone + step + LEADS)), want = Math.atan2(to.z - spot.z, to.x - spot.x);
+        // Its first step may go anywhere.
+        const bend: number = heading === null ? 0 : Math.atan2(Math.sin(want - heading), Math.cos(want - heading));
+        heading = heading === null ? want : heading + Math.max(-BEND, Math.min(BEND, bend));
+        spot.x += Math.cos(heading) * step;
+        spot.z += Math.sin(heading) * step;
+        gone += step;
+        down(spot.x, spot.z);
+        yield;
+        if (Math.hypot(goal.wx - spot.x, goal.wz - spot.z) < THERE) break;
       }
-      // Shut in on all sides: straight through, for she can climb it.
-      way ??= Math.atan2(dz, dx);
-      // It turns no sharper than an ant does.
-      if (i === 0) lean = way;
-      const bend = Math.atan2(Math.sin(way - lean), Math.cos(way - lean));
-      lean += hugs > 0 ? bend : bend * 0.6;
-      spot.wx += Math.cos(lean) * step;
-      spot.wz += Math.sin(lean) * step;
-      down(spot.wx, spot.wz);
-      yield;
     }
     this.long = this.end;
   }

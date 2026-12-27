@@ -138,8 +138,9 @@ describe('ten minutes of their lives', () => {
     });
     expect(colony.doings).toHaveLength(12);
     let few = Infinity, last = colony.doings.map((d) => d.at), jump = 0, lowest = Infinity, frame = 0, away = 0;
-    const went = last.map(() => 0);
+    const went = last.map(() => 0), speeds: number[] = [];
     await life.run(600, () => {
+      if (frame % 30 === 0) for (const { pose } of colony.ants()) if (pose.speed > 0.1) speeds.push(pose.speed);
       const now = colony.doings;
       for (const d of now) did.set(d.name, (did.get(d.name) ?? new Set()).add(d.doing));
       if ((frame += 1) % 200 === 0) few = Math.min(few, new Set(now.map((d) => d.doing)).size);
@@ -159,7 +160,11 @@ describe('ten minutes of their lives', () => {
     expect(new Set([...did.values()].map((all) => [...all].sort().join())).size).toBeGreaterThan(5);
     // By the clock they are moved every sixth frame: no farther than they could have run, and over the rim of a mouth.
     expect(jump).toBeLessThan(sprintSpeedOf('worker', DEFAULT_SETTINGS) * 0.05 * 6 + 6);
-    expect(Math.min(...went)).toBeGreaterThan(100);
+    expect(Math.min(...went)).toBeGreaterThan(60);
+    // A day in the colony goes at a walk (Joshua, 2026-12-27: they shot about like little missiles).
+    speeds.sort((a, b) => a - b);
+    expect(speeds[Math.floor(speeds.length * 0.5)]).toBeLessThan(2.4);
+    expect(speeds[Math.floor(speeds.length * 0.98)]).toBeLessThan(5.2);
     expect(lowest).toBeGreaterThan(-60);
     // They brought seeds, none of them from right by the nest, and no more are gone than may be.
     expect(brought.length).toBeGreaterThan(3);
@@ -261,7 +266,7 @@ describe('something dead lies down a worm’s tunnel', () => {
       }
     });
     expect(cuts.length).toBeGreaterThan(0);
-    expect(deepest).toBeGreaterThan(5);
+    expect(deepest).toBeGreaterThan(4.5);
     expect(stray).toBeLessThan(2.5);
     expect(out).toBeGreaterThan(0);
   }, 60_000);

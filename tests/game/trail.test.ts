@@ -61,20 +61,65 @@ describe('a trail over the ground', () => {
     return { world: w, path: TrailPath.outside({ at: world(OX + from, OZ), height: 0 }, { at: world(OX + to, OZ), height: 0 }, w) };
   };
 
-  it('goes there, never quite straight, and no long way round', () => {
-    const { path } = lay([]);
+  /** How often it turns from one side to the other, by more than a little: what a winding trail does and a straight one doesn't. */
+  const weaves = ({ steps }: TrailPath): number => {
+    let was = 0, n = 0;
+    for (let i = 4; i < steps.length - 4; i += 1) {
+      const a = steps[i - 4].at, b = steps[i].at, c = steps[i + 4].at, turn = Math.atan2((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z));
+      if (Math.abs(turn) < 0.12 || Math.sign(turn) === was) continue;
+      if (was !== 0) n += 1;
+      was = Math.sign(turn);
+    }
+    return n;
+  };
+  const past = (path: TrailPath, x: number, z: number): number => Math.min(...path.steps.map(({ at }) => Math.hypot(at.x - OX - x, at.z - OZ - z)));
+
+  it('goes straight there where nothing stands in its way', () => {
+    const { path } = lay([rod(12, 0.4, -8, 12, 0.4, 8, 0.4)]);
     path.grow(Infinity, never);
     const last = path.steps[path.steps.length - 1];
     expect(Math.hypot(last.at.x - OX - 40, last.at.z - OZ)).toBeLessThan(1.2);
-    expect(path.long).toBeLessThan(40 * 1.2);
-    expect(Math.max(...path.steps.map((s) => Math.abs(s.at.z - OZ)))).toBeGreaterThan(0.4);
+    // Over a stick, and that is all.
+    expect(path.long).toBeLessThan(42.5);
+    expect(Math.max(...path.steps.map((s) => Math.abs(s.at.z - OZ)))).toBeLessThan(0.05);
   });
 
-  it('goes round what stands in its way, and over what is low', () => {
-    const trunk = rod(20, -2, 0, 20, 30, 0, 4), twig = rod(8, 0.2, -30, 8, 0.2, 30, 0.3), { path } = lay([trunk, twig]);
+  it('goes the shortest way round what stands in it, on the side where that is, and over what is low', () => {
+    // The trunk stands a little to the left of the way, so to the right of it is shorter.
+    const trunk = rod(20, -2, -1.5, 20, 30, -1.5, 4), twig = rod(8, 0.2, -30, 8, 0.2, 30, 0.3), { path } = lay([trunk, twig]);
     path.grow(Infinity, never);
-    for (const { at } of path.steps) expect(Math.hypot(at.x - OX - 20, at.z - OZ)).toBeGreaterThan(4);
+    expect(past(path, 20, -1.5)).toBeGreaterThan(4);
+    expect(past(path, 20, -1.5)).toBeLessThan(5.2);
+    expect(path.steps.every((s) => s.at.z - OZ > -0.4)).toBe(true);
     expect(Math.max(...path.steps.filter((s) => Math.abs(s.at.x - OX - 8) < 0.4).map((s) => s.at.y))).toBeGreaterThan(0.3);
+    expect(path.steps[path.steps.length - 1].at.x - OX).toBeGreaterThan(38);
+    // A string round it would be some 41 cm, and over the twig a little more.
+    expect(path.long).toBeLessThan(43);
+    // It turns out, round and back, once each.
+    expect(weaves(path)).toBeLessThanOrEqual(2);
+  });
+
+  it('bends in good time before something big, and finds its way round a whole tree', () => {
+    const { path } = lay([rod(60, -2, 0, 60, 90, 0, 28)], 0, 140);
+    path.grow(Infinity, never);
+    expect(past(path, 60, 0)).toBeGreaterThan(27.9);
+    // Half way round it on the outside and straight to and fro is 151 cm.
+    expect(path.long).toBeLessThan(162);
+    expect(weaves(path)).toBeLessThanOrEqual(3);
+  });
+
+  it('goes between the stems of a meadow without winding, and touches none', () => {
+    const stems = Array.from({ length: 90 }, (_, i) => ({ x: 6 + ((i * 7.31) % 88), z: ((i * 3.77) % 24) - 12, r: 0.08 + 0.05 * (i % 4) })), { path } = lay(stems.map(({ x, z, r }) => rod(x, -1, z, x, 14, z, r)), 0, 100);
+    path.grow(Infinity, never);
+    expect(path.long).toBeLessThan(105);
+    for (const { x, z, r } of stems) expect(past(path, x, z)).toBeGreaterThan(r);
+    expect(Math.max(...path.steps.map((s) => Math.abs(s.at.z - OZ)))).toBeLessThan(4.5);
+  });
+
+  it('goes through where it is shut in, for she can climb it, and comes to an end', () => {
+    const ring = Array.from({ length: 24 }, (_, i) => rod(5 * Math.cos((i * Math.PI) / 12), -1, 5 * Math.sin((i * Math.PI) / 12), 5 * Math.cos((i * Math.PI) / 12), 9, 5 * Math.sin((i * Math.PI) / 12), 0.7)), { path } = lay(ring);
+    path.grow(Infinity, never);
+    expect(path.done).toBe(true);
     expect(path.steps[path.steps.length - 1].at.x - OX).toBeGreaterThan(38);
   });
 
@@ -85,7 +130,10 @@ describe('a trail over the ground', () => {
     expect(path.end).toBeLessThan(23);
     const was = path.steps.length;
     path.grow(60, () => true);
-    expect(path.steps.length).toBe(was + 1);
+    expect(path.steps.length - was).toBeLessThanOrEqual(1);
+    // Never much of the world at once, or a frame would stand still.
+    for (let i = 0; i < 400 && path.end < 60; i += 1) path.grow(60, () => true);
+    expect(path.end).toBeGreaterThanOrEqual(60);
   });
 });
 

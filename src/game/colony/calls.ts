@@ -1,5 +1,6 @@
 /**
- * SOMEBODY CALLS FOR HELP, and those who heard it come: from where they really are, on their own feet, as fast as they can run.
+ * SOMEBODY CALLS FOR HELP, and those who heard it come: from where they really are, on their own feet, running while it is far and
+ * slower as they come near (`gaits.ts`).
  * There they stand by her, and as soon as there is something to bite they are at it (`Hunt` in `fight/contract.ts`). When it is
  * over, or nothing has come of it for a while, they go back to what they were at.
  *
@@ -7,11 +8,11 @@
  */
 import { world } from '../../engine/world/coords';
 import type { AntBody } from '../ants/body';
-import { MARCH, RUSH } from '../ants/paces';
 import type { Hunt } from '../fight/contract';
 import type { Place } from '../trail/path';
 import { v3, type Vec3 } from '../vec';
 import { QUIET, type Call, type CallNow } from './contract';
+import { ALERT, DAILY } from './gaits';
 import { COLONY_NUMBERS } from './mind';
 import type { Body, Walker } from './Walker';
 
@@ -38,10 +39,11 @@ export function goesFor(w: Walker, hunt: Hunt, there: boolean): 'holds' | 'comes
   if (to === null) return null;
   const goal: Place = { at: world(to.x, to.z), height: to.y };
   w.doing = there ? 'fights' : 'answers';
-  if (w.farFrom(goal) < numbers.there * 2 && w.close) {
+  const far = w.farFrom(goal), pace = w.hastens(far);
+  if (far < numbers.there * 2 && w.close) {
     w.forget();
-    w.straightTo(goal, RUSH);
-  } else w.chase(goal, RUSH, 7);
+    w.straightTo(goal, pace);
+  } else w.chase(goal, pace, 7);
   return 'comes';
 }
 
@@ -89,7 +91,7 @@ export class CallState {
   /** Seconds until she is there, by how far it still is. */
   readonly secondsOf = (w: Walker): number => {
     const caller = this.scene.caller(this.call.by), left = w.toGo > 0 ? w.toGo : caller === null ? 0 : w.farFrom(caller);
-    return left / w.runs;
+    return w.hurries(left);
   };
 
   /** What one of those who come does. */
@@ -114,17 +116,17 @@ export class CallState {
       }
       const out = scene.wayOut(w.body);
       if (hunt === null && out.length > 0) {
-        yield* w.passes(out, MARCH);
+        yield* w.passes(out, ALERT);
         yield;
         continue;
       }
       // By her side, in a ring round her, and out of her way.
       const turn = 0.9 + place * 1.9, ring = 2.4 + 0.5 * (place % 2), side: Place = { at: world(her.at.wx + Math.cos(turn) * ring, her.at.wz + Math.sin(turn) * ring), height: her.height };
       w.doing = 'answers';
-      if (far > numbers.there * 2) w.chase({ at: her.at, height: her.height }, RUSH, 7);
+      if (far > numbers.there * 2) w.chase({ at: her.at, height: her.height }, w.hastens(far), 7);
       else if (w.flatTo(side) > (w.body.speed > 0.3 ? 0.5 : 1.8)) {
         w.forget();
-        w.straightTo(side, w.flatTo(side) > 4 ? RUSH : MARCH, Math.min(1, w.flatTo(side) / 1.2));
+        w.straightTo(side, w.flatTo(side) > 4 ? ALERT : DAILY, Math.min(1, w.flatTo(side) / 1.2));
       } else {
         yield* w.turns(v3(her.at.wx - w.body.at.wx, 0, her.at.wz - w.body.at.wz));
         yield* w.rests();

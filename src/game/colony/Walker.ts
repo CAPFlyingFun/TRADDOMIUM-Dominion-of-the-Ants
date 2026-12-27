@@ -15,7 +15,7 @@ import { newBody, STILL, type AntBody } from '../ants/body';
 import { bodyLength, type AntKindId } from '../ants/kinds';
 import { stepAnt } from '../ants/motion';
 import { notesOf } from '../ants/notes';
-import { allowedSpeed, MARCH, RUSH, shareOfTop } from '../ants/paces';
+import { allowedSpeed, shareOfTop } from '../ants/paces';
 import type { Repose } from '../ants/repose';
 import { tire } from '../ants/stamina';
 import { speedWith } from '../carry/weight';
@@ -25,6 +25,7 @@ import type { PathWorld, Place } from '../trail/path';
 import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import { clamber, isLittered } from './clamber';
 import type { Activity, Wish } from './contract';
+import { ALERT, DAILY, eased, FASTEST, HASTE, hastes, isWinded, URGENT } from './gaits';
 import { Route, type Trodden, type Way } from './route';
 
 /** Somebody who may be in her way. */
@@ -51,6 +52,8 @@ export interface Grounds {
 const AHEAD = 1.9, LOST = 4.5;
 /** Seconds without getting on before she tries another way, and so often before she gives it up. */
 const PATIENCE = 0.9, TRIES = 9;
+/** cm/s. One who goes slower than this has more of it. */
+const BRISK = 3.5;
 /** From the second try on she pulls herself through: so many cm right along her way, over whatever it was, and so fast against her walk. */
 const PULLS = 2.6, SLOWLY = 0.55;
 /** Whoever is moved along by the clock gets on as fast as one who has to go round things. */
@@ -110,6 +113,9 @@ export class Walker {
   private readonly was = { wx: 0, wz: 0, height: 0, since: 0, tries: 0 };
   /** She has come to stand and needs no more steps. */
   private stands = false;
+  /** The pace she really goes at: it comes to the one she wants. And she has run herself short of breath. */
+  private gait = 0;
+  private winded = false;
   /** Her breath has been seen to in this tick: by the step she took, or by the animal she hangs on to. */
   private breathed = false;
 
@@ -132,8 +138,20 @@ export class Walker {
   }
 
   /** How fast she gets on when she runs, cm/s. */
-  get runs(): number {
-    return this.speed(RUSH) * REAL;
+  private get runs(): number {
+    return this.speed(FASTEST) * REAL;
+  }
+
+  /** About how long she takes for so many cm when she hurries (`hastens`), s. */
+  hurries(left: number): number {
+    const walks = Math.min(left, HASTE.walks), marches = Math.min(left, HASTE.runs) - walks;
+    return (walks / this.speed(ALERT) + marches / this.speed(URGENT) + (left - walks - marches) / this.speed(FASTEST)) / REAL;
+  }
+
+  /** The pace at which she hurries to something so far off, cm. */
+  hastens(far: number): number {
+    this.winded = isWinded(this.body.stamina, this.winded);
+    return hastes(far, this.winded);
   }
 
   farFrom({ at, height }: Body): number {
@@ -207,7 +225,7 @@ export class Walker {
     const { body } = this;
     if (this.stands) return;
     if (this.close) {
-      this.step(null, 0, MARCH);
+      this.step(null, 0, DAILY);
       this.stands = body.speed === 0 && body.mode === 'surface';
     } else {
       body.speed = 0;
@@ -216,7 +234,7 @@ export class Walker {
   }
 
   /** She goes there. `near`: how near to it is there, cm, over the ground. False: there is no getting there. */
-  *goes(to: Place, near = 0.8, pace: () => number = () => MARCH): Generator<undefined, boolean> {
+  *goes(to: Place, near = 0.8, pace: () => number = () => DAILY): Generator<undefined, boolean> {
     this.route = this.find(to);
     this.stopsAt = near * 0.9;
     const { body } = this;
@@ -226,10 +244,10 @@ export class Walker {
         this.route = null;
         return true;
       }
-      const went = this.onward(pace());
+      const now = pace(), went = this.onward(now), patience = PATIENCE * Math.max(1, BRISK / this.speed(now));
       if (went === 'over') {
         // At the end of it, and not there: the last bit straight on.
-        if (this.close && this.flatTo(to) > near) this.straightTo(to, pace());
+        if (this.close && this.flatTo(to) > near) this.straightTo(to, now);
         else {
           this.route = null;
           return true;
@@ -242,7 +260,7 @@ export class Walker {
         best = left;
         since = 0;
       }
-      if (this.route !== null && since <= PATIENCE && this.route.off <= LOST) continue;
+      if (this.route !== null && since <= patience && this.route.off <= LOST) continue;
       if ((tries += 1) > TRIES) {
         this.tale.push(`gave up, ${this.doing}, ${left.toFixed(1)} cm left, ${since.toFixed(1)} s without getting on, ${this.route?.off.toFixed(1)} cm off it, ${this.close ? 'near' : 'far'}, ${this.inNest ? 'in' : 'out'} at ${body.at.wx.toFixed(1)} ${body.height.toFixed(1)} ${body.at.wz.toFixed(1)} up ${body.up.y.toFixed(2)} ${body.mode}, to ${to.at.wx.toFixed(1)} ${to.at.wz.toFixed(1)}`);
         this.route = null;
@@ -311,7 +329,7 @@ export class Walker {
     normalize(set(out, out.x, 0, out.z), body.forward);
     if (!isLittered(surface, body, out, length)) return this.straightTo(to, pace);
     const at = v3(body.at.wx, body.height, body.at.wz), up = copy(v3(), body.up), forward = copy(v3(), body.forward);
-    const goes = Math.min(far, (body.speed + (this.speed(pace) - body.speed) * (1 - Math.exp(-this.dt / STARTS))) * this.dt);
+    const goes = Math.min(far, (body.speed + (this.speed(this.quickens(pace)) - body.speed) * (1 - Math.exp(-this.dt / STARTS))) * this.dt);
     clamber(surface, out, goes, length, this.dt, at, up, forward);
     this.shift(at, up, forward, goes);
   }
@@ -322,7 +340,8 @@ export class Walker {
     this.route = null;
     for (const { x, y, z } of places) {
       const to: Place = { at: world(x, z), height: y };
-      for (let t = 0; t < PATIENCE * 2 && this.farFrom(to) > PASSED; t += this.dt) {
+      const most = Math.max(PATIENCE * 2, (this.farFrom(to) * 3) / this.speed(pace));
+      for (let t = 0; t < most && this.farFrom(to) > PASSED; t += this.dt) {
         this.straightTo(to, pace);
         yield;
       }
@@ -341,9 +360,14 @@ export class Walker {
     return this.flatTo(to) < near && Math.abs(to.height - this.body.height) < Math.max(2, near);
   }
 
+  /** Nobody is at once as fast as she wants to be. */
+  private quickens(pace: number): number {
+    return (this.gait = eased(this.gait, pace, this.body.speed < 0.05, Math.min(STEP, this.dt)));
+  }
+
   private speed(pace: number): number {
     const { kind, weighs, grounds: { settings } } = this;
-    return allowedSpeed(kind, pace, this.body.spent, settings) * (weighs > 0 ? speedWith(weighs, kind, settings) : 1);
+    return allowedSpeed(this.body, pace, this.body.spent, settings) * (weighs > 0 ? speedWith(weighs, kind, settings) : 1);
   }
 
   private onward(pace: number): 'goes' | 'waits' | 'over' {
@@ -386,7 +410,7 @@ export class Walker {
 
   /** Right along her way, and not by what her feet find. */
   private pull(route: Way, pace: number): void {
-    const { body } = this, at = v3(body.at.wx, body.height, body.at.wz), up = copy(v3(), body.up), forward = copy(v3(), body.forward), goes = this.speed(pace) * SLOWLY * this.dt;
+    const { body } = this, at = v3(body.at.wx, body.height, body.at.wz), up = copy(v3(), body.up), forward = copy(v3(), body.forward), goes = this.speed(this.quickens(pace)) * SLOWLY * this.dt;
     route.move(goes, at, up, forward);
     set(a, at.x - body.at.wx, at.y - body.height, at.z - body.at.wz);
     // From where she is onto it, no faster than she could run.
@@ -440,7 +464,7 @@ export class Walker {
     this.breathed = true;
     // Nobody gives an order to one who has lost her footing.
     if (body.mode === 'air') stepAnt(body, STILL, surface, settings, dt);
-    else stepAnt(body, share === 0 ? STILL : { ...STILL, moveY: share, look: copy(v3(), look), right: copy(v3(), right), pace, slowed, ...(turn === undefined ? {} : { turn }) }, surface, settings, dt);
+    else stepAnt(body, share === 0 ? STILL : { ...STILL, moveY: share, look: copy(v3(), look), right: copy(v3(), right), pace: this.quickens(pace), slowed, ...(turn === undefined ? {} : { turn }) }, surface, settings, dt);
   }
 
   /** Not through anybody: to her right of whoever comes toward her, and off from whoever is too near. */
@@ -523,7 +547,7 @@ export class Walker {
     if (this.breathed || this.body.mode !== 'surface') return;
     // Whoever stands, lies or is moved along took no step, and gets her breath back or loses it all the same.
     const { body, kind, weighs, grounds: { settings } } = this;
-    tire(body, body.repose === 'up' ? shareOfTop(kind, body.speed, settings, weighs > 0 ? speedWith(weighs, kind, settings) : 1) : 0, settings, dt);
+    tire(body, body.repose === 'up' ? shareOfTop(body, body.speed, settings, weighs > 0 ? speedWith(weighs, kind, settings) : 1) : 0, settings, dt);
   }
 }
 

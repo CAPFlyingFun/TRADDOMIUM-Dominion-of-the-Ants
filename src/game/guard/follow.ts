@@ -22,8 +22,9 @@
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { AntBody } from '../ants/body';
-import { levelAt, RUSH } from '../ants/paces';
+import { levelAt } from '../ants/paces';
 import { HIGH } from '../colony/clamber';
+import { ALERT, DAILY, FASTEST, URGENT } from '../colony/gaits';
 import type { Way } from '../colony/route';
 import type { Body, Walker } from '../colony/Walker';
 import type { WorldSettings } from '../settings';
@@ -52,7 +53,9 @@ const KEEPS = 0.5, ROUND = 1.6;
 /** A place she doesn't get nearer to in so long, s, is behind something. */
 const HELD = 0.9;
 /** cm/s: from this speed on whoever has a place moves along with it. 1/s: how much of what she is off it she makes good. */
-const MOVES = 3, HOLDS = 2.2;
+const MOVES = 2, HOLDS = 1.4;
+/** cm behind up to which she makes it good slowly, 1/s, and beyond which faster. So far off, cm, she runs. And so much faster than she who is followed she may always be. */
+const BEHIND = 3, MAKES_GOOD = 0.5, CATCHES = 1.2, LOSES = 12, SPARE = 1.35;
 /** Up a stem, a trunk or a rock there is room to pass each other, and they come after her so near, cm: the first, and each of the others behind the one before. In a tunnel it is `file`. */
 const UP = { first: 4, apart: 1.8 };
 /** cm below the ground: as deep as this somebody is in a tunnel, whoever dug it. */
@@ -367,9 +370,15 @@ export class Company {
     w.forget();
   }
 
-  /** As fast as she who is followed, and a little faster the farther off, or it would wear them out. */
+  /** As fast as she who is followed. Who is a little off her place makes that good little by little, and only who is really behind goes a pace or two faster. */
   private paceFor(w: Walker, speed: number, far: number): number {
-    return Math.max(1.6, Math.min(RUSH, levelAt(w.kind, speed + (far < NEAR ? Math.max(0.3, far - 0.4) * 1.1 : far), this.country.settings)));
+    return this.within(w, speed, speed + Math.min(far, BEHIND) * MAKES_GOOD + Math.max(0, far - BEHIND) * CATCHES, far);
+  }
+
+  /** At so many cm/s, and never at a pace there is no need for: running is for whoever has lost her. */
+  private within(w: Walker, speed: number, wants: number, far: number): number {
+    const { settings } = this.country, most = far > LOSES ? FASTEST : Math.max(this.isGoing ? URGENT : ALERT, levelAt(w.body, speed * SPARE, settings));
+    return Math.max(DAILY * 0.8, Math.min(most, FASTEST, levelAt(w.body, wants, settings)));
   }
 
   private beside(w: Walker, f: Follower, leader: AntBody, roll: () => number): void {
@@ -413,7 +422,7 @@ export class Company {
       const x = drift.x + (to.at.wx - at.wx) * HOLDS, z = drift.z + (to.at.wz - at.wz) * HOLDS, fast = Math.hypot(x, z);
       // She has got ahead of it: it comes to her.
       if (fast < MOVES * 0.5 || (x * heading.x + z * heading.z < 0 && w.flatTo(to) < BY)) return w.stop();
-      w.across({ at: world(at.wx + x, at.wz + z), height: to.height }, Math.max(1.6, Math.min(RUSH, levelAt(w.kind, fast, this.country.settings))));
+      w.across({ at: world(at.wx + x, at.wz + z), height: to.height }, this.within(w, leader.speed, fast, w.flatTo(to)));
     }
     this.getsOn(w, f);
   }

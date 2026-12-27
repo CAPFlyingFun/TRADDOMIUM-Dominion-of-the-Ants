@@ -17,7 +17,6 @@
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { AntBody } from '../ants/body';
-import { MARCH, RUSH } from '../ants/paces';
 import { BITE_SECONDS } from '../forage/foods';
 import type { Load, Place as Lying } from '../ground/load';
 import type { Harvest, Remains } from '../harvest/contract';
@@ -31,6 +30,7 @@ import type { FloorPlace } from '../nest/plan';
 import type { Place } from '../trail/path';
 import { set, v3, type Vec3 } from '../vec';
 import type { Activity, Wish } from './contract';
+import { ALERT, DAILY, dailyOf, URGENT } from './gaits';
 import { COLONY_NUMBERS, dice, type Day } from './mind';
 import { guardPosts, patrolTo, restPlaces, roomPlace, wanderTo, type Post } from './places';
 import type { Walker } from './Walker';
@@ -96,9 +96,9 @@ export interface Around {
   readonly disturbance: Place | null;
 }
 
-const march = (): number => MARCH;
-/** Scouts and those who feel about them take their time. */
-const strolls = (w: Walker): (() => number) => () => 3 + 0.8 * ((w.n * 0.37) % 1);
+/** Everybody at her own pace. */
+const strolls = (w: Walker): (() => number) => () => dailyOf(w.n);
+const alert = (): number => ALERT;
 
 /** How far her mouth is ahead of her middle and over her feet, body lengths. */
 const MOUTH = 0.43, HIGH = 0.2;
@@ -156,7 +156,7 @@ function aside({ up, forward }: AntBody, turn: number): Vec3 {
 function* bringsHome(w: Walker, c: Around): Work<boolean> {
   w.doing = 'hauls';
   const to = floorOf(c, roomPlace(c.nest.plan, 'food', c.site.seed, w.n, w.chosen));
-  if (!(yield* w.goes(to, 1.4, march))) return false;
+  if (!(yield* w.goes(to, 1.4, strolls(w)))) return false;
   w.doing = 'stores';
   yield* w.stays(0.4);
   const thing = c.letGo(w);
@@ -174,7 +174,7 @@ function* fetchesSeed(w: Walker, c: Around): Work {
   // Not to the far end of where they go: there are enough on the way.
   const { at: home } = c.site, far = Math.hypot(near.wx - home.wx, near.wz - home.wz), k = Math.min(1, (takes.seedFrom + 45) / far);
   near = world(home.wx + (near.wx - home.wx) * k, home.wz + (near.wz - home.wz) * k);
-  if (!(yield* w.goes({ at: near, height: c.heightAt(near) }, 6, march))) return;
+  if (!(yield* w.goes({ at: near, height: c.heightAt(near) }, 6, strolls(w)))) return;
   w.doing = 'seeks';
   const find = yield* c.findSeed(w, near);
   if (find === null) {
@@ -203,7 +203,7 @@ export function* goesBackFor(w: Walker, c: Around, find: Find): Work {
 function* fills(w: Walker, c: Around, meal: Meal, ask: 'eat' | 'drink'): Work<boolean> {
   sets(w, 'seeks');
   w.meal = meal.name;
-  if (!(yield* w.goes(meal.foot, meal.round + w.length * 0.6 + 0.15, march))) return false;
+  if (!(yield* w.goes(meal.foot, meal.round + w.length * 0.6 + 0.15, strolls(w)))) return false;
   w.doing = 'fills';
   const mouth = v3(), gap = (): number => {
     const { at, height, up, forward: f } = w.body, l = w.length;
@@ -244,7 +244,7 @@ function* fetchesMeal(w: Walker, c: Around, what: 'sweet' | 'dew'): Work {
   if (!(yield* fills(w, c, meal, what === 'sweet' ? 'eat' : 'drink'))) return;
   w.doing = 'hauls';
   const to = floorOf(c, roomPlace(c.nest.plan, what === 'sweet' ? 'food' : 'nursery', c.site.seed, w.n, w.chosen));
-  if (!(yield* w.goes(to, 1.4, march))) return;
+  if (!(yield* w.goes(to, 1.4, strolls(w)))) return;
   w.doing = 'stores';
   yield* w.stays(1.5);
   c.ask(w, { ask: 'share', what: kind, to: c.site.name });
@@ -261,8 +261,8 @@ function* fetchesMeat(w: Walker, c: Around): Work {
   // Each of them somewhere else along it.
   const bite = remains.bites[Math.floor(dice(c.site.seed, w.n, 80 + w.chosen) * remains.bites.length)], { at, out } = bite, to: Place = { at: world(at.x + out.x * 0.3, at.z + out.z * 0.3), height: at.y };
   const down = c.wayDown(at), [hole] = down;
-  if (!(yield* w.goes(hole === undefined ? to : { at: world(hole.x, hole.z), height: hole.y }, 1.1, march))) return;
-  yield* w.passes(down, MARCH);
+  if (!(yield* w.goes(hole === undefined ? to : { at: world(hole.x, hole.z), height: hole.y }, 1.1, strolls(w)))) return;
+  yield* w.passes(down, DAILY);
   yield* w.turns(v3(at.x - w.body.at.wx, at.y - w.body.height, at.z - w.body.at.wz), 4);
   w.sips = at;
   harvest.cut(w.name, remains.name, bite);
@@ -272,14 +272,14 @@ function* fetchesMeat(w: Walker, c: Around): Work {
       w.holds = has.name;
       w.weighs = has.mg;
       yield* w.stays(0.5);
-      yield* w.passes(c.wayOut(w), MARCH);
+      yield* w.passes(c.wayOut(w), DAILY);
       yield* bringsHome(w, c);
       return;
     }
     yield* w.rests();
   }
   // Nothing came of it: there is no more to be had here.
-  yield* w.passes(c.wayOut(w), MARCH);
+  yield* w.passes(c.wayOut(w), DAILY);
   c.noneOf('meat');
 }
 
@@ -292,7 +292,7 @@ function standsAt(c: Around, { inside, at: { x, y, z } }: Post): Place {
 function* guards(w: Walker, c: Around): Work {
   sets(w, 'guards');
   const post = c.postOf(w, guardPosts(c.nest.plan));
-  if (!(yield* w.goes(standsAt(c, post), 0.7, march))) return;
+  if (!(yield* w.goes(standsAt(c, post), 0.7, strolls(w)))) return;
   w.doing = 'guards';
   yield* w.turns(post.looks);
   let k = 0;
@@ -310,7 +310,7 @@ function* patrols(w: Walker, c: Around): Work {
     const trouble = c.disturbance, at = patrolTo(c.site, w.n, piece, start + i);
     if (trouble !== null && i > 0 && w.kind === 'soldier') {
       // As near as it takes to smell what it is.
-      if (yield* w.goes(trouble, 5, march)) {
+      if (yield* w.goes(trouble, 5, alert)) {
         yield* w.turns(v3(trouble.at.wx - w.body.at.wx, 0, trouble.at.wz - w.body.at.wz));
         yield* w.stays(4);
       }
@@ -318,7 +318,7 @@ function* patrols(w: Walker, c: Around): Work {
     }
     if (!c.isGood(at)) continue;
     sets(w, 'patrols');
-    if (!(yield* w.goes({ at, height: c.heightAt(at) }, 2.5, march))) return;
+    if (!(yield* w.goes({ at, height: c.heightAt(at) }, 2.5, strolls(w)))) return;
     w.doing = 'patrols';
     yield* feels(w, stays.patrols, 20 + i, [1, 2.5]);
   }
@@ -336,12 +336,12 @@ function* escorts(w: Walker, c: Around): Work {
   while (c.seconds - start < 25 || (c.seconds < until && c.seconds - start < 140)) {
     if (mate.inNest || mate.wish === 'rests') return;
     const { body: b } = mate, l = w.length, to: Place = { at: world(b.at.wx - (b.forward.x * 2 - b.forward.z * 0.9 * side) * l, b.at.wz - (b.forward.z * 2 + b.forward.x * 0.9 * side) * l), height: b.height }, far = w.farFrom(to);
-    if (far > 14) w.chase(to, far > 40 ? RUSH : MARCH, 6);
+    if (far > 14) w.chase(to, far > 40 ? URGENT : ALERT, 6);
     else {
       w.doing = 'escorts';
       w.forget();
       // She stops when the other one does, or she would dance round her.
-      if (far > (b.speed > 0.5 ? 0.5 : 1.6)) w.straightTo(to, far > 3 ? RUSH : MARCH, Math.min(1, far / (1.5 * l)));
+      if (far > (b.speed > 0.5 ? 0.5 : 1.6)) w.straightTo(to, far > 3 ? ALERT : DAILY, Math.min(1, far / (1.5 * l)));
       else {
         yield* w.rests();
         continue;

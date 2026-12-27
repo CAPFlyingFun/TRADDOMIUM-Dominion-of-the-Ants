@@ -21,7 +21,6 @@
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { poseOf, type AntBody } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
-import { MARCH } from '../ants/paces';
 import { fadeReach } from '../ants/crowd';
 import type { Loads } from '../carry/Loads';
 import { graspOf } from '../carry/Loads';
@@ -56,6 +55,7 @@ import { CallState } from './calls';
 import { isBlocked } from './clamber';
 import { aboutIn, folkOf, mateName, type Activity, type Call, type CallNow, type ColonyCost, type Folk, type MateReport, type Wish } from './contract';
 import { carriesOn, errandOf, goesBackFor, placeByDay, type Around, type Find, type Meal } from './errands';
+import { DAILY } from './gaits';
 import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Day } from './mind';
 import type { Post } from './places';
 import { mouthBetween, Trodden } from './route';
@@ -645,7 +645,7 @@ export class Colony implements Around, Grounds {
     const state = new CallState(call, this.scene), at: Place = { at: world(call.at.x, call.at.z), height: call.at.y };
     this.calls.set(call.by, state);
     if (this.still !== null) return;
-    const seconds = new Map(this.walkers.map((w) => [w.name, this.wayTo(w, at) / w.runs]));
+    const seconds = new Map(this.walkers.map((w) => [w.name, w.hurries(this.wayTo(w, at))]));
     const come = answers(this.walkers.map((w) => ({ name: w.name, kind: w.kind, doing: w.doing, seconds: seconds.get(w.name) as number })));
     for (const name of come) {
       const w = this.walkers.find((o) => o.name === name) as Walker, has = this.letGo(w);
@@ -663,7 +663,7 @@ export class Colony implements Around, Grounds {
     yield* state.answer(w);
     w.forget();
     w.doing = 'returns';
-    yield* w.passes(this.wayOut(w), MARCH);
+    yield* w.passes(this.wayOut(w), DAILY);
     if (w.left !== null || wish === 'rests') return;
     w.wish = wish;
     yield* errandOf(w, this);

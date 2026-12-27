@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { newBody } from '../../src/game/ants/body';
 import { notesOf } from '../../src/game/ants/notes';
-import { RUSH } from '../../src/game/ants/paces';
+import { RUSH, speedAt } from '../../src/game/ants/paces';
 import { sprintSpeedOf } from '../../src/game/ants/kinds';
 import { GUARD_NUMBERS } from '../../src/game/guard/contract';
 import { Company } from '../../src/game/guard/follow';
@@ -326,6 +326,35 @@ describe('going with her', () => {
     expect(went.filter((o) => o === 'looks for a way')).toEqual([]);
   });
 
+  it('at her own speed, and faster only for as long as they are really behind', async () => {
+    const s = new Some(true), p = await s.join('p-anna');
+    await s.run(3);
+    const to = offHome(260, 160), top = sprintSpeedOf('worker', DEFAULT_SETTINGS), hers: number[] = [], theirs: number[] = [];
+    let fastest = 0, t = 0;
+    p.pace = 3;
+    for (; t < 24; t += 0.5) {
+      p.toward(to);
+      // Once they are on their way.
+      await s.run(0.5, () => {
+        if (t < 4) return;
+        hers.push(p.her.speed);
+        for (const { body } of p.guards.doings) {
+          theirs.push(body.speed);
+          fastest = Math.max(fastest, body.speed);
+        }
+      });
+    }
+    const middle = (all: number[]): number => all.reduce((sum, v) => sum + v, 0) / all.length;
+    expect(Math.abs(middle(theirs) / middle(hers) - 1)).toBeLessThan(0.15);
+    expect(fastest).toBeLessThan(top * 0.75);
+    // She stops, and they walk to where they stand.
+    p.goes = null;
+    await s.run(1.5);
+    let after = 0;
+    await s.run(12, () => { for (const { body } of p.guards.doings) after = Math.max(after, body.speed); });
+    expect(after).toBeLessThan(speedAt('worker', 3, DEFAULT_SETTINGS) * 1.05);
+  }, 30_000);
+
   it('who has come round from the underside of something doesn’t run away from where she wants to go', async () => {
     const s = new Some(true), p = await s.join('p-anna');
     await s.run(10);
@@ -335,7 +364,7 @@ describe('going with her', () => {
     Object.assign(steering.ahead, { x: -1, y: 0, z: 0 });
     Object.assign(steering.right, { x: 0, y: 0, z: 1 });
     w.dt = DT;
-    for (let t = 0; t < 0.6; t += DT) w.straightTo(to, 4);
+    for (let t = 0; t < 1; t += DT) w.straightTo(to, 4);
     expect(w.flatTo(to)).toBeLessThan(5);
   });
 
@@ -492,7 +521,8 @@ describe('when she is grown enough', () => {
     await s.run(5, look);
     expect(p.guards.takeNews()).toMatchObject({ queen: true });
     expect(p.guards.takeNews()).toBeNull();
-    await s.run(30, look);
+    // They have no need to hurry.
+    await s.run(75, look);
     expect(p.guards.doings).toHaveLength(0);
     expect(jump).toBeLessThan(sprintSpeedOf('worker', DEFAULT_SETTINGS) * 0.3 + 6);
     await s.run(60);
@@ -535,7 +565,7 @@ describe('out of the tutorial anthill', () => {
     await s.run(2);
     expect(p.link.profile.school.state).toBe('in');
     p.link.ask({ ask: 'school', way: 'skip' });
-    await s.run(2);
+    await s.run(3);
     expect(p.guards.doings.map((d) => d.name)).toEqual(names);
     for (const far of p.far) expect(far).toBeLessThan(14);
   }, 30_000);
