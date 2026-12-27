@@ -68,8 +68,10 @@ const UPRIGHT: Placement = { from: 'right middle', x: 287, y: 0, size: 1 }, WIDE
 const beside = (slots: number): Placement => ({ ...THUMB.paces, x: -(barBox(slots).w + PACES.w) / 2 - 14 });
 /** With wings what she can do and the rest stand so much higher, to make room for that button. On a screen too low for that it is this size instead and stands between them. */
 const LIFTED = 25.4, SMALL_WING = { size: 0.72, y: 135.4 } as const;
-/** A design's places are to a hundredth of a point. Two pieces keep this between them where one has to make way, and so far they are inside a round corner. */
-const APART = 4, IN_CURVE = 1;
+/** A design's places are to a hundredth of a point. Two pieces keep this between them where one has to make way, what only says something less, and so far they are inside a round corner. */
+const APART = 4, TOUCHING = 0.6, IN_CURVE = 1;
+/** What a thumb presses is no higher than this over the lower edge. */
+const REACH = 240;
 
 export interface Kit {
   readonly buttons: Buttons;
@@ -104,19 +106,29 @@ export function outOfCurve({ x, y, w, h, round: own }: Omit<Said, 'from'>, round
   return way;
 }
 
+/** The same for her portrait, and only to the side. */
+function toTheSide({ x, y }: Omit<Said, 'from'>, round: number): number {
+  return Math.max(0, ...PORTRAIT.map(([cx, cy]) => (y + cy >= round ? 0 : round - Math.sqrt(Math.max(0, (round - IN_CURVE) ** 2 - (round - y - cy) ** 2)) - x - cx)));
+}
+
 /** The nearest free place, straight to one side if there is one. */
-function aside(want: Spot, others: readonly Spot[], room: Room): Spot {
+function aside(want: Spot, others: readonly Spot[], room: Room, apart = APART, round = 0): Spot {
+  /** Too far into a corner of the room for the curve there. */
+  const isCut = ({ x, y, w, h }: Spot): boolean => {
+    const dx = round - Math.min(x - w / 2 - room.left, room.right - x - w / 2), dy = round - (room.bottom - y - h / 2);
+    return dx > 0 && dy > 0 && Math.hypot(dx, dy) > round;
+  };
   const isFree = (s: Spot): boolean => {
     const at = inside(s, room);
-    return Math.abs(at.x - s.x) < 0.5 && Math.abs(at.y - s.y) < 0.5 && !others.some((o) => onTop(s, o, 0.5));
+    return !isCut(s) && Math.abs(at.x - s.x) < 0.5 && Math.abs(at.y - s.y) < 0.5 && !others.some((o) => onTop(s, o, 0.5));
   };
   if (isFree(want)) return want;
   const tries: Spot[] = others.filter((o) => onTop(want, o, 0.5)).flatMap((o) => {
-    const x = (o.w + want.w) / 2 + APART, y = (o.h + want.h) / 2 + APART;
+    const x = (o.w + want.w) / 2 + apart, y = (o.h + want.h) / 2 + apart;
     return [{ ...want, x: o.x - x }, { ...want, x: o.x + x }, { ...want, y: o.y - y }, { ...want, y: o.y + y }];
   }).filter(isFree);
   const far = (s: Spot): number => Math.hypot(s.x - want.x, s.y - want.y), free = freeSpot(want, others, room);
-  if (free !== null) tries.push(free);
+  if (free !== null && !isCut(free)) tries.push(free);
   return tries.sort((a, b) => far(a) - far(b))[0] ?? inside(want, room);
 }
 
@@ -149,15 +161,22 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
   if (stands.paces !== undefined) taken.push(spotOf(stands.paces, PACES));
   if (hotbar && stands.hotbar !== undefined) taken.push(spotOf(stands.hotbar, barBox(slots, isUpright)));
 
-  // What only says something.
-  for (const [id, piece] of Object.entries(SAID)) {
-    if (stands[id] !== undefined) continue;
-    const { from, w, h } = piece, [dx, dy] = outOfCurve({ ...piece, y: piece.y + missing.above }, missing.round, id === 'vitals' ? PORTRAIT : undefined), x = piece.x + dx, y = piece.y + dy, isLeft = from === 'left top';
-    const want: Spot = { x: isLeft ? x + w / 2 : glass.wide - x - w / 2, y: y + h / 2, w, h }, at = aside(want, taken, room);
-    both[id] = { from, x: isLeft ? at.x - w / 2 : glass.wide - at.x - w / 2, y: at.y - h / 2, size: 1, edge: { w, h } };
-    // The next of them may lie on the edge of this one, as they do in the picture.
-    taken.push({ ...at, w: w - 2, h: h - 4 });
-  }
+  // What only says something. If the bars don't fit between her portrait and the camera then, she goes straight to the side and they stay.
+  const lay = (straight: boolean): boolean => {
+    const own: Spot[] = [];
+    for (const [id, piece] of Object.entries(SAID)) {
+      if (stands[id] !== undefined) continue;
+      const { from, w, h } = piece, isLeft = from === 'left top', isHer = id === 'vitals', cut = { ...piece, y: piece.y + missing.above }, [dx, dy] = isHer && straight ? [toTheSide(cut, missing.round), 0] : outOfCurve(cut, missing.round, isHer ? PORTRAIT : undefined);
+      const x = piece.x + dx, y = piece.y + dy, want: Spot = { x: isLeft ? x + w / 2 : glass.wide - x - w / 2, y: y + h / 2, w, h }, at = aside(want, [...taken, ...own], room, TOUCHING);
+      if (id === 'needs' && !straight && Math.abs(at.x - want.x) > 1) return false;
+      both[id] = { from, x: isLeft ? at.x - w / 2 : glass.wide - at.x - w / 2, y: at.y - h / 2, size: 1, edge: { w, h } };
+      // The next of them may lie on the edge of this one, as they do in the picture.
+      own.push({ ...at, w: w - 2, h: h - 4 });
+    }
+    taken.push(...own);
+    return true;
+  };
+  if (!lay(false)) lay(true);
 
   // With keys in her hands there is nothing for thumbs (`cockpit.hands`), and nothing to make room for.
   const clear = keys ? [...taken] : taken;
@@ -189,7 +208,7 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
   // Whoever has round buttons gets round ones.
   const worn = design.ground.hop?.shape, quests = both.quests === undefined ? 0 : both.quests.y + SAID.quests.h, lifts = wings && glass.high - THUMB.act.y - LIFTED - ACT.h / 2 >= quests + 1;
   const raise = (id: string, p: Placement): Placement => (id === 'fly' || id === 'up' ? (lifts ? p : { ...p, ...SMALL_WING }) : lifts && (id === 'act' || id === 'more') ? { ...p, y: p.y + LIFTED } : p);
-  const seen = new Map<string, Placement>();
+  const seen = new Map<string, Placement>(), low: Room = { ...room, top: Math.max(0, glass.high - REACH) };
   for (const id of ['hop', 'down', ...(wings ? ['fly', 'up'] : []), 'land', 'main', 'act', 'more', 'fly', 'up']) {
     if (seen.has(id)) continue;
     const hers = design.ground[id] ?? design.air[id], twin = { down: 'hop', up: 'fly' }[id], usual = raise(id, { ...THUMB[id], ...(worn === undefined || THUMB[id].shape === undefined ? {} : { shape: worn }) });
@@ -197,7 +216,7 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
     if (p === undefined && twin !== undefined && design.ground[twin] === undefined) p = seen.get(twin);
     if (p === undefined) {
       // Land is there only in the air, and there what can be aimed at is seldom near: it may stand by the hotbar's end.
-      const want = spotOf(usual, boxOf(id)), at = aside(want, taken, room);
+      const want = spotOf(usual, boxOf(id)), at = aside(want, taken, low, APART, missing.round);
       p = at === want ? usual : placed(at, usual, glass);
       // Without wings nobody misses them.
       if (wings || (id !== 'fly' && id !== 'up' && id !== 'land')) taken.push(at);
