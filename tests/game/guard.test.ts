@@ -333,7 +333,7 @@ describe('going with her', () => {
     // As it is after hanging head down from a lip: on is back, and held.
     Object.assign(steering, { hand: -1, held: true, thumbX: 0, thumbY: 1 });
     Object.assign(steering.ahead, { x: -1, y: 0, z: 0 });
-    Object.assign(steering.right, { x: 0, y: 0, z: -1 });
+    Object.assign(steering.right, { x: 0, y: 0, z: 1 });
     w.dt = DT;
     for (let t = 0; t < 0.6; t += DT) w.straightTo(to, 4);
     expect(w.flatTo(to)).toBeLessThan(5);
