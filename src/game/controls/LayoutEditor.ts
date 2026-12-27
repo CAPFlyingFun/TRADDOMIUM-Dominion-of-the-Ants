@@ -175,7 +175,13 @@ export class LayoutEditor {
   /** What it may not stand on. One that has a single place for both layouts keeps clear of the other's buttons too. */
   private others(...items: Movable[]): Spot[] {
     const seen = this.layout.items.filter((o) => !items.includes(o) && !o.element.hidden).map((o) => this.spotOf(o)).filter((s) => s.w > 0);
-    return items.every(isButton) ? seen : [...seen, ...this.layout.spots(this.otherMode)];
+    return items.every(isButton) ? seen : [...seen, ...this.elsewhere()];
+  }
+
+  /** The buttons of the other layout. With a hotbar there is none for who can't fly. */
+  private elsewhere(): ReturnType<LayoutBox['spots']> {
+    const { buttons, wings } = this.layout.fit;
+    return buttons === 'hotbar' && !wings ? [] : this.layout.spots(this.otherMode);
   }
 
   private get otherMode(): Mode {
@@ -273,7 +279,7 @@ export class LayoutEditor {
     for (const ghost of this.ghosts.splice(0)) ghost.remove();
     if (!on) return;
     const seen = this.layout.spots(this.layout.mode);
-    for (const spot of this.layout.spots(this.otherMode)) {
+    for (const spot of this.elsewhere()) {
       const { x, y, w, h, shape, label } = spot;
       const ghost = document.createElement('div');
       ghost.className = 'arrange-ghost';

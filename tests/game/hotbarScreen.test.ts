@@ -300,8 +300,10 @@ describe('Edit controls with a hotbar', () => {
     expect(document.querySelector('[data-item="grab"]')).toBeNull();
     pick('act');
     expect([...document.querySelectorAll<HTMLButtonElement>('.arrange-shape')].every((b) => b.disabled)).toBe(true);
-    // Nobody flies here, so there is no layout for it.
+    // Nobody flies here, so there is no layout for it, and none of its buttons to be seen when something else is picked.
     expect(one('[data-mode="air"]').hidden).toBe(true);
+    pick('hotbar');
+    expect(document.querySelectorAll('.arrange-ghost')).toHaveLength(0);
   });
   it('turns the hotbar upright and back, takes its words away, and dims it', () => {
     begin();
