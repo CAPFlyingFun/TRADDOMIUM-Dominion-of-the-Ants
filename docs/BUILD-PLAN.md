@@ -120,9 +120,10 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.52 The living colony** | Eight workers and four soldiers who live in the nest, go about their own business and come when she calls; a worm that digs no wider than it is, that can be eaten up, cut up and carried home, and that she can grip | Joshua, December 26. |
 | **v3.0.53 The tutorial anthill** | Everybody hatches in a closed nest of its own and learns everything there, one thing at a time, then goes out into the world as a Juvenile, at the nest she picked. What was taught outside becomes the first quests of the world. Old ants skip it | Joshua, December 26 (`school/`) |
 | **v3.0.54 Breath, guardians and jaws** | Stamina goes by the share of her top speed she really goes at, and cruise control saves it. Two workers and a soldier go with her from Juvenile to Sub-Adult. Gripping and biting are two buttons, on a registry of abilities | Joshua, December 26 |
-| **v3.0.55 Abilities in slots, and a new HUD** | His hotbar: five slots on a phone and ten on a computer, pages for combat, survival and colony, fewer buttons under the right thumb, keys that can be chosen | Joshua and ChatGPT, December 26 |
-| **v3.0.56 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
-| **v3.0.57 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
+| **v3.0.55 Guardians keep up** | They climb over leaves, sticks and stones beside her instead of falling behind | |
+| **v3.0.56 Abilities in slots, and a new HUD** | His hotbar: five slots on a phone and ten on a computer, pages for combat, survival and colony, fewer buttons under the right thumb, keys that can be chosen | Joshua and ChatGPT, December 26 |
+| **v3.0.57 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
+| **v3.0.58 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 
