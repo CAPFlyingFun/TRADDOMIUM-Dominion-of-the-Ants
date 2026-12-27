@@ -40,8 +40,9 @@ export interface Doing {
   /** What a press of the button by her mouth would do now, and whether that is there before her or in her second stomach. */
   readonly mouth: 'eat' | 'drink' | null;
   readonly mouthFrom: 'here' | 'flask';
-  /** What there is in her second stomach, 0..1. */
+  /** What there is in her second stomach, 0..1. And, where that has a control of its own: could she use any of it now? Left out: the button by her mouth is for that too. */
   readonly flask: number;
+  readonly saved?: boolean;
   /** What a press of Grab would pick up now, and what she has in her jaws, in a word: `seed`, `twig`, or ''. */
   readonly grabs: string;
   readonly carries: string;
@@ -78,7 +79,7 @@ export interface Doing {
 }
 
 /** What a line points at: the glass itself, a control of the layout by its id, or a bar. */
-export type Shown = 'look' | 'stick' | 'paces' | 'hop' | 'eat' | 'grab' | 'bite' | 'grip' | 'rest' | 'fly' | 'needs' | 'flask' | 'call' | null;
+export type Shown = 'look' | 'stick' | 'paces' | 'hop' | 'eat' | 'grab' | 'bite' | 'grip' | 'rest' | 'reserve' | 'fly' | 'needs' | 'flask' | 'call' | null;
 
 export interface Lesson {
   readonly id: string;
@@ -86,6 +87,8 @@ export interface Lesson {
   /** What there is to know besides, for whoever taps it. */
   readonly more: string;
   readonly shown: Shown;
+  /** What is different about it for whoever has the hotbar, and so other buttons. */
+  readonly bar?: { readonly words?: string; readonly more?: string; readonly shown?: Shown };
   /** The quest it is a step of. Left out: it is taught once and for all. */
   readonly quest?: string;
   /** It makes sense now. While it doesn't it waits, and others go first. */
@@ -111,6 +114,7 @@ const at = (verb: 'eat' | 'drink') => ({ mouth, mouthFrom }: Doing): boolean => 
 
 const STEPS = 'first-steps', EAT = 'sweet-discovery', SAVE = 'save-for-later', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', USE = 'packed-lunch', CLIMB = 'up-the-root', HOP = 'little-hop', BITE = 'first-bites', CALL = 'never-alone', SLEEP = 'sound-asleep';
 const isSeed = (what: string): boolean => what === 'seed';
+const HELP = { words: 'Tap Help to call your nestmates' } as const;
 /** Nearer than this to what she is to hop onto, cm. */
 const HOPS = 4;
 /** With less than this of food or water, 0..1, it is time to speak of it. */
@@ -136,14 +140,14 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   { id: 'drink-here', quest: DRINK, words: 'Hold Drink', more: 'Keep holding until you’ve had enough. Water goes into your reserve too.', shown: 'eat', again: true, when: at('drink'), done: ({ drank }) => drank },
 
   { id: 'seed-wrong', quest: SEEDS, words: 'That’s no seed. Tap Drop', more: 'This time it’s seeds that are wanted.', shown: 'grab', again: true, when: ({ carries }) => carries !== '' && !isSeed(carries), done: ({ carries }) => carries === '' },
-  { id: 'seed-drop', quest: SEEDS, words: 'This is the food store. Tap Drop', more: 'Anywhere in this room will do.', shown: 'grab', again: true, when: ({ there, carries }) => there && isSeed(carries), done: ({ count }) => count > 0 },
+  { id: 'seed-drop', quest: SEEDS, words: 'This is the food store. Tap Drop', more: 'Anywhere in this room will do.', shown: 'grab', bar: { words: 'This is the food store. Tap Deposit' }, again: true, when: ({ there, carries }) => there && isSeed(carries), done: ({ count }) => count > 0 },
   { id: 'seed-carry', quest: SEEDS, words: 'Now follow the trail to the food store', more: 'What she carries slows her down.', shown: null, when: ({ carries, there }) => isSeed(carries) && !there, done: ({ came }) => came > FOLLOWS },
   { id: 'seed-grab', quest: SEEDS, words: 'Tap Grab to pick up the seed', more: 'Whatever has the glowing outline is what Grab picks up.', shown: 'grab', again: true, when: ({ grabs, carries }) => carries === '' && isSeed(grabs), done: ({ carries }) => isSeed(carries) },
   follow('seed-follow', SEEDS, 'Follow the gold trail to a seed', 'It leads to the nearest one she can lift.'),
   closer('seed-closer', SEEDS, 'Walk up to the seed, head first', 'When its outline glows, she can reach it.', ({ grabs, carries }) => isSeed(grabs) || carries !== ''),
 
-  { id: 'use-now', quest: USE, words: 'Tap Eat to use your reserve', more: 'That works anywhere. It’s never used by itself.', shown: 'eat', again: true, when: ({ mouth, mouthFrom }) => mouth !== null && mouthFrom === 'flask', done: ({ fromFlask }) => fromFlask, teaches: ['flask'] },
-  { id: 'use-away', quest: USE, words: 'Step away from the honeydew first', more: 'With food right before her she eats that and not what she has saved.', shown: null, again: true, when: ({ mouth, mouthFrom, flask }) => flask > 0 && mouth !== null && mouthFrom === 'here', done: ({ mouthFrom }) => mouthFrom === 'flask' },
+  { id: 'use-now', quest: USE, words: 'Tap Eat to use your reserve', more: 'That works anywhere. It’s never used by itself.', shown: 'eat', bar: { words: 'Tap ••• and hold Reserve', shown: 'reserve' }, again: true, when: ({ mouth, mouthFrom, saved }) => saved ?? (mouth !== null && mouthFrom === 'flask'), done: ({ fromFlask }) => fromFlask, teaches: ['flask'] },
+  { id: 'use-away', quest: USE, words: 'Step away from the honeydew first', more: 'With food right before her she eats that and not what she has saved.', shown: null, again: true, when: ({ mouth, mouthFrom, flask, saved }) => saved === undefined && flask > 0 && mouth !== null && mouthFrom === 'here', done: ({ mouthFrom }) => mouthFrom === 'flask' },
   { id: 'use-empty', quest: USE, words: 'Your reserve is empty. Fill it at the store again', more: 'Eat until you’re full, and then once more.', shown: 'flask', again: true, when: ({ flask }) => flask <= 0, done: ({ flask }) => flask > 0 },
 
   { id: 'climb-up', quest: CLIMB, words: 'Walk straight at the root and up, all the way to the top', more: 'Ants can climb almost anything, even upside down.', shown: null, when: ({ byClimb }) => byClimb, done: ({ steep, seconds }) => steep && seconds > 1.5 },
@@ -156,21 +160,21 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   follow('bite-follow', BITE, 'Follow the trail to the old husk', 'It hangs by a thread, and nobody needs it any more.'),
   closer('bite-closer', BITE, 'Walk up to the husk, head first', 'Bite lights up when her jaws can reach it.', ({ canBite }) => canBite),
 
-  { id: 'call-here', quest: CALL, words: 'Tap Call for help', more: 'Grown nestmates come running to wherever you are.', shown: 'call', when: ({ canCall }) => canCall, done: ({ called }) => called, teaches: ['call'] },
+  { id: 'call-here', quest: CALL, words: 'Tap Call for help', more: 'Grown nestmates come running to wherever you are.', shown: 'call', bar: HELP, when: ({ canCall }) => canCall, done: ({ called }) => called, teaches: ['call'] },
   follow('call-follow', CALL, 'Follow the trail back to the old husk', 'Pretend it’s something big.'),
 
-  { id: 'sleep-here', quest: SLEEP, words: 'Tap Rest to lie down', more: 'Lying down you get your breath back three times as fast.', shown: 'rest', again: true, when: ({ there, repose }) => there && repose === 'up', done: ({ repose }) => repose !== 'up', teaches: ['rest'] },
-  { id: 'sleep-now', quest: SLEEP, words: 'Tap it again to sleep', more: 'Asleep you heal faster still. Walk, or tap Get up, to wake.', shown: 'rest', again: true, when: ({ repose }) => repose === 'rest', done: ({ repose }) => repose === 'sleep', teaches: ['sleep'] },
+  { id: 'sleep-here', quest: SLEEP, words: 'Tap Rest to lie down', more: 'Lying down you get your breath back three times as fast.', shown: 'rest', bar: { words: 'Tap ••• and then Rest to lie down' }, again: true, when: ({ there, repose }) => there && repose === 'up', done: ({ repose }) => repose !== 'up', teaches: ['rest'] },
+  { id: 'sleep-now', quest: SLEEP, words: 'Tap it again to sleep', more: 'Asleep you heal faster still. Walk, or tap Get up, to wake.', shown: 'rest', bar: { words: 'Now tap Sleep' }, again: true, when: ({ repose }) => repose === 'rest', done: ({ repose }) => repose === 'sleep', teaches: ['sleep'] },
   follow('sleep-follow', SLEEP, 'Follow the pink trail to the nursery', 'It’s quiet there.'),
 
   // Tips. A fight doesn’t wait.
   { id: 'grip', words: 'Hold Grip until the ring is full to hang on', more: 'Then take your finger off and bite away. Tap Release to let go. Holding on uses up stamina.', shown: 'grip', when: ({ canGrip }) => canGrip, done: ({ gripped }) => gripped > 0 },
   { id: 'bite', words: 'Tap Bite, or hold it to keep biting', more: 'Every bite costs stamina. If you’re not holding on, it may throw you off.', shown: 'bite', when: ({ canBite }) => canBite, done: ({ bitten }) => bitten >= 3 },
-  { id: 'call', words: 'Tap Call for help', more: 'Grown nestmates come running and bite along. They follow it down its tunnel too.', shown: 'call', when: ({ canCall }) => canCall, done: ({ called }) => called },
+  { id: 'call', words: 'Tap Call for help', more: 'Grown nestmates come running and bite along. They follow it down its tunnel too.', shown: 'call', bar: HELP, when: ({ canCall }) => canCall, done: ({ called }) => called },
   { id: 'hunt', words: 'It dug in! Follow the red trail after it', more: 'Down there it rests and heals. Finish it before it gets away for good.', shown: null, when: ({ hunts }) => hunts, done: ({ hunts, seconds }) => !hunts && seconds > 1 },
   { id: 'needs', words: 'Food and water run down all the time. Keep both bars up', more: 'Below a third you stop healing and growing. At zero you lose health.', shown: 'needs', when: ({ least }) => least < LOW, done: ({ seconds }) => seconds > READS },
-  { id: 'flask', words: 'Tap Eat or Drink anywhere to use your reserve', more: 'That’s your second stomach, by the flask. It’s never used by itself.', shown: 'flask', when: ({ flask, least }) => flask > 0.02 && least < LOW, done: ({ seconds, fromFlask }) => seconds > READS || fromFlask },
-  { id: 'rest', words: 'Tap Rest to get your breath back faster', more: 'Stamina comes back three times as fast, and you heal a little faster.', shown: 'rest', when: ({ stamina, flying }) => !flying && stamina < 0.6, done: ({ repose }) => repose !== 'up' },
-  { id: 'sleep', words: 'Tap again to sleep. That heals you faster still', more: 'Five times as fast now. Walk, or tap Get up, to wake.', shown: 'rest', when: ({ repose }) => repose !== 'up', done: ({ repose }) => repose === 'sleep' },
+  { id: 'flask', words: 'Tap Eat or Drink anywhere to use your reserve', more: 'That’s your second stomach, by the flask. It’s never used by itself.', shown: 'flask', bar: { words: 'Tap ••• and hold Reserve to use what you saved' }, when: ({ flask, least }) => flask > 0.02 && least < LOW, done: ({ seconds, fromFlask }) => seconds > READS || fromFlask },
+  { id: 'rest', words: 'Tap Rest to get your breath back faster', more: 'Stamina comes back three times as fast, and you heal a little faster.', shown: 'rest', bar: { words: 'Tap ••• and then Rest. Your breath comes back faster' }, when: ({ stamina, flying }) => !flying && stamina < 0.6, done: ({ repose }) => repose !== 'up' },
+  { id: 'sleep', words: 'Tap again to sleep. That heals you faster still', more: 'Five times as fast now. Walk, or tap Get up, to wake.', shown: 'rest', bar: { words: 'Tap Sleep. That heals you faster still' }, when: ({ repose }) => repose !== 'up', done: ({ repose }) => repose === 'sleep' },
   { id: 'fly', words: 'Your wings are ready. Tap Fly', more: 'Hold Up to climb and Down to sink. Tap Land to come down.', shown: 'fly', when: ({ canFly }) => canFly, done: ({ flying }) => flying },
 ] satisfies readonly Lesson[]);

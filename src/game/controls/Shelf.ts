@@ -26,7 +26,7 @@ export function savedDesigns(): Design[] {
 
 function keep(designs: readonly Design[]): boolean {
   try {
-    localStorage.setItem(KEY, JSON.stringify(designs.map((d) => ({ dominionHud: 1, ...d }))));
+    localStorage.setItem(KEY, JSON.stringify(designs.map((d) => ({ dominionHud: d.measure ?? 2, ...d }))));
     return true;
   } catch {
     return false;
@@ -36,7 +36,7 @@ function keep(designs: readonly Design[]): boolean {
 /** What the file is called: `dominion-hud-left-thumb.json`. */
 export const fileName = (name: string): string => `dominion-hud-${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'mine'}.json`;
 
-const isReady = (name: string): boolean => READY.some((d) => d.name.toLowerCase() === name.toLowerCase());
+const isReady = (name: string): boolean => Object.values(READY).flat().some((d) => d.name.toLowerCase() === name.toLowerCase());
 
 export class Shelf {
   readonly element = document.createElement('div');
@@ -75,7 +75,7 @@ export class Shelf {
     this.paste = find('.shelf-paste');
     this.pasted = find('textarea');
     this.title();
-    for (const design of READY) find('.shelf-ready').append(this.row(design));
+    for (const design of READY[layout.fit.buttons]) find('.shelf-ready').append(this.row(design));
     this.list();
 
     find('.shelf-back').addEventListener('click', onClose);

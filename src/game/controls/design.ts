@@ -12,7 +12,7 @@
  * (`measure: 1`). Such a design is made one of today's before it is worn (`renewed`), with every
  * piece where it was on the glass.
  *
- * `READY` are the designs that come with the game for single buttons. Where everything stands that nobody
+ * `READY` are the designs that come with the game. Where everything stands that nobody
  * has moved is `places.ts`: a design says only what was moved.
  *
  * Pure.
@@ -107,7 +107,7 @@ export const STICK_WIDE = 200;
 const thumb = (x: number, y: number, shape: Shape = 'circle'): Placement => ({ from: 'right bottom', x, y, size: 1, shape });
 const FLAT = 'hexagon-flat', POINT = 'hexagon';
 
-export const READY: readonly Design[] = Object.freeze<Design[]>([
+const SINGLE: readonly Design[] = Object.freeze<Design[]>([
   {
     // Joshua's own, made in the game on his iPhone 15 Plus (2026-12-23): one column at the edge, as low as it goes.
     name: 'Standard', measure: 1,
@@ -141,7 +141,13 @@ export const READY: readonly Design[] = Object.freeze<Design[]>([
 ]);
 
 /** Where everything stood up to v3.0.55. */
-const WAS = READY[0];
+const WAS = SINGLE[0];
+
+/** What there is to load, by the buttons she has. With a hotbar everything stands where the game puts it, for the one hand or the other. */
+export const READY: Readonly<Record<Buttons, readonly Design[]>> = Object.freeze({
+  hotbar: [{ name: 'Standard', both: {}, ground: {}, air: {} }, { name: 'Left-handed', left: true, both: {}, ground: {}, air: {} }],
+  each: SINGLE,
+});
 
 /** All of the glass, whatever the phone's edges take of it. */
 export const whole = ({ wide, high }: Pick<Glass, 'wide' | 'high'>): Glass => ({ wide, high, left: 0, right: 0, top: 0, bottom: 0 });

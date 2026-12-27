@@ -34,6 +34,7 @@ import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
 import { Course, STEER_RATE } from '../controls/course';
 import { isEquipped, whyKept, type Equipped } from '../abilities/loadout';
+import { glassWords } from '../controls/glass';
 import { LayoutBox } from '../controls/layout';
 import { Hotbar } from '../hotbar/Hotbar';
 import { PlayerKeys } from '../keys/keys';
@@ -1061,7 +1062,7 @@ export class World {
         place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
         ant: `${ANT_KINDS[body.kind].name}, ${this.camera.firstPerson ? 'seen through her own eyes' : 'seen from behind'}`,
         graphics: this.graphicsWords, textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`, detail: [...this.detailWords(), ['Set up with', this.setUpWords], ['Small map', this.smallMapWords]],
-        screen: `${window.innerWidth} × ${window.innerHeight}`, sharpness: this.sharpness,
+        screen: glassWords(this.mine.now.screen), sharpness: this.sharpness,
       },
     };
   }

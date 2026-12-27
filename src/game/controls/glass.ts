@@ -4,7 +4,7 @@
  * Pages with text keep inside those edges. The controls and what is on the screen while she walks about don't (Joshua, 2026-12-26: "you shouldn't block part of the
  * screen just because of the island"): of the glass itself only two things are missing, the hole the camera looks out of and the round corners (`devices.ts`).
  */
-import { findScreen, missingOf, screenOf, type Missing, type Screen } from './devices';
+import { findScreen, missingOf, screenOf, screenWords, type Missing, type Screen } from './devices';
 
 export interface Glass {
   readonly wide: number;
@@ -40,6 +40,9 @@ export function thisScreen({ left, right }: Glass): Screen | null {
   const { screen } = window;
   return findScreen({ wide: screen?.width ?? 0, high: screen?.height ?? 0, ratio: window.devicePixelRatio || 1, ends: Math.max(left, right), fingers: navigator.maxTouchPoints > 0 });
 }
+
+/** How big it is and which screen that is, for the test reports. `picked`: as below. */
+export const glassWords = (picked: string): string => `${window.innerWidth} × ${window.innerHeight}, ${screenWords(screenOf(picked) ?? thisScreen(measureGlass()))}${picked === 'auto' ? '' : ' (picked)'}`;
 
 /** `picked`: the one she says it is (`mine.ts`), or `auto`. */
 export function measureMissing(glass: Glass, picked = 'auto'): Missing {

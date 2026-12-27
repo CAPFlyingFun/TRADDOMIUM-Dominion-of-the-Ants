@@ -195,9 +195,9 @@ export class LayoutBox {
     return this.design.looks?.[id] ?? {};
   }
 
-  /** How it looks from now on. */
+  /** How it looks from now on. Written down only by `keep`: a slider makes many looks. */
   change(id: string, look: Look): void {
-    const turned = (look.upright === true) !== (this.look(id).upright === true), looks = { ...this.design.looks, [id]: cleanLook({ ...this.look(id), ...look }) };
+    const turned = (look.upright === true) !== (this.look(id).upright === true), looks = { ...this.design.looks, [id]: cleanLook(look) };
     this.design = { ...this.design, looks };
     if (turned) {
       // One over the other they need another place than side by side.
