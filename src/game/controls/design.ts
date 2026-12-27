@@ -5,18 +5,20 @@
  * THE BUTTONS HAVE TWO LAYOUTS, one for on the ground and one for in the air.
  * Everything else (the stick, the compass, View) has one place for both.
  *
- * A PLACE IS MEASURED FROM A CORNER, in points, inside what the phone's own edges
- * take: "50 from the right and 46 from the bottom". So a honeycomb is still one on
- * a phone of another size. Buttons that stand together are measured from the same
- * corner (`anchored`), or a bigger screen would pull them apart.
+ * A PLACE IS MEASURED FROM A CORNER OF THE GLASS, in points: "50 from the right and 46
+ * from the bottom". So a honeycomb is still one on a phone of another size. Buttons that
+ * stand together are measured from the same corner (`anchored`), or a bigger screen would
+ * pull them apart. Up to v3.0.55 it was measured inside what the phone's own edges take
+ * (`measure: 1`). Such a design is made one of today's before it is worn (`renewed`), with every
+ * piece where it was on the glass.
  *
- * `READY` are the designs that come with the game, and the first of them is what
- * everyone starts with.
+ * `READY` are the designs that come with the game for single buttons. Where everything stands that nobody
+ * has moved is `places.ts`: a design says only what was moved.
  *
  * Pure.
  */
 import type { Glass } from './glass';
-import { freeSpot, onTop, SHAPES, type Shape, type Spot } from './room';
+import { SHAPES, type Shape } from './room';
 
 /** On her feet (or falling), or up on her wings. */
 export type Mode = 'ground' | 'air';
@@ -33,12 +35,21 @@ export interface Placement {
   readonly size: number;
   /** Buttons only. Left out: a circle. */
   readonly shape?: Shape;
+  /** How well it is to be seen, `FAINTEST` .. 1. Left out: 1. */
+  readonly opacity?: number;
+  /** The hotbar: its slots one over the other, and without a word under each picture. */
+  readonly upright?: boolean;
+  readonly bare?: boolean;
 }
 
 export type Places = Readonly<Record<string, Placement>>;
 
 export interface Design {
   readonly name: string;
+  /** For the other hand: the stick is on the right and the buttons on the left, and so is all of it that she hasn't moved herself. */
+  readonly left?: true;
+  /** Its places are from inside the phone's own edges, as they were up to v3.0.55. */
+  readonly measure?: 1;
   readonly both: Places;
   readonly ground: Places;
   readonly air: Places;
@@ -51,6 +62,7 @@ export interface Point {
 
 export const SMALLEST = 0.5;
 export const LARGEST = 2;
+export const FAINTEST = 0.25;
 export const LONGEST_NAME = 24;
 /** More text than this is not a design. */
 export const LONGEST_TEXT = 100_000;
@@ -58,9 +70,17 @@ const FAR = 4000;
 
 /** What each part of a design may name. Anything else in it is left out. */
 export const PARTS = Object.freeze({
-  both: ['stick', 'paces', 'view', 'menu', 'vitals', 'needs', 'map', 'quests', 'compass', 'place', 'alert', 'side'],
-  ground: ['fly', 'hop', 'grab', 'eat', 'rest', 'travel', 'bite', 'grip'],
-  air: ['up', 'down', 'land', 'grab', 'eat', 'bite', 'grip'],
+  both: ['stick', 'paces', 'view', 'menu', 'vitals', 'needs', 'map', 'quests', 'compass', 'place', 'alert', 'side', 'hotbar'],
+  ground: ['fly', 'hop', 'grab', 'eat', 'rest', 'travel', 'bite', 'grip', 'main', 'act', 'more'],
+  air: ['up', 'down', 'land', 'grab', 'eat', 'bite', 'grip', 'main', 'act', 'more'],
+});
+
+/** A hotbar for most of what she does and one button that says what it would do (v3.0.56), or a button for each. */
+export type Buttons = 'hotbar' | 'each';
+/** Which buttons there are then. A design keeps the places of both, so whoever turns back finds hers as it was. */
+export const PAD: Readonly<Record<Buttons, Readonly<Record<Mode, readonly string[]>>>> = Object.freeze({
+  hotbar: { ground: ['hop', 'fly', 'main', 'act', 'more'], air: ['down', 'up', 'land', 'main', 'act', 'more'] },
+  each: { ground: ['fly', 'hop', 'grab', 'eat', 'rest', 'travel', 'bite', 'grip'], air: ['up', 'down', 'land', 'grab', 'eat', 'bite', 'grip'] },
 });
 
 /** How big a button is at size 1, points. A hexagon covers as much glass as the circle does. */
@@ -73,7 +93,7 @@ export const BUTTON: Readonly<Record<Shape, { readonly w: number; readonly h: nu
 // ---- The ones that come with the game ---------------------------------------
 
 /** The stick at size 1, points across (`thumbs.ts`). */
-const STICK_WIDE = 200;
+export const STICK_WIDE = 200;
 
 /** So far from the right and from the bottom, where the right thumb is. */
 const thumb = (x: number, y: number, shape: Shape = 'circle'): Placement => ({ from: 'right bottom', x, y, size: 1, shape });
@@ -82,7 +102,7 @@ const FLAT = 'hexagon-flat', POINT = 'hexagon';
 export const READY: readonly Design[] = Object.freeze<Design[]>([
   {
     // Joshua's own, made in the game on his iPhone 15 Plus (2026-12-23): one column at the edge, as low as it goes.
-    name: 'Standard',
+    name: 'Standard', measure: 1,
     both: { stick: { from: 'left bottom', x: 75, y: 79, size: 0.75 }, paces: { from: 'middle bottom', x: -2.34, y: 24, size: 1 } },
     // Grab came later (v3.0.30): in the notch beside the lowest two, in the same place in the air. Eat came after it, in the next notch up, and Rest
     // (v3.0.40) in the lowest one farther in. Travel stands over that one,
@@ -91,72 +111,60 @@ export const READY: readonly Design[] = Object.freeze<Design[]>([
     air: { up: thumb(39, 177.21, FLAT), down: thumb(39, 105.52, FLAT), land: thumb(39, 33.83, FLAT), grab: thumb(101.1, 69.68, FLAT), eat: thumb(101.1, 141.37, FLAT), bite: thumb(225.3, 69.68, FLAT), grip: thumb(225.3, 141.37, FLAT) },
   },
   {
-    name: 'Circles',
+    name: 'Circles', measure: 1,
     both: {},
     ground: { fly: thumb(50, 132), hop: thumb(50, 50), grab: thumb(132, 50), eat: thumb(132, 132), rest: thumb(214, 50), travel: thumb(214, 132), bite: thumb(286, 96), grip: thumb(286, 172) },
     air: { up: thumb(50, 132), down: thumb(50, 50), land: thumb(132, 50), grab: thumb(132, 132), eat: thumb(50, 214), bite: thumb(286, 96), grip: thumb(286, 172) },
   },
   {
     // Up right over Down, and Land in the notch between them.
-    name: 'Small comb',
+    name: 'Small comb', measure: 1,
     both: {},
     ground: { fly: thumb(50, 117.5, FLAT), hop: thumb(50, 46, FLAT), grab: thumb(112, 81.75, FLAT), eat: thumb(112, 153.25, FLAT), rest: thumb(174, 46, FLAT), travel: thumb(174, 117.5, FLAT), bite: thumb(236, 81.75, FLAT), grip: thumb(236, 153.25, FLAT) },
     air: { up: thumb(50, 117.5, FLAT), down: thumb(50, 46, FLAT), land: thumb(112, 81.75, FLAT), grab: thumb(112, 153.25, FLAT), eat: thumb(174, 117.5, FLAT), bite: thumb(236, 81.75, FLAT), grip: thumb(236, 153.25, FLAT) },
   },
   {
     // The main one in the middle, with room for a whole ring round it: two, three, two.
-    name: 'Honeycomb',
+    name: 'Honeycomb', measure: 1,
     both: {},
     ground: { hop: thumb(83.5, 115, POINT), fly: thumb(47.75, 177, POINT), grab: thumb(119.25, 53, POINT), eat: thumb(155, 115, POINT), rest: thumb(47.75, 53, POINT), travel: thumb(119.25, 177, POINT), bite: thumb(190.75, 53, POINT), grip: thumb(226.5, 115, POINT) },
     air: { up: thumb(83.5, 115, POINT), land: thumb(47.75, 177, POINT), down: thumb(47.75, 53, POINT), grab: thumb(119.25, 53, POINT), eat: thumb(155, 115, POINT), bite: thumb(190.75, 53, POINT), grip: thumb(226.5, 115, POINT) },
   },
 ]);
 
-export const DEFAULT = READY[0];
+/** Where everything stood up to v3.0.55. */
+const WAS = READY[0];
 
-/** The same design with every button in it: the ones it says nothing about stand where the game puts them. */
-export const complete = (d: Design): Design => ({ ...d, both: { ...DEFAULT.both, ...d.both }, ground: { ...DEFAULT.ground, ...d.ground }, air: { ...DEFAULT.air, ...d.air } });
+/** All of the glass, whatever the phone's edges take of it. */
+export const whole = ({ wide, high }: Pick<Glass, 'wide' | 'high'>): Glass => ({ wide, high, left: 0, right: 0, top: 0, bottom: 0 });
 
-/** Buttons that designs were saved without. The next new one goes in here. */
-const NEWCOMERS = ['eat', 'rest', 'travel', 'bite', 'grip'] as const;
+const map = (places: Places, to: (p: Placement, id: string) => Placement | null): Places => Object.fromEntries(Object.entries(places).flatMap(([id, p]) => {
+  const now = to(p, id);
+  return now === null ? [] : [[id, now]];
+}));
 
-/**
- * A design from before a button was there (Eat came with v3.0.38, Rest with v3.0.40, Grip with v3.0.54): the new one stands where the game puts it, unless she
- * has put something else there. Then it takes the nearest free place.
- */
-export function withNewcomers(design: Design, glass: Glass): Design {
-  const { stick } = { ...DEFAULT.both, ...design.both }, out = { ...design }, room = { left: glass.left, top: glass.top, right: glass.wide - glass.right, bottom: glass.high - glass.bottom };
-  const spotOf = (p: Placement): Spot => {
-    const shape = p.shape ?? 'circle', { w, h } = BUTTON[shape];
-    return { ...pointOf(p, glass), w: w * p.size, h: h * p.size, shape };
-  };
-  for (const part of ['ground', 'air'] as const) {
-    if (Object.keys(design[part]).length === 0) continue;
-    for (const id of NEWCOMERS) {
-      const usual = DEFAULT[part][id] as Placement | undefined;
-      if (out[part][id] !== undefined || usual === undefined) continue;
-      const want = spotOf(usual);
-      const others = [{ ...pointOf(stick, glass), w: STICK_WIDE * stick.size, h: STICK_WIDE * stick.size, shape: 'circle' as const }, ...PARTS[part].filter((o) => o !== id).map((o) => spotOf(out[part][o] ?? DEFAULT[part][o]))];
-      if (!others.some((o) => onTop(want, o))) continue;
-      const at = freeSpot(want, others, room);
-      if (at !== null) out[part] = { ...out[part], [id]: { ...measured(at, cornerOf(at, glass), glass), size: usual.size, shape: usual.shape } };
-    }
-  }
-  return withMap(out, glass, spotOf);
+const isSame = (a: Placement, b: Placement | undefined): boolean => b !== undefined && a.from === b.from && Math.abs(a.x - b.x) < 0.1 && Math.abs(a.y - b.y) < 0.1 && Math.abs(a.size - b.size) < 1e-3 && a.shape === b.shape;
+
+/** A design from up to v3.0.55 as one of today's: every piece stays where it is on this glass. What stood where the game had put it hasn't been moved, and goes where the game puts it now. */
+export function renewed({ measure, ...d }: Design, glass: Glass): Design {
+  if (measure !== 1) return d;
+  const part = (id: 'both' | Mode): Places => map(d[id], (p, piece) => (isSame(p, WAS[id][piece]) ? null : { ...p, ...measured(pointOf(p, glass), p.from, whole(glass)) }));
+  return { ...d, both: part('both'), ground: part('ground'), air: part('air') };
 }
+/** The single buttons as they stood then, on this glass. */
+export const oldPlaces = (glass: Glass): Pick<Design, 'both' | Mode> => {
+  const part = (id: 'both' | Mode): Places => map(WAS[id], (p) => ({ ...p, ...measured(pointOf(p, glass), p.from, whole(glass)) }));
+  return { both: part('both'), ground: part('ground'), air: part('air') };
+};
 
-/** The small map came with v3.0.51, into the corner where the quests were. Whoever had put those there herself keeps them, and it takes the nearest free place. */
-const MAP = { x: 66, y: 112, w: 104, h: 104 }, QUESTS = { w: 210, h: 97 }, ABOVE = { x: 66, y: 33, w: 104, h: 46 };
+/** The same place on the other side of the screen. */
+export const across = (p: Placement): Placement => ({ ...p, from: p.from.replace(/left|right/, (side) => (side === 'left' ? 'right' : 'left')) as Corner, x: p.from.startsWith('middle') ? -p.x : p.x });
+/** What the thumbs have besides the buttons. */
+const THUMBS = ['stick', 'paces', 'hotbar'];
 
-function withMap(design: Design, glass: Glass, spotOf: (p: Placement) => Spot): Design {
-  const { quests, map, stick } = { ...DEFAULT.both, ...design.both } as Record<string, Placement | undefined>;
-  if (quests === undefined || map !== undefined) return design;
-  const corner = ({ x, y, w, h }: typeof MAP): Spot => ({ ...pointOf({ from: 'right top', x, y, size: 1 }, glass), w, h });
-  const hers: Spot = { ...pointOf(quests, glass), w: QUESTS.w * quests.size, h: QUESTS.h * quests.size }, want = corner(MAP);
-  if (!onTop(want, hers)) return design;
-  const wide = STICK_WIDE * (stick?.size ?? 1), { ground, air } = complete(design);
-  const at = freeSpot(want, [hers, corner(ABOVE), ...(stick === undefined ? [] : [{ ...pointOf(stick, glass), w: wide, h: wide, shape: 'circle' as const }]), ...[...Object.values(ground), ...Object.values(air)].map(spotOf)], { left: glass.left, top: glass.top, right: glass.wide - glass.right, bottom: glass.high - glass.bottom });
-  return at === null ? design : { ...design, both: { ...design.both, map: { ...measured(at, cornerOf(at, glass), glass), size: 1 } } };
+/** For the other hand: everything the thumbs have on the other side. What only says something stays. */
+export function mirrored({ left, ...d }: Design): Design {
+  return { ...d, both: map(d.both, (p, id) => (THUMBS.includes(id) ? across(p) : p)), ground: map(d.ground, across), air: map(d.air, across), ...(left === true ? {} : { left: true as const }) };
 }
 
 // ---- Places and points -------------------------------------------------------
@@ -220,7 +228,7 @@ const own = (raw: unknown, key: string): unknown => (typeof raw === 'object' && 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 function readPlace(raw: unknown, button: boolean): Placement | null {
-  const from = own(raw, 'from'), x = own(raw, 'x'), y = own(raw, 'y'), size = own(raw, 'size') ?? 1, shape = own(raw, 'shape');
+  const from = own(raw, 'from'), x = own(raw, 'x'), y = own(raw, 'y'), size = own(raw, 'size') ?? 1, shape = own(raw, 'shape'), opacity = own(raw, 'opacity');
   if (typeof from !== 'string' || !isNumber(x) || !isNumber(y) || !isNumber(size)) return null;
   const [side, level, more] = from.split(' ');
   if (more !== undefined || !(SIDES as readonly string[]).includes(side) || !(LEVELS as readonly string[]).includes(level)) return null;
@@ -230,6 +238,9 @@ function readPlace(raw: unknown, button: boolean): Placement | null {
     y: clamp(y, level === 'middle' ? -FAR : 0, FAR),
     size: clamp(size, SMALLEST, LARGEST),
     ...(button && SHAPES.includes(shape as Shape) ? { shape: shape as Shape } : {}),
+    ...(isNumber(opacity) && opacity < 1 ? { opacity: Math.max(FAINTEST, opacity) } : {}),
+    ...(own(raw, 'upright') === true ? { upright: true } : {}),
+    ...(own(raw, 'bare') === true ? { bare: true } : {}),
   };
 }
 
@@ -246,8 +257,9 @@ export const cleanName = (raw: unknown): string => (typeof raw === 'string' ? ra
 
 /** Anything at all turned into a design that is safe to use, or null when it isn't one. */
 export function readDesign(raw: unknown): Design | null {
-  if (!isNumber(own(raw, 'dominionHud'))) return null;
-  return { name: cleanName(own(raw, 'name')), both: readPlaces(own(raw, 'both'), 'both'), ground: readPlaces(own(raw, 'ground'), 'ground'), air: readPlaces(own(raw, 'air'), 'air') };
+  const version = own(raw, 'dominionHud');
+  if (!isNumber(version)) return null;
+  return { name: cleanName(own(raw, 'name')), ...(own(raw, 'left') === true ? { left: true as const } : {}), ...(version < 2 ? { measure: 1 as const } : {}), both: readPlaces(own(raw, 'both'), 'both'), ground: readPlaces(own(raw, 'ground'), 'ground'), air: readPlaces(own(raw, 'air'), 'air') };
 }
 
 /** Text somebody pasted. There may be words round it, and a phone may have bent its quotation marks. */
@@ -267,17 +279,17 @@ export function parseDesign(text: string): Design | null {
 const tidy = (v: number): number => Number(v.toFixed(2));
 
 /** A design as text to copy or to put in a file, one control to a line. */
-export function designText(design: Design, glass?: Glass): string {
-  const { name, ...parts } = complete(design);
+export function designText({ name, left, measure, ...parts }: Design, glass?: Glass): string {
   const line = (id: string, p: Placement): string => {
-    const words = Object.entries({ ...p, x: tidy(p.x), y: tidy(p.y), size: tidy(p.size) }).map(([key, v]) => `"${key}": ${JSON.stringify(v)}`);
+    const words = Object.entries({ ...p, x: tidy(p.x), y: tidy(p.y), size: tidy(p.size), ...(p.opacity === undefined ? {} : { opacity: tidy(p.opacity) }) }).map(([key, v]) => `"${key}": ${JSON.stringify(v)}`);
     return `    "${id}": { ${words.join(', ')} }`;
   };
   const part = (id: keyof typeof PARTS): string => {
     const lines = Object.entries(parts[id]).map(([control, p]) => line(control, p));
     return `  "${id}": {${lines.length === 0 ? '' : `\n${lines.join(',\n')}\n  `}}`;
   };
-  const head = [`  "dominionHud": 1`, `  "name": ${JSON.stringify(name)}`];
+  const head = [`  "dominionHud": ${measure ?? 2}`, `  "name": ${JSON.stringify(name)}`];
+  if (left === true) head.push('  "left": true');
   if (glass !== undefined) head.push(`  "madeOn": "${glass.wide} x ${glass.high}"`);
   return `{\n${[...head, part('both'), part('ground'), part('air')].join(',\n')}\n}\n`;
 }
