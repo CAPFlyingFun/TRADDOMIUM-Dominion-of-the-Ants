@@ -398,8 +398,11 @@ export class Fight {
   /** Whoever hung on it a moment ago. */
   private throwOff(body: AntBody): void {
     const { up } = body;
-    body.at = world(body.at.wx + up.x * CLEAR, body.at.wz + up.z * CLEAR);
-    body.height += up.y * CLEAR;
+    // Down in its tunnel there is soil that near.
+    if (!this.burrow.hasIn(body)) {
+      body.at = world(body.at.wx + up.x * CLEAR, body.at.wz + up.z * CLEAR);
+      body.height += up.y * CLEAR;
+    }
     this.fling(body, up);
   }
 

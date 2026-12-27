@@ -502,6 +502,33 @@ describe('down a worm’s tunnel', () => {
   });
 });
 
+it('comes round when she is pulled into a tunnel by what she holds on to, and then looks where the player has it look, round every bend', () => {
+  const lens = new THREE.PerspectiveCamera(60, 844 / 390, 0.04, 6000), camera = new AntCamera(lens), body = newBody('worker', world(HERE.wx, HERE.wz), 4.3);
+  set(body.forward, -1, 0, 0.05);
+  let bend = 0;
+  const pulled = (seconds: number, inside: boolean, input: Partial<ControlFrame> = {}, bends = 0): void => {
+    for (let t = 0; t < seconds; t += DT) {
+      body.at = world(body.at.wx, body.at.wz + 1.4 * DT);
+      bend += bends * DT;
+      const rail: Rail = { along: v3(Math.sin(bend), 0, Math.cos(bend)), up: v3(0, 1, 0), wide: 0.71, at: (on, out) => set(out, HERE.wx, 5, body.at.wz + on) };
+      camera.aim({ ...IDLE, ...input });
+      camera.follow(body, L, open(), DT, { rail: inside ? rail : null, full: inside });
+    }
+  };
+  pulled(1, false);
+  expect(Math.abs(camera.ahead.z)).toBeLessThan(0.1);
+  pulled(1.6, true);
+  expect(Math.abs(camera.ahead.z)).toBeGreaterThan(0.98);
+  pulled(0.5, true, { turn: 2 * DT });
+  const { x, z } = camera.ahead;
+  expect(Math.abs(z)).toBeLessThan(0.7);
+  pulled(3, true);
+  expect([camera.ahead.x, camera.ahead.z]).toEqual([expect.closeTo(x, 3), expect.closeTo(z, 3)]);
+  // A quarter of a circle, and she still looks as far across as before.
+  pulled(1, true, {}, Math.PI / 2);
+  expect([camera.ahead.x, camera.ahead.z]).toEqual([expect.closeTo(z, 1), expect.closeTo(-x, 1)]);
+});
+
 describe('through her eyes', () => {
   it('sits just ahead of and above her head, looks where the thumb drags and leaves the pinch alone', () => {
     const { lens, camera, frame, body } = rig();

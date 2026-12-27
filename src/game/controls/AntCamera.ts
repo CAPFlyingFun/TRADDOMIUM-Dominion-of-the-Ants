@@ -21,7 +21,7 @@ import { toLocal } from '../../engine/world/origin';
 import type { AntBody } from '../ants/body';
 import { isFlying } from '../ants/motion';
 import { newHit, type SurfaceWorld } from '../ground/surface';
-import { cross, dot, set, v3, type Vec3 } from '../vec';
+import { copy, cross, dot, set, v3, type Vec3 } from '../vec';
 import { cockpit } from './cockpit';
 import type { ControlFrame } from './Controls';
 import { ViewFrame } from './viewFrame';
@@ -59,6 +59,8 @@ const LEANS = 0.6, ON_FLOOR = 2.7;
 const HER_PLACE = 0.08;
 /** Going faster than this, cm/s, the view comes round with the tunnel, so quickly, a second, unless it is turned farther from it than this, radians, or the player is turning it. */
 const UNDER_WAY = 0.4, COMES_ROUND = 4, ACROSS = 1.5;
+/** Pulled into a tunnel by what she holds on to, she has not turned that way herself: for so long, s, the view comes round whichever way it looked. */
+const PULLED_IN = 1.5;
 
 /** Body lengths from her to the camera: to begin with, and as near and far as a pinch goes. For a worker 1 to 50 cm, Joshua's numbers; for a bigger insect that much more. */
 export const START_DISTANCE = 4;
@@ -141,6 +143,10 @@ export class AntCamera {
   private wait = 0;
   /** 1 on the rail of a narrow tunnel, 0 off it; where that has it, cm from her feet; and whether the player is turning the view. */
   private railed = 0;
+  /** Seconds she has been in there, whether something else took her in, and which way it went where she was last. */
+  private within = 0;
+  private pulled = false;
+  private readonly along = v3();
   private readonly onRail = v3();
   /** How far it leans to her side there, radians, and how far it is from the tunnel's middle, cm. */
   private leaning = 0;
@@ -258,7 +264,14 @@ export class AntCamera {
     if (begins) view.face(upward, body.forward);
     // Banking and tumbling in the air are hers, not the picture's.
     else view.settle(upward, dt);
-    if (rail !== null) this.comeRound(rail, body.speed, dt);
+    this.within = rail === null ? 0 : this.within + dt;
+    if (rail !== null) {
+      if (this.within <= dt) {
+        this.pulled = !begins && body.speed < UNDER_WAY;
+        copy(this.along, rail.along);
+      }
+      this.comeRound(rail, body, dt);
+    }
     this.catchUp(body, L, dt);
     if (this.toward !== null) this.takeIn(this.toward, L);
     this.toward = null;
@@ -323,15 +336,26 @@ export class AntCamera {
     this.toHer += (down - this.toHer) * k;
   }
 
-  /** The view turns with the tunnel as she goes along it, or she would have to be steered round every bend. The first picture down there looks along it. */
-  private comeRound({ along }: Rail, speed: number, dt: number): void {
-    const { ahead, up } = this.view, off = dot(along, up), way = dot(along, ahead) < 0 ? -1 : 1;
-    const begins = !this.placed;
-    if (!begins && (this.dragged || speed < UNDER_WAY || dt <= 0)) return;
+  /**
+   * The view turns with the tunnel as she goes along it, or she would have to be steered round every bend. The first picture down there looks along it.
+   * Holding on to something that takes her along she takes no step of her own: pulled in she sees where that goes, and from then on she looks where the player
+   * has her look, and round every bend with it.
+   */
+  private comeRound({ along }: Rail, { speed }: AntBody, dt: number): void {
+    const { view, along: was } = this, { ahead, up } = view, off = dot(along, up), way = dot(along, ahead) < 0 ? -1 : 1, begins = !this.placed, bent = Math.atan2(dot(cross(turnedBy, was, along), up), dot(was, along));
+    copy(was, along);
+    if (this.dragged) this.pulled = false;
+    if (!begins && (this.dragged || dt <= 0)) return;
+    const own = speed >= UNDER_WAY;
+    if (!begins && !own && this.within > PULLED_IN) {
+      view.turn(bent);
+      return;
+    }
+    if (!begins && !own && !this.pulled) return;
     set(out, (along.x - up.x * off) * way, (along.y - up.y * off) * way, (along.z - up.z * off) * way);
     const turned = Math.atan2(dot(cross(turnedBy, ahead, out), up), dot(ahead, out));
-    if (begins) this.view.turn(turned);
-    else if (Math.abs(turned) < ACROSS) this.view.turn(turned * closing(dt, 1 / COMES_ROUND));
+    if (begins) view.turn(turned);
+    else if (Math.abs(turned) < ACROSS || !own) view.turn(turned * closing(dt, 1 / COMES_ROUND));
   }
 
   private reach(share: number): void {
