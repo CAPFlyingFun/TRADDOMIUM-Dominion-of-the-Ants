@@ -504,7 +504,7 @@ export class Hud {
     this.queen.pass(passed);
   }
 
-  /** Help lies in one of the slots there are to see: then it needs no button in the middle of the screen, and the name alone no panel. */
+  /** Help lies in one of the slots there are to see: then it needs no button in the middle of the screen. */
   private get callInBar(): boolean {
     const { hotbar } = this.options;
     return hotbar !== undefined && this.hasBar && (hotbar.now.pages[hotbar.now.page].indexOf('call') + 1 || Infinity) <= this.layout.fit.slots;
@@ -518,7 +518,7 @@ export class Hud {
     this.callShown = shown;
     this.calls = { can: could, called: words !== '' };
     // What it can still take shows in how it moves. Only who has asked for it sees it in numbers (`mine.ts`).
-    const element = this.element.querySelector('.hud-foe') as HTMLElement, part = (tag: string): HTMLElement => element.querySelector(tag) as HTMLElement, sees = foe !== null && health, there = foe !== null && (sees || (foe.health > 0 && !this.callInBar));
+    const element = this.element.querySelector('.hud-foe') as HTMLElement, part = (tag: string): HTMLElement => element.querySelector(tag) as HTMLElement, sees = foe !== null && health, there = foe !== null && (sees || foe.health > 0);
     element.hidden = !there && !can && words === '';
     if (element.hidden) return;
     part('span').textContent = foe?.name ?? (about === '' ? 'Nestmates' : about);
