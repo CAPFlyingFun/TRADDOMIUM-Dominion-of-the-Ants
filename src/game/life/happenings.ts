@@ -53,7 +53,8 @@ export type Happened =
   | { readonly what: 'travelled'; readonly who: string; readonly from: string; readonly to: string }
   | { readonly what: 'grew'; readonly who: string; readonly stage: string }
   | { readonly what: 'levelled'; readonly who: string; readonly level: number }
-  | { readonly what: 'felled'; readonly who: string; readonly prey: string; readonly xp: number }
+  /** An animal was brought down. `xp`: what it was worth to her, `why`: for what (`merit/`), and `beside`: what sort of others were at it most. */
+  | { readonly what: 'felled'; readonly who: string; readonly prey: string; readonly xp: number; readonly why?: string; readonly beside?: string }
   | { readonly what: 'practised'; readonly who: string };
 
 type What = Happened['what'];
@@ -143,10 +144,10 @@ function readTarget(raw: unknown): Target | null | undefined {
   return { on: on as string, place, at: at as unknown as Target['at'] };
 }
 
-/** What each sort of happening says besides who: words, and numbers. */
+/** What each sort of happening says besides who: words, and numbers (`#`). What may be left out (`?`) is a word. */
 const SAYS: Readonly<Record<What, readonly string[]>> = {
   hatched: ['at'], died: ['at'], woke: ['at'], ate: ['from', '#amount'], drank: ['from', '#amount'], delivered: ['thing', 'to'], reached: ['place'],
-  finished: ['quest', '#xp'], travelled: ['from', 'to'], grew: ['stage'], levelled: ['#level'], felled: ['prey', '#xp'], practised: [],
+  finished: ['quest', '#xp'], travelled: ['from', 'to'], grew: ['stage'], levelled: ['#level'], felled: ['prey', '#xp', '?why', '?beside'], practised: [],
 };
 
 export function readHappened(raw: unknown): Happened | null {
@@ -155,7 +156,8 @@ export function readHappened(raw: unknown): Happened | null {
   if (typeof who !== 'string' || typeof what !== 'string' || !Object.hasOwn(SAYS, what)) return null;
   const out: Record<string, unknown> = { what, who };
   for (const part of SAYS[what as What]) {
-    const number = part.startsWith('#'), key = number ? part.slice(1) : part, v = from[key];
+    const number = part.startsWith('#'), may = part.startsWith('?'), key = number || may ? part.slice(1) : part, v = from[key];
+    if (may && v === undefined) continue;
     if (number ? typeof v !== 'number' || !Number.isFinite(v) : typeof v !== 'string' || v.length > 80) return null;
     out[key] = v;
   }

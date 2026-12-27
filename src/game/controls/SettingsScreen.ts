@@ -398,7 +398,9 @@ export class SettingsScreen {
     into.append(page);
     const fight = new WorldPage(page, settings, changeSetting, ['fight', 'The worm, for everyone in this world']);
     page.append(new Press('set-fight-reset', 'All seven', 'As they were', () => fight.reset(), '0.4× is 60% slower than the worm was made. For Holding on, higher strength means she is thrown off later.').element);
-    this.offs.push(() => fight.dispose());
+    const merit = new WorldPage(page, settings, changeSetting, ['merit', 'XP from fights, for everyone in this world']);
+    page.append(new Press('set-merit-reset', 'All six', 'As they were', () => merit.reset(), 'How much of an animal’s XP she gets, by what she did. She has to be near it and awake.').element);
+    this.offs.push(() => (fight.dispose(), merit.dispose()));
   }
 
   /** Who goes with a young one, and how many live in a nest: the world's own numbers too. And what her guardians are at, in words, on this screen only. */

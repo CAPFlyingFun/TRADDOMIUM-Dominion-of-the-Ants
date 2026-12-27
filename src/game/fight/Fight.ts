@@ -62,8 +62,6 @@ export interface FightOptions {
   readonly scene: THREE.Object3D;
   readonly baseHeight: (at: WorldPoint) => number;
   readonly carcasses: Carcasses;
-  /** She has brought it down. */
-  readonly onWon: (name: string, xp: number) => void;
 }
 
 export interface FightFrame {
@@ -433,7 +431,7 @@ export class Fight {
     this.wound(foe, this.last.points, spot.place);
   }
 
-  /** Her bite, or that of somebody who helps her. Whoever does the last one, she has brought it down. */
+  /** Her bite, or that of somebody who helps her. When nothing is left of it the host is told, whoever did the last one, and says what that was worth to her (`merit/`). */
   private wound({ prey, name }: Foe, points: number, place: number): void {
     if (prey.health <= 0) return;
     this.fought = 0;
@@ -441,7 +439,6 @@ export class Fight {
     if (prey.health > 0) return;
     this.holds.clear();
     this.options.link.ask({ ask: 'fell', prey: name, size: Number(prey.size.toFixed(3)) });
-    this.options.onWon(prey.spec.name, prey.xp);
   }
 
   // ---- Nestmates ----------------------------------------------------------------------

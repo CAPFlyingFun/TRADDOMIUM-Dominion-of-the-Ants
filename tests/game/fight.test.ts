@@ -382,13 +382,10 @@ describe('what comes of it', () => {
     return { all, heard };
   };
 
-  it('is learning, once for each, and something to eat that spoils', () => {
-    const { all, heard } = keeper(), her = kept();
-    all.fell(her as never, NAME, 1.2, 1000);
-    expect(heard).toContainEqual({ what: 'felled', who: 'p1', prey: NAME, xp: Math.round(earthworm.xp * 1.2) });
-    const xp = her.life.xp + her.life.level * 1000, many = heard.length;
-    all.fell(her as never, NAME, 1.2, 2000);
-    expect([heard.length, her.life.xp + her.life.level * 1000]).toEqual([many, xp]);
+  it('is what there is to learn from it, once for each, and something to eat that spoils', () => {
+    const { all } = keeper(), her = kept();
+    expect(all.fell(her as never, NAME, 1.2, 1000)).toBeCloseTo(earthworm.xp * 1.2);
+    expect(all.fell(her as never, NAME, 1.2, 2000)).toBeNull();
     expect(all.stock.left(NAME, 3000)).toBe(FOODS.meat.holds);
     her.life.food = 0.4;
     all.serve(her as never, { ask: 'eat', from: NAME }, 5000, 5000, () => true);
@@ -396,7 +393,7 @@ describe('what comes of it', () => {
     expect(all.stock.left(NAME, 5000)).toBeLessThan(FOODS.meat.holds);
     expect(all.stock.left(NAME, 5000 + (FOODS.meat.lastsMinutes! + 1) * 60_000)).toBe(0);
     // Only what can be fought.
-    all.fell(her as never, insectName('fly', 1, 1, 0), 1, 1000);
+    expect(all.fell(her as never, insectName('fly', 1, 1, 0), 1, 1000)).toBeNull();
     expect(all.stock.left(insectName('fly', 1, 1, 0), 1000)).toBe(0);
   });
 

@@ -89,14 +89,12 @@ export class Keeper {
     this.out.tell(her);
   }
 
-  /** She has brought it down: she learns from it, and there is something to eat. Once for each. */
-  fell(her: Kept, name: string, size: number, worldMs: number): void {
+  /** It has been brought down, and there is something to eat. Once for each. Returns the XP there is in it, or null: that can't be. Who gets how much of that is `merit/`. */
+  fell(her: Kept, name: string, size: number, worldMs: number): number | null {
     const species = insectParts(name)?.species ?? '';
-    if (isDead(her.life) || !isPrey(species) || foodOf(name) !== 'meat' || this.stock.has(name, worldMs)) return;
-    const xp = Math.round(PREY[species].xp * Math.min(BIGGEST, size));
+    if (isDead(her.life) || !isPrey(species) || foodOf(name) !== 'meat' || this.stock.has(name, worldMs)) return null;
     this.out.source(this.stock.add(name, mostIn(size), worldMs));
-    this.out.happened({ what: 'felled', who: her.id, prey: name, xp });
-    this.reward(her, xp, 0);
+    return PREY[species].xp * Math.min(BIGGEST, size);
   }
 
   private learns(her: Kept, what: string, xp: number): void {
