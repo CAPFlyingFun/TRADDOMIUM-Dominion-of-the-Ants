@@ -41,7 +41,7 @@ export const INSIDE_SLOT = `<i class="use-icon"></i><span></span>${SQUARE}${REST
 /** The ring is drawn in so many steps, and the bar too. Below this share of it her hold is running out. */
 const STEPS = 60, SLIPPING = 0.4;
 /** What stands in a corner of it when she can't. */
-const WHY: Partial<Record<string, string>> = { locked: ICONS.lock, tired: ICONS.bolt };
+const WHY: Partial<Record<string, string>> = { locked: ICONS.lock, unequipped: ICONS.empty, tired: ICONS.bolt };
 
 export class UseButton {
   private readonly icon: HTMLElement;

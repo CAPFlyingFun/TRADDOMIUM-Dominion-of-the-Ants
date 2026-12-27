@@ -262,7 +262,7 @@ export class Hud {
     this.lessons = new Lessons(options.shelf);
     const piece = (id: string): HTMLElement | null => this.pieceOf(id);
     this.out = new SchoolCard((way) => options.onSchool?.(way), piece);
-    this.lesson = new LessonCard({ lessons: this.lessons, onSkip: () => this.out.skip(), piece, bar: () => this.hasBar });
+    this.lesson = new LessonCard({ lessons: this.lessons, onSkip: () => this.out.skip(), piece, bar: () => this.hasBar, moreKey: () => (cockpit.hands === 'keys' ? this.keys.wordsFor('more') : '') });
     const under = document.createElement('div');
     under.className = 'hud-under';
     under.append(this.lesson.element, this.out.element);
@@ -357,6 +357,7 @@ export class Hud {
     const call = this.element.querySelector<HTMLElement>('.foe-call:not([hidden])');
     if (!this.hasBar || pad === null || hotbar === undefined) return id === 'call' ? call : null;
     const find = (what: string): HTMLElement | null => pad.querySelector<HTMLElement>(what), pill = (...verbs: string[]): HTMLElement | null => find(verbs.map((v) => `.pill[data-verb="${v}"]:not([hidden])`).join());
+    if (id === 'other') return find('.pill-other:not([hidden])');
     if (id === 'eat') return pill('eat', 'drink');
     if (id === 'grab') return pill('drop', 'deposit', 'grab', 'harvest');
     if (id === 'rest' && cockpit.repose !== 'up') return pill('sleep', 'wake');

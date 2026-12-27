@@ -29,6 +29,8 @@ export interface LessonCardOptions {
   readonly piece: (id: string) => HTMLElement | null;
   /** She has the hotbar, and so other buttons than one for each thing. */
   readonly bar?: () => boolean;
+  /** What is written on the key for the little menu while there is no button for it to see, or ''. */
+  readonly moreKey?: () => string;
   /** She wants to skip the tutorial. */
   readonly onSkip: () => void;
 }
@@ -40,6 +42,7 @@ export class LessonCard {
   private shown: Lesson | null = null;
   private praised = false;
   private bar = false;
+  private key = '';
   private school: SchoolNow | null = null;
   private frames = 0;
   private at = '';
@@ -84,10 +87,11 @@ export class LessonCard {
 
   /** Once a frame. `free`: nothing else is being said just now. `school`: how it is with her in the tutorial anthill. */
   show(free: boolean, school: SchoolNow | null = null): void {
-    const { element, pointer, options: { lessons } } = this, now = free ? lessons.now : null, bar = this.options.bar?.() === true;
-    if (now !== this.shown || bar !== this.bar || lessons.praised !== this.praised || school !== this.school) {
+    const { element, pointer, options: { lessons } } = this, now = free ? lessons.now : null, bar = this.options.bar?.() === true, key = this.options.moreKey?.() ?? '';
+    if (now !== this.shown || bar !== this.bar || key !== this.key || lessons.praised !== this.praised || school !== this.school) {
       this.shown = now;
       this.bar = bar;
+      this.key = key;
       this.school = school;
       this.praised = lessons.praised;
       this.frames = 0;
@@ -95,7 +99,7 @@ export class LessonCard {
       element.hidden = now === null;
       element.classList.toggle('is-done', now !== null && lessons.praised);
       if (now !== null) {
-        (element.querySelector('span') as HTMLElement).textContent = (bar ? now.bar?.words : undefined) ?? now.words;
+        (element.querySelector('span') as HTMLElement).textContent = ((bar ? now.bar?.words : undefined) ?? now.words).replace('Tap •••', key === '' ? '$&' : `Press ${key}`);
         (element.querySelector('p') as HTMLElement).textContent = (bar ? now.bar?.more : undefined) ?? now.more;
         const skip = element.querySelector('.lesson-skip') as HTMLElement;
         skip.textContent = now.quest === undefined ? 'No more tips' : school?.visits === true ? 'Leave the tutorial' : 'Skip tutorial';

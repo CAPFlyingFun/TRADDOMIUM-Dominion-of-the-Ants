@@ -15,7 +15,7 @@
  *  - did its size or the room the notch takes change without anybody being told?
  *    Then they are told now, by an ordinary `resize`.
  */
-import { measureGlass } from '../controls/glass';
+import { cameraSide, measureGlass } from '../controls/glass';
 
 /** What there is to go by, points. */
 export interface Held {
@@ -60,7 +60,7 @@ export function watchTurning(): () => void {
   const content = viewport?.getAttribute('content') ?? '';
   const timers = new Set<number>();
   let tries = 0, told = '';
-  const size = (): string => Object.values(measureGlass()).join();
+  const size = (): string => [...Object.values(measureGlass()), cameraSide()].join();
 
   const look = (): void => {
     // With the keyboard up the phone moves the page about as it needs to.
