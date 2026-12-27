@@ -1,0 +1,11 @@
+[
+  {
+    "id": "balanced-mobile",
+    "label": "Balanced Mobile",
+    "from": "Joshua’s own settings on his iPhone 15 Plus, v3.0.57, 2026-12-26: 32 FPS on open ground at 1.5x, slowest moment 28",
+    "set": {
+      "textures": "high", "depth": true, "shadows": "low", "foliage": "medium", "view": "medium", "water": "medium",
+      "sharpness": "1.5x", "maxFps": "none", "myAnt": "medium", "otherAnts": "low", "textureReach": 100, "materialReach": 100
+    }
+  }
+]

@@ -103,6 +103,10 @@ interface Foe {
 const UP: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 });
 /** The buttons stay so long once she has turned from what they were for, s, and that is before her within so much of straight on, as a cosine. */
 const LINGERS = 0.6, BEFORE = 0.4;
+/** How big the ring round the spot is, body lengths. */
+const RINGED = 0.3;
+/** Seconds after a bite she is still at it, whatever is before her. */
+const CALMS = 2;
 /** The picture comes after her in this time while it whips her about, s, and in this one when it no longer does. */
 const STEADY = 0.22, BACK = 0.14;
 /** A bite: seconds her jaws are open before the next one, and her head stays with it after one that isn't followed by another. */
@@ -136,6 +140,8 @@ export class Fight {
   /** Round the spot her jaws are for. */
   readonly ring = new AimRing(TINT.foe);
   private spot: Touch | null = null;
+  /** Where that is, on its skin. */
+  private readonly marked = v3();
   /** What her jaws are at, for `AntView.work`, or null. */
   work: JawWork | null = null;
   private foe: Foe | null = null;
@@ -213,6 +219,11 @@ export class Fight {
   get busy(): boolean {
     const { foe } = this;
     return foe !== null && foe.prey.mood !== 'dead' && foe.prey.unhurt < FIGHT.busy;
+  }
+
+  /** She has one before her, holds on to one, or has only just bitten one: the big button is for that, and for nothing else that lies about. */
+  get targets(): boolean {
+    return this.spot !== null || this.hangs || this.fought < CALMS;
   }
 
   /** She holds on to it. */
@@ -775,7 +786,10 @@ export class Fight {
   look(camera: THREE.Camera, length: number): void {
     const { spot, ring, options: { insects: { worms } } } = this;
     if (spot === null || !cockpit.aims.foe || !worms.seatOf(spot.id, spot.place, seat)) return ring.look(null, 0, camera);
-    ring.look(seat.at, seat.r * 1.12 + length * 0.05, camera, spot.gap < reachOf('bite', length) ? 0.8 : 0.35);
+    // On its skin, on the side she is on: there her jaws go.
+    const { marked, mouth } = this, x = mouth.x - seat.at.x, y = mouth.y - seat.at.y, z = mouth.z - seat.at.z, far = Math.hypot(x, y, z) || 1, k = Math.min(1, seat.r / far);
+    set(marked, seat.at.x + x * k, seat.at.y + y * k, seat.at.z + z * k);
+    ring.look(marked, length * RINGED, camera, spot.gap < reachOf('bite', length) ? 0.9 : 0.4);
   }
 
   dispose(): void {

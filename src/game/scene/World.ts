@@ -897,10 +897,12 @@ export class World {
     // In the tutorial anthill there is nobody to fight, and there are husks to try it on.
     abilities.step(dt, body, settings, this.options.link.life);
     this.practice.update({ body, view: me, length, dt, idle: busy || this.closed === null });
+    cockpit.foe = abilities.now('bite').shown;
     if (fight === null || this.closed !== null) return;
     // With something in her jaws already, and down in her own nest, there is nothing to bite.
     const idle = busy || this.under;
     this.say(fight.update({ body, view: me, length, dt, idle }));
+    cockpit.foe = !idle && fight.targets;
   }
 
   /** Is there anything to call her nestmates about, and does she? */

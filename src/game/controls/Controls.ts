@@ -817,9 +817,9 @@ export class Controls {
 
   /** What there is before her, and what of it can be seen (`cockpit.aims`). Once a frame. */
   private leadOn(air: boolean, editing: boolean): void {
-    const { leading } = this, attack = this.hotbar.now.main;
+    const { leading } = this;
     if (editing) leading.now = air ? leadOf({ ...cockpit, repose: 'up', foe: false, flying: true, eat: null, grab: 'none' }) : NOTHING;
-    else leading.step({ ...cockpit, foe: cockpit.abilities.now(attack).shown }, { held: LEADS.some((id) => this.isOn(id)), speed: cockpit.speed, at: performance.now() });
+    else leading.step(cockpit, { held: LEADS.some((id) => this.isOn(id)), speed: cockpit.speed, at: performance.now() });
     const { main: { verb }, other } = leading.now, food = verb === 'eat' || verb === 'drink' || other?.verb === 'eat' || other?.verb === 'drink', things = verb === 'grab' || verb === 'harvest' || other?.verb === 'grab' || other?.verb === 'harvest';
     const { aims } = cockpit, foe = verb === 'strike';
     if (aims.food !== food || aims.things !== things || aims.foe !== foe) cockpit.aims = { food, things, foe };

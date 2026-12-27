@@ -16,7 +16,7 @@ import { GroundDetail } from '../../src/game/ground/GroundDetail';
 import { isLoose } from '../../src/game/ground/thingStore';
 import { AT_EXTRA, AT_LOOK, BALL, STRIDE } from '../../src/game/ground/things';
 import { LEVELS, presetOf, PRESETS, SHADOWS, waterWords, type Level } from '../../src/game/graphics';
-import { MineBox, MY_DEFAULTS, readMine } from '../../src/game/mine';
+import { CANDIDATES, MineBox, MY_DEFAULTS, readMine } from '../../src/game/mine';
 import { HoldFps } from '../../src/game/scene/holdFps';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
 
@@ -51,6 +51,22 @@ describe('what was chosen before there were these settings', () => {
     expect(JSON.parse(localStorage.getItem('dominion.menu') ?? '')).toEqual({ name: 'Joshua', kind: 'flyer', room: '' });
     box.change({ shadows: 'low' });
     expect(new MineBox().now).toMatchObject({ shadows: 'low', foliage: 'high', fov: 70 });
+  });
+
+  it('one that is only being tried changes the graphics and nothing else, and what she had can be put back', () => {
+    localStorage.clear();
+    const box = new MineBox();
+    box.change({ foliage: 'high', myAnt: 'high', sharpness: '2x', fov: 75, tilt: 'flight', buttons: 'each' });
+    const had = box.now, [{ label, set }] = CANDIDATES;
+    expect(label).toBe('Balanced Mobile');
+    // All of it is something the game knows.
+    expect(readMine(set)).toMatchObject(set);
+    box.keepTried(set, box.now);
+    expect(box.now).toEqual({ ...had, ...set });
+    expect([presetOf(box.now), box.now.fov, box.now.buttons]).toEqual(['custom', 75, 'each']);
+    box.putBack();
+    expect(box.now).toEqual(had);
+    expect(MY_DEFAULTS).toMatchObject(PRESETS.medium);
   });
 
   it('and rubbish is left out', () => {

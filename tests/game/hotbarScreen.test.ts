@@ -237,13 +237,13 @@ describe('the big button', () => {
     cockpit.grab = 'ready';
     controls.read();
     expect([words('.thumb-main'), words('.hotbar .slot').slice(0, 2)]).toEqual([['Grab'], ['Bite', 'Grip']]);
-    cockpit.abilities.offer('bite', true, true);
+    cockpit.foe = true;
     controls.read();
     expect([words('.thumb-main'), words('.pill'), cockpit.aims]).toEqual([['Bite'], [], { foe: true, food: false, things: false }]);
     const press = vi.spyOn(cockpit.abilities, 'press');
     expect(tap('main').grab).toBe(false);
     // The slot bites whatever the big one says.
-    cockpit.abilities.offer('bite', false, false);
+    cockpit.foe = false;
     controls.read();
     expect(words('.thumb-main')).toEqual(['Grab']);
     tap('slot-1');

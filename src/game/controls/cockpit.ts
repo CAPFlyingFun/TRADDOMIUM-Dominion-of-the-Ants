@@ -64,6 +64,8 @@ export interface Cockpit {
   eatOwn: boolean;
   /** It would go into her second stomach: she has had enough herself. */
   eatStore: boolean;
+  /** Written by the world: an animal she could go for is before her, or she is at it. */
+  foe: boolean;
   /** Written by the controls: which of what is before her the buttons are for just now, so that only that is marked (`forage/`, `carry/`, `fight/`). */
   aims: Aims;
   /** What a mouthful out of her second stomach would be now, or null: it holds nothing she is short of. */
@@ -84,7 +86,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

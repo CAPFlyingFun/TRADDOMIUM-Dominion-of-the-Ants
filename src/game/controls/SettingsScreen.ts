@@ -10,7 +10,7 @@
 import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
 import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
-import { FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
+import { CANDIDATES, FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { heardWords } from '../sound/heard';
 import { SETTING_SPECS, SHARPNESS_AUTO, type SettingsBox } from '../settings';
@@ -477,6 +477,16 @@ export class SettingsScreen {
   }
 
   /** Things to try out. The settings make way for them. */
+  /** Presets to be measured first, and the way back to what she had. */
+  private buildCandidates(into: HTMLElement): void {
+    const { mine } = this.options, back = new Press('set-candidate-back', 'Settings from before', 'Put back', () => mine.putBack(), 'What you had before you tried it.');
+    const rows = CANDIDATES.map(({ id, label, from, set }) => new Press(`set-candidate-${id}`, `${label} (candidate)`, 'Try it', () => mine.keepTried(set, mine.now), `Graphics only. ${from}.`));
+    this.shows.push(() => {
+      back.element.hidden = !mine.canPutBack;
+    });
+    into.append(...rows.map((r) => r.element), back.element);
+  }
+
   private buildDev(into: HTMLElement): void {
     const { onRecord, onSlow, onSlowGround, onStress, onResume, trials } = this.options;
     const run = (name: string, label: string, button: string, words: string, go: (() => void) | undefined): void => {
@@ -501,6 +511,7 @@ export class SettingsScreen {
         into.append(row.element);
       }
     }
+    this.buildCandidates(into);
     const { mine: own } = this.options, controller = new Switch('Controller', (on) => own.change({ controller: on }), 'Being prepared. The sticks walk and look, the buttons do what the keys do. The menus still need a finger or a mouse.');
     this.shows.push((s) => controller.show(s.controller));
     into.append(controller.element);

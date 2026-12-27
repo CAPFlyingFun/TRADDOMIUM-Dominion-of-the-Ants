@@ -7,6 +7,7 @@
  * `dials` are the numbers with a slider; the rest are choices.
  */
 import { isPaceId, PACES, type PaceId } from './ants/paces';
+import candidates from './data/candidates.json';
 import { isAntDetail, isFpsLimit, isLevel, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics } from './graphics';
 import { isTextureChoice } from './ground/materials';
 import { readOwn, type ReachChoice } from './ground/reach';
@@ -241,6 +242,16 @@ function informed(now: MySettings): MySettings {
   return next;
 }
 
+/** Presets that are only being tried, on the DEV page (`data/candidates.json`): not one of Low, Medium and High, and never anybody's default. */
+export interface Candidate {
+  readonly id: string;
+  readonly label: string;
+  /** Whose they are and what they came to. */
+  readonly from: string;
+  readonly set: Partial<MySettings>;
+}
+export const CANDIDATES = candidates as unknown as readonly Candidate[];
+
 /** Her settings, shared by the thumbs, the panel and the picture, and written down whenever one changes. */
 export class MineBox {
   private value = load();
@@ -285,8 +296,8 @@ export class MineBox {
     const { had } = this;
     this.had = null;
     if (had === null) return;
-    const { textures, depth, shadows, foliage, view, water, sharpness, textureReach, materialReach, maxFps } = had;
-    this.change({ textures, depth, shadows, foliage, view, water, sharpness, textureReach, materialReach, maxFps });
+    const { textures, depth, shadows, foliage, view, water, sharpness, textureReach, materialReach, maxFps, myAnt, otherAnts } = had;
+    this.change({ textures, depth, shadows, foliage, view, water, sharpness, textureReach, materialReach, maxFps, myAnt, otherAnts });
   }
 
   /** The next faster speed, and from the fastest round to the slowest; or the other way. */
