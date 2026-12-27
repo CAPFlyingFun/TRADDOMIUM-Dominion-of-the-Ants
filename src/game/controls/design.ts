@@ -44,6 +44,8 @@ export interface Look {
   /** The hotbar: its slots one over the other, and without a word under each picture. */
   readonly upright?: true;
   readonly bare?: true;
+  /** How she is (`needs`): one wide block for the middle of the lower edge, with food and water in two circles beside it, and her growth over it. */
+  readonly wide?: true;
 }
 export type Looks = Readonly<Record<string, Look>>;
 
@@ -77,7 +79,7 @@ const FAR = 4000;
 
 /** What each part of a design may name. Anything else in it is left out. */
 export const PARTS = Object.freeze({
-  both: ['stick', 'paces', 'view', 'menu', 'vitals', 'needs', 'map', 'quests', 'compass', 'place', 'alert', 'side', 'hotbar'],
+  both: ['stick', 'paces', 'view', 'menu', 'vitals', 'needs', 'growth', 'map', 'quests', 'compass', 'place', 'alert', 'side', 'hotbar'],
   ground: ['fly', 'hop', 'grab', 'eat', 'rest', 'travel', 'bite', 'grip', 'main', 'act', 'more'],
   air: ['up', 'down', 'land', 'grab', 'eat', 'bite', 'grip', 'main', 'act', 'more'],
 });
@@ -145,7 +147,12 @@ const WAS = SINGLE[0];
 
 /** What there is to load, by the buttons she has. With a hotbar everything stands where the game puts it, for the one hand or the other. */
 export const READY: Readonly<Record<Buttons, readonly Design[]>> = Object.freeze({
-  hotbar: [{ name: 'Standard', both: {}, ground: {}, air: {} }, { name: 'Left-handed', left: true, both: {}, ground: {}, air: {} }],
+  hotbar: [
+    { name: 'Standard', both: {}, ground: {}, air: {} },
+    { name: 'Left-handed', left: true, both: {}, ground: {}, air: {} },
+    // All of how she is in one place, under what she can do, as one knows it from Path of Titans (Joshua, 2026-12-27).
+    { name: 'Bars at the bottom', looks: { needs: { wide: true } }, both: {}, ground: {}, air: {} },
+  ],
   each: SINGLE,
 });
 
@@ -274,6 +281,7 @@ export function cleanLook(raw: unknown): Look {
     ...(isNumber(opacity) && opacity < 1 ? { opacity: Math.max(FAINTEST, opacity) } : {}),
     ...(own(raw, 'upright') === true ? { upright: true as const } : {}),
     ...(own(raw, 'bare') === true ? { bare: true as const } : {}),
+    ...(own(raw, 'wide') === true ? { wide: true as const } : {}),
   };
 }
 

@@ -73,16 +73,18 @@ describe('her numbers', () => {
     expect((['up', 'rest', 'sleep'] as const).map((r) => quicker(r, 'recovers'))).toEqual([1, 3, 5]);
   });
 
-  it('go up with her without a jump, and what she has goes with them', () => {
-    const her = Object.assign(newLife('a1', 'worker'), { health: 0.5 });
-    for (let g = 0.001; g <= 1; g += 0.001) {
-      const was = mostOf(her, 'health');
-      her.growth = g;
-      expect(mostOf(her, 'health')).toBeGreaterThan(was);
-      expect(mostOf(her, 'health') - was).toBeLessThan(0.8);
+  it('go up with her without a jump, but for her health, which jumps with each stage and not between two, and she keeps her share of it', () => {
+    const her = Object.assign(newLife('a1', 'worker'), { health: 0.5 }), jumps: number[] = [];
+    for (let g = 1; g <= 1000; g += 1) {
+      const was = mostOf(her, 'food'), healthy = mostOf(her, 'health');
+      her.growth = g / 1000;
+      expect(mostOf(her, 'food')).toBeGreaterThan(was);
+      expect(mostOf(her, 'food') - was).toBeLessThan(0.8);
+      if (mostOf(her, 'health') !== healthy) jumps.push(her.growth, mostOf(her, 'health'));
     }
+    expect(jumps).toEqual([0.25, 230, 0.5, 290, 0.75, 375, 1, 550]);
     expect(her.health).toBe(0.5);
-    expect(numberOf('worker', 'health', 0.125)).toBe(190);
+    expect(numberOf('worker', 'health', 0.24)).toBe(150);
   });
 });
 

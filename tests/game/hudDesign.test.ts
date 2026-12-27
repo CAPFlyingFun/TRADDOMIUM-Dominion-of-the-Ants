@@ -41,7 +41,7 @@ describe('the designs that come with the game', () => {
   it('have every button in them, and names of their own', () => {
     for (const d of READY.each) for (const mode of ['ground', 'air'] as const) expect(Object.keys(d[mode]).sort()).toEqual([...PAD.each[mode]].sort());
     const all = [...new Set(Object.values(READY).flat().map((d) => d.name))];
-    expect(all.sort()).toEqual(['Circles', 'Honeycomb', 'Left-handed', 'Small comb', 'Standard']);
+    expect(all.sort()).toEqual(['Bars at the bottom', 'Circles', 'Honeycomb', 'Left-handed', 'Small comb', 'Standard']);
   });
 });
 

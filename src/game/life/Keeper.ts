@@ -125,7 +125,10 @@ export class Keeper {
     const { life } = her;
     if (growing !== undefined) this.growing = growing;
     if (isDead(life)) return;
+    const was = stageOf(life.growth);
     life.growth = growth ?? life.growth;
+    // What a stage brings she hears of all the same.
+    if (stageOf(life.growth).from > was.from) this.out.happened({ what: 'grew', who: her.id, stage: stageOf(life.growth).id });
     life.food = food ?? life.food;
     life.water = water ?? life.water;
     if (die === true) life.health = 0;

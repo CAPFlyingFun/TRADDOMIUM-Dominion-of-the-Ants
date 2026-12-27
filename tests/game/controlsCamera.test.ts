@@ -160,6 +160,23 @@ describe('behind her on open ground', () => {
     expect(facing(lens).angleTo(before)).toBeLessThan(1 * DEG);
   });
 
+  it('has a young one smaller in the picture from the first one on, and one with bars under her higher, and she is steered as before', () => {
+    const tall = (farther: number, raises: number): { size: number; y: number; look: Vec3 } => {
+      const { lens, camera, body, ground } = rig(), look = v3();
+      camera.raises = raises;
+      copy(look, camera.aim(IDLE).look);
+      camera.follow(body, L, ground, DT, { farther });
+      const middle = onScreen(lens, body, v3(0, L * 0.2, 0));
+      return { size: onScreen(lens, body, v3(0, L * 0.4, 0)).y - onScreen(lens, body).y, y: middle.y, look: copy(look, camera.aim(IDLE).look) };
+    };
+    const grown = tall(1, 0), young = tall(1.65, 0), raised = tall(1, 0.085);
+    expect(young.size / grown.size).toBeGreaterThan(0.5);
+    expect(young.size / grown.size).toBeLessThan(0.7);
+    // 0.085 radians in a picture of 60 degrees: some 30 of 430 points.
+    expect(((raised.y - grown.y) / 2) * 430).toBeGreaterThan(28);
+    expect(((raised.y - grown.y) / 2) * 430).toBeLessThan(40);
+    expect(raised.look).toEqual(grown.look);
+  });
   it('zooms between 1 and 50 cm for a worker and no farther', () => {
     const { lens, frame } = rig();
     for (let i = 0; i < 90; i++) frame({ zoom: 0.9 });

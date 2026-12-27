@@ -407,11 +407,14 @@ describe('a world of her own', () => {
   it('can be tried out: any stage, full or empty, dead, and growing faster until the next start', async () => {
     kept = null;
     const link = await open();
+    const grew: string[] = [], off = link.happenings.on('grew', ({ stage }) => grew.push(stage));
     link.tryOut({ growth: 0.5, food: 1, water: 1, growing: 20 });
     await play(link, 30);
     expect(link.life.growth).toBeCloseTo(0.5 + (20 * 30) / (75 * 60), 2);
-    // Nothing is learned by it.
+    // Nothing is learned by it, but what the stage brings she hears of.
     expect(link.life).toMatchObject({ xp: 0, level: 1 });
+    expect(grew).toEqual(['adolescent']);
+    off();
     link.tryOut({ die: true });
     await play(link, 1);
     expect(link.life.health).toBe(0);

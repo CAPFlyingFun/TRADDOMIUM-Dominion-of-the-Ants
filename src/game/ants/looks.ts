@@ -1,6 +1,8 @@
 /**
  * THE COLOURS SHE CAN WEAR: how much of her own skin's red, green and blue each lets through. Her skin's own picture stays, so
- * eyes, joints and stripes are still there. All of them are colours real fire ants come in. Pure.
+ * eyes, joints and stripes are still there. All of them are colours real fire ants come in.
+ *
+ * Whatever she wears, fresh out of her cocoon she is pale, as a young ant is, and darkens to her own colour as she grows (`pale` in `data/growth.json`). Pure.
  */
 export type LookId = 'natural' | 'copper' | 'mahogany' | 'dark';
 
@@ -21,3 +23,8 @@ export const LOOKS: readonly Look[] = Object.freeze([
 
 export const isLook = (v: unknown): v is LookId => LOOKS.some((l) => l.id === v);
 export const lookOf = (id: LookId): Look => LOOKS.find((l) => l.id === id) ?? LOOKS[0];
+
+/** What a hatchling's pale skin lets through of the same picture, whatever colour she will be. */
+const PALE: Look['tint'] = [1.75, 3.6, 3.4];
+/** And of hers, while she is still so pale, 1 as just hatched .. 0 not at all. */
+export const tintOf = (id: LookId, pale: number): Look['tint'] => lookOf(id).tint.map((own, i) => own + (PALE[i] - own) * pale) as [number, number, number];

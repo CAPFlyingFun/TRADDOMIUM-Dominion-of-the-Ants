@@ -518,7 +518,7 @@ export class Controls {
     if (panelOpen) this.putAway();
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, most: editing ? RUSH : cockpit.most, flying: flying && !editing });
     const { hands } = cockpit, touch = hands === 'touch', { mine: { now: own }, layout } = this, wings = flies && !tooYoung;
-    layout.suit({ buttons: touch ? own.buttons : 'hotbar', slots: SHOWN[hands], wings, screen: own.screen });
+    layout.suit({ buttons: touch ? own.buttons : 'hotbar', slots: SHOWN[hands], wings, grown: cockpit.grown && !editing, screen: own.screen });
     const one = layout.fit.buttons === 'hotbar';
     // The buttons have a layout for each. While they are being arranged, the tab says which.
     const air = editing ? this.layout.mode === 'air' : flying;

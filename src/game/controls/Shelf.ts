@@ -6,7 +6,8 @@
  * Loading one replaces what is on the screen at once, so there is an Undo. What
  * comes from outside is read by `design.ts`, which lets nothing through but places.
  */
-import { cleanName, LONGEST_NAME, LONGEST_TEXT, parseDesign, readDesign, READY, type Design } from './design';
+import { cleanName, designText, LONGEST_NAME, LONGEST_TEXT, parseDesign, readDesign, READY, renewed, type Design } from './design';
+import { measureGlass } from './glass';
 import type { LayoutBox } from './layout';
 import { copyText, saveFile } from '../ui/handOver';
 
@@ -239,9 +240,22 @@ export class Shelf {
   private load(design: Design): void {
     this.paste.hidden = true;
     this.before = this.layout.now();
+    const spared = this.spare(this.before);
     this.layout.use(design);
     this.title();
-    this.say(design.name === '' ? 'Loaded' : `Loaded ${design.name}`);
+    this.say(`Loaded${design.name === '' ? '' : ` ${design.name}`}${spared === '' ? '' : `. Yours is kept as ${spared}`}`);
+  }
+
+  /** What she had made of her screen and never saved is saved before another one takes its place. Returns under which name, or ''. */
+  private spare(was: Design): string {
+    const glass = measureGlass(), plain = (d: Design): string => designText({ ...renewed(d, glass), name: '' }), all = savedDesigns(), own = plain(was);
+    if ([...READY.hotbar, ...READY.each, ...all].some((d) => plain(d) === own)) return '';
+    const names = all.map((d) => d.name.toLowerCase());
+    let name = 'My layout';
+    for (let i = 2; names.includes(name.toLowerCase()); i += 1) name = `My layout ${i}`;
+    if (!keep([{ ...was, name }, ...all])) return '';
+    this.list();
+    return name;
   }
 
   /** As in the menu: a phone held sideways has a keyboard over the very box being typed in, so only that box shows. */

@@ -5,6 +5,9 @@
  * The number beside a bar is points, what she has of it now, so it goes up as she grows even while the bar stays full.
  *
  * A bar that is too low for her to mend or grow by looks it.
+ *
+ * In a design with the bars at the bottom (`Look.wide`) the same rows are one block: health with its number in it, stamina and what she carries inside under
+ * it, and food and water a circle each that empties from the top. All of that is the style sheet's (`is-wide`); it has the shares from `--full`.
  */
 import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';
@@ -31,6 +34,7 @@ export class Needs {
   readonly element = document.createElement('div');
   private readonly rows = new Map<string, Row>();
   private spent = false;
+  private most = 0;
 
   constructor() {
     this.element.className = 'hud-needs';
@@ -55,13 +59,22 @@ export class Needs {
     if (spent !== this.spent) this.element.classList.toggle('is-spent', this.spent = spent);
     for (const { id } of BARS) {
       const share = life[id], { element } = this.rows.get(id) as Row;
-      this.write(id, [share], share * mostOf(life, id));
+      const most = mostOf(life, id);
+      this.write(id, [share], share * most);
+      if (id === 'health') this.outOf(Math.round(most));
       element.classList.toggle('is-low', share <= ENOUGH);
       element.classList.toggle('is-empty', share <= 0);
     }
     const space = cropSpace(life), honey = inCrop(life, 'honeydew') / space, water = inCrop(life, 'water') / space;
     // The one begins where the other ends.
     this.write('crop', [honey, honey + water], inCrop(life));
+  }
+
+  /** The most health there is, for the form that has room for it. */
+  private outOf(most: number): void {
+    if (most === this.most) return;
+    this.most = most;
+    (this.rows.get('health') as Row).words.dataset.most = String(most);
   }
 
   private write(id: string, shares: readonly number[], points: number): void {
@@ -71,6 +84,7 @@ export class Needs {
       if (share === row.shown[i] || (Math.abs(share - row.shown[i]) < 0.004 && share !== 0 && share !== 1)) return;
       row.shown[i] = share;
       row.bars[i].style.transform = `scaleX(${share.toFixed(3)})`;
+      row.bars[i].style.setProperty('--full', share.toFixed(3));
     });
     // Nearly nothing is still something.
     const said = String(points > 0 ? Math.max(1, Math.round(points)) : 0);

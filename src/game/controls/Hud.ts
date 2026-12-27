@@ -24,6 +24,7 @@ import type { Maps } from '../map/Maps';
 import { Minimap } from '../map/Minimap';
 import { Lessons } from '../lessons/Lessons';
 import { cropSpace, inCrop } from '../life/crop';
+import type { Grown } from '../life/grown';
 import type { Life } from '../life/life';
 import type { Journal, QuestRow } from '../quest/view';
 import { trianglesWords, type Triangles } from '../scene/triangles';
@@ -36,6 +37,8 @@ import { PlayerKeys } from '../keys/keys';
 import type { LoadoutOptions } from './AbilitiesPage';
 import { cockpit } from './cockpit';
 import { DeathCard } from './DeathCard';
+import { GrowthBar } from './GrowthBar';
+import { GrownCard } from './GrownCard';
 import { compactWords, framesWords, UNKNOWN, type Lately } from './frameWords';
 import { isTyping } from './hands';
 import { ICONS } from './icons';
@@ -206,6 +209,8 @@ export class Hud {
   private readonly strip: HTMLElement;
   private readonly vitals = new Vitals();
   private readonly needs = new Needs();
+  private readonly growth = new GrowthBar();
+  private readonly grown = new GrownCard();
   private readonly end = new DeathCard();
   private readonly journey = new JourneyView();
   private readonly pins: Pins;
@@ -288,7 +293,7 @@ export class Hud {
         <div class="hud-loading"></div>
       </div>
       <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}</button>`;
-    element.prepend(this.end.element, this.journey.element, this.vitals.element, this.needs.element, this.tracker.element);
+    element.prepend(this.end.element, this.journey.element, this.vitals.element, this.needs.element, this.growth.element, this.tracker.element);
     const find = (name: string): HTMLElement => element.querySelector(`.hud-${name}`) as HTMLElement;
     find('place').after(this.queen.element, this.done.element);
     this.queen.element.closest('.hud-top')?.before(this.lesson.pointer);
@@ -322,7 +327,7 @@ export class Hud {
       antTriangles: options.antTriangles,
     });
     this.layout = options.layout ?? new LayoutBox();
-    for (const [name, label] of [['vitals', 'Portrait and name'], ['needs', 'Stamina, health, food and water'], ['quests', 'Quests'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, performance'], ['menu', 'Menu']]) {
+    for (const [name, label] of [['vitals', 'Portrait and name'], ['needs', 'Stamina, health, food and water'], ['growth', 'Growth'], ['quests', 'Quests'], ['compass', 'Compass'], ['place', 'Place and time'], ['alert', 'Messages'], ['side', 'Loading, players, performance'], ['menu', 'Menu']]) {
       this.off.push(this.layout.track({ id: name, label, element: find(name), hangs: name === 'compass' ? TAG : 0 }));
     }
     this.map = options.maps === undefined ? null : new Minimap(options.maps, this.mine, () => this.layout.get('map')?.size ?? 1, () => this.panel.open('map'));
@@ -336,7 +341,13 @@ export class Hud {
       this.queen.element.closest('.hud-top')?.before(map);
       this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: map }));
     }
-    element.append(this.panel.element, this.out.question);
+    element.append(this.grown.element, this.panel.element, this.out.question);
+    const wide = (): void => {
+      // The two of them are one piece then, in two parts.
+      for (const part of [this.needs, this.growth]) part.element.classList.toggle('is-wide', this.layout.look('needs').wide === true);
+    };
+    wide();
+    this.off.push(this.layout.onChange(wide));
     const menu = find('menu');
     menu.addEventListener('click', () => {
       // Or a later press of Space on a keyboard would press it again.
@@ -428,6 +439,8 @@ export class Hud {
     }
     this.vitals.show(body, f.life.level);
     this.needs.show(f.life, body);
+    this.growth.show(body.growth, f.life);
+    cockpit.grown = body.growth >= 1;
     this.end.show(f.end);
     // With the jolt of every single pebble taken out, but no later than she is.
     cockpit.speed += (body.speed - cockpit.speed) * 0.35;
@@ -513,7 +526,7 @@ export class Hud {
     }
     this.marks.show(body, cockpit.bearing, aims, soon, wayOf);
     // What she reads has to wait while something else is in front of it.
-    if (cockpit.panelOpen || cockpit.testing || end !== null || journey !== null) return;
+    if (cockpit.panelOpen || cockpit.testing || end !== null || journey !== null || this.grown.pass(passed)) return;
     this.done.pass(passed);
     this.queen.pass(passed);
   }
@@ -546,6 +559,11 @@ export class Hud {
     part('button').hidden = !can;
   }
 
+  /** She has come to a new stage of her life. */
+  grew(what: Grown): void {
+    this.grown.tell(what);
+  }
+
   /** Something to be proud of, for a moment at the top. */
   cheer(words: string, gain: string): void {
     this.done.tell([{ words, gain }]);
@@ -554,7 +572,7 @@ export class Hud {
   /** The line of the tutorial that is on, when nothing else is being said and she can do what it asks. */
   private teach({ body, life, end, aims = NOWHERE, wayOf, within = false, journey = null }: HudFrame, passed: number): void {
     // In the tutorial anthill what to do now stands beside what the Queen says about it.
-    const free = !cockpit.panelOpen && !cockpit.testing && end === null && journey === null && (this.school !== null || (this.queen.silent && this.done.element.hidden));
+    const free = !cockpit.panelOpen && !cockpit.testing && this.grown.element.hidden && end === null && journey === null && (this.school !== null || (this.queen.silent && this.done.element.hidden));
     if (free) {
       const at = this.pinned.length === 1 ? this.pinned[0] : null, aim = at === null ? undefined : aims.find((a) => a.quest === at.id), top = aim?.shape === 'top' ? aim.foot : null;
       const { abilities } = cockpit, bite = abilities.now('bite'), grip = abilities.now('grip');
@@ -637,6 +655,7 @@ export class Hud {
     this.loading.sample(on ? 'Loading land nearby' : null);
     this.tracker.sample(on);
     this.marks.sample(on);
+    this.growth.sample(on);
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {

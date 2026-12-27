@@ -9,7 +9,7 @@
   --amber: rgba(205, 138, 66, 0.92); --brown: linear-gradient(to bottom, rgba(50, 32, 19, 0.8), rgba(26, 16, 9, 0.8));
 }
 /* How well she wants each to be seen (`layout.ts`). What dims a button for a while counts on top of it. */
-:is(.stick, .picker, .hotbar, .acts, .thumb-view, .more, .hud-vitals, .hud-needs, .hud-quests, .hud-compass, .hud-map, .hud-menu, .hud-place, .hud-side, .hud-alert) { opacity: var(--see, 1); }
+:is(.stick, .picker, .hotbar, .acts, .thumb-view, .more, .hud-vitals, .hud-needs, .hud-growth, .hud-quests, .hud-compass, .hud-map, .hud-menu, .hud-place, .hud-side, .hud-alert) { opacity: var(--see, 1); }
 .thumbs { position: absolute; inset: 0; pointer-events: none; color: var(--ink); }
 .thumbs[hidden], .thumbs [hidden], .hud [hidden] { display: none !important; }
 .thumbs svg, .hud svg { display: block; }
@@ -326,6 +326,74 @@
 .vital-words { flex: none; min-width: 23px; text-align: right; font-size: 10.5px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .hud-needs.is-spent .vital-stamina .vital-bar { background: repeating-linear-gradient(115deg, var(--dim) 0 5px, rgba(207, 187, 152, 0.45) 5px 10px); }
 
+/* How far she is through the stage she is in: it goes on where her name plate ends. */
+.hud-growth {
+  position: absolute; left: 177px; top: 10.6px; width: 150px; height: 36.8px; box-sizing: border-box; padding: 3px 7px 0; border-radius: 8px; border: 1.3px solid var(--amber); background: var(--brown); text-shadow: var(--shade);
+}
+.hud-growth[hidden] { display: none; }
+.growth-words { display: flex; justify-content: space-between; gap: 6px; font-size: 10.5px; line-height: 14px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.growth-words b { font-weight: 750; color: #ffd35c; }
+.growth-words span { color: var(--dim); }
+.growth-bars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.5px; height: 10px; margin-top: 3px; }
+.growth-bars i { border-radius: 2px; background: rgba(13, 8, 3, 0.72); box-shadow: 0 0 0 1px rgba(205, 138, 66, 0.45); overflow: hidden; }
+.growth-bars u { display: block; height: 100%; background: linear-gradient(#ffe28a, #f2b52e); transform: scaleX(0); transform-origin: left; }
+/* Too hungry or thirsty to grow. */
+.hud-growth.is-paused .growth-words span { color: #ffb27a; }
+.hud-growth.is-paused .growth-bars u { background: repeating-linear-gradient(115deg, #c9a44a 0 4px, rgba(201, 164, 74, 0.5) 4px 8px); }
+
+/* The two of them as one wide block in the middle of the lower edge (`Look.wide`, `places.ts`). */
+.hud-needs.is-wide { width: 388px; height: 34px; padding: 0; display: grid; grid-template: 15px 6px 5px / 34px 1fr 34px; column-gap: 9px; row-gap: 4px; border: 0; border-radius: 0; background: none; }
+.hud-growth.is-wide { width: 302px; height: 18px; padding: 0; border: 0; border-radius: 0; background: none; }
+.is-wide::before { content: ''; position: absolute; z-index: -1; inset: -1px 31px -5px; border-radius: 0 0 10px 10px; background: linear-gradient(90deg, transparent, rgba(12, 8, 4, 0.72) 7% 93%, transparent); }
+.hud-growth.is-wide::before { inset: -3px -12px -1px; border-radius: 10px 10px 0 0; }
+:is(.hud-needs, .hud-growth).is-wide { isolation: isolate; }
+.hud-growth.is-wide .growth-words { padding: 0 2px; line-height: 11px; }
+.hud-growth.is-wide .growth-bars { height: 6px; margin-top: 1px; }
+.hud-growth.is-wide .growth-bars i { box-shadow: none; background: rgba(255, 225, 140, 0.2); }
+.is-wide > .vital { height: auto; min-width: 0; }
+.is-wide > :is(.vital-health, .vital-stamina, .vital-crop) > i, .is-wide > :is(.vital-stamina, .vital-crop, .vital-food, .vital-water) > .vital-words { display: none; }
+.is-wide > .vital-health { grid-area: 1 / 2; position: relative; }
+.is-wide > .vital-stamina { grid-area: 2 / 2; margin: 0 36px; }
+.is-wide > .vital-crop { grid-area: 3 / 2; margin: 0 72px; }
+.is-wide > :is(.vital-stamina, .vital-crop) .vital-track { height: 100%; }
+.is-wide > .vital-stamina .vital-track { background: rgba(255, 255, 255, 0.15); box-shadow: none; }
+.is-wide > .vital-stamina .vital-bar { background: #f1ead9; }
+.is-wide > .vital-health .vital-track { height: 15px; background: rgba(90, 20, 12, 0.6); box-shadow: none; }
+.is-wide > .vital-health .vital-bar { background: linear-gradient(#e2513c, #a92318); }
+.is-wide > .vital-health .vital-words { position: absolute; inset: 0; text-align: center; line-height: 15px; font-weight: 700; color: var(--ink); }
+.is-wide > .vital-health .vital-words::after { content: ' / ' attr(data-most); }
+.is-wide > :is(.vital-food, .vital-water) { position: relative; box-sizing: border-box; width: 34px; height: 34px; justify-content: center; border-radius: 50%; border: 2px solid var(--amber); background: #17100a; overflow: hidden; }
+.is-wide > .vital-food { grid-area: 1 / 1 / 4 / 2; }
+.is-wide > .vital-water { grid-area: 1 / 3 / 4 / 4; }
+.is-wide > :is(.vital-food, .vital-water) .vital-track { position: absolute; inset: 0; height: auto; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.is-wide > :is(.vital-food, .vital-water) .vital-bar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--full, 1) * 100%); border-radius: 0; transform: none !important; }
+.is-wide > .vital-food .vital-bar { background: linear-gradient(#6fae45, #3f7a26); }
+.is-wide > .vital-water .vital-bar { background: linear-gradient(#58a9e0, #256fa6); }
+.is-wide > :is(.vital-food, .vital-water) i { position: relative; z-index: 1; display: grid; }
+.is-wide > :is(.vital-food, .vital-water) svg { width: 19px; height: 19px; color: #fff; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.7)); }
+.is-wide > .vital.is-low { border-color: #e8703a; }
+.is-wide > .vital.is-empty { animation: orb-empty 1.2s ease-in-out infinite alternate; }
+@keyframes orb-empty { to { border-color: rgba(232, 112, 58, 0.25); } }
+
+/* A new stage of her life, right under the compass, so that she is to be seen under it. Nothing else is said there while it is on. */
+.hud-grown {
+  position: absolute; left: 50%; top: 40px; transform: translateX(-50%); box-sizing: border-box; width: min(364px, calc(100vw - 330px)); min-width: 300px; margin: 0; padding: 13px 16px 14px; display: grid; justify-items: center;
+  pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border-radius: 16px; border: 1.6px solid var(--ember); background: rgba(20, 14, 8, 0.88); box-shadow: 0 0 40px rgba(246, 174, 69, 0.35);
+  color: var(--ink); font: inherit; text-align: center; text-shadow: var(--shade); animation: grown-comes 0.45s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.hud-grown[hidden] { display: none; }
+.hud-grown.is-going { opacity: 0; transition: opacity 0.28s; }
+@keyframes grown-comes { from { opacity: 0; transform: translateX(-50%) scale(0.86); } }
+.hud-grown > small { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
+.hud-grown > strong { margin: 1px 0 5px; font-size: 28px; line-height: 32px; font-weight: 750; color: #ffd35c; }
+.hud-grown > span { font-size: 15px; line-height: 20px; font-weight: 600; }
+.hud-grown > em { margin-top: 2px; font-style: normal; font-size: 12.5px; line-height: 17px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.hud-grown > div { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; margin-top: 10px; padding: 8px 12px; border-radius: 11px; background: rgba(246, 174, 69, 0.14); text-align: left; }
+.hud-grown > div svg { flex: none; width: 32px; height: 32px; color: var(--ember); }
+.hud-grown p { margin: 0; font-size: 13.5px; line-height: 18px; font-weight: 550; }
+.hud-grown p b { display: block; font-size: 14.5px; font-weight: 700; color: #ffd35c; }
+.hud:has(.hud-grown:not([hidden])) :is(.hud-aim, .hud-place, .hud-queen, .hud-done, .hud-alert, .hud-foe) { visibility: hidden; }
+
 .hud-top {
   position: absolute; top: 7.1px; left: 50%; width: 300px; margin-left: -150px;
   display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
@@ -501,7 +569,7 @@
 }
 .hud-menu svg { width: 18px; height: 18px; }
 .hud-menu:active { background: var(--ember); border-color: #ffd29a; color: #24150a; }
-.hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-needs, .hud-quests, .hud-queen, .hud-side, .hud-menu) { visibility: hidden; }
+.hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-needs, .hud-growth, .hud-grown, .hud-quests, .hud-queen, .hud-side, .hud-menu) { visibility: hidden; }
 
 /* When she has died. Under the menu button, so that still works. */
 .hud-end {
@@ -521,7 +589,7 @@
 }
 .hud-journey.is-going { opacity: 0; }
 .hud-journey p { margin: 0; font-size: 19px; line-height: 26px; font-weight: 650; text-align: center; }
-.hud-journey:not([hidden], .is-going) ~ :is(.hud-pointer, .hud-top, .hud-vitals, .hud-needs, .hud-quests, .hud-queen, .hud-side) { visibility: hidden; }
+.hud-journey:not([hidden], .is-going) ~ :is(.hud-pointer, .hud-top, .hud-vitals, .hud-needs, .hud-growth, .hud-grown, .hud-quests, .hud-queen, .hud-side) { visibility: hidden; }
 .journey-trail { position: relative; width: min(420px, 60vw); height: 84px; }
 .journey-trail i { position: absolute; border-radius: 50%; background: var(--gold); opacity: 0; will-change: transform, opacity; animation: speck linear infinite; }
 @keyframes speck { 0% { opacity: 0; transform: translate(-16px, 5px) scale(0.6); } 30% { opacity: 0.85; } 100% { opacity: 0; transform: translate(26px, -9px) scale(1.15); } }
@@ -531,8 +599,8 @@
 
 /* ---- Edit controls ----------------------------------------------------- */
 
-.hud.is-arranging .hud-top, .hud.is-arranging .hud-vitals, .hud.is-arranging .hud-needs, .hud.is-arranging .hud-quests, .hud.is-arranging .hud-side, .hud.is-arranging .hud-menu { visibility: visible; }
-.hud.is-arranging :is(.panel, .hud-done, .hud-queen) { display: none; }
+.hud.is-arranging .hud-top, .hud.is-arranging .hud-vitals, .hud.is-arranging .hud-needs, .hud.is-arranging .hud-growth, .hud.is-arranging .hud-quests, .hud.is-arranging .hud-side, .hud.is-arranging .hud-menu { visibility: visible; }
+.hud.is-arranging :is(.panel, .hud-done, .hud-queen, .hud-grown) { display: none; }
 .arrange { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100dvh); z-index: 5; pointer-events: auto; touch-action: none; background: rgba(13, 11, 8, 0.3); }
 .arrange-item, .arrange-ghost {
   --edge: rgba(241, 230, 208, 0.75); --fill: rgba(241, 230, 208, 0.08);
@@ -898,7 +966,7 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 
 @media (prefers-reduced-motion: reduce) {
   .panel-switch i, .panel-switch i::after { transition: none; }
-  .hud-done, .hud-queen, .hud-journey, .hud-lesson, .hud-out, .hud-ask > div { animation: none; }
+  .hud-done, .hud-queen, .hud-grown, .hud-journey, .hud-lesson, .hud-out, .hud-ask > div { animation: none; }
   .hud-pointer, .hud-pointer i { animation: none !important; opacity: 1; }
   .journey-trail i { animation: none; opacity: 0.6; }
 }

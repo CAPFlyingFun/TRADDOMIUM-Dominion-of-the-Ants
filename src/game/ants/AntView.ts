@@ -28,7 +28,8 @@ import { antModel, copyAnt, isSkinned, lightLikeGround, type AntModel, type AntR
 import type { AntPose } from './body';
 import type { Gauge } from '../carry/team';
 import { Grip } from './grip';
-import { lookOf, type LookId } from './looks';
+import { tintOf, type LookId } from './looks';
+import { shareAt } from '../life/growth';
 import { ANT_KIND_IDS, bodyLength, type AntLookId, type Living } from './kinds';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import { WingBlur } from './wingBlur';
@@ -104,19 +105,22 @@ const ease = (from: number, to: number, time: number, dt: number): number => fro
 
 const below = newHit();
 
-/** The skins that were dyed, for each colour, so that two of the same share one. */
-const dyes = new Map<LookId, WeakMap<THREE.Material, THREE.Material>>();
+/** In so many steps she darkens as she grows, too small to be seen each by itself: a skin is made for each, and whoever is as old wears the same. */
+const SHADES = 24;
+/** The skins that were dyed, for each colour and shade, so that two of the same share one. */
+const dyes = new Map<string, WeakMap<THREE.Material, THREE.Material>>();
 
-/** A skin in another colour. A wing stays as clear as it is. */
-function dyed(skin: THREE.Material, look: LookId): THREE.Material {
+/** A skin in another colour, so many steps paler than it. A wing stays as clear as it is. */
+function dyed(skin: THREE.Material, look: LookId, pale: number): THREE.Material {
   const { color } = skin as THREE.MeshStandardMaterial;
-  if (color === undefined || skin.transparent) return skin;
-  let made = dyes.get(look);
-  if (made === undefined) dyes.set(look, (made = new WeakMap()));
+  if (color === undefined || skin.transparent || (look === 'natural' && pale === 0)) return skin;
+  const key = `${look} ${pale}`;
+  let made = dyes.get(key);
+  if (made === undefined) dyes.set(key, (made = new WeakMap()));
   let own = made.get(skin);
   if (own === undefined) {
     own = skin.clone();
-    const [r, g, b] = lookOf(look).tint, c = (own as THREE.MeshStandardMaterial).color;
+    const [r, g, b] = tintOf(look, pale / SHADES), c = (own as THREE.MeshStandardMaterial).color;
     c.setRGB(c.r * r, c.g * g, c.b * b);
     // A copy forgets how it is lit.
     lightLikeGround(own);
@@ -171,7 +175,9 @@ export class AntView implements Living<AntLookId> {
   private level = 0;
   private fades = false;
   private isClose = false;
-  /** The whole shape and skin of each of her meshes. */
+  /** How many steps paler than a grown one she is just now (`SHADES`). */
+  private pale = 0;
+  /** The whole shape and skin of each of her meshes, the skin as it came: not in her colour yet. */
   private readonly whole: { mesh: THREE.Mesh; geometry: THREE.BufferGeometry; skin: THREE.Material | THREE.Material[] }[] = [];
   /** When last drawn: how tall she came out, dots, how far off she was, in her own lengths, and frames since. */
   private dots = Infinity;
@@ -197,7 +203,7 @@ export class AntView implements Living<AntLookId> {
   private levelled = 0;
   /** The finest she may be drawn, however near: 0 the whole model, and each more a lighter shape (`graphics.ts`). */
   finest = 0;
-  /** Set before `update`: how grown she is. All of her is that much smaller, legs, wings and jaws alike. */
+  /** Set before `update`: how grown she is. All of her is that much smaller, legs, wings and jaws alike, and paler. */
   growth = 1;
   /** Set before `update`: what she is taking hold of or carrying. */
   work: JawWork | null = null;
@@ -219,16 +225,21 @@ export class AntView implements Living<AntLookId> {
     this.grip = new Grip(this.rig.legs, model.drop, model.length);
     this.hips = this.rig.legs.reduce((sum, leg) => sum + leg.plan.root.y + model.drop, 0) / Math.max(1, this.rig.legs.length);
     for (const mesh of this.rig.meshes) {
-      if (this.look !== 'natural') mesh.material = Array.isArray(mesh.material) ? mesh.material.map((m) => dyed(m, this.look)) : dyed(mesh.material, this.look);
       castShade(mesh);
       mesh.onBeforeRender = this.notice;
       this.whole.push({ mesh, geometry: mesh.geometry, skin: mesh.material });
+      mesh.material = this.inColour(mesh.material);
     }
     if (model.wings.length > 0) {
       this.blur = new WingBlur(model);
       this.rig.root.add(this.blur.group);
     }
     this.group.add(this.rig.root);
+  }
+
+  /** A skin of hers in the colour she wears, as pale as she is now. */
+  private inColour(skin: THREE.Material | THREE.Material[]): THREE.Material | THREE.Material[] {
+    return Array.isArray(skin) ? skin.map((m) => dyed(m, this.look, this.pale)) : dyed(skin, this.look, this.pale);
   }
 
   /** Called while she is being drawn: how tall is she in this picture? */
@@ -300,9 +311,10 @@ export class AntView implements Living<AntLookId> {
       this.dots = (0.866 * TALL) / this.away;
       this.unseen = 0;
     }
-    const level = detailLevel(this.level, this.dots, this.away, INSECT_DETAIL, detail, this.finest);
-    if (level !== this.level) {
+    const level = detailLevel(this.level, this.dots, this.away, INSECT_DETAIL, detail, this.finest), pale = Math.round(shareAt(this.growth, 'pale') * SHADES);
+    if (level !== this.level || pale !== this.pale) {
       this.level = level;
+      this.pale = pale;
       this.wear();
     }
     if (this.isCheap) {
@@ -482,7 +494,7 @@ export class AntView implements Living<AntLookId> {
     }
     if (this.far !== null) {
       this.far.visible = cheap;
-      const { material } = farAnt(kind, this.model!, false);
+      const material = dyed(farAnt(kind, this.model!, false).material, this.look, this.pale);
       this.far.material = fades ? fadingSkin(material, this.longIn(this.far), lightLikeGround) : material;
     }
     this.rig!.root.visible = !cheap;
@@ -493,7 +505,8 @@ export class AntView implements Living<AntLookId> {
         const worn = plain ? plainSkin(own, lightLikeGround) : own;
         return fades ? fadingSkin(worn, this.longIn(mesh), lightLikeGround) : this.isClose ? closeSkin(worn, lightLikeGround) : worn;
       };
-      mesh.material = Array.isArray(skin) ? skin.map(skinned) : skinned(skin);
+      const own = this.inColour(skin);
+      mesh.material = Array.isArray(own) ? own.map(skinned) : skinned(own);
       mesh.castShadow = !fades;
     }
     if (fades) this.blur?.set(0);

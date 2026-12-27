@@ -16,7 +16,7 @@ const PLUS = screenOf('iphone-15-plus')!;
 /** Every piece of a mode as it lies on the glass. */
 function all({ both, ...parts }: UsualPlaces, mode: 'ground' | 'air', glass: Glass, { buttons, slots, wings }: Kit, upright = false): (Spot & { id: string })[] {
   const at = (id: string, p: Placement, box?: { w: number; h: number }): Spot & { id: string } => ({ id, ...pointOf(p, whole(glass)), w: (box ?? BUTTON[p.shape ?? 'circle']).w * p.size, h: (box ?? BUTTON[p.shape ?? 'circle']).h * p.size, ...(box === undefined ? { shape: p.shape ?? 'circle' } : {}) });
-  const boxes: Record<string, { w: number; h: number }> = { hotbar: barBox(slots, upright), paces: PACES };
+  const boxes: Record<string, { w: number; h: number }> = { hotbar: barBox(slots, upright), paces: PACES, needs: { w: 388, h: 34 }, growth: { w: 302, h: 18 } };
   return [
     ...Object.entries(both).map(([id, p]: [string, Usual]) => (id === 'stick' ? { ...at(id, p, { w: STICK_WIDE, h: STICK_WIDE }), shape: 'circle' as const } : at(id, middleOf(p), p.edge ?? boxes[id]))),
     ...PAD[buttons][mode].filter((id) => wings || !['fly', 'up', 'land'].includes(id)).map((id) => at(id, parts[mode][id], boxOf(id))),
@@ -91,9 +91,9 @@ describe('on Joshua’s phone', () => {
 describe('every screen in the table, both ways round', () => {
   it.each(sized.flatMap((s) => SIDES.map((side) => [s.id, side] as const)))('%s, camera on the %s', (id, side) => {
     const s = screenOf(id)!, glass = glassOf(s), missing = missingIn(s, side);
-    for (const wings of [false, true]) for (const left of [undefined, true] as const) for (const upright of [undefined, true] as const) {
-      const kit = { ...TOUCH, wings }, places = placesFor({ ...NOTHING, left, looks: upright && { hotbar: { upright } } }, glass, missing, kit);
-      for (const mode of ['ground', 'air'] as const) check(`${id} ${side}${wings ? ' wings' : ''}${left ? ' left-handed' : ''}${upright ? ' upright' : ''} ${mode}`, all(places, mode, glass, kit, upright), glass, missing);
+    for (const wings of [false, true]) for (const left of [undefined, true] as const) for (const upright of [undefined, true] as const) for (const wide of [undefined, true] as const) {
+      const kit = { ...TOUCH, wings }, places = placesFor({ ...NOTHING, left, looks: { ...(upright && { hotbar: { upright } }), ...(wide && { needs: { wide } }) } }, glass, missing, kit);
+      for (const mode of ['ground', 'air'] as const) check(`${id} ${side}${wings ? ' wings' : ''}${left ? ' left-handed' : ''}${upright ? ' upright' : ''}${wide ? ' bars at the bottom' : ''} ${mode}`, all(places, mode, glass, kit, upright), glass, missing);
     }
   });
 });

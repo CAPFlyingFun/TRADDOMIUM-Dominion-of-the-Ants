@@ -1636,6 +1636,17 @@ describe('Edit controls', () => {
       shelf('undo').click();
       expect(layout.now().ground).toEqual(mine.ground);
       press('Load Small comb');
+      expect(said()).toBe('Loaded Small comb');
+      // What was never saved is, before another one takes its place.
+      layout.put('menu', { x: 400, y: 200 }, 1);
+      const changed = layout.now();
+      press('Load Circles');
+      expect(said()).toBe('Loaded Circles. Yours is kept as My layout');
+      press('Load My layout');
+      expect(layout.now()).toEqual({ ...changed, name: 'My layout' });
+      press('Delete My layout');
+      press('Delete My layout');
+      layout.use(mine);
       press('Load Left thumb <b>');
       expect(layout.now()).toEqual({ ...mine, name: 'Left thumb <b>' });
       // The same name again takes the old one's place.

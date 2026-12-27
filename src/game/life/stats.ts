@@ -5,9 +5,8 @@
  * AFTER PATH OF TITANS (Joshua, 2026-12-25: "similar stats in general"). Each kind has the published numbers of the animal
  * there that lives as she does: the Worker those of Utahraptor, the Soldier of Anodontosaurus, the Flyer of
  * Thalassodromeus. Five values each, for the five stages. Where nothing was published for a stage (what a Worker's food
- * lasts and a rush costs her while she grows) it is on the way between the others. Two things are ours: there health
- * comes in a jump with each stage and here she is always between two stages, as with everything that grows (`growth.ts`),
- * and flying costs what it cost before (`ants/feel.ts`).
+ * lasts and a rush costs her while she grows) it is on the way between the others. Her health comes in a jump with each
+ * stage, as it does there (Joshua, 2026-12-27), and the rest little by little. Flying costs what it cost before (`ants/feel.ts`).
  *
  * What a fight will need besides (weight, armor, what a bite does) is in `docs/BUILD-PLAN.md` until there are fights.
  *
@@ -19,7 +18,7 @@ import growth from '../data/growth.json';
 import stats from '../data/stats.json';
 import type { AntKindId } from '../ants/kinds';
 import type { Repose } from '../ants/repose';
-import { between } from './growth';
+import { between, STAGES, stageOf } from './growth';
 import type { Life, StatId } from './life';
 
 /**
@@ -38,7 +37,7 @@ export const SECOND_WIND = stats.secondWind / stats.stamina;
 export const STARVING = stats.starvingPercent / 100;
 
 /** What is true of her kind at this age. */
-export const numberOf = (kind: AntKindId, what: keyof Table, grown: number): number => between(KINDS[kind][what], grown);
+export const numberOf = (kind: AntKindId, what: keyof Table, grown: number): number => (what === 'health' ? KINDS[kind].health[STAGES.indexOf(stageOf(grown))] : between(KINDS[kind][what], grown));
 
 /** How many times as fast she mends and gets her breath back, lying down or asleep. */
 export const quicker = (repose: Repose, what: 'heals' | 'recovers'): number => (repose === 'up' ? 1 : stats[repose][what]);

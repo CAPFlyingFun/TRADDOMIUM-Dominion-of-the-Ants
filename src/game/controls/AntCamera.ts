@@ -110,6 +110,8 @@ const hit = newHit();
 const arm = v3();
 const base = v3();
 const top = v3();
+/** Which way the picture is taken where that isn't the way she is steered by (`raises`). */
+const drawn = { look: v3(), right: v3() };
 const out = v3();
 const turnedBy = v3();
 const X = new THREE.Vector3();
@@ -214,6 +216,12 @@ export class AntCamera {
     return this.answer;
   }
 
+  /**
+   * So much farther down it looks than it stands for, radians: she is higher in the picture by that, with room under her for a screen that has all of its
+   * bars down there (`Look.wide`). The way she is steered by isn't touched.
+   */
+  raises = 0;
+
   /** She is somewhere else altogether: the next picture begins behind her, looking the way she does. `toward`: with this in it, cm from her feet. */
   startAfresh(toward: Vec3 | null = null): void {
     this.placed = false;
@@ -242,7 +250,7 @@ export class AntCamera {
     if (off <= 0 || Math.sqrt(Math.max(0, x * x + y * y + z * z - off * off - high * high)) > off) return;
     for (; this.lift < START_PITCH - PITCH_UP; this.lift += 0.02) {
       const { out, over } = this.armFor(this.asked);
-      if (this.asked - Math.atan2((CENTRE + over) * L - high, off + out * L) < IN_SIGHT) return;
+      if (this.asked + this.raises - Math.atan2((CENTRE + over) * L - high, off + out * L) < IN_SIGHT) return;
     }
   }
 
@@ -251,8 +259,9 @@ export class AntCamera {
     if (dt > 0 || !this.placed) this.work(body, lengthCm, ground, dt, lay);
     const p = toLocal(body.at);
     this.camera.position.set(p.lx + this.offset.x, body.height + this.offset.y, p.lz + this.offset.z);
-    const { look, right } = this.answer;
-    this.view.directions(this.down, look, right, top);
+    this.view.directions(this.down, this.answer.look, this.answer.right, top);
+    const { look, right } = this.raises === 0 || this.firstPerson ? this.answer : drawn;
+    if (look === drawn.look) this.view.directions(this.down + this.raises, look, right, top);
     X.set(right.x, right.y, right.z);
     Y.set(top.x, top.y, top.z);
     Z.set(-look.x, -look.y, -look.z);
@@ -288,8 +297,9 @@ export class AntCamera {
       return;
     }
 
-    this.farther += (farther - this.farther) * (dt > 0 ? closing(dt, 0.35) : 1);
-    this.distance += (this.wanted * this.farther - this.distance) * (dt > 0 ? closing(dt, 0.07) : 1);
+    // The first picture has it so already.
+    this.farther += (farther - this.farther) * (dt > 0 && !begins ? closing(dt, 0.35) : 1);
+    this.distance += (this.wanted * this.farther - this.distance) * (dt > 0 && !begins ? closing(dt, 0.07) : 1);
     // From her own middle, wherever the picture has got to: uphill the lag would begin the arm under her feet, in the ground, and leave no room for it.
     const h = L * CENTRE;
     set(base, up.x * h, up.y * h, up.z * h);

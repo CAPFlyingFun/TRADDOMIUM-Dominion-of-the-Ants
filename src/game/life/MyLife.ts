@@ -17,7 +17,7 @@ import { homeOf } from '../nest/site';
 import { isIn, SCHOOL } from '../school/contract';
 import { beaconNear } from '../travel/beacons';
 import { HERE } from '../travel/travel';
-import { STAGES, startOf } from './growth';
+import { STAGES, startOf, type StageId } from './growth';
 import { ENOUGH, isDead, XP_NEW } from './needs';
 
 /** How she catches up with what the host says of her size: most of the way in this many seconds, never quicker than this a second, and no slower, or the last bit would take for ever. */
@@ -57,6 +57,7 @@ export class MyLife {
   private underway = 0;
   private lookedAt = 0;
   private words: string[] = [];
+  private readonly stages: StageId[] = [];
   /** What each bar has been spoken of: 0 plenty, 1 low, 2 empty. */
   private readonly said: Record<Lack, number> = { food: 0, water: 0 };
   /** What she had run out of when she was last alive. */
@@ -94,12 +95,12 @@ export class MyLife {
         body.growth = link.life.growth;
       }),
       happenings.on('grew', ({ who, stage }) => {
-        if (who !== link.me) return;
-        const { name } = STAGES.find((s) => s.id === stage) ?? STAGES[0], { fliesFrom } = ANT_KINDS[body.kind];
-        this.words.push(stage === fliesFrom ? `${name} now: your wings are strong enough to fly` : `You’ve grown: ${name} now`);
+        if (who === link.me) this.stages.push(stage as StageId);
       }),
       happenings.on('hatched', ({ who }) => {
-        if (who === link.me && this.bed !== null) this.words.push('A new life begins. You’re a hatchling');
+        if (who !== link.me) return;
+        this.stages.length = 0;
+        if (this.bed !== null) this.words.push('A new life begins. You’re a hatchling');
       }),
       happenings.on('levelled', ({ who, level }) => {
         if (who === link.me) this.words.push(`Level ${level}`);
@@ -175,6 +176,11 @@ export class MyLife {
   private lowness(lack: Lack): number {
     const has = this.link.life[lack];
     return has <= 0 ? 2 : has <= ENOUGH ? 1 : 0;
+  }
+
+  /** The stage she has just come to, once, when she is seen to be that big, or null. What that brings is in `grown.ts`. */
+  newStage(): StageId | null {
+    return this.stages.length > 0 && this.body.growth >= startOf(this.stages[0]) ? this.stages.shift() ?? null : null;
   }
 
   /** What she should hear of, once and one after another, or ''. */

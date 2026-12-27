@@ -118,8 +118,8 @@ export class LayoutBox {
 
   /** Other buttons, another screen: everything goes where it belongs then. Once a frame is not too often. */
   suit(fit: Fit): void {
-    const { buttons, slots, wings, screen } = this.fitted;
-    if (fit.buttons === buttons && fit.slots === slots && fit.wings === wings && fit.screen === screen) return;
+    const { buttons, slots, wings, grown = false, screen } = this.fitted;
+    if (fit.buttons === buttons && fit.slots === slots && fit.wings === wings && (fit.grown ?? false) === grown && fit.screen === screen) return;
     this.fitted = { ...fit };
     this.settle();
     this.dress();
