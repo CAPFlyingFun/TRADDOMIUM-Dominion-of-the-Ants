@@ -48,7 +48,7 @@ const EVERY = 6, LOOKS_EVERY = 5, SEEN_FOR = 0.6;
 /** Seconds after she bit or held on to an animal that it is still her fight, and after she called about one that they go for it. */
 const HER_FIGHT = 3, HER_CALL = 45;
 /** So much faster than she whom they follow they may go, and it costs them no breath. */
-const WITH_HER = 1.15;
+const WITH_HER = 1.2;
 /** cm: how near they stand to a player who has attacked her, between the two; and so far at a time they go home. */
 const BETWEEN = 2, A_WAY = 600;
 /** What the Queen says when they leave (Joshua, 2026-12-26). */

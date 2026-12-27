@@ -15,7 +15,7 @@
   "patience": 12,
   "thinks": 0.2,
   "keepsTo": 2,
-  "places": { "turns": [58, -62, 150, -150, 100, -100, 178], "lengths": [6.2, 6.8, 7.4], "apart": 2.4, "stands": 1.1, "goes": 2.8, "shifts": [7, 15] },
+  "places": { "turns": [54, -56, 150, -150, 100, -100, 178], "ahead": 2, "keeps": 0.6, "lengths": [6.2, 6.8, 7.4], "apart": 2.4, "stands": 1.1, "goes": 2.8, "shifts": [7, 15] },
   "view": { "clear": 0.9, "eye": 1.4 },
   "way": { "turn": 42, "ahead": 5 },
   "file": { "first": 8, "apart": 2.4 },

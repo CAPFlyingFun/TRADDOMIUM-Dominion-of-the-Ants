@@ -22,12 +22,18 @@ function offView(p: Player, at: { at: { wx: number; wz: number }; height: number
   return Math.hypot(q[0] - d[0] * t, q[1] - d[1] * t, q[2] - d[2] * t);
 }
 
+/** Is she in the picture, as wide as a phone held sideways has it? */
+function inPicture(p: Player, at: { at: { wx: number; wz: number } }): boolean {
+  const { eye, her } = p, look = Math.atan2(her.at.wz - eye.at.wz, her.at.wx - eye.at.wx), to = Math.atan2(at.at.wz - eye.at.wz, at.at.wx - eye.at.wx), off = Math.abs(Math.atan2(Math.sin(to - look), Math.cos(to - look)));
+  return off < (48 * Math.PI) / 180;
+}
+
 describe('going with her', () => {
   it('keeps them near her with room between, out of the view and out of her way, on their own feet', async () => {
     const s = new Some(true), p = await s.join('p-anna');
     await s.run(1);
     expect(p.guards.doings.map((d) => d.kind).sort()).toEqual(['soldier', 'worker', 'worker']);
-    const before = { far: 0, n: 0, view: 0, way: 0, near: Infinity, gap: 0, jump: 0, close: Infinity }, last = new Map<string, { wx: number; wz: number; h: number }>();
+    const before = { far: 0, n: 0, seen: 0, frames: 0, view: 0, way: 0, near: Infinity, gap: 0, jump: 0, close: Infinity }, last = new Map<string, { wx: number; wz: number; h: number }>();
     const ways = [offHome(150, 90), offHome(120, -60), offHome(60, -90), offHome(-70, -80), offHome(-90, 60), offHome(70, 95)];
     const look = (): void => {
       const { doings } = p.guards;
@@ -44,6 +50,10 @@ describe('going with her', () => {
         if (offView(p, b) < view.clear * 0.6) before.view += 1;
         if (ahead > 0.3 && ahead < 3 && Math.abs(dx * z - dz * x) / Math.hypot(x, z) < 0.6) before.way += 1;
       }
+      if (p.goes !== null) {
+        before.frames += 1;
+        if (doings.some((d) => inPicture(p, d.body))) before.seen += 1;
+      }
       for (const a of doings) for (const b of doings) if (a !== b) before.close = Math.min(before.close, apart(a.body, b.body));
     };
     for (const [i, to] of ways.entries()) {
@@ -55,12 +65,14 @@ describe('going with her', () => {
       p.goes = null;
       await s.run(3, look);
     }
-    console.log('walk', JSON.stringify({ ...before, far: before.far / before.n, view: before.view / before.n, way: before.way / before.n }), p.guards.doings.map((d) => d.tale.length));
+    console.log('walk', JSON.stringify({ ...before, far: before.far / before.n, view: before.view / before.n, way: before.way / before.n, seen: before.seen / before.frames }), p.guards.doings.map((d) => d.tale.length));
     expect(before.far / before.n).toBeLessThan(7);
     expect(before.near).toBeGreaterThan(0.2);
     expect(before.close).toBeGreaterThan(0.2);
     expect(before.view / before.n).toBeLessThan(0.03);
     expect(before.way / before.n).toBeLessThan(0.03);
+    // She sees that she isn't alone.
+    expect(before.seen / before.frames).toBeGreaterThan(0.7);
     expect(before.jump).toBeLessThan(sprintSpeedOf('worker', DEFAULT_SETTINGS) * DT * 1.6);
     expect(p.guards.doings.every((d) => d.tale.length === 0)).toBe(true);
   }, 60_000);

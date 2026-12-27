@@ -4,7 +4,8 @@
  *
  * WHERE THERE IS ROOM, on open ground, each has a place of her own beside her or behind, a few body lengths off, and goes to it
  * straight. The places turn with the way SHE goes, and not with where she looks. No place is right in her way, none
- * between her and the eye the picture is taken from, and no two are close together. Whoever has one keeps it, until it is a bad one.
+ * between her and the eye the picture is taken from, and no two are close together. The first two like to be ahead of her at either side,
+ * where she sees them, and the others behind. Whoever has a place keeps it, until there is a much better one.
  *
  * WHERE THERE ISN'T, in a tunnel or up a stem, they come after her one behind the other, along the very way she went (`Track`): she
  * got through there, so they do. That takes no looking for a way. It is far enough behind her that she can turn round.
@@ -40,6 +41,8 @@ const SHORT = 0.9, OFF_IT = 4.5;
 const LOW = 0.8, LEVEL = 0.75;
 /** cm from her within which one goes to a place beside her, and beyond which she no longer does. */
 const NEAR = 12, FAR = 17;
+/** cm: no nearer than this does anybody go past her. */
+const BY = 1.9;
 /** cm: near enough for one who has found her by a way of her own. */
 const CLOSE = 3.2;
 /** Seconds one keeps to what she has decided for, at the least, and goes by her way after something was in hers. */
@@ -292,9 +295,9 @@ export class Company {
     w.forget();
   }
 
-  /** As fast as she who is followed, and faster the farther behind. */
+  /** As fast as she who is followed, and a little faster the farther off, or it would wear them out. */
   private paceFor(w: Walker, speed: number, far: number): number {
-    return Math.max(1.6, Math.min(RUSH, levelAt(w.kind, speed + far * 1.5, this.country.settings)));
+    return Math.max(1.6, Math.min(RUSH, levelAt(w.kind, speed + (far < NEAR ? Math.max(0.4, far - 0.6) * 0.7 : far), this.country.settings)));
   }
 
   private beside(w: Walker, f: Follower, leader: AntBody, roll: () => number): void {
@@ -321,13 +324,26 @@ export class Company {
     }
     f.goes = true;
     w.forget();
-    const pace = this.paceFor(w, leader.speed, d);
-    w.straightTo(to, pace);
+    w.straightTo(this.past(w, leader, to, f.turn), this.paceFor(w, leader.speed, d));
     // Something is in her way that she doesn't get over: by the way she who is followed went, for a while.
     const { was } = f, { at } = w.body;
     if ((was.since += w.dt) < HELD) return;
     if (Math.hypot(at.wx - was.wx, at.wz - was.wz) < 0.8 && w.close) f.round = ROUND;
     Object.assign(was, { wx: at.wx, wz: at.wz, since: 0 });
+  }
+
+  /** Straight there. But whoever is in her way gets out of it first, to the side she is on, and nobody goes right past her nose: round behind her to the other side. */
+  private past({ body: { at } }: Walker, leader: AntBody, to: Place, turn: number): Place {
+    const { heading: { x, z }, isGoing } = this, wx = at.wx - leader.at.wx, wz = at.wz - leader.at.wz, round = Math.atan2(z * -wx + x * wz, x * wx + z * wz), side = round < 0 ? -1 : 1;
+    let by: number | null = null;
+    if (isGoing && Math.abs(round) < AHEAD.turn * RAD && Math.hypot(wx, wz) < AHEAD.ahead) by = side * Math.PI * 0.5;
+    else {
+      const dx = to.at.wx - at.wx, dz = to.at.wz - at.wz, long = Math.hypot(dx, dz), t = -(wx * dx + wz * dz) / long;
+      if (long < 1e-3 || t < 0 || t > long || Math.abs(wx * dz - wz * dx) / long > BY * 0.75) return to;
+      by = Math.sin(turn) * side < 0 ? Math.PI : side * Math.PI * 0.5;
+    }
+    const p = this.whereIs(leader, by, BY, v3());
+    return { at: world(p.x, p.z), height: p.y };
   }
 
   /** So far round from the way ahead, and so far off. */
@@ -338,25 +354,25 @@ export class Company {
 
   /** The best place there is for her, the one she has if that is still a good one. */
   private choose(w: Walker, f: Follower, leader: AntBody): void {
-    const i = this.all.indexOf(f), l = w.length, p = v3(), now = f.has ? this.cost(w, f, leader, f.turn, f.far, p, i) - 1.2 : Infinity;
-    let best = now;
+    const i = this.all.indexOf(f), l = w.length, p = v3();
+    let best = f.has ? this.cost(w, f, leader, f.turn, f.far, p, i) - places.keeps : Infinity;
     // Good enough, and she stays with it.
-    if (now < 1.2) return;
-    places.turns.forEach((degrees, k) => places.lengths.forEach((many, m) => {
-      const turn = degrees * RAD, far = many * l, cost = this.cost(w, f, leader, turn, far, p, i) + Math.min(2, Math.abs(k - i) * 0.4) + m * 0.1;
-      if (cost >= best || !this.country.isGood(world(p.x, p.z))) return;
+    if (best < 0) return;
+    for (const degrees of places.turns) for (const [m, many] of places.lengths.entries()) {
+      const turn = degrees * RAD, far = many * l, cost = this.cost(w, f, leader, turn, far, p, i) + m * 0.1;
+      if (cost >= best || !this.country.isGood(world(p.x, p.z))) continue;
       best = cost;
       f.turn = turn;
       f.far = far;
       f.has = true;
-    }));
+    }
   }
 
-  /** What speaks against a place: that it is a long way there, in her way, in the picture's, or somebody else's. */
+  /** What speaks against a place: that it is a long way there, that it isn't where this one likes to be, that it is in her way, in the picture's, or somebody else's. */
   private cost(w: Walker, f: Follower, leader: AntBody, turn: number, far: number, p: Vec3, i: number): number {
     this.whereIs(leader, turn, far, p);
-    let cost = Math.hypot(p.x - w.body.at.wx, p.z - w.body.at.wz) * 0.22;
-    const round = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+    const round = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))), likes = Math.abs(places.turns[i < places.ahead ? 0 : places.ahead]) * RAD;
+    let cost = Math.hypot(p.x - w.body.at.wx, p.z - w.body.at.wz) * 0.12 + Math.abs(round - likes) * 1.1;
     if (round < AHEAD.turn * RAD && far < AHEAD.ahead) cost += 5;
     cost += this.blocks(p, leader) * 6;
     this.all.forEach((o, k) => {
