@@ -280,7 +280,7 @@ export class Guards {
   }
 
   private hall(w: Walker): Place {
-    const { colony } = this.options, room = roomOf(colony.nest.plan, 'hall'), turn = w.n * 2.4;
+    const { colony } = this.options, { rooms } = colony.nest.plan, room = rooms.find((r) => r.name === 'hall') ?? roomOf(colony.nest.plan, 'food'), turn = w.n * 2.4;
     return floorOf(colony, { x: room.at.x + Math.cos(turn) * room.wide * 0.5, z: room.at.z + Math.sin(turn) * room.wide * 0.5, floor: room.floor });
   }
 

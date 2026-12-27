@@ -11,6 +11,7 @@ import { Guards } from '../../src/game/guard/Guards';
 import type { RemoteAnt } from '../../src/game/net/link';
 import { Host, type RoomSave } from '../../src/game/net/Host';
 import { HostedLink } from '../../src/game/net/HostedLink';
+import { toWire, type WirePose } from '../../src/game/net/pose';
 import { readFrame } from '../../src/game/net/protocol';
 import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
@@ -136,6 +137,11 @@ export class Some {
     // Where a test wants her, and not where lives begin.
     const { at = offHome(70, 40), height } = options;
     Object.assign(p.her, { at, height: height ?? heightAt(at), mode: 'surface', speed: 0 });
+    if (this.alone) return p;
+    // In a room nobody may leap. The host is told that she always stood there.
+    const m = (this.host as unknown as { readonly members: Map<string, { readonly pose: WirePose; freeHeight: boolean }> }).members.get(id)!;
+    toWire(poseOf(p.her), p.her.growth, m.pose);
+    m.freeHeight = true;
     return p;
   }
 

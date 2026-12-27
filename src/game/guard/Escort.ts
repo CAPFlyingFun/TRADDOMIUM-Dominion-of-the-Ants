@@ -210,7 +210,7 @@ export class Escort {
   }
 
   private comeAlong(): void {
-    for (const g of this.guards) if (g.placed) this.unplace(g);
+    for (const g of this.guards) if (g.placed || g.comes === 'home') this.unplace(g);
   }
 
   private unplace(g: Guard): void {

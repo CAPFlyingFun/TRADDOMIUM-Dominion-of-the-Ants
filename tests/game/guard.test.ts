@@ -1,0 +1,376 @@
+/** Guardians on the real ground: how they keep near her, what they do when there is a fight, and how they go home. */
+import { describe, expect, it } from 'vitest';
+import { RUSH } from '../../src/game/ants/paces';
+import { sprintSpeedOf } from '../../src/game/ants/kinds';
+import { GUARD_NUMBERS } from '../../src/game/guard/contract';
+import type { Hunt } from '../../src/game/fight/contract';
+import { grownLife } from '../../src/game/life/life';
+import { mostOf } from '../../src/game/life/stats';
+import { HOLD_MS } from '../../src/game/net/Host';
+import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { apart, DT, gapOf, heightAt, holds, nest, offHome, site, Some, v3, type Player } from './guardRig';
+
+const { view, calm, leash } = GUARD_NUMBERS;
+const floor = (name: string): { at: ReturnType<typeof offHome>; height: number } => {
+  const r = nest.plan.rooms.find((o) => o.name === name)!, at = offHome(r.at.x + 1.2, r.at.z);
+  return { at, height: nest.floorUnder(at.wx, nest.base + r.at.y, at.wz, heightAt(at))! };
+};
+/** How near somebody comes to the line from the eye to her, cm: less than nothing is before her. */
+function offView(p: Player, at: { at: { wx: number; wz: number }; height: number }): number {
+  const { eye, her } = p, d = [her.at.wx - eye.at.wx, her.height + 0.1 - eye.height, her.at.wz - eye.at.wz], q = [at.at.wx - eye.at.wx, at.height + 0.1 - eye.height, at.at.wz - eye.at.wz];
+  const t = Math.min(1, Math.max(0, (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
+  return Math.hypot(q[0] - d[0] * t, q[1] - d[1] * t, q[2] - d[2] * t);
+}
+
+describe('going with her', () => {
+  it('keeps them near her with room between, out of the view and out of her way, on their own feet', async () => {
+    const s = new Some(true), p = await s.join('p-anna');
+    await s.run(1);
+    expect(p.guards.doings.map((d) => d.kind).sort()).toEqual(['soldier', 'worker', 'worker']);
+    const before = { far: 0, n: 0, view: 0, way: 0, near: Infinity, gap: 0, jump: 0, close: Infinity }, last = new Map<string, { wx: number; wz: number; h: number }>();
+    const ways = [offHome(150, 90), offHome(120, -60), offHome(60, -90), offHome(-70, -80), offHome(-90, 60), offHome(70, 95)];
+    const look = (): void => {
+      const { doings } = p.guards;
+      for (const { body: b, name } of doings) {
+        const d = apart(b, p.her), was = last.get(name);
+        before.gap = Math.max(before.gap, gapOf(b));
+        if (was !== undefined) before.jump = Math.max(before.jump, Math.hypot(b.at.wx - was.wx, b.height - was.h, b.at.wz - was.wz));
+        last.set(name, { wx: b.at.wx, wz: b.at.wz, h: b.height });
+        if (p.goes === null) continue;
+        const dx = b.at.wx - p.her.at.wx, dz = b.at.wz - p.her.at.wz, { x, z } = p.goes, ahead = (dx * x + dz * z) / Math.hypot(x, z);
+        before.n += 1;
+        before.far += d;
+        before.near = Math.min(before.near, d);
+        if (offView(p, b) < view.clear * 0.6) before.view += 1;
+        if (ahead > 0.3 && ahead < 3 && Math.abs(dx * z - dz * x) / Math.hypot(x, z) < 0.6) before.way += 1;
+      }
+      for (const a of doings) for (const b of doings) if (a !== b) before.close = Math.min(before.close, apart(a.body, b.body));
+    };
+    for (const [i, to] of ways.entries()) {
+      p.pace = i % 2 === 0 ? 4 : i === 3 ? RUSH : 3;
+      while (Math.hypot(to.wx - p.her.at.wx, to.wz - p.her.at.wz) > 4 && before.n < 60_000) {
+        p.toward(to);
+        await s.run(0.5, look);
+      }
+      p.goes = null;
+      await s.run(3, look);
+    }
+    console.log('walk', JSON.stringify({ ...before, far: before.far / before.n, view: before.view / before.n, way: before.way / before.n }), p.guards.doings.map((d) => d.tale.length));
+    expect(before.far / before.n).toBeLessThan(7);
+    expect(before.near).toBeGreaterThan(0.2);
+    expect(before.close).toBeGreaterThan(0.2);
+    expect(before.view / before.n).toBeLessThan(0.03);
+    expect(before.way / before.n).toBeLessThan(0.03);
+    expect(before.jump).toBeLessThan(sprintSpeedOf('worker', DEFAULT_SETTINGS) * DT * 1.6);
+    expect(p.guards.doings.every((d) => d.tale.length === 0)).toBe(true);
+  }, 60_000);
+
+  it('through the nest one behind the other, and she can turn round', async () => {
+    const s = new Some(true), begin = floor('queen'), p = await s.join('p-anna', begin);
+    await s.run(1);
+    expect(p.guards.doings.every(({ body }) => holds(body.at, body.height + 0.2))).toBe(true);
+    // Along the ways of the nest and out of it.
+    const m = nest.plan.mouths[0], here = (q: { at: { wx: number; wz: number }; height: number }) => v3(q.at.wx - site.at.wx, q.height - nest.base, q.at.wz - site.at.wz);
+    const { path } = await import('./colonyRig');
+    const steps = path.ways.between(here(begin), m.at), out = [...steps.map((q) => ({ at: offHome(q.x, q.z), y: nest.base + q.y })), { at: offHome(m.at.x + m.out.x * 14, m.at.z + m.out.z * 14), y: 0 }];
+    let gap = 0, block = 0, n = 0;
+    const walk = async (places: typeof out): Promise<void> => {
+      for (const to of places) for (let i = 0; i < 80 && Math.hypot(to.at.wx - p.her.at.wx, to.at.wz - p.her.at.wz) > 1.2; i += 1) {
+        p.toward(to.at);
+        await s.run(0.1, () => {
+          for (const { body } of p.guards.doings) {
+            gap = Math.max(gap, gapOf(body));
+            n += 1;
+            if (offView(p, body) < 0.35) block += 1;
+          }
+        });
+      }
+    };
+    await walk(out);
+    expect(holds(p.her.at, p.her.height + 0.2)).toBe(false);
+    p.goes = null;
+    await s.run(8);
+    console.log('out', p.far, p.guards.doings.map((d) => d.mode), { gap, block: block / n });
+    for (const far of p.far) expect(far).toBeLessThan(8);
+    expect(p.guards.doings.every(({ body }) => !holds(body.at, body.height + 0.2))).toBe(true);
+    // Back in, and halfway down she turns round and comes out again.
+    await walk([...out].reverse().slice(0, Math.ceil(out.length * 0.6)));
+    await walk(out.slice(-Math.ceil(out.length * 0.6)));
+    p.goes = null;
+    await s.run(10);
+    console.log('again', p.far, p.guards.doings.map((d) => [d.mode, d.tale.length]));
+    for (const far of p.far) expect(far).toBeLessThan(9);
+    expect(block / n).toBeLessThan(0.08);
+  }, 60_000);
+
+  it('when she stands they stand about, and when she lies down two do and one keeps watch', async () => {
+    const s = new Some(true), p = await s.join('p-anna');
+    await s.run(4);
+    let moving = 0, n = 0;
+    await s.run(30, () => {
+      for (const { body } of p.guards.doings) {
+        n += 1;
+        if (body.speed > 0.2) moving += 1;
+      }
+    });
+    // Now and then one shifts, and they are no statues.
+    expect(moving / n).toBeGreaterThan(0.005);
+    expect(moving / n).toBeLessThan(0.35);
+    p.her.repose = 'rest';
+    await s.run(8);
+    expect(p.guards.doings.map((d) => [d.kind, d.doing, d.body.repose !== 'up']).sort()).toEqual([['soldier', 'guards', false], ['worker', 'rests', true], ['worker', 'rests', true]]);
+    p.toward(offHome(150, 90));
+    await s.run(4);
+    expect(p.guards.doings.every((d) => d.aim === 'follows' && d.body.repose === 'up')).toBe(true);
+  }, 30_000);
+
+  it('they find their way to one who got away from them, and never by a leap', async () => {
+    const s = new Some(true), p = await s.join('p-anna');
+    await s.run(2);
+    // As if she had flown there.
+    const at = offHome(150, 100);
+    Object.assign(p.her, { at, height: heightAt(at) });
+    const was = p.guards.doings.map(({ body }) => ({ wx: body.at.wx, wz: body.at.wz }));
+    await s.run(1);
+    expect(Math.min(...p.far)).toBeGreaterThan(60);
+    p.guards.doings.forEach(({ body }, i) => expect(Math.hypot(body.at.wx - was[i].wx, body.at.wz - was[i].wz)).toBeLessThan(17));
+    await s.run(16);
+    for (const far of p.far) expect(far).toBeLessThan(8);
+  }, 30_000);
+});
+
+/** Something to bite, that stands where it is. */
+function stands(x: number, z: number): Hunt & { readonly on: Set<string>; alive: boolean; at: { wx: number; wz: number } } {
+  const on = new Set<string>(), at = offHome(x, z);
+  return {
+    prey: 'i:earthworm:1.1.1', most: 6, on, alive: true, at,
+    cling: (body, who) => {
+      if (Math.hypot(body.at.wx - at.wx, body.at.wz - at.wz) > 0.6) return false;
+      on.add(who);
+      return true;
+    },
+    toward: () => v3(at.wx, heightAt(at), at.wz), leave: (who) => void on.delete(who),
+  };
+}
+
+describe('a fight with an animal', () => {
+  it('is theirs when she is in it, and not before', async () => {
+    const s = new Some(true), p = await s.join('p-anna'), hunt = stands(78, 44);
+    await s.run(2);
+    // Somebody else's, or nobody's yet.
+    p.hunt = hunt;
+    await s.run(4);
+    expect(p.guards.doings.every((d) => d.aim === 'follows')).toBe(true);
+    p.bites = true;
+    await s.run(5);
+    expect(hunt.on.size).toBe(3);
+    expect(p.guards.doings.map((d) => d.doing)).toEqual(['fights', 'fights', 'fights']);
+    // She has got away. They let go and come after her.
+    p.bites = false;
+    p.toward(offHome(20, 130));
+    p.pace = RUSH;
+    await s.run((leash + 25) / 13);
+    expect(hunt.on.size).toBe(0);
+    p.goes = null;
+    await s.run(8);
+    for (const far of p.far) expect(far).toBeLessThan(9);
+  }, 30_000);
+
+  it('and when she has called about it, first of all who could come', async () => {
+    const s = new Some(true), p = await s.join('p-anna'), hunt = stands(84, 48);
+    await s.run(2);
+    p.hunt = hunt;
+    p.guards.called();
+    await s.run(1);
+    const now = p.guards.answering({ state: 'none', coming: 0, there: 0, seconds: 0 });
+    expect(now.coming + now.there).toBe(3);
+    await s.run(4);
+    expect(p.guards.answering({ state: 'coming', coming: 2, there: 0, seconds: 9 })).toMatchObject({ state: 'there', there: 3, coming: 2 });
+    p.hunt = null;
+    await s.run(2);
+    expect(p.guards.answering({ state: 'none', coming: 0, there: 0, seconds: 0 }).state).toBe('none');
+    expect(p.guards.doings.every((d) => d.aim === 'follows')).toBe(true);
+  }, 30_000);
+
+  it('one who is badly hurt or out of breath keeps out of it, and one who is beaten lies there', async () => {
+    const s = new Some(true), p = await s.join('p-anna'), hunt = stands(76, 43);
+    await s.run(2);
+    const [a, b, c] = p.guards.doings;
+    s.host.struck('i:earthworm:1.1.1', a.name, 1e4);
+    s.host.struck('i:earthworm:1.1.1', b.name, 0.8 * mostOf(grownLife(b.name, 'worker'), 'health'));
+    await s.run(0.5);
+    c.body.stamina = 0;
+    c.body.spent = true;
+    p.hunt = hunt;
+    p.bites = true;
+    await s.run(1.5);
+    expect(p.guards.doings.map((d) => d.aim)).toEqual(['beaten', 'hurt', 'spent']);
+    expect(p.guards.doings[0].body.repose).toBe('sleep');
+    expect(p.guards.takeNews()).toEqual({ words: `${a.called} is down`, queen: false });
+    await s.run(GUARD_NUMBERS.lies);
+    expect(p.guards.doings.map((d) => d.name)).toEqual([b.name, c.name]);
+    // The soldier gets her breath back and is at it again.
+    await s.run(40);
+    expect(p.guards.doings.find((d) => d.name === c.name)!.aim).toBe('fights');
+  }, 30_000);
+});
+
+describe('when she is grown enough', () => {
+  it('they stay until there is peace, the Queen says why, and they walk home', async () => {
+    const s = new Some(true, 0.74), p = await s.join('p-anna', { at: offHome(60, 30) }), hunt = stands(66, 33);
+    await s.run(2);
+    p.hunt = hunt;
+    p.bites = true;
+    await s.run(3);
+    p.link.tryOut({ growth: 0.76 });
+    await s.run(10);
+    expect(p.guards.doings.map((d) => d.aim)).toEqual(['fights', 'fights', 'fights']);
+    p.hunt = null;
+    p.bites = false;
+    await s.run(calm - 3);
+    expect(p.guards.doings.every((d) => d.aim === 'follows')).toBe(true);
+    expect(p.guards.takeNews()).toBeNull();
+    const last = new Map<string, { wx: number; wz: number; h: number }>();
+    let jump = 0;
+    const look = (): void => {
+      for (const { body: b, name } of p.guards.doings) {
+        const was = last.get(name);
+        if (was !== undefined) jump = Math.max(jump, Math.hypot(b.at.wx - was.wx, b.height - was.h, b.at.wz - was.wz));
+        last.set(name, { wx: b.at.wx, wz: b.at.wz, h: b.height });
+      }
+    };
+    await s.run(5, look);
+    expect(p.guards.takeNews()).toMatchObject({ queen: true });
+    expect(p.guards.takeNews()).toBeNull();
+    await s.run(30, look);
+    expect(p.guards.doings).toHaveLength(0);
+    expect(jump).toBeLessThan(sprintSpeedOf('worker', DEFAULT_SETTINGS) * 0.3 + 6);
+    await s.run(60);
+    expect(p.guards.doings).toHaveLength(0);
+  }, 30_000);
+});
+
+describe('the same three', () => {
+  it('after the game was closed and opened, where they stood, however often', async () => {
+    let s = new Some(true), p = await s.join('p-anna');
+    await s.run(3);
+    const names = p.guards.doings.map((d) => d.name), hurt = p.guards.doings[1].name;
+    s.host.struck('i:earthworm:1.1.1', hurt, 60);
+    await s.run(1);
+    for (let i = 0; i < 4; i += 1) {
+      const places = p.guards.doings.map(({ body }) => ({ at: body.at, height: body.height })), { saved } = s, her = { at: p.her.at, height: p.her.height };
+      s = new Some(true, 0.3, saved);
+      p = await s.join('p-anna', her);
+      await s.run(0.3);
+      expect(p.guards.doings.map((d) => d.name)).toEqual(names);
+      p.guards.doings.forEach(({ body }, k) => expect(apart(body, places[k])).toBeLessThan(2.5));
+      await s.run(2);
+    }
+    expect(s.saved.people[0].escort!.guards.map((g) => g.life.health < 1)).toEqual([false, true, false]);
+  }, 30_000);
+
+  it('a character from before there were any gets them once, and one who is too young or too old none', async () => {
+    for (const [growth, many] of [[0.1, 0], [0.4, 3], [0.8, 0]] as const) {
+      const s = new Some(true, growth);
+      await s.join('p-anna');
+      const { people, ...rest } = s.saved, old = { ...rest, people: people.map(({ escort: _, ...her }) => her) }, t = new Some(true, 0, old), p = await t.join('p-anna');
+      await t.run(1);
+      expect(p.guards.doings).toHaveLength(many);
+      for (const far of p.far) expect(far).toBeLessThan(15);
+      const u = new Some(true, 0, t.saved), again = await u.join('p-anna');
+      await u.run(1);
+      expect(again.guards.doings.map((d) => d.name)).toEqual(p.guards.doings.map((d) => d.name));
+    }
+  }, 30_000);
+
+  it('another character in the same world has her own, or none, and changes nothing about them', async () => {
+    const s = new Some(true), anna = await s.join('p-anna');
+    await s.run(2);
+    const names = anna.guards.doings.map((d) => d.name);
+    s.leave(anna);
+    const bea = await s.join('p-beatrix');
+    await s.run(2);
+    expect(bea.guards.doings).toHaveLength(3);
+    expect(bea.guards.doings.some((d) => names.includes(d.name))).toBe(false);
+    s.leave(bea);
+    const back = await s.join('p-anna');
+    await s.run(2);
+    expect(back.guards.doings.map((d) => d.name)).toEqual(names);
+  }, 30_000);
+});
+
+describe('in a room', () => {
+  it('three young ones, each with her own three: everybody sees all of them where they are, and nobody has two sets', async () => {
+    const s = new Some(false), all: Player[] = [];
+    for (const [i, id] of ['p-anna', 'p-ben1', 'p-cleo'].entries()) all.push(await s.join(id, { at: offHome(70 + i * 7, 40), kind: i === 1 ? 'soldier' : 'worker' }));
+    await s.run(3);
+    for (const [i, p] of all.entries()) p.toward(offHome(170 + i * 7, 100));
+    for (const p of all) p.spent = p.frames = p.sent = p.got = 0;
+    const refused = all.map((p) => p.link.status.refused);
+    s.spent = 0;
+    await s.run(10);
+    for (const p of all) p.goes = null;
+    await s.run(10);
+    const ms = all.map((p) => p.spent / p.frames), kb = all.map((p) => [p.sent / 20_000, p.got / 20_000]);
+    console.log('three with three: ms a frame each', ms.map((v) => v.toFixed(3)), 'host ms a step', (s.spent / 400).toFixed(3), 'kB/s out, in', kb.map((v) => v.map((x) => x.toFixed(2))));
+    for (const [i, p] of all.entries()) {
+      expect(p.guards.doings).toHaveLength(3);
+      expect(p.link.status.refused).toBe(refused[i]);
+      const seen = p.link.guardsAbout(), theirs = all.filter((o) => o !== p).flatMap((o) => o.guards.doings);
+      expect(seen.map((g) => g.id).sort()).toEqual(theirs.map((d) => d.name).sort());
+      for (const d of theirs) {
+        const g = seen.find((o) => o.id === d.name)!;
+        expect(g.kind).toBe(d.kind);
+        expect(apart(g.pose, d.body)).toBeLessThan(0.4);
+      }
+    }
+    // Her connection breaks and comes back: the same three go on from where they are.
+    const [anna, ben] = all, names = anna.guards.doings.map((d) => d.name);
+    anna.cutOff();
+    await s.run(8);
+    expect(anna.link.status.state).toBe('online');
+    expect(anna.guards.doings.map((d) => d.name)).toEqual(names);
+    expect(ben.link.guardsAbout()).toHaveLength(6);
+    // She leaves, and they with her.
+    s.leave(anna);
+    await s.run(1);
+    expect(ben.link.guardsAbout()).toHaveLength(3);
+  }, 60_000);
+
+  it('they stand between her and a player who attacks her, not one whom she attacks, and closing the game is no way out', async () => {
+    const s = new Some(false), anna = await s.join('p-anna'), ben = await s.join('p-ben1', { at: offHome(78, 46), kind: 'soldier' });
+    await s.run(3);
+    const { me } = anna.link, foe = ben.link.me;
+    s.host.struck(me, foe);
+    s.host.struck(foe, me);
+    await s.run(1);
+    expect(anna.guards.doings.every((d) => d.aim === 'follows')).toBe(true);
+    expect(ben.guards.doings.every((d) => d.aim === 'between')).toBe(true);
+    await s.run(GUARD_NUMBERS.forgets + 10);
+    expect(ben.guards.doings.every((d) => d.aim === 'follows')).toBe(true);
+    s.host.struck(foe, me);
+    await s.run(3);
+    expect(anna.guards.doings.every((d) => d.aim === 'between')).toBe(true);
+    for (const d of anna.guards.doings) expect(apart(d.body, ben.her)).toBeLessThan(4);
+    // She says goodbye in the middle of it, and still stands there.
+    s.leave(anna);
+    await s.run(2);
+    expect(ben.link.others().map((o) => o.id)).toEqual([me]);
+    expect(ben.link.guardsAbout()).toHaveLength(3);
+    await s.run(HOLD_MS / 1000);
+    expect(ben.link.others()).toHaveLength(0);
+    expect(ben.link.guardsAbout()).toHaveLength(0);
+  }, 60_000);
+
+  it('the world’s numbers are the host’s: who made the room says how many, and nobody else', async () => {
+    const s = new Some(false), anna = await s.join('p-anna'), ben = await s.join('p-ben1', { at: offHome(80, 46) });
+    await s.run(1);
+    ben.link.requestSettings({ guardWorkers: 4 });
+    await s.run(1);
+    expect(anna.guards.doings).toHaveLength(3);
+    anna.link.requestSettings({ guardWorkers: 1, guardMajors: 0 });
+    await s.run(calm + 40);
+    expect(anna.guards.doings.map((d) => d.kind)).toEqual(['worker']);
+    expect(ben.guards.doings.map((d) => d.kind)).toEqual(['worker']);
+  }, 60_000);
+});
