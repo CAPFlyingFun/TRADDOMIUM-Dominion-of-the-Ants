@@ -8,6 +8,8 @@
  *
  * Pure. The server runs this file.
  */
+import { readUnequipped } from '../abilities/loadout';
+import type { AbilityId } from '../abilities/table';
 import growth from '../data/growth.json';
 import { isAntKindId, type AntKindId } from '../ants/kinds';
 import { readCrop, type InCrop } from './crop';
@@ -47,6 +49,8 @@ export interface Life {
   readonly crop: InCrop[];
   /** Seconds she has lived since she hatched or last died. */
   lived: number;
+  /** What she can do and has put away (`abilities/loadout.ts`). Left out: nothing. */
+  unequipped?: readonly AbilityId[];
   /** For later: how well she has slept in a resting burrow. Nothing writes it or goes by it yet. */
   rested?: Rested;
 }
@@ -126,6 +130,8 @@ export function readLife(raw: unknown): Life | null {
     if (spent > 0) life.points[id] = spent;
   }
   life.crop.push(...readCrop(r.crop, life));
+  const unequipped = readUnequipped(r.unequipped);
+  if (unequipped !== undefined) life.unequipped = unequipped;
   const rested = readRested(r.rested);
   if (rested !== null) life.rested = rested;
   return life;

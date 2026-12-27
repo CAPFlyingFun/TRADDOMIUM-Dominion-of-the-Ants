@@ -32,6 +32,8 @@ export interface AntKind {
   readonly fliesFrom: StageId | null;
   /** Grown up, she can start a nest of her own and be its queen. */
   readonly foundsNests: boolean;
+  /** She has a stinger. Nothing says so of any of them yet, for there is nothing in the game to do with one (`abilities/table.ts`). */
+  readonly stinger?: boolean;
   /** The setting that says how high she hops, or null for one that doesn't. */
   readonly hop: 'hopWorker' | 'hopSoldier' | 'hopFlyer' | null;
 }

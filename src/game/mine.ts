@@ -72,6 +72,8 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly helpers: HelperCount;
   /** Settings → DEV: what her guardians are at and why, in words on the screen (`guard/`). */
   readonly guardWords: boolean;
+  /** Settings → DEV: is a controller listened to (`keys/Pad.ts`)? */
+  readonly controller: boolean;
   /** To compare: the ground's shader, or the one it had before (`ground/paintOriginal.ts`). */
   readonly groundShader: GroundShader;
   /** What the browser is asked for when the picture is first set up, so either counts from the next start on. */
@@ -150,7 +152,7 @@ const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
-  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
+  ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, controller: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
   minimap: true, mapUp: 'north', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false,
 });
 
@@ -175,6 +177,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (POWER_CHOICES.some((c) => c.id === from.power)) out.power = from.power;
   if (typeof from.smoothEdges === 'boolean') out.smoothEdges = from.smoothEdges;
   if (typeof from.guardWords === 'boolean') out.guardWords = from.guardWords;
+  if (typeof from.controller === 'boolean') out.controller = from.controller;
   if (INFO_CHOICES.some((c) => c.id === from.testInfo)) out.testInfo = from.testInfo;
   // All of them at once: a distance that isn't there follows its multiplier again.
   if ('ownReach' in from) out.ownReach = readOwn(from.ownReach);

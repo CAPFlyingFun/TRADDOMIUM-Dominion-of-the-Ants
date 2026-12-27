@@ -60,6 +60,7 @@ import { canFly, hopHeightOf, topSpeedOf, type AntKindId, type Living } from '..
 import { REPOSES } from '../ants/repose';
 import { isMate, type MateReport } from '../colony/contract';
 import { Household, leavesOf, type HouseSave, type Mate } from '../colony/Household';
+import { isEquipped, isUnlocked, putAway, whyKept, withEquipped } from '../abilities/loadout';
 import { Referee } from '../abilities/Referee';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { foodOf, placeOf } from '../forage/foods';
@@ -78,7 +79,7 @@ import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
 import { FIRST_HOME, siteOf, type NestSite } from '../nest/catalog';
 import { roomOf } from '../nest/plan';
 import { birthSpot, homeOf, planOf, SCHOOL_SITE, wakeSpot } from '../nest/site';
-import { QuestKeeper } from '../quest/QuestKeeper';
+import { HOME_WIDE, QuestKeeper } from '../quest/QuestKeeper';
 import type { Quester } from '../quest/deeds';
 import { MOST_FOUND, newProfile, readProfile, type Profile } from '../quest/profile';
 import { isThrough } from '../quest/quests';
@@ -611,6 +612,7 @@ export class Host {
     else if (message.kind === 'ask' && message.ask.ask === 'school') this.onSchool(link, link.member, message.ask.way, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'practise') this.onPractice(link.member, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'ability') this.onAbility(link, link.member, message.ask, nowMs);
+    else if (message.kind === 'ask' && message.ask.ask === 'equip') this.onEquip(link, link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'fell') {
       link.member.foughtAt = nowMs;
       this.referee.gone(message.ask.prey);
@@ -1133,6 +1135,10 @@ export class Host {
 
   /** Somebody calls. Those who are walked nearest to her hear it, and if nobody is, nobody can come. */
   private onCall(m: Member, { at, about }: Extract<PhoneMessage, { kind: 'call' }>): void {
+    if (!isEquipped(m.life, 'call')) {
+      m.link?.port.send({ kind: 'no', words: putAway('call') });
+      return;
+    }
     let best: Member | null = null, least = HEARD_WITHIN;
     for (const { nest, walker } of this.homes.tended()) {
       const { wx, wz } = Household.placeOf(nest), far = Math.hypot(at.x - wx, at.z - wz);
@@ -1476,9 +1482,26 @@ export class Host {
 
   /** Her phone has shown it already. If it can't have been, it hears so and takes it back. */
   private onAbility(link: Connection, m: Member, { id, does, target, stamina }: Ask & { readonly ask: 'ability' }, nowMs: number): void {
-    const { kind, growth } = antOf(m), no = this.referee.judge({ id: m.id, kind, growth, at: spotOf(m), height: m.pose.height / STEPS_PER_CM, down: !m.placed || isDead(m.life), mate: false }, id, does, target, stamina, nowMs, this.settings);
+    const { kind, growth } = antOf(m), no = this.referee.judge({ id: m.id, kind, growth, unequipped: m.life.unequipped, at: spotOf(m), height: m.pose.height / STEPS_PER_CM, down: !m.placed || isDead(m.life), mate: false }, id, does, target, stamina, nowMs, this.settings);
     if (no !== '') link.port.send({ kind: 'cant', id, words: no });
     else if (does === 'does' && target !== null) m.foughtAt = nowMs;
+  }
+
+  /** She takes something up or puts it away. Where her nest's ground is the host doesn't know, so on its mound counts as in it; her phone is stricter. */
+  private onEquip(link: Connection, m: Member, { id, on }: Ask & { readonly ask: 'equip' }, nowMs: number): void {
+    const { life, profile } = m, at = spotOf(m), home = homeOf(life.home).at;
+    if (isEquipped(life, id) === on) return;
+    const shelter = !m.placed ? null : isIn(profile) ? 'school' : Math.hypot(at.wx - home.wx, at.wz - home.wz) < HOME_WIDE ? 'nest' : null;
+    const why = isUnlocked(antOf(m), id, this.settings) ? whyKept({ dead: isDead(life), shelter, fought: this.sinceFight(m, nowMs) }, on) : 'You can’t do that';
+    if (why !== '') {
+      link.port.send({ kind: 'no', words: why });
+      return;
+    }
+    const unequipped = withEquipped(life, id, on);
+    if (unequipped === undefined) delete life.unequipped;
+    else life.unequipped = unequipped;
+    this.tellLife(m);
+    this.mustSave += 1;
   }
 
   /** ms since she was last in a fight. Whatever could get her out of one asks here first and compares it with `FOUGHT_MS`: a shelter, a journey, another ant to be. Her phone may be ahead by a moment. */

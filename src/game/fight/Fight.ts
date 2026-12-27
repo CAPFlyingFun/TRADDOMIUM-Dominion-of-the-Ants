@@ -122,7 +122,7 @@ const TELLS = 12;
 const SEEKS = 2.5;
 const stone = newHit(), seat = newSeat();
 /** Why nothing came of it, for the player. */
-const NO_GRIP: Readonly<Record<Why, string>> = { locked: '', busy: '', tired: 'Out of breath. Rest for a moment', far: 'Get closer to hold on', gone: 'You didn’t get a hold of it', taken: 'Somebody’s holding on there already' };
+const NO_GRIP: Readonly<Record<Why, string>> = { locked: '', unequipped: '', busy: '', tired: 'Out of breath. Rest for a moment', far: 'Get closer to hold on', gone: 'You didn’t get a hold of it', taken: 'Somebody’s holding on there already' };
 /** No more than so many at one animal. */
 const MOST = 12;
 

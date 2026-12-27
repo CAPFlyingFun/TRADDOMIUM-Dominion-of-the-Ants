@@ -21,6 +21,7 @@
  * it was, never locks her, and everything in the paragraph above unlocks her too,
  * except the lifting of fingers, which is the whole point of it.
  */
+import { putAway } from '../abilities/loadout';
 import { ABILITIES, ABILITY_IDS, isAbilityId, type AbilityId } from '../abilities/table';
 import { RUSH, type PaceId } from '../ants/paces';
 import { isDeed, pageAfter } from '../hotbar/bar';
@@ -28,6 +29,7 @@ import { SHOWN, type HotbarBox, type SlotUse } from '../hotbar/contract';
 import { Hotbar } from '../hotbar/Hotbar';
 import type { ActionId, Hands, KeyCode, KeysBox } from '../keys/contract';
 import { isAction, PlayerKeys } from '../keys/keys';
+import { Pad } from '../keys/Pad';
 import { MineBox } from '../mine';
 import { Chooser, PICK as CHOICE, type Spot as SlotAt } from './Chooser';
 import { cockpit, clearCockpit, hushed } from './cockpit';
@@ -115,6 +117,7 @@ const PILLS = ['act', 'other', 'wake', 'rest'] as const;
 const PAGE_KEYS = new Set(['Space', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 /** Milliseconds from one turn of the wheel that counts as a key to the next: on a flat pad one stroke is dozens. */
 const WHEEL_APART = 120;
+const NOWHERE: Move = Object.freeze({ x: 0, y: 0 });
 
 /** A bar for whoever has none: only as long as the game is open. */
 const looseBar = (): HotbarBox => new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => Infinity });
@@ -128,6 +131,7 @@ export class Controls {
   private landed: { readonly finger: number; readonly button: string; readonly at: number; readonly use: SlotUse | null; readonly opens: boolean } | null = null;
   /** What was used last. */
   private used: Hands = firstHands();
+  private readonly pad = new Pad();
   /** The mouse took hold of a button or of the stick. */
   private mouseBusy = false;
   private wheelAt = -Infinity;
@@ -205,6 +209,7 @@ export class Controls {
   read(dt = 0): ControlFrame {
     const f = this.frame;
     this.thumbs.take(f);
+    if (this.mine.now.controller) this.heedPad(f, dt);
     if (hushed()) {
       if (!this.still) this.release();
       f.turn = f.tilt = 0;
@@ -221,13 +226,12 @@ export class Controls {
     f.yoke = this.throttle.on;
     f.nod = tilted.nod;
     const stick = this.thumbs.stick;
-    const right = this.held('right') - this.held('left');
-    const away = this.held('ahead') - this.held('back');
+    const { right, away } = this.pushed();
     f.steer = 0;
     const { x: sx, y: down } = this.thumbs.drag(this.push);
     const sy = -down;
     if (this.lock.on) {
-      if ((sy < -STOP_FROM && -sy > Math.abs(sx)) || away < 0) {
+      if ((sy < -STOP_FROM && -sy > Math.abs(sx)) || away < -STOP_FROM) {
         this.unlock('player');
         this.hush = true;
       } else {
@@ -235,7 +239,7 @@ export class Controls {
         f.steer = Math.min(1, Math.max(-1, Math.sign(sx) * aside + right + tilted.steer));
       }
     }
-    if (this.hush && away >= 0 && (stick === null || Math.hypot(sx, sy) < STEER_FROM)) this.hush = false;
+    if (this.hush && away > -STEER_FROM && (stick === null || Math.hypot(sx, sy) < STEER_FROM)) this.hush = false;
     f.locked = this.lock.on;
     if (this.lock.on || this.hush) {
       f.moveX = 0;
@@ -354,6 +358,12 @@ export class Controls {
   private held(what: string): 0 | 1 {
     for (const does of this.keys.values()) if (does === what) return 1;
     return 0;
+  }
+
+  /** Which way the keys and a controller's stick push her. */
+  private pushed(): { readonly right: number; readonly away: number } {
+    const by = this.mine.now.controller && !hushed() ? this.pad.move : NOWHERE;
+    return { right: this.held('right') - this.held('left') + by.x, away: this.held('ahead') - this.held('back') + by.y };
   }
 
   private pressing(what: SlotUse): boolean {
@@ -729,6 +739,21 @@ export class Controls {
     });
   }
 
+  /** What a controller says since the last frame, turned into the same as a key would say, and its right stick into a drag. */
+  private heedPad(f: { turn: number; tilt: number }, dt: number): void {
+    const { pad } = this;
+    pad.read(navigator.getGamepads?.() ?? [], dt);
+    if (pad.used) this.using('keys');
+    for (const key of pad.lifted) this.keys.delete(key);
+    for (const key of pad.pressed) {
+      const does = this.box.actionOf(key);
+      if (does === 'menu' || does === 'map') cockpit.asks = does;
+      else if (!hushed()) this.keyDown(key);
+    }
+    f.turn += pad.look.turn;
+    f.tilt += pad.look.tilt;
+  }
+
   /** A key, a button of the mouse or one of a controller. */
   private keyDown(key: KeyCode): void {
     const does = this.box.actionOf(key);
@@ -749,7 +774,11 @@ export class Controls {
       case 'hop': return void (this.jump ||= !cockpit.flying);
       case 'fly': return void (this.fly ||= cockpit.flies);
       case 'rest': return this.lieDown();
-      case 'travel': return void (cockpit.wantsAway ||= cockpit.travel);
+      case 'travel':
+        // A slot or a key is there wherever she is.
+        if (cockpit.travel) cockpit.wantsAway = true;
+        else this.tell('You can’t travel from here. Go to a beacon or to your own nest');
+        return;
       case 'view': return void (this.view = true);
       case 'faster': return mine.nextPace();
       case 'slower': return mine.nextPace(-1);
@@ -766,8 +795,10 @@ export class Controls {
   private use(by: string, use: SlotUse | null): void {
     if (use === null) return;
     this.presses.set(by, use);
-    if (isAbilityId(use)) cockpit.abilities.press(use);
-    else if (use !== 'reserve') this.act(use);
+    if (isAbilityId(use)) {
+      if (cockpit.abilities.now(use).state === 'unequipped') this.tell(putAway(use));
+      else cockpit.abilities.press(use);
+    } else if (use !== 'reserve') this.act(use);
   }
 
   /** `finger`: the one that landed on it. */
@@ -869,8 +900,7 @@ export class Controls {
       this.unlock('player');
       return;
     }
-    const x = this.held('right') - this.held('left');
-    const y = this.held('ahead') - this.held('back');
+    const { right: x, away: y } = this.pushed();
     this.engage(y > 0 ? x : 0, y > 0 ? y : 1);
   }
 

@@ -32,6 +32,7 @@ import { Helpers } from '../dev/Helpers';
 import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
 import { Course, STEER_RATE } from '../controls/course';
+import { isEquipped, whyKept, type Equipped } from '../abilities/loadout';
 import { LayoutBox } from '../controls/layout';
 import { Hotbar } from '../hotbar/Hotbar';
 import { PlayerKeys } from '../keys/keys';
@@ -411,7 +412,7 @@ export class World {
     this.sample();
 
     this.hotbar = new Hotbar({
-      shelf: options.shelf, who: () => ({ kind: link.life.species, growth: link.life.growth }), world: () => link.settings.now, fought: () => this.fight?.fought ?? Infinity,
+      shelf: options.shelf, who: () => this.her, world: () => link.settings.now, fought: () => this.fight?.fought ?? Infinity,
     });
     this.controls = new Controls(options.host, this.mine, this.layout, this.keys, this.hotbar);
     this.camera = new AntCamera(this.passes.near);
@@ -469,6 +470,7 @@ export class World {
       },
       noTravel: this.noTravel,
       onSchool: (way) => this.goSchool(way),
+      loadout: { her: () => this.her, world: () => link.settings.now, whyKept: this.whyKept, onEquip: (id, on) => link.ask({ ask: 'equip', id, on }) },
       maps: this.maps,
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
       onLeave: options.onLeave,
@@ -840,11 +842,23 @@ export class World {
     return this.school;
   }
 
+  /** What she is, and what she has put away. */
+  private get her(): Equipped {
+    const { species, growth, unequipped } = this.options.link.life;
+    return { kind: species, growth, unequipped };
+  }
+
+  /** Why she can't put anything away (`on` false) or take it up just now, in words, or ''. The host goes by the same, but doesn't know the ground. */
+  private readonly whyKept = (on: boolean): string => {
+    const { home, body, closed, options: { link: { life } } } = this, own = home.site.name === homeOf(life.home).name && home.hasIn(body);
+    return whyKept({ dead: this.life.down, shelter: closed !== null ? 'school' : own ? 'nest' : null, fought: (this.fight?.fought ?? Infinity) * 1000 }, on);
+  };
+
   /** Her jaws, and what they have hold of. */
   private battle(down: boolean, length: number, settings: WorldSettings, dt: number): void {
     const { fight, body, me } = this, { abilities } = cockpit, busy = down || cockpit.testing || this.loads.taken || this.loads.carrying !== '' || this.life.journey !== null;
     // In the tutorial anthill there is nobody to fight, and there are husks to try it on.
-    abilities.step(dt, body, settings);
+    abilities.step(dt, body, settings, this.options.link.life);
     this.practice.update({ body, view: me, length, dt, idle: busy || this.closed === null });
     if (fight === null || this.closed !== null) return;
     // With something in her jaws already, and down in her own nest, there is nothing to bite.
@@ -854,7 +868,7 @@ export class World {
 
   /** Is there anything to call her nestmates about, and does she? */
   private heedCall(down: boolean): { readonly about: string; readonly now: CallNow } {
-    const { abilities } = cockpit, call = this.toCallAbout(down), can = call.about !== '' && call.now.state === 'quiet';
+    const { abilities } = cockpit, call = this.toCallAbout(down), can = call.about !== '' && call.now.state === 'quiet' && isEquipped(this.options.link.life, 'call');
     abilities.offer('call', can, can);
     if (abilities.wish('call') === 'does' && can) {
       this.callForHelp();

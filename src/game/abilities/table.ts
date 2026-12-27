@@ -9,7 +9,7 @@
  *
  * Pure. The server runs this file.
  */
-import type { AntKindId, Living } from '../ants/kinds';
+import { ANT_KINDS, type AntKindId, type Living } from '../ants/kinds';
 import table from '../data/abilities.json';
 import { startOf, type StageId } from '../life/growth';
 import type { WorldSettings } from '../settings';
@@ -27,11 +27,14 @@ export type AbilityId = keyof typeof table;
 export interface Ability {
   /** What stands on its button, and what stands there while it goes on: the next press then stops it. Null: it doesn't go on. */
   readonly name: string;
+  /** What it does, in plain words, for the Abilities page. */
+  readonly says: string;
   readonly stop: string | null;
   readonly category: Category;
   /** Something a real ant can do, or something out of a story. */
   readonly nature: 'natural' | 'fantasy';
-  readonly press: Press;
+  /** Null: nobody presses it. A passive trait counts for as long as it is equipped, and lies in no slot. There is none yet. */
+  readonly press: Press | null;
   /** A tap that is held does it again and again, as often as it can be done. */
   readonly repeats: boolean;
   /** Seconds it has to be held. For Grip the world has the last word (`gripTime` in `settings.ts`, which begins with this). */
@@ -65,9 +68,12 @@ export const isAbilityId = (value: unknown): value is AbilityId => typeof value 
 
 /** Is it hers to do, by what she is and how grown? Nothing can be learned yet. */
 export function isHers({ kind, growth }: Living, id: AbilityId): boolean {
-  const { ready, unlock, kinds, from } = ABILITIES[id];
-  return ready && !unlock && kinds.includes(kind) && growth >= startOf(from);
+  const { ready, unlock, stinger, kinds, from } = ABILITIES[id];
+  return ready && !unlock && (!stinger || ANT_KINDS[kind].stinger === true) && kinds.includes(kind) && growth >= startOf(from);
 }
+
+/** Is it something she does, so that a slot can hold it? */
+export const isPressed = (id: AbilityId): boolean => ABILITIES[id].press !== null;
 
 /** Does the world allow it? What a real ant can do it always does. */
 export const isAllowed = (id: AbilityId, { fantasyAbilities }: Pick<WorldSettings, 'fantasyAbilities'>): boolean => ABILITIES[id].nature === 'natural' || fantasyAbilities > 0;

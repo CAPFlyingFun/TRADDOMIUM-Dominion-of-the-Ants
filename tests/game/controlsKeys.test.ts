@@ -147,7 +147,7 @@ describe('the keys', () => {
   it('travel only from where she can, and leave the browser its own', () => {
     const { controls } = rig();
     tap('KeyT');
-    expect(cockpit.wantsAway).toBe(false);
+    expect([cockpit.wantsAway, cockpit.notice]).toEqual([false, expect.stringMatching(/beacon/)]);
     cockpit.travel = true;
     tap('KeyT');
     expect(cockpit.wantsAway).toBe(true);
