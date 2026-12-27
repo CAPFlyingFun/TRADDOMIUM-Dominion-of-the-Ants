@@ -79,6 +79,24 @@ describe('a layout from before Eat was there', () => {
   });
 });
 
+describe('a layout from before Grip was there', () => {
+  const without = (of: Places, ...ids: string[]): Places => Object.fromEntries(Object.entries(of).filter(([id]) => !ids.includes(id)));
+  it('loads, in every design, and Bite and Grip have a free place on the ground and in the air', () => {
+    for (const { name, both, ground, air } of READY) for (const glass of [PLUS, SMALL, PAD]) {
+      // Bite came to the ground with v3.0.50, and into the air together with Grip.
+      const kept = readDesign({ dominionHud: 1, name, both, ground: without(ground, 'grip'), air: without(air, 'grip', 'bite') })!, now = complete(withNewcomers(kept, glass));
+      for (const part of ['ground', 'air'] as const) {
+        expect(without(now[part], 'grip', ...(part === 'air' ? ['bite'] : []))).toEqual(kept[part]);
+        const all = spots(now[part], glass), [grip, bite] = [spots({ a: now[part].grip }, glass)[0], spots({ a: now[part].bite }, glass)[0]];
+        for (const at of [grip, bite]) {
+          expect(all.filter((o) => o.x !== at.x || o.y !== at.y).some((o) => onTop(at, o)), `${name} ${part}`).toBe(false);
+          expect(inside(at, roomOf(glass))).toMatchObject({ x: expect.closeTo(at.x, 5), y: expect.closeTo(at.y, 5) });
+        }
+      }
+    }
+  });
+});
+
 describe('buttons that stand together', () => {
   it('are measured from one corner, so a bigger screen doesn’t pull them apart', () => {
     // A tall comb: its top would be nearer the middle of the screen than the bottom.

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { newBody } from '../../src/game/ants/body';
 import type { AntKindId } from '../../src/game/ants/kinds';
-import { cockpit } from '../../src/game/controls/cockpit';
+import { clearCockpit, cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
 import { Hud, linkWords, type HudFrame } from '../../src/game/controls/Hud';
 import { designText, parseDesign, READY } from '../../src/game/controls/design';
@@ -1783,5 +1783,146 @@ describe('trying out a life, from the settings', () => {
 
   it('isn’t there in a room: others would see it', () => {
     expect(withTrials(newLife('a1', 'worker', null, 'n:0')).textContent).not.toContain('Die now');
+  });
+});
+
+describe('what she can do in a fight, on its buttons', () => {
+  const HER = { kind: 'worker', growth: 1, stamina: 1, spent: false } as const;
+  /** A frame of the game: the fight says what there is to do it to and asks what she wants. */
+  const frame = (c: Controls, seconds = 1 / 30, near = true, who: typeof HER | (Omit<typeof HER, 'stamina'> & { stamina: number }) = HER): (string | null)[] => {
+    c.read();
+    const { abilities } = cockpit;
+    abilities.step(seconds, who, 1.5);
+    for (const id of ['grip', 'bite'] as const) abilities.offer(id, true, near);
+    return (['grip', 'bite'] as const).map((id) => {
+      const wish = abilities.wish(id);
+      if (wish === 'does') abilities.did(id, { landed: near, goesOn: id === 'grip' });
+      if (wish === 'ends') abilities.ends(id);
+      return wish;
+    });
+  };
+  const run = (c: Controls, seconds: number): string[] => Array.from({ length: Math.round(seconds * 30) }, () => frame(c)).flat().filter((w) => w !== null);
+  const word = (id: string): string => button(id).querySelector('span')!.textContent!;
+  const ring = (id: string): number => 100 - parseFloat((button(id).querySelector('.ability-ring') as HTMLElement).style.getPropertyValue('--left'));
+
+  it('are there only while there is a use for them, and always while the controls are arranged', () => {
+    const c = thumbs();
+    c.read();
+    expect([button('grip').hidden, button('bite').hidden]).toEqual([true, true]);
+    frame(c);
+    c.read();
+    expect([button('grip').hidden, button('bite').hidden]).toEqual([false, false]);
+    for (const id of ['grip', 'bite'] as const) cockpit.abilities.offer(id, false, false);
+    c.read();
+    expect(button('grip').hidden).toBe(true);
+    cockpit.panelOpen = cockpit.editing = true;
+    c.read();
+    expect([button('grip').hidden, button('grip').dataset.state]).toEqual([false, 'ready']);
+  });
+
+  it('Grip fills its ring, becomes Release with no finger on it, and a tap lets go', () => {
+    const c = thumbs();
+    frame(c);
+    touch(button('grip'), 'pointerdown', 1, 650, 268);
+    expect(run(c, 0.8)).toEqual(['begins']);
+    c.read();
+    expect([button('grip').dataset.state, word('grip')]).toEqual(['holding', 'Grip']);
+    expect(ring('grip')).toBeGreaterThan(45);
+    expect(ring('grip')).toBeLessThan(60);
+    // Her thumb slides: it turns the view as well, and holds on all the same.
+    touch(window, 'pointermove', 1, 690, 268);
+    expect(run(c, 0.8)).toEqual(['does']);
+    touch(window, 'pointerup', 1, 690, 268);
+    expect(run(c, 1)).toEqual([]);
+    cockpit.stamina = 0.5;
+    c.read();
+    expect([button('grip').dataset.state, word('grip'), button('grip').getAttribute('aria-label')]).toEqual(['active', 'Release', 'Release']);
+    // Now it is her stamina, and under the word how well she still holds.
+    expect(ring('grip')).toBeCloseTo(50, 0);
+    expect((button('grip').querySelector('.ability-lasts') as HTMLElement).hidden).toBe(true);
+    cockpit.abilities.lasts('grip', 0.3);
+    c.read();
+    expect((button('grip').querySelector('.ability-lasts') as HTMLElement).hidden).toBe(false);
+    touch(button('grip'), 'pointerdown', 2, 650, 268);
+    touch(window, 'pointerup', 2, 650, 268);
+    expect(run(c, 0.2)).toEqual(['ends']);
+    c.read();
+    expect(word('grip')).toBe('Grip');
+  });
+
+  it.each([
+    ['is lifted', () => touch(window, 'pointerup', 1, 650, 268)],
+    ['is taken by the phone', () => touch(window, 'pointercancel', 1, 650, 268)],
+    ['is forgotten as the app goes away', () => window.dispatchEvent(new Event('pagehide'))],
+    ['is under the menu', () => {
+      cockpit.panelOpen = true;
+    }],
+  ])('a thumb that %s before the ring is full holds on to nothing', (_, end) => {
+    const c = thumbs();
+    frame(c);
+    touch(button('grip'), 'pointerdown', 1, 650, 268);
+    run(c, 1.4);
+    end();
+    expect(run(c, 2)).toEqual([]);
+    expect(cockpit.abilities.now('grip')).toMatchObject({ state: 'ready', landed: 0 });
+  });
+
+  it('Bite is one for a tap and goes on while it is held, shows the wait, and jumps when it lands', () => {
+    const c = thumbs();
+    frame(c);
+    touch(button('bite'), 'pointerdown', 1, 650, 340);
+    touch(window, 'pointerup', 1, 650, 340);
+    expect(run(c, 0.1)).toEqual(['does']);
+    c.read();
+    expect([button('bite').dataset.state, button('bite').dataset.flash]).toEqual(['cooling', 'landed-1']);
+    expect(ring('bite')).toBeGreaterThan(60);
+    expect(run(c, 1.5)).toEqual([]);
+    touch(button('bite'), 'pointerdown', 1, 650, 340);
+    expect(run(c, 2)).toHaveLength(4);
+    touch(window, 'pointerup', 1, 650, 340);
+    expect(run(c, 1)).toEqual([]);
+  });
+
+  it('has a key for each as well', () => {
+    const c = thumbs();
+    frame(c);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyH' }));
+    expect(run(c, 1.6)).toEqual(['begins', 'does']);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyH' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB' }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyB' }));
+    expect(run(c, 1)).toEqual(['does']);
+  });
+});
+
+describe('the panel of an animal', () => {
+  const foe = { name: 'Earthworm', health: 90, most: 150 };
+  const shown = (h: Hud, more: Partial<HudFrame>): string => {
+    h.update(hudFrame('worker', more));
+    const element = part('hud-foe');
+    return element.hidden ? '' : [...element.children].filter((e) => !(e as HTMLElement).hidden).map((e) => e.textContent).join('|');
+  };
+  it('says whom she fights, and its health only when she wants to see that', () => {
+    const mine = new MineBox(), h = new Hud({ settings: new SettingsBox(), mine, changeSetting: () => {}, onLeave: () => {}, version: 'v' });
+    ui.append(h.element);
+    open.push(h);
+    clearCockpit();
+    expect(mine.now.foeHealth).toBe(false);
+    expect(shown(h, { foe })).toBe('Earthworm');
+    // Dead, there is nothing more to say of it.
+    expect(shown(h, { foe: { ...foe, health: 0 } })).toBe('');
+    mine.change({ foeHealth: true });
+    expect(shown(h, { foe })).toBe('Earthworm|90 / 150|');
+    expect(shown(h, { foe: { ...foe, health: 0 } })).toBe('Earthworm|0 / 150|');
+  });
+  it('calls through the same ability as anything else that calls', () => {
+    const h = screen();
+    clearCockpit();
+    const { abilities } = cockpit;
+    expect(shown(h, { foe: null, call: { about: 'Earthworm', now: { state: 'quiet', coming: 0, there: 0, seconds: 0 } } })).toBe('');
+    abilities.offer('call', true, true);
+    expect(shown(h, { foe: null, call: { about: 'Earthworm', now: { state: 'quiet', coming: 0, there: 0, seconds: 0 } } })).toBe('Earthworm|Call for help');
+    (part('foe-call') as HTMLButtonElement).click();
+    expect([abilities.wish('call'), abilities.wish('call')]).toEqual(['does', null]);
   });
 });
