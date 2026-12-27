@@ -72,7 +72,7 @@ const TAKES = {
 } as const;
 
 /** In the ground so near the middle of her nest she is in it, cm. The host doesn't know the ground, and who sleeps on the mound sleeps at home too. */
-const HOME_WIDE = 45;
+export const HOME_WIDE = 45;
 /** Asleep this far past the walls of the nursery she is still in it, and the raised soil she stands on is this much lower at its rim, cm. */
 const BESIDE = 1.5, RIM = 0.3;
 const far = (a: WorldPoint, b: WorldPoint): number => Math.hypot(a.wx - b.wx, a.wz - b.wz);

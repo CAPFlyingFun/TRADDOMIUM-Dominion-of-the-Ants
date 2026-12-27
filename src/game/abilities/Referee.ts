@@ -2,6 +2,7 @@
  * WAS THAT RIGHT? The host's own book of what everybody does with her abilities. A phone shows what she does at once and says so; the host checks it here, by the
  * ability's name and the same table, and when it can't have been so the phone is told and takes it back.
  *
+ *   HERS   she can do that, by what she is and how grown, and hasn't put it away (`loadout.ts`).
  *   PACE   not again before the table lets her. A wire that hands on two at once is no reason to turn one down, so what counts is how many there are in all.
  *   HOLD   one that has to be held was begun long enough ago.
  *   REACH  what she does it to is no farther from her than she reaches, by where the host has her.
@@ -13,7 +14,7 @@
  * Pure. The server runs this file.
  */
 import type { WorldPoint } from '../../engine/world/coords';
-import { bodyLength, type Living } from '../ants/kinds';
+import { bodyLength } from '../ants/kinds';
 import { drainOf } from '../fight/grip';
 import { APART } from '../fight/Holds';
 import { PLACES } from '../fight/prey';
@@ -21,9 +22,10 @@ import { guardPartsOf } from '../guard/contract';
 import { insectParts } from '../life/names';
 import type { WorldSettings } from '../settings';
 import type { Deed, Target } from './deeds';
+import { isEquipped, putAway, type Equipped } from './loadout';
 import { ABILITIES, isAllowed, isHers, reachOf, type AbilityId } from './table';
 
-export interface Claimant extends Living {
+export interface Claimant extends Equipped {
   readonly id: string;
   readonly at: WorldPoint;
   readonly height: number;
@@ -63,6 +65,7 @@ export class Referee {
     }
     const spec = ABILITIES[id];
     if (her.down || !isHers(her, id) || !isAllowed(id, settings)) return 'You can’t do that';
+    if (!isEquipped(her, id)) return putAway(id);
     const book = this.bookOf(her);
     if (deed === 'begins') {
       book.begun.set(id, nowMs);

@@ -40,6 +40,8 @@ export type Ask =
   | { readonly ask: 'practise' }
   /** What she does with one of her abilities (`abilities/Referee.ts`), to which place of which animal, and how much stamina she had for it, 0..1. */
   | { readonly ask: 'ability'; readonly id: AbilityId; readonly does: Deed; readonly target: Target | null; readonly stamina: number }
+  /** She takes one of them up again, or puts it away (`abilities/loadout.ts`). */
+  | { readonly ask: 'equip'; readonly id: AbilityId; readonly on: boolean }
   /** A nestmate gives what she has in her crop to those at home: honeydew into the store, water to the brood. So far only nestmates do (`colony/Household.ts`). */
   | { readonly ask: 'share'; readonly what: CropKind; readonly to: string };
 
@@ -126,6 +128,8 @@ export function readAsk(raw: unknown): Ask | null {
       const at = readTarget(target);
       return isAbilityId(id) && DEEDS.includes(does as Deed) && at !== undefined && typeof stamina === 'number' && stamina >= 0 && stamina <= 1 ? { ask, id, does: does as Deed, target: at, stamina } : null;
     }
+    case 'equip':
+      return isAbilityId(id) && typeof on === 'boolean' ? { ask, id, on } : null;
     case 'share':
       return sortOf(to) === 'nest' && CROP_KINDS.includes(what as CropKind) ? { ask, what: what as CropKind, to: to as string } : null;
     case 'spend':

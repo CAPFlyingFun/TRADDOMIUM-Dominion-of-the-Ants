@@ -10,16 +10,19 @@ import { MapScreen } from '../map/MapScreen';
 import { JournalScreen, type JournalOptions } from './JournalScreen';
 import { TravelPage, type TravelOptions } from './TravelPage';
 import type { Ways } from '../ui/ways';
+import { AbilitiesPage, type LoadoutOptions } from './AbilitiesPage';
 import { SettingsScreen, type SettingsScreenOptions } from './SettingsScreen';
 import { Choices } from './widgets';
 
 export type { PicturesNow } from './SettingsScreen';
 
-type PanelPage = 'home' | 'journal' | 'map' | 'settings' | 'travel';
+type PanelPage = 'home' | 'journal' | 'abilities' | 'map' | 'settings' | 'travel';
 
 export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'onResume'>, Pick<JournalOptions, 'pins' | 'onPinned'>, Pick<TravelOptions, 'onTravel' | 'noTravel'> {
   /** What the big map is drawn from. Left out: there is none. */
   readonly maps?: Maps;
+  /** What she can do and has equipped. Left out: there is no page for it. */
+  readonly loadout?: LoadoutOptions;
   readonly onLeave: () => void;
   readonly onOpen: (open: boolean) => void;
 }
@@ -30,6 +33,7 @@ export class Panel {
   private readonly journal: JournalScreen;
   private readonly travel: TravelPage;
   private readonly map: MapScreen | null;
+  private readonly abilities: AbilitiesPage | null;
   private readonly offMine: () => void;
   private page: PanelPage = 'home';
 
@@ -40,7 +44,10 @@ export class Panel {
     element.innerHTML = `
       <section class="panel-home" role="dialog" aria-modal="true" aria-label="Menu">
         <button type="button" class="panel-big panel-resume">Resume</button>
-        <button type="button" class="panel-big panel-journal" hidden>Journal</button>
+        <div class="panel-pair">
+          <button type="button" class="panel-big panel-journal" hidden>Journal</button>
+          <button type="button" class="panel-big panel-abilities">Abilities</button>
+        </div>
         <button type="button" class="panel-big panel-map">Map</button>
         <button type="button" class="panel-big panel-settings">Settings</button>
         <button type="button" class="panel-big panel-leave">Leave</button>
@@ -59,7 +66,11 @@ export class Panel {
     this.journal = new JournalScreen({ pins: options.pins, onPinned: options.onPinned, ...ways });
     this.travel = new TravelPage({ onTravel: options.onTravel, noTravel: options.noTravel, onResume: ways.onResume });
     this.map = options.maps === undefined ? null : new MapScreen({ maps: options.maps, onTravel: options.onTravel, onResume: ways.onResume });
-    element.append(this.settings.element, this.journal.element, this.travel.element, ...(this.map === null ? [] : [this.map.element]));
+    this.abilities = options.loadout === undefined ? null : new AbilitiesPage({ ...options.loadout, ...ways });
+    element.append(this.settings.element, this.journal.element, this.travel.element);
+    for (const page of [this.map, this.abilities]) if (page !== null) element.append(page.element);
+    find('abilities').hidden = this.abilities === null;
+    find('abilities').addEventListener('click', () => this.turnTo('abilities'));
     find('map').hidden = this.map === null;
     find('map').addEventListener('click', () => this.turnTo('map'));
 
@@ -93,6 +104,7 @@ export class Panel {
     this.journal.show(false);
     this.travel.show(false);
     this.map?.show(false);
+    this.abilities?.show(false);
     this.element.hidden = true;
     this.options.onOpen(false);
   }
@@ -130,7 +142,9 @@ export class Panel {
   pass(dt: number, soon: boolean): void {
     if (!this.isOpen) return;
     this.map?.pass(dt);
-    if (soon) this.travel.pass();
+    if (!soon) return;
+    this.travel.pass();
+    this.abilities?.pass();
   }
 
   /** Where she lives, in words, or ''. */
@@ -146,6 +160,7 @@ export class Panel {
     this.journal.dispose();
     this.travel.dispose();
     this.map?.dispose();
+    this.abilities?.dispose();
     this.element.remove();
   }
 
@@ -156,5 +171,6 @@ export class Panel {
     this.journal.show(page === 'journal');
     this.travel.show(page === 'travel');
     this.map?.show(page === 'map');
+    this.abilities?.show(page === 'abilities');
   }
 }

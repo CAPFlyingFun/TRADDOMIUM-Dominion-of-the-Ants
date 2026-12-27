@@ -6,7 +6,7 @@
  * Pure.
  */
 import { isEquipped, isUnlocked, usableBy, type Equipped } from '../abilities/loadout';
-import type { AbilityId } from '../abilities/table';
+import { isPressed, type AbilityId } from '../abilities/table';
 import { looseShelf, type Shelf } from '../app/shelf';
 import { FIGHT, type WorldSettings } from '../settings';
 import { isDeed, readBar, swapped, withUse } from './bar';
@@ -64,7 +64,7 @@ export class Hotbar implements HotbarBox {
 
   get choices(): readonly SlotUse[] {
     const { who, world } = this.options;
-    return [...usableBy(who(), world()), ...DEED_IDS];
+    return [...usableBy(who(), world()).filter(isPressed), ...DEED_IDS];
   }
 
   /** As every bar begins. Not in a fight either. */
@@ -85,7 +85,7 @@ export class Hotbar implements HotbarBox {
     if (fought() < FIGHT.peace) return 'fight';
     if (use === null || isDeed(use)) return null;
     const her = who();
-    return !isUnlocked(her, use, world()) ? 'locked' : isEquipped(her, use) ? null : 'unequipped';
+    return !isUnlocked(her, use, world()) || !isPressed(use) ? 'locked' : isEquipped(her, use) ? null : 'unequipped';
   }
 
   private fill(page: PageId, slots: Bar['pages'][PageId]): void {

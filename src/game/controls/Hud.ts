@@ -32,6 +32,7 @@ import type { Ways } from '../ui/ways';
 import type { HotbarBox } from '../hotbar/contract';
 import type { KeysBox } from '../keys/contract';
 import { PlayerKeys } from '../keys/keys';
+import type { LoadoutOptions } from './AbilitiesPage';
 import { cockpit } from './cockpit';
 import { DeathCard } from './DeathCard';
 import { compactWords, framesWords, UNKNOWN, type Lately } from './frameWords';
@@ -124,6 +125,8 @@ export interface HudOptions {
   readonly onTravel?: (to: string) => void;
   /** Why she can't just now, in words, or ''. */
   readonly noTravel?: (to: string) => string;
+  /** What she can do and has equipped. Left out: there is no page for it. */
+  readonly loadout?: LoadoutOptions;
   /** What her maps are drawn from. Left out: she has none. */
   readonly maps?: Maps;
   /** How many triangles an ant of her kind has, drawn this fine. */
@@ -297,7 +300,7 @@ export class Hud {
     this.test = new Line(find('test'));
     this.guards = new Line(find('guards'));
     this.panel = new Panel({
-      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), noTravel: options.noTravel, maps: options.maps, mine: this.mine, pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
+      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), noTravel: options.noTravel, maps: options.maps, loadout: options.loadout, keys: this.keys, mine: this.mine, pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);
@@ -430,6 +433,10 @@ export class Hud {
     if (ways !== this.ways) {
       this.ways = ways;
       this.panel.tellWays(ways);
+    }
+    if (cockpit.asks !== null) {
+      this.asked(cockpit.asks === 'map');
+      cockpit.asks = null;
     }
     if (cockpit.wantsAway) {
       cockpit.wantsAway = false;
@@ -594,11 +601,16 @@ export class Hud {
   private readonly onKey = (e: KeyboardEvent): void => {
     const does = this.keys.actionOf(e.code), map = does === 'map';
     if ((does !== 'menu' && !map) || e.repeat || cockpit.testing || (map && isTyping(e))) return;
+    this.asked(map);
+  };
+
+  /** The map's key, or the menu's. */
+  private asked(map: boolean): void {
     if (this.editor !== null) {
       if (!map && !this.editor.back()) this.arranged();
     } else if (map) this.panel.turnMap();
     else this.panel.toggle();
-  };
+  }
 
   dispose(): void {
     window.removeEventListener('keydown', this.onKey);

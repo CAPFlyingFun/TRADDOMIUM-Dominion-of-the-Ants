@@ -14,7 +14,9 @@ import { FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, MAP_SHAPES, 
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { SETTING_SPECS, SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { buildLifeTests, type LifeTrials } from './LifeTests';
+import type { KeysBox } from '../keys/contract';
 import { TOUCH_SHOWN, type TouchShown } from './hands';
+import { KeysPage } from './KeysPage';
 import { motion, MOTION_WORDS } from './motion';
 import type { SchoolNow } from './SchoolCard';
 import { SharePage } from './SharePage';
@@ -35,6 +37,8 @@ export interface PicturesNow {
 export interface SettingsScreenOptions {
   readonly settings: SettingsBox;
   readonly mine: MineBox;
+  /** Which key does what. Left out: nobody can change that here. */
+  readonly keys?: KeysBox;
   readonly pictures?: PicturesNow;
   readonly changeSetting: (id: string, value: number) => void;
   /** The player wants to move the controls about. */
@@ -62,8 +66,8 @@ export interface SettingsScreenOptions {
   readonly onResume: () => void;
 }
 
-/** `detail` and `tune` are Graphics' own second pages, and have no tab. */
-export type PageId = 'detail' | 'tune' | 'graphics' | 'water' | 'camera' | 'controls' | 'world' | 'dev' | 'share';
+/** `detail` and `tune` are Graphics' own second pages and `keys` is one of Controls'. They have no tab. */
+export type PageId = 'detail' | 'tune' | 'keys' | 'graphics' | 'water' | 'camera' | 'controls' | 'world' | 'dev' | 'share';
 
 const PAGES: readonly (readonly [PageId, string])[] = [
   ['graphics', 'Graphics'], ['water', 'Water'], ['camera', 'Camera'], ['controls', 'Controls'], ['world', 'World'], ['dev', 'DEV'], ['share', 'Copy and share'],
@@ -79,7 +83,8 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   controls: ['lock', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'mapUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'],
 };
 
-const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings' };
+const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings', keys: 'Keyboard and mouse' };
+const FIRST_OF: Readonly<Partial<Record<PageId, PageId>>> = { detail: 'graphics', tune: 'graphics', keys: 'controls' };
 
 export class SettingsScreen {
   readonly element = document.createElement('section');
@@ -91,6 +96,7 @@ export class SettingsScreen {
   private readonly reset: HTMLButtonElement;
   private readonly world: WorldPage;
   private readonly share: SharePage;
+  private readonly keys: KeysPage | null;
   private readonly shows: ((s: MySettings) => void)[] = [];
   private readonly offs: (() => void)[] = [];
   private page: PageId = 'graphics';
@@ -120,7 +126,7 @@ export class SettingsScreen {
     this.slowest = find('.set-slowest');
     this.title = find('h2');
     this.reset = find('.set-reset');
-    for (const id of [...there.map(([page]) => page), 'detail' as const, 'tune' as const]) this.pages.set(id, find(`#page-${id}`));
+    for (const id of [...there.map(([page]) => page), 'detail' as const, 'tune' as const, 'keys' as const]) this.pages.set(id, find(`#page-${id}`));
 
     this.buildGraphics(this.pages.get('graphics') as HTMLElement);
     this.buildDetail(this.pages.get('detail') as HTMLElement);
@@ -128,6 +134,7 @@ export class SettingsScreen {
     this.buildWater(this.pages.get('water') as HTMLElement);
     this.buildCamera(this.pages.get('camera') as HTMLElement);
     this.buildControls(this.pages.get('controls') as HTMLElement);
+    this.keys = options.keys === undefined ? null : new KeysPage(this.pages.get('keys') as HTMLElement, options.keys);
     this.world = new WorldPage(this.pages.get('world') as HTMLElement, options.settings, options.changeSetting);
     if (this.pages.has('dev')) this.buildDev(this.pages.get('dev') as HTMLElement);
     this.share = new SharePage(this.pages.get('share') as HTMLElement, mine, options.version, (on) => element.classList.toggle('is-typing', on));
@@ -137,11 +144,16 @@ export class SettingsScreen {
     };
     show(mine.now);
     this.offs.push(mine.onChange(show));
-    find('.set-back').addEventListener('click', () => (SECOND[this.page] !== undefined ? this.turnTo('graphics') : options.onBack()));
+    find('.set-back').addEventListener('click', () => {
+      const first = FIRST_OF[this.page];
+      if (first === undefined) options.onBack();
+      else this.turnTo(first);
+    });
     find('.set-resume').addEventListener('click', () => options.onResume());
     this.reset.addEventListener('click', () => {
       const ids = RESETS[this.page];
       if (this.page === 'world') this.world.reset();
+      else if (this.page === 'keys') this.keys?.reset();
       else if (ids !== undefined) mine.change(Object.fromEntries(ids.map((id) => [id, MY_DEFAULTS[id]])));
     });
     for (const tab of element.querySelectorAll<HTMLElement>('[data-page]')) tab.addEventListener('click', () => this.turnTo(tab.dataset.page as PageId));
@@ -150,6 +162,7 @@ export class SettingsScreen {
   /** It is there or it isn't, on the page it was left on. */
   show(on: boolean): void {
     this.element.hidden = !on;
+    this.keys?.still();
     if (!on) return;
     // Her model may have come since.
     for (const each of this.shows) each(this.options.mine.now);
@@ -168,17 +181,19 @@ export class SettingsScreen {
     for (const off of this.offs) off();
     this.world.dispose();
     this.share.dispose();
+    this.keys?.dispose();
     this.element.remove();
   }
 
   private turnTo(page: PageId): void {
     this.page = page;
+    this.keys?.still();
     for (const [id, element] of this.pages) element.hidden = id !== page;
-    for (const tab of this.element.querySelectorAll<HTMLElement>('[data-page]')) tab.setAttribute('aria-selected', String(tab.dataset.page === (SECOND[page] !== undefined ? 'graphics' : page)));
+    for (const tab of this.element.querySelectorAll<HTMLElement>('[data-page]')) tab.setAttribute('aria-selected', String(tab.dataset.page === (FIRST_OF[page] ?? page)));
     this.title.textContent = SECOND[page] ?? PAGES.find(([id]) => id === page)?.[1] ?? '';
     // Its changes are small and lie on the ground, so more of the game shows through.
     this.element.classList.toggle('is-looking', page === 'detail');
-    this.reset.hidden = page !== 'world' && RESETS[page] === undefined;
+    this.reset.hidden = page !== 'world' && page !== 'keys' && RESETS[page] === undefined;
     (this.element.querySelector('.set-pages') as HTMLElement).scrollTop = 0;
     if (page === 'world') this.world.opened();
     if (page === 'share') this.share.opened();
@@ -368,7 +383,7 @@ export class SettingsScreen {
     this.shows.push((s) => health.show(s.foeHealth));
     const touch = new Choices<TouchShown>('Touch controls', TOUCH_SHOWN, (id) => mine.change({ touchShown: id }), 'Automatic hides them while you use a keyboard and brings them back when you touch the screen.');
     this.shows.push((s) => touch.show(s.touchShown));
-    into.append(center.element, heading('Keyboard and mouse'), touch.element, heading('In a fight'), health.element);
+    into.append(center.element, heading('Keyboard and mouse'), touch.element, ...(this.options.keys === undefined ? [] : [new Press('set-open-keys', 'Keys', 'Open', () => this.turnTo('keys'), 'Which key or mouse button does what.').element]), heading('In a fight'), health.element);
     this.buildMaps(into);
   }
 
@@ -449,6 +464,9 @@ export class SettingsScreen {
         into.append(row.element);
       }
     }
+    const { mine: own } = this.options, controller = new Switch('Controller', (on) => own.change({ controller: on }), 'Being prepared. The sticks walk and look, the buttons do what the keys do. The menus still need a finger or a mouse.');
+    this.shows.push((s) => controller.show(s.controller));
+    into.append(controller.element);
     if (trials !== undefined) this.shows.push(buildLifeTests(into, trials, onResume));
     this.buildGuards(into);
     this.buildStamina(into);

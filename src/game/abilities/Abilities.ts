@@ -10,15 +10,15 @@
  *
  * Pure.
  */
-import type { Living } from '../ants/kinds';
 import type { WorldSettings } from '../settings';
+import { isEquipped, type Equipped } from './loadout';
 import { ABILITIES, ABILITY_IDS, isAllowed, isHers, type Ability, type AbilityId } from './table';
 
 /**
  * `ready`: a press does it. `far`: nothing is in reach. `holding`: it is being held, and `held` says how far that is. `active`: it goes on. `cooling`: not again
- * yet. `tired`: she hasn't the stamina. `busy`: not while she holds on to something. `locked`: it isn't hers.
+ * yet. `tired`: she hasn't the stamina. `busy`: not while she holds on to something. `unequipped`: she has put it away. `locked`: it isn't hers.
  */
-export type AbilityState = 'ready' | 'far' | 'holding' | 'active' | 'cooling' | 'tired' | 'busy' | 'locked';
+export type AbilityState = 'ready' | 'far' | 'holding' | 'active' | 'cooling' | 'tired' | 'busy' | 'unequipped' | 'locked';
 
 export interface AbilityNow {
   readonly state: AbilityState;
@@ -41,12 +41,12 @@ export interface AbilityNow {
 }
 
 /** Why it came to nothing. `gone`: what she wanted it for has got out of reach meanwhile. `taken`: somebody else is there already. */
-export type Why = 'locked' | 'busy' | 'tired' | 'far' | 'gone' | 'taken';
+export type Why = 'locked' | 'unequipped' | 'busy' | 'tired' | 'far' | 'gone' | 'taken';
 
 /** What she wants of an ability in this frame. `begins`: a press that has to be held has begun. `ends`: she wants it to stop. `fails`: she can't, and `why` says why not. */
 export type Wish = 'begins' | 'does' | 'ends' | 'fails';
 
-export interface User extends Living {
+export interface User extends Equipped {
   readonly stamina: number;
   readonly spent: boolean;
 }
@@ -85,6 +85,8 @@ export class Abilities {
     spec: ABILITIES[id], shown: false, near: false, pressed: false, down: false, held: null, slips: 0, wait: 0, active: false, lasts: 1, landed: 0, failed: 0, why: 'far',
   }])) as Readonly<Record<AbilityId, One>>;
   private who: User = NOBODY;
+  /** What she has put away (`loadout.ts`). */
+  private away: Pick<Equipped, 'unequipped'> = NOBODY;
   private world: World = { gripTime: ABILITIES.grip.hold, fantasyAbilities: 1 };
 
   // ---- A control ----------------------------------------------------------------------
@@ -112,9 +114,10 @@ export class Abilities {
     return state === 'active' ? active : held !== null;
   }
 
-  /** Once a frame, before anybody asks. */
-  step(dt: number, who: User, world = this.world): void {
+  /** Once a frame, before anybody asks. `away`: where it says what she has put away, if `who` doesn't. */
+  step(dt: number, who: User, world = this.world, away: Pick<Equipped, 'unequipped'> = who): void {
     this.who = who;
+    this.away = away;
     this.world = world;
     for (const id of ABILITY_IDS) {
       const one = this.all[id];
@@ -215,9 +218,10 @@ export class Abilities {
   }
 
   /** What about her keeps her from it, whatever is in reach. */
-  private keeps(id: AbilityId): 'locked' | 'busy' | 'tired' | null {
+  private keeps(id: AbilityId): 'locked' | 'unequipped' | 'busy' | 'tired' | null {
     const { spec: { gripping, needs } } = this.all[id], { who } = this;
     if (!isHers(who, id) || !isAllowed(id, this.world)) return 'locked';
+    if (!isEquipped(this.away, id)) return 'unequipped';
     if (!gripping && this.all.grip.active) return 'busy';
     return needs !== null && needs > 0 && (who.spent || who.stamina < needs) ? 'tired' : null;
   }

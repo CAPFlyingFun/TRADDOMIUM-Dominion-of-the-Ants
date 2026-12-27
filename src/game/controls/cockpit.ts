@@ -61,6 +61,8 @@ export interface Cockpit {
   /** Written by the world: she stands at a beacon or at her own nest, and knows a way from there. And by the button: she wants to see where to. */
   travel: boolean;
   wantsAway: boolean;
+  /** Written by a controller's buttons for what is the screen's: its key does that by itself (`Hud.ts`). */
+  asks: 'menu' | 'map' | null;
   /** Written by the screen: on her feet, lying down or asleep (`ants/repose.ts`). */
   repose: Repose;
   /** Written by the lock: why it let go, in words, and until when to say so (`performance.now()`). */
@@ -68,7 +70,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, testing: false, grab: 'none', grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

@@ -3,14 +3,15 @@
  *
  * Pure.
  */
-import { ABILITIES, isAbilityId } from '../abilities/table';
+import { ABILITIES, isAbilityId, isPressed, type AbilityId } from '../abilities/table';
 import { DEED_IDS, PAGE_IDS, SLOTS, type Bar, type DeedId, type PageId, type SlotUse } from './contract';
 
 type Slots = readonly (SlotUse | null)[];
 
 export const isPage = (value: unknown): value is PageId => (PAGE_IDS as readonly unknown[]).includes(value);
 export const isDeed = (value: unknown): value is DeedId => (DEED_IDS as readonly unknown[]).includes(value);
-const isUse = (value: unknown): value is SlotUse => isDeed(value) || (isAbilityId(value) && ABILITIES[value].ready);
+const isDone = (value: unknown): value is AbilityId => isAbilityId(value) && ABILITIES[value].ready && isPressed(value);
+const isUse = (value: unknown): value is SlotUse => isDeed(value) || isDone(value);
 
 /** A whole page of it. Nothing lies on one page twice: the first place counts. */
 const slots = (from: readonly unknown[]): Slots => Object.freeze(Array.from({ length: SLOTS }, (_, i) => (isUse(from[i]) && from.indexOf(from[i]) === i ? from[i] : null)));
@@ -32,7 +33,7 @@ export function readBar(raw: unknown): Bar {
   return Object.freeze({
     page: isPage(from.page) ? from.page : FIRST_BAR.page,
     pages: Object.freeze({ combat: page('combat'), survival: page('survival'), colony: page('colony') }),
-    main: isAbilityId(main) && ABILITIES[main].ready ? main : FIRST_BAR.main,
+    main: isDone(main) ? main : FIRST_BAR.main,
   });
 }
 

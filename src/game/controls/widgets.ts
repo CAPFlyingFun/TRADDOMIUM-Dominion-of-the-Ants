@@ -136,6 +136,11 @@ export class Switch extends Line {
   show(on: boolean): void {
     this.button.setAttribute('aria-checked', String(on));
   }
+
+  /** Can it be moved just now? */
+  allow(can: boolean): void {
+    this.button.disabled = !can;
+  }
 }
 
 /** One out of a few. */
