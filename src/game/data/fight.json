@@ -4,7 +4,7 @@
   "prey": {
     "earthworm": {
       "name": "Earthworm", "health": 150, "xp": 80, "heals": 2.5,
-      "thrashes": [2.4, 3.4], "more": 0.35, "most": 6, "flees": 3.6, "digs": 3.6, "rests": 75, "away": 15
+      "thrashes": [2.4, 3.4], "more": 0.35, "most": 6, "flees": 3.6, "digs": 3.6, "calms": 5, "rests": 75, "away": 15
     }
   }
 }

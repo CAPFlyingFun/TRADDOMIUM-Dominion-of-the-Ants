@@ -5,9 +5,11 @@
  *
  * For that the corners are put in order by how far along they are, and the triangles by their farthest corner.
  *
+ * A long tunnel is done in stretches (`stretchesOf`), one after the other, each before the worm comes to it: what it never gets to is never worked out.
+ *
  * Pure.
  */
-import type { Skin } from '../nest/skin';
+import type { Skin, Stretch } from '../nest/skin';
 import type { Vec3 } from '../vec';
 
 /** What of the walls has to be drawn anew after a step: corners from the one number to the other, and how many of each lump's numbers are shown. */
@@ -25,6 +27,43 @@ interface Made {
   readonly along: Float32Array;
   readonly reaches: readonly Float32Array[];
   readonly lengths: readonly number[];
+}
+
+/** How far from its middle, past its walls, something still belongs to it, cm: farther off is the same tunnel again, where it has come round. */
+const OWN = 1.1;
+
+/** By point of a line, how far along that is, cm. */
+export function lengthsOf(line: readonly Vec3[]): number[] {
+  const lengths = [0];
+  for (let i = 1; i < line.length; i += 1) lengths.push(lengths[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y, line[i].z - line[i - 1].z));
+  return lengths;
+}
+
+/** The tunnel in pieces about so long, cm, from its line's beginning on: where each ends, and it by itself. */
+export function stretchesOf(line: readonly Vec3[], radii: readonly number[], size: number): { readonly to: number; readonly only: Stretch }[] {
+  const lengths = lengthsOf(line), all = lengths[lengths.length - 1], count = Math.max(1, Math.round(all / size)), wide = Math.max(...radii);
+  return Array.from({ length: count }, (_, n) => {
+    const a = n === 0 ? -Infinity : (all * n) / count, b = n === count - 1 ? Infinity : (all * (n + 1)) / count, spare = 2.5;
+    const mine = line.filter((_p, i) => (lengths[i + 1] ?? all) >= a - spare && (lengths[i - 1] ?? 0) <= b + spare), side = (k: 'x' | 'y' | 'z', way: 1 | -1): number => way * Math.max(...mine.map((p) => p[k] * way)) + way * (wide + 1);
+    const place = (x: number, y: number, z: number): { far: number; off: number } => {
+      const far = nearest(line, lengths, x, y, z);
+      return { far, off: least };
+    };
+    return {
+      to: b === Infinity ? all : b,
+      only: {
+        low: { x: side('x', -1), y: side('y', -1), z: side('z', -1) }, high: { x: side('x', 1), y: side('y', 1), z: side('z', 1) },
+        near: (x, y, z, across) => {
+          const { far, off } = place(x, y, z);
+          return far > a - across && far < b + across && (n === 0 || off < wide + across);
+        },
+        has: (x, y, z) => {
+          const { far, off } = place(x, y, z);
+          return far >= a && far < b && (n === 0 || off < wide + OWN);
+        },
+      },
+    };
+  });
 }
 
 export class Bore {
@@ -51,8 +90,7 @@ export class Bore {
 
   /** Put in order, a little to a step. `line`: the middle of the tunnel, from out in the air on, and `radii`, half as wide as it is at each. */
   static *making(skin: Skin, line: readonly Vec3[], radii: readonly number[]): Generator<undefined, Bore> {
-    const lengths: number[] = [0], count = skin.position.length / 3, far = new Float32Array(count);
-    for (let i = 1; i < line.length; i += 1) lengths.push(lengths[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y, line[i].z - line[i - 1].z));
+    const lengths = lengthsOf(line), count = skin.position.length / 3, far = new Float32Array(count);
     for (let i = 0; i < count; i += 1) {
       far[i] = nearest(line, lengths, skin.position[i * 3], skin.position[i * 3 + 1], skin.position[i * 3 + 2]);
       if (i % AT_ONCE === 0) yield;
@@ -136,9 +174,13 @@ export class Bore {
 /** The numbers of a list, the smallest first. */
 const inOrder = (list: Float32Array): Uint32Array => new Uint32Array(list.length).map((_, i) => i).sort((a, b) => list[a] - list[b]);
 
+/** How far off the line the last point was that was asked about, cm. */
+let least = Infinity;
+
 /** How far along a line the nearest of it to a point is, cm. */
 function nearest(line: readonly Vec3[], lengths: readonly number[], x: number, y: number, z: number): number {
-  let best = 0, least = Infinity;
+  let best = 0;
+  least = Infinity;
   for (let i = 0; i + 1 < line.length; i += 1) {
     const a = line[i], b = line[i + 1], dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, px = x - a.x, py = y - a.y, pz = z - a.z, t = Math.min(1, Math.max(0, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)));
     const far = (px - dx * t) ** 2 + (py - dy * t) ** 2 + (pz - dz * t) ** 2;
@@ -146,5 +188,6 @@ function nearest(line: readonly Vec3[], lengths: readonly number[], x: number, y
     least = far;
     best = lengths[i] + (lengths[i + 1] - lengths[i]) * t;
   }
+  least = Math.sqrt(least);
   return best;
 }

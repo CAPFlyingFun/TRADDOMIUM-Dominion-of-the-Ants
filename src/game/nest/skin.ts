@@ -36,6 +36,14 @@ export interface Skin {
   readonly lumps: readonly { readonly index: Uint32Array; readonly middle: Vec3; readonly radius: number }[];
 }
 
+/** One stretch of a long tunnel by itself: the box it lies in, whether a cube so far across round this point has anything of it, and whether this very point belongs to it and to no other stretch. */
+export interface Stretch {
+  readonly low: Vec3;
+  readonly high: Vec3;
+  readonly near: (x: number, y: number, z: number, across: number) => boolean;
+  readonly has: (x: number, y: number, z: number) => boolean;
+}
+
 /** `ground`: the ground's height over a point, mound and bumps and all, from the nest's own zero. */
 export function skinOf(hollow: Hollow, ground: (x: number, z: number) => number): Skin {
   const work = skinning(hollow, ground);
@@ -47,10 +55,11 @@ export function skinOf(hollow: Hollow, ground: (x: number, z: number) => number)
 
 /**
  * The same bit by bit, a block or a part of one to a step: all of it at once would hold up a phone for a third of a second.
- * `step`: how far apart the corners are, cm. Less for a hollow that is narrower than a nest.
+ * `step`: how far apart the corners are, cm. Less for a hollow that is narrower than a nest. `only`: this stretch of it. All of them together are the whole
+ * skin, corner for corner: they are cut out of the same grid.
  */
-export function* skinning(hollow: Hollow, ground: (x: number, z: number) => number, step = STEP): Generator<undefined, Skin> {
-  const { low, high, plan: { lip = LIP } } = hollow, n = v3(), m = v3(), block = CELLS * step, finer = step / STEP, under = UNDER * finer, close = LOOKS[0] * finer, far = LOOKS[1] * finer;
+export function* skinning(hollow: Hollow, ground: (x: number, z: number) => number, step = STEP, only: Stretch | null = null): Generator<undefined, Skin> {
+  const { low, high } = only ?? hollow, { plan: { lip = LIP } } = hollow, n = v3(), m = v3(), block = CELLS * step, finer = step / STEP, under = UNDER * finer, close = LOOKS[0] * finer, far = LOOKS[1] * finer;
   // Round a small hole the ground's own triangles are as wide as the rim: there it goes under them where they are whole again.
   const sinks = hollow.plan.lip === undefined ? 0 : 0.5;
   // The ground's height over every point of the grid, asked for once.
@@ -95,7 +104,7 @@ export function* skinning(hollow: Hollow, ground: (x: number, z: number) => numb
       for (let bz = from(low.z); bz <= to(high.z); bz += 1) {
         if ((looked += 1) % LOOKED === 0) yield;
         const middle = hollow.distance((bx + 0.5) * block, (by + 0.5) * block, (bz + 0.5) * block, n), reach = block * 0.87 + lip + under;
-        if (Math.abs(middle) > reach + 0.4) continue;
+        if (Math.abs(middle) > reach + 0.4 || only?.near((bx + 0.5) * block, (by + 0.5) * block, (bz + 0.5) * block, block) === false) continue;
         const at = new Float32Array(side * side * side), i0 = bx * CELLS, j0 = by * CELLS, k0 = bz * CELLS;
         let less = false, more = false;
         for (let k = 0; k < side; k += 1) {
@@ -161,7 +170,7 @@ export function* skinning(hollow: Hollow, ground: (x: number, z: number) => numb
       // Every edge that leaves this point has four cells round it, and where the wall crosses it, a square between them.
       for (let way = 0; way < 3; way += 1) {
         const there = at[o + (way === 0 ? side : way === 1 ? 1 : side * side)] > 0;
-        if (here === there) continue;
+        if (here === there || only?.has((i0 + i) * step, (j0 + j) * step, (k0 + k) * step) === false) continue;
         const [u, v] = AROUND[way], a = corners.get(keyOf(i0 + i, j0 + j, k0 + k)), b = corners.get(keyOf(i0 + i - u[0], j0 + j - u[1], k0 + k - u[2]));
         const c = corners.get(keyOf(i0 + i - u[0] - v[0], j0 + j - u[1] - v[1], k0 + k - u[2] - v[2])), d = corners.get(keyOf(i0 + i - v[0], j0 + j - v[1], k0 + k - v[2]));
         if (a === undefined || b === undefined || c === undefined || d === undefined) continue;
@@ -171,6 +180,25 @@ export function* skinning(hollow: Hollow, ground: (x: number, z: number) => numb
         else index.push(a, b, c, a, c, d);
       }
     }
+  }
+
+  // Beside one stretch corners were worked out that only the next one needs.
+  if (only !== null) {
+    const now = new Map<number, number>(), had = { position: position.splice(0), normal: normal.splice(0), open: open.splice(0) };
+    for (const l of lumps.values()) for (let q = 0; q < l.length; q += 1) {
+      const c = l[q];
+      let to = now.get(c);
+      if (to === undefined) {
+        now.set(c, to = now.size);
+        for (let w = 0; w < 3; w += 1) {
+          position.push(had.position[c * 3 + w]);
+          normal.push(had.normal[c * 3 + w]);
+        }
+        open.push(had.open[c]);
+      }
+      l[q] = to;
+    }
+    yield;
   }
 
   return {

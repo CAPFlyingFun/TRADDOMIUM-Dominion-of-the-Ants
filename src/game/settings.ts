@@ -284,11 +284,12 @@ export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([11, 20] 
 
 /**
  * THE TUNNEL OF A WORM (`fight/tunnel.ts`, `Burrow.ts`), cm. It is as wide as the worm is where it is thickest, and `spare` more all round; its rim is
- * rounded by `lip`, and it is dug `ahead` of its head. Its hollow is `farther` longer than the worm, so that all of it is in there, and keeps `apart` so far from a nest.
+ * rounded by `lip`, and it is dug `ahead` of its head. It goes `farther` in than the worm is long, so that all of it is in there, and on from there for as long as it is hurt, `most` in all; and keeps `apart` so far from a nest.
+ * Its walls are worked out in pieces about a `stretch` long, as far as the worm `sees` ahead.
  * One that is there already is used again by a worm no farther than `again` from its hole. It falls in when nothing has been going on in it for `falls` s and
  * nobody is nearer than `clear`. `dots`: how far apart the corners of its walls are, a share of how wide it is.
  */
-export const BURROW = Object.freeze({ spare: 0.15, lip: 0.3, ahead: 0.3, farther: 14, apart: 3, again: 25, falls: 900, clear: 300, dots: 0.4 });
+export const BURROW = Object.freeze({ spare: 0.15, lip: 0.3, ahead: 0.3, farther: 14, most: 130, stretch: 16, sees: 26, apart: 3, again: 25, falls: 900, clear: 300, dots: 0.4 });
 
 /**
  * HOLDING ON (`fight/grip.ts`). A grown worker's jaws hold `lasts` seconds on an animal as big as in its table that throws itself about as wildly
