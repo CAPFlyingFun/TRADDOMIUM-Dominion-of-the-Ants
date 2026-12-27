@@ -88,7 +88,9 @@ describe('the Travel button', () => {
   const button = (): HTMLElement => q('[data-button="travel"]');
 
   it('is there only while there is a way, on her feet, and opens the page', () => {
-    const c = new Controls(host);
+    const mine = new MineBox();
+    mine.change({ buttons: 'each' });
+    const c = new Controls(host, mine);
     update({});
     c.read();
     expect(button().hidden).toBe(true);

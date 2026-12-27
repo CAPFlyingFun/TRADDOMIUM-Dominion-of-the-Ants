@@ -99,12 +99,13 @@ describe('her quests at the edge of the screen', () => {
   });
 
   it('are a piece of the layout: an older one gets them in their usual place, and moves nothing else', () => {
-    localStorage.setItem('dominion.hud', JSON.stringify({ dominionHud: 1, name: 'mine', both: { menu: { from: 'left bottom', x: 40, y: 200, size: 1.5 }, needs: { from: 'right top', x: 120, y: 110, size: 1 } }, ground: {}, air: {} }));
+    localStorage.setItem('dominion.hud', JSON.stringify({ dominionHud: 1, name: 'mine', both: { menu: { from: 'left bottom', x: 40, y: 200, size: 1.5 }, needs: { from: 'left top', x: 120, y: 110, size: 1 } }, ground: {}, air: {} }));
     const layout = new LayoutBox(), before = JSON.stringify(layout.now());
     open(layout);
     play(0.1, SAMPLE_JOURNAL);
-    expect(layout.get('quests')).toBeUndefined();
-    expect(part('hud-quests').style.position).toBe('');
+    expect(layout.now().both.quests).toBeUndefined();
+    // Held by its edges, where Joshua has it.
+    expect([part('hud-quests').style.right, part('hud-quests').style.top, part('hud-quests').style.transform]).toEqual(['6.6px', '153.8px', 'none']);
     expect(layout.get('menu')).toEqual({ from: 'left bottom', x: 40, y: 200, size: 1.5 });
     expect(JSON.stringify(layout.now())).toBe(before);
     layout.put('quests', { x: 200, y: 300 }, 1.3);
@@ -334,12 +335,12 @@ describe('where to', () => {
     expect(words()).toBe('Dew here');
   });
 
-  it('hangs from the compass under its badge, and stays between the ends of it', () => {
+  it('stands in the middle under the compass, with the picture of what it is about', () => {
     open();
     expect(part('hud-aim').parentElement).toBe(part('hud-compass'));
     cockpit.bearing = 60;
     play(1, SAMPLE_JOURNAL, { aims: [aim('first-drink', 'water', 'Dew', 100, 0)] });
-    expect(part('hud-aim').style.transform.replace(/\s+/g, ' ')).toBe('translateX(clamp(-1 * var(--half), 57.0px - 50%, var(--half) - 100%))');
+    expect([part('hud-aim').hidden, part('hud-aim').style.transform, part('hud-aim').querySelectorAll('img').length]).toEqual([false, '', 1]);
   });
 
   it('is as wide a tag while the numbers in it change', () => {

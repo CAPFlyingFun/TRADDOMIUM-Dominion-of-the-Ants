@@ -11,7 +11,7 @@
  */
 import { SHOWN } from '../hotbar/contract';
 import { anchored, BUTTON, cleanLook, cleanName, cornerOf, designText, LARGEST, measured, mirrored, pointOf, readDesign, renewed, SMALLEST, whole, type Buttons, type Design, type Look, type Mode, type Placement, type Point } from './design';
-import { measureGlass, measureMissing } from './glass';
+import { measureGlass, measureMissing, type Glass } from './glass';
 import { boxOf, middleOf, placesFor, type Kit, type Usual, type UsualPlaces } from './places';
 import type { Shape, Spot } from './room';
 
@@ -82,12 +82,6 @@ function load(): Design {
 
 const PINNED = ['position', 'left', 'top', 'right', 'bottom', 'margin', 'transform'] as const;
 
-/** So far in from a side, as CSS: it holds when the screen gets larger or smaller. */
-function along(side: string, v: number): string {
-  const at = side === 'middle' ? `50% + ${v.toFixed(2)}px` : side === 'left' || side === 'top' ? `${v.toFixed(2)}px` : `100% - ${v.toFixed(2)}px`;
-  return `clamp(${EDGE}px, calc(${at}), calc(100% - ${EDGE}px))`;
-}
-
 export class LayoutBox {
   private design = load();
   private airborne: Mode = 'ground';
@@ -95,6 +89,7 @@ export class LayoutBox {
   /** Where everything goes that hasn't been moved, and what that was worked out for. */
   private usual: UsualPlaces = { both: {}, ground: {}, air: {} };
   private settledFor = '';
+  private glass: Glass = whole({ wide: 0, high: 0 });
   private readonly tracked = new Map<string, Movable>();
   private readonly listeners = new Set<() => void>();
 
@@ -140,6 +135,7 @@ export class LayoutBox {
     const glass = measureGlass(), { fitted } = this, missing = measureMissing(glass, fitted.screen), now = JSON.stringify([glass, missing, fitted]);
     if (!anyway && now === this.settledFor) return false;
     this.settledFor = now;
+    this.glass = whole(glass);
     const design = renewed(this.design, glass);
     // A design from before says where things are by a phone held sideways. Upright is only how it was picked up.
     if (this.design.measure === 1 && glass.wide > glass.high) {
@@ -180,7 +176,7 @@ export class LayoutBox {
   /** The same, in points of this screen. */
   point(id: string, mode = this.airborne): Point | undefined {
     const place = this.get(id, mode);
-    return place && pointOf(place, whole(measureGlass()));
+    return place && pointOf(place, this.glass);
   }
 
   /** The buttons of a mode as they lie on the glass, on the page or not. */
@@ -227,7 +223,7 @@ export class LayoutBox {
 
   /** Put one somewhere, in points of this screen. Written down only by `keep`: a drag makes many places. */
   put(id: string, at: Point, size: number, shape = this.get(id)?.shape): void {
-    const item = this.tracked.get(id), glass = whole(measureGlass());
+    const item = this.tracked.get(id), { glass } = this;
     const place: Placement = { ...measured(at, cornerOf(at, glass), glass), size: clamp(size, SMALLEST, LARGEST), ...(item !== undefined && hasShape(item) && shape !== undefined ? { shape } : {}) };
     const [part, key] = item === undefined ? ['both', id] as const : this.keyOf(item, this.airborne);
     this.design = { ...this.design, [part]: { ...this.design[part], [key]: place } };
@@ -255,7 +251,7 @@ export class LayoutBox {
 
   keep(): void {
     // Buttons that stand together hold on to the same corner, so that they do on any screen.
-    if (Object.keys(this.design[this.airborne]).length > 0) this.design = { ...this.design, [this.airborne]: anchored(this.design[this.airborne], whole(measureGlass())) };
+    if (Object.keys(this.design[this.airborne]).length > 0) this.design = { ...this.design, [this.airborne]: anchored(this.design[this.airborne], this.glass) };
     this.write();
   }
 
@@ -317,9 +313,9 @@ export class LayoutBox {
       style.transform = 'none';
       return;
     }
-    const [side, level] = place.from.split(' ');
-    style.left = along(side, place.x);
-    style.top = along(level, place.y);
+    const { x, y } = pointOf(place, this.glass);
+    style.left = `${clamp(x, EDGE, this.glass.wide - EDGE).toFixed(2)}px`;
+    style.top = `${clamp(y, EDGE, this.glass.high - EDGE).toFixed(2)}px`;
     style.right = style.bottom = 'auto';
     style.transform = `translate(-50%, -50%) scale(${place.size})`;
   }

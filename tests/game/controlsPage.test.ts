@@ -57,7 +57,13 @@ function each(): MineBox {
   mine.change({ buttons: 'each' });
   return mine;
 }
-function thumbs(mine = each(), layout?: LayoutBox): Controls {
+/** The stick as big as it was up to v3.0.56, and where: what follows is reckoned with that. */
+function grownStick(): LayoutBox {
+  const layout = new LayoutBox();
+  layout.put('stick', { x: 79, y: 351 }, 0.75);
+  return layout;
+}
+function thumbs(mine = each(), layout = grownStick()): Controls {
   const c = new Controls(host, mine, layout);
   open.push(c);
   return c;
@@ -648,7 +654,7 @@ describe('tilting the phone', () => {
   };
   const press = (code: string): void => void window.dispatchEvent(new KeyboardEvent('keydown', { code, cancelable: true }));
   const flown = (): Controls => {
-    const mine = new MineBox();
+    const mine = each();
     mine.change({ tilt: 'flight' });
     const c = thumbs(mine);
     hold(0, 0);
@@ -774,7 +780,7 @@ describe('the information', () => {
     body.growth = 0.3;
     h.update(hudFrame('worker', { body, life }));
     const plate = part('hud-needs'), row = (id: string): HTMLElement => plate.querySelector(`.vital-${id}`) as HTMLElement, says = (id: string): string | undefined => row(id).querySelector('.vital-words')?.textContent ?? undefined;
-    expect([...plate.querySelectorAll('.vital')].map((r) => r.getAttribute('aria-label'))).toEqual(['Health', 'Food', 'Water', 'Carried inside you']);
+    expect([...plate.querySelectorAll('.vital')].map((r) => r.getAttribute('aria-label'))).toEqual(['Stamina', 'Health', 'Food', 'Water', 'Carried inside you']);
     expect(['health', 'food', 'water', 'crop'].map(says)).toEqual(['120', '25', '13', '0']);
     expect(['health', 'food', 'water'].map((id) => row(id).classList.contains('is-low'))).toEqual([false, false, true]);
     expect(part('vitals-stage').textContent).toBe('Juvenile · Level 3');
@@ -808,10 +814,10 @@ describe('the information', () => {
     const plate = part('hud-vitals');
     expect(plate.querySelector('strong')?.textContent).toBe('Soldier');
     expect(plate.querySelector('img')?.src).toContain('ui/soldier.webp');
-    expect(plate.querySelectorAll('.vital')).toHaveLength(1);
     expect(plate.textContent).toContain('Adult · Level 1');
     expect(plate.textContent).not.toMatch(/hunger|XP|points/i);
-    const bar = part('vital-bar'), words = part('vital-words');
+    // Her stamina is the first of the bars under it.
+    const first = part('hud-needs').querySelector('.vital-stamina') as HTMLElement, bar = first.querySelector('.vital-bar') as HTMLElement, words = first.querySelector('.vital-words') as HTMLElement;
     expect(words.textContent).toBe('100');
     body.stamina = 0.4;
     h.update(hudFrame('soldier', { body }));
@@ -1320,16 +1326,15 @@ describe('Edit controls', () => {
   const boxes = (): void => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       const { style } = this as HTMLElement;
-      const at = (v: string, all: number): number => {
-        const [, whole, sign, points] = /, calc\((50%|100% - var\([^)]+\)|var\([^)]+\)) ([+-]) (-?[\d.]+)px\)/.exec(v) ?? ['', '50%', '+', '0'];
-        return (whole.startsWith('var') ? 0 : (parseFloat(whole) / 100) * all) + (sign === '-' ? -1 : 1) * Number(points);
-      };
+      const at = (v: string, all: number): number => (v === '' ? all / 2 : parseFloat(v));
       const size = Number(/scale\(([\d.]+)\)/.exec(style?.transform ?? '')?.[1] ?? 1);
       const own = (this as HTMLElement).dataset?.button !== undefined && style.width !== '';
       const w = (own ? parseFloat(style.width) : 60) * size, h = (own ? parseFloat(style.height) : 40) * size;
       // The stick puts itself in its place, by where its ring is moved to.
       const moved = this.className === 'stick-face' ? /translate\(([\d.]+)px, ([\d.]+)px\)/.exec((this.parentElement as HTMLElement).style.transform) : null;
-      const x = moved ? Number(moved[1]) : at(style?.left ?? '', 932), y = moved ? Number(moved[2]) : at(style?.top ?? '', 430);
+      // What only says something is held by its edges until it is moved.
+      const held = style?.transform === 'none', left = parseFloat(style?.left ?? '');
+      const x = moved ? Number(moved[1]) : held ? (Number.isNaN(left) ? 932 - parseFloat(style.right) - w / 2 : left + w / 2) : at(style?.left ?? '', 932), y = moved ? Number(moved[2]) : held ? parseFloat(style.top) + h / 2 : at(style?.top ?? '', 430);
       return { left: x - w / 2, top: y - h / 2, width: w, height: h, right: x + w / 2, bottom: y + h / 2, x: x - w / 2, y: y - h / 2, toJSON: () => '' } as DOMRect;
     });
   };
@@ -1364,16 +1369,16 @@ describe('Edit controls', () => {
   const tab = (mode: string): void => (ui.querySelector(`[data-mode="${mode}"]`) as HTMLElement).click();
   const shape = (id: string): void => (ui.querySelector(`[data-pick="${id}"]`) as HTMLElement).click();
   const title = (): string | null | undefined => ui.querySelector('.arrange-bar strong')?.textContent;
-  /** Put everything somewhere of its own: jsdom has all but the buttons in the middle. */
+  /** Put everything somewhere of its own: jsdom has in the middle what the style sheet puts in its place. */
   const spread = (): void => {
-    const spots: Record<string, [number, number]> = { paces: [0, 180], view: [250, -180], vitals: [-350, -180], needs: [-350, -60], quests: [330, -100], compass: [0, -190], place: [0, -140], alert: [0, -90], side: [-350, -130], menu: [380, -180] };
+    const spots: Record<string, [number, number]> = { compass: [0, -190], place: [0, -120], alert: [0, -70], side: [-350, -80], view: [-60, 0] };
     for (const [id, [dx, dy]] of Object.entries(spots)) drag(id, dx, dy);
   };
 
   it('keeps clear what hangs from the compass, and puts the compass itself where it was dropped', () => {
     const { layout } = start();
-    // It is 60 by 40 here like all else, and the tag under it 25 more.
-    expect([outline('compass').style.height, outline('place').style.height]).toEqual(['65px', '40px']);
+    // It is 60 by 40 here like all else, and the chip under it so much more.
+    expect([outline('compass').style.height, outline('place').style.height]).toEqual(['71.7px', '40px']);
     expect([part('hud-aim').hidden, part('hud-aim').textContent]).toEqual([false, 'Dew85 cm']);
     spread();
     drag('compass', 0, 5);
@@ -1383,7 +1388,7 @@ describe('Edit controls', () => {
     drag('compass', 0, -300);
     expect(layout.point('compass')!.y).toBeCloseTo(20, 5);
     drag('compass', 0, 600);
-    expect(layout.point('compass')!.y).toBeLessThanOrEqual(430 - 25 - 20);
+    expect(layout.point('compass')!.y).toBeLessThanOrEqual(430 - 31.7 - 20);
   });
 
   it('shows every control there is, hers to use now or not, and stills the game under them', () => {
@@ -1421,13 +1426,13 @@ describe('Edit controls', () => {
     // The stick rests where it was put, as big as it was made.
     spread();
     drag('stick', 100, -60);
-    expect(layout.point('stick')).toEqual({ x: 179, y: 291 });
-    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe('translate(179px, 291px) scale(0.75)');
+    expect(layout.point('stick')).toEqual({ x: expect.closeTo(185.4, 5), y: expect.closeTo(263.85, 5) });
+    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toMatch(/^translate\(185.4\d*px, 263.85\d*px\) scale\(0.62\d*\)$/);
     part('arrange-reset').click();
-    expect(layout.get('hop')).toEqual(READY.each[0].ground.hop);
-    expect(layout.get('stick')).toEqual(READY.each[0].both.stick);
+    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 39, y: expect.closeTo(33.83, 5), size: 1 });
+    expect(layout.now()).toEqual({ name: '', both: {}, ground: {}, air: {} });
     expect(localStorage.getItem('dominion.hud')).toBeNull();
-    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toBe('translate(79px, 351px) scale(0.75)');
+    expect(host.querySelector<HTMLElement>('.stick')?.style.transform).toMatch(/^translate\(85.4px, 323.85px\)/);
     part('arrange-done').click();
     c.read();
   });
@@ -1436,7 +1441,7 @@ describe('Edit controls', () => {
     const { c, h, layout } = start();
     drag('hop', -200, 0);
     tab('air');
-    expect(layout.get('hop')).toEqual(READY.each[0].air.down);
+    expect(layout.get('hop')).toMatchObject({ from: 'right bottom', x: 39, y: expect.closeTo(105.52, 5), shape: 'hexagon-flat' });
     drag('hop', -100, -200);
     shape('hexagon');
     slide(130);
@@ -1445,7 +1450,7 @@ describe('Edit controls', () => {
     const now = (): (string | undefined)[] => [button('jump').style.left, button('jump').style.top, button('jump').style.transform, button('jump').dataset.shape];
     const ground = now();
     // Out of the way of Rest and Bite, which stand there.
-    expect(ground[0]).toContain('- 287.00px');
+    expect(ground[0]).toBe('645px');
     expect(ground[3]).toBe('hexagon-flat');
     const up = newBody('flyer', world(0, 0), 0);
     up.mode = 'air';
@@ -1494,6 +1499,7 @@ describe('Edit controls', () => {
 
   it('loses nothing off the edge, the menu button least of all', () => {
     const { layout } = start();
+    drag('view', -100, 0);
     drag('menu', 5000, -5000);
     expect(layout.point('menu')).toEqual({ x: 902, y: 20 });
     drag('menu', -5000, 5000, 'pointercancel');
@@ -1552,7 +1558,8 @@ describe('Edit controls', () => {
     const layout = new LayoutBox();
     const c = thumbs(undefined, layout);
     c.read();
-    // In jsdom all but the buttons lies in the middle, so all of that is behind them.
+    // In jsdom the paces open in the middle.
+    layout.put('view', { x: 466, y: 215 }, 1);
     tapPace('menu');
     expect(button('jump').classList.contains('is-behind')).toBe(false);
     expect(button('view').classList.contains('is-behind')).toBe(true);
@@ -1564,7 +1571,7 @@ describe('Edit controls', () => {
   it('takes a press that hardly moves for picking, not moving', () => {
     const { layout } = start();
     drag('view', 3, 2);
-    expect(layout.get('view')).toBeUndefined();
+    expect(layout.now().both.view).toBeUndefined();
     expect(title()).toBe('View');
     // It has no other shape to wear.
     expect([...ui.querySelectorAll<HTMLButtonElement>('.arrange-shape')].every((b) => b.disabled)).toBe(true);
@@ -1588,14 +1595,14 @@ describe('Edit controls', () => {
     thumbs(undefined, c);
     expect(c.point('hop')).toEqual({ x: expect.closeTo(838.8, 5), y: 344 });
     expect(c.get('hop', 'air')).toEqual(c.get('hop', 'ground'));
-    expect(c.get('fly')).toEqual(READY.each[0].ground.fly);
+    expect(c.now().ground.fly).toBeUndefined();
     expect(c.get('menu')).toMatchObject({ from: 'middle top', x: 0, size: 2 });
-    expect(c.get('stick')).toEqual(READY.each[0].both.stick);
+    expect(c.now().both.stick).toBeUndefined();
     c.keep();
     expect(localStorage.getItem('dominion.layout')).toBeNull();
     for (const bad of ['{oops', '"no"', '{"dominionHud":1,"ground":[],"both":{"menu":{"from":"left bottom top","x":1,"y":1}}}']) {
       localStorage.setItem('dominion.hud', bad);
-      expect(new LayoutBox().get('menu')).toBeUndefined();
+      expect(new LayoutBox().now().both.menu).toBeUndefined();
     }
   });
 
@@ -1661,7 +1668,7 @@ describe('Edit controls', () => {
       await later();
       expect(said()).toMatch(/^Copied/);
       const text = board;
-      expect(JSON.parse(text)).toMatchObject({ dominionHud: 1, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 287, y: 33.83, size: 1, shape: 'hexagon-flat' } } });
+      expect(JSON.parse(text)).toMatchObject({ dominionHud: 2, name: 'Mine', madeOn: '932 x 430', ground: { hop: { from: 'right bottom', x: 287, y: 33.83, size: 1, shape: 'hexagon-flat' } } });
       press('Load Honeycomb');
       shelf('clip').click();
       await later();
