@@ -3,6 +3,8 @@ import './style.css';
 import { Game } from './game/app/Game';
 import { watchTurning } from './game/app/turning';
 import { watchForUpdates } from './game/app/updateCheck';
+import { MineBox } from './game/mine';
+import { sound } from './game/sound/Sound';
 
 const host = document.getElementById('app');
 const ui = document.getElementById('ui');
@@ -12,6 +14,8 @@ const game = new Game(host, ui);
 if (new URLSearchParams(location.search).has('debug')) (window as unknown as { dominion: Game }).dominion = game;
 
 watchTurning();
+sound.want(new MineBox().now.ambience > 0);
+sound.attend();
 
 if (import.meta.env.PROD) {
   watchForUpdates({

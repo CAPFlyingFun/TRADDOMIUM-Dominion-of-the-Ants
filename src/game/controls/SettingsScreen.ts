@@ -12,6 +12,7 @@ import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/mate
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
 import { FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
+import { heardWords } from '../sound/heard';
 import { SETTING_SPECS, SHARPNESS_AUTO, type SettingsBox } from '../settings';
 import { buildLifeTests, type LifeTrials } from './LifeTests';
 import type { KeysBox } from '../keys/contract';
@@ -67,10 +68,10 @@ export interface SettingsScreenOptions {
 }
 
 /** `detail` and `tune` are Graphics' own second pages and `keys` is one of Controls'. They have no tab. */
-export type PageId = 'detail' | 'tune' | 'keys' | 'graphics' | 'water' | 'camera' | 'controls' | 'world' | 'dev' | 'share';
+export type PageId = 'detail' | 'tune' | 'keys' | 'graphics' | 'water' | 'camera' | 'sound' | 'controls' | 'world' | 'dev' | 'share';
 
 const PAGES: readonly (readonly [PageId, string])[] = [
-  ['graphics', 'Graphics'], ['water', 'Water'], ['camera', 'Camera'], ['controls', 'Controls'], ['world', 'World'], ['dev', 'DEV'], ['share', 'Copy and share'],
+  ['graphics', 'Graphics'], ['water', 'Water'], ['camera', 'Camera'], ['sound', 'Sound'], ['controls', 'Controls'], ['world', 'World'], ['dev', 'DEV'], ['share', 'Copy and share'],
 ];
 
 /** What Reset puts back, page by page. The pages that aren't here have no Reset, but for the world's own. */
@@ -80,6 +81,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   tune: ['holdFps', 'autoLocks'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
+  sound: ['ambience'],
   controls: ['lock', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'mapUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'],
 };
 
@@ -133,6 +135,7 @@ export class SettingsScreen {
     this.buildAuto(this.pages.get('tune') as HTMLElement);
     this.buildWater(this.pages.get('water') as HTMLElement);
     this.buildCamera(this.pages.get('camera') as HTMLElement);
+    this.buildSound(this.pages.get('sound') as HTMLElement);
     this.buildControls(this.pages.get('controls') as HTMLElement);
     this.keys = options.keys === undefined ? null : new KeysPage(this.pages.get('keys') as HTMLElement, options.keys);
     this.world = new WorldPage(this.pages.get('world') as HTMLElement, options.settings, options.changeSetting);
@@ -337,6 +340,21 @@ export class SettingsScreen {
     into.append(blur.element);
     this.shows.push((s) => blur.show(s.blur));
     for (const id of ['blurFrom', 'blurFull', 'blurStrength'] as const) this.dial(into, id);
+  }
+
+  /** How loud it is, and what is to be heard just now: with that a phone that keeps quiet can be told from a place that is. */
+  private buildSound(into: HTMLElement): void {
+    const line = document.createElement('p');
+    line.className = 'set-note set-heard';
+    this.dial(into, 'ambience', 'The sea, the jungle, the night and the nest, by where she is. They play with the phone on silent too, so use the volume buttons.');
+    into.append(line);
+    const say = (): void => {
+      const words = heardWords();
+      if (!into.hidden && line.textContent !== words) line.textContent = words;
+    };
+    const every = window.setInterval(say, 500);
+    this.offs.push(() => window.clearInterval(every));
+    line.textContent = heardWords();
   }
 
   private buildControls(into: HTMLElement): void {

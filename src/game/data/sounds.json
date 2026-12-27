@@ -1,0 +1,15 @@
+{
+  "in": 0.2,
+  "beds": {
+    "ocean": { "name": "Ocean", "file": "ocean", "loop": 20, "level": 0.75 },
+    "beach": { "name": "Beach", "file": "beach", "loop": 20, "level": 0.8 },
+    "jungleLight": { "name": "Light jungle", "file": "jungle-light", "loop": 20, "level": 0.75 },
+    "jungleDeep": { "name": "Deep jungle", "file": "jungle-deep", "loop": 20, "level": 0.75 },
+    "highland": { "name": "Highland", "file": "highland", "loop": 20, "level": 0.75 },
+    "crags": { "name": "Crags", "file": "crags", "loop": 20, "level": 0.75 },
+    "swamp": { "name": "Swamp", "file": "swamp", "loop": 20, "level": 0.75 },
+    "volcano": { "name": "Volcano", "file": "volcano", "loop": 20, "level": 0.7 },
+    "night": { "name": "Night", "file": "night", "loop": 30, "level": 0.6 },
+    "tunnel": { "name": "Underground", "file": "tunnel", "loop": 8, "level": 0.55 }
+  }
+}
