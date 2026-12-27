@@ -42,6 +42,8 @@ export interface MyDials {
   /** How little of a tilt is a whole one, %: left and right, and up and down. */
   readonly tiltSense: number;
   readonly pitchSense: number;
+  /** How loud the sounds of the island are, % (`sound/`). */
+  readonly ambience: number;
 }
 
 export interface MySettings extends MyDials, MyGraphics, ReachChoice {
@@ -135,6 +137,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('materialReach', 'Material Complexity Distance', '%', 100, 10, 200, 5),
   dial('tiltSense', 'Yaw, left and right', '%', 100, 30, 300, 10),
   dial('pitchSense', 'Pitch, up and down', '%', 100, 30, 300, 10),
+  dial('ambience', 'Ambient sounds', '%', 70, 0, 100, 5),
 ]);
 
 const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
