@@ -4,8 +4,7 @@
  * are kept out of the long lists in `ThingsView.ts`, which are only written now
  * and then: these may move in every frame, and there are only a few of them.
  *
- * And the rim round the one thing she would take hold of now: pale round just anything, and gold, with a slow pulse, round
- * what the quest she is at asks for.
+ * And the rim of light round the one thing she would take hold of now, or could if she went there (`aim/Highlight.ts` says which, and what colour).
  */
 import * as THREE from 'three';
 import { world } from '../../engine/world/coords';
@@ -26,13 +25,17 @@ export interface Mover {
   readonly place: Place;
 }
 
+/** The rim's light: its colour, and how strong it is all over the thing and at its edge, 0..1. */
+export interface Shine {
+  readonly color: THREE.Color;
+  readonly over: number;
+  readonly edge: number;
+}
+
 /** Room for this many pieces of each shape: balls, sticks, and each of the scraps. */
 const ROOM = Object.freeze({ ball: 256, stick: 224, scrap: 64 });
 /** cm she may go before it is all written from where she is now. */
 const REBASE = 40;
-const RIM = Object.freeze({ wanted: new THREE.Color(0xffc247), other: new THREE.Color(0xffe9c4) });
-/** Seconds a pulse takes. */
-const PULSE = 1.25;
 
 interface Stamp {
   readonly mesh: THREE.InstancedMesh;
@@ -124,9 +127,8 @@ export class MovedView {
 
   /**
    * Once a frame, after everybody has moved. `movers`: what is not at rest. `version`: goes up when something lies elsewhere.
-   * `reach`: what she could take hold of now, and whether her quest asks for it.
    */
-  update(at: { readonly wx: number; readonly wz: number }, height: number, movers: readonly Mover[], version: number, reach: Mover | null, wanted = false): void {
+  update(at: { readonly wx: number; readonly wz: number }, height: number, movers: readonly Mover[], version: number): void {
     const { base, stamps } = this, moving = movers.length > 0;
     // Written not!(x < y), so that the first time counts.
     const far = !(Math.max(Math.abs(at.wx - base.wx), Math.abs(at.wz - base.wz), Math.abs(height - base.height)) < REBASE);
@@ -155,12 +157,13 @@ export class MovedView {
     this.group.position.set(l.lx, base.height, l.lz);
     this.rim.position.copy(this.group.position);
     this.uniforms.ant.value.set(at.wx - base.wx, height - base.height, at.wz - base.wz);
-    this.outline(reach);
-    if (reach === null) return;
-    const { uColor, uGlow } = this.shine, beat = wanted ? 0.5 + 0.5 * Math.sin((performance.now() / 1000 / PULSE) * 2 * Math.PI) : 0;
-    uColor.value.copy(wanted ? RIM.wanted : RIM.other);
-    if (wanted) uGlow.value.set(0.16 + 0.26 * beat, 1);
-    else uGlow.value.set(0.05, 0.75);
+  }
+
+  /** After that, and before the picture is taken: the light round this one, or round none. */
+  light(one: Mover | null, { color, over, edge }: Shine): void {
+    this.outline(one);
+    this.shine.uColor.value.copy(color);
+    this.shine.uGlow.value.set(over, edge);
   }
 
   /** One thing's matrix, piece by piece, from the base. */
@@ -199,15 +202,15 @@ export class MovedView {
     });
   }
 
-  private outline(reach: Mover | null): void {
+  private outline(one: Mover | null): void {
     for (const r of this.rims) r.count = 0;
-    if (reach !== null) {
-      this.pieces(reach.load, reach.place, (which, o, write) => {
+    if (one !== null) {
+      this.pieces(one.load, one.place, (which, o, write) => {
         const line = this.rims[which], i = line.count;
         if (i >= 4) return;
         write(line.instanceMatrix.array as Float32Array, i * 16);
         const thing = line.geometry.getAttribute('aThing') as THREE.InstancedBufferAttribute;
-        thing.setW(i, reach.load.pieces[o + AT_EXTRA]);
+        thing.setW(i, one.load.pieces[o + AT_EXTRA]);
         thing.needsUpdate = line.instanceMatrix.needsUpdate = true;
         line.count = i + 1;
       });

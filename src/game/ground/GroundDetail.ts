@@ -20,7 +20,7 @@ import type { Load, Place } from './load';
 import type { Nest } from '../nest/Nest';
 import { cleared, moundAt } from '../nest/site';
 import { MovedThings } from './moved';
-import { MovedView, type Mover } from './MovedView';
+import { MovedView, type Mover, type Shine } from './MovedView';
 import { NearShadow } from './NearShadow';
 import type { NearShadowSize } from './nearShadowSizes';
 import { SHEETS } from '../settings';
@@ -420,9 +420,14 @@ export class GroundDetail implements SolidSource {
     this.moved.goHome(name);
   }
 
-  /** After everybody has moved: draw what is in jaws or on its way down, what was laid somewhere, and the rim round what she could take. */
-  showMoved(at: WorldPoint, height: number, movers: readonly Mover[], reach: Mover | null, wanted = false): void {
-    this.movedView.update(at, height, movers, this.moved.version, reach, wanted);
+  /** After everybody has moved: draw what is in jaws or on its way down, and what was laid somewhere. */
+  showMoved(at: WorldPoint, height: number, movers: readonly Mover[]): void {
+    this.movedView.update(at, height, movers, this.moved.version);
+  }
+
+  /** After that: the light round one thing, or round none (`aim/Highlight.ts`). */
+  lightUp(one: Mover | null, shine: Shine): void {
+    this.movedView.light(one, shine);
   }
 
   /** After the camera is in its place: fade what is between it and her. `seen` is false when she looks out of her own eyes. */

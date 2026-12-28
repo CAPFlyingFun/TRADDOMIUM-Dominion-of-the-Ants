@@ -230,7 +230,7 @@
 }
 .pill > .use-icon svg { width: 21px; height: 21px; color: #f3dcb6; }
 .pill[data-verb='drink'] > .use-icon svg { color: #8fd0f0; }
-.pill:is([data-verb='harvest'], [data-verb='wake']) { font-size: 13px; padding: 0 6px 0 4px; gap: 4px; }
+.pill:is([data-verb='harvest'], [data-verb='wake'], [data-verb='release']) { font-size: 13px; padding: 0 6px 0 4px; gap: 4px; }
 .pill[data-verb='deposit'] { font-size: 13px; padding: 0 6px 0 4px; gap: 4px; border-color: var(--gold); }
 .pill.is-resting { opacity: 0.5; }
 .pill-other { inset: auto; width: 76px; height: 26px; border-radius: 13px; font-size: 12.5px; --more: -10px -1px -8px -8px; }
@@ -256,16 +256,20 @@
 
 /* ---- Her signals ------------------------------------------------------- */
 
-/* What she points at (`Crosshair.ts`). Four short strokes and a dot, dark round the edge so that it shows on sand and on leaves. */
-.crosshair { position: absolute; left: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; pointer-events: none; color: #fbe9c8; opacity: 0.62; }
-.crosshair > svg { width: 100%; height: 100%; overflow: visible; }
-.crosshair > svg path { fill: none; stroke-linecap: round; }
-.crosshair > svg path:first-child { stroke: rgba(20, 12, 6, 0.75); stroke-width: 4.2; }
-.crosshair > svg path:last-child { stroke: currentColor; stroke-width: 1.9; }
-.crosshair.is-on { color: var(--gold); opacity: 0.95; }
-.crosshair > span { position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%); padding: 1px 9px 2px; border-radius: 9px; background: rgba(28, 18, 10, 0.72); color: var(--ink); font-size: 12.5px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+/* What she looks at (`Crosshair.ts`). Its strokes, their colour and how clearly they show are her own (`aim/style.ts`), and `--across` is how big it is. */
+.crosshair { --across: 30px; position: absolute; left: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; pointer-events: none; }
+.crosshair > b { position: absolute; left: 50%; top: 50%; width: var(--across); height: var(--across); transform: translate(-50%, -50%); transition: color 0.12s, opacity 0.12s; }
+.cross-strokes svg, .crosshair > b svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.crosshair > span, .aim-tag { padding: 1px 9px 2px; border-radius: 9px; background: rgba(28, 18, 10, 0.72); color: var(--ink); font-size: 12.5px; line-height: 16px; font-weight: 600; white-space: nowrap; text-shadow: var(--shade); font-variant-numeric: tabular-nums; }
+.crosshair > span { position: absolute; left: 50%; top: calc(50% + var(--across) / 2 + 3px); transform: translateX(-50%); }
 .crosshair > span:empty { display: none; }
-.crosshair.is-bare > svg { visibility: hidden; }
+/* Out of her own eyes what she looks at lies right under it. */
+.crosshair.is-eyes:not(.is-button) > span { top: auto; bottom: calc(50% + var(--across) / 2 + 3px); }
+.crosshair.is-bare > b { visibility: hidden; }
+/* Over a thing near her that she could use (`AimTag.ts`): quiet, until she can reach it. */
+.aim-tag { position: absolute; left: 0; top: 0; opacity: 0.74; will-change: transform; transition: opacity 0.12s; animation: tag-comes 0.16s; }
+.aim-tag.is-strong { opacity: 1; background: rgba(28, 18, 10, 0.84); }
+@keyframes tag-comes { from { opacity: 0; } }
 /* Where there are no slots it opens the wheel, and says so with a small picture over it. */
 .crosshair > i { display: none; position: absolute; left: 50%; bottom: calc(100% + 2px); width: 34px; height: 30px; margin-left: -17px; }
 .crosshair.is-button { pointer-events: auto; touch-action: none; opacity: 0.9; }
@@ -896,6 +900,32 @@
 .set-pick button:focus-visible { outline-offset: -3px; }
 .set-preset button { min-height: 48px; font-size: 16px; }
 .set-stages button { padding: 0 1px; font-size: 12.5px; }
+
+.set-five button { padding: 0 1px; font-size: 12.5px; }
+/* Colours to tap. The last one is any other: the phone's own picker opens on it. */
+.set-swatches .set-control { gap: 4px; }
+.set .set-swatches :is(button, label) { position: relative; flex: 0 1 44px; min-width: 0; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.set-swatches :is(button, label)::before { content: ''; position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid rgba(20, 12, 6, 0.6); background: var(--swatch); }
+.set-swatches :is(button[aria-pressed='true'], label.is-picked)::before { box-shadow: 0 0 0 2px #2a1b10, 0 0 0 4.5px var(--ink); }
+.set-swatches label:not(.is-picked)::before { background: conic-gradient(#ff5a46, #ffd23f, #7ee06f, #5fd8ff, #8d7bff, #ff7ab8, #ff5a46); }
+.set-swatches input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+
+/* The crosshair and the light, as they will be (`AimPage.ts`). It stays in sight while the rest is scrolled. */
+.aim-look { position: sticky; top: -2px; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 4px; padding: 6px 0; background: #1f150d; box-shadow: 0 5px 8px -5px rgba(13, 8, 3, 0.9); }
+.aim-look > div { position: relative; height: 88px; border-radius: 9px; overflow: hidden; }
+.aim-look .is-sand { background: linear-gradient(#e3d3ae, #c9b083); }
+.aim-look .is-leaves { background: radial-gradient(circle at 28% 34%, #5a4527, transparent 46%), radial-gradient(circle at 74% 62%, #3d4a22, transparent 52%), #2c2114; }
+.aim-look .is-lit { background: radial-gradient(circle at 30% 78%, #8a6e49, transparent 50%), linear-gradient(#7d6443, #594328); }
+.aim-look b { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); }
+.aim-look b[hidden], .aim-look .aim-tag[hidden] { display: none; }
+.aim-look small { position: absolute; left: 0; right: 0; bottom: 3px; font-size: 11.5px; line-height: 14px; font-weight: 600; text-align: center; color: #fff4dc; text-shadow: 0 1px 2px #150c05, 0 0 4px #150c05; }
+.aim-look i { position: absolute; left: 50%; top: 57%; width: 23px; height: 15px; margin: -7.5px 0 0 -11.5px; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #c0905a, #6d4526 78%); box-shadow: 0 0 0 calc(1.2px * min(1, var(--much, 1))) var(--glow); }
+.aim-look i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 33px; height: 33px; margin: -16.5px 0 0 -16.5px; box-sizing: border-box; border-radius: 50%; border: 1.8px solid var(--glow); box-shadow: 0 0 7px 0.5px var(--glow), inset 0 0 7px 0.5px var(--glow); opacity: min(1, var(--much, 1) * 0.8); }
+.aim-look .aim-tag { left: 50%; top: 34%; transform: translate(-50%, -100%); opacity: 1; animation: none; }
+.aim-tones { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid rgba(241, 230, 208, 0.1); font-size: 13.5px; line-height: 24px; color: var(--dim); }
+.aim-tones[hidden] { display: none; }
+.aim-tones span { display: flex; align-items: center; gap: 6px; }
+.aim-tones b { width: 24px; height: 24px; }
 
 .set-dial .set-control { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px 68px; }
 /* The number and its Auto: a distance that goes by the setting at the top until it is moved. */

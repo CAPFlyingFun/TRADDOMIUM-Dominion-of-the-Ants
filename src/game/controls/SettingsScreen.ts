@@ -10,7 +10,7 @@
 import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
 import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
-import { CANDIDATES, CROSSHAIRS, type CrosshairShown, FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, HER_SHOWN, type HerShown, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
+import { CANDIDATES, FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, HER_SHOWN, type HerShown, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { heardWords } from '../sound/heard';
 import { SETTING_SPECS, SHARPNESS_AUTO, type SettingsBox } from '../settings';
@@ -23,6 +23,7 @@ import type { KeysBox } from '../keys/contract';
 import { TOUCH_SHOWN, type TouchShown } from './hands';
 import { KeysPage } from './KeysPage';
 import { motion, MOTION_WORDS } from './motion';
+import { buildAimPage, CROSS_IDS, GLOW_IDS } from './AimPage';
 import type { SchoolNow } from './SchoolCard';
 import { SharePage } from './SharePage';
 import { TILT_MODES, type TiltMode } from './tilt';
@@ -73,8 +74,8 @@ export interface SettingsScreenOptions {
   readonly onResume: () => void;
 }
 
-/** `detail` and `tune` are Graphics' own second pages and `keys` is one of Controls'. They have no tab. */
-export type PageId = 'detail' | 'tune' | 'keys' | 'graphics' | 'water' | 'camera' | 'sound' | 'controls' | 'world' | 'dev' | 'share';
+/** `detail` and `tune` are Graphics' own second pages, and `keys` and `aim` are Controls'. They have no tab. */
+export type PageId = 'detail' | 'tune' | 'keys' | 'aim' | 'graphics' | 'water' | 'camera' | 'sound' | 'controls' | 'world' | 'dev' | 'share';
 
 const PAGES: readonly (readonly [PageId, string])[] = [
   ['graphics', 'Graphics'], ['water', 'Water'], ['camera', 'Camera'], ['sound', 'Sound'], ['controls', 'Controls'], ['world', 'World'], ['dev', 'DEV'], ['share', 'Copy and share'],
@@ -88,11 +89,12 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
   sound: ['ambience'],
+  aim: [...CROSS_IDS, ...GLOW_IDS],
   controls: ['lock', 'buttons', 'screen', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'herSmall', 'herBig', 'mapUp', 'bigUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'],
 };
 
-const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings', keys: 'Keyboard and mouse' };
-const FIRST_OF: Readonly<Partial<Record<PageId, PageId>>> = { detail: 'graphics', tune: 'graphics', keys: 'controls' };
+const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings', keys: 'Keyboard and mouse', aim: 'Crosshair and highlights' };
+const FIRST_OF: Readonly<Partial<Record<PageId, PageId>>> = { detail: 'graphics', tune: 'graphics', keys: 'controls', aim: 'controls' };
 
 export class SettingsScreen {
   readonly element = document.createElement('section');
@@ -134,7 +136,7 @@ export class SettingsScreen {
     this.slowest = find('.set-slowest');
     this.title = find('h2');
     this.reset = find('.set-reset');
-    for (const id of [...there.map(([page]) => page), 'detail' as const, 'tune' as const, 'keys' as const]) this.pages.set(id, find(`#page-${id}`));
+    for (const id of [...there.map(([page]) => page), 'detail' as const, 'tune' as const, 'keys' as const, 'aim' as const]) this.pages.set(id, find(`#page-${id}`));
 
     if (before !== undefined) {
       this.page = before.page;
@@ -149,6 +151,7 @@ export class SettingsScreen {
     this.buildCamera(this.pages.get('camera') as HTMLElement);
     this.buildSound(this.pages.get('sound') as HTMLElement);
     this.buildControls(this.pages.get('controls') as HTMLElement);
+    this.shows.push(buildAimPage(this.pages.get('aim') as HTMLElement, mine));
     this.keys = options.keys === undefined ? null : new KeysPage(this.pages.get('keys') as HTMLElement, options.keys);
     this.world = new WorldPage(this.pages.get('world') as HTMLElement, options.settings, options.changeSetting);
     if (this.pages.has('dev')) this.buildDev(this.pages.get('dev') as HTMLElement);
@@ -380,8 +383,7 @@ export class SettingsScreen {
     this.shows.push((s) => buttons.show(s.buttons));
     const stick = new Choices<StickKind>('Joystick', STICKS, (id) => mine.change({ stick: id }), 'Fixed: always there, where you put it in Edit controls. Floating: hidden until your thumb lands anywhere on that half of the screen, and then right under it.');
     this.shows.push((s) => stick.show(s.stick));
-    const cross = new Choices<CrosshairShown>('Crosshair', CROSSHAIRS, (id) => mine.change({ crosshair: id }), 'What it’s on becomes the target when you open the signal wheel. The wheel works without it too.');
-    this.shows.push((s) => cross.show(s.crosshair));
+    const cross = new Press('set-open-aim', SECOND.aim as string, 'Open', () => this.turnTo('aim'), 'Its style, color and size, and what lights up near you.');
     into.append(new Press('set-arrange', 'Buttons and joystick', 'Edit controls', onArrange, 'Move them, change their size and how clearly they show, and save, load or share a layout.').element, buttons.element, stick.element, cross.element, this.buildScreen(), lock.element);
     if (tutorial !== undefined) {
       const taught = new Switch('Hints', (on) => tutorial.set(on), 'A short line when there is something new to do.');

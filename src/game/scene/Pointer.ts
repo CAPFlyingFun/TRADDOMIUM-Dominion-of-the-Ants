@@ -1,35 +1,46 @@
 /**
- * THE CROSSHAIR, OUT IN THE WORLD: what there is round her to point at (`orders/Sight.ts` picks one of it), who of hers is near enough to hear her, and the ring round what she
- * points at, which stays on the target for as long as the wheel is open. What it finds it writes into `cockpit.signals`, and what is picked on the wheel it sends.
+ * WHAT SHE LOOKS AT, OUT IN THE WORLD: what there is round her to point at and to use, what of it the crosshair is on and what is near her (`aim/Sight.ts` picks), and who of hers is near enough to hear her. All of it
+ * is written into the cockpit, `cockpit.sees` for everybody (`aim/contract.ts`) and `cockpit.signals` for the wheel, and what is picked on the wheel it sends.
+ *
+ * It looks a few times a second, less often while neither she nor the picture moves, and follows whoever is alive in between.
+ *
+ * And the ring round whom she points at, which stays on the target for as long as the wheel is open.
  */
 import * as THREE from 'three';
 import { local, world } from '../../engine/world/coords';
 import { toLocal, toWorld } from '../../engine/world/origin';
+import { looseAround, type Loose } from '../aim/around';
+import { offLine, type Line, type Target } from '../aim/contract';
+import { Sight, type Close } from '../aim/Sight';
+import { toneOf } from '../aim/style';
 import type { AntBody } from '../ants/body';
 import { bodyLength } from '../ants/kinds';
+import type { Loads } from '../carry/Loads';
 import type { Colony } from '../colony/Colony';
 import { isMate } from '../colony/contract';
 import { COLONY_NUMBERS } from '../colony/mind';
 import { cockpit } from '../controls/cockpit';
 import type { Fight } from '../fight/Fight';
 import { isPrey } from '../fight/prey';
+import { FOODS } from '../forage/foods';
 import type { Forage } from '../forage/Forage';
 import type { Offer } from '../forage/offers';
 import type { GroundDetail } from '../ground/GroundDetail';
+import { wordOf } from '../ground/load';
 import type { SurfaceWorld } from '../ground/surface';
+import { LOOK } from '../ground/things';
 import type { Guards } from '../guard/Guards';
+import { isOwn } from '../guard/Guards';
 import { AimRing } from '../guide/AimRing';
 import { FOOD_NAMES } from '../guide/Guide';
 import { nearestSeed } from '../guide/look';
-import { isPiece } from '../harvest/contract';
 import type { Insects } from '../insects/Insects';
 import { WILD } from '../insects/wild';
 import { insectName } from '../life/names';
+import type { MySettings } from '../mine';
 import type { WorldLink } from '../net/link';
-import { STEPS_PER_CM } from '../net/pose';
 import { ORDERS } from '../orders/contract';
-import { Sight, type Sighted } from '../orders/Sight';
-import type { Aimed, Near } from '../orders/Signals';
+import type { Near } from '../orders/Signals';
 import { v3, type Vec3 } from '../vec';
 
 export interface PointerOptions {
@@ -39,6 +50,7 @@ export interface PointerOptions {
   readonly guards: Guards;
   readonly detail: Pick<GroundDetail, 'lying'>;
   readonly forage: Pick<Forage, 'offers'>;
+  readonly loads: Pick<Loads, 'lifts' | 'wantsSeed'>;
   readonly surface: SurfaceWorld;
   readonly insects: Insects | null;
   readonly fight: () => Fight | null;
@@ -51,29 +63,49 @@ export interface PointerFrame {
   readonly dt: number;
   readonly camera: THREE.PerspectiveCamera;
   readonly firstPerson: boolean;
-  /** She can give signals just now. */
-  readonly isOn: boolean;
+  /** She is awake and here, and nothing is being measured: she can use what she looks at. */
+  readonly sees: boolean;
+  /** She can give signals as well: not in the tutorial anthill. */
+  readonly signals: boolean;
   /** She is down in a nest or in a tunnel. */
   readonly under: boolean;
+  /** How near to her something has to be to be lit, cm. */
+  readonly far: number;
 }
 
-/** Seconds from one look to the next, and between two countings of who is there. */
-const LOOKS = 0.12, COUNTS = 0.3;
+/** Seconds from one look to the next, and while nothing moves; and between two countings of who is there. */
+const LOOKS = 0.12, STILL = 0.36, COUNTS = 0.3;
+/** Nothing has moved when the eye is where it was within so much, cm, and she as well, and it looks the same way within so much. */
+const MOVED = 0.03, TURNED = 2e-3;
 /** What lies nearer to where the line ends than this, cm, is what she points at. A thing farther from home than this share of how far they go for meat isn't brought home. */
 const LIES = 1.4, FROM_HOME = 0.6;
+/**
+ * What is near her (`Close.less`, in the measure of `aim/Sight.ts`): pebbles, twigs and the like matter less than what can be eaten, only so much of the way out, and what is in the store already matters least. What her
+ * quest asks for matters more.
+ */
+const LESS = { common: 0.16, stored: 0.4, wanted: -0.15 }, COMMON_WITHIN = 0.65;
+/** So much farther than she wants it is looked through: what was lit stays so a little longer (`aim/Sight.ts`). */
+const FARTHER = 1.2;
 /** How big the ring is, as a share of how far off it is: a spot on the ground, and the least and the most for anything else. */
 const MARK = { spot: 0.028, least: 0.036, most: 0.16 };
-/** Its colours: what she could point at, and what she has locked on to. */
-const SHOWS = 0xffd9a0, LOCKED = 0xf6ae45;
+/** Its colour round what she has locked on to. */
+const LOCKED = 0xf6ae45;
+/** Why nobody brings that home, and what is in a store. */
+const NO_FOOD = 'Only food is brought home', STORED = 'That’s in the store already';
 
-const eye = v3(), dir = new THREE.Vector3(), NOBODY: readonly Near[] = [];
+const eye = v3(), dir = new THREE.Vector3(), NOBODY: readonly Near[] = [], NOTHING: readonly Close[] = [];
+const ALIVE: ReadonlySet<string> = new Set(['insect', 'ant', 'player']);
+const capital = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
 
 export class Pointer {
-  private readonly ring = new AimRing(SHOWS);
+  private readonly ring = new AimRing(LOCKED);
   private readonly sight: Sight;
   private her!: AntBody;
   private wait = 0;
   private counts = 0;
+  /** How long ago it looked, s, and from where. */
+  private age = Infinity;
+  private readonly from = { eye: v3(NaN), way: v3(), her: v3() };
 
   constructor(private readonly options: PointerOptions) {
     options.scene.add(this.ring.mesh);
@@ -81,63 +113,98 @@ export class Pointer {
   }
 
   /** Once a frame, when everybody has moved. */
-  update({ her, dt, camera, firstPerson, isOn, under }: PointerFrame): void {
-    const { signals } = cockpit, { link } = this.options;
-    this.her = her;
-    signals.isOn = isOn;
+  update(f: PointerFrame): void {
+    const { signals, sees } = cockpit, { link } = this.options;
+    this.her = f.her;
+    sees.isOn = f.sees;
+    signals.isOn = f.signals;
     signals.me = link.me;
-    if (!isOn) {
-      if (signals.isOpen || signals.live !== null || signals.near.length > 0) signals.still();
+    if (f.signals) {
+      for (const command of signals.take()) link.order(command);
+      this.count(f);
+    } else if (signals.isOpen || signals.live !== null || signals.near.length > 0) signals.still();
+    if (!f.sees) {
+      sees.on = sees.near = sees.line = null;
       return;
     }
-    for (const command of signals.take()) link.order(command);
-    this.counts -= dt;
-    if (this.counts <= 0 || (signals.isOpen && this.counts > 0.1)) {
-      this.counts = signals.isOpen ? 0.1 : COUNTS;
-      signals.near = [...this.options.guards.allies(her), ...this.options.colony.allies(her), ...this.strangersMates(her)];
-      signals.noGather = this.whyNoGather(under);
-      signals.noMine = (this.options.fight()?.hunt ?? null) === null ? 'You aren’t fighting anything' : '';
-    }
+    const line = this.lineOf(f), at = v3(f.her.at.wx, f.her.height, f.her.at.wz);
+    sees.line = line;
+    this.age += f.dt;
+    this.wait -= f.dt;
     if (signals.isOpen) {
       // It moves, and the mark with it. Gone, there is nothing to be told about it any more.
       const { target } = signals, now = target === null ? null : this.where(target);
       if (now !== target) signals.target = now;
+      sees.on = sees.near = null;
       return;
     }
-    if ((this.wait -= dt) > 0) {
-      const { live } = signals;
-      if (live !== null && live.sort !== 'spot') signals.live = this.where(live);
-      return;
+    if (this.wait > 0 || (this.age < STILL && this.isStill(line, at))) {
+      if (sees.on !== null) sees.on = this.where(sees.on, line);
+    } else {
+      this.wait = LOOKS;
+      this.age = 0;
+      Object.assign(this.from, { eye: line.from, way: line.way, her: at });
+      const close = this.closeBy(f), found = this.sight.look(line, at, f.firstPerson ? 0.2 : Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z) * 0.75, close);
+      // What the crosshair is on comes first, if she could use it from here. Of that more is known than of what lies farther off.
+      const here = found === null ? undefined : close.find((c) => c.name === found.name), on = here === undefined ? null : found?.thing === undefined ? here.make() : found;
+      sees.on = on ?? found;
+      sees.near = close.length === 0 ? null : on ?? this.sight.nearest(line, at, close, f.far, sees.near?.name ?? null);
     }
-    this.wait = LOOKS;
-    const { cross } = ORDERS, { x, y, z } = camera.position, from = toWorld(local(x, z)), at = v3(her.at.wx, her.height, her.at.wz);
-    Object.assign(eye, { x: from.wx, y, z: from.wz });
-    dir.set(0, 1 - 2 * (firstPerson ? cross.eyes : cross.behind), 0.5).unproject(camera).sub(camera.position).normalize();
-    signals.live = this.sight.look({ ...eye }, { x: dir.x, y: dir.y, z: dir.z }, at, firstPerson ? 0.2 : Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z) * 0.75);
+    const { on } = sees;
+    if (on !== null) sees.far = Math.hypot(on.at.x - at.x, on.at.y - at.y, on.at.z - at.z) - on.round;
+    signals.live = f.signals ? forOrders(on) : null;
   }
 
-  /** Before the picture is taken. */
-  look(camera: THREE.Camera, crosshair: boolean): void {
-    const { signals } = cockpit, { ring } = this, { aim, isOpen, isOn } = signals;
-    // With the wheel closed only what is alive is marked: seeds and drops have marks of their own when she is near enough to have them.
-    const shows = isOn && aim !== null && (isOpen || (crosshair && (aim.sort === 'insect' || aim.sort === 'ant' || aim.sort === 'player')));
-    if (!shows) return ring.look(null, 0, camera);
+  /** Who would hear her, and what she can't say just now. */
+  private count({ her, dt, under }: PointerFrame): void {
+    const { signals } = cockpit;
+    this.counts -= dt;
+    if (this.counts > 0 && !(signals.isOpen && this.counts > 0.1)) return;
+    this.counts = signals.isOpen ? 0.1 : COUNTS;
+    signals.near = [...this.options.guards.allies(her), ...this.options.colony.allies(her), ...this.strangersMates(her)];
+    signals.noGather = this.whyNoGather(under);
+    signals.noMine = (this.options.fight()?.hunt ?? null) === null ? 'You aren’t fighting anything' : '';
+  }
+
+  private lineOf({ camera, firstPerson }: PointerFrame): Line {
+    const { cross } = ORDERS, { x, y, z } = camera.position, from = toWorld(local(x, z));
+    Object.assign(eye, { x: from.wx, y, z: from.wz });
+    dir.set(0, 1 - 2 * (firstPerson ? cross.eyes : cross.behind), 0.5).unproject(camera).sub(camera.position).normalize();
+    return { from: { ...eye }, way: v3(dir.x, dir.y, dir.z) };
+  }
+
+  private isStill({ from, way }: Line, at: Vec3): boolean {
+    const { from: was } = this, far = (a: Vec3, b: Vec3): number => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z);
+    return far(from, was.eye) < MOVED && far(at, was.her) < MOVED && far(way, was.way) < TURNED;
+  }
+
+  /** Before the picture is taken: the ring round what she points at. What lies about has a light of its own (`aim/Highlight.ts`). */
+  look(camera: THREE.Camera, mine: Pick<MySettings, 'crosshair' | 'crossColor' | 'crossTones'>): void {
+    const { signals, sees } = cockpit, { ring } = this, { isOpen } = signals, aim = isOpen ? signals.target : sees.on;
+    if (aim === null || !(isOpen || (mine.crosshair !== 'off' && ALIVE.has(aim.sort)))) return ring.look(null, 0, camera);
     // As big as it is, but never too small to be seen from there, nor so big that it is all over the picture.
     const { lx, lz } = toLocal(world(aim.at.x, aim.at.z)), far = Math.hypot(lx - camera.position.x, aim.at.y - camera.position.y, lz - camera.position.z);
-    ring.mesh.material.color.set(isOpen ? LOCKED : SHOWS);
+    ring.color = isOpen ? LOCKED : toneOf(mine, aim.stance);
     ring.look(aim.at, Math.min(far * MARK.most, Math.max(far * (aim.sort === 'spot' ? MARK.spot : MARK.least), aim.sort === 'spot' ? 0 : aim.round * 1.35)), camera, isOpen ? 0.95 : 0.5);
   }
 
   // ---- What there is ------------------------------------------------------------------
 
-  private *all(): Generator<Sighted> {
-    const { link, insects, guards, colony, forage, dead } = this.options, settings = link.settings.now, { her } = this, { aim: REACH } = ORDERS;
+  private *all(): Generator<Target> {
+    yield* this.alive();
+    const { forage, dead } = this.options, { her } = this, { aim: REACH } = ORDERS;
+    for (const list of [forage.offers(), dead()]) for (const offer of list) if (Math.hypot(offer.at.x - her.at.wx, offer.at.z - her.at.wz) <= REACH.food) yield this.foodOf(offer);
+  }
+
+  private *alive(): Generator<Target> {
+    const { link, insects, guards, colony } = this.options, settings = link.settings.now, { her } = this, { aim: REACH } = ORDERS, foe = this.options.fight()?.foeName ?? '';
     for (const c of insects?.about ?? []) {
       if (Math.hypot(c.at.wx - her.at.wx, c.at.wz - her.at.wz) > REACH.insect + 20) continue;
       const parts = /^([a-z-]+):(-?\d+),(-?\d+):(\d+)$/.exec(c.id);
       if (parts === null) continue;
       const { name: title } = WILD[c.species as keyof typeof WILD], name = insectName(parts[1], Number(parts[2]), Number(parts[3]), Number(parts[4]));
-      const about = { sort: 'insect' as const, name, title, foe: this.whyNoFight(c.species, name, title), food: 'It’s alive' };
+      // None of them hurts anybody yet: what she fights is the only one that is against her.
+      const about = { sort: 'insect' as const, name, title, foe: this.whyNoFight(c.species, name, title), food: 'It’s alive', stance: name === foe ? 'foe' as const : 'neutral' as const };
       if (c.species !== 'earthworm') {
         const long = c.lengthMm / 10;
         yield { ...about, at: v3(c.at.wx, c.height + long * 0.2, c.at.wz), round: long * 0.5 };
@@ -147,38 +214,69 @@ export class Pointer {
       if (worm === null || worm.shown < 0.5 || insects?.worms.led.get(c.id)?.limp === true) continue;
       for (let i = 1; i < worm.x.length - 1; i += 2) yield { ...about, at: v3(worm.x[i], worm.y[i], worm.z[i]), round: worm.r[i] };
     }
-    const ant = (sort: 'ant' | 'player') => ({ id: name, name: title, kind, growth, pose: { at, height, up } }: ReturnType<WorldLink['others']>[number]): Sighted => {
+    const ant = (sort: 'ant' | 'player', friend: boolean) => ({ id: name, name: title, kind, growth, pose: { at, height, up } }: ReturnType<WorldLink['others']>[number]): Target => {
       const long = bodyLength({ kind, growth }, settings);
-      return { sort, name, title, at: v3(at.wx + up.x * long * 0.3, height + up.y * long * 0.3, at.wz + up.z * long * 0.3), round: long * 0.5, foe: '', food: '' };
+      return { sort, name, title, at: v3(at.wx + up.x * long * 0.3, height + up.y * long * 0.3, at.wz + up.z * long * 0.3), round: long * 0.5, foe: '', food: '', stance: friend ? 'friend' : 'neutral' };
     };
-    for (const o of link.others()) yield ant('player')(o);
-    for (const o of [...guards.ants(), ...link.guardsAbout(), ...colony.ants(), ...link.matesAbout()]) if (Math.hypot(o.pose.at.wx - her.at.wx, o.pose.at.wz - her.at.wz) < REACH.ant + 10) yield ant('ant')(o);
-    for (const list of [forage.offers(), dead()]) for (const { name, food, at, round, inside } of list) {
-      if (Math.hypot(at.x - her.at.wx, at.z - her.at.wz) > REACH.food) continue;
-      yield { sort: 'food', name, title: FOOD_NAMES[food], at, round, foe: '', food: inside ? 'That’s in the store already' : food === 'dew' || food === 'honeydew' || food === 'meat' ? '' : `${FOOD_NAMES[food]} can’t be brought home` };
-    }
-    // Pieces that somebody has dropped.
-    for (const t of link.things.values()) {
-      if (!isPiece(t.name) || t.by !== undefined || t.at === undefined) continue;
-      const at = v3(t.at[0] / STEPS_PER_CM, t.at[1] / STEPS_PER_CM, t.at[2] / STEPS_PER_CM);
-      if (Math.hypot(at.x - her.at.wx, at.z - her.at.wz) < REACH.thing) yield { sort: 'thing', name: t.name, title: 'Piece of meat', at, round: 0.3, foe: '', food: t.in === undefined ? '' : 'That’s in the store already' };
+    // In a world of her own the others are her helpers. In a room nobody is anybody's friend until there are groups, as on the map.
+    const alone = link.status.state === 'solo';
+    for (const o of link.others()) yield ant('player', alone)(o);
+    for (const o of [...guards.ants(), ...link.guardsAbout(), ...colony.ants(), ...link.matesAbout()]) {
+      if (Math.hypot(o.pose.at.wx - her.at.wx, o.pose.at.wz - her.at.wz) < REACH.ant + 10) yield ant('ant', alone || isMate(o.id) || isOwn(o.id, link.me))(o);
     }
   }
 
-  /** A seed that lies there. */
-  private lying(to: Vec3): Sighted | null {
-    const { link, detail } = this.options, spot = nearestSeed(detail.lying, { at: world(to.x, to.z), height: to.y }, Infinity, (name) => link.things.get(name)?.by !== undefined);
-    if (spot === null || Math.hypot(spot.at.wx - to.x, spot.height - to.y, spot.at.wz - to.z) > LIES || Math.hypot(spot.at.wx - this.her.at.wx, spot.at.wz - this.her.at.wz) > ORDERS.aim.thing) return null;
-    return { sort: 'thing', name: spot.name, title: 'Seed', at: v3(spot.at.wx, spot.height, spot.at.wz), round: Math.max(0.12, spot.round), foe: '', food: link.things.get(spot.name)?.in === undefined ? '' : 'That’s in the store already' };
+  private foodOf({ name, food, at, round, inside }: Offer): Target {
+    return {
+      sort: 'food', name, title: FOOD_NAMES[food], at, round, foe: '', stance: FOODS[food].fills === 'water' ? 'water' : 'use',
+      food: inside ? STORED : food === 'dew' || food === 'honeydew' || food === 'meat' ? '' : `${FOOD_NAMES[food]} can’t be brought home`,
+    };
   }
 
-  /** The same one, where it is by now, or null: it is gone. What stands or lies still is where it was. */
-  private where(aim: Aimed): Aimed | null {
-    if (aim.sort !== 'insect' && aim.sort !== 'ant' && aim.sort !== 'player') return aim;
-    let best: Sighted | null = null, least = Infinity;
-    for (const one of this.all()) {
+  private thingOf({ name, look, at, round, load }: Loose): Target | null {
+    const thing = load();
+    // What she can't lift is part of the ground to her.
+    if (thing === null || !this.options.loads.lifts(thing.load.mg)) return null;
+    const feeds = look === LOOK.seed || look === LOOK.meat;
+    return { sort: 'thing', name, title: look === LOOK.meat ? 'Piece of meat' : capital(wordOf(thing.load)), at, round, foe: '', stance: 'use', food: !feeds ? NO_FOOD : this.options.link.things.get(name)?.in === undefined ? '' : STORED, mg: thing.load.mg, thing };
+  }
+
+  /** What is so near to her that it could be lit: food and water that are there to be had, and, with nothing in her jaws, whatever lies about. Not in the middle of a fight, nor up in the air, nor lying down. */
+  private closeBy({ far }: PointerFrame): readonly Close[] {
+    const { her } = this, { link, forage, dead, detail, loads } = this.options, now = link.worldMs(), at = v3(her.at.wx, her.height, her.at.wz), most = far * FARTHER, out: Close[] = [];
+    if (cockpit.foe || cockpit.holds || cockpit.repose !== 'up' || her.mode !== 'surface') return NOTHING;
+    for (const list of [forage.offers(), dead()]) for (const offer of list) {
+      if (Math.hypot(offer.at.x - at.x, offer.at.y - at.y, offer.at.z - at.z) - offer.round > most || !link.stock.has(offer.name, now)) continue;
+      out.push({ name: offer.name, at: offer.at, round: offer.round, less: 0, make: () => this.foodOf(offer) });
+    }
+    if (cockpit.grab === 'full') return out;
+    for (const l of looseAround(detail.lying, at, most)) {
+      const state = link.things.get(l.name), feeds = l.look === LOOK.seed || l.look === LOOK.meat;
+      if (state?.by !== undefined || (!feeds && Math.hypot(l.at.x - at.x, l.at.y - at.y, l.at.z - at.z) - l.round > most * COMMON_WITHIN)) continue;
+      out.push({ name: l.name, at: l.at, round: l.round, less: state?.in !== undefined ? LESS.stored : !feeds ? LESS.common : l.look === LOOK.seed && loads.wantsSeed ? LESS.wanted : 0, make: () => this.thingOf(l) });
+    }
+    return out;
+  }
+
+  /** A seed or a piece of meat that lies there, farther off than what is lit. */
+  private lying(to: Vec3): Target | null {
+    const { link, detail } = this.options, { her } = this, isNear = ({ x, y, z }: Vec3): boolean => Math.hypot(x - to.x, y - to.y, z - to.z) <= LIES && Math.hypot(x - her.at.wx, z - her.at.wz) <= ORDERS.aim.thing;
+    const foodAt = (name: string): string => (link.things.get(name)?.in === undefined ? '' : STORED), about = { sort: 'thing' as const, foe: '', stance: 'use' as const };
+    for (const { load, at } of detail.lying.lying.values()) {
+      const middle = v3(at.wx, at.height, at.wz);
+      if (load.look === LOOK.meat && isNear(middle)) return { ...about, name: load.name, title: 'Piece of meat', at: middle, round: Math.max(0.12, load.size), food: foodAt(load.name), mg: load.mg };
+    }
+    const spot = nearestSeed(detail.lying, { at: world(to.x, to.z), height: to.y }, Infinity, (name) => link.things.get(name)?.by !== undefined), middle = spot === null ? null : v3(spot.at.wx, spot.height, spot.at.wz);
+    return spot === null || middle === null || !isNear(middle) ? null : { ...about, name: spot.name, title: 'Seed', at: middle, round: Math.max(0.12, spot.round), food: foodAt(spot.name) };
+  }
+
+  /** The same one, where it is by now, or null: it is gone. What stands or lies still is where it was. Of a worm it is the part nearest to `line`, and without one the part that was marked. */
+  private where(aim: Target, line: Line | null = null): Target | null {
+    if (!ALIVE.has(aim.sort)) return aim;
+    let best: Target | null = null, least = Infinity;
+    for (const one of this.alive()) {
       if (one.name !== aim.name || one.sort !== aim.sort) continue;
-      const far = Math.hypot(one.at.x - aim.at.x, one.at.y - aim.at.y, one.at.z - aim.at.z);
+      const far = line === null ? Math.hypot(one.at.x - aim.at.x, one.at.y - aim.at.y, one.at.z - aim.at.z) : offLine(line, one.at).off;
       if (far >= least) continue;
       least = far;
       best = one;
@@ -208,4 +306,9 @@ export class Pointer {
   dispose(): void {
     this.ring.dispose();
   }
+}
+
+/** For her signals a pebble or a twig is the ground it lies on: "move here" goes there, and "gather" isn't about it. */
+export function forOrders(on: Target | null): Target | null {
+  return on !== null && on.food === NO_FOOD ? { sort: 'spot', name: '', title: 'This spot', at: on.at, round: 0.12, foe: '', food: '' } : on;
 }

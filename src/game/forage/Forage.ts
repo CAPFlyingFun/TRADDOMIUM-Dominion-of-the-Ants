@@ -1,6 +1,6 @@
 /**
- * FINDING FOOD AND WATER, for my own ant on my own phone: what there is round her, which of it her mouth is at, a quiet ring
- * on that, and the mouthful she asks the host for.
+ * FINDING FOOD AND WATER, for my own ant on my own phone: what there is round her, which of it her mouth is at, which is lit then
+ * (`aim/Highlight.ts`), and the mouthful she asks the host for.
  *
  * What is there is found bit by bit as she goes, the nearest first and a few things a frame, for a drop has to be set down on
  * whatever is really under it. Where it lies is worked out once and kept. Fast or high up nothing is looked for. How much is
@@ -14,10 +14,10 @@ import * as THREE from 'three';
 import { local, world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal, toWorld } from '../../engine/world/origin';
 import type { View } from '../../engine/view/View';
+import { offLine } from '../aim/contract';
 import type { AntView, JawWork } from '../ants/AntView';
 import type { AntBody } from '../ants/body';
 import { cockpit } from '../controls/cockpit';
-import { AimRing, TINT } from '../guide/AimRing';
 import type { GroundDetail } from '../ground/GroundDetail';
 import type { SurfaceWorld } from '../ground/surface';
 import { SolidList } from '../ground/solidBox';
@@ -85,6 +85,8 @@ const HANDED_IN = 0.4;
 const APART = 500;
 /** Dew is felt for from this high over the ground, cm. */
 const ABOVE = 2.5;
+/** A cm off the line through the crosshair counts like so much of one farther from her mouth, and what that is right on as if it were so much nearer, cm. */
+const AIMED = 0.6, AIMED_AT = 5;
 /** Seconds her head is down for a mouthful, and how wide her jaws open, body lengths. */
 const NOD = 0.38, GAPE = 0.06;
 const DOWN: Vec3 = Object.freeze({ x: 0, y: -1, z: 0 });
@@ -93,7 +95,6 @@ export class Forage {
   /** All of it that is drawn. */
   readonly group = new THREE.Group();
   private readonly drops = new DropsView();
-  private readonly ring = new AimRing(TINT.food);
   private plants: readonly Offer[] = [];
   /** All that was looked over, by name: what there is, or null. Never twice, or a drop would be set down on itself. */
   private readonly known = new Map<string, Offer | null>();
@@ -133,7 +134,7 @@ export class Forage {
 
   constructor(private readonly options: ForageOptions) {
     this.group.name = 'food and water';
-    this.group.add(this.drops.mesh, this.ring.mesh);
+    this.group.add(this.drops.mesh);
   }
 
   /** What her jaws are busy with, or null. */
@@ -147,9 +148,13 @@ export class Forage {
   /** Of animals that were brought down: where there is something to eat of them (`harvest/`). Written by the world. */
   carcass: readonly Offer[] = [];
 
-  /** What her mouth is at, or null. */
+  /** What her mouth is at, or null; and where on it. */
   get at(): Offer | null {
     return this.near;
+  }
+
+  get touches(): Vec3 {
+    return this.touch;
   }
 
   /** Once a frame, when she has moved and is where she is drawn. Returns what there is to say, or ''. */
@@ -314,14 +319,14 @@ export class Forage {
   // ---- What she is at --------------------------------------------------------------
 
   private pick(idle: boolean, reach: number, dt: number): void {
-    const { link, home } = this.options, { mouth } = this;
+    const { link, home } = this.options, { mouth } = this, { line, on } = cockpit.sees;
     let best: Offer | null = null, least = Infinity, bestHas = false;
     if (!idle) {
       for (const list of [home.deep ? this.store : this.plants, home.deep ? [] : this.shown.map((s) => s.offer), home.inside ? this.store : [], home.inside ? this.grain : [], this.brought, this.carcass]) for (const o of list) {
         const gap = gapTo(o, mouth);
         if (gap > reach) continue;
-        // What she has before her comes before what is beside her or behind, and one with something in it before an empty one.
-        const has = link.stock.has(o.name, link.worldMs()), { x, y, z } = touchOf(o, mouth, this.touch), way = set(this.way, x - mouth.x, y - mouth.y, z - mouth.z), far = Math.hypot(way.x, way.y, way.z), aside = far < 1e-3 ? 0 : 1 - dot(way, this.ahead) / far, score = Math.max(0, gap) + aside * reach * 0.5;
+        // One with something in it comes before an empty one, then what the crosshair is on, then what she has before her before what is beside her or behind, and of several like that the one nearest to the crosshair.
+        const has = link.stock.has(o.name, link.worldMs()), { x, y, z } = touchOf(o, mouth, this.touch), way = set(this.way, x - mouth.x, y - mouth.y, z - mouth.z), far = Math.hypot(way.x, way.y, way.z), aside = far < 1e-3 ? 0 : 1 - dot(way, this.ahead) / far, score = Math.max(0, gap) + aside * reach * 0.5 + (line === null ? 0 : Math.max(0, offLine(line, o.at).off - o.round) * AIMED) - (o.name === on?.name ? AIMED_AT : 0);
         if ((bestHas && !has) || (bestHas === has && score >= least)) continue;
         best = o;
         least = score;
@@ -386,21 +391,14 @@ export class Forage {
   // ---- The picture ------------------------------------------------------------------
 
   /** Before the picture is taken. `under`: nothing outside the nest is in it. */
-  look(view: View, camera: THREE.Camera, length: number, under: boolean): void {
+  look(view: View, under: boolean): void {
     const { home } = this.options;
     this.drops.draw(this.shown.filter((s) => (s.offer.inside ? home.inside : !under)), view);
-    const { near, ring, touch } = this;
-    // Not while the buttons are for something else.
-    if (near === null || !cockpit.aims.food) return ring.look(null, 0, camera);
-    // Round the whole of a drop. On something bigger, and on an animal, it only shows the spot.
-    const whole = !near.flat && near.round < length && near.along === undefined;
-    ring.look(whole ? near.at : touch, whole ? near.round * 1.18 + length * 0.05 : length * 0.22, camera);
   }
 
   dispose(): void {
     this.options.detail.setDrops(null);
     this.drops.dispose();
-    this.ring.dispose();
     this.group.removeFromParent();
   }
 }

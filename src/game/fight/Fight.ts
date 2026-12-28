@@ -41,7 +41,7 @@ import type { Remains } from '../harvest/contract';
 import type { Insects } from '../insects/Insects';
 import type { Led } from '../insects/worm/WormView';
 import { WILD } from '../insects/wild';
-import { insectName, insectParts } from '../life/names';
+import { insectIdOf, insectName, insectParts } from '../life/names';
 import type { HomeNest } from '../nest/HomeNest';
 import type { WorldLink } from '../net/link';
 import { TrailPath } from '../trail/path';
@@ -336,7 +336,7 @@ export class Fight {
       const { elements: e } = this.head, at = toWorld(local(e[12], e[14]));
       set(this.mouth, at.wx, e[13], at.wz);
     }
-    const hold = holds.at(me), reach = reachOf('bite', length), only = hold?.id ?? null;
+    const hold = holds.at(me), reach = reachOf('bite', length), only = hold?.id ?? this.pointedAt();
     // What is dead is no foe any more: it is food.
     const alive = (t: Touch | null): Touch | null => (t !== null && t.id === this.foe?.id && this.foe.prey.mood === 'dead' ? null : t);
     const before = idle ? null : alive(worms.touch(world(this.mouth.x, this.mouth.z), this.mouth.y, FIGHT.aims, only));
@@ -370,6 +370,12 @@ export class Fight {
     const { said } = this;
     this.said = '';
     return said;
+  }
+
+  /** Of several that her jaws could go for, the one the crosshair is on (`aim/contract.ts`). Null: whichever is nearest. */
+  private pointedAt(): string | null {
+    const { mouth, options: { insects: { worms } } } = this, { on } = cockpit.sees, id = on?.sort === 'insect' ? insectIdOf(on.name) : null;
+    return id !== null && worms.touch(world(mouth.x, mouth.z), mouth.y, FIGHT.aims, id) !== null ? id : null;
   }
 
   /** Is that before her, the way she faces? */
@@ -475,7 +481,7 @@ export class Fight {
    * that isn't here: only what she fights counts. False: there is no going for that one, or there is another they are at.
    */
   calledAbout(name: string, why: Exclude<Cause, 'hers'> = 'called'): boolean {
-    const parts = insectParts(name), id = parts === null ? '' : `${parts.species}:${parts.cx},${parts.cz}:${parts.n}`, { target, options: { insects } } = this;
+    const parts = insectParts(name), id = insectIdOf(name) ?? '', { target, options: { insects } } = this;
     if (this.alive || (target !== null && (name === '' || why === 'prowls'))) {
       if (name !== '' && target !== id) return false;
       this.whys.add(why);

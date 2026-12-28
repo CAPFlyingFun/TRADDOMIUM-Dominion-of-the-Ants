@@ -23,6 +23,8 @@
  */
 import { putAway } from '../abilities/loadout';
 import { ABILITIES, ABILITY_IDS, isAbilityId, type AbilityId } from '../abilities/table';
+import type { Tag } from '../aim/Highlight';
+import { SQUARE } from '../aim/style';
 import { RUSH, type PaceId } from '../ants/paces';
 import { isDeed, pageAfter } from '../hotbar/bar';
 import { SHOWN, type HotbarBox, type SlotUse } from '../hotbar/contract';
@@ -31,7 +33,9 @@ import type { ActionId, Hands, KeyCode, KeysBox } from '../keys/contract';
 import { isAction, PlayerKeys } from '../keys/keys';
 import { Pad } from '../keys/Pad';
 import { MineBox } from '../mine';
+import { ORDERS } from '../orders/contract';
 import { Chooser, PICK as CHOICE, type Spot as SlotAt } from './Chooser';
+import { AimTag } from './AimTag';
 import { ALL_AIMS, cockpit, clearCockpit, hushed } from './cockpit';
 import { Crosshair, OPENS } from './Crosshair';
 import type { Point } from './design';
@@ -184,6 +188,7 @@ export class Controls {
   /** What she can tell others to do, and what she points at (`orders/`). */
   private readonly wheel: Wheel;
   private readonly cross = new Crosshair();
+  private readonly label = new AimTag();
   /** The finger that landed beside the wheel while that was open. */
   private aside: { readonly finger: number; readonly x: number; readonly y: number; readonly at: number } | null = null;
   private readonly buttons = new Map<ButtonId, HTMLButtonElement>();
@@ -476,7 +481,7 @@ export class Controls {
     // Last, so they lie over a stick that was put down close to them.
     layer.append(this.bar.element, picker.element);
     off.push(layout.track({ id: 'hotbar', label: 'Hotbar', element: this.bar.element, only: 'hotbar' }), layout.track({ id: 'paces', label: 'Speed', element: picker.element }));
-    layer.append(this.more.tray, this.chooser.element, this.cross.element, this.wheel.element);
+    layer.append(this.more.tray, this.chooser.element, this.label.element, this.cross.element, this.wheel.element);
     add('lock', ICONS.lock, 'Unlock', ring);
     off.push(layout.onChange(() => {
       this.measure();
@@ -534,6 +539,12 @@ export class Controls {
     return rest.x < glass.wide / 2 ? x < glass.wide * STICK_SIDE : x > glass.wide * (1 - STICK_SIDE);
   }
 
+  /** Something to be said over a thing in the world, or null. When the camera is in its place. */
+  tag(tag: Tag | null): void {
+    const { crosshair, crossSize } = this.mine.now, { eyes, behind } = ORDERS.cross;
+    this.label.put(hushed() || cockpit.editing || cockpit.signals.isOpen ? null : tag, this.glass, crosshair === 'off' ? null : { at: cockpit.firstPerson ? eyes : behind, round: (SQUARE * crossSize) / 200 });
+  }
+
   /** Which buttons there are and how they look. Writes to the page only when something changed. */
   private show(): void {
     const { flies, tooYoung, flying, spent, firstPerson, editing } = cockpit;
@@ -553,7 +564,7 @@ export class Controls {
     const { hands } = cockpit, touch = hands === 'touch', { mine: { now: own }, layout } = this, wings = flies && !tooYoung;
     this.wheel.show(!touch);
     // With a button for each thing there are no slots, and none for this: there the crosshair itself is what opens the wheel.
-    this.cross.show(cockpit.signals, own.crosshair, firstPerson, panelOpen || editing, touch && own.buttons === 'each');
+    this.cross.show({ sees: cockpit.sees, signals: cockpit.signals, mine: own, firstPerson, still: panelOpen || editing, opens: touch && own.buttons === 'each' });
     layout.suit({ buttons: touch ? own.buttons : 'hotbar', slots: SHOWN[hands], wings, grown: cockpit.grown && !(editing && cockpit.examples), screen: own.screen });
     const one = layout.fit.buttons === 'hotbar';
     this.layout.turn(air ? 'air' : 'ground');
@@ -894,7 +905,8 @@ export class Controls {
   /** What there is before her, and what of it can be seen (`cockpit.aims`). Once a frame. */
   private leadOn(air: boolean, editing: boolean): void {
     const { leading } = this;
-    if (editing) leading.now = air ? leadOf({ ...cockpit, repose: 'up', foe: false, flying: true, eat: null, grab: 'none' }) : NOTHING;
+    cockpit.holds = cockpit.abilities.is('grip', 'active');
+    if (editing) leading.now = air ? leadOf({ ...cockpit, repose: 'up', foe: false, holds: false, flying: true, eat: null, grab: 'none' }) : NOTHING;
     else leading.step(cockpit, { held: LEADS.some((id) => this.isOn(id)), speed: cockpit.speed, at: performance.now() });
     const { main: { verb }, other } = leading.now, food = verb === 'eat' || verb === 'drink' || other?.verb === 'eat' || other?.verb === 'drink', things = verb === 'grab' || verb === 'harvest' || other?.verb === 'grab' || other?.verb === 'harvest';
     const { aims } = cockpit, foe = verb === 'strike';
@@ -914,6 +926,10 @@ export class Controls {
       case 'eat': case 'drink': return void (this.eat = true);
       case 'grab': case 'harvest': case 'drop': case 'deposit': return void (this.grab = true);
       case 'land': return void (this.fly = true);
+      // Pressed once more, a grip lets go.
+      case 'release':
+        cockpit.abilities.press('grip');
+        return cockpit.abilities.letGo('grip');
       case 'sleep': return this.lieDown();
       case 'wake': return cockpit.repose === 'sleep' ? this.lieDown() : void (this.wake = true);
       default:

@@ -7,6 +7,7 @@
  * `dials` are the numbers with a slider; the rest are choices.
  */
 import { isPaceId, PACES, type PaceId } from './ants/paces';
+import { AMBER, CROSS_STYLES, PALE_GOLD, readColor, type CrossStyle } from './aim/style';
 import candidates from './data/candidates.json';
 import { isAntDetail, isFpsLimit, isLevel, isShadowChoice, PRESETS, type AntDetail, type FpsLimit, type MyGraphics } from './graphics';
 import { isTextureChoice } from './ground/materials';
@@ -50,6 +51,14 @@ export interface MyDials {
   readonly pitchSense: number;
   /** How loud the sounds of the island are, % (`sound/`). */
   readonly ambience: number;
+  /** The crosshair (`aim/style.ts`): how big it is and how clearly it shows, %, and how thick its lines are and the dark edge round them, px. */
+  readonly crossSize: number;
+  readonly crossOpacity: number;
+  readonly crossLine: number;
+  readonly crossEdge: number;
+  /** The light round what she could use (`aim/Highlight.ts`): how strong it is, %, and how near to her that has to be, cm. */
+  readonly glowStrength: number;
+  readonly glowFar: number;
 }
 
 export interface MySettings extends MyDials, MyGraphics, ReachChoice {
@@ -112,11 +121,24 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   /** Where the middle of the screen points, for her signals (`orders/`): is it shown? And how far behind her those who follow are to keep. */
   readonly crosshair: CrosshairShown;
   readonly followFar: FarId;
+  /** Its shape and its colour, and whether it takes the colour of what it is on. */
+  readonly crossStyle: CrossStyle;
+  readonly crossColor: string;
+  readonly crossTones: boolean;
+  /** Is there a light round what she could use, its colour, and what is said beside it. */
+  readonly glow: GlowShown;
+  readonly glowColor: string;
+  readonly tagName: boolean;
+  readonly tagWeight: boolean;
+  readonly tagFar: boolean;
 }
 
-/** `target`: only while there is somebody or something alive on it. Whatever is picked here, the wheel goes for what is in the middle. */
-export const CROSSHAIRS = [{ id: 'on', label: 'On' }, { id: 'target', label: 'Only on a target' }, { id: 'off', label: 'Off' }] as const;
+/** `target`: only while there is somebody or something on it. Whatever is picked here, the wheel goes for what is in the middle. */
+export const CROSSHAIRS = [{ id: 'on', label: 'Always on' }, { id: 'target', label: 'On target only' }, { id: 'off', label: 'Off' }] as const;
 export type CrosshairShown = (typeof CROSSHAIRS)[number]['id'];
+/** `near`: also round the one thing near her that is most worth it. `reach`: only round what a button would do something with now. */
+export const GLOWS = [{ id: 'near', label: 'Nearby' }, { id: 'reach', label: 'In reach only' }, { id: 'off', label: 'Off' }] as const;
+export type GlowShown = (typeof GLOWS)[number]['id'];
 
 export const MAP_UPS = [{ id: 'north', label: 'North up' }, { id: 'heading', label: 'Track up' }] as const;
 export type MapUp = (typeof MAP_UPS)[number]['id'];
@@ -169,6 +191,12 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('tiltSense', 'Yaw, left and right', '%', 100, 30, 300, 10),
   dial('pitchSense', 'Pitch, up and down', '%', 100, 30, 300, 10),
   dial('ambience', 'Ambient sounds', '%', 70, 0, 100, 5),
+  dial('crossSize', 'Size', '%', 100, 50, 200, 5),
+  dial('crossOpacity', 'Opacity', '%', 65, 10, 100, 5),
+  dial('crossLine', 'Line thickness', 'px', 2, 1, 5, 0.5),
+  dial('crossEdge', 'Dark outline', 'px', 1, 0, 3, 0.5),
+  dial('glowStrength', 'Brightness', '%', 100, 30, 200, 10),
+  dial('glowFar', 'How near', 'cm', 7, 3, 15, 1),
 ]);
 
 const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
@@ -177,6 +205,7 @@ export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, controller: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
   minimap: true, mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'ant', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false, crosshair: 'on', followFar: 'normal',
+  crossStyle: 'cross', crossColor: AMBER, crossTones: true, glow: 'near', glowColor: PALE_GOLD, tagName: true, tagWeight: true, tagFar: false,
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -215,11 +244,14 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (TOUCH_SHOWN.some((c) => c.id === from.touchShown)) out.touchShown = from.touchShown;
   if (BUTTON_SETS.some((c) => c.id === from.buttons)) out.buttons = from.buttons as Buttons;
   if (from.screen === 'auto' || SCREENS.some((d) => d.id === from.screen)) out.screen = from.screen as string;
-  for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
+  for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth', 'crossTones', 'tagName', 'tagWeight', 'tagFar'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
   for (const id of ['mapUp', 'bigUp'] as const) if (MAP_UPS.some((c) => c.id === from[id])) out[id] = from[id];
   for (const id of ['herSmall', 'herBig'] as const) if (HER_SHOWN.some((c) => c.id === from[id])) out[id] = from[id];
   if (MAP_SHAPES.some((c) => c.id === from.mapShape)) out.mapShape = from.mapShape;
   if (CROSSHAIRS.some((c) => c.id === from.crosshair)) out.crosshair = from.crosshair;
+  if (CROSS_STYLES.some((c) => c.id === from.crossStyle)) out.crossStyle = from.crossStyle;
+  if (GLOWS.some((c) => c.id === from.glow)) out.glow = from.glow;
+  for (const id of ['crossColor', 'glowColor'] as const) out[id] = readColor(from[id]) ?? out[id];
   if ((FAR_IDS as readonly unknown[]).includes(from.followFar)) out.followFar = from.followFar;
   for (const id of ['foodSmall', 'foodBig'] as const) if (FOOD_SHOWN.some((c) => c.id === from[id])) out[id] = from[id];
   return Object.freeze(out as unknown as MySettings);

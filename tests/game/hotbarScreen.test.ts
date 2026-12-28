@@ -14,7 +14,7 @@ import { grownLife } from '../../src/game/life/life';
 import { MineBox } from '../../src/game/mine';
 import { SettingsBox } from '../../src/game/settings';
 
-const NOTHING: Before = { repose: 'up', foe: false, flying: false, eat: null, eatDim: false, eatStore: false, grab: 'none', cuts: false, stores: false };
+const NOTHING: Before = { repose: 'up', foe: false, holds: false, flying: false, eat: null, eatDim: false, eatStore: false, grab: 'none', cuts: false, stores: false };
 const says = (more: Partial<Before>): string[] => {
   const { main, other } = leadOf({ ...NOTHING, ...more });
   return [main, ...(other === null ? [] : [other])].map((c) => c.verb + (c.dim ? '?' : ''));
@@ -30,6 +30,9 @@ describe('what the big button does, and the pill beside it', () => {
   });
   it('is her attack with an animal before her, whatever else lies about', () => {
     expect([says({ foe: true, grab: 'ready' }), says({ foe: true, grab: 'heavy' }), says({ foe: true, eat: 'drink', grab: 'ready' }), says({ foe: true, eat: 'eat', eatDim: true })]).toEqual([['strike'], ['strike'], ['strike', 'drink'], ['strike']]);
+  });
+  it('lets go of an animal she hangs on to, with the pill beside her bite', () => {
+    expect([says({ foe: true, holds: true }), says({ foe: true, holds: true, eat: 'eat' }), says({ holds: true, grab: 'ready' })]).toEqual([['strike', 'release'], ['strike', 'release'], ['strike', 'release']]);
   });
   it('lands her up in the air, and lets her drop what she carries there', () => {
     expect([says({ flying: true }), says({ flying: true, grab: 'full' })]).toEqual([['land'], ['land', 'drop']]);

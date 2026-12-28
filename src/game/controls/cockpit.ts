@@ -10,6 +10,7 @@
  * Pure.
  */
 import { Abilities } from '../abilities/Abilities';
+import { seesNothing, type Seen } from '../aim/contract';
 import type { Repose } from '../ants/repose';
 import type { Hands } from '../keys/contract';
 import { Signals } from '../orders/Signals';
@@ -71,6 +72,8 @@ export interface Cockpit {
   eatStore: boolean;
   /** Written by the world: an animal she could go for is before her, or she is at it. */
   foe: boolean;
+  /** Written by the controls: she hangs on to something by her jaws. */
+  holds: boolean;
   /** Written by the controls: which of what is before her the buttons are for just now, so that only that is marked (`forage/`, `carry/`, `fight/`). */
   aims: Aims;
   /** What a mouthful out of her second stomach would be now, or null: it holds nothing she is short of. */
@@ -79,7 +82,9 @@ export interface Cockpit {
   hands: Hands;
   /** What she can do, and where she is with each of it: the buttons and the keys press, whoever carries it out answers, and all of them read (`abilities/Abilities.ts`). */
   abilities: Abilities;
-  /** What the crosshair is on, who would hear her, and what she has said (`orders/Signals.ts`): the world writes, the wheel picks. */
+  /** What she looks at and what there is near her, for everybody who goes by that (`aim/contract.ts`). Written by the world. */
+  sees: Seen;
+  /** What the wheel goes for, who would hear her, and what she has said (`orders/Signals.ts`): the world writes, the wheel picks. */
   signals: Signals;
   /** Written by the world: she stands at a beacon or at her own nest, and knows a way from there. And by the button: she wants to see where to. */
   travel: boolean;
@@ -93,7 +98,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), signals: new Signals(), travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

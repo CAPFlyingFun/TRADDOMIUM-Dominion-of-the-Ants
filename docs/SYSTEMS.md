@@ -55,6 +55,12 @@ what she has = caste at her stage × species × points
 - **Paid once.** Whatever pays has a name that is remembered for as long as it could be claimed again: a quest’s id with its day or its round, an animal’s name with its generation, a first time.
 - A share of the next level is worked out when it is paid, never when the quest is taken on.
 
+## Pointing at things
+
+- What the crosshair is on and what is near her is worked out once, by `scene/Pointer.ts`, and read from `cockpit.sees` (`aim/contract.ts`). Whoever needs to know what she means reads that and casts no line of his own.
+- Something new that can be pointed at is one more list of `Target`s in the Pointer, with a `stance`, and the crosshair’s colour, the light, the words and the wheel all follow from that.
+- What is lit in her reach is what the button takes. Whoever makes a new button marks what it is for through `aim/Highlight.ts`.
+
 ## Orders and threats
 
 - Whoever walks an ant asks `orders/Obeying.ts` what she was told, and does what is most urgent first. A new behaviour goes into that order of urgency and doesn’t get one of its own.

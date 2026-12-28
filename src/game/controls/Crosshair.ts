@@ -1,8 +1,13 @@
 /**
- * THE CROSSHAIR: where the wheel's target comes from (`orders/Sight.ts`). Behind her it stands over her back, in the upper half of the screen, for she herself fills the
- * middle; out of her own eyes it is in the middle. On somebody or something alive it lights up and says who that is, and of her own what they have been told.
+ * THE CROSSHAIR: what it is on is what she looks at (`aim/contract.ts`), for her jaws, her bite and the wheel alike. Behind her it stands over her back, in the upper half of the screen, for she herself fills the
+ * middle; out of her own eyes it is in the middle. How it looks is hers to choose (`aim/style.ts`), and so is whether it takes the colour of what it is on.
+ *
+ * On somebody or something it lights up and says who or what that is: of her own what they have been told, of a thing what it weighs.
  */
-import type { CrosshairShown } from '../mine';
+import type { Seen, Target } from '../aim/contract';
+import { clearness, crossSvg, SQUARE, toneOf } from '../aim/style';
+import { tagWords } from '../aim/words';
+import type { MySettings } from '../mine';
 import { ORDERS, type Told } from '../orders/contract';
 import type { Signals } from '../orders/Signals';
 import { ICONS } from './icons';
@@ -10,6 +15,8 @@ import { SIGNAL } from './Wheel';
 
 /** What it is pressed as, where it is the button that opens the wheel. */
 export const OPENS = `${SIGNAL}open`;
+/** Milliseconds it has to rest on a thing before it says what that is: she passes over many. */
+const RESTS = 260;
 
 /** What one of hers is at by order, in a word or two, or ''. */
 export function toldWords(told: Told | null): string {
@@ -18,34 +25,75 @@ export function toldWords(told: Told | null): string {
   return [does, ORDERS.modes[mode].name].filter((w) => w !== '').join(' · ');
 }
 
+const isAlive = ({ sort }: Target): boolean => sort === 'insect' || sort === 'ant' || sort === 'player';
+
+export interface CrosshairFrame {
+  readonly sees: Seen;
+  readonly signals: Signals;
+  readonly mine: MySettings;
+  readonly firstPerson: boolean;
+  /** A panel is open, or the controls are being arranged. */
+  readonly still: boolean;
+  /** It is the button for the wheel as well, and then it is there whatever she wants to see of it. */
+  readonly opens?: boolean;
+}
+
 export class Crosshair {
   readonly element = document.createElement('div');
+  private readonly strokes = document.createElement('b');
   private readonly words = document.createElement('span');
   private shown = '';
+  private drawn = '';
+  private about = '';
+  private since = 0;
 
   constructor() {
     this.element.className = 'crosshair';
     this.element.hidden = true;
-    const strokes = 'M15 2.5v6.5M15 21v6.5M2.5 15H9M21 15h6.5M15 15h.01';
-    this.element.innerHTML = `<svg viewBox="0 0 30 30"><path d="${strokes}"/><path d="${strokes}"/></svg>`;
     const opens = document.createElement('i');
     opens.innerHTML = ICONS.signal;
-    this.element.append(this.words, opens);
+    this.element.append(this.strokes, this.words, opens);
   }
 
-  /** Once a frame. `still`: a panel is open, or she is being arranged. `opens`: it is the button for the wheel as well, and then it is there whatever she wants to see of it. */
-  show(signals: Signals, want: CrosshairShown, firstPerson: boolean, still: boolean, opens = false): void {
-    const { live, isOn, isOpen, near } = signals, alive = live !== null && (live.sort === 'insect' || live.sort === 'ant' || live.sort === 'player'), strokes = want === 'on' || (want === 'target' && alive), there = isOn && !isOpen && !still && (strokes || opens);
-    const mine = alive && live.sort === 'ant' ? near.find(({ name }) => name === live.name) : undefined, told = mine === undefined ? '' : toldWords(mine.told), words = alive && strokes ? [live.title, told].filter((w) => w !== '').join(' · ') : '', shown = `${there} ${firstPerson} ${words} ${strokes} ${opens}`;
+  /** Once a frame. */
+  show({ sees, signals, mine, firstPerson, still, opens: button = false }: CrosshairFrame): void {
+    const { on } = sees, isOn = on !== null && on.sort !== 'spot', opens = button && signals.isOn, strokes = mine.crosshair === 'on' || (mine.crosshair === 'target' && isOn), there = sees.isOn && !signals.isOpen && !still && (strokes || opens);
+    const words = strokes && isOn ? this.wordsFor(on, sees, signals, mine) : '', tone = toneOf(mine, isOn ? on.stance : undefined), shown = `${there} ${strokes} ${isOn} ${firstPerson} ${opens} ${tone} ${words}`;
+    this.draw(mine);
     if (shown === this.shown) return;
     this.shown = shown;
     this.element.hidden = !there;
     this.element.style.top = `${100 * (firstPerson ? ORDERS.cross.eyes : ORDERS.cross.behind)}%`;
-    this.element.classList.toggle('is-on', alive && strokes);
+    this.element.classList.toggle('is-on', isOn && strokes);
     this.element.classList.toggle('is-bare', !strokes);
     this.element.classList.toggle('is-button', opens);
+    this.element.classList.toggle('is-eyes', firstPerson);
+    this.strokes.style.color = tone;
+    this.strokes.style.opacity = clearness(mine.crossOpacity, isOn).toFixed(2);
     if (opens) this.element.dataset.button = OPENS;
     else delete this.element.dataset.button;
     this.words.textContent = words;
+  }
+
+  /** What it is on, in words. Who is alive is named at once, and a thing when it has rested on it for a moment. */
+  private wordsFor(on: Target, { far }: Seen, { near }: Signals, mine: MySettings): string {
+    const now = performance.now();
+    if (on.name !== this.about) {
+      this.about = on.name;
+      this.since = now;
+    }
+    if (!isAlive(on)) return now - this.since < RESTS ? '' : tagWords(on, far, mine);
+    const hers = on.sort === 'ant' ? near.find(({ name }) => name === on.name) : undefined;
+    return [on.title, hers === undefined ? '' : toldWords(hers.told)].filter((w) => w !== '').join(' · ');
+  }
+
+  /** Its shape and size, when she has chosen another. */
+  private draw(mine: MySettings): void {
+    const { crossStyle, crossSize, crossLine, crossEdge, crossOpacity } = mine, drawn = `${crossStyle} ${crossSize} ${crossLine} ${crossEdge} ${crossOpacity}`;
+    if (drawn === this.drawn) return;
+    this.drawn = drawn;
+    this.shown = '';
+    this.strokes.innerHTML = crossSvg(mine);
+    this.element.style.setProperty('--across', `${(SQUARE * crossSize) / 100}px`);
   }
 }

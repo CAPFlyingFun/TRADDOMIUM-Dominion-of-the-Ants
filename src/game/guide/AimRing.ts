@@ -1,21 +1,69 @@
 /**
- * THE QUIET RING round what the big button is for just now: food and water, or the spot on an animal her jaws are for. What she could pick up has a shining
- * rim of its own instead (`ground/MovedView.ts`). It always faces the eye, and lies over everything.
+ * THE QUIET RING round food and water, round the spot on an animal her jaws are for, and round whom she points at. What she could pick up has a shining rim of its own besides (`ground/MovedView.ts`).
+ * A fine line with a soft light on either side of it, as fine round something big as round something small. It always faces the eye, and lies over everything.
  */
 import * as THREE from 'three';
 import { world } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import type { Vec3 } from '../vec';
 
-export const TINT = Object.freeze({ food: 0xffe2a6, foe: 0xff8a4c });
+export const TINT = Object.freeze({ foe: 0xff8a4c });
+
+/** Points: how wide the line is, how far its light goes, and how strong that is against the line. */
+const LINE = 1.8, SOFT = 5, LIGHT = 0.42;
+/** How big the square is it is drawn in, against the ring: there has to be room for the light round a small one. */
+const ROOM = 1.8;
+
+interface Uniforms extends Record<string, THREE.IUniform> {
+  readonly uColor: THREE.IUniform<THREE.Color>;
+  readonly uMuch: THREE.IUniform<number>;
+  /** Dots to a point. */
+  readonly uDots: THREE.IUniform<number>;
+}
 
 export class AimRing {
-  readonly mesh: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly uniforms: Uniforms;
 
-  constructor(color: number) {
-    this.mesh = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  constructor(color: THREE.ColorRepresentation) {
+    this.uniforms = { uColor: { value: new THREE.Color(color) }, uMuch: { value: 0.6 }, uDots: { value: 1 } };
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * ROOM, 2 * ROOM), new THREE.ShaderMaterial({
+      uniforms: this.uniforms, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: /* glsl */ `
+        varying vec2 vAt;
+        void main() {
+          vAt = position.xy;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        uniform float uMuch;
+        uniform float uDots;
+        varying vec2 vAt;
+        void main() {
+          float far = length(vAt);
+          // How far from the line, in points.
+          float off = abs(far - 1.0) / max(fwidth(far), 1e-5) / uDots;
+          float line = 1.0 - smoothstep(${(LINE / 2 - 0.4).toFixed(2)}, ${(LINE / 2 + 0.6).toFixed(2)}, off);
+          float much = max(line, ${LIGHT.toFixed(2)} * exp(-off / ${SOFT.toFixed(1)})) * (1.0 - smoothstep(${(ROOM - 0.35).toFixed(2)}, ${ROOM.toFixed(2)}, far));
+          if (much < 0.004) discard;
+          gl_FragColor = vec4(uColor, much * uMuch);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.mesh.onBeforeRender = (gl) => { this.uniforms.uDots.value = gl.getPixelRatio(); };
     this.mesh.renderOrder = 5;
     this.mesh.visible = false;
+  }
+
+  set color(to: THREE.ColorRepresentation) {
+    this.uniforms.uColor.value.set(to);
+  }
+
+  /** How clearly it shows just now, 0..1. */
+  get much(): number {
+    return this.mesh.visible ? this.uniforms.uMuch.value : 0;
   }
 
   /** Before the picture is taken. Null: there is nothing. `at`: x = wx, y = height, z = wz. */
@@ -27,7 +75,7 @@ export class AimRing {
     mesh.position.set(lx, at.y, lz);
     mesh.quaternion.copy(camera.quaternion);
     mesh.scale.setScalar(round);
-    mesh.material.opacity = opacity;
+    this.uniforms.uMuch.value = opacity;
   }
 
   dispose(): void {

@@ -1,6 +1,6 @@
 /**
  * HER SIGNALS, ON HER OWN PHONE: what the crosshair is on, who would hear her, and what she has just said (`contract.ts` for what all of it means). The world writes what
- * there is to see and to hear (`Sight.ts`), the wheel shows it and picks (`controls/Wheel.ts`), and the world sends what was picked. There is one of these, in the cockpit.
+ * there is to see and to hear (`scene/Pointer.ts`), the wheel shows it and picks (`controls/Wheel.ts`), and the world sends what was picked. There is one of these, in the cockpit.
  *
  * THE TARGET IS LOCKED WHEN THE WHEEL OPENS and stays that one until it closes, however the picture turns meanwhile.
  *
@@ -9,18 +9,13 @@
  *
  * Pure.
  */
+import type { Target } from '../aim/contract';
 import type { AntKindId } from '../ants/kinds';
 import { ORDERS, type AimAt, type Command, type FarId, type ModeId, type OrderId, type Told, type WhoId } from './contract';
 import { whyNot, whyNotShe } from './rules';
 
-/** What the crosshair is on, and what this phone knows of it that the host doesn't. */
-export interface Aimed extends AimAt {
-  /** How far round its middle it goes, cm. */
-  readonly round: number;
-  /** Why nobody can attack it, or bring it home, or ''. */
-  readonly foe: string;
-  readonly food: string;
-}
+/** What the crosshair is on, and what this phone knows of it that the host doesn't (`aim/contract.ts`). */
+export type Aimed = Target;
 
 /** Somebody who might hear her. */
 export interface Near {

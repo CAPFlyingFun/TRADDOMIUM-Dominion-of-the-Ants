@@ -24,6 +24,7 @@ import { ANT_KIND_IDS, ANT_KINDS, type AntKindId, bodyLength, flightSpeedOf, spr
 import { allowedSpeed, easyPace, levelAt, levelOf, PACES } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
 import { tire } from '../ants/stamina';
+import { Highlight } from '../aim/Highlight';
 import { Loads } from '../carry/Loads';
 import { Colony } from '../colony/Colony';
 import { COLONY, isMate, QUIET, type CallNow } from '../colony/contract';
@@ -67,7 +68,7 @@ import { Carcasses } from '../harvest/Carcasses';
 import { Forage } from '../forage/Forage';
 import type { Offer } from '../forage/offers';
 import { placesOf, type Aim } from '../guide/aims';
-import { Guide, type Prey } from '../guide/Guide';
+import { FOOD_NAMES, Guide, type Prey } from '../guide/Guide';
 import { MarkView } from '../guide/MarkView';
 import { Insects, type InsectsOptions } from '../insects/Insects';
 import { seePast } from '../insects/worm/skin';
@@ -276,6 +277,7 @@ export class World {
   private readonly offObeyed: () => void;
   /** What she points at, and who hears her (`orders/`). */
   private readonly pointer: Pointer;
+  private readonly highlight: Highlight;
   private readonly offMine: () => void;
   private readonly offSettings: () => void;
   private readonly blur: SpeedBlur;
@@ -459,7 +461,8 @@ export class World {
       path: () => this.trailGround, gauge: (kind) => this.measures.get(kind)?.gauge(link.settings.now) ?? null, hunt: () => this.fight?.hunt ?? null, harvest: () => this.carcasses, sets: (name) => void this.fight?.calledAbout(name, 'ordered'), tunnel: () => (this.fight?.burrow.open === true ? this.fight.burrow : null), besides: () => this.guards.walkers,
     });
     this.guards = new Guards({ link, colony: this.colony, hunt: () => this.fight?.hunt ?? null, sets: (name) => void this.fight?.calledAbout(name, 'ordered') });
-    this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, detail: this.detail, forage: this.forage, surface: this.surface, insects: this.insects, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
+    this.highlight = new Highlight(this.detail, this.scene);
+    this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, detail: this.detail, forage: this.forage, loads: this.loads, surface: this.surface, insects: this.insects, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
     this.maps = new Maps({
       land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },
       known: this.known, shelf: options.shelf, base: import.meta.env.BASE_URL, look: options.look ?? 'natural', below: () => this.below, home: () => link.life.home, design: () => link.settings.now.nestDesign,
@@ -801,7 +804,8 @@ export class World {
     this.battle(down, length, settings, dt);
     this.harvest(dt);
     this.stir(others, dt);
-    this.pointer.update({ her: body, dt, camera: this.passes.near, firstPerson: this.camera.firstPerson, isOn: this.closed === null && !down && this.life.journey === null && !cockpit.testing, under: this.under });
+    const sees = !down && this.life.journey === null && !cockpit.testing;
+    this.pointer.update({ her: body, dt, camera: this.passes.near, firstPerson: this.camera.firstPerson, sees, signals: sees && this.closed === null, under: this.under, far: this.mine.now.glowFar });
     const { all: aims, marked } = this.aimsOf(down || cockpit.testing, settings, dt);
     this.guideMarks.update({ aims: marked, her: body, eye: this.passes.near.position, dt });
     this.trails.update(aims, body, this.home.hasIn(body), dt);
@@ -1432,9 +1436,14 @@ export class World {
     // What she carries goes with her into the nest. The rest of it stays outside, and nobody asks what of it is in view.
     detail.look(view, sight);
     const length = bodyLength(this.body, this.options.link.settings.now);
-    this.forage.look(view, near, length, this.under);
+    this.forage.look(view, this.under);
     this.fight?.look(near, length);
-    this.pointer.look(near, this.mine.now.crosshair !== 'off');
+    this.pointer.look(near, this.mine.now);
+    const { aims, sees } = cockpit, tastes = aims.food ? this.forage.at : null;
+    this.controls.tag(this.highlight.look({
+      camera: near, her: this.body, length, sees, mine: this.mine.now, wantsSeed: this.loads.wantsSeed,
+      grabs: aims.things ? this.loads.lit : null, tastes: tastes === null ? null : { offer: tastes, title: FOOD_NAMES[tastes.food], touch: this.forage.touches },
+    }));
     if (this.under) return;
     island.terrain.look(view);
     sight.cut(island.objects.group, island.objects.work.refreshes, view, detail.shades());
@@ -1625,6 +1634,7 @@ export class World {
     this.offNo();
     this.offObeyed();
     this.pointer.dispose();
+    this.highlight.dispose();
     this.offFelled();
     this.helpers?.dispose();
     this.colony.dispose();

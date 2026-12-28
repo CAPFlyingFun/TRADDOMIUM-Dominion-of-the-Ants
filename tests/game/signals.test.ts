@@ -2,6 +2,8 @@
 /** Her signals on her own phone (Joshua, 2026-12-28): what the crosshair is on, the wheel under a thumb and with keys, and what comes out of it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorldPoint } from '../../src/engine/world/coords';
+import type { Target } from '../../src/game/aim/contract';
+import { meets, Sight } from '../../src/game/aim/Sight';
 import { toldWords } from '../../src/game/controls/Crosshair';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
@@ -12,11 +14,10 @@ import { Hotbar } from '../../src/game/hotbar/Hotbar';
 import { PlayerKeys } from '../../src/game/keys/keys';
 import { MineBox, readMine } from '../../src/game/mine';
 import { ORDERS, type Told } from '../../src/game/orders/contract';
-import { meets, Sight, type Sighted } from '../../src/game/orders/Sight';
 import { RING, Signals, type Aimed, type Near } from '../../src/game/orders/Signals';
 import { v3, type Vec3 } from '../../src/game/vec';
 
-const thing = (sort: Aimed['sort'], title: string, at: Vec3, more: Partial<Aimed> = {}): Sighted => ({ sort, name: `${sort} ${title}`, title, at, round: 0.3, foe: '', food: '', ...more });
+const thing = (sort: Aimed['sort'], title: string, at: Vec3, more: Partial<Aimed> = {}): Target => ({ sort, name: `${sort} ${title}`, title, at, round: 0.3, foe: '', food: '', ...more });
 const WORM = thing('insect', 'Earthworm', v3(0, 0.4, 20)), FLY = thing('insect', 'Housefly', v3(4, 0.4, 20), { foe: 'Houseflys can’t be hunted yet' });
 const told = (more: Partial<Told> = {}): Told => ({ no: 1, by: 'a1', mode: 'assist', duty: 'free', far: 'normal', ...more });
 const near = (name: string, group: Near['group'], more: Partial<Near> = {}): Near => ({ name, called: name, kind: 'worker', group, told: null, far: 5, ...more });
@@ -124,7 +125,7 @@ describe('what the crosshair is on', () => {
     const d = v3(x - eye.x, y - eye.y, z - eye.z), l = Math.hypot(d.x, d.y, d.z);
     return v3(d.x / l, d.y / l, d.z / l);
   };
-  const sees = (all: readonly Sighted[], dir: Vec3, wall: Parameters<typeof ground>[0] = null, lying: Sighted | null = null): Aimed | null => new Sight({ surface: () => ground(wall), all: () => all, lying: () => lying }).look(eye, dir, her, 3);
+  const sees = (all: readonly Target[], dir: Vec3, wall: Parameters<typeof ground>[0] = null, lying: Target | null = null): Aimed | null => new Sight({ surface: () => ground(wall), all: () => all, lying: () => lying }).look({ from: eye, way: dir }, her, 3);
 
   it('is whatever lies nearest to the line, near enough to her, and else the ground', () => {
     expect(sees([WORM, FLY], to(0, 0.4, 20))?.title).toBe('Earthworm');
@@ -166,6 +167,11 @@ const tap = (id: string): void => {
   touch(window, 'pointerup');
   controls.read();
 };
+/** What the world would write: what she looks at, for everybody and for the wheel. */
+const looksAt = (on: Target | null): void => {
+  cockpit.signals.live = on;
+  Object.assign(cockpit.sees, { isOn: true, on, far: 5 });
+};
 const middle = (): string[] => ['b', 'span', 'i'].map((t) => one(`.wheel-mid ${t}`).textContent ?? '');
 const key = (code: string): boolean => {
   const e = new KeyboardEvent('keydown', { code, cancelable: true, bubbles: true });
@@ -187,7 +193,8 @@ describe('the wheel', () => {
     mine = new MineBox();
     layout = new LayoutBox();
     controls = new Controls(one('#app'), mine, layout, new PlayerKeys(), new Hotbar({ who: () => ({ kind: 'worker', growth: 1 }), world: () => ({ fantasyAbilities: 0 }), fought: () => Infinity }));
-    Object.assign(cockpit.signals, { isOn: true, me: 'a1', near: [...HERS, ...MATES], live: WORM, noHelp: 'There’s nothing dangerous near' });
+    Object.assign(cockpit.signals, { isOn: true, me: 'a1', near: [...HERS, ...MATES], noHelp: 'There’s nothing dangerous near' });
+    looksAt(WORM);
     controls.read();
   });
   afterEach(() => {
@@ -377,15 +384,15 @@ describe('the wheel', () => {
     expect([cross.hidden, cross.classList.contains('is-on'), cross.querySelector('span')!.textContent, cross.style.top]).toEqual([false, true, 'Earthworm', '36%']);
     expect(cross.dataset.button).toBeUndefined();
     cockpit.firstPerson = true;
-    cockpit.signals.live = { ...thing('ant', 'Clover', v3()), name: 'Clover' };
+    looksAt({ ...thing('ant', 'Clover', v3()), name: 'Clover' });
     cockpit.signals.near = [near('Clover', 'guardians', { told: told({ duty: 'stay' }) })];
     controls.read();
     expect([cross.querySelector('span')!.textContent, cross.style.top]).toEqual(['Clover · Stay · Assist', '50%']);
     mine.change({ crosshair: 'target' });
-    cockpit.signals.live = thing('spot', 'This spot', v3());
+    looksAt(thing('spot', 'This spot', v3()));
     controls.read();
     expect(cross.hidden).toBe(true);
-    cockpit.signals.live = WORM;
+    looksAt(WORM);
     controls.read();
     expect(cross.hidden).toBe(false);
     mine.change({ crosshair: 'off' });

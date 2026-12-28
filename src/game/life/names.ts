@@ -57,6 +57,12 @@ export function insectParts(name: string): { readonly species: string; readonly 
   return { species, cx, cz, n };
 }
 
+/** What such a one is called among the insects on this phone (`insects/`), or null: that is no name of an insect. */
+export function insectIdOf(name: string): string | null {
+  const p = insectParts(name);
+  return p === null ? null : `${p.species}:${p.cx},${p.cz}:${p.n}`;
+}
+
 /** What a source's name says, or null when it is no source's. */
 export function sourceParts(name: string): { readonly of: string; readonly x: number; readonly z: number; readonly i: number } | null {
   if (sortOf(name) !== 'source') return null;

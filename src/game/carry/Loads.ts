@@ -30,6 +30,7 @@
  */
 import * as THREE from 'three';
 import { local, world, type WorldPoint } from '../../engine/world/coords';
+import type { Grabs } from '../aim/Highlight';
 import { cockpit } from '../controls/cockpit';
 import { toLocal, toWorld } from '../../engine/world/origin';
 import type { AntView, JawWork } from '../ants/AntView';
@@ -43,7 +44,7 @@ import { inward, nearestOn, newPlace, outward, wordOf, type Load, type Place } f
 import { quaternionOf, type Mover } from '../ground/MovedView';
 import { fallen, fallSpeed, fallTime, turnOnto } from '../ground/settle';
 import type { SurfaceWorld } from '../ground/surface';
-import { LOOK } from '../ground/things';
+import { BALL, LOOK } from '../ground/things';
 import { siteAt } from '../nest/catalog';
 import { roomOf } from '../nest/plan';
 import type { RemoteAnt, WorldLink } from '../net/link';
@@ -147,7 +148,7 @@ export interface Task {
 const LOOK_EVERY = 0.1, ANSWER_WITHIN = 3;
 /** cm. Let go of from no higher than this, it is put down, not dropped. */
 const PUT_DOWN = 1;
-/** Seconds something has to be the likeliest before it gets its gold rim, and seconds the button stays lit after the last of them: running over gravel, both would flicker. */
+/** Seconds something has to be the likeliest before it is lit, and seconds the button stays lit after the last of them: running over gravel, both would flicker. */
 const STEADY = 0.18, LINGER = 0.4;
 /** What is handed in at the food store. */
 const BELONGS: ReadonlySet<unknown> = new Set([LOOK.seed, LOOK.meat]);
@@ -199,8 +200,10 @@ export class Loads {
   private words = '';
   /** A seed is what the quest she is at asks for: it comes before whatever else is in reach. Written by the world. */
   wantsSeed = false;
-  /** The one that has the rim round it: that is the one she gets. */
+  /** The one that has the light round it: that is the one she gets. */
   private marked: string | null = null;
+  /** The same, for whoever draws that (`aim/Highlight.ts`), or null. */
+  lit: Grabs | null = null;
   /** Not looking for anything: the stress test is on. */
   resting = false;
   private here: WorldPoint;
@@ -250,7 +253,7 @@ export class Loads {
     return this.mine === undefined ? '' : wordOf(this.mine.load);
   }
 
-  /** What has the rim round it and a tap on the button would pick up, in a word, or ''. */
+  /** What is lit and a tap on the button would pick up, in a word, or ''. */
   get offers(): string {
     if (this.cuts) return 'meat';
     // No lesson is about one that is in the store already.
@@ -305,7 +308,12 @@ export class Loads {
 
   /** By herself, or with the help of others who are here. */
   private canTake({ heavy, load }: Found): boolean {
-    return !heavy || load.mg <= this.together(this.link.settings.now);
+    return !heavy || this.lifts(load.mg);
+  }
+
+  /** Could she have something that weighs so much, alone or with whoever is here? */
+  lifts(mg: number): boolean {
+    return mg <= this.together(this.link.settings.now);
   }
 
   /** The button. Returns what there is to say about it, or ''. */
@@ -763,8 +771,13 @@ export class Loads {
     this.steady += dt;
     const mark = takes && !this.cuts && this.steady >= STEADY ? found : null;
     this.marked = mark?.load.name ?? null;
-    // It shines only while a button is for it (`controls/interact.ts`).
-    this.detail.showMoved(body.at, body.height, movers, cockpit.aims.things ? mark : null, mark !== null && this.wantsSeed && mark.load.look === LOOK.seed && !this.isStored(mark.load.name));
+    if (mark === null) this.lit = null;
+    else {
+      const { load, place, grip, thick } = mark, whole = load.form === BALL;
+      outward(place, whole ? set(a, 0, 0, 0) : grip, a);
+      this.lit = { load, place, at: v3(place.wx + a.x, place.height + a.y, place.wz + a.z), round: whole ? load.size : thick / 2, wanted: this.wantsSeed && load.look === LOOK.seed && !this.isStored(load.name) };
+    }
+    this.detail.showMoved(body.at, body.height, movers);
   }
 
   /** Where a thing is that one of them has to herself: on its way up, or in her jaws. */
@@ -784,7 +797,7 @@ export class Loads {
     const { body, view } = this.me;
     const was = this.found?.load.name;
     this.looked = 0;
-    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.detail.lying, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings), { look: this.carrion !== null ? LOOK.meat : this.wantsSeed ? LOOK.seed : null, name: marked, last: (name) => this.isStored(name) }) : null;
+    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.detail.lying, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings), { look: this.carrion !== null ? LOOK.meat : this.wantsSeed ? LOOK.seed : null, name: marked, last: (name) => this.isStored(name), line: cockpit.sees.line, on: cockpit.sees.on?.name ?? null, better: cockpit.sees.near !== null }) : null;
     if (this.found?.load.name !== was) this.steady = 0;
   }
 

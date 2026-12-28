@@ -165,6 +165,45 @@ export class Choices<T extends string> extends Line {
   }
 }
 
+/** A colour: a few to tap, and the phone's own way to mix any other. */
+export class Swatches extends Line {
+  private readonly own = document.createElement('label');
+  private readonly mixed = document.createElement('input');
+
+  constructor(label: string, colors: readonly { readonly id: string; readonly label: string }[], onPick: (color: string) => void, words = '') {
+    super('set-swatches', label, words);
+    this.control.setAttribute('role', 'group');
+    this.control.setAttribute('aria-label', label);
+    for (const c of colors) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.color = c.id;
+      b.style.setProperty('--swatch', c.id);
+      b.setAttribute('aria-label', c.label);
+      b.addEventListener('click', () => onPick(c.id));
+      this.control.append(b);
+    }
+    this.own.className = 'is-own';
+    this.mixed.type = 'color';
+    this.mixed.setAttribute('aria-label', `${label}: another one`);
+    this.mixed.addEventListener('input', () => onPick(this.mixed.value));
+    this.own.append(this.mixed);
+    this.control.append(this.own);
+  }
+
+  show(color: string): void {
+    let known = false;
+    for (const b of this.control.querySelectorAll<HTMLElement>('button')) {
+      const is = b.dataset.color === color;
+      known ||= is;
+      b.setAttribute('aria-pressed', String(is));
+    }
+    this.own.classList.toggle('is-picked', !known);
+    this.own.style.setProperty('--swatch', color);
+    if (this.mixed.value !== color) this.mixed.value = color;
+  }
+}
+
 /** One out of many: the phone's own list for it. */
 export class Picked<T extends string> extends Line {
   private readonly list: HTMLSelectElement;

@@ -3,7 +3,7 @@
  * a second thing is really possible at once.
  *
  *   LYING DOWN OR ASLEEP it gets her up. Lying there she can go on to sleep.
- *   WITH AN ANIMAL before her it is her attack, whatever else lies about: no seed ever comes between her and that. Food stays on the pill.
+ *   WITH AN ANIMAL before her it is her attack, whatever else lies about: no seed ever comes between her and that. Food stays on the pill, and while she hangs on to one, letting go.
  *   UP IN THE AIR it lands her.
  *   WITH SOMETHING IN HER JAWS it puts that down, in the food store it hands it in.
  *   ELSE food and water come first, for those are held, and what she could pick up or cut off comes second.
@@ -18,7 +18,7 @@
 import type { Repose } from '../ants/repose';
 
 /** `strike`: her main attack, whichever she chose for it. */
-export type Verb = 'strike' | 'land' | 'eat' | 'drink' | 'grab' | 'harvest' | 'drop' | 'deposit' | 'wake' | 'sleep';
+export type Verb = 'strike' | 'release' | 'land' | 'eat' | 'drink' | 'grab' | 'harvest' | 'drop' | 'deposit' | 'wake' | 'sleep';
 
 export interface Chance {
   readonly verb: Verb;
@@ -28,12 +28,14 @@ export interface Chance {
   readonly store: boolean;
 }
 
-export const WORDS: Readonly<Record<Verb, string>> = Object.freeze({ strike: 'Bite', land: 'Land', eat: 'Eat', drink: 'Drink', grab: 'Grab', harvest: 'Harvest', drop: 'Drop', deposit: 'Deposit', wake: 'Get up', sleep: 'Sleep' });
+export const WORDS: Readonly<Record<Verb, string>> = Object.freeze({ strike: 'Bite', release: 'Release', land: 'Land', eat: 'Eat', drink: 'Drink', grab: 'Grab', harvest: 'Harvest', drop: 'Drop', deposit: 'Deposit', wake: 'Get up', sleep: 'Sleep' });
 
 export interface Before {
   readonly repose: Repose;
   /** An animal she could go for is before her, or she is in the middle of a fight. */
   readonly foe: boolean;
+  /** She hangs on to it by her jaws. */
+  readonly holds: boolean;
   readonly flying: boolean;
   readonly eat: 'eat' | 'drink' | null;
   readonly eatDim: boolean;
@@ -51,14 +53,14 @@ export interface Lead {
 }
 
 const plain = (verb: Verb, dim = false): Chance => ({ verb, dim, store: false });
-const STRIKE = plain('strike'), SLEEP = plain('sleep');
+const STRIKE = plain('strike'), SLEEP = plain('sleep'), RELEASE = plain('release');
 export const NOTHING: Lead = Object.freeze({ main: STRIKE, other: null });
 
-export function leadOf({ repose, foe, flying, eat, eatDim, eatStore, grab, cuts, stores }: Before): Lead {
+export function leadOf({ repose, foe, holds, flying, eat, eatDim, eatStore, grab, cuts, stores }: Before): Lead {
   if (repose !== 'up') return { main: plain('wake'), other: repose === 'rest' ? SLEEP : null };
   const food: Chance | null = eat === null ? null : { verb: eat, dim: eatDim, store: eatStore }, load = grab === 'none' ? null : grab === 'full' ? plain(stores ? 'deposit' : 'drop') : plain(cuts ? 'harvest' : 'grab', grab === 'heavy');
   const real = (grab === 'full' ? [load, food] : [food, load]).filter((c): c is Chance => c !== null && !c.dim);
-  if (foe) return { main: STRIKE, other: grab === 'full' ? load : food !== null && !food.dim ? food : null };
+  if (foe || holds) return { main: STRIKE, other: holds ? RELEASE : grab === 'full' ? load : food !== null && !food.dim ? food : null };
   if (flying) return { main: plain('land'), other: real[0] ?? null };
   return { main: real[0] ?? food ?? load ?? STRIKE, other: real[1] ?? null };
 }
