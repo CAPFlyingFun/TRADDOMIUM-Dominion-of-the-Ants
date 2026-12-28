@@ -48,7 +48,7 @@ import { TrailPath } from '../trail/path';
 import { BURROW, FIGHT, GRIP, HARVEST, WET_SAND, WORM } from '../settings';
 import { copy, set, v3, type Vec3 } from '../vec';
 import { Burrow } from './Burrow';
-import type { Hunt } from './contract';
+import type { Cause, Hunt } from './contract';
 import { costOf, strain } from './grip';
 import { APART, Holds } from './Holds';
 import { biteOf, HELP, isPrey, Prey, PREY } from './prey';
@@ -126,6 +126,8 @@ const SEEKS = 2.5;
 const stone = newHit(), seat = newSeat();
 /** Why nothing came of it, for the player. */
 const NO_GRIP: Readonly<Record<Why, string>> = { locked: '', unequipped: '', busy: '', tired: 'Out of breath. Rest for a moment', far: 'Get closer to hold on', gone: 'You didn’t get a hold of it', taken: 'Somebody’s holding on there already' };
+/** What weighs most first. */
+const WHYS: readonly Cause[] = ['called', 'hers', 'ordered', 'prowls'];
 /** No more than so many at one animal. */
 const MOST = 12;
 
@@ -158,6 +160,8 @@ export class Fight {
   private called: string | null = null;
   /** Those who help: which of them each is, and where she is. */
   private readonly mates = new Map<string, { readonly n: number; body: AntBody }>();
+  /** Why anybody goes for it, all there is to it. */
+  private readonly whys = new Set<Cause>();
   /** Seconds since that call, for as long as nobody has bitten it. */
   private waited = 0;
   /** Where the player is, for whoever comes to help. */
@@ -441,6 +445,7 @@ export class Fight {
     this.bit = foe !== null;
     abilities.did('bite', { landed: this.bit });
     if (foe === null || spot === null) return;
+    this.whys.add('hers');
     this.quiet = 0;
     if (worms.seatOf(spot.id, spot.place, seat) && this.holds.at(this.options.link.me) === undefined) copy(this.bite, seat.at);
     this.tellHost(this.options.link.me, 'bite', 'does', spot.id, spot.place, body.stamina);
@@ -465,12 +470,29 @@ export class Fight {
     return this.foe !== null && this.foe.prey.mood !== 'dead' && this.foe.prey.mood !== 'away';
   }
 
-  /** Somebody has called about this one, by name, though nobody may have bitten it yet: whoever comes need not wait for that. '' or one that isn't here: only what she fights counts. */
-  calledAbout(name: string): void {
-    const parts = insectParts(name), id = parts === null ? '' : `${parts.species}:${parts.cx},${parts.cz}:${parts.n}`;
-    if (this.alive || !isPrey(parts?.species ?? '') || this.options.insects.find(id) === null) return;
+  /**
+   * Somebody has called about this one, by name, or has been told to go for it, though nobody may have bitten it yet: whoever comes need not wait for that. '' or one
+   * that isn't here: only what she fights counts. False: there is no going for that one, or there is another they are at.
+   */
+  calledAbout(name: string, why: Exclude<Cause, 'hers'> = 'called'): boolean {
+    const parts = insectParts(name), id = parts === null ? '' : `${parts.species}:${parts.cx},${parts.cz}:${parts.n}`, { target, options: { insects } } = this;
+    if (this.alive || (target !== null && (name === '' || why === 'prowls'))) {
+      if (name !== '' && target !== id) return false;
+      this.whys.add(why);
+      return true;
+    }
+    // What lies dead nobody goes for.
+    if (!isPrey(parts?.species ?? '') || insects.find(id) === null || insects.worms.led.get(id)?.limp === true) return false;
+    if (target !== id) this.whys.clear();
+    this.whys.add(why);
     this.called = id;
     this.waited = 0;
+    return true;
+  }
+
+  /** The name of the one that is being fought, or ''. Nobody can go for another meanwhile. */
+  get foeName(): string {
+    return this.alive ? (this.foe as Foe).name : '';
   }
 
   /** The one there is something to be done about: the one she fights, or the one somebody has called about. */
@@ -499,6 +521,9 @@ export class Fight {
   private readonly orders: Hunt = ((fight: Fight): Hunt => ({
     get prey() {
       return nameOf(fight.target ?? '') ?? '';
+    },
+    get why() {
+      return WHYS.find((why) => fight.whys.has(why)) ?? 'hers';
     },
     get most() {
       return Math.min(MOST, Math.floor(fight.options.insects.worms.placesOf(fight.target ?? '') / APART));
@@ -572,6 +597,7 @@ export class Fight {
     if (c === null || name === null || !isPrey(c.species)) return false;
     this.leave();
     this.search = null;
+    if (this.called !== id) this.whys.clear();
     this.called = null;
     this.fallen = null;
     const size = sizeRatio(c, WILD[c.species]);
@@ -667,7 +693,11 @@ export class Fight {
     this.seek(foe);
     if (this.fallen !== null && (this.fallen.left -= dt) <= 0) this.fallen = null;
     if (this.called !== null && ((this.waited += dt) > FIGHT.waits || insects.find(this.called) === null)) this.called = null;
-    if (this.target === null) this.mates.clear();
+    if (this.hangs) this.whys.add('hers');
+    if (this.target === null) {
+      this.mates.clear();
+      this.whys.clear();
+    }
     if (foe === null) {
       if (burrow.nest !== null && this.quiet > BURROW.falls && burrow.off(body.at) > BURROW.clear && !this.isUsed) {
         burrow.close();

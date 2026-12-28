@@ -41,6 +41,8 @@ export class Player {
   readonly guards: Guards;
   readonly her: AntBody;
   hunt: Hunt | null = null;
+  /** They are to go for this one, though nobody has bitten it. */
+  sets: ((name: string) => void) | null = null;
   harvest: Harvest | null = null;
   /** Which way she goes, over the ground, at what pace, or null: she stands. */
   goes: { readonly x: number; readonly z: number } | null = null;
@@ -88,9 +90,9 @@ export class Player {
       gauge: (k) => {
         const length = bodyLength(k, DEFAULT_SETTINGS);
         return { length, height: length * 0.2, neck: length * 0.3, jaw: length * 0.13 };
-      }, besides: () => this.guards.walkers, clock: () => 0,
+      }, besides: () => this.guards.walkers, sets: (name) => this.sets?.(name), clock: () => 0,
     });
-    this.guards = new Guards({ link: this.link, colony: this.colony, hunt: () => this.hunt });
+    this.guards = new Guards({ link: this.link, colony: this.colony, hunt: () => this.hunt, sets: (name) => this.sets?.(name) });
   }
 
   private loadOf(id: string): Load | null {

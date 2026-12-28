@@ -31,6 +31,21 @@ const ANT = `
 
 export const ICONS = Object.freeze({
   ant: svg(ANT, '0 4 24 16'),
+  /** Her signals: an ant's head with its feelers up, and the scent that goes out from them. What each says, on the wheel (`controls/Wheel.ts`). */
+  signal: svg(`<ellipse cx="12" cy="17.6" rx="4.8" ry="4.2" fill="currentColor"/>${line('M9.8 13.8C9.2 11.2 7.6 9.6 5.2 9.2M14.2 13.8c.6-2.6 2.2-4.2 4.6-4.6', 1.7)}${line('M9 5.8a4.6 4.6 0 0 1 6 0M6.4 3.2a8.6 8.6 0 0 1 11.2 0', 1.7)}`),
+  help: svg(`${line('M12 3v9.6', 3.2)}<circle cx="12" cy="17.4" r="1.9" fill="currentColor"/>${line('M5.6 6.2a9.4 9.4 0 0 0 0 11.6M18.4 6.2a9.4 9.4 0 0 1 0 11.6', 1.7)}`),
+  mine: svg(`<circle cx="12" cy="12" r="6.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/>${line('M12 1.8v3.8M12 18.4v3.8M1.8 12h3.8M18.4 12h3.8', 2)}`),
+  gather: svg(`<path d="M7.2 2.6c2.6 2 3.8 4.2 3.8 6.6 0 2.6-1.6 4.4-3.8 4.4S3.4 11.8 3.4 9.2c0-2.4 1.2-4.6 3.8-6.6Z" fill="currentColor"/>${line('M13.6 7.6h4.2c1.6 0 2.6 1 2.6 2.6v6.8M16.8 13.8l3.6 3.6L24 13.8', 2)}${line('M3 20.8h12', 2)}`),
+  move: svg(`<g fill="currentColor"><circle cx="3.8" cy="19.8" r="1.5"/><circle cx="7.6" cy="16.6" r="1.6"/><circle cx="11.2" cy="13.2" r="1.7"/></g><circle cx="17" cy="7.2" r="4.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="7.2" r="1.5" fill="currentColor"/>`),
+  stay: svg(`<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><rect x="8" y="7.6" width="2.9" height="8.8" rx="1.2"/><rect x="13.1" y="7.6" width="2.9" height="8.8" rx="1.2"/></g>`),
+  follow: svg(`${line('M12.6 5.2 19.4 12l-6.8 6.8', 2.6)}<g fill="currentColor"><circle cx="3.6" cy="12" r="1.7"/><circle cx="8.4" cy="12" r="1.9"/><circle cx="13" cy="12" r="1.9"/></g>`),
+  regroup: svg(`<circle cx="12" cy="12" r="2.4" fill="currentColor"/>${line('M2.6 2.6l5.2 5.2M7.8 4v3.8H4M21.4 2.6l-5.2 5.2M16.2 4v3.8H20M2.6 21.4l5.2-5.2M7.8 20v-3.8H4M21.4 21.4l-5.2-5.2M16.2 20v-3.8H20', 1.9)}`),
+  resume: svg(`${line('M19.8 8.6A8.6 8.6 0 1 0 20.6 13M20.4 3.8v5h-5', 2.1)}<path d="M10 8.4v7.2l5.6-3.6Z" fill="currentColor"/>`),
+  close: svg(line('M6 6l12 12M18 6 6 18', 2.6)),
+  passive: svg(`<path d="M20.4 3.6C10.2 3.4 4 7.6 4 14c0 1.7.5 3.3 1.4 4.6C12 18.8 20.2 15 20.4 3.6Z" fill="currentColor"/>${line('M3 21.4C6 16 9.6 12.4 14 9.8', 1.7)}`),
+  defensive: svg('<path d="M12 2.2 20.4 5v6.4c0 5-3.2 8.6-8.4 10.6C6.8 20 3.6 16.4 3.6 11.4V5L12 2.2Z" fill="currentColor"/>'),
+  assist: svg(`<path d="M12 2.2 20.4 5v6.4c0 5-3.2 8.6-8.4 10.6C6.8 20 3.6 16.4 3.6 11.4V5L12 2.2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>${line('M12 7.4v8.4M7.8 11.6h8.4', 2.2)}`),
+  aggressive: svg('<path d="M12 1.6 14.5 7l5.9-1.6-2.3 5.5 4.5 4-6 .7.2 6L12 18l-4.8 3.6.2-6-6-.7 4.5-4L3.6 5.4 9.5 7 12 1.6Z" fill="currentColor"/>'),
   jump: svg(`<g transform="rotate(-20 12 12) translate(0 -2.6)">${ANT}</g>${line('M4.5 21.4c2-1.5 4-1.5 6 0M13.5 21.4c1.6-1.1 3.2-1.1 4.8 0', 1.4)}`),
   fly: svg(`<path d="M3.2 19.6C4 11 9.4 4.4 20.6 3.4c.9 6.6-3.8 12.6-12 13.4-2 .2-3.8 1-5.4 2.8Z" fill="currentColor" opacity=".32"/>${line('M3.2 19.6C4 11 9.4 4.4 20.6 3.4c.9 6.6-3.8 12.6-12 13.4-2 .2-3.8 1-5.4 2.8ZM4.6 17.6C8 12.4 12.4 8.6 17.8 6.2M9 12.8l3.6 2.6M12.6 9.6l3.6 2.2', 1.5)}`),
   up: svg(line('M5.5 14.5 12 8l6.5 6.5', 2.6)),

@@ -12,6 +12,7 @@
 import { Abilities } from '../abilities/Abilities';
 import type { Repose } from '../ants/repose';
 import type { Hands } from '../keys/contract';
+import { Signals } from '../orders/Signals';
 
 /** An animal, food and water, and what she could pick up or cut off. */
 export interface Aims {
@@ -78,6 +79,8 @@ export interface Cockpit {
   hands: Hands;
   /** What she can do, and where she is with each of it: the buttons and the keys press, whoever carries it out answers, and all of them read (`abilities/Abilities.ts`). */
   abilities: Abilities;
+  /** What the crosshair is on, who would hear her, and what she has said (`orders/Signals.ts`): the world writes, the wheel picks. */
+  signals: Signals;
   /** Written by the world: she stands at a beacon or at her own nest, and knows a way from there. And by the button: she wants to see where to. */
   travel: boolean;
   wantsAway: boolean;
@@ -90,7 +93,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), signals: new Signals(), travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

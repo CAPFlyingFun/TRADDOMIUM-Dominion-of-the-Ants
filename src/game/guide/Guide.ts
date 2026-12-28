@@ -47,7 +47,8 @@ export interface GuideOptions {
 
 /** Plants with something sweet on them. Seed oil isn't. */
 const SWEET: ReadonlySet<string> = new Set([...FEEDING].filter((family) => family !== 'grass'));
-const NAMES: Readonly<Record<FoodId, string>> = { nectar: 'Nectar', sap: 'Tree sap', honeydew: 'Honeydew', seeds: 'Seed oil', store: 'Food store', meat: 'Worm meat', dew: 'Dew', spring: 'Spring', pool: 'Water pool' };
+/** What each food is called. */
+export const FOOD_NAMES: Readonly<Record<FoodId, string>> = { nectar: 'Nectar', sap: 'Tree sap', honeydew: 'Honeydew', seeds: 'Seed oil', store: 'Food store', meat: 'Worm meat', dew: 'Dew', spring: 'Spring', pool: 'Water pool' };
 /** What is climbed by a stem of its own, not by a trunk she could go up anywhere on. */
 const STEMS: ReadonlySet<string> = new Set(['grass', 'flower', 'shrub', 'broadleaf']);
 const HIDDEN: readonly Aim[] = [];
@@ -131,7 +132,7 @@ export class Guide {
         };
         for (const { name, food, at, round, inside } of forage.offers()) {
           if (!of.has(food) || !link.stock.has(name, now) || (food === 'nectar' && !flies)) continue;
-          const spot: Spot = { name, what: NAMES[food], at: world(at.x, at.z), height: at.y, round, inside: inside ? home.site.name : null };
+          const spot: Spot = { name, what: FOOD_NAMES[food], at: world(at.x, at.z), height: at.y, round, inside: inside ? home.site.name : null };
           if ((spot.inside === null) !== (within === null)) {
             // Through the mouth it is farther than it looks.
             if (spot.inside !== null) weigh(spot, this.toMouth(body, spot.inside, settings) + GUIDE.tunnel);
@@ -177,7 +178,7 @@ export class Guide {
         if (left === 0) return null;
         left -= 1;
         const [offer] = offersOf([plant], surface, habitatAt);
-        spot = offer === undefined ? null : { name, what: NAMES[offer.food], at: world(offer.at.x, offer.at.z), height: offer.at.y, round: offer.round, inside: null };
+        spot = offer === undefined ? null : { name, what: FOOD_NAMES[offer.food], at: world(offer.at.x, offer.at.z), height: offer.at.y, round: offer.round, inside: null };
         known.set(name, spot);
       }
       const food = FOODS_OF.get(plant.source.family);

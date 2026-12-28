@@ -2,15 +2,16 @@
 import { readLife } from '../life/life';
 import { newWirePose, type WirePose } from '../net/pose';
 import { ACTIVITIES, COLONY, type Activity, type MateState } from './contract';
+import { readTold } from '../orders/contract';
 
 const isWhole = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
 
 export function readMate(raw: unknown): MateState | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { n, life: own, doing, at } = raw as Record<string, unknown>, life = readLife(own);
+  const { n, life: own, doing, at, told: said } = raw as Record<string, unknown>, life = readLife(own), told = said === undefined ? null : readTold(said);
   if (!isWhole(n) || n < 1 || n > COLONY.length || life === null || !ACTIVITIES.includes(doing as Activity)) return null;
   const pose = at === undefined ? null : readWirePose(at);
-  return { n, life, doing: doing as Activity, ...(pose === null ? {} : { at: pose }) };
+  return { n, life, doing: doing as Activity, ...(pose === null ? {} : { at: pose }), ...(told === null ? {} : { told }) };
 }
 
 export function readWirePose(raw: unknown): WirePose | null {

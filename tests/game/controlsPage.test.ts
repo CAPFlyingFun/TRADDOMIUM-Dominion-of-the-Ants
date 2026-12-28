@@ -1134,8 +1134,9 @@ describe('the menu panel', () => {
     part('panel-settings').click();
     tab('controls').click();
     const page = part('set-controls'), center = part('set-center'), line = center.closest('.set-row') as HTMLElement;
-    const pickTilt = (id: string): void => (page.querySelector(`[data-choice="${id}"]`) as HTMLElement).click();
-    expect(page.querySelector('[data-choice="off"]')?.getAttribute('aria-checked')).toBe('true');
+    const pickTilt = (id: string): void => (row('Tilt controls').querySelector(`[data-choice="${id}"]`) as HTMLElement).click();
+    expect(page.contains(row('Tilt controls'))).toBe(true);
+    expect(row('Tilt controls').querySelector('[data-choice="off"]')?.getAttribute('aria-checked')).toBe('true');
     expect([row('Yaw, left and right').hidden, row('Pitch, up and down').hidden, line.hidden]).toEqual([true, true, true]);
     pickTilt('always');
     expect(new MineBox().now.tilt).toBe('always');

@@ -22,7 +22,8 @@ import type { AntKindId } from '../ants/kinds';
 import type { Repose } from '../ants/repose';
 import { timesOf } from '../ants/species';
 import { between, STAGES, stageOf } from './growth';
-import type { Life, StatId } from './life';
+import type { Life } from './life';
+import { grownBy, type StatId } from './points';
 
 /**
  * `health` and `stomach`: the most there is, points; a stomach holds as much food as water. `heals` and `recovers`: health
@@ -47,8 +48,7 @@ export const quicker = (repose: Repose, what: 'heals' | 'recovers'): number => (
 
 /** What her points in it make of a stat: each is worth less than the one before, and none goes past its `most`. */
 export function trained({ points }: Pick<Life, 'points'>, id: StatId): number {
-  const { each, most } = growth.points[id], room = most - 1;
-  return 1 + room * (1 - Math.exp((-each * (points[id] ?? 0)) / room));
+  return grownBy(points[id] ?? 0, { kind: 'less', ...growth.points[id] });
 }
 
 type Who = Pick<Life, 'caste' | 'speciesId' | 'growth' | 'points'>;

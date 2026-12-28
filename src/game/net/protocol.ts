@@ -5,9 +5,9 @@
  * Things said many times a second are a few bytes, laid out at the bottom.
  *
  *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
- *                  walks · for · call · answer                                       + mates, guards
+ *                  walks · for · call · answer · order · done                                       + mates, guards
  *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · no · sorry
- *                  mates · called · answer · guards                                  + view, correction, clock, mates seen, guards seen
+ *                  mates · called · answer · obeyed · guards                                  + view, correction, clock, mates seen, guards seen
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
  *
@@ -37,6 +37,7 @@ import { ACTIVITIES, COLONY, isMate, type Call, type CallNow, type MateReport, t
 import { readMate } from '../colony/readMate';
 import { type GuardReport, type GuardSeen, type GuardState, isGuard, MOST_GUARDS } from '../guard/contract';
 import { readGuardState } from '../guard/Escort';
+import { readCommand, readObeyed, type Command, type Obeyed } from '../orders/contract';
 import { newWirePose, POSE_BYTES, readPose, writePose, type WirePose } from './pose';
 import { readHold, readPlaceSpot, readThing, type ThingState, type WireHold, type WireSpot } from './things';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
@@ -54,7 +55,7 @@ import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 11;
+export const PROTOCOL = 12;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -162,6 +163,9 @@ export type PhoneMessage =
   | { readonly kind: 'call'; readonly at: Vec3; readonly about: string }
   /** What has come of somebody's call, from the phone that walks those who were called. */
   | { readonly kind: 'answer'; readonly to: string; readonly now: CallNow }
+  /** She tells others what to do (`orders/`). And whoever walks one of them says that the order of this number is done; `strays`: she who was to stay was left too far behind. */
+  | { readonly kind: 'order'; readonly command: Command }
+  | { readonly kind: 'done'; readonly who: string; readonly no: number; readonly strays?: true }
   | { readonly kind: 'bye' };
 
 /** What a nestmate does through the host, as a player would. */
@@ -205,6 +209,8 @@ export type HostMessage =
   | { readonly kind: 'called'; readonly call: Call }
   /** To whoever called: what has come of it. */
   | { readonly kind: 'answer'; readonly now: CallNow }
+  /** To whoever gave an order: what has come of it. */
+  | { readonly kind: 'obeyed'; readonly obeyed: Obeyed }
   /** To the player they go with: all her guardians. */
   | { readonly kind: 'guards'; readonly guards: readonly GuardState[] }
   | { readonly kind: 'sorry'; readonly why: SorryReason; readonly words: string };
@@ -278,6 +284,12 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       const now = readCallNow(raw.now);
       return sortOf(raw.to) !== 'player' || now === null ? null : { kind: 'answer', to: raw.to as string, now };
     }
+    case 'order': {
+      const command = readCommand(raw.command);
+      return command === null ? null : { kind: 'order', command };
+    }
+    case 'done':
+      return (isMate(raw.who) || isGuard(raw.who)) && isNumber(raw.no) ? { kind: 'done', who: raw.who as string, no: raw.no, ...(raw.strays === true ? { strays: true as const } : {}) } : null;
     case 'who':
     case 'bye':
       return { kind: raw.kind };
@@ -384,6 +396,10 @@ export function readHostMessage(raw: unknown): HostMessage | null {
     case 'answer': {
       const now = readCallNow(raw.now);
       return now === null ? null : { kind: 'answer', now };
+    }
+    case 'obeyed': {
+      const obeyed = readObeyed(raw.obeyed);
+      return obeyed === null ? null : { kind: 'obeyed', obeyed };
     }
     case 'guards':
       return Array.isArray(raw.guards) ? { kind: 'guards', guards: raw.guards.slice(0, MOST_GUARDS).map(readGuardState).filter((g) => g !== null) } : null;

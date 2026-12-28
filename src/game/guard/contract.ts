@@ -20,6 +20,7 @@ import numbers from '../data/guards.json';
 import { STAGES, startOf, type StageId } from '../life/growth';
 import type { Life } from '../life/life';
 import type { WirePose } from '../net/pose';
+import type { Told } from '../orders/contract';
 import type { WorldSettings } from '../settings';
 
 export const GUARD_NUMBERS = numbers;
@@ -63,6 +64,8 @@ export interface GuardState {
   readonly leaves?: true;
   /** Whom she may go for, by name (`rules.ts`): players and whoever goes with them. */
   readonly foes?: readonly string[];
+  /** What her player has told her (`orders/`). Left out: nothing yet, and she goes along as she always has. */
+  readonly told?: Told;
 }
 
 /** And what that phone says of her. `stamina` is the body's (`ants/stamina.ts`), 0..1. */

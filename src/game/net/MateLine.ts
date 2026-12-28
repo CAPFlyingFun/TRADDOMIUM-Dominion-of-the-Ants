@@ -15,6 +15,7 @@ import type { RemoteAnt } from './link';
 import { Others } from './Others';
 import { copyWirePose, newWirePose, sameWirePose, type WirePose } from './pose';
 import { MATES, writeMates, type HostMessage, type PhoneMessage } from './protocol';
+import type { Told } from '../orders/contract';
 import type { WireHold, WireSpot } from './things';
 
 /** Where they are is told this often, ms, when others may be looking, and in a world of one's own, where it is only written down. */
@@ -53,6 +54,8 @@ export class MateLine {
   private readonly crowd = new Others();
   private crowdOf: string | null = null;
 
+  private readonly orders = new Map<string, Told>();
+
   constructor(private readonly options: MateLineOptions) {}
 
   // ---- Walking them ------------------------------------------------------------------
@@ -81,6 +84,16 @@ export class MateLine {
     const known = this.lives.get(who), parts = matePartsOf(who);
     if (known !== undefined) return known;
     return grownLife(who, parts?.kind ?? 'worker', null, parts?.nest ?? null);
+  }
+
+  /** What a player has told one of those this phone walks, or null. */
+  toldOf(who: string): Told | null {
+    return this.orders.get(who) ?? null;
+  }
+
+  /** She has done it. */
+  done(who: string, no: number, strays = false): void {
+    this.options.send({ kind: 'done', who, no, ...(strays ? { strays: true as const } : {}) });
   }
 
   /** Where they are and what they are at. Called every frame; only what has changed is sent, and only now and then. */
@@ -155,7 +168,12 @@ export class MateLine {
       if (this.walks?.nest === nest) this.walks = null;
       return;
     }
-    for (const m of mates) this.lives.set(mateName(nest, m.n), m.life);
+    for (const m of mates) {
+      const who = mateName(nest, m.n);
+      this.lives.set(who, m.life);
+      if (m.told === undefined) this.orders.delete(who);
+      else this.orders.set(who, m.told);
+    }
     // It was asked about a nest that isn't dug here any more.
     if (nest !== this.offered) return;
     if (this.walks === null) for (const m of mates) this.heard.set(m.n, m);

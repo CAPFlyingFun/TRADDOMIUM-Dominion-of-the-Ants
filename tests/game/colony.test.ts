@@ -377,7 +377,7 @@ describe('she calls', () => {
     const life = await new Life().begin(), { link, colony, her } = life, clung = new Set<string>(), let_ = new Set<string>();
     const prey = { x: her.at.wx + 4, y: her.height, z: her.at.wz };
     life.hunt = {
-      prey: 'i:earthworm:1.1.1', most: 3, leave: (who) => { let_.add(who); }, toward: () => v3(prey.x, prey.y, prey.z),
+      prey: 'i:earthworm:1.1.1', why: 'called', most: 3, leave: (who) => { let_.add(who); }, toward: () => v3(prey.x, prey.y, prey.z),
       cling: (body, who) => {
         if (Math.hypot(body.at.wx - prey.x, body.at.wz - prey.z) > 1.5) return false;
         clung.add(who);

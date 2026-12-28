@@ -18,6 +18,7 @@ import { Happenings, type Ask } from '../life/happenings';
 import { newLife, type Life } from '../life/life';
 import { birthSpot } from '../nest/site';
 import { newProfile, type Profile } from '../quest/profile';
+import type { Command, Obeyed } from '../orders/contract';
 import { DEFAULT_SETTINGS, SettingsBox, type WorldSettings } from '../settings';
 import { ClockLine } from './ClockLine';
 import type { Identity, LinkState, LinkStatus, RemoteAnt, WorldLink } from './link';
@@ -103,6 +104,7 @@ export class HostedLink implements WorldLink {
   /** Where the host has put her last, as the game knows. */
   private put: WorldPoint | null = null;
   private readonly refusals = new Set<(words: string) => void>();
+  private readonly hearsObeyed = new Set<(obeyed: Obeyed) => void>();
   private readonly cants = new Set<(id: AbilityId, words: string) => void>();
   /** She rests, and the host has been told so. */
   private resting = false;
@@ -261,6 +263,17 @@ export class HostedLink implements WorldLink {
     this.refusals.add(cb);
     return () => {
       this.refusals.delete(cb);
+    };
+  }
+
+  order(command: Command): void {
+    if (this.phase === 'in') this.send({ kind: 'order', command });
+  }
+
+  onObeyed(cb: (obeyed: Obeyed) => void): () => void {
+    this.hearsObeyed.add(cb);
+    return () => {
+      this.hearsObeyed.delete(cb);
     };
   }
 
@@ -499,6 +512,9 @@ export class HostedLink implements WorldLink {
       case 'called':
       case 'answer':
         this.mates.hear(message);
+        return;
+      case 'obeyed':
+        for (const cb of [...this.hearsObeyed]) cb(message.obeyed);
         return;
       case 'guards':
         this.guards.hear(message.guards);

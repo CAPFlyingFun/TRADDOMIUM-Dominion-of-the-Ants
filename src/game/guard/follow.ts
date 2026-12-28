@@ -244,6 +244,8 @@ export class Follower {
   door = -1;
   /** Which way she looks when she stands. */
   looks = 0;
+  /** So many times as far off as is usual: she has been told so (`orders/`). */
+  spread = 1;
 
   constructor(track: Track, leader: () => Place, readonly n: number) {
     this.behind = new Behind(track, leader);
@@ -321,7 +323,7 @@ export class Company {
     else if (f.mode === 'behind') {
       const { behind } = f, { first, apart } = this.isUnder ? file : UP, deep = w.body.height - this.country.heightAt(w.body.at) < -DEEP;
       // She is out in the open again, and this one still up or down there: all of the way after her. There she goes to a place of her own.
-      behind.behind = this.isOpen && (deep || this.isUp(w)) ? 0 : (first + i * apart * (this.isOpen ? 0.5 : 1)) * (this.isOpen && f.round > 0 ? 0.3 : 1);
+      behind.behind = this.isOpen && (deep || this.isUp(w)) ? 0 : (first + i * apart * (this.isOpen ? 0.5 : 1)) * f.spread * (this.isOpen && f.round > 0 ? 0.3 : 1);
       if (!deep && this.goesIn(w, f, leader, i)) return;
       if (behind.left < (f.goes ? 0.3 : 1.2)) {
         f.goes = false;
@@ -396,7 +398,7 @@ export class Company {
       f.looks = (roll() - 0.5) * 2.4;
       f.turn += (roll() - 0.5) * 0.9;
       f.turn = behindHer(f.turn);
-      f.far = Math.min(places.lengths[2] * w.length, Math.max(places.lengths[0] * w.length * 0.8, f.far * (0.85 + 0.3 * roll())));
+      f.far = Math.min(places.lengths[2] * w.length * f.spread, Math.max(places.lengths[0] * w.length * 0.8 * f.spread, f.far * (0.85 + 0.3 * roll())));
       f.goes = true;
     }
     this.whereIs(leader, f.turn, f.far, f.place);
@@ -468,7 +470,7 @@ export class Company {
     // Good enough, and she stays with it.
     if (best < 0) return;
     for (const degrees of places.turns) for (const [m, many] of places.lengths.entries()) {
-      const turn = degrees * RAD, far = many * l, cost = this.cost(w, f, leader, turn, far, p, i) + m * 0.1;
+      const turn = degrees * RAD, far = many * l * f.spread, cost = this.cost(w, f, leader, turn, far, p, i) + m * 0.1;
       if (cost >= best || !this.country.isGood(world(p.x, p.z)) || !this.country.isFree(world(p.x, p.z))) continue;
       best = cost;
       f.turn = turn;

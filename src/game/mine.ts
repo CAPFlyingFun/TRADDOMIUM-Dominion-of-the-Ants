@@ -17,6 +17,7 @@ import { TOUCH_SHOWN, type TouchShown } from './controls/hands';
 import { STICKS, type StickKind } from './controls/thumbs';
 import { isTiltMode, type TiltMode } from './controls/tilt';
 import { isSharpness, type Sharpness } from './scene/sharpness';
+import { FAR_IDS, type FarId } from './orders/contract';
 import { isTuneId, triedOf, type TuneId } from './tune/autoRun';
 import { TuneBook } from './tune/TuneBook';
 
@@ -108,7 +109,14 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly mapShelters: boolean;
   /** How much an animal she fights can still take, in numbers and as a bar. Off, it shows in how the animal moves (Joshua, 2026-12-26). */
   readonly foeHealth: boolean;
+  /** Where the middle of the screen points, for her signals (`orders/`): is it shown? And how far behind her those who follow are to keep. */
+  readonly crosshair: CrosshairShown;
+  readonly followFar: FarId;
 }
+
+/** `target`: only while there is somebody or something alive on it. Whatever is picked here, the wheel goes for what is in the middle. */
+export const CROSSHAIRS = [{ id: 'on', label: 'On' }, { id: 'target', label: 'Only on a target' }, { id: 'off', label: 'Off' }] as const;
+export type CrosshairShown = (typeof CROSSHAIRS)[number]['id'];
 
 export const MAP_UPS = [{ id: 'north', label: 'North up' }, { id: 'heading', label: 'Track up' }] as const;
 export type MapUp = (typeof MAP_UPS)[number]['id'];
@@ -168,7 +176,7 @@ const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, controller: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
-  minimap: true, mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'ant', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false,
+  minimap: true, mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'ant', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false, crosshair: 'on', followFar: 'normal',
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -211,6 +219,8 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   for (const id of ['mapUp', 'bigUp'] as const) if (MAP_UPS.some((c) => c.id === from[id])) out[id] = from[id];
   for (const id of ['herSmall', 'herBig'] as const) if (HER_SHOWN.some((c) => c.id === from[id])) out[id] = from[id];
   if (MAP_SHAPES.some((c) => c.id === from.mapShape)) out.mapShape = from.mapShape;
+  if (CROSSHAIRS.some((c) => c.id === from.crosshair)) out.crosshair = from.crosshair;
+  if ((FAR_IDS as readonly unknown[]).includes(from.followFar)) out.followFar = from.followFar;
   for (const id of ['foodSmall', 'foodBig'] as const) if (FOOD_SHOWN.some((c) => c.id === from[id])) out[id] = from[id];
   return Object.freeze(out as unknown as MySettings);
 }

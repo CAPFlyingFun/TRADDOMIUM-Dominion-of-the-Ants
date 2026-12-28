@@ -25,6 +25,8 @@ import { isDead } from '../life/needs';
 import { mostOf } from '../life/stats';
 import { siteOf } from '../nest/catalog';
 import { copyWirePose, newWirePose, STEPS_PER_CM, type WirePose } from '../net/pose';
+import { readTold, type Told } from '../orders/contract';
+import { doneWith } from '../orders/rules';
 import type { WorldSettings } from '../settings';
 import { FROM, GUARD_NUMBERS, guardName, MOST_GUARDS, untilBy, wantedBy, type Comes, type GuardReport, type GuardState } from './contract';
 
@@ -52,6 +54,8 @@ export interface Guard extends Kept {
   /** What she has in her jaws, and what she has laid down last, by name: while nothing is wanted of her she gathers (`Guards.ts`). */
   holding: string | null;
   laid: string | null;
+  /** What her player has told her. It is saved with her. */
+  told: Told | null;
 }
 
 /** Somebody is missing. `wait`: seconds until another one sets out, or null: nobody will. */
@@ -305,6 +309,8 @@ export class Escort {
       if (s === null || s.life.name !== guardName(this.owner, s.n) || this.guards.some((g) => g.n === s.n)) continue;
       const g = newGuard(this.owner, s.n, s.ant, s.life.home, s.comes ?? 'beside', s.life);
       g.doing = s.doing;
+      // What was only for the moment is over by now.
+      g.told = s.told === undefined ? null : doneWith(s.told, s.told.no, 'guardians');
       g.leaves = leaves === true;
       g.down = typeof down === 'number' ? count(down, LIES) : isDead(s.life) ? 0 : null;
       g.away = count(away, 86_400);
@@ -321,20 +327,20 @@ export class Escort {
 
 function newGuard(owner: string, n: number, ant: AntKindId, home: string | null, comes: Comes, life?: Life): Guard {
   const id = guardName(owner, n);
-  return { id, n, ant, life: life ?? grownLife(id, ant, null, home), resting: false, wakeAt: null, ateAt: -Infinity, doing: 'escorts', pose: newWirePose(), footing: newWirePose(), placed: false, comes, holding: null, laid: null, leaves: false, down: null, away: 0 };
+  return { id, n, ant, life: life ?? grownLife(id, ant, null, home), resting: false, wakeAt: null, ateAt: -Infinity, doing: 'escorts', pose: newWirePose(), footing: newWirePose(), placed: false, comes, holding: null, laid: null, told: null, leaves: false, down: null, away: 0 };
 }
 
-const stateOf = ({ n, ant, life, doing }: Guard): GuardState => ({ n, ant, life, doing });
+const stateOf = ({ n, ant, life, doing, told }: Guard): GuardState => ({ n, ant, life, doing, ...(told === null ? {} : { told }) });
 const some = (what: 'foes', list: readonly string[]): { readonly foes?: readonly string[] } => (list.length === 0 ? {} : { [what]: list });
 
 /** One of them off the wire or out of a save, rebuilt from checked parts, or null. */
 export function readGuardState(raw: unknown): GuardState | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { n, ant, life: own, doing, at, comes, leaves, foes } = raw as Record<string, unknown>, life = readLife(own);
+  const { n, ant, life: own, doing, at, comes, leaves, foes, told: said } = raw as Record<string, unknown>, life = readLife(own), told = said === undefined ? null : readTold(said);
   if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 1 || n > 65_535 || !isAntKindId(ant) || life === null || life.caste !== ant || !ACTIVITIES.includes(doing as Activity)) return null;
   const pose = at === undefined ? null : readWirePose(at);
   return {
-    n, ant, life, doing: doing as Activity, ...(pose === null ? {} : { at: pose }), ...(comes === 'home' || comes === 'beside' ? { comes } : {}), ...(leaves === true ? { leaves: true as const } : {}),
+    n, ant, life, doing: doing as Activity, ...(pose === null ? {} : { at: pose }), ...(comes === 'home' || comes === 'beside' ? { comes } : {}), ...(leaves === true ? { leaves: true as const } : {}), ...(told === null ? {} : { told }),
     ...some('foes', (Array.isArray(foes) ? (foes as unknown[]) : []).filter((f): f is string => typeof f === 'string' && f.length < 64).slice(0, 16)),
   };
 }

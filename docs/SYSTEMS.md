@@ -1,0 +1,93 @@
+# Shared rules for building systems side by side
+
+Read this and [ARCHITECTURE.md](ARCHITECTURE.md) before building a new system. It settles what several systems have to agree on, so that they can be built at the same time and joined without a rewrite. What Joshua and ChatGPT approved, and in which order it comes, is in [BUILD-PLAN.md](BUILD-PLAN.md) under “The approved direction”.
+
+## Who may know whom
+
+| Layer | What it is | Where |
+|---|---|---|
+| Data | Every number and every word that belongs to a species, a quest, a food. Plain JSON | `src/game/data/*.json` |
+| Rules | Pure functions: numbers in, numbers out. No three.js, no DOM, no clock, no `Math.random()` | `src/game/<system>/…`, marked “Pure” |
+| Host | Says what is so. Runs in a phone when somebody plays alone, and on the server | `src/game/net/Host.ts` and the keepers it holds |
+| Link | What a phone hears and asks | `src/game/net/link.ts`, `HostedLink.ts` |
+| World | Bodies, ground, animals as this phone sees them | `src/game/scene/World.ts` and the parts it holds |
+| Screen | Buttons, pages, words | `src/game/controls`, `src/game/ui` |
+
+Each layer knows the ones above it in this list and none below. Two systems of one layer meet through a small file of types (`contract.ts`) and never reach into each other.
+
+**For Godot.** The data and the pure rules are what will be taken along. So no number stands in code that belongs to a species, and every formula can be written down in one line in this file or in the head of its own.
+
+## Numbers of living things
+
+One formula, and each factor in it once:
+
+```
+what she has = caste at her stage × species × points
+```
+
+| Factor | Where it is from | Never |
+|---|---|---|
+| Caste at her stage | `data/stats.json`, `data/ants.json`, `data/growth.json` | multiplied by stage or caste again |
+| Species | `data/species.json`, `modifiers`, through `timesOf` | anywhere but in `life/stats.ts` and the few one-line rules that name it |
+| Points | `life/points.ts`, `grownBy` | added to a level bonus. A level gives points and nothing else |
+
+- Animals use the same words: base of the species × individual size where a rule says so × `grownBy(points, line)`.
+- **Growth, body size, combat weight and level are four things.** None is worked out from another.
+- Points are kept by where they came from (`PointPools`: `wild`, `bonus`, `earned`) and never merged in a save.
+- Movement speed takes no points, for anybody, unless a world setting says so. That setting is off.
+- Against another player only half of what her points add counts. That is a rule of the fight, not of the stat, and it is worked out there.
+
+| Who | Highest level | How points get in | Curve |
+|---|---|---|---|
+| A player’s ant | 150 | one a level, spent by her player | `less`: 1 + (most − 1) × (1 − e^(−each × n ÷ (most − 1))) |
+| A wild animal | 150 | 149 at the most, dealt by chance among the stats its species has | `line`: 1 + each × n |
+| One that was won over | 275 | wild + bonus (half as many, at the best) + earned (50) | `line` |
+
+## One of its kind
+
+- **A name says which seat, a generation says who sits in it.** `i:aphid:12.-7.3` is a place in the world where an aphid lives. The one that lives there now has a `generation`: 0 is the first there ever was, and every real respawn is one more. Level, points, size and stage follow from world seed + name + generation, so they are the same on every phone and never rerolled because somebody walked away.
+- **Saved is only what has changed:** hurt, dead until, won over. Whoever nobody touched is worked out again.
+- **The host says what a fight does.** A phone may draw a level it worked out itself. It never decides one.
+
+## XP
+
+- **One door.** XP is given by the host in one place (`Keeper`, `Merits`, `QuestKeeper` pay through the same `learn`), and whoever pays says what for.
+- **Paid once.** Whatever pays has a name that is remembered for as long as it could be claimed again: a quest’s id with its day or its round, an animal’s name with its generation, a first time.
+- A share of the next level is worked out when it is paid, never when the quest is taken on.
+
+## Orders and threats
+
+- Whoever walks an ant asks `orders/Obeying.ts` what she was told, and does what is most urgent first. A new behaviour goes into that order of urgency and doesn’t get one of its own.
+- A thing that can hurt somebody is a `Threat`: who, where, how far it reaches, whom it is after. Guardians, nestmates and later companions all read the same.
+- Attack and knock out are two intentions of the same order. Whoever helps follows the intention of whoever leads.
+
+## Saves
+
+- Add fields, never change what one means. A reader takes anything at all and gives back something whole: what is missing is as in somebody new, what is broken is left out.
+- What a newer version wrote and this one doesn’t know is kept as it is where that is cheap (`life/recruited.ts`).
+- Every system that saves something has a test that reads a save from before it, and one that reads rubbish.
+
+## The wire
+
+- A new message is one more `kind` with a reader that returns null for anything that makes no sense. Lengths and counts have a limit in the reader.
+- `PROTOCOL` goes up once with each version that changes a message. Whoever puts the version together does that.
+- What a phone asks for is checked by the host with the same pure rule the button was dimmed by.
+
+## Costs
+
+| | For a phone |
+|---|---|
+| All of the game’s thinking in a frame | 4 ms at the most. One system: about 0.5 |
+| Thinking of many | in turns, so many a frame, and slower or not at all the farther off they are |
+| In a frame | no new arrays or objects for each ant or animal if it can be helped |
+| A page or a button | nothing is written to the page unless it has changed |
+
+## Screens
+
+Landscape, 932 × 430 points on Joshua’s iPhone 15 Plus and down to 667 × 375. Brown and amber, as in `controls/controls.css`. Nothing to tap is smaller than about 40 points. Words are short and plain, and a dimmed button says why when it is tapped.
+
+## Testing
+
+- Pure rules by themselves, the host with `tests/game/netRig.ts`, ants on real ground with `guardRig.ts` and `colonyRig.ts`.
+- Whatever changes who wins a fight is run through the simulator in `balance/` before it goes in, with the same seeds as the report.
+- Old saves are opened. Two players are tried. The real game is looked at (`scripts/look.mjs`).

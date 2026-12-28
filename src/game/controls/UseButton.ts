@@ -79,11 +79,12 @@ export class UseButton {
     if (now.failed !== this.failed) this.flash('failed');
     this.landed = now.landed;
     this.failed = now.failed;
-    const shown = `${state} ${ring} ${lasts} ${wait} ${now.low} ${now.word}`;
+    const shown = `${state} ${ring} ${lasts} ${wait} ${now.low} ${now.hot} ${now.word}`;
     if (shown === this.shown) return;
     this.shown = shown;
     element.dataset.state = state;
     element.classList.toggle('is-low', now.low && !calm);
+    element.classList.toggle('is-hot', now.hot && !calm);
     this.ring.style.setProperty('--left', `${(100 - (100 * ring) / STEPS).toFixed(1)}px`);
     this.ring.classList.toggle('is-empty', ring === 0);
     this.bar.hidden = lasts >= STEPS;
@@ -105,7 +106,7 @@ export class UseButton {
     // Whatever comes after that is put on anew.
     this.use = undefined;
     delete element.dataset.flash;
-    element.classList.remove('is-empty', 'is-low');
+    element.classList.remove('is-empty', 'is-low', 'is-hot');
     element.dataset.use = '';
     element.dataset.verb = chance.verb;
     element.dataset.state = chance.dim ? 'far' : 'ready';

@@ -410,7 +410,7 @@ describe('going with her', () => {
 function stands(x: number, z: number): Hunt & { readonly on: Set<string>; alive: boolean; at: { wx: number; wz: number } } {
   const on = new Set<string>(), at = offHome(x, z);
   return {
-    prey: 'i:earthworm:1.1.1', most: 6, on, alive: true, at,
+    prey: 'i:earthworm:1.1.1', why: 'hers', most: 6, on, alive: true, at,
     cling: (body, who) => {
       if (Math.hypot(body.at.wx - at.wx, body.at.wz - at.wz) > 0.6) return false;
       on.add(who);

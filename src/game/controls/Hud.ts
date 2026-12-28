@@ -400,6 +400,8 @@ export class Hud {
     if (!this.hasBar || pad === null || hotbar === undefined) return id === 'call' ? call : null;
     const find = (what: string): HTMLElement | null => pad.querySelector<HTMLElement>(what), does = (...verbs: Verb[]): HTMLElement | null => find(verbs.map((v) => `.thumb-main[data-verb="${v}"]:not([hidden])`).join()) ?? find(verbs.map((v) => `.pill[data-verb="${v}"]:not([hidden])`).join());
     if (id === 'other') return find('.pill-other:not([hidden])');
+    // The wheel is open, and the call for help is on it.
+    if (id === 'call' && cockpit.signals.isOpen) return find('.wheel .is-help');
     if (id === 'eat') return does('eat', 'drink');
     if (id === 'grab') return does('drop', 'deposit', 'grab', 'harvest');
     if (id === 'land') return does('land');

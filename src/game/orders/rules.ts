@@ -1,0 +1,100 @@
+/**
+ * WHAT AN ORDER COMES TO: who may be told, what that makes of what she was told before, and what is said about it. Everything here is decided from what it is handed,
+ * so that the host, the wheel on the screen and the tests come to the same.
+ *
+ * Pure. The server runs this file.
+ */
+import type { AntKindId } from '../ants/kinds';
+import type { Cause } from '../fight/contract';
+import type { Vec3 } from '../vec';
+import { FIRST_MODE, ORDERS, type AimAt, type Command, type FarId, type ModeId, type Obeyed, type OrderId, type Told } from './contract';
+
+/** Does she go for an animal by herself, in this mode, when it is about that? What she has been TOLD to attack she goes for in any. */
+export function joins(mode: ModeId, why: Cause): boolean {
+  if (mode === 'passive') return false;
+  if (mode === 'defensive') return why === 'called';
+  return mode === 'aggressive' || why === 'called' || why === 'hers';
+}
+
+/** One who may be meant. */
+export interface Ally {
+  readonly name: string;
+  readonly called: string;
+  readonly kind: AntKindId;
+  readonly group: 'guardians' | 'colony' | 'creatures';
+  readonly told: Told | null;
+  readonly at: Vec3;
+}
+
+/** Why a whole order comes to nothing, whoever is told, or ''. */
+export function whyNot({ order, aim }: Pick<Command, 'order' | 'aim'>): string {
+  if (order === undefined) return '';
+  const { ready, aims, name } = ORDERS.orders[order];
+  if (!ready) return `${name} isn’t in the game yet`;
+  if (aims === 'spot' && aim === undefined) return 'Point at the ground where they should go';
+  if (aims !== 'foe') return '';
+  if (aim === undefined || aim.sort === 'spot') return 'Point at what they should attack';
+  if (aim.sort === 'player') return 'Players can’t be attacked yet';
+  if (aim.sort === 'ant') return 'That’s an ant of a colony, not a target';
+  return aim.sort === 'insect' ? '' : 'That can’t be attacked';
+}
+
+/** Why this one doesn't do it, or ''. */
+export function whyNotShe({ order }: Pick<Command, 'order'>, { kind, told, group }: Pick<Ally, 'kind' | 'told' | 'group'>, by: string): string {
+  // Her guardians listen to her alone, whatever she was called when they last heard her. An ant of the colony goes along with one player at a time.
+  if (group === 'colony' && told !== null && told.by !== by) return 'She is with somebody else';
+  if (order === 'gather' && kind !== 'worker') return 'Only workers carry things home';
+  if (group === 'colony' && told === null && (order === 'resume' || order === undefined)) return 'She goes about her own day';
+  return '';
+}
+
+/** What she has been told from now on. Null: nothing any more, she does as she thinks best. */
+export function toldNow({ order, mode, aim, far }: Command, { group, told, at }: Pick<Ally, 'group' | 'told' | 'at'>, by: string, no: number): Told | null {
+  const was: Told = told ?? { no, by, mode: FIRST_MODE, duty: 'free', far }, { task: _, ...keeps } = was, base = { ...keeps, no, by, far };
+  if (order === undefined) return { ...was, no, by, far, ...(mode === undefined ? {} : { mode }) };
+  const free = ({ at: __, ...rest }: Omit<Told, 'task'>, duty: 'free' | 'follow'): Told => ({ ...rest, duty });
+  switch (order) {
+    case 'follow': return free(base, 'follow');
+    case 'stay': return { ...base, duty: 'stay', at };
+    case 'move': return { ...base, duty: 'stay', ...(aim === undefined ? { at } : { at: aim.at }) };
+    case 'attack': return { ...base, task: { order, ...(aim === undefined ? {} : { aim }) } };
+    case 'mine': return { ...base, task: { order } };
+    case 'gather': return { ...base, task: { order, ...(aim === undefined || aim.sort === 'spot' ? {} : { aim }) } };
+    // Whoever stayed somewhere comes along again after this.
+    case 'regroup': return { ...free(base, 'follow'), task: { order } };
+    // A guardian keeps how she takes fights. One of the colony has her own day again.
+    case 'resume': return group === 'colony' ? null : free(base, 'free');
+    default: return told;
+  }
+}
+
+/** The task of this number is done: she goes back to her duty. `strays`: she was left too far behind where she was to stay. Null: there is nothing left of it. */
+export function doneWith(told: Told | null, no: number, group: Ally['group'], strays = false): Told | null {
+  if (told === null || told.no !== no) return told;
+  const { task: _, at, ...rest } = told, duty = strays ? 'free' : rest.duty;
+  if (group === 'colony' && duty === 'free') return null;
+  return { ...rest, duty, ...(duty === 'stay' && at !== undefined ? { at } : {}) };
+}
+
+const DOING: Readonly<Record<OrderId, readonly [string, string]>> = {
+  attack: ['is attacking', 'attacking'], mine: ['goes for your target', 'going for your target'], gather: ['is gathering', 'gathering'], move: ['is on her way there', 'on their way there'], stay: ['stays here', 'staying here'],
+  follow: ['follows you', 'following you'], regroup: ['comes back to you', 'coming back to you'], resume: ['does as she thinks best', 'doing as they think best'], knockout: ['is knocking it out', 'knocking it out'],
+};
+const DISTANCE: Readonly<Record<FarId, string>> = { close: 'close behind you', normal: 'a little way behind you', far: 'farther behind you' };
+const some = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/** What the screen says to it: `3 guardians attacking Earthworm`. */
+export function wordsOf({ order, mode, far, guardians, colony, creatures, one, title, no }: Obeyed): string {
+  const all = guardians + colony + creatures;
+  if (all === 0) return no === '' ? 'Nobody near enough to hear you' : no;
+  const who = all === 1 && one !== undefined ? one : [guardians > 0 ? some(guardians, 'guardian') : '', colony > 0 ? some(colony, 'nestmate') : '', creatures > 0 ? some(creatures, 'creature') : ''].filter((s) => s !== '').join(' and ');
+  if (mode !== undefined) return `${who}: ${ORDERS.modes[mode].name}. ${ORDERS.modes[mode].says}`;
+  if (far !== undefined) return `${who}: ${DISTANCE[far]}`;
+  const does = DOING[order as OrderId][all === 1 ? 0 : 1], about = title !== '' && (order === 'attack' || order === 'gather' || order === 'knockout') ? ` ${title}` : '';
+  return `${who} ${does}${about}`;
+}
+
+/** Is that near enough for her to point at, for the host: `slack` more than her phone lets her. */
+export function reaches(from: Vec3, { sort, at }: AimAt): boolean {
+  return Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z) <= ORDERS.aim[sort] + ORDERS.aim.slack;
+}

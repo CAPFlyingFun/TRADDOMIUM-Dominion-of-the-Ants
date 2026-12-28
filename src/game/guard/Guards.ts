@@ -6,11 +6,13 @@
  * `creatureBrain`: "the order IS the design"):
  *
  *   beaten     she lies where she fell
+ *   (whatever she has been told, `orders/`, is looked at in the same order: a fight she was told to begin is a fight, and so on)
  *   hurt       with little health left she keeps out of it, until she has mended
  *   spent      out of breath she steps back until she has her second wind
  *   fights     she defends her against whoever the host names, or helps her with the animal SHE is fighting or has called about
  *   leaves     they are to go home, there has been peace for a while: they do, on foot
- *   gathers    nothing is wanted of them: the workers see to what there is to be had near her and bring it home, along the same trails of scent as those of
+ *   stays      she was told to wait somewhere. She goes there, and back there after everything else
+ *   gathers    she was told to bring something home; or nothing is wanted of them: the workers see to what there is to be had near her and bring it home, along the same trails of scent as those of
  *              the nest (`Colony.gathers`; Joshua, 2026-12-28). The major stays with her, and so does whoever is the only one left. Called, or with a fight
  *              on, they drop what they have and come
  *   rests      she lies down: so do they, but for one who keeps watch
@@ -40,8 +42,11 @@ import { roomOf } from '../nest/plan';
 import type { RemoteAnt, WorldLink } from '../net/link';
 import { MATE_COLOUR } from '../net/MateLine';
 import { directionsOf, newWirePose, STEPS_PER_CM, toWire, unpackTurn, type WirePose } from '../net/pose';
+import { ORDERS, type Task } from '../orders/contract';
+import { Obeying } from '../orders/Obeying';
+import type { Near } from '../orders/Signals';
 import type { Place } from '../trail/path';
-import { v3 } from '../vec';
+import { v3, type Vec3 } from '../vec';
 import { calledBy, GUARD_NUMBERS, guardName, guardPartsOf, type GuardCost, type GuardReport, type GuardState } from './contract';
 import { Company, type Follower } from './follow';
 
@@ -63,7 +68,7 @@ export interface News {
   readonly queen: boolean;
 }
 
-type Aim = 'beaten' | 'hurt' | 'spent' | 'fights' | 'between' | 'leaves' | 'gathers' | 'rests' | 'watches' | 'follows';
+type Aim = 'beaten' | 'hurt' | 'spent' | 'fights' | 'between' | 'leaves' | 'stays' | 'gathers' | 'rests' | 'watches' | 'follows';
 
 interface Mind {
   readonly w: Walker;
@@ -84,6 +89,8 @@ interface Mind {
   finds: Generator<undefined, void> | null;
   pause: number;
   turns: number;
+  /** What she has been told, and how far she has got with it. */
+  readonly obeys: Obeying;
 }
 
 export interface GuardsOptions {
@@ -92,6 +99,8 @@ export interface GuardsOptions {
   readonly colony: Colony;
   /** What there is to bite. */
   readonly hunt: () => Hunt | null;
+  /** They are to go for this animal, though nobody has bitten it. */
+  readonly sets?: (name: string) => void;
   readonly clock?: () => number;
 }
 
@@ -246,7 +255,9 @@ export class Guards {
     const { colony, link: { me } } = this.options, w = new Walker(guardName(me, state.n), state.n, state.ant, colony);
     w.body.stamina = state.life.stamina;
     w.doing = 'escorts';
-    return { w, called: calledBy(me, state.n), f: this.company.join(state.n), state, aim: 'follows', why: '', since: 0, thinks: 0, isHurt: state.life.health < HURT.quits, unseen: Infinity, asked: 0, finds: null, pause: 5 + 4 * (state.n % 3), turns: state.n };
+    return { w, called: calledBy(me, state.n), f: this.company.join(state.n), state, aim: 'follows', why: '', since: 0, thinks: 0, isHurt: state.life.health < HURT.quits, unseen: Infinity, asked: 0, finds: null, pause: 5 + 4 * (state.n % 3), turns: state.n,
+      obeys: new Obeying((no, strays) => this.options.link.guards.done(w.name, no, strays)),
+    };
   }
 
   private drop(m: Mind): void {
@@ -341,16 +352,18 @@ export class Guards {
   private think(m: Mind, hunt: Hunt | null): void {
     const { state: { life }, w } = m, { body } = w;
     m.isHurt = life.health < (m.isHurt ? HURT.again : HURT.quits);
-    const [aim, why] = this.aimOf(m, hunt);
-    if (aim === m.aim && w.work !== null) {
+    this.heeds(m, hunt);
+    const { obeys } = m, { fresh } = obeys, [aim, why] = this.aimOf(m, hunt);
+    obeys.fresh = false;
+    if (aim === m.aim && w.work !== null && !(fresh && (aim === 'gathers' || aim === 'stays'))) {
       m.why = why;
       return;
     }
     // What she has begun she stays with for a while, but for what can't wait.
-    if (aim !== m.aim && m.since < KEEPS_TO && m.aim === 'fights' && aim === 'follows' && hunt !== null) return;
+    if (!fresh && aim !== m.aim && m.since < KEEPS_TO && m.aim === 'fights' && aim === 'follows' && hunt !== null) return;
     if (m.aim === 'fights' && aim !== 'fights') hunt?.leave(w.name);
     // What she had in her jaws lies there for whoever comes by.
-    if (m.aim === 'gathers' && aim !== 'gathers') this.stops(m);
+    if (m.aim === 'gathers' && (aim !== 'gathers' || fresh)) this.stops(m);
     m.aim = aim;
     m.why = why;
     m.since = 0;
@@ -360,16 +373,21 @@ export class Guards {
   }
 
   private aimOf(m: Mind, hunt: Hunt | null): readonly [Aim, string] {
-    const { state, w } = m, { her, gone } = this.f, far = w.farFrom(her);
+    const { state, w } = m, { her, gone } = this.f, far = w.farFrom(her), { told, task } = m.obeys, stays = told?.duty === 'stay';
     if (state.life.health <= 0) return ['beaten', 'she was beaten'];
-    const foe = this.foeOf(m), fight = foe !== null || (this.engaged && hunt !== null);
+    const foe = told?.mode === 'passive' || stays || task?.order === 'regroup' ? null : this.foeOf(m), goes = this.goesForIt(m, hunt), fight = foe !== null || goes !== null;
     if (fight && m.isHurt) return ['hurt', `has only ${Math.round(state.life.health * 100)}% health left`];
     if (fight && w.body.spent) return ['spent', 'is out of breath'];
     if (foe !== null) return ['between', `${foe.name} attacked`];
+    if (goes === 'told') return ['fights', task === undefined ? 'looks for trouble' : 'was told to'];
     if (fight && far < LEASH) return ['fights', this.call < HER_CALL ? 'she called' : 'she is in a fight'];
     if (state.leaves === true && this.calm > CALM) return ['leaves', this.f.young ? 'is not needed any more' : 'she is grown enough'];
+    const wanted = task?.order === 'gather' ? this.fetchesFor(m, task, far) : '';
+    if (wanted !== '') return ['gathers', wanted];
+    if (stays) return ['stays', 'was told to wait there'];
     if (gone) return ['follows', 'she is not there'];
-    const errand = this.errandOf(m, far);
+    if (task?.order === 'regroup') return ['follows', 'was told to come back'];
+    const errand = told?.duty === 'follow' ? '' : this.errandOf(m, far);
     if (errand !== '') return ['gathers', errand];
     if (this.company.still > 3 && her.repose !== 'up' && far < 20) return this.watcher === m ? ['watches', 'she rests'] : ['rests', 'she rests'];
     return ['follows', m.f.mode === 'beside' ? 'keeps by her side' : m.f.mode === 'behind' ? 'comes after her, the way she went' : far < 5 ? 'is with her' : 'looks for a way to her'];
@@ -391,6 +409,61 @@ export class Guards {
     // What is dead is worth going for again at once.
     m.pause = finds.what === 'meat' ? 0 : GATHERS.pause[0] + (GATHERS.pause[1] - GATHERS.pause[0]) * dice(w.n, m.turns, 7);
     return `brings home ${finds.what === 'meat' ? 'meat' : finds.what === 'seed' ? 'seeds' : 'water'}`;
+  }
+
+  // ---- What they have been told (`orders/`) ----------------------------------------------
+
+  /** Something new to hear, and is the old done? */
+  private heeds({ state: { told }, w, f, obeys, isHurt }: Mind, hunt: Hunt | null): void {
+    if (obeys.hears(told ?? null)) {
+      f.spread = ORDERS.far[told?.far ?? 'normal'];
+      f.thinks = 0;
+      f.has = false;
+    }
+    const { her } = this.f;
+    obeys.step({ dt: THINKS, far: w.farFrom(her), hunt, prey: () => this.farOf(w, hunt, her), hurt: isHurt, sets: (name) => this.options.sets?.(name) });
+  }
+
+  /** From there to where she would have to go to get at it. */
+  private farOf(w: Walker, hunt: Hunt | null, from: Body): number {
+    const to = hunt?.toward(w.body, w.name) ?? null;
+    return to === null ? Infinity : Math.hypot(to.x - from.at.wx, to.y - from.height, to.z - from.at.wz);
+  }
+
+  /** Does she go for what there is to bite (`Obeying.wants`)? Somebody else's fight is theirs only as long as `judge` says so. */
+  private goesForIt({ w, obeys }: Mind, hunt: Hunt | null): 'told' | 'hers' | null {
+    if (hunt === null || this.f.gone) return null;
+    const { her } = this.f, at = obeys.told?.at, goes = obeys.wants(hunt, { far: w.farFrom(her), prey: () => this.farOf(w, hunt, her), place: () => (at === undefined ? Infinity : this.farOf(w, hunt, bodyAt(at))) });
+    return goes === 'hers' && !this.engaged ? null : goes;
+  }
+
+  /** Those who can be told something, for the wheel. */
+  allies(her: Body): readonly Near[] {
+    return this.minds.filter(({ state: { life, leaves } }) => life.health > 0 && leaves !== true).map(({ w, called, state }) => ({ name: w.name, called, kind: w.kind, group: 'guardians' as const, told: state.told ?? null, far: w.farFrom(her) }));
+  }
+
+  /** One of them looks for trouble: whatever is near enough to her is to be gone for. */
+  get prowls(): boolean {
+    return this.minds.some(({ state: { told, life }, isHurt }) => told?.mode === 'aggressive' && told.duty !== 'stay' && life.health > 0 && !isHurt);
+  }
+
+  /** She was told to bring something home: what that is just now, in words, or '': there is nothing more to it. */
+  private fetchesFor(m: Mind, { aim }: Task, far: number): string {
+    const { w } = m, { colony } = this.options, { her } = this.f, { strays, trips } = ORDERS.gather;
+    if (m.aim === 'gathers' && w.work !== null && !m.obeys.fresh) {
+      if (far <= strays || w.holds !== null) return 'was told to gather';
+    } else if (w.kind === 'worker' && m.obeys.trips < trips && far <= strays && colony.site.name === this.homeOf(w).name) {
+      const finds = colony.gathers(w, her, m.turns += 1, aim ?? null, m.obeys.trips);
+      if (finds !== null) {
+        m.finds = finds.work;
+        // What is dead she goes for until there is nothing left of it.
+        if (finds.what !== 'meat') m.obeys.trips += 1;
+        return 'was told to gather';
+      }
+    }
+    if (m.obeys.trips === 0 && m.aim !== 'gathers') this.news = { words: aim === undefined ? 'There’s nothing to gather near here' : 'She can’t get at that', queen: false };
+    m.obeys.finishes();
+    return '';
   }
 
   private stops({ w, f }: Mind): void {
@@ -422,6 +495,7 @@ export class Guards {
       case 'between': return this.stands(m);
       case 'leaves': return this.leaves(m);
       case 'gathers': return this.gathers(m);
+      case 'stays': return this.stays(m);
       case 'rests': return this.rests(m);
       case 'watches': return this.watches(m);
       default: return this.follows(m);
@@ -438,6 +512,30 @@ export class Guards {
     yield* colony.wayOut(w).length > 0 ? w.passes(colony.wayOut(w), DAILY) : [];
     yield* finds;
     colony.release(w);
+  }
+
+  /** To where she was told to wait, and there she stands and looks about her. */
+  private *stays(m: Mind): Generator<undefined, void> {
+    const { w } = m, { colony } = this.options, roll = this.roll(m), { near } = ORDERS.stay, told = m.obeys.told?.at, { at, height } = w.body;
+    m.f.kept = Infinity;
+    let place: Place = told === undefined ? { at, height } : { at: world(told.x, told.z), height: told.y };
+    // Out in the open she stands on the ground, however high that is just there.
+    if (!colony.holds(place.at, place.height + 0.2) && Math.abs(colony.heightAt(place.at) - place.height) < 4) place = { at: place.at, height: colony.heightAt(place.at) };
+    yield* w.farFrom(place) > near ? w.passes(colony.wayOut(w), DAILY) : [];
+    for (let fails = 0;;) {
+      if (w.farFrom(place) > near) {
+        w.doing = 'escorts';
+        // As near as she gets.
+        if (!(yield* w.goes(place, near * 0.6, () => w.hastens(w.farFrom(place)))) && (fails += 1) > 1) place = { at: w.body.at, height: w.body.height };
+        continue;
+      }
+      fails = 0;
+      w.doing = 'guards';
+      yield* w.stays(WATCH * 3, () => {
+        const turn = roll() * Math.PI * 2;
+        return v3(Math.cos(turn), 0, Math.sin(turn));
+      }, [WATCH, WATCH * 2.5], roll);
+    }
   }
 
   private *follows(m: Mind): Generator<undefined, void> {
@@ -598,6 +696,8 @@ export class Guards {
     return this.minds.map((m) => ({ name: m.w.name, n: m.w.n, called: m.called, kind: m.w.kind, aim: m.aim, mode: m.f.mode, doing: m.w.doing, why: m.why, body: m.w.body, close: m.w.close, tale: m.w.tale }));
   }
 }
+
+const bodyAt = ({ x, y, z }: Vec3): Body => ({ at: world(x, z), height: y });
 
 /** One of this player's own? */
 export const isOwn = (id: string, me: string): boolean => guardPartsOf(id)?.owner === me;

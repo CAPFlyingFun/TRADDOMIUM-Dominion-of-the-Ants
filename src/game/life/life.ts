@@ -17,13 +17,12 @@ import { readCrop, type InCrop } from './crop';
 import { shareAt } from './growth';
 import { readRested, type Rested } from '../school/contract';
 import { sortOf } from './names';
+import { countOf, readPoints, type Points, type StatId } from './points';
 import { mostOf, STAMINA, trained } from './stats';
 
 export { sizeAt, stageOf, STAGES, startOf, type Stage, type StageId } from './growth';
 
-/** What points can be spent on. */
-export const STAT_IDS = ['health', 'stamina', 'food', 'water', 'carry', 'bite'] as const;
-export type StatId = (typeof STAT_IDS)[number];
+export { STAT_IDS, type StatId } from './points';
 
 export interface Life {
   readonly name: string;
@@ -43,7 +42,7 @@ export interface Life {
   /** What she has done for the first time already, and learned from: `eat:nectar`, `stage:juvenile`. */
   readonly firsts: string[];
   /** How many points went into what. */
-  readonly points: Partial<Record<StatId, number>>;
+  readonly points: Points;
   /** These four are shares, 0..1, of the most she can have (`stats.ts`), so what she has grows with her. */
   health: number;
   stamina: number;
@@ -92,7 +91,7 @@ export function learn(life: Life, xp: number, highest = HIGHEST_LEVEL): number {
 
 /** Points she has and hasn't spent. */
 export const pointsLeft = (life: Life): number =>
-  (life.level - 1) * growth.points.perLevel - STAT_IDS.reduce((sum, id) => sum + (life.points[id] ?? 0), 0);
+  (life.level - 1) * growth.points.perLevel - countOf(life.points);
 
 // ---- What it comes to -----------------------------------------------------------
 
@@ -137,11 +136,8 @@ export function readLife(raw: unknown): Life | null {
   }
   for (const id of ['health', 'stamina', 'food', 'water'] as const) life[id] = share(r[id], 1);
   life.lived = typeof r.lived === 'number' && r.lived > 0 && Number.isFinite(r.lived) ? r.lived : 0;
-  for (const id of STAT_IDS) {
-    // Never more than she has earned, whatever it says.
-    const spent = Math.min(whole((points as Record<string, unknown> | null | undefined)?.[id], 1, 0), pointsLeft(life));
-    if (spent > 0) life.points[id] = spent;
-  }
+  // Never more than she has earned, whatever it says.
+  Object.assign(life.points, readPoints(points, pointsLeft(life)));
   life.crop.push(...readCrop(r.crop, life));
   const unequipped = readUnequipped(r.unequipped);
   if (unequipped !== undefined) life.unequipped = unequipped;

@@ -33,7 +33,7 @@ import { Helpers } from '../dev/Helpers';
 import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
 import { Course, STEER_RATE } from '../controls/course';
-import { isEquipped, whyKept, type Equipped } from '../abilities/loadout';
+import { isEquipped, putAway, whyKept, type Equipped } from '../abilities/loadout';
 import { glassWords } from '../controls/glass';
 import { LayoutBox } from '../controls/layout';
 import { Hotbar } from '../hotbar/Hotbar';
@@ -65,6 +65,7 @@ import { isGuard, untilBy } from '../guard/contract';
 import { Guards, isOwn } from '../guard/Guards';
 import { Carcasses } from '../harvest/Carcasses';
 import { Forage } from '../forage/Forage';
+import type { Offer } from '../forage/offers';
 import { placesOf, type Aim } from '../guide/aims';
 import { Guide } from '../guide/Guide';
 import { MarkView } from '../guide/MarkView';
@@ -97,6 +98,8 @@ import { insideAt, mixAt, nightAt } from '../sound/ambience';
 import { hears } from '../sound/heard';
 import { sound } from '../sound/Sound';
 import { NestWays } from '../nest/ways';
+import { ORDERS } from '../orders/contract';
+import { wordsOf } from '../orders/rules';
 import type { PathWorld } from '../trail/path';
 import { Trails } from '../trail/Trails';
 import { TrailView } from '../trail/TrailView';
@@ -109,6 +112,7 @@ import { territoryAt, territoryName } from '../world/grid';
 import { Island } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
 import { drawEach } from './drawEach';
+import { Pointer } from './Pointer';
 import { SpeedBlur } from './SpeedBlur';
 import { screenHigh } from '../app/fullScreen';
 import type { Shelf } from '../app/shelf';
@@ -180,6 +184,7 @@ const NOT_IN_HERE = 'Not in the tutorial anthill';
 
 const NOWHERE: readonly Aim[] = [];
 const NO_WORDS: readonly string[] = [];
+const NO_OFFERS: readonly Offer[] = [];
 
 interface Other {
   readonly view: AntView;
@@ -264,6 +269,9 @@ export class World {
   private readonly offCorrection: () => void;
   private readonly offFelled: () => void;
   private readonly offNo: () => void;
+  private readonly offObeyed: () => void;
+  /** What she points at, and who hears her (`orders/`). */
+  private readonly pointer: Pointer;
   private readonly offMine: () => void;
   private readonly offSettings: () => void;
   private readonly blur: SpeedBlur;
@@ -444,9 +452,10 @@ export class World {
     }
     this.colony = new Colony({
       link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at),
-      path: () => this.trailGround, gauge: (kind) => this.measures.get(kind)?.gauge(link.settings.now) ?? null, hunt: () => this.fight?.hunt ?? null, harvest: () => this.carcasses, tunnel: () => (this.fight?.burrow.open === true ? this.fight.burrow : null), besides: () => this.guards.walkers,
+      path: () => this.trailGround, gauge: (kind) => this.measures.get(kind)?.gauge(link.settings.now) ?? null, hunt: () => this.fight?.hunt ?? null, harvest: () => this.carcasses, sets: (name) => void this.fight?.calledAbout(name, 'ordered'), tunnel: () => (this.fight?.burrow.open === true ? this.fight.burrow : null), besides: () => this.guards.walkers,
     });
-    this.guards = new Guards({ link, colony: this.colony, hunt: () => this.fight?.hunt ?? null });
+    this.guards = new Guards({ link, colony: this.colony, hunt: () => this.fight?.hunt ?? null, sets: (name) => void this.fight?.calledAbout(name, 'ordered') });
+    this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, detail: this.detail, forage: this.forage, surface: this.surface, insects: this.insects, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
     this.maps = new Maps({
       land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },
       known: this.known, shelf: options.shelf, base: import.meta.env.BASE_URL, look: options.look ?? 'natural', below: () => this.below, home: () => link.life.home, design: () => link.settings.now.nestDesign,
@@ -543,6 +552,12 @@ export class World {
       if (this.home.isOutdated(s)) this.digAnew(s);
     });
     this.offNo = link.onNo((words) => this.say(words, 3500));
+    this.offObeyed = link.onObeyed((obeyed) => {
+      const { signals } = cockpit;
+      // The wheel lies over the line at the top. While it is open it says it itself.
+      if (signals.isOpen) signals.heard = wordsOf(obeyed);
+      else this.say(wordsOf(obeyed), 3200);
+    });
     this.offCorrection = link.onCorrection((truth) => {
       this.body.at = worldPoint(truth.at.wx, truth.at.wz);
       this.body.height = truth.height;
@@ -781,6 +796,7 @@ export class World {
     this.battle(down, length, settings, dt);
     this.harvest(dt);
     this.stir(others, dt);
+    this.pointer.update({ her: body, dt, camera: this.passes.near, firstPerson: this.camera.firstPerson, isOn: this.closed === null && !down && this.life.journey === null && !cockpit.testing, under: this.under });
     const { all: aims, marked } = this.aimsOf(down || cockpit.testing, settings, dt);
     this.guideMarks.update({ aims: marked, her: body, eye: this.passes.near.position, dt });
     this.trails.update(aims, body, this.home.hasIn(body), dt);
@@ -863,7 +879,7 @@ export class World {
 
   /** Is there something near that she had better not go up to by herself? */
   private mindDanger(dt: number, length: number): void {
-    const { insects, danger, body, home: { nest } } = this;
+    const { insects, danger, body, fight, home: { nest } } = this;
     danger.gone += dt;
     danger.wait -= dt;
     if (insects === null || danger.wait > 0) return;
@@ -871,6 +887,8 @@ export class World {
     const { sees } = COLONY_NUMBERS.call, near = this.under ? null : dangerNear(insects, body.at, body.height, length, sees);
     if (near !== null) danger.gone = 0;
     if (near !== null || danger.gone > DANGER_FOR) danger.near = near;
+    // One of hers looks for trouble, and there it is.
+    if (danger.near !== null && danger.near.far < ORDERS.prowls && fight?.hunt === null && (this.guards.prowls || this.colony.prowls)) fight.calledAbout(danger.near.name, 'prowls');
     danger.home = this.under ? null : dangerNear(insects, nest.at, nest.base + nest.plan.mound.height, length, COLONY_NUMBERS.ranges.far);
   }
 
@@ -935,6 +953,7 @@ export class World {
   private heedCall(down: boolean): { readonly about: string; readonly now: CallNow } {
     const { abilities } = cockpit, call = this.toCallAbout(down), can = call.about !== '' && call.now.state === 'quiet' && isEquipped(this.options.link.life, 'call');
     abilities.offer('call', can, can);
+    cockpit.signals.noHelp = can ? '' : !isEquipped(this.options.link.life, 'call') ? putAway('call') : call.now.state === 'none' ? 'Nobody can come just now' : call.now.state !== 'quiet' ? 'They’re on their way already' : 'There’s nothing dangerous near';
     if (abilities.wish('call') === 'does' && can) {
       this.callForHelp();
       abilities.did('call');
@@ -1393,6 +1412,7 @@ export class World {
     const length = bodyLength(this.body, this.options.link.settings.now);
     this.forage.look(view, near, length, this.under);
     this.fight?.look(near, length);
+    this.pointer.look(near, this.mine.now.crosshair !== 'off');
     if (this.under) return;
     island.terrain.look(view);
     sight.cut(island.objects.group, island.objects.work.refreshes, view, detail.shades());
@@ -1581,6 +1601,8 @@ export class World {
     this.discovery.save();
     this.offCorrection();
     this.offNo();
+    this.offObeyed();
+    this.pointer.dispose();
     this.offFelled();
     this.helpers?.dispose();
     this.colony.dispose();

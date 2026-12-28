@@ -33,6 +33,7 @@ import { Pad } from '../keys/Pad';
 import { MineBox } from '../mine';
 import { Chooser, PICK as CHOICE, type Spot as SlotAt } from './Chooser';
 import { ALL_AIMS, cockpit, clearCockpit, hushed } from './cockpit';
+import { Crosshair, OPENS } from './Crosshair';
 import type { Point } from './design';
 import { measureGlass, type Glass } from './glass';
 import { firstHands, handsOf, isTyping } from './hands';
@@ -51,6 +52,7 @@ import { placeStick, ringOf, RINGS, shareOfPush, STICK_NEAR, STICK_RADIUS, STICK
 import { LET_GO_WORDS, TravelLock, type LetGo } from './travelLock';
 import { INSIDE_BUTTON, UseButton } from './UseButton';
 import { NEXT, nowOf } from './uses';
+import { SIGNAL, Wheel } from './Wheel';
 
 export interface ControlFrame {
   /** Where the stick is, the rim at 1, and never past it. Up is away from the camera. */
@@ -106,6 +108,8 @@ const LOCKED_REST = 0.72;
 /** Milliseconds a slot is held until it asks what is to go in it. */
 const HELD = 550;
 const SLOT = 'slot-';
+/** A finger beside the open wheel that has moved less than this, points, and lifts within so long, ms, was a tap: it closes it. */
+const TAPS = { slips: 10, ms: 320 };
 /** Milliseconds: the thumb that locked her is still on the padlock, and one that bounces isn't a tap to unlock. */
 const LOCK_BOUNCE = 250;
 /** How far the throttle's handle goes either way from the middle, as a share of the stick's radius. */
@@ -177,14 +181,20 @@ export class Controls {
   private readonly pills: Pills;
   private readonly more: MoreMenu;
   private readonly chooser: Chooser;
+  /** What she can tell others to do, and what she points at (`orders/`). */
+  private readonly wheel: Wheel;
+  private readonly cross = new Crosshair();
+  /** The finger that landed beside the wheel while that was open. */
+  private aside: { readonly finger: number; readonly x: number; readonly y: number; readonly at: number } | null = null;
   private readonly buttons = new Map<ButtonId, HTMLButtonElement>();
   /** The big one, and those of `FIGHTS`, in the same order. */
   private readonly big: UseButton[] = [];
   private readonly fights: UseButton[] = [];
   /** What the buttons last showed, so the page is touched only on a change. */
   private shown = '';
-  /** The pointer that landed last. */
+  /** The pointer that landed last, and where. */
   private newest = -1;
+  private readonly newestAt: Move = { x: 0, y: 0 };
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
@@ -202,6 +212,13 @@ export class Controls {
     this.pills = new Pills(box);
     this.more = new MoreMenu(box, (tray) => this.makeWay(tray));
     this.chooser = new Chooser(hotbar, (tray) => this.makeWay(tray));
+    this.wheel = new Wheel({
+      signals: () => cockpit.signals, far: () => this.mine.now.followFar, onFar: (followFar) => this.mine.change({ followFar }), tell: (words) => this.tell(words), onOpen: (parts) => this.makeWay(parts),
+      onHelp: () => {
+        cockpit.abilities.press('call');
+        cockpit.abilities.letGo('call');
+      },
+    });
     this.build();
     this.listen();
     this.measure();
@@ -459,7 +476,7 @@ export class Controls {
     // Last, so they lie over a stick that was put down close to them.
     layer.append(this.bar.element, picker.element);
     off.push(layout.track({ id: 'hotbar', label: 'Hotbar', element: this.bar.element, only: 'hotbar' }), layout.track({ id: 'paces', label: 'Speed', element: picker.element }));
-    layer.append(this.more.tray, this.chooser.element);
+    layer.append(this.more.tray, this.chooser.element, this.cross.element, this.wheel.element);
     add('lock', ICONS.lock, 'Unlock', ring);
     off.push(layout.onChange(() => {
       this.measure();
@@ -495,11 +512,12 @@ export class Controls {
     return box.width === 0 ? null : box;
   }
 
-  /** Whatever something that has opened lies over fades and lets touches through, until that is put away. */
-  private makeWay(tray: DOMRect | null): void {
+  /** Whatever something that has opened lies over fades and lets touches through, until that is put away. A list is what the wheel is made of: under that the slots make way too, and only the stick stays. */
+  private makeWay(what: DOMRect | readonly DOMRect[] | null): void {
+    const isWheel = Array.isArray(what), trays = (what === null ? [] : isWheel ? what : [what]) as readonly DOMRect[];
     for (const { id, element } of this.layout.items) {
-      const box = tray === null || id === 'paces' || id === 'hotbar' ? null : element.getBoundingClientRect();
-      element.classList.toggle('is-behind', tray !== null && box !== null && box.left < tray.right && tray.left < box.right && box.top < tray.bottom && tray.top < box.bottom);
+      const box = trays.length === 0 || (isWheel ? id === 'stick' : id === 'paces' || id === 'hotbar') ? null : element.getBoundingClientRect();
+      element.classList.toggle('is-behind', box !== null && trays.some((tray) => box.left < tray.right && tray.left < box.right && box.top < tray.bottom && tray.top < box.bottom));
     }
   }
 
@@ -533,6 +551,9 @@ export class Controls {
     if (panelOpen) this.putAway();
     this.picker.show({ pace: this.mine.now.pace, going: cockpit.going, speed: cockpit.speed, speeds: cockpit.speeds, most: posing ? RUSH : cockpit.most, flying: flying && !posing });
     const { hands } = cockpit, touch = hands === 'touch', { mine: { now: own }, layout } = this, wings = flies && !tooYoung;
+    this.wheel.show(!touch);
+    // With a button for each thing there are no slots, and none for this: there the crosshair itself is what opens the wheel.
+    this.cross.show(cockpit.signals, own.crosshair, firstPerson, panelOpen || editing, touch && own.buttons === 'each');
     layout.suit({ buttons: touch ? own.buttons : 'hotbar', slots: SHOWN[hands], wings, grown: cockpit.grown && !(editing && cockpit.examples), screen: own.screen });
     const one = layout.fit.buttons === 'hotbar';
     this.layout.turn(air ? 'air' : 'ground');
@@ -671,10 +692,14 @@ export class Controls {
       const job = thumbs.down(e.pointerId, x, y, steers && (id === '' || id.startsWith(PACE)), id);
       if (job === null) return;
       this.newest = e.pointerId;
+      Object.assign(this.newestAt, { x, y });
       // Any other touch puts the paces away, and does what it came for.
       if (!id.startsWith(PACE)) this.picker.open(false);
       if (!id.startsWith(DO) && id !== 'more') this.more.open(false);
       if (!id.startsWith(CHOICE) && !id.startsWith(SLOT)) this.chooser.close();
+      this.aside = this.wheel.isOpen && job === 'look' ? { finger: e.pointerId, x, y, at: performance.now() } : null;
+      // With the wheel open she can walk and look round. Any other button is for something else.
+      if (id !== '' && id !== 'lock' && !id.startsWith(SIGNAL) && !this.isSignal(id)) this.wheel.close();
       // A touch stays with what it landed on by itself. A mouse has to be told to.
       if (!touch) surface.setPointerCapture?.(e.pointerId);
       if (id !== '') {
@@ -687,6 +712,11 @@ export class Controls {
       }
     });
     this.on<PointerEvent>(window, 'pointermove', (e) => {
+      // The finger that opened the wheel and stays down points at what is on it, and turns no camera.
+      if (this.wheel.holds(e.pointerId)) {
+        this.wheel.drag(e.clientX, e.clientY);
+        return;
+      }
       const { stick } = thumbs;
       if (thumbs.move(e.pointerId, e.clientX, e.clientY) && !this.lock.on && !this.throttle.on) {
         // It began on a pace, but it is driving her: the stick comes to where it landed.
@@ -701,6 +731,17 @@ export class Controls {
       const s = thumbs.stick;
       // Only a finger that really lifted, and only on the padlock itself.
       const lifted = e.type === 'pointerup';
+      if (this.wheel.holds(e.pointerId)) {
+        this.wheel.lift(e.clientX, e.clientY, lifted);
+        thumbs.up(e.pointerId);
+        this.unpress();
+        return;
+      }
+      const { aside } = this;
+      if (aside?.finger === e.pointerId) {
+        this.aside = null;
+        if (lifted && Math.hypot(e.clientX - aside.x, e.clientY - aside.y) < TAPS.slips && performance.now() - aside.at < TAPS.ms) this.wheel.close();
+      }
       const lock = lifted && thumbs.lane(e.pointerId) === 'ready';
       const tapped = lifted ? thumbs.tapping(e.pointerId) : '';
       if (!thumbs.up(e.pointerId)) return;
@@ -709,6 +750,8 @@ export class Controls {
       else if (tapped.startsWith(PACE)) this.pick(tapped.slice(PACE.length) as PaceId);
       else if (tapped === 'more') this.openMore();
       else if (tapped.startsWith(CHOICE)) this.chooser.pick(tapped);
+      else if (tapped === OPENS) this.signal();
+      else if (tapped.startsWith(SIGNAL)) this.wheel.tap(tapped);
       else if (tapped.startsWith(DO)) this.does(tapped.slice(DO.length));
       else if (tapped !== '' && tapped === this.landed?.button && this.landed.finger === e.pointerId) this.does(this.landed.use);
       if (this.landed?.finger === e.pointerId) this.landed = null;
@@ -767,10 +810,22 @@ export class Controls {
     this.on<MouseEvent>(surface, 'mousedown', ({ button }) => {
       const key = `Mouse${button}`;
       // It looks round with the same button, so without anything there to be done it does only that.
-      if (hushed() || this.mouseBusy || (this.box.actionOf(key) === 'main' && !cockpit.abilities.now(this.hotbar.now.main).shown)) return;
+      if (hushed() || this.mouseBusy || this.wheel.isOpen || (this.box.actionOf(key) === 'main' && !cockpit.abilities.now(this.hotbar.now.main).shown)) return;
       this.keyDown(key);
     });
     this.on<MouseEvent>(window, 'mouseup', ({ button }) => void this.keys.delete(`Mouse${button}`), true, true);
+    // While the wheel is open the numbers are what stands on it, and Escape puts it away. Heard before anybody else hears it: to them they mean something else.
+    this.on<KeyboardEvent>(window, 'keydown', (e) => {
+      if (!this.wheel.isOpen || hushed() || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const nth = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+      if (nth === null && e.code !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      this.using('keys');
+      if (nth === null) this.wheel.close();
+      else this.wheel.key(Number(nth[1]));
+    }, false, true);
     this.on<KeyboardEvent>(window, 'keydown', (e) => {
       if (hushed() || isTyping(e)) return;
       const does = this.box.actionOf(e.code);
@@ -865,9 +920,38 @@ export class Controls {
     }
   }
 
+  /** Out in the world her call for help is one of her signals, and the button for it opens the wheel. */
+  private isSignal(button: string): boolean {
+    if (!cockpit.signals.isOn) return false;
+    if (button === 'main') return this.leading.now.main.verb === 'strike' && this.inSlot('main') === 'call';
+    return button.startsWith(SLOT) && this.inSlot(Number(button.slice(SLOT.length)) - 1) === 'call';
+  }
+
+  private inSlot(at: SlotAt): SlotUse | null {
+    const { now } = this.hotbar;
+    return at === 'main' ? now.main : now.pages[now.page][at];
+  }
+
+  /** The wheel opens, or closes again. `finger`: the one that is on its button, and may stay there. */
+  private signal(finger?: number): void {
+    const { wheel, newestAt: { x, y } } = this;
+    if (wheel.isOpen) {
+      wheel.close();
+      return;
+    }
+    this.chooser.close();
+    this.picker.open(false);
+    this.more.open(false);
+    wheel.open(finger === undefined ? undefined : { id: finger, x, y });
+  }
+
   /** What lies in a slot is pressed, with the button or the key of this name. */
   private use(by: string, use: SlotUse | null): void {
     if (use === null) return;
+    if (use === 'call' && cockpit.signals.isOn) {
+      this.signal();
+      return;
+    }
     this.presses.set(by, use);
     if (isAbilityId(use)) {
       if (cockpit.abilities.now(use).state === 'unequipped') this.tell(putAway(use));
@@ -889,7 +973,7 @@ export class Controls {
       return;
     }
     // These wait for the finger to lift: it may only be on its way.
-    if (id === 'more' || id.startsWith(CHOICE) || id.startsWith(DO)) {
+    if (id === 'more' || id.startsWith(CHOICE) || id.startsWith(DO) || id.startsWith(SIGNAL)) {
       if (id === `${DO}reserve`) this.use(id, 'reserve');
       return;
     }
@@ -907,10 +991,14 @@ export class Controls {
 
   /** An ability begins when the finger lands. What she lies down or travels with waits until it lifts, for held on the slot asks what is to go in it. */
   private pressSlot(id: string, finger: number): void {
-    const { hotbar: { now }, chooser } = this, slot = id === 'main' ? 'main' : Number(id.slice(SLOT.length)) - 1, use = slot === 'main' ? now.main : now.pages[now.page][slot];
+    const { chooser } = this, slot = id === 'main' ? 'main' : Number(id.slice(SLOT.length)) - 1, use = this.inSlot(slot);
     if (chooser.at !== null) {
       if (slot === 'main') chooser.close();
       else chooser.swap(slot);
+      return;
+    }
+    if (this.isSignal(id)) {
+      this.signal(finger);
       return;
     }
     const waits = use === 'rest' || use === 'travel', isBusy = use !== null && isAbilityId(use) && (cockpit.abilities.now(use).shown || nowOf(use).state !== 'far' && nowOf(use).state !== 'ready');
@@ -951,6 +1039,7 @@ export class Controls {
     this.picker.open(false);
     this.more.open(false);
     this.chooser.close();
+    this.wheel.close();
   }
 
   /** Going by herself she couldn't lie down. */

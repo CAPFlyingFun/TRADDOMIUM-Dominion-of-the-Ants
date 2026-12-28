@@ -48,17 +48,20 @@ import type { NestSite } from '../nest/catalog';
 import type { HomeNest } from '../nest/HomeNest';
 import type { Nest } from '../nest/Nest';
 import type { RemoteAnt, WorldLink } from '../net/link';
+import { ORDERS, type AimAt, type FarId } from '../orders/contract';
+import { Obeying } from '../orders/Obeying';
+import type { Near } from '../orders/Signals';
 import type { Walks } from '../net/MateLine';
 import { newWirePose, STEPS_PER_CM, directionsOf, toWire, unpackTurn, type WirePose } from '../net/pose';
 import { spotOf } from '../net/things';
 import { WET_SAND, type WorldSettings } from '../settings';
 import type { PathWorld, Place } from '../trail/path';
 import { v3, type Vec3 } from '../vec';
-import { CallState } from './calls';
+import { CallState, goesFor } from './calls';
 import { isBlocked, isHole } from './clamber';
 import { aboutIn, folkOf, mateName, type Activity, type Call, type CallNow, type ColonyCost, type Folk, type MateReport, type Wish } from './contract';
 import { carriesOn, errandOf, fetchesMeal, fetchesMeat, fetchesSeed, goesBackFor, placeByDay, type Around, type Find, type Meal } from './errands';
-import { DAILY } from './gaits';
+import { ALERT, DAILY } from './gaits';
 import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Day } from './mind';
 import type { Post } from './places';
 import { Scents, type Mark, type Smell } from './scent';
@@ -118,6 +121,8 @@ export interface ColonyOptions {
   readonly tunnel?: () => Tunnel | null;
   /** What lies dead. Left out: nobody can cut anything off it. */
   readonly harvest?: () => Harvest | null;
+  /** They are to go for this animal, though nobody has bitten it (`Fight.calledAbout`): a player has told them to. */
+  readonly sets?: (name: string) => void;
   /** Others who are walked here and aren't of this nest: nobody walks through them. */
   readonly besides?: () => readonly Walker[];
   readonly clock?: () => number;
@@ -198,6 +203,8 @@ export class Colony implements Around, Grounds {
   /** Those who aren't of this nest and still do something for it: who says where they are, and how it is with them. */
   private readonly guests = new Map<Walker, Guest>();
   private plants: Growing[] | null = null;
+  /** Those who go along with a player, for she has told them something (`orders/`), and how far each has got with it. */
+  private readonly led = new Map<Walker, Obeying>();
   private readonly calls = new Map<string, CallState>();
   private readonly told = new Map<string, CallNow>();
   private readonly off: () => void;
@@ -411,8 +418,10 @@ export class Colony implements Around, Grounds {
    * Something for one who goes with the player to see to, near `her`, while nothing is wanted of her, or null. What is dead comes first, for it won't lie there for
    * ever; then seeds and water, in turn. Only what isn't far from her nest: she brings it home on foot.
    */
-  gathers(w: Walker, her: Body, turn: number): { readonly what: Smell; readonly work: Generator<undefined, void> } | null {
+  gathers(w: Walker, her: Body, turn: number, aim: AimAt | null = null, went = 0): { readonly what: Smell; readonly work: Generator<undefined, void> } | null {
     if (this.walkers.length === 0 || this.still !== null || w.kind !== 'worker') return null;
+    const named = aim === null ? undefined : this.namedIn(w, aim, went);
+    if (named !== undefined) return named;
     const within = (x: number, z: number): boolean => Math.hypot(x - her.at.wx, z - her.at.wz) < BY_HER;
     if (this.dropped.some((name) => (this.claimed.get(name) ?? w) === w && isNear(this.options.link.things.get(name)?.at, within)) || this.bodies.some(({ bites: [{ at }] }) => within(at.x, at.z))) return { what: 'meat', work: fetchesMeat(w, this) };
     if (Math.hypot(her.at.wx - this.site.at.wx, her.at.wz - this.site.at.wz) > ranges.meatWithin * 0.6 || this.holds(her.at, her.height + 0.2)) return null;
@@ -423,6 +432,35 @@ export class Colony implements Around, Grounds {
       if (this.pool !== null && this.poolShare < COLONY_NUMBERS.pool.low) return { what, work: fetchesMeal(w, this, 'dew') };
     }
     return null;
+  }
+
+  /** What she has been pointed at (`orders/`). Null: it isn't there any more, or she can't bring it home. Undefined: somebody else is after it already. */
+  private namedIn(w: Walker, { sort, name }: AimAt, went: number): { readonly what: Smell; readonly work: Generator<undefined, void> } | null | undefined {
+    const dead = this.bodies.some((b) => b.name === name) ? this.leftOf(name) : null;
+    if (dead !== null) return { what: 'meat', work: fetchesMeat(w, this, dead) };
+    if ((this.claimed.get(name) ?? w) !== w) return undefined;
+    if (went > 0) return null;
+    if (sort === 'food') {
+      const o = [...this.options.forage.offers()].find((offer) => offer.name === name), what = o?.food === 'dew' ? 'dew' : 'sweet';
+      if (o === undefined || o.inside || (o.food !== 'dew' && o.food !== 'honeydew') || this.leftIn(name) < takes.worth * this.fullOf(name)) return null;
+      const foot = what === 'dew' ? world(o.at.x, o.at.z) : world(o.at.x + o.out.x * (o.round + 0.5), o.at.z + o.out.z * (o.round + 0.5)), height = this.heightAt(foot);
+      // Up a tall plant they don't go.
+      if (o.at.y - height > takes.low) return null;
+      const meal: Meal = { name, at: o.at, round: o.round, foot: { at: foot, height } };
+      this.claimed.set(name, w);
+      this.meals.set(name, meal);
+      return { what, work: fetchesMeal(w, this, what, meal) };
+    }
+    const thing = this.options.link.things.get(name), find = sort === 'thing' && thing?.by === undefined && thing?.in === undefined ? this.find(name) : null;
+    if (find === null || find.load.mg > mostFor(w.kind, this.settings)) return null;
+    this.claimed.set(name, w);
+    return { what: 'seed', work: goesBackFor(w, this, find) };
+  }
+
+  /** What is left of that one now, or null: nothing, or there is no getting at it. */
+  private leftOf(name: string): Remains | null {
+    const now = this.harvest?.remains.find((r) => r.name === name);
+    return now !== undefined && now.left > 0 && now.bites.length > 0 && !this.isGivenUp(name) ? now : null;
   }
 
   private has(wish: Wish): boolean {
@@ -443,10 +481,9 @@ export class Colony implements Around, Grounds {
 
   get remains(): Remains | null {
     // As it is now, and not as it was when it was looked for.
-    const all = this.harvest?.remains ?? [];
     for (const { name } of this.bodies) {
-      const now = all.find((r) => r.name === name);
-      if (now !== undefined && now.left > 0 && now.bites.length > 0 && !this.isGivenUp(name)) return now;
+      const now = this.leftOf(name);
+      if (now !== null) return now;
     }
     return null;
   }
@@ -605,7 +642,7 @@ export class Colony implements Around, Grounds {
       this.cost_ = null;
       return;
     }
-    const far = Math.hypot(f.her.at.wx - site.at.wx, f.her.at.wz - site.at.wz), busy = [...this.calls.values()].some((c) => c.team.length > 0);
+    const far = Math.hypot(f.her.at.wx - site.at.wx, f.her.at.wz - site.at.wz), busy = this.led.size > 0 || [...this.calls.values()].some((c) => c.team.length > 0);
     if (far > AWAKE && !busy) {
       this.still ??= this.seconds;
       this.cost_ = null;
@@ -623,6 +660,7 @@ export class Colony implements Around, Grounds {
       w.owed += f.dt;
       if ((this.frame + w.n) % LOOKS_EVERY === 0) this.lookFor(w);
       if (!w.close && (this.frame + w.n) % EVERY !== 0) continue;
+      this.heeds(w);
       if (w.close) close += 1;
       if (w.work === null) {
         const from = this.clock();
@@ -642,7 +680,7 @@ export class Colony implements Around, Grounds {
   private begin(walks: Walks | null): void {
     this.walks = walks;
     this.walkers = [];
-    for (const map of [this.shows, this.unseen, this.claimed, this.posts, this.none, this.calls, this.wire, this.told]) map.clear();
+    for (const map of [this.shows, this.unseen, this.claimed, this.posts, this.none, this.calls, this.wire, this.told, this.led]) map.clear();
     this.sweets = this.plants = null;
     this.scents.clear();
     this.meals.clear();
@@ -676,6 +714,7 @@ export class Colony implements Around, Grounds {
     this.shows.delete(w);
     this.wire.delete(w);
     this.posts.delete(w);
+    this.led.delete(w);
     for (const [name, by] of this.claimed) if (by === w) this.claimed.delete(name);
   }
 
@@ -712,6 +751,11 @@ export class Colony implements Around, Grounds {
   /** She is done with something. What next? */
   private choose(w: Walker): void {
     this.release(w);
+    const led = this.led.get(w);
+    if (led !== undefined) {
+      w.work = this.obeys(w, led);
+      return;
+    }
     const { again } = w;
     w.again = null;
     const day = this.dayOf(w), left = w.left === null ? null : this.find(w.left);
@@ -799,6 +843,136 @@ export class Colony implements Around, Grounds {
     return { n: w.n, doing: w.doing, pose };
   }
 
+  // ---- What a player has told them (`orders/`) ---------------------------------------------------
+
+  /** Has she been told something new? Then she leaves what she is at, but for a call for help, which comes first. And when she is let go she takes up her own day again. */
+  private heeds(w: Walker): void {
+    const { mates } = this.options.link, told = mates.toldOf(w.name);
+    let led = this.led.get(w);
+    if (told === null) {
+      if (led === undefined) return;
+      this.led.delete(w);
+      this.options.hunt()?.leave(w.name);
+      w.forget();
+      w.doing = 'returns';
+      w.work = this.goesHome(w);
+      return;
+    }
+    if (led === undefined) this.led.set(w, led = new Obeying((no, strays) => mates.done(w.name, no, strays)));
+    if (!led.hears(told) || [...this.calls.values()].some(({ team, over }) => !over && team.includes(w))) return;
+    const has = this.letGo(w);
+    // What she was bringing home when she was called away she goes back for one day.
+    if (has !== null && w.wish !== 'rests') w.left = has;
+    this.release(w);
+    this.options.hunt()?.leave(w.name);
+    w.forget();
+    w.work = this.obeys(w, led);
+  }
+
+  /** Out of wherever she was led. What next she then thinks of herself. */
+  private *goesHome(w: Walker): Generator<undefined, void> {
+    yield* w.passes(this.wayOut(w), DAILY);
+  }
+
+  /** One who has been told something, for as long as nothing else is said to her: what she is to do now first, and else what she was told to do all along. */
+  private *obeys(w: Walker, led: Obeying): Generator<undefined, void> {
+    const { scene } = this;
+    let there = false, stands: Place | null = null;
+    led.fresh = false;
+    if (w.body.repose !== 'up') {
+      w.lies('up');
+      yield* w.stays(0.7);
+    }
+    w.forget();
+    for (;;) {
+      const { told } = led, her = told === null ? null : scene.caller(told.by), { hunt } = scene;
+      if (told === null || her === null) {
+        w.stop();
+        yield;
+        continue;
+      }
+      const far = w.farFrom(her), off = (from: Body): number => {
+        const to = hunt?.toward(w.body, w.name) ?? null;
+        return to === null ? Infinity : Math.hypot(to.x - from.at.wx, to.y - from.height, to.z - from.at.wz);
+      }, prey = (): number => off(her);
+      led.step({ dt: w.dt, far, hunt, prey, hurt: false, sets: (name) => this.options.sets?.(name) });
+      const { task } = led, at = told.at;
+      if (hunt !== null && led.wants(hunt, { far, prey, place: () => (at === undefined ? Infinity : off({ at: world(at.x, at.z), height: at.y })) }) !== null) {
+        const how = goesFor(w, hunt, there);
+        there ||= how === 'holds';
+        if (how !== null) {
+          yield;
+          continue;
+        }
+      } else if (there) {
+        there = false;
+        hunt?.leave(w.name);
+        w.forget();
+      }
+      if (task?.order === 'gather') {
+        const finds = led.trips < ORDERS.gather.trips && far < ORDERS.gather.strays ? this.gathers(w, her, w.chosen + led.trips, task.aim ?? null, led.trips) : null;
+        if (finds === null) led.finishes();
+        else {
+          if (finds.what !== 'meat') led.trips += 1;
+          yield* finds.work;
+          this.release(w);
+        }
+        yield;
+        continue;
+      }
+      if (this.wayOut(w).length > 0 && (told.duty === 'stay' || scene.wayOut(her as AntBody).length === 0)) {
+        yield* w.passes(this.wayOut(w), ALERT);
+        yield;
+        continue;
+      }
+      if (told.duty === 'stay') {
+        if (stands === null) {
+          stands = at === undefined ? { at: w.body.at, height: w.body.height } : { at: world(at.x, at.z), height: at.y };
+          if (!this.holds(stands.at, stands.height + 0.2) && Math.abs(this.heightAt(stands.at) - stands.height) < 4) stands = { at: stands.at, height: this.heightAt(stands.at) };
+        }
+        yield* this.waitsAt(w, stands);
+        continue;
+      }
+      yield* this.goesAlong(w, her, told.far, far);
+    }
+  }
+
+  /** One tick of coming along with her: in a ring round her, as far off as was said, and out of her way. */
+  private *goesAlong(w: Walker, her: Body, how: FarId, far: number): Generator<undefined, void> {
+    const turn = 0.9 + w.n * 1.9, ring = (3 + 0.6 * (w.n % 3)) * ORDERS.far[how], side: Place = { at: world(her.at.wx + Math.cos(turn) * ring, her.at.wz + Math.sin(turn) * ring), height: her.height };
+    w.doing = 'escorts';
+    if (far > ring + 11) w.chase({ at: her.at, height: her.height }, w.hastens(far), 7);
+    else if (w.flatTo(side) > (w.body.speed > 0.3 ? 0.5 : 1.8)) {
+      w.forget();
+      w.across(side, w.flatTo(side) > 4 ? ALERT : DAILY, Math.min(1, w.flatTo(side) / 1.2));
+    } else {
+      yield* w.turns(v3(her.at.wx - w.body.at.wx, 0, her.at.wz - w.body.at.wz));
+      yield* w.rests();
+      return;
+    }
+    yield;
+  }
+
+  /** There, or on her way there, for a little while. */
+  private *waitsAt(w: Walker, place: Place): Generator<undefined, void> {
+    if (w.farFrom(place) > ORDERS.stay.near) {
+      w.doing = 'escorts';
+      if (yield* w.goes(place, ORDERS.stay.near * 0.6, () => w.hastens(w.farFrom(place)))) return;
+    }
+    w.doing = 'guards';
+    yield* w.stays(1.5 + (w.n % 3) * 0.5);
+  }
+
+  /** Those who might hear her, for the wheel. */
+  allies(her: Body): readonly Near[] {
+    return this.still !== null ? [] : this.walkers.map((w) => ({ name: w.name, called: 'Nestmate', kind: w.kind, group: 'colony' as const, told: this.options.link.mates.toldOf(w.name), far: w.farFrom(her) }));
+  }
+
+  /** One of those who go with this phone's player looks for trouble: whatever is near enough to her is to be gone for. */
+  get prowls(): boolean {
+    return [...this.led.values()].some(({ told, mode }) => mode === 'aggressive' && told?.duty !== 'stay' && told?.by === this.options.link.me);
+  }
+
   // ---- Calls --------------------------------------------------------------------------------
 
   private readonly scene = ((colony: Colony) => ({
@@ -816,7 +990,8 @@ export class Colony implements Around, Grounds {
     this.calls.set(call.by, state);
     if (this.still !== null) return;
     const seconds = new Map(this.walkers.map((w) => [w.name, w.hurries(this.wayTo(w, at))]));
-    const come = answers(this.walkers.map((w) => ({ name: w.name, kind: w.kind, doing: w.doing, seconds: seconds.get(w.name) as number })));
+    // Whoever is to keep out of every fight does.
+    const come = answers(this.walkers.filter((w) => this.led.get(w)?.mode !== 'passive').map((w) => ({ name: w.name, kind: w.kind, doing: w.doing, seconds: seconds.get(w.name) as number })));
     for (const name of come) {
       const w = this.walkers.find((o) => o.name === name) as Walker, has = this.letGo(w);
       if (has !== null) w.left = has;
@@ -834,7 +1009,7 @@ export class Colony implements Around, Grounds {
     w.forget();
     w.doing = 'returns';
     yield* w.passes(this.wayOut(w), DAILY);
-    if (w.left !== null || wish === 'rests') return;
+    if (w.left !== null || wish === 'rests' || this.led.has(w)) return;
     w.wish = wish;
     yield* errandOf(w, this);
   }

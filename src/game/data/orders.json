@@ -1,0 +1,30 @@
+{
+  "hears": { "guardian": 900, "colony": 90 },
+  "colony": { "most": 6, "lasts": 240, "strays": 700 },
+  "strays": 900,
+  "aim": { "insect": 150, "ant": 90, "player": 150, "thing": 45, "food": 60, "spot": 130, "slack": 20 },
+  "attack": { "leash": 170, "gives": 1.5 },
+  "gather": { "strays": 260, "trips": 3 },
+  "stay": { "leash": 60, "apart": 2.6, "near": 1.2 },
+  "regroup": { "near": 7, "most": 20 },
+  "prowls": 45,
+  "cross": { "behind": 0.36, "eyes": 0.5 },
+  "far": { "close": 0.65, "normal": 1, "far": 1.7 },
+  "orders": {
+    "attack": { "name": "Attack", "says": "Go for what the crosshair is on", "aims": "foe", "ready": true },
+    "mine": { "name": "My target", "says": "Bite what you are biting", "aims": "none", "ready": true },
+    "gather": { "name": "Gather", "says": "Bring home what the crosshair is on, or whatever is near", "aims": "may", "ready": true },
+    "move": { "name": "Move here", "says": "Go to where the crosshair is, and wait there", "aims": "spot", "ready": true },
+    "stay": { "name": "Stay", "says": "Wait where you are", "aims": "none", "ready": true },
+    "follow": { "name": "Follow", "says": "Come along behind me", "aims": "none", "ready": true },
+    "regroup": { "name": "Regroup", "says": "Leave everything and come back to me", "aims": "none", "ready": true },
+    "resume": { "name": "Resume", "says": "Do as you think best again", "aims": "none", "ready": true },
+    "knockout": { "name": "Knock out", "says": "Put it to sleep and then leave it be", "aims": "foe", "ready": false }
+  },
+  "modes": {
+    "passive": { "name": "Passive", "says": "They keep out of every fight" },
+    "defensive": { "name": "Defensive", "says": "They fight when you are attacked or call for help" },
+    "assist": { "name": "Assist", "says": "They defend you and bite what you bite" },
+    "aggressive": { "name": "Aggressive", "says": "They also go for prey near you by themselves" }
+  }
+}

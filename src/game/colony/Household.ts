@@ -25,6 +25,7 @@ import { sortOf } from '../life/names';
 import { siteOf } from '../nest/catalog';
 import { copyWirePose, newWirePose, STEPS_PER_CM, type WirePose } from '../net/pose';
 import type { HostMessage } from '../net/protocol';
+import type { Told } from '../orders/contract';
 import type { WorldSettings } from '../settings';
 import { addressOf } from '../ground/thingName';
 import { folkOf, mateName, matePartsOf, type Activity, type MateReport, type MateState } from './contract';
@@ -54,6 +55,8 @@ export interface Mate extends Kept {
   placed: boolean;
   holding: string | null;
   laid: string | null;
+  /** What a player has told her to do. It isn't written down: when the world is opened again she goes about her own day. */
+  told: Told | null;
 }
 
 /** What is written down of a nest. */
@@ -88,7 +91,7 @@ export interface HouseholdOut<W> {
 
 function newMate(nest: string, n: number, life?: Life): Mate {
   const id = mateName(nest, n), ant = folkOf(nest).kinds[n - 1];
-  return { id, ant, nest, n, life: life ?? grownLife(id, ant, null, nest), resting: false, wakeAt: null, ateAt: -Infinity, doing: 'rests', pose: newWirePose(), footing: newWirePose(), placed: false, holding: null, laid: null };
+  return { id, ant, nest, n, life: life ?? grownLife(id, ant, null, nest), resting: false, wakeAt: null, ateAt: -Infinity, doing: 'rests', pose: newWirePose(), footing: newWirePose(), placed: false, holding: null, laid: null, told: null };
 }
 
 /** What a nestmate leaves of a source, points: half of what it holds when it is full. */
@@ -191,7 +194,7 @@ export class Household<W extends object> {
   }
 
   private begin(h: House<W>, walker: W, worldMs: number): void {
-    this.send(h, walker, h.mates.map((m) => ({ ...stateOf(m), ...(m.placed ? { at: { ...m.pose } } : {}) })), h.at < 0 ? -1 : Math.max(0, worldMs - h.at));
+    this.send(h, walker, h.mates.map((m) => ({ ...toldState(m), ...(m.placed ? { at: { ...m.pose } } : {}) })), h.at < 0 ? -1 : Math.max(0, worldMs - h.at));
     h.at = worldMs;
     h.toldAt = worldMs;
   }
@@ -243,7 +246,7 @@ export class Household<W extends object> {
     const h = mates.length === 0 ? undefined : this.houses.get(mates[0].nest);
     if (h === undefined || h.walker === null) return;
     if (worldMs !== undefined) h.toldAt = worldMs;
-    this.send(h, h.walker, mates.map(stateOf));
+    this.send(h, h.walker, mates.map(toldState));
   }
 
   /** One of them, or somebody who goes with a player, has brought this home. Returns what there is no more room for, by name. */
@@ -290,3 +293,4 @@ export class Household<W extends object> {
 }
 
 const stateOf = ({ n, life, doing }: Mate): MateState => ({ n, life, doing });
+const toldState = (m: Mate): MateState => ({ ...stateOf(m), ...(m.told === null ? {} : { told: m.told }) });

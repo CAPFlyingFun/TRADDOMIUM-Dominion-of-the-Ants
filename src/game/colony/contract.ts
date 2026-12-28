@@ -15,6 +15,7 @@ import type { AntKindId } from '../ants/kinds';
 import numbers from '../data/colony.json';
 import type { Life } from '../life/life';
 import type { WirePose } from '../net/pose';
+import type { Told } from '../orders/contract';
 import type { WorldSettings } from '../settings';
 import type { Vec3 } from '../vec';
 
@@ -64,6 +65,8 @@ export interface MateState {
   readonly doing: Activity;
   /** Where she was last. Left out: nobody has walked her yet. */
   readonly at?: WirePose;
+  /** What a player has told her to do (`orders/`). Left out: nothing, she goes about her own day. */
+  readonly told?: Told;
 }
 
 /** And what that phone says of her: where she is, and what she is at. */

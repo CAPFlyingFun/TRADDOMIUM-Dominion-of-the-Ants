@@ -58,7 +58,7 @@ import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
 import { terminalSpeed } from '../ants/aero';
 import { canFly, hopHeightOf, topSpeedOf, type AntKindId, type Living } from '../ants/kinds';
 import { REPOSES } from '../ants/repose';
-import { isMate, type MateReport } from '../colony/contract';
+import { isMate, matePartsOf, type MateReport } from '../colony/contract';
 import { Household, leavesOf, type HouseSave, type Mate } from '../colony/Household';
 import { isEquipped, isUnlocked, putAway, whyKept, withEquipped } from '../abilities/loadout';
 import { Referee } from '../abilities/Referee';
@@ -66,7 +66,10 @@ import { biteOf, HELP } from '../fight/prey';
 import { Merits, type Doer as Fighter, type Stands } from '../merit/Merits';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { foodOf, placeOf, poolOf } from '../forage/foods';
-import { guardPartsOf, isGuard } from '../guard/contract';
+import { calledBy, guardPartsOf, isGuard } from '../guard/contract';
+import { Commander, type Hearer } from '../orders/Commander';
+import type { Command, Obeyed } from '../orders/contract';
+import { v3, type Vec3 } from '../vec';
 import { Escort, type EscortSave, type Guard } from '../guard/Escort';
 import { Quarrels, sideOf } from '../guard/rules';
 import { MOST_SOURCES, readSource, type SourceState } from '../forage/Stock';
@@ -379,7 +382,7 @@ interface Member extends Kept {
 const doerOf = (id: string): Fighter => ({ id, kind: isGuard(id) ? 'guardian' : isMate(id) ? 'nestmate' : 'player' });
 /** Did she do that herself? What her phone says by itself, of an animal it leads or of nestmates it walks, is none of it. */
 const isByHand = (m: PhoneMessage): boolean =>
-  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
+  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || m.kind === 'order' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
 
 /** Her life as it is told to her own phone: whose she is stays here, for that is what lets a phone take its seat back. */
 const forWire = (life: Life): Life => ({ ...life, owner: null });
@@ -411,6 +414,7 @@ const isApart = (a: Doer, b: Doer): boolean => a !== b && isTaught(a) !== isTaug
 
 /** Where she is, over the ground. */
 const spotOf = ({ pose }: Member): WorldPoint => world(pose.x / STEPS_PER_CM, pose.z / STEPS_PER_CM);
+const placeIn = ({ pose: { x, height, z } }: Pick<Member, 'pose'>): Vec3 => v3(x / STEPS_PER_CM, height / STEPS_PER_CM, z / STEPS_PER_CM);
 
 export class Host {
   readonly stats: HostStats = { accepted: 0, refused: 0, dropped: 0 };
@@ -636,6 +640,8 @@ export class Host {
     else if (message.kind === 'for') this.onDeed(link, link.member, message.who, message.does, nowMs);
     else if (message.kind === 'call') this.onCall(link.member, message);
     else if (message.kind === 'answer') this.onAnswer(link.member, message);
+    else if (message.kind === 'order') this.onOrder(link.member, message.command, nowMs);
+    else if (message.kind === 'done') this.onDone(link.member, message.who, message.no, message.strays === true, nowMs);
     // Nobody to be fair to in a world of one's own. In a room it is turned down without a word.
     else if (message.kind === 'try') {
       if (this.alone && message.what.hatch === true) this.hatchAnew(link.member, nowMs);
@@ -1194,6 +1200,59 @@ export class Host {
   }
 
   // ---------------------------------------------------------------------------
+  // Orders
+  // ---------------------------------------------------------------------------
+
+  private readonly commander = new Commander();
+
+  /** One of them, as somebody who may be told something. */
+  private hearerOf(who: string): Hearer | null {
+    const guard = this.guardOf(who), mate = guard === undefined ? this.homes.mate(who) : undefined, a = guard ?? mate;
+    if (a === undefined || !a.placed || isDead(a.life) || (guard !== undefined && (guard.leaves || guard.down !== null))) return null;
+    const parts = guardPartsOf(who);
+    return {
+      name: who, called: parts === null ? 'Nestmate' : calledBy(parts.owner, parts.n), kind: a.ant, group: guard === undefined ? 'colony' : 'guardians', told: a.told,
+      at: placeIn(a), tell: (told) => { a.told = told; },
+    };
+  }
+
+  /** Those who have been told hear it from whichever phone walks them. */
+  private tellOrders(all: readonly Hearer[], nowMs: number): void {
+    for (const owner of new Set(all.flatMap(({ name }) => guardPartsOf(name)?.owner ?? []))) {
+      const m = this.byId(owner);
+      if (m !== undefined) this.tellGuards(m, nowMs);
+    }
+    const mates = all.flatMap(({ name }) => this.homes.mate(name) ?? []);
+    for (const nest of new Set(mates.map((m) => m.nest))) this.homes.tell(mates.filter((m) => m.nest === nest));
+  }
+
+  /** She tells others what to do. Whom she may tell, and what comes of it, is said here and nowhere else (`orders/Commander.ts`). */
+  private onOrder(m: Member, command: Command, nowMs: number): void {
+    const say = (obeyed: Obeyed): void => m.link?.port.send({ kind: 'obeyed', obeyed });
+    if (isDead(m.life) || !m.placed || isIn(m.profile)) return;
+    const names = m.escort.guards.map((g) => g.id);
+    for (const { nest, mates } of this.homes.tended()) if (!isSchool(nest)) names.push(...mates.map(({ id }) => id));
+    const { obeyed, told } = this.commander.give(m.id, placeIn(m), command, names.flatMap((name) => this.hearerOf(name) ?? []), nowMs);
+    this.tellOrders(told, nowMs);
+    say(obeyed);
+    this.mustSave += told.length > 0 ? 1 : 0;
+  }
+
+  private onDone(m: Member, who: string, no: number, strays: boolean, nowMs: number): void {
+    // Only of those her own phone walks.
+    const parts = matePartsOf(who), hers = parts === null ? guardPartsOf(who)?.owner === m.id : this.homes.walksFor(m) === parts.nest, a = hers ? this.hearerOf(who) : null;
+    if (a !== null && this.commander.done(a, no, strays)) this.tellOrders([a], nowMs);
+  }
+
+  /** Those of the colony who have gone along for long enough go back to their day. */
+  private mindOrders(nowMs: number): void {
+    this.tellOrders(this.commander.tidy(nowMs, (name) => this.hearerOf(name), (id) => {
+      const her = this.byId(id);
+      return her === undefined || her.link === null || !her.placed || isDead(her.life) ? null : placeIn(her);
+    }), nowMs);
+  }
+
+  // ---------------------------------------------------------------------------
   // Guardians
   // ---------------------------------------------------------------------------
 
@@ -1320,6 +1379,7 @@ export class Host {
     const seconds = Math.min(LIVES_MOST_MS, Math.max(0, passed)) / 1000;
     let taught = false;
     this.homes.pass(seconds, this.worldMs(nowMs), this.keeper);
+    this.mindOrders(nowMs);
     for (const m of this.seats) {
       // However long it takes until her phone shows her where she has been put.
       if (m !== null && !m.placed) m.cameAt = nowMs;

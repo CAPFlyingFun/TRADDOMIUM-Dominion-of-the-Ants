@@ -29,6 +29,11 @@ export class GuardLine {
     this.now = guards;
   }
 
+  /** One of them has done what she was told (`orders/`). */
+  done(who: string, no: number, strays = false): void {
+    this.options.send({ kind: 'done', who, no, ...(strays ? { strays: true as const } : {}) });
+  }
+
   /** Let in, for the first time or again: the host is about to say who goes with her, and has to be told anew where they are. */
   welcomed(hostNow: number): void {
     this.now = null;

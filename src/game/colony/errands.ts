@@ -273,9 +273,9 @@ function* fills(w: Walker, c: Around, meal: Meal, ask: 'eat' | 'drink'): Work<bo
   return inCrop(c.lifeOf(w), kind) > 1;
 }
 
-export function* fetchesMeal(w: Walker, c: Around, what: 'sweet' | 'dew'): Work {
+export function* fetchesMeal(w: Walker, c: Around, what: 'sweet' | 'dew', named: Meal | null = null): Work {
   sets(w, 'seeks');
-  const meal = yield* c.findMeal(w, what);
+  const meal = named ?? (yield* c.findMeal(w, what));
   if (meal === null) {
     c.noneOf(what);
     yield* w.rests();
@@ -328,9 +328,10 @@ function* fetchesPiece(w: Walker, c: Around, piece: Find): Work {
   if (yield* bringsHome(w, c, follows(w))) w.again = 'meat';
 }
 
-export function* fetchesMeat(w: Walker, c: Around): Work {
+/** `named`: from that one, and no other. */
+export function* fetchesMeat(w: Walker, c: Around, named: Remains | null = null): Work {
   sets(w, 'seeks');
-  const { harvest, remains } = c, loose = c.loosePiece(w);
+  const { harvest } = c, loose = named === null ? c.loosePiece(w) : null, remains = named ?? c.remains;
   if (loose !== null) {
     yield* fetchesPiece(w, c, loose);
     return;

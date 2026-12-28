@@ -18,6 +18,7 @@ import type { Left } from '../harvest/carcass';
 import type { Ask, Happenings } from '../life/happenings';
 import type { Life } from '../life/life';
 import type { Profile } from '../quest/profile';
+import type { Command, Obeyed } from '../orders/contract';
 import type { SettingsBox, WorldSettings } from '../settings';
 import type { Vec3 } from '../vec';
 import { Host, type RoomSave } from './Host';
@@ -121,6 +122,9 @@ export interface WorldLink {
   onWake(cb: (at: WorldPoint, travelled: boolean, stood: WorldLink['stood']) => void): () => void;
   /** Nothing came of what I asked for, and why, in words a player can read. */
   onNo(cb: (words: string) => void): () => void;
+  /** I tell others what to do (`orders/`), and hear what has come of it. */
+  order(command: Command): void;
+  onObeyed(cb: (obeyed: Obeyed) => void): () => void;
   /** What I did with this ability can't have been, or can't go on. */
   onCant(cb: (id: AbilityId, words: string) => void): () => void;
   /** Ask for a settings change. In a room only its creator may. */

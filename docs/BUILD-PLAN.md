@@ -18,6 +18,27 @@ Draft 3, December 24, 2026. This answers Joshua’s “Next Major Development Ph
 4. **Nests come in about three basic layouts** to begin with, built by the game.
 5. **Flyers among the AI ants should fly** and keep up with you.
 
+## The approved direction
+
+Joshua and ChatGPT went through the [balance report](../balance/REPORT.md) and its ten decisions on December 28, 2026, and settled this. Each step is a DEV version of its own (or a few), and is tried by Joshua before `main` hears of it.
+
+| Step | What | What was settled |
+|---|---|---|
+| 1 | The pheromone command wheel | v3.0.76 |
+| 2 | Species modifiers and spendable stat points | The four proposed fire ant sets. One place where a stat is worked out. Every ant keeps growth, XP, home, look and earned points, and gets one free reset. The curve stays: each point is worth less than the one before |
+| 3 | Repeatable quests and XP | Local and regional quests that come again. Paid by how hard they are, as a share of the next level: small 1–3 %, standard 5–10 %, hard exploring 10–15 %, group hunts 15–20 %, story 20–30 %. Lifetime achievements that count by themselves. Growth and level stay two things. Alone or together both pay, once each, and nothing is easy to farm |
+| 4 | Guardians and AI | Two Workers and a Major until Sub-Adult. They stand and move in the way for real. Bites are not simply moved over to them. Nobody can start a fight and hide behind them |
+| 5 | Wild levels and dealt stats | Level 1 to 150, the high ones rare. One point for each level over 1, dealt by chance among the stats its species has, with growth rates of each species. It takes the place of the flat 1 % a level and never comes on top of it. No speed. Nobody is rerolled for walking away; only a real respawn is somebody new. World settings for lowest and highest level, how many, how soon again, and how levels are spread |
+| 6 | The first animals that fight back | A weak spot for each species and small multipliers by where a bite lands. No lasting injuries. Slowed, wing hurt, venom, bleeding, out of breath and webbed are signs that pass. Place, reach, timing, dodging and breath come before chance |
+| 7 | Looking at a creature, and the feelers’ sense | |
+| 8 | Winning over in peace, and owning one | Each species may have its own way. The three sizes are only what counts when it says nothing |
+| 9 | Knockouts and torpor | The report’s numbers to begin with. Each species has its own threshold, resistance and recovery. Killing and knocking out are two intentions; helpers knock out along and stop when it is asleep. The rule that protects sleeping players is on trial until it was tried with several |
+| 10 | More taming, and companions | Up to level 275: 150 wild, half as much again at the best, 50 earned |
+| 11 | Fair fights between players | Earned bonuses count half, never levels, stages or castes themselves. How many fighting companions is a setting of each world. No travelling or leaving out of a fight |
+| 12 | Riding | Rider and mount keep numbers of their own, and the rider stays to be seen |
+
+**Not yet:** the Soldier keeps lifting 60 mg. First it is tried whether the Worker can be the better one at gathering, harvesting, carrying and handing in. No riding, breeding or full companion pages before their step.
+
 ## The anthill
 
 **Crawling in for real is the plan.** Walking already works on walls, ceilings and undersides, so a tunnel is nothing new for an ant. The nest is one solid shape with rooms and tunnels cut out of it, and the same shape is what you see, what you walk on and what stops the camera.
@@ -142,8 +163,11 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.74 Tidying the store** | Food that was handed in can be picked up again and laid down somewhere better. It stays the nest’s and counts once | Joshua, December 28 |
 | **v3.0.75 The balance study** | Nothing in the game changes. All four stat sheets side by side, a battle simulator that works them out a thousand times each, and one report to decide by | Joshua, December 28 |
 | **v3.0.76 The command wheel** | A crosshair that shows what she looks at, and a ring of round buttons: who is meant, and what they are to do. Follow, stay, move there, attack, gather, regroup, resume, and four modes that last. Help stays the colony’s emergency call | Joshua, December 28 |
-| **v3.0.77 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
-| **v3.0.78 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
+| **v3.0.77 Species and points** | Step 2 of the approved direction: the four fire ants differ, and the points she has earned can be spent. One free reset for everybody | Joshua and ChatGPT, December 28 |
+| **v3.0.78 Quests that come again** | Step 3: local and regional quests, paid by how hard they are, and lifetime achievements | |
+| **v3.0.79 Guardians in the way** | Step 4: they stand between her and what is after her, and can’t be used to start fights | |
+| **v3.0.80 Wild levels** | Step 5: every wild animal is somebody, with a level and points of its own that stay | |
+| **Later** | Steps 6 to 12. And from before: Flyers that fly with you, small insects to carry, insects the same for everyone in a room, resting burrows, reconnecting, the whole list below with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 
