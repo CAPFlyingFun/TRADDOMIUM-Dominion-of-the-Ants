@@ -1,0 +1,91 @@
+ruleSet,caste,higher,lower,winsPercent,from,to,drawsPercent,secondsMedian,healthLeftWhenWon,foeHealthLeftWhenLost
+live,worker,25,1,100,99.6,100,0,42.5,0.231,0
+live,worker,50,1,100,99.6,100,0,38.9,0.368,0
+live,worker,50,25,99.8,99.3,99.9,0,44.4,0.191,0.04
+live,worker,100,1,100,99.6,100,0,35.2,0.506,0
+live,worker,100,25,100,99.6,100,0,40,0.367,0
+live,worker,100,50,99.8,99.3,99.9,0,45.4,0.221,0.054
+live,worker,150,1,100,99.6,100,0,32.5,0.574,0
+live,worker,150,25,100,99.6,100,0,38.1,0.448,0
+live,worker,150,50,100,99.6,100,0,42.6,0.325,0
+live,worker,150,100,94.9,93.4,96.1,0.3,48.9,0.145,0.032
+live,soldier,25,1,99.5,98.8,99.8,0,34.4,0.215,0.056
+live,soldier,50,1,100,99.6,100,0,31.8,0.36,0
+live,soldier,50,25,98.9,98,99.4,0.1,36.3,0.188,0.039
+live,soldier,100,1,100,99.6,100,0,28,0.503,0
+live,soldier,100,25,100,99.6,100,0,32.6,0.36,0
+live,soldier,100,50,99.8,99.3,99.9,0,37.1,0.217,0.016
+live,soldier,150,1,100,99.6,100,0,27,0.567,0
+live,soldier,150,25,100,99.6,100,0,30.7,0.45,0
+live,soldier,150,50,100,99.6,100,0,34.5,0.324,0
+live,soldier,150,100,95.4,93.9,96.5,0.2,40,0.139,0.046
+live,flyer,25,1,100,99.6,100,0,73.7,0.29,0
+live,flyer,50,1,100,99.6,100,0,52.7,0.421,0
+live,flyer,50,25,100,99.6,100,0,74.9,0.235,0
+live,flyer,100,1,100,99.6,100,0,47.3,0.522,0
+live,flyer,100,25,100,99.6,100,0,53.7,0.389,0
+live,flyer,100,50,100,99.6,100,0,61.2,0.261,0
+live,flyer,150,1,100,99.6,100,0,44.4,0.582,0
+live,flyer,150,25,100,99.6,100,0,51.2,0.46,0
+live,flyer,150,50,100,99.6,100,0,58.5,0.346,0
+live,flyer,150,100,99.2,98.4,99.6,0,66.9,0.16,0.023
+workbook neutral,worker,25,1,57.4,54.3,60.4,0.5,16.5,0.15,0.13
+workbook neutral,worker,50,1,66.8,63.8,69.6,0.5,16.5,0.169,0.122
+workbook neutral,worker,50,25,59,55.9,62,0.7,16.7,0.153,0.137
+workbook neutral,worker,100,1,80.8,78.2,83.1,0.3,16.5,0.213,0.1
+workbook neutral,worker,100,25,74.3,71.5,76.9,0.2,16.7,0.182,0.118
+workbook neutral,worker,100,50,66.8,63.8,69.6,0.4,17.1,0.176,0.122
+workbook neutral,worker,150,1,90.2,88.2,91.9,0.3,16.2,0.239,0.089
+workbook neutral,worker,150,25,84.4,82,86.5,0.4,16.5,0.225,0.098
+workbook neutral,worker,150,50,78.7,76.1,81.1,0.2,16.7,0.212,0.11
+workbook neutral,worker,150,100,64.2,61.2,67.1,0.3,17.6,0.174,0.126
+workbook neutral,soldier,25,1,57.1,54,60.1,0.1,19.2,0.166,0.133
+workbook neutral,soldier,50,1,66,63,68.9,0.2,19.2,0.173,0.131
+workbook neutral,soldier,50,25,54.3,51.2,57.4,0.2,19.5,0.165,0.145
+workbook neutral,soldier,100,1,79.1,76.5,81.5,0.1,19,0.217,0.105
+workbook neutral,soldier,100,25,69.8,66.9,72.6,0.2,19.5,0.193,0.127
+workbook neutral,soldier,100,50,63.2,60.2,66.1,0.1,19.9,0.177,0.119
+workbook neutral,soldier,150,1,87.8,85.6,89.7,0.2,18.4,0.257,0.086
+workbook neutral,soldier,150,25,81.3,78.8,83.6,0.1,19.1,0.235,0.104
+workbook neutral,soldier,150,50,76.9,74.2,79.4,0.2,19.6,0.218,0.109
+workbook neutral,soldier,150,100,62.2,59.2,65.2,0.2,20.2,0.183,0.13
+workbook neutral,flyer,25,1,61.3,58.2,64.3,1.2,17.1,0.162,0.127
+workbook neutral,flyer,50,1,66,63,68.9,0.6,17.1,0.166,0.133
+workbook neutral,flyer,50,25,56,52.9,59,0.2,17.4,0.15,0.137
+workbook neutral,flyer,100,1,79.5,76.9,81.9,0.1,16.9,0.212,0.1
+workbook neutral,flyer,100,25,69.9,67,72.7,0.3,17.6,0.186,0.102
+workbook neutral,flyer,100,50,64.7,61.7,67.6,0.5,17.8,0.174,0.113
+workbook neutral,flyer,150,1,88.3,86.2,90.1,0.1,16.6,0.245,0.09
+workbook neutral,flyer,150,25,82.5,80,84.7,0.4,17.1,0.225,0.086
+workbook neutral,flyer,150,50,77.1,74.4,79.6,0.2,17.6,0.215,0.098
+workbook neutral,flyer,150,100,67.2,64.2,70,0.1,18.1,0.173,0.127
+"workbook neutral, stamina corrected",worker,25,1,60.4,57.3,63.4,1.1,16.5,0.153,0.126
+"workbook neutral, stamina corrected",worker,50,1,68.2,65.2,71,0.5,16.5,0.175,0.112
+"workbook neutral, stamina corrected",worker,50,25,56.7,53.6,59.7,0.6,16.6,0.154,0.133
+"workbook neutral, stamina corrected",worker,100,1,83.6,81.2,85.8,0.2,16.4,0.208,0.096
+"workbook neutral, stamina corrected",worker,100,25,78.8,76.2,81.2,0.2,16.6,0.18,0.1
+"workbook neutral, stamina corrected",worker,100,50,70.9,68,73.6,0.3,16.7,0.166,0.11
+"workbook neutral, stamina corrected",worker,150,1,93,91.2,94.4,0.3,15.7,0.246,0.083
+"workbook neutral, stamina corrected",worker,150,25,87.4,85.2,89.3,0.1,16.4,0.23,0.086
+"workbook neutral, stamina corrected",worker,150,50,82.8,80.3,85,0.6,16.5,0.207,0.091
+"workbook neutral, stamina corrected",worker,150,100,70.1,67.2,72.9,0.4,17.4,0.158,0.105
+"workbook neutral, stamina corrected",soldier,25,1,58.4,55.3,61.4,0.6,18.7,0.154,0.122
+"workbook neutral, stamina corrected",soldier,50,1,68,65,70.8,0.3,18.8,0.175,0.114
+"workbook neutral, stamina corrected",soldier,50,25,58.1,55,61.1,0.4,18.8,0.161,0.124
+"workbook neutral, stamina corrected",soldier,100,1,81.3,78.8,83.6,0.2,18.5,0.209,0.109
+"workbook neutral, stamina corrected",soldier,100,25,77.4,74.7,79.9,0.3,18.8,0.18,0.099
+"workbook neutral, stamina corrected",soldier,100,50,69.9,67,72.7,0.2,19.1,0.168,0.115
+"workbook neutral, stamina corrected",soldier,150,1,91.2,89.3,92.8,0.5,18.2,0.245,0.091
+"workbook neutral, stamina corrected",soldier,150,25,86.7,84.5,88.7,0.3,18.5,0.229,0.085
+"workbook neutral, stamina corrected",soldier,150,50,84.8,82.4,86.9,0.1,18.7,0.208,0.095
+"workbook neutral, stamina corrected",soldier,150,100,68.7,65.8,71.5,0,19.9,0.169,0.117
+"workbook neutral, stamina corrected",flyer,25,1,58.4,55.3,61.4,0.4,17.1,0.155,0.132
+"workbook neutral, stamina corrected",flyer,50,1,67.6,64.6,70.4,0.7,17,0.176,0.118
+"workbook neutral, stamina corrected",flyer,50,25,60.2,57.1,63.2,1,17.4,0.153,0.124
+"workbook neutral, stamina corrected",flyer,100,1,82.5,80,84.7,0.3,16.7,0.207,0.096
+"workbook neutral, stamina corrected",flyer,100,25,75.9,73.2,78.4,0.3,17.4,0.179,0.098
+"workbook neutral, stamina corrected",flyer,100,50,66.4,63.4,69.3,0.5,17.7,0.165,0.115
+"workbook neutral, stamina corrected",flyer,150,1,91.5,89.6,93.1,0.1,16.4,0.248,0.095
+"workbook neutral, stamina corrected",flyer,150,25,88,85.8,89.9,0,16.7,0.215,0.093
+"workbook neutral, stamina corrected",flyer,150,50,81.8,79.3,84.1,0.1,17.3,0.205,0.088
+"workbook neutral, stamina corrected",flyer,150,100,63.5,60.5,66.4,0.6,18.1,0.162,0.118

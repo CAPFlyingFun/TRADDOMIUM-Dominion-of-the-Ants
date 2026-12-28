@@ -1,0 +1,845 @@
+{
+ "study": "What one modifier is worth",
+ "says": "Win % of an ant with this one modifier against one of her caste without any, half of the draws to each. Always the same seeds, so that rows can be compared.",
+ "hypothetical": [
+  "any fight between two ants"
+ ],
+ "battlesPerMatchup": 1000,
+ "game": "3.0.72",
+ "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
+ "madeWith": "ac1f8e03",
+ "tables": {
+  "worth": [
+   {
+    "ruleSet": "live",
+    "modifier": "health",
+    "by": 0.9,
+    "workers": 13.3,
+    "soldiers": 13.8,
+    "flyers": 11.5,
+    "average": 12.9
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "health",
+    "by": 0.95,
+    "workers": 29.8,
+    "soldiers": 29.4,
+    "flyers": 28.1,
+    "average": 29.1
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "health",
+    "by": 1.05,
+    "workers": 73.3,
+    "soldiers": 70.7,
+    "flyers": 72.5,
+    "average": 72.2
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "health",
+    "by": 1.1,
+    "workers": 87.6,
+    "soldiers": 85,
+    "flyers": 87.6,
+    "average": 86.7
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "bite",
+    "by": 0.9,
+    "workers": 8.1,
+    "soldiers": 11,
+    "flyers": 2.8,
+    "average": 7.3
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "bite",
+    "by": 0.95,
+    "workers": 25.8,
+    "soldiers": 27.7,
+    "flyers": 18.5,
+    "average": 24
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "bite",
+    "by": 1.05,
+    "workers": 76.7,
+    "soldiers": 72.5,
+    "flyers": 78.7,
+    "average": 76
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "bite",
+    "by": 1.1,
+    "workers": 89.7,
+    "soldiers": 86.4,
+    "flyers": 94.7,
+    "average": 90.3
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "stamina",
+    "by": 0.9,
+    "workers": 18.8,
+    "soldiers": 49.9,
+    "flyers": 21.2,
+    "average": 30
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "stamina",
+    "by": 0.95,
+    "workers": 33.3,
+    "soldiers": 50.8,
+    "flyers": 32.8,
+    "average": 39
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "stamina",
+    "by": 1.05,
+    "workers": 70.4,
+    "soldiers": 50.8,
+    "flyers": 64.4,
+    "average": 61.9
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "stamina",
+    "by": 1.1,
+    "workers": 79.2,
+    "soldiers": 50.8,
+    "flyers": 75.5,
+    "average": 68.5
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "speed",
+    "by": 0.9,
+    "workers": 32.8,
+    "soldiers": 34.6,
+    "flyers": 28.9,
+    "average": 32.1
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "speed",
+    "by": 0.95,
+    "workers": 42.1,
+    "soldiers": 43.4,
+    "flyers": 38.8,
+    "average": 41.4
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "speed",
+    "by": 1.05,
+    "workers": 55.8,
+    "soldiers": 58.8,
+    "flyers": 60.4,
+    "average": 58.3
+   },
+   {
+    "ruleSet": "live",
+    "modifier": "speed",
+    "by": 1.1,
+    "workers": 65.1,
+    "soldiers": 64.5,
+    "flyers": 69.8,
+    "average": 66.5
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "health",
+    "by": 0.9,
+    "workers": 31.1,
+    "soldiers": 32.8,
+    "flyers": 30.9,
+    "average": 31.6
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "health",
+    "by": 0.95,
+    "workers": 39.2,
+    "soldiers": 42.3,
+    "flyers": 39.4,
+    "average": 40.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "health",
+    "by": 1.05,
+    "workers": 58.9,
+    "soldiers": 58.8,
+    "flyers": 57,
+    "average": 58.2
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "health",
+    "by": 1.1,
+    "workers": 66.7,
+    "soldiers": 64.9,
+    "flyers": 65.5,
+    "average": 65.7
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "bite",
+    "by": 0.9,
+    "workers": 35.1,
+    "soldiers": 35.7,
+    "flyers": 34.9,
+    "average": 35.2
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "bite",
+    "by": 0.95,
+    "workers": 42.9,
+    "soldiers": 42.6,
+    "flyers": 41.2,
+    "average": 42.2
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "bite",
+    "by": 1.05,
+    "workers": 57.8,
+    "soldiers": 57.3,
+    "flyers": 57.4,
+    "average": 57.5
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "bite",
+    "by": 1.1,
+    "workers": 65,
+    "soldiers": 63.4,
+    "flyers": 63.9,
+    "average": 64.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "stamina",
+    "by": 0.9,
+    "workers": 49.5,
+    "soldiers": 51.5,
+    "flyers": 48.8,
+    "average": 49.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "stamina",
+    "by": 0.95,
+    "workers": 49.5,
+    "soldiers": 51.5,
+    "flyers": 48.8,
+    "average": 49.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "stamina",
+    "by": 1.05,
+    "workers": 49.5,
+    "soldiers": 51.5,
+    "flyers": 48.8,
+    "average": 49.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "stamina",
+    "by": 1.1,
+    "workers": 49.5,
+    "soldiers": 51.5,
+    "flyers": 48.8,
+    "average": 49.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "speed",
+    "by": 0.9,
+    "workers": 40.5,
+    "soldiers": 39.3,
+    "flyers": 39.6,
+    "average": 39.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "speed",
+    "by": 0.95,
+    "workers": 45.4,
+    "soldiers": 45.4,
+    "flyers": 42.9,
+    "average": 44.6
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "speed",
+    "by": 1.05,
+    "workers": 53.9,
+    "soldiers": 56.8,
+    "flyers": 54.9,
+    "average": 55.2
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "speed",
+    "by": 1.1,
+    "workers": 59.5,
+    "soldiers": 59.6,
+    "flyers": 59,
+    "average": 59.4
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "armor",
+    "by": 0.9,
+    "workers": 45.6,
+    "soldiers": 47.3,
+    "flyers": 46.2,
+    "average": 46.4
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "armor",
+    "by": 0.95,
+    "workers": 48,
+    "soldiers": 49.1,
+    "flyers": 47.8,
+    "average": 48.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "armor",
+    "by": 1.05,
+    "workers": 51.9,
+    "soldiers": 52.9,
+    "flyers": 50.3,
+    "average": 51.7
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "armor",
+    "by": 1.1,
+    "workers": 53.8,
+    "soldiers": 54.7,
+    "flyers": 51.2,
+    "average": 53.2
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "combatWeight",
+    "by": 0.9,
+    "workers": 34,
+    "soldiers": 34.9,
+    "flyers": 33.9,
+    "average": 34.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "combatWeight",
+    "by": 0.95,
+    "workers": 41.1,
+    "soldiers": 43.6,
+    "flyers": 42.9,
+    "average": 42.5
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "combatWeight",
+    "by": 1.05,
+    "workers": 58.4,
+    "soldiers": 56.9,
+    "flyers": 56,
+    "average": 57.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "combatWeight",
+    "by": 1.1,
+    "workers": 65.3,
+    "soldiers": 62.8,
+    "flyers": 63.7,
+    "average": 63.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "venom",
+    "by": 0.9,
+    "workers": 46.5,
+    "soldiers": 49.8,
+    "flyers": 46.5,
+    "average": 47.6
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "venom",
+    "by": 0.95,
+    "workers": 48.3,
+    "soldiers": 50.9,
+    "flyers": 47.6,
+    "average": 48.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "venom",
+    "by": 1.05,
+    "workers": 50.8,
+    "soldiers": 52.3,
+    "flyers": 50.2,
+    "average": 51.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "modifier": "venom",
+    "by": 1.1,
+    "workers": 51.6,
+    "soldiers": 53.1,
+    "flyers": 52.2,
+    "average": 52.3
+   }
+  ],
+  "every-bite-lands": [
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "health",
+    "by": 0.95,
+    "workers": 2.6,
+    "soldiers": 5.7,
+    "flyers": 0
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "health",
+    "by": 0.975,
+    "workers": 15.8,
+    "soldiers": 18.8,
+    "flyers": 0
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "health",
+    "by": 1.025,
+    "workers": 94.8,
+    "soldiers": 84,
+    "flyers": 100
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "health",
+    "by": 1.05,
+    "workers": 99.1,
+    "soldiers": 95.4,
+    "flyers": 100
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "bite",
+    "by": 0.95,
+    "workers": 1.3,
+    "soldiers": 0.6,
+    "flyers": 0
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "bite",
+    "by": 0.975,
+    "workers": 4.4,
+    "soldiers": 10.9,
+    "flyers": 0
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "bite",
+    "by": 1.025,
+    "workers": 86.5,
+    "soldiers": 87.5,
+    "flyers": 100
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "bite",
+    "by": 1.05,
+    "workers": 98,
+    "soldiers": 99,
+    "flyers": 100
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "speed",
+    "by": 0.95,
+    "workers": 51.3,
+    "soldiers": 47.9,
+    "flyers": 50.3
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "speed",
+    "by": 0.975,
+    "workers": 51.3,
+    "soldiers": 47.7,
+    "flyers": 49.8
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "speed",
+    "by": 1.025,
+    "workers": 50.9,
+    "soldiers": 50,
+    "flyers": 48.8
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 1,
+    "modifier": "speed",
+    "by": 1.05,
+    "workers": 50.8,
+    "soldiers": 50.6,
+    "flyers": 48.6
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "health",
+    "by": 0.95,
+    "workers": 18,
+    "soldiers": 18.1,
+    "flyers": 14.3
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "health",
+    "by": 0.975,
+    "workers": 30.1,
+    "soldiers": 32.7,
+    "flyers": 28.7
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "health",
+    "by": 1.025,
+    "workers": 70.1,
+    "soldiers": 65.4,
+    "flyers": 69.8
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "health",
+    "by": 1.05,
+    "workers": 81.8,
+    "soldiers": 79.6,
+    "flyers": 85
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "bite",
+    "by": 0.95,
+    "workers": 16.6,
+    "soldiers": 17,
+    "flyers": 8.5
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "bite",
+    "by": 0.975,
+    "workers": 34.7,
+    "soldiers": 32,
+    "flyers": 23.6
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "bite",
+    "by": 1.025,
+    "workers": 75.8,
+    "soldiers": 66.3,
+    "flyers": 74.3
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "bite",
+    "by": 1.05,
+    "workers": 86,
+    "soldiers": 80.9,
+    "flyers": 90.3
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "speed",
+    "by": 0.95,
+    "workers": 38.4,
+    "soldiers": 36.8,
+    "flyers": 34.5
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "speed",
+    "by": 0.975,
+    "workers": 43.3,
+    "soldiers": 43,
+    "flyers": 41
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "speed",
+    "by": 1.025,
+    "workers": 56.4,
+    "soldiers": 54.6,
+    "flyers": 54.5
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.95,
+    "modifier": "speed",
+    "by": 1.05,
+    "workers": 63.8,
+    "soldiers": 58.9,
+    "flyers": 63.4
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "health",
+    "by": 0.95,
+    "workers": 26.3,
+    "soldiers": 29.9,
+    "flyers": 26
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "health",
+    "by": 0.975,
+    "workers": 36.9,
+    "soldiers": 38.8,
+    "flyers": 36.5
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "health",
+    "by": 1.025,
+    "workers": 59.5,
+    "soldiers": 61.4,
+    "flyers": 63
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "health",
+    "by": 1.05,
+    "workers": 70.6,
+    "soldiers": 70.6,
+    "flyers": 72.2
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "bite",
+    "by": 0.95,
+    "workers": 20.8,
+    "soldiers": 27.3,
+    "flyers": 18.3
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "bite",
+    "by": 0.975,
+    "workers": 34.8,
+    "soldiers": 38.3,
+    "flyers": 32.9
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "bite",
+    "by": 1.025,
+    "workers": 62.2,
+    "soldiers": 61.8,
+    "flyers": 66.2
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "bite",
+    "by": 1.05,
+    "workers": 73.8,
+    "soldiers": 71.6,
+    "flyers": 79.7
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "speed",
+    "by": 0.95,
+    "workers": 40.1,
+    "soldiers": 42.9,
+    "flyers": 37.8
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "speed",
+    "by": 0.975,
+    "workers": 43.9,
+    "soldiers": 47.1,
+    "flyers": 41.9
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "speed",
+    "by": 1.025,
+    "workers": 52.6,
+    "soldiers": 55.1,
+    "flyers": 56.3
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.85,
+    "modifier": "speed",
+    "by": 1.05,
+    "workers": 60,
+    "soldiers": 59.3,
+    "flyers": 62.3
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "health",
+    "by": 0.95,
+    "workers": 34.4,
+    "soldiers": 34.3,
+    "flyers": 33.5
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "health",
+    "by": 0.975,
+    "workers": 40.6,
+    "soldiers": 41.3,
+    "flyers": 40.4
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "health",
+    "by": 1.025,
+    "workers": 54,
+    "soldiers": 57.4,
+    "flyers": 55.3
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "health",
+    "by": 1.05,
+    "workers": 60.5,
+    "soldiers": 65.8,
+    "flyers": 62.3
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "bite",
+    "by": 0.95,
+    "workers": 27.1,
+    "soldiers": 32,
+    "flyers": 25.2
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "bite",
+    "by": 0.975,
+    "workers": 36.7,
+    "soldiers": 41.5,
+    "flyers": 35
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "bite",
+    "by": 1.025,
+    "workers": 57.3,
+    "soldiers": 57.8,
+    "flyers": 60.7
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "bite",
+    "by": 1.05,
+    "workers": 66.9,
+    "soldiers": 66.7,
+    "flyers": 72.1
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "speed",
+    "by": 0.95,
+    "workers": 39.9,
+    "soldiers": 38.8,
+    "flyers": 40.8
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "speed",
+    "by": 0.975,
+    "workers": 43.4,
+    "soldiers": 43.4,
+    "flyers": 46.2
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "speed",
+    "by": 1.025,
+    "workers": 52.3,
+    "soldiers": 52.1,
+    "flyers": 54.4
+   },
+   {
+    "ruleSet": "live",
+    "attacksThatLand": 0.7,
+    "modifier": "speed",
+    "by": 1.05,
+    "workers": 55.9,
+    "soldiers": 56.2,
+    "flyers": 60.3
+   }
+  ]
+ }
+}

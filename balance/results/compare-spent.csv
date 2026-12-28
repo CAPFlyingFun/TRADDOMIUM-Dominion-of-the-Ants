@@ -1,0 +1,7 @@
+stat,inHerNumbers,inPlay,askedOf
+health,1.865,1.865,her life (life/stats.ts:57)
+stamina,1.475,1,her body (ants/stamina.ts:35)
+food,1.475,1.475,her life (life/stats.ts:57)
+water,1.475,1.475,her life (life/stats.ts:57)
+carry,1.777,1,her body (carry/weight.ts:15)
+bite,1.475,1,her body (fight/prey.ts:57)

@@ -1,0 +1,64 @@
+what,enemy,enemies,level,sheIsSaved,seconds,enemiesDead
+as now: they stand between,soldier,1,1,0,11.6,0
+as now: they stand between,soldier,1,50,0,9.7,0
+as now: they stand between,soldier,1,150,0,8.3,0
+as now: they stand between,soldier,2,1,0,5.7,0
+as now: they stand between,soldier,2,50,0,4.8,0
+as now: they stand between,soldier,2,150,0,4.1,0
+as now: they stand between,soldier,3,1,0,3.8,0
+as now: they stand between,soldier,3,50,0,3.2,0
+as now: they stand between,soldier,3,150,0,2.8,0
+they help as against animals,soldier,1,1,0,11.5,0
+they help as against animals,soldier,1,50,0,9.7,0
+they help as against animals,soldier,1,150,0,8.4,0
+they help as against animals,soldier,2,1,0,5.7,0
+they help as against animals,soldier,2,50,0,4.8,0
+they help as against animals,soldier,2,150,0,4.1,0
+they help as against animals,soldier,3,1,0,3.8,0
+they help as against animals,soldier,3,50,0,3.2,0
+they help as against animals,soldier,3,150,0,2.8,0
+they fight in earnest,soldier,1,1,11.8,11.5,0.13
+they fight in earnest,soldier,1,50,0,9.7,0
+they fight in earnest,soldier,1,150,0,8.3,0
+they fight in earnest,soldier,2,1,0,5.7,0
+they fight in earnest,soldier,2,50,0,4.8,0
+they fight in earnest,soldier,2,150,0,4.1,0
+they fight in earnest,soldier,3,1,0,3.8,0
+they fight in earnest,soldier,3,50,0,3.2,0
+they fight in earnest,soldier,3,150,0,2.8,0
+"in earnest, and of level 50",soldier,1,1,48,10.9,0.5
+"in earnest, and of level 50",soldier,1,50,0.1,9.7,0
+"in earnest, and of level 50",soldier,1,150,0,8.3,0
+"in earnest, and of level 50",soldier,2,1,0,5.8,0
+"in earnest, and of level 50",soldier,2,50,0,4.8,0
+"in earnest, and of level 50",soldier,2,150,0,4.1,0
+"in earnest, and of level 50",soldier,3,1,0,3.8,0
+"in earnest, and of level 50",soldier,3,50,0,3.2,0
+"in earnest, and of level 50",soldier,3,150,0,2.8,0
+"in earnest, attackers’ levels count half",soldier,1,1,13.7,11.5,0.15
+"in earnest, attackers’ levels count half",soldier,1,50,0.9,10.6,0.01
+"in earnest, attackers’ levels count half",soldier,1,150,0,9.6,0
+"in earnest, attackers’ levels count half",soldier,2,1,0,5.7,0
+"in earnest, attackers’ levels count half",soldier,2,50,0,5.2,0
+"in earnest, attackers’ levels count half",soldier,2,150,0,4.8,0
+"in earnest, attackers’ levels count half",soldier,3,1,0,3.8,0
+"in earnest, attackers’ levels count half",soldier,3,50,0,3.5,0
+"in earnest, attackers’ levels count half",soldier,3,150,0,3.2,0
+"that, and a juvenile takes half of what a player does to her",soldier,1,1,100,13.5,1
+"that, and a juvenile takes half of what a player does to her",soldier,1,50,100,15.4,1
+"that, and a juvenile takes half of what a player does to her",soldier,1,150,83.4,17.6,0.84
+"that, and a juvenile takes half of what a player does to her",soldier,2,1,0,11.6,0.07
+"that, and a juvenile takes half of what a player does to her",soldier,2,50,0,10.6,0
+"that, and a juvenile takes half of what a player does to her",soldier,2,150,0,9.7,0
+"that, and a juvenile takes half of what a player does to her",soldier,3,1,0,7.6,0
+"that, and a juvenile takes half of what a player does to her",soldier,3,50,0,6.9,0
+"that, and a juvenile takes half of what a player does to her",soldier,3,150,0,6.4,0
+"that, and she takes a quarter of it",soldier,1,1,100,13.5,1
+"that, and she takes a quarter of it",soldier,1,50,100,15.3,1
+"that, and she takes a quarter of it",soldier,1,150,100,17.7,1
+"that, and she takes a quarter of it",soldier,2,1,90.5,26.8,1.85
+"that, and she takes a quarter of it",soldier,2,50,27.9,27.5,1.19
+"that, and she takes a quarter of it",soldier,2,150,0.1,22.1,0.76
+"that, and she takes a quarter of it",soldier,3,1,0,16.6,0.8
+"that, and she takes a quarter of it",soldier,3,50,0,14.2,0.16
+"that, and she takes a quarter of it",soldier,3,150,0,13,0

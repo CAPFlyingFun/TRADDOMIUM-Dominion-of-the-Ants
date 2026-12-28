@@ -1,0 +1,7 @@
+attackers,directPerSecond,venomPerSecond,torporInPerSecond,torporOutPerSecond,ends,after,drowsyByThenPercent,asleepIfSheCouldntDie,capPerAttackerEnds,capPerAttackerAfter,capPerAttackerDrowsyPercent,biteTakesStaminaPercentPerSecond,comesBackPercentPerSecond
+1,8,10,7.5,7,Defeated,56,2.6,1997,Defeated,56,2.6,3.3,3.5
+2,16,20,12,7,Defeated,28,14,200,Defeated,28,21.2,6.7,3.5
+3,24,24,12,7,Defeated,20,10,200,Defeated,18,27,10,3.5
+5,40,24,12,7,Defeated,15,7.5,200,Defeated,11,31.3,16.7,3.5
+8,64,24,12,7,Defeated,10,5,200,Defeated,7,33.5,26.7,3.5
+12,96,24,12,7,Defeated,8,4,200,Defeated,4,26,40,3.5

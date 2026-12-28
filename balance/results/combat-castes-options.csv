@@ -1,0 +1,19 @@
+ruleSet,option,workerVSoldier,workerVFlyer,flyerVSoldier,twoWorkersVSoldier
+live,as it is,0,100,0,100
+live,Soldier bites 10 % less,0,100,0,100
+live,Soldier bites 20 % less,0,100,0,100
+live,Soldier bites 30 % less,0,100,0,100
+live,Soldier bites 25 % less and has 10 % less health,0,100,0,100
+live,Soldier bites 30 % less and has 10 % less health,0,100,0,100
+live,Flyer bites 15 % more,0,100,0,100
+live,Flyer bites 30 % more,0,99.7,0,100
+live,Flyer bites 40 % more,0,98.3,0,100
+workbook neutral,as it is,0,85.7,0,100
+workbook neutral,Soldier bites 10 % less,0.3,85.7,0,100
+workbook neutral,Soldier bites 20 % less,0.8,85.9,0.1,100
+workbook neutral,Soldier bites 30 % less,3.6,85.5,0.1,100
+workbook neutral,Soldier bites 25 % less and has 10 % less health,3.5,84.5,0.7,100
+workbook neutral,Soldier bites 30 % less and has 10 % less health,6.5,86.5,0.8,100
+workbook neutral,Flyer bites 15 % more,0.2,69.2,0,99.9
+workbook neutral,Flyer bites 30 % more,0.1,53,0,100
+workbook neutral,Flyer bites 40 % more,0.1,41.9,0,100

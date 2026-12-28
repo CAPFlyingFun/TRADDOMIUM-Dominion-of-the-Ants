@@ -1,0 +1,37 @@
+scale,caste,level,spent,v even over all,v all health,v all bite,v all stamina,v thirds,v good
+live,worker,50,even over all,,33.9,52.9,100,0.2,0
+live,worker,50,all health,66.6,,95.6,99.9,0,0
+live,worker,50,all bite,43.8,4,,100,0.4,0
+live,worker,50,all stamina,0,0,0,,0,0
+live,worker,50,thirds,99.9,100,99.7,100,,23.6
+live,worker,50,good,100,100,100,100,75.3,
+live,worker,150,even over all,,100,100,100,0.9,0.2
+live,worker,150,all health,0,,98.6,100,0,0
+live,worker,150,all bite,0,1.1,,100,0,0
+live,worker,150,all stamina,0,0,0,,0,0
+live,worker,150,thirds,99.3,100,100,100,,29.2
+live,worker,150,good,100,100,100,100,71.1,
+live,soldier,50,even over all,,28.5,53.5,100,0.5,0
+live,soldier,50,all health,73.9,,97.7,100,0,0
+live,soldier,50,all bite,43.2,0.9,,100,0.9,0.1
+live,soldier,50,all stamina,0,0,0.1,,0,0
+live,soldier,50,thirds,99.8,99.9,99.5,100,,14.4
+live,soldier,50,good,100,100,100,100,84.7,
+live,soldier,150,even over all,,100,100,100,1,0.4
+live,soldier,150,all health,0,,99.6,100,0,0
+live,soldier,150,all bite,0,0.4,,100,0,0
+live,soldier,150,all stamina,0,0,0,,0,0
+live,soldier,150,thirds,98.8,100,100,100,,30.6
+live,soldier,150,good,99.5,100,100,100,70.1,
+workbook,worker,50,even over all,,12.9,24.1,65.2,33.1,14.8
+workbook,worker,50,all health,83.9,,69.5,94.7,69.8,52
+workbook,worker,50,all bite,75.2,27.7,,86.4,49.7,30.5
+workbook,worker,50,all stamina,31.6,6.4,13.6,,16.4,6.6
+workbook,worker,50,thirds,69.5,30.5,42.4,84.7,,26.3
+workbook,worker,50,good,86,50.8,69,92.6,68.8,
+workbook,worker,150,even over all,,3.2,13.4,90.1,10.3,0.6
+workbook,worker,150,all health,96.4,,84,99.9,69.6,30
+workbook,worker,150,all bite,88.7,15.6,,98.7,33.7,7.1
+workbook,worker,150,all stamina,9.6,0.1,0.8,,1.8,0
+workbook,worker,150,thirds,86.9,28.1,63.6,98.1,,14.8
+workbook,worker,150,good,98.4,69.1,93.3,100,84.5,

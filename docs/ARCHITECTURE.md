@@ -44,6 +44,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/dev/` | the stress test, the recorder, "What's slow?" and the helper ants (Settings → DEV) | |
 | `src/game/scene/`, `ui/` | joining it together, menu, loading | |
 | `src/game/app/` | the app itself, and what is kept on this phone: her worlds, the characters in them, a shelf for each | `Roster`, `Place`, `Shelf` |
+| `balance/` | battles on paper, to find good numbers before they go into the game. **Nothing in `src` reads it**, and a test holds to that. What came of it is `balance/REPORT.md`, all proposed numbers in one file are `balance/master/proposed.json` | `battle`, `many`, `liveSheet` |
 | `src/game/colony/` | the twelve who live in a nest: their days, their ways, what they carry, who comes when she calls | `Colony`, `Household`, `MateLine`, `Walks` |
 | `src/game/guard/` | the grown ants who go with a young one: who they are, whom they may go for, how they keep near her | `Escort`, `Guards`, `Company` |
 | `src/game/school/` | the tutorial anthill: its rules, where everything in it is, what there is to learn on | `Schooling`, `isIn`, `roomIn`, `SchoolView`, `Practice` |

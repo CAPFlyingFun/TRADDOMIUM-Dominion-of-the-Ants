@@ -1,0 +1,9 @@
+what,right,twice,times,how
+"Health of a hatchling Soldier, Black Imported",172.5,46.575,0.27,"Castes and Growth on top of `stats.json`, whose five values are by caste and stage already"
+"Health of an adult Soldier, Black Imported",833.75,958.812,1.15,The Adult Roster has the species in it. Into `stats.json` with that and the modifier into `species.json` as well
+"Bite of a hatchling Soldier, × a grown Worker’s",0.72,0.14,0.195,Castes and Growth on top of `jawsOf`
+"Lift of a hatchling Soldier, mg",18,4.14,0.23,Castes and Growth on top of `carry` and `strength`
+"Top speed of a hatchling Soldier, cm/s",9.216,4.147,0.45,Castes and Growth on top of `soldierSpeed` and growth’s own line
+"Health with 149 points in it, × what she had",1.997,3.995,2,The workbook’s player points on top of `trained`
+"Seconds of stings to knock out a wild ant of level 50, × level 1",1.49,4.745,3.185,"A level raises the threshold, and with it the recovery, which is a share of it. Right: the threshold alone"
+"Odds of a hatchling against an adult Worker, bites only",0.123,0.009,0.073,"Not a mistake in pouring but in the workbook itself: growth is in attack, in health, in armor and in weight, which multiplies the hit once more"

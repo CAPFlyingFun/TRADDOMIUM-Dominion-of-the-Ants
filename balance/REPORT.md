@@ -1,0 +1,429 @@
+# Dominion of the Ants: balance report
+
+December 28, 2026 · for Joshua and ChatGPT to review together
+
+**Nothing in the game has changed.** All four species still have every modifier at 1. No save, stat or species setting was touched. These are results on paper, and nothing goes into the game until Joshua approves it.
+
+## The short version
+
+1. **Keep the game's own numbers as the base.** The new workbook is a good plan for ideas (roles, abilities, armor, knockouts, ways of taming). Its numbers should not be poured in as they are, because several of them would be counted twice.
+2. **The workbook's species are far from even.** In fights within the same caste, Southern wins 2 % and Tropical 91 %. This report has a new set where all four win 48 to 53 %, each with something she is best at and something she pays for.
+3. **Duels are razor-thin.** With today's numbers, 5 % more bite wins 3 fights out of 4. If every bite lands, as it does in the game now, it wins 98 %. That has to be solved before players fight each other.
+4. **The knockout numbers don't work yet.** A normal sting can never knock anybody out: the victim is dead long before. The knockout bite takes 113 seconds. New numbers bring it to 26 seconds, with 93 % of the victim's health left.
+5. **Levels take far too long for what there is to do.** Everything that pays XP once adds up to level 5. After that only earthworms pay, about 5,100 of them to reach level 50.
+6. **Guardians don't protect a young ant from players who run past them.** Making them truly stand in the way does, without giving anybody a free army.
+7. **Points can't be spent yet.** You earn one per level and the game keeps them, but it has no way to use them.
+
+## What was compared
+
+| Source | What it is | What stays useful |
+|---|---|---|
+| The game, v3.0.72 | What you play now | The base: health, bite, speed, lifting, stomach, stages, the point curve |
+| 2022 Micro Battle workbook | Separate stats for legs, head, shell, jaws and specials | The idea of six upgrade lines, damage over time, one special per species |
+| "AI Ant Stats" | The sheet named Legacy Ant Stats in the new workbook, taken from your screenshot | Special attacks by species. Its Fire Ant times 10 is the base ant of the new workbook |
+| Global Creature Stats v0.2 | ChatGPT's proposal | Roles, armor as a share of a hit, abilities, animals, torpor and taming as a system |
+
+I could not find "AI Ant Stats" as a file of its own in Drive or Dropbox, so only the numbers in the workbook were used.
+
+### Current against proposed, grown ants
+
+Worker / Soldier / Flyer. The two columns are different scales, so compare the castes with each other and not the points across.
+
+| | Game now | Workbook v0.2 | Proposed |
+|---|---|---|---|
+| Health | 550 / 725 / 500 | 1000 / 1350 / 900 | Game |
+| Bite | 12 / 19.2 / 8.4 | 100 / 130 / 85 | Game |
+| Seconds between bites | 0.6 | 1.5 | Game |
+| Top speed, cm/s | 16 / 12.8 / 11.2 | 16 / 14.4 / 16 | Game |
+| Lifts, mg | 40 / 60 / 12 | 24 / 23 / 15 (load units) | Game, but see "Castes" below |
+| Stomach | 500 / 600 / 250 | 100 each | Game |
+| Stamina back, % a second | 0.7 / 0.8 / 0.9 | 3.5 / 3.5 / 3.7 | Game |
+| Armor, share of a hit | none | 20 / 24 / 18 % | Workbook, later, when animals bite back |
+| Hatchling's bite | 45 % of an adult's | 15 % | Game |
+| Hatchling's health, Worker | 27 % | 20 % | Game |
+
+### Where the sources disagree
+
+| Topic | Recommendation |
+|---|---|
+| Top level: 100 (2022) or 150 | 150 |
+| How strong a level makes you: ×3000 (2022), straight line (v0.2), less and less (game) | The game's curve: at most double health and 1.5 times bite |
+| First flight: Adolescent (v0.2) or Sub-adult (game) | Sub-adult |
+| Earthworm's health against a Worker's: 2.6 (v0.2) or 0.27 (game) | 0.27, as long as one ant should be able to bring one down |
+| "Venom" means her own strength in the game and what she feels in v0.2 | Two names: `venom` and `venomTaken` |
+| Stamina an attack costs: a share of all she has (v0.2) or points (game) | Points. With a share, more stamina never buys one more bite |
+| Weight | v0.2's rule, under a name of its own. Growth goes into attack or into weight, never both |
+
+### The 2022 lines, without the giant numbers
+
+| 2022 | Becomes | At most |
+|---|---|---|
+| Legs | Stamina | ×1.5 |
+| Head | Carrying | ×2 |
+| Exoskeleton | Health | ×2 |
+| Mandibles | Bite | ×1.5 |
+| Crop | Food and water | ×1.5 |
+| Special and damage over time | Sting and venom, later | ×1.5 |
+
+To retire: the ×3000 maximums, health by body weight, the old XP table, 1 % more XP a level, and two different ants under one name (Bullet, Driver and Horned Ant each stand there twice).
+
+### What would be counted twice
+
+If the workbook were poured into the game as it stands:
+
+| | Right | Counted twice |
+|---|---|---|
+| Health of a hatchling Black Soldier | 172 | 47 |
+| Her bite, against a grown Worker's | 0.72 | 0.14 |
+| What she lifts, mg | 18 | 4 |
+| Health with 149 points in it | ×2 | ×4 |
+
+The game's tables already hold caste and stage. So from the workbook only the row of species modifiers may be used, never its caste, growth or adult tables on top.
+
+## Four species
+
+### Who wins now, and with the new set
+
+Win % within the same caste, all castes together.
+
+| | Red | Southern | Tropical | Black | Most one-sided pair |
+|---|---|---|---|---|---|
+| Neutral, as in the game today | 50 | 50 | 50 | 50 | 50 |
+| Workbook's modifiers | 42 | 2 | 91 | 66 | 100 |
+| **Proposed** | **49** | **53** | **48** | **51** | **62** |
+| Workbook's numbers with its own modifiers | 42 | 5 | 76 | 76 | 98 |
+| Workbook's numbers with the proposed ones | 49 | 47 | 51 | 53 | 56 |
+
+### The proposed set
+
+| Species | Role | Better at | Pays with |
+|---|---|---|---|
+| Red Imported | Balanced | bite 1.05 | health 0.95 |
+| Southern | Fast forager | speed 1.1, bite 1.025 | health 0.95, armor 0.9 |
+| Tropical | Carrier | carry 1.2, health 1.025 | speed 0.95 |
+| Black Imported | Tank | health 1.1, armor 1.05, stamina 1.05 | speed 0.9, bite 0.95 |
+
+- **Southern** gets away from any of the others when she leaves at 30 % health (99.8 % or more).
+- **Tropical** brings home about 14 % more in the same time when loads are heavy (worked out from 1.2 × 0.95, not played).
+- **Black** outlasts everybody and catches nobody.
+- **Red** has no weakness that anybody can plan for, and nothing she is best at but her bite.
+
+### Matchups with the proposed set
+
+The row wins this many of 100. Game's numbers.
+
+| Workers | v Red | v Southern | v Tropical | v Black |
+|---|---|---|---|---|
+| Red | – | 47 | 49 | 40 |
+| Southern | 54 | – | 53 | 40 |
+| Tropical | 51 | 47 | – | 38 |
+| Black | 61 | 60 | 62 | – |
+
+| Soldiers | v Red | v Southern | v Tropical | v Black |
+|---|---|---|---|---|
+| Red | – | 47 | 46 | 51 |
+| Southern | 53 | – | 52 | 51 |
+| Tropical | 54 | 48 | – | 57 |
+| Black | 50 | 49 | 43 | – |
+
+| Flyers | v Red | v Southern | v Tropical | v Black |
+|---|---|---|---|---|
+| Red | – | 47 | 59 | 54 |
+| Southern | 53 | – | 58 | 61 |
+| Tropical | 42 | 42 | – | 50 |
+| Black | 46 | 39 | 50 | – |
+
+All twelve against all twelve, before and after, are in `results/combat-tuning-matrix.csv`.
+
+**Where it does not hold yet:** Black Workers (61 % on average) and Southern Flyers (57 %) are a little strong. Black Juveniles are weak (36 %). Once armor is in the game the set has to be tuned again.
+
+### Chance in a fight
+
+| Kind of chance | 5 % more bite wins | Most one-sided pair of the proposed set |
+|---|---|---|
+| Every bite lands, as in the game today | 98 % | 100 |
+| Each bite up to 20 % more or less | 94 % | 97 |
+| 15 % of bites miss (the guess in this study) | 76 % | 64 |
+| One bite in eight counts double | 76 % | 82 |
+| 15 % miss and one in eight counts double | 67 % | 58 |
+
+Real players dodge, circle and run, which nobody can work out on paper. So this can wait until ants can fight ants. Then the last row is my suggestion: a bite can glance off, and now and then one lands perfectly.
+
+## Castes
+
+| Row wins | v Worker | v Soldier | v Flyer |
+|---|---|---|---|
+| Worker | 50 | 0 | 100 |
+| Soldier | 100 | 50 | 100 |
+| Flyer | 0 | 0 | 50 |
+
+- **That is fine, if numbers and jobs make up for it.** Two Workers always beat one Soldier. Three Flyers do.
+- **Trimming the Soldier doesn't help.** With 30 % less bite and 10 % less health she still beats a Worker every time.
+- **The Soldier also carries more than the Worker** (60 against 40 mg), which takes away the Worker's job. I would look at that first: for example the Worker 40 mg and the Soldier 30.
+- **The Flyer's strength is leaving.** She got away from grown Workers and Soldiers every time, as long as she had breath to take off.
+
+## Stages and levels in a fight
+
+- A grown ant beats any younger one of her caste 99 to 100 %. Numbers beat age: two Sub-adults, three Juveniles or four to five Hatchlings are a match for one adult.
+- A level 150 Hatchling never beats a level 1 adult. That is right.
+- **Best way to spend points:** three in health, two in bite, one in stamina. No single stat is best, which is good.
+- In the workbook nearly everything in health is best, and stamina does nothing in a fight.
+
+## Body parts
+
+One health bar stays in every version.
+
+| Workers | Seconds | Comebacks | Winner left crippled |
+|---|---|---|---|
+| No parts | 55 | 22 % | – |
+| Hits count more or less by part | 52 | 23 % | – |
+| Parts stay injured | 109 | 12 % | 62 % |
+| Both | 124 | 8 % | 49 % |
+
+- **Recommendation: small multipliers only, no lasting injuries.** Injuries make fights twice as long and leave winners limping, and with one health bar nobody can see why she is weaker.
+- **Aiming at the head is too good** (it wins 81 %). Give each animal a weak spot of its own, so that where to bite is something to learn: a beetle's joints, a spider's abdomen, a scorpion's underside.
+
+## Groups against bigger animals
+
+On paper with the workbook's numbers. The game has none of these fights but the earthworm. The smallest group that wins 9 times out of 10:
+
+| Animal | Workers | Soldiers | Workers, if bites don't tire it |
+|---|---|---|---|
+| Aphid, earthworm | 1 | 1 | not tried |
+| Bombardier beetle | 2 | 1 | 2 |
+| Tiger beetle, jumping spider | 2 | 2 | 2 |
+| Stag or rhinoceros beetle | 3 | 2 | 5 |
+| Wolf spider | 3 | 2 | 5 |
+| Bark scorpion | 3 | 2 | 3 |
+| Praying mantis | 3 | 2 | 5 |
+| Emperor scorpion | 3 | 3 | 8 |
+| Tarantula | 5 | 3 | 5 |
+| Giant centipede | 5 | 4 | 8 |
+
+**Groups win too cheaply.** In the workbook every ant bite takes 5 % of the animal's stamina, so three ants leave an emperor scorpion without breath, and it stops fighting. Put a limit on that first. Then give big animals one attack that hits several ants.
+
+The earthworm of today: a Soldier needs about 6 seconds of biting, a Worker 10, a Flyer 15.
+
+## Knockouts
+
+### The abilities one by one
+
+One grown Red Worker against another who stands still.
+
+| Ability | What happens | Seconds | Health left |
+|---|---|---|---|
+| Normal bite | dies | – | – |
+| Knockout bite, workbook | knocked out | 113 | 72 % |
+| **Knockout bite, proposed** | **knocked out** | **26** | **93 %** |
+| Venom sting, workbook | dies. Torpor never gets over 1 % | – | – |
+| **Calm sting, proposed** | **knocked out** | **30** | **97 %** |
+| Fire Ball | dies in 77 % of tries within 4 minutes | – | – |
+| Electric shock | nothing within 4 minutes | – | – |
+| Wolf spider's bite, on its own kind | knocked out | 26 | 50 % |
+| Emperor scorpion's sting, on its own kind | knocked out | 52 | 65 % |
+
+**Why the sting never works:** one ant gives 6.2 torpor a second and 7 fade. With several ants the workbook's limit holds torpor back, but not their bites. From one ant to eight the victim is always dead first.
+
+### How it builds up
+
+Seconds until a grown level 1 ant is knocked out.
+
+| Attackers | Workbook | Proposed |
+|---|---|---|
+| 1 | 116 | 26 |
+| 2 | 56 | 15 |
+| 3 | 43 | 12 |
+| 5 | 32 | 9 |
+| 8 | 22 | 6 |
+
+### Knocked out, or killed by accident
+
+What decides it is whether somebody bites along. One ant uses the knockout bite and two others bite normally:
+
+| Animal | Dies by accident |
+|---|---|
+| Millipede | 0 % |
+| Scorpion | 4 % |
+| Centipede | 10 % |
+| Earthworm | 13 % |
+| Ants, beetles, spiders, aphids and nearly all others | 98 to 100 % |
+
+**So helpers must follow the leader:** while she knocks out, nobody bites. That matters more than any number.
+
+### What should count
+
+| | Counts? | Why |
+|---|---|---|
+| Level of the victim | Yes, +1 % a level | 26 seconds at level 1, 52 at 100, 66 at 150 |
+| Stage of the victim | Yes | A Hatchling falls after 7 seconds |
+| **Stage of the attacker** | **Yes, new** | In the workbook a Hatchling knocks out an adult in 30 seconds without hurting her |
+| Species | Yes, through her health | The workbook leaves the threshold the same for frail and tough species |
+| Armor and weight | No | The threshold says it already |
+| No breath left | Later | It works, but one more thing to explain |
+
+### The proposed numbers
+
+| | Workbook | Proposed |
+|---|---|---|
+| Knockout bite | 15 at once, 45 over 5 s | 50 at once, 100 over 5 s |
+| Calm sting | – | 180 over 6 s, a tenth of a bite, no venom |
+| Fades while awake | 0.7 % a second (ant) | the same, but not while more is coming on |
+| Fades while asleep | 0.2 to 0.6 % a second | 0.2 % for all: asleep for 500 seconds |
+| Drowsy, from 30 % | not said | wild animals attack 1.5 times as slowly, players don't |
+
+## Taming
+
+**The workbook is too quick:** 12 seconds to 5 minutes for everything, and a high level animal loses three to four times as many bonus levels as a low one. Level 275 can't be reached at all (269 at the most). Food of four times the quality makes it trivial.
+
+### Three ways
+
+| | Knockout | Passive | Trust with the colony |
+|---|---|---|---|
+| For | Wolf spider, tarantula, centipede, scorpion | Aphid, ladybug, fly, bee, beetle, grasshopper, snail | Ants, termites |
+| How | A colony hunt, then feeding it asleep | Feeding it, with patience | Scent, gifts and nestmates |
+| Alone | No, 3 to 8 ants | Yes | Yes |
+| Risk | High | Low | Low |
+| Time at level 1 / 150 | 8 / 22 minutes | 4 to 10 / 10 to 25 minutes | 4 / 10 minutes |
+
+Mantis, dragonfly, tiger beetle and horse fly are won by a challenge: beating them without killing them (4 to 8 minutes at level 1, 9 to 20 at level 150).
+
+### The proposed rules
+
+- **Three sizes instead of 19 rows.** Small needs 8 good meals at level 1 and 17 at level 150. Middle needs 9 and 21. Large needs 10 and 25.
+- **Only mistakes cost.** The bonus goes by the share of meals that went well, and for a knockout by the health that was left. A high level no longer loses more than a low one.
+- **Levels:** wild up to 150, plus up to half of that for a perfect tame, plus 50 it earns with you. That makes 275, and only a perfect tame gets there. A usual one of level 150 ends at 213 to 223, before what it earns.
+- **Keeping it asleep:** about one knockout bite for each meal at level 150, none at level 1.
+- **Better food counts double at the most.**
+
+This is like ARK in one thing: a sleeping animal is fed and comes out with bonus levels. What is our own: only mistakes cost, and peaceful ways are the rule.
+
+### Who can knock them out
+
+Level 50 Workers with the proposed bite, knocked out in % of tries.
+
+| Animal | Level | 1 ant | 3 ants | 5 ants | 8 ants |
+|---|---|---|---|---|---|
+| Wolf spider | 1 / 50 / 150 | 0 / 0 / 0 | 100 / 94 / 0 | 100 / 100 / 91 | 100 / 100 / 100 |
+| Giant centipede | 1 / 50 / 150 | 0 / 0 / 0 | 25 / 0 / 0 | 100 / 44 / 0 | 100 / 100 / 38 |
+| Emperor scorpion | 1 / 50 / 150 | 0 / 0 / 0 | 94 / 0 / 0 | 100 / 100 / 1 | 100 / 100 / 100 |
+
+## Levels and XP
+
+| Level | XP in all, game | 2022 table | Health, all points in it | Bite, all points in it | Earthworms to get there |
+|---|---|---|---|---|---|
+| 10 | 8,428 | 13,600 | ×1.30 | ×1.21 | 87 |
+| 25 | 78,225 | 36,100 | ×1.62 | ×1.38 | 960 |
+| 50 | 408,529 | 73,600 | ×1.86 | ×1.47 | 5,088 |
+| 100 | 2.1 million | 148,600 | ×1.98 | ×1.50 | 26,328 |
+| 150 | 5.5 million | – | ×2.00 | ×1.50 | 68,570 |
+
+- **What pays once:** tutorial 360, quests 205, growing up 680, first tastes 245. Together 1,490 XP, which is level 5.
+- **With other players in the world there is no XP that comes again at all.** A kill pays only in a world of your own.
+- **Recommendation: leave the curve and add quests that come again and pay about a tenth of the next level.** At six of those an hour that is about 75 hours to level 50 and 240 to level 150. The hours are a guess, the rule isn't: a fixed share works at every level.
+
+## Guardians
+
+A Juvenile Worker who is attacked by players who run past her guardians, and who stands and fights:
+
+| Attackers | Alone | Guardians as they are | Guardians who bite at full strength |
+|---|---|---|---|
+| 1 Worker | 0 % survive | 0 % | 100 % |
+| 1 Soldier | 0 % | 0 % | 6 to 12 % |
+| 2 of any | 0 % | 0 % | 0 to 36 % |
+| 3 of any | 0 % | 0 % | 0 % |
+
+- **What works: while a guardian is up beside her, bites meant for the young one land on the guardian.** Then two Workers and a Soldier hold for 23 seconds against three level 150 Soldiers, without biting at all. Any young ant needs at most 11 seconds to a nest a meter away.
+- **Keep two Workers and a Soldier.** One Worker less gets tight.
+- **Two holes in the rules of today,** both found by running the real code. If she bites first and the other answers more than a minute later, her guardians may go for them. And once she was struck, she can keep biting for minutes while her guardians stay allowed to fight. Fix: their right ends about 10 seconds after the attacker stops.
+
+## Fair fights between players
+
+| Rule | Recommendation | Why |
+|---|---|---|
+| Levels between players | **Count half** | Two beginners always stop a level 150. Today she would beat two Workers in 95 % |
+| A weaker third attacker | **No** | Saves one to five seconds, changes no winner, and protects a griefer just as much |
+| Knocked out | **10 seconds at most, then safe for 20, and awake again after losing a tenth of her health** | Without a rule, five players can keep somebody asleep for 93 % of the time. With it 25 % |
+| Her creatures | The same rule | In the workbook only players are protected. A tamed level 100 could be put to sleep for five minutes |
+| Creatures that fight | One for each player | One of level 275 beats one Soldier, sometimes two, never three |
+| Wild animals | +1 % health and bite a level, no dice | ×2.5 at level 150. Five Soldiers always manage, three beginners in 46 to 96 % |
+
+What saves somebody from a crowd is being able to leave. That does more than any limit on damage.
+
+## Old saves
+
+| If this changes | What happens to a save |
+|---|---|
+| Species modifiers | Nothing is lost. Health, food and water are kept as shares of the bar |
+| Points become spendable | Everybody finds the points they have earned so far |
+| The top level goes down | She keeps her level and points |
+| A stat is taken away | Its points are free again |
+| Fewer points a level | **Never do this.** Points would be cut, bite first |
+| Numbers of a stat change | Give everybody one free reset |
+| Species | Stay for life, as decided |
+
+Still to add before recruited creatures: their level and points have to be checked when a save is opened.
+
+## What the game doesn't have yet
+
+| For | Missing |
+|---|---|
+| Points | A page to spend them, and bite, stamina and carrying that listen to them. Today only health, food and water would |
+| Young ants | Two bites for one ant: 30 % of an adult's in one place of the code and 45 % in another. 45 % is what is played |
+| Species | Helpers and nestmates have none, and the check on grips doesn't know a species' stamina |
+| Healing | Young Soldiers and Flyers heal up to 3.6 times as fast as a young Worker. Wanted? |
+| Animals that fight | Every one but the earthworm. Wild levels and stages, attacks, armor, weak spots |
+| Knockouts | Buildup, asleep and safe times, a bar, a choice to knock out or kill, helpers who follow it |
+| Taming | Trust, meals, who feeds, bonus levels, saving a half-finished tame |
+| Players | Damage between players, half levels, leaving a fight |
+| XP | Quests that come again, XP by the animal's level, XP with others |
+
+## The plan, in steps
+
+Each step is its own DEV version, and each can stop there.
+
+1. **Species and points.** The four sets of modifiers. A page to spend points, with one free reset. Bite, stamina and carrying listen to them. One bite for young ants.
+2. **Something to do.** Quests that come again and pay a tenth of the next level, with others too.
+3. **Guardians who stand in the way,** and the two holes closed.
+4. **The first animals that bite back:** a jumping spider and a beetle. Weak spots, armor, wild levels by 1 %, breath that ants can't drain.
+5. **Aphids to win over:** trust, meals and one creature that is yours. The smallest piece of taming, with no fight in it.
+6. **Knockouts on animals:** the bite, the bar, helpers who follow.
+7. **Big animals as a colony hunt,** knocked out and fed.
+8. **Players against players:** half levels, the sleep rule, chance in a fight. Last, and only after a test online.
+
+## What I need from you
+
+Each can be a yes, a no or a change.
+
+1. The game's numbers stay the base, and the workbook gives ideas and species modifiers only.
+2. The four proposed species sets go in for a try on DEV.
+3. Step 1 of the plan is next.
+4. The Soldier carries less than the Worker.
+5. Quests that come again pay a tenth of the next level.
+6. No lasting injuries. Each animal gets a weak spot.
+7. The new knockout numbers, and helpers who stop biting.
+8. Three ways of taming, where only mistakes cost, up to level 275.
+9. Guardians take the bites meant for the young one.
+10. Between players levels count half, and sleep has a limit.
+
+## How sure this is
+
+- **From the game's own code:** health, bite, speed, stamina, points, saves, XP, guardians' rules.
+- **Hypothetical:** every fight between ants and with any animal but the earthworm, armor, parts, stings, torpor and taming.
+- **Guessed, and it matters:** 15 % of bites miss. Fighters stand and bite: nobody circles or dodges. How long and how far reaching each animal is. How often a meal goes well. How many worms or quests an hour somebody does.
+- **How it was checked:** 1,000 battles for nearly every matchup, always from the same seeds. The simulator reproduces the workbook's own test sheets. The level, guardian and taming studies and most of the fight studies were run twice with the same result to the last digit. A second, much simpler simulator written from scratch came within 3 points of the main duels (`results/check-same.csv`).
+
+## Tools and files
+
+Everything is in the `balance` folder on `claude-work`. The game doesn't read any of it, and a test makes sure of that.
+
+| File | What for |
+|---|---|
+| `master/proposed.json` | **All proposed numbers in one file,** with units. Plain data, ready for Godot too |
+| `master/workbook.json` | The workbook v0.2, by its own IDs |
+| `master/ids.json` | The workbook's IDs and the game's, side by side |
+| `master/assumptions.json` | Every guess, in one place |
+| `sim/` | The simulator: battles by a seed, nothing of a browser in it |
+| `studies/` | The questions asked. Each can be run again after a new workbook |
+| `results/` | All answers, as JSON and as tables for a spreadsheet |
+
+The sheets "Magna Reference" and "ASA Reference" were left out on purpose. The first has numbers from your server, and this repository is public.

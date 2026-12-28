@@ -1,0 +1,61 @@
+ruleSet,wins,v Red Worker,v Southern Worker,v Tropical Worker,v Black Worker,v Red Soldier,v Southern Soldier,v Tropical Soldier,v Black Soldier,v Red Flyer,v Southern Flyer,v Tropical Flyer,v Black Flyer
+live,Red Worker,49.3,51.4,47.9,50.7,0,0,0,0,100,100,100,100
+live,Southern Worker,48.5,49.6,50.3,49.2,0,0,0,0,100,100,100,100
+live,Tropical Worker,52.1,49.7,50.2,49.3,0,0,0,0,100,100,100,100
+live,Black Worker,49.3,50.8,50.7,53.3,0,0,0,0,100,100,100,100
+live,Red Soldier,100,100,100,100,48.9,50.2,49.2,49.2,100,100,100,100
+live,Southern Soldier,100,100,100,100,49.8,49.3,50.6,48.7,100,100,100,100
+live,Tropical Soldier,100,100,100,100,50.8,49.3,50.8,47.6,100,100,100,100
+live,Black Soldier,100,100,100,100,50.8,51.3,52.3,49.3,100,100,100,100
+live,Red Flyer,0,0,0,0,0,0,0,0,49.4,51.2,52.1,52.4
+live,Southern Flyer,0,0,0,0,0,0,0,0,48.8,49.4,50,52.9
+live,Tropical Flyer,0,0,0,0,0,0,0,0,47.9,50,50.9,54.1
+live,Black Flyer,0,0,0,0,0,0,0,0,47.7,47.1,45.9,47.3
+live+species,Red Worker,51.6,91.3,6.2,16.9,0,0,0,0,100,100,100,100
+live+species,Southern Worker,8.8,51.1,0.1,1.8,0,0,0,0,100,100,99.9,100
+live+species,Tropical Worker,93.8,99.9,51.8,74.1,0,0,0,0,100,100,100,100
+live+species,Black Worker,83.1,98.2,25.9,49.4,0,0,0,0,100,100,100,100
+live+species,Red Soldier,100,100,100,100,49,96.2,8.2,29.4,100,100,100,100
+live+species,Southern Soldier,100,100,100,100,3.8,50.5,0,0.4,100,100,100,100
+live+species,Tropical Soldier,100,100,100,100,91.9,100,47.5,78.8,100,100,100,100
+live+species,Black Soldier,100,100,100,100,70.5,99.6,21.2,50.9,100,100,100,100
+live+species,Red Flyer,0,0,0,0,0,0,0,0,48.1,93.1,6.1,25.2
+live+species,Southern Flyer,0,0,0,0,0,0,0,0,6.9,49.8,0,1.1
+live+species,Tropical Flyer,0,0.1,0,0,0,0,0,0,93.8,100,51.8,86.4
+live+species,Black Flyer,0,0,0,0,0,0,0,0,74.8,98.9,13.6,53
+live+species+armor,Red Worker,51.4,100,0.3,0.1,0,0,0,0,100,100,100,100
+live+species+armor,Southern Worker,0,47.3,0,0,0,0,0,0,100,100,33.7,16.9
+live+species+armor,Tropical Worker,99.7,100,50.1,34.6,0,0,0,0,100,100,100,100
+live+species+armor,Black Worker,100,100,65.3,48.7,0,0,0,0,100,100,100,100
+live+species+armor,Red Soldier,100,100,100,100,53.8,100,0.2,0,100,100,100,100
+live+species+armor,Southern Soldier,100,100,100,100,0,51.4,0,0,100,100,100,100
+live+species+armor,Tropical Soldier,100,100,100,100,99.8,100,47.6,27.1,100,100,100,100
+live+species+armor,Black Soldier,100,100,100,100,100,100,72.9,48.9,100,100,100,100
+live+species+armor,Red Flyer,0,0.1,0,0,0,0,0,0,51.5,100,0,0.7
+live+species+armor,Southern Flyer,0,0,0,0,0,0,0,0,0,50.9,0,0
+live+species+armor,Tropical Flyer,0,66.3,0,0,0,0,0,0,100,100,49.5,46.7
+live+species+armor,Black Flyer,0,83.1,0,0,0,0,0,0,99.4,100,53.3,50.1
+workbook neutral,Red Worker,48.9,47.4,51,51,0,0,0.2,0.1,86,85.7,85.8,85.6
+workbook neutral,Southern Worker,52.6,51,48.1,50.5,0,0,0,0,83,83.5,85.7,84.3
+workbook neutral,Tropical Worker,49,52,48.8,51.1,0.1,0,0,0,84.5,85.7,84.5,86.3
+workbook neutral,Black Worker,49,49.5,48.9,49.6,0,0.1,0.1,0.1,84.5,83.5,84,82.1
+workbook neutral,Red Soldier,100,100,99.9,100,48.8,49.9,47.9,50,100,100,100,100
+workbook neutral,Southern Soldier,100,100,100,99.9,50,52.3,50.9,50.8,100,100,100,100
+workbook neutral,Tropical Soldier,99.8,100,100,100,52.1,49,50.9,51.5,100,100,100,100
+workbook neutral,Black Soldier,99.9,100,100,99.9,49.9,49.3,48.5,48,100,100,100,100
+workbook neutral,Red Flyer,14,17,15.5,15.5,0,0,0,0,50.5,52,51.4,50.5
+workbook neutral,Southern Flyer,14.3,16.5,14.3,16.5,0,0,0,0,48,50.6,49.8,51.6
+workbook neutral,Tropical Flyer,14.3,14.3,15.5,16,0,0,0,0,48.6,50.3,51.1,53.3
+workbook neutral,Black Flyer,14.4,15.8,13.7,17.9,0,0,0,0,49.4,48.4,46.8,48.6
+workbook,Red Worker,49.3,90.5,17.1,17.8,0.1,0.8,0,0,86.6,97.8,58,57.6
+workbook,Southern Worker,9.6,48.8,2.3,2.9,0,0,0,0,43.5,88.2,13.3,16.1
+workbook,Tropical Worker,82.9,97.8,50.6,51.3,0.6,7,0,0,97.3,99.7,84.2,83.9
+workbook,Black Worker,82.2,97,48.6,49.9,0.7,8.9,0.1,0,96.1,99.8,84.6,81.2
+workbook,Red Soldier,99.9,100,99.5,99.3,49.9,88.9,20,20.2,100,100,99.8,100
+workbook,Southern Soldier,99.2,100,93,91.1,11.1,48.3,1.9,1.7,99.9,100,99.6,99.1
+workbook,Tropical Soldier,100,100,100,99.9,80,98.1,52.5,47.9,100,100,100,100
+workbook,Black Soldier,100,100,100,100,79.8,98.3,52.1,50.5,100,100,100,100
+workbook,Red Flyer,13.4,56.4,2.7,3.9,0,0.1,0,0,49,87,18.3,20.9
+workbook,Southern Flyer,2.2,11.8,0.3,0.2,0,0,0,0,13,51.2,1.9,2.1
+workbook,Tropical Flyer,42,86.7,15.8,15.4,0.2,0.4,0,0,81.7,98,49.8,50.9
+workbook,Black Flyer,42.4,83.9,16.1,18.8,0,0.9,0,0,79.1,97.9,49.1,50

@@ -1,0 +1,37 @@
+species,level,minutesToTame,what,wakesAfter,torpor,bites
+Wolf Spider,1,7.5,workbook,286,345,6
+Wolf Spider,1,7.5,"workbook’s fading, proposed bite",286,345,3
+Wolf Spider,1,7.5,"0.002, proposed bite",500,0,0
+Wolf Spider,1,7.5,"0.0015, proposed bite",667,0,0
+Wolf Spider,50,11.7,workbook,286,1296,22
+Wolf Spider,50,11.7,"workbook’s fading, proposed bite",286,1296,9
+Wolf Spider,50,11.7,"0.002, proposed bite",500,358,3
+Wolf Spider,50,11.7,"0.0015, proposed bite",667,45,1
+Wolf Spider,150,20,workbook,286,4781,80
+Wolf Spider,150,20,"workbook’s fading, proposed bite",286,4781,32
+Wolf Spider,150,20,"0.002, proposed bite",500,2092,14
+Wolf Spider,150,20,"0.0015, proposed bite",667,1195,8
+Giant Centipede,1,7.5,workbook,333,420,8
+Giant Centipede,1,7.5,"workbook’s fading, proposed bite",333,420,3
+Giant Centipede,1,7.5,"0.002, proposed bite",500,0,0
+Giant Centipede,1,7.5,"0.0015, proposed bite",667,0,0
+Giant Centipede,50,11.7,workbook,333,1967,35
+Giant Centipede,50,11.7,"workbook’s fading, proposed bite",333,1967,14
+Giant Centipede,50,11.7,"0.002, proposed bite",500,715,6
+Giant Centipede,50,11.7,"0.0015, proposed bite",667,89,1
+Giant Centipede,150,20,workbook,333,7769,137
+Giant Centipede,150,20,"workbook’s fading, proposed bite",333,7769,55
+Giant Centipede,150,20,"0.002, proposed bite",500,4183,30
+Giant Centipede,150,20,"0.0015, proposed bite",667,2390,17
+Emperor Scorpion,1,7.5,workbook,400,156,4
+Emperor Scorpion,1,7.5,"workbook’s fading, proposed bite",400,156,2
+Emperor Scorpion,1,7.5,"0.002, proposed bite",500,0,0
+Emperor Scorpion,1,7.5,"0.0015, proposed bite",667,0,0
+Emperor Scorpion,50,11.7,workbook,400,1397,28
+Emperor Scorpion,50,11.7,"workbook’s fading, proposed bite",400,1397,11
+Emperor Scorpion,50,11.7,"0.002, proposed bite",500,745,6
+Emperor Scorpion,50,11.7,"0.0015, proposed bite",667,93,1
+Emperor Scorpion,150,20,workbook,400,6225,123
+Emperor Scorpion,150,20,"workbook’s fading, proposed bite",400,6225,49
+Emperor Scorpion,150,20,"0.002, proposed bite",500,4358,35
+Emperor Scorpion,150,20,"0.0015, proposed bite",667,2490,20

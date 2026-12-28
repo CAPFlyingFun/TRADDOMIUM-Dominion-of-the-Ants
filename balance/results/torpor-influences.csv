@@ -1,0 +1,73 @@
+what,value,numbers,attackers,knockedOut,died,beaten,neither,seconds,healthLeft,hits,staminaSpent,torporMost,ownHealth
+tired,"x1 at no breath, begins with 100 %",workbook,1,100,0,0,0,113.8,72,30.9,219,100,100
+tired,"x1 at no breath, begins with 20 %",workbook,1,100,0,0,0,113.5,72,30.8,218,100,100
+tired,"x1.5 at no breath, begins with 100 %",workbook,1,100,0,0,0,106.7,74,29.1,205,100,100
+tired,"x1.5 at no breath, begins with 20 %",workbook,1,100,0,0,0,60.4,85,16.8,118,100,100
+tired,"x2 at no breath, begins with 100 %",workbook,1,100,0,0,0,100.8,75,27.5,194,100,100
+tired,"x2 at no breath, begins with 20 %",workbook,1,100,0,0,0,41.9,89,11.8,83,100,100
+armor and weight,"Red Imported Fire Ant, they do not",workbook,1,100,0,0,0,113.7,72,30.9,218,100,100
+armor and weight,"Red Imported Fire Ant, they count",workbook,1,86.1,0,0,13.9,168.4,58,46.3,322,99.1,100
+armor and weight,"Rhinoceros Beetle, they do not",workbook,1,26.7,0,0,73.3,193.4,96,59.2,368,94,100
+armor and weight,"Rhinoceros Beetle, they count",workbook,1,0,0,0,100,,,,,0.3,
+armor and weight,"Pea Aphid, they do not",workbook,1,100,0,0,0,8.2,69,3,19,100,100
+armor and weight,"Pea Aphid, they count",workbook,1,100,0,0,0,5.7,80,2,12,100,100
+armor and weight,"Emperor Scorpion, they do not",workbook,1,58.5,0,0,41.5,182.8,97,52.4,350,96.7,100
+armor and weight,"Emperor Scorpion, they count",workbook,1,0,0,0,100,,,,,0.4,
+her stage,hatchling,workbook,1,100,0,0,0,17.3,49,5.3,34,100,100
+her stage,juvenile,workbook,1,100,0,0,0,33.6,55,10.1,67,100,100
+her stage,adolescent,workbook,1,100,0,0,0,55.8,65,16,109,100,100
+her stage,subadult,workbook,1,100,0,0,0,84.4,68,23.5,163,100,100
+her stage,adult,workbook,1,100,0,0,0,113.5,72,30.8,218,100,100
+her level,1,workbook,1,100,0,0,0,113.4,72,30.8,218,100,100
+her level,50,workbook,1,0.3,0,0,99.7,191.1,65,59,366,75,100
+her level,100,workbook,1,0,0,0,100,,,,,23.4,
+her level,150,workbook,1,0,0,0,100,,,,,3.4,
+"her level, five ants",1,workbook,5,100,0,0,0,31.7,47,44.3,313,100,100
+"her level, five ants",50,workbook,5,100,0,0,0,53.3,44,73.3,517,100,100
+"her level, five ants",100,workbook,5,100,0,0,0,81.7,39,111.3,786,100,100
+"her level, five ants",150,workbook,5,100,0,0,0,119.8,30,162.1,1145,100,100
+species takes torpor,x0.75,workbook,1,53.7,0,0,46.3,182.3,53,51.4,348,94.9,100
+species takes torpor,x1,workbook,1,100,0,0,0,112.8,72,30.8,217,100,100
+species takes torpor,x1.25,workbook,1,100,0,0,0,79.3,80,21.7,153,100,100
+tired,"x1 at no breath, begins with 100 %",proposed,1,100,0,0,0,26.5,93,7.5,53,100,100
+tired,"x1 at no breath, begins with 20 %",proposed,1,100,0,0,0,26.4,93,7.5,53,100,100
+tired,"x1.5 at no breath, begins with 100 %",proposed,1,100,0,0,0,25.5,93,7.1,50,100,100
+tired,"x1.5 at no breath, begins with 20 %",proposed,1,100,0,0,0,17.7,95,5,35,100,100
+tired,"x2 at no breath, begins with 100 %",proposed,1,100,0,0,0,24.4,93,7,50,100,100
+tired,"x2 at no breath, begins with 20 %",proposed,1,100,0,0,0,13.5,96,4,28,100,100
+armor and weight,"Red Imported Fire Ant, they do not",proposed,1,100,0,0,0,26.5,93,7.5,53,100,100
+armor and weight,"Red Imported Fire Ant, they count",proposed,1,100,0,0,0,32.4,92,9.1,64,100,100
+armor and weight,"Rhinoceros Beetle, they do not",proposed,1,100,0,0,0,42.2,99,13,85,100,100
+armor and weight,"Rhinoceros Beetle, they count",proposed,1,100,0,0,0,129.2,98,38,247,100,100
+armor and weight,"Pea Aphid, they do not",proposed,1,100,0,0,0,3.9,79,2,12,100,100
+armor and weight,"Pea Aphid, they count",proposed,1,100,0,0,0,2.5,89,1,6,100,100
+armor and weight,"Emperor Scorpion, they do not",proposed,1,100,0,0,0,37.2,99,10.9,75,100,100
+armor and weight,"Emperor Scorpion, they count",proposed,1,100,0,0,0,110.1,98,30.7,211,100,100
+her stage,hatchling,proposed,1,100,0,0,0,6.8,81,2,13,100,100
+her stage,juvenile,proposed,1,100,0,0,0,11.2,82,3.9,26,100,100
+her stage,adolescent,proposed,1,100,0,0,0,16.4,89,5,34,100,100
+her stage,subadult,proposed,1,100,0,0,0,22.2,91,6.3,44,100,100
+her stage,adult,proposed,1,100,0,0,0,26.4,93,7.5,53,100,100
+her level,1,proposed,1,100,0,0,0,26.5,93,7.5,53,100,100
+her level,50,proposed,1,100,0,0,0,38.7,93,11,77,100,100
+her level,100,proposed,1,100,0,0,0,52.2,94,14.4,101,100,100
+her level,150,proposed,1,100,0,0,0,66,94,18.1,129,100,100
+"her level, five ants",1,proposed,5,100,0,0,0,9,84,13.5,96,100,100
+"her level, five ants",50,proposed,5,100,0,0,0,13.3,84,20.1,141,100,100
+"her level, five ants",100,proposed,5,100,0,0,0,18,86,26,183,100,100
+"her level, five ants",150,proposed,5,100,0,0,0,22.8,86,32.5,230,100,100
+species takes torpor,x0.75,proposed,1,100,0,0,0,34.8,91,10,70,100,100
+species takes torpor,x1,proposed,1,100,0,0,0,26.6,93,7.6,54,100,100
+species takes torpor,x1.25,proposed,1,100,0,0,0,21,94,6,43,100,100
+stage of who knocks her out,"hatchling, dose is always the same",proposed,1,100,0,0,0,29.7,100,7.7,60,100,100
+stage of who knocks her out,"hatchling, dose is always the same",proposed,5,100,0,0,0,9.7,100,13.3,103,100,100
+stage of who knocks her out,"hatchling, dose grows with her",proposed,1,26.2,0,0,73.8,185.2,100,49.7,353,90.3,100
+stage of who knocks her out,"hatchling, dose grows with her",proposed,5,100,0,0,0,65.7,99,81.8,632,100,100
+stage of who knocks her out,"juvenile, dose is always the same",proposed,1,100,0,0,0,28.5,100,7.6,57,100,100
+stage of who knocks her out,"juvenile, dose is always the same",proposed,5,100,0,0,0,9.5,97,13.4,101,100,100
+stage of who knocks her out,"juvenile, dose grows with her",proposed,1,100,0,0,0,71.9,100,18.4,139,100,100
+stage of who knocks her out,"juvenile, dose grows with her",proposed,5,100,0,0,0,23.9,93,31.8,239,100,100
+stage of who knocks her out,"adult, dose is always the same",proposed,1,100,0,0,0,26.4,93,7.5,53,100,100
+stage of who knocks her out,"adult, dose is always the same",proposed,5,100,0,0,0,9,84,13.6,96,100,100
+stage of who knocks her out,"adult, dose grows with her",proposed,1,100,0,0,0,26.5,93,7.5,53,100,100
+stage of who knocks her out,"adult, dose grows with her",proposed,5,100,0,0,0,9,84,13.6,96,100,100

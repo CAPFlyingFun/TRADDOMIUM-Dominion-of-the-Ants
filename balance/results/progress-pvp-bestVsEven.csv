@@ -1,0 +1,31 @@
+scale,caste,inPvp,level,bestWins
+live,worker,as they are,50,100
+live,worker,as they are,150,99.8
+live,worker,cap 1.35,50,96.1
+live,worker,cap 1.35,150,50.5
+live,worker,cap 1.25,50,70
+live,worker,cap 1.25,150,49.2
+live,worker,half counts,50,98.8
+live,worker,half counts,150,96.4
+live,worker,square root,50,97.5
+live,worker,square root,150,93
+live,soldier,as they are,50,100
+live,soldier,as they are,150,99.6
+live,soldier,cap 1.35,50,95
+live,soldier,cap 1.35,150,51.8
+live,soldier,cap 1.25,50,69.4
+live,soldier,cap 1.25,150,48.7
+live,soldier,half counts,50,98.7
+live,soldier,half counts,150,94.1
+live,soldier,square root,50,96.4
+live,soldier,square root,150,91.4
+workbook,worker,as they are,50,86.8
+workbook,worker,as they are,150,99
+workbook,worker,cap 1.35,50,86.2
+workbook,worker,cap 1.35,150,75.6
+workbook,worker,cap 1.25,50,77.9
+workbook,worker,cap 1.25,150,63.7
+workbook,worker,half counts,50,74.7
+workbook,worker,half counts,150,93.2
+workbook,worker,square root,50,70.7
+workbook,worker,square root,150,89.2

@@ -1,0 +1,183 @@
+rule,how,sides,seconds,senselessShare,knockedOutTimes,aMinute,dies,diesSenseless,won
+"10 s asleep, 20 s immune (workbook)",all use everything,1 v 1,16.6,0,0,0,46.6,0,46.6
+"10 s asleep, 20 s immune (workbook)","they only knock her out, for two minutes",1 v 1,120.1,16.7,2,1,0,0,0
+"10 s asleep, 20 s immune (workbook)","first to sleep, then as many bite her",2 v 1,40.5,23.7,1,1.48,100,13.4,100
+"10 s asleep, 20 s immune (workbook)",all use everything,2 v 1,8.7,0,0,0,100,0,100
+"10 s asleep, 20 s immune (workbook)","they only knock her out, for two minutes",2 v 1,120.1,24,3,1.5,0,0,0
+"10 s asleep, 20 s immune (workbook)","first to sleep, then as many bite her",4 v 1,21.9,28.6,1,2.74,100,99.8,100
+"10 s asleep, 20 s immune (workbook)",all use everything,3 v 1,5.9,0,0,0,100,0,100
+"10 s asleep, 20 s immune (workbook)","they only knock her out, for two minutes",3 v 1,120.1,25.1,3,1.5,0.2,0,0.2
+"10 s asleep, 20 s immune (workbook)","first to sleep, then as many bite her",6 v 1,16.8,25.8,1,3.58,100,100,100
+"10 s asleep, 20 s immune (workbook)",all use everything,5 v 1,3.8,0,0,0,100,0,100
+"10 s asleep, 20 s immune (workbook)","they only knock her out, for two minutes",5 v 1,79.1,25.3,2,1.52,100,0,100
+"10 s asleep, 20 s immune (workbook)","first to sleep, then as many bite her",10 v 1,11.8,23.4,1,5.09,100,100,100
+"10 s asleep, 20 s immune (workbook)",all use everything,5 v 5,35.4,0,0,0,86.2,0,50.6
+"10 s asleep, 20 s immune (workbook)",two of five only knock out,5 v 5,28.9,0,0,0,58.4,0,1.2
+immune 0 s,all use everything,1 v 1,16.5,0,0,0,45.1,0,45
+immune 0 s,"they only knock her out, for two minutes",1 v 1,120.1,24.9,3,1.5,0,0,0
+immune 0 s,"first to sleep, then as many bite her",2 v 1,40.5,23.5,0.99,1.47,100,14.4,100
+immune 0 s,all use everything,2 v 1,8.8,0,0,0,100,0,100
+immune 0 s,"they only knock her out, for two minutes",2 v 1,120.1,37,4.86,2.43,0,0,0
+immune 0 s,"first to sleep, then as many bite her",4 v 1,21.9,28.4,0.99,2.73,100,99.3,100
+immune 0 s,all use everything,3 v 1,5.9,0,0,0,100,0,100
+immune 0 s,"they only knock her out, for two minutes",3 v 1,120.1,42.1,5.22,2.61,0,0,0
+immune 0 s,"first to sleep, then as many bite her",6 v 1,16.8,25.9,1,3.57,100,99.9,100
+immune 0 s,all use everything,5 v 1,3.8,0,0,0,100,0,100
+immune 0 s,"they only knock her out, for two minutes",5 v 1,114.7,52.5,5.99,3.13,91.8,0,91.8
+immune 0 s,"first to sleep, then as many bite her",10 v 1,11.8,24,1,5.09,100,100,100
+immune 0 s,all use everything,5 v 5,35.1,0,0,0,87.1,0,52.9
+immune 0 s,two of five only knock out,5 v 5,29.2,0,0,0,58.9,0,1.7
+immune 10 s,all use everything,1 v 1,16.5,0,0,0,49.2,0,48.9
+immune 10 s,"they only knock her out, for two minutes",1 v 1,120.1,17.6,2.3,1.15,0,0,0
+immune 10 s,"first to sleep, then as many bite her",2 v 1,40.4,23.9,1,1.48,100,12.4,100
+immune 10 s,all use everything,2 v 1,8.7,0,0,0,100,0,100
+immune 10 s,"they only knock her out, for two minutes",2 v 1,120.1,25.1,3,1.5,0,0,0
+immune 10 s,"first to sleep, then as many bite her",4 v 1,21.9,28.9,1,2.74,100,99.8,100
+immune 10 s,all use everything,3 v 1,5.9,0,0,0,100,0,100
+immune 10 s,"they only knock her out, for two minutes",3 v 1,120.1,28.3,3.95,1.98,0,0,0
+immune 10 s,"first to sleep, then as many bite her",6 v 1,16.8,26.4,1,3.58,100,100,100
+immune 10 s,all use everything,5 v 1,3.8,0,0,0,100,0,100
+immune 10 s,"they only knock her out, for two minutes",5 v 1,87.9,34.3,3,2.05,100,0,100
+immune 10 s,"first to sleep, then as many bite her",10 v 1,11.8,24.2,1,5.09,100,100,100
+immune 10 s,all use everything,5 v 5,35.6,0,0,0,86.2,0,50.2
+immune 10 s,two of five only knock out,5 v 5,29.2,0,0,0,59.5,0,1.9
+immune 40 s,all use everything,1 v 1,16.5,0,0,0,45.8,0,45.3
+immune 40 s,"they only knock her out, for two minutes",1 v 1,120.1,16.2,1.99,0.99,0,0,0
+immune 40 s,"first to sleep, then as many bite her",2 v 1,40.6,23.7,1,1.48,100,13.1,100
+immune 40 s,all use everything,2 v 1,8.7,0,0,0,100,0,100
+immune 40 s,"they only knock her out, for two minutes",2 v 1,120.1,16.7,2,1,0,0,0
+immune 40 s,"first to sleep, then as many bite her",4 v 1,21.9,28.6,1,2.74,100,99.8,100
+immune 40 s,all use everything,3 v 1,5.9,0,0,0,100,0,100
+immune 40 s,"they only knock her out, for two minutes",3 v 1,119.7,16.8,2,1,15.1,0,15.1
+immune 40 s,"first to sleep, then as many bite her",6 v 1,16.8,25.7,1,3.58,100,100,100
+immune 40 s,all use everything,5 v 1,3.8,0,0,0,100,0,100
+immune 40 s,"they only knock her out, for two minutes",5 v 1,76.3,22.2,1.69,1.32,100,0,100
+immune 40 s,"first to sleep, then as many bite her",10 v 1,11.8,23.9,1,5.09,100,100,100
+immune 40 s,all use everything,5 v 5,35.7,0,0,0,85.6,0,47.8
+immune 40 s,two of five only knock out,5 v 5,29.1,0,0,0,58.4,0,1.4
+5 s asleep,all use everything,1 v 1,16.5,0,0,0,45.4,0,45.4
+5 s asleep,"they only knock her out, for two minutes",1 v 1,120.1,8.4,2.02,1.01,0,0,0
+5 s asleep,"first to sleep, then as many bite her",2 v 1,41,12.1,1,1.46,100,2.4,100
+5 s asleep,all use everything,2 v 1,8.6,0,0,0,100,0,100
+5 s asleep,"they only knock her out, for two minutes",2 v 1,120.1,12.6,3,1.5,0,0,0
+5 s asleep,"first to sleep, then as many bite her",4 v 1,22.1,21.5,1,2.7,100,16.4,100
+5 s asleep,all use everything,3 v 1,5.9,0,0,0,100,0,100
+5 s asleep,"they only knock her out, for two minutes",3 v 1,117.1,12.9,3,1.54,61.3,0,61.3
+5 s asleep,"first to sleep, then as many bite her",6 v 1,16.8,24.8,1,3.57,100,81.7,100
+5 s asleep,all use everything,5 v 1,3.8,0,0,0,100,0,100
+5 s asleep,"they only knock her out, for two minutes",5 v 1,68.6,14.7,2,1.75,100,0,100
+5 s asleep,"first to sleep, then as many bite her",10 v 1,11.8,23.7,1,5.09,100,100,100
+5 s asleep,all use everything,5 v 5,35.3,0,0,0,86.8,0,53.1
+5 s asleep,two of five only knock out,5 v 5,29.2,0,0,0,59,0,1.8
+"each time half as long, 20 s immune",all use everything,1 v 1,16.6,0,0,0,46.6,0,46.3
+"each time half as long, 20 s immune","they only knock her out, for two minutes",1 v 1,120.1,11.9,1.89,0.94,0,0,0
+"each time half as long, 20 s immune","first to sleep, then as many bite her",2 v 1,40.4,23.8,1,1.48,100,12.3,100
+"each time half as long, 20 s immune",all use everything,2 v 1,8.7,0,0,0,100,0,100
+"each time half as long, 20 s immune","they only knock her out, for two minutes",2 v 1,120.1,12.6,2,1,0,0,0
+"each time half as long, 20 s immune","first to sleep, then as many bite her",4 v 1,21.8,29.2,1,2.74,100,99.8,100
+"each time half as long, 20 s immune",all use everything,3 v 1,5.9,0,0,0,100,0,100
+"each time half as long, 20 s immune","they only knock her out, for two minutes",3 v 1,117.8,12.8,2,1.02,53.4,0,53.4
+"each time half as long, 20 s immune","first to sleep, then as many bite her",6 v 1,16.7,25.9,1,3.58,100,99.9,100
+"each time half as long, 20 s immune",all use everything,5 v 1,3.8,0,0,0,100,0,100
+"each time half as long, 20 s immune","they only knock her out, for two minutes",5 v 1,73.7,20.4,2,1.63,100,0,100
+"each time half as long, 20 s immune","first to sleep, then as many bite her",10 v 1,11.8,24.1,1,5.09,100,100,100
+"each time half as long, 20 s immune",all use everything,5 v 5,35.5,0,0,0,86.4,0,51
+"each time half as long, 20 s immune",two of five only knock out,5 v 5,29.2,0,0,0,59,0,1.3
+"each time half as long, not immune",all use everything,1 v 1,16.4,0,0,0,47.9,0,47.8
+"each time half as long, not immune","they only knock her out, for two minutes",1 v 1,120.1,12.6,2,1,0,0,0
+"each time half as long, not immune","first to sleep, then as many bite her",2 v 1,40.5,23.6,1,1.48,100,14.2,100
+"each time half as long, not immune",all use everything,2 v 1,8.7,0,0,0,100,0,100
+"each time half as long, not immune","they only knock her out, for two minutes",2 v 1,120.1,12.8,2.22,1.11,0,0,0
+"each time half as long, not immune","first to sleep, then as many bite her",4 v 1,21.8,29,1,2.74,100,99.6,100
+"each time half as long, not immune",all use everything,3 v 1,5.9,0,0,0,100,0,100
+"each time half as long, not immune","they only knock her out, for two minutes",3 v 1,118.2,14.9,3,1.52,45.3,0,45.3
+"each time half as long, not immune","first to sleep, then as many bite her",6 v 1,16.8,25.8,1,3.58,100,99.9,100
+"each time half as long, not immune",all use everything,5 v 1,3.8,0,0,0,100,0,100
+"each time half as long, not immune","they only knock her out, for two minutes",5 v 1,73.5,20.5,2,1.63,100,0,100
+"each time half as long, not immune","first to sleep, then as many bite her",10 v 1,11.8,23.7,1,5.09,100,100,100
+"each time half as long, not immune",all use everything,5 v 5,35.3,0,0,0,86.7,0,52.4
+"each time half as long, not immune",two of five only knock out,5 v 5,29.2,0,0,0,58.7,0,2
+"crowd: the third does half, the fourth a quarter",all use everything,1 v 1,16.5,0,0,0,46,0,45.8
+"crowd: the third does half, the fourth a quarter","they only knock her out, for two minutes",1 v 1,120.1,16.7,2,1,0,0,0
+"crowd: the third does half, the fourth a quarter","first to sleep, then as many bite her",2 v 1,40.5,23.5,0.99,1.47,100,15.3,100
+"crowd: the third does half, the fourth a quarter",all use everything,2 v 1,8.7,0,0,0,100,0,100
+"crowd: the third does half, the fourth a quarter","they only knock her out, for two minutes",2 v 1,120.1,24,3,1.5,0,0,0
+"crowd: the third does half, the fourth a quarter","first to sleep, then as many bite her",4 v 1,22.6,30.5,1,2.65,100,100,100
+"crowd: the third does half, the fourth a quarter",all use everything,3 v 1,7,0,0,0,100,0,100
+"crowd: the third does half, the fourth a quarter","they only knock her out, for two minutes",3 v 1,120.1,24.9,3,1.5,0,0,0
+"crowd: the third does half, the fourth a quarter","first to sleep, then as many bite her",6 v 1,20.2,24.4,1,2.98,100,100,100
+"crowd: the third does half, the fourth a quarter",all use everything,5 v 1,6.4,0,0,0,100,0,100
+"crowd: the third does half, the fourth a quarter","they only knock her out, for two minutes",5 v 1,120.1,23.3,2.99,1.5,0,0,0
+"crowd: the third does half, the fourth a quarter","first to sleep, then as many bite her",10 v 1,21.3,20.2,1,2.82,100,100,100
+"crowd: the third does half, the fourth a quarter",all use everything,5 v 5,44,0,0,0,84.4,0,41.9
+"crowd: the third does half, the fourth a quarter",two of five only knock out,5 v 5,38.6,0,0,0,60.6,0,0.7
+stacks per attacker,all use everything,1 v 1,16.4,0,0,0,48.5,0,48.2
+stacks per attacker,"they only knock her out, for two minutes",1 v 1,120.1,16.7,2,1,0,0,0
+stacks per attacker,"first to sleep, then as many bite her",2 v 1,40.4,23.8,1,1.48,100,12.8,100
+stacks per attacker,all use everything,2 v 1,8.6,0,0,0.01,100,0.1,100
+stacks per attacker,"they only knock her out, for two minutes",2 v 1,120.1,25.1,3,1.5,0,0,0
+stacks per attacker,"first to sleep, then as many bite her",4 v 1,21.7,38.3,1,2.77,100,71.4,100
+stacks per attacker,all use everything,3 v 1,5.8,0,0,0.03,100,0.3,100
+stacks per attacker,"they only knock her out, for two minutes",3 v 1,120.1,25.1,3,1.5,0.1,0,0.1
+stacks per attacker,"first to sleep, then as many bite her",6 v 1,16.7,46.4,1,3.59,100,100,100
+stacks per attacker,all use everything,5 v 1,3.6,0.1,0.02,0.39,100,2.4,100
+stacks per attacker,"they only knock her out, for two minutes",5 v 1,81.8,28.2,2.29,1.68,100,0,100
+stacks per attacker,"first to sleep, then as many bite her",10 v 1,11.7,52.6,1,5.12,100,100,100
+stacks per attacker,all use everything,5 v 5,35.1,0,0.01,0.01,84.2,0.7,43.3
+stacks per attacker,two of five only knock out,5 v 5,28,0,0,0,57.3,0.1,1.3
+any wound wakes her,all use everything,1 v 1,16.6,0,0,0,49.3,0,49
+any wound wakes her,"they only knock her out, for two minutes",1 v 1,120.1,16.7,2,1,0,0,0
+any wound wakes her,"first to sleep, then as many bite her",2 v 1,41.4,5.2,1,1.44,100,0,100
+any wound wakes her,all use everything,2 v 1,8.8,0,0,0,100,0,100
+any wound wakes her,"they only knock her out, for two minutes",2 v 1,120.1,24.1,3,1.5,0,0,0
+any wound wakes her,"first to sleep, then as many bite her",4 v 1,22.6,4.5,1,2.65,100,0,100
+any wound wakes her,all use everything,3 v 1,5.9,0,0,0,100,0,100
+any wound wakes her,"they only knock her out, for two minutes",3 v 1,120.1,25.1,3,1.5,0.1,0,0.1
+any wound wakes her,"first to sleep, then as many bite her",6 v 1,17,4.5,1,3.52,100,0,100
+any wound wakes her,all use everything,5 v 1,3.8,0,0,0,100,0,100
+any wound wakes her,"they only knock her out, for two minutes",5 v 1,79,25.4,2,1.52,100,0,100
+any wound wakes her,"first to sleep, then as many bite her",10 v 1,13.4,5.7,1,4.47,100,0,100
+any wound wakes her,all use everything,5 v 5,35.3,0,0,0,86.4,0,50.8
+any wound wakes her,two of five only knock out,5 v 5,29.2,0,0,0,58.9,0,1.3
+a tenth of her health wakes her (proposed),all use everything,1 v 1,16.5,0,0,0,46.3,0.1,46.2
+a tenth of her health wakes her (proposed),"they only knock her out, for two minutes",1 v 1,120.1,16.7,2,1,0,0,0
+a tenth of her health wakes her (proposed),"first to sleep, then as many bite her",2 v 1,41.2,7,1,1.45,100,0.3,100
+a tenth of her health wakes her (proposed),all use everything,2 v 1,8.7,0,0,0,100,0,100
+a tenth of her health wakes her (proposed),"they only knock her out, for two minutes",2 v 1,120.1,24,3,1.5,0,0,0
+a tenth of her health wakes her (proposed),"first to sleep, then as many bite her",4 v 1,22.4,7.3,1,2.67,100,0.2,100
+a tenth of her health wakes her (proposed),all use everything,3 v 1,5.9,0,0,0,100,0,100
+a tenth of her health wakes her (proposed),"they only knock her out, for two minutes",3 v 1,120.1,25.1,3,1.5,0,0,0
+a tenth of her health wakes her (proposed),"first to sleep, then as many bite her",6 v 1,16.9,6,1,3.54,100,0.1,100
+a tenth of her health wakes her (proposed),all use everything,5 v 1,3.8,0,0,0,100,0,100
+a tenth of her health wakes her (proposed),"they only knock her out, for two minutes",5 v 1,79,25.3,2,1.52,100,0,100
+a tenth of her health wakes her (proposed),"first to sleep, then as many bite her",10 v 1,13.3,6.4,1,4.52,100,0.5,100
+a tenth of her health wakes her (proposed),all use everything,5 v 5,35.3,0,0,0,85.8,0,49.5
+a tenth of her health wakes her (proposed),two of five only knock out,5 v 5,29.3,0,0,0,59.7,0,1.8
+a quarter of her health wakes her,all use everything,1 v 1,16.5,0,0,0,49,0,48.9
+a quarter of her health wakes her,"they only knock her out, for two minutes",1 v 1,120.1,16.7,2,1,0,0,0
+a quarter of her health wakes her,"first to sleep, then as many bite her",2 v 1,40.8,13.9,1,1.47,100,0.7,100
+a quarter of her health wakes her,all use everything,2 v 1,8.7,0,0,0,100,0,100
+a quarter of her health wakes her,"they only knock her out, for two minutes",2 v 1,120.1,24,3,1.5,0,0,0
+a quarter of her health wakes her,"first to sleep, then as many bite her",4 v 1,22.3,11.4,0.99,2.67,100,1,100
+a quarter of her health wakes her,all use everything,3 v 1,5.9,0,0,0,100,0,100
+a quarter of her health wakes her,"they only knock her out, for two minutes",3 v 1,120.1,25.1,3,1.5,0,0,0
+a quarter of her health wakes her,"first to sleep, then as many bite her",6 v 1,16.8,8.6,1,3.56,100,1.3,100
+a quarter of her health wakes her,all use everything,5 v 1,3.8,0,0,0,100,0,100
+a quarter of her health wakes her,"they only knock her out, for two minutes",5 v 1,79.1,25.3,2,1.52,100,0,100
+a quarter of her health wakes her,"first to sleep, then as many bite her",10 v 1,12.8,9.9,1,4.68,100,0,100
+a quarter of her health wakes her,all use everything,5 v 5,35.3,0,0,0,85.8,0,49.9
+a quarter of her health wakes her,two of five only knock out,5 v 5,29.3,0,0,0,59.1,0,1.6
+no protection at all,all use everything,1 v 1,16.4,0,0,0,47.6,0,47.4
+no protection at all,"they only knock her out, for two minutes",1 v 1,120.1,77.9,1,0.5,0,0,0
+no protection at all,"first to sleep, then as many bite her",2 v 1,40,33.6,0.99,1.49,100,99.4,100
+no protection at all,all use everything,2 v 1,8.7,0,0,0,100,0,100
+no protection at all,"they only knock her out, for two minutes",2 v 1,120.1,87.1,1,0.5,0,0,0
+no protection at all,"first to sleep, then as many bite her",4 v 1,21.8,29.1,1,2.74,100,99.7,100
+no protection at all,all use everything,3 v 1,5.9,0,0,0,100,0,100
+no protection at all,"they only knock her out, for two minutes",3 v 1,120.1,89.7,1,0.5,0,0,0
+no protection at all,"first to sleep, then as many bite her",6 v 1,16.8,25.9,1,3.58,100,99.9,100
+no protection at all,all use everything,5 v 1,3.8,0,0,0,100,0,100
+no protection at all,"they only knock her out, for two minutes",5 v 1,120.1,92.5,1,0.5,0,0,0
+no protection at all,"first to sleep, then as many bite her",10 v 1,11.8,23.7,1,5.09,100,100,100
+no protection at all,all use everything,5 v 5,35.2,0,0,0,86.2,0,50.9
+no protection at all,two of five only knock out,5 v 5,29.3,0,0,0,59,0,1.2

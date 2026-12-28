@@ -1,0 +1,58 @@
+id,group,inGame,asWhat,workbookSays,itsOwnNumbers,ability,abilityFitsGroup,abilityInGame,levelRatesAll1,torporFadesPerSecond,antStingsBringAtMost,oneAntCantFromWildLevel,noNumberCanFromWildLevel
+ant.fire.red,ant,solenopsis-invicta,species you can be,Existing model,1,sting,true,false,true,7,12,9,73
+ant.fire.southern,ant,solenopsis-xyloni,species you can be,Existing model,7,sting,true,false,true,7,12,9,73
+ant.fire.tropical,ant,solenopsis-geminata,species you can be,Existing model,5,sting,true,false,true,7,12,9,73
+ant.fire.black,ant,solenopsis-richteri,species you can be,Existing model,6,sting,true,false,true,7,12,9,73
+ant.electric.little,ant,,,Planned,7,sting,true,false,true,7,12,9,73
+ant.bullet,ant,,,Planned,7,sting_bullet,true,false,true,7,12,9,73
+ant.bulldog,ant,,,Planned,6,heavy_bite,true,false,true,7,12,9,73
+ant.carpenter.black,ant,,,Planned,6,acid,true,false,true,7,12,9,73
+ant.carpenter.red,ant,,,Planned,5,acid,true,false,true,7,12,9,73
+ant.army,ant,,,Planned,5,heavy_bite,true,false,true,7,12,9,73
+ant.driver,ant,,,Planned,4,heavy_bite,true,false,true,7,12,9,73
+ant.trapjaw,ant,,,Planned,5,heavy_bite,true,false,true,7,12,9,73
+ant.leafcutter,ant,,,Planned,5,bite,true,true,true,7,12,9,73
+ant.weaver,ant,,,Planned,5,acid,true,false,true,7,12,9,73
+ant.argentine,ant,,,Planned,5,bite,true,true,true,7,12,9,73
+ant.ghost,ant,,,Planned,5,bite,true,true,true,7,12,9,73
+ant.acrobat,ant,,,Planned,5,bite,true,true,true,7,12,9,73
+ant.honeypot,ant,,,Planned,6,bite,true,true,true,7,12,9,73
+ant.jumper,ant,,,Planned,5,sting,true,false,true,7,12,9,73
+ladybug.seven,ladybug,,,Planned,0,reflex,true,false,true,5.85,12,30,107
+ladybug.asian,ladybug,,,Planned,3,reflex,true,false,true,5.85,12,30,107
+beetle.stag,beetle,,,Planned,5,heavy_bite,true,false,true,8,10.8,1,37
+beetle.rhino,beetle,,,Planned,5,heavy_bite,true,false,true,8,10.8,1,37
+beetle.bombardier,beetle,,,Planned,4,chemical,true,false,true,8,10.8,1,37
+beetle.tiger,beetle,,,Planned,5,bite,true,true,true,8,10.8,1,37
+beetle.dung,beetle,,,Planned,4,bite,true,true,true,8,10.8,1,37
+spider.jumping,spider,,,Planned,5,fang,true,false,true,5.4,12,40,124
+spider.wolf,spider,,,Planned,4,fang,true,false,true,5.4,12,40,124
+spider.orb,spider,,,Planned,4,web,true,false,true,5.4,12,40,124
+spider.tarantula,spider,,,Planned,5,fang,true,false,true,5.4,12,40,124
+fly.house,fly,housefly,wild animal,Planned,1,escape,true,false,true,7.8,13.2,7,71
+fly.fruit,fly,,,Planned,4,escape,true,false,true,7.8,13.2,7,71
+fly.horse,fly,,,Planned,4,bite,true,true,true,7.8,13.2,7,71
+bee.honey,bee,,,Planned,0,sting,true,false,true,8.4,12,1,44
+bee.bumble,bee,,,Planned,4,sting,true,false,true,8.4,12,1,44
+wasp.paper,wasp,,,Planned,0,sting,true,false,true,7.65,12,1,58
+wasp.hornet,wasp,,,Planned,4,sting,true,false,true,7.65,12,1,58
+butterfly.monarch,butterfly,,,Planned,3,escape,true,false,true,6,13.8,45,131
+butterfly.moth,butterfly,,,Planned,4,escape,true,false,true,6,13.8,45,131
+hopper.grass,hopper,,,Planned,0,leap,true,false,true,12,11.4,1,1
+hopper.cricket,hopper,,,Planned,4,leap,true,false,true,12,11.4,1,1
+mantis.praying,mantis,,,Planned,0,heavy_bite,true,false,true,12,10.8,1,1
+mantis.orchid,mantis,,,Planned,4,heavy_bite,true,false,true,12,10.8,1,1
+aphid.pea,aphid,aphid,wild animal,Planned,0,escape,true,false,true,1.5,14.4,501,861
+aphid.green,aphid,,,Planned,2,escape,true,false,true,1.5,14.4,501,861
+worm.earth,worm,earthworm,wild animal,Planned,0,thrash,true,false,true,4.8,12,58,151
+worm.red,worm,,,Planned,3,thrash,true,false,true,4.8,12,58,151
+centipede.giant,centipede,,,Planned,3,fang,true,false,true,8.4,11.4,1,37
+centipede.house,centipede,,,Planned,4,fang,true,false,true,8.4,11.4,1,37
+millipede.giant,millipede,,,Planned,3,chemical,true,false,true,4.9,10.2,32,110
+scorpion.emperor,scorpion,,,Planned,4,sting_scorpion,true,false,true,7.5,10.2,1,37
+scorpion.bark,scorpion,,,Planned,4,sting_scorpion,true,false,true,7.5,10.2,1,37
+dragonfly.skimmer,dragonfly,,,Planned,0,bite,true,true,true,16.2,12,1,1
+roach.american,roach,,,Planned,0,escape,true,false,true,7,10.8,1,56
+termite.formosan,termite,,,Planned,0,bite,true,true,true,4.4,12,72,174
+snail.garden,snail,,,Planned,0,escape,true,false,true,3.6,10.8,89,201
+snail.slug,snail,,,Planned,4,escape,true,false,true,3.6,10.8,89,201

@@ -1,0 +1,5 @@
+who,points,bitesByShareOfMost,bitesByShareOfBase,bittenBackByShareOfMost,liveBitesSpecies
+neutral Worker,100,40,40,42,45
+Southern Worker,110,40,44,42,50
+Soldier,110,40,44,42,50
+"Worker, 100 points in Stamina",180,40,72,42,45

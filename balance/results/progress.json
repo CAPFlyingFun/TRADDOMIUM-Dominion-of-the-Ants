@@ -1,0 +1,1204 @@
+{
+ "study": "Levels: what they come to, how long they take, old saves, and growing up against levels",
+ "says": "Three level systems, the XP there is, what a save keeps when the rules change, and a young one of a high level against an adult of level 1.",
+ "hypothetical": [
+  "any fight between two ants",
+  "points in Bite and Stamina",
+  "levels of anybody but a player",
+  "how much XP an hour brings"
+ ],
+ "battlesPerMatchup": 1000,
+ "rules": {
+  "live": {},
+  "workbook": {
+   "asleep": "wakes",
+   "most": 600
+  }
+ },
+ "game": "3.0.72",
+ "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
+ "guesses": {
+  "wormsAnHour": [
+   6,
+   20
+  ],
+  "questsAnHour": 6,
+  "questPaysShareOfNextLevel": 0.1,
+  "xpOfOneWorm": 80,
+  "growMinutes": 75
+ },
+ "points": {
+  "perLevel": 1,
+  "health": {
+   "each": 0.04,
+   "most": 2
+  },
+  "stamina": {
+   "each": 0.03,
+   "most": 1.5
+  },
+  "food": {
+   "each": 0.03,
+   "most": 1.5
+  },
+  "water": {
+   "each": 0.03,
+   "most": 1.5
+  },
+  "carry": {
+   "each": 0.03,
+   "most": 2
+  },
+  "bite": {
+   "each": 0.03,
+   "most": 1.5
+  }
+ },
+ "tables": {
+  "levels": [
+   {
+    "level": 1,
+    "liveToNext": 100,
+    "liveTotal": 0,
+    "total2022": 100,
+    "liveAllHealth": 1,
+    "liveAllBite": 1,
+    "liveAllStamina": 1,
+    "liveAllCarry": 1,
+    "liveEvenHealth": 1,
+    "liveEvenBite": 1,
+    "liveEvenStrength": 1,
+    "bookAllHealth": 1,
+    "bookAllAttack": 1,
+    "bookEvenHealth": 1,
+    "bookEvenAttack": 1,
+    "bookEvenStrength": 1,
+    "bookTorpor": 1,
+    "wildAllHealth": 1,
+    "wildAllAttack": 1,
+    "wildEvenHealth": 1,
+    "wildEvenAttack": 1,
+    "wildEvenStrength": 1,
+    "wildTorpor": 1
+   },
+   {
+    "level": 10,
+    "liveToNext": 2239,
+    "liveTotal": 8428,
+    "total2022": 13600,
+    "liveAllHealth": 1.3,
+    "liveAllBite": 1.21,
+    "liveAllStamina": 1.21,
+    "liveAllCarry": 1.24,
+    "liveEvenHealth": 1.06,
+    "liveEvenBite": 1.04,
+    "liveEvenStrength": 1.05,
+    "bookAllHealth": 1.07,
+    "bookAllAttack": 1.05,
+    "bookEvenHealth": 1.01,
+    "bookEvenAttack": 1.01,
+    "bookEvenStrength": 1.01,
+    "bookTorpor": 1.04,
+    "wildAllHealth": 1.72,
+    "wildAllAttack": 1.5,
+    "wildEvenHealth": 1.1,
+    "wildEvenAttack": 1.07,
+    "wildEvenStrength": 1.09,
+    "wildTorpor": 1.09
+   },
+   {
+    "level": 25,
+    "liveToNext": 7713,
+    "liveTotal": 78225,
+    "total2022": 36100,
+    "liveAllHealth": 1.62,
+    "liveAllBite": 1.38,
+    "liveAllStamina": 1.38,
+    "liveAllCarry": 1.51,
+    "liveEvenHealth": 1.15,
+    "liveEvenBite": 1.11,
+    "liveEvenStrength": 1.13,
+    "bookAllHealth": 1.19,
+    "bookAllAttack": 1.14,
+    "bookEvenHealth": 1.03,
+    "bookEvenAttack": 1.02,
+    "bookEvenStrength": 1.02,
+    "bookTorpor": 1.1,
+    "wildAllHealth": 2.92,
+    "wildAllAttack": 2.32,
+    "wildEvenHealth": 1.27,
+    "wildEvenAttack": 1.19,
+    "wildEvenStrength": 1.23,
+    "wildTorpor": 1.24
+   },
+   {
+    "level": 50,
+    "liveToNext": 19661,
+    "liveTotal": 408529,
+    "total2022": 73600,
+    "liveAllHealth": 1.86,
+    "liveAllBite": 1.47,
+    "liveAllStamina": 1.47,
+    "liveAllCarry": 1.77,
+    "liveEvenHealth": 1.28,
+    "liveEvenBite": 1.19,
+    "liveEvenStrength": 1.24,
+    "bookAllHealth": 1.39,
+    "bookAllAttack": 1.29,
+    "bookEvenHealth": 1.06,
+    "bookEvenAttack": 1.04,
+    "bookEvenStrength": 1.05,
+    "bookTorpor": 1.2,
+    "wildAllHealth": 4.92,
+    "wildAllAttack": 3.69,
+    "wildEvenHealth": 1.56,
+    "wildEvenAttack": 1.39,
+    "wildEvenStrength": 1.47,
+    "wildTorpor": 1.49
+   },
+   {
+    "level": 75,
+    "liveToNext": 33989,
+    "liveTotal": 1067790,
+    "total2022": 111100,
+    "liveAllHealth": 1.95,
+    "liveAllBite": 1.49,
+    "liveAllStamina": 1.49,
+    "liveAllCarry": 1.89,
+    "liveEvenHealth": 1.39,
+    "liveEvenBite": 1.26,
+    "liveEvenStrength": 1.32,
+    "bookAllHealth": 1.59,
+    "bookAllAttack": 1.44,
+    "bookEvenHealth": 1.08,
+    "bookEvenAttack": 1.06,
+    "bookEvenStrength": 1.07,
+    "bookTorpor": 1.3,
+    "wildAllHealth": 5,
+    "wildAllAttack": 4,
+    "wildEvenHealth": 1.85,
+    "wildEvenAttack": 1.58,
+    "wildEvenStrength": 1.71,
+    "wildTorpor": 1.74
+   },
+   {
+    "level": 100,
+    "liveToNext": 50119,
+    "liveTotal": 2107701,
+    "total2022": 148600,
+    "liveAllHealth": 1.98,
+    "liveAllBite": 1.5,
+    "liveAllStamina": 1.5,
+    "liveAllCarry": 1.95,
+    "liveEvenHealth": 1.48,
+    "liveEvenBite": 1.31,
+    "liveEvenStrength": 1.4,
+    "bookAllHealth": 1.79,
+    "bookAllAttack": 1.59,
+    "bookEvenHealth": 1.11,
+    "bookEvenAttack": 1.08,
+    "bookEvenStrength": 1.1,
+    "bookTorpor": 1.4,
+    "wildAllHealth": 5,
+    "wildAllAttack": 4,
+    "wildEvenHealth": 2.13,
+    "wildEvenAttack": 1.78,
+    "wildEvenStrength": 1.95,
+    "wildTorpor": 1.99
+   },
+   {
+    "level": 125,
+    "liveToNext": 67737,
+    "liveTotal": 3569237,
+    "total2022": 186100,
+    "liveAllHealth": 1.99,
+    "liveAllBite": 1.5,
+    "liveAllStamina": 1.5,
+    "liveAllCarry": 1.98,
+    "liveEvenHealth": 1.56,
+    "liveEvenBite": 1.36,
+    "liveEvenStrength": 1.46,
+    "bookAllHealth": 1.99,
+    "bookAllAttack": 1.74,
+    "bookEvenHealth": 1.14,
+    "bookEvenAttack": 1.11,
+    "bookEvenStrength": 1.12,
+    "bookTorpor": 1.5,
+    "wildAllHealth": 5,
+    "wildAllAttack": 4,
+    "wildEvenHealth": 2.42,
+    "wildEvenAttack": 1.97,
+    "wildEvenStrength": 2.18,
+    "wildTorpor": 2.24
+   },
+   {
+    "level": 150,
+    "liveToNext": 0,
+    "liveTotal": 5487011,
+    "total2022": 223600,
+    "liveAllHealth": 2,
+    "liveAllBite": 1.5,
+    "liveAllStamina": 1.5,
+    "liveAllCarry": 1.99,
+    "liveEvenHealth": 1.63,
+    "liveEvenBite": 1.39,
+    "liveEvenStrength": 1.5,
+    "bookAllHealth": 2,
+    "bookAllAttack": 1.75,
+    "bookEvenHealth": 1.17,
+    "bookEvenAttack": 1.13,
+    "bookEvenStrength": 1.15,
+    "bookTorpor": 1.6,
+    "wildAllHealth": 5,
+    "wildAllAttack": 4,
+    "wildEvenHealth": 2.7,
+    "wildEvenAttack": 2.17,
+    "wildEvenStrength": 2.42,
+    "wildTorpor": 2.49
+   }
+  ],
+  "recruited": [
+   {
+    "level": 75,
+    "wild": 50,
+    "bonus": 25,
+    "earned": 0,
+    "evenHealth": 1.85,
+    "evenAttack": 1.58,
+    "evenStrength": 1.71,
+    "fightHealth": 3.96,
+    "fightAttack": 3.04,
+    "fightStrength": 3.47,
+    "torpor": 1.74
+   },
+   {
+    "level": 150,
+    "wild": 100,
+    "bonus": 50,
+    "earned": 0,
+    "evenHealth": 2.7,
+    "evenAttack": 2.17,
+    "evenStrength": 2.42,
+    "fightHealth": 5,
+    "fightAttack": 4,
+    "fightStrength": 4.47,
+    "torpor": 2.49
+   },
+   {
+    "level": 175,
+    "wild": 100,
+    "bonus": 50,
+    "earned": 25,
+    "evenHealth": 2.85,
+    "evenAttack": 2.26,
+    "evenStrength": 2.54,
+    "fightHealth": 5.94,
+    "fightAttack": 4.6,
+    "fightStrength": 5.23,
+    "torpor": 2.49
+   },
+   {
+    "level": 225,
+    "wild": 150,
+    "bonus": 75,
+    "earned": 0,
+    "evenHealth": 3.56,
+    "evenAttack": 2.76,
+    "evenStrength": 3.13,
+    "fightHealth": 5,
+    "fightAttack": 4,
+    "fightStrength": 4.47,
+    "torpor": 3
+   },
+   {
+    "level": 275,
+    "wild": 150,
+    "bonus": 75,
+    "earned": 50,
+    "evenHealth": 3.94,
+    "evenAttack": 3,
+    "evenStrength": 3.44,
+    "fightHealth": 6.88,
+    "fightAttack": 5.2,
+    "fightStrength": 5.98,
+    "torpor": 3
+   }
+  ],
+  "content": [
+   {
+    "what": "tutorial",
+    "xp": 360
+   },
+   {
+    "what": "quests",
+    "xp": 205
+   },
+   {
+    "what": "stages",
+    "xp": 680
+   },
+   {
+    "what": "tastes",
+    "xp": 245
+   },
+   {
+    "what": "all there is once",
+    "xp": 1490
+   },
+   {
+    "what": "level that comes to",
+    "xp": 5
+   }
+  ],
+  "hours": [
+   {
+    "level": 5,
+    "xpBeyondWhatThereIsOnce": 0,
+    "worms": 0,
+    "hoursAt6": 0,
+    "hoursAt20": 0,
+    "straightLineXp": 0,
+    "straightLineHoursAt20": 0,
+    "quests": 0,
+    "questHours": 0
+   },
+   {
+    "level": 10,
+    "xpBeyondWhatThereIsOnce": 6938,
+    "worms": 87,
+    "hoursAt6": 14,
+    "hoursAt20": 4,
+    "straightLineXp": 3010,
+    "straightLineHoursAt20": 2,
+    "quests": 50,
+    "questHours": 8
+   },
+   {
+    "level": 25,
+    "xpBeyondWhatThereIsOnce": 76735,
+    "worms": 960,
+    "hoursAt6": 160,
+    "hoursAt20": 48,
+    "straightLineXp": 28510,
+    "straightLineHoursAt20": 18,
+    "quests": 200,
+    "questHours": 33
+   },
+   {
+    "level": 50,
+    "xpBeyondWhatThereIsOnce": 407039,
+    "worms": 5088,
+    "hoursAt6": 848,
+    "hoursAt20": 254,
+    "straightLineXp": 121010,
+    "straightLineHoursAt20": 76,
+    "quests": 450,
+    "questHours": 75
+   },
+   {
+    "level": 75,
+    "xpBeyondWhatThereIsOnce": 1066300,
+    "worms": 13329,
+    "hoursAt6": 2221,
+    "hoursAt20": 666,
+    "straightLineXp": 276010,
+    "straightLineHoursAt20": 173,
+    "quests": 700,
+    "questHours": 117
+   },
+   {
+    "level": 100,
+    "xpBeyondWhatThereIsOnce": 2106211,
+    "worms": 26328,
+    "hoursAt6": 4388,
+    "hoursAt20": 1316,
+    "straightLineXp": 493510,
+    "straightLineHoursAt20": 308,
+    "quests": 950,
+    "questHours": 158
+   },
+   {
+    "level": 150,
+    "xpBeyondWhatThereIsOnce": 5485521,
+    "worms": 68570,
+    "hoursAt6": 11428,
+    "hoursAt20": 3428,
+    "straightLineXp": 1116010,
+    "straightLineHoursAt20": 698,
+    "quests": 1450,
+    "questHours": 242
+   }
+  ],
+  "worms": [
+   {
+    "caste": "worker",
+    "stage": "hatchling",
+    "wins": 100,
+    "seconds": 22.9
+   },
+   {
+    "caste": "worker",
+    "stage": "juvenile",
+    "wins": 100,
+    "seconds": 17.9
+   },
+   {
+    "caste": "worker",
+    "stage": "adolescent",
+    "wins": 100,
+    "seconds": 14.5
+   },
+   {
+    "caste": "worker",
+    "stage": "subadult",
+    "wins": 100,
+    "seconds": 12
+   },
+   {
+    "caste": "worker",
+    "stage": "adult",
+    "wins": 100,
+    "seconds": 10.4
+   },
+   {
+    "caste": "soldier",
+    "stage": "hatchling",
+    "wins": 100,
+    "seconds": 15.1
+   },
+   {
+    "caste": "soldier",
+    "stage": "juvenile",
+    "wins": 100,
+    "seconds": 11.6
+   },
+   {
+    "caste": "soldier",
+    "stage": "adolescent",
+    "wins": 100,
+    "seconds": 9.1
+   },
+   {
+    "caste": "soldier",
+    "stage": "subadult",
+    "wins": 100,
+    "seconds": 8.2
+   },
+   {
+    "caste": "soldier",
+    "stage": "adult",
+    "wins": 100,
+    "seconds": 6.4
+   }
+  ],
+  "saves": [
+   {
+    "what": "nothing spent yet",
+    "levelBefore": 40,
+    "levelAfter": 40,
+    "spent": "none",
+    "left": 39,
+    "xp": 11
+   },
+   {
+    "what": "some spent",
+    "levelBefore": 40,
+    "levelAfter": 40,
+    "spent": "health 10, bite 5",
+    "left": 24,
+    "xp": 11
+   },
+   {
+    "what": "all in one",
+    "levelBefore": 150,
+    "levelAfter": 150,
+    "spent": "health 149",
+    "left": 0,
+    "xp": 0
+   },
+   {
+    "what": "more than she has earned: cut in the order of STAT_IDS, Bite last and so first to lose",
+    "levelBefore": 40,
+    "levelAfter": 40,
+    "spent": "health 20, stamina 10, bite 9",
+    "left": 0,
+    "xp": 11
+   },
+   {
+    "what": "the highest level goes down to 100: she keeps hers",
+    "levelBefore": 150,
+    "levelAfter": 150,
+    "spent": "health 100, bite 49",
+    "left": 0,
+    "xp": 0
+   },
+   {
+    "what": "a stat that is no more: its points are free again",
+    "levelBefore": 40,
+    "levelAfter": 40,
+    "spent": "health 10",
+    "left": 29,
+    "xp": 11
+   }
+  ],
+  "stages": [
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "hatchling",
+    "level": 1,
+    "spent": "even",
+    "health": 150,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 11.6
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "hatchling",
+    "level": 50,
+    "spent": "even",
+    "health": 192,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 14.8
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "hatchling",
+    "level": 50,
+    "spent": "best",
+    "health": 244,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 18.8
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "hatchling",
+    "level": 150,
+    "spent": "even",
+    "health": 244,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 18.8
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "hatchling",
+    "level": 150,
+    "spent": "best",
+    "health": 292,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 22.4
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "juvenile",
+    "level": 1,
+    "spent": "even",
+    "health": 230,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 18.2
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "juvenile",
+    "level": 50,
+    "spent": "even",
+    "health": 294,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 23.3
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "juvenile",
+    "level": 50,
+    "spent": "best",
+    "health": 374,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 29.6
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "juvenile",
+    "level": 150,
+    "spent": "even",
+    "health": 375,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 29.6
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "juvenile",
+    "level": 150,
+    "spent": "best",
+    "health": 448,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 35.5
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "adolescent",
+    "level": 1,
+    "spent": "even",
+    "health": 290,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 23.6
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "adolescent",
+    "level": 50,
+    "spent": "even",
+    "health": 371,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 30
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "adolescent",
+    "level": 50,
+    "spent": "best",
+    "health": 471,
+    "winsAgainstAdultOfLevel1": 1.2,
+    "seconds": 38.4
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "adolescent",
+    "level": 150,
+    "spent": "even",
+    "health": 473,
+    "winsAgainstAdultOfLevel1": 2,
+    "seconds": 38.5
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "adolescent",
+    "level": 150,
+    "spent": "best",
+    "health": 565,
+    "winsAgainstAdultOfLevel1": 80.1,
+    "seconds": 43.9
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "subadult",
+    "level": 1,
+    "spent": "even",
+    "health": 375,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 31.4
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "subadult",
+    "level": 50,
+    "spent": "even",
+    "health": 480,
+    "winsAgainstAdultOfLevel1": 10.8,
+    "seconds": 39.8
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "subadult",
+    "level": 50,
+    "spent": "best",
+    "health": 609,
+    "winsAgainstAdultOfLevel1": 99.7,
+    "seconds": 41.5
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "subadult",
+    "level": 150,
+    "spent": "even",
+    "health": 611,
+    "winsAgainstAdultOfLevel1": 100,
+    "seconds": 39.1
+   },
+   {
+    "scale": "live",
+    "caste": "worker",
+    "stage": "subadult",
+    "level": 150,
+    "spent": "best",
+    "health": 731,
+    "winsAgainstAdultOfLevel1": 100,
+    "seconds": 36.4
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "hatchling",
+    "level": 1,
+    "spent": "even",
+    "health": 150,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 8
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "hatchling",
+    "level": 50,
+    "spent": "even",
+    "health": 192,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 10.1
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "hatchling",
+    "level": 50,
+    "spent": "best",
+    "health": 244,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 12.8
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "hatchling",
+    "level": 150,
+    "spent": "even",
+    "health": 244,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 12.9
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "hatchling",
+    "level": 150,
+    "spent": "best",
+    "health": 292,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 15.3
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "juvenile",
+    "level": 1,
+    "spent": "even",
+    "health": 290,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 15.3
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "juvenile",
+    "level": 50,
+    "spent": "even",
+    "health": 371,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 19.6
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "juvenile",
+    "level": 50,
+    "spent": "best",
+    "health": 471,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 24.9
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "juvenile",
+    "level": 150,
+    "spent": "even",
+    "health": 473,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 25
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "juvenile",
+    "level": 150,
+    "spent": "best",
+    "health": 565,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 29.8
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "adolescent",
+    "level": 1,
+    "spent": "even",
+    "health": 450,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 23.9
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "adolescent",
+    "level": 50,
+    "spent": "even",
+    "health": 575,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 30.6
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "adolescent",
+    "level": 50,
+    "spent": "best",
+    "health": 731,
+    "winsAgainstAdultOfLevel1": 28.3,
+    "seconds": 38
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "adolescent",
+    "level": 150,
+    "spent": "even",
+    "health": 733,
+    "winsAgainstAdultOfLevel1": 54.7,
+    "seconds": 37.1
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "adolescent",
+    "level": 150,
+    "spent": "best",
+    "health": 877,
+    "winsAgainstAdultOfLevel1": 99.2,
+    "seconds": 36
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "subadult",
+    "level": 1,
+    "spent": "even",
+    "health": 650,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 34.1
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "subadult",
+    "level": 50,
+    "spent": "even",
+    "health": 831,
+    "winsAgainstAdultOfLevel1": 94.8,
+    "seconds": 37
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "subadult",
+    "level": 50,
+    "spent": "best",
+    "health": 1056,
+    "winsAgainstAdultOfLevel1": 100,
+    "seconds": 33.5
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "subadult",
+    "level": 150,
+    "spent": "even",
+    "health": 1059,
+    "winsAgainstAdultOfLevel1": 100,
+    "seconds": 31.5
+   },
+   {
+    "scale": "live",
+    "caste": "soldier",
+    "stage": "subadult",
+    "level": 150,
+    "spent": "best",
+    "health": 1267,
+    "winsAgainstAdultOfLevel1": 100,
+    "seconds": 29.5
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "hatchling",
+    "level": 1,
+    "spent": "even",
+    "health": 200,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 2
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "hatchling",
+    "level": 50,
+    "spent": "even",
+    "health": 211,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 2.4
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "hatchling",
+    "level": 50,
+    "spent": "best",
+    "health": 265,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 3.1
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "hatchling",
+    "level": 150,
+    "spent": "even",
+    "health": 234,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 3
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "hatchling",
+    "level": 150,
+    "spent": "best",
+    "health": 399,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 4.7
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "juvenile",
+    "level": 1,
+    "spent": "even",
+    "health": 400,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 4.8
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "juvenile",
+    "level": 50,
+    "spent": "even",
+    "health": 422,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 5
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "juvenile",
+    "level": 50,
+    "spent": "best",
+    "health": 531,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 5.9
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "juvenile",
+    "level": 150,
+    "spent": "even",
+    "health": 468,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 5.3
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "juvenile",
+    "level": 150,
+    "spent": "best",
+    "health": 797,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 8.9
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "adolescent",
+    "level": 1,
+    "spent": "even",
+    "health": 650,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 8.8
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "adolescent",
+    "level": 50,
+    "spent": "even",
+    "health": 686,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 9.2
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "adolescent",
+    "level": 50,
+    "spent": "best",
+    "health": 862,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 11.4
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "adolescent",
+    "level": 150,
+    "spent": "even",
+    "health": 761,
+    "winsAgainstAdultOfLevel1": 0,
+    "seconds": 10
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "adolescent",
+    "level": 150,
+    "spent": "best",
+    "health": 1296,
+    "winsAgainstAdultOfLevel1": 1.6,
+    "seconds": 17.4
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "subadult",
+    "level": 1,
+    "spent": "even",
+    "health": 820,
+    "winsAgainstAdultOfLevel1": 0.4,
+    "seconds": 12.6
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "subadult",
+    "level": 50,
+    "spent": "even",
+    "health": 866,
+    "winsAgainstAdultOfLevel1": 1,
+    "seconds": 13.4
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "subadult",
+    "level": 50,
+    "spent": "best",
+    "health": 1088,
+    "winsAgainstAdultOfLevel1": 14.7,
+    "seconds": 16.6
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "subadult",
+    "level": 150,
+    "spent": "even",
+    "health": 960,
+    "winsAgainstAdultOfLevel1": 5.8,
+    "seconds": 14.7
+   },
+   {
+    "scale": "workbook",
+    "caste": "worker",
+    "stage": "subadult",
+    "level": 150,
+    "spent": "best",
+    "health": 1635,
+    "winsAgainstAdultOfLevel1": 83.9,
+    "seconds": 20.2
+   }
+  ],
+  "onceEach": [
+   {
+    "stage": "hatchling",
+    "liveHealth": 150,
+    "withPoints": 254.82,
+    "times": 1.6988,
+    "learnt": 1.6988,
+    "bookHealth": 270,
+    "bookWithPoints": 334.8,
+    "bookTimes": 1.24,
+    "bookLearnt": 1.24
+   },
+   {
+    "stage": "juvenile",
+    "liveHealth": 290,
+    "withPoints": 492.65,
+    "times": 1.6988,
+    "learnt": 1.6988,
+    "bookHealth": 540,
+    "bookWithPoints": 669.6,
+    "bookTimes": 1.24,
+    "bookLearnt": 1.24
+   },
+   {
+    "stage": "adolescent",
+    "liveHealth": 450,
+    "withPoints": 764.46,
+    "times": 1.6988,
+    "learnt": 1.6988,
+    "bookHealth": 877.5,
+    "bookWithPoints": 1088.1,
+    "bookTimes": 1.24,
+    "bookLearnt": 1.24
+   },
+   {
+    "stage": "subadult",
+    "liveHealth": 650,
+    "withPoints": 1104.22,
+    "times": 1.6988,
+    "learnt": 1.6988,
+    "bookHealth": 1107,
+    "bookWithPoints": 1372.68,
+    "bookTimes": 1.24,
+    "bookLearnt": 1.24
+   },
+   {
+    "stage": "adult",
+    "liveHealth": 725,
+    "withPoints": 1231.63,
+    "times": 1.6988,
+    "learnt": 1.6988,
+    "bookHealth": 1350,
+    "bookWithPoints": 1674,
+    "bookTimes": 1.24,
+    "bookLearnt": 1.24
+   }
+  ]
+ }
+}

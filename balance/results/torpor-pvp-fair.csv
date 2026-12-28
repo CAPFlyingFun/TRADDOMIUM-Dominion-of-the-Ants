@@ -1,0 +1,16 @@
+rule,usesBoth,onlyKnocksOut
+"10 s asleep, 20 s immune (workbook)",48.6,0
+immune 0 s,48.6,0
+immune 10 s,48.6,0
+immune 40 s,48.6,0
+5 s asleep,48.6,0
+"each time half as long, 20 s immune",48.6,0
+"each time half as long, not immune",48.6,0
+"crowd: the third does half, the fourth a quarter",48.6,0
+stacks per attacker,48.6,0
+any wound wakes her,48.6,0
+a tenth of her health wakes her (proposed),48.6,0
+a quarter of her health wakes her,48.6,0
+no protection at all,48.6,0
+drowsy players attack 1.5 times as slowly,65.4,0
+drowsy players attack half as often,81.9,0

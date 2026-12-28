@@ -1,0 +1,7 @@
+stat,liveMost,liveHalfwayAt,live90PercentAt,playerMost,playerFullAt,wildMost,wildFullAt,recruitedMost,recruitedFullAt
+health,2,18,58,2,125,5,50,2,67
+stamina,1.5,12,39,1.8,100,3,45,1.8,67
+food,1.5,12,39,2,125,3,58,2,84
+water,1.5,12,39,2,125,3,58,2,84
+carry,2,24,77,2,112,4,67,2,67
+bite,1.5,12,39,1.75,125,4,55,1.8,67

@@ -1,0 +1,253 @@
+ruleSet,caste,level,build,averageWinsPercent,vNothing,health,bite,stamina
+live,worker,11,nothing,2.7,,550,12,100
+live,worker,11,health,72.7,99.9,731,12,100
+live,worker,11,bite,63.1,99.3,550,14.7,100
+live,worker,11,stamina,19.8,86.9,550,12,123
+live,worker,11,"half health, half bite",82,100,650,13.6,100
+live,worker,11,a third each of the three,72.9,100,631,13,108
+live,worker,11,evenly over all,36.9,97.6,592,12.7,106
+live,soldier,11,nothing,9.9,,725,19.2,100
+live,soldier,11,health,80.8,100,964,19.2,100
+live,soldier,11,bite,61.9,98.8,725,23.5,100
+live,soldier,11,stamina,10.3,50.8,725,19.2,123
+live,soldier,11,"half health, half bite",85,99.9,856,21.7,100
+live,soldier,11,a third each of the three,63.7,98.8,832,20.8,108
+live,soldier,11,evenly over all,38.4,92.3,781,20.3,106
+live,flyer,11,nothing,0.9,,500,8.4,100
+live,flyer,11,health,68.5,99.9,665,8.4,100
+live,flyer,11,bite,62.6,99.7,500,10.3,100
+live,flyer,11,stamina,23.5,95.9,500,8.4,123
+live,flyer,11,"half health, half bite",86.3,100,591,9.5,100
+live,flyer,11,a third each of the three,73.9,100,574,9.1,108
+live,flyer,11,evenly over all,34.4,99,538,8.9,106
+live,worker,50,nothing,1.9,,550,12,100
+live,worker,50,health,60.3,100,1023,12,100
+live,worker,50,bite,40.4,100,550,17.7,100
+live,worker,50,stamina,14.8,88.8,550,12,147
+live,worker,50,"half health, half bite",88,100,898,16.6,100
+live,worker,50,a third each of the three,95.2,100,821,15.7,131
+live,worker,50,evenly over all,49.4,100,716,14.3,119
+live,soldier,50,nothing,8.2,,725,19.2,100
+live,soldier,50,health,61,100,1348,19.2,100
+live,soldier,50,bite,39.8,100,725,28.3,100
+live,soldier,50,stamina,8.5,51,725,19.2,147
+live,soldier,50,"half health, half bite",99.1,100,1183,26.5,100
+live,soldier,50,a third each of the three,84.1,100,1083,25.1,131
+live,soldier,50,evenly over all,49.3,100,944,22.9,119
+live,flyer,50,nothing,0,,500,8.4,100
+live,flyer,50,health,58.4,100,930,8.4,100
+live,flyer,50,bite,36.4,100,500,12.4,100
+live,flyer,50,stamina,16.7,100,500,8.4,147
+live,flyer,50,"half health, half bite",92.1,100,816,11.6,100
+live,flyer,50,a third each of the three,91.2,100,747,11,131
+live,flyer,50,evenly over all,55.2,100,651,10,119
+live,worker,100,nothing,2.3,,550,12,100
+live,worker,100,health,49.9,100,1090,12,100
+live,worker,100,bite,33.5,100,550,18,100
+live,worker,100,stamina,14.4,86.5,550,12,150
+live,worker,100,"half health, half bite",83.1,100,1026,17.7,100
+live,worker,100,a third each of the three,99.7,100,953,17.2,143
+live,worker,100,evenly over all,67.2,100,821,15.8,132
+live,soldier,100,nothing,8.3,,725,19.2,100
+live,soldier,100,health,50,100,1436,19.2,100
+live,soldier,100,bite,33.6,100,725,28.8,100
+live,soldier,100,stamina,8.4,50.4,725,19.2,150
+live,soldier,100,"half health, half bite",97.1,100,1352,28.3,100
+live,soldier,100,a third each of the three,86.1,100,1256,27.5,143
+live,soldier,100,evenly over all,66.6,100,1083,25.3,132
+live,flyer,100,nothing,0,,500,8.4,100
+live,flyer,100,health,49.2,100,990,8.4,100
+live,flyer,100,bite,34.1,100,500,12.6,100
+live,flyer,100,stamina,16.7,100,500,8.4,150
+live,flyer,100,"half health, half bite",84.8,100,932,12.4,100
+live,flyer,100,a third each of the three,98.5,100,866,12,143
+live,flyer,100,evenly over all,66.7,100,747,11.1,132
+live,worker,150,nothing,1.9,,550,12,100
+live,worker,150,health,49.9,100,1099,12,100
+live,worker,150,bite,33.4,100,550,18,100
+live,worker,150,stamina,14.7,88.4,550,12,150
+live,worker,150,"half health, half bite",76.8,100,1073,17.9,100
+live,worker,150,a third each of the three,99.9,100,1026,17.7,147
+live,worker,150,evenly over all,73.2,100,898,16.7,139
+live,soldier,150,nothing,8.8,,725,19.2,100
+live,soldier,150,health,49.9,100,1448,19.2,100
+live,soldier,150,bite,33.4,100,725,28.8,100
+live,soldier,150,stamina,7.9,47.4,725,19.2,150
+live,soldier,150,"half health, half bite",92.7,100,1414,28.7,100
+live,soldier,150,a third each of the three,90.3,100,1352,28.3,147
+live,soldier,150,evenly over all,67,100,1183,26.7,139
+live,flyer,150,nothing,0,,500,8.4,100
+live,flyer,150,health,49.4,100,999,8.4,100
+live,flyer,150,bite,33.9,100,500,12.6,100
+live,flyer,150,stamina,16.7,100,500,8.4,150
+live,flyer,150,"half health, half bite",81.4,100,975,12.6,100
+live,flyer,150,a third each of the three,99.8,100,932,12.4,147
+live,flyer,150,evenly over all,68.9,100,816,11.7,139
+workbook neutral,worker,11,nothing,41.9,,1000,100,100
+workbook neutral,worker,11,health,58.4,66.1,1080,100,100
+workbook neutral,worker,11,bite,52.8,60.9,1000,106,100
+workbook neutral,worker,11,stamina,41.6,47.5,1000,100,108
+workbook neutral,worker,11,"half health, half bite",56.1,60,1040,103,100
+workbook neutral,worker,11,a third each of the three,51.8,57.2,1032,101.8,102
+workbook neutral,worker,11,evenly over all,47.4,56.9,1016,101.2,102
+workbook neutral,soldier,11,nothing,44.1,,1350,130,110
+workbook neutral,soldier,11,health,57.5,63.2,1458,130,110
+workbook neutral,soldier,11,bite,51.9,57.6,1350,137.8,110
+workbook neutral,soldier,11,stamina,43,48.7,1350,130,119
+workbook neutral,soldier,11,"half health, half bite",55.2,59.3,1404,133.9,110
+workbook neutral,soldier,11,a third each of the three,51.4,55.1,1393,132.3,113
+workbook neutral,soldier,11,evenly over all,46.9,52,1372,131.6,112
+workbook neutral,flyer,11,nothing,42.7,,900,85,100
+workbook neutral,flyer,11,health,59.4,63.7,972,85,100
+workbook neutral,flyer,11,bite,51.7,58.9,900,90.1,100
+workbook neutral,flyer,11,stamina,41.5,50.6,900,85,108
+workbook neutral,flyer,11,"half health, half bite",54.7,60,936,87.5,100
+workbook neutral,flyer,11,a third each of the three,52.3,58,929,86.5,102
+workbook neutral,flyer,11,evenly over all,47.5,52.8,914,86,102
+workbook neutral,worker,50,nothing,22.2,,1000,100,100
+workbook neutral,worker,50,health,77.6,91.2,1392,100,100
+workbook neutral,worker,50,bite,61.6,87.5,1000,129.4,100
+workbook neutral,worker,50,stamina,21.7,47.9,1000,100,139
+workbook neutral,worker,50,"half health, half bite",73,91.7,1200,114.4,100
+workbook neutral,worker,50,a third each of the three,57.2,83,1136,109.6,113
+workbook neutral,worker,50,evenly over all,36.8,65.7,1056,104.2,106
+workbook neutral,soldier,50,nothing,22.2,,1350,130,110
+workbook neutral,soldier,50,health,77,91.4,1879,130,110
+workbook neutral,soldier,50,bite,60.5,85.7,1350,168.2,110
+workbook neutral,soldier,50,stamina,23.1,52.2,1350,130,153
+workbook neutral,soldier,50,"half health, half bite",72.4,90.7,1620,148.7,110
+workbook neutral,soldier,50,a third each of the three,57.1,81.6,1534,142.5,124
+workbook neutral,soldier,50,evenly over all,37.7,65.4,1426,135.5,116
+workbook neutral,flyer,50,nothing,21.9,,900,85,100
+workbook neutral,flyer,50,health,77.3,92.5,1253,85,100
+workbook neutral,flyer,50,bite,60,85.7,900,110,100
+workbook neutral,flyer,50,stamina,22.3,50.5,900,85,139
+workbook neutral,flyer,50,"half health, half bite",73,91.2,1080,97.2,100
+workbook neutral,flyer,50,a third each of the three,58.1,83.8,1022,93.2,113
+workbook neutral,flyer,50,evenly over all,37.5,65,950,88.6,106
+workbook neutral,worker,100,nothing,13.2,,1000,100,100
+workbook neutral,worker,100,health,85,99.2,1792,100,100
+workbook neutral,worker,100,bite,62.8,97.6,1000,159.4,100
+workbook neutral,worker,100,stamina,12.3,48.6,1000,100,179
+workbook neutral,worker,100,"half health, half bite",82.6,99.3,1400,129.4,100
+workbook neutral,worker,100,a third each of the three,60.9,96.5,1264,119.8,126
+workbook neutral,worker,100,evenly over all,33.3,79.5,1120,108.4,111
+workbook neutral,soldier,100,nothing,13.3,,1350,130,110
+workbook neutral,soldier,100,health,84.3,99.2,2419,130,110
+workbook neutral,soldier,100,bite,63.2,97.2,1350,207.2,110
+workbook neutral,soldier,100,stamina,13.4,49.7,1350,130,197
+workbook neutral,soldier,100,"half health, half bite",82.4,99.1,1890,168.2,110
+workbook neutral,soldier,100,a third each of the three,60.5,95.7,1706,155.7,139
+workbook neutral,soldier,100,evenly over all,33,79.4,1512,140.9,122
+workbook neutral,flyer,100,nothing,13.7,,900,85,100
+workbook neutral,flyer,100,health,84.4,99.5,1613,85,100
+workbook neutral,flyer,100,bite,61.2,96.5,900,135.5,100
+workbook neutral,flyer,100,stamina,12.5,46.6,900,85,179
+workbook neutral,flyer,100,"half health, half bite",82.9,99.3,1260,110,100
+workbook neutral,flyer,100,a third each of the three,61.9,96.8,1138,101.8,126
+workbook neutral,flyer,100,evenly over all,33.4,79,1008,92.1,111
+workbook neutral,worker,150,nothing,10.3,,1000,100,100
+workbook neutral,worker,150,health,81,99.8,2000,100,100
+workbook neutral,worker,150,bite,57,99.1,1000,175,100
+workbook neutral,worker,150,stamina,10.9,51.5,1000,100,180
+workbook neutral,worker,150,"half health, half bite",90.2,99.8,1600,144.4,100
+workbook neutral,worker,150,a third each of the three,66.4,99.4,1400,130,139
+workbook neutral,worker,150,evenly over all,34.2,88.5,1176,113.2,117
+workbook neutral,soldier,150,nothing,10.8,,1350,130,110
+workbook neutral,soldier,150,health,79.8,99.8,2700,130,110
+workbook neutral,soldier,150,bite,58.2,99.5,1350,227.5,110
+workbook neutral,soldier,150,stamina,10.5,49.1,1350,130,198
+workbook neutral,soldier,150,"half health, half bite",90.4,100,2160,187.7,110
+workbook neutral,soldier,150,a third each of the three,66.1,99.3,1890,169,153
+workbook neutral,soldier,150,evenly over all,34.1,87.5,1588,147.2,128
+workbook neutral,flyer,150,nothing,10.6,,900,85,100
+workbook neutral,flyer,150,health,81.6,99.8,1800,85,100
+workbook neutral,flyer,150,bite,56.7,98.5,900,148.8,100
+workbook neutral,flyer,150,stamina,10.7,49.4,900,85,180
+workbook neutral,flyer,150,"half health, half bite",89.2,100,1440,122.7,100
+workbook neutral,flyer,150,a third each of the three,66.9,99.4,1260,110.5,139
+workbook neutral,flyer,150,evenly over all,34.4,89.2,1058,96.2,117
+"workbook neutral, stamina corrected",worker,11,nothing,39.9,,1000,100,100
+"workbook neutral, stamina corrected",worker,11,health,57.5,62.8,1080,100,100
+"workbook neutral, stamina corrected",worker,11,bite,53.6,63.5,1000,106,100
+"workbook neutral, stamina corrected",worker,11,stamina,44,54.9,1000,100,108
+"workbook neutral, stamina corrected",worker,11,"half health, half bite",55.7,64.3,1040,103,100
+"workbook neutral, stamina corrected",worker,11,a third each of the three,52.2,61.3,1032,101.8,102
+"workbook neutral, stamina corrected",worker,11,evenly over all,47.2,53.9,1016,101.2,102
+"workbook neutral, stamina corrected",soldier,11,nothing,40.8,,1350,130,110
+"workbook neutral, stamina corrected",soldier,11,health,57.7,64.2,1458,130,110
+"workbook neutral, stamina corrected",soldier,11,bite,52,60.3,1350,137.8,110
+"workbook neutral, stamina corrected",soldier,11,stamina,44.7,51.8,1350,130,119
+"workbook neutral, stamina corrected",soldier,11,"half health, half bite",55.2,62.9,1404,133.9,110
+"workbook neutral, stamina corrected",soldier,11,a third each of the three,52.6,61.8,1393,132.3,113
+"workbook neutral, stamina corrected",soldier,11,evenly over all,47.2,54.5,1372,131.6,112
+"workbook neutral, stamina corrected",flyer,11,nothing,42,,900,85,100
+"workbook neutral, stamina corrected",flyer,11,health,58,64,972,85,100
+"workbook neutral, stamina corrected",flyer,11,bite,51.8,59.9,900,90.1,100
+"workbook neutral, stamina corrected",flyer,11,stamina,44,51.4,900,85,108
+"workbook neutral, stamina corrected",flyer,11,"half health, half bite",54.5,60.4,936,87.5,100
+"workbook neutral, stamina corrected",flyer,11,a third each of the three,52.8,58.6,929,86.5,102
+"workbook neutral, stamina corrected",flyer,11,evenly over all,46.9,53.9,914,86,102
+"workbook neutral, stamina corrected",worker,50,nothing,19.7,,1000,100,100
+"workbook neutral, stamina corrected",worker,50,health,76.1,93.4,1392,100,100
+"workbook neutral, stamina corrected",worker,50,bite,59.6,86.8,1000,129.4,100
+"workbook neutral, stamina corrected",worker,50,stamina,23.4,56.4,1000,100,139
+"workbook neutral, stamina corrected",worker,50,"half health, half bite",73.3,90.8,1200,114.4,100
+"workbook neutral, stamina corrected",worker,50,a third each of the three,61.2,84.8,1136,109.6,113
+"workbook neutral, stamina corrected",worker,50,evenly over all,36.8,70,1056,104.2,106
+"workbook neutral, stamina corrected",soldier,50,nothing,18.8,,1350,130,110
+"workbook neutral, stamina corrected",soldier,50,health,74.8,91.3,1879,130,110
+"workbook neutral, stamina corrected",soldier,50,bite,62,87.1,1350,168.2,110
+"workbook neutral, stamina corrected",soldier,50,stamina,23.7,61.6,1350,130,153
+"workbook neutral, stamina corrected",soldier,50,"half health, half bite",72.4,91,1620,148.7,110
+"workbook neutral, stamina corrected",soldier,50,a third each of the three,62,87.7,1534,142.5,124
+"workbook neutral, stamina corrected",soldier,50,evenly over all,36.4,68.6,1426,135.5,116
+"workbook neutral, stamina corrected",flyer,50,nothing,19.6,,900,85,100
+"workbook neutral, stamina corrected",flyer,50,health,76,92.5,1253,85,100
+"workbook neutral, stamina corrected",flyer,50,bite,59.3,85.3,900,110,100
+"workbook neutral, stamina corrected",flyer,50,stamina,24.1,56.4,900,85,139
+"workbook neutral, stamina corrected",flyer,50,"half health, half bite",73.6,92.8,1080,97.2,100
+"workbook neutral, stamina corrected",flyer,50,a third each of the three,61.4,86.8,1022,93.2,113
+"workbook neutral, stamina corrected",flyer,50,evenly over all,36,68.7,950,88.6,106
+"workbook neutral, stamina corrected",worker,100,nothing,11.9,,1000,100,100
+"workbook neutral, stamina corrected",worker,100,health,82.1,99.3,1792,100,100
+"workbook neutral, stamina corrected",worker,100,bite,62.1,96.8,1000,159.4,100
+"workbook neutral, stamina corrected",worker,100,stamina,13.2,52.8,1000,100,179
+"workbook neutral, stamina corrected",worker,100,"half health, half bite",82.4,99.7,1400,129.4,100
+"workbook neutral, stamina corrected",worker,100,a third each of the three,64.9,97.6,1264,119.8,126
+"workbook neutral, stamina corrected",worker,100,evenly over all,33.5,82.5,1120,108.4,111
+"workbook neutral, stamina corrected",soldier,100,nothing,10.6,,1350,130,110
+"workbook neutral, stamina corrected",soldier,100,health,82.3,99.6,2419,130,110
+"workbook neutral, stamina corrected",soldier,100,bite,63.4,97.8,1350,207.2,110
+"workbook neutral, stamina corrected",soldier,100,stamina,13.4,56.8,1350,130,197
+"workbook neutral, stamina corrected",soldier,100,"half health, half bite",81.3,99.5,1890,168.2,110
+"workbook neutral, stamina corrected",soldier,100,a third each of the three,65.5,98.3,1706,155.7,139
+"workbook neutral, stamina corrected",soldier,100,evenly over all,33.6,84.8,1512,140.9,122
+"workbook neutral, stamina corrected",flyer,100,nothing,11.9,,900,85,100
+"workbook neutral, stamina corrected",flyer,100,health,82.3,98.8,1613,85,100
+"workbook neutral, stamina corrected",flyer,100,bite,61.6,96.8,900,135.5,100
+"workbook neutral, stamina corrected",flyer,100,stamina,13.1,52.4,900,85,179
+"workbook neutral, stamina corrected",flyer,100,"half health, half bite",81.8,99.4,1260,110,100
+"workbook neutral, stamina corrected",flyer,100,a third each of the three,65.1,97.5,1138,101.8,126
+"workbook neutral, stamina corrected",flyer,100,evenly over all,34.3,84,1008,92.1,111
+"workbook neutral, stamina corrected",worker,150,nothing,9.3,,1000,100,100
+"workbook neutral, stamina corrected",worker,150,health,76.2,99.8,2000,100,100
+"workbook neutral, stamina corrected",worker,150,bite,56.9,99,1000,175,100
+"workbook neutral, stamina corrected",worker,150,stamina,10.9,54.5,1000,100,180
+"workbook neutral, stamina corrected",worker,150,"half health, half bite",89.7,100,1600,144.4,100
+"workbook neutral, stamina corrected",worker,150,a third each of the three,72,99.8,1400,130,139
+"workbook neutral, stamina corrected",worker,150,evenly over all,35,91,1176,113.2,117
+"workbook neutral, stamina corrected",soldier,150,nothing,8.5,,1350,130,110
+"workbook neutral, stamina corrected",soldier,150,health,76.6,99.9,2700,130,110
+"workbook neutral, stamina corrected",soldier,150,bite,57.1,99.4,1350,227.5,110
+"workbook neutral, stamina corrected",soldier,150,stamina,11.2,56.6,1350,130,198
+"workbook neutral, stamina corrected",soldier,150,"half health, half bite",89.8,100,2160,187.7,110
+"workbook neutral, stamina corrected",soldier,150,a third each of the three,72.8,99.9,1890,169,153
+"workbook neutral, stamina corrected",soldier,150,evenly over all,34,93,1588,147.2,128
+"workbook neutral, stamina corrected",flyer,150,nothing,9,,900,85,100
+"workbook neutral, stamina corrected",flyer,150,health,76.9,100,1800,85,100
+"workbook neutral, stamina corrected",flyer,150,bite,56.6,98.1,900,148.8,100
+"workbook neutral, stamina corrected",flyer,150,stamina,10.9,55.9,900,85,180
+"workbook neutral, stamina corrected",flyer,150,"half health, half bite",89,100,1440,122.7,100
+"workbook neutral, stamina corrected",flyer,150,a third each of the three,72.2,99.9,1260,110.5,139
+"workbook neutral, stamina corrected",flyer,150,evenly over all,35.3,92,1058,96.2,117

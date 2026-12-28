@@ -1,0 +1,265 @@
+{
+ "study": "Would the species rank otherwise if a guess were wrong?",
+ "says": "Win % of each species against the three others of her caste, averaged over the castes, half of the draws to each. One thing is changed at a time.",
+ "hypothetical": [
+  "any fight between two ants"
+ ],
+ "battlesPerMatchup": 1000,
+ "game": "3.0.72",
+ "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
+ "madeWith": "ac1f8e03",
+ "tables": {
+  "species": [
+   {
+    "ruleSet": "live+species",
+    "whatIf": "as it is",
+    "Red Imported": 41.5,
+    "Southern": 2.3,
+    "Tropical": 90.8,
+    "Black Imported": 65.4,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 99.9
+   },
+   {
+    "ruleSet": "live+species",
+    "whatIf": "70 % of attacks land",
+    "Red Imported": 46.8,
+    "Southern": 9,
+    "Tropical": 85.8,
+    "Black Imported": 58.3,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 98.5
+   },
+   {
+    "ruleSet": "live+species",
+    "whatIf": "every attack lands",
+    "Red Imported": 33.3,
+    "Southern": 0,
+    "Tropical": 100,
+    "Black Imported": 66.7,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "live+species",
+    "whatIf": "nothing counts for more on her head",
+    "Red Imported": 41.2,
+    "Southern": 2.6,
+    "Tropical": 90.6,
+    "Black Imported": 65.7,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "live+species",
+    "whatIf": "parts get hurt for good",
+    "Red Imported": 46.1,
+    "Southern": 9.9,
+    "Tropical": 83,
+    "Black Imported": 61.1,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 98.7
+   },
+   {
+    "ruleSet": "live+species",
+    "whatIf": "nobody ever gets out of breath",
+    "Red Imported": 45,
+    "Southern": 0.9,
+    "Tropical": 92.1,
+    "Black Imported": 62,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "live+species",
+    "whatIf": "half as quick to bite again",
+    "Red Imported": 45.8,
+    "Southern": 1,
+    "Tropical": 92.9,
+    "Black Imported": 60.2,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "live+species+armor",
+    "whatIf": "as it is",
+    "Red Imported": 33.4,
+    "Southern": 0,
+    "Tropical": 78.7,
+    "Black Imported": 87.9,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "live+species+armor",
+    "whatIf": "70 % of attacks land",
+    "Red Imported": 44.4,
+    "Southern": 7.8,
+    "Tropical": 75.7,
+    "Black Imported": 72.1,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "live+species+armor",
+    "whatIf": "every attack lands",
+    "Red Imported": 33.3,
+    "Southern": 0,
+    "Tropical": 66.7,
+    "Black Imported": 100,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "live+species+armor",
+    "whatIf": "nothing counts for more on her head",
+    "Red Imported": 33.4,
+    "Southern": 0,
+    "Tropical": 78.9,
+    "Black Imported": 87.6,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "live+species+armor",
+    "whatIf": "parts get hurt for good",
+    "Red Imported": 39.9,
+    "Southern": 2.8,
+    "Tropical": 78.2,
+    "Black Imported": 79.1,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "live+species+armor",
+    "whatIf": "nobody ever gets out of breath",
+    "Red Imported": 33.5,
+    "Southern": 0,
+    "Tropical": 81.8,
+    "Black Imported": 84.8,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "live+species+armor",
+    "whatIf": "half as quick to bite again",
+    "Red Imported": 33.5,
+    "Southern": 0,
+    "Tropical": 80.6,
+    "Black Imported": 86,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "workbook",
+    "whatIf": "as it is",
+    "Red Imported": 42.3,
+    "Southern": 4.6,
+    "Tropical": 76.8,
+    "Black Imported": 76.2,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 98.4
+   },
+   {
+    "ruleSet": "workbook",
+    "whatIf": "70 % of attacks land",
+    "Red Imported": 44.4,
+    "Southern": 11.2,
+    "Tropical": 73.2,
+    "Black Imported": 71.3,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 94
+   },
+   {
+    "ruleSet": "workbook",
+    "whatIf": "every attack lands",
+    "Red Imported": 33.5,
+    "Southern": 0,
+    "Tropical": 81.2,
+    "Black Imported": 85.3,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "workbook",
+    "whatIf": "no bleeding, no venom, no exhaustion",
+    "Red Imported": 39.4,
+    "Southern": 1.7,
+    "Tropical": 78.7,
+    "Black Imported": 80.2,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 100
+   },
+   {
+    "ruleSet": "workbook",
+    "whatIf": "every attacker has stacks of her own",
+    "Red Imported": 41.9,
+    "Southern": 5.3,
+    "Tropical": 76.6,
+    "Black Imported": 76.2,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 98.7
+   },
+   {
+    "ruleSet": "workbook",
+    "whatIf": "nothing counts for more on her head",
+    "Red Imported": 42.7,
+    "Southern": 4.8,
+    "Tropical": 76.3,
+    "Black Imported": 76.2,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 98.6
+   },
+   {
+    "ruleSet": "workbook",
+    "whatIf": "parts get hurt for good",
+    "Red Imported": 43.8,
+    "Southern": 8.2,
+    "Tropical": 74.5,
+    "Black Imported": 73.5,
+    "ranking": "Tropical > Black > Red > Southern",
+    "mostOneSidedPair": 96.4
+   },
+   {
+    "ruleSet": "workbook",
+    "whatIf": "nobody ever gets out of breath",
+    "Red Imported": 38.8,
+    "Southern": 2.5,
+    "Tropical": 78.2,
+    "Black Imported": 80.6,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 99.9
+   },
+   {
+    "ruleSet": "workbook",
+    "whatIf": "bites take none of their breath",
+    "Red Imported": 38.8,
+    "Southern": 2.8,
+    "Tropical": 77.9,
+    "Black Imported": 80.5,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 99.7
+   },
+   {
+    "ruleSet": "workbook",
+    "whatIf": "biting only, no sting",
+    "Red Imported": 38.1,
+    "Southern": 2.3,
+    "Tropical": 78.3,
+    "Black Imported": 81.3,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 99.9
+   },
+   {
+    "ruleSet": "workbook",
+    "whatIf": "half as quick to bite again",
+    "Red Imported": 38.5,
+    "Southern": 2.9,
+    "Tropical": 78.8,
+    "Black Imported": 79.9,
+    "ranking": "Black > Tropical > Red > Southern",
+    "mostOneSidedPair": 99.8
+   }
+  ]
+ }
+}

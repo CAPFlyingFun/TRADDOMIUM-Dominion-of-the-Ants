@@ -1,0 +1,865 @@
+ruleSet,a,b,battles,winsPercent,from,to,drawsPercent,secondsMedian,secondsP10,secondsP90,healthLeftWhenWon,staminaLeft,foeStaminaLeft,dealt,taken
+"live, before",Red Worker,Red Worker,1000,47.9,44.8,51,1.9,43.1,40.8,58.1,0.074,0.038,0.041,603,605
+"live, before",Red Worker,Southern Worker,1000,94.3,92.7,95.6,0,41.2,37.6,47.2,0.167,0.113,0.004,564,528
+"live, before",Red Worker,Tropical Worker,1000,6.4,5,8.1,0.4,42.9,40,61.2,0.049,0.004,0.083,601,625
+"live, before",Red Worker,Black Worker,1000,17,14.8,19.5,0,61,45,86.1,0.049,0.01,0.054,676,647
+"live, before",Red Worker,Red Soldier,1000,0,0,0.4,0,27.8,25.6,31.1,0,0,0.417,399,605
+"live, before",Red Worker,Southern Soldier,1000,0,0,0.4,0,30.3,27.7,33.4,0,0,0.426,428,603
+"live, before",Red Worker,Tropical Soldier,1000,0,0,0.4,0,26.3,23.7,30.4,0,0,0.443,383,598
+"live, before",Red Worker,Black Soldier,1000,0,0,0.4,0,29.6,26.8,33.9,0,0,0.405,436,604
+"live, before",Red Worker,Red Flyer,1000,100,99.6,100,0,38.6,35.6,41.4,0.469,0.168,0,563,351
+"live, before",Red Worker,Southern Flyer,1000,100,99.6,100,0,34.8,32.6,38.6,0.564,0.239,0,507,293
+"live, before",Red Worker,Tropical Flyer,1000,100,99.6,100,0,41.9,39.7,51.7,0.381,0.098,0,620,407
+"live, before",Red Worker,Black Flyer,1000,100,99.6,100,0,43.5,41.2,61.2,0.416,0.075,0,651,395
+"live, before",Southern Worker,Red Worker,1000,5.7,4.4,7.3,0,41.2,37.6,47.2,0.055,0.004,0.113,528,564
+"live, before",Southern Worker,Southern Worker,1000,49.6,46.5,52.7,1.3,44,40.7,46.6,0.074,0.069,0.068,548,547
+"live, before",Southern Worker,Tropical Worker,1000,0.5,0.2,1.2,0,39.6,35.9,43.9,0.035,0,0.147,510,562
+"live, before",Southern Worker,Black Worker,1000,1.3,0.8,2.2,0,44.1,40.8,63.9,0.046,0.001,0.1,583,573
+"live, before",Southern Worker,Red Soldier,1000,0,0,0.4,0,25.5,22.9,28.8,0,0,0.466,334,544
+"live, before",Southern Worker,Southern Soldier,1000,0,0,0.4,0,28.1,25.4,31.6,0,0,0.466,364,547
+"live, before",Southern Worker,Tropical Soldier,1000,0,0,0.4,0,24.6,21.3,27.7,0,0,0.487,323,546
+"live, before",Southern Worker,Black Soldier,1000,0,0,0.4,0,26.8,24.1,31.2,0,0,0.46,360,543
+"live, before",Southern Worker,Red Flyer,1000,100,99.6,100,0,42.7,40.2,45.4,0.353,0.162,0,569,385
+"live, before",Southern Worker,Southern Flyer,1000,100,99.6,100,0,38.6,36.3,41.2,0.477,0.24,0,513,318
+"live, before",Southern Worker,Tropical Flyer,1000,100,99.6,100,0,46.8,43.7,57.3,0.261,0.092,0,628,440
+"live, before",Southern Worker,Black Flyer,1000,100,99.6,100,0,48.3,45.9,69.9,0.307,0.073,0,659,425
+"live, before",Tropical Worker,Red Worker,1000,93.2,91.5,94.6,0.4,42.9,40,61.2,0.135,0.083,0.004,625,601
+"live, before",Tropical Worker,Southern Worker,1000,99.5,98.8,99.8,0,39.6,35.9,43.9,0.261,0.147,0,562,510
+"live, before",Tropical Worker,Tropical Worker,1000,49,45.9,52.1,1.9,51.8,42.5,73.8,0.076,0.032,0.032,671,670
+"live, before",Tropical Worker,Black Worker,1000,72.2,69.3,74.9,0,70.4,51.7,92.5,0.085,0.043,0.017,735,679
+"live, before",Tropical Worker,Red Soldier,1000,0,0,0.4,0,30.8,28.1,34.1,0,0,0.361,456,664
+"live, before",Tropical Worker,Southern Soldier,1000,0,0,0.4,0,32.9,30.4,37,0,0,0.372,488,663
+"live, before",Tropical Worker,Tropical Soldier,1000,0,0,0.4,0,28.9,26.2,32.1,0,0,0.396,435,656
+"live, before",Tropical Worker,Black Soldier,1000,0,0,0.4,0,32.9,29.2,36.6,0,0,0.354,492,664
+"live, before",Tropical Worker,Red Flyer,1000,100,99.6,100,0,36.6,34.2,40.3,0.531,0.201,0,560,340
+"live, before",Tropical Worker,Southern Flyer,1000,100,99.6,100,0,33.3,31.1,37.1,0.618,0.272,0,504,282
+"live, before",Tropical Worker,Tropical Flyer,1000,100,99.6,100,0,40.5,37.4,43.3,0.464,0.132,0,617,386
+"live, before",Tropical Worker,Black Flyer,1000,100,99.6,100,0,42,38.9,51.7,0.499,0.101,0,646,369
+"live, before",Black Worker,Red Worker,1000,83,80.5,85.2,0,61,45,86.1,0.104,0.054,0.01,647,676
+"live, before",Black Worker,Southern Worker,1000,98.7,97.8,99.2,0,44.1,40.8,63.9,0.198,0.1,0.001,573,583
+"live, before",Black Worker,Tropical Worker,1000,27.8,25.1,30.7,0,70.4,51.7,92.5,0.059,0.017,0.043,679,735
+"live, before",Black Worker,Black Worker,1000,48.4,45.3,51.5,1.5,92.4,70.4,117.3,0.071,0.029,0.03,756,756
+"live, before",Black Worker,Red Soldier,1000,0,0,0.4,0,31.4,28.8,34.8,0,0,0.345,424,687
+"live, before",Black Worker,Southern Soldier,1000,0,0,0.4,0,34.6,31.8,37.8,0,0,0.348,457,694
+"live, before",Black Worker,Tropical Soldier,1000,0,0,0.4,0,30.6,27.2,33.7,0,0,0.367,410,691
+"live, before",Black Worker,Black Soldier,1000,0,0,0.4,0,33.8,31.1,37.3,0,0,0.33,461,692
+"live, before",Black Worker,Red Flyer,1000,100,99.6,100,0,41.1,38.6,45,0.495,0.152,0,567,383
+"live, before",Black Worker,Southern Flyer,1000,100,99.6,100,0,37.9,34.7,40.9,0.584,0.223,0,511,321
+"live, before",Black Worker,Tropical Flyer,1000,100,99.6,100,0,45.2,42.6,61.1,0.414,0.085,0,627,444
+"live, before",Black Worker,Black Flyer,1000,100,99.6,100,0,48.4,44.1,70.5,0.452,0.069,0,660,429
+"live, before",Red Soldier,Red Worker,1000,100,99.6,100,0,27.8,25.6,31.1,0.526,0.417,0,605,399
+"live, before",Red Soldier,Southern Worker,1000,100,99.6,100,0,25.5,22.9,28.8,0.609,0.466,0,544,334
+"live, before",Red Soldier,Tropical Worker,1000,100,99.6,100,0,30.8,28.1,34.1,0.455,0.361,0,664,456
+"live, before",Red Soldier,Black Worker,1000,100,99.6,100,0,31.4,28.8,34.8,0.501,0.345,0,687,424
+"live, before",Red Soldier,Red Soldier,1000,49.3,46.2,52.4,1.4,35,32.9,37.4,0.072,0.134,0.137,772,774
+"live, before",Red Soldier,Southern Soldier,1000,96.8,95.5,97.7,0.3,33.1,30.4,36.2,0.17,0.304,0.009,726,671
+"live, before",Red Soldier,Tropical Soldier,1000,7.5,6,9.3,0.4,34.7,32.1,37.5,0.05,0.018,0.263,768,800
+"live, before",Red Soldier,Black Soldier,1000,25.9,23.3,28.7,0.9,38.4,35.6,41.1,0.061,0.049,0.185,857,794
+"live, before",Red Soldier,Red Flyer,1000,100,99.6,100,0,23.9,21.9,26.3,0.754,0.5,0,544,225
+"live, before",Red Soldier,Southern Flyer,1000,100,99.6,100,0,21.4,19.5,24.6,0.8,0.546,0,487,187
+"live, before",Red Soldier,Tropical Flyer,1000,100,99.6,100,0,26.4,23.7,29.1,0.715,0.451,0,602,258
+"live, before",Red Soldier,Black Flyer,1000,100,99.6,100,0,27,25.1,29.4,0.744,0.436,0,625,238
+"live, before",Southern Soldier,Red Worker,1000,100,99.6,100,0,30.3,27.7,33.4,0.435,0.426,0,603,428
+"live, before",Southern Soldier,Southern Worker,1000,100,99.6,100,0,28.1,25.4,31.6,0.527,0.466,0,547,364
+"live, before",Southern Soldier,Tropical Worker,1000,100,99.6,100,0,32.9,30.4,37,0.352,0.372,0,663,488
+"live, before",Southern Soldier,Black Worker,1000,100,99.6,100,0,34.6,31.8,37.8,0.404,0.348,0,694,457
+"live, before",Southern Soldier,Red Soldier,1000,2.9,2,4.1,0.3,33.1,30.4,36.2,0.038,0.009,0.304,671,726
+"live, before",Southern Soldier,Southern Soldier,1000,46.5,43.4,49.6,1.1,35,32.8,37.3,0.08,0.159,0.18,697,702
+"live, before",Southern Soldier,Tropical Soldier,1000,0.1,0,0.6,0.1,31.6,29,35.7,0.021,0,0.339,652,723
+"live, before",Southern Soldier,Black Soldier,1000,1.1,0.6,2,0.2,35.6,32.5,39,0.058,0.002,0.296,732,731
+"live, before",Southern Soldier,Red Flyer,1000,100,99.6,100,0,26.1,24.2,28.6,0.705,0.503,0,547,244
+"live, before",Southern Soldier,Southern Flyer,1000,100,99.6,100,0,23.8,21.8,26.1,0.761,0.546,0,493,203
+"live, before",Southern Soldier,Tropical Flyer,1000,100,99.6,100,0,28.6,26.6,31.2,0.663,0.458,0,602,276
+"live, before",Southern Soldier,Black Flyer,1000,100,99.6,100,0,29.4,27.4,32.8,0.693,0.441,0,625,259
+"live, before",Tropical Soldier,Red Worker,1000,100,99.6,100,0,26.3,23.7,30.4,0.586,0.443,0,598,383
+"live, before",Tropical Soldier,Southern Worker,1000,100,99.6,100,0,24.6,21.3,27.7,0.655,0.487,0,546,323
+"live, before",Tropical Soldier,Tropical Worker,1000,100,99.6,100,0,28.9,26.2,32.1,0.526,0.396,0,656,435
+"live, before",Tropical Soldier,Black Worker,1000,100,99.6,100,0,30.6,27.2,33.7,0.561,0.367,0,691,410
+"live, before",Tropical Soldier,Red Soldier,1000,92.1,90.3,93.6,0.4,34.7,32.1,37.5,0.134,0.263,0.018,800,768
+"live, before",Tropical Soldier,Southern Soldier,1000,99.8,99.3,99.9,0.1,31.6,29,35.7,0.262,0.339,0,723,652
+"live, before",Tropical Soldier,Tropical Soldier,1000,50.2,47.1,53.3,1,36.9,33.8,39.4,0.069,0.121,0.117,847,848
+"live, before",Tropical Soldier,Black Soldier,1000,77.3,74.6,79.8,0.6,39.2,36.1,41.8,0.111,0.157,0.047,909,808
+"live, before",Tropical Soldier,Red Flyer,1000,100,99.6,100,0,23.2,21.3,25.8,0.781,0.513,0,549,220
+"live, before",Tropical Soldier,Southern Flyer,1000,100,99.6,100,0,20.6,18.7,23.1,0.824,0.564,0,486,180
+"live, before",Tropical Soldier,Tropical Flyer,1000,100,99.6,100,0,24.8,22.7,27.6,0.752,0.479,0,593,246
+"live, before",Tropical Soldier,Black Flyer,1000,100,99.6,100,0,25.5,23.5,29,0.774,0.458,0,623,231
+"live, before",Black Soldier,Red Worker,1000,100,99.6,100,0,29.6,26.8,33.9,0.548,0.405,0,604,436
+"live, before",Black Soldier,Southern Worker,1000,100,99.6,100,0,26.8,24.1,31.2,0.633,0.46,0,543,360
+"live, before",Black Soldier,Tropical Worker,1000,100,99.6,100,0,32.9,29.2,36.6,0.487,0.354,0,664,492
+"live, before",Black Soldier,Black Worker,1000,100,99.6,100,0,33.8,31.1,37.3,0.527,0.33,0,692,461
+"live, before",Black Soldier,Red Soldier,1000,73.2,70.4,75.9,0.9,38.4,35.6,41.1,0.091,0.185,0.049,794,857
+"live, before",Black Soldier,Southern Soldier,1000,98.7,97.8,99.2,0.2,35.6,32.5,39,0.209,0.296,0.002,731,732
+"live, before",Black Soldier,Tropical Soldier,1000,22.1,19.6,24.8,0.6,39.2,36.1,41.8,0.049,0.047,0.157,808,909
+"live, before",Black Soldier,Black Soldier,1000,52.8,49.7,55.9,1,42.2,40,45.6,0.07,0.089,0.077,894,890
+"live, before",Black Soldier,Red Flyer,1000,100,99.6,100,0,25.1,23,28.8,0.766,0.493,0,545,245
+"live, before",Black Soldier,Southern Flyer,1000,100,99.6,100,0,23.6,20.5,26.2,0.806,0.53,0,497,208
+"live, before",Black Soldier,Tropical Flyer,1000,100,99.6,100,0,27.7,25.5,30.6,0.732,0.448,0,597,278
+"live, before",Black Soldier,Black Flyer,1000,100,99.6,100,0,29.4,26.2,32,0.755,0.423,0,630,261
+"live, before",Red Flyer,Red Worker,1000,0,0,0.4,0,38.6,35.6,41.4,0,0,0.168,351,563
+"live, before",Red Flyer,Southern Worker,1000,0,0,0.4,0,42.7,40.2,45.4,0,0,0.162,385,569
+"live, before",Red Flyer,Tropical Worker,1000,0,0,0.4,0,36.6,34.2,40.3,0,0,0.201,340,560
+"live, before",Red Flyer,Black Worker,1000,0,0,0.4,0,41.1,38.6,45,0,0,0.152,383,567
+"live, before",Red Flyer,Red Soldier,1000,0,0,0.4,0,23.9,21.9,26.3,0,0,0.5,225,544
+"live, before",Red Flyer,Southern Soldier,1000,0,0,0.4,0,26.1,24.2,28.6,0,0,0.503,244,547
+"live, before",Red Flyer,Tropical Soldier,1000,0,0,0.4,0,23.2,21.3,25.8,0,0,0.513,220,549
+"live, before",Red Flyer,Black Soldier,1000,0,0,0.4,0,25.1,23,28.8,0,0,0.493,245,545
+"live, before",Red Flyer,Red Flyer,1000,52.1,49,55.2,1.5,106.4,89.3,123.7,0.066,0.031,0.028,643,642
+"live, before",Red Flyer,Southern Flyer,1000,94.4,92.8,95.7,0,91.6,65.1,113.4,0.129,0.056,0.003,586,574
+"live, before",Red Flyer,Tropical Flyer,1000,5.2,4,6.8,0.3,101.7,79.7,126,0.041,0.003,0.056,634,653
+"live, before",Red Flyer,Black Flyer,1000,26.4,23.8,29.2,0.1,133.5,108.8,157.6,0.049,0.016,0.044,733,694
+"live, before",Southern Flyer,Red Worker,1000,0,0,0.4,0,34.8,32.6,38.6,0,0,0.239,293,507
+"live, before",Southern Flyer,Southern Worker,1000,0,0,0.4,0,38.6,36.3,41.2,0,0,0.24,318,513
+"live, before",Southern Flyer,Tropical Worker,1000,0,0,0.4,0,33.3,31.1,37.1,0,0,0.272,282,504
+"live, before",Southern Flyer,Black Worker,1000,0,0,0.4,0,37.9,34.7,40.9,0,0,0.223,321,511
+"live, before",Southern Flyer,Red Soldier,1000,0,0,0.4,0,21.4,19.5,24.6,0,0,0.546,187,487
+"live, before",Southern Flyer,Southern Soldier,1000,0,0,0.4,0,23.8,21.8,26.1,0,0,0.546,203,493
+"live, before",Southern Flyer,Tropical Soldier,1000,0,0,0.4,0,20.6,18.7,23.1,0,0,0.564,180,486
+"live, before",Southern Flyer,Black Soldier,1000,0,0,0.4,0,23.6,20.5,26.2,0,0,0.53,208,497
+"live, before",Southern Flyer,Red Flyer,1000,5.6,4.3,7.2,0,91.6,65.1,113.4,0.045,0.003,0.056,574,586
+"live, before",Southern Flyer,Southern Flyer,1000,49.8,46.7,52.9,2,93.7,76.5,115.9,0.067,0.03,0.029,576,576
+"live, before",Southern Flyer,Tropical Flyer,1000,0,0,0.4,0,74.8,55.4,99.4,0,0,0.06,541,568
+"live, before",Southern Flyer,Black Flyer,1000,0.9,0.5,1.7,0,106.5,79.5,135.9,0.047,0.001,0.06,632,612
+"live, before",Tropical Flyer,Red Worker,1000,0,0,0.4,0,41.9,39.7,51.7,0,0,0.098,407,620
+"live, before",Tropical Flyer,Southern Worker,1000,0,0,0.4,0,46.8,43.7,57.3,0,0,0.092,440,628
+"live, before",Tropical Flyer,Tropical Worker,1000,0,0,0.4,0,40.5,37.4,43.3,0,0,0.132,386,617
+"live, before",Tropical Flyer,Black Worker,1000,0,0,0.4,0,45.2,42.6,61.1,0,0,0.085,444,627
+"live, before",Tropical Flyer,Red Soldier,1000,0,0,0.4,0,26.4,23.7,29.1,0,0,0.451,258,602
+"live, before",Tropical Flyer,Southern Soldier,1000,0,0,0.4,0,28.6,26.6,31.2,0,0,0.458,276,602
+"live, before",Tropical Flyer,Tropical Soldier,1000,0,0,0.4,0,24.8,22.7,27.6,0,0,0.479,246,593
+"live, before",Tropical Flyer,Black Soldier,1000,0,0,0.4,0,27.7,25.5,30.6,0,0,0.448,278,597
+"live, before",Tropical Flyer,Red Flyer,1000,94.5,92.9,95.8,0.3,101.7,79.7,126,0.132,0.056,0.003,653,634
+"live, before",Tropical Flyer,Southern Flyer,1000,100,99.6,100,0,74.8,55.4,99.4,0.227,0.06,0,568,541
+"live, before",Tropical Flyer,Tropical Flyer,1000,49.5,46.4,52.6,1.2,118.6,99.5,135.9,0.062,0.029,0.029,709,709
+"live, before",Tropical Flyer,Black Flyer,1000,85.3,83,87.4,0,133.7,118.6,157.9,0.097,0.051,0.009,777,708
+"live, before",Black Flyer,Red Worker,1000,0,0,0.4,0,43.5,41.2,61.2,0,0,0.075,395,651
+"live, before",Black Flyer,Southern Worker,1000,0,0,0.4,0,48.3,45.9,69.9,0,0,0.073,425,659
+"live, before",Black Flyer,Tropical Worker,1000,0,0,0.4,0,42,38.9,51.7,0,0,0.101,369,646
+"live, before",Black Flyer,Black Worker,1000,0,0,0.4,0,48.4,44.1,70.5,0,0,0.069,429,660
+"live, before",Black Flyer,Red Soldier,1000,0,0,0.4,0,27,25.1,29.4,0,0,0.436,238,625
+"live, before",Black Flyer,Southern Soldier,1000,0,0,0.4,0,29.4,27.4,32.8,0,0,0.441,259,625
+"live, before",Black Flyer,Tropical Soldier,1000,0,0,0.4,0,25.5,23.5,29,0,0,0.458,231,623
+"live, before",Black Flyer,Black Soldier,1000,0,0,0.4,0,29.4,26.2,32,0,0,0.423,261,630
+"live, before",Black Flyer,Red Flyer,1000,73.5,70.7,76.1,0.1,133.5,108.8,157.6,0.097,0.044,0.016,694,733
+"live, before",Black Flyer,Southern Flyer,1000,99.1,98.3,99.5,0,106.5,79.5,135.9,0.181,0.06,0.001,612,632
+"live, before",Black Flyer,Tropical Flyer,1000,14.7,12.6,17,0,133.7,118.6,157.9,0.048,0.009,0.051,708,777
+"live, before",Black Flyer,Black Flyer,1000,48.6,45.5,51.7,1.6,170,148.1,192.2,0.065,0.029,0.03,812,812
+"live, after",Red Worker,Red Worker,1000,49,45.9,52.1,1.9,41.4,38.8,45.3,0.074,0.054,0.055,571,571
+"live, after",Red Worker,Southern Worker,1000,45.7,42.6,48.8,1.6,41.7,39.5,48.6,0.068,0.047,0.053,570,575
+"live, after",Red Worker,Tropical Worker,1000,48.3,45.2,51.4,2,48.3,41.2,64.4,0.074,0.035,0.037,622,583
+"live, after",Red Worker,Black Worker,1000,39.5,36.5,42.6,0,58,44.9,80.1,0.06,0.023,0.04,669,606
+"live, after",Red Worker,Red Soldier,1000,0,0,0.4,0,26.2,23.8,30.3,0,0,0.446,379,570
+"live, after",Red Worker,Southern Soldier,1000,0,0,0.4,0,26.7,24.2,29.8,0,0,0.441,378,571
+"live, after",Red Worker,Tropical Soldier,1000,0,0,0.4,0,28.3,25.7,31.4,0,0,0.41,406,576
+"live, after",Red Worker,Black Soldier,1000,0,0,0.4,0,30.5,26.8,33.9,0,0,0.4,439,578
+"live, after",Red Worker,Red Flyer,1000,100,99.6,100,0,36.2,34,39.9,0.467,0.208,0,534,334
+"live, after",Red Worker,Southern Flyer,1000,100,99.6,100,0,36.5,34.3,40.3,0.469,0.199,0,535,334
+"live, after",Red Worker,Tropical Flyer,1000,100,99.6,100,0,39.4,36.3,42.1,0.467,0.152,0,578,339
+"live, after",Red Worker,Black Flyer,1000,100,99.6,100,0,41.8,39.7,51.6,0.46,0.102,0,620,348
+"live, after",Southern Worker,Red Worker,1000,52.7,49.6,55.8,1.6,41.7,39.5,48.6,0.077,0.053,0.047,575,570
+"live, after",Southern Worker,Southern Worker,1000,49.6,46.5,52.7,1.6,41.9,39.7,51.6,0.076,0.048,0.047,573,572
+"live, after",Southern Worker,Tropical Worker,1000,52.1,49,55.2,1.7,48.6,42,70.4,0.076,0.033,0.032,629,584
+"live, after",Southern Worker,Black Worker,1000,39.8,36.8,42.9,0,63.9,45.2,86,0.065,0.024,0.039,676,611
+"live, after",Southern Worker,Red Soldier,1000,0,0,0.4,0,26.5,23.8,30.8,0,0,0.439,380,571
+"live, after",Southern Worker,Southern Soldier,1000,0,0,0.4,0,27.2,24.5,30.4,0,0,0.432,380,571
+"live, after",Southern Worker,Tropical Soldier,1000,0,0,0.4,0,28.4,25.6,31.9,0,0,0.405,404,576
+"live, after",Southern Worker,Black Soldier,1000,0,0,0.4,0,30.7,26.9,34.4,0,0,0.395,436,578
+"live, after",Southern Worker,Red Flyer,1000,100,99.6,100,0,37.3,34.6,40,0.468,0.197,0,535,335
+"live, after",Southern Worker,Southern Flyer,1000,100,99.6,100,0,37.9,34.9,40.6,0.467,0.185,0,537,336
+"live, after",Southern Worker,Tropical Flyer,1000,100,99.6,100,0,39.9,37.7,42.5,0.464,0.138,0,578,341
+"live, after",Southern Worker,Black Flyer,1000,100,99.6,100,0,42.1,40,51.7,0.46,0.094,0,619,350
+"live, after",Tropical Worker,Red Worker,1000,49.7,46.6,52.8,2,48.3,41.2,64.4,0.073,0.037,0.035,583,622
+"live, after",Tropical Worker,Southern Worker,1000,46.2,43.1,49.3,1.7,48.6,42,70.4,0.071,0.032,0.033,584,629
+"live, after",Tropical Worker,Tropical Worker,1000,52,48.9,55.1,1.6,67.3,45.5,89.3,0.071,0.031,0.028,651,649
+"live, after",Tropical Worker,Black Worker,1000,38,35,41,0,82.7,60.9,105,0.055,0.022,0.037,701,681
+"live, after",Tropical Worker,Red Soldier,1000,0,0,0.4,0,28.7,25.3,32,0,0,0.407,384,618
+"live, after",Tropical Worker,Southern Soldier,1000,0,0,0.4,0,28.2,25.8,32.2,0,0,0.407,377,614
+"live, after",Tropical Worker,Tropical Soldier,1000,0,0,0.4,0,29.9,27.3,33.8,0,0,0.374,409,616
+"live, after",Tropical Worker,Black Soldier,1000,0,0,0.4,0,32.1,29.2,36,0,0,0.362,442,621
+"live, after",Tropical Worker,Red Flyer,1000,100,99.6,100,0,38.9,35.7,41.9,0.471,0.159,0,539,358
+"live, after",Tropical Worker,Southern Flyer,1000,100,99.6,100,0,39.5,37,42.7,0.469,0.146,0,540,360
+"live, after",Tropical Worker,Tropical Flyer,1000,100,99.6,100,0,41.3,39.1,48.7,0.463,0.108,0,580,369
+"live, after",Tropical Worker,Black Flyer,1000,100,99.6,100,0,48.5,41.5,70.5,0.439,0.069,0,631,395
+"live, after",Black Worker,Red Worker,1000,60.5,57.4,63.5,0,58,44.9,80.1,0.084,0.04,0.023,606,669
+"live, after",Black Worker,Southern Worker,1000,60.2,57.1,63.2,0,63.9,45.2,86,0.084,0.039,0.024,611,676
+"live, after",Black Worker,Tropical Worker,1000,62,59,65,0,82.7,60.9,105,0.087,0.037,0.022,681,701
+"live, after",Black Worker,Black Worker,1000,52,48.9,55.1,1.7,98.7,79.6,123.7,0.066,0.031,0.028,741,740
+"live, after",Black Worker,Red Soldier,1000,0,0,0.4,0,30.5,27.9,33.5,0,0,0.368,387,664
+"live, after",Black Worker,Southern Soldier,1000,0,0,0.4,0,30.8,27.5,33.6,0,0,0.367,381,662
+"live, after",Black Worker,Tropical Soldier,1000,0,0,0.4,0,32.3,29,36.1,0,0,0.331,411,663
+"live, after",Black Worker,Black Soldier,1000,0,0,0.4,0,33.8,30.9,38.2,0,0,0.324,442,665
+"live, after",Black Worker,Red Flyer,1000,100,99.6,100,0,41.6,38.6,45.2,0.467,0.145,0,542,387
+"live, after",Black Worker,Southern Flyer,1000,100,99.6,100,0,42.6,39.1,45.6,0.465,0.133,0,544,389
+"live, after",Black Worker,Tropical Flyer,1000,100,99.6,100,0,44.4,41.8,58,0.465,0.095,0,587,396
+"live, after",Black Worker,Black Flyer,1000,100,99.6,100,0,51.7,44,73.7,0.444,0.066,0,639,424
+"live, after",Red Soldier,Red Worker,1000,100,99.6,100,0,26.2,23.8,30.3,0.526,0.446,0,570,379
+"live, after",Red Soldier,Southern Worker,1000,100,99.6,100,0,26.5,23.8,30.8,0.526,0.439,0,571,380
+"live, after",Red Soldier,Tropical Worker,1000,100,99.6,100,0,28.7,25.3,32,0.524,0.407,0,618,384
+"live, after",Red Soldier,Black Worker,1000,100,99.6,100,0,30.5,27.9,33.5,0.526,0.368,0,664,387
+"live, after",Red Soldier,Red Soldier,1000,45.3,42.2,48.4,1.4,33.2,31.3,35.5,0.075,0.141,0.165,731,737
+"live, after",Red Soldier,Southern Soldier,1000,46.8,43.7,49.9,0.8,33.6,31.6,36,0.075,0.142,0.158,731,737
+"live, after",Red Soldier,Tropical Soldier,1000,45.3,42.2,48.4,1.3,35.6,33.3,38,0.083,0.119,0.142,790,738
+"live, after",Red Soldier,Black Soldier,1000,50,46.9,53.1,0.9,38,35.3,40.8,0.068,0.104,0.128,849,743
+"live, after",Red Soldier,Red Flyer,1000,100,99.6,100,0,23,21,25.3,0.753,0.519,0,523,215
+"live, after",Red Soldier,Southern Flyer,1000,100,99.6,100,0,23.2,21.2,25.9,0.75,0.513,0,523,218
+"live, after",Red Soldier,Tropical Flyer,1000,100,99.6,100,0,24.7,22.4,27.2,0.753,0.487,0,562,218
+"live, after",Red Soldier,Black Flyer,1000,100,99.6,100,0,26.1,23.3,28.6,0.757,0.457,0,602,218
+"live, after",Southern Soldier,Red Worker,1000,100,99.6,100,0,26.7,24.2,29.8,0.528,0.441,0,571,378
+"live, after",Southern Soldier,Southern Worker,1000,100,99.6,100,0,27.2,24.5,30.4,0.527,0.432,0,571,380
+"live, after",Southern Soldier,Tropical Worker,1000,100,99.6,100,0,28.2,25.8,32.2,0.534,0.407,0,614,377
+"live, after",Southern Soldier,Black Worker,1000,100,99.6,100,0,30.8,27.5,33.6,0.534,0.367,0,662,381
+"live, after",Southern Soldier,Red Soldier,1000,52.4,49.3,55.5,0.8,33.6,31.6,36,0.082,0.158,0.142,737,731
+"live, after",Southern Soldier,Southern Soldier,1000,48.4,45.3,51.5,1.3,34.2,32.1,36.5,0.073,0.141,0.146,736,737
+"live, after",Southern Soldier,Tropical Soldier,1000,51.4,48.3,54.5,1.4,35.9,33.7,38.4,0.077,0.129,0.123,795,737
+"live, after",Southern Soldier,Black Soldier,1000,50.2,47.1,53.3,1,38.1,35.9,40.9,0.079,0.102,0.125,849,740
+"live, after",Southern Soldier,Red Flyer,1000,100,99.6,100,0,22.6,20.8,24.9,0.757,0.525,0,513,212
+"live, after",Southern Soldier,Southern Flyer,1000,100,99.6,100,0,22.9,21.1,26.1,0.756,0.516,0,514,213
+"live, after",Southern Soldier,Tropical Flyer,1000,100,99.6,100,0,24.2,22.4,27,0.761,0.493,0,553,212
+"live, after",Southern Soldier,Black Flyer,1000,100,99.6,100,0,25.8,24,28.8,0.763,0.459,0,593,214
+"live, after",Tropical Soldier,Red Worker,1000,100,99.6,100,0,28.3,25.7,31.4,0.529,0.41,0,576,406
+"live, after",Tropical Soldier,Southern Worker,1000,100,99.6,100,0,28.4,25.6,31.9,0.532,0.405,0,576,404
+"live, after",Tropical Soldier,Tropical Worker,1000,100,99.6,100,0,29.9,27.3,33.8,0.53,0.374,0,616,409
+"live, after",Tropical Soldier,Black Worker,1000,100,99.6,100,0,32.3,29,36.1,0.532,0.331,0,663,411
+"live, after",Tropical Soldier,Red Soldier,1000,53.4,50.3,56.5,1.3,35.6,33.3,38,0.072,0.142,0.119,738,790
+"live, after",Tropical Soldier,Southern Soldier,1000,47.2,44.1,50.3,1.4,35.9,33.7,38.4,0.07,0.123,0.129,737,795
+"live, after",Tropical Soldier,Tropical Soldier,1000,51.6,48.5,54.7,1.1,37.7,35.6,40.1,0.08,0.114,0.103,796,791
+"live, after",Tropical Soldier,Black Soldier,1000,56.6,53.5,59.6,0.6,40.5,37.7,43,0.076,0.095,0.089,856,794
+"live, after",Tropical Soldier,Red Flyer,1000,100,99.6,100,0,24,22,26.6,0.756,0.496,0,519,228
+"live, after",Tropical Soldier,Southern Flyer,1000,100,99.6,100,0,24.3,22.2,27.2,0.755,0.49,0,519,230
+"live, after",Tropical Soldier,Tropical Flyer,1000,100,99.6,100,0,25.6,23.5,28.3,0.758,0.463,0,557,230
+"live, after",Tropical Soldier,Black Flyer,1000,100,99.6,100,0,27.2,25.2,29.8,0.762,0.432,0,596,230
+"live, after",Black Soldier,Red Worker,1000,100,99.6,100,0,30.5,26.8,33.9,0.525,0.4,0,578,439
+"live, after",Black Soldier,Southern Worker,1000,100,99.6,100,0,30.7,26.9,34.4,0.529,0.395,0,578,436
+"live, after",Black Soldier,Tropical Worker,1000,100,99.6,100,0,32.1,29.2,36,0.525,0.362,0,621,442
+"live, after",Black Soldier,Black Worker,1000,100,99.6,100,0,33.8,30.9,38.2,0.531,0.324,0,665,442
+"live, after",Black Soldier,Red Soldier,1000,49.1,46,52.2,0.9,38,35.3,40.8,0.074,0.128,0.104,743,849
+"live, after",Black Soldier,Southern Soldier,1000,48.8,45.7,51.9,1,38.1,35.9,40.9,0.076,0.125,0.102,740,849
+"live, after",Black Soldier,Tropical Soldier,1000,42.8,39.8,45.9,0.6,40.5,37.7,43,0.074,0.089,0.095,794,856
+"live, after",Black Soldier,Black Soldier,1000,47.1,44,50.2,1.5,43.2,40.5,45.8,0.067,0.072,0.08,859,863
+"live, after",Black Soldier,Red Flyer,1000,100,99.6,100,0,26,23,28.7,0.753,0.487,0,522,247
+"live, after",Black Soldier,Southern Flyer,1000,100,99.6,100,0,26.3,23.3,29.2,0.753,0.48,0,523,248
+"live, after",Black Soldier,Tropical Flyer,1000,100,99.6,100,0,27.6,25.4,30.3,0.754,0.453,0,565,250
+"live, after",Black Soldier,Black Flyer,1000,100,99.6,100,0,29.2,27,31.9,0.76,0.421,0,602,249
+"live, after",Red Flyer,Red Worker,1000,0,0,0.4,0,36.2,34,39.9,0,0,0.208,334,534
+"live, after",Red Flyer,Southern Worker,1000,0,0,0.4,0,37.3,34.6,40,0,0,0.197,335,535
+"live, after",Red Flyer,Tropical Worker,1000,0,0,0.4,0,38.9,35.7,41.9,0,0,0.159,358,539
+"live, after",Red Flyer,Black Worker,1000,0,0,0.4,0,41.6,38.6,45.2,0,0,0.145,387,542
+"live, after",Red Flyer,Red Soldier,1000,0,0,0.4,0,23,21,25.3,0,0,0.519,215,523
+"live, after",Red Flyer,Southern Soldier,1000,0,0,0.4,0,22.6,20.8,24.9,0,0,0.525,212,513
+"live, after",Red Flyer,Tropical Soldier,1000,0,0,0.4,0,24,22,26.6,0,0,0.496,228,519
+"live, after",Red Flyer,Black Soldier,1000,0,0,0.4,0,26,23,28.7,0,0,0.487,247,522
+"live, after",Red Flyer,Red Flyer,1000,46.5,43.4,49.6,2,89.5,74.9,111.3,0.071,0.028,0.031,596,597
+"live, after",Red Flyer,Southern Flyer,1000,46.3,43.2,49.4,0.8,94.4,77.3,113.7,0.067,0.027,0.031,600,603
+"live, after",Red Flyer,Tropical Flyer,1000,58.2,55.1,61.2,0.6,111.5,94.5,131.2,0.07,0.035,0.024,669,625
+"live, after",Red Flyer,Black Flyer,1000,53.9,50.8,57,0.1,131,113.5,150.6,0.066,0.032,0.028,730,655
+"live, after",Southern Flyer,Red Worker,1000,0,0,0.4,0,36.5,34.3,40.3,0,0,0.199,334,535
+"live, after",Southern Flyer,Southern Worker,1000,0,0,0.4,0,37.9,34.9,40.6,0,0,0.185,336,537
+"live, after",Southern Flyer,Tropical Worker,1000,0,0,0.4,0,39.5,37,42.7,0,0,0.146,360,540
+"live, after",Southern Flyer,Black Worker,1000,0,0,0.4,0,42.6,39.1,45.6,0,0,0.133,389,544
+"live, after",Southern Flyer,Red Soldier,1000,0,0,0.4,0,23.2,21.2,25.9,0,0,0.513,218,523
+"live, after",Southern Flyer,Southern Soldier,1000,0,0,0.4,0,22.9,21.1,26.1,0,0,0.516,213,514
+"live, after",Southern Flyer,Tropical Soldier,1000,0,0,0.4,0,24.3,22.2,27.2,0,0,0.49,230,519
+"live, after",Southern Flyer,Black Soldier,1000,0,0,0.4,0,26.3,23.3,29.2,0,0,0.48,248,523
+"live, after",Southern Flyer,Red Flyer,1000,52.9,49.8,56,0.8,94.4,77.3,113.7,0.072,0.031,0.027,603,600
+"live, after",Southern Flyer,Southern Flyer,1000,50.5,47.4,53.6,1.1,96.9,79.7,118.6,0.072,0.03,0.029,609,608
+"live, after",Southern Flyer,Tropical Flyer,1000,57.7,54.6,60.7,0.5,116.4,99.2,136.1,0.077,0.034,0.025,677,630
+"live, after",Southern Flyer,Black Flyer,1000,60.6,57.5,63.6,0.1,135.9,118.6,155.6,0.072,0.036,0.024,741,659
+"live, after",Tropical Flyer,Red Worker,1000,0,0,0.4,0,39.4,36.3,42.1,0,0,0.152,339,578
+"live, after",Tropical Flyer,Southern Worker,1000,0,0,0.4,0,39.9,37.7,42.5,0,0,0.138,341,578
+"live, after",Tropical Flyer,Tropical Worker,1000,0,0,0.4,0,41.3,39.1,48.7,0,0,0.108,369,580
+"live, after",Tropical Flyer,Black Worker,1000,0,0,0.4,0,44.4,41.8,58,0,0,0.095,396,587
+"live, after",Tropical Flyer,Red Soldier,1000,0,0,0.4,0,24.7,22.4,27.2,0,0,0.487,218,562
+"live, after",Tropical Flyer,Southern Soldier,1000,0,0,0.4,0,24.2,22.4,27,0,0,0.493,212,553
+"live, after",Tropical Flyer,Tropical Soldier,1000,0,0,0.4,0,25.6,23.5,28.3,0,0,0.463,230,557
+"live, after",Tropical Flyer,Black Soldier,1000,0,0,0.4,0,27.6,25.4,30.3,0,0,0.453,250,565
+"live, after",Tropical Flyer,Red Flyer,1000,41.2,38.2,44.3,0.6,111.5,94.5,131.2,0.062,0.024,0.035,625,669
+"live, after",Tropical Flyer,Southern Flyer,1000,41.8,38.8,44.9,0.5,116.4,99.2,136.1,0.058,0.025,0.034,630,677
+"live, after",Tropical Flyer,Tropical Flyer,1000,48.3,45.2,51.4,1.6,138.2,116.4,155.7,0.068,0.029,0.03,700,701
+"live, after",Tropical Flyer,Black Flyer,1000,50,46.9,53.1,0.4,157.9,135.9,180.1,0.063,0.03,0.03,768,734
+"live, after",Black Flyer,Red Worker,1000,0,0,0.4,0,41.8,39.7,51.6,0,0,0.102,348,620
+"live, after",Black Flyer,Southern Worker,1000,0,0,0.4,0,42.1,40,51.7,0,0,0.094,350,619
+"live, after",Black Flyer,Tropical Worker,1000,0,0,0.4,0,48.5,41.5,70.5,0,0,0.069,395,631
+"live, after",Black Flyer,Black Worker,1000,0,0,0.4,0,51.7,44,73.7,0,0,0.066,424,639
+"live, after",Black Flyer,Red Soldier,1000,0,0,0.4,0,26.1,23.3,28.6,0,0,0.457,218,602
+"live, after",Black Flyer,Southern Soldier,1000,0,0,0.4,0,25.8,24,28.8,0,0,0.459,214,593
+"live, after",Black Flyer,Tropical Soldier,1000,0,0,0.4,0,27.2,25.2,29.8,0,0,0.432,230,596
+"live, after",Black Flyer,Black Soldier,1000,0,0,0.4,0,29.2,27,31.9,0,0,0.421,249,602
+"live, after",Black Flyer,Red Flyer,1000,46,42.9,49.1,0.1,131,113.5,150.6,0.07,0.028,0.032,655,730
+"live, after",Black Flyer,Southern Flyer,1000,39.3,36.3,42.4,0.1,135.9,118.6,155.6,0.068,0.024,0.036,659,741
+"live, after",Black Flyer,Tropical Flyer,1000,49.6,46.5,52.7,0.4,157.9,135.9,180.1,0.072,0.03,0.03,734,768
+"live, after",Black Flyer,Black Flyer,1000,52.4,49.3,55.5,0.5,182.1,158,206.6,0.069,0.032,0.028,805,803
+"live with armor, before",Red Worker,Red Worker,1000,49.3,46.2,52.4,1.7,139.6,117.6,171,0.073,0.029,0.029,749,750
+"live with armor, before",Red Worker,Southern Worker,1000,100,99.6,100,0,79.9,51.6,108.4,0.248,0.06,0,622,538
+"live with armor, before",Red Worker,Tropical Worker,1000,0,0,0.4,0,108.3,80,142.9,0,0,0.059,636,723
+"live with armor, before",Red Worker,Black Worker,1000,0.1,0,0.6,0,136.5,108.1,183.4,0.01,0,0.06,680,773
+"live with armor, before",Red Worker,Red Soldier,1000,0,0,0.4,0,29.8,27.2,34,0,0,0.374,280,602
+"live with armor, before",Red Worker,Southern Soldier,1000,0,0,0.4,0,35.1,32.3,38.3,0,0,0.338,352,612
+"live with armor, before",Red Worker,Tropical Soldier,1000,0,0,0.4,0,27.3,24.8,30.3,0,0,0.429,246,598
+"live with armor, before",Red Worker,Black Soldier,1000,0,0,0.4,0,30.2,26.5,34.1,0,0,0.404,253,605
+"live with armor, before",Red Worker,Red Flyer,1000,100,99.6,100,0,76.8,51.8,99,0.461,0.059,0,615,412
+"live with armor, before",Red Worker,Southern Flyer,1000,100,99.6,100,0,40,37.8,45.3,0.646,0.133,0,515,257
+"live with armor, before",Red Worker,Tropical Flyer,1000,100,99.6,100,0,130.4,105.4,158.6,0.287,0.059,0,750,596
+"live with armor, before",Red Worker,Black Flyer,1000,100,99.6,100,0,180.7,155.6,212.3,0.273,0.059,0,852,684
+"live with armor, before",Southern Worker,Red Worker,1000,0,0,0.4,0,79.9,51.6,108.4,0,0,0.06,538,622
+"live with armor, before",Southern Worker,Southern Worker,1000,49.3,46.2,52.4,0.7,107.8,82.5,139.1,0.073,0.03,0.03,650,649
+"live with armor, before",Southern Worker,Tropical Worker,1000,0,0,0.4,0,43.8,40.2,73.4,0,0,0.082,427,578
+"live with armor, before",Southern Worker,Black Worker,1000,0,0,0.4,0,60.9,44.7,101.6,0,0,0.066,460,603
+"live with armor, before",Southern Worker,Red Soldier,1000,0,0,0.4,0,25.5,22.9,28.8,0,0,0.465,207,546
+"live with armor, before",Southern Worker,Southern Soldier,1000,0,0,0.4,0,29.5,26.2,33,0,0,0.443,256,548
+"live with armor, before",Southern Worker,Tropical Soldier,1000,0,0,0.4,0,22.7,20.2,25.4,0,0,0.522,178,536
+"live with armor, before",Southern Worker,Black Soldier,1000,0,0,0.4,0,25,22.3,28.3,0,0,0.501,183,540
+"live with armor, before",Southern Worker,Red Flyer,1000,99.9,99.4,100,0,120.2,92,151.5,0.258,0.061,0,681,552
+"live with armor, before",Southern Worker,Southern Flyer,1000,100,99.6,100,0,47.9,44.1,66.9,0.484,0.083,0,532,336
+"live with armor, before",Southern Worker,Tropical Flyer,1000,32.5,29.7,35.5,0.3,173.8,145.5,204.2,0.072,0.02,0.04,788,756
+"live with armor, before",Southern Worker,Black Flyer,1000,13.6,11.6,15.9,1.7,228.4,182.1,272.6,0.065,0.009,0.052,869,845
+"live with armor, before",Tropical Worker,Red Worker,1000,100,99.6,100,0,108.3,80,142.9,0.229,0.059,0,723,636
+"live with armor, before",Tropical Worker,Southern Worker,1000,100,99.6,100,0,43.8,40.2,73.4,0.424,0.082,0,578,427
+"live with armor, before",Tropical Worker,Tropical Worker,1000,49.8,46.7,52.9,1.3,158.5,127.2,186.8,0.068,0.029,0.029,827,828
+"live with armor, before",Tropical Worker,Black Worker,1000,37.1,34.2,40.1,0,208.5,177,237.3,0.059,0.022,0.038,922,915
+"live with armor, before",Tropical Worker,Red Soldier,1000,0,0,0.4,0,34.4,31.6,38.7,0,0,0.282,352,664
+"live with armor, before",Tropical Worker,Southern Soldier,1000,0,0,0.4,0,40.5,37.3,44.2,0,0,0.239,441,675
+"live with armor, before",Tropical Worker,Tropical Soldier,1000,0,0,0.4,0,31.8,28.5,35.1,0,0,0.34,309,665
+"live with armor, before",Tropical Worker,Black Soldier,1000,0,0,0.4,0,34.9,31.3,38.6,0,0,0.316,318,667
+"live with armor, before",Tropical Worker,Red Flyer,1000,100,99.6,100,0,43.7,41,64.4,0.593,0.078,0,576,321
+"live with armor, before",Tropical Worker,Southern Flyer,1000,100,99.6,100,0,36.9,33.8,39.8,0.722,0.205,0,511,225
+"live with armor, before",Tropical Worker,Tropical Flyer,1000,100,99.6,100,0,86.6,70.6,114.5,0.455,0.059,0,686,467
+"live with armor, before",Tropical Worker,Black Flyer,1000,100,99.6,100,0,127.3,105.4,155.5,0.449,0.059,0,771,532
+"live with armor, before",Black Worker,Red Worker,1000,99.9,99.4,100,0,136.5,108.1,183.4,0.274,0.06,0,773,680
+"live with armor, before",Black Worker,Southern Worker,1000,100,99.6,100,0,60.9,44.7,101.6,0.439,0.066,0,603,460
+"live with armor, before",Black Worker,Tropical Worker,1000,62.9,59.9,65.8,0,208.5,177,237.3,0.083,0.038,0.022,915,922
+"live with armor, before",Black Worker,Black Worker,1000,41.1,38.1,44.2,20.3,271.6,240,300.1,0.077,0.037,0.035,1029,1028
+"live with armor, before",Black Worker,Red Soldier,1000,0,0,0.4,0,39,35.2,42.5,0,0,0.201,362,700
+"live with armor, before",Black Worker,Southern Soldier,1000,0,0,0.4,0,44.6,41.5,48.2,0,0,0.164,444,708
+"live with armor, before",Black Worker,Tropical Soldier,1000,0,0,0.4,0,35.4,31.5,38.9,0,0,0.273,316,696
+"live with armor, before",Black Worker,Black Soldier,1000,0,0,0.4,0,38.5,34.5,42.3,0,0,0.245,324,700
+"live with armor, before",Black Worker,Red Flyer,1000,100,99.6,100,0,57.8,44.5,82.9,0.608,0.066,0,592,340
+"live with armor, before",Black Worker,Southern Flyer,1000,100,99.6,100,0,39.8,37.1,43.7,0.731,0.178,0,514,232
+"live with armor, before",Black Worker,Tropical Flyer,1000,100,99.6,100,0,114.3,89.1,142.6,0.488,0.06,0,723,499
+"live with armor, before",Black Worker,Black Flyer,1000,100,99.6,100,0,161.5,136.4,193.2,0.487,0.06,0,820,576
+"live with armor, before",Red Soldier,Red Worker,1000,100,99.6,100,0,29.8,27.2,34,0.696,0.374,0,602,280
+"live with armor, before",Red Soldier,Southern Worker,1000,100,99.6,100,0,25.5,22.9,28.8,0.784,0.465,0,546,207
+"live with armor, before",Red Soldier,Tropical Worker,1000,100,99.6,100,0,34.4,31.6,38.7,0.609,0.282,0,664,352
+"live with armor, before",Red Soldier,Black Worker,1000,100,99.6,100,0,39,35.2,42.5,0.606,0.201,0,700,362
+"live with armor, before",Red Soldier,Red Soldier,1000,48.8,45.7,51.9,1.6,56.3,45.5,70.3,0.07,0.031,0.031,813,814
+"live with armor, before",Red Soldier,Southern Soldier,1000,99.9,99.4,100,0,40.5,37.6,45,0.286,0.157,0,741,600
+"live with armor, before",Red Soldier,Tropical Soldier,1000,0.1,0,0.6,0,44.9,41,59,0.063,0,0.094,721,826
+"live with armor, before",Red Soldier,Black Soldier,1000,0,0,0.4,0,50.8,44.7,73,0,0,0.075,730,843
+"live with armor, before",Red Soldier,Red Flyer,1000,100,99.6,100,0,24.8,22.7,28.3,0.856,0.477,0,543,154
+"live with armor, before",Red Soldier,Southern Flyer,1000,100,99.6,100,0,21.4,19.5,24,0.899,0.55,0,496,115
+"live with armor, before",Red Soldier,Tropical Flyer,1000,100,99.6,100,0,29,26.9,31.5,0.809,0.397,0,604,195
+"live with armor, before",Red Soldier,Black Flyer,1000,100,99.6,100,0,31.5,29.4,35,0.815,0.342,0,628,196
+"live with armor, before",Southern Soldier,Red Worker,1000,100,99.6,100,0,35.1,32.3,38.3,0.568,0.338,0,612,352
+"live with armor, before",Southern Soldier,Southern Worker,1000,100,99.6,100,0,29.5,26.2,33,0.696,0.443,0,548,256
+"live with armor, before",Southern Soldier,Tropical Worker,1000,100,99.6,100,0,40.5,37.3,44.2,0.447,0.239,0,675,441
+"live with armor, before",Southern Soldier,Black Worker,1000,100,99.6,100,0,44.6,41.5,48.2,0.456,0.164,0,708,444
+"live with armor, before",Southern Soldier,Red Soldier,1000,0.1,0,0.6,0,40.5,37.6,45,0.019,0,0.157,600,741
+"live with armor, before",Southern Soldier,Southern Soldier,1000,51.8,48.7,54.9,0.9,45.8,43.6,49.6,0.072,0.07,0.062,727,723
+"live with armor, before",Southern Soldier,Tropical Soldier,1000,0,0,0.4,0,37.1,34,40.5,0,0,0.232,523,734
+"live with armor, before",Southern Soldier,Black Soldier,1000,0,0,0.4,0,41.2,37.2,45.2,0,0,0.194,540,741
+"live with armor, before",Southern Soldier,Red Flyer,1000,100,99.6,100,0,29,26.8,32.4,0.792,0.447,0,549,193
+"live with armor, before",Southern Soldier,Southern Flyer,1000,100,99.6,100,0,24.7,22.8,27.2,0.855,0.529,0,497,143
+"live with armor, before",Southern Soldier,Tropical Flyer,1000,100,99.6,100,0,34,31,36.7,0.729,0.365,0,609,243
+"live with armor, before",Southern Soldier,Black Flyer,1000,100,99.6,100,0,37.1,34.8,39.9,0.733,0.303,0,639,247
+"live with armor, before",Tropical Soldier,Red Worker,1000,100,99.6,100,0,27.3,24.8,30.3,0.759,0.429,0,598,246
+"live with armor, before",Tropical Soldier,Southern Worker,1000,100,99.6,100,0,22.7,20.2,25.4,0.833,0.522,0,536,178
+"live with armor, before",Tropical Soldier,Tropical Worker,1000,100,99.6,100,0,31.8,28.5,35.1,0.691,0.34,0,665,309
+"live with armor, before",Tropical Soldier,Black Worker,1000,100,99.6,100,0,35.4,31.5,38.9,0.691,0.273,0,696,316
+"live with armor, before",Tropical Soldier,Red Soldier,1000,99.9,99.4,100,0,44.9,41,59,0.213,0.094,0,826,721
+"live with armor, before",Tropical Soldier,Southern Soldier,1000,100,99.6,100,0,37.1,34,40.5,0.436,0.232,0,734,523
+"live with armor, before",Tropical Soldier,Tropical Soldier,1000,46.6,43.5,49.7,0.6,64.9,51,81.4,0.067,0.028,0.031,906,908
+"live with armor, before",Tropical Soldier,Black Soldier,1000,23.8,21.3,26.5,0.1,86.7,70.2,108.5,0.049,0.014,0.046,951,968
+"live with armor, before",Tropical Soldier,Red Flyer,1000,100,99.6,100,0,23,21.1,25.5,0.885,0.517,0,549,137
+"live with armor, before",Tropical Soldier,Southern Flyer,1000,100,99.6,100,0,19.5,17.1,22.2,0.921,0.591,0,489,101
+"live with armor, before",Tropical Soldier,Tropical Flyer,1000,100,99.6,100,0,26.5,24.3,29.2,0.85,0.447,0,603,171
+"live with armor, before",Tropical Soldier,Black Flyer,1000,100,99.6,100,0,29.1,26.9,31.8,0.855,0.395,0,628,173
+"live with armor, before",Black Soldier,Red Worker,1000,100,99.6,100,0,30.2,26.5,34.1,0.767,0.404,0,605,253
+"live with armor, before",Black Soldier,Southern Worker,1000,100,99.6,100,0,25,22.3,28.3,0.84,0.501,0,540,183
+"live with armor, before",Black Soldier,Tropical Worker,1000,100,99.6,100,0,34.9,31.3,38.6,0.7,0.316,0,667,318
+"live with armor, before",Black Soldier,Black Worker,1000,100,99.6,100,0,38.5,34.5,42.3,0.703,0.245,0,700,324
+"live with armor, before",Black Soldier,Red Soldier,1000,100,99.6,100,0,50.8,44.7,73,0.258,0.075,0,843,730
+"live with armor, before",Black Soldier,Southern Soldier,1000,100,99.6,100,0,41.2,37.2,45.2,0.45,0.194,0,741,540
+"live with armor, before",Black Soldier,Tropical Soldier,1000,76.1,73.4,78.6,0.1,86.7,70.2,108.5,0.096,0.046,0.014,968,951
+"live with armor, before",Black Soldier,Black Soldier,1000,50.6,47.5,53.7,1.3,122.5,103.2,144.6,0.067,0.031,0.029,1054,1053
+"live with armor, before",Black Soldier,Red Flyer,1000,100,99.6,100,0,25.2,23.1,27.9,0.89,0.498,0,549,141
+"live with armor, before",Black Soldier,Southern Flyer,1000,100,99.6,100,0,21,18.9,23.6,0.926,0.579,0,487,103
+"live with armor, before",Black Soldier,Tropical Flyer,1000,100,99.6,100,0,28.4,26.4,31.2,0.861,0.435,0,599,172
+"live with armor, before",Black Soldier,Black Flyer,1000,100,99.6,100,0,31.8,28.6,34.8,0.863,0.376,0,631,177
+"live with armor, before",Red Flyer,Red Worker,1000,0,0,0.4,0,76.8,51.8,99,0,0,0.059,412,615
+"live with armor, before",Red Flyer,Southern Worker,1000,0.1,0,0.6,0,120.2,92,151.5,0.016,0,0.061,552,681
+"live with armor, before",Red Flyer,Tropical Worker,1000,0,0,0.4,0,43.7,41,64.4,0,0,0.078,321,576
+"live with armor, before",Red Flyer,Black Worker,1000,0,0,0.4,0,57.8,44.5,82.9,0,0,0.066,340,592
+"live with armor, before",Red Flyer,Red Soldier,1000,0,0,0.4,0,24.8,22.7,28.3,0,0,0.477,154,543
+"live with armor, before",Red Flyer,Southern Soldier,1000,0,0,0.4,0,29,26.8,32.4,0,0,0.447,193,549
+"live with armor, before",Red Flyer,Tropical Soldier,1000,0,0,0.4,0,23,21.1,25.5,0,0,0.517,137,549
+"live with armor, before",Red Flyer,Black Soldier,1000,0,0,0.4,0,25.2,23.1,27.9,0,0,0.498,141,549
+"live with armor, before",Red Flyer,Red Flyer,1000,49.7,46.6,52.8,1.3,216.8,192.1,248.4,0.073,0.029,0.029,810,810
+"live with armor, before",Red Flyer,Southern Flyer,1000,100,99.6,100,0,150.4,121,186.9,0.291,0.059,0,677,580
+"live with armor, before",Red Flyer,Tropical Flyer,1000,0,0,0.4,0,170.3,143.3,206.6,0,0,0.059,672,763
+"live with armor, before",Red Flyer,Black Flyer,1000,0,0,0.4,0.9,216.6,182.2,258,0,0.001,0.06,741,830
+"live with armor, before",Southern Flyer,Red Worker,1000,0,0,0.4,0,40,37.8,45.3,0,0,0.133,257,515
+"live with armor, before",Southern Flyer,Southern Worker,1000,0,0,0.4,0,47.9,44.1,66.9,0,0,0.083,336,532
+"live with armor, before",Southern Flyer,Tropical Worker,1000,0,0,0.4,0,36.9,33.8,39.8,0,0,0.205,225,511
+"live with armor, before",Southern Flyer,Black Worker,1000,0,0,0.4,0,39.8,37.1,43.7,0,0,0.178,232,514
+"live with armor, before",Southern Flyer,Red Soldier,1000,0,0,0.4,0,21.4,19.5,24,0,0,0.55,115,496
+"live with armor, before",Southern Flyer,Southern Soldier,1000,0,0,0.4,0,24.7,22.8,27.2,0,0,0.529,143,497
+"live with armor, before",Southern Flyer,Tropical Soldier,1000,0,0,0.4,0,19.5,17.1,22.2,0,0,0.591,101,489
+"live with armor, before",Southern Flyer,Black Soldier,1000,0,0,0.4,0,21,18.9,23.6,0,0,0.579,103,487
+"live with armor, before",Southern Flyer,Red Flyer,1000,0,0,0.4,0,150.4,121,186.9,0,0,0.059,580,677
+"live with armor, before",Southern Flyer,Southern Flyer,1000,52.7,49.6,55.8,1.1,203.7,172.2,242.8,0.07,0.032,0.028,743,742
+"live with armor, before",Southern Flyer,Tropical Flyer,1000,0,0,0.4,0,104.1,82,133.7,0,0,0.059,465,612
+"live with armor, before",Southern Flyer,Black Flyer,1000,0,0,0.4,0,133.4,106.4,170.1,0,0,0.06,502,656
+"live with armor, before",Tropical Flyer,Red Worker,1000,0,0,0.4,0,130.4,105.4,158.6,0,0,0.059,596,750
+"live with armor, before",Tropical Flyer,Southern Worker,1000,67.2,64.2,70,0.3,173.8,145.5,204.2,0.07,0.04,0.02,756,788
+"live with armor, before",Tropical Flyer,Tropical Worker,1000,0,0,0.4,0,86.6,70.6,114.5,0,0,0.059,467,686
+"live with armor, before",Tropical Flyer,Black Worker,1000,0,0,0.4,0,114.3,89.1,142.6,0,0,0.06,499,723
+"live with armor, before",Tropical Flyer,Red Soldier,1000,0,0,0.4,0,29,26.9,31.5,0,0,0.397,195,604
+"live with armor, before",Tropical Flyer,Southern Soldier,1000,0,0,0.4,0,34,31,36.7,0,0,0.365,243,609
+"live with armor, before",Tropical Flyer,Tropical Soldier,1000,0,0,0.4,0,26.5,24.3,29.2,0,0,0.447,171,603
+"live with armor, before",Tropical Flyer,Black Soldier,1000,0,0,0.4,0,28.4,26.4,31.2,0,0,0.435,172,599
+"live with armor, before",Tropical Flyer,Red Flyer,1000,100,99.6,100,0,170.3,143.3,206.6,0.253,0.059,0,763,672
+"live with armor, before",Tropical Flyer,Southern Flyer,1000,100,99.6,100,0,104.1,82,133.7,0.445,0.059,0,612,465
+"live with armor, before",Tropical Flyer,Tropical Flyer,1000,48.7,45.6,51.8,1.4,228.6,199.7,258,0.068,0.029,0.03,875,874
+"live with armor, before",Tropical Flyer,Black Flyer,1000,33.1,30.3,36.1,31.3,289.9,258.1,300.1,0.075,0.039,0.042,975,953
+"live with armor, before",Black Flyer,Red Worker,1000,0,0,0.4,0,180.7,155.6,212.3,0,0,0.059,684,852
+"live with armor, before",Black Flyer,Southern Worker,1000,84.7,82.3,86.8,1.7,228.4,182.1,272.6,0.098,0.052,0.009,845,869
+"live with armor, before",Black Flyer,Tropical Worker,1000,0,0,0.4,0,127.3,105.4,155.5,0,0,0.059,532,771
+"live with armor, before",Black Flyer,Black Worker,1000,0,0,0.4,0,161.5,136.4,193.2,0,0,0.06,576,820
+"live with armor, before",Black Flyer,Red Soldier,1000,0,0,0.4,0,31.5,29.4,35,0,0,0.342,196,628
+"live with armor, before",Black Flyer,Southern Soldier,1000,0,0,0.4,0,37.1,34.8,39.9,0,0,0.303,247,639
+"live with armor, before",Black Flyer,Tropical Soldier,1000,0,0,0.4,0,29.1,26.9,31.8,0,0,0.395,173,628
+"live with armor, before",Black Flyer,Black Soldier,1000,0,0,0.4,0,31.8,28.6,34.8,0,0,0.376,177,631
+"live with armor, before",Black Flyer,Red Flyer,1000,99.1,98.3,99.5,0.9,216.6,182.2,258,0.284,0.06,0.001,830,741
+"live with armor, before",Black Flyer,Southern Flyer,1000,100,99.6,100,0,133.4,106.4,170.1,0.48,0.06,0,656,502
+"live with armor, before",Black Flyer,Tropical Flyer,1000,35.6,32.7,38.6,31.3,289.9,258.1,300.1,0.082,0.042,0.039,953,975
+"live with armor, before",Black Flyer,Black Flyer,1000,0.1,0,0.6,99.4,300.1,300.1,300.1,0.158,0.065,0.065,944,947
+"live with armor, after",Red Worker,Red Worker,1000,47.9,44.8,51,2,117.6,92.6,149,0.078,0.028,0.03,687,687
+"live with armor, after",Red Worker,Southern Worker,1000,62.8,59.8,65.7,0.5,117.8,89.4,149,0.08,0.037,0.022,695,681
+"live with armor, after",Red Worker,Tropical Worker,1000,59.7,56.6,62.7,0,149.2,123.9,180.6,0.086,0.035,0.024,782,729
+"live with armor, after",Red Worker,Black Worker,1000,53.1,50,56.2,0.1,186.6,155,218.4,0.073,0.031,0.028,872,790
+"live with armor, after",Red Worker,Red Soldier,1000,0,0,0.4,0,28.9,25.3,32.3,0,0,0.4,269,577
+"live with armor, after",Red Worker,Southern Soldier,1000,0,0,0.4,0,28.6,26.1,32.9,0,0,0.396,276,574
+"live with armor, after",Red Worker,Tropical Soldier,1000,0,0,0.4,0,30.3,27.4,34.5,0,0,0.366,286,575
+"live with armor, after",Red Worker,Black Soldier,1000,0,0,0.4,0,32.4,29.4,36.3,0,0,0.358,302,578
+"live with armor, after",Red Worker,Red Flyer,1000,100,99.6,100,0,55,43.5,80.3,0.464,0.062,0,566,371
+"live with armor, after",Red Worker,Southern Flyer,1000,100,99.6,100,0,54.8,42,77,0.479,0.066,0,563,360
+"live with armor, after",Red Worker,Tropical Flyer,1000,100,99.6,100,0,83,58.3,105.3,0.465,0.059,0,637,405
+"live with armor, after",Red Worker,Black Flyer,1000,100,99.6,100,0,108.4,83.4,130.6,0.46,0.059,0,715,450
+"live with armor, after",Southern Worker,Red Worker,1000,36.7,33.8,39.7,0.5,117.8,89.4,149,0.068,0.022,0.037,681,695
+"live with armor, after",Southern Worker,Southern Worker,1000,48.1,45,51.2,1.7,117.6,92.5,148.8,0.078,0.028,0.03,687,688
+"live with armor, after",Southern Worker,Tropical Worker,1000,45.3,42.2,48.4,1,149.3,123.9,183.6,0.075,0.027,0.032,779,742
+"live with armor, after",Southern Worker,Black Worker,1000,43.7,40.7,46.8,0,183.9,145.6,218.1,0.067,0.026,0.034,857,791
+"live with armor, after",Southern Worker,Red Soldier,1000,0,0,0.4,0,28.5,25.7,31.7,0,0,0.406,263,576
+"live with armor, after",Southern Worker,Southern Soldier,1000,0,0,0.4,0,28.9,25.3,32.1,0,0,0.4,270,577
+"live with armor, after",Southern Worker,Tropical Soldier,1000,0,0,0.4,0,30.2,26.7,34.1,0,0,0.373,279,577
+"live with armor, after",Southern Worker,Black Soldier,1000,0,0,0.4,0,32,28.8,36.4,0,0,0.363,296,578
+"live with armor, after",Southern Worker,Red Flyer,1000,100,99.6,100,0,64.2,45.3,86.3,0.444,0.06,0,574,389
+"live with armor, after",Southern Worker,Southern Flyer,1000,100,99.6,100,0,58.2,43.5,80.2,0.461,0.062,0,569,375
+"live with armor, after",Southern Worker,Tropical Flyer,1000,100,99.6,100,0,86.4,67.4,108.5,0.445,0.059,0,646,425
+"live with armor, after",Southern Worker,Black Flyer,1000,100,99.6,100,0,117.6,96,142.8,0.443,0.059,0,728,472
+"live with armor, after",Tropical Worker,Red Worker,1000,40.3,37.3,43.4,0,149.2,123.9,180.6,0.07,0.024,0.035,729,782
+"live with armor, after",Tropical Worker,Southern Worker,1000,53.7,50.6,56.8,1,149.3,123.9,183.6,0.072,0.032,0.027,742,779
+"live with armor, after",Tropical Worker,Tropical Worker,1000,48.6,45.5,51.7,1.9,186.7,161.6,218.5,0.076,0.029,0.029,834,834
+"live with armor, after",Tropical Worker,Black Worker,1000,47.8,44.7,50.9,0.7,224.5,190.2,262.5,0.066,0.029,0.031,933,899
+"live with armor, after",Tropical Worker,Red Soldier,1000,0,0,0.4,0,30.8,27.9,33.9,0,0,0.361,271,619
+"live with armor, after",Tropical Worker,Southern Soldier,1000,0,0,0.4,0,31.1,28.7,34.1,0,0,0.353,279,622
+"live with armor, after",Tropical Worker,Tropical Soldier,1000,0,0,0.4,0,32.8,29.9,36.2,0,0,0.32,291,624
+"live with armor, after",Tropical Worker,Black Soldier,1000,0,0,0.4,0,35.2,31.9,38.9,0,0,0.307,309,626
+"live with armor, after",Tropical Worker,Red Flyer,1000,100,99.6,100,0,77.1,61.1,108.5,0.458,0.059,0,599,431
+"live with armor, after",Tropical Worker,Southern Flyer,1000,100,99.6,100,0,76.8,51.8,105.2,0.474,0.059,0,592,415
+"live with armor, after",Tropical Worker,Tropical Flyer,1000,100,99.6,100,0,108.2,83.2,136.5,0.471,0.059,0,676,464
+"live with armor, after",Tropical Worker,Black Flyer,1000,100,99.6,100,0,136.9,111.8,171.2,0.467,0.059,0,762,517
+"live with armor, after",Black Worker,Red Worker,1000,46.8,43.7,49.9,0.1,186.6,155,218.4,0.076,0.028,0.031,790,872
+"live with armor, after",Black Worker,Southern Worker,1000,56.3,53.2,59.3,0,183.9,145.6,218.1,0.094,0.034,0.026,791,857
+"live with armor, after",Black Worker,Tropical Worker,1000,51.5,48.4,54.6,0.7,224.5,190.2,262.5,0.081,0.031,0.029,899,933
+"live with armor, after",Black Worker,Black Worker,1000,41.5,38.5,44.6,20.3,271.6,230.8,300.1,0.076,0.037,0.035,1001,999
+"live with armor, after",Black Worker,Red Soldier,1000,0,0,0.4,0,33.2,30.6,36.2,0,0,0.311,276,666
+"live with armor, after",Black Worker,Southern Soldier,1000,0,0,0.4,0,33.8,31.1,37,0,0,0.302,285,667
+"live with armor, after",Black Worker,Tropical Soldier,1000,0,0,0.4,0,35.3,32.7,38.6,0,0,0.267,296,669
+"live with armor, after",Black Worker,Black Soldier,1000,0,0,0.4,0,37.6,34.6,41.1,0,0,0.258,312,670
+"live with armor, after",Black Worker,Red Flyer,1000,100,99.6,100,0,92.6,70.5,130.1,0.477,0.06,0,624,466
+"live with armor, after",Black Worker,Southern Flyer,1000,100,99.6,100,0,89.3,64,120.9,0.494,0.06,0,616,449
+"live with armor, after",Black Worker,Tropical Flyer,1000,100,99.6,100,0,123.8,98.7,155.4,0.49,0.06,0,704,502
+"live with armor, after",Black Worker,Black Flyer,1000,100,99.6,100,0,161.5,136.2,193.1,0.487,0.06,0,795,560
+"live with armor, after",Red Soldier,Red Worker,1000,100,99.6,100,0,28.9,25.3,32.3,0.692,0.4,0,577,269
+"live with armor, after",Red Soldier,Southern Worker,1000,100,99.6,100,0,28.5,25.7,31.7,0.7,0.406,0,576,263
+"live with armor, after",Red Soldier,Tropical Worker,1000,100,99.6,100,0,30.8,27.9,33.9,0.694,0.361,0,619,271
+"live with armor, after",Red Soldier,Black Worker,1000,100,99.6,100,0,33.2,30.6,36.2,0.694,0.311,0,666,276
+"live with armor, after",Red Soldier,Red Soldier,1000,47.4,44.3,50.5,1.1,45.3,42.7,59.2,0.071,0.039,0.042,761,763
+"live with armor, after",Red Soldier,Southern Soldier,1000,60.4,57.3,63.4,1.1,45,42,56.6,0.08,0.056,0.031,769,751
+"live with armor, after",Red Soldier,Tropical Soldier,1000,49.6,46.5,52.7,1.3,56.7,45.7,75.7,0.07,0.03,0.03,839,786
+"live with armor, after",Red Soldier,Black Soldier,1000,30,27.2,32.9,0.3,73.3,56,89.8,0.051,0.018,0.043,893,826
+"live with armor, after",Red Soldier,Red Flyer,1000,100,99.6,100,0,23.7,21.9,26.1,0.856,0.503,0,519,146
+"live with armor, after",Red Soldier,Southern Flyer,1000,100,99.6,100,0,23.2,21.2,26.9,0.857,0.506,0,517,145
+"live with armor, after",Red Soldier,Tropical Flyer,1000,100,99.6,100,0,25.5,23.6,28,0.857,0.467,0,557,148
+"live with armor, after",Red Soldier,Black Flyer,1000,100,99.6,100,0,27.7,25,30.2,0.86,0.428,0,600,150
+"live with armor, after",Southern Soldier,Red Worker,1000,100,99.6,100,0,28.6,26.1,32.9,0.683,0.396,0,574,276
+"live with armor, after",Southern Soldier,Southern Worker,1000,100,99.6,100,0,28.9,25.3,32.1,0.69,0.4,0,577,270
+"live with armor, after",Southern Soldier,Tropical Worker,1000,100,99.6,100,0,31.1,28.7,34.1,0.684,0.353,0,622,279
+"live with armor, after",Southern Soldier,Black Worker,1000,100,99.6,100,0,33.8,31.1,37,0.683,0.302,0,667,285
+"live with armor, after",Southern Soldier,Red Soldier,1000,38.5,35.5,41.6,1.1,45,42,56.6,0.063,0.031,0.056,751,769
+"live with armor, after",Southern Soldier,Southern Soldier,1000,47,43.9,50.1,1.9,45,41.8,56.3,0.069,0.039,0.045,761,763
+"live with armor, after",Southern Soldier,Tropical Soldier,1000,33.6,30.7,36.6,1.6,59,45.1,75.6,0.065,0.02,0.042,822,793
+"live with armor, after",Southern Soldier,Black Soldier,1000,19,16.7,21.5,0,70,48.3,92,0.049,0.011,0.051,871,826
+"live with armor, after",Southern Soldier,Red Flyer,1000,100,99.6,100,0,24.3,22.3,26.7,0.848,0.492,0,524,153
+"live with armor, after",Southern Soldier,Southern Flyer,1000,100,99.6,100,0,23.7,21.9,26.1,0.853,0.502,0,518,148
+"live with armor, after",Southern Soldier,Tropical Flyer,1000,100,99.6,100,0,26,24.1,28.5,0.85,0.457,0,563,155
+"live with armor, after",Southern Soldier,Black Flyer,1000,100,99.6,100,0,27.6,25.6,30.8,0.854,0.423,0,596,155
+"live with armor, after",Tropical Soldier,Red Worker,1000,100,99.6,100,0,30.3,27.4,34.5,0.696,0.366,0,575,286
+"live with armor, after",Tropical Soldier,Southern Worker,1000,100,99.6,100,0,30.2,26.7,34.1,0.704,0.373,0,577,279
+"live with armor, after",Tropical Soldier,Tropical Worker,1000,100,99.6,100,0,32.8,29.9,36.2,0.695,0.32,0,624,291
+"live with armor, after",Tropical Soldier,Black Worker,1000,100,99.6,100,0,35.3,32.7,38.6,0.696,0.267,0,669,296
+"live with armor, after",Tropical Soldier,Red Soldier,1000,49.1,46,52.2,1.3,56.7,45.7,75.7,0.069,0.03,0.03,786,839
+"live with armor, after",Tropical Soldier,Southern Soldier,1000,64.8,61.8,67.7,1.6,59,45.1,75.6,0.08,0.042,0.02,793,822
+"live with armor, after",Tropical Soldier,Tropical Soldier,1000,47.7,44.6,50.8,1.3,78.5,59.4,95,0.071,0.028,0.03,873,875
+"live with armor, after",Tropical Soldier,Black Soldier,1000,34.1,31.2,37.1,0.1,94.7,75.9,114.2,0.05,0.02,0.04,940,922
+"live with armor, after",Tropical Soldier,Red Flyer,1000,100,99.6,100,0,25,22.9,28.7,0.854,0.469,0,520,158
+"live with armor, after",Tropical Soldier,Southern Flyer,1000,100,99.6,100,0,25.4,23.1,27.9,0.856,0.47,0,524,157
+"live with armor, after",Tropical Soldier,Tropical Flyer,1000,100,99.6,100,0,27.6,24.6,30.1,0.856,0.429,0,565,161
+"live with armor, after",Tropical Soldier,Black Flyer,1000,100,99.6,100,0,29,26.9,31.5,0.86,0.396,0,598,161
+"live with armor, after",Black Soldier,Red Worker,1000,100,99.6,100,0,32.4,29.4,36.3,0.702,0.358,0,578,302
+"live with armor, after",Black Soldier,Southern Worker,1000,100,99.6,100,0,32,28.8,36.4,0.709,0.363,0,578,296
+"live with armor, after",Black Soldier,Tropical Worker,1000,100,99.6,100,0,35.2,31.9,38.9,0.699,0.307,0,626,309
+"live with armor, after",Black Soldier,Black Worker,1000,100,99.6,100,0,37.6,34.6,41.1,0.702,0.258,0,670,312
+"live with armor, after",Black Soldier,Red Soldier,1000,69.7,66.8,72.5,0.3,73.3,56,89.8,0.092,0.043,0.018,826,893
+"live with armor, after",Black Soldier,Southern Soldier,1000,81,78.5,83.3,0,70,48.3,92,0.104,0.051,0.011,826,871
+"live with armor, after",Black Soldier,Tropical Soldier,1000,65.8,62.8,68.7,0.1,94.7,75.9,114.2,0.091,0.04,0.02,922,940
+"live with armor, after",Black Soldier,Black Soldier,1000,50.7,47.6,53.8,1.7,116.9,97.7,133.6,0.066,0.031,0.029,1007,1005
+"live with armor, after",Black Soldier,Red Flyer,1000,100,99.6,100,0,26.9,24.6,29.7,0.858,0.464,0,522,166
+"live with armor, after",Black Soldier,Southern Flyer,1000,100,99.6,100,0,26.3,24,30.2,0.861,0.47,0,521,164
+"live with armor, after",Black Soldier,Tropical Flyer,1000,100,99.6,100,0,28.4,26.2,32.3,0.861,0.43,0,561,167
+"live with armor, after",Black Soldier,Black Flyer,1000,100,99.6,100,0,31,28.9,33.9,0.863,0.384,0,602,170
+"live with armor, after",Red Flyer,Red Worker,1000,0,0,0.4,0,55,43.5,80.3,0,0,0.062,371,566
+"live with armor, after",Red Flyer,Southern Worker,1000,0,0,0.4,0,64.2,45.3,86.3,0,0,0.06,389,574
+"live with armor, after",Red Flyer,Tropical Worker,1000,0,0,0.4,0,77.1,61.1,108.5,0,0,0.059,431,599
+"live with armor, after",Red Flyer,Black Worker,1000,0,0,0.4,0,92.6,70.5,130.1,0,0,0.06,466,624
+"live with armor, after",Red Flyer,Red Soldier,1000,0,0,0.4,0,23.7,21.9,26.1,0,0,0.503,146,519
+"live with armor, after",Red Flyer,Southern Soldier,1000,0,0,0.4,0,24.3,22.3,26.7,0,0,0.492,153,524
+"live with armor, after",Red Flyer,Tropical Soldier,1000,0,0,0.4,0,25,22.9,28.7,0,0,0.469,158,520
+"live with armor, after",Red Flyer,Black Soldier,1000,0,0,0.4,0,26.9,24.6,29.7,0,0,0.464,166,522
+"live with armor, after",Red Flyer,Red Flyer,1000,51.9,48.8,55,0.9,194.6,170,223.7,0.072,0.031,0.028,751,749
+"live with armor, after",Red Flyer,Southern Flyer,1000,60.4,57.3,63.4,0.5,194.6,167.7,224,0.076,0.036,0.023,757,747
+"live with armor, after",Red Flyer,Tropical Flyer,1000,69.8,66.9,72.6,0.5,231.3,202,260.8,0.086,0.041,0.018,851,793
+"live with armor, after",Red Flyer,Black Flyer,1000,65.6,62.6,68.5,14.3,272.4,238.4,300.1,0.095,0.048,0.021,944,845
+"live with armor, after",Southern Flyer,Red Worker,1000,0,0,0.4,0,54.8,42,77,0,0,0.066,360,563
+"live with armor, after",Southern Flyer,Southern Worker,1000,0,0,0.4,0,58.2,43.5,80.2,0,0,0.062,375,569
+"live with armor, after",Southern Flyer,Tropical Worker,1000,0,0,0.4,0,76.8,51.8,105.2,0,0,0.059,415,592
+"live with armor, after",Southern Flyer,Black Worker,1000,0,0,0.4,0,89.3,64,120.9,0,0,0.06,449,616
+"live with armor, after",Southern Flyer,Red Soldier,1000,0,0,0.4,0,23.2,21.2,26.9,0,0,0.506,145,517
+"live with armor, after",Southern Flyer,Southern Soldier,1000,0,0,0.4,0,23.7,21.9,26.1,0,0,0.502,148,518
+"live with armor, after",Southern Flyer,Tropical Soldier,1000,0,0,0.4,0,25.4,23.1,27.9,0,0,0.47,157,524
+"live with armor, after",Southern Flyer,Black Soldier,1000,0,0,0.4,0,26.3,24,30.2,0,0,0.47,164,521
+"live with armor, after",Southern Flyer,Red Flyer,1000,39.1,36.1,42.2,0.5,194.6,167.7,224,0.066,0.023,0.036,747,757
+"live with armor, after",Southern Flyer,Southern Flyer,1000,49.5,46.4,52.6,1.2,196.9,172.2,226.4,0.069,0.029,0.029,756,757
+"live with armor, after",Southern Flyer,Tropical Flyer,1000,53.8,50.7,56.9,2,236,204.2,265.7,0.074,0.033,0.027,851,809
+"live with armor, after",Southern Flyer,Black Flyer,1000,48.5,45.4,51.6,19.4,277.3,243.5,300.1,0.078,0.041,0.032,946,863
+"live with armor, after",Tropical Flyer,Red Worker,1000,0,0,0.4,0,83,58.3,105.3,0,0,0.059,405,637
+"live with armor, after",Tropical Flyer,Southern Worker,1000,0,0,0.4,0,86.4,67.4,108.5,0,0,0.059,425,646
+"live with armor, after",Tropical Flyer,Tropical Worker,1000,0,0,0.4,0,108.2,83.2,136.5,0,0,0.059,464,676
+"live with armor, after",Tropical Flyer,Black Worker,1000,0,0,0.4,0,123.8,98.7,155.4,0,0,0.06,502,704
+"live with armor, after",Tropical Flyer,Red Soldier,1000,0,0,0.4,0,25.5,23.6,28,0,0,0.467,148,557
+"live with armor, after",Tropical Flyer,Southern Soldier,1000,0,0,0.4,0,26,24.1,28.5,0,0,0.457,155,563
+"live with armor, after",Tropical Flyer,Tropical Soldier,1000,0,0,0.4,0,27.6,24.6,30.1,0,0,0.429,161,565
+"live with armor, after",Tropical Flyer,Black Soldier,1000,0,0,0.4,0,28.4,26.2,32.3,0,0,0.43,167,561
+"live with armor, after",Tropical Flyer,Red Flyer,1000,29.7,26.9,32.6,0.5,231.3,202,260.8,0.06,0.018,0.041,793,851
+"live with armor, after",Tropical Flyer,Southern Flyer,1000,44.2,41.1,47.3,2,236,204.2,265.7,0.067,0.027,0.033,809,851
+"live with armor, after",Tropical Flyer,Tropical Flyer,1000,41.2,38.2,44.3,18.3,277.7,245.6,300.1,0.075,0.035,0.035,904,903
+"live with armor, after",Tropical Flyer,Black Flyer,1000,13.9,11.9,16.2,76.7,300.1,287.3,300.1,0.107,0.056,0.056,956,912
+"live with armor, after",Black Flyer,Red Worker,1000,0,0,0.4,0,108.4,83.4,130.6,0,0,0.059,450,715
+"live with armor, after",Black Flyer,Southern Worker,1000,0,0,0.4,0,117.6,96,142.8,0,0,0.059,472,728
+"live with armor, after",Black Flyer,Tropical Worker,1000,0,0,0.4,0,136.9,111.8,171.2,0,0,0.059,517,762
+"live with armor, after",Black Flyer,Black Worker,1000,0,0,0.4,0,161.5,136.2,193.1,0,0,0.06,560,795
+"live with armor, after",Black Flyer,Red Soldier,1000,0,0,0.4,0,27.7,25,30.2,0,0,0.428,150,600
+"live with armor, after",Black Flyer,Southern Soldier,1000,0,0,0.4,0,27.6,25.6,30.8,0,0,0.423,155,596
+"live with armor, after",Black Flyer,Tropical Soldier,1000,0,0,0.4,0,29,26.9,31.5,0,0,0.396,161,598
+"live with armor, after",Black Flyer,Black Soldier,1000,0,0,0.4,0,31,28.9,33.9,0,0,0.384,170,602
+"live with armor, after",Black Flyer,Red Flyer,1000,20.1,17.7,22.7,14.3,272.4,238.4,300.1,0.066,0.021,0.048,845,944
+"live with armor, after",Black Flyer,Southern Flyer,1000,32.1,29.3,35.1,19.4,277.3,243.5,300.1,0.07,0.032,0.041,863,946
+"live with armor, after",Black Flyer,Tropical Flyer,1000,9.4,7.7,11.4,76.7,300.1,287.3,300.1,0.105,0.056,0.056,912,956
+"live with armor, after",Black Flyer,Black Flyer,1000,0.3,0.1,0.9,99.7,300.1,300.1,300.1,0.16,0.065,0.065,916,919
+"workbook, before",Red Worker,Red Worker,1000,50.7,47.6,53.8,0.9,16.1,14.1,18.1,0.142,0.071,0.071,959,958
+"workbook, before",Red Worker,Southern Worker,1000,89.8,87.8,91.5,0.3,14.6,12,17.4,0.253,0.146,0.023,935,790
+"workbook, before",Red Worker,Tropical Worker,1000,19.1,16.8,21.7,0.4,16,13.4,18.4,0.114,0.036,0.092,938,1023
+"workbook, before",Red Worker,Black Worker,1000,17,14.8,19.5,0.1,17.3,14.6,20,0.102,0.024,0.067,965,1028
+"workbook, before",Red Worker,Red Soldier,1000,0.1,0,0.6,0,11.8,9.8,15.1,0.214,0,0.249,642,1063
+"workbook, before",Red Worker,Southern Soldier,1000,0.6,0.3,1.3,0,13.5,11.4,16.5,0.038,0.001,0.198,755,1060
+"workbook, before",Red Worker,Tropical Soldier,1000,0,0,0.4,0,11.4,9.6,14.4,0,0,0.275,584,1073
+"workbook, before",Red Worker,Black Soldier,1000,0,0,0.4,0,11.9,9.8,15.4,0,0,0.236,604,1069
+"workbook, before",Red Worker,Red Flyer,1000,85.5,83.2,87.5,0.1,15.1,13.1,18.2,0.23,0.122,0.032,931,822
+"workbook, before",Red Worker,Southern Flyer,1000,98.7,97.8,99.2,0.2,13.2,11.3,16.4,0.371,0.201,0.003,856,647
+"workbook, before",Red Worker,Tropical Flyer,1000,57,53.9,60,0.9,16.5,14.7,18.6,0.153,0.067,0.059,970,942
+"workbook, before",Red Worker,Black Flyer,1000,54.9,51.8,58,0.6,18,16.3,20.4,0.152,0.056,0.046,1004,945
+"workbook, before",Southern Worker,Red Worker,1000,9.9,8.2,11.9,0.3,14.6,12,17.4,0.093,0.023,0.146,790,935
+"workbook, before",Southern Worker,Southern Worker,1000,49.5,46.4,52.6,0.8,14.8,13.5,17.4,0.142,0.079,0.076,870,867
+"workbook, before",Southern Worker,Tropical Worker,1000,2.1,1.4,3.2,0,13.3,11.4,16.6,0.113,0.005,0.185,727,952
+"workbook, before",Southern Worker,Black Worker,1000,2.2,1.5,3.3,0.1,14.7,12.4,18.2,0.091,0.005,0.139,758,948
+"workbook, before",Southern Worker,Red Soldier,1000,0,0,0.4,0,9.9,8.3,13.2,0,0,0.321,496,966
+"workbook, before",Southern Worker,Southern Soldier,1000,0.1,0,0.6,0,11.4,9.7,14.4,0.111,0,0.269,583,965
+"workbook, before",Southern Worker,Tropical Soldier,1000,0,0,0.4,0,9.7,7.7,12.8,0,0,0.36,448,975
+"workbook, before",Southern Worker,Black Soldier,1000,0,0,0.4,0,9.9,7.9,13.3,0,0,0.314,464,970
+"workbook, before",Southern Worker,Red Flyer,1000,45.2,42.1,48.3,0.4,15.6,13.9,18,0.126,0.068,0.076,860,880
+"workbook, before",Southern Worker,Southern Flyer,1000,85.7,83.4,87.7,0.7,14.6,12.9,17.2,0.232,0.143,0.032,838,738
+"workbook, before",Southern Worker,Tropical Flyer,1000,14.6,12.5,16.9,0.2,15.6,13.2,18.4,0.089,0.027,0.107,823,931
+"workbook, before",Southern Worker,Black Flyer,1000,15.4,13.3,17.8,0.3,16.8,13.9,19.9,0.102,0.026,0.077,857,928
+"workbook, before",Tropical Worker,Red Worker,1000,80.5,77.9,82.8,0.4,16,13.4,18.4,0.207,0.092,0.036,1023,938
+"workbook, before",Tropical Worker,Southern Worker,1000,97.9,96.8,98.6,0,13.3,11.4,16.6,0.359,0.185,0.005,952,727
+"workbook, before",Tropical Worker,Tropical Worker,1000,50.6,47.5,53.7,0.4,16.7,14.8,19,0.138,0.057,0.056,1057,1056
+"workbook, before",Tropical Worker,Black Worker,1000,48.5,45.4,51.6,0.2,18.4,16.4,20.8,0.145,0.05,0.043,1093,1057
+"workbook, before",Tropical Worker,Red Soldier,1000,0.6,0.3,1.3,0,13.7,11.5,17.1,0.049,0.002,0.18,787,1163
+"workbook, before",Tropical Worker,Southern Soldier,1000,8,6.5,9.8,0.1,15.6,13.4,18.7,0.094,0.014,0.11,935,1147
+"workbook, before",Tropical Worker,Tropical Soldier,1000,0,0,0.4,0,13.1,10.8,16.4,0,0,0.214,715,1167
+"workbook, before",Tropical Worker,Black Soldier,1000,0.2,0.1,0.7,0,13.7,11.5,17.4,0.057,0,0.176,732,1165
+"workbook, before",Tropical Worker,Red Flyer,1000,96.8,95.5,97.7,0,14.5,12.1,18.1,0.338,0.153,0.008,948,755
+"workbook, before",Tropical Worker,Southern Flyer,1000,99.7,99.1,99.9,0,12.7,9.8,15.6,0.483,0.238,0.001,864,582
+"workbook, before",Tropical Worker,Tropical Flyer,1000,84.4,82,86.5,0.2,16.3,13.7,19.3,0.239,0.094,0.027,1019,898
+"workbook, before",Tropical Worker,Black Flyer,1000,82.1,79.6,84.4,0.2,18,15.1,20.9,0.227,0.064,0.025,1062,917
+"workbook, before",Black Worker,Red Worker,1000,82.9,80.4,85.1,0.1,17.3,14.6,20,0.217,0.067,0.024,1028,965
+"workbook, before",Black Worker,Southern Worker,1000,97.7,96.6,98.5,0.1,14.7,12.4,18.2,0.362,0.139,0.005,948,758
+"workbook, before",Black Worker,Tropical Worker,1000,51.3,48.2,54.4,0.2,18.4,16.4,20.8,0.153,0.043,0.05,1057,1093
+"workbook, before",Black Worker,Black Worker,1000,53,49.9,56.1,0.2,20,18,22.6,0.148,0.04,0.036,1102,1093
+"workbook, before",Black Worker,Red Soldier,1000,0.4,0.2,1,0,14.8,13.1,18.4,0.054,0.001,0.134,794,1212
+"workbook, before",Black Worker,Southern Soldier,1000,7.8,6.3,9.6,0,16.8,14.7,20.1,0.085,0.01,0.094,926,1196
+"workbook, before",Black Worker,Tropical Soldier,1000,0,0,0.4,0,13.9,11.6,17.4,0,0,0.178,721,1216
+"workbook, before",Black Worker,Black Soldier,1000,0.1,0,0.6,0,15,13.1,19.6,0.012,0,0.122,754,1215
+"workbook, before",Black Worker,Red Flyer,1000,96.3,94.9,97.3,0.1,15.3,13.1,19.8,0.337,0.11,0.01,945,794
+"workbook, before",Black Worker,Southern Flyer,1000,99.7,99.1,99.9,0,13.2,11.3,16.6,0.479,0.186,0.001,860,614
+"workbook, before",Black Worker,Tropical Flyer,1000,83.3,80.9,85.5,0,17.7,14.8,21.3,0.24,0.065,0.028,1019,942
+"workbook, before",Black Worker,Black Flyer,1000,83.7,81.3,85.9,0.3,19.4,16.4,22.4,0.235,0.052,0.023,1061,946
+"workbook, before",Red Soldier,Red Worker,1000,99.9,99.4,100,0,11.8,9.8,15.1,0.534,0.249,0,1063,642
+"workbook, before",Red Soldier,Southern Worker,1000,100,99.6,100,0,9.9,8.3,13.2,0.64,0.321,0,966,496
+"workbook, before",Red Soldier,Tropical Worker,1000,99.4,98.7,99.7,0,13.7,11.5,17.1,0.43,0.18,0.002,1163,787
+"workbook, before",Red Soldier,Black Worker,1000,99.6,99,99.8,0,14.8,13.1,18.4,0.425,0.134,0.001,1212,794
+"workbook, before",Red Soldier,Red Soldier,1000,49.2,46.1,52.3,0.2,18.3,16.4,20.8,0.145,0.047,0.047,1290,1292
+"workbook, before",Red Soldier,Southern Soldier,1000,87.8,85.6,89.7,0,16.6,13.8,19.9,0.251,0.081,0.02,1260,1072
+"workbook, before",Red Soldier,Tropical Soldier,1000,19.3,17,21.9,0.1,18.3,15.2,21.3,0.103,0.023,0.06,1253,1379
+"workbook, before",Red Soldier,Black Soldier,1000,18.3,16,20.8,0,19.9,16.6,23.4,0.114,0.023,0.047,1286,1378
+"workbook, before",Red Soldier,Red Flyer,1000,100,99.6,100,0,11.2,9.3,13.7,0.626,0.296,0,964,515
+"workbook, before",Red Soldier,Southern Flyer,1000,100,99.6,100,0,9.6,7.6,11.8,0.71,0.372,0,878,400
+"workbook, before",Red Soldier,Tropical Flyer,1000,100,99.6,100,0,13,9.9,15.8,0.545,0.23,0,1050,627
+"workbook, before",Red Soldier,Black Flyer,1000,100,99.6,100,0,13.4,11.4,16.6,0.543,0.2,0,1096,631
+"workbook, before",Southern Soldier,Red Worker,1000,99.4,98.7,99.7,0,13.5,11.4,16.5,0.392,0.198,0.001,1060,755
+"workbook, before",Southern Soldier,Southern Worker,1000,99.9,99.4,100,0,11.4,9.7,14.4,0.53,0.269,0,965,583
+"workbook, before",Southern Soldier,Tropical Worker,1000,91.9,90,93.4,0.1,15.6,13.4,18.7,0.266,0.11,0.014,1147,935
+"workbook, before",Southern Soldier,Black Worker,1000,92.2,90.4,93.7,0,16.8,14.7,20.1,0.275,0.094,0.01,1196,926
+"workbook, before",Southern Soldier,Red Soldier,1000,12.2,10.3,14.4,0,16.6,13.8,19.9,0.094,0.02,0.081,1072,1260
+"workbook, before",Southern Soldier,Southern Soldier,1000,49.9,46.8,53,0.5,17.2,14.9,19.5,0.146,0.054,0.058,1163,1162
+"workbook, before",Southern Soldier,Tropical Soldier,1000,3,2.1,4.3,0,14.9,13,19.9,0.098,0.007,0.118,975,1276
+"workbook, before",Southern Soldier,Black Soldier,1000,2.9,2,4.1,0,16.5,13.8,21.3,0.099,0.006,0.075,1005,1277
+"workbook, before",Southern Soldier,Red Flyer,1000,99.9,99.4,100,0,12.7,9.9,15,0.506,0.246,0,957,612
+"workbook, before",Southern Soldier,Southern Flyer,1000,100,99.6,100,0,10.5,9.1,13.4,0.617,0.313,0,867,476
+"workbook, before",Southern Soldier,Tropical Flyer,1000,99.1,98.3,99.5,0.1,13.7,11.6,17.3,0.412,0.185,0.002,1043,732
+"workbook, before",Southern Soldier,Black Flyer,1000,99.4,98.7,99.7,0,15,13.1,18.8,0.402,0.139,0.001,1091,745
+"workbook, before",Tropical Soldier,Red Worker,1000,100,99.6,100,0,11.4,9.6,14.4,0.614,0.275,0,1073,584
+"workbook, before",Tropical Soldier,Southern Worker,1000,100,99.6,100,0,9.7,7.7,12.8,0.705,0.36,0,975,448
+"workbook, before",Tropical Soldier,Tropical Worker,1000,100,99.6,100,0,13.1,10.8,16.4,0.527,0.214,0,1167,715
+"workbook, before",Tropical Soldier,Black Worker,1000,100,99.6,100,0,13.9,11.6,17.4,0.524,0.178,0,1216,721
+"workbook, before",Tropical Soldier,Red Soldier,1000,80.6,78,82.9,0.1,18.3,15.2,21.3,0.215,0.06,0.023,1379,1253
+"workbook, before",Tropical Soldier,Southern Soldier,1000,97,95.7,97.9,0,14.9,13,19.9,0.365,0.118,0.007,1276,975
+"workbook, before",Tropical Soldier,Tropical Soldier,1000,51.2,48.1,54.3,0.1,19.4,17.4,21.9,0.149,0.042,0.039,1416,1411
+"workbook, before",Tropical Soldier,Black Soldier,1000,49.3,46.2,52.4,0,21.5,18.5,23.9,0.155,0.035,0.029,1464,1414
+"workbook, before",Tropical Soldier,Red Flyer,1000,100,99.6,100,0,9.8,7.8,13.1,0.691,0.326,0,968,469
+"workbook, before",Tropical Soldier,Southern Flyer,1000,100,99.6,100,0,9,6.3,11.4,0.763,0.407,0,878,361
+"workbook, before",Tropical Soldier,Tropical Flyer,1000,100,99.6,100,0,11.5,9.6,14.7,0.626,0.261,0,1059,567
+"workbook, before",Tropical Soldier,Black Flyer,1000,100,99.6,100,0,13,10.2,15.8,0.622,0.233,0,1099,574
+"workbook, before",Black Soldier,Red Worker,1000,100,99.6,100,0,11.9,9.8,15.4,0.619,0.236,0,1069,604
+"workbook, before",Black Soldier,Southern Worker,1000,100,99.6,100,0,9.9,7.9,13.3,0.708,0.314,0,970,464
+"workbook, before",Black Soldier,Tropical Worker,1000,99.8,99.3,99.9,0,13.7,11.5,17.4,0.539,0.176,0,1165,732
+"workbook, before",Black Soldier,Black Worker,1000,99.9,99.4,100,0,15,13.1,19.6,0.524,0.122,0,1215,754
+"workbook, before",Black Soldier,Red Soldier,1000,81.7,79.2,84,0,19.9,16.6,23.4,0.23,0.047,0.023,1378,1286
+"workbook, before",Black Soldier,Southern Soldier,1000,97.1,95.9,98,0,16.5,13.8,21.3,0.375,0.075,0.006,1277,1005
+"workbook, before",Black Soldier,Tropical Soldier,1000,50.7,47.6,53.8,0,21.5,18.5,23.9,0.165,0.029,0.035,1414,1464
+"workbook, before",Black Soldier,Black Soldier,1000,50.9,47.8,54,0,23.4,20.6,26.4,0.165,0.027,0.024,1474,1465
+"workbook, before",Black Soldier,Red Flyer,1000,100,99.6,100,0,11.2,9.2,13.7,0.697,0.287,0,962,480
+"workbook, before",Black Soldier,Southern Flyer,1000,100,99.6,100,0,9.6,7.6,12.8,0.763,0.366,0,877,377
+"workbook, before",Black Soldier,Tropical Flyer,1000,100,99.6,100,0,12.8,9.9,15.8,0.634,0.23,0,1054,581
+"workbook, before",Black Soldier,Black Flyer,1000,100,99.6,100,0,13.6,11.4,16.8,0.619,0.181,0,1100,605
+"workbook, before",Red Flyer,Red Worker,1000,14.4,12.4,16.7,0.1,15.1,13.1,18.2,0.086,0.032,0.122,822,931
+"workbook, before",Red Flyer,Southern Worker,1000,54.4,51.3,57.5,0.4,15.6,13.9,18,0.139,0.076,0.068,880,860
+"workbook, before",Red Flyer,Tropical Worker,1000,3.2,2.3,4.5,0,14.5,12.1,18.1,0.064,0.008,0.153,755,948
+"workbook, before",Red Flyer,Black Worker,1000,3.6,2.6,4.9,0.1,15.3,13.1,19.8,0.079,0.01,0.11,794,945
+"workbook, before",Red Flyer,Red Soldier,1000,0,0,0.4,0,11.2,9.3,13.7,0,0,0.296,515,964
+"workbook, before",Red Flyer,Southern Soldier,1000,0.1,0,0.6,0,12.7,9.9,15,0.042,0,0.246,612,957
+"workbook, before",Red Flyer,Tropical Soldier,1000,0,0,0.4,0,9.8,7.8,13.1,0,0,0.326,469,968
+"workbook, before",Red Flyer,Black Soldier,1000,0,0,0.4,0,11.2,9.2,13.7,0,0,0.287,480,962
+"workbook, before",Red Flyer,Red Flyer,1000,50.1,47,53.2,0.5,16.4,14.6,18.5,0.14,0.07,0.073,865,867
+"workbook, before",Red Flyer,Southern Flyer,1000,89,86.9,90.8,0.3,14.8,13,17.9,0.248,0.139,0.025,842,719
+"workbook, before",Red Flyer,Tropical Flyer,1000,15.5,13.4,17.9,0.1,16.4,13.8,19,0.099,0.026,0.103,830,927
+"workbook, before",Red Flyer,Black Flyer,1000,22.6,20.1,25.3,0,17.7,14.9,20.7,0.105,0.038,0.072,878,918
+"workbook, before",Southern Flyer,Red Worker,1000,1.1,0.6,2,0.2,13.2,11.3,16.4,0.072,0.003,0.201,647,856
+"workbook, before",Southern Flyer,Southern Worker,1000,13.6,11.6,15.9,0.7,14.6,12.9,17.2,0.102,0.032,0.143,738,838
+"workbook, before",Southern Flyer,Tropical Worker,1000,0.3,0.1,0.9,0,12.7,9.8,15.6,0.16,0.001,0.238,582,864
+"workbook, before",Southern Flyer,Black Worker,1000,0.3,0.1,0.9,0,13.2,11.3,16.6,0.046,0.001,0.186,614,860
+"workbook, before",Southern Flyer,Red Soldier,1000,0,0,0.4,0,9.6,7.6,11.8,0,0,0.372,400,878
+"workbook, before",Southern Flyer,Southern Soldier,1000,0,0,0.4,0,10.5,9.1,13.4,0,0,0.313,476,867
+"workbook, before",Southern Flyer,Tropical Soldier,1000,0,0,0.4,0,9,6.3,11.4,0,0,0.407,361,878
+"workbook, before",Southern Flyer,Black Soldier,1000,0,0,0.4,0,9.6,7.6,12.8,0,0,0.366,377,877
+"workbook, before",Southern Flyer,Red Flyer,1000,10.7,8.9,12.8,0.3,14.8,13,17.9,0.097,0.025,0.139,719,842
+"workbook, before",Southern Flyer,Southern Flyer,1000,49.8,46.7,52.9,1.3,15.4,13.8,18,0.146,0.089,0.079,784,778
+"workbook, before",Southern Flyer,Tropical Flyer,1000,2.6,1.8,3.8,0,13.8,11.6,17.6,0.076,0.008,0.18,663,854
+"workbook, before",Southern Flyer,Black Flyer,1000,2.5,1.7,3.7,0,15,13,19.4,0.075,0.008,0.125,699,853
+"workbook, before",Tropical Flyer,Red Worker,1000,42.1,39.1,45.2,0.9,16.5,14.7,18.6,0.129,0.059,0.067,942,970
+"workbook, before",Tropical Flyer,Southern Worker,1000,85.2,82.9,87.3,0.2,15.6,13.2,18.4,0.221,0.107,0.027,931,823
+"workbook, before",Tropical Flyer,Tropical Worker,1000,15.4,13.3,17.8,0.2,16.3,13.7,19.3,0.097,0.027,0.094,898,1019
+"workbook, before",Tropical Flyer,Black Worker,1000,16.7,14.5,19.1,0,17.7,14.8,21.3,0.096,0.028,0.065,942,1019
+"workbook, before",Tropical Flyer,Red Soldier,1000,0,0,0.4,0,13,9.9,15.8,0,0,0.23,627,1050
+"workbook, before",Tropical Flyer,Southern Soldier,1000,0.8,0.4,1.6,0.1,13.7,11.6,17.3,0.092,0.002,0.185,732,1043
+"workbook, before",Tropical Flyer,Tropical Soldier,1000,0,0,0.4,0,11.5,9.6,14.7,0,0,0.261,567,1059
+"workbook, before",Tropical Flyer,Black Soldier,1000,0,0,0.4,0,12.8,9.9,15.8,0,0,0.23,581,1054
+"workbook, before",Tropical Flyer,Red Flyer,1000,84.4,82,86.5,0.1,16.4,13.8,19,0.215,0.103,0.026,927,830
+"workbook, before",Tropical Flyer,Southern Flyer,1000,97.4,96.2,98.2,0,13.8,11.6,17.6,0.354,0.18,0.008,854,663
+"workbook, before",Tropical Flyer,Tropical Flyer,1000,47,43.9,50.1,0.4,17.6,15.6,20,0.148,0.057,0.061,947,953
+"workbook, before",Tropical Flyer,Black Flyer,1000,49.2,46.1,52.3,0.6,18.6,16.7,21.5,0.148,0.048,0.047,988,950
+"workbook, before",Black Flyer,Red Worker,1000,44.5,41.4,47.6,0.6,18,16.3,20.4,0.137,0.046,0.056,945,1004
+"workbook, before",Black Flyer,Southern Worker,1000,84.3,81.9,86.4,0.3,16.8,13.9,19.9,0.227,0.077,0.026,928,857
+"workbook, before",Black Flyer,Tropical Worker,1000,17.7,15.5,20.2,0.2,18,15.1,20.9,0.099,0.025,0.064,917,1062
+"workbook, before",Black Flyer,Black Worker,1000,16,13.9,18.4,0.3,19.4,16.4,22.4,0.1,0.023,0.052,946,1061
+"workbook, before",Black Flyer,Red Soldier,1000,0,0,0.4,0,13.4,11.4,16.6,0,0,0.2,631,1096
+"workbook, before",Black Flyer,Southern Soldier,1000,0.6,0.3,1.3,0,15,13.1,18.8,0.053,0.001,0.139,745,1091
+"workbook, before",Black Flyer,Tropical Soldier,1000,0,0,0.4,0,13,10.2,15.8,0,0,0.233,574,1099
+"workbook, before",Black Flyer,Black Soldier,1000,0,0,0.4,0,13.6,11.4,16.8,0,0,0.181,605,1100
+"workbook, before",Black Flyer,Red Flyer,1000,77.4,74.7,79.9,0,17.7,14.9,20.7,0.223,0.072,0.038,918,878
+"workbook, before",Black Flyer,Southern Flyer,1000,97.5,96.3,98.3,0,15,13,19.4,0.348,0.125,0.008,853,699
+"workbook, before",Black Flyer,Tropical Flyer,1000,50.2,47.1,53.3,0.6,18.6,16.7,21.5,0.152,0.047,0.048,950,988
+"workbook, before",Black Flyer,Black Flyer,1000,47.9,44.8,51,0.3,20.2,18.2,22.9,0.163,0.041,0.041,985,987
+"workbook, after",Red Worker,Red Worker,1000,45.5,42.4,48.6,1.4,14.8,13.4,17,0.132,0.073,0.083,914,925
+"workbook, after",Red Worker,Southern Worker,1000,49.5,46.4,52.6,1.3,14.8,13.3,16.8,0.14,0.076,0.087,918,913
+"workbook, after",Red Worker,Tropical Worker,1000,46.7,43.6,49.8,0.9,16.2,14.3,18.2,0.136,0.069,0.066,977,919
+"workbook, after",Red Worker,Black Worker,1000,45.9,42.8,49,0.4,17.1,14.8,19.5,0.138,0.06,0.054,1035,923
+"workbook, after",Red Worker,Red Soldier,1000,0,0,0.4,0,11.4,9.7,14,0,0,0.271,613,1019
+"workbook, after",Red Worker,Southern Soldier,1000,0,0,0.4,0,11.6,9.7,14.6,0,0,0.275,628,1020
+"workbook, after",Red Worker,Tropical Soldier,1000,0.1,0,0.6,0,12,9.8,15,0.032,0,0.237,654,1014
+"workbook, after",Red Worker,Black Soldier,1000,0.1,0,0.6,0,13,10.2,16.2,0.027,0,0.215,679,1007
+"workbook, after",Red Worker,Red Flyer,1000,87.2,85,89.1,0.2,14.6,12.9,16.8,0.232,0.152,0.03,886,775
+"workbook, after",Red Worker,Southern Flyer,1000,85.9,83.6,87.9,0.3,14.6,12.6,17.4,0.238,0.143,0.034,884,773
+"workbook, after",Red Worker,Tropical Flyer,1000,84.6,82.2,86.7,0.3,15.6,13.4,18.1,0.216,0.112,0.029,952,795
+"workbook, after",Red Worker,Black Flyer,1000,82.4,79.9,84.6,0.3,16.7,14.6,19.6,0.216,0.093,0.026,1016,801
+"workbook, after",Southern Worker,Red Worker,1000,49.2,46.1,52.3,1.3,14.8,13.3,16.8,0.134,0.087,0.076,913,918
+"workbook, after",Southern Worker,Southern Worker,1000,50.6,47.5,53.7,0.5,14.8,13.3,17.1,0.138,0.08,0.084,917,914
+"workbook, after",Southern Worker,Tropical Worker,1000,45,41.9,48.1,1.1,16.2,14.4,18.2,0.132,0.073,0.06,974,925
+"workbook, after",Southern Worker,Black Worker,1000,43.4,40.4,46.5,1.1,17.1,14.9,19.4,0.127,0.064,0.047,1035,930
+"workbook, after",Southern Worker,Red Soldier,1000,0,0,0.4,0,11.4,9.6,14,0,0,0.268,606,1018
+"workbook, after",Southern Worker,Southern Soldier,1000,0,0,0.4,0,11.5,9.7,14.6,0,0,0.257,630,1017
+"workbook, after",Southern Worker,Tropical Soldier,1000,0.1,0,0.6,0,11.9,9.7,15.5,0.186,0,0.233,645,1019
+"workbook, after",Southern Worker,Black Soldier,1000,0,0,0.4,0,13.1,9.9,16.5,0,0,0.194,684,1009
+"workbook, after",Southern Worker,Red Flyer,1000,88.3,86.2,90.1,0.4,14.6,12.9,16.7,0.234,0.165,0.023,887,772
+"workbook, after",Southern Worker,Southern Flyer,1000,86.7,84.5,88.7,0.5,14.5,12.8,16.9,0.229,0.147,0.032,886,779
+"workbook, after",Southern Worker,Tropical Flyer,1000,82.4,79.9,84.6,0.5,15.8,13.5,18.2,0.213,0.121,0.03,950,803
+"workbook, after",Southern Worker,Black Flyer,1000,81.5,79,83.8,0.6,16.6,14.6,19,0.216,0.104,0.024,1013,803
+"workbook, after",Tropical Worker,Red Worker,1000,52.4,49.3,55.5,0.9,16.2,14.3,18.2,0.148,0.066,0.069,919,977
+"workbook, after",Tropical Worker,Southern Worker,1000,53.9,50.8,57,1.1,16.2,14.4,18.2,0.147,0.06,0.073,925,974
+"workbook, after",Tropical Worker,Tropical Worker,1000,50.2,47.1,53.3,0.6,17,14.8,19.4,0.142,0.056,0.058,985,984
+"workbook, after",Tropical Worker,Black Worker,1000,46.6,43.5,49.7,0.6,18.2,16.4,20.7,0.143,0.048,0.044,1044,989
+"workbook, after",Tropical Worker,Red Soldier,1000,0,0,0.4,0,12.7,9.9,15.4,0,0,0.241,629,1088
+"workbook, after",Tropical Worker,Southern Soldier,1000,0,0,0.4,0,12.1,9.9,14.8,0,0,0.265,621,1084
+"workbook, after",Tropical Worker,Tropical Soldier,1000,0.1,0,0.6,0,13.1,11.2,16.3,0.251,0,0.209,666,1085
+"workbook, after",Tropical Worker,Black Soldier,1000,0,0,0.4,0,13.5,11.5,17.3,0,0,0.176,699,1088
+"workbook, after",Tropical Worker,Red Flyer,1000,87.7,85.5,89.6,0.1,15.3,13.1,18.2,0.242,0.117,0.025,886,825
+"workbook, after",Tropical Worker,Southern Flyer,1000,85.2,82.9,87.3,0.5,15.3,13,18.4,0.244,0.106,0.033,883,830
+"workbook, after",Tropical Worker,Tropical Flyer,1000,83.3,80.9,85.5,0,16.5,13.9,19.6,0.237,0.087,0.029,951,843
+"workbook, after",Tropical Worker,Black Flyer,1000,80.7,78.1,83,0.3,17.9,15.1,21,0.224,0.071,0.03,1011,861
+"workbook, after",Black Worker,Red Worker,1000,53.7,50.6,56.8,0.4,17.1,14.8,19.5,0.163,0.054,0.06,923,1035
+"workbook, after",Black Worker,Southern Worker,1000,55.5,52.4,58.6,1.1,17.1,14.9,19.4,0.155,0.047,0.064,930,1035
+"workbook, after",Black Worker,Tropical Worker,1000,52.8,49.7,55.9,0.6,18.2,16.4,20.7,0.15,0.044,0.048,989,1044
+"workbook, after",Black Worker,Black Worker,1000,51.2,48.1,54.3,0.1,19.6,17.5,22.1,0.156,0.043,0.039,1050,1045
+"workbook, after",Black Worker,Red Soldier,1000,0.2,0.1,0.7,0.1,13.2,11.4,16.5,0.01,0,0.211,644,1165
+"workbook, after",Black Worker,Southern Soldier,1000,0,0,0.4,0,13.2,11.4,16.1,0,0,0.228,644,1167
+"workbook, after",Black Worker,Tropical Soldier,1000,0.1,0,0.6,0,13.8,11.6,17.4,0.064,0,0.176,683,1162
+"workbook, after",Black Worker,Black Soldier,1000,0,0,0.4,0,14.8,13,19.4,0,0,0.138,725,1161
+"workbook, after",Black Worker,Red Flyer,1000,89,86.9,90.8,0.2,16.4,13.7,19.7,0.245,0.081,0.022,890,879
+"workbook, after",Black Worker,Southern Flyer,1000,87.7,85.5,89.6,0.1,16.3,13.6,19.9,0.251,0.077,0.03,887,877
+"workbook, after",Black Worker,Tropical Flyer,1000,84.1,81.7,86.2,0.3,17.6,14.8,21.2,0.242,0.064,0.027,952,898
+"workbook, after",Black Worker,Black Flyer,1000,79.7,77.1,82.1,0.3,19.1,16.3,22,0.237,0.053,0.029,1013,916
+"workbook, after",Red Soldier,Red Worker,1000,100,99.6,100,0,11.4,9.7,14,0.531,0.271,0,1019,613
+"workbook, after",Red Soldier,Southern Worker,1000,100,99.6,100,0,11.4,9.6,14,0.536,0.268,0,1018,606
+"workbook, after",Red Soldier,Tropical Worker,1000,100,99.6,100,0,12.7,9.9,15.4,0.519,0.241,0,1088,629
+"workbook, after",Red Soldier,Black Worker,1000,99.7,99.1,99.9,0.1,13.2,11.4,16.5,0.509,0.211,0,1165,644
+"workbook, after",Red Soldier,Red Soldier,1000,50.3,47.2,53.4,0.4,17.2,14.9,19.6,0.156,0.061,0.055,1231,1218
+"workbook, after",Red Soldier,Southern Soldier,1000,50.4,47.3,53.5,0.2,17,14.9,19.6,0.15,0.05,0.062,1228,1222
+"workbook, after",Red Soldier,Tropical Soldier,1000,49.8,46.7,52.9,0.1,18.3,16.4,20.7,0.142,0.049,0.042,1318,1230
+"workbook, after",Red Soldier,Black Soldier,1000,49.1,46,52.2,0.2,19.9,17.9,22.3,0.15,0.05,0.032,1405,1227
+"workbook, after",Red Soldier,Red Flyer,1000,100,99.6,100,0,9.9,9,13.3,0.625,0.324,0,917,491
+"workbook, after",Red Soldier,Southern Flyer,1000,100,99.6,100,0,10,8.6,13.3,0.624,0.31,0,920,493
+"workbook, after",Red Soldier,Tropical Flyer,1000,100,99.6,100,0,11.4,9.5,13.7,0.616,0.29,0,985,504
+"workbook, after",Red Soldier,Black Flyer,1000,100,99.6,100,0,11.7,9.8,14.8,0.611,0.266,0,1057,511
+"workbook, after",Southern Soldier,Red Worker,1000,100,99.6,100,0,11.6,9.7,14.6,0.519,0.275,0,1020,628
+"workbook, after",Southern Soldier,Southern Worker,1000,100,99.6,100,0,11.5,9.7,14.6,0.517,0.257,0,1017,630
+"workbook, after",Southern Soldier,Tropical Worker,1000,100,99.6,100,0,12.1,9.9,14.8,0.525,0.265,0,1084,621
+"workbook, after",Southern Soldier,Black Worker,1000,100,99.6,100,0,13.2,11.4,16.1,0.508,0.228,0,1167,644
+"workbook, after",Southern Soldier,Red Soldier,1000,49.4,46.3,52.5,0.2,17,14.9,19.6,0.147,0.062,0.05,1222,1228
+"workbook, after",Southern Soldier,Southern Soldier,1000,50.2,47.1,53.3,0.4,17.1,14.9,19.7,0.135,0.052,0.052,1232,1233
+"workbook, after",Southern Soldier,Tropical Soldier,1000,48.2,45.1,51.3,0.2,18.3,16.3,20.7,0.144,0.057,0.04,1308,1231
+"workbook, after",Southern Soldier,Black Soldier,1000,45.3,42.2,48.4,0.1,19.8,17.5,22.2,0.135,0.049,0.031,1387,1247
+"workbook, after",Southern Soldier,Red Flyer,1000,100,99.6,100,0,9.9,9,13.2,0.625,0.33,0,915,491
+"workbook, after",Southern Soldier,Southern Flyer,1000,100,99.6,100,0,10,9,13.3,0.619,0.317,0,917,498
+"workbook, after",Southern Soldier,Tropical Flyer,1000,100,99.6,100,0,11.4,9.6,13.8,0.617,0.308,0,988,502
+"workbook, after",Southern Soldier,Black Flyer,1000,100,99.6,100,0,11.6,9.8,14.7,0.603,0.274,0,1051,521
+"workbook, after",Tropical Soldier,Red Worker,1000,99.9,99.4,100,0,12,9.8,15,0.536,0.237,0,1014,654
+"workbook, after",Tropical Soldier,Southern Worker,1000,99.9,99.4,100,0,11.9,9.7,15.5,0.543,0.233,0,1019,645
+"workbook, after",Tropical Soldier,Tropical Worker,1000,99.9,99.4,100,0,13.1,11.2,16.3,0.528,0.209,0,1085,666
+"workbook, after",Tropical Soldier,Black Worker,1000,99.9,99.4,100,0,13.8,11.6,17.4,0.517,0.176,0,1162,683
+"workbook, after",Tropical Soldier,Red Soldier,1000,50.1,47,53.2,0.1,18.3,16.4,20.7,0.152,0.042,0.049,1230,1318
+"workbook, after",Tropical Soldier,Southern Soldier,1000,51.6,48.5,54.7,0.2,18.3,16.3,20.7,0.157,0.04,0.057,1231,1308
+"workbook, after",Tropical Soldier,Tropical Soldier,1000,49.9,46.8,53,0,19.7,17.7,22,0.16,0.041,0.041,1319,1313
+"workbook, after",Tropical Soldier,Black Soldier,1000,49.2,46.1,52.3,0,21.1,18.5,23.7,0.153,0.036,0.031,1402,1320
+"workbook, after",Tropical Soldier,Red Flyer,1000,100,99.6,100,0,11.1,9.3,13.7,0.635,0.291,0,915,516
+"workbook, after",Tropical Soldier,Southern Flyer,1000,100,99.6,100,0,11.2,9.2,13.9,0.633,0.281,0,918,519
+"workbook, after",Tropical Soldier,Tropical Flyer,1000,100,99.6,100,0,11.6,9.8,14.6,0.62,0.256,0,988,537
+"workbook, after",Tropical Soldier,Black Flyer,1000,100,99.6,100,0,13,10,15.6,0.614,0.236,0,1052,546
+"workbook, after",Black Soldier,Red Worker,1000,99.9,99.4,100,0,13,10.2,16.2,0.552,0.215,0,1007,679
+"workbook, after",Black Soldier,Southern Worker,1000,100,99.6,100,0,13.1,9.9,16.5,0.548,0.194,0,1009,684
+"workbook, after",Black Soldier,Tropical Worker,1000,100,99.6,100,0,13.5,11.5,17.3,0.538,0.176,0,1088,699
+"workbook, after",Black Soldier,Black Worker,1000,100,99.6,100,0,14.8,13,19.4,0.522,0.138,0,1161,725
+"workbook, after",Black Soldier,Red Soldier,1000,50.7,47.6,53.8,0.2,19.9,17.9,22.3,0.159,0.032,0.05,1227,1405
+"workbook, after",Black Soldier,Southern Soldier,1000,54.6,51.5,57.7,0.1,19.8,17.5,22.2,0.166,0.031,0.049,1247,1387
+"workbook, after",Black Soldier,Tropical Soldier,1000,50.8,47.7,53.9,0,21.1,18.5,23.7,0.165,0.031,0.036,1320,1402
+"workbook, after",Black Soldier,Black Soldier,1000,50.6,47.5,53.7,0.1,22.7,20.1,25.8,0.161,0.026,0.027,1411,1406
+"workbook, after",Black Soldier,Red Flyer,1000,100,99.6,100,0,11.6,9.7,14.7,0.637,0.253,0,915,551
+"workbook, after",Black Soldier,Southern Flyer,1000,100,99.6,100,0,11.5,9.6,14.5,0.646,0.258,0,915,538
+"workbook, after",Black Soldier,Tropical Flyer,1000,100,99.6,100,0,12.7,9.9,15.8,0.632,0.234,0,983,558
+"workbook, after",Black Soldier,Black Flyer,1000,100,99.6,100,0,13.2,11.4,16.4,0.629,0.214,0,1049,564
+"workbook, after",Red Flyer,Red Worker,1000,12.6,10.7,14.8,0.2,14.6,12.9,16.8,0.107,0.03,0.152,775,886
+"workbook, after",Red Flyer,Southern Worker,1000,11.3,9.5,13.4,0.4,14.6,12.9,16.7,0.095,0.023,0.165,772,887
+"workbook, after",Red Flyer,Tropical Worker,1000,12.2,10.3,14.4,0.1,15.3,13.1,18.2,0.098,0.025,0.117,825,886
+"workbook, after",Red Flyer,Black Worker,1000,10.8,9,12.9,0.2,16.4,13.7,19.7,0.091,0.022,0.081,879,890
+"workbook, after",Red Flyer,Red Soldier,1000,0,0,0.4,0,9.9,9,13.3,0,0,0.324,491,917
+"workbook, after",Red Flyer,Southern Soldier,1000,0,0,0.4,0,9.9,9,13.2,0,0,0.33,491,915
+"workbook, after",Red Flyer,Tropical Soldier,1000,0,0,0.4,0,11.1,9.3,13.7,0,0,0.291,516,915
+"workbook, after",Red Flyer,Black Soldier,1000,0,0,0.4,0,11.6,9.7,14.7,0,0,0.253,551,915
+"workbook, after",Red Flyer,Red Flyer,1000,49.8,46.7,52.9,1.5,15.4,13.7,18,0.136,0.082,0.083,825,825
+"workbook, after",Red Flyer,Southern Flyer,1000,50.2,47.1,53.3,0.9,15.2,13.7,17.8,0.142,0.077,0.091,824,821
+"workbook, after",Red Flyer,Tropical Flyer,1000,47.8,44.7,50.9,0.4,16.5,14.6,18.5,0.138,0.074,0.067,879,827
+"workbook, after",Red Flyer,Black Flyer,1000,45.2,42.1,48.3,0.9,17.7,15.9,19.9,0.129,0.057,0.056,934,835
+"workbook, after",Southern Flyer,Red Worker,1000,13.8,11.8,16.1,0.3,14.6,12.6,17.4,0.101,0.034,0.143,773,884
+"workbook, after",Southern Flyer,Southern Worker,1000,12.8,10.9,15,0.5,14.5,12.8,16.9,0.095,0.032,0.147,779,886
+"workbook, after",Southern Flyer,Tropical Worker,1000,14.3,12.3,16.6,0.5,15.3,13,18.4,0.104,0.033,0.106,830,883
+"workbook, after",Southern Flyer,Black Worker,1000,12.2,10.3,14.4,0.1,16.3,13.6,19.9,0.102,0.03,0.077,877,887
+"workbook, after",Southern Flyer,Red Soldier,1000,0,0,0.4,0,10,8.6,13.3,0,0,0.31,493,920
+"workbook, after",Southern Flyer,Southern Soldier,1000,0,0,0.4,0,10,9,13.3,0,0,0.317,498,917
+"workbook, after",Southern Flyer,Tropical Soldier,1000,0,0,0.4,0,11.2,9.2,13.9,0,0,0.281,519,918
+"workbook, after",Southern Flyer,Black Soldier,1000,0,0,0.4,0,11.5,9.6,14.5,0,0,0.258,538,915
+"workbook, after",Southern Flyer,Red Flyer,1000,48.9,45.8,52,0.9,15.2,13.7,17.8,0.142,0.091,0.077,821,824
+"workbook, after",Southern Flyer,Southern Flyer,1000,47,43.9,50.1,1.3,15.3,13.7,17.7,0.141,0.077,0.091,818,827
+"workbook, after",Southern Flyer,Tropical Flyer,1000,49.4,46.3,52.5,0.9,16.5,14.6,18.6,0.134,0.08,0.055,884,827
+"workbook, after",Southern Flyer,Black Flyer,1000,44.8,41.7,47.9,1,17.8,15.8,20,0.13,0.067,0.045,939,836
+"workbook, after",Tropical Flyer,Red Worker,1000,15.1,13,17.5,0.3,15.6,13.4,18.1,0.098,0.029,0.112,795,952
+"workbook, after",Tropical Flyer,Southern Worker,1000,17.1,14.9,19.6,0.5,15.8,13.5,18.2,0.091,0.03,0.121,803,950
+"workbook, after",Tropical Flyer,Tropical Worker,1000,16.7,14.5,19.1,0,16.5,13.9,19.6,0.087,0.029,0.087,843,951
+"workbook, after",Tropical Flyer,Black Worker,1000,15.6,13.5,18,0.3,17.6,14.8,21.2,0.095,0.027,0.064,898,952
+"workbook, after",Tropical Flyer,Red Soldier,1000,0,0,0.4,0,11.4,9.5,13.7,0,0,0.29,504,985
+"workbook, after",Tropical Flyer,Southern Soldier,1000,0,0,0.4,0,11.4,9.6,13.8,0,0,0.308,502,988
+"workbook, after",Tropical Flyer,Tropical Soldier,1000,0,0,0.4,0,11.6,9.8,14.6,0,0,0.256,537,988
+"workbook, after",Tropical Flyer,Black Soldier,1000,0,0,0.4,0,12.7,9.9,15.8,0,0,0.234,558,983
+"workbook, after",Tropical Flyer,Red Flyer,1000,51.8,48.7,54.9,0.4,16.5,14.6,18.5,0.149,0.067,0.074,827,879
+"workbook, after",Tropical Flyer,Southern Flyer,1000,49.7,46.6,52.8,0.9,16.5,14.6,18.6,0.148,0.055,0.08,827,884
+"workbook, after",Tropical Flyer,Tropical Flyer,1000,48.4,45.3,51.5,0.5,17.6,15.6,19.8,0.142,0.057,0.065,881,888
+"workbook, after",Tropical Flyer,Black Flyer,1000,48.7,45.6,51.8,0.1,18.6,16.7,21.4,0.136,0.049,0.047,944,892
+"workbook, after",Black Flyer,Red Worker,1000,17.3,15.1,19.8,0.3,16.7,14.6,19.6,0.098,0.026,0.093,801,1016
+"workbook, after",Black Flyer,Southern Worker,1000,17.9,15.6,20.4,0.6,16.6,14.6,19,0.103,0.024,0.104,803,1013
+"workbook, after",Black Flyer,Tropical Worker,1000,19,16.7,21.5,0.3,17.9,15.1,21,0.119,0.03,0.071,861,1011
+"workbook, after",Black Flyer,Black Worker,1000,20,17.6,22.6,0.3,19.1,16.3,22,0.1,0.029,0.053,916,1013
+"workbook, after",Black Flyer,Red Soldier,1000,0,0,0.4,0,11.7,9.8,14.8,0,0,0.266,511,1057
+"workbook, after",Black Flyer,Southern Soldier,1000,0,0,0.4,0,11.6,9.8,14.7,0,0,0.274,521,1051
+"workbook, after",Black Flyer,Tropical Soldier,1000,0,0,0.4,0,13,10,15.6,0,0,0.236,546,1052
+"workbook, after",Black Flyer,Black Soldier,1000,0,0,0.4,0,13.2,11.4,16.4,0,0,0.214,564,1049
+"workbook, after",Black Flyer,Red Flyer,1000,53.9,50.8,57,0.9,17.7,15.9,19.9,0.16,0.056,0.057,835,934
+"workbook, after",Black Flyer,Southern Flyer,1000,54.2,51.1,57.3,1,17.8,15.8,20,0.149,0.045,0.067,836,939
+"workbook, after",Black Flyer,Tropical Flyer,1000,51.2,48.1,54.3,0.1,18.6,16.7,21.4,0.149,0.047,0.049,892,944
+"workbook, after",Black Flyer,Black Flyer,1000,50.6,47.5,53.7,0.2,20.1,18.1,22.5,0.154,0.042,0.041,947,945

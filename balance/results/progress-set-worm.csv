@@ -1,0 +1,25 @@
+caste,level,spent,biteTimes,healthTimes,wormLasts
+worker,1,mixed,1,1,10.4
+worker,1,all bite,1,1,10.4
+worker,10,mixed,1.08,1.16,9.6
+worker,10,all bite,1.21,1,8.8
+worker,25,mixed,1.19,1.38,8.7
+worker,25,all bite,1.38,1,8
+worker,50,mixed,1.31,1.62,7.9
+worker,50,all bite,1.47,1,7.1
+worker,100,mixed,1.43,1.86,7.2
+worker,100,all bite,1.5,1,7.2
+worker,150,mixed,1.47,1.95,7.2
+worker,150,all bite,1.5,1,7.2
+soldier,1,mixed,1,1,6.5
+soldier,1,all bite,1,1,6.5
+soldier,10,mixed,1.08,1.16,6.5
+soldier,10,all bite,1.21,1,5.6
+soldier,25,mixed,1.19,1.38,5.6
+soldier,25,all bite,1.38,1,4.8
+soldier,50,mixed,1.31,1.62,4.7
+soldier,50,all bite,1.47,1,4.8
+soldier,100,mixed,1.43,1.86,4.7
+soldier,100,all bite,1.5,1,4.7
+soldier,150,mixed,1.47,1.95,4.7
+soldier,150,all bite,1.5,1,4.7

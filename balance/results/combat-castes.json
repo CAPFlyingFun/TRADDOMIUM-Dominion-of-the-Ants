@@ -1,0 +1,494 @@
+{
+ "study": "What each caste is good for",
+ "says": "`worth` leaves draws out, `options` gives half of them to each.",
+ "hypothetical": [
+  "any fight between two ants",
+  "every option"
+ ],
+ "battlesPerMatchup": 1000,
+ "game": "3.0.72",
+ "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
+ "madeWith": "ac1f8e03",
+ "tables": {
+  "sheets": [
+   {
+    "ruleSet": "live",
+    "caste": "worker",
+    "health": 550,
+    "armor": 0,
+    "bite": 12,
+    "biteEverySeconds": 0.6,
+    "speed": 16,
+    "flight": 0,
+    "carry": 1,
+    "healsASecond": 1.55,
+    "breathBackASecond": 0.7,
+    "foodLastsMinutes": 60,
+    "secondsToKillTheEarthworm": 10.3
+   },
+   {
+    "ruleSet": "live",
+    "caste": "soldier",
+    "health": 725,
+    "armor": 0,
+    "bite": 19.2,
+    "biteEverySeconds": 0.6,
+    "speed": 12.8,
+    "flight": 0,
+    "carry": 1.5,
+    "healsASecond": 2,
+    "breathBackASecond": 0.8,
+    "foodLastsMinutes": 40,
+    "secondsToKillTheEarthworm": 6.4
+   },
+   {
+    "ruleSet": "live",
+    "caste": "flyer",
+    "health": 500,
+    "armor": 0,
+    "bite": 8.4,
+    "biteEverySeconds": 0.6,
+    "speed": 11.2,
+    "flight": 70,
+    "carry": 0.3,
+    "healsASecond": 1.5,
+    "breathBackASecond": 0.9,
+    "foodLastsMinutes": 40,
+    "secondsToKillTheEarthworm": 14.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "caste": "worker",
+    "health": 1000,
+    "armor": 0.2,
+    "bite": 100,
+    "biteEverySeconds": 1.5,
+    "speed": 16,
+    "flight": 0,
+    "carry": 1.2,
+    "healsASecond": 1,
+    "breathBackASecond": 3.5,
+    "foodLastsMinutes": null,
+    "secondsToKillTheEarthworm": null
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "caste": "soldier",
+    "health": 1350,
+    "armor": 0.24,
+    "bite": 130,
+    "biteEverySeconds": 1.5,
+    "speed": 14.4,
+    "flight": 0,
+    "carry": 1.15,
+    "healsASecond": 1,
+    "breathBackASecond": 3.85,
+    "foodLastsMinutes": null,
+    "secondsToKillTheEarthworm": null
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "caste": "flyer",
+    "health": 900,
+    "armor": 0.18,
+    "bite": 85,
+    "biteEverySeconds": 1.5,
+    "speed": 16,
+    "flight": 70,
+    "carry": 0.75,
+    "healsASecond": 1,
+    "breathBackASecond": 3.68,
+    "foodLastsMinutes": null,
+    "secondsToKillTheEarthworm": null
+   }
+  ],
+  "worth": [
+   {
+    "ruleSet": "live",
+    "many": "1 worker",
+    "against": "1 soldier",
+    "winsPercent": 0,
+    "from": 0,
+    "to": 0.4,
+    "dead": 1,
+    "secondsMedian": 28.9
+   },
+   {
+    "ruleSet": "live",
+    "many": "2 workers",
+    "against": "1 soldier",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0.46,
+    "secondsMedian": 29.6
+   },
+   {
+    "ruleSet": "live",
+    "many": "3 workers",
+    "against": "1 soldier",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0,
+    "secondsMedian": 18.8
+   },
+   {
+    "ruleSet": "live",
+    "many": "4 workers",
+    "against": "1 soldier",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0,
+    "secondsMedian": 13.8
+   },
+   {
+    "ruleSet": "live",
+    "many": "1 flyer",
+    "against": "1 worker",
+    "winsPercent": 0,
+    "from": 0,
+    "to": 0.4,
+    "dead": 1,
+    "secondsMedian": 40.5
+   },
+   {
+    "ruleSet": "live",
+    "many": "2 flyers",
+    "against": "1 worker",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0.02,
+    "secondsMedian": 34.7
+   },
+   {
+    "ruleSet": "live",
+    "many": "3 flyers",
+    "against": "1 worker",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0,
+    "secondsMedian": 22.5
+   },
+   {
+    "ruleSet": "live",
+    "many": "4 flyers",
+    "against": "1 worker",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0,
+    "secondsMedian": 16.7
+   },
+   {
+    "ruleSet": "live",
+    "many": "1 flyer",
+    "against": "1 soldier",
+    "winsPercent": 0,
+    "from": 0,
+    "to": 0.4,
+    "dead": 1,
+    "secondsMedian": 24.7
+   },
+   {
+    "ruleSet": "live",
+    "many": "2 flyers",
+    "against": "1 soldier",
+    "winsPercent": 0.1,
+    "from": 0,
+    "to": 0.6,
+    "dead": 2,
+    "secondsMedian": 64.7
+   },
+   {
+    "ruleSet": "live",
+    "many": "3 flyers",
+    "against": "1 soldier",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0.94,
+    "secondsMedian": 31.5
+   },
+   {
+    "ruleSet": "live",
+    "many": "4 flyers",
+    "against": "1 soldier",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0.04,
+    "secondsMedian": 21.5
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "1 worker",
+    "against": "1 soldier",
+    "winsPercent": 0,
+    "from": 0,
+    "to": 0.4,
+    "dead": 1,
+    "secondsMedian": 12.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "2 workers",
+    "against": "1 soldier",
+    "winsPercent": 99.9,
+    "from": 99.4,
+    "to": 100,
+    "dead": 0.07,
+    "secondsMedian": 13.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "3 workers",
+    "against": "1 soldier",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0,
+    "secondsMedian": 9.7
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "4 workers",
+    "against": "1 soldier",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0,
+    "secondsMedian": 7.6
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "1 flyer",
+    "against": "1 worker",
+    "winsPercent": 14.2,
+    "from": 12.2,
+    "to": 16.5,
+    "dead": 0.86,
+    "secondsMedian": 16.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "2 flyers",
+    "against": "1 worker",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0,
+    "secondsMedian": 9.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "3 flyers",
+    "against": "1 worker",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0,
+    "secondsMedian": 6.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "4 flyers",
+    "against": "1 worker",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0,
+    "secondsMedian": 5.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "1 flyer",
+    "against": "1 soldier",
+    "winsPercent": 0,
+    "from": 0,
+    "to": 0.4,
+    "dead": 1,
+    "secondsMedian": 11.4
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "2 flyers",
+    "against": "1 soldier",
+    "winsPercent": 99.3,
+    "from": 98.6,
+    "to": 99.7,
+    "dead": 0.2,
+    "secondsMedian": 16.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "3 flyers",
+    "against": "1 soldier",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0,
+    "secondsMedian": 11.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "many": "4 flyers",
+    "against": "1 soldier",
+    "winsPercent": 100,
+    "from": 99.6,
+    "to": 100,
+    "dead": 0,
+    "secondsMedian": 8.6
+   }
+  ],
+  "options": [
+   {
+    "ruleSet": "live",
+    "option": "as it is",
+    "workerVSoldier": 0,
+    "workerVFlyer": 100,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "live",
+    "option": "Soldier bites 10 % less",
+    "workerVSoldier": 0,
+    "workerVFlyer": 100,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "live",
+    "option": "Soldier bites 20 % less",
+    "workerVSoldier": 0,
+    "workerVFlyer": 100,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "live",
+    "option": "Soldier bites 30 % less",
+    "workerVSoldier": 0,
+    "workerVFlyer": 100,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "live",
+    "option": "Soldier bites 25 % less and has 10 % less health",
+    "workerVSoldier": 0,
+    "workerVFlyer": 100,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "live",
+    "option": "Soldier bites 30 % less and has 10 % less health",
+    "workerVSoldier": 0,
+    "workerVFlyer": 100,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "live",
+    "option": "Flyer bites 15 % more",
+    "workerVSoldier": 0,
+    "workerVFlyer": 100,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "live",
+    "option": "Flyer bites 30 % more",
+    "workerVSoldier": 0,
+    "workerVFlyer": 99.7,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "live",
+    "option": "Flyer bites 40 % more",
+    "workerVSoldier": 0,
+    "workerVFlyer": 98.3,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "option": "as it is",
+    "workerVSoldier": 0,
+    "workerVFlyer": 85.7,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "option": "Soldier bites 10 % less",
+    "workerVSoldier": 0.3,
+    "workerVFlyer": 85.7,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "option": "Soldier bites 20 % less",
+    "workerVSoldier": 0.8,
+    "workerVFlyer": 85.9,
+    "flyerVSoldier": 0.1,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "option": "Soldier bites 30 % less",
+    "workerVSoldier": 3.6,
+    "workerVFlyer": 85.5,
+    "flyerVSoldier": 0.1,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "option": "Soldier bites 25 % less and has 10 % less health",
+    "workerVSoldier": 3.5,
+    "workerVFlyer": 84.5,
+    "flyerVSoldier": 0.7,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "option": "Soldier bites 30 % less and has 10 % less health",
+    "workerVSoldier": 6.5,
+    "workerVFlyer": 86.5,
+    "flyerVSoldier": 0.8,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "option": "Flyer bites 15 % more",
+    "workerVSoldier": 0.2,
+    "workerVFlyer": 69.2,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 99.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "option": "Flyer bites 30 % more",
+    "workerVSoldier": 0.1,
+    "workerVFlyer": 53,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "option": "Flyer bites 40 % more",
+    "workerVSoldier": 0.1,
+    "workerVFlyer": 41.9,
+    "flyerVSoldier": 0,
+    "twoWorkersVSoldier": 100
+   }
+  ]
+ }
+}

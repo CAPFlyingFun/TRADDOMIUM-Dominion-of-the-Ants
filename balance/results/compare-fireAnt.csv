@@ -1,0 +1,7 @@
+what,aiAntStats,v02,same
+health ×10,1000,1000,true
+"armor, %",20,20,true
+attack ×10,100,100,true
+burn a second ×10,40,40,true
+"burn, s",5,5,true
+"cooldown, s",45,45,true

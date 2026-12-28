@@ -1,0 +1,17 @@
+topic,live,y2022,aiAntStats,v02,recommend
+"Health, adult W/S/F",550 / 725 / 500,"475 in three parts, up to 1425000",100,1000 / 1350 / 900,"Live. The castes stand to one another the same way, to within 2 %"
+"Bite, adult W/S/F",12 / 19.2 / 8.4,"50, up to 150000",10,100 / 130 / 85,Live. v0.2 makes the castes more alike
+Seconds between bites,0.6,-,-,1.5,"Live, it is played already. A number taken over from v0.2 has to be reckoned over to it"
+"Bite of a hatchling, of her adult’s",0.45,-,-,0.15,"Live. Weight, when it comes, makes her weaker once more"
+"Lift W/S/F, Worker 1",1 / 1.5 / 0.3,-,-,1 / 0.958 / 0.625,"Live, in mg. Species modifiers may go on top"
+"Top speed W/S/F, cm/s",16 / 12.8 / 11.2,-,-,16 / 14.4 / 16,Live. A Flyer as fast on foot as a Worker takes from the Worker what is hers
+Stamina,100 for all; castes and stages differ in how fast it goes and comes,-,-,"W/S/F 100 / 110 / 100, hatchling 50; all as fast","Live. What an attack costs is points, never a share of the most"
+"Breath back, % a second W/S/F",0.7 / 0.8 / 0.9,-,-,3.5 / 3.5 / 3.68,Live. v0.2 is 5 times as quick
+Armor,none; the registry has a multiplier for it,"health of a part, 250",20 %,"W/S/F 0.2 / 0.24 / 0.18 of a hit, never over 0.8","v0.2’s share of a hit, once ants fight ants"
+Weight,"real mass, 1.8 / 4.4 / 14 mg, for falling only","12 mg, and health by it",-,rating 100 / 135 / 100; ×0.5 to ×1.5,"v0.2’s rule under a name of its own. Growth into attack or into weight, not both"
+Venom,registry: how strong hers is; nothing uses it,"damage over time, 30",4 a second for 5 s,how much she feels; 8 a second for 5 s from anybody,"Two names, `venom` and `venomTaken`, and what it does goes by her growth"
+Special attack,"Fire Ball, 45 s, not ready","one, 100","one each, 25 to 60 s","18 abilities, one first for each species","One each. The natural one first, the fantasy one behind `fantasyAbilities`"
+Points,"less and less, to ×1.5 or ×2; can’t be spent",×3000,-,"straight on, players ×1.75 to ×2, wild ×3 to ×5","Live’s curve, for wild and recruited ones too"
+"Highest level, XP to it","150, 5487011","100 in the table, 148600",-,"150, recruited up to 275",Live’s level. What it takes to get there is a question of its own
+First flight,subadult,-,-,"adolescent, ×0.65",Live
+"Earthworm, of a Worker’s health",0.27,-,-,2.6,"Live, as long as she is meant to bring one down alone"

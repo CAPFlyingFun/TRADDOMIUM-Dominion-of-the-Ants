@@ -1,0 +1,109 @@
+ruleSet,older,younger,sameCaste,stagesApart,winsPercent,from,to,drawsPercent,secondsMedian,healthLeftWhenWon,foeHealthLeftWhenLost
+live,juvenile worker,hatchling worker,true,1,100,99.6,100,0,21,0.553,0
+live,adolescent worker,hatchling worker,true,2,100,99.6,100,0,16.4,0.736,0
+live,adolescent worker,juvenile worker,true,1,100,99.6,100,0,26.6,0.403,0
+live,subadult worker,hatchling worker,true,3,100,99.6,100,0,13.6,0.841,0
+live,subadult worker,juvenile worker,true,2,100,99.6,100,0,21.9,0.638,0
+live,subadult worker,adolescent worker,true,1,100,99.6,100,0,27.7,0.395,0
+live,adult worker,hatchling worker,true,4,100,99.6,100,0,11.7,0.911,0
+live,adult worker,juvenile worker,true,3,100,99.6,100,0,18.2,0.802,0
+live,adult worker,adolescent worker,true,2,100,99.6,100,0,23.8,0.661,0
+live,adult worker,subadult worker,true,1,100,99.6,100,0,31.3,0.445,0
+live,adult worker,hatchling soldier,false,4,100,99.6,100,0,13.2,0.823,0
+live,adult worker,juvenile soldier,false,3,100,99.6,100,0,25.7,0.524,0
+live,adult worker,adolescent soldier,false,2,71.9,69,74.6,0.7,39.2,0.1,0.06
+live,adult worker,subadult soldier,false,1,0,0,0.4,0,34.9,0,0.384
+live,adult worker,hatchling flyer,false,4,100,99.6,100,0,8.9,0.962,0
+live,adult worker,juvenile flyer,false,3,100,99.6,100,0,17.4,0.892,0
+live,adult worker,adolescent flyer,false,2,100,99.6,100,0,25.2,0.785,0
+live,adult worker,subadult flyer,false,1,100,99.6,100,0,33.3,0.642,0
+live,adult soldier,hatchling worker,false,4,100,99.6,100,0,7.6,0.958,0
+live,adult soldier,juvenile worker,false,3,100,99.6,100,0,11.6,0.906,0
+live,adult soldier,adolescent worker,false,2,100,99.6,100,0,14.5,0.842,0
+live,adult soldier,subadult worker,false,1,100,99.6,100,0,19.3,0.74,0
+live,juvenile soldier,hatchling soldier,true,1,100,99.6,100,0,15.8,0.651,0
+live,adolescent soldier,hatchling soldier,true,2,100,99.6,100,0,11.8,0.828,0
+live,adolescent soldier,juvenile soldier,true,1,100,99.6,100,0,23.1,0.511,0
+live,subadult soldier,hatchling soldier,true,3,100,99.6,100,0,9.3,0.901,0
+live,subadult soldier,juvenile soldier,true,2,100,99.6,100,0,18.4,0.719,0
+live,subadult soldier,adolescent soldier,true,1,100,99.6,100,0,28.7,0.428,0
+live,adult soldier,hatchling soldier,true,4,100,99.6,100,0,7.6,0.923,0
+live,adult soldier,juvenile soldier,true,3,100,99.6,100,0,15.5,0.79,0
+live,adult soldier,adolescent soldier,true,2,100,99.6,100,0,23.8,0.572,0
+live,adult soldier,subadult soldier,true,1,99.8,99.3,99.9,0,34.2,0.245,0.02
+live,adult soldier,hatchling flyer,false,4,100,99.6,100,0,4.7,0.986,0
+live,adult soldier,juvenile flyer,false,3,100,99.6,100,0,10.1,0.955,0
+live,adult soldier,adolescent flyer,false,2,100,99.6,100,0,15.5,0.905,0
+live,adult soldier,subadult flyer,false,1,100,99.6,100,0,20.1,0.84,0
+live,adult flyer,hatchling worker,false,4,100,99.6,100,0,18,0.838,0
+live,adult flyer,juvenile worker,false,3,100,99.6,100,0,28.7,0.631,0
+live,adult flyer,adolescent worker,false,2,100,99.6,100,0,37.6,0.369,0
+live,adult flyer,subadult worker,false,1,49.5,46.4,52.6,0.1,50.7,0.065,0.082
+live,adult flyer,hatchling soldier,false,4,100,99.6,100,0,22.9,0.646,0
+live,adult flyer,juvenile soldier,false,3,68.5,65.6,71.3,0.4,43.6,0.099,0.072
+live,adult flyer,adolescent soldier,false,2,0,0,0.4,0,36,0,0.473
+live,adult flyer,subadult soldier,false,1,0,0,0.4,0,29.5,0,0.686
+live,juvenile flyer,hatchling flyer,true,1,100,99.6,100,0,39.3,0.692,0
+live,adolescent flyer,hatchling flyer,true,2,100,99.6,100,0,25.3,0.828,0
+live,adolescent flyer,juvenile flyer,true,1,100,99.6,100,0,46.7,0.482,0
+live,subadult flyer,hatchling flyer,true,3,100,99.6,100,0,18.9,0.897,0
+live,subadult flyer,juvenile flyer,true,2,100,99.6,100,0,35.3,0.695,0
+live,subadult flyer,adolescent flyer,true,1,100,99.6,100,0,49.6,0.375,0
+live,adult flyer,hatchling flyer,true,4,100,99.6,100,0,14.5,0.927,0
+live,adult flyer,juvenile flyer,true,3,100,99.6,100,0,28.1,0.788,0
+live,adult flyer,adolescent flyer,true,2,100,99.6,100,0,40.9,0.589,0
+live,adult flyer,subadult flyer,true,1,100,99.6,100,0,84.4,0.27,0
+workbook neutral,juvenile worker,hatchling worker,true,1,100,99.6,100,0,4.7,0.842,0
+workbook neutral,adolescent worker,hatchling worker,true,2,100,99.6,100,0,2.9,0.952,0
+workbook neutral,adolescent worker,juvenile worker,true,1,100,99.6,100,0,7.7,0.729,0
+workbook neutral,subadult worker,hatchling worker,true,3,100,99.6,100,0,2.9,0.966,0
+workbook neutral,subadult worker,juvenile worker,true,2,100,99.6,100,0,5.1,0.871,0
+workbook neutral,subadult worker,adolescent worker,true,1,100,99.6,100,0,11.4,0.502,0
+workbook neutral,adult worker,hatchling worker,true,4,100,99.6,100,0,2.7,0.98,0
+workbook neutral,adult worker,juvenile worker,true,3,100,99.6,100,0,4.5,0.915,0
+workbook neutral,adult worker,adolescent worker,true,2,100,99.6,100,0,9,0.718,0
+workbook neutral,adult worker,subadult worker,true,1,99.4,98.7,99.7,0,13.1,0.413,0.081
+workbook neutral,adult worker,hatchling soldier,false,4,100,99.6,100,0,2.8,0.969,0
+workbook neutral,adult worker,juvenile soldier,false,3,100,99.6,100,0,6.3,0.837,0
+workbook neutral,adult worker,adolescent soldier,false,2,99.1,98.3,99.5,0,13.6,0.4,0.06
+workbook neutral,adult worker,subadult soldier,false,1,16.9,14.7,19.3,0,16.4,0.11,0.22
+workbook neutral,adult worker,hatchling flyer,false,4,100,99.6,100,0,1.2,0.986,0
+workbook neutral,adult worker,juvenile flyer,false,3,100,99.6,100,0,4.5,0.929,0
+workbook neutral,adult worker,adolescent flyer,false,2,100,99.6,100,0,7.8,0.768,0
+workbook neutral,adult worker,subadult flyer,false,1,100,99.6,100,0,11.5,0.522,0
+workbook neutral,adult soldier,hatchling worker,false,4,100,99.6,100,0,1.2,0.991,0
+workbook neutral,adult soldier,juvenile worker,false,3,100,99.6,100,0,3.2,0.958,0
+workbook neutral,adult soldier,adolescent worker,false,2,100,99.6,100,0,6,0.87,0
+workbook neutral,adult soldier,subadult worker,false,1,100,99.6,100,0,9.3,0.729,0
+workbook neutral,juvenile soldier,hatchling soldier,true,1,100,99.6,100,0,5.3,0.854,0
+workbook neutral,adolescent soldier,hatchling soldier,true,2,100,99.6,100,0,3.4,0.956,0
+workbook neutral,adolescent soldier,juvenile soldier,true,1,100,99.6,100,0,8.7,0.73,0
+workbook neutral,subadult soldier,hatchling soldier,true,3,100,99.6,100,0,2.9,0.972,0
+workbook neutral,subadult soldier,juvenile soldier,true,2,100,99.6,100,0,6,0.876,0
+workbook neutral,subadult soldier,adolescent soldier,true,1,100,99.6,100,0,13,0.515,0
+workbook neutral,adult soldier,hatchling soldier,true,4,100,99.6,100,0,2.8,0.979,0
+workbook neutral,adult soldier,juvenile soldier,true,3,100,99.6,100,0,4.7,0.923,0
+workbook neutral,adult soldier,adolescent soldier,true,2,100,99.6,100,0,9.8,0.723,0
+workbook neutral,adult soldier,subadult soldier,true,1,99.1,98.3,99.5,0,14.7,0.415,0.044
+workbook neutral,adult soldier,hatchling flyer,false,4,100,99.6,100,0,1.2,0.992,0
+workbook neutral,adult soldier,juvenile flyer,false,3,100,99.6,100,0,2.9,0.965,0
+workbook neutral,adult soldier,adolescent flyer,false,2,100,99.6,100,0,5.3,0.896,0
+workbook neutral,adult soldier,subadult flyer,false,1,100,99.6,100,0,8.5,0.78,0
+workbook neutral,adult flyer,hatchling worker,false,4,100,99.6,100,0,2.8,0.969,0
+workbook neutral,adult flyer,juvenile worker,false,3,100,99.6,100,0,5,0.892,0
+workbook neutral,adult flyer,adolescent worker,false,2,100,99.6,100,0,9.8,0.641,0
+workbook neutral,adult flyer,subadult worker,false,1,93.8,92.1,95.1,0,14.6,0.28,0.09
+workbook neutral,adult flyer,hatchling soldier,false,4,100,99.6,100,0,3.1,0.96,0
+workbook neutral,adult flyer,juvenile soldier,false,3,100,99.6,100,0,7.6,0.804,0
+workbook neutral,adult flyer,adolescent soldier,false,2,94.1,92.5,95.4,0.2,15.6,0.266,0.067
+workbook neutral,adult flyer,subadult soldier,false,1,2.6,1.8,3.8,0.1,14.8,0.069,0.344
+workbook neutral,juvenile flyer,hatchling flyer,true,1,100,99.6,100,0,5.1,0.825,0
+workbook neutral,adolescent flyer,hatchling flyer,true,2,100,99.6,100,0,3,0.945,0
+workbook neutral,adolescent flyer,juvenile flyer,true,1,100,99.6,100,0,7.8,0.715,0
+workbook neutral,subadult flyer,hatchling flyer,true,3,100,99.6,100,0,2.8,0.964,0
+workbook neutral,subadult flyer,juvenile flyer,true,2,100,99.6,100,0,5.2,0.864,0
+workbook neutral,subadult flyer,adolescent flyer,true,1,100,99.6,100,0,11.5,0.496,0
+workbook neutral,adult flyer,hatchling flyer,true,4,100,99.6,100,0,2.7,0.976,0
+workbook neutral,adult flyer,juvenile flyer,true,3,100,99.6,100,0,4.6,0.91,0
+workbook neutral,adult flyer,adolescent flyer,true,2,100,99.6,100,0,9.3,0.707,0
+workbook neutral,adult flyer,subadult flyer,true,1,99.7,99.1,99.9,0,13.3,0.4,0.031

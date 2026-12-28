@@ -1,0 +1,36 @@
+cell,ant,again,health,armor,attack,special,specialAgain,dotPerSecond,dotSeconds,cooldown,dotTotal,dotInBites,dotPerSecondOfCooldown,tough
+C8,Acrobat Ant,false,60,10,13,Acid Spit,3,2,8,30,16,1.23,0.53,867
+C9,Argentine Ant,false,80,15,16,Web Spinner,1,3,9,60,27,1.69,0.45,1506
+C10,Army Ant,false,150,30,18,Razor Blades,1,6,7,40,42,2.33,1.05,3857
+C11,Black Ant,false,180,25,11,Shadow Strike,1,3,9,25,27,2.45,1.08,2640
+C12,Bull Ant,false,180,25,12,Bite,2,5,8,35,40,3.33,1.14,2880
+C13,Bulldog Ant,false,250,40,14,Bite,2,7,5,55,35,2.5,0.64,5833
+C14,Bullet Ant,true,200,20,11,Bullet Fire,1,3,9,25,27,2.45,1.08,2750
+C15,Bullet Ant,true,200,20,19,Venom Shot,1,7,7,45,49,2.58,1.09,4750
+C16,Carpenter Ant,false,150,10,17,Insect Barrier,1,4,7,45,28,1.65,0.62,2833
+C17,Clown Ant,false,70,1,18,Sonic Blast,1,4,5,60,20,1.11,0.33,1273
+C18,Driver Ant,true,120,20,19,Mandibles,1,5,6,40,30,1.58,0.75,2850
+C19,Driver Ant,true,80,10,16,Acid Spit,3,2,10,30,20,1.25,0.67,1422
+C20,Electric Ant,false,110,10,17,Electric Shock,1,6,6,55,36,2.12,0.65,2078
+C21,Fire Ant,false,100,20,10,Fire Bomb,2,4,5,45,20,2,0.44,1250
+C22,Fishing Ant,false,100,25,11,Hook Shot,1,1,10,25,10,0.91,0.4,1467
+C23,Fungus Ant,false,250,35,19,Spore Cloud,1,7,7,45,49,2.58,1.09,7308
+C24,Ghost Ant,false,90,5,13,Phase Shift,1,2,8,40,16,1.23,0.4,1232
+C25,Harpy Ant,false,110,15,12,Wing Beat,2,3,6,35,18,1.5,0.51,1553
+C26,Honey Pot Ant,false,200,25,12,Sting Spray,1,5,6,50,30,2.5,0.6,3200
+C27,Horned Ant,true,140,30,15,Sting Attack,2,4,5,45,20,1.33,0.44,3000
+C28,Horned Ant,true,250,35,12,Sting Attack,2,5,8,35,40,3.33,1.14,4615
+C29,Jumper Ant,false,80,5,16,Acid Spit,3,2,10,30,20,1.25,0.67,1347
+C30,Leaf Ant,false,100,10,18,Leaf Shield,1,4,5,45,20,1.11,0.44,2000
+C31,Leafcutter Ant,false,100,10,15,Leaf Cutter,1,2,8,35,16,1.07,0.46,1667
+C32,Marine Ant,false,110,15,17,Wave Surge,1,6,6,55,36,2.12,0.65,2200
+C33,Mound Ant,false,140,30,12,Burrow,1,5,7,50,35,2.92,0.7,2400
+C34,Sand Ant,false,120,20,15,Sand Storm,1,3,6,35,18,1.2,0.51,2250
+C35,Siafu Ant,false,90,5,19,Swarm Attack,1,2,8,40,16,0.84,0.4,1800
+C36,Spitting Ant,false,70,1,14,Spit Bomb,1,4,5,60,20,1.43,0.33,990
+C37,Weaver Ant,false,130,20,14,Nest Defense,1,5,7,45,35,2.5,0.78,2275
+C38,Moth Ant,false,80,10,12,Wing Beat,2,2,6,35,12,1,0.34,1067
+C39,Cuckoo Ant,false,100,15,14,Flight Dive,1,3,5,45,15,1.07,0.33,1647
+C40,Kamikaze Ant,false,70,5,16,Fire Bomb,2,4,7,50,28,1.75,0.56,1179
+C41,Bark Ant,false,110,20,19,Sonar Burst,1,5,8,40,40,2.11,1,2613
+C42,Hover Ant,false,90,1,11,Hover Blast,1,6,6,55,36,3.27,0.65,1000

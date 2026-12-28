@@ -1,0 +1,2161 @@
+species,caste,stage,stat,unit,live,workbook,liveShare,workbookShare,workbookToLive
+Red Imported,worker,hatchling,health,points,150,200,0.273,0.2,0.733
+Red Imported,worker,hatchling,armor,share taken away,,0.15,,0.75,
+Red Imported,worker,hatchling,combatWeight,rating,,15,,0.15,
+Red Imported,worker,hatchling,stamina,points,100,50,1,0.5,0.5
+Red Imported,worker,hatchling,attack,points a bite,5.4,15.75,0.45,0.158,0.351
+Red Imported,worker,hatchling,speed,cm/s,11.52,8,0.72,0.5,0.694
+Red Imported,worker,hatchling,flight,cm/s,0,0,,,
+Red Imported,worker,hatchling,carry,mg | load units,12,4.8,0.3,0.2,0.667
+Red Imported,worker,hatchling,food,points,50,50,0.1,0.5,5
+Red Imported,worker,hatchling,water,points,50,50,0.1,0.5,5
+Red Imported,worker,hatchling,torpor,points,,250,,0.25,
+Red Imported,worker,hatchling,air,s,,22.5,,0.5,
+Red Imported,worker,hatchling,heals,points/s,0.83,0.35,0.535,0.35,0.654
+Red Imported,worker,hatchling,recovers,% of all/s,1.6,3.5,2.286,1,0.437
+Red Imported,worker,hatchling,moveDrain,% of all/s,0.4,2,0.615,1,1.626
+Red Imported,worker,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Red Imported,worker,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Red Imported,worker,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,worker,hatchling,bleedTaken,×,,1,,1,
+Red Imported,worker,hatchling,venomTaken,×,,1,,1,
+Red Imported,worker,hatchling,poisonTaken,×,,1,,1,
+Red Imported,worker,hatchling,burnTaken,×,,1,,1,
+Red Imported,worker,hatchling,shockTaken,×,,1,,1,
+Red Imported,worker,hatchling,injuryTaken,×,,1,,1,
+Red Imported,worker,hatchling,webTaken,×,,1,,1,
+Red Imported,worker,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,worker,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,worker,hatchling,torporTaken,×,,1,,1,
+Red Imported,worker,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Red Imported,worker,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Red Imported,worker,hatchling,healedIn,s from nothing to full,180.7229,571.4286,0.509,0.571,1.122
+Red Imported,worker,hatchling,freshIn,s from nothing to full,62.5,28.5714,0.438,1,2.283
+Red Imported,worker,hatchling,winded,s flat out,250,50,1.625,1,0.615
+Red Imported,worker,hatchling,length,cm,0.2475,,0.55,,
+Red Imported,worker,hatchling,reach,cm,0.55,,1,,
+Red Imported,worker,hatchling,holds,"s, a full-grown worm at its wildest",4.05,,0.45,,
+Red Imported,worker,juvenile,health,points,230,400,0.418,0.4,0.957
+Red Imported,worker,juvenile,armor,share taken away,,0.17,,0.85,
+Red Imported,worker,juvenile,combatWeight,rating,,35,,0.35,
+Red Imported,worker,juvenile,stamina,points,100,70,1,0.7,0.7
+Red Imported,worker,juvenile,attack,points a bite,7.05,42,0.588,0.42,0.714
+Red Imported,worker,juvenile,speed,cm/s,13.12,10.4,0.82,0.65,0.793
+Red Imported,worker,juvenile,flight,cm/s,0,0,,,
+Red Imported,worker,juvenile,carry,mg | load units,20,9.6,0.5,0.4,0.8
+Red Imported,worker,juvenile,food,points,200,70,0.4,0.7,1.75
+Red Imported,worker,juvenile,water,points,200,70,0.4,0.7,1.75
+Red Imported,worker,juvenile,torpor,points,,450,,0.45,
+Red Imported,worker,juvenile,air,s,,31.5,,0.7,
+Red Imported,worker,juvenile,heals,points/s,0.95,0.55,0.613,0.55,0.897
+Red Imported,worker,juvenile,recovers,% of all/s,1.3,3.5,1.857,1,0.539
+Red Imported,worker,juvenile,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Red Imported,worker,juvenile,foodDrain,points/min,4,2,0.48,1,2.083
+Red Imported,worker,juvenile,waterDrain,points/min,4,2,0.48,1,2.083
+Red Imported,worker,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,worker,juvenile,bleedTaken,×,,1,,1,
+Red Imported,worker,juvenile,venomTaken,×,,1,,1,
+Red Imported,worker,juvenile,poisonTaken,×,,1,,1,
+Red Imported,worker,juvenile,burnTaken,×,,1,,1,
+Red Imported,worker,juvenile,shockTaken,×,,1,,1,
+Red Imported,worker,juvenile,injuryTaken,×,,1,,1,
+Red Imported,worker,juvenile,webTaken,×,,1,,1,
+Red Imported,worker,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,worker,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,worker,juvenile,torporTaken,×,,1,,1,
+Red Imported,worker,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Red Imported,worker,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Red Imported,worker,juvenile,healedIn,s from nothing to full,242.1053,727.2727,0.682,0.727,1.066
+Red Imported,worker,juvenile,freshIn,s from nothing to full,76.9231,28.5714,0.538,1,1.859
+Red Imported,worker,juvenile,winded,s flat out,222.2222,50,1.444,1,0.693
+Red Imported,worker,juvenile,length,cm,0.306,,0.68,,
+Red Imported,worker,juvenile,reach,cm,0.55,,1,,
+Red Imported,worker,juvenile,holds,"s, a full-grown worm at its wildest",5.2875,,0.588,,
+Red Imported,worker,adolescent,health,points,290,650,0.527,0.65,1.233
+Red Imported,worker,adolescent,armor,share taken away,,0.184,,0.92,
+Red Imported,worker,adolescent,combatWeight,rating,,60,,0.6,
+Red Imported,worker,adolescent,stamina,points,100,85,1,0.85,0.85
+Red Imported,worker,adolescent,attack,points a bite,8.7,68.25,0.725,0.682,0.941
+Red Imported,worker,adolescent,speed,cm/s,14.4,12.8,0.9,0.8,0.889
+Red Imported,worker,adolescent,flight,cm/s,0,0,,,
+Red Imported,worker,adolescent,carry,mg | load units,28,15.6,0.7,0.65,0.929
+Red Imported,worker,adolescent,food,points,300,85,0.6,0.85,1.417
+Red Imported,worker,adolescent,water,points,300,85,0.6,0.85,1.417
+Red Imported,worker,adolescent,torpor,points,,650,,0.65,
+Red Imported,worker,adolescent,air,s,,38.25,,0.85,
+Red Imported,worker,adolescent,heals,points/s,1.1,0.75,0.71,0.75,1.056
+Red Imported,worker,adolescent,recovers,% of all/s,1,3.5,1.429,1,0.7
+Red Imported,worker,adolescent,moveDrain,% of all/s,0.5,2,0.769,1,1.3
+Red Imported,worker,adolescent,foodDrain,points/min,6,2,0.72,1,1.389
+Red Imported,worker,adolescent,waterDrain,points/min,6,2,0.72,1,1.389
+Red Imported,worker,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,worker,adolescent,bleedTaken,×,,1,,1,
+Red Imported,worker,adolescent,venomTaken,×,,1,,1,
+Red Imported,worker,adolescent,poisonTaken,×,,1,,1,
+Red Imported,worker,adolescent,burnTaken,×,,1,,1,
+Red Imported,worker,adolescent,shockTaken,×,,1,,1,
+Red Imported,worker,adolescent,injuryTaken,×,,1,,1,
+Red Imported,worker,adolescent,webTaken,×,,1,,1,
+Red Imported,worker,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,worker,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,worker,adolescent,torporTaken,×,,1,,1,
+Red Imported,worker,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Red Imported,worker,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Red Imported,worker,adolescent,healedIn,s from nothing to full,263.6364,866.6667,0.743,0.867,1.167
+Red Imported,worker,adolescent,freshIn,s from nothing to full,100,28.5714,0.7,1,1.429
+Red Imported,worker,adolescent,winded,s flat out,200,50,1.3,1,0.769
+Red Imported,worker,adolescent,length,cm,0.36,,0.8,,
+Red Imported,worker,adolescent,reach,cm,0.55,,1,,
+Red Imported,worker,adolescent,holds,"s, a full-grown worm at its wildest",6.525,,0.725,,
+Red Imported,worker,subadult,health,points,375,820,0.682,0.82,1.202
+Red Imported,worker,subadult,armor,share taken away,,0.194,,0.97,
+Red Imported,worker,subadult,combatWeight,rating,,80,,0.8,
+Red Imported,worker,subadult,stamina,points,100,95,1,0.95,0.95
+Red Imported,worker,subadult,attack,points a bite,10.35,89.25,0.863,0.892,1.034
+Red Imported,worker,subadult,speed,cm/s,15.36,14.72,0.96,0.92,0.958
+Red Imported,worker,subadult,flight,cm/s,0,0,,,
+Red Imported,worker,subadult,carry,mg | load units,35.2,20.4,0.88,0.85,0.966
+Red Imported,worker,subadult,food,points,400,95,0.8,0.95,1.187
+Red Imported,worker,subadult,water,points,400,95,0.8,0.95,1.187
+Red Imported,worker,subadult,torpor,points,,850,,0.85,
+Red Imported,worker,subadult,air,s,,42.75,,0.95,
+Red Imported,worker,subadult,heals,points/s,1.3,0.9,0.839,0.9,1.073
+Red Imported,worker,subadult,recovers,% of all/s,0.8,3.5,1.143,1,0.875
+Red Imported,worker,subadult,moveDrain,% of all/s,0.58,2,0.892,1,1.121
+Red Imported,worker,subadult,foodDrain,points/min,7.2727,2,0.873,1,1.145
+Red Imported,worker,subadult,waterDrain,points/min,7.2727,2,0.873,1,1.145
+Red Imported,worker,subadult,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,worker,subadult,bleedTaken,×,,1,,1,
+Red Imported,worker,subadult,venomTaken,×,,1,,1,
+Red Imported,worker,subadult,poisonTaken,×,,1,,1,
+Red Imported,worker,subadult,burnTaken,×,,1,,1,
+Red Imported,worker,subadult,shockTaken,×,,1,,1,
+Red Imported,worker,subadult,injuryTaken,×,,1,,1,
+Red Imported,worker,subadult,webTaken,×,,1,,1,
+Red Imported,worker,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,worker,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,worker,subadult,torporTaken,×,,1,,1,
+Red Imported,worker,subadult,foodMinutes,min from full to empty,55,47.5,0.917,0.95,1.036
+Red Imported,worker,subadult,waterMinutes,min from full to empty,55,47.5,0.917,0.95,1.036
+Red Imported,worker,subadult,healedIn,s from nothing to full,288.4615,911.1111,0.813,0.911,1.121
+Red Imported,worker,subadult,freshIn,s from nothing to full,125,28.5714,0.875,1,1.143
+Red Imported,worker,subadult,winded,s flat out,172.4138,50,1.121,1,0.892
+Red Imported,worker,subadult,length,cm,0.4095,,0.91,,
+Red Imported,worker,subadult,reach,cm,0.55,,1,,
+Red Imported,worker,subadult,holds,"s, a full-grown worm at its wildest",7.7625,,0.863,,
+Red Imported,worker,adult,health,points,550,1000,1,1,1
+Red Imported,worker,adult,armor,share taken away,,0.2,,1,
+Red Imported,worker,adult,combatWeight,rating,,100,,1,
+Red Imported,worker,adult,stamina,points,100,100,1,1,1
+Red Imported,worker,adult,attack,points a bite,12,105,1,1.05,1.05
+Red Imported,worker,adult,speed,cm/s,16,16,1,1,1
+Red Imported,worker,adult,flight,cm/s,0,0,,,
+Red Imported,worker,adult,carry,mg | load units,40,24,1,1,1
+Red Imported,worker,adult,food,points,500,100,1,1,1
+Red Imported,worker,adult,water,points,500,100,1,1,1
+Red Imported,worker,adult,torpor,points,,1000,,1,
+Red Imported,worker,adult,air,s,,45,,1,
+Red Imported,worker,adult,heals,points/s,1.55,1,1,1,1
+Red Imported,worker,adult,recovers,% of all/s,0.7,3.5,1,1,1
+Red Imported,worker,adult,moveDrain,% of all/s,0.65,2,1,1,1
+Red Imported,worker,adult,foodDrain,points/min,8.3333,2,1,1,1
+Red Imported,worker,adult,waterDrain,points/min,8.3333,2,1,1,1
+Red Imported,worker,adult,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,worker,adult,bleedTaken,×,,1,,1,
+Red Imported,worker,adult,venomTaken,×,,1,,1,
+Red Imported,worker,adult,poisonTaken,×,,1,,1,
+Red Imported,worker,adult,burnTaken,×,,1,,1,
+Red Imported,worker,adult,shockTaken,×,,1,,1,
+Red Imported,worker,adult,injuryTaken,×,,1,,1,
+Red Imported,worker,adult,webTaken,×,,1,,1,
+Red Imported,worker,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,worker,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,worker,adult,torporTaken,×,,1,,1,
+Red Imported,worker,adult,foodMinutes,min from full to empty,60,50,1,1,1
+Red Imported,worker,adult,waterMinutes,min from full to empty,60,50,1,1,1
+Red Imported,worker,adult,healedIn,s from nothing to full,354.8387,1000,1,1,1
+Red Imported,worker,adult,freshIn,s from nothing to full,142.8571,28.5714,1,1,1
+Red Imported,worker,adult,winded,s flat out,153.8462,50,1,1,1
+Red Imported,worker,adult,length,cm,0.45,,1,,
+Red Imported,worker,adult,reach,cm,0.55,,1,,
+Red Imported,worker,adult,holds,"s, a full-grown worm at its wildest",9,,1,,
+Red Imported,soldier,hatchling,health,points,150,270,0.273,0.27,0.989
+Red Imported,soldier,hatchling,armor,share taken away,,0.18,,0.9,
+Red Imported,soldier,hatchling,combatWeight,rating,,20.25,,0.203,
+Red Imported,soldier,hatchling,stamina,points,100,55,1,0.55,0.55
+Red Imported,soldier,hatchling,attack,points a bite,8.64,20.475,0.72,0.205,0.285
+Red Imported,soldier,hatchling,speed,cm/s,9.216,7.2,0.576,0.45,0.781
+Red Imported,soldier,hatchling,flight,cm/s,0,0,,,
+Red Imported,soldier,hatchling,carry,mg | load units,18,4.6,0.45,0.192,0.427
+Red Imported,soldier,hatchling,food,points,50,50,0.1,0.5,5
+Red Imported,soldier,hatchling,water,points,50,50,0.1,0.5,5
+Red Imported,soldier,hatchling,torpor,points,,250,,0.25,
+Red Imported,soldier,hatchling,air,s,,22.5,,0.5,
+Red Imported,soldier,hatchling,heals,points/s,3,0.35,1.935,0.35,0.181
+Red Imported,soldier,hatchling,recovers,% of all/s,1.6,3.5,2.286,1,0.437
+Red Imported,soldier,hatchling,moveDrain,% of all/s,0.4,2,0.615,1,1.626
+Red Imported,soldier,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Red Imported,soldier,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Red Imported,soldier,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,soldier,hatchling,bleedTaken,×,,1,,1,
+Red Imported,soldier,hatchling,venomTaken,×,,1,,1,
+Red Imported,soldier,hatchling,poisonTaken,×,,1,,1,
+Red Imported,soldier,hatchling,burnTaken,×,,1,,1,
+Red Imported,soldier,hatchling,shockTaken,×,,1,,1,
+Red Imported,soldier,hatchling,injuryTaken,×,,1,,1,
+Red Imported,soldier,hatchling,webTaken,×,,1,,1,
+Red Imported,soldier,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,soldier,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,soldier,hatchling,torporTaken,×,,1,,1,
+Red Imported,soldier,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Red Imported,soldier,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Red Imported,soldier,hatchling,healedIn,s from nothing to full,50,771.4286,0.141,0.771,5.468
+Red Imported,soldier,hatchling,freshIn,s from nothing to full,62.5,28.5714,0.438,1,2.283
+Red Imported,soldier,hatchling,winded,s flat out,250,50,1.625,1,0.615
+Red Imported,soldier,hatchling,length,cm,0.33,,0.733,,
+Red Imported,soldier,hatchling,reach,cm,0.55,,1,,
+Red Imported,soldier,hatchling,holds,"s, a full-grown worm at its wildest",6.48,,0.72,,
+Red Imported,soldier,juvenile,health,points,290,540,0.527,0.54,1.025
+Red Imported,soldier,juvenile,armor,share taken away,,0.204,,1.02,
+Red Imported,soldier,juvenile,combatWeight,rating,,47.25,,0.472,
+Red Imported,soldier,juvenile,stamina,points,100,77,1,0.77,0.77
+Red Imported,soldier,juvenile,attack,points a bite,11.28,54.6,0.94,0.546,0.581
+Red Imported,soldier,juvenile,speed,cm/s,10.496,9.36,0.656,0.585,0.892
+Red Imported,soldier,juvenile,flight,cm/s,0,0,,,
+Red Imported,soldier,juvenile,carry,mg | load units,30,9.2,0.75,0.383,0.511
+Red Imported,soldier,juvenile,food,points,200,70,0.4,0.7,1.75
+Red Imported,soldier,juvenile,water,points,200,70,0.4,0.7,1.75
+Red Imported,soldier,juvenile,torpor,points,,450,,0.45,
+Red Imported,soldier,juvenile,air,s,,31.5,,0.7,
+Red Imported,soldier,juvenile,heals,points/s,2.8,0.55,1.806,0.55,0.305
+Red Imported,soldier,juvenile,recovers,% of all/s,1.4,3.5,2,1,0.5
+Red Imported,soldier,juvenile,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Red Imported,soldier,juvenile,foodDrain,points/min,4,2,0.48,1,2.083
+Red Imported,soldier,juvenile,waterDrain,points/min,4,2,0.48,1,2.083
+Red Imported,soldier,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,soldier,juvenile,bleedTaken,×,,1,,1,
+Red Imported,soldier,juvenile,venomTaken,×,,1,,1,
+Red Imported,soldier,juvenile,poisonTaken,×,,1,,1,
+Red Imported,soldier,juvenile,burnTaken,×,,1,,1,
+Red Imported,soldier,juvenile,shockTaken,×,,1,,1,
+Red Imported,soldier,juvenile,injuryTaken,×,,1,,1,
+Red Imported,soldier,juvenile,webTaken,×,,1,,1,
+Red Imported,soldier,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,soldier,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,soldier,juvenile,torporTaken,×,,1,,1,
+Red Imported,soldier,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Red Imported,soldier,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Red Imported,soldier,juvenile,healedIn,s from nothing to full,103.5714,981.8182,0.292,0.982,3.363
+Red Imported,soldier,juvenile,freshIn,s from nothing to full,71.4286,28.5714,0.5,1,2
+Red Imported,soldier,juvenile,winded,s flat out,333.3333,50,2.167,1,0.461
+Red Imported,soldier,juvenile,length,cm,0.408,,0.907,,
+Red Imported,soldier,juvenile,reach,cm,0.55,,1,,
+Red Imported,soldier,juvenile,holds,"s, a full-grown worm at its wildest",8.46,,0.94,,
+Red Imported,soldier,adolescent,health,points,450,877.5,0.818,0.877,1.072
+Red Imported,soldier,adolescent,armor,share taken away,,0.2208,,1.104,
+Red Imported,soldier,adolescent,combatWeight,rating,,81,,0.81,
+Red Imported,soldier,adolescent,stamina,points,100,93.5,1,0.935,0.935
+Red Imported,soldier,adolescent,attack,points a bite,13.92,88.725,1.16,0.887,0.765
+Red Imported,soldier,adolescent,speed,cm/s,11.52,11.52,0.72,0.72,1
+Red Imported,soldier,adolescent,flight,cm/s,0,0,,,
+Red Imported,soldier,adolescent,carry,mg | load units,42,14.95,1.05,0.623,0.593
+Red Imported,soldier,adolescent,food,points,300,85,0.6,0.85,1.417
+Red Imported,soldier,adolescent,water,points,300,85,0.6,0.85,1.417
+Red Imported,soldier,adolescent,torpor,points,,650,,0.65,
+Red Imported,soldier,adolescent,air,s,,38.25,,0.85,
+Red Imported,soldier,adolescent,heals,points/s,2.6,0.75,1.677,0.75,0.447
+Red Imported,soldier,adolescent,recovers,% of all/s,1.2,3.5,1.714,1,0.583
+Red Imported,soldier,adolescent,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Red Imported,soldier,adolescent,foodDrain,points/min,6,2,0.72,1,1.389
+Red Imported,soldier,adolescent,waterDrain,points/min,6,2,0.72,1,1.389
+Red Imported,soldier,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,soldier,adolescent,bleedTaken,×,,1,,1,
+Red Imported,soldier,adolescent,venomTaken,×,,1,,1,
+Red Imported,soldier,adolescent,poisonTaken,×,,1,,1,
+Red Imported,soldier,adolescent,burnTaken,×,,1,,1,
+Red Imported,soldier,adolescent,shockTaken,×,,1,,1,
+Red Imported,soldier,adolescent,injuryTaken,×,,1,,1,
+Red Imported,soldier,adolescent,webTaken,×,,1,,1,
+Red Imported,soldier,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,soldier,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,soldier,adolescent,torporTaken,×,,1,,1,
+Red Imported,soldier,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Red Imported,soldier,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Red Imported,soldier,adolescent,healedIn,s from nothing to full,173.0769,1170,0.488,1.17,2.398
+Red Imported,soldier,adolescent,freshIn,s from nothing to full,83.3333,28.5714,0.583,1,1.715
+Red Imported,soldier,adolescent,winded,s flat out,222.2222,50,1.444,1,0.693
+Red Imported,soldier,adolescent,length,cm,0.48,,1.067,,
+Red Imported,soldier,adolescent,reach,cm,0.55,,1,,
+Red Imported,soldier,adolescent,holds,"s, a full-grown worm at its wildest",10.44,,1.16,,
+Red Imported,soldier,subadult,health,points,650,1107,1.182,1.107,0.937
+Red Imported,soldier,subadult,armor,share taken away,,0.2328,,1.164,
+Red Imported,soldier,subadult,combatWeight,rating,,108,,1.08,
+Red Imported,soldier,subadult,stamina,points,100,104.5,1,1.045,1.045
+Red Imported,soldier,subadult,attack,points a bite,16.56,116.025,1.38,1.16,0.841
+Red Imported,soldier,subadult,speed,cm/s,12.288,13.248,0.768,0.828,1.078
+Red Imported,soldier,subadult,flight,cm/s,0,0,,,
+Red Imported,soldier,subadult,carry,mg | load units,52.8,19.55,1.32,0.815,0.617
+Red Imported,soldier,subadult,food,points,400,95,0.8,0.95,1.187
+Red Imported,soldier,subadult,water,points,400,95,0.8,0.95,1.187
+Red Imported,soldier,subadult,torpor,points,,850,,0.85,
+Red Imported,soldier,subadult,air,s,,42.75,,0.95,
+Red Imported,soldier,subadult,heals,points/s,2.2,0.9,1.419,0.9,0.634
+Red Imported,soldier,subadult,recovers,% of all/s,1,3.5,1.429,1,0.7
+Red Imported,soldier,subadult,moveDrain,% of all/s,0.49,2,0.754,1,1.326
+Red Imported,soldier,subadult,foodDrain,points/min,9.0909,2,1.091,1,0.917
+Red Imported,soldier,subadult,waterDrain,points/min,9.0909,2,1.091,1,0.917
+Red Imported,soldier,subadult,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,soldier,subadult,bleedTaken,×,,1,,1,
+Red Imported,soldier,subadult,venomTaken,×,,1,,1,
+Red Imported,soldier,subadult,poisonTaken,×,,1,,1,
+Red Imported,soldier,subadult,burnTaken,×,,1,,1,
+Red Imported,soldier,subadult,shockTaken,×,,1,,1,
+Red Imported,soldier,subadult,injuryTaken,×,,1,,1,
+Red Imported,soldier,subadult,webTaken,×,,1,,1,
+Red Imported,soldier,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,soldier,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,soldier,subadult,torporTaken,×,,1,,1,
+Red Imported,soldier,subadult,foodMinutes,min from full to empty,44,47.5,0.733,0.95,1.296
+Red Imported,soldier,subadult,waterMinutes,min from full to empty,44,47.5,0.733,0.95,1.296
+Red Imported,soldier,subadult,healedIn,s from nothing to full,295.4545,1230,0.833,1.23,1.477
+Red Imported,soldier,subadult,freshIn,s from nothing to full,100,28.5714,0.7,1,1.429
+Red Imported,soldier,subadult,winded,s flat out,204.0816,50,1.327,1,0.754
+Red Imported,soldier,subadult,length,cm,0.546,,1.213,,
+Red Imported,soldier,subadult,reach,cm,0.6006,,1.092,,
+Red Imported,soldier,subadult,holds,"s, a full-grown worm at its wildest",12.42,,1.38,,
+Red Imported,soldier,adult,health,points,725,1350,1.318,1.35,1.024
+Red Imported,soldier,adult,armor,share taken away,,0.24,,1.2,
+Red Imported,soldier,adult,combatWeight,rating,,135,,1.35,
+Red Imported,soldier,adult,stamina,points,100,110,1,1.1,1.1
+Red Imported,soldier,adult,attack,points a bite,19.2,136.5,1.6,1.365,0.853
+Red Imported,soldier,adult,speed,cm/s,12.8,14.4,0.8,0.9,1.125
+Red Imported,soldier,adult,flight,cm/s,0,0,,,
+Red Imported,soldier,adult,carry,mg | load units,60,23,1.5,0.958,0.639
+Red Imported,soldier,adult,food,points,600,100,1.2,1,0.833
+Red Imported,soldier,adult,water,points,600,100,1.2,1,0.833
+Red Imported,soldier,adult,torpor,points,,1000,,1,
+Red Imported,soldier,adult,air,s,,45,,1,
+Red Imported,soldier,adult,heals,points/s,2,1,1.29,1,0.775
+Red Imported,soldier,adult,recovers,% of all/s,0.8,3.5,1.143,1,0.875
+Red Imported,soldier,adult,moveDrain,% of all/s,0.8,2,1.231,1,0.812
+Red Imported,soldier,adult,foodDrain,points/min,15,2,1.8,1,0.556
+Red Imported,soldier,adult,waterDrain,points/min,15,2,1.8,1,0.556
+Red Imported,soldier,adult,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,soldier,adult,bleedTaken,×,,1,,1,
+Red Imported,soldier,adult,venomTaken,×,,1,,1,
+Red Imported,soldier,adult,poisonTaken,×,,1,,1,
+Red Imported,soldier,adult,burnTaken,×,,1,,1,
+Red Imported,soldier,adult,shockTaken,×,,1,,1,
+Red Imported,soldier,adult,injuryTaken,×,,1,,1,
+Red Imported,soldier,adult,webTaken,×,,1,,1,
+Red Imported,soldier,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,soldier,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,soldier,adult,torporTaken,×,,1,,1,
+Red Imported,soldier,adult,foodMinutes,min from full to empty,40,50,0.667,1,1.499
+Red Imported,soldier,adult,waterMinutes,min from full to empty,40,50,0.667,1,1.499
+Red Imported,soldier,adult,healedIn,s from nothing to full,362.5,1350,1.022,1.35,1.321
+Red Imported,soldier,adult,freshIn,s from nothing to full,125,28.5714,0.875,1,1.143
+Red Imported,soldier,adult,winded,s flat out,125,50,0.813,1,1.23
+Red Imported,soldier,adult,length,cm,0.6,,1.333,,
+Red Imported,soldier,adult,reach,cm,0.66,,1.2,,
+Red Imported,soldier,adult,holds,"s, a full-grown worm at its wildest",14.4,,1.6,,
+Red Imported,flyer,hatchling,health,points,100,180,0.182,0.18,0.989
+Red Imported,flyer,hatchling,armor,share taken away,,0.135,,0.675,
+Red Imported,flyer,hatchling,combatWeight,rating,,15,,0.15,
+Red Imported,flyer,hatchling,stamina,points,100,50,1,0.5,0.5
+Red Imported,flyer,hatchling,attack,points a bite,3.78,13.3875,0.315,0.134,0.425
+Red Imported,flyer,hatchling,speed,cm/s,8.064,8,0.504,0.5,0.992
+Red Imported,flyer,hatchling,flight,cm/s,0,0,,,
+Red Imported,flyer,hatchling,carry,mg | load units,3.6,3,0.09,0.125,1.389
+Red Imported,flyer,hatchling,food,points,50,50,0.1,0.5,5
+Red Imported,flyer,hatchling,water,points,50,50,0.1,0.5,5
+Red Imported,flyer,hatchling,torpor,points,,250,,0.25,
+Red Imported,flyer,hatchling,air,s,,22.5,,0.5,
+Red Imported,flyer,hatchling,heals,points/s,3,0.35,1.935,0.35,0.181
+Red Imported,flyer,hatchling,recovers,% of all/s,1.6,3.675,2.286,1.05,0.459
+Red Imported,flyer,hatchling,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Red Imported,flyer,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Red Imported,flyer,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Red Imported,flyer,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,flyer,hatchling,bleedTaken,×,,1,,1,
+Red Imported,flyer,hatchling,venomTaken,×,,1,,1,
+Red Imported,flyer,hatchling,poisonTaken,×,,1,,1,
+Red Imported,flyer,hatchling,burnTaken,×,,1,,1,
+Red Imported,flyer,hatchling,shockTaken,×,,1,,1,
+Red Imported,flyer,hatchling,injuryTaken,×,,1,,1,
+Red Imported,flyer,hatchling,webTaken,×,,1,,1,
+Red Imported,flyer,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,flyer,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,flyer,hatchling,torporTaken,×,,1,,1,
+Red Imported,flyer,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Red Imported,flyer,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Red Imported,flyer,hatchling,healedIn,s from nothing to full,33.3333,514.2857,0.094,0.514,5.468
+Red Imported,flyer,hatchling,freshIn,s from nothing to full,62.5,27.2109,0.438,0.952,2.174
+Red Imported,flyer,hatchling,winded,s flat out,333.3333,50,2.167,1,0.461
+Red Imported,flyer,hatchling,length,cm,0.44,,0.978,,
+Red Imported,flyer,hatchling,reach,cm,0.55,,1,,
+Red Imported,flyer,hatchling,holds,"s, a full-grown worm at its wildest",2.835,,0.315,,
+Red Imported,flyer,juvenile,health,points,200,360,0.364,0.36,0.989
+Red Imported,flyer,juvenile,armor,share taken away,,0.153,,0.765,
+Red Imported,flyer,juvenile,combatWeight,rating,,35,,0.35,
+Red Imported,flyer,juvenile,stamina,points,100,70,1,0.7,0.7
+Red Imported,flyer,juvenile,attack,points a bite,4.935,35.7,0.411,0.357,0.869
+Red Imported,flyer,juvenile,speed,cm/s,9.184,10.4,0.574,0.65,1.132
+Red Imported,flyer,juvenile,flight,cm/s,0,0,,,
+Red Imported,flyer,juvenile,carry,mg | load units,6,6,0.15,0.25,1.667
+Red Imported,flyer,juvenile,food,points,100,70,0.2,0.7,3.5
+Red Imported,flyer,juvenile,water,points,100,70,0.2,0.7,3.5
+Red Imported,flyer,juvenile,torpor,points,,450,,0.45,
+Red Imported,flyer,juvenile,air,s,,31.5,,0.7,
+Red Imported,flyer,juvenile,heals,points/s,2.5,0.55,1.613,0.55,0.341
+Red Imported,flyer,juvenile,recovers,% of all/s,1.4,3.675,2,1.05,0.525
+Red Imported,flyer,juvenile,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Red Imported,flyer,juvenile,foodDrain,points/min,2,2,0.24,1,4.167
+Red Imported,flyer,juvenile,waterDrain,points/min,2,2,0.24,1,4.167
+Red Imported,flyer,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,flyer,juvenile,bleedTaken,×,,1,,1,
+Red Imported,flyer,juvenile,venomTaken,×,,1,,1,
+Red Imported,flyer,juvenile,poisonTaken,×,,1,,1,
+Red Imported,flyer,juvenile,burnTaken,×,,1,,1,
+Red Imported,flyer,juvenile,shockTaken,×,,1,,1,
+Red Imported,flyer,juvenile,injuryTaken,×,,1,,1,
+Red Imported,flyer,juvenile,webTaken,×,,1,,1,
+Red Imported,flyer,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,flyer,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,flyer,juvenile,torporTaken,×,,1,,1,
+Red Imported,flyer,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Red Imported,flyer,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Red Imported,flyer,juvenile,healedIn,s from nothing to full,80,654.5455,0.225,0.655,2.911
+Red Imported,flyer,juvenile,freshIn,s from nothing to full,71.4286,27.2109,0.5,0.952,1.904
+Red Imported,flyer,juvenile,winded,s flat out,333.3333,50,2.167,1,0.461
+Red Imported,flyer,juvenile,length,cm,0.544,,1.209,,
+Red Imported,flyer,juvenile,reach,cm,0.5984,,1.088,,
+Red Imported,flyer,juvenile,holds,"s, a full-grown worm at its wildest",3.7012,,0.411,,
+Red Imported,flyer,adolescent,health,points,300,585,0.545,0.585,1.073
+Red Imported,flyer,adolescent,armor,share taken away,,0.1656,,0.828,
+Red Imported,flyer,adolescent,combatWeight,rating,,60,,0.6,
+Red Imported,flyer,adolescent,stamina,points,100,85,1,0.85,0.85
+Red Imported,flyer,adolescent,attack,points a bite,6.09,58.0125,0.508,0.58,1.142
+Red Imported,flyer,adolescent,speed,cm/s,10.08,12.8,0.63,0.8,1.27
+Red Imported,flyer,adolescent,flight,cm/s,0,45.5,,,
+Red Imported,flyer,adolescent,carry,mg | load units,8.4,9.75,0.21,0.406,1.933
+Red Imported,flyer,adolescent,food,points,150,85,0.3,0.85,2.833
+Red Imported,flyer,adolescent,water,points,150,85,0.3,0.85,2.833
+Red Imported,flyer,adolescent,torpor,points,,650,,0.65,
+Red Imported,flyer,adolescent,air,s,,38.25,,0.85,
+Red Imported,flyer,adolescent,heals,points/s,2,0.75,1.29,0.75,0.581
+Red Imported,flyer,adolescent,recovers,% of all/s,1.2,3.675,1.714,1.05,0.613
+Red Imported,flyer,adolescent,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Red Imported,flyer,adolescent,foodDrain,points/min,3,2,0.36,1,2.778
+Red Imported,flyer,adolescent,waterDrain,points/min,3,2,0.36,1,2.778
+Red Imported,flyer,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,flyer,adolescent,bleedTaken,×,,1,,1,
+Red Imported,flyer,adolescent,venomTaken,×,,1,,1,
+Red Imported,flyer,adolescent,poisonTaken,×,,1,,1,
+Red Imported,flyer,adolescent,burnTaken,×,,1,,1,
+Red Imported,flyer,adolescent,shockTaken,×,,1,,1,
+Red Imported,flyer,adolescent,injuryTaken,×,,1,,1,
+Red Imported,flyer,adolescent,webTaken,×,,1,,1,
+Red Imported,flyer,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,flyer,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,flyer,adolescent,torporTaken,×,,1,,1,
+Red Imported,flyer,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Red Imported,flyer,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Red Imported,flyer,adolescent,healedIn,s from nothing to full,150,780,0.423,0.78,1.844
+Red Imported,flyer,adolescent,freshIn,s from nothing to full,83.3333,27.2109,0.583,0.952,1.633
+Red Imported,flyer,adolescent,winded,s flat out,222.2222,50,1.444,1,0.693
+Red Imported,flyer,adolescent,length,cm,0.64,,1.422,,
+Red Imported,flyer,adolescent,reach,cm,0.704,,1.28,,
+Red Imported,flyer,adolescent,holds,"s, a full-grown worm at its wildest",4.5675,,0.508,,
+Red Imported,flyer,subadult,health,points,400,738,0.727,0.738,1.015
+Red Imported,flyer,subadult,armor,share taken away,,0.1746,,0.873,
+Red Imported,flyer,subadult,combatWeight,rating,,80,,0.8,
+Red Imported,flyer,subadult,stamina,points,100,95,1,0.95,0.95
+Red Imported,flyer,subadult,attack,points a bite,7.245,75.8625,0.604,0.759,1.257
+Red Imported,flyer,subadult,speed,cm/s,10.752,14.72,0.672,0.92,1.369
+Red Imported,flyer,subadult,flight,cm/s,67.2,63,,,
+Red Imported,flyer,subadult,carry,mg | load units,10.56,12.75,0.264,0.531,2.011
+Red Imported,flyer,subadult,food,points,200,95,0.4,0.95,2.375
+Red Imported,flyer,subadult,water,points,200,95,0.4,0.95,2.375
+Red Imported,flyer,subadult,torpor,points,,850,,0.85,
+Red Imported,flyer,subadult,air,s,,42.75,,0.95,
+Red Imported,flyer,subadult,heals,points/s,1.8,0.9,1.161,0.9,0.775
+Red Imported,flyer,subadult,recovers,% of all/s,1,3.675,1.429,1.05,0.735
+Red Imported,flyer,subadult,moveDrain,% of all/s,0.49,2,0.754,1,1.326
+Red Imported,flyer,subadult,foodDrain,points/min,4.4444,2,0.533,1,1.876
+Red Imported,flyer,subadult,waterDrain,points/min,4.4444,2,0.533,1,1.876
+Red Imported,flyer,subadult,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,flyer,subadult,bleedTaken,×,,1,,1,
+Red Imported,flyer,subadult,venomTaken,×,,1,,1,
+Red Imported,flyer,subadult,poisonTaken,×,,1,,1,
+Red Imported,flyer,subadult,burnTaken,×,,1,,1,
+Red Imported,flyer,subadult,shockTaken,×,,1,,1,
+Red Imported,flyer,subadult,injuryTaken,×,,1,,1,
+Red Imported,flyer,subadult,webTaken,×,,1,,1,
+Red Imported,flyer,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,flyer,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,flyer,subadult,torporTaken,×,,1,,1,
+Red Imported,flyer,subadult,foodMinutes,min from full to empty,45,47.5,0.75,0.95,1.267
+Red Imported,flyer,subadult,waterMinutes,min from full to empty,45,47.5,0.75,0.95,1.267
+Red Imported,flyer,subadult,healedIn,s from nothing to full,222.2222,820,0.626,0.82,1.31
+Red Imported,flyer,subadult,freshIn,s from nothing to full,100,27.2109,0.7,0.952,1.36
+Red Imported,flyer,subadult,winded,s flat out,204.0816,50,1.327,1,0.754
+Red Imported,flyer,subadult,length,cm,0.728,,1.618,,
+Red Imported,flyer,subadult,reach,cm,0.8008,,1.456,,
+Red Imported,flyer,subadult,holds,"s, a full-grown worm at its wildest",5.4337,,0.604,,
+Red Imported,flyer,adult,health,points,500,900,0.909,0.9,0.99
+Red Imported,flyer,adult,armor,share taken away,,0.18,,0.9,
+Red Imported,flyer,adult,combatWeight,rating,,100,,1,
+Red Imported,flyer,adult,stamina,points,100,100,1,1,1
+Red Imported,flyer,adult,attack,points a bite,8.4,89.25,0.7,0.892,1.274
+Red Imported,flyer,adult,speed,cm/s,11.2,16,0.7,1,1.429
+Red Imported,flyer,adult,flight,cm/s,70,70,,,
+Red Imported,flyer,adult,carry,mg | load units,12,15,0.3,0.625,2.083
+Red Imported,flyer,adult,food,points,250,100,0.5,1,2
+Red Imported,flyer,adult,water,points,250,100,0.5,1,2
+Red Imported,flyer,adult,torpor,points,,1000,,1,
+Red Imported,flyer,adult,air,s,,45,,1,
+Red Imported,flyer,adult,heals,points/s,1.5,1,0.968,1,1.033
+Red Imported,flyer,adult,recovers,% of all/s,0.9,3.675,1.286,1.05,0.816
+Red Imported,flyer,adult,moveDrain,% of all/s,0.7,2,1.077,1,0.929
+Red Imported,flyer,adult,foodDrain,points/min,6.25,2,0.75,1,1.333
+Red Imported,flyer,adult,waterDrain,points/min,6.25,2,0.75,1,1.333
+Red Imported,flyer,adult,gripDrain,% of all/s,2,2,1,1,1
+Red Imported,flyer,adult,bleedTaken,×,,1,,1,
+Red Imported,flyer,adult,venomTaken,×,,1,,1,
+Red Imported,flyer,adult,poisonTaken,×,,1,,1,
+Red Imported,flyer,adult,burnTaken,×,,1,,1,
+Red Imported,flyer,adult,shockTaken,×,,1,,1,
+Red Imported,flyer,adult,injuryTaken,×,,1,,1,
+Red Imported,flyer,adult,webTaken,×,,1,,1,
+Red Imported,flyer,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Red Imported,flyer,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Red Imported,flyer,adult,torporTaken,×,,1,,1,
+Red Imported,flyer,adult,foodMinutes,min from full to empty,40,50,0.667,1,1.499
+Red Imported,flyer,adult,waterMinutes,min from full to empty,40,50,0.667,1,1.499
+Red Imported,flyer,adult,healedIn,s from nothing to full,333.3333,900,0.939,0.9,0.958
+Red Imported,flyer,adult,freshIn,s from nothing to full,111.1111,27.2109,0.778,0.952,1.224
+Red Imported,flyer,adult,winded,s flat out,142.8571,50,0.929,1,1.076
+Red Imported,flyer,adult,length,cm,0.8,,1.778,,
+Red Imported,flyer,adult,reach,cm,0.88,,1.6,,
+Red Imported,flyer,adult,holds,"s, a full-grown worm at its wildest",6.3,,0.7,,
+Southern,worker,hatchling,health,points,150,180,0.273,0.18,0.659
+Southern,worker,hatchling,armor,share taken away,,0.135,,0.675,
+Southern,worker,hatchling,combatWeight,rating,,13.5,,0.135,
+Southern,worker,hatchling,stamina,points,100,55,1,0.55,0.55
+Southern,worker,hatchling,attack,points a bite,5.4,14.25,0.45,0.142,0.316
+Southern,worker,hatchling,speed,cm/s,11.52,8.8,0.72,0.55,0.764
+Southern,worker,hatchling,flight,cm/s,0,0,,,
+Southern,worker,hatchling,carry,mg | load units,12,5.04,0.3,0.21,0.7
+Southern,worker,hatchling,food,points,50,50,0.1,0.5,5
+Southern,worker,hatchling,water,points,50,50,0.1,0.5,5
+Southern,worker,hatchling,torpor,points,,250,,0.25,
+Southern,worker,hatchling,air,s,,22.5,,0.5,
+Southern,worker,hatchling,heals,points/s,0.83,0.35,0.535,0.35,0.654
+Southern,worker,hatchling,recovers,% of all/s,1.6,3.5,2.286,1,0.437
+Southern,worker,hatchling,moveDrain,% of all/s,0.4,2,0.615,1,1.626
+Southern,worker,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Southern,worker,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Southern,worker,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Southern,worker,hatchling,bleedTaken,×,,1,,1,
+Southern,worker,hatchling,venomTaken,×,,1,,1,
+Southern,worker,hatchling,poisonTaken,×,,1,,1,
+Southern,worker,hatchling,burnTaken,×,,1,,1,
+Southern,worker,hatchling,shockTaken,×,,1,,1,
+Southern,worker,hatchling,injuryTaken,×,,1,,1,
+Southern,worker,hatchling,webTaken,×,,1,,1,
+Southern,worker,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,worker,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,worker,hatchling,torporTaken,×,,1,,1,
+Southern,worker,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Southern,worker,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Southern,worker,hatchling,healedIn,s from nothing to full,180.7229,514.2857,0.509,0.514,1.01
+Southern,worker,hatchling,freshIn,s from nothing to full,62.5,28.5714,0.438,1,2.283
+Southern,worker,hatchling,winded,s flat out,250,50,1.625,1,0.615
+Southern,worker,hatchling,length,cm,0.2475,,0.55,,
+Southern,worker,hatchling,reach,cm,0.55,,1,,
+Southern,worker,hatchling,holds,"s, a full-grown worm at its wildest",4.05,,0.45,,
+Southern,worker,juvenile,health,points,230,360,0.418,0.36,0.861
+Southern,worker,juvenile,armor,share taken away,,0.153,,0.765,
+Southern,worker,juvenile,combatWeight,rating,,31.5,,0.315,
+Southern,worker,juvenile,stamina,points,100,77,1,0.77,0.77
+Southern,worker,juvenile,attack,points a bite,7.05,38,0.588,0.38,0.646
+Southern,worker,juvenile,speed,cm/s,13.12,11.44,0.82,0.715,0.872
+Southern,worker,juvenile,flight,cm/s,0,0,,,
+Southern,worker,juvenile,carry,mg | load units,20,10.08,0.5,0.42,0.84
+Southern,worker,juvenile,food,points,200,70,0.4,0.7,1.75
+Southern,worker,juvenile,water,points,200,70,0.4,0.7,1.75
+Southern,worker,juvenile,torpor,points,,450,,0.45,
+Southern,worker,juvenile,air,s,,31.5,,0.7,
+Southern,worker,juvenile,heals,points/s,0.95,0.55,0.613,0.55,0.897
+Southern,worker,juvenile,recovers,% of all/s,1.3,3.5,1.857,1,0.539
+Southern,worker,juvenile,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Southern,worker,juvenile,foodDrain,points/min,4,2,0.48,1,2.083
+Southern,worker,juvenile,waterDrain,points/min,4,2,0.48,1,2.083
+Southern,worker,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Southern,worker,juvenile,bleedTaken,×,,1,,1,
+Southern,worker,juvenile,venomTaken,×,,1,,1,
+Southern,worker,juvenile,poisonTaken,×,,1,,1,
+Southern,worker,juvenile,burnTaken,×,,1,,1,
+Southern,worker,juvenile,shockTaken,×,,1,,1,
+Southern,worker,juvenile,injuryTaken,×,,1,,1,
+Southern,worker,juvenile,webTaken,×,,1,,1,
+Southern,worker,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,worker,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,worker,juvenile,torporTaken,×,,1,,1,
+Southern,worker,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Southern,worker,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Southern,worker,juvenile,healedIn,s from nothing to full,242.1053,654.5455,0.682,0.655,0.96
+Southern,worker,juvenile,freshIn,s from nothing to full,76.9231,28.5714,0.538,1,1.859
+Southern,worker,juvenile,winded,s flat out,222.2222,50,1.444,1,0.693
+Southern,worker,juvenile,length,cm,0.306,,0.68,,
+Southern,worker,juvenile,reach,cm,0.55,,1,,
+Southern,worker,juvenile,holds,"s, a full-grown worm at its wildest",5.2875,,0.588,,
+Southern,worker,adolescent,health,points,290,585,0.527,0.585,1.11
+Southern,worker,adolescent,armor,share taken away,,0.1656,,0.828,
+Southern,worker,adolescent,combatWeight,rating,,54,,0.54,
+Southern,worker,adolescent,stamina,points,100,93.5,1,0.935,0.935
+Southern,worker,adolescent,attack,points a bite,8.7,61.75,0.725,0.618,0.852
+Southern,worker,adolescent,speed,cm/s,14.4,14.08,0.9,0.88,0.978
+Southern,worker,adolescent,flight,cm/s,0,0,,,
+Southern,worker,adolescent,carry,mg | load units,28,16.38,0.7,0.682,0.974
+Southern,worker,adolescent,food,points,300,85,0.6,0.85,1.417
+Southern,worker,adolescent,water,points,300,85,0.6,0.85,1.417
+Southern,worker,adolescent,torpor,points,,650,,0.65,
+Southern,worker,adolescent,air,s,,38.25,,0.85,
+Southern,worker,adolescent,heals,points/s,1.1,0.75,0.71,0.75,1.056
+Southern,worker,adolescent,recovers,% of all/s,1,3.5,1.429,1,0.7
+Southern,worker,adolescent,moveDrain,% of all/s,0.5,2,0.769,1,1.3
+Southern,worker,adolescent,foodDrain,points/min,6,2,0.72,1,1.389
+Southern,worker,adolescent,waterDrain,points/min,6,2,0.72,1,1.389
+Southern,worker,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Southern,worker,adolescent,bleedTaken,×,,1,,1,
+Southern,worker,adolescent,venomTaken,×,,1,,1,
+Southern,worker,adolescent,poisonTaken,×,,1,,1,
+Southern,worker,adolescent,burnTaken,×,,1,,1,
+Southern,worker,adolescent,shockTaken,×,,1,,1,
+Southern,worker,adolescent,injuryTaken,×,,1,,1,
+Southern,worker,adolescent,webTaken,×,,1,,1,
+Southern,worker,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,worker,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,worker,adolescent,torporTaken,×,,1,,1,
+Southern,worker,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Southern,worker,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Southern,worker,adolescent,healedIn,s from nothing to full,263.6364,780,0.743,0.78,1.05
+Southern,worker,adolescent,freshIn,s from nothing to full,100,28.5714,0.7,1,1.429
+Southern,worker,adolescent,winded,s flat out,200,50,1.3,1,0.769
+Southern,worker,adolescent,length,cm,0.36,,0.8,,
+Southern,worker,adolescent,reach,cm,0.55,,1,,
+Southern,worker,adolescent,holds,"s, a full-grown worm at its wildest",6.525,,0.725,,
+Southern,worker,subadult,health,points,375,738,0.682,0.738,1.082
+Southern,worker,subadult,armor,share taken away,,0.1746,,0.873,
+Southern,worker,subadult,combatWeight,rating,,72,,0.72,
+Southern,worker,subadult,stamina,points,100,104.5,1,1.045,1.045
+Southern,worker,subadult,attack,points a bite,10.35,80.75,0.863,0.807,0.935
+Southern,worker,subadult,speed,cm/s,15.36,16.192,0.96,1.012,1.054
+Southern,worker,subadult,flight,cm/s,0,0,,,
+Southern,worker,subadult,carry,mg | load units,35.2,21.42,0.88,0.892,1.014
+Southern,worker,subadult,food,points,400,95,0.8,0.95,1.187
+Southern,worker,subadult,water,points,400,95,0.8,0.95,1.187
+Southern,worker,subadult,torpor,points,,850,,0.85,
+Southern,worker,subadult,air,s,,42.75,,0.95,
+Southern,worker,subadult,heals,points/s,1.3,0.9,0.839,0.9,1.073
+Southern,worker,subadult,recovers,% of all/s,0.8,3.5,1.143,1,0.875
+Southern,worker,subadult,moveDrain,% of all/s,0.58,2,0.892,1,1.121
+Southern,worker,subadult,foodDrain,points/min,7.2727,2,0.873,1,1.145
+Southern,worker,subadult,waterDrain,points/min,7.2727,2,0.873,1,1.145
+Southern,worker,subadult,gripDrain,% of all/s,2,2,1,1,1
+Southern,worker,subadult,bleedTaken,×,,1,,1,
+Southern,worker,subadult,venomTaken,×,,1,,1,
+Southern,worker,subadult,poisonTaken,×,,1,,1,
+Southern,worker,subadult,burnTaken,×,,1,,1,
+Southern,worker,subadult,shockTaken,×,,1,,1,
+Southern,worker,subadult,injuryTaken,×,,1,,1,
+Southern,worker,subadult,webTaken,×,,1,,1,
+Southern,worker,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,worker,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,worker,subadult,torporTaken,×,,1,,1,
+Southern,worker,subadult,foodMinutes,min from full to empty,55,47.5,0.917,0.95,1.036
+Southern,worker,subadult,waterMinutes,min from full to empty,55,47.5,0.917,0.95,1.036
+Southern,worker,subadult,healedIn,s from nothing to full,288.4615,820,0.813,0.82,1.009
+Southern,worker,subadult,freshIn,s from nothing to full,125,28.5714,0.875,1,1.143
+Southern,worker,subadult,winded,s flat out,172.4138,50,1.121,1,0.892
+Southern,worker,subadult,length,cm,0.4095,,0.91,,
+Southern,worker,subadult,reach,cm,0.55,,1,,
+Southern,worker,subadult,holds,"s, a full-grown worm at its wildest",7.7625,,0.863,,
+Southern,worker,adult,health,points,550,900,1,0.9,0.9
+Southern,worker,adult,armor,share taken away,,0.18,,0.9,
+Southern,worker,adult,combatWeight,rating,,90,,0.9,
+Southern,worker,adult,stamina,points,100,110,1,1.1,1.1
+Southern,worker,adult,attack,points a bite,12,95,1,0.95,0.95
+Southern,worker,adult,speed,cm/s,16,17.6,1,1.1,1.1
+Southern,worker,adult,flight,cm/s,0,0,,,
+Southern,worker,adult,carry,mg | load units,40,25.2,1,1.05,1.05
+Southern,worker,adult,food,points,500,100,1,1,1
+Southern,worker,adult,water,points,500,100,1,1,1
+Southern,worker,adult,torpor,points,,1000,,1,
+Southern,worker,adult,air,s,,45,,1,
+Southern,worker,adult,heals,points/s,1.55,1,1,1,1
+Southern,worker,adult,recovers,% of all/s,0.7,3.5,1,1,1
+Southern,worker,adult,moveDrain,% of all/s,0.65,2,1,1,1
+Southern,worker,adult,foodDrain,points/min,8.3333,2,1,1,1
+Southern,worker,adult,waterDrain,points/min,8.3333,2,1,1,1
+Southern,worker,adult,gripDrain,% of all/s,2,2,1,1,1
+Southern,worker,adult,bleedTaken,×,,1,,1,
+Southern,worker,adult,venomTaken,×,,1,,1,
+Southern,worker,adult,poisonTaken,×,,1,,1,
+Southern,worker,adult,burnTaken,×,,1,,1,
+Southern,worker,adult,shockTaken,×,,1,,1,
+Southern,worker,adult,injuryTaken,×,,1,,1,
+Southern,worker,adult,webTaken,×,,1,,1,
+Southern,worker,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,worker,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,worker,adult,torporTaken,×,,1,,1,
+Southern,worker,adult,foodMinutes,min from full to empty,60,50,1,1,1
+Southern,worker,adult,waterMinutes,min from full to empty,60,50,1,1,1
+Southern,worker,adult,healedIn,s from nothing to full,354.8387,900,1,0.9,0.9
+Southern,worker,adult,freshIn,s from nothing to full,142.8571,28.5714,1,1,1
+Southern,worker,adult,winded,s flat out,153.8462,50,1,1,1
+Southern,worker,adult,length,cm,0.45,,1,,
+Southern,worker,adult,reach,cm,0.55,,1,,
+Southern,worker,adult,holds,"s, a full-grown worm at its wildest",9,,1,,
+Southern,soldier,hatchling,health,points,150,243,0.273,0.243,0.89
+Southern,soldier,hatchling,armor,share taken away,,0.162,,0.81,
+Southern,soldier,hatchling,combatWeight,rating,,18.225,,0.182,
+Southern,soldier,hatchling,stamina,points,100,60.5,1,0.605,0.605
+Southern,soldier,hatchling,attack,points a bite,8.64,18.525,0.72,0.185,0.257
+Southern,soldier,hatchling,speed,cm/s,9.216,7.92,0.576,0.495,0.859
+Southern,soldier,hatchling,flight,cm/s,0,0,,,
+Southern,soldier,hatchling,carry,mg | load units,18,4.83,0.45,0.201,0.447
+Southern,soldier,hatchling,food,points,50,50,0.1,0.5,5
+Southern,soldier,hatchling,water,points,50,50,0.1,0.5,5
+Southern,soldier,hatchling,torpor,points,,250,,0.25,
+Southern,soldier,hatchling,air,s,,22.5,,0.5,
+Southern,soldier,hatchling,heals,points/s,3,0.35,1.935,0.35,0.181
+Southern,soldier,hatchling,recovers,% of all/s,1.6,3.5,2.286,1,0.437
+Southern,soldier,hatchling,moveDrain,% of all/s,0.4,2,0.615,1,1.626
+Southern,soldier,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Southern,soldier,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Southern,soldier,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Southern,soldier,hatchling,bleedTaken,×,,1,,1,
+Southern,soldier,hatchling,venomTaken,×,,1,,1,
+Southern,soldier,hatchling,poisonTaken,×,,1,,1,
+Southern,soldier,hatchling,burnTaken,×,,1,,1,
+Southern,soldier,hatchling,shockTaken,×,,1,,1,
+Southern,soldier,hatchling,injuryTaken,×,,1,,1,
+Southern,soldier,hatchling,webTaken,×,,1,,1,
+Southern,soldier,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,soldier,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,soldier,hatchling,torporTaken,×,,1,,1,
+Southern,soldier,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Southern,soldier,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Southern,soldier,hatchling,healedIn,s from nothing to full,50,694.2857,0.141,0.694,4.922
+Southern,soldier,hatchling,freshIn,s from nothing to full,62.5,28.5714,0.438,1,2.283
+Southern,soldier,hatchling,winded,s flat out,250,50,1.625,1,0.615
+Southern,soldier,hatchling,length,cm,0.33,,0.733,,
+Southern,soldier,hatchling,reach,cm,0.55,,1,,
+Southern,soldier,hatchling,holds,"s, a full-grown worm at its wildest",6.48,,0.72,,
+Southern,soldier,juvenile,health,points,290,486,0.527,0.486,0.922
+Southern,soldier,juvenile,armor,share taken away,,0.1836,,0.918,
+Southern,soldier,juvenile,combatWeight,rating,,42.525,,0.425,
+Southern,soldier,juvenile,stamina,points,100,84.7,1,0.847,0.847
+Southern,soldier,juvenile,attack,points a bite,11.28,49.4,0.94,0.494,0.526
+Southern,soldier,juvenile,speed,cm/s,10.496,10.296,0.656,0.644,0.982
+Southern,soldier,juvenile,flight,cm/s,0,0,,,
+Southern,soldier,juvenile,carry,mg | load units,30,9.66,0.75,0.403,0.537
+Southern,soldier,juvenile,food,points,200,70,0.4,0.7,1.75
+Southern,soldier,juvenile,water,points,200,70,0.4,0.7,1.75
+Southern,soldier,juvenile,torpor,points,,450,,0.45,
+Southern,soldier,juvenile,air,s,,31.5,,0.7,
+Southern,soldier,juvenile,heals,points/s,2.8,0.55,1.806,0.55,0.305
+Southern,soldier,juvenile,recovers,% of all/s,1.4,3.5,2,1,0.5
+Southern,soldier,juvenile,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Southern,soldier,juvenile,foodDrain,points/min,4,2,0.48,1,2.083
+Southern,soldier,juvenile,waterDrain,points/min,4,2,0.48,1,2.083
+Southern,soldier,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Southern,soldier,juvenile,bleedTaken,×,,1,,1,
+Southern,soldier,juvenile,venomTaken,×,,1,,1,
+Southern,soldier,juvenile,poisonTaken,×,,1,,1,
+Southern,soldier,juvenile,burnTaken,×,,1,,1,
+Southern,soldier,juvenile,shockTaken,×,,1,,1,
+Southern,soldier,juvenile,injuryTaken,×,,1,,1,
+Southern,soldier,juvenile,webTaken,×,,1,,1,
+Southern,soldier,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,soldier,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,soldier,juvenile,torporTaken,×,,1,,1,
+Southern,soldier,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Southern,soldier,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Southern,soldier,juvenile,healedIn,s from nothing to full,103.5714,883.6364,0.292,0.884,3.027
+Southern,soldier,juvenile,freshIn,s from nothing to full,71.4286,28.5714,0.5,1,2
+Southern,soldier,juvenile,winded,s flat out,333.3333,50,2.167,1,0.461
+Southern,soldier,juvenile,length,cm,0.408,,0.907,,
+Southern,soldier,juvenile,reach,cm,0.55,,1,,
+Southern,soldier,juvenile,holds,"s, a full-grown worm at its wildest",8.46,,0.94,,
+Southern,soldier,adolescent,health,points,450,789.75,0.818,0.79,0.966
+Southern,soldier,adolescent,armor,share taken away,,0.1987,,0.994,
+Southern,soldier,adolescent,combatWeight,rating,,72.9,,0.729,
+Southern,soldier,adolescent,stamina,points,100,102.85,1,1.029,1.029
+Southern,soldier,adolescent,attack,points a bite,13.92,80.275,1.16,0.803,0.692
+Southern,soldier,adolescent,speed,cm/s,11.52,12.672,0.72,0.792,1.1
+Southern,soldier,adolescent,flight,cm/s,0,0,,,
+Southern,soldier,adolescent,carry,mg | load units,42,15.6975,1.05,0.654,0.623
+Southern,soldier,adolescent,food,points,300,85,0.6,0.85,1.417
+Southern,soldier,adolescent,water,points,300,85,0.6,0.85,1.417
+Southern,soldier,adolescent,torpor,points,,650,,0.65,
+Southern,soldier,adolescent,air,s,,38.25,,0.85,
+Southern,soldier,adolescent,heals,points/s,2.6,0.75,1.677,0.75,0.447
+Southern,soldier,adolescent,recovers,% of all/s,1.2,3.5,1.714,1,0.583
+Southern,soldier,adolescent,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Southern,soldier,adolescent,foodDrain,points/min,6,2,0.72,1,1.389
+Southern,soldier,adolescent,waterDrain,points/min,6,2,0.72,1,1.389
+Southern,soldier,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Southern,soldier,adolescent,bleedTaken,×,,1,,1,
+Southern,soldier,adolescent,venomTaken,×,,1,,1,
+Southern,soldier,adolescent,poisonTaken,×,,1,,1,
+Southern,soldier,adolescent,burnTaken,×,,1,,1,
+Southern,soldier,adolescent,shockTaken,×,,1,,1,
+Southern,soldier,adolescent,injuryTaken,×,,1,,1,
+Southern,soldier,adolescent,webTaken,×,,1,,1,
+Southern,soldier,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,soldier,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,soldier,adolescent,torporTaken,×,,1,,1,
+Southern,soldier,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Southern,soldier,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Southern,soldier,adolescent,healedIn,s from nothing to full,173.0769,1053,0.488,1.053,2.158
+Southern,soldier,adolescent,freshIn,s from nothing to full,83.3333,28.5714,0.583,1,1.715
+Southern,soldier,adolescent,winded,s flat out,222.2222,50,1.444,1,0.693
+Southern,soldier,adolescent,length,cm,0.48,,1.067,,
+Southern,soldier,adolescent,reach,cm,0.55,,1,,
+Southern,soldier,adolescent,holds,"s, a full-grown worm at its wildest",10.44,,1.16,,
+Southern,soldier,subadult,health,points,650,996.3,1.182,0.996,0.843
+Southern,soldier,subadult,armor,share taken away,,0.2095,,1.048,
+Southern,soldier,subadult,combatWeight,rating,,97.2,,0.972,
+Southern,soldier,subadult,stamina,points,100,114.95,1,1.15,1.15
+Southern,soldier,subadult,attack,points a bite,16.56,104.975,1.38,1.05,0.761
+Southern,soldier,subadult,speed,cm/s,12.288,14.5728,0.768,0.911,1.186
+Southern,soldier,subadult,flight,cm/s,0,0,,,
+Southern,soldier,subadult,carry,mg | load units,52.8,20.5275,1.32,0.855,0.648
+Southern,soldier,subadult,food,points,400,95,0.8,0.95,1.187
+Southern,soldier,subadult,water,points,400,95,0.8,0.95,1.187
+Southern,soldier,subadult,torpor,points,,850,,0.85,
+Southern,soldier,subadult,air,s,,42.75,,0.95,
+Southern,soldier,subadult,heals,points/s,2.2,0.9,1.419,0.9,0.634
+Southern,soldier,subadult,recovers,% of all/s,1,3.5,1.429,1,0.7
+Southern,soldier,subadult,moveDrain,% of all/s,0.49,2,0.754,1,1.326
+Southern,soldier,subadult,foodDrain,points/min,9.0909,2,1.091,1,0.917
+Southern,soldier,subadult,waterDrain,points/min,9.0909,2,1.091,1,0.917
+Southern,soldier,subadult,gripDrain,% of all/s,2,2,1,1,1
+Southern,soldier,subadult,bleedTaken,×,,1,,1,
+Southern,soldier,subadult,venomTaken,×,,1,,1,
+Southern,soldier,subadult,poisonTaken,×,,1,,1,
+Southern,soldier,subadult,burnTaken,×,,1,,1,
+Southern,soldier,subadult,shockTaken,×,,1,,1,
+Southern,soldier,subadult,injuryTaken,×,,1,,1,
+Southern,soldier,subadult,webTaken,×,,1,,1,
+Southern,soldier,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,soldier,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,soldier,subadult,torporTaken,×,,1,,1,
+Southern,soldier,subadult,foodMinutes,min from full to empty,44,47.5,0.733,0.95,1.296
+Southern,soldier,subadult,waterMinutes,min from full to empty,44,47.5,0.733,0.95,1.296
+Southern,soldier,subadult,healedIn,s from nothing to full,295.4545,1107,0.833,1.107,1.329
+Southern,soldier,subadult,freshIn,s from nothing to full,100,28.5714,0.7,1,1.429
+Southern,soldier,subadult,winded,s flat out,204.0816,50,1.327,1,0.754
+Southern,soldier,subadult,length,cm,0.546,,1.213,,
+Southern,soldier,subadult,reach,cm,0.6006,,1.092,,
+Southern,soldier,subadult,holds,"s, a full-grown worm at its wildest",12.42,,1.38,,
+Southern,soldier,adult,health,points,725,1215,1.318,1.215,0.922
+Southern,soldier,adult,armor,share taken away,,0.216,,1.08,
+Southern,soldier,adult,combatWeight,rating,,121.5,,1.215,
+Southern,soldier,adult,stamina,points,100,121,1,1.21,1.21
+Southern,soldier,adult,attack,points a bite,19.2,123.5,1.6,1.235,0.772
+Southern,soldier,adult,speed,cm/s,12.8,15.84,0.8,0.99,1.237
+Southern,soldier,adult,flight,cm/s,0,0,,,
+Southern,soldier,adult,carry,mg | load units,60,24.15,1.5,1.006,0.671
+Southern,soldier,adult,food,points,600,100,1.2,1,0.833
+Southern,soldier,adult,water,points,600,100,1.2,1,0.833
+Southern,soldier,adult,torpor,points,,1000,,1,
+Southern,soldier,adult,air,s,,45,,1,
+Southern,soldier,adult,heals,points/s,2,1,1.29,1,0.775
+Southern,soldier,adult,recovers,% of all/s,0.8,3.5,1.143,1,0.875
+Southern,soldier,adult,moveDrain,% of all/s,0.8,2,1.231,1,0.812
+Southern,soldier,adult,foodDrain,points/min,15,2,1.8,1,0.556
+Southern,soldier,adult,waterDrain,points/min,15,2,1.8,1,0.556
+Southern,soldier,adult,gripDrain,% of all/s,2,2,1,1,1
+Southern,soldier,adult,bleedTaken,×,,1,,1,
+Southern,soldier,adult,venomTaken,×,,1,,1,
+Southern,soldier,adult,poisonTaken,×,,1,,1,
+Southern,soldier,adult,burnTaken,×,,1,,1,
+Southern,soldier,adult,shockTaken,×,,1,,1,
+Southern,soldier,adult,injuryTaken,×,,1,,1,
+Southern,soldier,adult,webTaken,×,,1,,1,
+Southern,soldier,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,soldier,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,soldier,adult,torporTaken,×,,1,,1,
+Southern,soldier,adult,foodMinutes,min from full to empty,40,50,0.667,1,1.499
+Southern,soldier,adult,waterMinutes,min from full to empty,40,50,0.667,1,1.499
+Southern,soldier,adult,healedIn,s from nothing to full,362.5,1215,1.022,1.215,1.189
+Southern,soldier,adult,freshIn,s from nothing to full,125,28.5714,0.875,1,1.143
+Southern,soldier,adult,winded,s flat out,125,50,0.813,1,1.23
+Southern,soldier,adult,length,cm,0.6,,1.333,,
+Southern,soldier,adult,reach,cm,0.66,,1.2,,
+Southern,soldier,adult,holds,"s, a full-grown worm at its wildest",14.4,,1.6,,
+Southern,flyer,hatchling,health,points,100,162,0.182,0.162,0.89
+Southern,flyer,hatchling,armor,share taken away,,0.1215,,0.608,
+Southern,flyer,hatchling,combatWeight,rating,,13.5,,0.135,
+Southern,flyer,hatchling,stamina,points,100,55,1,0.55,0.55
+Southern,flyer,hatchling,attack,points a bite,3.78,12.1125,0.315,0.121,0.384
+Southern,flyer,hatchling,speed,cm/s,8.064,8.8,0.504,0.55,1.091
+Southern,flyer,hatchling,flight,cm/s,0,0,,,
+Southern,flyer,hatchling,carry,mg | load units,3.6,3.15,0.09,0.131,1.456
+Southern,flyer,hatchling,food,points,50,50,0.1,0.5,5
+Southern,flyer,hatchling,water,points,50,50,0.1,0.5,5
+Southern,flyer,hatchling,torpor,points,,250,,0.25,
+Southern,flyer,hatchling,air,s,,22.5,,0.5,
+Southern,flyer,hatchling,heals,points/s,3,0.35,1.935,0.35,0.181
+Southern,flyer,hatchling,recovers,% of all/s,1.6,3.675,2.286,1.05,0.459
+Southern,flyer,hatchling,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Southern,flyer,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Southern,flyer,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Southern,flyer,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Southern,flyer,hatchling,bleedTaken,×,,1,,1,
+Southern,flyer,hatchling,venomTaken,×,,1,,1,
+Southern,flyer,hatchling,poisonTaken,×,,1,,1,
+Southern,flyer,hatchling,burnTaken,×,,1,,1,
+Southern,flyer,hatchling,shockTaken,×,,1,,1,
+Southern,flyer,hatchling,injuryTaken,×,,1,,1,
+Southern,flyer,hatchling,webTaken,×,,1,,1,
+Southern,flyer,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,flyer,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,flyer,hatchling,torporTaken,×,,1,,1,
+Southern,flyer,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Southern,flyer,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Southern,flyer,hatchling,healedIn,s from nothing to full,33.3333,462.8571,0.094,0.463,4.926
+Southern,flyer,hatchling,freshIn,s from nothing to full,62.5,27.2109,0.438,0.952,2.174
+Southern,flyer,hatchling,winded,s flat out,333.3333,50,2.167,1,0.461
+Southern,flyer,hatchling,length,cm,0.44,,0.978,,
+Southern,flyer,hatchling,reach,cm,0.55,,1,,
+Southern,flyer,hatchling,holds,"s, a full-grown worm at its wildest",2.835,,0.315,,
+Southern,flyer,juvenile,health,points,200,324,0.364,0.324,0.89
+Southern,flyer,juvenile,armor,share taken away,,0.1377,,0.689,
+Southern,flyer,juvenile,combatWeight,rating,,31.5,,0.315,
+Southern,flyer,juvenile,stamina,points,100,77,1,0.77,0.77
+Southern,flyer,juvenile,attack,points a bite,4.935,32.3,0.411,0.323,0.786
+Southern,flyer,juvenile,speed,cm/s,9.184,11.44,0.574,0.715,1.246
+Southern,flyer,juvenile,flight,cm/s,0,0,,,
+Southern,flyer,juvenile,carry,mg | load units,6,6.3,0.15,0.263,1.753
+Southern,flyer,juvenile,food,points,100,70,0.2,0.7,3.5
+Southern,flyer,juvenile,water,points,100,70,0.2,0.7,3.5
+Southern,flyer,juvenile,torpor,points,,450,,0.45,
+Southern,flyer,juvenile,air,s,,31.5,,0.7,
+Southern,flyer,juvenile,heals,points/s,2.5,0.55,1.613,0.55,0.341
+Southern,flyer,juvenile,recovers,% of all/s,1.4,3.675,2,1.05,0.525
+Southern,flyer,juvenile,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Southern,flyer,juvenile,foodDrain,points/min,2,2,0.24,1,4.167
+Southern,flyer,juvenile,waterDrain,points/min,2,2,0.24,1,4.167
+Southern,flyer,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Southern,flyer,juvenile,bleedTaken,×,,1,,1,
+Southern,flyer,juvenile,venomTaken,×,,1,,1,
+Southern,flyer,juvenile,poisonTaken,×,,1,,1,
+Southern,flyer,juvenile,burnTaken,×,,1,,1,
+Southern,flyer,juvenile,shockTaken,×,,1,,1,
+Southern,flyer,juvenile,injuryTaken,×,,1,,1,
+Southern,flyer,juvenile,webTaken,×,,1,,1,
+Southern,flyer,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,flyer,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,flyer,juvenile,torporTaken,×,,1,,1,
+Southern,flyer,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Southern,flyer,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Southern,flyer,juvenile,healedIn,s from nothing to full,80,589.0909,0.225,0.589,2.618
+Southern,flyer,juvenile,freshIn,s from nothing to full,71.4286,27.2109,0.5,0.952,1.904
+Southern,flyer,juvenile,winded,s flat out,333.3333,50,2.167,1,0.461
+Southern,flyer,juvenile,length,cm,0.544,,1.209,,
+Southern,flyer,juvenile,reach,cm,0.5984,,1.088,,
+Southern,flyer,juvenile,holds,"s, a full-grown worm at its wildest",3.7012,,0.411,,
+Southern,flyer,adolescent,health,points,300,526.5,0.545,0.526,0.965
+Southern,flyer,adolescent,armor,share taken away,,0.149,,0.745,
+Southern,flyer,adolescent,combatWeight,rating,,54,,0.54,
+Southern,flyer,adolescent,stamina,points,100,93.5,1,0.935,0.935
+Southern,flyer,adolescent,attack,points a bite,6.09,52.4875,0.508,0.525,1.033
+Southern,flyer,adolescent,speed,cm/s,10.08,14.08,0.63,0.88,1.397
+Southern,flyer,adolescent,flight,cm/s,0,45.5,,,
+Southern,flyer,adolescent,carry,mg | load units,8.4,10.2375,0.21,0.427,2.033
+Southern,flyer,adolescent,food,points,150,85,0.3,0.85,2.833
+Southern,flyer,adolescent,water,points,150,85,0.3,0.85,2.833
+Southern,flyer,adolescent,torpor,points,,650,,0.65,
+Southern,flyer,adolescent,air,s,,38.25,,0.85,
+Southern,flyer,adolescent,heals,points/s,2,0.75,1.29,0.75,0.581
+Southern,flyer,adolescent,recovers,% of all/s,1.2,3.675,1.714,1.05,0.613
+Southern,flyer,adolescent,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Southern,flyer,adolescent,foodDrain,points/min,3,2,0.36,1,2.778
+Southern,flyer,adolescent,waterDrain,points/min,3,2,0.36,1,2.778
+Southern,flyer,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Southern,flyer,adolescent,bleedTaken,×,,1,,1,
+Southern,flyer,adolescent,venomTaken,×,,1,,1,
+Southern,flyer,adolescent,poisonTaken,×,,1,,1,
+Southern,flyer,adolescent,burnTaken,×,,1,,1,
+Southern,flyer,adolescent,shockTaken,×,,1,,1,
+Southern,flyer,adolescent,injuryTaken,×,,1,,1,
+Southern,flyer,adolescent,webTaken,×,,1,,1,
+Southern,flyer,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,flyer,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,flyer,adolescent,torporTaken,×,,1,,1,
+Southern,flyer,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Southern,flyer,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Southern,flyer,adolescent,healedIn,s from nothing to full,150,702,0.423,0.702,1.66
+Southern,flyer,adolescent,freshIn,s from nothing to full,83.3333,27.2109,0.583,0.952,1.633
+Southern,flyer,adolescent,winded,s flat out,222.2222,50,1.444,1,0.693
+Southern,flyer,adolescent,length,cm,0.64,,1.422,,
+Southern,flyer,adolescent,reach,cm,0.704,,1.28,,
+Southern,flyer,adolescent,holds,"s, a full-grown worm at its wildest",4.5675,,0.508,,
+Southern,flyer,subadult,health,points,400,664.2,0.727,0.664,0.913
+Southern,flyer,subadult,armor,share taken away,,0.1571,,0.786,
+Southern,flyer,subadult,combatWeight,rating,,72,,0.72,
+Southern,flyer,subadult,stamina,points,100,104.5,1,1.045,1.045
+Southern,flyer,subadult,attack,points a bite,7.245,68.6375,0.604,0.686,1.136
+Southern,flyer,subadult,speed,cm/s,10.752,16.192,0.672,1.012,1.506
+Southern,flyer,subadult,flight,cm/s,67.2,63,,,
+Southern,flyer,subadult,carry,mg | load units,10.56,13.3875,0.264,0.558,2.114
+Southern,flyer,subadult,food,points,200,95,0.4,0.95,2.375
+Southern,flyer,subadult,water,points,200,95,0.4,0.95,2.375
+Southern,flyer,subadult,torpor,points,,850,,0.85,
+Southern,flyer,subadult,air,s,,42.75,,0.95,
+Southern,flyer,subadult,heals,points/s,1.8,0.9,1.161,0.9,0.775
+Southern,flyer,subadult,recovers,% of all/s,1,3.675,1.429,1.05,0.735
+Southern,flyer,subadult,moveDrain,% of all/s,0.49,2,0.754,1,1.326
+Southern,flyer,subadult,foodDrain,points/min,4.4444,2,0.533,1,1.876
+Southern,flyer,subadult,waterDrain,points/min,4.4444,2,0.533,1,1.876
+Southern,flyer,subadult,gripDrain,% of all/s,2,2,1,1,1
+Southern,flyer,subadult,bleedTaken,×,,1,,1,
+Southern,flyer,subadult,venomTaken,×,,1,,1,
+Southern,flyer,subadult,poisonTaken,×,,1,,1,
+Southern,flyer,subadult,burnTaken,×,,1,,1,
+Southern,flyer,subadult,shockTaken,×,,1,,1,
+Southern,flyer,subadult,injuryTaken,×,,1,,1,
+Southern,flyer,subadult,webTaken,×,,1,,1,
+Southern,flyer,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,flyer,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,flyer,subadult,torporTaken,×,,1,,1,
+Southern,flyer,subadult,foodMinutes,min from full to empty,45,47.5,0.75,0.95,1.267
+Southern,flyer,subadult,waterMinutes,min from full to empty,45,47.5,0.75,0.95,1.267
+Southern,flyer,subadult,healedIn,s from nothing to full,222.2222,738,0.626,0.738,1.179
+Southern,flyer,subadult,freshIn,s from nothing to full,100,27.2109,0.7,0.952,1.36
+Southern,flyer,subadult,winded,s flat out,204.0816,50,1.327,1,0.754
+Southern,flyer,subadult,length,cm,0.728,,1.618,,
+Southern,flyer,subadult,reach,cm,0.8008,,1.456,,
+Southern,flyer,subadult,holds,"s, a full-grown worm at its wildest",5.4337,,0.604,,
+Southern,flyer,adult,health,points,500,810,0.909,0.81,0.891
+Southern,flyer,adult,armor,share taken away,,0.162,,0.81,
+Southern,flyer,adult,combatWeight,rating,,90,,0.9,
+Southern,flyer,adult,stamina,points,100,110,1,1.1,1.1
+Southern,flyer,adult,attack,points a bite,8.4,80.75,0.7,0.807,1.153
+Southern,flyer,adult,speed,cm/s,11.2,17.6,0.7,1.1,1.571
+Southern,flyer,adult,flight,cm/s,70,70,,,
+Southern,flyer,adult,carry,mg | load units,12,15.75,0.3,0.656,2.187
+Southern,flyer,adult,food,points,250,100,0.5,1,2
+Southern,flyer,adult,water,points,250,100,0.5,1,2
+Southern,flyer,adult,torpor,points,,1000,,1,
+Southern,flyer,adult,air,s,,45,,1,
+Southern,flyer,adult,heals,points/s,1.5,1,0.968,1,1.033
+Southern,flyer,adult,recovers,% of all/s,0.9,3.675,1.286,1.05,0.816
+Southern,flyer,adult,moveDrain,% of all/s,0.7,2,1.077,1,0.929
+Southern,flyer,adult,foodDrain,points/min,6.25,2,0.75,1,1.333
+Southern,flyer,adult,waterDrain,points/min,6.25,2,0.75,1,1.333
+Southern,flyer,adult,gripDrain,% of all/s,2,2,1,1,1
+Southern,flyer,adult,bleedTaken,×,,1,,1,
+Southern,flyer,adult,venomTaken,×,,1,,1,
+Southern,flyer,adult,poisonTaken,×,,1,,1,
+Southern,flyer,adult,burnTaken,×,,1,,1,
+Southern,flyer,adult,shockTaken,×,,1,,1,
+Southern,flyer,adult,injuryTaken,×,,1,,1,
+Southern,flyer,adult,webTaken,×,,1,,1,
+Southern,flyer,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Southern,flyer,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Southern,flyer,adult,torporTaken,×,,1,,1,
+Southern,flyer,adult,foodMinutes,min from full to empty,40,50,0.667,1,1.499
+Southern,flyer,adult,waterMinutes,min from full to empty,40,50,0.667,1,1.499
+Southern,flyer,adult,healedIn,s from nothing to full,333.3333,810,0.939,0.81,0.863
+Southern,flyer,adult,freshIn,s from nothing to full,111.1111,27.2109,0.778,0.952,1.224
+Southern,flyer,adult,winded,s flat out,142.8571,50,0.929,1,1.076
+Southern,flyer,adult,length,cm,0.8,,1.778,,
+Southern,flyer,adult,reach,cm,0.88,,1.6,,
+Southern,flyer,adult,holds,"s, a full-grown worm at its wildest",6.3,,0.7,,
+Tropical,worker,hatchling,health,points,150,220,0.273,0.22,0.806
+Tropical,worker,hatchling,armor,share taken away,,0.15,,0.75,
+Tropical,worker,hatchling,combatWeight,rating,,16.5,,0.165,
+Tropical,worker,hatchling,stamina,points,100,50,1,0.5,0.5
+Tropical,worker,hatchling,attack,points a bite,5.4,16.5,0.45,0.165,0.367
+Tropical,worker,hatchling,speed,cm/s,11.52,7.6,0.72,0.475,0.66
+Tropical,worker,hatchling,flight,cm/s,0,0,,,
+Tropical,worker,hatchling,carry,mg | load units,12,5.76,0.3,0.24,0.8
+Tropical,worker,hatchling,food,points,50,50,0.1,0.5,5
+Tropical,worker,hatchling,water,points,50,50,0.1,0.5,5
+Tropical,worker,hatchling,torpor,points,,250,,0.25,
+Tropical,worker,hatchling,air,s,,22.5,,0.5,
+Tropical,worker,hatchling,heals,points/s,0.83,0.35,0.535,0.35,0.654
+Tropical,worker,hatchling,recovers,% of all/s,1.6,3.5,2.286,1,0.437
+Tropical,worker,hatchling,moveDrain,% of all/s,0.4,2,0.615,1,1.626
+Tropical,worker,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Tropical,worker,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Tropical,worker,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Tropical,worker,hatchling,bleedTaken,×,,1,,1,
+Tropical,worker,hatchling,venomTaken,×,,1,,1,
+Tropical,worker,hatchling,poisonTaken,×,,1,,1,
+Tropical,worker,hatchling,burnTaken,×,,1,,1,
+Tropical,worker,hatchling,shockTaken,×,,1,,1,
+Tropical,worker,hatchling,injuryTaken,×,,1,,1,
+Tropical,worker,hatchling,webTaken,×,,1,,1,
+Tropical,worker,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,worker,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,worker,hatchling,torporTaken,×,,1,,1,
+Tropical,worker,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Tropical,worker,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Tropical,worker,hatchling,healedIn,s from nothing to full,180.7229,628.5714,0.509,0.629,1.236
+Tropical,worker,hatchling,freshIn,s from nothing to full,62.5,28.5714,0.438,1,2.283
+Tropical,worker,hatchling,winded,s flat out,250,50,1.625,1,0.615
+Tropical,worker,hatchling,length,cm,0.2475,,0.55,,
+Tropical,worker,hatchling,reach,cm,0.55,,1,,
+Tropical,worker,hatchling,holds,"s, a full-grown worm at its wildest",4.05,,0.45,,
+Tropical,worker,juvenile,health,points,230,440,0.418,0.44,1.053
+Tropical,worker,juvenile,armor,share taken away,,0.17,,0.85,
+Tropical,worker,juvenile,combatWeight,rating,,38.5,,0.385,
+Tropical,worker,juvenile,stamina,points,100,70,1,0.7,0.7
+Tropical,worker,juvenile,attack,points a bite,7.05,44,0.588,0.44,0.748
+Tropical,worker,juvenile,speed,cm/s,13.12,9.88,0.82,0.617,0.752
+Tropical,worker,juvenile,flight,cm/s,0,0,,,
+Tropical,worker,juvenile,carry,mg | load units,20,11.52,0.5,0.48,0.96
+Tropical,worker,juvenile,food,points,200,70,0.4,0.7,1.75
+Tropical,worker,juvenile,water,points,200,70,0.4,0.7,1.75
+Tropical,worker,juvenile,torpor,points,,450,,0.45,
+Tropical,worker,juvenile,air,s,,31.5,,0.7,
+Tropical,worker,juvenile,heals,points/s,0.95,0.55,0.613,0.55,0.897
+Tropical,worker,juvenile,recovers,% of all/s,1.3,3.5,1.857,1,0.539
+Tropical,worker,juvenile,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Tropical,worker,juvenile,foodDrain,points/min,4,2,0.48,1,2.083
+Tropical,worker,juvenile,waterDrain,points/min,4,2,0.48,1,2.083
+Tropical,worker,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Tropical,worker,juvenile,bleedTaken,×,,1,,1,
+Tropical,worker,juvenile,venomTaken,×,,1,,1,
+Tropical,worker,juvenile,poisonTaken,×,,1,,1,
+Tropical,worker,juvenile,burnTaken,×,,1,,1,
+Tropical,worker,juvenile,shockTaken,×,,1,,1,
+Tropical,worker,juvenile,injuryTaken,×,,1,,1,
+Tropical,worker,juvenile,webTaken,×,,1,,1,
+Tropical,worker,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,worker,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,worker,juvenile,torporTaken,×,,1,,1,
+Tropical,worker,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Tropical,worker,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Tropical,worker,juvenile,healedIn,s from nothing to full,242.1053,800,0.682,0.8,1.173
+Tropical,worker,juvenile,freshIn,s from nothing to full,76.9231,28.5714,0.538,1,1.859
+Tropical,worker,juvenile,winded,s flat out,222.2222,50,1.444,1,0.693
+Tropical,worker,juvenile,length,cm,0.306,,0.68,,
+Tropical,worker,juvenile,reach,cm,0.55,,1,,
+Tropical,worker,juvenile,holds,"s, a full-grown worm at its wildest",5.2875,,0.588,,
+Tropical,worker,adolescent,health,points,290,715,0.527,0.715,1.357
+Tropical,worker,adolescent,armor,share taken away,,0.184,,0.92,
+Tropical,worker,adolescent,combatWeight,rating,,66,,0.66,
+Tropical,worker,adolescent,stamina,points,100,85,1,0.85,0.85
+Tropical,worker,adolescent,attack,points a bite,8.7,71.5,0.725,0.715,0.986
+Tropical,worker,adolescent,speed,cm/s,14.4,12.16,0.9,0.76,0.844
+Tropical,worker,adolescent,flight,cm/s,0,0,,,
+Tropical,worker,adolescent,carry,mg | load units,28,18.72,0.7,0.78,1.114
+Tropical,worker,adolescent,food,points,300,85,0.6,0.85,1.417
+Tropical,worker,adolescent,water,points,300,85,0.6,0.85,1.417
+Tropical,worker,adolescent,torpor,points,,650,,0.65,
+Tropical,worker,adolescent,air,s,,38.25,,0.85,
+Tropical,worker,adolescent,heals,points/s,1.1,0.75,0.71,0.75,1.056
+Tropical,worker,adolescent,recovers,% of all/s,1,3.5,1.429,1,0.7
+Tropical,worker,adolescent,moveDrain,% of all/s,0.5,2,0.769,1,1.3
+Tropical,worker,adolescent,foodDrain,points/min,6,2,0.72,1,1.389
+Tropical,worker,adolescent,waterDrain,points/min,6,2,0.72,1,1.389
+Tropical,worker,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Tropical,worker,adolescent,bleedTaken,×,,1,,1,
+Tropical,worker,adolescent,venomTaken,×,,1,,1,
+Tropical,worker,adolescent,poisonTaken,×,,1,,1,
+Tropical,worker,adolescent,burnTaken,×,,1,,1,
+Tropical,worker,adolescent,shockTaken,×,,1,,1,
+Tropical,worker,adolescent,injuryTaken,×,,1,,1,
+Tropical,worker,adolescent,webTaken,×,,1,,1,
+Tropical,worker,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,worker,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,worker,adolescent,torporTaken,×,,1,,1,
+Tropical,worker,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Tropical,worker,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Tropical,worker,adolescent,healedIn,s from nothing to full,263.6364,953.3333,0.743,0.953,1.283
+Tropical,worker,adolescent,freshIn,s from nothing to full,100,28.5714,0.7,1,1.429
+Tropical,worker,adolescent,winded,s flat out,200,50,1.3,1,0.769
+Tropical,worker,adolescent,length,cm,0.36,,0.8,,
+Tropical,worker,adolescent,reach,cm,0.55,,1,,
+Tropical,worker,adolescent,holds,"s, a full-grown worm at its wildest",6.525,,0.725,,
+Tropical,worker,subadult,health,points,375,902,0.682,0.902,1.323
+Tropical,worker,subadult,armor,share taken away,,0.194,,0.97,
+Tropical,worker,subadult,combatWeight,rating,,88,,0.88,
+Tropical,worker,subadult,stamina,points,100,95,1,0.95,0.95
+Tropical,worker,subadult,attack,points a bite,10.35,93.5,0.863,0.935,1.083
+Tropical,worker,subadult,speed,cm/s,15.36,13.984,0.96,0.874,0.91
+Tropical,worker,subadult,flight,cm/s,0,0,,,
+Tropical,worker,subadult,carry,mg | load units,35.2,24.48,0.88,1.02,1.159
+Tropical,worker,subadult,food,points,400,95,0.8,0.95,1.187
+Tropical,worker,subadult,water,points,400,95,0.8,0.95,1.187
+Tropical,worker,subadult,torpor,points,,850,,0.85,
+Tropical,worker,subadult,air,s,,42.75,,0.95,
+Tropical,worker,subadult,heals,points/s,1.3,0.9,0.839,0.9,1.073
+Tropical,worker,subadult,recovers,% of all/s,0.8,3.5,1.143,1,0.875
+Tropical,worker,subadult,moveDrain,% of all/s,0.58,2,0.892,1,1.121
+Tropical,worker,subadult,foodDrain,points/min,7.2727,2,0.873,1,1.145
+Tropical,worker,subadult,waterDrain,points/min,7.2727,2,0.873,1,1.145
+Tropical,worker,subadult,gripDrain,% of all/s,2,2,1,1,1
+Tropical,worker,subadult,bleedTaken,×,,1,,1,
+Tropical,worker,subadult,venomTaken,×,,1,,1,
+Tropical,worker,subadult,poisonTaken,×,,1,,1,
+Tropical,worker,subadult,burnTaken,×,,1,,1,
+Tropical,worker,subadult,shockTaken,×,,1,,1,
+Tropical,worker,subadult,injuryTaken,×,,1,,1,
+Tropical,worker,subadult,webTaken,×,,1,,1,
+Tropical,worker,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,worker,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,worker,subadult,torporTaken,×,,1,,1,
+Tropical,worker,subadult,foodMinutes,min from full to empty,55,47.5,0.917,0.95,1.036
+Tropical,worker,subadult,waterMinutes,min from full to empty,55,47.5,0.917,0.95,1.036
+Tropical,worker,subadult,healedIn,s from nothing to full,288.4615,1002.2222,0.813,1.002,1.232
+Tropical,worker,subadult,freshIn,s from nothing to full,125,28.5714,0.875,1,1.143
+Tropical,worker,subadult,winded,s flat out,172.4138,50,1.121,1,0.892
+Tropical,worker,subadult,length,cm,0.4095,,0.91,,
+Tropical,worker,subadult,reach,cm,0.55,,1,,
+Tropical,worker,subadult,holds,"s, a full-grown worm at its wildest",7.7625,,0.863,,
+Tropical,worker,adult,health,points,550,1100,1,1.1,1.1
+Tropical,worker,adult,armor,share taken away,,0.2,,1,
+Tropical,worker,adult,combatWeight,rating,,110,,1.1,
+Tropical,worker,adult,stamina,points,100,100,1,1,1
+Tropical,worker,adult,attack,points a bite,12,110,1,1.1,1.1
+Tropical,worker,adult,speed,cm/s,16,15.2,1,0.95,0.95
+Tropical,worker,adult,flight,cm/s,0,0,,,
+Tropical,worker,adult,carry,mg | load units,40,28.8,1,1.2,1.2
+Tropical,worker,adult,food,points,500,100,1,1,1
+Tropical,worker,adult,water,points,500,100,1,1,1
+Tropical,worker,adult,torpor,points,,1000,,1,
+Tropical,worker,adult,air,s,,45,,1,
+Tropical,worker,adult,heals,points/s,1.55,1,1,1,1
+Tropical,worker,adult,recovers,% of all/s,0.7,3.5,1,1,1
+Tropical,worker,adult,moveDrain,% of all/s,0.65,2,1,1,1
+Tropical,worker,adult,foodDrain,points/min,8.3333,2,1,1,1
+Tropical,worker,adult,waterDrain,points/min,8.3333,2,1,1,1
+Tropical,worker,adult,gripDrain,% of all/s,2,2,1,1,1
+Tropical,worker,adult,bleedTaken,×,,1,,1,
+Tropical,worker,adult,venomTaken,×,,1,,1,
+Tropical,worker,adult,poisonTaken,×,,1,,1,
+Tropical,worker,adult,burnTaken,×,,1,,1,
+Tropical,worker,adult,shockTaken,×,,1,,1,
+Tropical,worker,adult,injuryTaken,×,,1,,1,
+Tropical,worker,adult,webTaken,×,,1,,1,
+Tropical,worker,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,worker,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,worker,adult,torporTaken,×,,1,,1,
+Tropical,worker,adult,foodMinutes,min from full to empty,60,50,1,1,1
+Tropical,worker,adult,waterMinutes,min from full to empty,60,50,1,1,1
+Tropical,worker,adult,healedIn,s from nothing to full,354.8387,1100,1,1.1,1.1
+Tropical,worker,adult,freshIn,s from nothing to full,142.8571,28.5714,1,1,1
+Tropical,worker,adult,winded,s flat out,153.8462,50,1,1,1
+Tropical,worker,adult,length,cm,0.45,,1,,
+Tropical,worker,adult,reach,cm,0.55,,1,,
+Tropical,worker,adult,holds,"s, a full-grown worm at its wildest",9,,1,,
+Tropical,soldier,hatchling,health,points,150,297,0.273,0.297,1.088
+Tropical,soldier,hatchling,armor,share taken away,,0.18,,0.9,
+Tropical,soldier,hatchling,combatWeight,rating,,22.275,,0.223,
+Tropical,soldier,hatchling,stamina,points,100,55,1,0.55,0.55
+Tropical,soldier,hatchling,attack,points a bite,8.64,21.45,0.72,0.215,0.299
+Tropical,soldier,hatchling,speed,cm/s,9.216,6.84,0.576,0.427,0.741
+Tropical,soldier,hatchling,flight,cm/s,0,0,,,
+Tropical,soldier,hatchling,carry,mg | load units,18,5.52,0.45,0.23,0.511
+Tropical,soldier,hatchling,food,points,50,50,0.1,0.5,5
+Tropical,soldier,hatchling,water,points,50,50,0.1,0.5,5
+Tropical,soldier,hatchling,torpor,points,,250,,0.25,
+Tropical,soldier,hatchling,air,s,,22.5,,0.5,
+Tropical,soldier,hatchling,heals,points/s,3,0.35,1.935,0.35,0.181
+Tropical,soldier,hatchling,recovers,% of all/s,1.6,3.5,2.286,1,0.437
+Tropical,soldier,hatchling,moveDrain,% of all/s,0.4,2,0.615,1,1.626
+Tropical,soldier,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Tropical,soldier,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Tropical,soldier,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Tropical,soldier,hatchling,bleedTaken,×,,1,,1,
+Tropical,soldier,hatchling,venomTaken,×,,1,,1,
+Tropical,soldier,hatchling,poisonTaken,×,,1,,1,
+Tropical,soldier,hatchling,burnTaken,×,,1,,1,
+Tropical,soldier,hatchling,shockTaken,×,,1,,1,
+Tropical,soldier,hatchling,injuryTaken,×,,1,,1,
+Tropical,soldier,hatchling,webTaken,×,,1,,1,
+Tropical,soldier,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,soldier,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,soldier,hatchling,torporTaken,×,,1,,1,
+Tropical,soldier,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Tropical,soldier,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Tropical,soldier,hatchling,healedIn,s from nothing to full,50,848.5714,0.141,0.849,6.021
+Tropical,soldier,hatchling,freshIn,s from nothing to full,62.5,28.5714,0.438,1,2.283
+Tropical,soldier,hatchling,winded,s flat out,250,50,1.625,1,0.615
+Tropical,soldier,hatchling,length,cm,0.33,,0.733,,
+Tropical,soldier,hatchling,reach,cm,0.55,,1,,
+Tropical,soldier,hatchling,holds,"s, a full-grown worm at its wildest",6.48,,0.72,,
+Tropical,soldier,juvenile,health,points,290,594,0.527,0.594,1.127
+Tropical,soldier,juvenile,armor,share taken away,,0.204,,1.02,
+Tropical,soldier,juvenile,combatWeight,rating,,51.975,,0.52,
+Tropical,soldier,juvenile,stamina,points,100,77,1,0.77,0.77
+Tropical,soldier,juvenile,attack,points a bite,11.28,57.2,0.94,0.572,0.609
+Tropical,soldier,juvenile,speed,cm/s,10.496,8.892,0.656,0.556,0.848
+Tropical,soldier,juvenile,flight,cm/s,0,0,,,
+Tropical,soldier,juvenile,carry,mg | load units,30,11.04,0.75,0.46,0.613
+Tropical,soldier,juvenile,food,points,200,70,0.4,0.7,1.75
+Tropical,soldier,juvenile,water,points,200,70,0.4,0.7,1.75
+Tropical,soldier,juvenile,torpor,points,,450,,0.45,
+Tropical,soldier,juvenile,air,s,,31.5,,0.7,
+Tropical,soldier,juvenile,heals,points/s,2.8,0.55,1.806,0.55,0.305
+Tropical,soldier,juvenile,recovers,% of all/s,1.4,3.5,2,1,0.5
+Tropical,soldier,juvenile,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Tropical,soldier,juvenile,foodDrain,points/min,4,2,0.48,1,2.083
+Tropical,soldier,juvenile,waterDrain,points/min,4,2,0.48,1,2.083
+Tropical,soldier,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Tropical,soldier,juvenile,bleedTaken,×,,1,,1,
+Tropical,soldier,juvenile,venomTaken,×,,1,,1,
+Tropical,soldier,juvenile,poisonTaken,×,,1,,1,
+Tropical,soldier,juvenile,burnTaken,×,,1,,1,
+Tropical,soldier,juvenile,shockTaken,×,,1,,1,
+Tropical,soldier,juvenile,injuryTaken,×,,1,,1,
+Tropical,soldier,juvenile,webTaken,×,,1,,1,
+Tropical,soldier,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,soldier,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,soldier,juvenile,torporTaken,×,,1,,1,
+Tropical,soldier,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Tropical,soldier,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Tropical,soldier,juvenile,healedIn,s from nothing to full,103.5714,1080,0.292,1.08,3.699
+Tropical,soldier,juvenile,freshIn,s from nothing to full,71.4286,28.5714,0.5,1,2
+Tropical,soldier,juvenile,winded,s flat out,333.3333,50,2.167,1,0.461
+Tropical,soldier,juvenile,length,cm,0.408,,0.907,,
+Tropical,soldier,juvenile,reach,cm,0.55,,1,,
+Tropical,soldier,juvenile,holds,"s, a full-grown worm at its wildest",8.46,,0.94,,
+Tropical,soldier,adolescent,health,points,450,965.25,0.818,0.965,1.18
+Tropical,soldier,adolescent,armor,share taken away,,0.2208,,1.104,
+Tropical,soldier,adolescent,combatWeight,rating,,89.1,,0.891,
+Tropical,soldier,adolescent,stamina,points,100,93.5,1,0.935,0.935
+Tropical,soldier,adolescent,attack,points a bite,13.92,92.95,1.16,0.93,0.802
+Tropical,soldier,adolescent,speed,cm/s,11.52,10.944,0.72,0.684,0.95
+Tropical,soldier,adolescent,flight,cm/s,0,0,,,
+Tropical,soldier,adolescent,carry,mg | load units,42,17.94,1.05,0.747,0.711
+Tropical,soldier,adolescent,food,points,300,85,0.6,0.85,1.417
+Tropical,soldier,adolescent,water,points,300,85,0.6,0.85,1.417
+Tropical,soldier,adolescent,torpor,points,,650,,0.65,
+Tropical,soldier,adolescent,air,s,,38.25,,0.85,
+Tropical,soldier,adolescent,heals,points/s,2.6,0.75,1.677,0.75,0.447
+Tropical,soldier,adolescent,recovers,% of all/s,1.2,3.5,1.714,1,0.583
+Tropical,soldier,adolescent,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Tropical,soldier,adolescent,foodDrain,points/min,6,2,0.72,1,1.389
+Tropical,soldier,adolescent,waterDrain,points/min,6,2,0.72,1,1.389
+Tropical,soldier,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Tropical,soldier,adolescent,bleedTaken,×,,1,,1,
+Tropical,soldier,adolescent,venomTaken,×,,1,,1,
+Tropical,soldier,adolescent,poisonTaken,×,,1,,1,
+Tropical,soldier,adolescent,burnTaken,×,,1,,1,
+Tropical,soldier,adolescent,shockTaken,×,,1,,1,
+Tropical,soldier,adolescent,injuryTaken,×,,1,,1,
+Tropical,soldier,adolescent,webTaken,×,,1,,1,
+Tropical,soldier,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,soldier,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,soldier,adolescent,torporTaken,×,,1,,1,
+Tropical,soldier,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Tropical,soldier,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Tropical,soldier,adolescent,healedIn,s from nothing to full,173.0769,1287,0.488,1.287,2.637
+Tropical,soldier,adolescent,freshIn,s from nothing to full,83.3333,28.5714,0.583,1,1.715
+Tropical,soldier,adolescent,winded,s flat out,222.2222,50,1.444,1,0.693
+Tropical,soldier,adolescent,length,cm,0.48,,1.067,,
+Tropical,soldier,adolescent,reach,cm,0.55,,1,,
+Tropical,soldier,adolescent,holds,"s, a full-grown worm at its wildest",10.44,,1.16,,
+Tropical,soldier,subadult,health,points,650,1217.7,1.182,1.218,1.03
+Tropical,soldier,subadult,armor,share taken away,,0.2328,,1.164,
+Tropical,soldier,subadult,combatWeight,rating,,118.8,,1.188,
+Tropical,soldier,subadult,stamina,points,100,104.5,1,1.045,1.045
+Tropical,soldier,subadult,attack,points a bite,16.56,121.55,1.38,1.216,0.881
+Tropical,soldier,subadult,speed,cm/s,12.288,12.5856,0.768,0.787,1.025
+Tropical,soldier,subadult,flight,cm/s,0,0,,,
+Tropical,soldier,subadult,carry,mg | load units,52.8,23.46,1.32,0.977,0.74
+Tropical,soldier,subadult,food,points,400,95,0.8,0.95,1.187
+Tropical,soldier,subadult,water,points,400,95,0.8,0.95,1.187
+Tropical,soldier,subadult,torpor,points,,850,,0.85,
+Tropical,soldier,subadult,air,s,,42.75,,0.95,
+Tropical,soldier,subadult,heals,points/s,2.2,0.9,1.419,0.9,0.634
+Tropical,soldier,subadult,recovers,% of all/s,1,3.5,1.429,1,0.7
+Tropical,soldier,subadult,moveDrain,% of all/s,0.49,2,0.754,1,1.326
+Tropical,soldier,subadult,foodDrain,points/min,9.0909,2,1.091,1,0.917
+Tropical,soldier,subadult,waterDrain,points/min,9.0909,2,1.091,1,0.917
+Tropical,soldier,subadult,gripDrain,% of all/s,2,2,1,1,1
+Tropical,soldier,subadult,bleedTaken,×,,1,,1,
+Tropical,soldier,subadult,venomTaken,×,,1,,1,
+Tropical,soldier,subadult,poisonTaken,×,,1,,1,
+Tropical,soldier,subadult,burnTaken,×,,1,,1,
+Tropical,soldier,subadult,shockTaken,×,,1,,1,
+Tropical,soldier,subadult,injuryTaken,×,,1,,1,
+Tropical,soldier,subadult,webTaken,×,,1,,1,
+Tropical,soldier,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,soldier,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,soldier,subadult,torporTaken,×,,1,,1,
+Tropical,soldier,subadult,foodMinutes,min from full to empty,44,47.5,0.733,0.95,1.296
+Tropical,soldier,subadult,waterMinutes,min from full to empty,44,47.5,0.733,0.95,1.296
+Tropical,soldier,subadult,healedIn,s from nothing to full,295.4545,1353,0.833,1.353,1.624
+Tropical,soldier,subadult,freshIn,s from nothing to full,100,28.5714,0.7,1,1.429
+Tropical,soldier,subadult,winded,s flat out,204.0816,50,1.327,1,0.754
+Tropical,soldier,subadult,length,cm,0.546,,1.213,,
+Tropical,soldier,subadult,reach,cm,0.6006,,1.092,,
+Tropical,soldier,subadult,holds,"s, a full-grown worm at its wildest",12.42,,1.38,,
+Tropical,soldier,adult,health,points,725,1485,1.318,1.485,1.127
+Tropical,soldier,adult,armor,share taken away,,0.24,,1.2,
+Tropical,soldier,adult,combatWeight,rating,,148.5,,1.485,
+Tropical,soldier,adult,stamina,points,100,110,1,1.1,1.1
+Tropical,soldier,adult,attack,points a bite,19.2,143,1.6,1.43,0.894
+Tropical,soldier,adult,speed,cm/s,12.8,13.68,0.8,0.855,1.069
+Tropical,soldier,adult,flight,cm/s,0,0,,,
+Tropical,soldier,adult,carry,mg | load units,60,27.6,1.5,1.15,0.767
+Tropical,soldier,adult,food,points,600,100,1.2,1,0.833
+Tropical,soldier,adult,water,points,600,100,1.2,1,0.833
+Tropical,soldier,adult,torpor,points,,1000,,1,
+Tropical,soldier,adult,air,s,,45,,1,
+Tropical,soldier,adult,heals,points/s,2,1,1.29,1,0.775
+Tropical,soldier,adult,recovers,% of all/s,0.8,3.5,1.143,1,0.875
+Tropical,soldier,adult,moveDrain,% of all/s,0.8,2,1.231,1,0.812
+Tropical,soldier,adult,foodDrain,points/min,15,2,1.8,1,0.556
+Tropical,soldier,adult,waterDrain,points/min,15,2,1.8,1,0.556
+Tropical,soldier,adult,gripDrain,% of all/s,2,2,1,1,1
+Tropical,soldier,adult,bleedTaken,×,,1,,1,
+Tropical,soldier,adult,venomTaken,×,,1,,1,
+Tropical,soldier,adult,poisonTaken,×,,1,,1,
+Tropical,soldier,adult,burnTaken,×,,1,,1,
+Tropical,soldier,adult,shockTaken,×,,1,,1,
+Tropical,soldier,adult,injuryTaken,×,,1,,1,
+Tropical,soldier,adult,webTaken,×,,1,,1,
+Tropical,soldier,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,soldier,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,soldier,adult,torporTaken,×,,1,,1,
+Tropical,soldier,adult,foodMinutes,min from full to empty,40,50,0.667,1,1.499
+Tropical,soldier,adult,waterMinutes,min from full to empty,40,50,0.667,1,1.499
+Tropical,soldier,adult,healedIn,s from nothing to full,362.5,1485,1.022,1.485,1.453
+Tropical,soldier,adult,freshIn,s from nothing to full,125,28.5714,0.875,1,1.143
+Tropical,soldier,adult,winded,s flat out,125,50,0.813,1,1.23
+Tropical,soldier,adult,length,cm,0.6,,1.333,,
+Tropical,soldier,adult,reach,cm,0.66,,1.2,,
+Tropical,soldier,adult,holds,"s, a full-grown worm at its wildest",14.4,,1.6,,
+Tropical,flyer,hatchling,health,points,100,198,0.182,0.198,1.088
+Tropical,flyer,hatchling,armor,share taken away,,0.135,,0.675,
+Tropical,flyer,hatchling,combatWeight,rating,,16.5,,0.165,
+Tropical,flyer,hatchling,stamina,points,100,50,1,0.5,0.5
+Tropical,flyer,hatchling,attack,points a bite,3.78,14.025,0.315,0.14,0.444
+Tropical,flyer,hatchling,speed,cm/s,8.064,7.6,0.504,0.475,0.942
+Tropical,flyer,hatchling,flight,cm/s,0,0,,,
+Tropical,flyer,hatchling,carry,mg | load units,3.6,3.6,0.09,0.15,1.667
+Tropical,flyer,hatchling,food,points,50,50,0.1,0.5,5
+Tropical,flyer,hatchling,water,points,50,50,0.1,0.5,5
+Tropical,flyer,hatchling,torpor,points,,250,,0.25,
+Tropical,flyer,hatchling,air,s,,22.5,,0.5,
+Tropical,flyer,hatchling,heals,points/s,3,0.35,1.935,0.35,0.181
+Tropical,flyer,hatchling,recovers,% of all/s,1.6,3.675,2.286,1.05,0.459
+Tropical,flyer,hatchling,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Tropical,flyer,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Tropical,flyer,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Tropical,flyer,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Tropical,flyer,hatchling,bleedTaken,×,,1,,1,
+Tropical,flyer,hatchling,venomTaken,×,,1,,1,
+Tropical,flyer,hatchling,poisonTaken,×,,1,,1,
+Tropical,flyer,hatchling,burnTaken,×,,1,,1,
+Tropical,flyer,hatchling,shockTaken,×,,1,,1,
+Tropical,flyer,hatchling,injuryTaken,×,,1,,1,
+Tropical,flyer,hatchling,webTaken,×,,1,,1,
+Tropical,flyer,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,flyer,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,flyer,hatchling,torporTaken,×,,1,,1,
+Tropical,flyer,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Tropical,flyer,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Tropical,flyer,hatchling,healedIn,s from nothing to full,33.3333,565.7143,0.094,0.566,6.021
+Tropical,flyer,hatchling,freshIn,s from nothing to full,62.5,27.2109,0.438,0.952,2.174
+Tropical,flyer,hatchling,winded,s flat out,333.3333,50,2.167,1,0.461
+Tropical,flyer,hatchling,length,cm,0.44,,0.978,,
+Tropical,flyer,hatchling,reach,cm,0.55,,1,,
+Tropical,flyer,hatchling,holds,"s, a full-grown worm at its wildest",2.835,,0.315,,
+Tropical,flyer,juvenile,health,points,200,396,0.364,0.396,1.088
+Tropical,flyer,juvenile,armor,share taken away,,0.153,,0.765,
+Tropical,flyer,juvenile,combatWeight,rating,,38.5,,0.385,
+Tropical,flyer,juvenile,stamina,points,100,70,1,0.7,0.7
+Tropical,flyer,juvenile,attack,points a bite,4.935,37.4,0.411,0.374,0.91
+Tropical,flyer,juvenile,speed,cm/s,9.184,9.88,0.574,0.617,1.075
+Tropical,flyer,juvenile,flight,cm/s,0,0,,,
+Tropical,flyer,juvenile,carry,mg | load units,6,7.2,0.15,0.3,2
+Tropical,flyer,juvenile,food,points,100,70,0.2,0.7,3.5
+Tropical,flyer,juvenile,water,points,100,70,0.2,0.7,3.5
+Tropical,flyer,juvenile,torpor,points,,450,,0.45,
+Tropical,flyer,juvenile,air,s,,31.5,,0.7,
+Tropical,flyer,juvenile,heals,points/s,2.5,0.55,1.613,0.55,0.341
+Tropical,flyer,juvenile,recovers,% of all/s,1.4,3.675,2,1.05,0.525
+Tropical,flyer,juvenile,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Tropical,flyer,juvenile,foodDrain,points/min,2,2,0.24,1,4.167
+Tropical,flyer,juvenile,waterDrain,points/min,2,2,0.24,1,4.167
+Tropical,flyer,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Tropical,flyer,juvenile,bleedTaken,×,,1,,1,
+Tropical,flyer,juvenile,venomTaken,×,,1,,1,
+Tropical,flyer,juvenile,poisonTaken,×,,1,,1,
+Tropical,flyer,juvenile,burnTaken,×,,1,,1,
+Tropical,flyer,juvenile,shockTaken,×,,1,,1,
+Tropical,flyer,juvenile,injuryTaken,×,,1,,1,
+Tropical,flyer,juvenile,webTaken,×,,1,,1,
+Tropical,flyer,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,flyer,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,flyer,juvenile,torporTaken,×,,1,,1,
+Tropical,flyer,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Tropical,flyer,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Tropical,flyer,juvenile,healedIn,s from nothing to full,80,720,0.225,0.72,3.2
+Tropical,flyer,juvenile,freshIn,s from nothing to full,71.4286,27.2109,0.5,0.952,1.904
+Tropical,flyer,juvenile,winded,s flat out,333.3333,50,2.167,1,0.461
+Tropical,flyer,juvenile,length,cm,0.544,,1.209,,
+Tropical,flyer,juvenile,reach,cm,0.5984,,1.088,,
+Tropical,flyer,juvenile,holds,"s, a full-grown worm at its wildest",3.7012,,0.411,,
+Tropical,flyer,adolescent,health,points,300,643.5,0.545,0.643,1.18
+Tropical,flyer,adolescent,armor,share taken away,,0.1656,,0.828,
+Tropical,flyer,adolescent,combatWeight,rating,,66,,0.66,
+Tropical,flyer,adolescent,stamina,points,100,85,1,0.85,0.85
+Tropical,flyer,adolescent,attack,points a bite,6.09,60.775,0.508,0.608,1.197
+Tropical,flyer,adolescent,speed,cm/s,10.08,12.16,0.63,0.76,1.206
+Tropical,flyer,adolescent,flight,cm/s,0,45.5,,,
+Tropical,flyer,adolescent,carry,mg | load units,8.4,11.7,0.21,0.488,2.324
+Tropical,flyer,adolescent,food,points,150,85,0.3,0.85,2.833
+Tropical,flyer,adolescent,water,points,150,85,0.3,0.85,2.833
+Tropical,flyer,adolescent,torpor,points,,650,,0.65,
+Tropical,flyer,adolescent,air,s,,38.25,,0.85,
+Tropical,flyer,adolescent,heals,points/s,2,0.75,1.29,0.75,0.581
+Tropical,flyer,adolescent,recovers,% of all/s,1.2,3.675,1.714,1.05,0.613
+Tropical,flyer,adolescent,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Tropical,flyer,adolescent,foodDrain,points/min,3,2,0.36,1,2.778
+Tropical,flyer,adolescent,waterDrain,points/min,3,2,0.36,1,2.778
+Tropical,flyer,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Tropical,flyer,adolescent,bleedTaken,×,,1,,1,
+Tropical,flyer,adolescent,venomTaken,×,,1,,1,
+Tropical,flyer,adolescent,poisonTaken,×,,1,,1,
+Tropical,flyer,adolescent,burnTaken,×,,1,,1,
+Tropical,flyer,adolescent,shockTaken,×,,1,,1,
+Tropical,flyer,adolescent,injuryTaken,×,,1,,1,
+Tropical,flyer,adolescent,webTaken,×,,1,,1,
+Tropical,flyer,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,flyer,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,flyer,adolescent,torporTaken,×,,1,,1,
+Tropical,flyer,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Tropical,flyer,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Tropical,flyer,adolescent,healedIn,s from nothing to full,150,858,0.423,0.858,2.028
+Tropical,flyer,adolescent,freshIn,s from nothing to full,83.3333,27.2109,0.583,0.952,1.633
+Tropical,flyer,adolescent,winded,s flat out,222.2222,50,1.444,1,0.693
+Tropical,flyer,adolescent,length,cm,0.64,,1.422,,
+Tropical,flyer,adolescent,reach,cm,0.704,,1.28,,
+Tropical,flyer,adolescent,holds,"s, a full-grown worm at its wildest",4.5675,,0.508,,
+Tropical,flyer,subadult,health,points,400,811.8,0.727,0.812,1.117
+Tropical,flyer,subadult,armor,share taken away,,0.1746,,0.873,
+Tropical,flyer,subadult,combatWeight,rating,,88,,0.88,
+Tropical,flyer,subadult,stamina,points,100,95,1,0.95,0.95
+Tropical,flyer,subadult,attack,points a bite,7.245,79.475,0.604,0.795,1.316
+Tropical,flyer,subadult,speed,cm/s,10.752,13.984,0.672,0.874,1.301
+Tropical,flyer,subadult,flight,cm/s,67.2,63,,,
+Tropical,flyer,subadult,carry,mg | load units,10.56,15.3,0.264,0.637,2.413
+Tropical,flyer,subadult,food,points,200,95,0.4,0.95,2.375
+Tropical,flyer,subadult,water,points,200,95,0.4,0.95,2.375
+Tropical,flyer,subadult,torpor,points,,850,,0.85,
+Tropical,flyer,subadult,air,s,,42.75,,0.95,
+Tropical,flyer,subadult,heals,points/s,1.8,0.9,1.161,0.9,0.775
+Tropical,flyer,subadult,recovers,% of all/s,1,3.675,1.429,1.05,0.735
+Tropical,flyer,subadult,moveDrain,% of all/s,0.49,2,0.754,1,1.326
+Tropical,flyer,subadult,foodDrain,points/min,4.4444,2,0.533,1,1.876
+Tropical,flyer,subadult,waterDrain,points/min,4.4444,2,0.533,1,1.876
+Tropical,flyer,subadult,gripDrain,% of all/s,2,2,1,1,1
+Tropical,flyer,subadult,bleedTaken,×,,1,,1,
+Tropical,flyer,subadult,venomTaken,×,,1,,1,
+Tropical,flyer,subadult,poisonTaken,×,,1,,1,
+Tropical,flyer,subadult,burnTaken,×,,1,,1,
+Tropical,flyer,subadult,shockTaken,×,,1,,1,
+Tropical,flyer,subadult,injuryTaken,×,,1,,1,
+Tropical,flyer,subadult,webTaken,×,,1,,1,
+Tropical,flyer,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,flyer,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,flyer,subadult,torporTaken,×,,1,,1,
+Tropical,flyer,subadult,foodMinutes,min from full to empty,45,47.5,0.75,0.95,1.267
+Tropical,flyer,subadult,waterMinutes,min from full to empty,45,47.5,0.75,0.95,1.267
+Tropical,flyer,subadult,healedIn,s from nothing to full,222.2222,902,0.626,0.902,1.441
+Tropical,flyer,subadult,freshIn,s from nothing to full,100,27.2109,0.7,0.952,1.36
+Tropical,flyer,subadult,winded,s flat out,204.0816,50,1.327,1,0.754
+Tropical,flyer,subadult,length,cm,0.728,,1.618,,
+Tropical,flyer,subadult,reach,cm,0.8008,,1.456,,
+Tropical,flyer,subadult,holds,"s, a full-grown worm at its wildest",5.4337,,0.604,,
+Tropical,flyer,adult,health,points,500,990,0.909,0.99,1.089
+Tropical,flyer,adult,armor,share taken away,,0.18,,0.9,
+Tropical,flyer,adult,combatWeight,rating,,110,,1.1,
+Tropical,flyer,adult,stamina,points,100,100,1,1,1
+Tropical,flyer,adult,attack,points a bite,8.4,93.5,0.7,0.935,1.336
+Tropical,flyer,adult,speed,cm/s,11.2,15.2,0.7,0.95,1.357
+Tropical,flyer,adult,flight,cm/s,70,70,,,
+Tropical,flyer,adult,carry,mg | load units,12,18,0.3,0.75,2.5
+Tropical,flyer,adult,food,points,250,100,0.5,1,2
+Tropical,flyer,adult,water,points,250,100,0.5,1,2
+Tropical,flyer,adult,torpor,points,,1000,,1,
+Tropical,flyer,adult,air,s,,45,,1,
+Tropical,flyer,adult,heals,points/s,1.5,1,0.968,1,1.033
+Tropical,flyer,adult,recovers,% of all/s,0.9,3.675,1.286,1.05,0.816
+Tropical,flyer,adult,moveDrain,% of all/s,0.7,2,1.077,1,0.929
+Tropical,flyer,adult,foodDrain,points/min,6.25,2,0.75,1,1.333
+Tropical,flyer,adult,waterDrain,points/min,6.25,2,0.75,1,1.333
+Tropical,flyer,adult,gripDrain,% of all/s,2,2,1,1,1
+Tropical,flyer,adult,bleedTaken,×,,1,,1,
+Tropical,flyer,adult,venomTaken,×,,1,,1,
+Tropical,flyer,adult,poisonTaken,×,,1,,1,
+Tropical,flyer,adult,burnTaken,×,,1,,1,
+Tropical,flyer,adult,shockTaken,×,,1,,1,
+Tropical,flyer,adult,injuryTaken,×,,1,,1,
+Tropical,flyer,adult,webTaken,×,,1,,1,
+Tropical,flyer,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Tropical,flyer,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Tropical,flyer,adult,torporTaken,×,,1,,1,
+Tropical,flyer,adult,foodMinutes,min from full to empty,40,50,0.667,1,1.499
+Tropical,flyer,adult,waterMinutes,min from full to empty,40,50,0.667,1,1.499
+Tropical,flyer,adult,healedIn,s from nothing to full,333.3333,990,0.939,0.99,1.054
+Tropical,flyer,adult,freshIn,s from nothing to full,111.1111,27.2109,0.778,0.952,1.224
+Tropical,flyer,adult,winded,s flat out,142.8571,50,0.929,1,1.076
+Tropical,flyer,adult,length,cm,0.8,,1.778,,
+Tropical,flyer,adult,reach,cm,0.88,,1.6,,
+Tropical,flyer,adult,holds,"s, a full-grown worm at its wildest",6.3,,0.7,,
+Black Imported,worker,hatchling,health,points,150,230,0.273,0.23,0.842
+Black Imported,worker,hatchling,armor,share taken away,,0.1725,,0.862,
+Black Imported,worker,hatchling,combatWeight,rating,,17.25,,0.172,
+Black Imported,worker,hatchling,stamina,points,100,52.5,1,0.525,0.525
+Black Imported,worker,hatchling,attack,points a bite,5.4,15,0.45,0.15,0.333
+Black Imported,worker,hatchling,speed,cm/s,11.52,7.2,0.72,0.45,0.625
+Black Imported,worker,hatchling,flight,cm/s,0,0,,,
+Black Imported,worker,hatchling,carry,mg | load units,12,4.8,0.3,0.2,0.667
+Black Imported,worker,hatchling,food,points,50,50,0.1,0.5,5
+Black Imported,worker,hatchling,water,points,50,50,0.1,0.5,5
+Black Imported,worker,hatchling,torpor,points,,250,,0.25,
+Black Imported,worker,hatchling,air,s,,22.5,,0.5,
+Black Imported,worker,hatchling,heals,points/s,0.83,0.35,0.535,0.35,0.654
+Black Imported,worker,hatchling,recovers,% of all/s,1.6,3.5,2.286,1,0.437
+Black Imported,worker,hatchling,moveDrain,% of all/s,0.4,2,0.615,1,1.626
+Black Imported,worker,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Black Imported,worker,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Black Imported,worker,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,worker,hatchling,bleedTaken,×,,1,,1,
+Black Imported,worker,hatchling,venomTaken,×,,1.05,,1.05,
+Black Imported,worker,hatchling,poisonTaken,×,,1,,1,
+Black Imported,worker,hatchling,burnTaken,×,,1,,1,
+Black Imported,worker,hatchling,shockTaken,×,,1,,1,
+Black Imported,worker,hatchling,injuryTaken,×,,1,,1,
+Black Imported,worker,hatchling,webTaken,×,,1,,1,
+Black Imported,worker,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,worker,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,worker,hatchling,torporTaken,×,,1,,1,
+Black Imported,worker,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Black Imported,worker,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Black Imported,worker,hatchling,healedIn,s from nothing to full,180.7229,657.1429,0.509,0.657,1.291
+Black Imported,worker,hatchling,freshIn,s from nothing to full,62.5,28.5714,0.438,1,2.283
+Black Imported,worker,hatchling,winded,s flat out,250,50,1.625,1,0.615
+Black Imported,worker,hatchling,length,cm,0.2475,,0.55,,
+Black Imported,worker,hatchling,reach,cm,0.55,,1,,
+Black Imported,worker,hatchling,holds,"s, a full-grown worm at its wildest",4.05,,0.45,,
+Black Imported,worker,juvenile,health,points,230,460,0.418,0.46,1.1
+Black Imported,worker,juvenile,armor,share taken away,,0.1955,,0.977,
+Black Imported,worker,juvenile,combatWeight,rating,,40.25,,0.402,
+Black Imported,worker,juvenile,stamina,points,100,73.5,1,0.735,0.735
+Black Imported,worker,juvenile,attack,points a bite,7.05,40,0.588,0.4,0.68
+Black Imported,worker,juvenile,speed,cm/s,13.12,9.36,0.82,0.585,0.713
+Black Imported,worker,juvenile,flight,cm/s,0,0,,,
+Black Imported,worker,juvenile,carry,mg | load units,20,9.6,0.5,0.4,0.8
+Black Imported,worker,juvenile,food,points,200,70,0.4,0.7,1.75
+Black Imported,worker,juvenile,water,points,200,70,0.4,0.7,1.75
+Black Imported,worker,juvenile,torpor,points,,450,,0.45,
+Black Imported,worker,juvenile,air,s,,31.5,,0.7,
+Black Imported,worker,juvenile,heals,points/s,0.95,0.55,0.613,0.55,0.897
+Black Imported,worker,juvenile,recovers,% of all/s,1.3,3.5,1.857,1,0.539
+Black Imported,worker,juvenile,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Black Imported,worker,juvenile,foodDrain,points/min,4,2,0.48,1,2.083
+Black Imported,worker,juvenile,waterDrain,points/min,4,2,0.48,1,2.083
+Black Imported,worker,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,worker,juvenile,bleedTaken,×,,1,,1,
+Black Imported,worker,juvenile,venomTaken,×,,1.05,,1.05,
+Black Imported,worker,juvenile,poisonTaken,×,,1,,1,
+Black Imported,worker,juvenile,burnTaken,×,,1,,1,
+Black Imported,worker,juvenile,shockTaken,×,,1,,1,
+Black Imported,worker,juvenile,injuryTaken,×,,1,,1,
+Black Imported,worker,juvenile,webTaken,×,,1,,1,
+Black Imported,worker,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,worker,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,worker,juvenile,torporTaken,×,,1,,1,
+Black Imported,worker,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Black Imported,worker,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Black Imported,worker,juvenile,healedIn,s from nothing to full,242.1053,836.3636,0.682,0.836,1.226
+Black Imported,worker,juvenile,freshIn,s from nothing to full,76.9231,28.5714,0.538,1,1.859
+Black Imported,worker,juvenile,winded,s flat out,222.2222,50,1.444,1,0.693
+Black Imported,worker,juvenile,length,cm,0.306,,0.68,,
+Black Imported,worker,juvenile,reach,cm,0.55,,1,,
+Black Imported,worker,juvenile,holds,"s, a full-grown worm at its wildest",5.2875,,0.588,,
+Black Imported,worker,adolescent,health,points,290,747.5,0.527,0.748,1.419
+Black Imported,worker,adolescent,armor,share taken away,,0.2116,,1.058,
+Black Imported,worker,adolescent,combatWeight,rating,,69,,0.69,
+Black Imported,worker,adolescent,stamina,points,100,89.25,1,0.892,0.892
+Black Imported,worker,adolescent,attack,points a bite,8.7,65,0.725,0.65,0.897
+Black Imported,worker,adolescent,speed,cm/s,14.4,11.52,0.9,0.72,0.8
+Black Imported,worker,adolescent,flight,cm/s,0,0,,,
+Black Imported,worker,adolescent,carry,mg | load units,28,15.6,0.7,0.65,0.929
+Black Imported,worker,adolescent,food,points,300,85,0.6,0.85,1.417
+Black Imported,worker,adolescent,water,points,300,85,0.6,0.85,1.417
+Black Imported,worker,adolescent,torpor,points,,650,,0.65,
+Black Imported,worker,adolescent,air,s,,38.25,,0.85,
+Black Imported,worker,adolescent,heals,points/s,1.1,0.75,0.71,0.75,1.056
+Black Imported,worker,adolescent,recovers,% of all/s,1,3.5,1.429,1,0.7
+Black Imported,worker,adolescent,moveDrain,% of all/s,0.5,2,0.769,1,1.3
+Black Imported,worker,adolescent,foodDrain,points/min,6,2,0.72,1,1.389
+Black Imported,worker,adolescent,waterDrain,points/min,6,2,0.72,1,1.389
+Black Imported,worker,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,worker,adolescent,bleedTaken,×,,1,,1,
+Black Imported,worker,adolescent,venomTaken,×,,1.05,,1.05,
+Black Imported,worker,adolescent,poisonTaken,×,,1,,1,
+Black Imported,worker,adolescent,burnTaken,×,,1,,1,
+Black Imported,worker,adolescent,shockTaken,×,,1,,1,
+Black Imported,worker,adolescent,injuryTaken,×,,1,,1,
+Black Imported,worker,adolescent,webTaken,×,,1,,1,
+Black Imported,worker,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,worker,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,worker,adolescent,torporTaken,×,,1,,1,
+Black Imported,worker,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Black Imported,worker,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Black Imported,worker,adolescent,healedIn,s from nothing to full,263.6364,996.6667,0.743,0.997,1.342
+Black Imported,worker,adolescent,freshIn,s from nothing to full,100,28.5714,0.7,1,1.429
+Black Imported,worker,adolescent,winded,s flat out,200,50,1.3,1,0.769
+Black Imported,worker,adolescent,length,cm,0.36,,0.8,,
+Black Imported,worker,adolescent,reach,cm,0.55,,1,,
+Black Imported,worker,adolescent,holds,"s, a full-grown worm at its wildest",6.525,,0.725,,
+Black Imported,worker,subadult,health,points,375,943,0.682,0.943,1.383
+Black Imported,worker,subadult,armor,share taken away,,0.2231,,1.115,
+Black Imported,worker,subadult,combatWeight,rating,,92,,0.92,
+Black Imported,worker,subadult,stamina,points,100,99.75,1,0.998,0.998
+Black Imported,worker,subadult,attack,points a bite,10.35,85,0.863,0.85,0.985
+Black Imported,worker,subadult,speed,cm/s,15.36,13.248,0.96,0.828,0.862
+Black Imported,worker,subadult,flight,cm/s,0,0,,,
+Black Imported,worker,subadult,carry,mg | load units,35.2,20.4,0.88,0.85,0.966
+Black Imported,worker,subadult,food,points,400,95,0.8,0.95,1.187
+Black Imported,worker,subadult,water,points,400,95,0.8,0.95,1.187
+Black Imported,worker,subadult,torpor,points,,850,,0.85,
+Black Imported,worker,subadult,air,s,,42.75,,0.95,
+Black Imported,worker,subadult,heals,points/s,1.3,0.9,0.839,0.9,1.073
+Black Imported,worker,subadult,recovers,% of all/s,0.8,3.5,1.143,1,0.875
+Black Imported,worker,subadult,moveDrain,% of all/s,0.58,2,0.892,1,1.121
+Black Imported,worker,subadult,foodDrain,points/min,7.2727,2,0.873,1,1.145
+Black Imported,worker,subadult,waterDrain,points/min,7.2727,2,0.873,1,1.145
+Black Imported,worker,subadult,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,worker,subadult,bleedTaken,×,,1,,1,
+Black Imported,worker,subadult,venomTaken,×,,1.05,,1.05,
+Black Imported,worker,subadult,poisonTaken,×,,1,,1,
+Black Imported,worker,subadult,burnTaken,×,,1,,1,
+Black Imported,worker,subadult,shockTaken,×,,1,,1,
+Black Imported,worker,subadult,injuryTaken,×,,1,,1,
+Black Imported,worker,subadult,webTaken,×,,1,,1,
+Black Imported,worker,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,worker,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,worker,subadult,torporTaken,×,,1,,1,
+Black Imported,worker,subadult,foodMinutes,min from full to empty,55,47.5,0.917,0.95,1.036
+Black Imported,worker,subadult,waterMinutes,min from full to empty,55,47.5,0.917,0.95,1.036
+Black Imported,worker,subadult,healedIn,s from nothing to full,288.4615,1047.7778,0.813,1.048,1.289
+Black Imported,worker,subadult,freshIn,s from nothing to full,125,28.5714,0.875,1,1.143
+Black Imported,worker,subadult,winded,s flat out,172.4138,50,1.121,1,0.892
+Black Imported,worker,subadult,length,cm,0.4095,,0.91,,
+Black Imported,worker,subadult,reach,cm,0.55,,1,,
+Black Imported,worker,subadult,holds,"s, a full-grown worm at its wildest",7.7625,,0.863,,
+Black Imported,worker,adult,health,points,550,1150,1,1.15,1.15
+Black Imported,worker,adult,armor,share taken away,,0.23,,1.15,
+Black Imported,worker,adult,combatWeight,rating,,115,,1.15,
+Black Imported,worker,adult,stamina,points,100,105,1,1.05,1.05
+Black Imported,worker,adult,attack,points a bite,12,100,1,1,1
+Black Imported,worker,adult,speed,cm/s,16,14.4,1,0.9,0.9
+Black Imported,worker,adult,flight,cm/s,0,0,,,
+Black Imported,worker,adult,carry,mg | load units,40,24,1,1,1
+Black Imported,worker,adult,food,points,500,100,1,1,1
+Black Imported,worker,adult,water,points,500,100,1,1,1
+Black Imported,worker,adult,torpor,points,,1000,,1,
+Black Imported,worker,adult,air,s,,45,,1,
+Black Imported,worker,adult,heals,points/s,1.55,1,1,1,1
+Black Imported,worker,adult,recovers,% of all/s,0.7,3.5,1,1,1
+Black Imported,worker,adult,moveDrain,% of all/s,0.65,2,1,1,1
+Black Imported,worker,adult,foodDrain,points/min,8.3333,2,1,1,1
+Black Imported,worker,adult,waterDrain,points/min,8.3333,2,1,1,1
+Black Imported,worker,adult,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,worker,adult,bleedTaken,×,,1,,1,
+Black Imported,worker,adult,venomTaken,×,,1.05,,1.05,
+Black Imported,worker,adult,poisonTaken,×,,1,,1,
+Black Imported,worker,adult,burnTaken,×,,1,,1,
+Black Imported,worker,adult,shockTaken,×,,1,,1,
+Black Imported,worker,adult,injuryTaken,×,,1,,1,
+Black Imported,worker,adult,webTaken,×,,1,,1,
+Black Imported,worker,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,worker,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,worker,adult,torporTaken,×,,1,,1,
+Black Imported,worker,adult,foodMinutes,min from full to empty,60,50,1,1,1
+Black Imported,worker,adult,waterMinutes,min from full to empty,60,50,1,1,1
+Black Imported,worker,adult,healedIn,s from nothing to full,354.8387,1150,1,1.15,1.15
+Black Imported,worker,adult,freshIn,s from nothing to full,142.8571,28.5714,1,1,1
+Black Imported,worker,adult,winded,s flat out,153.8462,50,1,1,1
+Black Imported,worker,adult,length,cm,0.45,,1,,
+Black Imported,worker,adult,reach,cm,0.55,,1,,
+Black Imported,worker,adult,holds,"s, a full-grown worm at its wildest",9,,1,,
+Black Imported,soldier,hatchling,health,points,150,310.5,0.273,0.31,1.136
+Black Imported,soldier,hatchling,armor,share taken away,,0.207,,1.035,
+Black Imported,soldier,hatchling,combatWeight,rating,,23.2875,,0.233,
+Black Imported,soldier,hatchling,stamina,points,100,57.75,1,0.578,0.578
+Black Imported,soldier,hatchling,attack,points a bite,8.64,19.5,0.72,0.195,0.271
+Black Imported,soldier,hatchling,speed,cm/s,9.216,6.48,0.576,0.405,0.703
+Black Imported,soldier,hatchling,flight,cm/s,0,0,,,
+Black Imported,soldier,hatchling,carry,mg | load units,18,4.6,0.45,0.192,0.427
+Black Imported,soldier,hatchling,food,points,50,50,0.1,0.5,5
+Black Imported,soldier,hatchling,water,points,50,50,0.1,0.5,5
+Black Imported,soldier,hatchling,torpor,points,,250,,0.25,
+Black Imported,soldier,hatchling,air,s,,22.5,,0.5,
+Black Imported,soldier,hatchling,heals,points/s,3,0.35,1.935,0.35,0.181
+Black Imported,soldier,hatchling,recovers,% of all/s,1.6,3.5,2.286,1,0.437
+Black Imported,soldier,hatchling,moveDrain,% of all/s,0.4,2,0.615,1,1.626
+Black Imported,soldier,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Black Imported,soldier,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Black Imported,soldier,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,soldier,hatchling,bleedTaken,×,,1,,1,
+Black Imported,soldier,hatchling,venomTaken,×,,1.05,,1.05,
+Black Imported,soldier,hatchling,poisonTaken,×,,1,,1,
+Black Imported,soldier,hatchling,burnTaken,×,,1,,1,
+Black Imported,soldier,hatchling,shockTaken,×,,1,,1,
+Black Imported,soldier,hatchling,injuryTaken,×,,1,,1,
+Black Imported,soldier,hatchling,webTaken,×,,1,,1,
+Black Imported,soldier,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,soldier,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,soldier,hatchling,torporTaken,×,,1,,1,
+Black Imported,soldier,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Black Imported,soldier,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Black Imported,soldier,hatchling,healedIn,s from nothing to full,50,887.1429,0.141,0.887,6.291
+Black Imported,soldier,hatchling,freshIn,s from nothing to full,62.5,28.5714,0.438,1,2.283
+Black Imported,soldier,hatchling,winded,s flat out,250,50,1.625,1,0.615
+Black Imported,soldier,hatchling,length,cm,0.33,,0.733,,
+Black Imported,soldier,hatchling,reach,cm,0.55,,1,,
+Black Imported,soldier,hatchling,holds,"s, a full-grown worm at its wildest",6.48,,0.72,,
+Black Imported,soldier,juvenile,health,points,290,621,0.527,0.621,1.178
+Black Imported,soldier,juvenile,armor,share taken away,,0.2346,,1.173,
+Black Imported,soldier,juvenile,combatWeight,rating,,54.3375,,0.543,
+Black Imported,soldier,juvenile,stamina,points,100,80.85,1,0.809,0.809
+Black Imported,soldier,juvenile,attack,points a bite,11.28,52,0.94,0.52,0.553
+Black Imported,soldier,juvenile,speed,cm/s,10.496,8.424,0.656,0.527,0.803
+Black Imported,soldier,juvenile,flight,cm/s,0,0,,,
+Black Imported,soldier,juvenile,carry,mg | load units,30,9.2,0.75,0.383,0.511
+Black Imported,soldier,juvenile,food,points,200,70,0.4,0.7,1.75
+Black Imported,soldier,juvenile,water,points,200,70,0.4,0.7,1.75
+Black Imported,soldier,juvenile,torpor,points,,450,,0.45,
+Black Imported,soldier,juvenile,air,s,,31.5,,0.7,
+Black Imported,soldier,juvenile,heals,points/s,2.8,0.55,1.806,0.55,0.305
+Black Imported,soldier,juvenile,recovers,% of all/s,1.4,3.5,2,1,0.5
+Black Imported,soldier,juvenile,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Black Imported,soldier,juvenile,foodDrain,points/min,4,2,0.48,1,2.083
+Black Imported,soldier,juvenile,waterDrain,points/min,4,2,0.48,1,2.083
+Black Imported,soldier,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,soldier,juvenile,bleedTaken,×,,1,,1,
+Black Imported,soldier,juvenile,venomTaken,×,,1.05,,1.05,
+Black Imported,soldier,juvenile,poisonTaken,×,,1,,1,
+Black Imported,soldier,juvenile,burnTaken,×,,1,,1,
+Black Imported,soldier,juvenile,shockTaken,×,,1,,1,
+Black Imported,soldier,juvenile,injuryTaken,×,,1,,1,
+Black Imported,soldier,juvenile,webTaken,×,,1,,1,
+Black Imported,soldier,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,soldier,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,soldier,juvenile,torporTaken,×,,1,,1,
+Black Imported,soldier,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Black Imported,soldier,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Black Imported,soldier,juvenile,healedIn,s from nothing to full,103.5714,1129.0909,0.292,1.129,3.866
+Black Imported,soldier,juvenile,freshIn,s from nothing to full,71.4286,28.5714,0.5,1,2
+Black Imported,soldier,juvenile,winded,s flat out,333.3333,50,2.167,1,0.461
+Black Imported,soldier,juvenile,length,cm,0.408,,0.907,,
+Black Imported,soldier,juvenile,reach,cm,0.55,,1,,
+Black Imported,soldier,juvenile,holds,"s, a full-grown worm at its wildest",8.46,,0.94,,
+Black Imported,soldier,adolescent,health,points,450,1009.125,0.818,1.009,1.233
+Black Imported,soldier,adolescent,armor,share taken away,,0.2539,,1.27,
+Black Imported,soldier,adolescent,combatWeight,rating,,93.15,,0.931,
+Black Imported,soldier,adolescent,stamina,points,100,98.175,1,0.982,0.982
+Black Imported,soldier,adolescent,attack,points a bite,13.92,84.5,1.16,0.845,0.728
+Black Imported,soldier,adolescent,speed,cm/s,11.52,10.368,0.72,0.648,0.9
+Black Imported,soldier,adolescent,flight,cm/s,0,0,,,
+Black Imported,soldier,adolescent,carry,mg | load units,42,14.95,1.05,0.623,0.593
+Black Imported,soldier,adolescent,food,points,300,85,0.6,0.85,1.417
+Black Imported,soldier,adolescent,water,points,300,85,0.6,0.85,1.417
+Black Imported,soldier,adolescent,torpor,points,,650,,0.65,
+Black Imported,soldier,adolescent,air,s,,38.25,,0.85,
+Black Imported,soldier,adolescent,heals,points/s,2.6,0.75,1.677,0.75,0.447
+Black Imported,soldier,adolescent,recovers,% of all/s,1.2,3.5,1.714,1,0.583
+Black Imported,soldier,adolescent,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Black Imported,soldier,adolescent,foodDrain,points/min,6,2,0.72,1,1.389
+Black Imported,soldier,adolescent,waterDrain,points/min,6,2,0.72,1,1.389
+Black Imported,soldier,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,soldier,adolescent,bleedTaken,×,,1,,1,
+Black Imported,soldier,adolescent,venomTaken,×,,1.05,,1.05,
+Black Imported,soldier,adolescent,poisonTaken,×,,1,,1,
+Black Imported,soldier,adolescent,burnTaken,×,,1,,1,
+Black Imported,soldier,adolescent,shockTaken,×,,1,,1,
+Black Imported,soldier,adolescent,injuryTaken,×,,1,,1,
+Black Imported,soldier,adolescent,webTaken,×,,1,,1,
+Black Imported,soldier,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,soldier,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,soldier,adolescent,torporTaken,×,,1,,1,
+Black Imported,soldier,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Black Imported,soldier,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Black Imported,soldier,adolescent,healedIn,s from nothing to full,173.0769,1345.5,0.488,1.345,2.756
+Black Imported,soldier,adolescent,freshIn,s from nothing to full,83.3333,28.5714,0.583,1,1.715
+Black Imported,soldier,adolescent,winded,s flat out,222.2222,50,1.444,1,0.693
+Black Imported,soldier,adolescent,length,cm,0.48,,1.067,,
+Black Imported,soldier,adolescent,reach,cm,0.55,,1,,
+Black Imported,soldier,adolescent,holds,"s, a full-grown worm at its wildest",10.44,,1.16,,
+Black Imported,soldier,subadult,health,points,650,1273.05,1.182,1.273,1.077
+Black Imported,soldier,subadult,armor,share taken away,,0.2677,,1.339,
+Black Imported,soldier,subadult,combatWeight,rating,,124.2,,1.242,
+Black Imported,soldier,subadult,stamina,points,100,109.725,1,1.097,1.097
+Black Imported,soldier,subadult,attack,points a bite,16.56,110.5,1.38,1.105,0.801
+Black Imported,soldier,subadult,speed,cm/s,12.288,11.9232,0.768,0.745,0.97
+Black Imported,soldier,subadult,flight,cm/s,0,0,,,
+Black Imported,soldier,subadult,carry,mg | load units,52.8,19.55,1.32,0.815,0.617
+Black Imported,soldier,subadult,food,points,400,95,0.8,0.95,1.187
+Black Imported,soldier,subadult,water,points,400,95,0.8,0.95,1.187
+Black Imported,soldier,subadult,torpor,points,,850,,0.85,
+Black Imported,soldier,subadult,air,s,,42.75,,0.95,
+Black Imported,soldier,subadult,heals,points/s,2.2,0.9,1.419,0.9,0.634
+Black Imported,soldier,subadult,recovers,% of all/s,1,3.5,1.429,1,0.7
+Black Imported,soldier,subadult,moveDrain,% of all/s,0.49,2,0.754,1,1.326
+Black Imported,soldier,subadult,foodDrain,points/min,9.0909,2,1.091,1,0.917
+Black Imported,soldier,subadult,waterDrain,points/min,9.0909,2,1.091,1,0.917
+Black Imported,soldier,subadult,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,soldier,subadult,bleedTaken,×,,1,,1,
+Black Imported,soldier,subadult,venomTaken,×,,1.05,,1.05,
+Black Imported,soldier,subadult,poisonTaken,×,,1,,1,
+Black Imported,soldier,subadult,burnTaken,×,,1,,1,
+Black Imported,soldier,subadult,shockTaken,×,,1,,1,
+Black Imported,soldier,subadult,injuryTaken,×,,1,,1,
+Black Imported,soldier,subadult,webTaken,×,,1,,1,
+Black Imported,soldier,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,soldier,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,soldier,subadult,torporTaken,×,,1,,1,
+Black Imported,soldier,subadult,foodMinutes,min from full to empty,44,47.5,0.733,0.95,1.296
+Black Imported,soldier,subadult,waterMinutes,min from full to empty,44,47.5,0.733,0.95,1.296
+Black Imported,soldier,subadult,healedIn,s from nothing to full,295.4545,1414.5,0.833,1.415,1.699
+Black Imported,soldier,subadult,freshIn,s from nothing to full,100,28.5714,0.7,1,1.429
+Black Imported,soldier,subadult,winded,s flat out,204.0816,50,1.327,1,0.754
+Black Imported,soldier,subadult,length,cm,0.546,,1.213,,
+Black Imported,soldier,subadult,reach,cm,0.6006,,1.092,,
+Black Imported,soldier,subadult,holds,"s, a full-grown worm at its wildest",12.42,,1.38,,
+Black Imported,soldier,adult,health,points,725,1552.5,1.318,1.552,1.178
+Black Imported,soldier,adult,armor,share taken away,,0.276,,1.38,
+Black Imported,soldier,adult,combatWeight,rating,,155.25,,1.552,
+Black Imported,soldier,adult,stamina,points,100,115.5,1,1.155,1.155
+Black Imported,soldier,adult,attack,points a bite,19.2,130,1.6,1.3,0.813
+Black Imported,soldier,adult,speed,cm/s,12.8,12.96,0.8,0.81,1.012
+Black Imported,soldier,adult,flight,cm/s,0,0,,,
+Black Imported,soldier,adult,carry,mg | load units,60,23,1.5,0.958,0.639
+Black Imported,soldier,adult,food,points,600,100,1.2,1,0.833
+Black Imported,soldier,adult,water,points,600,100,1.2,1,0.833
+Black Imported,soldier,adult,torpor,points,,1000,,1,
+Black Imported,soldier,adult,air,s,,45,,1,
+Black Imported,soldier,adult,heals,points/s,2,1,1.29,1,0.775
+Black Imported,soldier,adult,recovers,% of all/s,0.8,3.5,1.143,1,0.875
+Black Imported,soldier,adult,moveDrain,% of all/s,0.8,2,1.231,1,0.812
+Black Imported,soldier,adult,foodDrain,points/min,15,2,1.8,1,0.556
+Black Imported,soldier,adult,waterDrain,points/min,15,2,1.8,1,0.556
+Black Imported,soldier,adult,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,soldier,adult,bleedTaken,×,,1,,1,
+Black Imported,soldier,adult,venomTaken,×,,1.05,,1.05,
+Black Imported,soldier,adult,poisonTaken,×,,1,,1,
+Black Imported,soldier,adult,burnTaken,×,,1,,1,
+Black Imported,soldier,adult,shockTaken,×,,1,,1,
+Black Imported,soldier,adult,injuryTaken,×,,1,,1,
+Black Imported,soldier,adult,webTaken,×,,1,,1,
+Black Imported,soldier,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,soldier,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,soldier,adult,torporTaken,×,,1,,1,
+Black Imported,soldier,adult,foodMinutes,min from full to empty,40,50,0.667,1,1.499
+Black Imported,soldier,adult,waterMinutes,min from full to empty,40,50,0.667,1,1.499
+Black Imported,soldier,adult,healedIn,s from nothing to full,362.5,1552.5,1.022,1.552,1.519
+Black Imported,soldier,adult,freshIn,s from nothing to full,125,28.5714,0.875,1,1.143
+Black Imported,soldier,adult,winded,s flat out,125,50,0.813,1,1.23
+Black Imported,soldier,adult,length,cm,0.6,,1.333,,
+Black Imported,soldier,adult,reach,cm,0.66,,1.2,,
+Black Imported,soldier,adult,holds,"s, a full-grown worm at its wildest",14.4,,1.6,,
+Black Imported,flyer,hatchling,health,points,100,207,0.182,0.207,1.137
+Black Imported,flyer,hatchling,armor,share taken away,,0.1552,,0.776,
+Black Imported,flyer,hatchling,combatWeight,rating,,17.25,,0.172,
+Black Imported,flyer,hatchling,stamina,points,100,52.5,1,0.525,0.525
+Black Imported,flyer,hatchling,attack,points a bite,3.78,12.75,0.315,0.128,0.406
+Black Imported,flyer,hatchling,speed,cm/s,8.064,7.2,0.504,0.45,0.893
+Black Imported,flyer,hatchling,flight,cm/s,0,0,,,
+Black Imported,flyer,hatchling,carry,mg | load units,3.6,3,0.09,0.125,1.389
+Black Imported,flyer,hatchling,food,points,50,50,0.1,0.5,5
+Black Imported,flyer,hatchling,water,points,50,50,0.1,0.5,5
+Black Imported,flyer,hatchling,torpor,points,,250,,0.25,
+Black Imported,flyer,hatchling,air,s,,22.5,,0.5,
+Black Imported,flyer,hatchling,heals,points/s,3,0.35,1.935,0.35,0.181
+Black Imported,flyer,hatchling,recovers,% of all/s,1.6,3.675,2.286,1.05,0.459
+Black Imported,flyer,hatchling,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Black Imported,flyer,hatchling,foodDrain,points/min,2,2,0.24,1,4.167
+Black Imported,flyer,hatchling,waterDrain,points/min,2,2,0.24,1,4.167
+Black Imported,flyer,hatchling,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,flyer,hatchling,bleedTaken,×,,1,,1,
+Black Imported,flyer,hatchling,venomTaken,×,,1.05,,1.05,
+Black Imported,flyer,hatchling,poisonTaken,×,,1,,1,
+Black Imported,flyer,hatchling,burnTaken,×,,1,,1,
+Black Imported,flyer,hatchling,shockTaken,×,,1,,1,
+Black Imported,flyer,hatchling,injuryTaken,×,,1,,1,
+Black Imported,flyer,hatchling,webTaken,×,,1,,1,
+Black Imported,flyer,hatchling,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,flyer,hatchling,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,flyer,hatchling,torporTaken,×,,1,,1,
+Black Imported,flyer,hatchling,foodMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Black Imported,flyer,hatchling,waterMinutes,min from full to empty,25,25,0.417,0.5,1.199
+Black Imported,flyer,hatchling,healedIn,s from nothing to full,33.3333,591.4286,0.094,0.591,6.287
+Black Imported,flyer,hatchling,freshIn,s from nothing to full,62.5,27.2109,0.438,0.952,2.174
+Black Imported,flyer,hatchling,winded,s flat out,333.3333,50,2.167,1,0.461
+Black Imported,flyer,hatchling,length,cm,0.44,,0.978,,
+Black Imported,flyer,hatchling,reach,cm,0.55,,1,,
+Black Imported,flyer,hatchling,holds,"s, a full-grown worm at its wildest",2.835,,0.315,,
+Black Imported,flyer,juvenile,health,points,200,414,0.364,0.414,1.137
+Black Imported,flyer,juvenile,armor,share taken away,,0.1759,,0.88,
+Black Imported,flyer,juvenile,combatWeight,rating,,40.25,,0.402,
+Black Imported,flyer,juvenile,stamina,points,100,73.5,1,0.735,0.735
+Black Imported,flyer,juvenile,attack,points a bite,4.935,34,0.411,0.34,0.827
+Black Imported,flyer,juvenile,speed,cm/s,9.184,9.36,0.574,0.585,1.019
+Black Imported,flyer,juvenile,flight,cm/s,0,0,,,
+Black Imported,flyer,juvenile,carry,mg | load units,6,6,0.15,0.25,1.667
+Black Imported,flyer,juvenile,food,points,100,70,0.2,0.7,3.5
+Black Imported,flyer,juvenile,water,points,100,70,0.2,0.7,3.5
+Black Imported,flyer,juvenile,torpor,points,,450,,0.45,
+Black Imported,flyer,juvenile,air,s,,31.5,,0.7,
+Black Imported,flyer,juvenile,heals,points/s,2.5,0.55,1.613,0.55,0.341
+Black Imported,flyer,juvenile,recovers,% of all/s,1.4,3.675,2,1.05,0.525
+Black Imported,flyer,juvenile,moveDrain,% of all/s,0.3,2,0.462,1,2.165
+Black Imported,flyer,juvenile,foodDrain,points/min,2,2,0.24,1,4.167
+Black Imported,flyer,juvenile,waterDrain,points/min,2,2,0.24,1,4.167
+Black Imported,flyer,juvenile,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,flyer,juvenile,bleedTaken,×,,1,,1,
+Black Imported,flyer,juvenile,venomTaken,×,,1.05,,1.05,
+Black Imported,flyer,juvenile,poisonTaken,×,,1,,1,
+Black Imported,flyer,juvenile,burnTaken,×,,1,,1,
+Black Imported,flyer,juvenile,shockTaken,×,,1,,1,
+Black Imported,flyer,juvenile,injuryTaken,×,,1,,1,
+Black Imported,flyer,juvenile,webTaken,×,,1,,1,
+Black Imported,flyer,juvenile,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,flyer,juvenile,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,flyer,juvenile,torporTaken,×,,1,,1,
+Black Imported,flyer,juvenile,foodMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Black Imported,flyer,juvenile,waterMinutes,min from full to empty,50,35,0.833,0.7,0.84
+Black Imported,flyer,juvenile,healedIn,s from nothing to full,80,752.7273,0.225,0.753,3.347
+Black Imported,flyer,juvenile,freshIn,s from nothing to full,71.4286,27.2109,0.5,0.952,1.904
+Black Imported,flyer,juvenile,winded,s flat out,333.3333,50,2.167,1,0.461
+Black Imported,flyer,juvenile,length,cm,0.544,,1.209,,
+Black Imported,flyer,juvenile,reach,cm,0.5984,,1.088,,
+Black Imported,flyer,juvenile,holds,"s, a full-grown worm at its wildest",3.7012,,0.411,,
+Black Imported,flyer,adolescent,health,points,300,672.75,0.545,0.673,1.235
+Black Imported,flyer,adolescent,armor,share taken away,,0.1904,,0.952,
+Black Imported,flyer,adolescent,combatWeight,rating,,69,,0.69,
+Black Imported,flyer,adolescent,stamina,points,100,89.25,1,0.892,0.892
+Black Imported,flyer,adolescent,attack,points a bite,6.09,55.25,0.508,0.552,1.087
+Black Imported,flyer,adolescent,speed,cm/s,10.08,11.52,0.63,0.72,1.143
+Black Imported,flyer,adolescent,flight,cm/s,0,45.5,,,
+Black Imported,flyer,adolescent,carry,mg | load units,8.4,9.75,0.21,0.406,1.933
+Black Imported,flyer,adolescent,food,points,150,85,0.3,0.85,2.833
+Black Imported,flyer,adolescent,water,points,150,85,0.3,0.85,2.833
+Black Imported,flyer,adolescent,torpor,points,,650,,0.65,
+Black Imported,flyer,adolescent,air,s,,38.25,,0.85,
+Black Imported,flyer,adolescent,heals,points/s,2,0.75,1.29,0.75,0.581
+Black Imported,flyer,adolescent,recovers,% of all/s,1.2,3.675,1.714,1.05,0.613
+Black Imported,flyer,adolescent,moveDrain,% of all/s,0.45,2,0.692,1,1.445
+Black Imported,flyer,adolescent,foodDrain,points/min,3,2,0.36,1,2.778
+Black Imported,flyer,adolescent,waterDrain,points/min,3,2,0.36,1,2.778
+Black Imported,flyer,adolescent,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,flyer,adolescent,bleedTaken,×,,1,,1,
+Black Imported,flyer,adolescent,venomTaken,×,,1.05,,1.05,
+Black Imported,flyer,adolescent,poisonTaken,×,,1,,1,
+Black Imported,flyer,adolescent,burnTaken,×,,1,,1,
+Black Imported,flyer,adolescent,shockTaken,×,,1,,1,
+Black Imported,flyer,adolescent,injuryTaken,×,,1,,1,
+Black Imported,flyer,adolescent,webTaken,×,,1,,1,
+Black Imported,flyer,adolescent,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,flyer,adolescent,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,flyer,adolescent,torporTaken,×,,1,,1,
+Black Imported,flyer,adolescent,foodMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Black Imported,flyer,adolescent,waterMinutes,min from full to empty,50,42.5,0.833,0.85,1.02
+Black Imported,flyer,adolescent,healedIn,s from nothing to full,150,897,0.423,0.897,2.121
+Black Imported,flyer,adolescent,freshIn,s from nothing to full,83.3333,27.2109,0.583,0.952,1.633
+Black Imported,flyer,adolescent,winded,s flat out,222.2222,50,1.444,1,0.693
+Black Imported,flyer,adolescent,length,cm,0.64,,1.422,,
+Black Imported,flyer,adolescent,reach,cm,0.704,,1.28,,
+Black Imported,flyer,adolescent,holds,"s, a full-grown worm at its wildest",4.5675,,0.508,,
+Black Imported,flyer,subadult,health,points,400,848.7,0.727,0.849,1.168
+Black Imported,flyer,subadult,armor,share taken away,,0.2008,,1.004,
+Black Imported,flyer,subadult,combatWeight,rating,,92,,0.92,
+Black Imported,flyer,subadult,stamina,points,100,99.75,1,0.998,0.998
+Black Imported,flyer,subadult,attack,points a bite,7.245,72.25,0.604,0.723,1.197
+Black Imported,flyer,subadult,speed,cm/s,10.752,13.248,0.672,0.828,1.232
+Black Imported,flyer,subadult,flight,cm/s,67.2,63,,,
+Black Imported,flyer,subadult,carry,mg | load units,10.56,12.75,0.264,0.531,2.011
+Black Imported,flyer,subadult,food,points,200,95,0.4,0.95,2.375
+Black Imported,flyer,subadult,water,points,200,95,0.4,0.95,2.375
+Black Imported,flyer,subadult,torpor,points,,850,,0.85,
+Black Imported,flyer,subadult,air,s,,42.75,,0.95,
+Black Imported,flyer,subadult,heals,points/s,1.8,0.9,1.161,0.9,0.775
+Black Imported,flyer,subadult,recovers,% of all/s,1,3.675,1.429,1.05,0.735
+Black Imported,flyer,subadult,moveDrain,% of all/s,0.49,2,0.754,1,1.326
+Black Imported,flyer,subadult,foodDrain,points/min,4.4444,2,0.533,1,1.876
+Black Imported,flyer,subadult,waterDrain,points/min,4.4444,2,0.533,1,1.876
+Black Imported,flyer,subadult,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,flyer,subadult,bleedTaken,×,,1,,1,
+Black Imported,flyer,subadult,venomTaken,×,,1.05,,1.05,
+Black Imported,flyer,subadult,poisonTaken,×,,1,,1,
+Black Imported,flyer,subadult,burnTaken,×,,1,,1,
+Black Imported,flyer,subadult,shockTaken,×,,1,,1,
+Black Imported,flyer,subadult,injuryTaken,×,,1,,1,
+Black Imported,flyer,subadult,webTaken,×,,1,,1,
+Black Imported,flyer,subadult,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,flyer,subadult,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,flyer,subadult,torporTaken,×,,1,,1,
+Black Imported,flyer,subadult,foodMinutes,min from full to empty,45,47.5,0.75,0.95,1.267
+Black Imported,flyer,subadult,waterMinutes,min from full to empty,45,47.5,0.75,0.95,1.267
+Black Imported,flyer,subadult,healedIn,s from nothing to full,222.2222,943,0.626,0.943,1.506
+Black Imported,flyer,subadult,freshIn,s from nothing to full,100,27.2109,0.7,0.952,1.36
+Black Imported,flyer,subadult,winded,s flat out,204.0816,50,1.327,1,0.754
+Black Imported,flyer,subadult,length,cm,0.728,,1.618,,
+Black Imported,flyer,subadult,reach,cm,0.8008,,1.456,,
+Black Imported,flyer,subadult,holds,"s, a full-grown worm at its wildest",5.4337,,0.604,,
+Black Imported,flyer,adult,health,points,500,1035,0.909,1.035,1.139
+Black Imported,flyer,adult,armor,share taken away,,0.207,,1.035,
+Black Imported,flyer,adult,combatWeight,rating,,115,,1.15,
+Black Imported,flyer,adult,stamina,points,100,105,1,1.05,1.05
+Black Imported,flyer,adult,attack,points a bite,8.4,85,0.7,0.85,1.214
+Black Imported,flyer,adult,speed,cm/s,11.2,14.4,0.7,0.9,1.286
+Black Imported,flyer,adult,flight,cm/s,70,70,,,
+Black Imported,flyer,adult,carry,mg | load units,12,15,0.3,0.625,2.083
+Black Imported,flyer,adult,food,points,250,100,0.5,1,2
+Black Imported,flyer,adult,water,points,250,100,0.5,1,2
+Black Imported,flyer,adult,torpor,points,,1000,,1,
+Black Imported,flyer,adult,air,s,,45,,1,
+Black Imported,flyer,adult,heals,points/s,1.5,1,0.968,1,1.033
+Black Imported,flyer,adult,recovers,% of all/s,0.9,3.675,1.286,1.05,0.816
+Black Imported,flyer,adult,moveDrain,% of all/s,0.7,2,1.077,1,0.929
+Black Imported,flyer,adult,foodDrain,points/min,6.25,2,0.75,1,1.333
+Black Imported,flyer,adult,waterDrain,points/min,6.25,2,0.75,1,1.333
+Black Imported,flyer,adult,gripDrain,% of all/s,2,2,1,1,1
+Black Imported,flyer,adult,bleedTaken,×,,1,,1,
+Black Imported,flyer,adult,venomTaken,×,,1.05,,1.05,
+Black Imported,flyer,adult,poisonTaken,×,,1,,1,
+Black Imported,flyer,adult,burnTaken,×,,1,,1,
+Black Imported,flyer,adult,shockTaken,×,,1,,1,
+Black Imported,flyer,adult,injuryTaken,×,,1,,1,
+Black Imported,flyer,adult,webTaken,×,,1,,1,
+Black Imported,flyer,adult,torporFadesAwake,% of all/s,,0.7,,1,
+Black Imported,flyer,adult,torporFadesAsleep,% of all/s,,0.3,,1,
+Black Imported,flyer,adult,torporTaken,×,,1,,1,
+Black Imported,flyer,adult,foodMinutes,min from full to empty,40,50,0.667,1,1.499
+Black Imported,flyer,adult,waterMinutes,min from full to empty,40,50,0.667,1,1.499
+Black Imported,flyer,adult,healedIn,s from nothing to full,333.3333,1035,0.939,1.035,1.102
+Black Imported,flyer,adult,freshIn,s from nothing to full,111.1111,27.2109,0.778,0.952,1.224
+Black Imported,flyer,adult,winded,s flat out,142.8571,50,0.929,1,1.076
+Black Imported,flyer,adult,length,cm,0.8,,1.778,,
+Black Imported,flyer,adult,reach,cm,0.88,,1.6,,
+Black Imported,flyer,adult,holds,"s, a full-grown worm at its wildest",6.3,,0.7,,

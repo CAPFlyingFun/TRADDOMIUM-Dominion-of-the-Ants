@@ -1,0 +1,325 @@
+enemy,enemies,level,they,guardians,guardiansDo,sheIsSaved,seconds,p10,enemiesDead,guardiansGone
+soldier,1,1,hunted,none,nothing,0,11.6,9.8,0,0
+soldier,1,1,hunted,2 Workers + 1 Soldier,stands,0,11.6,9.8,0,0
+soldier,1,1,hunted,2 Workers + 1 Soldier,helps,0,11.5,9.8,0,0
+soldier,1,1,hunted,2 Workers + 1 Soldier,whole,11.5,11.5,9.9,0.12,0.01
+soldier,1,1,hunted,1 Worker + 1 Soldier,helps,0,11.5,9.8,0,0
+soldier,1,1,hunted,1 Worker + 1 Soldier,whole,0.4,11.6,9.8,0,0
+soldier,1,1,hunted,3 Workers,helps,0,11.6,9.9,0,0
+soldier,1,1,hunted,3 Workers,whole,1.5,11.5,9.8,0.01,0
+soldier,1,1,hunted,3 Soldiers,whole,72.5,10.4,9.5,0.75,0.01
+soldier,1,1,nearest,none,nothing,0,11.6,9.8,0,0
+soldier,1,1,nearest,2 Workers + 1 Soldier,stands,0.9,125.3,31.7,0.01,1.96
+soldier,1,1,nearest,2 Workers + 1 Soldier,helps,90.4,45,42.2,0.9,1.2
+soldier,1,1,nearest,2 Workers + 1 Soldier,whole,92.1,13.3,12.3,0.92,0
+soldier,1,1,nearest,1 Worker + 1 Soldier,helps,39.3,48.2,28.6,0.39,1.06
+soldier,1,1,nearest,1 Worker + 1 Soldier,whole,92.2,17.5,16,0.92,0
+soldier,1,1,nearest,3 Workers,helps,89.4,53.6,14.8,0.89,1.64
+soldier,1,1,nearest,3 Workers,whole,91.1,15.3,14.3,0.91,0
+soldier,1,1,nearest,3 Soldiers,whole,72.5,10.4,9.6,0.75,0.01
+soldier,1,50,hunted,none,nothing,0,9.6,8.2,0,0
+soldier,1,50,hunted,2 Workers + 1 Soldier,stands,0,9.6,8.1,0,0
+soldier,1,50,hunted,2 Workers + 1 Soldier,helps,0,9.7,8.1,0,0
+soldier,1,50,hunted,2 Workers + 1 Soldier,whole,0.1,9.6,8.1,0,0
+soldier,1,50,hunted,1 Worker + 1 Soldier,helps,0,9.7,8.1,0,0
+soldier,1,50,hunted,1 Worker + 1 Soldier,whole,0,9.6,8.1,0,0
+soldier,1,50,hunted,3 Workers,helps,0,9.7,8.2,0,0
+soldier,1,50,hunted,3 Workers,whole,0,9.6,8.1,0,0
+soldier,1,50,hunted,3 Soldiers,whole,1,9.7,8.1,0.01,0
+soldier,1,50,nearest,none,nothing,0,9.7,8.2,0,0
+soldier,1,50,nearest,2 Workers + 1 Soldier,stands,0,72.4,26.3,0,2
+soldier,1,50,nearest,2 Workers + 1 Soldier,helps,24.5,65.2,11.7,0.25,2.09
+soldier,1,50,nearest,2 Workers + 1 Soldier,whole,90.4,16.7,15.3,0.9,0.07
+soldier,1,50,nearest,1 Worker + 1 Soldier,helps,0,37.6,23,0,1.35
+soldier,1,50,nearest,1 Worker + 1 Soldier,whole,81.5,24,21.5,0.82,0.83
+soldier,1,50,nearest,3 Workers,helps,2.7,85.7,57.2,0.03,2.7
+soldier,1,50,nearest,3 Workers,whole,90.4,19.6,18.1,0.9,0.43
+soldier,1,50,nearest,3 Soldiers,whole,1.5,9.7,8,0.02,0
+soldier,1,150,hunted,none,nothing,0,8.3,6.7,0,0
+soldier,1,150,hunted,2 Workers + 1 Soldier,stands,0,8.4,6.9,0,0
+soldier,1,150,hunted,2 Workers + 1 Soldier,helps,0,8.2,6.7,0,0
+soldier,1,150,hunted,2 Workers + 1 Soldier,whole,0,8.3,6.7,0,0
+soldier,1,150,hunted,1 Worker + 1 Soldier,helps,0,8.2,6.7,0,0
+soldier,1,150,hunted,1 Worker + 1 Soldier,whole,0,8.3,6.8,0,0
+soldier,1,150,hunted,3 Workers,helps,0,8.3,6.8,0,0
+soldier,1,150,hunted,3 Workers,whole,0,8.3,6.9,0,0
+soldier,1,150,hunted,3 Soldiers,whole,0,8.4,6.8,0,0
+soldier,1,150,nearest,none,nothing,0,8.3,6.8,0,0
+soldier,1,150,nearest,2 Workers + 1 Soldier,stands,0,42.4,22.4,0,1.97
+soldier,1,150,nearest,2 Workers + 1 Soldier,helps,0,47,35.8,0,2.3
+soldier,1,150,nearest,2 Workers + 1 Soldier,whole,90.6,22.6,20.9,0.91,0.89
+soldier,1,150,nearest,1 Worker + 1 Soldier,helps,0,31.8,19.8,0,1.35
+soldier,1,150,nearest,1 Worker + 1 Soldier,whole,27.5,28.8,11.3,0.28,1.11
+soldier,1,150,nearest,3 Workers,helps,0,52,49.5,0,2.75
+soldier,1,150,nearest,3 Workers,whole,90.8,27.8,25.6,0.91,1.04
+soldier,1,150,nearest,3 Soldiers,whole,0,8.2,6.7,0,0
+soldier,2,1,hunted,none,nothing,0,5.7,4.9,0,0
+soldier,2,1,hunted,2 Workers + 1 Soldier,stands,0,5.7,4.9,0,0
+soldier,2,1,hunted,2 Workers + 1 Soldier,helps,0,5.7,5,0,0
+soldier,2,1,hunted,2 Workers + 1 Soldier,whole,0,5.7,4.9,0,0
+soldier,2,1,hunted,1 Worker + 1 Soldier,helps,0,5.8,4.9,0,0
+soldier,2,1,hunted,1 Worker + 1 Soldier,whole,0,5.7,4.9,0,0
+soldier,2,1,hunted,3 Workers,helps,0,5.7,4.9,0,0
+soldier,2,1,hunted,3 Workers,whole,0,5.7,5,0,0
+soldier,2,1,hunted,3 Soldiers,whole,0,5.8,5,0,0
+soldier,2,1,nearest,none,nothing,0,5.7,4.9,0,0
+soldier,2,1,nearest,2 Workers + 1 Soldier,stands,0,29.1,15.5,0,2.02
+soldier,2,1,nearest,2 Workers + 1 Soldier,helps,0,32.1,12.9,0,2.27
+soldier,2,1,nearest,2 Workers + 1 Soldier,whole,60.2,34,11.7,1.39,1.75
+soldier,2,1,nearest,1 Worker + 1 Soldier,helps,0,21.6,7.8,0,1.3
+soldier,2,1,nearest,1 Worker + 1 Soldier,whole,0,23.1,11.5,0.14,1.33
+soldier,2,1,nearest,3 Workers,helps,0,34.3,10.8,0,2.61
+soldier,2,1,nearest,3 Workers,whole,36.7,49.4,10.6,1.03,2.34
+soldier,2,1,nearest,3 Soldiers,whole,0,5.7,4.9,0,0
+soldier,2,50,hunted,none,nothing,0,4.8,4.1,0,0
+soldier,2,50,hunted,2 Workers + 1 Soldier,stands,0,4.8,4.1,0,0
+soldier,2,50,hunted,2 Workers + 1 Soldier,helps,0,4.8,4,0,0
+soldier,2,50,hunted,2 Workers + 1 Soldier,whole,0,4.8,4.1,0,0
+soldier,2,50,hunted,1 Worker + 1 Soldier,helps,0,4.8,4.1,0,0
+soldier,2,50,hunted,1 Worker + 1 Soldier,whole,0,4.8,4.1,0,0
+soldier,2,50,hunted,3 Workers,helps,0,4.8,4.1,0,0
+soldier,2,50,hunted,3 Workers,whole,0,4.8,4.1,0,0
+soldier,2,50,hunted,3 Soldiers,whole,0,4.8,4.1,0,0
+soldier,2,50,nearest,none,nothing,0,4.8,4,0,0
+soldier,2,50,nearest,2 Workers + 1 Soldier,stands,0,24.1,12.8,0,1.98
+soldier,2,50,nearest,2 Workers + 1 Soldier,helps,0,26.3,9.6,0,2.21
+soldier,2,50,nearest,2 Workers + 1 Soldier,whole,0,28.9,9.1,0.4,2.19
+soldier,2,50,nearest,1 Worker + 1 Soldier,helps,0,18.2,9.6,0,1.33
+soldier,2,50,nearest,1 Worker + 1 Soldier,whole,0,17.9,7,0,1.3
+soldier,2,50,nearest,3 Workers,helps,0,28.5,8.1,0,2.58
+soldier,2,50,nearest,3 Workers,whole,0,30,9.7,0.23,2.62
+soldier,2,50,nearest,3 Soldiers,whole,0,4.8,4.1,0,0
+soldier,2,150,hunted,none,nothing,0,4.1,3.5,0,0
+soldier,2,150,hunted,2 Workers + 1 Soldier,stands,0,4.1,3.5,0,0
+soldier,2,150,hunted,2 Workers + 1 Soldier,helps,0,4.1,3.5,0,0
+soldier,2,150,hunted,2 Workers + 1 Soldier,whole,0,4.1,3.5,0,0
+soldier,2,150,hunted,1 Worker + 1 Soldier,helps,0,4.1,3.5,0,0
+soldier,2,150,hunted,1 Worker + 1 Soldier,whole,0,4.2,3.5,0,0
+soldier,2,150,hunted,3 Workers,helps,0,4.1,3.5,0,0
+soldier,2,150,hunted,3 Workers,whole,0,4.1,3.5,0,0
+soldier,2,150,hunted,3 Soldiers,whole,0,4.1,3.5,0,0
+soldier,2,150,nearest,none,nothing,0,4.2,3.5,0,0
+soldier,2,150,nearest,2 Workers + 1 Soldier,stands,0,21.4,11.1,0,2.05
+soldier,2,150,nearest,2 Workers + 1 Soldier,helps,0,22.3,8.4,0,2.18
+soldier,2,150,nearest,2 Workers + 1 Soldier,whole,0,22.6,7.6,0,2.21
+soldier,2,150,nearest,1 Worker + 1 Soldier,helps,0,15.9,8.1,0,1.34
+soldier,2,150,nearest,1 Worker + 1 Soldier,whole,0,15.6,7.4,0,1.32
+soldier,2,150,nearest,3 Workers,helps,0,24.5,6.2,0,2.57
+soldier,2,150,nearest,3 Workers,whole,0,24.8,8.5,0,2.62
+soldier,2,150,nearest,3 Soldiers,whole,0,4.1,3.5,0,0
+soldier,3,1,hunted,none,nothing,0,3.8,3.3,0,0
+soldier,3,1,hunted,2 Workers + 1 Soldier,stands,0,3.8,3.3,0,0
+soldier,3,1,hunted,2 Workers + 1 Soldier,helps,0,3.9,3.4,0,0
+soldier,3,1,hunted,2 Workers + 1 Soldier,whole,0,3.8,3.4,0,0
+soldier,3,1,hunted,1 Worker + 1 Soldier,helps,0,3.8,3.3,0,0
+soldier,3,1,hunted,1 Worker + 1 Soldier,whole,0,3.8,3.4,0,0
+soldier,3,1,hunted,3 Workers,helps,0,3.8,3.4,0,0
+soldier,3,1,hunted,3 Workers,whole,0,3.8,3.4,0,0
+soldier,3,1,hunted,3 Soldiers,whole,0,3.8,3.4,0,0
+soldier,3,1,nearest,none,nothing,0,3.8,3.4,0,0
+soldier,3,1,nearest,2 Workers + 1 Soldier,stands,0,19,10.3,0,1.96
+soldier,3,1,nearest,2 Workers + 1 Soldier,helps,0,20.2,5.3,0,2.11
+soldier,3,1,nearest,2 Workers + 1 Soldier,whole,0,20.8,5.6,0.29,2.11
+soldier,3,1,nearest,1 Worker + 1 Soldier,helps,0,14.2,5.4,0,1.27
+soldier,3,1,nearest,1 Worker + 1 Soldier,whole,0,14.5,5.8,0,1.3
+soldier,3,1,nearest,3 Workers,helps,0,22.6,6.9,0,2.58
+soldier,3,1,nearest,3 Workers,whole,0,22.6,5.8,0.19,2.51
+soldier,3,1,nearest,3 Soldiers,whole,0,3.8,3.3,0,0
+soldier,3,50,hunted,none,nothing,0,3.2,2.7,0,0
+soldier,3,50,hunted,2 Workers + 1 Soldier,stands,0,3.2,2.8,0,0
+soldier,3,50,hunted,2 Workers + 1 Soldier,helps,0,3.2,2.7,0,0
+soldier,3,50,hunted,2 Workers + 1 Soldier,whole,0,3.2,2.7,0,0
+soldier,3,50,hunted,1 Worker + 1 Soldier,helps,0,3.2,2.7,0,0
+soldier,3,50,hunted,1 Worker + 1 Soldier,whole,0,3.2,2.7,0,0
+soldier,3,50,hunted,3 Workers,helps,0,3.2,2.7,0,0
+soldier,3,50,hunted,3 Workers,whole,0,3.2,2.7,0,0
+soldier,3,50,hunted,3 Soldiers,whole,0,3.2,2.7,0,0
+soldier,3,50,nearest,none,nothing,0,3.2,2.7,0,0
+soldier,3,50,nearest,2 Workers + 1 Soldier,stands,0,16.7,8.6,0,1.83
+soldier,3,50,nearest,2 Workers + 1 Soldier,helps,0,17.3,5.4,0,2.15
+soldier,3,50,nearest,2 Workers + 1 Soldier,whole,0,17.1,5.1,0,2.13
+soldier,3,50,nearest,1 Worker + 1 Soldier,helps,0,12.2,4.6,0,1.12
+soldier,3,50,nearest,1 Worker + 1 Soldier,whole,0,12.1,4.7,0,1.12
+soldier,3,50,nearest,3 Workers,helps,0,18.6,5,0,2.51
+soldier,3,50,nearest,3 Workers,whole,0,18.9,5.4,0,2.55
+soldier,3,50,nearest,3 Soldiers,whole,0,3.2,2.7,0,0
+soldier,3,150,hunted,none,nothing,0,2.8,2.1,0,0
+soldier,3,150,hunted,2 Workers + 1 Soldier,stands,0,2.8,2.2,0,0
+soldier,3,150,hunted,2 Workers + 1 Soldier,helps,0,2.8,2.1,0,0
+soldier,3,150,hunted,2 Workers + 1 Soldier,whole,0,2.8,2.2,0,0
+soldier,3,150,hunted,1 Worker + 1 Soldier,helps,0,2.8,2.2,0,0
+soldier,3,150,hunted,1 Worker + 1 Soldier,whole,0,2.8,2.1,0,0
+soldier,3,150,hunted,3 Workers,helps,0,2.8,2.2,0,0
+soldier,3,150,hunted,3 Workers,whole,0,2.8,2.2,0,0
+soldier,3,150,hunted,3 Soldiers,whole,0,2.8,2.1,0,0
+soldier,3,150,nearest,none,nothing,0,2.8,2.1,0,0
+soldier,3,150,nearest,2 Workers + 1 Soldier,stands,0,13.8,7.4,0,1.46
+soldier,3,150,nearest,2 Workers + 1 Soldier,helps,0,15.1,4.6,0,2.02
+soldier,3,150,nearest,2 Workers + 1 Soldier,whole,0,14.7,4.1,0,1.96
+soldier,3,150,nearest,1 Worker + 1 Soldier,helps,0,10.5,4.2,0,0.91
+soldier,3,150,nearest,1 Worker + 1 Soldier,whole,0,10.6,4.4,0,0.92
+soldier,3,150,nearest,3 Workers,helps,0,16.3,4.5,0,2.38
+soldier,3,150,nearest,3 Workers,whole,0,16.3,4.7,0,2.35
+soldier,3,150,nearest,3 Soldiers,whole,0,2.8,2.1,0,0
+worker,1,1,hunted,none,nothing,0,18.2,16.1,0,0
+worker,1,1,hunted,2 Workers + 1 Soldier,stands,0,18.3,16.2,0,0
+worker,1,1,hunted,2 Workers + 1 Soldier,helps,0,18.3,16.2,0,0
+worker,1,1,hunted,2 Workers + 1 Soldier,whole,100,10.5,9.6,1,0
+worker,1,1,hunted,1 Worker + 1 Soldier,helps,0,18.2,16.2,0,0
+worker,1,1,hunted,1 Worker + 1 Soldier,whole,99.1,14,12.7,0.99,0
+worker,1,1,hunted,3 Workers,helps,0,18.2,16.2,0,0
+worker,1,1,hunted,3 Workers,whole,100,12.1,11.2,1,0
+worker,1,1,hunted,3 Soldiers,whole,100,8.3,7.4,1,0
+worker,1,1,nearest,none,nothing,0,18.1,16.2,0,0
+worker,1,1,nearest,2 Workers + 1 Soldier,stands,98,157.3,136.6,0.98,1.01
+worker,1,1,nearest,2 Workers + 1 Soldier,helps,0,19,17,0,0
+worker,1,1,nearest,2 Workers + 1 Soldier,whole,100,10.5,9.5,1,0
+worker,1,1,nearest,1 Worker + 1 Soldier,helps,0,19,16.9,0,0
+worker,1,1,nearest,1 Worker + 1 Soldier,whole,99.8,13.9,12.7,1,0
+worker,1,1,nearest,3 Workers,helps,0,18.9,16.9,0,0
+worker,1,1,nearest,3 Workers,whole,100,12.1,11.2,1,0
+worker,1,1,nearest,3 Soldiers,whole,100,8.3,7.4,1,0
+worker,1,50,hunted,none,nothing,0,15.1,13.3,0,0
+worker,1,50,hunted,2 Workers + 1 Soldier,stands,0,15.1,13.3,0,0
+worker,1,50,hunted,2 Workers + 1 Soldier,helps,0,15.1,13.4,0,0
+worker,1,50,hunted,2 Workers + 1 Soldier,whole,85.3,13.3,12.3,0.87,0
+worker,1,50,hunted,1 Worker + 1 Soldier,helps,0,15.1,13.2,0,0
+worker,1,50,hunted,1 Worker + 1 Soldier,whole,8.2,15,13.2,0.09,0
+worker,1,50,hunted,3 Workers,helps,0,15.1,13.4,0,0
+worker,1,50,hunted,3 Workers,whole,39.3,14.6,13.3,0.41,0
+worker,1,50,hunted,3 Soldiers,whole,100,10.6,9.6,1,0
+worker,1,50,nearest,none,nothing,0,15.2,13.3,0,0
+worker,1,50,nearest,2 Workers + 1 Soldier,stands,94,230.8,207.6,0.94,1.95
+worker,1,50,nearest,2 Workers + 1 Soldier,helps,0,15.8,14,0,0
+worker,1,50,nearest,2 Workers + 1 Soldier,whole,92,13.3,12.3,0.93,0
+worker,1,50,nearest,1 Worker + 1 Soldier,helps,0,15.8,14,0,0
+worker,1,50,nearest,1 Worker + 1 Soldier,whole,16.2,15.7,14,0.17,0
+worker,1,50,nearest,3 Workers,helps,0,15.8,14,0,0
+worker,1,50,nearest,3 Workers,whole,56.8,15,13.9,0.59,0
+worker,1,50,nearest,3 Soldiers,whole,99.9,10.6,9.6,1,0
+worker,1,150,hunted,none,nothing,0,12.9,11.2,0,0
+worker,1,150,hunted,2 Workers + 1 Soldier,stands,0,12.8,11.2,0,0
+worker,1,150,hunted,2 Workers + 1 Soldier,helps,0,12.9,11.3,0,0
+worker,1,150,hunted,2 Workers + 1 Soldier,whole,1,12.9,11.2,0.01,0
+worker,1,150,hunted,1 Worker + 1 Soldier,helps,0,12.9,11.2,0,0
+worker,1,150,hunted,1 Worker + 1 Soldier,whole,0,12.9,11.3,0,0
+worker,1,150,hunted,3 Workers,helps,0,12.9,11.2,0,0
+worker,1,150,hunted,3 Workers,whole,0,12.9,11.2,0,0
+worker,1,150,hunted,3 Soldiers,whole,32.8,12.4,11.2,0.35,0
+worker,1,150,nearest,none,nothing,0,12.9,11.2,0,0
+worker,1,150,nearest,2 Workers + 1 Soldier,stands,0.3,237.1,207.2,0,2.88
+worker,1,150,nearest,2 Workers + 1 Soldier,helps,0,13.6,12,0,0
+worker,1,150,nearest,2 Workers + 1 Soldier,whole,3.4,13.7,12.1,0.04,0
+worker,1,150,nearest,1 Worker + 1 Soldier,helps,0,13.7,12,0,0
+worker,1,150,nearest,1 Worker + 1 Soldier,whole,0,13.6,12,0,0
+worker,1,150,nearest,3 Workers,helps,0,13.6,12,0,0
+worker,1,150,nearest,3 Workers,whole,0,13.7,12,0,0
+worker,1,150,nearest,3 Soldiers,whole,31.5,12.4,11.2,0.33,0
+worker,2,1,hunted,none,nothing,0,8.8,7.8,0,0
+worker,2,1,hunted,2 Workers + 1 Soldier,stands,0,8.8,7.8,0,0
+worker,2,1,hunted,2 Workers + 1 Soldier,helps,0,8.8,7.8,0,0
+worker,2,1,hunted,2 Workers + 1 Soldier,whole,0,8.8,7.8,0.06,0
+worker,2,1,hunted,1 Worker + 1 Soldier,helps,0,8.8,7.9,0,0
+worker,2,1,hunted,1 Worker + 1 Soldier,whole,0,8.8,7.9,0,0
+worker,2,1,hunted,3 Workers,helps,0,8.8,7.9,0,0
+worker,2,1,hunted,3 Workers,whole,0,8.8,7.9,0,0
+worker,2,1,hunted,3 Soldiers,whole,0,9.6,8,0.73,0
+worker,2,1,nearest,none,nothing,0,8.8,7.9,0,0
+worker,2,1,nearest,2 Workers + 1 Soldier,stands,0,151.7,130.2,0.3,2.9
+worker,2,1,nearest,2 Workers + 1 Soldier,helps,0,10.1,8.6,0,0
+worker,2,1,nearest,2 Workers + 1 Soldier,whole,5,10.5,8.6,0.31,0
+worker,2,1,nearest,1 Worker + 1 Soldier,helps,0,9.8,8.6,0,0
+worker,2,1,nearest,1 Worker + 1 Soldier,whole,0.5,9.9,8.6,0.01,0
+worker,2,1,nearest,3 Workers,helps,0,10.3,8.6,0,0
+worker,2,1,nearest,3 Workers,whole,1.6,10.2,8.6,0.05,0
+worker,2,1,nearest,3 Soldiers,whole,0.1,9.5,7.9,0.68,0
+worker,2,50,hunted,none,nothing,0,7.4,6.5,0,0
+worker,2,50,hunted,2 Workers + 1 Soldier,stands,0,7.4,6.5,0,0
+worker,2,50,hunted,2 Workers + 1 Soldier,helps,0,7.3,6.5,0,0
+worker,2,50,hunted,2 Workers + 1 Soldier,whole,0,7.4,6.5,0,0
+worker,2,50,hunted,1 Worker + 1 Soldier,helps,0,7.4,6.6,0,0
+worker,2,50,hunted,1 Worker + 1 Soldier,whole,0,7.3,6.5,0,0
+worker,2,50,hunted,3 Workers,helps,0,7.4,6.5,0,0
+worker,2,50,hunted,3 Workers,whole,0,7.3,6.5,0,0
+worker,2,50,hunted,3 Soldiers,whole,0,7.3,6.5,0,0
+worker,2,50,nearest,none,nothing,0,7.3,6.5,0,0
+worker,2,50,nearest,2 Workers + 1 Soldier,stands,0,57.2,50.6,0,2.9
+worker,2,50,nearest,2 Workers + 1 Soldier,helps,0,8.7,7.3,0,0
+worker,2,50,nearest,2 Workers + 1 Soldier,whole,0.7,8.7,7.3,0.01,0
+worker,2,50,nearest,1 Worker + 1 Soldier,helps,0,8.5,7.3,0,0
+worker,2,50,nearest,1 Worker + 1 Soldier,whole,0,8.4,7.3,0,0
+worker,2,50,nearest,3 Workers,helps,0,8.8,7.2,0,0
+worker,2,50,nearest,3 Workers,whole,0,8.9,7.3,0,0
+worker,2,50,nearest,3 Soldiers,whole,0,7.3,6.5,0,0
+worker,2,150,hunted,none,nothing,0,6.3,5.5,0,0
+worker,2,150,hunted,2 Workers + 1 Soldier,stands,0,6.3,5.6,0,0
+worker,2,150,hunted,2 Workers + 1 Soldier,helps,0,6.3,5.5,0,0
+worker,2,150,hunted,2 Workers + 1 Soldier,whole,0,6.3,5.5,0,0
+worker,2,150,hunted,1 Worker + 1 Soldier,helps,0,6.3,5.5,0,0
+worker,2,150,hunted,1 Worker + 1 Soldier,whole,0,6.3,5.5,0,0
+worker,2,150,hunted,3 Workers,helps,0,6.3,5.5,0,0
+worker,2,150,hunted,3 Workers,whole,0,6.4,5.5,0,0
+worker,2,150,hunted,3 Soldiers,whole,0,6.3,5.5,0,0
+worker,2,150,nearest,none,nothing,0,6.4,5.6,0,0
+worker,2,150,nearest,2 Workers + 1 Soldier,stands,0,44.6,42.9,0,2.87
+worker,2,150,nearest,2 Workers + 1 Soldier,helps,0,7.5,6.3,0,0
+worker,2,150,nearest,2 Workers + 1 Soldier,whole,0,7.6,6.2,0,0
+worker,2,150,nearest,1 Worker + 1 Soldier,helps,0,7.3,6.2,0,0
+worker,2,150,nearest,1 Worker + 1 Soldier,whole,0,7.3,6.2,0,0
+worker,2,150,nearest,3 Workers,helps,0,7.7,6.3,0,0
+worker,2,150,nearest,3 Workers,whole,0,7.5,6.3,0,0
+worker,2,150,nearest,3 Soldiers,whole,0,6.3,5.5,0,0
+worker,3,1,hunted,none,nothing,0,5.8,5.2,0,0
+worker,3,1,hunted,2 Workers + 1 Soldier,stands,0,5.8,5.1,0,0
+worker,3,1,hunted,2 Workers + 1 Soldier,helps,0,5.8,5.2,0,0
+worker,3,1,hunted,2 Workers + 1 Soldier,whole,0,5.8,5.2,0,0
+worker,3,1,hunted,1 Worker + 1 Soldier,helps,0,5.8,5.1,0,0
+worker,3,1,hunted,1 Worker + 1 Soldier,whole,0,5.9,5.2,0,0
+worker,3,1,hunted,3 Workers,helps,0,5.9,5.2,0,0
+worker,3,1,hunted,3 Workers,whole,0,5.8,5.2,0,0
+worker,3,1,hunted,3 Soldiers,whole,0,5.8,5.1,0.01,0
+worker,3,1,nearest,none,nothing,0,5.8,5.2,0,0
+worker,3,1,nearest,2 Workers + 1 Soldier,stands,0,40.5,25.8,0,2.73
+worker,3,1,nearest,2 Workers + 1 Soldier,helps,0,7.6,5.9,0,0.03
+worker,3,1,nearest,2 Workers + 1 Soldier,whole,4.1,8.4,5.9,0.15,0.07
+worker,3,1,nearest,1 Worker + 1 Soldier,helps,0,7.1,5.9,0,0.02
+worker,3,1,nearest,1 Worker + 1 Soldier,whole,0,7.2,5.9,0,0.02
+worker,3,1,nearest,3 Workers,helps,0,7.6,5.9,0,0.03
+worker,3,1,nearest,3 Workers,whole,0,7.7,5.9,0.02,0.03
+worker,3,1,nearest,3 Soldiers,whole,0,5.9,5.2,0,0
+worker,3,50,hunted,none,nothing,0,4.9,4.3,0,0
+worker,3,50,hunted,2 Workers + 1 Soldier,stands,0,4.9,4.3,0,0
+worker,3,50,hunted,2 Workers + 1 Soldier,helps,0,4.9,4.3,0,0
+worker,3,50,hunted,2 Workers + 1 Soldier,whole,0,4.9,4.3,0,0
+worker,3,50,hunted,1 Worker + 1 Soldier,helps,0,4.9,4.3,0,0
+worker,3,50,hunted,1 Worker + 1 Soldier,whole,0,4.9,4.3,0,0
+worker,3,50,hunted,3 Workers,helps,0,4.9,4.3,0,0
+worker,3,50,hunted,3 Workers,whole,0,4.9,4.3,0,0
+worker,3,50,hunted,3 Soldiers,whole,0,4.9,4.3,0,0
+worker,3,50,nearest,none,nothing,0,4.8,4.3,0,0
+worker,3,50,nearest,2 Workers + 1 Soldier,stands,0,33.3,21.7,0,2.74
+worker,3,50,nearest,2 Workers + 1 Soldier,helps,0,6.5,5,0,0.03
+worker,3,50,nearest,2 Workers + 1 Soldier,whole,0,6.5,5,0.01,0.03
+worker,3,50,nearest,1 Worker + 1 Soldier,helps,0,6,5,0,0.01
+worker,3,50,nearest,1 Worker + 1 Soldier,whole,0,6.1,5,0,0.02
+worker,3,50,nearest,3 Workers,helps,0,6.4,5,0,0.02
+worker,3,50,nearest,3 Workers,whole,0,6.6,5,0,0.03
+worker,3,50,nearest,3 Soldiers,whole,0,4.9,4.3,0,0
+worker,3,150,hunted,none,nothing,0,4.2,3.6,0,0
+worker,3,150,hunted,2 Workers + 1 Soldier,stands,0,4.2,3.6,0,0
+worker,3,150,hunted,2 Workers + 1 Soldier,helps,0,4.2,3.6,0,0
+worker,3,150,hunted,2 Workers + 1 Soldier,whole,0,4.2,3.6,0,0
+worker,3,150,hunted,1 Worker + 1 Soldier,helps,0,4.2,3.6,0,0
+worker,3,150,hunted,1 Worker + 1 Soldier,whole,0,4.2,3.6,0,0
+worker,3,150,hunted,3 Workers,helps,0,4.2,3.6,0,0
+worker,3,150,hunted,3 Workers,whole,0,4.2,3.6,0,0
+worker,3,150,hunted,3 Soldiers,whole,0,4.2,3.6,0,0
+worker,3,150,nearest,none,nothing,0,4.2,3.6,0,0
+worker,3,150,nearest,2 Workers + 1 Soldier,stands,0,28.7,19.2,0,2.74
+worker,3,150,nearest,2 Workers + 1 Soldier,helps,0,5.6,4.3,0,0.02
+worker,3,150,nearest,2 Workers + 1 Soldier,whole,0,5.6,4.3,0,0.02
+worker,3,150,nearest,1 Worker + 1 Soldier,helps,0,5.3,4.3,0,0.02
+worker,3,150,nearest,1 Worker + 1 Soldier,whole,0,5.3,4.3,0,0.01
+worker,3,150,nearest,3 Workers,helps,0,5.7,4.3,0,0.02
+worker,3,150,nearest,3 Workers,whole,0,5.8,4.3,0,0.03
+worker,3,150,nearest,3 Soldiers,whole,0,4.2,3.6,0,0

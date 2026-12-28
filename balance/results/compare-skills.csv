@@ -1,0 +1,8 @@
+skill,start2022,most2022,times2022,shareOfItsHalf,line,stats,zone,zoneTakes,at25,at50,at100,most,says
+Legs,75,225000,3000,0.158,Legs,stamina,limbs,0.8,1.388,1.475,1.499,1.5,"More breath, never more speed: the host goes by one top speed for each caste"
+Head,150,450000,3000,0.316,Head,carry,head,1.15,1.528,1.777,1.95,2,The muscles of her jaws and neck: what she lifts and holds up
+Armor/Exoskeleton,250,750000,3000,0.526,Shell,health,body,1,1.632,1.865,1.982,2,"Health, not armor: a share taken away on top of twice the health would be more than twice"
+Pinchers/Jaw,50,150000,3000,0.278,Jaws,bite,head,1.15,1.388,1.475,1.499,1.5,"What a bite does, and one day how long she holds on"
+Special Attack,100,300000,3000,0.556,Sting,,abdomen,1.1,,,,1.5,"With the next one a single line, and nothing before there is a sting. Its venom ×1.5 at the most, its cooldown and its seconds never"
+DOT (Damage over Time),30,90000,3000,0.167,Sting,,abdomen,1.1,,,,1.5,As above: the registry’s `venom`
+(none),,,,,Crop,food + water,abdomen,1.1,1.264,1.388,1.475,1.5,A point counts half for each of the two

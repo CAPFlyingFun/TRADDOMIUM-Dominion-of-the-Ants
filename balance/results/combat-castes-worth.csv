@@ -1,0 +1,25 @@
+ruleSet,many,against,winsPercent,from,to,dead,secondsMedian
+live,1 worker,1 soldier,0,0,0.4,1,28.9
+live,2 workers,1 soldier,100,99.6,100,0.46,29.6
+live,3 workers,1 soldier,100,99.6,100,0,18.8
+live,4 workers,1 soldier,100,99.6,100,0,13.8
+live,1 flyer,1 worker,0,0,0.4,1,40.5
+live,2 flyers,1 worker,100,99.6,100,0.02,34.7
+live,3 flyers,1 worker,100,99.6,100,0,22.5
+live,4 flyers,1 worker,100,99.6,100,0,16.7
+live,1 flyer,1 soldier,0,0,0.4,1,24.7
+live,2 flyers,1 soldier,0.1,0,0.6,2,64.7
+live,3 flyers,1 soldier,100,99.6,100,0.94,31.5
+live,4 flyers,1 soldier,100,99.6,100,0.04,21.5
+workbook neutral,1 worker,1 soldier,0,0,0.4,1,12.9
+workbook neutral,2 workers,1 soldier,99.9,99.4,100,0.07,13.9
+workbook neutral,3 workers,1 soldier,100,99.6,100,0,9.7
+workbook neutral,4 workers,1 soldier,100,99.6,100,0,7.6
+workbook neutral,1 flyer,1 worker,14.2,12.2,16.5,0.86,16.3
+workbook neutral,2 flyers,1 worker,100,99.6,100,0,9.9
+workbook neutral,3 flyers,1 worker,100,99.6,100,0,6.8
+workbook neutral,4 flyers,1 worker,100,99.6,100,0,5.1
+workbook neutral,1 flyer,1 soldier,0,0,0.4,1,11.4
+workbook neutral,2 flyers,1 soldier,99.3,98.6,99.7,0.2,16.3
+workbook neutral,3 flyers,1 soldier,100,99.6,100,0,11.3
+workbook neutral,4 flyers,1 soldier,100,99.6,100,0,8.6

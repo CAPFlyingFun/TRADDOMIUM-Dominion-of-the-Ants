@@ -1,0 +1,73 @@
+ruleSet,caste,wins,v Red Imported,v Southern,v Tropical,v Black Imported
+"live, before",worker,Red Imported,48.9,94.3,6.6,17
+"live, before",worker,Southern,5.7,50.3,0.5,1.3
+"live, before",worker,Tropical,93.4,99.5,50,72.2
+"live, before",worker,Black Imported,83,98.7,27.8,49.1
+"live, before",soldier,Red Imported,50,97,7.7,26.3
+"live, before",soldier,Southern,3,47,0.2,1.2
+"live, before",soldier,Tropical,92.3,99.8,50.7,77.6
+"live, before",soldier,Black Imported,73.7,98.8,22.4,53.3
+"live, before",flyer,Red Imported,52.9,94.4,5.4,26.4
+"live, before",flyer,Southern,5.6,50.8,0,0.9
+"live, before",flyer,Tropical,94.7,100,50.1,85.3
+"live, before",flyer,Black Imported,73.5,99.1,14.7,49.4
+"live, after",worker,Red Imported,50,46.5,49.3,39.5
+"live, after",worker,Southern,53.5,50.4,53,39.8
+"live, after",worker,Tropical,50.7,47.1,52.8,38
+"live, after",worker,Black Imported,60.5,60.2,62,52.9
+"live, after",soldier,Red Imported,46,47.2,45.9,50.5
+"live, after",soldier,Southern,52.8,49,52.1,50.7
+"live, after",soldier,Tropical,54,47.9,52.1,56.9
+"live, after",soldier,Black Imported,49.6,49.3,43.1,47.9
+"live, after",flyer,Red Imported,47.5,46.7,58.5,53.9
+"live, after",flyer,Southern,53.3,51,58,60.6
+"live, after",flyer,Tropical,41.5,42,49.1,50.2
+"live, after",flyer,Black Imported,46,39.3,49.8,52.6
+"live with armor, before",worker,Red Imported,50.1,100,0,0.1
+"live with armor, before",worker,Southern,0,49.6,0,0
+"live with armor, before",worker,Tropical,100,100,50.4,37.1
+"live with armor, before",worker,Black Imported,99.9,100,62.9,51.3
+"live with armor, before",soldier,Red Imported,49.6,99.9,0.1,0
+"live with armor, before",soldier,Southern,0.1,52.3,0,0
+"live with armor, before",soldier,Tropical,99.9,100,46.9,23.9
+"live with armor, before",soldier,Black Imported,100,100,76.1,51.3
+"live with armor, before",flyer,Red Imported,50.4,100,0,0.5
+"live with armor, before",flyer,Southern,0,53.3,0,0
+"live with armor, before",flyer,Tropical,100,100,49.4,48.8
+"live with armor, before",flyer,Black Imported,99.5,100,51.3,49.8
+"live with armor, after",worker,Red Imported,48.9,63,59.7,53.1
+"live with armor, after",worker,Southern,37,49,45.8,43.7
+"live with armor, after",worker,Tropical,40.3,54.2,49.6,48.1
+"live with armor, after",worker,Black Imported,46.8,56.3,51.9,51.6
+"live with armor, after",soldier,Red Imported,47.9,60.9,50.3,30.1
+"live with armor, after",soldier,Southern,39,48,34.4,19
+"live with armor, after",soldier,Tropical,49.8,65.6,48.4,34.1
+"live with armor, after",soldier,Black Imported,69.9,81,65.8,51.6
+"live with armor, after",flyer,Red Imported,52.4,60.6,70,72.8
+"live with armor, after",flyer,Southern,39.4,50.1,54.8,58.2
+"live with armor, after",flyer,Tropical,29.9,45.2,50.4,52.3
+"live with armor, after",flyer,Black Imported,27.3,41.8,47.8,50.1
+"workbook, before",worker,Red Imported,51.2,90,19.3,17.1
+"workbook, before",worker,Southern,10.1,49.9,2.1,2.3
+"workbook, before",worker,Tropical,80.7,97.9,50.8,48.6
+"workbook, before",worker,Black Imported,83,97.8,51.4,53.1
+"workbook, before",soldier,Red Imported,49.3,87.8,19.4,18.3
+"workbook, before",soldier,Southern,12.2,50.1,3,2.9
+"workbook, before",soldier,Tropical,80.6,97,51.3,49.3
+"workbook, before",soldier,Black Imported,81.7,97.1,50.7,50.9
+"workbook, before",flyer,Red Imported,50.4,89.2,15.6,22.6
+"workbook, before",flyer,Southern,10.8,50.4,2.6,2.5
+"workbook, before",flyer,Tropical,84.5,97.4,47.2,49.5
+"workbook, before",flyer,Black Imported,77.4,97.5,50.5,48
+"workbook, after",worker,Red Imported,46.2,50.1,47.2,46.1
+"workbook, after",worker,Southern,49.9,50.9,45.5,43.9
+"workbook, after",worker,Tropical,52.9,54.4,50.5,46.9
+"workbook, after",worker,Black Imported,53.9,56,53.1,51.3
+"workbook, after",soldier,Red Imported,50.5,50.5,49.8,49.2
+"workbook, after",soldier,Southern,49.5,50.4,48.3,45.3
+"workbook, after",soldier,Tropical,50.1,51.7,49.9,49.2
+"workbook, after",soldier,Black Imported,50.8,54.6,50.8,50.6
+"workbook, after",flyer,Red Imported,50.5,50.7,48,45.7
+"workbook, after",flyer,Southern,49.4,47.6,49.9,45.3
+"workbook, after",flyer,Tropical,52,50.2,48.6,48.8
+"workbook, after",flyer,Black Imported,54.4,54.7,51.3,50.7

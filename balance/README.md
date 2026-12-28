@@ -1,0 +1,33 @@
+# Balance: battles on paper
+
+Tools for finding good numbers before they go into the game. **Nothing in `src/` reads this folder**, a test holds to that, and the game plays the same with it or without it.
+
+```
+master/workbook.json     the workbook's inputs, by its own IDs (tools/from-workbook.py makes it from the .xlsx)
+master/ids.json          the workbook's IDs and the game's
+master/assumptions.json  every guess, in one place
+master/proposed.json     what is proposed, all of it in one file with units (studies/proposed.ts writes it). Nothing reads it yet
+sim/sheet.ts             what one fighter comes to. Each layer (caste, stage, species, levels) counts once, or it throws
+sim/battle.ts            one battle, from one seed
+sim/many.ts              a thousand of them, and what they come to
+studies/*.ts             the questions asked
+results/                 the answers, .json and .csv
+REPORT.md                what they mean
+```
+
+Run one: `npx vite-node balance/studies/combat.ts`. Tests: `npx vitest run tests/balance`. The next workbook: `python3 -I balance/tools/from-workbook.py new.xlsx balance/master/workbook.json v0.3`, then run the studies again.
+
+The three JSON files in `master/` are plain data and `sim/` uses nothing of a browser or of three.js, so both can go along to Godot.
+
+## Two sets of numbers
+
+- **live**: `liveSheet`. Health, bite, speed and breath from the game's own functions. `modified`: with the workbook's species modifiers on top. `armored`: with armor and weight from the workbook, which the game hasn't got.
+- **workbook**: `workbookSheet`. The workbook's own chain, its own scale (an adult Worker has 1000 health instead of 550).
+
+They are two scales. Never compare points of one with points of the other; compare shares, seconds and wins.
+
+## What is in the game, and what is hypothetical
+
+In the game (v3.0.72): ants bite, hold on, run and get out of breath; an earthworm throws them off, digs and gets away; guardians and nestmates help; one health bar.
+
+Hypothetical, everything else: **any fight between two ants** or with any animal but the earthworm; armor, weight, hit zones, injuries; sting, venom, bleeding, fire; torpor and sleep; missing; turning and running away as a rule; points in Bite, Stamina and Carry (levels give points, but there is nowhere to spend them yet, and only Health, Food and Water would do anything).

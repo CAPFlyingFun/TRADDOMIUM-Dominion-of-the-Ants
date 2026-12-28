@@ -1,0 +1,61 @@
+scale,caste,inPvp,from,under25,under10,under1
+live,worker,as they are,1,4,8,15
+live,worker,as they are,25,7,13,24
+live,worker,as they are,50,10,20,35
+live,worker,as they are,100,15,33,
+live,worker,cap 1.35,1,4,8,14
+live,worker,cap 1.35,25,7,12,24
+live,worker,cap 1.35,50,9,23,
+live,worker,cap 1.35,100,,,
+live,worker,cap 1.25,1,5,9,15
+live,worker,cap 1.25,25,7,13,37
+live,worker,cap 1.25,50,,,
+live,worker,cap 1.25,100,,,
+live,worker,half counts,1,10,16,30
+live,worker,half counts,25,12,22,42
+live,worker,half counts,50,14,33,60
+live,worker,half counts,100,27,,
+live,worker,square root,1,9,16,33
+live,worker,square root,25,12,25,48
+live,worker,square root,50,17,35,77
+live,worker,square root,100,35,,
+live,soldier,as they are,1,6,11,22
+live,soldier,as they are,25,8,16,32
+live,soldier,as they are,50,9,21,44
+live,soldier,as they are,100,17,38,
+live,soldier,cap 1.35,1,6,12,24
+live,soldier,cap 1.35,25,9,17,30
+live,soldier,cap 1.35,50,11,28,
+live,soldier,cap 1.35,100,,,
+live,soldier,cap 1.25,1,6,12,22
+live,soldier,cap 1.25,25,9,16,
+live,soldier,cap 1.25,50,,,
+live,soldier,cap 1.25,100,,,
+live,soldier,half counts,1,13,26,50
+live,soldier,half counts,25,15,31,62
+live,soldier,half counts,50,18,42,
+live,soldier,half counts,100,31,,
+live,soldier,square root,1,14,25,56
+live,soldier,square root,25,18,36,77
+live,soldier,square root,50,20,49,
+live,soldier,square root,100,40,,
+workbook,worker,as they are,1,73,,
+workbook,worker,as they are,25,82,,
+workbook,worker,as they are,50,86,,
+workbook,worker,as they are,100,,,
+workbook,worker,cap 1.35,1,74,,
+workbook,worker,cap 1.35,25,85,,
+workbook,worker,cap 1.35,50,88,,
+workbook,worker,cap 1.35,100,,,
+workbook,worker,cap 1.25,1,76,,
+workbook,worker,cap 1.25,25,84,,
+workbook,worker,cap 1.25,50,85,,
+workbook,worker,cap 1.25,100,,,
+workbook,worker,half counts,1,,,
+workbook,worker,half counts,25,,,
+workbook,worker,half counts,50,,,
+workbook,worker,half counts,100,,,
+workbook,worker,square root,1,,,
+workbook,worker,square root,25,,,
+workbook,worker,square root,50,,,
+workbook,worker,square root,100,,,

@@ -1,0 +1,19 @@
+id,for,nature,someoneHasItFirst,inGame,ready,cooldown,gameCooldown,costsPercent,gameCostsPercent,directPerSecond,effectsPerSecond,healthPerSecond,staminaPercentPerSecond,healthPerStaminaPercent,theirStaminaPercentPerSecond
+bite,Any,Natural,true,bite,true,1.5,0.6,2.5,2.2,53.3,6,59.3,1.67,35.6,3.33
+heavy_bite,Any,Natural,true,,false,7,,12,,18.3,2.9,21.1,1.71,12.3,1.71
+sting,Ant / Bee / Wasp / Scorpion,Natural,true,sting,false,4,,8,,8,10,18,2,9,2.5
+fang,Spider / Centipede,Natural,true,,false,4,,7,,13,18,31,1.75,17.7,1.25
+acid,Ant,Natural-inspired,true,,false,5,,8,,5.6,6,11.6,1.6,7.2,0.6
+reflex,Ladybug,Natural-inspired,true,,false,18,,5,,0,0,0,0.28,0,0
+chemical,Beetle / Millipede,Natural-inspired,true,,false,12,,8,,2,3.5,5.5,0.67,8.3,0.5
+web,Spider,Natural-inspired,true,,false,10,,10,,0,0,0,1,0,0
+leap,Hopper,Natural-inspired,true,,false,5,,7,,0,0,0,1.4,0,0
+escape,Any,Natural-inspired,true,,false,8,,4,,0,0,0,0.5,0,0
+thrash,Worm,Natural-inspired,true,,false,4,,5,,9,0,9,1.25,7.2,2
+grip,Any,Natural-inspired,false,grip,true,1.5,0,0,0,0,0,0,0,,0
+ko_bite,Any,Fantasy / taming,false,,false,3,,6,,4,0,4,2,2,2.33
+fireball,Ant (Fire Ant),Fantasy,false,fireball,false,45,45,15,,1.8,4.4,6.2,0.33,18.7,0
+electric,Ant (Electric Ant),Fantasy,false,,false,35,,13,,0.8,0,0.8,0.37,2.2,0.43
+colony_guard,Ant,Natural-inspired,false,call,true,30,0,5,0,0,0,0,0.17,0,0
+sting_bullet,Ant (Bullet Ant),Natural-inspired,true,,false,5,,10,,10.4,12,22.4,2,11.2,2
+sting_scorpion,Scorpion,Natural-inspired,true,,false,5,,10,,7.2,18,25.2,2,12.6,2

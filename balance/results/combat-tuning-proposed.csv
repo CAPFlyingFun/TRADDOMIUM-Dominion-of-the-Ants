@@ -1,0 +1,5 @@
+species,role,now,proposed
+Red Imported,Balanced,attack 1.05,"bite 1.05, health 0.95"
+Southern,Forager,"health 0.9, armor 0.9, combatWeight 0.9, stamina 1.1, attack 0.95, speed 1.1, carry 1.05","speed 1.1, health 0.95, bite 1.025, armor 0.9"
+Tropical,Carrier,"health 1.1, combatWeight 1.1, attack 1.1, speed 0.95, carry 1.2","carry 1.2, health 1.025, speed 0.95"
+Black Imported,Tank,"health 1.15, armor 1.15, combatWeight 1.15, stamina 1.05, speed 0.9, venomTaken 1.05","health 1.1, armor 1.05, bite 0.95, speed 0.9, stamina 1.05"

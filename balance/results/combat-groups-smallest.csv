@@ -1,0 +1,71 @@
+ruleSet,way,animal,caste,tried,roomForAtOnce,oneAloneWinsPercent,defeatsByKnockoutPercent,halfTheTime,nineOfTen,winsPercent,lostPerWin,secondsMedian,animalsBreathLeft
+workbook neutral,as the workbook has it,Pea Aphid,worker,1 2 3 5 8 12,7,100,,1,1,100,0,1.5,0
+workbook neutral,as the workbook has it,Pea Aphid,soldier,1 2 3 4 5,6,100,,1,1,100,0,1.5,0
+workbook neutral,as the workbook has it,Common Earthworm,worker,1 2 3 5 8 12,116,100,,1,1,100,0,48.5,0
+workbook neutral,as the workbook has it,Common Earthworm,soldier,1 2 3 4 5,88,100,,1,1,100,0,35.8,0
+workbook neutral,as the workbook has it,Bold Jumping Spider,worker,1 2 3 5 8 12,14,0,0,2,2,98.6,0.49,13.7,0
+workbook neutral,as the workbook has it,Bold Jumping Spider,soldier,1 2 3 4 5,11,23,0,2,2,100,0,9.3,0
+workbook neutral,as the workbook has it,Wolf Spider,worker,1 2 3 5 8 12,20,0,0,3,3,99.3,0.66,17.7,0
+workbook neutral,as the workbook has it,Wolf Spider,soldier,1 2 3 4 5,16,0,0,2,2,93.5,0.53,18,0.001
+workbook neutral,as the workbook has it,Tarantula,worker,1 2 3 5 8 12,42,0,0,3,5,100,0.28,15.4,0
+workbook neutral,as the workbook has it,Tarantula,soldier,1 2 3 4 5,33,0,0,3,3,100,0.2,17.5,0
+workbook neutral,as the workbook has it,Stag Beetle,worker,1 2 3 5 8 12,34,0,0,2,3,100,0.01,22.8,0
+workbook neutral,as the workbook has it,Stag Beetle,soldier,1 2 3 4 5,27,0.6,0,2,2,99.5,0.03,24.8,0
+workbook neutral,as the workbook has it,Rhinoceros Beetle,worker,1 2 3 5 8 12,34,0,0,2,3,100,0,29,0
+workbook neutral,as the workbook has it,Rhinoceros Beetle,soldier,1 2 3 4 5,27,0.4,0,2,2,99.9,0,31.6,0
+workbook neutral,as the workbook has it,Tiger Beetle,worker,1 2 3 5 8 12,15,0.3,0,2,2,100,0.07,13.6,0
+workbook neutral,as the workbook has it,Tiger Beetle,soldier,1 2 3 4 5,13,81.8,0,1,2,100,0,9.7,0
+workbook neutral,as the workbook has it,Bombardier Beetle,worker,1 2 3 5 8 12,12,14.7,0,2,2,100,0,13.2,0
+workbook neutral,as the workbook has it,Bombardier Beetle,soldier,1 2 3 4 5,10,99.2,0,1,1,99.2,0,18.3,0.001
+workbook neutral,as the workbook has it,Bark Scorpion,worker,1 2 3 5 8 12,49,0,0,3,3,100,0.14,13.8,0
+workbook neutral,as the workbook has it,Bark Scorpion,soldier,1 2 3 4 5,38,0,0,2,2,99.8,0.18,14.7,0
+workbook neutral,as the workbook has it,Emperor Scorpion,worker,1 2 3 5 8 12,116,0,0,3,3,94.9,0.29,36.7,0
+workbook neutral,as the workbook has it,Emperor Scorpion,soldier,1 2 3 4 5,88,0,0,3,3,99.9,0.08,26.7,0
+workbook neutral,as the workbook has it,Giant Centipede,worker,1 2 3 5 8 12,116,0,0,5,5,100,0.55,23.1,0
+workbook neutral,as the workbook has it,Giant Centipede,soldier,1 2 3 4 5,88,0,0,3,4,100,0.21,18.3,0
+workbook neutral,as the workbook has it,Praying Mantis,worker,1 2 3 5 8 12,49,0,0,3,3,99,0.48,13.5,0
+workbook neutral,as the workbook has it,Praying Mantis,soldier,1 2 3 4 5,38,0,0,2,2,95.7,0.49,14.7,0.001
+workbook neutral,ants take none of its breath,Bold Jumping Spider,worker,1 2 3 5 8 12,14,0,0,2,2,92.4,0.96,15.1,0.067
+workbook neutral,ants take none of its breath,Bold Jumping Spider,soldier,1 2 3 4 5,11,18.9,0,2,2,100,0,9.4,0
+workbook neutral,ants take none of its breath,Wolf Spider,worker,1 2 3 5 8 12,20,0,0,5,5,100,1.02,9.7,0
+workbook neutral,ants take none of its breath,Wolf Spider,soldier,1 2 3 4 5,16,0,0,3,3,100,0.71,11,0
+workbook neutral,ants take none of its breath,Tarantula,worker,1 2 3 5 8 12,42,0,0,5,5,95.3,2.95,20.1,0.042
+workbook neutral,ants take none of its breath,Tarantula,soldier,1 2 3 4 5,33,0,0,4,4,100,1.46,15,0
+workbook neutral,ants take none of its breath,Stag Beetle,worker,1 2 3 5 8 12,34,0,0,5,5,100,1.54,16.9,0
+workbook neutral,ants take none of its breath,Stag Beetle,soldier,1 2 3 4 5,27,0,0,3,3,100,1,18.8,0
+workbook neutral,ants take none of its breath,Rhinoceros Beetle,worker,1 2 3 5 8 12,34,0,0,5,5,100,1.66,22.2,0
+workbook neutral,ants take none of its breath,Rhinoceros Beetle,soldier,1 2 3 4 5,27,0,0,3,3,99.7,1.23,25.5,0.002
+workbook neutral,ants take none of its breath,Tiger Beetle,worker,1 2 3 5 8 12,15,0,0,2,2,99.9,0.48,13.8,0.001
+workbook neutral,ants take none of its breath,Tiger Beetle,soldier,1 2 3 4 5,13,81.3,0,1,2,100,0,9.7,0
+workbook neutral,ants take none of its breath,Bombardier Beetle,worker,1 2 3 5 8 12,12,1.3,0,2,2,100,0.07,13.2,0
+workbook neutral,ants take none of its breath,Bombardier Beetle,soldier,1 2 3 4 5,10,99,0,1,1,99,0,18.4,0.01
+workbook neutral,ants take none of its breath,Bark Scorpion,worker,1 2 3 5 8 12,49,0,0,3,3,96.7,1.53,16.7,0.029
+workbook neutral,ants take none of its breath,Bark Scorpion,soldier,1 2 3 4 5,38,0,0,2,2,97.4,0.89,16.6,0.022
+workbook neutral,ants take none of its breath,Emperor Scorpion,worker,1 2 3 5 8 12,116,0,0,8,8,100,1.97,17.7,0
+workbook neutral,ants take none of its breath,Emperor Scorpion,soldier,1 2 3 4 5,88,0,0,4,4,98.6,2.13,26,0.013
+workbook neutral,ants take none of its breath,Giant Centipede,worker,1 2 3 5 8 12,116,0,0,8,8,100,2.8,16.3,0
+workbook neutral,ants take none of its breath,Giant Centipede,soldier,1 2 3 4 5,88,0,0,5,5,100,2.25,18,0
+workbook neutral,ants take none of its breath,Praying Mantis,worker,1 2 3 5 8 12,49,0,0,3,5,100,0.96,8.4,0
+workbook neutral,ants take none of its breath,Praying Mantis,soldier,1 2 3 4 5,38,0,0,2,3,100,0.49,9.4,0
+workbook neutral,and it strikes three times as often,Bold Jumping Spider,worker,1 2 3 5 8 12,14,0,0,3,3,97.3,1.26,9.7,0.025
+workbook neutral,and it strikes three times as often,Bold Jumping Spider,soldier,1 2 3 4 5,11,0,0,2,2,98.1,0.7,9.6,0.018
+workbook neutral,and it strikes three times as often,Wolf Spider,worker,1 2 3 5 8 12,20,0,0,5,5,98.5,2.7,11.5,0.014
+workbook neutral,and it strikes three times as often,Wolf Spider,soldier,1 2 3 4 5,16,0,0,3,4,100,1.07,9,0
+workbook neutral,and it strikes three times as often,Tarantula,worker,1 2 3 5 8 12,42,0,0,8,8,100,3.5,12.6,0
+workbook neutral,and it strikes three times as often,Tarantula,soldier,1 2 3 4 5,33,0,0,5,5,96,2.92,14,0.039
+workbook neutral,and it strikes three times as often,Stag Beetle,worker,1 2 3 5 8 12,34,0,0,8,8,100,2.44,11.6,0
+workbook neutral,and it strikes three times as often,Stag Beetle,soldier,1 2 3 4 5,27,0,0,4,4,93.7,2.32,17.1,0.06
+workbook neutral,and it strikes three times as often,Rhinoceros Beetle,worker,1 2 3 5 8 12,34,0,0,8,8,100,2.75,15.6,0
+workbook neutral,and it strikes three times as often,Rhinoceros Beetle,soldier,1 2 3 4 5,27,0,0,4,5,100,2.06,16.8,0
+workbook neutral,and it strikes three times as often,Tiger Beetle,worker,1 2 3 5 8 12,15,0,0,3,3,99.5,1.19,10.3,0.005
+workbook neutral,and it strikes three times as often,Tiger Beetle,soldier,1 2 3 4 5,13,0,0,2,2,99.3,0.61,9.9,0.007
+workbook neutral,and it strikes three times as often,Bombardier Beetle,worker,1 2 3 5 8 12,12,0,0,3,3,100,0.78,9.5,0
+workbook neutral,and it strikes three times as often,Bombardier Beetle,soldier,1 2 3 4 5,10,0.4,0,2,2,100,0.04,9.7,0
+workbook neutral,and it strikes three times as often,Bark Scorpion,worker,1 2 3 5 8 12,49,0,0,5,5,100,1.85,9.8,0
+workbook neutral,and it strikes three times as often,Bark Scorpion,soldier,1 2 3 4 5,38,0,0,3,3,99.4,1.16,11.4,0.006
+workbook neutral,and it strikes three times as often,Emperor Scorpion,worker,1 2 3 5 8 12,116,0,0,8,8,96.8,5.2,21.7,0.029
+workbook neutral,and it strikes three times as often,Emperor Scorpion,soldier,1 2 3 4 5,88,0,0,,,,,,
+workbook neutral,and it strikes three times as often,Giant Centipede,worker,1 2 3 5 8 12,116,0,0,12,12,100,3.81,11.3,0
+workbook neutral,and it strikes three times as often,Giant Centipede,soldier,1 2 3 4 5,88,0,0,,,,,,
+workbook neutral,and it strikes three times as often,Praying Mantis,worker,1 2 3 5 8 12,49,0,0,5,5,94.8,2.84,9.9,0.048
+workbook neutral,and it strikes three times as often,Praying Mantis,soldier,1 2 3 4 5,38,0,0,3,4,100,1.11,7.7,0

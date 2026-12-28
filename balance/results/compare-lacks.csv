@@ -1,0 +1,11 @@
+what,unit,worker,soldier,flyer,workbook
+length,cm,0.45,0.6,0.8,- / - / -
+reach,cm,0.55,0.66,0.88,- / - / -
+holds,"s, a full-grown worm at its wildest",9,14.4,6.3,- / - / -
+heals,points/s,1.55,2,1.5,1 / 1 / 1
+recovers,% of all/s,0.7,0.8,0.9,3.5 / 3.5 / 3.675
+moveDrain,% of all/s,0.65,0.8,0.7,2 / 2 / 2
+foodMinutes,min from full to empty,60,40,40,50 / 50 / 50
+food,points,500,600,250,100 / 100 / 100
+mass,mg,1.8,4.4,14,- / - / -
+needs,"% of stamina, the least a bite wants",8,8,8,2.5 / 2.5 / 2.5

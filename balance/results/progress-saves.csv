@@ -1,0 +1,7 @@
+what,levelBefore,levelAfter,spent,left,xp
+nothing spent yet,40,40,none,39,11
+some spent,40,40,"health 10, bite 5",24,11
+all in one,150,150,health 149,0,0
+"more than she has earned: cut in the order of STAT_IDS, Bite last and so first to lose",40,40,"health 20, stamina 10, bite 9",0,11
+the highest level goes down to 100: she keeps hers,150,150,"health 100, bite 49",0,0
+a stat that is no more: its points are free again,40,40,health 10,29,11

@@ -1,0 +1,19 @@
+ruleSet,whatIf,Red Imported,Southern,Tropical,Black Imported,ranking,mostOneSidedPair
+live+species,as it is,48.2,53.4,47.5,51,Southern > Black > Red > Tropical,63.3
+live+species,70 % of attacks land,53.6,60.2,43.8,42.4,Southern > Red > Tropical > Black,75.5
+live+species,every attack lands,36.7,4.6,68.3,90.5,Black > Tropical > Red > Southern,100
+live+species,nothing counts for more on her head,48.3,52.6,47.9,51.3,Southern > Black > Red > Tropical,61.9
+live+species,parts get hurt for good,49.5,52.2,47.7,50.6,Southern > Black > Red > Tropical,55.6
+live+species,nobody ever gets out of breath,49.5,53.4,51.5,45.6,Southern > Tropical > Red > Black,58.3
+live+species,half as quick to bite again,53.2,57.6,48.1,41.1,Southern > Red > Tropical > Black,64.8
+workbook,as it is,47.4,46.9,50.6,55.1,Black > Tropical > Red > Southern,57.4
+workbook,70 % of attacks land,49,49.4,51.1,50.5,Tropical > Black > Southern > Red,54.9
+workbook,every attack lands,44.8,24,56.9,74.3,Black > Tropical > Red > Southern,90.9
+workbook,"no bleeding, no venom, no exhaustion",49.3,44.9,51.9,53.9,Black > Tropical > Red > Southern,59.9
+workbook,every attacker has stacks of her own,48.1,46.3,51.5,54.1,Black > Tropical > Red > Southern,58.1
+workbook,nothing counts for more on her head,44.9,48,52.5,54.6,Black > Tropical > Southern > Red,61.3
+workbook,parts get hurt for good,48.3,48.5,50.4,52.8,Black > Tropical > Southern > Red,55.3
+workbook,nobody ever gets out of breath,45.6,42.5,53.2,58.7,Black > Tropical > Red > Southern,63.6
+workbook,bites take none of their breath,45.8,42.3,51.4,60.5,Black > Tropical > Red > Southern,65.3
+workbook,"biting only, no sting",47.9,42.1,52.4,57.7,Black > Tropical > Red > Southern,62.8
+workbook,half as quick to bite again,45.9,43,52.1,59,Black > Tropical > Red > Southern,63.3

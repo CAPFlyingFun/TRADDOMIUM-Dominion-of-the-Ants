@@ -1,0 +1,1096 @@
+{
+ "source": "balance/studies/proposed.ts",
+ "status": "PROPOSED. Nothing in the game reads this file. In play every species modifier is 1.",
+ "hierarchy": "caste at her stage (`castes`) × species (`species.*.modifiers`) × levels (`levels`). Each once. Stage and caste are in `castes` already: never multiply them again.",
+ "castes": {
+  "says": "As the game has them, unchanged",
+  "stages": [
+   "hatchling",
+   "juvenile",
+   "adolescent",
+   "subadult",
+   "adult"
+  ],
+  "table": {
+   "worker": {
+    "hatchling": {
+     "lengthCm": 0.25,
+     "health": 150,
+     "healsPerSecond": 0.83,
+     "bite": 5.4,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.55,
+     "topSpeedCmPerSecond": 11.52,
+     "flightCmPerSecond": 0,
+     "liftMg": 12,
+     "stamina": 100,
+     "staminaBackPerSecond": 1.6,
+     "staminaRunningPerSecond": 0.4,
+     "stomach": 50,
+     "stomachLastsMinutes": 25
+    },
+    "juvenile": {
+     "lengthCm": 0.31,
+     "health": 230,
+     "healsPerSecond": 0.95,
+     "bite": 7.05,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.55,
+     "topSpeedCmPerSecond": 13.12,
+     "flightCmPerSecond": 0,
+     "liftMg": 20,
+     "stamina": 100,
+     "staminaBackPerSecond": 1.3,
+     "staminaRunningPerSecond": 0.45,
+     "stomach": 200,
+     "stomachLastsMinutes": 50
+    },
+    "adolescent": {
+     "lengthCm": 0.36,
+     "health": 290,
+     "healsPerSecond": 1.1,
+     "bite": 8.7,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.55,
+     "topSpeedCmPerSecond": 14.4,
+     "flightCmPerSecond": 0,
+     "liftMg": 28,
+     "stamina": 100,
+     "staminaBackPerSecond": 1,
+     "staminaRunningPerSecond": 0.5,
+     "stomach": 300,
+     "stomachLastsMinutes": 50
+    },
+    "subadult": {
+     "lengthCm": 0.41,
+     "health": 375,
+     "healsPerSecond": 1.3,
+     "bite": 10.35,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.55,
+     "topSpeedCmPerSecond": 15.36,
+     "flightCmPerSecond": 0,
+     "liftMg": 35.2,
+     "stamina": 100,
+     "staminaBackPerSecond": 0.8,
+     "staminaRunningPerSecond": 0.58,
+     "stomach": 400,
+     "stomachLastsMinutes": 55
+    },
+    "adult": {
+     "lengthCm": 0.45,
+     "health": 550,
+     "healsPerSecond": 1.55,
+     "bite": 12,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.55,
+     "topSpeedCmPerSecond": 16,
+     "flightCmPerSecond": 0,
+     "liftMg": 40,
+     "stamina": 100,
+     "staminaBackPerSecond": 0.7,
+     "staminaRunningPerSecond": 0.65,
+     "stomach": 500,
+     "stomachLastsMinutes": 60
+    }
+   },
+   "soldier": {
+    "hatchling": {
+     "lengthCm": 0.33,
+     "health": 150,
+     "healsPerSecond": 3,
+     "bite": 8.64,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.55,
+     "topSpeedCmPerSecond": 9.22,
+     "flightCmPerSecond": 0,
+     "liftMg": 18,
+     "stamina": 100,
+     "staminaBackPerSecond": 1.6,
+     "staminaRunningPerSecond": 0.4,
+     "stomach": 50,
+     "stomachLastsMinutes": 25
+    },
+    "juvenile": {
+     "lengthCm": 0.41,
+     "health": 290,
+     "healsPerSecond": 2.8,
+     "bite": 11.28,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.55,
+     "topSpeedCmPerSecond": 10.5,
+     "flightCmPerSecond": 0,
+     "liftMg": 30,
+     "stamina": 100,
+     "staminaBackPerSecond": 1.4,
+     "staminaRunningPerSecond": 0.3,
+     "stomach": 200,
+     "stomachLastsMinutes": 50
+    },
+    "adolescent": {
+     "lengthCm": 0.48,
+     "health": 450,
+     "healsPerSecond": 2.6,
+     "bite": 13.92,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.55,
+     "topSpeedCmPerSecond": 11.52,
+     "flightCmPerSecond": 0,
+     "liftMg": 42,
+     "stamina": 100,
+     "staminaBackPerSecond": 1.2,
+     "staminaRunningPerSecond": 0.45,
+     "stomach": 300,
+     "stomachLastsMinutes": 50
+    },
+    "subadult": {
+     "lengthCm": 0.55,
+     "health": 650,
+     "healsPerSecond": 2.2,
+     "bite": 16.56,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.6,
+     "topSpeedCmPerSecond": 12.29,
+     "flightCmPerSecond": 0,
+     "liftMg": 52.8,
+     "stamina": 100,
+     "staminaBackPerSecond": 1,
+     "staminaRunningPerSecond": 0.49,
+     "stomach": 400,
+     "stomachLastsMinutes": 44
+    },
+    "adult": {
+     "lengthCm": 0.6,
+     "health": 725,
+     "healsPerSecond": 2,
+     "bite": 19.2,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.66,
+     "topSpeedCmPerSecond": 12.8,
+     "flightCmPerSecond": 0,
+     "liftMg": 60,
+     "stamina": 100,
+     "staminaBackPerSecond": 0.8,
+     "staminaRunningPerSecond": 0.8,
+     "stomach": 600,
+     "stomachLastsMinutes": 40
+    }
+   },
+   "flyer": {
+    "hatchling": {
+     "lengthCm": 0.44,
+     "health": 100,
+     "healsPerSecond": 3,
+     "bite": 3.78,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.55,
+     "topSpeedCmPerSecond": 8.06,
+     "flightCmPerSecond": 0,
+     "liftMg": 3.6,
+     "stamina": 100,
+     "staminaBackPerSecond": 1.6,
+     "staminaRunningPerSecond": 0.3,
+     "stomach": 50,
+     "stomachLastsMinutes": 25
+    },
+    "juvenile": {
+     "lengthCm": 0.54,
+     "health": 200,
+     "healsPerSecond": 2.5,
+     "bite": 4.94,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.6,
+     "topSpeedCmPerSecond": 9.18,
+     "flightCmPerSecond": 0,
+     "liftMg": 6,
+     "stamina": 100,
+     "staminaBackPerSecond": 1.4,
+     "staminaRunningPerSecond": 0.3,
+     "stomach": 100,
+     "stomachLastsMinutes": 50
+    },
+    "adolescent": {
+     "lengthCm": 0.64,
+     "health": 300,
+     "healsPerSecond": 2,
+     "bite": 6.09,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.7,
+     "topSpeedCmPerSecond": 10.08,
+     "flightCmPerSecond": 0,
+     "liftMg": 8.4,
+     "stamina": 100,
+     "staminaBackPerSecond": 1.2,
+     "staminaRunningPerSecond": 0.45,
+     "stomach": 150,
+     "stomachLastsMinutes": 50
+    },
+    "subadult": {
+     "lengthCm": 0.73,
+     "health": 400,
+     "healsPerSecond": 1.8,
+     "bite": 7.25,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.8,
+     "topSpeedCmPerSecond": 10.75,
+     "flightCmPerSecond": 67.2,
+     "liftMg": 10.6,
+     "stamina": 100,
+     "staminaBackPerSecond": 1,
+     "staminaRunningPerSecond": 0.49,
+     "stomach": 200,
+     "stomachLastsMinutes": 45
+    },
+    "adult": {
+     "lengthCm": 0.8,
+     "health": 500,
+     "healsPerSecond": 1.5,
+     "bite": 8.4,
+     "secondsBetweenBites": 0.6,
+     "biteCostsStamina": 2.2,
+     "reachCm": 0.88,
+     "topSpeedCmPerSecond": 11.2,
+     "flightCmPerSecond": 70,
+     "liftMg": 12,
+     "stamina": 100,
+     "staminaBackPerSecond": 0.9,
+     "staminaRunningPerSecond": 0.7,
+     "stomach": 250,
+     "stomachLastsMinutes": 40
+    }
+   }
+  }
+ },
+ "species": {
+  "solenopsis-invicta": {
+   "workbook": "ant.fire.red",
+   "name": "Red Imported Fire Ant",
+   "role": "Balanced",
+   "modifiers": {
+    "health": 0.95,
+    "armor": 1,
+    "bite": 1.05,
+    "venom": 1,
+    "speed": 1,
+    "stamina": 1,
+    "carry": 1,
+    "foodUse": 1,
+    "waterUse": 1
+   }
+  },
+  "solenopsis-xyloni": {
+   "workbook": "ant.fire.southern",
+   "name": "Southern Fire Ant",
+   "role": "Forager",
+   "modifiers": {
+    "health": 0.95,
+    "armor": 0.9,
+    "bite": 1.025,
+    "venom": 1,
+    "speed": 1.1,
+    "stamina": 1,
+    "carry": 1,
+    "foodUse": 1,
+    "waterUse": 1
+   }
+  },
+  "solenopsis-geminata": {
+   "workbook": "ant.fire.tropical",
+   "name": "Tropical Fire Ant",
+   "role": "Carrier",
+   "modifiers": {
+    "health": 1.025,
+    "armor": 1,
+    "bite": 1,
+    "venom": 1,
+    "speed": 0.95,
+    "stamina": 1,
+    "carry": 1.2,
+    "foodUse": 1,
+    "waterUse": 1
+   }
+  },
+  "solenopsis-richteri": {
+   "workbook": "ant.fire.black",
+   "name": "Black Imported Fire Ant",
+   "role": "Tank",
+   "modifiers": {
+    "health": 1.1,
+    "armor": 1.05,
+    "bite": 0.95,
+    "venom": 1,
+    "speed": 0.9,
+    "stamina": 1.05,
+    "carry": 1,
+    "foodUse": 1,
+    "waterUse": 1
+   }
+  }
+ },
+ "levels": {
+  "highest": 150,
+  "players": {
+   "says": "As the game has them: 1 + (most − 1) × (1 − e^(−each × points / (most − 1)))",
+   "perLevel": 1,
+   "health": {
+    "each": 0.04,
+    "most": 2
+   },
+   "stamina": {
+    "each": 0.03,
+    "most": 1.5
+   },
+   "food": {
+    "each": 0.03,
+    "most": 1.5
+   },
+   "water": {
+    "each": 0.03,
+    "most": 1.5
+   },
+   "carry": {
+    "each": 0.03,
+    "most": 2
+   },
+   "bite": {
+    "each": 0.03,
+    "most": 1.5
+   }
+  },
+  "betweenPlayers": {
+   "levelsCount": 0.5,
+   "says": "Against another player only half of what her points add counts"
+  },
+  "wild": {
+   "perLevel": 0.01,
+   "stats": [
+    "health",
+    "bite",
+    "torpor"
+   ],
+   "says": "1 % more a level, no dice"
+  },
+  "recruited": {
+   "perLevel": 0.01,
+   "most": 3,
+   "bonusLevelsMost": 0.5,
+   "earnedLevelsMost": 50,
+   "highest": 275,
+   "fightingOnesEach": 1,
+   "says": "Wild + bonus + earned levels at the same 1 %"
+  },
+  "xp": {
+   "curve": {
+    "highest": 150,
+    "first": 100,
+    "steeper": 1.35
+   },
+   "repeatingQuestPaysOfNextLevel": 0.1
+  }
+ },
+ "torpor": {
+  "ant": 1000,
+  "says": "Its own scale: a grown ant falls asleep at 1000. × the species’ health modifier. +1 % a level",
+  "attackersStage": "the dose × her bite at her stage, so that a hatchling’s jaws give a hatchling’s dose",
+  "knockoutBite": {
+   "bite": 0.15,
+   "secondsBetween": 3,
+   "atOnce": 50,
+   "slowly": 100,
+   "seconds": 5,
+   "stacks": 2,
+   "stacksPer": "victim"
+  },
+  "calmSting": {
+   "bite": 0.1,
+   "secondsBetween": 4,
+   "atOnce": 0,
+   "slowly": 180,
+   "seconds": 6,
+   "stacks": 2,
+   "stacksPer": "victim"
+  },
+  "fades": {
+   "awakePerSecond": 0.007,
+   "asleepPerSecond": 0.002,
+   "whileMoreIsComingOn": false
+  },
+  "drowsyFrom": 0.3,
+  "drowsyWildAttacksSlowerBy": 1.5,
+  "playersAndTheirCreatures": {
+   "asleepAtMostSeconds": 10,
+   "thenSafeForSeconds": 20,
+   "wakesWhenItCostHerHealth": 0.1
+  },
+  "helpers": "follow the intent of whoever leads: no biting while she knocks out"
+ },
+ "taming": {
+  "sizes": {
+   "small": {
+    "trust": 800,
+    "perLevel": 6,
+    "every": 30
+   },
+   "middle": {
+    "trust": 900,
+    "perLevel": 8,
+    "every": 40
+   },
+   "large": {
+    "trust": 1000,
+    "perLevel": 10,
+    "every": 50
+   }
+  },
+  "ways": {
+   "Knockout": {
+    "trustOfOneMeal": 100
+   },
+   "Trust": {
+    "trustOfOneMeal": 100
+   },
+   "Colony acceptance": {
+    "trustOfOneMeal": 100
+   },
+   "Challenge": {
+    "trustOfOneMeal": 150
+   }
+  },
+  "cleanKnockoutFromHealth": 0.9,
+  "effectiveness": "the share of meals that went well; for a knockout × what health she kept, 0.9 and more count in full",
+  "foodQualityMost": 2
+ },
+ "guardians": {
+  "workers": 2,
+  "soldiers": 1,
+  "says": "While one is up beside her, bites meant for the young one land on the guardian. They don’t have to bite",
+  "licenceEndsSeconds": 10
+ },
+ "animals": {
+  "unit": "health, weight and bite: a grown Worker of the workbook is 1. The earthworm stays as the game has it (0.27)",
+  "table": {
+   "ladybug.seven": {
+    "name": "Seven-spotted Ladybird",
+    "group": "ladybug",
+    "health": 0.65,
+    "armorShare": 0.25,
+    "weight": 0.75,
+    "bite": 0.65,
+    "speedCmPerSecond": 10,
+    "ability": "reflex",
+    "torpor": 650,
+    "torporFadesAwakePerSecond": 0.009,
+    "taming": {
+     "way": "Trust",
+     "size": "small"
+    }
+   },
+   "ladybug.asian": {
+    "name": "Asian Lady Beetle",
+    "group": "ladybug",
+    "health": 0.715,
+    "armorShare": 0.275,
+    "weight": 0.75,
+    "bite": 0.748,
+    "speedCmPerSecond": 10,
+    "ability": "reflex",
+    "torpor": 715,
+    "torporFadesAwakePerSecond": 0.009,
+    "taming": {
+     "way": "Trust",
+     "size": "small"
+    }
+   },
+   "beetle.stag": {
+    "name": "Stag Beetle",
+    "group": "beetle",
+    "health": 2.16,
+    "armorShare": 0.35,
+    "weight": 2.625,
+    "bite": 1.5,
+    "speedCmPerSecond": 8.8,
+    "ability": "heavy_bite",
+    "torpor": 2160,
+    "torporFadesAwakePerSecond": 0.005,
+    "taming": {
+     "way": "Trust",
+     "size": "large"
+    }
+   },
+   "beetle.rhino": {
+    "name": "Rhinoceros Beetle",
+    "group": "beetle",
+    "health": 2.4,
+    "armorShare": 0.42,
+    "weight": 3.15,
+    "bite": 1.25,
+    "speedCmPerSecond": 8.25,
+    "ability": "heavy_bite",
+    "torpor": 2400,
+    "torporFadesAwakePerSecond": 0.005,
+    "taming": {
+     "way": "Trust",
+     "size": "large"
+    }
+   },
+   "beetle.bombardier": {
+    "name": "Bombardier Beetle",
+    "group": "beetle",
+    "health": 1.2,
+    "armorShare": 0.28,
+    "weight": 1.137,
+    "bite": 1.25,
+    "speedCmPerSecond": 13.2,
+    "ability": "chemical",
+    "torpor": 1200,
+    "torporFadesAwakePerSecond": 0.005,
+    "taming": {
+     "way": "Trust",
+     "size": "large"
+    }
+   },
+   "beetle.tiger": {
+    "name": "Tiger Beetle",
+    "group": "beetle",
+    "health": 1.2,
+    "armorShare": 0.245,
+    "weight": 1.225,
+    "bite": 1.438,
+    "speedCmPerSecond": 18.7,
+    "ability": "bite",
+    "torpor": 1200,
+    "torporFadesAwakePerSecond": 0.005,
+    "taming": {
+     "way": "Trust",
+     "size": "large"
+    }
+   },
+   "beetle.dung": {
+    "name": "Dung Beetle",
+    "group": "beetle",
+    "health": 1.68,
+    "armorShare": 0.35,
+    "weight": 1.925,
+    "bite": 0.813,
+    "speedCmPerSecond": 11,
+    "ability": "bite",
+    "torpor": 1680,
+    "torporFadesAwakePerSecond": 0.005,
+    "taming": {
+     "way": "Trust",
+     "size": "large"
+    }
+   },
+   "spider.jumping": {
+    "name": "Bold Jumping Spider",
+    "group": "spider",
+    "health": 1.275,
+    "armorShare": 0.14,
+    "weight": 1.24,
+    "bite": 1.317,
+    "speedCmPerSecond": 37.8,
+    "ability": "fang",
+    "torpor": 510,
+    "torporFadesAwakePerSecond": 0.009,
+    "taming": {
+     "way": "Knockout",
+     "size": "large"
+    }
+   },
+   "spider.wolf": {
+    "name": "Wolf Spider",
+    "group": "spider",
+    "health": 1.8,
+    "armorShare": 0.14,
+    "weight": 1.938,
+    "bite": 1.86,
+    "speedCmPerSecond": 32.2,
+    "ability": "fang",
+    "torpor": 720,
+    "torporFadesAwakePerSecond": 0.009,
+    "taming": {
+     "way": "Knockout",
+     "size": "large"
+    }
+   },
+   "spider.orb": {
+    "name": "Orb Weaver",
+    "group": "spider",
+    "health": 1.275,
+    "armorShare": 0.14,
+    "weight": 1.317,
+    "bite": 1.55,
+    "speedCmPerSecond": 22.4,
+    "ability": "web",
+    "torpor": 510,
+    "torporFadesAwakePerSecond": 0.009,
+    "taming": {
+     "way": "Knockout",
+     "size": "large"
+    }
+   },
+   "spider.tarantula": {
+    "name": "Tarantula",
+    "group": "spider",
+    "health": 2.55,
+    "armorShare": 0.14,
+    "weight": 3.1,
+    "bite": 2.248,
+    "speedCmPerSecond": 16.8,
+    "ability": "fang",
+    "torpor": 1020,
+    "torporFadesAwakePerSecond": 0.009,
+    "taming": {
+     "way": "Knockout",
+     "size": "large"
+    }
+   },
+   "fly.house": {
+    "name": "House Fly",
+    "group": "fly",
+    "health": 0.5,
+    "armorShare": 0.05,
+    "weight": 0.45,
+    "bite": 0,
+    "speedCmPerSecond": 14,
+    "ability": "escape",
+    "torpor": 650,
+    "torporFadesAwakePerSecond": 0.012,
+    "taming": {
+     "way": "Trust",
+     "size": "small"
+    }
+   },
+   "fly.fruit": {
+    "name": "Fruit Fly",
+    "group": "fly",
+    "health": 0.25,
+    "armorShare": 0.05,
+    "weight": 0.18,
+    "bite": 0,
+    "speedCmPerSecond": 14,
+    "ability": "escape",
+    "torpor": 325,
+    "torporFadesAwakePerSecond": 0.012,
+    "taming": {
+     "way": "Trust",
+     "size": "small"
+    }
+   },
+   "fly.horse": {
+    "name": "Horse Fly",
+    "group": "fly",
+    "health": 0.65,
+    "armorShare": 0.05,
+    "weight": 0.63,
+    "bite": 0.6,
+    "speedCmPerSecond": 14,
+    "ability": "bite",
+    "torpor": 845,
+    "torporFadesAwakePerSecond": 0.012,
+    "taming": {
+     "way": "Trust",
+     "size": "small"
+    }
+   },
+   "bee.honey": {
+    "name": "Western Honey Bee",
+    "group": "bee",
+    "health": 1.05,
+    "armorShare": 0.12,
+    "weight": 1,
+    "bite": 0.55,
+    "speedCmPerSecond": 10,
+    "ability": "sting",
+    "torpor": 1050,
+    "torporFadesAwakePerSecond": 0.008,
+    "taming": {
+     "way": "Trust",
+     "size": "middle"
+    }
+   },
+   "bee.bumble": {
+    "name": "Bumblebee",
+    "group": "bee",
+    "health": 1.26,
+    "armorShare": 0.12,
+    "weight": 1.3,
+    "bite": 0.55,
+    "speedCmPerSecond": 10,
+    "ability": "sting",
+    "torpor": 1260,
+    "torporFadesAwakePerSecond": 0.008,
+    "taming": {
+     "way": "Trust",
+     "size": "middle"
+    }
+   },
+   "wasp.paper": {
+    "name": "Paper Wasp",
+    "group": "wasp",
+    "health": 1.2,
+    "armorShare": 0.13,
+    "weight": 1.3,
+    "bite": 1.15,
+    "speedCmPerSecond": 14,
+    "ability": "sting",
+    "torpor": 850,
+    "torporFadesAwakePerSecond": 0.009,
+    "taming": {
+     "way": "Trust",
+     "size": "middle"
+    }
+   },
+   "wasp.hornet": {
+    "name": "Hornet",
+    "group": "wasp",
+    "health": 1.8,
+    "armorShare": 0.13,
+    "weight": 2.08,
+    "bite": 1.495,
+    "speedCmPerSecond": 14,
+    "ability": "sting",
+    "torpor": 1275,
+    "torporFadesAwakePerSecond": 0.009,
+    "taming": {
+     "way": "Trust",
+     "size": "middle"
+    }
+   },
+   "butterfly.monarch": {
+    "name": "Monarch Butterfly",
+    "group": "butterfly",
+    "health": 0.55,
+    "armorShare": 0.03,
+    "weight": 0.55,
+    "bite": 0,
+    "speedCmPerSecond": 5,
+    "ability": "escape",
+    "torpor": 500,
+    "torporFadesAwakePerSecond": 0.012,
+    "taming": {
+     "way": "Trust",
+     "size": "small"
+    }
+   },
+   "butterfly.moth": {
+    "name": "Hawk Moth",
+    "group": "butterfly",
+    "health": 0.715,
+    "armorShare": 0.03,
+    "weight": 0.715,
+    "bite": 0,
+    "speedCmPerSecond": 5,
+    "ability": "escape",
+    "torpor": 650,
+    "torporFadesAwakePerSecond": 0.012,
+    "taming": {
+     "way": "Trust",
+     "size": "small"
+    }
+   },
+   "hopper.grass": {
+    "name": "Short-horned Grasshopper",
+    "group": "hopper",
+    "health": 1.25,
+    "armorShare": 0.15,
+    "weight": 1.3,
+    "bite": 0.9,
+    "speedCmPerSecond": 22,
+    "ability": "leap",
+    "torpor": 1500,
+    "torporFadesAwakePerSecond": 0.008,
+    "taming": {
+     "way": "Trust",
+     "size": "middle"
+    }
+   },
+   "hopper.cricket": {
+    "name": "Field Cricket",
+    "group": "hopper",
+    "health": 1,
+    "armorShare": 0.15,
+    "weight": 0.975,
+    "bite": 0.9,
+    "speedCmPerSecond": 26.4,
+    "ability": "leap",
+    "torpor": 1200,
+    "torporFadesAwakePerSecond": 0.008,
+    "taming": {
+     "way": "Trust",
+     "size": "middle"
+    }
+   },
+   "mantis.praying": {
+    "name": "Praying Mantis",
+    "group": "mantis",
+    "health": 1.6,
+    "armorShare": 0.16,
+    "weight": 1.85,
+    "bite": 2,
+    "speedCmPerSecond": 17,
+    "ability": "heavy_bite",
+    "torpor": 2000,
+    "torporFadesAwakePerSecond": 0.006,
+    "taming": {
+     "way": "Challenge",
+     "size": "large"
+    }
+   },
+   "mantis.orchid": {
+    "name": "Orchid Mantis",
+    "group": "mantis",
+    "health": 1.36,
+    "armorShare": 0.16,
+    "weight": 1.48,
+    "bite": 1.8,
+    "speedCmPerSecond": 14.45,
+    "ability": "heavy_bite",
+    "torpor": 1700,
+    "torporFadesAwakePerSecond": 0.006,
+    "taming": {
+     "way": "Challenge",
+     "size": "large"
+    }
+   },
+   "aphid.pea": {
+    "name": "Pea Aphid",
+    "group": "aphid",
+    "health": 0.2,
+    "armorShare": 0.02,
+    "weight": 0.15,
+    "bite": 0.05,
+    "speedCmPerSecond": 3,
+    "ability": "escape",
+    "torpor": 150,
+    "torporFadesAwakePerSecond": 0.01,
+    "taming": {
+     "way": "Trust",
+     "size": "small"
+    }
+   },
+   "aphid.green": {
+    "name": "Green Peach Aphid",
+    "group": "aphid",
+    "health": 0.16,
+    "armorShare": 0.02,
+    "weight": 0.12,
+    "bite": 0.05,
+    "speedCmPerSecond": 3,
+    "ability": "escape",
+    "torpor": 120,
+    "torporFadesAwakePerSecond": 0.01,
+    "taming": {
+     "way": "Trust",
+     "size": "small"
+    }
+   },
+   "worm.earth": {
+    "name": "Common Earthworm",
+    "group": "worm",
+    "health": 2.6,
+    "armorShare": 0.02,
+    "weight": 2.6,
+    "bite": 0,
+    "speedCmPerSecond": 6,
+    "ability": "thrash",
+    "torpor": 800,
+    "torporFadesAwakePerSecond": 0.006,
+    "taming": {
+     "way": "Not recruitable",
+     "size": null
+    }
+   },
+   "worm.red": {
+    "name": "Red Wiggler",
+    "group": "worm",
+    "health": 1.69,
+    "armorShare": 0.02,
+    "weight": 1.56,
+    "bite": 0,
+    "speedCmPerSecond": 7.5,
+    "ability": "thrash",
+    "torpor": 520,
+    "torporFadesAwakePerSecond": 0.006,
+    "taming": {
+     "way": "Not recruitable",
+     "size": null
+    }
+   },
+   "centipede.giant": {
+    "name": "Giant Centipede",
+    "group": "centipede",
+    "health": 2.86,
+    "armorShare": 0.22,
+    "weight": 3.36,
+    "bite": 2.625,
+    "speedCmPerSecond": 24,
+    "ability": "fang",
+    "torpor": 1560,
+    "torporFadesAwakePerSecond": 0.007,
+    "taming": {
+     "way": "Knockout",
+     "size": "large"
+    }
+   },
+   "centipede.house": {
+    "name": "House Centipede",
+    "group": "centipede",
+    "health": 1.43,
+    "armorShare": 0.22,
+    "weight": 1.32,
+    "bite": 1.47,
+    "speedCmPerSecond": 38.4,
+    "ability": "fang",
+    "torpor": 780,
+    "torporFadesAwakePerSecond": 0.007,
+    "taming": {
+     "way": "Knockout",
+     "size": "large"
+    }
+   },
+   "millipede.giant": {
+    "name": "Giant Millipede",
+    "group": "millipede",
+    "health": 2.66,
+    "armorShare": 0.33,
+    "weight": 3,
+    "bite": 0.3,
+    "speedCmPerSecond": 3.5,
+    "ability": "chemical",
+    "torpor": 980,
+    "torporFadesAwakePerSecond": 0.007,
+    "taming": {
+     "way": "Trust",
+     "size": "large"
+    }
+   },
+   "scorpion.emperor": {
+    "name": "Emperor Scorpion",
+    "group": "scorpion",
+    "health": 2.875,
+    "armorShare": 0.345,
+    "weight": 3.64,
+    "bite": 1.98,
+    "speedCmPerSecond": 14,
+    "ability": "sting_scorpion",
+    "torpor": 1563,
+    "torporFadesAwakePerSecond": 0.006,
+    "taming": {
+     "way": "Knockout",
+     "size": "large"
+    }
+   },
+   "scorpion.bark": {
+    "name": "Bark Scorpion",
+    "group": "scorpion",
+    "health": 1.61,
+    "armorShare": 0.24,
+    "weight": 1.69,
+    "bite": 1.8,
+    "speedCmPerSecond": 17.5,
+    "ability": "sting_scorpion",
+    "torpor": 875,
+    "torporFadesAwakePerSecond": 0.006,
+    "taming": {
+     "way": "Knockout",
+     "size": "large"
+    }
+   },
+   "dragonfly.skimmer": {
+    "name": "Skimmer Dragonfly",
+    "group": "dragonfly",
+    "health": 0.95,
+    "armorShare": 0.1,
+    "weight": 0.95,
+    "bite": 0.9,
+    "speedCmPerSecond": 6,
+    "ability": "bite",
+    "torpor": 1800,
+    "torporFadesAwakePerSecond": 0.009,
+    "taming": {
+     "way": "Challenge",
+     "size": "middle"
+    }
+   },
+   "roach.american": {
+    "name": "American Cockroach",
+    "group": "roach",
+    "health": 1.15,
+    "armorShare": 0.19,
+    "weight": 1.1,
+    "bite": 0.55,
+    "speedCmPerSecond": 25,
+    "ability": "escape",
+    "torpor": 1000,
+    "torporFadesAwakePerSecond": 0.007,
+    "taming": {
+     "way": "Trust",
+     "size": "middle"
+    }
+   },
+   "termite.formosan": {
+    "name": "Formosan Subterranean Termite",
+    "group": "termite",
+    "health": 0.65,
+    "armorShare": 0.09,
+    "weight": 0.6,
+    "bite": 0.5,
+    "speedCmPerSecond": 9,
+    "ability": "bite",
+    "torpor": 550,
+    "torporFadesAwakePerSecond": 0.008,
+    "taming": {
+     "way": "Colony acceptance",
+     "size": "small"
+    }
+   },
+   "snail.garden": {
+    "name": "Garden Snail",
+    "group": "snail",
+    "health": 1.45,
+    "armorShare": 0.28,
+    "weight": 1.5,
+    "bite": 0.2,
+    "speedCmPerSecond": 1.5,
+    "ability": "escape",
+    "torpor": 900,
+    "torporFadesAwakePerSecond": 0.004,
+    "taming": {
+     "way": "Trust",
+     "size": "middle"
+    }
+   },
+   "snail.slug": {
+    "name": "Garden Slug",
+    "group": "snail",
+    "health": 1.16,
+    "armorShare": 0.034,
+    "weight": 0.975,
+    "bite": 0.2,
+    "speedCmPerSecond": 1.95,
+    "ability": "escape",
+    "torpor": 720,
+    "torporFadesAwakePerSecond": 0.004,
+    "taming": {
+     "way": "Trust",
+     "size": "middle"
+    }
+   }
+  }
+ }
+}

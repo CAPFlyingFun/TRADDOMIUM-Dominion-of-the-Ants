@@ -1,0 +1,21 @@
+caste,level,spent,v health,v bite,v health and bite,v mixed,v thirds
+worker,50,health,,87.4,5.6,2.6,4.6
+worker,50,bite,11.2,,0.3,0.3,4.2
+worker,50,health and bite,95.8,99.4,,34.8,34.8
+worker,50,mixed,97.2,99.3,67.6,,59.6
+worker,50,thirds,95.7,95.3,64.2,41,
+worker,150,health,,94.4,0.1,0,0
+worker,150,bite,5.4,,0,0,0
+worker,150,health and bite,100,100,,6.6,5.5
+worker,150,mixed,100,100,93.9,,54
+worker,150,thirds,100,100,93.2,44.4,
+soldier,50,health,,90.7,10.5,7.8,29.1
+soldier,50,bite,8.9,,1.9,3.2,6.4
+soldier,50,health and bite,89.3,99.1,,62.6,83.5
+soldier,50,mixed,90.5,97,38.6,,71.8
+soldier,50,thirds,68.8,92.4,17.7,27.8,
+soldier,150,health,,95.8,0.2,0,0.1
+soldier,150,bite,4.8,,0,0,0
+soldier,150,health and bite,99.6,100,,49.9,61.9
+soldier,150,mixed,100,99.9,48,,65.2
+soldier,150,thirds,100,100,35.4,35.2,

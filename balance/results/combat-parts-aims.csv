@@ -1,0 +1,97 @@
+ruleSet,mode,caste,aims,foeAims,winsPercent,secondsMedian
+live,no parts,worker,nowhere,head,50.9,55.1
+live,no parts,worker,nowhere,limbs,48.5,55
+live,no parts,worker,nowhere,abdomen,50.1,55.1
+live,no parts,worker,head,limbs,51.3,54.9
+live,no parts,worker,head,abdomen,51.6,60.9
+live,no parts,worker,limbs,abdomen,49,54.9
+live,no parts,soldier,nowhere,head,50.8,36.8
+live,no parts,soldier,nowhere,limbs,50.9,36.9
+live,no parts,soldier,nowhere,abdomen,50.4,36.9
+live,no parts,soldier,head,limbs,50.5,36.7
+live,no parts,soldier,head,abdomen,49,36.8
+live,no parts,soldier,limbs,abdomen,49.6,37
+live,multipliers only,worker,nowhere,head,16.2,42.7
+live,multipliers only,worker,nowhere,limbs,96.4,64.3
+live,multipliers only,worker,nowhere,abdomen,23.4,45.2
+live,multipliers only,worker,head,limbs,99.6,43.1
+live,multipliers only,worker,head,abdomen,63.4,42.1
+live,multipliers only,worker,limbs,abdomen,1.4,45.5
+live,multipliers only,soldier,nowhere,head,19.6,34.2
+live,multipliers only,soldier,nowhere,limbs,94.1,37.8
+live,multipliers only,soldier,nowhere,abdomen,30.6,35.1
+live,multipliers only,soldier,head,limbs,99.4,34.6
+live,multipliers only,soldier,head,abdomen,63.5,33.8
+live,multipliers only,soldier,limbs,abdomen,2.5,35.8
+live,injuries only,worker,nowhere,head,7.5,101.1
+live,injuries only,worker,nowhere,limbs,92.5,67.5
+live,injuries only,worker,nowhere,abdomen,69.6,122.7
+live,injuries only,worker,head,limbs,100,67.5
+live,injuries only,worker,head,abdomen,98.2,133.1
+live,injuries only,worker,limbs,abdomen,11.2,70.4
+live,injuries only,soldier,nowhere,head,1.3,39.8
+live,injuries only,soldier,nowhere,limbs,76.2,37.7
+live,injuries only,soldier,nowhere,abdomen,74.4,37.8
+live,injuries only,soldier,head,limbs,100,38.3
+live,injuries only,soldier,head,abdomen,99.8,38.2
+live,injuries only,soldier,limbs,abdomen,51.5,36.9
+live,both,worker,nowhere,head,4.3,55.1
+live,both,worker,nowhere,limbs,99.3,70.4
+live,both,worker,nowhere,abdomen,60.6,99.1
+live,both,worker,head,limbs,100,43.3
+live,both,worker,head,abdomen,99.9,62.5
+live,both,worker,limbs,abdomen,0.4,51.5
+live,both,soldier,nowhere,head,1.3,36.4
+live,both,soldier,nowhere,limbs,97.3,38.1
+live,both,soldier,nowhere,abdomen,58.4,36.6
+live,both,soldier,head,limbs,100,34.8
+live,both,soldier,head,abdomen,99.9,34.5
+live,both,soldier,limbs,abdomen,3.4,36
+workbook neutral,no parts,worker,nowhere,head,48.6,16.8
+workbook neutral,no parts,worker,nowhere,limbs,49.6,16.8
+workbook neutral,no parts,worker,nowhere,abdomen,50,16.9
+workbook neutral,no parts,worker,head,limbs,49.6,17
+workbook neutral,no parts,worker,head,abdomen,49.1,16.9
+workbook neutral,no parts,worker,limbs,abdomen,50.4,17
+workbook neutral,no parts,soldier,nowhere,head,49.6,19.3
+workbook neutral,no parts,soldier,nowhere,limbs,48.3,19.5
+workbook neutral,no parts,soldier,nowhere,abdomen,49.5,19.1
+workbook neutral,no parts,soldier,head,limbs,49.8,19.3
+workbook neutral,no parts,soldier,head,abdomen,48.5,19.3
+workbook neutral,no parts,soldier,limbs,abdomen,49.5,19.1
+workbook neutral,multipliers only,worker,nowhere,head,38.2,16.2
+workbook neutral,multipliers only,worker,nowhere,limbs,70,17.6
+workbook neutral,multipliers only,worker,nowhere,abdomen,41.4,16.3
+workbook neutral,multipliers only,worker,head,limbs,78,16.5
+workbook neutral,multipliers only,worker,head,abdomen,52.7,15.1
+workbook neutral,multipliers only,worker,limbs,abdomen,22.5,16.6
+workbook neutral,multipliers only,soldier,nowhere,head,37.2,18.3
+workbook neutral,multipliers only,soldier,nowhere,limbs,67.5,20.1
+workbook neutral,multipliers only,soldier,nowhere,abdomen,43.8,18.4
+workbook neutral,multipliers only,soldier,head,limbs,79.1,18.8
+workbook neutral,multipliers only,soldier,head,abdomen,56.3,18
+workbook neutral,multipliers only,soldier,limbs,abdomen,27.1,19.7
+workbook neutral,injuries only,worker,nowhere,head,21.4,18.3
+workbook neutral,injuries only,worker,nowhere,limbs,63.3,17.1
+workbook neutral,injuries only,worker,nowhere,abdomen,39.5,18
+workbook neutral,injuries only,worker,head,limbs,85,18.1
+workbook neutral,injuries only,worker,head,abdomen,65.3,19.4
+workbook neutral,injuries only,worker,limbs,abdomen,26.3,17.8
+workbook neutral,injuries only,soldier,nowhere,head,20.2,21.2
+workbook neutral,injuries only,soldier,nowhere,limbs,62.4,19.8
+workbook neutral,injuries only,soldier,nowhere,abdomen,37.4,20.3
+workbook neutral,injuries only,soldier,head,limbs,86.8,20.5
+workbook neutral,injuries only,soldier,head,abdomen,63,22.4
+workbook neutral,injuries only,soldier,limbs,abdomen,26.6,20
+workbook neutral,both,worker,nowhere,head,14.5,17.1
+workbook neutral,both,worker,nowhere,limbs,76.3,17.8
+workbook neutral,both,worker,nowhere,abdomen,34,17.1
+workbook neutral,both,worker,head,limbs,96.5,16.6
+workbook neutral,both,worker,head,abdomen,69.2,18
+workbook neutral,both,worker,limbs,abdomen,12.1,17.1
+workbook neutral,both,soldier,nowhere,head,16.5,20
+workbook neutral,both,soldier,nowhere,limbs,78.6,20.2
+workbook neutral,both,soldier,nowhere,abdomen,34.4,20
+workbook neutral,both,soldier,head,limbs,96.1,18.8
+workbook neutral,both,soldier,head,abdomen,66.5,21
+workbook neutral,both,soldier,limbs,abdomen,12.2,19.8

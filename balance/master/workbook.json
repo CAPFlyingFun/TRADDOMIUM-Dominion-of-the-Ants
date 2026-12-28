@@ -1,0 +1,2860 @@
+{
+ "source": "TRADDOMIUM-Global-Creature-Stats v0.2",
+ "status": "PROPOSED. Nothing in the game reads this file.",
+ "hierarchy": "effective = group.stats × species.times × castes.times × growth.times, each once; armor at most 0.8; then levels (points)",
+ "units": {
+  "health": "points",
+  "armor": "share of a hit taken away",
+  "speed": "cm/s",
+  "flight": "cm/s",
+  "recovers": "share of all stamina a second",
+  "moveDrain": "share a second, flat out",
+  "torporFadesAwake": "share a second"
+ },
+ "weight": {
+  "least": 0.5,
+  "most": 1.5,
+  "rule": "sqrt(attacker / defender)"
+ },
+ "armorMost": 0.8,
+ "groups": {
+  "ant": {
+   "name": "Ants",
+   "taxon": "Insect",
+   "role": "Social omnivore",
+   "stats": {
+    "health": 1000,
+    "armor": 0.2,
+    "combatWeight": 100,
+    "stamina": 100,
+    "attack": 100,
+    "speed": 16,
+    "flight": 70,
+    "carry": 20,
+    "food": 100,
+    "water": 100,
+    "torpor": 1000,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 1,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.007,
+    "torporFadesAsleep": 0.003,
+    "torporTaken": 1
+   }
+  },
+  "ladybug": {
+   "name": "Lady beetles",
+   "taxon": "Insect",
+   "role": "Aphid predator",
+   "stats": {
+    "health": 650,
+    "armor": 0.25,
+    "combatWeight": 75,
+    "stamina": 100,
+    "attack": 65,
+    "speed": 10,
+    "flight": 65,
+    "carry": 5,
+    "food": 100,
+    "water": 100,
+    "torpor": 650,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 1,
+    "poisonTaken": 0.7,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.009,
+    "torporFadesAsleep": 0.004,
+    "torporTaken": 1
+   }
+  },
+  "beetle": {
+   "name": "Other beetles",
+   "taxon": "Insect",
+   "role": "Armored generalist",
+   "stats": {
+    "health": 1600,
+    "armor": 0.35,
+    "combatWeight": 175,
+    "stamina": 100,
+    "attack": 125,
+    "speed": 11,
+    "flight": 45,
+    "carry": 30,
+    "food": 100,
+    "water": 100,
+    "torpor": 1600,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.028,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 1,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 0.75,
+    "webTaken": 1,
+    "torporFadesAwake": 0.005,
+    "torporFadesAsleep": 0.0025,
+    "torporTaken": 0.9
+   }
+  },
+  "spider": {
+   "name": "Spiders",
+   "taxon": "Arachnid",
+   "role": "Ambush predator",
+   "stats": {
+    "health": 1500,
+    "armor": 0.14,
+    "combatWeight": 155,
+    "stamina": 100,
+    "attack": 155,
+    "speed": 28,
+    "flight": 0,
+    "carry": 26,
+    "food": 100,
+    "water": 100,
+    "torpor": 600,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.03,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 0.85,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.009,
+    "torporFadesAsleep": 0.0035,
+    "torporTaken": 1
+   }
+  },
+  "fly": {
+   "name": "Flies",
+   "taxon": "Insect",
+   "role": "Mobile scavenger",
+   "stats": {
+    "health": 500,
+    "armor": 0.05,
+    "combatWeight": 45,
+    "stamina": 100,
+    "attack": 30,
+    "speed": 14,
+    "flight": 110,
+    "carry": 4,
+    "food": 100,
+    "water": 100,
+    "torpor": 650,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.05,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1.2,
+    "venomTaken": 1,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.012,
+    "torporFadesAsleep": 0.005,
+    "torporTaken": 1.1
+   }
+  },
+  "bee": {
+   "name": "Bees",
+   "taxon": "Insect",
+   "role": "Pollinator",
+   "stats": {
+    "health": 1050,
+    "armor": 0.12,
+    "combatWeight": 100,
+    "stamina": 100,
+    "attack": 55,
+    "speed": 10,
+    "flight": 125,
+    "carry": 12,
+    "food": 120,
+    "water": 100,
+    "torpor": 1050,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 0.85,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.008,
+    "torporFadesAsleep": 0.004,
+    "torporTaken": 1
+   }
+  },
+  "wasp": {
+   "name": "Wasps",
+   "taxon": "Insect",
+   "role": "Aerial hunter",
+   "stats": {
+    "health": 1200,
+    "armor": 0.13,
+    "combatWeight": 130,
+    "stamina": 100,
+    "attack": 115,
+    "speed": 14,
+    "flight": 140,
+    "carry": 15,
+    "food": 100,
+    "water": 100,
+    "torpor": 850,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 0.85,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.009,
+    "torporFadesAsleep": 0.004,
+    "torporTaken": 1
+   }
+  },
+  "butterfly": {
+   "name": "Butterflies & moths",
+   "taxon": "Insect",
+   "role": "Pollinator",
+   "stats": {
+    "health": 550,
+    "armor": 0.03,
+    "combatWeight": 55,
+    "stamina": 100,
+    "attack": 15,
+    "speed": 5,
+    "flight": 85,
+    "carry": 3,
+    "food": 100,
+    "water": 100,
+    "torpor": 500,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1.3,
+    "venomTaken": 1,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.012,
+    "torporFadesAsleep": 0.005,
+    "torporTaken": 1.15
+   }
+  },
+  "hopper": {
+   "name": "Grasshoppers & crickets",
+   "taxon": "Insect",
+   "role": "Mobile herbivore",
+   "stats": {
+    "health": 1250,
+    "armor": 0.15,
+    "combatWeight": 130,
+    "stamina": 100,
+    "attack": 90,
+    "speed": 22,
+    "flight": 50,
+    "carry": 15,
+    "food": 100,
+    "water": 100,
+    "torpor": 1500,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 1,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1.25,
+    "webTaken": 1,
+    "torporFadesAwake": 0.008,
+    "torporFadesAsleep": 0.0035,
+    "torporTaken": 0.95
+   }
+  },
+  "mantis": {
+   "name": "Mantises",
+   "taxon": "Insect",
+   "role": "Ambush predator",
+   "stats": {
+    "health": 1600,
+    "armor": 0.16,
+    "combatWeight": 185,
+    "stamina": 100,
+    "attack": 200,
+    "speed": 17,
+    "flight": 55,
+    "carry": 35,
+    "food": 100,
+    "water": 100,
+    "torpor": 2000,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 1,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.006,
+    "torporFadesAsleep": 0.0025,
+    "torporTaken": 0.9
+   }
+  },
+  "aphid": {
+   "name": "Aphids",
+   "taxon": "Insect",
+   "role": "Resource producer",
+   "stats": {
+    "health": 200,
+    "armor": 0.02,
+    "combatWeight": 15,
+    "stamina": 100,
+    "attack": 5,
+    "speed": 3,
+    "flight": 0,
+    "carry": 1,
+    "food": 100,
+    "water": 100,
+    "torpor": 150,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 1,
+    "poisonTaken": 1.15,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.01,
+    "torporFadesAsleep": 0.006,
+    "torporTaken": 1.2
+   }
+  },
+  "worm": {
+   "name": "Earthworms",
+   "taxon": "Annelid",
+   "role": "Burrowing detritivore",
+   "stats": {
+    "health": 2600,
+    "armor": 0.02,
+    "combatWeight": 260,
+    "stamina": 140,
+    "attack": 0,
+    "speed": 6,
+    "flight": 0,
+    "carry": 0,
+    "food": 100,
+    "water": 100,
+    "torpor": 800,
+    "air": 90,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1.3,
+    "venomTaken": 1,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.006,
+    "torporFadesAsleep": 0.003,
+    "torporTaken": 1
+   }
+  },
+  "centipede": {
+   "name": "Centipedes",
+   "taxon": "Myriapod",
+   "role": "Venomous predator",
+   "stats": {
+    "health": 2200,
+    "armor": 0.22,
+    "combatWeight": 240,
+    "stamina": 100,
+    "attack": 210,
+    "speed": 24,
+    "flight": 0,
+    "carry": 35,
+    "food": 100,
+    "water": 100,
+    "torpor": 1200,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 0.75,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.007,
+    "torporFadesAsleep": 0.003,
+    "torporTaken": 0.95
+   }
+  },
+  "millipede": {
+   "name": "Millipedes",
+   "taxon": "Myriapod",
+   "role": "Defensive detritivore",
+   "stats": {
+    "health": 1900,
+    "armor": 0.33,
+    "combatWeight": 200,
+    "stamina": 100,
+    "attack": 30,
+    "speed": 5,
+    "flight": 0,
+    "carry": 12,
+    "food": 100,
+    "water": 100,
+    "torpor": 700,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 1,
+    "poisonTaken": 0.55,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 0.8,
+    "webTaken": 1,
+    "torporFadesAwake": 0.007,
+    "torporFadesAsleep": 0.003,
+    "torporTaken": 0.85
+   }
+  },
+  "scorpion": {
+   "name": "Scorpions",
+   "taxon": "Arachnid",
+   "role": "Armored predator",
+   "stats": {
+    "health": 2300,
+    "armor": 0.3,
+    "combatWeight": 260,
+    "stamina": 100,
+    "attack": 180,
+    "speed": 14,
+    "flight": 0,
+    "carry": 40,
+    "food": 100,
+    "water": 100,
+    "torpor": 1250,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 0.7,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.006,
+    "torporFadesAsleep": 0.0025,
+    "torporTaken": 0.85
+   }
+  },
+  "dragonfly": {
+   "name": "Dragonflies",
+   "taxon": "Insect",
+   "role": "Aerial predator",
+   "stats": {
+    "health": 950,
+    "armor": 0.1,
+    "combatWeight": 95,
+    "stamina": 100,
+    "attack": 90,
+    "speed": 6,
+    "flight": 170,
+    "carry": 8,
+    "food": 100,
+    "water": 100,
+    "torpor": 1800,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.045,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 1,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.009,
+    "torporFadesAsleep": 0.004,
+    "torporTaken": 1
+   }
+  },
+  "roach": {
+   "name": "Cockroaches",
+   "taxon": "Insect",
+   "role": "Scavenger",
+   "stats": {
+    "health": 1150,
+    "armor": 0.19,
+    "combatWeight": 110,
+    "stamina": 100,
+    "attack": 55,
+    "speed": 25,
+    "flight": 60,
+    "carry": 14,
+    "food": 100,
+    "water": 100,
+    "torpor": 1000,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 1,
+    "poisonTaken": 0.9,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.007,
+    "torporFadesAsleep": 0.003,
+    "torporTaken": 0.9
+   }
+  },
+  "termite": {
+   "name": "Termites",
+   "taxon": "Insect",
+   "role": "Social builder",
+   "stats": {
+    "health": 650,
+    "armor": 0.09,
+    "combatWeight": 60,
+    "stamina": 100,
+    "attack": 50,
+    "speed": 9,
+    "flight": 45,
+    "carry": 12,
+    "food": 100,
+    "water": 100,
+    "torpor": 550,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 2,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 1,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 1,
+    "webTaken": 1,
+    "torporFadesAwake": 0.008,
+    "torporFadesAsleep": 0.004,
+    "torporTaken": 1
+   }
+  },
+  "snail": {
+   "name": "Snails & slugs",
+   "taxon": "Mollusc",
+   "role": "Slow grazer",
+   "stats": {
+    "health": 1450,
+    "armor": 0.28,
+    "combatWeight": 150,
+    "stamina": 100,
+    "attack": 20,
+    "speed": 1.5,
+    "flight": 0,
+    "carry": 6,
+    "food": 100,
+    "water": 100,
+    "torpor": 900,
+    "air": 45,
+    "heals": 1,
+    "recovers": 0.035,
+    "moveDrain": 0.02,
+    "foodDrain": 2,
+    "waterDrain": 3,
+    "gripDrain": 0.02,
+    "bleedTaken": 1,
+    "venomTaken": 1,
+    "poisonTaken": 1,
+    "burnTaken": 1,
+    "shockTaken": 1,
+    "injuryTaken": 0.7,
+    "webTaken": 1,
+    "torporFadesAwake": 0.004,
+    "torporFadesAsleep": 0.002,
+    "torporTaken": 0.9
+   }
+  }
+ },
+ "species": {
+  "ant.fire.red": {
+   "group": "ant",
+   "lineage": "Fire Ant",
+   "name": "Red Imported Fire Ant",
+   "latin": "Solenopsis invicta",
+   "role": "Balanced",
+   "ability": "sting",
+   "status": "Existing model",
+   "times": {
+    "attack": 1.05
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.fire.southern": {
+   "group": "ant",
+   "lineage": "Fire Ant",
+   "name": "Southern Fire Ant",
+   "latin": "Solenopsis xyloni",
+   "role": "Forager",
+   "ability": "sting",
+   "status": "Existing model",
+   "times": {
+    "health": 0.9,
+    "armor": 0.9,
+    "combatWeight": 0.9,
+    "stamina": 1.1,
+    "attack": 0.95,
+    "speed": 1.1,
+    "carry": 1.05
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.fire.tropical": {
+   "group": "ant",
+   "lineage": "Fire Ant",
+   "name": "Tropical Fire Ant",
+   "latin": "Solenopsis geminata",
+   "role": "Carrier",
+   "ability": "sting",
+   "status": "Existing model",
+   "times": {
+    "health": 1.1,
+    "combatWeight": 1.1,
+    "attack": 1.1,
+    "speed": 0.95,
+    "carry": 1.2
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.fire.black": {
+   "group": "ant",
+   "lineage": "Fire Ant",
+   "name": "Black Imported Fire Ant",
+   "latin": "Solenopsis richteri",
+   "role": "Tank",
+   "ability": "sting",
+   "status": "Existing model",
+   "times": {
+    "health": 1.15,
+    "armor": 1.15,
+    "combatWeight": 1.15,
+    "stamina": 1.05,
+    "speed": 0.9,
+    "venomTaken": 1.05
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.electric.little": {
+   "group": "ant",
+   "lineage": "Electric Ant",
+   "name": "Little Fire Ant",
+   "latin": "Wasmannia auropunctata",
+   "role": "Venom pressure",
+   "ability": "sting",
+   "status": "Planned",
+   "times": {
+    "health": 0.55,
+    "armor": 0.7,
+    "combatWeight": 0.35,
+    "attack": 0.4,
+    "speed": 0.85,
+    "carry": 0.45,
+    "venomTaken": 0.75
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.bullet": {
+   "group": "ant",
+   "lineage": "Bullet Ant",
+   "name": "Bullet Ant",
+   "latin": "Paraponera clavata",
+   "role": "Venom specialist",
+   "ability": "sting_bullet",
+   "status": "Planned",
+   "times": {
+    "health": 1.8,
+    "armor": 1.15,
+    "combatWeight": 2.2,
+    "attack": 1.45,
+    "speed": 0.85,
+    "carry": 1.7,
+    "venomTaken": 0.75
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.bulldog": {
+   "group": "ant",
+   "lineage": "Bulldog Ant",
+   "name": "Bulldog Ant",
+   "latin": "Myrmecia (genus)",
+   "role": "Duelist",
+   "ability": "heavy_bite",
+   "status": "Planned",
+   "times": {
+    "health": 1.7,
+    "armor": 1.2,
+    "combatWeight": 2,
+    "attack": 1.6,
+    "speed": 1.05,
+    "carry": 1.4
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.carpenter.black": {
+   "group": "ant",
+   "lineage": "Carpenter Ant",
+   "name": "Black Carpenter Ant",
+   "latin": "Camponotus pennsylvanicus",
+   "role": "Builder",
+   "ability": "acid",
+   "status": "Planned",
+   "times": {
+    "health": 1.3,
+    "armor": 1.15,
+    "combatWeight": 1.4,
+    "stamina": 1.15,
+    "attack": 1.05,
+    "carry": 1.5
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.carpenter.red": {
+   "group": "ant",
+   "lineage": "Carpenter Ant",
+   "name": "Florida Carpenter Ant",
+   "latin": "Camponotus floridanus",
+   "role": "Builder",
+   "ability": "acid",
+   "status": "Planned",
+   "times": {
+    "health": 1.2,
+    "combatWeight": 1.3,
+    "stamina": 1.1,
+    "attack": 1.05,
+    "carry": 1.4
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.army": {
+   "group": "ant",
+   "lineage": "Army Ant",
+   "name": "Army Ant",
+   "latin": "Eciton (genus)",
+   "role": "Swarm",
+   "ability": "heavy_bite",
+   "status": "Planned",
+   "times": {
+    "health": 1.25,
+    "combatWeight": 1.2,
+    "attack": 1.25,
+    "speed": 1.15,
+    "carry": 1.1
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.driver": {
+   "group": "ant",
+   "lineage": "Driver Ant",
+   "name": "Driver Ant",
+   "latin": "Dorylus (genus)",
+   "role": "Swarm",
+   "ability": "heavy_bite",
+   "status": "Planned",
+   "times": {
+    "health": 1.35,
+    "combatWeight": 1.3,
+    "attack": 1.35,
+    "speed": 1.1
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.trapjaw": {
+   "group": "ant",
+   "lineage": "Trap-jaw Ant",
+   "name": "Trap-jaw Ant",
+   "latin": "Odontomachus (genus)",
+   "role": "Burst",
+   "ability": "heavy_bite",
+   "status": "Planned",
+   "times": {
+    "health": 0.95,
+    "combatWeight": 0.9,
+    "attack": 1.4,
+    "speed": 1.2,
+    "carry": 0.9
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.leafcutter": {
+   "group": "ant",
+   "lineage": "Leafcutter Ant",
+   "name": "Leafcutter Ant",
+   "latin": "Atta (genus)",
+   "role": "Harvester",
+   "ability": "bite",
+   "status": "Planned",
+   "times": {
+    "health": 1.15,
+    "combatWeight": 1.2,
+    "attack": 1.1,
+    "speed": 0.95,
+    "carry": 2
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.weaver": {
+   "group": "ant",
+   "lineage": "Weaver Ant",
+   "name": "Weaver Ant",
+   "latin": "Oecophylla smaragdina",
+   "role": "Climber",
+   "ability": "acid",
+   "status": "Planned",
+   "times": {
+    "health": 1.1,
+    "combatWeight": 1.1,
+    "attack": 1.1,
+    "speed": 1.15,
+    "carry": 1.2
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.argentine": {
+   "group": "ant",
+   "lineage": "Argentine Ant",
+   "name": "Argentine Ant",
+   "latin": "Linepithema humile",
+   "role": "Swarm",
+   "ability": "bite",
+   "status": "Planned",
+   "times": {
+    "health": 0.7,
+    "combatWeight": 0.6,
+    "attack": 0.7,
+    "speed": 1.1,
+    "carry": 0.7
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.ghost": {
+   "group": "ant",
+   "lineage": "Ghost Ant",
+   "name": "Ghost Ant",
+   "latin": "Tapinoma melanocephalum",
+   "role": "Scout",
+   "ability": "bite",
+   "status": "Planned",
+   "times": {
+    "health": 0.5,
+    "combatWeight": 0.3,
+    "attack": 0.45,
+    "speed": 1.15,
+    "carry": 0.35
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.acrobat": {
+   "group": "ant",
+   "lineage": "Acrobat Ant",
+   "name": "Acrobat Ant",
+   "latin": "Crematogaster (genus)",
+   "role": "Agile",
+   "ability": "bite",
+   "status": "Planned",
+   "times": {
+    "health": 0.8,
+    "combatWeight": 0.75,
+    "attack": 0.85,
+    "speed": 1.2,
+    "carry": 0.7
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.honeypot": {
+   "group": "ant",
+   "lineage": "Honeypot Ant",
+   "name": "Honeypot Ant",
+   "latin": "Myrmecocystus (genus)",
+   "role": "Storage",
+   "ability": "bite",
+   "status": "Planned",
+   "times": {
+    "health": 1.1,
+    "combatWeight": 1.2,
+    "speed": 0.75,
+    "carry": 1.4,
+    "food": 1.7,
+    "water": 1.2
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ant.jumper": {
+   "group": "ant",
+   "lineage": "Jumper Ant",
+   "name": "Jack Jumper Ant",
+   "latin": "Myrmecia pilosula",
+   "role": "Mobility",
+   "ability": "sting",
+   "status": "Planned",
+   "times": {
+    "health": 1.25,
+    "combatWeight": 1.35,
+    "stamina": 1.15,
+    "attack": 1.15,
+    "speed": 1.35
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ladybug.seven": {
+   "group": "ladybug",
+   "lineage": "Ladybird",
+   "name": "Seven-spotted Ladybird",
+   "latin": "Coccinella septempunctata",
+   "role": "Aphid hunter",
+   "ability": "reflex",
+   "status": "Planned",
+   "times": {},
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "ladybug.asian": {
+   "group": "ladybug",
+   "lineage": "Ladybird",
+   "name": "Asian Lady Beetle",
+   "latin": "Harmonia axyridis",
+   "role": "Defender",
+   "ability": "reflex",
+   "status": "Planned",
+   "times": {
+    "health": 1.1,
+    "armor": 1.1,
+    "attack": 1.15
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "beetle.stag": {
+   "group": "beetle",
+   "lineage": "Stag Beetle",
+   "name": "Stag Beetle",
+   "latin": "Lucanidae (family)",
+   "role": "Grappler",
+   "ability": "heavy_bite",
+   "status": "Planned",
+   "times": {
+    "health": 1.35,
+    "combatWeight": 1.5,
+    "attack": 1.2,
+    "speed": 0.8,
+    "carry": 1.5
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "beetle.rhino": {
+   "group": "beetle",
+   "lineage": "Rhinoceros Beetle",
+   "name": "Rhinoceros Beetle",
+   "latin": "Dynastinae (subfamily)",
+   "role": "Tank",
+   "ability": "heavy_bite",
+   "status": "Planned",
+   "times": {
+    "health": 1.5,
+    "armor": 1.2,
+    "combatWeight": 1.8,
+    "speed": 0.75,
+    "carry": 2
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "beetle.bombardier": {
+   "group": "beetle",
+   "lineage": "Bombardier Beetle",
+   "name": "Bombardier Beetle",
+   "latin": "Brachininae (subfamily)",
+   "role": "Chemical defense",
+   "ability": "chemical",
+   "status": "Planned",
+   "times": {
+    "health": 0.75,
+    "armor": 0.8,
+    "combatWeight": 0.65,
+    "speed": 1.2
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "beetle.tiger": {
+   "group": "beetle",
+   "lineage": "Tiger Beetle",
+   "name": "Tiger Beetle",
+   "latin": "Cicindelidae (family)",
+   "role": "Pursuit",
+   "ability": "bite",
+   "status": "Planned",
+   "times": {
+    "health": 0.75,
+    "armor": 0.7,
+    "combatWeight": 0.7,
+    "attack": 1.15,
+    "speed": 1.7
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "beetle.dung": {
+   "group": "beetle",
+   "lineage": "Dung Beetle",
+   "name": "Dung Beetle",
+   "latin": "Scarabaeinae (subfamily)",
+   "role": "Carrier",
+   "ability": "bite",
+   "status": "Planned",
+   "times": {
+    "health": 1.05,
+    "combatWeight": 1.1,
+    "attack": 0.65,
+    "carry": 1.8
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "spider.jumping": {
+   "group": "spider",
+   "lineage": "Jumping Spider",
+   "name": "Bold Jumping Spider",
+   "latin": "Phidippus audax",
+   "role": "Pounce",
+   "ability": "fang",
+   "status": "Planned",
+   "times": {
+    "health": 0.85,
+    "combatWeight": 0.8,
+    "stamina": 1.2,
+    "attack": 0.85,
+    "speed": 1.35
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "spider.wolf": {
+   "group": "spider",
+   "lineage": "Wolf Spider",
+   "name": "Wolf Spider",
+   "latin": "Lycosidae (family)",
+   "role": "Pursuit",
+   "ability": "fang",
+   "status": "Planned",
+   "times": {
+    "health": 1.2,
+    "combatWeight": 1.25,
+    "attack": 1.2,
+    "speed": 1.15
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "spider.orb": {
+   "group": "spider",
+   "lineage": "Orb Weaver",
+   "name": "Orb Weaver",
+   "latin": "Araneidae (family)",
+   "role": "Web trap",
+   "ability": "web",
+   "status": "Planned",
+   "times": {
+    "health": 0.85,
+    "combatWeight": 0.85,
+    "speed": 0.8,
+    "webTaken": 0.3
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "spider.tarantula": {
+   "group": "spider",
+   "lineage": "Tarantula",
+   "name": "Tarantula",
+   "latin": "Theraphosidae (family)",
+   "role": "Heavy predator",
+   "ability": "fang",
+   "status": "Planned",
+   "times": {
+    "health": 1.7,
+    "combatWeight": 2,
+    "attack": 1.45,
+    "speed": 0.6,
+    "carry": 1.6
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "fly.house": {
+   "group": "fly",
+   "lineage": "Housefly",
+   "name": "House Fly",
+   "latin": "Musca domestica",
+   "role": "Scavenger",
+   "ability": "escape",
+   "status": "Planned",
+   "times": {
+    "attack": 0
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "fly.fruit": {
+   "group": "fly",
+   "lineage": "Fruit Fly",
+   "name": "Fruit Fly",
+   "latin": "Drosophila melanogaster",
+   "role": "Scout",
+   "ability": "escape",
+   "status": "Planned",
+   "times": {
+    "health": 0.5,
+    "combatWeight": 0.4,
+    "attack": 0,
+    "flight": 0.65
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "fly.horse": {
+   "group": "fly",
+   "lineage": "Horsefly",
+   "name": "Horse Fly",
+   "latin": "Tabanidae (family)",
+   "role": "Harasser",
+   "ability": "bite",
+   "status": "Planned",
+   "times": {
+    "health": 1.3,
+    "combatWeight": 1.4,
+    "attack": 2,
+    "flight": 1.15
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "bee.honey": {
+   "group": "bee",
+   "lineage": "Honey Bee",
+   "name": "Western Honey Bee",
+   "latin": "Apis mellifera",
+   "role": "Forager",
+   "ability": "sting",
+   "status": "Planned",
+   "times": {},
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "bee.bumble": {
+   "group": "bee",
+   "lineage": "Bumblebee",
+   "name": "Bumblebee",
+   "latin": "Bombus (genus)",
+   "role": "Carrier",
+   "ability": "sting",
+   "status": "Planned",
+   "times": {
+    "health": 1.2,
+    "combatWeight": 1.3,
+    "flight": 0.95,
+    "carry": 1.35
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "wasp.paper": {
+   "group": "wasp",
+   "lineage": "Paper Wasp",
+   "name": "Paper Wasp",
+   "latin": "Polistes (genus)",
+   "role": "Aerial defender",
+   "ability": "sting",
+   "status": "Planned",
+   "times": {},
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "wasp.hornet": {
+   "group": "wasp",
+   "lineage": "Hornet",
+   "name": "Hornet",
+   "latin": "Vespa (genus)",
+   "role": "Aerial predator",
+   "ability": "sting",
+   "status": "Planned",
+   "times": {
+    "health": 1.5,
+    "combatWeight": 1.6,
+    "attack": 1.3,
+    "carry": 1.5
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "butterfly.monarch": {
+   "group": "butterfly",
+   "lineage": "Butterfly",
+   "name": "Monarch Butterfly",
+   "latin": "Danaus plexippus",
+   "role": "Pollinator",
+   "ability": "escape",
+   "status": "Planned",
+   "times": {
+    "attack": 0,
+    "flight": 1.1,
+    "poisonTaken": 0.5
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "butterfly.moth": {
+   "group": "butterfly",
+   "lineage": "Moth",
+   "name": "Hawk Moth",
+   "latin": "Sphingidae (family)",
+   "role": "Nocturnal flier",
+   "ability": "escape",
+   "status": "Planned",
+   "times": {
+    "health": 1.3,
+    "combatWeight": 1.3,
+    "attack": 0,
+    "flight": 1.15
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "hopper.grass": {
+   "group": "hopper",
+   "lineage": "Grasshopper",
+   "name": "Short-horned Grasshopper",
+   "latin": "Acrididae (family)",
+   "role": "Grazer",
+   "ability": "leap",
+   "status": "Planned",
+   "times": {},
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "hopper.cricket": {
+   "group": "hopper",
+   "lineage": "Cricket",
+   "name": "Field Cricket",
+   "latin": "Gryllus (genus)",
+   "role": "Escapist",
+   "ability": "leap",
+   "status": "Planned",
+   "times": {
+    "health": 0.8,
+    "combatWeight": 0.75,
+    "speed": 1.2,
+    "flight": 0.4
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "mantis.praying": {
+   "group": "mantis",
+   "lineage": "Mantis",
+   "name": "Praying Mantis",
+   "latin": "Mantidae (family)",
+   "role": "Ambusher",
+   "ability": "heavy_bite",
+   "status": "Planned",
+   "times": {},
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "mantis.orchid": {
+   "group": "mantis",
+   "lineage": "Mantis",
+   "name": "Orchid Mantis",
+   "latin": "Hymenopus coronatus",
+   "role": "Camouflage",
+   "ability": "heavy_bite",
+   "status": "Planned",
+   "times": {
+    "health": 0.85,
+    "combatWeight": 0.8,
+    "attack": 0.9,
+    "speed": 0.85
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "aphid.pea": {
+   "group": "aphid",
+   "lineage": "Aphid",
+   "name": "Pea Aphid",
+   "latin": "Acyrthosiphon pisum",
+   "role": "Honeydew producer",
+   "ability": "escape",
+   "status": "Planned",
+   "times": {},
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "aphid.green": {
+   "group": "aphid",
+   "lineage": "Aphid",
+   "name": "Green Peach Aphid",
+   "latin": "Myzus persicae",
+   "role": "Honeydew producer",
+   "ability": "escape",
+   "status": "Planned",
+   "times": {
+    "health": 0.8,
+    "combatWeight": 0.8
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "worm.earth": {
+   "group": "worm",
+   "lineage": "Earthworm",
+   "name": "Common Earthworm",
+   "latin": "Lumbricus terrestris",
+   "role": "Burrower",
+   "ability": "thrash",
+   "status": "Planned",
+   "times": {},
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "worm.red": {
+   "group": "worm",
+   "lineage": "Earthworm",
+   "name": "Red Wiggler",
+   "latin": "Eisenia fetida",
+   "role": "Burrower",
+   "ability": "thrash",
+   "status": "Planned",
+   "times": {
+    "health": 0.65,
+    "combatWeight": 0.6,
+    "speed": 1.25
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "centipede.giant": {
+   "group": "centipede",
+   "lineage": "Scolopendra",
+   "name": "Giant Centipede",
+   "latin": "Scolopendra (genus)",
+   "role": "Predator",
+   "ability": "fang",
+   "status": "Planned",
+   "times": {
+    "health": 1.3,
+    "combatWeight": 1.4,
+    "attack": 1.25
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "centipede.house": {
+   "group": "centipede",
+   "lineage": "House Centipede",
+   "name": "House Centipede",
+   "latin": "Scutigera coleoptrata",
+   "role": "Speed",
+   "ability": "fang",
+   "status": "Planned",
+   "times": {
+    "health": 0.65,
+    "combatWeight": 0.55,
+    "attack": 0.7,
+    "speed": 1.6
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "millipede.giant": {
+   "group": "millipede",
+   "lineage": "Millipede",
+   "name": "Giant Millipede",
+   "latin": "Archispirostreptus gigas",
+   "role": "Defender",
+   "ability": "chemical",
+   "status": "Planned",
+   "times": {
+    "health": 1.4,
+    "combatWeight": 1.5,
+    "speed": 0.7
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "scorpion.emperor": {
+   "group": "scorpion",
+   "lineage": "Scorpion",
+   "name": "Emperor Scorpion",
+   "latin": "Pandinus imperator",
+   "role": "Tank",
+   "ability": "sting_scorpion",
+   "status": "Planned",
+   "times": {
+    "health": 1.25,
+    "armor": 1.15,
+    "combatWeight": 1.4,
+    "attack": 1.1
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "scorpion.bark": {
+   "group": "scorpion",
+   "lineage": "Scorpion",
+   "name": "Bark Scorpion",
+   "latin": "Centruroides (genus)",
+   "role": "Venom specialist",
+   "ability": "sting_scorpion",
+   "status": "Planned",
+   "times": {
+    "health": 0.7,
+    "armor": 0.8,
+    "combatWeight": 0.65,
+    "speed": 1.25
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "dragonfly.skimmer": {
+   "group": "dragonfly",
+   "lineage": "Dragonfly",
+   "name": "Skimmer Dragonfly",
+   "latin": "Libellulidae (family)",
+   "role": "Pursuit",
+   "ability": "bite",
+   "status": "Planned",
+   "times": {},
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "roach.american": {
+   "group": "roach",
+   "lineage": "Cockroach",
+   "name": "American Cockroach",
+   "latin": "Periplaneta americana",
+   "role": "Scavenger",
+   "ability": "escape",
+   "status": "Planned",
+   "times": {},
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "termite.formosan": {
+   "group": "termite",
+   "lineage": "Termite",
+   "name": "Formosan Subterranean Termite",
+   "latin": "Coptotermes formosanus",
+   "role": "Builder",
+   "ability": "bite",
+   "status": "Planned",
+   "times": {},
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "snail.garden": {
+   "group": "snail",
+   "lineage": "Snail",
+   "name": "Garden Snail",
+   "latin": "Cornu aspersum",
+   "role": "Defender",
+   "ability": "escape",
+   "status": "Planned",
+   "times": {},
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  },
+  "snail.slug": {
+   "group": "snail",
+   "lineage": "Slug",
+   "name": "Garden Slug",
+   "latin": "Arion (genus)",
+   "role": "Grazer",
+   "ability": "escape",
+   "status": "Planned",
+   "times": {
+    "health": 0.8,
+    "armor": 0.12,
+    "combatWeight": 0.65,
+    "speed": 1.3
+   },
+   "levelRates": {
+    "wild": 1,
+    "player": 1,
+    "recruited": 1
+   }
+  }
+ },
+ "castes": {
+  "standard": {
+   "times": {},
+   "role": "Non-ant profile"
+  },
+  "worker": {
+   "times": {
+    "flight": 0,
+    "carry": 1.2
+   },
+   "role": "Forage and build"
+  },
+  "soldier": {
+   "times": {
+    "health": 1.35,
+    "armor": 1.2,
+    "combatWeight": 1.35,
+    "stamina": 1.1,
+    "attack": 1.3,
+    "speed": 0.9,
+    "flight": 0,
+    "carry": 1.15
+   },
+   "role": "Heavy defense"
+  },
+  "flyer": {
+   "times": {
+    "health": 0.9,
+    "armor": 0.9,
+    "attack": 0.85,
+    "carry": 0.75,
+    "recovers": 1.05
+   },
+   "role": "Winged reproductive / scout"
+  }
+ },
+ "growth": {
+  "hatchling": {
+   "times": {
+    "health": 0.2,
+    "armor": 0.75,
+    "combatWeight": 0.15,
+    "stamina": 0.5,
+    "attack": 0.15,
+    "speed": 0.5,
+    "flight": 0,
+    "carry": 0.2,
+    "food": 0.5,
+    "water": 0.5,
+    "torpor": 0.25,
+    "air": 0.5,
+    "heals": 0.35
+   },
+   "role": "Growth"
+  },
+  "juvenile": {
+   "times": {
+    "health": 0.4,
+    "armor": 0.85,
+    "combatWeight": 0.35,
+    "stamina": 0.7,
+    "attack": 0.4,
+    "speed": 0.65,
+    "flight": 0,
+    "carry": 0.4,
+    "food": 0.7,
+    "water": 0.7,
+    "torpor": 0.45,
+    "air": 0.7,
+    "heals": 0.55
+   },
+   "role": "Growth"
+  },
+  "adolescent": {
+   "times": {
+    "health": 0.65,
+    "armor": 0.92,
+    "combatWeight": 0.6,
+    "stamina": 0.85,
+    "attack": 0.65,
+    "speed": 0.8,
+    "flight": 0.65,
+    "carry": 0.65,
+    "food": 0.85,
+    "water": 0.85,
+    "torpor": 0.65,
+    "air": 0.85,
+    "heals": 0.75
+   },
+   "role": "Growth"
+  },
+  "subadult": {
+   "times": {
+    "health": 0.82,
+    "armor": 0.97,
+    "combatWeight": 0.8,
+    "stamina": 0.95,
+    "attack": 0.85,
+    "speed": 0.92,
+    "flight": 0.9,
+    "carry": 0.85,
+    "food": 0.95,
+    "water": 0.95,
+    "torpor": 0.85,
+    "air": 0.95,
+    "heals": 0.9
+   },
+   "role": "Growth"
+  },
+  "adult": {
+   "times": {},
+   "role": "Growth"
+  }
+ },
+ "abilities": {
+  "bite": {
+   "name": "Bite",
+   "for": "Any",
+   "nature": "Natural",
+   "times": 1,
+   "flat": 0,
+   "cooldown": 1.5,
+   "stamina": 0.025,
+   "theirStamina": 0.05,
+   "effects": [
+    {
+     "effect": "bleed",
+     "potency": 2,
+     "seconds": 5
+    }
+   ],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "heavy_bite": {
+   "name": "Crushing bite",
+   "for": "Any",
+   "nature": "Natural",
+   "times": 1.6,
+   "flat": 0,
+   "cooldown": 7,
+   "stamina": 0.12,
+   "theirStamina": 0.12,
+   "effects": [
+    {
+     "effect": "injury",
+     "potency": 0.25,
+     "seconds": 8
+    },
+    {
+     "effect": "bleed",
+     "potency": 4,
+     "seconds": 5
+    }
+   ],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "sting": {
+   "name": "Venom sting",
+   "for": "Ant / Bee / Wasp / Scorpion",
+   "nature": "Natural",
+   "times": 0.4,
+   "flat": 0,
+   "cooldown": 4,
+   "stamina": 0.08,
+   "theirStamina": 0.1,
+   "effects": [
+    {
+     "effect": "venom",
+     "potency": 8,
+     "seconds": 5
+    },
+    {
+     "effect": "fatigue",
+     "potency": 0.012,
+     "seconds": 5
+    }
+   ],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 30,
+    "seconds": 5,
+    "stacks": 2
+   }
+  },
+  "fang": {
+   "name": "Venomous fang",
+   "for": "Spider / Centipede",
+   "nature": "Natural",
+   "times": 0.65,
+   "flat": 0,
+   "cooldown": 4,
+   "stamina": 0.07,
+   "theirStamina": 0.05,
+   "effects": [
+    {
+     "effect": "venom",
+     "potency": 12,
+     "seconds": 6
+    }
+   ],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 150,
+    "seconds": 6,
+    "stacks": 2
+   }
+  },
+  "acid": {
+   "name": "Acid spray",
+   "for": "Ant",
+   "nature": "Natural-inspired",
+   "times": 0.35,
+   "flat": 0,
+   "cooldown": 5,
+   "stamina": 0.08,
+   "theirStamina": 0.03,
+   "effects": [
+    {
+     "effect": "burn",
+     "potency": 6,
+     "seconds": 5
+    }
+   ],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "reflex": {
+   "name": "Reflex bleeding",
+   "for": "Ladybug",
+   "nature": "Natural-inspired",
+   "times": 0,
+   "flat": 0,
+   "cooldown": 18,
+   "stamina": 0.05,
+   "theirStamina": 0,
+   "effects": [
+    {
+     "effect": "fear",
+     "potency": 0.2,
+     "seconds": 4
+    }
+   ],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "chemical": {
+   "name": "Chemical spray",
+   "for": "Beetle / Millipede",
+   "nature": "Natural-inspired",
+   "times": 0.3,
+   "flat": 0,
+   "cooldown": 12,
+   "stamina": 0.08,
+   "theirStamina": 0.06,
+   "effects": [
+    {
+     "effect": "poison",
+     "potency": 7,
+     "seconds": 6
+    },
+    {
+     "effect": "fear",
+     "potency": 0.15,
+     "seconds": 3
+    }
+   ],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "web": {
+   "name": "Web snare",
+   "for": "Spider",
+   "nature": "Natural-inspired",
+   "times": 0,
+   "flat": 0,
+   "cooldown": 10,
+   "stamina": 0.1,
+   "theirStamina": 0,
+   "effects": [
+    {
+     "effect": "web",
+     "potency": 0.4,
+     "seconds": 7
+    }
+   ],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "leap": {
+   "name": "Escape leap",
+   "for": "Hopper",
+   "nature": "Natural-inspired",
+   "times": 0,
+   "flat": 0,
+   "cooldown": 5,
+   "stamina": 0.07,
+   "theirStamina": 0,
+   "effects": [],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "escape": {
+   "name": "Retreat",
+   "for": "Any",
+   "nature": "Natural-inspired",
+   "times": 0,
+   "flat": 0,
+   "cooldown": 8,
+   "stamina": 0.04,
+   "theirStamina": 0,
+   "effects": [],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "thrash": {
+   "name": "Defensive thrash",
+   "for": "Worm",
+   "nature": "Natural-inspired",
+   "times": 0,
+   "flat": 45,
+   "cooldown": 4,
+   "stamina": 0.05,
+   "theirStamina": 0.08,
+   "effects": [],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "grip": {
+   "name": "Latch / hold",
+   "for": "Any",
+   "nature": "Natural-inspired",
+   "times": 0,
+   "flat": 0,
+   "cooldown": 1.5,
+   "stamina": 0,
+   "theirStamina": 0,
+   "effects": [],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "ko_bite": {
+   "name": "Knockout bite",
+   "for": "Any",
+   "nature": "Fantasy / taming",
+   "times": 0.15,
+   "flat": 0,
+   "cooldown": 3,
+   "stamina": 0.06,
+   "theirStamina": 0.07,
+   "effects": [],
+   "torpor": {
+    "atOnce": 15,
+    "slowly": 45,
+    "seconds": 5,
+    "stacks": 2
+   }
+  },
+  "fireball": {
+   "name": "Fire Ball",
+   "for": "Ant (Fire Ant)",
+   "nature": "Fantasy",
+   "times": 1,
+   "flat": 0,
+   "cooldown": 45,
+   "stamina": 0.15,
+   "theirStamina": 0,
+   "effects": [
+    {
+     "effect": "burn",
+     "potency": 40,
+     "seconds": 5
+    }
+   ],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "electric": {
+   "name": "Electric Shock",
+   "for": "Ant (Electric Ant)",
+   "nature": "Fantasy",
+   "times": 0.35,
+   "flat": 0,
+   "cooldown": 35,
+   "stamina": 0.13,
+   "theirStamina": 0.15,
+   "effects": [
+    {
+     "effect": "shock",
+     "potency": 0.04,
+     "seconds": 4
+    }
+   ],
+   "torpor": {
+    "atOnce": 10,
+    "slowly": 20,
+    "seconds": 4,
+    "stacks": 1
+   }
+  },
+  "colony_guard": {
+   "name": "Call for help",
+   "for": "Ant",
+   "nature": "Natural-inspired",
+   "times": 0,
+   "flat": 0,
+   "cooldown": 30,
+   "stamina": 0.05,
+   "theirStamina": 0,
+   "effects": [],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 0,
+    "seconds": 0,
+    "stacks": 1
+   }
+  },
+  "sting_bullet": {
+   "name": "Bullet Ant sting",
+   "for": "Ant (Bullet Ant)",
+   "nature": "Natural-inspired",
+   "times": 0.65,
+   "flat": 0,
+   "cooldown": 5,
+   "stamina": 0.1,
+   "theirStamina": 0.1,
+   "effects": [
+    {
+     "effect": "venom",
+     "potency": 12,
+     "seconds": 5
+    },
+    {
+     "effect": "fatigue",
+     "potency": 0.02,
+     "seconds": 5
+    }
+   ],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 100,
+    "seconds": 5,
+    "stacks": 2
+   }
+  },
+  "sting_scorpion": {
+   "name": "Scorpion sting",
+   "for": "Scorpion",
+   "nature": "Natural-inspired",
+   "times": 0.45,
+   "flat": 0,
+   "cooldown": 5,
+   "stamina": 0.1,
+   "theirStamina": 0.1,
+   "effects": [
+    {
+     "effect": "venom",
+     "potency": 15,
+     "seconds": 6
+    },
+    {
+     "effect": "fatigue",
+     "potency": 0.015,
+     "seconds": 6
+    }
+   ],
+   "torpor": {
+    "atOnce": 0,
+    "slowly": 240,
+    "seconds": 10,
+    "stacks": 2
+   }
+  }
+ },
+ "effects": {
+  "none": {
+   "name": "None",
+   "unit": "none",
+   "stacks": 1,
+   "rule": "No payload"
+  },
+  "bleed": {
+   "name": "Hemolymph loss",
+   "unit": "HP/s",
+   "stacks": 3,
+   "rule": "Refresh per stack"
+  },
+  "venom": {
+   "name": "Injected venom",
+   "unit": "HP/s",
+   "stacks": 3,
+   "rule": "Refresh per stack"
+  },
+  "poison": {
+   "name": "Contact poison",
+   "unit": "HP/s",
+   "stacks": 2,
+   "rule": "Refresh per stack"
+  },
+  "burn": {
+   "name": "Heat / burn",
+   "unit": "HP/s",
+   "stacks": 2,
+   "rule": "Refresh per stack"
+  },
+  "shock": {
+   "name": "Shock",
+   "unit": "max stamina %/s",
+   "stacks": 1,
+   "rule": "Refresh"
+  },
+  "injury": {
+   "name": "Limb injury",
+   "unit": "speed penalty %",
+   "stacks": 1,
+   "rule": "Refresh strongest"
+  },
+  "web": {
+   "name": "Silk restraint",
+   "unit": "speed penalty %",
+   "stacks": 1,
+   "rule": "Refresh strongest"
+  },
+  "fatigue": {
+   "name": "Exhaustion",
+   "unit": "max stamina %/s",
+   "stacks": 2,
+   "rule": "Refresh per stack"
+  },
+  "torpor": {
+   "name": "Torpor",
+   "unit": "points/s",
+   "stacks": 1,
+   "rule": "Refresh"
+  },
+  "fear": {
+   "name": "Deterrence",
+   "unit": "speed penalty %",
+   "stacks": 1,
+   "rule": "Refresh strongest"
+  }
+ },
+ "zones": {
+  "ant": {
+   "body": 1,
+   "head": 1.15,
+   "abdomen": 1.1,
+   "limbs": 0.8,
+   "wings": 0.65,
+   "tail": 0
+  },
+  "ladybug": {
+   "body": 1,
+   "head": 1.2,
+   "abdomen": 0.9,
+   "limbs": 0.8,
+   "wings": 0.6,
+   "tail": 0
+  },
+  "beetle": {
+   "body": 1,
+   "head": 1.1,
+   "abdomen": 0.85,
+   "limbs": 0.75,
+   "wings": 0.65,
+   "tail": 0
+  },
+  "spider": {
+   "body": 1,
+   "head": 1.15,
+   "abdomen": 1.2,
+   "limbs": 0.8,
+   "wings": 0,
+   "tail": 0
+  },
+  "fly": {
+   "body": 1,
+   "head": 1.15,
+   "abdomen": 1.1,
+   "limbs": 0.8,
+   "wings": 0.65,
+   "tail": 0
+  },
+  "bee": {
+   "body": 1,
+   "head": 1.15,
+   "abdomen": 1.1,
+   "limbs": 0.8,
+   "wings": 0.65,
+   "tail": 0
+  },
+  "wasp": {
+   "body": 1,
+   "head": 1.15,
+   "abdomen": 1.1,
+   "limbs": 0.8,
+   "wings": 0.65,
+   "tail": 0
+  },
+  "butterfly": {
+   "body": 1,
+   "head": 1.1,
+   "abdomen": 1,
+   "limbs": 0.8,
+   "wings": 0.7,
+   "tail": 0
+  },
+  "hopper": {
+   "body": 1,
+   "head": 1.1,
+   "abdomen": 1.1,
+   "limbs": 0.8,
+   "wings": 0.7,
+   "tail": 0
+  },
+  "mantis": {
+   "body": 1,
+   "head": 1.15,
+   "abdomen": 1.15,
+   "limbs": 0.8,
+   "wings": 0.65,
+   "tail": 0
+  },
+  "aphid": {
+   "body": 1,
+   "head": 1.1,
+   "abdomen": 1.1,
+   "limbs": 0.8,
+   "wings": 0.7,
+   "tail": 0
+  },
+  "worm": {
+   "body": 1,
+   "head": 0,
+   "abdomen": 0,
+   "limbs": 0,
+   "wings": 0,
+   "tail": 0
+  },
+  "centipede": {
+   "body": 1,
+   "head": 1.2,
+   "abdomen": 1.1,
+   "limbs": 0.75,
+   "wings": 0,
+   "tail": 0.8
+  },
+  "millipede": {
+   "body": 1,
+   "head": 1.1,
+   "abdomen": 0.9,
+   "limbs": 0.7,
+   "wings": 0,
+   "tail": 0.8
+  },
+  "scorpion": {
+   "body": 1,
+   "head": 1.15,
+   "abdomen": 1.1,
+   "limbs": 0.8,
+   "wings": 0,
+   "tail": 0.75
+  },
+  "dragonfly": {
+   "body": 1,
+   "head": 1.15,
+   "abdomen": 1.1,
+   "limbs": 0.8,
+   "wings": 0.6,
+   "tail": 0
+  },
+  "roach": {
+   "body": 1,
+   "head": 1.15,
+   "abdomen": 0.9,
+   "limbs": 0.8,
+   "wings": 0.65,
+   "tail": 0
+  },
+  "termite": {
+   "body": 1,
+   "head": 1.15,
+   "abdomen": 1.1,
+   "limbs": 0.8,
+   "wings": 0.65,
+   "tail": 0
+  },
+  "snail": {
+   "body": 1,
+   "head": 1.1,
+   "abdomen": 0.8,
+   "limbs": 0,
+   "wings": 0,
+   "tail": 0
+  }
+ },
+ "points": {
+  "health": {
+   "wild": [
+    0.08,
+    5
+   ],
+   "player": [
+    0.008,
+    2
+   ],
+   "recruited": [
+    0.015,
+    2
+   ]
+  },
+  "stamina": {
+   "wild": [
+    0.045,
+    3
+   ],
+   "player": [
+    0.008,
+    1.8
+   ],
+   "recruited": [
+    0.012,
+    1.8
+   ]
+  },
+  "attack": {
+   "wild": [
+    0.055,
+    4
+   ],
+   "player": [
+    0.006,
+    1.75
+   ],
+   "recruited": [
+    0.012,
+    1.8
+   ]
+  },
+  "food": {
+   "wild": [
+    0.035,
+    3
+   ],
+   "player": [
+    0.008,
+    2
+   ],
+   "recruited": [
+    0.012,
+    2
+   ]
+  },
+  "water": {
+   "wild": [
+    0.035,
+    3
+   ],
+   "player": [
+    0.008,
+    2
+   ],
+   "recruited": [
+    0.012,
+    2
+   ]
+  },
+  "carry": {
+   "wild": [
+    0.045,
+    4
+   ],
+   "player": [
+    0.009,
+    2
+   ],
+   "recruited": [
+    0.015,
+    2
+   ]
+  },
+  "air": {
+   "wild": [
+    0.035,
+    3
+   ],
+   "player": [
+    0.008,
+    2
+   ],
+   "recruited": [
+    0.012,
+    2
+   ]
+  }
+ },
+ "rules": {
+  "wildMost": 150,
+  "playerMost": 150,
+  "recruitedPoints": 50,
+  "tameBonus": 0.5,
+  "wildTorporPerLevel": 0.01,
+  "wildTorporMost": 3,
+  "playerTorporPerLevel": 0.004,
+  "playerTorporMost": 1.6,
+  "playerAsleepMost": 10,
+  "playerImmune": 20,
+  "drowsy": 0.3,
+  "disoriented": 0.75,
+  "travelLock": 30
+ },
+ "taming": {
+  "groups": {
+   "ant": {
+    "method": "Colony acceptance",
+    "food": "Shared honeydew",
+    "affinity": 450,
+    "perLevel": 8,
+    "perFeed": 90,
+    "interval": 8,
+    "lossPerFeed": 0.008
+   },
+   "ladybug": {
+    "method": "Trust",
+    "food": "Aphids",
+    "affinity": 380,
+    "perLevel": 7,
+    "perFeed": 90,
+    "interval": 10,
+    "lossPerFeed": 0.01
+   },
+   "beetle": {
+    "method": "Trust",
+    "food": "Decaying organic matter",
+    "affinity": 600,
+    "perLevel": 10,
+    "perFeed": 110,
+    "interval": 12,
+    "lossPerFeed": 0.012
+   },
+   "spider": {
+    "method": "Knockout",
+    "food": "Prey",
+    "affinity": 600,
+    "perLevel": 12,
+    "perFeed": 120,
+    "interval": 12,
+    "lossPerFeed": 0.012
+   },
+   "fly": {
+    "method": "Trust",
+    "food": "Sweet nectar",
+    "affinity": 250,
+    "perLevel": 5,
+    "perFeed": 70,
+    "interval": 6,
+    "lossPerFeed": 0.01
+   },
+   "bee": {
+    "method": "Trust",
+    "food": "Nectar",
+    "affinity": 450,
+    "perLevel": 8,
+    "perFeed": 100,
+    "interval": 10,
+    "lossPerFeed": 0.012
+   },
+   "wasp": {
+    "method": "Trust",
+    "food": "Prey / nectar",
+    "affinity": 550,
+    "perLevel": 10,
+    "perFeed": 100,
+    "interval": 10,
+    "lossPerFeed": 0.013
+   },
+   "butterfly": {
+    "method": "Trust",
+    "food": "Nectar",
+    "affinity": 260,
+    "perLevel": 5,
+    "perFeed": 80,
+    "interval": 7,
+    "lossPerFeed": 0.008
+   },
+   "hopper": {
+    "method": "Trust",
+    "food": "Fresh leaves",
+    "affinity": 400,
+    "perLevel": 7,
+    "perFeed": 90,
+    "interval": 10,
+    "lossPerFeed": 0.01
+   },
+   "mantis": {
+    "method": "Challenge",
+    "food": "Live-prey offering",
+    "affinity": 800,
+    "perLevel": 15,
+    "perFeed": 150,
+    "interval": 12,
+    "lossPerFeed": 0.012
+   },
+   "aphid": {
+    "method": "Trust",
+    "food": "Plant sap / protection",
+    "affinity": 180,
+    "perLevel": 4,
+    "perFeed": 65,
+    "interval": 5,
+    "lossPerFeed": 0.006
+   },
+   "worm": {
+    "method": "Not recruitable",
+    "food": "Decaying plants",
+    "affinity": 0,
+    "perLevel": 0,
+    "perFeed": 0,
+    "interval": 0,
+    "lossPerFeed": 0
+   },
+   "centipede": {
+    "method": "Knockout",
+    "food": "Prey",
+    "affinity": 800,
+    "perLevel": 14,
+    "perFeed": 130,
+    "interval": 12,
+    "lossPerFeed": 0.013
+   },
+   "millipede": {
+    "method": "Trust",
+    "food": "Leaf litter",
+    "affinity": 600,
+    "perLevel": 10,
+    "perFeed": 110,
+    "interval": 12,
+    "lossPerFeed": 0.01
+   },
+   "scorpion": {
+    "method": "Knockout",
+    "food": "Prey",
+    "affinity": 900,
+    "perLevel": 16,
+    "perFeed": 145,
+    "interval": 14,
+    "lossPerFeed": 0.012
+   },
+   "dragonfly": {
+    "method": "Challenge",
+    "food": "Flying prey",
+    "affinity": 500,
+    "perLevel": 11,
+    "perFeed": 110,
+    "interval": 10,
+    "lossPerFeed": 0.012
+   },
+   "roach": {
+    "method": "Trust",
+    "food": "Organic scraps",
+    "affinity": 350,
+    "perLevel": 7,
+    "perFeed": 85,
+    "interval": 8,
+    "lossPerFeed": 0.009
+   },
+   "termite": {
+    "method": "Colony acceptance",
+    "food": "Wood",
+    "affinity": 350,
+    "perLevel": 7,
+    "perFeed": 80,
+    "interval": 9,
+    "lossPerFeed": 0.008
+   },
+   "snail": {
+    "method": "Trust",
+    "food": "Leaves",
+    "affinity": 500,
+    "perLevel": 8,
+    "perFeed": 100,
+    "interval": 12,
+    "lossPerFeed": 0.008
+   }
+  },
+  "species": {
+   "ant.leafcutter": {
+    "food": "Fungal food"
+   },
+   "ant.honeypot": {
+    "food": "Honeydew"
+   },
+   "beetle.tiger": {
+    "method": "Challenge",
+    "food": "Small prey"
+   },
+   "beetle.dung": {
+    "food": "Dung"
+   },
+   "spider.jumping": {
+    "method": "Trust",
+    "food": "Small flies"
+   },
+   "spider.orb": {
+    "method": "Trust",
+    "food": "Web-caught prey"
+   },
+   "fly.horse": {
+    "method": "Challenge",
+    "food": "Nectar"
+   },
+   "bee.honey": {
+    "food": "Nectar and pollen"
+   },
+   "wasp.hornet": {
+    "food": "Prey"
+   },
+   "aphid.pea": {
+    "food": "Plant sap / protection"
+   }
+  }
+ }
+}

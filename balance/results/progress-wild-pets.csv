@@ -1,0 +1,193 @@
+species,form,health,bite,players,playersCurve,petWins,seconds,playersDead,petLeft
+spider.wolf,"workbook, even",3.94,3,1,book,100,4.3,1,0.96
+spider.wolf,"workbook, even",3.94,3,2,book,99.9,11.4,2,0.848
+spider.wolf,"workbook, even",3.94,3,3,book,31.9,48.4,1.68,0.138
+spider.wolf,"workbook, even",3.94,3,5,book,0,24.6,0.55,0
+spider.wolf,"workbook, even",3.94,3,1,game,100,5.5,1,0.934
+spider.wolf,"workbook, even",3.94,3,2,game,95,25.4,1.95,0.638
+spider.wolf,"workbook, even",3.94,3,3,game,2.3,38.7,0.82,0.007
+spider.wolf,"workbook, even",3.94,3,5,game,0,18.6,0.07,0
+spider.wolf,"workbook, all for fighting",6.88,5.2,1,book,100,2.3,1,0.987
+spider.wolf,"workbook, all for fighting",6.88,5.2,2,book,100,5.6,2,0.954
+spider.wolf,"workbook, all for fighting",6.88,5.2,3,book,99.5,13.3,2.99,0.865
+spider.wolf,"workbook, all for fighting",6.88,5.2,5,book,3.9,49.5,1.36,0.014
+spider.wolf,"workbook, all for fighting",6.88,5.2,1,game,100,3,1,0.98
+spider.wolf,"workbook, all for fighting",6.88,5.2,2,game,100,7,2,0.932
+spider.wolf,"workbook, all for fighting",6.88,5.2,3,game,97,22.4,2.94,0.73
+spider.wolf,"workbook, all for fighting",6.88,5.2,5,game,0,37.9,0.9,0
+spider.wolf,one percent a level,3,3,1,book,100,4.3,1,0.946
+spider.wolf,one percent a level,3,3,2,book,100,9.7,2,0.822
+spider.wolf,one percent a level,3,3,3,book,61.4,30.2,2.25,0.262
+spider.wolf,one percent a level,3,3,5,book,0,18.7,0.59,0
+spider.wolf,one percent a level,3,3,1,game,100,5.5,1,0.915
+spider.wolf,one percent a level,3,3,2,game,99.6,14.6,1.99,0.691
+spider.wolf,one percent a level,3,3,3,game,9.4,28.3,0.95,0.022
+spider.wolf,one percent a level,3,3,5,game,0,14,0.05,0
+spider.wolf,"one percent a level, half counts",2,2,1,book,100,5.3,1,0.902
+spider.wolf,"one percent a level, half counts",2,2,2,book,99.9,14.1,2,0.644
+spider.wolf,"one percent a level, half counts",2,2,3,book,6.8,24.1,0.92,0.011
+spider.wolf,"one percent a level, half counts",2,2,5,book,0,12.1,0.07,0
+spider.wolf,"one percent a level, half counts",2,2,1,game,100,6.6,1,0.868
+spider.wolf,"one percent a level, half counts",2,2,2,game,96.2,19.4,1.94,0.47
+spider.wolf,"one percent a level, half counts",2,2,3,game,0.3,19.2,0.37,0
+spider.wolf,"one percent a level, half counts",2,2,5,game,0,10.7,0.01,0
+spider.wolf,"one percent a level, cap 1.25",1.25,1.25,1,book,100,9.5,1,0.711
+spider.wolf,"one percent a level, cap 1.25",1.25,1.25,2,book,14.6,20.3,0.76,0.021
+spider.wolf,"one percent a level, cap 1.25",1.25,1.25,3,book,0,11.5,0.05,0
+spider.wolf,"one percent a level, cap 1.25",1.25,1.25,5,book,0,6.9,0,0
+spider.wolf,"one percent a level, cap 1.25",1.25,1.25,1,game,100,10.1,1,0.668
+spider.wolf,"one percent a level, cap 1.25",1.25,1.25,2,game,5,17.8,0.57,0.005
+spider.wolf,"one percent a level, cap 1.25",1.25,1.25,3,game,0,10.4,0.02,0
+spider.wolf,"one percent a level, cap 1.25",1.25,1.25,5,game,0,6.2,0,0
+spider.wolf,levels count for nothing,1,1,1,book,100,11.5,1,0.567
+spider.wolf,levels count for nothing,1,1,2,book,0.5,14.1,0.21,0.001
+spider.wolf,levels count for nothing,1,1,3,book,0,9.1,0,0
+spider.wolf,levels count for nothing,1,1,5,book,0,5.4,0,0
+spider.wolf,levels count for nothing,1,1,1,game,91.7,16.5,0.92,0.252
+spider.wolf,levels count for nothing,1,1,2,game,0,11.3,0,0
+spider.wolf,levels count for nothing,1,1,3,game,0,7.5,0,0
+spider.wolf,levels count for nothing,1,1,5,game,0,4.5,0,0
+beetle.stag,"workbook, even",3.94,3,1,book,100,4.4,1,0.976
+beetle.stag,"workbook, even",3.94,3,2,book,89.4,36.6,1.84,0.729
+beetle.stag,"workbook, even",3.94,3,3,book,3.9,74.6,0.75,0.018
+beetle.stag,"workbook, even",3.94,3,5,book,0,40.9,0.49,0
+beetle.stag,"workbook, even",3.94,3,1,game,100,6.9,1,0.953
+beetle.stag,"workbook, even",3.94,3,2,game,56.6,77.2,1.39,0.32
+beetle.stag,"workbook, even",3.94,3,3,game,0,53.9,0.26,0
+beetle.stag,"workbook, even",3.94,3,5,game,0,31.4,0.06,0
+beetle.stag,"workbook, all for fighting",6.88,5.2,1,book,100,2,1,0.995
+beetle.stag,"workbook, all for fighting",6.88,5.2,2,book,99.8,7,2,0.969
+beetle.stag,"workbook, all for fighting",6.88,5.2,3,book,71.1,61,2.39,0.593
+beetle.stag,"workbook, all for fighting",6.88,5.2,5,book,0,79,0.97,0
+beetle.stag,"workbook, all for fighting",6.88,5.2,1,game,100,3.1,1,0.989
+beetle.stag,"workbook, all for fighting",6.88,5.2,2,game,98,12.9,1.96,0.924
+beetle.stag,"workbook, all for fighting",6.88,5.2,3,game,32.6,92.5,1.51,0.223
+beetle.stag,"workbook, all for fighting",6.88,5.2,5,game,0,61.2,0.63,0
+beetle.stag,one percent a level,3,3,1,book,100,4.3,1,0.97
+beetle.stag,one percent a level,3,3,2,book,92.7,18.8,1.86,0.782
+beetle.stag,one percent a level,3,3,3,book,4,55.7,0.76,0.021
+beetle.stag,one percent a level,3,3,5,book,0,30.8,0.42,0
+beetle.stag,one percent a level,3,3,1,game,100,6.5,1,0.942
+beetle.stag,one percent a level,3,3,2,game,75.7,34.4,1.53,0.518
+beetle.stag,one percent a level,3,3,3,game,0.1,41.5,0.3,0.001
+beetle.stag,one percent a level,3,3,5,game,0,23.8,0.03,0
+beetle.stag,"one percent a level, half counts",2,2,1,book,100,6.5,1,0.931
+beetle.stag,"one percent a level, half counts",2,2,2,book,73.6,32.5,1.49,0.451
+beetle.stag,"one percent a level, half counts",2,2,3,book,0,34.5,0.3,0
+beetle.stag,"one percent a level, half counts",2,2,5,book,0,20.2,0.03,0
+beetle.stag,"one percent a level, half counts",2,2,1,game,100,7.9,1,0.905
+beetle.stag,"one percent a level, half counts",2,2,2,game,50.2,40,1.04,0.218
+beetle.stag,"one percent a level, half counts",2,2,3,game,0,28.3,0.01,0
+beetle.stag,"one percent a level, half counts",2,2,5,game,0,18.2,0,0
+beetle.stag,"one percent a level, cap 1.25",1.25,1.25,1,book,99.8,12.3,1,0.768
+beetle.stag,"one percent a level, cap 1.25",1.25,1.25,2,book,0.9,27.7,0.06,0.002
+beetle.stag,"one percent a level, cap 1.25",1.25,1.25,3,book,0,18.6,0,0
+beetle.stag,"one percent a level, cap 1.25",1.25,1.25,5,book,0,12,0,0
+beetle.stag,"one percent a level, cap 1.25",1.25,1.25,1,game,99.6,13.7,1,0.72
+beetle.stag,"one percent a level, cap 1.25",1.25,1.25,2,game,0.2,25.3,0.04,0.001
+beetle.stag,"one percent a level, cap 1.25",1.25,1.25,3,game,0,17.1,0,0
+beetle.stag,"one percent a level, cap 1.25",1.25,1.25,5,game,0,10.9,0,0
+beetle.stag,levels count for nothing,1,1,1,book,96.9,18.4,0.97,0.565
+beetle.stag,levels count for nothing,1,1,2,book,0,21.7,0,0
+beetle.stag,levels count for nothing,1,1,3,book,0,14.8,0,0
+beetle.stag,levels count for nothing,1,1,5,book,0,9.7,0,0
+beetle.stag,levels count for nothing,1,1,1,game,49.7,30.5,0.5,0.141
+beetle.stag,levels count for nothing,1,1,2,game,0,18.4,0,0
+beetle.stag,levels count for nothing,1,1,3,game,0,12.6,0,0
+beetle.stag,levels count for nothing,1,1,5,game,0,8,0,0
+scorpion.bark,"workbook, even",3.94,3,1,book,100,5.1,1,0.951
+scorpion.bark,"workbook, even",3.94,3,2,book,95,22.8,1.95,0.711
+scorpion.bark,"workbook, even",3.94,3,3,book,3.3,43.3,0.81,0.013
+scorpion.bark,"workbook, even",3.94,3,5,book,0,22,0.32,0
+scorpion.bark,"workbook, even",3.94,3,1,game,100,7.1,1,0.914
+scorpion.bark,"workbook, even",3.94,3,2,game,59.8,47.6,1.48,0.267
+scorpion.bark,"workbook, even",3.94,3,3,game,0,29.9,0.22,0
+scorpion.bark,"workbook, even",3.94,3,5,game,0,17.2,0,0
+scorpion.bark,"workbook, all for fighting",6.88,5.2,1,book,100,2.8,1,0.985
+scorpion.bark,"workbook, all for fighting",6.88,5.2,2,book,100,6.9,2,0.943
+scorpion.bark,"workbook, all for fighting",6.88,5.2,3,book,97.2,20.4,2.93,0.772
+scorpion.bark,"workbook, all for fighting",6.88,5.2,5,book,0.4,42.7,0.89,0.001
+scorpion.bark,"workbook, all for fighting",6.88,5.2,1,game,100,4.3,1,0.971
+scorpion.bark,"workbook, all for fighting",6.88,5.2,2,game,100,10.3,2,0.897
+scorpion.bark,"workbook, all for fighting",6.88,5.2,3,game,82.8,36.2,2.59,0.473
+scorpion.bark,"workbook, all for fighting",6.88,5.2,5,game,0,32.7,0.48,0
+scorpion.bark,one percent a level,3,3,1,book,100,5,1,0.934
+scorpion.bark,one percent a level,3,3,2,book,99.4,12.4,1.99,0.762
+scorpion.bark,one percent a level,3,3,3,book,34.3,30.3,1.5,0.108
+scorpion.bark,one percent a level,3,3,5,book,0,16.6,0.29,0
+scorpion.bark,one percent a level,3,3,1,game,100,7.1,1,0.884
+scorpion.bark,one percent a level,3,3,2,game,93.5,20.2,1.89,0.527
+scorpion.bark,one percent a level,3,3,3,game,0.7,22.8,0.31,0.001
+scorpion.bark,one percent a level,3,3,5,game,0,13.1,0,0
+scorpion.bark,"one percent a level, half counts",2,2,1,book,100,7.1,1,0.863
+scorpion.bark,"one percent a level, half counts",2,2,2,book,93.7,19.5,1.9,0.463
+scorpion.bark,"one percent a level, half counts",2,2,3,book,1,19.3,0.32,0.001
+scorpion.bark,"one percent a level, half counts",2,2,5,book,0,11.2,0,0
+scorpion.bark,"one percent a level, half counts",2,2,1,game,100,8.7,1,0.816
+scorpion.bark,"one percent a level, half counts",2,2,2,game,74.9,23.5,1.59,0.251
+scorpion.bark,"one percent a level, half counts",2,2,3,game,0,16.5,0.1,0
+scorpion.bark,"one percent a level, half counts",2,2,5,game,0,10,0,0
+scorpion.bark,"one percent a level, cap 1.25",1.25,1.25,1,book,100,11.8,1,0.622
+scorpion.bark,"one percent a level, cap 1.25",1.25,1.25,2,book,0.2,16.8,0.27,0
+scorpion.bark,"one percent a level, cap 1.25",1.25,1.25,3,book,0,10.7,0,0
+scorpion.bark,"one percent a level, cap 1.25",1.25,1.25,5,book,0,6.4,0,0
+scorpion.bark,"one percent a level, cap 1.25",1.25,1.25,1,game,100,12.5,1,0.566
+scorpion.bark,"one percent a level, cap 1.25",1.25,1.25,2,game,0.2,14.8,0.17,0
+scorpion.bark,"one percent a level, cap 1.25",1.25,1.25,3,game,0,9.7,0,0
+scorpion.bark,"one percent a level, cap 1.25",1.25,1.25,5,game,0,5.9,0,0
+scorpion.bark,levels count for nothing,1,1,1,book,99.5,14.5,0.99,0.42
+scorpion.bark,levels count for nothing,1,1,2,book,0,12.8,0.03,0
+scorpion.bark,levels count for nothing,1,1,3,book,0,8.5,0,0
+scorpion.bark,levels count for nothing,1,1,5,book,0,5.2,0,0
+scorpion.bark,levels count for nothing,1,1,1,game,65.4,19.4,0.66,0.148
+scorpion.bark,levels count for nothing,1,1,2,game,0,10.5,0,0
+scorpion.bark,levels count for nothing,1,1,3,game,0,7,0,0
+scorpion.bark,levels count for nothing,1,1,5,game,0,4.5,0,0
+ant.fire.red,"workbook, even",3.94,3,1,book,100,8.5,1,0.875
+ant.fire.red,"workbook, even",3.94,3,2,book,21.8,46.5,0.9,0.073
+ant.fire.red,"workbook, even",3.94,3,3,book,0,23.9,0.06,0
+ant.fire.red,"workbook, even",3.94,3,5,book,0,14.6,0,0
+ant.fire.red,"workbook, even",3.94,3,1,game,99,12.4,0.99,0.779
+ant.fire.red,"workbook, even",3.94,3,2,game,0.6,30.1,0.11,0.001
+ant.fire.red,"workbook, even",3.94,3,3,game,0,19.5,0,0
+ant.fire.red,"workbook, even",3.94,3,5,game,0,12.2,0,0
+ant.fire.red,"workbook, all for fighting",6.88,5.2,1,book,100,5.1,1,0.957
+ant.fire.red,"workbook, all for fighting",6.88,5.2,2,book,99.9,12,2,0.855
+ant.fire.red,"workbook, all for fighting",6.88,5.2,3,book,53.1,41.9,1.84,0.219
+ant.fire.red,"workbook, all for fighting",6.88,5.2,5,book,0,26.2,0.15,0
+ant.fire.red,"workbook, all for fighting",6.88,5.2,1,game,100,6.9,1,0.929
+ant.fire.red,"workbook, all for fighting",6.88,5.2,2,game,97.4,20.2,1.95,0.698
+ant.fire.red,"workbook, all for fighting",6.88,5.2,3,game,5.9,36.4,0.45,0.015
+ant.fire.red,"workbook, all for fighting",6.88,5.2,5,game,0,21.1,0,0
+ant.fire.red,one percent a level,3,3,1,book,100,8.4,1,0.837
+ant.fire.red,one percent a level,3,3,2,book,74.5,23.4,1.57,0.304
+ant.fire.red,one percent a level,3,3,3,book,0,18.3,0.1,0
+ant.fire.red,one percent a level,3,3,5,book,0,11.1,0,0
+ant.fire.red,one percent a level,3,3,1,game,100,11.7,1,0.73
+ant.fire.red,one percent a level,3,3,2,game,12.2,23.6,0.46,0.016
+ant.fire.red,one percent a level,3,3,3,game,0,14.8,0.01,0
+ant.fire.red,one percent a level,3,3,5,game,0,9.2,0,0
+ant.fire.red,"one percent a level, half counts",2,2,1,book,100,11.5,1,0.683
+ant.fire.red,"one percent a level, half counts",2,2,2,book,4.3,20.2,0.35,0.004
+ant.fire.red,"one percent a level, half counts",2,2,3,book,0,12.7,0,0
+ant.fire.red,"one percent a level, half counts",2,2,5,book,0,7.8,0,0
+ant.fire.red,"one percent a level, half counts",2,2,1,game,100,14,1,0.578
+ant.fire.red,"one percent a level, half counts",2,2,2,game,0,17,0.08,0
+ant.fire.red,"one percent a level, half counts",2,2,3,game,0,11.4,0,0
+ant.fire.red,"one percent a level, half counts",2,2,5,game,0,6.9,0,0
+ant.fire.red,"one percent a level, cap 1.25",1.25,1.25,1,book,78.1,18.8,0.78,0.157
+ant.fire.red,"one percent a level, cap 1.25",1.25,1.25,2,book,0,11,0,0
+ant.fire.red,"one percent a level, cap 1.25",1.25,1.25,3,book,0,7.4,0,0
+ant.fire.red,"one percent a level, cap 1.25",1.25,1.25,5,book,0,4.6,0,0
+ant.fire.red,"one percent a level, cap 1.25",1.25,1.25,1,game,49.9,19,0.5,0.081
+ant.fire.red,"one percent a level, cap 1.25",1.25,1.25,2,game,0,10.1,0,0
+ant.fire.red,"one percent a level, cap 1.25",1.25,1.25,3,game,0,6.7,0,0
+ant.fire.red,"one percent a level, cap 1.25",1.25,1.25,5,game,0,4.4,0,0
+ant.fire.red,levels count for nothing,1,1,1,book,13.7,17.9,0.14,0.015
+ant.fire.red,levels count for nothing,1,1,2,book,0,8.9,0,0
+ant.fire.red,levels count for nothing,1,1,3,book,0,5.8,0,0
+ant.fire.red,levels count for nothing,1,1,5,book,0,3.8,0,0
+ant.fire.red,levels count for nothing,1,1,1,game,0.5,15,0.01,0.001
+ant.fire.red,levels count for nothing,1,1,2,game,0,7.3,0,0
+ant.fire.red,levels count for nothing,1,1,3,game,0,4.9,0,0
+ant.fire.red,levels count for nothing,1,1,5,game,0,3,0,0

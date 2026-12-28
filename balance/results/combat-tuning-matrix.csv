@@ -1,0 +1,73 @@
+ruleSet,wins,v Red Worker,v Southern Worker,v Tropical Worker,v Black Worker,v Red Soldier,v Southern Soldier,v Tropical Soldier,v Black Soldier,v Red Flyer,v Southern Flyer,v Tropical Flyer,v Black Flyer
+"live, before",Red Worker,48.9,94.3,6.6,17,0,0,0,0,100,100,100,100
+"live, before",Southern Worker,5.7,50.3,0.5,1.3,0,0,0,0,100,100,100,100
+"live, before",Tropical Worker,93.4,99.5,50,72.2,0,0,0,0,100,100,100,100
+"live, before",Black Worker,83,98.7,27.8,49.1,0,0,0,0,100,100,100,100
+"live, before",Red Soldier,100,100,100,100,50,97,7.7,26.3,100,100,100,100
+"live, before",Southern Soldier,100,100,100,100,3,47,0.2,1.2,100,100,100,100
+"live, before",Tropical Soldier,100,100,100,100,92.3,99.8,50.7,77.6,100,100,100,100
+"live, before",Black Soldier,100,100,100,100,73.7,98.8,22.4,53.3,100,100,100,100
+"live, before",Red Flyer,0,0,0,0,0,0,0,0,52.9,94.4,5.4,26.4
+"live, before",Southern Flyer,0,0,0,0,0,0,0,0,5.6,50.8,0,0.9
+"live, before",Tropical Flyer,0,0,0,0,0,0,0,0,94.7,100,50.1,85.3
+"live, before",Black Flyer,0,0,0,0,0,0,0,0,73.5,99.1,14.7,49.4
+"live, after",Red Worker,50,46.5,49.3,39.5,0,0,0,0,100,100,100,100
+"live, after",Southern Worker,53.5,50.4,53,39.8,0,0,0,0,100,100,100,100
+"live, after",Tropical Worker,50.7,47.1,52.8,38,0,0,0,0,100,100,100,100
+"live, after",Black Worker,60.5,60.2,62,52.9,0,0,0,0,100,100,100,100
+"live, after",Red Soldier,100,100,100,100,46,47.2,45.9,50.5,100,100,100,100
+"live, after",Southern Soldier,100,100,100,100,52.8,49,52.1,50.7,100,100,100,100
+"live, after",Tropical Soldier,100,100,100,100,54,47.9,52.1,56.9,100,100,100,100
+"live, after",Black Soldier,100,100,100,100,49.6,49.3,43.1,47.9,100,100,100,100
+"live, after",Red Flyer,0,0,0,0,0,0,0,0,47.5,46.7,58.5,53.9
+"live, after",Southern Flyer,0,0,0,0,0,0,0,0,53.3,51,58,60.6
+"live, after",Tropical Flyer,0,0,0,0,0,0,0,0,41.5,42,49.1,50.2
+"live, after",Black Flyer,0,0,0,0,0,0,0,0,46,39.3,49.8,52.6
+"live with armor, before",Red Worker,50.1,100,0,0.1,0,0,0,0,100,100,100,100
+"live with armor, before",Southern Worker,0,49.6,0,0,0,0,0,0,99.9,100,32.6,14.4
+"live with armor, before",Tropical Worker,100,100,50.4,37.1,0,0,0,0,100,100,100,100
+"live with armor, before",Black Worker,99.9,100,62.9,51.3,0,0,0,0,100,100,100,100
+"live with armor, before",Red Soldier,100,100,100,100,49.6,99.9,0.1,0,100,100,100,100
+"live with armor, before",Southern Soldier,100,100,100,100,0.1,52.3,0,0,100,100,100,100
+"live with armor, before",Tropical Soldier,100,100,100,100,99.9,100,46.9,23.9,100,100,100,100
+"live with armor, before",Black Soldier,100,100,100,100,100,100,76.1,51.3,100,100,100,100
+"live with armor, before",Red Flyer,0,0.1,0,0,0,0,0,0,50.4,100,0,0.5
+"live with armor, before",Southern Flyer,0,0,0,0,0,0,0,0,0,53.3,0,0
+"live with armor, before",Tropical Flyer,0,67.4,0,0,0,0,0,0,100,100,49.4,48.8
+"live with armor, before",Black Flyer,0,85.5,0,0,0,0,0,0,99.5,100,51.3,49.8
+"live with armor, after",Red Worker,48.9,63,59.7,53.1,0,0,0,0,100,100,100,100
+"live with armor, after",Southern Worker,37,49,45.8,43.7,0,0,0,0,100,100,100,100
+"live with armor, after",Tropical Worker,40.3,54.2,49.6,48.1,0,0,0,0,100,100,100,100
+"live with armor, after",Black Worker,46.8,56.3,51.9,51.6,0,0,0,0,100,100,100,100
+"live with armor, after",Red Soldier,100,100,100,100,47.9,60.9,50.3,30.1,100,100,100,100
+"live with armor, after",Southern Soldier,100,100,100,100,39,48,34.4,19,100,100,100,100
+"live with armor, after",Tropical Soldier,100,100,100,100,49.8,65.6,48.4,34.1,100,100,100,100
+"live with armor, after",Black Soldier,100,100,100,100,69.9,81,65.8,51.6,100,100,100,100
+"live with armor, after",Red Flyer,0,0,0,0,0,0,0,0,52.4,60.6,70,72.8
+"live with armor, after",Southern Flyer,0,0,0,0,0,0,0,0,39.4,50.1,54.8,58.2
+"live with armor, after",Tropical Flyer,0,0,0,0,0,0,0,0,29.9,45.2,50.4,52.3
+"live with armor, after",Black Flyer,0,0,0,0,0,0,0,0,27.3,41.8,47.8,50.1
+"workbook, before",Red Worker,51.2,90,19.3,17.1,0.1,0.6,0,0,85.5,98.8,57.5,55.2
+"workbook, before",Southern Worker,10.1,49.9,2.1,2.3,0,0.1,0,0,45.4,86,14.7,15.6
+"workbook, before",Tropical Worker,80.7,97.9,50.8,48.6,0.6,8.1,0,0.2,96.8,99.7,84.5,82.2
+"workbook, before",Black Worker,83,97.8,51.4,53.1,0.4,7.8,0,0.1,96.3,99.7,83.3,83.9
+"workbook, before",Red Soldier,99.9,100,99.4,99.6,49.3,87.8,19.4,18.3,100,100,100,100
+"workbook, before",Southern Soldier,99.4,99.9,92,92.2,12.2,50.1,3,2.9,99.9,100,99.1,99.4
+"workbook, before",Tropical Soldier,100,100,100,100,80.6,97,51.3,49.3,100,100,100,100
+"workbook, before",Black Soldier,100,100,99.8,99.9,81.7,97.1,50.7,50.9,100,100,100,100
+"workbook, before",Red Flyer,14.5,54.6,3.2,3.6,0,0.1,0,0,50.4,89.2,15.6,22.6
+"workbook, before",Southern Flyer,1.2,13.9,0.3,0.3,0,0,0,0,10.8,50.4,2.6,2.5
+"workbook, before",Tropical Flyer,42.6,85.3,15.5,16.7,0,0.9,0,0,84.5,97.4,47.2,49.5
+"workbook, before",Black Flyer,44.8,84.5,17.8,16.1,0,0.6,0,0,77.4,97.5,50.5,48
+"workbook, after",Red Worker,46.2,50.1,47.2,46.1,0,0,0.1,0.1,87.3,86.1,84.8,82.6
+"workbook, after",Southern Worker,49.9,50.9,45.5,43.9,0,0,0.1,0,88.5,87,82.7,81.8
+"workbook, after",Tropical Worker,52.9,54.4,50.5,46.9,0,0,0.1,0,87.8,85.5,83.3,80.9
+"workbook, after",Black Worker,53.9,56,53.1,51.3,0.3,0,0.1,0,89.1,87.8,84.3,79.9
+"workbook, after",Red Soldier,100,100,100,99.8,50.5,50.5,49.8,49.2,100,100,100,100
+"workbook, after",Southern Soldier,100,100,100,100,49.5,50.4,48.3,45.3,100,100,100,100
+"workbook, after",Tropical Soldier,99.9,99.9,99.9,99.9,50.1,51.7,49.9,49.2,100,100,100,100
+"workbook, after",Black Soldier,99.9,100,100,100,50.8,54.6,50.8,50.6,100,100,100,100
+"workbook, after",Red Flyer,12.7,11.5,12.3,10.9,0,0,0,0,50.5,50.7,48,45.7
+"workbook, after",Southern Flyer,14,13.1,14.6,12.3,0,0,0,0,49.4,47.6,49.9,45.3
+"workbook, after",Tropical Flyer,15.3,17.4,16.7,15.8,0,0,0,0,52,50.2,48.6,48.8
+"workbook, after",Black Flyer,17.4,18.2,19.1,20.1,0,0,0,0,54.4,54.7,51.3,50.7

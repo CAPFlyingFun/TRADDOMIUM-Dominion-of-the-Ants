@@ -1,0 +1,65 @@
+ruleSet,caste,she,turnsAt,from Red Imported,from Southern,from Tropical,from Black Imported
+"live, before",worker,Red Imported,0.3,,97.9,98.3,95.9
+"live, before",worker,Red Imported,1,,100,100,100
+"live, before",worker,Southern,0.3,100,,100,100
+"live, before",worker,Southern,1,100,,100,100
+"live, before",worker,Tropical,0.3,99.6,82.4,,14.7
+"live, before",worker,Tropical,1,100,100,,100
+"live, before",worker,Black Imported,0.3,99.3,69.6,100,
+"live, before",worker,Black Imported,1,100,100,100,
+"live, before",soldier,Red Imported,0.3,,26.3,99.4,99.9
+"live, before",soldier,Red Imported,1,,100,100,100
+"live, before",soldier,Southern,0.3,100,,100,100
+"live, before",soldier,Southern,1,100,,100,100
+"live, before",soldier,Tropical,0.3,82.3,70.6,,29.3
+"live, before",soldier,Tropical,1,100,100,,100
+"live, before",soldier,Black Imported,0.3,91.7,86.7,71.7,
+"live, before",soldier,Black Imported,1,100,100,100,
+"live, after",worker,Red Imported,0.3,,99.9,95.9,95.4
+"live, after",worker,Red Imported,1,,100,100,100
+"live, after",worker,Southern,0.3,100,,100,99.8
+"live, after",worker,Southern,1,100,,100,100
+"live, after",worker,Tropical,0.3,100,99.8,,17.3
+"live, after",worker,Tropical,1,100,100,,100
+"live, after",worker,Black Imported,0.3,100,99.5,99.6,
+"live, after",worker,Black Imported,1,100,100,100,
+"live, after",soldier,Red Imported,0.3,,10.1,98.7,100
+"live, after",soldier,Red Imported,1,,100,100,100
+"live, after",soldier,Southern,0.3,100,,100,100
+"live, after",soldier,Southern,1,100,,100,100
+"live, after",soldier,Tropical,0.3,35.5,33.4,,32.6
+"live, after",soldier,Tropical,1,100,100,,100
+"live, after",soldier,Black Imported,0.3,71.7,72.2,97.5,
+"live, after",soldier,Black Imported,1,100,100,100,
+"workbook, before",worker,Red Imported,0.3,,3.2,37.1,47.7
+"workbook, before",worker,Red Imported,1,,0,100,100
+"workbook, before",worker,Southern,0.3,54.3,,86.9,92.4
+"workbook, before",worker,Southern,1,100,,100,100
+"workbook, before",worker,Tropical,0.3,6.3,0,,30.7
+"workbook, before",worker,Tropical,1,0.1,0,,100
+"workbook, before",worker,Black Imported,0.3,4.1,0,11.8,
+"workbook, before",worker,Black Imported,1,0,0,0.1,
+"workbook, before",soldier,Red Imported,0.3,,2.8,31.9,40.4
+"workbook, before",soldier,Red Imported,1,,0,100,100
+"workbook, before",soldier,Southern,0.3,47.3,,69,80.6
+"workbook, before",soldier,Southern,1,100,,100,100
+"workbook, before",soldier,Tropical,0.3,7.4,0.4,,23.9
+"workbook, before",soldier,Tropical,1,0.2,0,,100
+"workbook, before",soldier,Black Imported,0.3,3.3,0,13.3,
+"workbook, before",soldier,Black Imported,1,0,0,0,
+"workbook, after",worker,Red Imported,0.3,,6.6,33.4,41.5
+"workbook, after",worker,Red Imported,1,,0,100,100
+"workbook, after",worker,Southern,0.3,45.3,,64.4,75.1
+"workbook, after",worker,Southern,1,100,,100,100
+"workbook, after",worker,Tropical,0.3,10,7.1,,27.3
+"workbook, after",worker,Tropical,1,0,0,,100
+"workbook, after",worker,Black Imported,0.3,7.8,5.2,13,
+"workbook, after",worker,Black Imported,1,0,0,0,
+"workbook, after",soldier,Red Imported,0.3,,8,30,37
+"workbook, after",soldier,Red Imported,1,,0,100,100
+"workbook, after",soldier,Southern,0.3,38.2,,57.4,67
+"workbook, after",soldier,Southern,1,100,,100,100
+"workbook, after",soldier,Tropical,0.3,10.6,9.5,,26.6
+"workbook, after",soldier,Tropical,1,0.1,0,,100
+"workbook, after",soldier,Black Imported,0.3,9.9,5.3,11.1,
+"workbook, after",soldier,Black Imported,1,0,0,0.1,

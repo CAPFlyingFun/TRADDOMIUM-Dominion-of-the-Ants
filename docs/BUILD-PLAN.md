@@ -141,8 +141,9 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.73 The colony gathers** | Nestmates see what lies near the nest and mark it for each other: a dead worm, seeds, honeydew, water. They come back until nothing is left, whether anybody looks or not. The workers who go with a young ant gather too while she needs no help, and come at once when she calls. A pool of water in every food store | Joshua, December 28 |
 | **v3.0.74 Tidying the store** | Food that was handed in can be picked up again and laid down somewhere better. It stays the nest’s and counts once | Joshua, December 28 |
 | **v3.0.75 The balance study** | Nothing in the game changes. All four stat sheets side by side, a battle simulator that works them out a thousand times each, and one report to decide by | Joshua, December 28 |
-| **v3.0.76 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
-| **v3.0.77 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
+| **v3.0.76 The command wheel** | A crosshair that shows what she looks at, and a ring of round buttons: who is meant, and what they are to do. Follow, stay, move there, attack, gather, regroup, resume, and four modes that last. Help stays the colony’s emergency call | Joshua, December 28 |
+| **v3.0.77 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
+| **v3.0.78 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 

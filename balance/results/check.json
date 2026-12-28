@@ -1,0 +1,155 @@
+{
+ "study": "A second opinion",
+ "says": "The main results from another, much simpler simulator, and what kind of chance makes a duel less one-sided. Half of the draws to each.",
+ "hypothetical": [
+  "any fight between two ants"
+ ],
+ "battlesPerMatchup": 10000,
+ "game": "3.0.72",
+ "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
+ "tables": {
+  "same": [
+   {
+    "fight": "Worker v Worker",
+    "winsHere": 49.8,
+    "winsInTheStudy": 50,
+    "apart": 0.2,
+    "secondsHere": 58.9
+   },
+   {
+    "fight": "Soldier v Worker",
+    "winsHere": 100,
+    "winsInTheStudy": 100,
+    "apart": 0,
+    "secondsHere": 27.9
+   },
+   {
+    "fight": "Worker v Flyer",
+    "winsHere": 100,
+    "winsInTheStudy": 100,
+    "apart": 0,
+    "secondsHere": 39.5
+   },
+   {
+    "fight": "5 % more health v none",
+    "winsHere": 71.2,
+    "winsInTheStudy": 73.3,
+    "apart": 2.1,
+    "secondsHere": 64.5
+   },
+   {
+    "fight": "5 % more bite v none",
+    "winsHere": 75.6,
+    "winsInTheStudy": 76.7,
+    "apart": 1.1,
+    "secondsHere": 50.3
+   },
+   {
+    "fight": "workbook’s Red v Southern",
+    "winsHere": 91.8,
+    "winsInTheStudy": 94.3,
+    "apart": 2.5,
+    "secondsHere": 40.6
+   },
+   {
+    "fight": "workbook’s Red v Tropical",
+    "winsHere": 6.9,
+    "winsInTheStudy": 6.6,
+    "apart": 0.3,
+    "secondsHere": 45.7
+   },
+   {
+    "fight": "proposed: Red v Southern",
+    "winsHere": 46.1,
+    "winsInTheStudy": 46.5,
+    "apart": 0.4,
+    "secondsHere": 41.3
+   },
+   {
+    "fight": "proposed: Red v Tropical",
+    "winsHere": 49,
+    "winsInTheStudy": 49.3,
+    "apart": 0.3,
+    "secondsHere": 48.4
+   },
+   {
+    "fight": "proposed: Red v Black",
+    "winsHere": 36.4,
+    "winsInTheStudy": 39.5,
+    "apart": 3.1,
+    "secondsHere": 59.3
+   },
+   {
+    "fight": "proposed: Southern v Tropical",
+    "winsHere": 52.7,
+    "winsInTheStudy": 53,
+    "apart": 0.3,
+    "secondsHere": 51.4
+   },
+   {
+    "fight": "proposed: Southern v Black",
+    "winsHere": 40.1,
+    "winsInTheStudy": 39.8,
+    "apart": 0.3,
+    "secondsHere": 63.5
+   },
+   {
+    "fight": "proposed: Tropical v Black",
+    "winsHere": 39.6,
+    "winsInTheStudy": 38,
+    "apart": 1.6,
+    "secondsHere": 81.3
+   }
+  ],
+  "chance": [
+   {
+    "kind": "every bite lands, as in the game today",
+    "fivePercentMoreBiteWins": 98.4,
+    "fivePercentMoreHealthWins": 99.8,
+    "mostOneSidedPairOfTheProposedFour": 99.9,
+    "thatPair": "Black over Southern",
+    "seconds": 37.4
+   },
+   {
+    "kind": "each bite up to 20 % more or less",
+    "fivePercentMoreBiteWins": 94.2,
+    "fivePercentMoreHealthWins": 93.1,
+    "mostOneSidedPairOfTheProposedFour": 97.1,
+    "thatPair": "Black over Southern",
+    "seconds": 37.3
+   },
+   {
+    "kind": "each bite up to 50 % more or less",
+    "fivePercentMoreBiteWins": 77.9,
+    "fivePercentMoreHealthWins": 76.4,
+    "mostOneSidedPairOfTheProposedFour": 83.6,
+    "thatPair": "Black over Southern",
+    "seconds": 36.8
+   },
+   {
+    "kind": "15 % miss, as guessed in the study",
+    "fivePercentMoreBiteWins": 75.6,
+    "fivePercentMoreHealthWins": 71.2,
+    "mostOneSidedPairOfTheProposedFour": 63.6,
+    "thatPair": "Black over Red",
+    "seconds": 58.9
+   },
+   {
+    "kind": "one in eight counts double",
+    "fivePercentMoreBiteWins": 76,
+    "fivePercentMoreHealthWins": 73.6,
+    "mostOneSidedPairOfTheProposedFour": 81.9,
+    "thatPair": "Black over Southern",
+    "seconds": 32.2
+   },
+   {
+    "kind": "15 % miss and one in eight counts double",
+    "fivePercentMoreBiteWins": 66.6,
+    "fivePercentMoreHealthWins": 67.1,
+    "mostOneSidedPairOfTheProposedFour": 58.3,
+    "thatPair": "Black over Tropical",
+    "seconds": 38.5
+   }
+  ]
+ }
+}

@@ -1,0 +1,6 @@
+stage,directHit,venom,venomShare,torporPerSting,herHealth,stingsUntilDead,herTorpor,torporShareOfHers
+hatchling,5.1,40,0.887,30,200,4.4,250,0.12
+juvenile,13.3,40,0.751,30,400,7.5,450,0.067
+adolescent,21.2,40,0.653,30,650,10.6,650,0.046
+subadult,27.4,40,0.593,30,820,12.2,850,0.035
+adult,32,40,0.556,30,1000,13.9,1000,0.03

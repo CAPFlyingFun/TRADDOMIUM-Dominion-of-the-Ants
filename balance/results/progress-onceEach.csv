@@ -1,0 +1,6 @@
+stage,liveHealth,withPoints,times,learnt,bookHealth,bookWithPoints,bookTimes,bookLearnt
+hatchling,150,254.82,1.6988,1.6988,270,334.8,1.24,1.24
+juvenile,290,492.65,1.6988,1.6988,540,669.6,1.24,1.24
+adolescent,450,764.46,1.6988,1.6988,877.5,1088.1,1.24,1.24
+subadult,650,1104.22,1.6988,1.6988,1107,1372.68,1.24,1.24
+adult,725,1231.63,1.6988,1.6988,1350,1674,1.24,1.24

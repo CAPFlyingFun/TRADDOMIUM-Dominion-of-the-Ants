@@ -1,0 +1,29 @@
+field,registry,game,meaning,inIdsJson,groupValues,speciesNot1,castesNot1,stagesNot1,says
+health,health,life/stats.ts:57,same,true,17,43,2,4,The game’s table has caste and stage in it already
+armor,armor,registry only,other,true,18,13,2,4,Registry: a multiplier of nothing yet. Build plan: what a hit is divided by. Workbook: the share of a hit taken away
+combatWeight,,none,none,true,16,42,1,4,"Not the mass the game falls by (settings.ts:149), which is real and in mg"
+stamina,stamina,life/stats.ts:36,same,true,2,6,1,4,The game has 100 for everybody. Caste and stage are in how fast it goes and comes back
+attack,bite,fight/prey.ts:57,same,true,16,34,2,4,Registry: `bite`. The game’s has caste and growth in it already
+speed,speed,ants/kinds.ts:103,same,true,14,31,1,4,"Each caste has a setting of its own, and growth has a line for it"
+flight,,ants/kinds.ts:107,same,false,12,6,2,4,No modifier of its own: the registry’s `speed` counts for the air as well
+carry,carry,carry/weight.ts:15,other,true,15,21,3,4,Milligrams against load units. Caste and growth are in it already
+food,,life/stats.ts:57,same,false,2,1,0,4,"One stomach for food and water, by caste and stage"
+water,,life/stats.ts:57,same,false,1,1,0,4,As food
+torpor,,fight/torpor.ts:23,same,true,17,0,0,4,"There, but null"
+air,,none,none,true,2,0,0,4,She floats. Nothing in the game drowns
+heals,,life/stats.ts:43,same,true,1,0,0,4,"By caste and stage, and no modifier for it"
+recovers,,ants/stamina.ts:41,same,true,5,0,1,0,"By caste and stage, and no modifier for it"
+moveDrain,,ants/stamina.ts:41,same,false,1,0,0,0,"By caste and stage (`rush`), and no modifier for it"
+foodDrain,foodUse,life/needs.ts:37,same,true,1,0,0,0,Registry: `foodUse`. The game has minutes from full to empty instead
+waterDrain,waterUse,life/needs.ts:37,same,true,2,0,0,0,Registry: `waterUse`
+gripDrain,,data/abilities.json grip.drain,same,true,1,0,0,0,The same 2 % a second for everybody
+bleedTaken,,none,none,true,3,0,0,0,
+venomTaken,,registry has `venom`,other,true,4,3,0,0,Registry: how strong HER venom is. Workbook: how much of somebody else’s she feels
+poisonTaken,,none,none,true,5,1,0,0,
+burnTaken,,none,none,true,1,0,0,0,
+shockTaken,,none,none,true,1,0,0,0,
+injuryTaken,,none,none,true,5,0,0,0,
+webTaken,,none,none,true,1,1,0,0,
+torporFadesAwake,,fight/torpor.ts:24,other,true,8,0,0,0,"The game’s place for it is points a second, the workbook’s a share of all a second"
+torporFadesAsleep,,none,none,true,7,0,0,0,The game has one number for both
+torporTaken,,none,none,true,7,0,0,0,

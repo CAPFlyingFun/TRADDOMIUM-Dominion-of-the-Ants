@@ -1,0 +1,41 @@
+ability,stacksPer,attackers,at5,at10,at20,at30,at60,at120,asleepAfter,wakesAfter
+sting,victim,1,0,0,0,0,0,0,,
+sting,victim,2,2,4,7,11,22,43,276.5,337
+sting,victim,3,2,5,9,14,28,57,212.3,337
+sting,victim,5,2,5,10,15,30,60,200.5,337
+sting,victim,8,2,5,10,15,30,60,200.1,337
+sting,attacker,1,0,0,0,0,0,0,,
+sting,attacker,2,2,5,9,14,29,59,202.8,337
+sting,attacker,3,5,10,21,32,65,93,92.2,337
+sting,attacker,5,10,22,44,68,96,78,44.4,337
+sting,attacker,8,19,39,78,100,91,73,25.4,337
+"ko_bite, workbook",victim,1,4,9,17,26,52,95,115.7,337
+"ko_bite, workbook",victim,2,10,20,37,54,99,82,56,338
+"ko_bite, workbook",victim,3,13,26,48,70,96,78,43.4,338
+"ko_bite, workbook",victim,5,18,36,66,96,93,75,31.6,338
+"ko_bite, workbook",victim,8,26,52,93,99,90,72,22.3,338
+"ko_bite, workbook",attacker,1,5,9,18,27,52,95,115.3,338
+"ko_bite, workbook",attacker,2,12,24,49,73,96,78,41.8,338
+"ko_bite, workbook",attacker,3,19,40,80,99,91,73,25.3,337
+"ko_bite, workbook",attacker,5,34,70,100,97,88,70,14.5,338
+"ko_bite, workbook",attacker,8,56,100,98,95,86,68,9,337
+"ko_bite, proposed",victim,1,20,40,79,98,91,73,26.3,337
+"ko_bite, proposed",victim,2,34,69,100,97,88,70,15.4,338
+"ko_bite, proposed",victim,3,45,91,99,96,87,69,11.9,337
+"ko_bite, proposed",victim,5,62,100,98,95,86,68,8.7,338
+"ko_bite, proposed",victim,8,87,100,97,94,85,67,6.4,338
+"ko_bite, proposed",attacker,1,20,40,79,98,91,73,26.4,337
+"ko_bite, proposed",attacker,2,39,80,99,96,87,69,13,338
+"ko_bite, proposed",attacker,3,58,99,98,95,86,68,8.7,337
+"ko_bite, proposed",attacker,5,94,100,97,94,85,67,5.3,337
+"ko_bite, proposed",attacker,8,100,99,96,93,84,66,3.5,338
+"calm sting, proposed",victim,1,13,32,67,93,92,74,30.2,337
+"calm sting, proposed",victim,2,26,54,98,98,89,71,18.7,338
+"calm sting, proposed",victim,3,28,58,100,98,89,71,17.2,339
+"calm sting, proposed",victim,5,29,59,100,98,89,71,16.9,339
+"calm sting, proposed",victim,8,29,59,100,98,89,71,16.8,339
+"calm sting, proposed",attacker,1,15,34,67,94,92,74,29.7,337
+"calm sting, proposed",attacker,2,29,67,99,97,88,70,15.1,338
+"calm sting, proposed",attacker,3,41,93,99,96,87,69,10.6,338
+"calm sting, proposed",attacker,5,71,100,97,94,85,67,6.5,337
+"calm sting, proposed",attacker,8,97,100,97,94,85,67,4.9,339

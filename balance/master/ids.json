@@ -1,0 +1,17 @@
+{
+  "says": "The workbook's names for things and the game's own. The game's never change: they stand in saves.",
+  "species": {
+    "ant.fire.red": "solenopsis-invicta",
+    "ant.fire.southern": "solenopsis-xyloni",
+    "ant.fire.tropical": "solenopsis-geminata",
+    "ant.fire.black": "solenopsis-richteri"
+  },
+  "group": { "ant": null, "lineage:Fire Ant": "fire" },
+  "castes": { "worker": "worker", "soldier": "soldier", "flyer": "flyer" },
+  "stages": { "hatchling": "hatchling", "juvenile": "juvenile", "adolescent": "adolescent", "subadult": "subadult", "adult": "adult" },
+  "modifiers": { "health": "health", "armor": "armor", "attack": "bite", "speed": "speed", "stamina": "stamina", "carry": "carry", "foodDrain": "foodUse", "waterDrain": "waterUse" },
+  "abilities": { "bite": "bite", "grip": "grip", "sting": "sting", "fireball": "fireball", "colony_guard": "call" },
+  "animals": { "worm.earth": "earthworm", "aphid.pea": "aphid", "fly.house": "housefly" },
+  "noPlaceInTheGameYet": ["combatWeight", "torpor", "torporTaken", "torporFadesAwake", "torporFadesAsleep", "damageTaken", "bleedTaken", "venomTaken", "poisonTaken", "burnTaken", "shockTaken", "injuryTaken", "webTaken", "air", "heals", "recovers", "gripDrain"],
+  "sameWordOtherMeaning": { "venom": "In the game's registry: how strong her venom is. In the workbook: how much of somebody else's she feels (venomTaken)." }
+}

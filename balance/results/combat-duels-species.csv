@@ -1,0 +1,21 @@
+ruleSet,species,sameCaste,workers,soldiers,flyers,againstAllTwelve
+live,Red Imported,50.5,50,49.5,51.9,50.1
+live,Southern,49.9,49.3,49.7,50.5,49.9
+live,Tropical,50.1,50.4,49.3,50.7,50.1
+live,Black Imported,49.5,50.3,51.5,46.9,49.9
+live+species,Red Imported,41.4,38.1,44.6,41.5,47.8
+live+species,Southern,2.5,3.6,1.4,2.7,38.2
+live+species,Tropical,91,89.3,90.2,93.4,60.3
+live+species,Black Imported,65.1,69.1,63.8,62.4,53.9
+live+species+armor,Red Imported,33.5,33.4,33.4,33.6,46.1
+live+species+armor,Southern,0,0,0,0,33.3
+live+species+armor,Tropical,78.7,78.1,75.6,82.2,58.9
+live+species+armor,Black Imported,87.9,88.4,91,84.2,61.7
+workbook neutral,Red Imported,50.1,49.8,49.3,51.3,50.1
+workbook neutral,Southern,50.3,50.4,50.6,49.8,50.1
+workbook neutral,Tropical,50.8,50.7,50.9,50.7,50.2
+workbook neutral,Black Imported,48.8,49.1,49.2,48.2,49.5
+workbook,Red Imported,42.3,41.8,43,42.1,47.4
+workbook,Southern,5.2,4.9,4.9,5.7,32
+workbook,Tropical,76.5,77.3,75.3,76.9,60.4
+workbook,Black Imported,76,76,76.7,75.4,60.2

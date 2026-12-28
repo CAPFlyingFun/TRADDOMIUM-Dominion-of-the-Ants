@@ -1,0 +1,16 @@
+caste,stage,health,heals,againstWorker,secondsToFull,percentPerSecond,workbookHeals,workbookSecondsToFull
+worker,hatchling,150,0.83,1,181,0.55,0.35,571
+worker,juvenile,230,0.95,1,242,0.41,0.55,727
+worker,adolescent,290,1.1,1,264,0.38,0.75,867
+worker,subadult,375,1.3,1,288,0.35,0.9,911
+worker,adult,550,1.55,1,355,0.28,1,1000
+soldier,hatchling,150,3,3.61,50,2,0.35,771
+soldier,juvenile,290,2.8,2.95,104,0.97,0.55,982
+soldier,adolescent,450,2.6,2.36,173,0.58,0.75,1170
+soldier,subadult,650,2.2,1.69,295,0.34,0.9,1230
+soldier,adult,725,2,1.29,363,0.28,1,1350
+flyer,hatchling,100,3,3.61,33,3,0.35,514
+flyer,juvenile,200,2.5,2.63,80,1.25,0.55,655
+flyer,adolescent,300,2,1.82,150,0.67,0.75,780
+flyer,subadult,400,1.8,1.38,222,0.45,0.9,820
+flyer,adult,500,1.5,0.97,333,0.3,1,900

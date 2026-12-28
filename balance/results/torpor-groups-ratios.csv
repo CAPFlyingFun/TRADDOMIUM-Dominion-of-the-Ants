@@ -1,0 +1,25 @@
+torporForHealth,how,knockedOut,died,seconds,healthLeft
+0.1,knockout bites only,100,0,3.4,99
+0.1,one who bites in between,100,0,3.5,82
+0.1,"one of three, two only bite",99.6,0.4,3.6,59
+0.25,knockout bites only,100,0,7.3,98
+0.25,one who bites in between,99.7,0.3,7.4,64
+0.25,"one of three, two only bite",69,31,7,17
+0.5,knockout bites only,100,0,13.2,96
+0.5,one who bites in between,97,3,12.9,38
+0.5,"one of three, two only bite",0.1,99.9,12.4,8
+0.75,knockout bites only,100,0,19.8,94
+0.75,one who bites in between,51.6,48.4,17.8,14
+0.75,"one of three, two only bite",0,100,,
+1,knockout bites only,100,0,26.5,93
+1,one who bites in between,7,93,23.2,9
+1,"one of three, two only bite",0,100,,
+1.5,knockout bites only,100,0,38.7,90
+1.5,one who bites in between,0,100,,
+1.5,"one of three, two only bite",0,100,,
+2,knockout bites only,100,0,52.7,87
+2,one who bites in between,0,100,,
+2,"one of three, two only bite",0,100,,
+3,knockout bites only,100,0,79.5,80
+3,one who bites in between,0,100,,
+3,"one of three, two only bite",0,100,,

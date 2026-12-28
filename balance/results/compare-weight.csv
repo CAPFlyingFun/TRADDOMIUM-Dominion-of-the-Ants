@@ -1,0 +1,16 @@
+caste,stage,buildPlan,buildPlanShare,workbookShare,realMassShare
+worker,hatchling,300,0.136,0.15,
+worker,juvenile,750,0.341,0.35,
+worker,adolescent,1200,0.545,0.6,
+worker,subadult,1600,0.727,0.8,
+worker,adult,2200,1,1,1
+soldier,hatchling,500,0.227,0.203,
+soldier,juvenile,1000,0.455,0.472,
+soldier,adolescent,2000,0.909,0.81,
+soldier,subadult,3250,1.477,1.08,
+soldier,adult,4500,2.045,1.35,2.44
+flyer,hatchling,250,0.114,0.15,
+flyer,juvenile,425,0.193,0.35,
+flyer,adolescent,650,0.295,0.6,
+flyer,subadult,855,0.389,0.8,
+flyer,adult,1900,0.864,1,7.78

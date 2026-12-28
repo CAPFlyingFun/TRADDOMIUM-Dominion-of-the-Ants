@@ -1,0 +1,1741 @@
+{
+ "study": "Parts of the body",
+ "says": "Win % gives half of the draws to each. An aimed attack hits what it is aimed at 6 times of 10. A part is hurt at half of what it holds and crippled at all of it (`master/assumptions.json`); nothing mends within a battle.",
+ "hypothetical": [
+  "all of it: the game has one health bar"
+ ],
+ "battlesPerMatchup": 1000,
+ "game": "3.0.72",
+ "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
+ "madeWith": "ac1f8e03",
+ "tables": {
+  "modes": [
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "a": "worker",
+    "b": "worker",
+    "winsPercent": 53,
+    "secondsMedian": 55,
+    "whoHitFirstWinsPercent": 54.2,
+    "whoIsAheadAtHalfTimeWinsPercent": 78.1,
+    "comebacksPercent": 21.9,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "a": "soldier",
+    "b": "soldier",
+    "winsPercent": 53.6,
+    "secondsMedian": 37,
+    "whoHitFirstWinsPercent": 56.9,
+    "whoIsAheadAtHalfTimeWinsPercent": 74.6,
+    "comebacksPercent": 25.4,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "a": "flyer",
+    "b": "flyer",
+    "winsPercent": 48.1,
+    "secondsMedian": 126.1,
+    "whoHitFirstWinsPercent": 53.2,
+    "whoIsAheadAtHalfTimeWinsPercent": 83.5,
+    "comebacksPercent": 16.5,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "a": "worker",
+    "b": "soldier",
+    "winsPercent": 0,
+    "secondsMedian": 29,
+    "whoHitFirstWinsPercent": 47,
+    "whoIsAheadAtHalfTimeWinsPercent": 100,
+    "comebacksPercent": 0,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "a": "worker",
+    "b": "flyer",
+    "winsPercent": 100,
+    "secondsMedian": 40.5,
+    "whoHitFirstWinsPercent": 51.9,
+    "whoIsAheadAtHalfTimeWinsPercent": 100,
+    "comebacksPercent": 0,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "a": "worker",
+    "b": "worker",
+    "winsPercent": 49.3,
+    "secondsMedian": 51.9,
+    "whoHitFirstWinsPercent": 54.4,
+    "whoIsAheadAtHalfTimeWinsPercent": 77,
+    "comebacksPercent": 23,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "a": "soldier",
+    "b": "soldier",
+    "winsPercent": 48.6,
+    "secondsMedian": 36.3,
+    "whoHitFirstWinsPercent": 56,
+    "whoIsAheadAtHalfTimeWinsPercent": 74.8,
+    "comebacksPercent": 25.2,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "a": "flyer",
+    "b": "flyer",
+    "winsPercent": 49,
+    "secondsMedian": 138.2,
+    "whoHitFirstWinsPercent": 52.3,
+    "whoIsAheadAtHalfTimeWinsPercent": 81.4,
+    "comebacksPercent": 18.6,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "a": "worker",
+    "b": "soldier",
+    "winsPercent": 0,
+    "secondsMedian": 29.2,
+    "whoHitFirstWinsPercent": 44.8,
+    "whoIsAheadAtHalfTimeWinsPercent": 100,
+    "comebacksPercent": 0,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "a": "worker",
+    "b": "flyer",
+    "winsPercent": 100,
+    "secondsMedian": 41.8,
+    "whoHitFirstWinsPercent": 54.8,
+    "whoIsAheadAtHalfTimeWinsPercent": 100,
+    "comebacksPercent": 0,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "a": "worker",
+    "b": "worker",
+    "winsPercent": 50.3,
+    "secondsMedian": 108.9,
+    "whoHitFirstWinsPercent": 56,
+    "whoIsAheadAtHalfTimeWinsPercent": 88.5,
+    "comebacksPercent": 11.5,
+    "winnerHurtPercent": 100,
+    "winnerCrippledPercent": 61.7
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "a": "soldier",
+    "b": "soldier",
+    "winsPercent": 50.5,
+    "secondsMedian": 39.3,
+    "whoHitFirstWinsPercent": 53.9,
+    "whoIsAheadAtHalfTimeWinsPercent": 74.3,
+    "comebacksPercent": 25.7,
+    "winnerHurtPercent": 99.9,
+    "winnerCrippledPercent": 35.4
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "a": "flyer",
+    "b": "flyer",
+    "winsPercent": 50.5,
+    "secondsMedian": 300.1,
+    "whoHitFirstWinsPercent": 52,
+    "whoIsAheadAtHalfTimeWinsPercent": 92.3,
+    "comebacksPercent": 7.7,
+    "winnerHurtPercent": 100,
+    "winnerCrippledPercent": 83.2
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "a": "worker",
+    "b": "soldier",
+    "winsPercent": 0,
+    "secondsMedian": 29.4,
+    "whoHitFirstWinsPercent": 44.6,
+    "whoIsAheadAtHalfTimeWinsPercent": 100,
+    "comebacksPercent": 0,
+    "winnerHurtPercent": 56.1,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "a": "worker",
+    "b": "flyer",
+    "winsPercent": 99.8,
+    "secondsMedian": 41,
+    "whoHitFirstWinsPercent": 56,
+    "whoIsAheadAtHalfTimeWinsPercent": 100,
+    "comebacksPercent": 0,
+    "winnerHurtPercent": 84.7,
+    "winnerCrippledPercent": 0.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "a": "worker",
+    "b": "worker",
+    "winsPercent": 50,
+    "secondsMedian": 124,
+    "whoHitFirstWinsPercent": 51.8,
+    "whoIsAheadAtHalfTimeWinsPercent": 91.7,
+    "comebacksPercent": 8.3,
+    "winnerHurtPercent": 99.9,
+    "winnerCrippledPercent": 48.9
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "a": "soldier",
+    "b": "soldier",
+    "winsPercent": 49.3,
+    "secondsMedian": 39.3,
+    "whoHitFirstWinsPercent": 53,
+    "whoIsAheadAtHalfTimeWinsPercent": 72.8,
+    "comebacksPercent": 27.2,
+    "winnerHurtPercent": 100,
+    "winnerCrippledPercent": 40.1
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "a": "flyer",
+    "b": "flyer",
+    "winsPercent": 50.6,
+    "secondsMedian": 300.1,
+    "whoHitFirstWinsPercent": 56.3,
+    "whoIsAheadAtHalfTimeWinsPercent": 98.9,
+    "comebacksPercent": 1.1,
+    "winnerHurtPercent": 100,
+    "winnerCrippledPercent": 56.3
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "a": "worker",
+    "b": "soldier",
+    "winsPercent": 0,
+    "secondsMedian": 29.5,
+    "whoHitFirstWinsPercent": 47.4,
+    "whoIsAheadAtHalfTimeWinsPercent": 100,
+    "comebacksPercent": 0,
+    "winnerHurtPercent": 63.7,
+    "winnerCrippledPercent": 0.7
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "a": "worker",
+    "b": "flyer",
+    "winsPercent": 99,
+    "secondsMedian": 42.8,
+    "whoHitFirstWinsPercent": 58.5,
+    "whoIsAheadAtHalfTimeWinsPercent": 100,
+    "comebacksPercent": 0,
+    "winnerHurtPercent": 88.2,
+    "winnerCrippledPercent": 4.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "a": "worker",
+    "b": "worker",
+    "winsPercent": 51.5,
+    "secondsMedian": 16.8,
+    "whoHitFirstWinsPercent": 61.4,
+    "whoIsAheadAtHalfTimeWinsPercent": 72,
+    "comebacksPercent": 28,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "a": "soldier",
+    "b": "soldier",
+    "winsPercent": 48.4,
+    "secondsMedian": 19.3,
+    "whoHitFirstWinsPercent": 58.8,
+    "whoIsAheadAtHalfTimeWinsPercent": 71.2,
+    "comebacksPercent": 28.8,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "a": "flyer",
+    "b": "flyer",
+    "winsPercent": 52.2,
+    "secondsMedian": 16.8,
+    "whoHitFirstWinsPercent": 61,
+    "whoIsAheadAtHalfTimeWinsPercent": 73.4,
+    "comebacksPercent": 26.6,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "a": "worker",
+    "b": "soldier",
+    "winsPercent": 0,
+    "secondsMedian": 12.9,
+    "whoHitFirstWinsPercent": 45.6,
+    "whoIsAheadAtHalfTimeWinsPercent": 99.1,
+    "comebacksPercent": 0.9,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "a": "worker",
+    "b": "flyer",
+    "winsPercent": 91.4,
+    "secondsMedian": 15.8,
+    "whoHitFirstWinsPercent": 48.3,
+    "whoIsAheadAtHalfTimeWinsPercent": 89.7,
+    "comebacksPercent": 10.3,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "a": "worker",
+    "b": "worker",
+    "winsPercent": 48.9,
+    "secondsMedian": 16.5,
+    "whoHitFirstWinsPercent": 60.7,
+    "whoIsAheadAtHalfTimeWinsPercent": 73.5,
+    "comebacksPercent": 26.5,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "a": "soldier",
+    "b": "soldier",
+    "winsPercent": 51.1,
+    "secondsMedian": 19,
+    "whoHitFirstWinsPercent": 59.2,
+    "whoIsAheadAtHalfTimeWinsPercent": 73.5,
+    "comebacksPercent": 26.5,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "a": "flyer",
+    "b": "flyer",
+    "winsPercent": 48.3,
+    "secondsMedian": 17,
+    "whoHitFirstWinsPercent": 62,
+    "whoIsAheadAtHalfTimeWinsPercent": 74.3,
+    "comebacksPercent": 25.7,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "a": "worker",
+    "b": "soldier",
+    "winsPercent": 0,
+    "secondsMedian": 13,
+    "whoHitFirstWinsPercent": 44.6,
+    "whoIsAheadAtHalfTimeWinsPercent": 98.9,
+    "comebacksPercent": 1.1,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "a": "worker",
+    "b": "flyer",
+    "winsPercent": 84.8,
+    "secondsMedian": 16.2,
+    "whoHitFirstWinsPercent": 54.4,
+    "whoIsAheadAtHalfTimeWinsPercent": 82.7,
+    "comebacksPercent": 17.3,
+    "winnerHurtPercent": 0,
+    "winnerCrippledPercent": 0
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "a": "worker",
+    "b": "worker",
+    "winsPercent": 54,
+    "secondsMedian": 17.6,
+    "whoHitFirstWinsPercent": 62.6,
+    "whoIsAheadAtHalfTimeWinsPercent": 74.5,
+    "comebacksPercent": 25.5,
+    "winnerHurtPercent": 98,
+    "winnerCrippledPercent": 17.7
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "a": "soldier",
+    "b": "soldier",
+    "winsPercent": 52,
+    "secondsMedian": 20,
+    "whoHitFirstWinsPercent": 57.8,
+    "whoIsAheadAtHalfTimeWinsPercent": 75.5,
+    "comebacksPercent": 24.5,
+    "winnerHurtPercent": 97.6,
+    "winnerCrippledPercent": 17.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "a": "flyer",
+    "b": "flyer",
+    "winsPercent": 50.1,
+    "secondsMedian": 17.4,
+    "whoHitFirstWinsPercent": 57.9,
+    "whoIsAheadAtHalfTimeWinsPercent": 74.5,
+    "comebacksPercent": 25.5,
+    "winnerHurtPercent": 97.7,
+    "winnerCrippledPercent": 24.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "a": "worker",
+    "b": "soldier",
+    "winsPercent": 0.1,
+    "secondsMedian": 12.9,
+    "whoHitFirstWinsPercent": 48.1,
+    "whoIsAheadAtHalfTimeWinsPercent": 99.4,
+    "comebacksPercent": 0.6,
+    "winnerHurtPercent": 30.1,
+    "winnerCrippledPercent": 0.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "a": "worker",
+    "b": "flyer",
+    "winsPercent": 85.3,
+    "secondsMedian": 16.4,
+    "whoHitFirstWinsPercent": 52.4,
+    "whoIsAheadAtHalfTimeWinsPercent": 85.2,
+    "comebacksPercent": 14.8,
+    "winnerHurtPercent": 90.4,
+    "winnerCrippledPercent": 11.7
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "a": "worker",
+    "b": "worker",
+    "winsPercent": 52.5,
+    "secondsMedian": 17.6,
+    "whoHitFirstWinsPercent": 62.3,
+    "whoIsAheadAtHalfTimeWinsPercent": 75.6,
+    "comebacksPercent": 24.4,
+    "winnerHurtPercent": 96.1,
+    "winnerCrippledPercent": 17.2
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "a": "soldier",
+    "b": "soldier",
+    "winsPercent": 48.5,
+    "secondsMedian": 20,
+    "whoHitFirstWinsPercent": 61,
+    "whoIsAheadAtHalfTimeWinsPercent": 75.3,
+    "comebacksPercent": 24.7,
+    "winnerHurtPercent": 95.7,
+    "winnerCrippledPercent": 21.6
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "a": "flyer",
+    "b": "flyer",
+    "winsPercent": 52.3,
+    "secondsMedian": 17.7,
+    "whoHitFirstWinsPercent": 58.3,
+    "whoIsAheadAtHalfTimeWinsPercent": 74.8,
+    "comebacksPercent": 25.2,
+    "winnerHurtPercent": 94.8,
+    "winnerCrippledPercent": 14.4
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "a": "worker",
+    "b": "soldier",
+    "winsPercent": 0.1,
+    "secondsMedian": 13,
+    "whoHitFirstWinsPercent": 48.9,
+    "whoIsAheadAtHalfTimeWinsPercent": 99.3,
+    "comebacksPercent": 0.7,
+    "winnerHurtPercent": 32.2,
+    "winnerCrippledPercent": 0.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "a": "worker",
+    "b": "flyer",
+    "winsPercent": 80,
+    "secondsMedian": 16.5,
+    "whoHitFirstWinsPercent": 54.8,
+    "whoIsAheadAtHalfTimeWinsPercent": 81.7,
+    "comebacksPercent": 18.3,
+    "winnerHurtPercent": 90.9,
+    "winnerCrippledPercent": 11.3
+   }
+  ],
+  "head-start": [
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "worker",
+    "wholeWinsPercent": 89,
+    "theOneWithATenthLessWinsPercent": 11,
+    "secondsMedian": 42.4
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "soldier",
+    "wholeWinsPercent": 86.3,
+    "theOneWithATenthLessWinsPercent": 13.8,
+    "secondsMedian": 34.4
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "flyer",
+    "wholeWinsPercent": 89.5,
+    "theOneWithATenthLessWinsPercent": 10.5,
+    "secondsMedian": 101.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "wholeWinsPercent": 88.9,
+    "theOneWithATenthLessWinsPercent": 11.1,
+    "secondsMedian": 41.9
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "wholeWinsPercent": 84,
+    "theOneWithATenthLessWinsPercent": 16,
+    "secondsMedian": 34
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "flyer",
+    "wholeWinsPercent": 86.5,
+    "theOneWithATenthLessWinsPercent": 13.5,
+    "secondsMedian": 111.7
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "worker",
+    "wholeWinsPercent": 67.6,
+    "theOneWithATenthLessWinsPercent": 32.4,
+    "secondsMedian": 67.3
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "wholeWinsPercent": 74.3,
+    "theOneWithATenthLessWinsPercent": 25.8,
+    "secondsMedian": 36.6
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "flyer",
+    "wholeWinsPercent": 61.3,
+    "theOneWithATenthLessWinsPercent": 38.7,
+    "secondsMedian": 200.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "worker",
+    "wholeWinsPercent": 65,
+    "theOneWithATenthLessWinsPercent": 35,
+    "secondsMedian": 71.6
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "soldier",
+    "wholeWinsPercent": 71.1,
+    "theOneWithATenthLessWinsPercent": 28.9,
+    "secondsMedian": 36.5
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "flyer",
+    "wholeWinsPercent": 57.2,
+    "theOneWithATenthLessWinsPercent": 42.8,
+    "secondsMedian": 300.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "worker",
+    "wholeWinsPercent": 70.5,
+    "theOneWithATenthLessWinsPercent": 29.5,
+    "secondsMedian": 15.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "soldier",
+    "wholeWinsPercent": 66.1,
+    "theOneWithATenthLessWinsPercent": 33.9,
+    "secondsMedian": 18.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "flyer",
+    "wholeWinsPercent": 70.5,
+    "theOneWithATenthLessWinsPercent": 29.5,
+    "secondsMedian": 15.7
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "wholeWinsPercent": 69.5,
+    "theOneWithATenthLessWinsPercent": 30.5,
+    "secondsMedian": 15.5
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "wholeWinsPercent": 66.8,
+    "theOneWithATenthLessWinsPercent": 33.2,
+    "secondsMedian": 18
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "flyer",
+    "wholeWinsPercent": 69.5,
+    "theOneWithATenthLessWinsPercent": 30.5,
+    "secondsMedian": 16
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "worker",
+    "wholeWinsPercent": 67.7,
+    "theOneWithATenthLessWinsPercent": 32.3,
+    "secondsMedian": 16.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "wholeWinsPercent": 63.3,
+    "theOneWithATenthLessWinsPercent": 36.8,
+    "secondsMedian": 18.6
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "flyer",
+    "wholeWinsPercent": 64.8,
+    "theOneWithATenthLessWinsPercent": 35.2,
+    "secondsMedian": 16.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "worker",
+    "wholeWinsPercent": 63.5,
+    "theOneWithATenthLessWinsPercent": 36.5,
+    "secondsMedian": 16.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "soldier",
+    "wholeWinsPercent": 61.1,
+    "theOneWithATenthLessWinsPercent": 38.9,
+    "secondsMedian": 18.4
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "flyer",
+    "wholeWinsPercent": 66.2,
+    "theOneWithATenthLessWinsPercent": 33.8,
+    "secondsMedian": 16.4
+   }
+  ],
+  "aims": [
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 50.9,
+    "secondsMedian": 55.1
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 48.5,
+    "secondsMedian": 55
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 50.1,
+    "secondsMedian": 55.1
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 51.3,
+    "secondsMedian": 54.9
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 51.6,
+    "secondsMedian": 60.9
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 49,
+    "secondsMedian": 54.9
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 50.8,
+    "secondsMedian": 36.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 50.9,
+    "secondsMedian": 36.9
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 50.4,
+    "secondsMedian": 36.9
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 50.5,
+    "secondsMedian": 36.7
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 49,
+    "secondsMedian": 36.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 49.6,
+    "secondsMedian": 37
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 16.2,
+    "secondsMedian": 42.7
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 96.4,
+    "secondsMedian": 64.3
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 23.4,
+    "secondsMedian": 45.2
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 99.6,
+    "secondsMedian": 43.1
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 63.4,
+    "secondsMedian": 42.1
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 1.4,
+    "secondsMedian": 45.5
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 19.6,
+    "secondsMedian": 34.2
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 94.1,
+    "secondsMedian": 37.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 30.6,
+    "secondsMedian": 35.1
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 99.4,
+    "secondsMedian": 34.6
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 63.5,
+    "secondsMedian": 33.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 2.5,
+    "secondsMedian": 35.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 7.5,
+    "secondsMedian": 101.1
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 92.5,
+    "secondsMedian": 67.5
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 69.6,
+    "secondsMedian": 122.7
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 100,
+    "secondsMedian": 67.5
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 98.2,
+    "secondsMedian": 133.1
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 11.2,
+    "secondsMedian": 70.4
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 1.3,
+    "secondsMedian": 39.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 76.2,
+    "secondsMedian": 37.7
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 74.4,
+    "secondsMedian": 37.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 100,
+    "secondsMedian": 38.3
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 99.8,
+    "secondsMedian": 38.2
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 51.5,
+    "secondsMedian": 36.9
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 4.3,
+    "secondsMedian": 55.1
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 99.3,
+    "secondsMedian": 70.4
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 60.6,
+    "secondsMedian": 99.1
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 100,
+    "secondsMedian": 43.3
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 99.9,
+    "secondsMedian": 62.5
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 0.4,
+    "secondsMedian": 51.5
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 1.3,
+    "secondsMedian": 36.4
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 97.3,
+    "secondsMedian": 38.1
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 58.4,
+    "secondsMedian": 36.6
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 100,
+    "secondsMedian": 34.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 99.9,
+    "secondsMedian": 34.5
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 3.4,
+    "secondsMedian": 36
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 48.6,
+    "secondsMedian": 16.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 49.6,
+    "secondsMedian": 16.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 50,
+    "secondsMedian": 16.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 49.6,
+    "secondsMedian": 17
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 49.1,
+    "secondsMedian": 16.9
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 50.4,
+    "secondsMedian": 17
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 49.6,
+    "secondsMedian": 19.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 48.3,
+    "secondsMedian": 19.5
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 49.5,
+    "secondsMedian": 19.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 49.8,
+    "secondsMedian": 19.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 48.5,
+    "secondsMedian": 19.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 49.5,
+    "secondsMedian": 19.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 38.2,
+    "secondsMedian": 16.2
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 70,
+    "secondsMedian": 17.6
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 41.4,
+    "secondsMedian": 16.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 78,
+    "secondsMedian": 16.5
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 52.7,
+    "secondsMedian": 15.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 22.5,
+    "secondsMedian": 16.6
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 37.2,
+    "secondsMedian": 18.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 67.5,
+    "secondsMedian": 20.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 43.8,
+    "secondsMedian": 18.4
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 79.1,
+    "secondsMedian": 18.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 56.3,
+    "secondsMedian": 18
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 27.1,
+    "secondsMedian": 19.7
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 21.4,
+    "secondsMedian": 18.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 63.3,
+    "secondsMedian": 17.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 39.5,
+    "secondsMedian": 18
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 85,
+    "secondsMedian": 18.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 65.3,
+    "secondsMedian": 19.4
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 26.3,
+    "secondsMedian": 17.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 20.2,
+    "secondsMedian": 21.2
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 62.4,
+    "secondsMedian": 19.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 37.4,
+    "secondsMedian": 20.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 86.8,
+    "secondsMedian": 20.5
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 63,
+    "secondsMedian": 22.4
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 26.6,
+    "secondsMedian": 20
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 14.5,
+    "secondsMedian": 17.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 76.3,
+    "secondsMedian": 17.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 34,
+    "secondsMedian": 17.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 96.5,
+    "secondsMedian": 16.6
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 69.2,
+    "secondsMedian": 18
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "worker",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 12.1,
+    "secondsMedian": 17.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "head",
+    "winsPercent": 16.5,
+    "secondsMedian": 20
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "limbs",
+    "winsPercent": 78.6,
+    "secondsMedian": 20.2
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "nowhere",
+    "foeAims": "abdomen",
+    "winsPercent": 34.4,
+    "secondsMedian": 20
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "limbs",
+    "winsPercent": 96.1,
+    "secondsMedian": 18.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "head",
+    "foeAims": "abdomen",
+    "winsPercent": 66.5,
+    "secondsMedian": 21
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "soldier",
+    "aims": "limbs",
+    "foeAims": "abdomen",
+    "winsPercent": 12.2,
+    "secondsMedian": 19.8
+   }
+  ],
+  "aims-ranking": [
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims nowhere": 49.8,
+    "aims head": 50.7,
+    "aims limbs": 49.8,
+    "aims abdomen": 49.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims nowhere": 50.7,
+    "aims head": 49.6,
+    "aims limbs": 49.4,
+    "aims abdomen": 50.3
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims nowhere": 45.3,
+    "aims head": 82.2,
+    "aims limbs": 1.8,
+    "aims abdomen": 70.6
+   },
+   {
+    "ruleSet": "live",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims nowhere": 48.1,
+    "aims head": 81.1,
+    "aims limbs": 3,
+    "aims abdomen": 67.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims nowhere": 56.5,
+    "aims head": 96.9,
+    "aims limbs": 6.2,
+    "aims abdomen": 40.3
+   },
+   {
+    "ruleSet": "live",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims nowhere": 50.6,
+    "aims head": 99.5,
+    "aims limbs": 25.1,
+    "aims abdomen": 24.8
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "worker",
+    "aims nowhere": 54.7,
+    "aims head": 98.5,
+    "aims limbs": 0.4,
+    "aims abdomen": 46.3
+   },
+   {
+    "ruleSet": "live",
+    "mode": "both",
+    "caste": "soldier",
+    "aims nowhere": 52.3,
+    "aims head": 99.5,
+    "aims limbs": 2.1,
+    "aims abdomen": 46.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "worker",
+    "aims nowhere": 49.4,
+    "aims head": 50.1,
+    "aims limbs": 50.4,
+    "aims abdomen": 50.2
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "no parts",
+    "caste": "soldier",
+    "aims nowhere": 49.1,
+    "aims head": 49.6,
+    "aims limbs": 50.5,
+    "aims abdomen": 50.8
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "worker",
+    "aims nowhere": 49.9,
+    "aims head": 64.2,
+    "aims limbs": 24.8,
+    "aims abdomen": 61.1
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "multipliers only",
+    "caste": "soldier",
+    "aims nowhere": 49.5,
+    "aims head": 66,
+    "aims limbs": 26.8,
+    "aims abdomen": 57.6
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "worker",
+    "aims nowhere": 41.4,
+    "aims head": 76.3,
+    "aims limbs": 26,
+    "aims abdomen": 56.3
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "injuries only",
+    "caste": "soldier",
+    "aims nowhere": 40,
+    "aims head": 76.5,
+    "aims limbs": 25.8,
+    "aims abdomen": 57.7
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "worker",
+    "aims nowhere": 41.6,
+    "aims head": 83.7,
+    "aims limbs": 13.1,
+    "aims abdomen": 61.6
+   },
+   {
+    "ruleSet": "workbook neutral",
+    "mode": "both",
+    "caste": "soldier",
+    "aims nowhere": 43.2,
+    "aims head": 82,
+    "aims limbs": 12.5,
+    "aims abdomen": 62.3
+   }
+  ]
+ }
+}
