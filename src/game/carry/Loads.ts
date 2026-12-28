@@ -23,7 +23,7 @@
  *
  * BROUGHT HOME: a seed or such a piece let go of in the food store of a nest is that nest's from
  * then on. Her phone sees where it came to lie, and tells the host, who decides.
- * It goes on lying there, and nobody takes it out again.
+ * It goes on lying there. She can pick it up and lay it down somewhere better, and it stays the nest's and counts once.
  *
  * ONCE A FRAME: `step` when she has moved and before anybody is drawn, `workOf`
  * and `poseOf` for each of them, and `update` when all of them are posed.
@@ -43,7 +43,6 @@ import { inward, nearestOn, newPlace, outward, wordOf, type Load, type Place } f
 import { quaternionOf, type Mover } from '../ground/MovedView';
 import { fallen, fallSpeed, fallTime, turnOnto } from '../ground/settle';
 import type { SurfaceWorld } from '../ground/surface';
-import type { Laid, ThingStore } from '../ground/thingStore';
 import { LOOK } from '../ground/things';
 import { siteAt } from '../nest/catalog';
 import { roomOf } from '../nest/plan';
@@ -192,8 +191,6 @@ export class Loads {
   carrion: Carrion | null = null;
   /** The seed or the piece I have let go of, until it is heard where it lies. */
   private laying: string | null = null;
-  /** What there is to take hold of: all that lies about but what is in a nest's store. It is all `findReach` asks for. */
-  private readonly free: ThingStore;
   private found: Found | null = null;
   private looked = LOOK_EVERY;
   /** Seconds the same thing has been the likeliest, and since there was anything she could lift. */
@@ -216,7 +213,6 @@ export class Loads {
     private readonly viewOf: (id: string) => AntView | null,
   ) {
     this.here = me.body.at;
-    this.free = { square: (size: number, ix: number, iz: number) => detail.lying.square(size, ix, iz), lying: { values: () => this.notStored() } } as unknown as ThingStore;
     for (const thing of link.things.values()) this.hear(thing, false);
     const offThing = link.onThing((thing, fresh) => this.hear(thing, fresh)), offNo = link.onNo(() => {
       if (this.asked?.cut === true) this.asked = null;
@@ -227,8 +223,14 @@ export class Loads {
     };
   }
 
-  private *notStored(): Generator<Laid> {
-    for (const laid of this.detail.lying.lying.values()) if (this.link.things.get(laid.load.name)?.in === undefined) yield laid;
+  /** It is a nest's already, brought home by somebody. She can still take it and lay it down somewhere better; it stays the nest's (Joshua, 2026-12-28). */
+  private isStored(name: string): boolean {
+    return this.link.things.get(name)?.in !== undefined;
+  }
+
+  /** What she carries was handed in before: she is only putting it somewhere else. */
+  get moves(): boolean {
+    return this.mine !== undefined && this.isStored(this.mine.load.name);
   }
 
   private get mine(): Carried | undefined {
@@ -251,7 +253,8 @@ export class Loads {
   /** What has the rim round it and a tap on the button would pick up, in a word, or ''. */
   get offers(): string {
     if (this.cuts) return 'meat';
-    return this.marked === null || this.found === null ? '' : wordOf(this.found.load);
+    // No lesson is about one that is in the store already.
+    return this.marked === null || this.found === null || this.isStored(this.marked) ? '' : wordOf(this.found.load);
   }
 
   /** A tap would cut a piece off an animal. One that lies there cut already comes first. */
@@ -262,7 +265,7 @@ export class Loads {
   /** Let go of here, what she carries is handed in: a seed or a piece of meat, in the food store. */
   get stores(): boolean {
     const { mine, me: { body } } = this;
-    return mine !== undefined && mine.way === 'jaws' && BELONGS.has(mine.load.look) && this.storeAt(body.at.wx, body.height, body.at.wz) !== null;
+    return mine !== undefined && mine.way === 'jaws' && BELONGS.has(mine.load.look) && !this.isStored(mine.load.name) && this.storeAt(body.at.wx, body.height, body.at.wz) !== null;
   }
 
   /** She has hold of something with others, or of something she can't lift: no hopping and no flying with that. */
@@ -761,7 +764,7 @@ export class Loads {
     const mark = takes && !this.cuts && this.steady >= STEADY ? found : null;
     this.marked = mark?.load.name ?? null;
     // It shines only while a button is for it (`controls/interact.ts`).
-    this.detail.showMoved(body.at, body.height, movers, cockpit.aims.things ? mark : null, mark !== null && this.wantsSeed && mark.load.look === LOOK.seed);
+    this.detail.showMoved(body.at, body.height, movers, cockpit.aims.things ? mark : null, mark !== null && this.wantsSeed && mark.load.look === LOOK.seed && !this.isStored(mark.load.name));
   }
 
   /** Where a thing is that one of them has to herself: on its way up, or in her jaws. */
@@ -781,7 +784,7 @@ export class Loads {
     const { body, view } = this.me;
     const was = this.found?.load.name;
     this.looked = 0;
-    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.free, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings), { look: this.carrion !== null ? LOOK.meat : this.wantsSeed ? LOOK.seed : null, name: marked }) : null;
+    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.detail.lying, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings), { look: this.carrion !== null ? LOOK.meat : this.wantsSeed ? LOOK.seed : null, name: marked, last: (name) => this.isStored(name) }) : null;
     if (this.found?.load.name !== was) this.steady = 0;
   }
 

@@ -93,7 +93,7 @@ describe('bringing food home', () => {
   }
   const delivered = (heard: Record<string, unknown>[]): unknown[] => heard.filter((m) => m.kind === 'happened' && (m.happened as { what: string }).what === 'delivered');
 
-  it('counts once for each seed, laid down in the store and nowhere else, and it stays there', () => {
+  it('counts once for each seed, laid down in the store and nowhere else, and never again when it is moved', () => {
     const { say, heard, host } = one(), seed = nameOf(1, 159_442, -57_171, 3);
     say({ kind: 'grab', name: seed, hold: HOLD });
     say({ kind: 'drop', at: spot(store.wx + 60) });
@@ -107,7 +107,17 @@ describe('bringing food home', () => {
     expect(delivered(heard)).toHaveLength(1);
     say({ kind: 'grab', name: seed, hold: HOLD });
     expect(heard.at(-1)).toMatchObject({ kind: 'thing', thing: { name: seed, in: 'n:0' } });
-    expect((heard.at(-1)!.thing as { by?: unknown }).by).toBeUndefined();
+    expect((heard.at(-1)!.thing as { by?: unknown }).by).toBeDefined();
+    const had = host.save(1000)!.sources;
+    for (const at of [spot(store.wx + 1), spot(store.wx + 60)]) {
+      say({ kind: 'drop', at });
+      say({ kind: 'ask', ask: { ask: 'deliver', thing: seed, to: 'n:0' } });
+      say({ kind: 'grab', name: seed, hold: HOLD });
+    }
+    say({ kind: 'drop', at: spot() });
+    say({ kind: 'ask', ask: { ask: 'deliver', thing: seed, to: 'n:0' } });
+    expect(delivered(heard)).toHaveLength(1);
+    expect(host.save(1000)!.sources).toEqual(had);
     const { things } = JSON.parse(JSON.stringify(host.save(1000))) as RoomSave;
     expect(things!.map(readThing)).toEqual([expect.objectContaining({ name: seed, in: 'n:0' })]);
   });

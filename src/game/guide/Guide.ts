@@ -78,7 +78,7 @@ export class Guide {
   update(body: AntBody, quests: readonly QuestRow[], settings: WorldSettings, dt: number): readonly Aim[] {
     const { home, loads } = this.options;
     this.age += dt;
-    const within = home.hasIn(body) ? home.site.name : null, carries = loads.carrying === 'seed', how = `${within} ${carries}`;
+    const within = home.hasIn(body) ? home.site.name : null, carries = loads.carrying === 'seed' && !loads.moves, how = `${within} ${carries}`;
     if (quests === this.quests && how === this.how && this.age < GUIDE.every) return this.aims;
     this.age = 0;
     this.quests = quests;

@@ -59,6 +59,9 @@ export interface ThingState {
   readonly piece?: Piece;
 }
 
+/** Whose it is, if it is a nest's: that goes along with it when somebody picks it up and lays it down somewhere better. */
+export const keptIn = (thing: ThingState | undefined): Pick<ThingState, 'in'> => (thing?.in === undefined ? {} : { in: thing.in });
+
 /** The most that lies in one nest's store. Then the one that has been there longest is eaten, and somewhere another falls. */
 export const MOST_STORED = 40;
 

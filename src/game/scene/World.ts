@@ -775,7 +775,8 @@ export class World {
     cockpit.cuts = this.loads.cuts;
     cockpit.stores = this.loads.stores;
     cockpit.grabs = this.loads.offers;
-    cockpit.carries = this.loads.carrying;
+    // What was handed in before and is only being moved is no business of a lesson's.
+    cockpit.carries = this.loads.moves ? '' : this.loads.carrying;
     this.say(this.forage.update({ body, view: this.me, length, dt, held: input.eat, own: input.reserve, here: input.here, idle: down || this.loads.taken || cockpit.testing }));
     this.battle(down, length, settings, dt);
     this.harvest(dt);

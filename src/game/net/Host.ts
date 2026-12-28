@@ -108,7 +108,7 @@ import {
   type Hello, type HostMessage, type MateDeed, type Person, type PhoneMessage, type Regions, type RoomState, type SorryReason,
 } from './protocol';
 import { HEARD_WITHIN, missingFrom, Surroundings } from './Surroundings';
-import { MOST_HANDS, MOST_MOVED, MOST_MOVED_IN_ALL, MOST_STORED, readThing, type Holder, type ThingState, type WireHold, type WireSpot } from './things';
+import { MOST_HANDS, MOST_MOVED, MOST_MOVED_IN_ALL, MOST_STORED, keptIn, readThing, type Holder, type ThingState, type WireHold, type WireSpot } from './things';
 
 // ---- Moving ----------------------------------------------------------------
 /** Slack on top speed, for rounding and for a phone's clock running a touch fast. */
@@ -932,13 +932,14 @@ export class Host {
 
   private onGrab(link: Connection, m: Doer, name: string, hold: WireHold): void {
     const now = this.moved.get(name), others = now?.by ?? [];
-    if (isDead(m.life) || m.holding !== null || now?.in !== undefined || others.length >= MOST_HANDS || !this.canReach(m, name, now)) {
+    // What lies in a store may be put somewhere better, but only by a player: nestmates leave it where it is.
+    if (isDead(m.life) || m.holding !== null || (now?.in !== undefined && (isMate(m.id) || isGuard(m.id))) || others.length >= MOST_HANDS || !this.canReach(m, name, now)) {
       // Not hers. Say how it really is with it, so her phone puts it back.
       link.around.putRight(now ?? { name, n: this.changes });
       return;
     }
     m.holding = name;
-    this.change({ name, by: [...others, this.holder(m, hold)], ...(now?.at === undefined ? {} : { at: now.at }) });
+    this.change({ name, by: [...others, this.holder(m, hold)], ...(now?.at === undefined ? {} : { at: now.at }), ...keptIn(now) });
     this.makeRoom(name);
   }
 
@@ -1029,7 +1030,8 @@ export class Host {
       const far = at === undefined ? Infinity : Math.hypot(at[0] - pose.x, at[1] - pose.height, at[2] - pose.z) / STEPS_PER_CM;
       spot = at !== undefined && (this.alone || far < ARMS) ? at : [footing.x, footing.height, footing.z, footing.turn];
     }
-    this.change({ name, ...(by.length > 0 ? { by } : {}), ...(spot === undefined ? {} : { at: spot }) }, teller);
+    // The nest's it was and the nest's it stays: it counts once, however often it is moved.
+    this.change({ name, ...(by.length > 0 ? { by } : {}), ...(spot === undefined ? {} : { at: spot }), ...(spot === undefined ? {} : keptIn(was)) }, teller);
     this.makeRoom(name);
   }
 
@@ -1044,10 +1046,13 @@ export class Host {
     if (Math.hypot(thing.at[0] / STEPS_PER_CM - place.wx, thing.at[2] / STEPS_PER_CM - place.wz) > place.within) return;
     m.laid = null;
     this.change({ name, at: thing.at, in: to });
-    const lies = [...this.moved.values()].filter((t) => t.in === to);
+    const lies = [...this.moved.values()].filter((t) => t.in === to && t.by === undefined);
     for (const t of lies.slice(0, Math.max(0, lies.length - MOST_STORED))) this.change({ name: t.name });
     // What nestmates and guardians bring is the nest's, and has a limit. What a player brings stays.
-    if (isMate(m.id) || isGuard(m.id)) for (const old of this.homes.brings(to, name)) if (this.moved.get(old)?.in === to) this.change({ name: old });
+    if (isMate(m.id) || isGuard(m.id)) for (const old of this.homes.brings(to, name)) {
+      const t = this.moved.get(old);
+      if (t?.in === to && t.by === undefined) this.change({ name: old });
+    }
     this.wasEaten(this.keeper.stock.add(to, thing.piece?.worth ?? foods.delivered, this.worldMs(nowMs)));
     this.hasHappened({ what: 'delivered', who: m.id, thing: name, to }, undefined, nowMs);
     this.mustSave += 1;
@@ -1861,7 +1866,7 @@ export class Host {
     // Nobody holds anything after a restart: it lies where she stood.
     const things = [...this.moved.values()].map((t): ThingState => {
       const f = t.by === undefined ? undefined : this.whoIs(t.by[0].id)?.footing;
-      return f === undefined ? t : { name: t.name, n: t.n, at: [f.x, f.height, f.z, f.turn], ...(t.piece === undefined ? {} : { piece: t.piece }) };
+      return f === undefined ? t : { name: t.name, n: t.n, at: [f.x, f.height, f.z, f.turn], ...keptIn(t), ...(t.piece === undefined ? {} : { piece: t.piece }) };
     });
     const houses = this.homes.save(this.worldMs(nowMs));
     return { format: 1, at: nowMs, lay: LAY, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, sources: this.keeper.stock.list(this.worldMs(nowMs)), remains: this.left(), pieces: this.pieces, ...(houses.length === 0 ? {} : { houses }), ...(this.recruited.length === 0 ? {} : { recruited: this.recruited }), people };

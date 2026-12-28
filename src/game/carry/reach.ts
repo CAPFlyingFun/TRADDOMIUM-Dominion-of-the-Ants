@@ -38,10 +38,12 @@ const UNDER = 0.1, AHEAD = 0.12;
 export interface Rather {
   readonly look: number | null;
   readonly name: string | null;
+  /** What comes after the rest: this one has been handed in already. */
+  readonly last?: (name: string) => boolean;
 }
 
-/** So much nearer, cm, they count as. */
-const WANTED = 50, MARKED = 100;
+/** So much nearer, cm, they count as; and what comes last so much farther. */
+const WANTED = 50, MARKED = 100, LAST = 40;
 
 const side = v3(), a = v3(), b = v3(), c = v3();
 
@@ -56,7 +58,8 @@ interface Rough {
 /** `mouth`: x = wx, y = height, z = wz, cm. `most`: what she can lift, mg. `held`: what others are carrying, and she could help with. `together`: what she could lift with everybody's help, mg. */
 export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length: number, most: number, held: Iterable<Pick<Found, 'load' | 'place'>> = [], together = most, rather: Rather = NOTHING): Found | null {
   // Small as she is she would run past a seed again and again before she had it: for what is wanted she stretches.
-  const near = CARRY.reach * length, far = near * (rather.look === null ? 1 : CARRY.stretch), reachFor = (look: number): number => (look === rather.look ? far : near), rough: Rough[] = [], first = (name: string, look: number): number => (name === rather.name ? MARKED : 0) + (look === rather.look ? WANTED : 0);
+  const near = CARRY.reach * length, far = near * (rather.look === null ? 1 : CARRY.stretch), reachFor = (look: number): number => (look === rather.look ? far : near), rough: Rough[] = [], last = (name: string): boolean => rather.last?.(name) === true;
+  const first = (name: string, look: number): number => (name === rather.name ? MARKED : 0) + (last(name) ? -LAST : look === rather.look ? WANTED : 0);
   for (let size = GRAINS; size <= BITS; size += 1) {
     const span = spanOf(size), over = OVER[size] + far;
     for (let iz = Math.floor((mouth.z - over) / span); iz <= Math.floor((mouth.z + over) / span); iz += 1) {
@@ -89,7 +92,7 @@ export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length:
   }
   const loose = (load: Load, place: Place): void => {
     const gap = Math.hypot(place.wx - mouth.x, place.height - mouth.y, place.wz - mouth.z) - load.size;
-    if (gap <= reachFor(load.look)) rough.push({ name: load.name, score: gap - CARRY.bigger * Math.min(length, load.size) - first(load.name, load.look), make: () => ({ load, place }) });
+    if (gap <= (last(load.name) ? near : reachFor(load.look))) rough.push({ name: load.name, score: gap - CARRY.bigger * Math.min(length, load.size) - first(load.name, load.look), make: () => ({ load, place }) });
   };
   for (const l of store.lying.values()) loose(l.load, l.at);
   for (const h of held) loose(h.load, h.place);
@@ -106,7 +109,7 @@ export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length:
     const { load, place } = made, grip = v3();
     inward(place, set(a, mouth.x - place.wx, mouth.y - place.height, mouth.z - place.wz), b);
     const thick = nearestOn(load, b, grip), gap = Math.hypot(grip.x - b.x, grip.y - b.y, grip.z - b.z);
-    if (gap > reachFor(load.look)) continue;
+    if (gap > (last(load.name) ? near : reachFor(load.look))) continue;
     // From her middle to where she would take it.
     outward(place, grip, c);
     set(c, c.x + place.wx - body.at.wx, c.y + place.height - body.height, c.z + place.wz - body.at.wz);

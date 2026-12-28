@@ -242,7 +242,7 @@ Those marked `place: school` are the lessons of the tutorial anthill, below. `re
 
 `growth` in the data is what a quest could add to her growing up. It is 0 until Joshua says otherwise.
 
-**Bringing food home.** A seed she lets go of in the store room is asked about by her phone (`deliver`, `carry/Loads.ts`), and from then on belongs to the nest: `in` its state on the wire says so, nobody can take it out, and the store has 25 points more in it. The host sees that it was she who had it last, that it lies there, and that it is as small as a seed. That it is one it has to take her phone's word for, as with all that lies about. The last 40 stay lying there.
+**Bringing food home.** A seed she lets go of in the store room is asked about by her phone (`deliver`, `carry/Loads.ts`), and from then on belongs to the nest: `in` its state on the wire says so, and the store has 25 points more in it. **A player can pick it up again and lay it down somewhere better** (Joshua, 2026-12-28): `in` goes along with it (`keptIn`), so it counts once however often it is moved, no lesson or trail takes it for one still to be brought, and Grab offers it after whatever hasn't been handed in. Nestmates leave it where it is. The host sees that it was she who had it last, that it lies there, and that it is as small as a seed. That it is one it has to take her phone's word for, as with all that lies about. The last 40 stay lying there.
 
 **A landmark** is written down with its nest (`nest/catalog.ts`), for the host can't see how high a blade of grass is: which plant, where her feet are at its top, how tall it is. It is a broad blade that a hatchling can climb from every side.
 

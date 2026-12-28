@@ -213,27 +213,62 @@ describe('a hatchling of every kind, in every sort of nest', () => {
 });
 
 describe('what lies in the store', () => {
-  it('stays there: Grab isn’t offered for it, for anybody, but is for a seed that was only let go of beside it', async () => {
+  it('can be picked up and laid down somewhere better, by anybody, and is the nest’s all the while and counts once', async () => {
+    const w = new World(), her = await w.join('p-anna', 'worker'), [one] = seedsFor(her), left = (): number => her.link.stock.left('n:0', her.link.worldMs());
+    await her.fetch(one);
+    await her.goIn('food', 0, 1);
+    await her.layDown();
+    await w.run(1);
+    const was = { ...lies(her, one.name) }, stock = left(), after = her.heard.length;
+    expect(her.link.things.get(one.name)).toMatchObject({ in: 'n:0' });
+    expect(her.stocked.done).toBe(1);
+    // It is offered, but no lesson hears of it.
+    expect(her.loads.state).toBe('ready');
+    expect(her.loads.offers).toBe('');
+    expect(her.loads.press(her.link.settings.now)).toBe('');
+    await w.run(0.6);
+    expect(her.loads.carrying).toBe('seed');
+    expect(her.loads.moves).toBe(true);
+    expect(her.loads.stores).toBe(false);
+    expect(her.link.things.get(one.name)).toMatchObject({ in: 'n:0', by: [{ id: her.link.me }] });
+    // Even if the game is closed now it isn't one more to be brought.
+    expect(w.host.save(w.t)!.things!.find((t) => t.name === one.name)).toMatchObject({ in: 'n:0' });
+    for (const [room, out] of [['food', 3], ['nursery', 1], ['food', 1]] as const) {
+      await her.goIn(room, out, 3);
+      await her.layDown();
+      await w.run(1);
+      expect(her.link.things.get(one.name), room).toMatchObject({ in: 'n:0' });
+      expect(her.link.things.get(one.name)?.by).toBeUndefined();
+      const now = lies(her, one.name);
+      if (room === 'food' && out === 3) expect(Math.hypot(now.x - was.x, now.z - was.z)).toBeGreaterThan(1);
+      if (room === 'food' && out === 1) break;
+      expect(her.loads.press(her.link.settings.now)).toBe('');
+      await w.run(0.6);
+      expect(her.loads.carrying).toBe('seed');
+    }
+    expect([her.stocked.done, left(), her.heard.length]).toEqual([1, stock, after]);
+    expect(her.words).not.toContain(BELONGS);
+    const other = await w.join('p-ben', 'soldier');
+    await other.goIn('food', 1, 3);
+    await w.run(1);
+    expect(lies(other, one.name).y).toBeCloseTo(lies(her, one.name).y, 2);
+    expect(other.loads.state).toBe('ready');
+  });
+
+  it('comes after whatever hasn’t been handed in yet', async () => {
     const w = new World(), her = await w.join('p-anna', 'worker'), [one, two] = seedsFor(her);
     await her.fetch(one);
     await her.goIn('food', 0, 1);
     await her.layDown();
     await w.run(1);
-    expect(her.link.things.get(one.name)).toMatchObject({ in: 'n:0' });
-    expect(her.loads.state).toBe('none');
-    expect(her.loads.press(her.link.settings.now)).toBe('Nothing to grab here');
-    const other = await w.join('p-ben', 'soldier');
-    await other.goIn('food', 0, 1);
-    await w.run(1);
-    expect(lies(other, one.name).y).toBeCloseTo(lies(her, one.name).y, 2);
-    expect(other.loads.state).toBe('none');
-    // The same way of letting go, in the nursery.
+    // The same way of letting go, in the nursery, and there it is a seed that lies about.
     await her.fetch(two);
     await her.goIn('nursery', 0, 1);
     await her.layDown();
     await w.run(1);
     expect(her.link.things.get(two.name)?.in).toBeUndefined();
     expect(her.loads.state).toBe('ready');
+    expect(her.loads.offers).toBe('seed');
   });
 
   it('comes down to where it lies without a jump when the host’s word comes', async () => {
