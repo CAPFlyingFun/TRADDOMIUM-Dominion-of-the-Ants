@@ -49,6 +49,9 @@ export interface Guard extends Kept {
   down: number | null;
   /** Seconds she has been too far off. */
   away: number;
+  /** What she has in her jaws, and what she has laid down last, by name: while nothing is wanted of her she gathers (`Guards.ts`). */
+  holding: string | null;
+  laid: string | null;
 }
 
 /** Somebody is missing. `wait`: seconds until another one sets out, or null: nobody will. */
@@ -92,7 +95,17 @@ export class Escort {
   private calm = Infinity;
   private toldFor = 0;
 
-  constructor(readonly owner: string) {}
+  /** `letsGo`: she is elsewhere from now on, or not at all, and what she had in her jaws lies where she was. */
+  constructor(readonly owner: string, private readonly letsGo: (guard: Guard) => void = () => undefined) {}
+
+  /** The one of this number. */
+  guard(n: number): Guard | undefined {
+    return this.guards.find((g) => g.n === n);
+  }
+
+  private emptied(g: Guard): void {
+    if (g.holding !== null) this.letsGo(g);
+  }
 
   /** She or one of them was in a fight a moment ago. */
   get inDanger(): boolean {
@@ -182,6 +195,7 @@ export class Escort {
   }
 
   private remove(g: Guard): void {
+    this.emptied(g);
     this.guards.splice(this.guards.indexOf(g), 1);
     this.changed();
   }
@@ -194,6 +208,7 @@ export class Escort {
   /** She begins again from nothing. */
   clear(): void {
     if (this.guards.length > 0) this.changed();
+    for (const g of this.guards) this.emptied(g);
     this.guards.length = 0;
     this.posts = [];
     this.state = 'none';
@@ -214,6 +229,7 @@ export class Escort {
   }
 
   private unplace(g: Guard): void {
+    this.emptied(g);
     g.placed = false;
     g.comes = 'beside';
     g.away = 0;
@@ -245,6 +261,7 @@ export class Escort {
     g.life.health = Math.max(0, g.life.health - Math.max(0, points) / mostOf(g.life, 'health'));
     this.news = true;
     if (!isDead(g.life)) return false;
+    this.emptied(g);
     g.down = 0;
     g.doing = 'rests';
     // She lies where she fell, for everybody to see.
@@ -304,7 +321,7 @@ export class Escort {
 
 function newGuard(owner: string, n: number, ant: AntKindId, home: string | null, comes: Comes, life?: Life): Guard {
   const id = guardName(owner, n);
-  return { id, n, ant, life: life ?? grownLife(id, ant, null, home), resting: false, wakeAt: null, ateAt: -Infinity, doing: 'escorts', pose: newWirePose(), footing: newWirePose(), placed: false, comes, leaves: false, down: null, away: 0 };
+  return { id, n, ant, life: life ?? grownLife(id, ant, null, home), resting: false, wakeAt: null, ateAt: -Infinity, doing: 'escorts', pose: newWirePose(), footing: newWirePose(), placed: false, comes, holding: null, laid: null, leaves: false, down: null, away: 0 };
 }
 
 const stateOf = ({ n, ant, life, doing }: Guard): GuardState => ({ n, ant, life, doing });

@@ -6,10 +6,13 @@
  *   explores   from place to place round the nest, stopping to feel about her
  *   seed       looks for a seed, takes it home in her jaws and lays it down in the store
  *   sweet      honeydew or sap: has some herself, fills her crop, and gives it to the store
- *   dew        the same with water, which goes to the brood in the nursery
- *   meat       cuts a piece off something dead and takes it to the store (`harvest/`)
+ *   dew        the same with water, which goes into the pool in the store
+ *   meat       cuts a piece off something dead and takes it to the store (`harvest/`), or picks up one that somebody has dropped
  *   guards     stands at her post and looks about; patrols: goes round the nest; escorts: goes along with one who is out
  *   rests      lies down somewhere out of the way, and sleeps
+ *
+ * Where there was more than she could carry she lays a scent (`scent.ts`), and she and others go there again until there is nothing left. Along such a trail they go
+ * brisker than when they only look about.
  *
  * An errand can be dropped at any moment, when somebody calls. What she had in her jaws she lays down then, and fetches later.
  *
@@ -19,20 +22,21 @@ import { world, type WorldPoint } from '../../engine/world/coords';
 import type { AntBody } from '../ants/body';
 import { BITE_SECONDS } from '../forage/foods';
 import type { Load, Place as Lying } from '../ground/load';
-import type { Harvest, Remains } from '../harvest/contract';
+import { isPiece, type Bite, type Harvest, type Remains } from '../harvest/contract';
 import type { CropKind } from '../life/crop';
 import { cropRoom, inCrop } from '../life/crop';
 import type { Ask } from '../life/happenings';
 import type { Life } from '../life/life';
 import type { NestSite } from '../nest/catalog';
 import type { Nest } from '../nest/Nest';
-import type { FloorPlace } from '../nest/plan';
+import { roomOf, type FloorPlace } from '../nest/plan';
 import type { Place } from '../trail/path';
 import { set, v3, type Vec3 } from '../vec';
 import type { Activity, Wish } from './contract';
 import { ALERT, DAILY, dailyOf, URGENT } from './gaits';
 import { COLONY_NUMBERS, dice, type Day } from './mind';
 import { guardPosts, patrolTo, restPlaces, roomPlace, wanderTo, type Post } from './places';
+import { patchOf, type Mark, type Smell } from './scent';
 import type { Walker } from './Walker';
 
 const { stays, takes, ranges } = COLONY_NUMBERS;
@@ -75,11 +79,24 @@ export interface Around {
   leftIn(name: string): number;
   fullOf(name: string): number;
   /** She closes her jaws on it. True once she has it. */
-  take(w: Walker, find: Find): Work<boolean>;
+  take(w: Walker, find: Find, pace?: () => number): Work<boolean>;
+  /** She cuts a piece off that, there, as big as she can carry. */
+  cuts(w: Walker, name: string, at: Bite): void;
   /** She lets go of what she has. Returns its name. */
   letGo(w: Walker): string | null;
   /** There was none to be had: nobody goes for it for a while. */
   noneOf(wish: Wish): void;
+  /** Where it smells most of that, for her, or null: nobody has found any. */
+  smelt(w: Walker, what: Smell): Mark | null;
+  /** There is more here, and everybody may know. Or: there is nothing left. */
+  marks(what: Smell, name: string, at: Place): void;
+  wipes(name: string): void;
+  /** She couldn't get at it. After a few times nobody tries for a while. */
+  failsAt(name: string): void;
+  /** A piece of meat that lies about, dropped by somebody, and that nobody is after. */
+  loosePiece(w: Walker): Find | null;
+  /** The pool of water in the store: its middle and how far round that goes, cm. Null: there is none. */
+  readonly pool: { readonly at: Vec3; readonly round: number } | null;
   readonly harvest: Harvest | null;
   /** Down a worm's tunnel to a place in it, and out again from where she is. None: that isn't in one. */
   wayDown(to: Vec3): readonly Vec3[];
@@ -98,10 +115,14 @@ export interface Around {
 
 /** Everybody at her own pace. */
 const strolls = (w: Walker): (() => number) => () => dailyOf(w.n);
+/** Along a trail of scent: she knows where to, and what for. Near the end of it she slows down. */
+const follows = (w: Walker, to?: Place): (() => number) => () => (to === undefined || w.farFrom(to) > BRISK ? ALERT : dailyOf(w.n));
 const alert = (): number => ALERT;
 
 /** How far her mouth is ahead of her middle and over her feet, body lengths. */
 const MOUTH = 0.43, HIGH = 0.2;
+/** cm from where a trail ends: from there on she looks about. */
+const BRISK = 14;
 /** Seconds the host has to say yes. */
 const ANSWERS = 2.5;
 
@@ -153,10 +174,10 @@ function aside({ up, forward }: AntBody, turn: number): Vec3 {
 }
 
 /** Home with what she has in her jaws, into the store. True: it is there. */
-function* bringsHome(w: Walker, c: Around): Work<boolean> {
+function* bringsHome(w: Walker, c: Around, pace = strolls(w)): Work<boolean> {
   w.doing = 'hauls';
   const to = floorOf(c, roomPlace(c.nest.plan, 'food', c.site.seed, w.n, w.chosen));
-  if (!(yield* w.goes(to, 1.4, strolls(w)))) return false;
+  if (!(yield* w.goes(to, 1.4, pace))) return false;
   w.doing = 'stores';
   yield* w.stays(0.4);
   const thing = c.letGo(w);
@@ -165,24 +186,39 @@ function* bringsHome(w: Walker, c: Around): Work<boolean> {
   return thing !== null;
 }
 
-function* fetchesSeed(w: Walker, c: Around): Work {
-  sets(w, 'seeks');
+/** Somewhere her day would take her to look for a seed, or null. */
+function seedPlace(w: Walker, c: Around): WorldPoint | null {
   const { piece } = c.dayOf(w);
   let near = wanderTo(c.site, w.n, piece, w.chosen % 7);
   for (let i = 1; i < 5 && !c.isGood(near); i += 1) near = wanderTo(c.site, w.n, piece, (w.chosen + i) % 7);
-  if (!c.isGood(near)) return;
+  if (!c.isGood(near)) return null;
   // Not to the far end of where they go: there are enough on the way.
   const { at: home } = c.site, far = Math.hypot(near.wx - home.wx, near.wz - home.wz), k = Math.min(1, (takes.seedFrom + 45) / far);
-  near = world(home.wx + (near.wx - home.wx) * k, home.wz + (near.wz - home.wz) * k);
-  if (!(yield* w.goes({ at: near, height: c.heightAt(near) }, 6, strolls(w)))) return;
+  return world(home.wx + (near.wx - home.wx) * k, home.wz + (near.wz - home.wz) * k);
+}
+
+/** `about`: where to look for one, if she is to look there and nowhere else. */
+export function* fetchesSeed(w: Walker, c: Around, about: WorldPoint | null = null): Work {
+  sets(w, 'seeks');
+  const mark = about === null ? c.smelt(w, 'seed') : null, near = about ?? mark?.at.at ?? seedPlace(w, c);
+  if (near === null) return;
+  const there: Place = { at: near, height: c.heightAt(near) };
+  if (!(yield* w.goes(there, 6, mark === null ? strolls(w) : follows(w, there)))) return;
   w.doing = 'seeks';
   const find = yield* c.findSeed(w, near);
   if (find === null) {
-    c.noneOf('seed');
+    if (mark === null) c.noneOf('seed');
+    else c.wipes(mark.name);
     yield* feels(w, stays.explores, 3);
     return;
   }
-  if (yield* c.take(w, find)) yield* bringsHome(w, c);
+  const from: Place = { at: world(find.at.wx, find.at.wz), height: find.at.height };
+  if (!(yield* c.take(w, find, mark === null ? undefined : follows(w, from)))) return c.failsAt(find.load.name);
+  // Is there another? Then the others may know, before she sets out for home with this one.
+  const more = (yield* c.findSeed(w, from.at)) !== null;
+  if (more) c.marks('seed', mark?.name ?? patchOf(from), mark?.at ?? from);
+  else if (mark !== null) c.wipes(mark.name);
+  if ((yield* bringsHome(w, c)) && more) w.again = 'seed';
 }
 
 /** She still has something in her jaws from before: something was in her way. After a few tries she lays it down. */
@@ -196,7 +232,7 @@ export function* carriesOn(w: Walker, c: Around): Work {
 export function* goesBackFor(w: Walker, c: Around, find: Find): Work {
   w.left = null;
   sets(w, 'seeks');
-  if (yield* c.take(w, find)) yield* bringsHome(w, c);
+  if ((yield* c.take(w, find)) && (yield* bringsHome(w, c)) && isPiece(find.load.name)) w.again = 'meat';
 }
 
 /** Has her fill of it, and then as much again for those at home. */
@@ -237,7 +273,7 @@ function* fills(w: Walker, c: Around, meal: Meal, ask: 'eat' | 'drink'): Work<bo
   return inCrop(c.lifeOf(w), kind) > 1;
 }
 
-function* fetchesMeal(w: Walker, c: Around, what: 'sweet' | 'dew'): Work {
+export function* fetchesMeal(w: Walker, c: Around, what: 'sweet' | 'dew'): Work {
   sets(w, 'seeks');
   const meal = yield* c.findMeal(w, what);
   if (meal === null) {
@@ -247,18 +283,58 @@ function* fetchesMeal(w: Walker, c: Around, what: 'sweet' | 'dew'): Work {
   }
   const kind: CropKind = what === 'sweet' ? 'honeydew' : 'water';
   if (!(yield* fills(w, c, meal, what === 'sweet' ? 'eat' : 'drink'))) return;
+  // As much again as anybody may take of it: worth another way.
+  const more = c.leftIn(meal.name) > takes.worth * c.fullOf(meal.name);
+  if (more) c.marks(what, meal.name, meal.foot);
+  else c.wipes(meal.name);
   w.doing = 'hauls';
-  const to = floorOf(c, roomPlace(c.nest.plan, what === 'sweet' ? 'food' : 'nursery', c.site.seed, w.n, w.chosen));
-  if (!(yield* w.goes(to, 1.4, strolls(w)))) return;
+  const { pool } = c, room = roomPlace(c.nest.plan, 'food', c.site.seed, w.n, w.chosen);
+  if (!(yield* w.goes(what === 'sweet' || pool === null ? floorOf(c, room) : byPool(c, pool, w), what === 'sweet' || pool === null ? 1.4 : 0.6, strolls(w)))) return;
   w.doing = 'stores';
+  if (what === 'dew' && pool !== null) {
+    const { body: { at } } = w, far = Math.hypot(at.wx - pool.at.x, at.wz - pool.at.z) || 1, rim = v3(pool.at.x + ((at.wx - pool.at.x) / far) * pool.round, pool.at.y + 0.05, pool.at.z + ((at.wz - pool.at.z) / far) * pool.round);
+    yield* w.turns(v3(pool.at.x - at.wx, 0, pool.at.z - at.wz), 3);
+    // Her head goes down to it, and what she has in her runs out.
+    for (let t = 0; t < 1.5; t += w.dt) {
+      w.sips = rim;
+      yield* w.rests();
+    }
+  }
   yield* w.stays(1.5);
   c.ask(w, { ask: 'share', what: kind, to: c.site.name });
   yield* w.stays(1.5);
+  if (more) w.again = what;
 }
 
-function* fetchesMeat(w: Walker, c: Around): Work {
+/** At the pool's edge, on the side of the middle of the room, each a little farther round than the next. */
+function byPool(c: Around, { at, round }: { readonly at: Vec3; readonly round: number }, w: Walker): Place {
+  const { at: middle } = roomOf(c.nest.plan, 'food'), x = c.site.at.wx + middle.x - at.x, z = c.site.at.wz + middle.z - at.z, turn = Math.atan2(z, x) + ((w.n % 5) - 2) * 0.35, out = round + w.length * 0.5;
+  return floorOf(c, { x: at.x + Math.cos(turn) * out - c.site.at.wx, z: at.z + Math.sin(turn) * out - c.site.at.wz, floor: roomOf(c.nest.plan, 'food').floor });
+}
+
+/** What somebody has cut off already and dropped comes first: nobody else will have it. */
+function* fetchesPiece(w: Walker, c: Around, piece: Find): Work {
+  const { at, load: { name } } = piece, down = c.wayDown(v3(at.wx, at.height, at.wz)), [hole] = down;
+  if (hole !== undefined) {
+    if (!(yield* w.goes({ at: world(hole.x, hole.z), height: hole.y }, 1.1, follows(w)))) return c.failsAt(name);
+    yield* w.passes(down, DAILY);
+  }
+  if (!(yield* c.take(w, piece, follows(w, { at: world(at.wx, at.wz), height: at.height })))) {
+    yield* w.passes(c.wayOut(w), DAILY);
+    return c.failsAt(name);
+  }
+  c.wipes(name);
+  yield* w.passes(c.wayOut(w), DAILY);
+  if (yield* bringsHome(w, c, follows(w))) w.again = 'meat';
+}
+
+export function* fetchesMeat(w: Walker, c: Around): Work {
   sets(w, 'seeks');
-  const { harvest, remains } = c;
+  const { harvest, remains } = c, loose = c.loosePiece(w);
+  if (loose !== null) {
+    yield* fetchesPiece(w, c, loose);
+    return;
+  }
   if (harvest === null || remains === null || remains.bites.length === 0) {
     c.noneOf('meat');
     return;
@@ -266,11 +342,11 @@ function* fetchesMeat(w: Walker, c: Around): Work {
   // Each of them somewhere else along it.
   const bite = remains.bites[Math.floor(dice(c.site.seed, w.n, 80 + w.chosen) * remains.bites.length)], { at, out } = bite, to: Place = { at: world(at.x + out.x * 0.3, at.z + out.z * 0.3), height: at.y };
   const down = c.wayDown(at), [hole] = down;
-  if (!(yield* w.goes(hole === undefined ? to : { at: world(hole.x, hole.z), height: hole.y }, 1.1, strolls(w)))) return;
+  if (!(yield* w.goes(hole === undefined ? to : { at: world(hole.x, hole.z), height: hole.y }, 1.1, follows(w, to)))) return c.failsAt(remains.name);
   yield* w.passes(down, DAILY);
   yield* w.turns(v3(at.x - w.body.at.wx, at.y - w.body.height, at.z - w.body.at.wz), 4);
   w.sips = at;
-  harvest.cut(w.name, remains.name, bite);
+  c.cuts(w, remains.name, bite);
   for (let t = 0; t < ANSWERS; t += w.dt) {
     const has = c.hasInJaws(w);
     if (has !== null) {
@@ -278,14 +354,14 @@ function* fetchesMeat(w: Walker, c: Around): Work {
       w.weighs = has.mg;
       yield* w.stays(0.5);
       yield* w.passes(c.wayOut(w), DAILY);
-      yield* bringsHome(w, c);
+      if (yield* bringsHome(w, c, follows(w))) w.again = 'meat';
       return;
     }
     yield* w.rests();
   }
-  // Nothing came of it: there is no more to be had here.
+  // Nothing came of it: somebody was quicker, or she can't get at it.
   yield* w.passes(c.wayOut(w), DAILY);
-  c.noneOf('meat');
+  c.failsAt(remains.name);
 }
 
 function standsAt(c: Around, { inside, at: { x, y, z } }: Post): Place {
@@ -375,7 +451,7 @@ function* rests(w: Walker, c: Around): Work {
 }
 
 const ERRANDS: Readonly<Record<Wish, (w: Walker, c: Around) => Work>> = {
-  tends, explores, seed: fetchesSeed, sweet: (w, c) => fetchesMeal(w, c, 'sweet'), dew: (w, c) => fetchesMeal(w, c, 'dew'), meat: fetchesMeat, guards, patrols, escorts, rests,
+  tends, explores, seed: (w, c) => fetchesSeed(w, c), sweet: (w, c) => fetchesMeal(w, c, 'sweet'), dew: (w, c) => fetchesMeal(w, c, 'dew'), meat: fetchesMeat, guards, patrols, escorts, rests,
 };
 
 export const errandOf = (w: Walker, c: Around): Work => ERRANDS[w.wish](w, c);

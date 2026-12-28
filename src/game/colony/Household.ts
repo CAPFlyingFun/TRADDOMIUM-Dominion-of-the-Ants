@@ -246,9 +246,9 @@ export class Household<W extends object> {
     this.send(h, h.walker, mates.map(stateOf));
   }
 
-  /** One of them has brought this home. Returns what there is no more room for, by name. */
-  brings(mate: Mate, thing: string): readonly string[] {
-    const h = this.houses.get(mate.nest);
+  /** One of them, or somebody who goes with a player, has brought this home. Returns what there is no more room for, by name. */
+  brings(nest: string, thing: string): readonly string[] {
+    const h = this.houses.get(nest);
     if (h === undefined) return [];
     h.brought.push(thing);
     return h.brought.splice(0, Math.max(0, h.brought.length - takes.seeds));

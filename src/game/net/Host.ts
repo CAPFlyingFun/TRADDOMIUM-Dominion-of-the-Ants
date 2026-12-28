@@ -65,9 +65,9 @@ import { Referee } from '../abilities/Referee';
 import { biteOf, HELP } from '../fight/prey';
 import { Merits, type Doer as Fighter, type Stands } from '../merit/Merits';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
-import { foodOf, placeOf } from '../forage/foods';
+import { foodOf, placeOf, poolOf } from '../forage/foods';
 import { guardPartsOf, isGuard } from '../guard/contract';
-import { Escort, type EscortSave } from '../guard/Escort';
+import { Escort, type EscortSave, type Guard } from '../guard/Escort';
 import { Quarrels, sideOf } from '../guard/rules';
 import { MOST_SOURCES, readSource, type SourceState } from '../forage/Stock';
 import { readCarcass, type CarcassState, type Left } from '../harvest/carcass';
@@ -404,8 +404,8 @@ function squareOf({ name, at }: ThingState): number {
   return Math.floor((z + ISLAND_SPAN / 2) / SQUARE_SPAN) * SQUARES_ACROSS + Math.floor((x + ISLAND_SPAN / 2) / SQUARE_SPAN);
 }
 
-/** Is she in the tutorial anthill, a player or one of the nestmates there? */
-const isTaught = (her: Doer): boolean => (isMate(her.id) ? isSchool((her as Mate).nest) : isIn((her as Member).profile));
+/** Is she in the tutorial anthill, a player or one of the nestmates there? Nobody has a guardian in there. */
+const isTaught = (her: Doer): boolean => (isMate(her.id) ? isSchool((her as Mate).nest) : !isGuard(her.id) && isIn((her as Member).profile));
 /** Are they so apart that neither ever hears of the other? It is a world of its own. */
 const isApart = (a: Doer, b: Doer): boolean => a !== b && isTaught(a) !== isTaught(b);
 
@@ -476,7 +476,7 @@ export class Host {
   /** Who is hungry, who is grown, what was eaten. */
   private readonly keeper = new Keeper({
     happened: (happened, own) => this.hasHappened(happened, own),
-    tell: (her) => (isMate(her.id) ? this.homes.tell([her as Mate]) : this.tellLife(her as Member)),
+    tell: (her) => this.tellHow(her),
     source: (source, only) => (only === undefined ? this.wasEaten(source) : (only as Member).link?.around.taste(source)),
   });
 
@@ -546,7 +546,7 @@ export class Host {
   }
 
   private isShown({ member, shown }: Connection, id: string): boolean {
-    const mate = this.homes.mate(id);
+    const mate = this.homes.mate(id) ?? this.guardOf(id);
     if (mate !== undefined) return member !== null && !isApart(member, mate) && Math.hypot(mate.pose.x - member.pose.x, mate.pose.z - member.pose.z) < HEARD_WITHIN * STEPS_PER_CM;
     const her = this.byId(id);
     return her !== undefined && (her === member || (her.seat >= 0 && shown[her.seat] !== 0));
@@ -754,7 +754,7 @@ export class Host {
       pose: newWirePose(), footing: newWirePose(), hasPlace: false, placed: false, stood: null, freeHeight: true, put: null, movedAt: nowMs, arrivedAt: -Infinity,
       budget: 0, fall: 0, budgetAt: nowMs, agreedAt: nowMs, creditUntil: 0,
       correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airMs: null, airFrom: 0, version: 0, holding: null, laid: null,
-      profile, profileNews: null, profileAt: nowMs, walked: 0, flown: 0, activeAt: nowMs, handsAt: nowMs, foughtAt: -Infinity, practisedAt: -Infinity, escort: new Escort(id), guardedAt: nowMs, cameAt: -Infinity,
+      profile, profileNews: null, profileAt: nowMs, walked: 0, flown: 0, activeAt: nowMs, handsAt: nowMs, foughtAt: -Infinity, practisedAt: -Infinity, escort: new Escort(id, (guard) => this.letGo(guard, undefined, true)), guardedAt: nowMs, cameAt: -Infinity,
     };
   }
 
@@ -995,9 +995,23 @@ export class Host {
     return undefined;
   }
 
-  /** Somebody who is here, or a nestmate. */
-  private whoIs(id: string): Member | Mate | undefined {
-    return this.homes.mate(id) ?? this.byId(id);
+  /** How it is with her, to the phone that walks her. */
+  private tellHow(her: Pick<Kept, 'id'>): void {
+    const guard = guardPartsOf(her.id), owner = guard === null ? undefined : this.byId(guard.owner);
+    if (isMate(her.id)) this.homes.tell([her as Mate]);
+    else if (guard === null) this.tellLife(her as Member);
+    // With the next beat, all of them at once.
+    else if (owner !== undefined) owner.escort.news = true;
+  }
+
+  /** Somebody who is here, a nestmate, or one of those who go with somebody. */
+  private whoIs(id: string): Member | Mate | Guard | undefined {
+    return this.homes.mate(id) ?? this.guardOf(id) ?? this.byId(id);
+  }
+
+  private guardOf(id: string): Guard | undefined {
+    const parts = guardPartsOf(id);
+    return parts === null ? undefined : this.byId(parts.owner)?.escort.guard(parts.n);
   }
 
   /**
@@ -1032,8 +1046,8 @@ export class Host {
     this.change({ name, at: thing.at, in: to });
     const lies = [...this.moved.values()].filter((t) => t.in === to);
     for (const t of lies.slice(0, Math.max(0, lies.length - MOST_STORED))) this.change({ name: t.name });
-    const mate = this.homes.mate(m.id);
-    if (mate !== undefined) for (const old of this.homes.brings(mate, name)) if (this.moved.get(old)?.in === to) this.change({ name: old });
+    // What nestmates and guardians bring is the nest's, and has a limit. What a player brings stays.
+    if (isMate(m.id) || isGuard(m.id)) for (const old of this.homes.brings(to, name)) if (this.moved.get(old)?.in === to) this.change({ name: old });
     this.wasEaten(this.keeper.stock.add(to, thing.piece?.worth ?? foods.delivered, this.worldMs(nowMs)));
     this.hasHappened({ what: 'delivered', who: m.id, thing: name, to }, undefined, nowMs);
     this.mustSave += 1;
@@ -1121,10 +1135,10 @@ export class Host {
 
   /** What one of them does: only the phone that walks her may ask for it. */
   private onDeed(link: Connection, walker: Member, who: string, does: MateDeed, nowMs: number): void {
-    const mate = this.homes.mate(who), worldMs = this.worldMs(nowMs), guard = guardPartsOf(who);
-    // Of a guardian the host has to know only where she holds on. The rest of what she does shows in where she is.
-    if (guard?.owner === walker.id && does.kind === 'ask' && does.ask.ask === 'ability') this.onHelper(who, walker.escort.guards.find((g) => g.n === guard.n), does.ask, nowMs);
-    if (mate === undefined || this.homes.walkerOf(mate.nest) !== walker) return;
+    const nestmate = this.homes.mate(who), worldMs = this.worldMs(nowMs), guard = guardPartsOf(who), mine = guard?.owner === walker.id ? walker.escort.guard(guard.n) : undefined;
+    // Who lies beaten does nothing.
+    const mate = mine !== undefined ? (mine.down === null ? mine : undefined) : nestmate !== undefined && this.homes.walkerOf(nestmate.nest) === walker ? nestmate : undefined;
+    if (mate === undefined) return;
     if (does.kind === 'grab') this.onGrab(link, mate, does.name, does.hold);
     else if (does.kind === 'drop') this.letGo(mate, does.at, false, walker);
     else if (does.ask.ask === 'deliver') this.onDeliver(mate, does.ask.thing, does.ask.to, nowMs);
@@ -1134,16 +1148,17 @@ export class Host {
     else if (does.ask.ask === 'eat' || does.ask.ask === 'drink') this.keeper.serve(mate, does.ask, nowMs, worldMs, (name) => this.isAt(mate, name), leavesOf(does.ask.from));
   }
 
-  /** What she carries in her crop she gives to those at home: honeydew goes into the store, water to the brood in the nursery. */
-  private onShare(mate: Mate, what: 'honeydew' | 'water', to: string, worldMs: number): void {
+  /** What she carries in her crop she gives to those at home: honeydew goes into the store, water into the pool beside it. */
+  private onShare(mate: Mate | Guard, what: 'honeydew' | 'water', to: string, worldMs: number): void {
     const site = siteOf(to);
     if (site === null || isDead(mate.life)) return;
-    const { at, wide } = roomOf(planOf(site, this.settings.nestDesign), what === 'honeydew' ? 'food' : 'nursery');
+    const { at, wide } = roomOf(planOf(site, this.settings.nestDesign), 'food');
     if (Math.hypot(mate.pose.x / STEPS_PER_CM - site.at.wx - at.x, mate.pose.z / STEPS_PER_CM - site.at.wz - at.z) > wide) return;
     const gives = takeOut(mate.life, what, Infinity);
     if (gives <= 0) return;
-    if (what === 'honeydew' && foodOf(to) === 'store') this.wasEaten(this.keeper.stock.add(to, gives, worldMs));
-    this.homes.tell([mate]);
+    const into = what === 'honeydew' ? to : poolOf(to);
+    if (foodOf(into) !== null && !isSchool(to)) this.wasEaten(this.keeper.stock.add(into, gives, worldMs));
+    this.tellHow(mate);
   }
 
   /** Somebody calls. Those who are walked nearest to her hear it, and if nobody is, nobody can come. */
@@ -1262,8 +1277,8 @@ export class Host {
 
   /** Whoever is near hears that it happened. Where it was only her quests do. */
   private hasHappened(happened: Happened, own?: number, nowMs = this.steppedAt): void {
-    const mate = this.homes.mate(happened.who);
-    // What nestmates eat is no news to anybody, and nothing they do is any quest's.
+    const mate = this.homes.mate(happened.who) ?? this.guardOf(happened.who);
+    // What nestmates and guardians eat is no news to anybody, and nothing they do is any quest's.
     if (mate !== undefined) {
       if (happened.what === 'delivered') this.tellNear(mate, happened);
       return;

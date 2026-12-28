@@ -13,10 +13,10 @@ import { lightInNest } from '../nest/nestLight';
 import { CAVE, DROPS } from '../settings';
 import type { WorldPoint } from '../../engine/world/coords';
 import type { FoodId } from './foods';
-import type { Offer } from './offers';
+import { levelOf, type Offer } from './offers';
 
 const LOOK: Readonly<Partial<Record<FoodId, { readonly colour: number; readonly thick: number }>>> = {
-  dew: { colour: 0x8ecbee, thick: 0.5 }, spring: { colour: 0x8ecbee, thick: 0.5 }, honeydew: { colour: 0xf2a83a, thick: 0.72 }, store: { colour: 0xf2a83a, thick: 0.78 }, sap: { colour: 0xc4691c, thick: 0.86 },
+  dew: { colour: 0x8ecbee, thick: 0.5 }, pool: { colour: 0x7fc2ea, thick: 0.42 }, spring: { colour: 0x8ecbee, thick: 0.5 }, honeydew: { colour: 0xf2a83a, thick: 0.72 }, store: { colour: 0xf2a83a, thick: 0.78 }, sap: { colour: 0xc4691c, thick: 0.86 },
 };
 
 /** A drop to draw: an offer, and how big it is just now against when it is full. */
@@ -32,7 +32,7 @@ export class DropsView {
   private readonly thick = new THREE.InstancedBufferAttribute(new Float32Array(DROPS.most), 1);
 
   constructor() {
-    const shape = new THREE.SphereGeometry(1, 14, 10), skin = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0xffffff, shininess: 140, transparent: true });
+    const shape = new THREE.SphereGeometry(1, 24, 12), skin = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0xffffff, shininess: 140, transparent: true });
     shape.setAttribute('aThick', this.thick);
     skin.customProgramCacheKey = () => 'dominion:drop:1';
     skin.onBeforeCompile = (shader) => {
@@ -66,12 +66,13 @@ reflectedLight.indirectSpecular += vec3( dropGlint * 0.75 );`);
   draw(drops: readonly Shown[], view: View): void {
     const { mesh, thick } = this;
     let n = 0;
-    for (const { offer: { food, at: p, out: o, round }, scale } of drops) {
+    for (const { offer, scale } of drops) {
       if (n >= DROPS.most) break;
+      const { food, at: p, out: o, round, squat = DROPS.flat } = offer, high = levelOf(offer, scale);
       const { lx, lz } = toLocal({ wx: p.x, wz: p.z } as WorldPoint), r = round * scale, look = LOOK[food];
-      if (look === undefined || !view.sees(lx - view.eye.x, p.y - view.eye.y, lz - view.eye.z, r)) continue;
+      if (look === undefined || !view.sees(lx - view.eye.x, high - view.eye.y, lz - view.eye.z, r)) continue;
       // Lying or hanging, it is a little flatter along the way out of what it is on.
-      m.compose(at.set(lx, p.y, lz), q.setFromUnitVectors(up, out.set(o.x, o.y, o.z)), size.set(r, r * (o.y < -0.5 ? 1.12 : DROPS.flat), r));
+      m.compose(at.set(lx, high, lz), q.setFromUnitVectors(up, out.set(o.x, o.y, o.z)), size.set(r, r * (o.y < -0.5 ? 1.12 : squat), r));
       mesh.setMatrixAt(n, m);
       mesh.setColorAt(n, colour.setHex(look.colour));
       thick.setX(n, look.thick);

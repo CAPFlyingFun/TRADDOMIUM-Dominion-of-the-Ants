@@ -43,6 +43,22 @@ describe('the plan of a nest', () => {
     }
   });
 
+  it('has a basin for water in the store, level on the side she comes from and out of the way', () => {
+    const n = v3();
+    for (const d of KINDS) for (const seed of SEEDS) {
+      const plan = planNest(d, seed, HOME_FACES), pool = plan.pool!, room = roomOf(plan, 'food'), hollow = new Hollow(plan), what = `${d}/${seed}`;
+      const floor = (x: number, z: number): number => {
+        let y = room.at.y;
+        for (let i = 0; i < 80; i += 1) y += hollow.distance(x, y, z, n) * 0.9;
+        return y - pool.at.y;
+      };
+      const x = room.at.x - pool.at.x, z = room.at.z - pool.at.z, turn = Math.atan2(z, x), at = (a: number, r: number): number => floor(pool.at.x + Math.cos(a) * r, pool.at.z + Math.sin(a) * r);
+      expect(at(turn, 0), what).toBeCloseTo(-pool.deep, 1);
+      for (const aside of [-0.7, 0, 0.7]) for (const past of [0.2, 0.35]) expect(Math.abs(at(turn + aside, pool.wide + past)), what).toBeLessThan(0.12);
+      for (const { points } of plan.tunnels) for (const p of points) if (Math.abs(p.y - room.at.y) < 4) expect(Math.hypot(p.x - pool.at.x, p.z - pool.at.z), what).toBeGreaterThan(pool.wide + 0.9);
+    }
+  });
+
   it('keeps soil between its rooms, and between them and the open, wherever they fall', () => {
     for (const d of KINDS) {
       for (const seed of SEEDS) {

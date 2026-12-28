@@ -11,9 +11,11 @@
   },
   "today": 3,
   "most": { "tends": 2, "explores": 3, "seed": 2, "sweet": 2, "dew": 2, "meat": 3, "guards": 3, "patrols": 2, "escorts": 2, "rests": 5 },
+  "scent": { "most": 24, "fades": 240, "least": 0.06, "near": 150, "patch": 25, "pull": 9, "at": { "meat": 7, "seed": 3, "sweet": 3, "dew": 3 } },
+  "pool": { "low": 0.9, "wants": 3 },
   "needs": { "enough": 0.4, "least": 0.25 },
   "takes": { "leaves": 0.5, "worth": 0.7, "seeds": 8, "seedFrom": 55, "fromHer": 18, "sweetWithin": 260, "low": 3.2 },
-  "ranges": { "near": 48, "far": 165, "patrol": [36, 95], "meatWithin": 300 },
+  "ranges": { "near": 48, "far": 165, "patrol": [36, 95], "meatWithin": 600 },
   "stays": { "tends": [4, 10], "explores": [2, 5], "patrols": [2.5, 6], "guards": [4, 11], "sleepsAfter": 14 },
   "call": { "within": 45, "most": 5, "soldiersFirst": 14, "resting": 3, "hauling": 5, "guarding": 4, "there": 7, "waits": 45, "stays": 8, "tells": 5, "sees": 45 }
 }

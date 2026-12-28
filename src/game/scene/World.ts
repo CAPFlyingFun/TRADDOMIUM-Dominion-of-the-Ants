@@ -841,7 +841,7 @@ export class World {
     });
     const { landed } = cockpit.abilities.now('bite'), bit = landed !== this.bites || this.fight?.hangs === true;
     this.bites = landed;
-    this.guards.update({ her: body, dt, eye: this.camera.firstPerson ? null : { at: toWorld(local(x, z)), height: y }, fights: bit, gone: this.life.down, young: body.growth < untilBy(settings) });
+    this.guards.update({ her: body, dt, eye: this.camera.firstPerson ? null : { at: toWorld(local(x, z)), height: y }, fights: bit, gone: this.life.down, young: body.growth < untilBy(settings), gathers: settings.guardGathers === 1 });
     const news = this.guards.takeNews();
     if (news?.queen === true) this.hud.queenSays(news.words);
     else if (news !== null) this.say(news.words, 2500);

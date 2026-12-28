@@ -37,7 +37,7 @@ export const seemsFar = (name: string, far: number, last: string | null): number
 
 type Lying = Pick<ThingStore, 'has' | 'square' | 'lying'>;
 
-/** The nearest seed she can lift. `most`: that much, mg. `stored`: it is some nest's already. Squares that aren't laid out yet are left alone. */
+/** The nearest seed she can lift. `most`: that much, mg. `stored`: it is some nest's already, or not to be had. Squares that aren't laid out yet are left alone. */
 export function nearestSeed(store: Lying, { at, height }: Standing, most: number, stored: (name: string) => boolean, last: string | null = null): Spot | null {
   let best: Spot | null = null, least = Infinity;
   const take = (name: string, where: WorldPoint, high: number, round: number): boolean => {
@@ -58,7 +58,9 @@ export function nearestSeed(store: Lying, { at, height }: Standing, most: number
           if (d[o + AT_LOOK] !== LOOK.seed || sq.form[i] !== BALL) continue;
           const wx = sq.x + d[o + 9], high = sq.level + d[o + 10], wz = sq.z + d[o + 11];
           if (Math.hypot(wx - at.wx, high - height, wz - at.wz) * LOYAL >= least) continue;
-          const first = firstOf(sq, i), name = nameOf(CRUMBS, ix, iz, first), load = loadOf(sq, first, name);
+          const first = firstOf(sq, i), name = nameOf(CRUMBS, ix, iz, first);
+          if (stored(name)) continue;
+          const load = loadOf(sq, first, name);
           if (load !== null && load.mg <= most) take(name, world(wx, wz), high, load.size);
         }
       }

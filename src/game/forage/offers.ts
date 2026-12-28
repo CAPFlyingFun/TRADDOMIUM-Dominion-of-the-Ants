@@ -35,6 +35,10 @@ export interface Offer {
   /** It is a flat thing, lying across `out`: anywhere on it will do. Toward its rim it goes down by `falls`, cm. */
   readonly flat: boolean;
   readonly falls: number;
+  /** How high it is against how wide, for a drop that has run flat: the pool. Left out: as drops are (`DROPS.flat`). */
+  readonly squat?: number;
+  /** It lies in a basin: so much lower it is by the time it is all but empty, cm. */
+  readonly sinks?: number;
   /** It has to be drawn: it is a drop. */
   readonly drop: boolean;
   /** Under the ground, in the nest. */
@@ -124,6 +128,9 @@ function put({ source, site, cell, foot, normals }: Growing, food: FoodId, { abo
     }
   }
 }
+
+/** How high the middle of a drop is that has shrunk to so much of its size: in a basin the water goes down. */
+export const levelOf = ({ at, sinks = 0 }: Pick<Offer, 'at' | 'sinks'>, scale: number): number => at.y - sinks * (1 - scale);
 
 const away = v3();
 

@@ -27,6 +27,7 @@ import { clamber, isHole, isLittered } from './clamber';
 import type { Activity, Wish } from './contract';
 import { ALERT, DAILY, eased, FASTEST, HASTE, hastes, isWinded, URGENT } from './gaits';
 import { Route, type Trodden, type Way } from './route';
+import type { Smell } from './scent';
 
 /** Somebody who may be in her way. */
 export interface Body {
@@ -106,6 +107,8 @@ export class Walker {
   failed = 0;
   /** A thing she had to let go of on the way home. */
   left: string | null = null;
+  /** She has just come home with some of this, and there was more. */
+  again: Smell | null = null;
   /** The piece of her day she is in, for what is left to chance in it, and how often she has chosen. */
   piece = 0;
   chosen = 0;

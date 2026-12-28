@@ -21,8 +21,12 @@ const TRIES = 16;
 
 const away = (a: { readonly x: number; readonly z: number }, b: { readonly x: number; readonly z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
 
+/** Is that in the water of the pool, or right at its edge? */
+const isWet = ({ pool }: NestPlan, room: Room, p: { readonly x: number; readonly z: number }): boolean => pool !== undefined && room.name === 'food' && away(p, pool.at) < pool.wide + 0.5;
+
 /** Would somebody who stays there be in anybody's way? */
 export function isClear(plan: NestPlan, room: Room, p: { readonly x: number; readonly z: number }): boolean {
+  if (isWet(plan, room, p)) return false;
   if (plan.tunnels.some(({ points }) => points.some((q) => Math.abs(q.y - room.at.y) < 4 && away(p, q) < CLEAR))) return false;
   if (room.name === 'queen' && (away(p, queenPlace(plan)) < FROM_QUEEN || [0, 1, 2].some((i) => away(p, birthPlace(plan, i)) < FROM_BIRTH))) return false;
   return room.name !== 'nursery' || away(p, wakePlace(plan, 0)) >= FROM_WAKING;
@@ -42,7 +46,9 @@ export function restPlaces(plan: NestPlan, seed: number, n: number, piece: numbe
 
 /** Somewhere in the middle of a room to lay something down or give something. */
 export function roomPlace(plan: NestPlan, name: RoomName, seed: number, n: number, piece: number): FloorPlace {
-  return onFloor(roomOf(plan, name), dice(seed, n, 540 + piece) * TURN, 0.12 + 0.3 * dice(seed, n, 560 + piece));
+  const room = roomOf(plan, name), turn = dice(seed, n, 540 + piece) * TURN, out = 0.12 + 0.3 * dice(seed, n, 560 + piece), place = onFloor(room, turn, out);
+  // On the other side of the room it is dry.
+  return isWet(plan, room, place) ? onFloor(room, turn + Math.PI, out) : place;
 }
 
 /** Where a guard stands and which way she looks, from the middle of the nest. */

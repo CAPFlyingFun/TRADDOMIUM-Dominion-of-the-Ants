@@ -17,7 +17,7 @@ import type { Ask } from '../life/happenings';
 import type { WorldLink } from '../net/link';
 import type { Vec3 } from '../vec';
 import { mostIn, type CarcassState } from './carcass';
-import type { Bite, BodyView, Harvest, Remains } from './contract';
+import type { Bite, BodyView, Cutter, Harvest, Remains } from './contract';
 import { evenParts, sharesOf } from './parts';
 
 export interface CarcassesOptions {
@@ -107,12 +107,12 @@ export class Carcasses implements Harvest {
     return l === undefined || at === undefined ? null : { name: l.state.name, species: l.remains.species, left: l.remains.left, at };
   }
 
-  cut(who: string, name: string, at: Bite): void {
+  cut(who: string, name: string, at: Bite, as?: Cutter): void {
     const l = this.all.get(name), { link, loads, ask } = this.options, from = l === undefined ? null : { name, species: l.remains.species, left: l.remains.left, at };
     if (from === null) return;
     if (who === link.me) loads.cut(from, link.settings.now);
     else {
-      const wants = loads.cutBy(who, from, link.settings.now);
+      const wants = loads.cutBy(who, from, link.settings.now, as);
       if (wants !== null) ask(who, wants);
     }
   }

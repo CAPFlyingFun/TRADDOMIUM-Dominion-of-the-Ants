@@ -61,8 +61,17 @@ export interface NestPlan {
   /** How widely the rim of its mouths is rounded, cm (`LIP` in `Nest.ts` when it is left out), and how lumpy its walls are, 1 being a nest's. For a worm's tunnel, which is much narrower. */
   readonly lip?: number;
   readonly rough?: number;
+  /** A shallow basin in the floor of the store, for water. The tutorial anthill has a spring instead. */
+  readonly pool?: Basin;
   /** What the tutorial anthill has besides. */
   readonly school?: SchoolPlan;
+}
+
+/** Dug into a floor: its middle, as high as the floor is, how far round it goes and how deep, cm. */
+export interface Basin {
+  readonly at: Vec3;
+  readonly wide: number;
+  readonly deep: number;
 }
 
 /** Somewhere on a floor: from the middle of the nest, and which way something there looks, radians, ahead being (sin, cos). */
@@ -100,6 +109,8 @@ const STRAIGHT = 3;
 const PIECE = 2;
 /** A room's floor lies this share of its half height under its middle. */
 const FLOOR = 0.55;
+/** The basin for water: how far round and how deep, cm, and how far from the middle of its room, a share of how wide that is. */
+const POOL = Object.freeze({ wide: 1.2, deep: 0.42, out: 0.5 });
 /** Every nest has the same mound, whatever is under it. */
 export const MOUND = Object.freeze({ radius: 30, height: 13 });
 /** Its lumps, cm. */
@@ -211,7 +222,18 @@ export function planNest(design: number, seed: number, faces: number): NestPlan 
     const queen = room('queen', v3(vary(1), -25.6 + vary(1), vary(1)), 5.8, 3);
     tunnel([at(0.375, RING, LOW), at(0.42, 9.2, -11.4), at(0.62, 7.6, -15), at(0.88, 8.4, -19), at(1.12, 7.2, -23), into(queen)]);
   }
-  return { design: kind, mound: MOUND, mouths, tunnels, rooms };
+  return { design: kind, mound: MOUND, mouths, tunnels, rooms, pool: basinIn(rooms.find((r) => r.name === 'food') as Room, tunnels) };
+}
+
+/** Where it is farthest from every way through the room, out of everybody's way. */
+function basinIn({ at, floor, wide }: Room, tunnels: readonly Tunnel[]): Basin {
+  const ways = tunnels.flatMap(({ points }) => points.filter((p) => Math.abs(p.y - at.y) < 4 && Math.hypot(p.x - at.x, p.z - at.z) < wide * 1.5));
+  let best = v3(at.x, floor, at.z), most = -1;
+  for (let i = 0; i < 24; i += 1) {
+    const turn = (i / 24) * Math.PI * 2, x = at.x + Math.cos(turn) * wide * POOL.out, z = at.z + Math.sin(turn) * wide * POOL.out, clear = Math.min(...ways.map((p) => Math.hypot(p.x - x, p.z - z)));
+    if (clear > most) [best, most] = [v3(x, floor, z), clear];
+  }
+  return { at: best, wide: POOL.wide, deep: POOL.deep };
 }
 
 /** Half as wide as a tunnel of the tutorial anthill: there are several about at once, each with a camera behind her. */

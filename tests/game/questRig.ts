@@ -2,7 +2,7 @@
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import type { AntKindId } from '../../src/game/ants/kinds';
 import { dewAt } from '../../src/game/forage/dew';
-import { placeOf, SPRING, type FoodId } from '../../src/game/forage/foods';
+import { placeOf, poolOf, SPRING, type FoodId } from '../../src/game/forage/foods';
 import { addressOf, nameOf, squareMiddle } from '../../src/game/ground/thingName';
 import type { Ask, Happened } from '../../src/game/life/happenings';
 import type { Life } from '../../src/game/life/life';
@@ -155,6 +155,7 @@ export const seed = (i: number): string => nameOf(1, 159_442, -57_171 - i, 3);
 export function sourceOf(food: FoodId): string {
   if (food === 'store') return 'n:0';
   if (food === 'spring') return SPRING;
+  if (food === 'pool') return poolOf('n:0');
   if (food === 'meat') return 'i:earthworm:9.-4.1';
   const family = { nectar: 'flower', sap: 'tree', honeydew: 'shrub', seeds: 'grass', dew: 'dew' }[food];
   if (food !== 'dew') return sourceName(family, 1594, -572, 2);

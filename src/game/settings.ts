@@ -89,6 +89,8 @@ export interface WorldSettings {
   readonly guardMajors: number;
   readonly guardUntil: number;
   readonly guardReplaced: number;
+  /** 1 or 0: whether they gather food and water near her while she needs no help (Joshua, 2026-12-28). */
+  readonly guardGathers: number;
   /** XP from fights (`merit/`), % of what an animal is worth: for one she brought down herself, for biting beside others, for holding it while others bite, for helping them, for calling or doing only a little, and for one that others brought down by themselves. And minutes until calling pays again. */
   readonly xpOwn: number;
   readonly xpBeside: number;
@@ -191,6 +193,7 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('guard', 'guardMajors', 'Guardians: Majors', 'ants', 1, 0, 3, 1, true),
   spec('guard', 'guardUntil', 'They leave at stage: 2 Adolescent, 3 Sub-adult, 4 Adult', '', 3, 2, 4, 1, true),
   spec('guard', 'guardReplaced', 'A lost one is replaced after (0: never)', 'min', 10, 0, 60, 1, true),
+  spec('guard', 'guardGathers', 'Guardians gather nearby while she needs no help', '', 1, 0, 1, 1, true),
   spec('guard', 'colonyWorkers', 'Colony: Workers', 'ants', 8, 0, 8, 1, true),
   spec('guard', 'colonyMajors', 'Colony: Majors', 'ants', 4, 0, 4, 1, true),
   spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
@@ -297,8 +300,9 @@ export const CARRY = Object.freeze({ most: 40, slowest: 0.5, reach: 0.45, stretc
  * found and shown. `reach`: how far from it her mouth may be, body lengths, and never less than `least` cm. `plants` and `dew`: how far round her, cm,
  * they are looked for. At most `most` drops are drawn, and none from higher over the ground than `high`. A drop lies `flat`
  * times as high as it is wide, and one that has nearly been drunk is still `smallest` of its size. `linger`: seconds the button stays once she has moved off it.
+ * The `pool` in a nest's store lies in a basin: `squat` times as high as wide, its middle so far `under` the floor, cm, and it `sinks` so far by the time it is all but empty.
  */
-export const DROPS = Object.freeze({ reach: 0.55, least: 0.12, plants: 60, dew: 130, most: 48, high: 60, flat: 0.72, smallest: 0.35, linger: 0.35 });
+export const DROPS = Object.freeze({ reach: 0.55, least: 0.12, plants: 60, dew: 130, most: 48, high: 60, flat: 0.72, pool: Object.freeze({ squat: 0.14, under: 0.07, sinks: 0.26 }), smallest: 0.35, linger: 0.35 });
 
 /**
  * SHOWING THE WAY to the nearest of what a quest asks for (`guide/`). `every`: looked for anew that often, s. `sweetWithin`: plants this

@@ -32,10 +32,14 @@ export interface Furnished {
   readonly seeds: readonly Lying[];
   /** Drops on the floor of the store, `long` across: what nestmates have brought home for everybody (`forage/Forage.ts` draws them, and they get smaller as it is eaten). */
   readonly honey: readonly Lying[];
+  /** Water beside the food, `long` across: what nestmates have carried home. Null: this nest has none. */
+  readonly pool: Lying | null;
   /** What of that she walks round or climbs over. */
   readonly solids: SolidList;
 }
 
+/** cm: so far from the water's edge nothing else lies. */
+const POOL_APART = 0.12;
 /** cm. A way through a room is kept this clear on either side. */
 const CLEAR = 1.7;
 const SALT = 0x517;
@@ -83,9 +87,13 @@ export function furnish(nest: Nest, surface: SurfaceWorld, queenLong: number): F
   const hers = queenPlace(plan), queen = lay(chamber, hers.x, hers.z, Math.atan2(hers.wayX, hers.wayZ), queenLong, 0.5, 0) as Lying;
   const larvae = heaps(nursery, 20, 4, 9, 0.72, (d) => 0.16 + 0.17 * d, 1.05, false, LARVA_THICK).filter((l) => Math.hypot(l.at.wx - site.wx - woken.x, l.at.wz - site.wz - woken.z) > 2.6);
   const eggs = [...heaps(nursery, 31, 2, 34, 0.62, () => 0.055, 0.8, true, EGG_THICK), ...heaps(chamber, 42, 2, 34, 0.55, () => 0.055, 0.8, true, EGG_THICK)];
-  const seeds = heaps(store, 50, 4, 20, 0.64, (d) => 0.14 + 0.2 * d * d, 1.15, true, SEED_THICK);
+  const grain = heaps(store, 50, 4, 20, 0.64, (d) => 0.14 + 0.2 * d * d, 1.15, true, SEED_THICK);
   // Between the seeds, toward the middle, where nobody has to look for them.
-  const honey = heaps(store, 63, 3, 3, 0.4, (d) => 0.42 + 0.28 * d, 1.5, false, 1).filter((l) => !seeds.some((s) => Math.hypot(s.at.wx - l.at.wx, s.at.wz - l.at.wz) < (s.long + l.long) / 2));
+  const drops = heaps(store, 63, 3, 3, 0.4, (d) => 0.42 + 0.28 * d, 1.5, false, 1).filter((l) => !grain.some((s) => Math.hypot(s.at.wx - l.at.wx, s.at.wz - l.at.wz) < (s.long + l.long) / 2));
+  // The pool has a basin of its own, and nothing else lies in that.
+  const basin = plan.pool, pool: Lying | null = basin === undefined ? null
+    : { at: world(site.wx + basin.at.x, site.wz + basin.at.z), height: nest.base + basin.at.y, up: v3(0, 1, 0), forward: v3(0, 0, 1), long: basin.wide * 2, dice: 0.5 };
+  const isFree = (l: Lying): boolean => pool === null || Math.hypot(l.at.wx - pool.at.wx, l.at.wz - pool.at.wz) > (l.long + pool.long) / 2 + POOL_APART, seeds = grain.filter(isFree), honey = drops.filter(isFree);
 
   const side = v3();
   const ball = (l: Lying, wide: number, high: number, long: number, ahead: number, over: number): void => {
@@ -100,5 +108,5 @@ export function furnish(nest: Nest, surface: SurfaceWorld, queenLong: number): F
   // Her abdomen, and the rest of her.
   ball(queen, queenLong * 0.13, queenLong * 0.12, queenLong * 0.22, -queenLong * 0.27, queenLong * 0.16);
   ball(queen, queenLong * 0.09, queenLong * 0.11, queenLong * 0.25, queenLong * 0.2, queenLong * 0.16);
-  return { queen, larvae, eggs, seeds, honey, solids };
+  return { queen, larvae, eggs, seeds, honey, pool, solids };
 }

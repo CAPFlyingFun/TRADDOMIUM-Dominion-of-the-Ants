@@ -11,6 +11,9 @@
  * the clock, a few times a second. With the player so far off that nobody could come if she called, nobody stirs at all, and
  * when she comes back they are where their day has brought them by then. Never more than `THINKS` ms of a frame go into finding ways.
  *
+ * WHAT ONE FINDS THE OTHERS KNOW (`scent.ts`): where there was more than she could carry she and others go again, until there is nothing left. Those who go with the
+ * player (`guard/`) go by the same marks and lay them too, while nothing else is wanted of them (`gathers`).
+ *
  * THEY LEAVE ENOUGH: no seed from right by the nest, none near the player, and never the one she is being shown; from drops and
  * plants no more than half (`Household.ts`).
  *
@@ -28,7 +31,7 @@ import { stationFor, type Gauge } from '../carry/team';
 import { mostFor } from '../carry/weight';
 import type { Hunt } from '../fight/contract';
 import type { Forage } from '../forage/Forage';
-import { FOODS, foodOf } from '../forage/foods';
+import { FOODS, foodOf, poolOf } from '../forage/foods';
 import { FEEDING, offersOf } from '../forage/offers';
 import type { GroundDetail } from '../ground/GroundDetail';
 import type { Growing } from '../ground/plantSolids';
@@ -37,7 +40,7 @@ import { newHit, type SurfaceWorld } from '../ground/surface';
 import { addressOf, spanOf, squareMiddle } from '../ground/thingName';
 import { CRUMBS } from '../ground/things';
 import { nearestDew, nearestSeed } from '../guide/look';
-import type { Harvest, Remains } from '../harvest/contract';
+import { isPiece, type Bite, type Harvest, type Remains } from '../harvest/contract';
 import type { Habitat } from '../../engine/world/habitat';
 import type { Ask } from '../life/happenings';
 import type { Life } from '../life/life';
@@ -54,10 +57,11 @@ import { v3, type Vec3 } from '../vec';
 import { CallState } from './calls';
 import { isBlocked, isHole } from './clamber';
 import { aboutIn, folkOf, mateName, type Activity, type Call, type CallNow, type ColonyCost, type Folk, type MateReport, type Wish } from './contract';
-import { carriesOn, errandOf, goesBackFor, placeByDay, type Around, type Find, type Meal } from './errands';
+import { carriesOn, errandOf, fetchesMeal, fetchesMeat, fetchesSeed, goesBackFor, placeByDay, type Around, type Find, type Meal } from './errands';
 import { DAILY } from './gaits';
 import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Day } from './mind';
 import type { Post } from './places';
+import { Scents, type Mark, type Smell } from './scent';
 import { mouthBetween, Trodden } from './route';
 import { Walker, type Body, type Grounds } from './Walker';
 
@@ -87,13 +91,19 @@ const SWEET: ReadonlySet<string> = new Set([...FEEDING].filter((family) => famil
 const SEED_RINGS = 2, AT_ONCE = 2;
 /** The seed she is being shown is one that lies this near to the mark over it, cm. */
 const SHOWN = 2.5;
+/** What lies dead or was dropped is looked for every so many frames. */
+const NOTICES_EVERY = 20;
+/** So often in a row nobody could get at something, and nobody tries any more for so long, s. */
+const TRIES = 2, FORGETS = 75;
+/** Those who go with the player gather what lies no farther from her than this, cm. */
+const BY_HER = 150;
 /** What a thing weighs whose weight nobody knows, mg. */
 const SOME = 15;
 
 export interface ColonyOptions {
   readonly link: Pick<WorldLink, 'mates' | 'stock' | 'things' | 'worldMs' | 'settings' | 'me' | 'others'>;
   readonly detail: Pick<GroundDetail, 'heightAt' | 'lying' | 'growing'>;
-  readonly home: Pick<HomeNest, 'site' | 'nest' | 'holds'>;
+  readonly home: Pick<HomeNest, 'site' | 'nest' | 'holds'> & { readonly pool?: HomeNest['pool'] };
   readonly forage: Pick<Forage, 'offers' | 'isBare'>;
   readonly loads: Pick<Loads, 'loadOf' | 'dropSpot'>;
   readonly surface: SurfaceWorld;
@@ -112,6 +122,15 @@ export interface ColonyOptions {
   readonly besides?: () => readonly Walker[];
   readonly clock?: () => number;
 }
+
+/** One who isn't of the nest and does something for it all the same. */
+export interface Guest {
+  /** Her phone says where she is, now. */
+  tells(): void;
+  life(): Life;
+}
+
+const isNear = (at: readonly number[] | undefined, within: (x: number, z: number) => boolean): boolean => at !== undefined && within(at[0] / STEPS_PER_CM, at[2] / STEPS_PER_CM);
 
 /** A tunnel that isn't the nest's: down to a place in it and out of it again, step by step, from the hole and to the hole. None: that isn't in it. */
 export interface Tunnel {
@@ -168,6 +187,16 @@ export class Colony implements Around, Grounds {
   /** Until when there is none of it, as far as they know, s. */
   private readonly none = new Map<Wish, number>();
   private sweets: Meal[] | null = null;
+  readonly scents = new Scents();
+  /** Where her mouth goes at a source that is marked, by its name. */
+  private readonly meals = new Map<string, Meal>();
+  /** What lies dead near enough to the nest, the best to go for first, and pieces that were dropped. */
+  private bodies: readonly Remains[] = [];
+  private dropped: readonly string[] = [];
+  /** How often in a row somebody couldn't get at a thing, and until when nobody tries any more, s. */
+  private readonly failed = new Map<string, { times: number; until: number }>();
+  /** Those who aren't of this nest and still do something for it: who says where they are, and how it is with them. */
+  private readonly guests = new Map<Walker, Guest>();
   private plants: Growing[] | null = null;
   private readonly calls = new Map<string, CallState>();
   private readonly told = new Map<string, CallNow>();
@@ -249,7 +278,25 @@ export class Colony implements Around, Grounds {
   }
 
   lifeOf(w: Walker): Life {
-    return this.options.link.mates.lifeOf(w.name);
+    return this.guests.get(w)?.life() ?? this.options.link.mates.lifeOf(w.name);
+  }
+
+  /** Somebody who goes with the player: from now on she can take, carry and bring home like one of the nest. */
+  welcomes(w: Walker, guest: Guest): void {
+    this.guests.set(w, guest);
+  }
+
+  parts(w: Walker): void {
+    if (this.hasInJaws(w) !== null) this.letGo(w);
+    this.release(w);
+    this.guests.delete(w);
+  }
+
+  /** What she was after anybody may have again. */
+  release(w: Walker): void {
+    for (const [name, by] of this.claimed) if (by === w) this.claimed.delete(name);
+    w.meal = null;
+    w.sips = null;
   }
 
   dayOf(w: Walker): Day {
@@ -262,10 +309,20 @@ export class Colony implements Around, Grounds {
   }
 
   ask(w: Walker, ask: Ask): void {
-    const { mates } = this.options.link;
-    // Where she is counts for whether she can.
-    mates.tellNow([this.reportOf(w)]);
-    mates.ask(w.name, ask);
+    this.saysWhere(w);
+    this.options.link.mates.ask(w.name, ask);
+  }
+
+  /** Where she is counts for whether she can. */
+  private saysWhere(w: Walker): void {
+    const guest = this.guests.get(w);
+    if (guest === undefined) this.options.link.mates.tellNow([this.reportOf(w)]);
+    else guest.tells();
+  }
+
+  cuts(w: Walker, name: string, at: Bite): void {
+    this.saysWhere(w);
+    this.harvest?.cut(w.name, name, at, { body: w.body, gauge: this.options.gauge(w.kind) });
   }
 
   leftIn(name: string): number {
@@ -279,6 +336,93 @@ export class Colony implements Around, Grounds {
 
   noneOf(wish: Wish): void {
     this.none.set(wish, this.seconds + NONE_FOR);
+  }
+
+  smelt(w: Walker, what: Smell): Mark | null {
+    return this.scents.of(what, w.body, this.seconds)[0] ?? null;
+  }
+
+  marks(what: Smell, name: string, at: Place): void {
+    this.scents.lay(what, name, at, this.seconds);
+  }
+
+  wipes(name: string): void {
+    this.scents.wipe(name);
+    this.meals.delete(name);
+  }
+
+  failsAt(name: string): void {
+    const was = this.failed.get(name) ?? { times: 0, until: -1 };
+    was.times += 1;
+    if (was.times >= TRIES) {
+      was.times = 0;
+      was.until = this.seconds + FORGETS;
+      this.wipes(name);
+    }
+    this.failed.set(name, was);
+  }
+
+  private isGivenUp(name: string): boolean {
+    return (this.failed.get(name)?.until ?? -1) > this.seconds;
+  }
+
+  get pool(): { readonly at: Vec3; readonly round: number } | null {
+    return this.options.home.pool ?? null;
+  }
+
+  /** How full it is, 0..1. */
+  private get poolShare(): number {
+    const name = poolOf(this.site.name);
+    return this.pool === null ? 1 : this.leftIn(name) / this.fullOf(name);
+  }
+
+  /** What lies about to be brought home, looked for now and then. What is dead smells as long as there is anything of it. */
+  private notices(): void {
+    const { site: { at: home }, scents, seconds } = this, near = (x: number, z: number): boolean => Math.hypot(x - home.wx, z - home.wz) < ranges.meatWithin;
+    const was = [...this.bodies.map((b) => b.name), ...this.dropped];
+    this.bodies = (this.harvest?.remains ?? []).filter(({ name, left, bites }) => left > 0 && bites.length > 0 && near(bites[0].at.x, bites[0].at.z) && !this.isGivenUp(name))
+      .sort((a, b) => Math.hypot(a.bites[0].at.x - home.wx, a.bites[0].at.z - home.wz) - Math.hypot(b.bites[0].at.x - home.wx, b.bites[0].at.z - home.wz));
+    const loose: string[] = [];
+    for (const t of this.options.link.things.values()) if (isPiece(t.name) && t.by === undefined && t.in === undefined && t.at !== undefined && near(t.at[0] / STEPS_PER_CM, t.at[2] / STEPS_PER_CM) && !this.isGivenUp(t.name)) loose.push(t.name);
+    this.dropped = loose;
+    for (const { name, bites: [{ at }] } of this.bodies) scents.lay('meat', name, { at: world(at.x, at.z), height: at.y }, seconds, false);
+    for (const name of loose) {
+      const [x, y, z] = this.options.link.things.get(name)?.at ?? [0, 0, 0];
+      scents.lay('meat', name, { at: world(x / STEPS_PER_CM, z / STEPS_PER_CM), height: y / STEPS_PER_CM }, seconds, false);
+    }
+    for (const name of was) if (!loose.includes(name) && !this.bodies.some((b) => b.name === name)) scents.wipe(name);
+  }
+
+  loosePiece(w: Walker): Find | null {
+    let best: Find | null = null, least = Infinity;
+    for (const name of this.dropped) {
+      if ((this.claimed.get(name) ?? w) !== w) continue;
+      const find = this.find(name), far = find === null ? Infinity : w.farFrom({ at: world(find.at.wx, find.at.wz), height: find.at.height });
+      if (far < least) {
+        least = far;
+        best = find;
+      }
+    }
+    if (best !== null) this.claimed.set(best.load.name, w);
+    return best;
+  }
+
+  /**
+   * Something for one who goes with the player to see to, near `her`, while nothing is wanted of her, or null. What is dead comes first, for it won't lie there for
+   * ever; then seeds and water, in turn. Only what isn't far from her nest: she brings it home on foot.
+   */
+  gathers(w: Walker, her: Body, turn: number): { readonly what: Smell; readonly work: Generator<undefined, void> } | null {
+    if (this.walkers.length === 0 || this.still !== null || w.kind !== 'worker') return null;
+    const within = (x: number, z: number): boolean => Math.hypot(x - her.at.wx, z - her.at.wz) < BY_HER;
+    if (this.dropped.some((name) => (this.claimed.get(name) ?? w) === w && isNear(this.options.link.things.get(name)?.at, within)) || this.bodies.some(({ bites: [{ at }] }) => within(at.x, at.z))) return { what: 'meat', work: fetchesMeat(w, this) };
+    if (Math.hypot(her.at.wx - this.site.at.wx, her.at.wz - this.site.at.wz) > ranges.meatWithin * 0.6 || this.holds(her.at, her.height + 0.2)) return null;
+    const wants = turn % 2 === 0 || !this.has('seed') ? (['dew', 'seed'] as const) : (['seed', 'dew'] as const);
+    for (const what of wants) {
+      if (!this.has(what)) continue;
+      if (what === 'seed') return { what, work: fetchesSeed(w, this, her.at) };
+      if (this.pool !== null && this.poolShare < COLONY_NUMBERS.pool.low) return { what, work: fetchesMeal(w, this, 'dew') };
+    }
+    return null;
   }
 
   private has(wish: Wish): boolean {
@@ -298,8 +442,13 @@ export class Colony implements Around, Grounds {
   }
 
   get remains(): Remains | null {
-    const { at } = this.site;
-    return this.harvest?.remains.find(({ left, bites }) => left > 0 && bites.length > 0 && Math.hypot(bites[0].at.x - at.wx, bites[0].at.z - at.wz) < ranges.meatWithin) ?? null;
+    // As it is now, and not as it was when it was looked for.
+    const all = this.harvest?.remains ?? [];
+    for (const { name } of this.bodies) {
+      const now = all.find((r) => r.name === name);
+      if (now !== undefined && now.left > 0 && now.bites.length > 0 && !this.isGivenUp(name)) return now;
+    }
+    return null;
   }
 
   hasInJaws(w: Walker): { readonly name: string; readonly mg: number } | null {
@@ -330,7 +479,7 @@ export class Colony implements Around, Grounds {
   /** Is it somebody's already, or not for them to take? */
   private isSpokenFor(name: string, by: Walker): boolean {
     const { link } = this.options, after = this.claimed.get(name), address = addressOf(name), { f, site } = this;
-    if (address === null || (after !== undefined && after !== by) || link.things.has(name)) return true;
+    if (address === null || (after !== undefined && after !== by) || link.things.has(name) || this.isGivenUp(name)) return true;
     const { wx, wz } = squareMiddle(address), half = spanOf(address.size) / 2;
     return Math.hypot(wx - site.at.wx, wz - site.at.wz) < takes.seedFrom || Math.hypot(wx - f.her.at.wx, wz - f.her.at.wz) < takes.fromHer
       || f.shown.some((s) => Math.abs(s.wx - wx) < half + SHOWN && Math.abs(s.wz - wz) < half + SHOWN);
@@ -362,7 +511,8 @@ export class Colony implements Around, Grounds {
     const worth = (name: string): boolean => this.leftIn(name) > takes.worth * this.fullOf(name) && (this.claimed.get(name) ?? w) === w, { at: home } = this.site;
     let meal: Meal | null = null;
     if (what === 'dew') {
-      const from = w.inNest ? home : w.body.at, drop = nearestDew({ at: from, height: 0 }, (name) => worth(name) && !this.options.forage.isBare(name), (at) => this.heightAt(at));
+      const from = w.inNest ? home : w.body.at, drop = this.marked(w, what, worth) !== null ? null : nearestDew({ at: from, height: 0 }, (name) => worth(name) && !this.options.forage.isBare(name), (at) => this.heightAt(at));
+      meal = this.marked(w, what, worth);
       if (drop !== null && Math.hypot(drop.at.wx - home.wx, drop.at.wz - home.wz) < ranges.far + 40) {
         const known = [...this.options.forage.offers()].find((o) => o.name === drop.name), at = known?.at ?? v3(drop.at.wx, drop.height + drop.round * 0.45, drop.at.wz);
         meal = { name: drop.name, at, round: drop.round * Math.max(0.35, Math.cbrt(this.leftIn(drop.name) / this.fullOf(drop.name))), foot: { at: drop.at, height: drop.height } };
@@ -370,10 +520,22 @@ export class Colony implements Around, Grounds {
     } else {
       yield* this.scout(w);
       const { body } = w;
-      meal = (this.sweets ?? []).filter(({ name }) => worth(name)).sort((a, b) => Math.hypot(a.at.x - body.at.wx, a.at.z - body.at.wz) - Math.hypot(b.at.x - body.at.wx, b.at.z - body.at.wz))[0] ?? null;
+      meal = this.marked(w, what, worth) ?? (this.sweets ?? []).filter(({ name }) => worth(name)).sort((a, b) => Math.hypot(a.at.x - body.at.wx, a.at.z - body.at.wz) - Math.hypot(b.at.x - body.at.wx, b.at.z - body.at.wz))[0] ?? null;
     }
-    if (meal !== null) this.claimed.set(meal.name, w);
+    if (meal !== null) {
+      this.claimed.set(meal.name, w);
+      this.meals.set(meal.name, meal);
+    }
     return meal;
+  }
+
+  /** The best of those somebody has marked, if there is still enough in it for her. */
+  private marked(w: Walker, what: Smell, worth: (name: string) => boolean): Meal | null {
+    for (const { name } of this.scents.of(what, w.body, this.seconds)) {
+      const meal = this.meals.get(name);
+      if (meal !== undefined && worth(name)) return meal;
+    }
+    return null;
   }
 
   /** What is sweet and low enough round the nest: looked over once, a plant at a time. */
@@ -391,15 +553,15 @@ export class Colony implements Around, Grounds {
     this.sweets = found;
   }
 
-  *take(w: Walker, { load, at }: Find): Generator<undefined, boolean> {
+  *take(w: Walker, { load, at }: Find, pace?: () => number): Generator<undefined, boolean> {
     const { link } = this.options, l = w.length, near = load.size * 0.8 + 0.4 * l + 0.1;
-    if (!(yield* w.goes({ at: world(at.wx, at.wz), height: at.height }, near))) return false;
+    if (!(yield* w.goes({ at: world(at.wx, at.wz), height: at.height }, near, pace))) return false;
     yield* w.turns(v3(at.wx - w.body.at.wx, at.height - w.body.height, at.wz - w.body.at.wz), 4);
     const gauge = this.options.gauge(w.kind), had = link.things.get(load.name), { body } = w;
     if (gauge === null || had?.by !== undefined || had?.in !== undefined) return false;
     const mouth = v3(body.at.wx + body.forward.x * 0.43 * l - at.wx, body.height + 0.2 * l - at.height, body.at.wz + body.forward.z * 0.43 * l - at.wz), grip = v3();
     nearestOn(load, inward(at, mouth, v3()), grip);
-    link.mates.tellNow([this.reportOf(w)]);
+    this.saysWhere(w);
     link.mates.grab(w.name, load.name, graspOf(load, stationFor(load, at, grip, body), at, body, gauge));
     for (let t = 0; t < 2.5; t += w.dt) {
       yield* w.rests();
@@ -454,6 +616,7 @@ export class Colony implements Around, Grounds {
       this.still = null;
       if (since > GOES_ON) for (const w of this.walkers) this.place(w);
     }
+    if (this.frame % NOTICES_EVERY === 1) this.notices();
     if (this.frame % DROPS_EVERY === 0) this.drops = [...this.options.forage.offers()].filter((o) => o.drop && this.leftIn(o.name) > 0).map(({ name, at, round }) => ({ name, body: { at: world(at.x, at.z), height: at.y }, length: round * 2 }));
     let thinks = 0, close = 0;
     for (const w of this.walkers) {
@@ -481,6 +644,10 @@ export class Colony implements Around, Grounds {
     this.walkers = [];
     for (const map of [this.shows, this.unseen, this.claimed, this.posts, this.none, this.calls, this.wire, this.told]) map.clear();
     this.sweets = this.plants = null;
+    this.scents.clear();
+    this.meals.clear();
+    this.failed.clear();
+    this.bodies = this.dropped = [];
     this.trodden.clear();
     this.still = null;
   }
@@ -544,8 +711,9 @@ export class Colony implements Around, Grounds {
 
   /** She is done with something. What next? */
   private choose(w: Walker): void {
-    for (const [name, by] of this.claimed) if (by === w) this.claimed.delete(name);
-    w.meal = null;
+    this.release(w);
+    const { again } = w;
+    w.again = null;
     const day = this.dayOf(w), left = w.left === null ? null : this.find(w.left);
     w.piece = day.piece;
     w.chosen += 1;
@@ -562,9 +730,11 @@ export class Colony implements Around, Grounds {
     w.left = null;
     const home: AtHome = {
       at: (wish) => this.walkers.reduce((sum, o) => sum + (o !== w && o.wish === wish ? 1 : 0), 0),
-      has: (wish) => this.has(wish) && (wish !== 'meat' || this.remains !== null) && (wish !== 'sweet' || this.sweets === null || this.sweets.length > 0), company: this.has('escorts') && this.company(w) !== null, may: this.folk.may,
+      has: (wish) => this.has(wish) && (wish !== 'meat' || this.remains !== null || this.dropped.some((name) => (this.claimed.get(name) ?? w) === w && this.find(name) !== null)) && (wish !== 'sweet' || this.sweets === null || this.sweets.length > 0), company: this.has('escorts') && this.company(w) !== null, may: this.folk.may,
+      smells: (wish) => (wish === 'meat' || wish === 'seed' || wish === 'sweet' || wish === 'dew' ? this.scents.smells(wish, this.seconds) : 0),
+      wants: (wish) => (wish === 'dew' && this.pool !== null ? 1 + COLONY_NUMBERS.pool.wants * Math.max(0, 1 - this.poolShare / COLONY_NUMBERS.pool.low) : 1),
     };
-    w.wish = chooses(w.kind, day, this.lifeOf(w), home, dice(this.site.seed, w.n, 1000 + w.chosen * 7 + day.piece));
+    w.wish = chooses(w.kind, day, this.lifeOf(w), home, dice(this.site.seed, w.n, 1000 + w.chosen * 7 + day.piece), again);
     w.work = errandOf(w, this);
   }
 

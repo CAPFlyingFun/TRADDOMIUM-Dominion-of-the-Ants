@@ -8,6 +8,9 @@ import { allowedSpeed, MARCH } from '../../src/game/ants/paces';
 import { clamber } from '../../src/game/colony/clamber';
 import { Colony, type ColonyOptions } from '../../src/game/colony/Colony';
 import type { Hunt } from '../../src/game/fight/contract';
+import type { Load } from '../../src/game/ground/load';
+import type { Harvest } from '../../src/game/harvest/contract';
+import { pieceLoad } from '../../src/game/harvest/piece';
 import { Guards } from '../../src/game/guard/Guards';
 import type { RemoteAnt } from '../../src/game/net/link';
 import { Host, type RoomSave } from '../../src/game/net/Host';
@@ -22,7 +25,7 @@ import { gapOf, heightAt, holds, laid, lying, nest, offHome, path, site, surface
 export { gapOf, heightAt, holds, laid, nest, offHome, site, surface, v3 };
 const island = testIsland();
 /** No ants at home and no tutorial, unless a test is about them. */
-export const QUIET: WorldSettings = { ...DEFAULT_SETTINGS, colonyWorkers: 0, colonyMajors: 0, requireTutorial: 0 };
+export const QUIET: WorldSettings = { ...DEFAULT_SETTINGS, colonyWorkers: 0, colonyMajors: 0, requireTutorial: 0, guardGathers: 0 };
 export const DT = 0.05;
 
 export interface PlayerOptions {
@@ -38,6 +41,7 @@ export class Player {
   readonly guards: Guards;
   readonly her: AntBody;
   hunt: Hunt | null = null;
+  harvest: Harvest | null = null;
   /** Which way she goes, over the ground, at what pace, or null: she stands. */
   goes: { readonly x: number; readonly z: number } | null = null;
   pace = MARCH;
@@ -80,9 +84,18 @@ export class Player {
     });
     this.colony = new Colony({
       link: this.link, detail: { heightAt, lying, growing: () => [] }, home: { site, nest, holds } as unknown as ColonyOptions['home'], forage: { offers: () => [][Symbol.iterator]() as never, isBare: () => false },
-      loads: { loadOf: () => null, dropSpot: () => undefined }, surface, habitatAt: island.habitatAt, path: () => path, gauge: () => null, hunt: () => this.hunt, besides: () => this.guards.walkers, clock: () => 0,
+      loads: { loadOf: (id) => this.loadOf(id), dropSpot: () => undefined }, surface, habitatAt: island.habitatAt, path: () => path, hunt: () => this.hunt, harvest: () => this.harvest,
+      gauge: (k) => {
+        const length = bodyLength(k, DEFAULT_SETTINGS);
+        return { length, height: length * 0.2, neck: length * 0.3, jaw: length * 0.13 };
+      }, besides: () => this.guards.walkers, clock: () => 0,
     });
     this.guards = new Guards({ link: this.link, colony: this.colony, hunt: () => this.hunt });
+  }
+
+  private loadOf(id: string): Load | null {
+    for (const t of this.link.things.values()) if (t.by?.some((h) => h.id === id) === true) return t.piece === undefined ? lying.load(t.name) : pieceLoad(t.name, t.piece);
+    return null;
   }
 
   /** The eye is behind her and above, as the game has it to begin with. */
@@ -110,7 +123,7 @@ export class Player {
     if (link.me === '') return;
     const began = performance.now();
     this.colony.update({ her, length: bodyLength(her, settings), dt: DT, eye: this.eye, outside: true, shown: [], trouble: null });
-    this.guards.update({ her, dt: DT, eye: this.eye, fights: this.bites, gone: link.life.health <= 0, young: her.growth < 0.75 });
+    this.guards.update({ her, dt: DT, eye: this.eye, fights: this.bites, gone: link.life.health <= 0, young: her.growth < 0.75, gathers: settings.guardGathers === 1 });
     this.spent += performance.now() - began;
     this.frames += 1;
   }

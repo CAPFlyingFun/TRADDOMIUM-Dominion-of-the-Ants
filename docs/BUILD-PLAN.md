@@ -138,8 +138,10 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.70 Slower legs on the maps** | The ant on the maps is 30 % smaller, and her legs and wings go slower there, by how far out the map is: a quarter on the small one | Joshua, December 28 |
 | **v3.0.71 Ant arrows** | On the maps she is an arrow again, in her own colours and marks: one for each kind of ant, with wings for the Flyer that open in the air, pale while she is young. The cone for the camera stays | Joshua, December 28 |
 | **v3.0.72 Four species** | The four colours become four real fire ants. Making an ant is group, species and caste, each by itself. One list of species with a modifier for every number, all of them 1 until the stat sheet has been gone through together. Old ants keep everything | Joshua, December 28 |
-| **v3.0.73 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
-| **v3.0.74 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
+| **v3.0.73 The colony gathers** | Nestmates see what lies near the nest and mark it for each other: a dead worm, seeds, honeydew, water. They come back until nothing is left, whether anybody looks or not. The workers who go with a young ant gather too while she needs no help, and come at once when she calls. A pool of water in every food store | Joshua, December 28 |
+| **v3.0.74 The balance study** | Nothing in the game changes. All four stat sheets side by side, a battle simulator that works them out a thousand times each, and one report to decide by | Joshua, December 28 |
+| **v3.0.75 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
+| **v3.0.76 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 

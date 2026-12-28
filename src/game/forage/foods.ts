@@ -12,6 +12,7 @@
  *   s:dew:42518.-15240.0 a drop of dew, by its place in the grid they are thrown on (`dew.ts`)
  *   n:0                  the store of a nest (`nest/catalog.ts`)
  *   s:spring:1.0.0       the spring in the tutorial anthill
+ *   s:pool:0.0.0         the pool of water in the store of a nest, by the nest's number
  *   i:earthworm:9.-4.1   an animal that was brought down (`fight/`): only once it has been, and for a while
  *
  * From it the host knows about where it is without knowing the land: enough to say whether she can be at it. As with a
@@ -25,9 +26,9 @@ import type { ObjectFamily } from '../../engine/world/objects/families';
 import { SITES_PER_SIDE } from '../../engine/world/objects/populate';
 import type { ResourceKind } from '../../engine/world/ecology/resources';
 import type { CropKind } from '../life/crop';
-import { insectParts, sortOf, sourceName, sourceParts } from '../life/names';
+import { insectParts, nestName, sortOf, sourceName, sourceParts } from '../life/names';
 import { roomOf } from '../nest/plan';
-import { siteOf } from '../nest/catalog';
+import { siteOf, type NestSite } from '../nest/catalog';
 import { planOf, SCHOOL_SITE } from '../nest/site';
 import { isSchool } from '../school/contract';
 import { dewAt } from './dew';
@@ -62,6 +63,9 @@ export const DREGS = 5;
 
 /** Where water comes out of the wall in the tutorial anthill. */
 export const SPRING = sourceName('spring', 1, 0);
+/** The pool in the store of this nest: a little water seeps in, and most of it its ants carry home. */
+export const poolOf = (nest: string): string => sourceName('pool', Number(nest.slice(2)), 0);
+const nestOf = ({ x, z, i }: { readonly x: number; readonly z: number; readonly i: number }): NestSite | null => (z === 0 && i === 0 && x >= 0 && !isSchool(nestName(x)) ? siteOf(nestName(x)) : null);
 /** What there is for those who learn never gets less, however many of them there are. */
 export const isEndless = (name: string): boolean => name === SPRING || isSchool(name);
 
@@ -75,6 +79,7 @@ export function foodOf(name: string): FoodId | null {
   const parts = sourceParts(name);
   if (parts === null) return null;
   if (parts.of === 'spring') return name === SPRING ? 'spring' : null;
+  if (parts.of === 'pool') return nestOf(parts) === null ? null : 'pool';
   if (parts.of === 'dew') return dewAt(parts.x, parts.z) !== null && parts.i === 0 ? 'dew' : null;
   const side = SITES_PER_SIDE[parts.of as ObjectFamily] as number | undefined;
   return side !== undefined && parts.i < side * side ? foodOfPlant(parts.of) : null;
@@ -87,7 +92,7 @@ export function placeOf(name: string, design: number): { readonly wx: number; re
   const animal = insectParts(name);
   // Where it fell only a phone knows, but it isn't far from where it hatched.
   if (animal !== null) return { wx: (animal.cx + 0.5) * CELL_SPAN, wz: (animal.cz + 0.5) * CELL_SPAN, within: CELL_SPAN };
-  const site = siteOf(name);
+  const site = food === 'pool' && parts !== null ? nestOf(parts) : siteOf(name);
   if (site !== null || parts === null) {
     if (site === null) return null;
     const { at, wide } = roomOf(planOf(site, design), 'food');

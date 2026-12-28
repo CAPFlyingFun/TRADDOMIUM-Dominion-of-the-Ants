@@ -233,6 +233,11 @@ export class Residents {
     return this.in_.honey;
   }
 
+  /** The water in it, or null. */
+  get pool(): Lying | null {
+    return this.in_.pool;
+  }
+
   /** The seeds in it. */
   get grain(): readonly Lying[] {
     return this.in_.seeds;

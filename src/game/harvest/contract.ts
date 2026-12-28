@@ -8,6 +8,9 @@
  *
  * Pure. The server runs this file.
  */
+import type { AntBody } from '../ants/body';
+import type { Living } from '../ants/kinds';
+import type { Gauge } from '../carry/team';
 import type { Vec3 } from '../vec';
 import type { CarcassState } from './carcass';
 
@@ -48,10 +51,16 @@ export interface BodyView {
   leave(name: string): void;
 }
 
+/** Where she stands who cuts, and her measures: of one whom nobody sees there is no picture to take that from. */
+export interface Cutter {
+  readonly body: Living & Pick<AntBody, 'at' | 'height' | 'up' | 'forward'>;
+  readonly gauge: Gauge | null;
+}
+
 /** What everybody who carries, a player or a nestmate, may count on. */
 export interface Harvest {
   /** What lies about near her. */
   readonly remains: readonly Remains[];
   /** Cut a piece off here, as big as this ant can carry, and have it in her jaws. The answer comes as with anything else that is grabbed. */
-  cut(who: string, name: string, at: Bite): void;
+  cut(who: string, name: string, at: Bite, as?: Cutter): void;
 }

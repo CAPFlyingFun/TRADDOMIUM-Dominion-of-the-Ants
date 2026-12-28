@@ -10,6 +10,9 @@
  *   spent      out of breath she steps back until she has her second wind
  *   fights     she defends her against whoever the host names, or helps her with the animal SHE is fighting or has called about
  *   leaves     they are to go home, there has been peace for a while: they do, on foot
+ *   gathers    nothing is wanted of them: the workers see to what there is to be had near her and bring it home, along the same trails of scent as those of
+ *              the nest (`Colony.gathers`; Joshua, 2026-12-28). The major stays with her, and so does whoever is the only one left. Called, or with a fight
+ *              on, they drop what they have and come
  *   rests      she lies down: so do they, but for one who keeps watch
  *   follows    `follow.ts`
  *
@@ -42,7 +45,7 @@ import { v3 } from '../vec';
 import { calledBy, GUARD_NUMBERS, guardName, guardPartsOf, type GuardCost, type GuardReport, type GuardState } from './contract';
 import { Company, type Follower } from './follow';
 
-const { hurt: HURT, calm: CALM, setsOut: SETS_OUT, thinks: THINKS, keepsTo: KEEPS_TO, leash: LEASH, goesFor: GOES_FOR, patience: PATIENCE, watch: WATCH } = GUARD_NUMBERS;
+const { hurt: HURT, gathers: GATHERS, calm: CALM, setsOut: SETS_OUT, thinks: THINKS, keepsTo: KEEPS_TO, leash: LEASH, goesFor: GOES_FOR, patience: PATIENCE, watch: WATCH } = GUARD_NUMBERS;
 /** Those who can't be seen are moved along every so many frames, and who can is looked at as often, and counts as seen for so long after, s. */
 const EVERY = 6, LOOKS_EVERY = 5, SEEN_FOR = 0.6;
 /** Seconds after she bit or held on to an animal that it is still her fight, and after she called about one that they go for it. */
@@ -60,7 +63,7 @@ export interface News {
   readonly queen: boolean;
 }
 
-type Aim = 'beaten' | 'hurt' | 'spent' | 'fights' | 'between' | 'leaves' | 'rests' | 'watches' | 'follows';
+type Aim = 'beaten' | 'hurt' | 'spent' | 'fights' | 'between' | 'leaves' | 'gathers' | 'rests' | 'watches' | 'follows';
 
 interface Mind {
   readonly w: Walker;
@@ -77,6 +80,10 @@ interface Mind {
   /** Seconds since she was last in sight. */
   unseen: number;
   asked: number;
+  /** What she would gather now, and seconds until she looks for something again. */
+  finds: Generator<undefined, void> | null;
+  pause: number;
+  turns: number;
 }
 
 export interface GuardsOptions {
@@ -100,6 +107,8 @@ export interface GuardsFrame {
   readonly gone: boolean;
   /** She is still of an age to have them (`untilBy`). */
   readonly young: boolean;
+  /** They may gather while she needs no help (`guardGathers`). Left out: no. */
+  readonly gathers?: boolean;
 }
 
 const q = { x: 0, y: 0, z: 0, w: 1 };
@@ -177,6 +186,7 @@ export class Guards {
       m.since += dt;
       m.w.owed += dt;
       m.thinks -= dt;
+      m.pause -= dt;
       if (m.thinks <= 0) {
         m.thinks = THINKS;
         this.think(m, hunt);
@@ -236,11 +246,12 @@ export class Guards {
     const { colony, link: { me } } = this.options, w = new Walker(guardName(me, state.n), state.n, state.ant, colony);
     w.body.stamina = state.life.stamina;
     w.doing = 'escorts';
-    return { w, called: calledBy(me, state.n), f: this.company.join(state.n), state, aim: 'follows', why: '', since: 0, thinks: 0, isHurt: state.life.health < HURT.quits, unseen: Infinity, asked: 0 };
+    return { w, called: calledBy(me, state.n), f: this.company.join(state.n), state, aim: 'follows', why: '', since: 0, thinks: 0, isHurt: state.life.health < HURT.quits, unseen: Infinity, asked: 0, finds: null, pause: 5 + 4 * (state.n % 3), turns: state.n };
   }
 
   private drop(m: Mind): void {
     this.options.hunt()?.leave(m.w.name);
+    this.options.colony.parts(m.w);
     this.minds.splice(this.minds.indexOf(m), 1);
     this.company.leave(m.f);
     this.wire.delete(m);
@@ -249,7 +260,9 @@ export class Guards {
 
   // ---- Where one begins ----------------------------------------------------------------
 
-  private settle({ w, f }: Mind, { at, comes }: GuardState): void {
+  private settle(m: Mind, { at, comes }: GuardState): void {
+    const { w, f } = m;
+    this.options.colony.welcomes(w, { tells: () => this.options.link.guards.tell(this.minds.filter((o) => o.aim !== 'beaten').map((o) => this.reportOf(o)), true), life: () => m.state.life });
     f.has = false;
     f.kept = Infinity;
     f.behind.leave();
@@ -336,6 +349,8 @@ export class Guards {
     // What she has begun she stays with for a while, but for what can't wait.
     if (aim !== m.aim && m.since < KEEPS_TO && m.aim === 'fights' && aim === 'follows' && hunt !== null) return;
     if (m.aim === 'fights' && aim !== 'fights') hunt?.leave(w.name);
+    // What she had in her jaws lies there for whoever comes by.
+    if (m.aim === 'gathers' && aim !== 'gathers') this.stops(m);
     m.aim = aim;
     m.why = why;
     m.since = 0;
@@ -354,8 +369,35 @@ export class Guards {
     if (fight && far < LEASH) return ['fights', this.call < HER_CALL ? 'she called' : 'she is in a fight'];
     if (state.leaves === true && this.calm > CALM) return ['leaves', this.f.young ? 'is not needed any more' : 'she is grown enough'];
     if (gone) return ['follows', 'she is not there'];
+    const errand = this.errandOf(m, far);
+    if (errand !== '') return ['gathers', errand];
     if (this.company.still > 3 && her.repose !== 'up' && far < 20) return this.watcher === m ? ['watches', 'she rests'] : ['rests', 'she rests'];
     return ['follows', m.f.mode === 'beside' ? 'keeps by her side' : m.f.mode === 'behind' ? 'comes after her, the way she went' : far < 5 ? 'is with her' : 'looks for a way to her'];
+  }
+
+  /** What she sees to while nothing is wanted of her, in words, or ''. */
+  private errandOf(m: Mind, far: number): string {
+    const { w, state } = m, { colony } = this.options, { her } = this.f;
+    if (this.f.gathers !== true || w.kind !== 'worker' || state.leaves === true || this.calm < GATHERS.calm || this.call < GATHERS.calm || this.engaged) return '';
+    // On an errand she sees it through, unless she who is followed has gone far, and then only what is in her jaws already.
+    if (m.aim === 'gathers' && w.work !== null) return far > GATHERS.strays && w.holds === null ? '' : 'gathers while all is quiet';
+    if (m.pause > 0 || far > GATHERS.within || state.life.health < GATHERS.least || w.body.stamina < GATHERS.breath || this.minds.filter((o) => o.aim !== 'beaten' && o.aim !== 'gathers').length < (m.aim === 'gathers' ? 1 : 2) || colony.site.name !== this.homeOf(w).name) return '';
+    const finds = colony.gathers(w, her, m.turns += 1);
+    if (finds === null) {
+      m.pause = GATHERS.pause[0];
+      return '';
+    }
+    m.finds = finds.work;
+    // What is dead is worth going for again at once.
+    m.pause = finds.what === 'meat' ? 0 : GATHERS.pause[0] + (GATHERS.pause[1] - GATHERS.pause[0]) * dice(w.n, m.turns, 7);
+    return `brings home ${finds.what === 'meat' ? 'meat' : finds.what === 'seed' ? 'seeds' : 'water'}`;
+  }
+
+  private stops({ w, f }: Mind): void {
+    const { colony } = this.options;
+    if (w.holds !== null) colony.letGo(w);
+    colony.release(w);
+    f.kept = Infinity;
   }
 
   /** The one who keeps watch while the others rest: a soldier if there is one, and whoever has most health. */
@@ -379,6 +421,7 @@ export class Guards {
       case 'fights': return this.fights(m);
       case 'between': return this.stands(m);
       case 'leaves': return this.leaves(m);
+      case 'gathers': return this.gathers(m);
       case 'rests': return this.rests(m);
       case 'watches': return this.watches(m);
       default: return this.follows(m);
@@ -386,6 +429,16 @@ export class Guards {
   }
 
   private readonly roll = (m: Mind) => (): number => dice(m.w.n, Math.floor(this.options.link.worldMs() / 1000) % 9973, m.asked += 1);
+
+  private *gathers(m: Mind): Generator<undefined, void> {
+    const { finds, w } = m, { colony } = this.options;
+    m.finds = null;
+    m.f.kept = Infinity;
+    if (finds === null) return;
+    yield* colony.wayOut(w).length > 0 ? w.passes(colony.wayOut(w), DAILY) : [];
+    yield* finds;
+    colony.release(w);
+  }
 
   private *follows(m: Mind): Generator<undefined, void> {
     const { w, f } = m, { company, options: { colony } } = this, roll = this.roll(m);

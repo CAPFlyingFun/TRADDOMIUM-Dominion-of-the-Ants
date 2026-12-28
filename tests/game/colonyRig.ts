@@ -12,6 +12,7 @@ import { CombinedSurface, newHit, type Solid, type SolidSource } from '../../src
 import { ThingStore } from '../../src/game/ground/thingStore';
 import { ThingMaker } from '../../src/game/ground/things';
 import type { Harvest } from '../../src/game/harvest/contract';
+import { pieceLoad } from '../../src/game/harvest/piece';
 import { cleared, moundAt, planOf } from '../../src/game/nest/site';
 import { siteOf } from '../../src/game/nest/catalog';
 import { Nest } from '../../src/game/nest/Nest';
@@ -87,7 +88,7 @@ export class Life {
   }
 
   private loadOf(id: string): Load | null {
-    for (const t of this.link.things.values()) if (t.by?.some((h) => h.id === id) === true) return lying.load(t.name);
+    for (const t of this.link.things.values()) if (t.by?.some((h) => h.id === id) === true) return t.piece === undefined ? lying.load(t.name) : pieceLoad(t.name, t.piece);
     return null;
   }
 

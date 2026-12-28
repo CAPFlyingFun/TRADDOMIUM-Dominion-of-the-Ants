@@ -238,6 +238,19 @@ export class HomeNest {
     return this.residents.honey;
   }
 
+  /** The pool of water there: its middle and how far round that goes, cm. Null: this nest has none. */
+  get pool(): { readonly at: Vec3; readonly round: number } | null {
+    const { pool } = this.residents;
+    if (pool === null) return null;
+    if (this.poolOf !== pool) {
+      this.poolOf = pool;
+      this.pool_ = { at: { x: pool.at.wx, y: pool.height, z: pool.at.wz }, round: pool.long / 2 };
+    }
+    return this.pool_;
+  }
+  private poolOf: Lying | null = null;
+  private pool_: { readonly at: Vec3; readonly round: number } | null = null;
+
   /** The heaps of seeds there. */
   get grain(): readonly Lying[] {
     return this.residents.grain;

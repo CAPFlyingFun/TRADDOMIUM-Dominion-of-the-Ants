@@ -32,8 +32,8 @@ import { DROPS, WET_SAND } from '../settings';
 import { dot, set, v3, type Vec3 } from '../vec';
 import { DEW_APART, dewAt } from './dew';
 import { DropsView, type Shown } from './DropsView';
-import { BITE_SECONDS, FOODS, SPRING } from './foods';
-import { FEEDING, gapTo, meet, offersOf, touchOf, type Offer } from './offers';
+import { BITE_SECONDS, FOODS, poolOf, SPRING } from './foods';
+import { FEEDING, gapTo, levelOf, meet, offersOf, touchOf, type Offer } from './offers';
 
 export interface ForageOptions {
   readonly link: WorldLink;
@@ -192,7 +192,7 @@ export class Forage {
   private lookRound(body: AntBody, dt: number): void {
     const { detail, home, link } = this.options, { at, height, speed } = body;
     this.age += dt;
-    if (home.honey !== this.storeOf) this.stockUp(home.honey, home.water, home.grain, home.site, at);
+    if (home.honey !== this.storeOf) this.stockUp(home.honey, home.water, home.grain, home.pool, home.site, at);
     this.seeBrought(dt);
     if (home.deep || height - detail.heightAt(at) > DROPS.high) {
       this.plants = this.dew = [];
@@ -261,7 +261,7 @@ export class Forage {
   }
 
   /** The drops in the store of the nest that is dug. They are one source, however many there are. And in the tutorial anthill those of its spring. */
-  private stockUp(honey: readonly Lying[], water: readonly Lying[], grain: readonly Lying[], { name, at: middle }: NestSite, { wx, wz }: WorldPoint): void {
+  private stockUp(honey: readonly Lying[], water: readonly Lying[], grain: readonly Lying[], pool: HomeNest['pool'], { name, at: middle }: NestSite, { wx, wz }: WorldPoint): void {
     const near = (p: { readonly wx: number; readonly wz: number } | null): boolean => p === null || Math.hypot(p.wx - wx, p.wz - wz) < APART;
     // On her way from one nest to the next the ground under her stays as it is, and the dew where it lies.
     if (near(this.storeAt) || near(middle)) this.forget();
@@ -272,6 +272,8 @@ export class Forage {
       const round = l.long / 2, over = round * DROPS.flat * 0.7, wet = water.includes(l);
       return { name: wet ? SPRING : name, food: wet ? 'spring' : 'store', at: v3(l.at.wx + l.up.x * over, l.height + l.up.y * over, l.at.wz + l.up.z * over), out: l.up, round, flat: false, falls: 0, drop: true, inside: true };
     });
+    // It lies level in its basin, a little higher in the middle than at its edge, and goes down as it is drunk.
+    if (pool !== null) this.store = [...this.store, { name: poolOf(name), food: 'pool', at: v3(pool.at.x, pool.at.y - DROPS.pool.under, pool.at.z), out: v3(0, 1, 0), round: pool.round, flat: false, falls: 0, squat: DROPS.pool.squat, sinks: DROPS.pool.sinks, drop: true, inside: true }];
   }
 
   /** The pieces and seeds that were handed in and lie there. Until 2026-12-27 she could eat only at the drops, and stood hungry before what she had just brought. */
@@ -301,9 +303,10 @@ export class Forage {
     if (now === this.made) return;
     this.made = now;
     const list = new SolidList();
-    for (const { offer: { at, out, round }, scale } of this.shown) {
+    for (const { offer, scale } of this.shown) {
+      const { at, out, round, squat = DROPS.flat } = offer;
       const r = round * scale, side = Math.abs(out.y) > 0.9 ? v3(1, 0, 0) : v3(0, 1, 0), k = side.x * out.x + side.y * out.y + side.z * out.z, x = side.x - out.x * k, y = side.y - out.y * k, z = side.z - out.z * k, l = Math.hypot(x, y, z);
-      list.add({ shape: 'ellipsoid', kind: 'drop', x: at.x, y: at.y, z: at.z, rx: r, ry: r * DROPS.flat, rz: r, up: out, side: v3(x / l, y / l, z / l) });
+      list.add({ shape: 'ellipsoid', kind: 'drop', x: at.x, y: levelOf(offer, scale), z: at.z, rx: r, ry: r * squat, rz: r, up: out, side: v3(x / l, y / l, z / l) });
     }
     this.options.detail.setDrops(list);
   }

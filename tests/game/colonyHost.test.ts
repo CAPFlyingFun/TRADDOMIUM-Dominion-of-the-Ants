@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import { COLONY, mateName, matePartsOf, isMate, QUIET, type Call, type MateReport } from '../../src/game/colony/contract';
 import { COLONY_NUMBERS } from '../../src/game/colony/mind';
-import { FOODS } from '../../src/game/forage/foods';
+import { FOODS, poolOf } from '../../src/game/forage/foods';
 import { sourceName, sortOf } from '../../src/game/life/names';
 import { dewAt } from '../../src/game/forage/dew';
 import { siteOf } from '../../src/game/nest/catalog';
@@ -18,7 +18,7 @@ import type { Stock } from '../../src/game/forage/Stock';
 import type { WireHold } from '../../src/game/net/things';
 import { Room, type Phone } from './netRig';
 
-const NEST = 'n:0', site = siteOf(NEST)!, store = roomOf(planOf(site, DEFAULT_SETTINGS.nestDesign), 'food'), nursery = roomOf(planOf(site, DEFAULT_SETTINGS.nestDesign), 'nursery');
+const NEST = 'n:0', site = siteOf(NEST)!, store = roomOf(planOf(site, DEFAULT_SETTINGS.nestDesign), 'food');
 const HOLD = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
 const pose = (dx: number, dz: number, height = 200) => ({ ...newWirePose(), x: Math.round((site.at.wx + dx) * STEPS_PER_CM), z: Math.round((site.at.wz + dz) * STEPS_PER_CM), height: height * STEPS_PER_CM });
 const report = (n: number, dx: number, dz: number, doing: MateReport['doing'] = 'explores'): MateReport => ({ n, doing, pose: pose(dx, dz) });
@@ -160,9 +160,9 @@ describe('what they do', () => {
     expect(her.link.mates.lifeOf(who).water).toBeGreaterThan(0.99);
   });
 
-  it('brings home what is in their crops: honeydew into the store, water to the brood', async () => {
+  it('brings home what is in their crops: honeydew into the store, water into the pool', async () => {
     const { room } = await solo(), save = room.host.save(room.t)!, crop = [{ kind: 'honeydew' as const, amount: 120 }, { kind: 'water' as const, amount: 80 }];
-    const { room: now, her } = await solo({ ...save, sources: [{ name: NEST, left: 500, at: 0 }], houses: [{ ...save.houses![0], mates: save.houses![0].mates.map((m) => ({ ...m, life: { ...m.life, crop } })) }] });
+    const { room: now, her } = await solo({ ...save, sources: [{ name: NEST, left: 500, at: 0 }, { name: poolOf(NEST), left: 300, at: 0 }], houses: [{ ...save.houses![0], mates: save.houses![0].mates.map((m) => ({ ...m, life: { ...m.life, crop } })) }] });
     const who = mateName(NEST, 5), { mates, stock } = her.link, was = stock.left(NEST, her.link.worldMs());
     // Not from outside.
     mates.tellNow([report(5, 90, 0)]);
@@ -173,10 +173,11 @@ describe('what they do', () => {
     mates.ask(who, { ask: 'share', what: 'honeydew', to: NEST });
     await now.run(100);
     expect(stock.left(NEST, her.link.worldMs()) - was).toBeGreaterThan(115);
-    mates.tellNow([report(5, nursery.at.x, nursery.at.z)]);
     mates.ask(who, { ask: 'share', what: 'water', to: NEST });
     await now.run(100);
     expect(mates.lifeOf(who).crop).toEqual([]);
+    // It is in the pool now, for everybody.
+    expect(stock.left(poolOf(NEST), her.link.worldMs()) - 300).toBeGreaterThan(75);
   });
 
   it('lays down what they had in their jaws when nobody walks them any more, and in a save', async () => {

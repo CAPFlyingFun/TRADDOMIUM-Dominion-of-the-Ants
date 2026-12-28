@@ -17,13 +17,15 @@ import { stableHash } from '../../engine/world/random';
 import type { AntKindId } from '../ants/kinds';
 import numbers from '../data/colony.json';
 import { WISHES, type Activity, type Wish } from './contract';
+import { SMELLS, type Smell } from './scent';
 
 export const COLONY_NUMBERS = numbers;
 
 type Work = Exclude<Wish, 'rests'>;
 const WORK = WISHES.filter((w): w is Work => w !== 'rests');
 
-const { rhythm, likes, most, needs, call } = numbers;
+const { rhythm, likes, most, needs, call, scent } = numbers;
+const isSmell = (w: Wish): w is Smell => (SMELLS as readonly Wish[]).includes(w);
 const SALT = 0x3ab7;
 /** A number of her own, 0..1: the same on every phone for the same question. */
 export const dice = (seed: number, n: number, question: number): number => stableHash(seed * 64 + n, question, SALT);
@@ -72,18 +74,26 @@ export interface AtHome {
   has(wish: 'seed' | 'sweet' | 'dew' | 'meat'): boolean;
   /** There is somebody out there to go along with. */
   readonly company: boolean;
+  /** How strongly it smells of that, 0..1: somebody has found some, and there is more (`scent.ts`). Left out: of nothing. */
+  smells?(wish: Wish): number;
+  /** How many times as much of it is wanted at home as on any other day: the water pool gets low. Left out: 1. */
+  wants?(wish: Wish): number;
   /** What is done in this nest at all. Left out: everything. */
   readonly may?: ReadonlySet<Wish>;
 }
 
-/** `roll`: 0..1, another one each time she is asked. */
-export function chooses(kind: AntKindId, day: Day, her: Having, home: AtHome, roll: number): Wish {
-  const { may = EVERYTHING } = home, can = (w: Work): boolean => may.has(w) && home.at(w) < most[w] && (w === 'escorts' ? home.company : w === 'seed' || w === 'sweet' || w === 'dew' || w === 'meat' ? home.has(w) : true);
+/** `roll`: 0..1, another one each time she is asked. `again`: she has just come home with some of this, and there was more. */
+export function chooses(kind: AntKindId, day: Day, her: Having, home: AtHome, roll: number, again: Smell | null = null): Wish {
+  // A trail of scent is for workers to follow. Soldiers have the colony to guard, and lend a hand as on any other day.
+  const smells = (w: Wish): number => (kind === 'worker' ? (home.smells?.(w) ?? 0) : 0), room = (w: Work): number => (smells(w) > 0 && isSmell(w) ? Math.max(most[w], scent.at[w]) : most[w]);
+  const { may = EVERYTHING } = home, can = (w: Work): boolean => may.has(w) && home.at(w) < room(w) && (w === 'escorts' ? home.company : w === 'seed' || w === 'sweet' || w === 'dew' || w === 'meat' ? home.has(w) : true);
   // What she needs herself comes before everything.
   if (may.has('dew') && her.water < needs.enough && her.water <= her.food && home.has('dew')) return 'dew';
   if (may.has('sweet') && her.food < needs.enough && home.has('sweet')) return 'sweet';
-  if (day.wish === 'rests' && home.at('rests') < most.rests) return 'rests';
-  return likely(kind, roll, (w) => (can(w) ? (w === day.wish ? numbers.today : 1) : 0)) ?? (may.has('explores') ? 'explores' : 'rests');
+  // Where there was more she goes again, and something dead won't lie there for ever: that comes before a nap.
+  if (again !== null && can(again) && smells(again) > 0 && (day.wish !== 'rests' || again === 'meat')) return again;
+  if (day.wish === 'rests' && home.at('rests') < most.rests && !(smells('meat') > 0 && can('meat'))) return 'rests';
+  return likely(kind, roll, (w) => (can(w) ? (w === day.wish ? numbers.today : 1) * (1 + scent.pull * smells(w)) * (home.wants?.(w) ?? 1) : 0)) ?? (may.has('explores') ? 'explores' : 'rests');
 }
 
 /** What others see her at while she is on her way to what she set out for. */

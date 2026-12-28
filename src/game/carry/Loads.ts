@@ -54,7 +54,7 @@ import { copy, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
 import { holdOf, type Hold } from './hold';
 import { findReach, type Found } from './reach';
 import { carriedBy, headAt, newStand, standAt, stationFor, type Gauge, type Stand, type Station } from './team';
-import type { Bite } from '../harvest/contract';
+import type { Bite, Cutter } from '../harvest/contract';
 import { isPiece } from '../harvest/contract';
 import { pieceFor, pieceLoad } from '../harvest/piece';
 import type { Ask } from '../life/happenings';
@@ -334,15 +334,27 @@ export class Loads {
   }
 
   /** What the host is to be asked for when somebody else, a nestmate for one, cuts a piece off. Null: she isn't to be seen, or there is nothing. */
-  cutBy(who: string, from: Carrion, settings: WorldSettings): Ask | null {
-    const ant = this.others.find((o) => o.id === who), view = this.viewOf(who), wants = ant === undefined || view === null ? null : this.slice(from, ant, ant.pose, view, settings);
+  cutBy(who: string, from: Carrion, settings: WorldSettings, as?: Cutter): Ask | null {
+    const ant = this.others.find((o) => o.id === who), view = this.viewOf(who);
+    let wants = ant === undefined || view === null ? null : this.slice(from, ant, ant.pose, view, settings);
+    if (wants === null && as !== undefined && as.gauge !== null) {
+      // Nobody sees her: her mouth is where it would be.
+      const { body, gauge: { length: l, height, neck, jaw } } = as, { at, up, forward: f } = body, out = neck + jaw;
+      wants = l > 0 ? this.sliceAt(from, body, body, as.gauge, set(b, at.wx + f.x * out + up.x * height, body.height + f.y * out + up.y * height, at.wz + f.z * out + up.z * height), settings) : null;
+    }
     return wants === null ? null : { ask: 'cut', from: from.name, along: from.at.along, hold: wants.hold };
   }
 
   /** How she would have it. Which piece it is the host says, and one is much like another: the hold fits them all. */
-  private slice({ species, left, at: { at, out } }: Carrion, who: Living, her: Pick<AntPose, 'at' | 'height' | 'up' | 'forward'>, view: AntView, settings: WorldSettings): { readonly found: Found; readonly hold: WireHold } | null {
-    const gauge = view.gauge(settings), piece = pieceFor(who, species, left, settings);
-    if (gauge === null || piece === null || !this.mouthOf(view, b)) return null;
+  private slice(from: Carrion, who: Living, her: Pick<AntPose, 'at' | 'height' | 'up' | 'forward'>, view: AntView, settings: WorldSettings): { readonly found: Found; readonly hold: WireHold } | null {
+    const gauge = view.gauge(settings);
+    return gauge === null || !this.mouthOf(view, b) ? null : this.sliceAt(from, who, her, gauge, b, settings);
+  }
+
+  /** `mouth`: where hers is. */
+  private sliceAt({ species, left, at: { at, out } }: Carrion, who: Living, her: Pick<AntPose, 'at' | 'height' | 'up' | 'forward'>, gauge: Gauge, mouth: Vec3, settings: WorldSettings): { readonly found: Found; readonly hold: WireHold } | null {
+    const piece = pieceFor(who, species, left, settings);
+    if (piece === null) return null;
     const load = pieceLoad(LIKE_ANY, piece), place = newPlace(), grip = v3();
     // It comes out of the body: half of it is still in there.
     set(place.up, out.x, out.y, out.z);
@@ -350,7 +362,7 @@ export class Loads {
     place.wx = at.x;
     place.height = at.y;
     place.wz = at.z;
-    const thick = nearestOn(load, inward(place, set(a, b.x - place.wx, b.y - place.height, b.z - place.wz), a), grip), station = stationFor(load, place, grip, her);
+    const thick = nearestOn(load, inward(place, set(a, mouth.x - place.wx, mouth.y - place.height, mouth.z - place.wz), a), grip), station = stationFor(load, place, grip, her);
     return { found: { load, place, grip, thick, heavy: false }, hold: graspOf(load, station, place, her, gauge) };
   }
 

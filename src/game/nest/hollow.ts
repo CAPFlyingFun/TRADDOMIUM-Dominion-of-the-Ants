@@ -1,7 +1,8 @@
 /**
  * THE HOLLOW OF A NEST: from a point, how far is the nearest wall, and which way
  * is it? Tunnels are round bars, rooms are flattened balls with a level floor,
- * and where two of them meet the edge between them is rounded off.
+ * and where two of them meet the edge between them is rounded off. The store has a shallow
+ * basin in its floor besides, and round that the floor is smooth, for water lies level.
  *
  * What she walks on, what the camera keeps clear of and what is drawn are all
  * this one answer.
@@ -12,13 +13,17 @@
  * Pure.
  */
 import { set, v3, type Vec3 } from '../vec';
-import type { NestPlan } from './plan';
+import type { Basin, NestPlan } from './plan';
 
 /** A cube's side, and how far beyond it a wall is still found, cm. Farther than that from any hollow, the answer is only "at least so far". */
 const CUBE = 4;
 export const FAR = 4;
 /** How widely the edge between two hollows is rounded, cm. */
 const JOIN = 1.5;
+/** The same at the rim of the basin; and from its rim on so far there are no lumps, and all of them from so far on, cm. */
+const BRIM = 0.5, LEVEL = 0.35, LEVEL_TO = 1.4;
+/** The floor is built up level round the basin, where a tunnel has worn it down, and falls off again so steeply beyond that. */
+const BANK = 0.45;
 /** How a room's wall turns into its floor. */
 const SKIRT = 1.4;
 
@@ -149,8 +154,31 @@ export class Hollow {
     return d + (under - d) * h + SKIRT * h * (1 - h);
   }
 
+  /** The basin: how far off its wall is, with the way out of it in `out`; a ball as flat as it is shallow, half of it over the floor. */
+  private basin({ at, wide, deep }: Basin, x: number, y: number, z: number, out: Vec3): number {
+    const px = (x - at.x) / wide, py = (y - at.y) / deep, pz = (z - at.z) / wide, k0 = Math.sqrt(px * px + py * py + pz * pz), gx = px / wide, gy = py / deep, gz = pz / wide, k1 = Math.sqrt(gx * gx + gy * gy + gz * gz);
+    if (k1 < 1e-9) {
+      set(out, 0, -1, 0);
+      return -deep;
+    }
+    set(out, gx / k1, gy / k1, gz / k1);
+    return (k0 * (k0 - 1)) / k1;
+  }
+
+  /** The floor built up round the basin: a low, flat heap of soil, rounded off against what there is so far. */
+  private bank({ at, wide }: Basin, x: number, y: number, z: number): void {
+    const px = x - at.x, pz = z - at.z, r = Math.hypot(px, pz), past = r - wide - LEVEL, steep = past > 0 ? BANK : 0, k = 1 / Math.hypot(1, steep);
+    const e = (at.y - Math.max(0, past) * BANK - y) * k, h = 0.5 + (0.5 * (e - this.d)) / BRIM;
+    if (h <= 0) return;
+    const t = h > 1 ? 1 : h, side = r > 1e-9 ? (-steep * k) / r : 0;
+    this.d += (e - this.d) * t + BRIM * t * (1 - t);
+    this.ox += (px * side - this.ox) * t;
+    this.oy += (-k - this.oy) * t;
+    this.oz += (pz * side - this.oz) * t;
+  }
+
   /** One more hollow, rounded off against what there is so far. `g` holds its way out. */
-  private add(e: number): void {
+  private add(e: number, join = JOIN): void {
     if (this.d === Infinity) {
       this.d = e;
       this.ox = g.x;
@@ -158,10 +186,10 @@ export class Hollow {
       this.oz = g.z;
       return;
     }
-    const h = 0.5 + (0.5 * (this.d - e)) / JOIN;
+    const h = 0.5 + (0.5 * (this.d - e)) / join;
     if (h <= 0) return;
     const t = h > 1 ? 1 : h;
-    this.d += (e - this.d) * t - JOIN * t * (1 - t);
+    this.d += (e - this.d) * t - join * t * (1 - t);
     this.ox += (g.x - this.ox) * t;
     this.oy += (g.y - this.oy) * t;
     this.oz += (g.z - this.oz) * t;
@@ -189,6 +217,10 @@ export class Hollow {
       this.add(least);
     }
     for (let i = 0; i < near.rooms.length; i += 1) this.add(this.room(near.rooms[i], x, y, z, g));
+    const { pool } = this.plan;
+    if (pool === undefined || Math.abs(y - pool.at.y) > 1.5 || Math.hypot(x - pool.at.x, z - pool.at.z) > pool.wide + 2) return;
+    this.bank(pool, x, y, z);
+    this.add(this.basin(pool, x, y, z, g), BRIM);
   }
 
   /** As `distance`, but only near a wall are its lumps reckoned with: enough to tell which side of it a point is on. */
@@ -210,6 +242,8 @@ export class Hollow {
       // A mouth is smooth and round: the ground is drawn with a round hole there.
       if (away < CALM_TO * CALM_TO) calm = Math.min(calm, Math.max(0, (Math.sqrt(away) - CALM) / (CALM_TO - CALM)));
     }
+    const { pool } = this.plan;
+    if (pool !== undefined && Math.abs(y - pool.at.y) < 3) calm = Math.min(calm, Math.min(1, Math.max(0, (Math.hypot(x - pool.at.x, z - pool.at.z) - pool.wide - LEVEL) / (LEVEL_TO - LEVEL))));
     calm *= this.plan.rough ?? 1;
     if (calm === 0) return this.told(this.d, this.ox, this.oy, this.oz, out);
     const swell = SWELL * calm, lump = LUMP * calm;
