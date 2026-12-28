@@ -2,17 +2,17 @@
  * WHAT EACH ANT CAN CARRY, and what it costs her. From Thronemound's strength
  * table: a crumb is nothing to her, and at the most she can lift she goes at half
  * her speed. What is heavier stays where it is, until there are enough of them. A
- * young ant lifts less (`strength` in `data/growth.json`).
+ * young ant lifts less, and some species and whoever has put points into it more
+ * (`life/stats.ts`).
  *
  * Pure.
  */
-import { ANT_KINDS, grownOf, kindOf, speciesIdOf, type Ant } from '../ants/kinds';
-import { timesOf } from '../ants/species';
-import { shareAt } from '../life/growth';
+import type { Ant } from '../ants/kinds';
+import { statOf } from '../life/stats';
 import { CARRY, type WorldSettings } from '../settings';
 
 /** The heaviest she can lift, mg. Strength goes by how thick a muscle is, so a bigger world ant's by the square of her size. */
-export const mostFor = (ant: Ant, settings: WorldSettings): number => CARRY.most * ANT_KINDS[kindOf(ant)].carry * settings.antSize ** 2 * shareAt(grownOf(ant), 'strength') * timesOf(speciesIdOf(ant), 'carry');
+export const mostFor = (ant: Ant, settings: WorldSettings): number => CARRY.most * settings.antSize ** 2 * statOf(ant, 'carry');
 
 /** The share of her speed she has left with it, on foot and on her wings. */
 export const speedWith = (mg: number, ant: Ant, settings: WorldSettings): number => speedOf(mg, mostFor(ant, settings));

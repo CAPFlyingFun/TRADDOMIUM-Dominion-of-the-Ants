@@ -6,7 +6,7 @@ import { many, wilson } from '../../balance/sim/many';
 import { ANT_CASTES, FIRE_ANTS, IDS, inGame, speciesRow, STAGE_KEYS, WORKBOOK } from '../../balance/sim/master';
 import { rngOf } from '../../balance/sim/rng';
 import { liveSheet, liveWorm, workbookSheet } from '../../balance/sim/sheet';
-import { MODIFIERS, SPECIES, SPECIES_IDS } from '../../src/game/ants/species';
+import { MODIFIERS, SPECIES_IDS } from '../../src/game/ants/species';
 import { biteOf } from '../../src/game/fight/prey';
 import { startOf } from '../../src/game/life/growth';
 
@@ -37,7 +37,7 @@ describe('the numbers a battle is made of', () => {
   it('takes the game’s numbers from the game', () => {
     for (const caste of ANT_CASTES) for (const stage of STAGE_KEYS) near(liveSheet({ species: 'ant.fire.red', caste, stage }).attacks[0].hit, biteOf({ kind: caste, growth: startOf(stage) }));
     expect(liveSheet({ species: 'ant.fire.black', caste: 'worker' }).health).toBe(550);
-    // Neutral, the four are one and the same.
+    // Of no species in particular, as the older studies have them, the four are one and the same.
     const [first, ...others] = FIRE_ANTS.map((species) => ({ ...liveSheet({ species, caste: 'soldier' }), name: '', key: '' }));
     for (const other of others) expect(other).toEqual(first);
     expect(liveWorm().health).toBe(150);
@@ -130,9 +130,8 @@ describe('a battle on paper', () => {
 });
 
 describe('the game', () => {
-  it('knows nothing of any of this, and its species are as neutral as before', () => {
+  it('knows nothing of any of this: what it has of it stands in its own data', () => {
     const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : /\.(ts|json)$/.test(f) ? [p] : []; });
     for (const f of [...files('src'), ...files('worker/src')]) expect(/from\s+['"][^'"]*\/balance\//.test(readFileSync(f, 'utf8')), f).toBe(false);
-    for (const id of SPECIES_IDS) for (const m of MODIFIERS) expect(SPECIES[id].modifiers[m] ?? 1).toBe(1);
   });
 });

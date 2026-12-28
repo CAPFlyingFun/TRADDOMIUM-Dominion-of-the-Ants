@@ -7,19 +7,21 @@
  *   HOLD   one that has to be held was begun long enough ago.
  *   REACH  what she does it to is no farther from her than she reaches, by where the host has her.
  *   PLACE  there is such a place on such an animal, and nobody else holds on there (`APART`), or right beside it.
- *   BREATH what it takes is reckoned here too, and so is what holding on takes a second. She may have less than that, never more. When nothing can be left she has to let go.
+ *   BREATH what it takes is reckoned here too, and so is what holding on takes a second, out of as much as she has by her species and her points (`life/stats.ts`). She may have
+ *          less than that, never more. When nothing can be left she has to let go.
  *
  * Nestmates and guardians are walked by a phone and go by their own rules (`colony/calls.ts`, `guard/`). Of these only where they hold on is kept, so that everybody has a place of her own.
  *
  * Pure. The server runs this file.
  */
 import type { WorldPoint } from '../../engine/world/coords';
-import { bodyLength } from '../ants/kinds';
+import { bodyLength, type Living } from '../ants/kinds';
 import { drainOf } from '../fight/grip';
 import { APART } from '../fight/Holds';
 import { PLACES } from '../fight/prey';
 import { guardPartsOf } from '../guard/contract';
 import { insectParts } from '../life/names';
+import { ownTimes } from '../life/stats';
 import type { WorldSettings } from '../settings';
 import type { Deed, Target } from './deeds';
 import { isEquipped, putAway, type Equipped } from './loadout';
@@ -81,18 +83,19 @@ export class Referee {
       book.begun.delete(id);
       // Early by a little it waits all the longer for the one after.
       book.next.set(id, Math.max(nowMs, next) + (spec.cooldown ?? 0) * 1000);
-      book.breath = Math.max(0, breath - (spec.stamina ?? 0));
+      book.breath = Math.max(0, breath - (spec.stamina ?? 0) / ownTimes(her, 'stamina'));
     }
     if (id === 'grip' && target !== null) book.held = { on: target.on, place: target.place };
     return '';
   }
 
-  /** So many seconds have gone by. Returns those who can't have any breath left and still hold on: they have to let go. */
-  step(seconds: number, settings: WorldSettings): string[] {
+  /** So many seconds have gone by. `whoIs`: what she is just now, by whose breath it goes. Returns those who can't have any left and still hold on: they have to let go. */
+  step(seconds: number, settings: WorldSettings, whoIs: (id: string) => Living | undefined): string[] {
     const spent: string[] = [];
     for (const [who, book] of this.books) {
       if (book.held === null || book.mate) continue;
-      book.breath -= drainOf(settings) * seconds;
+      const her = whoIs(who);
+      book.breath -= (drainOf(settings) * seconds) / (her === undefined ? 1 : ownTimes(her, 'stamina'));
       if (book.breath > -GRACE) continue;
       book.held = null;
       spent.push(who);

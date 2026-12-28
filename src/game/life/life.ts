@@ -12,13 +12,11 @@ import { readUnequipped } from '../abilities/loadout';
 import type { AbilityId } from '../abilities/table';
 import growth from '../data/growth.json';
 import { isAntKindId, type AntKindId } from '../ants/kinds';
-import { FIRST_SPECIES, isSpeciesId, timesOf, type SpeciesId } from '../ants/species';
+import { FIRST_SPECIES, isSpeciesId, type SpeciesId } from '../ants/species';
 import { readCrop, type InCrop } from './crop';
-import { shareAt } from './growth';
 import { readRested, type Rested } from '../school/contract';
 import { sortOf } from './names';
-import { countOf, readPoints, type Points, type StatId } from './points';
-import { mostOf, STAMINA, trained } from './stats';
+import { countOf, readPoints, type Points } from './points';
 
 export { sizeAt, stageOf, STAGES, startOf, type Stage, type StageId } from './growth';
 
@@ -28,8 +26,8 @@ export interface Life {
   readonly name: string;
   /** Worker, Soldier or Flyer. */
   readonly caste: AntKindId;
-  /** What species of ant she is of (`ants/species.ts`). */
-  readonly speciesId: SpeciesId;
+  /** What species of ant she is of (`ants/species.ts`). Left out by nestmates and guardians: they are of none in particular so far (`isOfSpecies`). */
+  readonly speciesId?: SpeciesId;
   /** The player she belongs to, by the id that never changes, or null: wild. */
   owner: string | null;
   /** The nest she comes back to, or null. */
@@ -41,8 +39,10 @@ export interface Life {
   xp: number;
   /** What she has done for the first time already, and learned from: `eat:nectar`, `stage:juvenile`. */
   readonly firsts: string[];
-  /** How many points went into what. */
+  /** How many points went into what (`spending.ts`). */
   readonly points: Points;
+  /** How often she has taken all of them back. Left out: never. */
+  resets?: number;
   /** These four are shares, 0..1, of the most she can have (`stats.ts`), so what she has grows with her. */
   health: number;
   stamina: number;
@@ -62,9 +62,15 @@ export interface Life {
 export const MOST_FIRSTS = 64;
 const FIRST = /^[a-z]{2,12}:[a-z-]{2,24}$/;
 
+/** Is whoever is called that of a species? Those who live in a nest and those who go with somebody aren't yet: their numbers are their caste's, and what a save from v3.0.72 to 76 says of them was only the first of the list. */
+const isOfSpecies = (name: string): boolean => {
+  const sort = sortOf(name);
+  return sort !== 'mate' && sort !== 'guard';
+};
+
 /** Newly hatched, and well. */
 export const newLife = (name: string, caste: AntKindId, owner: string | null = null, home: string | null = null, speciesId: SpeciesId = FIRST_SPECIES): Life =>
-  ({ name, caste, speciesId, owner, home, growth: 0, level: 1, xp: 0, firsts: [], points: {}, health: 1, stamina: 1, food: 1, water: 1, crop: [], lived: 0 });
+  ({ name, caste, ...(isOfSpecies(name) ? { speciesId } : {}), owner, home, growth: 0, level: 1, xp: 0, firsts: [], points: {}, health: 1, stamina: 1, food: 1, water: 1, crop: [], lived: 0 });
 
 /** Grown, and well. */
 export const grownLife = (name: string, caste: AntKindId, owner: string | null = null, home: string | null = null, speciesId: SpeciesId = FIRST_SPECIES): Life =>
@@ -92,20 +98,6 @@ export function learn(life: Life, xp: number, highest = HIGHEST_LEVEL): number {
 /** Points she has and hasn't spent. */
 export const pointsLeft = (life: Life): number =>
   (life.level - 1) * growth.points.perLevel - countOf(life.points);
-
-// ---- What it comes to -----------------------------------------------------------
-
-/** The most she can have, in points, and what she can carry and how hard she bites, as multiples of a grown Worker who has spent nothing. Her caste, her stage, her species and her points are all in it. */
-export type Stats = Readonly<Record<StatId, number>>;
-
-/** `kind`: what her kind is good at (`data/ants.json`). */
-export function statsOf(life: Life, kind: { readonly carry: number; readonly bite: number }): Stats {
-  const strength = shareAt(life.growth, 'strength');
-  return {
-    health: mostOf(life, 'health'), food: mostOf(life, 'food'), water: mostOf(life, 'water'), stamina: STAMINA * timesOf(life.speciesId, 'stamina') * trained(life, 'stamina'),
-    carry: kind.carry * strength * timesOf(life.speciesId, 'carry') * trained(life, 'carry'), bite: kind.bite * strength * timesOf(life.speciesId, 'bite') * trained(life, 'bite'),
-  };
-}
 
 // ---- Off the wire, or out of a save ------------------------------------------------
 
@@ -138,6 +130,8 @@ export function readLife(raw: unknown): Life | null {
   life.lived = typeof r.lived === 'number' && r.lived > 0 && Number.isFinite(r.lived) ? r.lived : 0;
   // Never more than she has earned, whatever it says.
   Object.assign(life.points, readPoints(points, pointsLeft(life)));
+  const resets = whole(r.resets, 1, 0);
+  if (resets > 0) life.resets = resets;
   life.crop.push(...readCrop(r.crop, life));
   const unequipped = readUnequipped(r.unequipped);
   if (unequipped !== undefined) life.unequipped = unequipped;

@@ -25,7 +25,9 @@ import { Minimap } from '../map/Minimap';
 import { Lessons } from '../lessons/Lessons';
 import { cropSpace, inCrop } from '../life/crop';
 import type { Grown } from '../life/grown';
-import type { Life } from '../life/life';
+import { pointsLeft, type Life } from '../life/life';
+import { isDead } from '../life/needs';
+import { pointsWords } from '../life/spending';
 import type { Journal, QuestRow } from '../quest/view';
 import { trianglesWords, type Triangles } from '../scene/triangles';
 import type { SettingsBox, WorldSettings } from '../settings';
@@ -35,6 +37,7 @@ import type { HotbarBox, SlotUse } from '../hotbar/contract';
 import type { KeysBox } from '../keys/contract';
 import { PlayerKeys } from '../keys/keys';
 import type { LoadoutOptions } from './AbilitiesPage';
+import type { StatsOptions } from './StatsPage';
 import { cockpit } from './cockpit';
 import { DeathCard } from './DeathCard';
 import { measureGlass } from './glass';
@@ -133,6 +136,8 @@ export interface HudOptions {
   readonly noTravel?: (to: string) => string;
   /** What she can do and has equipped. Left out: there is no page for it. */
   readonly loadout?: LoadoutOptions;
+  /** Her numbers and the points she can spend. Left out: there is no page for them. */
+  readonly stats?: StatsOptions;
   /** What her maps are drawn from. Left out: she has none. */
   readonly maps?: Maps;
   /** How many triangles an ant of her kind has, drawn this fine. */
@@ -266,6 +271,8 @@ export class Hud {
   private ways: Ways | null = null;
   /** How much of that there was when it was last told. */
   private told: InfoChoice = 'off';
+  /** How many points she can spend, as the mark on the menu's button says. */
+  private points = 0;
   /** What her paces were last worked out for. */
   private pacedFor: { kind: string; growth: number; settings: WorldSettings } | null = null;
   private readonly layout: LayoutBox;
@@ -301,7 +308,7 @@ export class Hud {
         <div class="hud-people"></div>
         <div class="hud-loading"></div>
       </div>
-      <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}</button>`;
+      <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}<b hidden></b></button>`;
     element.prepend(this.end.element, this.journey.element, this.vitals.element, this.needs.element, this.growth.element, this.tracker.element);
     const find = (name: string): HTMLElement => element.querySelector(`.hud-${name}`) as HTMLElement;
     find('place').after(this.queen.element, this.done.element);
@@ -320,7 +327,7 @@ export class Hud {
     this.test = new Line(find('test'));
     this.guards = new Line(find('guards'));
     this.panel = new Panel({
-      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), noTravel: options.noTravel, maps: options.maps, loadout: options.loadout, updates: options.updates, keys: this.keys, mine: this.mine, pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
+      settings: options.settings, pins: this.pins, onPinned: () => this.pin(), onTravel: (to) => options.onTravel?.(to), noTravel: options.noTravel, maps: options.maps, loadout: options.loadout, stats: options.stats, updates: options.updates, keys: this.keys, mine: this.mine, pictures: options.pictures, changeSetting: options.changeSetting, onLeave: options.onLeave, version: options.version,
       onOpen: (open) => {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);
@@ -430,7 +437,7 @@ export class Hud {
   update(f: HudFrame): void {
     // What shows is only there to be moved.
     if (cockpit.editing) return;
-    const { body, link } = f;
+    const { body, link, school = null } = f;
     const now = performance.now(), passed = Math.min(0.25, (now - this.frameAt) / 1000);
     this.frameAt = now;
     cockpit.flies = ANT_KINDS[body.kind].fliesFrom !== null;
@@ -471,6 +478,7 @@ export class Hud {
     // With the jolt of every single pebble taken out, but no later than she is.
     cockpit.speed += (body.speed - cockpit.speed) * 0.35;
     if (soon) this.pace(body);
+    if (soon && this.options.stats !== undefined) this.toSpend(school !== null || isDead(f.life) ? 0 : pointsLeft(f.life));
 
     if (link.refused > this.refused) this.refusedUntil = now + REFUSED_FOR;
     this.refused = link.refused;
@@ -500,6 +508,17 @@ export class Hud {
       const { pictures, maps } = this.options, dress = pictures === undefined ? '' : ` · ${pictures.brief}`, map = maps === undefined || !this.mine.now.minimap ? '' : `\nSmall map: ${maps.cost.words}`;
       this.test.say(`${framesWords(f.fps, f.slowest, lately)}\nSharpness: ${f.sharpness}\nTriangles: ${trianglesWords(f.triangles)}\n${f.loadingSquares} squares loading${dress}${map}${room}`);
     }
+  }
+
+  /** She has points to spend: how many stands small on the button of the menu, and beside Stats in it. Nothing moves and nothing is said of it. */
+  private toSpend(points: number): void {
+    if (points === this.points) return;
+    this.points = points;
+    const menu = this.element.querySelector('.hud-menu') as HTMLElement, mark = menu.querySelector('b') as HTMLElement;
+    mark.hidden = points <= 0;
+    mark.textContent = points > 99 ? '99+' : String(points);
+    menu.setAttribute('aria-label', points > 0 ? `Menu, ${pointsWords(points)} to spend` : 'Menu');
+    this.panel.tellPoints(points);
   }
 
   /** Travelling: what there is to choose from, and the way there. */

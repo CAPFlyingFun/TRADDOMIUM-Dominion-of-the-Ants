@@ -16,7 +16,7 @@ import type { Trial } from '../net/protocol';
 import type { CropKind } from './crop';
 import { stageOf, type Stage } from './growth';
 import type { Ask, Happened } from './happenings';
-import { learn, type Life } from './life';
+import { HIGHEST_LEVEL, learn, type Life } from './life';
 import { insectParts } from './names';
 import { firstTime, fromCrop, isDead, live, takeIn, xpOfStage, XP_NEW } from './needs';
 import { mostOf } from './stats';
@@ -121,7 +121,7 @@ export class Keeper {
   }
 
   /** In a world of one's own. What is set like that teaches her nothing. */
-  tryOut(her: Kept, { growth, food, water, growing, die }: Trial): void {
+  tryOut(her: Kept, { growth, food, water, growing, levels = 0, die }: Trial): void {
     const { life } = her;
     if (growing !== undefined) this.growing = growing;
     if (isDead(life)) return;
@@ -131,6 +131,10 @@ export class Keeper {
     if (stageOf(life.growth).from > was.from) this.out.happened({ what: 'grew', who: her.id, stage: stageOf(life.growth).id });
     life.food = food ?? life.food;
     life.water = water ?? life.water;
+    if (levels > 0 && life.level < HIGHEST_LEVEL) {
+      life.level = Math.min(HIGHEST_LEVEL, life.level + levels);
+      this.out.happened({ what: 'levelled', who: her.id, level: life.level });
+    }
     if (die === true) life.health = 0;
     this.out.tell(her);
   }

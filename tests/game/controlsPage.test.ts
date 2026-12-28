@@ -862,9 +862,15 @@ describe('the information', () => {
     h.update(hudFrame('worker', { body, life }));
     const plate = part('hud-needs'), row = (id: string): HTMLElement => plate.querySelector(`.vital-${id}`) as HTMLElement, says = (id: string): string | undefined => row(id).querySelector('.vital-words')?.textContent ?? undefined;
     expect([...plate.querySelectorAll('.vital')].map((r) => r.getAttribute('aria-label'))).toEqual(['Stamina', 'Health', 'Food', 'Water', 'Carried inside you']);
-    expect(['health', 'food', 'water', 'crop'].map(says)).toEqual(['120', '25', '13', '0']);
+    // Four fifths of the 150 a hatchling of a Worker has, and of that a twentieth less: she is a Red Imported Fire Ant.
+    expect(['health', 'food', 'water', 'crop'].map(says)).toEqual(['114', '25', '13', '0']);
     expect(['health', 'food', 'water'].map((id) => row(id).classList.contains('is-low'))).toEqual([false, false, true]);
     expect(part('vitals-stage').textContent).toBe('Juvenile · Level 3');
+    // Her plate is as wide as it is: a longer line is made to fit.
+    for (const [growth, level, words] of [[0.3, 45, 'Juvenile · Level 45'], [0.55, 9, 'Adolescent · Level 9'], [0.55, 12, 'Adolescent · Lv 12'], [0.8, 150, 'Sub-adult · Lv 150']] as const) {
+      h.update(hudFrame('worker', { body: { ...body, growth }, life: { ...life, level } }));
+      expect(part('vitals-stage').textContent).toBe(words);
+    }
     // Half of all there is room for is honeydew, and a quarter water behind it.
     putIn(life, 'honeydew', 25);
     putIn(life, 'water', 12.5);
@@ -1905,7 +1911,9 @@ describe('trying out a life, from the settings', () => {
     press(page, 'Food', 'Empty');
     press(page, 'Water', 'Fill');
     expect(press(page, 'Growing', '20x').getAttribute('aria-checked')).toBe('true');
-    expect(tried).toEqual([{ growth: 0.75 }, { food: 0 }, { water: 1 }, { growing: 20 }]);
+    // Pressed as often as she likes, and never lit.
+    expect([press(page, 'Level', '+10'), press(page, 'Level', '+1')].map((b) => b.getAttribute('aria-checked'))).not.toContain('true');
+    expect(tried).toEqual([{ growth: 0.75 }, { food: 0 }, { water: 1 }, { growing: 20 }, { levels: 10 }, { levels: 1 }]);
     expect((ui.querySelector('.panel') as HTMLElement).hidden).toBe(false);
   });
 

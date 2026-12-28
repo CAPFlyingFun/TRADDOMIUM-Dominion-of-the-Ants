@@ -4,6 +4,7 @@ import { seededRandom } from '../../src/engine/net/seededRandom';
 import { world } from '../../src/engine/world/coords';
 import type { AntPose } from '../../src/game/ants/body';
 import type { AntKindId } from '../../src/game/ants/kinds';
+import { SPECIES_IDS, timesOf, type SpeciesId } from '../../src/game/ants/species';
 import { AWAY_CREDIT_MS, HOLD_MS, Host, RETURN_MS, SEEN_WITHIN, SILENT_MS, type Connection } from '../../src/game/net/Host';
 import { fromWire, newWirePose, readPose, toWire } from '../../src/game/net/pose';
 import {
@@ -63,7 +64,7 @@ class Caller {
     this.table.host.receive(this.link, message, this.table.t);
   }
 
-  hello(player: string, more: { name?: unknown; ant?: AntKindId; settings?: Partial<WorldSettings>; again?: boolean; protocol?: number } = {}): this {
+  hello(player: string, more: { name?: unknown; ant?: AntKindId; speciesId?: SpeciesId; settings?: Partial<WorldSettings>; again?: boolean; protocol?: number } = {}): this {
     this.say({ kind: 'hello', protocol: PROTOCOL, player, name: player, ant: 'worker', settings: OUTSIDE, again: false, ...more });
     const w = this.welcome;
     if (w !== undefined) {
@@ -437,9 +438,9 @@ describe('moving', () => {
   });
 
   it('lets each kind go as fast as it really goes', () => {
-    const fast = (ant: AntKindId, speed: number, mode: AntPose['mode']): number => {
+    const fast = (ant: AntKindId, speed: number, mode: AntPose['mode'], speciesId?: SpeciesId): number => {
       const table = new Table();
-      const c = table.call().hello('p-anna', { ant });
+      const c = table.call().hello('p-anna', { ant, speciesId });
       c.move(0);
       c.walk(12_000, speed, mode);
       return c.corrections.length;
@@ -449,6 +450,12 @@ describe('moving', () => {
     expect(fast('soldier', 21, 'surface')).toBeGreaterThan(0);
     expect(fast('flyer', 94, 'air')).toBe(0);
     expect(fast('flyer', 140, 'air')).toBeGreaterThan(0);
+    // And each species, by as much as it is faster or slower than others.
+    for (const speciesId of SPECIES_IDS) {
+      const times = timesOf(speciesId, 'speed');
+      expect([fast('worker', 18 * times, 'surface', speciesId), fast('soldier', 14.4 * times, 'surface', speciesId), fast('flyer', 94 * times, 'air', speciesId)], speciesId).toEqual([0, 0, 0]);
+      for (const much of [fast('soldier', 21 * times, 'surface', speciesId), fast('flyer', 140 * times, 'air', speciesId)]) expect(much, speciesId).toBeGreaterThan(0);
+    }
   });
 
   it('lets a worker fall but not fly', () => {

@@ -14,7 +14,7 @@
  *   less     each is worth less than the one before, and none goes past `most`. A player's own (`data/growth.json`)
  *   line     each is worth as much as the first. Wild animals, and those who were won over
  *
- * GROWTH, BODY SIZE, WEIGHT AND LEVEL ARE FOUR THINGS. Points come from levels and from nothing else.
+ * GROWTH, BODY SIZE, WEIGHT AND LEVEL ARE FOUR THINGS. Points come from levels and from nothing else. How a player spends hers is `spending.ts`.
  *
  * Pure. The server runs this file.
  */

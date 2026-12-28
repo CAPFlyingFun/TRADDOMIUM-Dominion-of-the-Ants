@@ -12,6 +12,8 @@ export const faceOf = (kind: AntKindId): string => `${import.meta.env.BASE_URL}u
 
 /** How big it is on the screen, points: Joshua's own measure. */
 const FACE = Object.freeze({ w: 44.5, h: 47.9 });
+/** So many letters fit on her plate beside it. A longer line, from level 10 on, says Lv. */
+const FITS = 20;
 
 export class Vitals {
   readonly element = document.createElement('div');
@@ -37,7 +39,7 @@ export class Vitals {
 
   /** Once a frame. Writes to the page only what changed. */
   show(body: AntBody, level = 1): void {
-    const grown = `${stageOf(body.growth).name} · Level ${level}`;
+    const { name } = stageOf(body.growth), said = `${name} · Level ${level}`, grown = said.length > FITS ? `${name} · Lv ${level}` : said;
     if (grown !== this.grown) this.stage.textContent = this.grown = grown;
     if (body.kind !== this.kind) {
       this.kind = body.kind;

@@ -415,6 +415,13 @@ describe('a world of her own', () => {
     expect(link.life).toMatchObject({ xp: 0, level: 1 });
     expect(grew).toEqual(['adolescent']);
     off();
+    // Levels, to have points to spend: as many as there are, and she hears of each press once.
+    const levels: number[] = [], done = link.happenings.on('levelled', ({ level }) => levels.push(level));
+    for (const n of [10, 1, 1e9]) link.tryOut({ levels: n });
+    for (const no of [0, -3, 1.5]) link.tryOut({ levels: no });
+    await play(link, 0.5);
+    expect([levels, link.life.level, link.life.xp]).toEqual([[11, 12, 150], 150, 0]);
+    done();
     link.tryOut({ die: true });
     await play(link, 1);
     expect(link.life.health).toBe(0);

@@ -1,7 +1,10 @@
 /**
- * ONE BAR for everything that tires her: 100 points for everybody, whatever she is and however young. What differs is how
+ * ONE BAR for everything that tires her: 100 points for every caste, however young. What differs is how
  * fast running flat out uses it up and how fast it comes back (`life/stats.ts`), and a young one is soon fresh again.
  * `body.stamina` is the share of it she has.
+ *
+ * SOME HAVE MORE OF IT, by their species and by the points they have put there. What anything costs is points and the same for everybody, so it takes a smaller share of
+ * a longer bar: she runs, flies, bites and holds on longer. And as many points come back a second, so a longer one also takes longer to fill.
  *
  * ON HER FEET only one thing counts: how fast she really goes, against the fastest she could go, being what she is and as grown as
  * she is (Joshua, 2026-12-26). Standing, all of her breath comes back; at half her top speed none comes and none goes; flat out it
@@ -10,18 +13,17 @@
  *
  * Pure.
  */
-import { numberOf, quicker, SECOND_WIND, STAMINA } from '../life/stats';
+import { mostOf, numberOf, ownTimes, quicker, SECOND_WIND } from '../life/stats';
 import type { WorldSettings } from '../settings';
 import type { AntBody } from './body';
 import { CLIMB_COST, FLY_SECONDS } from './feel';
-import { timesOf } from './species';
 
 /** On her feet: the share of her top speed she goes at, 0 standing .. 1 flat out. Or on her wings, level or climbing. Or nothing that counts: falling, or carried by the air. */
 export type Effort = number | 'fly' | 'climb' | 'none';
 
-/** Taken at once, for a single effort. */
+/** Taken at once, for a single effort. `share`: of the 100 points everybody has. Of hers it may be less. */
 export function spend(body: AntBody, share: number): void {
-  body.stamina = Math.max(0, body.stamina - share / timesOf(body.speciesId, 'stamina'));
+  body.stamina = Math.max(0, body.stamina - share / ownTimes(body, 'stamina'));
   if (body.stamina === 0) body.spent = true;
 }
 
@@ -32,13 +34,11 @@ export function breathAt(share: number, neutral: number): number {
 }
 
 /** What it does to her bar in a second, as a share of it. */
-export function rateOf({ kind, growth, repose, speciesId }: AntBody, effort: Effort, { staminaNeutral, staminaRecovery, staminaDrain }: WorldSettings): number {
+export function rateOf(body: AntBody, effort: Effort, { staminaNeutral, staminaRecovery, staminaDrain }: WorldSettings): number {
   if (effort === 'none') return 0;
-  // The bar shows a share. Of a species that has more of it the same effort takes a smaller one.
-  const all = timesOf(speciesId, 'stamina');
-  if (typeof effort === 'string') return (-(effort === 'climb' ? CLIMB_COST : 1) * staminaDrain) / (FLY_SECONDS * all);
-  const breath = breathAt(effort, staminaNeutral / 100);
-  return (breath > 0 ? breath * numberOf(kind, 'recovers', growth) * quicker(repose, 'recovers') * staminaRecovery : breath * numberOf(kind, 'rush', growth) * staminaDrain) / (STAMINA * all);
+  if (typeof effort === 'string') return (-(effort === 'climb' ? CLIMB_COST : 1) * staminaDrain) / (FLY_SECONDS * ownTimes(body, 'stamina'));
+  const { kind, growth, repose } = body, breath = breathAt(effort, staminaNeutral / 100);
+  return (breath > 0 ? breath * numberOf(kind, 'recovers', growth) * quicker(repose, 'recovers') * staminaRecovery : breath * numberOf(kind, 'rush', growth) * staminaDrain) / mostOf(body, 'stamina');
 }
 
 export function tire(body: AntBody, effort: Effort, settings: WorldSettings, dt: number): void {

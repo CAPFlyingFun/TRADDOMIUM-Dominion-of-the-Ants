@@ -9,6 +9,7 @@
   "levels": { "highest": 150, "first": 100, "steeper": 1.35 },
   "points": {
     "perLevel": 1,
+    "resets": 1,
     "health": { "each": 0.04, "most": 2 },
     "stamina": { "each": 0.03, "most": 1.5 },
     "food": { "each": 0.03, "most": 1.5 },

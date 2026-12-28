@@ -58,6 +58,12 @@ export function takeOut(her: Pick<Life, 'crop'>, kind: CropKind, amount: number)
   return goes;
 }
 
+/** There is less room in it than there was: what doesn't fit any more is gone, of each kind as large a share. */
+export function fitCrop(her: Holder): void {
+  const had = inCrop(her), space = cropSpace(her);
+  if (had > space) for (const c of her.crop) c.amount *= space / had;
+}
+
 /** From one ant's crop into another's: no more than the one has, and no more than the other has room for. Returns how much that was. */
 export function give(from: Holder, to: Holder, kind: CropKind, amount: number): number {
   const goes = Math.min(amount, inCrop(from, kind), cropRoom(to));

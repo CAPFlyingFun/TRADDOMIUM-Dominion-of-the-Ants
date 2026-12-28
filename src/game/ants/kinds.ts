@@ -8,12 +8,15 @@
  * THESE ARE CASTES. What species she is of is another matter, and stands in `species.ts`: the same three are there in each.
  *
  * MULTIPLIERS ARE OURS, all against the worker at 1: what she carries and how
- * hard she bites. Health, food, water and stamina are points (`life/stats.ts`).
+ * hard she bites. Health, food, water and stamina are points. What all six come
+ * to for somebody, with her species and her own points, is `life/stats.ts`. How
+ * fast she is, is here: her caste, her stage and her species, and no points.
  *
  * Pure.
  */
 import ants from '../data/ants.json';
 import { shareAt, sizeAt, startOf, type StageId } from '../life/growth';
+import type { Points } from '../life/points';
 import type { WorldSettings } from '../settings';
 import { DIVE_SHARE } from './feel';
 import { timesOf, type SpeciesId } from './species';
@@ -70,6 +73,8 @@ export interface Living<K extends AntLookId = AntKindId> {
   readonly growth: number;
   /** Left out: nobody has said, and nothing is particular about her. */
   readonly speciesId?: SpeciesId;
+  /** What she has put her points into (`life/points.ts`). Left out: nothing. What they make of her is `life/stats.ts`. */
+  readonly points?: Points;
 }
 /** Whoever is asked about. A bare kind stands for a grown one of it. */
 export type Ant = AntKindId | Living;

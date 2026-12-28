@@ -1,0 +1,13 @@
+ruleSet,caste,wins,v Red Imported,v Southern,v Tropical,v Black Imported
+in play,worker,Red Imported,50,46.5,49.3,39.5
+in play,worker,Southern,53.5,50.4,53,39.8
+in play,worker,Tropical,50.7,47.1,52.8,38
+in play,worker,Black Imported,60.5,60.2,62,52.9
+in play,soldier,Red Imported,46,47.2,45.9,50.5
+in play,soldier,Southern,52.8,49,52.1,50.7
+in play,soldier,Tropical,54,47.9,52.1,56.9
+in play,soldier,Black Imported,49.6,49.3,43.1,47.9
+in play,flyer,Red Imported,47.5,46.7,58.5,53.9
+in play,flyer,Southern,53.3,51,58,60.6
+in play,flyer,Tropical,41.5,42,49.1,50.2
+in play,flyer,Black Imported,46,39.3,49.8,52.6

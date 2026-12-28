@@ -2,6 +2,8 @@
 
 December 28, 2026 · for Joshua and ChatGPT to review together
 
+*Written for v3.0.75 and left as it was. Approved since, and in the game from v3.0.77 on: the four species' modifiers and points that can be spent. [studies/in-play.ts](studies/in-play.ts) fights the same battles with what stands in the game.*
+
 **Nothing in the game has changed.** All four species still have every modifier at 1. No save, stat or species setting was touched. These are results on paper, and nothing goes into the game until Joshua approves it.
 
 ## The short version

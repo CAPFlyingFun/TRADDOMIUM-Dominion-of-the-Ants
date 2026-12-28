@@ -245,7 +245,7 @@ Only online it needs a thought first: a clock of her own that runs faster is not
 
 | Order | What | Note |
 |---|---|---|
-| Next | Points to spend on stats | Levels 1 to 150. Private worlds may set a higher limit. |
+| v3.0.77 | Points to spend on stats | Levels 1 to 150. Private worlds may set a higher limit. |
 | Then | A small Godot test in a repo of its own | After the vacation, on the PC. It reads the same data files. |
 | Milestone 5 | Combat, hiding and senses, the first spider | The spiders and Thronemound’s bite and sting are ready to bring over. |
 | Milestone 6 | Allies: trust, taming, orders, switching ants, rescue | Uses the same life record |
@@ -317,7 +317,8 @@ type Ask =
   | { ask: 'eat' | 'drink'; from: string }
   | { ask: 'deliver'; thing: string; to: string }
   | { ask: 'travel'; to: string }
-  | { ask: 'spend'; on: StatId };
+  | { ask: 'spend'; on: Partial<Record<StatId, number>> }
+  | { ask: 'respec' };
 
 /** What the host says came of it. Quests, XP and the screen listen. */
 type Happened =

@@ -11,6 +11,7 @@
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { v3, type Vec3 } from '../vec';
+import type { Points } from '../life/points';
 import type { AntKindId } from './kinds';
 import { MARCH } from './paces';
 import type { Repose } from './repose';
@@ -25,6 +26,8 @@ export interface AntBody {
   speciesId?: SpeciesId;
   /** 0 just hatched .. 1 adult (`life/growth.ts`). The host says how grown she is, and all of her size and speed follows. */
   growth: number;
+  /** What she has put her points into: the very list her life has, never a copy of it. Left out: nothing. */
+  points?: Points;
   at: WorldPoint;
   /** Where her feet are, cm above sea level. */
   height: number;

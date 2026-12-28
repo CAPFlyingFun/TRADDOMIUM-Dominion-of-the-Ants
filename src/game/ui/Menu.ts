@@ -11,6 +11,7 @@
 import { ANT_KINDS, type AntKindId } from '../ants/kinds';
 import { lookOf, type LookId } from '../ants/looks';
 import { FIRST_SPECIES, GROUP_IDS, GROUPS, SPECIES, speciesIn, type GroupId, type SpeciesId } from '../ants/species';
+import { strengthsHtml } from '../ants/strengths';
 import { MOST_WORLDS, NAME_LONG } from '../app/limits';
 import { mostIn, placeKey, samePlace, shelfName, type Character, type Place, type Roster } from '../app/roster';
 import { FIRST_WORLD } from '../app/savedGame';
@@ -243,10 +244,10 @@ export class Menu {
     const draft = this.draft as Draft, old = draft.id !== null, acts: readonly (readonly [Act, string, string])[] = [['stand', 'Idle', ICONS.ant], ['walk', 'Walk', ICONS.jump], ['rest', 'Rest', ICONS.rest]];
     // Three things that have nothing to do with one another: any caste of any species. What she is she stays, and only her name can be changed later.
     const { name, latin } = SPECIES[draft.speciesId], row = (words: string, of: string): string => `<div class="m-pick"><span>${words}</span>${of}</div>`;
-    const what = old ? `${row('Group', `<p>${GROUPS[draft.group].name}</p>`)}${row('Species', `<p>${name}<em>${latin}</em></p>`)}${row('Caste', `<p>${ANT_KINDS[draft.kind].name}</p>`)}<p class="m-blurb">What she is, she is for life.</p>`
+    const what = old ? `${row('Group', `<p>${GROUPS[draft.group].name}</p>`)}${row('Species', `<p>${name}<em>${latin}</em></p>`)}<p class="m-nature"></p>${row('Caste', `<p>${ANT_KINDS[draft.kind].name}</p>`)}<p class="m-blurb">What she is, she is for life.</p>`
       : `${row('Group', `<div class="m-groups" role="radiogroup" aria-label="Ant group">${GROUP_IDS.map((g) => `<button type="button" role="radio" data-group="${g}" aria-checked="${g === draft.group}">${GROUPS[g].name}</button>`).join('')}<button type="button" disabled>More<small>Later</small></button></div>`)}
         ${row('Species', `<div class="m-species" role="radiogroup" aria-label="Species">${this.speciesOf(draft)}</div>`)}
-        <p class="m-blurb is-species"></p>
+        <p class="m-blurb is-species"></p><p class="m-nature"></p>
         ${row('Caste', '<div class="m-kinds" role="radiogroup" aria-label="Caste"></div>')}
         <p class="m-blurb is-caste"></p>`;
     return `<section class="m-panel m-make">
@@ -418,6 +419,7 @@ export class Menu {
       (this.find('.m-blurb.is-species') as HTMLElement).textContent = says;
       (this.find('.m-blurb.is-caste') as HTMLElement).textContent = ANT_KINDS[draft.kind].blurb;
     }
+    (this.find('.m-nature') as HTMLElement).innerHTML = strengthsHtml(draft.speciesId);
     for (const [name, is] of [['group', draft.group], ['species', draft.speciesId], ['kind', draft.kind], ['act', this.act]] as const) {
       for (const b of this.element.querySelectorAll<HTMLElement>(`button[data-${name}]`)) b.setAttribute('aria-checked', String(b.dataset[name] === is));
     }

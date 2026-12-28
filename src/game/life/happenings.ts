@@ -13,8 +13,9 @@ import { CROP_KINDS, type CropKind } from './crop';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { readCarcass, type CarcassState } from '../harvest/carcass';
 import { readHold, type WireHold } from '../net/things';
-import { STAT_IDS, type StatId } from './life';
 import { sortOf } from './names';
+import type { Points } from './points';
+import { readSpending } from './spending';
 import { SCHOOL_WAYS, type SchoolWay } from '../school/contract';
 
 /**
@@ -28,7 +29,9 @@ export type Ask =
   | { readonly ask: 'cut'; readonly from: string; readonly along: number; readonly hold: WireHold }
   | { readonly ask: 'deliver'; readonly thing: string; readonly to: string }
   | { readonly ask: 'travel'; readonly to: string }
-  | { readonly ask: 'spend'; readonly on: StatId }
+  /** So many of the points she has earned go into each of these, all of them or none. And once she can take back whatever she has spent (`spending.ts`). */
+  | { readonly ask: 'spend'; readonly on: Points }
+  | { readonly ask: 'respec' }
   /** She has brought down a wild animal, so many times as big as the one in the species table. Only in a world of her own: there is nobody else it could be taken from. */
   | { readonly ask: 'fell'; readonly prey: string; readonly size: number }
   /** And how it has come to lie; and the tunnel a worm has dug, as far as it is, or that it is no more. The same goes for these. */
@@ -133,8 +136,12 @@ export function readAsk(raw: unknown): Ask | null {
       return isAbilityId(id) && typeof on === 'boolean' ? { ask, id, on } : null;
     case 'share':
       return sortOf(to) === 'nest' && CROP_KINDS.includes(what as CropKind) ? { ask, what: what as CropKind, to: to as string } : null;
-    case 'spend':
-      return STAT_IDS.includes(on as StatId) ? { ask, on: on as StatId } : null;
+    case 'spend': {
+      const into = readSpending(on);
+      return into === null ? null : { ask, on: into };
+    }
+    case 'respec':
+      return { ask };
     default:
       return null;
   }

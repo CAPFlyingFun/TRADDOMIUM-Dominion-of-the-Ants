@@ -32,8 +32,8 @@ export const homeOfHer = ({ nest }: Character): string => regionOf(siteOf(nest)?
 /** As the bars in the game have them, whole points. */
 export function metersOf({ life }: Character): readonly Meter[] {
   if (life === null) return [];
-  const bar = (id: Exclude<Meter['id'], 'stamina'>, label: string): Meter => ({ id, label, now: Math.round(life[id] * mostOf(life, id)), most: Math.round(mostOf(life, id)) });
-  return [bar('health', 'Health'), { id: 'stamina', label: 'Stamina', now: Math.round(life.stamina * 100), most: 100 }, bar('food', 'Food'), bar('water', 'Water')];
+  const bar = (id: Meter['id'], label: string): Meter => ({ id, label, now: Math.round(life[id] * mostOf(life, id)), most: Math.round(mostOf(life, id)) });
+  return [bar('health', 'Health'), bar('stamina', 'Stamina'), bar('food', 'Food'), bar('water', 'Water')];
 }
 
 export const growthOf = ({ life }: Character): number => Math.min(100, Math.floor((life?.growth ?? 0) * 100));

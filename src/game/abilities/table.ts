@@ -42,7 +42,10 @@ export interface Ability {
   readonly hold: number;
   /** Does it work while she holds on to something? */
   readonly gripping: boolean;
-  /** Shares of all her stamina: what it takes each time, what it takes a second for as long as it goes on, and the least she needs for it. */
+  /**
+   * What it takes each time, and what it takes a second for as long as it goes on, as shares of the 100 points of stamina every caste has: of a longer bar it is a smaller one
+   * (`ants/stamina.ts`). And the least she needs for it, as a share of her own.
+   */
   readonly stamina: number | null;
   readonly drain: number;
   readonly needs: number | null;

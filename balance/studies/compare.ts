@@ -1,6 +1,7 @@
 /**
  * THE FOUR SOURCES SIDE BY SIDE: the game as it is, Joshua's workbook of 2022, his "AI Ant Stats" and the Global Creature Stats v0.2. What they agree on, what they don't, and
- * what would go wrong if the numbers of one were poured into another.
+ * what would go wrong if the numbers of one were poured into another. The game's are those of its castes, of no species in particular, as they were when this was asked
+ * (v3.0.72). What came of the answers, four species and points that count, is in the game since v3.0.77 and looked at in `in-play.ts`.
  *
  * NOTHING IS TYPED BY HAND: the game's numbers come out of its own functions, the workbook's out of `balance/master/`, the plan's out of `docs/BUILD-PLAN.md`, and those of the
  * two older sheets out of the text they were dumped to (`IN`, not in the repository). Without that folder their tables are left out, and so is the check against the cells.
@@ -13,6 +14,7 @@ import { world } from '../../src/engine/world/coords';
 import { Referee, type Claimant } from '../../src/game/abilities/Referee';
 import { ABILITIES, reachOf } from '../../src/game/abilities/table';
 import { newBody } from '../../src/game/ants/body';
+import { rateOf } from '../../src/game/ants/stamina';
 import { ANT_KINDS, bodyLength, canFly, flightSpeedOf, sprintSpeedOf } from '../../src/game/ants/kinds';
 import { SPECIES, timesOf } from '../../src/game/ants/species';
 import { mostFor } from '../../src/game/carry/weight';
@@ -20,9 +22,9 @@ import { drainOf, holdsFor } from '../../src/game/fight/grip';
 import { biteOf, jawsOf, PREY } from '../../src/game/fight/prey';
 import { shareAt, startOf } from '../../src/game/life/growth';
 import { readAsk } from '../../src/game/life/happenings';
-import { Keeper, type Kept } from '../../src/game/life/Keeper';
-import { grownLife, HIGHEST_LEVEL, pointsLeft, STAT_IDS, statsOf, xpFor, type StatId } from '../../src/game/life/life';
-import { mostOf, numberOf, STAMINA, trained } from '../../src/game/life/stats';
+import { grownLife, HIGHEST_LEVEL, pointsLeft, STAT_IDS, xpFor, type StatId } from '../../src/game/life/life';
+import { spendPoints, whyNotSpend } from '../../src/game/life/spending';
+import { mostOf, numberOf, STAMINA, statsOf, trained } from '../../src/game/life/stats';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { abilityRow, ANT_CASTES, FIRE_ANTS, IDS, inGame, SHORT, speciesRow, STAGE_KEYS, WORKBOOK, type AbilityKey, type AntCaste, type FireAnt, type GroupKey, type PointKey, type SpeciesKey, type StageKey, type StatKey, type Times } from '../sim/master';
 import { workbookSheet } from '../sim/sheet';
@@ -46,12 +48,12 @@ const SHARES = new Set<Stat>(['recovers', 'moveDrain', 'gripDrain', 'torporFades
 interface Who { readonly species: FireAnt; readonly caste: AntCaste; readonly stage: StageKey }
 
 /** The game's own answer. Null: it knows no such thing. */
-function live({ species, caste, stage }: Who, stat: Stat): number | null {
-  const growth = startOf(stage), speciesId = inGame(species), her = { ...grownLife('p:sim', caste), speciesId, growth }, body = { kind: caste, growth, speciesId };
+function live({ caste, stage }: Who, stat: Stat): number | null {
+  const growth = startOf(stage), her = { kind: caste, growth }, body = her;
   const minutes = numberOf(caste, 'lasts', growth);
   switch (stat) {
     case 'health': case 'food': case 'water': return mostOf(her, stat);
-    case 'stamina': return STAMINA * timesOf(speciesId, 'stamina');
+    case 'stamina': return STAMINA;
     case 'attack': return biteOf(body);
     case 'speed': return sprintSpeedOf(body, SET);
     case 'flight': return canFly(body) ? flightSpeedOf(body, SET) : 0;
@@ -113,10 +115,10 @@ for (const stat of keysOf(STATS)) {
   if (rows.some((r) => r.liveSoldier !== rows[0].liveSoldier || r.liveFlyer !== rows[0].liveFlyer)) casteByStage.push(...rows);
 }
 
-/** From one stage to the next: her health comes in a jump, all the rest little by little, and what is shown of her bite (`statsOf`) isn't what lands (`biteOf`). */
+/** From one stage to the next: her health comes in a jump, all the rest little by little. What is shown of her bite (`statsOf`) was something else than what lands (`biteOf`) up to v3.0.76. */
 const between: Row[] = [0, 0.125, 0.2499, 0.25, 0.375, 0.4999, 0.5, 0.625, 0.7499, 0.75, 0.875, 0.9999, 1].map((growth) => {
-  const her = { ...grownLife('p:sim', 'worker'), growth };
-  return { growth, health: mostOf(her, 'health'), heals: round(numberOf('worker', 'heals', growth), 2), speed: round(sprintSpeedOf({ kind: 'worker', growth }, SET), 2), biteLands: round(jawsOf({ kind: 'worker', growth }), 3), biteInStats: round(statsOf(her, ANT_KINDS.worker).bite, 3), strength: round(shareAt(growth, 'strength'), 3) };
+  const her = { kind: 'worker', growth } as const;
+  return { growth, health: mostOf(her, 'health'), heals: round(numberOf('worker', 'heals', growth), 2), speed: round(sprintSpeedOf(her, SET), 2), biteLands: round(jawsOf(her), 3), biteInStats: round(statsOf(her).bite, 3), strength: round(shareAt(growth, 'strength'), 3) };
 });
 
 // ---- How often growth and caste count in one fight ------------------------------------
@@ -296,16 +298,17 @@ const strongest: Row[] = (() => {
 
 // ---- The game ---------------------------------------------------------------------------
 
-/** 50 points in each: what her numbers say, and what comes of it. Bite, lift and breath are asked of her BODY, and a body knows no points. */
+/** 50 points in each: what her numbers say, and what comes of it: how hard she bites, what she lifts, how small a share of her breath an effort takes, how much she has room for. */
 const spent: Row[] = STAT_IDS.map((id) => {
-  const plain = { ...grownLife('p:sim', 'worker'), level: 51 }, her = { ...plain, points: { [id]: 50 } }, says = statsOf(her, ANT_KINDS.worker)[id] / statsOf(plain, ANT_KINDS.worker)[id], counts = id === 'health' || id === 'food' || id === 'water';
-  return { stat: id, inHerNumbers: round(says, 3), inPlay: counts ? round(mostOf(her, id) / mostOf(plain, id), 3) : 1, askedOf: counts ? 'her life (life/stats.ts:57)' : id === 'bite' ? 'her body (fight/prey.ts:57)' : id === 'carry' ? 'her body (carry/weight.ts:15)' : 'her body (ants/stamina.ts:35)' };
+  const plain = { kind: 'worker', growth: 1 } as const, her = { ...plain, points: { [id]: 50 } }, body = newBody('worker', world(0, 0), 0), more = { ...body, points: her.points };
+  const inPlay = id === 'bite' ? biteOf(her) / biteOf(plain) : id === 'carry' ? mostFor(her, SET) / mostFor(plain, SET) : id === 'stamina' ? rateOf(body, 1, SET) / rateOf(more, 1, SET) : mostOf(her, id) / mostOf(plain, id);
+  return { stat: id, inHerNumbers: round(statsOf(her)[id] / statsOf(plain)[id], 3), inPlay: round(inPlay, 3) };
 });
-/** A phone asks for a point to be spent: `readAsk` lets it through, the host hands it on to the keeper, and that only knows eating and drinking. */
-const asked: Row[] = STAT_IDS.map((on) => {
-  const ask = readAsk({ ask: 'spend', on }), heard: string[] = [], keeper = new Keeper({ happened: () => heard.push('happened'), tell: () => heard.push('told'), source: () => heard.push('source') }), her: Kept = { id: 'a1', life: { ...grownLife('a1', 'worker', 'p-anna'), level: 10 }, resting: false, wakeAt: null, ateAt: -1e9 }, before = pointsLeft(her.life);
-  if (ask !== null) keeper.serve(her, ask, 0, 0, () => true);
-  return { asks: `spend on ${on}`, understood: ask !== null, pointsBefore: before, pointsAfter: pointsLeft(her.life), answers: heard.length };
+/** A phone asks for a point to be spent, and the host's rule for it. */
+const asked: Row[] = STAT_IDS.map((id) => {
+  const ask = readAsk({ ask: 'spend', on: { [id]: 1 } }), life = { ...grownLife('a1', 'worker', 'p-anna'), level: 10 }, before = pointsLeft(life);
+  if (ask?.ask === 'spend' && whyNotSpend(life, ask.on) === '') spendPoints(life, ask.on);
+  return { asks: `spend on ${id}`, understood: ask !== null, pointsBefore: before, pointsAfter: pointsLeft(life) };
 });
 const heals: Row[] = ANT_CASTES.flatMap((caste) => STAGE_KEYS.map((stage) => {
   const g = startOf(stage), heal = numberOf(caste, 'heals', g), most = numberOf(caste, 'health', g), who = W(caste, stage);
@@ -317,16 +320,16 @@ const lacks: Row[] = (() => {
   const rows = (['length', 'reach', 'holds', 'heals', 'recovers', 'moveDrain', 'foodMinutes', 'food'] as const).map((stat) => row(stat, STATS[stat], (c) => live(W(c), stat) as number, (c) => book(W(c), stat, true)));
   return [...rows, row('mass', 'mg', (c) => ({ worker: SET.massWorker, soldier: SET.massSoldier, flyer: SET.massFlyer })[c], () => null), row('needs', '% of stamina, the least a bite wants', () => 100 * ABILITIES.bite.needs!, () => 100 * abilityRow('bite').stamina)];
 })();
-/** The host keeps a book of her breath while she holds on. Her species isn't in it. Nothing to see as long as all modifiers are 1. */
-const holding: Row[] = [NEUTRAL, 'ant.fire.southern' as const].map((id) => {
-  const referee = new Referee(), her: Claimant = { id: 'a1', kind: 'worker', growth: 1, speciesId: inGame(id), at: world(0, 0), height: 0, down: false, mate: false }, on = 'i:earthworm:0:0:0', times = speciesRow(id).times.stamina ?? 1;
+/** The host keeps a book of her breath while she holds on. Up to v3.0.76 her species wasn't in it. */
+const holding: Row[] = [NEUTRAL, 'ant.fire.black' as const].map((id) => {
+  const referee = new Referee(), her: Claimant = { id: 'a1', kind: 'worker', growth: 1, speciesId: inGame(id), at: world(0, 0), height: 0, down: false, mate: false }, on = 'i:earthworm:0:0:0', times = timesOf(inGame(id), 'stamina');
   const body = newBody('worker', world(0, 0), 0);
   referee.judge(her, 'grip', 'begins', null, 1, 0, SET);
   // The place is not what is looked at here, so the book is opened by hand and the seconds are counted as `step` counts them.
   let seconds = 0;
   const books = (referee as unknown as { readonly books: Map<string, { held: object | null }> }).books;
   books.get('a1')!.held = { on, place: 0 };
-  while (referee.step(0.1, SET).length === 0 && seconds < 200) seconds += 0.1;
+  while (referee.step(0.1, SET, () => her).length === 0 && seconds < 200) seconds += 0.1;
   return { species: SHORT[id as FireAnt], staminaTimes: times, phoneLetsGoAfter: round((body.stamina * times) / drainOf(SET), 1), hostLetsGoAfter: round(seconds, 1) };
 });
 
@@ -444,7 +447,7 @@ const conflicts: Row[] = [
   { topic: 'Weight', live: `real mass, ${SET.massWorker} / ${SET.massSoldier} / ${SET.massFlyer} mg, for falling only`, y2022: `${was('C17')} mg, and health by it`, aiAntStats: '-', v02: `rating ${three(b, 'combatWeight')}; ×${WORKBOOK.weight.least} to ×${WORKBOOK.weight.most}`, recommend: 'v0.2’s rule under a name of its own. Growth into attack or into weight, not both' },
   { topic: 'Venom', live: 'registry: how strong hers is; nothing uses it', y2022: `damage over time, ${was('C10')}`, aiAntStats: `${ai('H')} a second for ${ai('I')} s`, v02: `how much she feels; ${sting.potency} a second for ${sting.seconds} s from anybody`, recommend: 'Two names, `venom` and `venomTaken`, and what it does goes by her growth' },
   { topic: 'Special attack', live: `Fire Ball, ${ABILITIES.fireball.cooldown} s, not ready`, y2022: `one, ${was('C9')}`, aiAntStats: `one each, ${waits}`, v02: `${keysOf(WORKBOOK.abilities).length} abilities, one first for each species`, recommend: 'One each. The natural one first, the fantasy one behind `fantasyAbilities`' },
-  { topic: 'Points', live: `less and less, to ×${trained({ points: { bite: 1e9 } }, 'bite')} or ×${trained({ points: { health: 1e9 } }, 'health')}; can’t be spent`, y2022: `×${Number(was('D5')) / Number(was('C5'))}`, aiAntStats: '-', v02: `straight on, players ${most('player')}, wild ${most('wild')}`, recommend: 'Live’s curve, for wild and recruited ones too' },
+  { topic: 'Points', live: `less and less, to ×${trained({ points: { bite: 1e9 } }, 'bite')} or ×${trained({ points: { health: 1e9 } }, 'health')}`, y2022: `×${Number(was('D5')) / Number(was('C5'))}`, aiAntStats: '-', v02: `straight on, players ${most('player')}, wild ${most('wild')}`, recommend: 'Live’s curve, for wild and recruited ones too' },
   { topic: 'Highest level, XP to it', live: `${HIGHEST_LEVEL}, ${toLevel(HIGHEST_LEVEL)}`, y2022: `100 in the table, ${xp2022}`, aiAntStats: '-', v02: `${wildMost}, recruited up to ${wildMost * (1 + tameBonus) + recruitedPoints}`, recommend: 'Live’s level. What it takes to get there is a question of its own' },
   { topic: 'First flight', live: `${ANT_KINDS.flyer.fliesFrom}`, y2022: '-', aiAntStats: '-', v02: `adolescent, ×${WORKBOOK.growth.adolescent.times.flight}`, recommend: 'Live' },
   { topic: 'Earthworm, of a Worker’s health', live: String(round(PREY.earthworm.health / l('worker', 'health'), 2)), y2022: '-', aiAntStats: '-', v02: String(WORKBOOK.groups.worm.stats.health / WORKBOOK.groups.ant.stats.health), recommend: 'Live, as long as she is meant to bring one down alone' },
@@ -454,7 +457,7 @@ const speciesNeutral = Object.values(SPECIES).every((s) => Object.values(s.modif
 write('compare', {
   study: 'The game, Joshua’s two older sheets and the Global Creature Stats side by side',
   says: 'Shares are against the same source’s own adult Worker of no particular species. Points of two sources are never to be compared.',
-  hypothetical: ['every number of the workbook', 'points in Bite, Stamina and Carry', 'armor and weight', 'venom, torpor and all other effects', 'the upgrade lines in `skills`'],
+  hypothetical: ['every number of the workbook', 'armor and weight', 'venom, torpor and all other effects', 'the upgrade lines in `skills`'],
   battlesPerMatchup: null,
 }, { castes, casteByStage, stages, stats, between, duels, fields, ids, attacks, flat, doubled, breath, crowd, asleep, points, caps, strongest, spent, asked, heals, lacks, holding, weight, ...older, checks, conflicts }, {
   liveSpeciesAreAllNeutral: speciesNeutral, oneAntsStingsOverlap: ALONE, highestArmorOfAnyAdult: round(Math.max(...SPECIES_KEYS.flatMap((id) => keysOf(WORKBOOK.castes).filter((c) => (c === 'standard') !== (speciesRow(id).group === 'ant')).map((c) => WORKBOOK.groups[speciesRow(id).group as GroupKey].stats.armor * (speciesRow(id).times.armor ?? 1) * ((WORKBOOK.castes[c].times as Times).armor ?? 1)))), 3), olderSheetsRead: existsSync(IN),

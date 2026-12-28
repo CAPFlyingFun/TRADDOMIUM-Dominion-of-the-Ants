@@ -1,4 +1,4 @@
-/** The file with everything that is proposed: that it is what the studies tried, and that nothing of it is in the game yet. */
+/** The file with everything that is proposed: that it is what the studies tried, and that what the game has of it by now is the very same. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import proposed from '../../balance/master/proposed.json';
@@ -14,12 +14,8 @@ describe('what is proposed', () => {
     for (const s of FIRE_ANTS) expect(proposed.species[inGame(s)].modifiers).toMatchObject(PROPOSED[s]);
   });
 
-  it('is in the names of the game’s registry, where every modifier still is 1', () => {
-    for (const s of FIRE_ANTS) {
-      const { modifiers } = SPECIES[inGame(s)];
-      expect(Object.keys(proposed.species[inGame(s)].modifiers).sort()).toEqual(Object.keys(modifiers).sort());
-      expect(Object.values(modifiers).every((v) => v === 1)).toBe(true);
-    }
+  it('is what the four species have in the game since v3.0.77, number for number', () => {
+    for (const s of FIRE_ANTS) expect(SPECIES[inGame(s)].modifiers, s).toEqual(proposed.species[inGame(s)].modifiers);
   });
 
   it('came out nearly the same in a second simulator', () => {

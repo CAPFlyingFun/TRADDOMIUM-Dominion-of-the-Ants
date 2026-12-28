@@ -19,6 +19,7 @@ import { beaconNear } from '../travel/beacons';
 import { HERE } from '../travel/travel';
 import { STAGES, startOf, type StageId } from './growth';
 import { ENOUGH, isDead, XP_NEW } from './needs';
+import { levelWords } from './spending';
 
 /** How she catches up with what the host says of her size: most of the way in this many seconds, never quicker than this a second, and no slower, or the last bit would take for ever. */
 const EASE = 0.9, MOST = 0.5, LEAST = 0.005;
@@ -76,6 +77,7 @@ export class MyLife {
   constructor(private readonly link: WorldLink, private readonly body: AntBody, private readonly now = (): number => performance.now()) {
     body.growth = link.life.growth;
     body.speciesId = link.life.speciesId;
+    body.points = link.life.points;
     this.schooled = isIn(link.profile);
     this.wasDead = this.died = isDead(link.life);
     this.firsts = link.life.firsts.length;
@@ -104,7 +106,8 @@ export class MyLife {
         if (this.bed !== null) this.words.push('A new life begins. You’re a hatchling');
       }),
       happenings.on('levelled', ({ who, level }) => {
-        if (who === link.me) this.words.push(`Level ${level}`);
+        // Her life with the new level in it may still be on its way.
+        if (who === link.me) this.words.push(levelWords({ ...link.life, level }, isIn(link.profile)));
       }),
     );
     if (typeof document !== 'undefined') {
@@ -154,6 +157,7 @@ export class MyLife {
   update(dt: number, resting: boolean): void {
     const { life } = this.link, { body } = this, dead = isDead(life);
     this.link.rest(resting);
+    body.points = life.points;
     const gap = life.growth - body.growth;
     if (Math.abs(gap) <= ROUNDING) {
       if (gap > 0) body.growth = life.growth;

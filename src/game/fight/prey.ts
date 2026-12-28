@@ -11,8 +11,8 @@
  */
 import { ABILITIES } from '../abilities/table';
 import fight from '../data/fight.json';
-import { ANT_KINDS, type Living } from '../ants/kinds';
-import { timesOf } from '../ants/species';
+import type { Living } from '../ants/kinds';
+import { statOf } from '../life/stats';
 import { WORM } from '../settings';
 import type { TorporSpec } from './torpor';
 
@@ -50,11 +50,11 @@ export const PLACES: Readonly<Record<string, number>> = Object.freeze({ earthwor
 /** Nestmates who come when she calls (`colony/calls.ts`): seconds from one of their bites to the next, how much one does of what hers would, and what holding on takes of their stamina a second while the animal is at its wildest. */
 export const HELP = Object.freeze({ every: fight.help.every, share: fight.help.share, tires: fight.help.tires });
 
-/** How strong her jaws are, a grown worker's being 1: by her kind, and by how grown she is. */
-export const jawsOf = ({ kind, growth }: Living): number => ANT_KINDS[kind].bite * (fight.jaws.young + (1 - fight.jaws.young) * Math.min(1, Math.max(0, growth)));
+/** How strong her jaws are, a grown worker's being 1: by her kind and how grown she is, her species and the points she has put there. Her grip goes by it as well (`grip.ts`). */
+export const jawsOf = (who: Living): number => statOf(who, 'bite');
 
 /** What one bite does, points. */
-export const biteOf = (who: Living): number => (ABILITIES.bite.damage ?? 0) * jawsOf(who) * timesOf(who.speciesId, 'bite');
+export const biteOf = (who: Living): number => (ABILITIES.bite.damage ?? 0) * jawsOf(who);
 
 /** `thrashes`: it throws itself about. `flees`: it is on its way into the ground, and on from there for as long as it is hurt. `rests`: it lies in its tunnel. `dead`, and `away`: it has got away for good. */
 export type Mood = 'thrashes' | 'flees' | 'rests' | 'dead' | 'away';

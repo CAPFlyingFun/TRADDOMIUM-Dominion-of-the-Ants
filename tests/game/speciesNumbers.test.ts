@@ -1,8 +1,9 @@
-/** What a species' modifiers do, with some that are not 1: the real ones all are, until they have been decided. */
+/** What a species' modifiers do, with some that are far from 1, so that none can be missed: the real ones are small (`species.test.ts`). */
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/game/data/species.json', async (original) => {
   const { default: data } = structuredClone(await original<{ default: typeof import('../../src/game/data/species.json') }>());
+  for (const species of Object.values(data.species)) for (const what of Object.keys(species.modifiers)) Object.assign(species.modifiers, { [what]: 1 });
   Object.assign(data.species['solenopsis-geminata'].modifiers, { health: 2, bite: 1.5, speed: 1.25, stamina: 2, carry: 3, foodUse: 0.5, waterUse: 2 });
   Object.assign(data.species['solenopsis-richteri'].abilities.natural, { lacks: ['call'] });
   return { default: data };
@@ -10,13 +11,13 @@ vi.mock('../../src/game/data/species.json', async (original) => {
 
 const { isHers } = await import('../../src/game/abilities/table');
 const { newBody } = await import('../../src/game/ants/body');
-const { ANT_KINDS, flightSpeedOf, sprintSpeedOf, topSpeedOf } = await import('../../src/game/ants/kinds');
+const { flightSpeedOf, sprintSpeedOf, topSpeedOf } = await import('../../src/game/ants/kinds');
 const { rateOf, spend } = await import('../../src/game/ants/stamina');
 const { mostFor } = await import('../../src/game/carry/weight');
 const { biteOf } = await import('../../src/game/fight/prey');
-const { grownLife, statsOf } = await import('../../src/game/life/life');
+const { grownLife } = await import('../../src/game/life/life');
 const { live } = await import('../../src/game/life/needs');
-const { mostOf } = await import('../../src/game/life/stats');
+const { mostOf, statsOf } = await import('../../src/game/life/stats');
 const { DEFAULT_SETTINGS } = await import('../../src/game/settings');
 const { world } = await import('../../src/engine/world/coords');
 
@@ -27,7 +28,7 @@ describe('a species’ modifiers', () => {
     for (const kind of ['worker', 'soldier', 'flyer'] as const) {
       for (const growth of [0, 0.3, 0.8, 1]) {
         for (const points of [{}, { health: 6, bite: 4, carry: 3, stamina: 5 }]) {
-          const of = (speciesId: typeof PLAIN | typeof STRONG) => statsOf({ ...grownLife('a1', kind, null, null, speciesId), growth, points }, ANT_KINDS[kind]), plain = of(PLAIN), strong = of(STRONG);
+          const of = (speciesId: typeof PLAIN | typeof STRONG) => statsOf({ ...grownLife('a1', kind, null, null, speciesId), growth, points }), plain = of(PLAIN), strong = of(STRONG);
           expect([strong.health / plain.health, strong.bite / plain.bite, strong.carry / plain.carry, strong.stamina / plain.stamina, strong.food / plain.food].map((v) => Number(v.toFixed(6))), `${kind} ${growth}`).toEqual([2, 1.5, 3, 2, 1]);
         }
       }

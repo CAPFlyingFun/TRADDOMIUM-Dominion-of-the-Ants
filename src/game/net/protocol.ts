@@ -46,7 +46,7 @@ import { readCarcass, type Left } from '../harvest/carcass';
 import { isPiece } from '../harvest/contract';
 import { readSource, type SourceState } from '../forage/Stock';
 import { readAsk, readHappened, type Ask, type Happened } from '../life/happenings';
-import { readLife, type Life } from '../life/life';
+import { HIGHEST_LEVEL, readLife, type Life } from '../life/life';
 import { sortOf } from '../life/names';
 import { isSchool } from '../school/contract';
 import { readProfile, type Profile } from '../quest/profile';
@@ -55,7 +55,7 @@ import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 12;
+export const PROTOCOL = 13;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -141,6 +141,8 @@ export interface Trial {
   readonly die?: true;
   readonly hatch?: true;
   readonly growing?: number;
+  /** So many levels more, to have points to spend. */
+  readonly levels?: number;
 }
 
 export type PhoneMessage =
@@ -304,6 +306,7 @@ function readTrial(raw: Loose): Trial {
   if (raw.die === true) out.die = true;
   if (raw.hatch === true) out.hatch = true;
   if (isNumber(raw.growing)) out.growing = Math.min(100, Math.max(0, raw.growing));
+  if (Number.isInteger(raw.levels) && (raw.levels as number) > 0) out.levels = Math.min(HIGHEST_LEVEL, raw.levels as number);
   return out;
 }
 

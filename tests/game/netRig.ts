@@ -13,6 +13,7 @@ import type { Transport } from '../../src/engine/net/Transport';
 import type { WorldPoint } from '../../src/engine/world/coords';
 import { newBody, poseOf, type AntBody, type AntIntent, type AntPose } from '../../src/game/ants/body';
 import type { AntKindId } from '../../src/game/ants/kinds';
+import type { SpeciesId } from '../../src/game/ants/species';
 import { stepAnt } from '../../src/game/ants/motion';
 import { CombinedSurface } from '../../src/game/ground/surface';
 import { Host, type HostOptions } from '../../src/game/net/Host';
@@ -36,6 +37,9 @@ export interface Drive {
   push: number;
   sprint: boolean;
   jump?: boolean;
+  /** Pressed: up into the air, or down again. And once she is up there: −1 down .. 1 up. */
+  fly?: boolean;
+  lift?: number;
 }
 
 /** Lets everything waiting on a promise happen. */
@@ -82,6 +86,7 @@ export interface PhoneOptions {
   readonly player?: string;
   readonly name?: string;
   readonly kind?: AntKindId;
+  readonly speciesId?: SpeciesId;
   readonly settings?: Partial<WorldSettings>;
   readonly net?: Partial<NetworkConditions>;
 }
@@ -106,7 +111,7 @@ export class Phone {
     this.kind = options.kind ?? 'worker';
     this.net = networkConditions(options.net ?? {});
     this.link = new HostedLink({
-      identity: { playerId: player, name: options.name ?? player, kind: this.kind },
+      identity: { playerId: player, name: options.name ?? player, kind: this.kind, speciesId: options.speciesId },
       settings: { ...OUTSIDE, ...options.settings },
       solo: false, now: () => room.t, random: seededRandom(seed), dial: () => this.dial(seed + 77), onOver: () => {
         this.over = true;
@@ -128,6 +133,7 @@ export class Phone {
     this.link.ready.then(() => {
       this.body = newBody(this.kind, this.link.spawn, groundHeight(this.link.spawn));
       this.body.growth = this.link.life.growth;
+      this.body.speciesId = this.link.life.speciesId;
     }, () => {});
   }
 
@@ -173,7 +179,7 @@ export class Phone {
     }
     const look = { x: Math.sin(drive.heading), y: 0, z: Math.cos(drive.heading) };
     const intent: AntIntent = {
-      moveX: 0, moveY: drive.push, look, right: { x: -look.z, y: 0, z: look.x }, pace: drive.sprint ? RUSH : MARCH, fly: false, lift: 0, jump: drive.jump === true,
+      moveX: 0, moveY: drive.push, look, right: { x: -look.z, y: 0, z: look.x }, pace: drive.sprint ? RUSH : MARCH, fly: drive.fly === true, lift: drive.lift ?? 0, jump: drive.jump === true,
     };
     stepAnt(body, intent, surface, this.link.settings.now, dt);
     const pose = poseOf(body);

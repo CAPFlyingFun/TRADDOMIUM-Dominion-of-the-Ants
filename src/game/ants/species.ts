@@ -9,9 +9,10 @@
  *   stage     how grown she is, `life/growth.ts`
  *   look      the colours she wears, `looks.ts`. A species has colours of its own, which she wears as long as there is nothing else to choose
  *
- * HOW HER NUMBERS COME ABOUT: what her caste has at her stage, times her species' modifier, times what her level points have made of it. A modifier of 1
- * changes nothing. They are all 1, and stay so until Joshua and I have gone through his sheet of ant stats together. `armor` and `venom` have
- * nothing to change yet: the game knows neither.
+ * HOW HER NUMBERS COME ABOUT: what her caste has at her stage, times her species' modifier, times what her level points have made of it (`life/stats.ts`). A modifier
+ * of 1 changes nothing. The four sets are the ones that came out even in the balance study: any two of them are a match for each other, and each has something she is
+ * best at and something she pays for (`balance/REPORT.md`; approved by Joshua and ChatGPT, 2026-12-28). Changed, they are fought out there again first. `armor` and
+ * `venom` have nothing to change yet: the game knows neither, and nothing on the screen speaks of them.
  *
  * Pure. The server runs this file.
  */
@@ -61,7 +62,7 @@ export const FIRST_SPECIES: SpeciesId = 'solenopsis-invicta';
 export const isSpeciesId = (v: unknown): v is SpeciesId => typeof v === 'string' && Object.hasOwn(SPECIES, v);
 export const speciesIn = (group: GroupId): readonly SpeciesId[] => SPECIES_IDS.filter((id) => SPECIES[id].group === group);
 
-/** How many times what others of her caste have. 1 for whoever nobody has said it of. */
+/** How many times what others of her caste have. 1 for whoever nobody has said it of. Her numbers are put together in `life/stats.ts`; besides that only her speed (`kinds.ts`) and what she uses up (`life/needs.ts`) ask here. */
 export const timesOf = (speciesId: SpeciesId | undefined, what: Modifier): number => (speciesId === undefined ? 1 : SPECIES[speciesId].modifiers[what] ?? 1);
 
 const NOTHING_OF_HER_OWN: OwnAbilities = Object.freeze({ gives: Object.freeze([]), lacks: Object.freeze([]) });

@@ -1,0 +1,13 @@
+species,caste,health before,health,bite before,bite,speedCmPerSecond before,speedCmPerSecond,flightCmPerSecond before,flightCmPerSecond,stamina before,stamina,liftMg before,liftMg
+Red Imported,worker,550,522.5,12,12.6,16,16,0,0,100,100,40,40
+Red Imported,soldier,725,688.75,19.2,20.16,12.8,12.8,0,0,100,100,60,60
+Red Imported,flyer,500,475,8.4,8.82,11.2,11.2,70,70,100,100,12,12
+Southern,worker,550,522.5,12,12.3,16,17.6,0,0,100,100,40,40
+Southern,soldier,725,688.75,19.2,19.68,12.8,14.08,0,0,100,100,60,60
+Southern,flyer,500,475,8.4,8.61,11.2,12.32,70,77,100,100,12,12
+Tropical,worker,550,563.75,12,12,16,15.2,0,0,100,100,40,48
+Tropical,soldier,725,743.12,19.2,19.2,12.8,12.16,0,0,100,100,60,72
+Tropical,flyer,500,512.5,8.4,8.4,11.2,10.64,70,66.5,100,100,12,14.4
+Black Imported,worker,550,605,12,11.4,16,14.4,0,0,100,105,40,40
+Black Imported,soldier,725,797.5,19.2,18.24,12.8,11.52,0,0,100,105,60,60
+Black Imported,flyer,500,550,8.4,7.98,11.2,10.08,70,63,100,105,12,12

@@ -13,17 +13,21 @@ import { TravelPage, type TravelOptions } from './TravelPage';
 import type { Ways } from '../ui/ways';
 import { AbilitiesPage, type LoadoutOptions } from './AbilitiesPage';
 import { SettingsScreen, type SettingsScreenOptions } from './SettingsScreen';
+import { StatsPage, type StatsOptions } from './StatsPage';
+import { pointsWords } from '../life/spending';
 import { Choices } from './widgets';
 
 export type { PicturesNow } from './SettingsScreen';
 
-type PanelPage = 'home' | 'journal' | 'abilities' | 'map' | 'settings' | 'travel';
+type PanelPage = 'home' | 'journal' | 'stats' | 'abilities' | 'map' | 'settings' | 'travel';
 
 export interface PanelOptions extends Omit<SettingsScreenOptions, 'onBack' | 'onResume'>, Pick<JournalOptions, 'pins' | 'onPinned'>, Pick<TravelOptions, 'onTravel' | 'noTravel'> {
   /** What the big map is drawn from. Left out: there is none. */
   readonly maps?: Maps;
   /** What she can do and has equipped. Left out: there is no page for it. */
   readonly loadout?: LoadoutOptions;
+  /** Her numbers and the points she can spend. Left out: there is no page for them. */
+  readonly stats?: StatsOptions;
   /** Whether there is a newer version. */
   readonly updates?: Updates;
   readonly onLeave: () => void;
@@ -37,6 +41,7 @@ export class Panel {
   private readonly travel: TravelPage;
   private readonly map: MapScreen | null;
   private readonly abilities: AbilitiesPage | null;
+  private readonly stats: StatsPage | null;
   private readonly offs: (() => void)[] = [];
   private page: PanelPage = 'home';
 
@@ -49,10 +54,13 @@ export class Panel {
         <button type="button" class="panel-big panel-resume">Resume</button>
         <button type="button" class="panel-big panel-update" hidden><b></b><small>Your game is saved first</small></button>
         <div class="panel-pair">
-          <button type="button" class="panel-big panel-journal" hidden>Journal</button>
+          <button type="button" class="panel-big panel-stats">Stats<small></small></button>
           <button type="button" class="panel-big panel-abilities">Abilities</button>
         </div>
-        <button type="button" class="panel-big panel-map">Map</button>
+        <div class="panel-pair">
+          <button type="button" class="panel-big panel-journal" hidden>Journal</button>
+          <button type="button" class="panel-big panel-map">Map</button>
+        </div>
         <button type="button" class="panel-big panel-settings">Settings</button>
         <button type="button" class="panel-big panel-leave">Leave</button>
         <p class="panel-where" hidden></p>
@@ -81,8 +89,11 @@ export class Panel {
     this.travel = new TravelPage({ onTravel: options.onTravel, noTravel: options.noTravel, onResume: ways.onResume });
     this.map = options.maps === undefined ? null : new MapScreen({ maps: options.maps, mine, onTravel: options.onTravel, onResume: ways.onResume });
     this.abilities = options.loadout === undefined ? null : new AbilitiesPage({ ...options.loadout, ...ways });
+    this.stats = options.stats === undefined ? null : new StatsPage({ ...options.stats, ...ways });
     element.append(this.settings.element, this.journal.element, this.travel.element);
-    for (const page of [this.map, this.abilities]) if (page !== null) element.append(page.element);
+    for (const page of [this.map, this.abilities, this.stats]) if (page !== null) element.append(page.element);
+    find('stats').hidden = this.stats === null;
+    find('stats').addEventListener('click', () => this.turnTo('stats'));
     find('abilities').hidden = this.abilities === null;
     find('abilities').addEventListener('click', () => this.turnTo('abilities'));
     find('map').hidden = this.map === null;
@@ -124,6 +135,7 @@ export class Panel {
     this.travel.show(false);
     this.map?.show(false);
     this.abilities?.show(false);
+    this.stats?.show(false);
     this.element.hidden = true;
     this.options.onOpen(false);
   }
@@ -152,6 +164,11 @@ export class Panel {
     (this.element.querySelector('.panel-journal') as HTMLElement).hidden = this.journal.empty;
   }
 
+  /** So many points she could spend now. */
+  tellPoints(points: number): void {
+    (this.element.querySelector('.panel-stats small') as HTMLElement).textContent = points > 0 ? ` · ${pointsWords(points)}` : '';
+  }
+
   /** Where she could go from here, or null while she isn't at a place to go from. */
   tellWays(ways: Ways | null): void {
     this.travel.tell(ways);
@@ -164,6 +181,7 @@ export class Panel {
     if (!soon) return;
     this.travel.pass();
     this.abilities?.pass();
+    this.stats?.pass();
   }
 
   /** Where she lives, in words, or ''. */
@@ -180,6 +198,7 @@ export class Panel {
     this.travel.dispose();
     this.map?.dispose();
     this.abilities?.dispose();
+    this.stats?.dispose();
     this.element.remove();
   }
 
@@ -191,5 +210,6 @@ export class Panel {
     this.travel.show(page === 'travel');
     this.map?.show(page === 'map');
     this.abilities?.show(page === 'abilities');
+    this.stats?.show(page === 'stats');
   }
 }

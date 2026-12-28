@@ -2,19 +2,21 @@
  * WHAT ONE FIGHTER COMES TO. Every way of getting there ends in the same `Sheet`, and from then on nobody multiplies anything any more: that is how growth and levels can't be
  * counted twice. Each layer signs its name (`layers`), and signing twice throws.
  *
- *   liveSheet      the game as it is (v3.0.72): her health, bite, pace and breath come out of the game's OWN functions, so this can't drift from it
- *                  `times`: the workbook's species modifiers on top of that, as the registry would apply them
+ *   liveSheet      the game: her health, bite, pace and breath come out of the game's OWN functions, so this can't drift from it. Of no species in particular, as it was up to
+ *                  v3.0.76, so that the studies of then still come to what they came to
+ *                  `played`: as she is played now, of her own species, by the game's functions alone and with nothing put on top of it here
+ *                  `times`: other species modifiers on top of the plain one, as the registry would apply them
  *                  `armored`: with armor and fighting weight, which the game hasn't got, taken from the workbook
  *   workbookSheet  the workbook's own chain: group × species × caste × stage, and then levels
  *
  * Pure.
  */
 import { ABILITIES } from '../../src/game/abilities/table';
-import { ANT_KINDS, bodyLength, canFly, flightSpeedOf, sprintSpeedOf } from '../../src/game/ants/kinds';
+import { ANT_KINDS, bodyLength, canFly, flightSpeedOf, sprintSpeedOf, type Living } from '../../src/game/ants/kinds';
 import { biteOf, HELP, PREY } from '../../src/game/fight/prey';
 import { startOf } from '../../src/game/life/growth';
-import { grownLife, type StatId } from '../../src/game/life/life';
-import { mostOf, numberOf, STAMINA, trained } from '../../src/game/life/stats';
+import type { StatId } from '../../src/game/life/life';
+import { mostOf, numberOf, STAMINA } from '../../src/game/life/stats';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { abilityRow, GUESS, inGame, lengthOf, speciesRow, WORKBOOK, type AbilityKey, type AntCaste, type CasteKey, type EffectKey, type FireAnt, type PointKey, type Rank, type SpeciesKey, type StageKey, type StatKey, type Times, type Zone } from './master';
 
@@ -95,31 +97,32 @@ export interface LiveWho {
   readonly stage?: StageKey;
   readonly level?: number;
   readonly points?: Points;
+  /** With the modifiers of the game's own registry (`data/species.json`), as she is played. Then nothing else can be tried on her: a species counts once. */
+  readonly played?: boolean;
   /** The workbook's species modifiers, on the game's numbers. */
   readonly modified?: boolean;
   /** Any others in their place, for trying things out. */
   readonly times?: Times;
   /** Armor and weight, which the game hasn't got yet. */
   readonly armored?: boolean;
-  /** Points in Bite and Stamina count. In v3.0.72 they are kept and shown, and do nothing. */
-  readonly pointsCount?: boolean;
   /** She helps somebody: a nestmate or a guardian bites every 1.2 s, 0.4 as hard. */
   readonly helps?: boolean;
 }
 
-export function liveSheet({ species, caste, stage = 'adult', level = 1, points = {}, modified = false, times: own, armored = false, pointsCount = true, helps = false }: LiveWho): Sheet {
-  const layers = new Layers(), growth = startOf(stage), life = { ...grownLife('p:sim', caste), speciesId: inGame(species), growth, level, points: { ...points } }, body = { kind: caste, growth, speciesId: inGame(species) };
-  // The game's functions have caste, stage and points in them already.
+export function liveSheet({ species, caste, stage = 'adult', level = 1, points = {}, played = false, modified = false, times: own, armored = false, helps = false }: LiveWho): Sheet {
+  const layers = new Layers(), growth = startOf(stage), body: Living = { kind: caste, growth, points, ...(played ? { speciesId: inGame(species) } : {}) };
+  // The game's functions have caste, stage and points in them already, and her species when she is played.
   layers.sign('caste');
   layers.sign('stage');
   layers.sign('levels');
   layers.sign('species');
-  const times: Times = own ?? (modified ? speciesRow(species).times : {}), by = (what: StatKey): number => times[what] ?? 1, learnt = (what: StatId): number => (pointsCount ? trained(life, what) : 1);
-  const { bite } = ABILITIES, length = bodyLength(body, DEFAULT_SETTINGS), stamina = STAMINA * by('stamina') * learnt('stamina'), hit = biteOf(body) * by('attack') * learnt('bite') * (helps ? HELP.share : 1);
+  if (played && (modified || own !== undefined)) layers.sign('species');
+  const times: Times = own ?? (modified ? speciesRow(species).times : {}), by = (what: StatKey): number => times[what] ?? 1;
+  const { bite } = ABILITIES, length = bodyLength(body, DEFAULT_SETTINGS), stamina = mostOf(body, 'stamina') * by('stamina'), hit = biteOf(body) * by('attack') * (helps ? HELP.share : 1);
   const casteRow = WORKBOOK.castes[caste].times as Times, stageRow = WORKBOOK.growth[stage].times as Times, ant = WORKBOOK.groups.ant.stats;
   return {
     name: `${speciesRow(species).name.replace(' Fire Ant', '')} ${ANT_KINDS[caste].name}`, key: `${species}/${caste}/${stage}/${level}`, rank: 'player', level, layers: layers.all,
-    health: mostOf(life, 'health') * by('health'),
+    health: mostOf(body, 'health') * by('health'),
     armor: armored ? Math.min(WORKBOOK.armorMost, ant.armor * by('armor') * (casteRow.armor ?? 1) * (stageRow.armor ?? 1)) : 0,
     weight: armored ? ant.combatWeight * by('combatWeight') * (casteRow.combatWeight ?? 1) * (stageRow.combatWeight ?? 1) : null,
     stamina, speed: sprintSpeedOf(body, DEFAULT_SETTINGS) * by('speed'), flight: canFly(body) ? flightSpeedOf(body, DEFAULT_SETTINGS) * by('flight') : 0, length,

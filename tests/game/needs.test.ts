@@ -41,15 +41,15 @@ describe('hunger and thirst', () => {
   });
 
   it('she mends slowly, a little quicker lying down and asleep, and only with more than a third of both', () => {
-    const her = Object.assign(grownLife('a1', 'worker'), { health: 0.1 });
+    const her = Object.assign(grownLife('a1', 'worker'), { health: 0.1 }), all = mostOf(her, 'health');
     const mends = (food: number, water: number, repose: 'up' | 'rest' | 'sleep' = 'up'): number => {
       const was = Object.assign(her, { food, water }).health;
       live(her, 1, 1, repose);
       return her.health - was;
     };
-    expect(mends(1, 1) * 550).toBeCloseTo(1.55, 6);
-    expect(mends(1, 1, 'rest') * 550).toBeCloseTo(1.55 * 1.15, 6);
-    expect(mends(1, 1, 'sleep') * 550).toBeCloseTo(1.55 * 1.5, 6);
+    expect(mends(1, 1) * all).toBeCloseTo(1.55, 6);
+    expect(mends(1, 1, 'rest') * all).toBeCloseTo(1.55 * 1.15, 6);
+    expect(mends(1, 1, 'sleep') * all).toBeCloseTo(1.55 * 1.5, 6);
     expect([mends(ENOUGH - 0.01, 1), mends(1, ENOUGH - 0.01)]).toEqual([0, 0]);
     expect(isWellFed({ food: 0.34, water: 0.34 })).toBe(true);
   });
@@ -65,7 +65,7 @@ describe('hunger and thirst', () => {
 
 describe('her numbers', () => {
   it('are those of the animal in Path of Titans that lives as she does, at the beginning of every stage', () => {
-    const at = (kind: 'worker' | 'soldier' | 'flyer', bar: 'health' | 'food' | 'water'): number[] => STAGES.map((s) => mostOf({ caste: kind, speciesId: 'solenopsis-invicta', growth: s.from, points: {} }, bar));
+    const at = (kind: 'worker' | 'soldier' | 'flyer', bar: 'health' | 'food' | 'water'): number[] => STAGES.map((s) => mostOf({ kind, growth: s.from }, bar));
     expect(at('worker', 'health')).toEqual([150, 230, 290, 375, 550]);
     expect(at('soldier', 'health')).toEqual([150, 290, 450, 650, 725]);
     expect(at('flyer', 'health')).toEqual([100, 200, 300, 400, 500]);
@@ -74,7 +74,7 @@ describe('her numbers', () => {
   });
 
   it('go up with her without a jump, but for her health, which jumps with each stage and not between two, and she keeps her share of it', () => {
-    const her = Object.assign(newLife('a1', 'worker'), { health: 0.5 }), jumps: number[] = [];
+    const her = Object.assign(newLife('c:n:0:1', 'worker'), { health: 0.5 }), jumps: number[] = [];
     for (let g = 1; g <= 1000; g += 1) {
       const was = mostOf(her, 'food'), healthy = mostOf(her, 'health');
       her.growth = g / 1000;

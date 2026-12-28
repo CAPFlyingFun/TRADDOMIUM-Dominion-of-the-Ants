@@ -524,6 +524,7 @@ export class World {
       noTravel: this.noTravel,
       onSchool: (way) => this.goSchool(way),
       loadout: { her: () => this.her, world: () => link.settings.now, whyKept: this.whyKept, onEquip: (id, on) => link.ask({ ask: 'equip', id, on }) },
+      stats: { life: () => link.life, world: () => link.settings.now, learning: () => this.closed !== null, onSpend: (on) => link.ask({ ask: 'spend', on }), onReset: () => link.ask({ ask: 'respec' }) },
       maps: this.maps,
       antTriangles: (detail) => this.me.trianglesAt(FINEST[detail]),
       onLeave: options.onLeave,

@@ -17,9 +17,11 @@ export interface LifeTrials {
 
 const SPEEDS = [{ id: '1', label: '1x' }, { id: '20', label: '20x' }] as const;
 const FILLS = [{ id: '1', label: 'Fill' }, { id: '0', label: 'Empty' }] as const;
+const MORE = [{ id: '1', label: '+1' }, { id: '10', label: '+10' }] as const;
 
 type Speed = (typeof SPEEDS)[number]['id'];
 type Fill = (typeof FILLS)[number]['id'];
+type More = (typeof MORE)[number]['id'];
 
 /** Puts the group on the page. Returns what brings it up to date when the page is opened. */
 export function buildLifeTests(into: HTMLElement, { life, tryOut }: LifeTrials, onResume: () => void): () => void {
@@ -35,7 +37,8 @@ export function buildLifeTests(into: HTMLElement, { life, tryOut }: LifeTrials, 
     tryOut({ growing: Number(id) });
     speed.show(id);
   }, 'Only while she has more than a third of food and water. Back to 1x with the next start of the game.');
-  // Something to press and not something that stays chosen, so neither is ever lit.
+  // These are something to press and not something that stays chosen, so none of them is ever lit.
+  const level = new Choices<More>('Level', MORE, (id) => tryOut({ levels: Number(id) }), 'Gives you points to try Stats with. Only Hatch anew takes the levels away again.');
   const bar = (what: 'food' | 'water', label: string): Choices<Fill> => new Choices<Fill>(label, FILLS, (id) => tryOut({ [what]: Number(id) }));
   const die = new Press('set-die', 'Die now', 'Die', () => {
     onResume();
@@ -44,6 +47,6 @@ export function buildLifeTests(into: HTMLElement, { life, tryOut }: LifeTrials, 
   speed.show('1');
   // Five words side by side.
   stage.element.classList.add('set-stages');
-  into.append(heading('Life'), hatch.element, stage.element, speed.element, bar('food', 'Food').element, bar('water', 'Water').element, die.element);
+  into.append(heading('Life'), hatch.element, stage.element, speed.element, level.element, bar('food', 'Food').element, bar('water', 'Water').element, die.element);
   return () => stage.show(stageOf(life().growth).id);
 }

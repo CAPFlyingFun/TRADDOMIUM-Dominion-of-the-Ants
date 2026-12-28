@@ -1,6 +1,6 @@
 {
  "source": "balance/studies/proposed.ts",
- "status": "PROPOSED. Nothing in the game reads this file. In play every species modifier is 1.",
+ "status": "PROPOSED. Nothing in the game reads this file. In the game’s own data since v3.0.77: `species` (data/species.json) and `levels.players` (data/growth.json).",
  "hierarchy": "caste at her stage (`castes`) × species (`species.*.modifiers`) × levels (`levels`). Each once. Stage and caste are in `castes` already: never multiply them again.",
  "castes": {
   "says": "As the game has them, unchanged",
@@ -346,6 +346,7 @@
   "players": {
    "says": "As the game has them: 1 + (most − 1) × (1 − e^(−each × points / (most − 1)))",
    "perLevel": 1,
+   "resets": 1,
    "health": {
     "each": 0.04,
     "most": 2

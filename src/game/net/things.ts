@@ -42,6 +42,8 @@ export interface Holder {
   readonly speciesId?: SpeciesId;
   /** How grown she was when she took hold, 0..1, as the host has it: how much she can lift goes by it, the same on every phone. Left out by one who is grown. */
   readonly grown?: number;
+  /** And how many points she had put into carrying. Left out: none. */
+  readonly carry?: number;
   readonly hold: WireHold;
 }
 
@@ -80,6 +82,9 @@ const STEP_LIMIT = (ISLAND_SPAN / 2) * STEPS_PER_CM;
 /** Nothing is held farther from her mouth than this, cm. */
 const ARM = 20;
 
+/** No ant has more points than this, whatever is said of her. */
+const MOST_POINTS = 10_000;
+
 const whole = (v: unknown, most: number): v is number => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= most;
 
 function readSpot(raw: unknown, most: number): WireSpot | null {
@@ -112,9 +117,9 @@ export function readThing(raw: unknown): ThingState | null {
     out.by = [];
     for (const one of by as unknown[]) {
       if (typeof one !== 'object' || one === null) return null;
-      const { id, ant, speciesId, grown, hold } = one as Record<string, unknown>, h = readHold(hold);
+      const { id, ant, speciesId, grown, carry, hold } = one as Record<string, unknown>, h = readHold(hold);
       if (typeof id !== 'string' || !isAntKindId(ant) || h === null) return null;
-      out.by.push({ id, ant, ...(isSpeciesId(speciesId) ? { speciesId } : {}), ...(typeof grown === 'number' && grown >= 0 && grown < 1 ? { grown } : {}), hold: h });
+      out.by.push({ id, ant, ...(isSpeciesId(speciesId) ? { speciesId } : {}), ...(typeof grown === 'number' && grown >= 0 && grown < 1 ? { grown } : {}), ...(whole(carry, MOST_POINTS) && carry > 0 ? { carry } : {}), hold: h });
     }
   }
   if (at !== undefined && at !== null) {

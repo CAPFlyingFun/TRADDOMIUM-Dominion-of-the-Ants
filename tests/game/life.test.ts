@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { ANT_KIND_IDS, ANT_KINDS } from '../../src/game/ants/kinds';
 import { Happenings } from '../../src/game/life/happenings';
-import { HIGHEST_LEVEL, learn, newLife, pointsLeft, readLife, sizeAt, stageOf, STAGES, STAT_IDS, statsOf, xpFor } from '../../src/game/life/life';
+import { HIGHEST_LEVEL, learn, newLife, pointsLeft, readLife, sizeAt, stageOf, STAGES, STAT_IDS, xpFor } from '../../src/game/life/life';
 import { allyName, foodName, insectName, nestName, sortOf } from '../../src/game/life/names';
+import { statsOf } from '../../src/game/life/stats';
 
 describe('names', () => {
   it('say what sort of thing they mean, and nothing can be called what makes no sense', () => {
@@ -42,14 +43,15 @@ describe('levels', () => {
     expect(life.level).toBe(2000);
   });
   it('give points that make her better, by less each time and never past the most', () => {
-    const life = newLife('a1', 'soldier');
+    // Of no species in particular, as a nestmate is: what each of them makes of these is in `species.test.ts`.
+    const life = newLife('c:n:0:9', 'soldier');
     life.growth = 1;
     life.level = 150;
-    expect(statsOf(life, ANT_KINDS.soldier)).toMatchObject({ health: 725, bite: 1.6, carry: 1.5, food: 600, water: 600, stamina: 100 });
-    let last = statsOf(life, ANT_KINDS.soldier).health, step = Infinity;
+    expect(statsOf(life)).toEqual({ health: 725, bite: 1.6, carry: 1.5, food: 600, water: 600, stamina: 100 });
+    let last = statsOf(life).health, step = Infinity;
     for (let n = 1; n < 150; n += 1) {
       life.points.health = n;
-      const now = statsOf(life, ANT_KINDS.soldier).health;
+      const now = statsOf(life).health;
       expect(now - last).toBeGreaterThan(0);
       expect(now - last).toBeLessThan(step);
       step = now - last;
@@ -57,7 +59,8 @@ describe('levels', () => {
     }
     expect(last).toBeLessThan(725 * 2);
     expect(pointsLeft(life)).toBe(0);
-    expect(statsOf(newLife('a2', 'worker'), ANT_KINDS.worker)).toMatchObject({ health: 150, stamina: 100, carry: 0.3, bite: 0.3, food: 50, water: 50 });
+    // A hatchling lifts three tenths of what she will, and bites nearly half as hard: that is what lands, and what is said of it.
+    expect(statsOf(newLife('c:n:0:1', 'worker'))).toEqual({ health: 150, stamina: 100, carry: 0.3, bite: 0.45, food: 50, water: 50 });
   });
 });
 

@@ -12,7 +12,7 @@
 import { cropSpace, inCrop } from '../life/crop';
 import type { Life } from '../life/life';
 import { ENOUGH } from '../life/needs';
-import { mostOf, STAMINA } from '../life/stats';
+import { mostOf } from '../life/stats';
 import { ICONS } from './icons';
 
 /** Her stamina is her body's, on this phone, and the others are her life's, as the host has them. */
@@ -55,7 +55,7 @@ export class Needs {
 
   /** Once a frame. Writes to the page only what changed. */
   show(life: Life, { stamina, spent }: { readonly stamina: number; readonly spent: boolean }): void {
-    this.write('stamina', [stamina], stamina * STAMINA);
+    this.write('stamina', [stamina], stamina * mostOf(life, 'stamina'));
     if (spent !== this.spent) this.element.classList.toggle('is-spent', this.spent = spent);
     for (const { id } of BARS) {
       const share = life[id], { element } = this.rows.get(id) as Row;

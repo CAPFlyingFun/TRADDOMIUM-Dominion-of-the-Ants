@@ -4,7 +4,7 @@
  * What the game has already is asked of the game's own functions, and what is proposed comes from the studies that tried it, so nothing in it is typed twice. It is plain data
  * with a unit for everything and belongs to no engine: Godot reads it as it is.
  *
- * PROPOSED. Nothing in the game reads it, and nothing in it holds until Joshua has said so.
+ * PROPOSED. Nothing in the game reads it, and nothing in it holds until Joshua has said so. What he has said yes to stands in the game's own data by now, and `status` says which.
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -44,7 +44,7 @@ const animals = Object.fromEntries((Object.keys(WORKBOOK.species) as SpeciesKey[
 }));
 
 const master = {
-  source: 'balance/studies/proposed.ts', status: 'PROPOSED. Nothing in the game reads this file. In play every species modifier is 1.',
+  source: 'balance/studies/proposed.ts', status: 'PROPOSED. Nothing in the game reads this file. In the game’s own data since v3.0.77: `species` (data/species.json) and `levels.players` (data/growth.json).',
   hierarchy: 'caste at her stage (`castes`) × species (`species.*.modifiers`) × levels (`levels`). Each once. Stage and caste are in `castes` already: never multiply them again.',
   castes: { says: 'As the game has them, unchanged', stages: STAGE_KEYS, table: castes },
   species: Object.fromEntries(FIRE_ANTS.map((s) => [inGame(s), { workbook: s, name: speciesRow(s).name, role: speciesRow(s).role, modifiers: { ...NEUTRAL, ...SPECIES[s] } }])),

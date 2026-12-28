@@ -66,7 +66,7 @@ export type GrabState = 'none' | 'ready' | 'heavy' | 'full';
 interface Member extends Living {
   readonly id: string;
   readonly kind: AntKindId;
-  /** As it was when she took hold: everybody goes by the same. */
+  /** As it was when she took hold, and so are her points: everybody goes by the same. */
   readonly growth: number;
   readonly hold: Hold;
   /** Where in the hold her jaws are, in the thing's own frame, and how thick it is there, cm. */
@@ -496,12 +496,12 @@ export class Loads {
     return strengthOf(members, this.link.settings.now) < load.mg ? 'lies' : members.length === 1 ? 'jaws' : 'team';
   }
 
-  private join(load: Load, { id, ant, speciesId, grown, hold: wire }: Holder, t: number): Member {
+  private join(load: Load, { id, ant, speciesId, grown, carry, hold: wire }: Holder, t: number): Member {
     const { hold, station } = readHoldOut(wire), grip = v3();
     // Her mouth is where the hold is measured from: the nearest of the thing to there is what she has.
     const thick = nearestOn(load, inward(hold, set(a, -hold.at.x, -hold.at.y, -hold.at.z), a), grip);
     this.leaving.delete(id);
-    return { id, kind: ant, speciesId, growth: grown ?? 1, hold, station, grip, thick, head: headAt(load, station), t, from: null, come: t === Infinity ? 1 : 0, stand: newStand(), up: v3() };
+    return { id, kind: ant, speciesId, growth: grown ?? 1, points: { carry }, hold, station, grip, thick, head: headAt(load, station), t, from: null, come: t === Infinity ? 1 : 0, stand: newStand(), up: v3() };
   }
 
   /** From now on it is carried this way. `joined`: jaws have yet to close on it. */

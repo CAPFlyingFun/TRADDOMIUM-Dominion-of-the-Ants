@@ -81,6 +81,8 @@ import { takeOut } from '../life/crop';
 import { grownLife, keptLife, newLife, readLife, type Life } from '../life/life';
 import { readAllRecruited, type Recruited } from '../life/recruited';
 import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
+import type { Points } from '../life/points';
+import { spendPoints, takeBack, whyNoReset, whyNotSpend } from '../life/spending';
 import { FIRST_HOME, siteOf, type NestSite } from '../nest/catalog';
 import { roomOf } from '../nest/plan';
 import { birthSpot, homeOf, planOf, SCHOOL_SITE, wakeSpot } from '../nest/site';
@@ -390,8 +392,8 @@ const forWire = (life: Life): Life => ({ ...life, owner: null });
 /** Has she done anything here that she would miss? */
 const hasBegun = ({ life, profile }: Member): boolean => life.growth >= HARDLY_GROWN || life.level > 1 || profile.tally.quests > 0;
 
-/** What she is and how grown: how fast and how high she can go follows from that. */
-const antOf = ({ ant, life }: Pick<Member, 'ant' | 'life'>): Living => ({ kind: ant, speciesId: life.speciesId, growth: life.growth });
+/** What she is, how grown, and what she has put her points into: how fast and how high she can go, how hard she bites and what she lifts follows from that. */
+const antOf = ({ ant, life }: Pick<Member, 'ant' | 'life'>): Living => ({ kind: ant, speciesId: life.speciesId, growth: life.growth, points: life.points });
 
 const escortOf = ({ escort }: Member): { readonly escort?: EscortSave } => {
   const saved = escort.save();
@@ -630,6 +632,8 @@ export class Host {
     else if (message.kind === 'ask' && message.ask.ask === 'practise') this.onPractice(link.member, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'ability') this.onAbility(link, link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'equip') this.onEquip(link, link.member, message.ask, nowMs);
+    else if (message.kind === 'ask' && message.ask.ask === 'spend') this.onSpend(link, link.member, message.ask.on);
+    else if (message.kind === 'ask' && message.ask.ask === 'respec') this.onSpend(link, link.member, null);
     else if (message.kind === 'ask' && message.ask.ask === 'fell') {
       this.onFell(link.member, message.ask.prey, message.ask.size, nowMs);
     } else if (message.kind === 'ask' && message.ask.ask === 'cut') this.onCut(link, link.member, message.ask.from, message.ask.along, message.ask.hold, nowMs);
@@ -949,8 +953,8 @@ export class Host {
     this.makeRoom(name);
   }
 
-  private holder({ id, ant, life: { growth, speciesId } }: Doer, hold: WireHold): Holder {
-    return { id, ant, speciesId, ...(growth < 1 ? { grown: Math.round(growth * 1000) / 1000 } : {}), hold };
+  private holder({ id, ant, life: { growth, speciesId, points: { carry = 0 } } }: Doer, hold: WireHold): Holder {
+    return { id, ant, speciesId, ...(growth < 1 ? { grown: Math.round(growth * 1000) / 1000 } : {}), ...(carry > 0 ? { carry } : {}), hold };
   }
 
   /**
@@ -1621,6 +1625,19 @@ export class Host {
     this.mustSave += 1;
   }
 
+  /** She puts points she has earned into what she likes, or (null) takes all she has ever spent back. Her page dims its buttons by the same rules. */
+  private onSpend(link: Connection, m: Member, on: Points | null): void {
+    const { life } = m, learning = isIn(m.profile), why = on === null ? whyNoReset(life, learning) : whyNotSpend(life, on, learning);
+    if (why !== '') {
+      link.port.send({ kind: 'no', words: why });
+      return;
+    }
+    if (on === null) takeBack(life);
+    else spendPoints(life, on);
+    this.tellLife(m);
+    this.mustSave += 1;
+  }
+
   /** ms since she was last in a fight. Whatever could get her out of one asks here first and compares it with `FOUGHT_MS`: a shelter, a journey, another ant to be. Her phone may be ahead by a moment. */
   private sinceFight({ foughtAt }: Member, nowMs: number): number {
     return nowMs - foughtAt + AHEAD_MS;
@@ -1644,7 +1661,10 @@ export class Host {
       this.merits.held(doerOf(who), on, seconds, world(her.pose.x / STEPS_PER_CM, her.pose.z / STEPS_PER_CM), nowMs, points);
     }
     this.merits.tidy(nowMs);
-    const spent = this.referee.step(seconds, this.settings);
+    const spent = this.referee.step(seconds, this.settings, (id) => {
+      const her = this.byId(id);
+      return her === undefined ? undefined : antOf(her);
+    });
     for (const m of this.seats) {
       if (m === null) continue;
       // Nobody can hold on for long without her own doing: it takes her breath.

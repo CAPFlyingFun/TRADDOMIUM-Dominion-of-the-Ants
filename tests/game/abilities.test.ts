@@ -5,12 +5,15 @@ import { Abilities, type User, type Wish } from '../../src/game/abilities/Abilit
 import { Referee, type Claimant } from '../../src/game/abilities/Referee';
 import type { Target } from '../../src/game/abilities/deeds';
 import { ABILITIES, ABILITY_IDS, CATEGORIES, isAbilityId, isAllowed, isHers, PRESSES, reachOf } from '../../src/game/abilities/table';
+import { newBody, type AntBody } from '../../src/game/ants/body';
 import { ANT_KIND_IDS } from '../../src/game/ants/kinds';
+import { strain } from '../../src/game/fight/grip';
 import { APART } from '../../src/game/fight/Holds';
 import { PREY } from '../../src/game/fight/prey';
 import { INTENT, INTENTS } from '../../src/game/fight/torpor';
 import { readAsk } from '../../src/game/life/happenings';
 import { insectName } from '../../src/game/life/names';
+import { ownTimes } from '../../src/game/life/stats';
 import { readHostMessage, readPhoneMessage } from '../../src/game/net/protocol';
 import { DEFAULT_SETTINGS, SETTING_SPECS } from '../../src/game/settings';
 import { NO_TRAVEL } from '../../src/game/travel/contract';
@@ -237,15 +240,38 @@ describe('what the host lets pass', () => {
   });
 
   it('reckons with her stamina itself: 2 % a second and every bite, and then she has to let go', () => {
-    const r = new Referee();
+    const r = new Referee(), who = (): Claimant => her();
     grips(r, her(), 20);
-    expect(r.step(30, S)).toEqual([]);
+    expect(r.step(30, S, who)).toEqual([]);
     // She says she has all of it still. A bite takes what it takes all the same.
     for (let i = 0; i < 9; i += 1) expect(r.judge(her(), 'bite', 'does', at(20), 1, 40_000 + i * 600, S)).toBe('');
-    expect(r.step(9.5, S)).toEqual([]);
+    expect(r.step(9.5, S, who)).toEqual([]);
     expect(r.judge(her(), 'bite', 'does', at(20), 1, 60_000, S)).toMatch(/breath/);
-    expect(r.step(3.5, S)).toEqual(['a1']);
-    expect([r.heldBy('a1'), r.step(10, S)]).toEqual([null, []]);
+    expect(r.step(3.5, S, who)).toEqual(['a1']);
+    expect([r.heldBy('a1'), r.step(10, S, who)]).toEqual([null, []]);
+  });
+
+  it('and gives as much more time to whoever has more of it, by her species and by her points, as her phone does', () => {
+    const holds = (more: Partial<Claimant>): number => {
+      const r = new Referee(), who = her('a1', more);
+      grips(r, who, 20);
+      let seconds = 0;
+      while (r.step(0.05, S, () => who).length === 0 && seconds < 300) seconds += 0.05;
+      return seconds;
+    };
+    const plain = holds({}), body = (more: object): AntBody => Object.assign(newBody('worker', world(0, 0), 0), more), hangs = (more: object): number => {
+      const b = body(more);
+      let seconds = 0;
+      for (; b.stamina > 0; seconds += 0.05) strain(b, S, 0.05);
+      return seconds;
+    };
+    for (const more of [{ speciesId: 'solenopsis-richteri' }, { points: { stamina: 40 } }, { speciesId: 'solenopsis-richteri', points: { stamina: 100 } }] as const) {
+      expect(holds(more) / plain).toBeCloseTo(ownTimes(her('a1', more), 'stamina'), 2);
+      // Never before her phone does, and not long after.
+      expect(holds(more)).toBeGreaterThan(hangs(more));
+      expect(holds(more)).toBeLessThan(hangs(more) * 1.06);
+    }
+    expect(ownTimes(her('a1', { speciesId: 'solenopsis-richteri' }), 'stamina')).toBeCloseTo(1.05, 9);
   });
 });
 

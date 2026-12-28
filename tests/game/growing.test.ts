@@ -63,9 +63,10 @@ describe('the growth bar', () => {
 describe('a new stage', () => {
   const her = (kind: AntKindId): Life => newLife('a1', kind), gains = (kind: AntKindId, stage: StageId, more = {}) => gainsOf(her(kind), stage, { ...DEFAULT_SETTINGS, ...more });
   it('says how much more health that is, how long and how strong she is, as it really is', () => {
-    expect(gains('worker', 'juvenile')).toMatchObject({ stage: 'Juvenile', words: 'Bigger, darker, and 80 more health', more: '3.1 mm long · 230 health · 50% of an adult’s strength' });
-    expect(gains('worker', 'adolescent')).toMatchObject({ words: 'Bigger, darker, and 60 more health', gifts: [] });
-    expect(gains('soldier', 'adult')).toMatchObject({ stage: 'Adult', words: 'Fully grown, and 75 more health', gifts: [] });
+    // Those of a Red Imported Fire Ant, who has a twentieth less than her caste.
+    expect(gains('worker', 'juvenile')).toMatchObject({ stage: 'Juvenile', words: 'Bigger, darker, and 76 more health', more: '3.1 mm long · 219 health · 50% of an adult’s strength' });
+    expect(gains('worker', 'adolescent')).toMatchObject({ words: 'Bigger, darker, and 57 more health', gifts: [] });
+    expect(gains('soldier', 'adult')).toMatchObject({ stage: 'Adult', words: 'Fully grown, and 71 more health', gifts: [] });
     expect(gains('worker', 'hatchling')).toBeNull();
   });
   it('calls something new only if she couldn’t do it before and can now, in this world', () => {
