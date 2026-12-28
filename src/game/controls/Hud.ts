@@ -411,6 +411,11 @@ export class Hud {
   }
 
   /** A few words from the Queen. */
+  /** The big map lies over all of the game, and nothing of that is to be seen. */
+  get covers(): boolean {
+    return this.panel.covers;
+  }
+
   queenSays(words: string): void {
     this.queen.say(words, 0.5);
   }

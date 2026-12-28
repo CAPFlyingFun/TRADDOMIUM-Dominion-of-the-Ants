@@ -4,6 +4,7 @@
  *
  * Only what is there for everybody is shown (`closeBy.ts`), however much of it this phone draws.
  */
+import { world, type WorldPoint } from '../../engine/world/coords';
 import { CELL_SPAN } from '../../engine/world/objects/cells';
 import { shareCloseBy } from '../../engine/world/objects/closeBy';
 import type { ObjectFamily } from '../../engine/world/objects/families';
@@ -32,7 +33,7 @@ export const farthest = (families: readonly ObjectFamily[]): number => Math.max(
 /** Smaller than this, dots, a thing isn't worth drawing. */
 const SMALLEST = 0.7;
 /** From so many cm to a dot of ground on, a tree is its crown. */
-export const CROWNS = 20;
+export const CROWNS = 10;
 const PETALS = ['#f6f1e4', '#f3cf4e', '#d8573f', '#a77bd0'] as const;
 const TAU = Math.PI * 2;
 
@@ -70,6 +71,30 @@ export function drawFamily(ink: Ink, { batches }: Square, family: ObjectFamily, 
 /** `near`: what is under a crown matters more than the crown. */
 type Put = (ink: Ink, x: number, y: number, size: number, batch: FamilyBatch, i: number, near: boolean) => void;
 
+/** Where one that lies or leans, and is a line on the map, ends, seen from where it stands: how far each way, over its size. */
+function lineOf(b: FamilyBatch, i: number): readonly [x0: number, z0: number, x1: number, z1: number] | null {
+  switch (b.family) {
+    case 'twig': {
+      const x = Math.cos(b.spin[i]) * 0.5, z = Math.sin(b.spin[i]) * 0.5;
+      return [-x, z, x, -z];
+    }
+    case 'grass': case 'reed': {
+      // It leans over, and that is what is seen of it from up here.
+      const long = b.family === 'reed' ? 0.12 : Math.min(0.42, 0.1 + Math.abs(Math.sin(b.lean[i])) * 0.6);
+      return [0, 0, Math.cos(b.leanDir[i]) * long, Math.sin(b.leanDir[i]) * long];
+    }
+    default: return null;
+  }
+}
+
+/** The middle of one, as it is on the map: of a tree, a bush or a stone just that, and of a stick or a blade the nearest place along it. */
+export function middleOf(b: FamilyBatch, i: number, near: WorldPoint): WorldPoint {
+  const wx = b.wx[i], wz = b.wz[i], line = lineOf(b, i);
+  if (line === null) return world(wx, wz);
+  const [x0, z0, x1, z1] = line.map((v) => v * b.size[i]), dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((near.wx - wx - x0) * dx + (near.wz - wz - z0) * dz) / Math.max(1e-6, dx * dx + dz * dz)));
+  return world(wx + x0 + dx * t, wz + z0 + dz * t);
+}
+
 /** What is only a line is one long path for all of them, which is a great deal quicker than a thousand. */
 const BEGIN: Partial<Record<ObjectFamily, (ink: Ink, dots: number) => void>> = {
   grass: (ink, dots) => line(ink, 'rgba(158, 182, 84, 0.72)', Math.max(0.8, 0.7 * dots)),
@@ -82,6 +107,12 @@ function line(ink: Ink, colour: string, wide: number): void {
   ink.lineWidth = wide;
   ink.lineCap = 'round';
   ink.beginPath();
+}
+
+function stroke(ink: Ink, x: number, y: number, size: number, b: FamilyBatch, i: number): void {
+  const [x0, y0, x1, y1] = lineOf(b, i) as readonly number[];
+  ink.moveTo(x + x0 * size, y + y0 * size);
+  ink.lineTo(x + x1 * size, y + y1 * size);
 }
 
 /** A round thing with the light on its north-western side. */
@@ -132,22 +163,9 @@ function heap(ink: Ink, x: number, y: number, r: number, turn: number, dark: str
 }
 
 const PUT: Readonly<Record<ObjectFamily, Put>> = {
-  grass: (ink, x, y, size, b, i) => {
-    // It leans over, and that is what is seen of it from up here.
-    const a = b.leanDir[i], long = size * Math.min(0.42, 0.1 + Math.abs(Math.sin(b.lean[i])) * 0.6);
-    ink.moveTo(x, y);
-    ink.lineTo(x + Math.cos(a) * long, y + Math.sin(a) * long);
-  },
-  reed: (ink, x, y, size, b, i) => {
-    const a = b.leanDir[i], long = size * 0.12;
-    ink.moveTo(x, y);
-    ink.lineTo(x + Math.cos(a) * long, y + Math.sin(a) * long);
-  },
-  twig: (ink, x, y, size, b, i) => {
-    const a = b.spin[i], hx = Math.cos(a) * size * 0.5, hy = Math.sin(a) * size * 0.5;
-    ink.moveTo(x - hx, y + hy);
-    ink.lineTo(x + hx, y - hy);
-  },
+  grass: stroke,
+  reed: stroke,
+  twig: stroke,
   leaf: (ink, x, y, size, b, i) => {
     ink.fillStyle = b.tint[i] < 0.5 ? 'rgba(158, 104, 54, 0.85)' : 'rgba(126, 78, 40, 0.85)';
     ink.beginPath();

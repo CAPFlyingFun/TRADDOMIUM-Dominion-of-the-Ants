@@ -56,6 +56,8 @@ export interface GroundDetailOptions {
 
 /** Above this, cm, the fine ground isn't drawn at all. */
 const TOO_HIGH = 520;
+/** Farther from a thing than this, cm, she isn't on it. */
+const TOUCHES = 0.4;
 const clock = (): number => performance.now();
 /** For a ray that asks only about what stands on the ground. */
 /** For whoever asks about what lies on the ground and not about the ground. */
@@ -331,6 +333,12 @@ export class GroundDetail implements SolidSource {
 
   /** What lies and grows here, without the insects that walk about on it. */
   readonly still: SolidSource = { solidsNear: (at, height, reach) => this.solids.stillNear(at, height, reach) };
+
+  /** The plant, stone or stick she has her feet on, or null: on the ground, or on something smaller. */
+  underfoot(at: WorldPoint, height: number): ReturnType<PlantSolids['underfoot']> {
+    const over = Math.min(TOUCHES, height - this.heightAt(at));
+    return over <= 0.02 ? null : this.plants.underfoot(at, height, over);
+  }
 
   /** The insects near her. */
   setMoving(solids: SolidList | null): void {

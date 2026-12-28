@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { ISLAND_SPAN, world, type WorldPoint } from '../../src/engine/world/coords';
 import { offMap, onMap, type MapView } from '../../src/game/map/contract';
 import { partOf } from '../../src/game/map/Fog';
-import { dotOf, levelFor } from '../../src/game/map/Tiles';
 import { bearingWords, centred, DRAG_SLOP, isDrag, lookAt, panned, resized, scaleBar, widest, worthDrawing, zoomed, type Frame } from '../../src/game/map/view';
 import { MAPS } from '../../src/game/settings';
 
@@ -123,14 +122,6 @@ describe('whether there is anything to draw', () => {
     expect(worthDrawing(frame(), frame({ bearing: NaN }), DOT)).toBe(false);
     expect(worthDrawing(frame(), frame({ at: world(HOME.wx + 1, HOME.wz) }), NaN)).toBe(true);
   });
-});
-
-it('takes pieces of ground that are fine enough and no finer, all the way out', () => {
-  for (let s: number = MAPS.closest; s < dotOf(11); s *= 1.3) {
-    const dot = dotOf(levelFor(s));
-    expect(dot).toBeGreaterThanOrEqual(Math.min(s * 0.93, dotOf(11)));
-    expect(dot).toBeLessThan(Math.max(MAPS.finest * 1.01, s * 2));
-  }
 });
 
 it('cuts out of a mask what is in view and a little more, and nothing when it is elsewhere', () => {

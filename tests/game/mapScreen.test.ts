@@ -61,7 +61,7 @@ beforeEach(() => {
   layout = new LayoutBox();
   const options: MapsOptions = {
     land: { heightAt: () => 12, habitatAt: () => { throw new Error('nothing is painted here'); }, moundAt: () => 0, cleared: () => false, populationOf: () => null, changedNear: () => 0 },
-    known, shelf: looseShelf(), base: '/', below: () => null, home: () => 'n:0', design: () => 1, beacons: () => [GOAL], offers: () => [], has: () => true, neighbours: () => [], wishes: () => mine.now, noTravel: () => no,
+    known, shelf: looseShelf(), base: '/', on: () => null, below: () => null, home: () => 'n:0', design: () => 1, beacons: () => [GOAL], offers: () => [], has: () => true, neighbours: () => [], wishes: () => mine.now, noTravel: () => no,
   };
   maps = new Maps(options);
   hud = new Hud({ settings: new SettingsBox(), mine, layout, maps, noTravel: () => no, changeSetting: () => {}, onLeave: () => {}, onTravel: (to) => asked.push(to), version: 'v' });
@@ -80,6 +80,18 @@ describe('the small map', () => {
     expect([q('.bigmap').hidden, q('.panel').hidden]).toEqual([false, false]);
     q('.bigmap-close').click();
     expect([q('.bigmap').hidden, q('.panel').hidden]).toEqual([true, true]);
+  });
+  it('leaves nothing of the game to be drawn behind the big one, from its first picture until it is closed', () => {
+    expect(hud.covers).toBe(false);
+    q('.hud-map').click();
+    // Until then one would look through it.
+    expect(hud.covers).toBe(false);
+    update();
+    expect(hud.covers).toBe(true);
+    q('.bigmap-close').click();
+    expect(hud.covers).toBe(false);
+    update();
+    expect(hud.covers).toBe(false);
   });
   it('is hers to hide, turn and shape, and the big one stays in the menu', () => {
     expect(q('.hud-map').classList.contains('is-round')).toBe(false);

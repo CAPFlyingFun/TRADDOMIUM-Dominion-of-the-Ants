@@ -362,16 +362,18 @@ export const TRAIL = Object.freeze({
 /**
  * THE MAPS (`map/`). `closest`: cm of the world to a point of the screen where the big one is nearest; it goes out to the whole island, `step` times as far with each press, in `glide` s.
  * The small one shows `ground` on her feet, `air` once she has flown for `settles` s, and `nest` in a nest, all cm to a point. It keeps the ground drawn `spare` points
- * past its rim, and only that moves as she goes. A canvas has at most `dots` dots to a point. What is marked is looked up `marks` times a second.
- * `finest`: cm to a dot of the finest pieces of ground. They are made a little at a time, `making` ms a frame while she plays and `open` with the big map before her, and so many are `kept` of each.
+ * past its rim, and only that moves as she goes. The canvas of each has at most `dots` dots to a point. What is marked is looked up `marks` times a second.
+ * `finest`: cm to a dot of the finest pieces of ground. They are made a little at a time, `making` ms a frame while she plays, more of it while there is nothing at all somewhere on the small one, and `open` with the big map before her, when nothing else is drawn: less of it while that is `moving`, and more while some of it is `bare`. So many are `kept` for each.
+ * `on`: standing on a tree, a stone or a stick she is shown in the middle of it. That is looked up `looks` times a second, her arrow `glides` there and back (1/s), and it stays for so many s after she has let go, or it would tremble at its foot.
  * `veil`: how much of the ground she hasn't been near is hidden, on the small map and on the big one; that thins out between the two scales of `veiled`, where nothing small is shown any more.
  * `resources`: from how far out food and water are left off, cm to a point. `waypoints`: the most she can have.
  * `smart`: under which share of her bar food and water come onto a map by themselves, and over which they go again.
  */
 export const MAPS = Object.freeze({
-  closest: 0.625, step: 4, glide: 0.28, dots: 2, marks: 4,
+  closest: 0.625, step: 4, glide: 0.28, dots: Object.freeze({ small: 2, big: 3 }), marks: 4,
   small: Object.freeze({ ground: 2.5, air: 10, nest: 0.62, settles: 0.8, spare: 26 }),
-  finest: 1.25, making: 0.8, open: 7, kept: Object.freeze({ small: 48, big: 260 }),
+  finest: 0.625, making: Object.freeze({ more: 0.8, bare: 2.5 }), open: Object.freeze({ bare: 24, still: 10, moving: 5 }), kept: Object.freeze({ small: 48, big: 340 }),
+  on: Object.freeze({ looks: 6, glides: 9, stays: 0.25 }),
   veil: Object.freeze({ small: 0.55, big: 0.8 }), veiled: Object.freeze([5, 60] as const), resources: 12, waypoints: 12,
   smart: Object.freeze({ under: 0.3, over: 0.6 }),
 });

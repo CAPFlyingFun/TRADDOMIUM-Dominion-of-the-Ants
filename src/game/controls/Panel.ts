@@ -104,6 +104,11 @@ export class Panel {
     return !this.element.hidden;
   }
 
+  /** Nothing of the game is to be seen behind it. */
+  get covers(): boolean {
+    return this.isOpen && this.map?.covers === true;
+  }
+
   open(page: PanelPage = 'home'): void {
     if (this.isOpen) return;
     // Shown first: the map has to be laid out to know how large it is.

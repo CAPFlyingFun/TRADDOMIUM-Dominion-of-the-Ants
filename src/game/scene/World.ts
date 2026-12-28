@@ -72,6 +72,7 @@ import { Insects, type InsectsOptions } from '../insects/Insects';
 import { seePast } from '../insects/worm/skin';
 import { Maps, type Below } from '../map/Maps';
 import type { Neighbour } from '../map/marks';
+import { middleOf } from '../map/plants';
 import { MyLife } from '../life/MyLife';
 import type { Known, NestKnown } from '../map/contract';
 import { wordsFor } from '../merit/words';
@@ -445,7 +446,7 @@ export class World {
     this.maps = new Maps({
       land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },
       known: this.known, shelf: options.shelf, base: import.meta.env.BASE_URL, below: () => this.below, home: () => link.life.home, design: () => link.settings.now.nestDesign,
-      beacons: () => knownTo(link.profile, link.life.home).map((b) => b.name), offers: () => this.forage.offers(), has: (name) => link.stock.has(name, link.worldMs()), neighbours: () => this.neighbours, wishes: () => this.mine.now, noTravel: this.noTravel,
+      on: () => this.standsOn, beacons: () => knownTo(link.profile, link.life.home).map((b) => b.name), offers: () => this.forage.offers(), has: (name) => link.stock.has(name, link.worldMs()), neighbours: () => this.neighbours, wishes: () => this.mine.now, noTravel: this.noTravel,
     });
     this.sample();
 
@@ -656,7 +657,8 @@ export class World {
 
   private move(rawDt: number): void {
     const dt = Math.min(rawDt, 0.05);
-    if (this.seen) {
+    // How long a frame takes in which the game isn't drawn says nothing about the game.
+    if (this.seen && !this.hud.covers) {
       this.frames.add(rawDt);
       this.pace.add(rawDt);
       this.keepUp(rawDt);
@@ -1118,7 +1120,18 @@ export class World {
     else if (controls.lock.stuck(body.at.wx, body.height, body.at.wz, speed, dt)) controls.unlock('stuck');
   }
 
+  /** The middle of the tree, stone or stick she is on, as her maps show it, or null. */
+  private get standsOn(): WorldPoint | null {
+    const { body, detail } = this, on = body.mode === 'surface' ? detail.underfoot(body.at, body.height) : null;
+    return on === null ? null : middleOf(on.batch, on.i, body.at);
+  }
+
   render(): void {
+    // Behind the big map there is nothing to see, and the phone has all of itself for that.
+    if (this.seen && this.hud.covers) {
+      this.took.draw = 0;
+      return;
+    }
     const began = performance.now(), apart = this.recorder.wantsTriangles;
     this.markFar();
     this.getReady();

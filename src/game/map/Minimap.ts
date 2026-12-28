@@ -96,14 +96,14 @@ export class Minimap {
     if (within === null) {
       // Laying it and making more of it never fall into the same frame.
       if (this.needsLaying(now)) this.lay(now);
-      else if (!tiles.settled) tiles.work(now + MAPS.making);
+      else if (!tiles.settled) tiles.work(now + (tiles.bare ? MAPS.making.bare : MAPS.making.more));
     }
     if (now > this.again) {
       this.again = Infinity;
       this.shown = null;
     }
     const next: Frame = {
-      at: her.at, bearing: her.facing, up: mine.now.mapUp === 'heading' ? her.looks : 0, scale: this.scale,
+      at: her.shown, bearing: her.facing, up: mine.now.mapUp === 'heading' ? her.looks : 0, scale: this.scale,
       rest: maps.marked + sprites.version + (within === null ? this.laidAt : known.versions.nests + Math.round(her.height) * 1e6),
     };
     if (!worthDrawing(this.shown, next, this.scale / this.sharp) || (within !== null && now - this.drawnAt < NEST)) return;
@@ -133,7 +133,7 @@ export class Minimap {
   private needsLaying(now: number): boolean {
     const { laid, maps: { her, tiles } } = this;
     if (laid === null || laid.scale !== this.scale) return true;
-    if (Math.max(Math.abs(her.at.wx - laid.at.wx), Math.abs(her.at.wz - laid.at.wz)) > MAPS.small.spare * laid.scale) return true;
+    if (Math.max(Math.abs(her.shown.wx - laid.at.wx), Math.abs(her.shown.wz - laid.at.wz)) > MAPS.small.spare * laid.scale) return true;
     return (this.plateOf !== this.laidOf && now - this.laidAt > TOGETHER) || (tiles.unripe && now - this.laidAt > UNRIPE);
   }
 
@@ -143,7 +143,7 @@ export class Minimap {
     const ink = plate.getContext('2d');
     if (ink === null) return;
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
-    const view: MapView = { at: world(her.at.wx, her.at.wz), scale: this.scale, up: 0, wide, high: wide };
+    const view: MapView = { at: world(her.shown.wx, her.shown.wz), scale: this.scale, up: 0, wide, high: wide };
     maps.land(ink, view, sharp, this.fog, false);
     this.laid = view;
     this.laidAt = now;
@@ -223,7 +223,7 @@ export class Minimap {
   }
 
   private dress(): void {
-    const { minimap, mapShape, mapUp } = this.mine.now, sharp = Math.min(MAPS.dots, window.devicePixelRatio || 1) * Math.min(1.5, Math.max(1, this.size())), now = `${minimap} ${mapShape} ${mapUp} ${sharp}`;
+    const { minimap, mapShape, mapUp } = this.mine.now, sharp = Math.min(MAPS.dots.small, window.devicePixelRatio || 1) * Math.min(1.5, Math.max(1, this.size())), now = `${minimap} ${mapShape} ${mapUp} ${sharp}`;
     if (now === this.wore) return;
     this.wore = now;
     this.element.hidden = !minimap;

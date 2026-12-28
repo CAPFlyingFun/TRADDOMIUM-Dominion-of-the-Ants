@@ -3,7 +3,7 @@
  * marked, and her waypoints. The world tells it once a frame how things are (`update`); the small map (`Minimap.ts`) and the
  * big one (`MapScreen.ts`) draw from it, each for itself.
  */
-import { ISLAND_SPAN, world } from '../../engine/world/coords';
+import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
 import type { Shelf } from '../app/shelf';
 import type { AntBody } from '../ants/body';
 import type { Offer } from '../forage/offers';
@@ -16,7 +16,7 @@ import { MapCost } from './MapCost';
 import { Finds, foodShown, isWanted, movingMarks, placeMarks, runsLow, signature, type MapWishes, type Neighbour } from './marks';
 import type { MapNest } from './nestMap';
 import { ORDER, Sprites } from './Sprites';
-import { dotOf, levelFor, Tiles, type TileLand } from './Tiles';
+import { COARSEST, Tiles, type TileLand } from './Tiles';
 import { Waypoints } from './waypoints';
 
 /** Under the ground: the nest that is dug, or a worm's tunnel, and what she knows of it. */
@@ -38,6 +38,8 @@ export interface MapsOptions {
   /** The beacons she knows the way to, by name. */
   readonly beacons: () => readonly string[];
   readonly offers: () => Iterable<Offer>;
+  /** The middle of the tree, stone or stick she is on, or null. */
+  readonly on: () => WorldPoint | null;
   /** Is there anything left of this food or water? */
   readonly has: (name: string) => boolean;
   readonly neighbours: () => readonly Neighbour[];
@@ -64,14 +66,16 @@ export const FACE = Object.freeze({ wide: 130.4, high: 104.9 });
 let island: IslandPicture | null = null;
 /** Straighter up or down than this she faces nowhere, and is shown as she stood before. */
 const UPRIGHT = 0.2;
+/** Farther than this in one frame, cm, she didn't go there by herself. */
+const JUMPED = 100;
 
 export class Maps {
   readonly tiles: Tiles;
   readonly waypoints: Waypoints;
   readonly sprites = new Sprites();
   readonly known: Known;
-  /** Where she is, which way she goes and which way she looks, degrees. */
-  readonly her = { at: world(0, 0), height: 0, facing: 0, looks: 0 };
+  /** Where she is, which way she goes and which way she looks, degrees. `shown`: where her arrow is, which on a tree or a stone is the middle of it (Joshua, 2026-12-27). */
+  readonly her = { at: world(0, 0), shown: world(0, 0), height: 0, facing: 0, looks: 0 };
   /** What she is in under the ground, or null. */
   within: Below | null = null;
   /** What is marked on the small map and on the big one, what lies on top of the rest last. The same lists until something in them changes, and a number that counts those changes. */
@@ -93,6 +97,12 @@ export class Maps {
   private asked: readonly Aim[] | null = null;
   private waypointsWere = -1;
   private wished: MapWishes | null = null;
+  /** What she is on, for how long she has been off it, and how far her arrow is from where she is, cm. */
+  private on: WorldPoint | null = null;
+  private off = 0;
+  private readonly aside = { x: 0, z: 0 };
+  private readonly stood = { x: 0, z: 0 };
+  private lookedOn = Infinity;
 
   constructor(readonly options: MapsOptions) {
     this.known = options.known;
@@ -115,6 +125,7 @@ export class Maps {
     her.looks = looks;
     if (Math.hypot(x, z) > UPRIGHT) her.facing = (180 - (Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
     this.tiles.her = body.at;
+    this.settle(shown, dt);
     this.age += dt;
     const food = runsLow(short.food, needs.food), water = runsLow(short.water, needs.water);
     if (food !== short.food || water !== short.water) {
@@ -153,6 +164,33 @@ export class Maps {
     this.marked += 1;
   }
 
+  /** Her arrow goes to the middle of what she is on, and back to her once she is off it. It turns as she does all the while. */
+  private settle(shown: boolean, dt: number): void {
+    const { her, aside, stood } = this, { looks, glides, stays } = MAPS.on, jumped = Math.hypot(her.at.wx - stood.x, her.at.wz - stood.z) > JUMPED, first = jumped || this.lookedOn === Infinity;
+    Object.assign(stood, { x: her.at.wx, z: her.at.wz });
+    // She was put somewhere else, and what she was on is far away.
+    if (jumped) this.lookedOn = Infinity;
+    if (!shown) {
+      this.lookedOn = Infinity;
+      this.on = null;
+      her.shown = her.at;
+      return;
+    }
+    this.lookedOn += dt;
+    this.off += dt;
+    if (this.lookedOn > 1 / looks) {
+      this.lookedOn = 0;
+      const on = this.options.below() === null ? this.options.on() : null;
+      if (on !== null) this.off = 0;
+      if (on !== null || first || this.off > stays) this.on = on;
+    }
+    const x = this.on === null ? 0 : this.on.wx - her.at.wx, z = this.on === null ? 0 : this.on.wz - her.at.wz, share = first ? 1 : 1 - Math.exp(-glides * dt);
+    aside.x += (x - aside.x) * share;
+    aside.z += (z - aside.z) * share;
+    if (Math.hypot(x - aside.x, z - aside.z) < 0.05) Object.assign(aside, { x, z });
+    her.shown = aside.x === 0 && aside.z === 0 ? her.at : world(her.at.wx + aside.x, her.at.wz + aside.z);
+  }
+
   /**
    * The land in a view with north up, with what she doesn't know laid over it. `sharp`: dots of the canvas to a point. What is missing of it is
    * made by `work`. `whole`: it fills the screen, and the island's coast shows through what she doesn't know, as it does wherever she chooses a place on it.
@@ -167,7 +205,7 @@ export class Maps {
       if (part !== null) ink.drawImage(picture, part.x, part.y, part.w, part.h, (part.x * cell - half - view.at.wx) / view.scale + view.wide / 2, (part.y * cell - half - view.at.wz) / view.scale + view.high / 2, part.w * size, part.h * size);
     }
     // From so far up the picture of the whole island is as fine as any piece of it.
-    if (view.scale <= dotOf(levelFor(Infinity))) this.tiles.lay(ink, view, sharp, whole);
+    if (view.scale <= COARSEST) this.tiles.lay(ink, view, sharp, whole);
     const [from, to] = MAPS.veiled, thin = Math.min(1, Math.max(0, (Math.log(to) - Math.log(view.scale)) / (Math.log(to) - Math.log(from))));
     fog.lay(ink, view, this.known, (whole ? MAPS.veil.big : MAPS.veil.small) * thin);
     if (whole) fog.coast(ink, view);
@@ -183,5 +221,6 @@ export class Maps {
   dispose(): void {
     this.tiles.most = 0;
     this.tiles.tidy();
+    this.tiles.giveBack(true);
   }
 }

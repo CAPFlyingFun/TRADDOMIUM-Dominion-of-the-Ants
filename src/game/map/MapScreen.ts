@@ -66,7 +66,7 @@ const FONT = '650 12px system-ui, sans-serif', REGION_FONT = '700 11.5px system-
 /** Seconds between two looks at whether she can travel. */
 const ASKS = 0.25;
 /** The most dots the canvas may have to a point. */
-const sharpOf = (): number => Math.min(MAPS.dots, window.devicePixelRatio || 1);
+const sharpOf = (): number => Math.min(MAPS.dots.big, window.devicePixelRatio || 1);
 
 /** What is said of a place: how far, and which way. Never what is there, if she hasn't been there. */
 export function howFar(from: WorldPoint, to: WorldPoint): string {
@@ -108,6 +108,8 @@ export class MapScreen {
   private said = '';
   private asked = 0;
   private dirty = true;
+  /** There is a picture of it, and nothing of the game to be seen behind it. */
+  covers = false;
   private seen = '';
   /** Where the view is gliding to, how much of the way is left, and what it goes by. */
   private glide: { readonly by: number; readonly at: WorldPoint | null; left: number } | null = null;
@@ -137,7 +139,7 @@ export class MapScreen {
     find('close').addEventListener('click', () => options.onResume());
     find('nearer').addEventListener('click', () => this.go(1 / MAPS.step));
     find('farther').addEventListener('click', () => this.go(MAPS.step));
-    find('me').addEventListener('click', () => this.go(1, options.maps.her.at));
+    find('me').addEventListener('click', () => this.go(1, options.maps.her.shown));
     this.swap.addEventListener('click', () => this.turn(!this.below));
     this.card.addEventListener('click', (e) => this.press((e.target as Element).closest('button')?.dataset.do ?? ''));
     canvas.addEventListener('pointerdown', this.down);
@@ -151,6 +153,7 @@ export class MapScreen {
     const { maps } = this.options;
     if (on === !this.element.hidden) return;
     this.element.hidden = !on;
+    this.covers = false;
     maps.tiles.most = on ? MAPS.kept.big : MAPS.kept.small;
     if (!on) {
       maps.tiles.tidy();
@@ -175,12 +178,14 @@ export class MapScreen {
     this.slide(dt);
     this.asked += dt;
     if (this.picked !== null && this.asked > ASKS) this.tell();
-    if (!this.below && maps.work(performance.now() + MAPS.open, true)) this.dirty = true;
-    const { her: { at, facing } } = maps, now = `${maps.marked} ${maps.sprites.version} ${maps.known.versions.island} ${maps.known.versions.ground} ${maps.known.versions.nests} ${Math.round(at.wx / this.view.scale)} ${Math.round(at.wz / this.view.scale)} ${Math.round(facing)}`;
+    const { bare, still, moving } = MAPS.open, may = maps.tiles.bare ? bare : this.fingers.size > 0 || this.glide !== null ? moving : still;
+    if (!this.below && (maps.work(performance.now() + may, true) || maps.tiles.coming)) this.dirty = true;
+    const { her: { shown: at, facing } } = maps, now = `${maps.marked} ${maps.sprites.version} ${maps.known.versions.island} ${maps.known.versions.ground} ${maps.known.versions.nests} ${Math.round(at.wx / this.view.scale)} ${Math.round(at.wz / this.view.scale)} ${Math.round(facing)}`;
     if (!this.dirty && now === this.seen) return;
     this.seen = now;
     this.dirty = false;
     this.draw();
+    this.covers = true;
   }
 
   dispose(): void {
@@ -197,7 +202,7 @@ export class MapScreen {
     this.glide = null;
     this.fit();
     const { wide, high } = this.view, { within: nest } = maps;
-    this.view = this.below && nest !== null ? { at: nest.at, scale: NEST.opens, up: 0, wide, high } : lookAt(her.at, OPENS, wide, high);
+    this.view = this.below && nest !== null ? { at: nest.at, scale: NEST.opens, up: 0, wide, high } : lookAt(her.shown, OPENS, wide, high);
     this.swap.innerHTML = this.below ? MAP_ICONS.land : MAP_ICONS.nest;
     this.swap.setAttribute('aria-label', this.below ? 'The land outside' : 'The nest');
     this.dirty = true;
@@ -405,7 +410,7 @@ export class MapScreen {
     if (this.below && within !== null) this.nest.draw(ink, view, within, within.known, her, marks);
     else {
       maps.land(ink, view, sharp, this.fog, true);
-      const here = onMap(view, her.at.wx, her.at.wz), sorted = [...marks].sort((a, b) => Number(a.id === id) - Number(b.id === id) || ORDER[a.kind] - ORDER[b.kind]);
+      const here = onMap(view, her.shown.wx, her.shown.wz), sorted = [...marks].sort((a, b) => Number(a.id === id) - Number(b.id === id) || ORDER[a.kind] - ORDER[b.kind]);
       if (this.picked !== null) this.lineTo(ink, here, onMap(view, this.picked.at.wx, this.picked.at.wz));
       // One on another, the same sort of thing is drawn once: from far up all the drops of a meadow are one.
       const taken = new Set<string>(), names: { mark: MapMark; x: number; y: number }[] = [];

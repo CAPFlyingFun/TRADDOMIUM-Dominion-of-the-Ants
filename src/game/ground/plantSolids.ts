@@ -21,7 +21,8 @@ import type { PlantSource } from '../../engine/world/ecology/resources';
 import { GROWS_LIKE_GRASS, plantTransformOf, type PlantNormals, type PlantVector } from '../../engine/world/objects/plantTransform';
 import { populateCell, GRASS_BROAD, GRASS_SEED_HEAD, TREE_PALM, TREE_SCRUB, type FamilyBatch } from '../../engine/world/objects/populate';
 import { plateOf, SolidList } from './solidBox';
-import type { Solid, SurfaceKind } from './surface';
+import { solidDistance, type Solid, type SurfaceKind } from './surface';
+import { v3 } from '../vec';
 import { seatOf } from '../../engine/world/objects/seat';
 
 export interface PlantShape {
@@ -358,6 +359,27 @@ export class PlantSolids {
     }
     return list;
   }
+
+  /** The plant, stone or stick somebody at this place has her feet on, or null. `than`: farther off than this, cm, she is on something else. */
+  underfoot(at: WorldPoint, height: number, than: number): { readonly batch: FamilyBatch; readonly i: number } | null {
+    const { wx, wz } = at, x0 = wx - than, x1 = wx + than, z0 = wz - than, z1 = wz + than;
+    let best: Plant | null = null, least = than;
+    for (const p of this.tile(Math.floor(wx / TILE), Math.floor(wz / TILE))) {
+      if (height > p.foot + p.size * 1.1 + 1 || Math.hypot(wx - p.wx, wz - p.wz) > p.out + than) continue;
+      this.touched.length = 0;
+      p.list ??= this.unfold(p);
+      p.list.touching(x0, height - than, z0, x1, height + than, z1, this.touched);
+      for (const s of this.touched) {
+        const d = solidDistance(s, wx, height, wz, this.out);
+        if (d >= least) continue;
+        least = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+  private readonly touched: Solid[] = [];
+  private readonly out = v3();
 
   /** What stands within `reach` of a point, of these families. Only what is there on every phone, which is what can be climbed. */
   growing(at: WorldPoint, reach: number, families: ReadonlySet<string>): Growing[] {
