@@ -6,9 +6,13 @@
 import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
 import type { Shelf } from '../app/shelf';
 import type { AntBody } from '../ants/body';
+import type { LookId } from '../ants/looks';
+import { isFlying } from '../ants/motion';
 import type { Offer } from '../forage/offers';
 import type { Aim } from '../guide/aims';
+import { shareAt } from '../life/growth';
 import { MAPS } from '../settings';
+import type { Worn } from './arrows';
 import type { Known, MapMark, MapView, NestKnown } from './contract';
 import { partOf, UNKNOWN, type Fog } from './Fog';
 import { IslandPicture } from './islandPicture';
@@ -30,6 +34,8 @@ export interface MapsOptions {
   readonly shelf: Shelf;
   /** Where the game's files are. */
   readonly base: string;
+  /** The colour she wears. */
+  readonly look: LookId;
   /** What she is in, or null: she is outside. */
   readonly below: () => Below | null;
   /** Her own nest, by name, and which design the world's settings say. */
@@ -66,6 +72,8 @@ export const FACE = Object.freeze({ wide: 130.4, high: 104.9 });
 let island: IslandPicture | null = null;
 /** Straighter up or down than this she faces nowhere, and is shown as she stood before. */
 const UPRIGHT = 0.2;
+/** In so many steps her arrow darkens as she grows: it is drawn once for each. */
+const PALES = 12;
 /** Farther than this in one frame, cm, she didn't go there by herself. */
 const JUMPED = 100;
 
@@ -76,8 +84,9 @@ export class Maps {
   readonly known: Known;
   /** Where she is, which way she goes and which way she looks, degrees. `shown`: where her arrow is, which on a tree or a stone is the middle of it (Joshua, 2026-12-27). */
   readonly her = { at: world(0, 0), shown: world(0, 0), height: 0, facing: 0, looks: 0 };
-  /** The camera over her, for whoever shows her live (`HerCamera.ts`), or null: there is none. */
-  live: { readonly version: number; readonly picture: HTMLCanvasElement | null } | null = null;
+  /** What her arrow is to look like (`arrows.ts`), and a number that counts its changes. */
+  worn: Worn;
+  dressed = 0;
   /** What she is in under the ground, or null. */
   within: Below | null = null;
   /** What is marked on the small map and on the big one, what lies on top of the rest last. The same lists until something in them changes, and a number that counts those changes. */
@@ -86,8 +95,6 @@ export class Maps {
   marked = 0;
   /** How far the small one reaches over the ground, cm, to its corners. It says so itself. */
   range: number = Math.hypot(FACE.wide, FACE.high) * MAPS.small.ground / 2;
-  /** How far out the map is that she is seen on just now, cm to a point. It says so itself. */
-  scale: number = MAPS.small.ground;
   /** What the small one takes. */
   readonly cost = new MapCost();
   private short = { food: false, water: false };
@@ -110,6 +117,7 @@ export class Maps {
 
   constructor(readonly options: MapsOptions) {
     this.known = options.known;
+    this.worn = { kind: 'worker', look: options.look, pale: 0, aloft: false };
     this.tiles = new Tiles(options.land);
     this.waypoints = new Waypoints(options.shelf);
     this.island = island ??= new IslandPicture(options.base);
@@ -129,6 +137,7 @@ export class Maps {
     her.looks = looks;
     if (Math.hypot(x, z) > UPRIGHT) her.facing = (180 - (Math.atan2(x, z) * 180) / Math.PI + 360) % 360;
     this.tiles.her = body.at;
+    this.dress(body);
     this.settle(shown, dt);
     this.age += dt;
     const food = runsLow(short.food, needs.food), water = runsLow(short.water, needs.water);
@@ -167,6 +176,13 @@ export class Maps {
     this.small = laid(small);
     this.big = laid(big);
     this.marked += 1;
+  }
+
+  private dress(body: AntBody): void {
+    const { worn: { kind, look, pale: was, aloft: up } } = this, pale = Math.round(shareAt(body.growth, 'pale') * PALES) / PALES, aloft = isFlying(body);
+    if (kind === body.kind && was === pale && up === aloft) return;
+    this.worn = { kind: body.kind, look, pale, aloft };
+    this.dressed += 1;
   }
 
   /** Her arrow goes to the middle of what she is on, and back to her once she is off it. It turns as she does all the while. */

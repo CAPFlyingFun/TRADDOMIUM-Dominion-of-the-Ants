@@ -91,7 +91,6 @@ export class Minimap {
     // On her wings she sees farther. A short hop changes nothing.
     if (within !== null) this.zoom(MAPS.small.nest);
     else if (this.aloft === 0 || this.aloft === MAPS.small.settles || this.scale === MAPS.small.nest) this.zoom(this.aloft > 0 && flying ? MAPS.small.air : MAPS.small.ground);
-    maps.scale = this.scale;
     if (within === null) maps.range = (this.round ? this.high : Math.hypot(this.wide, this.high)) / 2 * this.scale;
 
     if (within === null) {
@@ -103,10 +102,9 @@ export class Minimap {
       this.again = Infinity;
       this.shown = null;
     }
-    const live = mine.now.herSmall === 'ant' ? maps.live?.version ?? 0 : 0;
     const next: Frame = {
       at: her.shown, bearing: her.facing, looks: her.looks, up: mine.now.mapUp === 'heading' ? her.looks : 0, scale: this.scale,
-      rest: maps.marked + sprites.version + live + (within === null ? this.laidAt : known.versions.nests + Math.round(her.height) * 1e6),
+      rest: maps.marked + sprites.version + maps.dressed + (within === null ? this.laidAt : known.versions.nests + Math.round(her.height) * 1e6),
     };
     if (!worthDrawing(this.shown, next, this.scale / this.sharp) || (within !== null && now - this.drawnAt < NEST)) return;
     this.shown = next;
@@ -159,7 +157,7 @@ export class Minimap {
     if (ink === null) return;
     const view: MapView = { at, scale, up, wide: this.wide, high: this.high };
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
-    if (within !== null) this.nest.draw(ink, view, within, within.known, her, marks, (x, y) => sprites.her(ink, x, y, bearing - up, looks - up, HER, this.mine.now.herSmall, maps.live?.picture ?? null));
+    if (within !== null) this.nest.draw(ink, view, within, within.known, her, marks, (x, y) => sprites.her(ink, x, y, bearing - up, looks - up, sharp, HER, this.mine.now.herSmall, maps.worn));
     else if (laid !== null) {
       const x = (laid.at.wx - at.wx) / scale, y = (laid.at.wz - at.wz) / scale, wide = laid.wide;
       ink.save();
@@ -170,7 +168,7 @@ export class Minimap {
       ink.drawImage(this.plate, snap(x - wide / 2 + halfX) - halfX, snap(y - wide / 2 + halfY) - halfY, wide, wide);
       ink.restore();
       this.mark(ink, view);
-      sprites.her(ink, halfX, halfY, bearing - up, looks - up, HER, this.mine.now.herSmall, maps.live?.picture ?? null);
+      sprites.her(ink, halfX, halfY, bearing - up, looks - up, sharp, HER, this.mine.now.herSmall, maps.worn);
     }
     const a = (-up * Math.PI) / 180;
     sprites.north(ink, ...this.toRim(Math.sin(a), -Math.cos(a), NORTH), sharp);

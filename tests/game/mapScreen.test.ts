@@ -61,7 +61,7 @@ beforeEach(() => {
   layout = new LayoutBox();
   const options: MapsOptions = {
     land: { heightAt: () => 12, habitatAt: () => { throw new Error('nothing is painted here'); }, moundAt: () => 0, cleared: () => false, populationOf: () => null, changedNear: () => 0 },
-    known, shelf: looseShelf(), base: '/', on: () => null, below: () => null, home: () => 'n:0', design: () => 1, beacons: () => [GOAL], offers: () => [], has: () => true, neighbours: () => [], wishes: () => mine.now, noTravel: () => no,
+    known, shelf: looseShelf(), base: '/', look: 'natural', on: () => null, below: () => null, home: () => 'n:0', design: () => 1, beacons: () => [GOAL], offers: () => [], has: () => true, neighbours: () => [], wishes: () => mine.now, noTravel: () => no,
   };
   maps = new Maps(options);
   hud = new Hud({ settings: new SettingsBox(), mine, layout, maps, noTravel: () => no, changeSetting: () => {}, onLeave: () => {}, onTravel: (to) => asked.push(to), version: 'v' });

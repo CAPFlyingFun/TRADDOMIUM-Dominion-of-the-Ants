@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import type { FamilyBatch } from '../../src/engine/world/objects/populate';
 import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import { newBody } from '../../src/game/ants/body';
+import { ANT_KIND_IDS, type AntKindId } from '../../src/game/ants/kinds';
+import { LOOKS, type LookId } from '../../src/game/ants/looks';
 import { looseShelf } from '../../src/game/app/shelf';
 import { plantShapes } from '../../src/game/ground/plantShapes';
 import { PlantSolids } from '../../src/game/ground/plantSolids';
 import { GroundShape } from '../../src/game/ground/shape';
 import { CombinedSurface, newHit } from '../../src/game/ground/surface';
+import { drawArrow, worn } from '../../src/game/map/arrows';
 import type { Known } from '../../src/game/map/contract';
 import { middleOf } from '../../src/game/map/plants';
 import { HOME } from '../../src/game/nest/site';
@@ -57,18 +60,19 @@ it('the middle of a stick is the nearest place along it, and of a blade of grass
   expect(middleOf(batch('rock'), 0, world(110, 203))).toEqual(world(100, 200));
 });
 
+const setUp = async (kind: AntKindId = 'worker') => {
+  const { Maps } = await import('../../src/game/map/Maps'), mine = new MineBox();
+  let on: WorldPoint | null = null;
+  const known = { versions: { island: 0, ground: 0, nests: 0 }, cells: { island: 10_000, ground: 20 }, region: () => true, island: () => true, ground: () => true, nest: () => ({ rooms: new Set(), tunnels: new Set(), mouths: new Set() }) } as Known;
+  const maps = new Maps({
+    land: { heightAt: () => 12, habitatAt: () => { throw new Error('nothing is painted here'); }, moundAt: () => 0, cleared: () => false, populationOf: () => null, changedNear: () => 0 },
+    known, shelf: looseShelf(), base: '/', look: 'natural', on: () => on, below: () => null, home: () => 'n:0', design: () => 1, beacons: () => [], offers: () => [], has: () => true, neighbours: () => [], wishes: () => mine.now, noTravel: () => '',
+  });
+  const body = newBody(kind, HOME, 0);
+  return { maps, body, onto: (at: WorldPoint | null) => { on = at; }, frames: (n: number) => { for (let i = 0; i < n; i += 1) maps.update({ body, looks: 0, aims: [], needs: { food: 1, water: 1 }, shown: true }, 1 / 60); } };
+};
+
 describe('her arrow', () => {
-  const setUp = async () => {
-    const { Maps } = await import('../../src/game/map/Maps'), mine = new MineBox();
-    let on: WorldPoint | null = null;
-    const known = { versions: { island: 0, ground: 0, nests: 0 }, cells: { island: 10_000, ground: 20 }, region: () => true, island: () => true, ground: () => true, nest: () => ({ rooms: new Set(), tunnels: new Set(), mouths: new Set() }) } as Known;
-    const maps = new Maps({
-      land: { heightAt: () => 12, habitatAt: () => { throw new Error('nothing is painted here'); }, moundAt: () => 0, cleared: () => false, populationOf: () => null, changedNear: () => 0 },
-      known, shelf: looseShelf(), base: '/', on: () => on, below: () => null, home: () => 'n:0', design: () => 1, beacons: () => [], offers: () => [], has: () => true, neighbours: () => [], wishes: () => mine.now, noTravel: () => '',
-    });
-    const body = newBody('worker', HOME, 0);
-    return { maps, body, onto: (at: WorldPoint | null) => { on = at; }, frames: (n: number) => { for (let i = 0; i < n; i += 1) maps.update({ body, looks: 0, aims: [], needs: { food: 1, water: 1 }, shown: true }, 1 / 60); } };
-  };
   const apart = (a: WorldPoint, b: WorldPoint): number => Math.hypot(a.wx - b.wx, a.wz - b.wz);
   it('goes to the middle of what she is on and stays there while she walks round it, turning as she does', async () => {
     const { maps, body, onto, frames } = await setUp(), middle = world(HOME.wx + 20, HOME.wz);
@@ -113,3 +117,51 @@ describe('her arrow', () => {
     expect(maps.her.shown).toEqual(body.at);
   });
 });
+
+describe('what her arrow looks like', () => {
+  const sum = (colour: string): number => colour.match(/\d+/g)!.reduce((all, v) => all + Number(v), 0);
+
+  it('is in her own colours, under what she wears, and pale while she is young', () => {
+    expect(worn('#a8360c', 'natural', 0)).toBe('rgb(168, 54, 12)');
+    const of = (look: LookId, pale = 0): number => sum(worn('#a8360c', look, pale));
+    expect(of('copper')).toBeGreaterThan(of('natural'));
+    expect(of('natural')).toBeGreaterThan(of('mahogany'));
+    expect(of('mahogany')).toBeGreaterThan(of('dark'));
+    for (const look of LOOKS.map((l) => l.id)) expect([0, 0.3, 0.72, 1].map((pale) => of(look, pale)), look).toEqual([0, 0.3, 0.72, 1].map((pale) => of(look, pale)).sort((a, b) => a - b));
+  });
+
+  it('is another one for each kind of ant, and only a Flyer’s has wings', () => {
+    vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} quadraticCurveTo() {} bezierCurveTo() {} closePath() {} });
+    const filled = (kind: AntKindId, aloft: boolean): string[] => {
+      const all: string[] = [], ink: Record<string, unknown> = { fillStyle: '' }, put = (): void => void all.push(String(ink.fillStyle));
+      drawArrow(new Proxy(ink, { get: (_, what) => (what === 'fill' || what === 'fillRect' ? put : what in ink ? ink[what as string] : () => {}) }) as unknown as CanvasRenderingContext2D, { kind, look: 'natural', pale: 0, aloft });
+      return all;
+    };
+    const wings = (kind: AntKindId, aloft = false): number => filled(kind, aloft).filter((c) => c === '#f3f6ee').length;
+    expect([wings('worker'), wings('soldier'), wings('flyer'), wings('flyer', true)]).toEqual([0, 0, 4, 4]);
+    expect(new Set(ANT_KIND_IDS.map((kind) => filled(kind, false).join(' '))).size).toBe(3);
+    vi.unstubAllGlobals();
+  });
+
+  it('is drawn anew when she has grown or has taken off, and not otherwise', async () => {
+    const { maps, body, frames } = await setUp('flyer');
+    frames(3);
+    const { dressed } = maps;
+    expect(maps.worn).toEqual({ kind: 'flyer', look: 'natural', pale: 0, aloft: false });
+    frames(30);
+    expect(maps.dressed).toBe(dressed);
+    body.growth = 0;
+    frames(30);
+    expect([maps.worn.pale, maps.dressed]).toEqual([1, dressed + 1]);
+    // Up on her wings. A hop is none of that.
+    const up = await setUp('flyer');
+    up.body.mode = 'air';
+    up.frames(1);
+    expect(up.maps.worn.aloft).toBe(true);
+    const hops = await setUp('worker');
+    hops.body.mode = 'air';
+    hops.frames(1);
+    expect(hops.maps.worn.aloft).toBe(false);
+  });
+});
+

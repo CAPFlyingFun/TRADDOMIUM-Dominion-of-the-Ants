@@ -200,7 +200,7 @@ export class MapScreen {
     if (this.picked !== null && this.asked > ASKS) this.tell();
     const { bare, still, moving } = MAPS.open, may = maps.tiles.bare ? bare : this.fingers.size > 0 || this.glide !== null ? moving : still;
     if (!this.below && (maps.work(performance.now() + may, true) || maps.tiles.coming)) this.dirty = true;
-    const { her: { shown: at, facing, looks } } = maps, live = this.options.mine.now.herBig === 'ant' ? maps.live?.version ?? 0 : 0, now = `${maps.marked} ${maps.sprites.version} ${maps.known.versions.island} ${maps.known.versions.ground} ${maps.known.versions.nests} ${Math.round(at.wx / this.view.scale)} ${Math.round(at.wz / this.view.scale)} ${Math.round(facing)} ${Math.round(looks)} ${live} ${this.options.mine.now.herBig}`;
+    const { her: { shown: at, facing, looks } } = maps, now = `${maps.marked} ${maps.sprites.version} ${maps.known.versions.island} ${maps.known.versions.ground} ${maps.known.versions.nests} ${Math.round(at.wx / this.view.scale)} ${Math.round(at.wz / this.view.scale)} ${Math.round(facing)} ${Math.round(looks)} ${maps.dressed} ${this.options.mine.now.herBig}`;
     if (!this.dirty && now === this.seen) return;
     this.seen = now;
     this.dirty = false;
@@ -448,7 +448,6 @@ export class MapScreen {
   private draw(): void {
     const { options: { maps }, view, canvas } = this, { her, within, sprites, waypoints } = maps, ink = canvas.getContext('2d'), sharp = sharpOf();
     if (ink === null || view.wide === 0) return;
-    maps.scale = view.scale;
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
     const marks = this.marks, id = this.picked?.mark?.id;
     if (this.below && within !== null) this.nest.draw(ink, view, within, within.known, her, marks, (x, y) => this.drawHer(ink, x, y));
@@ -476,8 +475,8 @@ export class MapScreen {
   }
 
   private drawHer(ink: CanvasRenderingContext2D, x: number, y: number): void {
-    const { maps: { her, live, sprites }, mine } = this.options, { up } = this.view;
-    sprites.her(ink, x, y, her.facing - up, her.looks - up, 1, mine.now.herBig, live?.picture ?? null);
+    const { maps: { her, worn, sprites }, mine } = this.options, { up } = this.view;
+    sprites.her(ink, x, y, her.facing - up, her.looks - up, sharpOf(), 1, mine.now.herBig, worn);
   }
 
   /** The names of regions she has been in, each over its beacon. Where two would lie on one another the one nearer to her is said. */

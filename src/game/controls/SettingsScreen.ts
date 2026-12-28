@@ -444,7 +444,7 @@ export class SettingsScreen {
     const { mine } = this.options;
     const map = new Switch('Minimap', (on) => mine.change({ minimap: on }), 'What lies around you. Tap it for the big map, which is in the menu too. Edit controls moves it and changes its size.');
     const shape = new Choices<MapShape>('Shape', MAP_SHAPES, (id) => mine.change({ mapShape: id })), up = new Choices<MapUp>('Minimap direction', MAP_UPS, (id) => mine.change({ mapUp: id }), 'Track up: the way your camera looks is at the top.'), bigUp = new Choices<MapUp>('Big map direction', MAP_UPS, (id) => mine.change({ bigUp: id }), 'The compass button on the map changes it too.');
-    const HER = 'Ant + camera: your own ant, seen live from above, and a cone for where the camera looks.';
+    const HER = 'Ant + camera: an arrow in your ant’s own colors for the way it goes, and a cone for where the camera looks.';
     const her = new Choices<HerShown>('You on the minimap', HER_SHOWN, (id) => mine.change({ herSmall: id }), HER), bigHer = new Choices<HerShown>('You on the big map', HER_SHOWN, (id) => mine.change({ herBig: id }));
     const FOOD = 'Smart: when supplies are low. Nearby: what you’ve found within the minimap’s range. All: everything you’ve found.';
     const small = new Choices<FoodShown>('Food and water, minimap', FOOD_SHOWN, (id) => mine.change({ foodSmall: id }), FOOD), big = new Choices<FoodShown>('Food and water, big map', FOOD_SHOWN, (id) => mine.change({ foodBig: id }), 'The same, for the big map.');

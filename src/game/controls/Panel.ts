@@ -104,10 +104,6 @@ export class Panel {
     return !this.element.hidden;
   }
 
-  get mapOpen(): boolean {
-    return this.isOpen && this.map !== null && !this.map.element.hidden;
-  }
-
   /** Nothing of the game is to be seen behind it. */
   get covers(): boolean {
     return this.isOpen && this.map?.covers === true;

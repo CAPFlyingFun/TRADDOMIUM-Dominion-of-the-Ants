@@ -112,7 +112,7 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
 
 export const MAP_UPS = [{ id: 'north', label: 'North up' }, { id: 'heading', label: 'Track up' }] as const;
 export type MapUp = (typeof MAP_UPS)[number]['id'];
-/** Joshua's three (2026-12-28): she herself with a cone for where the camera looks, or an arrow for either of the two. */
+/** Joshua's three (2026-12-28): the way she goes with a cone for where the camera looks, or an arrow for either of the two. */
 export const HER_SHOWN = [{ id: 'ant', label: 'Ant + camera' }, { id: 'way', label: 'Ant’s arrow' }, { id: 'look', label: 'Camera’s arrow' }] as const;
 export type HerShown = (typeof HER_SHOWN)[number]['id'];
 export const MAP_SHAPES = [{ id: 'square', label: 'Square' }, { id: 'round', label: 'Circle' }] as const;

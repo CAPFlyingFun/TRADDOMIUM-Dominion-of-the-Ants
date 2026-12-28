@@ -5,7 +5,7 @@
 import { hexagon, PIN } from '../controls/icons';
 import { PAINTED, type Painted } from '../controls/painted';
 import type { HerShown } from '../mine';
-import { MAPS } from '../settings';
+import { ARROW_ROOM, drawArrow, type Worn } from './arrows';
 import type { MapMark } from './contract';
 
 type Ink = CanvasRenderingContext2D;
@@ -17,8 +17,6 @@ const TAU = Math.PI * 2;
 const WIDE: Readonly<Record<MapMark['kind'], number>> = { home: 28, nest: 21, beacon: 22, quest: 26, resource: 15, colony: 11, ally: 11, waypoint: 34, landmark: 17, event: 30 };
 /** What lies on top of what. */
 export const ORDER: Readonly<Record<MapMark['kind'], number>> = { resource: 0, landmark: 1, nest: 2, beacon: 3, colony: 4, ally: 5, home: 6, quest: 7, waypoint: 8, event: 9 };
-/** With her as long as she is to be on the big map, her picture is so wide, points. */
-const LIVE = MAPS.her.long * MAPS.her.reach * 2;
 /** How wide the camera's cone is, degrees, and how far it reaches, points. */
 const CONE = { wide: 62, far: 46 } as const;
 /** Room round a mark for its shade, points. */
@@ -52,24 +50,29 @@ export class Sprites {
   }
 
   /**
-   * She herself: from above as she is this moment (`HerCamera.ts`), with a cone the way the camera looks, or an arrow for one of the two.
+   * She herself: the arrow in her own colours (`arrows.ts`) the way she goes, with a cone the way the camera looks or without; or a plain one that way.
    * `goes` and `looks`: degrees round from the top of the map.
    */
-  her(ink: Ink, x: number, y: number, goes: number, looks: number, size: number, as: HerShown, live: HTMLCanvasElement | null): void {
-    if (as !== 'ant') {
-      this.dart(ink, x, y, as === 'look' ? looks : goes, size);
+  her(ink: Ink, x: number, y: number, goes: number, looks: number, sharp: number, size: number, as: HerShown, worn: Worn): void {
+    if (as === 'look') {
+      this.dart(ink, x, y, looks, size);
       return;
     }
-    this.cone(ink, x, y, looks, size);
-    if (live === null) {
-      this.dart(ink, x, y, goes, size);
-      return;
+    if (as === 'ant') this.cone(ink, x, y, looks, size);
+    const { kind, look, pale, aloft } = worn, key = `her ${kind} ${look} ${pale} ${aloft} ${sharp} ${size}`;
+    let sprite = this.made.get(key);
+    if (sprite === undefined) {
+      // Twice as fine as the map: it is turned as it is laid down.
+      const wide = ARROW_ROOM * 2 * size, made = this.blank(wide, sharp * 2);
+      if (made === null) return;
+      made.ink.scale(size, size);
+      drawArrow(made.ink, worn);
+      this.made.set(key, sprite = { canvas: made.canvas, wide: wide + ROOM * 2, foot: 0 });
     }
-    const wide = LIVE * size;
     ink.save();
     ink.translate(x, y);
     ink.rotate((goes * Math.PI) / 180);
-    ink.drawImage(live, -wide / 2, -wide / 2, wide, wide);
+    ink.drawImage(sprite.canvas, -sprite.wide / 2, -sprite.wide / 2, sprite.wide, sprite.wide);
     ink.restore();
   }
 

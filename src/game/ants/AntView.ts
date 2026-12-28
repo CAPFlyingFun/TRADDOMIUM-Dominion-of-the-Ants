@@ -28,7 +28,6 @@ import { antModel, copyAnt, isSkinned, lightLikeGround, type AntModel, type AntR
 import type { AntPose } from './body';
 import type { Gauge } from '../carry/team';
 import { Grip } from './grip';
-import type { HerMoves } from './SmallAnt';
 import { tintOf, type LookId } from './looks';
 import { shareAt } from '../life/growth';
 import { ANT_KIND_IDS, bodyLength, type AntLookId, type Living } from './kinds';
@@ -90,12 +89,6 @@ export interface JawWork {
   /** How her head is turned to her left with it, and tilted left side up, rad: her jaws only close from side to side (`carry/hold.ts`). */
   readonly yaw: number;
   readonly roll: number;
-}
-
-/** What one of her meshes is drawn with. */
-export interface HerPart {
-  readonly geometry: THREE.BufferGeometry;
-  readonly skin: THREE.Material | THREE.Material[];
 }
 
 const X = new THREE.Vector3();
@@ -430,28 +423,6 @@ export class AntView implements Living<AntLookId> {
       }
       return (low + high) / 2;
     });
-  }
-
-  /**
-   * Each of her meshes with its shape at a level and the skin for that in her colour, whatever she is drawn with just now: for a second eye on her
-   * (`map/HerCamera.ts`). In the order of `AntRig.meshes`.
-   */
-  parts(level: number): readonly HerPart[] {
-    return this.whole.map(({ geometry, skin }) => {
-      const own = this.inColour(skin), worn = (s: THREE.Material): THREE.Material => (isPlain(geometry, level) ? plainSkin(s, lightLikeGround) : s);
-      return { geometry: shapeAt(geometry, level), skin: Array.isArray(own) ? own.map(worn) : worn(own) };
-    });
-  }
-
-  /** How she moves just now, for her small one on the maps (`SmallAnt.ts`), or null while there is nothing of her yet. */
-  get moves(): HerMoves | null {
-    const { model, rig, motion, stride, phase, settled } = this;
-    return model === null || rig === null ? null : { model, rig, motion, stride, phase, settled, wingbeat: WINGBEAT };
-  }
-
-  /** Somebody sees her, though the camera doesn't: she goes on moving. Before `update`. */
-  watched(): void {
-    this.unseen = 0;
   }
 
   /** Her own measures, for standing at a thing with others, or null while there is nothing of her yet. */
