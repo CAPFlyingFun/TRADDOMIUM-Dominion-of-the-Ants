@@ -103,7 +103,7 @@ describe('what a point does', () => {
       more(biteOf, 'bite');
       more((who) => holdsFor(who, 1, 1, s), 'bite');
       more((who) => mostFor(who, s), 'carry');
-      more((who) => pieceFor(who, 'earthworm', 1e9, s)!.mg, 'carry', 2);
+      more((who) => pieceFor(who, 'earthworm', 1e9, s)!.piece.mg, 'carry', 2);
       more((who) => mostOf(who, 'food'), 'food');
       more((who) => cropSpace({ caste: 'worker', growth, points: who.points! }), 'food');
       more((who) => mostOf(who, 'water'), 'water');

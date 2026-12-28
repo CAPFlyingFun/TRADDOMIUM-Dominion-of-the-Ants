@@ -119,15 +119,18 @@ describe('a thing on its own', () => {
 });
 
 describe('what she can carry', () => {
-  it('goes by her kind, and slows her to half at the most', () => {
+  it('goes by her kind, and slows her to half at the most, and a Worker only half as much', () => {
     const s = DEFAULT_SETTINGS;
     expect(mostFor('soldier', s)).toBeGreaterThan(mostFor('worker', s));
     expect(mostFor('worker', s)).toBeGreaterThan(mostFor('flyer', s));
     for (const kind of ANT_KIND_IDS) {
       expect(speedWith(0, kind, s)).toBe(1);
-      expect(speedWith(mostFor(kind, s), kind, s)).toBeCloseTo(CARRY.slowest);
-      expect(speedWith(mostFor(kind, s) / 2, kind, s)).toBeCloseTo((1 + CARRY.slowest) / 2);
+      const slows = (1 - CARRY.slowest) * (kind === 'worker' ? 0.5 : 1);
+      expect(speedWith(mostFor(kind, s), kind, s)).toBeCloseTo(1 - slows);
+      expect(speedWith(mostFor(kind, s) / 2, kind, s)).toBeCloseTo(1 - slows / 2);
     }
+    // What both can lift the Worker brings home sooner, though a Soldier lifts more.
+    for (const mg of [10, 25, 40]) expect(s.sprintSpeed * speedWith(mg, 'worker', s)).toBeGreaterThan(s.soldierSpeed * speedWith(mg, 'soldier', s) * 1.2);
     // Twice as long, four times as strong.
     expect(mostFor('worker', { ...s, antSize: 2 })).toBeCloseTo(4 * mostFor('worker', s));
   });

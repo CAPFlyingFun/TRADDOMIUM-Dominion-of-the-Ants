@@ -1,6 +1,8 @@
 /** What must never change under somebody who is already playing: her home, her name for things, and everything in an older save. */
 import { describe, expect, it } from 'vitest';
 import { world } from '../../src/engine/world/coords';
+import type { Stock } from '../../src/game/forage/Stock';
+import foods from '../../src/game/data/foods.json';
 import { placeOf } from '../../src/game/forage/foods';
 import { nameOf } from '../../src/game/ground/thingName';
 import { sortOf } from '../../src/game/life/names';
@@ -84,11 +86,11 @@ describe('what a player has done', () => {
 describe('bringing food home', () => {
   const store = placeOf('n:0', 1)!, spot = (x = store.wx, z = store.wz): number[] => [Math.round(x * 512), 0, Math.round(z * 512), 0];
   /** One phone's world, spoken to directly. */
-  function one(): { say: (m: unknown) => void; heard: Record<string, unknown>[]; host: Host } {
+  function one(ant = 'worker'): { say: (m: unknown) => void; heard: Record<string, unknown>[]; host: Host } {
     const host = new Host(0, { alone: true }), heard: Record<string, unknown>[] = [], link = host.connect({ send: (m) => { if (!(m instanceof Uint8Array)) heard.push(m as unknown as Record<string, unknown>); }, close: () => {} }, 0);
     let t = 0;
     const say = (m: unknown): void => host.receive(link, m, (t += 100));
-    say({ kind: 'hello', protocol: PROTOCOL, player: 'p-anna', name: 'Anna', ant: 'worker', settings: OUTSIDE, again: false });
+    say({ kind: 'hello', protocol: PROTOCOL, player: 'p-anna', name: 'Anna', ant, settings: OUTSIDE, again: false });
     return { say, heard, host };
   }
   const delivered = (heard: Record<string, unknown>[]): unknown[] => heard.filter((m) => m.kind === 'happened' && (m.happened as { what: string }).what === 'delivered');
@@ -121,6 +123,20 @@ describe('bringing food home', () => {
     const { things } = JSON.parse(JSON.stringify(host.save(1000))) as RoomSave;
     expect(things!.map(readThing)).toEqual([expect.objectContaining({ name: seed, in: 'n:0' })]);
   });
+  it('is worth a quarter more in the store when a Worker brings it', () => {
+    const more = (ant: string): number => {
+      const { say, host } = one(ant), { stock } = (host as unknown as { keeper: { stock: Stock } }).keeper, seed = nameOf(1, 159_442, -57_171, 3);
+      stock.put({ name: 'n:0', left: 500, at: 0 });
+      say({ kind: 'grab', name: seed, hold: HOLD });
+      say({ kind: 'drop', at: spot() });
+      say({ kind: 'ask', ask: { ask: 'deliver', thing: seed, to: 'n:0' } });
+      return stock.left('n:0', 0) - 500;
+    };
+    // A little has grown back meanwhile, for both of them the same.
+    expect(more('worker') - more('soldier')).toBeCloseTo(foods.delivered / 4, 1);
+    expect(more('soldier')).toBeCloseTo(foods.delivered, 0);
+  });
+
   it('is no way to pass off a pebble as food, nor to fill the memory of the world', () => {
     const { say, heard, host } = one(), pebble = nameOf(2, 37_500, -13_450, 3);
     const bring = (name: string): void => {

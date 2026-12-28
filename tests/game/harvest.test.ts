@@ -1,6 +1,6 @@
 /** What is left of a dead animal: one number, where along its body that is, the pieces cut off it, and what the host makes of all that. */
 import { describe, expect, it } from 'vitest';
-import type { Ant } from '../../src/game/ants/kinds';
+import { ANT_KINDS, type Ant } from '../../src/game/ants/kinds';
 import { mostFor } from '../../src/game/carry/weight';
 import { DREGS, FOODS, placeOf } from '../../src/game/forage/foods';
 import { Stock } from '../../src/game/forage/Stock';
@@ -122,7 +122,7 @@ describe('how it lies', () => {
 
 describe('a piece', () => {
   it('is as big as who cuts it can carry with ease: by her kind, her age and the ants of this world, never by more than there is', () => {
-    const of = (ant: Ant, left = BIG, settings = DEFAULT_SETTINGS): Piece => pieceFor(ant, 'earthworm', left, settings)!;
+    const of = (ant: Ant, left = BIG, settings = DEFAULT_SETTINGS): Piece => pieceFor(ant, 'earthworm', left, settings)!.piece;
     for (const kind of ['worker', 'soldier', 'flyer'] as const) {
       const ant = { kind, growth: 1 };
       expect(of(ant).mg).toBeCloseTo(mostFor(ant, DEFAULT_SETTINGS) * HARVEST.share, 1);
@@ -130,11 +130,21 @@ describe('a piece', () => {
     }
     expect(of({ kind: 'soldier', growth: 1 }).worth).toBeGreaterThan(of(worker).worth);
     expect(of(worker, BIG, { ...DEFAULT_SETTINGS, antSize: 2 * DEFAULT_SETTINGS.antSize }).worth).toBeGreaterThan(of(worker).worth);
-    expect(of(worker, 20)).toMatchObject({ worth: 20 });
+    const soldier = { kind: 'soldier' as const, growth: 1 };
+    expect(of(soldier, 20)).toMatchObject({ worth: 20 });
     // The last scrap goes along, and of nothing there is no piece.
-    const one = of(worker).worth;
-    expect(of(worker, one + DREGS - 1).worth).toBe(one + DREGS - 1);
+    const one = of(soldier).worth;
+    expect(of(soldier, one + DREGS - 1).worth).toBe(one + DREGS - 1);
     expect(pieceFor(worker, 'earthworm', DREGS - 1, DEFAULT_SETTINGS)).toBeNull();
+  });
+
+  it('holds a quarter more food when a Worker cuts it, and no more of the animal is gone for that', () => {
+    for (const [kind, more] of [['worker', 1.25], ['soldier', 1], ['flyer', 1]] as const) {
+      const { piece, takes } = pieceFor({ kind, growth: 1 }, 'earthworm', BIG, DEFAULT_SETTINGS)!;
+      expect(takes, kind).toBeCloseTo(mostFor({ kind, growth: 1 }, DEFAULT_SETTINGS) * HARVEST.share * HARVEST.perMg, 1);
+      expect(piece.worth, kind).toBeCloseTo(takes * more, 1);
+      expect(pieceFor({ kind, growth: 1 }, 'earthworm', 20, DEFAULT_SETTINGS), kind).toMatchObject({ takes: 20, piece: { worth: 20 * more, mg: Math.min(20 / HARVEST.perMg, mostFor({ kind, growth: 1 }, DEFAULT_SETTINGS) * HARVEST.share) } });
+    }
   });
 
   it('is a thing like any other to carry, the same on every phone, and bigger the more it weighs', () => {
@@ -189,20 +199,22 @@ describe('the host', () => {
     w.ask({ ask: 'lies', carcass: CARCASS });
     return w;
   };
-  const worthOf = (w: One): number => sum(w.things().map((th) => th.piece?.worth ?? 0));
+  /** How much was taken off the animal for these pieces. She is a Worker, and gets more food out of them than that. */
+  const takenFor = (w: One): number => sum(w.things().map((th) => th.piece?.worth ?? 0)) / ANT_KINDS.worker.harvests;
   const outside = (i = 0): number[] => [Math.round((store.wx + 80 + i) * 512), 0, Math.round(store.wz * 512), 0];
 
-  it('takes off the animal just what is in the piece, and one ant has one piece in her jaws', () => {
+  it('takes off the animal just what the piece weighs, and one ant has one piece in her jaws', () => {
     const w = felled();
     expect(w.left()).toBe(BIG);
     cut(w);
     const [piece] = w.things();
     expect(piece).toMatchObject({ name: 'm:1', piece: { of: 'earthworm', worth: expect.any(Number) } });
-    expect(w.left()).toBe(BIG - piece.piece!.worth);
+    expect(w.left()).toBe(BIG - piece.piece!.mg * HARVEST.perMg);
+    expect(piece.piece!.worth).toBe(piece.piece!.mg * HARVEST.perMg * 1.25);
     // Her jaws are full.
     cut(w);
     expect(w.things()).toHaveLength(1);
-    expect(w.left()).toBe(BIG - piece.piece!.worth);
+    expect(w.left()).toBe(BIG - piece.piece!.mg * HARVEST.perMg);
   });
 
   it('cuts it up to the last crumb and never makes anything out of nothing', () => {
@@ -210,7 +222,7 @@ describe('the host', () => {
     for (let i = 0; i < 40; i += 1) {
       cut(w, (i % 10) / 10);
       w.say({ kind: 'drop', at: outside(i) });
-      expect(Math.abs(worthOf(w) + w.left() - BIG)).toBeLessThan(0.5);
+      expect(Math.abs(takenFor(w) + w.left() - BIG)).toBeLessThan(0.5);
     }
     expect(w.left()).toBe(0);
     // Every piece has a name of its own, and there is no animal any more.

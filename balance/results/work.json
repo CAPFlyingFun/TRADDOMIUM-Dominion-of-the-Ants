@@ -1,0 +1,1012 @@
+{
+ "study": "work",
+ "says": "A shift of four hours: from the store to a dead worm and back with pieces of it. 0 cm/s: she can’t lift it by herself.",
+ "hypothetical": [
+  "everything tried but \"as it was\" (up to v3.0.77) and \"A\" (from then on)",
+  "2.5 s for her jaws at each end"
+ ],
+ "battlesPerMatchup": null,
+ "game": "3.0.78",
+ "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
+ "tables": {
+  "castes": [
+   {
+    "caste": "worker",
+    "cm away": 40,
+    "lifts mg": 40,
+    "piece mg": 30,
+    "cm/s with it": 6.25,
+    "out s": 4,
+    "back s": 6.4,
+    "food a minute": 233.8,
+    "breath for 100 food": 0.03,
+    "least breath": 0.99
+   },
+   {
+    "caste": "worker",
+    "cm away": 100,
+    "lifts mg": 40,
+    "piece mg": 30,
+    "cm/s with it": 6.25,
+    "out s": 10.4,
+    "back s": 16.4,
+    "food a minute": 113.4,
+    "breath for 100 food": 0.07,
+    "least breath": 0
+   },
+   {
+    "caste": "worker",
+    "cm away": 200,
+    "lifts mg": 40,
+    "piece mg": 30,
+    "cm/s with it": 6.25,
+    "out s": 22.7,
+    "back s": 36,
+    "food a minute": 56.5,
+    "breath for 100 food": 0.12,
+    "least breath": 0
+   },
+   {
+    "caste": "worker",
+    "cm away": 400,
+    "lifts mg": 40,
+    "piece mg": 30,
+    "cm/s with it": 6.25,
+    "out s": 46.7,
+    "back s": 75.7,
+    "food a minute": 28.3,
+    "breath for 100 food": 0.23,
+    "least breath": 0
+   },
+   {
+    "caste": "worker",
+    "cm away": 1000,
+    "lifts mg": 40,
+    "piece mg": 30,
+    "cm/s with it": 6.25,
+    "out s": 118.7,
+    "back s": 195.1,
+    "food a minute": 11.3,
+    "breath for 100 food": 0.56,
+    "least breath": 0
+   },
+   {
+    "caste": "soldier",
+    "cm away": 40,
+    "lifts mg": 60,
+    "piece mg": 45,
+    "cm/s with it": 5,
+    "out s": 5.1,
+    "back s": 8,
+    "food a minute": 298.3,
+    "breath for 100 food": 0.03,
+    "least breath": 0.98
+   },
+   {
+    "caste": "soldier",
+    "cm away": 100,
+    "lifts mg": 60,
+    "piece mg": 45,
+    "cm/s with it": 5,
+    "out s": 13.6,
+    "back s": 21.8,
+    "food a minute": 133.6,
+    "breath for 100 food": 0.07,
+    "least breath": 0
+   },
+   {
+    "caste": "soldier",
+    "cm away": 200,
+    "lifts mg": 60,
+    "piece mg": 45,
+    "cm/s with it": 5,
+    "out s": 30.3,
+    "back s": 45.2,
+    "food a minute": 67,
+    "breath for 100 food": 0.12,
+    "least breath": 0
+   },
+   {
+    "caste": "soldier",
+    "cm away": 400,
+    "lifts mg": 60,
+    "piece mg": 45,
+    "cm/s with it": 5,
+    "out s": 60,
+    "back s": 96.2,
+    "food a minute": 33.5,
+    "breath for 100 food": 0.23,
+    "least breath": 0
+   },
+   {
+    "caste": "soldier",
+    "cm away": 1000,
+    "lifts mg": 60,
+    "piece mg": 45,
+    "cm/s with it": 5,
+    "out s": 149.9,
+    "back s": 248.6,
+    "food a minute": 13.4,
+    "breath for 100 food": 0.56,
+    "least breath": 0
+   },
+   {
+    "caste": "flyer",
+    "cm away": 40,
+    "lifts mg": 12,
+    "piece mg": 9,
+    "cm/s with it": 4.38,
+    "out s": 5.8,
+    "back s": 9.2,
+    "food a minute": 54,
+    "breath for 100 food": 0.15,
+    "least breath": 0.98
+   },
+   {
+    "caste": "flyer",
+    "cm away": 100,
+    "lifts mg": 12,
+    "piece mg": 9,
+    "cm/s with it": 4.38,
+    "out s": 15.2,
+    "back s": 24.1,
+    "food a minute": 24.4,
+    "breath for 100 food": 0.34,
+    "least breath": 0
+   },
+   {
+    "caste": "flyer",
+    "cm away": 200,
+    "lifts mg": 12,
+    "piece mg": 9,
+    "cm/s with it": 4.38,
+    "out s": 32.7,
+    "back s": 51.1,
+    "food a minute": 12.2,
+    "breath for 100 food": 0.63,
+    "least breath": 0
+   },
+   {
+    "caste": "flyer",
+    "cm away": 400,
+    "lifts mg": 12,
+    "piece mg": 9,
+    "cm/s with it": 4.38,
+    "out s": 67,
+    "back s": 105.7,
+    "food a minute": 6.1,
+    "breath for 100 food": 1.21,
+    "least breath": 0
+   },
+   {
+    "caste": "flyer",
+    "cm away": 1000,
+    "lifts mg": 12,
+    "piece mg": 9,
+    "cm/s with it": 4.38,
+    "out s": 173.9,
+    "back s": 265.9,
+    "food a minute": 2.4,
+    "breath for 100 food": 2.95,
+    "least breath": 0
+   }
+  ],
+  "options": [
+   {
+    "tried": "as it was",
+    "cm away": 40,
+    "Worker, food a minute": 233.8,
+    "Soldier, food a minute": 298.3,
+    "Worker against Soldier": 0.78,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.03,
+    "Soldier, breath for 100 food": 0.03
+   },
+   {
+    "tried": "as it was",
+    "cm away": 100,
+    "Worker, food a minute": 113.4,
+    "Soldier, food a minute": 133.6,
+    "Worker against Soldier": 0.85,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.07,
+    "Soldier, breath for 100 food": 0.07
+   },
+   {
+    "tried": "as it was",
+    "cm away": 200,
+    "Worker, food a minute": 56.5,
+    "Soldier, food a minute": 67,
+    "Worker against Soldier": 0.84,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.12,
+    "Soldier, breath for 100 food": 0.12
+   },
+   {
+    "tried": "as it was",
+    "cm away": 400,
+    "Worker, food a minute": 28.3,
+    "Soldier, food a minute": 33.5,
+    "Worker against Soldier": 0.84,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.23,
+    "Soldier, breath for 100 food": 0.23
+   },
+   {
+    "tried": "as it was",
+    "cm away": 1000,
+    "Worker, food a minute": 11.3,
+    "Soldier, food a minute": 13.4,
+    "Worker against Soldier": 0.84,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.56,
+    "Soldier, breath for 100 food": 0.56
+   },
+   {
+    "tried": "Worker: hands twice as quick",
+    "cm away": 40,
+    "Worker, food a minute": 276.9,
+    "Soldier, food a minute": 298.3,
+    "Worker against Soldier": 0.93,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.03,
+    "Soldier, breath for 100 food": 0.03
+   },
+   {
+    "tried": "Worker: hands twice as quick",
+    "cm away": 100,
+    "Worker, food a minute": 113,
+    "Soldier, food a minute": 133.6,
+    "Worker against Soldier": 0.85,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.06,
+    "Soldier, breath for 100 food": 0.07
+   },
+   {
+    "tried": "Worker: hands twice as quick",
+    "cm away": 200,
+    "Worker, food a minute": 56.6,
+    "Soldier, food a minute": 67,
+    "Worker against Soldier": 0.84,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.12,
+    "Soldier, breath for 100 food": 0.12
+   },
+   {
+    "tried": "Worker: hands twice as quick",
+    "cm away": 400,
+    "Worker, food a minute": 28.3,
+    "Soldier, food a minute": 33.5,
+    "Worker against Soldier": 0.84,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.23,
+    "Soldier, breath for 100 food": 0.23
+   },
+   {
+    "tried": "Worker: hands twice as quick",
+    "cm away": 1000,
+    "Worker, food a minute": 11.3,
+    "Soldier, food a minute": 13.4,
+    "Worker against Soldier": 0.84,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.55,
+    "Soldier, breath for 100 food": 0.56
+   },
+   {
+    "tried": "Worker: pieces a quarter bigger",
+    "cm away": 40,
+    "Worker, food a minute": 271.1,
+    "Soldier, food a minute": 298.3,
+    "Worker against Soldier": 0.91,
+    "Worker cm/s with it": 5.31,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.03,
+    "Soldier, breath for 100 food": 0.03
+   },
+   {
+    "tried": "Worker: pieces a quarter bigger",
+    "cm away": 100,
+    "Worker, food a minute": 127.5,
+    "Soldier, food a minute": 133.6,
+    "Worker against Soldier": 0.95,
+    "Worker cm/s with it": 5.31,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.06,
+    "Soldier, breath for 100 food": 0.07
+   },
+   {
+    "tried": "Worker: pieces a quarter bigger",
+    "cm away": 200,
+    "Worker, food a minute": 63.8,
+    "Soldier, food a minute": 67,
+    "Worker against Soldier": 0.95,
+    "Worker cm/s with it": 5.31,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.11,
+    "Soldier, breath for 100 food": 0.12
+   },
+   {
+    "tried": "Worker: pieces a quarter bigger",
+    "cm away": 400,
+    "Worker, food a minute": 31.8,
+    "Soldier, food a minute": 33.5,
+    "Worker against Soldier": 0.95,
+    "Worker cm/s with it": 5.31,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.2,
+    "Soldier, breath for 100 food": 0.23
+   },
+   {
+    "tried": "Worker: pieces a quarter bigger",
+    "cm away": 1000,
+    "Worker, food a minute": 12.7,
+    "Soldier, food a minute": 13.4,
+    "Worker against Soldier": 0.95,
+    "Worker cm/s with it": 5.31,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.49,
+    "Soldier, breath for 100 food": 0.56
+   },
+   {
+    "tried": "Worker: a load weighs half on her legs",
+    "cm away": 40,
+    "Worker, food a minute": 257.1,
+    "Soldier, food a minute": 298.3,
+    "Worker against Soldier": 0.86,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.02,
+    "Soldier, breath for 100 food": 0.03
+   },
+   {
+    "tried": "Worker: a load weighs half on her legs",
+    "cm away": 100,
+    "Worker, food a minute": 131.4,
+    "Soldier, food a minute": 133.6,
+    "Worker against Soldier": 0.98,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.06,
+    "Soldier, breath for 100 food": 0.07
+   },
+   {
+    "tried": "Worker: a load weighs half on her legs",
+    "cm away": 200,
+    "Worker, food a minute": 65.8,
+    "Soldier, food a minute": 67,
+    "Worker against Soldier": 0.98,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.11,
+    "Soldier, breath for 100 food": 0.12
+   },
+   {
+    "tried": "Worker: a load weighs half on her legs",
+    "cm away": 400,
+    "Worker, food a minute": 32.9,
+    "Soldier, food a minute": 33.5,
+    "Worker against Soldier": 0.98,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.2,
+    "Soldier, breath for 100 food": 0.23
+   },
+   {
+    "tried": "Worker: a load weighs half on her legs",
+    "cm away": 1000,
+    "Worker, food a minute": 13.2,
+    "Soldier, food a minute": 13.4,
+    "Worker against Soldier": 0.98,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.48,
+    "Soldier, breath for 100 food": 0.56
+   },
+   {
+    "tried": "Worker: a quarter more food in what she cuts",
+    "cm away": 40,
+    "Worker, food a minute": 292.2,
+    "Soldier, food a minute": 298.3,
+    "Worker against Soldier": 0.98,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.02,
+    "Soldier, breath for 100 food": 0.03
+   },
+   {
+    "tried": "Worker: a quarter more food in what she cuts",
+    "cm away": 100,
+    "Worker, food a minute": 141.7,
+    "Soldier, food a minute": 133.6,
+    "Worker against Soldier": 1.06,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.05,
+    "Soldier, breath for 100 food": 0.07
+   },
+   {
+    "tried": "Worker: a quarter more food in what she cuts",
+    "cm away": 200,
+    "Worker, food a minute": 70.6,
+    "Soldier, food a minute": 67,
+    "Worker against Soldier": 1.05,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.1,
+    "Soldier, breath for 100 food": 0.12
+   },
+   {
+    "tried": "Worker: a quarter more food in what she cuts",
+    "cm away": 400,
+    "Worker, food a minute": 35.3,
+    "Soldier, food a minute": 33.5,
+    "Worker against Soldier": 1.05,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.19,
+    "Soldier, breath for 100 food": 0.23
+   },
+   {
+    "tried": "Worker: a quarter more food in what she cuts",
+    "cm away": 1000,
+    "Worker, food a minute": 14.1,
+    "Soldier, food a minute": 13.4,
+    "Worker against Soldier": 1.05,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.45,
+    "Soldier, breath for 100 food": 0.56
+   },
+   {
+    "tried": "Soldier: pieces no bigger than a Worker’s",
+    "cm away": 40,
+    "Worker, food a minute": 233.8,
+    "Soldier, food a minute": 214.3,
+    "Worker against Soldier": 1.09,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 6,
+    "Worker, breath for 100 food": 0.03,
+    "Soldier, breath for 100 food": 0.04
+   },
+   {
+    "tried": "Soldier: pieces no bigger than a Worker’s",
+    "cm away": 100,
+    "Worker, food a minute": 113.4,
+    "Soldier, food a minute": 99,
+    "Worker against Soldier": 1.15,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 6,
+    "Worker, breath for 100 food": 0.07,
+    "Soldier, breath for 100 food": 0.09
+   },
+   {
+    "tried": "Soldier: pieces no bigger than a Worker’s",
+    "cm away": 200,
+    "Worker, food a minute": 56.5,
+    "Soldier, food a minute": 49.7,
+    "Worker against Soldier": 1.14,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 6,
+    "Worker, breath for 100 food": 0.12,
+    "Soldier, breath for 100 food": 0.16
+   },
+   {
+    "tried": "Soldier: pieces no bigger than a Worker’s",
+    "cm away": 400,
+    "Worker, food a minute": 28.3,
+    "Soldier, food a minute": 24.9,
+    "Worker against Soldier": 1.14,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 6,
+    "Worker, breath for 100 food": 0.23,
+    "Soldier, breath for 100 food": 0.31
+   },
+   {
+    "tried": "Soldier: pieces no bigger than a Worker’s",
+    "cm away": 1000,
+    "Worker, food a minute": 11.3,
+    "Soldier, food a minute": 9.9,
+    "Worker against Soldier": 1.14,
+    "Worker cm/s with it": 6.25,
+    "Soldier cm/s with it": 6,
+    "Worker, breath for 100 food": 0.56,
+    "Soldier, breath for 100 food": 0.75
+   },
+   {
+    "tried": "A. Worker: half the load, a quarter more food",
+    "cm away": 40,
+    "Worker, food a minute": 321.4,
+    "Soldier, food a minute": 298.3,
+    "Worker against Soldier": 1.08,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.02,
+    "Soldier, breath for 100 food": 0.03
+   },
+   {
+    "tried": "A. Worker: half the load, a quarter more food",
+    "cm away": 100,
+    "Worker, food a minute": 164.2,
+    "Soldier, food a minute": 133.6,
+    "Worker against Soldier": 1.23,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.05,
+    "Soldier, breath for 100 food": 0.07
+   },
+   {
+    "tried": "A. Worker: half the load, a quarter more food",
+    "cm away": 200,
+    "Worker, food a minute": 82.3,
+    "Soldier, food a minute": 67,
+    "Worker against Soldier": 1.23,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.09,
+    "Soldier, breath for 100 food": 0.12
+   },
+   {
+    "tried": "A. Worker: half the load, a quarter more food",
+    "cm away": 400,
+    "Worker, food a minute": 41.1,
+    "Soldier, food a minute": 33.5,
+    "Worker against Soldier": 1.23,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.16,
+    "Soldier, breath for 100 food": 0.23
+   },
+   {
+    "tried": "A. Worker: half the load, a quarter more food",
+    "cm away": 1000,
+    "Worker, food a minute": 16.4,
+    "Soldier, food a minute": 13.4,
+    "Worker against Soldier": 1.23,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.38,
+    "Soldier, breath for 100 food": 0.56
+   },
+   {
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "cm away": 40,
+    "Worker, food a minute": 321.4,
+    "Soldier, food a minute": 214.3,
+    "Worker against Soldier": 1.5,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 6,
+    "Worker, breath for 100 food": 0.02,
+    "Soldier, breath for 100 food": 0.04
+   },
+   {
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "cm away": 100,
+    "Worker, food a minute": 164.2,
+    "Soldier, food a minute": 99,
+    "Worker against Soldier": 1.66,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 6,
+    "Worker, breath for 100 food": 0.05,
+    "Soldier, breath for 100 food": 0.09
+   },
+   {
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "cm away": 200,
+    "Worker, food a minute": 82.3,
+    "Soldier, food a minute": 49.7,
+    "Worker against Soldier": 1.66,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 6,
+    "Worker, breath for 100 food": 0.09,
+    "Soldier, breath for 100 food": 0.16
+   },
+   {
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "cm away": 400,
+    "Worker, food a minute": 41.1,
+    "Soldier, food a minute": 24.9,
+    "Worker against Soldier": 1.65,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 6,
+    "Worker, breath for 100 food": 0.16,
+    "Soldier, breath for 100 food": 0.31
+   },
+   {
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "cm away": 1000,
+    "Worker, food a minute": 16.4,
+    "Soldier, food a minute": 9.9,
+    "Worker against Soldier": 1.65,
+    "Worker cm/s with it": 8.13,
+    "Soldier cm/s with it": 6,
+    "Worker, breath for 100 food": 0.38,
+    "Soldier, breath for 100 food": 0.75
+   },
+   {
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "cm away": 40,
+    "Worker, food a minute": 391.3,
+    "Soldier, food a minute": 298.3,
+    "Worker against Soldier": 1.31,
+    "Worker cm/s with it": 8.5,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.02,
+    "Soldier, breath for 100 food": 0.03
+   },
+   {
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "cm away": 100,
+    "Worker, food a minute": 201.5,
+    "Soldier, food a minute": 133.6,
+    "Worker against Soldier": 1.51,
+    "Worker cm/s with it": 8.5,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.04,
+    "Soldier, breath for 100 food": 0.07
+   },
+   {
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "cm away": 200,
+    "Worker, food a minute": 101.3,
+    "Soldier, food a minute": 67,
+    "Worker against Soldier": 1.51,
+    "Worker cm/s with it": 8.5,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.07,
+    "Soldier, breath for 100 food": 0.12
+   },
+   {
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "cm away": 400,
+    "Worker, food a minute": 50.7,
+    "Soldier, food a minute": 33.5,
+    "Worker against Soldier": 1.51,
+    "Worker cm/s with it": 8.5,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.13,
+    "Soldier, breath for 100 food": 0.23
+   },
+   {
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "cm away": 1000,
+    "Worker, food a minute": 20.3,
+    "Soldier, food a minute": 13.4,
+    "Worker against Soldier": 1.51,
+    "Worker cm/s with it": 8.5,
+    "Soldier cm/s with it": 5,
+    "Worker, breath for 100 food": 0.31,
+    "Soldier, breath for 100 food": 0.56
+   }
+  ],
+  "stages": [
+   {
+    "stage": "hatchling",
+    "tried": "as it was",
+    "Worker, food a minute": 14,
+    "Soldier, food a minute": 16.9,
+    "Worker against Soldier": 0.83
+   },
+   {
+    "stage": "hatchling",
+    "tried": "A. Worker: half the load, a quarter more food",
+    "Worker, food a minute": 20.1,
+    "Soldier, food a minute": 16.9,
+    "Worker against Soldier": 1.19
+   },
+   {
+    "stage": "hatchling",
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "Worker, food a minute": 20.1,
+    "Soldier, food a minute": 12.5,
+    "Worker against Soldier": 1.61
+   },
+   {
+    "stage": "hatchling",
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "Worker, food a minute": 24.7,
+    "Soldier, food a minute": 16.9,
+    "Worker against Soldier": 1.46
+   },
+   {
+    "stage": "juvenile",
+    "tried": "as it was",
+    "Worker, food a minute": 26.2,
+    "Soldier, food a minute": 32,
+    "Worker against Soldier": 0.82
+   },
+   {
+    "stage": "juvenile",
+    "tried": "A. Worker: half the load, a quarter more food",
+    "Worker, food a minute": 37.8,
+    "Soldier, food a minute": 32,
+    "Worker against Soldier": 1.18
+   },
+   {
+    "stage": "juvenile",
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "Worker, food a minute": 37.8,
+    "Soldier, food a minute": 23.6,
+    "Worker against Soldier": 1.6
+   },
+   {
+    "stage": "juvenile",
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "Worker, food a minute": 46.5,
+    "Soldier, food a minute": 32,
+    "Worker against Soldier": 1.45
+   },
+   {
+    "stage": "adolescent",
+    "tried": "as it was",
+    "Worker, food a minute": 38.8,
+    "Soldier, food a minute": 47.9,
+    "Worker against Soldier": 0.81
+   },
+   {
+    "stage": "adolescent",
+    "tried": "A. Worker: half the load, a quarter more food",
+    "Worker, food a minute": 56.6,
+    "Soldier, food a minute": 47.9,
+    "Worker against Soldier": 1.18
+   },
+   {
+    "stage": "adolescent",
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "Worker, food a minute": 56.6,
+    "Soldier, food a minute": 35.6,
+    "Worker against Soldier": 1.59
+   },
+   {
+    "stage": "adolescent",
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "Worker, food a minute": 69.6,
+    "Soldier, food a minute": 47.9,
+    "Worker against Soldier": 1.45
+   },
+   {
+    "stage": "subadult",
+    "tried": "as it was",
+    "Worker, food a minute": 49.5,
+    "Soldier, food a minute": 62.5,
+    "Worker against Soldier": 0.79
+   },
+   {
+    "stage": "subadult",
+    "tried": "A. Worker: half the load, a quarter more food",
+    "Worker, food a minute": 72.3,
+    "Soldier, food a minute": 62.5,
+    "Worker against Soldier": 1.16
+   },
+   {
+    "stage": "subadult",
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "Worker, food a minute": 72.3,
+    "Soldier, food a minute": 46.4,
+    "Worker against Soldier": 1.56
+   },
+   {
+    "stage": "subadult",
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "Worker, food a minute": 88.8,
+    "Soldier, food a minute": 62.5,
+    "Worker against Soldier": 1.42
+   },
+   {
+    "stage": "adult",
+    "tried": "as it was",
+    "Worker, food a minute": 56.5,
+    "Soldier, food a minute": 67,
+    "Worker against Soldier": 0.84
+   },
+   {
+    "stage": "adult",
+    "tried": "A. Worker: half the load, a quarter more food",
+    "Worker, food a minute": 82.3,
+    "Soldier, food a minute": 67,
+    "Worker against Soldier": 1.23
+   },
+   {
+    "stage": "adult",
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "Worker, food a minute": 82.3,
+    "Soldier, food a minute": 49.7,
+    "Worker against Soldier": 1.66
+   },
+   {
+    "stage": "adult",
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "Worker, food a minute": 101.3,
+    "Soldier, food a minute": 67,
+    "Worker against Soldier": 1.51
+   }
+  ],
+  "paces": [
+   {
+    "pace": "forage",
+    "caste": "worker",
+    "food a minute": 13.6,
+    "least breath": 1,
+    "out s": 100.1,
+    "back s": 160
+   },
+   {
+    "pace": "forage",
+    "caste": "soldier",
+    "food a minute": 16.4,
+    "least breath": 1,
+    "out s": 125.1,
+    "back s": 200.1
+   },
+   {
+    "pace": "scout",
+    "caste": "worker",
+    "food a minute": 33,
+    "least breath": 1,
+    "out s": 40,
+    "back s": 64
+   },
+   {
+    "pace": "scout",
+    "caste": "soldier",
+    "food a minute": 40,
+    "least breath": 1,
+    "out s": 50,
+    "back s": 80
+   },
+   {
+    "pace": "march",
+    "caste": "worker",
+    "food a minute": 56.5,
+    "least breath": 0,
+    "out s": 22.7,
+    "back s": 36
+   },
+   {
+    "pace": "march",
+    "caste": "soldier",
+    "food a minute": 67,
+    "least breath": 0,
+    "out s": 30.3,
+    "back s": 45.2
+   },
+   {
+    "pace": "rush",
+    "caste": "worker",
+    "food a minute": 57.1,
+    "least breath": 0,
+    "out s": 22.9,
+    "back s": 35.1
+   },
+   {
+    "pace": "rush",
+    "caste": "soldier",
+    "food a minute": 67,
+    "least breath": 0,
+    "out s": 29.7,
+    "back s": 45.9
+   }
+  ],
+  "teams": [
+   {
+    "tried": "as it was",
+    "team": "3 Workers",
+    "minutes for a worm of 900, 2 m off": 5.3,
+    "food in the store": 900
+   },
+   {
+    "tried": "as it was",
+    "team": "3 Soldiers",
+    "minutes for a worm of 900, 2 m off": 4.5,
+    "food in the store": 900
+   },
+   {
+    "tried": "as it was",
+    "team": "2 Workers and a Soldier",
+    "minutes for a worm of 900, 2 m off": 5,
+    "food in the store": 900
+   },
+   {
+    "tried": "A. Worker: half the load, a quarter more food",
+    "team": "3 Workers",
+    "minutes for a worm of 900, 2 m off": 4.6,
+    "food in the store": 1125
+   },
+   {
+    "tried": "A. Worker: half the load, a quarter more food",
+    "team": "3 Soldiers",
+    "minutes for a worm of 900, 2 m off": 4.5,
+    "food in the store": 900
+   },
+   {
+    "tried": "A. Worker: half the load, a quarter more food",
+    "team": "2 Workers and a Soldier",
+    "minutes for a worm of 900, 2 m off": 4.5,
+    "food in the store": 1049
+   },
+   {
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "team": "3 Workers",
+    "minutes for a worm of 900, 2 m off": 4.6,
+    "food in the store": 1125
+   },
+   {
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "team": "3 Soldiers",
+    "minutes for a worm of 900, 2 m off": 6,
+    "food in the store": 900
+   },
+   {
+    "tried": "B. A, and the Soldier’s pieces like a Worker’s",
+    "team": "2 Workers and a Soldier",
+    "minutes for a worm of 900, 2 m off": 5,
+    "food in the store": 1063
+   },
+   {
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "team": "3 Workers",
+    "minutes for a worm of 900, 2 m off": 4.4,
+    "food in the store": 1350
+   },
+   {
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "team": "3 Soldiers",
+    "minutes for a worm of 900, 2 m off": 4.5,
+    "food in the store": 900
+   },
+   {
+    "tried": "C. Worker: 0.4 of the load, half as much again",
+    "team": "2 Workers and a Soldier",
+    "minutes for a worm of 900, 2 m off": 4.5,
+    "food in the store": 1201
+   }
+  ],
+  "heavy": [
+   {
+    "mg": 10,
+    "Worker cm/s": 8.75,
+    "Worker cm/s, half the load on her legs": 9.38,
+    "Soldier cm/s": 7.33
+   },
+   {
+    "mg": 20,
+    "Worker cm/s": 7.5,
+    "Worker cm/s, half the load on her legs": 8.75,
+    "Soldier cm/s": 6.67
+   },
+   {
+    "mg": 30,
+    "Worker cm/s": 6.25,
+    "Worker cm/s, half the load on her legs": 8.13,
+    "Soldier cm/s": 6
+   },
+   {
+    "mg": 40,
+    "Worker cm/s": 5,
+    "Worker cm/s, half the load on her legs": 7.5,
+    "Soldier cm/s": 5.33
+   },
+   {
+    "mg": 50,
+    "Worker cm/s": 0,
+    "Worker cm/s, half the load on her legs": 0,
+    "Soldier cm/s": 4.67
+   },
+   {
+    "mg": 60,
+    "Worker cm/s": 0,
+    "Worker cm/s, half the load on her legs": 0,
+    "Soldier cm/s": 4
+   }
+  ]
+ }
+}

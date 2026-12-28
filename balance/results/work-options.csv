@@ -1,0 +1,46 @@
+tried,cm away,Worker, food a minute,Soldier, food a minute,Worker against Soldier,Worker cm/s with it,Soldier cm/s with it,Worker, breath for 100 food,Soldier, breath for 100 food
+as it was,40,233.8,298.3,0.78,6.25,5,0.03,0.03
+as it was,100,113.4,133.6,0.85,6.25,5,0.07,0.07
+as it was,200,56.5,67,0.84,6.25,5,0.12,0.12
+as it was,400,28.3,33.5,0.84,6.25,5,0.23,0.23
+as it was,1000,11.3,13.4,0.84,6.25,5,0.56,0.56
+Worker: hands twice as quick,40,276.9,298.3,0.93,6.25,5,0.03,0.03
+Worker: hands twice as quick,100,113,133.6,0.85,6.25,5,0.06,0.07
+Worker: hands twice as quick,200,56.6,67,0.84,6.25,5,0.12,0.12
+Worker: hands twice as quick,400,28.3,33.5,0.84,6.25,5,0.23,0.23
+Worker: hands twice as quick,1000,11.3,13.4,0.84,6.25,5,0.55,0.56
+Worker: pieces a quarter bigger,40,271.1,298.3,0.91,5.31,5,0.03,0.03
+Worker: pieces a quarter bigger,100,127.5,133.6,0.95,5.31,5,0.06,0.07
+Worker: pieces a quarter bigger,200,63.8,67,0.95,5.31,5,0.11,0.12
+Worker: pieces a quarter bigger,400,31.8,33.5,0.95,5.31,5,0.2,0.23
+Worker: pieces a quarter bigger,1000,12.7,13.4,0.95,5.31,5,0.49,0.56
+Worker: a load weighs half on her legs,40,257.1,298.3,0.86,8.13,5,0.02,0.03
+Worker: a load weighs half on her legs,100,131.4,133.6,0.98,8.13,5,0.06,0.07
+Worker: a load weighs half on her legs,200,65.8,67,0.98,8.13,5,0.11,0.12
+Worker: a load weighs half on her legs,400,32.9,33.5,0.98,8.13,5,0.2,0.23
+Worker: a load weighs half on her legs,1000,13.2,13.4,0.98,8.13,5,0.48,0.56
+Worker: a quarter more food in what she cuts,40,292.2,298.3,0.98,6.25,5,0.02,0.03
+Worker: a quarter more food in what she cuts,100,141.7,133.6,1.06,6.25,5,0.05,0.07
+Worker: a quarter more food in what she cuts,200,70.6,67,1.05,6.25,5,0.1,0.12
+Worker: a quarter more food in what she cuts,400,35.3,33.5,1.05,6.25,5,0.19,0.23
+Worker: a quarter more food in what she cuts,1000,14.1,13.4,1.05,6.25,5,0.45,0.56
+Soldier: pieces no bigger than a Worker’s,40,233.8,214.3,1.09,6.25,6,0.03,0.04
+Soldier: pieces no bigger than a Worker’s,100,113.4,99,1.15,6.25,6,0.07,0.09
+Soldier: pieces no bigger than a Worker’s,200,56.5,49.7,1.14,6.25,6,0.12,0.16
+Soldier: pieces no bigger than a Worker’s,400,28.3,24.9,1.14,6.25,6,0.23,0.31
+Soldier: pieces no bigger than a Worker’s,1000,11.3,9.9,1.14,6.25,6,0.56,0.75
+"A. Worker: half the load, a quarter more food",40,321.4,298.3,1.08,8.13,5,0.02,0.03
+"A. Worker: half the load, a quarter more food",100,164.2,133.6,1.23,8.13,5,0.05,0.07
+"A. Worker: half the load, a quarter more food",200,82.3,67,1.23,8.13,5,0.09,0.12
+"A. Worker: half the load, a quarter more food",400,41.1,33.5,1.23,8.13,5,0.16,0.23
+"A. Worker: half the load, a quarter more food",1000,16.4,13.4,1.23,8.13,5,0.38,0.56
+"B. A, and the Soldier’s pieces like a Worker’s",40,321.4,214.3,1.5,8.13,6,0.02,0.04
+"B. A, and the Soldier’s pieces like a Worker’s",100,164.2,99,1.66,8.13,6,0.05,0.09
+"B. A, and the Soldier’s pieces like a Worker’s",200,82.3,49.7,1.66,8.13,6,0.09,0.16
+"B. A, and the Soldier’s pieces like a Worker’s",400,41.1,24.9,1.65,8.13,6,0.16,0.31
+"B. A, and the Soldier’s pieces like a Worker’s",1000,16.4,9.9,1.65,8.13,6,0.38,0.75
+"C. Worker: 0.4 of the load, half as much again",40,391.3,298.3,1.31,8.5,5,0.02,0.03
+"C. Worker: 0.4 of the load, half as much again",100,201.5,133.6,1.51,8.5,5,0.04,0.07
+"C. Worker: 0.4 of the load, half as much again",200,101.3,67,1.51,8.5,5,0.07,0.12
+"C. Worker: 0.4 of the load, half as much again",400,50.7,33.5,1.51,8.5,5,0.13,0.23
+"C. Worker: 0.4 of the load, half as much again",1000,20.3,13.4,1.51,8.5,5,0.31,0.56

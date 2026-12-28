@@ -1,7 +1,7 @@
 /**
  * A PIECE CUT OFF A DEAD ANIMAL, to be carried home. How big it is goes by who cuts it: `HARVEST.share` of the most she can lift
  * (`carry/weight.ts`), so by her kind, by how grown she is and by the world's ants. What it is worth goes by its weight. That much was taken off
- * the animal, and that much and no more it brings into the store, once.
+ * the animal, and that it brings into the store, once. Out of a Worker's cuts comes a quarter more than was taken off, for she wastes less of it (`harvests` in `data/ants.json`).
  *
  * From then on it is a thing like a pebble: grabbed, carried, laid down, climbed on and seen by the same code (`ground/load.ts`).
  *
@@ -10,7 +10,7 @@
  * Pure. The server runs this file.
  */
 import { stableHash } from '../../engine/world/random';
-import type { Ant } from '../ants/kinds';
+import { ANT_KINDS, kindOf, type Ant } from '../ants/kinds';
 import { mostFor } from '../carry/weight';
 import { DREGS } from '../forage/foods';
 import { loadFrom, type Load } from '../ground/load';
@@ -27,11 +27,11 @@ export interface Piece {
   readonly cut?: number;
 }
 
-/** What she would cut off with so much left, points. Null: there is nothing. A last scrap she takes along with the rest. */
-export function pieceFor(who: Ant, of: string, left: number, settings: WorldSettings): Piece | null {
+/** What she would cut off with so much left, points, and how much less there is on the animal then (`takes`). Null: there is nothing. A last scrap she takes along with the rest. */
+export function pieceFor(who: Ant, of: string, left: number, settings: WorldSettings): { readonly piece: Piece; readonly takes: number } | null {
   if (left < DREGS) return null;
-  const whole = mostFor(who, settings) * HARVEST.share, worth = Math.min(left, whole * HARVEST.perMg), all = left - worth < DREGS ? left : worth;
-  return { of, mg: Math.round(Math.min(whole, all / HARVEST.perMg) * 100) / 100, worth: Math.round(all * 100) / 100 };
+  const whole = mostFor(who, settings) * HARVEST.share, bite = Math.min(left, whole * HARVEST.perMg), takes = left - bite < DREGS ? left : bite;
+  return { piece: { of, mg: Math.round(Math.min(whole, takes / HARVEST.perMg) * 100) / 100, worth: Math.round(takes * ANT_KINDS[kindOf(who)].harvests * 100) / 100 }, takes };
 }
 
 export function readPiece(raw: unknown): Piece | null {

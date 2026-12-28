@@ -1,0 +1,21 @@
+stage,tried,Worker, food a minute,Soldier, food a minute,Worker against Soldier
+hatchling,as it was,14,16.9,0.83
+hatchling,"A. Worker: half the load, a quarter more food",20.1,16.9,1.19
+hatchling,"B. A, and the Soldier’s pieces like a Worker’s",20.1,12.5,1.61
+hatchling,"C. Worker: 0.4 of the load, half as much again",24.7,16.9,1.46
+juvenile,as it was,26.2,32,0.82
+juvenile,"A. Worker: half the load, a quarter more food",37.8,32,1.18
+juvenile,"B. A, and the Soldier’s pieces like a Worker’s",37.8,23.6,1.6
+juvenile,"C. Worker: 0.4 of the load, half as much again",46.5,32,1.45
+adolescent,as it was,38.8,47.9,0.81
+adolescent,"A. Worker: half the load, a quarter more food",56.6,47.9,1.18
+adolescent,"B. A, and the Soldier’s pieces like a Worker’s",56.6,35.6,1.59
+adolescent,"C. Worker: 0.4 of the load, half as much again",69.6,47.9,1.45
+subadult,as it was,49.5,62.5,0.79
+subadult,"A. Worker: half the load, a quarter more food",72.3,62.5,1.16
+subadult,"B. A, and the Soldier’s pieces like a Worker’s",72.3,46.4,1.56
+subadult,"C. Worker: 0.4 of the load, half as much again",88.8,62.5,1.42
+adult,as it was,56.5,67,0.84
+adult,"A. Worker: half the load, a quarter more food",82.3,67,1.23
+adult,"B. A, and the Soldier’s pieces like a Worker’s",82.3,49.7,1.66
+adult,"C. Worker: 0.4 of the load, half as much again",101.3,67,1.51

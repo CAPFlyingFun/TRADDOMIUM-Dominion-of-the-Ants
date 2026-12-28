@@ -162,7 +162,13 @@ describe('carried between them', () => {
   it('their strengths add up, and the more there are the quicker it goes', () => {
     const one = mostFor('worker', DEFAULT_SETTINGS);
     expect(strengthOf(['worker', 'soldier', 'flyer'], DEFAULT_SETTINGS)).toBeCloseTo(one * 2.8);
-    expect(speedOf(one * 2, one * 2)).toBeCloseTo(CARRY.slowest);
-    expect(speedOf(one * 2, one * 6)).toBeGreaterThan(speedOf(one * 2, one * 3));
+    const s = DEFAULT_SETTINGS, soldiers = (n: number): 'soldier'[] => Array.from({ length: n }, () => 'soldier' as const);
+    expect(speedOf(one * 3, soldiers(2), s)).toBeCloseTo(CARRY.slowest);
+    expect(speedOf(one * 3, soldiers(6), s)).toBeGreaterThan(speedOf(one * 3, soldiers(3), s));
+    // Each bears as much of it as she is strong. So with a Worker among them it goes quicker than with Soldiers only who are as strong between them, and slower than with Workers only.
+    const mixed = speedOf(one * 2.5, ['worker', 'soldier'], s), slows = 1 - CARRY.slowest;
+    expect(mixed).toBeCloseTo(1 - slows * ((1 * 0.5 + 1.5 * 1) / 2.5));
+    expect(mixed).toBeGreaterThan(CARRY.slowest);
+    expect(mixed).toBeLessThan(speedOf(one * 2, ['worker', 'worker'], s));
   });
 });

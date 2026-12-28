@@ -56,7 +56,7 @@ import { PLAYER_PALETTE, colorFor } from '../../engine/actor/playerColor';
 import { playerId } from '../../engine/actor/PlayerId';
 import { ISLAND_SPAN, world, type WorldPoint } from '../../engine/world/coords';
 import { terminalSpeed } from '../ants/aero';
-import { canFly, hopHeightOf, topSpeedOf, type AntKindId, type Living } from '../ants/kinds';
+import { ANT_KINDS, canFly, hopHeightOf, topSpeedOf, type AntKindId, type Living } from '../ants/kinds';
 import { REPOSES } from '../ants/repose';
 import { isMate, matePartsOf, type MateReport } from '../colony/contract';
 import { Household, leavesOf, type HouseSave, type Mate } from '../colony/Household';
@@ -963,8 +963,8 @@ export class Host {
    */
   private onCut(link: Connection, m: Doer, from: string, along: number, hold: WireHold, nowMs: number): void {
     const worldMs = this.worldMs(nowMs), { stock } = this.keeper, able = !isDead(m.life) && m.holding === null && foodOf(from) === 'meat' && this.isAt(m, from);
-    const piece = able ? pieceFor(antOf(m), insectParts(from)?.species ?? '', stock.left(from, worldMs), this.settings) : null;
-    if (piece === null) {
+    const cut = able ? pieceFor(antOf(m), insectParts(from)?.species ?? '', stock.left(from, worldMs), this.settings) : null;
+    if (cut === null) {
       // Somebody was quicker, or it has spoiled.
       link.around.taste(stock.now(from, worldMs));
       if (link.member === m) link.port.send({ kind: 'no', words: 'Nothing left to cut off' });
@@ -972,8 +972,8 @@ export class Host {
     }
     this.pieces += 1;
     m.holding = pieceName(this.pieces);
-    this.change({ name: m.holding, by: [this.holder(m, hold)], piece: { ...piece, cut: Math.round(worldMs) } }, m as Member);
-    this.wasEaten(stock.take(from, piece.worth, worldMs, along));
+    this.change({ name: m.holding, by: [this.holder(m, hold)], piece: { ...cut.piece, cut: Math.round(worldMs) } }, m as Member);
+    this.wasEaten(stock.take(from, cut.takes, worldMs, along));
     this.makeRoom(m.holding);
     this.mustSave += 1;
   }
@@ -1063,7 +1063,7 @@ export class Host {
       const t = this.moved.get(old);
       if (t?.in === to && t.by === undefined) this.change({ name: old });
     }
-    this.wasEaten(this.keeper.stock.add(to, thing.piece?.worth ?? foods.delivered, this.worldMs(nowMs)));
+    this.wasEaten(this.keeper.stock.add(to, thing.piece?.worth ?? foods.delivered * ANT_KINDS[m.ant].harvests, this.worldMs(nowMs)));
     this.hasHappened({ what: 'delivered', who: m.id, thing: name, to }, undefined, nowMs);
     this.mustSave += 1;
   }

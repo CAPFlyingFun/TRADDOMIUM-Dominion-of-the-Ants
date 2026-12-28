@@ -1,0 +1,13 @@
+tried,team,minutes for a worm of 900, 2 m off,food in the store
+as it was,3 Workers,5.3,900
+as it was,3 Soldiers,4.5,900
+as it was,2 Workers and a Soldier,5,900
+"A. Worker: half the load, a quarter more food",3 Workers,4.6,1125
+"A. Worker: half the load, a quarter more food",3 Soldiers,4.5,900
+"A. Worker: half the load, a quarter more food",2 Workers and a Soldier,4.5,1049
+"B. A, and the Soldier’s pieces like a Worker’s",3 Workers,4.6,1125
+"B. A, and the Soldier’s pieces like a Worker’s",3 Soldiers,6,900
+"B. A, and the Soldier’s pieces like a Worker’s",2 Workers and a Soldier,5,1063
+"C. Worker: 0.4 of the load, half as much again",3 Workers,4.4,1350
+"C. Worker: 0.4 of the load, half as much again",3 Soldiers,4.5,900
+"C. Worker: 0.4 of the load, half as much again",2 Workers and a Soldier,4.5,1201

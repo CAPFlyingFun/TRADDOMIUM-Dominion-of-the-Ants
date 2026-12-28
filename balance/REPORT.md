@@ -407,6 +407,30 @@ Each can be a yes, a no or a change.
 9. Guardians take the bites meant for the young one.
 10. Between players levels count half, and sleep has a limit.
 
+## Afterwards: Workers at everyday work
+
+*December 28, after your answer. You asked to leave the Soldier her 60 mg and to try a better Worker instead.*
+
+A shift between a dead worm and the store, walked with the game's own speeds, loads and stamina. Food in the store a minute, a grown ant at March, the worm 2 m off:
+
+| Tried | Worker | Soldier | Worker against Soldier |
+|---|---|---|---|
+| As it was | 56.5 | 67 | 0.84 |
+| Worker's jaws twice as quick | 56.6 | 67 | 0.84 |
+| Worker cuts pieces a quarter bigger | 63.8 | 67 | 0.95 |
+| A load weighs half on a Worker's legs | 65.8 | 67 | 0.98 |
+| A quarter more food in what a Worker cuts | 70.6 | 67 | 1.05 |
+| **A. Both of these: half the load, a quarter more food** | **82.3** | **67** | **1.23** |
+| B. As A, and a Soldier's pieces no bigger than a Worker's | 82.3 | 49.7 | 1.66 |
+| C. 0.4 of the load, half as much again | 101.3 | 67 | 1.51 |
+
+- **The Soldier was the better gatherer,** by a fifth to a quarter, because her pieces are half as big again.
+- **Quicker jaws do nothing** but right beside the store. The way takes the time.
+- **A is in the game on DEV, as an experiment.** Nobody loses anything. With a piece in her jaws a Worker goes 8.1 cm/s instead of 6.3, a Soldier 5. For the same food a Worker spends a quarter less stamina.
+- Next to the store (40 cm) the Worker is ahead by 8 %, from 2 m on by 23 %, and it is much the same at every age.
+- **The Soldier keeps what is hers:** 50 and 60 mg, which no Worker can lift alone.
+- B is there if the Worker still doesn't feel like the better one. It takes something away from the Soldier, so it isn't in.
+
 ## How sure this is
 
 - **From the game's own code:** health, bite, speed, stamina, points, saves, XP, guardians' rules.

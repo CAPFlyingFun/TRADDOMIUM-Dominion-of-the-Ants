@@ -1,6 +1,7 @@
 /** Nestmates as the host keeps them: one dozen to a nest, one phone that walks them, and what they do counts like a player's. */
 import { describe, expect, it } from 'vitest';
 import { world } from '../../src/engine/world/coords';
+import { ANT_KINDS } from '../../src/game/ants/kinds';
 import { COLONY, mateName, matePartsOf, isMate, QUIET, type Call, type MateReport } from '../../src/game/colony/contract';
 import { COLONY_NUMBERS } from '../../src/game/colony/mind';
 import { FOODS, poolOf } from '../../src/game/forage/foods';
@@ -319,13 +320,14 @@ describe('a dead animal and those who cut it up', () => {
     cut(1);
     mates.ask('c:n:0:40', { ask: 'cut', from: dead, along: 0.5, hold });
     await room.run(200);
-    const had = pieces(), worth = had.map((t) => t.piece!.worth);
+    const had = pieces();
     expect(had.map((t) => t.by![0].id).sort()).toEqual([her.link.me, mateName(NEST, 1), mateName(NEST, 2), mateName(NEST, 3)].sort());
     expect(new Set(had.map((t) => t.name)).size).toBe(4);
-    expect(stock.left(dead, 0) + worth.reduce((a, b) => a + b, 0)).toBeCloseTo(most, 1);
-    // A soldier takes more than a worker.
-    const of = (n: number): number => had.find((t) => t.by![0].id === mateName(NEST, n))!.piece!.worth;
-    expect(of(3)).toBeGreaterThan(of(1));
+    // What each took off it, and not what she gets out of that: a Worker gets a quarter more.
+    expect(stock.left(dead, 0) + had.reduce((sum, t) => sum + t.piece!.worth / ANT_KINDS[t.by![0].ant].harvests, 0)).toBeCloseTo(most, 1);
+    // A soldier's piece is bigger than a worker's.
+    const of = (n: number): number => had.find((t) => t.by![0].id === mateName(NEST, n))!.piece!.worth, heavy = (n: number): number => had.find((t) => t.by![0].id === mateName(NEST, n))!.piece!.mg;
+    expect(heavy(3)).toBeGreaterThan(heavy(1));
     // Home with it, and said more than once.
     stock.put({ name: NEST, left: 500, at: room.host.save(room.t)!.at! });
     const before = stock.left(NEST, 0), { name } = had.find((t) => t.by![0].id === mateName(NEST, 1))!;

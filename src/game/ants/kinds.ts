@@ -36,6 +36,10 @@ export interface AntKind {
   readonly run: 'sprintSpeed' | 'soldierSpeed' | 'flyerSpeed';
   readonly bite: number;
   readonly carry: number;
+  /** How heavy a load is to her legs, against what it weighs: how much it slows her. What she can lift is `carry`. */
+  readonly hauls: number;
+  /** How much food there is in what she cuts off a dead animal and in a seed she hands in, against what there would be. */
+  readonly harvests: number;
   /** The stage from which her wings carry her, or null: she has none. */
   readonly fliesFrom: StageId | null;
   /** Grown up, she can start a nest of her own and be its queen. */

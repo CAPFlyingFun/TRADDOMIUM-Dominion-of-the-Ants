@@ -1,12 +1,14 @@
 {
   "worker": {
     "name": "Worker",
-    "blurb": "Fast and tireless. Gathers, heals and builds.",
+    "blurb": "Fast and tireless. Hauls and harvests best.",
     "model": "models/worker.glb",
     "lengthMm": 4.5,
     "run": "sprintSpeed",
     "bite": 1,
     "carry": 1,
+    "hauls": 0.5,
+    "harvests": 1.25,
     "fliesFrom": null,
     "foundsNests": false,
     "hop": "hopWorker"
@@ -20,6 +22,8 @@
     "run": "soldierSpeed",
     "bite": 1.6,
     "carry": 1.5,
+    "hauls": 1,
+    "harvests": 1,
     "fliesFrom": null,
     "foundsNests": false,
     "hop": "hopSoldier"
@@ -32,6 +36,8 @@
     "run": "flyerSpeed",
     "bite": 0.7,
     "carry": 0.3,
+    "hauls": 1,
+    "harvests": 1,
     "fliesFrom": "subadult",
     "foundsNests": true,
     "hop": "hopFlyer"

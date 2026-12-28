@@ -278,7 +278,7 @@ export class Loads {
     const { mine } = this;
     if (mine === undefined) return 1;
     if (mine.way === 'lies' || mine.members[0].id !== this.link.me) return 0;
-    return speedOf(mine.load.mg, strengthOf(mine.members, settings));
+    return speedOf(mine.load.mg, mine.members, settings);
   }
 
   /** The fastest she may turn, rad/s: those on the far side have to run round. */
@@ -356,9 +356,9 @@ export class Loads {
 
   /** `mouth`: where hers is. */
   private sliceAt({ species, left, at: { at, out } }: Carrion, who: Living, her: Pick<AntPose, 'at' | 'height' | 'up' | 'forward'>, gauge: Gauge, mouth: Vec3, settings: WorldSettings): { readonly found: Found; readonly hold: WireHold } | null {
-    const piece = pieceFor(who, species, left, settings);
-    if (piece === null) return null;
-    const load = pieceLoad(LIKE_ANY, piece), place = newPlace(), grip = v3();
+    const cut = pieceFor(who, species, left, settings);
+    if (cut === null) return null;
+    const load = pieceLoad(LIKE_ANY, cut.piece), place = newPlace(), grip = v3();
     // It comes out of the body: half of it is still in there.
     set(place.up, out.x, out.y, out.z);
     square(copy(place.forward, her.forward), place.up, her.up);

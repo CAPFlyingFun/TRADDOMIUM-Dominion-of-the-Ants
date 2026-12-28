@@ -37,7 +37,9 @@ Joshua and ChatGPT went through the [balance report](../balance/REPORT.md) and i
 | 11 | Fair fights between players | Earned bonuses count half, never levels, stages or castes themselves. How many fighting companions is a setting of each world. No travelling or leaving out of a fight |
 | 12 | Riding | Rider and mount keep numbers of their own, and the rider stays to be seen |
 
-**Not yet:** the Soldier keeps lifting 60 mg. First it is tried whether the Worker can be the better one at gathering, harvesting, carrying and handing in. No riding, breeding or full companion pages before their step.
+**On trial since v3.0.78:** the Soldier keeps lifting 60 mg, and the Worker is the better one at everyday work: gathering, harvesting, carrying and handing in ([what was tried](../balance/REPORT.md#afterwards-workers-at-everyday-work)).
+
+**Not yet:** no riding, breeding or full companion pages before their step.
 
 ## The anthill
 
@@ -164,9 +166,10 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.75 The balance study** | Nothing in the game changes. All four stat sheets side by side, a battle simulator that works them out a thousand times each, and one report to decide by | Joshua, December 28 |
 | **v3.0.76 The command wheel** | A crosshair that shows what she looks at, and a ring of round buttons: who is meant, and what they are to do. Follow, stay, move there, attack, gather, regroup, resume, and four modes that last. Help stays the colony’s emergency call | Joshua, December 28 |
 | **v3.0.77 Species and points** | Step 2 of the approved direction: the four fire ants differ, and the points she has earned can be spent. One free reset for everybody | Joshua and ChatGPT, December 28 |
-| **v3.0.78 Quests that come again** | Step 3: local and regional quests, paid by how hard they are, and lifetime achievements | |
-| **v3.0.79 Guardians in the way** | Step 4: they stand between her and what is after her, and can’t be used to start fights | |
-| **v3.0.80 Wild levels** | Step 5: every wild animal is somebody, with a level and points of its own that stay | |
+| **v3.0.78 Workers at everyday work** | A load slows a Worker half as much, and she gets a quarter more out of what she cuts and gathers. The Soldier keeps her 60 mg. An experiment | Joshua and ChatGPT, December 28 |
+| **v3.0.79 Quests that come again** | Step 3: local and regional quests, paid by how hard they are, and lifetime achievements | |
+| **v3.0.80 Guardians in the way** | Step 4: they stand between her and what is after her, and can’t be used to start fights | |
+| **v3.0.81 Wild levels** | Step 5: every wild animal is somebody, with a level and points of its own that stay | |
 | **Later** | Steps 6 to 12. And from before: Flyers that fly with you, small insects to carry, insects the same for everyone in a room, resting burrows, reconnecting, the whole list below with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
