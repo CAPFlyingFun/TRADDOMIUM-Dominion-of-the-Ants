@@ -7,6 +7,7 @@ import { Hud, type HudFrame } from '../../src/game/controls/Hud';
 import { LayoutBox } from '../../src/game/controls/layout';
 import { Pins } from '../../src/game/controls/pins';
 import { newsOf, reachedWords } from '../../src/game/controls/QuestCards';
+import { PIN } from '../../src/game/controls/icons';
 import { bearingTo, turnTo } from '../../src/game/controls/QuestMarks';
 import type { Aim } from '../../src/game/guide/aims';
 import { grownLife, newLife, type Life } from '../../src/game/life/life';
@@ -305,12 +306,12 @@ describe('where to', () => {
     cockpit.bearing = 90;
     const east = aim('above-the-grass', 'climb', 'Grass blade', 100, 0);
     play(0.1, SAMPLE_JOURNAL, { aims: [east] });
-    expect(marks()).toEqual(['translateX(clamp(-50%, 0.0px, 50%))', null, null, null]);
+    expect(marks()).toEqual(['translateX(clamp(-50%, 0.0px, 50%))', null, null, null, null]);
     cockpit.bearing = 60;
     play(0.1, SAMPLE_JOURNAL, { aims: [east] });
     expect(marks()[0]).toBe('translateX(clamp(-50%, 57.0px, 50%))');
     play(0.1, SAMPLE_JOURNAL, { aims: [] });
-    expect(marks()).toEqual([null, null, null, null]);
+    expect(marks()).toEqual([null, null, null, null, null]);
     expect(words()).toBeNull();
   });
 
@@ -326,13 +327,30 @@ describe('where to', () => {
     // With both of them behind her it is the first, and which way to turn.
     cockpit.bearing = 315;
     play(1, SAMPLE_JOURNAL, { aims });
-    expect([words(), worn()]).toEqual(['Dew 85 cm', ['is-first is-right', '', null, null]]);
+    expect([words(), worn()]).toEqual(['Dew 85 cm', ['is-first is-right', '', null, null, null]]);
     cockpit.bearing = 225;
     play(1, SAMPLE_JOURNAL, { aims: [dew] });
-    expect(worn()).toEqual(['is-first is-left', null, null, null]);
+    expect(worn()).toEqual(['is-first is-left', null, null, null, null]);
     cockpit.bearing = 315;
     play(1, SAMPLE_JOURNAL, { aims, body: newBody('worker', world(HOME.wx + 85, HOME.wz), 0) });
     expect(words()).toBe('Dew here');
+  });
+
+  it('is there for a place she has marked herself, as the pin it is on her maps', () => {
+    const dew = aim('first-drink', 'water', 'Dew', 0, 85), pin = (picture: 'mouth' | null): Aim => ({ ...aim('w:1', 'place', 'Home', 420, 0), shape: 'go', pin: { picture } });
+    open();
+    cockpit.bearing = 90;
+    play(1, SAMPLE_JOURNAL, { aims: [dew, pin('mouth')] });
+    const [, mark] = ui.querySelectorAll<HTMLElement>('.hud-marks i');
+    expect([words(), mark.querySelector('b')?.className, mark.querySelector('path')?.getAttribute('d'), mark.querySelectorAll('img').length]).toEqual(['Home 4.2 m', 'is-pin', PIN.path, 1]);
+    // Its own quest's comes first again as soon as she doesn't look that way.
+    cockpit.bearing = 180;
+    play(1, SAMPLE_JOURNAL, { aims: [dew, pin('mouth')] });
+    expect(words()).toBe('Dew 85 cm');
+    // On the bare ground there is nothing in its head but a dot.
+    cockpit.bearing = 90;
+    play(1, SAMPLE_JOURNAL, { aims: [pin(null)] });
+    expect([words(), part('hud-aim').querySelectorAll('img').length, part('hud-aim').querySelectorAll('svg path').length]).toEqual(['Home 4.2 m', 0, 1]);
   });
 
   it('stands in the middle under the compass, with the picture of what it is about', () => {
@@ -372,7 +390,7 @@ describe('where to', () => {
     open();
     cockpit.bearing = 90;
     play(1, SAMPLE_JOURNAL, { aims: [aim('prey', 'prey', 'Earthworm', -12.5, 0), aim('first-drink', 'water', 'Dew', 85, 0)] });
-    expect([words(), worn()]).toEqual(['Earthworm 12 cm', ['is-first is-left', '', null, null]]);
+    expect([words(), worn()]).toEqual(['Earthworm 12 cm', ['is-first is-left', '', null, null, null]]);
   });
 
   it('was a piece of the layout once: one that was saved with it still loads', () => {

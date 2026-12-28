@@ -11,7 +11,8 @@ import type { AntPose, MoveMode } from '../../src/game/ants/body';
 import { ANT_KIND_IDS, ANT_KINDS, bodyLength, type AntKindId } from '../../src/game/ants/kinds';
 import { trianglesIn } from '../../src/engine/fauna/detail';
 import { newHit } from '../../src/game/ground/surface';
-import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { HerCamera } from '../../src/game/map/HerCamera';
+import { DEFAULT_SETTINGS, MAPS } from '../../src/game/settings';
 import { OX, OZ, pebble, place, rod, type Place } from './antsWorlds';
 
 vi.mock('../../src/engine/assets/assets', () => ({
@@ -370,5 +371,91 @@ describe('taking hold of things', () => {
       expect(Y.dot(new THREE.Vector3(up.x, up.y, up.z))).toBeGreaterThan(0.97);
       view.dispose();
     }
+  });
+});
+
+describe('the camera over her, for the maps', () => {
+  /** A graphics card that only writes down what it is told to draw, and says when it has read a picture. */
+  const card = () => {
+    const drawn: { scene: THREE.Scene; eye: THREE.OrthographicCamera; into: unknown }[] = [], ready: (() => void)[] = [];
+    let into: unknown = 'the screen';
+    const gl = {
+      shadowMap: { enabled: true }, autoClear: false, getRenderTarget: () => into, setRenderTarget: (t: unknown) => (into = t), getClearAlpha: () => 1, getClearColor: (c: THREE.Color) => c.set(0x123456), setClearColor: () => {},
+      render: (scene: THREE.Scene, eye: THREE.OrthographicCamera) => {
+        scene.updateMatrixWorld();
+        eye.updateMatrixWorld();
+        drawn.push({ scene, eye, into });
+      },
+      readRenderTargetPixelsAsync: () => new Promise((_, no) => ready.push(() => no(new Error('nothing to look at here')))),
+    };
+    return { gl: gl as unknown as THREE.WebGLRenderer, drawn, ready, into: () => into };
+  };
+  const skinned = (from: THREE.Object3D): THREE.SkinnedMesh[] => {
+    const all: THREE.SkinnedMesh[] = [];
+    from.traverse((o) => {
+      if (o instanceof THREE.SkinnedMesh) all.push(o);
+    });
+    return all;
+  };
+
+  it('has no second ant: it is her own bones, in one of her own shapes that is light', async () => {
+    for (const kind of ANT_KIND_IDS) {
+      const view = await viewOf(kind), { gl, drawn, into } = card(), over = new HerCamera(gl, view), own = skinned(rigOf(view).root);
+      over.update(bodyLength(kind, DEFAULT_SETTINGS), 0, true, 0.1);
+      const twins = skinned(drawn[0].scene);
+      expect(twins.length, kind).toBe(own.length);
+      twins.forEach((twin, i) => expect([twin.skeleton === own[i].skeleton, twin.geometry], kind).toEqual([true, view.parts(MAPS.her.shape)[i].geometry]));
+      expect(twins.reduce((all, { geometry }) => all + trianglesIn(geometry).seen, 0), kind).toBeLessThan(6000);
+      // Never on the screen itself, and the game finds its card as it left it.
+      expect([drawn[0].into instanceof THREE.WebGLRenderTarget, into(), gl.shadowMap.enabled, gl.autoClear]).toEqual([true, 'the screen', true, false]);
+      over.dispose();
+      view.dispose();
+    }
+  });
+
+  it('is right over her back wherever she sits, with all of her in the picture and her head up', async () => {
+    for (const kind of ANT_KIND_IDS) {
+      const view = await viewOf(kind), { gl, drawn } = card(), over = new HerCamera(gl, view);
+      walk(view, 3, 0.4, () => {});
+      over.update(bodyLength(kind, DEFAULT_SETTINGS), 40, true, 0.1);
+      const { eye, scene } = drawn[0], feelers = models[kind].antennae.map((a) => boneAt(view, a.tip).project(eye)), tail = boneAt(view, models[kind].gaster!.tip).project(eye), from = new THREE.Vector3().setFromMatrixPosition(view.group.matrixWorld).project(eye);
+      expect([from.x, from.y], kind).toEqual([expect.closeTo(0, 4), expect.closeTo(0, 4)]);
+      for (const tip of feelers) expect(tip.y, kind).toBeGreaterThan(0.2);
+      expect(tail.y, kind).toBeLessThan(-0.1);
+      const at = new THREE.Vector3();
+      let far = 0;
+      for (const twin of skinned(scene)) {
+        const { count } = twin.geometry.attributes.position;
+        for (let i = 0; i < count; i += 7) {
+          twin.getVertexPosition(i, at).applyMatrix4(twin.matrixWorld).project(eye);
+          far = Math.max(far, Math.abs(at.x), Math.abs(at.y));
+        }
+      }
+      expect(far, kind).toBeGreaterThan(0.4);
+      expect(far, kind).toBeLessThan(1);
+      over.dispose();
+      view.dispose();
+    }
+  });
+
+  it('takes one at a time, so many a second, and never waits for it', async () => {
+    const view = await viewOf('worker'), { gl, drawn, ready } = card(), over = new HerCamera(gl, view), length = bodyLength('worker', DEFAULT_SETTINGS);
+    for (let i = 0; i < 60; i += 1) over.update(length, 0, true, 1 / 60);
+    expect(drawn).toHaveLength(1);
+    const second = async (moving: boolean): Promise<number> => {
+      const before = drawn.length;
+      for (let i = 0; i < 60; i += 1) {
+        ready.splice(0).forEach((done) => done());
+        await new Promise((r) => setTimeout(r, 0));
+        over.update(length, 0, moving, 1 / 60);
+      }
+      return drawn.length - before;
+    };
+    const moving = await second(true), still = await second(false);
+    expect(moving).toBeGreaterThan(12);
+    expect(moving).toBeLessThanOrEqual(MAPS.her.moving + 1);
+    expect(still).toBeLessThanOrEqual(MAPS.her.still + 1);
+    over.dispose();
+    view.dispose();
   });
 });

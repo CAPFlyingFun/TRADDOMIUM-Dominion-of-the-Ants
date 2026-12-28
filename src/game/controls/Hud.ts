@@ -411,6 +411,11 @@ export class Hud {
   }
 
   /** A few words from the Queen. */
+  /** The big map is open. */
+  get mapOpen(): boolean {
+    return this.panel.mapOpen;
+  }
+
   /** The big map lies over all of the game, and nothing of that is to be seen. */
   get covers(): boolean {
     return this.panel.covers;

@@ -72,6 +72,8 @@ import { Insects, type InsectsOptions } from '../insects/Insects';
 import { seePast } from '../insects/worm/skin';
 import { Maps, type Below } from '../map/Maps';
 import type { Neighbour } from '../map/marks';
+import { HerCamera } from '../map/HerCamera';
+import { aimOf } from '../map/waypoints';
 import { middleOf } from '../map/plants';
 import { MyLife } from '../life/MyLife';
 import type { Known, NestKnown } from '../map/contract';
@@ -256,6 +258,11 @@ export class World {
   private readonly discovery: Discovery;
   /** What both of her maps are drawn from. */
   private readonly maps: Maps;
+  private readonly overHer: HerCamera;
+  /** How long it is since the last frame, s. */
+  private passed = 0;
+  /** The place she has marked and is on the way to, as the compass is told of it, and what that was worked out from. */
+  private marked: { readonly aims: readonly Aim[]; readonly of: string; readonly all: readonly Aim[] } = { aims: NOWHERE, of: '', all: NOWHERE };
   private tunnelKnown: { readonly plan: NestPlan; readonly dug: number; readonly all: NestKnown } | null = null;
   private readonly offCorrection: () => void;
   private readonly offFelled: () => void;
@@ -448,6 +455,8 @@ export class World {
       known: this.known, shelf: options.shelf, base: import.meta.env.BASE_URL, below: () => this.below, home: () => link.life.home, design: () => link.settings.now.nestDesign,
       on: () => this.standsOn, beacons: () => knownTo(link.profile, link.life.home).map((b) => b.name), offers: () => this.forage.offers(), has: (name) => link.stock.has(name, link.worldMs()), neighbours: () => this.neighbours, wishes: () => this.mine.now, noTravel: this.noTravel,
     });
+    this.overHer = new HerCamera(options.gl, this.me);
+    this.maps.live = this.overHer;
     this.sample();
 
     this.hotbar = new Hotbar({
@@ -656,7 +665,7 @@ export class World {
   }
 
   private move(rawDt: number): void {
-    const dt = Math.min(rawDt, 0.05);
+    const dt = this.passed = Math.min(rawDt, 0.05);
     // How long a frame takes in which the game isn't drawn says nothing about the game.
     if (this.seen && !this.hud.covers) {
       this.frames.add(rawDt);
@@ -793,7 +802,7 @@ export class World {
     else this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: this.placeWords, clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.closed !== null ? 0 : this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims, wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, school: this.schoolNow(), foe: this.fight?.now ?? null, call: this.heedCall(down), guards: this.mine.now.guardWords ? this.guards.lines : NO_WORDS, ways, journey: this.life.journey,
+      arrived: this.arrived, journal: this.herJournal(), aims: this.withMarked(aims, down || cockpit.testing), wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, school: this.schoolNow(), foe: this.fight?.now ?? null, call: this.heedCall(down), guards: this.mine.now.guardWords ? this.guards.lines : NO_WORDS, ways, journey: this.life.journey,
     });
   }
 
@@ -956,6 +965,17 @@ export class World {
       this.shownAims = { quests, prey, all, marked: all.filter((a) => a.sort !== 'prey' || a.shape !== 'take') };
     }
     return this.shownAims;
+  }
+
+  /** The same with the place she has marked and is on the way to: that is on the compass alone. The same list until something in it changes. */
+  private withMarked(aims: readonly Aim[], none: boolean): readonly Aim[] {
+    const { maps: { waypoints }, home, body, fight, mine } = this, to = waypoints.active, inIt = to !== null && home.hasIn(body) && to.on?.split(' ')[0] === home.site.name;
+    const of = to === null || none || inIt || !mine.now.mapPins || fight?.busy === true || fight?.burrow.hasIn(body) === true ? '' : `${to.id} ${waypoints.version}`;
+    if (this.marked.of !== of || this.marked.aims !== aims) {
+      const pin: Aim | null = of === '' || to === null ? null : aimOf(to);
+      this.marked = { of, aims, all: pin === null ? aims : [...aims, pin] };
+    }
+    return this.marked.all;
   }
 
   /** Made anew only when something in it has changed. */
@@ -1126,7 +1146,17 @@ export class World {
     return on === null ? null : middleOf(on.batch, on.i, body.at);
   }
 
+  /** She is taken from above for whichever map there is to be seen, before the game is drawn or instead of it. */
+  private takeHer(): void {
+    const { mine: { now: { minimap, herSmall, herBig } }, hud, body, me, maps } = this, big = hud.mapOpen;
+    if (big ? herBig !== 'ant' : !minimap || herSmall !== 'ant' || cockpit.panelOpen) return;
+    // In first person, and while the big map lies over all of it, nobody else sees her, and she would stand still.
+    me.watched();
+    this.overHer.update(bodyLength(body, this.options.link.settings.now), maps.her.facing, body.speed > 0.05 || isFlying(body) || me.work !== null, this.passed);
+  }
+
   render(): void {
+    this.takeHer();
     // Behind the big map there is nothing to see, and the phone has all of itself for that.
     if (this.seen && this.hud.covers) {
       this.took.draw = 0;
@@ -1591,6 +1621,7 @@ export class World {
     this.home.dispose();
     this.beacon.dispose();
     this.maps.dispose();
+    this.overHer.dispose();
     this.guideMarks.dispose();
     this.trailView.dispose();
     this.detail.dispose();

@@ -92,6 +92,11 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   /** The small map (`map/Minimap.ts`): is it there, what is up on it, and its shape. */
   readonly minimap: boolean;
   readonly mapUp: MapUp;
+  /** The same for the big map. */
+  readonly bigUp: MapUp;
+  /** How she herself is shown on the small map and on the big one. */
+  readonly herSmall: HerShown;
+  readonly herBig: HerShown;
   readonly mapShape: MapShape;
   /** Which food and water she has found is marked, on the small map and on the big one (`map/marks.ts`). */
   readonly foodSmall: FoodShown;
@@ -105,8 +110,11 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly foeHealth: boolean;
 }
 
-export const MAP_UPS = [{ id: 'north', label: 'North' }, { id: 'heading', label: 'Where you look' }] as const;
+export const MAP_UPS = [{ id: 'north', label: 'North up' }, { id: 'heading', label: 'Track up' }] as const;
 export type MapUp = (typeof MAP_UPS)[number]['id'];
+/** Joshua's three (2026-12-28): she herself with a cone for where the camera looks, or an arrow for either of the two. */
+export const HER_SHOWN = [{ id: 'ant', label: 'Ant + camera' }, { id: 'way', label: 'Ant’s arrow' }, { id: 'look', label: 'Camera’s arrow' }] as const;
+export type HerShown = (typeof HER_SHOWN)[number]['id'];
 export const MAP_SHAPES = [{ id: 'square', label: 'Square' }, { id: 'round', label: 'Circle' }] as const;
 export type MapShape = (typeof MAP_SHAPES)[number]['id'];
 /** Joshua's four (2026-12-26): none; only while she runs low on it; what she has found within the small map's range; all she has found. */
@@ -160,7 +168,7 @@ const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, controller: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
-  minimap: true, mapUp: 'north', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false,
+  minimap: true, mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'ant', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false,
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -200,7 +208,8 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (BUTTON_SETS.some((c) => c.id === from.buttons)) out.buttons = from.buttons as Buttons;
   if (from.screen === 'auto' || SCREENS.some((d) => d.id === from.screen)) out.screen = from.screen as string;
   for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
-  if (MAP_UPS.some((c) => c.id === from.mapUp)) out.mapUp = from.mapUp;
+  for (const id of ['mapUp', 'bigUp'] as const) if (MAP_UPS.some((c) => c.id === from[id])) out[id] = from[id];
+  for (const id of ['herSmall', 'herBig'] as const) if (HER_SHOWN.some((c) => c.id === from[id])) out[id] = from[id];
   if (MAP_SHAPES.some((c) => c.id === from.mapShape)) out.mapShape = from.mapShape;
   for (const id of ['foodSmall', 'foodBig'] as const) if (FOOD_SHOWN.some((c) => c.id === from[id])) out[id] = from[id];
   return Object.freeze(out as unknown as MySettings);

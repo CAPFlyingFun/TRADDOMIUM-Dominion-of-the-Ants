@@ -18,7 +18,7 @@ import { NestPicture } from './nestMap';
 import { scaleBar, worthDrawing, type Frame } from './view';
 
 /** Marks are so big beside those of the big map, and she herself. */
-const MARKS = 0.68, HER = 0.62;
+const MARKS = 0.68, HER = 0.72;
 /** What she is on her way to waits at the rim, so far in, points. The letter for north is a little nearer to it. */
 const RIM = 9, NORTH = 7;
 /** The most points the scale may take. */
@@ -102,9 +102,10 @@ export class Minimap {
       this.again = Infinity;
       this.shown = null;
     }
+    const live = mine.now.herSmall === 'ant' ? maps.live?.version ?? 0 : 0;
     const next: Frame = {
-      at: her.shown, bearing: her.facing, up: mine.now.mapUp === 'heading' ? her.looks : 0, scale: this.scale,
-      rest: maps.marked + sprites.version + (within === null ? this.laidAt : known.versions.nests + Math.round(her.height) * 1e6),
+      at: her.shown, bearing: her.facing, looks: her.looks, up: mine.now.mapUp === 'heading' ? her.looks : 0, scale: this.scale,
+      rest: maps.marked + sprites.version + live + (within === null ? this.laidAt : known.versions.nests + Math.round(her.height) * 1e6),
     };
     if (!worthDrawing(this.shown, next, this.scale / this.sharp) || (within !== null && now - this.drawnAt < NEST)) return;
     this.shown = next;
@@ -152,12 +153,12 @@ export class Minimap {
 
   // ---- The face -------------------------------------------------------------------
 
-  private draw({ at, bearing, up }: Frame): void {
+  private draw({ at, bearing, looks, up }: Frame): void {
     const { canvas, maps, sharp, scale, laid } = this, { within, small: marks, sprites, her } = maps, ink = canvas.getContext('2d'), halfX = this.wide / 2, halfY = this.high / 2;
     if (ink === null) return;
     const view: MapView = { at, scale, up, wide: this.wide, high: this.high };
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
-    if (within !== null) this.nest.draw(ink, view, within, within.known, her, marks);
+    if (within !== null) this.nest.draw(ink, view, within, within.known, her, marks, (x, y) => sprites.her(ink, x, y, bearing - up, looks - up, HER, this.mine.now.herSmall, maps.live?.picture ?? null));
     else if (laid !== null) {
       const x = (laid.at.wx - at.wx) / scale, y = (laid.at.wz - at.wz) / scale, wide = laid.wide;
       ink.save();
@@ -168,7 +169,7 @@ export class Minimap {
       ink.drawImage(this.plate, snap(x - wide / 2 + halfX) - halfX, snap(y - wide / 2 + halfY) - halfY, wide, wide);
       ink.restore();
       this.mark(ink, view);
-      sprites.her(ink, halfX, halfY, bearing - up, HER);
+      sprites.her(ink, halfX, halfY, bearing - up, looks - up, HER, this.mine.now.herSmall, maps.live?.picture ?? null);
     }
     const a = (-up * Math.PI) / 180;
     sprites.north(ink, ...this.toRim(Math.sin(a), -Math.cos(a), NORTH), sharp);
@@ -182,9 +183,7 @@ export class Minimap {
       if (this.isOn(x - halfX, y - halfY, wanted ? RIM : -6)) sprites.mark(ink, m, x, y, sharp, MARKS);
       else if (wanted) {
         const long = Math.hypot(x - halfX, y - halfY) || 1, [rx, ry] = this.toRim((x - halfX) / long, (y - halfY) / long, RIM);
-        // A waypoint is a dot there: its tip would point at nothing.
-        if (m.kind === 'waypoint') sprites.mark(ink, { ...m, kind: 'colony' }, rx, ry, sharp);
-        else sprites.mark(ink, m, rx, ry, sharp, MARKS * 0.8);
+        sprites.mark(ink, m, rx, ry, sharp, MARKS * 0.8, false, true);
       }
     }
   }

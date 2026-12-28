@@ -91,6 +91,13 @@ export interface JawWork {
   readonly roll: number;
 }
 
+/** One mesh of hers. */
+export interface HerPart {
+  readonly mesh: THREE.Mesh;
+  readonly geometry: THREE.BufferGeometry;
+  readonly skin: THREE.Material | THREE.Material[];
+}
+
 const X = new THREE.Vector3();
 const Y = new THREE.Vector3();
 const Z = new THREE.Vector3();
@@ -423,6 +430,22 @@ export class AntView implements Living<AntLookId> {
       }
       return (low + high) / 2;
     });
+  }
+
+  /**
+   * Each of her meshes with its shape at a level and the skin for that in her colour, whatever she is drawn with just now: for a second eye on her
+   * (`map/HerCamera.ts`). That one shares her shapes and her bones, so she moves in both and is moved only once.
+   */
+  parts(level: number): readonly HerPart[] {
+    return this.whole.map(({ mesh, geometry, skin }) => {
+      const own = this.inColour(skin), worn = (s: THREE.Material): THREE.Material => (isPlain(geometry, level) ? plainSkin(s, lightLikeGround) : s);
+      return { mesh, geometry: shapeAt(geometry, level), skin: Array.isArray(own) ? own.map(worn) : worn(own) };
+    });
+  }
+
+  /** Somebody sees her, though the camera doesn't: she goes on moving. Before `update`. */
+  watched(): void {
+    this.unseen = 0;
   }
 
   /** Her own measures, for standing at a thing with others, or null while there is nothing of her yet. */

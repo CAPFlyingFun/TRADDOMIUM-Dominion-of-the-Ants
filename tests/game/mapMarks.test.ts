@@ -7,7 +7,7 @@ import type { Known, MapMark } from '../../src/game/map/contract';
 import { GroundPainter, landColour } from '../../src/game/map/ground';
 import { MapCost } from '../../src/game/map/MapCost';
 import { Finds, foodShown, isWanted, movingMarks, placeMarks, runsLow, signature, type MovingSources, type Neighbour } from '../../src/game/map/marks';
-import { readWaypoints, Waypoints } from '../../src/game/map/waypoints';
+import { aimOf, readWaypoints, Waypoints } from '../../src/game/map/waypoints';
 import { NESTS } from '../../src/game/nest/catalog';
 import { HOME, moundAt } from '../../src/game/nest/site';
 import { MY_DEFAULTS, readMine } from '../../src/game/mine';
@@ -144,7 +144,27 @@ describe('her waypoints', () => {
   });
   it('make sense of rubbish', () => {
     for (const raw of [null, 4, 'x', [], { all: 3 }, { all: [null, 1, {}, { id: 'w:1', wx: '1', wz: 2 }, { id: 'evil', wx: 1, wz: 2 }] }]) expect(readWaypoints(raw)).toEqual({ all: [], active: null });
-    expect(readWaypoints({ active: 'w:9', all: [{ id: 'w:2', wx: 1, wz: 2 }, { id: 'w:2', wx: 3, wz: 4 }] })).toEqual({ active: null, all: [{ id: 'w:2', name: 'Waypoint', at: world(1, 2), height: 0 }] });
+    expect(readWaypoints({ active: 'w:9', all: [{ id: 'w:2', wx: 1, wz: 2 }, { id: 'w:2', wx: 3, wz: 4 }] })).toEqual({ active: null, all: [{ id: 'w:2', name: 'Waypoint', at: world(1, 2), height: 0, on: null, picture: null }] });
+    expect(readWaypoints({ all: [{ id: 'w:1', wx: 1, wz: 2, on: 7, picture: 'constructor' }] }).all[0]).toMatchObject({ on: null, picture: null });
+  });
+  it('know what they were set on, and are the same pin on the map and on the compass', () => {
+    const shelf = looseShelf(), mine = new Waypoints(shelf), nest: MapMark = { id: 'n:0', kind: 'home', at: HOME, height: 3, name: 'Home', tint: '', picture: 'mouth', within: null }, made = mine.add(HOME, 3, 'Home', nest)!;
+    expect(new Waypoints(shelf).all).toEqual([made]);
+    expect(mine.marks[0]).toMatchObject({ kind: 'waypoint', name: 'Home', picture: 'mouth', on: 'n:0' });
+    expect(aimOf(made)).toMatchObject({ quest: made.id, what: 'Home', at: HOME, pin: { picture: 'mouth' } });
+    expect(mine.add(HOME, 3, 'Keālia', { ...nest, id: 'b:kealia.0', kind: 'beacon', picture: null })?.picture).toBe('beacon');
+    expect(mine.add(world(5, 5), 3)).toMatchObject({ on: null, picture: null });
+  });
+  it('that are older than that find out what they stand on', () => {
+    const shelf = looseShelf(), nest: MapMark = { id: 'n:0', kind: 'home', at: HOME, height: 3, name: 'Home', tint: '', picture: 'mouth', within: null };
+    shelf.write('waypoints', { active: 'w:1', all: [{ id: 'w:1', name: 'Home', wx: HOME.wx, wz: HOME.wz, height: 3 }, { id: 'w:2', name: 'Waypoint 2', wx: HOME.wx + 40, wz: HOME.wz, height: 3 }] });
+    const mine = new Waypoints(shelf);
+    mine.recall([nest]);
+    expect(mine.all.map((w) => [w.on, w.picture])).toEqual([['n:0', 'mouth'], [null, null]]);
+    expect(mine.active?.id).toBe('w:1');
+    const { version } = mine;
+    mine.recall([nest]);
+    expect(mine.version).toBe(version);
   });
 });
 

@@ -27,10 +27,10 @@ export const widest = (wide: number, high: number): number => ISLAND_SPAN / Math
 
 const inReach = (scale: number, wide: number, high: number): number => clamp(scale, MAPS.closest, widest(wide, high));
 
-export const lookAt = (at: WorldPoint, scale: number, wide: number, high: number): MapView => centred({ at, scale: inReach(scale, wide, high), up: 0, wide, high }, at);
+export const lookAt = (at: WorldPoint, scale: number, wide: number, high: number, up = 0): MapView => centred({ at, scale: inReach(scale, wide, high), up, wide, high }, at);
 
 /** The same place in a window of another size. */
-export const resized = (view: MapView, wide: number, high: number): MapView => lookAt(view.at, view.scale, wide, high);
+export const resized = (view: MapView, wide: number, high: number): MapView => lookAt(view.at, view.scale, wide, high, view.up);
 
 export const centred = (view: MapView, at: WorldPoint): MapView => ({ ...view, at: held(at, view.scale, view.wide, view.high) });
 
@@ -63,8 +63,9 @@ export function scaleBar(scale: number, most: number): { readonly points: number
 /** All that a picture of the small map was made of. */
 export interface Frame {
   readonly at: WorldPoint;
-  /** Which way she goes, and which way is up, degrees. */
+  /** Which way she goes, which way the camera looks, and which way is up, degrees. */
   readonly bearing: number;
+  readonly looks: number;
   readonly up: number;
   readonly scale: number;
   /** One number for everything else, which is another whenever something of it is. */
@@ -82,9 +83,9 @@ const turned = (a: number, b: number): number => Math.abs(((((b - a) % 360) + 54
  * good picture stays. `dot`: cm to a dot of the canvas.
  */
 export function worthDrawing(shown: Frame | null, next: Frame, dot: number): boolean {
-  if (![next.at.wx, next.at.wz, next.bearing, next.up].every(Number.isFinite)) return false;
+  if (![next.at.wx, next.at.wz, next.bearing, next.looks, next.up].every(Number.isFinite)) return false;
   if (shown === null || shown.rest !== next.rest || shown.scale !== next.scale) return true;
   const slack = Number.isFinite(dot) ? Math.abs(dot) * MOVES : 0;
   if (Math.abs(next.at.wx - shown.at.wx) > slack || Math.abs(next.at.wz - shown.at.wz) > slack) return true;
-  return turned(shown.bearing, next.bearing) >= TURNS || turned(shown.up, next.up) >= TURNS;
+  return turned(shown.bearing, next.bearing) >= TURNS || turned(shown.looks, next.looks) >= TURNS || turned(shown.up, next.up) >= TURNS;
 }

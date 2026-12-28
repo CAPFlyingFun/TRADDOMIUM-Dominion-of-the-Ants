@@ -76,6 +76,8 @@ export class Maps {
   readonly known: Known;
   /** Where she is, which way she goes and which way she looks, degrees. `shown`: where her arrow is, which on a tree or a stone is the middle of it (Joshua, 2026-12-27). */
   readonly her = { at: world(0, 0), shown: world(0, 0), height: 0, facing: 0, looks: 0 };
+  /** The camera over her, for whoever shows her live (`HerCamera.ts`), or null: there is none. */
+  live: { readonly version: number; readonly picture: HTMLCanvasElement | null } | null = null;
   /** What she is in under the ground, or null. */
   within: Below | null = null;
   /** What is marked on the small map and on the big one, what lies on top of the rest last. The same lists until something in them changes, and a number that counts those changes. */
@@ -152,13 +154,14 @@ export class Maps {
     if (of !== this.placesOf) {
       this.placesOf = of;
       this.places = placeMarks({ known, home, design, heightAt: options.land.heightAt, beacons });
+      this.waypoints.recall(this.places);
     }
     const finds = this.finds.marks(options.has), small = foodShown(finds, wishes.foodSmall, this.short, her.at, this.range), big = foodShown(finds, wishes.foodBig, this.short, her.at, this.range);
     const moving = movingMarks({ within: now?.name ?? null, aims, neighbours: options.neighbours(), waypoints: this.waypoints }), { mapQuests, mapPins, mapFriends, mapShelters } = wishes;
     const signed = `${signature(moving)}|${signature(small)}|${signature(big)}|${mapQuests} ${mapPins} ${mapFriends} ${mapShelters} ${of} ${now?.name ?? ''} ${this.waypoints.active?.id ?? ''}`;
     if (signed === this.signed) return;
     this.signed = signed;
-    const rest = [...this.places, ...moving].filter((m) => isWanted(m, wishes)), laid = (food: readonly MapMark[]): readonly MapMark[] => [...food, ...rest].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+    const wanted = [...this.places, ...moving].filter((m) => isWanted(m, wishes)), under = new Set(wanted.map((m) => m.on)), rest = wanted.filter((m) => !under.has(m.id)), laid = (food: readonly MapMark[]): readonly MapMark[] => [...food.filter((m) => !under.has(m.id)), ...rest].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
     this.small = laid(small);
     this.big = laid(big);
     this.marked += 1;
@@ -192,10 +195,26 @@ export class Maps {
   }
 
   /**
-   * The land in a view with north up, with what she doesn't know laid over it. `sharp`: dots of the canvas to a point. What is missing of it is
+   * The land in a view, with what she doesn't know laid over it. `sharp`: dots of the canvas to a point. What is missing of it is
    * made by `work`. `whole`: it fills the screen, and the island's coast shows through what she doesn't know, as it does wherever she chooses a place on it.
    */
   land(ink: CanvasRenderingContext2D, view: MapView, sharp: number, fog: Fog, whole: boolean): void {
+    if (view.up === 0) {
+      this.flat(ink, view, sharp, fog, whole, null);
+      return;
+    }
+    // Turned, a larger piece of it is laid with north up on a sheet that is turned.
+    const side = Math.ceil(Math.hypot(view.wide, view.high));
+    ink.save();
+    ink.translate(view.wide / 2, view.high / 2);
+    ink.rotate((-view.up * Math.PI) / 180);
+    ink.translate(-side / 2, -side / 2);
+    this.flat(ink, { ...view, up: 0, wide: side, high: side }, sharp, fog, whole, view);
+    ink.restore();
+  }
+
+  /** `turned`: the view this is for, if that has another way up. */
+  private flat(ink: CanvasRenderingContext2D, view: MapView, sharp: number, fog: Fog, whole: boolean, turned: MapView | null): void {
     ink.fillStyle = `rgb(${UNKNOWN.join(', ')})`;
     ink.fillRect(0, 0, view.wide, view.high);
     const { picture } = this.island;
@@ -205,7 +224,7 @@ export class Maps {
       if (part !== null) ink.drawImage(picture, part.x, part.y, part.w, part.h, (part.x * cell - half - view.at.wx) / view.scale + view.wide / 2, (part.y * cell - half - view.at.wz) / view.scale + view.high / 2, part.w * size, part.h * size);
     }
     // From so far up the picture of the whole island is as fine as any piece of it.
-    if (view.scale <= COARSEST) this.tiles.lay(ink, view, sharp, whole);
+    if (view.scale <= COARSEST) this.tiles.lay(ink, view, sharp, whole, turned);
     const [from, to] = MAPS.veiled, thin = Math.min(1, Math.max(0, (Math.log(to) - Math.log(view.scale)) / (Math.log(to) - Math.log(from))));
     fog.lay(ink, view, this.known, (whole ? MAPS.veil.big : MAPS.veil.small) * thin);
     if (whole) fog.coast(ink, view);

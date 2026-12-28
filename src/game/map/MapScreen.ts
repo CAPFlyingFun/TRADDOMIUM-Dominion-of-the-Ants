@@ -12,7 +12,8 @@
  * to know is in `waypoints.ts`.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
-import { bearingTo } from '../controls/QuestMarks';
+import { bearingTo, turnTo } from '../controls/QuestMarks';
+import type { MineBox } from '../mine';
 import { lengthWords } from '../quest/words';
 import { MAPS } from '../settings';
 import { beaconOf } from '../travel/beacons';
@@ -28,6 +29,8 @@ import { bearingWords, centred, isDrag, lookAt, panned, resized, scaleBar, wides
 
 export interface MapScreenOptions {
   readonly maps: Maps;
+  /** How she wants it: what is up, and how she herself is shown. */
+  readonly mine: MineBox;
   /** Off she goes, to the place of this name. */
   readonly onTravel: (to: string) => void;
   /** Back to the game. */
@@ -54,6 +57,8 @@ interface Picked {
 
 /** A tap means the nearest mark that is no farther from it than this, points. */
 const REACH = 24;
+/** The middle of a pin is so far over the place it stands on, points. */
+const PIN_UP = 17;
 /** The scale takes no more points than this. And it opens as near as this, cm to a point, outside and in a nest, where it can be so near and so far. */
 const BAR = 130, OPENS = 5, NEST = Object.freeze({ opens: 0.16, closest: 0.03, widest: 0.5 });
 /** From how far out, cm to a point: the names of nests and beacons are left off, and those of regions take their place; and other nests than her own aren't shown. */
@@ -65,6 +70,11 @@ const AT_HER = 18;
 const FONT = '650 12px system-ui, sans-serif', REGION_FONT = '700 11.5px system-ui, sans-serif';
 /** Seconds between two looks at whether she can travel. */
 const ASKS = 0.25;
+/** How quickly it goes round when something else is to be up, 1/s. */
+const TURNS = 11;
+/** A waypoint that is set on one of these stands in its place. The others go away, or are somebody. */
+const lasts = (mark: MapMark | null): boolean => mark !== null && ['home', 'nest', 'beacon', 'landmark', 'resource'].includes(mark.kind);
+const isHome = (id: string, home: string | null): boolean => home !== null && id.split(' ')[0] === home;
 /** The most dots the canvas may have to a point. */
 const sharpOf = (): number => Math.min(MAPS.dots.big, window.devicePixelRatio || 1);
 
@@ -74,11 +84,14 @@ export function howFar(from: WorldPoint, to: WorldPoint): string {
   return !Number.isFinite(far) ? '' : far < 1 ? 'Here' : `${lengthWords(far)} · ${bearingWords(bearingTo(from, to))}`;
 }
 
+/** Somebody walking about counts as so much farther off, points: five of them on her nest, and the nest could hardly be hit. */
+const WALKER = 14;
+
 /** The mark a tap means, or null: the place itself. */
 export function meant(marks: readonly MapMark[], view: MapView, x: number, y: number): MapMark | null {
   let best: MapMark | null = null, least = REACH;
   for (const m of marks) {
-    const p = onMap(view, m.at.wx, m.at.wz), far = Math.hypot(p.x - x, p.y - (m.kind === 'waypoint' ? 9 : 0) - y);
+    const p = onMap(view, m.at.wx, m.at.wz), off = Math.hypot(p.x - x, p.y - (m.kind === 'waypoint' ? PIN_UP : 0) - y), far = off > REACH || (m.kind !== 'colony' && m.kind !== 'ally') ? off : Math.min(REACH, off + WALKER);
     if (far > least || (far === least && best !== null && ORDER[m.kind] < ORDER[best.kind])) continue;
     best = m;
     least = far;
@@ -97,6 +110,10 @@ export class MapScreen {
   private readonly where: HTMLElement;
   private readonly bar: HTMLElement;
   private readonly swap: HTMLButtonElement;
+  /** North up or the way she looks up, and the needle in it that shows where north is. */
+  private readonly needle: HTMLButtonElement;
+  private needled = NaN;
+  private trackWas: boolean | null = null;
   private readonly fog = new Fog();
   private readonly nest = new NestPicture();
   private view: MapView = lookAt(world(0, 0), OPENS, 0, 0);
@@ -127,7 +144,7 @@ export class MapScreen {
     const button = (name: string, label: string, icon: string): string => `<button type="button" class="bigmap-round bigmap-${name}" aria-label="${label}">${icon}</button>`;
     element.innerHTML = `
       <header>${button('close', 'Close the map', MAP_ICONS.close)}<p class="bigmap-where" role="status"></p></header>
-      <div class="bigmap-tools">${button('nearer', 'Nearer', MAP_ICONS.nearer)}${button('farther', 'Farther', MAP_ICONS.farther)}${button('me', 'Where you are', MAP_ICONS.me)}${button('swap', '', '')}</div>
+      <div class="bigmap-tools">${button('nearer', 'Nearer', MAP_ICONS.nearer)}${button('farther', 'Farther', MAP_ICONS.farther)}${button('me', 'Where you are', MAP_ICONS.me)}${button('up', '', MAP_ICONS.compass)}${button('swap', '', '')}</div>
       <p class="bigmap-scale"><b></b><i></i></p>
       <div class="bigmap-card" hidden></div>`;
     element.prepend(canvas);
@@ -136,6 +153,8 @@ export class MapScreen {
     this.where = find('where');
     this.bar = find('scale');
     this.swap = find('swap');
+    this.needle = find('up');
+    this.needle.addEventListener('click', () => options.mine.change({ bigUp: this.tracks ? 'north' : 'heading' }));
     find('close').addEventListener('click', () => options.onResume());
     find('nearer').addEventListener('click', () => this.go(1 / MAPS.step));
     find('farther').addEventListener('click', () => this.go(MAPS.step));
@@ -176,11 +195,12 @@ export class MapScreen {
     if (this.swap.hidden !== (maps.within === null)) this.swap.hidden = maps.within === null;
     this.fit();
     this.slide(dt);
+    this.rotate(dt);
     this.asked += dt;
     if (this.picked !== null && this.asked > ASKS) this.tell();
     const { bare, still, moving } = MAPS.open, may = maps.tiles.bare ? bare : this.fingers.size > 0 || this.glide !== null ? moving : still;
     if (!this.below && (maps.work(performance.now() + may, true) || maps.tiles.coming)) this.dirty = true;
-    const { her: { shown: at, facing } } = maps, now = `${maps.marked} ${maps.sprites.version} ${maps.known.versions.island} ${maps.known.versions.ground} ${maps.known.versions.nests} ${Math.round(at.wx / this.view.scale)} ${Math.round(at.wz / this.view.scale)} ${Math.round(facing)}`;
+    const { her: { shown: at, facing, looks } } = maps, live = this.options.mine.now.herBig === 'ant' ? maps.live?.version ?? 0 : 0, now = `${maps.marked} ${maps.sprites.version} ${maps.known.versions.island} ${maps.known.versions.ground} ${maps.known.versions.nests} ${Math.round(at.wx / this.view.scale)} ${Math.round(at.wz / this.view.scale)} ${Math.round(facing)} ${Math.round(looks)} ${live} ${this.options.mine.now.herBig}`;
     if (!this.dirty && now === this.seen) return;
     this.seen = now;
     this.dirty = false;
@@ -194,6 +214,27 @@ export class MapScreen {
 
   // ---- Where it looks ----------------------------------------------------------------
 
+  private get tracks(): boolean {
+    return this.options.mine.now.bigUp === 'heading';
+  }
+
+  /** The top of it goes round to where it should be, quickly but so that the eye can follow. */
+  private rotate(dt: number): void {
+    const { tracks, view, needle } = this, to = tracks ? this.options.maps.her.looks : 0, left = turnTo(view.up, to);
+    if (left !== 0) {
+      const up = Math.abs(left) < 0.3 ? to : (view.up + left * (1 - Math.exp(-dt * TURNS)) + 360) % 360;
+      this.look({ ...view, up });
+    }
+    if (this.trackWas !== tracks) {
+      this.trackWas = tracks;
+      needle.setAttribute('aria-label', tracks ? 'Track up. Turn north up' : 'North up. Turn the way you look up');
+      needle.classList.toggle('is-on', tracks);
+    }
+    if (this.view.up === this.needled) return;
+    this.needled = this.view.up;
+    (needle.firstElementChild as SVGElement).style.transform = `rotate(${(-this.view.up).toFixed(1)}deg)`;
+  }
+
   /** The nest, or the land over it. */
   private turn(below: boolean): void {
     const { maps } = this.options, { within, her } = maps;
@@ -201,8 +242,8 @@ export class MapScreen {
     this.pick(null);
     this.glide = null;
     this.fit();
-    const { wide, high } = this.view, { within: nest } = maps;
-    this.view = this.below && nest !== null ? { at: nest.at, scale: NEST.opens, up: 0, wide, high } : lookAt(her.shown, OPENS, wide, high);
+    const { wide, high } = this.view, { within: nest } = maps, up = this.tracks ? her.looks : 0;
+    this.view = this.below && nest !== null ? { at: nest.at, scale: NEST.opens, up, wide, high } : lookAt(her.shown, OPENS, wide, high, up);
     this.swap.innerHTML = this.below ? MAP_ICONS.land : MAP_ICONS.nest;
     this.swap.setAttribute('aria-label', this.below ? 'The land outside' : 'The nest');
     this.dirty = true;
@@ -329,7 +370,7 @@ export class MapScreen {
     switch (what) {
       case 'close': this.pick(null); break;
       case 'set': {
-        const made = waypoints.add(picked.at, picked.height, picked.mark === null || picked.mark.kind === 'quest' ? '' : picked.mark.name), mark = waypoints.marks.find((m) => m.id === made?.id);
+        const made = waypoints.add(picked.at, picked.height, picked.mark === null || picked.mark.kind === 'quest' ? '' : picked.mark.name, lasts(picked.mark) ? picked.mark : null), mark = waypoints.marks.find((m) => m.id === made?.id);
         if (mark !== undefined) this.pick({ mark, at: mark.at, height: mark.height });
         break;
       }
@@ -358,6 +399,8 @@ export class MapScreen {
   private get goal(): string | null {
     const { mark } = this.picked ?? {};
     if (mark === null || mark === undefined) return null;
+    // A waypoint on her nest or a beacon stands in its place, and she can go there all the same.
+    if (mark.kind === 'waypoint') return mark.on == null ? null : beaconOf(mark.on) !== null ? mark.on : isHome(mark.on, this.options.maps.options.home()) ? mark.on.split(' ')[0] : null;
     if (mark.kind === 'beacon' && beaconOf(mark.id) !== null) return mark.id;
     return mark.kind === 'home' ? mark.id.split(' ')[0] : null;
   }
@@ -407,7 +450,7 @@ export class MapScreen {
     if (ink === null || view.wide === 0) return;
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
     const marks = this.marks, id = this.picked?.mark?.id;
-    if (this.below && within !== null) this.nest.draw(ink, view, within, within.known, her, marks);
+    if (this.below && within !== null) this.nest.draw(ink, view, within, within.known, her, marks, (x, y) => this.drawHer(ink, x, y));
     else {
       maps.land(ink, view, sharp, this.fog, true);
       const here = onMap(view, her.shown.wx, her.shown.wz), sorted = [...marks].sort((a, b) => Number(a.id === id) - Number(b.id === id) || ORDER[a.kind] - ORDER[b.kind]);
@@ -423,11 +466,17 @@ export class MapScreen {
       const size = view.scale < NAMED ? 1 : FAR;
       for (const { mark, x, y } of [...names].reverse()) sprites.mark(ink, mark, x, y, sharp, mark.kind === 'beacon' && mark.id !== id ? size : 1, mark.id === id || mark.id === waypoints.active?.id);
       const named = this.nameRegions(ink);
-      sprites.her(ink, here.x, here.y, her.facing, 1);
       if (this.picked !== null && this.picked.mark === null) this.ring(ink, onMap(view, this.picked.at.wx, this.picked.at.wz));
       this.name(ink, names, id, named);
+      // Over the names too: she is what one looks for first.
+      this.drawHer(ink, here.x, here.y);
     }
     this.place();
+  }
+
+  private drawHer(ink: CanvasRenderingContext2D, x: number, y: number): void {
+    const { maps: { her, live, sprites }, mine } = this.options, { up } = this.view;
+    sprites.her(ink, x, y, her.facing - up, her.looks - up, 1, mine.now.herBig, live?.picture ?? null);
   }
 
   /** The names of regions she has been in, each over its beacon. Where two would lie on one another the one nearer to her is said. */
@@ -451,7 +500,7 @@ export class MapScreen {
     const named = at.filter(({ mark: { id, kind } }) => id === picked || kind === 'home' || kind === 'quest' || kind === 'waypoint' || (view.scale < NAMED && kind !== 'resource'));
     ink.font = FONT;
     for (const { mark, x, y } of named) {
-      const to = { name: mark.name, x, y: y + (mark.kind === 'waypoint' ? 9 : 22), w: ink.measureText(mark.name).width };
+      const to = { name: mark.name, x, y: y + (mark.kind === 'waypoint' ? 11 : 22), w: ink.measureText(mark.name).width };
       if (done.some((o) => overlaps(o, to))) continue;
       done.push(to);
       words(ink, mark.name, x, to.y, FONT);

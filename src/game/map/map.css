@@ -37,6 +37,8 @@
 .panel .bigmap-round[hidden] { display: none; }
 .bigmap-round svg { width: 23px; height: 23px; }
 .panel .bigmap-round:active { background: var(--ember); border-color: #ffd29a; color: #24150a; }
+.bigmap-up svg { transition: none; }
+.panel .bigmap-up.is-on { border-color: var(--ember); }
 .bigmap-tools { position: absolute; right: calc(12px + var(--safe-r)); top: calc(10px + var(--safe-t)); display: flex; flex-direction: column; gap: 9px; }
 .bigmap-scale { position: absolute; left: calc(16px + var(--safe-l)); bottom: calc(10px + var(--safe-b)); margin: 0; pointer-events: none; filter: drop-shadow(0 0 1.5px rgba(13, 8, 3, 0.95)) drop-shadow(0 1px 1px rgba(13, 8, 3, 0.8)); }
 .bigmap-scale b { display: block; font-size: 12.5px; line-height: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -44,6 +44,11 @@ const DRAWN = {
     across('t', [0, '#d9fff4'], [0.45, '#5fd0b8'], [1, '#1f7f74']),
     '<ellipse cx="16" cy="27.4" rx="9.600" ry="3" fill="none" stroke="#7be3cd" stroke-width="1.600" opacity=".8"/><path d="M16 27C10.400 20.200 6.800 16.400 6.800 11.200a9.200 9.200 0 0 1 18.400 0C25.200 16.400 21.600 20.200 16 27Z" fill="url(#t)" stroke="#0f4f48" stroke-width="1.200" stroke-linejoin="round"/><circle cx="16" cy="11.200" r="3.700" fill="#0f4f48"/><path d="M10.200 9.600a6.200 6.200 0 0 1 3.600-4" fill="none" stroke="#f2fffb" stroke-width="1.600" stroke-linecap="round" opacity=".85"/>',
   ),
+  /** A pheromone beacon: a stone with a drop of resin on it, and the scent that rises from it. */
+  beacon: svg(
+    ball('b', [0, '#fff0c4'], [0.4, '#ffbf5a'], [1, '#b06a14']) + down('k', [0, '#a89a88'], [1, '#54483c']),
+    '<path d="M5 28.500c.6-5 5-8.300 11-8.300s10.400 3.300 11 8.300Z" fill="url(#k)" stroke="#2c241c" stroke-width="1.100" stroke-linejoin="round"/><circle cx="16" cy="18.500" r="4.600" fill="url(#b)" stroke="#7a4408" stroke-width="1"/><path d="M9.200 13.400a8.400 8.400 0 0 1 13.600 0M5.400 9.600a13.400 13.400 0 0 1 21.200 0" fill="none" stroke="#ffcf7a" stroke-width="2.200" stroke-linecap="round"/>',
+  ),
   /** An earthworm, curled, with its pale belt. */
   prey: svg(
     across('e', [0, '#f0a898'], [0.45, '#c06a5c'], [1, '#6e2f30']),

@@ -102,7 +102,7 @@ export class NestPicture {
   /** How often the kept picture was made, for tests and probes. */
   made = 0;
 
-  draw(ctx: CanvasRenderingContext2D, view: MapView, nest: MapNest, known: NestKnown, her: MapHer | null, marks: readonly MapMark[]): void {
+  draw(ctx: CanvasRenderingContext2D, view: MapView, nest: MapNest, known: NestKnown, her: MapHer | null, marks: readonly MapMark[], drawHer: ((x: number, y: number) => void) | null = null): void {
     const { plan, base } = nest;
     if (this.plan !== plan) this.begin(plan);
     const level = her === null ? null : Math.round((her.height - base + MIDDLE) / NEST_MAP.step) * NEST_MAP.step;
@@ -116,7 +116,7 @@ export class NestPicture {
     this.rooms(ctx, view, nest, known, level, her, here, taken);
     for (const out of outs) this.mouth(ctx, view, out, taken);
     for (const mark of here) this.mark(ctx, view, mark, her);
-    if (her !== null) this.arrow(ctx, view, her);
+    if (her !== null) this.arrow(ctx, view, her, drawHer);
     ctx.restore();
   }
 
@@ -374,7 +374,8 @@ export class NestPicture {
     return image.complete && image.naturalWidth > 0 ? image : null;
   }
 
-  private arrow(ctx: CanvasRenderingContext2D, view: MapView, { at, facing }: MapHer): void {
+  /** `drawHer`: how she is shown on the map this is on, or null: the arrow. */
+  private arrow(ctx: CanvasRenderingContext2D, view: MapView, { at, facing }: MapHer, drawHer: ((x: number, y: number) => void) | null): void {
     const { went } = this, x = went === null ? 0 : at.wx - went.at.wx, z = went === null ? 0 : at.wz - went.at.wz;
     if (went === null || Math.hypot(x, z) > 0.4) this.went = { at, facing: went === null || Math.hypot(x, z) > 20 ? went?.facing ?? null : (Math.atan2(x, -z) * 180) / Math.PI };
     // On a map that turns with her she always looks up.
@@ -387,6 +388,11 @@ export class NestPicture {
     glow.addColorStop(1, 'rgba(255, 246, 220, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(-15, -15, 30, 30);
+    if (drawHer !== null) {
+      ctx.restore();
+      drawHer(spot.x, spot.y);
+      return;
+    }
     ctx.rotate(((looks - view.up) * Math.PI) / 180);
     ctx.beginPath();
     ctx.moveTo(0, -8.5);

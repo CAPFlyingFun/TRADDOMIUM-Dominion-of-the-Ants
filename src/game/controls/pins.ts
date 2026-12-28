@@ -12,8 +12,8 @@ import type { QuestRow } from '../quest/view';
 const KEPT_AS = 'quests';
 /** The most there is room for. */
 export const MOST_PINNED = 3;
-/** The most places the compass shows: one for each of them, and what she is after in a fight. */
-export const MOST_SHOWN = MOST_PINNED + 1;
+/** The most places the compass shows: one for each of them, what she is after in a fight, and a place she has marked herself. */
+export const MOST_SHOWN = MOST_PINNED + 2;
 
 interface Kept {
   /** Folded to a small mark. */

@@ -79,7 +79,7 @@ export class Panel {
     this.settings = new SettingsScreen({ ...options, ...ways });
     this.journal = new JournalScreen({ pins: options.pins, onPinned: options.onPinned, ...ways });
     this.travel = new TravelPage({ onTravel: options.onTravel, noTravel: options.noTravel, onResume: ways.onResume });
-    this.map = options.maps === undefined ? null : new MapScreen({ maps: options.maps, onTravel: options.onTravel, onResume: ways.onResume });
+    this.map = options.maps === undefined ? null : new MapScreen({ maps: options.maps, mine, onTravel: options.onTravel, onResume: ways.onResume });
     this.abilities = options.loadout === undefined ? null : new AbilitiesPage({ ...options.loadout, ...ways });
     element.append(this.settings.element, this.journal.element, this.travel.element);
     for (const page of [this.map, this.abilities]) if (page !== null) element.append(page.element);
@@ -102,6 +102,10 @@ export class Panel {
 
   get isOpen(): boolean {
     return !this.element.hidden;
+  }
+
+  get mapOpen(): boolean {
+    return this.isOpen && this.map !== null && !this.map.element.hidden;
   }
 
   /** Nothing of the game is to be seen behind it. */

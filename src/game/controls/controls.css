@@ -425,6 +425,12 @@
 .hud-marks .is-first b { transform: scale(0.8); }
 .hud-marks b svg { width: 100%; height: 100%; fill: rgba(34, 22, 13, 0.95); stroke: currentColor; stroke-width: 1.9; }
 .hud-marks img { position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; }
+/* A place she has marked: the pin it is on her maps. */
+.hud-marks .is-pin { bottom: -13px; width: 24px; height: 30px; margin-left: -12px; transform-origin: 50% 70%; }
+.hud-marks .is-pin svg { fill: currentColor; stroke: #3a1c55; stroke-width: 1.3; }
+.is-pin circle, .hud-aim circle { fill: #3a1c55; stroke: none; }
+.hud-marks .is-pin img { top: 11px; width: 13.4px; height: 13.4px; margin: -6.7px 0 0 -6.7px; }
+.hud-aim svg { flex: none; display: block; fill: currentColor; stroke: #3a1c55; stroke-width: 1.3; width: 12px; height: 15px; overflow: visible; }
 /* Which way to turn for the one with the tag: beside its badge, outside the compass. */
 .hud-marks i > svg { display: none; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 9px; overflow: visible; stroke: rgba(20, 12, 6, 0.9); stroke-width: 2.4; stroke-linejoin: round; paint-order: stroke; }
 .hud-marks .is-left > svg { display: block; margin-left: -28px; transform: rotate(90deg); }

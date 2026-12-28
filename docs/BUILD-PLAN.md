@@ -134,8 +134,9 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.66 Bars at the bottom** | The new design is the Standard, for the right and the left hand; the old one can be picked, and every layout that was changed or saved looks as before | Joshua, December 27 |
 | **v3.0.67 Edit controls, and the stick** | What the editor shows is what the game shows, pieces may lie on one another, a grid to snap to, Joshua's own layout as the Standard, and a joystick that is fixed or floating | Joshua, December 27 |
 | **v3.0.68 A map without squares** | On iPhones the squares of the map showed each other’s ground; now each shows its own. Twice as sharp, trees and crowns instead of blocks, the same colours from one zoom to the next, a smooth coast, squares that come in gently, nothing else drawn behind the big map, and her arrow in the middle of the tree or stone she is on | Joshua, December 27 |
-| **v3.0.69 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
-| **v3.0.70 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
+| **v3.0.69 The live ant on the maps** | She herself from above, moving as she does, with a cone for where the camera looks; or an arrow for either. North up or track up for each map. A tracked place is on the compass too, as the same pin with the same picture | Joshua, December 28 |
+| **v3.0.70 World ants** | Flyers that fly with you, small insects to carry, the insects the same for everyone in a room, resting burrows, and quests in every region that come again | |
+| **v3.0.71 First playable** | Stats page, reconnecting, and the whole list below tested with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 

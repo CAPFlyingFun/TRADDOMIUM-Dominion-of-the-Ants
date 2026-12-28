@@ -28,10 +28,10 @@ const q = <E extends HTMLElement>(what: string): E => document.querySelector(wha
 const press = (what: string): void => q(`[data-do="${what}"]`).click();
 const card = (): string => q('.bigmap-card').textContent ?? '';
 
-function update(more: Partial<HudFrame> = {}): void {
+function update(more: Partial<HudFrame> = {}, looks = 0): void {
   clock += 100;
   const body = newBody('worker', HOME, 0);
-  maps.update({ body, looks: 0, aims: [], needs, shown: true }, 0.1);
+  maps.update({ body, looks, aims: [], needs, shown: true }, 0.1);
   hud.update({
     body, life: { ...grownLife('a1', 'worker'), home: 'n:0' }, end: null, topSpeed: 18, place: '', clock: '', link: { state: 'solo', players: 1, roundTripMs: null, refused: 0 }, fps: 60, slowest: 60, sharpness: '',
     triangles: { seen: 0, shade: 0 }, loadingSquares: 0, arrived: 1, ...more,
@@ -101,7 +101,7 @@ describe('the small map', () => {
     q('.hud-menu').click();
     q('.panel-map').click();
     expect(q('.bigmap').hidden).toBe(false);
-    expect(readMine({ minimap: 'no', mapShape: 'star', mapUp: 4 })).toMatchObject({ minimap: true, mapShape: 'square', mapUp: 'north' });
+    expect(readMine({ minimap: 'no', mapShape: 'star', mapUp: 4, bigUp: 'south', herSmall: 'cat', herBig: 'look' })).toMatchObject({ minimap: true, mapShape: 'square', mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'look' });
   });
   it('is a piece of the layout, and stands elsewhere where she has put something in its place', () => {
     expect(layout.items.some((i) => i.id === 'map')).toBe(true);
@@ -166,7 +166,68 @@ describe('a tap on the big map', () => {
     const mark = (id: string, wx: number, kind: MapMark['kind'] = 'nest'): MapMark => ({ id, kind, at: world(wx, 0), height: 0, name: id, tint: '', picture: null, within: null }), view = lookAt(world(0, 0), 1, 932, 430);
     expect(meant([mark('a', 0), mark('b', 30)], view, 466 + 21, 215)?.id).toBe('b');
     expect(meant([mark('a', 0)], view, 466 + 30, 215)).toBeNull();
-    expect(meant([mark('w', 0, 'waypoint'), mark('n', 0)], view, 466, 207)?.id).toBe('w');
+    expect(meant([mark('w', 0, 'waypoint'), mark('n', 0)], view, 466, 200)?.id).toBe('w');
+    // Her nestmates walk about on her nest: a tap there is still for the nest, and one beside it for them.
+    const crowd = [mark('h', 0, 'home'), mark('a', 6, 'colony'), mark('b', -5, 'colony')];
+    expect([meant(crowd, view, 466 + 6, 215)?.id, meant(crowd, view, 466 - 5, 215)?.id]).toEqual(['h', 'h']);
+    expect(meant([mark('h', 0, 'home'), mark('a', 22, 'colony')], view, 466 + 22, 215)?.id).toBe('a');
+    expect(meant([mark('a', 0, 'ally')], view, 466 + 20, 215)?.id).toBe('a');
+  });
+});
+
+describe('what is at the top of the big map', () => {
+  const settle = (looks: number): void => {
+    for (let k = 0; k < 20; k += 1) update({}, looks);
+  };
+  const needle = (): string => (q('.bigmap-up').firstElementChild as SVGElement).style.transform;
+  beforeEach(() => {
+    q('.hud-map').click();
+    settle(90);
+  });
+
+  it('is north, or the way she looks, and the needle still points north', () => {
+    expect([mine.now.bigUp, needle(), q('.bigmap-up').getAttribute('aria-label')]).toEqual(['north', 'rotate(0.0deg)', 'North up. Turn the way you look up']);
+    q('.bigmap-up').click();
+    settle(90);
+    expect([mine.now.bigUp, needle(), q('.bigmap-up').classList.contains('is-on')]).toEqual(['heading', 'rotate(-90.0deg)', true]);
+    settle(350);
+    expect(needle()).toBe('rotate(-350.0deg)');
+    q('.bigmap-up').click();
+    settle(350);
+    expect([mine.now.bigUp, needle()]).toEqual(['north', 'rotate(0.0deg)']);
+  });
+
+  it('doesn’t change what a finger means: up is where she looks, and a tap is still the place under it', () => {
+    q('.bigmap-up').click();
+    settle(90);
+    finger([WIDE / 2, HIGH / 2 - 100]);
+    press('set');
+    const { at } = maps.waypoints.active!;
+    expect([at.wx - HOME.wx, at.wz - HOME.wz]).toEqual([expect.closeTo(500, 3), expect.closeTo(0, 3)]);
+  });
+});
+
+describe('a waypoint on her nest', () => {
+  beforeEach(() => {
+    q('.hud-map').click();
+    update();
+    finger(spot(maps.big.find((m) => m.kind === 'home')!.at));
+    press('set');
+    for (let k = 0; k < 4; k += 1) update();
+  });
+
+  it('is the nest with a pin on it, and stands in its place on both maps', () => {
+    expect(maps.waypoints.active).toMatchObject({ name: 'Home', on: 'n:0', picture: 'mouth' });
+    for (const marks of [maps.small, maps.big]) expect(marks.filter((m) => m.name === 'Home').map((m) => [m.kind, m.picture])).toEqual([['waypoint', 'mouth']]);
+    press('remove');
+    for (let k = 0; k < 4; k += 1) update();
+    expect(maps.big.filter((m) => m.name === 'Home').map((m) => m.kind)).toEqual(['home']);
+  });
+
+  it('can be travelled to all the same', () => {
+    press('travel');
+    press('go');
+    expect(asked).toEqual(['n:0']);
   });
 });
 

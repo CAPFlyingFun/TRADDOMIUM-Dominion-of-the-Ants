@@ -10,7 +10,7 @@
 import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
 import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
-import { CANDIDATES, FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
+import { CANDIDATES, FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, HER_SHOWN, type HerShown, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
 import { heardWords } from '../sound/heard';
 import { SETTING_SPECS, SHARPNESS_AUTO, type SettingsBox } from '../settings';
@@ -88,7 +88,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
   sound: ['ambience'],
-  controls: ['lock', 'buttons', 'screen', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'mapUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'],
+  controls: ['lock', 'buttons', 'screen', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'herSmall', 'herBig', 'mapUp', 'bigUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'],
 };
 
 const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings', keys: 'Keyboard and mouse' };
@@ -443,18 +443,23 @@ export class SettingsScreen {
   private buildMaps(into: HTMLElement): void {
     const { mine } = this.options;
     const map = new Switch('Minimap', (on) => mine.change({ minimap: on }), 'What lies around you. Tap it for the big map, which is in the menu too. Edit controls moves it and changes its size.');
-    const shape = new Choices<MapShape>('Shape', MAP_SHAPES, (id) => mine.change({ mapShape: id })), up = new Choices<MapUp>('Top of the minimap', MAP_UPS, (id) => mine.change({ mapUp: id }));
+    const shape = new Choices<MapShape>('Shape', MAP_SHAPES, (id) => mine.change({ mapShape: id })), up = new Choices<MapUp>('Minimap direction', MAP_UPS, (id) => mine.change({ mapUp: id }), 'Track up: the way your camera looks is at the top.'), bigUp = new Choices<MapUp>('Big map direction', MAP_UPS, (id) => mine.change({ bigUp: id }), 'The compass button on the map changes it too.');
+    const HER = 'Ant + camera: your own ant, seen live from above, and a cone for where the camera looks.';
+    const her = new Choices<HerShown>('You on the minimap', HER_SHOWN, (id) => mine.change({ herSmall: id }), HER), bigHer = new Choices<HerShown>('You on the big map', HER_SHOWN, (id) => mine.change({ herBig: id }));
     const FOOD = 'Smart: when supplies are low. Nearby: what you’ve found within the minimap’s range. All: everything you’ve found.';
     const small = new Choices<FoodShown>('Food and water, minimap', FOOD_SHOWN, (id) => mine.change({ foodSmall: id }), FOOD), big = new Choices<FoodShown>('Food and water, big map', FOOD_SHOWN, (id) => mine.change({ foodBig: id }), 'The same, for the big map.');
     this.shows.push((s) => {
       map.show(s.minimap);
       shape.show(s.mapShape);
       up.show(s.mapUp);
+      bigUp.show(s.bigUp);
+      her.show(s.herSmall);
+      bigHer.show(s.herBig);
       small.show(s.foodSmall);
       big.show(s.foodBig);
-      up.element.hidden = shape.element.hidden = small.element.hidden = !s.minimap;
+      up.element.hidden = her.element.hidden = shape.element.hidden = small.element.hidden = !s.minimap;
     });
-    into.append(heading('Maps'), map.element, shape.element, up.element, small.element, big.element);
+    into.append(heading('Maps'), map.element, shape.element, her.element, bigHer.element, up.element, bigUp.element, small.element, big.element);
     for (const [id, label, words] of [['mapQuests', 'Quest targets', ''], ['mapPins', 'Waypoints', ''], ['mapFriends', 'Friends', 'Your nestmates. Nobody else is ever on the map.'], ['mapShelters', 'Nests', 'Your own, and those you’ve found.']] as const) {
       const row = new Switch(label, (on) => mine.change({ [id]: on }), words);
       this.shows.push((s) => row.show(s[id]));

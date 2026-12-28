@@ -50,6 +50,8 @@ export interface MapMark {
   readonly picture: Painted | null;
   /** The nest it is in, by name, or null: outside. */
   readonly within: string | null;
+  /** A waypoint's: the mark it was set on, by id. It stands in the place of that one. */
+  readonly on?: string | null;
 }
 
 /** What she knows of one nest. Pieces are named by what they are in its plan (`nest/plan.ts`). */

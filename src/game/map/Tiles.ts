@@ -17,7 +17,7 @@ import { cellKey, distanceToCell, type ObjectCellId } from '../../engine/world/o
 import { populateCell, type CellPopulation, type FamilyBatch } from '../../engine/world/objects/populate';
 import { WORLD_SEED } from '../../engine/world/objects/seed';
 import { MAPS } from '../settings';
-import { offMap, type MapView } from './contract';
+import { offMap, onMap, type MapView } from './contract';
 import { GroundPainter, type Land, type Piece } from './ground';
 import { cellsOf, CROWNS, drawFamily, farthest, MAJORS, MINORS, type Square } from './plants';
 
@@ -123,18 +123,26 @@ export class Tiles {
 
   /**
    * Lays down what there is of the ground in a view, and remembers what is missing. The canvas has `sharp` dots to a point, and every edge comes to lie on
-   * one of them, or the island would show between two pieces. Not for a view that is turned: that is done with the whole of it. A coarse picture of
+   * one of them, or the island would show between two pieces. The view has north up. `turned`: the one it is for, if that has another way up: then they lie a little over
+   * one another, for on a slant no edge comes to lie on a dot, and what is outside of it is left out. A coarse picture of
    * all of it is made first. `gently`: what is new comes in bit by bit, where that can be drawn in every frame.
    */
-  lay(ink: CanvasRenderingContext2D, view: MapView, sharp: number, gently: boolean): void {
+  lay(ink: CanvasRenderingContext2D, view: MapView, sharp: number, gently: boolean, turned: MapView | null = null): void {
     const level = levelFor(view.scale), trees = treesAt(level), nw = offMap(view, 0, 0), se = offMap(view, view.wide, view.high), long = SIDE * dotOf(level), now = performance.now();
     const x0 = Math.floor(nw.wx / long), x1 = Math.floor(se.wx / long), z0 = Math.floor(nw.wz / long), z1 = Math.floor(se.wz / long);
     const missing: (Wanted & { far: number })[] = [], first = new Map<string, Wanted & { far: number }>(), here: Tile[] = [], under = new Set<Tile>(), holes = new Set<string>();
     this.turn += 1;
     this.unripe = this.coming = this.bare = false;
+    const over = turned === null ? 0 : 1.4 / sharp, reach = (long / view.scale) * Math.SQRT1_2;
+    const isOut = (wx: number, wz: number): boolean => {
+      if (turned === null) return false;
+      const p = onMap(turned, wx, wz);
+      return p.x < -reach || p.y < -reach || p.x > turned.wide + reach || p.y > turned.high + reach;
+    };
     const shareOf = ({ born }: Tile): number => (born === 0 || !gently ? 1 : Math.min(1, (now - born) / COMES));
     for (let z = z0; z <= z1; z += 1) {
       for (let x = x0; x <= x1; x += 1) {
+        if (isOut((x + 0.5) * long, (z + 0.5) * long)) continue;
         const want = { level, x, z, trees }, tile = this.tiles.get(keyOf(want)), old = tile !== undefined && this.isOld(tile), far = Math.hypot((x + 0.5) * long - view.at.wx, (z + 0.5) * long - view.at.wz);
         if (tile === undefined || old) missing.push({ ...want, far });
         if (tile?.thin === true) this.unripe = true;
@@ -174,7 +182,7 @@ export class Tiles {
       if (share === 1) tile.born = 0;
       else this.coming = true;
       ink.globalAlpha = share;
-      ink.drawImage(tile.canvas, left, top, right - left, bottom - top);
+      ink.drawImage(tile.canvas, left, top, right - left + over, bottom - top + over);
     }
     ink.globalAlpha = 1;
     this.giveBack();

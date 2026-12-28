@@ -7,6 +7,9 @@ import { BUTTON } from './design';
 const svg = (inside: string, box = '0 0 24 24'): string => `<svg viewBox="${box}" aria-hidden="true">${inside}</svg>`;
 const line = (d: string, width = 2): string => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
+/** A pin, 24 by 30, its tip below: a place she has marked, on the maps and on the compass alike. In the middle of its head is what is there. */
+export const PIN = Object.freeze({ wide: 24, high: 30, path: 'M12 29.2C9.7 23.6 1.8 18.9 1.8 11a10.2 10.2 0 0 1 20.4 0C22.2 18.9 14.3 23.6 12 29.2Z', x: 12, y: 11, hole: 7.7, dot: 3.7, edge: '#3a1c55' });
+
 /** A hexagon with its corners taken off, filling a box this big. Wider than high, it has a flat side up. */
 export function hexagon(w: number, h: number): string {
   const e = 1, r = w - e, b = h - e;

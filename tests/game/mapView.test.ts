@@ -99,7 +99,7 @@ it('has a round length for its scale that fits, from centimetres to kilometres',
 });
 
 describe('whether there is anything to draw', () => {
-  const DOT = 1.25, frame = (more: Partial<Frame> = {}): Frame => ({ at: HOME, bearing: 90, up: 0, scale: 2.5, rest: 3, ...more });
+  const DOT = 1.25, frame = (more: Partial<Frame> = {}): Frame => ({ at: HOME, bearing: 90, looks: 90, up: 0, scale: 2.5, rest: 3, ...more });
   it('there is the first time, and never while nothing changes', () => {
     expect(worthDrawing(null, frame(), DOT)).toBe(true);
     expect(worthDrawing(frame(), frame(), DOT)).toBe(false);

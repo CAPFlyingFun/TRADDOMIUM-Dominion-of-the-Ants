@@ -7,6 +7,7 @@
  */
 import type { WorldPoint } from '../../engine/world/coords';
 import { lengthWords } from '../quest/words';
+import type { Painted } from '../controls/painted';
 import type { Seeks } from '../quest/view';
 
 /** `prey`: what she is after in a fight (`fight/`), and the way out of its tunnel. */
@@ -29,6 +30,8 @@ export interface Aim {
   readonly shape: MarkShape;
   /** What stands high over the ground is climbed to: where its stem or trunk comes out of it. Else null. */
   readonly foot: Standing | null;
+  /** It is no quest's: a place she marked herself and is on the way to, with what is there. On the compass alone, as the pin it is on her maps. */
+  readonly pin?: { readonly picture: Painted | null };
 }
 
 /** Water and food as their bars are. */

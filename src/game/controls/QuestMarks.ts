@@ -6,13 +6,16 @@
  *
  * In a nest the way isn't straight: there the badge stands where the tunnel leads next, and what is told is how far she still has to walk.
  *
+ * A place she has marked herself and is on the way to (`map/waypoints.ts`) is there as well, as the very pin it is on her maps.
+ *
  * What moves is as wide as the compass and moves by `transform`, so its own half is how far a mark may go.
  */
 import type { WorldPoint } from '../../engine/world/coords';
 import { nextOf, rangeWords, TINTS, type Aim, type Standing } from '../guide/aims';
 import { lengthWords } from '../quest/words';
 import type { Way } from '../trail/Trails';
-import { hexagon, ICONS } from './icons';
+import { WAYPOINT_TINT } from '../map/waypoints';
+import { hexagon, ICONS, PIN } from './icons';
 import { painted, type Painted } from './painted';
 import { MOST_SHOWN } from './pins';
 
@@ -36,8 +39,13 @@ const SAMPLE = { sort: 'water', shape: 'take', what: 'Dew', far: '85 cm' } as co
 
 /** What a badge is drawn on. */
 const PLATE = `<svg viewBox="0 0 24 26" aria-hidden="true"><path d="${hexagon(24, 26)}"/></svg>`;
-/** What stands for it: a way in or out looks like one, whatever lies behind it. */
-const pictureOf = ({ sort, shape }: Pick<Aim, 'sort' | 'shape'>): Painted => (shape === 'mouth' ? 'mouth' : sort);
+/** And a pin. In its head is a dark round with the picture of what is there, or a dot. */
+const PINNED = (picture: Painted | null): string => `<svg viewBox="0 0 ${PIN.wide} ${PIN.high}" aria-hidden="true"><path d="${PIN.path}"/><circle cx="${PIN.x}" cy="${PIN.y}" r="${picture === null ? PIN.dot : PIN.hole}"/></svg>`;
+/** What says how one looks. */
+type Look = Pick<Aim, 'sort' | 'shape' | 'pin'>;
+/** What stands for it: a way in or out looks like one, whatever lies behind it. Null: nothing but a pin. */
+const pictureOf = ({ sort, shape, pin }: Look): Painted | null => (pin !== undefined ? pin.picture : shape === 'mouth' ? 'mouth' : sort);
+const tintOf = ({ sort, pin }: Look): string => (pin !== undefined ? WAYPOINT_TINT : TINTS[sort]);
 const straight = (): null => null;
 /** The room that is kept for how far it is, in digits, so that the tag stays as wide while she walks: `85 cm`, `12.3 m`, and what is said behind it. */
 const roomFor = (far: string): number => (far.endsWith(' up') ? 7.4 : far.endsWith(' down') ? 9.3 : 5.4);
@@ -60,7 +68,7 @@ export class QuestMarks {
   private readonly picture = document.createElement('i');
   private readonly name = document.createElement('span');
   private readonly range = document.createElement('b');
-  private pictured: Painted | null = null;
+  private pictured: Painted | 'pin' | null = null;
   /** The quest the chip is about. */
   private quest = '';
   private what = '';
@@ -150,12 +158,12 @@ export class QuestMarks {
     mark.shown = NaN;
   }
 
-  private dress(mark: Mark, aim: Pick<Aim, 'sort' | 'shape'>): void {
-    const now = `${aim.sort} ${pictureOf(aim)}`;
+  private dress(mark: Mark, aim: Look): void {
+    const picture = pictureOf(aim), now = `${aim.pin === undefined ? aim.sort : 'pin'} ${picture}`;
     if (now === mark.dressed) return;
     mark.dressed = now;
-    mark.element.style.color = TINTS[aim.sort];
-    mark.element.innerHTML = `<b>${PLATE}${painted(pictureOf(aim))}</b>${ICONS.caret}`;
+    mark.element.style.color = tintOf(aim);
+    mark.element.innerHTML = `<b${aim.pin === undefined ? '' : ' class="is-pin"'}>${aim.pin === undefined ? PLATE : PINNED(picture)}${picture === null ? '' : painted(picture)}</b>${ICONS.caret}`;
   }
 
   /** The one with the tag is bigger, and has an arrow to the side she has to turn to. */
@@ -174,10 +182,10 @@ export class QuestMarks {
     if (aim !== undefined) this.write(aim, aim.what, far);
   }
 
-  private write({ sort, shape }: Pick<Aim, 'sort' | 'shape'>, what: string, far: string): void {
-    const { name, range, tag, picture } = this, seen = pictureOf({ sort, shape });
-    tag.style.color = TINTS[sort];
-    if (this.pictured !== seen) picture.innerHTML = painted(this.pictured = seen);
+  private write(aim: Look, what: string, far: string): void {
+    const { name, range, tag, picture } = this, seen = pictureOf(aim) ?? 'pin';
+    tag.style.color = tintOf(aim);
+    if (this.pictured !== seen) picture.innerHTML = (this.pictured = seen) === 'pin' ? PINNED(null) : painted(seen as Painted);
     name.textContent = what;
     range.textContent = far;
     range.style.minWidth = `${roomFor(far)}ch`;

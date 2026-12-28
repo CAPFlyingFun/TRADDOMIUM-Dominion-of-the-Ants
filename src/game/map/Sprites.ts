@@ -2,8 +2,10 @@
  * WHAT IS PUT ON A MAP over the ground: marks, names, and her. Every mark is drawn once as a small canvas and laid down as
  * that, for a phone draws a picture out of lines anew each time it is asked to.
  */
-import { hexagon } from '../controls/icons';
+import { hexagon, PIN } from '../controls/icons';
 import { PAINTED, type Painted } from '../controls/painted';
+import type { HerShown } from '../mine';
+import { MAPS } from '../settings';
 import type { MapMark } from './contract';
 
 type Ink = CanvasRenderingContext2D;
@@ -12,9 +14,13 @@ const PLATE = 'rgba(34, 22, 13, 0.95)', SHADE = 'rgba(13, 8, 3, 0.85)', CREAM = 
 const TAU = Math.PI * 2;
 
 /** How wide each is on the big map, points. The small one has them at a share of that. */
-const WIDE: Readonly<Record<MapMark['kind'], number>> = { home: 28, nest: 21, beacon: 22, quest: 26, resource: 15, colony: 11, ally: 11, waypoint: 24, landmark: 17, event: 30 };
+const WIDE: Readonly<Record<MapMark['kind'], number>> = { home: 28, nest: 21, beacon: 22, quest: 26, resource: 15, colony: 11, ally: 11, waypoint: 34, landmark: 17, event: 30 };
 /** What lies on top of what. */
 export const ORDER: Readonly<Record<MapMark['kind'], number>> = { resource: 0, landmark: 1, nest: 2, beacon: 3, colony: 4, ally: 5, home: 6, quest: 7, waypoint: 8, event: 9 };
+/** She is so long on the big map, points, and her picture so wide with it. */
+const LONG = 32, LIVE = LONG * MAPS.her.reach * 2;
+/** How wide the camera's cone is, degrees, and how far it reaches, points. */
+const CONE = { wide: 62, far: 46 } as const;
 /** Room round a mark for its shade, points. */
 const ROOM = 3;
 
@@ -31,8 +37,8 @@ export class Sprites {
   private readonly made = new Map<string, Sprite>();
   private readonly images = new Map<Painted, HTMLImageElement>();
 
-  /** `size`: 1 as on the big map. `chosen`: it is the one she is asked about, or on her way to. */
-  mark(ink: Ink, mark: MapMark, x: number, y: number, sharp: number, size = 1, chosen = false): void {
+  /** `size`: 1 as on the big map. `chosen`: it is the one she is asked about, or on her way to. `flat`: a pin lies with its middle there, for it isn't there but that way. */
+  mark(ink: Ink, mark: MapMark, x: number, y: number, sharp: number, size = 1, chosen = false, flat = false): void {
     const { kind, tint, picture } = mark, key = `${kind} ${tint} ${picture} ${sharp} ${size} ${chosen}`;
     let sprite = this.made.get(key);
     if (sprite === undefined) {
@@ -42,11 +48,47 @@ export class Sprites {
       sprite = { canvas: made.canvas, wide: wide + ROOM * 2, foot: kind === 'waypoint' ? wide / 2 : 0 };
       this.made.set(key, sprite);
     }
-    ink.drawImage(sprite.canvas, x - sprite.wide / 2, y - sprite.wide / 2 - sprite.foot, sprite.wide, sprite.wide);
+    ink.drawImage(sprite.canvas, x - sprite.wide / 2, y - sprite.wide / 2 - (flat ? 0 : sprite.foot), sprite.wide, sprite.wide);
   }
 
-  /** She herself, pointing the way she goes, degrees round from the top of the map. v0's dart: the notch in its tail is what makes it one. */
-  her(ink: Ink, x: number, y: number, turn: number, size: number): void {
+  /**
+   * She herself: from above as she is this moment (`HerCamera.ts`), with a cone the way the camera looks, or an arrow for one of the two.
+   * `goes` and `looks`: degrees round from the top of the map.
+   */
+  her(ink: Ink, x: number, y: number, goes: number, looks: number, size: number, as: HerShown, live: HTMLCanvasElement | null): void {
+    if (as !== 'ant') {
+      this.dart(ink, x, y, as === 'look' ? looks : goes, size);
+      return;
+    }
+    this.cone(ink, x, y, looks, size);
+    if (live === null) {
+      this.dart(ink, x, y, goes, size);
+      return;
+    }
+    const wide = LIVE * size;
+    ink.save();
+    ink.translate(x, y);
+    ink.rotate((goes * Math.PI) / 180);
+    ink.drawImage(live, -wide / 2, -wide / 2, wide, wide);
+    ink.restore();
+  }
+
+  /** What the camera sees of it, about: it looks this way. */
+  private cone(ink: Ink, x: number, y: number, turn: number, size: number): void {
+    const far = CONE.far * size, from = ((turn - 90) * Math.PI) / 180, half = (CONE.wide * Math.PI) / 360, light = ink.createRadialGradient(x, y, far * 0.12, x, y, far);
+    light.addColorStop(0, 'rgba(255, 238, 190, 0.78)');
+    light.addColorStop(0.55, 'rgba(255, 224, 150, 0.4)');
+    light.addColorStop(1, 'rgba(255, 214, 130, 0)');
+    ink.beginPath();
+    ink.moveTo(x, y);
+    ink.arc(x, y, far, from - half, from + half);
+    ink.closePath();
+    ink.fillStyle = light;
+    ink.fill();
+  }
+
+  /** An arrow. v0's dart: the notch in its tail is what makes it one. */
+  private dart(ink: Ink, x: number, y: number, turn: number, size: number): void {
     ink.save();
     ink.translate(x, y);
     ink.rotate((turn * Math.PI) / 180);
@@ -140,24 +182,24 @@ export class Sprites {
         }
         return true;
       case 'waypoint': {
-        // Its tip is the place.
-        const top = -r * 0.24, round = r * 0.66;
-        ink.beginPath();
-        ink.moveTo(0, r);
-        ink.bezierCurveTo(-r * 0.25, r * 0.45, -round, r * 0.2, -round, top);
-        ink.arc(0, top, round, Math.PI, 0);
-        ink.bezierCurveTo(round, r * 0.2, r * 0.25, r * 0.45, 0, r);
-        ink.closePath();
+        // Its tip is the place, and in its head is what is there.
+        const by = wide / PIN.high;
+        ink.save();
+        ink.scale(by, by);
+        ink.translate(-PIN.x, -PIN.high / 2);
+        const pin = new Path2D(PIN.path);
         ink.fillStyle = tint;
-        ink.fill();
+        ink.fill(pin);
         ink.shadowBlur = 0;
         ink.lineWidth = chosen ? 2.2 : 1.3;
-        ink.strokeStyle = chosen ? '#fff6e0' : '#3a1c55';
-        ink.stroke();
-        ink.fillStyle = '#3a1c55';
+        ink.strokeStyle = chosen ? '#fff6e0' : PIN.edge;
+        ink.stroke(pin);
+        ink.fillStyle = PIN.edge;
         ink.beginPath();
-        ink.arc(0, top, round * 0.42, 0, TAU);
+        ink.arc(PIN.x, PIN.y, image === null ? PIN.dot : PIN.hole, 0, TAU);
         ink.fill();
+        if (image !== null) ink.drawImage(image, PIN.x - PIN.hole * 0.86, PIN.y - PIN.hole * 0.86, PIN.hole * 1.72, PIN.hole * 1.72);
+        ink.restore();
         return true;
       }
       case 'colony': case 'ally':
