@@ -3,17 +3,23 @@
  *
  * A CHARACTER IS A PERSON IN A SAVE, known by her player id, and all that is true of her (level, growth, home, health) is in
  * there and nowhere else (`Host.save`). What is written here is only what a save doesn't know: the names of worlds, somebody
- * who has been made and hasn't hatched yet, the colour she wears, and the characters she has in rooms, whose lives are kept
+ * who has been made and hasn't hatched yet, what species each is of, and the characters she has in rooms, whose lives are kept
  * by the server.
  *
  * WHO WAS HERE BEFORE there was any of this (up to v3.0.50) had one ant in one world and wrote her name and kind on the start
  * screen. That world is the first one, and that ant is its first character. Nothing is moved or rewritten, so an older
  * version of the game would still find all of it.
+ *
+ * BEFORE THERE WERE SPECIES (up to v3.0.71) each had a colour, by character. Whoever has no species written down is of the one her colour has become
+ * (`speciesOfColour`), and nothing else about her changes. Those colours are left as they are and go on being written for
+ * new characters, so that an older version of the game shows them as they were.
  */
 import { isAntKindId, type AntKindId } from '../ants/kinds';
 import { isLook, type LookId } from '../ants/looks';
+import { isSpeciesId, SPECIES, speciesOfColour, type SpeciesId } from '../ants/species';
 import { FIRST_HOME, siteOf } from '../nest/catalog';
 import type { Life } from '../life/life';
+import type { RoomSave } from '../net/Host';
 import { limitsOf, MOST_ROOMS, MOST_WORLDS, NAME_LONG } from './limits';
 import { FIRST_WORLD, forgetGame, forgetPerson, peekGame } from './savedGame';
 import { forgetWorldSettings } from './savedWorld';
@@ -33,7 +39,10 @@ export interface Character {
   /** Her player id: what the host knows her by. */
   readonly id: string;
   readonly name: string;
+  /** Her caste. */
   readonly kind: AntKindId;
+  readonly speciesId: SpeciesId;
+  /** What she wears. For now always the colours of her species. */
   readonly look: LookId;
   /** The nest she lives in, or will come out in. */
   readonly nest: string;
@@ -57,7 +66,9 @@ interface Kept {
   readonly worlds: readonly OwnWorld[];
   /** By place (`placeKey`). */
   readonly made: Readonly<Record<string, readonly Made[]>>;
-  /** By character. */
+  /** By place and character (`herKey`): the same id can be one ant in a world and another in a room. */
+  readonly species: Readonly<Record<string, SpeciesId>>;
+  /** By character, from before there were species. */
   readonly looks: Readonly<Record<string, LookId>>;
   readonly rooms: readonly string[];
   /** By character. */
@@ -68,6 +79,7 @@ interface Kept {
 /** How many characters she may have there. */
 export const mostIn = (place: Place): number => limitsOf(place.mode === 'solo' ? 'own' : 'room').characters;
 export const placeKey = (place: Place): string => (place.mode === 'solo' ? place.world : `room:${place.room}`);
+const herKey = (place: Place, id: string): string => `${placeKey(place)}/${id}`;
 export const samePlace = (a: Place, b: Place): boolean => placeKey(a) === placeKey(b);
 /** The shelf on this phone that is hers there. */
 export const shelfName = (place: Place, id: string): string => (place.mode === 'solo' ? id : `${id}@${place.room}`);
@@ -129,17 +141,27 @@ export class Roster {
   charactersIn(place: Place): readonly Character[] {
     const made = this.kept.made[placeKey(place)] ?? [], born = place.mode === 'solo' ? peekGame(place.world)?.people ?? [] : [];
     const out = born.filter((p) => isPlayer(p.player)).map((p): Character => ({
-      id: p.player, name: made.find((m) => m.id === p.player)?.name ?? p.name, kind: p.ant, look: this.lookOf(p.player), nest: p.life?.home ?? FIRST_HOME, life: p.life ?? null, seenAt: p.seenAt, favourite: this.isFavourite(p.player),
+      id: p.player, name: made.find((m) => m.id === p.player)?.name ?? p.name, kind: p.ant, ...this.natureOf(place, p.player), nest: p.life?.home ?? FIRST_HOME, life: this.lifeOf(place, p), seenAt: p.seenAt, favourite: this.isFavourite(p.player),
     })).sort((a, b) => b.seenAt - a.seenAt);
-    return [...made.filter((m) => !out.some((c) => c.id === m.id)).map((m): Character => ({ ...m, look: this.lookOf(m.id), life: null, seenAt: 0, favourite: this.isFavourite(m.id) })), ...out];
+    return [...made.filter((m) => !out.some((c) => c.id === m.id)).map((m): Character => ({ ...m, ...this.natureOf(place, m.id), life: null, seenAt: 0, favourite: this.isFavourite(m.id) })), ...out];
   }
 
   characterIn(place: Place, id: string): Character | null {
     return this.charactersIn(place).find((c) => c.id === id) ?? null;
   }
 
-  lookOf(id: string): LookId {
-    return this.kept.looks[id] ?? 'natural';
+  private speciesOf(place: Place, id: string): SpeciesId {
+    return this.kept.species[herKey(place, id)] ?? speciesOfColour(this.kept.looks[id]);
+  }
+
+  private natureOf(place: Place, id: string): Pick<Character, 'speciesId' | 'look'> {
+    const speciesId = this.speciesOf(place, id);
+    return { speciesId, look: SPECIES[speciesId].look };
+  }
+
+  /** Her life as a save has it, whichever version of the game wrote that. */
+  private lifeOf(place: Place, { player, ant, life }: RoomSave['people'][number]): Life | null {
+    return life === undefined || life === null ? null : { ...life, caste: ant, speciesId: this.speciesOf(place, player) };
   }
 
   private isFavourite(id: string): boolean {
@@ -194,22 +216,27 @@ export class Roster {
   }
 
   /** Somebody new, who hatches when she is first played. Null: there is no room for another. */
-  add(place: Place, { name, kind, look, nest }: { readonly name: string; readonly kind: AntKindId; readonly look: LookId; readonly nest: string }): Character | null {
+  add(place: Place, { name, kind, speciesId, nest }: { readonly name: string; readonly kind: AntKindId; readonly speciesId: SpeciesId; readonly nest: string }): Character | null {
     const there = this.charactersIn(place);
     if (there.length >= mostIn(place)) return null;
     // The first in a room is whoever this phone always was there: the server may know her already.
     const id = place.mode === 'room' && there.length === 0 && !this.isTaken(this.eldest, place) ? this.eldest : freshId(), key = placeKey(place);
     const made: Made = { id, name: text(name) ?? 'Ant', kind, nest: siteOf(nest)?.name ?? FIRST_HOME };
-    this.write({ made: { ...this.kept.made, [key]: [...(this.kept.made[key] ?? []), made] }, looks: { ...this.kept.looks, [id]: look } });
-    return { ...made, look, life: null, seenAt: 0, favourite: false };
+    const { look } = SPECIES[speciesId];
+    this.write({
+      made: { ...this.kept.made, [key]: [...(this.kept.made[key] ?? []), made] }, species: { ...this.kept.species, [herKey(place, id)]: speciesId },
+      // The eldest may be in several places, and in each an ant of her own: what one of them wears mustn't make something else of another.
+      looks: id === this.eldest ? this.kept.looks : { ...this.kept.looks, [id]: look },
+    });
+    return { ...made, speciesId, look, life: null, seenAt: 0, favourite: false };
   }
 
-  /** Another name or another colour. A save hears of the name when she is next played (`Host.onHello`). */
-  change(place: Place, id: string, { name, look }: { readonly name: string; readonly look: LookId }): void {
+  /** Another name. A save hears of it when she is next played (`Host.onHello`). What she is, she is for life. */
+  change(place: Place, id: string, { name }: { readonly name: string }): void {
     const key = placeKey(place), her = this.characterIn(place, id);
     if (her === null) return;
     const made: Made = { id, name: text(name) ?? her.name, kind: her.kind, nest: her.nest }, others = (this.kept.made[key] ?? []).filter((m) => m.id !== id);
-    this.write({ made: { ...this.kept.made, [key]: [...others, made] }, looks: { ...this.kept.looks, [id]: look } });
+    this.write({ made: { ...this.kept.made, [key]: [...others, made] } });
   }
 
   /** The name she goes by when she is played now. */
@@ -224,10 +251,10 @@ export class Roster {
   }
 
   private forgetHer(place: Place, id: string): void {
-    const key = placeKey(place), { [id]: _look, ...looks } = this.kept.looks;
+    const key = placeKey(place), { [id]: _look, ...looks } = this.kept.looks, { [herKey(place, id)]: _species, ...species } = this.kept.species;
     clearShelf(shelfName(place, id));
     this.write({
-      made: { ...this.kept.made, [key]: (this.kept.made[key] ?? []).filter((m) => m.id !== id) }, looks: id === this.eldest ? this.kept.looks : looks, favourites: this.kept.favourites.filter((f) => f !== id),
+      made: { ...this.kept.made, [key]: (this.kept.made[key] ?? []).filter((m) => m.id !== id) }, species, looks: id === this.eldest ? this.kept.looks : looks, favourites: this.kept.favourites.filter((f) => f !== id),
       last: this.kept.last?.id === id && samePlace(this.kept.last.place, place) ? null : this.kept.last,
     });
   }
@@ -265,7 +292,7 @@ export class Roster {
   }
 
   private read(): Kept {
-    const { format, name, worlds, made, looks, rooms, favourites, last } = (stored(KEY) ?? {}) as Record<string, unknown>;
+    const { format, name, worlds, made, species, looks, rooms, favourites, last } = (stored(KEY) ?? {}) as Record<string, unknown>;
     if (format !== FORMAT) return this.before();
     const own = (Array.isArray(worlds) ? worlds : []).flatMap((w: Record<string, unknown>): OwnWorld[] => (typeof w?.id === 'string' && /^[a-z0-9]{1,24}$/.test(w.id) ? [{ id: w.id, name: text(w.name) ?? 'Kauaʻi' }] : []));
     // A world whose name got lost is still a world.
@@ -275,6 +302,7 @@ export class Roster {
       name: text(name) ?? 'Ant',
       worlds: own.length === 0 || lost ? [{ id: FIRST_WORLD, name: 'Kauaʻi' }, ...own] : own,
       made: Object.fromEntries(Object.entries((made ?? {}) as Record<string, unknown>).map(([key, list]) => [key, (Array.isArray(list) ? list : []).flatMap((m) => readMade(m) ?? [])])),
+      species: Object.fromEntries(Object.entries((species ?? {}) as Record<string, unknown>).filter((e): e is [string, SpeciesId] => isSpeciesId(e[1]))),
       looks: Object.fromEntries(Object.entries((looks ?? {}) as Record<string, unknown>).filter((e): e is [string, LookId] => isLook(e[1]))),
       rooms: (Array.isArray(rooms) ? rooms : []).filter(isRoom).slice(0, MOST_ROOMS),
       favourites: (Array.isArray(favourites) ? favourites : []).filter(isPlayer),
@@ -287,7 +315,7 @@ export class Roster {
     const { name, kind, nest, room, rooms } = (stored(START_KEY) ?? {}) as Record<string, unknown>;
     const mine = text(name) ?? 'Ant', all = [...(Array.isArray(rooms) ? rooms : []), room].filter(isRoom), known = [...new Set(all)].slice(0, MOST_ROOMS);
     const her: Made = { id: this.eldest, name: mine, kind: isAntKindId(kind) ? kind : 'worker', nest: siteOf(String(nest))?.name ?? FIRST_HOME };
-    return { name: mine, worlds: [{ id: FIRST_WORLD, name: 'Kauaʻi' }], made: Object.fromEntries(known.map((r) => [`room:${r}`, [her]])), looks: {}, rooms: known, favourites: [], last: null };
+    return { name: mine, worlds: [{ id: FIRST_WORLD, name: 'Kauaʻi' }], made: Object.fromEntries(known.map((r) => [`room:${r}`, [her]])), species: {}, looks: {}, rooms: known, favourites: [], last: null };
   }
 
   private write(change: Partial<Kept>): void {

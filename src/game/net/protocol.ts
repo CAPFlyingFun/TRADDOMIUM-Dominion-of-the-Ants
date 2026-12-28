@@ -32,6 +32,7 @@
  */
 import { isAbilityId, type AbilityId } from '../abilities/table';
 import { ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
+import { isSpeciesId, type SpeciesId } from '../ants/species';
 import { ACTIVITIES, COLONY, isMate, type Call, type CallNow, type MateReport, type MateState } from '../colony/contract';
 import { readMate } from '../colony/readMate';
 import { type GuardReport, type GuardSeen, type GuardState, isGuard, MOST_GUARDS } from '../guard/contract';
@@ -53,7 +54,7 @@ import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -72,6 +73,7 @@ export interface Person {
   readonly seat: number;
   readonly name: string;
   readonly ant: AntKindId;
+  readonly speciesId?: SpeciesId;
   /** `#rrggbb` */
   readonly color: string;
 }
@@ -97,6 +99,7 @@ export interface Hello {
   readonly player: string;
   readonly name: string;
   readonly ant: AntKindId;
+  readonly speciesId?: SpeciesId;
   /** Used only if this phone turns out to be creating the room. */
   readonly settings: unknown;
   /** The game is already running on this phone and only the connection broke. */
@@ -229,6 +232,8 @@ export function safeName(raw: unknown): string {
   return cut === '' ? 'Ant' : cut;
 }
 
+const speciesIn = ({ speciesId }: Loose): { readonly speciesId?: SpeciesId } => (isSpeciesId(speciesId) ? { speciesId } : {});
+
 /** What a phone sent, rebuilt from checked parts, or null when it makes no sense. */
 export function readPhoneMessage(raw: unknown): PhoneMessage | null {
   if (!isObject(raw)) return null;
@@ -237,7 +242,7 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       if (!isNumber(raw.protocol) || typeof raw.player !== 'string' || !PLAYER_ID.test(raw.player)) return null;
       return {
         kind: 'hello', protocol: raw.protocol, player: raw.player, name: safeName(raw.name),
-        ant: isAntKindId(raw.ant) ? raw.ant : ANT_KIND_IDS[0], settings: raw.settings, again: raw.again === true,
+        ant: isAntKindId(raw.ant) ? raw.ant : ANT_KIND_IDS[0], ...speciesIn(raw), settings: raw.settings, again: raw.again === true,
         ...(sortOf(raw.nest) === 'nest' && !isSchool(raw.nest as string) ? { nest: raw.nest as string } : {}),
       };
     case 'settings':
@@ -304,7 +309,7 @@ function readCallNow(raw: unknown): CallNow | null {
 function readPerson(raw: unknown): Person | null {
   if (!isObject(raw) || typeof raw.id !== 'string' || !isNumber(raw.seat) || !isAntKindId(raw.ant)) return null;
   const color = typeof raw.color === 'string' && /^#[0-9a-f]{6}$/.test(raw.color) ? raw.color : '#ffffff';
-  return { id: raw.id, seat: raw.seat, name: safeName(raw.name), ant: raw.ant, color };
+  return { id: raw.id, seat: raw.seat, name: safeName(raw.name), ant: raw.ant, ...speciesIn(raw), color };
 }
 
 function readRoom(raw: unknown): RoomState | null {

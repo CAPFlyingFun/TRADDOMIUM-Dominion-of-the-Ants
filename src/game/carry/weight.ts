@@ -6,12 +6,13 @@
  *
  * Pure.
  */
-import { ANT_KINDS, grownOf, kindOf, type Ant } from '../ants/kinds';
+import { ANT_KINDS, grownOf, kindOf, speciesIdOf, type Ant } from '../ants/kinds';
+import { timesOf } from '../ants/species';
 import { shareAt } from '../life/growth';
 import { CARRY, type WorldSettings } from '../settings';
 
 /** The heaviest she can lift, mg. Strength goes by how thick a muscle is, so a bigger world ant's by the square of her size. */
-export const mostFor = (ant: Ant, settings: WorldSettings): number => CARRY.most * ANT_KINDS[kindOf(ant)].carry * settings.antSize ** 2 * shareAt(grownOf(ant), 'strength');
+export const mostFor = (ant: Ant, settings: WorldSettings): number => CARRY.most * ANT_KINDS[kindOf(ant)].carry * settings.antSize ** 2 * shareAt(grownOf(ant), 'strength') * timesOf(speciesIdOf(ant), 'carry');
 
 /** The share of her speed she has left with it, on foot and on her wings. */
 export const speedWith = (mg: number, ant: Ant, settings: WorldSettings): number => speedOf(mg, mostFor(ant, settings));

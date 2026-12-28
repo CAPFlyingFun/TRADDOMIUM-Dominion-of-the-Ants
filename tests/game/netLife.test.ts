@@ -74,7 +74,7 @@ describe('coming into the world', () => {
       const host = new Host(room.t + 1000, { alone, saved });
       const heard: unknown[] = [], link = host.connect({ send: (m) => heard.push(m), close: () => {} }, room.t + 1000);
       host.receive(link, { kind: 'hello', protocol: PROTOCOL, player: 'p-anna', name: 'Anna', ant: 'flyer', settings: {}, again: false }, room.t + 1000);
-      expect((heard[0] as { life: Life }).life).toMatchObject({ species: 'flyer', growth: 1, level: 1, xp: 0, health: 1, food: 1, water: 1, crop: [] });
+      expect((heard[0] as { life: Life }).life).toMatchObject({ caste: 'flyer', growth: 1, level: 1, xp: 0, health: 1, food: 1, water: 1, crop: [] });
     }
   });
 

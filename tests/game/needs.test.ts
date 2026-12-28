@@ -65,7 +65,7 @@ describe('hunger and thirst', () => {
 
 describe('her numbers', () => {
   it('are those of the animal in Path of Titans that lives as she does, at the beginning of every stage', () => {
-    const at = (kind: 'worker' | 'soldier' | 'flyer', bar: 'health' | 'food' | 'water'): number[] => STAGES.map((s) => mostOf({ species: kind, growth: s.from, points: {} }, bar));
+    const at = (kind: 'worker' | 'soldier' | 'flyer', bar: 'health' | 'food' | 'water'): number[] => STAGES.map((s) => mostOf({ caste: kind, speciesId: 'solenopsis-invicta', growth: s.from, points: {} }, bar));
     expect(at('worker', 'health')).toEqual([150, 230, 290, 375, 550]);
     expect(at('soldier', 'health')).toEqual([150, 290, 450, 650, 725]);
     expect(at('flyer', 'health')).toEqual([100, 200, 300, 400, 500]);

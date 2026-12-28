@@ -11,6 +11,7 @@
  * Pure. The server runs this file.
  */
 import type { Repose } from '../ants/repose';
+import { timesOf } from '../ants/species';
 import needs from '../data/needs.json';
 import { BAR_OF, putIn, takeOut, type CropKind } from './crop';
 import { stageOf } from './growth';
@@ -31,12 +32,12 @@ export const isWellFed = (life: Pick<Life, 'food' | 'water'>): boolean => life.f
 export function live(life: Life, seconds: number, growing = 1, repose: Repose = 'up'): void {
   if (isDead(life) || !(seconds > 0)) return;
   life.lived += seconds;
-  const { species, growth } = life, lasts = numberOf(species, 'lasts', growth) * MINUTE;
+  const { caste, speciesId, growth } = life, lasts = numberOf(caste, 'lasts', growth) * MINUTE;
   // What her points have added to her stomach lasts her that much longer.
-  for (const bar of ['food', 'water'] as const) life[bar] = Math.max(0, life[bar] - seconds / (lasts * trained(life, bar)));
+  for (const bar of ['food', 'water'] as const) life[bar] = Math.max(0, life[bar] - (seconds * timesOf(speciesId, bar === 'food' ? 'foodUse' : 'waterUse')) / (lasts * trained(life, bar)));
   if (life.food === 0 || life.water === 0) life.health = Math.max(0, life.health - seconds * STARVING);
   else if (isWellFed(life)) {
-    life.health = Math.min(1, life.health + (seconds * numberOf(species, 'heals', growth) * quicker(repose, 'heals')) / mostOf(life, 'health'));
+    life.health = Math.min(1, life.health + (seconds * numberOf(caste, 'heals', growth) * quicker(repose, 'heals')) / mostOf(life, 'health'));
     life.growth = Math.min(1, life.growth + (growing * seconds) / (needs.growMinutes * MINUTE));
   }
 }

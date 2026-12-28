@@ -20,7 +20,7 @@ import { sprintSpeedOf, type AntKindId } from '../ants/kinds';
 import { REPOSES } from '../ants/repose';
 import type { Kept, Keeper } from '../life/Keeper';
 import { FOODS, foodOf } from '../forage/foods';
-import { grownLife, type Life } from '../life/life';
+import { grownLife, keptLife, type Life } from '../life/life';
 import { sortOf } from '../life/names';
 import { siteOf } from '../nest/catalog';
 import { copyWirePose, newWirePose, STEPS_PER_CM, type WirePose } from '../net/pose';
@@ -258,7 +258,7 @@ export class Household<W extends object> {
 
   save(worldMs: number): HouseSave[] {
     return [...this.houses.values()].filter((h) => h.at >= 0).map((h) => ({
-      nest: h.nest, at: h.walker === null ? h.at : worldMs, brought: [...h.brought], mates: h.mates.map((m) => ({ ...stateOf(m), ...(m.placed ? { at: { ...m.footing } } : {}) })),
+      nest: h.nest, at: h.walker === null ? h.at : worldMs, brought: [...h.brought], mates: h.mates.map((m) => ({ ...stateOf(m), life: keptLife(m.life), ...(m.placed ? { at: { ...m.footing } } : {}) })),
     }));
   }
 
@@ -273,7 +273,7 @@ export class Household<W extends object> {
       for (const s of states) {
         const m = s === null ? undefined : h.mates[s.n - 1];
         if (s === null || m === undefined) continue;
-        m.life = s.life.name === m.id && s.life.species === m.ant ? s.life : m.life;
+        m.life = s.life.name === m.id && s.life.caste === m.ant ? s.life : m.life;
         m.doing = s.doing;
         if (s.at === undefined) continue;
         copyWirePose(m.pose, s.at);

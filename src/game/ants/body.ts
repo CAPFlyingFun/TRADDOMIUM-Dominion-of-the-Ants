@@ -14,12 +14,15 @@ import { v3, type Vec3 } from '../vec';
 import type { AntKindId } from './kinds';
 import { MARCH } from './paces';
 import type { Repose } from './repose';
+import type { SpeciesId } from './species';
 
 /** surface: feet on something. air: flying or falling. water: swimming. */
 export type MoveMode = 'surface' | 'air' | 'water';
 
 export interface AntBody {
   kind: AntKindId;
+  /** What species she is of (`species.ts`). Left out: none in particular. */
+  speciesId?: SpeciesId;
   /** 0 just hatched .. 1 adult (`life/growth.ts`). The host says how grown she is, and all of her size and speed follows. */
   growth: number;
   at: WorldPoint;

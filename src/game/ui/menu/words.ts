@@ -2,6 +2,7 @@
  * HOW A CHARACTER IS PUT INTO WORDS AND NUMBERS on the menu. Pure.
  */
 import { ANT_KINDS } from '../../ants/kinds';
+import { SPECIES } from '../../ants/species';
 import type { Character } from '../../app/roster';
 import { stageOf } from '../../life/growth';
 import { mostOf } from '../../life/stats';
@@ -20,6 +21,8 @@ export function kindWords({ kind, life }: Character): string {
   const { name } = ANT_KINDS[kind];
   return life === null ? name : `${name} · ${stageOf(life.growth).name}`;
 }
+
+export const speciesWords = ({ speciesId }: Pick<Character, 'speciesId'>): string => SPECIES[speciesId].name;
 
 export const levelWords = ({ life }: Character): string => (life === null ? 'New' : `Lv. ${life.level}`);
 

@@ -15,6 +15,7 @@
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { MoveMode } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
+import type { SpeciesId } from '../ants/species';
 import { REPOSES, type Repose } from '../ants/repose';
 import { v3, type Vec3 } from '../vec';
 import type { RemoteAnt } from './link';
@@ -72,6 +73,7 @@ interface Shown {
   name: string;
   color: string;
   kind: AntKindId;
+  speciesId?: SpeciesId;
   growth: number;
   readonly pose: { at: WorldPoint; height: number; readonly up: Vec3; readonly forward: Vec3; mode: MoveMode; speed: number; repose: Repose };
 }
@@ -253,7 +255,7 @@ export class Others {
   private readonly list: RemoteAnt[] = [];
 
   /** Who is in the room now. Anyone else is forgotten; anyone still here carries on without a hitch. */
-  setPeople(people: readonly { readonly id: string; readonly name: string; readonly ant: AntKindId; readonly color: string }[]): void {
+  setPeople(people: readonly { readonly id: string; readonly name: string; readonly ant: AntKindId; readonly speciesId?: SpeciesId; readonly color: string }[]): void {
     const here = new Set(people.map((p) => p.id));
     for (const id of this.tracks.keys()) if (!here.has(id)) this.tracks.delete(id);
     for (const p of people) {
@@ -261,6 +263,7 @@ export class Others {
       if (track === undefined) this.tracks.set(p.id, (track = new Track(p.id)));
       track.shown.name = p.name;
       track.shown.kind = p.ant;
+      track.shown.speciesId = p.speciesId;
       track.shown.color = p.color;
     }
   }

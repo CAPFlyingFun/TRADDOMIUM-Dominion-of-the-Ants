@@ -122,10 +122,10 @@ describe('the menu asks for it', () => {
     expect([choices.length, document.querySelectorAll('.hatch').length]).toEqual([0, 1]);
     go('.hatch-back');
     expect([choices.length, document.querySelector('.hatch'), q<HTMLInputElement>('[data-field="name"]').value]).toEqual([0, null, 'Cinder']);
-    go('[data-kind="soldier"]', '[data-look="dark"]', '[data-do="made"]');
+    go('[data-kind="soldier"]', '[data-species="solenopsis-richteri"]', '[data-do="made"]');
     pick('koloa');
     go('.hatch-go');
-    expect(choices).toMatchObject([{ place: { mode: 'solo', world: 'first' }, name: 'Cinder', kind: 'soldier', look: 'dark' }]);
+    expect(choices).toMatchObject([{ place: { mode: 'solo', world: 'first' }, name: 'Cinder', kind: 'soldier', speciesId: 'solenopsis-richteri', look: 'dark' }]);
     expect(choices[0].nest).not.toBe('n:0');
     expect(new Roster().last?.character).toMatchObject({ id: choices[0].id, name: 'Cinder', nest: choices[0].nest });
   });

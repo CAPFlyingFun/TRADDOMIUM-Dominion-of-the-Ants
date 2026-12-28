@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ANT_KINDS } from '../../src/game/ants/kinds';
+import { SPECIES } from '../../src/game/ants/species';
 import { Roster } from '../../src/game/app/roster';
 import { loadWorldSettings } from '../../src/game/app/savedWorld';
 import { Updates } from '../../src/game/app/updates';
@@ -21,7 +23,7 @@ const HOME = { mode: 'solo', world: 'first' } as const;
 /** Two of them live there. */
 const two = (): Roster => {
   const roster = new Roster();
-  const brick = roster.add(HOME, { name: 'Brick', kind: 'soldier', look: 'dark', nest: 'n:0' }), cinder = roster.add(HOME, { name: 'Cinder', kind: 'flyer', look: 'copper', nest: 'n:41' });
+  const brick = roster.add(HOME, { name: 'Brick', kind: 'soldier', speciesId: 'solenopsis-richteri', nest: 'n:0' }), cinder = roster.add(HOME, { name: 'Cinder', kind: 'flyer', speciesId: 'solenopsis-xyloni', nest: 'n:41' });
   roster.play(HOME, brick?.id ?? '');
   roster.play(HOME, cinder?.id ?? '');
   return roster;
@@ -39,7 +41,7 @@ describe('the title', () => {
     expect(words('.m-big b')).toEqual(['Continue', 'Play', 'Settings']);
     expect(q('.m-big.is-first small').textContent).toBe('Cinder · New · Kauaʻi');
     go('[data-do="continue"]');
-    expect(choices).toMatchObject([{ place: HOME, name: 'Cinder', kind: 'flyer', look: 'copper', nest: 'n:41' }]);
+    expect(choices).toMatchObject([{ place: HOME, name: 'Cinder', kind: 'flyer', speciesId: 'solenopsis-xyloni', look: 'copper', nest: 'n:41' }]);
   });
 
   it('says why a world closed', () => {
@@ -78,19 +80,39 @@ describe('the colony', () => {
     expect([words('.m-card b'), q('.m-modal').hidden]).toEqual([['Brick', '+'], true]);
   });
 
-  it('gives her another name and colour, and never another kind', () => {
+  it('gives her another name, and never makes something else of her', () => {
     two();
     open();
     enter();
     go('[data-do="change"]');
-    expect(document.querySelector('[data-kind]')).toBeNull();
+    expect(document.querySelector('[data-group], [data-species], [data-kind]')).toBeNull();
+    expect(words('.m-pick p')).toEqual(['Fire Ants', 'Southern Fire AntSolenopsis xyloni', 'Flyer']);
     q<HTMLInputElement>('[data-field="name"]').value = '';
-    go('[data-look="natural"]', '[data-do="made"]');
+    go('[data-do="made"]');
     expect(q('.m-note').textContent).toBe('Give her a name first.');
     q<HTMLInputElement>('[data-field="name"]').value = 'Ash <b>';
     go('[data-do="made"]');
     expect(words('.m-her h3')).toEqual(['Ash <b>']);
-    expect(new Roster().last?.character).toMatchObject({ name: 'Ash <b>', look: 'natural', kind: 'flyer' });
+    expect(new Roster().last?.character).toMatchObject({ name: 'Ash <b>', speciesId: 'solenopsis-xyloni', look: 'copper', kind: 'flyer' });
+  });
+
+  it('makes any caste of any species, one having nothing to do with the other', () => {
+    two();
+    const { roster } = open();
+    enter();
+    go('[data-do="new"]');
+    const checked = (): (string | undefined)[] => [...document.querySelectorAll<HTMLElement>('.m-make [aria-checked="true"]')].map((b) => b.dataset.group ?? b.dataset.species ?? b.dataset.kind);
+    expect(checked()).toEqual(['fire', 'solenopsis-invicta', 'worker']);
+    expect(words('.m-species b')).toEqual(['Red Imported', 'Southern', 'Tropical', 'Black Imported']);
+    expect(words('.m-kinds button')).toEqual(['Worker', 'Soldier/Major', 'Flyer']);
+    go('[data-kind="soldier"]', '[data-species="solenopsis-geminata"]');
+    expect(checked()).toEqual(['fire', 'solenopsis-geminata', 'soldier']);
+    expect([q('.is-species').textContent, q('.is-caste').textContent]).toEqual([SPECIES['solenopsis-geminata'].says, ANT_KINDS.soldier.blurb]);
+    go('[data-kind="flyer"]');
+    expect(checked()).toEqual(['fire', 'solenopsis-geminata', 'flyer']);
+    q<HTMLInputElement>('[data-field="name"]').value = 'Koa';
+    go('[data-do="made"]', '.hatch-go');
+    expect(roster.last?.character).toMatchObject({ name: 'Koa', kind: 'flyer', speciesId: 'solenopsis-geminata', look: 'mahogany' });
   });
 
   it('puts her on her log, and takes her off it on the way out', () => {

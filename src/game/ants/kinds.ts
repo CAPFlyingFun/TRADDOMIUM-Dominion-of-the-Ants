@@ -5,6 +5,8 @@
  * soldier-like majors; a winged queen is 7 to 9.5 mm. The playable worker is a
  * big one so she reads on a phone, still inside the real range.
  *
+ * THESE ARE CASTES. What species she is of is another matter, and stands in `species.ts`: the same three are there in each.
+ *
  * MULTIPLIERS ARE OURS, all against the worker at 1: what she carries and how
  * hard she bites. Health, food, water and stamina are points (`life/stats.ts`).
  *
@@ -14,12 +16,15 @@ import ants from '../data/ants.json';
 import { shareAt, sizeAt, startOf, type StageId } from '../life/growth';
 import type { WorldSettings } from '../settings';
 import { DIVE_SHARE } from './feel';
+import { timesOf, type SpeciesId } from './species';
 
 export type AntKindId = 'worker' | 'soldier' | 'flyer';
 
 export interface AntKind {
   readonly id: AntKindId;
   readonly name: string;
+  /** What else those who study ants call her. */
+  readonly also?: string;
   readonly blurb: string;
   readonly model: string;
   /** Adult body, jaws to tail, millimetres. */
@@ -63,11 +68,14 @@ export const ANT_LOOKS: Readonly<Record<AntLookId, Pick<AntKind, 'model' | 'leng
 export interface Living<K extends AntLookId = AntKindId> {
   readonly kind: K;
   readonly growth: number;
+  /** Left out: nobody has said, and nothing is particular about her. */
+  readonly speciesId?: SpeciesId;
 }
 /** Whoever is asked about. A bare kind stands for a grown one of it. */
 export type Ant = AntKindId | Living;
 
 export const kindOf = (ant: Ant): AntKindId => (typeof ant === 'string' ? ant : ant.kind);
+export const speciesIdOf = (ant: Ant): SpeciesId | undefined => (typeof ant === 'string' ? undefined : ant.speciesId);
 export const grownOf = (ant: AntLookId | Living<AntLookId>): number => (typeof ant === 'string' ? 1 : ant.growth);
 
 /**
@@ -92,11 +100,11 @@ export function hopHeightOf(ant: Ant, settings: WorldSettings): number {
 
 /** Top speed on foot, cm/s. */
 export function sprintSpeedOf(ant: Ant, settings: WorldSettings): number {
-  return settings[ANT_KINDS[kindOf(ant)].run] * shareAt(grownOf(ant), 'speed');
+  return settings[ANT_KINDS[kindOf(ant)].run] * shareAt(grownOf(ant), 'speed') * timesOf(speciesIdOf(ant), 'speed');
 }
 
 /** Her speed in the air, cm/s. */
-export const flightSpeedOf = (ant: Ant, settings: WorldSettings): number => settings.flightSpeed * shareAt(grownOf(ant), 'speed');
+export const flightSpeedOf = (ant: Ant, settings: WorldSettings): number => settings.flightSpeed * shareAt(grownOf(ant), 'speed') * timesOf(speciesIdOf(ant), 'speed');
 
 /**
  * The fastest this ant can honestly go by her own effort: what the host checks

@@ -114,6 +114,7 @@ import { screenHigh } from '../app/fullScreen';
 import type { Shelf } from '../app/shelf';
 import type { Updates } from '../app/updates';
 import type { LookId } from '../ants/looks';
+import { SPECIES } from '../ants/species';
 import { shareAt } from '../life/growth';
 import { gainsOf } from '../life/grown';
 import { FrameCount } from './frameCount';
@@ -905,8 +906,8 @@ export class World {
 
   /** What she is, and what she has put away. */
   private get her(): Equipped {
-    const { species, growth, unequipped } = this.options.link.life;
-    return { kind: species, growth, unequipped };
+    const { caste, speciesId, growth, unequipped } = this.options.link.life;
+    return { kind: caste, speciesId, growth, unequipped };
   }
 
   /** Why she can't put anything away (`on` false) or take it up just now, in words, or ''. The host goes by the same, but doesn't know the ground. */
@@ -1529,7 +1530,7 @@ export class World {
       let other = this.others.get(ant.id);
       if (other === undefined || other.view.kind !== ant.kind) {
         other?.view.dispose();
-        other = { view: new AntView(ant.kind, true), travelled: 0 };
+        other = { view: new AntView(ant.kind, true, ant.speciesId === undefined ? undefined : SPECIES[ant.speciesId].look), travelled: 0 };
         this.others.set(ant.id, other);
         this.scene.add(other.view.group);
       }

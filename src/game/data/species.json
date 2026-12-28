@@ -1,0 +1,35 @@
+{
+  "groups": {
+    "fire": { "name": "Fire Ants", "says": "Small, quick and never alone. All of them carry a sting." }
+  },
+  "species": {
+    "solenopsis-invicta": {
+      "group": "fire", "name": "Red Imported Fire Ant", "short": "Red Imported", "latin": "Solenopsis invicta",
+      "says": "From the wetlands of South America. Bold, and at home almost anywhere.",
+      "inHawaii": false, "castes": ["worker", "soldier", "flyer"], "look": "natural",
+      "modifiers": { "health": 1, "armor": 1, "bite": 1, "venom": 1, "speed": 1, "stamina": 1, "carry": 1, "foodUse": 1, "waterUse": 1 },
+      "abilities": { "natural": { "gives": [], "lacks": [] }, "fantasy": { "gives": [], "lacks": [] } }
+    },
+    "solenopsis-xyloni": {
+      "group": "fire", "name": "Southern Fire Ant", "short": "Southern", "latin": "Solenopsis xyloni",
+      "says": "A native of the warm, dry south of North America.",
+      "inHawaii": false, "castes": ["worker", "soldier", "flyer"], "look": "copper",
+      "modifiers": { "health": 1, "armor": 1, "bite": 1, "venom": 1, "speed": 1, "stamina": 1, "carry": 1, "foodUse": 1, "waterUse": 1 },
+      "abilities": { "natural": { "gives": [], "lacks": [] }, "fantasy": { "gives": [], "lacks": [] } }
+    },
+    "solenopsis-geminata": {
+      "group": "fire", "name": "Tropical Fire Ant", "short": "Tropical", "latin": "Solenopsis geminata",
+      "says": "Lives in Hawaiʻi for real. Gathers seeds, and her majors crack them.",
+      "inHawaii": true, "castes": ["worker", "soldier", "flyer"], "look": "mahogany",
+      "modifiers": { "health": 1, "armor": 1, "bite": 1, "venom": 1, "speed": 1, "stamina": 1, "carry": 1, "foodUse": 1, "waterUse": 1 },
+      "abilities": { "natural": { "gives": [], "lacks": [] }, "fantasy": { "gives": [], "lacks": [] } }
+    },
+    "solenopsis-richteri": {
+      "group": "fire", "name": "Black Imported Fire Ant", "short": "Black Imported", "latin": "Solenopsis richteri",
+      "says": "From the cool grasslands of South America. The darkest of the four.",
+      "inHawaii": false, "castes": ["worker", "soldier", "flyer"], "look": "dark",
+      "modifiers": { "health": 1, "armor": 1, "bite": 1, "venom": 1, "speed": 1, "stamina": 1, "carry": 1, "foodUse": 1, "waterUse": 1 },
+      "abilities": { "natural": { "gives": [], "lacks": [] }, "fantasy": { "gives": [], "lacks": [] } }
+    }
+  }
+}

@@ -107,7 +107,7 @@ async function join_(name, kind) {
   await page.evaluate(({ name: n, kind: k }) => {
     window.dominion.held = true;
     localStorage.setItem('dominion.mine', JSON.stringify({ shadows: 'off', foliage: 'low', view: 'low', water: 'low' }));
-    void window.dominion.start({ place: { mode: 'room', room: 'two-ants' }, id: `p-${n.toLowerCase()}0001`, name: n, kind: k, look: 'natural', nest: 'n:0' });
+    void window.dominion.start({ place: { mode: 'room', room: 'two-ants' }, id: `p-${n.toLowerCase()}0001`, name: n, kind: k, speciesId: 'solenopsis-geminata', look: 'mahogany', nest: 'n:0' });
   }, { name, kind });
   await page.waitForFunction(() => window.dominion.playing, null, { timeout: 180_000 });
   return { name, page };

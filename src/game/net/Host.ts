@@ -75,7 +75,7 @@ import { isPiece, pieceName } from '../harvest/contract';
 import { pieceFor } from '../harvest/piece';
 import { Keeper, type Kept } from '../life/Keeper';
 import { takeOut } from '../life/crop';
-import { grownLife, newLife, readLife, type Life } from '../life/life';
+import { grownLife, keptLife, newLife, readLife, type Life } from '../life/life';
 import { readAllRecruited, type Recruited } from '../life/recruited';
 import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
 import { FIRST_HOME, siteOf, type NestSite } from '../nest/catalog';
@@ -388,7 +388,7 @@ const forWire = (life: Life): Life => ({ ...life, owner: null });
 const hasBegun = ({ life, profile }: Member): boolean => life.growth >= HARDLY_GROWN || life.level > 1 || profile.tally.quests > 0;
 
 /** What she is and how grown: how fast and how high she can go follows from that. */
-const antOf = ({ ant, life }: Pick<Member, 'ant' | 'life'>): Living => ({ kind: ant, growth: life.growth });
+const antOf = ({ ant, life }: Pick<Member, 'ant' | 'life'>): Living => ({ kind: ant, speciesId: life.speciesId, growth: life.growth });
 
 const escortOf = ({ escort }: Member): { readonly escort?: EscortSave } => {
   const saved = escort.save();
@@ -694,8 +694,10 @@ export class Host {
     if (member.seat < 0) this.takeSeat(member, hello.again, nowMs);
     member.name = hello.name;
     member.ant = hello.ant;
-    // Another kind picked on the start screen: it is still her, with all she has learned and as grown as she was.
-    if (member.life.species !== hello.ant) member.life = { ...member.life, species: hello.ant };
+    // Another kind picked on the start screen: it is still her, with all she has learned and as grown as she was. Whoever is from before there were
+    // species is told here of which she is: her phone knows what colour she wore (`app/roster.ts`).
+    const { speciesId = member.life.speciesId } = hello;
+    if (member.life.caste !== hello.ant || member.life.speciesId !== speciesId) member.life = { ...member.life, caste: hello.ant, speciesId };
     member.resting = false;
     const away = hello.again ? Math.min(AWAY_CREDIT_MS, Math.max(SAVED_MS, nowMs - member.agreedAt)) : SAVED_MS;
     member.budget = this.earned(member, away, nowMs);
@@ -723,10 +725,10 @@ export class Host {
   }
 
   /** Whoever comes new into a world has just hatched. The test helpers in a world of one's own are grown: they are there to lift things. */
-  private lifeOfNew(id: string, { player, ant, nest = FIRST_HOME }: Hello): Life {
+  private lifeOfNew(id: string, { player, ant, speciesId, nest = FIRST_HOME }: Hello): Life {
     if (this.isHelper(player)) return grownLife(id, ant, null, FIRST_HOME);
     // A nest nobody has heard of is as good as none.
-    return { ...newLife(id, ant, player, homeOf(nest).name), growth: this.bornAs };
+    return { ...newLife(id, ant, player, homeOf(nest).name, speciesId), growth: this.bornAs };
   }
 
   /** In a world of one's own whoever comes along with the player is a helper (`dev/Helpers.ts`). The others are characters of hers, one at a time (`app/roster.ts`). */
@@ -867,7 +869,7 @@ export class Host {
     const people: Person[] = [];
     let creator = '';
     for (const m of this.members.values()) if (m.player === this.creator) creator = m.id;
-    for (const m of this.seats) if (m !== null) people.push({ id: m.id, seat: m.seat, name: m.name, ant: m.ant, color: m.color });
+    for (const m of this.seats) if (m !== null) people.push({ id: m.id, seat: m.seat, name: m.name, ant: m.ant, speciesId: m.life.speciesId, color: m.color });
     return { version: this.roomVersion, creator, settings: this.settings, people, regions: this.regions };
   }
 
@@ -940,8 +942,8 @@ export class Host {
     this.makeRoom(name);
   }
 
-  private holder({ id, ant, life: { growth } }: Doer, hold: WireHold): Holder {
-    return { id, ant, ...(growth < 1 ? { grown: Math.round(growth * 1000) / 1000 } : {}), hold };
+  private holder({ id, ant, life: { growth, speciesId } }: Doer, hold: WireHold): Holder {
+    return { id, ant, speciesId, ...(growth < 1 ? { grown: Math.round(growth * 1000) / 1000 } : {}), hold };
   }
 
   /**
@@ -1362,7 +1364,7 @@ export class Host {
     m.escort.clear();
     this.quarrels.forget(m.id);
     this.tellGuards(m, nowMs);
-    const { profile } = m, life = newLife(m.id, m.ant, m.player, homeOf(m.life.home).name);
+    const { profile } = m, life = newLife(m.id, m.ant, m.player, homeOf(m.life.home).name, m.life.speciesId);
     // From nothing is through the tutorial anthill again, as if she had never been in it. All she has done elsewhere stays.
     this.begins(profile, life);
     delete profile.visit;
@@ -1495,11 +1497,11 @@ export class Host {
 
   /** Her phone has shown it already. If it can't have been, it hears so and takes it back. */
   private onAbility(link: Connection, m: Member, { id, does, target, stamina }: Ask & { readonly ask: 'ability' }, nowMs: number): void {
-    const { kind, growth } = antOf(m), no = this.referee.judge({ id: m.id, kind, growth, unequipped: m.life.unequipped, at: spotOf(m), height: m.pose.height / STEPS_PER_CM, down: !m.placed || isDead(m.life), mate: false }, id, does, target, stamina, nowMs, this.settings);
+    const her = antOf(m), no = this.referee.judge({ id: m.id, ...her, unequipped: m.life.unequipped, at: spotOf(m), height: m.pose.height / STEPS_PER_CM, down: !m.placed || isDead(m.life), mate: false }, id, does, target, stamina, nowMs, this.settings);
     if (no !== '') link.port.send({ kind: 'cant', id, words: no });
     else if (does === 'does' && target !== null) {
       m.foughtAt = nowMs;
-      if (id === 'bite') this.merits.bit(doerOf(m.id), target.on, biteOf({ kind, growth }), world(target.at[0], target.at[2]), nowMs);
+      if (id === 'bite') this.merits.bit(doerOf(m.id), target.on, biteOf(her), world(target.at[0], target.at[2]), nowMs);
     }
   }
 
@@ -1837,7 +1839,7 @@ export class Host {
     // In a world of her own the helpers come anew each time.
     const people = [...this.members.values()].filter((m) => !this.isHelper(m.player)).map((m) => ({
       player: m.player, id: m.id, name: m.name, ant: m.ant,
-      seenAt: m.link === null ? m.seenAt : nowMs, pose: m.hasPlace ? { ...m.pose } : null, life: m.life, profile: m.profile,
+      seenAt: m.link === null ? m.seenAt : nowMs, pose: m.hasPlace ? { ...m.pose } : null, life: keptLife(m.life), profile: m.profile,
       // Nobody knows yet how high she is there.
       ...(m.freeHeight && m.stood === null ? { put: m.put ?? 'home' } : {}), ...escortOf(m),
     }));
@@ -1884,7 +1886,7 @@ export class Host {
       // SOMEBODY WITHOUT A LIFE IS GROWN. Up to v3.0.34 everybody was, and those worlds are still being played: Joshua's own
       // Flyer is in one. She must not wake up tiny and unable to fly because of an update, so only who is new hatches.
       const life = readLife(p.life) ?? grownLife(p.id, p.ant, p.player, FIRST_HOME);
-      const member = this.newMember(p.player, p.id, p.name, p.ant, p.seenAt, life.species === p.ant ? life : { ...life, species: p.ant }, readProfile(p.profile));
+      const member = this.newMember(p.player, p.id, p.name, p.ant, p.seenAt, life.caste === p.ant ? life : { ...life, caste: p.ant }, readProfile(p.profile));
       if (p.pose !== null) {
         copyWirePose(member.pose, p.pose);
         copyWirePose(member.footing, p.pose);

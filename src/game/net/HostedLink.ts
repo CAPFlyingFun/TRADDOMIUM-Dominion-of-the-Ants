@@ -380,7 +380,7 @@ export class HostedLink implements WorldLink {
     this.pingedAt = now;
     const { identity, settings } = this.options;
     this.send({
-      kind: 'hello', protocol: PROTOCOL, player: identity.playerId, name: identity.name, ant: identity.kind,
+      kind: 'hello', protocol: PROTOCOL, player: identity.playerId, name: identity.name, ant: identity.kind, ...(identity.speciesId === undefined ? {} : { speciesId: identity.speciesId }),
       settings, again: this.entered, ...(identity.nest === undefined ? {} : { nest: identity.nest }),
     });
   }

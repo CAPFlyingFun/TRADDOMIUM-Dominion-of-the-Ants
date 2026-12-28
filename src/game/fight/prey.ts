@@ -12,6 +12,7 @@
 import { ABILITIES } from '../abilities/table';
 import fight from '../data/fight.json';
 import { ANT_KINDS, type Living } from '../ants/kinds';
+import { timesOf } from '../ants/species';
 import { WORM } from '../settings';
 import type { TorporSpec } from './torpor';
 
@@ -53,7 +54,7 @@ export const HELP = Object.freeze({ every: fight.help.every, share: fight.help.s
 export const jawsOf = ({ kind, growth }: Living): number => ANT_KINDS[kind].bite * (fight.jaws.young + (1 - fight.jaws.young) * Math.min(1, Math.max(0, growth)));
 
 /** What one bite does, points. */
-export const biteOf = (who: Living): number => (ABILITIES.bite.damage ?? 0) * jawsOf(who);
+export const biteOf = (who: Living): number => (ABILITIES.bite.damage ?? 0) * jawsOf(who) * timesOf(who.speciesId, 'bite');
 
 /** `thrashes`: it throws itself about. `flees`: it is on its way into the ground, and on from there for as long as it is hurt. `rests`: it lies in its tunnel. `dead`, and `away`: it has got away for good. */
 export type Mood = 'thrashes' | 'flees' | 'rests' | 'dead' | 'away';

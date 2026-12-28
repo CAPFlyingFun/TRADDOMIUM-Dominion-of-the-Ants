@@ -20,7 +20,7 @@ import { ACTIVITIES, type Activity } from '../colony/contract';
 import { believe } from '../colony/Household';
 import { readWirePose } from '../colony/readMate';
 import type { Kept, Keeper } from '../life/Keeper';
-import { grownLife, readLife, type Life } from '../life/life';
+import { grownLife, keptLife, readLife, type Life } from '../life/life';
 import { isDead } from '../life/needs';
 import { mostOf } from '../life/stats';
 import { siteOf } from '../nest/catalog';
@@ -268,7 +268,7 @@ export class Escort {
     if (this.state === 'none' && this.made === 0) return null;
     return {
       state: this.state, made: this.made, calm: Math.min(3600, Math.round(this.calm)), posts: this.posts.map((p) => ({ ...p })),
-      guards: this.guards.map((g) => ({ ...stateOf(g), ...(g.placed ? { at: { ...g.footing } } : { comes: g.comes }), ...(g.leaves ? { leaves: true as const } : {}), ...(g.down === null ? {} : { down: g.down }), ...(g.away > 0 ? { away: g.away } : {}) })),
+      guards: this.guards.map((g) => ({ ...stateOf(g), life: keptLife(g.life), ...(g.placed ? { at: { ...g.footing } } : { comes: g.comes }), ...(g.leaves ? { leaves: true as const } : {}), ...(g.down === null ? {} : { down: g.down }), ...(g.away > 0 ? { away: g.away } : {}) })),
     };
   }
 
@@ -314,7 +314,7 @@ const some = (what: 'foes', list: readonly string[]): { readonly foes?: readonly
 export function readGuardState(raw: unknown): GuardState | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { n, ant, life: own, doing, at, comes, leaves, foes } = raw as Record<string, unknown>, life = readLife(own);
-  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 1 || n > 65_535 || !isAntKindId(ant) || life === null || life.species !== ant || !ACTIVITIES.includes(doing as Activity)) return null;
+  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 1 || n > 65_535 || !isAntKindId(ant) || life === null || life.caste !== ant || !ACTIVITIES.includes(doing as Activity)) return null;
   const pose = at === undefined ? null : readWirePose(at);
   return {
     n, ant, life, doing: doing as Activity, ...(pose === null ? {} : { at: pose }), ...(comes === 'home' || comes === 'beside' ? { comes } : {}), ...(leaves === true ? { leaves: true as const } : {}),

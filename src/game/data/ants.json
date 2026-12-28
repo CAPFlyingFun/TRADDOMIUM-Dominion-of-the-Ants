@@ -13,6 +13,7 @@
   },
   "soldier": {
     "name": "Soldier",
+    "also": "Major",
     "blurb": "Big jaws, thick armor. Blocks, stuns and guards.",
     "model": "models/major.glb",
     "lengthMm": 6,

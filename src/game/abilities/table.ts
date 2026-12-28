@@ -10,6 +10,7 @@
  * Pure. The server runs this file.
  */
 import { ANT_KINDS, type AntKindId, type Living } from '../ants/kinds';
+import { abilitiesOf } from '../ants/species';
 import table from '../data/abilities.json';
 import { startOf, type StageId } from '../life/growth';
 import type { WorldSettings } from '../settings';
@@ -66,10 +67,10 @@ export const ABILITIES = table as Readonly<Record<AbilityId, Ability>>;
 export const ABILITY_IDS = Object.freeze(Object.keys(ABILITIES)) as readonly AbilityId[];
 export const isAbilityId = (value: unknown): value is AbilityId => typeof value === 'string' && Object.hasOwn(ABILITIES, value);
 
-/** Is it hers to do, by what she is and how grown? Nothing can be learned yet. */
-export function isHers({ kind, growth }: Living, id: AbilityId): boolean {
-  const { ready, unlock, stinger, kinds, from } = ABILITIES[id];
-  return ready && !unlock && (!stinger || ANT_KINDS[kind].stinger === true) && kinds.includes(kind) && growth >= startOf(from);
+/** Is it hers to do, by her caste, her species and how grown she is? Nothing can be learned yet. */
+export function isHers({ kind, growth, speciesId }: Living, id: AbilityId): boolean {
+  const { ready, unlock, stinger, kinds, from, nature } = ABILITIES[id], { gives, lacks } = abilitiesOf(speciesId, nature);
+  return ready && !unlock && (!stinger || ANT_KINDS[kind].stinger === true) && (kinds.includes(kind) || gives.includes(id)) && !lacks.includes(id) && growth >= startOf(from);
 }
 
 /** Is it something she does, so that a slot can hold it? */

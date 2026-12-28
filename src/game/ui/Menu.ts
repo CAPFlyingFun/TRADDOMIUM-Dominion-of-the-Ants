@@ -8,8 +8,9 @@
  *
  * All sizes go by one unit, `--u`, which is a point on the phone it was drawn for (932 by 430), so it looks the same on any.
  */
-import { ANT_KINDS, ANT_KIND_IDS, type AntKindId } from '../ants/kinds';
-import { LOOKS, lookOf, type LookId } from '../ants/looks';
+import { ANT_KINDS, type AntKindId } from '../ants/kinds';
+import { lookOf, type LookId } from '../ants/looks';
+import { FIRST_SPECIES, GROUP_IDS, GROUPS, SPECIES, speciesIn, type GroupId, type SpeciesId } from '../ants/species';
 import { MOST_WORLDS, NAME_LONG } from '../app/limits';
 import { mostIn, placeKey, samePlace, shelfName, type Character, type Place, type Roster } from '../app/roster';
 import { FIRST_WORLD } from '../app/savedGame';
@@ -22,7 +23,7 @@ import { MenuSettings } from './MenuSettings';
 import './menu/menu.css';
 import { MENU_ICONS } from './menu/icons';
 import type { Act, Showcase } from './menu/Showcase';
-import { growthOf, homeOfHer, kindWords, levelWords, metersOf } from './menu/words';
+import { growthOf, homeOfHer, kindWords, levelWords, metersOf, speciesWords } from './menu/words';
 import { counted } from './placeNames';
 
 export interface Choice {
@@ -31,6 +32,7 @@ export interface Choice {
   readonly id: string;
   readonly name: string;
   readonly kind: AntKindId;
+  readonly speciesId: SpeciesId;
   readonly look: LookId;
   /** The nest she will live in, by name. One who goes on with a life there keeps her own. */
   readonly nest: string;
@@ -55,12 +57,13 @@ export interface MenuOptions {
 type Screen = 'home' | 'worlds' | 'room' | 'roster' | 'create' | 'birth' | 'saves';
 type WorldSort = 'solo' | 'room';
 
-/** Somebody who is being made, or changed when she has an id. */
+/** Somebody who is being made, or changed when she has an id. Her group only says which species there are to choose from. */
 interface Draft {
   id: string | null;
   name: string;
+  group: GroupId;
+  speciesId: SpeciesId;
   kind: AntKindId;
-  look: LookId;
 }
 
 /** What is behind each of them. With her on her log it is the picture without ants. */
@@ -159,6 +162,7 @@ export class Menu {
     page.innerHTML = this[this.screen]();
     if (this.screen === 'home') this.offerUpdate();
     if (this.screen === 'birth') this.askWhere(page);
+    if (this.screen === 'create' && this.draft !== null) this.describe(this.draft);
     // With more of them than there is room for, whoever is shown is among those in sight.
     if (this.screen === 'roster') page.querySelector('.m-card[aria-pressed="true"]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
     if (this.note !== '' && this.screen !== 'home' && this.screen !== 'room') this.note = '';
@@ -225,7 +229,7 @@ export class Menu {
     const strip = all.map((c) => `<button type="button" class="m-card" data-her="${c.id}" aria-pressed="${c.id === her.id}"><i class="m-face is-${c.kind}" style="background-image:url('${import.meta.env.BASE_URL}menu/${c.kind}.webp')"></i><span><b>${text(c.name)}</b><small>${ANT_KINDS[c.kind].name} · ${levelWords(c)}</small></span></button>`).join('');
     return `${head}
       <section class="m-panel m-her">
-        <div class="m-who">${hex(ICONS.ant)}<div><h3>${text(her.name)}</h3><p>${kindWords(her)}</p></div></div>
+        <div class="m-who">${hex(ICONS.ant)}<div><h3>${text(her.name)}</h3><p>${speciesWords(her)}</p><p>${kindWords(her)}</p></div></div>
         <div class="m-facts"><span>${MENU_ICONS.level}${her.life === null ? (this.place.mode === 'room' ? 'Lives in this room' : 'Not hatched yet') : `Level ${her.life.level}`}</span><span>${MENU_ICONS.pin}${homeOfHer(her)}</span></div>
         ${meters.map((m) => `<div class="m-meter is-${m.id}" role="img" aria-label="${m.label} ${m.now} of ${m.most}">${icons[m.id]}<div><i style="width:${Math.min(100, (100 * m.now) / Math.max(1, m.most)).toFixed(0)}%"></i></div><b>${m.now} / ${m.most}</b></div>`).join('')}
         ${her.life === null ? '' : `<div class="m-meter is-growth" role="img" aria-label="Growth ${growthOf(her)} percent">${MENU_ICONS.sprout}<div><i style="width:${growthOf(her)}%"></i></div><b>${growthOf(her)}%</b></div>`}
@@ -237,19 +241,33 @@ export class Menu {
 
   private create(): string {
     const draft = this.draft as Draft, old = draft.id !== null, acts: readonly (readonly [Act, string, string])[] = [['stand', 'Idle', ICONS.ant], ['walk', 'Walk', ICONS.jump], ['rest', 'Rest', ICONS.rest]];
+    // Three things that have nothing to do with one another: any caste of any species. What she is she stays, and only her name can be changed later.
+    const { name, latin } = SPECIES[draft.speciesId], row = (words: string, of: string): string => `<div class="m-pick"><span>${words}</span>${of}</div>`;
+    const what = old ? `${row('Group', `<p>${GROUPS[draft.group].name}</p>`)}${row('Species', `<p>${name}<em>${latin}</em></p>`)}${row('Caste', `<p>${ANT_KINDS[draft.kind].name}</p>`)}<p class="m-blurb">What she is, she is for life.</p>`
+      : `${row('Group', `<div class="m-groups" role="radiogroup" aria-label="Ant group">${GROUP_IDS.map((g) => `<button type="button" role="radio" data-group="${g}" aria-checked="${g === draft.group}">${GROUPS[g].name}</button>`).join('')}<button type="button" disabled>More<small>Later</small></button></div>`)}
+        ${row('Species', `<div class="m-species" role="radiogroup" aria-label="Species">${this.speciesOf(draft)}</div>`)}
+        <p class="m-blurb is-species"></p>
+        ${row('Caste', '<div class="m-kinds" role="radiogroup" aria-label="Caste"></div>')}
+        <p class="m-blurb is-caste"></p>`;
     return `<section class="m-panel m-make">
         <div class="m-who">${hex(ICONS.ant)}<h3>${old ? 'Customize' : 'Create your ant'}</h3></div>
         <label class="m-field is-beside"><span>Name</span><input data-field="name" maxlength="${NAME_LONG}" value="${text(draft.name)}" placeholder="Give her a name" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
-        ${old ? '' : `<div class="m-kinds" role="radiogroup" aria-label="Kind">${ANT_KIND_IDS.map((k) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === draft.kind}">${ANT_KINDS[k].name}</button>`).join('')}</div>`}
-        <p class="m-blurb">${ANT_KINDS[draft.kind].blurb}</p>
-        <div class="m-looks" role="radiogroup" aria-label="Color"><span>Color</span>${LOOKS.map((l) => `<button type="button" role="radio" data-look="${l.id}" aria-checked="${l.id === draft.look}" aria-label="${l.name}" style="--dot:${l.swatch}"></button>`).join('')}<small>${lookOf(draft.look).name}</small></div>
-        <div class="m-acts" role="radiogroup" aria-label="Preview">${acts.map(([id, words, icon]) => `<button type="button" role="radio" data-act="${id}" aria-checked="${id === this.act}">${icon}<span>${words}</span></button>`).join('')}<button type="button" disabled>${MENU_ICONS.call}<span>Call<small>Later</small></span></button></div>
+        ${what}
         <p class="m-note" role="status"></p>
         <div class="m-ends"><button type="button" class="m-chip" data-do="unmake">${MENU_ICONS.back}<span>Back</span></button><button type="button" class="m-go" data-do="made">${old ? 'Save' : 'Choose your nest'}</button></div>
       </section>
+      <div class="m-acts" role="radiogroup" aria-label="Preview">${acts.map(([id, words, icon]) => `<button type="button" role="radio" data-act="${id}" aria-checked="${id === this.act}">${icon}<span>${words}</span></button>`).join('')}<button type="button" disabled>${MENU_ICONS.call}<span>Call<small>Later</small></span></button></div>
       <div class="m-stage is-wide" data-stage></div>
       <label class="m-day" aria-label="Daylight">${MENU_ICONS.sun}<input type="range" min="0" max="1" step="0.02" value="${1 - this.day}" data-day>${ICONS.rest}</label>
       <p class="m-hint">${MENU_ICONS.turn}Drag to turn, ${window.matchMedia?.('(pointer: coarse)').matches === true ? 'pinch' : 'scroll'} to zoom</p>`;
+  }
+
+  /** Every species of the group she is in. More than there is room for slide by. */
+  private speciesOf({ group, speciesId }: Draft): string {
+    return speciesIn(group).map((id) => {
+      const { short, latin, look } = SPECIES[id];
+      return `<button type="button" role="radio" data-species="${id}" aria-checked="${id === speciesId}"><i style="--dot:${lookOf(look).swatch}"></i><span><b>${short}</b><em>${latin.replace(/^(.)\S+/, '$1.')}</em></span></button>`;
+    }).join('');
   }
 
   private birth(): string {
@@ -282,7 +300,7 @@ export class Menu {
     else if (d.her !== undefined) {
       this.chosen = d.her;
       this.draw();
-    } else if (d.kind !== undefined || d.look !== undefined || d.act !== undefined) this.dress(d);
+    } else if (d.group !== undefined || d.species !== undefined || d.kind !== undefined || d.act !== undefined) this.dress(d);
     else if (d.rename !== undefined) {
       const world = roster.worlds.find((w) => w.id === d.rename);
       this.ask('Rename world', world?.name ?? '', (name) => roster.nameWorld(d.rename as string, name));
@@ -357,33 +375,52 @@ export class Menu {
     }
   }
 
-  private choose(place: Place, { id, name, kind, look, nest }: Character): void {
+  private choose(place: Place, { id, name, kind, speciesId, look, nest }: Character): void {
     this.options.roster.play(place, id);
-    this.options.onChoose({ place, id, name, kind, look, nest });
+    this.options.onChoose({ place, id, name, kind, speciesId, look, nest });
   }
 
   // ---- Making somebody -----------------------------------------------------------------------
 
   private make(her: Character | null): void {
     const taken = this.options.roster.charactersIn(this.place).length;
-    this.draft = her === null ? { id: null, name: taken === 0 && this.options.roster.name !== 'Ant' ? this.options.roster.name : '', kind: 'worker', look: 'natural' } : { id: her.id, name: her.name, kind: her.kind, look: her.look };
+    this.draft = her === null ? { id: null, name: taken === 0 && this.options.roster.name !== 'Ant' ? this.options.roster.name : '', group: SPECIES[FIRST_SPECIES].group, speciesId: FIRST_SPECIES, kind: 'worker' } : { id: her.id, name: her.name, group: SPECIES[her.speciesId].group, speciesId: her.speciesId, kind: her.kind };
     this.act = 'stand';
     this.go('create');
   }
 
   /** Something about her is changed: only what has to be is drawn anew, or the keyboard and the page would jump. */
-  private dress({ kind, look, act }: DOMStringMap): void {
+  private dress({ group, species, kind, act }: DOMStringMap): void {
     const { draft } = this;
     if (draft === null) return;
-    if (kind !== undefined) draft.kind = kind as AntKindId;
-    if (look !== undefined) draft.look = look as LookId;
-    if (act !== undefined) this.act = act as Act;
-    for (const [name, is] of [['kind', draft.kind], ['look', draft.look], ['act', this.act]] as const) {
-      for (const b of this.element.querySelectorAll<HTMLElement>(`[data-${name}]`)) b.setAttribute('aria-checked', String(b.dataset[name] === is));
+    if (group !== undefined && group !== draft.group) {
+      draft.group = group as GroupId;
+      [draft.speciesId] = speciesIn(draft.group);
+      (this.find('.m-species') as HTMLElement).innerHTML = this.speciesOf(draft);
     }
-    (this.find('.m-blurb') as HTMLElement).textContent = ANT_KINDS[draft.kind].blurb;
-    (this.find('.m-looks small') as HTMLElement).textContent = lookOf(draft.look).name;
+    if (species !== undefined) draft.speciesId = species as SpeciesId;
+    if (kind !== undefined) draft.kind = kind as AntKindId;
+    if (act !== undefined) this.act = act as Act;
+    this.describe(draft);
     this.showHer();
+  }
+
+  /** What is chosen, and what there is to say about it. */
+  private describe(draft: Draft): void {
+    const { castes, says } = SPECIES[draft.speciesId], kinds = this.find('.m-kinds');
+    if (kinds !== null) {
+      // Not every species has to have all of them.
+      if (!castes.includes(draft.kind)) [draft.kind] = castes;
+      if (kinds.dataset.of !== castes.join()) {
+        kinds.dataset.of = castes.join();
+        kinds.innerHTML = castes.map((k) => `<button type="button" role="radio" data-kind="${k}">${ANT_KINDS[k].name}${ANT_KINDS[k].also === undefined ? '' : `<small>/${ANT_KINDS[k].also}</small>`}</button>`).join('');
+      }
+      (this.find('.m-blurb.is-species') as HTMLElement).textContent = says;
+      (this.find('.m-blurb.is-caste') as HTMLElement).textContent = ANT_KINDS[draft.kind].blurb;
+    }
+    for (const [name, is] of [['group', draft.group], ['species', draft.speciesId], ['kind', draft.kind], ['act', this.act]] as const) {
+      for (const b of this.element.querySelectorAll<HTMLElement>(`button[data-${name}]`)) b.setAttribute('aria-checked', String(b.dataset[name] === is));
+    }
   }
 
   private made(): void {
@@ -435,7 +472,7 @@ export class Menu {
     if (this.screen === 'create' && draft !== null) {
       stage.act = this.act;
       stage.light(this.day);
-      stage.show({ kind: draft.kind, look: draft.look, growth: draft.id === null ? 0 : roster.characterIn(this.place, draft.id)?.life?.growth ?? 0 });
+      stage.show({ kind: draft.kind, look: SPECIES[draft.speciesId].look, growth: draft.id === null ? 0 : roster.characterIn(this.place, draft.id)?.life?.growth ?? 0 });
       return;
     }
     const her = this.chosen === null ? null : roster.characterIn(this.place, this.chosen);

@@ -11,6 +11,7 @@ import type { WorldPoint } from '../../engine/world/coords';
 import type { AbilityId } from '../abilities/table';
 import type { AntPose } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
+import type { SpeciesId } from '../ants/species';
 import type { Stock } from '../forage/Stock';
 import type { TunnelState } from '../fight/tunnel';
 import type { Left } from '../harvest/carcass';
@@ -32,6 +33,7 @@ export interface Identity {
   readonly playerId: string;
   readonly name: string;
   readonly kind: AntKindId;
+  readonly speciesId?: SpeciesId;
   /** The nest she would like to live in, by name, if she is new to that world. */
   readonly nest?: string;
 }
@@ -42,6 +44,7 @@ export interface RemoteAnt {
   /** `#rrggbb` */
   readonly color: string;
   readonly kind: AntKindId;
+  readonly speciesId?: SpeciesId;
   readonly growth: number;
   /** Already smoothed: where to draw her right now. */
   readonly pose: AntPose;

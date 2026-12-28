@@ -12,6 +12,7 @@ import { readUnequipped } from '../abilities/loadout';
 import type { AbilityId } from '../abilities/table';
 import growth from '../data/growth.json';
 import { isAntKindId, type AntKindId } from '../ants/kinds';
+import { FIRST_SPECIES, isSpeciesId, timesOf, type SpeciesId } from '../ants/species';
 import { readCrop, type InCrop } from './crop';
 import { shareAt } from './growth';
 import { readRested, type Rested } from '../school/contract';
@@ -26,7 +27,10 @@ export type StatId = (typeof STAT_IDS)[number];
 
 export interface Life {
   readonly name: string;
-  readonly species: AntKindId;
+  /** Worker, Soldier or Flyer. */
+  readonly caste: AntKindId;
+  /** What species of ant she is of (`ants/species.ts`). */
+  readonly speciesId: SpeciesId;
   /** The player she belongs to, by the id that never changes, or null: wild. */
   owner: string | null;
   /** The nest she comes back to, or null. */
@@ -60,12 +64,12 @@ export const MOST_FIRSTS = 64;
 const FIRST = /^[a-z]{2,12}:[a-z-]{2,24}$/;
 
 /** Newly hatched, and well. */
-export const newLife = (name: string, species: AntKindId, owner: string | null = null, home: string | null = null): Life =>
-  ({ name, species, owner, home, growth: 0, level: 1, xp: 0, firsts: [], points: {}, health: 1, stamina: 1, food: 1, water: 1, crop: [], lived: 0 });
+export const newLife = (name: string, caste: AntKindId, owner: string | null = null, home: string | null = null, speciesId: SpeciesId = FIRST_SPECIES): Life =>
+  ({ name, caste, speciesId, owner, home, growth: 0, level: 1, xp: 0, firsts: [], points: {}, health: 1, stamina: 1, food: 1, water: 1, crop: [], lived: 0 });
 
 /** Grown, and well. */
-export const grownLife = (name: string, species: AntKindId, owner: string | null = null, home: string | null = null): Life =>
-  ({ ...newLife(name, species, owner, home), growth: 1 });
+export const grownLife = (name: string, caste: AntKindId, owner: string | null = null, home: string | null = null, speciesId: SpeciesId = FIRST_SPECIES): Life =>
+  ({ ...newLife(name, caste, owner, home, speciesId), growth: 1 });
 
 // ---- Levels -------------------------------------------------------------------
 
@@ -92,15 +96,15 @@ export const pointsLeft = (life: Life): number =>
 
 // ---- What it comes to -----------------------------------------------------------
 
-/** The most she can have, in points, and what she can carry and how hard she bites, as multiples of a grown Worker who has spent nothing. */
+/** The most she can have, in points, and what she can carry and how hard she bites, as multiples of a grown Worker who has spent nothing. Her caste, her stage, her species and her points are all in it. */
 export type Stats = Readonly<Record<StatId, number>>;
 
 /** `kind`: what her kind is good at (`data/ants.json`). */
 export function statsOf(life: Life, kind: { readonly carry: number; readonly bite: number }): Stats {
   const strength = shareAt(life.growth, 'strength');
   return {
-    health: mostOf(life, 'health'), food: mostOf(life, 'food'), water: mostOf(life, 'water'), stamina: STAMINA * trained(life, 'stamina'),
-    carry: kind.carry * strength * trained(life, 'carry'), bite: kind.bite * strength * trained(life, 'bite'),
+    health: mostOf(life, 'health'), food: mostOf(life, 'food'), water: mostOf(life, 'water'), stamina: STAMINA * timesOf(life.speciesId, 'stamina') * trained(life, 'stamina'),
+    carry: kind.carry * strength * timesOf(life.speciesId, 'carry') * trained(life, 'carry'), bite: kind.bite * strength * timesOf(life.speciesId, 'bite') * trained(life, 'bite'),
   };
 }
 
@@ -109,12 +113,21 @@ export function statsOf(life: Life, kind: { readonly carry: number; readonly bit
 const share = (v: unknown, otherwise: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : otherwise);
 const whole = (v: unknown, least: number, otherwise: number): number => (typeof v === 'number' && Number.isSafeInteger(v) && v >= least ? v : otherwise);
 
+/**
+ * As it is written into a save. Up to v3.0.71 the caste was called `species` there, and that word stays beside the new one: a phone can have an older version of the game lying
+ * about, and one that found a life it couldn't read would give her a new one, grown and with nothing learned.
+ */
+export const keptLife = (life: Life): Life & { readonly species: AntKindId } => ({ ...life, species: life.caste });
+
+/** Which caste a life in a save or off the wire is of, or null when it is none. */
+export const casteIn = ({ caste, species }: Record<string, unknown>): AntKindId | null => (isAntKindId(caste) ? caste : isAntKindId(species) ? species : null);
+
 /** A life rebuilt from checked parts, or null when it is nobody's. What an older save didn't have yet is as in one newly hatched. */
 export function readLife(raw: unknown): Life | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { name, species, owner, home, points, ...r } = raw as Record<string, unknown>, sort = sortOf(name);
-  if (sort === null || sort === 'thing' || sort === 'nest' || sort === 'burrow' || sort === 'beacon' || sort === 'food' || sort === 'source' || !isAntKindId(species)) return null;
-  const life = newLife(name as string, species, typeof owner === 'string' ? owner : null, sortOf(home) === 'nest' ? (home as string) : null);
+  const { name, speciesId, owner, home, points, ...r } = raw as Record<string, unknown>, sort = sortOf(name), caste = casteIn(r);
+  if (sort === null || sort === 'thing' || sort === 'nest' || sort === 'burrow' || sort === 'beacon' || sort === 'food' || sort === 'source' || caste === null) return null;
+  const life = newLife(name as string, caste, typeof owner === 'string' ? owner : null, sortOf(home) === 'nest' ? (home as string) : null, isSpeciesId(speciesId) ? speciesId : FIRST_SPECIES);
   life.growth = share(r.growth, 0);
   life.level = whole(r.level, 1, 1);
   const xp = typeof r.xp === 'number' && r.xp >= 0 ? r.xp : 0;

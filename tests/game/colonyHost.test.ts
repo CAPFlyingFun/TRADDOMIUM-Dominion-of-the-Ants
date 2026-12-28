@@ -56,7 +56,7 @@ describe('a colony in a world of one’s own', () => {
   it('is there as soon as somebody comes to its nest, grown and well, and there is only one of it', async () => {
     const { room, her } = await solo(), { walks } = her.link.mates;
     expect(walks).toMatchObject({ nest: NEST, since: null });
-    expect(walks!.mates.map((m) => [m.life.name, m.life.species, m.life.growth, m.at])).toEqual(COLONY.map((kind, i) => [mateName(NEST, i + 1), kind, 1, undefined]));
+    expect(walks!.mates.map((m) => [m.life.name, m.life.caste, m.life.growth, m.at])).toEqual(COLONY.map((kind, i) => [mateName(NEST, i + 1), kind, 1, undefined]));
     // They take no seat, and count as nobody.
     expect(room.host.players).toBe(1);
     expect(her.link.status.players).toBe(1);
@@ -100,7 +100,7 @@ describe('a colony in a world of one’s own', () => {
     expect(food).toBe(COLONY_NUMBERS.needs.least);
     expect(water).toBeLessThan(0.5);
     expect(health).toBe(1);
-    expect(her.link.mates.lifeOf('c:n:0:3').species).toBe('soldier');
+    expect(her.link.mates.lifeOf('c:n:0:3').caste).toBe('soldier');
   });
 });
 

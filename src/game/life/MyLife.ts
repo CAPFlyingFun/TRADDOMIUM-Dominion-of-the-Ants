@@ -75,6 +75,7 @@ export class MyLife {
   /** `now`: ms, steady, from anywhere. */
   constructor(private readonly link: WorldLink, private readonly body: AntBody, private readonly now = (): number => performance.now()) {
     body.growth = link.life.growth;
+    body.speciesId = link.life.speciesId;
     this.schooled = isIn(link.profile);
     this.wasDead = this.died = isDead(link.life);
     this.firsts = link.life.firsts.length;

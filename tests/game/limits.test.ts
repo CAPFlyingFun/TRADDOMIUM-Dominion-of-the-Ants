@@ -21,8 +21,8 @@ describe('how many there may be', () => {
 
   it('holds in the roster, and fifty of one kind are fifty different ants', () => {
     const roster = new Roster(), place = { mode: 'solo', world: 'first' } as const;
-    for (let i = 0; i < 50; i += 1) roster.add(place, { name: `Ant ${i}`, kind: 'worker', look: i % 2 === 0 ? 'dark' : 'copper', nest: 'n:0' });
-    expect(roster.add(place, { name: 'One more', kind: 'worker', look: 'dark', nest: 'n:0' })).toBeNull();
+    for (let i = 0; i < 50; i += 1) roster.add(place, { name: `Ant ${i}`, kind: 'worker', speciesId: i % 2 === 0 ? 'solenopsis-richteri' : 'solenopsis-xyloni', nest: 'n:0' });
+    expect(roster.add(place, { name: 'One more', kind: 'worker', speciesId: 'solenopsis-richteri', nest: 'n:0' })).toBeNull();
     const all = new Roster().charactersIn(place);
     expect([all.length, new Set(all.map((c) => c.id)).size, new Set(all.map((c) => c.name)).size]).toEqual([50, 50, 50]);
     for (let i = 1; i < 10; i += 1) expect(roster.addWorld(`World ${i}`)).not.toBeNull();
@@ -31,7 +31,7 @@ describe('how many there may be', () => {
 });
 
 describe('a long list', () => {
-  const ant = (name: string, kind: Character['kind'], level: number, seenAt: number, favourite = false): Character => ({ id: `p-${name}`, name, kind, look: 'natural', nest: 'n:0', life: { level } as Character['life'], seenAt, favourite });
+  const ant = (name: string, kind: Character['kind'], level: number, seenAt: number, favourite = false): Character => ({ id: `p-${name}`, name, kind, speciesId: 'solenopsis-invicta', look: 'natural', nest: 'n:0', life: { level } as Character['life'], seenAt, favourite });
   const all = [ant('Ash 10', 'worker', 3, 50), ant('ash 2', 'flyer', 9, 90), ant('Brick', 'soldier', 3, 10, true), ant('Dot', 'worker', 1, 0)];
   const names = (list: readonly Character[]): string[] => list.map((c) => c.name);
 
@@ -46,7 +46,7 @@ describe('a long list', () => {
   it('can have favourites first, or only those, and the roster remembers them', () => {
     expect(names(arrange(all, { by: 'name', favouritesFirst: true }))[0]).toBe('Brick');
     expect(names(arrange(all, { by: 'name', favouritesOnly: true }))).toEqual(['Brick']);
-    const place = { mode: 'solo', world: 'first' } as const, roster = new Roster(), her = roster.add(place, { name: 'Brick', kind: 'soldier', look: 'dark', nest: 'n:0' });
+    const place = { mode: 'solo', world: 'first' } as const, roster = new Roster(), her = roster.add(place, { name: 'Brick', kind: 'soldier', speciesId: 'solenopsis-richteri', nest: 'n:0' });
     roster.favour(her?.id ?? '', true);
     expect(new Roster().charactersIn(place)[0].favourite).toBe(true);
     roster.forget(place, her?.id ?? '');

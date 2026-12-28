@@ -350,7 +350,7 @@
 /* The two of them as one wide block in the middle of the lower edge (`isLow`, `places.ts`). */
 .hud-needs.is-wide { width: 388px; height: 34px; padding: 0; display: grid; grid-template: 15px 6px 5px / 34px 1fr 34px; column-gap: 9px; row-gap: 4px; border: 0; border-radius: 0; background: none; }
 .hud-growth.is-wide { width: 302px; height: 18px; padding: 0; border: 0; border-radius: 0; background: none; }
-.is-wide::before { content: ''; position: absolute; z-index: -1; inset: -1px 31px -5px; border-radius: 0 0 10px 10px; background: linear-gradient(90deg, transparent, rgba(12, 8, 4, 0.72) 7% 93%, transparent); }
+:is(.hud-needs, .hud-growth).is-wide::before { content: ''; position: absolute; z-index: -1; inset: -1px 31px -5px; border-radius: 0 0 10px 10px; background: linear-gradient(90deg, transparent, rgba(12, 8, 4, 0.72) 7% 93%, transparent); }
 .hud-growth.is-wide::before { inset: -3px -12px -1px; border-radius: 10px 10px 0 0; }
 :is(.hud-needs, .hud-growth).is-wide { isolation: isolate; }
 .hud-growth.is-wide .growth-words { padding: 0 2px; line-height: 11px; }

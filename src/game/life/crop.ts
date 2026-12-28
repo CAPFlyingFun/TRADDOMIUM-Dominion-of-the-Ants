@@ -30,7 +30,7 @@ export const BAR_OF: Readonly<Record<CropKind, 'food' | 'water'>> = { honeydew: 
 /** Less than this isn't worth a word: rounding. */
 const NOTHING = 1e-6;
 
-type Space = Pick<Life, 'species' | 'growth' | 'points'>;
+type Space = Pick<Life, 'caste' | 'speciesId' | 'growth' | 'points'>;
 type Holder = Space & Pick<Life, 'crop'>;
 
 /** The most it holds, all kinds together, points. */
@@ -77,8 +77,8 @@ export function wants(her: Pick<Life, 'crop' | 'food' | 'water'>): CropKind | nu
 }
 
 /** Out of a save or off the wire: known kinds only, once each, and never more than she can hold. */
-export function readCrop(raw: unknown, { species, growth, points }: Space): InCrop[] {
-  const her: Holder = { species, growth, points, crop: [] };
+export function readCrop(raw: unknown, { caste, speciesId, growth, points }: Space): InCrop[] {
+  const her: Holder = { caste, speciesId, growth, points, crop: [] };
   for (const one of Array.isArray(raw) ? (raw as unknown[]) : []) {
     const { kind, amount } = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
     if (typeof amount === 'number' && Number.isFinite(amount) && (CROP_KINDS as readonly unknown[]).includes(kind)) putIn(her, kind as CropKind, amount);
