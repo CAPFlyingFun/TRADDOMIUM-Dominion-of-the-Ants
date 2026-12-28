@@ -7,9 +7,13 @@
  *
  * WHAT IS HIGH UP HAS A FOOT: the top of a blade, or honeydew on a leaf, is reached by its stem, so she is told where that is.
  *
+ * SOME QUESTS ARE CHOOSY (`quest/view.ts`, `Only`): it has to be so far from her nest, or another one than the last. What wouldn't count she isn't
+ * shown, and where there is nothing that would, the way to where there is more of it.
+ *
  * It looks a few times a second and goes on showing the same one until another is clearly nearer.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
+import { SEED_HEAD_VARIANT } from '../../engine/world/ecology/derive';
 import type { Habitat } from '../../engine/world/habitat';
 import type { AntBody } from '../ants/body';
 import { canFly } from '../ants/kinds';
@@ -25,15 +29,17 @@ import { inCrop } from '../life/crop';
 import { sourceName } from '../life/names';
 import { SCHOOL_BASE, siteOf } from '../nest/catalog';
 import type { HomeNest } from '../nest/HomeNest';
-import { roomOf } from '../nest/plan';
+import { roomOf, type RoomName } from '../nest/plan';
 import { planOf } from '../nest/site';
 import type { WorldLink } from '../net/link';
-import type { QuestRow, Seeks } from '../quest/view';
+import { liesRight, type Flat } from '../quest/rounds';
+import type { Only, QuestRow, Seeks } from '../quest/view';
 import { isSchool } from '../school/contract';
 import { roomIn } from '../school/place';
-import { GUIDE, type WorldSettings } from '../settings';
-import type { Aim, MarkShape, Standing } from './aims';
-import { nearestDew, nearestLaid, nearestSeed, seemsFar, type Spot } from './look';
+import { GUIDE, WET_SAND, type WorldSettings } from '../settings';
+import { regionAt } from '../world/regions';
+import { farTo, type Aim, type MarkShape, type Standing } from './aims';
+import { nearestDew, nearestLaid, nearestNew, nearestSeed, seemsFar, type Spot } from './look';
 
 export interface GuideOptions {
   readonly link: WorldLink;
@@ -43,12 +49,30 @@ export interface GuideOptions {
   readonly loads: Loads;
   readonly surface: SurfaceWorld;
   readonly habitatAt: (at: WorldPoint) => Habitat;
+  /** The nearest wild animal that is about, or null. Left out: there are none. */
+  readonly prey?: () => Prey | null;
 }
 
-/** Plants with something sweet on them. Seed oil isn't. */
-const SWEET: ReadonlySet<string> = new Set([...FEEDING].filter((family) => family !== 'grass'));
+/** By name, what it is called on the screen, and where of it is nearest to her. */
+export interface Prey extends Standing {
+  readonly name: string;
+  readonly what: string;
+}
+
+/** What is known of plants farther off, the nearest first, from where that was looked at. */
+interface Field {
+  readonly families: ReadonlySet<string>;
+  readonly within: number;
+  plants: readonly { readonly name: string; readonly plant: Growing }[];
+  readonly from: { wx: number; wz: number };
+}
+const newField = (families: readonly string[], within: number): Field => ({ families: new Set(families), within, plants: [], from: { wx: NaN, wz: NaN } });
+
+/** She was put down somewhere if she is so far from where she was a moment ago, cm. */
+const JUMP = 600;
 /** What each food is called. */
 export const FOOD_NAMES: Readonly<Record<FoodId, string>> = { nectar: 'Nectar', sap: 'Tree sap', honeydew: 'Honeydew', seeds: 'Seed oil', store: 'Food store', meat: 'Worm meat', dew: 'Dew', spring: 'Spring', pool: 'Water pool' };
+const ROOM_NAMES: Readonly<Partial<Record<RoomName, string>>> = { food: 'Food store', queen: 'The Queen' };
 /** What is climbed by a stem of its own, not by a trunk she could go up anywhere on. */
 const STEMS: ReadonlySet<string> = new Set(['grass', 'flower', 'shrub', 'broadleaf']);
 const HIDDEN: readonly Aim[] = [];
@@ -66,10 +90,15 @@ export class Guide {
   private age = Infinity;
   /** What each quest was shown last. */
   private readonly last = new Map<string, string>();
-  /** Plants farther off, the nearest first, from where that was, and what those that were looked at have. */
-  private plants: readonly { readonly name: string; readonly plant: Growing }[] = [];
-  private readonly from = { wx: NaN, wz: NaN };
+  /** Plants with something sweet on them, and grass with ripe seeds. And what those that were looked at have. */
+  private readonly sweets = newField([...FEEDING].filter((family) => family !== 'grass'), GUIDE.sweetWithin);
+  private readonly oil = newField(['grass'], GUIDE.oilWithin);
   private readonly known = new Map<string, Spot | null>();
+  /** Where the animal was that she is shown. */
+  private stalked: Spot | null = null;
+  /** Where she was a moment ago, and where she was put down last: that is no place she has got to by herself. */
+  private readonly was = { wx: NaN, wz: NaN };
+  private put: Flat | null = null;
   /** Where the stems of those that are high up come out of the ground. */
   private readonly feet = new Map<string, Standing>();
 
@@ -77,9 +106,16 @@ export class Guide {
 
   /** Once a frame, with the quests that stand on the screen. The same list until something in it changes. */
   update(body: AntBody, quests: readonly QuestRow[], settings: WorldSettings, dt: number): readonly Aim[] {
-    const { home, loads } = this.options;
+    const { home, loads } = this.options, { was } = this;
     this.age += dt;
-    const within = home.hasIn(body) ? home.site.name : null, carries = loads.carrying === 'seed' && !loads.moves, how = `${within} ${carries}`;
+    if (!(Math.hypot(body.at.wx - was.wx, body.at.wz - was.wz) < JUMP)) {
+      this.put = { wx: body.at.wx, wz: body.at.wz };
+      this.age = Infinity;
+    }
+    was.wx = body.at.wx;
+    was.wz = body.at.wz;
+    // What was handed in before and is only being moved is no business of a quest's.
+    const within = home.hasIn(body) ? home.site.name : null, carries = loads.moves ? '' : loads.carrying, how = `${within} ${carries}`;
     if (quests === this.quests && how === this.how && this.age < GUIDE.every) return this.aims;
     this.age = 0;
     this.quests = quests;
@@ -98,31 +134,43 @@ export class Guide {
 
   // ---- What it is ---------------------------------------------------------------
 
-  private find(quest: string, seeks: Seeks, body: AntBody, settings: WorldSettings, within: string | null, carries: boolean): Spot | null {
+  /** `within`: the nest she is in, or null. `carries`: what she has in her jaws, in a word, or ''. */
+  private find(quest: string, seeks: Seeks, body: AntBody, settings: WorldSettings, within: string | null, carries: string): Spot | null {
     const { detail, forage, link, home } = this.options, last = this.last.get(quest) ?? null;
     switch (seeks.sort) {
       case 'climb':
         return { name: seeks.name, what: capital(seeks.what), at: seeks.at, height: seeks.height + this.over(seeks.nest), round: 0.4, inside: seeks.nest ?? null, ...(seeks.foot === undefined ? {} : { foot: seeks.foot }) };
       case 'place':
         return { name: `${seeks.nest} ${seeks.what}`, what: seeks.what, at: seeks.at, height: seeks.height + this.over(seeks.nest), round: seeks.round, inside: seeks.nest, go: seeks.take !== true };
-      case 'explore':
-        return null;
+      case 'explore': {
+        const { only } = seeks, { put } = this;
+        if (only === undefined) return null;
+        const spot = nearestNew(body, put === null ? only : { ...only, been: [...only.been, put] }, (at) => isIn(only, at) && this.isDry(at), last);
+        return spot === null ? this.toMore(only, body, within) : { ...spot, height: detail.heightAt(spot.at) };
+      }
+      case 'prey':
+        return this.nearestPrey(within);
       case 'home':
         if (isSchool(seeks.nest)) {
           const { at, height, wide } = roomIn('nursery');
           return { name: 'nursery', what: 'Nursery', at, height: height + this.over(seeks.nest), round: wide * 0.4, inside: seeks.nest, go: true };
         }
-        // In it she is there. In another one she has to get out first.
-        return within === seeks.nest ? null : within !== null ? OUT : { name: seeks.nest, what: 'Home', at: siteOf(seeks.nest)?.at ?? home.site.at, height: 0, round: 0, inside: seeks.nest };
+        // In it she is there, unless it is a room of it that she is to go to. In another one she has to get out first.
+        return within === seeks.nest ? (seeks.room === undefined ? null : this.roomSpot(seeks.nest, seeks.room, settings)) : within !== null ? OUT : { name: seeks.nest, what: 'Home', at: siteOf(seeks.nest)?.at ?? home.site.at, height: 0, round: 0, inside: seeks.nest };
       case 'seed': {
-        if (carries) return this.storeOf(seeks.nest, settings);
+        if (carries === 'seed') return this.roomSpot(seeks.nest, 'food', settings);
         if (isSchool(within)) return nearestLaid(detail.lying, body, mostFor(body, settings), detail.heightAt(home.site.at) - DEEP, (name) => link.things.get(name)?.in !== undefined, within as string, last);
-        return within !== null ? OUT : nearestSeed(detail.lying, body, mostFor(body, settings), (name) => link.things.get(name)?.in !== undefined, last);
+        if (within !== null) return OUT;
+        const there = seeks.there === true ? siteOf(seeks.nest)?.at : undefined;
+        if (there !== undefined && farFlat(there, body.at) > GUIDE.there) return this.placeAt('Next nest', there);
+        return nearestSeed(detail.lying, body, mostFor(body, settings), (name) => link.things.get(name)?.in !== undefined, last);
       }
       default: {
+        const { only, bring } = seeks;
+        if (bring !== undefined) return carries === 'meat' ? this.roomSpot(bring, 'food', settings) : this.nearestMeat(body, within, last);
         // She may be told of a drop that is empty by now: what she knows of it counts.
         if (seeks.unlessSaved === true && inCrop(link.life, 'honeydew') > 0) return null;
-        const now = link.worldMs(), of = new Set(seeks.of), flies = canFly(body);
+        const now = link.worldMs(), of = new Set(seeks.of), flies = canFly(body), counts = (name: string, at: WorldPoint): boolean => only === undefined || (!only.not.includes(name) && isIn(only, at) && liesRight(only, at, only.home, only.been));
         let best: Spot | null = null, least = Infinity;
         const weigh = (spot: Spot, far: number): void => {
           const seems = seemsFar(spot.name, far, last);
@@ -131,7 +179,7 @@ export class Guide {
           best = spot;
         };
         for (const { name, food, at, round, inside } of forage.offers()) {
-          if (!of.has(food) || !link.stock.has(name, now) || (food === 'nectar' && !flies)) continue;
+          if (!of.has(food) || !link.stock.has(name, now) || (food === 'nectar' && !flies) || !counts(name, world(at.x, at.z))) continue;
           const spot: Spot = { name, what: FOOD_NAMES[food], at: world(at.x, at.z), height: at.y, round, inside: inside ? home.site.name : null };
           if ((spot.inside === null) !== (within === null)) {
             // Through the mouth it is farther than it looks.
@@ -139,11 +187,49 @@ export class Guide {
           } else weigh(spot, Math.hypot(at.x - body.at.wx, at.y - body.height, at.z - body.at.wz));
         }
         if (within !== null) return best ?? (isSchool(within) ? null : OUT);
-        const more = seeks.sort === 'water' ? nearestDew(body, (name) => link.stock.has(name, now) && !forage.isBare(name), (at) => detail.heightAt(at), last) : this.scout(body, of, flies, now);
+        const more = seeks.sort === 'water' ? nearestDew(body, (name, at) => link.stock.has(name, now) && !forage.isBare(name) && counts(name, at), (at) => detail.heightAt(at), last) : this.scout(body, of, flies, now, counts);
         if (more !== null) weigh(more, Math.hypot(more.at.wx - body.at.wx, more.height - body.height, more.at.wz - body.at.wz));
-        return best;
+        return best ?? (only === undefined ? null : this.toMore(only, body, within));
       }
     }
+  }
+
+  /** Can she walk about there, with no wave running up to it? */
+  private isDry(at: WorldPoint): boolean {
+    const { surface, detail } = this.options;
+    return surface.waterAt(at) === null && detail.heightAt(at) > WET_SAND.top + WET_SAND.fade + 2;
+  }
+
+  /** Nothing that would count is near. Where there is more of it, or null: she is there, and has to look for herself. */
+  private toMore({ first }: Only, { at }: Standing, within: string | null): Spot | null {
+    if (within !== null) return OUT;
+    return first === null || farFlat(first.at, at) < GUIDE.there / 2 ? null : this.placeAt(first.what, first.at);
+  }
+
+  /** Somewhere on the ground to go to. */
+  private placeAt(what: string, at: WorldPoint): Spot {
+    return { name: `${what} ${Math.round(at.wx)}`, what, at, height: this.options.detail.heightAt(at), round: 2, inside: null, go: true };
+  }
+
+  /** An animal doesn't wait for her. It is shown where it was until it is somewhere else by a good deal, or mark and trail would never stand still. */
+  private nearestPrey(within: string | null): Spot | null {
+    if (within !== null) return OUT;
+    const prey = this.options.prey?.() ?? null, was = this.stalked;
+    if (prey !== null && was !== null && was.name === prey.name && farTo(was, prey) < GUIDE.preyMoves) return was;
+    return (this.stalked = prey === null ? null : { name: prey.name, what: prey.what, at: prey.at, height: prey.height, round: 0.4, inside: null });
+  }
+
+  /** A dead animal to cut a piece off, or one that is about: it has to be brought down first. */
+  private nearestMeat({ at, height }: Standing, within: string | null, last: string | null): Spot | null {
+    if (within !== null) return OUT;
+    let best: Spot | null = null, least = Infinity;
+    for (const { name, food, at: { x, y, z }, round, along = 0 } of this.options.forage.carcass) {
+      const part = `${name} ${along}`, far = seemsFar(part, Math.hypot(x - at.wx, y - height, z - at.wz), last);
+      if (far >= least) continue;
+      least = far;
+      best = { name: part, what: FOOD_NAMES[food], at: world(x, z), height: y, round, inside: null };
+    }
+    return least < GUIDE.meatWithin ? best : this.nearestPrey(within) ?? best;
   }
 
   /** How much higher the ground over the tutorial anthill is on this phone than where its places were written down, cm: nothing, but until the finest survey has come. */
@@ -152,27 +238,29 @@ export class Guide {
     return nest !== undefined && isSchool(nest) && home.site.name === nest ? home.nest.base - SCHOOL_BASE : 0;
   }
 
-  private storeOf(nest: string, settings: WorldSettings): Spot | null {
+  private roomSpot(nest: string, room: RoomName, settings: WorldSettings): Spot | null {
     const site = siteOf(nest), { home } = this.options;
     if (site === null) return null;
-    const plan = home.site.name === nest ? home.nest.plan : planOf(site, settings.nestDesign), { at, floor, wide } = roomOf(plan, 'food');
+    const plan = home.site.name === nest ? home.nest.plan : planOf(site, settings.nestDesign), { at, floor, wide } = roomOf(plan, room);
     const base = home.site.name === nest ? home.nest.base : this.options.detail.heightAt(site.at);
-    return { name: nest, what: 'Food store', at: world(site.at.wx + at.x, site.at.wz + at.z), height: base + floor, round: wide * 0.4, inside: nest, go: true };
+    return { name: `${nest} ${room}`, what: ROOM_NAMES[room] ?? 'Here', at: world(site.at.wx + at.x, site.at.wz + at.z), height: base + floor, round: wide * 0.4, inside: nest, go: true };
   }
 
-  /** Something sweet on a plant that is too far off for `Forage` to have looked at it. The nearest are looked at first, a few at a time. */
-  private scout({ at }: Standing, of: ReadonlySet<string>, flies: boolean, now: number): Spot | null {
-    const { detail, surface, habitatAt, link } = this.options, { known, from } = this;
+  /** Something sweet on a plant, or a ripe seed head, that is too far off for `Forage` to have looked at it. The nearest are looked at first, a few at a time. */
+  private scout({ at }: Standing, of: ReadonlySet<string>, flies: boolean, now: number, counts: (name: string, at: WorldPoint) => boolean): Spot | null {
+    const { detail, surface, habitatAt, link } = this.options, { known } = this, field = of.has('seeds') ? this.oil : this.sweets, { from } = field;
     if (!(Math.hypot(at.wx - from.wx, at.wz - from.wz) < GUIDE.moved)) {
       if (known.size > KEPT) known.clear();
-      this.plants = detail.growing(at, GUIDE.sweetWithin, SWEET)
+      field.plants = detail.growing(at, field.within, field.families)
+        .filter(({ source: { family, variant } }) => (family === 'grass' ? variant === SEED_HEAD_VARIANT : flies || family !== 'flower'))
         .map((plant) => ({ plant, name: sourceName(plant.source.family, plant.cell.cx, plant.cell.cz, plant.site), far: Math.hypot(plant.source.at.wx - at.wx, plant.source.at.wz - at.wz) }))
-        .filter(({ plant }) => flies || plant.source.family !== 'flower').sort((a, b) => a.far - b.far);
+        .sort((a, b) => a.far - b.far);
       from.wx = at.wx;
       from.wz = at.wz;
     }
     let left: number = GUIDE.plantsAtOnce;
-    for (const { name, plant } of this.plants) {
+    for (const { name, plant } of field.plants) {
+      if (!counts(name, plant.source.at)) continue;
       let spot = known.get(name);
       if (spot === undefined) {
         if (left === 0) return null;
@@ -234,6 +322,10 @@ export class Guide {
     return Math.hypot(at.wx - from.at.wx, height - from.height, at.wz - from.at.wz);
   }
 }
+
+const farFlat = (a: Flat, b: Flat): number => Math.hypot(a.wx - b.wx, a.wz - b.wz);
+/** Is that in the region it has to be in? */
+const isIn = ({ region }: Only, at: WorldPoint): boolean => region === undefined || regionAt(at).id === region;
 
 /** Whatever it is, it is outside. */
 const OUT: Spot = Object.freeze({ name: 'out', what: '', at: world(0, 0), height: 0, round: 0, inside: null });

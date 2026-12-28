@@ -550,6 +550,10 @@
 .hud-done span { flex: none; font-weight: 700; color: var(--gold); }
 .hud-done span:empty { display: none; }
 .hud-done.is-going { opacity: 0; transform: translateY(-10px); transition: opacity 0.22s, transform 0.22s; }
+/* What has added up by itself is only mentioned. */
+.hud-done.is-quiet { gap: 6px; padding: 3px 12px 3px 9px; border: 1.3px solid var(--line); background: rgba(30, 20, 12, 0.66); font-size: 13px; line-height: 17px; }
+.hud-done.is-quiet svg { width: 13px; height: 13px; }
+.hud-done.is-quiet strong { font-weight: 600; color: var(--dim); }
 @keyframes done-comes { from { opacity: 0; transform: translateY(-16px); } }
 /* How fast it runs, who is here, what is loading. Its box is one line high and wide, whatever is in it, so that a second line or a longer one doesn't move it. */
 .hud-side { position: absolute; top: 145px; left: calc(max(10px, var(--cam-l, 0px)) + 4px); width: 132px; height: 14px; display: flex; flex-direction: column; align-items: flex-start; }
@@ -557,7 +561,7 @@
 .hud-side .hud-test { width: max-content; font-size: 11.5px; line-height: 14px; white-space: pre; }
 /* What she is at, right under the small map (`map.css`) or, without one, where that would be. Its box is as high as one line, whatever is in it, so that a piece that was moved stays where it was put. */
 .hud-quests { position: absolute; right: 6.6px; top: 153.8px; width: 149.1px; height: 26.2px; text-shadow: var(--shade); }
-.quests-box { position: relative; width: max-content; min-width: 100%; max-width: 224px; }
+.quests-box { position: relative; width: max-content; min-width: 100%; max-width: var(--quests-w, 224px); }
 /* A longer line makes it wider, on the side away from the edge, before it takes a second one. */
 .hud-quests[data-side='right'] { display: flex; flex-direction: column; align-items: flex-end; }
 .hud-quests[data-side='right'][hidden] { display: none; }
@@ -567,6 +571,9 @@
 .quests-plate ul { margin: 0; padding: 0; list-style: none; }
 .quests-plate li { display: flex; align-items: baseline; gap: 6px; font-size: 12.5px; line-height: 16.5px; }
 .quests-plate li + li { padding-top: 3px; }
+/* In one line with the compass there is less room for it. */
+.is-tight .quests-plate li { font-size: 11.6px; gap: 4px; }
+.is-tight .quests-plate li > b { word-spacing: -1.5px; }
 .quests-plate li > img { flex: none; align-self: flex-start; width: 16px; height: 16px; margin: 0.5px -2px 0 -1px; }
 .quests-plate li > span { flex: 1; min-width: 0; color: var(--ink); }
 .quests-plate li > b { flex: none; font-weight: 650; color: var(--gold); font-variant-numeric: tabular-nums; }
@@ -991,6 +998,17 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 .journal-quest.is-finished :is(strong, .journal-task, .journal-task b, .journal-xp) { color: var(--dim); font-weight: 600; }
 .journal-quest.is-finished strong { font-size: 15px; }
 .journal-quest.is-finished i svg { width: 19px; height: 19px; opacity: 1; }
+/* What comes again: which kind it is, what that comes to, and for how long it stands there. */
+.journal-quest strong small { margin-left: 10px; font-weight: 600; color: var(--gold); }
+.journal-quest.is-finished strong small { color: inherit; }
+.journal-quest.is-again .journal-xp { text-align: right; }
+.journal-xp small { display: block; margin-top: 2px; font-weight: 500; color: var(--dim); }
+.journal-quest.is-finished.is-again em { display: none; }
+.journal-board { display: flex; align-items: baseline; gap: 4px 12px; margin-top: 14px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+.journal-board h3 { flex: none; margin: 0; }
+.journal-board span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--dim); }
+.journal-board b { flex: none; font-size: 14px; font-weight: 600; color: var(--gold); font-variant-numeric: tabular-nums; }
+.journal-page > .journal-board:first-child { margin-top: 0; }
 .journal-miles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 34px; }
 .journal-mile { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; padding: 11px 0 12px; border-bottom: 1px solid rgba(241, 230, 208, 0.1); font-variant-numeric: tabular-nums; }
 .journal-mile strong { font-weight: 650; }

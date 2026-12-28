@@ -1,0 +1,504 @@
+{
+ "study": "Quests that come again: hours to each level, and the easy ways",
+ "says": "The game’s own boards and pay, played through round by round by four sorts of player, in a world of her own and in a room.",
+ "hypothetical": [
+  "how long a quest takes",
+  "how somebody plays"
+ ],
+ "battlesPerMatchup": null,
+ "game": "3.0.75",
+ "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
+ "seeds": 60,
+ "minutesARound": 30,
+ "cmPerSecond": 10,
+ "nextNestCm": 2917,
+ "onceXp": 1490,
+ "styles": [
+  {
+   "name": "modest",
+   "keen": 0.4,
+   "slow": 1.8,
+   "picks": false,
+   "worms": 1,
+   "hops": null,
+   "sits": 30
+  },
+  {
+   "name": "usual",
+   "keen": 0.65,
+   "slow": 1.4,
+   "picks": false,
+   "worms": 2,
+   "hops": null,
+   "sits": 60
+  },
+  {
+   "name": "heavy",
+   "keen": 0.9,
+   "slow": 1.1,
+   "picks": true,
+   "worms": 3,
+   "hops": null,
+   "sits": 180
+  },
+  {
+   "name": "region to region",
+   "keen": 1,
+   "slow": 1,
+   "picks": true,
+   "worms": 0,
+   "hops": 45,
+   "sits": 240
+  },
+  {
+   "name": "region to region, on wings",
+   "keen": 1,
+   "slow": 1,
+   "picks": true,
+   "worms": 0,
+   "hops": 45,
+   "sits": 240,
+   "wings": 0.35
+  }
+ ],
+ "tables": {
+  "hours": [
+   {
+    "style": "modest",
+    "world": "her own",
+    "cap": true,
+    "hoursTo10": 19,
+    "hoursTo25": 85,
+    "hoursTo50": 203,
+    "hoursTo100": 441,
+    "hoursTo150": 681,
+    "levelsAnHour": 0.21
+   },
+   {
+    "style": "modest",
+    "world": "a room",
+    "cap": true,
+    "hoursTo10": 22,
+    "hoursTo25": 88,
+    "hoursTo50": 197,
+    "hoursTo100": 416,
+    "hoursTo150": 635,
+    "levelsAnHour": 0.23
+   },
+   {
+    "style": "usual",
+    "world": "her own",
+    "cap": true,
+    "hoursTo10": 9.1,
+    "hoursTo25": 41,
+    "hoursTo50": 96,
+    "hoursTo100": 209,
+    "hoursTo150": 323,
+    "levelsAnHour": 0.44
+   },
+   {
+    "style": "usual",
+    "world": "a room",
+    "cap": true,
+    "hoursTo10": 11,
+    "hoursTo25": 44,
+    "hoursTo50": 100,
+    "hoursTo100": 210,
+    "hoursTo150": 322,
+    "levelsAnHour": 0.45
+   },
+   {
+    "style": "heavy",
+    "world": "her own",
+    "cap": true,
+    "hoursTo10": 5.1,
+    "hoursTo25": 24,
+    "hoursTo50": 59,
+    "hoursTo100": 131,
+    "hoursTo150": 202,
+    "levelsAnHour": 0.7
+   },
+   {
+    "style": "heavy",
+    "world": "a room",
+    "cap": true,
+    "hoursTo10": 7.1,
+    "hoursTo25": 29,
+    "hoursTo50": 65,
+    "hoursTo100": 136,
+    "hoursTo150": 208,
+    "levelsAnHour": 0.7
+   },
+   {
+    "style": "region to region",
+    "world": "her own",
+    "cap": true,
+    "hoursTo10": 5.2,
+    "hoursTo25": 21,
+    "hoursTo50": 49,
+    "hoursTo100": 103,
+    "hoursTo150": 158,
+    "levelsAnHour": 0.92
+   },
+   {
+    "style": "region to region",
+    "world": "a room",
+    "cap": true,
+    "hoursTo10": 5.6,
+    "hoursTo25": 22,
+    "hoursTo50": 50,
+    "hoursTo100": 106,
+    "hoursTo150": 161,
+    "levelsAnHour": 0.9
+   },
+   {
+    "style": "region to region, on wings",
+    "world": "her own",
+    "cap": true,
+    "hoursTo10": 3.1,
+    "hoursTo25": 15,
+    "hoursTo50": 36,
+    "hoursTo100": 78,
+    "hoursTo150": 121,
+    "levelsAnHour": 1.17
+   },
+   {
+    "style": "region to region, on wings",
+    "world": "a room",
+    "cap": true,
+    "hoursTo10": 4.2,
+    "hoursTo25": 17,
+    "hoursTo50": 38,
+    "hoursTo100": 80,
+    "hoursTo150": 123,
+    "levelsAnHour": 1.18
+   }
+  ],
+  "without": [
+   {
+    "style": "region to region",
+    "world": "her own",
+    "cap": false,
+    "hoursTo10": 5.2,
+    "hoursTo25": 22,
+    "hoursTo50": 49,
+    "hoursTo100": 103,
+    "hoursTo150": 158,
+    "levelsAnHour": 0.92
+   },
+   {
+    "style": "region to region",
+    "world": "a room",
+    "cap": false,
+    "hoursTo10": 5.6,
+    "hoursTo25": 22,
+    "hoursTo50": 50,
+    "hoursTo100": 106,
+    "hoursTo150": 161,
+    "levelsAnHour": 0.9
+   },
+   {
+    "style": "region to region, on wings",
+    "world": "her own",
+    "cap": false,
+    "hoursTo10": 2.8,
+    "hoursTo25": 11,
+    "hoursTo50": 26,
+    "hoursTo100": 55,
+    "hoursTo150": 84,
+    "levelsAnHour": 1.72
+   },
+   {
+    "style": "region to region, on wings",
+    "world": "a room",
+    "cap": false,
+    "hoursTo10": 2.6,
+    "hoursTo25": 11,
+    "hoursTo50": 24,
+    "hoursTo100": 50,
+    "hoursTo150": 76,
+    "levelsAnHour": 1.9
+   }
+  ],
+  "each": [
+   {
+    "id": "dew-round",
+    "board": "local",
+    "kind": "Small",
+    "wild": false,
+    "count": "3 to 4",
+    "share": "2 to 2.5",
+    "minutes": "0.9 to 1.2",
+    "percentAMinute": 2.09
+   },
+   {
+    "id": "sweet-tooth",
+    "board": "local",
+    "kind": "Small",
+    "wild": false,
+    "count": "2 to 3",
+    "share": "2.5 to 3",
+    "minutes": "1.6 to 2.3",
+    "percentAMinute": 1.46
+   },
+   {
+    "id": "top-of-the-grass",
+    "board": "local",
+    "kind": "Small",
+    "wild": false,
+    "count": "2 to 3",
+    "share": "2.5 to 3",
+    "minutes": "1.4 to 2",
+    "percentAMinute": 1.6
+   },
+   {
+    "id": "lookout",
+    "board": "local",
+    "kind": "Small",
+    "wild": false,
+    "count": "1",
+    "share": "2",
+    "minutes": "0.8",
+    "percentAMinute": 2.35
+   },
+   {
+    "id": "doorstep",
+    "board": "local",
+    "kind": "Small",
+    "wild": false,
+    "count": "5 to 7",
+    "share": "2 to 2.5",
+    "minutes": "1.2 to 1.6",
+    "percentAMinute": 1.63
+   },
+   {
+    "id": "well-fed",
+    "board": "local",
+    "kind": "Small",
+    "wild": false,
+    "count": "1",
+    "share": "1",
+    "minutes": "0.6",
+    "percentAMinute": 1.58
+   },
+   {
+    "id": "for-the-road",
+    "board": "local",
+    "kind": "Small",
+    "wild": false,
+    "count": "1",
+    "share": "1.5",
+    "minutes": "0.9",
+    "percentAMinute": 1.7
+   },
+   {
+    "id": "forty-winks",
+    "board": "local",
+    "kind": "Small",
+    "wild": false,
+    "count": "1",
+    "share": "1",
+    "minutes": "0.5",
+    "percentAMinute": 1.94
+   },
+   {
+    "id": "news-for-the-queen",
+    "board": "local",
+    "kind": "Small",
+    "wild": false,
+    "count": "1",
+    "share": "1",
+    "minutes": "0.2",
+    "percentAMinute": 4.62
+   },
+   {
+    "id": "seed-run",
+    "board": "local",
+    "kind": "Standard",
+    "wild": false,
+    "count": "4 to 7",
+    "share": "7 to 10",
+    "minutes": "2.8 to 4.8",
+    "percentAMinute": 2.31
+   },
+   {
+    "id": "border-walk",
+    "board": "local",
+    "kind": "Standard",
+    "wild": false,
+    "count": "5 to 7",
+    "share": "7 to 9",
+    "minutes": "4.2 to 5.6",
+    "percentAMinute": 1.64
+   },
+   {
+    "id": "word-from-elsewhere",
+    "board": "local",
+    "kind": "Standard",
+    "wild": false,
+    "count": "3 to 5",
+    "share": "5 to 7",
+    "minutes": "4.1 to 5.9",
+    "percentAMinute": 1.2
+   },
+   {
+    "id": "meat-for-the-brood",
+    "board": "local",
+    "kind": "Standard",
+    "wild": true,
+    "count": "3 to 5",
+    "share": "8 to 10",
+    "minutes": "7.1 to 9.3",
+    "percentAMinute": 1.11
+   },
+   {
+    "id": "something-big",
+    "board": "local",
+    "kind": "Standard",
+    "wild": true,
+    "count": "1",
+    "share": "8",
+    "minutes": "5.3",
+    "percentAMinute": 1.5
+   },
+   {
+    "id": "good-neighbors",
+    "board": "regional",
+    "kind": "Standard",
+    "wild": false,
+    "count": "2 to 3",
+    "share": "9 to 10",
+    "minutes": "6.2 to 6.9",
+    "percentAMinute": 1.46
+   },
+   {
+    "id": "water-elsewhere",
+    "board": "regional",
+    "kind": "Standard",
+    "wild": false,
+    "count": "2 to 3",
+    "share": "6 to 7",
+    "minutes": "3.9 to 4.1",
+    "percentAMinute": 1.64
+   },
+   {
+    "id": "strange-and-sweet",
+    "board": "regional",
+    "kind": "Standard",
+    "wild": false,
+    "count": "2 to 3",
+    "share": "7 to 8",
+    "minutes": "4.8 to 5.5",
+    "percentAMinute": 1.46
+   },
+   {
+    "id": "other-pastures",
+    "board": "regional",
+    "kind": "Standard",
+    "wild": false,
+    "count": "2 to 3",
+    "share": "7 to 8",
+    "minutes": "4.7 to 5.3",
+    "percentAMinute": 1.51
+   },
+   {
+    "id": "view-from-there",
+    "board": "regional",
+    "kind": "Exploring",
+    "wild": false,
+    "count": "1 to 2",
+    "share": "11 to 15",
+    "minutes": "5.3 to 10.6",
+    "percentAMinute": 1.75
+   },
+   {
+    "id": "far-and-wide",
+    "board": "regional",
+    "kind": "Exploring",
+    "wild": false,
+    "count": "5 to 7",
+    "share": "12 to 15",
+    "minutes": "9.5 to 13",
+    "percentAMinute": 1.21
+   },
+   {
+    "id": "first-footprints",
+    "board": "regional",
+    "kind": "Exploring",
+    "wild": false,
+    "count": "1",
+    "share": "15",
+    "minutes": "8",
+    "percentAMinute": 1.88
+   },
+   {
+    "id": "all-of-us",
+    "board": "regional",
+    "kind": "Group hunt",
+    "wild": true,
+    "count": "1",
+    "share": "16",
+    "minutes": "6.8",
+    "percentAMinute": 2.34
+   }
+  ],
+  "supply": [
+   {
+    "world": "her own",
+    "localShare": 11.3,
+    "localMinutes": 7.3,
+    "regionalShare": 22.2,
+    "regionalMinutes": 13.7,
+    "shareOfALevelARound": 33.5,
+    "levelsAnHourAtTheMost": 0.67
+   },
+   {
+    "world": "a room",
+    "localShare": 10.9,
+    "localMinutes": 6.4,
+    "regionalShare": 21.7,
+    "regionalMinutes": 14.2,
+    "shareOfALevelARound": 32.6,
+    "levelsAnHourAtTheMost": 0.65
+   }
+  ],
+  "easy": [
+   {
+    "what": "only the small ones, every round",
+    "percentAnHour": 6.9,
+    "minutesAnHour": 3.7,
+    "closed": "As it is meant: a few minutes well spent"
+   },
+   {
+    "what": "standing about, asleep, before the Queen, on a lookout",
+    "percentAnHour": 0,
+    "minutesAnHour": 60,
+    "closed": "She has to come there after it was asked, and once"
+   },
+   {
+    "what": "one drop in sips, one seed in and out, round one place",
+    "percentAnHour": 0,
+    "minutesAnHour": 60,
+    "closed": "Each thing counts once, by name"
+   },
+   {
+    "what": "worms and nothing else at level 10, 20 an hour",
+    "percentAnHour": 71.5,
+    "minutesAnHour": 60,
+    "closed": "Fixed XP is worth less with every level"
+   },
+   {
+    "what": "worms and nothing else at level 50, 20 an hour",
+    "percentAnHour": 8.1,
+    "minutesAnHour": 60,
+    "closed": "Fixed XP is worth less with every level"
+   },
+   {
+    "what": "worms and nothing else at level 100, 20 an hour",
+    "percentAnHour": 3.2,
+    "minutesAnHour": 60,
+    "closed": "Fixed XP is worth less with every level"
+   }
+  ]
+ }
+}

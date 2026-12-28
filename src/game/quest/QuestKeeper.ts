@@ -8,6 +8,8 @@
  * Quests and counters are the player's (`profile.ts`), and only what matters for a few seconds is kept in here: how long she
  * has stood on top of something, and which mouthfuls belong together.
  *
+ * Those that come again are `RoundKeeper.ts`'s, which hears of all that this does.
+ *
  * Pure. The server runs this file.
  */
 import type { WorldPoint } from '../../engine/world/coords';
@@ -16,12 +18,13 @@ import { isPiece } from '../harvest/contract';
 import { mostOf } from '../life/stats';
 import type { Landmark } from '../nest/catalog';
 import { homeOf } from '../nest/site';
-import { isIn, isVisiting, SCHOOL } from '../school/contract';
+import { isIn, isSchool, isVisiting, SCHOOL } from '../school/contract';
 import { roomIn, soilTop } from '../school/place';
 import type { Deed, Passed, Quester, QuestOut } from './deeds';
 import { nextAfter } from './milestones';
 import { COUNTS, MOST_FOUND, MOST_QUESTS, type Count, type Profile, type QuestState, type Tally } from './profile';
-import { ASLEEP_SECONDS, canBeDone, EXPLORE, isHere, isOnTop, landmarkOf, LESSON_QUESTS, ON_TOP_SECONDS, questOf, questsOf, REGION_SECONDS, SITTING, WORLD_QUESTS, type Quest, type Taken } from './quests';
+import { ASLEEP_SECONDS, EXPLORE, HOME_WIDE, isForHer, isHere, isOnTop, landmarkOf, LESSON_QUESTS, ON_TOP_SECONDS, questOf, questsOf, REGION_SECONDS, SITTING, WORLD_QUESTS, type Quest, type Taken } from './quests';
+import { RoundKeeper, together } from './RoundKeeper';
 
 /** One drink or one meal: when the last mouthful was, world time ms, what she took in it, points, and whether it has counted. */
 interface Sitting {
@@ -71,8 +74,6 @@ const TAKES = {
   eat: { points: 'eaten', times: 'meals', bar: 'food' },
 } as const;
 
-/** In the ground so near the middle of her nest she is in it, cm. The host doesn't know the ground, and who sleeps on the mound sleeps at home too. */
-export const HOME_WIDE = 45;
 /** Asleep this far past the walls of the nursery she is still in it, and the raised soil she stands on is this much lower at its rim, cm. */
 const BESIDE = 1.5, RIM = 0.3;
 const far = (a: WorldPoint, b: WorldPoint): number => Math.hypot(a.wx - b.wx, a.wz - b.wz);
@@ -82,10 +83,17 @@ const FULL = 0.02;
 /** Points. What was poured from one number into another comes out a hair less. */
 const ROUNDING = 1e-6;
 
+/** Time alone is no news: her phone hears of it with whatever comes next. */
+const TIME: ReadonlySet<Count> = new Set(['played', 'longest', 'slept']);
+
 export class QuestKeeper {
   private readonly now = new WeakMap<Profile, Now>();
+  /** Those that come again. */
+  private readonly rounds: RoundKeeper;
 
-  constructor(private readonly out: QuestOut) {}
+  constructor(private readonly out: QuestOut) {
+    this.rounds = new RoundKeeper(out, (her, count, amount) => this.adds(her, count, amount));
+  }
 
   /** She has come in: what she should have by now is hers. `home`: the nest she lives in. */
   greet(her: Quester, home: string): void {
@@ -94,8 +102,22 @@ export class QuestKeeper {
     this.offer(her, home);
   }
 
+  /** She says that she is at this one of those that come again. */
+  take(her: Quester, name: string, worldMs: number): void {
+    this.rounds.take(her, name, worldMs);
+  }
+
+  /** A bite of hers has landed, or she has cut a piece off a dead animal. */
+  bit(her: Quester): void {
+    this.adds(her, 'bites', 1);
+  }
+  cut(her: Quester): void {
+    this.adds(her, 'cut', 1);
+  }
+
   /** She did something. */
-  hear(her: Quester, { happened: h, own = 0, worldMs }: Deed): void {
+  hear(her: Quester, deed: Deed): void {
+    const { happened: h, own = 0, worldMs } = deed;
     switch (h.what) {
       case 'drank':
       case 'ate':
@@ -106,6 +128,7 @@ export class QuestKeeper {
         break;
       case 'delivered':
         this.adds(her, 'delivered', 1);
+        this.adds(her, isPiece(h.thing) ? 'meat' : 'seeds', 1);
         for (const { quest, state } of this.open(her)) {
           // They are for the brood, and what they ask for is seeds.
           if (quest.goal.do !== 'deliver' || isPiece(h.thing) || state.nest !== h.to || state.counted.includes(h.thing)) continue;
@@ -116,12 +139,18 @@ export class QuestKeeper {
         break;
       case 'felled':
         this.adds(her, 'felled', 1);
+        if (together(h)) this.adds(her, 'together', 1);
+        break;
+      case 'travelled':
+        // In and out of the tutorial anthill is no journey.
+        if (!isSchool(h.from) && !isSchool(h.to)) this.adds(her, 'journeys', 1);
         break;
       case 'died':
         this.adds(her, 'deaths', 1);
         break;
       default:
     }
+    this.rounds.hear(her, deed);
   }
 
   /** She has called, and they have come, or nobody could. */
@@ -133,6 +162,7 @@ export class QuestKeeper {
   pass(her: Quester, passed: Passed): void {
     const { life: { lived }, profile } = her, { seconds } = passed, now = this.of(her);
     if (passed.active) this.adds(her, 'played', seconds);
+    if (passed.asleep) this.adds(her, 'slept', seconds);
     if (lived > profile.tally.longest) this.adds(her, 'longest', lived - profile.tally.longest);
     if (passed.walked > 0) this.adds(her, 'walked', passed.walked);
     if (passed.flown > 0) this.adds(her, 'flown', passed.flown);
@@ -162,6 +192,7 @@ export class QuestKeeper {
       this.goesOn(her, stay.quest, stay.state);
       break;
     }
+    this.rounds.pass(her, passed);
   }
 
   private stays(stay: Stay, passed: Passed): boolean {
@@ -223,10 +254,11 @@ export class QuestKeeper {
       const next = LESSON_QUESTS.find(({ id }) => !done(id));
       if (next !== undefined && !has(next.id)) take(next, SCHOOL);
     } else for (const quest of WORLD_QUESTS) {
-      const { id, after, was } = quest;
-      if (quests.length >= MOST_QUESTS || has(id) || !after.every(done) || !canBeDone(quest, home) || (profile.school.how === 'before' && was !== undefined && has(was))) continue;
+      const { id, after } = quest;
+      if (quests.length >= MOST_QUESTS || has(id) || !after.every(done) || !isForHer(quest, profile, home)) continue;
       take(quest, home);
     }
+    this.rounds.look(her);
     this.of(her).climbs = this.open(her).flatMap(({ quest, state }) => {
       const top = quest.goal.do === 'climb' ? landmarkOf(state.nest) : null;
       return top === null ? [] : [{ quest, state, top, stood: 0 }];
@@ -327,7 +359,7 @@ export class QuestKeeper {
     if (tally[count] >= next[count]) {
       next[count] = nextAfter(count, tally[count]);
       this.out.changed(her);
-    } else if (count !== 'played' && count !== 'longest') this.out.counted(her);
+    } else if (!TIME.has(count)) this.out.counted(her);
   }
 
   private of({ profile }: Quester): Now {

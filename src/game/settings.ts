@@ -309,11 +309,13 @@ export const DROPS = Object.freeze({ reach: 0.55, least: 0.12, plants: 60, dew: 
  * near are looked over for something sweet, cm, `plantsAtOnce` a time, and the list of them is made anew once she has `moved` so far.
  * `tunnel`: how much farther something in a nest counts than its mouth, cm.
  * What is more than `high` cm over the ground is climbed to, and its stem is no farther than `spread` cm from it.
+ * For the quests that come again: `oilWithin`: grass this near is looked over for ripe seeds, cm. `there`: so near to a nest that she is sent to she is there, cm. `preyWithin`: a wild animal no farther off than this is shown,
+ * where it was until it is `preyMoves` away from there, cm, and for one that lies dead she goes as far as `meatWithin` before she looks for another. `net`: places to be looked round at are so many times as far apart as they have to be, or she would only just miss them.
  * The marks: `reach`: from the first on they thin out and at the second they are gone, cm. `near`: with her this near to it a mark makes way,
  * gone at the first and whole at the second, cm, and so it does right before the `eye`. `ring`, `beam` and `badge`: how big those are, cm, and `share`: and the least of the way from the eye.
  */
 export const GUIDE = Object.freeze({
-  every: 0.4, sweetWithin: 300, plantsAtOnce: 2, moved: 20, tunnel: 25,
+  every: 0.4, sweetWithin: 300, plantsAtOnce: 2, moved: 20, tunnel: 25, oilWithin: 200, there: 600, preyWithin: 600, preyMoves: 6, meatWithin: 1500, net: 1.05,
   high: 3, spread: 90, reach: Object.freeze([700, 1100] as const), near: Object.freeze([1.4, 4] as const), eye: Object.freeze([1.8, 4.5] as const),
   ring: 0.75, beam: Object.freeze([0.12, 9] as const), badge: 0.3, share: Object.freeze({ ring: 0.02, beam: 0.003, badge: 0.028 }),
 });

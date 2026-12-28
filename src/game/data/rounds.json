@@ -1,0 +1,155 @@
+{
+  "revision": 1,
+  "minutes": 30,
+  "alongside": 1,
+  "cycle": 48,
+  "rests": 6,
+  "late": 6,
+  "kinds": {
+    "small": { "name": "Small", "pays": [1, 3] },
+    "standard": { "name": "Standard", "pays": [5, 10] },
+    "explore": { "name": "Exploring", "pays": [10, 15] },
+    "hunt": { "name": "Group hunt", "pays": [15, 20] },
+    "story": { "name": "Story", "pays": [20, 30] }
+  },
+  "boards": {
+    "local": { "name": "Local", "slots": [["small"], ["small"], ["standard"]], "most": 6 },
+    "regional": { "name": "Regional", "slots": [["standard"], ["explore", "hunt"]], "most": 4 }
+  },
+  "oil": ["polihale", "poipu", "anini", "mahaulepu", "kekaha", "mana", "koloa", "lihue", "kapaa", "kilauea-pasture", "omao", "hanamaulu", "haupu"],
+  "full": 0.98,
+  "templates": [
+    {
+      "id": "dew-round", "revision": 1, "layer": "local", "kind": "small", "title": "The Dew Round",
+      "why": "No two drops taste the same. Go round the grass, and tell me which one is the best.",
+      "task": "Dew near home",
+      "goal": { "do": "drink", "of": ["dew"], "to": 1500 }, "count": [3, 4], "share": [2, 2.5]
+    },
+    {
+      "id": "sweet-tooth", "revision": 1, "layer": "local", "kind": "small", "grows": "sweets", "title": "A Sweet Tooth",
+      "why": "The little ones smell it on you when you’ve found something sweet. Go on, make them jealous.",
+      "task": "Sweets near home",
+      "goal": { "do": "eat", "of": ["nectar", "sap", "honeydew"], "to": 1500 }, "count": [2, 3], "share": [2.5, 3]
+    },
+    {
+      "id": "top-of-the-grass", "revision": 1, "layer": "local", "kind": "small", "grows": "oil", "title": "The Best of the Grass",
+      "why": "The best of the grass is at the very top. Climb up, and have some of its oil.",
+      "task": "Seed oil near home",
+      "goal": { "do": "eat", "of": ["seeds"], "to": 1500 }, "count": [2, 3], "share": [2.5, 3]
+    },
+    {
+      "id": "lookout", "revision": 1, "layer": "local", "kind": "small", "title": "Up on the Lookout",
+      "why": "Somebody has to keep an eye on things. Climb up, and see if all is well.",
+      "task": "Climb the {what}",
+      "goal": { "do": "climb", "whose": "home" }, "count": [1, 1], "share": [2, 2]
+    },
+    {
+      "id": "doorstep", "revision": 1, "layer": "local", "kind": "small", "title": "Round the Doorstep",
+      "why": "The wind moves everything about out there. Go and see what’s new on our doorstep.",
+      "task": "Look around home",
+      "goal": { "do": "explore", "from": 60, "to": 1500, "apart": 100 }, "count": [5, 7], "share": [2, 2.5]
+    },
+    {
+      "id": "well-fed", "revision": 1, "layer": "local", "kind": "small", "title": "Never Set Out Hungry",
+      "why": "An empty stomach makes for slow legs. Eat and drink until there’s no room left.",
+      "task": "Eat and drink your fill",
+      "goal": { "do": "fill", "what": "stomach" }, "count": [1, 1], "share": [1, 1]
+    },
+    {
+      "id": "for-the-road", "revision": 1, "layer": "local", "kind": "small", "title": "Something for the Road",
+      "why": "What’s in your second stomach has saved many an ant. Fill it before you go.",
+      "task": "Fill your reserve stomach",
+      "goal": { "do": "fill", "what": "reserve" }, "count": [1, 1], "share": [1.5, 1.5]
+    },
+    {
+      "id": "forty-winks", "revision": 1, "layer": "local", "kind": "small", "title": "Forty Winks",
+      "why": "You’ve been on your feet all day. Come in, and curl up for a moment.",
+      "task": "Take a nap at home",
+      "goal": { "do": "sleep", "seconds": 20 }, "count": [1, 1], "share": [1, 1]
+    },
+    {
+      "id": "news-for-the-queen", "revision": 1, "layer": "local", "kind": "small", "title": "News for the Queen",
+      "why": "I never see the sun, you know. Come down here, and tell me what’s new out there.",
+      "task": "Visit the Queen",
+      "goal": { "do": "visit", "room": "queen", "seconds": 2 }, "count": [1, 1], "share": [1, 1]
+    },
+    {
+      "id": "seed-run", "revision": 1, "layer": "local", "kind": "standard", "title": "Never Enough Seeds",
+      "why": "The store is never full enough for me. Bring home whatever seeds you can find.",
+      "task": "Bring seeds home",
+      "goal": { "do": "deliver", "what": "seed", "whose": "home" }, "count": [4, 7], "share": [7, 10]
+    },
+    {
+      "id": "border-walk", "revision": 1, "layer": "local", "kind": "standard", "title": "Walk the Border",
+      "why": "Where nobody walks, our scent fades. Go all the way round, well away from the mound.",
+      "task": "Walk the border",
+      "goal": { "do": "explore", "from": 400, "to": 1500, "apart": 400 }, "count": [5, 7], "share": [7, 9]
+    },
+    {
+      "id": "word-from-elsewhere", "revision": 1, "layer": "local", "kind": "standard", "title": "Word from Elsewhere",
+      "why": "How do they live in other parts? Travel to another region, and look around for me.",
+      "task": "Explore elsewhere",
+      "goal": { "do": "explore", "beyond": true, "apart": 500 }, "count": [3, 5], "share": [5, 7]
+    },
+    {
+      "id": "meat-for-the-brood", "revision": 1, "layer": "local", "kind": "standard", "wild": true, "title": "Meat for the Brood",
+      "why": "Larvae grow on meat, and ours are always hungry. Bring some home before it spoils.",
+      "task": "Bring meat home",
+      "goal": { "do": "deliver", "what": "meat", "whose": "home" }, "count": [3, 5], "share": [8, 10]
+    },
+    {
+      "id": "something-big", "revision": 1, "layer": "local", "kind": "standard", "wild": true, "title": "Something Big",
+      "why": "Something big is crawling about out there. Show it whose ground this is.",
+      "task": "Bring down a worm",
+      "goal": { "do": "fell" }, "count": [1, 1], "share": [8, 8]
+    },
+    {
+      "id": "good-neighbors", "revision": 1, "layer": "regional", "kind": "standard", "title": "Good Neighbors",
+      "why": "They have little ones over there, too. Lay some seeds in their store, with my regards.",
+      "task": "Seeds for neighbors",
+      "goal": { "do": "deliver", "what": "seed", "whose": "others" }, "count": [2, 3], "share": [9, 10]
+    },
+    {
+      "id": "water-elsewhere", "revision": 1, "layer": "regional", "kind": "standard", "title": "Water Elsewhere",
+      "why": "If our dew ever dries up, I want to know where there’s more. Go well past our ground.",
+      "task": "Dew far away",
+      "goal": { "do": "drink", "of": ["dew"], "from": 2000 }, "count": [2, 3], "share": [6, 7]
+    },
+    {
+      "id": "strange-and-sweet", "revision": 1, "layer": "regional", "kind": "standard", "grows": "sweets", "title": "Strange and Sweet",
+      "why": "Everything tastes a little different far from home. Try some, and remember the way back.",
+      "task": "Sweets far away",
+      "goal": { "do": "eat", "of": ["nectar", "sap", "honeydew"], "from": 2000 }, "count": [2, 3], "share": [7, 8]
+    },
+    {
+      "id": "other-pastures", "revision": 1, "layer": "regional", "kind": "standard", "grows": "oil", "title": "Other Pastures",
+      "why": "The grass is taller over there, or so they say. Climb up and see if it tastes any better.",
+      "task": "Seed oil far away",
+      "goal": { "do": "eat", "of": ["seeds"], "from": 2000 }, "count": [2, 3], "share": [7, 8]
+    },
+    {
+      "id": "view-from-there", "revision": 1, "layer": "regional", "kind": "explore", "title": "The View from There",
+      "why": "From the top of their grass you can see all the way to ours. Climb up there, and wave.",
+      "task": "Climb far lookouts",
+      "goal": { "do": "climb", "whose": "others" }, "count": [1, 2], "share": [11, 15]
+    },
+    {
+      "id": "far-and-wide", "revision": 1, "layer": "regional", "kind": "explore", "title": "Far and Wide",
+      "why": "Whoever only knows her own doorstep knows very little. Go out, and then a good way farther.",
+      "task": "Explore far away",
+      "goal": { "do": "explore", "from": 1500, "apart": 1000 }, "count": [5, 7], "share": [12, 15]
+    },
+    {
+      "id": "first-footprints", "revision": 1, "layer": "regional", "kind": "explore", "title": "First Footprints",
+      "why": "There are places none of us has ever been. Find one, and tell us all about it.",
+      "task": "Find a new lookout",
+      "goal": { "do": "discover" }, "count": [1, 1], "share": [15, 15]
+    },
+    {
+      "id": "all-of-us", "revision": 1, "layer": "regional", "kind": "hunt", "wild": true, "title": "All of Us Together",
+      "why": "One ant hanging on to an earthworm is a ride. Ten are a hunt. Call your sisters, and don’t let go.",
+      "task": "Hunt a worm together",
+      "goal": { "do": "fell", "together": true }, "count": [1, 1], "share": [16, 16]
+    }
+  ]
+}

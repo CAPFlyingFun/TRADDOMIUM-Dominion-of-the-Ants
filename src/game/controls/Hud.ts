@@ -55,7 +55,7 @@ import { Needs } from './Needs';
 import { Panel, type PicturesNow } from './Panel';
 import { Pins } from './pins';
 import { LessonCard } from './LessonCard';
-import { DoneCard, newsOf, QUEEN_SAYS, QueenCard } from './QuestCards';
+import { DoneCard, newsOf, QUEEN_SAYS, QUEEN_WORKS, QueenCard } from './QuestCards';
 import { QuestMarks, STRIP, TAG } from './QuestMarks';
 import { QuestTracker } from './QuestTracker';
 import { SchoolCard, type SchoolNow } from './SchoolCard';
@@ -87,6 +87,8 @@ export interface HudFrame {
   readonly arrived: number;
   /** Her quests and what has added up. The same object until something in it changes. Left out: nothing is known of any. */
   readonly journal?: Journal | null;
+  /** How old the world is, ms: by that there are new ones. */
+  readonly worldMs?: number;
   /** Where the nearest of what they ask for is, for those that stand on the screen. The same object until something in it changes. */
   readonly aims?: readonly Aim[];
   /** She is in a nest. */
@@ -214,8 +216,11 @@ class Line {
   }
 }
 
-/** Points: how wide the line of a quest is, what hangs under it at the most and at the least, and what the Queen says at the most; so much between the two, and no farther down than this they are beside each other. */
-const CARDS = { line: 149.1, under: 224, least: 149, queen: 350, apart: 8, high: 120 } as const;
+/**
+ * Points: how wide the line of a quest is, what hangs under it at the most and at the least, and what the Queen says at the most; so much between the two, and no farther down than this they are beside each other.
+ * And of the compass: half of it at the most, its middle from the top where nobody has moved it, and how near a line may come to it.
+ */
+const CARDS = { line: 149.1, under: 224, least: 149, queen: 350, apart: 8, high: 120, compass: 118.5, top: 17, beside: 5 } as const;
 
 export class Hud {
   readonly element = document.createElement('div');
@@ -392,6 +397,12 @@ export class Hud {
     const tight = room > 0 && room < CARDS.queen / 2 + CARDS.under, under = Math.max(CARDS.least, room - CARDS.queen / 2);
     style.setProperty('--under-w', tight ? `${under.toFixed(0)}px` : '');
     style.setProperty('--queen-w', tight ? `${Math.max(CARDS.least, 2 * (room - under)).toFixed(0)}px` : '');
+    // A longer line of hers ends before the compass, if that is right beside it, and doesn't lie over what is marked there.
+    const compass = this.layout.point('compass') ?? { x: wide / 2, y: CARDS.top }, { size = 1 } = this.layout.get('quests') ?? {}, line = (CARDS.line * size) / 2;
+    const end = compass.x + Math.max(75, Math.min(CARDS.compass, wide / 2 - 190)) * (this.layout.get('compass')?.size ?? 1) + CARDS.beside;
+    const free = at === undefined || Math.abs(at.y - compass.y) > CARDS.high / 4 || end > at.x - line ? Infinity : (at.x + line - end) / size;
+    style.setProperty('--quests-w', free < CARDS.under ? `${free.toFixed(0)}px` : '');
+    this.tracker.element.classList.toggle('is-tight', free < CARDS.under);
   }
 
   /** Most of what she does is in the hotbar and on the big button (`Controls.ts`), and not on a button for each. */
@@ -460,7 +471,7 @@ export class Hud {
     }
     this.away(f, passed);
     this.map?.update(cockpit.flying, cockpit.panelOpen || cockpit.testing, passed);
-    this.panel.pass(passed, soon);
+    this.panel.pass(passed, soon, f.worldMs);
     const moved = this.schooled(f);
     this.quests(f, passed, soon, moved);
     this.fights(f);
@@ -572,6 +583,11 @@ export class Hud {
     this.marks.show(body, cockpit.bearing, aims, soon, wayOf);
     // What she reads has to wait while something else is in front of it.
     if (cockpit.panelOpen || cockpit.testing || end !== null || journey !== null || this.grown.pass(passed)) return;
+    // The first time that there is work for her that comes again she is told so, when nothing else is being said.
+    if (!this.pins.works && (journal?.boards?.length ?? 0) > 0 && this.queen.silent && this.done.element.hidden) {
+      this.pins.set({ works: true });
+      this.queen.say(QUEEN_WORKS);
+    }
     this.done.pass(passed);
     this.queen.pass(passed);
   }

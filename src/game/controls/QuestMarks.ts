@@ -114,7 +114,7 @@ export class QuestMarks {
       mark.element.style.transform = `translateX(clamp(-50%, ${at.toFixed(1)}px, 50%))`;
     }
     // What she is after in a fight comes before all else.
-    if (aims.length > 0 && (facing < 0 || aims[0].sort === 'prey')) facing = 0;
+    if (aims.length > 0 && (facing < 0 || aims[0].quest === 'prey')) facing = 0;
     const aim = facing < 0 ? null : aims[facing];
     if (aim === null) this.say('');
     else {

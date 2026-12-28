@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import type { Landmark } from '../../src/game/nest/catalog';
 import { journalOf } from '../../src/game/quest/journal';
+import { SERIES } from '../../src/game/quest/milestones';
 import { newProfile, type Profile, type QuestStatus } from '../../src/game/quest/profile';
 import { BEFORE, NEW_SCHOOLING } from '../../src/game/school/contract';
 import { inWords } from '../../src/game/quest/words';
@@ -27,7 +28,7 @@ describe('the journal', () => {
     expect(quests[0]).toMatchObject({ title: 'Stock the Nursery', task: 'Bring seeds home', layer: 'local', xp: 100 });
     for (const q of quests) expect(q.why.length).toBeGreaterThan(20);
     expect(journalOf(newProfile(), 'n:0').quests).toEqual([]);
-    expect(journalOf(newProfile(), 'n:0').milestones).toHaveLength(10);
+    expect(journalOf(newProfile(), 'n:0').milestones.map((m) => m.id)).toEqual(SERIES.map((s) => s.id));
   });
 
   it('says what to look for: food and water by what they are, seeds and whose store they are for, and the top of the plant', () => {

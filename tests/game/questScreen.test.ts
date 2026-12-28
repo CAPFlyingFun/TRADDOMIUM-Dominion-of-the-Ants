@@ -115,6 +115,21 @@ describe('her quests at the edge of the screen', () => {
     expect(new LayoutBox().get('quests')).toEqual(layout.get('quests'));
     expect(layout.get('quests')).toMatchObject({ size: 1.3 });
   });
+
+  it('end before the compass where they are in one line with it, and may be as wide as ever anywhere else', () => {
+    vi.stubGlobal('innerWidth', 932);
+    vi.stubGlobal('innerHeight', 430);
+    const layout = new LayoutBox(), wide = (): string => open(layout).element.style.getPropertyValue('--quests-w'), tight = (): boolean => part('hud-quests').classList.contains('is-tight');
+    // Joshua's own place for them: their right end is 777 from the left, and the compass ends at 584.5.
+    layout.put('quests', { x: 702.6, y: 28.8 }, 1);
+    expect([Number.parseFloat(wide()), tight()]).toEqual([expect.closeTo(777.1 - 584.5 - 5, 0), true]);
+    // Made half as big again they have as much less room, by their own measure.
+    layout.put('quests', { x: 702.6, y: 28.8 }, 1.2);
+    expect(Number.parseFloat(wide())).toBeCloseTo((702.6 + 1.2 * 74.55 - 589.5) / 1.2, 0);
+    layout.put('quests', { x: 702.6, y: 168 }, 1);
+    expect([wide(), tight()]).toEqual(['', false]);
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('which of them stand there', () => {
@@ -180,7 +195,7 @@ describe('the card for what she has finished', () => {
       play(0.1, after);
       if (seen.at(-1) !== says()) seen.push(says());
     }
-    expect(seen).toEqual(['A First Drink+65 XP', null, 'Milestone: On foot · 1 km', null]);
+    expect(seen).toEqual(['A First Drink+65 XP', null, 'Achievement: On foot · 1 km', null]);
   });
 
   it('stays up for three and a half seconds, and waits while the menu is open', () => {
@@ -455,14 +470,15 @@ describe('the journal', () => {
     const { quests, milestones } = sampleAfter('first-drink');
     play(0.1, { quests, milestones });
     part('quests-head').click();
-    expect(tabs()).toEqual(['Story', 'Local', 'Colony', 'Milestones']);
+    expect(tabs()).toEqual(['Story', 'Local', 'Colony', 'Achievements']);
     expect(all('.journal-quest strong')).toEqual(['Sweet Discovery', 'A First Drink']);
     expect(all('.journal-quest.is-finished strong')).toEqual(['A First Drink']);
     turn('Colony');
     expect(part('journal-quest').textContent).toMatch(/Stock the Nursery“My larvae.*”Bring food to the store1 \/ 3\+100 XP/);
-    turn('Milestones');
-    expect(all('.journal-mile')).toContain('Drinks1 reached12Next: 25');
-    expect(all('.journal-mile')).toContain('Regions explored5 reached30All reached');
+    turn('Achievements');
+    expect(all('.journal-page h3')).toEqual(['Survival', 'Food and water', 'Travel', 'Discovery', 'The colony']);
+    expect(all('.journal-mile')).toContain('Drinks1 / 1112Next: 25');
+    expect(all('.journal-mile')).toContain('Regions explored5 / 530All reached');
     play(0.1, { quests: quests.filter((q) => q.layer === 'personal'), milestones: [] });
     expect(tabs()).toEqual(['Story']);
   });

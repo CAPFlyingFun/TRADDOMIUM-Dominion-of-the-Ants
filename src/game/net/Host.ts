@@ -86,10 +86,10 @@ import { spendPoints, takeBack, whyNoReset, whyNotSpend } from '../life/spending
 import { FIRST_HOME, siteOf, type NestSite } from '../nest/catalog';
 import { roomOf } from '../nest/plan';
 import { birthSpot, homeOf, planOf, SCHOOL_SITE, wakeSpot } from '../nest/site';
-import { HOME_WIDE, QuestKeeper } from '../quest/QuestKeeper';
+import { QuestKeeper } from '../quest/QuestKeeper';
 import type { Quester } from '../quest/deeds';
 import { MOST_FOUND, newProfile, readProfile, type Profile } from '../quest/profile';
-import { isThrough } from '../quest/quests';
+import { HOME_WIDE, isThrough } from '../quest/quests';
 import { BEFORE, isIn, isSchool, isVisiting, LEFT_OUT, NEW_SCHOOLING, SCHOOL, type SchoolWay } from '../school/contract';
 import { isInSchool, roomIn } from '../school/place';
 import { beginHungry, BITES_APART, growsIn, growthDue, hungry, protect } from '../school/rules';
@@ -384,7 +384,7 @@ interface Member extends Kept {
 const doerOf = (id: string): Fighter => ({ id, kind: isGuard(id) ? 'guardian' : isMate(id) ? 'nestmate' : 'player' });
 /** Did she do that herself? What her phone says by itself, of an animal it leads or of nestmates it walks, is none of it. */
 const isByHand = (m: PhoneMessage): boolean =>
-  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || m.kind === 'order' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
+  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || m.kind === 'order' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && m.ask.ask !== 'take' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
 
 /** Her life as it is told to her own phone: whose she is stays here, for that is what lets a phone take its seat back. */
 const forWire = (life: Life): Life => ({ ...life, owner: null });
@@ -494,6 +494,8 @@ export class Host {
     reward: (her, xp, growth) => this.keeper.reward(her as Quester as Member, xp, growth),
     happened: (her, happened) => this.tellNear(her as Quester as Member, happened),
     hungry: (her) => hungry(her.life),
+    wild: () => this.alone,
+    design: () => this.settings.nestDesign,
     changed: (her) => {
       (her as Quester as Member).profileNews = 'now';
       this.mustSave += 1;
@@ -630,6 +632,7 @@ export class Host {
     else if (message.kind === 'ask' && message.ask.ask === 'travel') this.onTravel(link, link.member, message.ask.to, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'school') this.onSchool(link, link.member, message.ask.way, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'practise') this.onPractice(link.member, nowMs);
+    else if (message.kind === 'ask' && message.ask.ask === 'take') this.quests.take(link.member, message.ask.quest, this.worldMs(nowMs));
     else if (message.kind === 'ask' && message.ask.ask === 'ability') this.onAbility(link, link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'equip') this.onEquip(link, link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'spend') this.onSpend(link, link.member, message.ask.on);
@@ -974,6 +977,7 @@ export class Host {
     m.holding = pieceName(this.pieces);
     this.change({ name: m.holding, by: [this.holder(m, hold)], piece: { ...cut.piece, cut: Math.round(worldMs) } }, m as Member);
     this.wasEaten(stock.take(from, cut.takes, worldMs, along));
+    if (link.member === m) this.quests.cut(link.member);
     this.makeRoom(m.holding);
     this.mustSave += 1;
   }
@@ -1586,6 +1590,7 @@ export class Host {
     else if (does === 'does' && target !== null) {
       m.foughtAt = nowMs;
       if (id === 'bite') this.merits.bit(doerOf(m.id), target.on, biteOf(her), world(target.at[0], target.at[2]), nowMs);
+      if (id === 'bite') this.quests.bit(m);
     }
   }
 

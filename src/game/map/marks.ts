@@ -146,7 +146,7 @@ export function movingMarks(from: MovingSources): MapMark[] {
   for (const { id, name, at, height, friend } of from.neighbours) if (friend !== undefined) out.push({ id, kind: friend === 'nest' ? 'colony' : 'ally', at, height, name, tint: friend === 'nest' ? MATE : FRIEND, picture: null, within });
   for (const { quest, sort, shape, what, at, height } of from.aims) {
     // Whom she fights is before her eyes. Only the hole it went into is a place.
-    if (sort === 'prey' && shape !== 'mouth') continue;
+    if (quest === 'prey' && shape !== 'mouth') continue;
     out.push({ id: `q:${quest} ${what}`, kind: 'quest', at, height, name: what, tint: TINTS[sort], picture: shape === 'mouth' ? 'mouth' : sort, within });
   }
   out.push(...from.waypoints.marks);

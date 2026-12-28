@@ -25,6 +25,17 @@ export const COUNTS = [
   'delivered', 'quests', 'deaths',
   /** Animals she has brought down. */
   'felled',
+  // Counted since v3.0.79. In an older save they begin at 0.
+  /** Of what she brought home: seeds, and pieces of meat. And pieces she has cut off dead animals, wherever those went. */
+  'seeds', 'meat', 'cut',
+  /** Seconds she has slept, and journeys along a trail of scent. */
+  'slept', 'journeys',
+  /** Bites that landed, and animals she brought down side by side with others. */
+  'bites', 'together',
+  /** Quests that come again, for her nest and for a region (`rounds.ts`). They are in `quests` too. */
+  'local', 'regional',
+  /** Creatures she has won over. Nothing adds to it yet. */
+  'tamed',
 ] as const;
 export type Count = (typeof COUNTS)[number];
 export type Tally = Record<Count, number>;
@@ -45,8 +56,28 @@ export interface QuestState {
   readonly counted: string[];
 }
 
+/** One of the quests that come again (`rounds.ts`), once she has begun it or said that she is at it. What it asks for and pays follows from the first four. */
+export interface RoundState {
+  readonly id: string;
+  readonly revision: number;
+  /** The nest or the region it is for, and in which round it was asked. */
+  readonly place: string;
+  readonly round: number;
+  done: number;
+  status: QuestStatus;
+  /** What has counted already: things by name, and places as `x_z`, cm. */
+  readonly counted: string[];
+  /** She has said that she is at it, and hasn't only begun it by the way. */
+  took?: true;
+  /** Once it is done: the XP it paid, and in which round that was. */
+  paid?: number;
+  at?: number;
+}
+
 export interface Profile {
   readonly quests: QuestState[];
+  /** Those that come again, in the order she came to them last. One that is done is kept until it can't be asked again. */
+  readonly rounds: RoundState[];
   readonly tally: Tally;
   /** The regions she has been in, by id, and the landmarks and travel points she has found, by name. */
   readonly regions: string[];
@@ -58,12 +89,14 @@ export interface Profile {
 }
 
 /** The most that is remembered of each. */
-export const MOST_QUESTS = 64, MOST_FOUND = 400, MOST_COUNTED = 24;
+export const MOST_QUESTS = 64, MOST_ROUNDS = 24, MOST_FOUND = 400, MOST_COUNTED = 24;
 
 export const newProfile = (): Profile =>
-  ({ quests: [], tally: Object.fromEntries(COUNTS.map((c) => [c, 0])) as Tally, regions: [], found: [], school: NEW_SCHOOLING });
+  ({ quests: [], rounds: [], tally: Object.fromEntries(COUNTS.map((c) => [c, 0])) as Tally, regions: [], found: [], school: NEW_SCHOOLING });
 
 const NEST = /^n:\d{1,6}$/, QUEST = /^[a-z][a-z0-9-]{1,39}$/;
+/** Can one that comes again be of a place of this name? */
+export const isRoundPlace = (place: string): boolean => NEST.test(place) || regionOf(place) !== null;
 const text = (v: unknown, most: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= most;
 const list = (v: unknown): readonly unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
 
@@ -86,6 +119,28 @@ function readQuests(raw: unknown): QuestState[] {
   return out;
 }
 
+const whole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+
+function readRound(raw: unknown): RoundState | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { id, revision, place, round, done, status, counted, took, paid, at } = raw as Record<string, unknown>;
+  if (typeof id !== 'string' || !QUEST.test(id) || typeof place !== 'string' || !isRoundPlace(place) || !whole(round) || (status !== 'open' && status !== 'done')) return null;
+  return {
+    id, place, round, status, revision: whole(revision) ? revision : 1, done: whole(done) ? done : 0, counted: list(counted).filter((c): c is string => text(c, 80)).slice(0, MOST_COUNTED), ...(took === true ? { took } : {}),
+    // Without a word on when it was, one that is done was done in its own round. It is done all the same, and pays nothing more.
+    ...(status === 'done' ? { paid: typeof paid === 'number' && Number.isFinite(paid) && paid > 0 ? paid : 0, at: whole(at) ? at : round } : {}),
+  };
+}
+
+function readRounds(raw: unknown): RoundState[] {
+  const out: RoundState[] = [];
+  for (const r of list(raw)) {
+    const state = readRound(r);
+    if (state !== null && out.length < MOST_ROUNDS && !out.some((o) => o.id === state.id && o.place === state.place && o.round === state.round)) out.push(state);
+  }
+  return out;
+}
+
 /**
  * Out of a save or off the wire. Never fails: what is missing or broken is as in somebody new, so a world from before there was
  * any of this goes on. But for the tutorial anthill: WHOEVER IS IN A SAVE FROM BEFORE IT is out in the world, and stays there.
@@ -94,8 +149,9 @@ export function readProfile(raw: unknown): Profile {
   const out = newProfile();
   out.school = BEFORE;
   if (typeof raw !== 'object' || raw === null) return out;
-  const { quests, tally, regions, found, school, visit } = raw as Record<string, unknown>;
+  const { quests, rounds, tally, regions, found, school, visit } = raw as Record<string, unknown>;
   out.quests.push(...readQuests(quests));
+  out.rounds.push(...readRounds(rounds));
   out.school = readSchooling(school) ?? BEFORE;
   if (Array.isArray(visit) && out.school.state === 'in' && out.school.how !== null) out.visit = readQuests(visit).filter((q) => q.nest === SCHOOL);
   for (const c of COUNTS) {

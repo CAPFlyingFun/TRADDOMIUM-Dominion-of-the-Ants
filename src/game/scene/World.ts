@@ -67,7 +67,7 @@ import { Carcasses } from '../harvest/Carcasses';
 import { Forage } from '../forage/Forage';
 import type { Offer } from '../forage/offers';
 import { placesOf, type Aim } from '../guide/aims';
-import { Guide } from '../guide/Guide';
+import { Guide, type Prey } from '../guide/Guide';
 import { MarkView } from '../guide/MarkView';
 import { Insects, type InsectsOptions } from '../insects/Insects';
 import { seePast } from '../insects/worm/skin';
@@ -83,16 +83,16 @@ import { prepareResidents } from '../nest/Residents';
 import { queenPlace, wakePlace, type NestPlan } from '../nest/plan';
 import { cleared, homeOf, moundAt, SCHOOL_SITE, wakeSpot } from '../nest/site';
 import type { Identity, RemoteAnt, WorldLink } from '../net/link';
-import { journalOf } from '../quest/journal';
+import { hereNow, journalOf, type Here } from '../quest/journal';
 import type { Profile } from '../quest/profile';
-import type { Journal } from '../quest/view';
+import type { Journal, QuestRow } from '../quest/view';
 import type { SchoolNow } from '../controls/SchoolCard';
 import { asks, isThrough as hasLearnedAll } from '../quest/quests';
 import { isIn, isVisiting, type SchoolWay } from '../school/contract';
 import { HUSK_NAME, Practice } from '../school/Practice';
 import { homeWords } from '../ui/placeNames';
 import { WayFinder } from '../ui/ways';
-import { INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
+import { GUIDE, INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
 import { Beds } from '../sound/Beds';
 import { insideAt, mixAt, nightAt } from '../sound/ambience';
 import { hears } from '../sound/heard';
@@ -172,6 +172,8 @@ const BY_QUEEN = 8;
 const QUEEN_MIDDLE = 0.25;
 /** What is dangerous near her is looked for this often, s, and she can call about it for so long after it is gone. */
 const DANGER_EVERY = 0.4, DANGER_FOR = 1.5;
+/** The host is told once more after so long, s, that she is at a quest. */
+const TAKES_AGAIN = 5;
 /** Those who live in a nest, as they are fetched and drawn. */
 const MATE_KINDS = [...new Set(COLONY)];
 /** Those whose models are needed in a world of her own, besides her. */
@@ -224,7 +226,9 @@ export class World {
   private school: SchoolNow | null = null;
   /** Her jaws on the husks there. */
   private readonly practice: Practice;
-  private readonly journalFrom: { profile: Profile | null; home: string | null } = { profile: null, home: null };
+  private readonly journalFrom: { profile: Profile | null; home: string | null; here: Here | null } = { profile: null, home: null, here: null };
+  /** Which quests stood on her screen when the host was last told that she is at them, those that come again by name, whatever their order, and how long ago that is, s. */
+  private readonly taken: { pinned: readonly QuestRow[]; names: string; age: number } = { pinned: [], names: '', age: 0 };
   /** Where she could travel from here, for the screen. */
   private readonly ways = new WayFinder();
   /** Where the nearest of what her quests ask for is, and the marks over it. */
@@ -419,7 +423,7 @@ export class World {
     this.loads = new Loads(this.detail, link, { body: this.body, view: this.me }, this.viewOf);
     this.forage = new Forage({ link, detail: this.detail, home: this.home, surface: this.surface, habitatAt: (at) => island.habitat.at(at) });
     this.scene.add(this.forage.group);
-    this.guide = new Guide({ link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at) });
+    this.guide = new Guide({ link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at), prey: () => this.preyAbout() });
     this.guideMarks = new MarkView((at) => this.detail.heightAt(at));
     this.scene.add(this.guideMarks.group, this.trailView.group);
     this.helpers = link.guest === undefined ? null : new Helpers({ link, body: this.body, view: this.me, loads: this.loads, ground: this.surface });
@@ -815,8 +819,9 @@ export class World {
     else this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: this.placeWords, clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.closed !== null ? 0 : this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims: this.withMarked(aims, down || cockpit.testing), wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, school: this.schoolNow(), foe: this.fight?.now ?? null, call: this.heedCall(down), guards: this.mine.now.guardWords ? this.guards.lines : NO_WORDS, ways, journey: this.life.journey,
+      arrived: this.arrived, journal: this.herJournal(), aims: this.withMarked(aims, down || cockpit.testing), wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, school: this.schoolNow(), worldMs: link.worldMs(), foe: this.fight?.now ?? null, call: this.heedCall(down), guards: this.mine.now.guardWords ? this.guards.lines : NO_WORDS, ways, journey: this.life.journey,
     });
+    this.takeUp(dt);
   }
 
   /** Why she can't travel there just now, as far as this phone knows, or ''. The host is asked all the same, and has the last word. */
@@ -978,7 +983,7 @@ export class World {
     const quests = none || fight?.busy === true || fight?.burrow.hasIn(body) === true ? NOWHERE : placesOf(this.guide.update(body, this.hud.pinned, settings, dt));
     if (quests !== was.quests || prey !== was.prey) {
       const all = prey.length === 0 ? quests : [...prey, ...quests];
-      this.shownAims = { quests, prey, all, marked: all.filter((a) => a.sort !== 'prey' || a.shape !== 'take') };
+      this.shownAims = { quests, prey, all, marked: all.filter((a) => a.quest !== 'prey' || a.shape !== 'take') };
     }
     return this.shownAims;
   }
@@ -996,12 +1001,28 @@ export class World {
 
   /** Made anew only when something in it has changed. */
   private herJournal(): Journal {
-    const { journalFrom: from, options: { link: { profile, life: { home } } } } = this;
-    if (this.journal === null || from.profile !== profile || from.home !== home) {
-      this.journal = journalOf(profile, homeOf(home).name);
-      Object.assign(from, { profile, home });
+    const { journalFrom: from, options: { link } } = this, { profile, life: { home, level } } = link, here = hereNow(from.here, this.body.at, link.worldMs(), level, link.status.state === 'solo');
+    if (this.journal === null || from.profile !== profile || from.home !== home || from.here !== here) {
+      this.journal = journalOf(profile, homeOf(home).name, here);
+      Object.assign(from, { profile, home, here });
     }
     return this.journal;
+  }
+
+  /** Whatever of the quests that come again stands on her screen she is at, and it stays hers when there are new ones. The host is told whenever that has changed, and once more if it hasn't heard. */
+  private takeUp(dt: number): void {
+    const { hud: { pinned }, taken } = this;
+    taken.age += dt;
+    if (pinned === taken.pinned && taken.age < TAKES_AGAIN) return;
+    const hers = pinned.filter((q) => q.again !== undefined && !q.finished), names = hers.map((q) => q.id).sort().join(' '), others = names !== taken.names;
+    Object.assign(taken, { pinned, names, age: 0 });
+    for (const { id, again } of hers) if (others || again?.mine === false) this.options.link.ask({ ask: 'take', quest: id });
+  }
+
+  /** The nearest wild animal that is about, for a quest that is about one. */
+  private preyAbout(): Prey | null {
+    const { insects, body, under } = this, near = insects === null || under ? null : dangerNear(insects, body.at, body.height, bodyLength(body, this.options.link.settings.now), GUIDE.preyWithin);
+    return near === null ? null : { ...near.at, name: near.name, what: near.what };
   }
 
   private readonly wayOf = (aim: Aim): ReturnType<Trails['wayOf']> => this.trails.wayOf(aim);

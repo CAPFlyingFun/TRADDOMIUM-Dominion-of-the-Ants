@@ -32,7 +32,7 @@ menu ─► Game ─► World ─┬─ Island          ground survey, sea, sky,
 | `src/game/hotbar/` | what lies in her slots, on three pages, and when it may be moved | `HotbarBox`, `Hotbar` |
 | `src/game/keys/` | which key, mouse button or button of a controller does what | `ActionId`, `KeysBox`, `PlayerKeys`, `Pad` |
 | `src/game/fight/` | her jaws against a wild insect: what it does when it is bitten, the tunnel it gets away through, who holds on to it and for how long | `Fight`, `Prey`, `Burrow`, `Holds`, `Quarry`, `Hunt` |
-| `src/game/quest/` | quests, what adds up over a lifetime, milestones, the journal | `Profile`, `QuestKeeper`, `Journal` |
+| `src/game/quest/` | quests, those that come again, what adds up over a lifetime, achievements, the journal | `Profile`, `QuestKeeper`, `RoundKeeper`, `Journal` |
 | `src/game/guide/` | where the nearest of what a quest asks for is, and the marks over it | `Aim`, `Guide`, `MarkView` |
 | `src/game/trail/` | trails of scent along the way there | `TrailPath`, `Trails`, `TrailView` |
 | `src/game/lessons/` | the tutorial: a list of lessons, and which she has learned | `LESSONS`, `Lessons` |
@@ -254,7 +254,20 @@ Those marked `place: school` are the lessons of the tutorial anthill, below. `re
 
 **One drink is one sitting**, not one mouthful: it goes on while the next comes within ten seconds, and counts once it has filled a twentieth of what she can hold. How much she drank is counted as well, in points. Time played is time with the game open in which she did something within five minutes. The distance is what the host let her move, never where she was put.
 
-**Milestones** (`quest/milestones.ts`, `data/milestones.json`) are kept nowhere: one is reached when its number is. A phone sees that by comparing the profile it had with the one that came. They pay nothing for now.
+**Achievements**, `milestones` in the code (`quest/milestones.ts`, `data/milestones.json`), are kept nowhere: one is reached when its number is. A phone sees that by comparing the profile it had with the one that came. They come in groups, and a group that isn't `ready` (taming) shows nowhere. What is new in the tally begins at 0 in an old save. **They pay nothing:** what adds up by itself adds up for somebody who leaves the game lying open, too. They are told quietly, after everything else.
+
+**Quests that come again** (`quest/rounds.ts`, `data/rounds.json`; approved by Joshua and ChatGPT, 2026-12-28). Every nest has a board with three of them, two small ones and a standard one, and every region one with two, a standard one and one of exploring or a group hunt. What is on them follows from the island's seed, the place and the round, so everybody who lives there sees the same and nothing is sent. A round is half an hour of the world's age: a clock everybody in a world has already, and that nobody can set forward.
+
+| | |
+|---|---|
+| who gets them | whoever has no more than one of the first quests before her. That one still stands first |
+| what one pays | its share of what her next level takes, by her level in the moment she is done: small 1 to 3 %, standard 5 to 10, exploring 10 to 15, group hunts 15 to 20. `story`, 20 to 30, is a kind without any yet |
+| what stays hers | what stands on her screen, for her phone says so (`Ask`, `take`), and what she has begun in passing. Six from before at the most, those from the screen first |
+| what isn't asked | hunts where there are no wild insects, and sweets where only grass with ripe seeds grows, or the other way about (`oil`) |
+
+**Paid once, and everything counts once** (`quest/RoundKeeper.ts`). What she has begun is in `Profile.rounds`, by template, place and round; it is marked done before anything comes of it, and kept until it stands on no board any more. Drops, seeds, animals and places are written down by name, and one deed counts for one of them, first of all for the one she tracks. What is done by being somewhere has to begin after it was asked for. No more than `most` of a board are paid in a round, for whoever travels from region to region. Each player has her own list by what she did herself: two in one nest never share a pay, and never take one from each other.
+
+A new one is an entry in `rounds.json`, with an `id` that never changes, and a line in `balance/studies/progress-rounds.ts` that says how long it takes: the study plays through all of it and says what that does to the levels.
 
 **On the screen** (`controls/QuestTracker.ts`, `JournalScreen.ts`, `QuestCards.ts`, `QuestMarks.ts`) is only what `quest/journal.ts` makes of a profile. Which quests stand on it is her own phone's to remember (`controls/pins.ts`): only those have a trail, a mark and a badge, and the others wait in the journal. It is one, the first that is open. In the tutorial anthill it is never more (`intro` in a row of the journal); out in the world she tracks up to three. The tracker is a piece of the layout like the others.
 
@@ -264,7 +277,7 @@ Those marked `place: school` are the lessons of the tutorial anthill, below. `re
 
 **Hints** (`lessons/list.ts`) are a list of short lines, one at a time, under her quests. Those with a `quest` are steps of a lesson: they come while that is the one she is at, go by how things stand, and never come again once she has done it a first time, so the first of three seeds is taught and the other two are hers. The rest are tips for the world outside, taught once and for all, which wait for their moment. Whichever stands first in the list goes first. What to press is said only when a press would do it. To teach something new, add it there. What she has learned is her own phone's to remember, a new life begins with the first again, and Settings → Controls turns them off: then the line of the quest alone says what to do.
 
-**Showing the way** (`guide/`). Every quest on the screen says what it seeks (`Seeks` in `quest/view.ts`), and `Guide.ts` finds the nearest of it, two or three times a second: dew with something in it, something sweet she can get at, a seed she can lift. With a seed in her jaws it is the store. Whatever has a nest's wall between is behind its mouth, so that is shown first: `Way out`, `Way in`. It stays with one until another is clearly nearer. Nectar is shown only to one who can fly, for a flower's stem ends below its head and nobody gets up there on foot.
+**Showing the way** (`guide/`). Every quest on the screen says what it seeks (`Seeks` in `quest/view.ts`), and `Guide.ts` finds the nearest of it, two or three times a second: dew with something in it, something sweet she can get at, a seed she can lift. With a seed in her jaws it is the store. Whatever has a nest's wall between is behind its mouth, so that is shown first: `Way out`, `Way in`. It stays with one until another is clearly nearer. A quest can be choosy (`Only`): so far from her nest, in this region, another one than the last. Then only what would count is shown, or the way to where there is more of it, and one that is to look round is led from one new place to the next (`nearestNew`). Nectar is shown only to one who can fly, for a flower's stem ends below its head and nobody gets up there on foot.
 
 One colour goes with each sort (`TINTS`), and the same picture: beside the quest, on the compass, and over the thing itself. The badge of the one she looks toward has an arrow beside it when she has to turn, and a chip in the middle under the compass says what it is and how far (`controls/QuestMarks.ts`). The others are badges alone. The chip belongs to the compass and moves with it: in Edit controls it is what `hangs` out under its box. In the world (`MarkView.ts`) it is a ring, a beam and a badge, drawn in one call, and once more faintly where something covers it; right beside the thing the mark makes way. A new sort is a line in `Seeks`, a colour, a picture in `ICONS`, and how to find it.
 

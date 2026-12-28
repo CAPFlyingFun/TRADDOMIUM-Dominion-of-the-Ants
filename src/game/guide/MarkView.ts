@@ -23,7 +23,8 @@ import type { Vec3 } from '../vec';
 import { signsOf, type Look, type Sign } from './signs';
 import { farTo, TINTS, type Aim, type Sort, type Standing } from './aims';
 
-const SORTS: readonly Sort[] = ['water', 'food', 'seed', 'climb', 'prey'];
+/** Those with a badge of their own, and those there is a way in or out for. */
+const SORTS: readonly Sort[] = ['water', 'food', 'seed', 'climb', 'prey', 'explore'], WAYS: readonly Sort[] = [...SORTS, 'home'];
 /** Which ring each has, and how much there is of its ring, its beam and its badge. */
 const LOOKS: Readonly<Record<Look, { readonly ring: number; readonly has: readonly [number, number, number] }>> = {
   take: { ring: 0, has: [1, 1, 1] }, go: { ring: 1, has: [1, 1, 1] }, mouth: { ring: 3, has: [1, 0.8, 1] }, tip: { ring: 0, has: [0, 0, 1] }, high: { ring: 0, has: [1, 0, 1] }, foot: { ring: 2, has: [1, 1, 0] },
@@ -38,7 +39,7 @@ const COMES = 0.35;
 // ---- The badges ------------------------------------------------------------------
 
 /** Which there are: for each sort what is there, and then the mouth of a nest. */
-const BADGES: readonly { readonly sort: Sort; readonly picture: Painted }[] = [...SORTS.map((sort) => ({ sort, picture: sort })), ...SORTS.map((sort) => ({ sort, picture: 'mouth' as const }))];
+const BADGES: readonly { readonly sort: Sort; readonly picture: Painted }[] = [...SORTS.map((sort) => ({ sort, picture: sort })), ...WAYS.map((sort) => ({ sort, picture: 'mouth' as const }))];
 
 /** All of them side by side: a plate like the buttons', with a rim and a point in the colour of its sort. */
 function badges(): THREE.CanvasTexture {
@@ -309,7 +310,7 @@ export class MarkView {
     if (mark.sign === sign) return;
     mark.sign = sign;
     u.uTint.value.set(TINTS[sign.sort]);
-    u.uSort.value = SORTS.indexOf(sign.sort) + (sign.look === 'mouth' ? SORTS.length : 0);
+    u.uSort.value = sign.look === 'mouth' ? SORTS.length + WAYS.indexOf(sign.sort) : SORTS.indexOf(sign.sort);
     u.uShape.value = LOOKS[sign.look].ring;
     // High up there is no ground to lie on.
     const { wx, wz } = sign.at, d = GUIDE.ring, h = (x: number, z: number): number => this.heightAt({ wx: wx + x, wz: wz + z } as WorldPoint);

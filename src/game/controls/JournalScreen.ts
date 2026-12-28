@@ -1,24 +1,34 @@
 /**
- * THE JOURNAL, over the whole screen and dressed like the settings: her quests by whom they are for, and what has added up
+ * THE JOURNAL, over the whole screen and dressed like the settings: her quests by whom they are for, those that come again, and what has added up
  * over all her time here. A tap on a quest tracks it, or lets it go.
+ *
+ * WHAT COMES AGAIN has a page of its own (`quest/rounds.ts`): what her nest asks for just now, what the region she is in asks for, how long until there are
+ * new ones, and below them whatever she has begun before and is still at.
  *
  * It is made anew when it is opened and when the host tells of a change while it is, and is empty the rest of the time.
  */
-import type { Journal, Layer, MilestoneRow, QuestRow } from '../quest/view';
+import type { BoardRow, Journal, Layer, MilestoneRow, QuestRow } from '../quest/view';
+import { inWords } from '../quest/words';
 import { ICONS } from './icons';
 import { MOST_PINNED, type Pins } from './pins';
 import { countWords } from './QuestTracker';
 import { heading, saying } from './widgets';
 
-type TabId = 'story' | 'local' | 'colony' | 'milestones';
+type TabId = 'story' | 'local' | 'colony' | 'again' | 'milestones';
 
 /** What she learns for herself is the beginning of her story. */
 const TABS: readonly { readonly id: TabId; readonly label: string; readonly layers: readonly Layer[] }[] = [
   { id: 'story', label: 'Story', layers: ['story', 'personal'] },
   { id: 'local', label: 'Local', layers: ['local'] },
   { id: 'colony', label: 'Colony', layers: ['colony'] },
-  { id: 'milestones', label: 'Milestones', layers: [] },
+  { id: 'again', label: 'Repeatable', layers: [] },
+  { id: 'milestones', label: 'Achievements', layers: [] },
 ];
+
+const NOTHING: Journal = { quests: [], milestones: [] };
+const LEARN_FIRST = 'Finish your first quests, and there will be new work for you here every half hour.';
+/** How long until there are new ones. */
+const turnWords = (ms: number): string => (ms >= 0 ? `New ones in ${inWords('seconds', Math.ceil(ms / 1000))}` : '');
 
 export interface JournalOptions {
   readonly pins: Pins;
@@ -33,7 +43,11 @@ export class JournalScreen {
   private readonly tabs: HTMLElement;
   private readonly page: HTMLElement;
   private journal: Journal | null = null;
-  private tab: TabId = 'story';
+  /** The page she has turned to, or null: the first with something to do on it. */
+  private tab: TabId | null = null;
+  /** Where it says how long until there are new ones, and how old the world was when that was looked at last. */
+  private clocks: { readonly element: HTMLElement; readonly turnsAt: number }[] = [];
+  private worldMs = NaN;
 
   constructor(private readonly options: JournalOptions) {
     const { element } = this;
@@ -66,6 +80,16 @@ export class JournalScreen {
     else {
       this.tabs.replaceChildren();
       this.page.replaceChildren();
+      this.clocks = [];
+    }
+  }
+
+  /** A few times a second while the menu is open. */
+  pass(worldMs: number): void {
+    this.worldMs = worldMs;
+    for (const { element, turnsAt } of this.clocks) {
+      const words = turnWords(turnsAt - worldMs);
+      if (element.textContent !== words) element.textContent = words;
     }
   }
 
@@ -80,9 +104,11 @@ export class JournalScreen {
   }
 
   private draw(): void {
-    const { quests, milestones } = this.journal ?? { quests: [], milestones: [] };
-    const of = (tab: (typeof TABS)[number]): readonly QuestRow[] => quests.filter((q) => tab.layers.includes(q.layer));
-    const there = TABS.filter((t) => (t.id === 'milestones' ? milestones.length : of(t).length) > 0), open = there.find((t) => t.id === this.tab) ?? there[0];
+    const { quests, milestones, boards } = this.journal ?? NOTHING;
+    const of = ({ id, layers }: (typeof TABS)[number]): readonly QuestRow[] => quests.filter((q) => (q.again === undefined ? layers.includes(q.layer) : id === 'again'));
+    const there = TABS.filter((t) => (t.id === 'milestones' ? milestones.length > 0 : of(t).length > 0 || (t.id === 'again' && boards !== undefined)));
+    const open = there.find((t) => t.id === this.tab) ?? there.find((t) => of(t).some((q) => !q.finished)) ?? there[0];
+    this.clocks = [];
     this.tabs.replaceChildren(...there.map((t) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -104,18 +130,45 @@ export class JournalScreen {
     }
     this.page.setAttribute('aria-labelledby', `journal-${open.id}`);
     if (open.id === 'milestones') {
-      const all = document.createElement('div');
-      all.className = 'journal-miles';
-      all.append(...milestones.map(milestone));
-      this.page.replaceChildren(saying('Everything you have done in this world. It stays when an ant dies.'), all);
+      const groups = [...new Set(milestones.map((m) => m.group))];
+      this.page.replaceChildren(saying('Everything you have done in this world. It stays when an ant dies.'), ...groups.flatMap((group) => {
+        const all = document.createElement('div');
+        all.className = 'journal-miles';
+        all.append(...milestones.filter((m) => m.group === group).map(milestone));
+        return [heading(group), all];
+      }));
       return;
     }
     const mine = of(open), finished = mine.filter((q) => q.finished), pinned = this.options.pins.shown(quests);
-    this.page.replaceChildren(
-      ...(finished.length === mine.length ? [] : [saying(this.options.pins.learning ? 'Tap a quest to track it. For now it’s one at a time.' : `Tap a quest to track it, or to let it go. Up to ${MOST_PINNED} at a time.`)]),
-      ...mine.filter((q) => !q.finished).map((q) => this.quest(q, pinned.includes(q))),
-      ...(finished.length === 0 ? [] : [heading('Finished'), ...finished.map(done)]),
-    );
+    const how = finished.length === mine.length ? [] : [saying(this.options.pins.learning ? 'Tap a quest to track it. For now it’s one at a time.' : `Tap a quest to track it, or to let it go. Up to ${MOST_PINNED} at a time.`)];
+    if (open.id === 'again') this.page.replaceChildren(...(boards?.length === 0 && mine.length === 0 ? [saying(LEARN_FIRST)] : [...how, ...this.again(mine, boards ?? [], pinned)]));
+    else {
+      this.page.replaceChildren(
+        ...how,
+        ...mine.filter((q) => !q.finished).map((q) => this.quest(q, pinned.includes(q))),
+        ...(finished.length === 0 ? [] : [heading('Finished'), ...finished.map(done)]),
+      );
+    }
+    this.pass(this.worldMs);
+  }
+
+  /** One board after the other, what is still open first, and then what is from before. */
+  private again(mine: readonly QuestRow[], boards: readonly BoardRow[], pinned: readonly QuestRow[]): HTMLElement[] {
+    const rows = (some: readonly QuestRow[]): HTMLElement[] => [...some.filter((q) => !q.finished).map((q) => this.quest(q, pinned.includes(q))), ...some.filter((q) => q.finished).map(done)];
+    const late = mine.filter((q) => q.again?.late === true);
+    return [
+      ...boards.flatMap((board) => [this.boardHead(board), ...rows(mine.filter((q) => q.layer === board.layer && q.again?.late !== true)), ...(board.full ? [saying('That’s all there is to be earned here for now.')] : [])]),
+      ...(late.length === 0 ? [] : [heading('Begun earlier'), ...rows(late)]),
+    ];
+  }
+
+  private boardHead({ title, place, turnsAt }: BoardRow): HTMLElement {
+    const head = document.createElement('div'), where = document.createElement('span'), clock = document.createElement('b');
+    head.className = 'journal-board';
+    where.textContent = place;
+    head.append(heading(title), where, clock);
+    this.clocks.push({ element: clock, turnsAt });
+    return head;
   }
 
   private quest(q: QuestRow, pinned: boolean): HTMLElement {
@@ -145,7 +198,18 @@ function fill(row: HTMLElement, q: QuestRow): void {
   say('em', `“${q.why}”`);
   say('.journal-task span', q.task);
   say('.journal-task b', countWords(q));
-  say('.journal-xp', `+${q.xp} XP`);
+  const { again } = q;
+  // At the highest level there is nothing left to learn.
+  say('.journal-xp', again === undefined || q.xp > 0 ? `+${q.xp.toLocaleString('en-US')} XP` : '');
+  if (again === undefined) return;
+  row.classList.add('is-again');
+  const small = (what: string, words: string): void => {
+    const element = document.createElement('small');
+    element.textContent = words;
+    (row.querySelector(what) as HTMLElement).append(element);
+  };
+  small('strong', again.late ? `${again.kind} · ${again.place}` : again.kind);
+  if (q.xp > 0 && !q.finished) small('.journal-xp', `${again.share}% of a level`);
 }
 
 function done(q: QuestRow): HTMLElement {
@@ -164,7 +228,7 @@ function milestone(m: MilestoneRow): HTMLElement {
     (row.querySelector(what) as HTMLElement).textContent = words;
   };
   say('strong', m.title);
-  say('small', m.reached === 0 ? '' : `${m.reached} reached`);
+  say('small', `${m.reached} / ${m.of}`);
   say('b', m.now);
   say('span', m.next === '' ? 'All reached' : `Next: ${m.next}`);
   (row.querySelector('.journal-track > div') as HTMLElement).style.transform = `scaleX(${Math.min(1, Math.max(0, m.share)).toFixed(3)})`;

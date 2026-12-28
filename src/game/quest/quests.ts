@@ -88,6 +88,21 @@ export const landmarkOf = (nest: string): Landmark | null => siteOf(nest)?.landm
 /** Is there everything at this nest that the quest needs? */
 export const canBeDone = ({ goal }: Quest, nest: string): boolean => goal.do !== 'climb' || landmarkOf(nest) !== null;
 
+/** Is she asked for the same already, under the name it had before there was a tutorial anthill? */
+const wasAsked = ({ was }: Quest, { quests, school: { how } }: Pick<Profile, 'quests' | 'school'>): boolean => how === 'before' && was !== undefined && quests.some((q) => q.id === was);
+
+/** May she be asked for this now or later: could it be done at her nest, and hasn't she been asked for as much before? */
+export const isForHer = (quest: Quest, profile: Pick<Profile, 'quests' | 'school'>, nest: string): boolean => canBeDone(quest, nest) && !wasAsked(quest, profile);
+
+/** How many quests of the introduction are still before her: those of the world that she is at, and those that come after them. `nest`: the one she lives in. */
+export function stillToLearn(profile: Pick<Profile, 'quests' | 'school'>, nest: string): number {
+  const { quests } = profile, has = (id: string): boolean => quests.some((q) => q.id === id), comes = (id: string): boolean => {
+    const quest = questOf(id);
+    return quest !== null && isForHer(quest, profile, nest) && quest.after.every((a) => has(a) || comes(a));
+  };
+  return quests.filter((q) => q.status === 'open' && questOf(q.id) !== null).length + WORLD_QUESTS.filter(({ id }) => !has(id) && comes(id)).length;
+}
+
 /** Mouthfuls no farther apart than `apartSeconds` are one drink or one meal, once they come to this share of what she can hold. */
 export const SITTING = quests.sitting;
 /** She has been in a region once she was there for so long without a break, s. */
@@ -96,6 +111,8 @@ export const REGION_SECONDS = quests.regionSeconds;
 export const EXPLORE = quests.explore;
 /** So long asleep in her own nest is having slept there, s. */
 export const ASLEEP_SECONDS = quests.asleepSeconds;
+/** In the ground so near the middle of her nest she is in it, cm. The host doesn't know the ground, and who sleeps on the mound sleeps at home too. */
+export const HOME_WIDE = 45;
 /** How long she has to stand on top of something, s. */
 export const ON_TOP_SECONDS = quests.onTop.seconds;
 

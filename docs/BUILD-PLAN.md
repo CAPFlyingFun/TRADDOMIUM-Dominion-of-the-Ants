@@ -167,9 +167,10 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.76 The command wheel** | A crosshair that shows what she looks at, and a ring of round buttons: who is meant, and what they are to do. Follow, stay, move there, attack, gather, regroup, resume, and four modes that last. Help stays the colony’s emergency call | Joshua, December 28 |
 | **v3.0.77 Species and points** | Step 2 of the approved direction: the four fire ants differ, and the points she has earned can be spent. One free reset for everybody | Joshua and ChatGPT, December 28 |
 | **v3.0.78 Workers at everyday work** | A load slows a Worker half as much, and she gets a quarter more out of what she cuts and gathers. The Soldier keeps her 60 mg. An experiment | Joshua and ChatGPT, December 28 |
-| **v3.0.79 Quests that come again** | Step 3: local and regional quests, paid by how hard they are, and lifetime achievements | |
-| **v3.0.80 Guardians in the way** | Step 4: they stand between her and what is after her, and can’t be used to start fights | |
-| **v3.0.81 Wild levels** | Step 5: every wild animal is somebody, with a level and points of its own that stay | |
+| **v3.0.79 Quests that come again** | Step 3: a board for her nest and one for the region she is in, with new quests every half hour, paid by how hard they are as a share of the next level, and lifetime achievements in groups | Joshua and ChatGPT, December 28 |
+| **v3.0.80 What she looks at** | A crosshair of her own: five styles, colour, size, thickness and outline, with a preview. The one thing near her that she could use is marked, with its name, and more strongly when she can reach it. The crosshair can take the colour of what it is on. One targeting for the fight, the harvest, her signals and what is to come | Joshua, December 28 |
+| **v3.0.81 Guardians in the way** | Step 4: they stand between her and what is after her, and can’t be used to start fights | |
+| **v3.0.82 Wild levels** | Step 5: every wild animal is somebody, with a level and points of its own that stay | |
 | **Later** | Steps 6 to 12. And from before: Flyers that fly with you, small insects to carry, insects the same for everyone in a room, resting burrows, reconnecting, the whole list below with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.

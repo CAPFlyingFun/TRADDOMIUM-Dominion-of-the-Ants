@@ -10,8 +10,8 @@ import { lengthWords } from '../quest/words';
 import type { Painted } from '../controls/painted';
 import type { Seeks } from '../quest/view';
 
-/** `prey`: what she is after in a fight (`fight/`), and the way out of its tunnel. */
-export type Sort = Seeks['sort'] | 'prey';
+/** `prey`: an animal a quest is about. And what she is after in a fight (`fight/`), or the way out of its tunnel: then that is what `Aim.quest` says, too. */
+export type Sort = Seeks['sort'];
 
 /** `take`: a thing to be had where it lies. `go`: a place to go to. `mouth`: a way in or out of a nest. `top`: to climb. */
 export type MarkShape = 'take' | 'go' | 'mouth' | 'top';

@@ -17,6 +17,7 @@ import { sortOf } from './names';
 import type { Points } from './points';
 import { readSpending } from './spending';
 import { SCHOOL_WAYS, type SchoolWay } from '../school/contract';
+import { isRoundName } from '../quest/rounds';
 
 /**
  * What a phone may ask for. The host checks that she can reach it, that there is any, and that it is hers. Eating or drinking from
@@ -43,6 +44,8 @@ export type Ask =
   | { readonly ask: 'practise' }
   /** What she does with one of her abilities (`abilities/Referee.ts`), to which place of which animal, and how much stamina she had for it, 0..1. */
   | { readonly ask: 'ability'; readonly id: AbilityId; readonly does: Deed; readonly target: Target | null; readonly stamina: number }
+  /** She is at this one of the quests that come again, by its name (`quest/rounds.ts`): it is to stay hers when the round turns. */
+  | { readonly ask: 'take'; readonly quest: string }
   /** She takes one of them up again, or puts it away (`abilities/loadout.ts`). */
   | { readonly ask: 'equip'; readonly id: AbilityId; readonly on: boolean }
   /** A nestmate gives what she has in her crop to those at home: honeydew into the store, water to the brood. So far only nestmates do (`colony/Household.ts`). */
@@ -101,7 +104,7 @@ export class Happenings {
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, size, along, hold, carcass, tunnel, way, what, id, does, target, stamina } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
+  const { ask, from, thing, to, on, prey, size, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
   switch (ask) {
     case 'eat':
     case 'drink':
@@ -128,6 +131,8 @@ export function readAsk(raw: unknown): Ask | null {
       return SCHOOL_WAYS.includes(way as SchoolWay) ? { ask, way: way as SchoolWay } : null;
     case 'practise':
       return { ask };
+    case 'take':
+      return isRoundName(quest) ? { ask, quest } : null;
     case 'ability': {
       const at = readTarget(target);
       return isAbilityId(id) && DEEDS.includes(does as Deed) && at !== undefined && typeof stamina === 'number' && stamina >= 0 && stamina <= 1 ? { ask, id, does: does as Deed, target: at, stamina } : null;

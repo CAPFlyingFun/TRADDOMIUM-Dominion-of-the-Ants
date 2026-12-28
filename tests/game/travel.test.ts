@@ -205,10 +205,12 @@ describe('a journey', () => {
     expect(hers.life.food).toBeCloseTo(was.food, 2);
     // She mends as she does anywhere.
     expect(hers.life.health - was.health).toBeLessThan(0.01);
-    expect(hers.profile).toEqual(done);
+    // But that it was one adds up.
+    expect(hers.profile).toEqual({ ...done, tally: { ...done.tally, journeys: 1 } });
     expect(passed.length).toBeGreaterThan(20);
     expect(passed.reduce((x, y) => x + y, 0)).toBeLessThan(0.1);
-    expect(room.host.mustSave).toBe(saves + 1);
+    // Written down for where she is now, and because the first of them is an achievement.
+    expect(room.host.mustSave).toBe(saves + 2);
   });
 
   it('is over for those she leaves at once, not when her phone has loaded the other place', async () => {

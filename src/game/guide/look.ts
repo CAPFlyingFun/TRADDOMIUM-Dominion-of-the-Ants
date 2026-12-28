@@ -1,5 +1,5 @@
 /**
- * LOOKING FOR THE NEAREST: seeds among what lies on the ground, and dew by the places it is thrown on.
+ * LOOKING FOR THE NEAREST: seeds among what lies on the ground, dew by the places it is thrown on, and ground she hasn't been on.
  *
  * Pure.
  */
@@ -10,6 +10,9 @@ import { nameOf, spanOf } from '../ground/thingName';
 import type { ThingStore } from '../ground/thingStore';
 import { AT_LOOK, BALL, CRUMBS, LOOK, STRIDE } from '../ground/things';
 import { sourceName } from '../life/names';
+import { liesRight } from '../quest/rounds';
+import type { Only } from '../quest/view';
+import { GUIDE } from '../settings';
 import type { Standing } from './aims';
 
 /** Something that was found. */
@@ -83,7 +86,7 @@ export function nearestLaid(store: Pick<Lying, 'lying'>, { at, height }: Standin
 }
 
 /** The nearest dew by where it is thrown, for as far as she hasn't looked yet. `has`: there is some there, for all she knows. */
-export function nearestDew({ at }: Standing, has: (name: string) => boolean, heightAt: (at: WorldPoint) => number, last: string | null = null): Spot | null {
+export function nearestDew({ at }: Standing, has: (name: string, at: WorldPoint) => boolean, heightAt: (at: WorldPoint) => number, last: string | null = null): Spot | null {
   let best: Spot | null = null, least = Infinity;
   const cx = Math.floor(at.wx / DEW_APART), cz = Math.floor(at.wz / DEW_APART);
   for (let z = cz - DEW_RINGS; z <= cz + DEW_RINGS; z += 1) {
@@ -91,10 +94,29 @@ export function nearestDew({ at }: Standing, has: (name: string) => boolean, hei
       const drop = dewAt(x, z);
       if (drop === null) continue;
       const name = sourceName('dew', x, z), far = seemsFar(name, Math.hypot(drop.at.wx - at.wx, drop.at.wz - at.wz), last);
-      if (far >= least || !has(name)) continue;
+      if (far >= least || !has(name, drop.at)) continue;
       least = far;
       best = { name, what: 'Dew', at: drop.at, height: NaN, round: drop.wide / 2, inside: null };
     }
   }
   return best === null ? null : { ...(best as Spot), height: heightAt((best as Spot).at) };
+}
+
+/** How many places of the net each way, and how big the ring round one is, cm. A place seems farther by so much of its way from her nest: that leads her round it, and not away from it. */
+const NET_RINGS = 3, NEW_ROUND = 2, HOMEWARD = 0.25;
+
+/**
+ * Somewhere she hasn't looked round yet: the nearest place of a net about her nest that would count. When she comes near it that has counted already, and
+ * the next one is shown, so she is led round and never has to stand on one of them. `goes`: she can walk there.
+ */
+export function nearestNew({ at }: Standing, only: Only, goes: (at: WorldPoint) => boolean, last: string | null = null): Pick<Spot, 'name' | 'what' | 'at' | 'round' | 'inside' | 'go'> | null {
+  const { home, apart, been } = only, span = apart * GUIDE.net, cx = Math.round((at.wx - home.wx) / span), cz = Math.round((at.wz - home.wz) / span), all: { readonly name: string; readonly at: WorldPoint; readonly far: number }[] = [];
+  for (let z = cz - NET_RINGS; z <= cz + NET_RINGS; z += 1) {
+    for (let x = cx - NET_RINGS; x <= cx + NET_RINGS; x += 1) {
+      const place = world(home.wx + x * span, home.wz + z * span), name = `new:${x}.${z}`;
+      if (liesRight(only, place, home, been)) all.push({ name, at: place, far: seemsFar(name, Math.hypot(place.wx - at.wx, place.wz - at.wz), last) + HOMEWARD * Math.hypot(place.wx - home.wx, place.wz - home.wz) });
+    }
+  }
+  const best = all.sort((a, b) => a.far - b.far).find((p) => goes(p.at));
+  return best === undefined ? null : { name: best.name, what: 'New ground', at: best.at, round: NEW_ROUND, inside: null, go: true };
 }

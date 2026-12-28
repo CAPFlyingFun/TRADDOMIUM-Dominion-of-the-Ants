@@ -5,9 +5,11 @@ import type { Happened } from '../../src/game/life/happenings';
 import { newLife } from '../../src/game/life/life';
 import { HOME } from '../../src/game/nest/site';
 import type { Passed, Quester } from '../../src/game/quest/deeds';
-import { milestonesOf, newlyReached, SERIES } from '../../src/game/quest/milestones';
+import { NESTS } from '../../src/game/nest/catalog';
+import { amountOf, GROUPS, milestonesOf, newlyReached, SERIES } from '../../src/game/quest/milestones';
 import { COUNTS, newProfile, readProfile, type Profile } from '../../src/game/quest/profile';
 import { QuestKeeper } from '../../src/game/quest/QuestKeeper';
+import { BEACONS } from '../../src/game/travel/beacons';
 import { regionAt, REGIONS } from '../../src/game/world/regions';
 import { Room } from './netRig';
 import { beside, seed, sourceOf, Talk, type Player } from './questRig';
@@ -208,15 +210,28 @@ describe('regions', () => {
 describe('milestones', () => {
   const with_ = (change: Partial<Profile['tally']>, regions: string[] = []): Profile => ({ ...newProfile(), tally: { ...newProfile().tally, ...change }, regions });
 
-  it('rise, and count something that is counted', () => {
-    expect(SERIES.map((s) => s.id)).toEqual(['drinks', 'meals', 'drunk', 'eaten', 'walked', 'flown', 'played', 'longest', 'delivered', 'regions']);
-    for (const { id, count, at, says, xp } of SERIES) {
-      expect(count === 'regions' || COUNTS.includes(count), id).toBe(true);
+  it('rise, count something that is counted, and are in groups. Those of a group that isn’t ready show nowhere', () => {
+    const last = (id: string): number => SERIES.find((s) => s.id === id)!.at.at(-1)!, lists: readonly string[] = ['regions', 'lookouts', 'beacons'];
+    expect(GROUPS.map((g) => g.title)).toEqual(['Survival', 'Food and water', 'Harvesting', 'Travel', 'Discovery', 'The colony', 'Combat', 'Taming']);
+    // Those from before are all still there, and nothing that anybody has reached is lost.
+    expect(SERIES.map((s) => s.id)).toEqual(expect.arrayContaining(['drinks', 'meals', 'drunk', 'eaten', 'walked', 'flown', 'played', 'longest', 'delivered', 'regions']));
+    for (const { id, count, at, says } of GROUPS.flatMap((g) => g.series)) {
+      expect(lists.includes(count) || (COUNTS as readonly string[]).includes(count), id).toBe(true);
       expect(at.every((n, i) => n > (at[i - 1] ?? 0)), id).toBe(true);
-      expect(says).toContain('{n}');
-      expect(xp).toBe(0);
+      expect(says, id).toContain('{n}');
     }
-    expect(SERIES.find((s) => s.id === 'regions')!.at.at(-1)).toBe(REGIONS.length);
+    // The last of each list is all there is of it.
+    expect([last('regions'), last('lookouts'), last('beacons')]).toEqual([REGIONS.length, NESTS.length, BEACONS.filter((b) => !b.main).length]);
+    // Nobody can win anything over yet, so nobody is told that she could.
+    expect(SERIES.some((s) => s.id === 'tamed')).toBe(false);
+    expect(milestonesOf(newProfile()).map((m) => m.group)).not.toContain('Taming');
+    expect(new Set(SERIES.map((s) => s.id)).size).toBe(SERIES.length);
+  });
+
+  it('lookouts and hidden beacons are told apart among what she has found', () => {
+    const found = [NESTS[0].landmark!.name, NESTS[1].landmark!.name, BEACONS.find((b) => !b.main)!.name], p = { ...newProfile(), found };
+    const of = (id: string): number => amountOf(p, SERIES.find((s) => s.id === id)!);
+    expect([of('lookouts'), of('beacons')]).toEqual([2, 1]);
   });
 
   it('a phone sees by itself that one was reached: once, and the last of several', () => {
@@ -225,17 +240,17 @@ describe('milestones', () => {
     expect(words(with_({ drinks: 25 }), with_({ drinks: 26 }))).toEqual([]);
     expect(words(with_({ drinks: 4, walked: 99 }), with_({ drinks: 5, walked: 1_000 }))).toEqual(['5 drinks', '10 m on foot']);
     expect(words(with_({ played: 299.9 }), with_({ played: 300 }))).toEqual(['5 min played']);
-    expect(words(with_({ longest: 0, flown: 1e6 - 1 }), with_({ longest: 86_400, flown: 1e6 }))).toEqual(['10 km in the air', '24 h without dying']);
+    expect(words(with_({ longest: 0, flown: 1e6 - 1 }), with_({ longest: 86_400, flown: 1e6 }))).toEqual(['24 h without dying', '10 km in the air']);
     expect(words(with_({}, ['kealia']), with_({}, ['kealia', 'poipu']))).toEqual(['2 regions explored']);
     expect(words(with_({ drinks: 9e9 }), with_({ drinks: 9e9 + 1 }))).toEqual([]);
   });
 
   it('say what is next and how far it is', () => {
     const row = (p: Profile, id: string) => milestonesOf(p).find((m) => m.id === id);
-    expect(row(newProfile(), 'drinks')).toEqual({ id: 'drinks', title: 'Drinks', now: '0', next: '5', share: 0, reached: 0 });
-    expect(row(with_({ drinks: 15 }), 'drinks')).toEqual({ id: 'drinks', title: 'Drinks', now: '15', next: '25', share: 0.5, reached: 1 });
+    expect(row(newProfile(), 'drinks')).toEqual({ id: 'drinks', title: 'Drinks', group: 'Food and water', now: '0', next: '5', share: 0, reached: 0, of: 11 });
+    expect(row(with_({ drinks: 15 }), 'drinks')).toEqual({ id: 'drinks', title: 'Drinks', group: 'Food and water', now: '15', next: '25', share: 0.5, reached: 1, of: 11 });
     expect(row(with_({ walked: 124 }), 'walked')).toMatchObject({ now: '1.2 m', next: '10 m', reached: 1 });
-    expect(row(with_({ drinks: 1_000_000 }), 'drinks')).toEqual({ id: 'drinks', title: 'Drinks', now: '1,000,000', next: '', share: 1, reached: 11 });
+    expect(row(with_({ drinks: 1_000_000 }), 'drinks')).toEqual({ id: 'drinks', title: 'Drinks', group: 'Food and water', now: '1,000,000', next: '', share: 1, reached: 11, of: 11 });
     expect(row(with_({}, REGIONS.map((r) => r.id)), 'regions')).toMatchObject({ next: '', reached: 5 });
   });
 

@@ -30,16 +30,16 @@ const QUESTS: readonly QuestRow[] = [
 ];
 
 const MILESTONES: readonly MilestoneRow[] = [
-  { id: 'drinks', title: 'Drinks', now: '12', next: '25', share: 0.35, reached: 1 },
-  { id: 'meals', title: 'Meals', now: '3', next: '5', share: 0.6, reached: 0 },
-  { id: 'drunk', title: 'Water drunk', now: '640', next: '1,000', share: 0.64, reached: 0 },
-  { id: 'eaten', title: 'Food eaten', now: '118', next: '1,000', share: 0.118, reached: 0 },
-  { id: 'walked', title: 'On foot', now: '124 m', next: '1 km', share: 0.03, reached: 3 },
-  { id: 'flown', title: 'In the air', now: '0 m', next: '1 m', share: 0, reached: 0 },
-  { id: 'played', title: 'Time played', now: '3 h 20 min', next: '6 h', share: 0.47, reached: 3 },
-  { id: 'longest', title: 'Longest life', now: '2 days', next: '5 days', share: 0.25, reached: 1 },
-  { id: 'delivered', title: 'Food brought home', now: '1', next: '5', share: 0.2, reached: 0 },
-  { id: 'regions', title: 'Regions explored', now: '30', next: '', share: 1, reached: 5 },
+  { id: 'played', title: 'Time played', group: 'Survival', now: '3 h 20 min', next: '6 h', share: 0.47, reached: 3, of: 8 },
+  { id: 'longest', title: 'Longest life', group: 'Survival', now: '2 days', next: '5 days', share: 0.25, reached: 1, of: 7 },
+  { id: 'drinks', title: 'Drinks', group: 'Food and water', now: '12', next: '25', share: 0.35, reached: 1, of: 11 },
+  { id: 'meals', title: 'Meals', group: 'Food and water', now: '3', next: '5', share: 0.6, reached: 0, of: 11 },
+  { id: 'drunk', title: 'Water drunk', group: 'Food and water', now: '640', next: '1,000', share: 0.64, reached: 0, of: 6 },
+  { id: 'eaten', title: 'Food eaten', group: 'Food and water', now: '118', next: '1,000', share: 0.118, reached: 0, of: 6 },
+  { id: 'walked', title: 'On foot', group: 'Travel', now: '124 m', next: '1 km', share: 0.03, reached: 3, of: 6 },
+  { id: 'flown', title: 'In the air', group: 'Travel', now: '0 m', next: '1 m', share: 0, reached: 0, of: 6 },
+  { id: 'regions', title: 'Regions explored', group: 'Discovery', now: '30', next: '', share: 1, reached: 5, of: 5 },
+  { id: 'delivered', title: 'Food brought home', group: 'The colony', now: '1', next: '5', share: 0.2, reached: 0, of: 7 },
 ];
 
 /** All four open, one of them begun. */

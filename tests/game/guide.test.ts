@@ -12,14 +12,15 @@ import { addressOf } from '../../src/game/ground/thingName';
 import { ThingStore } from '../../src/game/ground/thingStore';
 import { CRUMBS, LOOK, ThingMaker } from '../../src/game/ground/things';
 import { nextOf, placesOf, rangeWords, type Aim } from '../../src/game/guide/aims';
-import { Guide, type GuideOptions } from '../../src/game/guide/Guide';
-import { nearestDew, nearestSeed } from '../../src/game/guide/look';
+import { Guide, type GuideOptions, type Prey } from '../../src/game/guide/Guide';
+import { nearestDew, nearestNew, nearestSeed } from '../../src/game/guide/look';
 import { signsOf } from '../../src/game/guide/signs';
 import { siteOf } from '../../src/game/nest/catalog';
 import { roomOf } from '../../src/game/nest/plan';
 import { HOME, planOf } from '../../src/game/nest/site';
-import type { QuestRow, Seeks } from '../../src/game/quest/view';
-import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import type { Only, QuestRow, Seeks } from '../../src/game/quest/view';
+import { DEFAULT_SETTINGS, GUIDE } from '../../src/game/settings';
+import { regionAt } from '../../src/game/world/regions';
 import { v3 } from '../../src/game/vec';
 import { testIsland } from './groundIsland';
 
@@ -91,12 +92,12 @@ describe('the way that is shown', () => {
   const DRINK = row('drink', { sort: 'water', of: ['dew'] }), EAT = row('eat', { sort: 'food', of: ['nectar', 'sap', 'honeydew', 'store'] }), SEEDS = row('seeds', { sort: 'seed', nest: 'n:0' });
   const CLIMB = row('climb', { sort: 'climb', name: 's:grass:0.0.0', at: off(-130, 30), height: 236, what: 'grass blade' });
   const offer = (food: FoodId, dx: number, dz: number, inside = false): Offer => ({ name: inside ? 'n:0' : `s:${food}:${dx}`, food, at: v3(HOME.wx + dx, inside ? base - 20 : base, HOME.wz + dz), out: v3(0, 1, 0), round: 0.2, flat: false, falls: 0, drop: true, inside });
-  let there: Offer[], within: boolean, carrying: string, grows: unknown[];
+  let there: Offer[], dead: Offer[], within: boolean, carrying: string, grows: unknown[], worm: Prey | null, wet: (at: WorldPoint) => boolean;
   const guide = (): Guide => new Guide({
     link: { worldMs: () => 0, stock: { has: (name: string) => !empty.has(name) }, things: new Map() },
     detail: { heightAt: () => base, growing: () => grows, lying: { has: () => false, lying: new Map() } },
-    home: { site, nest: { plan, base, at: site.at }, hasIn: () => within }, forage: { offers: () => there, isBare: () => false }, loads: { get carrying() { return carrying; } },
-    surface: {}, habitatAt: () => null,
+    home: { site, nest: { plan, base, at: site.at }, hasIn: () => within }, forage: { offers: () => there, isBare: () => false, get carcass() { return dead; } }, loads: { get carrying() { return carrying; } },
+    surface: { waterAt: (at: WorldPoint) => (wet(at) ? 0 : null) }, habitatAt: () => null, prey: () => worm,
   } as unknown as GuideOptions);
   const see = (quests: QuestRow[], at = off(100, 0), kind: AntKindId = 'worker', growth = 0): Aim[] => {
     const body = newBody(kind, at, within ? base - 28 : base);
@@ -105,7 +106,10 @@ describe('the way that is shown', () => {
   };
   beforeEach(() => {
     there = [];
+    dead = [];
     grows = [];
+    worm = null;
+    wet = () => false;
     within = false;
     carrying = '';
     empty.clear();
@@ -184,5 +188,109 @@ describe('the way that is shown', () => {
     expect(g.update(body, quests, DEFAULT_SETTINGS, 1)).toBe(inside);
     within = false;
     expect(g.update(body, quests, DEFAULT_SETTINGS, 0.01).map((a) => a.what)).toEqual(['Dew']);
+  });
+
+  describe('for the quests that come again', () => {
+    const only = (more: Partial<Only> = {}): Only => ({ home: site.at, from: 0, to: 1495, apart: 0, been: [], not: [], first: { what: 'Home', at: site.at }, ...more });
+
+    it('is only to what still counts: near enough or far enough, in the right region, and not had yet', () => {
+      const near = row('near', { sort: 'water', of: ['dew'], only: only() }), first = see([near])[0];
+      expect(first).toMatchObject({ what: 'Dew', shape: 'take' });
+      // The one she has had is no use, nor is any that is farther from her nest than counts.
+      const name = nearestDew({ at: off(100, 0), height: 0 }, () => true, () => 0)!.name;
+      expect(flat(see([row('near', { sort: 'water', of: ['dew'], only: only({ not: [name] }) })])[0].at, first.at)).toBeGreaterThan(1);
+      expect(see([near], off(1490, 0)).every((a) => a.what === 'Home' || flat(a.at, site.at) < 1495)).toBe(true);
+      expect(see([near], off(2600, 0))[0]).toMatchObject({ what: 'Home', shape: 'go' });
+      const far = row('far', { sort: 'water', of: ['dew'], only: only({ from: 2005, to: Infinity, region: 'kealia', first: { what: 'Next nest', at: off(2400, 0) } }) });
+      expect(see([far])[0]).toMatchObject({ what: 'Next nest', at: off(2400, 0), shape: 'go' });
+      expect(see([far], off(2300, 0))[0]).toMatchObject({ what: 'Dew' });
+      expect(flat(see([far], off(2300, 0))[0].at, site.at)).toBeGreaterThan(2005);
+      expect(regionAt(off(2300, 0)).id).toBe('kealia');
+      expect(see([row('far', { sort: 'water', of: ['dew'], only: only({ region: 'poipu', first: null }) })])).toEqual([]);
+    });
+
+    it('is to somewhere she hasn’t looked round yet, one after another, and never into the water', () => {
+      const walk = (been: Only['been']): Seeks => ({ sort: 'explore', only: only({ from: 405, apart: 405, been }) }), been: { wx: number; wz: number }[] = [];
+      let at = off(0, 0);
+      const places: number[] = [], ways: number[] = [];
+      for (let i = 0; i < 7; i += 1) {
+        const [aim] = see([row('walk', walk([...been]))], at);
+        expect([aim.what, aim.shape]).toEqual(['New ground', 'go']);
+        const far = flat(aim.at, site.at);
+        expect(far > 405 && far < 1495).toBe(true);
+        for (const b of been) expect(flat(aim.at, world(b.wx, b.wz))).toBeGreaterThan(405);
+        places.push(Math.round(flat(aim.at, at)));
+        ways.push(Math.round(far));
+        at = aim.at;
+        been.push({ wx: at.wx, wz: at.wz });
+      }
+      // Round the nest, and neither to and fro over it nor away from it.
+      expect(Math.max(...places)).toBeLessThan(500);
+      expect(Math.max(...ways)).toBeLessThan(620);
+      wet = (p) => p.wx > site.at.wx;
+      expect(see([row('walk', walk([]))], off(0, 0))[0].at.wx).toBeLessThanOrEqual(site.at.wx);
+      // From too far off it is home first, and without a word on what counts there is nothing to show, as in the introduction.
+      wet = () => false;
+      expect(see([row('walk', walk([]))], off(9000, 0))[0].what).toBe('Home');
+      expect(see([row('walk', { sort: 'explore' })], off(0, 0))).toEqual([]);
+      expect(nearestNew({ at: off(0, 0), height: 0 }, only({ from: 405, apart: 405 }), () => false)).toBeNull();
+    });
+
+    it('is not where she was put down: only what lies away from there counts', () => {
+      const g = guide(), quest = [row('new', { sort: 'explore', only: only({ to: Infinity, apart: 505, first: null }) })], body = newBody('worker', off(0, 0), base);
+      const [aim] = g.update(body, quest, DEFAULT_SETTINGS, 1);
+      expect(flat(aim.at, off(0, 0))).toBeGreaterThan(505);
+      // She travels, and it is looked for anew at once.
+      body.at = off(400_000, 0);
+      const [then] = g.update(body, quest, DEFAULT_SETTINGS, 0.01);
+      expect(flat(then.at, body.at)).toBeGreaterThan(505);
+      expect(flat(then.at, body.at)).toBeLessThan(1200);
+    });
+
+    it('is to another nest before there is any use in picking up a seed, and with one into its store', () => {
+      const to = siteOf('n:1')!, gift = row('gift', { sort: 'seed', nest: 'n:1', there: true });
+      expect(see([gift], off(100, 0))[0]).toMatchObject({ what: 'Next nest', at: to.at });
+      carrying = 'seed';
+      expect(see([gift], off(100, 0))[0]).toMatchObject({ what: 'Way in' });
+      expect(flat(see([gift], off(100, 0))[0].at, to.at)).toBeLessThan(40);
+    });
+
+    it('is to the Queen when she is asked for, and to her nest, whichever she is in, to sleep', () => {
+      const queen = row('queen', { sort: 'home', nest: 'n:0', room: 'queen' }), sleep = row('sleep', { sort: 'home', nest: 'n:0' });
+      expect(see([queen])[0]).toMatchObject({ what: 'Way in', shape: 'mouth' });
+      within = true;
+      const { at, floor } = roomOf(plan, 'queen');
+      expect(see([queen], off(0, 0))[0]).toMatchObject({ what: 'The Queen', shape: 'go', at: { wx: site.at.wx + at.x, wz: site.at.wz + at.z }, height: base + floor });
+      expect(see([sleep], off(0, 0))).toEqual([]);
+    });
+
+    it('is to an animal, where it was until it is somewhere else, and to what is left of one', () => {
+      const g = guide(), hunt = [row('hunt', { sort: 'prey' })], body = newBody('worker', off(100, 0), base), at = (dx: number): Prey => ({ name: 'i:earthworm:1.2.0', what: 'Earthworm', at: off(dx, 0), height: base });
+      expect(g.update(body, hunt, DEFAULT_SETTINGS, 1)).toEqual([]);
+      worm = at(200);
+      const [aim] = g.update(body, hunt, DEFAULT_SETTINGS, 1);
+      expect(aim).toMatchObject({ sort: 'prey', what: 'Earthworm', shape: 'take', at: { wx: worm.at.wx } });
+      worm = at(200 + GUIDE.preyMoves - 1);
+      expect(g.update(body, hunt, DEFAULT_SETTINGS, 1)[0]).toBe(aim);
+      worm = at(200 + GUIDE.preyMoves + 1);
+      expect(g.update(body, hunt, DEFAULT_SETTINGS, 1)[0].at.wx).toBe(worm.at.wx);
+      const meat = row('meat', { sort: 'food', of: ['meat'], bring: 'n:0' });
+      expect(see([meat])[0].what).toBe('Earthworm');
+      dead = [{ ...offer('meat', 900, 0), name: 'i:earthworm:1.2.1', along: 0.5 }, { ...offer('meat', 700, 0), name: 'i:earthworm:1.2.1', along: 0.1 }];
+      expect(see([meat])[0]).toMatchObject({ what: 'Worm meat', at: { wx: HOME.wx + 700 } });
+      carrying = 'meat';
+      expect(see([meat])[0].what).toBe('Way in');
+      carrying = '';
+      within = true;
+      expect([see([meat], off(0, 0))[0].what, see(hunt, off(0, 0))[0].what]).toEqual(['Way out', 'Way out']);
+    });
+
+    it('is to ripe seeds up in the grass, for who is asked to eat of them', () => {
+      const eat = row('oil', { sort: 'food', of: ['seeds'], only: only() });
+      there = [offer('seeds', 140, 0), offer('honeydew', 101, 0)];
+      expect(see([eat])[0].what).toBe('Seed oil');
+      there = [{ ...offer('seeds', 140, 0), name: 's:grass:1.2.3' }];
+      expect(see([row('oil', { sort: 'food', of: ['seeds'], only: only({ not: ['s:grass:1.2.3'] }) })])).toEqual([]);
+    });
   });
 });

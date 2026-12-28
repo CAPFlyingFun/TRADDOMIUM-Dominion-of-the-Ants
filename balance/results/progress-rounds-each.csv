@@ -1,0 +1,23 @@
+id,board,kind,wild,count,share,minutes,percentAMinute
+dew-round,local,Small,false,3 to 4,2 to 2.5,0.9 to 1.2,2.09
+sweet-tooth,local,Small,false,2 to 3,2.5 to 3,1.6 to 2.3,1.46
+top-of-the-grass,local,Small,false,2 to 3,2.5 to 3,1.4 to 2,1.6
+lookout,local,Small,false,1,2,0.8,2.35
+doorstep,local,Small,false,5 to 7,2 to 2.5,1.2 to 1.6,1.63
+well-fed,local,Small,false,1,1,0.6,1.58
+for-the-road,local,Small,false,1,1.5,0.9,1.7
+forty-winks,local,Small,false,1,1,0.5,1.94
+news-for-the-queen,local,Small,false,1,1,0.2,4.62
+seed-run,local,Standard,false,4 to 7,7 to 10,2.8 to 4.8,2.31
+border-walk,local,Standard,false,5 to 7,7 to 9,4.2 to 5.6,1.64
+word-from-elsewhere,local,Standard,false,3 to 5,5 to 7,4.1 to 5.9,1.2
+meat-for-the-brood,local,Standard,true,3 to 5,8 to 10,7.1 to 9.3,1.11
+something-big,local,Standard,true,1,8,5.3,1.5
+good-neighbors,regional,Standard,false,2 to 3,9 to 10,6.2 to 6.9,1.46
+water-elsewhere,regional,Standard,false,2 to 3,6 to 7,3.9 to 4.1,1.64
+strange-and-sweet,regional,Standard,false,2 to 3,7 to 8,4.8 to 5.5,1.46
+other-pastures,regional,Standard,false,2 to 3,7 to 8,4.7 to 5.3,1.51
+view-from-there,regional,Exploring,false,1 to 2,11 to 15,5.3 to 10.6,1.75
+far-and-wide,regional,Exploring,false,5 to 7,12 to 15,9.5 to 13,1.21
+first-footprints,regional,Exploring,false,1,15,8,1.88
+all-of-us,regional,Group hunt,true,1,16,6.8,2.34

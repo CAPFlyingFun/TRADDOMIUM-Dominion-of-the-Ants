@@ -174,11 +174,12 @@ export class Panel {
     this.travel.tell(ways);
   }
 
-  /** Once a frame. `soon`: it is time to look again at what changes slowly. */
-  pass(dt: number, soon: boolean): void {
+  /** Once a frame. `soon`: it is time to look again at what changes slowly. `worldMs`: how old the world is. */
+  pass(dt: number, soon: boolean, worldMs = NaN): void {
     if (!this.isOpen) return;
     this.map?.pass(dt);
     if (!soon) return;
+    this.journal.pass(worldMs);
     this.travel.pass();
     this.abilities?.pass();
     this.stats?.pass();

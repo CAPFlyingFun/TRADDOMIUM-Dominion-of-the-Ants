@@ -1,15 +1,61 @@
 {
-  "revision": 1,
-  "series": [
-    { "id": "drinks", "title": "Drinks", "count": "drinks", "unit": "number", "says": "{n} drinks", "xp": 0, "at": [5, 25, 100, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1000000] },
-    { "id": "meals", "title": "Meals", "count": "meals", "unit": "number", "says": "{n} meals", "xp": 0, "at": [5, 25, 100, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1000000] },
-    { "id": "drunk", "title": "Water drunk", "count": "drunk", "unit": "number", "says": "{n} points of water drunk", "xp": 0, "at": [1000, 10000, 50000, 100000, 500000, 1000000] },
-    { "id": "eaten", "title": "Food eaten", "count": "eaten", "unit": "number", "says": "{n} points of food eaten", "xp": 0, "at": [1000, 10000, 50000, 100000, 500000, 1000000] },
-    { "id": "walked", "title": "On foot", "count": "walked", "unit": "cm", "says": "{n} on foot", "xp": 0, "at": [100, 1000, 10000, 100000, 1000000, 10000000] },
-    { "id": "flown", "title": "In the air", "count": "flown", "unit": "cm", "says": "{n} in the air", "xp": 0, "at": [100, 1000, 10000, 100000, 1000000, 10000000] },
-    { "id": "played", "title": "Time played", "count": "played", "unit": "seconds", "says": "{n} played", "xp": 0, "at": [300, 900, 3600, 21600, 86400, 432000, 2592000, 31536000] },
-    { "id": "longest", "title": "Longest life", "count": "longest", "unit": "seconds", "says": "{n} without dying", "xp": 0, "at": [86400, 432000, 2592000, 8640000, 31536000] },
-    { "id": "delivered", "title": "Food brought home", "count": "delivered", "unit": "number", "says": "{n} pieces of food brought home", "xp": 0, "at": [5, 25, 100, 500, 1000, 10000, 100000] },
-    { "id": "regions", "title": "Regions explored", "count": "regions", "unit": "number", "says": "{n} regions explored", "xp": 0, "at": [2, 5, 10, 20, 30] }
+  "revision": 2,
+  "groups": [
+    {
+      "id": "survival", "title": "Survival", "series": [
+        { "id": "played", "title": "Time played", "count": "played", "unit": "seconds", "says": "{n} played", "at": [300, 900, 3600, 21600, 86400, 432000, 2592000, 31536000] },
+        { "id": "longest", "title": "Longest life", "count": "longest", "unit": "seconds", "says": "{n} without dying", "at": [3600, 21600, 86400, 432000, 2592000, 8640000, 31536000] },
+        { "id": "slept", "title": "Time asleep", "count": "slept", "unit": "seconds", "says": "{n} asleep", "at": [600, 3600, 21600, 86400, 432000] }
+      ]
+    },
+    {
+      "id": "food", "title": "Food and water", "series": [
+        { "id": "drinks", "title": "Drinks", "count": "drinks", "unit": "number", "says": "{n} drinks", "at": [5, 25, 100, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1000000] },
+        { "id": "meals", "title": "Meals", "count": "meals", "unit": "number", "says": "{n} meals", "at": [5, 25, 100, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1000000] },
+        { "id": "drunk", "title": "Water drunk", "count": "drunk", "unit": "number", "says": "{n} points of water drunk", "at": [1000, 10000, 50000, 100000, 500000, 1000000] },
+        { "id": "eaten", "title": "Food eaten", "count": "eaten", "unit": "number", "says": "{n} points of food eaten", "at": [1000, 10000, 50000, 100000, 500000, 1000000] }
+      ]
+    },
+    {
+      "id": "harvest", "title": "Harvesting", "series": [
+        { "id": "seeds", "title": "Seeds brought home", "count": "seeds", "unit": "number", "says": "{n} seeds brought home", "at": [10, 50, 250, 750, 2500, 7500] },
+        { "id": "meat", "title": "Meat brought home", "count": "meat", "unit": "number", "says": "{n} pieces of meat brought home", "one": "First meat brought home", "at": [1, 10, 50, 250, 1000, 5000] },
+        { "id": "cut", "title": "Pieces cut off", "count": "cut", "unit": "number", "says": "{n} pieces cut off", "one": "First piece cut off", "at": [1, 10, 50, 250, 1000, 5000] }
+      ]
+    },
+    {
+      "id": "travel", "title": "Travel", "series": [
+        { "id": "walked", "title": "On foot", "count": "walked", "unit": "cm", "says": "{n} on foot", "at": [100, 1000, 10000, 100000, 1000000, 10000000] },
+        { "id": "flown", "title": "In the air", "count": "flown", "unit": "cm", "says": "{n} in the air", "at": [100, 1000, 10000, 100000, 1000000, 10000000] },
+        { "id": "journeys", "title": "Journeys by scent", "count": "journeys", "unit": "number", "says": "{n} journeys by scent", "one": "First journey by scent", "at": [1, 5, 25, 100, 500, 1000] }
+      ]
+    },
+    {
+      "id": "discovery", "title": "Discovery", "series": [
+        { "id": "regions", "title": "Regions explored", "count": "regions", "unit": "number", "says": "{n} regions explored", "at": [2, 5, 10, 20, 30] },
+        { "id": "lookouts", "title": "Lookouts climbed", "count": "lookouts", "unit": "number", "says": "{n} lookouts climbed", "one": "First lookout climbed", "at": [1, 5, 15, 30, 75, 151] },
+        { "id": "beacons", "title": "Hidden beacons", "count": "beacons", "unit": "number", "says": "{n} hidden beacons found", "one": "First hidden beacon found", "at": [1, 5, 15, 30, 84] }
+      ]
+    },
+    {
+      "id": "colony", "title": "The colony", "series": [
+        { "id": "delivered", "title": "Food brought home", "count": "delivered", "unit": "number", "says": "{n} pieces of food brought home", "at": [5, 25, 100, 500, 1000, 10000, 100000] },
+        { "id": "quests", "title": "Quests finished", "count": "quests", "unit": "number", "says": "{n} quests finished", "at": [5, 25, 100, 500, 1000, 5000, 10000] },
+        { "id": "local", "title": "Quests for your nest", "count": "local", "unit": "number", "says": "{n} quests for your nest", "one": "First quest for your nest", "at": [1, 10, 50, 250, 1000, 5000] },
+        { "id": "regional", "title": "Quests for a region", "count": "regional", "unit": "number", "says": "{n} quests for the regions", "one": "First quest for a region", "at": [1, 10, 50, 250, 1000, 5000] }
+      ]
+    },
+    {
+      "id": "combat", "title": "Combat", "series": [
+        { "id": "felled", "title": "Animals brought down", "count": "felled", "unit": "number", "says": "{n} brought down", "one": "First animal brought down", "at": [1, 5, 25, 100, 500, 1000, 5000] },
+        { "id": "together", "title": "Hunted together", "count": "together", "unit": "number", "says": "{n} hunted together", "one": "First hunt together", "at": [1, 5, 25, 100, 500, 1000] },
+        { "id": "bites", "title": "Bites", "count": "bites", "unit": "number", "says": "{n} bites", "at": [10, 100, 1000, 10000, 100000] }
+      ]
+    },
+    {
+      "id": "taming", "title": "Taming", "ready": false, "series": [
+        { "id": "tamed", "title": "Creatures won over", "count": "tamed", "unit": "number", "says": "{n} won over", "one": "First creature won over", "at": [1, 3, 10, 25, 50] }
+      ]
+    }
   ]
 }

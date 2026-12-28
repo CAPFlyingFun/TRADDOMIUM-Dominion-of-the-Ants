@@ -40,10 +40,11 @@ describe('what comes and goes', () => {
     expect(ask({ neighbours: [ant('hides'), ant('mate', 'nest'), ant('pal', 'group')] }).map((m) => [m.id, m.kind])).toEqual([['mate', 'colony'], ['pal', 'ally']]);
   });
 
-  it('never shows the animal she is after, only the hole it went into', () => {
-    const aim = (sort: Aim['sort'], shape: Aim['shape'], what: string): Aim => ({ quest: 'fight', sort, shape, what, at: HOME, height: 0, round: 1, foot: null });
-    const got = ask({ aims: [aim('prey', 'take', 'Earthworm'), aim('prey', 'mouth', 'Way in'), aim('water', 'take', 'Dew')] });
+  it('never shows the animal she fights, only the hole it went into, but one that a quest sends her to', () => {
+    const aim = (quest: string, sort: Aim['sort'], shape: Aim['shape'], what: string): Aim => ({ quest, sort, shape, what, at: HOME, height: 0, round: 1, foot: null });
+    const got = ask({ aims: [aim('prey', 'prey', 'take', 'Earthworm'), aim('prey', 'prey', 'mouth', 'Way in'), aim('drink', 'water', 'take', 'Dew')] });
     expect(got.map((m) => [m.name, m.picture])).toEqual([['Way in', 'mouth'], ['Dew', 'water']]);
+    expect(ask({ aims: [aim('something-big/n:0/1', 'prey', 'take', 'Earthworm')] }).map((m) => [m.name, m.picture])).toEqual([['Earthworm', 'prey']]);
   });
 
   it('remembers food and water she has found, while there is any left', () => {
