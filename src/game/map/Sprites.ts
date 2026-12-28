@@ -17,8 +17,8 @@ const TAU = Math.PI * 2;
 const WIDE: Readonly<Record<MapMark['kind'], number>> = { home: 28, nest: 21, beacon: 22, quest: 26, resource: 15, colony: 11, ally: 11, waypoint: 34, landmark: 17, event: 30 };
 /** What lies on top of what. */
 export const ORDER: Readonly<Record<MapMark['kind'], number>> = { resource: 0, landmark: 1, nest: 2, beacon: 3, colony: 4, ally: 5, home: 6, quest: 7, waypoint: 8, event: 9 };
-/** She is so long on the big map, points, and her picture so wide with it. */
-const LONG = 32, LIVE = LONG * MAPS.her.reach * 2;
+/** With her as long as she is to be on the big map, her picture is so wide, points. */
+const LIVE = MAPS.her.long * MAPS.her.reach * 2;
 /** How wide the camera's cone is, degrees, and how far it reaches, points. */
 const CONE = { wide: 62, far: 46 } as const;
 /** Room round a mark for its shade, points. */

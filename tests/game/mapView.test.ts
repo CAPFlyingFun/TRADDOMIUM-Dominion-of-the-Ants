@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ISLAND_SPAN, world, type WorldPoint } from '../../src/engine/world/coords';
 import { offMap, onMap, type MapView } from '../../src/game/map/contract';
 import { partOf } from '../../src/game/map/Fog';
-import { bearingWords, centred, DRAG_SLOP, isDrag, lookAt, panned, resized, scaleBar, widest, worthDrawing, zoomed, type Frame } from '../../src/game/map/view';
+import { bearingWords, centred, DRAG_SLOP, isDrag, legsAt, lookAt, panned, resized, scaleBar, widest, worthDrawing, zoomed, type Frame } from '../../src/game/map/view';
 import { MAPS } from '../../src/game/settings';
 
 /** From TRADDOMIUM v0 (`mapView.test.ts`, `minimap.test.ts`), for this game's own view. The phone, a small one, a window on its side, a square. */
@@ -128,4 +128,18 @@ it('cuts out of a mask what is in view and a little more, and nothing when it is
   const mask = { wx: 0, wz: 0, wide: 100, high: 100, cell: 10 }, v: MapView = { at: world(500, 500), scale: 1, up: 0, wide: 100, high: 50 };
   expect(partOf(mask, v)).toEqual({ x: 43, y: 45, w: 14, h: 10 });
   expect(partOf(mask, { ...v, at: world(9_000, 500) })).toBeNull();
+});
+
+describe('how fast her legs go on a map', () => {
+  it('is a quarter on the small map, more the nearer it is and less the farther', () => {
+    expect(legsAt(MAPS.small.ground)).toBeCloseTo(0.25, 6);
+    expect(legsAt(MAPS.closest)).toBeCloseTo(0.5, 6);
+    expect(legsAt(MAPS.small.air)).toBeCloseTo(0.125, 6);
+    const all = [0.03, 0.16, 0.625, 2.5, 5, 20, 80, 14_000].map(legsAt);
+    expect([...all].sort((a, b) => b - a)).toEqual(all);
+    // Any faster and there are too few pictures to a stride to follow it, any slower and she seems to stand.
+    expect([all[0], all[all.length - 1]]).toEqual([MAPS.her.legs.most, MAPS.her.legs.least]);
+    expect(MAPS.her.open / (9 * MAPS.her.legs.most)).toBeGreaterThan(5);
+    expect(MAPS.her.moving / (9 * legsAt(MAPS.small.ground))).toBeGreaterThan(8);
+  });
 });

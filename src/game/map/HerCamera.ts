@@ -2,9 +2,8 @@
  * A CAMERA OVER HER, for the maps (Joshua, 2026-12-28): she herself, live, from straight above her back, always from as far off,
  * with nothing between. It sees her alone, for she stands in a little scene of her own.
  *
- * SHE IS THERE ONLY ONCE. What stands in that scene is her own shapes on her own bones (`AntView.parts`): whatever her legs, jaws and
- * wings do in the world they do here, and nobody works it out twice. Of her shapes it is a light one: the whole model has 100,000 triangles, and
- * on a picture this small nobody sees them.
+ * IT IS SHE. What stands in that scene has her own shapes and skins (`AntView.parts`) and does what she does, only that its legs go
+ * slower (`SmallAnt.ts`). Of her shapes it is a light one: the whole model has 100,000 triangles, and on a picture this small nobody sees them.
  *
  * NEVER OUT OF THE GAME'S OWN PICTURE. TOTL's farm did that first: an iPhone then copies the whole screen and waits for it, and the game
  * stutters (its v0.3.122). So as there, she is drawn on a small target of her own, and that is read without waiting: it is there a
@@ -12,6 +11,7 @@
  */
 import * as THREE from 'three';
 import type { AntView } from '../ants/AntView';
+import { SmallAnt } from '../ants/SmallAnt';
 import { MAPS } from '../settings';
 
 const { dots: SIDE, reach: REACH, shape: SHAPE } = MAPS.her;
@@ -20,7 +20,7 @@ const OVER = 3, SEES = 6;
 /** So many canvases take turns. A phone copies one later than it is told to (`Tiles.ts`), and by then it must not hold the next picture. */
 const TURNS = 4;
 /** A red ant on red earth is hard to find: a light edge round her, and a dark one round that. The colour, how far it reaches, dots, and how often it is laid on. */
-const EDGES = [['rgba(16, 8, 2, 0.95)', 9, 1], ['#fff1cf', 3, 3], ['transparent', 0, 1]] as const;
+const EDGES = [['rgba(16, 8, 2, 0.95)', 10, 1], ['#fff1cf', 3.4, 3], ['transparent', 0, 1]] as const;
 
 function empty(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -50,7 +50,7 @@ export class HerCamera {
   private readonly dots = new Uint8Array(SIDE * SIDE * 4);
   /** Of each turn: she as she was taken, and with her edge. */
   private readonly canvases: { readonly plain: HTMLCanvasElement; readonly edged: HTMLCanvasElement }[] = [];
-  private twins: { readonly of: THREE.Mesh; readonly twin: THREE.Mesh }[] = [];
+  private small: SmallAnt | null = null;
   private wait = 0;
   private busy = false;
   private over = false;
@@ -60,12 +60,16 @@ export class HerCamera {
     this.scene.add(this.lamps);
   }
 
-  /** Once a frame, before the game is drawn. `length`: how long she is, cm. `facing`: which way she goes, degrees; the light comes from the north-west of the map. */
-  update(length: number, facing: number, moving: boolean, dt: number): void {
+  /**
+   * Once a frame, before the game is drawn. `length`: how long she is, cm. `facing`: which way she goes, degrees; the light comes from the north-west of the map.
+   * `often`: pictures a second. `legs`: the share of her strides that is seen (`legsAt`).
+   */
+  update(length: number, facing: number, often: number, legs: number, dt: number): void {
     this.wait -= dt;
-    if (this.busy || this.over || this.wait > 0 || !this.her.ready) return;
-    this.wait = 1 / (moving ? MAPS.her.moving : MAPS.her.still);
-    this.stand(length, facing);
+    // In the frame that is nearest to its time: waiting until that is past would leave out every fourth.
+    if (this.busy || this.over || this.wait > dt / 2 || !this.her.ready) return;
+    this.wait = Math.max(this.wait, -dt) + 1 / often;
+    this.stand(length, facing, legs);
     const { gl, target, scene, eye } = this, was = { target: gl.getRenderTarget(), shadows: gl.shadowMap.enabled, clear: gl.autoClear, alpha: gl.getClearAlpha(), colour: gl.getClearColor(new THREE.Color()) };
     gl.shadowMap.enabled = false;
     gl.autoClear = true;
@@ -82,12 +86,12 @@ export class HerCamera {
     });
   }
 
-  /** Her twin where she is, and the eye and the lamps over her back. */
-  private stand(length: number, facing: number): void {
+  /** The small one where she is, and the eye and the lamps over her back. */
+  private stand(length: number, facing: number, legs: number): void {
     const { her: { group }, eye, lamps, sun } = this, r = REACH * length, turn = ((-45 - facing) * Math.PI) / 180;
     // While the big map is open nobody else does it.
-    group.updateWorldMatrix(true, true);
-    this.dress();
+    group.updateWorldMatrix(true, false);
+    this.dress(legs);
     group.matrixWorld.extractBasis(X, Y, Z);
     X.normalize().negate();
     Y.normalize();
@@ -103,23 +107,25 @@ export class HerCamera {
     sun.position.set(-Math.sin(turn), 1.9, Math.cos(turn));
   }
 
-  private dress(): void {
-    const parts = this.her.parts(SHAPE);
-    if (parts.length !== this.twins.length || parts.some(({ mesh }, i) => mesh !== this.twins[i].of)) {
-      for (const { twin } of this.twins) twin.removeFromParent();
-      this.twins = parts.map(({ mesh, geometry }) => {
-        const twin = (mesh as THREE.SkinnedMesh).isSkinnedMesh === true ? new THREE.SkinnedMesh(geometry) : new THREE.Mesh(geometry);
-        if (twin instanceof THREE.SkinnedMesh) twin.bind((mesh as THREE.SkinnedMesh).skeleton, (mesh as THREE.SkinnedMesh).bindMatrix);
-        // It is where she is, and nobody else puts it anywhere.
-        twin.matrixAutoUpdate = twin.matrixWorldAutoUpdate = twin.frustumCulled = false;
-        this.scene.add(twin);
-        return { of: mesh, twin };
-      });
+  private dress(legs: number): void {
+    const { her, scene } = this, moves = her.moves;
+    if (moves === null) return;
+    if (this.small?.of !== moves.rig) {
+      this.small?.dispose();
+      this.small = new SmallAnt(moves.rig, moves.model);
+      // It is where she is, and nobody else puts it anywhere.
+      this.small.group.matrixAutoUpdate = false;
+      for (const mesh of this.small.rig.meshes) mesh.frustumCulled = false;
+      scene.add(this.small.group);
     }
-    this.twins.forEach(({ of, twin }, i) => {
-      const { skin } = parts[i];
-      twin.matrixWorld.copy(of.matrixWorld);
-      twin.material = Array.isArray(skin) ? skin.map((s) => this.plain(s)) : this.plain(skin);
+    const { small } = this;
+    small.pose(moves, legs);
+    small.group.matrix.copy(her.group.matrixWorld);
+    small.group.matrixWorldNeedsUpdate = true;
+    her.parts(SHAPE).forEach(({ geometry, skin }, i) => {
+      const mesh = small.rig.meshes[i];
+      mesh.geometry = geometry;
+      mesh.material = Array.isArray(skin) ? skin.map((s) => this.plain(s)) : this.plain(skin);
     });
   }
 
@@ -163,6 +169,7 @@ export class HerCamera {
   dispose(): void {
     this.over = true;
     this.target.dispose();
+    this.small?.dispose();
     for (const skin of this.skins.values()) skin.dispose();
     this.scene.clear();
   }

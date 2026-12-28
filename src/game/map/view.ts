@@ -43,6 +43,12 @@ export function zoomed(view: MapView, by: number, x = view.wide / 2, y = view.hi
   return centred(next, world(view.at.wx + under.wx - now.wx, view.at.wz + under.wz - now.wz));
 }
 
+/**
+ * How big a share of her strides her small one on a map takes, at so many cm to a point (Joshua, 2026-12-28). Feet that never slip there would hardly move at all, for she is
+ * drawn a hundred times as big as she is; at her own pace she runs on ice. So it is something between: half as fast where the ground goes by a quarter as fast.
+ */
+export const legsAt = (scale: number): number => clamp(MAPS.her.legs.share * Math.sqrt(MAPS.small.ground / scale), MAPS.her.legs.least, MAPS.her.legs.most);
+
 // ---- In words ---------------------------------------------------------------------
 
 /** `NE 041°`. Rounded first and then taken round, or 359.7 would be said to be 360. */

@@ -448,6 +448,7 @@ export class MapScreen {
   private draw(): void {
     const { options: { maps }, view, canvas } = this, { her, within, sprites, waypoints } = maps, ink = canvas.getContext('2d'), sharp = sharpOf();
     if (ink === null || view.wide === 0) return;
+    maps.scale = view.scale;
     ink.setTransform(sharp, 0, 0, sharp, 0, 0);
     const marks = this.marks, id = this.picked?.mark?.id;
     if (this.below && within !== null) this.nest.draw(ink, view, within, within.known, her, marks, (x, y) => this.drawHer(ink, x, y));

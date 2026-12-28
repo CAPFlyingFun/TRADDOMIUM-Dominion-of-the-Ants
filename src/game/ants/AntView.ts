@@ -28,6 +28,7 @@ import { antModel, copyAnt, isSkinned, lightLikeGround, type AntModel, type AntR
 import type { AntPose } from './body';
 import type { Gauge } from '../carry/team';
 import { Grip } from './grip';
+import type { HerMoves } from './SmallAnt';
 import { tintOf, type LookId } from './looks';
 import { shareAt } from '../life/growth';
 import { ANT_KIND_IDS, bodyLength, type AntLookId, type Living } from './kinds';
@@ -91,9 +92,8 @@ export interface JawWork {
   readonly roll: number;
 }
 
-/** One mesh of hers. */
+/** What one of her meshes is drawn with. */
 export interface HerPart {
-  readonly mesh: THREE.Mesh;
   readonly geometry: THREE.BufferGeometry;
   readonly skin: THREE.Material | THREE.Material[];
 }
@@ -434,13 +434,19 @@ export class AntView implements Living<AntLookId> {
 
   /**
    * Each of her meshes with its shape at a level and the skin for that in her colour, whatever she is drawn with just now: for a second eye on her
-   * (`map/HerCamera.ts`). That one shares her shapes and her bones, so she moves in both and is moved only once.
+   * (`map/HerCamera.ts`). In the order of `AntRig.meshes`.
    */
   parts(level: number): readonly HerPart[] {
-    return this.whole.map(({ mesh, geometry, skin }) => {
+    return this.whole.map(({ geometry, skin }) => {
       const own = this.inColour(skin), worn = (s: THREE.Material): THREE.Material => (isPlain(geometry, level) ? plainSkin(s, lightLikeGround) : s);
-      return { mesh, geometry: shapeAt(geometry, level), skin: Array.isArray(own) ? own.map(worn) : worn(own) };
+      return { geometry: shapeAt(geometry, level), skin: Array.isArray(own) ? own.map(worn) : worn(own) };
     });
+  }
+
+  /** How she moves just now, for her small one on the maps (`SmallAnt.ts`), or null while there is nothing of her yet. */
+  get moves(): HerMoves | null {
+    const { model, rig, motion, stride, phase, settled } = this;
+    return model === null || rig === null ? null : { model, rig, motion, stride, phase, settled, wingbeat: WINGBEAT };
   }
 
   /** Somebody sees her, though the camera doesn't: she goes on moving. Before `update`. */

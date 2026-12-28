@@ -73,6 +73,7 @@ import { seePast } from '../insects/worm/skin';
 import { Maps, type Below } from '../map/Maps';
 import type { Neighbour } from '../map/marks';
 import { HerCamera } from '../map/HerCamera';
+import { legsAt } from '../map/view';
 import { aimOf } from '../map/waypoints';
 import { middleOf } from '../map/plants';
 import { MyLife } from '../life/MyLife';
@@ -92,7 +93,7 @@ import { isIn, isVisiting, type SchoolWay } from '../school/contract';
 import { HUSK_NAME, Practice } from '../school/Practice';
 import { homeWords } from '../ui/placeNames';
 import { WayFinder } from '../ui/ways';
-import { INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
+import { INSECT_DETAIL, MAPS, type SettingId, type WorldSettings } from '../settings';
 import { Beds } from '../sound/Beds';
 import { insideAt, mixAt, nightAt } from '../sound/ambience';
 import { hears } from '../sound/heard';
@@ -1152,7 +1153,8 @@ export class World {
     if (big ? herBig !== 'ant' : !minimap || herSmall !== 'ant' || cockpit.panelOpen) return;
     // In first person, and while the big map lies over all of it, nobody else sees her, and she would stand still.
     me.watched();
-    this.overHer.update(bodyLength(body, this.options.link.settings.now), maps.her.facing, body.speed > 0.05 || isFlying(body) || me.work !== null, this.passed);
+    const moves = body.speed > 0.05 || isFlying(body) || me.work !== null;
+    this.overHer.update(bodyLength(body, this.options.link.settings.now), maps.her.facing, !moves ? MAPS.her.still : big ? MAPS.her.open : MAPS.her.moving, legsAt(maps.scale), this.passed);
   }
 
   render(): void {

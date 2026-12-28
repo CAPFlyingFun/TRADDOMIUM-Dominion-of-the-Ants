@@ -91,6 +91,7 @@ export class Minimap {
     // On her wings she sees farther. A short hop changes nothing.
     if (within !== null) this.zoom(MAPS.small.nest);
     else if (this.aloft === 0 || this.aloft === MAPS.small.settles || this.scale === MAPS.small.nest) this.zoom(this.aloft > 0 && flying ? MAPS.small.air : MAPS.small.ground);
+    maps.scale = this.scale;
     if (within === null) maps.range = (this.round ? this.high : Math.hypot(this.wide, this.high)) / 2 * this.scale;
 
     if (within === null) {

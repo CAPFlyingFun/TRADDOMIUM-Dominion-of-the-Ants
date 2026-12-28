@@ -86,6 +86,8 @@ export class Maps {
   marked = 0;
   /** How far the small one reaches over the ground, cm, to its corners. It says so itself. */
   range: number = Math.hypot(FACE.wide, FACE.high) * MAPS.small.ground / 2;
+  /** How far out the map is that she is seen on just now, cm to a point. It says so itself. */
+  scale: number = MAPS.small.ground;
   /** What the small one takes. */
   readonly cost = new MapCost();
   private short = { food: false, water: false };
