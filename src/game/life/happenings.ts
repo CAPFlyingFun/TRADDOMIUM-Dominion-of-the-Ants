@@ -33,8 +33,12 @@ export type Ask =
   /** So many of the points she has earned go into each of these, all of them or none. And once she can take back whatever she has spent (`spending.ts`). */
   | { readonly ask: 'spend'; readonly on: Points }
   | { readonly ask: 'respec' }
-  /** She has brought down a wild animal, so many times as big as the one in the species table. Only in a world of her own: there is nobody else it could be taken from. */
-  | { readonly ask: 'fell'; readonly prey: string; readonly size: number }
+  /**
+   * She has brought down a wild animal: which one, by its seat and its generation (`wild/`; left out, the first). How strong and how big that was the host knows for itself. Only in a world of her own: there is nobody else it could be taken from.
+   * Or it lives, and nobody is at it any more: so much of its health is left, 0..1, and (`gone`) it has got away under the ground.
+   */
+  | { readonly ask: 'fell'; readonly prey: string; readonly generation?: number }
+  | { readonly ask: 'lives'; readonly prey: string; readonly generation?: number; readonly left: number; readonly gone: boolean }
   /** And how it has come to lie; and the tunnel a worm has dug, as far as it is, or that it is no more. The same goes for these. */
   | { readonly ask: 'lies'; readonly carcass: CarcassState }
   | { readonly ask: 'digs'; readonly tunnel: TunnelState | null }
@@ -61,8 +65,8 @@ export type Happened =
   | { readonly what: 'travelled'; readonly who: string; readonly from: string; readonly to: string }
   | { readonly what: 'grew'; readonly who: string; readonly stage: string }
   | { readonly what: 'levelled'; readonly who: string; readonly level: number }
-  /** An animal was brought down. `xp`: what it was worth to her, `why`: for what (`merit/`), and `beside`: what sort of others were at it most. */
-  | { readonly what: 'felled'; readonly who: string; readonly prey: string; readonly xp: number; readonly why?: string; readonly beside?: string }
+  /** An animal was brought down, by its seat and its generation (`wild/`; left out, the first). `xp`: what it was worth to her, `why`: for what (`merit/`), and `beside`: what sort of others were at it most. */
+  | { readonly what: 'felled'; readonly who: string; readonly prey: string; readonly generation?: number; readonly xp: number; readonly why?: string; readonly beside?: string }
   | { readonly what: 'practised'; readonly who: string };
 
 type What = Happened['what'];
@@ -101,10 +105,12 @@ export class Happenings {
 
 // ---- Off the wire --------------------------------------------------------------
 
+const isWhich = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, size, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
+  const { ask, from, thing, to, on, prey, generation = 0, left, gone, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
   switch (ask) {
     case 'eat':
     case 'drink':
@@ -126,7 +132,9 @@ export function readAsk(raw: unknown): Ask | null {
     case 'travel':
       return sortOf(to) === 'beacon' || sortOf(to) === 'nest' ? { ask, to: to as string } : null;
     case 'fell':
-      return sortOf(prey) === 'insect' && typeof size === 'number' && size > 0 && size < 20 ? { ask, prey: prey as string, size } : null;
+      return sortOf(prey) === 'insect' && isWhich(generation) ? { ask, prey: prey as string, generation } : null;
+    case 'lives':
+      return sortOf(prey) === 'insect' && isWhich(generation) && typeof left === 'number' && left >= 0 && left <= 1 ? { ask, prey: prey as string, generation, left, gone: gone === true } : null;
     case 'school':
       return SCHOOL_WAYS.includes(way as SchoolWay) ? { ask, way: way as SchoolWay } : null;
     case 'practise':
@@ -160,10 +168,10 @@ function readTarget(raw: unknown): Target | null | undefined {
   return { on: on as string, place, at: at as unknown as Target['at'] };
 }
 
-/** What each sort of happening says besides who: words, and numbers (`#`). What may be left out (`?`) is a word. */
+/** What each sort of happening says besides who: words, and numbers (`#`). What stands behind a `?` may be left out. */
 const SAYS: Readonly<Record<What, readonly string[]>> = {
   hatched: ['at'], died: ['at'], woke: ['at'], ate: ['from', '#amount'], drank: ['from', '#amount'], delivered: ['thing', 'to'], reached: ['place'],
-  finished: ['quest', '#xp'], travelled: ['from', 'to'], grew: ['stage'], levelled: ['#level'], felled: ['prey', '#xp', '?why', '?beside'], practised: [],
+  finished: ['quest', '#xp'], travelled: ['from', 'to'], grew: ['stage'], levelled: ['#level'], felled: ['prey', '?#generation', '#xp', '?why', '?beside'], practised: [],
 };
 
 export function readHappened(raw: unknown): Happened | null {
@@ -172,7 +180,7 @@ export function readHappened(raw: unknown): Happened | null {
   if (typeof who !== 'string' || typeof what !== 'string' || !Object.hasOwn(SAYS, what)) return null;
   const out: Record<string, unknown> = { what, who };
   for (const part of SAYS[what as What]) {
-    const number = part.startsWith('#'), may = part.startsWith('?'), key = number || may ? part.slice(1) : part, v = from[key];
+    const may = part.startsWith('?'), number = part.includes('#'), key = part.replace(/^\??#?/, ''), v = from[key];
     if (may && v === undefined) continue;
     if (number ? typeof v !== 'number' || !Number.isFinite(v) : typeof v !== 'string' || v.length > 80) return null;
     out[key] = v;

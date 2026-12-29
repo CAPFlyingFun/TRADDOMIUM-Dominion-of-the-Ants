@@ -102,6 +102,11 @@ export class QuestKeeper {
     this.offer(her, home);
   }
 
+  /** The world has other settings now, and may ask for something else. */
+  look(her: Quester): void {
+    this.rounds.look(her);
+  }
+
   /** She says that she is at this one of those that come again. */
   take(her: Quester, name: string, worldMs: number): void {
     this.rounds.take(her, name, worldMs);

@@ -20,7 +20,7 @@ export type { BurrowEditor, BurrowGate } from './terrainEdit';
 export type {
   CreatureCost, CreatureCounts, CreatureSimulation, CreatureWeather, CreatureWorld, Disturbance,
 } from './world';
-export { CELL_HECTARES, drawLengthMm, expectedCount, hostCandidates, populateCreatures, siteCount } from './population';
+export { CELL_HECTARES, drawLengthMm, expectedCount, hostCandidates, lengthMmAt, populateCreatures, siteCount } from './population';
 export type { PopulateCreaturesOptions } from './population';
 export {
   ALARM_FLEES_AT, CALM_WEATHER, FLOOD_CLOSING, FLOOD_THREAT, GROUND_IDLE_S, GROUND_WANDER_LENGTHS, HOST_WALK_LENGTHS, RAINING_MM_HR,

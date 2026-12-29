@@ -1,0 +1,80 @@
+/** Points dealt by chance in place of one percent a level: that it comes to the same on the whole, that it is never both, and that what was measured is what the game has (Joshua and ChatGPT, 2026-12-28). */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import proposed from '../../balance/master/proposed.json';
+import study from '../../balance/results/wild-deal.json';
+import { WORLD_SEED } from '../../src/engine/world/objects/seed';
+import { ABILITIES } from '../../src/game/abilities/table';
+import { insectName } from '../../src/game/life/names';
+import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { beingOf } from '../../src/game/wild/being';
+import { statsOf } from '../../src/game/wild/numbers';
+import { CREATURES } from '../../src/game/wild/species';
+
+const FIGHTERS = { 'jumping-spider': 'spider.jumping', 'stag-beetle': 'beetle.stag' } as const, KEYS = ['jumping-spider', 'stag-beetle'] as const;
+const mean = (all: readonly number[]): number => all.reduce((a, b) => a + b, 0) / all.length;
+
+describe('points dealt by chance', () => {
+  it('come on the whole to what one percent a level came to, at every level, and leave room for luck', () => {
+    const rows = study.tables.dealt.filter((r) => r.what === 'power');
+    expect(new Set(rows.map((r) => r.level))).toEqual(new Set([1, 10, 25, 50, 100, 150]));
+    for (const r of rows) expect(Math.abs(r.ofFlatPercent - 100), `${r.species} ${r.level}`).toBeLessThan(1);
+    // The middle eight of ten are within a few percent of each other, and the luckiest of twenty thousand is no monster.
+    for (const r of rows.filter((x) => x.level === 150 && x.species !== 'earthworm')) {
+      expect(r.p90 / r.p10).toBeGreaterThan(1.05);
+      expect(r.p90 / r.p10).toBeLessThan(1.15);
+      expect(r.luckiest / r.flat).toBeLessThan(1.2);
+      expect(r.unluckiest / r.flat).toBeGreaterThan(0.8);
+    }
+    // Against one with the flat rule it is an even fight.
+    for (const r of study.tables.alike) expect(Math.abs(r.dealtAgainstFlatPercent - 50), `${r.species} ${r.level}`).toBeLessThan(4);
+  });
+
+  it('are never on top of that: real ones have so much and no more', () => {
+    for (const species of KEYS) {
+      const { stats: { health, bite } } = CREATURES[species], all = Array.from({ length: 3000 }, (_, i) => beingOf(WORLD_SEED, insectName(species, i % 160, Math.floor(i / 160) - 40, 0), 0, { ...DEFAULT_SETTINGS, wildLowest: 150, wildHighest: 150 })!);
+      const flat = 1 + proposed.levels.wild.perLevel * 149, has = all.map((b) => ({ health: statsOf(b).health! / (health!.base * b.size), bite: statsOf(b).bite! / bite!.base }));
+      expect(mean(has.map((h) => h.health)) / flat).toBeCloseTo(1, 1);
+      expect(mean(has.map((h) => h.bite)) / flat).toBeCloseTo(1, 1);
+      // One on top of the other would be more than six times as much. Nobody of three thousand comes to more than the most the points can give.
+      expect(Math.max(...has.map((h) => h.health))).toBeLessThan(flat * 1.5);
+      for (const [i, b] of all.entries()) expect(has[i].health).toBeCloseTo(1 + health!.each * (b.wild.health ?? 0), 9);
+    }
+    // And nothing in the rules knows a flat bonus: the only things that go by the level itself are torpor and what there is to learn.
+    expect(Object.keys((JSON.parse(readFileSync('src/game/data/creatures.json', 'utf8')) as { perLevel: object }).perLevel).sort()).toEqual(['torpor', 'xp']);
+  });
+
+  it('were measured with the numbers the game has now', () => {
+    // Fails when a number in `data/creatures.json` was changed: run `balance/studies/wild-deal.ts` again and look at what it says.
+    for (const key of ['earthworm', ...KEYS] as const) expect(study.rows[key]).toEqual(CREATURES[key].stats);
+    expect(study.flat).toBe(proposed.levels.wild.perLevel);
+  });
+});
+
+describe('the animals that are to fight back', () => {
+  it('are the report’s, in the game’s own points, and the worm weighs what it says', () => {
+    const { worker } = proposed.castes.table, grown = worker.adult.health, jaws = ABILITIES.bite.damage!;
+    for (const key of KEYS) {
+      const row = proposed.animals.table[FIGHTERS[key]], c = CREATURES[key];
+      expect(c.stats.health!.base / grown).toBeCloseTo(row.health, 1);
+      expect(c.stats.bite!.base / jaws).toBeCloseTo(row.bite, 1);
+      expect([c.weight, c.armor, c.speed, c.torpor.capacity]).toEqual([row.weight, row.armorShare, row.speedCmPerSecond, row.torpor]);
+    }
+    expect([CREATURES.earthworm.weight, CREATURES.earthworm.torpor.capacity]).toEqual([proposed.animals.table['worm.earth'].weight, proposed.animals.table['worm.earth'].torpor]);
+  });
+});
+
+describe('a beginner', () => {
+  it('brings down whatever worm she meets by a nest in one breath, as she always could', () => {
+    const at = study.tables.homes.filter((r) => r.highestAtHome === DEFAULT_SETTINGS.wildHome), young = at.find((r) => r.ant === 'juvenile worker')!, was = study.tables.homes.find((r) => r.highestAtHome === 1 && r.ant === 'juvenile worker')!;
+    expect(young.inOneBreathPercent).toBe(100);
+    expect(young.bitesMiddle - was.bitesMiddle).toBeLessThanOrEqual(1);
+    // What the world would let live there otherwise is why there is such a number.
+    expect(study.tables.homes.find((r) => r.highestAtHome === 150 && r.ant === 'juvenile worker')!.inOneBreathPercent).toBeLessThan(95);
+  });
+
+  it('and nobody gets on faster with strong ones, or with weak ones', () => {
+    for (const r of study.tables.xp.filter((x) => x.inTheGameNow)) expect(r.ofLevel1Percent).toBe(100);
+    expect(study.tables.xp.filter((x) => x.morePerLevel === 0.01).every((x) => x.inTheGameNow)).toBe(true);
+  });
+});

@@ -150,6 +150,8 @@ const LOOK_EVERY = 0.1, ANSWER_WITHIN = 3;
 const PUT_DOWN = 1;
 /** Seconds something has to be the likeliest before it is lit, and seconds the button stays lit after the last of them: running over gravel, both would flicker. */
 const STEADY = 0.18, LINGER = 0.4;
+/** With the crosshair on the ground this near to her jaws, cm, she means what is right there, and be it a crumb of soil. */
+const AT_HER_FEET = 0.5;
 /** What is handed in at the food store. */
 const BELONGS: ReadonlySet<unknown> = new Set([LOOK.seed, LOOK.meat]);
 /** How wide her jaws stand open on the way down to a thing, body lengths, and for how long after she has let go, s. */
@@ -200,8 +202,9 @@ export class Loads {
   private words = '';
   /** A seed is what the quest she is at asks for: it comes before whatever else is in reach. Written by the world. */
   wantsSeed = false;
-  /** The one that has the light round it: that is the one she gets. */
+  /** The one that has the light round it: that is the one she gets. And the last one that had it, as long as the button is still lit for that. */
   private marked: string | null = null;
+  private lately: string | null = null;
   /** The same, for whoever draws that (`aim/Highlight.ts`), or null. */
   lit: Grabs | null = null;
   /** Not looking for anything: the stress test is on. */
@@ -323,7 +326,10 @@ export class Loads {
       return '';
     }
     if (this.asked !== null) return '';
-    this.search(settings, this.marked);
+    // What the button was lit for she gets, though she has gone on a step since. Pressed by itself, with nothing lit, it takes whatever there is, a crumb of soil too.
+    const lit = this.state === 'ready';
+    this.search(settings, lit ? this.lately : null);
+    if (this.found === null && !lit) this.search(settings, null, false);
     if (this.cuts && this.carrion !== null) return this.cut(this.carrion, settings);
     const { found } = this, { body, view } = this.me, gauge = view.gauge(settings);
     if (found === null || gauge === null) return 'Nothing to grab here';
@@ -771,6 +777,7 @@ export class Loads {
     this.steady += dt;
     const mark = takes && !this.cuts && this.steady >= STEADY ? found : null;
     this.marked = mark?.load.name ?? null;
+    if (takes && found !== null) this.lately = mark?.load.name ?? found.load.name;
     if (mark === null) this.lit = null;
     else {
       const { load, place, grip, thick } = mark, whole = load.form === BALL;
@@ -793,11 +800,14 @@ export class Loads {
     return true;
   }
 
-  private search(settings: WorldSettings, marked: string | null = null): void {
-    const { body, view } = this.me;
+  /** `marked`: that one before all others, by name. `picky`: no crumbs of soil, for there is something better close by. */
+  private search(settings: WorldSettings, marked: string | null = null, picky = cockpit.sees.near !== null): void {
+    const { body, view } = this.me, { sees: { line, on } } = cockpit;
     const was = this.found?.load.name;
     this.looked = 0;
-    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.detail.lying, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings), { look: this.carrion !== null ? LOOK.meat : this.wantsSeed ? LOOK.seed : null, name: marked, last: (name) => this.isStored(name), line: cockpit.sees.line, on: cockpit.sees.on?.name ?? null, better: cockpit.sees.near !== null }) : null;
+    this.found = body.mode !== 'water' && body.speed < TOO_FAST && this.mouthOf(view, b) ? findReach(this.detail.lying, body, b, bodyLength(body, settings), mostFor(body, settings), this.shareable(settings), this.together(settings), {
+      look: this.carrion !== null ? LOOK.meat : this.wantsSeed ? LOOK.seed : null, name: marked, last: (name) => this.isStored(name), line, on: on?.name ?? null, better: picky && !(on?.sort === 'spot' && Math.hypot(on.at.x - b.x, on.at.y - b.y, on.at.z - b.z) < AT_HER_FEET),
+    }) : null;
     if (this.found?.load.name !== was) this.steady = 0;
   }
 

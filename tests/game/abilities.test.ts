@@ -60,10 +60,10 @@ describe('what is prepared and not in the game yet', () => {
     expect(SETTING_SPECS.find((s) => s.id === 'fantasyAbilities')?.live).toBe(false);
   });
 
-  it('a fight is after one of two things, and every animal that can be fought says how it takes torpor', () => {
+  it('a fight is after one of two things, and every animal that can be fought says how much torpor it takes, though none is made yet', () => {
     expect(Object.keys(INTENT)).toEqual([...INTENTS]);
     expect(INTENT.kill).toEqual({ damage: 1, torpor: 0 });
-    for (const { torpor } of Object.values(PREY)) expect(torpor).toEqual({ capacity: null, recovers: null, tameable: false });
+    for (const { torpor } of Object.values(PREY)) expect(torpor).toEqual({ capacity: expect.any(Number), recovers: expect.any(Number), tameable: false });
   });
 });
 

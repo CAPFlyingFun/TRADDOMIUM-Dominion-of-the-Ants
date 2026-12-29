@@ -83,7 +83,7 @@ export interface Here extends Pick<Whereabouts, 'round' | 'region' | 'wild'> {
   readonly level: number;
 }
 
-/** The same one as before as long as nothing in it has changed. Once a frame. `wild`: there are wild insects in this world. */
+/** The same one as before as long as nothing in it has changed. Once a frame. `wild`: there is something to hunt in this world. */
 export function hereNow(was: Here | null, at: WorldPoint, worldMs: number, level: number, wild: boolean): Here {
   const round = roundAt(worldMs), region = regionAt(at).id;
   return was !== null && was.round === round && was.region === region && was.level === level && was.wild === wild ? was : { round, region, level, wild };

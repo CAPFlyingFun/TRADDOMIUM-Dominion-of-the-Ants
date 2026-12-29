@@ -90,7 +90,8 @@ export function wordsOf({ order, mode, far, guardians, colony, creatures, one, t
   const who = all === 1 && one !== undefined ? one : [guardians > 0 ? some(guardians, 'guardian') : '', colony > 0 ? some(colony, 'nestmate') : '', creatures > 0 ? some(creatures, 'creature') : ''].filter((s) => s !== '').join(' and ');
   if (mode !== undefined) return `${who}: ${ORDERS.modes[mode].name}. ${ORDERS.modes[mode].says}`;
   if (far !== undefined) return `${who}: ${DISTANCE[far]}`;
-  const does = DOING[order as OrderId][all === 1 ? 0 : 1], about = title !== '' && (order === 'attack' || order === 'gather' || order === 'knockout') ? ` ${title}` : '';
+  // How strong it is (`Earthworm · level 12`) she has just read in the wheel. Here it would only take a second line.
+  const does = DOING[order as OrderId][all === 1 ? 0 : 1], about = title !== '' && (order === 'attack' || order === 'gather' || order === 'knockout') ? ` ${title.split(' · ')[0]}` : '';
   return `${who} ${does}${about}`;
 }
 

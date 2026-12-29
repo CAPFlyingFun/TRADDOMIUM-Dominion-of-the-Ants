@@ -1,6 +1,7 @@
 /** Her first fight: the worm that is bitten, the tunnel it gets away through, and what there is to it once it is down. */
 import { describe, expect, it } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
+import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import { newBody, STILL } from '../../src/game/ants/body';
 import { ANT_KIND_IDS, bodyLength } from '../../src/game/ants/kinds';
 import { stepAnt } from '../../src/game/ants/motion';
@@ -11,6 +12,7 @@ import { biteOf, isPrey, Prey, PREY } from '../../src/game/fight/prey';
 import { BEYOND, burrowFrom, planBurrow, readTunnel, tunnelOf, wideFor, type BurrowGround, type BurrowPlan } from '../../src/game/fight/tunnel';
 import { FOODS, foodOf, placeOf } from '../../src/game/forage/foods';
 import { Stock } from '../../src/game/forage/Stock';
+import { mostIn } from '../../src/game/harvest/carcass';
 import { Crawl } from '../../src/game/insects/worm/crawl';
 import { readAsk, readHappened, type Happened } from '../../src/game/life/happenings';
 import { Keeper } from '../../src/game/life/Keeper';
@@ -21,6 +23,8 @@ import { CombinedSurface } from '../../src/game/ground/surface';
 import { skinning, type Skin, type Stretch } from '../../src/game/nest/skin';
 import { BURROW, DEFAULT_SETTINGS, WORM, WORM_THICKEST } from '../../src/game/settings';
 import { cross, normalize, v3, type Vec3 } from '../../src/game/vec';
+import { beingOf } from '../../src/game/wild/being';
+import { xpOf } from '../../src/game/wild/numbers';
 
 const { wormReaction: TEMPO } = DEFAULT_SETTINGS;
 const { earthworm } = PREY, SHUT = { open: false, there: false, reacts: TEMPO }, OPEN = { ...SHUT, open: true }, THERE = { ...OPEN, there: true };
@@ -375,7 +379,7 @@ describe('the worm throwing itself about', () => {
 });
 
 describe('what comes of it', () => {
-  const NAME = insectName('earthworm', 9, -4, 1);
+  const NAME = insectName('earthworm', 9, -4, 1), who = beingOf(WORLD_SEED, NAME, 0, DEFAULT_SETTINGS)!, meat = mostIn(who.size);
   const kept = () => ({ id: 'p1', life: newLife('Her', 'worker'), ateAt: -Infinity });
   const keeper = () => {
     const heard: Happened[] = [], all = new Keeper({ happened: (h: Happened) => heard.push(h), source: () => undefined, tell: () => undefined } as unknown as ConstructorParameters<typeof Keeper>[0]);
@@ -384,17 +388,18 @@ describe('what comes of it', () => {
 
   it('is what there is to learn from it, once for each, and something to eat that spoils', () => {
     const { all } = keeper(), her = kept();
-    expect(all.fell(her as never, NAME, 1.2, 1000)).toBeCloseTo(earthworm.xp * 1.2);
-    expect(all.fell(her as never, NAME, 1.2, 2000)).toBeNull();
-    expect(all.stock.left(NAME, 3000)).toBe(FOODS.meat.holds);
+    expect(all.fell(her as never, who, 1000)).toBeCloseTo(xpOf(who));
+    expect(all.fell(her as never, who, 2000)).toBeNull();
+    expect(all.stock.left(NAME, 3000)).toBeCloseTo(meat, 1);
     her.life.food = 0.4;
     all.serve(her as never, { ask: 'eat', from: NAME }, 5000, 5000, () => true);
     expect(her.life.food).toBeGreaterThan(0.5);
-    expect(all.stock.left(NAME, 5000)).toBeLessThan(FOODS.meat.holds);
+    expect(all.stock.left(NAME, 5000)).toBeLessThan(meat - 1);
     expect(all.stock.left(NAME, 5000 + (FOODS.meat.lastsMinutes! + 1) * 60_000)).toBe(0);
     // Only what can be fought.
-    expect(all.fell(her as never, insectName('fly', 1, 1, 0), 1, 1000)).toBeNull();
-    expect(all.stock.left(insectName('fly', 1, 1, 0), 1000)).toBe(0);
+    const fly = insectName('housefly', 1, 1, 0);
+    expect(all.fell(her as never, beingOf(WORLD_SEED, fly, 0, DEFAULT_SETTINGS)!, 1000)).toBeNull();
+    expect(all.stock.left(fly, 1000)).toBe(0);
   });
 
   it('is there only once it has been brought down, and is forgotten when it is eaten up', () => {
@@ -411,8 +416,13 @@ describe('what comes of it', () => {
     expect(insectParts('s:dew:1.2.0')).toBeNull();
     const place = placeOf(NAME, 1)!;
     expect(Math.hypot(place.wx - 9.5 * 1600, place.wz + 3.5 * 1600)).toBe(0);
-    expect(readAsk({ ask: 'fell', prey: NAME, size: 1.1 })).toEqual({ ask: 'fell', prey: NAME, size: 1.1 });
-    for (const bad of [{ prey: NAME, size: 0 }, { prey: NAME, size: 1e6 }, { prey: 'n:0', size: 1 }, { prey: NAME }]) expect(readAsk({ ask: 'fell', ...bad })).toBeNull();
+    // Which one it was, and never how strong or how big: what a phone says of that isn't even read.
+    expect(readAsk({ ask: 'fell', prey: NAME, generation: 2, size: 19, level: 150 })).toEqual({ ask: 'fell', prey: NAME, generation: 2 });
+    expect(readAsk({ ask: 'fell', prey: NAME })).toEqual({ ask: 'fell', prey: NAME, generation: 0 });
+    for (const bad of [{ prey: NAME, generation: -1 }, { prey: NAME, generation: 1.5 }, { prey: 'n:0' }, {}]) expect(readAsk({ ask: 'fell', ...bad })).toBeNull();
+    const lives = { ask: 'lives', prey: NAME, generation: 1, left: 0.4, gone: true };
+    expect(readAsk(lives)).toEqual(lives);
+    for (const bad of [{ left: -0.1 }, { left: 2 }, { left: 'x' }, { prey: 'n:0' }, { generation: 'x' }]) expect(readAsk({ ...lives, ...bad })).toBeNull();
     expect(readAsk({ ask: 'eat', from: NAME })).toEqual({ ask: 'eat', from: NAME });
     expect(readHappened({ what: 'felled', who: 'p1', prey: NAME, xp: 96 })).not.toBeNull();
     expect([isPrey('earthworm'), isPrey('toString')]).toEqual([true, false]);

@@ -195,7 +195,7 @@ describe('the host', () => {
   const cut = (w: One, along = 0.5): void => w.ask({ ask: 'cut', from: DEAD, along, hold: HOLD });
   const felled = (): One => {
     const w = one();
-    w.ask({ ask: 'fell', prey: DEAD, size: 1 });
+    w.ask({ ask: 'fell', prey: DEAD });
     w.ask({ ask: 'lies', carcass: CARCASS });
     return w;
   };

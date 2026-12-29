@@ -42,6 +42,7 @@ import type { WorldLink } from '../net/link';
 import { ORDERS } from '../orders/contract';
 import type { Near } from '../orders/Signals';
 import { v3, type Vec3 } from '../vec';
+import { calledOf } from '../wild/numbers';
 
 export interface PointerOptions {
   readonly link: WorldLink;
@@ -203,8 +204,9 @@ export class Pointer {
       const parts = /^([a-z-]+):(-?\d+),(-?\d+):(\d+)$/.exec(c.id);
       if (parts === null) continue;
       const { name: title } = WILD[c.species as keyof typeof WILD], name = insectName(parts[1], Number(parts[2]), Number(parts[3]), Number(parts[4]));
-      // None of them hurts anybody yet: what she fights is the only one that is against her.
-      const about = { sort: 'insect' as const, name, title, foe: this.whyNoFight(c.species, name, title), food: 'It’s alive', stance: name === foe ? 'foe' as const : 'neutral' as const };
+      // Of one that can be fought she reads here how strong it is, before she goes for it. None of them hurts anybody yet: what she fights is the only one that is against her.
+      const who = isPrey(c.species) ? link.wild.who(name, settings) : null;
+      const about = { sort: 'insect' as const, name, title: who === null ? title : calledOf(who), foe: this.whyNoFight(c.species, name, title), food: 'It’s alive', stance: name === foe ? 'foe' as const : 'neutral' as const };
       if (c.species !== 'earthworm') {
         const long = c.lengthMm / 10;
         yield { ...about, at: v3(c.at.wx, c.height + long * 0.2, c.at.wz), round: long * 0.5 };

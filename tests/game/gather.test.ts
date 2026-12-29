@@ -70,7 +70,7 @@ function worm(link: HostedLink, dx: number, dz: number): Harvest & { readonly le
     const at = offHome(dx + i * 1.4, dz);
     return { at: v3(at.wx, heightAt(at) + 0.3, at.wz), out: v3(0, 1, 0), along: (i + 0.5) / 8 };
   });
-  link.ask({ ask: 'fell', prey: DEAD, size: 1 });
+  link.ask({ ask: 'fell', prey: DEAD });
   const left = (): number => link.stock.left(DEAD, link.worldMs());
   return {
     get left() { return left(); },

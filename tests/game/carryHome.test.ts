@@ -1,8 +1,9 @@
 /** Bringing a seed home: real seeds from round the real nest, laid down in its store with the game's own carrying, and what the host and the others make of it. */
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { setOrigin, toLocal } from '../../src/engine/world/origin';
+import { isPlenty } from '../../src/game/aim/around';
 import type { AntView } from '../../src/game/ants/AntView';
 import { newBody, poseOf, type AntBody } from '../../src/game/ants/body';
 import { ANT_KIND_IDS, bodyLength, type AntKindId } from '../../src/game/ants/kinds';
@@ -10,6 +11,7 @@ import { square } from '../../src/game/ants/turn';
 import { Loads } from '../../src/game/carry/Loads';
 import type { Gauge } from '../../src/game/carry/team';
 import { mostFor } from '../../src/game/carry/weight';
+import { clearCockpit, cockpit } from '../../src/game/controls/cockpit';
 import { GroundDetail } from '../../src/game/ground/GroundDetail';
 import { loadOf, type Load, type Place } from '../../src/game/ground/load';
 import { GroundLook } from '../../src/game/ground/look';
@@ -287,6 +289,66 @@ describe('what lies in the store', () => {
     expect(her.link.things.get(seed.name)?.in).toBe('n:0');
     expect(far(from, was)).toBeGreaterThan(0.1);
     expect(most).toBeLessThan(far(from, was) * 0.25);
+  });
+});
+
+describe('the button', () => {
+  /** What she sees near her, for the button and the light alike. */
+  const near = (one: Load | null): void => {
+    cockpit.sees.near = one === null ? null : { sort: 'thing', name: one.name, title: 'Seed', at: v3(one.home.wx, one.home.height, one.home.wz), round: one.size, foe: '', food: '' };
+  };
+  afterEach(() => clearCockpit());
+  /** She stands so far from a thing, with her jaws toward it. */
+  const before = async (w: World, her: Phone, { home: { wx, wz, height }, size }: Load, gap: number): Promise<void> => {
+    const g = gaugeOf(her.body), back = g.neck + g.jaw + size + gap;
+    her.stand(world(wx, wz - back), height + 1, 0);
+    await w.run(0.4);
+  };
+
+  it('gives her what it was lit for, though she has gone on a little since', async () => {
+    const w = new World(), her = await w.join('p-anna', 'worker'), g = gaugeOf(her.body), [seed] = seedsFor(her), { now } = her.link.settings;
+    near(seed);
+    await before(w, her, seed, g.length * 0.3);
+    expect([her.loads.state, her.loads.offers]).toEqual(['ready', 'seed']);
+    // Step by step back, until it is just farther off than she reaches. For a moment the button is still there, and it takes the seed and nothing else.
+    for (let i = 0; i < 12 && her.loads.offers !== ''; i += 1) {
+      her.body.at = world(her.body.at.wx, her.body.at.wz - g.length * 0.08);
+      await w.run(0.12);
+    }
+    expect([her.loads.state, her.loads.offers]).toEqual(['ready', '']);
+    expect(her.loads.press(now)).toBe('');
+    await w.run(0.6);
+    expect(her.loads.carrying).toBe('seed');
+  });
+
+  it('isn’t lit for a crumb of soil while there is something better near, but one of its own takes one, and so does the crosshair right on the ground before her', async () => {
+    const w = new World(), her = await w.join('p-anna', 'worker'), { now } = her.link.settings, [seed] = seedsFor(her);
+    // Somewhere with soil in reach and nothing better.
+    let soil: Load | null = null;
+    near(null);
+    for (let i = 0; i < 60 && soil === null; i += 1) {
+      const at = world(HOME.wx + 40 + (i % 8) * 1.7, HOME.wz + 40 + Math.floor(i / 8) * 1.7);
+      her.stand(at, her.detail.heightAt(at) + 1, 0.7);
+      await w.run(0.35);
+      const found = (her.loads as unknown as { found: { load: Load } | null }).found;
+      if (her.loads.state === 'ready' && found !== null && isPlenty(found.load.look)) soil = found.load;
+    }
+    expect(soil).not.toBeNull();
+    near(seed);
+    await w.run(0.8);
+    const picky = her.loads.state;
+    // Whatever else there may be, it is no soil.
+    expect(her.loads.offers === '' ? picky : 'ready').toBe(her.loads.offers === '' ? 'none' : picky);
+    if (picky === 'none') {
+      expect(her.loads.press(now)).toBe('');
+      await w.run(0.6);
+      expect(her.loads.state).toBe('full');
+      her.loads.press(now);
+      await w.run(0.8);
+      cockpit.sees.on = { sort: 'spot', name: '', title: 'This spot', at: v3(soil!.home.wx, soil!.home.height, soil!.home.wz), round: 0.1, foe: '', food: '' };
+      await w.run(0.4);
+      expect(her.loads.state).toBe('ready');
+    }
   });
 });
 

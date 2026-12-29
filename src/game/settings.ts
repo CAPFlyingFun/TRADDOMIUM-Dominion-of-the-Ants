@@ -17,6 +17,7 @@
  */
 
 import abilities from './data/abilities.json';
+import creatures from './data/creatures.json';
 import merit from './data/merit.json';
 
 export interface WorldSettings {
@@ -103,6 +104,19 @@ export interface WorldSettings {
   readonly colonyWorkers: number;
   readonly colonyMajors: number;
   /**
+   * The wild ones (`wild/`): their lowest and highest level, the highest right by a nest, and how all between are spread: 1 the high ones rare, 2 all alike, 3 the low ones rare.
+   * How many there are, against `data/insects.json`: all of them, and each kind besides. And how long it takes until somebody new comes for one that was brought down, against what its kind needs (`data/creatures.json`).
+   */
+  readonly wildLowest: number;
+  readonly wildHighest: number;
+  readonly wildHome: number;
+  readonly wildSpread: number;
+  readonly wildMany: number;
+  readonly wildAphids: number;
+  readonly wildWorms: number;
+  readonly wildFlies: number;
+  readonly wildWait: number;
+  /**
    * 1 or 0, for custom rooms and private servers one day (Joshua, 2026-12-26). `requireTutorial`: whoever is new hatches in the
    * tutorial anthill (`school/`); without it she begins outside, a hatchling all the same. `allowSkipping`: she may go out before
    * she has learned it all, and then gets nothing for it. The standard game has the first and not the second.
@@ -114,7 +128,7 @@ export interface WorldSettings {
 export type SettingId = keyof WorldSettings;
 
 /** Where a setting is listed. Those of a fight, of the XP from it, of guardians, of her breath and of the tutorial are on the DEV page. */
-export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'fight' | 'merit' | 'guard' | 'stamina' | 'tutorial';
+export type SettingGroup = 'speed' | 'hop' | 'fall' | 'world' | 'wild' | 'fight' | 'merit' | 'guard' | 'stamina' | 'tutorial';
 
 export interface SettingSpec {
   readonly id: SettingId;
@@ -196,6 +210,16 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('guard', 'guardGathers', 'Guardians gather nearby while she needs no help', '', 1, 0, 1, 1, true),
   spec('guard', 'colonyWorkers', 'Colony: Workers', 'ants', 8, 0, 8, 1, true),
   spec('guard', 'colonyMajors', 'Colony: Majors', 'ants', 4, 0, 4, 1, true),
+  // Joshua and ChatGPT, 2026-12-28: every wild animal has a level, the high ones rare. A new kind gets a line of its own beside the three.
+  spec('wild', 'wildLowest', 'Lowest wild level', '', creatures.world.lowest, 1, 150, 1, true),
+  spec('wild', 'wildHighest', 'Highest wild level', '', creatures.world.highest, 1, 150, 1, true),
+  spec('wild', 'wildHome', 'Highest level right by a nest', '', creatures.world.home, 1, 150, 1, true),
+  spec('wild', 'wildSpread', 'Levels: 1 high ones rare, 2 all alike, 3 low ones rare', '', creatures.world.spread, 1, 3, 1, true),
+  spec('wild', 'wildMany', 'How many wild insects', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildAphids', 'How many aphids', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildWorms', 'How many earthworms', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildFlies', 'How many flies', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildWait', 'Respawn time', '×', creatures.world.wait, 0.1, 10, 0.1, true),
   spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
   spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),
 ]);
@@ -321,7 +345,7 @@ export const GUIDE = Object.freeze({
 });
 
 /**
- * A FIGHT (`fight/`). What bites do and what an animal can take is in `data/fight.json`; this is how it is played out. `throws`: from so
+ * A FIGHT (`fight/`). What bites do is in `data/abilities.json`, what a bitten animal does in `data/fight.json` and what it can take in `data/creatures.json`; this is how it is played out. `throws`: from so
  * wild on, 0..1, it throws off whoever stands on it or in its way, `flung` so fast aside and up, cm/s. `told`: so near to its hole,
  * cm, she is shown the way in. Whoever comes when she calls about one goes for it for `waits` s at the most, if nobody finds a hold on it. For so many seconds after a bite she is `busy`, and nothing but the fight is shown.
  * `shows`: seconds one that was brought down still stands on the screen. `beside`: in its tunnel the camera makes room for a worm no farther from her, cm.

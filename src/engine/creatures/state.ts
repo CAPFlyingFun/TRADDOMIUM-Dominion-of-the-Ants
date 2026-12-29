@@ -108,8 +108,10 @@ export type Tier = 'far' | 'near' | 'full';
 export const TIERS: readonly Tier[] = Object.freeze(['far', 'near', 'full']);
 
 export interface CreatureState {
-  /** `species:cx,cz:n` — stable for the same world, the way a tree's id is. */
+  /** `species:cx,cz:n` — stable for the same world, the way a tree's id is. It names a seat; `generation` says who sits in it. */
   readonly id: string;
+  /** Which of those who ever had this id: 0 the first, and one more for each that came after one had died (`population.ts`, "who, when somebody has died"). */
+  readonly generation: number;
   readonly species: CreatureId;
   /**
    * This individual's body length, mm. Its species' cited length is the
@@ -191,6 +193,8 @@ export interface CreatureState {
 
 export interface NewCreatureOptions {
   readonly id: string;
+  /** Omitted: the first of that id. */
+  readonly generation?: number;
   readonly species: CreatureId;
   readonly cellKey: string;
   readonly at: WorldPoint;
@@ -223,6 +227,7 @@ export function newCreature(options: NewCreatureOptions): CreatureState {
   const wanted = options.lengthMm ?? cited;
   return {
     id: options.id,
+    generation: options.generation ?? 0,
     species: options.species,
     lengthMm: Number.isFinite(wanted) && wanted > 0 ? wanted : cited,
     cellKey: options.cellKey,

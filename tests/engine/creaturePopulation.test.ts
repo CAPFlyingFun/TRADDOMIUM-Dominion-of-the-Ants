@@ -9,11 +9,13 @@
  *   an aphid colony is a clump, measured, not a scatter
  *   the count is the table's density times the cell's 0.0256 ha
  *   nothing here knows the rung
+ *   an id is a seat: another generation is somebody else in it, and
+ *     moves nobody else
  */
 import { describe, expect, it } from 'vitest';
-import { APHID, CREATURE_IDS, CREATURE_SPECIES, EARTHWORM, HOUSEFLY, unitsOfMm, type CreatureSpecies } from '../../src/engine/creatures';
+import { APHID, CREATURE_IDS, CREATURE_SPECIES, CreatureSim, EARTHWORM, HOUSEFLY, unitsOfMm, type CreatureSpecies, type CreatureWorld } from '../../src/engine/creatures';
 import {
-  CELL_HECTARES, HOST_SCATTER_LENGTHS, drawLengthMm, expectedCount, hostCandidates, populateCreatures, siteCount,
+  CELL_HECTARES, HOST_SCATTER_LENGTHS, drawLengthMm, expectedCount, hostCandidates, lengthMmAt, populateCreatures, siteCount,
 } from '../../src/engine/creatures/population';
 import { distance, world, type WorldPoint } from '../../src/engine/world/coords';
 import type { PlantSource } from '../../src/engine/world/ecology/resources';
@@ -343,5 +345,102 @@ describe('what a creature is born with', () => {
       population: { ...EARTHWORM.population, caps: { 'ultra-low': 1, low: 1, medium: 1, high: 1, 'ultra-high': 1 } },
     };
     expect(populateCreatures(CELL, richer, options('wetland'))).toEqual(populateCreatures(CELL, EARTHWORM, options('wetland')));
+  });
+});
+
+describe('who, when somebody has died', () => {
+  const kindFor = (id: string): HabitatKind => (id === 'earthworm' ? 'wetland' : 'shrubland');
+  const nextIn = (...ids: string[]) => (id: string): number => (ids.includes(id) ? 1 : 0);
+
+  it('the first ones are to the last digit who was always there, asked for or not', () => {
+    // Measured before there were generations (v3.0.75), and every worm that anybody has ever met goes by them.
+    const [a, b] = populateCreatures(CELL, EARTHWORM, options('wetland'));
+    expect([a.at.wx, a.at.wz, a.lengthMm, a.heading, a.phase]).toEqual([20481.6301040947, -5283.998342090245, 120.85446559393121, 0.7502930405110285, 0.20009416388347745]);
+    expect([b.at.wx, b.at.wz, b.lengthMm]).toEqual([19885.49202118321, -5745.372280650763, 140.1236230961815]);
+    for (const id of CREATURE_IDS) {
+      const species = CREATURE_SPECIES[id], plain = options(kindFor(id));
+      expect(populateCreatures(CELL, species, { ...plain, generationOf: () => 0 })).toEqual(populateCreatures(CELL, species, plain));
+    }
+  });
+
+  it('the next in a seat is somebody else in the same cell, always the same one, and nobody else so much as moves', () => {
+    for (const id of CREATURE_IDS) {
+      const species = CREATURE_SPECIES[id], plain = options(kindFor(id)), first = populateCreatures(CELL, species, plain), taken = first[1].id;
+      const later = populateCreatures(CELL, species, { ...plain, generationOf: nextIn(taken) });
+      expect(later.map((c) => c.id)).toEqual(first.map((c) => c.id));
+      later.forEach((c, i) => { if (c.id !== taken) expect(c).toEqual(first[i]); });
+      expect(later[1]).toMatchObject({ id: taken, generation: 1 });
+      expect([later[1].at, later[1].lengthMm]).not.toEqual([first[1].at, first[1].lengthMm]);
+      expect(populateCreatures(CELL, species, { ...plain, generationOf: nextIn(taken) })).toEqual(later);
+      // Asked for by itself it is the same one as in the whole cell.
+      expect(populateCreatures(CELL, species, { ...plain, generationOf: nextIn(taken), only: taken })).toEqual([later[1]]);
+      expect(populateCreatures(CELL, species, { ...plain, only: `${id}:99,99:0` })).toEqual([]);
+    }
+  });
+
+  it('how long one is can be told from its address alone, whoever sits there', () => {
+    for (const id of CREATURE_IDS) for (const generation of [0, 1, 7]) {
+      const species = CREATURE_SPECIES[id];
+      for (const c of populateCreatures(CELL, species, { ...options(kindFor(id)), generationOf: () => generation })) {
+        expect(lengthMmAt(species, 7, CELL, Number(c.id.split(':')[2]), generation), c.id).toBe(c.lengthMm);
+      }
+    }
+  });
+
+  it('no seat is ever lost to the sea: somebody new who would come up in it comes up where the first one did', () => {
+    // The tide line runs through the middle of the square.
+    const line = cellOrigin(CELL).wx + CELL_SPAN / 2, many: CreatureSpecies = { ...EARTHWORM, population: { ...EARTHWORM.population, clump: 0.1, perHectare: { ...EARTHWORM.population.perHectare, wetland: 4000 } } };
+    const shore = options((at) => (at.wx < line ? 'wetland' : 'sea'), 7, plantsWithShrubs, (at) => (at.wx < line ? 300 : -200)), first = populateCreatures(CELL, many, shore), seats = new Set(first.map((c) => c.id));
+    expect(first.length).toBeGreaterThan(20);
+    let there = 0;
+    for (let generation = 1; generation <= 6; generation += 1) {
+      // Only where somebody sat can anybody have died.
+      const later = populateCreatures(CELL, many, { ...shore, generationOf: (id) => (seats.has(id) ? generation : 0) });
+      expect(later.map((c) => c.id)).toEqual(first.map((c) => c.id));
+      later.forEach((c, i) => {
+        expect(c.at.wx).toBeLessThan(line);
+        if (c.at.wx === first[i].at.wx && c.at.wz === first[i].at.wz) there += 1;
+        // Somebody else it is all the same.
+        expect([c.generation, c.lengthMm]).toEqual([generation, lengthMmAt(many, 7, CELL, Number(c.id.split(':')[2]), generation)]);
+        expect(c.lengthMm).not.toBe(first[i].lengthMm);
+      });
+    }
+    // About every second one, and the others have a spot of their own.
+    expect(there / (6 * first.length)).toBeGreaterThan(0.3);
+    expect(there / (6 * first.length)).toBeLessThan(0.7);
+  });
+
+  it('a simulation makes that one anew where it is told to, leaves the rest be, and finds the same one again after it has been away', () => {
+    const generations = new Map<string, number>(), { habitatAt, plantsOf } = options('wetland');
+    const ground: CreatureWorld = {
+      policy: { predation: 'off' }, groundAt: () => 500, normalAt: () => ({ nx: 0, ny: 1, nz: 0 }), habitatAt, plantsOf, inBounds: () => true, inwardTarget: (at) => at, resourcesOf: () => null, water: null,
+      weather: () => ({ rainMmHr: 0, windX: 0, windZ: 0, night: false }), disturbances: () => [],
+    };
+    const sim = new CreatureSim({ world: ground, species: [EARTHWORM], seed: 7, rung: 'medium', generationOf: (of) => generations.get(of) ?? 0 });
+    const here = world((CELL.cx + 0.5) * CELL_SPAN, (CELL.cz + 0.5) * CELL_SPAN), away = world(here.wx + 60 * CELL_SPAN, here.wz), id = 'earthworm:12,-4:1', beside = 'earthworm:12,-4:0';
+    const run = (at: WorldPoint): void => { for (let i = 0; i < 90; i += 1) sim.update(at, 1 / 30); };
+    run(here);
+    const was = sim.creature(id)!, other = sim.creature(beside)!;
+    expect([was.generation, other.generation]).toEqual([0, 0]);
+    // Whoever is asked has changed its mind, and says so.
+    generations.set(id, 1);
+    run(here);
+    expect(sim.creature(id)).toBe(was);
+    sim.renew();
+    run(here);
+    const now = sim.creature(id)!;
+    expect(now).not.toBe(was);
+    expect([now.generation, now.lengthMm]).toEqual([1, lengthMmAt(EARTHWORM, 7, CELL, 1, 1)]);
+    expect(sim.creatures().filter((c) => c.id === id)).toEqual([now]);
+    expect(sim.creature(beside)).toBe(other);
+    // Told again, with nobody else anywhere, nothing happens.
+    sim.renew();
+    expect(sim.creature(id)).toBe(now);
+    // The square is forgotten and made again.
+    run(away);
+    expect(sim.creature(id)).toBeNull();
+    run(here);
+    expect(sim.creature(id)).not.toBe(now);
+    expect(sim.creature(id)).toMatchObject({ generation: 1, lengthMm: now.lengthMm });
   });
 });

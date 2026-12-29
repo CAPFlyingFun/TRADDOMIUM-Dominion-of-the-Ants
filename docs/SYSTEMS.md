@@ -47,6 +47,7 @@ what she has = caste at her stage × species × points
 
 - **A name says which seat, a generation says who sits in it.** `i:aphid:12.-7.3` is a place in the world where an aphid lives. The one that lives there now has a `generation`: 0 is the first there ever was, and every real respawn is one more. Level, points, size and stage follow from world seed + name + generation, so they are the same on every phone and never rerolled because somebody walked away.
 - **Saved is only what has changed:** hurt, dead until, won over. Whoever nobody touched is worked out again.
+- In code: `Being` and `Seat` in `wild/contract.ts`. A species is a row in `data/creatures.json`, what one of it has `statsOf`, and what is to be remembered of one of them has `name~generation` for its name (`oneOf` in `life/names.ts`), never the seat alone.
 - **The host says what a fight does.** A phone may draw a level it worked out itself. It never decides one.
 
 ## XP

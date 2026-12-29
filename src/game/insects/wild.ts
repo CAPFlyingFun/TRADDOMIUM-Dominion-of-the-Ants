@@ -7,7 +7,10 @@
  *   most      no more of a kind than this move at once, the nearest ones
  *   reachM .. how near they have to be to exist, to think, and to move in every frame, m
  *
- * and for the worm how often it comes up by day, that it crawls about up there instead of lying still (`crawlsOut`), in wide
+ * and the world's settings have a say in how many: `times` and `most` go up and down with them (`wildOf`), all of them together and each kind by itself.
+ * Who is there at 1 is there at 2 as well: more are only more seats in each square, and nobody becomes somebody else (`wild/`), though in a fuller square each may live in another corner of it.
+ *
+ * For the worm there is besides how often it comes up by day, that it crawls about up there instead of lying still (`crawlsOut`), in wide
  * bends, and that a footstep as light as hers doesn't send it down: only a touch of its head does. A fly sits longer than a real one, or she would never get to it, and doesn't mind an ant until she is right
  * beside it (`contactMm`) or comes on fast (`disturbanceOf`). GAME TUNING, all of it.
  *
@@ -21,6 +24,9 @@ import tuning from '../data/insects.json';
 import { CREATURE_SPECIES, type CreatureSpecies, type WildCreatureId } from '../../engine/creatures/species';
 import type { Disturbance } from '../../engine/creatures/world';
 import { world, type WorldPoint } from '../../engine/world/coords';
+import { isPrey } from '../fight/prey';
+import { insectName } from '../life/names';
+import type { WorldSettings } from '../settings';
 
 export const WILD_IDS: readonly WildCreatureId[] = Object.freeze(['aphid', 'earthworm', 'housefly']);
 
@@ -44,14 +50,16 @@ interface Tuning {
 
 type Span = readonly [number, number];
 
-function tuned(species: CreatureSpecies, t: Tuning): CreatureSpecies {
+/** `many`: how many times as many as in the table, by the world's settings. */
+function tuned(species: CreatureSpecies, t: Tuning, many: number): CreatureSpecies {
   const { population: p, senses, burrow, flight, needs, pace } = species, { crawlsOut } = t, span = (own: readonly number[] | undefined, was: Span): Span => (own === undefined ? was : (own as unknown as Span));
   return Object.freeze({
     ...species,
     population: Object.freeze({
       ...p, clump: t.clump, reachM: t.reachM, nearM: t.nearM, fullM: t.fullM,
-      perHectare: Object.freeze(Object.fromEntries(Object.entries(p.perHectare).map(([kind, n]) => [kind, (n as number) * t.times]))),
-      caps: Object.freeze(Object.fromEntries(Object.keys(p.caps).map((rung) => [rung, t.most]))) as typeof p.caps,
+      perHectare: Object.freeze(Object.fromEntries(Object.entries(p.perHectare).map(([kind, n]) => [kind, (n as number) * t.times * many]))),
+      // However few there are to be, the nearest one stirs: rounded down there would be none at all.
+      caps: Object.freeze(Object.fromEntries(Object.keys(p.caps).map((rung) => [rung, many > 0 ? Math.max(1, Math.round(t.most * many)) : 0]))) as typeof p.caps,
     }),
     senses: Object.freeze({ ...senses, alarmMm: t.alarmMm ?? senses.alarmMm, contactMm: t.contactMm ?? senses.contactMm }),
     needs: Object.freeze({ ...needs, restS: span(t.restS, needs.restS) }),
@@ -65,10 +73,30 @@ function tuned(species: CreatureSpecies, t: Tuning): CreatureSpecies {
   });
 }
 
+export type Wild = Readonly<Record<WildCreatureId, CreatureSpecies>>;
+const wildBy = (many: (id: WildCreatureId) => number): Wild => Object.freeze(Object.fromEntries(WILD_IDS.map((id) => [id, tuned(CREATURE_SPECIES[id], tuning[id], many(id))])) as unknown as Record<WildCreatureId, CreatureSpecies>);
+
 /** The three as they live in this game. */
-export const WILD: Readonly<Record<WildCreatureId, CreatureSpecies>> = Object.freeze(
-  Object.fromEntries(WILD_IDS.map((id) => [id, tuned(CREATURE_SPECIES[id], tuning[id])])) as unknown as Record<WildCreatureId, CreatureSpecies>,
-);
+export const WILD = wildBy(() => 1);
+
+/** What of the world's settings says how many there are. */
+export type HowMany = Pick<WorldSettings, 'wildMany' | 'wildAphids' | 'wildWorms' | 'wildFlies'>;
+const OF: Readonly<Record<WildCreatureId, keyof HowMany>> = { aphid: 'wildAphids', earthworm: 'wildWorms', housefly: 'wildFlies' };
+
+/** How many times as many of a kind as usual this world has. */
+export const manyOf = (id: WildCreatureId, settings: HowMany): number => settings.wildMany * settings[OF[id]];
+
+/** And the three as they live in this world. */
+export const wildOf = (settings: HowMany): Wild => wildBy((id) => manyOf(id, settings));
+
+/** Is there anything to hunt in a world that is set like this? Its quests go by it, the host and her phone alike (`quest/rounds.ts`). */
+export const hasPrey = (settings: HowMany): boolean => WILD_IDS.some((id) => isPrey(id) && manyOf(id, settings) > 0);
+
+/** The name of an insect (`life/names.ts`), from its number among the engine's: `earthworm:12,-7:3` is `i:earthworm:12.-7.3`. Null: that is none. */
+export function nameOf(id: string): string | null {
+  const parts = /^([a-z-]+):(-?\d+),(-?\d+):(\d+)$/.exec(id);
+  return parts === null ? null : insectName(parts[1], Number(parts[2]), Number(parts[3]), Number(parts[4]));
+}
 
 /** What an insect does while it sits, or stands. */
 export const SITTING: ReadonlySet<string> = new Set(['idle', 'feed', 'rest', 'wander']);

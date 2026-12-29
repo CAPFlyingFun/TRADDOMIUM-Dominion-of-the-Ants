@@ -1,5 +1,6 @@
 /** What a server remembers, for how long, and how it is written down: half a year of somebody's playing must not be lost. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MOST_SOURCES } from '../../src/game/forage/Stock';
 import { grownLife, newLife, type Life } from '../../src/game/life/life';
 import { Host, REMEMBER_MOST, REMEMBER_MS, type RoomSave } from '../../src/game/net/Host';
 import { fromPieces, PIECES, toPieces } from '../../src/game/net/keeping';
@@ -8,6 +9,7 @@ import { PROTOCOL, STEP_MS } from '../../src/game/net/protocol';
 import { NESTS } from '../../src/game/nest/catalog';
 import { COUNTS, newProfile, type Profile } from '../../src/game/quest/profile';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
+import { MOST_KEPT } from '../../src/game/wild/Wilds';
 import { REGIONS } from '../../src/game/world/regions';
 
 const DAY = 24 * 3_600_000;
@@ -71,12 +73,14 @@ describe('a room written down', () => {
   it('comes back the same out of its pieces, and none of them is ever too heavy', () => {
     const at = 1000 * DAY, people = Array.from({ length: REMEMBER_MOST }, (_, i) => person(i + 1, i < 64 ? at : at - i, 'all')), room = roomOf(people, at);
     const things = Array.from({ length: 4000 }, (_, i) => ({ name: `1.${159_500 + i}.-57190.${i % 90}`, n: 100_000 + i, at: [1_306_151_936 + i, 102_400, -468_398_080, 4_111_222_333] as const }));
-    const pieces = toPieces({ ...room, things }, (id) => Number(id.slice(1)) <= 64, true);
+    // As many as are ever remembered of what was eaten from and of wild animals, each with as much to say of it as there can be.
+    const sources = Array.from({ length: MOST_SOURCES }, (_, i) => ({ name: `s:grass:${-1594 - i}.-1572.${i}`, left: 1234.5678901234, at: 15_552_000_000 + i })), wild = Array.from({ length: MOST_KEPT }, (_, i) => ({ name: `i:earthworm:${-1594 - (i % 9)}.-1572.${i}`, generation: 100 + (i % 9), left: 0.1234, at: 15_552_000_000, until: 15_552_900_000 }));
+    const pieces = toPieces({ ...room, things, sources, wild }, (id) => Number(id.slice(1)) <= 64, true);
     expect(Object.keys(pieces).sort()).toEqual([...PIECES].sort());
     // One entry takes 2 MB, and one letter may be two bytes.
-    for (const [name, text] of Object.entries(pieces)) expect(text.length, name).toBeLessThan(500_000);
+    for (const [name, text] of Object.entries(pieces)) expect(text.length, name).toBeLessThan(650_000);
     const back = fromPieces(new Map(Object.entries(pieces))) as RoomSave;
-    expect(back.things).toEqual(things);
+    expect([back.things, back.sources, back.wild]).toEqual([things, sources, wild]);
     expect(back.settings).toEqual(room.settings);
     const byId = (list: readonly Person[]): Person[] => [...list].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
     expect(byId(back.people)).toEqual(JSON.parse(JSON.stringify(people)));

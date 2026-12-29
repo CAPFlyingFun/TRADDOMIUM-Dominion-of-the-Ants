@@ -223,6 +223,13 @@ describe('the wheel', () => {
     expect(cockpit.abilities.wish('call')).toBe('does');
   });
 
+  it('says of one that has a level how strong it is, on a line of its own', () => {
+    cockpit.signals.live = thing('insect', 'Earthworm · level 150', v3(0, 0.4, 20));
+    controls.read();
+    tap('slot-3');
+    expect(middle()).toEqual(['Earthworm\nlevel 150', '3 guardians', 'Close']);
+  });
+
   it('opens under a finger that stays down, which slides to one of them and lets go', () => {
     const slide = (dx: number, dy: number): void => {
       touch(button('slot-3'), 'pointerdown');

@@ -10,14 +10,15 @@
 import { BITE, BITE_SECONDS, DREGS, FOODS, foodOf } from '../forage/foods';
 import { Stock, type SourceState } from '../forage/Stock';
 import type { Repose } from '../ants/repose';
-import { isPrey, PREY } from '../fight/prey';
-import { BIGGEST, mostIn } from '../harvest/carcass';
+import { isPrey } from '../fight/prey';
+import { mostIn } from '../harvest/carcass';
 import type { Trial } from '../net/protocol';
 import type { CropKind } from './crop';
 import { stageOf, type Stage } from './growth';
 import type { Ask, Happened } from './happenings';
 import { HIGHEST_LEVEL, learn, type Life } from './life';
-import { insectParts } from './names';
+import type { Being } from '../wild/contract';
+import { xpOf } from '../wild/numbers';
 import { firstTime, fromCrop, isDead, live, takeIn, xpOfStage, XP_NEW } from './needs';
 import { mostOf } from './stats';
 
@@ -89,12 +90,12 @@ export class Keeper {
     this.out.tell(her);
   }
 
-  /** It has been brought down, and there is something to eat. Once for each. Returns the XP there is in it, or null: that can't be. Who gets how much of that is `merit/`. */
-  fell(her: Kept, name: string, size: number, worldMs: number): number | null {
-    const species = insectParts(name)?.species ?? '';
+  /** This one has been brought down, and there is something to eat. Once for each. Returns the XP there is in it, or null: that can't be. Who gets how much of that is `merit/`. */
+  fell(her: Kept, who: Being, worldMs: number): number | null {
+    const { name, species, size } = who;
     if (isDead(her.life) || !isPrey(species) || foodOf(name) !== 'meat' || this.stock.has(name, worldMs)) return null;
     this.out.source(this.stock.add(name, mostIn(size), worldMs));
-    return PREY[species].xp * Math.min(BIGGEST, size);
+    return xpOf(who);
   }
 
   private learns(her: Kept, what: string, xp: number): void {

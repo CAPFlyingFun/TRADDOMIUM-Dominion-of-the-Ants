@@ -6,12 +6,13 @@
  */
 import { terminalSpeed } from '../ants/aero';
 import { SETTING_SPECS, type SettingGroup, type SettingsBox, type SettingSpec, type WorldSettings } from '../settings';
+import { HOME } from '../wild/levels';
 import { heading, saying, Slider, valueText } from './widgets';
 
 /** Milliseconds between two changes sent while a slider is dragged, and how long the room has to agree. */
 const SEND_EVERY = 90;
 const ANSWER_WITHIN = 1500;
-const GROUPS: readonly (readonly [SettingGroup, string])[] = [['speed', 'Speeds'], ['hop', 'Hopping'], ['fall', 'Falling'], ['world', 'The world']];
+const GROUPS: readonly (readonly [SettingGroup, string])[] = [['speed', 'Speeds'], ['hop', 'Hopping'], ['fall', 'Falling'], ['wild', 'Wild animals'], ['world', 'The world']];
 
 export class WorldPage {
   private readonly rows: Slider<SettingSpec>[] = [];
@@ -35,6 +36,7 @@ export class WorldPage {
       into.append(heading(title));
       if (group === 'fall') into.append(this.falls);
       if (group === 'speed') into.append(saying('The soldier and the flyer are slower than the worker at every speed, by as much as they are at Rush.'));
+      if (group === 'wild') into.append(saying(`The farther from a nest, the higher the levels go. The highest are ${HOME.wild} m or more away from all of them.`));
       for (const spec of SETTING_SPECS.filter((s) => s.live && s.group === group)) {
         const row = new Slider(spec, (value) => this.change(spec.id, value));
         this.rows.push(row);

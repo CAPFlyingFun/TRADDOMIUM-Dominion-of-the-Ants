@@ -1,0 +1,47 @@
+{
+  "world": { "lowest": 1, "highest": 150, "home": 10, "spread": 1, "many": 1, "wait": 1 },
+  "spreads": [
+    { "id": "balanced", "of": [32, 16, 8, 4, 2, 1] },
+    { "id": "equal", "of": [1] },
+    { "id": "high", "of": [1, 2, 4, 8, 16, 32] }
+  ],
+  "home": { "calm": 20, "wild": 160 },
+  "perLevel": { "xp": 0.01, "torpor": 0.01 },
+  "species": {
+    "aphid": {
+      "name": "Aphid", "ready": true, "xp": null, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 0.15,
+      "stats": { "health": { "base": 110, "each": 0.01, "bySize": true, "ready": false } },
+      "torpor": { "capacity": 150, "recovers": 1.5, "tameable": true }
+    },
+    "earthworm": {
+      "name": "Earthworm", "ready": true, "xp": 80, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 2.6,
+      "stats": { "health": { "base": 150, "each": 0.01, "bySize": true } },
+      "torpor": { "capacity": 800, "recovers": 4.8, "tameable": false }
+    },
+    "housefly": {
+      "name": "Housefly", "ready": true, "xp": null, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 0.45,
+      "stats": { "health": { "base": 275, "each": 0.01, "bySize": true, "ready": false } },
+      "torpor": { "capacity": 650, "recovers": 7.8, "tameable": true }
+    },
+    "jumping-spider": {
+      "name": "Jumping spider", "latin": "Phidippus audax", "ready": false, "xp": null, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.24,
+      "lengthMm": 10.5, "lengthRangeMm": [6, 15], "armor": 0.14, "speed": 37.8,
+      "stats": {
+        "health": { "base": 700, "each": 0.03, "bySize": true },
+        "stamina": { "base": 120, "each": 0.02 },
+        "bite": { "base": 15.8, "each": 0.03 }
+      },
+      "torpor": { "capacity": 510, "recovers": 4.59, "tameable": true }
+    },
+    "stag-beetle": {
+      "name": "Stag beetle", "latin": "Apterocyclus honoluluensis", "ready": false, "xp": null, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 2.625,
+      "lengthMm": 15.5, "lengthRangeMm": [14, 21], "armor": 0.35, "speed": 8.8,
+      "stats": {
+        "health": { "base": 1190, "each": 0.03, "bySize": true },
+        "stamina": { "base": 100, "each": 0.01 },
+        "bite": { "base": 18, "each": 0.03 }
+      },
+      "torpor": { "capacity": 2160, "recovers": 10.8, "tameable": true }
+    }
+  }
+}

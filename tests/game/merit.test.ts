@@ -1,16 +1,19 @@
 /** Who gets how much of an animal's XP: by what she did, seen by the host, and never for standing by. */
 import { describe, expect, it } from 'vitest';
 import { world } from '../../src/engine/world/coords';
+import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import type { Deed, Target } from '../../src/game/abilities/deeds';
 import { mateName } from '../../src/game/colony/contract';
 import { ANT_KINDS } from '../../src/game/ants/kinds';
-import { biteOf, PREY } from '../../src/game/fight/prey';
+import { biteOf } from '../../src/game/fight/prey';
 import { readHappened, type Happened } from '../../src/game/life/happenings';
 import { insectName } from '../../src/game/life/names';
 import { Merits, MERIT_NUMBERS, type Doer, type Merit, type Stands } from '../../src/game/merit/Merits';
 import { wordsFor } from '../../src/game/merit/words';
 import { newWirePose, STEPS_PER_CM } from '../../src/game/net/pose';
 import { DEFAULT_SETTINGS, SETTING_SPECS, type WorldSettings } from '../../src/game/settings';
+import { beingOf } from '../../src/game/wild/being';
+import { xpOf } from '../../src/game/wild/numbers';
 import { groundHeight, Room, type Phone } from './netRig';
 
 const WORM = insectName('earthworm', 9, -4, 1), HERE = world(100, 200);
@@ -141,7 +144,8 @@ describe('several at one', () => {
 });
 
 describe('the host sees for itself', () => {
-  const NEST = 'n:0', worth = PREY.earthworm.xp;
+  // What there is to learn from this very worm, by its size and its level (`wild/`).
+  const NEST = 'n:0', all = xpOf(beingOf(WORLD_SEED, WORM, 0, DEFAULT_SETTINGS)!), worth = Math.round(all);
   async function hunt(): Promise<{ room: Room; her: Phone; heard: Extract<Happened, { what: 'felled' }>[]; xp: () => number; does: (id: 'bite' | 'grip', deed: Deed, place: number) => void; helps: (deed: Deed, n?: number) => void; fell: () => Promise<void> }> {
     const room = new Room({ alone: true }), her = room.phone('p-her'), heard: Extract<Happened, { what: 'felled' }>[] = [];
     await room.run(2500);
@@ -159,7 +163,7 @@ describe('the host sees for itself', () => {
       does: (id, deed, place) => her.link.ask({ ask: 'ability', id, does: deed, target: target(place), stamina: 1 }),
       helps: (deed, n = 1) => her.link.mates.ask(mateName(NEST, n), { ask: 'ability', id: 'grip', does: deed, target: target(10 + 6 * n), stamina: 1 }),
       fell: async () => {
-        her.link.ask({ ask: 'fell', prey: WORM, size: 1 });
+        her.link.ask({ ask: 'fell', prey: WORM });
         await room.run(300);
       },
     };
@@ -187,13 +191,13 @@ describe('the host sees for itself', () => {
     helps('does');
     await room.run(9000);
     await fell();
-    expect(heard).toEqual([{ what: 'felled', who: her.link.me, prey: WORM, xp: 0, why: 'others', beside: 'nestmate' }]);
+    expect(heard).toEqual([{ what: 'felled', who: her.link.me, prey: WORM, generation: 0, xp: 0, why: 'others', beside: 'nestmate' }]);
     await room.run(6000);
     expect([xp(), her.link.profile.tally.felled]).toEqual([before, felled + 1]);
   }, 60_000);
 
   it('she calls and stays: a quarter. She calls and puts her phone down: nothing, whatever her nestmates and her phone go on doing', async () => {
-    for (const [waits, why, xp] of [[8000, 'called', worth / 4], [(MERIT_NUMBERS.idle + 5) * sec, 'others', 0]] as const) {
+    for (const [waits, why, xp] of [[8000, 'called', Math.round(all / 4)], [(MERIT_NUMBERS.idle + 5) * sec, 'others', 0]] as const) {
       const { heard, helps, room, fell, her } = await hunt(), { at } = her.body!;
       her.link.mates.call({ x: at.wx, y: 0, z: at.wz }, WORM);
       await room.run(500);
@@ -233,6 +237,9 @@ describe('what she is told', () => {
     const h = { what: 'felled', who: 'a1', prey: WORM, xp: 80, why: 'beside', beside: 'guardian' };
     expect(readHappened(h)).toEqual(h);
     expect(readHappened({ what: 'felled', who: 'a1', prey: WORM, xp: 80 })).toEqual({ what: 'felled', who: 'a1', prey: WORM, xp: 80 });
+    // Which of those who ever sat in that seat it was may be left out, and is a number if it isn't.
+    expect(readHappened({ ...h, generation: 3 })).toEqual({ ...h, generation: 3 });
+    expect(readHappened({ ...h, generation: '3' })).toBeNull();
     expect(readHappened({ ...h, why: 7 })).toBeNull();
   });
 

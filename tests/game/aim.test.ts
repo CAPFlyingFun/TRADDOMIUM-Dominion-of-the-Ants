@@ -165,8 +165,8 @@ describe('what her jaws close on, of several in reach', () => {
       expect(isPlenty(store.load(first)!.look)).toBe(false);
       // Whatever else is in reach comes first with the crosshair on it, and mostly with it only near that.
       for (const other of loadsNear(store, body.at, [CRUMBS, BITS], 0)) {
-        // It has to be before her as well: then it is hers if it is the one that is marked.
-        if (other.name === first || other.form !== BALL || reach(null, other.name) !== other.name) continue;
+        // It has to be before her as well: then it is hers if it is the one that is marked. And as near as she reaches without stretching for it.
+        if (other.name === first || isPlenty(other.look) || other.form !== BALL || reach(null, other.name) !== other.name || findReach(store, body, mouth, length, most, [], most, { look: null, name: null, last: (name) => name !== other.name })?.load.name !== other.name) continue;
         tried += 1;
         if (reach(down(other.home.wx, other.home.height, other.home.wz)) === other.name) turned += 1;
         expect(reach(null, null, other.name)).toBe(other.name);
@@ -182,7 +182,11 @@ describe('what her jaws close on, of several in reach', () => {
     let had = 0;
     for (const load of soil.slice(0, 60)) {
       const { body, mouth, length } = at(load, heightAt), alone = findReach(store, body, mouth, length, most), better = findReach(store, body, mouth, length, most, [], most, { look: null, name: null, better: true });
-      if (alone !== null && isPlenty(alone.load.look)) had += 1;
+      if (alone !== null && isPlenty(alone.load.look)) {
+        had += 1;
+        // The one that is lit is hers for all that.
+        expect(findReach(store, body, mouth, length, most, [], most, { look: null, name: alone.load.name, better: true })?.load.name).toBe(alone.load.name);
+      }
       expect(better === null || !isPlenty(better.load.look)).toBe(true);
     }
     expect(had).toBeGreaterThan(20);

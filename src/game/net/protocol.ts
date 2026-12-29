@@ -6,7 +6,7 @@
  *
  *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
  *                  walks · for · call · answer · order · done                                       + mates, guards
- *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · no · sorry
+ *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · wild · no · sorry
  *                  mates · called · answer · obeyed · guards                                  + view, correction, clock, mates seen, guards seen
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
@@ -51,11 +51,13 @@ import { sortOf } from '../life/names';
 import { isSchool } from '../school/contract';
 import { readProfile, type Profile } from '../quest/profile';
 import { NO_TRAVEL, type NoTravel } from '../travel/contract';
+import type { Seat } from '../wild/contract';
+import { readSeat, SEATS_AT_ONCE } from '../wild/Wilds';
 import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 15;
+export const PROTOCOL = 16;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -201,6 +203,8 @@ export type HostMessage =
   | { readonly kind: 'sources'; readonly sources: readonly SourceState[] }
   /** How it is with one source now. */
   | { readonly kind: 'source'; readonly source: SourceState }
+  /** What has happened to wild animals (`wild/`): all of it, in parts, after a welcome, and then whatever changes. Whoever isn't named is as in the beginning. */
+  | { readonly kind: 'wild'; readonly seats: readonly Seat[] }
   /**
    * To the phone that walks the ants of this nest: how it is with some of them. `begins`: it has now heard of all of them and
    * walks them from here on, and it is so long since anybody last did, ms of the world's age, or -1: nobody ever has. `over`:
@@ -388,6 +392,8 @@ export function readHostMessage(raw: unknown): HostMessage | null {
       const source = readSource(raw.source);
       return source === null ? null : { kind: 'source', source };
     }
+    case 'wild':
+      return Array.isArray(raw.seats) ? { kind: 'wild', seats: raw.seats.slice(0, SEATS_AT_ONCE).map(readSeat).filter((s) => s !== null) } : null;
     case 'mates':
       return sortOf(raw.nest) !== 'nest' || !Array.isArray(raw.mates) ? null : {
         kind: 'mates', nest: raw.nest as string, ...(isNumber(raw.begins) ? { begins: raw.begins } : {}), ...(raw.over === true ? { over: true as const } : {}), mates: raw.mates.map(readMate).filter((m) => m !== null),
@@ -448,7 +454,7 @@ export const GUARDS_HEAD_BYTES = 5;
 export const GUARDS_SEEN_HEAD_BYTES = 9;
 export const GUARD_BYTES = 4 + POSE_BYTES;
 
-/** The longest JSON a phone may send, in characters. A hello with every setting is about 500. */
+/** The longest JSON a phone may send, in characters. A hello with every setting is about 1,300. */
 export const MAX_TEXT = 4096;
 
 /** Clocks cross the wire as whole milliseconds in 32 bits: 49 days before they wrap. */

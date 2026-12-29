@@ -4,7 +4,7 @@
  *
  * It says only what the animal wants to do. Where it goes is `Fight.ts`, how it looks `insects/worm/`.
  *
- * The numbers are in `data/fight.json`, and those of her bite with her other abilities, in `data/abilities.json`. GAME TUNING, all of them: a real worm is no match for one ant. What is real is how it
+ * What it does is in `data/fight.json`, what it is and how much it can take in `data/creatures.json`, and what her bite does with her other abilities, in `data/abilities.json`. GAME TUNING, all of them: a real worm is no match for one ant. What is real is how it
  * answers: the earthworms under Kauaʻi's leaves (Amynthas) whip from side to side like a snake when they are touched.
  *
  * Pure.
@@ -14,15 +14,16 @@ import fight from '../data/fight.json';
 import type { Living } from '../ants/kinds';
 import { statOf } from '../life/stats';
 import { WORM } from '../settings';
+import { CREATURES } from '../wild/species';
 import type { TorporSpec } from './torpor';
 
 export type PreyId = keyof typeof fight.prey;
 
 export interface PreySpec {
   readonly name: string;
-  /** Points, for one as big as in the species table. */
+  /** Points, for one of level 1 as big as in the species table. What this very one has is `statsOf` (`wild/numbers.ts`). */
   readonly health: number;
-  /** What it teaches her to bring one of that size down. */
+  /** What it teaches her to bring such a one down. */
   readonly xp: number;
   /** Points a second it gets back while nobody bites it. */
   readonly heals: number;
@@ -35,14 +36,16 @@ export interface PreySpec {
   readonly digs: number;
   /** Seconds nothing has hurt it, before it stops on its way. */
   readonly calms: number;
-  /** Seconds it lies in its tunnel before it digs on; and minutes until one that got away or was brought down is there again. How long there is something to eat of it is its food's to say (`data/foods.json`). */
+  /** Seconds it lies in its tunnel before it digs on and is gone for a while (`wild/Wilds.ts`). How long there is something to eat of one that was brought down is its food's to say (`data/foods.json`). */
   readonly rests: number;
-  readonly away: number;
   /** Not used yet (`torpor.ts`). */
   readonly torpor: TorporSpec;
 }
 
-export const PREY = fight.prey as Readonly<Record<PreyId, PreySpec>>;
+export const PREY = Object.freeze(Object.fromEntries((Object.keys(fight.prey) as PreyId[]).map((id) => {
+  const { name, xp, torpor, stats: { health } } = CREATURES[id];
+  return [id, { ...fight.prey[id], name, health: health?.base ?? 0, xp: xp ?? 0, torpor }];
+}))) as unknown as Readonly<Record<PreyId, PreySpec>>;
 export const isPrey = (species: string): species is PreyId => Object.hasOwn(PREY, species);
 /** How many places there are on one of them to bite and to hold on to (`quarry.ts`), by its species. */
 export const PLACES: Readonly<Record<string, number>> = Object.freeze({ earthworm: WORM.joints } satisfies Record<PreyId, number>);
@@ -75,10 +78,10 @@ export class Prey {
   private pain = 0;
   private until: number;
 
-  /** `size`: how many times the one in the species table. `own`: 0..1, so that no two are alike. */
-  constructor(readonly spec: PreySpec, readonly size: number, own: number) {
-    this.most = Math.round(spec.health * size);
-    this.health = this.most;
+  /** `size`: how many times the one in the species table. `own`: 0..1, so that no two are alike. `health`: the most it can have, points. Left out: that of one of level 1. `left`: how much of that it has, 0..1: somebody may have been at it before. */
+  constructor(readonly spec: PreySpec, readonly size: number, own: number, health = spec.health * size, left = 1) {
+    this.most = Math.round(health);
+    this.health = Math.max(1, this.most * Math.min(1, left));
     this.until = spec.thrashes[0] + (spec.thrashes[1] - spec.thrashes[0]) * own;
   }
 

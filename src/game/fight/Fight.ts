@@ -18,7 +18,9 @@
  * SHE CAN CALL FOR HELP (Joshua, 2026-12-26: a hatchling is no match for a worm), before she has bitten it as well (`calledAbout`). Grown nestmates come running
  * (`colony/calls.ts`), hang on to it beside her and bite too, and follow it down its tunnel. What they have to know of it is `hunt`.
  *
- * She fights one at a time. What comes of it the host hears (`fell`, `lies`, `digs`): what she learns, what there is to eat and what is left lying is kept there.
+ * WHICH ONE IT IS, and so how much it can take, follows from its seat and who sits in it (`wild/`): `Earthworm · level 12`. It throws itself about, flees and digs as they all do. One that somebody was at before may still be hurt.
+ *
+ * She fights one at a time. What comes of it the host hears (`fell`, `lives`, `lies`, `digs`): what she learns, what there is to eat, what is left lying and how it is with one that has got away is kept there.
  */
 import * as THREE from 'three';
 import { local, world, type WorldPoint } from '../../engine/world/coords';
@@ -40,13 +42,14 @@ import { packLine } from '../harvest/carcass';
 import type { Remains } from '../harvest/contract';
 import type { Insects } from '../insects/Insects';
 import type { Led } from '../insects/worm/WormView';
-import { WILD } from '../insects/wild';
-import { insectIdOf, insectName, insectParts } from '../life/names';
+import { nameOf as seatOf, WILD } from '../insects/wild';
+import { insectIdOf, insectParts } from '../life/names';
 import type { HomeNest } from '../nest/HomeNest';
 import type { WorldLink } from '../net/link';
 import { TrailPath } from '../trail/path';
 import { BURROW, FIGHT, GRIP, HARVEST, WET_SAND, WORM } from '../settings';
 import { copy, set, v3, type Vec3 } from '../vec';
+import { calledOf, statsOf } from '../wild/numbers';
 import { Burrow } from './Burrow';
 import type { Cause, Hunt } from './contract';
 import { costOf, strain } from './grip';
@@ -84,8 +87,10 @@ export interface FoeNow {
 
 interface Foe {
   readonly id: string;
-  /** As the host knows it. */
+  /** As the host knows it: its seat, and which of those who ever sat there it is. And as it is called on the screen. */
   readonly name: string;
+  readonly generation: number;
+  readonly called: string;
   readonly prey: Prey;
   readonly at: { wx: number; wz: number };
   height: number;
@@ -133,8 +138,7 @@ const MOST = 12;
 
 /** An animal's name, from its number among the insects. Null: it isn't one that can be fought. */
 function nameOf(id: string): string | null {
-  const parts = /^([a-z-]+):(-?\d+),(-?\d+):(\d+)$/.exec(id);
-  return parts === null || !isPrey(parts[1]) ? null : insectName(parts[1], Number(parts[2]), Number(parts[3]), Number(parts[4]));
+  return isPrey(id.split(':')[0]) ? seatOf(id) : null;
 }
 
 export class Fight {
@@ -461,13 +465,13 @@ export class Fight {
   }
 
   /** Her bite, or that of somebody who helps her. When nothing is left of it the host is told, whoever did the last one, and says what that was worth to her (`merit/`). */
-  private wound({ prey, name }: Foe, points: number, place: number): void {
+  private wound({ prey, name, generation }: Foe, points: number, place: number): void {
     if (prey.health <= 0) return;
     this.fought = 0;
     prey.bite(points, place);
     if (prey.health > 0) return;
     this.holds.clear();
-    this.options.link.ask({ ask: 'fell', prey: name, size: Number(prey.size.toFixed(3)) });
+    this.options.link.ask({ ask: 'fell', prey: name, generation });
   }
 
   // ---- Nestmates ----------------------------------------------------------------------
@@ -599,15 +603,16 @@ export class Fight {
 
   /** Bitten for the first time. False: there is nothing to fight. */
   private meet(id: string): boolean {
-    const { insects } = this.options, c = insects.find(id), name = nameOf(id);
-    if (c === null || name === null || !isPrey(c.species)) return false;
+    const { insects, link } = this.options, c = insects.find(id), name = nameOf(id), who = name === null ? null : link.wild.who(name, link.settings.now);
+    // The seat can be somebody else's since the last frame, and the one she sees is only still there until the next.
+    if (c === null || name === null || who === null || who.generation !== c.generation || !isPrey(c.species)) return false;
     this.leave();
     this.search = null;
     if (this.called !== id) this.whys.clear();
     this.called = null;
     this.fallen = null;
-    const size = sizeRatio(c, WILD[c.species]);
-    this.foe = { id, name, prey: new Prey(PREY[c.species], size, c.phase), at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, far: [], seeks: false, step: 0, deep: -Infinity };
+    const { generation } = who, size = sizeRatio(c, WILD[c.species]), prey = new Prey(PREY[c.species], size, c.phase, statsOf(who).health, link.wild.leftOf(name, link.worldMs()));
+    this.foe = { id, name, generation, called: calledOf(who), prey, at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, far: [], seeks: false, step: 0, deep: -Infinity };
     this.plan(this.foe);
     return true;
   }
@@ -721,7 +726,7 @@ export class Fight {
       return;
     }
     if (prey.mood === 'away' || (prey.mood === 'rests' && way === null) || insects.find(foe.id) === null) {
-      insects.away(foe.id, prey.spec.away * 60);
+      this.spare(foe, true);
       this.foe = null;
       this.quiet = 0;
       return;
@@ -733,11 +738,11 @@ export class Fight {
   }
 
   /** It lies still now: from here on it is what is left of an animal. */
-  private layDown({ id, name, prey }: Foe): void {
+  private layDown({ id, name, called, prey }: Foe): void {
     const { insects, carcasses } = this.options, line = insects.worms.lineOf(id);
     if (line !== null) carcasses.lay({ name, size: Number(prey.size.toFixed(3)), line: packLine(line) }, id);
-    insects.away(id, prey.spec.away * 60);
-    this.fallen = { name: prey.spec.name, most: prey.most, left: Math.max(0, FIGHT.shows - HARVEST.rests) };
+    insects.away(id);
+    this.fallen = { name: called, most: prey.most, left: Math.max(0, FIGHT.shows - HARVEST.rests) };
     this.foe = null;
     this.quiet = 0;
   }
@@ -766,12 +771,21 @@ export class Fight {
 
   /** It is let go of: another one is bitten, or she is far away. */
   private leave(): void {
-    const { foe, options: { insects } } = this;
+    const { foe } = this;
     if (foe === null) return;
     if (foe.prey.mood === 'dead') this.layDown(foe);
-    else if (foe.deep >= 0) insects.away(foe.id, foe.prey.spec.away * 60);
-    else insects.lead(foe.id, null);
+    else this.spare(foe, foe.deep >= 0);
     this.foe = null;
+  }
+
+  /** It lives, and the host hears how much of it is left, and that nobody hangs on it any more. `gone`: it is under the ground, and nobody meets it for a while. Else it goes about where it is, hurt as it is. */
+  private spare({ id, name, generation, prey }: Foe, gone: boolean): void {
+    const { insects, link } = this.options;
+    if (prey.mood !== 'dead') link.ask({ ask: 'lives', prey: name, generation, left: prey.health / prey.most, gone });
+    // She herself comes off it by what she feels of it (`hang`). Of the others nobody would say anything, and their places on it would be taken for good.
+    this.holds.clear(link.me);
+    if (gone) insects.away(id);
+    else insects.lead(id, null);
   }
 
   // ---- What she is told ----------------------------------------------------------------
@@ -782,7 +796,7 @@ export class Fight {
       this.shown = null;
       return;
     }
-    const name = foe?.prey.spec.name ?? (fallen as NonNullable<typeof fallen>).name, most = foe?.prey.most ?? (fallen as NonNullable<typeof fallen>).most, health = Math.ceil(foe?.prey.health ?? 0);
+    const name = foe?.called ?? (fallen as NonNullable<typeof fallen>).name, most = foe?.prey.most ?? (fallen as NonNullable<typeof fallen>).most, health = Math.ceil(foe?.prey.health ?? 0);
     if (shown === null || shown.health !== health || shown.most !== most || shown.name !== name) this.shown = { name, health, most };
   }
 

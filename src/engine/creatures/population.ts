@@ -57,6 +57,23 @@
  * added. `drawLengthMm` says what the distribution is and why it is not
  * uniform.
  *
+ * ─── who, when somebody has died ─────────────────────────────────────
+ *
+ * AN ID IS A SEAT, NOT A LIFE. `earthworm:12,-7:3` says that a worm
+ * lives there; one that is brought down leaves the seat to the next.
+ * Which of them sits in it now is the owner's to know (`generationOf`,
+ * by default the first, 0, everywhere), and all this file does with the
+ * answer is to turn that one creature's own questions to another part of
+ * the hash: somebody else, elsewhere in the same cell, of another
+ * length. Nobody else in the cell so much as moves, and generation 0 is
+ * to the last bit who was always there.
+ *
+ * A SEAT IS NEVER LOST TO THE SEA. Somebody new whose own spot is under
+ * water comes up where the first one did, and there is ground there, for
+ * somebody lived there. Skipped like one of the first generation the id
+ * would be empty for good, and a shore that is hunted on would have
+ * fewer worms with every one that dies.
+ *
  * NOTHING AT SEA. A creature whose spot the habitat calls sea or whose
  * ground is below sea level is not generated — the id it would have had
  * is skipped, not reused, so the ids of the rest do not shift when the
@@ -89,6 +106,10 @@ export interface PopulateCreaturesOptions {
   readonly normalAt?: (at: WorldPoint) => PlantVector;
   /** The renderer's blended cell normal, when a streamed flora world supplies one. */
   readonly cellNormalAt?: (at: WorldPoint) => PlantVector;
+  /** Which of those who ever had this id is there now: 0 the first (the header). Absent: the first, everywhere. */
+  readonly generationOf?: (id: string) => number;
+  /** Only the creature of this id, for a seat that is taken anew. The cell is otherwise as it was, so the answer is the one the whole cell would give. */
+  readonly only?: string;
 }
 
 /** A cell is 16 m square: 256 m², 0.0256 ha. The unit the table's densities are multiplied by. */
@@ -118,6 +139,12 @@ const CELL_Q = 0xfff0;
 const Q = Object.freeze({ site: 0, r: 1, theta: 2, height: 3, heading: 4, phase: 5, hunger: 6, fatigue: 7, length: 8 });
 /** Per-site questions. */
 const SQ = Object.freeze({ x: 0, z: 1, plant: 2 });
+
+/** A cell's salt for a species. The seed enters every hash through it, the way the objects do it. */
+const saltOf = (species: CreatureId, seed: number): number => SPECIES_SALT[species] ^ (Math.imul(seed | 0, 0x9e37_79b1) | 0);
+
+/** Where creature `n`'s own questions begin. For the first who sat there it is where it always was. */
+const ownSalt = (salt: number, n: number, generation: number): number => (salt ^ Math.imul(generation | 0, 0x5bd1_e995)) + n * 16;
 
 /**
  * HOW LONG THIS ONE IS: a body length in millimetres, drawn from the
@@ -149,7 +176,7 @@ const SQ = Object.freeze({ x: 0, z: 1, plant: 2 });
  * (`speciesProblems` refuses both), answers with a length inside the
  * range rather than a NaN body.
  */
-export function drawLengthMm(species: CreatureSpecies, u01: number): number {
+export function drawLengthMm(species: Pick<CreatureSpecies, 'lengthMm' | 'lengthRangeMm'>, u01: number): number {
   const lo = species.lengthRangeMm[0];
   const hi = species.lengthRangeMm[1];
   const cited = species.lengthMm;
@@ -160,6 +187,16 @@ export function drawLengthMm(species: CreatureSpecies, u01: number): number {
   if (!Number.isFinite(k) || k < 0) return Math.min(hi, Math.max(lo, cited));
   const u = Number.isFinite(u01) ? Math.min(1, Math.max(0, u01)) : 0.5;
   return Math.min(hi, Math.max(lo, lo + (hi - lo) * Math.pow(u, k)));
+}
+
+/**
+ * How long creature `n` of a cell is, from its address alone: the very
+ * draw `populateCreatures` makes, for somebody who has no ground, no
+ * habitat and no plants to generate the cell with — a server that wants
+ * to know how much there is to a worm it has only been told the name of.
+ */
+export function lengthMmAt(species: CreatureSpecies, seed: number, cell: ObjectCellId, n: number, generation = 0): number {
+  return drawLengthMm(species, stableHash(cell.cx, cell.cz, ownSalt(saltOf(species.id, seed), n, generation) + Q.length));
 }
 
 /**
@@ -230,9 +267,7 @@ export function populateCreatures(
   const key = cellKey(cell);
   const cx = cell.cx;
   const cz = cell.cz;
-  // The seed enters every hash through the salt, the way the objects do it.
-  const seedSalt = Math.imul(options.seed | 0, 0x9e37_79b1) | 0;
-  const salt = SPECIES_SALT[species.id] ^ seedSalt;
+  const salt = saltOf(species.id, options.seed);
 
   // FIVE SAMPLES: the centre, then the quarter-points NW, NE, SW, SE.
   const q = CELL_SPAN * 0.25;
@@ -287,8 +322,8 @@ export function populateCreatures(
   const under = species.burrow === null ? 0 : unitsOfMm(species.burrow.underMm);
   const out: CreatureState[] = [];
 
-  for (let n = 0; n < count; n += 1) {
-    const base = salt + n * 16;
+  /** Where the one whose questions begin at `base` comes into the world: its site, the way from there, the spot and the ground. Null: there is none. */
+  const spotOf = (base: number): { readonly s: number; readonly theta: number; readonly at: WorldPoint; readonly ground: number } | null => {
     const s = Math.floor(stableHash(cx, cz, base + Q.site) * sites);
     // Thrown about the site: uniform over the disc, never all at one radius.
     const r = scatter * Math.sqrt(stableHash(cx, cz, base + Q.r));
@@ -298,17 +333,29 @@ export function populateCreatures(
     // Born inside its own cell, so two cells never share a creature.
     wx = Math.min(origin.wx + CELL_SPAN - 1e-6, Math.max(origin.wx + 1e-6, wx));
     wz = Math.min(origin.wz + CELL_SPAN - 1e-6, Math.max(origin.wz + 1e-6, wz));
+    const at = world(wx, wz);
+
+    // NOTHING AT SEA, and nothing under it.
+    const ground = options.groundAt(at);
+    if (!Number.isFinite(ground) || ground < SEA_LEVEL) return null;
+    return options.habitatAt(at).kind === 'sea' ? null : { s, theta, at, ground };
+  };
+
+  for (let n = 0; n < count; n += 1) {
+    const id = `${species.id}:${key}:${n}`;
+    if (options.only !== undefined && options.only !== id) continue;
+    const generation = options.generationOf?.(id) ?? 0;
+    const base = ownSalt(salt, n, generation);
+    // Its own spot, or the first one's (the header, "a seat is never lost to the sea").
+    const spot = spotOf(base) ?? (generation === 0 ? null : spotOf(ownSalt(salt, n, 0)));
+    if (spot === null) continue;
+    const { s, theta, ground } = spot;
     // Keep the state position in sync with any host-surface correction below.
     // Host placement moves the point away from the plant's foot; creating this
     // value once and then only updating the scalar coordinates leaves the
     // creature's `at` (and every finder/pick consumer of it) at the old
     // ground-site position.
-    let at = world(wx, wz);
-
-    // NOTHING AT SEA, and nothing under it.
-    const ground = options.groundAt(at);
-    if (!Number.isFinite(ground) || ground < SEA_LEVEL) continue;
-    if (options.habitatAt(at).kind === 'sea') continue;
+    let { at } = spot;
 
     let height: number;
     let up: PlantVector | undefined;
@@ -330,9 +377,7 @@ export function populateCreatures(
         });
         const plantGround = options.groundAt(plant.at);
         const baseGround = Number.isFinite(plantGround) ? plantGround : ground;
-        wx = plant.at.wx + surface.point.x;
-        wz = plant.at.wz + surface.point.z;
-        at = world(wx, wz);
+        at = world(plant.at.wx + surface.point.x, plant.at.wz + surface.point.z);
         height = baseGround + surface.point.y;
         up = surface.normal;
         heading = headingOn(surface.normal, surface.tangent);
@@ -347,7 +392,8 @@ export function populateCreatures(
     }
 
     const creature = newCreature({
-      id: `${species.id}:${key}:${n}`,
+      id,
+      generation,
       species: species.id,
       cellKey: key,
       at,

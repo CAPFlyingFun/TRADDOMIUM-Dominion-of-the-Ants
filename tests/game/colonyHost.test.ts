@@ -309,7 +309,7 @@ it('a host that nobody ever came to has nothing to write down of any nest', () =
 describe('a dead animal and those who cut it up', () => {
   it('is one and the same for her and her nestmates: what one of them has, no other gets, and the store counts each piece once', async () => {
     const { room, her } = await solo(), { mates } = her.link, dead = 'i:earthworm:1593.-572.1', most = FOODS.meat.holds, hold = HOLD as unknown as WireHold;
-    her.link.ask({ ask: 'fell', prey: dead, size: 1 });
+    her.link.ask({ ask: 'fell', prey: dead });
     await room.run(100);
     const stock = (room.host as unknown as { keeper: { stock: Stock } }).keeper.stock, pieces = () => [...her.link.things.values()].filter((t) => t.piece !== undefined);
     const cut = (n: number): void => mates.ask(mateName(NEST, n), { ask: 'cut', from: dead, along: 0.1 * n, hold });

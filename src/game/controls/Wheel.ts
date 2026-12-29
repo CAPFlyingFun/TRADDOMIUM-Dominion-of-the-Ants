@@ -247,7 +247,8 @@ export class Wheel {
     for (const [id, b] of this.fars) b.classList.toggle('is-there', id === far);
     const say = (tag: string, words: string): void => { (this.middle.querySelector(tag) as HTMLElement).textContent = words; };
     const { said } = this;
-    say('b', to !== null ? NAMES[RING[to]] : said !== '' ? '' : target === null ? 'No target' : target.title);
+    // What it is, and under it how strong: beside each other there is no room for both.
+    say('b', to !== null ? NAMES[RING[to]] : said !== '' ? '' : target === null ? 'No target' : target.title.replace(' · ', '\n'));
     say('span', to !== null ? no[to] || heard : said !== '' ? said : heard);
     say('i', to !== null ? '' : held !== null ? 'Slide to one' : 'Close');
   }

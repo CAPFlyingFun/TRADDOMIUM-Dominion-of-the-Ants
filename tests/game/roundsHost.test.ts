@@ -1,8 +1,11 @@
 /** The quests that come again, through the real host: what counts for them and what doesn't, that each pays once and each player for her own part, and every way anybody might think of to get paid for nothing. */
 import { describe, expect, it } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
+import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import { dewAt, DEW_APART } from '../../src/game/forage/dew';
+import type { Stock } from '../../src/game/forage/Stock';
 import { pieceName } from '../../src/game/harvest/contract';
+import { hasPrey } from '../../src/game/insects/wild';
 import { putIn } from '../../src/game/life/crop';
 import { newLife, xpFor } from '../../src/game/life/life';
 import { insectName, sourceName } from '../../src/game/life/names';
@@ -15,9 +18,14 @@ import { MOST_ROUNDS, newProfile, type Profile, type RoundState } from '../../sr
 import type { Passed, Quester } from '../../src/game/quest/deeds';
 import { QuestKeeper } from '../../src/game/quest/QuestKeeper';
 import { landmarkOf, WORLD_QUESTS } from '../../src/game/quest/quests';
-import { boardOf, BOARDS, payOf, questOfRound, turnsAt, type RoundLayer, type RoundQuest } from '../../src/game/quest/rounds';
+import { journalOf } from '../../src/game/quest/journal';
+import { boardOf, BOARDS, payOf, questOfRound, TEMPLATES, turnsAt, type RoundLayer, type RoundQuest } from '../../src/game/quest/rounds';
 import { BEFORE } from '../../src/game/school/contract';
+import type { WorldSettings } from '../../src/game/settings';
 import { BEACONS } from '../../src/game/travel/beacons';
+import { beingOf } from '../../src/game/wild/being';
+import { xpOf } from '../../src/game/wild/numbers';
+import type { Wilds } from '../../src/game/wild/Wilds';
 import { REGIONS } from '../../src/game/world/regions';
 import { beside, seed, Talk, type Player } from './questRig';
 
@@ -32,11 +40,12 @@ interface Start {
   readonly open?: number;
   readonly profile?: Partial<Profile>;
   readonly options?: HostOptions;
+  readonly settings?: Partial<WorldSettings>;
 }
 
 /** A world in this round, with everybody at home in it and through with the introduction. */
-function world_(round: number, { players = ['p-anna'], nest = 'n:0', room = false, open = 0, profile = {}, options = {} }: Start = {}): { w: Talk; all: Player[]; a: Player } {
-  const w = new Talk({ bornAs: 1, ...(room ? { alone: false } : {}), ...options }), all = players.map((p) => w.join(p, 'worker', nest)), site = siteOf(nest)!;
+function world_(round: number, { players = ['p-anna'], nest = 'n:0', room = false, open = 0, profile = {}, options = {}, settings = {} }: Start = {}): { w: Talk; all: Player[]; a: Player } {
+  const w = new Talk({ bornAs: 1, ...(room ? { alone: false } : {}), ...options }, { requireTutorial: 0, ...settings }), all = players.map((p) => w.join(p, 'worker', nest)), site = siteOf(nest)!;
   w.run(0.2);
   const saved = w.save() as unknown as { at: number; bornAt: number; people: { profile: Profile; life: { level: number; xp: number; firsts: string[] } }[] };
   saved.bornAt = saved.at - round * LONG - 1000;
@@ -287,18 +296,21 @@ describe('going somewhere for one', () => {
 describe('hunting for one', () => {
   const worm = (n: number): string => insectName('earthworm', 9, -4, n);
   /** She bites it so often, or somebody else does, and it is dead. */
-  const falls = (w: Talk, p: Player, prey: string, { hers = 12, theirs = 0 } = {}): void => {
-    const { merits } = w.host as unknown as { merits: Merits }, her = { id: p.own.life.name, kind: 'player' as const }, at = world(HOME.wx + 40, HOME.wz);
+  const falls = (w: Talk, p: Player, prey: string, { hers = 12, theirs = 0, generation = 0 } = {}): void => {
+    // The book the host keeps of this very one, and not of whoever sat there before it (`wild/`).
+    const { merits } = w.host as unknown as { merits: Merits }, on = (w.host as unknown as { which(name: string): string }).which(prey), her = { id: p.own.life.name, kind: 'player' as const }, at = world(HOME.wx + 40, HOME.wz);
     p.put(at);
     for (let i = 0; i < Math.max(hers, theirs); i += 1) {
-      if (i < hers) merits.bit(her, prey, 5, at, w.t);
-      if (i < theirs) merits.bit({ id: 'c:n:0:1', kind: 'nestmate' }, prey, 5, at, w.t);
+      if (i < hers) merits.bit(her, on, 5, at, w.t);
+      if (i < theirs) merits.bit({ id: 'c:n:0:1', kind: 'nestmate' }, on, 5, at, w.t);
       (p.own as unknown as { handsAt: number }).handsAt = w.t;
       w.run(1);
     }
-    p.ask({ ask: 'fell', prey, size: 1 });
+    p.ask({ ask: 'fell', prey, generation });
     w.run(0.2);
   };
+  /** What there is to learn from the first one who sits there, by its level and its size. */
+  const worth = (w: Talk, prey: string): number => Math.round(xpOf(beingOf(WORLD_SEED, prey, 0, w.host.rules)!));
 
   it('goes by animals she brought down herself, each once, and not by what others did while she stood by', () => {
     const q = roundOf('something-big', 'local', 'n:0'), { w, a } = world_(q.round);
@@ -308,7 +320,7 @@ describe('hunting for one', () => {
     falls(w, a, worm(1));
     expect(paidFor(a, 'something-big')).toEqual([payOf(q.share, LEVEL)]);
     // What the animal itself is worth is paid as ever, and apart from that.
-    expect(learned(a) - before).toBe(payOf(q.share, LEVEL) + 80);
+    expect(learned(a) - before).toBe(payOf(q.share, LEVEL) + worth(w, worm(1)));
     falls(w, a, worm(2));
     expect(paidFor(a, 'something-big')).toHaveLength(1);
   });
@@ -322,6 +334,53 @@ describe('hunting for one', () => {
     falls(w, a, worm(2));
     expect([paidFor(a, 'all-of-us').length, paidFor(a, 'something-big').length]).toEqual([1, 1]);
     expect(a.own.profile.tally).toMatchObject({ felled: 2, together: 1 });
+  });
+
+  it('one that came again is another one, and counts again; the same one never does, however often it is said', () => {
+    // So far nobody is asked for more than one. Here it is two.
+    const big = TEMPLATES.find((t) => t.id === 'something-big') as { count: readonly [number, number] }, once = big.count;
+    big.count = [2, 2];
+    try {
+      const q = roundOf('something-big', 'local', 'n:0'), { w, a } = world_(q.round, { settings: { wildWait: 0.1 } }), { wild, keeper: { stock } } = w.host as unknown as { wild: Wilds; keeper: { stock: Stock } }, on = worm(1);
+      falls(w, a, on);
+      expect(find(a, q)).toMatchObject({ done: 1, counted: [`${on}~0`] });
+      const had = learned(a);
+      for (const generation of [0, 1, 0]) a.ask({ ask: 'fell', prey: on, generation });
+      w.run(1);
+      expect([find(a, q)?.done, a.own.profile.tally.felled, learned(a)]).toEqual([1, 1, had]);
+      // Nothing is left of it, its time is up, and somebody else lives there.
+      stock.take(on, 1e4, w.host.worldMs(w.t));
+      w.run(100);
+      expect(wild.generationOf(on)).toBe(1);
+      const before = learned(a), next = Math.round(xpOf(beingOf(WORLD_SEED, on, 1, w.host.rules)!));
+      falls(w, a, on, { generation: 1 });
+      expect([paidFor(a, 'something-big'), a.own.profile.tally.felled, learned(a) - before]).toEqual([[payOf(q.share, LEVEL)], 2, payOf(q.share, LEVEL) + next]);
+      expect(a.heard.flatMap((h) => (h.what === 'felled' ? [[h.prey, h.generation]] : []))).toEqual([[on, 0], [on, 1]]);
+    } finally {
+      big.count = once;
+    }
+  });
+
+  it('is asked only where there is anything to hunt: a world set to have no worms has other quests, and what she had begun waits', () => {
+    const q = roundOf('something-big', 'local', 'n:0'), { w, a } = world_(q.round), board = (wild: boolean): string[] => boardOf('local', 'n:0', q.round, wild).map((b) => b.name), sets = (settings: Partial<WorldSettings>): void => { a.say({ kind: 'settings', settings }); w.run(0.2); };
+    a.ask({ ask: 'take', quest: q.name });
+    expect(find(a, q)).toMatchObject({ took: true, done: 0 });
+    sets({ wildWorms: 0 });
+    // Her journal says so too: the same rule, asked with the same settings.
+    const shown = (): string[] => journalOf(a.own.profile, 'n:0', { round: q.round, region: '', level: LEVEL, wild: hasPrey(w.host.rules) }).quests.flatMap((r) => (r.again?.place !== undefined && !r.finished ? [r.id] : []));
+    expect(shown()).toEqual(board(false));
+    expect(shown()).not.toContain(q.name);
+    // What stands there instead is hers at once, and not only when the round turns.
+    const [instead] = board(false).filter((name) => !board(true).includes(name));
+    a.ask({ ask: 'take', quest: instead });
+    expect(rounds(a).map((r) => r.id)).toContain(instead.split('/')[0]);
+    // And none of them at all, or a few again.
+    sets({ wildWorms: 1, wildMany: 0 });
+    expect(shown()).not.toContain(q.name);
+    sets({ wildMany: 0.1 });
+    expect(shown()).toContain(q.name);
+    falls(w, a, worm(1));
+    expect(paidFor(a, 'something-big')).toEqual([payOf(q.share, LEVEL)]);
   });
 
   it('is never asked in a room, where there are no wild insects', () => {

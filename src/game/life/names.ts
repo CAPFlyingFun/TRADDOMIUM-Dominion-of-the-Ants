@@ -63,6 +63,9 @@ export function insectIdOf(name: string): string | null {
   return p === null ? null : `${p.species}:${p.cx},${p.cz}:${p.n}`;
 }
 
+/** One of those who ever sat in a seat (`wild/`), for whatever is remembered of that one and not of whoever comes after it. Nobody goes by such a name, and no phone ever says one: it is only compared. */
+export const oneOf = (name: string, generation: number): string => `${name}~${generation}`;
+
 /** What a source's name says, or null when it is no source's. */
 export function sourceParts(name: string): { readonly of: string; readonly x: number; readonly z: number; readonly i: number } | null {
   if (sortOf(name) !== 'source') return null;

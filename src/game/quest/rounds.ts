@@ -15,7 +15,8 @@
  * profile then (`RoundState`) and stays hers when the round turns or she leaves the region. No more than `late` of those are kept, and what she
  * only began by the way, going past a drop or a place, is let go of before anything she said she is at.
  *
- * NOBODY IS ASKED FOR WHAT CAN'T BE DONE. Where there are no wild insects, which is wherever there are others so far, nothing `wild` is asked.
+ * NOBODY IS ASKED FOR WHAT CAN'T BE DONE. Where there is nothing to hunt, which is wherever there are others so far and in a world that is set to have no worms (`hasPrey`),
+ * nothing `wild` is asked, and what she has begun of it waits until there is.
  * `grows`: something sweet that is got at on foot is near the nests of some regions, and grass with ripe seeds near those of the others
  * (`oil`; `tests/game/rounds.test.ts` looks at the real ground). And whoever has discovered all there is isn't sent to discover more.
  *
@@ -154,7 +155,7 @@ export function questOfRound({ id, place, round }: Pick<RoundState, 'id' | 'plac
   return is === undefined || !isOf(is.layer, place) ? null : asked(is, place, round);
 }
 
-/** What stands on the board of this nest or this region in this round. `wild`: there are wild insects in this world. */
+/** What stands on the board of this nest or this region in this round. `wild`: there is something to hunt in this world. */
 export function boardOf(layer: RoundLayer, place: string, round: number, wild: boolean): readonly RoundQuest[] {
   const grows = growsIn(layer === 'local' ? homeOf(place).region : place), here = TEMPLATES.filter((t) => t.layer === layer && (wild || t.wild !== true) && (t.grows ?? grows) === grows);
   const own = numberOf(place) ^ WORLD_SEED, last = new Map<string, number>();
@@ -213,7 +214,7 @@ export function goingOf(profile: Profile, { round, home, region, wild }: Whereab
   const boards = [...boardOf('local', home, round, wild), ...(regionOf(region) === null ? [] : boardOf('regional', region, round, wild))];
   const hers = profile.rounds.flatMap((state): Going[] => {
     const quest = questOfRound(state);
-    return quest === null ? [] : [{ quest, state, late: !boards.some((b) => b.name === quest.name) }];
+    return quest === null || (!wild && quest.is.wild === true && state.status === 'open') ? [] : [{ quest, state, late: !boards.some((b) => b.name === quest.name) }];
   });
   const there = boards.flatMap((quest): Going[] => {
     const mine = hers.find((h) => h.quest.name === quest.name);

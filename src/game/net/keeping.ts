@@ -3,12 +3,13 @@
  * together or not at all. Those who are away don't change, so their pieces are only written when one of them has come or gone.
  *
  *   room        who made it, its settings, and those who are here
- *   things      what was moved, and what was eaten from
+ *   things      what was moved, what was eaten from, and what has happened to wild animals
  *   away.0..15  everybody else, by the number in her name
  *
  * WHAT IT WEIGHS, in letters: somebody new 700, somebody who has played for some hours 1,600, one who has found and finished
- * all there is 7,000; a thing 88, so 4,000 of them 350,000. The heaviest piece there can be, with 1,000 players who have all done
- * everything, is about 450,000. A full room is 2 MB, or 7.5 of such players.
+ * all there is 7,000; a thing 88, so 4,000 of them 350,000; a wild animal that anything has happened to 50 to 110, so 2,000 of them
+ * 215,000 at the most. The heaviest piece there can be is about 600,000, and one with 1,000 players who have all done everything
+ * 450,000. A full room is 2 MB, or 7.5 of such players.
  *
  * Pure. The server runs this file.
  */
@@ -21,8 +22,8 @@ const partOf = (id: string): string => `away.${(Number(id.slice(1)) || 0) % AWAY
 export const PIECES: readonly string[] = ['room', 'things', ...Array.from({ length: AWAY }, (_, i) => `away.${i}`)];
 
 /** `isHere`: is the one of this id here? `away`: those who are away as well. */
-export function toPieces({ things, sources, people, ...room }: RoomSave, isHere: (id: string) => boolean, away: boolean): Record<string, string> {
-  const out: Record<string, string> = { room: JSON.stringify({ ...room, people: people.filter((p) => isHere(p.id)) }), things: JSON.stringify({ things, sources }) };
+export function toPieces({ things, sources, wild, people, ...room }: RoomSave, isHere: (id: string) => boolean, away: boolean): Record<string, string> {
+  const out: Record<string, string> = { room: JSON.stringify({ ...room, people: people.filter((p) => isHere(p.id)) }), things: JSON.stringify({ things, sources, wild }) };
   if (!away) return out;
   const parts = new Map<string, RoomSave['people'][number][]>(PIECES.slice(2).map((name) => [name, []]));
   for (const p of people) if (!isHere(p.id)) parts.get(partOf(p.id))?.push(p);

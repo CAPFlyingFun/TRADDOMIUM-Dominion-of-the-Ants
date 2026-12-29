@@ -89,6 +89,8 @@ export interface PhoneOptions {
   readonly speciesId?: SpeciesId;
   readonly settings?: Partial<WorldSettings>;
   readonly net?: Partial<NetworkConditions>;
+  /** What her phone's own clock says when the room's says that, ms. Left out: the same. */
+  readonly clock?: (t: number) => number;
 }
 
 export class Phone {
@@ -113,7 +115,7 @@ export class Phone {
     this.link = new HostedLink({
       identity: { playerId: player, name: options.name ?? player, kind: this.kind, speciesId: options.speciesId },
       settings: { ...OUTSIDE, ...options.settings },
-      solo: false, now: () => room.t, random: seededRandom(seed), dial: () => this.dial(seed + 77), onOver: () => {
+      solo: false, now: () => options.clock?.(room.t) ?? room.t, random: seededRandom(seed), dial: () => this.dial(seed + 77), onOver: () => {
         this.over = true;
       },
     });

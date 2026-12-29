@@ -71,6 +71,7 @@ import { placesOf, type Aim } from '../guide/aims';
 import { FOOD_NAMES, Guide, type Prey } from '../guide/Guide';
 import { MarkView } from '../guide/MarkView';
 import { Insects, type InsectsOptions } from '../insects/Insects';
+import { hasPrey } from '../insects/wild';
 import { seePast } from '../insects/worm/skin';
 import { Maps, type Below } from '../map/Maps';
 import type { Neighbour } from '../map/marks';
@@ -109,6 +110,7 @@ import { BeaconView } from '../travel/BeaconView';
 import { NO_TRAVEL } from '../travel/contract';
 import { FOUGHT_MS, knownTo, whyNot } from '../travel/travel';
 import { copy, set, v3, type Vec3 } from '../vec';
+import { calledOf } from '../wild/numbers';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
@@ -432,6 +434,7 @@ export class World {
     this.insects = link.status.state !== 'solo' ? null : new Insects({
       ...this.wildGround, seed: WORLD_SEED, rung: mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL), dotsAt: this.dotsAt,
       still: new CombinedSurface(this.detail, this.detail.still), lying: new CombinedSurface(NO_GROUND, this.detail.still), nest: () => ({ at: this.home.nest.at, radius: this.home.nest.plan.mound.radius }), bump: (solids) => this.detail.setMoving(solids),
+      who: { get changes() { return link.wild.changes; }, generationOf: (name) => link.wild.generationOf(name), isIn: (name) => link.wild.isIn(name, link.worldMs()) }, settings: () => link.settings.now,
     });
     if (this.insects !== null) this.scene.add(this.insects.group);
     const { insects } = this;
@@ -889,14 +892,18 @@ export class World {
 
   /** Is there something near that she had better not go up to by herself? */
   private mindDanger(dt: number, length: number): void {
-    const { insects, danger, body, fight, home: { nest } } = this;
+    const { insects, danger, body, fight, home: { nest }, options: { link } } = this;
     danger.gone += dt;
     danger.wait -= dt;
     if (insects === null || danger.wait > 0) return;
     danger.wait = DANGER_EVERY;
     const { sees } = COLONY_NUMBERS.call, near = this.under ? null : dangerNear(insects, body.at, body.height, length, sees);
     if (near !== null) danger.gone = 0;
-    if (near !== null || danger.gone > DANGER_FOR) danger.near = near;
+    if (near !== null || danger.gone > DANGER_FOR) {
+      const who = near === null ? null : link.wild.who(near.name, link.settings.now);
+      // How strong it is she had better know before she goes for it.
+      danger.near = near === null || who === null ? near : { ...near, what: calledOf(who) };
+    }
     // One of hers looks for trouble, and there it is.
     if (danger.near !== null && danger.near.far < ORDERS.prowls && fight?.hunt === null && (this.guards.prowls || this.colony.prowls)) fight.calledAbout(danger.near.name, 'prowls');
     danger.home = this.under ? null : dangerNear(insects, nest.at, nest.base + nest.plan.mound.height, length, COLONY_NUMBERS.ranges.far);
@@ -1005,7 +1012,7 @@ export class World {
 
   /** Made anew only when something in it has changed. */
   private herJournal(): Journal {
-    const { journalFrom: from, options: { link } } = this, { profile, life: { home, level } } = link, here = hereNow(from.here, this.body.at, link.worldMs(), level, link.status.state === 'solo');
+    const { journalFrom: from, options: { link } } = this, { profile, life: { home, level } } = link, here = hereNow(from.here, this.body.at, link.worldMs(), level, link.status.state === 'solo' && hasPrey(link.settings.now));
     if (this.journal === null || from.profile !== profile || from.home !== home || from.here !== here) {
       this.journal = journalOf(profile, homeOf(home).name, here);
       Object.assign(from, { profile, home, here });

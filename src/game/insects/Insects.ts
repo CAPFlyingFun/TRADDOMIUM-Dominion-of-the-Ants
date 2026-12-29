@@ -9,6 +9,9 @@
  * (`GroundDetail.setMoving`).
  *
  * Two simulations, because a fly sits on whatever lies on top (a pebble, a dead leaf) and the others go by the ground itself.
+ *
+ * WHO OF THEM SITS WHERE is the host's to say (`wild/Wilds.ts`, `InsectsOptions.who`). One that was brought down or has got away isn't about, though the engine goes on with it and it keeps its place among the nearest; and where somebody new
+ * has come, the engine makes that one, in every square there is just now, near her or not. Nothing of it is remembered here, so nobody is somebody else because she walked off and came back.
  */
 import * as THREE from 'three';
 import type { Assets } from '../../engine/assets/assets';
@@ -27,7 +30,7 @@ import { SolidList } from '../ground/solidBox';
 import { newHit, type SurfaceWorld } from '../ground/surface';
 import { INSECT_DETAIL } from '../settings';
 import { Seats } from './seats';
-import { awayFromNest, disturbanceOf, onNest, SITTING, WILD, WILD_IDS, type Ground, type Passer } from './wild';
+import { awayFromNest, disturbanceOf, manyOf, nameOf, onNest, SITTING, WILD, WILD_IDS, wildOf, type Ground, type HowMany, type Passer, type Wild } from './wild';
 import { Underway } from './worm/underway';
 import { WormView, type Led } from './worm/WormView';
 
@@ -50,6 +53,10 @@ export interface InsectsOptions {
   readonly dotsAt: (length: number, distance: number) => number;
   /** What she bumps into besides what stands still, or null: nothing. */
   readonly bump: (solids: SolidList | null) => void;
+  /** Which of those who ever sat in a seat is there, by name, and whether it is about just now. `changes`: how often that has been somebody else. Left out: the first ones, all of them about. */
+  readonly who?: { readonly changes: number; generationOf(name: string): number; isIn(name: string): boolean };
+  /** The world's settings, for how many there are. The same object until one of them changes. Left out: as many as in the table. */
+  readonly settings?: () => HowMany;
 }
 
 export interface InsectsFrame {
@@ -70,13 +77,21 @@ const OVER = 3, SITS = 0.02;
 const LOOKED_AT = 300;
 /** Insects this near to her, cm, are solid, and these throw a shadow. */
 const NEAR = 6, SHADES = 10;
+/** One that is let go of as dead or gone isn't shown any more, and the host has this long to say so too, ms. */
+const HEARS = 10_000;
+/** So many names of theirs are kept, so that they aren't put together anew in every frame. */
+const NAMES = 1000;
 /** How thick they are against how long, and where their middle is over their feet. */
 const FLY = { wide: 0.17, high: 0.17, up: 0.24 }, APHID = { wide: 0.23, high: 0.19, up: 0.35 };
 
 export class Insects {
   readonly group: THREE.Group;
-  private readonly walkers: CreatureSim;
-  private readonly fliers: CreatureSim;
+  /** Aphids and worms, and flies. */
+  private sims: readonly [CreatureSim, CreatureSim];
+  /** Makes the two for this many of each. */
+  private readonly living: (wild: Wild) => readonly [CreatureSim, CreatureSim];
+  /** The settings they were made for. */
+  private made: HowMany | null = null;
   private readonly view: FaunaView;
   private readonly all: CreatureState[] = [];
   private passers: readonly Disturbance[] = [];
@@ -88,8 +103,11 @@ export class Insects {
   private bumping = false;
   /** The worms, which the game draws itself. */
   readonly worms: WormView;
-  /** Those that were brought down or got away, by id, and when there may be one again, ms. */
+  /** Those that have just been let go of as dead or gone, by id, and until when the host has to say so, ms. */
   private readonly gone = new Map<string, number>();
+  private readonly names = new Map<string, string>();
+  /** `InsectsOptions.who.changes` as it was when the engine was told last. */
+  private heard = 0;
   /** How flies and aphids sit on what is under them. */
   private readonly seats: Seats;
   /** What the view is shown: the same, sitting properly. */
@@ -100,7 +118,7 @@ export class Insects {
   private readonly shading = new Set<THREE.Mesh>();
 
   constructor(private readonly options: InsectsOptions) {
-    const { seed, rung, loadModel, groundAt, normalAt, habitatAt, weather, nest, dotsAt } = options;
+    const { seed, rung, loadModel, groundAt, normalAt, habitatAt, weather, nest, dotsAt, who, settings } = options;
     // A cell's plants are asked for at every thought, and they stand still.
     const plants = new Map<string, readonly PlantSource[]>();
     const bare = (at: WorldPoint): number => (onNest(nest(), at) ? NaN : groundAt(at));
@@ -118,8 +136,13 @@ export class Insects {
     };
     const under = new Underway(options.lying, groundAt);
     this.roomAt = under.roomAt;
-    this.walkers = new CreatureSim({ world: { ...ground, roomAt: under.roomAt }, species: [WILD.aphid, WILD.earthworm], seed, rung });
-    this.fliers = new CreatureSim({ world: { ...ground, groundAt: (at) => this.topAt(at, bare(at)) }, species: [WILD.housefly], seed, rung });
+    const generationOf = who === undefined ? undefined : (id: string): number => who.generationOf(this.nameOf(id));
+    this.living = ({ aphid, earthworm, housefly }) => [
+      new CreatureSim({ world: { ...ground, roomAt: under.roomAt }, species: [aphid, earthworm], seed, rung, generationOf }),
+      new CreatureSim({ world: { ...ground, groundAt: (at) => this.topAt(at, bare(at)) }, species: [housefly], seed, rung, generationOf }),
+    ];
+    this.made = settings?.() ?? null;
+    this.sims = this.living(this.made === null ? WILD : wildOf(this.made));
     this.view = new FaunaView({
       species: [WILD.aphid, WILD.housefly], rung, groundAt,
       loadModel: async (path, standIn) => {
@@ -157,10 +180,16 @@ export class Insects {
     this.her = her.at;
     this.group.visible = true;
     this.passers = passers.map(disturbanceOf);
-    this.walkers.update(her.at, dt);
-    this.fliers.update(her.at, dt);
+    this.count();
+    const changes = this.options.who?.changes ?? 0, isNews = changes !== this.heard;
+    this.heard = changes;
     this.all.length = 0;
-    for (const list of [this.walkers.creatures(), this.fliers.creatures()]) for (const c of list) if (!this.isGone(c.id)) this.all.push(c);
+    for (const sim of this.sims) {
+      if (isNews) sim.renew();
+      sim.update(her.at, dt);
+      // Whatever a fight leads is there until the fight lets go of it: it may just be dying.
+      for (const c of sim.creatures()) if (this.worms.led.has(c.id) || this.isIn(c.id)) this.all.push(c);
+    }
     this.shown.length = 0;
     for (const c of this.all) if (c.species !== 'earthworm') this.shown.push(this.seats.sit(c, dt));
     this.seats.forget(this.all);
@@ -168,6 +197,24 @@ export class Insects {
     this.worms.update(this.all, eye, eyeHeight, dt);
     this.shadeNear(her);
     this.harden(her);
+  }
+
+  /** As many as the world has by now. One that is in a fight would be gone by it, so then that waits. */
+  private count(): void {
+    const now = this.options.settings?.() ?? null, { made } = this;
+    if (now === null || now === made || this.worms.led.size > 0) return;
+    this.made = now;
+    if (made === null || WILD_IDS.some((id) => manyOf(id, made) !== manyOf(id, now))) this.sims = this.living(wildOf(now));
+  }
+
+  private nameOf(id: string): string {
+    const { names } = this;
+    let name = names.get(id);
+    if (name === undefined) {
+      if (names.size >= NAMES) names.clear();
+      names.set(id, name = nameOf(id) ?? '');
+    }
+    return name;
   }
 
   // ---- In a fight (`fight/Fight.ts`) -------------------------------------------------
@@ -193,18 +240,18 @@ export class Insects {
     c.alarm = 0;
   }
 
-  /** There is none of this name for so many seconds. It goes down where it lies. */
-  away(id: string, seconds: number): void {
+  /** It is dead, or has got away: it goes down where it lies, and from here on the host says when there is one again. */
+  away(id: string): void {
     this.worms.led.delete(id);
-    this.gone.set(id, performance.now() + seconds * 1000);
+    this.gone.set(id, performance.now() + HEARS);
   }
 
-  private isGone(id: string): boolean {
-    const until = this.gone.get(id);
-    if (until === undefined) return false;
-    if (performance.now() < until) return true;
-    this.gone.delete(id);
-    return false;
+  /** Is it there for anybody to meet? That is the host's to say, and of one that has just been let go of it may not have heard yet. */
+  private isIn(id: string): boolean {
+    const { gone, options: { who } } = this, said = who?.isIn(this.nameOf(id)) === false, until = gone.get(id);
+    if (until !== undefined && !said && performance.now() < until) return false;
+    if (until !== undefined) gone.delete(id);
+    return !said;
   }
 
   /** Nobody sees them just now, and for them no time goes by. */

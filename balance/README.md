@@ -31,4 +31,6 @@ They are two scales. Never compare points of one with points of the other; compa
 
 In the game (v3.0.77): ants bite, hold on, run and get out of breath; an earthworm throws them off, digs and gets away; guardians and nestmates help; one health bar; four species whose modifiers count, but for armor and venom; points in all six stats, spent by their player.
 
+In the game since v3.0.81: every wild animal has a level and points dealt by chance. `studies/wild-deal.ts` holds them against the flat 1 % a level proposed before, with the game's own functions.
+
 Hypothetical, everything else: **any fight between two ants** or with any animal but the earthworm; armor, weight, hit zones, injuries; sting, venom, bleeding, fire; torpor and sleep; missing; turning and running away as a rule.

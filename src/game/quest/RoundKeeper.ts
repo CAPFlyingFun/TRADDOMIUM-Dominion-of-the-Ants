@@ -7,7 +7,8 @@
  * moment. Each player has her own list, by what she did herself: nobody gets anything for being there, and nobody less because of others.
  *
  * EVERYTHING COUNTS FOR ONE OF THEM, AND IN IT ONCE. A drop, a seed, an animal and a place are written down by name (`RoundState.counted`), so the same drop
- * in many sips, a seed carried out and in again, or going round and round one blade of grass is one. What two of them could use goes to the
+ * in many sips, a seed carried out and in again, or going round and round one blade of grass is one. An animal's name says only where it lives, so its generation
+ * goes with it (`wild/`): whoever comes after one that was brought down is another one, and counts again. What two of them could use goes to the
  * one she says she is at, the last she said it of before the others; an animal, which nobody brings down twice, to the one that pays more.
  *
  * NOT FOR STANDING ABOUT. Whatever is done by being somewhere, asleep, up on a blade or before the Queen, has to begin after it was asked for: she has to come there.
@@ -20,6 +21,7 @@ import { foodOf } from '../forage/foods';
 import { isPiece } from '../harvest/contract';
 import { cropRoom, cropSpace } from '../life/crop';
 import type { Happened } from '../life/happenings';
+import { oneOf } from '../life/names';
 import { nestAround, siteOf, type NestSite } from '../nest/catalog';
 import { roomOf } from '../nest/plan';
 import { homeOf, planOf } from '../nest/site';
@@ -75,7 +77,7 @@ export class RoundKeeper {
   /** `adds`: so much more of something is counted over her whole time (`QuestKeeper`). */
   constructor(private readonly out: QuestOut, private readonly adds: (her: Quester, count: Count, amount: number) => void) {}
 
-  /** Which of them are there for her may be another matter now: she has come in, or has finished one of the others. */
+  /** Which of them are there for her may be another matter now: she has come in, has finished one of the others, or the world has other settings. */
   look(her: Quester): void {
     this.of(her).until = -Infinity;
   }
@@ -134,7 +136,7 @@ export class RoundKeeper {
         break;
       }
       case 'felled':
-        this.counts(her, now, 'fell', h.prey, (goal) => (goal.together === true ? together(h) : tookPart(h)), true);
+        this.counts(her, now, 'fell', oneOf(h.prey, h.generation ?? 0), (goal) => (goal.together === true ? together(h) : tookPart(h)), true);
         break;
       default:
     }

@@ -52,6 +52,7 @@ describe('what an order comes to', () => {
   it('is said in one line, with how many do it', () => {
     const said = (o: Partial<Obeyed>): string => wordsOf({ guardians: 0, colony: 0, creatures: 0, title: '', no: '', ...o });
     expect(said({ order: 'attack', guardians: 3, title: 'Earthworm' })).toBe('3 guardians attacking Earthworm');
+    expect(said({ order: 'attack', guardians: 3, title: 'Earthworm · level 150' })).toBe('3 guardians attacking Earthworm');
     expect(said({ order: 'follow', guardians: 1, one: 'Clover' })).toBe('Clover follows you');
     expect(said({ order: 'follow', guardians: 2, colony: 4 })).toBe('2 guardians and 4 nestmates following you');
     expect(said({ mode: 'passive', guardians: 3 })).toMatch(/^3 guardians: Passive/);

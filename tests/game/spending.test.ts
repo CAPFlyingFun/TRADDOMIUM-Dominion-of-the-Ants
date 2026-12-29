@@ -332,7 +332,7 @@ describe('on her own phone', () => {
       a.link.ask({ ask: 'ability', id: 'bite', does: 'does', target: { on: WORM, place: 30, at: [a.body!.at.wx, groundHeight(a.body!.at), a.body!.at.wz] }, stamina: 1 });
       await w.run(900);
     }
-    a.link.ask({ ask: 'fell', prey: WORM, size: 1 });
+    a.link.ask({ ask: 'fell', prey: WORM });
     await w.run(300);
     const said: string[] = [];
     for (let words = mine.news(); words !== ''; words = mine.news()) said.push(words);

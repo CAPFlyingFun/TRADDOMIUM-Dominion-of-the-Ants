@@ -56,7 +56,7 @@ export interface QuestOut {
   hungry(her: Quester): void;
   /** Her own phone is to hear how it is with her quests, at once. */
   changed(her: Quester): void;
-  /** Are there wild insects in this world? And what do its settings say of how the first home is laid out? Left out: no, and as at first. */
+  /** Is there anything to hunt in this world? And what do its settings say of how the first home is laid out? Left out: no, and as at first. */
   wild?(): boolean;
   design?(): number;
   /** Something has only added up a little: her phone hears of it now and then. Not for time alone, or one who sits still would be told for ever. */

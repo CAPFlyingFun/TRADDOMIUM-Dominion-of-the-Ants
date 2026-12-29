@@ -90,7 +90,7 @@ describe('the host', () => {
     const w = new Talk({ bornAs: 1 }), a = w.join('p-anna');
     for (const id of ['sting', 'fireball'] as const) a.ask({ ask: 'equip', id, on: false });
     expect([away(a), a.no]).toEqual([[], ['You can’t do that', 'You can’t do that']]);
-    a.ask({ ask: 'fell', prey: insectName('earthworm', 1, 2, 0), size: 1 });
+    a.ask({ ask: 'fell', prey: insectName('earthworm', 1, 2, 0) });
     a.ask({ ask: 'equip', id: 'grip', on: false });
     expect([away(a), a.no.at(-1)]).toEqual([[], expect.stringMatching(/fight/)]);
     w.run(FIGHT.peace + 1);

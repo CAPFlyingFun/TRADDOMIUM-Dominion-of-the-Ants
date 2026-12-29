@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { speciesProblems, type WildCreatureId } from '../../src/engine/creatures/species';
+import type { CreatureSim } from '../../src/engine/creatures/CreatureSim';
+import { sizeRatio, speciesProblems, type WildCreatureId } from '../../src/engine/creatures/species';
 import type { CreatureState } from '../../src/engine/creatures/state';
 import { distance, world, type WorldPoint } from '../../src/engine/world/coords';
 import type { Habitat } from '../../src/engine/world/habitat';
@@ -11,8 +12,10 @@ import { SolidList } from '../../src/game/ground/solidBox';
 import type { ThingStore } from '../../src/game/ground/thingStore';
 import { Insects, type InsectsOptions } from '../../src/game/insects/Insects';
 import { Seats } from '../../src/game/insects/seats';
-import { awayFromNest, disturbanceOf, onNest, WILD, WILD_IDS } from '../../src/game/insects/wild';
+import { awayFromNest, disturbanceOf, hasPrey, manyOf, nameOf, onNest, WILD, WILD_IDS, wildOf, type HowMany, type Wild } from '../../src/game/insects/wild';
+import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
+import { beingOf } from '../../src/game/wild/being';
 
 const NEST = { at: world(120_000, -80_000), radius: 30 };
 const BESIDE = world(NEST.at.wx + 60, NEST.at.wz);
@@ -40,6 +43,9 @@ const pass = (insects: Insects, seconds: number, at = BESIDE, speed = 0): void =
   for (let i = 0; i < seconds * 30; i += 1) insects.update({ passers: [her(at, speed)], eye: at, eyeHeight: GROUND + 2, dt: 1 / 30 });
 };
 const of = (insects: Insects, species: WildCreatureId): CreatureState[] => insects.about.filter((c) => c.species === species);
+
+/** The worm or aphid the engine has in this seat, near enough to be about or not. */
+const seated = (insects: Insects, id: string): CreatureState | null => (insects as unknown as { sims: readonly CreatureSim[] }).sims[0].creature(id);
 
 /** A fly that has just sat down, and for a while. */
 const sitting = (insects: Insects): CreatureState => {
@@ -73,6 +79,122 @@ describe('the wild ones as they are set', () => {
     expect(onNest(NEST, near)).toBe(true);
     expect(onNest(NEST, awayFromNest(NEST, near))).toBe(false);
     expect(onNest(NEST, awayFromNest(NEST, NEST.at))).toBe(false);
+  });
+});
+
+describe('how many there are', () => {
+  const many = (more: Partial<HowMany> = {}): Wild => wildOf({ ...DEFAULT_SETTINGS, ...more });
+
+  it('is what it always was as long as nobody says anything else', () => {
+    expect(many()).toEqual(WILD);
+    expect([WILD.aphid.population.caps.medium, WILD.earthworm.population.caps.medium, WILD.housefly.population.caps.medium]).toEqual([14, 3, 5]);
+    expect(WILD_IDS.map((id) => manyOf(id, DEFAULT_SETTINGS))).toEqual([1, 1, 1]);
+  });
+
+  it('goes up and down with the world’s settings, all of them and each kind by itself, and is still a sound species', () => {
+    const [half, none, worms] = [many({ wildMany: 0.5 }), many({ wildMany: 0 }), many({ wildMany: 2, wildWorms: 1.5 })];
+    for (const id of WILD_IDS) for (const kind of Object.keys(WILD[id].population.perHectare) as (keyof typeof WILD.aphid.population.perHectare)[]) {
+      expect(half[id].population.perHectare[kind]).toBeCloseTo((WILD[id].population.perHectare[kind] ?? 0) / 2, 9);
+      expect(none[id].population.perHectare[kind]).toBe(0);
+      expect(worms[id].population.perHectare[kind]).toBeCloseTo((WILD[id].population.perHectare[kind] ?? 0) * (id === 'earthworm' ? 3 : 2), 9);
+    }
+    expect([half.earthworm.population.caps.medium, none.aphid.population.caps.medium, worms.earthworm.population.caps.medium]).toEqual([2, 0, 9]);
+    for (const w of [half, none, worms, many({ wildMany: 2, wildAphids: 2, wildWorms: 2, wildFlies: 2 })]) for (const id of WILD_IDS) expect(speciesProblems(w[id])).toEqual([]);
+    // Nothing else about them changes.
+    expect({ ...half.earthworm, population: null }).toEqual({ ...WILD.earthworm, population: null });
+    // A few are a few, and not none, and none is none: quests go by it (`hasPrey`).
+    for (const few of [{ wildWorms: 0.1 }, { wildMany: 0.1 }, { wildMany: 0.1, wildWorms: 0.1 }]) expect([many(few).earthworm.population.caps.medium, hasPrey({ ...DEFAULT_SETTINGS, ...few })]).toEqual([1, true]);
+    for (const no of [{ wildWorms: 0 }, { wildMany: 0 }]) expect([many(no).earthworm.population.caps.medium, hasPrey({ ...DEFAULT_SETTINGS, ...no })]).toEqual([0, false]);
+    // Aphids and flies are nothing to hunt.
+    expect(hasPrey({ ...DEFAULT_SETTINGS, wildAphids: 0, wildFlies: 0 })).toBe(true);
+  });
+
+  it('one worm where there are to be a tenth as many is there to be met', async () => {
+    const few = { ...DEFAULT_SETTINGS, wildWorms: 0.1 }, { insects } = await live({ settings: () => few });
+    pass(insects, 0.2);
+    expect(of(insects, 'earthworm')).toHaveLength(1);
+  });
+
+  it('changes round her while she is there: more are more seats, and nobody becomes somebody else', async () => {
+    let settings: HowMany = DEFAULT_SETTINGS;
+    const { insects } = await live({ settings: () => settings }), ids = (): string[] => of(insects, 'earthworm').map((c) => c.id);
+    pass(insects, 0.2);
+    const usual = of(insects, 'earthworm').map(({ id, lengthMm, phase }) => ({ id, lengthMm, phase, generation: 0 }));
+    expect([usual.length, of(insects, 'housefly').length]).toEqual([3, 5]);
+    settings = { ...DEFAULT_SETTINGS, wildWorms: 2, wildFlies: 0 };
+    pass(insects, 0.2);
+    expect([ids().length, of(insects, 'housefly').length]).toEqual([6, 0]);
+    // The three from before are the same three, though each may live in another corner of its square now.
+    for (const was of usual) expect(seated(insects, was.id)).toMatchObject(was);
+    settings = { ...DEFAULT_SETTINGS, wildMany: 0 };
+    pass(insects, 0.2);
+    expect(insects.about).toHaveLength(0);
+    // One that is in a fight stays till it is over.
+    settings = DEFAULT_SETTINGS;
+    pass(insects, 0.2);
+    const [worm] = of(insects, 'earthworm');
+    insects.lead(worm.id, { at: worm.at, height: worm.height, heading: 0, wild: 1, limp: false, tunnel: false, here: true });
+    settings = { ...DEFAULT_SETTINGS, wildWorms: 0 };
+    pass(insects, 0.2);
+    expect(ids()).toContain(worm.id);
+    insects.lead(worm.id, null);
+    pass(insects, 0.2);
+    expect(ids()).toEqual([]);
+  }, 60_000);
+});
+
+describe('who sits where', () => {
+  it('is the host’s to say: whoever is dead or under isn’t about, and somebody new is somebody else', async () => {
+    const out = new Set<string>(), generations = new Map<string, number>(), who = { changes: 0, generationOf: (name: string) => generations.get(name) ?? 0, isIn: (name: string) => !out.has(name) };
+    const { insects } = await live({ who });
+    pass(insects, 0.2);
+    const [worm] = of(insects, 'earthworm'), name = nameOf(worm.id)!, rest = of(insects, 'earthworm').slice(1).map((c) => c.id);
+    expect(name).toBe(`i:earthworm:${worm.id.split(':')[1].replace(',', '.')}.${worm.id.split(':')[2]}`);
+    out.add(name);
+    pass(insects, 0.2);
+    expect(insects.find(worm.id)).toBeNull();
+    // It keeps its place among the nearest, so that nobody comes up instead of it.
+    expect(of(insects, 'earthworm').map((c) => c.id)).toEqual(rest);
+    out.delete(name);
+    pass(insects, 0.2);
+    expect(insects.find(worm.id)).toMatchObject({ generation: 0, lengthMm: worm.lengthMm });
+    // Somebody new: at once, and in every square there is.
+    generations.set(name, 1);
+    who.changes += 1;
+    pass(insects, 0.2);
+    const next = seated(insects, worm.id)!;
+    expect(next.generation).toBe(1);
+    expect(next.lengthMm).not.toBe(worm.lengthMm);
+    for (const id of rest) expect(seated(insects, id)).toMatchObject({ generation: 0 });
+  }, 60_000);
+
+  it('is as long as its name says, for every one that is about', async () => {
+    const { insects } = await live();
+    pass(insects, 0.2);
+    expect(insects.about.length).toBeGreaterThan(5);
+    for (const c of insects.about) expect(beingOf(WORLD_SEED, nameOf(c.id)!, c.generation, DEFAULT_SETTINGS)!.size).toBeCloseTo(sizeRatio(c, WILD[c.species as WildCreatureId]), 12);
+  });
+
+  it('of one that is let go of as dead nobody sees anything more, even before the host has said so', async () => {
+    let said = false;
+    const { insects } = await live({ who: { changes: 0, generationOf: () => 0, isIn: () => !said } });
+    pass(insects, 0.2);
+    const [worm] = of(insects, 'earthworm');
+    insects.lead(worm.id, { at: worm.at, height: worm.height, heading: 0, wild: 0, limp: true, tunnel: false, here: true });
+    // While it lies there dying it is there, whatever the host has said meanwhile.
+    said = true;
+    pass(insects, 0.1);
+    expect(insects.find(worm.id)).not.toBeNull();
+    said = false;
+    insects.away(worm.id);
+    pass(insects, 0.1);
+    expect(insects.find(worm.id)).toBeNull();
+    // The host has heard of it, and from then on its word is all that counts.
+    said = true;
+    pass(insects, 0.1);
+    said = false;
+    pass(insects, 0.1);
+    expect(insects.find(worm.id)).not.toBeNull();
   });
 });
 

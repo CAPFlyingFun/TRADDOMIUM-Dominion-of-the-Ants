@@ -120,6 +120,12 @@ export interface CreatureSimOptions {
    */
   readonly populate?: boolean;
   /**
+   * Which of those who ever had an id is there now (`population.ts`):
+   * asked for each creature as its cell is generated. Whoever answers
+   * says when an answer has changed (`renew`). Absent: the first.
+   */
+  readonly generationOf?: (id: string) => number;
+  /**
    * The session's book of who drives whom (the header). Absent: every
    * body gets its brain, which is also what an empty ledger means
    * (observer mode, the brief's §29).
@@ -212,6 +218,7 @@ export class CreatureSim implements CreatureSimulation {
   private readonly populate: boolean;
   private readonly control: ControlLedger | null;
   private readonly intentOf: ((player: PlayerId) => Intent) | null;
+  private readonly generationOf: ((id: string) => number) | undefined;
   private readonly runs: Run[];
   private readonly byId = new Map<CreatureId, Run>();
   /** Every generated and placed creature by its id: the lookup `creature` answers from and the book is matched against. */
@@ -243,6 +250,7 @@ export class CreatureSim implements CreatureSimulation {
     this.populate = options.populate ?? true;
     this.control = options.control ?? null;
     this.intentOf = options.intentOf ?? null;
+    this.generationOf = options.generationOf;
     this.rung = options.rung ?? 'medium';
     this.burrows = burrowGate(options.editor ?? NO_BURROW_EDITOR);
     this.habitatAt = (at) => this.world.habitatAt(at);
@@ -587,9 +595,10 @@ export class CreatureSim implements CreatureSimulation {
     }
   }
 
-  private generate(run: Run, id: ObjectCellId): void {
-    const creatures = populateCreatures(id, run.species, {
-      seed: this.seed, habitatAt: this.habitatAt, plantsOf: this.plantsOf, groundAt: this.groundAt,
+  /** Who lives in a cell, or only the one of them with this id. */
+  private populated(run: Run, id: ObjectCellId, only?: string): CreatureState[] {
+    return populateCreatures(id, run.species, {
+      seed: this.seed, habitatAt: this.habitatAt, plantsOf: this.plantsOf, groundAt: this.groundAt, generationOf: this.generationOf, only,
       normalAt: (at) => {
         const n = this.world.normalAt(at);
         return { x: n.nx, y: n.ny, z: n.nz };
@@ -599,7 +608,16 @@ export class CreatureSim implements CreatureSimulation {
         return { x: n.nx, y: n.ny, z: n.nz };
       },
     });
+  }
+
+  private generate(run: Run, id: ObjectCellId): void {
+    const creatures = this.populated(run, id);
     run.cells.set(cellKey(id), { id, creatures });
+    this.settle(run, id, creatures);
+  }
+
+  /** They are here from now on: found by their ids, held by whoever claimed one, each with its host plant. */
+  private settle(run: Run, id: ObjectCellId, creatures: readonly CreatureState[]): void {
     for (const c of creatures) {
       this.index.set(c.id, c);
       // The book may name a body before its cell was here: the claim was kept, and it is honoured now.
@@ -612,6 +630,35 @@ export class CreatureSim implements CreatureSimulation {
       for (const c of creatures) run.hosts.set(c.id, c.hostId === null ? null : byId.get(c.hostId) ?? null);
     }
     run.dirty = true;
+  }
+
+  /**
+   * SOMEBODY ELSE HAS AN ID NOW, says whoever answers `generationOf`:
+   * every generated cell is gone through, near or far, and makes again
+   * whoever isn't the one who sits there any more. The one there was is
+   * gone, wherever it had got to; everybody else goes on as they were.
+   * A cell that isn't generated asks when it is, so who is met where
+   * never goes by which cells were here as it changed. A placed creature
+   * is never made again; no cell knows how.
+   */
+  renew(): void {
+    const { generationOf } = this;
+    if (generationOf === undefined) return;
+    for (const run of this.runs) {
+      for (const cell of run.cells.values()) {
+        for (let i = cell.creatures.length - 1; i >= 0; i -= 1) {
+          const { id, generation } = cell.creatures[i];
+          if (generationOf(id) === generation) continue;
+          const fresh = this.populated(run, cell.id, id);
+          cell.creatures.splice(i, 1, ...fresh);
+          this.index.delete(id);
+          run.hosts.delete(id);
+          run.acc.delete(id);
+          run.bore.delete(id);
+          this.settle(run, cell.id, fresh);
+        }
+      }
+    }
   }
 
   private evict(run: Run, key: string, cell: Cell): void {

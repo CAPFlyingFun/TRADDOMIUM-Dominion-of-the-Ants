@@ -6,8 +6,8 @@
  * of sand the twig she walked up to would never be the one. And of several as near as
  * each other it is the one nearest to the crosshair. What that is right on comes before all of those, what the quest she is at
  * asks for before that, and the one that is marked for her before everything:
- * what has the light round it is what she gets. A crumb of soil she is only given where there is
- * nothing better close by.
+ * what has the light round it is what she gets, and she stretches a little for it, for she may have
+ * gone on a step since. A crumb of soil she is only given where there is nothing better close by.
  *
  * Pure.
  */
@@ -66,8 +66,9 @@ interface Rough {
 
 /** `mouth`: x = wx, y = height, z = wz, cm. `most`: what she can lift, mg. `held`: what others are carrying, and she could help with. `together`: what she could lift with everybody's help, mg. */
 export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length: number, most: number, held: Iterable<Pick<Found, 'load' | 'place'>> = [], together = most, rather: Rather = NOTHING): Found | null {
-  // Small as she is she would run past a seed again and again before she had it: for what is wanted she stretches.
-  const near = CARRY.reach * length, far = near * (rather.look === null ? 1 : CARRY.stretch), reachFor = (look: number): number => (look === rather.look ? far : near), rough: Rough[] = [], last = (name: string): boolean => rather.last?.(name) === true;
+  // Small as she is she would run past a seed again and again before she had it: for what is wanted she stretches, and for what is marked.
+  const near = CARRY.reach * length, far = near * (rather.look === null && rather.name === null ? 1 : CARRY.stretch), rough: Rough[] = [], last = (name: string): boolean => rather.last?.(name) === true;
+  const reachFor = (look: number, name: string): number => (name === rather.name || (look === rather.look && !last(name)) ? far : near), leftOut = (look: number, name: string): boolean => rather.better === true && isPlenty(look) && name !== rather.name;
   const offAim = (x: number, y: number, z: number): number => (rather.line == null ? 0 : ASIDE * offLine(rather.line, set(spot, x, y, z)).off);
   const first = (name: string, look: number): number => (name === rather.name ? MARKED : 0) + (name === rather.on ? AIMED : 0) + (last(name) ? -LAST : look === rather.look ? WANTED : 0);
   for (let size = GRAINS; size <= BITS; size += 1) {
@@ -77,7 +78,8 @@ export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length:
         const sq = store.square(size, ix, iz), d = sq.data, x = mouth.x - sq.x, y = mouth.y - sq.level, z = mouth.z - sq.z;
         for (let i = 0, o = 0; i < sq.count; i += 1, o += STRIDE) {
           const form = sq.form[i];
-          if (!isPortable(form, d[o + AT_LOOK]) || (rather.better === true && isPlenty(d[o + AT_LOOK]))) continue;
+          const look = d[o + AT_LOOK];
+          if (!isPortable(form, look) || (rather.name === null && leftOut(look, ''))) continue;
           let dx = x - d[o + 9], dy = y - d[o + 10], dz = z - d[o + 11], big: number;
           if (form === STICK) {
             const ux = d[o + 3], uy = d[o + 4], uz = d[o + 5], t = Math.min(1, Math.max(0, (dx * ux + dy * uy + dz * uz) / (ux * ux + uy * uy + uz * uz)));
@@ -87,10 +89,12 @@ export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length:
             big = Math.hypot(d[o], d[o + 1], d[o + 2]);
           } else big = form === BALL ? Math.hypot(d[o], d[o + 1], d[o + 2]) : 0.6 * Math.hypot(d[o + 6], d[o + 7], d[o + 8]);
           const gap = Math.hypot(dx, dy, dz) - big;
-          if (gap > reachFor(d[o + AT_LOOK])) continue;
+          // Which one it is, is asked only of those it matters for.
+          if (gap > (rather.name === null && look !== rather.look ? near : far)) continue;
           const start = firstOf(sq, i), name = nameOf(size, ix, iz, start);
+          if (gap > reachFor(look, name) || leftOut(look, name)) continue;
           rough.push({
-            name, score: gap - CARRY.bigger * Math.min(length, form === STICK ? length : big) + offAim(mouth.x - dx, mouth.y - dy, mouth.z - dz) - first(name, d[o + AT_LOOK]),
+            name, score: gap - CARRY.bigger * Math.min(length, form === STICK ? length : big) + offAim(mouth.x - dx, mouth.y - dy, mouth.z - dz) - first(name, look),
             make: () => {
               const load = loadOf(sq, start, name);
               return load === null ? null : { load, place: load.home };
@@ -102,9 +106,9 @@ export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length:
   }
   const loose = (load: Load, place: Place): void => {
     const gap = Math.hypot(place.wx - mouth.x, place.height - mouth.y, place.wz - mouth.z) - load.size;
-    if (gap <= (last(load.name) ? near : reachFor(load.look))) rough.push({ name: load.name, score: gap - CARRY.bigger * Math.min(length, load.size) + offAim(place.wx, place.height, place.wz) - first(load.name, load.look), make: () => ({ load, place }) });
+    if (gap <= reachFor(load.look, load.name)) rough.push({ name: load.name, score: gap - CARRY.bigger * Math.min(length, load.size) + offAim(place.wx, place.height, place.wz) - first(load.name, load.look), make: () => ({ load, place }) });
   };
-  for (const l of store.lying.values()) if (rather.better !== true || !isPlenty(l.load.look)) loose(l.load, l.at);
+  for (const l of store.lying.values()) if (!leftOut(l.load.look, l.load.name)) loose(l.load, l.at);
   for (const h of held) loose(h.load, h.place);
   rough.sort((p, q) => p.score - q.score);
 
@@ -119,7 +123,7 @@ export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length:
     const { load, place } = made, grip = v3();
     inward(place, set(a, mouth.x - place.wx, mouth.y - place.height, mouth.z - place.wz), b);
     const thick = nearestOn(load, b, grip), gap = Math.hypot(grip.x - b.x, grip.y - b.y, grip.z - b.z);
-    if (gap > (last(load.name) ? near : reachFor(load.look))) continue;
+    if (gap > reachFor(load.look, load.name)) continue;
     // From her middle to where she would take it.
     outward(place, grip, c);
     set(c, c.x + place.wx - body.at.wx, c.y + place.height - body.height, c.z + place.wz - body.at.wz);
