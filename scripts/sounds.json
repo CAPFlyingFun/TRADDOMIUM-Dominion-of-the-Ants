@@ -211,7 +211,7 @@
  },
  {
   "id": "back",
-  "text": "A small insect stirring awake. A soft warm breath of air rising, a few tiny dry ticks of little legs, and a faint gentle low hum underneath. Calm, small, short. No voice, no music.",
+  "text": "A soft, low, warm swell of air like one slow breath in, with a faint low hum. Dark and mellow, no hiss, nothing high-pitched. Calm, small. No voice, no music.",
   "seconds": 1,
   "loop": false,
   "takes": 2
@@ -267,7 +267,7 @@
  },
  {
   "id": "spider-tap",
-  "text": "A spider walking quickly over dry soil. Very fast, very light, sharp dry taps of eight thin legs, high-pitched, tiny. Close-mic, dry, no reverb, no other sounds.",
+  "text": "Very fast, very light ticking of thin needle-like spider legs on a dry leaf: tiny, sharp, crisp, high-pitched ticks, like pins on paper. Close-mic, dry, no reverb, no thuds.",
   "seconds": 2,
   "loop": false,
   "takes": 2
