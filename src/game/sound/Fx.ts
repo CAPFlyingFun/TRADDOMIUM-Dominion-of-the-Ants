@@ -12,6 +12,7 @@ import { joinLoop, LOOP_IN } from './ambience';
 import { rngOf } from './dsp';
 import { choose, placeFor, type Heard, type Taken } from './ear';
 import { echoOf } from './echo';
+import { fetched } from './fetched';
 import { filesOf, SFX, SFX_IDS, VOICES, type Made, type SfxId } from './sfx';
 import { sound, type Sound } from './Sound';
 
@@ -45,12 +46,6 @@ const EASE = 0.12, TRIED = 2.5;
 /** So many sounds are fetched at a time. What is quieter than this share of a take's loudest point, at its ends, is silence and is cut off. */
 const AT_ONCE = 3, SILENT = 0.004;
 
-const fromTheNet = async (path: string): Promise<ArrayBuffer | null> => {
-  const answer = await fetch(`${import.meta.env.BASE_URL}${path}`);
-  // A server that has no such file may hand out the game's own page instead, and say all is well.
-  return answer.ok && !(answer.headers.get('content-type') ?? '').startsWith('text/') ? answer.arrayBuffer() : null;
-};
-
 /** A sound made for one rate of samples, at another: for the echo, which a phone only takes at its own rate. It is dull, so going straight from one sample to the next does it no harm. */
 function atRate(x: Float32Array, from: number, to: number): Float32Array {
   if (from === to) return x;
@@ -80,7 +75,7 @@ export class Fx {
   most = 0;
 
   /** `volume`: hers, 0..1. */
-  constructor(private volume: number, { from = sound, read = fromTheNet }: FxOptions = {}) {
+  constructor(private volume: number, { from = sound, read = fetched.bytes }: FxOptions = {}) {
     this.from = from;
     this.read = read;
   }

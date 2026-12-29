@@ -122,6 +122,7 @@ import { GUIDE, INSECT_DETAIL, OTHERS, type SettingId, type WorldSettings } from
 import type { Buried } from '../senses/contract';
 import { Beds } from '../sound/Beds';
 import { mixAt, nightAt } from '../sound/ambience';
+import { fetched, soundFiles } from '../sound/fetched';
 import { hears } from '../sound/heard';
 import { Hearing, wantsOf } from '../sound/Hearing';
 import { isInRoom } from '../sound/nestSound';
@@ -222,6 +223,8 @@ const pictureOf = async (src: string): Promise<void> => {
 /** So much of the way is the island itself, and the rest is whoever and whatever is on it. */
 const ISLAND = 0.6;
 const PICTURES_WAIT = 4000, HOUSEHOLD_WAIT = 15_000;
+/** From here on the bar is the sounds'. And they are waited for no longer than this, ms. */
+const SOUNDS = 0.985, SOUNDS_WAIT = 12_000;
 /** How much higher she is in the picture with all of the bars at the bottom (`LayoutBox.low`), radians: clear of what she can do, which then stands over them. */
 const RAISES = 0.085;
 /** Seconds between two times she listens to what the place sounds like. */
@@ -477,6 +480,9 @@ export class World {
     await options.link.ready;
     // The pictures come along with the island. If they never do, there is still an island.
     const mine = new MineBox();
+    // The sounds come along with it too, from the first moment, and are waited for at the end (Joshua, 2026-12-29). Whoever has them turned off needs none.
+    let heard = 0;
+    const sounds = mine.now.effects > 0 ? fetched.fetch(soundFiles(), (share) => { heard = share; }) : Promise.resolve();
     const pictures = new Pictures({ gl: options.gl, base: import.meta.env.BASE_URL });
     const dressed = pictures.use(mine.now.textures, mine.now.depth);
     try {
@@ -500,6 +506,11 @@ export class World {
       options.onProgress(0.97, 'Waking the insects');
       // Without them the island is only emptier.
       await Promise.race([Promise.all([world.insects?.ready(), world.perils?.beasts.quarry.ready()]), new Promise((done) => setTimeout(done, PICTURES_WAIT))]);
+      // Most of them are there by now. On a slow line the bar says how many still are to come, and after a while she goes in without the rest: they keep coming.
+      const listening = window.setInterval(() => options.onProgress(SOUNDS + (1 - SOUNDS) * heard, 'Listening for your colony'), 100);
+      options.onProgress(SOUNDS + (1 - SOUNDS) * heard, 'Listening for your colony');
+      await Promise.race([sounds, new Promise((done) => setTimeout(done, SOUNDS_WAIT))]);
+      window.clearInterval(listening);
       return world;
     } catch (error) {
       pictures.dispose();
