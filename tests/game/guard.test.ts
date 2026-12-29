@@ -7,19 +7,17 @@ import { RUSH, speedAt } from '../../src/game/ants/paces';
 import { sprintSpeedOf } from '../../src/game/ants/kinds';
 import { GUARD_NUMBERS } from '../../src/game/guard/contract';
 import { Company } from '../../src/game/guard/follow';
+import { isOwn } from '../../src/game/guard/Guards';
 import type { Hunt } from '../../src/game/fight/contract';
 import { normalize } from '../../src/game/vec';
 import { grownLife } from '../../src/game/life/life';
 import { mostOf } from '../../src/game/life/stats';
 import { HOLD_MS } from '../../src/game/net/Host';
+import { STEPS_PER_CM } from '../../src/game/net/pose';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
-import { apart, DT, gapOf, heightAt, holds, laid, nest, offHome, QUIET, site, Some, v3, type Player } from './guardRig';
+import { apart, DT, floor, gapOf, heightAt, holds, laid, nest, offHome, QUIET, site, Some, v3, type Player } from './guardRig';
 
 const { view, calm, leash } = GUARD_NUMBERS;
-const floor = (name: string): { at: ReturnType<typeof offHome>; height: number } => {
-  const r = nest.plan.rooms.find((o) => o.name === name)!, at = offHome(r.at.x + 1.2, r.at.z);
-  return { at, height: nest.floorUnder(at.wx, nest.base + r.at.y, at.wz, heightAt(at))! };
-};
 /** How near somebody comes to the line from the eye to her, cm: less than nothing is before her. */
 function offView(p: Player, at: { at: { wx: number; wz: number }; height: number }): number {
   const { eye, her } = p, d = [her.at.wx - eye.at.wx, her.height + 0.1 - eye.height, her.at.wz - eye.at.wz], q = [at.at.wx - eye.at.wx, at.height + 0.1 - eye.height, at.at.wz - eye.at.wz];
@@ -288,6 +286,32 @@ describe('going with her', () => {
     expect(solid / n).toBeLessThan(0.02);
   }, 60_000);
 
+  it('when she turns round in a tunnel they let her by, and nobody then stands in another', async () => {
+    const s = new Some(true), begin = floor('food'), p = await s.join('p-anna', begin), { path } = await import('./colonyRig');
+    const way = path.ways.between(v3(begin.at.wx - site.at.wx, begin.height - nest.base, begin.at.wz - site.at.wz), nest.plan.mouths[0].at).map((q) => offHome(q.x, q.z)), half = Math.floor(way.length * 0.55);
+    let since = 0, longest = 0;
+    const walk = async (places: typeof way): Promise<void> => {
+      for (const to of places) for (let i = 0; i < 80 && Math.hypot(to.wx - p.her.at.wx, to.wz - p.her.at.wz) > 1.2; i += 1) {
+        p.toward(to);
+        await s.run(0.1, watch);
+      }
+    };
+    const watch = (): void => {
+      const all = p.guards.doings.map((g) => g.body), inOne = all.some((a, i) => all.slice(i + 1).some((b) => apart(a, b) < 0.3 && a.speed < 0.1 && b.speed < 0.1));
+      since = inOne ? since + DT : 0;
+      longest = Math.max(longest, since);
+    };
+    await s.run(4);
+    await walk(way.slice(0, half));
+    for (let k = 0; k < 4; k += 1) {
+      await walk(way.slice(half - 3, half).reverse());
+      await walk(way.slice(half - 3, half + 2));
+      p.goes = null;
+      await s.run(3, watch);
+    }
+    expect(longest).toBeLessThan(0.4);
+  }, 60_000);
+
   it('whoever stands beyond a hole she goes down goes to its mouth first, and not to where she is nearest through the soil', () => {
     const company = new Company({ settings: DEFAULT_SETTINGS, heightAt: () => 0, isGood: () => true, isFree: () => true }), her = newBody('worker', world(0, 0), 0), went: string[] = [];
     const f = company.join(0), body = newBody('worker', world(6.5, 0.5), 0), w = {
@@ -342,6 +366,44 @@ describe('going with her', () => {
     await s.run(12, () => { for (const { body } of p.guards.doings) after = Math.max(after, body.speed); });
     expect(after).toBeLessThan(speedAt('worker', 3, DEFAULT_SETTINGS) * 1.05);
   }, 30_000);
+
+  it('none of them is left behind at a full rush, whatever she is: not the Major by a Worker, nor any of them by a Southern one who is nearly Sub-adult', async () => {
+    for (const [alone, speciesId, growth] of [[true, undefined, 0.3], [true, 'solenopsis-xyloni', 0.74], [false, 'solenopsis-xyloni', 0.74]] as const) {
+      const s = new Some(alone, growth), p = await s.join('p-anna', { speciesId });
+      await s.run(3);
+      const { refused } = p.link.status, hers = sprintSpeedOf(p.her, DEFAULT_SETTINGS), to = offHome(420, 260);
+      // By herself a Major is slower than either, and a grown Worker slower than the second.
+      expect(sprintSpeedOf('soldier', DEFAULT_SETTINGS)).toBeLessThan(hers);
+      if (growth > 0.5) expect(sprintSpeedOf('worker', DEFAULT_SETTINGS)).toBeLessThan(hers);
+      p.pace = RUSH;
+      // Over whatever lies there, and not caught on it.
+      p.over = true;
+      const begins = p.her.at;
+      let far = 0, fastest = 0;
+      for (let t = 0; t < 20; t += 0.5) {
+        p.toward(to);
+        await s.run(0.5, () => {
+          fastest = Math.max(fastest, ...p.guards.doings.map((d) => d.body.speed));
+          if (t > 6) far = Math.max(far, ...p.far);
+        });
+      }
+      console.log('at a full rush', speciesId ?? 'plain', growth, hers.toFixed(1), 'cm/s, the last one behind', far.toFixed(1));
+      expect(Math.hypot(p.her.at.wx - begins.wx, p.her.at.wz - begins.wz)).toBeGreaterThan(hers * 20 * 0.85);
+      expect(far).toBeLessThan(10);
+      // They keep up, and are no missiles (Joshua, 2026-12-27).
+      expect(fastest).toBeLessThan(Math.max(hers * GUARD_NUMBERS.keepsUp, sprintSpeedOf('worker', DEFAULT_SETTINGS)) * 1.02);
+      expect(p.link.status.refused).toBe(refused);
+      if (!alone) for (const g of (s.host as unknown as { members: Map<string, { escort: { guards: { n: number; pose: { x: number; z: number } }[] } }> }).members.get('p-anna')!.escort.guards) {
+        const { body } = p.guards.doings.find((d) => d.n === g.n)!;
+        expect(Math.hypot(g.pose.x / STEPS_PER_CM - body.at.wx, g.pose.z / STEPS_PER_CM - body.at.wz)).toBeLessThan(4);
+      }
+      // For anything else they are as fast as their caste.
+      p.goes = null;
+      p.link.order({ who: 'guardians', order: 'stay', far: 'normal' });
+      await s.run(1);
+      expect(p.guards.doings.map((d) => [d.aim, sprintSpeedOf(d.body, DEFAULT_SETTINGS)])).toEqual((['worker', 'worker', 'soldier'] as const).map((kind) => ['stays', sprintSpeedOf(kind, DEFAULT_SETTINGS)]));
+    }
+  }, 60_000);
 
   it('who has come round from the underside of something doesn’t run away from where she wants to go', async () => {
     const s = new Some(true), p = await s.join('p-anna');
@@ -647,28 +709,80 @@ describe('in a room', () => {
   }, 60_000);
 
   it('they stand between her and a player who attacks her, not one whom she attacks, and closing the game is no way out', async () => {
-    const s = new Some(false), anna = await s.join('p-anna'), ben = await s.join('p-ben1', { at: offHome(78, 46), kind: 'soldier' });
+    const s = new Some(false), anna = await s.join('p-anna'), ben = await s.join('p-ben1', { at: offHome(78, 46), kind: 'soldier' }), aims = (p: Player): string[] => [...new Set(p.guards.doings.map((d) => d.aim))];
     await s.run(3);
     const { me } = anna.link, foe = ben.link.me;
-    s.host.struck(me, foe);
-    s.host.struck(foe, me);
-    await s.run(1);
-    expect(anna.guards.doings.every((d) => d.aim === 'follows')).toBe(true);
-    expect(ben.guards.doings.every((d) => d.aim === 'between')).toBe(true);
-    await s.run(GUARD_NUMBERS.forgets + 10);
-    expect(ben.guards.doings.every((d) => d.aim === 'follows')).toBe(true);
     s.host.struck(foe, me);
     await s.run(3);
-    expect(anna.guards.doings.every((d) => d.aim === 'between')).toBe(true);
-    for (const d of anna.guards.doings) expect(apart(d.body, ben.her)).toBeLessThan(4);
+    expect([aims(anna), aims(ben)]).toEqual([['between'], ['follows']]);
+    for (const d of anna.guards.doings) expect(apart(d.body, anna.her)).toBeLessThan(3.5);
+    // He has stopped, and a minute later they are behind her again.
+    await s.run(GUARD_NUMBERS.quarrel.wary + 2);
+    expect(aims(anna)).toEqual(['follows']);
+    // With whom she attacks first she is alone, and his defend him.
+    const carl = await s.join('p-carl', { at: offHome(64, 38) });
+    await s.run(3);
+    s.host.struck(me, carl.link.me);
+    s.host.struck(carl.link.me, me);
+    await s.run(2);
+    expect([aims(anna), aims(carl)]).toEqual([['follows'], ['between']]);
     // She says goodbye in the middle of it, and still stands there.
     s.leave(anna);
     await s.run(2);
-    expect(ben.link.others().map((o) => o.id)).toEqual([me]);
-    expect(ben.link.guardsAbout()).toHaveLength(3);
+    expect(ben.link.others().map((o) => o.id).sort()).toEqual([me, carl.link.me].sort());
+    expect(ben.link.guardsAbout().filter((g) => isOwn(g.id, me))).toHaveLength(3);
     await s.run(HOLD_MS / 1000);
+    expect(ben.link.others().map((o) => o.id)).toEqual([carl.link.me]);
+    expect(ben.link.guardsAbout().filter((g) => isOwn(g.id, me))).toHaveLength(0);
+  }, 60_000);
+
+  it('whoever has attacked her can’t walk through them, nor through her, and everybody else can', async () => {
+    const s = new Some(false), anna = await s.join('p-anna'), ben = await s.join('p-ben1', { at: offHome(76, 40) }), carl = await s.join('p-carl', { at: offHome(70, 46) });
+    await s.run(3);
+    s.host.struck(ben.link.me, anna.link.me);
+    await s.run(2);
+    // He hears whom they keep off her. Whoever looks on hears only that they are there: nobody's guardians can shut a door.
+    expect(ben.bars()).toHaveLength(4);
+    expect([carl.bars(), anna.bars()]).toEqual([[], []]);
+    expect(carl.link.guardsAbout().filter((g) => isOwn(g.id, anna.link.me))).toHaveLength(3);
+    let n = 0, near = 0, least = Infinity, through = Infinity;
+    ben.pace = carl.pace = 4;
+    await s.run(5, () => {
+      const her = ben.link.others().find((o) => o.id === anna.link.me)!.pose, d = apart(ben.her, her);
+      ben.toward(her.at);
+      carl.toward(anna.her.at);
+      least = Math.min(least, d);
+      n += 1;
+      if (d < 0.93) near += 1;
+      for (const g of carl.link.guardsAbout()) if (isOwn(g.id, anna.link.me)) through = Math.min(through, apart(g.pose, carl.her));
+      through = Math.min(through, apart(anna.her, carl.her));
+    });
+    // Straight at her all the time he comes to nothing, and the other walks right up to her.
+    expect(near / n).toBeLessThan(0.05);
+    expect(least).toBeGreaterThan(0.6);
+    expect(through).toBeLessThan(0.2);
+    // A minute after his last blow the way is free for him too.
+    ben.goes = carl.goes = null;
+    await s.run(GUARD_NUMBERS.quarrel.wary);
+    expect(ben.bars()).toHaveLength(0);
+    expect(anna.guards.doings.every((d) => d.aim === 'follows')).toBe(true);
+  }, 60_000);
+
+  it('whoever began it can’t wash that off by leaving and coming back', async () => {
+    const s = new Some(false), anna = await s.join('p-anna'), ben = await s.join('p-ben1', { at: offHome(78, 46) });
+    await s.run(2);
+    const { me } = anna.link;
+    s.host.struck(me, ben.link.me);
+    s.leave(anna);
+    await s.run(HOLD_MS / 1000 + 2);
     expect(ben.link.others()).toHaveLength(0);
-    expect(ben.link.guardsAbout()).toHaveLength(0);
+    const back = await s.join('p-anna');
+    await s.run(2);
+    expect(back.link.me).toBe(me);
+    s.host.struck(ben.link.me, me);
+    await s.run(2);
+    expect(back.guards.doings.map((d) => d.aim)).toEqual(['follows', 'follows', 'follows']);
+    expect(ben.bars()).toHaveLength(0);
   }, 60_000);
 
   it('the world’s numbers are the host’s: who made the room says how many, and nobody else', async () => {

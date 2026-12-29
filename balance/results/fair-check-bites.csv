@@ -1,0 +1,5 @@
+bites,isBitten,bitePointsMakeIt,between,healthPointsMakeIt,betweenHealth,biteTimes
+1,1,1,1,1,1,1
+150,1,1.47,1.24,1,1,0.839
+1,150,1,1,1.95,1.47,1.322
+150,150,1.47,1.24,1.95,1.47,1.109

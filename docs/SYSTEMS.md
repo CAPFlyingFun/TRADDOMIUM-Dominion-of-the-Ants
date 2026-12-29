@@ -65,7 +65,10 @@ what she has = caste at her stage × species × points
 ## Orders and threats
 
 - Whoever walks an ant asks `orders/Obeying.ts` what she was told, and does what is most urgent first. A new behaviour goes into that order of urgency and doesn’t get one of its own.
-- A thing that can hurt somebody is a `Threat`: who, where, how far it reaches, whom it is after. Guardians, nestmates and later companions all read the same.
+- A thing that can hurt somebody is a `Threat` (`fight/threat.ts`; v3.0.82): who, where, how it gets on (`going`) and where its legs would take it (`wants`), how long it is and how far it reaches, whom it is after, how much one bite of it does, and how late this phone sees it. Guardians, nestmates and later companions all read the same.
+- An animal that attacks is one from when it has picked somebody, not only when it has bitten. Whoever moves it hands it over (`GuardsOptions.threats`) and asks `heldOff` (`fight/inTheWay.ts`) after each of its steps, as `World` does for her: then it can't walk through whoever keeps it off. An earthworm is none: she is after it, and not it after her.
+- Whom somebody may bite, and who stands in whose way, is the host’s to say, from who has hurt whom (`Host.struck`, `guard/rules.ts`). No order and no phone can make it otherwise: `isGame` lets nobody be sent after a player.
+- What points count between two players is asked in `fight/fair.ts` and nowhere else: half of what they add, to the bite and to the health, on both sides. Her level is never looked at. Against animals they count in full.
 - Attack and knock out are two intentions of the same order. Whoever helps follows the intention of whoever leads.
 
 ## Saves

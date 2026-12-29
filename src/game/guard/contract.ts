@@ -64,6 +64,8 @@ export interface GuardState {
   readonly leaves?: true;
   /** Whom she may go for, by name (`rules.ts`): players and whoever goes with them. */
   readonly foes?: readonly string[];
+  /** Whom she keeps off her player: she stands in their way, and that is all. Some of them have stopped long enough ago that she may no longer go for them. */
+  readonly wards?: readonly string[];
   /** What her player has told her (`orders/`). Left out: nothing yet, and she goes along as she always has. */
   readonly told?: Told;
 }

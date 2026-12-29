@@ -1,0 +1,37 @@
+caste,rule,level,beginners,sheWins,seconds,beginnersDead
+worker,today: all counts,50,1,100,34.9,1
+worker,today: all counts,50,2,0,38.9,0.66
+worker,today: all counts,50,3,0,23.5,0
+worker,today: all counts,150,1,100,30.7,1
+worker,today: all counts,150,2,95.2,66.2,1.95
+worker,today: all counts,150,3,0,28.3,0.2
+worker,the game’s rule: health and bite by half,50,1,100,40.4,1
+worker,the game’s rule: health and bite by half,50,2,0,29,0
+worker,the game’s rule: health and bite by half,50,3,0,19,0
+worker,the game’s rule: health and bite by half,150,1,100,37.2,1
+worker,the game’s rule: health and bite by half,150,2,0,32.8,0.07
+worker,the game’s rule: health and bite by half,150,3,0,21.3,0
+worker,the report’s: stamina by half as well,50,1,100,40,1
+worker,the report’s: stamina by half as well,50,2,0,29,0
+worker,the report’s: stamina by half as well,50,3,0,19,0
+worker,the report’s: stamina by half as well,150,1,100,37.2,1
+worker,the report’s: stamina by half as well,150,2,0,32.8,0.07
+worker,the report’s: stamina by half as well,150,3,0,21.4,0
+soldier,today: all counts,50,1,100,28.2,1
+soldier,today: all counts,50,2,0,31.1,0.65
+soldier,today: all counts,50,3,0,19.3,0
+soldier,today: all counts,150,1,100,24.9,1
+soldier,today: all counts,150,2,44.7,46.1,1.45
+soldier,today: all counts,150,3,0,23.2,0.22
+soldier,the game’s rule: health and bite by half,50,1,100,32.5,1
+soldier,the game’s rule: health and bite by half,50,2,0,23.8,0
+soldier,the game’s rule: health and bite by half,50,3,0,15.6,0
+soldier,the game’s rule: health and bite by half,150,1,100,30.2,1
+soldier,the game’s rule: health and bite by half,150,2,0,26.9,0.1
+soldier,the game’s rule: health and bite by half,150,3,0,17.5,0
+soldier,the report’s: stamina by half as well,50,1,100,32.4,1
+soldier,the report’s: stamina by half as well,50,2,0,23.7,0
+soldier,the report’s: stamina by half as well,50,3,0,15.6,0
+soldier,the report’s: stamina by half as well,150,1,100,30,1
+soldier,the report’s: stamina by half as well,150,2,0,26.8,0.1
+soldier,the report’s: stamina by half as well,150,3,0,17.5,0

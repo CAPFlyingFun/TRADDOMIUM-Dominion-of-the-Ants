@@ -233,6 +233,20 @@ describe('written down and read again', () => {
     expect(again.guards).toHaveLength(3);
   });
 
+  it('that one was in somebody’s way is over by then, and an older version can still read her', () => {
+    const e = new Escort('a1');
+    live(e, 1, ward(0.3));
+    e.report([1, 2, 3].map((n) => says(n, n, 'wards')), at(0), 1, null);
+    expect(e.guards.map((g) => g.doing)).toEqual(['wards', 'wards', 'wards']);
+    // As long as that lasts they are in a fight: nobody takes them along on a journey.
+    e.travels(at(0));
+    expect(e.guards.every((g) => g.placed)).toBe(true);
+    expect(e.save()!.guards.map((g) => g.doing)).toEqual(['escorts', 'escorts', 'escorts']);
+    const told = e.tell(() => ['a2'], ['a2', 'g:a2:1']);
+    for (const one of JSON.parse(JSON.stringify(told)) as unknown[]) expect(readGuardState(one)).toMatchObject({ doing: 'wards', foes: ['a2'], wards: ['a2', 'g:a2:1'] });
+    expect(e.tell(() => []).every((g) => g.foes === undefined && g.wards === undefined)).toBe(true);
+  });
+
   it('nonsense is nobody, and somebody else’s guardian isn’t hers', () => {
     for (const raw of [null, 7, 'x', [], { state: 'with', guards: 'x', posts: 3, made: -4 }]) {
       const e = new Escort('a1');
@@ -249,7 +263,7 @@ describe('written down and read again', () => {
 });
 
 describe('whom they may go for', () => {
-  const G = (owner: string, n = 1): string => guardName(owner, n);
+  const G = (owner: string, n = 1): string => guardName(owner, n), { licenceEnds, wary, forgets } = GUARD_NUMBERS.quarrel;
 
   it('is whoever has attacked her or one of them, and nobody who has done nothing', () => {
     const q = new Quarrels();
@@ -274,16 +288,99 @@ describe('whom they may go for', () => {
     expect(q.foesOf(G('a1', 1), 900)).toEqual([]);
   });
 
-  it('is over when nobody has struck for a while, and who strikes first then has begun a new one', () => {
-    const q = new Quarrels(), later = GUARD_NUMBERS.forgets * 1000 + 1;
+  it('is nobody, however late he answers, when she began it: it stays one fight until there have been ten minutes of peace', () => {
+    for (const late of [1, 11, 61, 300, forgets - 1]) {
+      const q = new Quarrels(), t = late * 1000;
+      q.struck('a1', 'a2', 0);
+      expect(q.foesOf(G('a2'), 0)).toEqual(['a1']);
+      q.struck('a2', 'a1', t);
+      expect(q.foesOf(G('a1'), t)).toEqual([]);
+      // And they don't stand in his way either.
+      expect(q.wardsOff(G('a1'), t)).toEqual([]);
+    }
+    const q = new Quarrels(), later = forgets * 1000 + 1;
     q.struck('a1', 'a2', 0);
     expect(q.isIn('a1', 1000)).toBe(true);
     expect(q.isIn('a1', later)).toBe(false);
+    // Now it is he who begins.
     q.struck('a2', 'a1', later);
     expect(q.foesOf(G('a1'), later)).toEqual(['a2']);
     expect(q.foesOf(G('a2'), later)).toEqual([]);
     q.forget('a1');
     expect(q.foesOf(G('a1'), later)).toEqual([]);
+  });
+
+  it('ends ten seconds after he has stopped, and they still stand in his way for a minute', () => {
+    const q = new Quarrels(), end = licenceEnds * 1000, far = wary * 1000;
+    q.struck('a2', 'a1', 0);
+    expect([q.foesOf(G('a1'), end), q.foesOf(G('a1'), end + 1)]).toEqual([['a2'], []]);
+    expect([q.wardsOff(G('a1'), end + 1), q.wardsOff(G('a1'), far), q.wardsOff(G('a1'), far + 1)]).toEqual([['a2'], ['a2'], []]);
+    // Each blow of his is good for another ten seconds, and one of hers for none.
+    q.struck('a2', 'a1', 100_000);
+    q.struck('a1', 'a2', 105_000);
+    expect(q.foesOf(G('a1'), 109_000)).toEqual(['a2']);
+    expect(q.foesOf(G('a1'), 111_000)).toEqual([]);
+  });
+
+  it('is nobody when he has stopped and she goes on with it, until she lets him be and he comes back', () => {
+    const q = new Quarrels(), pause = licenceEnds * 1000 + 1;
+    let t = 0;
+    const blow = (by: string, whom: string, after = 100): number => (q.struck(by, whom, t += after), t);
+    blow('a2', 'a1', 0);
+    // A guardian who bites a moment too late has not made it hers.
+    blow(G('a1', 2), 'a2', pause);
+    expect(q.foesOf(G('a1'), blow('a2', 'a1'))).toEqual(['a2']);
+    // Now she goes for him, who has long stopped, and he answers.
+    blow('a1', 'a2', pause);
+    for (let i = 0; i < 5; i += 1) {
+      expect(q.foesOf(G('a1'), blow('a2', 'a1', 3000))).toEqual([]);
+      blow('a1', 'a2', 3000);
+    }
+    // For what he did before they stand in his way all the same, and nobody's guardians do that for him.
+    expect([q.wardsOff(G('a1'), t), q.wardsOff(G('a2'), t), q.foesOf(G('a2'), t)]).toEqual([['a2'], [], []]);
+    // One who is struck herself may strike back, and that ends as soon.
+    blow('a2', G('a1', 1));
+    expect([q.foesOf(G('a1', 1), t), q.foesOf(G('a1', 2), t), q.foesOf(G('a1', 1), t + pause)]).toEqual([['a2'], [], []]);
+    // She has let him be, and here he is again.
+    expect(q.foesOf(G('a1'), blow('a2', 'a1', pause))).toEqual(['a2']);
+    // Whoever began it has nobody's help in it, however often it begins again.
+    blow('a1', 'a2', pause);
+    expect([q.foesOf(G('a2'), t), q.wardsOff(G('a2'), t)]).toEqual([[], []]);
+  });
+
+  it('nor can she bite and step back behind them: what he only answers doesn’t put them in his way again', () => {
+    const q = new Quarrels(), G1 = G('a1'), pause = licenceEnds * 1000 + 1;
+    q.struck('a2', 'a1', 0);
+    // He has stopped. She goes on with it for two minutes, and he answers every time.
+    for (let t = pause; t < 120_000; t += 4000) {
+      q.struck('a1', 'a2', t);
+      q.struck('a2', 'a1', t + 1000);
+      expect(q.foesOf(G1, t + 1000)).toEqual([]);
+      expect(q.wardsOff(G1, t + 1000)).toEqual(t + 1000 <= wary * 1000 ? ['a2'] : []);
+    }
+    // She lets him be, and he comes back: that is no answer any more, whatever a guardian of hers has done meanwhile.
+    q.struck('a2', G('a1', 2), 121_000);
+    q.struck(G('a1', 2), 'a2', 126_000);
+    expect(q.wardsOff(G1, 126_000)).toEqual([]);
+    q.struck('a2', 'a1', 132_000);
+    expect([q.wardsOff(G1, 132_000), q.foesOf(G1, 132_000)]).toEqual([['a2'], ['a2']]);
+  });
+
+  it('defends her as long as it is one fight, however often she bites back', () => {
+    const q = new Quarrels(), G1 = G('a1');
+    for (let t = 0; t < 200_000; t += 6000) {
+      q.struck('a2', 'a1', t);
+      q.struck('a1', 'a2', t + 3000);
+      expect([q.foesOf(G1, t + 3000), q.wardsOff(G1, t + 3000)]).toEqual([['a2'], ['a2']]);
+    }
+  });
+
+  it('is an animal whoever began it, for as long as it goes on', () => {
+    const q = new Quarrels(), SPIDER = 'i:spider:1.1.0';
+    q.struck('a1', SPIDER, 0);
+    expect([q.foesOf(G('a1'), 1000), q.wardsOff(G('a1'), 1000)]).toEqual([[SPIDER], [SPIDER]]);
+    q.struck(SPIDER, G('a1', 3), 30_000);
+    expect([q.foesOf(G('a1'), 90_000), q.foesOf(G('a1'), 90_001)]).toEqual([[SPIDER], []]);
   });
 
   it('is no army: friends of hers who weren’t attacked keep theirs out of it', () => {

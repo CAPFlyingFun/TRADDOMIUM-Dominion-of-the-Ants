@@ -75,7 +75,7 @@ interface Shown {
   kind: AntKindId;
   speciesId?: SpeciesId;
   growth: number;
-  readonly pose: { at: WorldPoint; height: number; readonly up: Vec3; readonly forward: Vec3; mode: MoveMode; speed: number; repose: Repose };
+  readonly pose: { at: WorldPoint; height: number; readonly up: Vec3; readonly forward: Vec3; mode: MoveMode; speed: number; repose: Repose; led?: boolean };
 }
 
 class Track {
@@ -254,8 +254,8 @@ export class Others {
   private readonly tracks = new Map<string, Track>();
   private readonly list: RemoteAnt[] = [];
 
-  /** Who is in the room now. Anyone else is forgotten; anyone still here carries on without a hitch. */
-  setPeople(people: readonly { readonly id: string; readonly name: string; readonly ant: AntKindId; readonly speciesId?: SpeciesId; readonly color: string }[]): void {
+  /** Who is in the room now. Anyone else is forgotten; anyone still here carries on without a hitch. `led`: she may step aside without turning for it (`AntPose`). */
+  setPeople(people: readonly { readonly id: string; readonly name: string; readonly ant: AntKindId; readonly speciesId?: SpeciesId; readonly color: string; readonly led?: boolean }[]): void {
     const here = new Set(people.map((p) => p.id));
     for (const id of this.tracks.keys()) if (!here.has(id)) this.tracks.delete(id);
     for (const p of people) {
@@ -265,6 +265,7 @@ export class Others {
       track.shown.kind = p.ant;
       track.shown.speciesId = p.speciesId;
       track.shown.color = p.color;
+      if (p.led === true) track.shown.pose.led = true;
     }
   }
 

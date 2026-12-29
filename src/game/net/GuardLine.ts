@@ -4,6 +4,7 @@
  *
  * Pure.
  */
+import type { Barring } from '../fight/inTheWay';
 import { calledBy, guardName, type GuardReport, type GuardSeen, type GuardState } from '../guard/contract';
 import type { RemoteAnt } from './link';
 import { MATE_COLOUR, type MateLineOptions } from './MateLine';
@@ -22,6 +23,9 @@ export class GuardLine {
   private readonly crowd = new Others();
   /** Those who go with others, by the player. */
   private readonly about = new Map<string, readonly GuardSeen[]>();
+  /** Those of them who ward this player off, by name, and whom each of them keeps from this player. */
+  private readonly warding = new Map<string, string>();
+  private readonly barring: Barring[] = [];
 
   constructor(private readonly options: MateLineOptions) {}
 
@@ -66,13 +70,34 @@ export class GuardLine {
     if (guards.length === 0) this.about.delete(owner);
     else this.about.set(owner, guards);
     if (was.length !== guards.length || was.some((g, i) => g.n !== guards[i].n)) {
-      this.crowd.setPeople([...this.about].flatMap(([by, all]) => all.map(({ n, ant }) => ({ id: guardName(by, n), name: calledBy(by, n), ant, color: MATE_COLOUR }))));
+      this.crowd.setPeople([...this.about].flatMap(([by, all]) => all.map(({ n, ant }) => ({ id: guardName(by, n), name: calledBy(by, n), ant, color: MATE_COLOUR, led: true }))));
     }
-    for (const { n, pose } of guards) this.crowd.hear(guardName(owner, n), stampMs, pose, hostNow);
+    for (const { n } of was) this.warding.delete(guardName(owner, n));
+    for (const { n, doing, pose } of guards) {
+      this.crowd.hear(guardName(owner, n), stampMs, pose, hostNow);
+      if (doing === 'wards') this.warding.set(guardName(owner, n), owner);
+    }
   }
 
   others(hostNow: number): readonly RemoteAnt[] {
     return this.about.size === 0 ? NOBODY : this.crowd.draw(hostNow);
+  }
+
+  /** Whom this player can't walk through (`fight/inTheWay.ts`), for he has attacked one of them: whoever wards him off, and the one they do it for, out of all the `others`. The same list every time. */
+  wards(hostNow: number, among: { others(): readonly RemoteAnt[] }): readonly Barring[] {
+    const { warding, barring } = this;
+    barring.length = 0;
+    if (warding.size === 0) return barring;
+    const guards = this.crowd.draw(hostNow);
+    for (const her of among.others()) {
+      let kept = false;
+      for (const ant of guards) if (warding.get(ant.id) === her.id) {
+        barring.push({ ant, to: her });
+        kept = true;
+      }
+      if (kept) barring.push({ ant: her, to: null });
+    }
+    return barring;
   }
 }
 

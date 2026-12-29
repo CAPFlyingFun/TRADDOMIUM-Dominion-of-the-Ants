@@ -1,0 +1,16 @@
+rule,level,lowerWins,higherLeft,seconds
+today: all counts,10,5.1,0.125,48.8
+today: all counts,25,0.1,0.23,42.2
+today: all counts,50,0,0.355,38.8
+today: all counts,100,0,0.502,34.8
+today: all counts,150,0,0.57,33
+the game’s rule: health and bite by half,10,17.1,0.102,50.1
+the game’s rule: health and bite by half,25,0.8,0.148,45
+the game’s rule: health and bite by half,50,0.1,0.221,42.5
+the game’s rule: health and bite by half,100,0,0.315,40.2
+the game’s rule: health and bite by half,150,0,0.374,38.7
+the report’s: stamina by half as well,10,22.3,0.094,53.2
+the report’s: stamina by half as well,25,3,0.147,47.4
+the report’s: stamina by half as well,50,0.1,0.218,42.8
+the report’s: stamina by half as well,100,0,0.32,40
+the report’s: stamina by half as well,150,0,0.377,38.7

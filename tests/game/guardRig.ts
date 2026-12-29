@@ -3,13 +3,19 @@ import { LoopbackTransport } from '../../src/engine/net/LoopbackTransport';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { newBody, poseOf, STILL, type AntBody } from '../../src/game/ants/body';
 import { bodyLength, type AntKindId } from '../../src/game/ants/kinds';
+import type { SpeciesId } from '../../src/game/ants/species';
 import { stepAnt } from '../../src/game/ants/motion';
-import { allowedSpeed, MARCH } from '../../src/game/ants/paces';
+import { allowedSpeed, MARCH, RUSH } from '../../src/game/ants/paces';
+import { reachOf } from '../../src/game/abilities/table';
 import { clamber } from '../../src/game/colony/clamber';
 import { Colony, type ColonyOptions } from '../../src/game/colony/Colony';
 import type { Hunt } from '../../src/game/fight/contract';
+import { barsOf, heldOff, type Bar } from '../../src/game/fight/inTheWay';
+import { jawsOf } from '../../src/game/fight/prey';
+import type { Threat } from '../../src/game/fight/threat';
 import type { Load } from '../../src/game/ground/load';
 import type { Harvest } from '../../src/game/harvest/contract';
+import { shareAt } from '../../src/game/life/growth';
 import { pieceLoad } from '../../src/game/harvest/piece';
 import { Guards } from '../../src/game/guard/Guards';
 import type { RemoteAnt } from '../../src/game/net/link';
@@ -18,7 +24,7 @@ import { HostedLink } from '../../src/game/net/HostedLink';
 import { toWire, type WirePose } from '../../src/game/net/pose';
 import { readFrame } from '../../src/game/net/protocol';
 import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
-import { normalize, v3 } from '../../src/game/vec';
+import { normalize, set, v3 } from '../../src/game/vec';
 import { testIsland } from './groundIsland';
 import { gapOf, heightAt, holds, laid, lying, nest, offHome, path, site, surface } from './colonyRig';
 
@@ -27,9 +33,15 @@ const island = testIsland();
 /** No ants at home and no tutorial, unless a test is about them. */
 export const QUIET: WorldSettings = { ...DEFAULT_SETTINGS, colonyWorkers: 0, colonyMajors: 0, requireTutorial: 0, guardGathers: 0 };
 export const DT = 0.05;
+/** On the floor of a room of the nest, a little off its middle. */
+export const floor = (name: string): { at: WorldPoint; height: number } => {
+  const r = nest.plan.rooms.find((o) => o.name === name)!, at = offHome(r.at.x + 1.2, r.at.z);
+  return { at, height: nest.floorUnder(at.wx, nest.base + r.at.y, at.wz, heightAt(at))! };
+};
 
 export interface PlayerOptions {
   readonly kind?: AntKindId;
+  readonly speciesId?: SpeciesId;
   readonly at?: WorldPoint;
   readonly height?: number;
   readonly settings?: WorldSettings;
@@ -53,6 +65,10 @@ export class Player {
   down = false;
   /** She bites. */
   bites = false;
+  /** Animals that are after somebody, which there are none of yet. */
+  threats: readonly Threat[] = [];
+  /** Whom she can't walk through, as `World` has it: whoever wards her off, and whom they do it for. */
+  bars = (): readonly Bar[] => barsOf(this.link.guards.wards(this.link.worldMs(), this.link), this.link.settings.now);
   /** ms her phone took for all of hers so far, the bytes it sent and was sent, and the frames that was in. */
   spent = 0;
   sent = 0;
@@ -60,9 +76,9 @@ export class Player {
   frames = 0;
   private wire: LoopbackTransport | null = null;
 
-  constructor(readonly world: Some, readonly id: string, { kind = 'worker', at = offHome(70, 40), height, settings = QUIET }: PlayerOptions) {
+  constructor(readonly world: Some, readonly id: string, { kind = 'worker', speciesId, at = offHome(70, 40), height, settings = QUIET }: PlayerOptions) {
     this.link = new HostedLink({
-      identity: { playerId: id, name: id, kind }, settings, solo: world.alone, now: () => world.t, random: () => 0.5, dial: () => {
+      identity: { playerId: id, name: id, kind, ...(speciesId === undefined ? {} : { speciesId }) }, settings, solo: world.alone, now: () => world.t, random: () => 0.5, dial: () => {
         const [phone, far] = LoopbackTransport.pair();
         void far.connect();
         const size = (m: unknown): number => (m instanceof Uint8Array ? m.byteLength : JSON.stringify(m).length);
@@ -92,7 +108,7 @@ export class Player {
         return { length, height: length * 0.2, neck: length * 0.3, jaw: length * 0.13 };
       }, besides: () => this.guards.walkers, sets: (name) => this.sets?.(name), clock: () => 0,
     });
-    this.guards = new Guards({ link: this.link, colony: this.colony, hunt: () => this.hunt, sets: (name) => this.sets?.(name) });
+    this.guards = new Guards({ link: this.link, colony: this.colony, hunt: () => this.hunt, sets: (name) => this.sets?.(name), threats: () => this.threats });
   }
 
   private loadOf(id: string): Load | null {
@@ -100,32 +116,34 @@ export class Player {
     return null;
   }
 
-  /** The eye is behind her and above, as the game has it to begin with. */
+  /** The eye is behind her and above, as the game has it to begin with, and a young one's a little farther off. */
   get eye(): { readonly at: WorldPoint; readonly height: number } {
-    const { her } = this, l = bodyLength(her, this.link.settings.now) * 4;
+    const { her } = this, l = bodyLength(her, this.link.settings.now) * 4 * shareAt(her.growth, 'away');
     return { at: world(her.at.wx - her.forward.x * l * 0.92, her.at.wz - her.forward.z * l * 0.92), height: her.height + l * 0.45 };
   }
 
-  frame(): void {
-    const { her, link, goes } = this, settings = link.settings.now;
+  frame(dt = DT): void {
+    const { her, link, goes } = this, settings = link.settings.now, from = { at: her.at, height: her.height };
     her.growth = link.life.growth;
-    if (this.down) stepAnt(her, { ...STILL, moveY: 1, look: v3(0, -1, 0), right: v3(her.up.z, 0, -her.up.x), pace: this.pace }, surface, settings, DT);
-    else if (goes === null) stepAnt(her, STILL, surface, settings, DT);
+    her.speciesId = link.life.speciesId;
+    if (this.down) stepAnt(her, { ...STILL, moveY: 1, look: v3(0, -1, 0), right: v3(her.up.z, 0, -her.up.x), pace: this.pace }, surface, settings, dt);
+    else if (goes === null) stepAnt(her, STILL, surface, settings, dt);
     else {
       const l = Math.hypot(goes.x, goes.z), look = v3(goes.x / l, 0, goes.z / l);
       if (this.over) {
         const at = v3(her.at.wx, her.height, her.at.wz), speed = allowedSpeed(her, this.pace, false, settings);
-        clamber(surface, look, speed * DT, bodyLength(her, settings), DT, at, her.up, her.forward);
+        clamber(surface, look, speed * dt, bodyLength(her, settings), dt, at, her.up, her.forward);
         Object.assign(her, { at: world(at.x, at.z), height: at.y, speed, mode: 'surface' });
         normalize(her.up);
         normalize(her.forward);
-      } else stepAnt(her, { ...STILL, moveY: 1, look, right: v3(-look.z, 0, look.x), pace: this.pace }, surface, settings, DT);
+      } else stepAnt(her, { ...STILL, moveY: 1, look, right: v3(-look.z, 0, look.x), pace: this.pace }, surface, settings, dt);
     }
+    if (link.me !== '') heldOff(her, from, bodyLength(her, settings), this.bars(), surface);
     link.update(poseOf(her), her.growth);
     if (link.me === '') return;
     const began = performance.now();
-    this.colony.update({ her, length: bodyLength(her, settings), dt: DT, eye: this.eye, outside: true, shown: [], trouble: null });
-    this.guards.update({ her, dt: DT, eye: this.eye, fights: this.bites, gone: link.life.health <= 0, young: her.growth < 0.75, gathers: settings.guardGathers === 1 });
+    this.colony.update({ her, length: bodyLength(her, settings), dt, eye: this.eye, outside: true, shown: [], trouble: null });
+    this.guards.update({ her, dt, eye: this.eye, fights: this.bites, gone: link.life.health <= 0, young: her.growth < 0.75, gathers: settings.guardGathers === 1 });
     this.spent += performance.now() - began;
     this.frames += 1;
   }
@@ -145,10 +163,51 @@ export class Player {
   }
 }
 
+/** An animal that is after her, walked by her own phone, as one that attacks will be one day (`fight/threat.ts`). There are none yet, and a grown ant stands in for it. */
+export class Beast {
+  readonly body: AntBody;
+  readonly threat: Threat;
+  /** Which way it goes, radians over the ground, or null: it stands. And at what pace. */
+  turn: number | null = null;
+  pace = RUSH;
+
+  /** `solid` false: it goes through them, as everybody did before. */
+  constructor(private readonly p: Player, name: string, at: WorldPoint, kind: AntKindId = 'worker', private readonly solid = true) {
+    const body = (this.body = newBody(kind, at, heightAt(at))), length = bodyLength(kind, DEFAULT_SETTINGS);
+    this.threat = { name, get at() { return body.at; }, get height() { return body.height; }, going: v3(), wants: v3(), length, reach: reachOf('bite', length), after: p.link.me, danger: jawsOf(body), late: 0 };
+  }
+
+  /** Whom it can't walk through: those who ward it off, and her. */
+  get bars(): readonly Bar[] {
+    const { p } = this, wards = this.solid ? p.guards.doings.filter((d) => d.doing === 'wards') : [];
+    return wards.length === 0 ? [] : [...wards.map((d) => d.body), p.her].map((b) => ({ at: b.at, height: b.height, length: bodyLength(b, DEFAULT_SETTINGS), to: b === p.her ? null : p.her }));
+  }
+
+  /** From its skin to hers, cm. */
+  get gap(): number {
+    const { p, body, threat } = this;
+    return Math.hypot(body.at.wx - p.her.at.wx, body.at.wz - p.her.at.wz) - (threat.length + bodyLength(p.her, DEFAULT_SETTINGS)) / 2;
+  }
+
+  toHer(): void {
+    this.turn = Math.atan2(this.p.her.at.wz - this.body.at.wz, this.p.her.at.wx - this.body.at.wx);
+  }
+
+  step(dt = DT): void {
+    const { body, threat, turn } = this, from = { at: body.at, height: body.height }, look = v3(Math.cos(turn ?? 0), 0, Math.sin(turn ?? 0));
+    stepAnt(body, turn === null ? STILL : { ...STILL, moveY: 1, look, right: v3(-look.z, 0, look.x), pace: this.pace }, surface, DEFAULT_SETTINGS, dt);
+    set(threat.wants, body.forward.x * body.speed, body.forward.y * body.speed, body.forward.z * body.speed);
+    heldOff(body, from, threat.length, this.bars, surface);
+    set(threat.going, (body.at.wx - from.at.wx) / dt, (body.height - from.height) / dt, (body.at.wz - from.at.wz) / dt);
+  }
+}
+
 export class Some {
   t = 1000;
   host: Host;
   readonly players: Player[] = [];
+  /** s: how long a frame is. */
+  dt = DT;
   /** ms the host took. */
   spent = 0;
 
@@ -178,12 +237,13 @@ export class Some {
   }
 
   async run(seconds: number, each: () => void = () => undefined): Promise<void> {
-    for (let i = 0; i < Math.round(seconds / DT); i += 1) {
-      this.t += DT * 1000;
+    const { dt } = this;
+    for (let i = 0; i < Math.round(seconds / dt); i += 1) {
+      this.t += dt * 1000;
       const began = performance.now();
       this.host.step(this.t);
       this.spent += performance.now() - began;
-      for (const p of this.players) p.frame();
+      for (const p of this.players) p.frame(dt);
       for (let k = 0; k < 4; k += 1) await Promise.resolve();
       each();
     }

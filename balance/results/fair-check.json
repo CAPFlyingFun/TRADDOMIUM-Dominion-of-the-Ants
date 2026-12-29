@@ -1,0 +1,500 @@
+{
+ "study": "Half of what points add, between players",
+ "says": "One of level 50 or 150 who has spent all on fighting against one to three beginners, duels by level, and what the rule leaves alone: with levels as today, by the game’s own rule, and by the report’s formula.",
+ "hypothetical": [
+  "all of it: players can’t hurt each other yet"
+ ],
+ "battlesPerMatchup": 1000,
+ "game": "3.0.79",
+ "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
+ "tables": {
+  "griefers": [
+   {
+    "caste": "worker",
+    "rule": "today: all counts",
+    "level": 50,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 34.9,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "worker",
+    "rule": "today: all counts",
+    "level": 50,
+    "beginners": 2,
+    "sheWins": 0,
+    "seconds": 38.9,
+    "beginnersDead": 0.66
+   },
+   {
+    "caste": "worker",
+    "rule": "today: all counts",
+    "level": 50,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 23.5,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "worker",
+    "rule": "today: all counts",
+    "level": 150,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 30.7,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "worker",
+    "rule": "today: all counts",
+    "level": 150,
+    "beginners": 2,
+    "sheWins": 95.2,
+    "seconds": 66.2,
+    "beginnersDead": 1.95
+   },
+   {
+    "caste": "worker",
+    "rule": "today: all counts",
+    "level": 150,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 28.3,
+    "beginnersDead": 0.2
+   },
+   {
+    "caste": "worker",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 50,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 40.4,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "worker",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 50,
+    "beginners": 2,
+    "sheWins": 0,
+    "seconds": 29,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "worker",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 50,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 19,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "worker",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 150,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 37.2,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "worker",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 150,
+    "beginners": 2,
+    "sheWins": 0,
+    "seconds": 32.8,
+    "beginnersDead": 0.07
+   },
+   {
+    "caste": "worker",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 150,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 21.3,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "worker",
+    "rule": "the report’s: stamina by half as well",
+    "level": 50,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 40,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "worker",
+    "rule": "the report’s: stamina by half as well",
+    "level": 50,
+    "beginners": 2,
+    "sheWins": 0,
+    "seconds": 29,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "worker",
+    "rule": "the report’s: stamina by half as well",
+    "level": 50,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 19,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "worker",
+    "rule": "the report’s: stamina by half as well",
+    "level": 150,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 37.2,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "worker",
+    "rule": "the report’s: stamina by half as well",
+    "level": 150,
+    "beginners": 2,
+    "sheWins": 0,
+    "seconds": 32.8,
+    "beginnersDead": 0.07
+   },
+   {
+    "caste": "worker",
+    "rule": "the report’s: stamina by half as well",
+    "level": 150,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 21.4,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "soldier",
+    "rule": "today: all counts",
+    "level": 50,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 28.2,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "soldier",
+    "rule": "today: all counts",
+    "level": 50,
+    "beginners": 2,
+    "sheWins": 0,
+    "seconds": 31.1,
+    "beginnersDead": 0.65
+   },
+   {
+    "caste": "soldier",
+    "rule": "today: all counts",
+    "level": 50,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 19.3,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "soldier",
+    "rule": "today: all counts",
+    "level": 150,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 24.9,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "soldier",
+    "rule": "today: all counts",
+    "level": 150,
+    "beginners": 2,
+    "sheWins": 44.7,
+    "seconds": 46.1,
+    "beginnersDead": 1.45
+   },
+   {
+    "caste": "soldier",
+    "rule": "today: all counts",
+    "level": 150,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 23.2,
+    "beginnersDead": 0.22
+   },
+   {
+    "caste": "soldier",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 50,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 32.5,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "soldier",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 50,
+    "beginners": 2,
+    "sheWins": 0,
+    "seconds": 23.8,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "soldier",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 50,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 15.6,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "soldier",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 150,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 30.2,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "soldier",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 150,
+    "beginners": 2,
+    "sheWins": 0,
+    "seconds": 26.9,
+    "beginnersDead": 0.1
+   },
+   {
+    "caste": "soldier",
+    "rule": "the game’s rule: health and bite by half",
+    "level": 150,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 17.5,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "soldier",
+    "rule": "the report’s: stamina by half as well",
+    "level": 50,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 32.4,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "soldier",
+    "rule": "the report’s: stamina by half as well",
+    "level": 50,
+    "beginners": 2,
+    "sheWins": 0,
+    "seconds": 23.7,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "soldier",
+    "rule": "the report’s: stamina by half as well",
+    "level": 50,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 15.6,
+    "beginnersDead": 0
+   },
+   {
+    "caste": "soldier",
+    "rule": "the report’s: stamina by half as well",
+    "level": 150,
+    "beginners": 1,
+    "sheWins": 100,
+    "seconds": 30,
+    "beginnersDead": 1
+   },
+   {
+    "caste": "soldier",
+    "rule": "the report’s: stamina by half as well",
+    "level": 150,
+    "beginners": 2,
+    "sheWins": 0,
+    "seconds": 26.8,
+    "beginnersDead": 0.1
+   },
+   {
+    "caste": "soldier",
+    "rule": "the report’s: stamina by half as well",
+    "level": 150,
+    "beginners": 3,
+    "sheWins": 0,
+    "seconds": 17.5,
+    "beginnersDead": 0
+   }
+  ],
+  "duels": [
+   {
+    "rule": "today: all counts",
+    "level": 10,
+    "lowerWins": 5.1,
+    "higherLeft": 0.125,
+    "seconds": 48.8
+   },
+   {
+    "rule": "today: all counts",
+    "level": 25,
+    "lowerWins": 0.1,
+    "higherLeft": 0.23,
+    "seconds": 42.2
+   },
+   {
+    "rule": "today: all counts",
+    "level": 50,
+    "lowerWins": 0,
+    "higherLeft": 0.355,
+    "seconds": 38.8
+   },
+   {
+    "rule": "today: all counts",
+    "level": 100,
+    "lowerWins": 0,
+    "higherLeft": 0.502,
+    "seconds": 34.8
+   },
+   {
+    "rule": "today: all counts",
+    "level": 150,
+    "lowerWins": 0,
+    "higherLeft": 0.57,
+    "seconds": 33
+   },
+   {
+    "rule": "the game’s rule: health and bite by half",
+    "level": 10,
+    "lowerWins": 17.1,
+    "higherLeft": 0.102,
+    "seconds": 50.1
+   },
+   {
+    "rule": "the game’s rule: health and bite by half",
+    "level": 25,
+    "lowerWins": 0.8,
+    "higherLeft": 0.148,
+    "seconds": 45
+   },
+   {
+    "rule": "the game’s rule: health and bite by half",
+    "level": 50,
+    "lowerWins": 0.1,
+    "higherLeft": 0.221,
+    "seconds": 42.5
+   },
+   {
+    "rule": "the game’s rule: health and bite by half",
+    "level": 100,
+    "lowerWins": 0,
+    "higherLeft": 0.315,
+    "seconds": 40.2
+   },
+   {
+    "rule": "the game’s rule: health and bite by half",
+    "level": 150,
+    "lowerWins": 0,
+    "higherLeft": 0.374,
+    "seconds": 38.7
+   },
+   {
+    "rule": "the report’s: stamina by half as well",
+    "level": 10,
+    "lowerWins": 22.3,
+    "higherLeft": 0.094,
+    "seconds": 53.2
+   },
+   {
+    "rule": "the report’s: stamina by half as well",
+    "level": 25,
+    "lowerWins": 3,
+    "higherLeft": 0.147,
+    "seconds": 47.4
+   },
+   {
+    "rule": "the report’s: stamina by half as well",
+    "level": 50,
+    "lowerWins": 0.1,
+    "higherLeft": 0.218,
+    "seconds": 42.8
+   },
+   {
+    "rule": "the report’s: stamina by half as well",
+    "level": 100,
+    "lowerWins": 0,
+    "higherLeft": 0.32,
+    "seconds": 40
+   },
+   {
+    "rule": "the report’s: stamina by half as well",
+    "level": 150,
+    "lowerWins": 0,
+    "higherLeft": 0.377,
+    "seconds": 38.7
+   }
+  ],
+  "alone": [
+   {
+    "who": "soldier adult 1 against worker adult 1",
+    "firstWinsToday": 100,
+    "firstWinsByTheRule": 100
+   },
+   {
+    "who": "worker adult 1 against worker juvenile 1",
+    "firstWinsToday": 100,
+    "firstWinsByTheRule": 100
+   },
+   {
+    "who": "worker adult 150 against worker adult 1",
+    "firstWinsToday": 50.5,
+    "firstWinsByTheRule": 50.5
+   }
+  ],
+  "bites": [
+   {
+    "bites": 1,
+    "isBitten": 1,
+    "bitePointsMakeIt": 1,
+    "between": 1,
+    "healthPointsMakeIt": 1,
+    "betweenHealth": 1,
+    "biteTimes": 1
+   },
+   {
+    "bites": 150,
+    "isBitten": 1,
+    "bitePointsMakeIt": 1.47,
+    "between": 1.24,
+    "healthPointsMakeIt": 1,
+    "betweenHealth": 1,
+    "biteTimes": 0.839
+   },
+   {
+    "bites": 1,
+    "isBitten": 150,
+    "bitePointsMakeIt": 1,
+    "between": 1,
+    "healthPointsMakeIt": 1.95,
+    "betweenHealth": 1.47,
+    "biteTimes": 1.322
+   },
+   {
+    "bites": 150,
+    "isBitten": 150,
+    "bitePointsMakeIt": 1.47,
+    "between": 1.24,
+    "healthPointsMakeIt": 1.95,
+    "betweenHealth": 1.47,
+    "biteTimes": 1.109
+   }
+  ]
+ }
+}

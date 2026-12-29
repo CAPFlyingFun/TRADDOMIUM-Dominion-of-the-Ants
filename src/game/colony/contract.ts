@@ -44,10 +44,11 @@ export function aboutIn(nest: string, { colonyWorkers, colonyMajors }: Pick<Worl
 
 /**
  * What one of them is at. `tends`: she sees to the brood and the store, in the nest. `hauls`: something is in her jaws or her crop, on its way home. `fills`: she eats or drinks into her crop, to share.
- * `answers`: somebody has called and she is on her way. `fights`: she is at it. `returns`: on her way back to what she was doing.
+ * `answers`: somebody has called and she is on her way. `fights`: she is at it. `returns`: on her way back to what she was doing. `wards`: she stands in the way of somebody who is after the one she goes
+ * with, and he can't walk through her (`fight/inTheWay.ts`).
  */
-export type Activity = 'tends' | 'explores' | 'seeks' | 'hauls' | 'fills' | 'stores' | 'rests' | 'patrols' | 'guards' | 'escorts' | 'answers' | 'fights' | 'returns';
-export const ACTIVITIES: readonly Activity[] = Object.freeze(['tends', 'explores', 'seeks', 'hauls', 'fills', 'stores', 'rests', 'patrols', 'guards', 'escorts', 'answers', 'fights', 'returns']);
+export type Activity = 'tends' | 'explores' | 'seeks' | 'hauls' | 'fills' | 'stores' | 'rests' | 'patrols' | 'guards' | 'escorts' | 'answers' | 'fights' | 'returns' | 'wards';
+export const ACTIVITIES: readonly Activity[] = Object.freeze(['tends', 'explores', 'seeks', 'hauls', 'fills', 'stores', 'rests', 'patrols', 'guards', 'escorts', 'answers', 'fights', 'returns', 'wards']);
 
 export const mateName = (nest: string, n: number): string => `c:${nest}:${n}`;
 const NAME = /^c:(n:\d{1,4}):(\d{1,2})$/;

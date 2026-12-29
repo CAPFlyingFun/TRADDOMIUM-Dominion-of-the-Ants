@@ -33,8 +33,8 @@ import { FROM, GUARD_NUMBERS, guardName, MOST_GUARDS, untilBy, wantedBy, type Co
 const { least, calm: CALM, lies: LIES, lost: LOST, travels: TRAVELS, gone: GONE, setsOut: SETS_OUT } = GUARD_NUMBERS;
 /** cm. Slack on where one may turn up who has only just come, and how near to the middle of her nest she is at home. */
 const SLACK = 150, AT_HOME = 25;
-/** How it is with them is told to her phone this often, s, whether anything has happened or not. */
-const TELL_S = 8;
+/** How it is with them is told to her phone this often, s, whether anything has happened or not, and with a fight on, when the right to go for somebody may end. */
+const TELL_S = 8, TELL_SOON_S = 1;
 
 export interface Guard extends Kept {
   readonly n: number;
@@ -140,7 +140,7 @@ export class Escort {
       this.state = 'none';
       this.posts = [];
     }
-    if ((this.toldFor += seconds) > TELL_S && this.guards.length > 0) this.news = true;
+    if ((this.toldFor += seconds) > (this.inDanger ? TELL_SOON_S : TELL_S) && this.guards.length > 0) this.news = true;
   }
 
   private keep(g: Guard, seconds: number, ward: Ward, settings: WorldSettings, keeper: Keeper): void {
@@ -225,7 +225,7 @@ export class Escort {
 
   /** She goes on a journey, and whoever is by her side and has her hands free goes along. `all`: she has left the world, and they with her. */
   travels(from: WirePose, all = false): void {
-    for (const g of this.guards) if (all || (g.down === null && g.doing !== 'fights' && g.placed && apart(g.pose, from) < TRAVELS)) this.unplace(g);
+    for (const g of this.guards) if (all || (g.down === null && !isAtIt(g.doing) && g.placed && apart(g.pose, from) < TRAVELS)) this.unplace(g);
   }
 
   private comeAlong(): void {
@@ -251,7 +251,7 @@ export class Escort {
       if (!g.placed && (checks !== null || g.comes === 'beside') && apart(r.pose, ward) > (g.comes === 'home' ? SETS_OUT : TRAVELS) + SLACK) continue;
       if (!believe(g, r, passed, checks)) continue;
       g.life.stamina = Math.min(1, Math.max(0, r.stamina));
-      if (r.doing === 'fights') this.fights();
+      if (isAtIt(r.doing)) this.fights();
       any = true;
     }
     return any;
@@ -275,11 +275,11 @@ export class Escort {
     return true;
   }
 
-  /** What her phone is told, and that it has been. */
-  tell(foesOf: (guard: string) => readonly string[]): readonly GuardState[] {
+  /** What her phone is told, and that it has been. `wards`: whom all of them are to keep off her. */
+  tell(foesOf: (guard: string) => readonly string[], wards: readonly string[] = []): readonly GuardState[] {
     this.news = false;
     this.toldFor = 0;
-    return this.guards.map((g) => ({ ...stateOf(g), ...(g.placed ? { at: { ...g.pose } } : { comes: g.comes }), ...(g.leaves ? { leaves: true as const } : {}), ...some('foes', foesOf(g.id)) }));
+    return this.guards.map((g) => ({ ...stateOf(g), ...(g.placed ? { at: { ...g.pose } } : { comes: g.comes }), ...(g.leaves ? { leaves: true as const } : {}), ...some('foes', foesOf(g.id)), ...some('wards', wards) }));
   }
 
   // ---- Keeping ---------------------------------------------------------------------
@@ -289,7 +289,8 @@ export class Escort {
     if (this.state === 'none' && this.made === 0) return null;
     return {
       state: this.state, made: this.made, calm: Math.min(3600, Math.round(this.calm)), posts: this.posts.map((p) => ({ ...p })),
-      guards: this.guards.map((g) => ({ ...stateOf(g), life: keptLife(g.life), ...(g.placed ? { at: { ...g.footing } } : { comes: g.comes }), ...(g.leaves ? { leaves: true as const } : {}), ...(g.down === null ? {} : { down: g.down }), ...(g.away > 0 ? { away: g.away } : {}) })),
+      // That somebody was after her is over by the time it is read, and an older version doesn't know the word.
+      guards: this.guards.map((g) => ({ ...stateOf(g), ...(g.doing === 'wards' ? { doing: 'escorts' as const } : {}), life: keptLife(g.life), ...(g.placed ? { at: { ...g.footing } } : { comes: g.comes }), ...(g.leaves ? { leaves: true as const } : {}), ...(g.down === null ? {} : { down: g.down }), ...(g.away > 0 ? { away: g.away } : {}) })),
     };
   }
 
@@ -331,16 +332,20 @@ function newGuard(owner: string, n: number, ant: AntKindId, home: string | null,
 }
 
 const stateOf = ({ n, ant, life, doing, told }: Guard): GuardState => ({ n, ant, life, doing, ...(told === null ? {} : { told }) });
-const some = (what: 'foes', list: readonly string[]): { readonly foes?: readonly string[] } => (list.length === 0 ? {} : { [what]: list });
+const some = (what: 'foes' | 'wards', list: readonly string[]): { readonly foes?: readonly string[]; readonly wards?: readonly string[] } => (list.length === 0 ? {} : { [what]: list });
+/** Up to sixteen names, off the wire. */
+const namesIn = (raw: unknown): readonly string[] => (Array.isArray(raw) ? (raw as unknown[]) : []).filter((f): f is string => typeof f === 'string' && f.length < 64).slice(0, 16);
+/** She fights, or stands in somebody's way. */
+const isAtIt = (doing: Activity): boolean => doing === 'fights' || doing === 'wards';
 
 /** One of them off the wire or out of a save, rebuilt from checked parts, or null. */
 export function readGuardState(raw: unknown): GuardState | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { n, ant, life: own, doing, at, comes, leaves, foes, told: said } = raw as Record<string, unknown>, life = readLife(own), told = said === undefined ? null : readTold(said);
+  const { n, ant, life: own, doing, at, comes, leaves, foes, wards, told: said } = raw as Record<string, unknown>, life = readLife(own), told = said === undefined ? null : readTold(said);
   if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 1 || n > 65_535 || !isAntKindId(ant) || life === null || life.caste !== ant || !ACTIVITIES.includes(doing as Activity)) return null;
   const pose = at === undefined ? null : readWirePose(at);
   return {
     n, ant, life, doing: doing as Activity, ...(pose === null ? {} : { at: pose }), ...(comes === 'home' || comes === 'beside' ? { comes } : {}), ...(leaves === true ? { leaves: true as const } : {}), ...(told === null ? {} : { told }),
-    ...some('foes', (Array.isArray(foes) ? (foes as unknown[]) : []).filter((f): f is string => typeof f === 'string' && f.length < 64).slice(0, 16)),
+    ...some('foes', namesIn(foes)), ...some('wards', namesIn(wards)),
   };
 }

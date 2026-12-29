@@ -28,6 +28,8 @@ export interface AntBody {
   growth: number;
   /** What she has put her points into: the very list her life has, never a copy of it. Left out: nothing. */
   points?: Points;
+  /** So many times as fast as by herself: she keeps up with somebody (`kinds.ts`). Left out: just as fast. */
+  quick?: number;
   at: WorldPoint;
   /** Where her feet are, cm above sea level. */
   height: number;
@@ -102,7 +104,7 @@ export interface AntPose {
   readonly speed: number;
   /** Air: hopping or falling, not flying. Not sent: left out, an ant with wings is taken to be using them. */
   readonly falling?: boolean;
-  /** Taken along by what she and others carry: she may be going sideways or backward. Not sent: every phone works it out (`carry/team.ts`). */
+  /** She may be going sideways or backward, and her legs go by the way she really makes: taken along by what she and others carry (`carry/team.ts`), or stepping aside to stay in somebody's way (`guard/`). Not sent: every phone works it out. */
   readonly led?: boolean;
   /** Lying down or asleep. Left out: on her feet. */
   readonly repose?: Repose;

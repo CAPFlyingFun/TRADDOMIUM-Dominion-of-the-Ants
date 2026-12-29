@@ -2,7 +2,7 @@
   "names": ["Amber", "Briar", "Clover", "Dusk", "Ember", "Fern", "Ginger", "Hazel", "Ivy", "Juniper", "Laurel", "Maple", "Nettle", "Olive", "Pepper", "Quill", "Rowan", "Russet", "Sorrel", "Tansy", "Umber", "Violet", "Willow", "Yarrow"],
   "from": "juvenile",
   "calm": 30,
-  "forgets": 60,
+  "quarrel": { "licenceEnds": 10, "wary": 60, "forgets": 600 },
   "hurt": { "quits": 0.25, "again": 0.5 },
   "least": 0.45,
   "lies": 12,
@@ -15,10 +15,18 @@
   "patience": 12,
   "thinks": 0.2,
   "keepsTo": 2,
+  "keepsUp": 1.1,
   "gathers": { "calm": 8, "within": 60, "least": 0.6, "breath": 0.35, "pause": [14, 26], "strays": 260 },
   "places": { "turns": [146, -148, 176, 124, -126], "least": 112, "keeps": 0.6, "lengths": [7.5, 9.5, 11.5], "apart": 2.4, "stands": 1.1, "goes": 2.8, "shifts": [7, 15] },
   "view": { "clear": 0.9, "eye": 1.4 },
   "way": { "turn": 36, "ahead": 5 },
   "file": { "first": 8, "apart": 2.4 },
-  "watch": 3
+  "watch": 3,
+  "wards": {
+    "room": 0.5, "over": 0.8,
+    "within": 45, "parts": 60, "thinks": 0.12,
+    "ring": { "spare": 0.28, "share": 0.35, "most": 2.4, "apart": 1.2, "slack": 0.8 }, "back": 2.6,
+    "choice": { "keeps": 0.3, "major": 0.2, "stays": 1.5, "same": 45, "switches": 0.15 },
+    "lead": { "own": 0.06, "share": 0.8, "most": 0.8 }, "holds": 20, "stands": 0.07, "runs": 2.5, "quickens": 20
+  }
 }

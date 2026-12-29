@@ -79,6 +79,8 @@ export interface Living<K extends AntLookId = AntKindId> {
   readonly speciesId?: SpeciesId;
   /** What she has put her points into (`life/points.ts`). Left out: nothing. What they make of her is `life/stats.ts`. */
   readonly points?: Points;
+  /** So many times as fast on her feet as she is by herself, for as long as she has to keep up with somebody (`guard/Guards.ts`). Left out: just as fast. */
+  readonly quick?: number;
 }
 /** Whoever is asked about. A bare kind stands for a grown one of it. */
 export type Ant = AntKindId | Living;
@@ -109,7 +111,7 @@ export function hopHeightOf(ant: Ant, settings: WorldSettings): number {
 
 /** Top speed on foot, cm/s. */
 export function sprintSpeedOf(ant: Ant, settings: WorldSettings): number {
-  return settings[ANT_KINDS[kindOf(ant)].run] * shareAt(grownOf(ant), 'speed') * timesOf(speciesIdOf(ant), 'speed');
+  return settings[ANT_KINDS[kindOf(ant)].run] * shareAt(grownOf(ant), 'speed') * timesOf(speciesIdOf(ant), 'speed') * (typeof ant === 'string' ? 1 : ant.quick ?? 1);
 }
 
 /** Her speed in the air, cm/s. */

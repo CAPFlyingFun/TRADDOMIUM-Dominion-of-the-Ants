@@ -61,7 +61,7 @@ import { CallState, goesFor } from './calls';
 import { isBlocked, isHole } from './clamber';
 import { aboutIn, folkOf, mateName, type Activity, type Call, type CallNow, type ColonyCost, type Folk, type MateReport, type Wish } from './contract';
 import { carriesOn, errandOf, fetchesMeal, fetchesMeat, fetchesSeed, goesBackFor, placeByDay, type Around, type Find, type Meal } from './errands';
-import { ALERT, DAILY } from './gaits';
+import { ALERT, DAILY, URGENT } from './gaits';
 import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Day } from './mind';
 import type { Post } from './places';
 import { Scents, type Mark, type Smell } from './scent';
@@ -944,7 +944,7 @@ export class Colony implements Around, Grounds {
     if (far > ring + 11) w.chase({ at: her.at, height: her.height }, w.hastens(far), 7);
     else if (w.flatTo(side) > (w.body.speed > 0.3 ? 0.5 : 1.8)) {
       w.forget();
-      w.across(side, w.flatTo(side) > 4 ? ALERT : DAILY, Math.min(1, w.flatTo(side) / 1.2));
+      w.across(side, w.flatTo(side) > 8 ? URGENT : w.flatTo(side) > 2.5 ? ALERT : DAILY, Math.min(1, w.flatTo(side) / 1.2));
     } else {
       yield* w.turns(v3(her.at.wx - w.body.at.wx, 0, her.at.wz - w.body.at.wz));
       yield* w.rests();

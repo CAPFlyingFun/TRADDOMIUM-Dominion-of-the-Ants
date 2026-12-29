@@ -6,7 +6,7 @@
  */
 import type { Hunt } from '../fight/contract';
 import { FIRST_MODE, ORDERS, type ModeId, type Task, type Told } from './contract';
-import { joins } from './rules';
+import { isGame, joins } from './rules';
 
 /** What it takes to know whether she is through with it. */
 export interface Going {
@@ -85,7 +85,8 @@ export class Obeying {
     }
     if (task === undefined) return;
     this.busy += dt;
-    if (task.order === 'regroup' && (far < ORDERS.regroup.near || this.busy > ORDERS.regroup.most)) this.finishes();
+    // Back is where she stands when she follows: farther off, if she was told to keep farther off.
+    if (task.order === 'regroup' && (far < ORDERS.regroup.near * Math.max(1, ORDERS.far[told.far]) || this.busy > ORDERS.regroup.most)) this.finishes();
     if (task.order !== 'attack' && task.order !== 'mine') return;
     // Once it has to be said what it is they go for. After that, when there is nothing left to go for, it is over.
     if (task.order === 'attack' && !this.named) {
@@ -101,7 +102,8 @@ export class Obeying {
   /** Does she go for what there is to bite? `told`: for a reason of her own. `hers`: because it is the player's fight. */
   wants({ prey: name, why }: Pick<Hunt, 'prey' | 'why'>, { far, prey, place }: Apart): 'told' | 'hers' | null {
     const { told, task } = this;
-    if (task?.order === 'regroup') return null;
+    // Her target and her fight as well: whoever bites a player does it alone.
+    if (task?.order === 'regroup' || !isGame(name)) return null;
     if (task?.order === 'mine' || (task?.order === 'attack' && name === task.aim?.name)) return 'told';
     if (!joins(this.mode, why)) return null;
     // Who waits somewhere sees to what comes near there, unless she is called.

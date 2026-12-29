@@ -17,7 +17,7 @@ import { InSight } from '../../engine/view/InSight';
 import { View } from '../../engine/view/View';
 import { fadeFrom } from '../ants/antFade';
 import { AntView, prepareAnt, prepareOthers, type JawWork } from '../ants/AntView';
-import { CrowdDetail, fadeReach } from '../ants/crowd';
+import { CrowdDetail, fadeReach, isBefore } from '../ants/crowd';
 import { arrive } from '../ants/arrive';
 import { newBody, poseOf, STILL, type AntBody } from '../ants/body';
 import { ANT_KIND_IDS, ANT_KINDS, type AntKindId, bodyLength, flightSpeedOf, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
@@ -62,6 +62,7 @@ import { reachesOf, reachWords } from '../ground/reach';
 import { CombinedSurface, newHit } from '../ground/surface';
 import { GROUND_SHADERS, MineBox, POWER_CHOICES, type GroundShader, type MySettings } from '../mine';
 import { Fight } from '../fight/Fight';
+import { barsOf, heldOff } from '../fight/inTheWay';
 import { isGuard, untilBy } from '../guard/contract';
 import { Guards, isOwn } from '../guard/Guards';
 import { Carcasses } from '../harvest/Carcasses';
@@ -731,9 +732,14 @@ export class World {
     // Dead, she comes down from wherever she was. On her way home she isn't anywhere yet.
     else if (down) {
       if (this.life.sleepsAt === null) stepAnt(body, { ...STILL, fly: isFlying(body) }, this.surface, settings, dt);
-    } else if (this.fight?.carry(body, dt) !== true) stepAnt(body, {
-      moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, rest: input.rest && !bound, turn: this.loads.turn, slowed: this.loads.speed(settings),
-    }, this.surface, settings, dt);
+    } else if (this.fight?.carry(body, dt) !== true) {
+      const from = { at: body.at, height };
+      stepAnt(body, {
+        moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound, rest: input.rest && !bound, turn: this.loads.turn, slowed: this.loads.speed(settings),
+      }, this.surface, settings, dt);
+      // Whoever wards her off is in her way for real.
+      heldOff(body, from, bodyLength(body, settings), barsOf(link.guards.wards(link.worldMs(), link), settings), this.surface);
+    }
     if (this.life.journey === null) this.helpers?.update(cockpit.testing || this.closed !== null ? 0 : Number(this.mine.now.helpers), dt, settings);
     this.live(dt, settings);
     this.listen(dt);
@@ -1583,7 +1589,7 @@ export class World {
     const seen = new Set<string>();
     let drawn = 0;
     this.matesDrawn.count = this.matesDrawn.ms = this.guardsDrawn.count = this.guardsDrawn.ms = 0;
-    fadeFrom(this.me.group.position, mine);
+    fadeFrom(this.me.group.position, mine, this.passes.near.position);
     for (const ant of list) {
       seen.add(ant.id);
       let other = this.others.get(ant.id);
@@ -1606,6 +1612,7 @@ export class World {
       view.work = this.loads.workOf(ant.id, settings, view) ?? (mate ? this.sipOf(ant) : null);
       const began = performance.now();
       view.update(pose, other.travelled, settings, dt, undefined, this.surface, this.crowd.now);
+      view.before = this.me.group.visible && isBefore(this.passes.near.position, this.me.group.position, view.group.position, bodyLength(ant, settings), mine, view.before);
       if (!mate && !guard) continue;
       const those = mate ? this.matesDrawn : this.guardsDrawn;
       those.count += 1;

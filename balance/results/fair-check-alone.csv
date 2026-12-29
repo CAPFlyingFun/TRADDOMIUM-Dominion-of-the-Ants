@@ -1,0 +1,4 @@
+who,firstWinsToday,firstWinsByTheRule
+soldier adult 1 against worker adult 1,100,100
+worker adult 1 against worker juvenile 1,100,100
+worker adult 150 against worker adult 1,50.5,50.5

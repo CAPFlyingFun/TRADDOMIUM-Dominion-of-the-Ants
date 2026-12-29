@@ -12,6 +12,8 @@ sim/battle.ts            one battle, from one seed
 sim/many.ts              a thousand of them, and what they come to
 studies/*.ts             the questions asked
 studies/in-play.ts       the same battles once more, by what stands in the game now. Run it before a modifier or a curve is changed for good
+studies/guards-chase.ts  no battle but a chase, walked by the game's own code: who gets to a young one past her guardians. Run it before a number in src/game/data/guards.json is changed
+studies/ants-minutes.ts  typical minutes of guardians and nestmates with a stopwatch: who is in her way, who dithers, how long until they stand
 results/                 the answers, .json and .csv
 REPORT.md                what they mean
 ```

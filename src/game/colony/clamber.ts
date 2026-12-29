@@ -87,7 +87,11 @@ export function clamber(surface: SurfaceWorld, way: Vec3, far: number, length: n
   let y = NaN;
   // Under something already: on under it, where there is room for more than this one step.
   const under = to.y + length * STOOPS;
-  if (top(surface, here, from) > under && [1, 2.5].every((k) => Number.isFinite(top(surface, world(to.x + goes.x * look * k, to.z + goes.z * look * k), under)))) y = top(surface, next, under);
+  if (top(surface, here, from) > under && [1, 2.5].every((k) => Number.isFinite(top(surface, world(to.x + goes.x * look * k, to.z + goes.z * look * k), under)))) {
+    y = top(surface, next, under);
+    // Right under a side that leans out over her, out from under it is down, and not up over all of it.
+    if (y === Infinity) y = top(surface, next, to.y);
+  }
   if (!Number.isFinite(y)) y = top(surface, next, from);
   if (y === Infinity) y = from;
   else if (Number.isNaN(y)) y = to.y;

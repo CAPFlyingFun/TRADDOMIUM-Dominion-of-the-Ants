@@ -16,11 +16,20 @@
  * Pure.
  */
 import { OTHERS } from '../settings';
+import type { Vec3 } from '../vec';
 
 /** Where one fades from and is gone, cm, for two insects so long. */
 export function fadeReach(theirs: number, mine: number): { readonly from: number; readonly gone: number } {
   const length = Math.max(theirs, mine);
   return { from: OTHERS.fadeFrom * length, gone: OTHERS.goneAt * length };
+}
+
+/** Is one who is `there`, and so long, between the eye and her, so that she may hide her? All cm. `was`: she is already, and still is a little farther off. */
+export function isBefore(eye: Readonly<Vec3>, her: Readonly<Vec3>, there: Readonly<Vec3>, long: number, hers: number, was: boolean): boolean {
+  const x = her.x - eye.x, y = her.y - eye.y, z = her.z - eye.z, a = there.x - eye.x, b = there.y - eye.y, c = there.z - eye.z, far = Math.hypot(x, y, z), along = (a * x + b * y + c * z) / Math.max(1e-6, far), half = long / 2;
+  // Beside her or beyond her, or behind the eye.
+  if (along < -half || along - half > far - hers / 2) return false;
+  return Math.sqrt(Math.max(0, a * a + b * b + c * c - along * along)) < (half + hers / 2) * (was ? 1.2 : 1);
 }
 
 /** How much detail the others get just now: 1 all of it, less on a phone that can't keep up. */

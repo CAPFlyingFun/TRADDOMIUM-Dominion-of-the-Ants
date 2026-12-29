@@ -431,6 +431,81 @@ A shift between a dead worm and the store, walked with the game's own speeds, lo
 - **The Soldier keeps what is hers:** 50 and 60 mg, which no Worker can lift alone.
 - B is there if the Worker still doesn't feel like the better one. It takes something away from the Soldier, so it isn't in.
 
+## Afterwards: guardians in the way
+
+*December 28, for v3.0.82. You settled: two Workers and a Major until Sub-Adult; better places and really standing in the way, and no bites moved over to them; nobody uses them for a fight she began; points count half between players.*
+
+**None of the fighting can be seen in the game yet.** No animal attacks anybody, and players can't bite each other. What was measured is the game's own walking: a Juvenile Worker on the real island with her three, and grown ants of level 1 who go for her. Counted is how often one gets near enough to bite, one bite every 0.6 seconds and a moment's thought. *Lives* means: in so many chases of a hundred she would have come out alive.
+
+She runs for a nest a meter away, about eight seconds:
+
+| After her | Guardians as they were, or none | Now, players who run round them | Now, players who run straight at her | Now, an animal |
+|---|---|---|---|---|
+| 1 Worker | 8.7 bites | 2 | 0.6 | 0.5 |
+| 3 Workers | 27.5, lives 13 % | 13.2, lives 92 % | 2.1, lives 100 % | 3, lives 100 % |
+| 1 Soldier | 0.3 | 0 | 0 | 0.1 |
+| 3 Soldiers | 1.2 | 1 | 0.4 | 0.6 |
+
+She stands still, ten seconds:
+
+| After her | Guardians as they were, or none | Now, players who run round them | Now, players who run straight at her | Now, an animal |
+|---|---|---|---|---|
+| 1 Worker | 12.3 bites | 0 | 0 | 0 |
+| 3 Workers | 36.3, lives 0 % | 12.2, lives 92 % | 21.1, lives 46 % | 1.9, lives 96 % |
+| 1 Soldier | 12, lives 13 % | 0.5, lives 100 % | 0.5, lives 100 % | 0.5, lives 100 % |
+| 3 Soldiers | 35.9, lives 0 % | 14, lives 29 % | 23.1, lives 8 % | 0.3, lives 100 % |
+
+- **Before, guardians did nothing at all.** An attacker walked right through them. The numbers with them and without them were the same.
+- **Now he can't, and only he can't.** They are solid for whoever has attacked her and for nobody else. For everybody who has done nothing they are as they always were, so nobody's guardians can shut a door.
+- **One attacker hardly gets to her any more,** a player or an animal. Three animals neither.
+- **Three grown players at once are too many for one who stands still.** Each phone sees the others a fifth of a second late, and in that time an ant runs three centimeters. She has to run. That is what the three are for: to buy the way to a nest.
+- **No bite lands on a guardian instead.** One bite in nine goes past right through where a guardian stands. A rule that gave her those as well would change next to nothing, so there is none.
+- They bite nobody in this. That they may bite whoever has bitten her comes on top, once players can.
+
+**They kept up with her only while she walked.** A Major runs 12.8 cm/s, a Juvenile Worker 13 at the least. After twenty seconds at full rush he was 11 cm behind. A Southern Worker who is nearly Sub-adult had left him 84 cm behind by then, and her two Workers 21. Now whoever goes along with her, or stands in somebody's way, can run a tenth faster than she can, and all three stay about 4 cm behind her. In a fight they are as fast as ever. It counts: on the run each attacker got 4.6 bites in. The wall alone leaves 1.9 of them, and with guardians who keep up it is 0.9.
+
+**Whoever begins a fight has nobody's help in it.** Two holes were in the rules, both from this report, and a third was found on the way:
+
+| She | Her guardians before | Now |
+|---|---|---|
+| bites first, and he answers after more than a minute | were allowed to go for him | do nothing, for as long as the fight lasts |
+| was struck once and goes on biting for minutes | were allowed to go for him all that time | may go for him for ten seconds after each of his blows |
+| goes on with it after he has stopped, and he answers | were allowed to go for him | do nothing, and don't stand in his way either |
+
+A fight is over after ten minutes without a blow. Leaving the world and coming back changes nothing about who began it.
+
+**Half of what points add, between players.** Written down as one small rule and fought out in the simulator, 1,000 battles each:
+
+| All points spent on fighting | Today | By the rule |
+|---|---|---|
+| Worker of level 150 against two beginners | wins 95 % | 0 % |
+| Soldier of level 150 against two beginners | wins 45 % | 0 % |
+| Either against one beginner | wins 100 % | wins 100 % |
+| Level 10 against level 1, points spread evenly | wins 95 % | wins 83 % |
+
+It halves what points add to bite and health, on both sides. Caste, stage and the number of her level don't come into it, and stamina counts in full: that changes the odds very little, and nobody runs half as far because of who is behind her. Nothing asks the rule yet. It is ready for the day players can fight.
+
+**They are calmer.** This is what Joshua can see today. The same typical minutes, played with v3.0.79 and now:
+
+| | Before | Now |
+|---|---|---|
+| She looks about, short ways here and there: one is right in her way | 3.8 % of the time | 1.1 % |
+| One of them changes her mind | 5.2 times a minute | 0.7 times |
+| One goes to and fro and gets nowhere | 10.3 % of the time | 7 % |
+| She turns round in a tunnel: one is right in her way | 7.9 % of the time | 1.1 % |
+| Two of them stand in each other there | 20.8 % of the time | 0.5 % |
+| She stands by a worm: until all three stand too | 3 seconds | 1.4 seconds |
+| She walks over open ground: one is too far behind | 2.2 % of the time | 0.4 % |
+| Nestmates told to come along: until they stand by her | 4.9 seconds | 2.8 seconds |
+
+**What it costs a phone:** 0.1 to 0.2 thousandths of a second a picture for all three on the machine this was measured on, no more than walking along does. It wasn't measured on an iPhone.
+
+**What is left to know:**
+- An attacker who hops or flies gets over them.
+- Online, her guardians can run ahead of her on her own screen while he still seems to be behind her. They stand where they are in his way on *his* screen, for that is where he bites.
+- Whoever comes from behind her comes from where the camera is, and so one of hers has to stand right before it, about a fifth of the time. She is seen through then, like a leaf there.
+- In these chases the guardians don't bite, nobody hops, the ground is open and nothing lies on it, and the attackers are of level 1.
+
 ## How sure this is
 
 - **From the game's own code:** health, bite, speed, stamina, points, saves, XP, guardians' rules.

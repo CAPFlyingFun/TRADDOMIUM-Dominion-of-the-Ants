@@ -9,7 +9,7 @@ import { world } from '../../src/engine/world/coords';
 import { AntView } from '../../src/game/ants/AntView';
 import { antModel, type AntRig } from '../../src/game/ants/antModel';
 import type { AntPose } from '../../src/game/ants/body';
-import { CrowdDetail, fadeReach } from '../../src/game/ants/crowd';
+import { CrowdDetail, fadeReach, isBefore } from '../../src/game/ants/crowd';
 import { bodyLength } from '../../src/game/ants/kinds';
 import { DEFAULT_SETTINGS, OTHERS } from '../../src/game/settings';
 
@@ -33,6 +33,21 @@ describe('fading', () => {
   it('goes by the bigger of the two, whichever way round', () => {
     expect(fadeReach(0.45, 3)).toEqual(fadeReach(3, 0.45));
     expect(fadeReach(0.45, 3).from).toBeCloseTo(180, 6);
+  });
+});
+
+describe('whoever is between the eye and her', () => {
+  // The eye a little behind her and over her, as it is behind a Juvenile.
+  const eye = { x: 0, y: 0.3, z: -1.6 }, her = { x: 0, y: 0, z: 0 }, is = (x: number, z: number, was = false): boolean => isBefore(eye, her, { x, y: 0, z }, 0.6, 0.32, was);
+
+  it('is seen through: a Major right behind her, or at the lens, and nobody beside her, before her or off to the side', () => {
+    expect([is(0, -0.8), is(0.2, -0.8), is(0, -1.5)]).toEqual([true, true, true]);
+    expect([is(0, 0.7), is(0.7, 0), is(0.7, -0.8), is(0, -2.2)]).toEqual([false, false, false, false]);
+  });
+
+  it('is not seen through and then not again for every hair she moves', () => {
+    const edge = [...Array(100).keys()].map((i) => i / 100).find((x) => !is(x, -0.8))!;
+    expect([is(edge, -0.8), is(edge, -0.8, true), is(edge * 1.3, -0.8, true)]).toEqual([false, true, false]);
   });
 });
 
@@ -112,6 +127,20 @@ describe('somebody else’s ant', () => {
     view.fading = false;
     expect(mesh.material).toBe(skin);
     expect(mesh.castShadow).toBe(true);
+    view.dispose();
+  });
+
+  it('wears another while it stands before her, with its shadow, and one who fades far off wears that one', async () => {
+    const view = await seenFrom(3), mesh = inside(view).rig.meshes[0], skin = mesh.material;
+    view.before = true;
+    const clear = mesh.material;
+    expect([clear === skin, mesh.castShadow, view.before]).toEqual([false, true, true]);
+    view.fading = true;
+    expect([mesh.material === skin, mesh.material === clear]).toEqual([false, false]);
+    view.fading = false;
+    expect(mesh.material).toBe(clear);
+    view.before = false;
+    expect(mesh.material).toBe(skin);
     view.dispose();
   });
 

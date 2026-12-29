@@ -1316,7 +1316,7 @@ export class Host {
   // ---------------------------------------------------------------------------
 
   private tellGuards({ link, escort }: Member, nowMs: number): void {
-    link?.port.send({ kind: 'guards', guards: escort.tell((guard) => this.quarrels.foesOf(guard, nowMs)) });
+    link?.port.send({ kind: 'guards', guards: escort.tell((guard) => this.quarrels.foesOf(guard, nowMs), this.quarrels.wardsOff(escort.owner, nowMs)) });
   }
 
   /** Where they are, from her phone, for the host and for whoever is near. False: it makes no sense. */
@@ -1329,10 +1329,14 @@ export class Host {
     return true;
   }
 
-  /** Always all of them, so that whoever isn't named is gone. `stamp`: when that was so, host time. `only`: whoever hasn't heard of them as they are now. */
+  /**
+   * Always all of them, so that whoever isn't named is gone. `stamp`: when that was so, host time. `only`: whoever hasn't heard of them as they are now.
+   * That one of them stands in somebody's way only he hears whom she keeps off, for he can't walk through her then. To everybody else she goes along like the others, so that nobody's guardians can shut a door.
+   */
   private showGuards(m: Member, stamp: number, only = false): void {
-    const { escort: { guards, version }, id } = m;
-    let bytes: Uint8Array | null = null;
+    const { escort: { guards, version }, id } = m, off = guards.some((g) => g.doing === 'wards') ? this.quarrels.wardsOff(id, this.steppedAt).map(sideOf) : [];
+    const written = (all: readonly Guard[], wards: boolean): Uint8Array => writeGuards(id, stamp - this.startedAt, all.map(({ n, ant, doing, life: { stamina }, pose }) => ({ n, ant, doing: doing === 'wards' && !wards ? 'escorts' : doing, stamina, pose })));
+    let bytes: Uint8Array | null = null, theirs: Uint8Array | null = null;
     for (const { member: other, guards: known, port } of this.links) {
       if (other === null || other === m) continue;
       const near = Math.hypot(other.pose.x - m.pose.x, other.pose.z - m.pose.z) < MATES_WITHIN * STEPS_PER_CM, there = near && !isApart(other, m) ? guards.filter((g) => g.placed) : [];
@@ -1342,7 +1346,7 @@ export class Host {
       }
       if (only && known.get(id) === version) continue;
       known.set(id, version);
-      port.send(bytes ??= writeGuards(id, stamp - this.startedAt, there.map(({ n, ant, doing, life: { stamina }, pose }) => ({ n, ant, doing, stamina, pose }))));
+      port.send(off.includes(other.id) ? (theirs ??= written(there, true)) : (bytes ??= written(there, false)));
     }
   }
 

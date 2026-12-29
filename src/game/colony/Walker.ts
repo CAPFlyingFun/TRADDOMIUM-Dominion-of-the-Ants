@@ -69,14 +69,14 @@ const RIM = 1.6;
 const HOLES = [0, 0.3, 0.7] as const;
 /** cm over the ground: at this height she feels whether something lies there. */
 const BESIDE = 0.35;
-/** Body lengths: how near to somebody she begins to go round her. */
-const ROUND = 1.5;
+/** Body lengths: how near to somebody she begins to go round her, and with something after them, when they stand close. */
+const ROUND = 1.5, CLOSE = 0.6;
 /** rad/s: how fast one who only looks about turns. */
 const LOOKS = 1.5;
 /** cm: this near to one place on her way through a tunnel she makes for the next. She goes on its wall as well as on its floor. */
 const PASSED = 1.1;
-/** s: how long she takes to be as fast as she wants to be. */
-const STARTS = 0.08;
+/** s: how long she takes to be as fast as she wants to be, and with a step to the side. 1/s: how briskly she turns meanwhile. */
+const STARTS = 0.08, STEPS_ASIDE = 0.02, COMES_ROUND = 14;
 /** How straight up something looks that she stands on, and doesn't hang from. */
 const UPRIGHT = 0.7;
 /** What a tick may be for one who takes every step, s. */
@@ -112,6 +112,10 @@ export class Walker {
   /** The piece of her day she is in, for what is left to chance in it, and how often she has chosen. */
   piece = 0;
   chosen = 0;
+  /** She is on her toes: so many paces a second she gets faster, and no slow step to begin with. 0: like everybody. */
+  braced = 0;
+  /** She goes where she has to without turning for it, and may be going sideways or back (`led` in `AntPose`). */
+  sidling = false;
   /** How often something came to nothing: for the tests and the reports. */
   readonly tale: string[] = [];
   private route: Way | null = null;
@@ -124,6 +128,9 @@ export class Walker {
   private readonly was = { wx: 0, wz: 0, height: 0, since: 0, tries: 0 };
   /** Where she was when she began to turn, how far she has turned since, radians, and which way she looks. */
   private readonly spun = { wx: 0, wz: 0, turned: 0, way: 0 };
+  /** How she gets on while she steps aside, cm/s, and that she has just done so. */
+  private readonly drift = v3();
+  private sidled = false;
   /** She has come to stand and needs no more steps. */
   private stands = false;
   /** The pace she really goes at: it comes to the one she wants. And she has run herself short of breath. */
@@ -346,14 +353,47 @@ export class Walker {
     const { body, grounds: { surface }, length } = this;
     this.goRound(way, length);
     normalize(set(way, way.x, 0, way.z), body.forward);
-    if (this.isByMouth() || !isLittered(surface, body, way, length)) return false;
-    // Over a hole nothing holds her up. There her own feet take her on, round it or down into it.
-    if (HOLES.some((k) => isHole(surface, world(body.at.wx + way.x * length * k, body.at.wz + way.z * length * k)))) return false;
+    if (!this.isLitter(way)) return false;
     const at = v3(body.at.wx, body.height, body.at.wz), up = copy(v3(), body.up), forward = copy(v3(), body.forward);
     const goes = Math.min(far, (body.speed + (this.speed(this.quickens(pace)) * push - body.speed) * (1 - Math.exp(-this.dt / STARTS))) * this.dt);
     clamber(surface, way, goes, length, this.dt, at, up, forward);
     this.shift(at, up, forward, goes);
     return true;
+  }
+
+  /**
+   * One tick at so many cm/s along what she is on, whichever way that is from where she looks: a step to the side or back needs no turning round for it. She turns to look there meanwhile.
+   * Over what lies about she goes as ever, and through nobody.
+   */
+  sidles(way: Vec3, looks: Vec3): void {
+    const { body, grounds: { surface }, length, drift } = this, { at: { wx, wz }, height } = body, dt = Math.min(STEP, this.dt), fast = Math.hypot(way.x, way.y, way.z);
+    if (!this.close || body.mode !== 'surface') return this.straightTo({ at: world(wx + way.x, wz + way.z), height: height + way.y }, FASTEST);
+    // On from the step she is in the middle of.
+    if (!this.sidling) set(drift, body.forward.x * body.speed, body.forward.y * body.speed, body.forward.z * body.speed);
+    this.sidled = true;
+    const most = this.speed(this.quickens(FASTEST)), of = fast > most ? most / fast : 1, k = 1 - Math.exp(-dt / STEPS_ASIDE), turn = 1 - Math.exp(-dt * COMES_ROUND);
+    tangent(drift, set(drift, drift.x + (way.x * of - drift.x) * k, drift.y + (way.y * of - drift.y) * k, drift.z + (way.z * of - drift.z) * k), body.up);
+    const goes = Math.hypot(drift.x, drift.y, drift.z);
+    if (goes > 1e-3) {
+      this.goRound(set(out, drift.x / goes, drift.y / goes, drift.z / goes), length);
+      tangent(drift, set(drift, out.x * goes, out.y * goes, out.z * goes), body.up);
+    }
+    const at = v3(wx, height, wz), up = copy(v3(), body.up), forward = copy(v3(), body.forward), flat = Math.hypot(drift.x, drift.z);
+    if (flat > 0.05 && this.isLitter(set(a, drift.x / flat, 0, drift.z / flat))) clamber(surface, a, flat * dt, length, dt, at, up, copy(v3(), forward));
+    else {
+      set(at, wx + drift.x * dt, height + drift.y * dt, wz + drift.z * dt);
+      for (let i = 0; i < 3; i += 1) {
+        const { distance: d, normal: n } = surface.nearest(world(at.x, at.z), at.y, hit);
+        // There is nothing to stand on there: she stays where she is.
+        if (d > length) set(at, wx, height, wz);
+        if (d > length || Math.abs(d) < 0.004) break;
+        set(at, at.x - n.x * d, at.y - n.y * d, at.z - n.z * d);
+      }
+      eases(up, hit.normal, turn);
+    }
+    tangent(a, looks, up);
+    if (Math.hypot(a.x, a.y, a.z) > 1e-3) eases(forward, normalize(a), turn);
+    this.shift(at, up, forward, Math.hypot(at.x - wx, at.y - height, at.z - wz));
   }
 
   /** Along these places one after the other, through where no way is found for her: a worm's tunnel. What she can't get to in time she leaves out. */
@@ -372,6 +412,12 @@ export class Walker {
 
   forget(): void {
     this.route = null;
+  }
+
+  /** Does something lie there that way that she has to climb over? Over a hole nothing holds her up: there her own feet take her on, round it or down into it. */
+  private isLitter(way: Vec3): boolean {
+    const { body, grounds: { surface }, length } = this;
+    return !this.isByMouth() && isLittered(surface, body, way, length) && !HOLES.some((k) => isHole(surface, world(body.at.wx + way.x * length * k, body.at.wz + way.z * length * k)));
   }
 
   /** Is she in the nest, or so near to a way into it that the ground may be gone from under her at the next step? */
@@ -407,7 +453,8 @@ export class Walker {
 
   /** Nobody is at once as fast as she wants to be. */
   private quickens(pace: number): number {
-    return (this.gait = eased(this.gait, pace, this.body.speed < 0.05, Math.min(STEP, this.dt)));
+    const { braced } = this, dt = Math.min(STEP, this.dt);
+    return (this.gait = braced > 0 ? Math.min(pace, Math.max(1, this.gait) + braced * dt) : eased(this.gait, pace, this.body.speed < 0.05, dt));
   }
 
   private speed(pace: number): number {
@@ -525,7 +572,7 @@ export class Walker {
     const { body, grounds } = this;
     for (const { body: o, length: theirs } of grounds.near(this)) {
       set(a, body.at.wx - o.at.wx, body.height - o.height, body.at.wz - o.at.wz);
-      const far = Math.hypot(a.x, a.y, a.z), room = ROUND * 0.5 * (length + theirs), near = 1 - far / room;
+      const far = Math.hypot(a.x, a.y, a.z), room = (this.braced > 0 ? CLOSE : ROUND) * 0.5 * (length + theirs), near = 1 - far / room;
       if (near <= 0 || far < 1e-6) continue;
       const ahead = -dot(a, along) / far;
       if (ahead > 0.2) {
@@ -596,12 +643,19 @@ export class Walker {
     this.dt = dt;
     this.sips = null;
     this.breathed = false;
+    this.sidled = false;
     if (this.work?.next().done === true) this.work = null;
+    this.sidling = this.sidled;
     if (this.breathed || this.body.mode !== 'surface') return;
     // Whoever stands, lies or is moved along took no step, and gets her breath back or loses it all the same.
     const { body, kind, weighs, grounds: { settings } } = this;
     tire(body, body.repose === 'up' ? shareOfTop(body, body.speed, settings, weighs > 0 ? speedWith(weighs, kind, settings) : 1) : 0, settings, dt);
   }
+}
+
+/** So much of the way from one direction to another. */
+function eases(from: Vec3, to: Vec3, k: number): void {
+  set(from, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k);
 }
 
 /** Her forward square to her up. */

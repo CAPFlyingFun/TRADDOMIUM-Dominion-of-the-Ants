@@ -6,7 +6,7 @@
   "attack": { "leash": 170, "gives": 1.5 },
   "gather": { "strays": 260, "trips": 3 },
   "stay": { "leash": 60, "apart": 2.6, "near": 1.2 },
-  "regroup": { "near": 7, "most": 20 },
+  "regroup": { "near": 8, "most": 20 },
   "prowls": 45,
   "cross": { "behind": 0.36, "eyes": 0.5 },
   "far": { "close": 0.65, "normal": 1, "far": 1.7 },

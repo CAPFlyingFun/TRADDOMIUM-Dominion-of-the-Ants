@@ -6,6 +6,7 @@
  */
 import type { AntKindId } from '../ants/kinds';
 import type { Cause } from '../fight/contract';
+import { sortOf } from '../life/names';
 import type { Vec3 } from '../vec';
 import { FIRST_MODE, ORDERS, type AimAt, type Command, type FarId, type ModeId, type Obeyed, type OrderId, type Told } from './contract';
 
@@ -15,6 +16,12 @@ export function joins(mode: ModeId, why: Cause): boolean {
   if (mode === 'defensive') return why === 'called';
   return mode === 'aggressive' || why === 'called' || why === 'hers';
 }
+
+/**
+ * Only an animal is gone for because somebody says so, whatever whoever says it calls it: never a player, nor one who goes with a player (Joshua, 2026-12-28: guardians are no free army). Which players guardians may go
+ * for the host says, and nobody else (`guard/rules.ts`).
+ */
+export const isGame = (name: string): boolean => sortOf(name) === 'insect';
 
 /** One who may be meant. */
 export interface Ally {
@@ -36,7 +43,7 @@ export function whyNot({ order, aim }: Pick<Command, 'order' | 'aim'>): string {
   if (aim === undefined || aim.sort === 'spot') return 'Point at what they should attack';
   if (aim.sort === 'player') return 'Players can’t be attacked yet';
   if (aim.sort === 'ant') return 'That’s an ant of a colony, not a target';
-  return aim.sort === 'insect' ? '' : 'That can’t be attacked';
+  return aim.sort === 'insect' && isGame(aim.name) ? '' : 'That can’t be attacked';
 }
 
 /** Why this one doesn't do it, or ''. */

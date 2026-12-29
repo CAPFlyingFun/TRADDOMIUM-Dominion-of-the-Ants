@@ -9,7 +9,8 @@
  *   (whatever she has been told, `orders/`, is looked at in the same order: a fight she was told to begin is a fight, and so on)
  *   hurt       with little health left she keeps out of it, until she has mended
  *   spent      out of breath she steps back until she has her second wind
- *   fights     she defends her against whoever the host names, or helps her with the animal SHE is fighting or has called about
+ *   between    somebody is after her: they stand between him and her (`stand.ts`), and he can't walk through them (`fight/inTheWay.ts`). They hurt nobody by that, so the passive ones do it as well
+ *   fights     they help her with the animal SHE is fighting or has called about
  *   leaves     they are to go home, there has been peace for a while: they do, on foot
  *   stays      she was told to wait somewhere. She goes there, and back there after everything else
  *   gathers    she was told to bring something home; or nothing is wanted of them: the workers see to what there is to be had near her and bring it home, along the same trails of scent as those of
@@ -21,6 +22,9 @@
  * THEY ARE THERE FOR HER, NOT FOR THE FIGHT. When she has got away from it, or has nothing more to do with it, they let go and come after her,
  * and none goes farther from her after an enemy than `leash`.
  *
+ * NOBODY WHO GOES WITH HER IS SLOWER THAN SHE IS. A Major runs 12.8 cm/s, a Juvenile Worker 13 at the least, and a Southern one who is nearly Sub-adult outruns a grown Worker. On the run she would lose the very
+ * ones who are to keep somebody off her. So while they go along they are a tenth faster than she could run (`keepsUp`), if their caste isn't that by itself; at everything else they are as fast as their caste.
+ *
  * THEY NEVER TELEPORT AND NEVER STEER HER. The one time a place is found for them is when she comes into the world or from a journey: they came with
  * her. Whoever comes later sets out from the nest, or, when that is far, from twenty metres off on the side where it lies.
  *
@@ -28,6 +32,7 @@
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { poseOf, type AntBody } from '../ants/body';
+import { bodyLength, sprintSpeedOf } from '../ants/kinds';
 import { goesFor } from '../colony/calls';
 import type { Colony } from '../colony/Colony';
 import type { Activity, CallNow } from '../colony/contract';
@@ -37,28 +42,33 @@ import { dice } from '../colony/mind';
 import { restPlaces } from '../colony/places';
 import { Walker, type Body } from '../colony/Walker';
 import type { Hunt } from '../fight/contract';
+import { Attackers, type Threat } from '../fight/threat';
 import { siteOf } from '../nest/catalog';
 import { roomOf } from '../nest/plan';
 import type { RemoteAnt, WorldLink } from '../net/link';
 import { MATE_COLOUR } from '../net/MateLine';
+import { BUFFER_MS } from '../net/Others';
 import { directionsOf, newWirePose, STEPS_PER_CM, toWire, unpackTurn, type WirePose } from '../net/pose';
 import { ORDERS, type Task } from '../orders/contract';
 import { Obeying } from '../orders/Obeying';
 import type { Near } from '../orders/Signals';
 import type { Place } from '../trail/path';
-import { v3, type Vec3 } from '../vec';
+import { set, v3, type Vec3 } from '../vec';
 import { calledBy, GUARD_NUMBERS, guardName, guardPartsOf, type GuardCost, type GuardReport, type GuardState } from './contract';
 import { Company, type Follower } from './follow';
+import { Past, Wall, type Able, type Ward } from './stand';
 
-const { hurt: HURT, gathers: GATHERS, calm: CALM, setsOut: SETS_OUT, thinks: THINKS, keepsTo: KEEPS_TO, leash: LEASH, goesFor: GOES_FOR, patience: PATIENCE, watch: WATCH } = GUARD_NUMBERS;
+const { hurt: HURT, gathers: GATHERS, calm: CALM, setsOut: SETS_OUT, thinks: THINKS, keepsTo: KEEPS_TO, keepsUp: KEEPS_UP, leash: LEASH, goesFor: GOES_FOR, patience: PATIENCE, watch: WATCH, wards: WARDS } = GUARD_NUMBERS;
 /** Those who can't be seen are moved along every so many frames, and who can is looked at as often, and counts as seen for so long after, s. */
 const EVERY = 6, LOOKS_EVERY = 5, SEEN_FOR = 0.6;
 /** Seconds after she bit or held on to an animal that it is still her fight, and after she called about one that they go for it. */
 const HER_FIGHT = 3, HER_CALL = 45;
 /** So much faster than she whom they follow they may go, and it costs them no breath. */
 const WITH_HER = 1.2;
-/** cm: how near they stand to a player who has attacked her, between the two; and so far at a time they go home. */
-const BETWEEN = 2, A_WAY = 600;
+/** cm/s: with a player who goes faster than this whoever wards somebody off looks where she runs. */
+const RUNS = 4;
+/** cm: so far at a time they go home. Through the soil nobody nearer than this to her is after her, unless he comes down as well. s: over so long it is looked at how she gets on. */
+const A_WAY = 600, SOIL = 8, LOOKS = 0.07;
 /** What the Queen says when they leave (Joshua, 2026-12-26). */
 const GROWN = 'You have grown strong enough to explore on your own. Your nestmates must now return to protect the young.';
 
@@ -69,6 +79,8 @@ export interface News {
 }
 
 type Aim = 'beaten' | 'hurt' | 'spent' | 'fights' | 'between' | 'leaves' | 'stays' | 'gathers' | 'rests' | 'watches' | 'follows';
+/** At these she goes where her player goes, and keeps up with her. */
+const GOES_ALONG: ReadonlySet<Aim> = new Set(['follows', 'between', 'hurt', 'spent']);
 
 interface Mind {
   readonly w: Walker;
@@ -78,6 +90,8 @@ interface Mind {
   aim: Aim;
   /** Why, in words for the DEV page. */
   why: string;
+  /** What she does she does because somebody is after her whom she follows. */
+  walls: boolean;
   /** Seconds she has been at it, and until she thinks again. */
   since: number;
   thinks: number;
@@ -94,13 +108,15 @@ interface Mind {
 }
 
 export interface GuardsOptions {
-  readonly link: Pick<WorldLink, 'guards' | 'me' | 'others' | 'worldMs'>;
+  readonly link: Pick<WorldLink, 'guards' | 'me' | 'others' | 'worldMs' | 'status'>;
   /** The nest that is dug near her and its ants: the ground, and who else is on it. */
   readonly colony: Colony;
   /** What there is to bite. */
   readonly hunt: () => Hunt | null;
   /** They are to go for this animal, though nobody has bitten it. */
   readonly sets?: (name: string) => void;
+  /** Animals that are after somebody (`fight/threat.ts`). Left out: there are none, and only whoever the host names is kept off her. */
+  readonly threats?: () => readonly Threat[];
   readonly clock?: () => number;
 }
 
@@ -120,11 +136,19 @@ export interface GuardsFrame {
   readonly gathers?: boolean;
 }
 
-const q = { x: 0, y: 0, z: 0, w: 1 };
+const q = { x: 0, y: 0, z: 0, w: 1 }, here = v3();
 
 export class Guards {
   private readonly minds: Mind[] = [];
   private readonly company: Company;
+  /** Who is after her, and who of them closes which way. */
+  private readonly attackers = new Attackers();
+  private readonly after: Threat[] = [];
+  private readonly seen: RemoteAnt[] = [];
+  private readonly wall = new Wall();
+  private readonly ward: { -readonly [K in keyof Ward]: Ward[K] } = { at: world(0, 0), height: 0, up: v3(0, 1, 0), going: v3(), length: 1, past: new Past() };
+  private readonly able: { -readonly [K in keyof Able]: Able[K] }[] = [];
+  private shares = 0;
   private heard: readonly GuardState[] | null = null;
   private frame = 0;
   private f!: GuardsFrame;
@@ -184,13 +208,14 @@ export class Guards {
     this.frame += 1;
     this.hers = f.fights ? 0 : this.hers + dt;
     this.call += dt;
-    this.calm = this.minds.some((m) => m.w.doing === 'fights') || f.fights ? 0 : this.calm + dt;
+    this.calm = this.minds.some((m) => m.w.doing === 'fights' || m.w.doing === 'wards') || f.fights ? 0 : this.calm + dt;
     this.company.lead(f.her, colony.holds(f.her.at, f.her.height + 0.1), f.eye, dt);
     if (guards.now !== this.heard) this.hear(guards.now);
     this.thought = this.moved = 0;
     if (this.minds.length === 0) return;
     const hunt = this.options.hunt();
     this.judge(hunt);
+    this.looksOut(dt);
     for (const m of this.minds) {
       m.since += dt;
       m.w.owed += dt;
@@ -202,7 +227,7 @@ export class Guards {
       }
       if ((this.frame + m.w.n) % LOOKS_EVERY === 0) {
         m.unseen = colony.sees(m.w) ? 0 : m.unseen + LOOKS_EVERY * dt;
-        m.w.comesNear(m.unseen < SEEN_FOR || m.w.doing === 'fights');
+        m.w.comesNear(m.unseen < SEEN_FOR || m.w.doing === 'fights' || m.w.doing === 'wards');
       }
     }
     // That she has grown up her phone may hear a moment later than that they are to go.
@@ -210,10 +235,11 @@ export class Guards {
       this.said = true;
       this.news = { words: GROWN, queen: true };
     }
-    const thought = this.clock();
+    const thought = this.clock(), hers = sprintSpeedOf(f.her, colony.settings) * KEEPS_UP;
     this.thought = thought - began;
     for (const m of this.minds) {
       const { w } = m;
+      w.body.quick = GOES_ALONG.has(m.aim) ? Math.max(1, hers / sprintSpeedOf(w.kind, colony.settings)) : 1;
       if (!w.close && (this.frame + w.n) % EVERY !== 0) continue;
       const long = w.owed, { body } = w, had = body.stamina, { spent } = body;
       w.owed = 0;
@@ -255,7 +281,7 @@ export class Guards {
     const { colony, link: { me } } = this.options, w = new Walker(guardName(me, state.n), state.n, state.ant, colony);
     w.body.stamina = state.life.stamina;
     w.doing = 'escorts';
-    return { w, called: calledBy(me, state.n), f: this.company.join(state.n), state, aim: 'follows', why: '', since: 0, thinks: 0, isHurt: state.life.health < HURT.quits, unseen: Infinity, asked: 0, finds: null, pause: 5 + 4 * (state.n % 3), turns: state.n,
+    return { w, called: calledBy(me, state.n), f: this.company.join(state.n), state, aim: 'follows', why: '', walls: false, since: 0, thinks: 0, isHurt: state.life.health < HURT.quits, unseen: Infinity, asked: 0, finds: null, pause: 5 + 4 * (state.n % 3), turns: state.n,
       obeys: new Obeying((no, strays) => this.options.link.guards.done(w.name, no, strays)),
     };
   }
@@ -349,13 +375,67 @@ export class Guards {
     }
   }
 
+  /** Who is after her just now, and who of them closes which way to her? */
+  private looksOut(dt: number): void {
+    const { ward, after, seen, wall, minds, options: { link, colony, threats } } = this, { her, gone } = this.f, { going: g } = ward, wasUp = wall.isUp, k = 1 - Math.exp(-dt / LOOKS);
+    const dx = her.at.wx - ward.at.wx, dy = her.height - ward.height, dz = her.at.wz - ward.at.wz;
+    if (Math.hypot(dx, dy, dz) > SOIL) {
+      set(g, 0, 0, 0);
+      ward.past.forget();
+    } else if (dt > 0) set(g, g.x + (dx / dt - g.x) * k, g.y + (dy / dt - g.y) * k, g.z + (dz / dt - g.z) * k);
+    ward.at = her.at;
+    ward.height = her.height;
+    ward.up = her.up;
+    ward.length = bodyLength(her, colony.settings);
+    ward.past.note(her.at, her.height, dt);
+    after.length = seen.length = 0;
+    // The host says the same to all of them.
+    const named = minds[0].state.wards ?? NOBODY, most = wasUp ? WARDS.parts : WARDS.within;
+    if (!gone) {
+      if (named.length > 0) {
+        for (const o of link.others()) seen.push(o);
+        for (const o of link.guards.others(link.worldMs())) seen.push(o);
+      }
+      for (const t of this.attackers.look(named, seen, link.me, (BUFFER_MS + (link.status.roundTripMs ?? 0) / 2) / 1000, colony.settings, dt)) if (this.isNear(t, most)) after.push(t);
+      for (const t of threats?.() ?? NONE) if ((t.after === null || t.after === link.me) && this.isNear(t, most)) after.push(t);
+    }
+    wall.sees(ward, after, dt);
+    if (!wall.isUp) return;
+    const { able } = this;
+    let many = 0;
+    for (const { w, aim } of minds) {
+      if (aim !== 'between' && aim !== 'hurt' && aim !== 'spent') continue;
+      const a = able[many] ?? (able[many] = { n: 0, at: w.body.at, height: 0, length: 1, speed: 1, major: false, rests: false });
+      many += 1;
+      a.n = w.n;
+      a.at = w.body.at;
+      a.height = w.body.height;
+      a.length = w.length;
+      a.speed = sprintSpeedOf(w.body, colony.settings);
+      a.major = w.kind === 'soldier';
+      a.rests = aim !== 'between';
+    }
+    able.length = many;
+    if ((this.shares -= dt) <= 0) {
+      this.shares = WARDS.thinks;
+      wall.shares(able);
+    }
+    wall.lays(able);
+  }
+
+  /** Near enough to her, and not up there on the ground while she is in the nest. */
+  private isNear({ at, height }: Threat, most: number): boolean {
+    const { colony } = this.options, { her } = this.f, far = Math.hypot(at.wx - her.at.wx, height - her.height, at.wz - her.at.wz);
+    return far < most && (far < SOIL || colony.holds(at, height + 0.2) === colony.holds(her.at, her.height + 0.2));
+  }
+
   private think(m: Mind, hunt: Hunt | null): void {
     const { state: { life }, w } = m, { body } = w;
     m.isHurt = life.health < (m.isHurt ? HURT.again : HURT.quits);
     this.heeds(m, hunt);
-    const { obeys } = m, { fresh } = obeys, [aim, why] = this.aimOf(m, hunt);
+    const { obeys } = m, { fresh } = obeys, [aim, why] = this.aimOf(m, hunt), walls = this.wall.isUp && (aim === 'between' || aim === 'hurt' || aim === 'spent');
     obeys.fresh = false;
-    if (aim === m.aim && w.work !== null && !(fresh && (aim === 'gathers' || aim === 'stays'))) {
+    if (aim === m.aim && walls === m.walls && w.work !== null && !(fresh && (aim === 'gathers' || aim === 'stays'))) {
       m.why = why;
       return;
     }
@@ -366,8 +446,10 @@ export class Guards {
     if (m.aim === 'gathers' && (aim !== 'gathers' || fresh)) this.stops(m);
     m.aim = aim;
     m.why = why;
+    m.walls = walls;
     m.since = 0;
     if (body.repose !== 'up' && aim !== 'rests' && aim !== 'beaten') w.lies('up');
+    w.braced = 0;
     w.forget();
     w.work = this.workOf(m);
   }
@@ -375,10 +457,10 @@ export class Guards {
   private aimOf(m: Mind, hunt: Hunt | null): readonly [Aim, string] {
     const { state, w } = m, { her, gone } = this.f, far = w.farFrom(her), { told, task } = m.obeys, stays = told?.duty === 'stay';
     if (state.life.health <= 0) return ['beaten', 'she was beaten'];
-    const foe = told?.mode === 'passive' || stays || task?.order === 'regroup' ? null : this.foeOf(m), goes = this.goesForIt(m, hunt), fight = foe !== null || goes !== null;
+    const wards = this.wall.isUp && !stays && task?.order !== 'regroup', goes = this.goesForIt(m, hunt), fight = wards || goes !== null;
     if (fight && m.isHurt) return ['hurt', `has only ${Math.round(state.life.health * 100)}% health left`];
     if (fight && w.body.spent) return ['spent', 'is out of breath'];
-    if (foe !== null) return ['between', `${foe.name} attacked`];
+    if (wards) return ['between', this.wall.wordsOf(w.n) || 'somebody is after her'];
     if (goes === 'told') return ['fights', task === undefined ? 'looks for trouble' : 'was told to'];
     if (fight && far < LEASH) return ['fights', this.call < HER_CALL ? 'she called' : 'she is in a fight'];
     if (state.leaves === true && this.calm > CALM) return ['leaves', this.f.young ? 'is not needed any more' : 'she is grown enough'];
@@ -478,21 +560,13 @@ export class Guards {
     return [...this.minds].sort((a, b) => Number(b.w.kind === 'soldier') - Number(a.w.kind === 'soldier') || b.state.life.health - a.state.life.health || a.w.n - b.w.n)[0];
   }
 
-  /** The player who has attacked her, or one of those who go with one, near enough to be stopped. */
-  private foeOf({ state: { foes = [] } }: Mind): RemoteAnt | null {
-    if (foes.length === 0) return null;
-    const { link } = this.options, { her } = this.f;
-    for (const o of [...link.others(), ...link.guards.others(link.worldMs())]) if (foes.includes(o.id) && Math.hypot(o.pose.at.wx - her.at.wx, o.pose.height - her.height, o.pose.at.wz - her.at.wz) < LEASH) return o;
-    return null;
-  }
-
   // ---- Doing it ------------------------------------------------------------------------
 
   private workOf(m: Mind): Generator<undefined, void> {
     switch (m.aim) {
       case 'beaten': return this.lies(m);
       case 'fights': return this.fights(m);
-      case 'between': return this.stands(m);
+      case 'between': case 'hurt': case 'spent': return m.walls ? this.stands(m) : this.follows(m);
       case 'leaves': return this.leaves(m);
       case 'gathers': return this.gathers(m);
       case 'stays': return this.stays(m);
@@ -609,22 +683,32 @@ export class Guards {
     }
   }
 
-  /** Between her and whoever has attacked her. PLAYERS CAN'T BITE YET, so for now that is all: when they can, this is where a guardian asks the host for hers. */
+  /**
+   * In his way, or, hurt or out of breath, out of it on the far side of her, for as long as anybody is after her. Where that is moves with both of them, and she with it. PLAYERS CAN'T BITE YET, so for now that
+   * is all: when they can, this is where a guardian asks the host for a bite at one of her `foes`.
+   */
   private *stands(m: Mind): Generator<undefined, void> {
-    const { w } = m;
-    for (;;) {
-      const foe = this.foeOf(m), { her } = this.f;
-      if (foe === null) return;
-      const { at, height } = foe.pose, dx = her.at.wx - at.wx, dz = her.at.wz - at.wz, far = Math.hypot(dx, dz) || 1, side = ((w.n % 3) - 1) * 0.9, near = Math.min(BETWEEN, far * 0.5);
-      const to: Place = { at: world(at.wx + (dx * near - dz * side) / far, at.wz + (dz * near + dx * side) / far), height };
-      w.doing = 'fights';
-      if (w.farFrom(to) > 14) w.chase(to, FASTEST, 4);
-      else if (w.flatTo(to) > 0.5) {
+    const { w } = m, { wall, ward: { going: g }, options: { colony } } = this;
+    m.f.kept = Infinity;
+    w.braced = WARDS.quickens;
+    while (wall.isUp) {
+      w.doing = m.aim === 'between' ? 'wards' : 'escorts';
+      // Until it is said what she closes she comes nearer.
+      const post = wall.postOf(w.n), { her } = this.f, to = post?.place ?? set(here, her.at.wx, her.height, her.at.wz), { body: { at, height } } = w, x = to.x - at.wx, y = to.y - height, z = to.z - at.wz, far = Math.hypot(x, y, z), rest = post?.rest ?? 0;
+      if (far > 14) w.chase({ at: world(to.x, to.z), height: to.y }, FASTEST, 4);
+      else if (far + rest < WARDS.stands && Math.hypot(g.x, g.y, g.z) < 0.5) {
+        if (post === null || w.faces(post.looks, 8)) w.stop();
+      } else {
+        // The place goes along with her, and by the end of this step she is to have made good what she is off it. If it is only on the way to where she is to be, she doesn't slow down for it.
+        const k = WARDS.holds, on = 1 + rest / Math.max(0.05, far), dt = w.dt, vx = g.x + (x * on - g.x * dt) * k, vy = g.y + (y * on - g.y * dt) * k, vz = g.z + (z * on - g.z * dt) * k, top = sprintSpeedOf(w.body, colony.settings);
         w.forget();
-        w.straightTo(to, FASTEST, Math.min(1, w.flatTo(to)));
-      } else if (w.faces(v3(at.wx - w.body.at.wx, 0, at.wz - w.body.at.wz), 5)) w.stop();
+        if (far > WARDS.runs || post === null) w.across({ at: world(at.wx + vx, at.wz + vz), height: height + vy }, FASTEST, Math.min(1, Math.hypot(vx, vy, vz) / top));
+        // By her post she keeps her eyes on him and steps aside, but for when her player runs: then she runs along.
+        else w.sidles(set(here, vx, vy, vz), Math.hypot(g.x, g.y, g.z) > RUNS ? here : post.looks);
+      }
       yield;
     }
+    w.stop();
   }
 
   private *lies({ w }: Mind): Generator<undefined, void> {
@@ -667,7 +751,7 @@ export class Guards {
     return this.minds.map((m) => {
       let shown = this.shows.get(m);
       if (shown === undefined) this.shows.set(m, shown = { id: m.w.name, name: m.called, color: MATE_COLOUR, kind: m.w.kind, growth: 1, pose: poseOf(m.w.body) });
-      shown.pose = m.w.body.mode === 'air' ? { ...poseOf(m.w.body), falling: true } : poseOf(m.w.body);
+      shown.pose = m.w.body.mode === 'air' ? { ...poseOf(m.w.body), falling: true } : m.w.sidling ? { ...poseOf(m.w.body), led: true } : poseOf(m.w.body);
       return shown;
     });
   }
@@ -697,6 +781,7 @@ export class Guards {
   }
 }
 
+const NOBODY: readonly string[] = Object.freeze([]), NONE: readonly Threat[] = Object.freeze([]);
 const bodyAt = ({ x, y, z }: Vec3): Body => ({ at: world(x, z), height: y });
 
 /** One of this player's own? */
