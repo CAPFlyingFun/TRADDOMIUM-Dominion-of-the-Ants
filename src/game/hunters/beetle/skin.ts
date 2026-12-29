@@ -10,7 +10,7 @@ import type { SkinLook } from '../skin';
 import type { Steps } from '../steps';
 
 export const LOOK = Object.freeze<SkinLook>({
-  second: [0.085, 0.052, 0.029], edge: 0.3, broad: 0.55, dips: 0.42, deep: 0.85, shine: [0.07, 0.055, 0.038], rough: [0.92, 0.17], mirror: 1.15, velvet: 0, flesh: [0.34, 0.23, 0.13],
+  second: [0.085, 0.052, 0.029], edge: 0.3, broad: 0.55, flecks: 1, dips: 0.42, deep: 0.85, shine: [0.07, 0.055, 0.038], rough: [0.92, 0.17], mirror: 1.15, velvet: 0, flesh: [0.34, 0.23, 0.13],
 });
 
 const SIDE = 512;
@@ -30,7 +30,7 @@ export function* beetleDots(side = SIDE): Steps<SkinDots> {
     return { x: (i + 0.5 + (stableHash(i, j, 111) - 0.5) * 0.85) / GRID, y: (j + 0.5 + (stableHash(i, j, 112) - 0.5) * 0.85) / GRID, r: own < 0.12 ? 0 : (0.0021 + 0.0013 * own) / PITS };
   });
   for (let j = 0; j < side; j += 1) {
-    if (j % 8 === 0) yield;
+    if (j % 2 === 0) yield;
     const y = j / side;
     for (let i = 0; i < side; i += 1) {
       const x = i / side, o = j * side + i, leather = weave(a, x * 46, y * 46, 46) * 0.62 + weave(b, x * 97, y * 97, 97) * 0.38 - 0.5;
@@ -57,10 +57,8 @@ export function* beetleDots(side = SIDE): Steps<SkinDots> {
       tones[o * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, 0.5 + leather * 0.8 + 0.45 * (flecks[o] - 0.5))));
     }
   }
-  evenly(flecks).forEach((v, o) => { tones[o * 4 + 2] = Math.round(255 * v); });
-  yield;
-  leansOf(pits, side, PITS, PITS, leans, 0);
-  yield;
-  leansOf(grooves, side, GROOVED, GROOVED, leans, 2);
+  yield* evenly(flecks, tones, 2);
+  yield* leansOf(pits, side, PITS, PITS, leans, 0);
+  yield* leansOf(grooves, side, GROOVED, GROOVED, leans, 2);
   return { side, leans, tones };
 }

@@ -49,6 +49,39 @@
       },
       "ways": "defends", "says": "Lives on Kauaʻi and nowhere else, and can’t fly. Its grubs eat rotting koa logs.",
       "torpor": { "capacity": 2160, "recovers": 10.8, "tameable": true }
+    },
+    "wolf-spider": {
+      "name": "Wolf spider", "latin": "Hogna hawaiiensis", "ready": true, "xp": 600, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.938, "meat": { "name": "Spider meat", "holds": 480 },
+      "lengthMm": 15, "lengthRangeMm": [5, 35], "armor": 0.14, "speed": 32.2,
+      "stats": {
+        "health": { "base": 990, "each": 0.03, "bySize": true },
+        "stamina": { "base": 100, "each": 0.02 },
+        "bite": { "base": 22.3, "each": 0.03 }
+      },
+      "ways": "hunts", "says": "Needs no web: runs its prey down at night. Carries its young along on its back.",
+      "torpor": { "capacity": 720, "recovers": 6.48, "tameable": true }
+    },
+    "cane-spider": {
+      "name": "Cane spider", "latin": "Heteropoda venatoria", "ready": true, "xp": 760, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 2.325, "meat": { "name": "Spider meat", "holds": 580 },
+      "lengthMm": 25, "lengthRangeMm": [17, 34], "armor": 0.147, "speed": 35,
+      "stats": {
+        "health": { "base": 1155, "each": 0.03, "bySize": true },
+        "stamina": { "base": 120, "each": 0.02 },
+        "bite": { "base": 21.4, "each": 0.03 }
+      },
+      "ways": "hunts", "says": "Flat enough to hide under bark, and very fast. People let it stay, for it eats roaches.",
+      "torpor": { "capacity": 690, "recovers": 6.21, "tameable": true }
+    },
+    "ant-mimic": {
+      "name": "Ant mimic", "latin": "Myrmarachne", "ready": true, "xp": 310, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 0.853, "meat": { "name": "Spider meat", "holds": 210 },
+      "lengthMm": 6, "lengthRangeMm": [3, 10], "armor": 0.112, "speed": 33.6,
+      "stats": {
+        "health": { "base": 536, "each": 0.03, "bySize": true },
+        "stamina": { "base": 110, "each": 0.02 },
+        "bite": { "base": 11.2, "each": 0.03 }
+      },
+      "ways": "defends", "says": "A spider that passes for an ant. Holds its front legs up like feelers when it stops.",
+      "torpor": { "capacity": 450, "recovers": 4.05, "tameable": true }
     }
   }
 }

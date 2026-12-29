@@ -15,7 +15,7 @@
 import { stableHash } from '../../engine/world/random';
 import { copy, cross, normalize, set, v3, type Vec3 } from '../vec';
 import { clamp, ramp, swing } from './acts';
-import type { Act, HunterKey, Moved } from './contract';
+import type { Act, BodyKey, Moved } from './contract';
 import { Feet, FREE, STANDS, W, WISH, type Floor, type Frame, type GaitPlan } from './feet';
 import { AHEAD, ASIDE, BREATH, LIES, NOD, POSTURE, RISE, SHIVER, TILT, TURN, WAG, Want, WEAVE, type Pose, type Self } from './posture';
 import { bendLeg, Rig, type JointPlan, type LegPlan } from './rig';
@@ -30,7 +30,7 @@ export interface Egg {
 
 /** All there is to know of a species to move it. */
 export interface Kind {
-  readonly key: HunterKey;
+  readonly key: BodyKey;
   /** From its front to its end, cm. */
   readonly long: number;
   readonly joints: readonly JointPlan[];
@@ -41,6 +41,13 @@ export interface Kind {
   readonly chin: readonly Pick<Egg, 'on' | 'at' | 'r'>[];
   /** How thick its legs are where they bend: so far a knee stays off the ground of one that lies there, cm. */
   readonly knee: number;
+  /** How high its eyes are, cm. Left out: `EYES`. And how much is added to how far apart its feet are when it is asked how they lie (`fit`), cm²: a small one needs less. Left out: `CALM`. */
+  readonly eyes?: number;
+  readonly calm?: number;
+  /** So far something of its trunk sticks out over its eggs, cm: a high head, hips, hair. What is eaten of a dead one goes by that (`remains.ts`). Left out: hardly at all. */
+  readonly sticks?: number;
+  /** How soon the last piece of a leg takes on another angle, s. Left out: at once, which nobody sees of short ones. */
+  readonly gives?: number;
   readonly pose: Pose;
   /** Its other joints, once its body is in its place. `now`: how it is held. */
   readonly bend: (rig: Rig, now: Float64Array, self: Self) => void;
@@ -52,12 +59,18 @@ export interface Kind {
 
 /** How soon it leans with the ground, gets up over something, and takes the mind's word for which way is up and ahead, s. */
 const LEANS = 0.085, CLEARS = 0.05, SETTLES = 0.35, TURNS = 0.045;
+/** Turned over as far as this, or farther, in one go: as the dot product of what was up and what is. */
+const ROLLS = -0.9;
 /** It leans no steeper than this, against the way the mind says is up. And on less than so many feet it doesn't change how it leans. */
 const STEEPEST = 0.7, LEAST = 3;
+/** How high its eyes are, cm. So far apart its feet always count, cm², or three of them close together would throw it over. */
+const EYES = 0.3, CALM = 0.06;
+/** So far from its middle anything of it gets at the least, in its own lengths: its legs in a leap, its jaws. */
+const REACH = 1.3;
 /** Right after it has begun with something else it goes there a little more softly, by so much, s, and for so long. Coming down from its hind legs in one frame it would be somewhere else and not have moved. */
 const SOFTLY = 0.045, SOFTENS = 0.05;
-/** Its belly stays so far off whatever is under it, cm. */
-const CLEAR = 0.018;
+/** Its belly stays so far off whatever is under it, cm. And so far at the most it is lifted for that: cm, or a share of its length. */
+const CLEAR = 0.018, LIFTED = 0.35, LIFTS = 0.2;
 /** Of one leap of a jerky way it stands still for this share. */
 const WAITS = 0.55;
 /** Breathing twice as deep it breathes so many times as fast besides. */
@@ -77,6 +90,8 @@ export class Moves {
   readonly frame: Frame;
   readonly feet: Feet;
   readonly self: Self;
+  /** How far from its middle anything of it gets, cm: a foot at the end of its leg, or more. */
+  readonly reach: number;
   /** How it is held just now (`posture.ts`). */
   readonly now = new Float64Array(POSTURE);
   /** Of a dead one that is being eaten: what is missing of it (`remains.ts`). */
@@ -103,15 +118,20 @@ export class Moves {
   private breathed: number;
   private turn = 0;
   private readonly spot = new Float64Array(3);
+  /** How much steeper the last piece of each leg is just now, rad. */
+  private readonly steep: Float64Array;
 
+  /** `size`: how many times as big as its plan. */
   constructor(readonly kind: Kind, readonly name: string, size: number) {
     const seed = numberOf(name), own = Array.from({ length: 6 }, (_, i) => stableHash(seed, i, SALT));
     this.rig = new Rig(kind.joints);
     this.want = new Want(kind.legs.length);
+    this.steep = new Float64Array(kind.legs.length);
     this.frame = { at: v3(), x: v3(1, 0, 0), y: v3(0, 1, 0), z: v3(0, 0, 1), size };
     this.feet = new Feet(kind.legs, kind.gait, kind.long, seed);
-    this.self = { clock: own[0] * 20, come: 0, breath: 0, left: 0, up: 0, far: Infinity, sees: false, cycle: 0, going: 0, own, falls: own[1] < 0.5 ? 1 : -1 };
+    this.self = { clock: own[0] * 20, come: 0, breath: 0, left: 0, up: 0, far: Infinity, sees: false, speed: 0, cycle: 0, going: 0, own, falls: own[1] < 0.5 ? 1 : -1 };
     this.breathed = own[3];
+    this.reach = Math.max(REACH * kind.long, ...kind.legs.map(({ hip: [x, , z], long: [a, b, c] }) => Math.hypot(x, z) + a + b + c));
   }
 
   /** It hasn't been moved for a while: next time everything is where it belongs at once. */
@@ -122,7 +142,7 @@ export class Moves {
   }
 
   /** Only put where it is, with its legs and all of it held as they were: nobody looks. Before it is moved again it has to `forget`. */
-  put({ at, height, up, forward }: Moved): void {
+  put({ at, height, up, forward }: Moved<BodyKey>): void {
     const { x, y, z, frame: f } = this;
     set(this.at, at.wx, height, at.wz);
     copy(f.at, this.at);
@@ -137,7 +157,7 @@ export class Moves {
   }
 
   /** Once a frame. */
-  step(m: Moved, floor: Floor, dt: number): void {
+  step(m: Moved<BodyKey>, floor: Floor, dt: number): void {
     const { kind, rig, want, now, self, feet, frame } = this;
     this.stand(m, dt);
     this.gaze(m);
@@ -147,6 +167,7 @@ export class Moves {
     self.clock += dt;
     this.breathed = (this.breathed + kind.breathes * (1 + PANTS * now[BREATH]) * dt) % 1;
     self.breath = Math.sin(this.breathed * Math.PI * 2);
+    self.speed = m.speed / frame.size;
     self.cycle = feet.cycle;
     self.going = feet.going;
     want.clear();
@@ -166,16 +187,18 @@ export class Moves {
       legs[w + W.z] = spot[2];
     }
     feet.step(frame, rig, floor, legs, dt, want);
-    this.bendLegs();
+    this.bendLegs(dt);
     this.fit(dt);
     this.fresh = false;
   }
 
   /** The mind's frame. What is up and which way is ahead is taken over softly, where it is at once. */
-  private stand({ at, height, up, forward }: Moved, dt: number): void {
+  private stand({ at, height, up, forward }: Moved<BodyKey>, dt: number): void {
     const { x, y, z } = this, k = this.fresh ? 1 : 1 - Math.exp(-dt / TURNS);
     set(this.at, at.wx, height, at.wz);
-    set(y, y.x + (up.x - y.x) * k, y.y + (up.y - y.y) * k, y.z + (up.z - y.z) * k);
+    // From standing to hanging, or back, no way over is the shortest, and it would never begin. So it goes over by its left side.
+    const rolls = !this.fresh && y.x * up.x + y.y * up.y + y.z * up.z < ROLLS ? k : 0;
+    set(y, y.x + (up.x - y.x) * k + x.x * rolls, y.y + (up.y - y.y) * k + x.y * rolls, y.z + (up.z - y.z) * k + x.z * rolls);
     normalize(y);
     set(z, z.x + (forward.x - z.x) * k, z.y + (forward.y - z.y) * k, z.z + (forward.z - z.z) * k);
     normalize(cross(x, y, z), x);
@@ -183,7 +206,7 @@ export class Moves {
   }
 
   /** Where whoever it looks at is, from the way it faces. */
-  private gaze({ looks }: Moved): void {
+  private gaze({ looks }: Moved<BodyKey>): void {
     const { self, x, y, z, at, frame: { size }, kind } = this;
     self.sees = looks !== null;
     if (looks === null) {
@@ -192,7 +215,7 @@ export class Moves {
       return;
     }
     // From where its eyes are, about.
-    const dx = looks.x - at.x - z.x * kind.long * 0.4 * size, dy = looks.y - at.y - y.y * 0.3 * size, dz = looks.z - at.z - z.z * kind.long * 0.4 * size;
+    const dx = looks.x - at.x - z.x * kind.long * 0.4 * size, dy = looks.y - at.y - y.y * (kind.eyes ?? EYES) * size, dz = looks.z - at.z - z.z * kind.long * 0.4 * size;
     const a = dx * x.x + dy * x.y + dz * x.z, u = dx * y.x + dy * y.y + dz * y.z, f = dx * z.x + dy * z.y + dz * z.z;
     self.left = Math.atan2(a, f);
     self.up = Math.atan2(u, Math.hypot(a, f));
@@ -232,14 +255,14 @@ export class Moves {
 
   /** Is there something under its belly? One question a frame, before and behind by turns. */
   private keepClear(floor: Floor, dt: number): void {
-    const { frame: { at, x, y, z, size }, kind: { eggs }, rig, lean, spot } = this;
+    const { frame: { at, x, y, z, size }, kind: { eggs, long }, rig, lean, spot } = this;
     this.turn = (this.turn + 1) % eggs.length;
     const { on, at: [ex, ey, ez], r } = eggs[this.turn];
     rig.carry(on, ex, ey - r[1], ez, spot);
     // Seen from where it would be if it weren't lifted already.
     const px = spot[0] * size, py = (spot[1] - lean.clear) * size, pz = spot[2] * size;
     const gap = floor.gap(at.x + x.x * px + y.x * py + z.x * pz, at.y + x.y * px + y.y * py + z.y * pz, at.z + x.z * px + y.z * py + z.z * pz) / size;
-    const to = clamp(CLEAR - gap, 0, 0.35);
+    const to = clamp(CLEAR - gap, 0, Math.max(LIFTED, LIFTS * long));
     // Up at once, and down again slowly: it is only one of several places it asks about.
     lean.clear += (to - lean.clear) * (this.fresh ? 1 : 1 - Math.exp(-dt / (to > lean.clear ? CLEARS : SETTLES)));
   }
@@ -293,12 +316,13 @@ export class Moves {
     return low;
   }
 
-  private bendLegs(): void {
-    const { rig, kind: { legs, knee }, feet, frame: { at: a, x, y, z, size }, want, now } = this, { at, mode } = feet, ux = rig.r[3], uy = rig.r[4], uz = rig.r[5], lies = clamp(now[LIES], 0, 1);
+  private bendLegs(dt: number): void {
+    const { rig, kind: { legs, knee, gives }, feet, frame: { at: a, x, y, z, size }, want, now, steep } = this, k1 = this.fresh || gives === undefined ? 1 : 1 - Math.exp(-dt / gives), { at, mode } = feet, ux = rig.r[3], uy = rig.r[4], uz = rig.r[5], lies = clamp(now[LIES], 0, 1);
     let deep = 0;
     for (let i = 0; i < legs.length; i += 1) {
       const o = i * 3, k = legs[i].joint * 3 + 4, dx = (at[o] - a.x) / size, dy = (at[o + 1] - a.y) / size, dz = (at[o + 2] - a.z) / size, foot = dx * y.x + dy * y.y + dz * y.z;
-      bendLeg(rig, legs[i], dx * x.x + dy * x.y + dz * x.z, foot, dx * z.x + dy * z.y + dz * z.z, ux, uy, uz, legs[i].steep + want.legs[i * WISH + W.steep]);
+      steep[i] += (want.legs[i * WISH + W.steep] - steep[i]) * k1;
+      bendLeg(rig, legs[i], dx * x.x + dy * x.y + dz * x.z, foot, dx * z.x + dy * z.y + dz * z.z, ux, uy, uz, legs[i].steep + steep[i]);
       // One that has been eaten off (`remains.ts`) is no wider than a point.
       if (mode[i] === FREE && rig.s[k - 1] > 0) deep = Math.max(deep, knee - Math.min(rig.p[k], rig.p[k + 3], foot));
     }
@@ -308,7 +332,7 @@ export class Moves {
 
   /** How the feet it stands on lie: the flat floor that comes nearest to all of them, against the mind's. With too few of them on the ground it stays as it was, and in the air it is level. */
   private fit(dt: number): void {
-    const { feet: { at, mode }, at: a, x, y, z, lean, kind: { legs, gait }, frame: { size }, want } = this;
+    const { feet: { at, mode }, at: a, x, y, z, lean, kind: { legs, gait, calm: own = CALM }, frame: { size }, want } = this;
     let n = 0, sx = 0, sz = 0, sh = 0;
     for (let i = 0; i < legs.length; i += 1) {
       if (mode[i] !== STANDS) continue;
@@ -329,8 +353,7 @@ export class Moves {
     sx /= n;
     sz /= n;
     sh /= n;
-    // A little is added to how far apart they are, so that three feet close together don't throw it over.
-    const calm = 0.06 * size * size * n;
+    const calm = own * size * size * n;
     let xx = calm, zz = calm, xz = 0, xh = 0, zh = 0;
     for (let i = 0; i < legs.length; i += 1) {
       if (mode[i] !== STANDS) continue;

@@ -6,7 +6,7 @@
   "how much sap, nectar, litter and carrion there is (data/clock.json)"
  ],
  "battlesPerMatchup": null,
- "game": "3.0.83",
+ "game": "3.0.87",
  "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
  "clock": {
   "slot": 10,
@@ -63,14 +63,34 @@
    "carrion": 0.3,
    "nectar": 0.15
   },
+  "wolf-spider": {
+   "lasts": 180,
+   "seeks": 0.45,
+   "risks": 0.8,
+   "fills": 1.1,
+   "takes": 50,
+   "hopper": 1,
+   "roach": 0.8,
+   "fly": 0.8,
+   "termite": 0.7,
+   "butterfly": 0.5,
+   "spider": 0.5,
+   "beetle": 0.4,
+   "ant": 0.25,
+   "ant-winged": 0.5,
+   "ant-queen": 0.5,
+   "aphid": 0.1,
+   "carrion": 0.2
+  },
   "housefly": {
    "lasts": 180,
    "seeks": 0.3,
    "risks": 1,
    "fills": 0,
-   "takes": 25,
+   "takes": 2400,
    "carrion": 1,
    "nectar": 0.6,
+   "sap": 0.5,
    "litter": 0.4
   },
   "earthworm": {
@@ -80,6 +100,41 @@
    "fills": 0,
    "takes": 600,
    "litter": 1
+  },
+  "ant-mimic": {
+   "lasts": 180,
+   "seeks": 0.5,
+   "risks": 0.95,
+   "fills": 1,
+   "takes": 35,
+   "fly": 1,
+   "butterfly": 0.7,
+   "termite": 0.6,
+   "aphid": 0.35,
+   "spider": 0.2,
+   "ant": 0,
+   "ant-winged": 0,
+   "ant-queen": 0,
+   "nectar": 0.2,
+   "carrion": 0.1
+  },
+  "cane-spider": {
+   "lasts": 240,
+   "seeks": 0.55,
+   "risks": 0.8,
+   "fills": 1.2,
+   "takes": 90,
+   "roach": 1,
+   "hopper": 0.8,
+   "butterfly": 0.7,
+   "fly": 0.4,
+   "spider": 0.3,
+   "beetle": 0.3,
+   "termite": 0.3,
+   "ant": 0.3,
+   "ant-winged": 0.4,
+   "ant-queen": 0.4,
+   "carrion": 0.1
   },
   "aphid": {
    "lasts": 60,
@@ -115,10 +170,46 @@
     "land": "grassland",
     "region": "easy",
     "squares": 40,
+    "kind": "Jumping spider",
+    "livePerHectare": 60,
+    "eatenPerHectareInADay": 1.3,
+    "missingAtATimePercent": 0.2
+   },
+   {
+    "land": "grassland",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 45,
+    "eatenPerHectareInADay": 0.7,
+    "missingAtATimePercent": 0.2
+   },
+   {
+    "land": "grassland",
+    "region": "easy",
+    "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 10000,
-    "eatenPerHectareInADay": 120.8,
-    "missingAtATimePercent": 0.1
+    "eatenPerHectareInADay": 507.8,
+    "missingAtATimePercent": 0.6
+   },
+   {
+    "land": "grassland",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Ant mimic",
+    "livePerHectare": 38,
+    "eatenPerHectareInADay": 2,
+    "missingAtATimePercent": 0.5
+   },
+   {
+    "land": "grassland",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Cane spider",
+    "livePerHectare": 18,
+    "eatenPerHectareInADay": 1,
+    "missingAtATimePercent": 0.6
    },
    {
     "land": "grassland",
@@ -126,8 +217,8 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 12000,
-    "eatenPerHectareInADay": 35.8,
-    "missingAtATimePercent": 0
+    "eatenPerHectareInADay": 77.8,
+    "missingAtATimePercent": 0.1
    },
    {
     "land": "grassland",
@@ -135,8 +226,17 @@
     "squares": 40,
     "kind": "Jumping spider",
     "livePerHectare": 120,
-    "eatenPerHectareInADay": 1.6,
-    "missingAtATimePercent": 0.2
+    "eatenPerHectareInADay": 5.2,
+    "missingAtATimePercent": 0.5
+   },
+   {
+    "land": "grassland",
+    "region": "middling",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 90,
+    "eatenPerHectareInADay": 3.9,
+    "missingAtATimePercent": 0.5
    },
    {
     "land": "grassland",
@@ -144,8 +244,26 @@
     "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 10000,
-    "eatenPerHectareInADay": 194.7,
-    "missingAtATimePercent": 0.2
+    "eatenPerHectareInADay": 904.3,
+    "missingAtATimePercent": 1
+   },
+   {
+    "land": "grassland",
+    "region": "middling",
+    "squares": 40,
+    "kind": "Ant mimic",
+    "livePerHectare": 75,
+    "eatenPerHectareInADay": 6.2,
+    "missingAtATimePercent": 0.9
+   },
+   {
+    "land": "grassland",
+    "region": "middling",
+    "squares": 40,
+    "kind": "Cane spider",
+    "livePerHectare": 44,
+    "eatenPerHectareInADay": 2.3,
+    "missingAtATimePercent": 0.6
    },
    {
     "land": "grassland",
@@ -153,7 +271,7 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 12000,
-    "eatenPerHectareInADay": 57,
+    "eatenPerHectareInADay": 133.1,
     "missingAtATimePercent": 0.1
    },
    {
@@ -162,8 +280,17 @@
     "squares": 40,
     "kind": "Jumping spider",
     "livePerHectare": 240,
-    "eatenPerHectareInADay": 1.6,
-    "missingAtATimePercent": 0.1
+    "eatenPerHectareInADay": 18.9,
+    "missingAtATimePercent": 0.9
+   },
+   {
+    "land": "grassland",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 180,
+    "eatenPerHectareInADay": 13,
+    "missingAtATimePercent": 0.8
    },
    {
     "land": "grassland",
@@ -171,8 +298,26 @@
     "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 9625,
-    "eatenPerHectareInADay": 367.5,
-    "missingAtATimePercent": 0.4
+    "eatenPerHectareInADay": 1554,
+    "missingAtATimePercent": 1.8
+   },
+   {
+    "land": "grassland",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Ant mimic",
+    "livePerHectare": 150,
+    "eatenPerHectareInADay": 14.3,
+    "missingAtATimePercent": 1
+   },
+   {
+    "land": "grassland",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Cane spider",
+    "livePerHectare": 77,
+    "eatenPerHectareInADay": 3.3,
+    "missingAtATimePercent": 0.5
    },
    {
     "land": "grassland",
@@ -180,8 +325,26 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 12000,
-    "eatenPerHectareInADay": 126.6,
-    "missingAtATimePercent": 0.1
+    "eatenPerHectareInADay": 269.5,
+    "missingAtATimePercent": 0.2
+   },
+   {
+    "land": "shrubland",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Jumping spider",
+    "livePerHectare": 80,
+    "eatenPerHectareInADay": 2.9,
+    "missingAtATimePercent": 0.4
+   },
+   {
+    "land": "shrubland",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 55,
+    "eatenPerHectareInADay": 2.3,
+    "missingAtATimePercent": 0.5
    },
    {
     "land": "shrubland",
@@ -189,8 +352,26 @@
     "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 10000,
-    "eatenPerHectareInADay": 155.9,
-    "missingAtATimePercent": 0.2
+    "eatenPerHectareInADay": 878.6,
+    "missingAtATimePercent": 1
+   },
+   {
+    "land": "shrubland",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Ant mimic",
+    "livePerHectare": 80,
+    "eatenPerHectareInADay": 2.6,
+    "missingAtATimePercent": 0.4
+   },
+   {
+    "land": "shrubland",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Cane spider",
+    "livePerHectare": 50,
+    "eatenPerHectareInADay": 1.3,
+    "missingAtATimePercent": 0.3
    },
    {
     "land": "shrubland",
@@ -198,8 +379,8 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 16000,
-    "eatenPerHectareInADay": 64.8,
-    "missingAtATimePercent": 0
+    "eatenPerHectareInADay": 161.5,
+    "missingAtATimePercent": 0.1
    },
    {
     "land": "shrubland",
@@ -207,8 +388,17 @@
     "squares": 40,
     "kind": "Jumping spider",
     "livePerHectare": 160,
-    "eatenPerHectareInADay": 1.6,
-    "missingAtATimePercent": 0.1
+    "eatenPerHectareInADay": 14.3,
+    "missingAtATimePercent": 1
+   },
+   {
+    "land": "shrubland",
+    "region": "middling",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 110,
+    "eatenPerHectareInADay": 9.4,
+    "missingAtATimePercent": 0.9
    },
    {
     "land": "shrubland",
@@ -216,8 +406,26 @@
     "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 10000,
-    "eatenPerHectareInADay": 284.8,
-    "missingAtATimePercent": 0.3
+    "eatenPerHectareInADay": 1713.5,
+    "missingAtATimePercent": 1.9
+   },
+   {
+    "land": "shrubland",
+    "region": "middling",
+    "squares": 40,
+    "kind": "Ant mimic",
+    "livePerHectare": 160,
+    "eatenPerHectareInADay": 17.3,
+    "missingAtATimePercent": 1.2
+   },
+   {
+    "land": "shrubland",
+    "region": "middling",
+    "squares": 40,
+    "kind": "Cane spider",
+    "livePerHectare": 123,
+    "eatenPerHectareInADay": 14,
+    "missingAtATimePercent": 1.3
    },
    {
     "land": "shrubland",
@@ -225,8 +433,17 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 16000,
-    "eatenPerHectareInADay": 109.4,
-    "missingAtATimePercent": 0.1
+    "eatenPerHectareInADay": 292.6,
+    "missingAtATimePercent": 0.2
+   },
+   {
+    "land": "shrubland",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Stag beetle",
+    "livePerHectare": 13,
+    "eatenPerHectareInADay": 1.6,
+    "missingAtATimePercent": 1.4
    },
    {
     "land": "shrubland",
@@ -234,8 +451,17 @@
     "squares": 40,
     "kind": "Jumping spider",
     "livePerHectare": 320,
-    "eatenPerHectareInADay": 10.4,
-    "missingAtATimePercent": 0.4
+    "eatenPerHectareInADay": 71,
+    "missingAtATimePercent": 2.5
+   },
+   {
+    "land": "shrubland",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 220,
+    "eatenPerHectareInADay": 56.6,
+    "missingAtATimePercent": 2.8
    },
    {
     "land": "shrubland",
@@ -243,8 +469,26 @@
     "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 7875,
-    "eatenPerHectareInADay": 520.2,
-    "missingAtATimePercent": 0.7
+    "eatenPerHectareInADay": 2624,
+    "missingAtATimePercent": 3.7
+   },
+   {
+    "land": "shrubland",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Ant mimic",
+    "livePerHectare": 320,
+    "eatenPerHectareInADay": 65.4,
+    "missingAtATimePercent": 2.2
+   },
+   {
+    "land": "shrubland",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Cane spider",
+    "livePerHectare": 205,
+    "eatenPerHectareInADay": 41.7,
+    "missingAtATimePercent": 2.2
    },
    {
     "land": "shrubland",
@@ -252,8 +496,35 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 16000,
-    "eatenPerHectareInADay": 318.7,
-    "missingAtATimePercent": 0.2
+    "eatenPerHectareInADay": 745.8,
+    "missingAtATimePercent": 0.5
+   },
+   {
+    "land": "forest",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Stag beetle",
+    "livePerHectare": 19,
+    "eatenPerHectareInADay": 1.6,
+    "missingAtATimePercent": 0.9
+   },
+   {
+    "land": "forest",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Jumping spider",
+    "livePerHectare": 50,
+    "eatenPerHectareInADay": 4.2,
+    "missingAtATimePercent": 0.9
+   },
+   {
+    "land": "forest",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 40,
+    "eatenPerHectareInADay": 4.9,
+    "missingAtATimePercent": 1.4
    },
    {
     "land": "forest",
@@ -261,8 +532,26 @@
     "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 7500,
-    "eatenPerHectareInADay": 106.4,
-    "missingAtATimePercent": 0.2
+    "eatenPerHectareInADay": 993.2,
+    "missingAtATimePercent": 1.5
+   },
+   {
+    "land": "forest",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Ant mimic",
+    "livePerHectare": 60,
+    "eatenPerHectareInADay": 6.2,
+    "missingAtATimePercent": 1.1
+   },
+   {
+    "land": "forest",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Cane spider",
+    "livePerHectare": 80,
+    "eatenPerHectareInADay": 4.2,
+    "missingAtATimePercent": 0.6
    },
    {
     "land": "forest",
@@ -270,8 +559,17 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 9600,
-    "eatenPerHectareInADay": 28,
-    "missingAtATimePercent": 0
+    "eatenPerHectareInADay": 82.7,
+    "missingAtATimePercent": 0.1
+   },
+   {
+    "land": "forest",
+    "region": "middling",
+    "squares": 40,
+    "kind": "Stag beetle",
+    "livePerHectare": 32,
+    "eatenPerHectareInADay": 4.9,
+    "missingAtATimePercent": 1.7
    },
    {
     "land": "forest",
@@ -279,8 +577,17 @@
     "squares": 40,
     "kind": "Jumping spider",
     "livePerHectare": 100,
-    "eatenPerHectareInADay": 0.7,
-    "missingAtATimePercent": 0.1
+    "eatenPerHectareInADay": 17.9,
+    "missingAtATimePercent": 2
+   },
+   {
+    "land": "forest",
+    "region": "middling",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 80,
+    "eatenPerHectareInADay": 13.7,
+    "missingAtATimePercent": 1.9
    },
    {
     "land": "forest",
@@ -288,8 +595,26 @@
     "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 7500,
-    "eatenPerHectareInADay": 189.8,
-    "missingAtATimePercent": 0.3
+    "eatenPerHectareInADay": 1946,
+    "missingAtATimePercent": 2.9
+   },
+   {
+    "land": "forest",
+    "region": "middling",
+    "squares": 40,
+    "kind": "Ant mimic",
+    "livePerHectare": 120,
+    "eatenPerHectareInADay": 21.2,
+    "missingAtATimePercent": 2
+   },
+   {
+    "land": "forest",
+    "region": "middling",
+    "squares": 40,
+    "kind": "Cane spider",
+    "livePerHectare": 204,
+    "eatenPerHectareInADay": 32.6,
+    "missingAtATimePercent": 1.8
    },
    {
     "land": "forest",
@@ -297,8 +622,17 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 9600,
-    "eatenPerHectareInADay": 57.9,
-    "missingAtATimePercent": 0.1
+    "eatenPerHectareInADay": 166,
+    "missingAtATimePercent": 0.2
+   },
+   {
+    "land": "forest",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Stag beetle",
+    "livePerHectare": 51,
+    "eatenPerHectareInADay": 13.7,
+    "missingAtATimePercent": 3
    },
    {
     "land": "forest",
@@ -306,8 +640,17 @@
     "squares": 40,
     "kind": "Jumping spider",
     "livePerHectare": 200,
-    "eatenPerHectareInADay": 1.6,
-    "missingAtATimePercent": 0.1
+    "eatenPerHectareInADay": 54.4,
+    "missingAtATimePercent": 3
+   },
+   {
+    "land": "forest",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 160,
+    "eatenPerHectareInADay": 47.2,
+    "missingAtATimePercent": 3.3
    },
    {
     "land": "forest",
@@ -315,8 +658,26 @@
     "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 6563,
-    "eatenPerHectareInADay": 317.4,
-    "missingAtATimePercent": 0.5
+    "eatenPerHectareInADay": 2703.8,
+    "missingAtATimePercent": 4.6
+   },
+   {
+    "land": "forest",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Ant mimic",
+    "livePerHectare": 240,
+    "eatenPerHectareInADay": 62.2,
+    "missingAtATimePercent": 2.9
+   },
+   {
+    "land": "forest",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Cane spider",
+    "livePerHectare": 376,
+    "eatenPerHectareInADay": 100.6,
+    "missingAtATimePercent": 3
    },
    {
     "land": "forest",
@@ -324,8 +685,17 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 9600,
-    "eatenPerHectareInADay": 125,
-    "missingAtATimePercent": 0.1
+    "eatenPerHectareInADay": 327.5,
+    "missingAtATimePercent": 0.4
+   },
+   {
+    "land": "wetland",
+    "region": "easy",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 43,
+    "eatenPerHectareInADay": 5.2,
+    "missingAtATimePercent": 1.4
    },
    {
     "land": "wetland",
@@ -333,8 +703,8 @@
     "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 20000,
-    "eatenPerHectareInADay": 57.3,
-    "missingAtATimePercent": 0
+    "eatenPerHectareInADay": 604.2,
+    "missingAtATimePercent": 0.3
    },
    {
     "land": "wetland",
@@ -342,8 +712,26 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 6400,
-    "eatenPerHectareInADay": 5.2,
+    "eatenPerHectareInADay": 10.4,
     "missingAtATimePercent": 0
+   },
+   {
+    "land": "wetland",
+    "region": "middling",
+    "squares": 27,
+    "kind": "Jumping spider",
+    "livePerHectare": 60,
+    "eatenPerHectareInADay": 13,
+    "missingAtATimePercent": 2.4
+   },
+   {
+    "land": "wetland",
+    "region": "middling",
+    "squares": 27,
+    "kind": "Wolf spider",
+    "livePerHectare": 85,
+    "eatenPerHectareInADay": 13,
+    "missingAtATimePercent": 1.7
    },
    {
     "land": "wetland",
@@ -351,8 +739,44 @@
     "squares": 27,
     "kind": "Housefly",
     "livePerHectare": 20000,
-    "eatenPerHectareInADay": 169.3,
-    "missingAtATimePercent": 0.1
+    "eatenPerHectareInADay": 1888,
+    "missingAtATimePercent": 1
+   },
+   {
+    "land": "wetland",
+    "region": "middling",
+    "squares": 27,
+    "kind": "Cane spider",
+    "livePerHectare": 140,
+    "eatenPerHectareInADay": 13,
+    "missingAtATimePercent": 1
+   },
+   {
+    "land": "wetland",
+    "region": "middling",
+    "squares": 27,
+    "kind": "Aphid",
+    "livePerHectare": 6400,
+    "eatenPerHectareInADay": 13,
+    "missingAtATimePercent": 0
+   },
+   {
+    "land": "wetland",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Jumping spider",
+    "livePerHectare": 120,
+    "eatenPerHectareInADay": 8.5,
+    "missingAtATimePercent": 0.8
+   },
+   {
+    "land": "wetland",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 170,
+    "eatenPerHectareInADay": 8.8,
+    "missingAtATimePercent": 0.6
    },
    {
     "land": "wetland",
@@ -360,8 +784,26 @@
     "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 13250,
-    "eatenPerHectareInADay": 230.1,
-    "missingAtATimePercent": 0.2
+    "eatenPerHectareInADay": 1927.7,
+    "missingAtATimePercent": 1.6
+   },
+   {
+    "land": "wetland",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Ant mimic",
+    "livePerHectare": 60,
+    "eatenPerHectareInADay": 16.9,
+    "missingAtATimePercent": 3.1
+   },
+   {
+    "land": "wetland",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Cane spider",
+    "livePerHectare": 140,
+    "eatenPerHectareInADay": 30.6,
+    "missingAtATimePercent": 2.4
    },
    {
     "land": "wetland",
@@ -369,8 +811,17 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 6400,
-    "eatenPerHectareInADay": 39.7,
-    "missingAtATimePercent": 0.1
+    "eatenPerHectareInADay": 105.5,
+    "missingAtATimePercent": 0.2
+   },
+   {
+    "land": "rocky",
+    "region": "easy",
+    "squares": 26,
+    "kind": "Jumping spider",
+    "livePerHectare": 20,
+    "eatenPerHectareInADay": 13,
+    "missingAtATimePercent": 7.2
    },
    {
     "land": "rocky",
@@ -378,8 +829,35 @@
     "squares": 26,
     "kind": "Housefly",
     "livePerHectare": 1500,
-    "eatenPerHectareInADay": 78.1,
-    "missingAtATimePercent": 0.6
+    "eatenPerHectareInADay": 455.7,
+    "missingAtATimePercent": 3.4
+   },
+   {
+    "land": "rocky",
+    "region": "easy",
+    "squares": 26,
+    "kind": "Aphid",
+    "livePerHectare": 480,
+    "eatenPerHectareInADay": 13,
+    "missingAtATimePercent": 0.3
+   },
+   {
+    "land": "ridge",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Jumping spider",
+    "livePerHectare": 40,
+    "eatenPerHectareInADay": 6.5,
+    "missingAtATimePercent": 1.8
+   },
+   {
+    "land": "ridge",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Wolf spider",
+    "livePerHectare": 50,
+    "eatenPerHectareInADay": 4.9,
+    "missingAtATimePercent": 1.1
    },
    {
     "land": "ridge",
@@ -387,8 +865,26 @@
     "squares": 40,
     "kind": "Housefly",
     "livePerHectare": 800,
-    "eatenPerHectareInADay": 23.8,
-    "missingAtATimePercent": 0.3
+    "eatenPerHectareInADay": 196.3,
+    "missingAtATimePercent": 2.7
+   },
+   {
+    "land": "ridge",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Ant mimic",
+    "livePerHectare": 20,
+    "eatenPerHectareInADay": 3.9,
+    "missingAtATimePercent": 2.2
+   },
+   {
+    "land": "ridge",
+    "region": "hard",
+    "squares": 40,
+    "kind": "Cane spider",
+    "livePerHectare": 31,
+    "eatenPerHectareInADay": 3.6,
+    "missingAtATimePercent": 1.3
    },
    {
     "land": "ridge",
@@ -396,7 +892,16 @@
     "squares": 40,
     "kind": "Aphid",
     "livePerHectare": 800,
-    "eatenPerHectareInADay": 7.8,
+    "eatenPerHectareInADay": 26.4,
+    "missingAtATimePercent": 0.4
+   },
+   {
+    "land": "beach",
+    "region": "middling",
+    "squares": 26,
+    "kind": "Housefly",
+    "livePerHectare": 15000,
+    "eatenPerHectareInADay": 195.3,
     "missingAtATimePercent": 0.1
    }
   ],
@@ -407,12 +912,12 @@
     "hunter": "Jumping spider",
     "huntersPerHectare": 60,
     "needsMealsADay": 1,
-    "getsMealsADay": 0.93,
+    "getsMealsADay": 0.94,
     "meanHunger": 0.47,
-    "starvingPercent": 1.6,
-    "starvingWhileAboutPercent": 1.5,
+    "starvingPercent": 1.7,
+    "starvingWhileAboutPercent": 1.6,
     "findsNothingWhileAboutPercent": 8.7,
-    "eatsWhileAboutPercent": 26.8
+    "eatsWhileAboutPercent": 26.7
    },
    {
     "land": "grassland",
@@ -420,12 +925,12 @@
     "hunter": "Jumping spider",
     "huntersPerHectare": 120,
     "needsMealsADay": 1,
-    "getsMealsADay": 0.93,
-    "meanHunger": 0.49,
-    "starvingPercent": 2.1,
+    "getsMealsADay": 0.92,
+    "meanHunger": 0.48,
+    "starvingPercent": 2.2,
     "starvingWhileAboutPercent": 2.2,
     "findsNothingWhileAboutPercent": 10.5,
-    "eatsWhileAboutPercent": 26.7
+    "eatsWhileAboutPercent": 26.5
    },
    {
     "land": "grassland",
@@ -435,10 +940,10 @@
     "needsMealsADay": 1,
     "getsMealsADay": 0.91,
     "meanHunger": 0.48,
-    "starvingPercent": 2,
-    "starvingWhileAboutPercent": 2.1,
-    "findsNothingWhileAboutPercent": 11.2,
-    "eatsWhileAboutPercent": 27.1
+    "starvingPercent": 2.2,
+    "starvingWhileAboutPercent": 1.9,
+    "findsNothingWhileAboutPercent": 10.8,
+    "eatsWhileAboutPercent": 26.4
    },
    {
     "land": "shrubland",
@@ -446,12 +951,12 @@
     "hunter": "Jumping spider",
     "huntersPerHectare": 80,
     "needsMealsADay": 1,
-    "getsMealsADay": 0.94,
-    "meanHunger": 0.49,
-    "starvingPercent": 2.3,
-    "starvingWhileAboutPercent": 2.2,
-    "findsNothingWhileAboutPercent": 9.5,
-    "eatsWhileAboutPercent": 26.9
+    "getsMealsADay": 0.93,
+    "meanHunger": 0.5,
+    "starvingPercent": 2.8,
+    "starvingWhileAboutPercent": 2.5,
+    "findsNothingWhileAboutPercent": 9.6,
+    "eatsWhileAboutPercent": 26.8
    },
    {
     "land": "shrubland",
@@ -461,10 +966,10 @@
     "needsMealsADay": 1,
     "getsMealsADay": 0.93,
     "meanHunger": 0.47,
-    "starvingPercent": 1.5,
+    "starvingPercent": 2,
     "starvingWhileAboutPercent": 1.4,
-    "findsNothingWhileAboutPercent": 7.7,
-    "eatsWhileAboutPercent": 27.7
+    "findsNothingWhileAboutPercent": 8,
+    "eatsWhileAboutPercent": 27.5
    },
    {
     "land": "shrubland",
@@ -472,12 +977,12 @@
     "hunter": "Jumping spider",
     "huntersPerHectare": 320,
     "needsMealsADay": 1,
-    "getsMealsADay": 0.9,
-    "meanHunger": 0.51,
+    "getsMealsADay": 0.89,
+    "meanHunger": 0.5,
     "starvingPercent": 3.5,
-    "starvingWhileAboutPercent": 3,
-    "findsNothingWhileAboutPercent": 13.7,
-    "eatsWhileAboutPercent": 30.1
+    "starvingWhileAboutPercent": 2.6,
+    "findsNothingWhileAboutPercent": 12.8,
+    "eatsWhileAboutPercent": 28.6
    },
    {
     "land": "forest",
@@ -487,10 +992,10 @@
     "needsMealsADay": 1,
     "getsMealsADay": 0.94,
     "meanHunger": 0.49,
-    "starvingPercent": 2.5,
-    "starvingWhileAboutPercent": 2.9,
-    "findsNothingWhileAboutPercent": 15.4,
-    "eatsWhileAboutPercent": 27.1
+    "starvingPercent": 2.8,
+    "starvingWhileAboutPercent": 3.1,
+    "findsNothingWhileAboutPercent": 15,
+    "eatsWhileAboutPercent": 27
    },
    {
     "land": "forest",
@@ -498,12 +1003,12 @@
     "hunter": "Jumping spider",
     "huntersPerHectare": 100,
     "needsMealsADay": 1,
-    "getsMealsADay": 0.92,
+    "getsMealsADay": 0.93,
     "meanHunger": 0.5,
-    "starvingPercent": 2.6,
-    "starvingWhileAboutPercent": 3.2,
-    "findsNothingWhileAboutPercent": 14.4,
-    "eatsWhileAboutPercent": 27.3
+    "starvingPercent": 3.3,
+    "starvingWhileAboutPercent": 3,
+    "findsNothingWhileAboutPercent": 14.2,
+    "eatsWhileAboutPercent": 27
    },
    {
     "land": "forest",
@@ -511,12 +1016,12 @@
     "hunter": "Jumping spider",
     "huntersPerHectare": 200,
     "needsMealsADay": 1,
-    "getsMealsADay": 0.91,
-    "meanHunger": 0.52,
-    "starvingPercent": 4.1,
-    "starvingWhileAboutPercent": 4,
-    "findsNothingWhileAboutPercent": 17.1,
-    "eatsWhileAboutPercent": 28.5
+    "getsMealsADay": 0.9,
+    "meanHunger": 0.51,
+    "starvingPercent": 4.7,
+    "starvingWhileAboutPercent": 3.6,
+    "findsNothingWhileAboutPercent": 16.2,
+    "eatsWhileAboutPercent": 27
    },
    {
     "land": "wetland",
@@ -537,12 +1042,12 @@
     "hunter": "Jumping spider",
     "huntersPerHectare": 60,
     "needsMealsADay": 1,
-    "getsMealsADay": 0.95,
-    "meanHunger": 0.44,
+    "getsMealsADay": 0.85,
+    "meanHunger": 0.38,
     "starvingPercent": 0.9,
     "starvingWhileAboutPercent": 0,
     "findsNothingWhileAboutPercent": 3.7,
-    "eatsWhileAboutPercent": 20.4
+    "eatsWhileAboutPercent": 18.5
    },
    {
     "land": "wetland",
@@ -551,11 +1056,11 @@
     "huntersPerHectare": 120,
     "needsMealsADay": 1,
     "getsMealsADay": 0.9,
-    "meanHunger": 0.45,
-    "starvingPercent": 0.4,
-    "starvingWhileAboutPercent": 0,
-    "findsNothingWhileAboutPercent": 7.9,
-    "eatsWhileAboutPercent": 26.8
+    "meanHunger": 0.46,
+    "starvingPercent": 0.6,
+    "starvingWhileAboutPercent": 0.4,
+    "findsNothingWhileAboutPercent": 7.1,
+    "eatsWhileAboutPercent": 26.9
    },
    {
     "land": "rocky",
@@ -563,12 +1068,12 @@
     "hunter": "Jumping spider",
     "huntersPerHectare": 20,
     "needsMealsADay": 1,
-    "getsMealsADay": 0.94,
+    "getsMealsADay": 0.89,
     "meanHunger": 0.41,
     "starvingPercent": 0,
     "starvingWhileAboutPercent": 0,
-    "findsNothingWhileAboutPercent": 11.1,
-    "eatsWhileAboutPercent": 29.6
+    "findsNothingWhileAboutPercent": 14.8,
+    "eatsWhileAboutPercent": 25.9
    },
    {
     "land": "ridge",
@@ -576,12 +1081,545 @@
     "hunter": "Jumping spider",
     "huntersPerHectare": 40,
     "needsMealsADay": 1,
-    "getsMealsADay": 0.6,
-    "meanHunger": 0.78,
-    "starvingPercent": 35.5,
-    "starvingWhileAboutPercent": 33.2,
-    "findsNothingWhileAboutPercent": 64.4,
-    "eatsWhileAboutPercent": 21.6
+    "getsMealsADay": 0.61,
+    "meanHunger": 0.75,
+    "starvingPercent": 30.5,
+    "starvingWhileAboutPercent": 29.3,
+    "findsNothingWhileAboutPercent": 62,
+    "eatsWhileAboutPercent": 21
+   },
+   {
+    "land": "beach",
+    "region": "middling",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 25,
+    "needsMealsADay": 1,
+    "getsMealsADay": 1.03,
+    "meanHunger": 0.47,
+    "starvingPercent": 0,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 0,
+    "eatsWhileAboutPercent": 40.7
+   },
+   {
+    "land": "grassland",
+    "region": "easy",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 45,
+    "needsMealsADay": 1,
+    "getsMealsADay": 1,
+    "meanHunger": 0.52,
+    "starvingPercent": 0.3,
+    "starvingWhileAboutPercent": 0.5,
+    "findsNothingWhileAboutPercent": 3.7,
+    "eatsWhileAboutPercent": 45.5
+   },
+   {
+    "land": "grassland",
+    "region": "middling",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 90,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.99,
+    "meanHunger": 0.51,
+    "starvingPercent": 0.2,
+    "starvingWhileAboutPercent": 0.2,
+    "findsNothingWhileAboutPercent": 3.1,
+    "eatsWhileAboutPercent": 44.9
+   },
+   {
+    "land": "grassland",
+    "region": "hard",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 180,
+    "needsMealsADay": 1,
+    "getsMealsADay": 1,
+    "meanHunger": 0.51,
+    "starvingPercent": 0.4,
+    "starvingWhileAboutPercent": 0.3,
+    "findsNothingWhileAboutPercent": 3.8,
+    "eatsWhileAboutPercent": 43.9
+   },
+   {
+    "land": "shrubland",
+    "region": "easy",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 55,
+    "needsMealsADay": 1,
+    "getsMealsADay": 1,
+    "meanHunger": 0.51,
+    "starvingPercent": 0.2,
+    "starvingWhileAboutPercent": 0.2,
+    "findsNothingWhileAboutPercent": 3.4,
+    "eatsWhileAboutPercent": 44.5
+   },
+   {
+    "land": "shrubland",
+    "region": "middling",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 110,
+    "needsMealsADay": 1,
+    "getsMealsADay": 1,
+    "meanHunger": 0.51,
+    "starvingPercent": 0.4,
+    "starvingWhileAboutPercent": 0.5,
+    "findsNothingWhileAboutPercent": 2.7,
+    "eatsWhileAboutPercent": 45.3
+   },
+   {
+    "land": "shrubland",
+    "region": "hard",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 220,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.98,
+    "meanHunger": 0.51,
+    "starvingPercent": 1.3,
+    "starvingWhileAboutPercent": 0.7,
+    "findsNothingWhileAboutPercent": 4.7,
+    "eatsWhileAboutPercent": 44.7
+   },
+   {
+    "land": "forest",
+    "region": "easy",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 40,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.98,
+    "meanHunger": 0.53,
+    "starvingPercent": 0.3,
+    "starvingWhileAboutPercent": 0.3,
+    "findsNothingWhileAboutPercent": 5.8,
+    "eatsWhileAboutPercent": 44.7
+   },
+   {
+    "land": "forest",
+    "region": "middling",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 80,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.97,
+    "meanHunger": 0.52,
+    "starvingPercent": 1.3,
+    "starvingWhileAboutPercent": 0.6,
+    "findsNothingWhileAboutPercent": 5,
+    "eatsWhileAboutPercent": 44.4
+   },
+   {
+    "land": "forest",
+    "region": "hard",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 160,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.96,
+    "meanHunger": 0.51,
+    "starvingPercent": 2.1,
+    "starvingWhileAboutPercent": 1,
+    "findsNothingWhileAboutPercent": 7,
+    "eatsWhileAboutPercent": 42.2
+   },
+   {
+    "land": "wetland",
+    "region": "easy",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 43,
+    "needsMealsADay": 1,
+    "getsMealsADay": 1.02,
+    "meanHunger": 0.49,
+    "starvingPercent": 0,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 0.8,
+    "eatsWhileAboutPercent": 42.7
+   },
+   {
+    "land": "wetland",
+    "region": "middling",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 85,
+    "needsMealsADay": 1,
+    "getsMealsADay": 1.02,
+    "meanHunger": 0.5,
+    "starvingPercent": 0,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 0,
+    "eatsWhileAboutPercent": 42.3
+   },
+   {
+    "land": "wetland",
+    "region": "hard",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 170,
+    "needsMealsADay": 1,
+    "getsMealsADay": 1.01,
+    "meanHunger": 0.5,
+    "starvingPercent": 1,
+    "starvingWhileAboutPercent": 0.7,
+    "findsNothingWhileAboutPercent": 1.2,
+    "eatsWhileAboutPercent": 41.9
+   },
+   {
+    "land": "rocky",
+    "region": "easy",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 30,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.99,
+    "meanHunger": 0.62,
+    "starvingPercent": 1.9,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 33.3,
+    "eatsWhileAboutPercent": 44.4
+   },
+   {
+    "land": "ridge",
+    "region": "hard",
+    "hunter": "Wolf spider",
+    "huntersPerHectare": 50,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.56,
+    "meanHunger": 0.8,
+    "starvingPercent": 38.3,
+    "starvingWhileAboutPercent": 29.9,
+    "findsNothingWhileAboutPercent": 64.6,
+    "eatsWhileAboutPercent": 27.4
+   },
+   {
+    "land": "grassland",
+    "region": "easy",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 38,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.97,
+    "meanHunger": 0.47,
+    "starvingPercent": 1.4,
+    "starvingWhileAboutPercent": 1.5,
+    "findsNothingWhileAboutPercent": 2.6,
+    "eatsWhileAboutPercent": 13.9
+   },
+   {
+    "land": "grassland",
+    "region": "middling",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 75,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.96,
+    "meanHunger": 0.46,
+    "starvingPercent": 1.1,
+    "starvingWhileAboutPercent": 1.8,
+    "findsNothingWhileAboutPercent": 3.4,
+    "eatsWhileAboutPercent": 15.2
+   },
+   {
+    "land": "grassland",
+    "region": "hard",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 150,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.95,
+    "meanHunger": 0.46,
+    "starvingPercent": 1,
+    "starvingWhileAboutPercent": 1.3,
+    "findsNothingWhileAboutPercent": 3,
+    "eatsWhileAboutPercent": 15
+   },
+   {
+    "land": "shrubland",
+    "region": "easy",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 80,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.95,
+    "meanHunger": 0.47,
+    "starvingPercent": 0.9,
+    "starvingWhileAboutPercent": 1.5,
+    "findsNothingWhileAboutPercent": 3.1,
+    "eatsWhileAboutPercent": 15.3
+   },
+   {
+    "land": "shrubland",
+    "region": "middling",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 160,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.94,
+    "meanHunger": 0.46,
+    "starvingPercent": 1.3,
+    "starvingWhileAboutPercent": 1.6,
+    "findsNothingWhileAboutPercent": 3.2,
+    "eatsWhileAboutPercent": 15.7
+   },
+   {
+    "land": "shrubland",
+    "region": "hard",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 320,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.92,
+    "meanHunger": 0.46,
+    "starvingPercent": 2.1,
+    "starvingWhileAboutPercent": 2.1,
+    "findsNothingWhileAboutPercent": 5.3,
+    "eatsWhileAboutPercent": 17.7
+   },
+   {
+    "land": "forest",
+    "region": "easy",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 60,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.92,
+    "meanHunger": 0.47,
+    "starvingPercent": 1.6,
+    "starvingWhileAboutPercent": 2.9,
+    "findsNothingWhileAboutPercent": 5.8,
+    "eatsWhileAboutPercent": 14.7
+   },
+   {
+    "land": "forest",
+    "region": "middling",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 120,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.95,
+    "meanHunger": 0.46,
+    "starvingPercent": 1.6,
+    "starvingWhileAboutPercent": 1.9,
+    "findsNothingWhileAboutPercent": 4.8,
+    "eatsWhileAboutPercent": 16.2
+   },
+   {
+    "land": "forest",
+    "region": "hard",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 240,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.91,
+    "meanHunger": 0.45,
+    "starvingPercent": 3.1,
+    "starvingWhileAboutPercent": 2.6,
+    "findsNothingWhileAboutPercent": 7,
+    "eatsWhileAboutPercent": 16.2
+   },
+   {
+    "land": "wetland",
+    "region": "easy",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 15,
+    "needsMealsADay": 1,
+    "getsMealsADay": 1,
+    "meanHunger": 0.47,
+    "starvingPercent": 0,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 0,
+    "eatsWhileAboutPercent": 11.1
+   },
+   {
+    "land": "wetland",
+    "region": "hard",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 60,
+    "needsMealsADay": 1,
+    "getsMealsADay": 1,
+    "meanHunger": 0.47,
+    "starvingPercent": 4.1,
+    "starvingWhileAboutPercent": 0.7,
+    "findsNothingWhileAboutPercent": 2.3,
+    "eatsWhileAboutPercent": 12
+   },
+   {
+    "land": "ridge",
+    "region": "hard",
+    "hunter": "Ant mimic",
+    "huntersPerHectare": 20,
+    "needsMealsADay": 1,
+    "getsMealsADay": 0.71,
+    "meanHunger": 0.61,
+    "starvingPercent": 22.4,
+    "starvingWhileAboutPercent": 20.7,
+    "findsNothingWhileAboutPercent": 43,
+    "eatsWhileAboutPercent": 18.5
+   },
+   {
+    "land": "grassland",
+    "region": "easy",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 18,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.75,
+    "meanHunger": 0.64,
+    "starvingPercent": 0.2,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 2.9,
+    "eatsWhileAboutPercent": 66.9
+   },
+   {
+    "land": "grassland",
+    "region": "middling",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 44,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.74,
+    "meanHunger": 0.63,
+    "starvingPercent": 0,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 2.9,
+    "eatsWhileAboutPercent": 65
+   },
+   {
+    "land": "grassland",
+    "region": "hard",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 77,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.74,
+    "meanHunger": 0.63,
+    "starvingPercent": 0.7,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 4.2,
+    "eatsWhileAboutPercent": 64
+   },
+   {
+    "land": "shrubland",
+    "region": "easy",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 50,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.74,
+    "meanHunger": 0.62,
+    "starvingPercent": 0,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 2.4,
+    "eatsWhileAboutPercent": 65.4
+   },
+   {
+    "land": "shrubland",
+    "region": "middling",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 123,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.73,
+    "meanHunger": 0.61,
+    "starvingPercent": 0.1,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 3,
+    "eatsWhileAboutPercent": 62.6
+   },
+   {
+    "land": "shrubland",
+    "region": "hard",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 205,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.72,
+    "meanHunger": 0.59,
+    "starvingPercent": 0.4,
+    "starvingWhileAboutPercent": 0.1,
+    "findsNothingWhileAboutPercent": 5.1,
+    "eatsWhileAboutPercent": 54.5
+   },
+   {
+    "land": "forest",
+    "region": "easy",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 80,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.75,
+    "meanHunger": 0.63,
+    "starvingPercent": 0.3,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 5.4,
+    "eatsWhileAboutPercent": 65.2
+   },
+   {
+    "land": "forest",
+    "region": "middling",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 204,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.72,
+    "meanHunger": 0.59,
+    "starvingPercent": 0.5,
+    "starvingWhileAboutPercent": 0.1,
+    "findsNothingWhileAboutPercent": 4.7,
+    "eatsWhileAboutPercent": 58.9
+   },
+   {
+    "land": "forest",
+    "region": "hard",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 376,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.71,
+    "meanHunger": 0.56,
+    "starvingPercent": 0.8,
+    "starvingWhileAboutPercent": 0.1,
+    "findsNothingWhileAboutPercent": 5.7,
+    "eatsWhileAboutPercent": 50.5
+   },
+   {
+    "land": "wetland",
+    "region": "easy",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 35,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.77,
+    "meanHunger": 0.62,
+    "starvingPercent": 0,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 0.7,
+    "eatsWhileAboutPercent": 65.9
+   },
+   {
+    "land": "wetland",
+    "region": "middling",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 140,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.79,
+    "meanHunger": 0.62,
+    "starvingPercent": 0,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 0.9,
+    "eatsWhileAboutPercent": 63.2
+   },
+   {
+    "land": "wetland",
+    "region": "hard",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 140,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.72,
+    "meanHunger": 0.58,
+    "starvingPercent": 0,
+    "starvingWhileAboutPercent": 0,
+    "findsNothingWhileAboutPercent": 1.7,
+    "eatsWhileAboutPercent": 52.6
+   },
+   {
+    "land": "rocky",
+    "region": "easy",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 28,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.54,
+    "meanHunger": 0.85,
+    "starvingPercent": 29.6,
+    "starvingWhileAboutPercent": 14.8,
+    "findsNothingWhileAboutPercent": 51.9,
+    "eatsWhileAboutPercent": 44.4
+   },
+   {
+    "land": "ridge",
+    "region": "hard",
+    "hunter": "Cane spider",
+    "huntersPerHectare": 31,
+    "needsMealsADay": 0.75,
+    "getsMealsADay": 0.39,
+    "meanHunger": 0.87,
+    "starvingPercent": 39.6,
+    "starvingWhileAboutPercent": 28.2,
+    "findsNothingWhileAboutPercent": 60.8,
+    "eatsWhileAboutPercent": 33.8
    }
   ],
   "hunger": [
@@ -589,37 +1627,37 @@
     "what": "as it is",
     "hunter": "Jumping spider",
     "hour": 9,
-    "meanHunger": 0.38,
-    "starvingPercent": 2.7,
-    "lookingForFoodPercent": 14.6,
-    "eatingPercent": 32.8
+    "meanHunger": 0.37,
+    "starvingPercent": 2.4,
+    "lookingForFoodPercent": 13.7,
+    "eatingPercent": 32.1
    },
    {
     "what": "as it is",
     "hunter": "Jumping spider",
     "hour": 10.33,
-    "meanHunger": 0.34,
-    "starvingPercent": 1.9,
-    "lookingForFoodPercent": 10.9,
-    "eatingPercent": 25
+    "meanHunger": 0.33,
+    "starvingPercent": 1.7,
+    "lookingForFoodPercent": 10.6,
+    "eatingPercent": 23.3
    },
    {
     "what": "as it is",
     "hunter": "Jumping spider",
     "hour": 11.67,
     "meanHunger": 0.32,
-    "starvingPercent": 1.2,
+    "starvingPercent": 0.9,
     "lookingForFoodPercent": 8.5,
-    "eatingPercent": 20.4
+    "eatingPercent": 19.3
    },
    {
     "what": "as it is",
     "hunter": "Jumping spider",
     "hour": 13,
-    "meanHunger": 0.32,
-    "starvingPercent": 0.8,
-    "lookingForFoodPercent": 7.7,
-    "eatingPercent": 16.7
+    "meanHunger": 0.31,
+    "starvingPercent": 0.7,
+    "lookingForFoodPercent": 7.1,
+    "eatingPercent": 16.9
    },
    {
     "what": "as it is",
@@ -627,8 +1665,8 @@
     "hour": 14.33,
     "meanHunger": 0.32,
     "starvingPercent": 0.3,
-    "lookingForFoodPercent": 6,
-    "eatingPercent": 14.3
+    "lookingForFoodPercent": 6.2,
+    "eatingPercent": 13.4
    },
    {
     "what": "as it is",
@@ -636,7 +1674,7 @@
     "hour": 15.67,
     "meanHunger": 0.33,
     "starvingPercent": 0.2,
-    "lookingForFoodPercent": 6.1,
+    "lookingForFoodPercent": 5.7,
     "eatingPercent": 12.3
    },
    {
@@ -644,16 +1682,16 @@
     "hunter": "Jumping spider",
     "hour": 17,
     "meanHunger": 0.34,
-    "starvingPercent": 0.3,
-    "lookingForFoodPercent": 6.6,
-    "eatingPercent": 14.6
+    "starvingPercent": 0.2,
+    "lookingForFoodPercent": 6.5,
+    "eatingPercent": 14.8
    },
    {
     "what": "as it is",
     "hunter": "Jumping spider",
     "hour": 18.33,
     "meanHunger": 0.39,
-    "starvingPercent": 0.5,
+    "starvingPercent": 0.3,
     "lookingForFoodPercent": 0,
     "eatingPercent": 0
    },
@@ -662,7 +1700,7 @@
     "hunter": "Jumping spider",
     "hour": 19.67,
     "meanHunger": 0.45,
-    "starvingPercent": 0.5,
+    "starvingPercent": 0.4,
     "lookingForFoodPercent": 0,
     "eatingPercent": 0
    },
@@ -670,8 +1708,8 @@
     "what": "as it is",
     "hunter": "Jumping spider",
     "hour": 21,
-    "meanHunger": 0.5,
-    "starvingPercent": 0.8,
+    "meanHunger": 0.51,
+    "starvingPercent": 0.7,
     "lookingForFoodPercent": 0,
     "eatingPercent": 0
    },
@@ -689,7 +1727,7 @@
     "hunter": "Jumping spider",
     "hour": 23.67,
     "meanHunger": 0.61,
-    "starvingPercent": 1.2,
+    "starvingPercent": 1.8,
     "lookingForFoodPercent": 0,
     "eatingPercent": 0
    },
@@ -697,8 +1735,8 @@
     "what": "as it is",
     "hunter": "Jumping spider",
     "hour": 1,
-    "meanHunger": 0.67,
-    "starvingPercent": 1.5,
+    "meanHunger": 0.66,
+    "starvingPercent": 2.6,
     "lookingForFoodPercent": 0,
     "eatingPercent": 0
    },
@@ -707,7 +1745,7 @@
     "hunter": "Jumping spider",
     "hour": 2.33,
     "meanHunger": 0.72,
-    "starvingPercent": 2.5,
+    "starvingPercent": 4,
     "lookingForFoodPercent": 0,
     "eatingPercent": 0
    },
@@ -715,8 +1753,8 @@
     "what": "as it is",
     "hunter": "Jumping spider",
     "hour": 3.67,
-    "meanHunger": 0.78,
-    "starvingPercent": 3.9,
+    "meanHunger": 0.77,
+    "starvingPercent": 6.3,
     "lookingForFoodPercent": 0,
     "eatingPercent": 0
    },
@@ -724,8 +1762,8 @@
     "what": "as it is",
     "hunter": "Jumping spider",
     "hour": 5,
-    "meanHunger": 0.83,
-    "starvingPercent": 13.6,
+    "meanHunger": 0.82,
+    "starvingPercent": 15.6,
     "lookingForFoodPercent": 0,
     "eatingPercent": 0
    },
@@ -733,19 +1771,505 @@
     "what": "as it is",
     "hunter": "Jumping spider",
     "hour": 6.33,
-    "meanHunger": 0.59,
-    "starvingPercent": 9.1,
-    "lookingForFoodPercent": 30,
-    "eatingPercent": 70
+    "meanHunger": 0.58,
+    "starvingPercent": 9.3,
+    "lookingForFoodPercent": 29.4,
+    "eatingPercent": 68.1
    },
    {
     "what": "as it is",
     "hunter": "Jumping spider",
     "hour": 7.67,
+    "meanHunger": 0.44,
+    "starvingPercent": 6.4,
+    "lookingForFoodPercent": 19.9,
+    "eatingPercent": 45.7
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 9,
+    "meanHunger": 0.52,
+    "starvingPercent": 0.5,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 10.33,
+    "meanHunger": 0.58,
+    "starvingPercent": 0.8,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 11.67,
+    "meanHunger": 0.63,
+    "starvingPercent": 1.2,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 13,
+    "meanHunger": 0.69,
+    "starvingPercent": 1.3,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 14.33,
+    "meanHunger": 0.74,
+    "starvingPercent": 1.5,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 15.67,
+    "meanHunger": 0.79,
+    "starvingPercent": 2,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 17,
+    "meanHunger": 0.85,
+    "starvingPercent": 3.6,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 18.33,
+    "meanHunger": 0.6,
+    "starvingPercent": 2.2,
+    "lookingForFoodPercent": 9.2,
+    "eatingPercent": 90.5
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 19.67,
     "meanHunger": 0.45,
-    "starvingPercent": 6.5,
-    "lookingForFoodPercent": 20.1,
-    "eatingPercent": 46.4
+    "starvingPercent": 1.4,
+    "lookingForFoodPercent": 7.8,
+    "eatingPercent": 79
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 21,
+    "meanHunger": 0.38,
+    "starvingPercent": 0.4,
+    "lookingForFoodPercent": 5.7,
+    "eatingPercent": 50.9
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 22.33,
+    "meanHunger": 0.35,
+    "starvingPercent": 0.2,
+    "lookingForFoodPercent": 2.7,
+    "eatingPercent": 39.9
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 23.67,
+    "meanHunger": 0.34,
+    "starvingPercent": 0.1,
+    "lookingForFoodPercent": 2.2,
+    "eatingPercent": 31.7
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 1,
+    "meanHunger": 0.34,
+    "starvingPercent": 0,
+    "lookingForFoodPercent": 2.4,
+    "eatingPercent": 26.5
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 2.33,
+    "meanHunger": 0.34,
+    "starvingPercent": 0,
+    "lookingForFoodPercent": 2.8,
+    "eatingPercent": 28.6
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 3.67,
+    "meanHunger": 0.34,
+    "starvingPercent": 0.2,
+    "lookingForFoodPercent": 2.9,
+    "eatingPercent": 29.4
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 5,
+    "meanHunger": 0.35,
+    "starvingPercent": 0.1,
+    "lookingForFoodPercent": 2.1,
+    "eatingPercent": 25.1
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 6.33,
+    "meanHunger": 0.41,
+    "starvingPercent": 0.2,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Wolf spider",
+    "hour": 7.67,
+    "meanHunger": 0.46,
+    "starvingPercent": 0.4,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 9,
+    "meanHunger": 0.17,
+    "starvingPercent": 1.9,
+    "lookingForFoodPercent": 5.4,
+    "eatingPercent": 15.3
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 10.33,
+    "meanHunger": 0.18,
+    "starvingPercent": 1.1,
+    "lookingForFoodPercent": 3.2,
+    "eatingPercent": 8.6
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 11.67,
+    "meanHunger": 0.2,
+    "starvingPercent": 0.4,
+    "lookingForFoodPercent": 2,
+    "eatingPercent": 5.3
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 13,
+    "meanHunger": 0.24,
+    "starvingPercent": 0.1,
+    "lookingForFoodPercent": 0.9,
+    "eatingPercent": 3.2
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 14.33,
+    "meanHunger": 0.29,
+    "starvingPercent": 0,
+    "lookingForFoodPercent": 0.4,
+    "eatingPercent": 2.2
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 15.67,
+    "meanHunger": 0.34,
+    "starvingPercent": 0,
+    "lookingForFoodPercent": 0.4,
+    "eatingPercent": 1.3
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 17,
+    "meanHunger": 0.39,
+    "starvingPercent": 0,
+    "lookingForFoodPercent": 0.2,
+    "eatingPercent": 0.7
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 18.33,
+    "meanHunger": 0.45,
+    "starvingPercent": 0.1,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 19.67,
+    "meanHunger": 0.5,
+    "starvingPercent": 0.1,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 21,
+    "meanHunger": 0.56,
+    "starvingPercent": 0.3,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 22.33,
+    "meanHunger": 0.61,
+    "starvingPercent": 0.9,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 23.67,
+    "meanHunger": 0.66,
+    "starvingPercent": 1.3,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 1,
+    "meanHunger": 0.72,
+    "starvingPercent": 1.8,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 2.33,
+    "meanHunger": 0.77,
+    "starvingPercent": 2.5,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 3.67,
+    "meanHunger": 0.82,
+    "starvingPercent": 3.1,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 5,
+    "meanHunger": 0.87,
+    "starvingPercent": 3.5,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 6.33,
+    "meanHunger": 0.39,
+    "starvingPercent": 10.4,
+    "lookingForFoodPercent": 21.3,
+    "eatingPercent": 75.9
+   },
+   {
+    "what": "as it is",
+    "hunter": "Ant mimic",
+    "hour": 7.67,
+    "meanHunger": 0.21,
+    "starvingPercent": 4.8,
+    "lookingForFoodPercent": 9.5,
+    "eatingPercent": 34.1
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 9,
+    "meanHunger": 0.59,
+    "starvingPercent": 0.3,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 10.33,
+    "meanHunger": 0.63,
+    "starvingPercent": 0.5,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 11.67,
+    "meanHunger": 0.67,
+    "starvingPercent": 0.8,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 13,
+    "meanHunger": 0.71,
+    "starvingPercent": 1.1,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 14.33,
+    "meanHunger": 0.75,
+    "starvingPercent": 1.3,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 15.67,
+    "meanHunger": 0.79,
+    "starvingPercent": 1.6,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 17,
+    "meanHunger": 0.83,
+    "starvingPercent": 2.2,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 18.33,
+    "meanHunger": 0.71,
+    "starvingPercent": 0.4,
+    "lookingForFoodPercent": 7.2,
+    "eatingPercent": 88.8
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 19.67,
+    "meanHunger": 0.61,
+    "starvingPercent": 0.2,
+    "lookingForFoodPercent": 7.1,
+    "eatingPercent": 81.7
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 21,
+    "meanHunger": 0.53,
+    "starvingPercent": 0.1,
+    "lookingForFoodPercent": 6.8,
+    "eatingPercent": 72.2
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 22.33,
+    "meanHunger": 0.48,
+    "starvingPercent": 0.1,
+    "lookingForFoodPercent": 4.8,
+    "eatingPercent": 60.8
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 23.67,
+    "meanHunger": 0.47,
+    "starvingPercent": 0,
+    "lookingForFoodPercent": 4.2,
+    "eatingPercent": 48.6
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 1,
+    "meanHunger": 0.46,
+    "starvingPercent": 0,
+    "lookingForFoodPercent": 4.4,
+    "eatingPercent": 45.7
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 2.33,
+    "meanHunger": 0.46,
+    "starvingPercent": 0,
+    "lookingForFoodPercent": 2.8,
+    "eatingPercent": 41.2
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 3.67,
+    "meanHunger": 0.46,
+    "starvingPercent": 0,
+    "lookingForFoodPercent": 2.8,
+    "eatingPercent": 42.9
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 5,
+    "meanHunger": 0.46,
+    "starvingPercent": 0,
+    "lookingForFoodPercent": 2.7,
+    "eatingPercent": 37.9
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 6.33,
+    "meanHunger": 0.5,
+    "starvingPercent": 0.1,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
+   },
+   {
+    "what": "as it is",
+    "hunter": "Cane spider",
+    "hour": 7.67,
+    "meanHunger": 0.54,
+    "starvingPercent": 0.2,
+    "lookingForFoodPercent": 0,
+    "eatingPercent": 0
    },
    {
     "what": "as it is",
@@ -816,8 +2340,8 @@
     "hour": 18.33,
     "meanHunger": 0.29,
     "starvingPercent": 0,
-    "lookingForFoodPercent": 1.3,
-    "eatingPercent": 98.7
+    "lookingForFoodPercent": 1.4,
+    "eatingPercent": 98.6
    },
    {
     "what": "as it is",
@@ -826,16 +2350,16 @@
     "meanHunger": 0.27,
     "starvingPercent": 0,
     "lookingForFoodPercent": 0,
-    "eatingPercent": 23.9
+    "eatingPercent": 24.8
    },
    {
     "what": "as it is",
     "hunter": "Stag beetle",
     "hour": 21,
-    "meanHunger": 0.27,
+    "meanHunger": 0.28,
     "starvingPercent": 0,
     "lookingForFoodPercent": 0,
-    "eatingPercent": 16
+    "eatingPercent": 16.1
    },
    {
     "what": "as it is",
@@ -844,7 +2368,7 @@
     "meanHunger": 0.28,
     "starvingPercent": 0,
     "lookingForFoodPercent": 0.3,
-    "eatingPercent": 12.7
+    "eatingPercent": 13.5
    },
    {
     "what": "as it is",
@@ -853,7 +2377,7 @@
     "meanHunger": 0.28,
     "starvingPercent": 0,
     "lookingForFoodPercent": 0.3,
-    "eatingPercent": 18.6
+    "eatingPercent": 18.3
    },
    {
     "what": "as it is",
@@ -871,7 +2395,7 @@
     "meanHunger": 0.27,
     "starvingPercent": 0,
     "lookingForFoodPercent": 0.3,
-    "eatingPercent": 17.3
+    "eatingPercent": 17.4
    },
    {
     "what": "as it is",
@@ -880,7 +2404,7 @@
     "meanHunger": 0.27,
     "starvingPercent": 0,
     "lookingForFoodPercent": 0,
-    "eatingPercent": 16
+    "eatingPercent": 16.2
    },
    {
     "what": "as it is",
@@ -889,7 +2413,7 @@
     "meanHunger": 0.28,
     "starvingPercent": 0,
     "lookingForFoodPercent": 0.3,
-    "eatingPercent": 15.7
+    "eatingPercent": 15.8
    },
    {
     "what": "as it is",
@@ -915,16 +2439,16 @@
     "what": "as it is",
     "region": "easy",
     "needsMealsADay": 1,
-    "getsMealsADay": 0.93,
+    "getsMealsADay": 0.94,
     "meanHunger": 0.49,
-    "starvingPercent": 2.1,
+    "starvingPercent": 2.5,
     "eatingPercent": 13.5,
-    "houseflyEatenPerHectareInADay": 127.7,
-    "houseflyMissingPercent": 0.1,
-    "aphidEatenPerHectareInADay": 42.9,
-    "aphidMissingPercent": 0,
-    "jumping-spiderEatenPerHectareInADay": 0,
-    "jumping-spiderMissingPercent": 0
+    "houseflyEatenPerHectareInADay": 793.2,
+    "houseflyMissingPercent": 1,
+    "aphidEatenPerHectareInADay": 107.3,
+    "aphidMissingPercent": 0.1,
+    "jumping-spiderEatenPerHectareInADay": 2.8,
+    "jumping-spiderMissingPercent": 0.5
    },
    {
     "what": "as it is",
@@ -932,164 +2456,164 @@
     "needsMealsADay": 1,
     "getsMealsADay": 0.93,
     "meanHunger": 0.48,
-    "starvingPercent": 2,
+    "starvingPercent": 2.4,
     "eatingPercent": 13.6,
-    "houseflyEatenPerHectareInADay": 223.1,
-    "houseflyMissingPercent": 0.3,
-    "aphidEatenPerHectareInADay": 74.8,
-    "aphidMissingPercent": 0.1,
-    "jumping-spiderEatenPerHectareInADay": 1.3,
-    "jumping-spiderMissingPercent": 0.1
+    "houseflyEatenPerHectareInADay": 1521.3,
+    "houseflyMissingPercent": 1.8,
+    "aphidEatenPerHectareInADay": 197.3,
+    "aphidMissingPercent": 0.2,
+    "jumping-spiderEatenPerHectareInADay": 12.5,
+    "jumping-spiderMissingPercent": 1.1
    },
    {
     "what": "as it is",
     "region": "hard",
     "needsMealsADay": 1,
     "getsMealsADay": 0.9,
-    "meanHunger": 0.51,
-    "starvingPercent": 3.2,
-    "eatingPercent": 14.4,
-    "houseflyEatenPerHectareInADay": 401.7,
-    "houseflyMissingPercent": 0.5,
-    "aphidEatenPerHectareInADay": 190.1,
-    "aphidMissingPercent": 0.2,
-    "jumping-spiderEatenPerHectareInADay": 4.6,
-    "jumping-spiderMissingPercent": 0.2
+    "meanHunger": 0.49,
+    "starvingPercent": 3.4,
+    "eatingPercent": 14,
+    "houseflyEatenPerHectareInADay": 2293.9,
+    "houseflyMissingPercent": 3.2,
+    "aphidEatenPerHectareInADay": 447.6,
+    "aphidMissingPercent": 0.4,
+    "jumping-spiderEatenPerHectareInADay": 48.1,
+    "jumping-spiderMissingPercent": 2.1
    },
    {
     "what": "aphids and flies as few as the workbook has them",
     "region": "easy",
     "needsMealsADay": 1,
-    "getsMealsADay": 0.36,
-    "meanHunger": 0.9,
-    "starvingPercent": 59.8,
-    "eatingPercent": 8.8,
-    "houseflyEatenPerHectareInADay": 10,
-    "houseflyMissingPercent": 0.6,
-    "aphidEatenPerHectareInADay": 25.2,
-    "aphidMissingPercent": 0.2,
-    "jumping-spiderEatenPerHectareInADay": 0.4,
-    "jumping-spiderMissingPercent": 0.1
+    "getsMealsADay": 0.38,
+    "meanHunger": 0.85,
+    "starvingPercent": 51,
+    "eatingPercent": 8.9,
+    "houseflyEatenPerHectareInADay": 73.4,
+    "houseflyMissingPercent": 4.4,
+    "aphidEatenPerHectareInADay": 82.4,
+    "aphidMissingPercent": 0.6,
+    "jumping-spiderEatenPerHectareInADay": 13,
+    "jumping-spiderMissingPercent": 2.3
    },
    {
     "what": "aphids and flies as few as the workbook has them",
     "region": "middling",
     "needsMealsADay": 1,
-    "getsMealsADay": 0.39,
-    "meanHunger": 0.88,
-    "starvingPercent": 56.3,
-    "eatingPercent": 9.2,
-    "houseflyEatenPerHectareInADay": 18.8,
-    "houseflyMissingPercent": 1.1,
-    "aphidEatenPerHectareInADay": 43.8,
-    "aphidMissingPercent": 0.3,
-    "jumping-spiderEatenPerHectareInADay": 3.6,
-    "jumping-spiderMissingPercent": 0.3
+    "getsMealsADay": 0.43,
+    "meanHunger": 0.8,
+    "starvingPercent": 40.8,
+    "eatingPercent": 9.3,
+    "houseflyEatenPerHectareInADay": 117.1,
+    "houseflyMissingPercent": 7.1,
+    "aphidEatenPerHectareInADay": 132.6,
+    "aphidMissingPercent": 0.9,
+    "jumping-spiderEatenPerHectareInADay": 49,
+    "jumping-spiderMissingPercent": 4.3
    },
    {
     "what": "aphids and flies as few as the workbook has them",
     "region": "hard",
     "needsMealsADay": 1,
-    "getsMealsADay": 0.42,
-    "meanHunger": 0.86,
-    "starvingPercent": 52.2,
+    "getsMealsADay": 0.47,
+    "meanHunger": 0.75,
+    "starvingPercent": 34.7,
     "eatingPercent": 9.2,
-    "houseflyEatenPerHectareInADay": 30.3,
-    "houseflyMissingPercent": 2.1,
-    "aphidEatenPerHectareInADay": 77,
-    "aphidMissingPercent": 0.5,
-    "jumping-spiderEatenPerHectareInADay": 13.7,
-    "jumping-spiderMissingPercent": 0.6
+    "houseflyEatenPerHectareInADay": 145.1,
+    "houseflyMissingPercent": 10,
+    "aphidEatenPerHectareInADay": 232.4,
+    "aphidMissingPercent": 1.6,
+    "jumping-spiderEatenPerHectareInADay": 133,
+    "jumping-spiderMissingPercent": 5.8
    },
    {
     "what": "a meal of the jumping spider lasts 45 min instead of 180",
     "region": "easy",
-    "needsMealsADay": 4,
-    "getsMealsADay": 1.96,
-    "meanHunger": 0.73,
-    "starvingPercent": 43.3,
-    "eatingPercent": 27.7,
-    "houseflyEatenPerHectareInADay": 255.9,
-    "houseflyMissingPercent": 0.3,
-    "aphidEatenPerHectareInADay": 90.2,
-    "aphidMissingPercent": 0.1,
-    "jumping-spiderEatenPerHectareInADay": 0.1,
-    "jumping-spiderMissingPercent": 0
-   },
-   {
-    "what": "a meal of the jumping spider lasts 45 min instead of 180",
-    "region": "middling",
     "needsMealsADay": 4,
     "getsMealsADay": 1.97,
     "meanHunger": 0.72,
-    "starvingPercent": 43.3,
+    "starvingPercent": 42.7,
     "eatingPercent": 27.7,
-    "houseflyEatenPerHectareInADay": 455.1,
-    "houseflyMissingPercent": 0.6,
-    "aphidEatenPerHectareInADay": 163.6,
+    "houseflyEatenPerHectareInADay": 918.8,
+    "houseflyMissingPercent": 1.1,
+    "aphidEatenPerHectareInADay": 154.2,
     "aphidMissingPercent": 0.1,
-    "jumping-spiderEatenPerHectareInADay": 2,
-    "jumping-spiderMissingPercent": 0.2
+    "jumping-spiderEatenPerHectareInADay": 2.9,
+    "jumping-spiderMissingPercent": 0.5
+   },
+   {
+    "what": "a meal of the jumping spider lasts 45 min instead of 180",
+    "region": "middling",
+    "needsMealsADay": 4,
+    "getsMealsADay": 1.99,
+    "meanHunger": 0.72,
+    "starvingPercent": 42.2,
+    "eatingPercent": 27.9,
+    "houseflyEatenPerHectareInADay": 1745.2,
+    "houseflyMissingPercent": 2.1,
+    "aphidEatenPerHectareInADay": 283.5,
+    "aphidMissingPercent": 0.3,
+    "jumping-spiderEatenPerHectareInADay": 12.9,
+    "jumping-spiderMissingPercent": 1.1
    },
    {
     "what": "a meal of the jumping spider lasts 45 min instead of 180",
     "region": "hard",
     "needsMealsADay": 4,
-    "getsMealsADay": 1.84,
-    "meanHunger": 0.75,
-    "starvingPercent": 45.2,
-    "eatingPercent": 27.2,
-    "houseflyEatenPerHectareInADay": 787.9,
-    "houseflyMissingPercent": 1.1,
-    "aphidEatenPerHectareInADay": 348.2,
-    "aphidMissingPercent": 0.3,
-    "jumping-spiderEatenPerHectareInADay": 7.5,
-    "jumping-spiderMissingPercent": 0.3
+    "getsMealsADay": 1.9,
+    "meanHunger": 0.73,
+    "starvingPercent": 42.6,
+    "eatingPercent": 27.6,
+    "houseflyEatenPerHectareInADay": 2669.7,
+    "houseflyMissingPercent": 3.7,
+    "aphidEatenPerHectareInADay": 609.8,
+    "aphidMissingPercent": 0.5,
+    "jumping-spiderEatenPerHectareInADay": 51.5,
+    "jumping-spiderMissingPercent": 2.3
    },
    {
     "what": "a meal of the jumping spider lasts 90 min instead of 180",
     "region": "easy",
     "needsMealsADay": 2,
-    "getsMealsADay": 1.37,
-    "meanHunger": 0.63,
-    "starvingPercent": 26.7,
-    "eatingPercent": 19.1,
-    "houseflyEatenPerHectareInADay": 179.5,
-    "houseflyMissingPercent": 0.2,
-    "aphidEatenPerHectareInADay": 58.5,
+    "getsMealsADay": 1.38,
+    "meanHunger": 0.62,
+    "starvingPercent": 26.3,
+    "eatingPercent": 19.2,
+    "houseflyEatenPerHectareInADay": 844.9,
+    "houseflyMissingPercent": 1,
+    "aphidEatenPerHectareInADay": 123.6,
     "aphidMissingPercent": 0.1,
-    "jumping-spiderEatenPerHectareInADay": 0.1,
-    "jumping-spiderMissingPercent": 0
+    "jumping-spiderEatenPerHectareInADay": 2.9,
+    "jumping-spiderMissingPercent": 0.5
    },
    {
     "what": "a meal of the jumping spider lasts 90 min instead of 180",
     "region": "middling",
     "needsMealsADay": 2,
-    "getsMealsADay": 1.35,
-    "meanHunger": 0.63,
-    "starvingPercent": 26.8,
-    "eatingPercent": 19.1,
-    "houseflyEatenPerHectareInADay": 314.5,
-    "houseflyMissingPercent": 0.4,
-    "aphidEatenPerHectareInADay": 110.8,
-    "aphidMissingPercent": 0.1,
-    "jumping-spiderEatenPerHectareInADay": 1.3,
-    "jumping-spiderMissingPercent": 0.1
+    "getsMealsADay": 1.37,
+    "meanHunger": 0.62,
+    "starvingPercent": 25.8,
+    "eatingPercent": 19.2,
+    "houseflyEatenPerHectareInADay": 1604.8,
+    "houseflyMissingPercent": 1.9,
+    "aphidEatenPerHectareInADay": 230.7,
+    "aphidMissingPercent": 0.2,
+    "jumping-spiderEatenPerHectareInADay": 12.2,
+    "jumping-spiderMissingPercent": 1.1
    },
    {
     "what": "a meal of the jumping spider lasts 90 min instead of 180",
     "region": "hard",
     "needsMealsADay": 2,
-    "getsMealsADay": 1.3,
-    "meanHunger": 0.65,
-    "starvingPercent": 28.5,
-    "eatingPercent": 19.6,
-    "houseflyEatenPerHectareInADay": 557.8,
-    "houseflyMissingPercent": 0.8,
-    "aphidEatenPerHectareInADay": 256.1,
-    "aphidMissingPercent": 0.2,
-    "jumping-spiderEatenPerHectareInADay": 5.5,
-    "jumping-spiderMissingPercent": 0.3
+    "getsMealsADay": 1.32,
+    "meanHunger": 0.63,
+    "starvingPercent": 25.7,
+    "eatingPercent": 19.8,
+    "houseflyEatenPerHectareInADay": 2449.5,
+    "houseflyMissingPercent": 3.4,
+    "aphidEatenPerHectareInADay": 520.1,
+    "aphidMissingPercent": 0.5,
+    "jumping-spiderEatenPerHectareInADay": 49.8,
+    "jumping-spiderMissingPercent": 2.2
    },
    {
     "what": "a meal of the jumping spider lasts 120 min instead of 180",
@@ -1097,14 +2621,14 @@
     "needsMealsADay": 1.5,
     "getsMealsADay": 1.25,
     "meanHunger": 0.56,
-    "starvingPercent": 11.1,
+    "starvingPercent": 11.2,
     "eatingPercent": 17.3,
-    "houseflyEatenPerHectareInADay": 164.4,
-    "houseflyMissingPercent": 0.2,
-    "aphidEatenPerHectareInADay": 52.7,
-    "aphidMissingPercent": 0,
-    "jumping-spiderEatenPerHectareInADay": 0.2,
-    "jumping-spiderMissingPercent": 0
+    "houseflyEatenPerHectareInADay": 830.1,
+    "houseflyMissingPercent": 1,
+    "aphidEatenPerHectareInADay": 117.8,
+    "aphidMissingPercent": 0.1,
+    "jumping-spiderEatenPerHectareInADay": 3,
+    "jumping-spiderMissingPercent": 0.5
    },
    {
     "what": "a meal of the jumping spider lasts 120 min instead of 180",
@@ -1112,74 +2636,74 @@
     "needsMealsADay": 1.5,
     "getsMealsADay": 1.23,
     "meanHunger": 0.56,
-    "starvingPercent": 12,
-    "eatingPercent": 17.3,
-    "houseflyEatenPerHectareInADay": 284.2,
-    "houseflyMissingPercent": 0.3,
-    "aphidEatenPerHectareInADay": 102.1,
-    "aphidMissingPercent": 0.1,
-    "jumping-spiderEatenPerHectareInADay": 1.5,
-    "jumping-spiderMissingPercent": 0.1
+    "starvingPercent": 12.1,
+    "eatingPercent": 17.2,
+    "houseflyEatenPerHectareInADay": 1577.6,
+    "houseflyMissingPercent": 1.9,
+    "aphidEatenPerHectareInADay": 221.9,
+    "aphidMissingPercent": 0.2,
+    "jumping-spiderEatenPerHectareInADay": 12.7,
+    "jumping-spiderMissingPercent": 1.1
    },
    {
     "what": "a meal of the jumping spider lasts 120 min instead of 180",
     "region": "hard",
     "needsMealsADay": 1.5,
-    "getsMealsADay": 1.17,
-    "meanHunger": 0.59,
-    "starvingPercent": 14.1,
-    "eatingPercent": 17.7,
-    "houseflyEatenPerHectareInADay": 506.7,
-    "houseflyMissingPercent": 0.7,
-    "aphidEatenPerHectareInADay": 233.8,
-    "aphidMissingPercent": 0.2,
-    "jumping-spiderEatenPerHectareInADay": 5.3,
-    "jumping-spiderMissingPercent": 0.2
+    "getsMealsADay": 1.18,
+    "meanHunger": 0.57,
+    "starvingPercent": 13,
+    "eatingPercent": 17.5,
+    "houseflyEatenPerHectareInADay": 2397.6,
+    "houseflyMissingPercent": 3.3,
+    "aphidEatenPerHectareInADay": 492,
+    "aphidMissingPercent": 0.4,
+    "jumping-spiderEatenPerHectareInADay": 49.4,
+    "jumping-spiderMissingPercent": 2.2
    },
    {
     "what": "a meal of the jumping spider lasts 270 min instead of 180",
     "region": "easy",
     "needsMealsADay": 0.67,
-    "getsMealsADay": 0.63,
+    "getsMealsADay": 0.64,
     "meanHunger": 0.41,
-    "starvingPercent": 0,
-    "eatingPercent": 9.9,
-    "houseflyEatenPerHectareInADay": 87.6,
-    "houseflyMissingPercent": 0.1,
-    "aphidEatenPerHectareInADay": 28.6,
-    "aphidMissingPercent": 0,
-    "jumping-spiderEatenPerHectareInADay": 0,
-    "jumping-spiderMissingPercent": 0
+    "starvingPercent": 0.2,
+    "eatingPercent": 10,
+    "houseflyEatenPerHectareInADay": 754.4,
+    "houseflyMissingPercent": 0.9,
+    "aphidEatenPerHectareInADay": 93.1,
+    "aphidMissingPercent": 0.1,
+    "jumping-spiderEatenPerHectareInADay": 2.8,
+    "jumping-spiderMissingPercent": 0.5
    },
    {
     "what": "a meal of the jumping spider lasts 270 min instead of 180",
     "region": "middling",
     "needsMealsADay": 0.67,
-    "getsMealsADay": 0.64,
+    "getsMealsADay": 0.65,
     "meanHunger": 0.41,
-    "starvingPercent": 0.1,
-    "eatingPercent": 9.9,
-    "houseflyEatenPerHectareInADay": 155.8,
-    "houseflyMissingPercent": 0.2,
-    "aphidEatenPerHectareInADay": 51.1,
-    "aphidMissingPercent": 0,
-    "jumping-spiderEatenPerHectareInADay": 1,
-    "jumping-spiderMissingPercent": 0.1
+    "starvingPercent": 0.4,
+    "eatingPercent": 10,
+    "houseflyEatenPerHectareInADay": 1459.1,
+    "houseflyMissingPercent": 1.8,
+    "aphidEatenPerHectareInADay": 173,
+    "aphidMissingPercent": 0.2,
+    "jumping-spiderEatenPerHectareInADay": 12.3,
+    "jumping-spiderMissingPercent": 1.1
    },
    {
     "what": "a meal of the jumping spider lasts 270 min instead of 180",
     "region": "hard",
     "needsMealsADay": 0.67,
-    "getsMealsADay": 0.62,
+    "getsMealsADay": 0.63,
     "meanHunger": 0.42,
-    "starvingPercent": 0.4,
-    "eatingPercent": 10.5,
-    "houseflyEatenPerHectareInADay": 277.3,
-    "houseflyMissingPercent": 0.4,
-    "aphidEatenPerHectareInADay": 135,
-    "aphidMissingPercent": 0.1,
-    "jumping-spiderEatenPerHectareInADay": 2.6,
-    "jumping-spiderMissingPercent": 0.1
+    "starvingPercent": 0.9,
+    "eatingPercent": 10.4,
+    "houseflyEatenPerHectareInADay": 2181.3,
+    "houseflyMissingPercent": 3,
+    "aphidEatenPerHectareInADay": 400.3,
+    "aphidMissingPercent": 0.4,
+    "jumping-spiderEatenPerHectareInADay": 46.4,
+    "jumping-spiderMissingPercent": 2
    }
   ]
  }

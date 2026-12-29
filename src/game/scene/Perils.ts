@@ -4,6 +4,7 @@
  * HOW MUCH A BLOW COSTS HER THE HOST SAYS (`struck`). That she is thrown she feels at once, and what it leaves with her as soon as the host has said that it was so.
  *
  * WHAT COMES FROM WHERE SHE ISN'T LOOKING she has to be told: nobody dodges what he can't see. So for one that is about to strike her and isn't in the picture there is a sign at its edge, on the side it comes from, for as long as its own sign lasts.
+ * By night, when hardly anything can be made out on the ground, for one that is in the picture as well: some hunt by night.
  */
 import * as THREE from 'three';
 import { local, world, type WorldPoint } from '../../engine/world/coords';
@@ -24,6 +25,8 @@ export interface PerilsFrame extends Omit<BeastsFrame, 'eye' | 'eyeHeight'> {
 
 /** So much of the picture, from its middle to its edge, is where she sees something: farther out than that a sign tells her of it. */
 const SEEN = 0.9;
+/** With less light than this, 0 by night and 1 by day, it is too dark to see one coming. */
+const DIM = 0.35;
 const p = new THREE.Vector3();
 
 export class Perils {
@@ -79,7 +82,7 @@ export class Perils {
     if (perils.ails.length !== ails.all.length || ails.all.length > 0) perils.ails = ails.all;
     let next: { turn: number; along: number } | null = null;
     for (const { at, along } of beasts.coming) {
-      const turn = this.turnTo(camera, world(at.x, at.z), at.y);
+      const turn = this.turnTo(camera, world(at.x, at.z), at.y, f.light < DIM);
       if (turn !== null && (next === null || along > next.along)) next = { turn, along };
     }
     perils.coming = next;

@@ -8,8 +8,10 @@ import { AnimalTags, spread, type Box } from '../../src/game/controls/AnimalTags
 import { SettingsScreen } from '../../src/game/controls/SettingsScreen';
 import { AnimalWatch, type AnimalTag, type AnimalWatchOptions } from '../../src/game/dev/AnimalWatch';
 import { hungerWords, hunterWords, lineOf, smallWords, whomWords } from '../../src/game/dev/doingWords';
+import { HUNTER_KEYS, SIGNS } from '../../src/game/hunters/acts';
 import type { Act, Moved } from '../../src/game/hunters/contract';
 import type { Mind } from '../../src/game/hunters/mind/Mind';
+import type { Meal } from '../../src/game/insects/Meals';
 import { WILD_IDS } from '../../src/game/insects/wild';
 import { MineBox, MY_DEFAULTS, readMine } from '../../src/game/mine';
 import { DEFAULT_SETTINGS, SettingsBox, WATCH } from '../../src/game/settings';
@@ -23,7 +25,7 @@ const wild = new Wilds(), called = (name: string): string => calledOf(wild.who(n
 
 describe('what is said of an animal', () => {
   it('is what it is, how hungry, and what it does with whom, as Joshua wrote it', () => {
-    const line = lineOf('Jumping spider · level 12', hungerWords(0.6, { seeks: 0.5, risks: 0.85 }), hunterWords('creeps', 'hunts', whomWords('i:housefly:12.-7.3', 'a1')));
+    const line = lineOf('Jumping spider · level 12', hungerWords(0.6, { seeks: 0.5, risks: 0.85 }), hunterWords('jumping-spider', 'creeps', 'hunts', whomWords('i:housefly:12.-7.3', 'a1')));
     expect(line.replace('\n', ' · ')).toBe('Jumping spider · level 12 · hungry · stalks a housefly');
     // Too long for one line, it goes on under the name. A short one doesn't.
     expect(line.split('\n')).toEqual(['Jumping spider · level 12', 'hungry · stalks a housefly']);
@@ -43,16 +45,27 @@ describe('what is said of an animal', () => {
   });
 
   it('has a word for all they can do, whether anybody knows to whom or not', () => {
-    for (const act of ACTS) for (const doing of ['rests', 'about', 'eats', 'hunts', 'flees', 'defends'] as const) for (const whom of ['', 'you']) {
-      const words = hunterWords(act, doing, whom);
-      expect(words, `${act}, ${doing}`).toMatch(/^[a-z][a-z ]+[a-z]$/);
+    for (const species of HUNTER_KEYS) for (const act of ACTS) for (const doing of ['rests', 'about', 'eats', 'hunts', 'flees', 'defends'] as const) for (const whom of ['', 'you']) {
+      const words = hunterWords(species, act, doing, whom);
+      expect(words, `${species}, ${act}, ${doing}`).toMatch(/^[a-z][a-z ]+[a-z]$/);
       if (whom === '') expect(words).not.toContain('you');
     }
-    expect([hunterWords('walks', 'hunts', ''), hunterWords('walks', 'hunts', 'you'), hunterWords('stands', 'eats', 'a housefly'), hunterWords('walks', 'about', ''), hunterWords('stands', 'about', ''), hunterWords('watches', 'about', 'you'), hunterWords('crouches', 'hunts', 'you')]).toEqual(
-      ['looks for food', 'goes after you', 'eats a housefly', 'goes about', 'sits still', 'watches you', 'about to leap at you']);
+    const spider = (act: Act, doing: Parameters<typeof hunterWords>[2], whom: string): string => hunterWords('jumping-spider', act, doing, whom);
+    expect([spider('walks', 'hunts', ''), spider('walks', 'hunts', 'you'), spider('stands', 'eats', 'a housefly'), spider('walks', 'about', ''), spider('stands', 'about', ''), spider('watches', 'about', 'you')]).toEqual(
+      ['looks for food', 'goes after you', 'eats a housefly', 'goes about', 'sits still', 'watches you']);
+    // A sign says what comes, and the same sign isn't the same with everybody.
+    expect(HUNTER_KEYS.map((species) => hunterWords(species, SIGNS[species], 'hunts', 'you'))).toEqual(['about to leap at you', 'about to charge at you', 'about to charge at you', 'about to dart at you', 'about to lunge at you']);
     for (const id of WILD_IDS) for (const behaviour of ['idle', 'wander', 'feed', 'rest', 'flee', 'burrow', 'surface', 'takeoff', 'fly', 'hover', 'land'] as const) expect(smallWords(id, behaviour)).toMatch(/^[a-z][a-z ]+[a-z]$/);
     // Of a fly nobody knows what it is at when it eats: it likes more than one thing.
     expect([smallWords('housefly', 'feed'), smallWords('earthworm', 'feed')]).toEqual(['eats', 'eats rotting leaves']);
+  });
+
+  it('says what a fly eats and whose that is, and that it sits at something dead when it doesn’t eat just now', () => {
+    const says = (behaviour: 'feed' | 'idle' | 'rest' | 'fly', what: Meal['what'], of: string | null = null): string => smallWords('housefly', behaviour, { what, of });
+    expect([says('feed', 'nectar', 'flower:12,-7:3'), says('feed', 'sap', 'tree:12,-7:3'), says('feed', 'sap', 'broadleaf:12,-7:3'), says('feed', 'sap', 'shrub:12,-7:3'), says('feed', 'litter', 'leaf:12,-7:3'), says('feed', 'litter')]).toEqual(
+      ['eats nectar', 'eats sap', 'eats honeydew', 'eats honeydew', 'eats rotting leaves', 'eats rotting leaves']);
+    expect(['i:earthworm:12.-7.3', 'i:jumping-spider:12.-7.3', 'i:stag-beetle:12.-7.3', 'm:5'].map((of) => says('feed', 'carrion', of))).toEqual(['eats at a dead worm', 'eats at a dead spider', 'eats at a dead beetle', 'eats at a piece of meat']);
+    expect([says('idle', 'carrion', 'i:earthworm:12.-7.3'), says('rest', 'carrion', 'i:earthworm:12.-7.3'), says('idle', 'nectar', 'flower:12,-7:3'), says('fly', null)]).toEqual(['sits at a dead worm', 'rests at a dead worm', 'sits still', 'flies']);
   });
 });
 
@@ -71,10 +84,10 @@ const moved = (n: number, x: number, z: number, act: Act, species: Moved['specie
   ({ name: `i:${species}:0.0.${n}`, species, size: 1, at: world(x, z), height: 0, up: v3(0, 1, 0), forward: v3(0, 0, 1), speed: 0, act, since: 0, along: 0, looks: null, weary: 0 });
 
 describe('who has a line', () => {
-  const minds = new Map<string, Pick<Mind, 'after' | 'tells'>>(), joints = new Map<string, object>(), led = new Map<string, { limp: boolean }>();
+  const minds = new Map<string, Pick<Mind, 'after' | 'tells'>>(), joints = new Map<string, object>(), led = new Map<string, { limp: boolean }>(), meals = new Map<string, Meal>();
   let about: CreatureState[], hunters: Moved[];
   const watching = (): AnimalWatch => new AnimalWatch({
-    link: { me: 'a1', wild, settings: { now: DEFAULT_SETTINGS } }, insects: { get about() { return about; }, worms: { jointsOf: (id: string) => joints.get(id) ?? null, led } },
+    link: { me: 'a1', wild, settings: { now: DEFAULT_SETTINGS } }, insects: { get about() { return about; }, mealOf: (c: CreatureState) => meals.get(c.id) ?? { hunger: c.hunger, what: null, of: null }, worms: { jointsOf: (id: string) => joints.get(id) ?? null, led } },
     beasts: { get about() { return hunters; }, minds: { find: (name: string) => minds.get(name) ?? null } }, groundAt: () => 0,
   } as unknown as AnimalWatchOptions);
   const names = (tags: readonly AnimalTag[]): string[] => tags.map((t) => t.name);
@@ -96,6 +109,17 @@ describe('who has a line', () => {
     expect(tags[0].x).toBeGreaterThan(0.5);
     expect(tags[1].x).toBeLessThan(0.5);
     expect(tags[2].y).toBeLessThan(tags[1].y);
+  });
+
+  it('says how hungry a fly is by the same number as the clockwork, and what it is at also for its card', () => {
+    about = [small('housefly', 1, 0, 9, { behaviour: 'idle', hunger: 0 }), small('housefly', 2, 1, 9, { behaviour: 'feed', hunger: 1 })];
+    hunters = [];
+    meals.set('housefly:0,0:1', { hunger: 0.32, what: null, of: null }).set('housefly:0,0:2', { hunger: 0.2, what: 'carrion', of: 'i:earthworm:0.0.9' });
+    const watch = watching(), said = new Map(watch.look(camera, HER, 0).map((t) => [t.name, t.words.replace('\n', ' · ').split(' · ').slice(2)]));
+    // What the engine takes for its hunger is only a yes or no.
+    expect([said.get('i:housefly:0.0.1'), said.get('i:housefly:0.0.2')]).toEqual([['hungry', 'sits still'], ['eats at a dead worm']]);
+    expect([watch.doingOf('i:housefly:0.0.1'), watch.doingOf('i:housefly:0.0.2'), watch.doingOf('i:housefly:0.0.7'), watch.doingOf('a1')]).toEqual(['sits still', 'eats at a dead worm', '', '']);
+    meals.clear();
   });
 
   it('goes with its animal in every frame, and what it says is looked at a few times a second', () => {

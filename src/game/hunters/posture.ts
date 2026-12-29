@@ -2,11 +2,11 @@
  * HOW IT HOLDS ITSELF, as a list of numbers: how high it stands, how it leans, how wide its jaws are. An act only says what it wants (`Want`), and every number goes there softly from what it was. So one act flows into the next
  * and nothing pops, whichever comes after which. What goes to and fro (breath, trembling, shaking) is told as how far, and put on at the end, or it would be smoothed away.
  *
- * All but the first dozen are the animal's own (`beetle/pose.ts`, `spider/pose.ts`).
+ * All but the first dozen are the animal's own (`beetle/pose.ts`, `spider/pose.ts` for all spiders).
  *
  * Pure.
  */
-import type { Moved } from './contract';
+import type { BodyKey, Moved } from './contract';
 import { W, WISH } from './feet';
 
 /** What every animal has. Lengths in cm at its mean size, angles in radians. */
@@ -80,6 +80,8 @@ export interface Self {
   up: number;
   far: number;
   sees: boolean;
+  /** How fast it goes, cm/s at the size of its plan. */
+  speed: number;
   /** Strides so far, and how much it is going, 0..1. */
   cycle: number;
   going: number;
@@ -89,4 +91,4 @@ export interface Self {
 }
 
 /** What it does with its body and legs while it is at that. */
-export type Pose = (want: Want, m: Moved, self: Self) => void;
+export type Pose = (want: Want, m: Moved<BodyKey>, self: Self) => void;

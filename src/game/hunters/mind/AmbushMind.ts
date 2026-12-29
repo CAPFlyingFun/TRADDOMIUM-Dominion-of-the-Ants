@@ -1,10 +1,10 @@
 /**
- * ONE THAT LIES IN WAIT: it sits quite still at its own place, hungry or not, and lets them come. Only who comes near enough for its rush has anything to fear, and gets the same sign as from one that runs (`RunnerMind.ts`), whose parts these
- * are. It goes after nobody. When it has missed, or eaten, or was driven off, it goes back to its place and sits there again.
+ * ONE THAT LIES IN WAIT: it sits quite still at its own place, hungry or not, and lets them come. Only who comes near enough for its rush has anything to fear, and gets the same sign as from one that comes nearer (`RunnerMind.ts`), whose parts
+ * these are. It goes after nobody. When it has missed, or eaten, or was driven off, it goes back to its place and sits there again.
  *
  * WHO WATCHES IT can't tell whether it has seen anybody: until somebody is within its reach it is after nobody (`after`), and nobody has to be kept from it.
  *
- * It has no body in the game yet, as the one that runs.
+ * Nobody in the game hunts like that yet.
  *
  * Pure. The server runs this file.
  */

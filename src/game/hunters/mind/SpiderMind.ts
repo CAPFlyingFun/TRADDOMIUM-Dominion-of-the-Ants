@@ -16,7 +16,7 @@
 import { world } from '../../../engine/world/coords';
 import { clamp } from '../acts';
 import type { Act } from '../contract';
-import { LONG } from '../spider/plan';
+import { LONG } from '../jumping/plan';
 import type { Doing, HunterSeat } from './contract';
 import { HunterMind, paceOf } from './HunterMind';
 import { Leap } from './Leap';
@@ -47,8 +47,6 @@ const WALKS_ON = 0.85;
 const ASKS = 4, LAST = 8, TRIES = 5;
 
 export class SpiderMind extends HunterMind<SpiderNumbers> {
-  /** How often she has leapt at whom she is after. */
-  private leapt = 0;
   /** s left until she may crouch again, and until she may spring aside again. */
   private ready = 0;
   private again = 0;
@@ -112,7 +110,7 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
   /** She is after nobody any more. */
   protected override lets(bored = false): void {
     super.lets(bored);
-    this.leapt = this.still = this.goesOn = this.waited = this.barred = 0;
+    this.still = this.goesOn = this.waited = this.barred = 0;
     this.trying = -1;
     this.off = false;
     this.looksAnew();
@@ -130,8 +128,7 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
     this.eyes = k;
     this.after = who.name;
     this.hunting += dt;
-    // There is no getting at her, and she does nothing to the spider.
-    if (this.hunting > n.patience || (this.leapt >= n.tries && k.bit > n.patience)) {
+    if (this.isInVain(k)) {
       this.lets(true);
       return;
     }
@@ -143,7 +140,7 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
     // Somebody who runs she waits for: sooner or later that one stands still.
     const runs = paceOf(who) > n.runs && (this.waited += dt) < n.waits;
     if (this.ready > 0 || runs || !this.isFree(k, dt) || far < n.leaps[0] * size) {
-      this.circles(k, dt);
+      this.goesRound(k, this.barred > 0 ? n.leaps[1] * KEEPS_OFF : n.keeps, dt);
       this.looksAlong(k, dt);
       return;
     }
@@ -197,18 +194,6 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
     const { n, size } = this, isFar = this.isFar(far);
     this.begins(isFar ? 'walks' : 'creeps');
     this.wants = (isFar ? n.hurries : n.creeps) * size;
-  }
-
-  /** Round her, sideways and always facing her, and not too near. */
-  private circles({ who, far, off }: Known, dt: number): void {
-    const { n, size, tread, side } = this, keeps = this.barred > 0 ? n.leaps[1] * KEEPS_OFF : n.keeps, x = (who.at.wx - tread.at.wx) / Math.max(0.01, far), z = (who.at.wz - tread.at.wz) / Math.max(0.01, far);
-    this.begins('watches');
-    tread.turns(tread.heading + off, n.turns, dt);
-    const nearer = clamp((far - keeps * size) * 2, -n.backs * size, n.circles * size), round = n.circles * size * side, wx = x * nearer + z * round, wz = z * nearer - x * round, speed = Math.min(n.backs * size, Math.hypot(wx, wz));
-    if (tread.goes(wx / speed, wz / speed, speed, dt)) return;
-    // Something is in the way on that side.
-    this.side = side > 0 ? -1 : 1;
-    this.stays(dt);
   }
 
   /** Is the way to her free, for a leap, as far as she knows? Somebody who stands in it is waited for, and after a while taken instead. */
@@ -356,7 +341,7 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
       if (leap.free !== true || !this.spends(this.attack('bite').costs)) this.givesUp();
       else {
         this.hunting = this.barred = 0;
-        this.leapt += 1;
+        this.tried += 1;
         this.unheard = this.prey !== null && !this.isHeardBy(this.prey);
         this.takesOff(true);
       }

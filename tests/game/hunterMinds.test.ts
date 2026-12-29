@@ -14,10 +14,11 @@ import { insectParts } from '../../src/game/life/names';
 import { DEFAULT_SETTINGS, FIGHT, HARVEST, type WorldSettings } from '../../src/game/settings';
 import { CREATURES } from '../../src/game/wild/species';
 import { perHectareAt } from '../../src/game/wildlife/density';
+import { habitsFor } from '../../src/game/wildlife/habits';
 import { kindFor } from '../../src/game/wildlife/kinds';
 import { HECTARES, Wildlife } from '../../src/game/wildlife/Wildlife';
 import { PLACES, testIsland } from './groundIsland';
-import { at, BEETLE, BOTH, counted, handMade, HUNGRY, lightFor, realGround, seatOf, somebody, SPIDER, type Counted, type Told } from './hunterMindRig';
+import { ALL, at, BEETLE, counted, handMade, HUNGRY, lightFor, realGround, seatOf, somebody, SPIDER, type Counted, type Told } from './hunterMindRig';
 
 const DT = 1 / 60;
 
@@ -210,7 +211,7 @@ describe('they are there for each other', () => {
   }
 
   it('notice each other, and strike each other, and it hurts', () => {
-    for (const species of BOTH) {
+    for (const species of ALL) {
       const { minds, plays, one, two } = pair(species, 100);
       let hit = '', had = 0, answers = false;
       plays(90, () => {
@@ -266,7 +267,7 @@ const placeOf = (species: HunterKey, zone: string): number => Array.from({ lengt
 
 describe('the wounds of one of them', () => {
   it('count for more or less by where the bite was, and its mind hears whose it was', () => {
-    for (const species of BOTH) {
+    for (const species of ALL) {
       const { minds, her, plays, seats: [{ name, stats }] } = crowd([[species, 20, 0]]);
       her.at = at(17, 0);
       plays(0.1);
@@ -282,13 +283,15 @@ describe('the wounds of one of them', () => {
         expect(prey.health).toBeCloseTo(health, 9);
       }
       plays(2);
-      expect(minds.find(name)?.after, species).toBe('me');
+      // It is after her, or it is one of those that get away.
+      const mind = minds.find(name);
+      expect(mind?.after === 'me' || (habitsFor(species)!.defends.runs > 0 && mind?.tells.doing === 'flees'), `${species} ${mind?.tells.doing}`).toBe(true);
       expect(minds.prey('i:jumping-spider:99.99.0')).toBeNull();
     }
   });
 
   it('are the end of it when nothing is left, and it is dead for a while before it is something to eat', () => {
-    for (const species of BOTH) {
+    for (const species of ALL) {
       const { minds, plays, seats: [{ name }] } = crowd([[species, 20, 0]]);
       plays(0.1);
       const prey = minds.prey(name);
@@ -355,7 +358,7 @@ describe('where they live', () => {
   };
 
   it('is the same every time it is asked, and each has the name of its seat', () => {
-    for (const species of BOTH) {
+    for (const species of ALL) {
       const all = round(PLACES.forest, 6, species);
       expect(all.length).toBeGreaterThan(20);
       expect(round(PLACES.forest, 6, species)).toEqual(all);
@@ -398,8 +401,9 @@ describe('where they live', () => {
     for (const { name, species, size, at: home, stats: { health, stamina, bite } } of all) {
       expect(Math.hypot(home.wx - PLACES.grass.wx, home.wz - PLACES.grass.wz)).toBeLessThanOrEqual(900);
       expect(insectParts(name)?.species).toBe(species);
-      expect(size).toBeGreaterThan(0.5);
-      expect(health).toBeGreaterThan(300);
+      // The smallest wolf spider is a third as long as the mean one, and the smallest mimic has the least health.
+      expect(size).toBeGreaterThan(0.33);
+      expect(health).toBeGreaterThan(250);
       expect(stamina).toBeGreaterThan(50);
       expect(bite).toBeGreaterThan(10);
     }

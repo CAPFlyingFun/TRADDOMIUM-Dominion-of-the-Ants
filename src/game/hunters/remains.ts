@@ -30,14 +30,14 @@ export interface Spot extends Bite {
 const FACE_GOES = 0.5;
 /** A leg is there as long as the body still reaches up to its hip, or it would hang in the air. Lying on its back it has its hips nearly on top, so that is soon; but one that is whole has them all. Each may go a little later than that. */
 const NEARLY = 0.97, LATER = 0.05;
-/** A part nobody has touched is there up to well over its top, for its hips stick out there, and one that is gone ends well under the ground, cm. */
+/** A part nobody has touched is there up to well over its top, for its hips stick out there, and one that is gone ends well under the ground, cm. More than that where more of it sticks out (`Kind.sticks`). */
 const OVER = 0.2, UNDER = 0.12;
 /** From this share on nobody has touched it. */
 const WHOLE = 0.995;
 /** From the first share down to the second a part sinks onto the ground, for nothing holds it up any more. And with less left of it than this it holds no other part up either: what is behind it is a piece by itself then, and lies on the ground. */
 const SAGS = [0.8, 0.15] as const, HOLDS = 0.2;
-/** Broader than so many times its height it is got at from two sides, and not from the middle. Nothing is flatter than this, cm: that much is there to be had of the last scrap. */
-const BROAD = 1.35, FLATTEST = 0.03;
+/** Broader than so many times its height it is got at from two sides, and not from the middle. Nothing is flatter than this, cm, or than that share of a small one's length: that much is there to be had of the last scrap. */
+const BROAD = 1.35, FLATTEST = 0.03, FLAT = 0.036;
 const SALT = 0x7d31;
 
 /** With so much left of a round body, eaten from above, it is still so high: both shares of what they were. */
@@ -71,9 +71,15 @@ export class Remains implements Whole, Rest {
   /** Its joints that nothing hangs on but what is at its very front. */
   private readonly face: readonly number[];
   private hasFace = true;
+  private readonly over: number;
+  private readonly under: number;
+  private readonly flattest: number;
 
   constructor(readonly moves: Moves) {
-    const { name, kind: { eggs, legs, joints, long, knee } } = moves, trunk = new Set(eggs.map((e) => e.on)), first = Math.min(...legs.map((l) => l.joint)), seed = numberOf(name);
+    const { name, kind: { eggs, legs, joints, long, knee, sticks = 0 } } = moves, trunk = new Set(eggs.map((e) => e.on)), first = Math.min(...legs.map((l) => l.joint)), seed = numberOf(name);
+    this.over = Math.max(OVER, sticks);
+    this.under = Math.max(UNDER, sticks);
+    this.flattest = Math.min(FLATTEST, FLAT * long);
     this.eggs = new Float64Array(eggs.length).fill(1);
     this.down = new Float64Array(eggs.length);
     this.legs = new Float64Array(legs.length).fill(1);
@@ -131,8 +137,8 @@ export class Remains implements Whole, Rest {
       sinks[p] = Math.max(sinks[p], was * (1 - ramp(SAGS[1], SAGS[0], shares[p])));
       const low = was - sinks[p], top = high1 - sinks[p];
       // The last scrap is spread so thin that no part has anything to speak of. It is to be had all the same, where there is most of it.
-      const isThere = !isGone(shares[p]) || (none && p === best && shares[p] > 0), reach = low + Math.max(FLATTEST, (top - low) * heightOf(shares[p]));
-      left[p] = shares[p] >= WHOLE ? top + OVER : isThere ? reach : low - UNDER;
+      const isThere = !isGone(shares[p]) || (none && p === best && shares[p] > 0), reach = low + Math.max(this.flattest, (top - low) * heightOf(shares[p]));
+      left[p] = shares[p] >= WHOLE ? top + this.over : isThere ? reach : low - this.under;
       if (!isThere) continue;
       const half = (Math.min(top, reach) - low) / 2, sx = rig.r[on * 9], sz = rig.r[on * 9 + 2], sl = Math.hypot(sx, sz) || 1, along = (p + 0.5) / PARTS;
       for (const side of wide > high * BROAD ? [1, -1] : [0]) {

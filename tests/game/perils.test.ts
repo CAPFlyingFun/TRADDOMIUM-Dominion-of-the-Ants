@@ -106,6 +106,7 @@ describe('what there is to get for one', () => {
       expect(mostIn(`i:${key}:1.2.0`, 1) > 0).toBe(fought);
     }
     expect([meatNameOf(SPIDER), meatNameOf(BEETLE), meatNameOf(WORM), meatNameOf('i:aphid:1.2.0')]).toEqual(['Spider meat', 'Beetle meat', 'Worm meat', 'Meat']);
+    for (const key of ['wolf-spider', 'cane-spider', 'ant-mimic']) expect(meatNameOf(`i:${key}:1.2.0`)).toBe('Spider meat');
   });
 });
 
@@ -249,15 +250,26 @@ describe('the host', () => {
     expect(hungry.told('died')[0].by).toBeUndefined();
   });
 
-  it('reckons a bite at one by the place it was at, and pays for one that was brought down', () => {
-    const w = new One(), who = being(SPIDER), places = Array.from({ length: PLACES_ON['jumping-spider'] - 2 }, (_, i) => i + 1), leg = places.find((p) => zoneOf('jumping-spider', p) === 'legs')!;
-    const { pose } = w.member, spot = [pose.x / STEPS_PER_CM, pose.height / STEPS_PER_CM, pose.z / STEPS_PER_CM];
-    w.ask({ ask: 'ability', id: 'bite', does: 'does', target: { on: SPIDER, place: leg, at: spot }, stamina: 1 });
-    // Her own bite, that of her species: what is left of an animal is kept to the ten thousandth.
-    const most = statsOf(who).health!, left = w.wild.leftOf(SPIDER, w.host.worldMs(w.t)), { growth, speciesId, points } = w.member.life;
-    expect(Math.abs((1 - left) * most - feltAt('jumping-spider', leg, biteOf({ kind: 'worker', growth, speciesId, points })))).toBeLessThan(most / 1e4);
-    w.ask({ ask: 'fell', prey: SPIDER, generation: 0 });
-    expect(w.told('felled')).toMatchObject([{ prey: SPIDER, xp: Math.round(xpOf(who)), why: 'own' }]);
-    expect(w.wild.isIn(SPIDER, w.host.worldMs(w.t))).toBe(false);
+  it('reckons a bite at one by the place it was at, and pays for one that was brought down, whoever of them it is', () => {
+    for (const key of HUNTER_KEYS) {
+      const one = `i:${key}:9.-4.1`, w = new One(), who = being(one), leg = Array.from({ length: PLACES_ON[key] - 2 }, (_, i) => i + 1).find((p) => zoneOf(key, p) === 'legs')!;
+      const { pose } = w.member, spot = [pose.x / STEPS_PER_CM, pose.height / STEPS_PER_CM, pose.z / STEPS_PER_CM];
+      w.ask({ ask: 'ability', id: 'bite', does: 'does', target: { on: one, place: leg, at: spot }, stamina: 1 });
+      // Her own bite, that of her species: what is left of an animal is kept to the ten thousandth.
+      const most = statsOf(who).health!, left = w.wild.leftOf(one, w.host.worldMs(w.t)), { growth, speciesId, points } = w.member.life;
+      expect(Math.abs((1 - left) * most - feltAt(key, leg, biteOf({ kind: 'worker', growth, speciesId, points }))), key).toBeLessThan(most / 1e4);
+      w.ask({ ask: 'fell', prey: one, generation: 0 });
+      expect(w.told('felled'), key).toMatchObject([{ prey: one, xp: Math.round(xpOf(who)), why: 'own' }]);
+      expect(w.wild.isIn(one, w.host.worldMs(w.t)), key).toBe(false);
+    }
+  });
+
+  it('takes a bite of each of the spiders off her, and leaves what it leaves', () => {
+    for (const [key, left] of [['jumping-spider', ['venom', 'slowed']], ['wolf-spider', ['bleeding']], ['cane-spider', ['venom', 'slowed']], ['ant-mimic', ['venom']]] as const) {
+      const one = `i:${key}:9.-4.1`, w = new One(), most = w.points(), hit = hitOf(being(one), 'bite')!;
+      w.struck(one);
+      expect(most - w.points(), key).toBeCloseTo(Math.min(most, hit.points), 3);
+      if (w.points() > 0) expect(w.member.ails.all.map(({ id }) => id).sort(), key).toEqual([...left].sort());
+    }
   });
 });

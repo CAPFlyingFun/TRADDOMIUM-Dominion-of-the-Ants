@@ -12,7 +12,7 @@
 import { ABILITIES } from '../abilities/table';
 import fight from '../data/fight.json';
 import type { Living } from '../ants/kinds';
-import { HUNTERS, isHunter } from '../hunters/acts';
+import { HUNTER_KEYS, HUNTERS, isHunter } from '../hunters/acts';
 import type { HunterKey } from '../hunters/contract';
 import { PLACES_ON, zoneOf } from '../hunters/places';
 import { statOf } from '../life/stats';
@@ -54,7 +54,7 @@ export const isPrey = (species: string): species is PreyId => Object.hasOwn(PREY
 export const canBeFought = (species: string): species is PreyId | HunterKey => isPrey(species) || isHunter(species);
 
 /** How many places there are on one of them to bite and to hold on to (`quarry.ts`), by its species. */
-export const PLACES: Readonly<Record<string, number>> = Object.freeze({ earthworm: WORM.joints, ...PLACES_ON } satisfies Record<PreyId | HunterKey, number>);
+export const PLACES: Readonly<Record<string, number>> = Object.freeze({ earthworm: WORM.joints, ...Object.fromEntries(HUNTER_KEYS.map((key) => [key, PLACES_ON[key]])) });
 
 /** What so many points of a bite come to at that place of it. One that fights back has shell, legs that feel little, and one weak spot (`zones` in `data/hunters.json`). At a worm every place is as good as any other. The phone and the host both ask here. */
 export const feltAt = (species: string, place: number, points: number): number => (isHunter(species) ? points * HUNTERS[species].zones[zoneOf(species, place)] : points);

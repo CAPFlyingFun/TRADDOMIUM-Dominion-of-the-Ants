@@ -14,6 +14,8 @@
  * bends, and that a footstep as light as hers doesn't send it down: only a touch of its head does. A fly sits longer than a real one, or she would never get to it, and doesn't mind an ant until she is right
  * beside it (`contactMm`) or comes on fast (`disturbanceOf`). GAME TUNING, all of it.
  *
+ * WHAT THEY EAT and how far off they find it is `finds`, and who goes where is `Meals.ts`.
+ *
  * WHERE THEY ARE follows from the world's seed (`engine/creatures/population.ts`), so it is the same on every phone and
  * nobody has to be told. What they do after that is up to them, and not the same on two phones yet: in a room with others
  * they are left out until the host passes their moves on.
@@ -23,7 +25,7 @@
  * Pure.
  */
 import tuning from '../data/insects.json';
-import { CREATURE_SPECIES, type CreatureSpecies, type WildCreatureId } from '../../engine/creatures/species';
+import { CREATURE_SPECIES, MM_PER_UNIT, type CreatureSpecies, type WildCreatureId } from '../../engine/creatures/species';
 import type { Beginning, CreatureState } from '../../engine/creatures/state';
 import type { Disturbance } from '../../engine/creatures/world';
 import { world, type WorldPoint } from '../../engine/world/coords';
@@ -31,7 +33,7 @@ import { isPrey } from '../fight/prey';
 import { insectName } from '../life/names';
 import type { Vec3 } from '../vec';
 import type { Told } from '../wildlife/clock';
-import { habitsFor } from '../wildlife/habits';
+import { habitsFor, type FoodWord } from '../wildlife/habits';
 import { kindFor, manyOf as manyOfKind, mostOf, type HowMany } from '../wildlife/kinds';
 
 export type { HowMany } from '../wildlife/kinds';
@@ -53,13 +55,20 @@ interface Tuning {
   readonly surfaceS?: readonly number[];
   readonly betweenSurfacingsS?: readonly number[];
   readonly crawlsOut?: { readonly legMm: readonly number[]; readonly turn: number; readonly pauseS: readonly number[] };
+  readonly finds?: Finds;
 }
+
+/** What each of them looks for when it is hungry, and from how far off it finds that, cm. */
+export type Finds = Readonly<Partial<Record<FoodWord, number>>>;
+export const FINDS = Object.freeze(Object.fromEntries(WILD_IDS.map((id) => [id, (tuning[id] as Tuning).finds ?? {}]))) as Readonly<Record<WildCreatureId, Finds>>;
 
 type Span = readonly [number, number];
 
 /** `most`: no more of it than so many move at once. */
 function tuned(species: CreatureSpecies, t: Tuning, most: number): CreatureSpecies {
-  const { population: p, senses, burrow, flight, needs, pace } = species, { crawlsOut } = t, span = (own: readonly number[] | undefined, was: Span): Span => (own === undefined ? was : (own as unknown as Span));
+  const { population: p, senses, burrow, flight, needs, pace } = species, { crawlsOut, finds = {} } = t, span = (own: readonly number[] | undefined, was: Span): Span => (own === undefined ? was : (own as unknown as Span));
+  // The engine calls what there is to eat by the same words.
+  const eats = Object.keys(finds) as FoodWord[], sightMm = Math.max(senses.sightMm, ...Object.values(finds).map((cm) => cm * MM_PER_UNIT));
   return Object.freeze({
     ...species,
     population: Object.freeze({
@@ -67,9 +76,9 @@ function tuned(species: CreatureSpecies, t: Tuning, most: number): CreatureSpeci
       perHectare: Object.freeze(Object.fromEntries(Object.entries(p.perHectare).map(([kind, n]) => [kind, (n as number) * t.laid]))),
       caps: Object.freeze(Object.fromEntries(Object.keys(p.caps).map((rung) => [rung, most]))) as typeof p.caps,
     }),
-    senses: Object.freeze({ ...senses, alarmMm: t.alarmMm ?? senses.alarmMm, contactMm: t.contactMm ?? senses.contactMm }),
-    needs: Object.freeze({ ...needs, restS: span(t.restS, needs.restS) }),
-    flight: flight === null ? null : Object.freeze({ ...flight, perchS: span(t.perchS, flight.perchS) }),
+    senses: Object.freeze({ ...senses, sightMm, alarmMm: t.alarmMm ?? senses.alarmMm, contactMm: t.contactMm ?? senses.contactMm }),
+    needs: Object.freeze({ ...needs, restS: span(t.restS, needs.restS), ...(eats.length === 0 ? {} : { eats }) }),
+    flight: flight === null ? null : Object.freeze({ ...flight, perchS: span(t.perchS, flight.perchS), ...(eats.length === 0 ? {} : { drawnTo: eats }) }),
     pace: Object.freeze({ ...pace, turnRadS: t.turnRadS ?? pace.turnRadS }),
     burrow: burrow === null ? null : Object.freeze({
       ...burrow, digDiscount: t.digDiscount ?? burrow.digDiscount,
@@ -101,16 +110,16 @@ export function nameOf(id: string): string | null {
 }
 
 /** s: one that has been asleep for no longer than this goes on with what it was at. Whoever walks to and fro finds it as it was. */
-const NAPS = 60;
+export const NAPS = 60;
 
 /**
- * What one of them begins with, by what the clockwork says it was at. Null: it goes on from where it was left. How much longer it stays at that is by its own phase, so that they don't all get up together. Whoever is hungry by the clockwork is so by the
- * engine too, though in there it takes them minutes and not hours. A worm is in the soil whatever it is at, and comes up as soon as it always has: whoever is out for one finds it by day as well.
+ * What one of them begins with, by what the clockwork says it was at. Null: it goes on from where it was left. How much longer it stays at that is by its own phase, so that they don't all get up together. How hungry it is `Meals.ts` keeps, by the
+ * same measure as the clockwork, and here is only whether it is. A worm is in the soil whatever it is at, and comes up as soon as it always has: whoever is out for one finds it by day as well.
  */
 export function beginningOf({ doing, hunger }: Pick<Told, 'doing' | 'hunger'>, { species: id, phase }: Pick<CreatureState, 'species' | 'phase'>, sleptS: number): Beginning | null {
   const { needs, flight, burrow } = WILD[id as WildCreatureId];
   if (sleptS < NAPS || burrow !== null) return null;
-  const seeks = habitsFor(id as WildCreatureId)?.hunger.seeks ?? 1, tired = { hunger: Math.min(1, (hunger / seeks) * needs.feedAt), fatigue: doing === 'rests' ? needs.restAt : phase * needs.restAt };
+  const isHungry = doing === 'eats' || hunger >= (habitsFor(id as WildCreatureId)?.hunger.seeks ?? 1), tired = { hunger: isHungry ? 1 : 0, fatigue: doing === 'rests' ? needs.restAt : phase * needs.restAt };
   if (doing === 'rests') return { behaviour: 'rest', untilS: phase * needs.restS[1], ...tired };
   if (doing === 'eats') return { behaviour: 'feed', untilS: phase * needs.feedS[1], ...tired };
   return { behaviour: 'idle', untilS: phase * (flight?.perchS[1] ?? 1), ...tired };

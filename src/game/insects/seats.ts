@@ -4,12 +4,14 @@
  * fly leans as they lie and stands on the highest: a flat floor laid through six points. It is asked once, when it sits down.
  * ON A PLANT the engine goes by a round stem and the middle of a leaf, and what is drawn has flat sides: an aphid hung as much as two of its own lengths
  * beside it (Joshua, 2026-12-27). There it is set on whatever really is nearest.
+ * WHERE IT EATS it sits on that (`wildlife/larder.ts`): on a flower, a green leaf or a bark as those are drawn, on a dead leaf or the back of something dead as that is told, and on anything else by its six feet.
  * Pure.
  */
 import { unitsOfMm } from '../../engine/creatures/species';
 import type { CreatureState } from '../../engine/creatures/state';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { newHit, type SurfaceHit } from '../ground/surface';
+import type { Place } from '../wildlife/larder';
 import { SITTING } from './wild';
 
 /** Where the fly's feet are, read off the model, from its middle: to its right, and ahead. In its own lengths. */
@@ -45,12 +47,16 @@ export class Seats {
   private readonly perches = new Map<string, Perch>();
   private readonly hit = newHit();
 
-  /** `topAt`: how high whatever lies on top is there. `nearest`: what is nearest, near her; false: too far off to be looked at. */
-  constructor(private readonly topAt: (at: WorldPoint) => number, private readonly nearest: (at: WorldPoint, height: number, out: SurfaceHit) => boolean = () => false) {}
+  /** `topAt`: how high whatever lies on top is there. `nearest`: what is nearest, near her; false: too far off to be looked at. `placeOf`: where one has come to eat, or null: nowhere. */
+  constructor(private readonly topAt: (at: WorldPoint) => number, private readonly nearest: (at: WorldPoint, height: number, out: SurfaceHit) => boolean = () => false, private readonly placeOf: (c: CreatureState) => Place | null = () => null) {}
 
   /** The same insect as it sits, or just as it is while it is in the air, on a plant or far off. */
   sit(c: CreatureState, dt: number): CreatureState {
-    if (c.hostId !== null && c.tier !== 'far') return this.cling(c);
+    if (c.hostId !== null && c.tier !== 'far') {
+      const place = this.placeOf(c);
+      if (place === null) return this.cling(c);
+      if (place.on !== null) return !SITTING.has(c.behaviour) ? c : place.what === 'nectar' || place.what === 'sap' ? this.cling({ ...c, up: place.on.up }) : { ...c, up: place.on.up };
+    }
     if (c.tier === 'far' || !SITTING.has(c.behaviour) || c.up.y < 0.99 || Math.abs(this.topAt(c.at) - c.height) > unitsOfMm(c.lengthMm) * 0.2) {
       this.seats.delete(c.id);
       return c;

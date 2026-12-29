@@ -19,7 +19,7 @@ import { insectParts } from '../../src/game/life/names';
 import type { RemoteAnt, WorldLink } from '../../src/game/net/link';
 import { Perils } from '../../src/game/scene/Perils';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
-import { dot, v3, type Vec3 } from '../../src/game/vec';
+import { dot, set, v3, type Vec3 } from '../../src/game/vec';
 import { Wilds } from '../../src/game/wild/Wilds';
 
 const X = 2_551_167, Z = -914_672, DT = 1 / 60, ME = 'a1';
@@ -162,6 +162,50 @@ describe('a beetle she comes too near to', () => {
     expect(thrown.flung!.y).toBeGreaterThan(10);
     expect(high).toBeGreaterThan(0.5);
     expect(s.blows().length).toBeGreaterThan(0);
+  }, 60_000);
+});
+
+describe('the three who strike along the ground, before a grown Worker who doesn’t move', () => {
+  const THREE = { 'wolf-spider': ['walks', 'rears', 'charges', 'grabs', 'bites'], 'cane-spider': ['flattens', 'darts', 'grabs', 'bites'], 'ant-mimic': ['crouches', 'lunges', 'bites'] } as const;
+
+  it('each comes up, gives its own sign and rushes, she is in its jaws and nowhere else, and the host hears of one bite', () => {
+    for (const [species, acts] of Object.entries(THREE) as [keyof typeof THREE, readonly string[]][]) {
+      const s = new Scene(), name = s.brings(species), mouth = v3(), her = v3();
+      let warned = 0, farthest = 0;
+      s.pass(30, () => {
+        if (s.beasts.coming.some((c) => c.name === name)) warned += DT;
+        // From when its jaws have shut on her until its fangs are in.
+        const { act, along } = s.beasts.about[0];
+        if (act === 'bites' && along > 0.2 && s.beasts.carries(s.her, 0) && bodies.mouthOf(name, mouth) > 0) farthest = Math.max(farthest, Math.hypot(set(her, s.her.at.wx, s.her.height, s.her.at.wz).x - mouth.x, her.z - mouth.z));
+        return s.blows().length > 0;
+      });
+      expect(s.blows(), species).toEqual([`bite ${ME}`]);
+      // In that order, whatever else it did in between.
+      const did = acts.map((act) => s.acts.lastIndexOf(act));
+      expect(did, species).toEqual([...did].sort((a, b) => a - b));
+      expect(did[0], species).toBeGreaterThanOrEqual(0);
+      expect(warned, species).toBeGreaterThan(0.6);
+      expect(s.held, species).toBeGreaterThan(0.1);
+      expect(s.held, species).toBeLessThan(1);
+      expect(farthest, species).toBeLessThan(0.4);
+      expect(s.struck, species).toEqual([{ who: ME, flung: null }]);
+      s.pass(0.5);
+      expect(s.beasts.carries(s.her, DT), species).toBe(false);
+    }
+  }, 60_000);
+
+  it('get hold of whoever stands in the way, and not of her', () => {
+    for (const species of Object.keys(THREE) as (keyof typeof THREE)[]) {
+      const s = new Scene(), name = s.brings(species);
+      s.folk = true;
+      // Her guardian stands in its line whenever it gives its sign, a little before her.
+      s.pass(30, () => {
+        const { at: there, act } = s.beasts.about.find((b) => b.name === name)!, x = there.wx - s.her.at.wx, z = there.wz - s.her.at.wz, far = Math.hypot(x, z) || 1, before = Math.min(0.55, far / 2);
+        if (act !== 'grabs' && act !== 'bites') s.guard.at = world(s.her.at.wx + (x / far) * before, s.her.at.wz + (z / far) * before);
+        return s.blows().length > 0;
+      });
+      expect(s.blows(), species).toEqual(['bite g:a1:1']);
+    }
   }, 60_000);
 });
 
@@ -365,6 +409,28 @@ describe('what the screen is told', () => {
     expect(turnTo(p, at(60, -9))!).toBeCloseTo(-Math.PI / 2, 1);
     expect(turnTo(p, at(-60, -9))!).toBeCloseTo(Math.PI / 2, 1);
     p.dispose();
+  });
+
+  it('is by night that one comes though it is in the picture, for as long as its sign lasts: nobody could see it', () => {
+    for (const light of [1, 0]) {
+      setOrigin(at(0, 0));
+      clearCockpit();
+      const s = new Scene(), p = new Perils(s.beasts, s.link(), s.her), name = s.brings('wolf-spider');
+      let told = 0, signs = 0;
+      for (let t = 0; t < 6 && s.blows().length === 0; t += DT) {
+        s.t += DT;
+        const it = s.beasts.about.find((b) => b.name === name)!;
+        looks(world(2 * s.her.at.wx - it.at.wx, 2 * s.her.at.wz - it.at.wz), it.at);
+        p.update({ ...s.frame(), light, camera });
+        if (it.act !== 'rears') continue;
+        signs += 1;
+        if (cockpit.perils.coming !== null) told += 1;
+        if (cockpit.perils.coming !== null) expect(Math.abs(cockpit.perils.coming.turn)).toBeLessThan(0.3);
+      }
+      expect(signs).toBeGreaterThan(20);
+      expect(told / signs, `light ${light}`).toBeCloseTo(light === 1 ? 0 : 1, 1);
+      p.dispose();
+    }
   });
 
   it('is what a blow has left with her, how hard it was, and that it is over when she dies', () => {

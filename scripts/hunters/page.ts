@@ -1,14 +1,15 @@
 /**
- * THE SPIDER AND THE BEETLE ON A STAGE, at any moment of anything they do. They are the very ones of the game (`src/game/hunters/`), told what to do as the game's mind will tell them, sixty times a second. `scripts/hunters.mjs` opens this page
+ * THE ANIMALS THAT FIGHT BACK ON A STAGE, at any moment of anything they do. They are the very ones of the game (`src/game/hunters/`), told what to do as the game's mind will tell them, sixty times a second. `scripts/hunters.mjs` opens this page
  * and takes its pictures; `window.look` is what it, or whoever writes a script of their own, has to go by.
  */
 import type * as THREE from 'three';
 import type { WorldPoint } from '../../src/engine/world/coords';
 import { AntView, prepareAnt } from '../../src/game/ants/AntView';
 import type { AntPose } from '../../src/game/ants/body';
-import type { Act, HunterKey, Moved } from '../../src/game/hunters/contract';
-import { HUNTERS } from '../../src/game/hunters/acts';
+import type { Act, BodyKey, Moved } from '../../src/game/hunters/contract';
+import { BODIES } from '../../src/game/hunters/acts';
 import { Hunters } from '../../src/game/hunters/Hunters';
+import { longOf } from '../../src/game/hunters/kinds';
 import { packLine } from '../../src/game/harvest/carcass';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { cross, normalize, v3, type Vec3 } from '../../src/game/vec';
@@ -24,7 +25,7 @@ interface Part {
 }
 
 /** How each act comes about, up to the one that is looked at. */
-const COMES: Readonly<Record<HunterKey, Readonly<Partial<Record<Act, readonly Part[]>>>>> = {
+const COMES: Readonly<Record<BodyKey, Readonly<Partial<Record<Act, readonly Part[]>>>>> = {
   'jumping-spider': {
     stands: [], walks: [{ act: 'stands', for: 0.5 }], watches: [{ act: 'stands', for: 0.6 }], creeps: [{ act: 'watches', for: 0.5 }], crouches: [{ act: 'watches', for: 0.6 }], leaps: [{ act: 'watches', for: 0.6 }, { act: 'crouches' }],
     lands: [{ act: 'watches', for: 0.6 }, { act: 'crouches' }, { act: 'leaps', speed: 14, high: 1.3 }], bites: [{ act: 'watches', for: 0.8 }], shakes: [{ act: 'watches', for: 0.6 }], flinches: [{ act: 'watches', for: 0.6 }],
@@ -35,11 +36,35 @@ const COMES: Readonly<Record<HunterKey, Readonly<Partial<Record<Act, readonly Pa
     clamps: [{ act: 'watches', for: 0.4 }, { act: 'rears' }, { act: 'charges', for: 0.3, speed: 11 }], tosses: [{ act: 'watches', for: 0.4 }, { act: 'clamps' }], shakes: [{ act: 'watches', for: 0.6 }], flinches: [{ act: 'watches', for: 0.6 }],
     staggers: [{ act: 'stands', for: 0.4 }], dies: [{ act: 'staggers', for: 1 }], lies: [{ act: 'staggers', for: 1 }, { act: 'dies' }], sleeps: [{ act: 'staggers', for: 1 }],
   },
+  'wolf-spider': {
+    stands: [], walks: [{ act: 'stands', for: 0.5 }], watches: [{ act: 'stands', for: 0.6 }], creeps: [{ act: 'watches', for: 0.5 }], rears: [{ act: 'watches', for: 0.6 }], charges: [{ act: 'watches', for: 0.4 }, { act: 'rears' }],
+    grabs: [{ act: 'watches', for: 0.4 }, { act: 'rears' }, { act: 'charges', for: 0.2 }], bites: [{ act: 'watches', for: 0.4 }, { act: 'grabs' }], shakes: [{ act: 'watches', for: 0.6 }], flinches: [{ act: 'watches', for: 0.6 }],
+    staggers: [{ act: 'stands', for: 0.4 }], dies: [{ act: 'staggers', for: 1 }], lies: [{ act: 'staggers', for: 1 }, { act: 'dies' }], sleeps: [{ act: 'staggers', for: 1 }],
+  },
+  'cane-spider': {
+    stands: [], walks: [{ act: 'stands', for: 0.5 }], watches: [{ act: 'stands', for: 0.6 }], creeps: [{ act: 'watches', for: 0.5 }], flattens: [{ act: 'watches', for: 0.6 }], darts: [{ act: 'watches', for: 0.4 }, { act: 'flattens' }],
+    grabs: [{ act: 'watches', for: 0.4 }, { act: 'flattens' }, { act: 'darts', for: 0.2 }], bites: [{ act: 'watches', for: 0.4 }, { act: 'grabs' }], shakes: [{ act: 'watches', for: 0.6 }], flinches: [{ act: 'watches', for: 0.6 }],
+    staggers: [{ act: 'stands', for: 0.4 }], dies: [{ act: 'staggers', for: 1 }], lies: [{ act: 'staggers', for: 1 }, { act: 'dies' }], sleeps: [{ act: 'staggers', for: 1 }],
+  },
+  'ant-mimic': {
+    stands: [], walks: [{ act: 'stands', for: 0.5 }], watches: [{ act: 'stands', for: 0.6 }], creeps: [{ act: 'watches', for: 0.5 }], crouches: [{ act: 'watches', for: 0.6 }], lunges: [{ act: 'watches', for: 0.4 }, { act: 'crouches' }],
+    bites: [{ act: 'watches', for: 0.4 }, { act: 'crouches' }, { act: 'lunges' }], shakes: [{ act: 'watches', for: 0.6 }], flinches: [{ act: 'watches', for: 0.6 }],
+    staggers: [{ act: 'stands', for: 0.4 }], dies: [{ act: 'staggers', for: 1 }], lies: [{ act: 'staggers', for: 1 }, { act: 'dies' }], sleeps: [{ act: 'staggers', for: 1 }],
+  },
+  'black-widow': {
+    stands: [], walks: [{ act: 'stands', for: 0.5 }], watches: [{ act: 'stands', for: 0.6 }], drums: [{ act: 'watches', for: 0.6 }], lunges: [{ act: 'watches', for: 0.4 }, { act: 'drums' }], bites: [{ act: 'watches', for: 0.4 }, { act: 'lunges' }], hangs: [],
+    shakes: [{ act: 'watches', for: 0.6 }], flinches: [{ act: 'watches', for: 0.6 }], staggers: [{ act: 'stands', for: 0.4 }], dies: [{ act: 'staggers', for: 1 }], lies: [{ act: 'staggers', for: 1 }, { act: 'dies' }], sleeps: [{ act: 'staggers', for: 1 }],
+  },
 };
-/** Of an act without an end so much is looked at, s, and how fast one goes at it. */
+/** Of an act without an end so much is looked at, s, and how fast one goes at it, cm/s. */
 const ENDLESS = 2;
-const GOES: Readonly<Partial<Record<Act, number>>> = { walks: 4, creeps: 2.2, leaps: 14, charges: 11 };
+const SMALL: Readonly<Partial<Record<Act, number>>> = { walks: 4, creeps: 2.2, leaps: 14, charges: 11 };
+const GOES: Readonly<Record<BodyKey, Readonly<Partial<Record<Act, number>>>>> = { 'jumping-spider': SMALL, 'stag-beetle': SMALL, 'wolf-spider': { walks: 9, creeps: 4, charges: 30 }, 'cane-spider': { walks: 12, creeps: 5, darts: 62 }, 'ant-mimic': { walks: 3.5, creeps: 1.2, lunges: 14 }, 'black-widow': { walks: 2.4, lunges: 4.5 } };
+/** The ant it is after stands so far before the middle of it, cm. */
+const BEFORE: Readonly<Record<BodyKey, number>> = { 'jumping-spider': 2.6, 'stag-beetle': 2.6, 'wolf-spider': 5.2, 'cane-spider': 6, 'ant-mimic': 1.6, 'black-widow': 2.8 };
 const HIGH: Readonly<Partial<Record<Act, number>>> = { leaps: 1.3 };
+/** So high is the web somebody hangs under, cm, and so far under it the camera looks. */
+const WEB = 3.2, UNDER = 0.95;
 const TICK = 1 / 60;
 
 /** Where the camera is, seen from the animal: to its left, up and ahead, and what it looks at. In lengths of it, but for the ant's own height. */
@@ -52,6 +77,8 @@ const VIEWS: Readonly<Record<string, (long: number) => Look>> = {
   play: () => ({ from: [0.9, 1.9, 6.2], to: [0, 0.35, 0.9], fov: 55 }),
 };
 
+type Shown = { -readonly [K in keyof Moved<BodyKey>]: Moved<BodyKey>[K] };
+
 class Play {
   readonly stage = new Stage();
   readonly bodies: Hunters;
@@ -61,7 +88,7 @@ class Play {
   private z = 0;
   private heading = 0;
   private high = 0;
-  private now: { -readonly [K in keyof Moved]: Moved[K] };
+  private now: Shown;
   /** Whoever it looks at: seen from where it begins, cm. */
   private target: { x: number; z: number } | null = { x: 0, z: 2.6 };
 
@@ -72,26 +99,32 @@ class Play {
     this.now = this.fresh('jumping-spider', 1, 'i:jumping-spider:1.2.0');
   }
 
-  private fresh(species: HunterKey, size: number, name: string): Moved & { -readonly [K in keyof Moved]: Moved[K] } {
+  private fresh(species: BodyKey, size: number, name: string): Shown {
     return { name, species, size, at: MIDDLE, height: 0, up: v3(0, 1, 0), forward: v3(0, 0, 1), speed: 0, act: 'stands', since: 0, along: 0, looks: null, weary: 0 };
   }
 
-  /** Somebody new in the middle, standing. */
-  begin(species: HunterKey, { size = 1, name = `i:${species}:1.2.0`, weary = 0, heading = 0, target = { x: 0, z: 2.6 } as { x: number; z: number } | null } = {}): void {
+  /** That kind can be drawn. */
+  ready(species: BodyKey): Promise<void> {
+    return this.bodies.ready([species]);
+  }
+
+  /** Somebody new in the middle, standing, or hanging there from the first. */
+  begin(species: BodyKey, { size = 1, name = `i:${species}:1.2.0`, weary = 0, heading = 0, target = { x: 0, z: BEFORE[species] } as { x: number; z: number } | null } = {}, act: 'stands' | 'hangs' = 'stands'): void {
     this.bodies.update([], MIDDLE, 0, TICK);
     this.x = this.z = this.high = 0;
     this.heading = heading;
     this.target = target;
     this.now = this.fresh(species, size, name);
     this.now.weary = weary;
+    this.now.act = act;
     this.place();
-    this.tick('stands', 0, 0);
+    this.tick(act, 0, 0);
   }
 
   private place(): void {
-    const { stage, x, z, heading, now, high } = this, up = high > 0 ? v3(0, 1, 0) : (stage.normalAt(x, z) as Vec3), side = normalize(cross(v3(), up, v3(Math.sin(heading), 0, Math.cos(heading))));
+    const { stage, x, z, heading, now, high } = this, hangs = now.act === 'hangs' && stage.hung !== null, up = hangs ? v3(0, -1, 0) : high > 0 ? v3(0, 1, 0) : (stage.normalAt(x, z) as Vec3), side = normalize(cross(v3(), up, v3(Math.sin(heading), 0, Math.cos(heading))));
     now.at = pointAt(x, z);
-    now.height = stage.heightAt(x, z) + high;
+    now.height = hangs ? stage.hung! : stage.heightAt(x, z) + high;
     now.up = up;
     now.forward = normalize(cross(v3(), side, up));
     now.looks = this.target === null ? null : v3(MIDDLE.wx + this.target.x, stage.heightAt(this.target.x, this.target.z) + 0.1, MIDDLE.wz + this.target.z);
@@ -113,15 +146,21 @@ class Play {
 
   /** Go on with something for so many seconds, or to a share of what it takes. */
   play(part: Part, share = 1): void {
-    const lasts = HUNTERS[this.now.species].acts[part.act] ?? 0, long = part.for ?? (lasts > 0 ? lasts * share : ENDLESS * share), full = { ...part, speed: part.speed ?? GOES[part.act] ?? 0, high: part.high ?? HIGH[part.act] ?? 0 };
+    const { species } = this.now, lasts = BODIES[species].acts[part.act] ?? 0, long = part.for ?? (lasts > 0 ? lasts * share : ENDLESS * share), full = { ...part, speed: part.speed ?? GOES[species][part.act] ?? 0, high: part.high ?? HIGH[part.act] ?? 0 };
     const steps = Math.max(1, Math.round(long / TICK));
     for (let i = 1; i <= steps; i += 1) this.tick(part.act, (long * i) / steps, lasts, full, long / steps);
   }
 
   /** From standing to that moment of that act, 0..1. */
-  to(species: HunterKey, act: Act, share: number, options: Parameters<Play['begin']>[1] & { readonly part?: Partial<Part> } = {}): void {
-    this.begin(species, options);
-    this.play({ act: 'stands', for: 0.4 });
+  to(species: BodyKey, act: Act, share: number, options: Parameters<Play['begin']>[1] & { readonly part?: Partial<Part> } = {}): void {
+    const { stage } = this, hangs = act === 'hangs';
+    if (hangs !== (stage.hung !== null)) {
+      stage.ground(stage.heightAt);
+      if (hangs) stage.web(WEB);
+    }
+    const first = hangs ? 'hangs' : 'stands';
+    this.begin(species, options, first);
+    this.play({ act: first, for: 0.4 });
     for (const part of COMES[species][act] ?? []) this.play(part);
     this.play({ act, ...options.part }, share);
   }
@@ -136,7 +175,7 @@ class Play {
 
   /** A view of it as it is now. */
   view(name: string): Look {
-    const { x, z, heading, now, stage } = this, long = (now.species === 'stag-beetle' ? 1.55 : 1.05) * now.size, { from, to, ...rest } = VIEWS[name](long), base = stage.heightAt(x, z) + (name === 'ant' || name === 'play' ? 0 : this.high), s = Math.sin(heading), c = Math.cos(heading);
+    const { x, z, heading, now, stage } = this, long = longOf(now.species) * now.size, { from, to, ...rest } = VIEWS[name](long), base = now.act === 'hangs' ? now.height - UNDER : stage.heightAt(x, z) + (name === 'ant' || name === 'play' ? 0 : this.high), s = Math.sin(heading), c = Math.cos(heading);
     const place = ([a, up, b]: readonly [number, number, number]): [number, number, number] => [x + a * c + b * s, base + up, z - a * s + b * c];
     const at = place(from);
     // Never under the ground.
@@ -145,7 +184,7 @@ class Play {
   }
 
   /** One act: a column for each moment of it and a row for each view. */
-  sheet(species: HunterKey, act: Act, moments: readonly number[], views: readonly string[], wide = 420, high = 300, options: Parameters<Play['to']>[3] = {}): void {
+  sheet(species: BodyKey, act: Act, moments: readonly number[], views: readonly string[], wide = 420, high = 300, options: Parameters<Play['to']>[3] = {}): void {
     // Drawn row by row, so each moment is played anew for each view. It comes out the same every time.
     const looks = views.flatMap((name) => moments.map((share) => ({ name, share })));
     this.stage.sheet(looks.map(({ name, share }) => {
@@ -166,7 +205,7 @@ class Play {
   }
 
   /** It is dead and lies there, with so much left of each part of it. */
-  die(species: HunterKey, shares: readonly number[], options: Parameters<Play['begin']>[1] = {}): void {
+  die(species: BodyKey, shares: readonly number[], options: Parameters<Play['begin']>[1] = {}): void {
     this.to(species, 'lies', 1, options);
     const { name, size } = this.now, line = this.bodies.lineOf(name);
     if (line === null) throw new Error('nobody lies there');
@@ -202,6 +241,6 @@ declare global {
 window.look = { ready: false, play: null };
 void (async () => {
   const play = new Play();
-  await Promise.all([play.bodies.ready(), prepareAnt('worker')]);
+  await prepareAnt('worker');
   window.look = { ready: true, play };
 })();

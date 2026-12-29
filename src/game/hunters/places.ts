@@ -2,18 +2,24 @@
  * WHERE ON THEM WHAT IS: the places to bite and to hold on to (`fight/quarry.ts`), which part of the animal each of them is on, where its own jaws are, and what of it is solid. All of it is told on its joints (`rig.ts`), so it goes
  * wherever they go: whoever holds on to a leg goes with that leg.
  *
- * A PLACE HAS A NUMBER, and that is the same on every phone and on the server, for it follows from this file alone. They run down its left from front to end, up its back, down its right, and then round its legs from the right hind
- * one, four to a leg: so whoever is near by number is near in truth, as `Holds` wants it (nobody holds on within four places of somebody else), and there is room for one on every leg. Number 0 and the last are no places, as with a worm.
+ * A PLACE HAS A NUMBER, and that is the same on every phone and on the server, for it follows from this file alone. They run down its left from front to end, up its back, down its right, where it matters what is under it up its belly, and
+ * then round its legs from the right hind one, four to a leg: so whoever is near by number is near in truth, as `Holds` wants it (nobody holds on within four places of somebody else), and there is room for one on every leg. Number 0 and the
+ * last are no places, as with a worm.
  *
- * THE WEAK SPOT is another one for each, and it takes another way round to get there. The spider's is the soft end of her abdomen: she always turns her face to you, so you have to be past her, after a leap that missed. The beetle's is its
- * waist, between shield and wing cases, where there is no shell: you get at that from the side, when it has charged by, and it opens as it rears.
+ * THE WEAK SPOT is another one for each, and it takes another way round to get there:
+ *   jumping spider   the soft end of her abdomen: she always turns her face to you, so you have to be past her, after a leap that missed.
+ *   stag beetle      its waist, between shield and wing cases, where there is no shell: you get at that from the side, when it has charged by, and it opens as it rears.
+ *   wolf spider      her breast, between her hips. It is under her and out of reach, but for the moment when she rears to frighten you.
+ *   cane spider      her waist, from above: you get up there as long as she is pressed flat.
+ *   ant-mimic        the stalk between her chest and her abdomen, which other spiders hide. From the side one gets at it at any time; when she shows her sign it is bare all round.
+ *   black widow      the red hourglass itself, under the ball. She shows it to you when she drums, and to the sky when she hangs.
  *
  * Pure. The server runs this file.
  */
 import type { Seat } from '../fight/quarry';
 import type { SolidList } from '../ground/solidBox';
 import { set, v3, type Vec3 } from '../vec';
-import type { HunterKey, Zone } from './contract';
+import type { BodyKey, Zone } from './contract';
 import { KINDS } from './kinds';
 import type { Egg, Moves } from './moves';
 
@@ -27,11 +33,11 @@ interface Place {
   readonly zone: Zone;
 }
 
-/** A slice of the trunk: how far ahead it is, cm, which part that is, and which egg it is a slice of, or, where it is none, how wide and high it is there and how high its middle is. */
-type Slice = readonly [z: number, zone: Zone, egg: number | readonly [on: number, wide: number, high: number, middle: number]];
+/** A slice of the trunk: how far ahead it is, cm, which part that is, and which egg it is a slice of, or, where it is none, how wide and high it is there and how high its middle is. And which part its back is, where that is another one. */
+type Slice = readonly [z: number, zone: Zone, egg: number | readonly [on: number, wide: number, high: number, middle: number], above?: Zone];
 
 /** From front to end. */
-const SLICES: Readonly<Record<HunterKey, readonly Slice[]>> = {
+const SLICES: Readonly<Record<BodyKey, readonly Slice[]>> = {
   'jumping-spider': [
     [0.45, 'front', 0], [0.35, 'front', 0], [0.24, 'middle', 0], [0.13, 'middle', 0], [0, 'back', 1], [-0.11, 'back', 1], [-0.215, 'back', 1], [-0.32, 'back', 1], [-0.415, 'weak', 1], [-0.485, 'weak', 1],
   ],
@@ -39,58 +45,94 @@ const SLICES: Readonly<Record<HunterKey, readonly Slice[]>> = {
     [0.72, 'front', 0], [0.6, 'front', 0], [0.49, 'front', 0], [0.37, 'middle', 1], [0.25, 'middle', 1], [0.14, 'middle', 1], [0.02, 'weak', [0, 0.345, 0.2, 0.26]],
     [-0.11, 'back', 2], [-0.23, 'back', 2], [-0.35, 'back', 2], [-0.47, 'back', 2], [-0.59, 'back', 2], [-0.7, 'back', 2],
   ],
+  'wolf-spider': [
+    [1.2, 'front', [0, 0.2, 0.21, 0.33]], [0.98, 'front', 0], [0.76, 'middle', 0], [0.54, 'middle', 0], [0.32, 'middle', 0], [0.04, 'back', 1], [-0.18, 'back', 1], [-0.4, 'back', 1], [-0.62, 'back', 1], [-0.84, 'back', 1], [-1.03, 'back', 1], [-1.17, 'back', 1],
+  ],
+  'cane-spider': [
+    [1.2, 'front', [0, 0.24, 0.17, 0.3]], [1.0, 'front', 0], [0.8, 'middle', 0], [0.6, 'middle', 0], [0.4, 'middle', 0], [0.24, 'middle', [0, 0.3, 0.17, 0.36], 'weak'], [0.05, 'back', 1], [-0.15, 'back', 1], [-0.37, 'back', 1], [-0.59, 'back', 1],
+    [-0.8, 'back', 1], [-0.99, 'back', 1], [-1.14, 'back', 1],
+  ],
+  'ant-mimic': [
+    [0.255, 'front', 0], [0.205, 'front', 0], [0.135, 'middle', 1], [0.085, 'middle', 1], [0.03, 'weak', [0, 0.022, 0.02, 0.108]], [-0.03, 'back', 2], [-0.08, 'back', 2], [-0.135, 'back', 2], [-0.19, 'back', 2], [-0.24, 'back', 2],
+  ],
+  'black-widow': [
+    [0.485, 'front', [0, 0.09, 0.08, 0.195]], [0.4, 'front', 0], [0.31, 'middle', 0], [0.215, 'middle', 0], [0.1, 'back', 1], [0, 'back', 1], [-0.1, 'back', 1], [-0.2, 'back', 1], [-0.3, 'back', 1], [-0.39, 'back', 1], [-0.46, 'back', 1],
+  ],
+};
+/** And what is under it, for those of whom that matters: from end to front. */
+const UNDER: Readonly<Partial<Record<BodyKey, readonly Slice[]>>> = {
+  'wolf-spider': [[-0.7, 'back', 1], [-0.35, 'back', 1], [0, 'back', 1], [0.36, 'weak', 0], [0.56, 'weak', 0], [0.76, 'weak', 0], [0.94, 'weak', 0]],
+  // The red is no thicker than her skin.
+  'black-widow': [[-0.4, 'back', 1], [-0.27, 'weak', [1, 0.14, 0.14, 0.187]], [-0.17, 'weak', [1, 0.14, 0.14, 0.183]], [-0.07, 'weak', [1, 0.14, 0.14, 0.19]], [0.06, 'back', 1]],
 };
 /** Along a leg: which of its pieces, how far along that, a share of it, and how thick it is there, cm. */
-const ON_LEG: Readonly<Record<HunterKey, readonly (readonly [piece: 0 | 1 | 2, along: number, r: number])[]>> = {
+const ON_LEG: Readonly<Record<BodyKey, readonly (readonly [piece: 0 | 1 | 2, along: number, r: number])[]>> = {
   'jumping-spider': [[0, 0.5, 0.045], [1, 0.25, 0.036], [1, 0.8, 0.031], [2, 0.5, 0.019]],
   'stag-beetle': [[0, 0.55, 0.05], [1, 0.25, 0.031], [1, 0.8, 0.045], [2, 0.5, 0.014]],
+  'wolf-spider': [[0, 0.5, 0.105], [1, 0.25, 0.072], [1, 0.8, 0.06], [2, 0.45, 0.037]],
+  'cane-spider': [[0, 0.5, 0.1], [1, 0.25, 0.068], [1, 0.8, 0.056], [2, 0.45, 0.035]],
+  'ant-mimic': [[0, 0.5, 0.0105], [1, 0.25, 0.0068], [1, 0.8, 0.0055], [2, 0.5, 0.004]],
+  'black-widow': [[0, 0.5, 0.032], [1, 0.25, 0.0195], [1, 0.8, 0.0165], [2, 0.5, 0.011]],
 };
 /** On its flank a place is so thick, against how high and how wide it is there; and on its back. */
 const FLANK = [0.92, 0.62] as const, BACK = 0.8;
 
 /** Where its jaws meet somebody: a spot on each of them, on its left, and how far they reach round the middle between the two, cm. */
-const JAWS: Readonly<Record<HunterKey, { readonly on: number; readonly at: readonly [number, number, number]; readonly reach: number }>> = {
+const JAWS: Readonly<Record<BodyKey, { readonly on: number; readonly at: readonly [number, number, number]; readonly reach: number }>> = {
   'jumping-spider': { on: 2, at: [0.03, 0.11, 0.485], reach: 0.15 },
   'stag-beetle': { on: 3, at: [0.2, 0.21, 0.9], reach: 0.24 },
+  'wolf-spider': { on: 2, at: [0.07, 0.12, 1.24], reach: 0.34 },
+  'cane-spider': { on: 2, at: [0.07, 0.1, 1.25], reach: 0.34 },
+  'ant-mimic': { on: 2, at: [0.012, 0.056, 0.272], reach: 0.085 },
+  'black-widow': { on: 2, at: [0.018, 0.095, 0.515], reach: 0.14 },
 };
 /** Its legs as something to walk round and to climb: how thick each piece is at its two ends, cm. */
-const BARS: Readonly<Record<HunterKey, readonly (readonly [number, number])[]>> = {
+const BARS: Readonly<Record<BodyKey, readonly (readonly [number, number])[]>> = {
   'jumping-spider': [[0.04, 0.036], [0.034, 0.026], [0.02, 0.014]],
   'stag-beetle': [[0.04, 0.04], [0.026, 0.045], [0.014, 0.011]],
+  'wolf-spider': [[0.095, 0.082], [0.074, 0.052], [0.043, 0.026]],
+  'cane-spider': [[0.095, 0.076], [0.07, 0.048], [0.04, 0.026]],
+  'ant-mimic': [[0.0095, 0.0072], [0.0066, 0.0048], [0.0042, 0.0028]],
+  'black-widow': [[0.03, 0.021], [0.02, 0.0145], [0.0125, 0.0075]],
 };
 
 /** How wide and high an egg is so far ahead, as a share of what it is at its thickest. */
 const roundAt = ({ at, r }: Egg, z: number): number => Math.sqrt(Math.max(0, 1 - ((z - at[2]) / r[2]) ** 2));
 
-function placesOn(key: HunterKey): readonly Place[] {
-  const { eggs, legs } = KINDS[key], slices = SLICES[key].map(([z, zone, of]) => {
-    if (typeof of !== 'number') return { z, zone, on: of[0], wide: of[1], high: of[2], middle: of[3] };
+function placesOn(key: BodyKey): readonly Place[] {
+  const { eggs, legs } = KINDS[key], cut = ([z, zone, of, above = zone]: Slice) => {
+    if (typeof of !== 'number') return { z, zone, above, on: of[0], wide: of[1], high: of[2], middle: of[3] };
     const egg = eggs[of], s = roundAt(egg, z);
-    return { z, zone, on: egg.on, wide: egg.r[0] * s, high: egg.r[1] * s, middle: egg.at[1] };
-  });
+    return { z, zone, above, on: egg.on, wide: egg.r[0] * s, high: egg.r[1] * s, middle: egg.at[1] };
+  }, slices = SLICES[key].map(cut);
   const flank = (side: number): Place[] => slices.map(({ z, zone, on, wide, high, middle }) => {
     const r = Math.min(high * FLANK[0], wide * FLANK[1]);
     return { on, at: [side * (wide - r), middle, z], own: false, r, zone };
   });
-  const back = slices.map(({ z, zone, on, wide, high, middle }): Place => {
+  const back = slices.map(({ z, above: zone, on, wide, high, middle }): Place => {
     const r = Math.min(high, wide) * BACK;
     return { on, at: [0, middle + high - r, z], own: false, r, zone };
   }).reverse();
+  const under = (UNDER[key] ?? []).map(cut).map(({ z, zone, on, wide, high, middle }): Place => {
+    const r = Math.min(high, wide) * BACK;
+    return { on, at: [0, middle - high + r, z], own: false, r, zone };
+  });
   // Right hind, right front, left front, left hind: `legs` has them by pairs, the left one first.
   const pairs = legs.length / 2, round = [...Array.from({ length: pairs }, (_, p) => (pairs - 1 - p) * 2 + 1), ...Array.from({ length: pairs }, (_, p) => p * 2)];
   const limbs = round.flatMap((i) => ON_LEG[key].map(([piece, along, r]): Place => ({ on: legs[i].joint + piece, at: [0, 0, along * legs[i].long[piece]], own: true, r, zone: 'legs' })));
-  return Object.freeze([...flank(1), ...back, ...flank(-1), ...limbs]);
+  return Object.freeze([...flank(1), ...back, ...flank(-1), ...under, ...limbs]);
 }
 
-const ALL: Readonly<Record<HunterKey, readonly Place[]>> = { 'jumping-spider': placesOn('jumping-spider'), 'stag-beetle': placesOn('stag-beetle') };
+const forAll = <T>(of: (key: BodyKey) => T): Readonly<Record<BodyKey, T>> => Object.freeze(Object.fromEntries((Object.keys(KINDS) as BodyKey[]).map((key) => [key, of(key)])) as Record<BodyKey, T>);
+const ALL = forAll(placesOn);
 
 /** How many places there are on one of them, the two at the ends that are none among them: for `PLACES` in `fight/prey.ts`, by which the host checks a bite. */
-export const PLACES_ON: Readonly<Record<HunterKey, number>> = Object.freeze({ 'jumping-spider': ALL['jumping-spider'].length + 2, 'stag-beetle': ALL['stag-beetle'].length + 2 });
+export const PLACES_ON = forAll((key) => ALL[key].length + 2);
 
-export const isPlace = (key: HunterKey, place: number): boolean => Number.isInteger(place) && place >= 1 && place <= ALL[key].length;
+export const isPlace = (key: BodyKey, place: number): boolean => Number.isInteger(place) && place >= 1 && place <= ALL[key].length;
 
 /** Which part of it that place is on. What is no place counts as the one next to it. */
-export const zoneOf = (key: HunterKey, place: number): Zone => ALL[key][Math.min(ALL[key].length, Math.max(1, Math.round(place) || 1)) - 1].zone;
+export const zoneOf = (key: BodyKey, place: number): Zone => ALL[key][Math.min(ALL[key].length, Math.max(1, Math.round(place) || 1)) - 1].zone;
 
 const spot = new Float64Array(3), a = v3(), b = v3();
 
@@ -109,7 +151,7 @@ export function layPlaces(moves: Moves, into: Float64Array): void {
   }
 }
 /** As many numbers as that takes. */
-export const roomFor = (key: HunterKey): Float64Array => new Float64Array(ALL[key].length * 4);
+export const roomFor = (key: BodyKey): Float64Array => new Float64Array(ALL[key].length * 4);
 
 /** How a place is now, with where they all are (`layPlaces`). */
 export function seatAt(moves: Moves, laid: Float64Array, place: number, out: Seat): boolean {

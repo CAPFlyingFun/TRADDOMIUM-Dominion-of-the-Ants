@@ -119,6 +119,9 @@ export interface WorldSettings {
   readonly wildFlies: number;
   readonly wildSpiders: number;
   readonly wildBeetles: number;
+  readonly wildWolves: number;
+  readonly wildCanes: number;
+  readonly wildMimics: number;
   readonly wildWait: number;
   /**
    * 1 or 0, for custom rooms and private servers one day (Joshua, 2026-12-26). `requireTutorial`: whoever is new hatches in the
@@ -226,6 +229,9 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('wild', 'wildFlies', 'How many flies', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildSpiders', 'How many jumping spiders', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildBeetles', 'How many stag beetles', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildWolves', 'How many wolf spiders', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildCanes', 'How many cane spiders', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildMimics', 'How many ant mimics', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildWait', 'Respawn time', '×', creatures.world.wait, 0.1, 10, 0.1, true),
   spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
   spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),

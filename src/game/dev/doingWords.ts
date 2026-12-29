@@ -2,6 +2,7 @@
  * WHAT AN ANIMAL IS AT, IN WORDS, for whoever watches them and wants to say what is wrong with it (Settings → DEV, "Show what animals are at"): what it is, how hungry, and what it is doing with whom.
  *
  *   Jumping spider · level 12 · hungry · stalks a housefly
+ *   Housefly · level 3 · eats at a dead worm
  *
  * IT SAYS WHAT WHOEVER HAS IT LIVE GOES BY, and nothing it doesn't know: of a spider or a beetle what its mind says (`hunters/`), of an aphid, a worm or a fly what the engine has it do. Over a meal nothing is said of its hunger, for that is
  * just going away.
@@ -10,9 +11,13 @@
  */
 import type { Behaviour } from '../../engine/creatures/state';
 import { matePartsOf } from '../colony/contract';
+import { FOODS as OFFERED } from '../forage/foods';
 import { guardPartsOf } from '../guard/contract';
-import type { Act } from '../hunters/contract';
+import { isPiece } from '../harvest/contract';
+import { RUSHES, SIGNS } from '../hunters/acts';
+import type { Act, HunterKey } from '../hunters/contract';
 import type { Doing } from '../hunters/mind/contract';
+import type { Meal } from '../insects/Meals';
 import { insectParts, sortOf } from '../life/names';
 import { CREATURES, isCreature, type CreatureKey } from '../wild/species';
 import { habitsFor, isFood, type FoodWord } from '../wildlife/habits';
@@ -52,11 +57,14 @@ export function hungerWords(hunger: number, { seeks, risks }: { readonly seeks: 
   return hunger < ALL ? 'very hungry' : 'starving';
 }
 
+/** What comes after its sign, for while it gives that. */
+const COMES: Readonly<Partial<Record<Act, readonly [string, string]>>> = {
+  leaps: ['about to leap at *', 'about to leap'], charges: ['about to charge at *', 'about to charge'], darts: ['about to dart at *', 'about to dart'], lunges: ['about to lunge at *', 'about to lunge'],
+};
 /** What it does to somebody, and what it is at when nobody knows to whom. */
 const ACTS: Readonly<Partial<Record<Act, readonly [string, string]>>> = {
-  watches: ['watches *', 'watches'], creeps: ['stalks *', 'stalks'], crouches: ['about to leap at *', 'about to leap'], leaps: ['leaps at *', 'leaps'], bites: ['bites *', 'bites'],
-  rears: ['about to charge at *', 'about to charge'], charges: ['charges at *', 'charges'], clamps: ['holds * in its jaws', 'clamps its jaws'], tosses: ['tosses * away', 'tosses'], shakes: ['shakes * off', 'shakes itself'],
-  grabs: ['grabs *', 'grabs'], flattens: ['about to dart at *', 'about to dart'], darts: ['darts at *', 'darts'], lunges: ['lunges at *', 'lunges'],
+  watches: ['watches *', 'watches'], creeps: ['stalks *', 'stalks'], leaps: ['leaps at *', 'leaps'], bites: ['bites *', 'bites'], charges: ['charges at *', 'charges'], clamps: ['holds * in its jaws', 'clamps its jaws'], tosses: ['tosses * away', 'tosses'], shakes: ['shakes * off', 'shakes itself'],
+  grabs: ['grabs *', 'grabs'], darts: ['darts at *', 'darts'], lunges: ['lunges at *', 'lunges'],
   flinches: ['was bitten', 'was bitten'], staggers: ['out of breath', 'out of breath'], dies: ['dies', 'dies'], lies: ['dead', 'dead'], sleeps: ['knocked out', 'knocked out'],
 };
 /** While it only stands or walks: what for. */
@@ -66,8 +74,8 @@ const DOES: Readonly<Record<Exclude<Doing, 'about'>, readonly [string, string]>>
 const said = ([with_, without]: readonly [string, string], whom: string): string => (whom === '' ? without : with_.replace('*', whom));
 
 /** One that fights back, by its act and what its mind says besides. `whom`: in words, or ''. */
-export function hunterWords(act: Act, doing: Doing, whom: string): string {
-  const does = ACTS[act];
+export function hunterWords(species: HunterKey, act: Act, doing: Doing, whom: string): string {
+  const does = act === SIGNS[species] ? COMES[RUSHES[species]] : ACTS[act];
   if (does !== undefined) return said(does, whom);
   if (doing !== 'about') return said(DOES[doing], whom);
   return act === 'walks' ? 'goes about' : 'sits still';
@@ -77,10 +85,20 @@ const SMALL: Readonly<Record<Behaviour, string>> = {
   idle: 'sits still', wander: 'goes about', feed: 'eats', rest: 'rests', flee: 'gets away', burrow: 'digs itself in', surface: 'out on the ground', takeoff: 'takes off', fly: 'flies', hover: 'hovers', land: 'lands', defend: 'defends itself', attack: 'attacks',
 };
 
-/** One the engine has live. Who eats one thing only, eats that. */
-export function smallWords(species: CreatureKey, behaviour: Behaviour): string {
-  const eats = Object.keys(habitsFor(species)?.eats ?? {});
-  return behaviour === 'feed' && eats.length === 1 && isFood(eats[0]) ? `eats ${FOODS[eats[0]]}` : SMALL[behaviour];
+/** Something that lies there dead, as short as its meat is called: `a dead worm`. */
+function deadWords(name: string | null): string {
+  const species = insectParts(name ?? '')?.species ?? '';
+  if (isPiece(name)) return 'a piece of meat';
+  return isCreature(species) ? `a dead ${(CREATURES[species].meat?.name.replace(/ meat$/, '') ?? CREATURES[species].name).toLowerCase()}` : FOODS.carrion;
+}
+
+/** One the engine has live. `at`: what it eats or sits at, and whose that is (`insects/Meals.ts`). Who eats one thing only, eats that. */
+export function smallWords(species: CreatureKey, behaviour: Behaviour, { what, of }: Pick<Meal, 'what' | 'of'> = { what: null, of: null }): string {
+  const eats = Object.keys(habitsFor(species)?.eats ?? {}), isEating = behaviour === 'feed', food = what ?? (isEating && eats.length === 1 && isFood(eats[0]) ? eats[0] : null);
+  if (food === 'carrion') return `${isEating ? 'eats' : behaviour === 'rest' ? 'rests' : 'sits'} at ${deadWords(of)}`;
+  if (!isEating || food === null) return SMALL[behaviour];
+  // What aphids have left on a leaf or a stem is sap as well, and has a name of its own.
+  return `eats ${food === 'sap' && OFFERED.honeydew.plants.includes(of?.split(':')[0] ?? '') ? OFFERED.honeydew.name : FOODS[food]}`;
 }
 
 /** All of it, in one line or in two: what is empty is left out. `called`: `Jumping spider · level 12`. */

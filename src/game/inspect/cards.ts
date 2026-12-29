@@ -61,14 +61,14 @@ export function pointsWords(points: Points): string {
 const NOTHING = { beside: '', latin: false, level: '', what: '', health: null, says: '' } as const;
 const row = (icon: Row['icon'], words: string): readonly Row[] => (words === '' ? [] : [{ icon, words }]);
 
-function wildCard({ who, health }: WildFacts, known: boolean): Card {
+function wildCard({ who, health, doing = '' }: WildFacts, known: boolean): Card {
   const { species, level, wild, size } = who, { name, latin, ways, says, ready, xp, torpor: { tameable } } = CREATURES[species], lengths = lengthsOf(species), mm = size * lengths.mean;
   const about = { ...NOTHING, name, beside: latin ?? (isCreatureId(species) ? CREATURE_SPECIES[species].scientificName : ''), latin: true, level: `Level ${level}` };
   if (!known) return { ...about, rows: row('size', `${capital(aboutMm(mm))} long`) };
   return {
     ...about, health, says,
     rows: [
-      ...row('size', `${mmWords(mm)} long, ${rankWords(rankOf(mm, lengths))}`), ...row('points', pointsWords(wild)), ...row(ways, WAYS[ways]),
+      ...row('size', `${mmWords(mm)} long, ${rankWords(rankOf(mm, lengths))}`), ...row('doing', capital(doing)), ...row('points', pointsWords(wild)), ...row(ways, WAYS[ways]),
       // Bringing one down teaches something as soon as the game can do it.
       ...row('can', ready && xp !== null ? 'Can be fought, then eaten or carried' : 'Can’t be fought, eaten or carried yet'),
       ...(tameable ? row('later', 'Can be won over later') : []),

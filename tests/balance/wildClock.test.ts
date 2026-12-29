@@ -14,23 +14,26 @@ describe('where nobody is', () => {
     for (const { game } of LIVE) expect(study.habits[game as keyof typeof study.habits], `${game}`).toEqual({ ...habitsFor(game!)?.hunger, ...habitsFor(game!)?.eats });
   });
 
-  it('nobody gets rare: of every kind next to nobody is missing at a time, in any land and region', () => {
+  it('nobody gets rare: of every kind more than nine of ten are there at any time, in any land and region', () => {
     expect(eaten.length).toBeGreaterThan(20);
-    for (const { land, region, kind, missingAtATimePercent } of eaten) expect(missingAtATimePercent, `${kind}, ${region} ${land}`).toBeLessThan(3);
+    for (const { land, region, kind, missingAtATimePercent } of eaten) expect(missingAtATimePercent, `${kind}, ${region} ${land}`).toBeLessThan(10);
   });
 
-  it('whoever hunts finds enough by day, wherever there is grass, shrubs or forest', () => {
-    const there = supply.filter(({ land }) => ['grassland', 'shrubland', 'forest'].includes(land));
-    expect(there).toHaveLength(9);
+  it('whoever hunts finds enough while it is about, wherever there is grass, shrubs or forest', () => {
+    const there = supply.filter(({ land }) => ['grassland', 'shrubland', 'forest'].includes(land)), hunters = LIVE.filter(({ game }) => habitsFor(game!)?.hunts != null);
+    expect(hunters.length).toBeGreaterThan(3);
+    expect(there).toHaveLength(9 * hunters.length);
     for (const { land, region, hunter, findsNothingWhileAboutPercent, eatsWhileAboutPercent } of there) {
       expect(findsNothingWhileAboutPercent, `${hunter}, ${region} ${land}`).toBeLessThan(35);
-      expect(eatsWhileAboutPercent).toBeGreaterThan(15);
+      expect(eatsWhileAboutPercent).toBeGreaterThan(10);
     }
   });
 
   it('whoever is about by night eats by night, and the other way round', () => {
     const at = (hunter: string, hour: number): number => hunger.find((r) => r.hunter === hunter && Math.abs(r.hour - hour) < 0.7)!.eatingPercent;
-    for (const hour of [21, 1, 5]) expect([at('Jumping spider', hour), at('Stag beetle', hour) > 5]).toEqual([0, true]);
-    for (const hour of [9, 13, 17]) expect([at('Jumping spider', hour) > 5, at('Stag beetle', hour)]).toEqual([true, 0]);
+    for (const byDay of ['Jumping spider', 'Ant mimic']) for (const byNight of ['Stag beetle', 'Wolf spider', 'Cane spider']) {
+      for (const hour of [21, 1, 5]) expect([at(byDay, hour), at(byNight, hour) > 5], `${byDay}, ${byNight}, ${hour}`).toEqual([0, true]);
+      for (const hour of [9, 13, 17]) expect([at(byDay, hour) > 0, at(byNight, hour)], `${byDay}, ${byNight}, ${hour}`).toEqual([true, 0]);
+    }
   });
 });

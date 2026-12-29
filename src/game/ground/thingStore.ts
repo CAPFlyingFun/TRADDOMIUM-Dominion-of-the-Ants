@@ -8,11 +8,12 @@
  *
  * Pure.
  */
+import { world, type WorldPoint } from '../../engine/world/coords';
 import { layOut, loadOf, piecesFrom, type Load, type Place } from './load';
 import { SCRAPS, SCRAP_THICK } from './scraps';
 import { plateOf, SolidList } from './solidBox';
 import type { Solid, SurfaceKind } from './surface';
-import { addressOf, type ThingAddress } from './thingName';
+import { addressOf, nameOf, type ThingAddress } from './thingName';
 import {
   AT_EXTRA, AT_FOOT, AT_LOOK, BALL, BITS, CLASSES, CRUMBS, GONE, LOOK, SCRAP, SHOOTS, STICK, STICK_TAPER, STRIDE, type SquareOfThings, type ThingMaker,
 } from './things';
@@ -36,6 +37,13 @@ export interface Laid {
   readonly at: Place;
   readonly square: SquareOfThings;
   readonly solids: SolidList;
+}
+
+/** Where the middle of one is, and how long it is, cm. */
+export interface DeadLeaf {
+  readonly name: string;
+  readonly at: WorldPoint;
+  readonly long: number;
 }
 
 const key = (ix: number, iz: number): number => (ix + 16_777_216) * 33_554_432 + (iz + 16_777_216);
@@ -124,6 +132,21 @@ export class ThingStore {
 
   get lying(): ReadonlyMap<string, Laid> {
     return this.laid;
+  }
+
+  /** The scraps of dead leaves that nature has laid within so many cm of there: only the bigger ones, one to three and a half cm long. */
+  *leaves(at: WorldPoint, within: number): Generator<DeadLeaf> {
+    const span = CLASSES[BITS].pitch * CLASSES[BITS].places;
+    for (let iz = Math.floor((at.wz - within) / span); iz <= Math.floor((at.wz + within) / span); iz += 1) {
+      for (let ix = Math.floor((at.wx - within) / span); ix <= Math.floor((at.wx + within) / span); ix += 1) {
+        const { x, z, count, form, data } = this.square(BITS, ix, iz);
+        for (let i = 0; i < count; i += 1) {
+          const o = i * STRIDE, wx = x + data[o + 9], wz = z + data[o + 11];
+          if (form[i] === GONE || data[o + AT_LOOK] !== LOOK.leaf || Math.hypot(wx - at.wx, wz - at.wz) > within) continue;
+          yield { name: nameOf(BITS, ix, iz, i), at: world(wx, wz), long: data[o + AT_EXTRA] };
+        }
+      }
+    }
   }
 
   /** Everything to climb whose box touches this one. */

@@ -114,7 +114,9 @@ export class CreatureCard {
     this.health.hidden = health === null;
     if (health !== null) {
       this.bar.style.transform = `scaleX(${(health.most <= 0 ? 0 : Math.min(1, Math.max(0, health.left / health.most))).toFixed(3)})`;
-      say(this.points, `${Math.ceil(health.left)} / ${Math.round(health.most)}`);
+      // Never more than there can be: most of them have so many points and a bit.
+      const most = Math.round(health.most);
+      say(this.points, `${Math.min(most, Math.ceil(health.left))} / ${most}`);
     }
     if (was !== null && was.rows.length === rows.length && was.rows.every((r, i) => r.icon === rows[i].icon && r.words === rows[i].words)) return (was.health === null) !== (health === null) || was.says !== says;
     this.rows.replaceChildren(...rows.map(({ icon, words }) => {

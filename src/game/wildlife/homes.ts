@@ -1,5 +1,5 @@
 /**
- * WHERE EACH OF THEM LIVES, of all whom the game itself puts on the island: the jumping spider and the stag beetle so far, and every kind that is still to come. Aphids, earthworms and flies are placed by the engine
+ * WHERE EACH OF THEM LIVES, of all whom the game itself puts on the island: the spiders and the stag beetle so far, and every kind that is still to come. Aphids, earthworms and flies are placed by the engine
  * (`engine/creatures/population.ts`).
  *
  * A HOME IS THE MIDDLE OF SOMEBODY'S OWN PLACE, and has the number of a seat: the 3rd in this square of 16 m is `i:jumping-spider:12.-7.3` (`life/names.ts`), for good, in every save. It follows from the seed, the square and the number, and

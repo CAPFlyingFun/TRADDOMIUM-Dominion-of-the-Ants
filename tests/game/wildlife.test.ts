@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
-import { HABITAT_KINDS } from '../../src/engine/world/habitat';
+import { HABITAT_KINDS, type HabitatKind } from '../../src/engine/world/habitat';
 import { CELL_SPAN, cellAt, cellCentre, type ObjectCellId } from '../../src/engine/world/objects/cells';
 import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import ours from '../../src/game/data/wildlife-ours.json';
@@ -10,7 +10,7 @@ import workbook from '../../src/game/data/wildlife.json';
 import { MATERIALS } from '../../src/game/ground/materials';
 import { NESTS } from '../../src/game/nest/catalog';
 import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
-import { CREATURES } from '../../src/game/wild/species';
+import { CREATURE_KEYS, CREATURES } from '../../src/game/wild/species';
 import { Budget, nearestOf } from '../../src/game/wildlife/budget';
 import { castOf, chosen, patchOf } from '../../src/game/wildlife/cast';
 import { perHectareAt, timesIn } from '../../src/game/wildlife/density';
@@ -98,8 +98,9 @@ describe('what the workbook says', () => {
 describe('what is ours beside it', () => {
   const said = Object.entries(ours.kinds) as [string, { readonly on?: boolean; readonly lengthMm?: readonly number[]; readonly times?: number }][];
 
-  it('has the game’s five animals switched on, and nobody else', () => {
-    expect(LIVE.map((k) => k.game).sort()).toEqual(['aphid', 'earthworm', 'housefly', 'jumping-spider', 'stag-beetle']);
+  it('has the animals of the game switched on, and nobody else', () => {
+    expect(LIVE.map((k) => k.game).sort()).toEqual([...CREATURE_KEYS].sort());
+    expect(LIVE.map((k) => k.game).sort()).toEqual(['ant-mimic', 'aphid', 'cane-spider', 'earthworm', 'housefly', 'jumping-spider', 'stag-beetle', 'wolf-spider']);
     for (const k of LIVE) {
       expect(Object.keys(CREATURES)).toContain(k.game);
       expect(Object.keys(DEFAULT_SETTINGS)).toContain(k.setting);
@@ -143,6 +144,9 @@ describe('what is ours beside it', () => {
     expect(many({ wildMany: 2 })).toEqual([2, 2, 2, 2]);
     expect(many({ wildPredators: 3 })).toEqual([3, 1, 1, 3]);
     expect(many({ wildMany: 2, wildPredators: 0.5, wildSpiders: 1.5, wildBeetles: 0 })).toEqual([1.5, 0, 2, 1]);
+    // Everybody has a setting of its own, and it says something of nobody else.
+    expect(new Set(LIVE.map((k) => k.setting)).size).toBe(LIVE.length);
+    for (const k of LIVE) expect(LIVE.filter((o) => manyOf(o, set({ [k.setting as keyof WorldSettings]: 0 })) === 0), k.id).toEqual([k]);
     // How likely one is to begin a fight is no number of animals.
     expect(many({ wildAggression: 3 })).toEqual([1, 1, 1, 1]);
     expect([mostOf(worm, set({})), mostOf(worm, set({ wildWorms: 0.1 })), mostOf(worm, set({ wildWorms: 0 })), mostOf(spider, set({}))]).toEqual([3, 1, 0, Infinity]);
@@ -443,16 +447,16 @@ describe('how many are awake at once', () => {
     expect(budget.all).toBe(20);
   });
 
-  it('are all of them as long as there are no more than so many, as with the five the game has', () => {
+  it('are all of them as long as there are no more than so many, as with those the game has', () => {
     const budget = new Budget();
     expect(budget.most).toBe(AWAKE);
     expect(AWAKE).toBeGreaterThanOrEqual(50);
-    // Within 5 m there are at the most as many aphids, worms and flies as may be awake of each, and in the fullest bit of land in a hard region so many spiders and beetles.
-    const within = Math.PI * 25 / 10_000, fullest = (k: Kind): number => Math.max(...HABITAT_KINDS.map((l) => k.perHectare[l])) * Math.max(1, ...Object.values(k.regions).map((t) => t ?? 1)) * (k.hunts ? 2 : 1) * within;
-    expect(14 + 3 + 5 + 3 * (fullest(spider) + fullest(beetle))).toBeLessThan(AWAKE);
+    // Within 6 m there are at the most as many aphids, worms and flies as may be awake of each, and on the fullest land of a hard region so many of those that fight back. Twice that would still do.
+    const within = Math.PI * 36 / 10_000, fights = LIVE.filter((k) => k.most === Infinity), inHard = (k: Kind, l: HabitatKind): number => k.perHectare[l] * Math.max(1, ...Object.values(k.regions).map((t) => t ?? 1)) * (k.hunts ? 2 : 1) * within;
+    expect(14 + 3 + 5 + 2 * Math.max(...HABITAT_KINDS.map((l) => fights.reduce((sum, k) => sum + inHard(k, l), 0)))).toBeLessThan(AWAKE);
     for (const k of LIVE) {
-      const far = Array.from({ length: 10 }, (_, i) => i * 40);
-      expect(budget.room(k, far)).toBe(10);
+      const far = Array.from({ length: 7 }, (_, i) => i * 40);
+      expect(budget.room(k, far)).toBe(7);
     }
   });
 });

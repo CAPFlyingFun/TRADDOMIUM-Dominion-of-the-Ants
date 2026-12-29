@@ -14,10 +14,11 @@
  *   guards    she stands between it and whoever she goes with, who is the first in the list that is no guardian, and bites it from there as guardians do. It can't walk through her (`mind/bars.ts`)
  *   waits     she stands there and does nothing
  *
- * EVERY FIGHT IS WITH ONE THAT HAS DECIDED TO FIGHT (`DECIDED`). In the game a spider goes for three of ten she meets and a beetle for one of twenty who stand before it, and they let the others be (`aggression` in `data/habits.json`).
+ * EVERY FIGHT IS WITH ONE THAT HAS DECIDED TO FIGHT (`DECIDED`), if it isn't said otherwise (`asLived`). In the game each lets most of those it meets be (`aggression` in `data/habits.json`), and some of them run away as soon as somebody bites them
+ * (`defends`).
  *
  * WHAT THE HOST DOES is done here in a few lines (`Fight`): a bite takes 12 points, times her jaws, times what it counts for on that part of it (`zones` in `data/hunters.json`). The `armor` in `data/creatures.json` is not counted: the zones are
- * its shell.
+ * its shell. WHICH PART THAT IS goes by how it holds itself in that moment (`placesOf`): the breast of a wolf spider is only to be had while she rears.
  *
  * Pure.
  */
@@ -32,10 +33,10 @@ import { levelOf, MARCH, RUSH } from '../../src/game/ants/paces';
 import { spend } from '../../src/game/ants/stamina';
 import { biteOf, HELP } from '../../src/game/fight/prey';
 import { newHit, type SurfaceWorld } from '../../src/game/ground/surface';
-import { HUNTERS } from '../../src/game/hunters/acts';
-import type { HunterKey, Zone } from '../../src/game/hunters/contract';
+import { HUNTER_KEYS, HUNTERS, RUSHES, SIGNS } from '../../src/game/hunters/acts';
+import type { Act, HunterKey, Moved, Zone } from '../../src/game/hunters/contract';
 import { Floor } from '../../src/game/hunters/feet';
-import { KINDS } from '../../src/game/hunters/kinds';
+import { KINDS, SCALES } from '../../src/game/hunters/kinds';
 import type { Around, Bar, Blow, HunterStats, Somebody } from '../../src/game/hunters/mind/contract';
 import type { Mind } from '../../src/game/hunters/mind/Mind';
 import { mindOf } from '../../src/game/hunters/mind/make';
@@ -49,6 +50,7 @@ import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { set, v3 } from '../../src/game/vec';
 import { statsOf } from '../../src/game/wild/numbers';
 import { CREATURES } from '../../src/game/wild/species';
+import { decided, lightFor } from '../../tests/game/hunterMindRig';
 
 export type Plays = 'stands' | 'goes' | 'circles' | 'dodges' | 'runs' | 'guards' | 'waits';
 
@@ -64,6 +66,8 @@ export interface Role {
   readonly holds?: boolean;
   /** How far off she begins, cm. */
   readonly from?: number;
+  /** One who runs has bitten it before. Else it may have no reason to go for her. */
+  readonly provokes?: boolean;
   /** What she has put into her stats (`life/points.ts`). Left out: she is of level 1. */
   readonly points?: Points;
 }
@@ -80,6 +84,9 @@ export interface FightOptions {
   readonly times?: Readonly<Partial<Record<AttackId, number>>>;
   /** What if no blow took more than this share of all the health she can have. */
   readonly mostOfHers?: number;
+  /** It hasn't decided to fight: whoever bites it, it may as well get away from, as often as in the game (`defends` in `data/habits.json`). */
+  readonly asLived?: boolean;
+  /** How light it is, 0..1. Left out: it is its time of day. */
   readonly light?: number;
   /** Frames a second. */
   readonly fps?: number;
@@ -127,33 +134,53 @@ export const FLAT: SurfaceWorld = {
   },
 };
 
-/** Where on one of them there is something to bite, as it stands: x to its left, y up, z ahead, how thick, and which part. */
-interface Places { readonly laid: Float64Array; readonly zones: readonly Zone[] }
-const PLACES = new Map<HunterKey, Places>();
-function placesOf(species: HunterKey): Places {
-  let known = PLACES.get(species);
+/** Where on one of them there is something to bite, as it holds itself in one moment, in the measures of its plan: x to its left, y up, z ahead, how thick, and which part. `wide`: how far from its middle the last of that is. */
+interface Places { readonly laid: Float64Array; readonly zones: readonly Zone[]; readonly wide: number }
+const PLACES = new Map<string, Places>();
+/** An act that has an end is looked at in so many moments, and one that has none after a second. s: a step of its body. */
+const MOMENTS = 8, FRAME = 1 / 60;
+function placesOf({ species, act, along }: Moved<HunterKey>): Places {
+  const lasts = HUNTERS[species].acts[act] ?? 0, nameOf = (moment: number): string => `${species} ${act} ${moment}`, now = nameOf(lasts === 0 ? 0 : Math.min(MOMENTS - 1, Math.floor(along * MOMENTS)));
+  const known = PLACES.get(now);
   if (known !== undefined) return known;
-  const moves = new Moves(KINDS[species], `i:${species}:1.2.0`, 1), floor = new Floor(FLAT);
-  for (let i = 1; i <= 60; i += 1) moves.step({ name: '', species, size: 1, at: world(0, 0), height: 0, up: v3(0, 1, 0), forward: v3(0, 0, 1), speed: 0, act: 'stands', since: i / 60, along: 0, looks: null, weary: 0 }, floor, 1 / 60);
-  const laid = roomFor(species);
-  layPlaces(moves, laid);
-  PLACES.set(species, known = { laid, zones: Array.from({ length: laid.length / 4 }, (_, i) => zoneOf(species, i + 1)) });
-  return known;
+  const moves = new Moves(KINDS[species], `i:${species}:1.2.0`, 1), floor = new Floor(FLAT), none = roomFor(species), zones = Array.from({ length: none.length / 4 }, (_, i) => zoneOf(species, i + 1));
+  let since = 0;
+  const goesOn = (what: Act, until: number, end: number): void => {
+    for (; since < until; since += FRAME) moves.step({ name: '', species, size: 1, at: world(0, 0), height: 0, up: v3(0, 1, 0), forward: v3(0, 0, 1), speed: 0, act: what, since, along: end === 0 ? 0 : since / end, looks: null, weary: what === 'staggers' ? 1 : 0 }, floor, FRAME);
+  };
+  goesOn('stands', 1, 0);
+  since = 0;
+  for (let moment = 0; moment < (lasts === 0 ? 1 : MOMENTS); moment += 1) {
+    goesOn(act, lasts === 0 ? 1 : ((moment + 0.5) / MOMENTS) * lasts, lasts);
+    const laid = roomFor(species);
+    layPlaces(moves, laid);
+    PLACES.set(nameOf(moment), { laid, zones, wide: zones.reduce((most, _, i) => Math.max(most, Math.hypot(laid[i * 4], laid[i * 4 + 2]) + laid[i * 4 + 3]), 0) });
+  }
+  return PLACES.get(now) as Places;
 }
 
-/** Where to be to bite its weak spot, at its mean size: x aside, z ahead, cm; how wide to go round it; and how near to go to bite whatever is nearest. */
-const SPOTS: Readonly<Record<HunterKey, { readonly at: readonly (readonly [number, number])[]; readonly round: number; readonly near: number }>> = {
-  'jumping-spider': { at: [[0, -0.95]], round: 0.75, near: 1.05 },
+/** Where to go, at its mean size. `at`: where to be to bite its weak spot, x aside, z ahead, cm, and `open`: only while it can do nothing, for else it turns after her. Left out: nobody gets at that from beside it, and she bites whatever is nearest.
+ *  How wide to go round it for that; and how near to go to bite whatever is nearest. */
+const SPOTS: Readonly<Record<HunterKey, { readonly at?: readonly (readonly [number, number])[]; readonly open?: boolean; readonly round: number; readonly near: number }>> = {
+  'jumping-spider': { at: [[0, -0.95]], open: true, round: 0.75, near: 1.05 },
+  // It turns so slowly that its side is always open.
   'stag-beetle': { at: [[0.82, 0], [-0.82, 0]], round: 0.85, near: 1.2 },
+  'wolf-spider': { round: 0.8, near: 1 },
+  'cane-spider': { round: 1.2, near: 1.5 },
+  'ant-mimic': { at: [[0.3, 0.03], [-0.3, 0.03]], open: true, round: 0.32, near: 0.6 },
 };
-/** What it is at when it has missed, or is out of breath, or was bitten: now one can get at it. */
-const OPEN = new Set(['lands', 'stands', 'staggers', 'flinches']);
+/** What it is at when it has missed, or is out of breath, or was bitten, or has got hold of somebody else: now one can get at it. And when it is after nobody. */
+const OPEN: ReadonlySet<Act> = new Set<Act>(['lands', 'stands', 'staggers', 'flinches', 'grabs']);
 /** The acts that say what comes, and those that belong to what then comes. */
-const SIGNS = new Set(['crouches', 'rears', 'shakes']), COMES = new Set(['crouches', 'leaps', 'rears', 'charges', 'shakes']);
-/** She sees it coming when it is no farther off than this, cm. Seconds she needs for that, between so long and so long. */
-const MINDS_IT = 9, REACTS = [0.3, 0.5] as const;
+const SIGN: ReadonlySet<Act> = new Set<Act>(['shakes', ...HUNTER_KEYS.map((key) => SIGNS[key])]), COMES: ReadonlySet<Act> = new Set<Act>([...SIGN, ...HUNTER_KEYS.map((key) => RUSHES[key])]);
+/** She minds what is coming when it is no farther off than this, cm, and that many times as far as it gives its sign from. Seconds she needs for that, between so long and so long. */
+const MINDS_IT = 9, AND_MORE = 1.3, REACTS = [0.3, 0.5] as const;
 /** How far she steps aside, cm. */
 const ASIDE = 2;
+/** Whoever is no farther off than so many times as near as one goes to bite it is right at it. */
+const NEAR_IT = 2.1;
+/** cm. Whoever knows of its weak spot bites past a leg that is nearer to her jaws than that by no more than this: half a step, and a turn of her head. Past its trunk she can't, but for what a turn of her head makes. */
+const PAST_LEG = 0.3, PAST_REST = 0.05;
 /** With less breath than the first she bites only while it is open. With less than the second she keeps so far off, cm, until she has the third, 0..1. */
 const SAVES = 0.5, TIRED = 0.1, AWAY = 8, FRESH = 0.22;
 /** cm: how near to the one they guard they stand, and how far round, radians. */
@@ -257,7 +284,7 @@ export class Ant {
 
   /** She goes where it goes, bites, and that costs her breath besides. At the sign she lets go, and when she has none left. */
   private hangs({ mind: { moved } }: Fight, { zone, x, y, z }: NonNullable<Ant['hold']>, was: { readonly wx: number; readonly wz: number; readonly y: number }, dt: number): Zone | null {
-    const { body } = this, { at, height, size, forward: f } = moved;
+    const { body } = this, { at, height, forward: f } = moved, size = moved.size * SCALES[moved.species];
     body.at = world(at.wx + (x * f.z + z * f.x) * size, at.wz + (z * f.z - x * f.x) * size);
     body.height = height + y * size;
     this.shows(was, dt);
@@ -278,7 +305,7 @@ export class Ant {
 
   /** She has held the button for long enough, and something of it is within reach: the soft spot, if she can get that. */
   private takesHold({ mind: { moved } }: Fight, dt: number): void {
-    const { body, mouth } = this, { size, at, height, forward: f } = moved, reach = reachOf('grip', this.length), { laid, zones } = placesOf(moved.species);
+    const { body, mouth } = this, { at, height, forward: f } = moved, size = moved.size * SCALES[moved.species], reach = reachOf('grip', this.length), { laid, zones } = placesOf(moved);
     if (this.keepsOff || body.mode === 'air' || body.stamina < SAVES / 2) { this.pressed = 0; return; }
     if ((this.pressed += dt) < GRIP.hold) return;
     const x = body.at.wx - at.wx, z = body.at.wz - at.wz;
@@ -297,7 +324,7 @@ export class Ant {
   private looks({ mind }: Fight, dt: number): void {
     const { act, since } = mind.moved, { role: { plays, skill = plays === 'runs' ? 1 : 0 }, roll } = this;
     this.reacts -= dt;
-    if (!SIGNS.has(act)) {
+    if (!SIGN.has(act)) {
       if (!COMES.has(act)) this.sign = '';
       return;
     }
@@ -326,10 +353,10 @@ export class Ant {
       set(way, -x, 0, -z);
       return far > 3 ? MARCH : 0;
     }
-    if (plays === 'dodges' && this.reacts <= 0 && COMES.has(moved.act) && far < MINDS_IT) {
+    if (plays === 'dodges' && this.reacts <= 0 && COMES.has(moved.act) && far < fight.minds) {
       if (moved.act === 'shakes') {
         set(way, x, 0, z);
-        return far < 2.2 * moved.size ? RUSH : 0;
+        return far < NEAR_IT * SPOTS[moved.species].near * moved.size ? RUSH : 0;
       }
       // Out of its line, square to that, until she is well beside it.
       const off = x * fz - z * fx, along = x * fx + z * fz;
@@ -348,21 +375,18 @@ export class Ant {
     return this.closes(fight, x, z, far);
   }
 
-  /** In to where she can bite: straight at it, or, while it is open, to its weak spot, round it and not over it. */
+  /** In to where she can bite: straight at it, or to its weak spot, round it and not over it. */
   private closes({ mind: { moved } }: Fight, x: number, z: number, far: number): number {
-    const { way, body, role: { plays } } = this, { size, forward: { x: fx, z: fz } } = moved;
-    if (plays === 'circles' && far < 2.2 * size) {
-      const out = (1.05 * size - far) * 4;
+    const { way, body, role: { plays } } = this, { size, forward: { x: fx, z: fz } } = moved, { at, open = false, round, near } = SPOTS[moved.species];
+    if (plays === 'circles' && far < NEAR_IT * near * size) {
+      const out = (near * size - far) * 4;
       set(way, -z * this.round + (x / far) * out, 0, x * this.round + (z / far) * out);
       return body.stamina > 0.3 ? MARCH : SCOUT;
     }
-    // The beetle turns so slowly that its side is always open. The spider's end is only while she can't turn.
-    if (plays !== 'dodges' || (moved.species === 'jumping-spider' && !OPEN.has(moved.act))) {
-      const { near } = SPOTS[moved.species];
+    if (plays !== 'dodges' || at === undefined || (open && !OPEN.has(moved.act))) {
       set(way, -x, 0, -z);
       return far > near * size ? (far > 4 && body.stamina > 0.4 ? RUSH : MARCH) : 0;
     }
-    const { at, round } = SPOTS[moved.species];
     let bx = 0, bz = 0, least = Infinity;
     for (const [a, c] of at) {
       const px = (a * fz + c * fx) * size, pz = (-a * fx + c * fz) * size, off = Math.hypot(px - x, pz - z);
@@ -389,25 +413,27 @@ export class Ant {
   }
 
   /** Her jaws shut on whatever of it is nearest, if that is within reach. */
-  private bites({ mind: { moved } }: Fight): Zone | null {
+  private bites({ mind: { moved, after } }: Fight): Zone | null {
     const { body, role: { plays, saves = false }, mouth } = this;
     if (this.waits > 0 || plays === 'waits' || plays === 'runs' || (body.mode === 'air' && body.velocity.y !== 0) || body.stamina < (BITE.needs ?? 0)) return null;
-    const { size, at, height, forward: f } = moved, reach = reachOf('bite', this.length), { laid, zones } = placesOf(moved.species), long = this.length * 0.4;
-    if (Math.hypot(body.at.wx - at.wx, body.at.wz - at.wz) > 1.6 * size + reach + long) return null;
-    let best: Zone | null = null, least = reach;
-    // Out of her jaws, or else out of her middle, as the game has it.
+    const { at, height, forward: f } = moved, size = moved.size * SCALES[moved.species], reach = reachOf('bite', this.length), { laid, zones, wide } = placesOf(moved), long = this.length * 0.4;
+    if (Math.hypot(body.at.wx - at.wx, body.at.wz - at.wz) > wide * size + reach + long) return null;
+    let best: Zone | null = null;
+    // Out of her jaws, or else out of her middle, as the game has it: whatever is nearest.
     for (const ahead of [long, 0]) {
       const x = body.at.wx + body.forward.x * ahead - at.wx, z = body.at.wz + body.forward.z * ahead - at.wz;
       set(mouth, (x * f.z - z * f.x) / size, (body.height + this.length * 0.15 - height) / size, (x * f.x + z * f.z) / size);
+      let least = reach, weak = Infinity;
       for (let i = 0, o = 0; i < zones.length; i += 1, o += 4) {
         const gap = (Math.hypot(laid[o] - mouth.x, laid[o + 1] - mouth.y, laid[o + 2] - mouth.z) - laid[o + 3]) * size;
-        // What is in reach of her at all she can choose from: the weak spot, if she knows of it.
-        const counts = plays === 'dodges' && zones[i] === 'weak' && gap < reach ? gap - reach : gap;
-        if (counts < least) { least = counts; best = zones[i]; }
+        if (zones[i] === 'weak') weak = Math.min(weak, gap);
+        if (gap < least) { least = gap; best = zones[i]; }
       }
-      if (best !== null) break;
+      if (best === null) continue;
+      if (plays === 'dodges' && weak < Math.min(reach, least + (best === 'legs' ? PAST_LEG : PAST_REST))) best = 'weak';
+      break;
     }
-    if (best === null || (plays === 'dodges' && (saves || body.stamina < SAVES) && !OPEN.has(moved.act) && best !== 'weak')) return null;
+    if (best === null || (plays === 'dodges' && (saves || body.stamina < SAVES) && best !== 'weak' && !OPEN.has(moved.act) && after !== null)) return null;
     const helps = plays === 'guards';
     this.waits = helps ? EVERY : BITE.cooldown ?? 0;
     if (!helps) spend(body, BITE.stamina ?? 0);
@@ -445,6 +471,8 @@ export class Fight {
   /** Seconds since anybody has bitten or struck anybody. */
   quiet = 0;
   readonly zones: Readonly<Record<Zone, number>>;
+  /** From so far off they mind its sign, cm. */
+  readonly minds: number;
   readonly blows: Blow[] = [];
   private hasHit = false;
   private was = '';
@@ -455,7 +483,7 @@ export class Fight {
   private readonly bars: Bar[] = [];
 
   constructor(readonly species: HunterKey, roles: readonly Role[], seed: number, readonly options: FightOptions = {}) {
-    const { ground = FLAT, at = HERE, size = 1, light = 1, fps = 30 } = options, roll = mulberry32(seed), has = statsOf({ species, level: 1, size, wild: {} });
+    const { ground = FLAT, at = HERE, size = 1, light = lightFor(species), fps = 30 } = options, roll = mulberry32(seed), has = statsOf({ species, level: 1, size, wild: {} });
     this.ground = ground;
     this.dt = 1 / fps;
     this.stats = options.stats ?? { health: has.health ?? 1, stamina: has.stamina ?? 1, bite: has.bite ?? 1 };
@@ -463,7 +491,10 @@ export class Fight {
     this.zones = HUNTERS[species].zones;
     this.mind = mindOf({ name: `i:${species}:${seed % 100_000}.${Math.floor(seed / 100_000) % 1000}.0`, species, size, at, stats: this.stats, now: { at, hunger: HUNGRY } });
     this.mind.minds(true);
-    if (options.mind !== undefined) Object.assign(this.mind, { n: { ...MINDS[species].mind, ...options.mind } });
+    const { mind } = MINDS[species];
+    if (options.mind !== undefined) Object.assign(this.mind, { n: { ...mind, ...options.mind } });
+    if (options.asLived !== true) decided(this.mind);
+    this.minds = Math.max(MINDS_IT, AND_MORE * size * ('strikes' in mind ? mind.strikes : 0));
     const hit = newHit(), turn = roll() * Math.PI * 2;
     this.ants = roles.map((role, i) => {
       // Those who guard are behind the one they guard, a little scattered.
@@ -490,9 +521,9 @@ export class Fight {
     if (this.health > 0) this.health = Math.min(stats.health, this.health + (stats.health / ((this.options.mends ?? CREATURES[this.species].mends) * 60)) * dt);
     mind.step(dt, this.health / stats.health, this.around);
     // It knows of them: the fight has begun. But for those who only come by.
-    if (this.frames++ === 0) for (const { name, role: { plays } } of ants) if (plays !== 'runs' && plays !== 'waits' && plays !== 'guards') mind.bitten(name, 'legs', 0);
+    if (this.frames++ === 0) for (const { name, role: { plays, provokes = plays !== 'runs' && plays !== 'waits' && plays !== 'guards' } } of ants) if (provokes) mind.bitten(name, 'legs', 0);
     const { act } = mind.moved;
-    if (act !== this.was && SIGNS.has(act)) { this.signs += 1; this.hasHit = false; }
+    if (act !== this.was && SIGN.has(act)) { this.signs += 1; this.hasHit = false; }
     this.was = act;
     this.blows.length = 0;
     for (const blow of mind.blows) {

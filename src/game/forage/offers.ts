@@ -80,6 +80,11 @@ export function meet(surface: SurfaceWorld, from: Vec3, way: Vec3, far: number, 
   return null;
 }
 
+/** A lot of a plant's own, 0..1, the same on every phone. */
+const rollOf = ({ cell: { cx, cz }, site }: Pick<Growing, 'cell' | 'site'>, question: number): number => stableHash(cx * 4096 + site, cz, SALT + question);
+/** Which of the three leaves of a broadleaf has honeydew on it: the way that one goes out from the middle, radians. */
+export const honeyLeaf = (plant: Pick<Growing, 'cell' | 'site'>): number => 0.5 + Math.floor(rollOf(plant, 1) * 3) * ((Math.PI * 2) / 3);
+
 /** All that these plants offer. `habitatAt` is only asked about the middle of a square. */
 export function offersOf(plants: readonly Growing[], surface: SurfaceWorld, habitatAt: (at: WorldPoint) => Habitat): Offer[] {
   const out: Offer[] = [], cells = new Map<string, Growing[]>();
@@ -93,17 +98,17 @@ export function offersOf(plants: readonly Growing[], surface: SurfaceWorld, habi
     for (const site of derivePlantSites(cx, cz, list.map((p) => p.source), { habitatAt, plantsOf: () => null, water: null }, WORLD_SEED)) {
       const plant = by.get(site.ownerId), food = plant === undefined ? null : foodOfPlant(plant.source.family);
       if (plant === undefined || food === null || FOODS[food].site !== site.kind) continue;
-      const offer = put(plant, food, site, surface);
+      const offer = offerOn(plant, food, site, surface);
       if (offer !== null) out.push(offer);
     }
   }
   return out;
 }
 
-/** Where on the plant it is. */
-function put({ source, site, cell, foot, normals }: Growing, food: FoodId, { above }: ResourceSite, surface: SurfaceWorld): Offer | null {
-  const { family, at: { wx, wz }, size, girth = 0 } = source, t = plantTransformOf(source, normals), name = sourceName(family, cell.cx, cell.cz, site);
-  const roll = (question: number): number => stableHash(cell.cx * 4096 + site, cell.cz, SALT + question);
+/** Where on the plant it is. `above`: how high the engine's site is, cm. Null: nothing was met there. */
+export function offerOn(plant: Growing, food: FoodId, { above }: Pick<ResourceSite, 'above'>, surface: SurfaceWorld): Offer | null {
+  const { source, site, cell, foot, normals } = plant, { family, at: { wx, wz }, size, girth = 0 } = source, t = plantTransformOf(source, normals), name = sourceName(family, cell.cx, cell.cz, site);
+  const roll = (question: number): number => rollOf(plant, question);
   const place = (p: { readonly x: number; readonly y: number; readonly z: number }): Vec3 => v3(wx + p.x, foot + p.y, wz + p.z);
   switch (family) {
     case 'flower': {
@@ -115,7 +120,7 @@ function put({ source, site, cell, foot, normals }: Growing, food: FoodId, { abo
       return { name, food, at: place(plantPointOf(t, { x: 0, y: 0.93, z: 0 })), out: copy(v3(), plantDirectionOf(t, { x: 1, y: 0, z: 0 })), round: Math.max(0.05 * t.scaleX, 0.06 * size), flat: false, falls: 0, drop: false, inside: false };
     case 'broadleaf': {
       // The tip of one of its three leaves, and a drop hanging from it.
-      const leaf = 0.5 + Math.floor(roll(1) * 3) * ((Math.PI * 2) / 3), round = lerp(HONEYDEW, roll(2)), tip = place(plantSurfaceAt(source, 0.985, leaf, normals).point);
+      const round = lerp(HONEYDEW, roll(2)), tip = place(plantSurfaceAt(source, 0.985, honeyLeaf(plant), normals).point);
       tip.y -= round * 0.85;
       return { name, food, at: tip, out: v3(0, -1, 0), round, flat: false, falls: 0, drop: true, inside: false };
     }

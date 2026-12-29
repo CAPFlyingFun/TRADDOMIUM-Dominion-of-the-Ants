@@ -10,7 +10,7 @@
   "asleep": "wakes",
   "most": 900
  },
- "game": "3.0.82",
+ "game": "3.0.85",
  "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
  "flat": 0.01,
  "animals": 20000,
@@ -6837,6 +6837,126 @@
     "foundPercent": 2.01
    },
    {
+    "spread": "easy",
+    "species": "wolf-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 75.15
+   },
+   {
+    "spread": "easy",
+    "species": "wolf-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 15.02
+   },
+   {
+    "spread": "easy",
+    "species": "wolf-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 4.84
+   },
+   {
+    "spread": "easy",
+    "species": "wolf-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 2.99
+   },
+   {
+    "spread": "easy",
+    "species": "wolf-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 2
+   },
+   {
+    "spread": "easy",
+    "species": "cane-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 75.44
+   },
+   {
+    "spread": "easy",
+    "species": "cane-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 14.59
+   },
+   {
+    "spread": "easy",
+    "species": "cane-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 5.07
+   },
+   {
+    "spread": "easy",
+    "species": "cane-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 3.01
+   },
+   {
+    "spread": "easy",
+    "species": "cane-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 1.89
+   },
+   {
+    "spread": "easy",
+    "species": "ant-mimic",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 74.82
+   },
+   {
+    "spread": "easy",
+    "species": "ant-mimic",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 15.18
+   },
+   {
+    "spread": "easy",
+    "species": "ant-mimic",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 5.07
+   },
+   {
+    "spread": "easy",
+    "species": "ant-mimic",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 2.99
+   },
+   {
+    "spread": "easy",
+    "species": "ant-mimic",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 1.94
+   },
+   {
     "spread": "middling",
     "species": "aphid",
     "from": 1,
@@ -7035,6 +7155,126 @@
     "to": 150,
     "meantPercent": 5,
     "foundPercent": 5.06
+   },
+   {
+    "spread": "middling",
+    "species": "wolf-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 59.87
+   },
+   {
+    "spread": "middling",
+    "species": "wolf-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 19.96
+   },
+   {
+    "spread": "middling",
+    "species": "wolf-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 8.25
+   },
+   {
+    "spread": "middling",
+    "species": "wolf-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 6.96
+   },
+   {
+    "spread": "middling",
+    "species": "wolf-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 4.95
+   },
+   {
+    "spread": "middling",
+    "species": "cane-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 59.57
+   },
+   {
+    "spread": "middling",
+    "species": "cane-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 20.31
+   },
+   {
+    "spread": "middling",
+    "species": "cane-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 8.1
+   },
+   {
+    "spread": "middling",
+    "species": "cane-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 7.17
+   },
+   {
+    "spread": "middling",
+    "species": "cane-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 4.85
+   },
+   {
+    "spread": "middling",
+    "species": "ant-mimic",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 60.16
+   },
+   {
+    "spread": "middling",
+    "species": "ant-mimic",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 19.74
+   },
+   {
+    "spread": "middling",
+    "species": "ant-mimic",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 8.2
+   },
+   {
+    "spread": "middling",
+    "species": "ant-mimic",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 7.13
+   },
+   {
+    "spread": "middling",
+    "species": "ant-mimic",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 4.77
    },
    {
     "spread": "hard",
@@ -7237,6 +7477,126 @@
     "foundPercent": 9.98
    },
    {
+    "spread": "hard",
+    "species": "wolf-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 44.78
+   },
+   {
+    "spread": "hard",
+    "species": "wolf-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 21.9
+   },
+   {
+    "spread": "hard",
+    "species": "wolf-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 12.2
+   },
+   {
+    "spread": "hard",
+    "species": "wolf-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 11.09
+   },
+   {
+    "spread": "hard",
+    "species": "wolf-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 10.03
+   },
+   {
+    "spread": "hard",
+    "species": "cane-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 44.82
+   },
+   {
+    "spread": "hard",
+    "species": "cane-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 22.43
+   },
+   {
+    "spread": "hard",
+    "species": "cane-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 11.79
+   },
+   {
+    "spread": "hard",
+    "species": "cane-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 10.88
+   },
+   {
+    "spread": "hard",
+    "species": "cane-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 10.08
+   },
+   {
+    "spread": "hard",
+    "species": "ant-mimic",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 44.86
+   },
+   {
+    "spread": "hard",
+    "species": "ant-mimic",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 22.18
+   },
+   {
+    "spread": "hard",
+    "species": "ant-mimic",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 12.22
+   },
+   {
+    "spread": "hard",
+    "species": "ant-mimic",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 10.64
+   },
+   {
+    "spread": "hard",
+    "species": "ant-mimic",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 10.1
+   },
+   {
     "spread": "alike",
     "species": "aphid",
     "from": 1,
@@ -7271,6 +7631,30 @@
    {
     "spread": "alike",
     "species": "stag-beetle",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "alike",
+    "species": "wolf-spider",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "alike",
+    "species": "cane-spider",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "alike",
+    "species": "ant-mimic",
     "from": 1,
     "to": 150,
     "meantPercent": 100,
@@ -7475,6 +7859,126 @@
     "to": 150,
     "meantPercent": 60,
     "foundPercent": 60.06
+   },
+   {
+    "spread": "mirror",
+    "species": "wolf-spider",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 5.04
+   },
+   {
+    "spread": "mirror",
+    "species": "wolf-spider",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 7.14
+   },
+   {
+    "spread": "mirror",
+    "species": "wolf-spider",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 7.87
+   },
+   {
+    "spread": "mirror",
+    "species": "wolf-spider",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 19.84
+   },
+   {
+    "spread": "mirror",
+    "species": "wolf-spider",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 60.11
+   },
+   {
+    "spread": "mirror",
+    "species": "cane-spider",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 5.09
+   },
+   {
+    "spread": "mirror",
+    "species": "cane-spider",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 6.96
+   },
+   {
+    "spread": "mirror",
+    "species": "cane-spider",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 8.04
+   },
+   {
+    "spread": "mirror",
+    "species": "cane-spider",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 19.81
+   },
+   {
+    "spread": "mirror",
+    "species": "cane-spider",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 60.1
+   },
+   {
+    "spread": "mirror",
+    "species": "ant-mimic",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 5.16
+   },
+   {
+    "spread": "mirror",
+    "species": "ant-mimic",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 6.99
+   },
+   {
+    "spread": "mirror",
+    "species": "ant-mimic",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 8.03
+   },
+   {
+    "spread": "mirror",
+    "species": "ant-mimic",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 19.91
+   },
+   {
+    "spread": "mirror",
+    "species": "ant-mimic",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 59.91
    }
   ],
   "kinds": [
@@ -7529,6 +8033,36 @@
     "highest": 150
    },
    {
+    "spread": "easy",
+    "species": "wolf-spider",
+    "seats": 28992,
+    "mean": 41,
+    "middle": 34,
+    "topTenthFrom": 90,
+    "over100Percent": 7.4,
+    "highest": 150
+   },
+   {
+    "spread": "easy",
+    "species": "cane-spider",
+    "seats": 28992,
+    "mean": 40.9,
+    "middle": 34,
+    "topTenthFrom": 90,
+    "over100Percent": 7.4,
+    "highest": 150
+   },
+   {
+    "spread": "easy",
+    "species": "ant-mimic",
+    "seats": 28992,
+    "mean": 41.1,
+    "middle": 34,
+    "topTenthFrom": 91,
+    "over100Percent": 7.4,
+    "highest": 150
+   },
+   {
     "spread": "middling",
     "species": "aphid",
     "seats": 29032,
@@ -7576,6 +8110,36 @@
     "middle": 42,
     "topTenthFrom": 116,
     "over100Percent": 15.9,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "wolf-spider",
+    "seats": 29032,
+    "mean": 53.1,
+    "middle": 42,
+    "topTenthFrom": 116,
+    "over100Percent": 16,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "cane-spider",
+    "seats": 29032,
+    "mean": 53.1,
+    "middle": 42,
+    "topTenthFrom": 116,
+    "over100Percent": 16,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "ant-mimic",
+    "seats": 29032,
+    "mean": 52.7,
+    "middle": 42,
+    "topTenthFrom": 116,
+    "over100Percent": 16.1,
     "highest": 150
    },
    {
@@ -7629,6 +8193,36 @@
     "highest": 150
    },
    {
+    "spread": "hard",
+    "species": "wolf-spider",
+    "seats": 29108,
+    "mean": 66.5,
+    "middle": 60,
+    "topTenthFrom": 131,
+    "over100Percent": 27.3,
+    "highest": 150
+   },
+   {
+    "spread": "hard",
+    "species": "cane-spider",
+    "seats": 29108,
+    "mean": 66.4,
+    "middle": 60,
+    "topTenthFrom": 131,
+    "over100Percent": 26.9,
+    "highest": 150
+   },
+   {
+    "spread": "hard",
+    "species": "ant-mimic",
+    "seats": 29108,
+    "mean": 66.3,
+    "middle": 60,
+    "topTenthFrom": 131,
+    "over100Percent": 26.8,
+    "highest": 150
+   },
+   {
     "spread": "alike",
     "species": "aphid",
     "seats": 87132,
@@ -7679,6 +8273,36 @@
     "highest": 150
    },
    {
+    "spread": "alike",
+    "species": "wolf-spider",
+    "seats": 87132,
+    "mean": 75.6,
+    "middle": 76,
+    "topTenthFrom": 135,
+    "over100Percent": 33.7,
+    "highest": 150
+   },
+   {
+    "spread": "alike",
+    "species": "cane-spider",
+    "seats": 87132,
+    "mean": 75.5,
+    "middle": 76,
+    "topTenthFrom": 136,
+    "over100Percent": 33.2,
+    "highest": 150
+   },
+   {
+    "spread": "alike",
+    "species": "ant-mimic",
+    "seats": 87132,
+    "mean": 75.4,
+    "middle": 76,
+    "topTenthFrom": 135,
+    "over100Percent": 33.2,
+    "highest": 150
+   },
+   {
     "spread": "mirror",
     "species": "aphid",
     "seats": 87132,
@@ -7726,6 +8350,36 @@
     "middle": 109,
     "topTenthFrom": 142,
     "over100Percent": 60.1,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "wolf-spider",
+    "seats": 87132,
+    "mean": 98.1,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 60.1,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "cane-spider",
+    "seats": 87132,
+    "mean": 98.1,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 60.1,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "ant-mimic",
+    "seats": 87132,
+    "mean": 97.9,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 59.9,
     "highest": 150
    }
   ],

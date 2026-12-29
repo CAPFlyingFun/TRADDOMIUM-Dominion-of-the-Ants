@@ -1,11 +1,12 @@
 /**
- * LOOK AT THE JUMPING SPIDER AND THE STAG BEETLE BY THEMSELVES, at any moment of anything they do. The game isn't needed for it, nor a build: what is in `src/game/hunters/` now is what is seen.
+ * LOOK AT THE ANIMALS THAT FIGHT BACK BY THEMSELVES, at any moment of anything they do. Those are there too that nobody meets in the game yet. The game isn't needed for it, nor a build: what is in `src/game/hunters/` now is what is seen.
  *
  *   node scripts/hunters.mjs <out-dir> spider crouches                    one act of one of them: a column for each moment of it, a row for each view
  *   node scripts/hunters.mjs <out-dir> beetle rears --at=0,0.3,0.8,1 --from=front,ant
- *   node scripts/hunters.mjs <out-dir> all                                every act of both, a sheet each
+ *   node scripts/hunters.mjs <out-dir> all                                every act of everybody, a sheet each
  *   node scripts/hunters.mjs <out-dir> steps.mjs                          whatever you like: default-exports async ({ ev, shot }) => {}, and `look.play` in the page is `Play` of `scripts/hunters/page.ts`
  *
+ * Who there is: spider (the jumping one), beetle, wolf, cane, mimic, widow. What the widow does `hangs` is looked at with a web over her.
  * --at: moments, 0 where the act begins and 1 where it ends (one without an end is looked at for two seconds). --from: side, front, ant (from an ant's height), back, top, play (as in the game). --size=420x300: of one picture.
  */
 import { execSync } from 'node:child_process';
@@ -25,10 +26,14 @@ try {
 }
 
 const args = process.argv.slice(2), flag = (name, fallback) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback, [out = '.scratch/hunters', what = 'all', act] = args.filter((a) => !a.startsWith('--'));
-const KEYS = { spider: 'jumping-spider', beetle: 'stag-beetle' };
+const KEYS = { spider: 'jumping-spider', beetle: 'stag-beetle', wolf: 'wolf-spider', cane: 'cane-spider', mimic: 'ant-mimic', widow: 'black-widow' };
 const ACTS = {
   spider: ['stands', 'walks', 'watches', 'creeps', 'crouches', 'leaps', 'lands', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   beetle: ['stands', 'walks', 'watches', 'rears', 'charges', 'clamps', 'tosses', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  wolf: ['stands', 'walks', 'watches', 'creeps', 'rears', 'charges', 'grabs', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  cane: ['stands', 'walks', 'watches', 'creeps', 'flattens', 'darts', 'grabs', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  mimic: ['stands', 'walks', 'watches', 'creeps', 'crouches', 'lunges', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  widow: ['stands', 'walks', 'watches', 'drums', 'lunges', 'bites', 'hangs', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
 };
 const moments = flag('at', '0.05,0.25,0.5,0.75,1').split(',').map(Number), views = flag('from', 'side,front,ant').split(','), [wide, high] = flag('size', '420x300').split('x').map(Number);
 
@@ -72,7 +77,10 @@ try {
     console.log(`shot ${out}/${name}.png`);
   };
   const sheet = async (who, does) => {
-    await ev(([key, does, moments, views, wide, high]) => window.look.play.sheet(key, does, moments, views, wide, high), [KEYS[who], does, moments, views, wide, high]);
+    await ev(async ([key, does, moments, views, wide, high]) => {
+      await window.look.play.ready(key);
+      window.look.play.sheet(key, does, moments, views, wide, high);
+    }, [KEYS[who], does, moments, views, wide, high]);
     await shot(`${who}-${does}`);
   };
   if (what.endsWith('.mjs')) await (await import(pathToFileURL(resolve(what)).href)).default({ page, ev, shot, args });

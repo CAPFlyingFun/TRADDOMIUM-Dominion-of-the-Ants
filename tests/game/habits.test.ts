@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import habits from '../../src/game/data/habits.json';
 import hunters from '../../src/game/data/hunters.json';
 import workbook from '../../src/game/data/wildlife.json';
+import { HUNTER_KEYS } from '../../src/game/hunters/acts';
 import { MINDS } from '../../src/game/hunters/mind/numbers';
 import { CREATURE_KEYS } from '../../src/game/wild/species';
 import { fillBy, fillOf, HABITS, habitsFor, habitsOf, isAbout, isAnt, isFood, likes, type Habits } from '../../src/game/wildlife/habits';
@@ -24,9 +25,9 @@ function* told(o: unknown, path = ''): Generator<{ readonly path: string; readon
 }
 
 describe('the table', () => {
-  it('has a row for every animal of the game, and for the four whose bodies are being made', () => {
+  it('has a row for every animal of the game, and for the one that has a body and no mind yet', () => {
     for (const key of CREATURE_KEYS) expect(habitsFor(key), key).not.toBeNull();
-    for (const id of ['spider.wolf', 'spider.huntsman', 'spider.antmimic', 'spider.widow']) expect(habitsOf(id), id).not.toBeNull();
+    expect(habitsOf('spider.widow')).not.toBeNull();
     expect(habitsOf('spider.tarantula')).toBeNull();
     expect(habitsOf('nobody')).toBeNull();
   });
@@ -74,7 +75,7 @@ describe('the table', () => {
   it('says nothing a second time: how it moves and strikes is in hunters.json, how dangerous it is and when it is about in the workbook', () => {
     const words = new Set(HABITS.flatMap((h) => ['notices', 'territory', 'follows', 'begins', 'hunger'].flatMap((part) => Object.keys((h as unknown as Record<string, object | null>)[part] ?? {}))));
     // Two words mean two things: how far off the beetle rears, and how hard the spider finds it to begin.
-    for (const [species, { mind }] of Object.entries(hunters)) for (const word of Object.keys(mind)) expect(words.has(word) && word !== 'far', `${species} ${word}`).toBe(false);
+    for (const species of HUNTER_KEYS) for (const word of Object.keys((hunters[species] as { mind: object }).mind)) expect(words.has(word) && word !== 'far', `${species} ${word}`).toBe(false);
     for (const raw of Object.values(habits.kinds)) for (const word of ['danger', 'about', 'lengthMm']) expect(Object.keys(raw)).not.toContain(word);
     expect(jumping.kind.danger).toBe(3);
     expect(beetle.kind.about).toBe('night');

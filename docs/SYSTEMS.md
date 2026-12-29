@@ -58,7 +58,7 @@ what she has = caste at her stage × species × points
 - **A seat is never moved and never given to another animal**, because saves know it. More of them are seats behind the last one, fewer leave out the last ones.
 - **Where nobody is they live by a clockwork** (`Clockwork`, `wildlife/clock.ts`), which is asked and never runs. Whoever wakes one up asks `isThere` first, begins with what `told` says, and from then on goes by its mind and the book (`Wilds`) alone. What a new kind eats and how soon it is hungry again is a row in `data/habits.json`, and the clockwork needs no more of it.
 - **What one is capable of, whether it begins, and how it goes about it are three things**: `danger` in the workbook, `aggression`, and its mind. And a world sets how many there are, how many of them hunt, and how aggressive they are, each by itself.
-- **How a kind lives stands once**, in its row of `data/habits.json`: hunger, prey table, territory, how it defends itself. Whoever wants to know it asks `wildlife/habits.ts`.
+- **How a kind lives stands once**, in its row of `data/habits.json`: hunger, prey table, territory, how it defends itself. Whoever wants to know it asks `wildlife/habits.ts`. How hungry one of them is right now is one number as well, the same for the clockwork, for its mind and for whoever watches it: of those that fight back `Mind.tells` has it, of aphids, worms and flies `Insects.mealOf`. The engine’s own `hunger` is only a yes or no.
 - **A fight is one thing and a meal another.** Aggression is how likely one begins with somebody who can defend herself. Whom it eats that can’t, it takes by hunger and by its prey table, whatever the world’s setting says.
 
 ## XP
@@ -82,7 +82,7 @@ what she has = caste at her stage × species × points
 - A thing that can hurt somebody is a `Threat` (`fight/threat.ts`; v3.0.82): who, where, how it gets on (`going`) and where its legs would take it (`wants`), how long it is and how far it reaches, whom it is after, how much one bite of it does, and how late this phone sees it. Guardians, nestmates and later companions all read the same.
 - An animal that attacks is one from when it has picked somebody, not only when it has bitten. Whoever moves it hands it over (`GuardsOptions.threats`) and asks `heldOff` (`fight/inTheWay.ts`) after each of its steps, as `World` does for her: then it can't walk through whoever keeps it off. An earthworm is none: she is after it, and not it after her.
 - Whom somebody may bite, and who stands in whose way, is the host’s to say, from who has hurt whom (`Host.struck`, `guard/rules.ts`). No order and no phone can make it otherwise: `isGame` lets nobody be sent after a player.
-- Whatever strikes somebody shows it first, for 0.6 s at the least, and a sign that isn't in the picture is none: then the screen says where it comes from (`cockpit.perils`; v3.0.83). How long each sign lasts is in the animal's own data.
+- Whatever strikes somebody shows it first, for 0.6 s at the least, and a sign that isn't in the picture, or is there in the dark, is none: then the screen says where it comes from (`cockpit.perils`; v3.0.83). How long each sign lasts is in the animal's own data.
 - What a blow leaves for a while is an `Ail` (`life/ails.ts`), a row under the attack it comes from. The host keeps it for what it costs, her phone for how it slows her and how it looks, and both have it from the same `struck`. The same again begins anew and never adds up.
 - What a bite comes to goes by the place it is in, for every animal by `feltAt` (`fight/prey.ts`), on her phone and at the host alike.
 - What points count between two players is asked in `fight/fair.ts` and nowhere else: half of what they add, to the bite and to the health, on both sides. Her level is never looked at. Against animals they count in full.
@@ -107,6 +107,7 @@ what she has = caste at her stage × species × points
 | All of the game’s thinking in a frame | 4 ms at the most. One system: about 0.5 |
 | Wild animals awake round her | 60 at the most, the nearest, all kinds together (`wildlife/budget.ts`) |
 | What they do where nobody is | 1 ms for a square that is new, no more than one of those a frame, nothing for one that is known (`wildlife/clock.ts`) |
+| What flies and worms find to eat | under 0.05 ms a frame with 60 awake, and plants looked over one sort in one square a frame, under 1 ms (`insects/Meals.ts`, `wildlife/larder.ts`) |
 | Of those that fight back, in one frame | 24 with their legs going and 48 drawn at the most, the biggest on the screen first (`frame` in `data/wildlife-ours.json`) |
 | Somebody nobody sees | is where it is and thinks in turns. No legs, no questions to the ground, nothing made to draw it with |
 | The first question about a place | takes milliseconds, for only then what lies there is made. Ask `GroundDetail.isLaidOut` first, and have it made a piece in a frame |

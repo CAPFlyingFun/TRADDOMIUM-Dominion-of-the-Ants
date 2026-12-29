@@ -13,9 +13,11 @@ import { world, type WorldPoint } from '../../engine/world/coords';
 import { toLocal } from '../../engine/world/origin';
 import type { Beasts } from '../hunters/Beasts';
 import type { Moved } from '../hunters/contract';
+import { TRUNKS } from '../hunters/kinds';
 import type { Mind } from '../hunters/mind/Mind';
 import type { Insects } from '../insects/Insects';
-import { nameOf, WILD, type Wild } from '../insects/wild';
+import { nameOf } from '../insects/wild';
+import { insectIdOf } from '../life/names';
 import type { WorldLink } from '../net/link';
 import { WATCH } from '../settings';
 import { calledOf } from '../wild/numbers';
@@ -40,7 +42,7 @@ export interface AnimalTag {
 
 export interface AnimalWatchOptions {
   readonly link: Pick<WorldLink, 'me' | 'wild' | 'settings'>;
-  readonly insects: { readonly about: Insects['about']; readonly worms: Pick<Insects['worms'], 'jointsOf' | 'led'> };
+  readonly insects: { readonly about: Insects['about']; readonly mealOf: Insects['mealOf']; readonly worms: Pick<Insects['worms'], 'jointsOf' | 'led'> };
   readonly beasts: { readonly about: Beasts['about']; readonly minds: { find(name: string): Pick<Mind, 'after' | 'tells'> | null } } | null;
   /** How high the ground is there, cm: what of a worm is over it. */
   readonly groundAt: (at: WorldPoint) => number;
@@ -51,15 +53,15 @@ interface Watched {
   readonly name: string;
   readonly words: string;
   readonly strong: boolean;
-  /** Half as long as it is, and how far its back is over its feet, cm. Of a worm: half as thick and as thick as it is, for only that part of it counts. */
+  /** Half as long as it is, and how far over its feet the words stand, cm. Of a worm: half as thick and as thick as it is, for only that part of it counts. */
   readonly half: number;
   readonly tall: number;
   /** Where the words stand on it, cm: x = wx, y = height, z = wz. False: it isn't to be seen. */
   readonly top: (out: THREE.Vector3) => boolean;
 }
 
-/** Of how long it is: so high over its feet is the back of an animal the engine has live. And the same of those that fight back, against `size`. */
-const BACK = 0.45, BACKS: Readonly<Record<Moved['species'], number>> = { 'jumping-spider': 0.62, 'stag-beetle': 0.9 };
+/** Of how long it is: so high over its feet is the back of an animal the engine has live. And so much higher than the back of one that fights back the words stand, or its knees would be in them. */
+const BACK = 0.45, OVER = 1.4;
 /** A worm is seen from when so much of it is there, 0..1; and where it lies so much of its thickness over the ground. Every so manyth of its joints is looked at. */
 const THERE = 0.5, OUT = 0.3, JOINTS = 3;
 /** Seen from above, what of it lies before its feet is lower in the picture: so much of half its length. */
@@ -140,21 +142,32 @@ export class AnimalWatch {
     const { name, species, act } = m, { link: { me }, beasts } = this.options, called = this.called(name), mind = beasts?.minds.find(name) ?? null, { hunger } = habitsFor(species) ?? {};
     if (called === '' || mind === null) return null;
     const { tells: { doing, on, hunger: has } } = mind, isDone = act === 'dies' || act === 'lies';
-    const words = lineOf(called, hunger === undefined || doing === 'eats' || isDone ? '' : hungerWords(has, hunger), hunterWords(act, doing, on === null ? '' : whomWords(on, me)));
+    const words = lineOf(called, hunger === undefined || doing === 'eats' || isDone ? '' : hungerWords(has, hunger), hunterWords(species, act, doing, on === null ? '' : whomWords(on, me)));
     return {
-      name, words, strong: !isDone && mind.after === me, half: 0.05 * kindFor(species).lengthMm[1] * m.size, tall: BACKS[species] * m.size, top: (out) => {
-        const { at, height, up, size } = m, high = BACKS[species] * size;
+      name, words, strong: !isDone && mind.after === me, half: 0.05 * kindFor(species).lengthMm[1] * m.size, tall: OVER * TRUNKS[species].back * m.size, top: (out) => {
+        const { at, height, up, size } = m, high = OVER * TRUNKS[species].back * size;
         out.set(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high);
         return true;
       },
     };
   }
 
+  /** What one of those is at that the engine has live. */
+  private does(c: CreatureState): string {
+    const { insects } = this.options, led = insects.worms.led.get(c.id);
+    return led === undefined ? smallWords(c.species as CreatureKey, c.behaviour, insects.mealOf(c)) : led.limp ? 'dead' : 'struggles';
+  }
+
+  /** The same for whoever looks at one of them closely (`inspect/`), by its name in the world. '': it is none of those, or isn't about. */
+  doingOf(name: string): string {
+    const id = insectIdOf(name), c = id === null ? undefined : this.options.insects.about.find((one) => one.id === id);
+    return c === undefined ? '' : this.does(c);
+  }
+
   private small(c: CreatureState, wx: number, wz: number): Watched | null {
-    const { insects } = this.options, name = nameOf(c.id) ?? '', species = c.species as keyof Wild, called = name === '' ? '' : this.called(name);
+    const { insects } = this.options, name = nameOf(c.id) ?? '', { species } = c, called = name === '' ? '' : this.called(name), hunger = habitsFor(species as CreatureKey)?.hunger;
     if (called === '') return null;
-    const led = insects.worms.led.get(c.id), { feedAt } = WILD[species].needs;
-    const words = led !== undefined ? lineOf(called, led.limp ? 'dead' : 'struggles') : lineOf(called, c.behaviour === 'feed' ? '' : hungerWords(c.hunger, { seeks: feedAt, risks: 1 }), smallWords(species as CreatureKey, c.behaviour));
+    const isBusy = hunger === undefined || c.behaviour === 'feed' || insects.worms.led.has(c.id), words = lineOf(called, isBusy ? '' : hungerWords(insects.mealOf(c).hunger, hunger), this.does(c));
     if (species !== 'earthworm') {
       return { name, words, strong: false, half: 0.5 * unitsOfMm(c.lengthMm), tall: BACK * unitsOfMm(c.lengthMm), top: (out) => {
         out.set(c.at.wx, c.height + BACK * unitsOfMm(c.lengthMm), c.at.wz);

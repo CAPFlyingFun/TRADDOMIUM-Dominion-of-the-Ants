@@ -97,18 +97,20 @@ const asLived = (kinds?: readonly Kind[]): Wildlife => new Wildlife({ seed: WORL
 const summed = (hours: Said['hours']): Said['hours'][number] => hours.reduce((sum, h) => ({ hunger: sum.hunger + h.hunger, starving: sum.starving + h.starving, hunting: sum.hunting + h.hunting, eating: sum.eating + h.eating, many: sum.many + h.many }), { hunger: 0, starving: 0, hunting: 0, eating: 0, many: 0 });
 const share = (part: number, all: number): number => (all <= 0 ? 0 : round((100 * part) / all));
 
-const clock = clockOf(wildlife), eaten: Row[] = [], hunger: Row[] = [], supply: Row[] = [], hourOf = (i: number): number => round(gameHour((FROM + i) * SLOT, settings), 2);
+const clock = clockOf(wildlife), eaten: Row[] = [], isTold = new Set<string>(), hunger: Row[] = [], supply: Row[] = [], hourOf = (i: number): number => round(gameHour((FROM + i) * SLOT, settings), 2);
 for (const hunter of HUNTERS) for (const landKind of HABITAT_KINDS) for (const sort of SORTS) {
   const cells = places.get(`${landKind} ${sort}`) ?? [];
   if (cells.length < 8) continue;
   const said = lived(clock, wildlife, cells, hunter), hectares = cells.length * HECTARES, hunters = said.seats.get(hunter) ?? 0;
   // Where it is as steep or as low as that nobody of them can live, however many the land would have.
   if (said.hours.every((h) => h.many === 0)) continue;
-  for (const { game } of LIVE) {
+  // Who is eaten there is the same, whichever of them is asked about.
+  for (const { game } of isTold.has(`${landKind} ${sort}`) ? [] : LIVE) {
     const key = game as CreatureKey, seats = said.seats.get(key) ?? 0;
     if (seats <= 0 || (said.eaten.get(key) ?? 0) === 0) continue;
     eaten.push({ land: landKind, region: sort, squares: cells.length, kind: CREATURES[key].name, livePerHectare: round(seats / hectares, 0), eatenPerHectareInADay: round((said.eaten.get(key) ?? 0) / DAYS / hectares), missingAtATimePercent: share(said.missing.get(key) ?? 0, seats * DAYS * DAY) });
   }
+  isTold.add(`${landKind} ${sort}`);
   const all = summed(said.hours), out = summed(said.hours.filter((_, i) => isAbout(kindFor(hunter).about, lightAt(gameHour((FROM + i + 0.5) * SLOT, settings)))));
   supply.push({
     land: landKind, region: sort, hunter: CREATURES[hunter].name, huntersPerHectare: round(hunters / hectares, 0), needsMealsADay: round(DEFAULT_SETTINGS.dayMinutes / needs(hunter).lasts, 2), getsMealsADay: round(said.got / Math.max(1, all.many / DAY), 2),

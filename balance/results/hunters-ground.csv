@@ -1,11 +1,25 @@
-fight,antsWin,antsLose,letGo,tooLong,firstLives,seconds,wonIn10,wonIn,wonIn90,othersLost,signs,hits,bites,weakBites,animalLeft,fights
-"spider, one Worker who dodges well",65,25,10,0,75,83,80,85,88,0,10.7,2.1,43.8,33.1,18,20
-"spider, two middling Workers",85,10,5,0,85,25,21,24,36,0.3,5.5,3.2,55.4,24.9,3,20
-"spider, two middling Soldiers",100,0,0,0,100,15,14,15,17,0,3.2,1.8,36.1,14.8,0,20
-"spider, a Juvenile runs at the first sign",0,0,100,0,100,6,,,,0,1,0,0,0,100,20
-"spider, a Juvenile with her three guardians",0,0,100,0,100,47,,,,0,1,1,2.2,0,100,20
-"beetle, three middling Workers",85,10,5,0,60,25,23,24,48,0.7,6.8,5.4,84.6,63.2,3,20
-"beetle, two middling Soldiers",95,5,0,0,85,23,20,23,51,0.2,6.4,4.2,54.5,38.8,1,20
-"beetle, one Worker who dodges well",45,45,10,0,55,234,234,272,314,0,24.4,3.7,73.4,58,24,20
-"beetle, one Worker who stands before it",0,100,0,0,0,8,,,,0,3.7,3.5,12,0.2,90,20
-"beetle, a Juvenile runs at the first sign",0,0,100,0,100,45,,,,0,0.2,0,0,0,100,20
+animal,fight,antsWin,antsLose,letGo,tooLong,firstLives,seconds,wonIn10,wonIn,wonIn90,othersLost,signs,hits,bites,weakBites,animalLeft,fights
+jumping-spider,"spider, one Worker who dodges well",60,30,10,0,70,83,82,85,93,0,10.4,2.4,43,30.9,20,20
+jumping-spider,"spider, two middling Workers",80,15,5,0,75,24,22,23,27,0.3,5.3,3.2,55.2,23.5,4,20
+jumping-spider,"spider, two middling Soldiers",95,0,5,0,100,16,14,16,18,0,3.5,2.2,36.1,13.5,1,20
+jumping-spider,"spider, a Juvenile runs at the first sign",0,0,100,0,100,6,,,,0,1,0,0,0,100,20
+jumping-spider,"spider, a Juvenile with her three guardians",0,0,100,0,100,47,,,,0,1,1,2.2,0,100,20
+stag-beetle,"beetle, three middling Workers",85,15,0,0,65,25,23,24,35,0.7,6.8,5.3,88.1,57.4,2,20
+stag-beetle,"beetle, two middling Soldiers",95,5,0,0,75,24,21,24,29,0.2,6.5,4.6,56.6,33.2,2,20
+stag-beetle,"beetle, one Worker who dodges well",45,45,5,5,55,253,252,286,311,0,21.7,3.7,72.4,61.7,25,20
+stag-beetle,"beetle, one Worker who stands before it",0,100,0,0,0,8,,,,0,3.7,3.5,11.9,0.6,90,20
+stag-beetle,"beetle, a Juvenile runs at the first sign",0,0,100,0,100,45,,,,0,0.3,0,0,0,100,20
+wolf-spider,"wolf spider, three middling Workers",100,0,0,0,90,22,20,22,29,0.2,5.7,4.1,78.9,24.4,0,20
+wolf-spider,"wolf spider, two middling Workers",55,40,5,0,35,35,34,35,41,0.6,8.7,5,71.5,24.6,8,20
+wolf-spider,"wolf spider, two middling Soldiers",100,0,0,0,100,26,23,26,31,0,4.9,3.2,49,19.3,0,20
+wolf-spider,"wolf spider, a Worker runs at the first sign",0,0,100,0,100,6,,,,0,1.4,0,0,0,100,20
+wolf-spider,"wolf spider, a Juvenile runs at the first sign",0,0,100,0,100,13,,,,0,2.6,0,0,0,100,20
+cane-spider,"cane spider, three middling Workers",95,0,5,0,85,30,28,30,40,0.5,8.4,5.1,97.9,0.4,1,20
+cane-spider,"cane spider, two middling Workers",0,95,5,0,5,43,,,,1,10.6,5.9,69.4,0.1,30,20
+cane-spider,"cane spider, two middling Soldiers",95,0,5,0,85,31,26,30,35,0.1,7.6,4.2,61.9,0.1,1,20
+cane-spider,"cane spider, a Worker runs at the first sign",0,0,100,0,100,8,,,,0,1.7,0,0,0,100,20
+cane-spider,"cane spider, a Juvenile runs at the first sign",0,0,100,0,100,10,,,,0,3,0.1,0,0,100,20
+ant-mimic,"ant mimic, one Worker who dodges well",55,25,20,0,75,41,39,41,46,0,10.6,1.8,33.5,20.3,15,20
+ant-mimic,"ant mimic, two middling Workers",90,5,5,0,90,21,19,21,24,0.4,5.6,3.6,39.4,21.2,2,20
+ant-mimic,"ant mimic, a Worker who has bitten her runs at the first sign",0,0,100,0,100,7,,,,0,1,0,0,0,100,20
+ant-mimic,"ant mimic, a Juvenile who has bitten her runs at the first sign",0,0,100,0,100,8,,,,0,1,0,0,0,100,20

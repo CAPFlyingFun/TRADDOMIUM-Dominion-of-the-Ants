@@ -139,5 +139,213 @@
         "effects": [{ "id": "winded", "strong": [0.1, "of all her breath is gone"], "lasts": [0, "s. At once"] }]
       }
     }
+  },
+  "wolf-spider": {
+    "acts": { "rears": 0.9, "charges": 0.4, "grabs": 0.3, "bites": 0.55, "shakes": 1.3, "flinches": 0.3, "dies": 1.8 },
+    "zones": { "front": 0.95, "middle": 1, "back": 1, "legs": 0.85, "weak": 1.3 },
+    "mind": {
+      "thick": [0.28, "cm. Half as wide as her trunk: so much room she needs beside a stem"],
+      "climbs": [0.6, "cm. She steps up onto whatever is no higher than this, and goes round the rest"],
+      "lingers": [2.5, "s. When somebody she is after has gone down a hole she stops before it, waits there for so long and turns back"],
+      "stays": [[4, 14], "s. She sits for between so long and so long, and then goes somewhere else"],
+      "walks": [5, "cm/s, about her own place"],
+      "turns": [7, "radians a second. So quickly she turns round"],
+
+      "tries": [3, "charges. After so many in vain at somebody who has done nothing to her she gives up"],
+      "bored": [25, "s. When she has given up on somebody she leaves that one alone for so long"],
+
+      "hurries": [17, "cm/s, after somebody. A little faster than a Worker runs"],
+      "tires": [9, "points of stamina a second. What running after somebody takes, and running away takes as much more as it is faster"],
+      "backs": [6, "cm/s, backwards, and out of somebody's way"],
+      "circles": [4, "cm/s, sideways round somebody"],
+      "keeps": [4, "cm. So far off she keeps between two charges"],
+      "ready": [[0.25, 0.8], "s. So long that is: between so long and so long"],
+      "strikes": [7, "cm. No farther from somebody than this she gives her sign"],
+      "steadies": [3, "radians a second. So quickly she still turns while she gives it"],
+      "fixes": [0.25, "s before she is off. From there on she turns no more until she runs"],
+      "rushes": [30, "cm/s. Her charge"],
+      "starts": [0.08, "s until she is as fast as that"],
+      "bends": [1.6, "radians a second. So little she turns while she charges: whoever is quick enough to one side is missed"],
+      "jaws": [0.75, "cm. So far ahead of her middle her fangs are"],
+      "grasp": [0.3, "cm. Whoever is this near to them is caught"],
+      "bites": [0.45, "And her fangs go in after this share of the bite"],
+      "reach": [0.2, "cm. So far round her fangs she can hurt somebody without a charge"],
+      "misses": [[1.1, 1.5], "s. After a charge that met nobody she stands there for between so long and so long: the time to get at her"],
+      "after": [[0.7, 1.1], "s. And for so long after she has bitten somebody"],
+
+      "flees": [18, "cm/s, to get away"],
+      "flight": [2.5, "s. So long she runs for that"],
+      "clear": [22, "cm. Or until nobody is nearer than this"],
+      "pauses": [6, "s. After that she rests for so long at least, and until she has her breath back"],
+      "back": [8, "s until too many round her can drive her off once more"],
+      "wary": [60, "s. Those who have driven her off she leaves alone for so long, unless they bite her"],
+
+      "hangs": [[1, 2], "s. Somebody can hang on her for between so long and so long before she shakes herself"],
+      "thrown": [0.5, "Whoever is on her then is thrown off after this share of the shaking. Up to there it is the sign"],
+      "flinches": [3, "s between two bites that make her flinch. At her weak spot half as long"],
+      "winces": [0.004, "of all her health. A bite that takes less than this doesn't make her flinch at all"],
+      "recovers": [7, "points of stamina a second, standing"],
+      "going": [0.45, "Of that so much while she walks"],
+      "rested": [0.35, "Once out of breath she staggers until she has this share of it back"]
+    },
+    "attacks": {
+      "bite": {
+        "says": "Her fangs, when she has got hold of somebody. What it costs is the charge",
+        "times": [8.8, "times her own bite (creatures.json) is what it hurts"],
+        "costs": [26, "points of her stamina"],
+        "flung": [[0, 0], "cm/s aside and up. She holds on to whoever it is and throws nobody"],
+        "effects": [
+          { "id": "bleeding", "strong": [0.35, "times her own bite, every second"], "lasts": [4, "s"] }
+        ]
+      },
+      "shake": {
+        "says": "Off with whoever hangs on her or stands on her",
+        "times": [5, "times her own bite is what it hurts to be thrown"],
+        "costs": [16, "points of her stamina"],
+        "flung": [[30, 36], "cm/s aside and up"],
+        "effects": []
+      }
+    }
+  },
+  "cane-spider": {
+    "acts": { "flattens": 1.1, "darts": 0.25, "grabs": 0.25, "bites": 0.5, "shakes": 1.2, "flinches": 0.25, "dies": 1.7 },
+    "zones": { "front": 1, "middle": 1, "back": 1.05, "legs": 0.85, "weak": 1.3 },
+    "mind": {
+      "thick": [0.42, "cm. Half as wide as her trunk: so much room she needs beside a stem"],
+      "climbs": [1, "cm. She steps up onto whatever is no higher than this, and goes round the rest"],
+      "lingers": [2, "s. When somebody she is after has gone down a hole she stops before it, waits there for so long and turns back"],
+      "stays": [[8, 30], "s. She sits for between so long and so long, and then goes somewhere else"],
+      "walks": [7, "cm/s, about her own place"],
+      "turns": [9, "radians a second. So quickly she turns round"],
+
+      "tries": [2, "darts. After so many in vain at somebody who has done nothing to her she gives up"],
+      "bored": [25, "s. When she has given up on somebody she leaves that one alone for so long"],
+
+      "hurries": [21, "cm/s, after somebody. Nobody on foot is faster"],
+      "tires": [24, "points of stamina a second. What running after somebody takes, and running away takes more: she can't do either for long"],
+      "backs": [9, "cm/s, backwards, and out of somebody's way"],
+      "circles": [7, "cm/s, sideways round somebody"],
+      "keeps": [9, "cm. So far off she keeps between two darts"],
+      "ready": [[0.3, 0.9], "s. So long that is: between so long and so long"],
+      "strikes": [14, "cm. No farther from somebody than this she gives her sign"],
+      "steadies": [3, "radians a second. So quickly she still turns while she gives it"],
+      "fixes": [0.3, "s before she is off. From there on she turns no more until she runs"],
+      "rushes": [62, "cm/s. So she darts"],
+      "starts": [0.05, "s until she is as fast as that"],
+      "bends": [0.7, "radians a second. So little she turns while she darts: whoever is quick enough to one side is missed"],
+      "jaws": [1.25, "cm. So far ahead of her middle her fangs are"],
+      "grasp": [0.55, "cm. Whoever is this near to them is caught"],
+      "bites": [0.45, "And her fangs go in after this share of the bite"],
+      "reach": [0.34, "cm. So far round her fangs she can hurt somebody without a dart"],
+      "misses": [[1.2, 1.6], "s. When she has met nobody she stands there for between so long and so long: the time to get at her"],
+      "after": [[0.8, 1.2], "s. And for so long after she has bitten somebody"],
+
+      "flees": [26, "cm/s, to get away"],
+      "flight": [2, "s. So long she runs for that"],
+      "clear": [30, "cm. Or until nobody is nearer than this"],
+      "pauses": [7, "s. After that she rests for so long at least, and until she has her breath back"],
+      "back": [8, "s until too many round her can drive her off once more"],
+      "wary": [60, "s. Those who have driven her off she leaves alone for so long, unless they bite her"],
+
+      "hangs": [[0.8, 1.6], "s. Somebody can hang on her for between so long and so long before she shakes herself"],
+      "thrown": [0.52, "Whoever is on her then is thrown off after this share of the shaking. Up to there it is the sign"],
+      "flinches": [2.5, "s between two bites that make her flinch. At her weak spot half as long"],
+      "winces": [0.004, "of all her health. A bite that takes less than this doesn't make her flinch at all"],
+      "recovers": [8, "points of stamina a second, standing"],
+      "going": [0.4, "Of that so much while she walks"],
+      "rested": [0.4, "Once out of breath she staggers until she has this share of it back"]
+    },
+    "attacks": {
+      "bite": {
+        "says": "Her fangs, when she has got hold of somebody. What it costs is the dart",
+        "times": [9.3, "times her own bite (creatures.json) is what it hurts"],
+        "costs": [30, "points of her stamina"],
+        "flung": [[0, 0], "cm/s aside and up. She holds on to whoever it is and throws nobody"],
+        "effects": [
+          { "id": "venom", "strong": [0.35, "times her own bite, every second"], "lasts": [4, "s"] },
+          { "id": "slowed", "strong": [0.25, "of her speed is gone"], "lasts": [3, "s"] }
+        ]
+      },
+      "shake": {
+        "says": "Off with whoever hangs on her or stands on her",
+        "times": [5, "times her own bite is what it hurts to be thrown"],
+        "costs": [16, "points of her stamina"],
+        "flung": [[32, 38], "cm/s aside and up"],
+        "effects": []
+      }
+    }
+  },
+  "ant-mimic": {
+    "acts": { "crouches": 0.65, "lunges": 0.25, "bites": 0.4, "shakes": 1.1, "flinches": 0.25, "dies": 1.4 },
+    "zones": { "front": 1, "middle": 1, "back": 1, "legs": 0.85, "weak": 1.35 },
+    "mind": {
+      "thick": [0.08, "cm. Half as wide as her trunk: so much room she needs beside a stem"],
+      "climbs": [0.25, "cm. She steps up onto whatever is no higher than this, and goes round the rest"],
+      "lingers": [1.5, "s. When somebody she is after has gone down a hole she stops before it, waits there for so long and turns back"],
+      "stays": [[1, 5], "s. She sits for between so long and so long, and then goes somewhere else"],
+      "walks": [3.5, "cm/s, about her own place. As an ant goes about"],
+      "turns": [8, "radians a second. So quickly she turns round"],
+
+      "tries": [2, "lunges. After so many in vain at somebody who has done nothing to her she gives up"],
+      "bored": [20, "s. When she has given up on somebody she leaves that one alone for so long"],
+
+      "hurries": [4.5, "cm/s, toward somebody. She walks up like an ant, and doesn't run"],
+      "sneaks": [4, "cm. Nearer than this she creeps instead"],
+      "creeps": [1.6, "cm/s, low, in her short dashes"],
+      "tires": [4, "points of stamina a second. What that takes. Running away she is three times as fast, and it takes three times as much"],
+      "backs": [5, "cm/s, backwards, and out of somebody's way"],
+      "circles": [2.5, "cm/s, sideways round somebody"],
+      "keeps": [1.8, "cm. So far off she keeps between two lunges"],
+      "ready": [[0.1, 0.6], "s. So long that is: between so long and so long"],
+      "strikes": [1.9, "cm. No farther from somebody than this she gives her sign"],
+      "steadies": [4, "radians a second. So quickly she still turns while she gives it"],
+      "fixes": [0.2, "s before she is off. From there on she turns no more until she lunges"],
+      "rushes": [14, "cm/s. Her lunge"],
+      "starts": [0.03, "s until she is as fast as that"],
+      "bends": [1.5, "radians a second. So little she turns while she lunges: whoever is quick enough to one side is missed"],
+      "jaws": [0.31, "cm. So far ahead of her middle her fangs are"],
+      "grasp": [0.13, "cm. Whoever is this near to them is caught"],
+      "bites": [0.45, "And her fangs go in after this share of the bite"],
+      "reach": [0.09, "cm. So far round her fangs she can hurt somebody without a lunge"],
+      "misses": [[0.7, 1.1], "s. After a lunge that met nobody she stands there for between so long and so long: the time to get at her"],
+      "after": [[0.5, 0.8], "s. And for so long after she has bitten somebody"],
+
+      "flees": [14, "cm/s, to get away"],
+      "flight": [3, "s. So long she runs for that"],
+      "clear": [14, "cm. Or until nobody is nearer than this"],
+      "pauses": [5, "s. After that she rests for so long at least, and until she has her breath back"],
+      "back": [6, "s until too many round her can drive her off once more"],
+      "wary": [60, "s. Those who have driven her off she leaves alone for so long, unless they bite her"],
+
+      "hangs": [[0.7, 1.4], "s. Somebody can hang on her for between so long and so long before she shakes herself"],
+      "thrown": [0.55, "Whoever is on her then is thrown off after this share of the shaking. Up to there it is the sign"],
+      "flinches": [2.2, "s between two bites that make her flinch. At her weak spot half as long"],
+      "winces": [0.006, "of all her health. A bite that takes less than this doesn't make her flinch at all"],
+      "recovers": [6, "points of stamina a second, standing"],
+      "going": [0.5, "Of that so much while she walks"],
+      "rested": [0.35, "Once out of breath she staggers until she has this share of it back"]
+    },
+    "attacks": {
+      "bite": {
+        "says": "Her fangs, at the end of her lunge. What it costs is the lunge",
+        "times": [17, "times her own bite (creatures.json) is what it hurts"],
+        "costs": [14, "points of her stamina"],
+        "flung": [[0, 0], "cm/s aside and up. She holds on to whoever it is and throws nobody"],
+        "effects": [
+          { "id": "venom", "strong": [0.35, "times her own bite, every second"], "lasts": [3, "s"] }
+        ]
+      },
+      "shake": {
+        "says": "Off with whoever hangs on her or stands on her",
+        "times": [4, "times her own bite is what it hurts to be thrown"],
+        "costs": [12, "points of her stamina"],
+        "flung": [[22, 28], "cm/s aside and up"],
+        "effects": []
+      }
+    }
+  },
+  "black-widow": {
+    "acts": { "drums": 1.1, "lunges": 0.4, "bites": 0.6, "shakes": 1.5, "flinches": 0.35, "dies": 2 },
+    "zones": { "front": 1, "middle": 1, "back": 0.95, "legs": 0.9, "weak": 1.35 }
   }
 }

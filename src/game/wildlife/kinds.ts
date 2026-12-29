@@ -1,6 +1,6 @@
 /**
  * EVERY KIND OF ANIMAL THE ISLAND IS TO HAVE. Joshua's and ChatGPT's workbook says who they are and where they live (`data/wildlife.json`, written by `scripts/wildlife.py`), and a small file beside it says what is ours
- * (`data/wildlife-ours.json`). Five are in the game. The others are switched off: nobody makes one, and on the day somebody can, a line in that file is all that changes here.
+ * (`data/wildlife-ours.json`). Eight are in the game. The others are switched off: nobody makes one, and on the day somebody can, a line in that file is all that changes here.
  *
  *   THEIRS   how many live on a hectare of each kind of land, which regions have more or fewer of them, what ground they like, how dangerous one is, how many are met together, how long one is, what they live on and when they are about
  *   OURS     whether it is switched on, which of the game's animals it is (`data/creatures.json`) and which of the world's settings says how many of it there are. And what we change of theirs: how many `times` as many there are, and a
@@ -118,7 +118,7 @@ export function kindFor(game: CreatureKey): Kind {
 }
 
 /** What of the world's settings says how many there are: all of them together, those that hunt, and each kind besides. */
-export type HowMany = Pick<WorldSettings, 'wildMany' | 'wildPredators' | 'wildAphids' | 'wildWorms' | 'wildFlies' | 'wildSpiders' | 'wildBeetles'>;
+export type HowMany = Pick<WorldSettings, 'wildMany' | 'wildPredators' | 'wildAphids' | 'wildWorms' | 'wildFlies' | 'wildSpiders' | 'wildBeetles' | 'wildWolves' | 'wildCanes' | 'wildMimics'>;
 
 /** How many times as many of a kind as usual this world has. 0: none at all. */
 export const manyOf = ({ setting, hunts }: Pick<Kind, 'setting' | 'hunts'>, settings: HowMany): number =>

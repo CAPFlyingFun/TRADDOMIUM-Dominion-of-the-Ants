@@ -11,13 +11,16 @@ import { SolidIndex } from '../../src/game/ground/SolidIndex';
 import { CombinedSurface, type Solid, type SurfaceWorld } from '../../src/game/ground/surface';
 import { ThingStore } from '../../src/game/ground/thingStore';
 import { ThingMaker } from '../../src/game/ground/things';
+import { HUNTER_KEYS } from '../../src/game/hunters/acts';
 import type { Act, HunterKey } from '../../src/game/hunters/contract';
 import type { Around, Bar, Blow, HunterSeat, SeatNow, Somebody } from '../../src/game/hunters/mind/contract';
 import { mindOf } from '../../src/game/hunters/mind/make';
 import type { Mind } from '../../src/game/hunters/mind/Mind';
+import { MINDS } from '../../src/game/hunters/mind/numbers';
 import { set, v3 } from '../../src/game/vec';
 import { cleared, moundAt } from '../../src/game/nest/site';
 import { statsOf } from '../../src/game/wild/numbers';
+import { habitsFor, isAbout } from '../../src/game/wildlife/habits';
 import { testIsland } from './groundIsland';
 
 export interface Counted extends SurfaceWorld {
@@ -67,10 +70,18 @@ export const somebody = (name: string, place: WorldPoint, more: Partial<Somebody
 
 export const around = (ground: SurfaceWorld, all: readonly Somebody[] = [], light = 1): Around => ({ all, light, ground, temper: 100 });
 
-export const SPIDER: HunterKey = 'jumping-spider', BEETLE: HunterKey = 'stag-beetle';
+export const SPIDER: HunterKey = 'jumping-spider', BEETLE: HunterKey = 'stag-beetle', WOLF = 'wolf-spider', CANE = 'cane-spider', MIMIC = 'ant-mimic';
 export const BOTH = [SPIDER, BEETLE] as const;
+/** All that live out there, and those of them that hunt. */
+export const ALL = HUNTER_KEYS, HUNTING = ALL.filter((species) => species !== BEETLE);
 /** So light it is when one of these is about. */
-export const lightFor = (species: HunterKey): number => (species === BEETLE ? 0 : 1);
+export const lightFor = (species: HunterKey): number => (isAbout(habitsFor(species)?.kind.about ?? 'any', 1) ? 1 : 0);
+
+/** The same one, but it fights back whoever bites it: that is decided. In the game some of them get away at once (`defends` in `data/habits.json`). */
+export function decided(mind: Mind): Mind {
+  const { habits } = MINDS[mind.moved.species];
+  return Object.assign(mind, { habits: { ...habits, defends: { ...habits.defends, fights: 1, runs: 0 } } });
+}
 
 export interface StageOptions {
   readonly ground?: SurfaceWorld;

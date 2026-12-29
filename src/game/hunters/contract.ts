@@ -1,6 +1,6 @@
 /**
- * ANIMALS THAT FIGHT BACK (`hunters/`; step 6 of what Joshua and ChatGPT approved on 2026-12-28): the jumping spider and the stag beetle to begin with. What moves one and what draws one know nothing of
- * each other but this file.
+ * ANIMALS THAT FIGHT BACK (`hunters/`; step 6 of what Joshua and ChatGPT approved on 2026-12-28): the jumping spider and the stag beetle to begin with, and since v3.0.87 the wolf spider, the cane spider and the
+ * ant-mimic. What moves one and what draws one know nothing of each other but this file.
  *
  *   THE MIND says once a frame where each of them is and what it is at (`Moved`). It goes by the same lengths as the body does (`acts` in `data/hunters.json`), so a leap ends when it looks as if it ends.
  *   THE BODY (`HunterBodies`) draws that, sets its feet on whatever is under it, and says where on it what is: the places to bite and to hold on to (`fight/quarry.ts`), which part of the animal each of them
@@ -8,6 +8,8 @@
  *
  * NOTHING COMES WITHOUT A SIGN. Before every attack there is an act that says so, long enough to get out of its way: `crouches` before `leaps`, `rears` before `charges`. That, where somebody stands and how much
  * breath is left decide a fight, and no dice.
+ *
+ * A BODY CAN BE THERE BEFORE THE MIND IS. Whoever has only a body (`BodyKey`, and not `HunterKey`) nobody meets: it has no lair and no points, and is seen on the stage of `scripts/hunters.mjs` and nowhere else.
  *
  * WHO IT IS (its level, its points, its size) is `wild/`, by the name of its seat, for these as for any other wild animal. What somebody can be hurt by is a `Threat` (`fight/threat.ts`).
  *
@@ -19,7 +21,10 @@ import type { SolidList } from '../ground/solidBox';
 import type { BodyView } from '../harvest/contract';
 import type { Vec3 } from '../vec';
 
-export type HunterKey = 'jumping-spider' | 'stag-beetle';
+/** Those that live out there. */
+export type HunterKey = 'jumping-spider' | 'stag-beetle' | 'wolf-spider' | 'cane-spider' | 'ant-mimic';
+/** And all there is a body for. */
+export type BodyKey = HunterKey | 'black-widow';
 
 /**
  * What one is at. Both: `stands` · `walks` · `watches` it has seen somebody and faces her · `shakes` somebody hangs on it and is to come off · `flinches` it was bitten · `staggers` out of breath, and slow ·
@@ -29,17 +34,18 @@ export type HunterKey = 'jumping-spider' | 'stag-beetle';
  * The wolf spider: `creeps` nearer · `rears`, four legs up, and is about to charge · `charges` · `grabs` somebody with her front legs · `bites`.
  * The cane spider: `creeps` nearer · `flattens` herself, gets up high, and is about to dart · `darts` · `grabs` · `bites`.
  * The ant-mimic: `creeps` nearer · `crouches`, her feelers down and her abdomen up, and is about to lunge · `lunges` along the ground · `bites`.
+ * The black widow: `hangs` under her web, and there `up` is down · `drums`, her legs drawn in, and is about to lunge · `lunges` · `bites`.
  */
 export type Act =
   | 'stands' | 'walks' | 'watches' | 'creeps' | 'crouches' | 'leaps' | 'lands' | 'bites' | 'rears' | 'charges' | 'clamps' | 'tosses' | 'shakes' | 'flinches' | 'staggers' | 'dies' | 'lies' | 'sleeps'
-  | 'grabs' | 'flattens' | 'darts' | 'lunges';
+  | 'grabs' | 'flattens' | 'darts' | 'lunges' | 'drums' | 'hangs';
 
 /** One of them, as the mind has it now. The same object from frame to frame. */
-export interface Moved {
+export interface Moved<K extends BodyKey = HunterKey> {
   /** Its seat (`life/names.ts`): `i:jumping-spider:12.-7.3`. */
   readonly name: string;
-  readonly species: HunterKey;
-  /** How many times as long as the mean of its species. */
+  readonly species: K;
+  /** How many times as long as the mean of its species. How big that is against its plan is for whoever draws it (`SCALES` in `kinds.ts`). */
   readonly size: number;
   /** The point under the middle of its body, on what it stands on. In a leap it is on its way through the air. */
   readonly at: WorldPoint;
@@ -64,12 +70,12 @@ export type Zone = 'front' | 'middle' | 'back' | 'legs' | 'weak';
 
 /** All of them that are near enough to be seen, drawn. Whatever asks for one asks by its name. */
 export interface HunterBodies extends Quarry, BodyView {
-  /** The models are here. */
+  /** Those that live out there can be drawn. */
   ready(): Promise<void>;
   /** Once a frame. Whoever isn't in the list any more is gone. */
-  update(all: readonly Moved[], eye: WorldPoint, eyeHeight: number, dt: number): void;
+  update(all: readonly Moved<BodyKey>[], eye: WorldPoint, eyeHeight: number, dt: number): void;
   /** Which part of it that place is on. A place has the same number and the same part on every phone, always. */
-  zoneOf(species: HunterKey, place: number): Zone;
+  zoneOf(species: BodyKey, place: number): Zone;
   /** Where its own jaws are now, and how far they reach from there, cm. -1: it isn't there. */
   mouthOf(name: string, out: Vec3): number;
   /** What of them is so near to this point, cm, as solids to stand on and to walk round. How many of them that were. */

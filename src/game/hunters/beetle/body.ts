@@ -9,7 +9,7 @@
  */
 import type * as THREE from 'three';
 import { set, v3, type Vec3 } from '../../vec';
-import { limbAt, Make, plain, smooth, trunkAt, type Loft, type Paint, type Painter, type Trunk } from '../make';
+import { limbAt, Make, plain, shapesOf, smooth, trunkAt, type Loft, type Paint, type Painter, type Trunk } from '../make';
 import type { Rig } from '../rig';
 import type { Steps } from '../steps';
 import { BODY, CLUB, FEELER, HEAD, JAW, LEGS, LONG, PALPS, SHIELD } from './plan';
@@ -72,13 +72,12 @@ const seam = (at: Loft['at']): Loft['at'] => (out, v, a) => {
 };
 
 /** One shape of it. `fine`: 1 for close by. */
-function* beetleShape(rest: Rig, fine: number): Steps<Make> {
+function shape(rest: Rig, fine: number): Make {
   const m = new Make(rest, fine, LONG / 2, -LONG / 2), near = fine > 0.4, small = fine > 0.2;
   const hair = plain(HAIR[0], HAIR[1], HAIR[2], 0.2), dark = plain(0.03, 0.02, 0.014, 0.3);
 
   const cases: Loft = { on: BODY, trunk: true, rows: 21, sides: 34, angles: seamed(34), tile: [9, 3.1], at: seam(trunkAt(CASES)), paint: shell(1, casesDust, 0.2) };
   m.loft(cases);
-  yield;
   m.loft({ on: BODY, trunk: true, rows: 4, sides: 14, tile: PITS, at: trunkAt(WAIST), paint: plain(0.02, 0.011, 0.007, MATT, 0, 0.3) });
   // The little shield where the wing cases meet: three corners, a hair higher than they are.
   if (near) {
@@ -93,10 +92,8 @@ function* beetleShape(rest: Rig, fine: number): Steps<Make> {
   }
   const pronotum: Loft = { on: SHIELD, trunk: true, rows: 15, sides: 30, tile: PITS, at: trunkAt(SHELL), paint: shell(0, shellDust, 0.23) };
   m.loft(pronotum);
-  yield;
   const skull: Loft = { on: HEAD, trunk: true, rows: 13, sides: 26, tile: PITS, at: trunkAt(SKULL), paint: shell(0, skullDust, 0.21) };
   m.loft(skull);
-  yield;
   for (const s of [1, -1]) {
     // Its eyes are small, dark red and half cut in two by a ridge of the cheek.
     m.ball(HEAD, [0.312 * s, 0.226, 0.665], [0.026, 0.033, 0.042], near ? 12 : 8, plain(0.05, 0.012, 0.007, 0.95), { trunk: true });
@@ -111,17 +108,12 @@ function* beetleShape(rest: Rig, fine: number): Steps<Make> {
   if (near) {
     // Short gold hair where its pieces meet, and the brush of its mouth between its jaws.
     m.loft({ on: HEAD, trunk: true, rows: 5, sides: 12, tile: PITS, paint: shell(0, () => 0.1, 0), at: (out, v, a) => set(out, 0.095 * rim(0.35 + 0.65 * v * 0.5) * Math.cos(a), 0.158 + 0.02 * Math.sin(a) * rim(v), 0.812 - 0.08 * v) });
-    yield;
     m.hairs(pronotum, { many: 230, long: 0.036, wide: 0.0045, lies: 0.86, seed: 11, paint: hair, where: (_v, _a, p) => (p.z < 0.075 && p.y > 0.15 ? 0.95 : 0) });
-    yield;
     m.hairs(skull, { many: 150, long: 0.028, wide: 0.004, lies: 0.8, seed: 12, paint: hair, where: (_v, _a, p) => (p.z < 0.45 && p.y > 0.2 ? 0.8 : 0) });
     m.hairs({ ...skull, at: (out, v, a) => set(out, 0.08 * Math.cos(a), 0.15 + 0.014 * Math.sin(a), 0.79 + 0.022 * (1 - v)) }, { many: 34, long: 0.04, wide: 0.004, lies: -0.9, seed: 13, paint: hair });
     m.hairs(cases, { many: 150, long: 0.024, wide: 0.0035, lies: 0.9, seed: 14, paint: hair, where: (_v, _a, p) => (p.y < 0.16 ? 0.55 : 0) });
   }
-  for (const [i, leg] of LEGS.entries()) {
-    yield;
-    limb(m, leg.joint, leg.long, leg.side, i >> 1, near, small, dark);
-  }
+  LEGS.forEach((leg, i) => limb(m, leg.joint, leg.long, leg.side, i >> 1, near, small, dark));
   return m;
 }
 
@@ -209,12 +201,4 @@ function limb(m: Make, j: number, [a, b, c]: readonly [number, number, number], 
 const FINE = [1, 0.5, 0.26, 0.11, 0.045] as const, SHADE = 0.11;
 
 /** All of them, the finest first. */
-export function* beetleShapes(rest: Rig): Steps<THREE.BufferGeometry[]> {
-  const shade = yield* beetleShape(rest, SHADE), all: THREE.BufferGeometry[] = [];
-  for (const fine of FINE) {
-    const shape = yield* beetleShape(rest, fine);
-    yield;
-    all.push(shape.done(shade));
-  }
-  return all;
-}
+export const beetleShapes = (rest: Rig): Steps<THREE.BufferGeometry[]> => shapesOf((fine) => shape(rest, fine), FINE, SHADE);

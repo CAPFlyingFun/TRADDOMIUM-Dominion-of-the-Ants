@@ -1,15 +1,33 @@
-animal,what,goodWorkerWins,in,group,groupWins,firstLives,groupIn
-jumping-spider,as it is,70,84,two middling Workers,93,84,23
-jumping-spider,her bite 10 times instead of 12,83,85,two middling Workers,100,97,23
-jumping-spider,her bite 14 times instead of 12,56,84,two middling Workers,93,84,23
-jumping-spider,after a miss she stands there half as long,67,86,two middling Workers,92,83,24
-jumping-spider,after a miss she stands there half as long again,74,84,two middling Workers,94,87,23
-jumping-spider,she gets her breath back a quarter slower,75,81,two middling Workers,93,84,23
-jumping-spider,she settles where she leaps 0.35 s before instead of 0.22,70,84,two middling Workers,91,74,24
-stag-beetle,as it is,57,263,three middling Workers,92,65,24
-stag-beetle,its shaking 8 times instead of 12,82,275,three middling Workers,100,88,23
-stag-beetle,its shaking 15 times instead of 12,38,254,three middling Workers,64,42,25
-stag-beetle,it does something after 4 bites at its sides instead of 2,77,250,three middling Workers,86,61,25
-stag-beetle,"from one alone it never breaks out, it only shakes itself",32,260,three middling Workers,88,70,24
-stag-beetle,it turns twice as fast,44,311,three middling Workers,87,64,24
-stag-beetle,it mends in 10 minutes instead of 30 (creatures.json),35,510,three middling Workers,88,63,25
+animal,what,few,fewWin,fewIn,group,groupWins,firstLives,groupIn
+jumping-spider,as it is,one Worker who dodges well,68,83,two middling Workers,92,84,24
+jumping-spider,her bite 10 times instead of 12,one Worker who dodges well,81,83,two middling Workers,100,96,23
+jumping-spider,her bite 14 times instead of 12,one Worker who dodges well,57,83,two middling Workers,92,84,24
+jumping-spider,after a miss she stands there half as long,one Worker who dodges well,64,85,two middling Workers,92,81,24
+jumping-spider,after a miss she stands there half as long again,one Worker who dodges well,72,82,two middling Workers,92,84,23
+jumping-spider,she gets her breath back a quarter slower,one Worker who dodges well,74,80,two middling Workers,92,84,23
+jumping-spider,she settles where she leaps 0.35 s before instead of 0.22,one Worker who dodges well,73,82,two middling Workers,92,76,24
+stag-beetle,as it is,one Worker who dodges well,59,276,three middling Workers,91,68,24
+stag-beetle,its shaking 8 times instead of 12,one Worker who dodges well,92,286,three middling Workers,100,87,24
+stag-beetle,its shaking 15 times instead of 12,one Worker who dodges well,44,269,three middling Workers,70,47,27
+stag-beetle,it does something after 4 bites at its sides instead of 2,one Worker who dodges well,86,256,three middling Workers,87,65,26
+stag-beetle,"from one alone it never breaks out, it only shakes itself",one Worker who dodges well,31,290,three middling Workers,86,69,24
+stag-beetle,it turns twice as fast,one Worker who dodges well,0,,three middling Workers,83,68,24
+stag-beetle,it mends in 10 minutes instead of 30 (creatures.json),one Worker who dodges well,39,531,three middling Workers,85,65,25
+wolf-spider,as it is,two Workers who dodge well,90,44,three middling Workers,100,93,22
+wolf-spider,her bite 12 times instead of 8.8: two are enough for a Worker,two Workers who dodge well,55,45,three middling Workers,81,50,27
+wolf-spider,after a miss she stands there half as long again,two Workers who dodge well,91,44,three middling Workers,100,92,23
+wolf-spider,she gets her breath back as slowly as the jumping spider,two Workers who dodge well,97,38,three middling Workers,100,93,20
+wolf-spider,badly hurt she doesn’t run away,two Workers who dodge well,90,43,three middling Workers,100,92,19
+wolf-spider,she goes round for twice as long between two charges,two Workers who dodge well,92,50,three middling Workers,100,94,25
+cane-spider,as it is,two Workers who dodge well,52,83,three middling Workers,97,83,30
+cane-spider,her bite 13 times instead of 9.3: two are enough for a Worker,two Workers who dodge well,26,84,three middling Workers,49,31,35
+cane-spider,after a miss she stands there half as long again,two Workers who dodge well,72,77,three middling Workers,98,85,31
+cane-spider,she gets her breath back as slowly as the jumping spider,two Workers who dodge well,95,54,three middling Workers,100,98,26
+cane-spider,badly hurt she doesn’t run away,two Workers who dodge well,44,84,three middling Workers,94,80,30
+cane-spider,she goes round for twice as long between two darts,two Workers who dodge well,52,116,three middling Workers,100,82,35
+ant-mimic,as it is,one Worker who dodges well,62,41,two middling Workers,92,72,21
+ant-mimic,her bite 12 times instead of 17,one Worker who dodges well,89,40,two middling Workers,100,96,21
+ant-mimic,her bite 20 times instead of 17,one Worker who dodges well,59,41,two middling Workers,92,72,21
+ant-mimic,after a miss she stands there half as long again,one Worker who dodges well,74,40,two middling Workers,93,78,21
+ant-mimic,she gets her breath back as slowly as the jumping spider,one Worker who dodges well,63,38,two middling Workers,97,78,20
+ant-mimic,hurt she doesn’t run away,one Worker who dodges well,54,34,two middling Workers,92,77,15

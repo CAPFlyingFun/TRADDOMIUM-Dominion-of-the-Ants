@@ -6,12 +6,12 @@ import { describe, expect, it } from 'vitest';
 import type { WorldPoint } from '../../src/engine/world/coords';
 import hunters from '../../src/game/data/hunters.json';
 import { startOf } from '../../src/game/life/growth';
-import { HUNTERS, LEAST_SIGN } from '../../src/game/hunters/acts';
+import { HUNTERS, LEAST_SIGN, SIGNS } from '../../src/game/hunters/acts';
 import type { Act } from '../../src/game/hunters/contract';
 import { mindOf } from '../../src/game/hunters/mind/make';
 import { attackOf, BEETLE as BEETLE_NUMBERS, countsFor, dangerOf, MINDS, pointsOf, SPIDER as SPIDER_NUMBERS, strengthOf } from '../../src/game/hunters/mind/numbers';
 import { set } from '../../src/game/vec';
-import { at, BEETLE, BOTH, handMade, HUNGRY, seatOf, somebody, SPIDER, Stage } from './hunterMindRig';
+import { ALL, at, BEETLE, CANE, decided, handMade, HUNGRY, MIMIC, seatOf, somebody, SPIDER, Stage } from './hunterMindRig';
 
 const S = SPIDER_NUMBERS.mind, B = BEETLE_NUMBERS.mind, { aggression: SHE } = SPIDER_NUMBERS.habits, { aggression: IT } = BEETLE_NUMBERS.habits;
 
@@ -29,7 +29,7 @@ function* told(o: unknown, path = ''): Generator<{ readonly path: string; readon
 
 describe('their numbers', () => {
   it('each have a plain line beside them that says what they do', () => {
-    for (const species of BOTH) {
+    for (const species of ALL) {
       const { mind, attacks } = hunters[species], all = [...told({ mind, attacks })];
       expect(all.length).toBeGreaterThan(40);
       for (const { path, says } of all) {
@@ -48,9 +48,8 @@ describe('their numbers', () => {
   });
 
   it('give every attack a sign of at least so long, the shaking as well', () => {
-    expect(HUNTERS[SPIDER].acts.crouches).toBeGreaterThanOrEqual(LEAST_SIGN);
-    expect(HUNTERS[BEETLE].acts.rears).toBeGreaterThanOrEqual(LEAST_SIGN);
-    for (const species of BOTH) expect((HUNTERS[species].acts.shakes ?? 0) * MINDS[species].mind.thrown).toBeGreaterThanOrEqual(LEAST_SIGN);
+    for (const species of ALL) expect(HUNTERS[species].acts[SIGNS[species]], species).toBeGreaterThanOrEqual(LEAST_SIGN);
+    for (const species of ALL) expect((HUNTERS[species].acts.shakes ?? 0) * MINDS[species].mind.thrown).toBeGreaterThanOrEqual(LEAST_SIGN);
   });
 
   it('leave somebody who only walks the time to get out of the way once it is settled where it goes', () => {
@@ -63,7 +62,7 @@ describe('their numbers', () => {
 
   it('never kill a Juvenile who has all of her health with one blow, nor leave more than two signs behind', () => {
     const { health: juvenile } = { health: 230 };
-    for (const species of BOTH) {
+    for (const species of ALL) {
       const { stats: { bite } } = seatOf(species, at(0, 0)), { attacks } = MINDS[species], all = Object.keys(attacks) as (keyof typeof attacks)[];
       for (const id of all) expect(pointsOf(species, id, bite), `${species} ${id}`).toBeLessThan(juvenile);
       expect(new Set(all.flatMap((id) => attackOf(species, id).effects.map((e) => e.id))).size).toBeLessThanOrEqual(2);
@@ -506,7 +505,7 @@ describe('whether the spider begins with somebody who has done nothing to her', 
   });
 
   it('is no question for one of either that was brought for trying out: it goes for whoever is there, by night and in company', () => {
-    for (const species of BOTH) for (const n of [0, 1, 2, 3]) {
+    for (const species of ALL) for (const n of [0, 1, 2, 3]) {
       // Eleven centimetres off, standing still, for the spider; the beetle sees no farther than nine.
       const mind = mindOf({ ...seatOf(species, at(0, 0), n), eager: true }), ground = handMade(), far = species === SPIDER ? 11 : 6, all = [0, 0.8, 1.6, -0.8, -1.6].map((z, i) => somebody(`a${i + 1}`, at(far, z)));
       for (let i = 0; i < 300 && mind.after === null; i += 1) mind.step(1 / 60, 1, { all, light: 0, temper: 0, ground });
@@ -692,9 +691,9 @@ describe('the stag beetle', () => {
 
 });
 
-describe('both of them', () => {
+describe('all of them', () => {
   it('flinch at a bite that hurts, but not at every one, nor at a hatchling’s nip', () => {
-    for (const species of BOTH) {
+    for (const species of ALL) {
       const stage = new Stage(species);
       stage.puts('a1', 9, 9);
       stage.plays(0.2);
@@ -712,7 +711,7 @@ describe('both of them', () => {
   });
 
   it('do the same with the same name, and something else with another', () => {
-    for (const species of BOTH) {
+    for (const species of ALL) {
       const plays = (n: number): string => {
         const stage = new Stage(species, { n });
         stage.puts('a1', 5, 2);
@@ -725,12 +724,15 @@ describe('both of them', () => {
   });
 
   it('are no better or worse on a slow phone: somebody who stands there is hit by everything that comes, whatever the frame rate', () => {
-    for (const species of BOTH) {
-      const [sign, attack] = species === SPIDER ? ['crouches', 'bite'] as const : ['rears', 'toss'] as const, all = [15, 20, 30, 60, 120].map((fps) => {
+    for (const species of ALL) {
+      const sign = SIGNS[species], attack = species === BEETLE ? 'toss' : 'bite', all = [15, 20, 30, 60, 120].map((fps) => {
         let signs = 0, hits = 0;
         for (const n of [0, 1, 2, 3]) {
           const stage = new Stage(species, { fps, n }), her = stage.puts('a1', 3, 0), home = at(0, 0);
+          if (species === MIMIC) decided(stage.mind);
           stage.plays(24, () => {
+            // Without a reason the ant mimic does nothing to an ant.
+            if (species === MIMIC && Math.floor(stage.t) !== Math.floor(stage.t - stage.dt)) stage.mind.bitten('a1', 'legs', 0);
             // Before the beetle she always stands where it looks, and it minds her.
             const { act, at: { wx, wz }, forward: { x, z } } = stage.mind.moved;
             if (species === BEETLE && (act === 'stands' || act === 'watches')) her.at = at(wx - home.wx + x * 2.6, wz - home.wz + z * 2.6);
@@ -742,7 +744,8 @@ describe('both of them', () => {
         expect(signs - hits, `${species} at ${fps}`).toBeLessThanOrEqual(4);
         return hits;
       });
-      expect(Math.min(...all), `${species} ${all.join(' ')}`).toBeGreaterThan(10);
+      // The cane spider leaves whoever does nothing to her alone after two.
+      expect(Math.min(...all), `${species} ${all.join(' ')}`).toBeGreaterThan(species === CANE ? 7 : 10);
       expect(Math.max(...all) / Math.min(...all), `${species} ${all.join(' ')}`).toBeLessThan(1.35);
     }
   });

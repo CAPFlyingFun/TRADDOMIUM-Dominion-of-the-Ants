@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { originAt, setOrigin } from '../../src/engine/world/origin';
-import { valueNoise } from '../../src/engine/world/random';
+import { stableHash, valueNoise } from '../../src/engine/world/random';
 import { lightLikeGround } from '../../src/game/ants/antModel';
 import { NearShadow } from '../../src/game/ground/NearShadow';
 import { NEAR_SHADOW } from '../../src/game/ground/nearShadowSizes';
@@ -38,6 +38,8 @@ export class Stage {
   private readonly props = new THREE.Group();
   /** How high the ground is, cm from the middle of the patch. */
   heightAt: (x: number, z: number) => number = () => 0;
+  /** How high over that threads are stretched, cm, or null: there are none. */
+  hung: number | null = null;
 
   constructor() {
     this.gl = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, preserveDrawingBuffer: true });
@@ -67,6 +69,7 @@ export class Stage {
   ground(heightAt: (x: number, z: number) => number = () => 0, span = 22, cells = 300): void {
     this.props.clear();
     this.solids.length = 0;
+    this.hung = null;
     this.heightAt = heightAt;
     const [ox, oz] = local(0, 0), shape = new THREE.PlaneGeometry(span, span, cells, cells).rotateX(-Math.PI / 2), { position } = shape.attributes, colour = new Float32Array(position.count * 3);
     for (let i = 0; i < position.count; i += 1) {
@@ -92,6 +95,20 @@ export class Stage {
     mesh.position.set(lx, y, lz);
     mesh.castShadow = mesh.receiveShadow = true;
     this.props.add(mesh);
+  }
+
+  /** Threads so high over the middle, to every side and none like the other, as a widow spins them. She holds on to the nearest. */
+  web(high: number, wide = 5, many = 64): void {
+    const skin = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.5, 0.52, 0.55), roughness: 0.35 }), thick = 0.003, own = (i: number, what: number): number => stableHash(i, what, 0x3eb) - 0.5;
+    this.hung = high;
+    for (let i = 0; i < many; i += 1) {
+      const a = own(i, 0) * Math.PI * 2, off = own(i, 1) * wide * 1.1, c = Math.cos(a), s = Math.sin(a), ends = [1, -1].map((e) => new THREE.Vector3(-s * off + c * wide * e, high + own(i, 3 + e) * 0.22, c * off + s * wide * e));
+      const [p, q] = ends, along = q.clone().sub(p), mesh = new THREE.Mesh(new THREE.CylinderGeometry(thick, thick, along.length(), 5, 1), skin), mid = p.clone().add(q).multiplyScalar(0.5), [lx, lz] = local(mid.x, mid.z);
+      this.solids.push({ shape: 'capsule', kind: 'plant', ax: MIDDLE.wx + p.x, ay: p.y, az: MIDDLE.wz + p.z, bx: MIDDLE.wx + q.x, by: q.y, bz: MIDDLE.wz + q.z, ra: thick, rb: thick });
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.normalize());
+      mesh.position.set(lx, mid.y, lz);
+      this.props.add(mesh);
+    }
   }
 
   /** The way out of the ground there. */

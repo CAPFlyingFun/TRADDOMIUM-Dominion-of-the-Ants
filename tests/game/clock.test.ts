@@ -5,6 +5,7 @@ import { cellAt, cellCentre, cellOrigin, type ObjectCellId } from '../../src/eng
 import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import clock from '../../src/game/data/clock.json';
 import { seatsBy } from '../../src/game/hunters/mind/lairs';
+import { HUNTER_KEYS, isHunter } from '../../src/game/hunters/acts';
 import { Minds } from '../../src/game/hunters/mind/Minds';
 import { insectName, insectParts } from '../../src/game/life/names';
 import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
@@ -167,15 +168,16 @@ describe('who is there to wake up', () => {
 
 describe('one that fights back', () => {
   it('goes on from where the clockwork has it, and whoever was eaten has no seat', () => {
-    const settings: WorldSettings = { ...DEFAULT_SETTINGS, ...MANY }, c = working(MANY), wild = new Wilds(), HUNTER_NAMES = /^i:(jumping-spider|stag-beetle):/;
+    const settings: WorldSettings = { ...DEFAULT_SETTINGS, ...MANY }, c = working(MANY), wild = new Wilds();
     // Late in the morning, when some of them have caught something and others are after it.
     const ms = [...Array(40).keys()].map((s) => (40 + s) * SLOT + 1000).find((t) => gameHour(t, settings) > 10 && gameHour(t, settings) < 12)!, wildlife = new Wildlife({ seed: WORLD_SEED, habitatAt, settings: () => settings });
     const seats = seatsBy({ seed: WORLD_SEED, ...land, wildlife, settings: () => settings, told: (name) => c.told(name, ms), sitters: { generationOf: (name) => wild.generationOf(name), isIn: (name) => isThere(name, ms, wild, c) } });
-    const all = seats(PLACES.start, 3000), there = new Map(squares(START, 2).flatMap((cell) => c.of(cell, ms)).filter(({ name }) => HUNTER_NAMES.test(name)).map((t) => [t.name, t]));
+    const all = seats(PLACES.start, 3000), there = new Map(squares(START, 2).flatMap((cell) => c.of(cell, ms)).filter(({ name }) => isHunter(speciesOf(name))).map((t) => [t.name, t]));
     expect(all.length).toBeGreaterThan(20);
-    for (const { name, now, at } of all) {
+    expect(new Set(all.map(({ species }) => species)).size).toBe(HUNTER_KEYS.length);
+    for (const { name, species, now, at } of all) {
       expect(now).toEqual(there.get(name));
-      expect(Math.hypot(now!.at.wx - at.wx, now!.at.wz - at.wz)).toBeLessThanOrEqual(35);
+      expect(Math.hypot(now!.at.wx - at.wx, now!.at.wz - at.wz)).toBeLessThanOrEqual((habitsFor(species) as Habits).territory.roams);
     }
     expect(new Set(all.map(({ now }) => now!.doing)).size).toBeGreaterThan(2);
     // Whoever has been away from its place wakes up away from it, and nobody is anywhere else than that a moment later.
@@ -221,7 +223,7 @@ describe('what they are at', () => {
 
   it('is somewhere it can be: at home while it rests, and never farther from there than it roams', () => {
     let out = 0;
-    for (const region of REGIONS.slice(0, 12)) for (const key of ['jumping-spider', 'stag-beetle'] as const) for (const ms of [41, 44, 48, 52].map((s) => s * SLOT)) for (const t of c.of(cellAt(region.at), ms, [key])) {
+    for (const region of REGIONS.slice(0, 12)) for (const key of HUNTER_KEYS) for (const ms of [41, 44, 48, 52].map((s) => s * SLOT)) for (const t of c.of(cellAt(region.at), ms, [key])) {
       expect(canLive(kindFor(key), t.at, land), t.name).toBe(true);
       const home = Array.from({ length: 18 }, (_, i) => c.told(t.name, ms + i * SLOT)).find((o) => o?.doing === 'rests')?.at;
       if (home === undefined) continue;

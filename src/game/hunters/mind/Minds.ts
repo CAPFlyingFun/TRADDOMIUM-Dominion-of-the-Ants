@@ -20,7 +20,7 @@
  */
 import type { WorldPoint } from '../../../engine/world/coords';
 import type { IsLaidOut, SurfaceWorld } from '../../ground/surface';
-import { habitsFor } from '../../wildlife/habits';
+import { habitsFor, KNOWN } from '../../wildlife/habits';
 import { HUNTER_KEYS } from '../acts';
 import type { HunterKey, Moved } from '../contract';
 import type { Around, Bar, Blow, HunterSeat, SeatNow, Somebody, Threat, Wounded } from './contract';
@@ -63,8 +63,8 @@ export interface MindsFrame {
 
 /** cm: so far off they are made, as far as any wild animal stirs (`reachM` in `data/insects.json`), and from so far off they are let go of. */
 const LIVES = 600, FORGOTTEN = 720;
-/** s: so long it is known where one was that has been let go of. And of so many at the most. */
-const KNOWN = 600, MOST = 80;
+/** Of so many at the most it is known where they were (`KNOWN`). */
+const MOST = 80;
 /** cm she has gone, and s that have passed, until it is asked anew who lives there. */
 const GOES = 80, ASKS = 4;
 /** cm: so near her it goes by everything there is, and so much farther off not any more, or one on the border would change all the time. That near the game has laid it all out round her (`PlantSolids.prepare`). */

@@ -35,6 +35,8 @@ export interface LegPlan {
   /** Which of the two sets of legs it steps with, and how much later than the others of that, as a share of a stride. */
   readonly set: 0 | 1;
   readonly late: number;
+  /** How far the plane it bends in is turned over toward behind, rad. Left out: it stands upright, and the knee is over the line from hip to foot. A crab's legs and a cane spider's lie on their backs, with the knee behind and the foot ahead. */
+  readonly bows?: number;
 }
 
 export class Rig {
@@ -152,6 +154,13 @@ export function bendLeg(rig: Rig, leg: LegPlan, x: number, y: number, z: number,
   ox /= out;
   oy /= out;
   oz /= out;
+  if (leg.bows !== undefined) {
+    // Turned over: what is up for this leg is up and behind.
+    const cb = Math.cos(leg.bows), sb = Math.sin(leg.bows) * side, bx = uy * oz - uz * oy, by = uz * ox - ux * oz, bz = ux * oy - uy * ox;
+    ux = ux * cb + bx * sb;
+    uy = uy * cb + by * sb;
+    uz = uz * cb + bz * sb;
+  }
   // From the tip up its last piece: steep over the ground, and the more in line with the whole leg the farther that is stretched.
   const pull = Math.min(1, Math.max(0, (far / (a + b + c) - GIVES) / (IN_LINE - GIVES))), cs = Math.cos(steep) * (1 - pull), sn = Math.sin(steep) * (1 - pull), fx = wx / far, fy = wy / far, fz = wz / far;
   let lx = ux * sn - ox * cs - fx * pull, ly = uy * sn - oy * cs - fy * pull, lz = uz * sn - oz * cs - fz * pull;

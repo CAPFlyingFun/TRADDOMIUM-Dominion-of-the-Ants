@@ -8,13 +8,14 @@
  * Pure but for three's geometry.
  */
 import type * as THREE from 'three';
-import { stableHash } from '../../../engine/world/random';
 import { set, v3, type Vec3 } from '../../vec';
-import { limbAt, Make, plain, smooth, trunkAt, type Loft, type Paint, type Painter, type Trunk } from '../make';
+import { limbAt, Make, plain, shapesOf, smooth, trunkAt, type Loft, type Trunk } from '../make';
 import type { Rig } from '../rig';
+import { ABDOMEN, BODY, JAW } from '../spider/frame';
+import { FUR } from '../spider/fur';
+import { eye, furOf, hairOf, none, palp, ring, spinnerets, spot, tint, type Coat, type Much, type PalpLook } from '../spider/shapes';
 import type { Steps } from '../steps';
-import { ABDOMEN, BODY, JAW, LEGS, LONG, PALP, PALP_END } from './plan';
-import { FUR } from './skin';
+import { LEGS, LONG } from './plan';
 
 /** Her front, with legs, eyes and jaws: z, half as wide, how high its edge is, its back over that, its belly under it. */
 const FRONT: Trunk = {
@@ -26,22 +27,13 @@ const BACK: Trunk = {
   round: [0.05, 0.05], square: [0.96, 0.96, 1],
 };
 
-/** Linear: her black, the brown of what is bare, and the green of her jaws. */
-const BLACK = [0.0135, 0.0118, 0.0112] as const, BARE = [0.035, 0.018, 0.011] as const, GREEN = [0.01, 0.085, 0.046] as const, BLUE = [0.007, 0.036, 0.062] as const;
-const PALE = [0.27, 0.25, 0.21] as const;
-/** So much of her black hair is white all over. */
-const SALT = 0.04;
-
-const tint = (out: Paint, from: readonly number[], to: readonly number[], t: number): void => {
-  out.r = from[0] + (to[0] - from[0]) * t;
-  out.g = from[1] + (to[1] - from[1]) * t;
-  out.b = from[2] + (to[2] - from[2]) * t;
-};
-/** A soft round spot: 1 in it, 0 outside. */
-const spot = (x: number, z: number, cx: number, cz: number, rx: number, rz: number, slant = 0): number => {
-  const dx = x - cx, dz = z - cz, u = dx * Math.cos(slant) + dz * Math.sin(slant), w = dz * Math.cos(slant) - dx * Math.sin(slant);
-  return 1 - smooth(0.78, 1.22, Math.hypot(u / rx, w / rz));
-};
+/** The green of her jaws, and the blue to their sides. */
+const GREEN = [0.01, 0.085, 0.046] as const, BLUE = [0.007, 0.036, 0.062] as const;
+/** There is no fur where her eyes are. */
+const onFace = (p: Readonly<Vec3>): boolean => p.z > 0.45 && Math.abs(p.x) < 0.16;
+/** Black, brown where she is bare, and one hair in twenty-five is white all over. */
+const COAT: Coat = { most: [0.0135, 0.0118, 0.0112], bare: [0.035, 0.018, 0.011], second: [0.27, 0.25, 0.21], salt: 0.04, bald: onFace };
+const fur = furOf(COAT), single = hairOf(COAT);
 
 /** How white it is on her abdomen there. */
 function marks(p: Readonly<Vec3>): number {
@@ -55,63 +47,34 @@ function marks(p: Readonly<Vec3>): number {
   return Math.max(band, middle * up, pair * up, flank * 0.85);
 }
 
-/** Fur, black but for `white` of it. */
-const fur = (white: (p: Readonly<Vec3>, v: number, a: number) => number, brown = 0): Painter => (out, v, a, p, n) => {
-  tint(out, BLACK, BARE, brown + 0.35 * smooth(0.2, 1, -n.y));
-  out.relief = 0;
-  out.gloss = 0.22;
-  out.second = Math.min(1, Math.max(onFace(p) ? 0 : SALT, white(p, v, a)));
-};
-/** The same for a single hair: it is white or it isn't. */
-const single = (white: (p: Readonly<Vec3>, v: number, a: number) => number, dark = BLACK as readonly number[]): Painter => (out, v, a, p) => {
-  tint(out, dark, PALE, stableHash(Math.round(v * 9973), Math.round(a * 9973), 77) < Math.max(SALT * 1.6, white(p, v, a)) ? 1 : 0);
-  out.relief = 1;
-  out.gloss = 0.12;
-  out.second = 0;
-};
-const none = (): number => 0;
-
 /** One shape of her. `fine`: 1 for close by. */
-function* spiderShape(rest: Rig, fine: number): Steps<Make> {
+function shape(rest: Rig, fine: number): Make {
   const m = new Make(rest, fine, LONG / 2, -LONG / 2), near = fine > 0.4, small = fine > 0.2;
   // White hair along the lower edge of her front, and a little over her eyes.
-  const edge = (p: Readonly<Vec3>): number => 0.45 * Math.exp(-(((p.y - 0.262) / 0.02) ** 2)) * smooth(0.1, 0.14, Math.abs(p.x)) + 0.3 * smooth(0.46, 0.49, p.z) * smooth(0.29, 0.26, p.y);
+  const edge: Much = (p) => 0.45 * Math.exp(-(((p.y - 0.262) / 0.02) ** 2)) * smooth(0.1, 0.14, Math.abs(p.x)) + 0.3 * smooth(0.46, 0.49, p.z) * smooth(0.29, 0.26, p.y);
   const front: Loft = { on: BODY, trunk: true, rows: 15, sides: 26, tile: FUR, at: trunkAt(FRONT), paint: fur(edge) }, back: Loft = { on: ABDOMEN, trunk: true, keeps: 2.6, rows: 18, sides: 26, tile: FUR, at: trunkAt(BACK), paint: fur(marks) };
   m.loft(front);
-  yield;
   m.loft(back);
-  yield;
-  m.loft({ on: BODY, trunk: true, rows: 3, sides: 8, tile: FUR, paint: plain(BARE[0], BARE[1], BARE[2], 0.4, 1), at: (out, v, a) => set(out, 0.034 * Math.cos(a), 0.242 + 0.034 * Math.sin(a), 0.085 - 0.06 * v) });
-  if (small) for (const [x, y] of [[0.018, 0.232], [-0.018, 0.232], [0, 0.212]]) m.thorn(ABDOMEN, v3(x, y, -0.495), v3(x * 1.4, y - 0.006, -0.536), 0.017, fur(none, 0.4), { trunk: true });
+  m.loft({ on: BODY, trunk: true, rows: 3, sides: 8, tile: FUR, paint: plain(...COAT.bare, 0.4, 1), at: (out, v, a) => set(out, 0.034 * Math.cos(a), 0.242 + 0.034 * Math.sin(a), 0.085 - 0.06 * v) });
+  if (small) spinnerets(m, ABDOMEN, [[0.018, 0.232], 0.212], -0.495, -0.536, 0.017, 1.4, fur(none, 0.4));
   if (near) {
     m.hairs(front, { many: 900, long: 0.036, wide: 0.0029, lies: 0.78, seed: 1, paint: single(edge), where: (_v, _a, p) => (p.y > 0.22 && !onFace(p) ? 0.9 : 0) });
-    yield;
     // The tufts over her eyes, and the pale fringe under them that hangs over her jaws.
     m.hairs(front, { many: 620, long: 0.055, wide: 0.0029, lies: -0.2, seed: 2, paint: single(none), where: (_v, _a, p) => (p.z > 0.34 && p.z < 0.46 && p.y > 0.4 && Math.abs(p.x) > 0.06 ? 0.9 : 0) });
-    yield;
     m.hairs({ ...front, at: (out, v, a) => set(out, 0.128 * Math.cos(a), 0.277 - 0.02 * v + 0.006 * Math.sin(a), 0.5 - 0.35 * Math.cos(a) ** 2 * 0.128) }, { many: 90, long: 0.03, wide: 0.003, lies: 0.86, seed: 4, paint: single(() => 0.75), where: (_v, a) => (Math.sin(a) > -0.2 ? 1 : 0) });
-    yield;
     m.hairs(back, { many: 1080, long: 0.04, wide: 0.0029, lies: 0.8, seed: 3, paint: single(marks), where: (_v, _a, p) => (p.y > 0.17 ? 1 : 0.3) });
   }
   for (const s of [1, -1]) {
-    yield;
     face(m, s, near, small);
-    palp(m, s, near);
+    palp(m, s, near, PALPS);
   }
-  for (const [i, leg] of LEGS.entries()) {
-    yield;
-    limb(m, leg.joint, leg.long, leg.hip, leg.side, i >> 1, near, small);
-  }
+  LEGS.forEach((leg, i) => limb(m, leg.joint, leg.long, leg.hip, leg.side, i >> 1, near, small));
   return m;
 }
 
-/** There is no fur where her eyes are. */
-const onFace = (p: Readonly<Vec3>): boolean => p.z > 0.45 && Math.abs(p.x) < 0.16;
-
 /** Half of her face: four eyes, and one of her jaws with its fang. */
 function face(m: Make, s: number, near: boolean, small: boolean): void {
-  // The eyes are wet and black. In the big ones there is a little green.
-  const eye = (r: number, g: number, b: number): Painter => plain(r, g, b, 1, 1);
+  // In the big ones there is a little green.
   m.ball(BODY, [0.0485 * s, 0.327, 0.478], [0.0475, 0.0475, 0.047], near ? 18 : small ? 8 : 5, eye(0.0025, 0.006, 0.0045), { trunk: true, until: 0.66 });
   if (small) {
     m.ball(BODY, [0.127 * s, 0.337, 0.452], [0.0265, 0.0265, 0.0265], near ? 16 : 6, eye(0.003, 0.005, 0.004), { trunk: true, until: 0.75 });
@@ -141,24 +104,12 @@ function face(m: Make, s: number, near: boolean, small: boolean): void {
   if (near) m.hairs(jaw, { many: 70, long: 0.03, wide: 0.0028, lies: 0.75, seed: 20 + s, paint: single(() => 0.35), where: (v) => (v > 0.62 ? 0.9 : 0.05) });
 }
 
-/** A palp: she drums with them, wipes her eyes, and feels what she holds. Pale at its elbow. */
-function palp(m: Make, s: number, near: boolean): void {
-  const root = s > 0 ? PALP : PALP + 1, end = s > 0 ? PALP_END : PALP_END + 1, a = [0.098, 0.17, 0.455], b = [0.112, 0.187, 0.575], c = [0.088, 0.088, 0.602], sides = near ? 8 : 5;
-  const pale = (_p: Readonly<Vec3>, v: number): number => 0.08 + 0.5 * smooth(0.45, 0.9, v), tip = (_p: Readonly<Vec3>, v: number): number => 0.55 * smooth(0.4, 0.05, v);
-  const piece = (on: number, from: readonly number[], to: readonly number[], thick: readonly [number, number, number], white: typeof pale): Loft => ({
-    on, rows: near ? 7 : 3, sides, tile: FUR, paint: fur(white),
-    at: (out, v, q) => {
-      const x = to[0] - from[0], y = to[1] - from[1], z = to[2] - from[2], l = Math.hypot(y, z), r = (thick[0] * (1 - v) ** 2 + 2 * thick[1] * v * (1 - v) + thick[2] * v * v) * Math.sqrt(Math.max(0, 1 - Math.abs(2 * v - 1) ** 7));
-      set(out, (from[0] + x * v + r * Math.cos(q)) * s, from[1] + y * v + (r * Math.sin(q) * z) / l, from[2] + z * v - (r * Math.sin(q) * y) / l);
-    },
-  });
-  const first = piece(root, a, b, [0.022, 0.03, 0.022], pale), last = piece(end, [b[0], b[1] + 0.004, b[2] - 0.004], c, [0.022, 0.026, 0.024], tip);
-  m.loft(first);
-  m.loft(last);
-  if (!near) return;
-  m.hairs(first, { many: 110, long: 0.036, wide: 0.0028, lies: 0.62, seed: 30 + s, paint: single(pale) });
-  m.hairs(last, { many: 150, long: 0.038, wide: 0.0028, lies: 0.66, seed: 33 + s, paint: single(tip) });
-}
+/** Her palps, pale at the elbow. */
+const pale: Much = (_p, v) => 0.08 + 0.5 * smooth(0.45, 0.9, v), tip: Much = (_p, v) => 0.55 * smooth(0.4, 0.05, v);
+const PALPS: PalpLook = {
+  line: [[0.098, 0.17, 0.455], [0.112, 0.187, 0.575], [0.088, 0.088, 0.602]], thick: [[0.022, 0.03, 0.022], [0.022, 0.026, 0.024]], laps: 0.004, paint: [fur(pale), fur(tip)],
+  hairs: [[110, 0.036, 0.0028, 0.62, 30, single(pale)], [150, 0.038, 0.0028, 0.66, 33, single(tip)]],
+};
 
 /** One leg. The first pair is the thickest, with a dark fringe under it. */
 function limb(m: Make, j: number, [a, b, c]: readonly [number, number, number], hip: readonly [number, number, number], side: number, pair: number, near: boolean, small: boolean): void {
@@ -171,8 +122,7 @@ function limb(m: Make, j: number, [a, b, c]: readonly [number, number, number], 
       set(out, x, hip[1] + 0.02 * (1 - v) + r * Math.sin(q), hip[2] * (0.82 + 0.18 * v) + 0.045 * (1 - v) + r * Math.cos(q));
     },
   });
-  const ring = (from: number, to: number, much: number) => (_p: Readonly<Vec3>, v: number): number => much * smooth(from - 0.05, from + 0.03, v) * (1 - smooth(to - 0.03, to + 0.05, v));
-  const knee = ring(0.86, 1, 0.3), shinRing = ring(0.02, 0.22, 0.42), footRing = (p: Readonly<Vec3>, v: number): number => Math.max(ring(0, 0.16, 0.55)(p, v), ring(0.52, 0.64, 0.4)(p, v));
+  const knee = ring(0.86, 1, 0.3), shinRing = ring(0.02, 0.22, 0.42), toe = ring(0, 0.16, 0.55), instep = ring(0.52, 0.64, 0.4), footRing: Much = (p, v, a) => Math.max(toe(p, v, a), instep(p, v, a));
   const thigh: Loft = { on: j, own: true, rows: near ? 7 : 3, sides, tile: FUR, paint: fur(knee), at: limbAt([[-0.012, 0.03 * thick, 0.034 * thick], [a * 0.22, 0.04 * thick, 0.05 * thick], [a * 0.58, 0.039 * thick, 0.05 * thick], [a * 0.9, 0.034 * thick, 0.039 * thick], [a + 0.016, 0.03 * thick, 0.034 * thick]], [0.03, 0.035], 0.008) };
   // Her knee is a short round piece of its own, and then comes the shin.
   const shin: Loft = { on: j + 1, own: true, rows: near ? 8 : 3, sides, tile: FUR, paint: fur(shinRing), at: limbAt([[-0.018, 0.031 * thick, 0.034 * thick], [b * 0.16, 0.034 * thick, 0.037 * thick], [b * 0.31, 0.029 * thick, 0.031 * thick], [b * 0.55, 0.033 * thick, 0.038 * thick], [b * 0.88, 0.027 * thick, 0.03 * thick], [b + 0.01, 0.022 * thick, 0.024 * thick]], [0.025, 0.02]) };
@@ -192,12 +142,4 @@ function limb(m: Make, j: number, [a, b, c]: readonly [number, number, number], 
 const FINE = [1, 0.5, 0.26, 0.11, 0.05] as const, SHADE = 0.11;
 
 /** All of them, the finest first. */
-export function* spiderShapes(rest: Rig): Steps<THREE.BufferGeometry[]> {
-  const shade = yield* spiderShape(rest, SHADE), all: THREE.BufferGeometry[] = [];
-  for (const fine of FINE) {
-    const shape = yield* spiderShape(rest, fine);
-    yield;
-    all.push(shape.done(shade));
-  }
-  return all;
-}
+export const jumpingShapes = (rest: Rig): Steps<THREE.BufferGeometry[]> => shapesOf((fine) => shape(rest, fine), FINE, SHADE);

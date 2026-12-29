@@ -192,6 +192,10 @@ describe('the card', () => {
     expect([one('.creature-last').textContent, one('.creature-last u').style.transform]).toEqual(['Your feelers are on it', 'scaleX(0.400)']);
     opened(NEAR, { felt: 1, known: true });
     expect([one('.creature-last').hidden, one('.creature-health span').textContent, one('.creature-health u').style.transform]).toEqual([true, '62 / 167', 'scaleX(0.369)']);
+    // One that hasn't been hurt has all of its points and none too many.
+    opened({ ...NEAR, health: { left: 616.4, most: 616.4 } }, { felt: 1, known: true });
+    expect(one('.creature-health span').textContent).toBe('616 / 616');
+    opened(NEAR, { felt: 1, known: true });
     expect([lines(), one('.creature-says').textContent]).toEqual([['153 mm long, bigger than most', 'Keeps to itself'], 'Has no eyes.']);
     opened(NEAR, { gone: 'It’s under the ground' });
     expect([one('.creature-last').textContent, one('.creature-last').classList.contains('is-gone')]).toEqual(['It’s under the ground', true]);

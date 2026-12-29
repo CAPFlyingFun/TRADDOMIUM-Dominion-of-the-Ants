@@ -39,7 +39,7 @@ What is not in here: how likely one is to begin a fight, how it hunts, what it l
 1. It needs a body and a mind, and a row in `data/creatures.json` (ARCHITECTURE, “To put another in”).
 2. A setting of its own, “How many …”, in `settings.ts`, and its name in `HowMany` (`kinds.ts`).
 3. A line under `kinds` in `wildlife-ours.json`: `"on": true`, which animal of the game’s it is (`game`), its setting, and how steep it may be where it lives (`steepest`, degrees).
-4. A row in `data/habits.json`: how soon it is hungry again and what it eats how gladly. By that it lives where nobody is as well, and whoever eats it finds it there (ARCHITECTURE, “What they do where nobody is”). Then `npx vite-node balance/studies/wild-clock.ts`, to see whether it finds enough and whether anybody gets rare by it.
+4. A row in `data/habits.json`: how soon it is hungry again and what it eats how gladly. By that it lives where nobody is as well, and whoever eats it finds it there (ARCHITECTURE, “What they do where nobody is”). Then `npx vite-node balance/studies/wild-clock.ts`, to see whether it finds enough and whether anybody gets rare by it. For one that the engine moves, `finds` in `data/insects.json` says how far off it finds each of that near a player.
 5. Whoever makes it asks for its homes (`homesIn`) and for how many of it may be awake (`Budget.room`), as `hunters/mind` does.
 6. Have a look: `npx vite-node scripts/wildlife-maps.ts <folder> <id>` paints a map of the island, and Settings → DEV → “Who lives here” says how many there are round her, and “Show what animals are at” what each of them is doing. Then `python3 -I scripts/wildlife.py --table` for the table below.
 
@@ -102,7 +102,7 @@ Three numbers are the least, the usual and the most. Danger is what one is capab
 | Tiger Beetle | `beetle.tiger` | 3 | 1 / 1 / 2 | 8 / 15 / 25 |  |
 | Dung Beetle | `beetle.dung` | 1 | 1 / 2 / 4 | 5 / 15 / 35 |  |
 | Bold Jumping Spider | `spider.jumping` | 3 | 1 | 6 / 10 / 15 | in the game |
-| Wolf Spider | `spider.wolf` | 3 | 1 | 5 / 15 / 35 |  |
+| Wolf Spider | `spider.wolf` | 3 | 1 | 5 / 15 / 35 | in the game |
 | Orb Weaver | `spider.orb` | 2 | 1 | 5 / 15 / 25 |  |
 | Tarantula | `spider.tarantula` | 3 | 1 | 25 / 50 / 90 |  |
 | House Fly | `fly.house` | 0 | 1 / 3 / 6 | 4 / 6.5 / 8 | in the game, 50 times as many, 5 awake at the most |
@@ -132,9 +132,9 @@ Three numbers are the least, the usual and the most. Danger is what one is capab
 | Formosan Subterranean Termite | `termite.formosan` | 1 | 4 / 8 / 16 | 3 / 5 / 15 |  |
 | Garden Snail | `snail.garden` | 0 | 1 / 2 / 3 | 25 / 45 / 70 |  |
 | Garden Slug | `snail.slug` | 0 | 1 / 2 / 3 | 20 / 50 / 100 |  |
-| Ant-mimicking Jumping Spider | `spider.antmimic` | 2 | 1 | 3 / 6 / 10 |  |
+| Ant-mimicking Jumping Spider | `spider.antmimic` | 2 | 1 | 3 / 6 / 10 | in the game |
 | Black Widow Spider | `spider.widow` | 3 | 1 | 4 / 9 / 15 | 8 / 10.5 / 13 mm |
-| Cane Spider | `spider.huntsman` | 3 | 1 | 12 / 20 / 30 | 17 / 25 / 34 mm |
+| Cane Spider | `spider.huntsman` | 3 | 1 | 12 / 20 / 30 | in the game, 17 / 25 / 34 mm |
 | Cellar Spider | `spider.cellar` | 2 | 1 / 1 / 3 | 2 / 6 / 10 |  |
 | Yellow Crazy Ant | `ant.crazy.yellow` | 2 | 3 / 6 / 12 | 3 / 4.5 / 6 |  |
 | Big-headed Ant | `ant.bigheaded` | 2 | 3 / 6 / 12 | 1.8 / 3 / 5 |  |

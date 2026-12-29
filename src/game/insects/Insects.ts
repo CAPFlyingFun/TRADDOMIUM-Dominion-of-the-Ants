@@ -14,16 +14,19 @@
  * has come, the engine makes that one, in every square there is just now, near her or not. Nothing of it is remembered here, so nobody is somebody else because she walked off and came back.
  *
  * WHOEVER WAKES UP because she has come near may have been eaten in the meantime, and is at what it was at while nobody looked: that says the clockwork (`wildlife/clock.ts`). Whoever is about already isn't asked about there any more.
+ *
+ * THEY FIND SOMETHING TO EAT, are hungry and are full: what the engine asks about that is answered in `Meals.ts`.
  */
 import * as THREE from 'three';
 import type { Assets } from '../../engine/assets/assets';
 import { CreatureSim } from '../../engine/creatures/CreatureSim';
+import { RAINING_MM_HR } from '../../engine/creatures/intent';
 import { unitsOfMm, type CreatureId, type CreatureSpecies, type WildCreatureId } from '../../engine/creatures/species';
 import { newCreature, type CreatureState, type NewCreatureOptions } from '../../engine/creatures/state';
 import type { CreatureWeather, CreatureWorld, Disturbance } from '../../engine/creatures/world';
 import { addDetail, castShade } from '../../engine/fauna/detail';
 import { FaunaView } from '../../engine/fauna/FaunaView';
-import type { WorldPoint } from '../../engine/world/coords';
+import { world, type WorldPoint } from '../../engine/world/coords';
 import type { PlantSource } from '../../engine/world/ecology/resources';
 import type { Habitat } from '../../engine/world/habitat';
 import type { Normal } from '../../engine/world/heightfield';
@@ -37,9 +40,11 @@ import { v3, type Vec3 } from '../vec';
 import type { Budget } from '../wildlife/budget';
 import type { Told } from '../wildlife/clock';
 import { kindFor } from '../wildlife/kinds';
+import { Larder, type Dead, type LarderOptions } from '../wildlife/larder';
 import type { Wildlife } from '../wildlife/Wildlife';
+import { Meals, type Meal } from './Meals';
 import { Seats } from './seats';
-import { awayFromNest, beginningOf, disturbanceOf, manyOf, nameOf, onNest, SITTING, WILD, WILD_IDS, wildOf, type Ground, type HowMany, type InJaws, type Passer, type Wild } from './wild';
+import { awayFromNest, beginningOf, disturbanceOf, manyOf, nameOf, NAPS, onNest, SITTING, WILD, WILD_IDS, wildOf, type Ground, type HowMany, type InJaws, type Passer, type Wild } from './wild';
 import { Underway } from './worm/underway';
 import { WormView, type Led } from './worm/WormView';
 
@@ -52,6 +57,11 @@ export interface InsectsOptions {
   readonly normalAt: (at: WorldPoint) => Normal;
   readonly habitatAt: (at: WorldPoint) => Habitat;
   readonly plantsOf: (cx: number, cz: number) => readonly PlantSource[] | null;
+  /** How high the ground is that plants are rooted in, cm: without its bumps. Left out: as high as any other. */
+  readonly rootsAt?: (at: WorldPoint) => number;
+  /** What lies about dead, and the scraps of dead leaves within so many cm of a place. Left out: nothing does. */
+  readonly dead?: () => readonly Dead[];
+  readonly leaves?: LarderOptions['leaves'];
   readonly weather: () => CreatureWeather;
   /** The ground with everything that lies and grows on it, but none of the insects. */
   readonly still: SurfaceWorld;
@@ -109,6 +119,8 @@ const LOOKED_AT = 300;
  * counts as bare. What is left over of that goes to the worms by turns, for what lies so many cm round each: where one crawls it learns in time what is in its way, and where one is down nobody has to wait when it wants to come up.
  */
 const PIECES = 2, ROUND_WORM = 7;
+/** Every so many cm it is looked whether a worm gets through to what it wants to eat. */
+const STEP = 1.5;
 /** Insects this near to her, cm, are solid, and these throw a shadow. */
 const NEAR = 6, SHADES = 10;
 /** One that is let go of as dead or gone isn't shown any more, and the host has this long to say so too, ms. */
@@ -135,6 +147,8 @@ export class Insects {
   /** Pieces of the ground that may still be made in this frame (`PIECES`), and whose turn it was last to have the ground over it made. */
   private pieces = PIECES;
   private turn = 0;
+  /** Where one of them wanted to eat and nobody could say yet what lies there. When it asks again it is there. */
+  private wanted: { readonly at: WorldPoint; readonly height: number } | null = null;
   /** Where she is. */
   private her: WorldPoint = { wx: Infinity, wz: Infinity } as WorldPoint;
   private bumping = false;
@@ -149,6 +163,9 @@ export class Insects {
   private heard = 0;
   /** How flies and aphids sit on what is under them. */
   private readonly seats: Seats;
+  /** What they eat, where they find it, and how hungry each of them is. */
+  private readonly larder: Larder;
+  private readonly meals: Meals;
   /** What there is of flies and aphids: the same, sitting properly. And all that is drawn: those, and the dead ones in somebody's jaws. */
   private readonly shown: CreatureState[] = [];
   private readonly drawn: CreatureState[] = [];
@@ -172,10 +189,28 @@ export class Insects {
         if (plants.size > 40) plants.delete(plants.keys().next().value as string);
         return known;
       },
-      resourcesOf: () => null, water: null, weather, disturbances: () => this.passers,
+      resourcesOf: (cx, cz) => this.meals.resourcesOf(cx, cz), water: null, weather, disturbances: () => this.passers,
     };
     const under = new Underway(options.lying, groundAt, this.isReady);
     this.roomAt = under.roomAt;
+    this.larder = new Larder({
+      plantsOf: ground.plantsOf, rootsAt: options.rootsAt ?? groundAt, normalAt, dead: options.dead, leaves: (at, within) => (this.isLookedAt(at) ? options.leaves?.(at, within) ?? [] : []),
+      surfaceAt: (at, height) => {
+        if (!this.isLookedAt(at)) return 'far';
+        if (this.isReady(at, height)) return options.still;
+        this.wanted = { at, height };
+        return null;
+      },
+    });
+    this.meals = new Meals({
+      larder: this.larder, passers: () => this.passers, groundAt, isKept: (at) => onNest(nest(), at), topAt: (at) => this.topAt(at, groundAt(at)), isDamp: () => weather().night || weather().rainMmHr >= RAINING_MM_HR,
+      isClear: (c, to) => isClear(under, c, to),
+    });
+    /** Whoever asks about the ground may be about to ask what there is to eat. */
+    const asks = (at: WorldPoint): WorldPoint => {
+      this.meals.under(at);
+      return at;
+    };
     const generationOf = who === undefined ? undefined : (id: string): number => who.generationOf(this.nameOf(id));
     // The engine's own word for a species is the game's for it too, and these are the three it is asked about.
     const counts = {
@@ -183,15 +218,15 @@ export class Insects {
       room: budget === undefined ? undefined : (id: CreatureId, far: readonly number[]): number => budget.room(kindFor(id as WildCreatureId), far),
       begins: who?.told === undefined ? undefined : (c: Readonly<CreatureState>, sleptS: number) => {
         const told = who.told?.(this.nameOf(c.id)) ?? null;
-        return told === null ? null : beginningOf(told, c, sleptS);
+        return told === null ? null : beginningOf(sleptS < NAPS ? told : this.meals.wakes(c, told), c, sleptS);
       },
     };
     const flies = ({ id }: CreatureSpecies): boolean => id === 'housefly', more = { seed, rung, generationOf, populate: only === undefined, now, ...counts };
     this.living = (wild) => {
       const all = only ?? WILD_IDS.map((id) => wild[id]);
       return [
-        new CreatureSim({ world: { ...ground, roomAt: under.roomAt }, species: all.filter((s) => !flies(s)), ...more }),
-        new CreatureSim({ world: { ...ground, groundAt: (at) => this.topAt(at, bare(at)) }, species: all.filter(flies), ...more }),
+        new CreatureSim({ world: { ...ground, groundAt: (at) => bare(asks(at)), roomAt: under.roomAt }, species: all.filter((s) => !flies(s)), ...more }),
+        new CreatureSim({ world: { ...ground, groundAt: (at) => this.meals.heightAt(asks(at)) ?? this.topAt(at, bare(at)) }, species: all.filter(flies), ...more }),
       ];
     };
     this.made = settings?.() ?? null;
@@ -211,10 +246,10 @@ export class Insects {
     this.worms = new WormView(groundAt, dotsAt, under.liftAt, options.sees);
     this.group.add(this.worms.group);
     this.seats = new Seats((at) => this.topAt(at, groundAt(at)), (at, height, out) => {
-      if (Math.hypot(at.wx - this.her.wx, at.wz - this.her.wz) > LOOKED_AT) return false;
+      if (!this.isLookedAt(at)) return false;
       options.still.nearest(at, height, out);
       return true;
-    });
+    }, (c) => this.meals.placeOf(c));
   }
 
   /** The models are here. */
@@ -225,6 +260,11 @@ export class Insects {
   /** All that are about, near and far. Read it now, don't keep it. */
   get about(): readonly CreatureState[] {
     return this.all;
+  }
+
+  /** What one of them is at, as far as food goes: how hungry it is, what it eats and of whom. */
+  mealOf(c: Readonly<CreatureState>): Meal {
+    return this.meals.tells(c);
   }
 
   /** One comes to live here, where nobody does by itself (`InsectsOptions.only`). */
@@ -246,6 +286,7 @@ export class Insects {
     this.group.visible = true;
     this.passers = [...passers.map(disturbanceOf), ...(stirs ?? [])];
     this.count();
+    this.larder.nears(her.at);
     const { awake, options: { who } } = this, changes = who?.changes ?? 0, isNews = changes !== this.heard;
     this.heard = changes;
     this.all.length = 0;
@@ -257,6 +298,7 @@ export class Insects {
     }
     awake.clear();
     for (const { id } of this.all) awake.add(id);
+    this.meals.update(this.all, dt);
     this.makeWay();
     this.shown.length = 0;
     // Whoever else a test puts here walks about, and doesn't sit on anything.
@@ -358,10 +400,11 @@ export class Insects {
     this.view.update(WILD_IDS.filter((id) => id !== 'earthworm').map((species) => ({ ...newCreature({ id: `try:${species}`, species, cellKey: '', at: eye, height: eyeHeight, heading: 0, phase: 0 }), tier: 'full' })), eye, 0, eyeHeight);
   }
 
-  /** What lies round the worms is made, as far as there is time left for it in this frame. */
+  /** What lies round the worms is made, as far as there is time left for it in this frame, and before that where one of them wants to eat. */
   private makeWay(): void {
-    const { all, options: { isLaidOut, groundAt } } = this;
+    const { all, wanted, options: { isLaidOut, groundAt } } = this;
     if (isLaidOut === undefined) return;
+    if (wanted !== null && (!this.isLookedAt(wanted.at) || this.isReady(wanted.at, wanted.height))) this.wanted = null;
     for (let i = 0; i < all.length && this.pieces > 0; i += 1) {
       const c = all[(this.turn += 1) % all.length], ground = c.species === 'earthworm' && c.tier !== 'far' ? groundAt(c.at) : NaN;
       if (Number.isFinite(ground) && !isLaidOut(c.at, ground, ROUND_WORM, true)) this.pieces -= 1;
@@ -376,9 +419,14 @@ export class Insects {
     return isLaidOut(at, height, 0);
   };
 
+  /** Near enough to her for what lies there to be looked at (`LOOKED_AT`). */
+  private isLookedAt({ wx, wz }: WorldPoint): boolean {
+    return Math.hypot(wx - this.her.wx, wz - this.her.wz) <= LOOKED_AT;
+  }
+
   /** The top of whatever lies there. */
   private topAt(at: WorldPoint, ground: number): number {
-    if (!Number.isFinite(ground) || Math.hypot(at.wx - this.her.wx, at.wz - this.her.wz) > LOOKED_AT) return ground;
+    if (!Number.isFinite(ground) || !this.isLookedAt(at)) return ground;
     const { tops, hit, options: { still } } = this, key = `${at.wx.toFixed(2)},${at.wz.toFixed(2)}`, known = tops.get(key);
     if (known !== undefined) return known;
     if (!this.isReady(at, ground + OVER / 2)) return ground;
@@ -440,4 +488,11 @@ export class Insects {
     this.worms.dispose();
     this.view.dispose();
   }
+}
+
+/** Can a worm of that size crawl straight from where it is to there? What hasn't been laid out yet it takes for being in the way. */
+function isClear({ roomAt }: Underway, { at: { wx, wz }, lengthMm }: Readonly<CreatureState>, to: WorldPoint): boolean {
+  const n = Math.ceil(Math.hypot(to.wx - wx, to.wz - wz) / STEP), round = (WORM.thick * unitsOfMm(lengthMm)) / WORM.long;
+  for (let i = 1; i < n; i += 1) if (!roomAt(world(wx + ((to.wx - wx) * i) / n, wz + ((to.wz - wz) * i) / n), round, true)) return false;
+  return true;
 }

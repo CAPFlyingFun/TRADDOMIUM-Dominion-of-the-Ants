@@ -956,6 +956,9 @@
 .set-lives tbody th { font-weight: 600; }
 
 .set-five button { padding: 0 1px; font-size: 12.5px; }
+/* More names than one row holds: three to a row, and lines only between them. What lies on the edge is cut off by the box. */
+.set-many .set-control { flex-wrap: wrap; }
+.set-many button { flex: 1 1 30%; margin: -1px 0 0 -1px; border-top: 1px solid var(--line); }
 /* Colours to tap. The last one is any other: the phone's own picker opens on it. */
 .set-swatches .set-control { gap: 4px; }
 .set .set-swatches :is(button, label) { position: relative; flex: 0 1 44px; min-width: 0; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -1226,8 +1229,8 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 /* ---- What hurts her (PerilView.ts) ---------------------------------------------------- */
 .hud-peril { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .peril-edge { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(190, 26, 12, 0.32) 80%, rgba(190, 26, 12, 0.72) 100%); }
-/* Both stand on a ring round the middle of the picture, on the side it is: straight ahead at the top, behind her at the bottom, and there still over the bars. */
-:is(.peril-from, .peril-coming) { position: absolute; z-index: 2; left: 50%; top: 44%; opacity: 0; transform: translate(-50%, -50%) rotate(var(--turn, 0rad)) translateY(calc(-1 * min(25vh, 30vw))); }
+/* Both stand on a ring round the middle of the picture, on the side it is: straight ahead at the top, behind her at the bottom, and there still over the bars. `--room`: so far out the warning can stand there. */
+:is(.peril-from, .peril-coming) { position: absolute; z-index: 2; left: 50%; top: 44%; opacity: 0; transform: translate(-50%, -50%) rotate(var(--turn, 0rad)) translateY(calc(-1 * min(25vh, 30vw, var(--room, 100vh)))); }
 .peril-from { width: 120px; height: 26px; }
 .peril-from svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .peril-from path { fill: none; stroke: #ff5a3c; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 2px rgba(20, 5, 0, 0.9)); }

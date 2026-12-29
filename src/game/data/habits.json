@@ -183,11 +183,12 @@
         "seeks": [0.3, "0 full to 1 starving. From here on it is hungry and goes looking for food. A guess"],
         "risks": [1, "Never"],
         "fills": [0, "It eats nobody"],
-        "takes": [25, "s over a full meal. A guess"]
+        "takes": [2400, "s over a full meal, licking here and there: a slot of the clockwork (clock.json) takes a quarter of its hunger away, and so does this. A guess"]
       },
       "eats": {
         "carrion": [1, "Whatever is rotten, as the workbook says"],
         "nectar": [0.6, "And flowers and fruit, as the workbook says. How much less is a guess"],
+        "sap": [0.5, "Where a tree is hurt, and honeydew on a leaf. A guess"],
         "litter": [0.4, "Rotten leaves when there is nothing better. A guess"]
       },
       "notices": [null, "What startles it is the engine's to say (senses in engine/creatures/species.ts)"],
@@ -381,7 +382,7 @@
       },
       "follows": {
         "leash": [60, "cm. Farther from her own place than this she goes for nobody"],
-        "patience": [8, "s. When she hasn't found a leap for so long she gives up"]
+        "patience": [8, "s. When she hasn't lunged for so long she gives up"]
       },
       "defends": {
         "warns": [true, "She lifts her front legs as an ant does her feelers, and stands still"],
@@ -391,7 +392,7 @@
         "crowd": [3, "times what she counts for herself. She is used to many round her"],
         "rounds": [3, "cm. Whoever is this near to her is round her"]
       },
-      "hunts": ["stalks", "She walks up like an ant and leaps from close by"]
+      "hunts": ["stalks", "She walks up like an ant and lunges from close by"]
     },
 
     "spider.widow": {

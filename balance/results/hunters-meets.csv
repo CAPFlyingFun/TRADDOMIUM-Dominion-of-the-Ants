@@ -2,4 +2,10 @@ land,animal,perHectare,speed,stopsOf30,within5m,minutesToOneWithin30cm,minutesTo
 grassland,jumping-spider,120,10,0,1.5,21.4,28.6,60
 grassland,jumping-spider,120,10,10,1.5,31.6,42.9,150
 forest,stag-beetle,35,10,0,0.5,54.5,,
-forest,stag-beetle,35,10,10,0.4,75,,
+forest,stag-beetle,35,10,10,0.4,60,,
+grassland,wolf-spider,90,10,0,1.1,33.3,66.7,75
+grassland,wolf-spider,90,10,10,1.1,46.2,66.7,66.7
+forest,cane-spider,160,10,0,2,12.5,14.3,14.3
+forest,cane-spider,160,10,10,1.9,27.3,30,30
+shrubland,ant-mimic,160,10,0,2,16.7,,
+shrubland,ant-mimic,160,10,10,2,23.1,,

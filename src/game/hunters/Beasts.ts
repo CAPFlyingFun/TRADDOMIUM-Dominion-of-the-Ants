@@ -38,6 +38,7 @@ import type { Being } from '../wild/contract';
 import { calledOf, statsOf } from '../wild/numbers';
 import type { Act, HunterKey, Moved } from './contract';
 import type { Hunters } from './Hunters';
+import { TRUNKS } from './kinds';
 import type { Bar, Blow, HunterSeat, Somebody, Threat } from './mind/contract';
 import type { Sitters } from './mind/lairs';
 import { Minds, type MindsOptions } from './mind/Minds';
@@ -93,11 +94,11 @@ const DRAWN = 0.12, HANGS = 0.14;
 /** s: one that was let go of as dead isn't there any more, though the host may not have said so yet. And so long one lies there that another animal has brought down. */
 const HEARS = 10, LIES = 40;
 /** What comes next is a blow, unless she gets out of its way. */
-const SIGNS: ReadonlySet<Act> = new Set<Act>(['crouches', 'rears', 'flattens']), COMES: ReadonlySet<Act> = new Set<Act>([...SIGNS, 'leaps', 'charges', 'darts']);
+const SIGNS: ReadonlySet<Act> = new Set<Act>(['crouches', 'rears', 'flattens']), COMES: ReadonlySet<Act> = new Set<Act>([...SIGNS, 'leaps', 'charges', 'darts', 'lunges']);
 /** How high over its feet the middle of a small one's body is, of its length. And they have it by the neck, so that its middle is so far ahead of the jaws, of its length, and it lies there on its back, but for so much, rad. */
 const MIDDLE: Readonly<Record<WildCreatureId, number>> = { aphid: 0.35, housefly: 0.24, earthworm: 0 }, AHEAD = 0.38, ASKEW = 0.21;
 /** Those that are brought near for trying out get the last seats of a square, which nobody ever has there. So far from her, cm, each begins: she has to stalk, and it has to feel her. */
-const GUESTS = 90, GUEST_OFF: Readonly<Record<HunterKey, number>> = { 'jumping-spider': 11, 'stag-beetle': 7 };
+const GUESTS = 90, GUEST_OFF: Readonly<Record<HunterKey, number>> = { 'jumping-spider': 11, 'stag-beetle': 7, 'wolf-spider': 15, 'cane-spider': 18, 'ant-mimic': 6 };
 
 type Known = { -readonly [K in keyof Somebody]: Somebody[K] } & { seen: boolean };
 /** What of somebody is the same whatever kind she is: where she is, and which way she faces. */
@@ -183,9 +184,9 @@ export class Beasts implements Fighters {
     this.cost.think = thought - began;
     this.cost.move = performance.now() - thought;
     this.coming.length = 0;
-    for (const { name, act, along, at, height, size } of minds.moved) {
+    for (const { name, species, act, along, at, height, size } of minds.moved) {
       if (!COMES.has(act) || minds.find(name)?.after !== link.me) continue;
-      this.coming.push({ name, at: v3(at.wx, height + 0.3 * size, at.wz), along: SIGNS.has(act) ? along : 1 });
+      this.coming.push({ name, at: v3(at.wx, height + TRUNKS[species].middle * size, at.wz), along: SIGNS.has(act) ? along : 1 });
     }
     this.stirs.length = 0;
     for (const { name, species, at, height, speed } of minds.moved) {
@@ -363,12 +364,12 @@ export class Beasts implements Fighters {
     if (!this.isOut) return null;
     const { minds, options: { link } } = this;
     let best: Danger | null = null, least = within;
-    for (const { name, at: there, height: y, size, act } of minds.moved) {
+    for (const { name, species, at: there, height: y, size, act } of minds.moved) {
       if (act === 'dies' || act === 'lies') continue;
-      const far = Math.max(0, Math.hypot(there.wx - at.wx, y - height, there.wz - at.wz) - 0.5 * size), who = far < least ? link.wild.who(name, link.settings.now) : null;
+      const { middle, round } = TRUNKS[species], far = Math.max(0, Math.hypot(there.wx - at.wx, y - height, there.wz - at.wz) - round * size), who = far < least ? link.wild.who(name, link.settings.now) : null;
       if (who === null) continue;
       least = far;
-      best = { name, what: calledOf(who), at: { at: world(there.wx, there.wz), height: y + 0.3 * size }, far };
+      best = { name, what: calledOf(who), at: { at: world(there.wx, there.wz), height: y + middle * size }, far };
     }
     return best;
   }

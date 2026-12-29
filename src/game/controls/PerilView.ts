@@ -2,7 +2,8 @@
  * WHAT HURTS HER, ON THE SCREEN. Three things, and none of them is there while nothing does:
  *
  *   THE EDGE GLOWS RED for a moment when she is struck, the more the more of her health that took, and a short arc says from which side it came. Settings, Controls: `hurtGlow`.
- *   A SIGN AT THE SIDE one is about to strike her from that isn't in the picture. It comes with the animal's own sign, so it leaves her as long to get out of the way as if she had seen it. Settings, Controls: `foeSign`.
+ *   A SIGN AT THE SIDE one is about to strike her from that isn't in the picture, or can't be seen there for the dark. It comes with the animal's own sign, so it leaves her as long to get out of the way as if she had seen it. Settings, Controls: `foeSign`.
+ *   It keeps clear of the compass and of the line about what she is after, wherever she has put them, as long as there is room for it beside them (`roomFor`).
  *   WHAT A BLOW LEAVES WITH HER for a while stands under her portrait, or under her bars where those are there: venom, a hurt wing. Its ring runs out as it does (`AilStrip`).
  *
  * All of it is written into the cockpit by the world (`scene/Perils.ts`).
@@ -11,9 +12,24 @@ import type { EffectId } from '../hunters/mind/numbers';
 import type { Ail } from '../life/ails';
 import { cockpit } from './cockpit';
 import { ICONS } from './icons';
+import { onTop, type Spot } from './room';
 
 /** s the red edge takes to go, and the arc with it. What share of all her health it takes for the edge to glow as red as it can, and the least it glows. */
 const GOES = 0.9, FULL = 0.3, LEAST = 0.35;
+/** What the warning keeps clear of. */
+const ABOVE = '.hud-compass, .hud-aim';
+/** From its middle, points: its edge, with its beat at the widest, and the tip of its arrow (`.peril-coming` in the stylesheet). And it comes no nearer to the middle of the ring than this. */
+const EDGE = 25.3, TIP = 38, NEAREST = 20;
+
+/** How far out from the middle of the ring it can stand on that side before it comes to one of these, points. Infinity: none of them is in its way there, or there is no room for it before one, and then it stands over that. */
+export function roomFor(turn: number, middle: { readonly x: number; readonly y: number }, others: readonly Spot[]): number {
+  const dx = Math.sin(turn), dy = -Math.cos(turn), left = Math.min(-EDGE, TIP * dx), right = Math.max(EDGE, TIP * dx), up = Math.min(-EDGE, TIP * dy), down = Math.max(EDGE, TIP * dy);
+  const isFree = (out: number): boolean => !others.some((o) => onTop({ x: middle.x + dx * out + (left + right) / 2, y: middle.y + dy * out + (up + down) / 2, w: right - left, h: down - up }, o));
+  let out = NEAREST;
+  // The ring is nowhere so wide that it gets to the edge of the glass.
+  while (out < middle.y && isFree(out)) out += 1;
+  return out >= middle.y || out === NEAREST ? Infinity : out - 1;
+}
 
 export class PerilView {
   readonly element = document.createElement('div');
@@ -23,6 +39,9 @@ export class PerilView {
   private glow = 0;
   private turned = NaN;
   private isComing = false;
+  /** The middle of the ring, and what the warning keeps clear of, as they were when it came. */
+  private middle = { x: 0, y: 0 };
+  private above: readonly Spot[] = [];
 
   constructor() {
     const { element } = this;
@@ -40,11 +59,26 @@ export class PerilView {
       this.edge.style.opacity = this.from.style.opacity = glow.toFixed(2);
     }
     if (glow > 0 && from !== null) this.from.style.setProperty('--turn', `${from.toFixed(2)}rad`);
-    const shows = signs && coming !== null;
-    if (shows !== this.isComing) this.coming.classList.toggle('is-on', this.isComing = shows);
+    const shows = signs && coming !== null, { style } = this.coming;
+    if (shows !== this.isComing) {
+      this.coming.classList.toggle('is-on', this.isComing = shows);
+      if (shows) this.looks();
+    }
     if (!shows || coming === null) return;
-    if (Math.abs(coming.turn - this.turned) > 0.02 || Number.isNaN(this.turned)) this.coming.style.setProperty('--turn', `${(this.turned = coming.turn).toFixed(2)}rad`);
+    if (Math.abs(coming.turn - this.turned) > 0.02 || Number.isNaN(this.turned)) {
+      const room = roomFor(this.turned = coming.turn, this.middle, this.above);
+      style.setProperty('--turn', `${coming.turn.toFixed(2)}rad`);
+      style.setProperty('--room', room === Infinity ? '' : `${room.toFixed(0)}px`);
+    }
     this.coming.classList.toggle('is-late', coming.along > 0.6);
+  }
+
+  /** Where everything is it reads off the page, and so only once for each warning. */
+  private looks(): void {
+    const { offsetLeft: x, offsetTop: y } = this.coming, there = this.element.parentElement?.querySelectorAll(ABOVE) ?? [];
+    this.middle = { x, y };
+    this.above = [...there].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0).map((b) => ({ x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2, w: b.width, h: b.height }));
+    this.turned = NaN;
   }
 }
 

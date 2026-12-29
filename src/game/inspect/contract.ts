@@ -50,6 +50,8 @@ export interface WildFacts {
   readonly who: Being;
   /** Null: the game can't hurt one of these yet. */
   readonly health: Health | null;
+  /** What it is at, in words, of a small one that the engine has live: `eats nectar`. Left out: nobody says. */
+  readonly doing?: string;
 }
 
 export interface AntFacts {

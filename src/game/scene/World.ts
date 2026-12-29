@@ -73,6 +73,7 @@ import type { Threat } from '../fight/threat';
 import { isGuard, untilBy } from '../guard/contract';
 import { Guards, isOwn } from '../guard/Guards';
 import { Carcasses } from '../harvest/Carcasses';
+import { isPiece } from '../harvest/contract';
 import { Forage } from '../forage/Forage';
 import type { Offer } from '../forage/offers';
 import { placesOf, type Aim } from '../guide/aims';
@@ -130,6 +131,7 @@ import { Grounds } from '../wildlife/grounds';
 import { whoLivesHere } from '../wildlife/here';
 import type { Land } from '../wildlife/homes';
 import { kindFor } from '../wildlife/kinds';
+import { pieceAt, type Dead } from '../wildlife/larder';
 import { Pantry } from '../wildlife/pantry';
 import { Wildlife } from '../wildlife/Wildlife';
 import { territoryAt, territoryName } from '../world/grid';
@@ -534,7 +536,7 @@ export class World {
     this.watch = insects === null ? null : new AnimalWatch({ link, insects, beasts, groundAt: (at) => this.detail.heightAt(at) });
     this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, detail: this.detail, forage: this.forage, loads: this.loads, surface: this.surface, insects: this.insects, beasts, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
     const buried = (her: Vec3): Iterable<Buried> => this.insects?.buried(her) ?? NOBODY;
-    this.inspector = new Inspector({ link, pointer: this.pointer, guards: this.guards, colony: this.colony, buried, fight: () => this.fight });
+    this.inspector = new Inspector({ link, pointer: this.pointer, guards: this.guards, colony: this.colony, buried, doing: (name) => this.watch?.doingOf(name) ?? '', fight: () => this.fight });
     this.sensing = new Sensing({
       link, scene: this.scene, surface: this.surface, alive: () => this.pointer.alive(), buried, offers: () => [...this.forage.offers(), ...(this.carcasses?.offers ?? NO_OFFERS)],
       lying: this.detail.lying, colony: this.colony, hole: () => this.fight?.hole ?? null, home: this.home, path: () => this.trailGround,
@@ -1246,11 +1248,18 @@ export class World {
     };
   }
 
+  /** What lies about dead: animals that were brought down, and what of them somebody has put down outside a nest. */
+  private readonly lyingDead = (): readonly Dead[] => {
+    const { detail, carcasses, options: { link } } = this, all: Dead[] = [...(carcasses?.remains ?? [])];
+    for (const [name, { at }] of detail.lying.lying) if (isPiece(name) && link.things.get(name)?.in === undefined) all.push(pieceAt(name, at));
+    return all;
+  };
+
   /** Insects on this ground: the wild ones, or a test's. */
   private insectsHere(more: Pick<InsectsOptions, 'bump'> & Partial<InsectsOptions>): Insects {
-    const { detail, home, mine } = this;
+    const { detail, home, mine, island } = this;
     return new Insects({
-      ...this.wildGround, seed: WORLD_SEED, rung: mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL), dotsAt: this.dotsAt, sees: this.sees, isLaidOut: detail.isLaidOut,
+      ...this.wildGround, rootsAt: (at) => island.groundAt(at), dead: this.lyingDead, leaves: (at, within) => detail.lying.leaves(at, within), seed: WORLD_SEED, rung: mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL), dotsAt: this.dotsAt, sees: this.sees, isLaidOut: detail.isLaidOut,
       still: this.still, lying: new CombinedSurface(NO_GROUND, detail.still), nest: () => ({ at: home.nest.at, radius: home.nest.plan.mound.radius }), ...more,
     });
   }

@@ -111,9 +111,9 @@ const LONG_WALK = 18;
 /** Straight ahead it sees best, and at so many radians from there only as well as at its side. */
 const AHEAD = 1.5;
 /** It does this with its whole body, and no breath comes back meanwhile. */
-const EFFORT: ReadonlySet<Act> = new Set<Act>(['leaps', 'charges', 'darts', 'grabs', 'tosses', 'shakes', 'bites', 'clamps']);
+const EFFORT: ReadonlySet<Act> = new Set<Act>(['leaps', 'charges', 'darts', 'lunges', 'grabs', 'tosses', 'shakes', 'bites', 'clamps']);
 /** So wild it is while it does this, 0..1, and otherwise not at all. Always less than what throws somebody off by itself (`FIGHT.throws`): when it throws them it says so (`blows`), and until then whoever sees the sign can let go. */
-const WILD: Readonly<Partial<Record<Act, number>>> = { shakes: 0.45, leaps: 0.4, charges: 0.3, darts: 0.4, grabs: 0.15, tosses: 0.4, bites: 0.15, clamps: 0.15, dies: 0.1 };
+const WILD: Readonly<Partial<Record<Act, number>>> = { shakes: 0.45, leaps: 0.4, charges: 0.3, darts: 0.4, lunges: 0.3, grabs: 0.15, tosses: 0.4, bites: 0.15, clamps: 0.15, dies: 0.1 };
 /** While it is at this a bite makes it flinch. */
 const CALM: ReadonlySet<Act> = new Set<Act>(['stands', 'walks', 'watches', 'creeps']);
 

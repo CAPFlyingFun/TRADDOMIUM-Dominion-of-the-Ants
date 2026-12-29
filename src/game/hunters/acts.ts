@@ -4,22 +4,29 @@
  * Pure.
  */
 import hunters from '../data/hunters.json';
-import type { Act, HunterKey, Zone } from './contract';
+import type { Act, BodyKey, HunterKey, Zone } from './contract';
 
-export interface HunterNumbers {
+export interface BodyNumbers {
   /** Seconds each act lasts. One that isn't here has no end by itself. */
   readonly acts: Readonly<Partial<Record<Act, number>>>;
   /** What a bite does there, against an ordinary one. */
   readonly zones: Readonly<Record<Zone, number>>;
 }
 
-export const HUNTERS = hunters as Readonly<Record<HunterKey, HunterNumbers>>;
-export const HUNTER_KEYS = Object.keys(HUNTERS) as readonly HunterKey[];
-export const isHunter = (species: string): species is HunterKey => Object.hasOwn(HUNTERS, species);
+/** All there is a body for. */
+export const BODIES = hunters as Readonly<Record<BodyKey, BodyNumbers>>;
+export const BODY_KEYS = Object.keys(BODIES) as readonly BodyKey[];
+export const hasBody = (species: string): species is BodyKey => Object.hasOwn(BODIES, species);
+/** Those of them that have a mind too (`mind/`): only they live out there and can be fought. */
+export const HUNTERS: Readonly<Record<HunterKey, BodyNumbers>> = BODIES;
+export const HUNTER_KEYS = BODY_KEYS.filter((key) => 'mind' in hunters[key]) as readonly HunterKey[];
+export const isHunter = (species: string): species is HunterKey => (HUNTER_KEYS as readonly string[]).includes(species);
 
 /** The acts that say what comes next. No player gets out of the way in less than this, s. */
-export const SIGNS: Readonly<Record<HunterKey, Act>> = Object.freeze({ 'jumping-spider': 'crouches', 'stag-beetle': 'rears' });
+export const SIGNS: Readonly<Record<BodyKey, Act>> = Object.freeze({ 'jumping-spider': 'crouches', 'stag-beetle': 'rears', 'wolf-spider': 'rears', 'cane-spider': 'flattens', 'ant-mimic': 'crouches', 'black-widow': 'drums' });
 export const LEAST_SIGN = 0.6;
+/** And what comes then. */
+export const RUSHES: Readonly<Record<BodyKey, Act>> = Object.freeze({ 'jumping-spider': 'leaps', 'stag-beetle': 'charges', 'wolf-spider': 'charges', 'cane-spider': 'darts', 'ant-mimic': 'lunges', 'black-widow': 'lunges' });
 
 /** 0 up to `from`, 1 from `to` on, and softly between. */
 export const ramp = (from: number, to: number, t: number): number => {

@@ -29,6 +29,8 @@ export interface InspectorOptions {
   readonly colony: Colony;
   /** Who is alive under the ground, where nobody sees them. */
   readonly buried: (her: Vec3) => Iterable<Pick<Buried, 'name'>>;
+  /** What a small wild animal is at, in words, or '': nobody says. */
+  readonly doing: (name: string) => string;
   readonly fight: () => Fight | null;
 }
 
@@ -75,11 +77,11 @@ export class Inspector {
   }
 
   private wild(name: string): Facts | null {
-    const { link, fight } = this.options, who = link.wild.who(name, link.settings.now), foe = fight()?.now;
+    const { link, fight, doing } = this.options, who = link.wild.who(name, link.settings.now), foe = fight()?.now;
     if (who === null) return null;
     const most = statsOf(who).health;
     // While she fights it nobody knows better than the fight itself.
-    return { sort: 'insect', who, health: most === undefined ? null : { left: fight()?.foeName === name && foe != null ? foe.health : most * link.wild.leftOf(name, link.worldMs()), most } };
+    return { sort: 'insect', who, doing: doing(name), health: most === undefined ? null : { left: fight()?.foeName === name && foe != null ? foe.health : most * link.wild.leftOf(name, link.worldMs()), most } };
   }
 
   private ant(sort: 'ant' | 'player', name: string): Facts | null {

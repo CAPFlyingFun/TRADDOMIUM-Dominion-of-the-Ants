@@ -1,5 +1,6 @@
 {
   "aphid": { "laid": 8, "clump": 0.9, "reachM": 5, "nearM": 2, "fullM": 1 },
-  "earthworm": { "laid": 40, "clump": 0.1, "reachM": 6, "nearM": 5, "fullM": 2.5, "alarmMm": 7, "turnRadS": 0.5, "digDiscount": 1.5, "surfaceS": [60, 150], "betweenSurfacingsS": [30, 120], "crawlsOut": { "legMm": [120, 300], "turn": 0.35, "pauseS": [2, 8] } },
-  "housefly": { "laid": 50, "clump": 0.2, "reachM": 5, "nearM": 4, "fullM": 3, "contactMm": 4, "perchS": [12, 60], "restS": [15, 60] }
+  "earthworm": { "laid": 40, "clump": 0.1, "reachM": 6, "nearM": 5, "fullM": 2.5, "alarmMm": 7, "turnRadS": 0.5, "digDiscount": 1.5, "surfaceS": [60, 150], "betweenSurfacingsS": [30, 120], "crawlsOut": { "legMm": [120, 300], "turn": 0.35, "pauseS": [2, 8] }, "finds": { "litter": 25 } },
+  "housefly": { "laid": 50, "clump": 0.2, "reachM": 5, "nearM": 4, "fullM": 3, "contactMm": 4, "perchS": [12, 60], "restS": [15, 60], "finds": { "carrion": 400, "nectar": 150, "sap": 150, "litter": 100 } },
+  "meals": { "sooner": 0.66, "done": 0.1, "apart": 1.5, "most": 4, "share": 0.6, "stays": 0.7, "beside": 1.5, "shies": [50, 110], "backS": [3, 9] }
 }

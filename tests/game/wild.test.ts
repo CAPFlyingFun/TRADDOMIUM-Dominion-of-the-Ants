@@ -238,7 +238,7 @@ describe('the points it was dealt', () => {
   });
 
   it('go nowhere the game can’t use them, and never into speed', () => {
-    expect(CREATURE_KEYS.map((key) => [key, eligible(key)])).toEqual([['aphid', []], ['earthworm', ['health']], ['housefly', []], ['jumping-spider', ['health', 'stamina', 'bite']], ['stag-beetle', ['health', 'stamina', 'bite']]]);
+    expect(CREATURE_KEYS.map((key) => [key, eligible(key)])).toEqual([['aphid', []], ['earthworm', ['health']], ['housefly', []], ...HUNTER_KEYS.map((key) => [key, ['health', 'stamina', 'bite']])]);
     for (const key of CREATURE_KEYS) for (const id of Object.keys(CREATURES[key].stats)) expect(STAT_IDS).toContain(id);
     expect(STAT_IDS as readonly string[]).not.toContain('speed');
   });

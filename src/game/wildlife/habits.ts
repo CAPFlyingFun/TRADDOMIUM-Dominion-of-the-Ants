@@ -106,6 +106,9 @@ const BY_ID = new Map(Object.entries(table.kinds).map(([id, raw]): readonly [str
   return [id, Object.freeze({ ...row, kind, begins: Object.freeze({ ...BEGINS, ...begins }) })];
 }));
 
+/** s: so long it is remembered how hungry one was, and where, that nobody has awake any more. After that the clockwork knows better (`clock.ts`). */
+export const KNOWN = 600;
+
 /** All rows there are, in the order of the file. */
 export const HABITS: readonly Habits[] = Object.freeze([...BY_ID.values()]);
 

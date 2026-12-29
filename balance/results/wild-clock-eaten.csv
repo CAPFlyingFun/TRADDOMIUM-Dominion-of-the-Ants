@@ -1,33 +1,83 @@
 land,region,squares,kind,livePerHectare,eatenPerHectareInADay,missingAtATimePercent
-grassland,easy,40,Housefly,10000,120.8,0.1
-grassland,easy,40,Aphid,12000,35.8,0
-grassland,middling,40,Jumping spider,120,1.6,0.2
-grassland,middling,40,Housefly,10000,194.7,0.2
-grassland,middling,40,Aphid,12000,57,0.1
-grassland,hard,40,Jumping spider,240,1.6,0.1
-grassland,hard,40,Housefly,9625,367.5,0.4
-grassland,hard,40,Aphid,12000,126.6,0.1
-shrubland,easy,40,Housefly,10000,155.9,0.2
-shrubland,easy,40,Aphid,16000,64.8,0
-shrubland,middling,40,Jumping spider,160,1.6,0.1
-shrubland,middling,40,Housefly,10000,284.8,0.3
-shrubland,middling,40,Aphid,16000,109.4,0.1
-shrubland,hard,40,Jumping spider,320,10.4,0.4
-shrubland,hard,40,Housefly,7875,520.2,0.7
-shrubland,hard,40,Aphid,16000,318.7,0.2
-forest,easy,40,Housefly,7500,106.4,0.2
-forest,easy,40,Aphid,9600,28,0
-forest,middling,40,Jumping spider,100,0.7,0.1
-forest,middling,40,Housefly,7500,189.8,0.3
-forest,middling,40,Aphid,9600,57.9,0.1
-forest,hard,40,Jumping spider,200,1.6,0.1
-forest,hard,40,Housefly,6563,317.4,0.5
-forest,hard,40,Aphid,9600,125,0.1
-wetland,easy,40,Housefly,20000,57.3,0
-wetland,easy,40,Aphid,6400,5.2,0
-wetland,middling,27,Housefly,20000,169.3,0.1
-wetland,hard,40,Housefly,13250,230.1,0.2
-wetland,hard,40,Aphid,6400,39.7,0.1
-rocky,easy,26,Housefly,1500,78.1,0.6
-ridge,hard,40,Housefly,800,23.8,0.3
-ridge,hard,40,Aphid,800,7.8,0.1
+grassland,easy,40,Jumping spider,60,1.3,0.2
+grassland,easy,40,Wolf spider,45,0.7,0.2
+grassland,easy,40,Housefly,10000,507.8,0.6
+grassland,easy,40,Ant mimic,38,2,0.5
+grassland,easy,40,Cane spider,18,1,0.6
+grassland,easy,40,Aphid,12000,77.8,0.1
+grassland,middling,40,Jumping spider,120,5.2,0.5
+grassland,middling,40,Wolf spider,90,3.9,0.5
+grassland,middling,40,Housefly,10000,904.3,1
+grassland,middling,40,Ant mimic,75,6.2,0.9
+grassland,middling,40,Cane spider,44,2.3,0.6
+grassland,middling,40,Aphid,12000,133.1,0.1
+grassland,hard,40,Jumping spider,240,18.9,0.9
+grassland,hard,40,Wolf spider,180,13,0.8
+grassland,hard,40,Housefly,9625,1554,1.8
+grassland,hard,40,Ant mimic,150,14.3,1
+grassland,hard,40,Cane spider,77,3.3,0.5
+grassland,hard,40,Aphid,12000,269.5,0.2
+shrubland,easy,40,Jumping spider,80,2.9,0.4
+shrubland,easy,40,Wolf spider,55,2.3,0.5
+shrubland,easy,40,Housefly,10000,878.6,1
+shrubland,easy,40,Ant mimic,80,2.6,0.4
+shrubland,easy,40,Cane spider,50,1.3,0.3
+shrubland,easy,40,Aphid,16000,161.5,0.1
+shrubland,middling,40,Jumping spider,160,14.3,1
+shrubland,middling,40,Wolf spider,110,9.4,0.9
+shrubland,middling,40,Housefly,10000,1713.5,1.9
+shrubland,middling,40,Ant mimic,160,17.3,1.2
+shrubland,middling,40,Cane spider,123,14,1.3
+shrubland,middling,40,Aphid,16000,292.6,0.2
+shrubland,hard,40,Stag beetle,13,1.6,1.4
+shrubland,hard,40,Jumping spider,320,71,2.5
+shrubland,hard,40,Wolf spider,220,56.6,2.8
+shrubland,hard,40,Housefly,7875,2624,3.7
+shrubland,hard,40,Ant mimic,320,65.4,2.2
+shrubland,hard,40,Cane spider,205,41.7,2.2
+shrubland,hard,40,Aphid,16000,745.8,0.5
+forest,easy,40,Stag beetle,19,1.6,0.9
+forest,easy,40,Jumping spider,50,4.2,0.9
+forest,easy,40,Wolf spider,40,4.9,1.4
+forest,easy,40,Housefly,7500,993.2,1.5
+forest,easy,40,Ant mimic,60,6.2,1.1
+forest,easy,40,Cane spider,80,4.2,0.6
+forest,easy,40,Aphid,9600,82.7,0.1
+forest,middling,40,Stag beetle,32,4.9,1.7
+forest,middling,40,Jumping spider,100,17.9,2
+forest,middling,40,Wolf spider,80,13.7,1.9
+forest,middling,40,Housefly,7500,1946,2.9
+forest,middling,40,Ant mimic,120,21.2,2
+forest,middling,40,Cane spider,204,32.6,1.8
+forest,middling,40,Aphid,9600,166,0.2
+forest,hard,40,Stag beetle,51,13.7,3
+forest,hard,40,Jumping spider,200,54.4,3
+forest,hard,40,Wolf spider,160,47.2,3.3
+forest,hard,40,Housefly,6563,2703.8,4.6
+forest,hard,40,Ant mimic,240,62.2,2.9
+forest,hard,40,Cane spider,376,100.6,3
+forest,hard,40,Aphid,9600,327.5,0.4
+wetland,easy,40,Wolf spider,43,5.2,1.4
+wetland,easy,40,Housefly,20000,604.2,0.3
+wetland,easy,40,Aphid,6400,10.4,0
+wetland,middling,27,Jumping spider,60,13,2.4
+wetland,middling,27,Wolf spider,85,13,1.7
+wetland,middling,27,Housefly,20000,1888,1
+wetland,middling,27,Cane spider,140,13,1
+wetland,middling,27,Aphid,6400,13,0
+wetland,hard,40,Jumping spider,120,8.5,0.8
+wetland,hard,40,Wolf spider,170,8.8,0.6
+wetland,hard,40,Housefly,13250,1927.7,1.6
+wetland,hard,40,Ant mimic,60,16.9,3.1
+wetland,hard,40,Cane spider,140,30.6,2.4
+wetland,hard,40,Aphid,6400,105.5,0.2
+rocky,easy,26,Jumping spider,20,13,7.2
+rocky,easy,26,Housefly,1500,455.7,3.4
+rocky,easy,26,Aphid,480,13,0.3
+ridge,hard,40,Jumping spider,40,6.5,1.8
+ridge,hard,40,Wolf spider,50,4.9,1.1
+ridge,hard,40,Housefly,800,196.3,2.7
+ridge,hard,40,Ant mimic,20,3.9,2.2
+ridge,hard,40,Cane spider,31,3.6,1.3
+ridge,hard,40,Aphid,800,26.4,0.4
+beach,middling,26,Housefly,15000,195.3,0.1

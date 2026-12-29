@@ -17,6 +17,7 @@ studies/ants-minutes.ts  typical minutes of guardians and nestmates with a stopw
 studies/wild-clock.ts    what goes on where nobody is: who is eaten, how hungry whoever hunts is at every hour, and whether anybody gets rare. Run it when src/game/data/clock.json, or hunger and food in habits.json, are changed
 studies/wild-deal.ts     the wild ones by their levels: what a level comes to, how the levels fall in each sort of region, and what that means for a hunter. Run it when `levels` in src/game/data/creatures.json is changed
 studies/first-days.ts    what somebody meets in an easy region at level 1, 10 and 25, played out with real animals from there
+studies/hunters.ts       the animals that fight back against ants, with the game's own minds, legs, breath and bites (hunters-arena.ts): who wins, how long it takes, who gets away. Run it when a number in src/game/data/hunters.json is changed, for that one alone with its name behind it
 results/                 the answers, .json and .csv
 REPORT.md                what they mean
 ```
@@ -38,4 +39,6 @@ In the game (v3.0.77): ants bite, hold on, run and get out of breath; an earthwo
 
 In the game since v3.0.81: every wild animal has a level and points dealt by chance. `studies/wild-deal.ts` holds them against the flat 1 % a level proposed before, with the game's own functions. Since v3.0.83 the levels fall by Joshua's bands, by how hard the region is (`levels` in `src/game/data/creatures.json`); the same study says how they fall and what that means for a hunter. Run it again when that table changes.
 
-Hypothetical, everything else: **any fight between two ants** or with any animal but the earthworm; armor, weight, hit zones, injuries; sting, venom, bleeding, fire; torpor and sleep; missing; turning and running away as a rule.
+In the game since v3.0.83: animals that fight back. `studies/hunters.ts` plays them out as they are, with signs, dodging, weak spots and breath; only how good the players are is a guess there. The battles in `sim/` know nothing of all that: an animal and ants bite each other until one side is dead.
+
+Hypothetical, everything else: **any fight between two ants**, or with an animal by the rules of `sim/`; armor, weight, hit zones, injuries; sting, venom, bleeding, fire; torpor and sleep; missing; turning and running away as a rule.

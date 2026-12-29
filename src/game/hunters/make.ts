@@ -4,8 +4,10 @@
  *
  * A point hangs on one joint and no more. Insects and spiders are stiff pieces with joints between them, and so are these.
  *
+ * IT IS TOLD FIRST AND MADE AFTERWARDS (`work`), a row of points and a few hairs at a time, so that whoever has it made can stop anywhere (`steps.ts`).
+ *
  * WHAT A POINT KNOWS, beside its colour (`aLook`, four numbers from 0 to 1): which of the skin's two reliefs it wears, how it shines, how much of the second colour there is (a spider's white hair, the dust on a beetle), and
- * how far from head to end of the body it is, for what is eaten of a dead one (`skin.ts`). That last is 0 on everything that isn't the trunk.
+ * how far from head to end of the body it is, for what is eaten of a dead one (`skin.ts`). That last is 0 on everything that isn't the trunk. All a point knows takes 44 bytes.
  *
  * Pure but for three's geometry.
  */
@@ -13,6 +15,7 @@ import * as THREE from 'three';
 import { stableHash } from '../../engine/world/random';
 import { normalize, set, v3, type Vec3 } from '../vec';
 import type { Rig } from './rig';
+import type { Steps } from './steps';
 
 export interface Paint {
   r: number;
@@ -42,6 +45,8 @@ export interface Loft {
   readonly spaced?: (t: number) => number;
   /** Where round it the points are, 0..1 of the way round, beginning under its belly. Left out: evenly. */
   readonly angles?: readonly number[];
+  /** Or so much closer together under its belly than on its back, on the lighter shapes too: 0 evenly .. 1. */
+  readonly crowds?: number;
   /** How big one of the skin's pictures is on it, cm: they are laid out from the middle of its back, true to size, and meet under its belly. Or, with two numbers, how often they go round it and along it: then a groove runs from end to end. */
   readonly tile: number | readonly [number, number];
   readonly paint: Painter;
@@ -49,6 +54,8 @@ export interface Loft {
   readonly trunk?: boolean;
   /** So many times as fine as everything else on a lighter shape, for what has its marks in its points. Left out: once. */
   readonly keeps?: number;
+  /** It is a pipe, open at both ends: on the lightest shapes those two are all there is of it. */
+  readonly pipe?: boolean;
 }
 
 export interface Hairs {
@@ -77,16 +84,41 @@ const ENDS = (t: number): number => 0.45 * t + 0.55 * (0.5 - 0.5 * Math.cos(Math
 
 /** Where in a picture a hair is: always at the same spot. */
 const CALM = [0.5, 0.5] as const;
+/** So many hairs are made at a stretch. */
+const TUFT = 12;
+
+type Numbers = Float64Array | Float32Array | Uint32Array | Uint8Array;
+
+/** A list of numbers that has room for more, and is copied in one go. */
+class Grows<T extends Numbers> {
+  length = 0;
+
+  constructor(public all: T) {}
+
+  /** Room for `n` more. */
+  room(n: number): void {
+    if (this.length + n <= this.all.length) return;
+    const more = new (this.all.constructor as new (length: number) => T)(Math.max(this.length + n, this.all.length * 2));
+    more.set(this.all.subarray(0, this.length));
+    this.all = more;
+  }
+
+  get done(): T {
+    return this.all.subarray(0, this.length) as T;
+  }
+}
 
 export class Make {
-  private readonly position: number[] = [];
-  private readonly normal: number[] = [];
-  private readonly uv: number[] = [];
-  private readonly colour: number[] = [];
-  private readonly look: number[] = [];
-  private readonly joint: number[] = [];
-  private readonly index: number[] = [];
+  private readonly position = new Grows(new Float64Array(3072));
+  private readonly normal = new Grows(new Float32Array(3072));
+  private readonly uv = new Grows(new Float64Array(2048));
+  private readonly colour = new Grows(new Float32Array(3072));
+  private readonly look = new Grows(new Uint8Array(4096));
+  private readonly joint = new Grows(new Uint8Array(1024));
+  private readonly index = new Grows(new Uint32Array(6144));
   private readonly paint: Paint = { r: 0, g: 0, b: 0, relief: 0, gloss: 0, second: 0 };
+  /** What has been told and isn't made yet, in the order it was told in. */
+  private readonly told: (() => Steps<void>)[] = [];
 
   /** `rest`: its joints as it stands. `fine`: 1 everything there is, and less for a lighter one. `front`, `end`: from where to where its trunk goes, along z. */
   constructor(private readonly rest: Rig, readonly fine: number, private readonly front: number, private readonly end: number) {}
@@ -96,14 +128,39 @@ export class Make {
   }
 
   private put(on: number, p: Readonly<Vec3>, n: Readonly<Vec3>, u: number, v: number, trunk: boolean): number {
-    const { paint } = this, along = trunk ? Math.min(1, Math.max(0.01, (this.front - p.z) / (this.front - this.end))) : 0;
-    this.position.push(p.x, p.y, p.z);
-    this.normal.push(n.x, n.y, n.z);
-    this.uv.push(u, v);
-    this.colour.push(paint.r, paint.g, paint.b);
-    this.look.push(paint.relief, paint.gloss, paint.second, along);
-    this.joint.push(on);
-    return this.joint.length - 1;
+    const { paint, position, normal, uv, colour, look, joint } = this, along = trunk ? Math.min(1, Math.max(0.01, (this.front - p.z) / (this.front - this.end))) : 0, i = joint.length;
+    position.room(3);
+    normal.room(3);
+    uv.room(2);
+    colour.room(3);
+    look.room(4);
+    joint.room(1);
+    position.all.set([p.x, p.y, p.z], i * 3);
+    normal.all.set([n.x, n.y, n.z], i * 3);
+    uv.all[i * 2] = u;
+    uv.all[i * 2 + 1] = v;
+    colour.all.set([paint.r, paint.g, paint.b], i * 3);
+    look.all.set([byte(paint.relief), byte(paint.gloss), byte(paint.second), byte(along)], i * 4);
+    joint.all[i] = on;
+    position.length = normal.length = colour.length = i * 3 + 3;
+    uv.length = i * 2 + 2;
+    look.length = i * 4 + 4;
+    joint.length = i + 1;
+    return i;
+  }
+
+  private face(a: number, b: number, c: number): void {
+    const { index } = this;
+    index.room(3);
+    index.all[index.length] = a;
+    index.all[index.length + 1] = b;
+    index.all[index.length + 2] = c;
+    index.length += 3;
+  }
+
+  /** Everything that has been told, made. */
+  *work(): Steps<void> {
+    for (const does of this.told.splice(0)) yield* does();
   }
 
   /** A point of a shape where the animal stands, and the way out there. */
@@ -130,14 +187,18 @@ export class Make {
   }
 
   loft(l: Loft): void {
-    const { fine } = this, spaced = l.spaced ?? ENDS, thin = Math.min(1, Math.sqrt(fine * (l.keeps ?? 1))), least = fine < FAR_OFF ? 3 : 4, rows = Math.max(least - 1, Math.round(l.rows * thin)), sides = Math.max(least, Math.round(l.sides * thin));
-    const angles = l.angles !== undefined && fine >= 1 ? l.angles : Array.from({ length: sides + 1 }, (_, i) => i / sides), around = angles.length, first = this.joint.length;
+    this.told.push(() => this.lofted(l));
+  }
+
+  private *lofted(l: Loft): Steps<void> {
+    const { fine } = this, spaced = l.spaced ?? ENDS, thin = Math.min(1, Math.sqrt(fine * (l.keeps ?? 1))), least = fine < FAR_OFF ? 3 : 4, rows = Math.max(l.pipe === true ? least - 2 : least - 1, Math.round(l.rows * thin)), sides = Math.max(least, Math.round(l.sides * thin));
+    const angles = l.angles !== undefined && fine >= 1 ? l.angles : Array.from({ length: sides + 1 }, (_, i) => (l.crowds === undefined ? i / sides : i / sides - (l.crowds * Math.sin((i / sides) * TURN)) / TURN)), around = angles.length, first = this.joint.length;
     // Which side out is, is asked once, in the middle of it: a shape may be told either way round.
     this.spot(l, 0.5, 0.3, here, out);
     l.at(middle, 0.5, 0.3 + Math.PI);
     if (l.own === true) this.stand(l.on, middle, set(spare, 0, 0, 1));
     const flip = (here.x - middle.x) * out.x + (here.y - middle.y) * out.y + (here.z - middle.z) * out.z < 0;
-    const { tile } = l, back = angles.reduce((best, t, i) => (Math.abs(t - 0.5) < Math.abs(angles[best] - 0.5) ? i : best), 0), { position, uv } = this;
+    const { tile } = l, back = angles.reduce((best, t, i) => (Math.abs(t - 0.5) < Math.abs(angles[best] - 0.5) ? i : best), 0);
     let gone = 0;
     for (let j = 0; j <= rows; j += 1) {
       const v = spaced(j / rows), row = this.joint.length;
@@ -148,16 +209,18 @@ export class Make {
         l.paint(this.paint, v, a, here, out);
         this.put(l.on, here, out, typeof tile === 'number' ? 0 : t * tile[0], typeof tile === 'number' ? 0 : v * tile[1], l.trunk === true);
       }
-      if (typeof tile !== 'number') continue;
-      const apart = (p: number, q: number): number => Math.hypot(position[p * 3] - position[q * 3], position[p * 3 + 1] - position[q * 3 + 1], position[p * 3 + 2] - position[q * 3 + 2]);
-      if (j > 0) gone += apart(row + back, row + back - around) / tile;
-      for (let i = back + 1; i < around; i += 1) uv[(row + i) * 2] = uv[(row + i - 1) * 2] + apart(row + i, row + i - 1) / tile;
-      for (let i = back - 1; i >= 0; i -= 1) uv[(row + i) * 2] = uv[(row + i + 1) * 2] - apart(row + i, row + i + 1) / tile;
-      for (let i = 0; i < around; i += 1) uv[(row + i) * 2 + 1] = gone;
+      if (typeof tile === 'number') {
+        const position = this.position.all, uv = this.uv.all, apart = (p: number, q: number): number => Math.hypot(position[p * 3] - position[q * 3], position[p * 3 + 1] - position[q * 3 + 1], position[p * 3 + 2] - position[q * 3 + 2]);
+        if (j > 0) gone += apart(row + back, row + back - around) / tile;
+        for (let i = back + 1; i < around; i += 1) uv[(row + i) * 2] = uv[(row + i - 1) * 2] + apart(row + i, row + i - 1) / tile;
+        for (let i = back - 1; i >= 0; i -= 1) uv[(row + i) * 2] = uv[(row + i + 1) * 2] - apart(row + i, row + i + 1) / tile;
+        for (let i = 0; i < around; i += 1) uv[(row + i) * 2 + 1] = gone;
+      }
+      yield;
     }
-    const { index } = this, far = (a: number, b: number): boolean => Math.abs(position[a * 3] - position[b * 3]) + Math.abs(position[a * 3 + 1] - position[b * 3 + 1]) + Math.abs(position[a * 3 + 2] - position[b * 3 + 2]) > 1e-7;
+    const position = this.position.all, far = (a: number, b: number): boolean => Math.abs(position[a * 3] - position[b * 3]) + Math.abs(position[a * 3 + 1] - position[b * 3 + 1]) + Math.abs(position[a * 3 + 2] - position[b * 3 + 2]) > 1e-7;
     const face = (a: number, b: number, c: number): void => {
-      if (far(a, b) && far(b, c) && far(c, a)) index.push(...(flip ? [a, c, b] : [a, b, c]));
+      if (far(a, b) && far(b, c) && far(c, a)) flip ? this.face(a, c, b) : this.face(a, b, c);
     };
     for (let j = 0; j < rows; j += 1) {
       for (let i = 0; i + 1 < around; i += 1) {
@@ -166,6 +229,7 @@ export class Make {
         face(b, c, d);
       }
     }
+    yield;
   }
 
   /** A ball, or an egg: `r` its half sizes. In the joint's own three ways with `own`. `until`: so much of the way from its front to its end there is of it: an eye has no back, or that would be seen from inside a shell that is open. */
@@ -197,12 +261,17 @@ export class Make {
 
   /** Hair on a shape: one narrow triangle each. They are lit like the skin they grow out of, or every one of them would glitter by itself. */
   hairs(l: Loft, h: Hairs): void {
+    this.told.push(() => this.haired(l, h));
+  }
+
+  private *haired(l: Loft, h: Hairs): Steps<void> {
     const { fine } = this, share = fine >= 1 ? 1 : h.keeps === true ? fine * 0.8 : fine > 0.3 ? fine * 0.55 : 0, many = Math.round(h.many * share), wider = share > 0 ? Math.min(2.2, 1 / Math.sqrt(share)) : 1;
     this.spot(l, 0.5, 0.3, here, out);
     l.at(middle, 0.5, 0.3 + Math.PI);
     if (l.own === true) this.stand(l.on, middle, set(spare, 0, 0, 1));
     const flip = (here.x - middle.x) * out.x + (here.y - middle.y) * out.y + (here.z - middle.z) * out.z < 0;
     for (let i = 0; i < many; i += 1) {
+      if (i % TUFT === TUFT - 1) yield;
       // Spread evenly, and yet in no pattern.
       const v = 0.03 + 0.94 * ((i * 0.754877666 + stableHash(h.seed, 0, 5)) % 1), a = ((i * 0.569840291 + stableHash(h.seed, 0, 6)) % 1) * TURN, own = (n: number): number => stableHash(h.seed, i, n);
       this.spot(l, v, a, here, out);
@@ -225,33 +294,73 @@ export class Make {
       this.put(l.on, spare, out, CALM[0], CALM[1], trunk);
       set(spare, here.x + dx * long, here.y + dy * long, here.z + dz * long);
       this.put(l.on, spare, out, CALM[0], CALM[1], trunk);
-      this.index.push(first, first + 1, first + 2);
+      this.face(first, first + 1, first + 2);
     }
+    yield;
   }
 
-  /** All of it as one geometry, with the triangles of `shade` after its own: those throw the shadow (`castShade` in `engine/fauna/detail.ts`). */
-  done(shade: Make | null): THREE.BufferGeometry {
-    const parts = shade === null ? [this] : [this, shade], many = parts.reduce((n, p) => n + p.joint.length, 0), geometry = new THREE.BufferGeometry();
-    const all = (of: (m: Make) => readonly number[]): number[] => parts.flatMap((m) => of(m) as number[]), joints = new Uint8Array(many * 4), weights = new Float32Array(many * 4);
-    all((m) => m.joint).forEach((j, i) => {
-      joints[i * 4] = j;
-      weights[i * 4] = 1;
-    });
-    geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(all((m) => m.position)), 3));
-    geometry.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(all((m) => m.normal)), 3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(all((m) => m.uv)), 2));
-    geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(all((m) => m.colour)), 3));
-    geometry.setAttribute('aLook', new THREE.BufferAttribute(Uint8Array.from(all((m) => m.look), (v) => Math.round(255 * Math.min(1, Math.max(0, v)))), 4, true));
+  /**
+   * All of it as one geometry, with the triangles of `shade` after its own: those throw the shadow (`castShade` in `engine/fauna/detail.ts`).
+   *
+   * What needs no more is told in whole numbers of one or two bytes: the way out, the colour (`aTint`, linear), and how much a point hangs on its joint, which is all or nothing. Each is as long as a multiple of four bytes, or some chips
+   * would make a longer copy of it for themselves.
+   */
+  *done(shade: Make | null): Steps<THREE.BufferGeometry> {
+    yield* this.work();
+    if (shade !== null) yield* shade.work();
+    const parts = shade === null ? [this] : [this, shade], points = parts.reduce((n, p) => n + p.joint.length, 0), geometry = new THREE.BufferGeometry();
+    const put = (name: string, size: number, into: Float32Array | Uint8Array, of: (m: Make) => ArrayLike<number>, share = false): void => {
+      let at = 0;
+      for (const m of parts) {
+        into.set(of(m), at);
+        at += m.joint.length * size;
+      }
+      geometry.setAttribute(name, new THREE.BufferAttribute(into, size, share));
+    };
+    /** Three numbers of every point as shares of the most a whole number can be, and a fourth that says nothing. */
+    const three = (name: string, into: Int8Array | Uint16Array, most: number, of: (m: Make) => ArrayLike<number>): void => {
+      let o = 0;
+      for (const m of parts) for (let from = of(m), i = 0; i < from.length; i += 3, o += 4) {
+        into[o] = Math.round(from[i] * most);
+        into[o + 1] = Math.round(from[i + 1] * most);
+        into[o + 2] = Math.round(from[i + 2] * most);
+      }
+      geometry.setAttribute(name, new THREE.BufferAttribute(into, 4, true));
+    };
+    put('position', 3, new Float32Array(points * 3), (m) => m.position.done);
+    put('uv', 2, new Float32Array(points * 2), (m) => m.uv.done);
+    put('aLook', 4, new Uint8Array(points * 4), (m) => m.look.done, true);
+    yield;
+    three('normal', new Int8Array(points * 4), 127, (m) => m.normal.done);
+    yield;
+    three('aTint', new Uint16Array(points * 4), 65_535, (m) => m.colour.done);
+    yield;
+    const joints = new Uint8Array(points * 4), weights = new Uint8Array(points * 4), seen = this.index.length, own = this.joint.length, all = seen + (shade?.index.length ?? 0), index = points > 65_535 ? new Uint32Array(all) : new Uint16Array(all);
+    let i = 0;
+    for (const { joint } of parts) for (let k = 0; k < joint.length; k += 1, i += 4) {
+      joints[i] = joint.all[k];
+      weights[i] = 255;
+    }
     geometry.setAttribute('skinIndex', new THREE.BufferAttribute(joints, 4));
-    geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
-    const index = shade === null ? this.index : [...this.index, ...shade.index.map((i) => i + this.joint.length)];
-    geometry.setIndex(new THREE.BufferAttribute(many > 65_535 ? Uint32Array.from(index) : Uint16Array.from(index), 1));
-    geometry.setDrawRange(0, this.index.length);
-    geometry.userData.shade = { seen: this.index.length, count: shade?.index.length ?? 0 };
+    geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4, true));
+    yield;
+    index.set(this.index.done);
+    if (shade !== null) for (let k = 0; k < shade.index.length; k += 1) index[seen + k] = shade.index.all[k] + own;
+    geometry.setIndex(new THREE.BufferAttribute(index, 1));
+    geometry.setDrawRange(0, seen);
+    geometry.userData.shade = { seen, count: shade?.index.length ?? 0 };
     return geometry;
   }
 }
 
+const byte = (v: number): number => Math.round(255 * Math.min(1, Math.max(0, v)));
+
+/** All the shapes of one animal, the finest first, each with the triangles that throw its shadow. `shape`: one of them, told as fine as that. */
+export function* shapesOf(shape: (fine: number) => Make, fine: readonly number[], shade: number): Steps<THREE.BufferGeometry[]> {
+  const shades = shape(shade), all: THREE.BufferGeometry[] = [];
+  for (const f of fine) all.push(yield* shape(f).done(shades));
+  return all;
+}
 const ahead = v3(), behind = v3(), left = v3(), right = v3(), here = v3(), out = v3(), middle = v3(), spare = v3(), ahead2 = v3(), side2 = v3();
 
 // ---- Shapes that run along a body ------------------------------------------------------------

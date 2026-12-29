@@ -41,6 +41,8 @@ export interface GaitPlan {
   readonly arm: number;
   /** From the skin of its sole to the end of the bone in it, cm. */
   readonly sole: number;
+  /** No foot that comes down from high up, or has to go elsewhere, goes faster than this, cm/s at its size. Left out: `QUICK`. */
+  readonly quick?: number;
 }
 
 /**
@@ -143,7 +145,7 @@ const TOO_LATE = 1.8;
 const LOOKS = 0.75;
 /** How quickly a leg in the air goes where it is wanted, s. */
 const GETS_THERE = 0.055;
-/** From this share of the way on a foot in the air goes for the very spot it was meant for. When that has turned out to be farther off than so many times a slow step's reach, it sets out anew from where it is, and goes no faster than this, cm/s at its size. */
+/** From this share of the way on a foot in the air goes for the very spot it was meant for. When that has turned out to be farther off than so many times a slow step's reach, it sets out anew from where it is, and goes no faster than this, cm/s at its size, if `GaitPlan` doesn't say. */
 const SURE = 0.55, ELSEWHERE = 0.6, QUICK = 14;
 
 export class Feet {
@@ -320,7 +322,7 @@ export class Feet {
     this.place(i, f, floor, wish, takes);
     this.lasts[i] = takes;
     // One that comes down from high up takes its time.
-    if (hung) this.lasts[i] = Math.max(takes, Math.hypot(to[o] - from[o], to[o + 1] - from[o + 1], to[o + 2] - from[o + 2]) / (QUICK * f.size));
+    if (hung) this.lasts[i] = Math.max(takes, Math.hypot(to[o] - from[o], to[o + 1] - from[o + 1], to[o + 2] - from[o + 2]) / ((gait.quick ?? QUICK) * f.size));
   }
 
   /** Where foot `i` is to stand in so many seconds, into `to`. */
@@ -372,7 +374,7 @@ export class Feet {
       const off = Math.hypot(to[o] - wasX, to[o + 1] - wasY, to[o + 2] - wasZ) / f.size;
       if (off > ELSEWHERE * gait.reach[0]) {
         for (let c = 0; c < 3; c += 1) from[o + c] = at[o + c];
-        lasts[i] = Math.max(gait.takes[0], left, off / QUICK);
+        lasts[i] = Math.max(gait.takes[0], left, off / (gait.quick ?? QUICK));
         s[i] = dt / lasts[i];
         t = Math.min(1, s[i]);
         go = t * t * (3 - 2 * t);

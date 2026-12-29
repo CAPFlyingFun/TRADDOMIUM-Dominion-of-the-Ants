@@ -9,3 +9,18 @@ stag-beetle,shake,Juvenile Soldier,290,36
 stag-beetle,shake,grown Worker,550,
 stag-beetle,shake,grown Soldier,725,
 stag-beetle,shake,"grown Worker, 49 points",703,
+wolf-spider,bite,Juvenile Worker,230,3
+wolf-spider,bite,Juvenile Soldier,290,28
+wolf-spider,bite,grown Worker,550,142
+wolf-spider,bite,grown Soldier,725,
+wolf-spider,bite,"grown Worker, 49 points",703,
+cane-spider,bite,Juvenile Worker,230,2
+cane-spider,bite,Juvenile Soldier,290,28
+cane-spider,bite,grown Worker,550,142
+cane-spider,bite,grown Soldier,725,
+cane-spider,bite,"grown Worker, 49 points",703,
+ant-mimic,bite,Juvenile Worker,230,16
+ant-mimic,bite,Juvenile Soldier,290,44
+ant-mimic,bite,grown Worker,550,
+ant-mimic,bite,grown Soldier,725,
+ant-mimic,bite,"grown Worker, 49 points",703,

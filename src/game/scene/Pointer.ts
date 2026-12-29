@@ -35,6 +35,7 @@ import { AimRing } from '../guide/AimRing';
 import { FOOD_NAMES, nameOfFood } from '../guide/Guide';
 import { nearestSeed } from '../guide/look';
 import type { Beasts } from '../hunters/Beasts';
+import { TRUNKS } from '../hunters/kinds';
 import type { Insects } from '../insects/Insects';
 import { WILD } from '../insects/wild';
 import { insectName } from '../life/names';
@@ -224,8 +225,8 @@ export class Pointer {
     // These do, whether she has done anything to them or not. As big as the body is, without the legs.
     for (const { name, species, at, height, up, size, act } of beasts?.about ?? []) {
       if (act === 'dies' || act === 'lies' || Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz) > REACH.insect + 20) continue;
-      const who = link.wild.who(name, settings), title = who === null ? species : calledOf(who), high = 0.28 * size;
-      yield { sort: 'insect', name, title, at: v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round: (species === 'stag-beetle' ? 0.62 : 0.45) * size, foe: this.whyNoFight(species, name, title), food: 'It’s alive', stance: 'foe' };
+      const who = link.wild.who(name, settings), title = who === null ? species : calledOf(who), { middle, round } = TRUNKS[species], high = middle * size;
+      yield { sort: 'insect', name, title, at: v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round: round * size, foe: this.whyNoFight(species, name, title), food: 'It’s alive', stance: 'foe' };
     }
     const ant = (sort: 'ant' | 'player', friend: boolean) => ({ id: name, name: title, kind, growth, pose: { at, height, up } }: ReturnType<WorldLink['others']>[number]): Target => {
       const long = bodyLength({ kind, growth }, settings);

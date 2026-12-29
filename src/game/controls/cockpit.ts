@@ -33,7 +33,7 @@ export interface PerilsNow {
   /** The last one: how long ago, s, and what share of all her health it took; and the way to whoever it was. */
   hurt: { ago: number; readonly share: number } | null;
   from: number | null;
-  /** One is about to strike her and isn't in the picture: which way, and how far its sign has come, 0..1. */
+  /** One is about to strike her and isn't in the picture, or can't be seen there by night: which way, and how far its sign has come, 0..1. */
   coming: { readonly turn: number; readonly along: number } | null;
 }
 

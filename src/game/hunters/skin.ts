@@ -1,7 +1,9 @@
 /**
- * THE SKIN OF THE TWO THAT FIGHT BACK. Its colours are in its points (`make.ts`). On that lie two small pictures of the game's own, over and over: how the skin leans (two reliefs in one picture, pits and grooves for the
- * beetle, fur and bare skin for the spider), and what goes with that: how deep in a groove a dot is, which hair or fleck it belongs to, and a fine grain. It takes the sun, the shade and the dark of a nest as the ground does, and
+ * THE SKIN OF THOSE THAT FIGHT BACK. Its colours are in its points (`make.ts`). On that lie two small pictures of the game's own, over and over: how the skin leans (two reliefs in one picture, pits and grooves for the
+ * beetle, fur and bare skin for a spider), and what goes with that: how deep in a groove a dot is, which hair or fleck it belongs to, and a fine grain. It takes the sun, the shade and the dark of a nest as the ground does, and
  * besides that the sky lies on it as on anything smooth.
+ *
+ * THE TWO PICTURES ARE THE CLOTH, and all spiders wear the same (`Cloth`). What sets one kind apart from another is a handful of numbers (`SkinLook`) and what its points know. All kinds share one shader.
  *
  * ONE THAT IS DEAD AND BEING EATEN wears the same with `LEFT` set. It lies on its back and is eaten from above: its belly is open, and the more of it is gone the lower is the ragged rim of the shell one looks into, until that lies on the
  * ground like a dish. `uLeft` is how high each of the sixteen parts (`harvest/parts.ts`) still reaches and `uSinks` how far it has sunk (`remains.ts`). Its shadow goes by the same (`shade`).
@@ -17,12 +19,14 @@ export interface Rest {
   readonly sinks: Float32Array;
 }
 
-/** What sets one species' skin apart from the other's. */
+/** What sets one species' skin apart from the others'. */
 export interface SkinLook {
   /** The second colour: linear. How soft the edge of a fleck of it is; and how much its flecks differ from place to place, or the same few would be seen again and again: 0 is for hair, where a fleck is one of them. */
   readonly second: readonly [number, number, number];
   readonly edge: number;
   readonly broad: number;
+  /** 1: the second colour lies on the skin in flecks, of hair or of dust, and is dull. 0: it is in the skin itself and shines like that, and it begins with a clean edge where there is half of it. */
+  readonly flecks: 0 | 1;
   /** How dark it is deep down, how strong its reliefs are, and what it throws back when it shines, by colour. */
   readonly dips: number;
   readonly deep: number;
@@ -53,31 +57,41 @@ const picture = (dots: Uint8Array, side: number): THREE.DataTexture => {
   return t;
 };
 
-/** The skins of one species: one picture for all of them, and a material for each animal, since each differs a little. They all share one shader. */
-export class Skins {
-  private readonly leans: THREE.DataTexture;
-  private readonly tones: THREE.DataTexture;
+/** The two pictures a skin is cut from. */
+export class Cloth {
+  readonly leans: THREE.DataTexture;
+  readonly tones: THREE.DataTexture;
 
-  constructor(dots: SkinDots, private readonly look: SkinLook) {
-    this.leans = picture(dots.leans, dots.side);
-    this.tones = picture(dots.tones, dots.side);
+  constructor({ leans, tones, side }: SkinDots) {
+    this.leans = picture(leans, side);
+    this.tones = picture(tones, side);
   }
+
+  dispose(): void {
+    this.leans.dispose();
+    this.tones.dispose();
+  }
+}
+
+/** The skins of one species: a material for each animal, since each differs a little. */
+export class Skins {
+  constructor(private readonly cloth: Cloth, private readonly look: SkinLook) {}
 
   /** `rest`: for a dead one, what is left of it. */
   make({ light, second }: OwnSkin, rest: Rest | null = null): THREE.MeshStandardMaterial {
-    const { look } = this, skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+    const { look, cloth: { leans, tones } } = this, skin = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
     // The sun shines into one that is open, and what throws a shadow then is the inside of its shell.
     skin.shadowSide = rest === null ? THREE.FrontSide : THREE.DoubleSide;
     skin.defines = { ...skin.defines, USE_UV: '', ...(rest === null ? {} : { LEFT: '' }) };
     const vec = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
     const uniforms: Record<string, THREE.IUniform> = {
-      uLeans: { value: this.leans }, uTones: { value: this.tones }, uSecond: { value: vec(look.second) }, uShine: { value: vec(look.shine) }, uFlesh: { value: vec(look.flesh) },
+      uLeans: { value: leans }, uTones: { value: tones }, uSecond: { value: new THREE.Vector4(...look.second, look.flecks) }, uShine: { value: vec(look.shine) }, uFlesh: { value: vec(look.flesh) },
       uHow: { value: new THREE.Vector4(look.edge, look.dips, look.deep, look.mirror) }, uRough: { value: new THREE.Vector4(look.rough[0], look.rough[1], look.velvet, look.broad) }, uOwn: { value: new THREE.Vector2(light, second) },
       ...(rest === null ? {} : whatIsLeft(rest)),
     };
     lightLikeGround(skin);
     const lit = skin.onBeforeCompile;
-    skin.customProgramCacheKey = () => 'dominion:hunter:5';
+    skin.customProgramCacheKey = () => 'dominion:hunter:6';
     skin.onBeforeCompile = (shader, gl) => {
       lit.call(skin, shader, gl);
       Object.assign(shader.uniforms, uniforms);
@@ -104,11 +118,6 @@ export class Skins {
     };
     return shade;
   }
-
-  dispose(): void {
-    this.leans.dispose();
-    this.tones.dispose();
-  }
 }
 
 const whatIsLeft = ({ left, sinks }: Rest): Record<string, THREE.IUniform> => ({ uLeft: { value: left }, uSinks: { value: sinks } });
@@ -120,6 +129,10 @@ const BETWEEN = /* glsl */ `float s = clamp( along * ${PARTS.toFixed(1)} - 0.5, 
 const CORNERS = /* glsl */ `
 attribute vec4 aLook;
 varying vec4 vLook;
+#ifdef USE_UV
+  attribute vec4 aTint;
+  varying vec3 vTint;
+#endif
 #ifdef LEFT
   uniform float uSinks[ ${PARTS} ];
   varying vec3 vRest;
@@ -129,7 +142,7 @@ varying vec4 vLook;
     return along > 0.002 ? mix( uSinks[ i ], uSinks[ j ], s - float( i ) ) : 0.0;
   }
 #endif`;
-const where = (code: string): string => swap(swap(swap(code, '#include <common>', `#include <common>\n${CORNERS}`), '#include <begin_vertex>', '#include <begin_vertex>\nvLook = aLook;'),
+const where = (code: string): string => swap(swap(swap(code, '#include <common>', `#include <common>\n${CORNERS}`), '#include <begin_vertex>', '#include <begin_vertex>\nvLook = aLook;\n#ifdef USE_UV\n  vTint = aTint.rgb;\n#endif'),
   '#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef LEFT\n  transformed.y -= sunk( aLook.w );\n  vRest = position;\n  vHigh = transformed.y;\n#endif');
 
 function swap(code: string, from: string, to: string): string {
@@ -157,9 +170,11 @@ varying vec4 vLook;
 #endif`;
 
 const HEAD = /* glsl */ `
+varying vec3 vTint;
 uniform sampler2D uLeans;
 uniform sampler2D uTones;
-uniform vec3 uSecond;
+/** The second colour, and whether it lies on the skin in flecks (1) or is in the skin itself (0). */
+uniform vec4 uSecond;
 uniform vec3 uShine;
 uniform vec3 uFlesh;
 /** How soft a fleck's edge is, how dark it is deep down, how strong the reliefs are, how much of the sky lies on it. */
@@ -173,10 +188,10 @@ const COLOUR = /* glsl */ `
     vec4 tone = texture2D( uTones, vUv );
     float wet = smoothstep( 0.72, 0.92, vLook.y );
     float dip = mix( mix( tone.r, tone.g, vLook.x ), 1.0, wet );
-    float fleck = mix( tone.b, texture2D( uTones, vUv * vec2( 0.31, 0.23 ) + 0.17 ).b, uRough.w );
-    float other = smoothstep( fleck - uHow.x, fleck + uHow.x, vLook.z * uOwn.y + ( 1.0 - dip ) * uRough.w * 0.25 ) * step( 0.004, vLook.z );
-    diffuseColor.rgb *= uOwn.x * mix( uHow.y, 1.0, dip ) * mix( 0.72 + 0.56 * tone.a, 1.0, wet );
-    diffuseColor.rgb = mix( diffuseColor.rgb, uSecond * ( 0.6 + 0.4 * dip ) * ( 0.8 + 0.4 * tone.a ), other );
+    float fleck = mix( 0.5, mix( tone.b, texture2D( uTones, vUv * vec2( 0.31, 0.23 ) + 0.17 ).b, uRough.w ), uSecond.a );
+    float other = smoothstep( fleck - uHow.x, fleck + uHow.x, vLook.z * uOwn.y + ( 1.0 - dip ) * uRough.w * 0.25 ) * step( 0.004, vLook.z ), dull = other * uSecond.a;
+    diffuseColor.rgb *= vTint * uOwn.x * mix( uHow.y, 1.0, dip ) * mix( 0.72 + 0.56 * tone.a, 1.0, wet );
+    diffuseColor.rgb = mix( diffuseColor.rgb, uSecond.rgb * ( 0.6 + 0.4 * dip ) * ( 0.8 + 0.4 * tone.a ), other );
     #ifdef LEFT
       // Into the shell one sees the flesh, and a little of it along the rim.
       float torn = 0.0;
@@ -189,7 +204,7 @@ const COLOUR = /* glsl */ `
     #endif`;
 
 const ROUGH = /* glsl */ `
-    roughnessFactor = mix( mix( uRough.x, uRough.y, vLook.y ), 0.95, other * 0.7 );`;
+    roughnessFactor = mix( mix( uRough.x, uRough.y, vLook.y ), 0.95, dull * 0.7 );`;
 
 /** A hair is lit like the skin it grows on, whichever side of it is seen. */
 const LEAN = /* glsl */ `
@@ -200,7 +215,7 @@ const LEAN = /* glsl */ `
     nonPerturbedNormal = normal;
     {
       vec4 leans = texture2D( uLeans, vUv ) * 2.0 - 1.0;
-      vec2 lean = mix( leans.xy, leans.zw, vLook.x ) * uHow.z * ( 1.0 - wet ) * ( 1.0 - 0.5 * other );
+      vec2 lean = mix( leans.xy, leans.zw, vLook.x ) * uHow.z * ( 1.0 - wet ) * ( 1.0 - 0.5 * dull );
       vec3 q0 = dFdx( - vViewPosition ), q1 = dFdy( - vViewPosition );
       vec2 st0 = dFdx( vUv ), st1 = dFdy( vUv );
       vec3 q1p = cross( q1, normal ), q0p = cross( normal, q0 ), across = q1p * st0.x + q0p * st1.x, along = q1p * st0.y + q0p * st1.y;
@@ -209,7 +224,7 @@ const LEAN = /* glsl */ `
     }`;
 
 const SHINE = /* glsl */ `
-    material.specularColor = uShine * ( 1.0 - 0.8 * other );
+    material.specularColor = uShine * ( 1.0 - 0.8 * dull );
     material.specularColorBlended = material.specularColor;`;
 
 /** The sky on its back and the ground on its flanks, most where it is seen aslant; in an eye the bright sky over the dark horizon; and the light its hair catches along its outline. */

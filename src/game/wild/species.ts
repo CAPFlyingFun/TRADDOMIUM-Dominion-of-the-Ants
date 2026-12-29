@@ -4,8 +4,9 @@
  *
  * THE WORM IS AS IT WAS: one of level 1 has the 150 points of health it always had. The two that can't be bitten yet have a level like everybody, and no stat the game could use, so they are dealt nothing (`ready: false`).
  *
- * THE TWO THAT ARE TO FIGHT BACK (step 6) are the report's (`balance/master/proposed.json`), turned into the game's own points: there a grown Worker is 1, here she has 550 health and a bite of 12. The beetle is Kauaʻi's
- * own flightless stag beetle, which lives nowhere else on earth. How often either bites, from where and what with is for that step to say.
+ * THOSE THAT FIGHT BACK are as strong as the workbook has them, turned into the game's own points: there a grown Worker has 1000 health and an attack of 100, here she has 550 and a bite of 12. Stamina, armor and speed are the same in both. The first
+ * two are the report's (`balance/master/proposed.json`); the wolf spider, the cane spider and the ant mimic are the workbook's v0.4 (v3.0.87). The beetle is Kauaʻi's own flightless stag beetle, which lives nowhere else on earth. How often one of
+ * them strikes, from where and how many times its bite that is, says `data/hunters.json`, and only there is anything set for how hard one is to beat.
  *
  * Pure. The server runs this file.
  */

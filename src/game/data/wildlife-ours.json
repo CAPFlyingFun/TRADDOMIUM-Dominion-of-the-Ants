@@ -14,7 +14,9 @@
     "fly.house": { "on": true, "game": "housefly", "setting": "wildFlies", "times": 50, "most": 5 },
     "spider.jumping": { "on": true, "game": "jumping-spider", "setting": "wildSpiders", "steepest": 38 },
     "beetle.stag": { "on": true, "game": "stag-beetle", "setting": "wildBeetles", "steepest": 35 },
-    "spider.huntsman": { "lengthMm": [17, 25, 34] },
+    "spider.wolf": { "on": true, "game": "wolf-spider", "setting": "wildWolves", "steepest": 38 },
+    "spider.huntsman": { "on": true, "game": "cane-spider", "setting": "wildCanes", "steepest": 38, "lengthMm": [17, 25, 34] },
+    "spider.antmimic": { "on": true, "game": "ant-mimic", "setting": "wildMimics", "steepest": 38 },
     "spider.widow": { "lengthMm": [8, 10.5, 13] },
     "bee.carpenter": { "lengthMm": [21, 23, 25] }
   }
