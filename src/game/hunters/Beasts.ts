@@ -19,7 +19,7 @@ import { tossed } from '../ants/notes';
 import type { Danger } from '../colony/danger';
 import type { Fighters, Wounded } from '../fight/contract';
 import type { SolidList } from '../ground/solidBox';
-import type { SurfaceWorld } from '../ground/surface';
+import type { IsLaidOut, SurfaceWorld } from '../ground/surface';
 import { insectName } from '../life/names';
 import type { RemoteAnt, WorldLink } from '../net/link';
 import type { WorldSettings } from '../settings';
@@ -30,7 +30,7 @@ import type { Act, HunterKey, Moved } from './contract';
 import type { Hunters } from './Hunters';
 import type { Bar, Blow, HunterSeat, Somebody, Threat } from './mind/contract';
 import type { Sitters } from './mind/lairs';
-import { Minds } from './mind/Minds';
+import { Minds, type MindsOptions } from './mind/Minds';
 import { countsFor } from './mind/numbers';
 
 export interface BeastsOptions {
@@ -38,8 +38,12 @@ export interface BeastsOptions {
   readonly bodies: Hunters;
   /** Those who live within so many cm of there and are about (`seatsBy`, with `sitters`). */
   readonly seats: (sitters: Sitters) => (at: WorldPoint, within: number) => readonly HunterSeat[];
+  /** How many of a kind may be there at once (`MindsOptions.room`). Left out: all of them. */
+  readonly room?: MindsOptions['room'];
   /** The ground with everything that lies and grows on it, and its water, but none of the animals. */
   readonly ground: SurfaceWorld;
+  /** Is everything there that lies near a place? Left out: it always is. */
+  readonly isLaidOut?: IsLaidOut;
   /** The body of one who goes with her, by name, or null: another phone walks that one. */
   readonly bodyOf: (name: string) => AntBody | null;
   /** It has struck somebody: she comes off whatever she holds on to, and off she goes, so fast (cm/s), or (null) she stays where she is. */
@@ -90,6 +94,8 @@ export class Beasts implements Fighters {
   readonly minds: Minds;
   /** Whoever comes for HER in this moment. The same list every time. */
   readonly coming: Coming[] = [];
+  /** ms their minds took in the last frame, and their bodies. */
+  readonly cost = { think: 0, move: 0 };
   private readonly gone = new Map<string, number>();
   private readonly known = new Map<string, Known>();
   private readonly all: Somebody[] = [];
@@ -103,7 +109,10 @@ export class Beasts implements Fighters {
   constructor(private readonly options: BeastsOptions) {
     const { link, seats } = options;
     const live = seats({ generationOf: (name) => link.wild.generationOf(name), isIn: (name) => this.isIn(name) });
-    this.minds = new Minds({ ground: options.ground, seats: (at, within) => (this.guests.length === 0 ? live(at, within) : [...live(at, within), ...this.guests.filter(({ name }) => this.isIn(name))]) });
+    this.minds = new Minds({
+      ground: options.ground, room: options.room, isLaidOut: options.isLaidOut, isWatched: (name) => options.bodies.isWatched(name),
+      seats: (at, within) => (this.guests.length === 0 ? live(at, within) : [...live(at, within), ...this.guests.filter(({ name }) => this.isIn(name))]),
+    });
   }
 
   get group(): THREE.Object3D {
@@ -134,11 +143,15 @@ export class Beasts implements Fighters {
     this.seconds += dt;
     this.isOut = true;
     this.group.visible = true;
+    const began = performance.now();
     this.meets(f, settings);
-    minds.update({ at: her.at, all: this.all, bars: f.bars, light, temper: settings.wildAggression, dt, left: this.leftOf });
+    minds.update({ at: her.at, height: her.height, all: this.all, bars: f.bars, light, temper: settings.wildAggression, dt, left: this.leftOf });
     for (const blow of minds.blows) this.lands(blow, her);
     this.holdsOn(dt, settings);
-    bodies.update(minds.moved, eye, eyeHeight, dt);
+    const thought = performance.now();
+    bodies.update(minds.moved, eye, eyeHeight, dt, this.isOnAll);
+    this.cost.think = thought - began;
+    this.cost.move = performance.now() - thought;
     this.coming.length = 0;
     for (const { name, act, along, at, height, size } of minds.moved) {
       if (!COMES.has(act) || minds.find(name)?.after !== link.me) continue;
@@ -148,6 +161,7 @@ export class Beasts implements Fighters {
 
   /** Nobody sees them just now, and for them no time goes by. */
   rest(): void {
+    this.cost.think = this.cost.move = 0;
     this.isOut = false;
     this.group.visible = false;
     this.coming.length = 0;
@@ -183,6 +197,7 @@ export class Beasts implements Fighters {
     for (const [name, k] of known) if (!k.seen) known.delete(name);
   }
 
+  private readonly isOnAll = (name: string): boolean => this.minds.isOnAll(name);
   private readonly leftOf = (name: string): number => this.options.link.wild.leftOf(name, this.options.link.worldMs());
 
   // ---- What they do to somebody ---------------------------------------------------------------

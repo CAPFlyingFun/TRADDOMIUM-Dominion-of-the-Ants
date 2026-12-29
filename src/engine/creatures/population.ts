@@ -74,6 +74,18 @@
  * would be empty for good, and a shore that is hunted on would have
  * fewer worms with every one that dies.
  *
+ * ─── more or fewer than the table says ───────────────────────────────
+ *
+ * A WORLD MAY HAVE MORE OF A SPECIES IN ONE PLACE THAN IN ANOTHER, and
+ * the engine knows nothing of why: the owner says how many are meant for
+ * a cell (`expectedIn`), and by default it is what the table says. THE
+ * TABLE STAYS WHAT EVERYBODY WAS LAID OUT BY. How many it gives a cell
+ * decides at how many sites they gather, and so who is where; that count
+ * is taken from the table alone, whatever is meant. So fewer are only
+ * the first of them, each the same animal on the same spot, and more are
+ * more ids behind them, at more sites of the same kind, as many to a
+ * site as ever. Nobody who was there before so much as moves.
+ *
  * NOTHING AT SEA. A creature whose spot the habitat calls sea or whose
  * ground is below sea level is not generated — the id it would have had
  * is skipped, not reused, so the ids of the rest do not shift when the
@@ -108,6 +120,8 @@ export interface PopulateCreaturesOptions {
   readonly cellNormalAt?: (at: WorldPoint) => PlantVector;
   /** Which of those who ever had this id is there now: 0 the first (the header). Absent: the first, everywhere. */
   readonly generationOf?: (id: string) => number;
+  /** How many of the species are meant for this cell, which needn't be whole (the header, "more or fewer than the table says"). Absent: what the table gives it. */
+  readonly expectedIn?: (species: CreatureSpecies, cell: ObjectCellId) => number;
   /** Only the creature of this id, for a seat that is taken anew. The cell is otherwise as it was, so the answer is the one the whole cell would give. */
   readonly only?: string;
 }
@@ -249,11 +263,18 @@ export function expectedCount(species: CreatureSpecies, samples: readonly Habita
   return (density / samples.length) * CELL_HECTARES;
 }
 
+/** An expected number as a whole one: one more than its floor where the cell's hash beats the fraction. A bigger expectation never gives fewer. */
+function countOf(expected: number, u01: number): number {
+  if (!(expected > 0)) return 0;
+  const whole = Math.floor(expected);
+  return whole + (u01 < expected - whole ? 1 : 0);
+}
+
 /**
  * Generate one cell's creatures of one species. Deterministic in
- * (`seed`, `cell`, what `habitatAt` answers, the cell's id-bearing host
- * plants, and the ground); allocates the states it returns and nothing
- * else that outlives the call.
+ * (`seed`, `cell`, what `habitatAt` and `expectedIn` answer, the cell's
+ * id-bearing host plants, and the ground); allocates the states it
+ * returns and nothing else that outlives the call.
  */
 export function populateCreatures(
   cell: ObjectCellId,
@@ -282,14 +303,17 @@ export function populateCreatures(
   // One whose centre is sea and whose quarter is beach is the wrack line,
   // and the flies of the wrack line live there.
   if (samples.every((h) => h.kind === 'sea')) return [];
-  const expected = expectedCount(species, samples);
-  if (!(expected > 0)) return [];
-  const whole = Math.floor(expected);
-  const count = whole + (stableHash(cx, cz, salt + CELL_Q) < expected - whole ? 1 : 0);
+  const draw = stableHash(cx, cz, salt + CELL_Q);
+  const laid = countOf(expectedCount(species, samples), draw);
+  const count = options.expectedIn === undefined ? laid : countOf(options.expectedIn(species, cell), draw);
   if (count <= 0) return [];
 
   // THE SITES. Plants for a host species; hashed points for the rest.
-  const sites = siteCount(count, species.population.clump);
+  // First those of everybody the table has, and behind them as many more
+  // as whoever there is besides needs, each filled before the next.
+  const first = laid > 0 ? siteCount(laid, species.population.clump) : 0;
+  const besides = (n: number): number => first + Math.floor((n - laid) * (1 - species.population.clump));
+  const sites = count > laid ? besides(count - 1) + 1 : first;
   let hosts: PlantSource[] | null = null;
   if (species.population.hosts !== null) {
     const plants = options.plantsOf(cx, cz);
@@ -322,9 +346,9 @@ export function populateCreatures(
   const under = species.burrow === null ? 0 : unitsOfMm(species.burrow.underMm);
   const out: CreatureState[] = [];
 
-  /** Where the one whose questions begin at `base` comes into the world: its site, the way from there, the spot and the ground. Null: there is none. */
-  const spotOf = (base: number): { readonly s: number; readonly theta: number; readonly at: WorldPoint; readonly ground: number } | null => {
-    const s = Math.floor(stableHash(cx, cz, base + Q.site) * sites);
+  /** Where creature `n`, whose questions begin at `base`, comes into the world: its site, the way from there, the spot and the ground. Null: there is none. */
+  const spotOf = (n: number, base: number): { readonly s: number; readonly theta: number; readonly at: WorldPoint; readonly ground: number } | null => {
+    const s = n < laid ? Math.floor(stableHash(cx, cz, base + Q.site) * first) : besides(n);
     // Thrown about the site: uniform over the disc, never all at one radius.
     const r = scatter * Math.sqrt(stableHash(cx, cz, base + Q.r));
     const theta = stableHash(cx, cz, base + Q.theta) * Math.PI * 2;
@@ -347,7 +371,7 @@ export function populateCreatures(
     const generation = options.generationOf?.(id) ?? 0;
     const base = ownSalt(salt, n, generation);
     // Its own spot, or the first one's (the header, "a seat is never lost to the sea").
-    const spot = spotOf(base) ?? (generation === 0 ? null : spotOf(ownSalt(salt, n, 0)));
+    const spot = spotOf(n, base) ?? (generation === 0 ? null : spotOf(n, ownSalt(salt, n, 0)));
     if (spot === null) continue;
     const { s, theta, ground } = spot;
     // Keep the state position in sync with any host-surface correction below.

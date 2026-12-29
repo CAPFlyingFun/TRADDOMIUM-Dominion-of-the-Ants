@@ -20,6 +20,9 @@ import {
 /** Things standing lower than this out of the ground are walked over, not on, cm. */
 export const LOW = 0.15;
 
+/** The sizes of things that can be climbed, and how far one sticks out of its square at the most, cm: by half its length. Grains are too low to matter. */
+const CLIMBED: readonly (readonly [size: number, sticksOut: number])[] = [[CRUMBS, 1.7], [BITS, 5]];
+
 const KINDS: readonly SurfaceKind[] = ['soil', 'sand', 'rock', 'plant', 'plant', 'wood', 'plant', 'leaf', 'leaf', 'leaf'];
 
 interface Held {
@@ -131,9 +134,24 @@ export class ThingStore {
 
   /** The same, without what somebody laid there. */
   gatherNatural(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
-    // Grains are too low to matter. A thing can stick out of its square by half its length.
-    this.sift(CRUMBS, 1.7, x0, y0, z0, x1, y1, z1, out);
-    this.sift(BITS, 5, x0, y0, z0, x1, y1, z1, out);
+    for (const [size, sticksOut] of CLIMBED) this.sift(size, sticksOut, x0, y0, z0, x1, y1, z1, out);
+  }
+
+  /** Are the squares that reach in there ready to be climbed? With `makes` one that isn't is made now, or made into solids: a piece at every call. */
+  isLaidOut(x0: number, z0: number, x1: number, z1: number, makes: boolean): boolean {
+    for (const [size, sticksOut] of CLIMBED) {
+      const span = CLASSES[size].pitch * CLASSES[size].places;
+      for (let iz = Math.floor((z0 - sticksOut) / span); iz <= Math.floor((z1 + sticksOut) / span); iz += 1) {
+        for (let ix = Math.floor((x0 - sticksOut) / span); ix <= Math.floor((x1 + sticksOut) / span); ix += 1) {
+          const h = this.held[size].get(key(ix, iz));
+          if (h !== undefined && h.solids !== null) continue;
+          if (makes && h === undefined) this.get(size, ix, iz);
+          else if (makes && h !== undefined) h.solids = solidsOf(h.square);
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   private sift(size: number, out_: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {

@@ -105,7 +105,7 @@ export interface WorldSettings {
   readonly colonyMajors: number;
   /**
    * The wild ones (`wild/`): their lowest and highest level, and how all between are spread: 1 the high ones rare, and less so in harder regions, 2 all alike everywhere, 3 the low ones rare everywhere.
-   * How many there are, against `data/insects.json`: all of them, and each kind besides. And how long it takes until somebody new comes for one that was brought down, against what its kind needs (`data/creatures.json`).
+   * How many there are, against what lives there to begin with (`wildlife/`): all of them, and each kind besides. And how long it takes until somebody new comes for one that was brought down, against what its kind needs (`data/creatures.json`).
    */
   readonly wildLowest: number;
   readonly wildHighest: number;
@@ -492,11 +492,12 @@ export const WORM = Object.freeze({
 export const WORM_THICKEST = WORM.thick / Math.sqrt(1 - WORM.squeeze);
 
 /**
- * THE ANIMALS THAT FIGHT BACK, as they are drawn (`hunters/`; how long their acts are is in `data/hunters.json`). `dots`: how tall, front to end, one has to come out on the screen for its finest shape, for the next, and so on; under the
- * last it is the lightest. Farther from the eye than `seen`, cm, none is drawn, and nearer than `shades` it throws a shadow. One that comes out smaller than the first of `rests`, dots, moves in every other frame only, and one smaller
- * than the second in every fourth. Nearer than `stones`, cm, its feet go onto whatever lies there; farther off they go by the bare ground, for there the pebbles may not have been laid out yet, and that takes long (as with a fly's seat). Half a metre round her they always are, and a little more for the camera behind her.
+ * THE ANIMALS THAT FIGHT BACK, as they are drawn (`hunters/`; how long their acts are is in `data/hunters.json`). `dots`: how long, front to end, one has to come out on the screen for its finest shape, for the next, and so on; under the
+ * last it is the lightest. Farther from the eye than `seen`, cm, or shorter than `least`, dots, none is drawn, and nearer than `shades` it throws a shadow. Shorter than `legs`, dots, nobody can tell whether its legs move, so they don't,
+ * but for whoever is nearer than `close`, cm, to her or to the eye. One that lies dead lies on the stones there only once she has come nearer to it than `stones`, cm: a mind goes by them as near as that, and its feet with it (`NEAR` in
+ * `hunters/mind/Minds.ts`).
  */
-export const HUNTER_LOOK = Object.freeze({ dots: Object.freeze([230, 105, 46, 20]), seen: 900, shades: 14, rests: Object.freeze([60, 24] as const), stones: 65 });
+export const HUNTER_LOOK = Object.freeze({ dots: Object.freeze([230, 105, 46, 20]), seen: 900, least: 2, legs: 7, close: 40, shades: 14, stones: 50 });
 
 /**
  * OTHER ANTS (`ants/crowd.ts`), in body lengths of the bigger of the two insects. Joshua's numbers: they fade from `fadeFrom`

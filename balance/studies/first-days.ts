@@ -27,6 +27,7 @@ import { beingOf } from '../../src/game/wild/being';
 import type { Being } from '../../src/game/wild/contract';
 import { statsOf } from '../../src/game/wild/numbers';
 import { CREATURES, type CreatureKey } from '../../src/game/wild/species';
+import { DANGER, kindFor } from '../../src/game/wildlife/kinds';
 import { regionAt } from '../../src/game/world/regions';
 import { battle } from '../sim/battle';
 import { rngOf, seedOf } from '../sim/rng';
@@ -77,8 +78,8 @@ for (const { level, stage, points } of SHE) {
 const NOTICES = { 'jumping-spider': 0.75, 'stag-beetle': 0 } as const;
 const PACE = speedAt({ kind: 'worker', growth: 1 } as Parameters<typeof speedAt>[0], MARCH, DEFAULT_SETTINGS), NEAR = 30, meets: Row[] = [];
 for (const species of ['jumping-spider', 'stag-beetle'] as const) for (const land of ['grassland', 'shrubland', 'forest'] as const) {
-  const { lives: { perHectare, times, byDifficulty }, mind } = MINDS[species], goes = NOTICES[species] * mind.aggression;
-  const [easy, , hard] = byDifficulty.map((by) => (perHectare[land] ?? 0) * times * by), minutes = (many: number): number | null => (many <= 0 ? null : round(1 / ((many / 1e8) * 2 * NEAR * PACE * 60), 0));
+  const kind = kindFor(species), goes = NOTICES[species] * MINDS[species].mind.aggression;
+  const [easy, , hard] = DANGER.byDifficulty.map((by) => kind.perHectare[land] * kind.times * (kind.hunts ? by : 1)), minutes = (many: number): number | null => (many <= 0 ? null : round(1 / ((many / 1e8) * 2 * NEAR * PACE * 60), 0));
   meets.push({ animal: species, land, perHectareInAnEasyRegion: easy, minutesToOneNearHer: minutes(easy), minutesToOneThatGoesForHer: minutes(easy * goes), theSameInAHardRegion: minutes(hard * goes) });
 }
 

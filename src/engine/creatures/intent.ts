@@ -1195,7 +1195,7 @@ function clearFor(state: CreatureState, species: CreatureSpecies, world: Creatur
       heading = wrapHeading(heading + Math.min(bend, Math.max(-bend, off)));
     }
     at = ahead(at, heading, step);
-    if (!world.roomAt(at, radius)) return gone;
+    if (!world.roomAt(at, radius, target !== null)) return gone;
   }
   return Infinity;
 }

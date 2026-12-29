@@ -19,6 +19,7 @@ import { STICKS, type StickKind } from './thumbs';
 import { SCREENS, screenWords, type Screen } from './devices';
 import { measureGlass, thisScreen } from './glass';
 import { buildLifeTests, type LifeTrials } from './LifeTests';
+import { buildLivesHere } from './LivesHere';
 import type { KeysBox } from '../keys/contract';
 import { TOUCH_SHOWN, type TouchShown } from './hands';
 import { KeysPage } from './KeysPage';
@@ -51,8 +52,9 @@ export interface SettingsScreenOptions {
   readonly onArrange: () => void;
   /** Is she given hints, and shall she be; how it is with her in the tutorial anthill, back into it, and out of it. */
   readonly tutorial?: { readonly on: () => boolean; readonly set: (on: boolean) => void; readonly school: () => SchoolNow | null; readonly begin: () => void; readonly leave: () => void };
-  /** Start the stress test (`dev/`). Left out where there can't be one. */
+  /** Start the stress test (`dev/`), or the wildlife test. Left out where there can't be one. */
   readonly onStress?: () => void;
+  readonly onWildlife?: () => void;
   /** Record the game for a minute while it is played on (`dev/`). */
   readonly onRecord?: () => void;
   /** Find settings that reach a frame rate on this phone (`tune/`). */
@@ -530,7 +532,7 @@ export class SettingsScreen {
 
   /** Things to try out. The settings make way for them. */
   private buildDev(into: HTMLElement): void {
-    const { onRecord, onSlow, onSlowGround, onStress, onResume, trials, before } = this.options, alone = onStress !== undefined || before !== undefined;
+    const { onRecord, onSlow, onSlowGround, onStress, onWildlife, onResume, trials, before } = this.options, alone = onStress !== undefined || before !== undefined;
     if (before !== undefined) into.append(saying('The recorder, the tests that measure the game and those for growing and hunger are on this page while you play.'));
     const run = (name: string, label: string, button: string, words: string, go: (() => void) | undefined): void => {
       if (go === undefined) return;
@@ -559,6 +561,13 @@ export class SettingsScreen {
     this.shows.push((s) => controller.show(s.controller));
     into.append(controller.element);
     if (trials !== undefined) this.shows.push(buildLifeTests(into, trials, onResume));
+    if (trials?.livesHere !== undefined) {
+      const say = buildLivesHere(into, trials.livesHere), every = window.setInterval(() => {
+        if (!this.element.hidden && !into.hidden) say();
+      }, 500);
+      this.shows.push(say);
+      this.offs.push(() => window.clearInterval(every));
+    }
     this.buildGuards(into);
     this.buildStamina(into);
     this.buildFight(into);
@@ -576,5 +585,6 @@ export class SettingsScreen {
     run('set-slow', 'What’s slow?', 'Find out', 'Leaves out one part of the picture at a time and times the rest, to see what costs the most where you are. It takes a bit over a minute, and you stand still for it.', onSlow);
     run('set-slow-ground', 'What’s slow in the ground?', 'Find out', 'The same for the pieces the close ground’s colors are made of. Stand outside on the ground. It first waits up to 20 seconds for your phone to settle, then takes a bit over a minute. The ground looks odd meanwhile.', onSlowGround);
     run('set-stress', 'Stress test', 'Start the test', 'Fills the ground around you with insects until the game gives in, then says how many it could hold. It takes a few minutes, and you stand still for it.', onStress);
+    run('set-wildlife', 'Wildlife test', 'Start the test', 'Does your phone hold all the animals the creature sheet has for the place you stand at? A few come first, then all of them, then more. It takes under two minutes, and you stand still for it.', onWildlife);
   }
 }

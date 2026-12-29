@@ -150,9 +150,12 @@ export interface CreatureWorld {
    * ROOM ON THE GROUND for a body so wide that lies on it: false where
    * something stands or lies that it can't crawl over. Asked by a worm
    * that crawls about (`BurrowSpec.crawlsOut`), of where it comes up and
-   * of the way before it. Absent: there is room everywhere.
+   * of the way before it. `canWait`: it asks again and again on its way,
+   * so a world that has to look up first what lies there may say yes
+   * meanwhile. Where it comes up it has to know. Absent: there is room
+   * everywhere.
    */
-  roomAt?(at: WorldPoint, radius: number): boolean;
+  roomAt?(at: WorldPoint, radius: number, canWait: boolean): boolean;
   /** What belongs at a point — the same classifier the objects use, so a worm and a fern agree on what a wetland is. */
   habitatAt(at: WorldPoint): Habitat;
   /** The plants of a 16 m cell, by cell address. Null for a cell not generated. */

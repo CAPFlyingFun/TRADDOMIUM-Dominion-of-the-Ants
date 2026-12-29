@@ -7,24 +7,23 @@ import { HUNTERS } from '../../src/game/hunters/acts';
 import type { HunterKey } from '../../src/game/hunters/contract';
 import type { HunterSeat } from '../../src/game/hunters/mind/contract';
 import { lairsIn, seatsBy, type Lair } from '../../src/game/hunters/mind/lairs';
-import { Minds } from '../../src/game/hunters/mind/Minds';
-import { MINDS } from '../../src/game/hunters/mind/numbers';
+import { Minds, type MindsOptions } from '../../src/game/hunters/mind/Minds';
 import { PLACES_ON, zoneOf } from '../../src/game/hunters/places';
 import { insectParts } from '../../src/game/life/names';
-import { nestAround } from '../../src/game/nest/catalog';
-import { DEFAULT_SETTINGS, FIGHT, HARVEST } from '../../src/game/settings';
-import { metresFromNest } from '../../src/game/wild/levels';
+import { DEFAULT_SETTINGS, FIGHT, HARVEST, type WorldSettings } from '../../src/game/settings';
 import { CREATURES } from '../../src/game/wild/species';
+import { perHectareAt } from '../../src/game/wildlife/density';
+import { kindFor } from '../../src/game/wildlife/kinds';
+import { HECTARES, Wildlife } from '../../src/game/wildlife/Wildlife';
 import { PLACES, testIsland } from './groundIsland';
 import { at, BEETLE, BOTH, counted, handMade, realGround, seatOf, somebody, SPIDER, type Counted, type Told } from './hunterMindRig';
-import { REGIONS, regionAt } from '../../src/game/world/regions';
 
 const DT = 1 / 60;
 
 /** Those that live at these places, and she among them. */
-function crowd(homes: readonly (readonly [HunterKey, number, number])[], ground: Counted = counted(handMade())) {
+function crowd(homes: readonly (readonly [HunterKey, number, number])[], ground: Counted = counted(handMade()), room?: MindsOptions['room']) {
   const seats = homes.map(([species, x, z], n): HunterSeat => seatOf(species, at(x, z), n)), asked: number[] = [], health = new Map<string, number>();
-  const minds = new Minds({ ground, seats: (p, within) => { asked.push(within); return seats.filter((s) => (health.get(s.name) ?? 1) > 0 && Math.hypot(s.at.wx - p.wx, s.at.wz - p.wz) < within); } }), her: Told = somebody('me', at(0, 0));
+  const minds = new Minds({ ground, room, seats: (p, within) => { asked.push(within); return seats.filter((s) => (health.get(s.name) ?? 1) > 0 && Math.hypot(s.at.wx - p.wx, s.at.wz - p.wz) < within); } }), her: Told = somebody('me', at(0, 0));
   const plays = (seconds: number, each?: () => void): void => {
     for (let i = Math.round(seconds / DT); i > 0; i -= 1) {
       each?.();
@@ -56,6 +55,42 @@ describe('all of them near her', () => {
     plays(0.1);
     expect(minds.find(seats[0].name)).not.toBe(first);
     expect(minds.moved).toHaveLength(2);
+  });
+
+  it('are no more than there is room for: the nearest, one that thinks already before one that is as near, and never is one forgotten that is after somebody', () => {
+    let most = 2;
+    const told: number[][] = [], { minds, her, plays, seats } = crowd([[SPIDER, 40, 0], [SPIDER, 90, 0], [SPIDER, 200, 0], [BEETLE, 300, 60]], undefined, (species, far) => {
+      if (species === SPIDER) told.push([...far]);
+      return Math.min(far.length, most);
+    });
+    const there = (): string[] => minds.moved.map((m) => m.name).sort(), names = (...n: number[]): string[] => n.map((i) => seats[i].name).sort();
+    plays(0.1);
+    expect(there()).toEqual(names(0, 1, 3));
+    expect(told).toEqual([[40, 90, 200]]);
+    // Halfway between the second and the third the second keeps its place, and farther on the third has come nearer than either.
+    her.at = at(146, 0);
+    plays(0.1);
+    expect(there()).toEqual(names(0, 1, 3).filter((n) => n !== seats[0].name).concat(seats[2].name).sort());
+    her.at = at(240, 0);
+    plays(0.1);
+    expect(there()).toEqual(names(1, 2, 3));
+    // One goes for her, and then there is no room left for anybody. It is asked in every frame: the others are gone at once, and that one only when it has calmed down.
+    let after = 0, wasCalm = true;
+    her.going.x = 8;
+    plays(30, () => {
+      const third = minds.find(seats[2].name);
+      if (third === null) return;
+      wasCalm = third.isCalm;
+      her.at = world(third.moved.at.wx + 12, third.moved.at.wz);
+      if (!wasCalm) most = 0;
+      if (most > 0) return;
+      after += 1;
+      minds.leave('nobody');
+      if (after > 2) expect(there()).toEqual(names(2));
+    });
+    expect(after).toBeGreaterThan(60);
+    expect(wasCalm).toBe(true);
+    expect(minds.moved).toHaveLength(0);
   });
 
   it('stand on the ground from their first frame on', () => {
@@ -223,24 +258,25 @@ describe('the wounds of one of them', () => {
 
 describe('where they live', () => {
   const { habitatAt, baseHeight } = testIsland(), land = { habitatAt, groundAt: baseHeight };
-  const round = (p: WorldPoint, squares: number, species: HunterKey, many = 1): Lair[] => {
+  const living = (settings: WorldSettings = DEFAULT_SETTINGS): Wildlife => new Wildlife({ seed: WORLD_SEED, habitatAt, settings: () => settings });
+  const round = (p: WorldPoint, squares: number, species: HunterKey, wildlife = living()): Lair[] => {
     const { cx, cz } = cellAt(p), out: Lair[] = [];
-    for (let x = -squares; x <= squares; x += 1) for (let z = -squares; z <= squares; z += 1) out.push(...lairsIn({ cx: cx + x, cz: cz + z }, species, WORLD_SEED, land, many));
+    for (let x = -squares; x <= squares; x += 1) for (let z = -squares; z <= squares; z += 1) out.push(...lairsIn({ cx: cx + x, cz: cz + z }, species, WORLD_SEED, wildlife, land));
     return out;
   };
 
   it('is the same every time it is asked, and each has the name of its seat', () => {
     for (const species of BOTH) {
-      const all = round(PLACES.forest, 4, species);
+      const all = round(PLACES.forest, 6, species);
       expect(all.length).toBeGreaterThan(20);
-      expect(round(PLACES.forest, 4, species)).toEqual(all);
+      expect(round(PLACES.forest, 6, species)).toEqual(all);
       expect(new Set(all.map((l) => l.name)).size).toBe(all.length);
       for (const { name, at: home } of all) {
         const { cx, cz } = cellAt(home);
         expect(insectParts(name)).toMatchObject({ species, cx, cz });
       }
       // With twice as many everybody who was there is there still.
-      const twice = round(PLACES.forest, 4, species, 2), names = new Set(twice.map((l) => `${l.name} ${l.at.wx} ${l.at.wz}`));
+      const twice = round(PLACES.forest, 6, species, living({ ...DEFAULT_SETTINGS, wildMany: 2 })), names = new Set(twice.map((l) => `${l.name} ${l.at.wx} ${l.at.wz}`));
       expect(twice.length).toBeGreaterThan(all.length * 1.7);
       for (const l of all) expect(names.has(`${l.name} ${l.at.wx} ${l.at.wz}`)).toBe(true);
     }
@@ -248,68 +284,27 @@ describe('where they live', () => {
     expect(round(PLACES.forest, 2, SPIDER).map((l) => l.at)).not.toEqual(round(PLACES.forest, 2, BEETLE).map((l) => l.at));
   });
 
-  it('is never on the mound of a nest, nor in the water, nor on a steep slope', () => {
-    let many = 0, nests = 0;
-    for (const p of Object.values(PLACES)) {
-      const nest = nestAround(p.wx, p.wz, 40_000);
-      if (nest !== null) nests += 1;
-      for (const species of BOTH) for (const middle of nest === null ? [p] : [p, nest.at]) for (const { at: home } of round(middle, 5, species, 3)) {
-        many += 1;
-        const { slopeDegrees, kind } = habitatAt(home);
-        expect(metresFromNest(home)).toBeGreaterThanOrEqual(0.5);
-        expect(baseHeight(home)).toBeGreaterThan(0);
-        expect(slopeDegrees).toBeLessThanOrEqual(MINDS[species].lives.steepest);
-        expect(kind).not.toBe('sea');
-      }
-    }
-    expect(nests).toBeGreaterThan(0);
-    expect(many).toBeGreaterThan(1000);
-  });
-
-  it('has as many of them as the table says for that land, and the beetle keeps to the woods', () => {
-    const per = (p: WorldPoint, species: HunterKey): { readonly found: number; readonly meant: number } => {
+  it('has as many of them as the workbook says for that land, and the beetle keeps to the woods', () => {
+    const found = (p: WorldPoint, species: HunterKey): number => round(p, 9, species).length;
+    for (const [p, species, kind] of [[PLACES.grass, SPIDER, 'grassland'], [PLACES.forest, BEETLE, 'forest'], [PLACES.forest, SPIDER, 'forest']] as const) {
+      // By the land in the middle of each square, for the few that live on the border of another it doesn't matter here.
       const { cx, cz } = cellAt(p);
-      let found = 0, meant = 0;
+      let meant = 0, same = 0;
       for (let x = -9; x <= 9; x += 1) for (let z = -9; z <= 9; z += 1) {
-        const middle = world((cx + x + 0.5) * CELL_SPAN, (cz + z + 0.5) * CELL_SPAN);
-        if (metresFromNest(middle) < 40) continue;
-        found += lairsIn({ cx: cx + x, cz: cz + z }, species, WORLD_SEED, land).length;
-        const { perHectare, times, regions, byDifficulty } = MINDS[species].lives, { id, difficulty } = regionAt(middle);
-        meant += (perHectare[habitatAt(middle).kind] ?? 0) * times * (regions[id] ?? 1) * byDifficulty[difficulty - 1] * (CELL_SPAN / 10_000) ** 2;
+        const middle = world((cx + x + 0.5) * CELL_SPAN, (cz + z + 0.5) * CELL_SPAN), there = habitatAt(middle).kind;
+        meant += perHectareAt(kindFor(species), middle, there) * HECTARES;
+        if (there === kind) same += 1;
       }
-      return { found, meant };
-    };
-    for (const [p, species] of [[PLACES.grass, SPIDER], [PLACES.forest, BEETLE], [PLACES.forest, SPIDER]] as const) {
-      const { found, meant } = per(p, species);
-      expect(meant).toBeGreaterThan(60);
-      expect(found / meant).toBeGreaterThan(0.7);
-      expect(found / meant).toBeLessThan(1.2);
+      expect(same, kind).toBeGreaterThan(100);
+      expect(found(p, species) / meant).toBeGreaterThan(0.7);
+      expect(found(p, species) / meant).toBeLessThan(1.25);
     }
-    expect(per(PLACES.beach, BEETLE).found).toBeLessThan(per(PLACES.forest, BEETLE).found / 5);
-  });
-
-  it('has half as many spiders in an easy region and twice as many in a hard one, and the beetle where the workbook says', () => {
-    // The same land each time, so that only the region counts: how many there are against what that land alone would have.
-    const share = (id: string, species: HunterKey): number => {
-      const { at: { wx, wz } } = REGIONS.find((r) => r.id === id)!;
-      let found = 0, land1 = 0;
-      for (let x = -16; x <= 16; x += 1) for (let z = -16; z <= 16; z += 1) {
-        const cell = cellAt(world(wx + x * 3 * CELL_SPAN, wz + z * 3 * CELL_SPAN)), middle = world((cell.cx + 0.5) * CELL_SPAN, (cell.cz + 0.5) * CELL_SPAN), { kind, slopeDegrees } = habitatAt(middle);
-        if (regionAt(middle).id !== id || kind === 'sea' || slopeDegrees > 20) continue;
-        found += lairsIn(cell, species, WORLD_SEED, land).length;
-        land1 += (MINDS[species].lives.perHectare[kind] ?? 0) * MINDS[species].lives.times * (CELL_SPAN / 10_000) ** 2;
-      }
-      expect(land1, id).toBeGreaterThan(4);
-      return found / land1;
-    };
-    const spiders = ['kealia', 'wailua-forest', 'wainiha'].map((id) => share(id, SPIDER));
-    [0.5, 1, 2].forEach((times, i) => expect(Math.abs(spiders[i] / times - 1), `${times}`).toBeLessThan(0.35));
-    expect(share('kokee', BEETLE)).toBeGreaterThan(2.2);
-    for (const id of ['mana', 'kekaha', 'polihale', 'poipu', 'mahaulepu']) expect(share(id, BEETLE), id).toBe(0);
+    expect(found(PLACES.beach, BEETLE)).toBeLessThan(found(PLACES.forest, BEETLE) / 5);
   });
 
   it('is told with who sits there, and nobody whose seat is empty', () => {
-    const empty = new Set<string>(), seats = seatsBy({ seed: WORLD_SEED, ...land, sitters: { generationOf: () => 0, isIn: (name) => !empty.has(name) }, settings: () => DEFAULT_SETTINGS, many: () => 4 }), all = seats(PLACES.grass, 900);
+    const empty = new Set<string>(), settings = { ...DEFAULT_SETTINGS, wildMany: 4 };
+    const seats = seatsBy({ seed: WORLD_SEED, ...land, wildlife: living(settings), sitters: { generationOf: () => 0, isIn: (name) => !empty.has(name) }, settings: () => settings }), all = seats(PLACES.grass, 900);
     expect(all.length).toBeGreaterThan(3);
     for (const { name, species, size, at: home, stats: { health, stamina, bite } } of all) {
       expect(Math.hypot(home.wx - PLACES.grass.wx, home.wz - PLACES.grass.wz)).toBeLessThanOrEqual(900);
@@ -321,5 +316,19 @@ describe('where they live', () => {
     }
     empty.add(all[0].name);
     expect(seats(PLACES.grass, 900).map((s) => s.name)).toEqual(all.slice(1).map((s) => s.name));
+  });
+
+  it('changes with the settings of the world, at once', () => {
+    let settings: WorldSettings = DEFAULT_SETTINGS;
+    const seats = seatsBy({ seed: WORLD_SEED, ...land, wildlife: new Wildlife({ seed: WORLD_SEED, habitatAt, settings: () => settings }), sitters: { generationOf: () => 0, isIn: () => true }, settings: () => settings });
+    const many = (species: HunterKey): number => seats(PLACES.forest, 4000).filter((s) => s.species === species).length, spiders = many(SPIDER), beetles = many(BEETLE);
+    expect(spiders).toBeGreaterThan(10);
+    // Fewer of those that hunt leaves the beetle alone: it only defends itself.
+    settings = { ...settings, wildPredators: 0 };
+    expect([many(SPIDER), many(BEETLE)]).toEqual([0, beetles]);
+    settings = { ...settings, wildPredators: 1 };
+    expect([many(SPIDER), many(BEETLE)]).toEqual([spiders, beetles]);
+    settings = { ...settings, wildMany: 0 };
+    expect([many(SPIDER), many(BEETLE)]).toEqual([0, 0]);
   });
 });

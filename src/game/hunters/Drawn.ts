@@ -6,13 +6,25 @@ import * as THREE from 'three';
 import { castShade } from '../../engine/fauna/detail';
 import type { Rig } from './rig';
 
+/** three wants a bone and a matrix for every joint, and nobody ever looks at them. So one set does for all of a kind: they would be nine tenths of what one animal weighs. */
+interface Idle {
+  readonly bones: THREE.Bone[];
+  readonly inverses: THREE.Matrix4[];
+}
+const idle = new WeakMap<Rig, Idle>();
+function idleOf(rest: Rig): Idle {
+  let set = idle.get(rest);
+  if (set === undefined) idle.set(rest, set = { bones: rest.joints.map(() => new THREE.Bone()), inverses: rest.joints.map(() => new THREE.Matrix4()) });
+  return set;
+}
+
 /** Joints for the chip, out of a rig instead of out of three's bones. */
 class Joints extends THREE.Skeleton {
   /** Something about them has changed since they were sent. */
   stale = true;
 
   constructor(private readonly rest: Rig, private readonly now: Rig) {
-    super(rest.joints.map(() => new THREE.Bone()), rest.joints.map(() => new THREE.Matrix4()));
+    super(idleOf(rest).bones, idleOf(rest).inverses);
   }
 
   override update(): void {

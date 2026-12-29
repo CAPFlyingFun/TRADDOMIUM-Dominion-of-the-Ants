@@ -18,7 +18,7 @@ import { hash01 } from '../../../engine/fauna/motion';
 import { sizeRatio } from '../../../engine/creatures/species';
 import type { CreatureState } from '../../../engine/creatures/state';
 import type { WorldPoint } from '../../../engine/world/coords';
-import { toLocal } from '../../../engine/world/origin';
+import { originAt, toLocal } from '../../../engine/world/origin';
 import type { SolidList } from '../../ground/solidBox';
 import { softly, unpackLine, type CarcassState } from '../../harvest/carcass';
 import type { BodyView } from '../../harvest/contract';
@@ -81,7 +81,18 @@ interface Worm {
   limp: boolean;
   tunnel: boolean;
   wide?: number;
+  blind: boolean;
+  /** It has never been moved. Then: seconds it hasn't been moved for yet, and which frame is its turn. */
+  isNew: boolean;
+  waits: number;
+  readonly turn: number;
 }
+
+/**
+ * How often one is moved. As near as `close` to the eye, cm, and in a fight, in every frame. In the picture in every one, second or fourth, by how many dots a centimetre is there, for it crawls half a centimetre a second and nobody sees a
+ * step of less than a dot. Out of the picture in every eighth. And whether it lies on a leaf or runs through it can be seen when it is so many dots thick.
+ */
+const PACE = Object.freeze({ close: 40, dots: [18, 7], turns: [1, 2, 4], unseen: 8, thick: 3 });
 
 /** A step to a finer shape only when it is so much nearer than it must be. */
 const BACK = 1.15;
@@ -106,6 +117,11 @@ export class WormView implements Quarry, BodyView {
   private readonly caps = wormEnds();
   /** Those that a fight leads, by id. */
   readonly led = new Map<string, Led>();
+  private frame = 0;
+  /** So many there have been. */
+  private made = 0;
+  /** Where everything was drawn from in the last frame. */
+  private origin: WorldPoint | null = null;
 
   constructor(
     private readonly groundAt: (at: WorldPoint) => number,
@@ -113,13 +129,17 @@ export class WormView implements Quarry, BodyView {
     private readonly dotsAt: (length: number, distance: number) => number,
     /** How far one so thick has to lift itself to lie on what is on the ground there, cm. */
     private readonly liftAt?: (at: WorldPoint, thick: number) => number,
+    /** May anything of a ball there, its radius in cm, be in the picture? */
+    private readonly sees: (at: WorldPoint, height: number, radius: number) => boolean = () => true,
   ) {
     this.group.name = 'earthworms';
   }
 
   /** Once a frame: every worm there is, near enough to be drawn. */
   update(all: readonly CreatureState[], eye: WorldPoint, eyeHeight: number, dt: number): void {
-    const { worms, spare } = this;
+    const { worms, spare } = this, origin = originAt(), isElsewhere = origin.wx !== this.origin?.wx || origin.wz !== this.origin?.wz;
+    this.origin = origin;
+    this.frame += 1;
     // Nobody wears these. One of them was only shown to the chip (`tryOn`), and lay in the air for good (Joshua, 2026-12-25).
     for (const { mesh } of spare) mesh.visible = false;
     for (const w of worms.values()) w.here = false;
@@ -127,7 +147,7 @@ export class WormView implements Quarry, BodyView {
       if (c.species !== 'earthworm' || (c.tier === 'far' && !this.led.has(c.id))) continue;
       let w = worms.get(c.id);
       if (w === undefined) {
-        w = { crawl: new Crawl(sizeRatio(c, WILD.earthworm), hash01(c.phase * 1e6, 5), this.groundAt, this.liftAt), drawn: spare.pop() ?? this.make(), at: c.at, height: c.height, heading: c.heading, alarmed: false, here: true, wild: 0, limp: false, tunnel: false };
+        w = { crawl: new Crawl(sizeRatio(c, WILD.earthworm), hash01(c.phase * 1e6, 5), this.groundAt, this.liftAt), drawn: spare.pop() ?? this.make(), at: c.at, height: c.height, heading: c.heading, alarmed: false, here: true, wild: 0, limp: false, tunnel: false, blind: true, isNew: true, waits: 0, turn: (this.made += 1) };
         worms.set(c.id, w);
       }
       const led = this.led.get(c.id);
@@ -135,7 +155,13 @@ export class WormView implements Quarry, BodyView {
       w.alarmed = led === undefined && c.behaviour === 'flee';
     }
     for (const [id, w] of worms) {
-      w.crawl.step(w, dt);
+      w.waits += dt;
+      const turns = this.turnsOf(w, this.led.has(id), eye, eyeHeight);
+      // Its joints are told from where everything is drawn from: when that moves, so do they.
+      if ((this.frame + w.turn) % turns !== 0 && !w.isNew && !(isElsewhere && w.drawn.mesh.visible)) continue;
+      w.crawl.step(w, w.waits);
+      w.waits = 0;
+      w.isNew = false;
       if (!w.here && (w.crawl.shown <= 0 || !w.crawl.out)) {
         w.drawn.mesh.visible = false;
         spare.push(w.drawn);
@@ -162,6 +188,16 @@ export class WormView implements Quarry, BodyView {
         if (d.ends.visible) this.cap(d, d.ends);
       }
     }
+  }
+
+  /** It is moved in every so many frames. And can anybody see what it lies on? */
+  private turnsOf(w: Worm, isLed: boolean, eye: WorldPoint, eyeHeight: number): number {
+    const { close, dots, turns, unseen, thick } = PACE, { length, size } = w.crawl, far = Math.hypot(w.at.wx - eye.wx, w.height - eyeHeight, w.at.wz - eye.wz) - length;
+    w.blind = false;
+    if (isLed || far < close) return 1;
+    const fine = this.dotsAt(1, far), isSeen = this.sees(w.at, w.height, length);
+    w.blind = !isSeen || fine * 2 * WORM.thick * size < thick;
+    return !isSeen ? unseen : fine >= dots[0] ? turns[0] : fine >= dots[1] ? turns[1] : turns[2];
   }
 
   // ---- Those that lie dead -------------------------------------------------------------

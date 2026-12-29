@@ -11,7 +11,8 @@
  *
  * The way is kept as crumbs: where it was, how high what it lay on was there, and how deep it was in the ground. So a worm
  * comes out of the soil head first and goes back in head first, through one hole. A crumb also knows how far the worm has to
- * lift itself there to lie on what is on the ground, a dead leaf or a pebble, instead of running through it.
+ * lift itself there to lie on what is on the ground, a dead leaf or a pebble, instead of running through it. That is dear to
+ * find out, so where nobody can see it nobody asks (`blind`), and as soon as somebody can it is found crumb by crumb.
  *
  * BITTEN, IT THROWS ITSELF ABOUT (`whip`). Then its joints no longer lie on its way: from its middle outward each is laid at its
  * own distance from the last, in a direction that swings wildly to either side and up, so it whips and flops and never gets
@@ -29,7 +30,7 @@ const CAPACITY = Math.ceil(CRUMBS * KEPT);
 const CRUMB = 5;
 /** Under this deep, times how thick it is, it goes under what lies on the ground and not over it. */
 const UNDER = 1.6;
-/** Crumbs a frame it finds that out for when it has just come into being. */
+/** Crumbs a frame it finds that out for when it has just come into being, or into sight. */
 const ASKS = 4;
 /** So many joints before and behind what it lies on it is lifted too: a thing is not a step to it. */
 const HUMP = 3;
@@ -65,6 +66,8 @@ export interface CrawlStep {
   readonly tunnel?: boolean;
   /** Half as wide as that tunnel is, cm. */
   readonly wide?: number;
+  /** Nobody can see whether it lies on what is there or runs through it. */
+  readonly blind?: boolean;
 }
 
 /** How far to either side and up its body swings, radians; how many swings there are along it, and how fast they run, a second: two together never come out the same. */
@@ -107,17 +110,17 @@ export class Crawl {
   private readonly along = new Float64Array(WORM.joints);
   private readonly scratch = new Float64Array(WORM.joints);
   private readonly lifts = new Float64Array(WORM.joints);
-  /** How far its head is lifted where it is, and where that was last asked. */
-  private lift = 0;
+  /** How far its head is lifted where it is, and where that was last asked. NaN: nobody has asked, there or at a crumb. */
+  private lift = NaN;
   private askedX = Infinity;
   private askedZ = Infinity;
-  /** So many of the crumbs it began with don't know yet how far it is lifted there. */
-  private unasked = 0;
+  /** There may be crumbs where nobody has asked. */
+  private unsure = false;
 
   /** `size`: how many times the worm of the table. `own`: 0..1, so that no two feel about alike. */
   constructor(
     readonly size: number, own: number, private readonly groundAt: (at: WorldPoint) => number,
-    /** How far a worm so thick has to lift itself to lie on what is on the ground there, cm. */
+    /** How far a worm so thick has to lift itself to lie on what is on the ground there, cm. NaN: that isn't known yet. */
     private readonly liftAt: (at: WorldPoint, thick: number) => number = () => 0,
   ) {
     this.clock = own * 100;
@@ -136,19 +139,22 @@ export class Crawl {
   /** The most of it that stands out of the ground anywhere, cm; less than 0 under it. */
   private top = 0;
 
-  step({ at, height, heading, alarmed, here, wild = 0, tempo = 1, limp = false, tunnel = false, wide = 0 }: CrawlStep, dt: number): void {
+  step({ at, height, heading, alarmed, here, wild = 0, tempo = 1, limp = false, tunnel = false, wide = 0, blind = false }: CrawlStep, dt: number): void {
     const L = this.length, thick = WORM.thick * this.size, ground = this.groundAt(at), depth = Number.isFinite(ground) ? Math.max(0, ground - height) : 0;
     // Down in a tunnel it lies on the floor of that, whatever lumps the ground has over it.
     const deep = Math.min(1, depth / (thick * UNDER)), lumps = deep < 1 || !Number.isFinite(ground) ? this.bedAt(at.wx, at.wz, thick) : ground, bed = lumps + ((Number.isFinite(ground) ? ground : lumps) - lumps) * deep;
     const moved = this.count === 0 ? 0 : Math.hypot(at.wx - this.wx, at.wz - this.wz);
-    if (Math.hypot(at.wx - this.askedX, at.wz - this.askedZ) > (0.4 * L) / CRUMBS) {
+    if (blind) {
+      this.lift = NaN;
+      this.askedX = Infinity;
+    } else if (Math.hypot(at.wx - this.askedX, at.wz - this.askedZ) > (0.4 * L) / CRUMBS) {
       this.lift = this.liftFor(at, depth, thick);
       this.askedX = at.wx;
       this.askedZ = at.wz;
     }
     if (this.count === 0 || moved > L * BROKEN) this.seed(at, heading, depth, thick);
     else if (Math.hypot(at.wx - this.way[this.newest * CRUMB], at.wz - this.way[this.newest * CRUMB + 1]) >= L / CRUMBS) this.drop(at.wx, at.wz, bed, depth, this.lift);
-    this.askSome(thick);
+    if (this.unsure && !blind) this.askSome(thick);
     this.wx = at.wx;
     this.wz = at.wz;
     const real = moved > L * BROKEN ? 0 : moved;
@@ -184,13 +190,17 @@ export class Crawl {
     return n === 0 ? 0 : 0.35 * (sum / n) + 0.65 * most;
   }
 
-  /** What lies under one that has just come into being is found a few crumbs a frame, the front first: it is still under the ground then. */
+  /** What lies under one that has just come into being is found a few crumbs a frame, the front first: it is still under the ground then. And so for one that comes into sight. */
   private askSome(thick: number): void {
     const { way } = this;
-    for (let i = 0; i < ASKS && this.unasked > 0; i += 1) {
-      this.unasked -= 1;
-      const o = this.unasked * CRUMB;
-      way[o + 4] = this.liftFor({ wx: way[o], wz: way[o + 1] } as unknown as WorldPoint, way[o + 3], thick);
+    let asks = ASKS;
+    this.unsure = false;
+    for (let k = 0; k < this.count && !this.unsure; k += 1) {
+      const o = ((this.newest - k + CAPACITY) % CAPACITY) * CRUMB;
+      if (!Number.isNaN(way[o + 4])) continue;
+      if ((asks -= 1) >= 0) way[o + 4] = this.liftFor({ wx: way[o], wz: way[o + 1] } as unknown as WorldPoint, way[o + 3], thick);
+      // The rest of them another time.
+      this.unsure = Number.isNaN(way[o + 4]);
     }
   }
 
@@ -203,6 +213,7 @@ export class Crawl {
   private drop(wx: number, wz: number, bed: number, depth: number, lift: number): void {
     this.newest = (this.newest + 1) % CAPACITY;
     this.way.set([wx, wz, bed, depth, lift], this.newest * CRUMB);
+    this.unsure ||= Number.isNaN(lift);
     if (this.count < CAPACITY) this.count += 1;
   }
 
@@ -213,9 +224,8 @@ export class Crawl {
     this.newest = -1;
     for (let i = CAPACITY - 1; i >= 0; i -= 1) {
       const wx = at.wx - s * step * i, wz = at.wz - c * step * i;
-      this.drop(wx, wz, this.bedAt(wx, wz, thick), depth, 0);
+      this.drop(wx, wz, this.bedAt(wx, wz, thick), depth, NaN);
     }
-    this.unasked = CAPACITY;
   }
 
   private lay(at: WorldPoint, bed: number, depth: number, L: number, thick: number): void {
@@ -225,8 +235,8 @@ export class Crawl {
       const s = i / (n - 1);
       along[i] = L * (s + sway * (1 + Math.sin((TAU * s) / WORM.wave - this.phase)) + WORM.pull * this.shrunk * (1 - s) ** 2);
     }
-    // Along the crumbs, once.
-    let px = at.wx, pz = at.wz, pb = bed, pd = depth, k = 0, done = 0, pl = this.lift, dx = 0, dz = 0, qb = bed, qd = depth, ql = this.lift, span = 0;
+    // Along the crumbs, once. Where nobody has asked it isn't lifted.
+    let px = at.wx, pz = at.wz, pb = bed, pd = depth, k = 0, done = 0, pl = this.lift || 0, dx = 0, dz = 0, qb = bed, qd = depth, ql = pl, span = 0;
     const next = (): boolean => {
       while (k < this.count) {
         const o = ((this.newest - k + CAPACITY) % CAPACITY) * CRUMB;
@@ -237,7 +247,7 @@ export class Crawl {
         if (span < 1e-6) continue;
         qb = way[o + 2];
         qd = way[o + 3];
-        ql = way[o + 4];
+        ql = way[o + 4] || 0;
         return true;
       }
       return false;

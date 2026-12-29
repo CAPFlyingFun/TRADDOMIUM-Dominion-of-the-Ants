@@ -27,7 +27,7 @@ import { SHEETS } from '../settings';
 import { GroundPaint, type GroundStyle, type PaintWay } from './paint';
 import type { GroundPiece } from './paintFast';
 import { GroundShape, HABITAT_STEP } from './shape';
-import { CombinedSurface, type Solid, type SolidSource, type SurfaceKind } from './surface';
+import { CombinedSurface, type IsLaidOut, type Solid, type SolidSource, type SurfaceKind } from './surface';
 import { plantShapes } from './plantShapes';
 import { PlantSolids, type Growing } from './plantSolids';
 import { PropDress } from './PropDress';
@@ -339,6 +339,9 @@ export class GroundDetail implements SolidSource {
     const over = Math.min(TOUCHES, height - this.heightAt(at));
     return over <= 0.02 ? null : this.plants.underfoot(at, height, over);
   }
+
+  /** Is everything round a place ready for whoever comes to walk there? With `makes` a piece of it is made at every call (`SolidIndex.isLaidOut`). */
+  readonly isLaidOut: IsLaidOut = (at, height, within, makes) => this.solids.isLaidOut(at, height, within, makes);
 
   /** The insects near her. */
   setMoving(solids: SolidList | null): void {

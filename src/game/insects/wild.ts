@@ -3,12 +3,12 @@
  * the engine's (`engine/creatures`): sizes and paces are measured ones, and nothing of that is touched here. What is changed,
  * in `data/insects.json`, is what a player on a phone sees of them:
  *
- *   times     how many times as many there are as on real land, or an ant would walk an hour to meet a fly
- *   most      no more of a kind than this move at once, the nearest ones
+ *   laid      how many times as many as in the engine's table there were when they were all laid out (v3.0.41). It STANDS FOR GOOD: how they gather in a square goes by it, and everybody would live somewhere else with another number.
+ *             How many there really are is `wildlife/`'s to say (`times` in `data/wildlife-ours.json`), and so is how many of a kind move at once, the nearest ones (`most`)
  *   reachM .. how near they have to be to exist, to think, and to move in every frame, m
  *
- * and the world's settings have a say in how many: `times` and `most` go up and down with them (`wildOf`), all of them together and each kind by itself.
- * Who is there at 1 is there at 2 as well: more are only more seats in each square, and nobody becomes somebody else (`wild/`), though in a fuller square each may live in another corner of it.
+ * HOW MANY live in a square is asked of `wildlife/Wildlife.ts`: by the land, the region and the world's settings. More are only more seats behind the others, and fewer leave out the last, so whoever is there at all is the same one on the
+ * same spot, whatever is made of the numbers (`engine/creatures/population.ts`, "more or fewer than the table says").
  *
  * For the worm there is besides how often it comes up by day, that it crawls about up there instead of lying still (`crawlsOut`), in wide
  * bends, and that a footstep as light as hers doesn't send it down: only a touch of its head does. A fly sits longer than a real one, or she would never get to it, and doesn't mind an ant until she is right
@@ -26,14 +26,15 @@ import type { Disturbance } from '../../engine/creatures/world';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { isPrey } from '../fight/prey';
 import { insectName } from '../life/names';
-import type { WorldSettings } from '../settings';
+import { kindFor, manyOf as manyOfKind, mostOf, type HowMany } from '../wildlife/kinds';
+
+export type { HowMany } from '../wildlife/kinds';
 
 export const WILD_IDS: readonly WildCreatureId[] = Object.freeze(['aphid', 'earthworm', 'housefly']);
 
 interface Tuning {
-  readonly times: number;
+  readonly laid: number;
   readonly clump: number;
-  readonly most: number;
   readonly reachM: number;
   readonly nearM: number;
   readonly fullM: number;
@@ -50,16 +51,15 @@ interface Tuning {
 
 type Span = readonly [number, number];
 
-/** `many`: how many times as many as in the table, by the world's settings. */
-function tuned(species: CreatureSpecies, t: Tuning, many: number): CreatureSpecies {
+/** `most`: no more of it than so many move at once. */
+function tuned(species: CreatureSpecies, t: Tuning, most: number): CreatureSpecies {
   const { population: p, senses, burrow, flight, needs, pace } = species, { crawlsOut } = t, span = (own: readonly number[] | undefined, was: Span): Span => (own === undefined ? was : (own as unknown as Span));
   return Object.freeze({
     ...species,
     population: Object.freeze({
       ...p, clump: t.clump, reachM: t.reachM, nearM: t.nearM, fullM: t.fullM,
-      perHectare: Object.freeze(Object.fromEntries(Object.entries(p.perHectare).map(([kind, n]) => [kind, (n as number) * t.times * many]))),
-      // However few there are to be, the nearest one stirs: rounded down there would be none at all.
-      caps: Object.freeze(Object.fromEntries(Object.keys(p.caps).map((rung) => [rung, many > 0 ? Math.max(1, Math.round(t.most * many)) : 0]))) as typeof p.caps,
+      perHectare: Object.freeze(Object.fromEntries(Object.entries(p.perHectare).map(([kind, n]) => [kind, (n as number) * t.laid]))),
+      caps: Object.freeze(Object.fromEntries(Object.keys(p.caps).map((rung) => [rung, most]))) as typeof p.caps,
     }),
     senses: Object.freeze({ ...senses, alarmMm: t.alarmMm ?? senses.alarmMm, contactMm: t.contactMm ?? senses.contactMm }),
     needs: Object.freeze({ ...needs, restS: span(t.restS, needs.restS) }),
@@ -74,20 +74,16 @@ function tuned(species: CreatureSpecies, t: Tuning, many: number): CreatureSpeci
 }
 
 export type Wild = Readonly<Record<WildCreatureId, CreatureSpecies>>;
-const wildBy = (many: (id: WildCreatureId) => number): Wild => Object.freeze(Object.fromEntries(WILD_IDS.map((id) => [id, tuned(CREATURE_SPECIES[id], tuning[id], many(id))])) as unknown as Record<WildCreatureId, CreatureSpecies>);
+const wildBy = (most: (id: WildCreatureId) => number): Wild => Object.freeze(Object.fromEntries(WILD_IDS.map((id) => [id, tuned(CREATURE_SPECIES[id], tuning[id], most(id))])) as unknown as Record<WildCreatureId, CreatureSpecies>);
 
 /** The three as they live in this game. */
-export const WILD = wildBy(() => 1);
-
-/** What of the world's settings says how many there are. */
-export type HowMany = Pick<WorldSettings, 'wildMany' | 'wildAphids' | 'wildWorms' | 'wildFlies'>;
-const OF: Readonly<Record<WildCreatureId, keyof HowMany>> = { aphid: 'wildAphids', earthworm: 'wildWorms', housefly: 'wildFlies' };
+export const WILD = wildBy((id) => kindFor(id).most);
 
 /** How many times as many of a kind as usual this world has. */
-export const manyOf = (id: WildCreatureId, settings: HowMany): number => settings.wildMany * settings[OF[id]];
+export const manyOf = (id: WildCreatureId, settings: HowMany): number => manyOfKind(kindFor(id), settings);
 
-/** And the three as they live in this world. */
-export const wildOf = (settings: HowMany): Wild => wildBy((id) => manyOf(id, settings));
+/** And the three as they live in this world: with more of them there are more that move at once as well. */
+export const wildOf = (settings: HowMany): Wild => wildBy((id) => mostOf(kindFor(id), settings));
 
 /** Is there anything to hunt in a world that is set like this? Its quests go by it, the host and her phone alike (`quest/rounds.ts`). */
 export const hasPrey = (settings: HowMany): boolean => WILD_IDS.some((id) => isPrey(id) && manyOf(id, settings) > 0);

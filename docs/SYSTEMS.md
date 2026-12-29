@@ -51,6 +51,13 @@ what she has = caste at her stage × species × points
 - In code: `Being` and `Seat` in `wild/contract.ts`. A species is a row in `data/creatures.json`, what one of it has `statsOf`, and what is to be remembered of one of them has `name~generation` for its name (`oneOf` in `life/names.ts`), never the seat alone.
 - **The host says what a fight does.** A phone may draw a level it worked out itself. It never decides one.
 
+## Who lives where
+
+- **One place is asked**: `wildlife/`. How many of a kind live in a square (`Wildlife.expected`), where each of them sits (`homesIn`), and how many of it may be awake (`Budget.room`). A new kind brings no number of its own for any of that, and a new system keeps no second list.
+- **A kind goes by the workbook’s id** (`spider.jumping`) in every table that is about all of them: how many there are, what they eat, how they behave. Which of the game’s animals that is (`jumping-spider`) stands once, in `data/wildlife-ours.json`.
+- **A seat is never moved and never given to another animal**, because saves know it. More of them are seats behind the last one, fewer leave out the last ones.
+- **What one is capable of, whether it begins, and how it goes about it are three things**: `danger` in the workbook, `aggression`, and its mind. And a world sets how many there are, how many of them hunt, and how aggressive they are, each by itself.
+
 ## XP
 
 - **One door.** XP is given by the host in one place (`Keeper`, `Merits`, `QuestKeeper` pay through the same `learn`), and whoever pays says what for.
@@ -93,6 +100,10 @@ what she has = caste at her stage × species × points
 | | For a phone |
 |---|---|
 | All of the game’s thinking in a frame | 4 ms at the most. One system: about 0.5 |
+| Wild animals awake round her | 60 at the most, the nearest, all kinds together (`wildlife/budget.ts`) |
+| Of those that fight back, in one frame | 24 with their legs going and 48 drawn at the most, the biggest on the screen first (`frame` in `data/wildlife-ours.json`) |
+| Somebody nobody sees | is where it is and thinks in turns. No legs, no questions to the ground, nothing made to draw it with |
+| The first question about a place | takes milliseconds, for only then what lies there is made. Ask `GroundDetail.isLaidOut` first, and have it made a piece in a frame |
 | Thinking of many | in turns, so many a frame, and slower or not at all the farther off they are |
 | In a frame | no new arrays or objects for each ant or animal if it can be helped |
 | A page or a button | nothing is written to the page unless it has changed |

@@ -901,6 +901,13 @@
 .set-pick button:focus-visible { outline-offset: -3px; }
 .set-preset button { min-height: 48px; font-size: 16px; }
 .set-stages button { padding: 0 1px; font-size: 12.5px; }
+/* Who lives here (`LivesHere.ts`): numbers of one height and width, right under each other. */
+.set-lives { width: 100%; margin: 4px 0; border-collapse: collapse; font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.set-lives[hidden] { display: none; }
+.set-lives :is(th, td) { padding: 6px 0 6px 14px; border-bottom: 1px solid rgba(241, 230, 208, 0.1); text-align: right; }
+.set-lives :is(th, td):first-child { padding-left: 0; text-align: left; }
+.set-lives thead th { font-size: 13px; font-weight: 600; color: var(--dim); }
+.set-lives tbody th { font-weight: 600; }
 
 .set-five button { padding: 0 1px; font-size: 12.5px; }
 /* Colours to tap. The last one is any other: the phone's own picker opens on it. */

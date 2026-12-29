@@ -123,8 +123,9 @@ export interface HudOptions {
   readonly pictures?: PicturesNow;
   /** Send a change to the world. In a room, only its creator's changes stick. */
   readonly changeSetting: (id: string, value: number) => void;
-  /** Start the stress test. Left out where there can't be one. */
+  /** Start the stress test, or the wildlife test. Left out where there can't be one. */
   readonly onStress?: () => void;
+  readonly onWildlife?: () => void;
   /** Record the game for a minute while it is played on. */
   readonly onRecord?: () => void;
   readonly onAuto?: () => void;
@@ -343,6 +344,7 @@ export class Hud {
       onArrange: () => this.arrange(),
       tutorial: { on: () => !this.lessons.off, set: (on) => this.lessons.set(on), school: () => this.school, begin: () => options.onSchool?.('visit'), leave: () => this.out.skip() },
       onStress: options.onStress,
+      onWildlife: options.onWildlife,
       onRecord: options.onRecord,
       onAuto: options.onAuto,
       onSlow: options.onSlow,

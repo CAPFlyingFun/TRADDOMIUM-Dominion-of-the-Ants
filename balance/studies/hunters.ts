@@ -9,7 +9,7 @@
  *   levels    the same with stronger ones, their points dealt as the game deals them, and with one of any level there is, as they are spread over the island (`SPREAD`)
  *   ground    the first fights once more on the island's own ground, with its bumps, stones and plants
  *   what-if   what one number does when it is another: the ones worth thinking about
- *   meets     how often somebody who walks straight on through good land for them comes near one, with as many as `lives` says
+ *   meets     how often somebody who walks straight on through good land for them comes near one, with as many as the workbook has there (`src/game/wildlife/kinds.ts`)
  *   worth     what there would be to learn from either, against the worm's 80 XP for 13 bites
  *
  * HOW GOOD THE PLAYERS ARE is a guess, and it matters more than any number here. `skill 0.8`: at eight signs of ten she does the right thing after 0.3 to 0.5 s. `middling` is five of ten.
@@ -31,6 +31,7 @@ import { v3 } from '../../src/game/vec';
 import { deal } from '../../src/game/wild/being';
 import { statsOf } from '../../src/game/wild/numbers';
 import { CREATURES, eligible } from '../../src/game/wild/species';
+import { kindFor } from '../../src/game/wildlife/kinds';
 import { PLACES } from '../../tests/game/groundIsland';
 import { realGround } from '../../tests/game/hunterMindRig';
 import { DECIDED, Fight, FLAT, HERE, type FightOptions, type Result, type Role } from './hunters-arena';
@@ -252,7 +253,7 @@ function meets(species: HunterKey, perHectare: number, speed: number, stops: num
   return { animal: species, perHectare, speed, stopsOf30: stops, within5m: Math.round((10 * there) / frames) / 10, minutesToOneWithin30cm: every(near.size), minutesToOneAfterHer: every(after.size), minutesToOneThatStrikes: every(struck.size) };
 }
 const met: Row[] = [];
-for (const [species, land] of [[SPIDER, 'grassland'], [BEETLE, 'forest']] as const) for (const [speed, stops] of [[10, 0], [10, 10]]) met.push({ land, ...meets(species, MINDS[species].lives.perHectare[land] ?? 0, speed, stops, 600) });
+for (const [species, land] of [[SPIDER, 'grassland'], [BEETLE, 'forest']] as const) for (const [speed, stops] of [[10, 0], [10, 10]]) met.push({ land, ...meets(species, kindFor(species).perHectare[land], speed, stops, 600) });
 console.log('\nHOW OFTEN ONE IS MET');
 say(met, (r) => `${String(r.animal).padEnd(15)} ${r.perHectare} a hectare (${r.land}), she goes ${r.speed} cm/s and stops ${r.stopsOf30} s of 30: about ${r.within5m} within 5 m; one within 30 cm every ${r.minutesToOneWithin30cm} min, one goes for her every ${r.minutesToOneAfterHer ?? 'never'}, strikes every ${r.minutesToOneThatStrikes ?? 'never'}`);
 

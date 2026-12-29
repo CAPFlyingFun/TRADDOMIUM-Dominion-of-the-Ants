@@ -126,6 +126,19 @@ export interface CreatureSimOptions {
    */
   readonly generationOf?: (id: string) => number;
   /**
+   * How many of a species are meant for a cell (`population.ts`), asked
+   * as the cell is generated. Absent: what the species table gives it.
+   */
+  readonly expectedIn?: (species: CreatureSpecies, cell: ObjectCellId) => number;
+  /**
+   * How many of a species may be simulated just now, asked at every
+   * selection with how far off the nearest of them are, world units,
+   * nearest first and no more of them than its cap. It never makes them
+   * more than that. For whoever shares one budget among several
+   * simulations. Absent: the cap.
+   */
+  readonly room?: (species: CreatureId, far: readonly number[]) => number;
+  /**
    * The session's book of who drives whom (the header). Absent: every
    * body gets its brain, which is also what an empty ledger means
    * (observer mode, the brief's §29).
@@ -219,6 +232,10 @@ export class CreatureSim implements CreatureSimulation {
   private readonly control: ControlLedger | null;
   private readonly intentOf: ((player: PlayerId) => Intent) | null;
   private readonly generationOf: ((id: string) => number) | undefined;
+  private readonly expectedIn: CreatureSimOptions['expectedIn'];
+  private readonly room: CreatureSimOptions['room'];
+  /** How far off the nearest of a species are, reused at every selection. */
+  private readonly far: number[] = [];
   private readonly runs: Run[];
   private readonly byId = new Map<CreatureId, Run>();
   /** Every generated and placed creature by its id: the lookup `creature` answers from and the book is matched against. */
@@ -251,6 +268,8 @@ export class CreatureSim implements CreatureSimulation {
     this.control = options.control ?? null;
     this.intentOf = options.intentOf ?? null;
     this.generationOf = options.generationOf;
+    this.expectedIn = options.expectedIn;
+    this.room = options.room;
     this.rung = options.rung ?? 'medium';
     this.burrows = burrowGate(options.editor ?? NO_BURROW_EDITOR);
     this.habitatAt = (at) => this.world.habitatAt(at);
@@ -598,7 +617,7 @@ export class CreatureSim implements CreatureSimulation {
   /** Who lives in a cell, or only the one of them with this id. */
   private populated(run: Run, id: ObjectCellId, only?: string): CreatureState[] {
     return populateCreatures(id, run.species, {
-      seed: this.seed, habitatAt: this.habitatAt, plantsOf: this.plantsOf, groundAt: this.groundAt, generationOf: this.generationOf, only,
+      seed: this.seed, habitatAt: this.habitatAt, plantsOf: this.plantsOf, groundAt: this.groundAt, generationOf: this.generationOf, expectedIn: this.expectedIn, only,
       normalAt: (at) => {
         const n = this.world.normalAt(at);
         return { x: n.nx, y: n.ny, z: n.nz };
@@ -714,9 +733,21 @@ export class CreatureSim implements CreatureSimulation {
         run.order[i] = i;
       }
       let keep = n;
-      if (n > cap) {
+      if (n > cap || this.room !== undefined) {
         run.order.subarray(0, n).sort((a, b) => d2[a] - d2[b]);
-        keep = cap;
+        keep = Math.min(n, cap);
+      }
+      if (this.room !== undefined) {
+        // The kept ones are told as the cap sees them, a little nearer than they are. A possessed body isn't anybody's to put aside.
+        const { far } = this;
+        let held = 0;
+        far.length = 0;
+        for (let j = 0; j < keep; j += 1) {
+          const near = d2[run.order[j]];
+          if (near < 0) held += 1;
+          far.push(Math.sqrt(Math.max(0, near)));
+        }
+        keep = Math.max(held, Math.min(keep, Math.floor(this.room(run.species.id, far))));
       }
       const kept = run.kept;
       kept.length = 0;

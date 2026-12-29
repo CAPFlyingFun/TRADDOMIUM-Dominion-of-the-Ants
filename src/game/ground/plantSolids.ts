@@ -130,6 +130,14 @@ const FARTHEST: Readonly<Record<ObjectFamily, number>> = Object.freeze({
   grass: 66, reed: 118, twig: 70, stone: 18, rock: 215, tree: 1600, fern: 120, flower: 35, leaf: 15, shrub: 150, broadleaf: 90, coastal: 110,
 });
 
+/** Can anything of that plant be in the box? Low down there is only the trunk of a tree. */
+function mayReach({ family, wx, wz, foot, size, out }: Plant, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
+  if (y0 > foot + size * 1.1 + 1) return false;
+  const wide = family === 'tree' && y1 < foot + size * 0.28 ? size * 0.045 + Math.max(0, y1 - foot) * 0.3 : out;
+  const dx = Math.max(x0 - wx, 0, wx - x1), dz = Math.max(z0 - wz, 0, wz - z1);
+  return dx * dx + dz * dz <= wide * wide;
+}
+
 export class PlantSolids {
   private readonly cells = new Map<string, CellIndex>();
   private readonly tiles = new Map<number, Plant[]>();
@@ -148,15 +156,31 @@ export class PlantSolids {
           // A plant can be listed in several tiles.
           if (p.asked === this.asking) continue;
           p.asked = this.asking;
-          if (y0 > p.foot + p.size * 1.1 + 1) continue;
-          const wide = p.family === 'tree' && y1 < p.foot + p.size * 0.28 ? p.size * 0.045 + Math.max(0, y1 - p.foot) * 0.3 : p.out;
-          const dx = Math.max(x0 - p.wx, 0, p.wx - x1), dz = Math.max(z0 - p.wz, 0, p.wz - z1);
-          if (dx * dx + dz * dz > wide * wide) continue;
+          if (!mayReach(p, x0, y0, z0, x1, y1, z1)) continue;
           p.list ??= this.unfold(p);
           p.list.touching(x0, y0, z0, x1, y1, z1, out);
         }
       }
     }
+  }
+
+  /** Is what stands in there ready to be climbed? With `makes` one tile that isn't listed yet is listed now, or one plant unfolded: a piece at every call. */
+  isLaidOut(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, makes: boolean): boolean {
+    for (let tz = Math.floor(z0 / TILE); tz <= Math.floor(z1 / TILE); tz += 1) {
+      for (let tx = Math.floor(x0 / TILE); tx <= Math.floor(x1 / TILE); tx += 1) {
+        const plants = this.tiles.get(tileKey(tx, tz));
+        if (plants === undefined) {
+          if (makes) this.tile(tx, tz);
+          return false;
+        }
+        for (const p of plants) {
+          if (p.list !== null || !mayReach(p, x0, y0, z0, x1, y1, z1)) continue;
+          if (makes) p.list = this.unfold(p);
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   /** Work ahead: a few families of one nearby square a frame, then the tiles round her. True if there was something to do. */

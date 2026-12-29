@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { local, world as worldPoint, type WorldPoint } from '../../engine/world/coords';
 import { UNITS_PER_METRE } from '../../engine/world/dem';
+import type { HabitatKind } from '../../engine/world/habitat';
 import { PLANT_FAMILIES, plantSourcesOf } from '../../engine/world/objects/plants';
 import { toLocal, toWorld } from '../../engine/world/origin';
 import { insectCopy } from '../../engine/fauna/insects';
@@ -52,7 +53,10 @@ import { Recorder } from '../dev/Recorder';
 import { bearingOf, type Moment } from '../dev/recording';
 import { SlowBench, type SlowPart } from '../dev/SlowBench';
 import { StressBench } from '../dev/StressBench';
-import type { StressRunOptions } from '../dev/StressRun';
+import { StressRun, type StressRunOptions } from '../dev/StressRun';
+import type { StressConditions } from '../dev/stressReport';
+import { WildlifeRun } from '../dev/WildlifeRun';
+import { asksFor } from '../dev/wildlifeCrowd';
 import { FINEST, FPS_LIMITS, LEVELS, presetOf, SHADOWS } from '../graphics';
 import { GroundDetail, NO_GROUND } from '../ground/GroundDetail';
 import { GroundLook } from '../ground/look';
@@ -74,8 +78,7 @@ import { placesOf, type Aim } from '../guide/aims';
 import { Guide, nameOfFood, type Prey } from '../guide/Guide';
 import { MarkView } from '../guide/MarkView';
 import { isHunter } from '../hunters/acts';
-import { Beasts } from '../hunters/Beasts';
-import { huntersOf } from '../hunters/howMany';
+import { Beasts, type BeastsOptions } from '../hunters/Beasts';
 import { Hunters } from '../hunters/Hunters';
 import { seatsBy } from '../hunters/mind/lairs';
 import { Insects, type InsectsOptions } from '../insects/Insects';
@@ -119,6 +122,11 @@ import { NO_TRAVEL } from '../travel/contract';
 import { FOUGHT_MS, knownTo, whyNot } from '../travel/travel';
 import { copy, set, v3, type Vec3 } from '../vec';
 import { calledOf } from '../wild/numbers';
+import { Budget, roomInFrame } from '../wildlife/budget';
+import { Grounds } from '../wildlife/grounds';
+import { whoLivesHere } from '../wildlife/here';
+import { kindFor } from '../wildlife/kinds';
+import { Wildlife } from '../wildlife/Wildlife';
 import { territoryAt, territoryName } from '../world/grid';
 import { Island } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
@@ -179,6 +187,8 @@ const LISTENS = 0.25;
 const STANDS = 0.1;
 /** Higher than this over the ground, cm, none of it is right before her eyes. */
 const CLOSE_BY = 5;
+/** Something fewer dots long than this is a speck. */
+const MADE_OUT = 3;
 /** Nearer to the queen than this, cm, is in her room; and how high over the floor her middle is. */
 const BY_QUEEN = 8;
 const QUEEN_MIDDLE = 0.25;
@@ -269,6 +279,8 @@ export class World {
   private danger: { near: Danger | null; home: Danger | null; gone: number; wait: number } = { near: null, home: null, gone: Infinity, wait: 0 };
   /** Ants to try carrying together with, in a world of one's own. */
   private readonly helpers: Helpers | null;
+  /** The ground with everything that lies and grows on it, but none of the animals. */
+  private readonly still: CombinedSurface;
   /** Wild ones round her, in a world of her own. */
   private readonly insects: Insects | null;
   /** Those that fight back, and what their blows leave with her. */
@@ -340,9 +352,13 @@ export class World {
   private readonly sharper = new Sharper();
   /** What the camera sees, and what of the plants and the things on the ground is in it. */
   private readonly view = new View();
+  /** Where on the island that was taken from. The view itself knows it only from the drawing origin, and that may have moved since. */
+  private viewed: WorldPoint = worldPoint(0, 0);
   private readonly sight = new InSight();
   /** The stress test (`dev/`). Only in her own world: in a room it would be measuring other people. */
   private readonly stress: StressBench | null;
+  /** Whether this phone holds as many animals as the creature sheet asks for where she stands. Only there as well. */
+  private readonly wildlife: StressBench | null;
   /** The recorder, and what the game's own code took in the last frame, ms. */
   private readonly recorder: Recorder;
   /** What takes the time in a picture, part by part. */
@@ -445,19 +461,19 @@ export class World {
     this.guideMarks = new MarkView((at) => this.detail.heightAt(at));
     this.scene.add(this.guideMarks.group, this.trailView.group);
     this.helpers = link.guest === undefined ? null : new Helpers({ link, body: this.body, view: this.me, loads: this.loads, ground: this.surface });
-    const still = new CombinedSurface(this.detail, this.detail.still);
-    this.insects = link.status.state !== 'solo' ? null : new Insects({
-      ...this.wildGround, seed: WORLD_SEED, rung: mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL), dotsAt: this.dotsAt,
-      still, lying: new CombinedSurface(NO_GROUND, this.detail.still), nest: () => ({ at: this.home.nest.at, radius: this.home.nest.plan.mound.radius }), bump: (solids) => this.detail.setMoving(solids),
-      others: (at, height, near, into) => this.perils?.beasts.harden(at, height, near, into) ?? 0,
-      who: { get changes() { return link.wild.changes; }, generationOf: (name) => link.wild.generationOf(name), isIn: (name) => link.wild.isIn(name, link.worldMs()) }, settings: () => link.settings.now,
+    this.still = new CombinedSurface(this.detail, this.detail.still, (at) => island.waterAt(at));
+    // Who lives where, for all wild animals alike, and how many of them all are awake at once.
+    const habitatAt = (at: WorldPoint) => island.habitat.at(at), wildlife = new Wildlife({ seed: WORLD_SEED, habitatAt, settings: () => link.settings.now }), budget = new Budget(), grounds = new Grounds(habitatAt);
+    this.insects = link.status.state !== 'solo' ? null : this.insectsHere({
+      bump: (solids) => this.detail.setMoving(solids), others: (at, height, near, into) => this.perils?.beasts.harden(at, height, near, into) ?? 0,
+      who: { get changes() { return link.wild.changes; }, generationOf: (name) => link.wild.generationOf(name), isIn: (name) => link.wild.isIn(name, link.worldMs()) }, settings: () => link.settings.now, wildlife, budget,
     });
     if (this.insects !== null) this.scene.add(this.insects.group);
     const { insects } = this;
-    this.perils = insects === null ? null : new Perils(new Beasts({
-      link, bodies: new Hunters({ still, groundAt: (at) => this.detail.heightAt(at), dotsAt: this.dotsAt }), ground: new CombinedSurface(this.detail, this.detail.still, (at) => island.waterAt(at)),
-      seats: (sitters) => seatsBy({ seed: WORLD_SEED, sitters, settings: () => link.settings.now, habitatAt: (at) => island.habitat.at(at), groundAt: (at) => island.groundAt(at), many: (species) => huntersOf(species, link.settings.now) }),
-      bodyOf: (name) => this.guards.bodyOf(name) ?? this.colony.bodyOf(name), strikes: (who, body, flung) => this.fight?.struck(who, body, flung),
+    this.perils = insects === null ? null : new Perils(this.beastsHere({
+      link, bodyOf: (name) => this.guards.bodyOf(name) ?? this.colony.bodyOf(name), strikes: (who, body, flung) => this.fight?.struck(who, body, flung),
+      seats: (sitters) => seatsBy({ seed: WORLD_SEED, sitters, settings: () => link.settings.now, wildlife, habitatAt, groundAt: (at) => island.groundAt(at), suits: (kind, at) => grounds.suits(kind, at) }),
+      room: (species, far) => budget.room(kindFor(species), far),
     }), link, this.body);
     const beasts = this.perils?.beasts ?? null;
     if (beasts !== null) this.scene.add(beasts.group);
@@ -520,6 +536,15 @@ export class World {
         this.closeTests();
         void this.stress?.start();
       } : undefined,
+      onWildlife: link.status.state === 'solo' ? () => {
+        const words = this.under ? (this.school === null ? 'Go out of the nest first' : NOT_IN_HERE) : asksFor(this.land) === 0 ? 'Go on dry land first' : '';
+        if (words !== '') {
+          this.say(words);
+          return;
+        }
+        this.closeTests();
+        void this.wildlife?.start();
+      } : undefined,
       onRecord: () => {
         this.closeSlow();
         this.auto.close();
@@ -548,7 +573,7 @@ export class World {
         this.closeTests();
         this.slowGround.start();
       },
-      trials: link.status.state === 'solo' ? { life: () => link.life, tryOut: (what) => link.tryOut(what), brings: (species) => (this.under || this.closed !== null ? this.say(this.school === null ? 'Go out of the nest first' : NOT_IN_HERE) : this.perils?.beasts.brings(species, this.body, link.life.level)) } : undefined,
+      trials: link.status.state === 'solo' ? { life: () => link.life, tryOut: (what) => link.tryOut(what), brings: (species) => (this.under || this.closed !== null ? this.say(this.school === null ? 'Go out of the nest first' : NOT_IN_HERE) : this.perils?.beasts.brings(species, this.body, link.life.level)), livesHere: () => (this.under || this.closed !== null ? null : whoLivesHere(this.body.at, wildlife, budget)) } : undefined,
       onTravel: (to) => {
         const why = this.noTravel(to);
         if (why === '') link.ask({ ask: 'travel', to });
@@ -564,7 +589,9 @@ export class World {
       version: options.version,
     });
     options.ui.append(this.hud.element);
-    this.stress = link.status.state !== 'solo' ? null : new StressBench({ scene: this.scene, ui: this.hud.element, version: options.version, setUp: () => this.stressHere() });
+    const bench = { scene: this.scene, ui: this.hud.element, version: options.version }, alone = link.status.state === 'solo';
+    this.stress = !alone ? null : new StressBench({ ...bench, name: 'Stress test', file: 'stress', waits: 'Bringing the insects in', setUp: () => new StressRun(this.stressHere()) });
+    this.wildlife = !alone ? null : new StressBench({ ...bench, name: 'Wildlife test', file: 'wildlife', waits: 'Bringing the animals in', setUp: () => this.wildlifeHere(), onOver: () => this.sharpen() });
     this.recorder = new Recorder({ ui: this.hud.element, version: options.version, moment: () => this.moment(), setup: () => this.setup() });
 
     const report = { ui: this.hud.element, version: options.version, conditions: () => this.slowConditions() };
@@ -846,9 +873,10 @@ export class World {
     this.guideMarks.update({ aims: marked, her: body, eye: this.passes.near.position, dt });
     this.trails.update(aims, body, this.home.hasIn(body), dt);
     this.trailView.update(this.trails.all, length, dt);
-    if (this.stress !== null) {
-      const { x, y, z } = this.passes.near.position;
-      this.stress.update(rawDt, dt, toWorld(local(x, z)), y);
+    if (this.stress?.on === true || this.wildlife?.on === true) {
+      const { x, y, z } = this.passes.near.position, eye = toWorld(local(x, z));
+      this.stress?.update(rawDt, dt, eye, y);
+      this.wildlife?.update(rawDt, dt, eye, y);
     }
 
     this.maps.update({ body, looks: cockpit.bearing, aims, needs: link.life, shown: this.mine.now.minimap || cockpit.panelOpen }, dt);
@@ -1154,6 +1182,20 @@ export class World {
   /** How many dots tall one so long comes out so far from the eye, cm. */
   private readonly dotsAt = (length: number, distance: number): number => (this.passes.near.projectionMatrix.elements[5] * this.options.gl.domElement.height * length) / (2 * distance);
 
+  /** May anything of a ball there be in the picture? By the view of the frame before, with the room it leaves for that (`View`). */
+  private readonly sees = (at: WorldPoint, height: number, radius: number): boolean => {
+    const { view, viewed } = this;
+    return view.sees(at.wx - viewed.wx, height - view.eye.y, at.wz - viewed.wz, radius);
+  };
+  /** Something so long, cm, is in the picture there, and big enough on it to be made out. */
+  private readonly shows = (at: WorldPoint, height: number, length: number): boolean =>
+    this.sees(at, height, length / 2) && this.dotsAt(length, Math.max(0.1, Math.hypot(at.wx - this.viewed.wx, height - this.view.eye.y, at.wz - this.viewed.wz))) >= MADE_OUT;
+
+  /** What kind of land she stands on. */
+  private get land(): HabitatKind {
+    return this.island.habitat.at(this.body.at).kind;
+  }
+
   /** What insects go by, wild ones and a stress test's. */
   private get wildGround(): Pick<InsectsOptions, 'groundAt' | 'normalAt' | 'habitatAt' | 'plantsOf' | 'weather'> {
     const { island, detail } = this;
@@ -1167,11 +1209,29 @@ export class World {
     };
   }
 
-  /** The wild ones live on while anything outside can be seen. A stress test brings its own. */
+  /** Insects on this ground: the wild ones, or a test's. */
+  private insectsHere(more: Pick<InsectsOptions, 'bump'> & Partial<InsectsOptions>): Insects {
+    const { detail, home, mine } = this;
+    return new Insects({
+      ...this.wildGround, seed: WORLD_SEED, rung: mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL), dotsAt: this.dotsAt, sees: this.sees, isLaidOut: detail.isLaidOut,
+      still: this.still, lying: new CombinedSurface(NO_GROUND, detail.still), nest: () => ({ at: home.nest.at, radius: home.nest.plan.mound.radius }), ...more,
+    });
+  }
+
+  /** And animals that fight back. A test's wear what the wild ones do. */
+  private beastsHere(more: Omit<BeastsOptions, 'bodies' | 'ground'>): Beasts {
+    const { still, detail, detail: { isLaidOut } } = this;
+    return new Beasts({
+      ...more, ground: still, isLaidOut,
+      bodies: new Hunters({ still, isLaidOut, groundAt: (at) => detail.heightAt(at), dotsAt: this.dotsAt, like: this.perils?.beasts.quarry, sees: this.sees, her: () => this.body, budget: () => roomInFrame(this.mine.now.foliage) }),
+    });
+  }
+
+  /** The wild ones live on while anything outside can be seen. A stress test and a wildlife test bring their own. */
   private stir(others: readonly RemoteAnt[], dt: number): void {
     const { insects, perils, body } = this;
     if (insects === null) return;
-    if (this.under || this.closed !== null || this.stress?.on === true) {
+    if (this.under || this.closed !== null || this.brought) {
       insects.rest();
       perils?.rest(dt);
       return;
@@ -1196,23 +1256,48 @@ export class World {
     if (beasts.coming.length > 0) fight.calledAbout(beasts.coming[0].name, 'attacked');
   }
 
+  /** A test with animals of its own is on: nobody else is to be there. */
+  private get brought(): boolean {
+    return this.stress?.on === true || this.wildlife?.on === true;
+  }
+
   /** What a stress test that starts now stands on, and what it was like there. */
   private stressHere(): StressRunOptions {
-    const { surface, body, options } = this;
-    const { settings } = options.link;
-    const textures = TEXTURE_CHOICES.find((c) => c.id === this.pictures.now)?.label ?? '';
+    const { surface, body } = this;
     return {
       rung: this.mine.now.foliage, loadModel: (path, standIn) => insectCopy(path, standIn, INSECT_DETAIL),
       dotsAt: this.dotsAt,
       triangles: () => this.passes.triangles.now,
       ground: { ...this.wildGround, centre: worldPoint(body.at.wx, body.at.wz), waterAt: (at) => surface.waterAt(at) },
-      conditions: {
-        version: options.version, when: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
-        place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
-        ant: `${ANT_KINDS[body.kind].name}, ${this.camera.firstPerson ? 'seen through her own eyes' : 'seen from behind'}`,
-        graphics: this.graphicsWords, textures: this.pictures.now === 'original' ? 'Original' : `${textures}, ${this.pictures.sideOf('soil')} pixels, ${Math.round(this.pictures.bytes / 1_048_576)} MB, depth maps ${this.pictures.deep ? 'on' : 'off'}`, detail: [...this.detailWords(), ['Set up with', this.setUpWords], ['Small map', this.smallMapWords]],
-        screen: glassWords(this.mine.now.screen), sharpness: this.sharpness,
-      },
+      conditions: this.conditions(),
+    };
+  }
+
+  /**
+   * And a wildlife test. On Auto the picture is made as soft for it as it may get by itself: with more animals than the phone has room for the game would go there anyway, and up to then Auto takes whatever a phone has to spare, so that it
+   * would seem to have no room for any.
+   */
+  private wildlifeHere(): WildlifeRun {
+    const { surface, body, land, home, options: { gl, link }, mine: { now: { sharpness, leastSharp } }, passes: { triangles } } = this, isAuto = sharpness === 'auto';
+    if (isAuto) gl.setPixelRatio(Math.min(mostDots(window.devicePixelRatio), leastSharp));
+    return new WildlifeRun({
+      centre: worldPoint(body.at.wx, body.at.wz), her: body, settings: link.settings, asks: asksFor(land), nest: () => ({ at: home.nest.at, radius: home.nest.plan.mound.radius }),
+      ground: { groundAt: (at) => this.detail.heightAt(at), habitatAt: (at) => this.island.habitat.at(at), waterAt: (at) => surface.waterAt(at) },
+      insects: (more) => this.insectsHere(more), beasts: (more) => this.beastsHere(more),
+      took: () => this.took, picture: () => ({ ...triangles.now, draws: triangles.draws }), shows: this.shows,
+      conditions: { ...this.conditions(false), land, ...(isAuto ? { sharpness: `Auto, for this at its softest: ${gl.getPixelRatio().toFixed(2)}x` } : {}) },
+    });
+  }
+
+  /** What it was like there, for the report of either. `held`: the frames a second she lets there be at the most count for it. */
+  private conditions(held = true): StressConditions {
+    const { body, options, pictures } = this, { settings } = options.link, textures = TEXTURE_CHOICES.find((c) => c.id === pictures.now)?.label ?? '';
+    return {
+      version: options.version, when: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
+      place: territoryName(territoryAt(body.at)), clock: clockText(gameHour(options.link.worldMs(), settings.now)),
+      ant: `${ANT_KINDS[body.kind].name}, ${this.camera.firstPerson ? 'seen through her own eyes' : 'seen from behind'}`,
+      graphics: this.graphicsWords(held), textures: pictures.now === 'original' ? 'Original' : `${textures}, ${pictures.sideOf('soil')} pixels, ${Math.round(pictures.bytes / 1_048_576)} MB, depth maps ${pictures.deep ? 'on' : 'off'}`, detail: [...this.detailWords(), ['Set up with', this.setUpWords], ['Small map', this.smallMapWords]],
+      screen: glassWords(this.mine.now.screen), sharpness: this.sharpness,
     };
   }
 
@@ -1273,7 +1358,7 @@ export class World {
 
   /** Pictures are being timed. */
   private get timing(): boolean {
-    return this.slow.on || this.slowGround.on || this.auto.on;
+    return this.slow.on || this.slowGround.on || this.auto.on || this.wildlife?.on === true;
   }
 
   private closeTests(): void {
@@ -1409,7 +1494,7 @@ export class World {
     return [
       ['Where', `${territoryName(territoryAt(body.at))}, ${clockText(gameHour(link.worldMs(), link.settings.now))}, ${(body.height - this.detail.heightAt(body.at)).toFixed(0)} cm up`],
       ['Ant, and how far down she looks', `${ANT_KINDS[body.kind].name}, ${tilt.toFixed(0)} degrees`],
-      ['Sharpness', this.sharpness], ['Graphics', this.graphicsWords],
+      ['Sharpness', this.sharpness], ['Graphics', this.graphicsWords()],
       ['Textures', pictures.now === 'original' ? 'Original' : `${textures.pixels} pixels, depth maps ${textures.depthMaps ? 'on' : 'off'}`],
       ...this.detailWords(), ['Set up with', this.setUpWords], ['Triangles', trianglesWords(this.passes.triangles.now)], ['Small map', this.smallMapWords],
     ];
@@ -1487,8 +1572,9 @@ export class World {
 
   /** Only what is in the picture is drawn. The rest is still there. */
   private look(): void {
-    const { island, detail, view, sight, passes: { near } } = this;
+    const { island, detail, view, sight, passes: { near } } = this, { version } = view;
     view.look(near);
+    if (view.version !== version) this.viewed = toWorld(local(view.eye.x, view.eye.z));
     // What she carries goes with her into the nest. The rest of it stays outside, and nobody asks what of it is in view.
     detail.look(view, sight);
     const length = bodyLength(this.body, this.options.link.settings.now);
@@ -1599,11 +1685,11 @@ export class World {
     return `${power} power, edge smoothing ${antialias === true ? 'on' : 'off'}`;
   }
 
-  /** For the stress test's report. */
-  private get graphicsWords(): string {
+  /** For the reports. `held`: with the most frames a second she lets there be. */
+  private graphicsWords(held = true): string {
     const { now } = this.mine, preset = presetOf(now), label = (id: string): string => LEVELS.find((l) => l.id === id)?.label ?? 'Off';
     const parts = preset !== 'custom' ? label(preset) : `Custom (shadows ${label(now.shadows)}, foliage ${label(now.foliage)}, view distance ${label(now.view)}, water ${label(now.water)})`;
-    return now.maxFps === 'none' ? parts : `${parts}, at most ${FPS_LIMITS.find((l) => l.id === now.maxFps)?.label} FPS`;
+    return !held || now.maxFps === 'none' ? parts : `${parts}, at most ${FPS_LIMITS.find((l) => l.id === now.maxFps)?.label} FPS`;
   }
 
   /** Every frame, because the sea and the sky make parts of themselves as they need them. It is a few dozen objects. */
@@ -1647,7 +1733,7 @@ export class World {
       const { from, gone } = fadeReach(bodyLength(ant, settings), mine), pose = this.loads.poseOf(ant), mate = isMate(ant.id), guard = !mate && isGuard(ant.id);
       const apart = Math.hypot(pose.at.wx - body.at.wx, pose.height - body.height, pose.at.wz - body.at.wz);
       const { view } = other;
-      view.group.visible = apart < gone && !((mate || guard) && (this.stress?.on === true || (mate ? this.colony : this.guards).hides(ant.id)));
+      view.group.visible = apart < gone && !((mate || guard) && (this.brought || (mate ? this.colony : this.guards).hides(ant.id)));
       if (!view.group.visible) continue;
       drawn += 1;
       view.fading = apart > from;
@@ -1706,6 +1792,7 @@ export class World {
     this.offMine();
     this.offSettings();
     this.stress?.dispose();
+    this.wildlife?.dispose();
     this.recorder.dispose();
     this.slow.dispose();
     this.slowGround.dispose();

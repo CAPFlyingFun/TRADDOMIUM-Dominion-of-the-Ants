@@ -13,7 +13,7 @@
  * Pure.
  */
 import { stableHash } from '../../engine/world/random';
-import { cross, normalize, set, v3, type Vec3 } from '../vec';
+import { copy, cross, normalize, set, v3, type Vec3 } from '../vec';
 import { clamp, ramp, swing } from './acts';
 import type { Act, HunterKey, Moved } from './contract';
 import { Feet, FREE, STANDS, W, WISH, type Floor, type Frame, type GaitPlan } from './feet';
@@ -119,6 +119,16 @@ export class Moves {
     this.fresh = true;
     this.feet.forget();
     this.lookAgain();
+  }
+
+  /** Only put where it is, with its legs and all of it held as they were: nobody looks. Before it is moved again it has to `forget`. */
+  put({ at, height, up, forward }: Moved): void {
+    const { x, y, z, frame: f } = this;
+    set(this.at, at.wx, height, at.wz);
+    copy(f.at, this.at);
+    copy(f.y, copy(y, up));
+    copy(f.z, copy(z, forward));
+    copy(f.x, normalize(cross(x, y, z)));
   }
 
   /** What it lies on may be another ground by now: that is looked up once more. */

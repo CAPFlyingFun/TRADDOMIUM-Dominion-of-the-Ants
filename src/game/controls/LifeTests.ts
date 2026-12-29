@@ -9,6 +9,7 @@ import type { HunterKey } from '../hunters/contract';
 import { STAGES, stageOf, startOf, type StageId } from '../life/growth';
 import type { Life } from '../life/life';
 import type { Trial } from '../net/protocol';
+import type { Here } from '../wildlife/here';
 import { Choices, heading, Press } from './widgets';
 
 export interface LifeTrials {
@@ -16,6 +17,8 @@ export interface LifeTrials {
   readonly tryOut: (what: Trial) => void;
   /** One of these comes to live right before her. */
   readonly brings?: (species: HunterKey) => void;
+  /** Who lives where she is (`LivesHere.ts`), or null: she is in a nest. */
+  readonly livesHere?: () => Here | null;
 }
 
 const SPEEDS = [{ id: '1', label: '1x' }, { id: '20', label: '20x' }] as const;

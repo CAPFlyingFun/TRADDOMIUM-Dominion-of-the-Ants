@@ -16,8 +16,8 @@
 import * as THREE from 'three';
 import type { Assets } from '../../engine/assets/assets';
 import { CreatureSim } from '../../engine/creatures/CreatureSim';
-import { unitsOfMm } from '../../engine/creatures/species';
-import { newCreature, type CreatureState } from '../../engine/creatures/state';
+import { unitsOfMm, type CreatureId, type CreatureSpecies, type WildCreatureId } from '../../engine/creatures/species';
+import { newCreature, type CreatureState, type NewCreatureOptions } from '../../engine/creatures/state';
 import type { CreatureWeather, CreatureWorld, Disturbance } from '../../engine/creatures/world';
 import { addDetail, castShade } from '../../engine/fauna/detail';
 import { FaunaView } from '../../engine/fauna/FaunaView';
@@ -25,10 +25,14 @@ import type { WorldPoint } from '../../engine/world/coords';
 import type { PlantSource } from '../../engine/world/ecology/resources';
 import type { Habitat } from '../../engine/world/habitat';
 import type { Normal } from '../../engine/world/heightfield';
+import type { ObjectCellId } from '../../engine/world/objects/cells';
 import { litLikeGround } from '../ants/antModel';
 import { SolidList } from '../ground/solidBox';
-import { newHit, type SurfaceWorld } from '../ground/surface';
+import { newHit, type IsLaidOut, type SurfaceWorld } from '../ground/surface';
 import { INSECT_DETAIL } from '../settings';
+import type { Budget } from '../wildlife/budget';
+import { kindFor } from '../wildlife/kinds';
+import type { Wildlife } from '../wildlife/Wildlife';
 import { Seats } from './seats';
 import { awayFromNest, disturbanceOf, manyOf, nameOf, onNest, SITTING, WILD, WILD_IDS, wildOf, type Ground, type HowMany, type Passer, type Wild } from './wild';
 import { Underway } from './worm/underway';
@@ -51,14 +55,25 @@ export interface InsectsOptions {
   readonly nest: () => Ground;
   /** How many dots tall one so long comes out so far from the eye, cm. */
   readonly dotsAt: (length: number, distance: number) => number;
+  /** Is everything there that lies near a place? Left out: it always is. */
+  readonly isLaidOut?: IsLaidOut;
+  /** May anything of a ball there, its radius in cm, be in the picture? Left out: all of it is. */
+  readonly sees?: (at: WorldPoint, height: number, radius: number) => boolean;
   /** What she bumps into besides what stands still, or null: nothing. */
   readonly bump: (solids: SolidList | null) => void;
   /** Animals of another sort (`hunters/`) that are to be solid as well: there is one list for all that moves. How many solids that were. */
   readonly others?: (at: WorldPoint, height: number, near: number, into: SolidList) => number;
   /** Which of those who ever sat in a seat is there, by name, and whether it is about just now. `changes`: how often that has been somebody else. Left out: the first ones, all of them about. */
   readonly who?: { readonly changes: number; generationOf(name: string): number; isIn(name: string): boolean };
-  /** The world's settings, for how many there are. The same object until one of them changes. Left out: as many as in the table. */
+  /** The world's settings, for how many of a kind move at once. The same object until one of them changes. Left out: as many as to begin with. */
   readonly settings?: () => HowMany;
+  /** For a test (`dev/WildlifeRun.ts`): nobody lives here by itself, only whoever is put here (`puts`), of these kinds and however many. Left out: the wild ones. */
+  readonly only?: readonly CreatureSpecies[];
+  /** A clock, ms, for whoever wants to know what they cost (`cost`). Left out: nobody does. */
+  readonly now?: () => number;
+  /** How many live in a square (`wildlife/`), and how many of all wild animals may be awake at once. Left out: as many as were laid out, and as many as there may be of a kind. */
+  readonly wildlife?: Pick<Wildlife, 'expected'>;
+  readonly budget?: Pick<Budget, 'room'>;
 }
 
 export interface InsectsFrame {
@@ -77,6 +92,11 @@ const OVER = 3, SITS = 0.02;
  * sits on the ground, and at that distance nobody can tell.
  */
 const LOOKED_AT = 300;
+/**
+ * The first question about a place takes milliseconds, and a worm that looks for a way asks about dozens of them. So no more than so many pieces of the ground are made in one frame for all of them together, and until it is its turn a place
+ * counts as bare. What is left over of that goes to the worms by turns, for what lies so many cm round each: where one crawls it learns in time what is in its way, and where one is down nobody has to wait when it wants to come up.
+ */
+const PIECES = 2, ROUND_WORM = 7;
 /** Insects this near to her, cm, are solid, and these throw a shadow. */
 const NEAR = 6, SHADES = 10;
 /** One that is let go of as dead or gone isn't shown any more, and the host has this long to say so too, ms. */
@@ -100,6 +120,9 @@ export class Insects {
   /** Where flies sat last, and how high that is: they mostly sit still. */
   private readonly tops = new Map<string, number>();
   private readonly hit = newHit();
+  /** Pieces of the ground that may still be made in this frame (`PIECES`), and whose turn it was last to have the ground over it made. */
+  private pieces = PIECES;
+  private turn = 0;
   /** Where she is. */
   private her: WorldPoint = { wx: Infinity, wz: Infinity } as WorldPoint;
   private bumping = false;
@@ -120,7 +143,7 @@ export class Insects {
   private readonly shading = new Set<THREE.Mesh>();
 
   constructor(private readonly options: InsectsOptions) {
-    const { seed, rung, loadModel, groundAt, normalAt, habitatAt, weather, nest, dotsAt, who, settings } = options;
+    const { seed, rung, loadModel, groundAt, normalAt, habitatAt, weather, nest, dotsAt, who, settings, wildlife, budget, only, now } = options;
     // A cell's plants are asked for at every thought, and they stand still.
     const plants = new Map<string, readonly PlantSource[]>();
     const bare = (at: WorldPoint): number => (onNest(nest(), at) ? NaN : groundAt(at));
@@ -136,17 +159,26 @@ export class Insects {
       },
       resourcesOf: () => null, water: null, weather, disturbances: () => this.passers,
     };
-    const under = new Underway(options.lying, groundAt);
+    const under = new Underway(options.lying, groundAt, this.isReady);
     this.roomAt = under.roomAt;
     const generationOf = who === undefined ? undefined : (id: string): number => who.generationOf(this.nameOf(id));
-    this.living = ({ aphid, earthworm, housefly }) => [
-      new CreatureSim({ world: { ...ground, roomAt: under.roomAt }, species: [aphid, earthworm], seed, rung, generationOf }),
-      new CreatureSim({ world: { ...ground, groundAt: (at) => this.topAt(at, bare(at)) }, species: [housefly], seed, rung, generationOf }),
-    ];
+    // The engine's own word for a species is the game's for it too, and these are the three it is asked about.
+    const counts = {
+      expectedIn: wildlife === undefined ? undefined : ({ id }: CreatureSpecies, cell: ObjectCellId): number => wildlife.expected(kindFor(id as WildCreatureId), cell),
+      room: budget === undefined ? undefined : (id: CreatureId, far: readonly number[]): number => budget.room(kindFor(id as WildCreatureId), far),
+    };
+    const flies = ({ id }: CreatureSpecies): boolean => id === 'housefly', more = { seed, rung, generationOf, populate: only === undefined, now, ...counts };
+    this.living = (wild) => {
+      const all = only ?? WILD_IDS.map((id) => wild[id]);
+      return [
+        new CreatureSim({ world: { ...ground, roomAt: under.roomAt }, species: all.filter((s) => !flies(s)), ...more }),
+        new CreatureSim({ world: { ...ground, groundAt: (at) => this.topAt(at, bare(at)) }, species: all.filter(flies), ...more }),
+      ];
+    };
     this.made = settings?.() ?? null;
     this.sims = this.living(this.made === null ? WILD : wildOf(this.made));
     this.view = new FaunaView({
-      species: [WILD.aphid, WILD.housefly], rung, groundAt,
+      species: only?.filter(({ id }) => id !== 'earthworm') ?? [WILD.aphid, WILD.housefly], rung, groundAt,
       loadModel: async (path, standIn) => {
         const model = await loadModel(path, standIn);
         await addDetail(model, INSECT_DETAIL);
@@ -157,7 +189,7 @@ export class Insects {
     this.view.setUncapped(true);
     this.group = this.view.group;
     this.group.name = 'wild insects';
-    this.worms = new WormView(groundAt, dotsAt, under.liftAt);
+    this.worms = new WormView(groundAt, dotsAt, under.liftAt, options.sees);
     this.group.add(this.worms.group);
     this.seats = new Seats((at) => this.topAt(at, groundAt(at)), (at, height, out) => {
       if (Math.hypot(at.wx - this.her.wx, at.wz - this.her.wz) > LOOKED_AT) return false;
@@ -176,9 +208,21 @@ export class Insects {
     return this.all;
   }
 
+  /** One comes to live here, where nobody does by itself (`InsectsOptions.only`). */
+  puts(who: NewCreatureOptions): CreatureState {
+    return this.sims[who.species === 'housefly' ? 1 : 0].spawn(who);
+  }
+
+  /** What thinking and moving took in the last frame, ms, without what it takes to draw them. Nothing without a clock. */
+  get cost(): { readonly think: number; readonly move: number } {
+    const [a, b] = this.sims.map((sim) => sim.cost());
+    return { think: a.thinkMs + b.thinkMs, move: a.moveMs + b.moveMs };
+  }
+
   /** Once a frame while there is anything of them to be seen. The first of `passers` is her. */
   update({ passers, eye, eyeHeight, dt }: InsectsFrame): void {
     const her = passers[0];
+    this.pieces = PIECES;
     this.her = her.at;
     this.group.visible = true;
     this.passers = passers.map(disturbanceOf);
@@ -192,8 +236,10 @@ export class Insects {
       // Whatever a fight leads is there until the fight lets go of it: it may just be dying.
       for (const c of sim.creatures()) if (this.worms.led.has(c.id) || this.isIn(c.id)) this.all.push(c);
     }
+    this.makeWay();
     this.shown.length = 0;
-    for (const c of this.all) if (c.species !== 'earthworm') this.shown.push(this.seats.sit(c, dt));
+    // Whoever else a test puts here walks about, and doesn't sit on anything.
+    for (const c of this.all) if (c.species !== 'earthworm') this.shown.push(c.species === 'aphid' || c.species === 'housefly' ? this.seats.sit(c, dt) : c);
     this.seats.forget(this.all);
     this.view.update(this.shown, eye, dt, eyeHeight);
     this.worms.update(this.all, eye, eyeHeight, dt);
@@ -270,11 +316,30 @@ export class Insects {
     this.view.update(WILD_IDS.filter((id) => id !== 'earthworm').map((species) => ({ ...newCreature({ id: `try:${species}`, species, cellKey: '', at: eye, height: eyeHeight, heading: 0, phase: 0 }), tier: 'full' })), eye, 0, eyeHeight);
   }
 
+  /** What lies round the worms is made, as far as there is time left for it in this frame. */
+  private makeWay(): void {
+    const { all, options: { isLaidOut, groundAt } } = this;
+    if (isLaidOut === undefined) return;
+    for (let i = 0; i < all.length && this.pieces > 0; i += 1) {
+      const c = all[(this.turn += 1) % all.length], ground = c.species === 'earthworm' && c.tier !== 'far' ? groundAt(c.at) : NaN;
+      if (Number.isFinite(ground) && !isLaidOut(c.at, ground, ROUND_WORM, true)) this.pieces -= 1;
+    }
+  }
+
+  /** Is everything there that lies at this place? What is missing is made now, as far as there is time for it in this frame. */
+  private readonly isReady = (at: WorldPoint, height: number): boolean => {
+    const { isLaidOut } = this.options;
+    if (isLaidOut === undefined) return true;
+    for (; this.pieces > 0; this.pieces -= 1) if (isLaidOut(at, height, 0, true)) return true;
+    return isLaidOut(at, height, 0);
+  };
+
   /** The top of whatever lies there. */
   private topAt(at: WorldPoint, ground: number): number {
     if (!Number.isFinite(ground) || Math.hypot(at.wx - this.her.wx, at.wz - this.her.wz) > LOOKED_AT) return ground;
     const { tops, hit, options: { still } } = this, key = `${at.wx.toFixed(2)},${at.wz.toFixed(2)}`, known = tops.get(key);
     if (known !== undefined) return known;
+    if (!this.isReady(at, ground + OVER / 2)) return ground;
     let height = ground + OVER;
     for (let i = 0; i < 24 && height > ground; i += 1) {
       const { distance } = still.nearest(at, height, hit);

@@ -23,22 +23,29 @@ export class Underway {
   private readonly hit = newHit();
   private readonly probe = { wx: 0, wz: 0 };
   private readonly met = { wx: 0, wz: 0, height: 0 };
+  /** What lies in the one spot that is being looked at. */
+  private here: Pick<SurfaceWorld, 'nearest'>;
 
-  /** `lying`: everything that lies and grows there, without the ground it is on. */
-  constructor(private readonly lying: SurfaceWorld, private readonly groundAt: (at: WorldPoint) => number) {}
+  /** `lying`: everything that lies and grows there, without the ground it is on. `isReady`: is that there yet, at this place and height, for whoever can wait for it? */
+  constructor(private readonly lying: SurfaceWorld, private readonly groundAt: (at: WorldPoint) => number, private readonly isReady: (at: WorldPoint, height: number) => boolean = () => true) {
+    this.here = lying;
+  }
 
-  /** There is nothing there that one of this radius, cm, can't crawl over. */
-  readonly roomAt = (at: WorldPoint, radius: number): boolean => {
+  /** There is nothing there that one of this radius, cm, can't crawl over. Or, for one that can wait for the answer, nobody knows yet. */
+  readonly roomAt = (at: WorldPoint, radius: number, canWait = false): boolean => {
     const ground = this.groundAt(at);
-    return !Number.isFinite(ground) || this.lying.nearest(at, ground + radius * (OVER + 1), this.hit).distance >= radius;
+    return !Number.isFinite(ground) || (canWait && !this.isReady(at, ground)) || this.lying.nearest(at, ground + radius * (OVER + 1), this.hit).distance >= radius;
   };
 
-  /** How far one so thick lifts itself to lie on what is there, cm. */
+  /** How far one so thick lifts itself to lie on what is there, cm. NaN: nobody knows yet. */
   readonly liftAt = (at: WorldPoint, thick: number): number => {
     const ground = this.groundAt(at), wide = thick * SWOLLEN, high = thick * OVER;
     if (!Number.isFinite(ground)) return 0;
+    if (!this.isReady(at, ground)) return NaN;
     // Nothing in the place it would take up: that is one question, and nearly always the answer.
     if (this.lying.nearest(at, ground + wide, this.hit).distance >= wide * 1.1) return 0;
+    // All the others are about that one spot, and there may be hundreds of leaves and twigs round it.
+    this.here = this.lying.about?.(at, ground + high / 2, Math.hypot(wide, high) + thick) ?? this.lying;
     let lift = 0;
     for (const [x, z] of LOOKS) {
       this.probe.wx = at.wx + x * thick;
@@ -55,7 +62,7 @@ export class Underway {
   private meet(at: WorldPoint, from: number, floor: number, beside: number): boolean {
     const { hit, met } = this;
     for (let height = from, i = 0; i < 24 && height > floor; i += 1) {
-      const { distance, normal } = this.lying.nearest(at, height, hit);
+      const { distance, normal } = this.here.nearest(at, height, hit);
       if (distance <= beside) {
         met.wx = at.wx - normal.x * distance;
         met.wz = at.wz - normal.z * distance;

@@ -80,7 +80,18 @@ export interface SurfaceWorld {
   nearest(at: WorldPoint, height: number, out: SurfaceHit): SurfaceHit;
   /** Water's surface height over a point, or null where it's dry. */
   waterAt(at: WorldPoint): number | null;
+  /**
+   * The same for whoever has many questions about one small spot: only what comes within so many cm of it counts, so each of them is answered sooner. Ask them now: the next spot is told in the same object.
+   * Left out: every question is answered from everything there is.
+   */
+  about?(at: WorldPoint, height: number, within: number): Pick<SurfaceWorld, 'nearest'>;
 }
+
+/**
+ * Is everything that lies and stands within so many cm of a place ready for whoever asks about it (`SolidIndex.ts`)? The first question about a place takes milliseconds. With `makes` a piece of what is missing is made now, so somebody
+ * who isn't in a hurry can have it made a piece in a frame.
+ */
+export type IsLaidOut = (at: WorldPoint, height: number, within: number, makes?: boolean) => boolean;
 
 /** Where the solids come from. The ground-detail code supplies them. */
 export interface SolidSource {
@@ -228,8 +239,16 @@ function beyond(s: Solid, x: number, y: number, z: number, best: number): boolea
   return far > 0 && dx * dx + dy * dy + dz * dz >= far * far;
 }
 
+/** The same for one of any shape, and only when it is as far off as `within` whichever way it is turned. */
+function isAway(s: Solid, x: number, y: number, z: number, within: number): boolean {
+  if (s.shape !== 'ellipsoid') return beyond(s, x, y, z, within);
+  return Math.hypot(x - s.x, y - s.y, z - s.z) - Math.max(s.rx, s.ry, s.rz) > within;
+}
+
 /** The terrain and the solids together, answering as one. */
 export class CombinedSurface implements SurfaceWorld {
+  private readonly few: Solid[] = [];
+  private spot: CombinedSurface | null = null;
   private readonly probe = v3();
   private readonly beside = { wx: 0, wz: 0 };
 
@@ -250,6 +269,13 @@ export class CombinedSurface implements SurfaceWorld {
 
   waterAt(at: WorldPoint): number | null {
     return this.water(at);
+  }
+
+  about(at: WorldPoint, height: number, within: number): Pick<SurfaceWorld, 'nearest'> {
+    const { few, solids, reach } = this;
+    few.length = 0;
+    if (solids !== null) for (const s of solids.solidsNear(at, height, Math.max(reach, within))) if (!isAway(s, at.wx, height, at.wz, within)) few.push(s);
+    return (this.spot ??= new CombinedSurface(this.ground, { solidsNear: () => few }, this.water, reach));
   }
 
   /** The ground a little way off. One point is reused, so asking makes no garbage. */

@@ -1,22 +1,49 @@
 /**
- * THE STRESS TEST, FROM THE BUTTON TO THE REPORT. It holds the thumbs and the
- * camera still, keeps the screen awake, runs the test (`StressRun.ts`), shows it
+ * A TEST WITH ANIMALS OF ITS OWN, FROM THE BUTTON TO THE REPORT: the stress test
+ * (`StressRun.ts`) and the wildlife test (`WildlifeRun.ts`). It holds the thumbs
+ * and the camera still, keeps the screen awake, runs the test, shows it
  * (`RunCard.ts`) and leaves the world as it found it.
  */
 import type * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
 import { cockpit } from '../controls/cockpit';
 import { RunCard, runName } from './RunCard';
-import { StressRun, type StressRunOptions } from './StressRun';
-import { progressWords } from './stressWords';
+
+/** What it runs. */
+export interface BenchRun {
+  readonly group: THREE.Object3D;
+  /** All it needs is here. */
+  ready(): Promise<void>;
+  begin(): void;
+  /** Once a frame. `rawDt` is what the frame really took; `dt` is what the world was moved on by. */
+  update(rawDt: number, dt: number, eye: WorldPoint, eyeHeight: number): void;
+  /** No more of them. The report may take a moment yet. `note`: why, if it wasn't her. */
+  stop(note?: string): void;
+  /** How it is getting on, in a line, and whether there is still anything to stop. */
+  readonly progress: string;
+  readonly canStop: boolean;
+  /** All of what came of it, once it is over, or ''. And that in one line. */
+  readonly report: string;
+  readonly headline: string;
+  /** What it means, in a sentence or two, and what of the report is to be read under that. Left out: nothing more, and all of it. */
+  readonly means?: string;
+  readonly shown?: string;
+  dispose(): void;
+}
 
 export interface StressBenchOptions {
   readonly scene: THREE.Scene;
   /** Where its line and its report go. */
   readonly ui: HTMLElement;
   readonly version: string;
-  /** What a run that starts now stands on. */
-  readonly setUp: () => StressRunOptions;
+  /** What it is called, and its files. And what stands there until the first of its animals can come. */
+  readonly name: string;
+  readonly file: string;
+  readonly waits: string;
+  /** A run, for where she stands now. */
+  readonly setUp: () => BenchRun;
+  /** Its animals are gone, however it ended. Whatever was set otherwise for it is put back here. */
+  readonly onOver?: () => void;
 }
 
 /** A frame longer than this, s, is no measure of how fast the game is. */
@@ -25,13 +52,14 @@ const AWAY = 4;
 const EVERY = 250;
 
 export class StressBench {
-  private readonly card = new RunCard({ label: 'Stress test', again: 'Run again', onStop: () => this.stop(), onAgain: () => void this.start(), onDone: () => this.close() });
-  private run: StressRun | null = null;
+  private readonly card: RunCard;
+  private run: BenchRun | null = null;
   private begun = false;
   private toldAt = -Infinity;
   private awake: WakeLockSentinel | null = null;
 
   constructor(private readonly options: StressBenchOptions) {
+    this.card = new RunCard({ label: options.name, again: 'Run again', onStop: () => this.stop(), onAgain: () => void this.start(), onDone: () => this.close() });
     document.addEventListener('visibilitychange', this.onAway);
   }
 
@@ -45,8 +73,8 @@ export class StressBench {
     cockpit.testing = true;
     this.options.ui.classList.add('is-testing');
     this.options.ui.append(this.card.element);
-    this.card.say(progressWords(null));
-    const run = new StressRun(this.options.setUp());
+    this.card.say(this.options.waits);
+    const run = this.options.setUp();
     this.run = run;
     void this.stayAwake();
     await run.ready();
@@ -63,13 +91,13 @@ export class StressBench {
     if (rawDt > AWAY) run.stop(`One frame took ${rawDt.toFixed(0)} seconds: the game was put away, or it froze.`);
     else run.update(rawDt, dt, eye, eyeHeight);
     if (run.report === '') {
-      const now = performance.now(), { readout } = run;
+      const now = performance.now();
       if (now - this.toldAt < EVERY) return;
       this.toldAt = now;
-      this.card.say(progressWords(readout), readout.phase !== 'recovery');
+      this.card.say(run.progress, run.canStop);
       return;
     }
-    this.card.show(run.headline, run.report, { name: `${runName('stress', this.options.version)}.txt`, text: run.report, type: 'text/plain' });
+    this.card.show(run.headline, run.shown ?? run.report, { name: `${runName(this.options.file, this.options.version)}.txt`, text: run.report, type: 'text/plain' }, run.means);
     this.clear();
   }
 
@@ -94,9 +122,12 @@ export class StressBench {
     }
   }
 
-  /** The insects are gone and the screen may sleep. */
+  /** The animals are gone and the screen may sleep. */
   private clear(): void {
-    this.run?.dispose();
+    if (this.run !== null) {
+      this.run.dispose();
+      this.options.onOver?.();
+    }
     this.run = null;
     this.begun = false;
     void this.awake?.release();

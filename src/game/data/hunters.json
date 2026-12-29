@@ -86,16 +86,6 @@
         "flung": [[26, 34], "cm/s aside and up"],
         "effects": []
       }
-    },
-    "lives": {
-      "says": "How many of them there are. perHectare (100 m by 100 m of each kind of land) and regions (so many times as many there) are from Joshua's and ChatGPT's workbook, v0.3; times is ours",
-      "danger": [3, "What it is capable of: 0 harmless, 1 defends itself, 2 hunts small insects, 3 hunts grown ants. How likely it is to do so is aggression"],
-      "perHectare": { "beach": 20, "grassland": 120, "shrubland": 160, "forest": 100, "wetland": 60, "rocky": 40, "ridge": 20 },
-      "times": [1, "So many times as many as in the workbook. 1: Joshua wants to see its own numbers first"],
-      "regions": {},
-      "byDifficulty": [[0.5, 1, 2], "So many times as many in an easy, a middling and a hard region. Only of those that hunt"],
-      "fromNest": [0.5, "m from the middle of a nest. Not on its mound, and right up to that"],
-      "steepest": [38, "degrees. On steeper land none lives"]
     }
   },
   "stag-beetle": {
@@ -176,16 +166,6 @@
         "flung": [[30, 34], "cm/s aside and up"],
         "effects": [{ "id": "winded", "strong": [0.1, "of all her breath is gone"], "lasts": [0, "s. At once"] }]
       }
-    },
-    "lives": {
-      "says": "How many of them there are. perHectare (100 m by 100 m of each kind of land) and regions (so many times as many there) are from Joshua's and ChatGPT's workbook, v0.3; times is ours",
-      "danger": [1, "What it is capable of: 0 harmless, 1 defends itself, 2 hunts small insects, 3 hunts grown ants"],
-      "perHectare": { "grassland": 5, "shrubland": 10, "forest": 35, "wetland": 10, "rocky": 2, "ridge": 5 },
-      "times": [1, "So many times as many as in the workbook"],
-      "regions": { "kokee": 3, "alakai": 2, "kalalau-lookout": 2, "waimea-rim": 2, "polihale": 0, "kekaha": 0, "mana": 0, "poipu": 0, "mahaulepu": 0 },
-      "byDifficulty": [[1, 1, 1], "It only defends itself, so it is no danger to anybody who lets it be"],
-      "fromNest": [0.5, "m from the middle of a nest. Not on its mound, and right up to that"],
-      "steepest": [35, "degrees. On steeper land none lives"]
     }
   }
 }

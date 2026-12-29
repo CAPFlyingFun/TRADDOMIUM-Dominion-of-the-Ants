@@ -22,8 +22,9 @@ export const trianglesWords = ({ seen, shade }: Triangles): string => `${round(s
 const counts = new WeakMap<WebGLRenderer, TriangleCount>();
 
 export class TriangleCount {
-  /** The last whole picture's. */
+  /** The last whole picture's, and how often the chip was told to draw something for it. */
   now: Triangles = { seen: 0, shade: 0 };
+  draws = 0;
   /** The last picture that was asked for by its parts. */
   readonly parts = new Map<string, Part>();
   /** Whose layers say what throws a shadow, whichever half of the picture they are drawn with. */
@@ -75,5 +76,6 @@ export class TriangleCount {
     this.restore?.();
     this.restore = null;
     this.now = { seen: this.gl.info.render.triangles - this.shade, shade: this.shade };
+    this.draws = this.gl.info.render.calls;
   }
 }

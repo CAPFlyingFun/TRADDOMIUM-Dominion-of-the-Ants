@@ -21,7 +21,7 @@ function* told(o: unknown, path = ''): Generator<{ readonly path: string; readon
     else if (o.every((v) => typeof v === 'object')) for (const [i, v] of o.entries()) yield* told(v, `${path}.${i}`);
     else yield { path, says: null };
   } else if (typeof o === 'object' && o !== null) for (const [k, v] of Object.entries(o)) {
-    if (k === 'says' || k === 'id' || k === 'perHectare' || k === 'regions') continue;
+    if (k === 'says' || k === 'id') continue;
     yield* told(v, `${path}.${k}`);
   } else yield { path, says: null };
 }
@@ -29,7 +29,7 @@ function* told(o: unknown, path = ''): Generator<{ readonly path: string; readon
 describe('their numbers', () => {
   it('each have a plain line beside them that says what they do', () => {
     for (const species of BOTH) {
-      const { mind, attacks, lives } = hunters[species], all = [...told({ mind, attacks, lives })];
+      const { mind, attacks } = hunters[species], all = [...told({ mind, attacks })];
       expect(all.length).toBeGreaterThan(40);
       for (const { path, says } of all) {
         expect(typeof says, `${species}${path}`).toBe('string');

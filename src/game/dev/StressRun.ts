@@ -24,8 +24,10 @@ import type { Normal } from '../../engine/world/heightfield';
 import { cellAt, cellKey } from '../../engine/world/objects/cells';
 import { litLikeGround } from '../ants/antModel';
 import { INSECT_DETAIL } from '../settings';
-import { inCircle, INSECTS, inward, spotFor } from './stressPlace';
+import { inCircle, INSECTS, inward, spotFor, standable } from './stressPlace';
 import { headline, stressReport, type StressConditions } from './stressReport';
+import { progressWords } from './stressWords';
+import type { BenchRun } from './StressBench';
 import type { Triangles } from '../scene/triangles';
 
 /** The piece of the world a run stands on. */
@@ -52,12 +54,10 @@ export interface StressRunOptions {
   readonly conditions: StressConditions;
 }
 
-/** Steeper than this is a cliff, degrees. */
-const CLIFF = 58;
 /** The golden angle and its relatives: no two insects in a row face the same way or think at the same moment. */
-const TURN = 2.399963, STAGGER = 0.618034;
+export const TURN = 2.399963, STAGGER = 0.618034;
 
-export class StressRun {
+export class StressRun implements BenchRun {
   readonly group: THREE.Group;
   /** The whole report, once the run is over. */
   report = '';
@@ -129,6 +129,14 @@ export class StressRun {
     return this.test.readout();
   }
 
+  get progress(): string {
+    return progressWords(this.readout);
+  }
+
+  get canStop(): boolean {
+    return this.readout.phase !== 'recovery';
+  }
+
   /** The report in one line. */
   get headline(): string {
     return headline(this.test.result());
@@ -160,16 +168,9 @@ export class StressRun {
     };
   }
 
-  private standable(at: WorldPoint): boolean {
-    const { ground } = this.options;
-    if (ground.waterAt(at) !== null || !Number.isFinite(ground.groundAt(at))) return false;
-    const h = ground.habitatAt(at);
-    return h.kind !== 'sea' && h.lake < 0.5 && !h.channel && h.slopeDegrees < CLIFF;
-  }
-
   private place(species: CreatureId): void {
     const { ground } = this.options;
-    const at = spotFor(ground.centre, this.placed, (p) => this.standable(p));
+    const at = spotFor(ground.centre, this.placed, (p) => standable(ground, p));
     if (at === null) {
       this.stop('There was no dry, level ground round her for them to stand on.');
       return;

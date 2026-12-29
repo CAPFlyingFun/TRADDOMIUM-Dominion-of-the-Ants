@@ -16,6 +16,9 @@ import { awayFromNest, disturbanceOf, hasPrey, manyOf, nameOf, onNest, WILD, WIL
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
 import { beingOf } from '../../src/game/wild/being';
+import { Budget } from '../../src/game/wildlife/budget';
+import { kindFor } from '../../src/game/wildlife/kinds';
+import { Wildlife } from '../../src/game/wildlife/Wildlife';
 
 const NEST = { at: world(120_000, -80_000), radius: 30 };
 const BESIDE = world(NEST.at.wx + 60, NEST.at.wz);
@@ -91,17 +94,16 @@ describe('how many there are', () => {
     expect(WILD_IDS.map((id) => manyOf(id, DEFAULT_SETTINGS))).toEqual([1, 1, 1]);
   });
 
-  it('goes up and down with the world’s settings, all of them and each kind by itself, and is still a sound species', () => {
+  it('that move at once goes up and down with the world’s settings, all of them and each kind by itself, and each is still a sound species', () => {
     const [half, none, worms] = [many({ wildMany: 0.5 }), many({ wildMany: 0 }), many({ wildMany: 2, wildWorms: 1.5 })];
-    for (const id of WILD_IDS) for (const kind of Object.keys(WILD[id].population.perHectare) as (keyof typeof WILD.aphid.population.perHectare)[]) {
-      expect(half[id].population.perHectare[kind]).toBeCloseTo((WILD[id].population.perHectare[kind] ?? 0) / 2, 9);
-      expect(none[id].population.perHectare[kind]).toBe(0);
-      expect(worms[id].population.perHectare[kind]).toBeCloseTo((WILD[id].population.perHectare[kind] ?? 0) * (id === 'earthworm' ? 3 : 2), 9);
-    }
     expect([half.earthworm.population.caps.medium, none.aphid.population.caps.medium, worms.earthworm.population.caps.medium]).toEqual([2, 0, 9]);
-    for (const w of [half, none, worms, many({ wildMany: 2, wildAphids: 2, wildWorms: 2, wildFlies: 2 })]) for (const id of WILD_IDS) expect(speciesProblems(w[id])).toEqual([]);
-    // Nothing else about them changes.
-    expect({ ...half.earthworm, population: null }).toEqual({ ...WILD.earthworm, population: null });
+    for (const w of [half, none, worms, many({ wildMany: 2, wildAphids: 2, wildWorms: 2, wildFlies: 2 })]) for (const id of WILD_IDS) {
+      expect(speciesProblems(w[id])).toEqual([]);
+      // Nothing else about them changes, least of all what everybody was laid out by: how many live in a square `wildlife/` says.
+      const { caps, ...rest } = w[id].population, { caps: usual, ...was } = WILD[id].population;
+      expect(Object.keys(caps)).toEqual(Object.keys(usual));
+      expect({ ...w[id], population: rest }).toEqual({ ...WILD[id], population: was });
+    }
     // A few are a few, and not none, and none is none: quests go by it (`hasPrey`).
     for (const few of [{ wildWorms: 0.1 }, { wildMany: 0.1 }, { wildMany: 0.1, wildWorms: 0.1 }]) expect([many(few).earthworm.population.caps.medium, hasPrey({ ...DEFAULT_SETTINGS, ...few })]).toEqual([1, true]);
     for (const no of [{ wildWorms: 0 }, { wildMany: 0 }]) expect([many(no).earthworm.population.caps.medium, hasPrey({ ...DEFAULT_SETTINGS, ...no })]).toEqual([0, false]);
@@ -117,15 +119,18 @@ describe('how many there are', () => {
 
   it('changes round her while she is there: more are more seats, and nobody becomes somebody else', async () => {
     let settings: HowMany = DEFAULT_SETTINGS;
-    const { insects } = await live({ settings: () => settings }), ids = (): string[] => of(insects, 'earthworm').map((c) => c.id);
+    const { insects } = await live({ settings: () => settings, wildlife: new Wildlife({ seed: WORLD_SEED, habitatAt: () => meadow, settings: () => settings }) }), ids = (): string[] => of(insects, 'earthworm').map((c) => c.id);
     pass(insects, 0.2);
-    const usual = of(insects, 'earthworm').map(({ id, lengthMm, phase }) => ({ id, lengthMm, phase, generation: 0 }));
+    const usual = of(insects, 'earthworm').map(({ id, lengthMm, phase, at }) => ({ id, lengthMm, phase, generation: 0, at: { ...at } }));
     expect([usual.length, of(insects, 'housefly').length]).toEqual([3, 5]);
     settings = { ...DEFAULT_SETTINGS, wildWorms: 2, wildFlies: 0 };
     pass(insects, 0.2);
     expect([ids().length, of(insects, 'housefly').length]).toEqual([6, 0]);
-    // The three from before are the same three, though each may live in another corner of its square now.
-    for (const was of usual) expect(seated(insects, was.id)).toMatchObject(was);
+    // The three from before are the same three, each where it was: a worm crawls less than a centimeter in that time.
+    for (const { at, ...was } of usual) {
+      expect(seated(insects, was.id)).toMatchObject(was);
+      expect(distance(seated(insects, was.id)!.at, at)).toBeLessThan(1);
+    }
     settings = { ...DEFAULT_SETTINGS, wildMany: 0 };
     pass(insects, 0.2);
     expect(insects.about).toHaveLength(0);
@@ -141,6 +146,26 @@ describe('how many there are', () => {
     pass(insects, 0.2);
     expect(ids()).toEqual([]);
   }, 60_000);
+});
+
+describe('how many of them are awake', () => {
+  it('goes by the room there is for all wild animals together, the nearest first', async () => {
+    // Nothing grows on this land, so there are no aphids: three worms and five flies.
+    const budget = new Budget(6), { insects } = await live({ settings: () => DEFAULT_SETTINGS, budget }), awake = (): number[] => WILD_IDS.map((id) => budget.awake(kindFor(id)));
+    pass(insects, 2);
+    expect(insects.about).toHaveLength(6);
+    expect(WILD_IDS.map((id) => of(insects, id).length)).toEqual(awake());
+    expect(budget.all).toBe(6);
+    // With room for everybody there are as many of each as there may be.
+    const roomy = new Budget(), { insects: all } = await live({ settings: () => DEFAULT_SETTINGS, budget: roomy }), spider = kindFor('jumping-spider'), near = Array.from({ length: 56 }, () => 0);
+    pass(all, 2);
+    expect(WILD_IDS.map((id) => roomy.awake(kindFor(id)))).toEqual([0, 3, 5]);
+    // Somebody else of whom many are nearer leaves them less: first those lie down for whom there is no room any more, and then the others get up.
+    expect(roomy.room(spider, near)).toBe(52);
+    pass(all, 1);
+    expect(roomy.room(spider, near)).toBe(56);
+    expect([roomy.all, all.about.length]).toEqual([60, 4]);
+  });
 });
 
 describe('who sits where', () => {

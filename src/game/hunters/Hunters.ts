@@ -5,7 +5,10 @@
  * THEY ARE WORKED OUT, NOT LOADED: shapes and skins are made once for each species (`ready`), a piece at a time, so that no frame waits for them. Each animal is one mesh, so one draw call and one more for its shadow. All of them share
  * two shaders, one for whoever lives and one for what is being eaten.
  *
- * THINKING goes by how big one is on the screen (`HUNTER_LOOK`): one far off moves in every second, fourth or eighth frame, and one that lies dead doesn't at all, but for a look at the ground under it now and then.
+ * ONLY WHO IS SEEN COSTS MUCH (`HUNTER_LOOK`). Whoever is in the picture and big enough on it moves its legs in every frame, and so does whoever is right beside her. Of anybody else, unless it is at something, only its place is told, with
+ * its legs as they were: when it comes into the picture they are where they belong at once. Its feet go onto whatever lies there as long as its mind does, which is near her; farther off they stand on the flat floor its mind walks on, and
+ * ask nothing. One so small that it is a dot or two isn't drawn, and nothing to draw it with is made before it is seen. When there are more of them than there is room for (`wildlife/budget.ts`), those that come out biggest go before the rest.
+ * One that lies dead doesn't move at all, but for a look at the ground under it now and then.
  */
 import * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
@@ -13,16 +16,17 @@ import { toLocal } from '../../engine/world/origin';
 import { stableHash } from '../../engine/world/random';
 import type { Seat, Touch } from '../fight/quarry';
 import type { SolidList } from '../ground/solidBox';
-import type { SurfaceHit, SurfaceWorld } from '../ground/surface';
+import type { IsLaidOut, SurfaceHit, SurfaceWorld } from '../ground/surface';
 import { unpackLine, type CarcassState } from '../harvest/carcass';
 import { PARTS } from '../harvest/parts';
 import { insectParts } from '../life/names';
 import { HARVEST, HUNTER_LOOK } from '../settings';
 import { copy, normalize, set, v3, type Vec3 } from '../vec';
+import type { FrameRoom } from '../wildlife/budget';
 import { HUNTER_KEYS, isHunter } from './acts';
 import { beetleShapes } from './beetle/body';
 import { beetleDots, LOOK as BEETLE_LOOK } from './beetle/skin';
-import type { HunterBodies, HunterKey, Moved, Zone } from './contract';
+import type { Act, HunterBodies, HunterKey, Moved, Zone } from './contract';
 import type { SkinDots } from './dots';
 import { Drawn } from './Drawn';
 import { Floor } from './feet';
@@ -43,6 +47,22 @@ export interface HuntersOptions {
   readonly groundAt: (at: WorldPoint) => number;
   /** How many dots tall one so long comes out so far from the eye, cm. */
   readonly dotsAt: (length: number, distance: number) => number;
+  /** Others whose shapes and skins these wear as well. They stay theirs, and are made once for both. Left out: they have their own. */
+  readonly like?: Hunters;
+  /** May anything of a ball there, its radius in cm, be in the picture? Left out: all of it is. */
+  readonly sees?: (at: WorldPoint, height: number, radius: number) => boolean;
+  /** Who all of this is about: her. Left out: whoever looks. */
+  readonly her?: () => There;
+  /** Is everything there that lies near a place? Left out: it always is. */
+  readonly isLaidOut?: IsLaidOut;
+  /** For how many of them there is room (`wildlife/budget.ts`). Left out: for all. */
+  readonly budget?: () => FrameRoom;
+}
+
+/** A place, and how high there, cm. */
+interface There {
+  readonly at: WorldPoint;
+  readonly height: number;
 }
 
 /** What one species is drawn with. */
@@ -68,6 +88,19 @@ interface Body {
   /** Seconds it hasn't moved for yet, and which frame is its turn. */
   waits: number;
   readonly turn: number;
+  /** As its mind has it in this frame, how far from the eye that is and how far from her, cm, and how many dots long it comes out there. */
+  told: Moved;
+  far: number;
+  near: number;
+  dots: number;
+  /** Its feet go by everything that lies there. */
+  onAll: boolean;
+  /** It is big enough on the screen to be drawn, and it is in the picture. */
+  drawable: boolean;
+  seen: boolean;
+  /** Its legs have to go on: in every frame, or in turns. And they are where they belong: else it has only been put where it is. */
+  legs: 'all' | 'turns' | null;
+  posed: boolean;
 }
 
 /** One that is dead. `lies`: how it is moved from now on, which is not at all. */
@@ -93,10 +126,15 @@ const LIGHT = 0.13, SECOND = 0.22, SALT = 0x2b83;
 /** One that has just come to lie moves on until it lies still, s. After that it looks at the ground under it as often as this, s, a few times and then no more: when it was laid there the ground may not have been there yet. */
 const LIES_STILL = 2.5, LOOKS_AGAIN = 1.2, LOOKS = 12;
 const NONE: readonly Spot[] = [];
+/** With nothing on its mind. Whoever is at anything else keeps its legs going even where nobody looks: somebody may hang on it, or be in its jaws. */
+const IDLE: ReadonlySet<Act> = new Set<Act>(['stands', 'walks']);
+/** In turns is in every so many frames. */
+const TURNS = 3;
+const ROOM_FOR_ALL: FrameRoom = Object.freeze({ full: Infinity, drawn: Infinity });
 
 export class Hunters implements HunterBodies {
   readonly group = new THREE.Group();
-  private readonly made = new Map<HunterKey, Made>();
+  private readonly made: Map<HunterKey, Made>;
   private readonly living = new Map<string, Body>();
   private readonly dead = new Map<string, Dead>();
   /** Shown to the chip once (`tryOn`), and never seen again: as long as they are there, their shaders are. */
@@ -106,19 +144,28 @@ export class Hunters implements HunterBodies {
   private making: Promise<void> | null = null;
   private gone = false;
 
-  /** The one that is being moved is so near that the stones round it are laid out. */
-  private isNear = false;
+  /** What the one that is being moved has under its feet: everything that lies there, the bare ground, or the flat floor this one stands on. */
+  private under: 'all' | 'bare' | Moved = 'bare';
+  /** All that are alive, in this frame. And where the eye is in it. */
+  private readonly order: Body[] = [];
+  private eye: There | null = null;
 
   constructor(private readonly options: HuntersOptions) {
-    const { still, groundAt } = options;
+    const { still, groundAt, like } = options;
     this.group.name = 'hunters';
-    this.floor = new Floor({ nearest: (at, height, out) => (this.isNear ? still.nearest(at, height, out) : bareGround(groundAt, at, height, out)) });
+    this.made = like?.made ?? new Map();
+    this.floor = new Floor({
+      nearest: (at, height, out) => {
+        const { under } = this;
+        return under === 'all' ? still.nearest(at, height, out) : under === 'bare' ? bareGround(groundAt, at, height, out) : flatFloor(under, at, height, out);
+      },
+    });
   }
 
   // ---- What they are drawn with ----------------------------------------------------------------
 
   ready(): Promise<void> {
-    return (this.making ??= this.make());
+    return (this.making ??= this.options.like?.ready() ?? this.make());
   }
 
   private async make(): Promise<void> {
@@ -158,50 +205,99 @@ export class Hunters implements HunterBodies {
 
   // ---- Once a frame ----------------------------------------------------------------------------
 
-  update(all: readonly Moved[], eye: WorldPoint, eyeHeight: number, dt: number): void {
-    const { living, dead, tried } = this;
+  /** `isOnAll`: goes this one by everything that lies there, as far as its mind is concerned (`Minds.isOnAll`)? Then so do its feet. Left out: so it does near her. */
+  update(all: readonly Moved[], eye: WorldPoint, eyeHeight: number, dt: number, isOnAll?: (name: string) => boolean): void {
+    const { living, dead, tried, order } = this, { full, drawn } = this.options.budget?.() ?? ROOM_FOR_ALL;
     this.frame += 1;
+    this.eye = { at: eye, height: eyeHeight };
     for (const { mesh } of tried) mesh.visible = false;
     for (const b of living.values()) b.here = false;
+    order.length = 0;
     for (const m of all) {
       // One that lies dead is told from elsewhere from then on.
       if (dead.has(m.name)) continue;
       let b = living.get(m.name);
-      if (b === undefined) living.set(m.name, b = this.body(m.species, m.name, m.size));
+      if (b === undefined) living.set(m.name, b = this.body(m));
       b.here = true;
-      this.move(b, m, eye, eyeHeight, dt);
+      b.told = m;
+      this.finds(b, eye, eyeHeight);
+      b.onAll = isOnAll?.(m.name) ?? b.near < HUNTER_LOOK.stones;
+      order.push(b);
     }
     for (const [name, b] of living) {
       if (b.here) continue;
       living.delete(name);
       b.drawn?.dispose();
     }
+    // With more of them than there is room for, whoever comes out biggest goes first.
+    if (order.length > Math.min(full, drawn)) order.sort((a, b) => b.dots - a.dots);
+    let shown = 0, going = 0;
+    for (const b of order) {
+      if (b.seen && (shown += 1) > drawn) b.seen = b.drawable = false;
+      if (b.legs !== null && (going += 1) > full) b.legs = 'turns';
+      this.move(b, dt);
+    }
     for (const [name, d] of dead) this.rest(name, d, eye, eyeHeight, dt);
   }
 
-  private body(species: HunterKey, name: string, size: number): Body {
-    const moves = new Moves(KINDS[species], name, size);
-    return { moves, drawn: this.draw(moves), laid: roomFor(species), laidIn: -1, here: true, waits: 0, turn: numberOf(name) & 7 };
+  private body(told: Moved): Body {
+    const { species, name, size } = told, moves = new Moves(KINDS[species], name, size);
+    // It stands on its legs from the first moment on, though nobody may look at it for a long time.
+    this.under = told;
+    moves.step(told, this.floor, 0);
+    return { moves, drawn: null, laid: roomFor(species), laidIn: -1, here: true, waits: 0, turn: numberOf(name) & 7, told, far: 0, near: 0, dots: 0, onAll: false, drawable: false, seen: false, legs: null, posed: false };
   }
 
-  private move(b: Body, m: Moved, eye: WorldPoint, eyeHeight: number, dt: number): void {
-    const { moves } = b, { frame, kind } = moves, { rests, seen, shades } = HUNTER_LOOK, far = Math.hypot(m.at.wx - eye.wx, m.height - eyeHeight, m.at.wz - eye.wz);
-    frame.size = m.size;
-    b.drawn ??= this.draw(moves);
+  /** Does anybody see it, and its legs? */
+  private finds(b: Body, eye: WorldPoint, eyeHeight: number): void {
+    const { dotsAt, sees } = this.options, { moves: { kind }, told: { at, height, size, act } } = b, { seen, least, legs, close } = HUNTER_LOOK, long = kind.long * size, far = Math.hypot(at.wx - eye.wx, height - eyeHeight, at.wz - eye.wz), near = this.fromHer(at, height);
+    b.far = far;
+    b.near = near;
+    b.dots = dotsAt(long, Math.max(0.1, far - 0.4 * long));
+    // What it does already it goes on with until it is a little smaller than for beginning with it, or it would do it by turns.
+    b.drawable = far < seen && b.dots >= (b.drawable ? least : least * BACK);
+    b.seen = b.drawable && (sees === undefined || sees(at, height, REACH * long));
+    b.legs = Math.min(far, near) < close || (b.seen && b.dots >= (b.posed ? legs : legs * BACK)) ? 'all' : IDLE.has(act) ? null : 'turns';
+  }
+
+  /** How far that is from her, cm. */
+  private fromHer({ wx, wz }: WorldPoint, height: number): number {
+    const her = this.options.her?.() ?? this.eye;
+    return her === null ? Infinity : Math.hypot(wx - her.at.wx, height - her.height, wz - her.at.wz);
+  }
+
+  private move(b: Body, dt: number): void {
+    const { moves, told, legs } = b;
+    moves.frame.size = told.size;
     b.waits += dt;
-    const dots = this.options.dotsAt(kind.long * m.size, Math.max(0.1, far - 0.4 * kind.long * m.size)), every = far >= seen ? 8 : dots >= rests[0] ? 1 : dots >= rests[1] ? 2 : 4;
-    if ((this.frame + b.turn) % every === 0) {
-      this.isNear = far < HUNTER_LOOK.stones;
-      moves.step(m, this.floor, Math.min(LONGEST, b.waits));
+    if (legs === null) {
+      moves.put(told);
+      b.posed = false;
       b.waits = 0;
-      b.laidIn = -1;
+    } else if (legs === 'all' || !b.posed || (this.frame + b.turn) % TURNS === 0) {
+      // Where it was only put it is as if it had always stood there.
+      if (!b.posed) moves.forget();
+      // One in the air has its floor under it, and not where it is.
+      this.under = b.onAll ? 'all' : told.act === 'leaps' ? 'bare' : told;
+      moves.step(told, this.floor, Math.min(LONGEST, b.waits));
+      b.posed = true;
+      b.waits = 0;
       b.drawn?.moved();
     }
+    b.laidIn = -1;
+    if (b.seen) b.drawn ??= this.draw(moves);
     if (b.drawn === null) return;
-    b.drawn.mesh.visible = far < seen;
-    b.drawn.mesh.castShadow = far < shades;
-    b.drawn.wear(levelFor(b.drawn.worn, dots));
+    // What of it is in the picture the chip's own side looks up once more.
+    b.drawn.mesh.visible = b.drawable;
+    if (!b.drawable) return;
+    b.drawn.mesh.castShadow = b.far < HUNTER_LOOK.shades;
+    b.drawn.wear(levelFor(b.drawn.worn, b.dots));
     put(b);
+  }
+
+  /** It is in the picture: whoever thinks for it does so in every frame, or it would go by jerks. */
+  isWatched(name: string): boolean {
+    return this.living.get(name)?.seen === true;
   }
 
   // ---- Those that lie dead (`harvest/`) --------------------------------------------------------
@@ -212,23 +308,29 @@ export class Hunters implements HunterBodies {
     const old = this.dead.get(name);
     if (old !== undefined) this.drop(name, old);
     // Whoever saw it die has it lying there already, and nothing of it moves.
-    const id = was !== undefined && this.living.has(was) ? was : name, live = this.living.get(id), body = live ?? this.body(species, name, size), { moves } = body;
+    const id = was !== undefined && this.living.has(was) ? was : name, live = this.living.get(id);
     this.living.delete(id);
-    let at: Vec3, up: Vec3, forward: Vec3;
-    if (live === undefined) ({ at, up, forward } = lieOf(unpackLine(line), this.floor));
-    else {
+    let at: Vec3, up: Vec3, forward: Vec3, near = live?.onAll ?? false;
+    if (live === undefined) {
+      const spine = unpackLine(line);
+      near = this.fromHer(pointOf(spine[0]), spine[0].y) < HUNTER_LOOK.stones;
+      this.under = near ? 'all' : 'bare';
+      ({ at, up, forward } = lieOf(spine, this.floor));
+    } else {
+      const { moves } = live;
       at = copy(v3(), moves.at);
       up = copy(v3(), moves.y);
       forward = copy(v3(), moves.z);
     }
-    const remains = new Remains(moves);
-    this.dead.set(name, {
-      body, remains, lies: { name, species, size, at: pointOf(at), height: at.y, up, forward, speed: 0, act: 'lies', since: 0, along: 0, looks: null, weary: 0 }, again: LIES_STILL, looked: 0, near: this.isNear, leaves: false, sunk: 0,
-    });
+    const lies: Moved = { name, species, size, at: pointOf(at), height: at.y, up, forward, speed: 0, act: 'lies', since: 0, along: 0, looks: null, weary: 0 }, body = live ?? this.body(lies), { moves } = body, remains = new Remains(moves);
+    this.dead.set(name, { body, remains, lies, again: LIES_STILL, looked: 0, near, leaves: false, sunk: 0 });
     // What is being eaten wears a skin with holes.
     body.drawn?.dispose();
     body.drawn = this.draw(moves, remains);
-    if (live === undefined) moves.step(this.dead.get(name)!.lies, this.floor, 0);
+    if (live === undefined) {
+      moves.forget();
+      this.lieDown(this.dead.get(name)!, 0);
+    }
     remains.look();
   }
 
@@ -236,9 +338,15 @@ export class Hunters implements HunterBodies {
     const d = this.dead.get(name);
     if (d === undefined) return;
     d.remains.wear(shares);
-    d.body.moves.step(d.lies, this.floor, 0);
+    this.lieDown(d, 0);
     d.body.drawn?.moved();
     d.remains.look();
+  }
+
+  /** It lies as it does, on whatever is known of the ground there. */
+  private lieDown({ body: { moves }, lies, near }: Dead, dt: number): void {
+    this.under = near ? 'all' : 'bare';
+    moves.step(lies, this.floor, dt);
   }
 
   spots(name: string): readonly Spot[] {
@@ -258,7 +366,7 @@ export class Hunters implements HunterBodies {
   }
 
   private rest(name: string, d: Dead, eye: WorldPoint, eyeHeight: number, dt: number): void {
-    const { body, remains, lies } = d, { moves } = body, { frame: { at, size }, kind } = moves, { seen, shades } = HUNTER_LOOK;
+    const { body, remains } = d, { moves } = body, { frame: { at, size }, kind } = moves, { seen, shades } = HUNTER_LOOK;
     if (d.leaves) {
       const deep = kind.long * size * 0.5;
       d.sunk += (dt / HARVEST.sinks) * deep;
@@ -269,10 +377,9 @@ export class Hunters implements HunterBodies {
     }
     if (body.drawn === null) body.drawn = this.draw(moves, remains);
     const far = Math.hypot(at.x - eye.wx, at.y - eyeHeight, at.z - eye.wz);
-    this.isNear = far < HUNTER_LOOK.stones;
-    if (this.isNear !== d.near) {
-      // Somebody comes, and now the stones count that it lies on.
-      d.near = this.isNear;
+    if (!d.near && this.fromHer(pointOf(at), at.y) < HUNTER_LOOK.stones && this.options.isLaidOut?.(pointOf(at), at.y, kind.long * size, true) !== false) {
+      // Somebody comes, and now the stones count that it lies on. It goes on lying on them when she leaves.
+      d.near = true;
       d.looked = Math.min(d.looked, 1);
       d.again = Math.min(d.again, LOOKS_AGAIN);
     }
@@ -285,7 +392,7 @@ export class Hunters implements HunterBodies {
       moves.lookAgain();
     }
     if (falls || d.again === LOOKS_AGAIN) {
-      moves.step(lies, this.floor, dt);
+      this.lieDown(d, dt);
       remains.look();
       body.drawn?.moved();
     }
@@ -368,14 +475,15 @@ export class Hunters implements HunterBodies {
     for (const b of this.living.values()) b.drawn?.dispose();
     for (const { body } of this.dead.values()) body.drawn?.dispose();
     for (const drawn of this.tried) drawn.dispose();
+    this.living.clear();
+    this.dead.clear();
+    this.tried.length = 0;
+    if (this.options.like !== undefined) return;
     for (const { shapes, skins } of this.made.values()) {
       for (const shape of shapes) shape.dispose();
       skins.dispose();
     }
-    this.living.clear();
-    this.dead.clear();
     this.made.clear();
-    this.tried.length = 0;
   }
 }
 
@@ -393,6 +501,14 @@ function levelFor(was: number, tall: number): number {
   while (level < dots.length && tall < dots[level]) level += 1;
   while (level > 0 && tall >= dots[level - 1] * BACK) level -= 1;
   return level;
+}
+
+/** The flat floor that one stands on, as its mind has it. */
+function flatFloor({ at: { wx, wz }, height: floor, up }: Moved, at: WorldPoint, height: number, out: SurfaceHit): SurfaceHit {
+  copy(out.normal, up);
+  out.distance = (at.wx - wx) * up.x + (height - floor) * up.y + (at.wz - wz) * up.z;
+  out.kind = 'soil';
+  return out;
 }
 
 /** The nearest ground, as a gentle slope: the gap in height, shortened by how steep it is. */

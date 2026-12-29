@@ -72,6 +72,12 @@ export class SolidIndex implements SolidSource {
     return this.built !== was;
   }
 
+  /** Is everything that lies and stands so near to a point there already? With `makes` a piece of what is missing is made now (`IsLaidOut`). */
+  isLaidOut({ wx, wz }: WorldPoint, height: number, within: number, makes = false): boolean {
+    const r = within + CUBE + REACH;
+    return this.things.isLaidOut(wx - r, wz - r, wx + r, wz + r, makes) && (this.plants?.isLaidOut(wx - r, height - r, wz - r, wx + r, height + r, wz + r, makes) ?? true);
+  }
+
   private cube(ix: number, iy: number, iz: number): Slot {
     const slot = this.slots[(Math.imul(ix, 73) + Math.imul(iy, 179) + Math.imul(iz, 283)) & (SLOTS - 1)];
     if (slot.ix === ix && slot.iy === iy && slot.iz === iz && slot.age === this.age) return slot;
