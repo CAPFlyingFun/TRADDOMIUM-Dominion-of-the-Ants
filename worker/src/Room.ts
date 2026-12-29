@@ -15,6 +15,8 @@
 import { Host, REMEMBER_MS, type Connection } from '../../src/game/net/Host';
 import { PIECES, fromPieces, toPieces } from '../../src/game/net/keeping';
 import { STEP_MS, readFrame } from '../../src/game/net/protocol';
+import { Bridge } from './bridge';
+import type { DiscordSecrets } from './discord';
 
 /** While people are in, the room is written down this often in case the server restarts. */
 const SAVE_MS = 60_000;
@@ -31,14 +33,22 @@ export class Room implements DurableObject {
   private readonly written = new Map<string, string>();
   private writtenAway = -1;
 
-  constructor(private readonly state: DurableObjectState, _env: unknown) {
-    this.host = new Host(Date.now());
+  /** What is said here is said in Discord too, and the other way round, where the server has been given a webhook and a bot. */
+  private readonly bridge: Bridge;
+
+  constructor(private readonly state: DurableObjectState, env: DiscordSecrets) {
+    this.bridge = new Bridge(env, (url, init) => fetch(url, init), (line) => this.host.hear(line, Date.now()));
+    this.host = this.opened();
     // Nobody gets in until we've read what this room was.
     void state.blockConcurrencyWhile(async () => {
       const pieces = await state.storage.get([...PIECES]), saved = fromPieces(pieces);
       for (const [name, text] of pieces) if (typeof text === 'string') this.written.set(name, text);
-      if (saved !== undefined) this.host = new Host(Date.now(), { saved });
+      if (saved !== undefined) this.host = this.opened(saved);
     });
+  }
+
+  private opened(saved?: unknown): Host {
+    return new Host(Date.now(), { ...(saved === undefined ? {} : { saved }), onSaid: ({ name, text }) => this.bridge.tell({ name, text }), onRoomSaid: ({ text }) => this.bridge.tell({ text }) });
   }
 
   /** The front door (`index.ts`) has already checked who is asking and for which room. */
@@ -92,6 +102,7 @@ export class Room implements DurableObject {
     this.timer = setInterval(() => {
       const now = Date.now();
       this.host.step(now);
+      void this.bridge.step(now);
       if (now - this.savedAt > SAVE_MS) this.save();
     }, STEP_MS);
   }
@@ -100,6 +111,8 @@ export class Room implements DurableObject {
   private rest(): void {
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
+    // Her last words still go out.
+    this.state.waitUntil(this.bridge.rest(Date.now()));
     this.save();
     void this.state.storage.setAlarm(Date.now() + FORGET_MS);
   }
@@ -120,7 +133,7 @@ export class Room implements DurableObject {
   async alarm(): Promise<void> {
     if (this.links.size > 0) return;
     await this.state.storage.deleteAll();
-    this.host = new Host(Date.now());
+    this.host = this.opened();
     this.savedCount = 0;
     this.written.clear();
     this.writtenAway = -1;

@@ -13,7 +13,7 @@ import { barBox, boxOf, holeSpots, middleOf, PACES, placesFor, type Kit } from '
 import { onTop, type Spot } from '../../src/game/controls/room';
 import { LOCK_ROUND, placeStick } from '../../src/game/controls/thumbs';
 import { aboutMm, cardOf, lengthsOf, mmWords, pointsWords, rankOf, rankWords } from '../../src/game/inspect/cards';
-import { LOOK_CLOSE, type AntFacts, type Card, type WildFacts } from '../../src/game/inspect/contract';
+import { LOOK_CLOSE, type AntFacts, type Card, type OwnFacts, type WildFacts } from '../../src/game/inspect/contract';
 import { isSomebody, Looking } from '../../src/game/inspect/Looking';
 import { insectName } from '../../src/game/life/names';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
@@ -47,13 +47,40 @@ describe('what stands on the card', () => {
     expect(card.rows.map((r) => r.icon)).toEqual(['size', ...(worm.who.level > 1 ? ['points'] : []), 'keeps', 'can']);
     expect(words(card)).toContain('Keeps to itself');
     expect(words(card)).toContain('Can be fought, then eaten or carried');
-    // It can't be won over one day, so nothing is said of that. The aphid can.
+    // Nobody ever wins it over, so nothing is said of that. The aphid can be.
     expect(words(card)).not.toMatch(/won over/);
     const aphid = cardOf(wild('aphid'), true);
     expect(aphid.health).toBeNull();
-    expect(aphid.rows.map((r) => r.words).slice(1)).toEqual(['Keeps to itself', 'Can’t be fought, eaten or carried yet', 'Can be won over later']);
+    expect(aphid.rows.map((r) => r.words).slice(1)).toEqual(['Keeps to itself', 'Can’t be fought, eaten or carried yet', 'Can be won over: stroke it with your feelers']);
     expect(cardOf(wild('jumping-spider'), true).rows.map((r) => r.words)).toContain('Hunts others');
     expect(cardOf(wild('stag-beetle'), true).rows.map((r) => r.words)).toContain('Defends itself');
+  });
+
+  it('says how one can be won over, and how far it trusts her once it does', () => {
+    const won = (species: CreatureKey, trust?: number): string | undefined => cardOf(wild(species, trust === undefined ? {} : { trust }), true).rows.find(({ icon }) => icon === 'later')?.words;
+    expect(won('housefly')).toBe('Can be won over: likes meat, something sweet and rotten leaves');
+    expect(won('stag-beetle')).toBe('Can be won over: likes something sweet and rotten leaves');
+    expect(won('jumping-spider', 0.384)).toBe('Trusts you 38%. Likes flies and meat');
+    // Not all of it before it is hers.
+    expect(won('aphid', 0.9999)).toBe('Trusts you 99%. Stroke it with your feelers');
+    expect([won('wolf-spider'), won('black-widow'), won('earthworm')]).toEqual(['Can be won over later', 'Can be won over later', undefined]);
+    // From afar there is none of it.
+    expect(words(cardOf(wild('housefly', { trust: 0.5 }), false))).not.toMatch(/won|trusts/i);
+  });
+
+  it('says of an animal that is hers all there is, from afar too: what it was told, how hungry it is, and what it has got from where', () => {
+    const life = { growth: 1, level: 18, xp: 0, health: 0.5, stamina: 1, food: 1, water: 1, lived: 0 }, told = { no: 1, by: 'a1', mode: 'assist', duty: 'follow', far: 'normal' } as const;
+    const it: OwnFacts['it'] = { name: 'Hopper', species: 'jumping-spider', size: 1, points: { wild: { health: 6, bite: 5 }, bonus: { stamina: 5, bite: 1 }, earned: {} }, told, life };
+    for (const known of [false, true]) {
+      const card = cardOf({ sort: 'own', it, health: { left: 200, most: 400 } }, known);
+      expect(words(card)).toBe(`Hopper | Jumping spider | Level 18 | Yours | ${mmWords(lengthsOf('jumping-spider').mean)} long, about as big as most | Told: Follow · Assist | It’s full | Level 12 in the wild, 6 more with you | Points in health (6), its bite (6), stamina (5) | `);
+      expect(card.health).toEqual({ left: 200, most: 400 });
+    }
+    const rows = (more: Partial<OwnFacts['it']>): readonly string[] => cardOf({ sort: 'own', it: { ...it, ...more }, health: null }, true).rows.map((r) => r.words);
+    // One that can't fight is told nothing about fights, one from level 1 has got nothing on top, and one from a newer game is named and no more.
+    expect(rows({ species: 'housefly', points: { wild: {}, bonus: {}, earned: {} }, life: { ...life, level: 1, food: 0 }, told: { ...told, duty: 'stay' } }).slice(1)).toEqual(['Told: Stay', 'It’s hungry']);
+    expect(rows({ life: { ...life, food: 0 } })[2]).toBe('It’s starving');
+    expect(rows({ species: 'moth' })).toEqual([]);
   });
 
   it('has a line or two about every kind, short enough for it, and without a dash', () => {
@@ -178,10 +205,11 @@ describe('where the card stands', () => {
   const tall = (wide: number, short: boolean): number => (wide >= 250 ? 152 : wide >= 230 ? 167 : 182) - (short ? 38 : 0);
   const sized = SCREENS.filter((s) => s.wide !== undefined), glassOf = ({ wide = 0, high = 0, inset = 0, home = 0 }: Screen): Glass => ({ wide, high, left: inset, right: inset, top: 0, bottom: home });
 
-  function roomOf(design: Design, glass: Glass, missing: ReturnType<typeof missingOf>, kit: Kit, mode: 'ground' | 'air'): CardRoom {
+  /** `chat`: she is in a room with others, so the chat's button is there too, under her portrait. */
+  function roomOf(design: Design, glass: Glass, missing: ReturnType<typeof missingOf>, kit: Kit, mode: 'ground' | 'air', chat = false): CardRoom {
     const { both, ...parts } = placesFor(design, glass, missing, kit), boxes: Record<string, { w: number; h: number }> = { hotbar: barBox(kit.slots), paces: PACES, needs: { w: 388, h: 34 }, growth: { w: 302, h: 18 }, place: { w: 150, h: 18 }, side: { w: 132, h: 40 } };
     const spot = (p: Placement, box?: { w: number; h: number }): Spot => ({ ...pointOf(p, whole(glass)), w: (box ?? BUTTON[p.shape ?? 'circle']).w * p.size, h: (box ?? BUTTON[p.shape ?? 'circle']).h * p.size, ...(box === undefined ? { shape: p.shape ?? 'circle' } : {}) });
-    const pieces = Object.entries(both).filter(([id]) => id !== 'stick').map(([id, p]) => ({ id, spot: spot(middleOf(p), p.edge ?? boxes[id]) })), isPressed = (id: string): boolean => ['hotbar', 'paces', 'view', 'menu', 'map'].includes(id);
+    const pieces = Object.entries(both).filter(([id]) => id !== 'stick' && (chat || id !== 'chat')).map(([id, p]) => ({ id, spot: spot(middleOf(p), p.edge ?? boxes[id]) })), isPressed = (id: string): boolean => ['hotbar', 'paces', 'view', 'menu', 'map', 'chat'].includes(id);
     const { x, y } = pointOf(both.stick, whole(glass)), round = STICK_WIDE * both.stick.size, rest = placeStick(x, y, both.stick.size, glass);
     return {
       wide: glass.wide, high: glass.high, hole: holeSpots(missing.hole), says: pieces.filter(({ id }) => !isPressed(id) && id !== 'side').map((p) => p.spot),
@@ -214,6 +242,11 @@ describe('where the card stands', () => {
     for (const { top } of [turned, his]) expect(Math.abs(top - 58.5)).toBeLessThan(2);
     expect(his.left).toBeGreaterThan(48);
     expect(his.left).toBeLessThan(66);
+    // In a room the chat's button is under her portrait, and the card stands beside it.
+    const talking = cardSpot(tall, roomOf(NOTHING, glass, missingOf(screen, glass, 'right', screen.inset ?? 0), { buttons: 'hotbar', slots: 5, wings: false }, 'ground', true));
+    expect(talking.left).toBeGreaterThan(50);
+    expect(talking.left).toBeLessThan(80);
+    expect(Math.abs(talking.top - turned.top)).toBeLessThan(2);
   });
 
   it('is somewhere even where there is no room at all', () => {

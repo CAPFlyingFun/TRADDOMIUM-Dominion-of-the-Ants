@@ -23,6 +23,7 @@ import { CreatureSim } from '../../engine/creatures/CreatureSim';
 import { RAINING_MM_HR } from '../../engine/creatures/intent';
 import { unitsOfMm, type CreatureId, type CreatureSpecies, type WildCreatureId } from '../../engine/creatures/species';
 import { newCreature, type CreatureState, type NewCreatureOptions } from '../../engine/creatures/state';
+import { aheadOn } from '../../engine/creatures/surface';
 import type { CreatureWeather, CreatureWorld, Disturbance } from '../../engine/creatures/world';
 import { addDetail, castShade } from '../../engine/fauna/detail';
 import { FaunaView } from '../../engine/fauna/FaunaView';
@@ -34,8 +35,10 @@ import type { ObjectCellId } from '../../engine/world/objects/cells';
 import { litLikeGround } from '../ants/antModel';
 import { SolidList } from '../ground/solidBox';
 import { newHit, type IsLaidOut, type SurfaceWorld } from '../ground/surface';
+import { insectIdOf, sortOf } from '../life/names';
 import type { Buried } from '../senses/contract';
 import { INSECT_DETAIL, WORM } from '../settings';
+import type { Mood } from '../tame/contract';
 import { v3, type Vec3 } from '../vec';
 import type { Budget } from '../wildlife/budget';
 import type { Told } from '../wildlife/clock';
@@ -101,6 +104,8 @@ export interface InsectsFrame {
   readonly stirs?: readonly Disturbance[];
   /** Dead ones in somebody's jaws (`Beasts.carried`). Left out: there are none. */
   readonly carried?: readonly InJaws[];
+  /** Flies and aphids that are hers (`companions/`). Whoever has them there moves them: they are only fed, seated and drawn here like the others, and are there for everybody to meet. Left out: there are none. */
+  readonly own?: readonly CreatureState[];
   /** Those that a spider's web holds, by their number, and where (`webs/Strays.ts`). They are alive and about, and that is where they are, whatever they want. Left out: none is. */
   readonly held?: ReadonlyMap<string, InJaws>;
   readonly eye: WorldPoint;
@@ -143,6 +148,9 @@ export class Insects {
   private readonly view: FaunaView;
   private readonly all: CreatureState[] = [];
   private passers: readonly Disturbance[] = [];
+  private folk: readonly Passer[] = [];
+  /** Those that a spider's web holds. */
+  private webbed: InsectsFrame['held'] = undefined;
   /** Where flies sat last, and how high that is: they mostly sit still. */
   private readonly tops = new Map<string, number>();
   private readonly hit = newHit();
@@ -205,7 +213,7 @@ export class Insects {
       },
     });
     this.meals = new Meals({
-      larder: this.larder, passers: () => this.passers, groundAt, isKept: (at) => onNest(nest(), at), topAt: (at) => this.topAt(at, groundAt(at)), isDamp: () => weather().night || weather().rainMmHr >= RAINING_MM_HR,
+      larder: this.larder, passers: () => this.passers, folk: () => this.folk, groundAt, isKept: (at) => onNest(nest(), at), topAt: (at) => this.topAt(at, groundAt(at)), isDamp: () => weather().night || weather().rainMmHr >= RAINING_MM_HR,
       isClear: (c, to) => isClear(under, c, to),
     });
     /** Whoever asks about the ground may be about to ask what there is to eat. */
@@ -269,6 +277,39 @@ export class Insects {
     return this.meals.tells(c);
   }
 
+  /** How one of them is just now, for whoever comes near it with something, by its name in the world (`tame/`). */
+  moodOf(name: string): Mood | null {
+    const c = this.named(name), mood = c === null ? null : this.meals.moodOf(c);
+    // Whoever hangs in a spider's web takes nothing from anybody.
+    return c === null || mood === null ? null : { ...mood, calm: mood.calm && this.webbed?.has(c.id) !== true, at: spotOn(this.shown.find(({ id }) => id === c.id) ?? c) };
+  }
+
+  offers(name: string, seconds: number): boolean {
+    const c = this.named(name);
+    return c !== null && this.webbed?.has(c.id) !== true && this.meals.offers(c, seconds);
+  }
+
+  had(name: string, fills: number): void {
+    const c = this.named(name);
+    if (c !== null) this.meals.had(c, fills);
+  }
+
+  /** One that is hers goes by its own name here as well. */
+  private named(name: string): CreatureState | null {
+    const id = sortOf(name) === 'own' ? name : insectIdOf(name);
+    return id === null ? null : this.find(id);
+  }
+
+  /** What whoever moves those that are hers has to know of them: when one is here for the first time, so hungry (`begins`); what it has eaten, whether it is just given something, and where it finds something. */
+  get table(): Pick<Meals, 'begins' | 'ateOf' | 'isAtTable' | 'seeks' | 'tells'> {
+    return this.meals;
+  }
+
+  /** How high whatever lies on top there is, for somebody small who wants to sit on it. */
+  sitsOn(at: WorldPoint): number {
+    return this.topAt(at, this.options.groundAt(at));
+  }
+
   /** One comes to live here, where nobody does by itself (`InsectsOptions.only`). */
   puts(who: NewCreatureOptions): CreatureState {
     return this.sims[who.species === 'housefly' ? 1 : 0].spawn(who);
@@ -281,11 +322,13 @@ export class Insects {
   }
 
   /** Once a frame while there is anything of them to be seen. The first of `passers` is her. */
-  update({ passers, stirs, carried, held, eye, eyeHeight, dt }: InsectsFrame): void {
+  update({ passers, stirs, carried, own, held, eye, eyeHeight, dt }: InsectsFrame): void {
     const her = passers[0];
     this.pieces = PIECES;
     this.her = her.at;
     this.group.visible = true;
+    this.folk = passers;
+    this.webbed = held;
     this.passers = [...passers.map(disturbanceOf), ...(stirs ?? [])];
     this.count();
     this.larder.nears(her.at);
@@ -300,6 +343,7 @@ export class Insects {
     }
     awake.clear();
     for (const { id } of this.all) awake.add(id);
+    this.all.push(...(own ?? []));
     for (const c of held === undefined || held.size === 0 ? [] : this.all) {
       const to = held?.get(c.id);
       if (to === undefined) continue;
@@ -508,6 +552,14 @@ export class Insects {
     this.worms.dispose();
     this.view.dispose();
   }
+}
+
+/** Where somebody's mouth or feelers are to be at a fly, which is right before its head, and on the back of an aphid: so far ahead of its middle, and over its feet, in its own lengths. */
+const SPOTS = { fly: { ahead: 0.44, up: 0.12 }, aphid: { ahead: -0.2, up: 0.52 } }, way = { x: 0, y: 0, z: 0 };
+function spotOn({ species, at, height, heading, up, lengthMm }: Readonly<CreatureState>): Vec3 {
+  const spot = species === 'housefly' ? SPOTS.fly : SPOTS.aphid, long = unitsOfMm(lengthMm), on = spot.ahead * long, over = spot.up * long;
+  aheadOn(up, heading, way);
+  return v3(at.wx + way.x * on + up.x * over, height + way.y * on + up.y * over, at.wz + way.z * on + up.z * over);
 }
 
 /** Can a worm of that size crawl straight from where it is to there? What hasn't been laid out yet it takes for being in the way. */

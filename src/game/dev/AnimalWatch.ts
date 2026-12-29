@@ -38,6 +38,8 @@ export interface AnimalTag {
   readonly words: string;
   /** It is after her. */
   readonly strong: boolean;
+  /** It is another player's name (`scene/Names.ts`): the colour the game has given her, how big it is written, against a line about an animal, and how clearly it shows, 0..1. */
+  readonly player?: { readonly color: string; readonly size: number; readonly much: number };
 }
 
 export interface AnimalWatchOptions {

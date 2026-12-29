@@ -109,8 +109,8 @@ const STRONG: Asked = ['one Worker who dodges well, 49 points', [{ ...good, poin
 const BY_LUCK: Asked = ['a Juvenile alone runs at 8 signs of 10', [{ ...youngRuns, skill: 0.8 }]];
 
 /** All who are fought on the ground. How one is fought in her web is a study of its own (`webs.ts`). */
-type OnFoot = Exclude<HunterKey, 'black-widow'>;
-const ON_FOOT = HUNTER_KEYS.filter((key): key is OnFoot => key !== 'black-widow');
+type OnFoot = Exclude<HunterKey, 'black-widow' | 'orb-weaver' | 'cellar-spider'>;
+const ON_FOOT = HUNTER_KEYS.filter((key): key is OnFoot => MINDS[key].habits.hunts !== 'web');
 const ASKED: Readonly<Record<OnFoot, Questions>> = {
   [SPIDER]: {
     word: 'spider', group: TWO, few: ONE_GOOD, blow: 'bite', land: 'grassland',

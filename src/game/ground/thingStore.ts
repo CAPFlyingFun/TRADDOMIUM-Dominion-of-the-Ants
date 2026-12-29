@@ -24,6 +24,9 @@ export const LOW = 0.15;
 /** The sizes of things that can be climbed, and how far one sticks out of its square at the most, cm: by half its length. Grains are too low to matter. */
 const CLIMBED: readonly (readonly [size: number, sticksOut: number])[] = [[CRUMBS, 1.7], [BITS, 5]];
 
+/** cm from one place to the next along a stick, for whether it is in the way of something. */
+const ALONG = 0.7;
+
 const KINDS: readonly SurfaceKind[] = ['soil', 'sand', 'rock', 'plant', 'plant', 'wood', 'plant', 'leaf', 'leaf', 'leaf'];
 
 interface Held {
@@ -58,18 +61,32 @@ export class ThingStore {
 
   constructor(
     private readonly maker: ThingMaker,
-    /** What nature would have laid here isn't: something else is in its place. */
-    private readonly inTheWay: (size: number, wx: number, wz: number) => boolean = () => false,
+    /** What nature would have laid here isn't: something else is in its place. `reach`: so far round there it goes, cm. */
+    private readonly inTheWay: (size: number, wx: number, wz: number, reach: number) => boolean = () => false,
   ) {}
 
-  /** A square as nature lays it, less what is in the way of something. The rest keep their numbers, and so their names. */
+  /** A square as nature lays it, less what is in the way of something with any part of it. The rest keep their numbers, and so their names. */
   private make(size: number, ix: number, iz: number): SquareOfThings {
-    const square = this.maker.square(size, ix, iz), { data, form } = square;
-    for (let i = 0; i < square.count; i += 1) {
-      const o = i * STRIDE;
-      if (form[i] !== GONE && this.inTheWay(size, square.x + data[o + 9], square.z + data[o + 11])) leaveOut(square, i);
+    const square = this.maker.square(size, ix, iz);
+    for (let i = 0, many = 1; i < square.count; i += many) {
+      many = square.form[i] === GONE ? 1 : piecesFrom(square, i);
+      if (square.form[i] !== GONE && this.isInTheWay(size, square, i, many)) leaveOut(square, i);
     }
     return square;
+  }
+
+  /** Is any of the pieces of this thing? A stick begins at its thick end, and may reach a long way from there (a straw lay across the mouth of a nest). */
+  private isInTheWay(size: number, { x, z, data: d, form }: SquareOfThings, first: number, many: number): boolean {
+    for (let i = first; i < first + many; i += 1) {
+      const o = i * STRIDE, wx = x + d[o + 9], wz = z + d[o + 11];
+      if (form[i] !== STICK) {
+        if (this.inTheWay(size, wx, wz, Math.max(Math.hypot(d[o], d[o + 1], d[o + 2]), Math.hypot(d[o + 6], d[o + 7], d[o + 8])))) return true;
+        continue;
+      }
+      const thick = Math.hypot(d[o], d[o + 1], d[o + 2]), pieces = Math.max(1, Math.ceil(Math.hypot(d[o + 3], d[o + 5]) / ALONG));
+      for (let k = 0; k <= pieces; k += 1) if (this.inTheWay(size, wx + (d[o + 3] * k) / pieces, wz + (d[o + 5] * k) / pieces, thick)) return true;
+    }
+    return false;
   }
 
   has(size: number, ix: number, iz: number): boolean {
@@ -95,8 +112,8 @@ export class ThingStore {
   /** The thing of this name as nature made it, wherever it is now. Null: there is none, or it can't be lifted. */
   load(name: string): Load | null {
     const a = addressOf(name);
-    // Made afresh: in the square that is kept it may be left out.
-    return a === null ? null : loadOf(this.make(a.size, a.ix, a.iz), a.i, name);
+    // Made afresh, and nothing left out: somebody may have carried it off from where it is in the way by now.
+    return a === null ? null : loadOf(this.maker.square(a.size, a.ix, a.iz), a.i, name);
   }
 
   /** It isn't in its own place any more, or it is again. */

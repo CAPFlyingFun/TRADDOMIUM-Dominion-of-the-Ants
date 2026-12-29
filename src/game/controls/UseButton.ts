@@ -109,7 +109,8 @@ export class UseButton {
     element.classList.remove('is-empty', 'is-low', 'is-hot');
     element.dataset.use = '';
     element.dataset.verb = chance.verb;
-    element.dataset.state = chance.dim ? 'far' : 'ready';
+    // Dimmed with a ring, it only takes a while until she can again.
+    element.dataset.state = !chance.dim ? 'ready' : ring > 0 ? 'cooling' : 'far';
     this.icon.innerHTML = pictureOf(chance);
     this.word.textContent = WORDS[chance.verb];
     this.ring.style.setProperty('--left', `${(100 - (100 * ring) / STEPS).toFixed(1)}px`);

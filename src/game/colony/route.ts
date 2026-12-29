@@ -1,6 +1,9 @@
 /**
- * THE WAY A NESTMATE GOES, from where she is to where she wants to be: through the tunnels (`nest/ways.ts`) and over the ground
- * (`trail/path.ts`), in at a mouth and out at a mouth, and how far along it she is.
+ * THE WAY A NESTMATE GOES, from where she is to where she wants to be: through the nest over its floors, walls and ceilings (`nest/footways.ts`) and over the
+ * ground (`trail/path.ts`), in at a mouth and out at a mouth, and how far along it she is.
+ *
+ * All of it lies on what there is to stand on. Up to v3.0.89 it led across the opening of a mouth at the height the ground would have there if nobody had dug, and those who are
+ * moved along it hung in the air (Joshua, 2026-12-29).
  *
  * Near the player the way over the ground is felt out as a trail of scent is, round what stands in it. Farther off it is a line
  * on the ground: nobody sees her walk it. WHAT WAS TRODDEN IS USED AGAIN: the way out is the way home, and whoever sets out for the
@@ -9,14 +12,14 @@
  * Pure.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
+import { footwaysOf, type Footways, type Spot } from '../nest/footways';
 import type { NestPlan } from '../nest/plan';
 import { TrailPath, type PathWorld, type Place, type Step } from '../trail/path';
-import { set, v3, type Vec3 } from '../vec';
+import { dot, set, v3, type Vec3 } from '../vec';
+import { COLONY_NUMBERS } from './mind';
 
-/** cm. So far outside the rim of a mouth the way over the ground begins. */
-const OUTSIDE = 1.6;
-/** Two places this near to each other are the same one, cm. */
-const SAME = 5;
+/** Two places this near to each other are the same one, cm. By a mouth it has to be the very gate she comes to: the next one may be on the other side of the hole. */
+const SAME = 5, SAME_GATE = 0.3;
 /** So many ways are remembered. */
 const REMEMBERED = 14;
 /** From one place to the next on a line that nobody sees, cm. */
@@ -25,6 +28,18 @@ const FAR_STRIDE = 4;
 const REACH = 45;
 /** She is on to the next piece of the way this near to the end of one, cm. */
 const NEXT = 1.3;
+/** So far on along a way through the nest it is looked for where she is on it, cm; and so much farther off, cm, a step counts that looks another way than what she stands on, at a right angle to it. */
+const ON = 3.5, SIDE = 0.6;
+/** Cosine of how much what her way lies on may turn before she looks no farther along it: over the rim of a mouth and on along the ceiling is "back", seen from this side of it. */
+const BENDS = 0.35;
+/** How much longer than the straight line a way through a nest is, near enough, as long as it isn't known. */
+const WINDS = 1.7;
+
+/** How much farther one of them takes a ceiling for than a floor: each has a liking of her own, so that they don't all go in one line. */
+export const tasteOf = (n: number): number => {
+  const [least, most] = COLONY_NUMBERS.walls.taste;
+  return least + (most - least) * ((n * 0.618034) % 1);
+};
 
 const flat = (a: Vec3, b: WorldPoint): number => Math.hypot(a.x - b.wx, a.z - b.wz);
 
@@ -32,12 +47,12 @@ const flat = (a: Vec3, b: WorldPoint): number => Math.hypot(a.x - b.wx, a.z - b.
 export class Trodden {
   private readonly ways: TrailPath[] = [];
 
-  /** One that goes from here to there, or from there to here. */
-  find(from: WorldPoint, to: WorldPoint): TrailPath | null {
+  /** One that goes from here to there, or from there to here. `near`: how near to the one and to the other it has to come, cm. */
+  find(from: WorldPoint, to: WorldPoint, near: readonly [number, number] = [SAME, SAME]): TrailPath | null {
     for (const way of this.ways) {
       const { steps } = way, first = steps[0].at, last = steps[steps.length - 1].at;
-      if (flat(first, from) < SAME && flat(last, to) < SAME) return way;
-      if (flat(first, to) < SAME && flat(last, from) < SAME) return TrailPath.along(steps.map((s) => s.at).reverse());
+      if (flat(first, from) < near[0] && flat(last, to) < near[1]) return way;
+      if (flat(first, to) < near[1] && flat(last, from) < near[0]) return TrailPath.of([...steps].reverse());
     }
     return null;
   }
@@ -70,7 +85,8 @@ export interface Way {
   /** It leads over the ground here, and not through a tunnel or up something. */
   readonly onGround: boolean;
   grow(enough: () => boolean): boolean;
-  follow(at: Place): void;
+  /** `up`: the way up from what she is on there. */
+  follow(at: Place & { readonly up?: Vec3 }): void;
   ahead(cm: number): Step | null;
   move(cm: number, at: Vec3, up: Vec3, forward: Vec3): void;
 }
@@ -102,55 +118,71 @@ export class Route implements Way {
   private along = 0;
   /** She is off it by so much, cm. */
   off = 0;
+  /** It leads through the nest, and is still being looked for: about how long it will be, cm. */
+  private search: Generator<undefined, void> | null = null;
+  private readonly about: number = 0;
 
-  /** `inside`: whether each of them is in the nest. `felt`: round what stands in the way, and not only a line. */
-  constructor(from: Place, readonly to: Place, inside: { readonly from: boolean; readonly to: boolean }, felt: boolean, private readonly place: PathWorld, private readonly trodden: Trodden) {
-    const { nest } = place, here = ({ at, height }: Place): Vec3 => v3(at.wx - nest.at.wx, height - nest.base, at.wz - nest.at.wz);
-    if (inside.from && inside.to) this.within(from, to);
-    else if (!inside.from && !inside.to) this.over(from, to, felt);
-    else {
-      const [home, away] = inside.from ? [from, to] : [to, from], m = mouthBetween(nest.plan, here(home), here(away));
-      if (m === null) {
-        this.within(from, to);
+  /** `inside`: whether each of them is in the nest. `felt`: round what stands in the way, and not only a line. `taste`: how she likes a wall (`tasteOf`). */
+  constructor(from: Place, readonly to: Place, inside: { readonly from: boolean; readonly to: boolean }, felt: boolean, private readonly place: PathWorld, private readonly trodden: Trodden, taste = tasteOf(1)) {
+    const { nest, heightAt } = place, walks = footwaysOf(nest, heightAt), isIn = ({ at, height }: Place, is: boolean): boolean => is || walks.reaches(at.wx, height, at.wz);
+    const comes = isIn(from, inside.from), goes = isIn(to, inside.to);
+    if (!comes && !goes) {
+      this.over(from, to, felt);
+      return;
+    }
+    this.about = Math.hypot(to.at.wx - from.at.wx, to.height - from.height, to.at.wz - from.at.wz) * WINDS;
+    this.search = this.through(from, to, comes, goes, walks, felt, taste);
+  }
+
+  /** Over the walls of the nest, and where it goes out or in by the gate that makes the shortest way of it. */
+  private *through(from: Place, to: Place, comes: boolean, goes: boolean, walks: Footways, felt: boolean, taste: number): Generator<undefined, void> {
+    const { nest } = this.place, here = ({ at, height }: Place): Vec3 => v3(at.wx - nest.at.wx, height - nest.base, at.wz - nest.at.wz);
+    const within = (spots: readonly Spot[]): void => {
+      let along = 0;
+      const steps = spots.map(({ at, up }, i): Step => {
+        const was = spots[i - 1]?.at ?? at;
+        along += Math.hypot(at.x - was.x, at.y - was.y, at.z - was.z);
+        return { at: v3(nest.at.wx + at.x, nest.base + at.y, nest.at.wz + at.z), up, along };
+      });
+      this.legs.push({ path: TrailPath.of(steps), within: true, felt: true });
+    };
+    if (comes !== goes) {
+      const found = yield* walks.out(here(comes ? from : to), here(comes ? to : from), taste);
+      if (found !== null) {
+        const gate: Place = { at: walks.toWorld(found.gate.at), height: nest.base + found.gate.at.y };
+        if (comes) within(found.spots);
+        this.over(comes ? gate : from, comes ? to : gate, felt, comes ? 'from' : 'to');
+        if (!comes) within(found.spots.reverse());
         return;
       }
-      const mouth: Place = { at: world(nest.at.wx + m.at.x, nest.at.wz + m.at.z), height: nest.base + m.at.y }, l = Math.hypot(m.out.x, m.out.z) || 1, k = (m.radius + OUTSIDE) / l;
-      const at = world(mouth.at.wx + m.out.x * k, mouth.at.wz + m.out.z * k), rim: Place = { at, height: place.heightAt(at) };
-      if (inside.from) {
-        this.within(from, rim);
-        this.over(rim, to, felt);
-      } else {
-        this.over(from, rim, felt);
-        this.within(rim, to);
-      }
     }
+    within((yield* walks.between(here(from), here(to), taste)) ?? [{ at: here(from), up: v3(0, 1, 0) }, { at: here(to), up: v3(0, 1, 0) }]);
   }
 
-  private within(from: Place, to: Place): void {
-    this.legs.push({ path: TrailPath.within(from, to, this.place), within: true, felt: true });
-  }
-
-  private over(from: Place, to: Place, felt: boolean): void {
-    const known = this.trodden.find(from.at, to.at);
+  /** `gate`: which end of it is at a mouth of the nest. */
+  private over(from: Place, to: Place, felt: boolean, gate: 'from' | 'to' | null = null): void {
+    const known = this.trodden.find(from.at, to.at, [gate === 'from' ? SAME_GATE : SAME, gate === 'to' ? SAME_GATE : SAME]);
     if (known !== null) {
       this.legs.push({ path: known, within: false, felt: true });
       return;
     }
-    if (felt) {
-      this.legs.push({ path: TrailPath.outside(from, to, this.place), within: false, felt });
+    const { heightAt, nest } = this.place;
+    // Nobody is drawn across a hole, whether anybody looks or not.
+    if (felt || crosses(nest, from.at, to.at)) {
+      this.legs.push({ path: TrailPath.outside(from, to, this.place, gate === 'to'), within: false, felt: true });
       return;
     }
     const dx = to.at.wx - from.at.wx, dz = to.at.wz - from.at.wz, n = Math.max(1, Math.round(Math.hypot(dx, dz) / FAR_STRIDE)), line: Vec3[] = [];
     for (let i = 0; i <= n; i += 1) {
       const at = world(from.at.wx + (dx * i) / n, from.at.wz + (dz * i) / n);
-      line.push(v3(at.wx, this.place.heightAt(at), at.wz));
+      line.push(v3(at.wx, heightAt(at), at.wz));
     }
     this.legs.push({ path: TrailPath.along(line), within: false, felt });
   }
 
   /** The piece of it she is on leads through the nest. */
   get inNest(): boolean {
-    return this.legs[this.leg].within;
+    return this.search !== null || this.legs[this.leg].within;
   }
 
   get onGround(): boolean {
@@ -159,23 +191,26 @@ export class Route implements Way {
 
   /** What she is on is only a line, good for one nobody sees. */
   get isLine(): boolean {
-    return !this.legs[this.leg].felt;
+    return this.search === null && !this.legs[this.leg].felt;
   }
 
   /** She has come to the end of it. */
   get isOver(): boolean {
+    if (this.search !== null) return false;
     const { path } = this.legs[this.leg];
     return this.leg === this.legs.length - 1 && path.done && this.k >= path.steps.length - 1;
   }
 
   /** She has come as far as it has been felt out. */
   get isShort(): boolean {
+    if (this.search !== null) return true;
     const { path } = this.legs[this.leg];
     return !path.done && this.k >= path.steps.length - 2;
   }
 
   /** How far it still is, cm, as good as that can be told. */
   get left(): number {
+    if (this.search !== null) return this.about;
     let sum = 0;
     for (let i = this.leg; i < this.legs.length; i += 1) {
       const { path, within } = this.legs[i], last = path.steps[path.steps.length - 1];
@@ -188,6 +223,10 @@ export class Route implements Way {
 
   /** Feel out some more of it. False: there is nothing yet to go by. */
   grow(enough: () => boolean): boolean {
+    while (this.search !== null) {
+      if (this.search.next().done === true) this.search = null;
+      else if (enough()) return false;
+    }
     const { path, within, felt } = this.legs[this.leg];
     path.grow((path.steps[this.k]?.along ?? 0) + REACH, enough);
     if (path.done && !within && felt) this.trodden.add(path);
@@ -204,12 +243,12 @@ export class Route implements Way {
     return true;
   }
 
-  /** She goes by herself, and is here now: which step of it that is. */
-  follow({ at, height }: Place): void {
+  /** She goes by herself, and is here now: which step of it that is. In a nest a step on the other side of the soil may be nearer than her own way is. */
+  follow({ at, height, up }: Place & { readonly up?: Vec3 }): void {
     const { path: { steps, done }, within } = this.legs[this.leg];
     let best = this.k, least = Infinity;
-    for (let i = this.k; i < Math.min(steps.length, this.k + 9); i += 1) {
-      const s = steps[i].at, d = Math.hypot(s.x - at.wx, within ? s.y - height : 0, s.z - at.wz);
+    for (let i = this.k; i < steps.length && (i < this.k + 9 || (within && steps[i].along < this.along + ON)); i += 1) {
+      const s = steps[i].at, d = Math.hypot(s.x - at.wx, within ? s.y - height : 0, s.z - at.wz) + (within && up !== undefined ? (1 - dot(steps[i].up, up)) * SIDE : 0);
       // Of two that are as near the one farther on.
       if (d > least + 0.05) continue;
       least = Math.min(least, d);
@@ -224,11 +263,12 @@ export class Route implements Way {
   /** So many cm ahead of where she is on it. */
   ahead(cm: number): Step | null {
     let { leg, k } = this;
-    const from = this.legs[leg].path.steps[k]?.along ?? 0;
-    let far = from + cm;
+    // A step or two on she always looks, or she would stand in the corner for good.
+    const from = this.legs[leg].path.steps[k], next = k + 2, bends = (i: number, s: Step): boolean => (leg !== this.leg || i > next) && dot(s.up, from.up) < BENDS;
+    let far = (from?.along ?? 0) + cm;
     for (;;) {
-      const { steps, done } = this.legs[leg].path;
-      while (k < steps.length - 1 && steps[k].along < far) k += 1;
+      const { path: { steps, done }, within } = this.legs[leg];
+      while (k < steps.length - 1 && steps[k].along < far && !(within && bends(k + 1, steps[k + 1]))) k += 1;
       if (k < steps.length - 1 || !done || leg + 1 >= this.legs.length || this.legs[leg + 1].path.steps.length === 0) return steps[k] ?? null;
       far -= steps[k].along;
       if (far <= 0) return steps[k];
@@ -254,7 +294,16 @@ export class Route implements Way {
     const long = b.along - a.along, t = long > 0 ? Math.min(1, Math.max(0, (this.along - a.along) / long)) : 0;
     this.along = Math.min(this.along, b.along);
     set(at, a.at.x + (b.at.x - a.at.x) * t, a.at.y + (b.at.y - a.at.y) * t, a.at.z + (b.at.z - a.at.z) * t);
-    set(up, a.up.x, a.up.y, a.up.z);
+    set(up, a.up.x + (b.up.x - a.up.x) * t, a.up.y + (b.up.y - a.up.y) * t, a.up.z + (b.up.z - a.up.z) * t);
     if (long > 0) set(forward, b.at.x - a.at.x, b.at.y - a.at.y, b.at.z - a.at.z);
   }
+}
+
+/** Does the straight line from here to there lead over a mouth? */
+function crosses({ at, plan: { mouths } }: PathWorld['nest'], from: WorldPoint, to: WorldPoint): boolean {
+  const dx = to.wx - from.wx, dz = to.wz - from.wz, long = dx * dx + dz * dz;
+  return mouths.some((m) => {
+    const x = at.wx + m.at.x - from.wx, z = at.wz + m.at.z - from.wz, t = long > 0 ? Math.min(1, Math.max(0, (x * dx + z * dz) / long)) : 0;
+    return Math.hypot(dx * t - x, dz * t - z) < m.radius * 2;
+  });
 }

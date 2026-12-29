@@ -7,6 +7,8 @@
  * WITH HOW SHE IS AT THE BOTTOM (`isLow`), which is the Standard, they are his as well where the glass is wide enough for it (`HIS_LEAST`), from the layout he made of it in the game (`CAPFlyingFun`, 2026-12-27): `HIS`.
  * The older ones, which go with the panel in the corner, stand first.
  *
+ * THE CHAT'S BUTTON came when everybody had the rest as they like it (v3.0.90), so it is laid last and nothing makes way for it: it takes a free place, which is right under her portrait as a rule.
+ *
  * All of the glass counts. Only where the camera looks out and beyond the round corners there is none (`devices.ts`), and what would stand there, or where she
  * has put something else, moves out by as little as it takes. So on his phone, held the way he holds it, nothing moves but two pieces in the upper corners.
  *
@@ -64,6 +66,12 @@ const BY_PLATE = { x: 5, y: 5.6 } as const;
 const PORTRAIT = [[0, 11.98], [22.25, 0], [0, 35.93]] as const;
 /** What stands where the style sheet has it, as big as it is about, for whoever has put one of these down where something else is. */
 const LOOSE: Readonly<Record<string, Box>> = { compass: { w: 237, h: 52 }, place: { w: 150, h: 18 }, alert: { w: 220, h: 34 }, side: { w: 132, h: 40 } };
+
+/** The chat's button, as big across as it is drawn, points. Its number may stand a little beyond its edge, so it keeps `beyond` more to itself. */
+export const CHAT_ROUND = 38;
+const CHAT_AT = { from: 'left top', x: 29.1, y: 104, size: 1 } as const satisfies Placement, BEYOND = 8;
+/** What the style sheet has under her portrait or under her bars when a blow has left something with her, and where it puts what the game has to say of itself. */
+const AILS = { apart: 5, w: 170, h: 22 }, SIDE_AT = { left: 10, more: 4, top: 145 };
 
 /**
  * HOW SHE IS, AT THE BOTTOM (`isLow`), in the middle of the lower edge: health and stamina under one another, food and water in a circle to either side of them, her
@@ -181,12 +189,50 @@ export function holeSpots(hole: Missing['hole']): Spot[] {
 
 /** Where everything goes that this design says nothing about. `design`: one of today's (`renewed`). `edges`: what the phone's edges take, for the single buttons. */
 export function placesFor(design: Design, edges: Glass, missing: Missing, kit: Kit): UsualPlaces {
+  const all = laidOut(design, edges, missing, kit);
+  return { ...all, both: { ...all.both, chat: chatFor(design, all, edges, missing, kit) } };
+}
+
+/** The chat's button, when all the rest has its place: hers, the game's, on the ground and in the air. */
+function chatFor(design: Design, { both, ground, air }: UsualPlaces, edges: Glass, missing: Missing, { buttons, slots }: Kit): Placement {
+  const glass = whole(edges), { wide, high } = glass, isLowered = isLow(design, buttons), taken = holeSpots(missing.hole), laid: Places = { ...Object.fromEntries(Object.entries(both).map(([id, p]) => [id, middleOf(p)])), ...design.both };
+  const boxes: Readonly<Record<string, Box>> = { ...LOOSE, ...SAID, ...(isLowered ? LOW : {}), paces: PACES, hotbar: barBox(slots, design.looks?.hotbar?.upright === true) };
+  const lay = (p: Placement, box: Box, shape?: Spot['shape']): Spot => {
+    const spot = { ...pointOf(p, glass), w: box.w * p.size, h: box.h * p.size, ...(shape === undefined ? {} : { shape }) };
+    taken.push(spot);
+    return spot;
+  };
+  for (const [id, box] of Object.entries(boxes)) {
+    if (laid[id] === undefined || (id === 'hotbar' && buttons !== 'hotbar')) continue;
+    const { x, y, w, h } = lay(laid[id], box);
+    if (id === (isLowered ? 'vitals' : 'needs')) taken.push({ x: x - w / 2 + AILS.w / 2, y: y + h / 2 + AILS.apart + AILS.h / 2, w: AILS.w, h: AILS.h });
+    // The name of the page stands on it.
+    if (id === 'hotbar') taken.push({ x, y: y - 9, w, h: h + 18 });
+  }
+  const { stick } = laid, { hole } = missing;
+  if (stick !== undefined) {
+    const { x, y, w } = lay(stick, { w: STICK_WIDE, h: STICK_WIDE }, 'circle');
+    // Its padlock, as long as somebody holds it.
+    taken.push({ x, y: y - w * 0.775, w: w * 0.36, h: w * 0.36 });
+  }
+  if (laid.compass === undefined) taken.push({ x: wide / 2, y: 30, w: LOOSE.compass.w, h: 60 });
+  if (laid.place === undefined) taken.push({ x: wide / 2, y: 70, ...LOOSE.place });
+  if (laid.side === undefined) taken.push({ x: Math.max(SIDE_AT.left, hole !== null && hole.left < wide / 2 ? hole.right : 0) + SIDE_AT.more + LOOSE.side.w / 2, y: SIDE_AT.top + LOOSE.side.h / 2, ...LOOSE.side });
+  for (const mode of ['ground', 'air'] as const) for (const [id, p] of Object.entries({ ...(mode === 'ground' ? ground : air), ...design[mode] })) {
+    if (PAD[buttons][mode].includes(id)) lay(p, boxOf(id) ?? BUTTON[p.shape ?? 'circle'], boxOf(id) === undefined ? p.shape ?? 'circle' : undefined);
+  }
+  const want: Spot = { ...pointOf(CHAT_AT, glass), w: CHAT_ROUND + BEYOND, h: CHAT_ROUND + BEYOND, shape: 'circle' }, at = aside(want, taken, { left: 0, top: 0, right: wide, bottom: high }, APART, missing.round);
+  return at === want ? CHAT_AT : placed(at, CHAT_AT, glass);
+}
+
+/** All of them but the chat's button. */
+function laidOut(design: Design, edges: Glass, missing: Missing, kit: Kit): UsualPlaces {
   const { wide } = edges;
   if (design.free === true) return freely(design, edges, missing, kit);
   if (design.left === true) {
     // The other way round everything is the same, and then all of it is turned round again but what only says something.
     const { hole } = missing, turnedHole = hole === null ? null : { ...hole, left: wide - hole.right, right: wide - hole.left }, back = (places: Places): Places => Object.fromEntries(Object.entries(places).map(([id, p]) => [id, across(p)]));
-    const upright = placesFor({ ...design, left: undefined, ground: {}, air: {}, both: said(design.both) }, edges, missing, kit), mirror = mirrored(design), { both, ground, air } = placesFor({ ...mirror, both: { ...mirror.both, ...turnedSaid(upright.both, design.both) } }, { ...edges, left: edges.right, right: edges.left }, { ...missing, hole: turnedHole }, kit);
+    const upright = laidOut({ ...design, left: undefined, ground: {}, air: {}, both: said(design.both) }, edges, missing, kit), mirror = mirrored(design), { both, ground, air } = laidOut({ ...mirror, both: { ...mirror.both, ...turnedSaid(upright.both, design.both) } }, { ...edges, left: edges.right, right: edges.left }, { ...missing, hole: turnedHole }, kit);
     return { both: { ...upright.both, ...back(Object.fromEntries(Object.entries(both).filter(([id, p]) => p.edge === undefined && !(id in HIS_LOOSE)))) }, ground: back(ground), air: back(air) };
   }
   const glass = whole(edges), room: Room = { left: 0, top: 0, right: glass.wide, bottom: glass.high }, { buttons, slots, wings } = kit, hotbar = buttons === 'hotbar';
@@ -328,7 +374,7 @@ export function placesFor(design: Design, edges: Glass, missing: Missing, kit: K
  * Only her wings' button does, which may come long after.
  */
 function freely({ free: _, ...design }: Design, edges: Glass, missing: Missing, kit: Kit): UsualPlaces {
-  const still = placesFor({ ...design, both: {}, ground: {}, air: {} }, edges, missing, kit), glass = whole(edges), { wide: right, high: bottom } = glass, { hop, fly } = design.ground;
+  const still = laidOut({ ...design, both: {}, ground: {}, air: {} }, edges, missing, kit), glass = whole(edges), { wide: right, high: bottom } = glass, { hop, fly } = design.ground;
   // One button with two names is in one place until it is moved in the air as well.
   const plain = isLow(design, kit.buttons) && right >= HIS_LEAST ? { ...still, air: { ...still.air, ...(hop && { down: hop }), ...(fly && { up: fly }) } } : still;
   if (kit.buttons !== 'hotbar' || !kit.wings || design.ground.fly !== undefined) return plain;

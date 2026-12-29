@@ -22,7 +22,7 @@ export interface Hit {
 }
 
 /** What this attack of this one comes to, or null: it is none that fights back, or it knows no such attack. */
-export function hitOf(who: Being, attack: string): Hit | null {
+export function hitOf(who: Pick<Being, 'species' | 'level' | 'size' | 'wild'>, attack: string): Hit | null {
   const { species } = who;
   if (!isHunter(species) || !hasAttack(species, attack)) return null;
   const bite = statsOf(who).bite ?? 0;

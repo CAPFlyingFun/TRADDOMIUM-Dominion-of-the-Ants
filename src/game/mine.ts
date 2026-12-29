@@ -49,8 +49,9 @@ export interface MyDials {
   /** How little of a tilt is a whole one, %: left and right, and up and down. */
   readonly tiltSense: number;
   readonly pitchSense: number;
-  /** How loud the sounds of the island are, % (`sound/`). */
+  /** How loud the sounds of the island are, % (`sound/`), and how loud the sounds of what happens. */
   readonly ambience: number;
+  readonly effects: number;
   /** The crosshair (`aim/style.ts`): how big it is and how clearly it shows, %, and how thick its lines are and the dark edge round them, px. */
   readonly crossSize: number;
   readonly crossOpacity: number;
@@ -122,7 +123,15 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly foeHealth: boolean;
   /** The edge of the picture glows when she is struck, and a sign says from which side one is about to strike her that isn't in the picture (`controls/PerilView.ts`). */
   readonly hurtGlow: boolean;
+  /** Her own steps are heard, and what others near her do (`sound/Hearing.ts`). */
+  readonly footsteps: boolean;
+  readonly othersNear: boolean;
   readonly foeSign: boolean;
+  /** The chat in a room (`controls/ChatView.ts`): is its button there, does each line have its time, what comes up as a small message at the top, and is it said who comes and goes. */
+  readonly chatButton: boolean;
+  readonly chatTimes: boolean;
+  readonly chatNotice: ChatNotice;
+  readonly chatComings: boolean;
   /** Where the middle of the screen points, for her signals (`orders/`): is it shown? And how far behind her those who follow are to keep. */
   readonly crosshair: CrosshairShown;
   readonly followFar: FarId;
@@ -136,6 +145,10 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly tagName: boolean;
   readonly tagWeight: boolean;
   readonly tagFar: boolean;
+  /** How much she can lift by herself, on the plate with her name, and how many ants what is heavier takes, beside its weight. */
+  readonly carryLimit: boolean;
+  /** Is there a name over other players (`scene/Names.ts`)? */
+  readonly playerNames: boolean;
 }
 
 /** `target`: only while there is somebody or something on it. Whatever is picked here, the wheel goes for what is in the middle. */
@@ -144,6 +157,10 @@ export type CrosshairShown = (typeof CROSSHAIRS)[number]['id'];
 /** `near`: also round the one thing near her that is most worth it. `reach`: only round what a button would do something with now. */
 export const GLOWS = [{ id: 'near', label: 'Nearby' }, { id: 'reach', label: 'In reach only' }, { id: 'off', label: 'Off' }] as const;
 export type GlowShown = (typeof GLOWS)[number]['id'];
+
+/** Joshua, 2026-12-29: "maybe hide notifications by default". The number on the button counts whatever is picked here. */
+export const CHAT_NOTICES = [{ id: 'off', label: 'Off' }, { id: 'mentions', label: 'Only when I’m mentioned' }, { id: 'all', label: 'Every message' }] as const;
+export type ChatNotice = (typeof CHAT_NOTICES)[number]['id'];
 
 export const MAP_UPS = [{ id: 'north', label: 'North up' }, { id: 'heading', label: 'Track up' }] as const;
 export type MapUp = (typeof MAP_UPS)[number]['id'];
@@ -196,6 +213,7 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
   dial('tiltSense', 'Yaw, left and right', '%', 100, 30, 300, 10),
   dial('pitchSense', 'Pitch, up and down', '%', 100, 30, 300, 10),
   dial('ambience', 'Ambient sounds', '%', 70, 0, 100, 5),
+  dial('effects', 'Effects', '%', 70, 0, 100, 5),
   dial('crossSize', 'Size', '%', 100, 50, 200, 5),
   dial('crossOpacity', 'Opacity', '%', 65, 10, 100, 5),
   dial('crossLine', 'Line thickness', 'px', 2, 1, 5, 0.5),
@@ -207,10 +225,11 @@ export const MY_DIALS: readonly MyDial[] = Object.freeze([
 const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 
 export const MY_DEFAULTS: MySettings = Object.freeze({
-  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
+  ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'scout', blur: true, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, animalWords: false, controller: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
-  minimap: true, mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'ant', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false, hurtGlow: true, foeSign: true, crosshair: 'on', followFar: 'normal',
-  crossStyle: 'cross', crossColor: AMBER, crossTones: true, glow: 'near', glowColor: PALE_GOLD, tagName: true, tagWeight: true, tagFar: false,
+  minimap: true, mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'ant', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false, hurtGlow: true, footsteps: true, othersNear: true, foeSign: true, crosshair: 'on', followFar: 'normal',
+  chatButton: true, chatTimes: true, chatNotice: 'off', chatComings: true,
+  crossStyle: 'cross', crossColor: AMBER, crossTones: true, glow: 'near', glowColor: PALE_GOLD, tagName: true, tagWeight: true, tagFar: false, carryLimit: true, playerNames: true,
 });
 
 /** Anything at all turned into settings that are safe to use. */
@@ -250,10 +269,11 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (TOUCH_SHOWN.some((c) => c.id === from.touchShown)) out.touchShown = from.touchShown;
   if (BUTTON_SETS.some((c) => c.id === from.buttons)) out.buttons = from.buttons as Buttons;
   if (from.screen === 'auto' || SCREENS.some((d) => d.id === from.screen)) out.screen = from.screen as string;
-  for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth', 'hurtGlow', 'foeSign', 'crossTones', 'tagName', 'tagWeight', 'tagFar'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
+  for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth', 'hurtGlow', 'footsteps', 'othersNear', 'foeSign', 'chatButton', 'chatTimes', 'chatComings', 'crossTones', 'tagName', 'tagWeight', 'tagFar', 'carryLimit', 'playerNames'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
   for (const id of ['mapUp', 'bigUp'] as const) if (MAP_UPS.some((c) => c.id === from[id])) out[id] = from[id];
   for (const id of ['herSmall', 'herBig'] as const) if (HER_SHOWN.some((c) => c.id === from[id])) out[id] = from[id];
   if (MAP_SHAPES.some((c) => c.id === from.mapShape)) out.mapShape = from.mapShape;
+  if (CHAT_NOTICES.some((c) => c.id === from.chatNotice)) out.chatNotice = from.chatNotice;
   if (CROSSHAIRS.some((c) => c.id === from.crosshair)) out.crosshair = from.crosshair;
   if (CROSS_STYLES.some((c) => c.id === from.crossStyle)) out.crossStyle = from.crossStyle;
   if (GLOWS.some((c) => c.id === from.glow)) out.glow = from.glow;
@@ -264,20 +284,22 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
 }
 
 const KEY = 'dominion.mine';
+/** Up to v3.0.91 everybody began at March, and a pace was only written down if it was another one. Whoever has settings without a pace is from then, and goes on at the one she had. */
+const PACE_THEN: PaceId = 'march';
 
 function load(): MySettings {
   try {
     const kept = localStorage.getItem(KEY);
-    return informed(moved(kept === null ? MY_DEFAULTS : readMine(JSON.parse(kept))));
+    return informed(moved(kept === null ? MY_DEFAULTS : readMine({ pace: PACE_THEN, ...(JSON.parse(kept) as object | null) })));
   } catch {
     // Storage can be off, full or holding rubbish.
     return MY_DEFAULTS;
   }
 }
 
-/** Only what she changed: a default that is improved later still reaches everyone who left it alone. */
+/** Only what she changed: a default that is improved later still reaches everyone who left it alone. But the pace she has is hers, whatever others begin at. */
 function keep(now: MySettings): void {
-  const changed = Object.entries(now).filter(([id, v]) => (id === 'ownReach' ? Object.keys(v as object).length > 0 : v !== MY_DEFAULTS[id as keyof MySettings]));
+  const changed = Object.entries(now).filter(([id, v]) => id === 'pace' || (id === 'ownReach' ? Object.keys(v as object).length > 0 : v !== MY_DEFAULTS[id as keyof MySettings]));
   localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(changed)));
 }
 

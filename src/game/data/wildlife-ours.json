@@ -18,6 +18,8 @@
     "spider.huntsman": { "on": true, "game": "cane-spider", "setting": "wildCanes", "steepest": 38, "lengthMm": [17, 25, 34] },
     "spider.antmimic": { "on": true, "game": "ant-mimic", "setting": "wildMimics", "steepest": 38 },
     "spider.widow": { "on": true, "game": "black-widow", "setting": "wildWidows", "steepest": 38, "lengthMm": [8, 10.5, 13] },
+    "spider.orb": { "on": true, "game": "orb-weaver", "setting": "wildOrbs", "steepest": 38 },
+    "spider.cellar": { "on": true, "game": "cellar-spider", "setting": "wildCellars", "steepest": 38 },
     "bee.carpenter": { "lengthMm": [21, 23, 25] }
   }
 }

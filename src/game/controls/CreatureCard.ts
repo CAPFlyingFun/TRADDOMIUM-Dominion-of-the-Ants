@@ -2,7 +2,7 @@
  * THE CARD OF SOMEBODY SHE LOOKS AT CLOSELY (`inspect/`): beside the picture, while she goes on walking and looking about. What stands on it is worked out elsewhere (`inspect/cards.ts`), and where it stands
  * in `cardSpot.ts`. This only draws it, and writes to the page only what has changed.
  *
- * ALL OF IT IS ONE BUTTON of the thumbs' own (`Controls.ts` hears it): a tap puts it away, and a finger that slides on it turns the view or has the stick, as if it weren't there.
+ * ALL OF IT BUT TRACK IS ONE BUTTON of the thumbs' own (`Controls.ts` hears it): a tap puts it away, and a finger that slides on it turns the view or has the stick, as if it weren't there.
  */
 import type { Card, RowIcon } from '../inspect/contract';
 import type { Looking } from '../inspect/Looking';
@@ -10,7 +10,7 @@ import { cardSpot, isClear, type CardRoom } from './cardSpot';
 import { ICONS } from './icons';
 
 /** What the words under the crosshair are pressed as, and the card. */
-export const LOOK = 'look-closer', CARD = 'look-card';
+export const LOOK = 'look-closer', CARD = 'look-card', TRACK = 'look-track';
 
 const PICTURES: Readonly<Record<RowIcon, string>> = { size: ICONS.ruler, points: ICONS.points, keeps: ICONS.passive, defends: ICONS.defensive, hunts: ICONS.aggressive, can: ICONS.bite, later: ICONS.bond, doing: ICONS.ant, told: ICONS.signal };
 /** A place is looked for for a card at least so high, points, and so much less of one without the line about its kind: it grows when she gets to know more, and is to stay where it is then. */
@@ -30,6 +30,8 @@ export class CreatureCard {
   readonly element = make('div', 'creature');
   private readonly name = make('b', 'creature-name');
   private readonly beside = make('i', 'creature-beside');
+  /** Marks that one, wherever it goes, on the compass and the maps. */
+  private readonly track = make('span', 'creature-track');
   private readonly level = make('span', 'creature-level');
   private readonly what = make('span', 'creature-what');
   private readonly health = make('span', 'creature-health');
@@ -59,12 +61,16 @@ export class CreatureCard {
     element.setAttribute('aria-label', 'Close');
     head.append(this.name, this.beside);
     head.insertAdjacentHTML('beforeend', `<em>${ICONS.close}</em>`);
+    this.track.dataset.button = TRACK;
+    this.track.setAttribute('role', 'button');
+    head.append(this.track);
     track.append(this.bar);
     this.health.innerHTML = ICONS.heart;
     this.health.append(track, this.points);
     // In one line with her level as long as there is room for it.
     under.append(this.level, this.what, this.health);
     this.lastLine.innerHTML = ICONS.sense;
+    this.lastLine.hidden = true;
     line.append(this.feels);
     this.lastLine.append(this.lastWords, line);
     element.append(head, under, this.rows, this.lastLine, this.says);
@@ -76,7 +82,7 @@ export class CreatureCard {
   }
 
   /** Once a frame. `still`: something else has the screen. `room`: what there is to stand beside, asked only when it is needed. */
-  show({ card, whom, known, gone, felt }: Looking, still: boolean, room: () => CardRoom): void {
+  show({ card, whom, known, gone, felt, marked }: Looking, still: boolean, room: () => CardRoom): void {
     const { element } = this, there = card !== null && whom !== null && !still;
     if (element.hidden === there) element.hidden = !there;
     if (card === null || whom === null || still) return;
@@ -88,6 +94,12 @@ export class CreatureCard {
       this.lastLine.hidden = last === '';
       this.lastLine.classList.toggle('is-gone', gone !== '');
       fits = false;
+    }
+    const tracks = whom.sort === 'web' ? '' : marked ? 'Tracked' : 'Track';
+    if (tracks !== this.track.textContent) {
+      this.track.textContent = tracks;
+      this.track.hidden = tracks === '';
+      this.track.classList.toggle('is-on', marked);
     }
     if (filled !== this.filled) this.feels.style.transform = `scaleX(${filled})`;
     Object.assign(this, { card, of, last, filled, moved: false });

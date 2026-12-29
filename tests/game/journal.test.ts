@@ -38,11 +38,16 @@ describe('the journal', () => {
     expect(rows(open)['first-drink'].seeks).toEqual({ sort: 'water', of: ['spring', 'dew'] });
     expect(rows(open)['sweet-discovery'].seeks).toEqual({ sort: 'food', of: ['nectar', 'sap', 'honeydew', 'store'] });
     expect(rows(open)['stock-the-nursery'].seeks).toEqual({ sort: 'seed', nest: 'n:0' });
+    // What there is to do first at home leads to what that nest has in its own store.
+    const home = rows(having([['home-water', 0, 'open'], ['home-meal', 0, 'open']]));
+    expect([home['home-water'].seeks, home['home-meal'].seeks]).toEqual([{ sort: 'water', of: ['pool'], nest: 'n:0' }, { sort: 'food', of: ['store'], nest: 'n:0' }]);
     // In the tutorial anthill only its lessons are hers, and they lead to its rooms. On a visit they pay nothing.
     const lesson = (id: string, school: Profile['school'], more: Partial<Profile> = {}) => journalOf({ ...having([['above-the-grass', 0, 'open']]), school, ...more }, 'n:0').quests.find((q) => q.id === id), state = (id: string) => [{ id, revision: 1, nest: 'n:1', done: 0, status: 'open' as const, counted: [] }];
     expect(lesson('above-the-grass', NEW_SCHOOLING)).toBeUndefined();
     expect(lesson('first-steps', NEW_SCHOOLING, { quests: state('first-steps') })).toMatchObject({ intro: true, xp: 10, seeks: { sort: 'place', nest: 'n:1', what: 'Food store' } });
     expect(lesson('first-steps', { ...BEFORE, state: 'in' }, { visit: state('first-steps') })).toMatchObject({ intro: true, xp: 0 });
+    // Two of them are done wherever she stands.
+    for (const id of ['five-speeds', 'catch-your-breath']) expect(lesson(id, NEW_SCHOOLING, { quests: state(id) })).toMatchObject({ intro: true, xp: 10, seeks: null });
     // Nothing any more, once it is done.
     expect(rows(having([['stock-the-nursery', 3, 'done']]))['stock-the-nursery']).toMatchObject({ seeks: null, done: 3 });
     // A plant that has gone from the catalog is no reason to fall over.

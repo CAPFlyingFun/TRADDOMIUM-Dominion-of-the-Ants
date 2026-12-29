@@ -5,9 +5,9 @@
  * Things said many times a second are a few bytes, laid out at the bottom.
  *
  *   phone → host   hello · settings · who · grab · drop · ask · rest · try · bye     + claim, ping
- *                  walks · for · call · answer · order · done                                       + mates, guards
+ *                  walks · for · call · answer · order · done · say                                 + mates, guards
  *   host → phone   welcome · room · regions · things · thing · life · profile · wake · happened · sources · source · wild · web · no · sorry
- *                  mates · called · answer · obeyed · guards                                  + view, correction, clock, mates seen, guards seen
+ *                  mates · called · answer · obeyed · guards · said · unsaid                  + view, correction, clock, mates seen, guards seen
  *
  * A claim is what a phone SAYS about its own ant. The host decides.
  *
@@ -33,13 +33,14 @@
 import { isAbilityId, type AbilityId } from '../abilities/table';
 import { ANT_KIND_IDS, isAntKindId, type AntKindId } from '../ants/kinds';
 import { isSpeciesId, type SpeciesId } from '../ants/species';
+import { readChatLine, safeWords, type ChatLine } from '../chat/contract';
 import { ACTIVITIES, COLONY, isMate, type Call, type CallNow, type MateReport, type MateState } from '../colony/contract';
 import { readMate } from '../colony/readMate';
 import { type GuardReport, type GuardSeen, type GuardState, isGuard, MOST_GUARDS } from '../guard/contract';
 import { readGuardState } from '../guard/Escort';
 import { readCommand, readObeyed, type Command, type Obeyed } from '../orders/contract';
 import { newWirePose, POSE_BYTES, readPose, writePose, type WirePose } from './pose';
-import { readHold, readPlaceSpot, readThing, type ThingState, type WireHold, type WireSpot } from './things';
+import { readGoes, readHold, readPlaceSpot, readThing, type ThingState, type WireGoes, type WireHold, type WireSpot } from './things';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { addressOf } from '../ground/thingName';
 import { readCarcass, type Left } from '../harvest/carcass';
@@ -48,8 +49,12 @@ import { readSource, type SourceState } from '../forage/Stock';
 import { readAsk, readHappened, type Ask, type Happened } from '../life/happenings';
 import { HIGHEST_LEVEL, readLife, type Life } from '../life/life';
 import { sortOf } from '../life/names';
+import { readAllRecruited, type Recruited } from '../life/recruited';
+import { readAllTrusting } from '../tame/book';
+import { isOwnName, type Trusting } from '../tame/contract';
 import { isSchool } from '../school/contract';
 import { readProfile, type Profile } from '../quest/profile';
+import { CHAT } from '../settings';
 import { NO_TRAVEL, type NoTravel } from '../travel/contract';
 import type { Seat } from '../wild/contract';
 import { readWebState, type WebState } from '../webs/state';
@@ -58,7 +63,7 @@ import { regionOf } from '../world/regions';
 import { v3, type Vec3 } from '../vec';
 
 /** Raise this when an older phone and a newer host would misunderstand each other. */
-export const PROTOCOL = 19;
+export const PROTOCOL = 20;
 
 /** Claims a phone sends each second while its ant is moving. */
 export const CLAIM_HZ = 15;
@@ -154,8 +159,8 @@ export type PhoneMessage =
   | { readonly kind: 'who' }
   /** She has closed her jaws on this, and holds it so. */
   | { readonly kind: 'grab'; readonly name: string; readonly hold: WireHold }
-  /** She lets go of what she has: here, or (without `at`) where it lies, because she never had it off the ground. */
-  | { readonly kind: 'drop'; readonly at?: WireSpot }
+  /** She lets go of what she has: here, or (without `at`) where it lies, because she never had it off the ground. `goes`: it falls from there, and went so fast. Then her phone says later where it came to rest (`rests` in `Ask`). */
+  | { readonly kind: 'drop'; readonly at?: WireSpot; readonly goes?: WireGoes }
   | { readonly kind: 'ask'; readonly ask: Ask }
   /** The menu is open, or the game has been put away: until she is back, nothing of hers runs out, and she doesn't grow. */
   | { readonly kind: 'rest'; readonly on: boolean }
@@ -171,6 +176,8 @@ export type PhoneMessage =
   /** She tells others what to do (`orders/`). And whoever walks one of them says that the order of this number is done; `strays`: she who was to stay was left too far behind. */
   | { readonly kind: 'order'; readonly command: Command }
   | { readonly kind: 'done'; readonly who: string; readonly no: number; readonly strays?: true }
+  /** She says something to everybody in the room (`chat/`). */
+  | { readonly kind: 'say'; readonly text: string }
   | { readonly kind: 'bye' };
 
 /** What a nestmate does through the host, as a player would. */
@@ -206,6 +213,9 @@ export type HostMessage =
   | { readonly kind: 'source'; readonly source: SourceState }
   /** What has happened to wild animals (`wild/`): all of it, in parts, after a welcome, and then whatever changes. Whoever isn't named is as in the beginning. */
   | { readonly kind: 'wild'; readonly seats: readonly Seat[] }
+  /** To one player alone (`tame/`): how far she is with some of the wild ones, all of them after a welcome; one without a single meal trusts her no more, or is hers. And how it is with some of the animals that are hers, and those that no longer are. */
+  | { readonly kind: 'trusts'; readonly trusts: readonly Trusting[] }
+  | { readonly kind: 'hers'; readonly hers: readonly Recruited[]; readonly gone?: readonly string[] }
   /** How it is with a spider's web (`webs/state.ts`): each that isn't whole after a welcome, and then whichever has changed. One with nothing torn is whole again, if somebody lives in it. */
   | { readonly kind: 'web'; readonly web: WebState }
   /**
@@ -222,6 +232,9 @@ export type HostMessage =
   | { readonly kind: 'obeyed'; readonly obeyed: Obeyed }
   /** To the player they go with: all her guardians. */
   | { readonly kind: 'guards'; readonly guards: readonly GuardState[] }
+  /** What was said in the room, to everybody in it. `before`: the last of it from before she came in, in parts after a welcome. And to whoever wanted to say something and may not: why, and what it was. */
+  | { readonly kind: 'said'; readonly lines: readonly ChatLine[]; readonly before?: true }
+  | { readonly kind: 'unsaid'; readonly words: string; readonly text: string }
   | { readonly kind: 'sorry'; readonly why: SorryReason; readonly words: string };
 
 type Loose = Readonly<Record<string, unknown>>;
@@ -268,8 +281,9 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
     }
     case 'drop': {
       if (raw.at === undefined) return { kind: 'drop' };
+      const goes = raw.goes === undefined ? null : readGoes(raw.goes);
       const at = readPlaceSpot(raw.at);
-      return at === null ? null : { kind: 'drop', at };
+      return at === null || (raw.goes !== undefined && goes === null) ? null : { kind: 'drop', at, ...(goes === null ? {} : { goes }) };
     }
     case 'ask': {
       const ask = readAsk(raw.ask);
@@ -298,7 +312,11 @@ export function readPhoneMessage(raw: unknown): PhoneMessage | null {
       return command === null ? null : { kind: 'order', command };
     }
     case 'done':
-      return (isMate(raw.who) || isGuard(raw.who)) && isNumber(raw.no) ? { kind: 'done', who: raw.who as string, no: raw.no, ...(raw.strays === true ? { strays: true as const } : {}) } : null;
+      return (isMate(raw.who) || isGuard(raw.who) || isOwnName(raw.who)) && isNumber(raw.no) ? { kind: 'done', who: raw.who as string, no: raw.no, ...(raw.strays === true ? { strays: true as const } : {}) } : null;
+    case 'say': {
+      const text = safeWords(raw.text);
+      return text === '' ? null : { kind: 'say', text };
+    }
     case 'who':
     case 'bye':
       return { kind: raw.kind };
@@ -397,6 +415,10 @@ export function readHostMessage(raw: unknown): HostMessage | null {
     }
     case 'wild':
       return Array.isArray(raw.seats) ? { kind: 'wild', seats: raw.seats.slice(0, SEATS_AT_ONCE).map(readSeat).filter((s) => s !== null) } : null;
+    case 'trusts':
+      return Array.isArray(raw.trusts) ? { kind: 'trusts', trusts: readAllTrusting(raw.trusts) } : null;
+    case 'hers':
+      return Array.isArray(raw.hers) ? { kind: 'hers', hers: readAllRecruited(raw.hers), ...(Array.isArray(raw.gone) ? { gone: raw.gone.filter(isOwnName) } : {}) } : null;
     case 'web': {
       const web = readWebState(raw.web);
       return web === null ? null : { kind: 'web', web };
@@ -419,6 +441,10 @@ export function readHostMessage(raw: unknown): HostMessage | null {
     }
     case 'guards':
       return Array.isArray(raw.guards) ? { kind: 'guards', guards: raw.guards.slice(0, MOST_GUARDS).map(readGuardState).filter((g) => g !== null) } : null;
+    case 'said':
+      return Array.isArray(raw.lines) ? { kind: 'said', lines: raw.lines.slice(0, CHAT.kept).map(readChatLine).filter((l) => l !== null), ...(raw.before === true ? { before: true as const } : {}) } : null;
+    case 'unsaid':
+      return typeof raw.words === 'string' ? { kind: 'unsaid', words: raw.words.slice(0, 120), text: safeWords(raw.text) } : null;
     case 'sorry':
       return { kind: 'sorry', why: raw.why as SorryReason, words: typeof raw.words === 'string' ? raw.words : '' };
     default:

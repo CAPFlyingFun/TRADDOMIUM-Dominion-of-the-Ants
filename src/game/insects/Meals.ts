@@ -10,6 +10,10 @@
  * WHOEVER WAKES UP OVER A MEAL, because the clockwork says that it was eating while nobody looked, is set down at something to eat near its own place, and so is everybody at something dead who would have come to it. So there are flies on a
  * dead worm already when she comes back to it. Nobody is ever set down before her eyes.
  *
+ * WHAT SHE GIVES ONE OF THEM (`tame/`): a fly out of her mouth, and an aphid is stroked. As long as that takes it stays as it sits, and nothing about her startles it as long as she keeps still. Who has startled one is known here for each of
+ * them, for a fright that is her doing, or that of somebody who goes with her, counts against her (`moodOf`).
+ * AND AFTER A GOOD MEAL it knows her, for as long as it takes until it begins to forget her (`FORGETS` in `tame/trust.ts`): as long as she goes gently she doesn't startle it any more, however near she comes. Whoever rushes still does.
+ *
  * A WORM is up at night and in the rain, and eats of a dead leaf that it can crawl to, or else what lies right before it. An aphid sits on what it drinks and asks for nothing.
  *
  * THE NUMBERS are in `data/insects.json`. `finds`: so many cm off one of them smells or sees that. And `meals`: with so much less hunger it eats what it likes best (`sooner`, a share of what makes it look for food), and it is full at so much of
@@ -19,18 +23,20 @@
  * Pure.
  */
 import tuning from '../data/insects.json';
-import { ALARM_FLEES_AT } from '../../engine/creatures/intent';
-import { CREATURE_SPECIES, type WildCreatureId } from '../../engine/creatures/species';
+import { ALARM_FLEES_AT, contactMmOf, LOOM } from '../../engine/creatures/intent';
+import { CREATURE_SPECIES, unitsOfMm, type WildCreatureId } from '../../engine/creatures/species';
 import type { CreatureState } from '../../engine/creatures/state';
 import type { Disturbance } from '../../engine/creatures/world';
 import { distance, world, type WorldPoint } from '../../engine/world/coords';
 import type { CellResources, ResourceSite } from '../../engine/world/ecology/resources';
 import { cellAt } from '../../engine/world/objects/cells';
 import { stableHash } from '../../engine/world/random';
+import type { Mood } from '../tame/contract';
+import { FORGETS } from '../tame/trust';
 import type { Told } from '../wildlife/clock';
-import { habitsFor, isFood, KNOWN, likes, type FoodWord, type Habits } from '../wildlife/habits';
+import { GIFTS, habitsFor, isFood, KNOWN, likes, type FoodWord, type Habits } from '../wildlife/habits';
 import { placeAt, type Larder, type Place } from '../wildlife/larder';
-import { FINDS, SITTING } from './wild';
+import { FINDS, SITTING, WILD, type Passer } from './wild';
 
 const RULES = Object.freeze(tuning.meals);
 
@@ -48,6 +54,8 @@ export interface MealsOptions {
   readonly larder: Pick<Larder, 'nearest' | 'scrap' | 'dead' | 'again' | 'knows'>;
   /** Whoever they shy at, just now. The first of them is her. */
   readonly passers: () => readonly Disturbance[];
+  /** And those of them who are ants, as they are, in the same order: she, and everybody after her. */
+  readonly folk: () => readonly Passer[];
   /** How high the bare ground is there, cm. */
   readonly groundAt: (at: WorldPoint) => number;
   /** Nobody goes there: it belongs to a nest. */
@@ -64,6 +72,8 @@ interface Eater {
   readonly habits: Habits;
   readonly finds: Readonly<Partial<Record<FoodWord, number>>>;
   hunger: number;
+  /** So much of its hunger it has eaten away by itself so far, 1 being all of it. What somebody has given it isn't in there. */
+  ate: number;
   /** It has begun, and isn't full yet. */
   eats: boolean;
   /** It has only just woken up over a meal, and that was of this. */
@@ -77,6 +87,25 @@ interface Eater {
   looks: number;
   /** When it was about last (`seconds`). */
   when: number;
+  /** Where it was in the last frame, and how startled. And when she or somebody who goes with her has startled it last (`seconds`). */
+  was: WorldPoint;
+  high: number;
+  alarm: number;
+  shied: number;
+  /** She gives it something just now. */
+  served: Served | null;
+  /** When she gave it something last that it had to the end (`seconds`), and how it sat in the last frame, for one that knows her. */
+  fed: number;
+  sits: Sitting | null;
+}
+
+/** All there is to say of how one sits. */
+type Sitting = Pick<CreatureState, 'at' | 'height' | 'heading' | 'up' | 'hostId' | 'behaviour' | 'behaviourS' | 'behaviourUntilS' | 'pitch'>;
+
+/** How one sits while she gives it something, and for how long yet, s. */
+interface Served extends Pick<CreatureState, 'at' | 'height' | 'up' | 'hostId'> {
+  left: number;
+  heading: number;
 }
 
 const SALT = 0x6_1d60, ASK = Object.freeze({ stays: 0, spot: 1, soon: 2, shies: 3, kinds: 4 });
@@ -94,10 +123,14 @@ const KEPT = 400;
 const REACH = Math.max(...Object.entries(FINDS.housefly).map(([what, cm]) => (what === 'carrion' ? 0 : cm)));
 /** Nearer to her than this nobody is set down who has only just woken up, cm. */
 const UNSEEN = 100;
+/** Whoever comes nearer to a fly than this it feels, cm, however slowly she comes. */
+const FEELS = unitsOfMm(contactMmOf(WILD.housefly) ?? WILD.housefly.senses.alarmMm);
 const NO_SITES: readonly ResourceSite[] = Object.freeze([]);
 const ANY = (): boolean => true;
 
 const between = ([a, b]: readonly number[], t: number): number => a + (b - a) * t;
+const sittingOf = ({ at, height, heading, up, hostId, behaviour, behaviourS, behaviourUntilS, pitch }: Readonly<CreatureState>): Sitting | null =>
+  (SITTING.has(behaviour) ? { at, height, heading, up, hostId, behaviour, behaviourS, behaviourUntilS, pitch } : null);
 const comesDown = ({ behaviour }: CreatureState): boolean => behaviour === 'hover' || behaviour === 'land';
 const turned = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
@@ -162,8 +195,16 @@ export class Meals {
       if (e === null) continue;
       const { hunger: { lasts, seeks, takes } } = e.habits, isAir = c.species === 'housefly';
       e.when = this.seconds;
+      const isServed = this.isServed(c, e, dt);
+      if (!isServed) this.bears(c, e);
+      e.was = c.at;
+      e.high = c.height;
+      e.alarm = c.alarm;
+      if (isServed) continue;
       if (c.behaviour === 'feed') {
-        e.hunger = Math.max(0, e.hunger - dt / takes);
+        const was = e.hunger;
+        e.hunger = Math.max(0, was - dt / takes);
+        e.ate += was - e.hunger;
         e.eats = true;
       } else e.hunger = Math.min(1, e.hunger + dt / (lasts * 60));
       if (e.hunger <= seeks * RULES.done) e.eats = false;
@@ -224,6 +265,116 @@ export class Meals {
       e.shooed = null;
     }
     e.sat = c.hostId !== null && (sits || comesDown(c)) ? at : null;
+  }
+
+  // ---- What she gives them (`tame/`) ----------------------------------------------------------
+
+  /** How one of them is just now, but for where its mouth is, or null: that isn't one of those she could give anything. */
+  moodOf(c: Readonly<CreatureState>): Omit<Mood, 'at'> | null {
+    const e = c.species === 'earthworm' || c.tier === 'far' ? null : this.eaterOf(c);
+    return e === null ? null : { calm: SITTING.has(c.behaviour) && c.alarm < ALARM_FLEES_AT, fright: this.seconds - e.shied };
+  }
+
+  /** She holds something out to it, or strokes it, for so long from now on, s. False: not just now. */
+  offers(c: CreatureState, seconds: number): boolean {
+    const e = this.eaterOf(c);
+    if (e === null || this.moodOf(c)?.calm !== true) return false;
+    const { at, height, heading, up, hostId } = c;
+    e.served = { at, height, heading, up, hostId, left: seconds + GIFTS.lingers };
+    return true;
+  }
+
+  /** That is over, and so much of its hunger is gone, 0..1. It sits there for a while yet. */
+  had(c: CreatureState, fills: number): void {
+    const e = this.eaterOf(c);
+    if (e === null) return;
+    const { served } = e;
+    e.served = null;
+    if (fills > 0) e.fed = this.seconds;
+    e.hunger = Math.max(0, e.hunger - fills);
+    e.eats = false;
+    if (served === null) return;
+    c.behaviour = 'idle';
+    c.behaviourS = 0;
+    c.behaviourUntilS = between(WILD[c.species as WildCreatureId].flight?.perchS ?? [0, 0], this.roll(c, e, ASK.soon));
+    e.sits = sittingOf(c);
+  }
+
+  /** It knows her, and she goes gently. */
+  private bearsHer({ fed }: Eater): boolean {
+    return this.seconds - fed <= FORGETS.after * 60 && (this.options.folk()[0]?.speed ?? Infinity) < GIFTS.gently;
+  }
+
+  /** It has felt nobody but her, and that is no reason to be startled: it sits there as it did. */
+  private bears(c: CreatureState, e: Eater): void {
+    if (e.sits !== null && c.alarm >= 1 && e.alarm < 1 && this.bearsHer(e) && this.startledBy(e) === 0) Object.assign(c, e.sits, { target: null, alarm: 0 });
+    e.sits = this.seconds - e.fed > FORGETS.after * 60 ? null : sittingOf(c);
+  }
+
+  /** She gives it something, and it stays as it sits. It is off if anybody startles it, but she, or whoever goes with her, only does if she moves. */
+  private isServed(c: CreatureState, e: Eater, dt: number): boolean {
+    const { served } = e, folk = this.options.folk(), by = c.alarm >= 1 && e.alarm < 1 ? this.startledBy(e) : null, isHers = by === 0 || (by !== null && folk[by]?.isHers === true), isStill = isHers && served !== null && folk[by].speed < GIFTS.still;
+    if (isHers && !isStill && !(served === null && by === 0 && this.bearsHer(e))) e.shied = this.seconds;
+    if (served === null) return false;
+    if ((served.left -= dt) <= 0 || (by !== null && !isStill)) {
+      e.served = null;
+      return false;
+    }
+    const her = folk[0]?.at, { at, height, up, hostId } = served;
+    // An aphid stays as it hangs there, and so does whoever sits lengthwise on something.
+    if (her !== undefined && hostId === null && c.species === 'housefly') {
+      const turn = turned(served.heading, Math.atan2(her.wx - at.wx, her.wz - at.wz));
+      served.heading += Math.max(-GIFTS.faces * dt, Math.min(GIFTS.faces * dt, turn));
+    }
+    Object.assign(c, { at, height, up, hostId, heading: served.heading, pitch: 0, target: null, alarm: 0 });
+    if (c.behaviour !== 'feed') {
+      c.behaviour = 'feed';
+      c.behaviourS = 0;
+    }
+    // It thinks of nothing else meanwhile.
+    c.behaviourUntilS = c.behaviourS + 1;
+    return true;
+  }
+
+  /** Who has startled it just now, by her number among those they shy at: of all it feels the nearest, as the engine has it (`senseAlarm`). Null: nobody can say. */
+  private startledBy({ was, high }: Eater): number | null {
+    let by: number | null = null, least = Infinity;
+    this.options.passers().forEach(({ at, height, radius }, i) => {
+      const far = Math.hypot(at.wx - was.wx, height - high, at.wz - was.wz);
+      if (far >= least || (far > FEELS + radius && radius <= LOOM * far)) return;
+      by = i;
+      least = far;
+    });
+    return by;
+  }
+
+  // ---- Those that are hers (`companions/`) ------------------------------------------------------
+
+  /** One that is hers is here from now on, so hungry, 0..1. */
+  begins(c: Readonly<CreatureState>, hunger: number): void {
+    const e = this.eaterOf(c);
+    if (e === null) return;
+    e.hunger = Math.min(1, Math.max(0, hunger));
+    e.eats = false;
+  }
+
+  /** So much it has eaten away of its hunger by itself since it is here. */
+  ateOf(c: Readonly<CreatureState>): number {
+    return this.eaters.get(c.id)?.ate ?? 0;
+  }
+
+  /** Somebody gives it something just now, and it stays as it sits. */
+  isAtTable(c: Readonly<CreatureState>): boolean {
+    return this.eaters.get(c.id)?.served != null;
+  }
+
+  /** Where one goes for something to eat that nobody thinks for but whoever asks here. From now on that place is taken. Null: it isn't hungry enough for what there is, or there is nothing. */
+  seeks(c: CreatureState): Place | null {
+    const e = this.eaterOf(c), place = e === null ? null : this.goesFor(c, e);
+    if (e === null || place === null) return null;
+    e.eats = true;
+    this.hold(place);
+    return place;
   }
 
   // ---- Waking up ------------------------------------------------------------------------------
@@ -360,8 +511,8 @@ export class Meals {
 
   /** How hungry it is, and what it eats or sits at. */
   tells(c: Readonly<CreatureState>): Meal {
-    const e = this.eaterOf(c), place = this.placeOf(c), eats = c.behaviour === 'feed', sits = c.behaviour === 'idle' || c.behaviour === 'rest';
-    return { hunger: e?.hunger ?? c.hunger, what: place !== null && (eats || sits) ? place.what : eats ? e?.of ?? null : null, of: place !== null && (eats || sits) ? place.of : null };
+    const e = this.eaterOf(c), isServed = e !== null && e.served !== null, place = isServed ? null : this.placeOf(c), eats = c.behaviour === 'feed', sits = c.behaviour === 'idle' || c.behaviour === 'rest';
+    return { hunger: e?.hunger ?? c.hunger, what: place !== null && (eats || sits) ? place.what : eats && !isServed ? e?.of ?? null : null, of: place !== null && (eats || sits) ? place.of : null };
   }
 
   private eaterOf(c: Readonly<CreatureState>): Eater | null {
@@ -371,7 +522,7 @@ export class Meals {
     if (finds === null || habits === null) return null;
     // Until somebody says otherwise it is as hungry as the engine laid it out, by its own measure.
     const of = (Object.keys(habits.eats) as FoodWord[]).find((what) => what === 'litter') ?? (Object.keys(habits.eats)[0] as FoodWord);
-    const e: Eater = { habits, finds, hunger: Math.min(1, (c.hunger / CREATURE_SPECIES[c.species].needs.feedAt) * habits.hunger.seeks), eats: false, wakes: null, sat: null, shooed: null, of, looks: 0, when: this.seconds };
+    const e: Eater = { habits, finds, hunger: Math.min(1, (c.hunger / CREATURE_SPECIES[c.species].needs.feedAt) * habits.hunger.seeks), ate: 0, eats: false, wakes: null, sat: null, shooed: null, of, looks: 0, when: this.seconds, was: c.at, high: c.height, alarm: 0, shied: -Infinity, served: null, fed: -Infinity, sits: null };
     this.eaters.set(c.id, e);
     return e;
   }

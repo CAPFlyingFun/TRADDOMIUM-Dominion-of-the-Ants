@@ -33,7 +33,9 @@ export const reachedWords = ({ title, next }: Pick<MilestoneRow, 'title' | 'next
 export function newsOf(before: Journal, now: Journal): readonly News[] {
   const out: News[] = [];
   for (const q of now.quests) {
-    if (q.finished && before.quests.some((b) => b.id === q.id && !b.finished)) out.push({ words: q.title, gain: q.xp > 0 ? `+${q.xp} XP` : '' });
+    const was = before.quests.find((b) => b.id === q.id);
+    // A lesson can be learned before anybody has asked for it.
+    if (q.finished && (was === undefined ? q.intro : !was.finished)) out.push({ words: q.title, gain: q.xp > 0 ? `+${q.xp} XP` : '' });
   }
   for (const m of now.milestones) {
     const was = before.milestones.find((b) => b.id === m.id);

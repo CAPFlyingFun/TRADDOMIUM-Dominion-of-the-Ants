@@ -8,7 +8,8 @@ import { seesNothing, type Line, type Seen, type Target } from '../../src/game/a
 import { Highlight, type Grabs, type HighlightFrame, type Tastes } from '../../src/game/aim/Highlight';
 import { Sight, type Close } from '../../src/game/aim/Sight';
 import { AMBER, clearness, CROSS_STYLES, crossSvg, PALE_GOLD, readColor, TONES, toneOf } from '../../src/game/aim/style';
-import { farWords, tagWords, weightWords } from '../../src/game/aim/words';
+import { antsFor } from '../../src/game/carry/weight';
+import { heavyWords, limitWords, farWords, tagWords, weightWords } from '../../src/game/aim/words';
 import { newBody } from '../../src/game/ants/body';
 import { bodyLength } from '../../src/game/ants/kinds';
 import { findReach } from '../../src/game/carry/reach';
@@ -19,12 +20,12 @@ import { Crosshair } from '../../src/game/controls/Crosshair';
 import { Hud } from '../../src/game/controls/Hud';
 import type { Offer } from '../../src/game/forage/offers';
 import { GroundShape } from '../../src/game/ground/shape';
-import { inward, loadOf, nearestOn, outward, type Load } from '../../src/game/ground/load';
+import { inward, loadOf, nearestOn, outward, type Load, type Place } from '../../src/game/ground/load';
 import type { Shine } from '../../src/game/ground/MovedView';
 import type { SurfaceHit, SurfaceWorld } from '../../src/game/ground/surface';
 import { nameOf, spanOf } from '../../src/game/ground/thingName';
 import { ThingStore } from '../../src/game/ground/thingStore';
-import { BALL, BITS, CRUMBS, GRAINS, LOOK, STICK, ThingMaker } from '../../src/game/ground/things';
+import { BALL, BITS, CRUMBS, GRAINS, LOOK, STICK, STRIDE, ThingMaker } from '../../src/game/ground/things';
 import { MineBox, MY_DEFAULTS, readMine, type MySettings } from '../../src/game/mine';
 import { ORDERS } from '../../src/game/orders/contract';
 import { forOrders, Pointer, type PointerFrame, type PointerOptions } from '../../src/game/scene/Pointer';
@@ -255,11 +256,11 @@ function cameraAt(eye: Vec3, to: Vec3): THREE.PerspectiveCamera {
 
 describe('what the world writes down for everybody', () => {
   const body = newBody('worker', world(0, 0), 0), empties = new Set<string>();
-  let offers: Offer[], pointer: Pointer, wall: Parameters<typeof ground>[0], fighting: string, insects: object | null, beasts: object | null;
-  const nothing = { lying: new Map(), has: () => false, square: () => { throw new Error('nothing is laid out here'); } };
+  let offers: Offer[], pointer: Pointer, wall: Parameters<typeof ground>[0], fighting: string, insects: object | null, beasts: object | null, carries: string | null, strong = true;
+  const nothing = { lying: new Map<string, { load: Load; at: Place }>(), has: () => false, square: () => { throw new Error('nothing is laid out here'); } };
   const link = {
     me: 'a1', others: () => [], guardsAbout: () => [], matesAbout: () => [], settings: { now: DEFAULT_SETTINGS }, status: { state: 'solo' }, things: new Map(), worldMs: () => 0, order: vi.fn(),
-    stock: { has: (name: string) => !empties.has(name) }, wild: new Wilds(),
+    stock: { has: (name: string) => !empties.has(name) }, wild: new Wilds(), hers: { now: [], of: () => null },
   };
   /** The crosshair is so far down the screen: the camera looks past her, so that it is on the ground at `z`. */
   const frame = (z: number, more: Partial<PointerFrame> = {}): PointerFrame => {
@@ -276,17 +277,41 @@ describe('what the world writes down for everybody', () => {
     offers = [];
     wall = null;
     fighting = '';
-    insects = beasts = null;
+    strong = true;
+    insects = beasts = carries = null;
     body.height = 0.1;
     Object.assign(body.forward, v3(0, 0, 1));
     const surface: SurfaceWorld = { groundAt: () => 0, waterAt: () => null, nearest: (at, height, out) => ground(wall).nearest(at, height, out) };
     const options = {
       link, scene: new THREE.Scene(), colony: { allies: () => [], ants: () => [], site: { at: world(0, 0) } }, guards: { allies: () => [], ants: () => [] }, detail: { lying: nothing }, forage: { offers: () => offers },
-      loads: { lifts: () => true, wantsSeed: false }, surface, get insects() { return insects; }, get beasts() { return beasts; }, fight: () => ({ foeName: fighting, hunt: null }), dead: () => [],
+      loads: {
+        lifts: () => strong, wantsSeed: false, canAsk: false, helpers: [],
+        liftingOf: (load: Load | null) => (load === null ? null : { name: load.name, mg: load.mg, has: 0, needs: 2, held: false, food: false, up: false, load, place: load.home }),
+      }, surface, get insects() { return insects; }, get beasts() { return beasts; }, fight: () => ({ foeName: fighting, hunt: null }), dead: () => [], companions: { allies: () => [], get carries() { return carries; } },
     };
     pointer = new Pointer(options as unknown as PointerOptions);
   });
   afterEach(() => pointer.dispose());
+
+  it('what lies where the crosshair is can be carried with help, however heavy it is for her alone', () => {
+    const home = { wx: 0, height: 0.3, wz: 6, up: v3(0, 1, 0), forward: v3(0, 0, 1) }, pieces = new Float32Array(STRIDE);
+    pieces.set([0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3]);
+    const stone = { name: '1.0.0.4', look: LOOK.stone, form: BALL, forms: new Uint8Array([BALL]), pieces, points: new Float32Array(0), mg: 90, size: 0.3, home } as unknown as Load;
+    nothing.lying.set(stone.name, { load: stone, at: home });
+    const { signals } = cockpit;
+    // Too heavy for her, it is part of the ground to everything else, and what the order to carry is about.
+    strong = false;
+    pointer.update(frame(6));
+    expect([signals.live?.sort, signals.load]).toEqual(['spot', { name: stone.name, title: 'Pebble', at: v3(0, 0.3, 6), mg: 90, has: 0, needs: 2, held: false, food: false, up: false }]);
+    // Beside it there is nothing; nor is there while she can give no signals.
+    pointer.update(frame(9));
+    expect(signals.load).toBeNull();
+    pointer.update(frame(6));
+    expect(signals.load?.name).toBe(stone.name);
+    pointer.update(frame(6, { signals: false }));
+    expect(signals.load).toBeNull();
+    nothing.lying.clear();
+  });
 
   it('is what the crosshair is on, how it is toward her, and the one thing near her', () => {
     offers = [drop('s:dew:1', 0, 3), drop('s:dew:2', 2.5, 3)];
@@ -368,6 +393,28 @@ describe('what the world writes down for everybody', () => {
       expect([signals.target?.title, signals.whyNot('attack')]).toEqual([sees.on!.title, no]);
       signals.close();
     }
+  });
+
+  it('says of one that is hers what she calls it, that it is hers, and nothing at all while it is in her jaws', () => {
+    const { sees } = cockpit;
+    insects = { about: [{ id: 'o:3', species: 'aphid', at: world(0, 3), height: 0, lengthMm: 6 }], worms: { jointsOf: () => null, led: new Map() } };
+    link.hers.of = () => ({ name: 'Drop' }) as never;
+    pointer.update(frame(3));
+    expect(sees.on).toMatchObject({ sort: 'insect', name: 'o:3', title: 'Drop', stance: 'friend', foe: 'Drop is yours' });
+    carries = 'o:3';
+    pointer.update(frame(3));
+    expect(sees.on?.sort).toBe('spot');
+    link.hers.of = () => null;
+  });
+
+  it('says of what is too heavy for her alone how many ants it takes, also where nobody is there to help, and lights nothing for that', () => {
+    expect([antsFor(10, 10), antsFor(10.1, 10), antsFor(66, 18.7), antsFor(1, 0)]).toEqual([1, 2, 4, Infinity]);
+    const loose = { title: 'Pebble', mg: 66, needs: 4 }, tags = { tagName: true, tagWeight: true, tagFar: false, carryLimit: true };
+    expect([tagWords(loose, 3, tags), heavyWords(loose, tags)]).toEqual(['Pebble · 66 mg · needs 4', '66 mg · needs 4']);
+    expect([tagWords(loose, 3, { ...tags, carryLimit: false }), heavyWords(loose, { ...tags, carryLimit: false })]).toEqual(['Pebble · 66 mg', '']);
+    expect([tagWords({ title: 'Seed', mg: 3.1 }, 3, tags), heavyWords({ mg: 3.1 }, tags), heavyWords(loose, { ...tags, tagWeight: false })]).toEqual(['Seed · 3.1 mg', '', 'needs 4']);
+    // Never more than she really can.
+    expect([limitWords(18.97), limitWords(9.99), limitWords(3.64)]).toEqual(['Carry 18 mg', 'Carry 9.9 mg', 'Carry 3.6 mg']);
   });
 
   it('looks less often while nothing moves', () => {
@@ -517,6 +564,12 @@ describe('what stands on the screen', () => {
     clock += 300;
     show(seed);
     expect(words()).toBe('Seed · 2.0 mg');
+    show({ ...seed, name: '1.0.0.2', title: 'Pebble', mg: 66, needs: 4 });
+    clock += 300;
+    show({ ...seed, name: '1.0.0.2', title: 'Pebble', mg: 66, needs: 4 });
+    expect([words(), cross.element.querySelector('em')?.textContent]).toEqual(['Pebble · 66 mg · needs 4', '66 mg · needs 4']);
+    show({ ...seed, name: '1.0.0.2', title: 'Pebble', mg: 66, needs: 4 }, { carryLimit: false });
+    expect([words(), cross.element.querySelector('em')]).toEqual(['Pebble · 66 mg', null]);
     show(worm);
     expect(words()).toBe('Earthworm');
     expect(new THREE.Color(strokes.style.color).getHexString()).toBe(TONES.foe.slice(1));
@@ -578,9 +631,11 @@ describe('its page in Settings', () => {
   });
 
   it('puts the one or the other back as it was, and nothing else', () => {
+    for (const label of ['Carry limit', 'Names of players']) (rows(label)[0].querySelector('[role="switch"]') as HTMLElement).click();
+    expect(new MineBox().now).toMatchObject({ carryLimit: false, playerNames: false });
     mine.change({ crossStyle: 'dot', crossSize: 180, crossColor: '#ffffff', crosshair: 'off', glow: 'off', tagName: false, glowFar: 12, stick: 'floating', fov: 80 });
     press(rows('Crosshair')[0], 'Reset to Default');
-    expect(mine.now).toMatchObject({ crossStyle: 'cross', crossSize: 100, crossColor: AMBER, crosshair: 'on', glow: 'off', tagName: false, glowFar: 12, stick: 'floating', fov: 80 });
+    expect(mine.now).toMatchObject({ carryLimit: true, playerNames: true, crossStyle: 'cross', crossSize: 100, crossColor: AMBER, crosshair: 'on', glow: 'off', tagName: false, glowFar: 12, stick: 'floating', fov: 80 });
     press(rows('Highlights')[0], 'Reset to Default');
     expect(mine.now).toMatchObject({ glow: 'near', tagName: true, glowFar: 7, stick: 'floating', fov: 80 });
   });

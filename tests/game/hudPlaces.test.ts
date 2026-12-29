@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUTTON, PAD, pointOf, STICK_WIDE, whole, type Design, type Placement } from '../../src/game/controls/design';
 import { findScreen, missingOf, SCREENS, screenOf, type Missing, type Screen } from '../../src/game/controls/devices';
 import type { Glass } from '../../src/game/controls/glass';
-import { barBox, boxOf, holeSpots, middleOf, PACES, placesFor, type Kit, type Usual, type UsualPlaces } from '../../src/game/controls/places';
+import { barBox, boxOf, CHAT_ROUND, holeSpots, middleOf, PACES, placesFor, type Kit, type Usual, type UsualPlaces } from '../../src/game/controls/places';
 import { inside, onTop, type Spot } from '../../src/game/controls/room';
 
 const NOTHING: Design = { name: '', both: {}, ground: {}, air: {} };
@@ -19,7 +19,7 @@ function all({ both, ...parts }: UsualPlaces, mode: 'ground' | 'air', glass: Gla
   const at = (id: string, p: Placement, box?: { w: number; h: number }): Spot & { id: string } => ({ id, ...pointOf(p, whole(glass)), w: (box ?? BUTTON[p.shape ?? 'circle']).w * p.size, h: (box ?? BUTTON[p.shape ?? 'circle']).h * p.size, ...(box === undefined ? { shape: p.shape ?? 'circle' } : {}) });
   const boxes: Record<string, { w: number; h: number }> = { hotbar: barBox(slots, upright), paces: PACES, needs: { w: 388, h: 34 }, growth: { w: 302, h: 18 }, place: { w: 150, h: 18 }, side: { w: 132, h: 40 } };
   return [
-    ...Object.entries(both).map(([id, p]: [string, Usual]) => (id === 'stick' ? { ...at(id, p, { w: STICK_WIDE, h: STICK_WIDE }), shape: 'circle' as const } : at(id, middleOf(p), p.edge ?? boxes[id]))),
+    ...Object.entries(both).map(([id, p]: [string, Usual]) => (id === 'stick' || id === 'chat' ? { ...at(id, p, id === 'chat' ? { w: CHAT_ROUND, h: CHAT_ROUND } : { w: STICK_WIDE, h: STICK_WIDE }), shape: 'circle' as const } : at(id, middleOf(p), p.edge ?? boxes[id]))),
     ...PAD[buttons][mode].filter((id) => wings || !['fly', 'up', 'land'].includes(id)).map((id) => at(id, parts[mode][id], boxOf(id))),
   ];
 }
@@ -104,6 +104,7 @@ describe('on Joshua’s phone', () => {
       [
         [
           "quests",
+          "chat",
         ],
         [
           "fly",
@@ -135,6 +136,30 @@ describe('once she has moved something herself', () => {
     expect(moved.air.up).toEqual(moved.ground.fly);
     expect(onTop({ ...pointOf(moved.ground.fly, whole(glass)), w: 85.8, h: 74.25, shape: 'hexagon-flat' }, { ...pointOf(usual, whole(glass)), w: 85.8, h: 74.25, shape: 'hexagon-flat' })).toBe(false);
     expect(placesFor({ ...NOTHING, free: true }, glass, missing, kit)).toEqual(placesFor(NOTHING, glass, missing, kit));
+  });
+});
+
+describe('the chat’s button, which came when everybody had the rest as they like it', () => {
+  const at = (p: Placement, glass: Glass): number[] => Object.values(pointOf(p, whole(glass))).map(Math.round), round = (p: Placement, glass: Glass): Spot => ({ ...pointOf(p, whole(glass)), w: CHAT_ROUND * p.size, h: CHAT_ROUND * p.size, shape: 'circle' });
+  const SMALL = screenOf('iphone-se')!, put = (from: Placement['from'], x: number, y: number, size = 1): Placement => ({ from, x, y, size });
+  it('stands under her portrait, on his phone and on the smallest', () => {
+    for (const [s, where] of [[PLUS, [29, 110]], [SMALL, [29, 104]]] as const) for (const left of [undefined, true] as const) expect(at(placesFor({ ...NOTHING, left }, glassOf(s), missingIn(s, 'left'), TOUCH).both.chat, glassOf(s))).toEqual(where);
+  });
+  it('moves nothing, wherever it is: a design with it has everything else where one without it has it', () => {
+    for (const s of [PLUS, SMALL]) for (const more of [{}, { left: true as const }, { looks: { needs: { corner: true as const } } }, { free: true as const, both: { map: put('left top', 80, 120) } }, { both: { stick: put('left bottom', 150, 120, 0.9) }, ground: { hop: put('right bottom', 90, 120) } }]) {
+      const glass = glassOf(s), missing = missingIn(s, 'left'), plain = { ...NOTHING, ...more } as Design, { both: { chat: _, ...both }, ...parts } = placesFor(plain, glass, missing, TOUCH);
+      const { both: { chat: __, ...same }, ...theSame } = placesFor({ ...plain, both: { ...plain.both, chat: put('right bottom', 100, 100, 2) } }, glass, missing, TOUCH);
+      expect([same, theSame]).toEqual([both, parts]);
+    }
+  });
+  it('finds a free place in a layout from before it, whatever she has put where it would stand', () => {
+    for (const s of [PLUS, SMALL]) for (const free of [undefined, true] as const) {
+      const glass = glassOf(s), missing = missingIn(s, 'left'), hers = { map: put('left top', 80, 120), view: put('left top', 200, 110), quests: put('left middle', 90, 20) }, now = placesFor({ ...NOTHING, free, both: hers }, glass, missing, TOUCH), chat = round(now.both.chat, glass);
+      const others = all({ ...now, both: { ...Object.fromEntries(Object.entries(now.both).filter(([id]) => id !== 'chat')), ...hers } }, 'ground', glass, TOUCH);
+      const map: Spot = { ...pointOf(hers.map, whole(glass)), w: 130.4, h: 104.9 };
+      for (const o of [...others.filter((o) => !(o.id in hers)), map]) expect(onTop(chat, o, 0.2), `${s.id} ${'id' in o ? String(o.id) : 'map'}`).toBe(false);
+      expect(inside(chat, { left: 0, top: 0, right: glass.wide, bottom: glass.high })).toEqual(chat);
+    }
   });
 });
 

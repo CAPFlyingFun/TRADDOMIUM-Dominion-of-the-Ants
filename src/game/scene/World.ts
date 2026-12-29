@@ -21,18 +21,21 @@ import { AntView, prepareAnt, prepareOthers, type JawWork } from '../ants/AntVie
 import { CrowdDetail, fadeReach, isBefore } from '../ants/crowd';
 import { arrive } from '../ants/arrive';
 import { newBody, poseOf, STILL, type AntBody } from '../ants/body';
-import { ANT_KIND_IDS, ANT_KINDS, type AntKindId, bodyLength, flightSpeedOf, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
+import { ANT_KIND_IDS, ANT_KINDS, type AntKindId, bodyLength, flightSpeedOf, type Living, sprintSpeedOf, topSpeedOf } from '../ants/kinds';
 import { allowedSpeed, easyPace, levelAt, levelOf, PACES } from '../ants/paces';
 import { isFlying, stepAnt } from '../ants/motion';
 import { notesOf } from '../ants/notes';
 import { tire } from '../ants/stamina';
 import { Highlight } from '../aim/Highlight';
 import { Loads } from '../carry/Loads';
+import type { Gauge } from '../carry/team';
+import { mostFor } from '../carry/weight';
 import { Colony } from '../colony/Colony';
 import { COLONY, isMate, QUIET, type CallNow } from '../colony/contract';
 import { dangerNear, type Danger } from '../colony/danger';
 import { COLONY_NUMBERS } from '../colony/mind';
-import { AnimalWatch } from '../dev/AnimalWatch';
+import { Companions } from '../companions/Companions';
+import { AnimalWatch, type AnimalTag } from '../dev/AnimalWatch';
 import { Helpers } from '../dev/Helpers';
 import { AntCamera } from '../controls/AntCamera';
 import { Controls } from '../controls/Controls';
@@ -78,13 +81,15 @@ import { Carcasses } from '../harvest/Carcasses';
 import { isPiece } from '../harvest/contract';
 import { Forage } from '../forage/Forage';
 import type { Offer } from '../forage/offers';
-import { placesOf, type Aim } from '../guide/aims';
+import { farTo, placesOf, type Aim } from '../guide/aims';
 import { Guide, nameOfFood, type Prey } from '../guide/Guide';
+import { Near } from '../guide/Near';
 import { MarkView } from '../guide/MarkView';
 import { isHunter } from '../hunters/acts';
 import { Beasts, type BeastsOptions } from '../hunters/Beasts';
 import type { HunterKey } from '../hunters/contract';
 import { Hunters } from '../hunters/Hunters';
+import type { HunterSeat } from '../hunters/mind/contract';
 import { seatsBy } from '../hunters/mind/lairs';
 import { Insects, type InsectsOptions } from '../insects/Insects';
 import type { WebFacts } from '../inspect/contract';
@@ -109,18 +114,23 @@ import type { Journal, QuestRow } from '../quest/view';
 import type { SchoolNow } from '../controls/SchoolCard';
 import { asks, isThrough as hasLearnedAll } from '../quest/quests';
 import { isIn, isVisiting, type SchoolWay } from '../school/contract';
+import { Legs } from '../school/Legs';
 import { HUSK_NAME, Practice } from '../school/Practice';
 import { homeWords } from '../ui/placeNames';
 import { WayFinder } from '../ui/ways';
-import { GUIDE, INSECT_DETAIL, type SettingId, type WorldSettings } from '../settings';
+import { GUIDE, INSECT_DETAIL, OTHERS, type SettingId, type WorldSettings } from '../settings';
 import type { Buried } from '../senses/contract';
 import { Beds } from '../sound/Beds';
-import { insideAt, mixAt, nightAt } from '../sound/ambience';
+import { mixAt, nightAt } from '../sound/ambience';
 import { hears } from '../sound/heard';
+import { Hearing, wantsOf } from '../sound/Hearing';
+import { isInRoom } from '../sound/nestSound';
 import { sound } from '../sound/Sound';
 import { NestWays } from '../nest/ways';
 import { ORDERS } from '../orders/contract';
 import { wordsOf } from '../orders/rules';
+import { isOwnName } from '../tame/contract';
+import { eatersOf, type Eaters } from '../tame/eaters';
 import type { PathWorld } from '../trail/path';
 import { Trails } from '../trail/Trails';
 import { TrailView } from '../trail/TrailView';
@@ -158,6 +168,9 @@ import { territoryAt, territoryName } from '../world/grid';
 import { Island } from '../world/Island';
 import { clockText, gameHour } from '../world/time';
 import { drawEach } from './drawEach';
+import { Feeding } from './Feeding';
+import { eyeOf, isInView, Names } from './Names';
+import { Whereabouts } from './Whereabouts';
 import { Inspector } from './Inspector';
 import { InWeb, isFriend } from './InWeb';
 import { Perils } from './Perils';
@@ -213,6 +226,9 @@ const PICTURES_WAIT = 4000, HOUSEHOLD_WAIT = 15_000;
 const RAISES = 0.085;
 /** Seconds between two times she listens to what the place sounds like. */
 const LISTENS = 0.25;
+const NO_ANIMALS: readonly never[] = Object.freeze([]), NO_BEASTS = NO_ANIMALS;
+/** In a nest she looks from so high over her feet, cm, whether there is a wall before something. */
+const LOOKS_FROM = 0.5;
 /** Slower than this over the ground, cm/s, she is going nowhere. */
 const STANDS = 0.1;
 /** Higher than this over the ground, cm, none of it is right before her eyes. */
@@ -235,6 +251,8 @@ const look_ = new THREE.Vector3(), NO_WEBS: readonly Hung[] = [], NO_LINES: read
 const CARDS_WAIT = 4;
 /** So long after a call, s, whoever helps does so because she was called; and so near, cm, a nestmate in a web is one she can call them to. */
 const CALLED_FOR = 45, FRIENDS = 60;
+/** Seconds between two looks for something to hunt. */
+const PREY_EVERY = 0.5;
 /** The host is told once more after so long, s, that she is at a quest. */
 const TAKES_AGAIN = 5;
 /** Those who live in a nest, as they are fetched and drawn. */
@@ -249,9 +267,14 @@ const NOT_IN_HERE = 'Not in the tutorial anthill';
 
 const NOWHERE: readonly Aim[] = [];
 const NO_WORDS: readonly string[] = [];
+const NO_QUESTS: readonly QuestRow[] = [];
 const NO_OFFERS: readonly Offer[] = [];
 const NOBODY: readonly Buried[] = [];
 const NO_THREATS: readonly Threat[] = [];
+const NO_SEATS: readonly HunterSeat[] = [];
+/** cm: whoever is nearer to her than this is in the way of an animal of hers that looks for a place beside her. */
+const FELLOWS = 25;
+const MOUTH = new THREE.Matrix4();
 
 interface Other {
   readonly view: AntView;
@@ -291,8 +314,9 @@ export class World {
   private school: SchoolNow | null = null;
   /** s since she called for help. */
   private called = Infinity;
-  /** Her jaws on the husks there. */
+  /** Her jaws on the husks there, and her legs. */
   private readonly practice: Practice;
+  private readonly legs: Legs;
   private readonly journalFrom: { profile: Profile | null; home: string | null; here: Here | null } = { profile: null, home: null, here: null };
   /** Which quests stood on her screen when the host was last told that she is at them, those that come again by name, whatever their order, and how long ago that is, s. */
   private readonly taken: { pinned: readonly QuestRow[]; names: string; age: number } = { pinned: [], names: '', age: 0 };
@@ -300,6 +324,11 @@ export class World {
   private readonly ways = new WayFinder();
   /** Where the nearest of what her quests ask for is, and the marks over it. */
   private readonly guide: Guide;
+  /** Which of her first quests she has come near to. */
+  private readonly near = new Near(
+    (quest) => this.guide.nearTo(this.body, quest, this.options.link.settings.now),
+    ({ at, height }) => !this.home.hasIn(this.body) || isInView(this.surface, v3(this.body.at.wx, this.body.height + LOOKS_FROM, this.body.at.wz), v3(at.wx, height + LOOKS_FROM, at.wz), LOOKS_FROM * 3),
+  );
   private readonly guideMarks: MarkView;
   /** The trails of scent that lead to it, and the ways through the nest they were laid along last. */
   private readonly trails = new Trails(() => this.trailGround, (aim) => this.fight?.trailOf(aim) ?? null);
@@ -329,6 +358,10 @@ export class World {
   private readonly clockwork: Clockwork;
   /** Those that fight back, and what their blows leave with her. */
   private readonly perils: Perils | null;
+  /** The animals that are hers. */
+  private readonly companions: Companions | null;
+  /** All of them who take something from her, by name (`tame/eaters.ts`). */
+  readonly eaters: Eaters;
   /** The spiders' webs near her, whoever is in one of them, and she herself. As wild animals are only in worlds of one's own, so are they. */
   readonly spinners: Spinners | null;
   readonly snares: Snares | null;
@@ -359,6 +392,8 @@ export class World {
   private readonly offObeyed: () => void;
   /** What she points at, and who hears her (`orders/`). */
   private readonly pointer: Pointer;
+  /** Whom she is winning over, and what is hers and hungry (`tame/`). */
+  private readonly feeding: Feeding;
   private readonly highlight: Highlight;
   /** Whom she looks at closely (`inspect/`). */
   private readonly inspector: Inspector;
@@ -366,6 +401,9 @@ export class World {
   private readonly sensing: Sensing;
   /** What is said over the animals near her (Settings → DEV). Null: there are none in a room. */
   private readonly watch: AnimalWatch | null;
+  /** The names over other players, and where those are whom she has marked. */
+  private readonly names = new Names(() => this.surface);
+  private readonly whereabouts: Whereabouts;
   private readonly offMine: () => void;
   private readonly offSettings: () => void;
   private readonly blur: SpeedBlur;
@@ -379,6 +417,8 @@ export class World {
   /** What she hears of the island, and seconds until somebody listens again. */
   private readonly beds: Beds;
   private listens = 0;
+  /** And of what happens in it (`sound/Hearing.ts`). */
+  readonly hearing: Hearing;
   /** Where a locked ant is headed, whether she was locked last frame, and whether she has flown since she last stood on something. */
   private readonly course = new Course();
   private wasLocked = false;
@@ -470,12 +510,14 @@ export class World {
   private constructor(private readonly options: WorldOptions, readonly island: Island, look: GroundLook, mine: MineBox, readonly pictures: Pictures) {
     this.mine = mine;
     this.beds = new Beds(mine.now.ambience / 100);
-    hears(() => this.beds.heard);
+    this.hearing = new Hearing({ me: options.link.me, life: () => options.link.life, happenings: options.link.happenings, onObeyed: (hear) => options.link.onObeyed(hear), wants: wantsOf(mine.now) });
+    hears(() => this.beds.heard, () => this.hearing.words);
     this.offMine = mine.onChange((s) => {
       void pictures.use(s.textures, s.depth);
       this.sharpen();
-      sound.want(s.ambience > 0);
+      sound.want(s.ambience > 0 || s.effects > 0);
       this.beds.setVolume(s.ambience / 100);
+      this.hearing.set(wantsOf(s));
       this.passes.setFov(s.fov);
       island.setGraphics(s);
       this.setGraphics(s);
@@ -495,6 +537,7 @@ export class World {
     this.scene.add(this.detail.group);
     this.home = new HomeNest({ detail: this.detail, scene: this.scene, baseHeight: (at) => island.groundAt(at), settings: options.link.settings.now, at: options.link.spawn, closed: this.closed });
     this.practice = new Practice(this.home, link);
+    this.legs = new Legs(link);
     const spot = { wx: 0, wz: 0 } as Parameters<GroundDetail['heightAt']>[0] & { wx: number; wz: number };
     island.objects.layOn((wx, wz) => {
       spot.wx = wx;
@@ -513,9 +556,14 @@ export class World {
     document.addEventListener('visibilitychange', this.putAway);
     window.addEventListener('pagehide', this.putAway);
     arrive(this.body, link.stood, this.surface);
+    // Whoever else is here is drawn with her feet on the ground, as long as she is near enough to be drawn at all.
+    link.standsOn({
+      nearest: (at, height, out) => this.surface.nearest(at, height, out),
+      isNear: (at, height) => Math.hypot(at.wx - this.body.at.wx, height - this.body.height, at.wz - this.body.at.wz) < OTHERS.stand && this.detail.isLaidOut(at, height, 0.5),
+    });
     this.me = new AntView(identity.kind, false, options.look);
     this.scene.add(this.me.group);
-    this.loads = new Loads(this.detail, link, { body: this.body, view: this.me }, this.viewOf);
+    this.loads = new Loads(this.detail, link, { body: this.body, view: this.me }, this.viewOf, (ant) => this.measureOf(ant));
     this.forage = new Forage({ link, detail: this.detail, home: this.home, surface: this.surface, habitatAt: (at) => island.habitat.at(at) });
     this.scene.add(this.forage.group);
     this.guide = new Guide({ link, detail: this.detail, home: this.home, forage: this.forage, loads: this.loads, surface: this.surface, habitatAt: (at) => island.habitat.at(at), prey: () => this.preyAbout() });
@@ -545,7 +593,8 @@ export class World {
     this.perils = insects === null ? null : new Perils(this.beastsHere({
       link, bodyOf: (name) => this.guards.bodyOf(name) ?? this.colony.bodyOf(name), strikes: (who, body, flung) => this.fight?.struck(who, body, flung),
       seats: ({ generationOf, isIn }) => seatsBy({ seed: WORLD_SEED, sitters: { generationOf, isIn: (name) => isIn(name) && wakes(name) }, settings: () => link.settings.now, wildlife, told, webs: () => (this.spinners?.near ?? NO_WEBS).map(({ name }) => name), ...land }),
-      room: (species, far) => budget.room(kindFor(species), far), insects, pantry, isFought: (name) => this.fight?.isAt(name) === true,
+      room: (species, far) => budget.room(kindFor(species), far), insects, pantry, isFought: (name) => this.fight?.isAt(name) === true, goesWith: this.goesWith,
+      own: { seats: () => this.companions?.seats ?? NO_SEATS, leftOf: (name) => this.companions?.leftOf(name) ?? 0 }, helps: (name, points, by) => this.fight?.helped(name, points, by),
       lodge: (name) => this.snares?.of(name) ?? null, winds: this.winds,
     }), link, this.body);
     const put = (what: string): Put => ({ what, body: bodyOfPrey(what, link.wild, link.settings.now) });
@@ -567,6 +616,7 @@ export class World {
     this.rescue = snares === null ? null : new Rescue({ snares, groundAt: (at) => this.detail.heightAt(at) });
     this.strays = snares === null ? null : new Strays(snares, link);
     const beasts = this.perils?.beasts ?? null;
+    this.eaters = eatersOf([insects, beasts]);
     if (beasts !== null) this.scene.add(beasts.group);
     this.carcasses = insects === null ? null : new Carcasses({
       link, loads: this.loads, viewOf: (species) => (species === 'earthworm' ? insects.worms : isHunter(species) ? beasts?.quarry ?? null : null), ask: (who, ask) => {
@@ -594,19 +644,26 @@ export class World {
       path: () => this.trailGround, gauge: (kind) => this.measures.get(kind)?.gauge(link.settings.now) ?? null, hunt: () => this.hunt, harvest: () => this.carcasses, sets: (name) => void this.fight?.calledAbout(name, 'ordered'), tunnel: () => (this.fight?.burrow.open === true ? this.fight.burrow : null), besides: () => this.guards.walkers,
     });
     this.guards = new Guards({ link, colony: this.colony, hunt: () => this.hunt, sets: (name) => void this.fight?.calledAbout(name, 'ordered'), threats: () => this.perils?.beasts.threats ?? NO_THREATS });
+    this.companions = insects === null || beasts === null ? null : new Companions({
+      link, beasts, insects, still: this.still, country: this.colony, hunt: () => this.hunt, sets: (name) => void this.fight?.calledAbout(name, 'ordered'), bleeds: (at, within) => pantry.finds('sap', at, within) !== null, sees: this.sees, isLaidOut: this.detail.isLaidOut,
+    });
     this.highlight = new Highlight(this.detail, this.scene);
     this.watch = insects === null ? null : new AnimalWatch({ link, insects, beasts, groundAt: (at) => this.detail.heightAt(at) });
-    this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, detail: this.detail, forage: this.forage, loads: this.loads, surface: this.surface, insects: this.insects, beasts, webs: () => this.spinners?.near ?? NO_WEBS, isTorn: (web) => this.snares?.of(web)?.isTorn ?? NOT_TORN, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
+    this.pointer = new Pointer({ link, scene: this.scene, colony: this.colony, guards: this.guards, companions: this.companions, detail: this.detail, forage: this.forage, loads: this.loads, surface: this.surface, insects: this.insects, beasts, webs: () => this.spinners?.near ?? NO_WEBS, isTorn: (web) => this.snares?.of(web)?.isTorn ?? NOT_TORN, fight: () => this.fight, dead: () => this.carcasses?.offers ?? NO_OFFERS });
+    this.feeding = new Feeding({ link, eaters: this.eaters, alive: () => this.pointer.alive(), loads: this.loads, fight: () => this.fight, still: this.still, won: (it) => this.hud.trusted(it) });
     const buried = (her: Vec3): Iterable<Buried> => this.insects?.buried(her) ?? NOBODY;
     this.inspector = new Inspector({ link, pointer: this.pointer, guards: this.guards, colony: this.colony, buried, doing: (name) => this.watch?.doingOf(name) ?? '', fight: () => this.fight, web: (name) => this.webFacts(name) });
     this.sensing = new Sensing({
       link, scene: this.scene, surface: this.surface, alive: () => this.pointer.alive(), buried, offers: () => [...this.forage.offers(), ...(this.carcasses?.offers ?? NO_OFFERS)],
       lying: this.detail.lying, colony: this.colony, hole: () => this.fight?.hole ?? null, home: this.home, path: () => this.trailGround,
     });
+    this.whereabouts = new Whereabouts({
+      link, her: () => this.body, eye: () => eyeOf(this.passes.near), surface: () => this.surface, home: this.home, colony: this.colony, guards: this.guards, companions: this.companions, insects, beasts, lying: this.detail.lying,
+    });
     this.maps = new Maps({
       land: { heightAt: (at) => island.groundAt(at), habitatAt: (at) => island.habitat.at(at), moundAt, cleared, populationOf: (id) => island.objects.populationOf(id), changedNear: (at, reach) => island.field.revisionNear(at, reach) },
       known: this.known, shelf: options.shelf, base: import.meta.env.BASE_URL, look: options.look ?? 'natural', below: () => this.below, home: () => link.life.home, design: () => link.settings.now.nestDesign,
-      on: () => this.standsOn, beacons: () => knownTo(link.profile, link.life.home).map((b) => b.name), offers: () => this.forage.offers(), has: (name) => link.stock.has(name, link.worldMs()), neighbours: () => this.neighbours, wishes: () => this.mine.now, noTravel: this.noTravel,
+      on: () => this.standsOn, beacons: () => knownTo(link.profile, link.life.home).map((b) => b.name), offers: () => this.forage.offers(), has: (name) => link.stock.has(name, link.worldMs()), neighbours: () => this.neighbours, wishes: () => this.mine.now, noTravel: this.noTravel, which: this.whereabouts.which,
     });
     this.sample();
 
@@ -626,6 +683,8 @@ export class World {
       hotbar: this.hotbar,
       pictures,
       changeSetting: (id, value) => link.requestSettings({ [id as SettingId]: value }),
+      onNamed: (id, name) => link.ask({ ask: 'names', who: id, name }),
+      chat: link.status.state === 'solo' ? undefined : { talk: link.chat, me: () => link.me, people: () => link.people },
       onStress: link.status.state === 'solo' ? () => {
         if (this.under) {
           this.say(this.school === null ? 'Go out of the nest first' : NOT_IN_HERE);
@@ -713,8 +772,9 @@ export class World {
     this.offNo = link.onNo((words) => this.say(words, 3500));
     this.offObeyed = link.onObeyed((obeyed) => {
       const { signals } = cockpit;
-      // The wheel lies over the line at the top. While it is open it says it itself.
+      // The wheel lies over the line at the top. While it is open it says it itself. And who comes to help stands under the line that says how many it takes.
       if (signals.isOpen) signals.heard = wordsOf(obeyed);
+      else if (obeyed.order === 'carry' && signals.lacks !== null) signals.comes = wordsOf(obeyed);
       else this.say(wordsOf(obeyed), 3200);
     });
     this.offCorrection = link.onCorrection((truth) => {
@@ -875,7 +935,8 @@ export class World {
       this.pacing.carryOn(Math.min(levelOf(this.mine.now.pace), levelAt(body, body.speed, settings)));
     } else share = this.pacing.step(input.moveX, input.moveY, Math.min(levelOf(this.mine.now.pace), this.breathes(locked, dt, settings)), dt) > 0 ? 1 : 0;
     if (input.fly && !down) this.say(this.life.noWings);
-    if (input.grab && !down) this.say(this.loads.press(settings));
+    // An aphid of hers right at her mouth comes before whatever else lies there.
+    if (input.grab && !down && !(this.ownAtHand !== null && this.companions?.press() === true)) this.say(this.loads.press(settings));
     // With her jaws on something that others have hold of too, or that she can't lift, she keeps her feet on the ground.
     const { bound } = this.loads;
     if (bound && (input.fly || input.jump || input.rest)) this.say('Let go of it first');
@@ -888,7 +949,8 @@ export class World {
     if (!down) inWeb?.wishes(body, { pull: input.pull || (input.jump && isHeld), pulls: input.pulls, flies: input.fly, lies: input.rest, dt });
     if (inWeb?.isCaught === true) this.loads.leaves();
     // What she carries slows her down, on foot and on her wings, and so does venom.
-    const out = push > 0 ? (share / push) * pace : 0;
+    // Whom she feeds she keeps still for.
+    const still = this.feeding.holds(push, input.fly || input.jump || input.rest), out = push > 0 && !still ? (share / push) * pace : 0;
     // For anything with her jaws she gets up first, and nobody is taken along lying down.
     if (input.grab || input.eat || input.wake || this.loads.taken) body.repose = 'up';
     if (this.loads.taken) tire(body, 0, settings, dt);
@@ -899,6 +961,7 @@ export class World {
       const from = { at: body.at, height };
       stepAnt(body, {
         moveX: input.moveX * out, moveY: input.moveY * out, look, right, pace: this.pacing.level, fly: input.fly && !bound && unfolds, lift: input.lift, yoke: input.yoke, jump: input.jump && !bound && !isHeld, rest: input.rest && !bound && !isHeld, turn: this.loads.turn, slowed: pace,
+        ...(still ? this.feeding.nears(body, settings) : {}),
       }, this.surface, settings, dt);
       // Whoever wards her off is in her way for real.
       heldOff(body, from, bodyLength(body, settings), barsOf(link.guards.wards(link.worldMs(), link), settings), this.surface);
@@ -961,8 +1024,8 @@ export class World {
 
     this.me.finest = FINEST[this.mine.now.myAnt];
     this.me.growth = body.growth;
-    this.me.feels = this.sensing.head;
-    this.me.work = this.loads.workOf(link.me, settings, this.me) ?? this.practice.work ?? this.fight?.work ?? this.forage.work;
+    this.me.feels = Math.max(this.sensing.head, this.feeding.feels);
+    this.me.work = this.loads.workOf(link.me, settings, this.me) ?? this.practice.work ?? this.feeding.work ?? this.fight?.work ?? this.forage.work;
     this.me.update(body.mode === 'air' && !isFlying(body) ? { ...pose, falling: true } : this.loads.taken ? { ...pose, led: true } : pose, body.travelled, settings, dt, undefined, this.surface);
     // From behind her own eyes, a wing would fill the picture.
     this.me.group.visible = !this.camera.firstPerson && this.life.journey === null;
@@ -972,10 +1035,11 @@ export class World {
       seePast(this.passes.near, this.me.group.visible ? this.me.group.position : null, body.up, length * 0.35, this.insects.worms.gapTo(toWorld(local(x, z)), y));
     }
     this.drawOthers(others, dt);
-    this.loads.resting = cockpit.testing;
+    const own = this.ownAtHand;
+    this.loads.resting = cockpit.testing || own !== null;
     this.loads.wantsSeed = this.hud.pinned.some((q) => q.seeks?.sort === 'seed');
     this.loads.update(dt, settings, !this.camera.firstPerson);
-    cockpit.grab = this.loads.state;
+    cockpit.grab = own === null ? this.loads.state : own === this.companions?.carries ? 'full' : 'ready';
     cockpit.cuts = this.loads.cuts;
     cockpit.stores = this.loads.stores;
     cockpit.grabs = this.loads.offers;
@@ -985,10 +1049,13 @@ export class World {
     this.battle(down, length, settings, dt);
     this.harvest(dt);
     this.stir(others, dt);
+    this.hear(others, length, down, settings, dt);
     const sees = !down && this.life.journey === null && !cockpit.testing;
     this.pointer.update({ her: body, dt, camera: this.passes.near, firstPerson: this.camera.firstPerson, sees, signals: sees && this.closed === null, under: this.under, far: this.mine.now.glowFar });
+    this.say(this.feeding.update({ body, view: this.me, length, dt, hunted: (this.perils?.beasts.hunter ?? '') !== '', idle: !sees || this.closed !== null || this.under || this.loads.taken || cockpit.caught }), 3000);
     this.inspector.update(body, dt, sees && this.closed === null);
     this.say(this.sensing.update({ her: body, length, not: !sees ? 'Not now' : this.closed !== null ? NOT_IN_HERE : '', within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, dt }));
+    if (sees && this.closed === null) this.hud.comesNear(this.near.update(body, this.journal?.quests ?? NO_QUESTS, this.hud.pinned, this.home.hasIn(body), this.loads.carrying !== '' || this.fight?.busy === true || body.mode === 'air', dt));
     const { all: aims, marked } = this.aimsOf(down || cockpit.testing, settings, dt);
     this.guideMarks.update({ aims: marked, her: body, eye: this.passes.near.position, dt });
     this.trails.update(aims, body, this.home.hasIn(body), dt);
@@ -999,6 +1066,7 @@ export class World {
       this.wildlife?.update(rawDt, dt, eye, y);
     }
 
+    this.followMarks(dt);
     this.maps.update({ body, looks: cockpit.bearing, aims, needs: link.life, shown: this.mine.now.minimap || cockpit.panelOpen }, dt);
     const online = link.status.state === 'online', ways = this.closed !== null ? null : this.ways.look(body.at, link.life.home, link.profile, online ? link.regions : undefined, online ? link.status.players : undefined);
     cockpit.travel = ways !== null && body.mode === 'surface' && !down && !isHeld;
@@ -1007,7 +1075,7 @@ export class World {
     else this.hud.update({
       body, life: link.life, end: this.life.end, topSpeed: topSpeedOf(body, settings), place: this.placeWords, clock: clockText(hour),
       link: link.status, fps: this.frames.now, slowest: this.frames.slowest, lately: this.pace, sharpness: this.sharpness, triangles: this.passes.triangles.now, loadingSquares: this.closed !== null ? 0 : this.island.status().loading,
-      arrived: this.arrived, journal: this.herJournal(), aims: this.withMarked(aims, down || cockpit.testing), wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, school: this.schoolNow(), worldMs: link.worldMs(), foe: this.fight?.now ?? null, call: this.heedCall(down), guards: this.mine.now.guardWords ? this.guards.lines : NO_WORDS, ways, journey: this.life.journey,
+      arrived: this.arrived, prey: this.preyFar(dt), journal: this.herJournal(), aims: this.withMarked(aims, down || cockpit.testing), wayOf: this.wayOf, within: this.home.hasIn(body) || this.fight?.burrow.hasIn(body) === true, school: this.schoolNow(), worldMs: link.worldMs(), foe: this.fight?.now ?? null, call: this.heedCall(down), guards: this.mine.now.guardWords ? [...this.guards.lines, ...(this.companions?.lines ?? NO_WORDS)] : NO_WORDS, ways, journey: this.life.journey,
     });
     this.takeUp(dt);
   }
@@ -1106,11 +1174,28 @@ export class World {
     if (this.listens < LISTENS) return;
     const { body, home, fight, island } = this, habitat = island.habitat.at(body.at), nest = home.hasIn(body) ? home.nest : fight?.burrow.hasIn(body) === true ? fight.burrow.nest : null;
     const out = nest === null ? 0 : Math.min(...nest.plan.mouths.map(({ at }) => Math.hypot(nest.at.wx + at.x - body.at.wx, nest.base + at.y - body.height, nest.at.wz + at.z - body.at.wz)));
-    const ground = Math.max(0, habitat.elevation);
+    const ground = Math.max(0, habitat.elevation), queen = nest === home.nest ? nest.plan.rooms.find((r) => r.name === 'queen') : undefined;
+    // In a nest the outside is dull and soon gone, and the nest has sounds of its own (`sound/nestSound.ts`).
+    const within = this.hearing.nest({ toMouth: nest === null ? null : out, sees: !this.under, queen: queen !== undefined && nest !== null && isInRoom(queen, body.at.wx - nest.at.wx, body.height - nest.base, body.at.wz - nest.at.wz), rain: island.weather.rainMmHr }, this.listens);
+    this.beds.dull(within.dull);
     this.beds.play(mixAt({
-      habitat, height: ground / UNITS_PER_METRE, shore: habitat.coastDistance / UNITS_PER_METRE, over: Math.max(0, body.height - ground) / UNITS_PER_METRE, night: nightAt(island.sunElevation), inside: insideAt(out),
+      habitat, height: ground / UNITS_PER_METRE, shore: habitat.coastDistance / UNITS_PER_METRE, over: Math.max(0, body.height - ground) / UNITS_PER_METRE, night: nightAt(island.sunElevation), inside: within.inside,
     }), this.listens);
     this.listens = 0;
+  }
+
+  /** What of this frame can be heard: her own body, her jaws, and whoever is near (`sound/Hearing.ts`). */
+  private hear(ants: readonly RemoteAnt[], length: number, down: boolean, settings: WorldSettings, dt: number): void {
+    const { body, island, detail, home, fight, insects, perils } = this, flying = isFlying(body);
+    this.hearing.frame({
+      body, flying, climb: this.going.y, length, top: flying ? flightSpeedOf(body, settings) : sprintSpeedOf(body, settings), still: down || this.life.journey !== null || cockpit.testing, eye: this.passes.near, dt,
+      ants, lengthOf: (ant) => bodyLength(ant, settings), insects: () => (this.under ? NO_ANIMALS : insects?.about ?? NO_ANIMALS), beasts: () => (this.under ? NO_BEASTS : perils?.beasts.about ?? NO_BEASTS),
+      caught: this.inWeb?.isCaught === true, carrying: this.loads.carrying, foe: fight?.now?.name ?? null,
+      footing: () => {
+        const habitat = island.habitat.at(body.at);
+        return { inside: home.hasIn(body) || fight?.burrow.hasIn(body) === true, on: detail.underfoot(body.at, body.height)?.batch.family ?? null, shore: habitat.coastDistance / UNITS_PER_METRE, height: Math.max(0, habitat.elevation) / UNITS_PER_METRE, bare: habitat.bare, forest: habitat.forest };
+      },
+    });
   }
 
   /** Is there something near that she had better not go up to by herself? */
@@ -1128,7 +1213,7 @@ export class World {
       danger.near = near === null || who === null ? near : { ...near, what: calledOf(who) };
     }
     // One of hers looks for trouble, and there it is.
-    if (danger.near !== null && danger.near.far < ORDERS.prowls && fight?.hunt === null && (this.guards.prowls || this.colony.prowls)) fight.calledAbout(danger.near.name, 'prowls');
+    if (danger.near !== null && danger.near.far < ORDERS.prowls && fight?.hunt === null && (this.guards.prowls || this.colony.prowls || this.companions?.prowls === true)) fight.calledAbout(danger.near.name, 'prowls');
     danger.home = this.under ? null : dangerNear(insects, nest.at, nest.base + nest.plan.mound.height, length, COLONY_NUMBERS.ranges.far);
   }
 
@@ -1184,6 +1269,7 @@ export class World {
     // In the tutorial anthill there is nobody to fight, and there are husks to try it on.
     abilities.step(dt, body, settings, this.options.link.life);
     this.practice.update({ body, view: me, length, dt, idle: busy || this.closed === null });
+    this.legs.update(body, this.mine.now.pace);
     cockpit.foe = abilities.now('bite').shown;
     if (fight === null || this.closed !== null) return;
     // With something in her jaws already, and down in her own nest, there is nothing to bite.
@@ -1225,10 +1311,25 @@ export class World {
     return this.shownAims;
   }
 
+  /** Her marks go where what they are on is by now. And with the card of somebody open she can mark that one, or take the mark off again. */
+  private followMarks(dt: number): void {
+    const { maps: { waypoints }, whereabouts } = this, { looks } = cockpit, { whom } = looks;
+    for (const { name, how } of waypoints.follow(whereabouts.of, dt)) this.say(`${name} is ${how}, and so is your mark`, 3500);
+    looks.marked = whom !== null && waypoints.onto(whom.name) !== null;
+    if (!looks.marks) return;
+    looks.marks = false;
+    if (whom === null || whom.sort === 'web') return;
+    const had = waypoints.onto(whom.name), at = whereabouts.of(whom.name);
+    if (had !== null) waypoints.remove(had.id);
+    // How strong a wild one is stands behind its name, and there is no room for that on the compass.
+    else if (typeof at === 'object' && waypoints.add(at.at, at.height, whom.title.split(' · ')[0], { id: whom.name, kind: 'colony', picture: null }, whereabouts.which(whom.name)) === null) this.say('No room for more waypoints. Remove one on the map first', 3000);
+    looks.marked = waypoints.onto(whom.name) !== null;
+  }
+
   /** The same with the place she has marked and is on the way to: that is on the compass alone. The same list until something in it changes. */
   private withMarked(aims: readonly Aim[], none: boolean): readonly Aim[] {
     const { maps: { waypoints }, home, body, fight, mine } = this, to = waypoints.active, inIt = to !== null && home.hasIn(body) && to.on?.split(' ')[0] === home.site.name;
-    const of = to === null || none || inIt || !mine.now.mapPins || fight?.busy === true || fight?.burrow.hasIn(body) === true ? '' : `${to.id} ${waypoints.version}`;
+    const of = to === null || none || inIt || !mine.now.mapPins || fight?.busy === true || fight?.burrow.hasIn(body) === true ? '' : `${to.id} ${waypoints.version} ${waypoints.moves}`;
     if (this.marked.of !== of || this.marked.aims !== aims) {
       const pin: Aim | null = of === '' || to === null ? null : aimOf(to);
       this.marked = { of, aims, all: pin === null ? aims : [...aims, pin] };
@@ -1256,6 +1357,15 @@ export class World {
     for (const { id, again } of hers) if (others || again?.mine === false) this.options.link.ask({ ask: 'take', quest: id });
   }
 
+  /** How far off the nearest one is that she could hunt, cm, or Infinity. For a tip, so it is looked now and then. */
+  private preyFar(dt: number): number {
+    const { stalks } = this;
+    if ((stalks.wait -= dt) > 0) return stalks.far;
+    stalks.wait = PREY_EVERY;
+    const prey = this.closed !== null ? null : this.preyAbout();
+    return (stalks.far = prey === null ? Infinity : farTo(this.body, prey));
+  }
+
   /** The nearest wild animal that is about, for a quest that is about one. */
   private preyAbout(): Prey | null {
     const { insects, body, under } = this, near = insects === null || under ? null : dangerNear(insects, body.at, body.height, bodyLength(body, this.options.link.settings.now), GUIDE.preyWithin);
@@ -1264,6 +1374,8 @@ export class World {
     // With how strong it is, for she is led to whichever is nearest.
     return { ...near.at, name: near.name, what: who === null ? near.what : calledOf(who) };
   }
+
+  private readonly stalks = { wait: 0, far: Infinity };
 
   private readonly wayOf = (aim: Aim): ReturnType<Trails['wayOf']> => this.trails.wayOf(aim);
 
@@ -1365,6 +1477,14 @@ export class World {
     return view?.group.visible === true ? view : null;
   };
 
+  /** The measures of somebody who isn't to be seen just now: like any other of her kind, as big as she is. */
+  private measureOf(ant: Living): Gauge | null {
+    const { now } = this.options.link.settings, one = this.measures.get(ant.kind)?.gauge(now) ?? null;
+    if (one === null) return null;
+    const { length, height, neck, jaw } = one, k = bodyLength(ant, now) / length;
+    return { length: length * k, height: height * k, neck: neck * k, jaw: jaw * k };
+  }
+
   /** A few words over the game for a moment. */
   say(words: string, ms = 1800): void {
     if (words === '') return;
@@ -1423,39 +1543,60 @@ export class World {
     const { still, detail, detail: { isLaidOut } } = this;
     return new Beasts({
       ...more, ground: still, isLaidOut,
-      bodies: new Hunters({ still, isLaidOut, groundAt: (at) => detail.heightAt(at), dotsAt: this.dotsAt, like: this.perils?.beasts.quarry, sees: this.sees, her: () => this.body, budget: () => roomInFrame(this.mine.now.foliage), sways: (web, at, out) => this.websView?.sways(web, at, out) ?? out }),
+      bodies: new Hunters({ still, isLaidOut, groundAt: (at) => detail.heightAt(at), dotsAt: this.dotsAt, skinOf: (name) => this.options.link.hers.of(name)?.born?.seat ?? name, like: this.perils?.beasts.quarry, sees: this.sees, her: () => this.body, budget: () => roomInFrame(this.mine.now.foliage), sways: (web, at, out) => this.websView?.sways(web, at, out) ?? out }),
     });
   }
 
   /** The wild ones live on while anything outside can be seen. A stress test and a wildlife test bring their own. */
   private stir(others: readonly RemoteAnt[], dt: number): void {
-    const { insects, perils, body } = this;
+    const { insects, perils, companions, body } = this;
     if (insects === null) return;
     if (!this.isOut) {
       insects.rest();
       perils?.rest(dt);
       this.snares?.rest();
       this.inWeb?.rest(body);
+      companions?.rest();
+      this.say(companions?.takeNews() ?? '');
       return;
     }
     const { link } = this.options, settings = link.settings.now, { x, y, z } = this.passes.near.position;
     // Before anybody near her wakes up.
     this.clockwork.nears(body.at, link.worldMs());
+    companions?.update({
+      her: body, length: bodyLength(body, settings), isHere: !this.life.down && this.life.journey === null && !cockpit.testing, mouth: this.mouthAt, eye: this.camera.firstPerson ? null : { at: toWorld(local(x, z)), height: y },
+      fellows: () => others.filter(({ pose: { at } }) => Math.hypot(at.wx - body.at.wx, at.wz - body.at.wz) < FELLOWS).map((ant) => ({ at: ant.pose.at, length: bodyLength(ant, settings) })), standsOn: this.fight?.standsOn(link.me) ?? null, dt,
+    });
     // What strays into a web pulls at it before its spider listens.
     this.strays?.update(insects.about, perils?.beasts.about ?? [], dt);
     this.fears(others, dt);
     insects.update({
       passers: [body, ...others].map((ant) => {
         const { at, height, speed } = 'pose' in ant ? ant.pose : ant;
-        return { at, height, speed, length: bodyLength(ant, settings) };
+        return { at, height, speed, length: bodyLength(ant, settings), isHers: 'id' in ant && this.goesWith(ant.id) };
       }),
-      stirs: perils?.beasts.stirs, carried: perils?.beasts.carried, held: this.strays?.held,
+      stirs: perils?.beasts.stirs, carried: [...(perils?.beasts.carried ?? []), ...(companions?.lying ?? [])], own: companions?.small, held: this.strays?.held,
       eye: toWorld(local(x, z)), eyeHeight: y, dt,
     });
+    companions?.after();
+    this.say(companions?.takeNews() ?? '');
     this.snares?.ends(dt);
     this.inWeb?.shows();
     this.showWebs(dt);
   }
+
+  /** The aphid of hers she has in her jaws, or could take up, by name. Null: there is none, or she has something else in them. */
+  private get ownAtHand(): string | null {
+    const { companions, loads } = this;
+    return companions === null || loads.carrying !== '' || loads.taken ? null : companions.carries ?? companions.lifts;
+  }
+
+  /** Where her mouth is, as she is drawn, or null: there is nothing of her yet. */
+  private readonly mouthAt = (): Vec3 | null => {
+    if (!this.me.mouth(MOUTH)) return null;
+    const { elements: e } = MOUTH, { wx, wz } = toWorld(local(e[12], e[14]));
+    return v3(wx, e[13], wz);
+  };
 
   /** What there is to be said of a web near her, by the seat of its spider. Null: it isn't here. */
   private webFacts(name: string): Omit<WebFacts, 'isLivedIn'> | null {
@@ -1479,10 +1620,16 @@ export class World {
     const { perils, fight, body } = this;
     if (perils === null || fight === null) return;
     const { beasts } = perils, { hangsOn, standsOn } = fight, isHere = !this.life.down && this.life.journey === null && !cockpit.testing;
-    perils.update({ her: body, isHere, folk: others, hangsOn, standsOn, bars: beasts.threats.length > 0 ? barsOf(this.guards.barring(), this.options.link.settings.now) : undefined, light: 1 - nightAt(this.island.sunElevation), camera: this.passes.near, dt });
+    perils.update({ her: body, isHere, folk: others, hangsOn, standsOn, brings: this.feeding.brings, bars: beasts.threats.length > 0 ? barsOf(this.guards.barring(), this.options.link.settings.now) : undefined, light: 1 - nightAt(this.island.sunElevation), camera: this.passes.near, warned: this.companions?.warns === true, dt });
     if (beasts.coming.length > 0) fight.calledAbout(beasts.coming[0].name, 'attacked');
     for (const { by, on } of beasts.minds.blows) if (isMate(on) && fight.calledAbout(by, 'struck')) this.colony.struck(on, by);
   }
+
+  /** Does this one go with her just now, or belong to her: a guardian, a nestmate she has told something, an animal she has won over? */
+  private readonly goesWith = (name: string): boolean => {
+    const { link } = this.options;
+    return isOwn(name, link.me) || isOwnName(name) || link.mates.toldOf(name)?.by === link.me;
+  };
 
   /** The wild ones and their webs are about: she can see something of outside, and nothing is being measured there. */
   private get isOut(): boolean {
@@ -1552,6 +1699,7 @@ export class World {
     else if (this.inWeb?.isCaught === true) controls.unlock('caught');
     else if (body.mode === 'water') controls.unlock('water');
     else if (this.flew && body.mode === 'surface') controls.unlock('landed');
+    else if (this.feeding.isOn) controls.unlock('player');
     else if (controls.lock.stuck(body.at.wx, body.height, body.at.wz, speed, dt)) controls.unlock('stuck');
   }
 
@@ -1809,6 +1957,12 @@ export class World {
     };
   }
 
+  /** The names over other players. In a world of her own there are only her helpers. */
+  private namesOf(camera: THREE.PerspectiveCamera): readonly AnimalTag[] {
+    const { mine: { now: mine }, options: { link } } = this, { on } = cockpit.sees;
+    return !mine.playerNames || link.status.state === 'solo' ? [] : this.names.look(camera, link.others(), link.settings.now, mine.crosshair !== 'off' && on?.sort === 'player' ? on.name : null);
+  }
+
   /** Only what is in the picture is drawn. The rest is still there. */
   private look(): void {
     const { island, detail, view, sight, passes: { near } } = this, { version } = view;
@@ -1822,9 +1976,9 @@ export class World {
     this.pointer.look(near, this.mine.now);
     const { aims, sees } = cockpit, tastes = aims.food ? this.forage.at : null;
     this.controls.tag(this.highlight.look({
-      camera: near, her: this.body, length, sees, mine: this.mine.now, wantsSeed: this.loads.wantsSeed,
+      camera: near, her: this.body, length, most: mostFor(this.body, this.options.link.settings.now), sees, mine: this.mine.now, wantsSeed: this.loads.wantsSeed,
       grabs: aims.things ? this.loads.lit : null, tastes: tastes === null ? null : { offer: tastes, title: nameOfFood(tastes.food, tastes.name), touch: this.forage.touches },
-    }), this.mine.now.animalWords && !this.under ? this.watch?.look(near, this.body) : null);
+    }), [...this.namesOf(near), ...(this.mine.now.animalWords && !this.under ? this.watch?.look(near, this.body) ?? [] : [])]);
     if (this.under) return;
     island.terrain.look(view);
     sight.cut(island.objects.group, island.objects.work.refreshes, view, detail.shades());
@@ -2019,6 +2173,7 @@ export class World {
     this.offObeyed();
     this.pointer.dispose();
     this.sensing.dispose();
+    this.feeding.dispose();
     this.highlight.dispose();
     this.offFelled();
     this.helpers?.dispose();
@@ -2042,6 +2197,7 @@ export class World {
     this.blur.dispose();
     hears(null);
     this.beds.dispose();
+    this.hearing.dispose();
     this.controls.dispose();
     this.hud.dispose();
     this.me.dispose();

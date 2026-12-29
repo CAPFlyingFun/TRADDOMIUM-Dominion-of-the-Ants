@@ -22,6 +22,9 @@ export class Looking {
   /** Seconds it hasn't been there to be seen, or has been too far off, and why, in words. */
   lost = 0;
   gone = '';
+  /** Track was pressed on the card: written by the thumbs, and read and taken back by the world, which says whether that one is marked (`map/waypoints.ts`). */
+  marks = false;
+  marked = false;
 
   /** The words were tapped, or the key was pressed, with the crosshair on this. On the one whose card is open already, or on nobody, it closes the card. */
   press(on: Target | null): void {

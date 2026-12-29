@@ -6,10 +6,14 @@
  * TWO WAYS TO USE IT, with the same button. A tap opens it and it stays: a tap on one of them says it, a tap on the middle, beside it or on its button again closes it. Or
  * the finger stays down, goes a little way toward one of them and lifts: that one is said. Lifted where it was, nothing is. With keys, the numbers say it and Escape closes it.
  *
+ * IN THE MIDDLE stands what it is all about: what the crosshair was on, or, if she has hold of something or points at something that can be carried, that, with what it weighs and how many ants it takes.
+ *
  * She can walk and look round meanwhile. Whatever the crosshair was on as it opened stays the target.
  *
  * It is only a picture: `Controls.ts` hears the touches and the keys.
  */
+import { weightWords } from '../aim/words';
+import { handsWords } from '../carry/weight';
 import { ORDERS, MODE_IDS, WHO_IDS, FAR_IDS, type FarId, type ModeId, type WhoId } from '../orders/contract';
 import { RING, type RingId, type Signals } from '../orders/Signals';
 import { measureGlass } from './glass';
@@ -19,9 +23,11 @@ import { ICONS } from './icons';
 export const SIGNAL = 'signal-';
 const WHO = 'who-', MODE = 'mode-', FAR = 'far-', SHUT = 'close';
 
-const PICTURE: Readonly<Record<RingId, string>> = { help: ICONS.help, attack: ICONS.bite, mine: ICONS.mine, gather: ICONS.gather, move: ICONS.move, stay: ICONS.stay, follow: ICONS.follow, regroup: ICONS.regroup, resume: ICONS.resume };
+const PICTURE: Readonly<Record<RingId, string>> = { help: ICONS.help, attack: ICONS.bite, mine: ICONS.mine, gather: ICONS.gather, move: ICONS.move, carry: ICONS.carry, stay: ICONS.stay, follow: ICONS.follow, regroup: ICONS.regroup, resume: ICONS.resume };
 const MODE_PICTURE: Readonly<Record<ModeId, string>> = { passive: ICONS.passive, defensive: ICONS.defensive, assist: ICONS.assist, aggressive: ICONS.aggressive };
 const NAMES: Readonly<Record<RingId, string>> = { ...Object.fromEntries(RING.filter((id) => id !== 'help').map((id) => [id, ORDERS.orders[id as Exclude<RingId, 'help'>].name])), help: 'Help!' } as Record<RingId, string>;
+/** The number key of each. Carry came later: the others keep theirs, and it has the last one of the row. */
+const KEYS: Readonly<Record<RingId, number>> = { ...Object.fromEntries(RING.filter((id) => id !== 'carry').map((id, i) => [id, i + 1])), carry: 0 } as Record<RingId, number>;
 const SAYS: Readonly<Record<RingId, string>> = { ...Object.fromEntries(RING.filter((id) => id !== 'help').map((id) => [id, ORDERS.orders[id as Exclude<RingId, 'help'>].says])), help: 'Call your nestmates to the rescue' } as Record<RingId, string>;
 const WHO_NAMES: Readonly<Record<Exclude<WhoId, 'one'>, string>> = { guardians: 'Guardians', colony: 'Nestmates', creatures: 'Creatures', all: 'Everyone' };
 const FAR_NAMES: Readonly<Record<FarId, string>> = { close: 'Close', normal: 'Normal', far: 'Far' };
@@ -88,12 +94,12 @@ export class Wheel {
     const who = part('wheel-side is-who'), ring = part('wheel-ring'), how = part('wheel-side is-how');
     for (const id of WHO_IDS) this.who.set(id, make(who, WHO + id, 'wheel-chip', '<span></span><b></b>'));
     RING.forEach((id, i) => {
-      const b = make(ring, id, `wheel-one is-${id}`, `${PICTURE[id]}<span>${NAMES[id]}</span><kbd>${i + 1}</kbd>`), turn = (i / RING.length) * Math.PI * 2;
+      const b = make(ring, id, `wheel-one is-${id}`, `${PICTURE[id]}<span>${NAMES[id]}</span><kbd>${KEYS[id]}</kbd>`), turn = (i / RING.length) * Math.PI * 2;
       b.style.left = `${(Math.sin(turn) * ROUND).toFixed(1)}px`;
       b.style.top = `${(-Math.cos(turn) * ROUND).toFixed(1)}px`;
       this.ring.set(id, b);
     });
-    this.middle = make(ring, SHUT, 'wheel-mid', '<b></b><span></span><i></i>');
+    this.middle = make(ring, SHUT, 'wheel-mid', '<b></b><em></em><span></span><i></i>');
     for (const id of MODE_IDS) this.modes.set(id, make(how, MODE + id, 'wheel-chip', `${MODE_PICTURE[id]}<span>${ORDERS.modes[id].name}</span>`));
     const far = document.createElement('div');
     far.className = 'wheel-far';
@@ -150,7 +156,7 @@ export class Wheel {
     if (name === SHUT) this.close();
     else if (name.startsWith(WHO)) {
       const who = name.slice(WHO.length) as WhoId;
-      if (who === 'creatures') this.answer('You have no creatures of your own yet');
+      if (who === 'creatures' && signals.count(who) === 0) this.answer(signals.noCreatures);
       else signals.pick(who);
     } else if (name.startsWith(MODE)) this.say(name.slice(MODE.length) as ModeId);
     else if (name.startsWith(FAR)) {
@@ -160,9 +166,9 @@ export class Wheel {
     } else this.pick(name as RingId);
   }
 
-  /** The number of one of them, from 1, was pressed. */
-  key(nth: number): void {
-    const id = RING[nth - 1];
+  /** The number of one of them was pressed. */
+  key(number: number): void {
+    const id = RING.find((one) => KEYS[one] === number);
     if (id !== undefined) this.pick(id);
   }
 
@@ -218,8 +224,10 @@ export class Wheel {
     }
     if (this.said !== '' && performance.now() > this.saidUntil) this.said = '';
     const no = RING.map((id) => signals.whyNot(id)), { target, who, mode, far, chosen } = signals, counts = WHO_IDS.map((id) => signals.count(id)), to = held?.to ?? null, all = signals.hearing();
-    const one = all.length === 1 ? all[0].called : `${all.length} ${who === 'guardians' ? 'guardians' : who === 'colony' ? 'nestmates' : 'allies'}`, heard = all.length === 0 ? 'Nobody hears you' : one;
-    const shown = `${no.map((w) => +(w !== '')).join('')} ${target?.name}|${target?.title} ${who} ${mode} ${far} ${chosen?.name} ${counts.join()} ${to} ${heard} ${byKeys} ${this.said}`;
+    const one = all.length === 1 ? all[0].called : `${all.length} ${who === 'guardians' ? 'guardians' : who === 'colony' ? 'nestmates' : who === 'creatures' ? 'creatures' : 'allies'}`, heard = all.length === 0 ? 'Nobody hears you' : one;
+    // What she has hold of comes before what lies about and before whoever listens to her, whose name stands beside it anyway. An animal, or something to eat, comes before both.
+    const { load } = signals, isLoad = load !== null && (to === null ? target === null || target.sort === 'spot' || target.sort === 'thing' || (load.held && signals.near.some(({ name }) => name === target.name)) : RING[to] === 'carry'), carries = isLoad && this.said === '' ? `${weightWords(load.mg)} · ${handsWords(load)}` : '';
+    const shown = `${no.map((w) => +(w !== '')).join('')} ${target?.name}|${target?.title} ${load?.name}|${carries} ${who} ${mode} ${far} ${chosen?.name} ${counts.join()} ${to} ${heard} ${byKeys} ${this.said}`;
     if (shown === this.shown) return;
     this.shown = shown;
     element.classList.toggle('is-keys', byKeys);
@@ -236,7 +244,7 @@ export class Wheel {
       b.classList.toggle('is-there', id === who);
       b.classList.toggle('is-off', counts[i] === 0);
       (b.querySelector('span') as HTMLElement).textContent = id === 'one' ? chosen?.called ?? '' : WHO_NAMES[id];
-      (b.querySelector('b') as HTMLElement).textContent = id === 'one' || id === 'creatures' ? '' : String(counts[i]);
+      (b.querySelector('b') as HTMLElement).textContent = id === 'one' || (id === 'creatures' && !signals.owns) ? '' : String(counts[i]);
     });
     const deaf = signals.whyNot('far') !== '';
     for (const [id, b] of this.modes) {
@@ -248,7 +256,8 @@ export class Wheel {
     const say = (tag: string, words: string): void => { (this.middle.querySelector(tag) as HTMLElement).textContent = words; };
     const { said } = this;
     // What it is, and under it how strong: beside each other there is no room for both.
-    say('b', to !== null ? NAMES[RING[to]] : said !== '' ? '' : target === null ? 'No target' : target.title.replace(' · ', '\n'));
+    say('b', to !== null ? NAMES[RING[to]] : said !== '' ? '' : isLoad ? load.title : target === null ? 'No target' : target.title.replace(' · ', '\n'));
+    say('em', carries);
     say('span', to !== null ? no[to] || heard : said !== '' ? said : heard);
     say('i', to !== null ? '' : held !== null ? 'Slide to one' : 'Close');
   }

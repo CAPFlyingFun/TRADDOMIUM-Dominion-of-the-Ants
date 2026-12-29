@@ -165,7 +165,10 @@ export class PlantSolids {
           if (p.asked === this.asking) continue;
           p.asked = this.asking;
           if (!mayReach(p, x0, y0, z0, x1, y1, z1)) continue;
-          p.list ??= this.unfold(p);
+          if (p.list === null) {
+            p.list = this.unfold(p);
+            this.late += 1;
+          }
           p.list.touching(x0, y0, z0, x1, y1, z1, out);
         }
       }
@@ -241,6 +244,31 @@ export class PlantSolids {
     }
     return false;
   }
+
+  /**
+   * Ahead of her: the nearest plant within so many cm that isn't ready to be climbed yet is made so now, one in one go. True if there was one. The first question to a place unfolds whatever stands there all at once, so a leaf is never missing;
+   * but a bush is a thousand plates, and several of them in the frame in which she comes up to them are to be felt.
+   */
+  unfolds({ wx, wz }: WorldPoint, within: number): boolean {
+    let best: Plant | null = null, least = within;
+    for (let tz = Math.floor((wz - within) / TILE); tz <= Math.floor((wz + within) / TILE); tz += 1) {
+      for (let tx = Math.floor((wx - within) / TILE); tx <= Math.floor((wx + within) / TILE); tx += 1) {
+        for (const p of this.tiles.get(tileKey(tx, tz)) ?? NONE) {
+          if (p.list !== null) continue;
+          const far = Math.hypot(p.wx - wx, p.wz - wz) - p.out;
+          if (far >= least) continue;
+          least = far;
+          best = p;
+        }
+      }
+    }
+    if (best === null) return false;
+    best.list = this.unfold(best);
+    return true;
+  }
+
+  /** How many had to be unfolded by a question, for nobody had done it before. For tests. */
+  late = 0;
 
   /** 0..1: how near a trunk or bush this is. The same on every phone and quality. */
   under(wx: number, wz: number): number {
@@ -488,6 +516,7 @@ export class PlantSolids {
   }
 }
 
+const NONE: readonly Plant[] = Object.freeze([]);
 const tileKey = (tx: number, tz: number): number => (tx + 1_048_576) * 4_194_304 + (tz + 1_048_576);
 
 /** The same choice `WorldObjects.compose` makes. */

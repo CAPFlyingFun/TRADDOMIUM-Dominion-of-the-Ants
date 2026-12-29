@@ -8,6 +8,9 @@
  * Quests and counters are the player's (`profile.ts`), and only what matters for a few seconds is kept in here: how long she
  * has stood on top of something, and which mouthfuls belong together.
  *
+ * IN THE TUTORIAL ANTHILL she is at one lesson, the first that is left, but whatever she does counts for the lesson it belongs to, whether that one's turn has come or not. And one comes FORWARD when she comes near what it is about
+ * (`NEAR` in `quests.ts`): the one she was at waits, with all she has done for it, and is hers again afterwards.
+ *
  * Those that come again are `RoundKeeper.ts`'s, which hears of all that this does.
  *
  * Pure. The server runs this file.
@@ -19,11 +22,11 @@ import { mostOf } from '../life/stats';
 import type { Landmark } from '../nest/catalog';
 import { homeOf } from '../nest/site';
 import { isIn, isSchool, isVisiting, SCHOOL } from '../school/contract';
-import { roomIn, soilTop } from '../school/place';
+import { farFrom, isSeen, roomIn, soilTop, type Thing } from '../school/place';
 import type { Deed, Passed, Quester, QuestOut } from './deeds';
 import { nextAfter } from './milestones';
 import { COUNTS, MOST_FOUND, MOST_QUESTS, type Count, type Profile, type QuestState, type Tally } from './profile';
-import { ASLEEP_SECONDS, EXPLORE, HOME_WIDE, isForHer, isHere, isOnTop, landmarkOf, LESSON_QUESTS, ON_TOP_SECONDS, questOf, questsOf, REGION_SECONDS, SITTING, WORLD_QUESTS, type Quest, type Taken } from './quests';
+import { ASLEEP_SECONDS, EXPLORE, HOME_QUESTS, HOME_WIDE, isForHer, isHere, isOnTop, landmarkOf, lessonNow, lessonsLeft, NEAR, ON_TOP_SECONDS, questOf, questsOf, REGION_SECONDS, REST_SECONDS, SITTING, skipsOf, WORLD_QUESTS, type Quest, type Taken } from './quests';
 import { RoundKeeper, together } from './RoundKeeper';
 
 /** One drink or one meal: when the last mouthful was, world time ms, what she took in it, points, and whether it has counted. */
@@ -41,7 +44,7 @@ interface Climb {
   stood: number;
 }
 
-/** One that goes by where she is: she explores, or is to sleep at home, to walk into a room or to hop onto something. */
+/** One that goes by where she is or how she lies there: she explores, or is to sleep at home, to rest, to walk into a room or to hop onto something. */
 interface Stay {
   readonly quest: Quest;
   readonly state: QuestState;
@@ -49,7 +52,7 @@ interface Stay {
   readonly at: WorldPoint;
   readonly height: number;
   readonly wide: number;
-  /** Seconds she has been asleep there, and whether she has been in the air since she last stood on something. */
+  /** Seconds she has been asleep there, or down for a rest, and whether she has been in the air since she last stood on something. */
   slept: number;
   aloft: boolean;
 }
@@ -60,6 +63,12 @@ interface Now {
   readonly eat: Sitting;
   climbs: readonly Climb[];
   stays: readonly Stay[];
+  /** In the tutorial anthill: how things were with her when it was looked last, or null; seconds since it was last looked what she is near, and how long she has been well away from what the lesson is about that has come forward. */
+  here: Passed | null;
+  looked: number;
+  away: number;
+  /** What the world asks waits until she has had her first drink and her first meal, or goes out. */
+  waits: boolean;
   /** Where she is, whether that is new to her, and for how long she has been there, s. */
   region: string;
   isNew: boolean;
@@ -73,6 +82,14 @@ const TAKES = {
   drink: { points: 'drunk', times: 'drinks', bar: 'water' },
   eat: { points: 'eaten', times: 'meals', bar: 'food' },
 } as const;
+
+/** What each lesson is about that has a place in there. */
+const ABOUT: Readonly<Partial<Record<string, Thing>>> = {
+  'sweet-discovery': 'store', 'save-for-later': 'store', 'first-drink': 'spring', 'stock-the-nursery': 'seeds', 'up-the-root': 'root', 'little-hop': 'soil', 'first-bites': 'husk', 'never-alone': 'husk', 'sound-asleep': 'nursery',
+};
+/** Seconds between two looks at what she is near. */
+const LOOKS = 0.25;
+const begun = ({ id, revision }: Quest, nest: string): QuestState => ({ id, revision, nest, done: 0, status: 'open', counted: [] });
 
 /** Asleep this far past the walls of the nursery she is still in it, and the raised soil she stands on is this much lower at its rim, cm. */
 const BESIDE = 1.5, RIM = 0.3;
@@ -126,6 +143,7 @@ export class QuestKeeper {
     switch (h.what) {
       case 'drank':
       case 'ate':
+        this.outOfTurn(her, h.what === 'ate' ? 'eat' : 'drink', h.from === her.id ? 'crop' : foodOf(h.from));
         this.takes(her, h.what === 'ate' ? 'eat' : 'drink', h.from === her.id ? 'crop' : foodOf(h.from), h.amount, own, worldMs);
         break;
       case 'practised':
@@ -163,6 +181,11 @@ export class QuestKeeper {
     this.counts(her, 'call');
   }
 
+  /** She has picked another speed: only her phone knows that. */
+  paced(her: Quester): void {
+    this.counts(her, 'pace');
+  }
+
   /** A little of her time went by. Called many times a second for everybody in the world: nothing is made in here, and nothing gone through that needn't be. */
   pass(her: Quester, passed: Passed): void {
     const { life: { lived }, profile } = her, { seconds } = passed, now = this.of(her);
@@ -184,6 +207,8 @@ export class QuestKeeper {
       this.out.changed(her);
     }
 
+    if (isIn(profile)) this.looksRound(her, now, passed);
+    else if (now.waits && far(passed.at, homeOf(her.life.home).at) > EXPLORE.away) this.offer(her, homeOf(her.life.home).name, true);
     for (let i = 0; i < now.climbs.length; i += 1) {
       const climb = now.climbs[i];
       climb.stood = passed.mode === 'surface' && isOnTop(climb.top, passed.at, passed.height) ? climb.stood + seconds : 0;
@@ -204,6 +229,9 @@ export class QuestKeeper {
     switch (stay.quest.goal.do) {
       case 'sleep':
         return this.sleeps(stay, passed);
+      case 'rest':
+        stay.slept = passed.lying ? stay.slept + passed.seconds : 0;
+        return stay.slept >= REST_SECONDS;
       case 'explore':
         return this.explores(stay, passed);
       case 'hop':
@@ -239,28 +267,40 @@ export class QuestKeeper {
 
   // ---- Quests -----------------------------------------------------------------------
 
-  /** Those she is at and that there still are. */
+  /** Those she is at and that there still are. In the tutorial anthill that is every lesson that is left: one she hasn't come to yet is hers from the first thing she does for it. */
   private open({ profile }: Quester): { readonly quest: Quest; readonly state: QuestState }[] {
+    if (isIn(profile)) return lessonsLeft(profile).map((quest) => ({ quest, state: questsOf(profile).find((q) => q.id === quest.id && q.nest === SCHOOL) ?? begun(quest, SCHOOL) }));
     return questsOf(profile).flatMap((state) => {
       const quest = state.status === 'open' && isHere(profile, state) ? questOf(state.id) : null;
       return quest === null ? [] : [{ quest, state }];
     });
   }
 
-  /** Everything she could have and hasn't had is hers from now on. In the tutorial anthill that is one lesson, the next. */
-  private offer(her: Quester, home: string): void {
+  /** Everything she could have and hasn't had is hers from now on. In the tutorial anthill that is one lesson, the next. And nothing outside, as long as there is something to be done in her own nest first. */
+  private offer(her: Quester, home: string, out = false): void {
     const { profile } = her, quests = questsOf(profile), has = (id: string): boolean => quests.some((q) => q.id === id && isHere(profile, q)), done = (id: string): boolean => quests.some((q) => q.id === id && q.status === 'done' && isHere(profile, q));
-    const take = ({ id, revision, goal }: Quest, nest: string): void => {
-      quests.push({ id, revision, nest, done: 0, status: 'open', counted: [] });
-      if (goal.do === 'use') this.out.hungry(her);
-      this.out.changed(her);
+    const take = (quest: Quest, nest: string): void => {
+      quests.push(begun(quest, nest));
+      // What she is offered for having stepped out of her nest she would be offered again at the next step: no world is written for that.
+      if (out && this.out.told !== undefined) this.out.told(her);
+      else this.out.changed(her);
     };
+    const now = this.of(her);
+    now.waits = false;
     if (isIn(profile)) {
-      const next = LESSON_QUESTS.find(({ id }) => !done(id));
-      if (next !== undefined && !has(next.id)) take(next, SCHOOL);
-    } else for (const quest of WORLD_QUESTS) {
-      const { id, after } = quest;
+      profile.skips ??= [...skipsOf(profile)];
+      if (profile.forward !== undefined && profile.forward !== lessonNow(profile)?.id) delete profile.forward;
+      if (profile.forward === undefined) this.comesForward(her);
+      const next = lessonNow(profile);
+      if (next !== null && !has(next.id)) take(next, SCHOOL);
+      if (next?.goal.do === 'use') this.out.hungry(her);
+    } else for (const quest of [...HOME_QUESTS, ...WORLD_QUESTS]) {
+      const { id, after, place } = quest;
       if (quests.length >= MOST_QUESTS || has(id) || !after.every(done) || !isForHer(quest, profile, home)) continue;
+      if (place === 'world' && !out && !quests.some((q) => questOf(q.id)?.place === 'world') && HOME_QUESTS.some((q) => has(q.id) && !done(q.id))) {
+        now.waits = true;
+        break;
+      }
       take(quest, home);
     }
     this.rounds.look(her);
@@ -276,6 +316,8 @@ export class QuestKeeper {
 
   /** Where one is done that goes by where she is, or null: this one doesn't. */
   private spotOf({ goal }: Quest, { nest }: QuestState): Pick<Stay, 'at' | 'height' | 'wide'> | null {
+    // She may lie down wherever she is.
+    if (goal.do === 'rest') return { at: homeOf(nest).at, height: 0, wide: Infinity };
     if (goal.do === 'go') return roomIn(goal.to);
     if (goal.do === 'hop') return soilTop();
     if (goal.do !== 'explore' && goal.do !== 'sleep') return null;
@@ -286,9 +328,41 @@ export class QuestKeeper {
 
   // ---- The tutorial anthill -----------------------------------------------------------
 
+  /** Now and then in the tutorial anthill: has she come near what another lesson is about, or gone well away from what the one that has come forward is about? */
+  private looksRound(her: Quester, now: Now, passed: Passed): void {
+    if ((now.looked += passed.seconds) < LOOKS) return;
+    const { profile } = her, { at, height } = passed, since = now.looked, own = ABOUT[profile.forward ?? ''];
+    now.looked = 0;
+    now.here = passed;
+    if (profile.forward !== undefined) {
+      now.away = own !== undefined && farFrom(own, at, height) > NEAR[own] * NEAR.leaves ? now.away + since : 0;
+      if (now.away < NEAR.after) return;
+      delete profile.forward;
+    } else if (!this.comesForward(her)) return;
+    this.offer(her, homeOf(her.life.home).name);
+    this.out.changed(her);
+  }
+
+  /** Is she near what one of the lessons that are left is about, and can see it? Then that one is next. With something in her jaws she is on her way with that. */
+  private comesForward({ profile }: Quester): boolean {
+    const now = this.now.get(profile), here = now?.here ?? null;
+    if (now === undefined || here === null || here.holds || here.mode !== 'surface') return false;
+    const isAt = (id: string): boolean => { const what = ABOUT[id]; return what !== undefined && farFrom(what, here.at, here.height) <= NEAR[what] && isSeen(what, here.at, here.height); };
+    // Of two about the same thing the first comes first. And where she is to be she is already.
+    const next = lessonsLeft(profile).find(({ id }) => isAt(id)), lesson = lessonNow(profile);
+    if (next === undefined || lesson === null || next.id === lesson.id || isAt(lesson.id)) return false;
+    profile.forward = next.id;
+    now.away = 0;
+    return true;
+  }
+
   /** She has come in, or begins again from nothing. The first time its lessons are hers as any quest is; on a visit they are a list of their own. `home`: the nest she lives in. */
   enter(her: Quester, home: string): void {
     const { profile } = her;
+    delete profile.forward;
+    delete profile.skips;
+    // Where she was a moment ago is no part of this.
+    this.of(her).here = null;
     if (isVisiting(profile)) profile.visit = [];
     this.offer(her, home);
     this.out.changed(her);
@@ -298,6 +372,8 @@ export class QuestKeeper {
   leave(her: Quester, home: string): void {
     const { profile } = her, { quests } = profile;
     delete profile.visit;
+    delete profile.forward;
+    delete profile.skips;
     for (let i = quests.length - 1; i >= 0; i -= 1) if (quests[i].nest === SCHOOL && quests[i].status !== 'done') quests.splice(i, 1);
     this.offer(her, home);
     this.out.changed(her);
@@ -305,6 +381,8 @@ export class QuestKeeper {
 
   /** Once more. */
   private goesOn(her: Quester, quest: Quest, state: QuestState): void {
+    const hers = questsOf(her.profile);
+    if (!hers.includes(state)) hers.push(state);
     state.done += 1;
     if (state.done >= quest.goal.count) this.finish(her, quest, state);
     else this.out.changed(her);
@@ -336,6 +414,12 @@ export class QuestKeeper {
   }
 
   /** A mouthful of so many points. `own`: what of it went into her own stomach. */
+  /** What the world asks waits for her first drink and meal at home. But a mouthful of dew before that is her Morning Dew all the same: what she does out of turn counts, so it is asked of her from that moment. */
+  private outOfTurn(her: Quester, does: 'drink' | 'eat', what: Taken | null): void {
+    if (!this.of(her).waits || isIn(her.profile) || what === null) return;
+    if (WORLD_QUESTS.some(({ goal }) => goal.do === does && goal.of.includes(what))) this.offer(her, homeOf(her.life.home).name, true);
+  }
+
   private takes(her: Quester, does: 'drink' | 'eat', what: Taken | null, amount: number, own: number, worldMs: number): void {
     const { points, times, bar } = TAKES[does], sitting = this.of(her)[does];
     if (worldMs - sitting.at > SITTING.apartSeconds * 1000) {
@@ -354,7 +438,7 @@ export class QuestKeeper {
     // She has to have been full: what is over of the mouthful that fills her is no more than an overflow.
     const saves = what !== 'crop' && amount - own > ROUNDING && own <= FULL * mostOf(her.life, bar);
     // Whoever eats at the store in the middle of that lesson would be too full to use what she has saved.
-    if (what !== 'crop' && open.some(({ quest }) => quest.goal.do === 'use')) this.out.hungry(her);
+    if (what !== 'crop' && isIn(her.profile) && lessonNow(her.profile)?.goal.do === 'use') this.out.hungry(her);
     for (const { quest, state } of open) if ((quest.goal.do === 'save' && saves) || (quest.goal.do === 'use' && what === 'crop')) this.goesOn(her, quest, state);
   }
 
@@ -372,7 +456,7 @@ export class QuestKeeper {
     if (now === undefined) {
       const sitting = (): Sitting => ({ at: -Infinity, took: 0, counted: false });
       now = {
-        drink: sitting(), eat: sitting(), climbs: [], stays: [], region: '', isNew: false, there: 0,
+        drink: sitting(), eat: sitting(), climbs: [], stays: [], here: null, looked: 0, away: 0, waits: false, region: '', isNew: false, there: 0,
         next: Object.fromEntries(COUNTS.map((c) => [c, nextAfter(c, profile.tally[c])])) as Tally,
       };
       this.now.set(profile, now);

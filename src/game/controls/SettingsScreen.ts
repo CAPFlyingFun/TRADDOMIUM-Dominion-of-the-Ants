@@ -10,9 +10,12 @@
 import { ANT_DETAILS, FPS_LIMITS, LEVELS, presetOf, PRESETS, SHADOW_CHOICES, waterWords, type AntDetail, type FpsLimit, type Level, type ShadowChoice } from '../graphics';
 import { pictureSide, TEXTURE_CHOICES, type TextureChoice } from '../ground/materials';
 import { REACHES, reachesOf, LEAST_REACH, type ReachSpec } from '../ground/reach';
-import { CANDIDATES, FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, HER_SHOWN, type HerShown, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
+import { CANDIDATES, CHAT_NOTICES, type ChatNotice, FOOD_SHOWN, type FoodShown, GROUND_SHADERS, HELPER_COUNTS, HER_SHOWN, type HerShown, MAP_SHAPES, MAP_UPS, type MapShape, type MapUp, MY_DEFAULTS, MY_DIALS, type DialId, type GroundShader, type HelperCount, type MineBox, type MyDial, type MySettings, POWER_CHOICES, type PowerChoice } from '../mine';
 import { SHARPNESS_CHOICES, type Sharpness } from '../scene/sharpness';
+import type { Fx } from '../sound/Fx';
 import { heardWords } from '../sound/heard';
+import { newFx } from '../sound/Hearing';
+import { SFX, SFX_IDS } from '../sound/sfx';
 import { SETTING_SPECS, SHARPNESS_AUTO, WATCH, type SettingsBox } from '../settings';
 import { BUTTON_SETS, type Buttons } from './design';
 import { STICKS, type StickKind } from './thumbs';
@@ -77,10 +80,10 @@ export interface SettingsScreenOptions {
 }
 
 /** `detail` and `tune` are Graphics' own second pages, and `keys` and `aim` are Controls'. They have no tab. */
-export type PageId = 'detail' | 'tune' | 'keys' | 'aim' | 'graphics' | 'water' | 'camera' | 'sound' | 'controls' | 'world' | 'dev' | 'share';
+export type PageId = 'detail' | 'tune' | 'keys' | 'aim' | 'hear' | 'graphics' | 'water' | 'camera' | 'sound' | 'controls' | 'chat' | 'world' | 'dev' | 'share';
 
 const PAGES: readonly (readonly [PageId, string])[] = [
-  ['graphics', 'Graphics'], ['water', 'Water'], ['camera', 'Camera'], ['sound', 'Sound'], ['controls', 'Controls'], ['world', 'World'], ['dev', 'DEV'], ['share', 'Copy and share'],
+  ['graphics', 'Graphics'], ['water', 'Water'], ['camera', 'Camera'], ['sound', 'Sound'], ['controls', 'Controls'], ['chat', 'Chat'], ['world', 'World'], ['dev', 'DEV'], ['share', 'Copy and share'],
 ];
 
 /** What Reset puts back, page by page. The pages that aren't here have no Reset, but for the world's own. */
@@ -90,13 +93,14 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   tune: ['holdFps', 'autoLocks'],
   water: ['water'],
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
-  sound: ['ambience'],
+  sound: ['ambience', 'effects', 'footsteps', 'othersNear'],
   aim: [...CROSS_IDS, ...GLOW_IDS],
   controls: ['lock', 'buttons', 'screen', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'herSmall', 'herBig', 'mapUp', 'bigUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth', 'hurtGlow', 'foeSign'],
+  chat: ['chatButton', 'chatTimes', 'chatNotice', 'chatComings'],
 };
 
-const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings', keys: 'Keyboard and mouse', aim: 'Crosshair and highlights' };
-const FIRST_OF: Readonly<Partial<Record<PageId, PageId>>> = { detail: 'graphics', tune: 'graphics', keys: 'controls', aim: 'controls' };
+const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings', keys: 'Keyboard and mouse', aim: 'Crosshair and highlights', hear: 'Sound test' };
+const FIRST_OF: Readonly<Partial<Record<PageId, PageId>>> = { detail: 'graphics', tune: 'graphics', keys: 'controls', aim: 'controls', hear: 'sound' };
 
 export class SettingsScreen {
   readonly element = document.createElement('section');
@@ -111,6 +115,8 @@ export class SettingsScreen {
   private readonly keys: KeysPage | null;
   private readonly shows: ((s: MySettings) => void)[] = [];
   private readonly offs: (() => void)[] = [];
+  /** What the sounds are tried out on (Sound → Sound test). */
+  private tried: Fx | null = null;
   private page: PageId = 'graphics';
 
   constructor(private readonly options: SettingsScreenOptions) {
@@ -138,7 +144,7 @@ export class SettingsScreen {
     this.slowest = find('.set-slowest');
     this.title = find('h2');
     this.reset = find('.set-reset');
-    for (const id of [...there.map(([page]) => page), 'detail' as const, 'tune' as const, 'keys' as const, 'aim' as const]) this.pages.set(id, find(`#page-${id}`));
+    for (const id of [...there.map(([page]) => page), 'detail' as const, 'tune' as const, 'keys' as const, 'aim' as const, 'hear' as const]) this.pages.set(id, find(`#page-${id}`));
 
     if (before !== undefined) {
       this.page = before.page;
@@ -153,6 +159,7 @@ export class SettingsScreen {
     this.buildCamera(this.pages.get('camera') as HTMLElement);
     this.buildSound(this.pages.get('sound') as HTMLElement);
     this.buildControls(this.pages.get('controls') as HTMLElement);
+    this.buildChat(this.pages.get('chat') as HTMLElement);
     this.shows.push(buildAimPage(this.pages.get('aim') as HTMLElement, mine));
     this.keys = options.keys === undefined ? null : new KeysPage(this.pages.get('keys') as HTMLElement, options.keys);
     this.world = new WorldPage(this.pages.get('world') as HTMLElement, options.settings, options.changeSetting);
@@ -215,6 +222,7 @@ export class SettingsScreen {
     this.element.classList.toggle('is-looking', page === 'detail');
     this.reset.hidden = page !== 'world' && page !== 'keys' && RESETS[page] === undefined;
     (this.element.querySelector('.set-pages') as HTMLElement).scrollTop = 0;
+    if (page === 'hear') this.tried?.prepare();
     if (page === 'world') this.world.opened();
     if (page === 'share') this.share.opened();
   }
@@ -362,9 +370,15 @@ export class SettingsScreen {
 
   /** How loud it is, and what is to be heard just now: with that a phone that keeps quiet can be told from a place that is. */
   private buildSound(into: HTMLElement): void {
-    const line = document.createElement('p');
+    const line = document.createElement('p'), { mine } = this.options;
     line.className = 'set-note set-heard';
     this.dial(into, 'ambience', 'The sea, the jungle, the night and the nest, by where she is. They play with the phone on silent too, so use the volume buttons.');
+    this.dial(into, 'effects', 'Steps, jaws, wings, her call, and what others near her do.');
+    const steps = new Switch('Footsteps', (on) => mine.change({ footsteps: on }), 'Her own steps, by how fast she goes and what she walks on.');
+    const others = new Switch('Others nearby', (on) => mine.change({ othersNear: on }), 'Nestmates, other players and animals near her, softer the farther off.');
+    this.shows.push((s) => steps.show(s.footsteps), (s) => others.show(s.othersNear));
+    into.append(steps.element, others.element, new Press('set-open-hear', SECOND.hear as string, 'Open', () => this.turnTo('hear'), 'Every sound of the game, with a button each.').element);
+    this.buildHear(this.pages.get('hear') as HTMLElement);
     // On the start screen nothing plays.
     if (this.options.before !== undefined) return;
     into.append(line);
@@ -375,6 +389,23 @@ export class SettingsScreen {
     const every = window.setInterval(say, 500);
     this.offs.push(() => window.clearInterval(every));
     line.textContent = heardWords();
+  }
+
+  /** Every sound there is, by its name, with a button: to hear each on this phone and say which isn't right. */
+  private buildHear(into: HTMLElement): void {
+    const { mine } = this.options, fx = this.tried = newFx(mine.now.effects / 100), note = saying('Tap one to hear it. Tap again for another take.');
+    this.shows.push((s) => fx.setVolume(s.effects / 100));
+    this.offs.push(() => fx.dispose());
+    into.append(note);
+    let group = '';
+    for (const id of SFX_IDS) {
+      const { name, group: under, takes, loop } = SFX[id];
+      if (under !== group) into.append(heading(group = under));
+      into.append(new Press(`set-hear-${id}`, name, 'Play', () => {
+        fx.play([{ id, gain: 1, rate: 1, pan: 0, far: 0 }]);
+        note.textContent = mine.now.effects <= 0 ? 'Effects is turned all the way down.' : fx.has(id) === false ? `${name}: there is no sound for it yet.` : fx.has(id) === null ? `${name}: still loading. Tap again.` : `${name}${loop !== undefined ? ', a loop' : takes > 1 ? `, one of ${takes} takes` : ''}`;
+      }).element);
+    }
   }
 
   private buildControls(into: HTMLElement): void {
@@ -437,6 +468,23 @@ export class SettingsScreen {
     this.buildMaps(into);
   }
 
+  /** What she wants of what is said in a room (`ChatView.ts`). It is all hers alone: nobody else in the room has to do with it. */
+  private buildChat(into: HTMLElement): void {
+    const { mine } = this.options;
+    const button = new Switch('Chat button', (on) => mine.change({ chatButton: on }), 'In rooms, where there is somebody to talk to. The number on it is what you haven’t read. Edit controls moves it and changes its size.');
+    const times = new Switch('Time stamps', (on) => mine.change({ chatTimes: on }), 'When each line was said, by your phone’s own clock.');
+    const notice = new Choices<ChatNotice>('Chat notifications', CHAT_NOTICES, (id) => mine.change({ chatNotice: id }), 'Small messages at the top. Tap one to open the chat. @ and your name, or @all, is a mention.');
+    notice.element.classList.add('set-words');
+    const comings = new Switch('Who comes and goes', (on) => mine.change({ chatComings: on }), 'Small gray lines when somebody joins, leaves or dies.');
+    this.shows.push((s) => {
+      button.show(s.chatButton);
+      times.show(s.chatTimes);
+      notice.show(s.chatNotice);
+      comings.show(s.chatComings);
+    });
+    into.append(button.element, times.element, notice.element, comings.element);
+  }
+
   /** The small map, and what is marked on it and on the big one. */
   /** Which phone this is, or what it is taken for (`devices.ts`). */
   private buildScreen(): HTMLElement {
@@ -492,7 +540,7 @@ export class SettingsScreen {
   private buildGuards(into: HTMLElement): void {
     const { settings, changeSetting, mine } = this.options, page = document.createElement('div');
     into.append(page);
-    const guards = new WorldPage(page, settings, changeSetting, ['guard', 'Guardians and colony, for everyone in this world']);
+    const guards = new WorldPage(page, settings, changeSetting, ['guard', 'Guardians, companions and colony, for everyone in this world']);
     const words = new Switch('Guardian info', (on) => mine.change({ guardWords: on }), 'What each of your guardians is doing and why, how far off she is, and her health. On your screen only.');
     this.shows.push((s) => words.show(s.guardWords));
     page.append(new Press('set-guard-reset', 'All six', 'As they were', () => guards.reset(), 'Guardians go with you from Juvenile on. The minutes are ones you play.').element, words.element);

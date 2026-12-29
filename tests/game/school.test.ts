@@ -4,7 +4,7 @@ import { world } from '../../src/engine/world/coords';
 import { ANT_KIND_IDS } from '../../src/game/ants/kinds';
 import { SPRING } from '../../src/game/forage/foods';
 import type { Ask } from '../../src/game/life/happenings';
-import { inCrop } from '../../src/game/life/crop';
+import { inCrop, putIn } from '../../src/game/life/crop';
 import { stageOf } from '../../src/game/life/growth';
 import { newLife, xpFor } from '../../src/game/life/life';
 import { sortOf } from '../../src/game/life/names';
@@ -13,17 +13,20 @@ import { SCHOOL_SITE } from '../../src/game/nest/site';
 import { STEPS_PER_CM } from '../../src/game/net/pose';
 import { readHostMessage, readPhoneMessage } from '../../src/game/net/protocol';
 import { newProfile, readProfile } from '../../src/game/quest/profile';
-import { LESSON_QUESTS } from '../../src/game/quest/quests';
+import { newsOf } from '../../src/game/controls/QuestCards';
+import { journalOf } from '../../src/game/quest/journal';
+import { lessonNow, LESSON_QUESTS, NEAR } from '../../src/game/quest/quests';
 import { BEFORE, isBurrow, isIn, LEFT_OUT, NEW_SCHOOLING, readRested, readSchooling, SCHOOL, type Schooling } from '../../src/game/school/contract';
-import { huskSpot, looseSeeds, roomIn, rootFoot, schoolPlan, soilTop } from '../../src/game/school/place';
-import { GROWN, growthDue, mayHurt, protect } from '../../src/game/school/rules';
+import { Legs } from '../../src/game/school/Legs';
+import { farFrom, huskSpot, isSeen, looseSeeds, roomIn, rootFoot, schoolPlan, soilTop } from '../../src/game/school/place';
+import { GROWN, growthDue, mayHurt, protect, TIRED } from '../../src/game/school/rules';
 import type { WorldSettings } from '../../src/game/settings';
 import { OUTSIDE, Room } from './netRig';
 import { Talk, type Player } from './questRig';
 
 const LESSONS = LESSON_QUESTS.map((q) => q.id), WORTH = LESSON_QUESTS.reduce((sum, q) => sum + q.xp, 0);
-/** Everything out there that a hatchling is asked first. */
-const FIRST = ['morning-dew', 'wild-sweetness', 'above-the-grass'];
+/** Everything out there that she is asked first who has been through it, and what she is asked who begins in her own nest. */
+const FIRST = ['morning-dew', 'wild-sweetness', 'above-the-grass'], AT_HOME = ['home-water', 'home-meal'];
 
 /** A world as it is played: whoever is new begins in there. */
 const school = (settings: Partial<WorldSettings> = {}, options: ConstructorParameters<typeof Talk>[0] = {}): Talk => new Talk(options, settings);
@@ -43,6 +46,8 @@ function does(w: Talk, p: Player, id: string): void {
   const { life } = p.own, ask = (what: Ask): void => p.ask(what);
   switch (id) {
     case 'first-steps': goTo(p, 'food'); break;
+    case 'five-speeds': for (let i = 0; i < 2; i += 1) ask({ ask: 'paced' }); break;
+    case 'catch-your-breath': p.own.pose.repose = 1; w.run(4.5); p.own.pose.repose = 0; break;
     case 'sweet-discovery': goTo(p, 'food'); ask({ ask: 'eat', from: SCHOOL }); break;
     case 'save-for-later': goTo(p, 'food'); life.food = 1; ask({ ask: 'eat', from: SCHOOL }); break;
     case 'first-drink': goTo(p, 'spring'); ask({ ask: 'drink', from: SPRING }); break;
@@ -76,7 +81,8 @@ describe('whoever is new', () => {
     const p = begin(school({ requireTutorial: 0 }), 'p-anna', 'worker', 'n:41');
     expect(p.profile.school).toEqual(LEFT_OUT);
     expect(p.own.life).toMatchObject({ growth: 0, level: 1, xp: 0, food: 1, water: 1 });
-    expect(open(p)).toContain('morning-dew');
+    // The first thing she does is in there as well.
+    expect(open(p)).toEqual(AT_HOME);
   });
 
   it('is told by the host, whatever her phone says, and can’t ask to live in there', () => {
@@ -91,7 +97,9 @@ describe('the lessons', () => {
     for (const kind of ANT_KIND_IDS) {
       const w = school(), p = begin(w, 'p-anna', kind);
       LESSONS.forEach((id, i) => {
-        expect(open(p), kind).toEqual([id]);
+        // She is at one, whichever it is: right before the store it is what is there to be learned.
+        expect(open(p).length, kind).toBeGreaterThan(0);
+        expect(lessonNow(p.own.profile), kind).not.toBeNull();
         does(w, p, id);
         expect(p.finished(id), `${kind}: ${id}`).toHaveLength(1);
         expect(p.own.profile.tally.quests).toBe(i + 1);
@@ -121,17 +129,164 @@ describe('the lessons', () => {
 
   it('go on where she was, after a break and after the host was started anew, and are not begun again', () => {
     const w = school(), p = begin(w);
-    for (const id of LESSONS.slice(0, 4)) does(w, p, id);
+    const seeds = LESSONS.indexOf('stock-the-nursery');
+    for (const id of LESSONS.slice(0, seeds)) does(w, p, id);
     p.fetch(looseSeeds()[0].name, looseSeeds()[0].at, SCHOOL);
     w.restart(w.save());
     expect([isIn(p.profile), isAt(p, SCHOOL), open(p), p.quest('stock-the-nursery')?.done]).toEqual([true, true, ['stock-the-nursery'], 1]);
     goTo(p, 'food');
-    for (const id of LESSONS.slice(4)) does(w, p, id);
+    for (const id of LESSONS.slice(seeds)) does(w, p, id);
     p.ask({ ask: 'school', way: 'done' });
     w.run(1);
     w.restart(w.save());
     expect(p.profile.school).toEqual({ state: 'out', how: 'done', paid: true });
     expect(open(p)).toEqual(FIRST);
+  });
+
+  it('about her speeds goes by what her phone says, one at a time', () => {
+    const w = school(), p = begin(w), paced = (): void => { p.ask({ ask: 'paced' }); w.run(0.3); };
+    does(w, p, 'first-steps');
+    // It is the store she stands in, and food comes first there. Away from it her speeds are next.
+    expect(lessonNow(p.own.profile)?.id).toBe('sweet-discovery');
+    goTo(p, 'queen');
+    w.run(9);
+    expect(lessonNow(p.own.profile)?.id).toBe('five-speeds');
+    paced();
+    expect(p.quest('five-speeds')).toMatchObject({ status: 'open', done: 1 });
+    paced();
+    expect(lessonNow(p.own.profile)?.id).toBe('catch-your-breath');
+    // Picked again it is nobody's business, in there or outside.
+    paced();
+    expect(p.own.profile.tally.quests).toBe(2);
+    expect([readPhoneMessage({ kind: 'ask', ask: { ask: 'paced', pace: 'x' } }), readPhoneMessage({ kind: 'ask', ask: { ask: 'pace' } })]).toEqual([{ kind: 'ask', ask: { ask: 'paced' } }, null]);
+  });
+
+  it('about resting is lying down for a moment, wherever she is, and up again too soon she begins anew. Asleep is as good', () => {
+    for (const lies of [1, 2]) {
+      const w = school(), p = begin(w), rest = (repose: number, seconds: number): boolean => { p.own.pose.repose = repose; w.run(seconds); return p.finished('catch-your-breath').length > 0; };
+      for (const id of LESSONS.slice(0, LESSONS.indexOf('catch-your-breath'))) does(w, p, id);
+      expect([rest(0, 6), rest(lies, 3), rest(0, 0.5), rest(lies, 3), rest(lies, 1.5)]).toEqual([false, false, false, false, true]);
+      expect(open(p)).toContain('sweet-discovery');
+    }
+  });
+
+  it('come forward when she comes near what they are about, and the one she was at waits and is hers again', () => {
+    const w = school(), p = begin(w), now = (): string | undefined => p.own.profile.forward, turn = (): string | null => lessonNow(p.own.profile)?.id ?? null, walk = (room: Parameters<typeof roomIn>[0], seconds: number): void => { goTo(p, room); w.run(seconds); };
+    w.run(2);
+    expect([turn(), now()]).toEqual(['first-steps', undefined]);
+    // Past the spring on her way to the store.
+    walk('spring', 1);
+    expect([turn(), now(), open(p)]).toEqual(['first-drink', 'first-drink', ['first-steps', 'first-drink']]);
+    expect(journalOf(p.own.profile, 'n:0').quests.filter((q) => q.now).map((q) => q.id)).toEqual(['first-drink']);
+    // A step away it stays, and so it does for a while when she is far off.
+    walk('nursery', 3);
+    expect(turn()).toBe('first-drink');
+    walk('queen', 6);
+    expect([turn(), now()]).toEqual(['first-steps', undefined]);
+    // Again, and this time she drinks. It pays what it always does.
+    walk('spring', 1);
+    p.ask({ ask: 'drink', from: SPRING });
+    w.run(0.5);
+    expect([p.finished('first-drink'), turn()]).toEqual([[expect.objectContaining({ xp: 65 })], 'first-steps']);
+    // It is written down like the rest.
+    walk('nursery', 1);
+    w.restart(w.save());
+    expect([turn(), open(p)]).toEqual(['sound-asleep', ['first-steps', 'sound-asleep']]);
+    walk('queen', 10);
+    // In whichever order: at the end she has had each of them once, and there is the way out.
+    for (const id of LESSONS.filter((l) => l !== 'first-drink')) does(w, p, id);
+    expect(LESSONS.map((id) => p.finished(id).length)).toEqual(LESSONS.map(() => 1));
+    expect([turn(), learned(p)]).toEqual([null, WORTH + 2 * 35]);
+    p.ask({ ask: 'school', way: 'done' });
+    w.run(0.5);
+    expect([p.profile.school.how, p.own.profile.forward, p.own.profile.skips]).toEqual(['done', undefined, undefined]);
+  });
+
+  it('count for what she has done before their turn came, and say so', () => {
+    const w = school(), p = begin(w), seeds = looseSeeds();
+    p.fetch(seeds[0].name, seeds[0].at, SCHOOL);
+    p.say({ kind: 'call', at: { x: at(p)[0], y: at(p)[1], z: at(p)[2] }, about: '' });
+    p.ask({ ask: 'paced' });
+    w.run(1);
+    expect(p.finished('never-alone')).toHaveLength(1);
+    expect([p.quest('stock-the-nursery')?.done, p.quest('five-speeds')?.done]).toEqual([1, 1]);
+    const { quests } = journalOf(p.own.profile, 'n:0');
+    expect(newsOf({ quests: [], milestones: [] }, { quests, milestones: [] })).toContainEqual({ words: 'Never Alone', gain: '+20 XP' });
+  });
+
+  it('are about each loose seed where it lies, and not only about the middle of the room they lie in', () => {
+    const middle = roomIn('seeds');
+    for (const { at } of looseSeeds()) {
+      const [wx, height, wz] = [at[0] / STEPS_PER_CM, at[1] / STEPS_PER_CM, at[2] / STEPS_PER_CM];
+      expect(farFrom('seeds', world(wx + 1.5, wz), height), 'beside it').toBeLessThan(NEAR.seeds);
+      expect(isSeen('seeds', world(wx + 1.5, wz), height)).toBe(true);
+    }
+    expect(farFrom('seeds', middle.at, middle.height)).toBe(0);
+  });
+
+  it('don’t come forward through a wall, nor for one who has something in her jaws', () => {
+    const spring = roomIn('spring');
+    expect([isSeen('spring', spring.at, spring.height), farFrom('spring', spring.at, spring.height)]).toEqual([true, 0]);
+    // Every other room is out of sight.
+    for (const room of ['queen', 'nursery', 'climb', 'practice'] as const) expect(isSeen('spring', roomIn(room).at, roomIn(room).height), room).toBe(false);
+    const w = school(), p = begin(w);
+    (p.own as unknown as { holding: string | null }).holding = '1.0.0.1';
+    goTo(p, 'spring');
+    w.run(1);
+    expect(p.own.profile.forward).toBeUndefined();
+  });
+
+  it('that were put in later are asked of nobody who was past their place: she goes on where she was, and who had learned it all goes out as ever', () => {
+    const LATER = ['five-speeds', 'catch-your-breath'], OLD = LESSONS.filter((id) => !LATER.includes(id));
+    /** A save from before them, with so many of the old ones done and the next begun. */
+    const from = (done: number): { w: Talk; p: Player } => {
+      const w = school(), p = begin(w), saved = w.save();
+      (saved.people[0].profile as unknown as { quests: unknown[] }).quests = OLD.slice(0, done + 1).map((id, i) => ({ id, revision: 1, nest: SCHOOL, done: i < done ? 1 : 0, status: i < done ? 'done' : 'open', counted: [] }));
+      delete (saved.people[0].profile as unknown as { skips?: unknown }).skips;
+      w.restart(saved);
+      putIn(p.own.life, 'honeydew', 30);
+      return { w, p };
+    };
+    for (const at of [1, 4, OLD.length - 1]) {
+      const { w, p } = from(at);
+      expect(open(p)).toEqual([OLD[at]]);
+      for (const id of OLD.slice(at)) { does(w, p, id); expect(open(p).filter((o) => LATER.includes(o))).toEqual([]); }
+      expect(open(p)).toEqual([]);
+      p.ask({ ask: 'school', way: 'done' });
+      w.run(0.5);
+      expect([p.profile.school, p.no]).toEqual([{ state: 'out', how: 'done', paid: true }, []]);
+    }
+    // All of it was behind her, and she hadn't gone out yet.
+    const { w, p } = from(OLD.length);
+    expect(open(p)).toEqual([]);
+    p.ask({ ask: 'school', way: 'done' });
+    w.run(0.5);
+    expect([isIn(p.own.profile), stageOf(p.own.life.growth).id]).toEqual([false, 'juvenile']);
+    // Whoever had only just begun has both of them before her.
+    const fresh = from(0);
+    does(fresh.w, fresh.p, 'first-steps');
+    goTo(fresh.p, 'queen');
+    fresh.w.run(9);
+    expect(lessonNow(fresh.p.own.profile)?.id).toBe('five-speeds');
+  });
+
+  it('about her legs her phone sees to: it says when she picks another speed while that is asked, and has her short of breath when she is to rest', () => {
+    const asked: Ask[] = [], at = (id: string): ReturnType<typeof newProfile> => ({ ...newProfile(), quests: [{ id, revision: 1, nest: SCHOOL, done: 0, status: 'open', counted: [] }] }), link = { profile: at('first-steps'), ask: (a: Ask) => void asked.push(a) }, legs = new Legs(link), body = { stamina: 1 };
+    // Out in the world it is nobody's business.
+    link.profile = { ...at('first-steps'), school: LEFT_OUT };
+    legs.update(body, 'scout');
+    legs.update(body, 'rush');
+    expect([asked.length, body.stamina]).toEqual([0, 1]);
+    link.profile = at('five-speeds');
+    for (const pace of ['rush', 'rush', 'creep', 'creep', 'scout'] as const) legs.update(body, pace);
+    expect(asked).toEqual([{ ask: 'paced' }, { ask: 'paced' }]);
+    link.profile = { ...at('catch-your-breath'), skips: ['first-steps', 'five-speeds'] };
+    legs.update(body, 'scout');
+    expect(body.stamina).toBe(TIRED);
+    // It comes back as it does, and isn't taken a second time.
+    body.stamina = 0.8;
+    legs.update(body, 'march');
+    expect([body.stamina, asked.length]).toEqual([0.8, 2]);
   });
 
   it('call for help is done when somebody has come, and also when nobody can', () => {
@@ -268,7 +423,13 @@ describe('going out', () => {
     expect([b.own.life.growth < 0.01, learned(b)]).toEqual([true, 10]);
     // The lesson she was at stays behind, and the one she did is hers.
     expect(b.own.profile.quests.filter((q) => q.nest === SCHOOL).map((q) => [q.id, q.status])).toEqual([['first-steps', 'done']]);
-    expect(open(b)).toContain('morning-dew');
+    // What she hasn't learned about food and water she finds out in her own nest.
+    expect(open(b)).toEqual(AT_HOME);
+    const some = school({ allowSkipping: 1 }), c = begin(some);
+    for (const id of LESSONS.slice(0, LESSONS.indexOf('first-drink'))) does(some, c, id);
+    c.ask({ ask: 'school', way: 'skip' });
+    some.run(0.5);
+    expect(open(c)).toEqual(['home-water']);
   });
 
   it('can be together: several to the same nest, whoever lives where, each in a place of her own', () => {
@@ -320,7 +481,8 @@ describe('coming back for a visit', () => {
     p.ask({ ask: 'school', way: 'skip' });
     w.run(0.5);
     at(p).forEach((v, i) => expect(v).toBeCloseTo(stood[i], 2));
-    expect(open(p)).toContain('morning-dew');
+    // Up on her nest's landmark she is outside.
+    expect(open(p)).toEqual([...AT_HOME, 'morning-dew', 'wild-sweetness', 'lay-of-the-land']);
   });
 
   it('has to wait while she is in the air, has something in her jaws or was in a fight a moment ago', () => {

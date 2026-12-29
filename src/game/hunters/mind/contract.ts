@@ -32,8 +32,28 @@ export interface HunterSeat {
   readonly eager?: boolean;
   /** Where it is as it wakes up. Left out: at its own place. */
   readonly now?: SeatNow;
+  /** It belongs to somebody, and goes by what she says (`companions/`). Its own place is then wherever that is just now: `at` changes. Left out: it is a wild one. */
+  readonly serves?: Serves;
   /** The web it lives in, if its kind lives in one. */
   readonly lodge?: Lodge;
+}
+
+/** What one that belongs to somebody goes by, besides its nature: what it has been told, as that stands just now. The same object for as long as it lives, and what is in it changes from frame to frame. */
+export interface Serves {
+  /** Whom it has nothing to do with: her, and all of hers. It neither goes for them nor minds them, and they are in nobody's way. */
+  readonly spares: (name: string) => boolean;
+  /** Whom it is to go for, as that one is just now. However far off she is, it has been shown her. Null: nobody. By itself it begins with nobody but to eat, if it may. */
+  readonly foe: Somebody | null;
+  /** Where it is to be, how near to that it is there, cm, and how fast it goes there, cm/s. Null: nowhere in particular, and it goes about round its own place. */
+  readonly to: WorldPoint | null;
+  readonly near: number;
+  readonly pace: number;
+  /** Which way it looks while it stands there, radians, or null: however it stands. */
+  readonly faces: number | null;
+  /** Nobody needs it just now, so it may see to its hunger. */
+  readonly isFree: boolean;
+  /** It keeps out of every fight, and doesn't even bite whoever bites it. */
+  readonly isMeek: boolean;
 }
 
 /** The web one of them lives in, as it is just now. The same object for as long as she lives in it, and a `Snare` is one (`webs/snare.ts`): what of it is torn, who is in it and what shakes it changes from frame to frame. */
@@ -50,6 +70,9 @@ export interface Lodge {
   /** Somebody dead who is wrapped in so many windings hangs there for later from now on. And somebody is out of it, eaten or carried off. */
   readonly stores: (who: string, body: Body, at: Vec3, windings: number) => void;
   readonly frees: (who: string) => void;
+  /** Whoever hangs there dead is carried along to that place, x = wx, y = height, z = wz. And she shakes all of her web herself, so hard, 0..1, there. Left out: nobody has to know. */
+  readonly shifts?: (who: string, at: Vec3) => void;
+  readonly quakes?: (who: string, at: Vec3, hard: number) => void;
   /** The thread that is to be mended next, by its number (`mendedBy` in `webs/state.ts`), or null: all of it is whole. Left out: nobody mends it. */
   readonly next?: number | null;
 }
@@ -57,6 +80,8 @@ export interface Lodge {
 /** What is so with one that wakes up because somebody has come near. What nobody knows is left out. */
 export interface SeatNow {
   readonly at: WorldPoint;
+  /** Which way it faces, radians. */
+  readonly heading?: number;
   /** 0: it has just eaten its fill .. 1: starving. */
   readonly hunger?: number;
   readonly doing?: Doing;
@@ -92,6 +117,8 @@ export interface Somebody {
   /** The animal her jaws are in, by name, and the one she only stands on, or null. */
   readonly hangsOn: string | null;
   readonly standsOn: string | null;
+  /** What she has to give away, in the words of the prey tables (`wordsOf` in `tame/trust.ts`): what is in her jaws, and a drop out of her crop. Left out: nothing. */
+  readonly brings?: readonly string[];
 }
 
 /** What is round it just now. The same for all of them. */

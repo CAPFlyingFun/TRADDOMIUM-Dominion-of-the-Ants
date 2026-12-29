@@ -33,7 +33,7 @@ const TURNS = 0.03, SPINS = 1.8;
 const COSTS = SNARE.pull.costs / 100;
 
 const WORDS = Object.freeze({
-  held: 'A sticky thread has hold of you', caught: 'Caught in a web! Struggle, or bite the threads', lifted: 'A thread has pulled you up! Struggle, or bite it',
+  held: 'A sticky thread has hold of you', tangled: 'A thread is round your leg. Bite it, or pull', caught: 'Caught in a web! Struggle, or bite the threads', lifted: 'A thread has pulled you up! Struggle, or bite it',
   comes: 'The spider felt you. She’s coming!', listens: 'She stops and listens. Keep still!', leaves: 'She turns back',
   wings: 'The web holds your wings', wound: 'She wraps you in silk!', free: 'You’re free', tired: 'Out of breath. Rest for a moment', lies: 'Not in a web', friend: 'She’s caught here. Bite her free', food: 'Food in silk. Bite it loose',
 });
@@ -228,7 +228,8 @@ export class InWeb {
     if (wound > (last?.wound ?? 0)) this.said = WORDS.wound;
     else if (hangs && last?.hangs !== true) this.said = !caught ? WORDS.held : falls ? WORDS.caught : WORDS.lifted;
     else if (caught && last?.caught !== true) this.said = WORDS.caught;
-    else if (last === null) this.said = WORDS.held;
+    // In a web that only tangles nothing is sticky.
+    else if (last === null) this.said = SNARE.tangles.webs.includes(this.snares.webOf(this.link.me)?.web.pattern ?? 'wheel') ? WORDS.tangled : WORDS.held;
     this.wasCaught ||= caught;
     this.last = { threads, wound, caught, hangs };
   }

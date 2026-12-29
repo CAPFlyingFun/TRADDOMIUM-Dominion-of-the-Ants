@@ -12,6 +12,7 @@ import type { AbilityId } from '../abilities/table';
 import type { AntPose } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
 import type { SpeciesId } from '../ants/species';
+import type { Talk } from '../chat/Talk';
 import type { Stock } from '../forage/Stock';
 import type { TunnelState } from '../fight/tunnel';
 import type { Left } from '../harvest/carcass';
@@ -20,6 +21,7 @@ import type { Life } from '../life/life';
 import type { Profile } from '../quest/profile';
 import type { Command, Obeyed } from '../orders/contract';
 import type { SettingsBox, WorldSettings } from '../settings';
+import type { Hers } from '../tame/Hers';
 import type { WebBook } from '../webs/state';
 import type { Wilds } from '../wild/Wilds';
 import type { Vec3 } from '../vec';
@@ -28,8 +30,9 @@ import { HostedLink } from './HostedLink';
 import { localWire } from './loopback';
 import type { GuardLine } from './GuardLine';
 import type { MateLine } from './MateLine';
-import { STEP_MS, type Regions, type Trial } from './protocol';
-import type { ThingState, WireHold, WireSpot } from './things';
+import type { Feet } from './Others';
+import { STEP_MS, type Person, type Regions, type Trial } from './protocol';
+import type { ThingState, WireGoes, WireHold, WireSpot } from './things';
 
 export interface Identity {
   /** Stays the same on this phone between visits. */
@@ -85,6 +88,8 @@ export interface WorldLink {
   /** Once a frame: where my ant is, and what she looks like doing it. Null while there is nothing to say about that: she is dead, or still waking. */
   update(pose: AntPose | null, growth: number): void;
   others(): readonly RemoteAnt[];
+  /** What this phone knows to stand on. From now on all others are drawn with their feet on it, between two reports as well (`Others.ts`). */
+  standsOn(feet: Feet | null): void;
   /** Nestmates: walking them, calling them, and how it is with them (`colony/`). */
   readonly mates: MateLine;
   /** Those of them that another phone walks, where to draw them right now. */
@@ -96,14 +101,18 @@ export interface WorldLink {
   onCorrection(cb: (pose: AntPose) => void): () => void;
   /** My own id in this world, as in `ThingState.by`. */
   readonly me: string;
+  /** Everybody who is in this world, wherever they are, me among them. Another list whenever somebody has come or gone. */
+  readonly people: readonly Person[];
+  /** What is said in the room, and saying something (`chat/`). In a world of one's own nobody ever says anything. */
+  readonly chat: Talk;
   /** Everything round me that isn't in its own place, by name (`things.ts`). */
   readonly things: ReadonlyMap<string, ThingState>;
   /** One of them changed, or (`fresh` false) was so already when we came in. */
   onThing(cb: (thing: ThingState, fresh: boolean) => void): () => void;
   /** Ask to have this, or a share of it. The answer comes through `onThing`, whatever it is. */
   grab(name: string, hold: WireHold): void;
-  /** Let go of whatever I have, here, or without `at` where it lies. */
-  drop(at?: WireSpot): void;
+  /** Let go of whatever I have, here, or without `at` where it lies. `goes`: it falls from there, and went so fast; then I say later where it came to rest (`rests` in `Ask`). */
+  drop(at?: WireSpot, goes?: WireGoes): void;
   /** How it is with my ant, as the host last had it (`life/life.ts`). */
   readonly life: Life;
   /** Her quests, and what she has done so far (`quest/profile.ts`). Another object whenever the host has told of a change. */
@@ -114,6 +123,8 @@ export interface WorldLink {
   readonly stock: Stock;
   /** What has happened to wild animals, as the host has told of it: who sits where by now, and how it is with it (`wild/`). */
   readonly wild: Wilds;
+  /** The wild ones that begin to trust me, and all that are mine (`tame/`). */
+  readonly hers: Hers;
   /** Which spiders' webs aren't whole, as the host has told of it (`webs/state.ts`). */
   readonly webs: WebBook;
   /** The dead animals that lay there when we came in, and the tunnel a worm had dug, or null: there was none of it. */

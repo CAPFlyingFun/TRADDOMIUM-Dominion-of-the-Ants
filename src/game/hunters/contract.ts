@@ -22,9 +22,9 @@ import type { BodyView } from '../harvest/contract';
 import type { Vec3 } from '../vec';
 
 /** Those that live out there. */
-export type HunterKey = 'jumping-spider' | 'stag-beetle' | 'wolf-spider' | 'cane-spider' | 'ant-mimic' | 'black-widow';
+export type HunterKey = 'jumping-spider' | 'stag-beetle' | 'wolf-spider' | 'cane-spider' | 'ant-mimic' | 'black-widow' | 'orb-weaver' | 'cellar-spider';
 /** And all there is a body for. */
-export type BodyKey = HunterKey | 'orb-weaver' | 'cellar-spider';
+export type BodyKey = HunterKey;
 
 /**
  * What one is at. Both: `stands` · `walks` · `watches` it has seen somebody and faces her · `shakes` somebody hangs on it and is to come off · `flinches` it was bitten · `staggers` out of breath, and slow ·
@@ -36,7 +36,8 @@ export type BodyKey = HunterKey | 'orb-weaver' | 'cellar-spider';
  * The ant-mimic: `creeps` nearer · `crouches`, her feelers down and her abdomen up, and is about to lunge · `lunges` along the ground · `bites`.
  * The black widow: `hangs` under her web, and there `up` is down · `drums`, her legs drawn in, and is about to lunge · `lunges` · `bites`. Turned away, her ball toward somebody behind her: `combs` silk out of herself with her last legs, and is about to throw · `throws` it · `wraps` somebody who
  * hangs right behind her.
- * The orb weaver: `sits` in the middle of her web, head down, and there `up` is away from it · `rocks`, so that all of it swings, and is about to come · `runs` along a spoke · `wraps` what she has under her in silk · `bites`.
+ * The orb weaver: `sits` in the middle of her web, head down, and there `up` is away from it · `rocks`, so that all of it swings, when she is frightened and when she is about to come · `runs` along a spoke · `wraps` what she has under her in silk · `rears` over it, and is about
+ * to bite · `bites` · `hangs` on a thread of her own, head down, her legs drawn in: she has let herself down out of her web.
  * The cellar spider: `hangs` under her web, and there `up` is down · `whirls` when she is touched, and is about to throw · `throws` silk at somebody who is still far off, turned away as the widow is · `bites`.
  */
 export type Act =

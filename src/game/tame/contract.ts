@@ -3,7 +3,7 @@
  *
  *   SHE COMES NEAR CALMLY   and gives it something it likes, or strokes it with her feelers. Then it wants to be left in peace for a while
  *   IT TRUSTS HER MORE      with every meal that went well (`Trusting`), until it is hers (`life/recruited.ts`)
- *   ONLY MISTAKES COST      a meal has gone wrong when it took fright because of her, when she or somebody who goes with her has bitten it, or when somebody else has struck it meanwhile
+ *   ONLY MISTAKES COST      a meal has gone wrong when it took fright in it because of her or of somebody who goes with her, when one of them has bitten it, or when somebody else has struck it meanwhile
  *
  * WHAT EACH OF THEM LIKES is in its own prey table and nowhere else (`eats` in `data/habits.json`). How much trust it takes goes by its size, unless its kind says something else for itself (`data/tame.json`).
  *
@@ -11,7 +11,8 @@
  *
  *   whoever walks it   whether it is calm, and when it last took fright because of her (`Mood`). That is her own phone, by the engine or by its mind
  *   her phone          the meal itself, some seconds of it, and how it went (`ask: 'feeds'`)
- *   the host           is she near enough, has she got it, does it want any yet; what it comes to (`trust.ts`, `book.ts`, `bonus.ts`); when it is hers, and how it is with all that are hers. All of that it saves
+ *   the host           is it there, has she got that, does it want any yet; what it comes to (`trust.ts`, `book.ts`, `bonus.ts`); when it is hers, and how it is with all that are hers. All of that it saves. Where an animal is just then it
+ *                      doesn't know, so it can't say whether she is near enough
  *
  * So far only in a world of one's own, for there are no wild animals in any other yet.
  *
@@ -79,6 +80,17 @@ export interface OwnReport {
   readonly doing: OwnDoing;
   /** What is left of its breath, 0..1. */
   readonly stamina: number;
+  /** How much of its hunger it has eaten away by itself since that was said last, 0..1. Left out: nothing. */
+  readonly ate?: number;
+}
+
+/** Off the wire, or null: it says nothing of anybody. */
+export function readReport(raw: unknown): OwnReport | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { id, at, doing, stamina, ate } = raw as Record<string, unknown>, { x, y, z } = (typeof at === 'object' && at !== null ? at : {}) as Record<string, unknown>, isCm = (v: unknown): v is number => typeof v === 'number' && Math.abs(v) < 1e7;
+  const share = (v: unknown): number => (typeof v === 'number' && v > 0 ? Math.min(1, v) : 0);
+  if (!isOwnName(id) || !isCm(x) || !isCm(y) || !isCm(z) || !(OWN_DOINGS as readonly unknown[]).includes(doing)) return null;
+  return { id, at: { x, y, z }, doing: doing as OwnDoing, stamina: share(stamina), ...(share(ate) > 0 ? { ate: share(ate) } : {}) };
 }
 
 const NAME = /^o:[1-9]\d{0,11}$/;

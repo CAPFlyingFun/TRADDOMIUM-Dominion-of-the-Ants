@@ -68,7 +68,7 @@ export class NestView {
   /** A tunnel has none. */
   readonly mound: THREE.Mesh | null;
   private readonly lumps: Lump[] = [];
-  private readonly holes: { from: THREE.Vector3; along: THREE.Vector3; radius: number }[];
+  private readonly holes: readonly Hole[];
   triangles = 0;
   /** How wide the hole of a tunnel is by now, 0..1: it all grows from the middle of that. */
   wide = 1;
@@ -82,10 +82,7 @@ export class NestView {
     if (skin.lumps.length > 0) this.grow(skin);
     this.mound = plan.mound.radius > 0 ? moundOf(nest, coats.mound, baseAt) : null;
     this.group.add(this.walls, ...(this.mound === null ? [] : [this.mound]));
-    this.holes = plan.mouths.map((m) => {
-      const [from, to] = mouthBar(m);
-      return { from: new THREE.Vector3(from.x, from.y, from.z), along: new THREE.Vector3(to.x - from.x, to.y - from.y, to.z - from.z), radius: m.radius + nest.lip - LAP };
-    });
+    this.holes = holesOf(nest);
   }
 
   /** More of its walls. */
@@ -151,6 +148,12 @@ export class NestView {
     this.mound?.geometry.dispose();
   }
 }
+
+/** What the ground that is drawn is left out of, from the nest's own middle: a round bar through each mouth, a hair narrower than where its rim begins. */
+export const holesOf = ({ plan: { mouths }, lip }: Nest): Hole[] => mouths.map((m) => {
+  const [from, to] = mouthBar(m);
+  return { from, along: { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }, radius: m.radius + lip - LAP };
+});
 
 /** How open the wall is at each corner, and how far that is from the nearest mouth. */
 function opened(open: Float32Array, position: Float32Array, mouths: readonly Mouth[]): Float32Array {

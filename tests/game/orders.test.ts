@@ -5,11 +5,12 @@ import type { Cause, Hunt } from '../../src/game/fight/contract';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { ORDERS, readAim, readCommand, readObeyed, readTold, type AimAt, type Command, type Obeyed, type Told } from '../../src/game/orders/contract';
 import { Commander, type Hearer } from '../../src/game/orders/Commander';
-import { doneWith, joins, toldNow, whyNot, wordsOf } from '../../src/game/orders/rules';
+import { doneWith, joins, NOBODY_TO_CARRY, NOTHING_TO_CARRY, toldNow, whyNot, whyNotShe, wordsOf } from '../../src/game/orders/rules';
 import type { Vec3 } from '../../src/game/vec';
 import { apart, heightAt, offHome, QUIET, Some, v3, type Player } from './guardRig';
 
 const WORM = 'i:earthworm:1.1.1', worm = (at: Vec3 = v3()): AimAt => ({ sort: 'insect', name: WORM, title: 'Earthworm', at });
+const leaf = (at: Vec3 = v3()): AimAt => ({ sort: 'thing', name: '1.2.3.4', title: 'Leaf scrap', at });
 const spot = (at: Vec3): AimAt => ({ sort: 'spot', name: '', title: '', at });
 const tell = (c: Partial<Command>): Command => ({ who: 'guardians', far: 'normal', ...c });
 
@@ -44,6 +45,27 @@ describe('what an order comes to', () => {
     expect(doneWith({ ...goes, duty: 'free' }, 2, 'colony')).toBeNull();
   });
 
+  it('what is to be carried is one thing, and where to can be said when it is up', () => {
+    expect([whyNot(tell({ order: 'carry' })), whyNot(tell({ order: 'carry', aim: spot(v3()) })), whyNot(tell({ order: 'carry', aim: leaf() }))]).toEqual([NOTHING_TO_CARRY, NOTHING_TO_CARRY, '']);
+    const she = { group: 'colony' as const, told: null, at: v3(1, 0, 0) }, helps = toldNow(tell({ order: 'carry', aim: leaf(), mg: 24, food: true }), she, 'p-a', 1)!, move = tell({ order: 'move', aim: spot(v3(9, 0, 0)) }), gather = tell({ order: 'gather' });
+    expect(helps).toMatchObject({ duty: 'free', task: { order: 'carry', aim: { name: '1.2.3.4' }, food: true } });
+    expect(helps.task).not.toHaveProperty('to');
+    const holds = { ...she, told: helps, carries: true };
+    expect(toldNow(move, holds, 'p-a', 2)).toMatchObject({ duty: 'free', task: { order: 'carry', to: { x: 9, y: 0, z: 0 } } });
+    expect(toldNow(gather, holds, 'p-a', 2)).toMatchObject({ duty: 'free', task: { order: 'carry', to: 'home' } });
+    // Not in her jaws yet, or no food, or about something else, it is the order it always was.
+    expect(toldNow(move, { ...holds, carries: false }, 'p-a', 2)).toMatchObject({ duty: 'stay', at: { x: 9 } });
+    expect(toldNow(gather, { ...holds, told: toldNow(tell({ order: 'carry', aim: leaf(), mg: 24 }), she, 'p-a', 1) }, 'p-a', 2)?.task).toEqual({ order: 'gather' });
+    expect(toldNow(tell({ order: 'gather', aim: { ...leaf(), name: '9.9.9.9' } }), holds, 'p-a', 2)?.task).toMatchObject({ order: 'gather', aim: { name: '9.9.9.9' } });
+    // It has an end, and then she has her own day again, or goes on doing what she did.
+    expect(doneWith(helps, 1, 'colony')).toBeNull();
+    expect(doneWith({ ...helps, duty: 'follow' }, 1, 'colony')).toMatchObject({ duty: 'follow' });
+    // A Soldier brings nothing home but what she has lifted already. An animal has no jaws for it.
+    const her = { kind: 'soldier' as const, group: 'colony' as const, told: helps };
+    expect([whyNotShe(gather, her, 'p-a'), whyNotShe(gather, { ...her, carries: true }, 'p-a')]).toEqual(['Only workers carry things home', '']);
+    expect(whyNotShe(tell({ order: 'carry' }), { kind: null, group: 'creatures', told: null }, 'p-a')).toMatch(/can’t carry/);
+  });
+
   it('in each mode she joins other fights, and what she was told is something else', () => {
     const all: readonly Cause[] = ['called', 'hers', 'ordered', 'prowls'], those = (mode: Told['mode']): readonly Cause[] => all.filter((why) => joins(mode, why));
     expect([those('passive'), those('defensive'), those('assist'), those('aggressive')]).toEqual([[], ['called'], ['called', 'hers'], all]);
@@ -51,12 +73,17 @@ describe('what an order comes to', () => {
 
   it('is said in one line, with how many do it', () => {
     const said = (o: Partial<Obeyed>): string => wordsOf({ guardians: 0, colony: 0, creatures: 0, title: '', no: '', ...o });
+    // An animal of hers is no she.
+    expect([said({ order: 'move', creatures: 1, one: 'Dew' }), said({ order: 'resume', creatures: 1, one: 'Dew' }), said({ order: 'follow', creatures: 2 })]).toEqual(['Dew is on its way there', 'Dew does as it thinks best', '2 creatures following you']);
     expect(said({ order: 'attack', guardians: 3, title: 'Earthworm' })).toBe('3 guardians attacking Earthworm');
     expect(said({ order: 'attack', guardians: 3, title: 'Earthworm · level 150' })).toBe('3 guardians attacking Earthworm');
     expect(said({ order: 'follow', guardians: 1, one: 'Clover' })).toBe('Clover follows you');
     expect(said({ order: 'follow', guardians: 2, colony: 4 })).toBe('2 guardians and 4 nestmates following you');
     expect(said({ mode: 'passive', guardians: 3 })).toMatch(/^3 guardians: Passive/);
     expect(said({ order: 'follow' })).toMatch(/Nobody/);
+    expect([said({ order: 'carry', guardians: 1, colony: 2, title: 'Leaf scrap' }), said({ order: 'carry', guardians: 1, one: 'Clover', title: 'Leaf scrap' }), said({ order: 'carry', title: 'Leaf scrap' })]).toEqual([
+      '1 guardian and 2 nestmates coming to help carry the leaf scrap', 'Clover comes to help carry the leaf scrap', NOBODY_TO_CARRY,
+    ]);
   });
 
   it('whatever comes over the wire is read or refused', () => {
@@ -66,6 +93,14 @@ describe('what an order comes to', () => {
     const told: Told = { no: 4, by: 'p-a', mode: 'defensive', duty: 'stay', at: v3(1, 2, 3), task: { order: 'attack', aim: worm() }, far: 'far' };
     expect(readTold(JSON.parse(JSON.stringify(told)))).toEqual(told);
     expect(readTold({ ...told, mode: 'furious' })).toBeNull();
+    const carry = tell({ order: 'carry', aim: leaf(v3(1, 2, 3)), mg: 24.3, food: true });
+    expect(readCommand(JSON.parse(JSON.stringify(carry)))).toEqual(carry);
+    expect(readCommand({ ...carry, mg: -4, food: 'yes' })).toEqual({ who: 'guardians', far: 'normal', order: 'carry', aim: leaf(v3(1, 2, 3)) });
+    for (const to of [v3(1, 2, 3), 'home'] as const) {
+      const carries: Told = { ...told, task: { order: 'carry', aim: leaf(), food: true, to } };
+      expect(readTold(JSON.parse(JSON.stringify(carries)))).toEqual(carries);
+    }
+    expect(readTold({ ...told, task: { order: 'carry', aim: leaf(), to: 'nowhere' } })?.task).toEqual({ order: 'carry', aim: leaf() });
     expect(readObeyed({ order: 'attack', guardians: 3, colony: 1, creatures: 0, title: 'Earthworm', no: '' })).toMatchObject({ guardians: 3, colony: 1 });
     expect(readAim({ sort: 'dragon', name: '', title: '', at: v3() })).toBeNull();
   });
@@ -102,11 +137,36 @@ describe('whom she may tell', () => {
     expect(all.every(({ told }) => told === null)).toBe(true);
   });
 
+  it('to carry something no more are told than it takes and a few to spare, the nearest to it, and nobody twice', () => {
+    const c = new Commander(), all = [...[0, 1, 2].map((i) => somebody(`g:p-a:${i}`, 'guardians', v3(i * 3, 0, 0))), ...[1, 2, 3, 4, 5, 6, 7].map((i) => somebody(`c:n:0:${i}`, 'colony', v3(20 - i * 2, 0, 0)))].map((a) => Object.assign(a, { lifts: 40 })), it = leaf(v3(12, 0, 0));
+    const carry = (mg: number, who: Command['who'] = 'all', lifted?: Parameters<Commander['give']>[5]): ReturnType<Commander['give']> => c.give('p-a', at, tell({ who, order: 'carry', aim: it, mg }), all, 0, lifted), names = (r: ReturnType<Commander['give']>): string[] => r.told.map(({ name }) => name);
+    expect(names(carry(60))).toEqual(['c:n:0:4', 'c:n:0:3', 'c:n:0:5']);
+    // Said again, those who are on their way are enough.
+    expect([names(carry(60)), carry(60).obeyed.colony]).toEqual([[], 3]);
+    // She and another have hold of it, and it is much heavier: as many more as that takes, and no more of the colony than ever go along.
+    expect(names(carry(400, 'all', { by: ['p-a', 'c:n:0:4'], mg: 58 }))).toEqual(['c:n:0:2', 'c:n:0:6', 'g:p-a:2', 'c:n:0:1', 'g:p-a:1', 'g:p-a:0']);
+    expect(all.filter(({ group, told }) => group === 'colony' && told !== null)).toHaveLength(ORDERS.colony.most);
+    // One comes in any case. Who can’t lift anything, or is with somebody else, doesn't.
+    const d = new Commander(), weak = Object.assign(somebody('g:p-a:0', 'guardians'), { lifts: 0 }), hers = Object.assign(somebody('c:n:0:1', 'colony'), { lifts: 40 }), light = tell({ who: 'all', order: 'carry', aim: leaf(), mg: 0.2 });
+    expect(d.give('p-a', at, light, [weak, hers], 0, { by: ['p-a'], mg: 18 }).told).toEqual([hers]);
+    expect(d.give('p-b', at, light, [hers], 0).obeyed.no).toMatch(/somebody else/);
+    expect(d.give('p-a', at, light, [], 0).obeyed).toMatchObject({ colony: 0, no: '' });
+    expect(d.give('p-a', at, { ...light, aim: leaf(v3(ORDERS.aim.thing + ORDERS.aim.slack + 1, 0, 0)) }, [hers], 0).obeyed.no).toMatch(/too far/);
+    // Taking long is no reason to let go, being left alone with it is.
+    const find = (): Hearer => hers;
+    expect(d.tidy(1e6, find, () => at)).toHaveLength(0);
+    expect(d.tidy(1e6, find, () => null)).toEqual([hers]);
+  });
+
   it('sent to one place they don’t all stand on it', () => {
     const c = new Commander(), all = [0, 1, 2, 3].map((i) => somebody(`g:p-a:${i}`, 'guardians'));
     c.give('p-a', at, tell({ order: 'move', aim: spot(v3(30, 0, 0)) }), all, 0);
     expect(all[0].told?.at).toEqual({ x: 30, y: 0, z: 0 });
     for (const a of all) for (const b of all) if (a !== b) expect(Math.hypot(a.told!.at!.x - b.told!.at!.x, a.told!.at!.z - b.told!.at!.z)).toBeGreaterThan(2);
+    // What several carry goes to one place, and that is there.
+    for (const a of all) Object.assign(a, { carries: true, told: toldNow(tell({ order: 'carry', aim: leaf(), mg: 60 }), a, 'p-a', 1) });
+    c.give('p-a', at, tell({ order: 'move', aim: spot(v3(30, 0, 0)) }), all, 0);
+    for (const { told } of all) expect(told?.task).toMatchObject({ order: 'carry', to: { x: 30, y: 0, z: 0 } });
   });
 });
 

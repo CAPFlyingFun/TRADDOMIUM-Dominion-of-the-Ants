@@ -1,6 +1,6 @@
 /**
  * THE STAG BEETLE WANTS TO BE LEFT ALONE (Kauaʻi's flightless one, *Apterocyclus honoluluensis*). It goes about slowly and grazes. It sees next to nothing, but whoever stands before its jaws it turns to and keeps an eye on. If she stays there it
- * goes off. Only now and then does it begin with such a one (`Mind.wills`). Whoever bites it, stands on it or doesn't move from its side it always minds.
+ * goes off, unless she comes slowly and with something it likes (`Mind.isKind`). Only now and then does it begin with such a one (`Mind.wills`). Whoever bites it, stands on it or doesn't move from its side it always minds.
  *
  *   IT TURNS TO YOU    slowly. Its side and its back are where to be
  *   THE SIGN           it rears with its jaws wide. A moment before it is off its way is settled, and that is a straight line
@@ -8,6 +8,8 @@
  *   IT HAS MISSED      and stands there for a while: that is the time to get at its waist
  *   IT SHAKES ITSELF   when somebody hangs on it. That goes for all of them at once, and the first of the shaking is the sign
  *   THEY ARE AT ITS SIDES, where its jaws don't get: after two bites it shakes itself, and now and then it rears instead and charges straight on, out from among them. Then it can turn round to them
+ *
+ * ONE THAT BELONGS TO SOMEBODY goes up to whom it is told to go for, as near as it takes for a charge, and minds nobody else but whoever bites it.
  *
  * IT FOLLOWS NOBODY. Whoever goes a few steps away is soon forgotten, and it goes on grazing.
  *
@@ -22,7 +24,7 @@ import type { Table, TableFor } from '../../wildlife/pantry';
 import { clamp, ramp } from '../acts';
 import type { Act } from '../contract';
 import { LONG } from '../beetle/plan';
-import type { Doing, HunterSeat } from './contract';
+import type { Doing, HunterSeat, Serves } from './contract';
 import { Mind, wideOf, type Known } from './Mind';
 import { BEETLE, type BeetleNumbers } from './numbers';
 
@@ -34,14 +36,16 @@ const FACES = 0.2;
 const OVER = 0.6;
 /** Having got hold of somebody it is as good as still after so long, s. */
 const STOPS = 0.05;
-/** How much a foe counts for being the one it was at already, radians. */
-const KEEPS = 0.5;
+/** How much a foe counts for being the one it was at already, radians, and for being the one it has been told to go for. */
+const KEEPS = 0.5, TOLD = 100;
 /** So many of the bites at its sides it forgets in a second. */
 const EASES = 0.2;
 /** s: so long it looks at somebody who only stands before it, and then it goes somewhere else. */
 const GAZES = 3;
 /** cm at its mean size: so near it stands to what it eats. And cm: when it can't get on no farther from there than this, it is as good as there. */
 const TABLE = 0.9, NEARLY = 5;
+/** To whom it has been told to go for it goes so near, of how far it rears at somebody, and so fast, of its charge. */
+const UP_TO = 0.75, HURRIES = 0.7;
 /** s: so long it doesn't look again when there was nothing, or no way there. And longer than this it is on its way nowhere. */
 const LOOKS_AGAIN = 30, LONG_WAY = 60;
 
@@ -90,12 +94,31 @@ export class BeetleMind extends Mind<BeetleNumbers> {
       return;
     }
     this.picks(dt);
-    if (this.foe !== null) this.faces(this.foe, dt);
+    const { foe, seat: { serves } } = this;
+    if (serves !== undefined) this.serves(serves, dt);
+    else if (foe !== null) this.faces(foe, dt);
     else if (!this.lingers(dt) && !this.letsBe(dt) && !this.keepsHouse(dt)) this.idles(dt, this.isOut);
+  }
+
+  /** What it does for whoever it belongs to. */
+  private serves({ isFree }: Serves, dt: number): void {
+    const { foe, tread, n, size } = this;
+    this.gone = null;
+    if (foe !== null && foe.far > n.far * size * UP_TO) {
+      this.eyes = foe;
+      this.begins('walks');
+      this.wants = n.charges * size * HURRIES;
+      if (!tread.walks(foe.who.at, this.wants, n.turns, dt)) this.stays(dt);
+    } else if (foe !== null) this.faces(foe, dt);
+    else if (!(isFree && this.keepsHouse(dt)) && !this.goesAlong(dt)) this.idles(dt, true);
   }
 
   protected get quickest(): number {
     return this.n.charges;
+  }
+
+  override get isAtEase(): boolean {
+    return super.isAtEase && this.foe === null && this.missed <= 0;
   }
 
   protected override get doing(): Doing {
@@ -135,7 +158,7 @@ export class BeetleMind extends Mind<BeetleNumbers> {
     this.begins('stands');
     this.stays(dt);
     if (hides) return true;
-    this.hunger = Math.max(0, this.hunger - dt / this.habits.hunger.takes);
+    this.fills(dt / this.habits.hunger.takes);
     this.feeds = this.hunger > 0;
     return true;
   }
@@ -163,7 +186,7 @@ export class BeetleMind extends Mind<BeetleNumbers> {
 
   /** Whom it minds: of those who have given it a reason and those it begins with the one it has to turn least for. */
   private picks(dt: number): void {
-    const { near, n, size, seat: { at: home, eager = false }, tread: { at } } = this;
+    const { near, n, size, seat: { at: home, eager = false, serves }, tread: { at } } = this;
     let best: Known | null = null, least = Infinity;
     this.front = null;
     // Too far from its own place it minds only who bites it.
@@ -173,9 +196,10 @@ export class BeetleMind extends Mind<BeetleNumbers> {
       if (this.isOn(k) || (who.flies && k.high > 2 * size)) continue;
       const isClose = !isFar && unseen === 0 && far < (n.minds + JAWS[0]) * size, stands = isClose && Math.abs(off) < n.front;
       if (stands && far < (this.front?.far ?? Infinity)) this.front = k;
-      const minds = ((bit < n.angry || (eager && isAnt(who.what))) && far < n.calms * size) || (isClose && this.hasReason(k)) || (stands && this.wills(k) && (k === this.foe || this.warned > n.warns));
+      const minds = serves !== undefined ? this.isShown(who.name) || (bit < n.angry && !serves.isMeek && far < n.calms * size)
+        : ((bit < n.angry || (eager && isAnt(who.what))) && far < n.calms * size) || (isClose && this.hasReason(k)) || (stands && this.wills(k) && (k === this.foe || this.warned > n.warns));
       if (!minds) continue;
-      const counts = Math.abs(off) + 0.1 * far - (k === this.foe ? KEEPS : 0);
+      const counts = Math.abs(off) + 0.1 * far - (k === this.foe ? KEEPS : 0) - (serves !== undefined && this.isShown(who.name) ? TOLD : 0);
       if (counts >= least) continue;
       least = counts;
       best = k;
@@ -193,17 +217,17 @@ export class BeetleMind extends Mind<BeetleNumbers> {
     if (Math.abs(k.off) > FACES || this.isOn(k)) this.bother += 1;
   }
 
-  /** Somebody stands before its jaws whom it doesn't mind. It turns to her and keeps an eye on her for a while, and if she is still there then it goes off. False: there is nobody, or it is on its way. */
+  /** Somebody stands before its jaws whom it doesn't mind. It turns to her and keeps an eye on her for a while, and if she is still there then it goes off. Whoever brings it something it turns to wherever she stands, and waits for. False: there is nobody, or it is on its way. */
   private letsBe(dt: number): boolean {
-    const { front, tread, n } = this;
+    const { near, tread, n, size } = this, guest = near.find((k) => k.unseen === 0 && k.far < (n.minds + JAWS[0]) * size && this.isKind(k)) ?? null, front = guest ?? this.front;
     if (front === null) this.gazed = Math.max(0, this.gazed - dt);
-    if (front === null || this.gazed > GAZES) return false;
-    this.gazed += dt;
+    if (front === null || (guest === null && this.gazed > GAZES)) return false;
+    if (guest === null) this.gazed += dt;
     this.eyes = front;
     this.begins('watches');
     tread.turns(tread.heading + front.off, n.turns, dt);
     this.stays(dt);
-    if (this.gazed > GAZES) this.movesOff(front.who.at);
+    if (guest === null && this.gazed > GAZES) this.movesOff(front.who.at);
     return true;
   }
 

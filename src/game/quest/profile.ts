@@ -86,6 +86,10 @@ export interface Profile {
   school: Schooling;
   /** On a visit there: how far she is with its lessons this time. It is gone when she leaves. */
   visit?: QuestState[];
+  /** The lesson that has come forward because she came near what it is about, by its id: it goes before the one whose turn it is (`QuestKeeper.ts`). */
+  forward?: string;
+  /** Lessons that were put in when she was past their place already: she is never asked for them. Left out: nobody has looked yet. */
+  skips?: string[];
 }
 
 /** The most that is remembered of each. */
@@ -149,11 +153,13 @@ export function readProfile(raw: unknown): Profile {
   const out = newProfile();
   out.school = BEFORE;
   if (typeof raw !== 'object' || raw === null) return out;
-  const { quests, rounds, tally, regions, found, school, visit } = raw as Record<string, unknown>;
+  const { quests, rounds, tally, regions, found, school, visit, forward, skips } = raw as Record<string, unknown>;
   out.quests.push(...readQuests(quests));
   out.rounds.push(...readRounds(rounds));
   out.school = readSchooling(school) ?? BEFORE;
   if (Array.isArray(visit) && out.school.state === 'in' && out.school.how !== null) out.visit = readQuests(visit).filter((q) => q.nest === SCHOOL);
+  if (typeof forward === 'string' && QUEST.test(forward) && out.school.state === 'in') out.forward = forward;
+  if (Array.isArray(skips) && out.school.state === 'in') out.skips = skips.filter((id): id is string => typeof id === 'string' && QUEST.test(id)).slice(0, MOST_QUESTS);
   for (const c of COUNTS) {
     const v = (tally as Record<string, unknown> | null | undefined)?.[c];
     if (typeof v === 'number' && Number.isFinite(v) && v > 0) out.tally[c] = Math.min(Number.MAX_SAFE_INTEGER, v);

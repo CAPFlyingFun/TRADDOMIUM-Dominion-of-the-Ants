@@ -209,6 +209,19 @@ describe('the three who strike along the ground, before a grown Worker who doesn
   }, 60_000);
 });
 
+describe('whoever wants to give one of them something', () => {
+  it('hears where its mouth is and whether it is calm, as long as anybody sees them. One that is after her takes nothing', () => {
+    const s = new Scene(), name = s.brings('jumping-spider'), mouth = v3();
+    s.pass(8, () => s.beasts.minds.find(name)?.after === ME);
+    bodies.mouthOf(name, mouth);
+    expect(s.beasts.moodOf(name)).toEqual({ calm: false, fright: Infinity, at: mouth });
+    expect(s.beasts.offers(name, 2.5)).toBe(false);
+    expect(s.beasts.moodOf('i:jumping-spider:1.1.1')).toBeNull();
+    s.beasts.rest();
+    expect([s.beasts.moodOf(name), s.beasts.offers(name, 2.5)]).toEqual([null, false]);
+  });
+});
+
 describe('small animals', () => {
   /** A fly that sits there. */
   const fly = (n: number, x: number, z: number): CreatureState => newCreature({ id: `housefly:0,0:${n}`, species: 'housefly', cellKey: '', at: at(x, z), height: 0, heading: 0, phase: 0 });
@@ -431,6 +444,27 @@ describe('what the screen is told', () => {
       expect(told / signs, `light ${light}`).toBeCloseTo(light === 1 ? 0 : 1, 1);
       p.dispose();
     }
+  });
+
+  it('comes sooner with somebody beside her who sees all round: from when one of them has picked her', () => {
+    const began = [false, true].map((warned) => {
+      setOrigin(at(0, 0));
+      clearCockpit();
+      const s = new Scene(), p = new Perils(s.beasts, s.link(), s.her), name = s.brings('jumping-spider');
+      let first = Infinity;
+      for (let t = 0; t < 30 && s.blows().length === 0; t += DT) {
+        s.t += DT;
+        const it = s.beasts.about.find((b) => b.name === name)!;
+        // She looks the other way.
+        looks(it.at, world(2 * s.her.at.wx - it.at.wx, 2 * s.her.at.wz - it.at.wz));
+        p.update({ ...s.frame(), light: 1, camera, warned });
+        if (cockpit.perils.coming !== null) first = Math.min(first, t);
+      }
+      p.dispose();
+      return first;
+    });
+    expect(began[0]).toBeLessThan(30);
+    expect(began[1]).toBeLessThan(began[0] - 1);
   });
 
   it('is what a blow has left with her, how hard it was, and that it is over when she dies', () => {

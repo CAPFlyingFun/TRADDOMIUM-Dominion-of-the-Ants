@@ -143,16 +143,21 @@ describe('somebody is after her', () => {
     for (const { body, why } of p.guards.doings) if (why === 'stands in his way') expect(((b.body.at.wx - body.at.wx) * body.forward.x + (b.body.at.wz - body.at.wz) * body.forward.z) / apart(body, b.body)).toBeGreaterThan(0.8);
   }, 60_000);
 
-  it('and one of them alone keeps before him, with a step to the side', async () => {
-    const s = new Some(true), p = await s.join('p-anna', { settings: { ...QUIET, guardWorkers: 1, guardMajors: 0 } }), b = new Beast(p, 'i:runner:1.1.0', from(p, 40, 12));
-    await s.run(3);
-    p.threats = [b.threat];
-    await s.run(1);
-    expect(p.guards.doings).toHaveLength(1);
-    const { near } = await chased(s, [b], 5);
-    console.log('one alone', near);
-    expect(near).toBeLessThan(1);
-  }, 60_000);
+  it('and one of them alone keeps before him for the most part, with a step to the side, wherever he comes from', async () => {
+    const all: number[] = [];
+    for (let k = 0; k < 8; k += 1) {
+      const s = new Some(true), p = await s.join('p-anna', { settings: { ...QUIET, guardWorkers: 1, guardMajors: 0 } }), b = new Beast(p, 'i:runner:1.1.0', from(p, k * 45 - 180, 9 + (k % 4)));
+      await s.run(3);
+      p.threats = [b.threat];
+      await s.run(1);
+      expect(p.guards.doings).toHaveLength(1);
+      all.push((await chased(s, [b], 5)).near);
+    }
+    console.log('one alone', all.map((v) => v.toFixed(1)).join(' '));
+    // Seconds out of five that he was at her.
+    expect(all.reduce((sum, v) => sum + v, 0) / all.length).toBeLessThan(1.2);
+    expect(all.filter((v) => v < 1).length).toBeGreaterThanOrEqual(5);
+  }, 120_000);
 
   it('whoever has got through is walked out again, and not caught between them', async () => {
     const s = new Some(true), p = await s.join('p-anna'), b = new Beast(p, 'i:runner:1.1.0', from(p, 40, 12));

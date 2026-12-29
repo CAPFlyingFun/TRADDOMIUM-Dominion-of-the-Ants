@@ -193,6 +193,48 @@ describe('touching a web', () => {
   });
 });
 
+describe('a loose web', () => {
+  const web = webOf('loose'), dry = [...allOf(web, 'tangle'), ...allOf(web, 'sheet')], way = v3(1, 0, 0);
+  /** She goes on that way, and every thread on her way is one she touches as she passes it. */
+  const through = (her: Stage, threads: readonly number[], speed: number, seconds: number, flies = false): Held | null => her.runs(seconds, { on: () => threads.map((i) => touch(web, i, 0.5)), wants: 1, way: v3(way.x * speed, 0, 0), stands: !flies, flies });
+
+  it('has nothing sticky in it, and the first thread somebody brushes only bends', () => {
+    expect(dry.length).toBe(threadsIn(web));
+    for (let i = 0; i < threadsIn(web); i += 1) expect(web.glue[2 * i + 1]).toBe(0);
+    const her = new Stage(new Snare(NAME, web), body(), onThread(web, dry[0], 0.5));
+    // A cm and a half among them is not enough.
+    expect(through(her, [dry[0]], 3, 0.5)).toBeNull();
+  });
+
+  it('tangles whoever goes on among its threads: after some cm one of them is round a leg, holds her back, and doesn’t tear by going on', () => {
+    const from = onThread(web, dry[0], 0.5), snare = new Snare(NAME, web), her = new Stage(snare, body(), from), held = through(her, dry.slice(0, 6), 3, 6)!;
+    expect(held.threads).toHaveLength(1);
+    expect(snare.changes).toBe(0);
+    // She would be 18 cm on by now, and is no farther from where it has her than it gives. It makes her slower, and somebody small is caught by one.
+    expect(Math.abs(her.at.x - from.x)).toBeLessThan(4);
+    expect(held.pace).toBeLessThan(1);
+    expect(held.caught).toBe(false);
+    const many = new Stage(new Snare(NAME, web), body('worker', 'hatchling'), onThread(web, dry[0], 0.5)), small = through(many, dry.slice(0, 6), 3, 3)!;
+    expect(small.caught).toBe(true);
+    // Whoever keeps still gets into nothing.
+    const still = new Stage(new Snare(NAME, web), body(), onThread(web, dry[0], 0.5));
+    expect(still.runs(5, { on: dry.slice(0, 6).map((i) => touch(web, i, 0.5)) })).toBeNull();
+  });
+
+  it('lets her out by pulling and by biting, as glue does', () => {
+    const snare = new Snare(NAME, web), her = new Stage(snare, body(), onThread(web, dry[0], 0.5));
+    through(her, dry.slice(0, 2), 3, 2.5);
+    const [thread] = snare.of('a1')!.threads;
+    for (let i = 0; i < 8 && snare.of('a1')?.threads.includes(thread) === true; i += 1) snare.bites(thread, biteOf(ant()), 'a1');
+    expect(snare.isTorn(thread)).toBe(true);
+  });
+
+  it('is nothing of the sort in any other web: dry threads there only bend, however far somebody goes among them', () => {
+    const tangle = webOf('tangle'), threads = some([...allOf(tangle, 'tangle'), ...allOf(tangle, 'sheet')], 6), her = new Stage(new Snare(NAME, tangle), body(), onThread(tangle, threads[0], 0.5));
+    expect(her.runs(6, { on: () => threads.map((i) => touch(tangle, i, 0.5)), wants: 1, way: v3(3, 0, 0) })).toBeNull();
+  });
+});
+
 describe('the feet of a black widow’s web', () => {
   const web = webOf('tangle'), foot = allOf(web, 'foot').sort((a, b) => long(web, b) - long(web, a))[0], on = [touch(web, foot)], ground = knotAt(web, web.to[foot]).y;
   const lifted = (b: Body, seconds = 0.6): { readonly held: Held; readonly high: number; readonly stage: Stage } => {

@@ -26,6 +26,9 @@ export class Beds {
   private readonly all: readonly One[] = BED_IDS.map((id) => ({ id, buffer: null, loading: false, wait: 0, playing: null, level: 0, idle: 0 }));
   private context: AudioContext | null = null;
   private out: GainNode | null = null;
+  /** Heard from inside a nest the outside is dull: what is above so many Hz is cut off. */
+  private muffle: BiquadFilterNode | null = null;
+  private dullAt = 20_000;
   private gone = false;
 
   /** `volume`: hers, 0..1. */
@@ -34,6 +37,13 @@ export class Beds {
   setVolume(volume: number): void {
     this.volume = volume;
     if (this.out !== null && this.context !== null) this.out.gain.setTargetAtTime(volume, this.context.currentTime, 0.05);
+  }
+
+  /** From how many Hz up there is nothing left of them: all of it under the sky, less and less on the way into a nest (`nestSound.ts`). */
+  dull(hz: number): void {
+    if (Math.abs(hz - this.dullAt) < this.dullAt * 0.03) return;
+    this.dullAt = hz;
+    if (this.muffle !== null && this.context !== null) this.muffle.frequency.setTargetAtTime(hz, this.context.currentTime, 0.2);
   }
 
   /** What can be heard now, the loudest first. */
@@ -71,6 +81,7 @@ export class Beds {
     window.setTimeout(() => {
       for (const one of all) this.stop(one);
       out.disconnect();
+      this.muffle?.disconnect();
     }, 1200);
   }
 
@@ -80,7 +91,11 @@ export class Beds {
     this.context = context;
     this.out = context.createGain();
     this.out.gain.value = this.volume;
-    this.out.connect(context.destination);
+    this.muffle = context.createBiquadFilter();
+    this.muffle.type = 'lowpass';
+    this.muffle.Q.value = 0.5;
+    this.muffle.frequency.value = this.dullAt;
+    this.out.connect(this.muffle).connect(context.destination);
   }
 
   private start(one: One, buffer: AudioBuffer, context: AudioContext): void {

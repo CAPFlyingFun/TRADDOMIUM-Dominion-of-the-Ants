@@ -638,7 +638,7 @@ describe('what adds up', () => {
 
 it('costs next to nothing: 32 players with five of them each, twenty times a second', () => {
   const keeper = new QuestKeeper({ reward: () => {}, happened: () => {}, hungry: () => {}, changed: () => {}, counted: () => {} }), worldMs = 4 * LONG + 60_000;
-  const passed: Passed = { seconds: 0.05, worldMs, at: beside(HOME, 90), height: 200, region: 'kealia', mode: 'surface', asleep: false, active: true, walked: 0.4, flown: 0 };
+  const passed: Passed = { seconds: 0.05, worldMs, at: beside(HOME, 90), height: 200, region: 'kealia', mode: 'surface', lying: false, holds: false, asleep: false, active: true, walked: 0.4, flown: 0 };
   const all = Array.from({ length: 32 }, (_, i): Quester => ({ id: `a${i}`, life: newLife(`a${i}`, 'worker', null, 'n:0'), profile: { ...newProfile(), school: BEFORE, quests: WORLD_QUESTS.map(({ id }) => ({ id, revision: 1, nest: 'n:0', done: 9, status: 'done', counted: [] })) } }));
   for (const her of all) {
     keeper.greet(her, 'n:0');

@@ -12,7 +12,7 @@ import { knotAt, sortOf, threadsIn, type Pattern, type Web } from '../../src/gam
 import { planWeb } from '../../src/game/webs/plan';
 import { Snare, type Held } from '../../src/game/webs/snare';
 import { statsOf } from '../../src/game/wild/numbers';
-import { AT, siteFor } from './websSites';
+import { AT, FLOORS, siteFor } from './websSites';
 import { touchesOf } from './websTouch';
 
 const WEBS = new Map<string, Web>();
@@ -23,8 +23,8 @@ export function webOf(pattern: Pattern, seed = 1): Web {
   return web;
 }
 
-/** Flat ground right under where the feet of such a web end. */
-export const FLOOR = AT.y - 6.8;
+/** Flat ground right under where the feet of a tangle end. */
+export const FLOOR = FLOORS.tangle;
 export const floor = (height = FLOOR): SurfaceWorld => new CombinedSurface({ heightAt: () => height }, { solidsNear: () => [] });
 
 export type Told = { -readonly [K in keyof Somebody]: Somebody[K] };
@@ -62,7 +62,9 @@ export class WebStage {
   readonly web: Web;
   readonly snare: Snare;
   readonly mind: WebMind;
-  readonly ground = floor();
+  /** How high the ground is under it. */
+  readonly low: number;
+  readonly ground: SurfaceWorld;
   readonly all: Puppet[] = [];
   readonly dt: number;
   light: number;
@@ -77,6 +79,8 @@ export class WebStage {
 
   constructor({ species = 'black-widow', pattern = 'tangle', seed = 1, fps = 60, size = 1, hunger = 0.5, light = 0, temper = 1, torn = [], n = 0, now = {}, before, make, long }: WebStageOptions = {}) {
     this.web = webOf(pattern, seed);
+    this.low = FLOORS[pattern];
+    this.ground = floor(this.low);
     const name = `i:${species}:${n}.0.0`, { health = 1, stamina = 1, bite = 1 } = statsOf({ species, level: 1, size, wild: {} }), at = world(AT.x, AT.z);
     this.snare = new Snare(name, this.web, torn);
     this.dt = 1 / fps;
@@ -115,16 +119,16 @@ export class WebStage {
   }
 
   step(does?: () => void): void {
-    const { snare, mind, all, dt, web } = this, was = mind.moved.act, since = mind.moved.since;
+    const { snare, mind, all, dt, web, low } = this, was = mind.moved.act, since = mind.moved.since;
     this.t += dt;
     snare.begins(dt);
     for (const { seen, body, wants } of all) {
-      const at = v3(seen.at.wx, seen.height + 0.12, seen.at.wz), stands = seen.height <= FLOOR + 0.5 && snare.of(seen.name)?.hangs == null;
+      const at = v3(seen.at.wx, seen.height + 0.12, seen.at.wz), stands = seen.height <= low + 0.5 && snare.of(seen.name)?.hangs == null;
       snare.meets(seen.name, body, { at, touching: touchesOf(web, at, body.round, snare.isTorn), wants, stands, flies: seen.flies }, dt);
       if (snare.keeps(seen.name, at)) {
         seen.at = world(at.x, at.z);
         seen.height = at.y - 0.12;
-      } else if (seen.height > FLOOR + 0.12 && !seen.flies && snare.of(seen.name) === null) seen.height = Math.max(FLOOR, seen.height - 60 * dt);
+      } else if (seen.height > low + 0.12 && !seen.flies && snare.of(seen.name) === null) seen.height = Math.max(low, seen.height - 60 * dt);
     }
     does?.();
     snare.ends();

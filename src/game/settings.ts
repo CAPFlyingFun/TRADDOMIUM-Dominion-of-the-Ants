@@ -92,6 +92,9 @@ export interface WorldSettings {
   readonly guardReplaced: number;
   /** 1 or 0: whether they gather food and water near her while she needs no help (Joshua, 2026-12-28). */
   readonly guardGathers: number;
+  /** Animals she has won over (`tame/`): how many of hers come along with a player at once, and how many of those fight. */
+  readonly companions: number;
+  readonly companionsFight: number;
   /** XP from fights (`merit/`), % of what an animal is worth: for one she brought down herself, for biting beside others, for holding it while others bite, for helping them, for calling or doing only a little, and for one that others brought down by themselves. And minutes until calling pays again. */
   readonly xpOwn: number;
   readonly xpBeside: number;
@@ -123,6 +126,8 @@ export interface WorldSettings {
   readonly wildCanes: number;
   readonly wildMimics: number;
   readonly wildWidows: number;
+  readonly wildOrbs: number;
+  readonly wildCellars: number;
   readonly wildWait: number;
   /**
    * 1 or 0, for custom rooms and private servers one day (Joshua, 2026-12-26). `requireTutorial`: whoever is new hatches in the
@@ -218,6 +223,9 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('guard', 'guardGathers', 'Guardians gather nearby while she needs no help', '', 1, 0, 1, 1, true),
   spec('guard', 'colonyWorkers', 'Colony: Workers', 'ants', 8, 0, 8, 1, true),
   spec('guard', 'colonyMajors', 'Colony: Majors', 'ants', 4, 0, 4, 1, true),
+  // Joshua and ChatGPT, 2026-12-28: "Make active combat companion limits configurable by world/server."
+  spec('guard', 'companions', 'Companions that come along', 'animals', 2, 0, 6, 1, true),
+  spec('guard', 'companionsFight', 'Companions that fight', 'animals', 1, 0, 6, 1, true),
   // Joshua and ChatGPT, 2026-12-28: every wild animal has a level, the high ones rare. A new kind gets a line of its own beside the others.
   spec('wild', 'wildLowest', 'Lowest wild level', '', creatures.world.lowest, 1, 150, 1, true),
   spec('wild', 'wildHighest', 'Highest wild level', '', creatures.world.highest, 1, 150, 1, true),
@@ -234,6 +242,8 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('wild', 'wildCanes', 'How many cane spiders', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildMimics', 'How many ant mimics', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildWidows', 'How many black widows', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildOrbs', 'How many orb weavers', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildCellars', 'How many cellar spiders', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildWait', 'Respawn time', '×', creatures.world.wait, 0.1, 10, 0.1, true),
   spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
   spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),
@@ -514,11 +524,21 @@ export const HUNTER_LOOK = Object.freeze({ dots: Object.freeze([230, 105, 46, 20
 export const WATCH = Object.freeze({ small: 100, smallMost: 8, big: 500, bigMost: 6, every: 0.15 });
 
 /**
+ * THE NAMES OVER OTHER PLAYERS (`scene/Names.ts`): seen by whoever is no farther than `within`, cm, from the eye. Up to `whole` one is as big and as clear as it gets, and from there on it goes down to `least` of its size and `faint` of
+ * how clearly it shows. Whether anything hides one is felt for every `every` s, one player a frame, and what has just gone behind something keeps its name for `lingers` s, or every blade of grass would blink it.
+ */
+export const NAMES = Object.freeze({ within: 200, whole: 25, least: 0.72, faint: 0.5, most: 12, every: 0.2, lingers: 0.3 });
+
+/** A MARK ON ANOTHER PLAYER (`scene/Whereabouts.ts`) goes along with her as long as she could be seen, no farther off than `sees`, cm, and for `lingers` s more. It is looked `every` so many seconds. */
+export const MARKED = Object.freeze({ sees: 300, every: 0.25, lingers: 1.5 });
+
+/**
  * OTHER ANTS (`ants/crowd.ts`), in body lengths of the bigger of the two insects. Joshua's numbers: they fade from `fadeFrom`
  * and are gone at `goneAt`, 27 and 60 cm between two workers. Under `slow` frames a second, looked at every so many seconds,
- * they get simpler sooner, down to `least` of the way; over `quick` that is taken back.
+ * they get simpler sooner, down to `least` of the way; over `quick` that is taken back. Within `stand` cm of her those whom other
+ * phones walk are put on what they walk on, between two reports as well (`net/Others.ts`).
  */
-export const OTHERS = Object.freeze({ fadeFrom: 60, goneAt: 134, slow: 28, quick: 34, every: 0.5, least: 0.4 });
+export const OTHERS = Object.freeze({ fadeFrom: 60, goneAt: 134, slow: 28, quick: 34, every: 0.5, least: 0.4, stand: 60 });
 
 /**
  * AUTO SHARPNESS (`scene/holdFps.ts`), in dots to a point of the screen, along a side: from `least` to `most`, and never more
@@ -537,6 +557,12 @@ export const SHARPNESS_AUTO = Object.freeze({
  * and `back`: dots a point at a time, and how often, s. Back is quicker: from where it begins to the mouth it is a second or two.
  */
 export const SHARPER_INSIDE = Object.freeze({ after: 8, up: Object.freeze({ step: 0.05, every: 0.5 }), back: Object.freeze({ step: 0.1, every: 0.2 }) });
+
+/**
+ * THE CHAT IN A ROOM (`chat/`). One thing that is said has `letters` at the most, and one player says `most` of them `within` so many ms. The room remembers the last `kept`, none older than `lasts` ms, and of those no more than `comings` are about who came and went.
+ * A phone has the last `shown`. A small message at the top `stays` for so many s, and there are never more than `toasts` of them. After an @ no more than `names` are offered.
+ */
+export const CHAT = Object.freeze({ letters: 200, most: 5, within: 10_000, kept: 50, lasts: 24 * 3_600_000, comings: 15, shown: 200, stays: 5, toasts: 2, names: 4 });
 
 export const DEFAULT_SETTINGS: WorldSettings = Object.freeze(
   Object.fromEntries(SETTING_SPECS.map((s) => [s.id, s.value])) as unknown as WorldSettings,

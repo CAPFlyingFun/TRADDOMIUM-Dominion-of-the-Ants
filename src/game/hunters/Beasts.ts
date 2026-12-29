@@ -9,6 +9,8 @@
  *                      Of a small one that is caught the host hears that and nothing else. It goes along in the jaws of whoever has it (`carried`) until it is eaten
  *   IT IS BITTEN       through the fight, like a worm: it is a `Wounded` like any other (`mind/Wounds.ts`). What the bite comes to goes by the place (`feltAt`), here and at the host alike.
  *   IN ITS JAWS        she goes where they go until it bites or tosses her, which takes no longer than half a second.
+ *   ONE THAT IS HERS   goes and fights like the others, by what `companions/` tells its mind (`BeastsOptions.own`). Nobody can bite it but another animal. Whoever it strikes near her is in her own fight from then on (`helps`), so what is left of that one is
+ *                      hers to eat, and a worm, which has no mind, feels it there
  *
  * ONLY IN A WORLD OF ONE'S OWN so far, as with all wild animals: the phone walks them, and the host believes it. In a room the host will have to.
  */
@@ -30,7 +32,9 @@ import type { Insects } from '../insects/Insects';
 import { nameOf, seemsTo, SITTING, WILD_IDS, type InJaws } from '../insects/wild';
 import { insectIdOf, insectName } from '../life/names';
 import type { RemoteAnt, WorldLink } from '../net/link';
+import { ORDERS } from '../orders/contract';
 import type { WorldSettings } from '../settings';
+import { isOwnName, type Mood } from '../tame/contract';
 import { cross, normalize, set, v3, type Vec3 } from '../vec';
 import type { Line } from '../webs/WebsView';
 import { habitsFor } from '../wildlife/habits';
@@ -46,7 +50,7 @@ import type { Bar, Blow, HunterSeat, Somebody, Threat } from './mind/contract';
 import type { Sitters } from './mind/lairs';
 import type { Nears } from './mind/Mind';
 import { Minds, type MindsOptions } from './mind/Minds';
-import { countsFor } from './mind/numbers';
+import { countsFor, pointsOf } from './mind/numbers';
 import type { Webbed } from './threads';
 
 export interface BeastsOptions {
@@ -68,6 +72,12 @@ export interface BeastsOptions {
   readonly isFought?: (name: string) => boolean;
   /** The body of one who goes with her, by name, or null: another phone walks that one. */
   readonly bodyOf: (name: string) => AntBody | null;
+  /** Is that somebody who goes with her, or belongs to her? Left out: nobody does. */
+  readonly goesWith?: (name: string) => boolean;
+  /** Those that belong to her and are here just now, and what each has left of its health, 0..1. Left out: there are none. */
+  readonly own?: { readonly seats: () => readonly HunterSeat[]; readonly leftOf: (name: string) => number };
+  /** One of those has struck this animal near her. `points`: what it feels of that, if it is one without a mind here. Left out: nobody has to know. */
+  readonly helps?: (name: string, points: number, by: string) => void;
   /** It has struck somebody: she comes off whatever she holds on to, and off she goes, so fast (cm/s), or (null) she stays where she is. */
   readonly strikes: (who: string, body: AntBody, flung: Vec3 | null) => void;
   /** The web one of them lives in, by its name, as long as that is awake. Null: it isn't, and then it isn't there either. Left out: none of them lives in one. */
@@ -87,6 +97,8 @@ export interface BeastsFrame {
   readonly standsOn: (who: string) => string | null;
   /** Whoever bars their way: guardians who keep one of them off her, and she herself (`fight/inTheWay.ts`). Left out: nobody does. */
   readonly bars?: readonly Bar[];
+  /** What she has to give away (`Somebody.brings`). Left out: nothing. */
+  readonly brings?: readonly string[];
   /** 0 the darkest night .. 1 broad day. */
   readonly light: number;
   readonly eye: WorldPoint;
@@ -109,7 +121,7 @@ const MIDDLE: Readonly<Record<WildCreatureId, number>> = { aphid: 0.35, housefly
 /** And of whoever is wound up in silk. */
 const MIDST = 0.2;
 /** Those that are brought near for trying out get the last seats of a square, which nobody ever has there. So far from her, cm, each begins: she has to stalk, and it has to feel her. */
-const GUESTS = 90, GUEST_OFF: Readonly<Record<HunterKey, number>> = { 'jumping-spider': 11, 'stag-beetle': 7, 'wolf-spider': 15, 'cane-spider': 18, 'ant-mimic': 6, 'black-widow': 12 };
+const GUESTS = 90, GUEST_OFF: Readonly<Record<HunterKey, number>> = { 'jumping-spider': 11, 'stag-beetle': 7, 'wolf-spider': 15, 'cane-spider': 18, 'ant-mimic': 6, 'black-widow': 12, 'orb-weaver': 12, 'cellar-spider': 9 };
 
 type Known = { -readonly [K in keyof Somebody]: Somebody[K] } & { seen: boolean };
 /** What of somebody is the same whatever kind she is: where she is, and which way she faces. */
@@ -126,8 +138,10 @@ export class Beasts implements Fighters {
   readonly minds: Minds;
   /** Whoever comes for HER in this moment. The same list every time. */
   readonly coming: Coming[] = [];
+  /** And who is after her but hasn't got so far yet: it stalks her, or is on its way. That she can't know by herself. The same list every time. */
+  readonly nearing: Coming[] = [];
   /** What small animals shy at of them, once `update` is through: each as big as it seems to them, and bigger the faster it comes. Not one that is about to catch somebody who hasn't noticed. The same list every time. */
-  readonly stirs: Disturbance[] = [];
+  readonly stirs: (Disturbance & { readonly name: string })[] = [];
   /** The small ones they have in their jaws, for whoever draws small animals, once `update` is through. The same list every time. */
   readonly carried: InJaws[] = [];
   /** ms their minds took in the last frame, and their bodies. */
@@ -149,7 +163,7 @@ export class Beasts implements Fighters {
     const { link, seats } = options;
     const live = seats({ generationOf: (name) => link.wild.generationOf(name), isIn: (name) => this.isIn(name) });
     this.minds = new Minds({
-      ground: options.ground, room: options.room, lodge: options.lodge, isLaidOut: options.isLaidOut, isWatched: (name) => options.bodies.isWatched(name),
+      ground: options.ground, room: options.room, lodge: options.lodge, isLaidOut: options.isLaidOut, isWatched: (name) => options.bodies.isWatched(name), own: options.own?.seats,
       seats: (at, within) => (this.guests.length === 0 ? live(at, within) : [...live(at, within), ...this.guests.filter(({ name }) => this.isIn(name))]),
     });
   }
@@ -194,16 +208,18 @@ export class Beasts implements Fighters {
     this.feeds();
     this.cost.think = thought - began;
     this.cost.move = performance.now() - thought;
-    this.coming.length = 0;
+    this.coming.length = this.nearing.length = 0;
     for (const { name, species, act, along, at, height, size } of minds.moved) {
-      if (!COMES.has(act) || minds.find(name)?.after !== link.me) continue;
-      this.coming.push({ name, at: v3(at.wx, height + TRUNKS[species].middle * size, at.wz), along: SIGNS.has(act) ? along : 1 });
+      const mind = minds.find(name);
+      if (mind?.after !== link.me) continue;
+      const { warns } = mind, comes = warns !== null || COMES.has(act);
+      (comes ? this.coming : this.nearing).push({ name, at: v3(at.wx, height + TRUNKS[species].middle * size, at.wz), along: warns ?? (SIGNS.has(act) ? along : comes ? 1 : 0) });
     }
     this.stirs.length = 0;
     for (const { name, species, at, height, speed } of minds.moved) {
       const mind = minds.find(name), startles = habitsFor(species)?.startles ?? 0;
       if (mind === null || mind.isDead || mind.isUnheard || startles <= 0) continue;
-      this.stirs.push({ at, height: height + mind.long * 0.25, radius: startles * seemsTo({ length: mind.long, speed }) });
+      this.stirs.push({ name, at, height: height + mind.long * 0.25, radius: startles * seemsTo({ length: mind.long, speed }) });
     }
   }
 
@@ -212,12 +228,12 @@ export class Beasts implements Fighters {
     this.cost.think = this.cost.move = 0;
     this.isOut = false;
     this.group.visible = false;
-    this.coming.length = this.stirs.length = this.carried.length = 0;
+    this.coming.length = this.nearing.length = this.stirs.length = this.carried.length = 0;
     this.held.clear();
   }
 
   /** Everybody they could notice, as they see them. Of each other they know by themselves (`Minds`). */
-  private meets({ her, isHere, folk, hangsOn, standsOn, dt }: BeastsFrame, settings: WorldSettings): void {
+  private meets({ her, isHere, folk, hangsOn, standsOn, brings, dt }: BeastsFrame, settings: WorldSettings): void {
     const { known, all, faces, options: { link: { me }, insects } } = this;
     all.length = 0;
     for (const k of known.values()) k.seen = false;
@@ -245,6 +261,7 @@ export class Beasts implements Fighters {
       k.what = k.flies ? 'ant-winged' : 'ant';
       k.hangsOn = hangsOn(name);
       k.standsOn = standsOn(name);
+      k.brings = name === me ? brings : undefined;
     };
     // Thrown or hopping she falls. Up on her wings she flies.
     if (isHere) ant(me, her, her, !isFlying(her));
@@ -261,7 +278,10 @@ export class Beasts implements Fighters {
 
   private readonly isOnAll = (name: string): boolean => this.minds.isOnAll(name);
   private readonly webOf = (name: string): Webbed | null => this.minds.webOf(name);
-  private readonly leftOf = (name: string): number => this.options.link.wild.leftOf(name, this.options.link.worldMs());
+  private readonly leftOf = (name: string): number => {
+    const { link, own } = this.options;
+    return isOwnName(name) ? own?.leftOf(name) ?? 0 : link.wild.leftOf(name, link.worldMs());
+  };
 
   // ---- What they do to somebody ---------------------------------------------------------------
 
@@ -270,8 +290,9 @@ export class Beasts implements Fighters {
     const { minds, lying, seconds, options: { link, isFought } } = this;
     for (const { name, by } of minds.fallen) {
       if (isFought?.(name) === true) continue;
-      link.ask({ ask: 'preyed', by, prey: name, generation: link.wild.generationOf(name) });
-      lying.set(name, seconds + LIES);
+      link.ask({ ask: 'preyed', by, prey: name, generation: isOwnName(name) ? 0 : link.wild.generationOf(name) });
+      // One that is hers lies there for as long as the host says.
+      if (!isOwnName(name)) lying.set(name, seconds + LIES);
     }
     for (const [name, until] of lying) {
       if (seconds < until) continue;
@@ -284,8 +305,8 @@ export class Beasts implements Fighters {
   private catches(): void {
     const { minds, options: { link, insects } } = this;
     for (const { name, by } of minds.taken) {
-      link.ask({ ask: 'preyed', by, prey: name, generation: link.wild.generationOf(name) });
-      insects?.away(insectIdOf(name) ?? '');
+      link.ask({ ask: 'preyed', by, prey: name, generation: isOwnName(name) ? 0 : link.wild.generationOf(name) });
+      if (!isOwnName(name)) insects?.away(insectIdOf(name) ?? '');
     }
   }
 
@@ -323,13 +344,17 @@ export class Beasts implements Fighters {
   }
 
   private lands({ by, on, attack, flung }: Blow, her: AntBody): void {
-    const { link, strikes, winds, bodyOf } = this.options, silk = silkOf(by, attack);
+    const { minds, options: { link, strikes, winds, bodyOf, helps } } = this, mind = isOwnName(by) ? minds.find(by) : null, silk = silkOf(by, attack);
     // Silk hurts nobody. It is the web's to hold her with it.
     if (silk > 0) {
       winds?.(by, on, silk);
       return;
     }
     link.ask({ ask: 'struck', by, whom: on, attack });
+    if (mind !== null) {
+      const { seat: { species, stats: { bite } }, moved: { at } } = mind;
+      if (Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz) < ORDERS.attack.leash) helps?.(on, minds.find(on) === null ? pointsOf(species, attack, bite) : 0, by);
+    }
     if (flung !== null) this.held.delete(on);
     const body = on === link.me ? her : bodyOf(on);
     if (body !== null) strikes(on, body, flung);
@@ -380,7 +405,8 @@ export class Beasts implements Fighters {
   }
 
   prey(name: string): Wounded | null {
-    return this.isOut && this.isIn(name) ? this.minds.prey(name) : null;
+    // Nobody can bite one that is hers.
+    return this.isOut && !isOwnName(name) && this.isIn(name) ? this.minds.prey(name) : null;
   }
 
   lineOf(name: string): readonly Vec3[] | null {
@@ -392,6 +418,22 @@ export class Beasts implements Fighters {
     this.minds.leave(name);
     const i = this.guests.findIndex((g) => g.name === name);
     if (i >= 0) this.guests.splice(i, 1);
+  }
+
+  // ---- What she gives them (`tame/eaters.ts`) -------------------------------------------------
+
+  moodOf(name: string): Mood | null {
+    const { mouth, options: { bodies, link, goesWith } } = this, mind = this.isOut ? this.minds.find(name) : null;
+    if (mind === null || mind.isDead || bodies.mouthOf(name, mouth) < 0) return null;
+    return { calm: mind.isAtEase, fright: mind.frightBy((who) => who === link.me || goesWith?.(who) === true), at: { ...mouth } };
+  }
+
+  offers(name: string, seconds: number): boolean {
+    return this.isOut && this.minds.find(name)?.offers(this.options.link.me, seconds) === true;
+  }
+
+  had(name: string, fills: number): void {
+    this.minds.find(name)?.had(fills);
   }
 
   // ---- For everybody else ---------------------------------------------------------------------

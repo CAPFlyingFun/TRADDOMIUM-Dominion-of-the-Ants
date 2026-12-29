@@ -12,11 +12,11 @@ import type { Ask } from '../life/happenings';
 import { grownLife, type Life } from '../life/life';
 import type { Vec3 } from '../vec';
 import type { RemoteAnt } from './link';
-import { Others } from './Others';
+import { Others, type Feet } from './Others';
 import { copyWirePose, newWirePose, sameWirePose, type WirePose } from './pose';
 import { MATES, writeMates, type HostMessage, type PhoneMessage } from './protocol';
 import type { Told } from '../orders/contract';
-import type { WireHold, WireSpot } from './things';
+import type { WireGoes, WireHold, WireSpot } from './things';
 
 /** Where they are is told this often, ms, when others may be looking, and in a world of one's own, where it is only written down. */
 const TOLD_MS = 100, ALONE_MS = 1_000;
@@ -129,8 +129,8 @@ export class MateLine {
     this.options.send({ kind: 'for', who, does: { kind: 'grab', name, hold } });
   }
 
-  drop(who: string, at?: WireSpot): void {
-    this.options.send({ kind: 'for', who, does: at === undefined ? { kind: 'drop' } : { kind: 'drop', at } });
+  drop(who: string, at?: WireSpot, goes?: WireGoes): void {
+    this.options.send({ kind: 'for', who, does: at === undefined ? { kind: 'drop' } : { kind: 'drop', at, ...(goes === undefined ? {} : { goes }) } });
   }
 
   ask(who: string, ask: Ask): void {
@@ -200,6 +200,11 @@ export class MateLine {
       this.crowd.setPeople(folkOf(nest).kinds.map((ant, i) => ({ id: mateName(nest, i + 1), name: 'Nestmate', ant, color: MATE_COLOUR })));
     }
     for (const { n, pose } of mates) this.crowd.hear(mateName(nest, n), stampMs, pose, hostNow);
+  }
+
+  /** What they stand on here. */
+  standsOn(feet: Feet | null): void {
+    this.crowd.feet = feet;
   }
 
   /** Where they are to be drawn. The same list every time. */

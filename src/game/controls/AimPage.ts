@@ -9,7 +9,7 @@ import { CROSSHAIRS, type CrosshairShown, GLOWS, type GlowShown, MY_DEFAULTS, MY
 import { Choices, heading, Press, Slider, Swatches, Switch } from './widgets';
 
 /** What Reset to Default puts back, of the one and of the other. */
-export const CROSS_IDS = ['crosshair', 'crossStyle', 'crossColor', 'crossSize', 'crossOpacity', 'crossLine', 'crossEdge', 'crossTones'] as const satisfies readonly (keyof MySettings)[];
+export const CROSS_IDS = ['crosshair', 'crossStyle', 'crossColor', 'crossSize', 'crossOpacity', 'crossLine', 'crossEdge', 'crossTones', 'carryLimit', 'playerNames'] as const satisfies readonly (keyof MySettings)[];
 export const GLOW_IDS = ['glow', 'glowColor', 'glowStrength', 'glowFar', 'tagName', 'tagWeight', 'tagFar'] as const satisfies readonly (keyof MySettings)[];
 
 const defaults = (ids: readonly (keyof MySettings)[]): Partial<MySettings> => Object.fromEntries(ids.map((id) => [id, MY_DEFAULTS[id]]));
@@ -73,6 +73,8 @@ export function buildAimPage(into: HTMLElement, mine: MineBox): (s: MySettings) 
       b.style.color = TONES[LEGEND[i][0]];
     });
   });
+  add(new Switch('Carry limit', (on) => mine.change({ carryLimit: on }), 'How much you can lift alone, by your portrait. And under the crosshair, how many ants something heavier takes.'), (row, s) => row.show(s.carryLimit));
+  add(new Switch('Names of players', (on) => mine.change({ playerNames: on }), 'Over the other players in a room, as long as you can see them.'), (row, s) => row.show(s.playerNames));
   add(new Press('set-cross-reset', 'Crosshair', 'Reset to Default', () => mine.change(defaults(CROSS_IDS))));
 
   into.append(heading('Highlights'));

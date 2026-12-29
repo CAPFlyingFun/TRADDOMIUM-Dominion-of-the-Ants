@@ -68,8 +68,19 @@ const ACTS: Readonly<Partial<Record<Act, readonly [string, string]>>> = {
   watches: ['watches *', 'watches'], creeps: ['stalks *', 'stalks'], leaps: ['leaps at *', 'leaps'], bites: ['bites *', 'bites'], charges: ['charges at *', 'charges'], clamps: ['holds * in its jaws', 'clamps its jaws'], tosses: ['tosses * away', 'tosses'], shakes: ['shakes * off', 'shakes itself'],
   grabs: ['grabs *', 'grabs'], darts: ['darts at *', 'darts'], lunges: ['lunges at *', 'lunges'],
   combs: ['about to throw silk at *', 'about to throw silk'], throws: ['throws silk at *', 'throws silk'], wraps: ['winds silk round *', 'mends the web'], drums: ['about to bite *', 'about to bite'],
+  rears: ['about to bite *', 'about to bite'], runs: ['runs to *', 'runs'],
   flinches: ['was bitten', 'was bitten'], staggers: ['out of breath', 'out of breath'], dies: ['dies', 'dies'], lies: ['dead', 'dead'], sleeps: ['knocked out', 'knocked out'],
 };
+/**
+ * What those in webs do both when they have felt a catch and when they are afraid: an orb weaver shakes her wheel before she runs to somebody in it, and to keep somebody off who is too near; a cellar spider whirls before her silk and her
+ * bite, and for the same fright. First what it says while she is after somebody, then while she isn't.
+ */
+const WARY: Readonly<Partial<Record<Act, readonly [after: readonly [string, string], afraid: readonly [string, string]]>>> = {
+  rocks: [['about to come for *', 'has felt something in its web'], ['shakes its web to keep * off', 'shakes its web']],
+  whirls: [['whirls and is after *', 'has felt something in its web'], ['whirls to keep * off', 'whirls']],
+};
+/** An orb weaver who has let herself down hangs there until the air is clear: she has run from nobody. */
+const ON_HER_THREAD: readonly [string, string] = ['hangs on its thread out of reach of *', 'hangs on its thread'];
 /** While it only stands or walks: what for. */
 const DOES: Readonly<Record<Exclude<Doing, 'about'>, readonly [string, string]>> = {
   rests: ['rests', 'rests'], eats: ['eats *', 'eats'], hunts: ['goes after *', 'looks for food'], flees: ['runs away from *', 'runs away'], defends: ['defends itself against *', 'defends itself'],
@@ -78,10 +89,13 @@ const said = ([with_, without]: readonly [string, string], whom: string): string
 
 /** One that fights back, by its act and what its mind says besides. `whom`: in words, or ''. */
 export function hunterWords(species: HunterKey, act: Act, doing: Doing, whom: string): string {
-  const does = act === SIGNS[species] ? COMES[RUSHES[species]] : ACTS[act];
+  if (species === 'orb-weaver' && act === 'hangs') return said(ON_HER_THREAD, doing === 'flees' ? whom : '');
+  const wary = WARY[act];
+  if (wary !== undefined) return said(wary[doing === 'hunts' || doing === 'eats' ? 0 : 1], whom);
+  const does = (act === SIGNS[species] ? COMES[RUSHES[species]] : undefined) ?? ACTS[act];
   if (does !== undefined) return said(does, whom);
   if (doing !== 'about') return said(DOES[doing], whom);
-  if (act === 'hangs' && whom !== '') return `feels ${whom} in the web`;
+  if ((act === 'hangs' || act === 'sits') && whom !== '') return `feels ${whom} in the web`;
   return act === 'walks' ? 'goes about' : 'sits still';
 }
 

@@ -23,8 +23,9 @@
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { poseOf, type AntBody } from '../ants/body';
-import type { AntKindId } from '../ants/kinds';
+import { bodyLength, type AntKindId } from '../ants/kinds';
 import { fadeReach } from '../ants/crowd';
+import { Helping, type Scene as Hands } from '../carry/help';
 import type { Loads } from '../carry/Loads';
 import { graspOf } from '../carry/Loads';
 import { stationFor, type Gauge } from '../carry/team';
@@ -60,13 +61,13 @@ import { v3, type Vec3 } from '../vec';
 import { CallState, goesFor } from './calls';
 import { isBlocked, isHole } from './clamber';
 import { aboutIn, folkOf, isMate, mateName, type Activity, type Call, type CallNow, type ColonyCost, type Folk, type MateReport, type Wish } from './contract';
-import { carriesOn, errandOf, fetchesMeal, fetchesMeat, fetchesSeed, goesBackFor, placeByDay, type Around, type Find, type Meal } from './errands';
+import { carriesOn, errandOf, fetchesMeal, fetchesMeat, fetchesSeed, floorOf, goesBackFor, placeByDay, type Around, type Find, type Meal } from './errands';
 import { ALERT, DAILY, URGENT } from './gaits';
 import { answers, chooses, COLONY_NUMBERS, dayOf, dice, type AtHome, type Day } from './mind';
-import type { Post } from './places';
+import { roomPlace, type Post } from './places';
 import { Scents, type Mark, type Smell } from './scent';
 import { mouthBetween, Trodden } from './route';
-import { Walker, type Body, type Grounds } from './Walker';
+import { Walker, type Body, type Grounds, type Neighbour } from './Walker';
 
 const { takes, ranges } = COLONY_NUMBERS;
 
@@ -84,6 +85,10 @@ const LOOKS_EVERY = 5, SEEN_FOR = 0.6;
 const SPARE = 8;
 /** cm between two places on the line of sight that are looked at. */
 const SIGHT = 0.7;
+/** cm over another player's feet: about there her eye is. */
+const EYE = 1.2;
+/** cm: as near as this somebody is walked round, and so much farther for each cm/s she goes. So much more room than for others there is round the player. */
+const BESIDE = 2, SOONER = 0.12, ROOMY = 1.5;
 /** The drops round the player are listed every so many frames. */
 const DROPS_EVERY = 20;
 /** Seconds nobody goes for what there was none of. */
@@ -104,11 +109,11 @@ const BY_HER = 150;
 const SOME = 15;
 
 export interface ColonyOptions {
-  readonly link: Pick<WorldLink, 'mates' | 'stock' | 'things' | 'worldMs' | 'settings' | 'me' | 'others'>;
+  readonly link: Pick<WorldLink, 'mates' | 'stock' | 'things' | 'worldMs' | 'settings' | 'me' | 'others' | 'guardsAbout'>;
   readonly detail: Pick<GroundDetail, 'heightAt' | 'lying' | 'growing'>;
   readonly home: Pick<HomeNest, 'site' | 'nest' | 'holds'> & { readonly pool?: HomeNest['pool'] };
   readonly forage: Pick<Forage, 'offers' | 'isBare'>;
-  readonly loads: Pick<Loads, 'loadOf' | 'dropSpot'>;
+  readonly loads: Pick<Loads, 'loadOf' | 'dropSpot'> & Partial<Pick<Loads, 'goesFrom' | 'jobOf' | 'takenTo' | 'isDown' | 'restSpot'>>;
   readonly surface: SurfaceWorld;
   readonly habitatAt: (at: WorldPoint) => Habitat;
   /** The ways through the nest that is dug. */
@@ -184,8 +189,12 @@ export class Colony implements Around, Grounds {
   /** They stand still: the player is far off, or something else is being tried out. Since when, s. */
   private still: number | null = null;
   private readonly wire = new Map<Walker, WirePose>();
-  /** By walker: seconds since she was last in sight. */
+  /** By walker: seconds since she was last in sight, and since another player had her in sight. */
   private readonly unseen = new Map<Walker, number>();
+  private readonly unwatched = new Map<Walker, number>();
+  /** The other players in this room, and those who go with them, as they are drawn in this frame. */
+  private people: readonly RemoteAnt[] = [];
+  private folks: readonly RemoteAnt[] = [];
   /** What somebody is after already, by name, and which post is whose. */
   private readonly claimed = new Map<string, Walker>();
   private readonly posts = new Map<Walker, number>();
@@ -205,6 +214,8 @@ export class Colony implements Around, Grounds {
   private plants: Growing[] | null = null;
   /** Those who go along with a player, for she has told them something (`orders/`), and how far each has got with it. */
   private readonly led = new Map<Walker, Obeying>();
+  /** Those of them who help her to carry something. */
+  private readonly helps = new Map<Walker, Helping>();
   private readonly calls = new Map<string, CallState>();
   private readonly told = new Map<string, CallNow>();
   private readonly off: () => void;
@@ -213,7 +224,7 @@ export class Colony implements Around, Grounds {
   private began = 0;
   private cost_: ColonyCost | null = null;
   private readonly hit = newHit();
-  private readonly neighbours: { body: Body; length: number }[] = [];
+  private readonly neighbours: Neighbour[] = [];
   private readonly clock: () => number;
 
   constructor(private readonly options: ColonyOptions) {
@@ -255,18 +266,21 @@ export class Colony implements Around, Grounds {
 
   readonly enough = (): boolean => this.clock() - this.began > THINKS;
 
-  near(of: Walker): readonly { readonly body: Body; readonly length: number }[] {
-    const { neighbours, f } = this, { at, height } = of.body;
+  near(of: Walker): readonly Neighbour[] {
+    const { neighbours, f, settings } = this, { at, height, speed } = of.body, reach = BESIDE + speed * SOONER;
     neighbours.length = 0;
-    const by = (body: Body, length: number): void => {
-      if (Math.abs(body.at.wx - at.wx) < 2 && Math.abs(body.at.wz - at.wz) < 2 && Math.abs(body.height - height) < 2) neighbours.push({ body, length });
+    const is = (body: Body): boolean => Math.abs(body.at.wx - at.wx) < reach && Math.abs(body.at.wz - at.wz) < reach && Math.abs(body.height - height) < reach, by = (body: Body, length: number): void => {
+      if (is(body)) neighbours.push({ body, length });
     };
     for (const w of this.walkers) if (w !== of && w.close) by(w.body, w.length);
     for (const w of this.options.besides?.() ?? NOBODY_ELSE) if (w !== of && w.close) by(w.body, w.length);
     // Water holds nobody up, and whoever walks into a drop stops there.
     for (const o of this.drops) if (o.name !== of.meal) by(o.body, o.length);
-    // Round the player they make a wider way: she is not to be run into.
-    by(f.her, f.length * 1.5);
+    // Round the player they make a wider way: she is not to be run into. And round everybody else who is in the room, but for whoever stands in somebody's way.
+    if (is(f.her)) neighbours.push({ body: f.her, length: f.length, wide: ROOMY });
+    if (of.braced > 0) return neighbours;
+    for (const { pose, kind, growth } of this.people) if (is(pose)) neighbours.push({ body: pose, length: bodyLength({ kind, growth }, settings), wide: ROOMY });
+    for (const { pose, kind, growth } of this.folks) if (is(pose)) neighbours.push({ body: pose, length: bodyLength({ kind, growth }, settings) });
     return neighbours;
   }
 
@@ -616,11 +630,45 @@ export class Colony implements Around, Grounds {
     w.holds = null;
     w.weighs = 0;
     if (has === null) return null;
+    // What nobody could lift she only takes her jaws off, and if she is the last it may still roll away.
+    if (this.options.loads.isDown?.(w.name) === true) {
+      const { loads } = this.options, at = loads.restSpot?.(w.name);
+      this.options.link.mates.drop(w.name, at, at === undefined ? undefined : loads.goesFrom?.(w.name));
+      return has.name;
+    }
     // Where it is drawn, if it is, and else before her jaws.
-    const drawn = w.close ? this.options.loads.dropSpot(w.name) : undefined;
+    const { loads } = this.options, drawn = w.close ? loads.dropSpot(w.name) : undefined;
     const spot = drawn ?? spotOf(body.at.wx + (forward.x * 0.5 + up.x * 0.3) * l, body.height + (forward.y * 0.5 + up.y * 0.3) * l, body.at.wz + (forward.z * 0.5 + up.z * 0.3) * l, up, forward);
-    this.options.link.mates.drop(w.name, spot);
+    this.options.link.mates.drop(w.name, spot, drawn === undefined ? undefined : loads.goesFrom?.(w.name));
     return has.name;
+  }
+
+  /** What whoever helps to carry something asks of all this (`carry/help.ts`), those who go with the player as well. */
+  readonly hands: Hands = ((colony: Colony) => ({
+    helping: new Set<Helping>(),
+    get surface(): SurfaceWorld {
+      return colony.surface;
+    },
+    job: (name: string) => colony.options.loads.jobOf?.(name, colony.settings) ?? null,
+    gauge: (w: Walker) => colony.options.gauge(w.kind),
+    lifts: (w: Walker) => mostFor(w.kind, colony.settings),
+    takenTo: (w: Walker) => colony.options.loads.takenTo?.(w.name) ?? null,
+    grabs: (w, { load, place }, station, gauge) => {
+      colony.saysWhere(w);
+      colony.options.link.mates.grab(w.name, load.name, graspOf(load, station, place, w.body, gauge));
+    },
+    letsGo: (w: Walker, home: boolean) => {
+      const thing = colony.letGo(w);
+      // Whoever let go of it last has brought it home: the host knows which of them that was.
+      if (home && thing !== null) colony.ask(w, { ask: 'deliver', thing, to: colony.site.name });
+    },
+    store: (w: Walker) => floorOf(colony, roomPlace(colony.nest.plan, 'food', colony.site.seed, w.n, w.chosen)),
+  }) satisfies Hands)(this);
+
+  /** She helps no more, and lets go of what she had hold of for that. */
+  private quits(w: Walker): void {
+    this.helps.get(w)?.ends();
+    if (this.helps.delete(w) && this.hasInJaws(w) !== null) this.letGo(w);
   }
 
   // ---- Every frame -----------------------------------------------------------------------
@@ -631,6 +679,8 @@ export class Colony implements Around, Grounds {
     this.f = f;
     this.frame += 1;
     this.began = began;
+    this.people = this.options.link.others();
+    this.folks = this.options.link.guardsAbout();
     if (this.about.nest !== site.name || this.about.settings !== this.settings) this.about = { by: aboutIn(site.name, this.settings), nest: site.name, settings: this.settings };
     const { by } = this.about;
     mates.offer(by.length > 0 ? site.name : null);
@@ -680,7 +730,8 @@ export class Colony implements Around, Grounds {
   private begin(walks: Walks | null): void {
     this.walks = walks;
     this.walkers = [];
-    for (const map of [this.shows, this.unseen, this.claimed, this.posts, this.none, this.calls, this.wire, this.told, this.led]) map.clear();
+    for (const help of this.helps.values()) help.ends();
+    for (const map of [this.shows, this.unseen, this.unwatched, this.claimed, this.posts, this.none, this.calls, this.wire, this.told, this.led, this.helps]) map.clear();
     this.sweets = this.plants = null;
     this.scents.clear();
     this.meals.clear();
@@ -710,6 +761,7 @@ export class Colony implements Around, Grounds {
   }
 
   private drop(w: Walker): void {
+    this.quits(w);
     if (this.hasInJaws(w) !== null) this.letGo(w);
     this.shows.delete(w);
     this.wire.delete(w);
@@ -790,17 +842,27 @@ export class Colony implements Around, Grounds {
     return Math.min(w.farFrom(her), w.farFrom(eye)) < fadeReach(w.length, length).gone + SPARE && this.isSeen(w);
   }
 
+  /** Does another player in this room see her? What this phone says of where she is that player's phone draws: then too she takes every step. */
+  isWatched(w: Walker): boolean {
+    const { settings } = this;
+    return this.people.some(({ pose, kind, growth }) => {
+      const long = bodyLength({ kind, growth }, settings);
+      return w.farFrom(pose) < fadeReach(w.length, long).gone + SPARE && this.isSeen(w, { at: pose.at, height: pose.height + EYE * pose.up.y }, true);
+    });
+  }
+
   private lookFor(w: Walker): void {
-    const { f: { her, eye, length } } = this, far = Math.min(w.farFrom(her), w.farFrom(eye)), near = far < fadeReach(w.length, length).gone + SPARE;
+    const { f: { her, eye, length, dt } } = this, far = Math.min(w.farFrom(her), w.farFrom(eye)), near = far < fadeReach(w.length, length).gone + SPARE, long = LOOKS_EVERY * dt;
     const seen = near && this.isSeen(w);
-    this.unseen.set(w, seen ? 0 : (this.unseen.get(w) ?? Infinity) + LOOKS_EVERY * this.f.dt);
+    this.unseen.set(w, seen ? 0 : (this.unseen.get(w) ?? Infinity) + long);
+    this.unwatched.set(w, this.people.length > 0 && this.isWatched(w) ? 0 : (this.unwatched.get(w) ?? Infinity) + long);
     // Who is at it takes every step whether she can be seen or not: down a worm's tunnel for one.
-    w.comesNear((near && (this.unseen.get(w) ?? Infinity) < SEEN_FOR) || (w.doing === 'fights' && far < 100) || (w.doing === 'answers' && far < 30));
+    w.comesNear((near && (this.unseen.get(w) ?? Infinity) < SEEN_FOR) || (this.unwatched.get(w) ?? Infinity) < SEEN_FOR || (w.doing === 'fights' && far < 100) || (w.doing === 'answers' && far < 30));
   }
 
   /** Is there nothing but air between the eye and her? In the open plants may hide her, and that is well. */
-  private isSeen(w: Walker): boolean {
-    const { f: { eye, outside } } = this, within = w.inNest, eyeIn = this.holds(eye.at, eye.height);
+  private isSeen(w: Walker, eye: Body = this.f.eye, outside = this.f.outside): boolean {
+    const within = w.inNest, eyeIn = this.holds(eye.at, eye.height);
     if (!within && !eyeIn) return true;
     if (!within && !outside) return false;
     const { at, height, up } = w.body, over = w.length * 0.35, dx = at.wx + up.x * over - eye.at.wx, dy = height + up.y * over - eye.height, dz = at.wz + up.z * over - eye.at.wz, far = Math.hypot(dx, dy, dz), steps = Math.ceil(far / SIGHT);
@@ -824,10 +886,10 @@ export class Colony implements Around, Grounds {
     return this.still !== null ? null : this.walkers.find((w) => w.name === name)?.body ?? null;
   }
 
-  /** She isn't to be drawn: there is soil between her and the eye. */
+  /** She isn't to be drawn: there is soil between her and the eye. She may take every step all the same, for somebody else who sees her. */
   hides(id: string): boolean {
     const w = this.walkers.find((o) => o.name === id);
-    return w !== undefined && !w.close;
+    return w !== undefined && (!w.close || ((this.unseen.get(w) ?? Infinity) >= SEEN_FOR && w.doing !== 'fights' && w.doing !== 'answers'));
   }
 
   /** All of them, as other ants are (`net/link.ts`). The same objects every time. */
@@ -862,6 +924,7 @@ export class Colony implements Around, Grounds {
     if (told === null) {
       if (led === undefined) return;
       this.led.delete(w);
+      this.quits(w);
       this.options.hunt()?.leave(w.name);
       w.forget();
       w.doing = 'returns';
@@ -870,7 +933,12 @@ export class Colony implements Around, Grounds {
     }
     if (led === undefined) this.led.set(w, led = new Obeying((no, strays) => mates.done(w.name, no, strays)));
     if (!led.hears(told) || [...this.calls.values()].some(({ team, over }) => !over && team.includes(w))) return;
-    const has = this.letGo(w);
+    // On with what she helps to carry already: it has only been said where to.
+    const { task } = told, goesOn = task?.order === 'carry' && this.helps.has(w) && this.hasInJaws(w)?.name === task.aim?.name;
+    if (goesOn) this.helps.get(w)?.ends();
+    else this.quits(w);
+    this.helps.delete(w);
+    const has = goesOn ? null : this.letGo(w);
     // What she was bringing home when she was called away she goes back for one day.
     if (has !== null && w.wish !== 'rests') w.left = has;
     this.release(w);
@@ -911,6 +979,7 @@ export class Colony implements Around, Grounds {
         const how = goesFor(w, hunt, there);
         there ||= how === 'holds';
         if (how !== null) {
+          this.quits(w);
           yield;
           continue;
         }
@@ -926,6 +995,16 @@ export class Colony implements Around, Grounds {
           if (finds.what !== 'meat') led.trips += 1;
           yield* finds.work;
           this.release(w);
+        }
+        yield;
+        continue;
+      }
+      if (task?.order === 'carry' && task.aim !== undefined) {
+        const help = this.helps.get(w) ?? new Helping(w, { name: task.aim.name, by: told.by, to: task.to }, this.hands);
+        this.helps.set(w, help);
+        if (!help.tick()) {
+          this.helps.delete(w);
+          led.finishes();
         }
         yield;
         continue;
@@ -1023,7 +1102,9 @@ export class Colony implements Around, Grounds {
     // Whoever is to keep out of every fight does.
     const come = answers(who.filter((w) => this.led.get(w)?.mode !== 'passive').map((w) => ({ name: w.name, kind: w.kind, doing: w.doing, seconds: seconds.get(w.name) as number })));
     for (const name of come) {
-      const w = this.walkers.find((o) => o.name === name) as Walker, has = this.letGo(w);
+      const w = this.walkers.find((o) => o.name === name) as Walker;
+      this.quits(w);
+      const has = this.letGo(w);
       if (has !== null) w.left = has;
       state.team.push(w);
       w.sips = null;

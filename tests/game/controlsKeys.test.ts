@@ -212,7 +212,8 @@ describe('the mouse', () => {
     wheel(-100);
     wheel(-100);
     expect(controls.read().zoom).toBe(1);
-    expect(mine.now.pace).toBe('rush');
+    // She begins at Scout, and the wheel takes her one pace up.
+    expect(mine.now.pace).toBe('march');
   });
 });
 

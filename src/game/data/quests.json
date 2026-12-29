@@ -5,12 +5,30 @@
   "regionSeconds": 3,
   "explore": { "apart": 100, "away": 60 },
   "asleepSeconds": 3,
+  "restSeconds": 4,
+  "near": {
+    "spring": 4, "store": 4, "seeds": 4, "root": 3, "soil": 3, "husk": 4, "nursery": 4,
+    "home": 6, "outside": 50, "worm": 50,
+    "leaves": 2, "after": 8
+  },
   "quests": [
     {
       "id": "first-steps", "revision": 1, "layer": "personal", "place": "school", "title": "First Steps",
       "why": "Welcome, little one. Look around, stretch your legs and follow the scent to our store.",
       "task": "Follow the scent trail",
       "goal": { "do": "go", "to": "food", "count": 1 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
+      "id": "five-speeds", "revision": 1, "late": true, "layer": "personal", "place": "school", "title": "Five Speeds",
+      "why": "Slow feet are quiet feet, and fast ones get tired. A clever ant knows when to use which.",
+      "task": "Try two other speeds",
+      "goal": { "do": "pace", "count": 2 }, "xp": 10, "growth": 0, "after": []
+    },
+    {
+      "id": "catch-your-breath", "revision": 1, "late": true, "layer": "personal", "place": "school", "title": "Catch Your Breath",
+      "why": "All that running about has worn you out, little one. Lie down for a moment. Nothing brings your breath back faster.",
+      "task": "Lie down and rest",
+      "goal": { "do": "rest", "count": 1 }, "xp": 10, "growth": 0, "after": []
     },
     {
       "id": "sweet-discovery", "revision": 1, "layer": "personal", "place": "school", "title": "Sweet Discovery",
@@ -71,6 +89,18 @@
       "why": "You’ve earned a rest. Curl up in the nursery. Small ants mend while they sleep.",
       "task": "Sleep in the nursery",
       "goal": { "do": "sleep", "count": 1 }, "xp": 40, "growth": 0, "after": []
+    },
+    {
+      "id": "home-water", "revision": 1, "layer": "personal", "place": "home", "was": "first-drink", "title": "A Sip at Home",
+      "why": "Small ants dry out fast. But you needn’t go far: there’s fresh water in our food store, day and night.",
+      "task": "Drink from the pool",
+      "goal": { "do": "drink", "of": ["pool"], "count": 1 }, "xp": 20, "growth": 0, "after": []
+    },
+    {
+      "id": "home-meal", "revision": 1, "layer": "personal", "place": "home", "was": "sweet-discovery", "title": "Help Yourself",
+      "why": "All that your sisters bring home lies in our store. Eat something before you go out, that’s what it’s for.",
+      "task": "Eat from the store",
+      "goal": { "do": "eat", "of": ["store"], "count": 1 }, "xp": 20, "growth": 0, "after": []
     },
     {
       "id": "morning-dew", "revision": 1, "layer": "personal", "place": "world", "was": "first-drink", "title": "Morning Dew",

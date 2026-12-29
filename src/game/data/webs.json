@@ -23,6 +23,13 @@
       "spiral": [0.8, "of a grown Worker's strength. The garden spider's sticky turns"],
       "foot": [1, "of a grown Worker's strength. The lowest end of a black widow's threads to the ground"]
     },
+    "tangles": {
+      "says": "In a loose web nothing is sticky. But whoever goes on among its threads gets a leg into a loop of them now and then, and that holds her as glue would",
+      "webs": [["loose"], "Webs that do that"],
+      "after": [3, "cm. The first thread she brushes only bends. From there she gets so far until the next one she touches has her, and so on"],
+      "holds": [0.7, "of a grown Worker's strength. So hard a thread holds that has got round a leg of hers"],
+      "gives": [0.08, "And so far it lets her go from there, against how long it is: a loop draws tight"]
+    },
     "caught": [2.2, "times her own strength. When what holds her comes to so much she is caught: she can turn and pull, but not go. Before that she is the slower the more it is"],
     "wings": [2, "threads hold somebody with wings in the air. With fewer she can still open them. Somebody without wings goes nowhere once she hangs, by however few"],
     "bears": {

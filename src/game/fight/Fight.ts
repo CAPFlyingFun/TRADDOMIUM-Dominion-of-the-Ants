@@ -44,7 +44,7 @@ import type { Remains } from '../harvest/contract';
 import type { Insects } from '../insects/Insects';
 import type { Led } from '../insects/worm/WormView';
 import { nameOf as seatOf, WILD } from '../insects/wild';
-import { insectIdOf, insectParts } from '../life/names';
+import { insectIdOf, insectParts, sortOf } from '../life/names';
 import type { HomeNest } from '../nest/HomeNest';
 import type { WorldLink } from '../net/link';
 import { TrailPath } from '../trail/path';
@@ -161,7 +161,7 @@ const MOST = 12;
 
 /** An animal's name, from its number among the insects. One that fights back goes by its name there too. Null: it isn't one that can be fought. */
 function nameOf(id: string): string | null {
-  return id.startsWith('i:') ? id : isPrey(id.split(':')[0]) ? seatOf(id) : null;
+  return id.startsWith('i:') || sortOf(id) === 'own' ? id : isPrey(id.split(':')[0]) ? seatOf(id) : null;
 }
 
 export class Fight {
@@ -267,6 +267,11 @@ export class Fight {
   /** She has one before her, or a thread to bite through, holds on to one, or has only just bitten one: the big button is for that, and for nothing else that lies about. */
   get targets(): boolean {
     return this.spot !== null || this.snags || this.hangs || this.fought < CALMS;
+  }
+
+  /** Whom a bite would be for, if she doesn't hold on to anybody, by its name. Null: nobody is before her. */
+  get facing(): string | null {
+    return this.spot === null ? null : nameOf(this.spot.id);
   }
 
   /** She holds on to it. */
@@ -527,6 +532,13 @@ export class Fight {
     foe.isTold = true;
     this.holds.clear();
     this.options.link.ask({ ask: 'fell', prey: foe.name, generation: foe.generation });
+  }
+
+  /** One that belongs to her has struck this animal (`hunters/`): from then on it is her fight, and what is left of it lies there for her. `points`: what a worm feels of it. Whoever fights back has felt it by itself. */
+  helped(name: string, points: number, by: string): void {
+    const id = this.idOf(name), { target } = this;
+    if (id === null || (target !== null && target !== id) || (this.foe?.id !== id && !this.meet(id))) return;
+    if (points > 0) this.wound(this.foe as Foe, points, 1, by);
   }
 
   /** Is this the one she is at? By its name. */

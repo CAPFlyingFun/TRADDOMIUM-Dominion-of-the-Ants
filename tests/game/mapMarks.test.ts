@@ -7,7 +7,7 @@ import type { Known, MapMark } from '../../src/game/map/contract';
 import { GroundPainter, landColour } from '../../src/game/map/ground';
 import { MapCost } from '../../src/game/map/MapCost';
 import { Finds, foodShown, isWanted, movingMarks, placeMarks, runsLow, signature, type MovingSources, type Neighbour } from '../../src/game/map/marks';
-import { aimOf, readWaypoints, Waypoints } from '../../src/game/map/waypoints';
+import { aimOf, readWaypoints, Waypoints, type Whereabouts } from '../../src/game/map/waypoints';
 import { NESTS } from '../../src/game/nest/catalog';
 import { HOME, moundAt } from '../../src/game/nest/site';
 import { MY_DEFAULTS, readMine } from '../../src/game/mine';
@@ -166,6 +166,68 @@ describe('her waypoints', () => {
     const { version } = mine;
     mine.recall([nest]);
     expect(mine.version).toBe(version);
+  });
+});
+
+describe('a waypoint on somebody who goes about', () => {
+  const mark = (id: string, kind: MapMark['kind'] = 'colony'): MapMark => ({ id, kind, at: HOME, height: 3, name: 'Nestmate', tint: '', picture: null, within: null });
+  const setUp = () => {
+    const shelf = looseShelf(), all = new Waypoints(shelf), where: Record<string, Whereabouts> = {}, asked: string[] = [];
+    return { shelf, all, where, asked, goes: (dt = 0.1) => all.follow((on, one) => { asked.push(`${on} ${one ?? ''}`.trim()); return where[on] ?? 'still'; }, dt) };
+  };
+
+  it('goes along in all three directions, on the compass and the maps alike, and is no change of what she has marked', () => {
+    const { all, where, goes } = setUp(), made = all.add(HOME, 3, 'Nestmate', mark('c:n:0:7'))!, { version } = all;
+    for (const [dx, height] of [[4, 3], [4, 9], [40, -12]]) {
+      where['c:n:0:7'] = { at: world(HOME.wx + dx, HOME.wz - 1), height };
+      expect(goes()).toEqual([]);
+      const spot = { at: { wx: HOME.wx + dx, wz: HOME.wz - 1 }, height };
+      expect([all.active, all.marks[0], aimOf(all.active!)]).toMatchObject([{ id: made.id, ...spot }, { on: 'c:n:0:7', ...spot }, { what: 'Nestmate', ...spot }]);
+    }
+    expect([all.version, all.moves]).toEqual([version, 3]);
+    // Standing still she is no news.
+    goes();
+    expect(all.moves).toBe(3);
+  });
+
+  it('stays where she was seen last and says so, and takes hold again when she comes back', () => {
+    const { all, where, goes } = setUp();
+    all.add(HOME, 3, 'Anna', mark('a3'));
+    where.a3 = { at: world(HOME.wx + 9, HOME.wz), height: 4 };
+    goes();
+    where.a3 = 'unseen';
+    expect(goes()).toEqual([]);
+    expect(all.active).toMatchObject({ at: { wx: HOME.wx + 9 }, height: 4, lost: true });
+    expect([aimOf(all.active!).what, all.marks[0].lost, signature(all.marks).includes('?')]).toEqual(['Anna, last seen here', true, true]);
+    where.a3 = { at: world(HOME.wx + 9, HOME.wz), height: 4 };
+    goes();
+    expect([all.active!.lost, aimOf(all.active!).what]).toEqual([undefined, 'Anna']);
+  });
+
+  it('goes with whoever is dead or gone for good, and is about one animal and not about the next in its place', () => {
+    const { all, where, asked, goes } = setUp();
+    all.add(HOME, 0, 'Earthworm', mark('i:earthworm:1.2.3'), 4);
+    all.add(HOME, 0, 'Amber', mark('g:a1:2'));
+    all.add(HOME, 0, 'Home', mark('n:0', 'home'));
+    where['i:earthworm:1.2.3'] = 'dead';
+    where['g:a1:2'] = 'gone';
+    expect(goes()).toEqual([{ name: 'Earthworm', how: 'dead' }, { name: 'Amber', how: 'gone' }]);
+    expect(all.all.map((w) => w.name)).toEqual(['Home']);
+    expect(all.active?.name).toBe('Home');
+    // What stands still nobody is asked about.
+    expect(asked).toEqual(['i:earthworm:1.2.3 4', 'g:a1:2']);
+  });
+
+  it('is kept with whom it is on, and where that one was, not oftener than every few seconds; and one from before is as it was', () => {
+    const { shelf, all, where, goes } = setUp();
+    all.add(HOME, 0, 'Earthworm', mark('i:earthworm:1.2.3'), 4);
+    where['i:earthworm:1.2.3'] = { at: world(HOME.wx + 9, HOME.wz), height: 4 };
+    goes();
+    expect(new Waypoints(shelf).active).toMatchObject({ at: { wx: HOME.wx }, one: 4 });
+    for (let i = 0; i < 60; i += 1) goes();
+    expect(new Waypoints(shelf).active).toMatchObject({ at: { wx: HOME.wx + 9 }, height: 4, on: 'i:earthworm:1.2.3', one: 4 });
+    const old = readWaypoints({ all: [{ id: 'w:1', name: 'Nestmate', wx: 5, wz: 6, height: 7, on: null, picture: null }], active: 'w:1' }).all[0];
+    expect(old).toEqual({ id: 'w:1', name: 'Nestmate', at: world(5, 6), height: 7, on: null, picture: null });
   });
 });
 

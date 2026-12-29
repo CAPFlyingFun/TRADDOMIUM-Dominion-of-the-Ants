@@ -2,19 +2,20 @@
  * THE CROSSHAIR: what it is on is what she looks at (`aim/contract.ts`), for her jaws, her bite and the wheel alike. Behind her it stands over her back, in the upper half of the screen, for she herself fills the
  * middle; out of her own eyes it is in the middle. How it looks is hers to choose (`aim/style.ts`), and so is whether it takes the colour of what it is on.
  *
- * On somebody or something it lights up and says who or what that is: of her own what they have been told, of a thing what it weighs.
+ * On somebody or something it lights up and says who or what that is: of her own what they have been told, of a thing what it weighs, and how many ants that takes if it is too much for her alone.
  *
  * SOMEBODY ALIVE CAN BE LOOKED AT CLOSELY (`inspect/`): the words then have a small "i" and are a button. Only the words are, and only for as long as somebody is there, for the middle of the screen is where the
  * view is turned.
  */
 import type { Seen, Target } from '../aim/contract';
 import { clearness, crossSvg, SQUARE, toneOf } from '../aim/style';
-import { tagWords } from '../aim/words';
+import { heavyWords, tagWords } from '../aim/words';
 import { isSomebody, type Looking } from '../inspect/Looking';
 import type { MySettings } from '../mine';
 import { ORDERS } from '../orders/contract';
 import { toldWords } from '../orders/rules';
 import type { Signals } from '../orders/Signals';
+import { writeWords } from './AimTag';
 import { LOOK } from './CreatureCard';
 import { ICONS } from './icons';
 import { SIGNAL } from './Wheel';
@@ -77,7 +78,7 @@ export class Crosshair {
     if (opens) this.element.dataset.button = OPENS;
     else delete this.element.dataset.button;
     this.said = there && words !== '' ? { wide: words.length * LETTER + ROUND + (closer ? CLOSER : 0), over: firstPerson && !opens } : null;
-    this.words.textContent = words;
+    writeWords(this.words, words, on === null || isSomebody(on) ? '' : heavyWords(on, mine));
     this.words.classList.toggle('is-look', closer);
     this.words.classList.toggle('is-open', isOpen);
     if (closer) this.words.dataset.button = LOOK;
@@ -85,15 +86,15 @@ export class Crosshair {
   }
 
   /** What it is on, in words. Who is alive is named at once, and a thing when it has rested on it for a moment. */
-  private wordsFor(on: Target, { far }: Seen, { near }: Signals, mine: MySettings): string {
+  private wordsFor(on: Target, { far, says }: Seen, { near }: Signals, mine: MySettings): string {
     const now = performance.now();
     if (on.name !== this.about) {
       this.about = on.name;
       this.since = now;
     }
     if (!isSomebody(on)) return now - this.since < RESTS ? '' : tagWords(on, far, mine);
-    const hers = on.sort === 'ant' ? near.find(({ name }) => name === on.name) : undefined;
-    return [on.title, hers === undefined ? '' : toldWords(hers.told)].filter((w) => w !== '').join(' · ');
+    const hers = near.find(({ name }) => name === on.name);
+    return [on.title, hers === undefined ? '' : toldWords(hers.told, (hers.cant?.({ order: 'attack' }) ?? '') === ''), on.sort === 'insect' ? says : ''].filter((w) => w !== '').join(' · ');
   }
 
   /** Its shape and size, when she has chosen another. */

@@ -8,7 +8,7 @@ import type { Barring } from '../fight/inTheWay';
 import { calledBy, guardName, type GuardReport, type GuardSeen, type GuardState } from '../guard/contract';
 import type { RemoteAnt } from './link';
 import { MATE_COLOUR, type MateLineOptions } from './MateLine';
-import { Others } from './Others';
+import { Others, type Feet } from './Others';
 import { copyWirePose, newWirePose, sameWirePose, type WirePose } from './pose';
 import { writeGuards } from './protocol';
 
@@ -77,6 +77,11 @@ export class GuardLine {
       this.crowd.hear(guardName(owner, n), stampMs, pose, hostNow);
       if (doing === 'wards') this.warding.set(guardName(owner, n), owner);
     }
+  }
+
+  /** What they stand on here. */
+  standsOn(feet: Feet | null): void {
+    this.crowd.feet = feet;
   }
 
   others(hostNow: number): readonly RemoteAnt[] {

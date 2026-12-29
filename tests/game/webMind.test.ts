@@ -1,12 +1,10 @@
 /** The black widow in her web (`hunters/mind/WebMind.ts`): when she comes and when she doesn't, what goes before silk and bite, whom she leaves hanging, and how she gets back when she has fallen out of it. On a real web, with the real snare. */
 import { describe, expect, it } from 'vitest';
 import { world } from '../../src/engine/world/coords';
-import { BODIES } from '../../src/game/hunters/acts';
-import { WIDOW, type WebNumbers, type WebWays } from '../../src/game/hunters/mind/numbers';
+import { WIDOW } from '../../src/game/hunters/mind/numbers';
 import { seatsIn } from '../../src/game/hunters/mind/seatsIn';
 import { LONG } from '../../src/game/hunters/widow/plan';
 import { set, v3 } from '../../src/game/vec';
-import { sortOf } from '../../src/game/webs/contract';
 import { placesIn } from '../../src/game/webs/larder';
 import { waysOf } from '../../src/game/webs/ways';
 import { CLOCK } from '../../src/game/wildlife/clock';
@@ -487,45 +485,5 @@ describe('however many frames there are in a second', () => {
       expect(most).toBeLessThan(N.comes * 1.35);
     }
     expect(Math.abs(took[0] - took[1])).toBeLessThan(1.2);
-  });
-});
-
-describe('whoever else lives in a web', () => {
-  /** The same mind with acts of her own, on a body so many times as long as the widow's. */
-  const other = (species: 'orb-weaver' | 'cellar-spider', long: number, ways: WebWays, more: Partial<WebNumbers> = {}): Pick<WebStageOptions, 'make' | 'long'> => {
-    const by = long / LONG, longer = Object.fromEntries((['keeps', 'flings', 'spans', 'strikes', 'jaws', 'grasp', 'draws'] as const).map((key) => [key, N[key] * by]));
-    return { long, make: { ...WIDOW, acts: BODIES[species].acts, mind: { ...N, ...longer, ...more, ways } } };
-  };
-
-  it('a garden spider sits in the middle of her wheel, rocks it before she sets out, runs, and has somebody wrapped before she bites', () => {
-    const s = new WebStage({ pattern: 'wheel', hunger: 0.6, ...other('orb-weaver', 1.5, { rests: 'sits', goes: 'runs', stirs: 'rocks', silk: { sign: null, does: 'wraps', away: false }, winds: 'wraps', bite: { sign: 'wraps', nears: null, does: 'bites' } }, { comes: 14, lower: 0, flings: 1 }) }).plays(2);
-    expect(s.act).toBe('sits');
-    // Head down, on the side her web leans over to.
-    expect(s.mind.moved.forward.y).toBeLessThan(-0.9);
-    const spiral = Array.from({ length: s.web.from.length }, (_, i) => i).filter((i) => sortOf(s.web, i) === 'spiral'), thread = spiral[Math.floor(spiral.length * 0.7)], { x, y, z } = waysOf(s.web).at({ thread, t: 0.5 }, v3());
-    const her = s.puts(A, v3(s.web.at.x + x, s.web.at.y + y - 0.12, s.web.at.z + z), { flies: true, what: 'ant-winged' }, { pulls: 0.9, weighs: 9, wings: true, round: 0.45 }), does = thrashes(s, her);
-    s.until(() => s.blows.some(({ attack }) => attack === 'bite'), 25, does);
-    const acts = s.acts.map(({ act }) => act).filter((act, i, all) => act !== all[i - 1] && act !== 'sits');
-    expect(acts.slice(0, 3)).toEqual(['rocks', 'runs', 'wraps']);
-    expect(acts[acts.length - 1]).toBe('bites');
-    // Nobody is wrapped or bitten who couldn't see it coming.
-    const silk = s.blows.find(({ attack }) => attack === 'silk')!.t, bite = s.blows.find(({ attack }) => attack === 'bite')!.t, seen = (act: string, before: number): number => Math.max(...s.acts.filter((a) => a.act === act && a.t < before).map((a) => a.t));
-    expect(silk - seen('wraps', silk)).toBeGreaterThan(0.8);
-    expect(bite - seen('wraps', bite)).toBeGreaterThan(0.8);
-  });
-
-  it('a cellar spider whirls, and flings her silk from farther off', () => {
-    const s = new WebStage({ pattern: 'loose', hunger: 0.6, ...other('cellar-spider', 0.6, { rests: 'hangs', goes: 'hangs', stirs: null, silk: { sign: 'whirls', does: 'throws', away: true }, winds: 'throws', bite: { sign: 'whirls', nears: null, does: 'bites' } }, { flings: 2.2, spans: 2.6 }) }).plays(2), ways = waysOf(s.web);
-    expect(s.act).toBe('hangs');
-    const heart = ways.knot(s.web.heart, v3()), thread = Array.from({ length: s.web.from.length }, (_, i) => i).filter((i) => ways.bears(i) && ways.long[i] > 1).sort((a, b) => Math.abs(ways.at({ thread: a, t: 0.5 }, v3()).x - heart.x - 6) - Math.abs(ways.at({ thread: b, t: 0.5 }, v3()).x - heart.x - 6))[0], { x, y, z } = ways.at({ thread, t: 0.5 }, v3());
-    // Nothing in her web is sticky: what holds somebody there is her silk.
-    const her = s.puts(A, v3(s.web.at.x + x, s.web.at.y + y - 0.4, s.web.at.z + z), {}, WORKER);
-    s.snare.winds(A, WORKER, 1);
-    const does = thrashes(s, her);
-    s.until(() => s.blows.some(({ attack }) => attack === 'silk'), 25, does);
-    expect(s.gap(her)).toBeGreaterThan(1.5);
-    s.until(() => s.blows.some(({ attack }) => attack === 'bite'), 25, does);
-    expect(s.many('whirls')).toBeGreaterThan(1);
-    expect(s.acts.some(({ act }) => act === 'combs' || act === 'drums')).toBe(false);
   });
 });

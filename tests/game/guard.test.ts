@@ -346,16 +346,20 @@ describe('going with her', () => {
     p.pace = 3;
     for (; t < 24; t += 0.5) {
       p.toward(to);
-      // Once they are on their way.
+      const { wx, wz } = p.her.at, her: number[] = [], them: number[] = [];
       await s.run(0.5, () => {
-        if (t < 4) return;
-        hers.push(p.her.speed);
+        her.push(p.her.speed);
         for (const { body } of p.guards.doings) {
-          theirs.push(body.speed);
-          fastest = Math.max(fastest, body.speed);
+          them.push(body.speed);
+          if (t >= 4) fastest = Math.max(fastest, body.speed);
         }
       });
+      // Once they are on their way, and while she gets on: at a stem she runs round and round for a while, and they wait for her.
+      if (t < 4 || Math.hypot(p.her.at.wx - wx, p.her.at.wz - wz) < 0.4 * speedAt('worker', 3, DEFAULT_SETTINGS) * 0.5) continue;
+      hers.push(...her);
+      theirs.push(...them);
     }
+    expect(hers.length).toBeGreaterThan(200);
     const middle = (all: number[]): number => all.reduce((sum, v) => sum + v, 0) / all.length;
     expect(Math.abs(middle(theirs) / middle(hers) - 1)).toBeLessThan(0.15);
     expect(fastest).toBeLessThan(top * 0.75);

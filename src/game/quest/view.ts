@@ -27,7 +27,7 @@ export interface Only {
 /** What has to be found for a quest. Where the nearest one is `guide/` says. */
 export type Seeks =
   /** Something to drink or to eat: any of these (`forage/foods.ts`). */
-  | { readonly sort: 'water' | 'food'; readonly of: readonly string[]; /** Only while there is nothing in her second stomach. */ readonly unlessSaved?: true; readonly only?: Only; /** What is cut off it goes into the store of this nest. */ readonly bring?: string }
+  | { readonly sort: 'water' | 'food'; readonly of: readonly string[]; /** Only while there is nothing in her second stomach. */ readonly unlessSaved?: true; /** Only what this nest has in its own store: its pool, or its food. */ readonly nest?: string; readonly only?: Only; /** What is cut off it goes into the store of this nest. */ readonly bring?: string }
   /** Seeds, and then the store of this nest. `there`: those that lie near it, for it is a good way off. */
   | { readonly sort: 'seed'; readonly nest: string; readonly there?: true }
   /** The top of something, by its own name, cm above the sea. `foot`: where one begins to climb, for what stands in a nest: that is written down with it. */
@@ -68,6 +68,10 @@ export interface QuestRow {
   readonly finished: boolean;
   /** One of the lessons of the tutorial anthill, and she is in there. */
   readonly intro: boolean;
+  /** Of those it is the one she is at: the others wait. */
+  readonly now?: true;
+  /** One of the first quests there are for her, in her own nest or outside, and she hasn't done it yet: it is shown when she comes near what it is about. */
+  readonly early?: true;
   /** What it pays her now, or has paid. */
   readonly xp: number;
   /** What there is to look for, or null: she is through with it. */

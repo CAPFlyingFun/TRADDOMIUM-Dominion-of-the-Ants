@@ -70,7 +70,7 @@ describe('from Discord into the room', () => {
   it('forgets where it was when the room rests: what is written meanwhile is not for whoever comes later', async () => {
     const { bridge, discord, heard, pass } = rig();
     await pass(4);
-    bridge.rest();
+    await bridge.rest(0);
     discord.write({ content: 'nobody is there' });
     await pass(4);
     expect(heard).toEqual([]);
@@ -101,6 +101,24 @@ describe('from the room into Discord', () => {
     for (let i = 0; i < WAITING + 5; i += 1) bridge.tell({ name: 'Ruby', text: String(i) });
     await pass(6);
     expect(posted.map((p) => p.body.content)).toEqual(Array.from({ length: WAITING }, (_, i) => String(i + 5)));
+  });
+
+  it('says somebody’s last words when she goes and nobody is left', async () => {
+    const r = rig();
+    await r.pass(4);
+    for (const text of ['good night', 'ants']) r.bridge.tell({ name: 'Ruby', text });
+    await r.bridge.rest(r.now);
+    expect(r.posted.map((p) => p.body.content)).toEqual(['good night', 'ants']);
+  });
+
+  it('tells who has come and gone in small print, all at once and in its place between the others', async () => {
+    const { bridge, posted, pass } = rig();
+    bridge.tell({ text: 'Ruby is here' });
+    bridge.tell({ text: 'Agent 2 is here' });
+    bridge.tell({ name: 'Ruby', text: 'hi' });
+    bridge.tell({ text: 'Ruby has gone' });
+    await pass(1);
+    expect(posted.map(({ body }) => [body.username, body.content])).toEqual([['Dominion', '-# Ruby is here\n-# Agent 2 is here'], ['Ruby', 'hi'], ['Dominion', '-# Ruby has gone']]);
   });
 
   it('has a name that Discord takes', () => {

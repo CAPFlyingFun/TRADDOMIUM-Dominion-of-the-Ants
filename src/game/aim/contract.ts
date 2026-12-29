@@ -35,8 +35,9 @@ export interface Target extends Omit<AimAt, 'sort'> {
   readonly food: string;
   /** Left out: there is nothing to say of it, as of the bare ground. */
   readonly stance?: Stance;
-  /** What it weighs, mg, if it can be carried. */
+  /** What it weighs, mg, if it can be carried. And how many ants like her that takes: left out, she can by herself. */
   readonly mg?: number;
+  readonly needs?: number;
   /** The thing itself and how it lies, if it is one that lies about. */
   readonly thing?: { readonly load: Load; readonly place: Place };
 }
@@ -53,11 +54,13 @@ export interface Seen {
   on: Target | null;
   /** How far that is from her, cm. */
   far: number;
+  /** What more there is to say of it than its name, or '' (`scene/Feeding.ts`): how much an animal trusts her, or what it likes. */
+  says: string;
   near: Target | null;
   line: Line | null;
 }
 
-export const seesNothing = (): Seen => ({ isOn: false, on: null, far: 0, near: null, line: null });
+export const seesNothing = (): Seen => ({ isOn: false, on: null, far: 0, says: '', near: null, line: null });
 
 /** How far a point is off the line, cm, and how far along it it is. */
 export function offLine({ from, way }: Line, at: Vec3): { readonly off: number; readonly along: number } {

@@ -412,7 +412,7 @@ describe('where they live', () => {
   });
 
   it('whoever lives in a web is asked for by that, however far off her home is, and is nowhere without one', () => {
-    const settings = DEFAULT_SETTINGS, options = { seed: WORLD_SEED, ...land, wildlife: living(settings), sitters: { generationOf: () => 0, isIn: () => true }, settings: () => settings }, isWidow = ({ species }: HunterSeat): boolean => species === 'black-widow';
+    const settings = DEFAULT_SETTINGS, options = { seed: WORLD_SEED, ...land, wildlife: living(settings), sitters: { generationOf: () => 0, isIn: () => true }, settings: () => settings }, isWidow = ({ species }: HunterSeat): boolean => habitsFor(species)?.hunts === 'web';
     const byHomes = seatsBy(options), widows = byHomes(PLACES.forest, 3000).filter(isWidow), awake: string[] = [], seats = seatsBy({ ...options, webs: () => awake });
     expect(widows.length).toBeGreaterThan(2);
     expect(seats(PLACES.forest, 3000).filter(isWidow)).toEqual([]);

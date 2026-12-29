@@ -1,0 +1,208 @@
+/**
+ * A SPIDER OR A BEETLE THAT IS HERS. It has a mind like any of its kind (`hunters/mind/`), and here is what that is told (`Serves`): where to be, whom to go for, whom to leave alone, and whether it may see to its hunger. It never climbs after
+ * her: while she is up a stem or in the air it waits below.
+ *
+ *   AT HER PACE   as long as somebody can see it, it goes no faster than its legs can. A beetle falls behind a player who marches, and comes after. When nobody sees it and it is far behind, it hurries
+ *   LEFT BEHIND   it is set down behind her, where nobody looks, once she is on the ground again (`behind` in `data/companions.json`): she has flown off or been on a journey, or something stands in its way
+ *   WITH HER ON ITS BACK it stands still
+ *
+ * Pure.
+ */
+import { world, type WorldPoint } from '../../engine/world/coords';
+import { stableHash } from '../../engine/world/random';
+import type { Somebody, HunterSeat, Serves } from '../hunters/mind/contract';
+import type { HunterKey } from '../hunters/contract';
+import { isHunter } from '../hunters/acts';
+import type { Recruited } from '../life/recruited';
+import { sortOf } from '../life/names';
+import { ORDERS } from '../orders/contract';
+import { statsOfOwn } from '../tame/own';
+import { kindFor } from '../wildlife/kinds';
+import { Companion, type Begins, type Round } from './Companion';
+import { COMPANIONS, type CompanionsOptions } from './contract';
+import { Beside } from './places';
+
+const { beside: BESIDE, paces: PACES, behind: BEHIND, hunger: HUNGER, goes: GOES } = COMPANIONS;
+/** cm: whoever has got on by less than this hasn't got on. */
+const STEP = 8;
+/** Anywhere will do. */
+const ANYWHERE = 1e6;
+/** rad: so far to either side it looks from where it stands beside her. */
+const ASIDE = 2.2;
+const SALT = 0x0c07;
+
+type Writes<T> = { -readonly [K in keyof T]: T[K] };
+
+/** Hers, her nest's and herself: all but the wild ones. */
+const isOurs = (name: string): boolean => sortOf(name) !== 'insect';
+
+export class OnFoot extends Companion {
+  readonly length: number;
+  /** Its place among the minds, or null: it sleeps. Another one whenever it begins somewhere anew. */
+  seat: HunterSeat | null = null;
+  /** Whom it is to go for, set from outside before every step. */
+  foe: Somebody | null = null;
+  readonly serves: Writes<Serves> = { spares: isOurs, foe: null, to: null, near: BESIDE.near, pace: 1, faces: null, isFree: false, isMeek: false };
+  private readonly species: HunterKey;
+  private readonly beside = new Beside();
+  /** The middle of its own place, as its mind has it. And where it goes beside her, or null: it doesn't just now. */
+  private place: WorldPoint;
+  private goesTo: WorldPoint | null = null;
+  /** What its mind has eaten that is counted already. */
+  private counted = 0;
+  /** Where it was when it had got on last, and how long ago that is, s. */
+  private mark: WorldPoint;
+  private stuck = 0;
+  /** Which way it faced as it came to where it stays, radians. */
+  private out: number;
+
+  constructor(r: Recruited, o: CompanionsOptions, begins: Begins) {
+    super(r, o, begins);
+    if (!isHunter(r.species)) throw new Error(`a ${r.species} has no mind`);
+    this.species = r.species;
+    this.length = (kindFor(r.species).lengthMm[1] / 10) * r.size;
+    this.place = this.mark = this.at;
+    this.out = this.heading;
+  }
+
+  get claims(): WorldPoint {
+    return this.goesTo ?? this.at;
+  }
+
+  // ---- Coming and going ------------------------------------------------------------------------------
+
+  protected wakes(): void {
+    const self = this, { r, species, at, heading, hunger } = this, { health = 1, stamina = 1, bite = 1 } = statsOfOwn(r) ?? {};
+    this.counted = 0;
+    this.stuck = 0;
+    this.mark = at;
+    this.beside.forgets();
+    this.seat = { name: r.id, species, size: r.size, stats: { health, stamina, bite }, serves: this.serves, now: { at, heading, hunger }, get at() { return self.place; } };
+  }
+
+  protected sleeps(): void {
+    this.seat = null;
+  }
+
+  protected isAs(hunger: number): void {
+    const mind = this.o.beasts.minds.find(this.name);
+    if (mind !== null) mind.hunger = hunger;
+  }
+
+  put({ at, height, heading = this.heading }: Begins): void {
+    Object.assign(this, { at, height, heading });
+    if (this.isAwake) this.wakes();
+  }
+
+  /** Its body does that by itself. */
+  falls(): void {
+    this.isDown = true;
+    this.doing = 'lies';
+  }
+
+  // ---- Before its mind is asked ------------------------------------------------------------------------
+
+  step(round: Round): void {
+    const { serves, foe, task, follows, o: { beasts } } = this, { her, standsOn, leader, dt } = round;
+    this.place = follows ? her.at : this.own;
+    this.goesTo = null;
+    this.seesToHunger();
+    serves.foe = foe;
+    serves.isMeek = this.mode === 'passive';
+    serves.isFree = foe === null && task === undefined && !this.isGone && (!follows || this.starves);
+    serves.faces = null;
+    serves.near = BESIDE.near;
+    if (this.isGone) return this.leaves(round);
+    // Whoever rides on somebody who follows her would go round and round.
+    if (standsOn === this.name) return this.waits();
+    if (this.starves && foe === null && this.farFrom(this.place) < HUNGER.within) {
+      serves.to = null;
+      return;
+    }
+    if (!follows) {
+      const far = this.farFrom(this.own);
+      if (far > BESIDE.near) this.out = this.heading;
+      serves.to = this.stays ? this.own : null;
+      serves.pace = this.pace(PACES.catches * far);
+      serves.faces = this.stays ? this.looks(round, this.out) : null;
+      return;
+    }
+    const far = this.farFrom(her.at), isSeen = beasts.quarry.isWatched(this.name);
+    if (this.farFrom(this.mark) > STEP) {
+      this.mark = this.at;
+      this.stuck = 0;
+    } else this.stuck += dt;
+    if (her.mode === 'surface' && (far > BEHIND.far || (this.stuck > BEHIND.stuck && far > BEHIND.from && !isSeen))) {
+      const place = round.unseen(this);
+      if (place !== null) this.put(place);
+      return;
+    }
+    const spread = ORDERS.far[this.obeys.told?.far ?? 'normal'], to = this.beside.now(this, { ...leader, spread }, () => round.taken(this), this.o.country, dt);
+    // There is no room beside her: it stands in the water, or up there.
+    if (to === null) return this.waits();
+    this.goesTo = to;
+    this.comesTo(to, round, isSeen);
+  }
+
+  /** It stays right where it is. */
+  private waits(): void {
+    this.serves.to = this.at;
+    this.serves.near = ANYWHERE;
+  }
+
+  /** To its place beside her. While she goes that moves, and it moves along: a little faster when it is behind, and slower when it has got ahead of it. */
+  private comesTo(to: WorldPoint, round: Round, isSeen: boolean): void {
+    const { serves, at, task } = this, { leader: { heading: { x, z } }, goes, going } = round, dx = to.wx - at.wx, dz = to.wz - at.wz, far = Math.hypot(dx, dz);
+    if (!isSeen && far > BEHIND.from) {
+      serves.to = to;
+      serves.pace = PACES.unseen;
+      return;
+    }
+    const pace = Math.hypot(goes.x, goes.z), isGoing = going > 0 && pace > 0.5, off = isGoing && far < BEHIND.from / 2 ? dx * x + dz * z : far;
+    const ahead = isGoing ? pace * BESIDE.ahead : 0;
+    serves.to = ahead === 0 ? to : world(to.wx + x * ahead, to.wz + z * ahead);
+    serves.near = isGoing ? 0.1 : BESIDE.near;
+    serves.pace = task?.order === 'regroup' ? this.pace(Infinity) : this.pace((isGoing ? pace : 0) + PACES.catches * off);
+    serves.faces = isGoing ? null : this.looks(round, Math.atan2(x, z) + this.beside.turn);
+  }
+
+  /** At so many cm/s, no slower and no faster than one of its kind and its size goes: by the root of its size, as everything on legs. */
+  private pace(wants: number): number {
+    const [least, most] = PACES[this.species] as readonly [number, number], big = Math.sqrt(this.r.size);
+    return Math.min(most * big, Math.max(least * big, wants));
+  }
+
+  /** It stands there looking about, one way for a while and then another. */
+  private looks({ seconds }: Round, out: number): number {
+    const n = Number(this.name.slice(2)), [least, most] = BESIDE.looks, lasts = least + (most - least) * stableHash(n, 0, SALT), turn = Math.floor(seconds / lasts);
+    return out + (stableHash(n, turn, SALT + 1) - 0.5) * ASIDE;
+  }
+
+  /** Off and away, straight from her. */
+  private leaves({ her: { at: { wx, wz } } }: Round): void {
+    const { serves, at } = this, dx = at.wx - wx, dz = at.wz - wz, far = Math.hypot(dx, dz) || 1;
+    serves.to = world(wx + (dx / far) * GOES.far * 2, wz + (dz / far) * GOES.far * 2);
+    serves.pace = this.pace(Infinity) * 0.6;
+  }
+
+  // ---- And after it --------------------------------------------------------------------------------------
+
+  /** Where it has got to, and what it is at. */
+  notes(): void {
+    const { seat, o: { beasts: { minds } } } = this, mind = minds.find(this.name);
+    if (seat === null || mind === null || mind.seat !== seat) return;
+    const { moved: { at, height, forward }, tells: { doing }, after, breath, hunger, ate, isDead } = mind;
+    this.at = world(at.wx, at.wz);
+    this.height = height;
+    this.heading = Math.atan2(forward.x, forward.z);
+    this.breath = breath;
+    this.hunger = hunger;
+    this.ate += ate - this.counted;
+    this.counted = ate;
+    if (isDead) this.isDown = true;
+    // A blow is felt here before the host has said what is left.
+    const wounds = minds.prey(this.name);
+    if (wounds !== null) this.hasLeft(wounds.health / wounds.most);
+    this.doing = isDead ? 'lies' : after !== null || this.foe !== null ? 'fights' : doing === 'eats' ? 'eats' : this.follows ? 'follows' : this.stays ? (this.farFrom(this.own) > 2 * BESIDE.near ? 'goes' : 'stays') : doing === 'about' ? 'goes' : 'rests';
+  }
+}

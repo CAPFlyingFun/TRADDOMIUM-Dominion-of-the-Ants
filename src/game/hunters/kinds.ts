@@ -6,7 +6,7 @@
  *
  * Pure.
  */
-import { CREATURES, isCreature } from '../wild/species';
+import { CREATURES } from '../wild/species';
 import { BEETLE } from './beetle/pose';
 import { CANE } from './cane/pose';
 import { CELLAR } from './cellar/pose';
@@ -20,8 +20,8 @@ import { WOLF } from './wolf/pose';
 
 export const KINDS: Readonly<Record<BodyKey, Kind>> = Object.freeze({ 'jumping-spider': JUMPING, 'stag-beetle': BEETLE, 'wolf-spider': WOLF, 'cane-spider': CANE, 'ant-mimic': MIMIC, 'black-widow': WIDOW, 'orb-weaver': ORB, 'cellar-spider': CELLAR });
 
-/** cm: how long the mean one is, by the table of species. Whoever isn't in that yet is as long as its plan. */
-export const longOf = (key: BodyKey): number => (isCreature(key) ? (CREATURES[key].lengthMm ?? 0) / 10 : KINDS[key].long);
+/** cm: how long the mean one is, by the table of species. */
+export const longOf = (key: BodyKey): number => (CREATURES[key].lengthMm ?? 0) / 10;
 const forAll = <T>(of: (key: BodyKey) => T): Readonly<Record<BodyKey, T>> => Object.freeze(Object.fromEntries((Object.keys(KINDS) as BodyKey[]).map((key) => [key, of(key)])) as Record<BodyKey, T>);
 export const SCALES: Readonly<Record<BodyKey, number>> = forAll((key) => longOf(key) / KINDS[key].long);
 

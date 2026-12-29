@@ -67,7 +67,7 @@ export class MenuSettings {
     this.settings = this.settingsOf(options.world);
     this.screen = this.open('graphics');
     this.off = mine.onChange((now) => {
-      sound.want(now.ambience > 0);
+      sound.want(now.ambience > 0 || now.effects > 0);
       // The phone asks whether it may, and only a tap can make it ask.
       motion.want(now.tilt !== 'off');
     });

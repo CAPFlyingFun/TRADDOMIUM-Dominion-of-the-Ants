@@ -141,7 +141,7 @@ describe('the server', () => {
     // Its types are the server's, which the game's own check knows nothing of.
     const path = '../../worker/src/Room.ts', { Room } = await import(path) as { Room: new (state: unknown, env: unknown) => Served };
     let read: Promise<void> = Promise.resolve();
-    const room = new Room({ storage, blockConcurrencyWhile: (f: () => Promise<void>) => { read = f(); return read; } }, {});
+    const room = new Room({ storage, blockConcurrencyWhile: (f: () => Promise<void>) => { read = f(); return read; }, waitUntil: () => {} }, {});
     await read;
     return room;
   };

@@ -18,6 +18,9 @@ import { mostOf } from '../life/stats';
 import type { RemoteAnt, WorldLink } from '../net/link';
 import { ORDERS } from '../orders/contract';
 import type { Buried } from '../senses/contract';
+import { isOwnName } from '../tame/contract';
+import { statsOfOwn } from '../tame/own';
+import { needOf, trustBy } from '../tame/trust';
 import { v3, type Vec3 } from '../vec';
 import { statsOf } from '../wild/numbers';
 import type { Pointer } from './Pointer';
@@ -60,6 +63,8 @@ export class Inspector {
     if (looks.whom === null) return;
     if (gap === null) looks.gone = this.whereabouts(whom, her);
     const facts = this.factsOf(whom);
+    // One of hers she needn't feel first.
+    if (facts?.sort === 'own') looks.known = true;
     // Nothing to be found out about it any more: what was known stays on the card for as long as that is open.
     if (facts !== null) looks.card = cardOf(facts, looks.known);
     else if (looks.card === null) looks.close();
@@ -69,7 +74,7 @@ export class Inspector {
   private whereabouts({ sort, name }: Whom, { at, height }: AntBody): string {
     const { link, buried } = this.options;
     if (sort === 'web') return 'Too far off';
-    if (sort !== 'insect') return 'Out of sight';
+    if (sort !== 'insect' || isOwnName(name)) return 'Out of sight';
     if (link.wild.leftOf(name, link.worldMs()) <= 0) return 'It’s dead';
     for (const one of buried(v3(at.wx, height, at.wz))) if (one.name === name) return 'It’s under the ground';
     return 'Out of sight';
@@ -77,17 +82,22 @@ export class Inspector {
 
   private factsOf(whom: Whom): Facts | null {
     const { link, web } = this.options, { sort, name } = whom;
-    if (sort !== 'web') return sort === 'insect' ? this.wild(name) : this.ant(sort, name);
+    if (sort !== 'web') return sort !== 'insect' ? this.ant(sort, name) : isOwnName(name) ? this.own(name) : this.wild(name);
     const facts = web?.(name) ?? null;
     return facts === null ? null : { ...facts, isLivedIn: link.wild.isIn(name, link.worldMs()) };
+  }
+
+  private own(name: string): Facts | null {
+    const it = this.options.link.hers.of(name), most = it === null ? undefined : statsOfOwn(it)?.health;
+    return it === null ? null : { sort: 'own', it, health: most === undefined ? null : { left: most * it.life.health, most } };
   }
 
   private wild(name: string): Facts | null {
     const { link, fight, doing } = this.options, who = link.wild.who(name, link.settings.now), foe = fight()?.now;
     if (who === null) return null;
-    const most = statsOf(who).health;
+    const most = statsOf(who).health, now = link.worldMs(), trusting = link.hers.trust.of(name, who.generation, now), trust = trusting === null ? 0 : trustBy(trusting, now) / needOf(who.species, who.level);
     // While she fights it nobody knows better than the fight itself.
-    return { sort: 'insect', who, doing: doing(name), health: most === undefined ? null : { left: fight()?.foeName === name && foe != null ? foe.health : most * link.wild.leftOf(name, link.worldMs()), most } };
+    return { sort: 'insect', who, doing: doing(name), ...(trust > 0 ? { trust } : {}), health: most === undefined ? null : { left: fight()?.foeName === name && foe != null ? foe.health : most * link.wild.leftOf(name, link.worldMs()), most } };
   }
 
   private ant(sort: 'ant' | 'player', name: string): Facts | null {

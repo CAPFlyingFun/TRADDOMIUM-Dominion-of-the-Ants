@@ -6,7 +6,7 @@ import { ANT_KIND_IDS, bodyLength } from '../../src/game/ants/kinds';
 import { rotateAbout } from '../../src/game/ants/turn';
 import { holdOf, thinWay, type Hold } from '../../src/game/carry/hold';
 import { findReach } from '../../src/game/carry/reach';
-import { mostFor, speedWith } from '../../src/game/carry/weight';
+import { handsFor, handsWords, lackWords, mostFor, speedWith } from '../../src/game/carry/weight';
 import { inward, layOut, loadOf, nearestOn, newPlace, outward, type Load, type Place } from '../../src/game/ground/load';
 import { MovedThings } from '../../src/game/ground/moved';
 import { fallen, fallSpeed, fallTime, settle } from '../../src/game/ground/settle';
@@ -393,4 +393,22 @@ it('squares are as before for everybody who carries nothing', () => {
   const ix = Math.floor(PLACES.forest.wx / span), iz = Math.floor(PLACES.forest.wz / span);
   expect(store.square(BITS, ix, iz)).toEqual(other.square(BITS, ix, iz));
   expect(CLASSES[BITS].places).toBe(8);
+});
+
+describe('how many it takes', () => {
+  it('goes by what those can lift who have hold of it, then by those who are near, and else by her own strength', () => {
+    // A young Soldier alone, and nobody about: as many like her as it takes.
+    expect(handsFor(70, [18], [], 18)).toEqual({ has: 1, needs: 4 });
+    // Two grown workers near her are enough.
+    expect(handsFor(70, [18], [40, 40, 40], 18)).toEqual({ has: 1, needs: 3 });
+    expect(handsFor(50, [18], [40], 18)).toEqual({ has: 1, needs: 2 });
+    expect(handsFor(70, [18, 40], [40], 18)).toEqual({ has: 2, needs: 3 });
+    // Nobody has it yet; and more have it than it takes.
+    expect([handsFor(70, [], [40, 40], 18), handsFor(5, [], [], 18), handsFor(70, [18, 40, 40, 40], [], 18)]).toEqual([{ has: 0, needs: 2 }, { has: 0, needs: 1 }, { has: 4, needs: 2 }]);
+  });
+
+  it('in words', () => {
+    expect([handsWords({ has: 1, needs: 3 }), handsWords({ has: 3, needs: 3 }), handsWords({ has: 1, needs: 1 }), handsWords({ has: 0, needs: 2 }), handsWords({ has: 0, needs: 1 })]).toEqual(['1 of 3 ants', '3 ants', '1 ant', 'takes 2 ants', 'takes 1 ant']);
+    expect([lackWords({ has: 1, needs: 2 }), lackWords({ has: 2, needs: 3 })]).toEqual(['Too heavy alone: it takes 2 ants', '2 of 3 ants have it']);
+  });
 });

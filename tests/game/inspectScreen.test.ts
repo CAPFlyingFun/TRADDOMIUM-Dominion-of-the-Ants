@@ -5,7 +5,7 @@ import type { Target } from '../../src/game/aim/contract';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
 import type { CardRoom } from '../../src/game/controls/cardSpot';
-import { CARD, CreatureCard, LOOK } from '../../src/game/controls/CreatureCard';
+import { CARD, CreatureCard, LOOK, TRACK } from '../../src/game/controls/CreatureCard';
 import { LayoutBox } from '../../src/game/controls/layout';
 import { Hotbar } from '../../src/game/hotbar/Hotbar';
 import type { Card } from '../../src/game/inspect/contract';
@@ -118,6 +118,18 @@ describe('the words under the crosshair', () => {
     expect(cockpit.looks.whom).toBeNull();
   });
 
+  it('have Track on the card, which marks that one and leaves the card open', () => {
+    tap(LOOK);
+    cockpit.looks.card = { name: 'Earthworm', beside: '', latin: false, level: '', what: '', health: null, rows: [], says: '' };
+    controls.read();
+    expect([button(TRACK)?.textContent, cockpit.looks.marks]).toEqual(['Track', false]);
+    tap(TRACK);
+    expect([cockpit.looks.marks, cockpit.looks.whom?.name]).toEqual([true, WORM.name]);
+    Object.assign(cockpit.looks, { marks: false, marked: true });
+    controls.read();
+    expect([button(TRACK)?.textContent, button(TRACK)?.classList.contains('is-on')]).toEqual(['Tracked', true]);
+  });
+
   it('are never in the way of a thumb that turns the view', () => {
     touch(button(LOOK)!, 'pointerdown', 1, 480, 182);
     controls.read();
@@ -199,6 +211,11 @@ describe('the card', () => {
     expect([lines(), one('.creature-says').textContent]).toEqual([['153 mm long, bigger than most', 'Keeps to itself'], 'Has no eyes.']);
     opened(NEAR, { gone: 'It’s under the ground' });
     expect([one('.creature-last').textContent, one('.creature-last').classList.contains('is-gone')]).toEqual(['It’s under the ground', true]);
+  });
+
+  it('says nothing of feelers on one she knows at once, as on an animal that is hers', () => {
+    opened({ ...NEAR, name: 'Hopper' }, { known: true });
+    expect([one('.creature-name').textContent, one('.creature-last').hidden]).toEqual(['Hopper', true]);
   });
 
   it('goes with one tap, and lets a finger that slides on it turn the view', () => {

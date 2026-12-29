@@ -7,6 +7,7 @@ import { meets, Sight } from '../../src/game/aim/Sight';
 import { cockpit } from '../../src/game/controls/cockpit';
 import { Controls } from '../../src/game/controls/Controls';
 import { LayoutBox } from '../../src/game/controls/layout';
+import { AskLine } from '../../src/game/controls/AskLine';
 import { pointed } from '../../src/game/controls/Wheel';
 import type { SurfaceHit, SurfaceWorld } from '../../src/game/ground/surface';
 import { Hotbar } from '../../src/game/hotbar/Hotbar';
@@ -14,7 +15,8 @@ import { PlayerKeys } from '../../src/game/keys/keys';
 import { MineBox, readMine } from '../../src/game/mine';
 import { ORDERS, type Told } from '../../src/game/orders/contract';
 import { toldWords } from '../../src/game/orders/rules';
-import { RING, Signals, type Aimed, type Near } from '../../src/game/orders/Signals';
+import { NOBODY_TO_CARRY } from '../../src/game/orders/rules';
+import { RING, Signals, type Aimed, type Burden, type Near } from '../../src/game/orders/Signals';
 import { v3, type Vec3 } from '../../src/game/vec';
 
 const thing = (sort: Aimed['sort'], title: string, at: Vec3, more: Partial<Aimed> = {}): Target => ({ sort, name: `${sort} ${title}`, title, at, round: 0.3, foe: '', food: '', ...more });
@@ -22,6 +24,9 @@ const WORM = thing('insect', 'Earthworm', v3(0, 0.4, 20), { name: 'i:earthworm:1
 const told = (more: Partial<Told> = {}): Told => ({ no: 1, by: 'a1', mode: 'assist', duty: 'free', far: 'normal', ...more });
 const near = (name: string, group: Near['group'], more: Partial<Near> = {}): Near => ({ name, called: name, kind: 'worker', group, told: null, far: 5, ...more });
 const HERS = [near('Amber', 'guardians'), near('Briar', 'guardians'), near('Clover', 'guardians', { kind: 'soldier' })], MATES = Array.from({ length: 9 }, (_, i) => near(`m${i}`, 'colony', { far: 10 + i }));
+
+/** A scrap of leaf she has hold of, by herself, too heavy for her. */
+const LEAF: Burden = { name: '1.2.3.4', title: 'Leaf scrap', at: v3(1, 2, 3), mg: 24.3, has: 1, needs: 3, held: true, up: false, food: false };
 
 describe('what she would say', () => {
   let s: Signals;
@@ -67,6 +72,36 @@ describe('what she would say', () => {
     expect(s.who).toBe('colony');
   });
 
+  it('speaks to creatures of hers as to anybody else: all of them, or the one under the crosshair', () => {
+    expect([s.count('creatures'), s.noCreatures]).toEqual([0, expect.stringMatching(/no creatures of your own/)]);
+    s.owns = true;
+    expect(s.noCreatures).toMatch(/near enough/);
+    const its = (order?: string): string => (order === 'attack' ? 'Dew is no fighter' : ''), dew = near('o:3', 'creatures', { called: 'Dew', kind: null, cant: ({ order }) => its(order) });
+    s.near = [...HERS, dew];
+    s.pick('creatures');
+    s.open();
+    expect([s.who, s.count('creatures'), s.count('all')]).toEqual(['creatures', 1, 4]);
+    expect([s.whyNot('follow'), s.whyNot('attack')]).toEqual(['', 'Dew is no fighter']);
+    s.say('follow');
+    expect(s.take()).toEqual([{ who: 'creatures', far: 'normal', order: 'follow' }]);
+    s.close();
+    // An animal of hers is an animal for the crosshair, and whom she means for the wheel.
+    s.live = thing('insect', 'Dew', v3(), { name: 'o:3', foe: 'Dew is yours' });
+    s.open();
+    expect([s.who, s.one]).toEqual(['one', 'o:3']);
+    s.say('stay');
+    expect(s.take()).toEqual([{ who: 'one', one: 'o:3', far: 'normal', order: 'stay' }]);
+    s.close();
+    // Without anybody else the wheel begins with them.
+    s.near = [dew];
+    s.live = null;
+    s.pick('guardians');
+    s.open();
+    expect(s.who).toBe('creatures');
+    // How it takes a fight is no word worth for one that never does.
+    expect([toldWords(told({ duty: 'follow' })), toldWords(told({ duty: 'follow' }), false)]).toEqual(['Follow · Assist', 'Follow']);
+  });
+
   it('says why something can’t be said', () => {
     s.open();
     for (const id of ['attack', 'mine', 'gather', 'move', 'stay', 'follow', 'regroup', 'resume'] as const) expect([id, s.whyNot(id)]).toEqual([id, '']);
@@ -94,6 +129,55 @@ describe('what she would say', () => {
     expect(s.whyNot('passive')).not.toBe('');
     s.near = MATES.map((m) => ({ ...m, told: told({ duty: 'follow' }) }));
     expect(s.whyNot('passive')).toBe('');
+  });
+
+  it('help with something heavy is about what she has hold of, else what she points at, and neither the crosshair nor the ground', () => {
+    s.open();
+    expect(s.whyNot('carry')).toMatch(/Take hold of something/);
+    s.load = LEAF;
+    expect(s.whyNot('carry')).toBe('');
+    s.say('carry');
+    expect(s.take()).toEqual([{ who: 'guardians', far: 'normal', order: 'carry', aim: { sort: 'thing', name: LEAF.name, title: 'Leaf scrap', at: LEAF.at }, mg: 24.3 }]);
+    s.load = { ...LEAF, title: 'Seed', held: false, has: 0, food: true };
+    s.say('carry');
+    expect(s.take()[0]).toMatchObject({ aim: { title: 'Seed' }, food: true });
+    s.load = { ...LEAF, needs: 13 };
+    expect(s.whyNot('carry')).toMatch(/even for 12 ants/);
+    // An animal of hers has no jaws for that, nor has anybody who isn't there.
+    Object.assign(s, { load: LEAF, near: [near('o:3', 'creatures', { kind: null })], who: 'all' });
+    expect(s.whyNot('carry')).toMatch(/can’t carry/);
+    s.near = [];
+    expect(s.whyNot('carry')).toMatch(/Nobody/);
+  });
+
+  it('whoever carries with her stands right before her all the time, and isn’t the one she means by that', () => {
+    const helps = near('Briar', 'guardians', { told: told({ task: { order: 'carry', aim: { sort: 'thing', name: LEAF.name, title: 'Leaf scrap', at: LEAF.at } } }) });
+    Object.assign(s, { near: [HERS[0], helps, HERS[2]], load: LEAF, live: thing('ant', 'Briar', v3(), { name: 'Briar' }) });
+    s.open();
+    expect([s.who, s.one]).toEqual(['guardians', null]);
+    s.close();
+    // Another one of them is meant, as ever; and she too, when it is about something else.
+    s.live = thing('ant', 'Amber', v3(), { name: 'Amber' });
+    s.open();
+    expect([s.who, s.one]).toEqual(['one', 'Amber']);
+    s.close();
+    Object.assign(s, { load: null, live: thing('ant', 'Briar', v3(), { name: 'Briar' }) });
+    s.open();
+    expect(s.one).toBe('Briar');
+  });
+
+  it('what they hold up for her they bring home, Soldiers as well, and from down in the nest too', () => {
+    const holds = near('Clover', 'guardians', { kind: 'soldier', told: told({ task: { order: 'carry', aim: { sort: 'thing', name: LEAF.name, title: 'Seed', at: LEAF.at }, food: true } }) });
+    Object.assign(s, { near: [holds], noGather: 'Go outside first', live: thing('spot', 'This spot', v3()) });
+    s.open();
+    expect(s.whyNot('gather')).toBe('Go outside first');
+    s.load = { ...LEAF, food: true, held: false, up: true };
+    expect(s.whyNot('gather')).toBe('');
+    s.say('gather');
+    expect(s.take()).toEqual([{ who: 'guardians', far: 'normal', order: 'gather' }]);
+    // A leaf is nothing for the store.
+    s.load = { ...LEAF, held: false, up: true };
+    expect(s.whyNot('gather')).toBe('Go outside first');
   });
 
   it('knows how they are to be, when all of them have been told alike', () => {
@@ -359,6 +443,46 @@ describe('the wheel', () => {
     window.removeEventListener('keydown', listens);
   });
 
+  it('names what is to be carried in its middle, with its weight and how many it takes, but not over somebody she looks at', () => {
+    const weighs = (): string => one('.wheel-mid em').textContent ?? '';
+    Object.assign(cockpit.signals, { load: LEAF, live: thing('spot', 'This spot', v3()) });
+    tap('slot-3');
+    expect([...middle(), weighs()]).toEqual(['Leaf scrap', '3 guardians', 'Close', '24 mg · 1 of 3 ants']);
+    expect(button('signal-carry').classList.contains('is-off')).toBe(false);
+    // As it is now, and not as it was.
+    cockpit.signals.load = { ...LEAF, has: 3, up: true };
+    controls.read();
+    expect(weighs()).toBe('24 mg · 3 ants');
+    tap('signal-carry');
+    expect(cockpit.signals.take()).toMatchObject([{ who: 'guardians', order: 'carry', aim: { name: LEAF.name }, mg: 24.3 }]);
+    // One of her own before her is named beside it.
+    cockpit.signals.live = thing('ant', 'Clover', v3(), { name: 'Clover' });
+    tap('slot-3');
+    expect([...middle(), weighs()]).toEqual(['Leaf scrap', 'Clover', 'Close', '24 mg · 3 ants']);
+    tap('signal-close');
+    cockpit.signals.who = 'guardians';
+    cockpit.signals.live = WORM;
+    tap('slot-3');
+    expect([middle()[0], weighs()]).toEqual(['Earthworm', '']);
+    // With the finger on it, what she has hold of is what it is about.
+    tap('signal-close');
+    touch(button('slot-3'), 'pointerdown');
+    controls.read();
+    touch(window, 'pointermove', 1, 512, 400);
+    controls.read();
+    expect([middle()[0], weighs()]).toEqual(['Carry', '24 mg · 3 ants']);
+    touch(window, 'pointerup', 1, 512, 400);
+    expect(cockpit.signals.take()).toMatchObject([{ order: 'carry' }]);
+    // Something she only points at.
+    Object.assign(cockpit.signals, { load: { ...LEAF, held: false, has: 0 }, live: thing('spot', 'This spot', v3()) });
+    controls.read();
+    key('Digit3');
+    expect([middle()[0], weighs()]).toEqual(['Leaf scrap', '24 mg · takes 3 ants']);
+    expect(one('.is-carry kbd').textContent).toBe('0');
+    key('Digit0');
+    expect([cockpit.signals.take()[0].order, one('.wheel').hidden]).toEqual(['carry', true]);
+  });
+
   it('calls for help from its top when there is something to call about', () => {
     cockpit.signals.noHelp = '';
     cockpit.abilities.offer('call', true, true);
@@ -421,5 +545,82 @@ describe('the wheel', () => {
       expect(pointed(Math.sin(turn) * 50, -Math.cos(turn) * 50)).toBe(i);
       expect(pointed(Math.sin(turn + 0.3) * 50, -Math.cos(turn + 0.3) * 50)).toBe(i);
     });
+  });
+});
+
+describe('too heavy for her alone', () => {
+  let s: Signals, line: AskLine, now: number;
+  const part = (tag: string): HTMLElement => line.element.querySelector(tag) as HTMLElement, show = (rests = false): void => line.show(rests, now);
+  beforeEach(() => {
+    now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    s = new Signals();
+    Object.assign(s, { isOn: true, me: 'a1', near: [...HERS, ...MATES], load: LEAF });
+    line = new AskLine(() => s, () => 'far');
+    show();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('one tap under the line asks everybody near, and there stands who comes, until she can ask again', () => {
+    expect([line.element.hidden, part('span').textContent, part('button').hidden, part('em').hidden]).toEqual([false, 'Too heavy alone: it takes 3 ants', false, true]);
+    part('button').click();
+    expect(s.take()).toEqual([{ who: 'all', far: 'far', order: 'carry', aim: { sort: 'thing', name: LEAF.name, title: 'Leaf scrap', at: LEAF.at }, mg: 24.3 }]);
+    s.comes = '2 guardians and 1 nestmate coming to help carry the leaf scrap';
+    show();
+    expect([part('em').textContent, part('button').hidden, s.comes]).toEqual(['2 guardians and 1 nestmate coming to help carry the leaf scrap', true, '']);
+    s.load = { ...LEAF, has: 2 };
+    now += 3000;
+    show();
+    expect([part('span').textContent, part('button').hidden]).toEqual(['2 of 3 ants have it', true]);
+    now += 6000;
+    show();
+    expect([part('em').hidden, part('button').hidden]).toEqual([true, false]);
+    // Lifted, there is nothing more to say.
+    s.load = { ...LEAF, has: 3, up: true };
+    show();
+    expect(line.element.hidden).toBe(true);
+  });
+
+  it('with nobody near it says so, and where there are some', () => {
+    s.near = [near('far', 'colony', { far: ORDERS.hears.colony + 5 }), near('o:3', 'creatures', { kind: null })];
+    part('button').click();
+    show();
+    expect([part('em').textContent, s.take()]).toEqual([NOBODY_TO_CARRY, []]);
+    expect(NOBODY_TO_CARRY).toMatch(/round the nest/);
+  });
+
+  it('stands where she has put the messages, and makes way for them there', () => {
+    const messages = document.createElement('div');
+    messages.hidden = true;
+    line = new AskLine(() => s, () => 'far', messages);
+    show();
+    expect([line.element.hidden, line.element.style.position]).toEqual([false, '']);
+    messages.hidden = false;
+    show();
+    // Under each other there is room for both.
+    expect(line.element.hidden).toBe(false);
+    messages.style.cssText = 'position: fixed; left: 200px; top: 90px;';
+    show();
+    expect(line.element.hidden).toBe(true);
+    messages.hidden = true;
+    show();
+    expect([line.element.hidden, line.element.style.left]).toEqual([false, '200px']);
+  });
+
+  it('is about what she has hold of and can’t lift, and makes way for the wheel and for a menu', () => {
+    for (const load of [null, { ...LEAF, held: false }, { ...LEAF, up: true }]) {
+      s.load = load;
+      show();
+      expect(line.element.hidden).toBe(true);
+    }
+    s.load = LEAF;
+    show();
+    expect(line.element.hidden).toBe(false);
+    show(true);
+    expect(line.element.hidden).toBe(true);
+    show();
+    s.open();
+    show();
+    expect(line.element.hidden).toBe(true);
   });
 });

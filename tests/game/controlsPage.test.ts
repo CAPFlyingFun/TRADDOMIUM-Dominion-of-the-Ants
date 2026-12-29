@@ -141,7 +141,7 @@ describe('the buttons', () => {
     expect(button('rise').hidden).toBe(true);
     expect(button('jump').hidden).toBe(false);
     expect(button('jump').textContent?.trim()).toBe('Hop');
-    expect(pick('name').textContent).toBe('March');
+    expect(pick('name').textContent).toBe('Scout');
 
     h.update(hudFrame('flyer'));
     c.read();
@@ -213,7 +213,7 @@ describe('the buttons', () => {
     h.update(hudFrame());
     c.read();
     expect(pick('tray').hidden).toBe(true);
-    expect(chosen()).toEqual(['pace-march']);
+    expect(chosen()).toEqual(['pace-scout']);
     for (const [id, name] of [['creep', 'Creep'], ['rush', 'Rush'], ['scout', 'Scout']]) {
       tapPace('menu');
       expect(pick('tray').hidden).toBe(false);
@@ -278,7 +278,7 @@ describe('the buttons', () => {
     touch(window, 'pointermove', 1, 150, 215);
     tapPace('menu', 2);
     expect(pick('tray').hidden).toBe(false);
-    expect(chosen()).toEqual(['pace-march']);
+    expect(chosen()).toEqual(['pace-scout']);
     tapPace('forage', 2);
     expect(c.read().moveY).toBeCloseTo(1, 5);
     expect(chosen()).toEqual(['pace-forage']);
@@ -994,8 +994,8 @@ describe('the menu panel', () => {
     // Whether the tutorial has to be gone through is for custom rooms one day, and only on the DEV page so far.
     expect(later).toHaveLength(2);
     expect(ui.querySelector('.set-world')?.textContent).not.toMatch(/tutorial/i);
-    // How a worm fights, what XP that gives, what running costs and who goes with a young one are tried out on the DEV page, where there is one.
-    expect(tried).toHaveLength(23);
+    // How a worm fights, what XP that gives, what running costs and who goes with her are tried out on the DEV page, where there is one.
+    expect(tried).toHaveLength(25);
     const h = new Hud({ settings: new SettingsBox(), changeSetting: () => {}, onLeave: () => {}, onRecord: () => {}, version: 'v' });
     expect(h.element.querySelectorAll('.set-dev .set-dial')).toHaveLength(tried.length);
     h.dispose();
@@ -1324,9 +1324,26 @@ describe('the menu panel', () => {
 
   it('reads what an older version kept, and makes sense of rubbish', () => {
     localStorage.setItem('dominion.mine', JSON.stringify({ mode: 'slow', precision: 30, blurFull: 20 }));
-    expect(new MineBox().now).toEqual({ ...MY_DEFAULTS, blurFull: 20 });
+    expect(new MineBox().now).toEqual({ ...MY_DEFAULTS, blurFull: 20, pace: 'march' });
     localStorage.setItem('dominion.mine', JSON.stringify({ pace: 'warp', blur: 3 }));
     expect(new MineBox().now).toEqual(MY_DEFAULTS);
+  });
+
+  it('has whoever is new begin at a Scout’s pace, and leaves everybody at the one she has', () => {
+    localStorage.clear();
+    expect([MY_DEFAULTS.pace, new MineBox().now.pace]).toEqual(['scout', 'scout']);
+    // Up to v3.0.91 one began at March, and that was written down nowhere: whoever has settings from then goes on at it, and keeps it.
+    for (const [had, goes] of [[{}, 'march'], [{ blur: false }, 'march'], [{ pace: 'scout' }, 'scout'], [{ pace: 'rush', fov: 70 }, 'rush'], [{ pace: 'creep' }, 'creep']] as const) {
+      localStorage.setItem('dominion.mine', JSON.stringify(had));
+      const mine = new MineBox();
+      expect(mine.now.pace, JSON.stringify(had)).toBe(goes);
+      mine.change({ fov: 80 });
+      expect([new MineBox().now.pace, new MineBox().now.fov]).toEqual([goes, 80]);
+    }
+    // And March is kept by whoever picks it now.
+    localStorage.clear();
+    new MineBox().change({ pace: 'march' });
+    expect(new MineBox().now.pace).toBe('march');
   });
 
   it('says how fast each ant falls, and says so afresh when a number changes', () => {
@@ -1365,7 +1382,7 @@ describe('the menu panel', () => {
   it('has all of it where the test info was on up to v3.0.50, and none where it was off', () => {
     localStorage.setItem('dominion.mine', JSON.stringify({ fov: 70 }));
     localStorage.setItem('dominion.testInfo', '1');
-    expect(new MineBox().now).toEqual({ ...MY_DEFAULTS, fov: 70, testInfo: 'detailed' });
+    expect(new MineBox().now).toEqual({ ...MY_DEFAULTS, fov: 70, testInfo: 'detailed', pace: 'march' });
     // Once, and from then on it is what she picks.
     new MineBox().change({ testInfo: 'compact' });
     expect([new MineBox().now.testInfo, localStorage.getItem('dominion.testInfo')]).toEqual(['compact', null]);

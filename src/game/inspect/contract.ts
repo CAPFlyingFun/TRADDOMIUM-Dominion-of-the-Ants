@@ -8,6 +8,7 @@
  *
  *   from afar        what it is, its level, and about how big
  *   by her feelers   all of it, once she has been about a body length from it for a moment. It stays known as long as the card is open
+ *   one of hers      all of it, from wherever she sees it
  *
  * THREE STEPS, each in a place of its own:
  *
@@ -25,6 +26,7 @@ import type { AntKindId } from '../ants/kinds';
 import type { SpeciesId } from '../ants/species';
 import type { Activity } from '../colony/contract';
 import data from '../data/senses.json';
+import type { Recruited } from '../life/recruited';
 import type { Told } from '../orders/contract';
 import type { Pattern } from '../webs/contract';
 import type { Being } from '../wild/contract';
@@ -33,7 +35,7 @@ import type { CreatureKey } from '../wild/species';
 /** `touch`: how near is near enough for her feelers, in her own lengths. `feels`: seconds it takes. `every`: seconds from one look at the facts to the next. `stays`: seconds a card stays open when its one is gone. */
 export const LOOK_CLOSE = Object.freeze(data.look);
 
-/** Whom a card is about: an animal, an ant that lives in a nest or goes with somebody, another player, or a spider's web, which goes by the name of its spider. */
+/** Whom a card is about: an animal, a wild one or one that is hers, an ant that lives in a nest or goes with somebody, another player, or a spider's web, which goes by the name of its spider. */
 export interface Whom {
   readonly sort: 'insect' | 'ant' | 'player' | 'web';
   /** Its own name in the world, and what it is called on the screen. */
@@ -54,6 +56,16 @@ export interface WildFacts {
   readonly health: Health | null;
   /** What it is at, in words, of a small one that the engine has live: `eats nectar`. Left out: nobody says. */
   readonly doing?: string;
+  /** How far it trusts her, 0..1 (`tame/`). Left out: not at all. */
+  readonly trust?: number;
+}
+
+/** An animal she has won over (`life/recruited.ts`). She knows all of it from anywhere. */
+export interface OwnFacts {
+  readonly sort: 'own';
+  readonly it: Pick<Recruited, 'name' | 'species' | 'size' | 'points' | 'told' | 'life'>;
+  /** Null: that is one only a newer version of the game knows. */
+  readonly health: Health | null;
 }
 
 export interface AntFacts {
@@ -87,7 +99,7 @@ export interface WebFacts {
   readonly caught: number;
   readonly keeps: number;
 }
-export type Facts = WildFacts | AntFacts | WebFacts;
+export type Facts = WildFacts | OwnFacts | AntFacts | WebFacts;
 
 /** What a line of the card is about: its small picture. */
 export type RowIcon = 'size' | 'points' | 'keeps' | 'defends' | 'hunts' | 'can' | 'later' | 'doing' | 'told';

@@ -99,6 +99,8 @@ const BEGINS = plain(table.begins) as Begins, LIGHT = plain(table.light) as { re
 export const PICKS = plain(table.picks) as { readonly near: number; readonly easy: number; readonly minds: number; readonly angry: number; readonly keeps: number };
 /** What it does with whom it has caught, and when it isn't hungry. */
 export const MEALS = plain(table.meals) as { readonly aside: readonly [number, number]; readonly least: number; readonly lazes: number };
+/** Somebody brings it something it likes (`tame/`). */
+export const GIFTS = plain(table.gifts) as { readonly gently: number; readonly near: number; readonly still: number; readonly lingers: number; readonly faces: number };
 
 const BY_ID = new Map(Object.entries(table.kinds).map(([id, raw]): readonly [string, Habits] => {
   const kind = kindOf(id), { begins, ...row } = plain(raw) as Row;

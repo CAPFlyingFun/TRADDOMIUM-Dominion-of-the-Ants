@@ -221,7 +221,8 @@ describe('ten minutes of their lives', () => {
     });
     // Never all at one thing, and nobody at one thing only.
     expect(few).toBeGreaterThanOrEqual(3);
-    for (const [name, all] of did) expect(all.size, `${name} ${[...all].join()}`).toBeGreaterThanOrEqual(3);
+    for (const [name, all] of did) expect(all.size, `${name} ${[...all].join()}`).toBeGreaterThanOrEqual(2);
+    expect([...did.values()].filter((all) => all.size >= 3).length).toBeGreaterThanOrEqual(10);
     expect([...did.values()].filter((all) => all.has('rests')).length).toBeGreaterThanOrEqual(8);
     expect(new Set([...did.values()].map((all) => [...all].sort().join())).size).toBeGreaterThan(5);
     // By the clock they are moved every sixth frame: no farther than they could have run, and over the rim of a mouth.

@@ -21,8 +21,8 @@
   },
 
   "kinds": {
-    "says": "How each of the game's animals is won over, after the workbook's page Taming Profiles. feeds: with something it likes, out of her crop or out of her jaws. strokes: with her feelers. knockout: that comes with step 9, and until then nobody can. never: nobody ever can. Whatever its size says one kind can say otherwise here: trust, perLevel, every",
-    "aphid": { "way": ["strokes", "Real ants stroke aphids with their feelers, and are given honeydew for it"], "size": ["small", "It is"] },
+    "says": "How each of the game's animals is won over, after the workbook's page Taming Profiles. feeds: with something it likes, out of her crop or out of her jaws. strokes: with her feelers. knockout: that comes with step 9, and until then nobody can. never: nobody ever can. Whatever its size says one kind can say otherwise here: trust, perLevel, every. follows: false for one that can't come along by itself",
+    "aphid": { "way": ["strokes", "Real ants stroke aphids with their feelers, and are given honeydew for it"], "size": ["small", "It is"], "follows": [false, "It hardly walks at all. She carries it, and it stays where she sets it down"] },
     "housefly": { "way": ["feeds", "Sweet things, and meat even more"], "size": ["small", "As the workbook has it"] },
     "stag-beetle": { "way": ["feeds", "Sap, and rotten leaves"], "size": ["large", "As the workbook has it"] },
     "jumping-spider": { "way": ["feeds", "Flies and meat. She may take whoever brings it for prey"], "size": ["large", "As the workbook has it"] },
@@ -30,6 +30,8 @@
     "cane-spider": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
     "ant-mimic": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it: it goes by the group, and a spider is large"] },
     "black-widow": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
+    "orb-weaver": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
+    "cellar-spider": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
     "earthworm": { "way": ["never", "A worm knows nobody"], "size": ["large", "That is all the same"] }
   },
 
@@ -40,7 +42,9 @@
     "most": [2, "times as much at the most for a meal that is bigger than a drop"],
     "drop": [20, "points of food out of her crop"],
     "takes": [2.5, "s it takes over it"],
-    "fright": [1.5, "s. When it took fright because of her so shortly before a meal, or within it, that meal has gone wrong"],
+    "reach": [1.4, "cm from her mouth to its skin. No farther than this, and she can give it something or stroke it. The last bit to it she goes by herself"],
+    "nears": [0.85, "cm/s. So slowly she does that. Whoever is faster than still (gifts in habits.json) while it eats startles it"],
+    "settles": [1.5, "s it has to get over it when she has startled it, before it takes anything from her"],
     "peace": [120, "s. For so long after she or somebody who goes with her has bitten it, it takes nothing from her"],
     "again": [10, "s. Whoever bites it again and again within so long has made one mistake and not many"]
   },
@@ -55,6 +59,14 @@
     "says": "What it is worth how well it went. Points are dealt by lot among the stats its species has",
     "most": [0.5, "of its level in the wild, when every meal went well"],
     "earned": [50, "levels at the most that it gains with her"]
+  },
+
+  "own": {
+    "says": "How it is with one that is hers. How soon it is hungry again and how fast it mends are as with any other of its kind (data/habits.json, data/creatures.json)",
+    "back": [5, "min of the world. One without any health left lies there for so long, and then it is back in her nest"],
+    "begins": [0.1, "of its health it has then"],
+    "fills": [0.35, "of its hunger a drop takes away that it likes best, and a piece of meat for each drop there is in it"],
+    "honeydew": [10, "min of the world from one mouthful an aphid gives her to the next"]
   },
 
   "names": {

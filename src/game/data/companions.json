@@ -1,0 +1,82 @@
+{
+  "says": "How the animals that are hers go about beside her (src/game/companions/). How one of them fights, what it eats and how soon it is hungry is its kind's own affair (hunters.json, habits.json), and how many come along and fight is the world's (settings)",
+
+  "awake": [600, "cm. One that is farther from her than this nobody walks, and it stays where it is"],
+
+  "beside": {
+    "says": "Where one on foot has its place while it comes along",
+    "turns": [[104, -104, 128, -128, 152, -152], "degrees round from the way she goes. None of them is ahead of her: whoever walks ahead seems to lead"],
+    "gap": [3, "cm from her skin to its own, and so many times as much as she has told them to keep off (far in orders.json)"],
+    "apart": [1, "cm from its skin to that of anybody else who goes with her"],
+    "keeps": [2.5, "cm. Another place has to be so much better before it goes there instead"],
+    "near": [0.9, "cm. So near to its place it is there"],
+    "ahead": [0.5, "s. While she goes it heads for where its place will be so much later, and doesn't stop at every step"],
+    "clear": [1, "cm. So near to the line from the eye to her it is in the way of the picture"],
+    "looks": [[5, 13], "s. It stands there looking one way for so long, and then another"]
+  },
+
+  "paces": {
+    "says": "cm/s for one of the mean size, the least and the most, and by the root of its size for any other. Faster than that its legs can't keep up, and somebody may be looking",
+    "jumping-spider": [[3, 13], "She keeps up with a player who marches, and not with one who runs"],
+    "stag-beetle": [[2, 8], "It is no runner. When a player marches it falls behind, and comes after"],
+    "catches": [0.9, "a second. So much of what it is off its place it makes good"],
+    "unseen": [40, "cm/s. So fast it hurries after her when it is far behind and nobody can see it"]
+  },
+
+  "behind": {
+    "says": "She has gone where it can't follow, or on a journey. It is never lost: it is set down behind her where nobody looks, and walks up to her",
+    "far": [500, "cm. When it is farther from her than this and she is on the ground"],
+    "stuck": [12, "s. Or when it hasn't come any nearer for so long and nobody sees it"],
+    "from": [45, "cm, if it is as far as this from her"],
+    "set": [[130, 190], "cm from her it is set down, and a fly from up there"]
+  },
+
+  "fights": {
+    "leash": [45, "cm. When she is farther than this from whoever they are fighting, they leave that one and come after her"],
+    "quits": [0.3, "of its health. With less than this it keeps out of a fight, but for biting back"],
+    "again": [0.6, "of its health. And with so much it is back in it"]
+  },
+
+  "hunger": {
+    "says": "Those that come along see to it only when they are starving. All the others do as any of their kind",
+    "starves": [0.9, "1 is starving. So hungry it goes and looks for something by itself, whatever it has been told"],
+    "eaten": [0.55, "Until it isn't hungrier than this"],
+    "within": [60, "cm. No farther than this from her, or from where it was told to stay"],
+    "alone": [600, "s of the world. One that has been left by itself for so long, and wasn't to come along"],
+    "found": [0.45, "has found something meanwhile, and isn't hungrier than this"]
+  },
+
+  "fly": {
+    "says": "She is up beside a player who goes somewhere, and sits near one who stands",
+    "pace": [45, "cm/s. A real one flies two metres in a second, and no eye could follow that right beside her"],
+    "hurries": [180, "cm/s, when she is far behind"],
+    "quickens": [260, "cm/s in a second. So soon she is under way, stops, and turns off"],
+    "draws": [4, "a second. So much of the way to where she is to be she makes good"],
+    "turns": [9, "radians a second"],
+    "side": [[54, 150], "degrees round from the way the player goes, to the one side or the other. She drifts to and fro between those, so that she comes into the picture now and then and never leads"],
+    "drifts": [16, "s. So long it takes there and back"],
+    "off": [3.4, "cm from the player"],
+    "over": [2.2, "cm over whatever is under her, or over a player who is higher up"],
+    "higher": [1.4, "cm. The first of them is on one side of the player and the second on the other. The next two are so much higher than those, and so on"],
+    "sways": [0.45, "cm she goes up and down and to and fro"],
+    "rests": [1.2, "s. When the player has stood still for so long she comes down"],
+    "lands": [[2, 4.2], "cm from the player"],
+    "sight": [[25, 63], "degrees to either side of where that one looks, if there is a place: to be seen there, and not in the way of the crosshair"],
+    "sinks": [9, "cm/s, coming down"],
+    "leaves": [7, "cm. With the player farther off than this, or going somewhere, she is up again"],
+    "hops": [[18, 45], "s. She sits in one place for so long, and then in another close by"],
+    "shy": [10, "cm. When somebody who hunts is as near as this she is up"],
+    "up": [3, "s. And for so long after"],
+    "warns": [60, "cm. As long as she is no farther from the player than this, the sign at the edge of the screen comes as soon as somebody has picked the player, and not only when that one is about to strike"]
+  },
+
+  "aphid": {
+    "says": "It stays where it is set down",
+    "reach": [0.9, "of the player's own length, from her mouth to it. She can take it up"],
+    "leastReach": [0.35, "cm. And at the least so far, however small she still is"],
+    "drinks": [5, "cm. With a stem that bleeds sap as near as this it drinks, and isn't hungry"]
+  },
+
+  "home": { "off": [7, "cm from the rim of her nest's mound. There one is that is back from lying somewhere without any health"] },
+  "goes": { "says": "One that she has let go walks away", "far": [150, "cm"], "lasts": [40, "s. Then it is gone, or as soon as nobody sees it"] }
+}

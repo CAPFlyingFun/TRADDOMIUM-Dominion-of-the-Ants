@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LessonCard } from '../../src/game/controls/LessonCard';
 import { Lessons, LINGERS, PAUSE, PRAISE, type Sight } from '../../src/game/lessons/Lessons';
 import { LESSONS } from '../../src/game/lessons/list';
-import { LESSON_QUESTS } from '../../src/game/quest/quests';
+import { HOME_QUESTS, LESSON_QUESTS } from '../../src/game/quest/quests';
 
 const STANDS: Sight = {
   bearing: 0, travelled: 0, food: 0.8, water: 0.8, held: 0, flask: 0, mouth: null, mouthFrom: 'here', quest: null, count: 0, finished: [], away: Infinity, leads: false, grabs: '', carries: '', there: false, full: false, school: true,
-  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, caught: false, canBite: false, bites: 0, canGrip: false, grips: 0, hunts: false, foe: false, canCall: false, called: false, pace: 'march',
+  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, caught: false, prey: Infinity, canBite: false, bites: 0, canGrip: false, grips: 0, hunts: false, foe: false, canCall: false, called: false, pace: 'march',
 };
-const STEPS = 'first-steps', EAT = 'sweet-discovery', SAVE = 'save-for-later', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', CLIMB = 'up-the-root', HOP = 'little-hop', USE = 'packed-lunch', BITE = 'first-bites', CALL = 'never-alone', SLEEP = 'sound-asleep';
+const STEPS = 'first-steps', SPEEDS = 'five-speeds', BREATH = 'catch-your-breath', EAT = 'sweet-discovery', SAVE = 'save-for-later', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', CLIMB = 'up-the-root', HOP = 'little-hop', USE = 'packed-lunch', BITE = 'first-bites', CALL = 'never-alone', SLEEP = 'sound-asleep';
 /** Out in the world. */
 const OUT: Partial<Sight> = { school: false, quest: null, away: Infinity, leads: false };
 let lessons: Lessons, now: Sight;
@@ -34,11 +34,11 @@ beforeEach(() => {
 });
 
 describe('the list', () => {
-  it('has a name of its own for each, and steps for every lesson of the tutorial anthill and for nothing else', () => {
-    const ids = LESSONS.map((l) => l.id), teach = LESSON_QUESTS.map((q) => q.id);
+  it('has a name of its own for each, and steps for every lesson of the tutorial anthill, for the first two quests at home and for nothing else', () => {
+    const ids = LESSONS.map((l) => l.id), teach = [...LESSON_QUESTS, ...HOME_QUESTS].map((q) => q.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(LESSONS.flatMap((l) => l.quest ?? []))).toEqual(new Set(teach));
-    expect(LESSONS.filter((l) => l.quest === undefined).map((l) => l.id)).toEqual(['web', 'grip', 'bite', 'call', 'hunt', 'needs', 'flask', 'rest', 'sleep', 'fly']);
+    expect(LESSONS.filter((l) => l.quest === undefined).map((l) => l.id)).toEqual(['web', 'grip', 'bite', 'worm', 'call', 'hunt', 'needs', 'flask', 'rest', 'sleep', 'fly']);
   });
   it('is one short line each, but for what Joshua wrote himself', () => {
     for (const { id, words } of LESSONS) if (id !== 'save-now') expect(words.length, id).toBeLessThan(60);
@@ -47,7 +47,7 @@ describe('the list', () => {
 });
 
 describe('the first steps', () => {
-  it('are looking, walking, a speed and the trail, each learned by doing it', () => {
+  it('are looking, walking and the trail, each learned by doing it', () => {
     now = { ...STANDS, quest: STEPS, away: 90 };
     expect(pass(PAUSE + 0.2)).toBe('look');
     expect(pass(5)).toBe('look');
@@ -60,10 +60,6 @@ describe('the first steps', () => {
     expect(lessons.praised).toBe(false);
     pass(0.1, { travelled: 906 });
     expect(lessons.praised).toBe(true);
-    expect(next()).toBe('pace');
-    expect(pass(4)).toBe('pace');
-    pass(0.1, { pace: 'scout' });
-    expect(lessons.praised).toBe(true);
     expect(next()).toBe('steps-follow');
     follow(10);
     expect([lessons.praised, next()]).toEqual([true, null]);
@@ -74,6 +70,66 @@ describe('the first steps', () => {
     now = { ...STANDS, quest: STEPS, away: 90 };
     pass(PAUSE + 0.2);
     expect(pass(LINGERS + 0.4, { quest: EAT, away: 3, leads: true, finished: [STEPS] })).toBe('eat-closer');
+  });
+});
+
+describe('her own legs', () => {
+  it('are two other speeds, with what they are good for in between, however long the host takes to hear of the first', () => {
+    expect(next({ quest: SPEEDS })).toBe('pace');
+    expect(pass(4)).toBe('pace');
+    pass(0.1, { pace: 'rush' });
+    expect(lessons.praised).toBe(true);
+    // The host has counted it.
+    expect(next({ count: 1 })).toBe('pace-again');
+    expect(lessons.now!.words).toMatch(/Slow is quiet, fast costs stamina/);
+    expect(pass(4)).toBe('pace-again');
+    pass(0.1, { pace: 'scout' });
+    expect(lessons.praised).toBe(true);
+    // Everything else is taught once: the second and third seed are her own.
+    expect(next({ quest: SEEDS, count: 1, away: 30 })).toBeNull();
+  });
+  it('and a rest: down, and then her stamina comes back. Up again too soon she is told once more', () => {
+    expect(next({ quest: BREATH, stamina: 0.35 })).toBe('breath-down');
+    pass(0.1, { repose: 'rest' });
+    expect(lessons.praised).toBe(true);
+    expect(next()).toBe('breath-back');
+    expect(lessons.now!.shown).toBe('needs');
+    expect(next({ repose: 'up' })).toBe('breath-down');
+    pass(0.1, { repose: 'rest' });
+    expect(next()).toBe('breath-back');
+    pass(0.1, { quest: EAT, finished: [STEPS, SPEEDS, BREATH] });
+    expect([lessons.now?.id, lessons.praised]).toEqual(['breath-back', true]);
+    // Out in the world nobody has to tell her again.
+    expect(learned()).toContain('rest');
+  });
+});
+
+describe('the first quests of one who begins in her own nest', () => {
+  it('have steps like the lessons have, to the pool and to the store', () => {
+    expect(next({ ...OUT, quest: 'home-water', away: 30 })).toBe('home-drink-follow');
+    follow(10);
+    expect(next({ away: 5, leads: true })).toBe('home-drink-closer');
+    pass(0.1, { away: 1, mouth: 'drink' });
+    expect(next()).toBe('home-drink-here');
+    pass(0.1, { water: 0.95 });
+    expect(lessons.praised).toBe(true);
+    expect(next({ quest: 'home-meal', away: 3, mouth: 'eat' })).toBe('home-eat-here');
+    pass(0.1, { food: 0.95 });
+    expect(lessons.praised).toBe(true);
+  });
+});
+
+describe('a worm that she comes near', () => {
+  it('is taught there and then, before what she was at in her own nest, and never in the tutorial anthill', () => {
+    const there = { ...OUT, quest: 'home-water', away: 30 };
+    expect(next({ ...there, prey: 51 })).toBe('home-drink-follow');
+    expect(pass(LINGERS + 0.3, { prey: 49 })).toBe('worm');
+    expect(next({ prey: 2, canBite: true, foe: true })).toBe('bite');
+    // Gone again, she goes on where she was.
+    expect(pass(LINGERS + 0.4, { prey: Infinity, canBite: false, foe: false })).toBe('home-drink-follow');
+    expect(learned()).toContain('worm');
+    lessons = new Lessons();
+    expect(next({ school: true, quest: null, prey: 10 })).toBeNull();
   });
 });
 

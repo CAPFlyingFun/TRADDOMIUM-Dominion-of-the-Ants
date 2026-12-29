@@ -48,6 +48,9 @@ const OLD_BUTTONS: Readonly<Record<string, Partial<Record<Mode, string>>>> = { r
 /** Nothing's middle may be nearer the edge of the glass than this, points, on any screen: it can always be caught again. */
 const EDGE = 8;
 
+/** What the chat's button is kept under. */
+const CHAT = 'chat';
+
 const NOTHING_MOVED: Design = { name: '', both: {}, ground: {}, air: {} };
 
 const clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));
@@ -242,9 +245,20 @@ export class LayoutBox {
     this.design = { ...this.design, both: { ...stays('both'), ...both }, ground: { ...stays('ground'), ...ground }, air: { ...stays('air'), ...air } };
   }
 
+  /**
+   * The chat's button takes a free place wherever nobody has put it (`places.ts`). As soon as she moves anything with that button before her eyes, it is to stay where she sees it, or it would stand
+   * elsewhere the next time she plays.
+   */
+  private holdsChat(moved: string): void {
+    const { design, tracked, usual: { both: { chat } } } = this;
+    if (moved === CHAT || chat === undefined || design.both[CHAT] !== undefined || !tracked.has(CHAT)) return;
+    this.design = { ...design, both: { ...design.both, [CHAT]: chat } };
+  }
+
   /** Put one somewhere, in points of this screen. Written down only by `keep`: a drag makes many places. */
   put(id: string, at: Point, size: number, shape = this.get(id)?.shape): void {
     this.free();
+    this.holdsChat(id);
     const item = this.tracked.get(id), { glass } = this;
     const place: Placement = { ...measured(at, cornerOf(at, glass), glass), size: clamp(size, SMALLEST, LARGEST), ...(item !== undefined && hasShape(item) && shape !== undefined ? { shape } : {}) };
     const [part, key] = item === undefined ? ['both', id] as const : this.keyOf(item, this.airborne);

@@ -39,7 +39,11 @@ export interface Passed {
   /** '' in the tutorial anthill. */
   readonly region: string;
   readonly mode: 'surface' | 'air' | 'water';
+  /** She lies down, awake or asleep; and she is asleep. */
+  readonly lying: boolean;
   readonly asleep: boolean;
+  /** She has something in her jaws. */
+  readonly holds: boolean;
   /** She has done something lately. One who has put the phone down is alive, but isn't playing. */
   readonly active: boolean;
   /** cm she got on in it by herself, on her feet or on her wings. */
@@ -56,6 +60,8 @@ export interface QuestOut {
   hungry(her: Quester): void;
   /** Her own phone is to hear how it is with her quests, at once. */
   changed(her: Quester): void;
+  /** The same, of something that would come about again by itself if it were forgotten: nothing has to be kept for it. Left out: as `changed`. */
+  told?(her: Quester): void;
   /** Is there anything to hunt in this world? And what do its settings say of how the first home is laid out? Left out: no, and as at first. */
   wild?(): boolean;
   design?(): number;

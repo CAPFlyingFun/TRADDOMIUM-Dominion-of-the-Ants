@@ -1,7 +1,7 @@
 /**
  * WHAT SHE COULD TAKE HOLD OF NOW: the likeliest thing in reach of her jaws.
  *
- * It must be in front of her, not under her, and light enough. Between several
+ * It must be in front of her, not under her, and light enough; what takes others to lift it comes after what she can lift by herself, unless it is that very thing the crosshair is on. Between several
  * the nearest wins, but a big thing counts as nearer than a grain, or in a field
  * of sand the twig she walked up to would never be the one. And of several as near as
  * each other it is the one nearest to the crosshair. What that is right on comes before all of those, what the quest she is at
@@ -51,8 +51,8 @@ export interface Rather {
   readonly better?: boolean;
 }
 
-/** So much nearer, cm, they count as; and what comes last so much farther. And a cm off the line through the crosshair is as bad as so much of one farther from her jaws. */
-const WANTED = 50, MARKED = 100, AIMED = 5, LAST = 40, ASIDE = 1.2;
+/** So much nearer, cm, they count as; and what comes last so much farther, and what is too heavy for her alone. And a cm off the line through the crosshair is as bad as so much of one farther from her jaws. */
+const WANTED = 50, MARKED = 100, AIMED = 5, LAST = 40, HEAVIER = 0.4, ASIDE = 1.2;
 
 const side = v3(), a = v3(), b = v3(), c = v3(), spot = v3();
 
@@ -133,7 +133,7 @@ export function findReach(store: ThingStore, body: AntBody, mouth: Vec3, length:
     nearestOn(load, b, c);
     if (Math.hypot(c.x - b.x, c.y - b.y, c.z - b.z) < UNDER * length) continue;
     outward(place, grip, c);
-    const heavy = load.mg > most, score = gap - CARRY.bigger * Math.min(length, load.size) + offAim(place.wx + c.x, place.height + c.y, place.wz + c.z) - (heavy ? 0 : first(load.name, load.look)) + (load.mg > together ? 1e3 : 0);
+    const heavy = load.mg > most, score = gap - CARRY.bigger * Math.min(length, load.size) + offAim(place.wx + c.x, place.height + c.y, place.wz + c.z) - (!heavy || load.name === rather.on || load.name === rather.name ? first(load.name, load.look) : -HEAVIER) + (load.mg > together ? 1e3 : 0);
     if (score >= bestScore) continue;
     bestScore = score;
     best = { load, place, grip, thick, heavy };

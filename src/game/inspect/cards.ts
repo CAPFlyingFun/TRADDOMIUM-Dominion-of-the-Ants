@@ -6,13 +6,18 @@
 import { ANT_KINDS } from '../ants/kinds';
 import { GROUPS, SPECIES } from '../ants/species';
 import { COLONY_NUMBERS } from '../colony/mind';
+import { hungerWords } from '../dev/doingWords';
 import { CREATURE_SPECIES, isCreatureId } from '../../engine/creatures/species';
 import { stageOf } from '../life/growth';
-import { STAT_IDS, type Points, type StatId } from '../life/points';
+import { STAT_IDS, sumOf, type Points, type StatId } from '../life/points';
+import { wildLevelOf } from '../life/recruited';
 import { toldWords } from '../orders/rules';
-import { CREATURES, WAYS, type CreatureKey } from '../wild/species';
+import { canFight } from '../tame/own';
+import { likedBy, tamingOf } from '../tame/trust';
+import { habitsFor } from '../wildlife/habits';
+import { CREATURES, isCreature, WAYS, type CreatureKey } from '../wild/species';
 import { PLANS } from '../webs/contract';
-import type { AntFacts, Card, Facts, Row, WebFacts, WildFacts } from './contract';
+import type { AntFacts, Card, Facts, OwnFacts, Row, WebFacts, WildFacts } from './contract';
 
 /** What a point is in, inside a sentence. */
 const STATS: Readonly<Record<StatId, string>> = { health: 'health', stamina: 'stamina', food: 'food', water: 'water', carry: 'carrying', bite: 'its bite' };
@@ -62,8 +67,16 @@ export function pointsWords(points: Points): string {
 const NOTHING = { beside: '', latin: false, level: '', what: '', health: null, says: '' } as const;
 const row = (icon: Row['icon'], words: string): readonly Row[] => (words === '' ? [] : [{ icon, words }]);
 
-function wildCard({ who, health, doing = '' }: WildFacts, known: boolean): Card {
-  const { species, level, wild, size } = who, { name, latin, ways, says, ready, xp, torpor: { tameable } } = CREATURES[species], lengths = lengthsOf(species), mm = size * lengths.mean;
+/** How one of these can be won over, and how far it trusts her already, or '': nobody ever can. */
+function wonWords(species: CreatureKey, trust: number): string {
+  const { way } = tamingOf(species), begins = trust > 0 ? `Trusts you ${Math.min(99, Math.floor(trust * 100 + 1e-9))}%.` : 'Can be won over:';
+  if (way === 'strokes') return `${begins} ${trust > 0 ? 'Stroke' : 'stroke'} it with your feelers`;
+  if (way === 'feeds') return `${begins} ${trust > 0 ? 'Likes' : 'likes'} ${likedBy(species)}`;
+  return way === 'knockout' ? 'Can be won over later' : '';
+}
+
+function wildCard({ who, health, doing = '', trust = 0 }: WildFacts, known: boolean): Card {
+  const { species, level, wild, size } = who, { name, latin, ways, says, ready, xp } = CREATURES[species], lengths = lengthsOf(species), mm = size * lengths.mean;
   const about = { ...NOTHING, name, beside: latin ?? (isCreatureId(species) ? CREATURE_SPECIES[species].scientificName : ''), latin: true, level: `Level ${level}` };
   if (!known) return { ...about, rows: row('size', `${capital(aboutMm(mm))} long`) };
   return {
@@ -72,7 +85,21 @@ function wildCard({ who, health, doing = '' }: WildFacts, known: boolean): Card 
       ...row('size', `${mmWords(mm)} long, ${rankWords(rankOf(mm, lengths))}`), ...row('doing', capital(doing)), ...row('points', pointsWords(wild)), ...row(ways, WAYS[ways]),
       // Bringing one down teaches something as soon as the game can do it.
       ...row('can', ready && xp !== null ? 'Can be fought, then eaten or carried' : 'Can’t be fought, eaten or carried yet'),
-      ...(tameable ? row('later', 'Can be won over later') : []),
+      ...row('later', wonWords(species, trust)),
+    ],
+  };
+}
+
+/** One of hers: what it was told, how hungry it is, and what it has got from where. What its kind is like she knows by now. */
+function ownCard({ it, health }: OwnFacts): Card {
+  const { name, species, size, points, told = null, life: { level, food } } = it, about = { ...NOTHING, name, level: `Level ${level}`, what: 'Yours', health };
+  if (!isCreature(species)) return { ...about, rows: [] };
+  const lengths = lengthsOf(species), wildLevel = wildLevelOf(it), orders = toldWords(told, canFight(species)), habits = habitsFor(species);
+  return {
+    ...about, beside: CREATURES[species].name,
+    rows: [
+      ...row('size', `${mmWords(size * lengths.mean)} long, ${rankWords(rankOf(size * lengths.mean, lengths))}`), ...row('told', orders === '' ? '' : `Told: ${orders}`), ...row('doing', habits === null ? '' : `It’s ${hungerWords(1 - food, habits.hunger)}`),
+      ...row('later', level > wildLevel ? `Level ${wildLevel} in the wild, ${level - wildLevel} more with you` : ''), ...row('points', pointsWords(sumOf(points.wild, points.bonus, points.earned))),
     ],
   };
 }
@@ -110,4 +137,4 @@ function webCard({ species, pattern, across, threads, torn, isLivedIn, caught, k
 const capital = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
 
 /** `known`: she has touched it with her feelers. */
-export const cardOf = (facts: Facts, known: boolean): Card => (facts.sort === 'insect' ? wildCard(facts, known) : facts.sort === 'web' ? webCard(facts, known) : antCard(facts, known));
+export const cardOf = (facts: Facts, known: boolean): Card => (facts.sort === 'insect' ? wildCard(facts, known) : facts.sort === 'own' ? ownCard(facts) : facts.sort === 'web' ? webCard(facts, known) : antCard(facts, known));

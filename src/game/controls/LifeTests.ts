@@ -55,7 +55,7 @@ export function buildLifeTests(into: HTMLElement, { life, tryOut, brings }: Life
   const near = new Choices<HunterKey>('Bring one near', HUNTER_KEYS.map((id) => ({ id, label: CREATURES[id].name })), (species) => {
     onResume();
     brings?.(species);
-  }, 'It comes right in front of you, at about your own level, and it goes for you. A black widow stays in her web, and you come to that. Stand outside.');
+  }, 'It comes right in front of you, at about your own level, and it goes for you. A spider with a web stays in it, and you come to her. Stand outside.');
   speed.show('1');
   // Five words side by side. And of these there are more with every kind that comes to live here.
   stage.element.classList.add('set-stages');

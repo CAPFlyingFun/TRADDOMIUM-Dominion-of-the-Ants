@@ -4,12 +4,14 @@
  *
  * An `id` never changes, for saves know a quest by it. One that asks for something else than it did gets a higher `revision`.
  *
- * TWO SORTS, by `place`. Those of the tutorial anthill (`school/`) are its lessons: there is one at a time, in the order they stand
+ * THREE SORTS, by `place`. Those of the tutorial anthill (`school/`) are its lessons: there is one at a time, in the order they stand
  * in. Those of the world are offered to whoever has come out. Three of the lessons (`sweet-discovery`, `first-drink` and
  * `stock-the-nursery`) were taught outside up to v3.0.50, and whoever has one open from then still finishes it out there.
+ * And those at `home` are for whoever begins in her own nest, without the tutorial anthill (Joshua, 2026-12-29: "Water and food had me go
+ * outside instead of inside the nest"): her first drink and her first meal are right there, and the world waits until she has had both.
  *
  *   `retired`   nobody gets it any more, but whoever has it can finish it.
- *   `was`       the lesson that asked for the same before there was a tutorial anthill: whoever had that then isn't asked again.
+ *   `was`       the lesson that asks for the same: whoever has had that isn't asked again, before there was a tutorial anthill or in it.
  *
  * STILL TO COME, after `lay-of-the-land`: the worm with the call for help, and finding a resting burrow (`r:…`).
  *
@@ -30,20 +32,22 @@ export type Taken = FoodId | 'crop';
 /**
  * What has to be done, and how often. Mouthfuls of something, different pieces of food laid down in the store of the
  * quest's nest, standing on top of that nest's landmark, places round about where she hasn't been, or falling asleep at home.
- * And in the tutorial anthill: walking into a room, putting some by in her second stomach when she is full, having some of
- * that, landing on the raised soil after a hop, bites at a husk, and a call that was answered.
+ * And in the tutorial anthill: walking into a room, picking another speed, lying down for a moment, putting some by in her second
+ * stomach when she is full, having some of that, landing on the raised soil after a hop, bites at a husk, and a call that was answered.
  */
 export type Goal =
   | { readonly do: 'drink' | 'eat'; readonly of: readonly Taken[]; readonly count: number }
   | { readonly do: 'go'; readonly to: RoomName; readonly count: number }
-  | { readonly do: 'deliver' | 'climb' | 'explore' | 'sleep' | 'save' | 'use' | 'hop' | 'bite' | 'call'; readonly count: number };
+  | { readonly do: 'deliver' | 'climb' | 'explore' | 'sleep' | 'save' | 'use' | 'hop' | 'bite' | 'call' | 'pace' | 'rest'; readonly count: number };
 
 export interface Quest {
   readonly id: string;
   readonly revision: number;
   readonly layer: Layer;
-  readonly place: 'school' | 'world';
+  readonly place: 'school' | 'home' | 'world';
   readonly retired?: boolean;
+  /** A lesson that was put in between the others later on (`skipsOf`). */
+  readonly late?: boolean;
   readonly was?: string;
   readonly title: string;
   /** Why an ant would do that. The Queen says it. */
@@ -63,14 +67,44 @@ export const QUESTS = quests.quests as readonly Quest[];
 
 /** The lessons of the tutorial anthill, one after another. */
 export const LESSON_QUESTS: readonly Quest[] = QUESTS.filter((q) => q.place === 'school');
+/** What there is to do first in a nest for whoever begins there. */
+export const HOME_QUESTS: readonly Quest[] = QUESTS.filter((q) => q.place === 'home');
 /** And what the world asks of whoever has come out. */
 export const WORLD_QUESTS: readonly Quest[] = QUESTS.filter((q) => q.place === 'world' && q.retired !== true);
 
 /** What she is at: on a visit to the tutorial anthill its lessons once more, and all her own wait for her outside. */
 export const questsOf = (profile: Pick<Profile, 'quests' | 'visit'>): Profile['quests'] => profile.visit ?? profile.quests;
 
+/** Who has lessons before her or behind her. */
+export type Learning = Pick<Profile, 'quests' | 'visit' | 'forward' | 'skips'>;
+const stateIn = (profile: Learning, id: string): QuestState | undefined => questsOf(profile).find((q) => q.id === id && q.nest === SCHOOL);
+
+/**
+ * What was put in since she was past its place. Out of a save from before that, nobody is sent back for it: not she who is in the middle of the lessons, nor she who had learned them all.
+ */
+export function skipsOf(profile: Learning): readonly string[] {
+  if (profile.skips !== undefined) return profile.skips;
+  const last = LESSON_QUESTS.reduce((at, { id }, i) => (stateIn(profile, id) === undefined ? at : i), -1);
+  return LESSON_QUESTS.flatMap(({ id, late }, i) => (late === true && i < last && stateIn(profile, id) === undefined ? [id] : []));
+}
+
+/** The lessons she hasn't learned yet, in their order. */
+export function lessonsLeft(profile: Learning): readonly Quest[] {
+  const skips = skipsOf(profile);
+  return LESSON_QUESTS.filter(({ id }) => stateIn(profile, id)?.status !== 'done' && !skips.includes(id));
+}
+
+/** The lesson she is at: the one that has come forward, and else the first that is left. Null: there is none. */
+export function lessonNow(profile: Learning): Quest | null {
+  const left = lessonsLeft(profile);
+  return left.find(({ id }) => id === profile.forward) ?? left[0] ?? null;
+}
+
 /** Has she learned all there is to learn in there, this time? */
-export const isThrough = (profile: Pick<Profile, 'quests' | 'visit'>): boolean => LESSON_QUESTS.every(({ id }) => questsOf(profile).some((q) => q.id === id && q.nest === SCHOOL && q.status === 'done'));
+export const isThrough = (profile: Learning): boolean => lessonsLeft(profile).length === 0;
+
+/** Would it count if she did something like that now: in there every lesson that is left counts, whether its turn has come or not. */
+export const counts = (profile: Profile, does: Goal['do']): boolean => (isIn(profile) ? lessonsLeft(profile).some((q) => q.goal.do === does) : asks(profile, does));
 
 /** In the tutorial anthill there is only what is learned there. Everything else waits outside. */
 export const isHere = (profile: Pick<Profile, 'school'>, { nest }: Pick<QuestState, 'nest'>): boolean => !isIn(profile) || nest === SCHOOL;
@@ -91,8 +125,11 @@ export const canBeDone = ({ goal }: Quest, nest: string): boolean => goal.do !==
 /** Is she asked for the same already, under the name it had before there was a tutorial anthill? */
 const wasAsked = ({ was }: Quest, { quests, school: { how } }: Pick<Profile, 'quests' | 'school'>): boolean => how === 'before' && was !== undefined && quests.some((q) => q.id === was);
 
+/** Does she begin in her own nest, without the tutorial anthill? Whoever was ever asked for something outside is past that, and so is she who has had the lesson about it. */
+const beginsAtHome = ({ was }: Quest, { quests, school: { how } }: Pick<Profile, 'quests' | 'school'>): boolean => how === 'skipped' && !quests.some((q) => q.id === was || questOf(q.id)?.place === 'world');
+
 /** May she be asked for this now or later: could it be done at her nest, and hasn't she been asked for as much before? */
-export const isForHer = (quest: Quest, profile: Pick<Profile, 'quests' | 'school'>, nest: string): boolean => canBeDone(quest, nest) && !wasAsked(quest, profile);
+export const isForHer = (quest: Quest, profile: Pick<Profile, 'quests' | 'school'>, nest: string): boolean => canBeDone(quest, nest) && !wasAsked(quest, profile) && (quest.place !== 'home' || beginsAtHome(quest, profile));
 
 /** How many quests of the introduction are still before her: those of the world that she is at, and those that come after them. `nest`: the one she lives in. */
 export function stillToLearn(profile: Pick<Profile, 'quests' | 'school'>, nest: string): number {
@@ -107,10 +144,16 @@ export function stillToLearn(profile: Pick<Profile, 'quests' | 'school'>, nest: 
 export const SITTING = quests.sitting;
 /** She has been in a region once she was there for so long without a break, s. */
 export const REGION_SECONDS = quests.regionSeconds;
+/**
+ * A LESSON COMES FORWARD WHEN SHE COMES NEAR WHAT IT IS ABOUT (Joshua, 2026-12-29: “it should be dynamic and know, go ahead and play it now … maybe by close proximity like 50cm or something”). So near, cm, by what that is: in the tutorial
+ * anthill, where all of it is a walk from room to room, `home` in the store of her own nest, `outside` for whatever lies out there, and `worm` for one that can be hunted. It stays until it is done, or until she has been `leaves` times
+ * as far from it for `after` seconds: then the one she was at before comes back.
+ */
+export const NEAR = quests.near;
 /** Exploring, a place counts that is so far from every other that did and from where she set out, and from the middle of her nest, cm. */
 export const EXPLORE = quests.explore;
-/** So long asleep in her own nest is having slept there, s. */
-export const ASLEEP_SECONDS = quests.asleepSeconds;
+/** So long asleep in her own nest is having slept there, s. And so long down on the ground is having rested. */
+export const ASLEEP_SECONDS = quests.asleepSeconds, REST_SECONDS = quests.restSeconds;
 /** In the ground so near the middle of her nest she is in it, cm. The host doesn't know the ground, and who sleeps on the mound sleeps at home too. */
 export const HOME_WIDE = 45;
 /** How long she has to stand on top of something, s. */

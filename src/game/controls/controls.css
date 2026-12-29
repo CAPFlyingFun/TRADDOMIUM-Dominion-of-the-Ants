@@ -263,8 +263,11 @@
 .crosshair > b { position: absolute; left: 50%; top: 50%; width: var(--across); height: var(--across); transform: translate(-50%, -50%); transition: color 0.12s, opacity 0.12s; }
 .cross-strokes svg, .crosshair > b svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .crosshair > span, .aim-tag { padding: 1px 9px 2px; border-radius: 9px; background: rgba(28, 18, 10, 0.72); color: var(--ink); font-size: 12.5px; line-height: 16px; font-weight: 600; white-space: nowrap; text-shadow: var(--shade); font-variant-numeric: tabular-nums; }
-.crosshair > span { position: absolute; left: 50%; top: calc(50% + var(--across) / 2 + 3px); transform: translateX(-50%); }
+/* As long as it has to be, but not so long that it ends under what stands at the right rim (`.hud-side`): on a small phone what an animal likes takes a second line. */
+.crosshair > span { position: absolute; left: 50%; top: calc(50% + var(--across) / 2 + 3px); transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100vw - 344px - 2 * var(--safe-r)); white-space: normal; text-align: center; text-wrap: balance; }
 .crosshair > span:empty { display: none; }
+/* What is too heavy for her alone. */
+:is(.crosshair > span, .aim-tag) em { font-style: normal; color: #ff9f6e; }
 /* Out of her own eyes what she looks at lies right under it. */
 .crosshair.is-eyes:not(.is-button) > span { top: auto; bottom: calc(50% + var(--across) / 2 + 3px); }
 .crosshair.is-bare > b { visibility: hidden; }
@@ -286,6 +289,8 @@
 /* The stem from a line that found no room right over its animal. */
 .animal-tag::after { content: ''; position: absolute; left: calc(50% + var(--aside, 0px)); top: 100%; width: 1px; height: var(--stem, 0px); background: rgba(241, 214, 160, 0.8); }
 .animal-tag.is-under::after { top: auto; bottom: 100%; }
+/* Other players' names, each in her own colour: smaller and fainter the farther off she is, and gone as soon as something hides her. */
+.animal-tag.is-player { transform-origin: 50% 0; background: rgba(20, 13, 8, 0.62); font-weight: 700; transition: opacity 0.15s; }
 /* Where there are no slots it opens the wheel, and says so with a small picture over it. */
 .crosshair > i { display: none; position: absolute; left: 50%; bottom: calc(100% + 2px); width: 34px; height: 30px; margin-left: -17px; }
 .crosshair.is-button { pointer-events: auto; touch-action: none; opacity: 0.9; }
@@ -302,6 +307,12 @@
 /* Beside the name if there is room, and else on a line of its own: a name is never cut for what science calls it. */
 .creature-beside { flex: none; font-size: 11.5px; line-height: 14px; font-style: normal; font-weight: 600; color: var(--dim); }
 .creature-beside.is-latin { font-style: italic; font-weight: 500; }
+/* Beside the way out of it: marks that one on the compass and the maps. */
+.creature-head:has(.creature-track:not([hidden])) { padding-right: 82px; }
+.creature-track { position: absolute; right: 27px; top: 5px; box-sizing: border-box; min-width: 50px; height: 19px; padding: 0 7px; border-radius: 9.5px; border: 1.2px solid #b98be0; color: #dcb6ff; font-size: 11.5px; line-height: 16.6px; font-weight: 700; text-align: center; }
+.creature-track::after { content: ''; position: absolute; inset: -9px -5px -12px -14px; }
+.creature-track.is-on { background: #d9a4ff; border-color: #d9a4ff; color: #2c1440; text-shadow: none; }
+.creature-track.is-down { background: var(--ember); border-color: var(--ember); color: #24150a; text-shadow: none; }
 .creature-head em { position: absolute; right: 5px; top: 5px; width: 18px; height: 18px; display: grid; place-items: center; }
 .creature-head em svg { width: 12px; height: 12px; color: #e6d3b0; }
 .creature-under { display: flex; flex-wrap: wrap; column-gap: 7px; white-space: nowrap; }
@@ -349,9 +360,11 @@
 .wheel-mid { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; padding: 0 9px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-color: rgba(205, 138, 66, 0.55); background: rgba(28, 18, 10, 0.82); }
 /* A long name goes on two lines (`Jumping spider`), and only a single word that is too long is cut. */
 .wheel-mid b { max-width: 106px; overflow: hidden; text-overflow: ellipsis; white-space: pre-line; text-align: center; font-size: 14px; line-height: 17px; letter-spacing: -0.01em; font-weight: 700; color: var(--gold); }
+/* What is to be carried: how heavy it is and how many it takes, in one line. */
+.wheel-mid em { font-style: normal; font-size: 11.5px; line-height: 14px; letter-spacing: -0.02em; font-weight: 600; white-space: nowrap; color: #f6dfb8; font-variant-numeric: tabular-nums; }
 .wheel-mid span { max-width: 104px; font-size: 12px; line-height: 14px; font-weight: 550; text-align: center; }
 .wheel-mid i { margin-top: 3px; font-style: normal; font-size: 11.5px; line-height: 14px; font-weight: 600; color: var(--dim); }
-.wheel-mid :is(b, i):empty { display: none; }
+.wheel-mid :is(b, em, i):empty { display: none; }
 .wheel-mid.is-down { border-color: var(--gold); }
 /* Whom she means on the left, how they are to be on the right. */
 .wheel-side { position: absolute; top: -146px; width: 122px; display: flex; flex-direction: column; gap: 5px; }
@@ -424,6 +437,9 @@
 .vitals-plate strong { display: block; font-size: 14.5px; line-height: 17px; font-weight: 700; }
 .vitals-stage, .hud-tired { font-size: 11px; line-height: 13px; font-weight: 600; white-space: nowrap; }
 .vitals-stage { color: var(--dim); }
+/* How much she can lift by herself: a small tab on the upper rim of the plate, over all that stood there before and inside the box this piece has always had. */
+.vitals-carry { position: absolute; right: 4px; top: -0.8px; box-sizing: border-box; height: 12px; padding: 0 5px; border-radius: 6px; border: 1.1px solid var(--amber); background: #3a2617; color: #f3dfb4; font-size: 9.6px; line-height: 10.8px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: var(--shade); }
+.vitals-carry[hidden] { display: none; }
 /* She has no breath left, and that comes before how grown she is. */
 .hud-tired { display: block; color: var(--gold); }
 .is-spent .vitals-stage { display: none; }
@@ -519,7 +535,34 @@
 .hud-grown > div svg { flex: none; width: 32px; height: 32px; color: var(--ember); }
 .hud-grown p { margin: 0; font-size: 13.5px; line-height: 18px; font-weight: 550; }
 .hud-grown p b { display: block; font-size: 14.5px; font-weight: 700; color: #ffd35c; }
-.hud:has(.hud-grown:not([hidden])) :is(.hud-aim, .hud-place, .hud-queen, .hud-done, .hud-alert, .hud-foe) { visibility: hidden; }
+.hud:has(.hud-grown:not([hidden])) :is(.hud-aim, .hud-place, .hud-queen, .hud-done, .hud-alert, .hud-heavy, .hud-foe) { visibility: hidden; }
+
+/* An animal is hers from now on (WonCard.ts). While its name is being written only that is left of it, right at the top, for the keyboard takes the rest. */
+.hud-won {
+  position: absolute; left: 50%; top: 44px; transform: translateX(-50%); box-sizing: border-box; width: min(330px, calc(100vw - 330px)); min-width: 290px; padding: 10px 14px 12px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center;
+  /* The compass' marks lie over everything else up there, and the crosshair's words are right behind it. */
+  z-index: 2; pointer-events: auto; touch-action: manipulation; border-radius: 16px; border: 1.6px solid var(--gold); background: #140e08; box-shadow: 0 0 34px rgba(246, 174, 69, 0.28);
+  color: var(--ink); text-align: center; text-shadow: var(--shade); animation: grown-comes 0.45s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.hud-won[hidden] { display: none; }
+.hud-won.is-going { opacity: 0; transition: opacity 0.28s; }
+.hud-won > i { height: 24px; color: #ff9c8a; }
+.hud-won > i svg { width: 24px; height: 24px; }
+.hud-won > small { font-size: 14.5px; line-height: 19px; font-weight: 600; }
+.hud-won > strong { margin: 1px 0 3px; font-size: 25px; line-height: 30px; font-weight: 750; color: #ffd35c; }
+.hud-won > span { font-size: 13px; line-height: 17px; color: var(--dim); }
+.hud-won > div { display: flex; gap: 8px; width: 100%; margin-top: 10px; }
+.hud-won button { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 11px; border: 1.3px solid var(--amber); background: rgba(246, 174, 69, 0.14); color: var(--ink); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; }
+.hud-won button:active { background: var(--ember); color: #24150a; }
+.hud-won .won-keep { border-color: var(--gold); background: rgba(246, 174, 69, 0.3); }
+.hud-won input { flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 11px; border: 1.3px solid var(--amber); background: rgba(13, 8, 3, 0.7); color: var(--ink); font: inherit; font-size: 16px; user-select: text; -webkit-user-select: text; }
+.hud-won .won-save { flex: 0 0 76px; }
+.hud-won:not(.is-typing) > .won-names, .hud-won.is-typing > :not(.won-names) { display: none; }
+.hud-won.is-typing { top: 8px; width: min(314px, calc(100vw - 350px)); padding: 6px; }
+.hud-won.is-typing > .won-names { margin-top: 0; }
+/* On a small phone it would lie over the corner of the big button. */
+@media (max-height: 400px) { .hud-won:not(.is-typing) { top: 31px; padding: 8px 14px 9px; } }
+.hud:has(.hud-won:not([hidden])) :is(.hud-aim, .hud-place, .hud-queen, .hud-done, .hud-alert, .hud-heavy, .hud-foe) { visibility: hidden; }
 
 .hud-top {
   position: absolute; top: 7.1px; left: 50%; width: 300px; margin-left: -150px;
@@ -578,9 +621,9 @@
 .hud-foe em { grid-column: 1 / 3; margin: 2px 0 0; font-style: normal; font-size: 13px; line-height: 17px; letter-spacing: -0.01em; white-space: nowrap; color: var(--gold); font-variant-numeric: tabular-nums; }
 .hud-foe em[hidden] { display: none; }
 /* On its lower edge, and easier to hit than it looks. */
-.foe-call { grid-column: 1 / 3; position: relative; height: 26px; margin: 5px 0 0; padding: 0 12px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; border-radius: 13px; background: var(--ember); color: #24150a; font: inherit; font-size: 13px; font-weight: 700; line-height: 26px; }
-.foe-call::after { content: ''; position: absolute; inset: -6px -10px -10px; }
-.foe-call:active { background: var(--gold); }
+:is(.foe-call, .ask-help) { grid-column: 1 / 3; position: relative; height: 26px; margin: 5px 0 0; padding: 0 12px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; border-radius: 13px; background: var(--ember); color: #24150a; font: inherit; font-size: 13px; font-weight: 700; line-height: 26px; }
+:is(.foe-call, .ask-help)::after { content: ''; position: absolute; inset: -6px -10px -10px; }
+:is(.foe-call, .ask-help):active { background: var(--gold); }
 .hud-foe:has(~ .hud-queen:not([hidden])) { display: none; }
 .hud-top:has(.hud-foe:not([hidden])) .hud-place { display: none; }
 /* While the Queen speaks what is nearest matters more than what time it is. */
@@ -593,6 +636,10 @@
   padding: 7px 15px; border-radius: 17px; border: 1.6px solid var(--ember); background: rgba(30, 20, 12, 0.84);
   font-size: 14px; line-height: 19px; width: max-content; max-width: 300px; box-sizing: border-box;
 }
+/* Too heavy for her alone, and the button for that; or, in its place, what has come of it (`AskLine.ts`). */
+.hud-heavy { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: max-content; max-width: 300px; padding: 7px 15px 8px; border-radius: 17px; border: 1.6px solid var(--ember); background: rgba(30, 20, 12, 0.84); font-size: 14px; line-height: 19px; text-align: center; }
+.hud-heavy em { margin-top: 1px; font-style: normal; font-size: 13px; line-height: 17px; color: var(--gold); text-wrap: balance; }
+.hud-heavy .ask-help { height: 30px; margin-top: 5px; padding: 0 16px; border-radius: 15px; font-size: 14px; line-height: 30px; }
 /* What she has just finished. It comes down from under the clock and is gone again soon, always high above her. */
 .hud-done {
   display: flex; align-items: center; gap: 9px; box-sizing: border-box; max-width: 300px; padding: 6px 15px 6px 11px; border-radius: 17px; border: 1.6px solid var(--gold); background: rgba(30, 20, 12, 0.84);
@@ -715,7 +762,7 @@
   position: absolute; left: -7px; bottom: -7px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: 8px; background: var(--gold); color: #24150a; box-shadow: 0 0 0 1.5px rgba(26, 16, 9, 0.85);
   font-size: 11px; line-height: 16px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none;
 }
-.hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-needs, .hud-growth, .hud-grown, .hud-quests, .hud-queen, .hud-side, .hud-menu) { visibility: hidden; }
+.hud:is(.is-open, .is-testing) :is(.hud-top, .hud-vitals, .hud-needs, .hud-growth, .hud-grown, .hud-won, .hud-quests, .hud-queen, .hud-side, .hud-menu) { visibility: hidden; }
 
 /* When she has died. Under the menu button, so that still works. */
 .hud-end {
@@ -728,14 +775,14 @@
 .hud.is-open .hud-end { visibility: hidden; }
 @keyframes end-comes { from { opacity: 0; } }
 
-/* On the way to somewhere far. As when she has died, only the menu button is left. */
+/* On the way to somewhere far. As when she has died, only the menu button is left, and in a room the chat. */
 .hud-journey {
   position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #120b06; transition: opacity 0.4s; animation: end-comes 0.5s ease-out;
   padding: 0 calc(40px + var(--safe-r)) 0 calc(40px + var(--safe-l));
 }
 .hud-journey.is-going { opacity: 0; }
 .hud-journey p { margin: 0; font-size: 19px; line-height: 26px; font-weight: 650; text-align: center; }
-.hud-journey:not([hidden], .is-going) ~ :is(.hud-pointer, .hud-top, .hud-vitals, .hud-needs, .hud-growth, .hud-grown, .hud-quests, .hud-queen, .hud-side) { visibility: hidden; }
+.hud-journey:not([hidden], .is-going) ~ :is(.hud-pointer, .hud-top, .hud-vitals, .hud-needs, .hud-growth, .hud-grown, .hud-won, .hud-quests, .hud-queen, .hud-side) { visibility: hidden; }
 .journey-trail { position: relative; width: min(420px, 60vw); height: 84px; }
 .journey-trail i { position: absolute; border-radius: 50%; background: var(--gold); opacity: 0; will-change: transform, opacity; animation: speck linear infinite; }
 @keyframes speck { 0% { opacity: 0; transform: translate(-16px, 5px) scale(0.6); } 30% { opacity: 0.85; } 100% { opacity: 0; transform: translate(26px, -9px) scale(1.15); } }
@@ -746,7 +793,7 @@
 /* ---- Edit controls ----------------------------------------------------- */
 
 .hud.is-arranging .hud-top, .hud.is-arranging .hud-vitals, .hud.is-arranging .hud-needs, .hud.is-arranging .hud-growth, .hud.is-arranging .hud-quests, .hud.is-arranging .hud-side, .hud.is-arranging .hud-menu { visibility: visible; }
-.hud.is-arranging :is(.panel, .hud-done, .hud-queen, .hud-grown) { display: none; }
+.hud.is-arranging :is(.panel, .hud-done, .hud-queen, .hud-grown, .hud-won) { display: none; }
 .arrange { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100dvh); z-index: 5; pointer-events: auto; touch-action: none; background: rgba(13, 11, 8, 0.3); }
 .arrange-item, .arrange-ghost {
   --edge: rgba(241, 230, 208, 0.75); --fill: rgba(241, 230, 208, 0.08);
@@ -958,6 +1005,8 @@
 .set-lives tbody th { font-weight: 600; }
 
 .set-five button { padding: 0 1px; font-size: 12.5px; }
+/* Short words beside long ones: each is as wide as it needs to be. */
+.set-words button { flex: 1 1 auto; padding: 0 8px; }
 /* More names than one row holds: three to a row, and lines only between them. What lies on the edge is cut off by the box. */
 .set-many .set-control { flex-wrap: wrap; }
 .set-many button { flex: 1 1 30%; margin: -1px 0 0 -1px; border-top: 1px solid var(--line); }
@@ -1223,7 +1272,7 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 
 @media (prefers-reduced-motion: reduce) {
   .panel-switch i, .panel-switch i::after { transition: none; }
-  .hud-done, .hud-queen, .hud-grown, .hud-journey, .hud-lesson, .hud-out, .hud-ask > div { animation: none; }
+  .hud-done, .hud-queen, .hud-grown, .hud-won, .hud-journey, .hud-lesson, .hud-out, .hud-ask > div { animation: none; }
   .hud-pointer, .hud-pointer i { animation: none !important; opacity: 1; }
   .journey-trail i { animation: none; opacity: 0.6; }
 }

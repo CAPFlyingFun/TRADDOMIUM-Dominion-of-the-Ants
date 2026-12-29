@@ -11,10 +11,10 @@
  * Pure.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
-import { newBody, STILL, type AntBody } from '../ants/body';
+import { newBody, STILL, type AntBody, type AntPose } from '../ants/body';
 import { bodyLength, type AntKindId } from '../ants/kinds';
 import { stepAnt } from '../ants/motion';
-import { notesOf } from '../ants/notes';
+import { notesOf, sign } from '../ants/notes';
 import { allowedSpeed, shareOfTop } from '../ants/paces';
 import type { Repose } from '../ants/repose';
 import { tire } from '../ants/stamina';
@@ -26,14 +26,12 @@ import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec
 import { clamber, isHole, isLittered } from './clamber';
 import type { Activity, Wish } from './contract';
 import { ALERT, DAILY, eased, FASTEST, HASTE, hastes, isWinded, URGENT } from './gaits';
-import { Route, type Trodden, type Way } from './route';
+import { COLONY_NUMBERS } from './mind';
+import { bendsRound, partsFrom, type Body, type Neighbour } from './passing';
+import { Route, tasteOf, type Trodden, type Way } from './route';
 import type { Smell } from './scent';
 
-/** Somebody who may be in her way. */
-export interface Body {
-  readonly at: WorldPoint;
-  readonly height: number;
-}
+export type { Body, Neighbour } from './passing';
 
 /** What a body asks of the world. */
 export interface Grounds {
@@ -43,14 +41,14 @@ export interface Grounds {
   readonly trodden: Trodden;
   /** Is this place in the nest, under the ground? */
   holds(at: WorldPoint, height: number): boolean;
-  /** Everybody else who is near enough to her to be walked round, and every drop but the one she has come for: how long they are, cm. */
-  near(of: Walker): readonly { readonly body: Body; readonly length: number }[];
+  /** Everybody else who is near enough to her to be walked round, and every drop but the one she has come for. */
+  near(of: Walker): readonly Neighbour[];
   /** This frame has spent enough on finding ways. */
   readonly enough: () => boolean;
 }
 
-/** cm: how far ahead on her way she looks, and how far off it she may be before she looks for another one. */
-const AHEAD = 1.9, LOST = 4.5;
+/** cm: how far ahead on her way she looks, on open ground and in a tunnel or up something, and how far off it she may be before she looks for another one. */
+const AHEAD = 1.9, AHEAD_IN = 1.2, LOST = 4.5;
 /** Seconds without getting on before she tries another way, and so often before she gives it up. */
 const PATIENCE = 0.9, TRIES = 9;
 /** cm/s. One who goes slower than this has more of it. */
@@ -59,18 +57,20 @@ const BRISK = 3.5;
 const PULLS = 2.6, SLOWLY = 0.55;
 /** Whoever is moved along by the clock gets on as fast as one who has to go round things. */
 const REAL = 0.86;
-/** cm to the right of the middle that she keeps, so that two who meet pass each other. */
-const LANE = 0.42;
+/** cm to the right of the middle that she keeps, so that two who meet pass each other. In a nest there is room on the walls: there it is so many times that, for one more and for another less, so that those who go the same way don't all go in one line. */
+const LANE = 0.42, LANES = [0.6, 2.1] as const;
 /** Turned so far, radians, within so many cm, she is only going round in circles. */
 const DIZZY = 5.5, SPOT = 1;
-/** cm round a mouth of the nest that belong to its rim. */
-const RIM = 1.6;
+/** cm round a mouth of the nest that belong to its rim, past where the ground begins to fall away. */
+const RIM = 0.8;
 /** Body lengths: where it is looked for a hole, from her on the way she goes. */
 const HOLES = [0, 0.3, 0.7] as const;
 /** cm over the ground: at this height she feels whether something lies there. */
 const BESIDE = 0.35;
-/** Body lengths: how near to somebody she begins to go round her, and with something after them, when they stand close. */
-const ROUND = 1.5, CLOSE = 0.6;
+/** Body lengths: how near to somebody she keeps with something after them, when they stand close. */
+const CLOSE = 0.6;
+/** cm/s: no faster than this is she moved out of somebody she has got into. */
+const PARTS = 5;
 /** rad/s: how fast one who only looks about turns. */
 const LOOKS = 1.5;
 /** cm: this near to one place on her way through a tunnel she makes for the next. She goes on its wall as well as on its floor. */
@@ -79,6 +79,12 @@ const PASSED = 1.1;
 const STARTS = 0.08, STEPS_ASIDE = 0.02, COMES_ROUND = 14;
 /** How straight up something looks that she stands on, and doesn't hang from. */
 const UPRIGHT = 0.7;
+/** rad/s: no faster than this she turns to where her way leads. One who has to be somewhere in time turns as fast as she can. */
+const TURNS = COLONY_NUMBERS.walls.turns;
+/** cm: whoever is moved along her way is put back on what it lies on where it is no farther off than this, in a nest and out in the open. */
+const KEEPS = 2, KEEPS_OUT = 0.3;
+/** cm: so far off a way over the walls of the nest she isn't on it any more, and looks for another from where she is. */
+const STRAYS = 2.2;
 /** What a tick may be for one who takes every step, s. */
 const STEP = 0.05;
 
@@ -122,6 +128,7 @@ export class Walker {
   readonly tale: string[] = [];
   private route: Way | null = null;
   private lane: number;
+  private readonly wide: number;
   /** So near to the end of her way she is to stop, cm. */
   private stopsAt = 0;
   /** How far she still pulls herself along, cm. */
@@ -144,6 +151,7 @@ export class Walker {
   constructor(readonly name: string, readonly n: number, readonly kind: AntKindId, private readonly grounds: Grounds) {
     this.body = newBody(kind, world(0, 0), 0);
     this.lane = LANE * (0.8 + 0.05 * n);
+    this.wide = LANES[0] + (LANES[1] - LANES[0]) * ((n * 0.618034) % 1);
   }
 
   get length(): number {
@@ -231,7 +239,7 @@ export class Walker {
 
   private find(to: Place): Route {
     const { grounds, body } = this;
-    return new Route({ at: body.at, height: body.height }, to, { from: this.inNest, to: grounds.holds(to.at, to.height + 0.3) }, this.close, grounds.path, grounds.trodden);
+    return new Route({ at: body.at, height: body.height }, to, { from: this.inNest, to: grounds.holds(to.at, to.height + 0.3) }, this.close, grounds.path, grounds.trodden, tasteOf(this.n));
   }
 
   // ---- Going ---------------------------------------------------------------------------
@@ -282,7 +290,7 @@ export class Walker {
         best = left;
         since = 0;
       }
-      if (this.route !== null && since <= patience && this.route.off <= LOST) continue;
+      if (this.route !== null && since <= patience && !this.isOff(this.route)) continue;
       if ((tries += 1) > TRIES) {
         this.tale.push(`gave up, ${this.doing}, ${left.toFixed(1)} cm left, ${since.toFixed(1)} s without getting on, ${this.route?.off.toFixed(1)} cm off it, ${this.close ? 'near' : 'far'}, ${this.inNest ? 'in' : 'out'} at ${body.at.wx.toFixed(1)} ${body.height.toFixed(1)} ${body.at.wz.toFixed(1)} up ${body.up.y.toFixed(2)} ${body.mode}, to ${to.at.wx.toFixed(1)} ${to.at.wz.toFixed(1)}`);
         this.route = null;
@@ -292,17 +300,22 @@ export class Walker {
       since = 0;
       // Another way round, and on the other side of it. Under a leaf or in a crack that comes to nothing, and there she pulls herself out.
       this.lane = -this.lane;
-      if (tries === 1 || this.route === null || this.route.off > LOST) this.route = this.find(to);
+      if (tries === 1 || this.route === null || this.isOff(this.route)) this.route = this.find(to);
       // What stands there may be bigger than one pull.
       else this.pulls = PULLS * Math.max(1, tries - 2);
     }
+  }
+
+  /** Has she lost her way? */
+  private isOff(route: Way): boolean {
+    return route.off > (route.onGround ? LOST : STRAYS);
   }
 
   /** One tick after something that may move: the way is found anew when it has. Returns how far it is, cm. */
   chase(to: Place, pace: number, moved = 5): number {
     const { route } = this;
     this.stopsAt = 0;
-    if (route === null || Math.hypot(route.to.at.wx - to.at.wx, route.to.height - to.height, route.to.at.wz - to.at.wz) > Math.max(moved, route.left * 0.15) || route.off > LOST || route.isOver) this.route = this.find({ at: world(to.at.wx, to.at.wz), height: to.height });
+    if (route === null || Math.hypot(route.to.at.wx - to.at.wx, route.to.height - to.height, route.to.at.wz - to.at.wz) > Math.max(moved, route.left * 0.15) || this.isOff(route) || route.isOver) this.route = this.find({ at: world(to.at.wx, to.at.wz), height: to.height });
     const left = this.route?.left ?? 0;
     this.gets(this.onward(pace), pace, left < 6);
     return left;
@@ -424,14 +437,15 @@ export class Walker {
 
   /** Is she in the nest, or so near to a way into it that the ground may be gone from under her at the next step? */
   private isByMouth(): boolean {
-    const { body: { at }, grounds: { path: { nest } } } = this;
-    return this.inNest || nest.plan.mouths.some((m) => Math.hypot(at.wx - nest.at.wx - m.at.x, at.wz - nest.at.wz - m.at.z) < m.radius + RIM);
+    const { body: { at }, grounds: { path: { nest, heightAt } } } = this;
+    return this.inNest || nest.whole(at.wx, at.wz, heightAt(at)) < RIM;
   }
 
   /** Has she turned all the way round without getting anywhere? */
   private spins(): boolean {
-    const { spun, body: { at, forward } } = this, way = Math.atan2(forward.z, forward.x);
-    if (Math.hypot(at.wx - spun.wx, at.wz - spun.wz) > SPOT) Object.assign(spun, { wx: at.wx, wz: at.wz, turned: 0, way });
+    const { spun, body: { at, forward, up } } = this, way = Math.atan2(forward.z, forward.x);
+    // On a wall "all the way round" is something else, and straight up it is no way at all.
+    if (Math.hypot(at.wx - spun.wx, at.wz - spun.wz) > SPOT || up.y < UPRIGHT) Object.assign(spun, { wx: at.wx, wz: at.wz, turned: 0, way });
     spun.turned += Math.atan2(Math.sin(way - spun.way), Math.cos(way - spun.way));
     spun.way = way;
     if (Math.abs(spun.turned) < DIZZY) return false;
@@ -449,8 +463,9 @@ export class Walker {
     return Math.hypot(at.wx - this.body.at.wx, at.wz - this.body.at.wz);
   }
 
+  /** Over or under it isn't there, as long as she hangs on a wall or a ceiling. */
   isAt(to: Place, near: number): boolean {
-    return this.flatTo(to) < near && Math.abs(to.height - this.body.height) < Math.max(2, near);
+    return this.flatTo(to) < near && (this.body.up.y > UPRIGHT ? Math.abs(to.height - this.body.height) < Math.max(2, near) : this.farFrom(to) < near);
   }
 
   /** Nobody is at once as fast as she wants to be. */
@@ -490,14 +505,14 @@ export class Walker {
     }
     route.follow(body);
     if (route.isOver) return 'over';
-    const next = route.ahead(AHEAD);
+    const next = route.ahead(route.onGround ? AHEAD : AHEAD_IN);
     if (next === null) return 'waits';
     set(out, next.at.x - body.at.wx, next.at.y - body.height, next.at.z - body.at.wz);
-    // To the right of the middle, but for where the way ends.
-    const calm = Math.min(1, route.left / 6), far = Math.hypot(out.x, out.z);
+    // To the right of the middle, but for where the way ends, or bends over an edge.
+    const calm = Math.min(1, route.left / 6) * (route.onGround ? 1 : Math.min(1, Math.max(0, dot(next.up, body.up) * 2 - 0.8))), far = Math.hypot(out.x, out.y, out.z);
     if (calm > 0.05 && far > 0.4) {
       cross(side, normalize(copy(a, out)), next.up);
-      const { x, y, z } = side, k = this.lane * calm;
+      const { x, y, z } = side, k = this.lane * calm * (route.onGround ? 1 : this.wide);
       // Her way was laid clear of what lies about, and her side of it needn't be.
       if (!route.onGround || this.isBare(next.at.x + x * k, next.at.z + z * k)) set(out, out.x + x * k, out.y + y * k, out.z + z * k);
     }
@@ -517,7 +532,16 @@ export class Walker {
     set(a, at.x - body.at.wx, at.y - body.height, at.z - body.at.wz);
     // From where she is onto it, no faster than she could run.
     const far = Math.hypot(a.x, a.y, a.z), most = this.runs * this.dt, k = far > most ? most / far : 1, turn = Math.min(1, this.dt * 12);
+    // Nobody is drawn through the soil to the other side of it: from here it is another way.
+    if (!route.onGround && far > STRAYS) {
+      this.pulls = 0;
+      if (route instanceof Route) this.route = this.find(route.to);
+      return;
+    }
     set(at, body.at.wx + a.x * k, body.height + a.y * k, body.at.wz + a.z * k);
+    // In a nest and at its mouth she would be drawn through the air to the other side of it: along the wall. In the open, where she may have to get out from under something, only once she is on her way.
+    if (!route.onGround || this.isByMouth()) this.keepsOn(at, up, KEEPS);
+    else if (k === 1) this.keepsOn(at, up, KEEPS_OUT);
     set(up, body.up.x + (up.x - body.up.x) * turn, body.up.y + (up.y - body.up.y) * turn, body.up.z + (up.z - body.up.z) * turn);
     normalize(forward, body.forward);
     set(forward, body.forward.x + (forward.x - body.forward.x) * turn, body.forward.y + (forward.y - body.forward.y) * turn, body.forward.z + (forward.z - body.forward.z) * turn);
@@ -528,6 +552,18 @@ export class Walker {
     else if (this.pulls <= 0 || route.isOver) {
       this.pulls = 0;
       this.settle();
+    }
+  }
+
+  /** Onto what is nearest there, with the way up from it, if that is no farther off than `most`, cm. */
+  private keepsOn(at: Vec3, up: Vec3, most: number): void {
+    const { surface } = this.grounds;
+    for (let i = 0; i < 3; i += 1) {
+      const { distance: d, normal: n } = surface.nearest(world(at.x, at.z), at.y, hit);
+      if (Math.abs(d) > most) return;
+      copy(up, n);
+      if (Math.abs(d) < 0.004) return;
+      set(at, at.x - n.x * d, at.y - n.y * d, at.z - n.z * d);
     }
   }
 
@@ -552,29 +588,32 @@ export class Walker {
     const slowed = (weighs > 0 ? speedWith(weighs, kind, settings) : 1) * this.free;
     let share = 0;
     if (along !== null && push > 0) {
+      // By what her feet are on, and not by her body, which comes round to that a little later.
+      const { steering, normal } = notesOf(body);
       normalize(along, body.forward);
-      if (turn === undefined) this.goRound(along, length);
-      normalize(tangent(look, along, body.up), body.forward);
-      cross(right, look, body.up);
-      share = push * slowed;
-      // What she was on last may have had "on" the other way round (`ants/steer.ts`), and that lasts for as long as a thumb is held. Nobody holds one here: up on
-      // the ground again it is where she wants to go, or she would run away from it.
-      const { steering } = notesOf(body);
-      if (body.up.y > UPRIGHT && steering.hand < 0) steering.held = false;
+      const free = turn === undefined ? this.goRound(along, length, this.speed(pace) * push) : 1;
+      normalize(tangent(look, along, normal), body.forward);
+      cross(right, look, normal);
+      share = push * slowed * free;
+      // Which way is on lasts for as long as a thumb is held (`ants/steer.ts`), round an edge and up a wall. Nobody holds one here: at each step it is where she wants to go, or she
+      // would run away from it after an edge.
+      steering.held = false;
     }
     const dt = Math.min(STEP, this.dt);
     this.breathed = true;
     // Nobody gives an order to one who has lost her footing.
     if (body.mode === 'air') stepAnt(body, STILL, surface, settings, dt);
-    else stepAnt(body, share === 0 ? STILL : { ...STILL, moveY: share, look: copy(v3(), look), right: copy(v3(), right), pace: this.quickens(pace), slowed, ...(turn === undefined ? {} : { turn }) }, surface, settings, dt);
+    else stepAnt(body, share === 0 ? STILL : { ...STILL, moveY: share, look: copy(v3(), look), right: copy(v3(), right), pace: this.quickens(pace), slowed, ...(turn === undefined && this.braced > 0 ? {} : { turn: turn ?? TURNS }) }, surface, settings, dt);
+    if (share > 0 && turn === undefined) this.parts(length);
   }
 
-  /** Not through anybody: to her right of whoever comes toward her, and off from whoever is too near. */
-  private goRound(along: Vec3, length: number): void {
+  /** Not through anybody (`passing.ts`). Returns the share of her speed that is left to her. */
+  private goRound(along: Vec3, length: number, fast = this.speed(this.gait)): number {
     const { body, grounds } = this;
-    for (const { body: o, length: theirs } of grounds.near(this)) {
+    if (this.braced === 0) return bendsRound(along, body, notesOf(body).normal, fast, length, grounds.near(this));
+    for (const { body: o, length: theirs, wide = 1 } of grounds.near(this)) {
       set(a, body.at.wx - o.at.wx, body.height - o.height, body.at.wz - o.at.wz);
-      const far = Math.hypot(a.x, a.y, a.z), room = (this.braced > 0 ? CLOSE : ROUND) * 0.5 * (length + theirs), near = 1 - far / room;
+      const far = Math.hypot(a.x, a.y, a.z), near = 1 - far / (CLOSE * 0.5 * (length + theirs * wide));
       if (near <= 0 || far < 1e-6) continue;
       const ahead = -dot(a, along) / far;
       if (ahead > 0.2) {
@@ -586,6 +625,24 @@ export class Walker {
       set(along, along.x + (a.x / far) * k, along.y + (a.y / far) * k, along.z + (a.z / far) * k);
       normalize(along, body.forward);
     }
+    return 1;
+  }
+
+  /** Has she got into somebody, she is moved out of her again: aside along what she is on. */
+  private parts(length: number): void {
+    const { body, grounds: { surface } } = this;
+    if (this.braced > 0 || body.mode !== 'surface' || !partsFrom(body, body.up, length, this.grounds.near(this), out)) return;
+    const far = Math.hypot(out.x, out.y, out.z), k = Math.min(0.5, (PARTS * Math.min(STEP, this.dt)) / Math.max(1e-6, far)), notes = notesOf(body);
+    set(out, body.at.wx + out.x * k, body.height + out.y * k, body.at.wz + out.z * k);
+    for (let i = 0; i < 2; i += 1) {
+      const { distance: d, normal: n } = surface.nearest(world(out.x, out.z), out.y, hit);
+      // Not over an edge, and not onto something else.
+      if (Math.abs(d) > length * 0.5) return;
+      set(out, out.x - n.x * d, out.y - n.y * d, out.z - n.z * d);
+    }
+    body.at = world(out.x, out.z);
+    body.height = out.y;
+    sign(body, notes);
   }
 
   // ---- Staying -------------------------------------------------------------------------
@@ -630,6 +687,15 @@ export class Walker {
     this.route = null;
     this.stands = false;
     this.breathed = true;
+  }
+
+  /** What she and others carry takes her along: she is there now, and may be going sideways or backward (`carry/team.ts`). */
+  taken({ at, height, up, forward }: Pick<AntPose, 'at' | 'height' | 'up' | 'forward'>): void {
+    const { body } = this, went = Math.hypot(at.wx - body.at.wx, height - body.height, at.wz - body.at.wz);
+    this.clings();
+    this.shift(v3(at.wx, height, at.wz), up, forward, went);
+    this.sidled = true;
+    body.repose = 'up';
   }
 
   /** Lies down, sleeps or gets up. */

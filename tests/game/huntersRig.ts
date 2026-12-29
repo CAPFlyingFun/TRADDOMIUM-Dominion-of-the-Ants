@@ -25,7 +25,7 @@ export const DOES: Readonly<Record<BodyKey, readonly Act[]>> = {
   'cane-spider': ['stands', 'walks', 'watches', 'creeps', 'flattens', 'darts', 'grabs', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   'ant-mimic': ['stands', 'walks', 'watches', 'creeps', 'crouches', 'lunges', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   'black-widow': ['stands', 'walks', 'watches', 'drums', 'lunges', 'bites', 'hangs', 'combs', 'throws', 'wraps', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
-  'orb-weaver': ['stands', 'walks', 'watches', 'sits', 'rocks', 'runs', 'wraps', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  'orb-weaver': ['stands', 'walks', 'watches', 'sits', 'rocks', 'runs', 'wraps', 'rears', 'hangs', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   'cellar-spider': ['stands', 'walks', 'watches', 'hangs', 'whirls', 'throws', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
 };
 /** How fast each goes at that, cm/s. */

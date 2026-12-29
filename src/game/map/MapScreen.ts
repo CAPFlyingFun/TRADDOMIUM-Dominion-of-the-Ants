@@ -23,6 +23,7 @@ import { offMap, onMap, type MapMark, type MapView } from './contract';
 import { Fog } from './Fog';
 import { MAP_ICONS } from './icons';
 import type { Maps } from './Maps';
+import { goesAbout, LAST_SEEN } from './waypoints';
 import { NestPicture } from './nestMap';
 import { ORDER, words } from './Sprites';
 import { bearingWords, centred, isDrag, lookAt, panned, resized, scaleBar, widest, zoomed } from './view';
@@ -72,8 +73,8 @@ const FONT = '650 12px system-ui, sans-serif', REGION_FONT = '700 11.5px system-
 const ASKS = 0.25;
 /** How quickly it goes round when something else is to be up, 1/s. */
 const TURNS = 11;
-/** A waypoint that is set on one of these stands in its place. The others go away, or are somebody. */
-const lasts = (mark: MapMark | null): boolean => mark !== null && ['home', 'nest', 'beacon', 'landmark', 'resource'].includes(mark.kind);
+/** What a waypoint is set on that is set on this: it stands in its place, and goes along with somebody who goes about (`waypoints.ts`). Of a quest it is the very thing that lies there. Null: the place alone. */
+const held = (mark: MapMark | null): MapMark | null => (mark === null ? null : mark.of !== undefined ? { ...mark, id: mark.of } : ['home', 'nest', 'beacon', 'landmark', 'resource'].includes(mark.kind) || goesAbout(mark.id) ? mark : null);
 const isHome = (id: string, home: string | null): boolean => home !== null && id.split(' ')[0] === home;
 /** The most dots the canvas may have to a point. */
 const sharpOf = (): number => Math.min(MAPS.dots.big, window.devicePixelRatio || 1);
@@ -99,6 +100,7 @@ export function meant(marks: readonly MapMark[], view: MapView, x: number, y: nu
   return best;
 }
 
+const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 const KINDS: Readonly<Record<MapMark['kind'], string>> = {
   home: 'Your nest', nest: 'Nest', beacon: 'Pheromone beacon', quest: 'Quest', resource: 'Found by you', colony: 'Nestmate', ally: 'In your group', waypoint: '', landmark: 'Landmark', event: 'Event',
 };
@@ -370,7 +372,7 @@ export class MapScreen {
     switch (what) {
       case 'close': this.pick(null); break;
       case 'set': {
-        const made = waypoints.add(picked.at, picked.height, picked.mark === null || picked.mark.kind === 'quest' ? '' : picked.mark.name, lasts(picked.mark) ? picked.mark : null), mark = waypoints.marks.find((m) => m.id === made?.id);
+        const on = held(picked.mark), made = waypoints.add(picked.at, picked.height, picked.mark === null || (picked.mark.kind === 'quest' && on === null) ? '' : picked.mark.name, on, on === null ? undefined : maps.options.which?.(on.id)), mark = waypoints.marks.find((m) => m.id === made?.id);
         if (mark !== undefined) this.pick({ mark, at: mark.at, height: mark.height });
         break;
       }
@@ -405,8 +407,23 @@ export class MapScreen {
     return mark.kind === 'home' ? mark.id.split(' ')[0] : null;
   }
 
+  /** Whoever goes about is somewhere else by now, and the card is about where that is. */
+  private keepUp(): void {
+    const { picked, options: { maps } } = this, id = picked?.mark?.id;
+    if (picked === null || id === undefined || (picked.mark?.kind !== 'waypoint' && !goesAbout(id))) return;
+    const now = maps.waypoints.marks.find((m) => m.id === id) ?? maps.big.find((m) => m.id === id);
+    if (now === undefined) {
+      // Its waypoint went with it. Of anybody else the card stays as it was.
+      if (picked.mark?.kind === 'waypoint') this.picked = null;
+    } else if (now.at.wx !== picked.at.wx || now.at.wz !== picked.at.wz || now.lost !== picked.mark?.lost) {
+      this.picked = { mark: now, at: now.at, height: now.height };
+      this.dirty = true;
+    }
+  }
+
   /** Says it anew if it is another thing to say. */
   private tell(): void {
+    this.keepUp();
     const { picked, sure, options: { maps } } = this, { waypoints, known } = maps;
     this.asked = 0;
     if (picked === null) {
@@ -415,7 +432,7 @@ export class MapScreen {
       return;
     }
     const { mark, at } = picked, { goal } = this, why = goal === null ? '' : maps.options.noTravel(goal), region = regionAt(at);
-    const name = mark?.name ?? (known.island(at) && known.region(region.id) ? region.name : 'Unexplored land'), kind = mark === null ? '' : KINDS[mark.kind], far = howFar(maps.her.at, at);
+    const name = mark?.name ?? (known.island(at) && known.region(region.id) ? region.name : 'Unexplored land'), kind = mark === null ? '' : mark.lost === true ? capital(LAST_SEEN) : KINDS[mark.kind], far = howFar(maps.her.at, at);
     const button = (what: string, label: string, look = '', off = false): string => `<button type="button" data-do="${what}" class="${look}"${off ? ' disabled' : ''}>${label}</button>`;
     const own = mark?.kind === 'waypoint', active = own && waypoints.active?.id === mark.id;
     const presses = sure ? [button('stay', 'Stay here'), button('go', 'Travel now', 'is-main', why !== '')]

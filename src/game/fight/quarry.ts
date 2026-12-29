@@ -25,8 +25,8 @@ export interface Seat {
 }
 
 export interface Quarry {
-  /** The nearest place on any of them to a point, no farther from its skin than `most`, cm. `only`: this one alone. */
-  touch(at: WorldPoint, height: number, most: number, only?: string | null): Touch | null;
+  /** The nearest place on any of them to a point, no farther from its skin than `most`, cm. `only`: this one alone. `hers`: those that belong to her as well (`companions/`). Nobody bites those, but she can stand on them. */
+  touch(at: WorldPoint, height: number, most: number, only?: string | null, hers?: boolean): Touch | null;
   /** How many places one of them has. 0: it isn't there. */
   placesOf(id: string): number;
   /** How that place is now, into `out`. False: it isn't there. */
@@ -37,10 +37,10 @@ export interface Quarry {
 export class Quarries implements Quarry {
   constructor(private readonly all: readonly Quarry[]) {}
 
-  touch(at: WorldPoint, height: number, most: number, only: string | null = null): Touch | null {
+  touch(at: WorldPoint, height: number, most: number, only: string | null = null, hers = false): Touch | null {
     let best: Touch | null = null, least = most;
     for (const q of this.all) {
-      const touch = q.touch(at, height, least, only);
+      const touch = q.touch(at, height, least, only, hers);
       if (touch === null) continue;
       best = touch;
       least = touch.gap;

@@ -61,7 +61,7 @@ const COMES: Readonly<Record<BodyKey, Readonly<Partial<Record<Act, readonly Part
     shakes: [{ act: 'watches', for: 0.6 }], flinches: [{ act: 'watches', for: 0.6 }], staggers: [{ act: 'stands', for: 0.4 }], dies: [{ act: 'staggers', for: 1 }], lies: [{ act: 'staggers', for: 1 }, { act: 'dies' }], sleeps: [{ act: 'staggers', for: 1 }],
   },
   'orb-weaver': {
-    stands: [], walks: [{ act: 'stands', for: 0.5 }], watches: [{ act: 'stands', for: 0.6 }], sits: [], rocks: [{ act: 'sits', for: 0.4 }], runs: [{ act: 'sits', for: 0.4 }], wraps: [{ act: 'sits', for: 0.4 }], bites: [{ act: 'watches', for: 0.6 }],
+    stands: [], walks: [{ act: 'stands', for: 0.5 }], watches: [{ act: 'stands', for: 0.6 }], sits: [], rocks: [{ act: 'sits', for: 0.4 }], runs: [{ act: 'sits', for: 0.4 }], wraps: [{ act: 'sits', for: 0.4 }], rears: [{ act: 'sits', for: 0.4 }], bites: [{ act: 'sits', for: 0.4 }, { act: 'rears' }], hangs: [],
     shakes: [{ act: 'watches', for: 0.6 }], flinches: [{ act: 'watches', for: 0.6 }], staggers: [{ act: 'stands', for: 0.4 }], dies: [{ act: 'staggers', for: 1 }], lies: [{ act: 'staggers', for: 1 }, { act: 'dies' }], sleeps: [{ act: 'staggers', for: 1 }],
   },
   'cellar-spider': {

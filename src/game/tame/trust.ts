@@ -27,20 +27,23 @@ interface BySize {
 }
 export interface Taming extends BySize {
   readonly way: Way;
+  /** It comes along by itself once it is hers. */
+  readonly follows: boolean;
 }
 interface Numbers {
   readonly sizes: Readonly<Record<Size, BySize>>;
-  readonly kinds: Readonly<Record<CreatureKey, Partial<BySize> & { readonly way: Way; readonly size: Size }>>;
-  readonly meal: { readonly worth: number; readonly least: number; readonly most: number; readonly drop: number; readonly takes: number; readonly fright: number; readonly peace: number; readonly again: number };
+  readonly kinds: Readonly<Record<CreatureKey, Partial<BySize> & { readonly way: Way; readonly size: Size; readonly follows?: boolean }>>;
+  readonly meal: { readonly worth: number; readonly least: number; readonly most: number; readonly drop: number; readonly takes: number; readonly reach: number; readonly nears: number; readonly settles: number; readonly peace: number; readonly again: number };
   readonly forgets: { readonly after: number; readonly each: number };
   readonly bonus: { readonly most: number; readonly earned: number };
+  readonly own: { readonly back: number; readonly begins: number; readonly fills: number; readonly honeydew: number };
 }
-const { sizes, kinds, meal, forgets, bonus } = plain(data) as Numbers;
-export const MEAL = meal, FORGETS = forgets, BONUS = bonus;
+const { sizes, kinds, meal, forgets, bonus, own: ofHers } = plain(data) as Numbers;
+export const MEAL = meal, FORGETS = forgets, BONUS = bonus, OWN = ofHers;
 
 const TAMING = Object.freeze(Object.fromEntries(Object.entries(kinds).map(([kind, { way, size, ...own }]): [string, Taming] => {
   if (!WAYS.includes(way) || sizes[size] === undefined) throw new Error(`data/tame.json: nobody knows how to win over a ${kind}`);
-  return [kind, Object.freeze({ ...sizes[size], ...own, way })];
+  return [kind, Object.freeze({ follows: true, ...sizes[size], ...own, way })];
 }))) as Readonly<Record<CreatureKey, Taming>>;
 
 /** How one of these is won over, and how long that takes. */
@@ -54,7 +57,7 @@ export const needOf = (species: CreatureKey, level: number): number => TAMING[sp
 // ---- A meal ----------------------------------------------------------------------------------------
 
 /** What is in a gift, for its prey table: any one of these, whichever it likes best. `of`: the animal a piece of meat is from. */
-function wordsOf(gift: Gift, of?: string): readonly string[] {
+export function wordsOf(gift: Gift, of?: string): readonly string[] {
   if (gift === DROP) return ['nectar', 'sap'];
   const sort = sortOf(gift);
   return sort === 'piece' ? ['carrion', ...(of === undefined ? [] : [of])] : sort === 'thing' ? ['litter'] : [];

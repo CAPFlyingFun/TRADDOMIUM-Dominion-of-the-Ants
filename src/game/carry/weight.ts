@@ -33,4 +33,55 @@ export function speedOf(mg: number, ants: readonly Ant[], settings: WorldSetting
   return most > 0 ? 1 - ((1 - CARRY.slowest) * Math.min(1, Math.max(0, mg / most)) * felt) / most : 1;
 }
 
+/** So many ants like her have to have hold of it, who can lift `most`: 1, and she can by herself. */
+export const antsFor = (mg: number, most: number): number => (most > 0 ? Math.max(1, Math.ceil(mg / most)) : Infinity);
+
 export const strengthOf = (ants: readonly Ant[], settings: WorldSettings): number => ants.reduce((sum, ant) => sum + mostFor(ant, settings), 0);
+
+/** What it takes to lift something: how many have hold of it, and how many there have to be. */
+export interface Hands {
+  readonly has: number;
+  readonly needs: number;
+}
+
+/**
+ * How many ants something so heavy takes. `have`: what each of those can lift who have hold of it already, mg. `next`: the same of those who would come, the first one first. `own`: and of anybody who comes after them.
+ */
+export function handsFor(mg: number, have: readonly number[], next: readonly number[], own: number): Hands {
+  let left = mg - have.reduce((sum, one) => sum + one, 0);
+  if (left <= 0) {
+    // Enough already: as many of them as it takes, the strongest first.
+    let needs = 0, sum = 0;
+    for (const one of [...have].sort((a, b) => b - a)) {
+      if (sum >= mg) break;
+      sum += one;
+      needs += 1;
+    }
+    return { has: have.length, needs: Math.max(1, needs) };
+  }
+  let more = 0;
+  for (const one of next) {
+    if (left <= 0) break;
+    left -= one;
+    more += 1;
+  }
+  return { has: have.length, needs: have.length + more + (left > 0 ? Math.ceil(left / Math.max(1e-6, own)) : 0) };
+}
+
+/** What she has hold of or could, for her orders (`orders/Signals.ts`). */
+export interface Lifting extends Hands {
+  readonly name: string;
+  readonly mg: number;
+  /** She has hold of it herself. */
+  readonly held: boolean;
+  /** It belongs in the store of a nest, and isn't in one. */
+  readonly food: boolean;
+  /** It is off the ground. */
+  readonly up: boolean;
+}
+
+/** That in words, for the wheel: `2 of 3 ants`. */
+export const handsWords = ({ has, needs }: Hands): string => (has >= needs ? some(has) : has === 0 ? `takes ${some(needs)}` : `${has} of ${needs} ants`);
+/** And what is lacking, in a line. */
+export const lackWords = ({ has, needs }: Hands): string => (has <= 1 ? `Too heavy alone: it takes ${needs} ants` : `${has} of ${needs} ants have it`);
+const some = (n: number): string => `${n} ant${n === 1 ? '' : 's'}`;

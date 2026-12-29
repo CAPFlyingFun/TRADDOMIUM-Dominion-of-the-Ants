@@ -7,6 +7,7 @@
  */
 import { phoneShelf, type Shelf } from '../app/shelf';
 import { LESSONS, type Doing, type Lesson } from './list';
+import { sounds } from '../sound/calls';
 
 const KEPT_AS = 'lessons';
 /** Seconds one that was done goes on being shown, and the pause until the next. */
@@ -114,9 +115,9 @@ export class Lessons {
   }
 
   /** Has it still to be taught? */
-  private isNew({ id, quest, again }: Lesson, { quest: at, count, school }: Doing): boolean {
+  private isNew({ id, quest, again, upTo = 1 }: Lesson, { quest: at, count, school }: Doing): boolean {
     if (quest === undefined && school) return false;
-    if (quest !== undefined) return quest === at && count < 1 && (again === true || !this.passed.has(id));
+    if (quest !== undefined) return quest === at && count < upTo && (again === true || !this.passed.has(id));
     return !this.kept.learned.includes(id);
   }
 
@@ -150,6 +151,7 @@ export class Lessons {
   }
 
   private learn(): void {
+    sounds('lesson');
     const { learned } = this.kept, { id, quest, teaches = [] } = this.now as Lesson;
     this.praised = true;
     this.since = 0;

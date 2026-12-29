@@ -5,8 +5,8 @@
  *
  * Only in a world of her own. Each is a real player to the host in this phone,
  * with a link of her own, so all that is tried here is what happens online. They
- * know two things: to stay near her, and to find a free place at what she holds.
- * When she lets go, so do they.
+ * know two things: to stay near her, and to find a free place at what she holds
+ * (`carry/help.ts`). When she lets go, so do they.
  *
  * They are no nestmates: those live in the nest and come when she calls (`colony/`).
  */
@@ -16,13 +16,12 @@ import { bodyLength } from '../ants/kinds';
 import { stepAnt } from '../ants/motion';
 import { MARCH, RUSH } from '../ants/paces';
 import type { AntView } from '../ants/AntView';
+import { freePlace, isShort, isThere, wayIn } from '../carry/help';
 import { graspOf, type Loads, type Task } from '../carry/Loads';
-import { ELBOW, newStand, roomAt, SQUEEZED, standAt, stationsRound, type Gauge, type Station } from '../carry/team';
+import type { Gauge, Station } from '../carry/team';
 import { mostFor } from '../carry/weight';
 import { newHit, type SurfaceWorld } from '../ground/surface';
-import { STICK } from '../ground/things';
 import type { Identity, WorldLink } from '../net/link';
-import { MOST_HANDS } from '../net/things';
 import type { WorldSettings } from '../settings';
 import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec';
 
@@ -30,14 +29,6 @@ import { copy, cross, dot, normalize, set, tangent, v3, type Vec3 } from '../vec
 const BEHIND = 2, SETS_OFF = 1.1, THERE = 0.35;
 /** Farther off than this they are put down again, this far behind her. */
 const LOST = 30, FETCHED = 7;
-/** Near enough to a free place to take hold, and how wide a way they go round the thing. */
-const TAKES = 0.45, ROUND = 0.9;
-/** This near to straight before her place, rad, she goes straight in. */
-const ASIDE = 0.5;
-/** They come until together they could lift this much more than there is: the last few make it go quicker. */
-const EAGER = 1.6;
-/** What a centimetre of elbow room is worth, in centimetres of walking. */
-const SPREAD = 3;
 /** Seconds before one who got no answer looks for another place. */
 const PATIENCE = 1, GIVES_UP = 4;
 
@@ -55,7 +46,6 @@ interface Helper {
 }
 
 const to = v3(), out = v3(), a = v3(), side = v3();
-const stand = newStand();
 const hit = newHit();
 
 export interface HelpersOptions {
@@ -174,51 +164,22 @@ export class Helpers {
 
   /** Are there too few at it, or on their way? */
   private isNeeded(task: Task, settings: WorldSettings): boolean {
-    const coming = this.all.filter((h) => h.station !== null).length, each = mostFor(this.options.body.kind, settings);
-    return task.members.length + coming < MOST_HANDS && task.strength + coming * each < task.mg * EAGER;
+    return isShort(task, this.all.filter((h) => h.station !== null).length, mostFor(this.options.body.kind, settings));
   }
 
-  /** A free place that nobody is headed for: near, but rather with elbow room, so that they spread out round the thing. */
+  /** A free place that nobody is headed for. */
   private choose(h: Helper, task: Task, gauge: Gauge): Station | null {
-    const taken = [...task.members, ...this.all.flatMap((o) => (o.station === null ? [] : [{ station: o.station, gauge }]))];
-    const all = stationsRound(task.load, task.over, gauge);
-    return this.pick(h, task, gauge, all, taken, ELBOW) ?? this.pick(h, task, gauge, all, taken, SQUEEZED);
-  }
-
-  private pick(h: Helper, task: Task, gauge: Gauge, all: readonly Station[], taken: readonly { readonly station: Station; readonly gauge: Gauge }[], elbow: number): Station | null {
-    let best: Station | null = null, least = Infinity;
-    for (const st of all) {
-      const room = roomAt(task.load, st, gauge, taken, elbow);
-      if (room === 0) continue;
-      standAt(task.load, st, task.place, task.over, gauge, null, stand);
-      const cost = Math.hypot(stand.wx - h.body.at.wx, stand.wz - h.body.at.wz) - SPREAD * Math.min(room, 2 * gauge.length);
-      if (cost >= least) continue;
-      least = cost;
-      best = st;
-    }
-    return best;
+    return freePlace(h.body.at, task, gauge, this.all.flatMap((o) => (o.station === null ? [] : [{ station: o.station, gauge }])));
   }
 
   private goAndHold(h: Helper, station: Station, task: Task, gauge: Gauge, dt: number, settings: WorldSettings): void {
-    const { body, link } = h, { length } = gauge, { load, place, over } = task;
-    standAt(load, station, place, over, gauge, this.options.ground, stand);
-    set(out, stand.wx - body.at.wx, stand.height - body.height, stand.wz - body.at.wz);
-    if (Math.hypot(out.x, out.y, out.z) < TAKES * length) {
-      if (h.asked < 0) {
-        h.asked = 0;
-        link.grab(load.name, graspOf(load, station, place, body, gauge));
-      }
-      this.walk(h, out, 0, MARCH, dt, settings);
-      return;
+    const { body, link } = h, { far } = wayIn(body.at, body.height, station, task, gauge, this.options.ground, out);
+    if (!isThere(far, gauge)) return this.walk(h, out, 1, RUSH, dt, settings);
+    if (h.asked < 0) {
+      h.asked = 0;
+      link.grab(task.load.name, graspOf(task.load, station, task.place, body, gauge));
     }
-    // Round a pebble, not over it: until she is on the right side, make for a point beside it. A twig she just crosses.
-    const hx = body.at.wx - place.wx, hz = body.at.wz - place.wz, from = Math.atan2(hx, hz), there = Math.atan2(stand.wx - place.wx, stand.wz - place.wz);
-    const turn = Math.atan2(Math.sin(there - from), Math.cos(there - from)), wide = load.size + ROUND * length;
-    if (load.form !== STICK && Math.abs(turn) > ASIDE && Math.hypot(hx, hz) < wide + length) {
-      const next = from + Math.sign(turn) * Math.min(Math.abs(turn), 0.7);
-      set(out, place.wx + Math.sin(next) * wide - body.at.wx, 0, place.wz + Math.cos(next) * wide - body.at.wz);
-    }
-    this.walk(h, out, 1, RUSH, dt, settings);
+    this.walk(h, out, 0, MARCH, dt, settings);
   }
 
   private walk(h: Helper, along: Vec3, push: number, pace: number, dt: number, settings: WorldSettings): void {

@@ -60,7 +60,8 @@ export function skinOf(hollow: Hollow, ground: (x: number, z: number) => number)
  */
 export function* skinning(hollow: Hollow, ground: (x: number, z: number) => number, step = STEP, only: Stretch | null = null): Generator<undefined, Skin> {
   const { low, high } = only ?? hollow, { plan: { lip = LIP } } = hollow, n = v3(), m = v3(), block = CELLS * step, finer = step / STEP, under = UNDER * finer, close = LOOKS[0] * finer, far = LOOKS[1] * finer;
-  // Round a small hole the ground's own triangles are as wide as the rim: there it goes under them where they are whole again.
+  // Round a small hole the ground's own triangles are as wide as the rim: there it goes under them where they are whole again. A nest's doesn't: tried on 2026-12-29 to be rid
+  // of the patches with straight edges in which it shows through the ground's finer bumps beside a mouth, and from low down the sky then showed between the two (see `UNDER`).
   const sinks = hollow.plan.lip === undefined ? 0 : 0.5;
   // The ground's height over every point of the grid, asked for once.
   const iLow = Math.floor(low.x / step) - 20, kLow = Math.floor(low.z / step) - 20, across = Math.ceil(high.x / step) + 20 - iLow, heights = new Float32Array(across * (Math.ceil(high.z / step) + 20 - kLow)).fill(NaN);

@@ -100,7 +100,7 @@ describe('what is ours beside it', () => {
 
   it('has the animals of the game switched on, and nobody else', () => {
     expect(LIVE.map((k) => k.game).sort()).toEqual([...CREATURE_KEYS].sort());
-    expect(LIVE.map((k) => k.game).sort()).toEqual(['ant-mimic', 'aphid', 'black-widow', 'cane-spider', 'earthworm', 'housefly', 'jumping-spider', 'stag-beetle', 'wolf-spider']);
+    expect(LIVE.map((k) => k.game).sort()).toEqual(['ant-mimic', 'aphid', 'black-widow', 'cane-spider', 'cellar-spider', 'earthworm', 'housefly', 'jumping-spider', 'orb-weaver', 'stag-beetle', 'wolf-spider']);
     for (const k of LIVE) {
       expect(Object.keys(CREATURES)).toContain(k.game);
       expect(Object.keys(DEFAULT_SETTINGS)).toContain(k.setting);
@@ -451,12 +451,12 @@ describe('how many are awake at once', () => {
     const budget = new Budget();
     expect(budget.most).toBe(AWAKE);
     expect(AWAKE).toBeGreaterThanOrEqual(50);
-    // Within 6 m there are at the most as many aphids, worms and flies as may be awake of each, and on the fullest land of a hard region so many of those that fight back. Twice that would still do.
-    const within = Math.PI * 36 / 10_000, fights = LIVE.filter((k) => k.most === Infinity), inHard = (k: Kind, l: HabitatKind): number => k.perHectare[l] * Math.max(1, ...Object.values(k.regions).map((t) => t ?? 1)) * (k.hunts ? 2 : 1) * within;
+    // Within 6 m there are at the most as many aphids, worms and flies as may be awake of each, and on the fullest land of a hard region so many of those that fight back. Half of the wheels at the most find a place to hang in (docs/WEBS.md), and without a web nobody is there. Twice that would still do.
+    const within = Math.PI * 36 / 10_000, fights = LIVE.filter((k) => k.most === Infinity), inHard = (k: Kind, l: HabitatKind): number => k.perHectare[l] * Math.max(1, ...Object.values(k.regions).map((t) => t ?? 1)) * (k.hunts ? 2 : 1) * (k.game === 'orb-weaver' ? 0.5 : 1) * within;
     expect(14 + 3 + 5 + 2 * Math.max(...HABITAT_KINDS.map((l) => fights.reduce((sum, k) => sum + inHard(k, l), 0)))).toBeLessThan(AWAKE);
     for (const k of LIVE) {
-      const far = Array.from({ length: 6 }, (_, i) => i * 40);
-      expect(budget.room(k, far)).toBe(6);
+      const far = Array.from({ length: 5 }, (_, i) => i * 40);
+      expect(budget.room(k, far)).toBe(5);
     }
   });
 });

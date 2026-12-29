@@ -10,6 +10,12 @@
  * Reports carry the time the pose was true, on the host's clock, so a report
  * that was held up on the way doesn't bend her path.
  *
+ * BETWEEN TWO REPORTS she may have gone over the rim of a nest's mouth or round a
+ * stem, and the straight line from the one to the other leads through the air or
+ * through the soil. So whoever can be seen from close by is put back on what she
+ * walks on there (`Feet`), as long as this phone knows that: at both reports her
+ * feet have to have been on it.
+ *
  * Pure.
  */
 import { world, type WorldPoint } from '../../engine/world/coords';
@@ -17,6 +23,7 @@ import type { MoveMode } from '../ants/body';
 import type { AntKindId } from '../ants/kinds';
 import type { SpeciesId } from '../ants/species';
 import { REPOSES, type Repose } from '../ants/repose';
+import { newHit, type SurfaceWorld } from '../ground/surface';
 import { v3, type Vec3 } from '../vec';
 import type { RemoteAnt } from './link';
 import { MODES, SPEED_STEPS, STEPS_PER_CM, directionsOf, unpackTurn, type Quat, type WirePose } from './pose';
@@ -30,14 +37,27 @@ export const CARRY_MS = 150;
 const MELT_MS = 120;
 /** Further off than this, cm, she really was somewhere else: put her there. */
 const SNAP_CM = 60;
+/** cm: as near as this to what this phone has there somebody stands on it. */
+const ON = 0.12;
+/** cm: nobody is off it by less than this, and by more than half the way between the reports and this nobody can be. */
+const EXACT = 0.012, SPARE = 0.12;
+/** ms: asked for again as soon as this, in one and the same frame, she is where she was. */
+const SAME_FRAME = 3;
 /** Older than any report can say it is, ms. */
 const LONG_AGO = 100_000;
 /** Reports kept for each ant. */
 const KEPT = 10;
 
+/** What this phone knows to stand on, and who is so near that it is seen whether she does. */
+export interface Feet extends Pick<SurfaceWorld, 'nearest'> {
+  isNear(at: WorldPoint, height: number): boolean;
+}
+
 interface Report extends Quat {
   /** Host time this was true, ms. */
   t: number;
+  /** Were her feet on what this phone has there? Null: nobody has looked. */
+  on: boolean | null;
   px: number;
   pz: number;
   height: number;
@@ -47,10 +67,11 @@ interface Report extends Quat {
   growth: number;
 }
 
-const newReport = (): Report => ({ t: 0, px: 0, pz: 0, height: 0, speed: 0, mode: 'surface', repose: 'up', growth: 1, x: 0, y: 0, z: 0, w: 1 });
+const newReport = (): Report => ({ t: 0, on: null, px: 0, pz: 0, height: 0, speed: 0, mode: 'surface', repose: 'up', growth: 1, x: 0, y: 0, z: 0, w: 1 });
 
 function copyReport(out: Report, a: Report): void {
   out.t = a.t;
+  out.on = a.on;
   out.px = a.px;
   out.pz = a.pz;
   out.height = a.height;
@@ -66,6 +87,7 @@ function copyReport(out: Report, a: Report): void {
 
 const before = newReport();
 const now = newReport();
+const hit = newHit();
 
 /** What `RemoteAnt` shows of one ant, written in place each frame. */
 interface Shown {
@@ -90,8 +112,13 @@ class Track {
   /** What is left of the last wrong guess, cm. */
   private readonly off = v3();
   private drawnAt = 0;
+  /** Nothing has been heard of her since. */
+  private isDrawn = false;
   /** After a reconnection: forget her at this host time unless the host mentions her first. */
   private doubtUntil = Infinity;
+  /** The reports she was last drawn between. */
+  private from: Report = this.reports[0];
+  private to: Report = this.reports[0];
 
   constructor(id: string) {
     this.shown = {
@@ -105,6 +132,7 @@ class Track {
   }
 
   forget(): void {
+    this.isDrawn = false;
     this.count = 0;
     this.head = -1;
     this.doubtUntil = Infinity;
@@ -135,10 +163,12 @@ class Track {
   }
 
   private add(t: number): Report {
+    this.isDrawn = false;
     this.head = (this.head + 1) % KEPT;
     this.count = Math.min(KEPT, this.count + 1);
     const r = this.reports[this.head];
     r.t = t;
+    r.on = null;
     return r;
   }
 
@@ -179,6 +209,7 @@ class Track {
     const newest = this.back(0);
     const over = t - newest.t;
     if (over >= 0) {
+      this.from = this.to = newest;
       copyReport(out, newest);
       if (newest.speed === 0) return;
       // Eases to a stop, and never goes further than CARRY_MS would take her.
@@ -199,11 +230,12 @@ class Track {
     let i = 1;
     while (i < this.count && this.back(i).t > t) i += 1;
     if (i >= this.count) {
-      copyReport(out, this.back(this.count - 1));
+      this.from = this.to = this.back(this.count - 1);
+      copyReport(out, this.to);
       return;
     }
-    const a = this.back(i);
-    const b = this.back(i - 1);
+    const a = this.from = this.back(i);
+    const b = this.to = this.back(i - 1);
     const f = (t - a.t) / (b.t - a.t);
     copyReport(out, f < 0.5 ? a : b);
     out.t = t;
@@ -221,11 +253,31 @@ class Track {
     out.w = w / l;
   }
 
-  draw(hostNow: number): RemoteAnt | null {
+  private isOn(r: Report, feet: Feet): boolean {
+    return (r.on ??= r.mode === 'surface' && Math.abs(feet.nearest(world(r.px, r.pz), r.height, hit).distance) < ON);
+  }
+
+  /** Onto what she walks on there. */
+  private stands(feet: Feet): void {
+    const { pose } = this.shown, { from: a, to: b, off } = this, far = Math.hypot(b.px - a.px, b.height - a.height, b.pz - a.pz), aside = Math.hypot(off.x, off.y, off.z);
+    if (pose.mode !== 'surface' || (far + aside < EXACT && pose.speed === 0) || !feet.isNear(pose.at, pose.height) || !this.isOn(a, feet) || !this.isOn(b, feet)) return;
+    // Carried on without news she may be a little farther.
+    const most = far / 2 + aside + SPARE + (a === b ? (pose.speed * CARRY_MS) / 1000 : 0);
+    for (let i = 0; i < 2; i += 1) {
+      const { distance: d, normal: n } = feet.nearest(pose.at, pose.height, hit);
+      if (Math.abs(d) < EXACT || Math.abs(d) > most) return;
+      pose.at = world(pose.at.wx - n.x * d, pose.at.wz - n.z * d);
+      pose.height -= n.y * d;
+    }
+  }
+
+  draw(hostNow: number, feet: Feet | null = null): RemoteAnt | null {
     if (hostNow > this.doubtUntil) {
       this.forget();
       return null;
     }
+    if (this.isDrawn && hostNow >= this.drawnAt && hostNow - this.drawnAt < SAME_FRAME) return this.shown;
+    this.isDrawn = true;
     const ms = Math.max(0, hostNow - this.drawnAt);
     this.drawnAt = hostNow;
     const wanted = BUFFER_MS + Math.min(1000, Math.max(0, this.spacing - CLAIM_MS * 1.5));
@@ -246,6 +298,7 @@ class Track {
     pose.repose = now.repose;
     directionsOf(now, pose.up, pose.forward);
     shown.growth = now.growth;
+    if (feet !== null) this.stands(feet);
     return shown;
   }
 }
@@ -253,6 +306,8 @@ class Track {
 export class Others {
   private readonly tracks = new Map<string, Track>();
   private readonly list: RemoteAnt[] = [];
+  /** What they stand on, once there is a world here. */
+  feet: Feet | null = null;
 
   /** Who is in the room now. Anyone else is forgotten; anyone still here carries on without a hitch. `led`: she may step aside without turning for it (`AntPose`). */
   setPeople(people: readonly { readonly id: string; readonly name: string; readonly ant: AntKindId; readonly speciesId?: SpeciesId; readonly color: string; readonly led?: boolean }[]): void {
@@ -287,7 +342,7 @@ export class Others {
   draw(hostNow: number): readonly RemoteAnt[] {
     this.list.length = 0;
     for (const track of this.tracks.values()) {
-      const shown = track.visible ? track.draw(hostNow) : null;
+      const shown = track.visible ? track.draw(hostNow, this.feet) : null;
       if (shown !== null) this.list.push(shown);
     }
     return this.list;

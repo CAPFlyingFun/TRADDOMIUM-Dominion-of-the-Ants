@@ -10,7 +10,7 @@
   "asleep": "wakes",
   "most": 900
  },
- "game": "3.0.88",
+ "game": "3.0.90",
  "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
  "flat": 0.01,
  "animals": 20000,
@@ -6997,6 +6997,86 @@
     "foundPercent": 1.88
    },
    {
+    "spread": "easy",
+    "species": "orb-weaver",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 74.88
+   },
+   {
+    "spread": "easy",
+    "species": "orb-weaver",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 15.29
+   },
+   {
+    "spread": "easy",
+    "species": "orb-weaver",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 4.89
+   },
+   {
+    "spread": "easy",
+    "species": "orb-weaver",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 3.04
+   },
+   {
+    "spread": "easy",
+    "species": "orb-weaver",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 1.9
+   },
+   {
+    "spread": "easy",
+    "species": "cellar-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 74.89
+   },
+   {
+    "spread": "easy",
+    "species": "cellar-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 14.88
+   },
+   {
+    "spread": "easy",
+    "species": "cellar-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 5.04
+   },
+   {
+    "spread": "easy",
+    "species": "cellar-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 3.18
+   },
+   {
+    "spread": "easy",
+    "species": "cellar-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 2.01
+   },
+   {
     "spread": "middling",
     "species": "aphid",
     "from": 1,
@@ -7355,6 +7435,86 @@
     "to": 150,
     "meantPercent": 5,
     "foundPercent": 5.17
+   },
+   {
+    "spread": "middling",
+    "species": "orb-weaver",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 60.32
+   },
+   {
+    "spread": "middling",
+    "species": "orb-weaver",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 19.78
+   },
+   {
+    "spread": "middling",
+    "species": "orb-weaver",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 8.04
+   },
+   {
+    "spread": "middling",
+    "species": "orb-weaver",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 6.83
+   },
+   {
+    "spread": "middling",
+    "species": "orb-weaver",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 5.03
+   },
+   {
+    "spread": "middling",
+    "species": "cellar-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 60.04
+   },
+   {
+    "spread": "middling",
+    "species": "cellar-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 19.91
+   },
+   {
+    "spread": "middling",
+    "species": "cellar-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 8.1
+   },
+   {
+    "spread": "middling",
+    "species": "cellar-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 6.92
+   },
+   {
+    "spread": "middling",
+    "species": "cellar-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 5.03
    },
    {
     "spread": "hard",
@@ -7717,6 +7877,86 @@
     "foundPercent": 9.77
    },
    {
+    "spread": "hard",
+    "species": "orb-weaver",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 44.7
+   },
+   {
+    "spread": "hard",
+    "species": "orb-weaver",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 22.1
+   },
+   {
+    "spread": "hard",
+    "species": "orb-weaver",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 12.05
+   },
+   {
+    "spread": "hard",
+    "species": "orb-weaver",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 11.37
+   },
+   {
+    "spread": "hard",
+    "species": "orb-weaver",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 9.78
+   },
+   {
+    "spread": "hard",
+    "species": "cellar-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 44.54
+   },
+   {
+    "spread": "hard",
+    "species": "cellar-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 22.2
+   },
+   {
+    "spread": "hard",
+    "species": "cellar-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 12.12
+   },
+   {
+    "spread": "hard",
+    "species": "cellar-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 11.23
+   },
+   {
+    "spread": "hard",
+    "species": "cellar-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 9.91
+   },
+   {
     "spread": "alike",
     "species": "aphid",
     "from": 1,
@@ -7783,6 +8023,22 @@
    {
     "spread": "alike",
     "species": "black-widow",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "alike",
+    "species": "orb-weaver",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "alike",
+    "species": "cellar-spider",
     "from": 1,
     "to": 150,
     "meantPercent": 100,
@@ -8147,6 +8403,86 @@
     "to": 150,
     "meantPercent": 60,
     "foundPercent": 59.72
+   },
+   {
+    "spread": "mirror",
+    "species": "orb-weaver",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 4.98
+   },
+   {
+    "spread": "mirror",
+    "species": "orb-weaver",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 7.1
+   },
+   {
+    "spread": "mirror",
+    "species": "orb-weaver",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 8.19
+   },
+   {
+    "spread": "mirror",
+    "species": "orb-weaver",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 19.94
+   },
+   {
+    "spread": "mirror",
+    "species": "orb-weaver",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 59.79
+   },
+   {
+    "spread": "mirror",
+    "species": "cellar-spider",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 4.99
+   },
+   {
+    "spread": "mirror",
+    "species": "cellar-spider",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 7
+   },
+   {
+    "spread": "mirror",
+    "species": "cellar-spider",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 8
+   },
+   {
+    "spread": "mirror",
+    "species": "cellar-spider",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 19.8
+   },
+   {
+    "spread": "mirror",
+    "species": "cellar-spider",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 60.2
    }
   ],
   "kinds": [
@@ -8241,6 +8577,26 @@
     "highest": 150
    },
    {
+    "spread": "easy",
+    "species": "orb-weaver",
+    "seats": 28992,
+    "mean": 41,
+    "middle": 34,
+    "topTenthFrom": 90,
+    "over100Percent": 7.4,
+    "highest": 150
+   },
+   {
+    "spread": "easy",
+    "species": "cellar-spider",
+    "seats": 28992,
+    "mean": 41.3,
+    "middle": 34,
+    "topTenthFrom": 91,
+    "over100Percent": 7.7,
+    "highest": 150
+   },
+   {
     "spread": "middling",
     "species": "aphid",
     "seats": 29032,
@@ -8328,6 +8684,26 @@
     "middle": 42,
     "topTenthFrom": 117,
     "over100Percent": 16,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "orb-weaver",
+    "seats": 29032,
+    "mean": 52.6,
+    "middle": 42,
+    "topTenthFrom": 116,
+    "over100Percent": 15.9,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "cellar-spider",
+    "seats": 29032,
+    "mean": 52.9,
+    "middle": 42,
+    "topTenthFrom": 116,
+    "over100Percent": 16.1,
     "highest": 150
    },
    {
@@ -8421,6 +8797,26 @@
     "highest": 150
    },
    {
+    "spread": "hard",
+    "species": "orb-weaver",
+    "seats": 29108,
+    "mean": 66.5,
+    "middle": 60,
+    "topTenthFrom": 130,
+    "over100Percent": 27.3,
+    "highest": 150
+   },
+   {
+    "spread": "hard",
+    "species": "cellar-spider",
+    "seats": 29108,
+    "mean": 66.6,
+    "middle": 60,
+    "topTenthFrom": 130,
+    "over100Percent": 27.2,
+    "highest": 150
+   },
+   {
     "spread": "alike",
     "species": "aphid",
     "seats": 87132,
@@ -8511,6 +8907,26 @@
     "highest": 150
    },
    {
+    "spread": "alike",
+    "species": "orb-weaver",
+    "seats": 87132,
+    "mean": 75.3,
+    "middle": 75,
+    "topTenthFrom": 135,
+    "over100Percent": 33.3,
+    "highest": 150
+   },
+   {
+    "spread": "alike",
+    "species": "cellar-spider",
+    "seats": 87132,
+    "mean": 75.6,
+    "middle": 76,
+    "topTenthFrom": 136,
+    "over100Percent": 33.4,
+    "highest": 150
+   },
+   {
     "spread": "mirror",
     "species": "aphid",
     "seats": 87132,
@@ -8598,6 +9014,26 @@
     "middle": 109,
     "topTenthFrom": 142,
     "over100Percent": 59.7,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "orb-weaver",
+    "seats": 87132,
+    "mean": 97.9,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 59.8,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "cellar-spider",
+    "seats": 87132,
+    "mean": 98.2,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 60.2,
     "highest": 150
    }
   ],

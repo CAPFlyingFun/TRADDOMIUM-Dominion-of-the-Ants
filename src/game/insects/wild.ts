@@ -135,6 +135,8 @@ export interface Passer {
   /** cm, and cm/s. */
   readonly length: number;
   readonly speed: number;
+  /** She goes with her whom all of this is about, or belongs to her. That one is always the first of them, and needs no saying. */
+  readonly isHers?: boolean;
 }
 
 /** At this speed somebody seems twice as big to a fly as she is, cm/s: what comes on fast is what it flees. */

@@ -103,7 +103,7 @@ Three numbers are the least, the usual and the most. Danger is what one is capab
 | Dung Beetle | `beetle.dung` | 1 | 1 / 2 / 4 | 5 / 15 / 35 |  |
 | Bold Jumping Spider | `spider.jumping` | 3 | 1 | 6 / 10 / 15 | in the game |
 | Wolf Spider | `spider.wolf` | 3 | 1 | 5 / 15 / 35 | in the game |
-| Orb Weaver | `spider.orb` | 2 | 1 | 5 / 15 / 25 |  |
+| Orb Weaver | `spider.orb` | 2 | 1 | 5 / 15 / 25 | in the game |
 | Tarantula | `spider.tarantula` | 3 | 1 | 25 / 50 / 90 |  |
 | House Fly | `fly.house` | 0 | 1 / 3 / 6 | 4 / 6.5 / 8 | in the game, 50 times as many, 5 awake at the most |
 | Fruit Fly | `fly.fruit` | 0 | 2 / 5 / 12 | 2 / 3 / 4 |  |
@@ -135,7 +135,7 @@ Three numbers are the least, the usual and the most. Danger is what one is capab
 | Ant-mimicking Jumping Spider | `spider.antmimic` | 2 | 1 | 3 / 6 / 10 | in the game |
 | Black Widow Spider | `spider.widow` | 3 | 1 | 4 / 9 / 15 | in the game, 8 / 10.5 / 13 mm |
 | Cane Spider | `spider.huntsman` | 3 | 1 | 12 / 20 / 30 | in the game, 17 / 25 / 34 mm |
-| Cellar Spider | `spider.cellar` | 2 | 1 / 1 / 3 | 2 / 6 / 10 |  |
+| Cellar Spider | `spider.cellar` | 2 | 1 / 1 / 3 | 2 / 6 / 10 | in the game |
 | Yellow Crazy Ant | `ant.crazy.yellow` | 2 | 3 / 6 / 12 | 3 / 4.5 / 6 |  |
 | Big-headed Ant | `ant.bigheaded` | 2 | 3 / 6 / 12 | 1.8 / 3 / 5 |  |
 | Carpenter Bee | `bee.carpenter` | 1 | 1 / 1 / 3 | 15 / 21 / 27 | 21 / 23 / 25 mm |

@@ -1,0 +1,347 @@
+/**
+ * A FLY THAT IS HERS. The engine's own flies go where they like. This one is moved here, in the words the engine has for it (`Behaviour`), so that it is drawn, seated and fed like any other (`insects/`).
+ *
+ *   SHE GOES SOMEWHERE  it is up at her side, now a little ahead and now a little behind, and goes along: over the ground with her, or as high as she is when she flies or climbs
+ *   SHE STANDS          it comes down near her, where she sees it but not in the middle of the picture, on whatever is there: the ground, a leaf, the stem she is on. Now and then it flies up and sits somewhere else close by
+ *   SOMEBODY HUNTS      so near that it could be caught, and it is up until that one has gone. A spider of hers it isn't afraid of
+ *   HUNGRY              when it is free, or starving, it goes to what any other fly would go to (`Meals.seeks`), eats there and comes back
+ *   SHE COMES UP TO IT  gently, and it waits for her where it sits, or she could never give it anything. What she gives it it stays for, as a wild one does (`Meals.offers`)
+ *
+ * It goes round nothing: a push away from whatever is near keeps it out of the stems. There is nothing in the air to get lost among, and when it is far behind it is fast.
+ *
+ * Pure.
+ */
+import { newCreature, type CreatureState } from '../../engine/creatures/state';
+import { world, type WorldPoint } from '../../engine/world/coords';
+import { stableHash } from '../../engine/world/random';
+import { newHit } from '../ground/surface';
+import { WILD } from '../insects/wild';
+import type { Recruited } from '../life/recruited';
+import { ORDERS } from '../orders/contract';
+import { isOwnName } from '../tame/contract';
+import { copy, normalize, set, tangent, v3, type Vec3 } from '../vec';
+import { GIFTS } from '../wildlife/habits';
+import { Companion, type Begins, type Round } from './Companion';
+import { COMPANIONS, type CompanionsOptions } from './contract';
+import { blocks, roundHer } from './places';
+
+const { fly: FLY, behind: BEHIND, hunger: HUNGER, goes: GOES } = COMPANIONS, RAD = Math.PI / 180;
+/** s it takes off for, and s a player has to be going until that counts. */
+const LEAPS = 0.25, SETS_OFF = 0.4;
+/** cm: it keeps so far off whatever is there, comes down from so far over a place, and has come down when it is so near. */
+const CLEAR = 0.8, OVER = 1.1, THERE = 0.05;
+/** cm/s: slower than this it looks the way the player goes, and faster the way it flies. */
+const LOOKS = 5;
+/** So many places are looked at when it wants to sit down, and s until it looks again when none would do. */
+const TRIES = 12, AGAIN = 0.6;
+/** The first so many of them where she sees it (`sight`). */
+const IN_SIGHT = 6;
+/** What looks up at least so much is a floor, and what looks up less than this nobody sits down on. cm: nobody else sits as near as this. */
+const FLOOR = 0.95, UNDER = -0.2, APART = 0.9;
+/** cm: with somebody as far off as this it is only a dot, and moves on at its ease. */
+const NEAR = 90, FAR = 380;
+/** cm: so far round her everything that lies and stands there is laid out. */
+const LAID = 50;
+/** s from one look for something to eat to the next. */
+const SEEKS = 4;
+/** cm: with the player as far off as this it hurries. */
+const LAGS = 60;
+/** Whoever goes no farther round from straight to it than this, as a cosine, comes up to it. */
+const TOWARD = 0.8;
+const SALT = 0x0f17, UP: Vec3 = Object.freeze({ x: 0, y: 1, z: 0 });
+const SITS: ReadonlySet<string> = new Set(['idle', 'feed', 'rest']);
+
+/** Where it sits, or is about to. `eats`: there is something for it. */
+interface Spot {
+  readonly at: WorldPoint;
+  readonly height: number;
+  readonly up: Vec3;
+  readonly eats: boolean;
+}
+
+const NOTHING = newHit(), hit = newHit(), side = v3(), on = v3(), to = v3();
+const between = ([a, b]: readonly [number, number], t: number): number => a + (b - a) * t;
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class OnWings extends Companion {
+  /** As the engine has a fly. The same object for as long as it is hers. */
+  readonly c: CreatureState;
+  readonly length: number;
+  private readonly v = v3();
+  private readonly n: number;
+  private spot: Spot | null = null;
+  /** s it is to be up yet, because somebody hunts near it; that it has sat there; that it doesn't look for a place, or for something to eat; and how often it has thrown a lot. */
+  private up = 0;
+  private sat = 0;
+  private waits = 0;
+  private looks = 0;
+  private lots = 0;
+  /** What it has eaten that is counted already. */
+  private counted = 0;
+  /** The how manyth it is of the flies that come along, from 0: the first is on one side of her, the second on the other, and the next two are over those. */
+  rank = 0;
+
+  constructor(r: Recruited, o: CompanionsOptions, begins: Begins, was: CreatureState | null) {
+    super(r, o, begins);
+    const lengthMm = was?.lengthMm ?? WILD.housefly.lengthMm * r.size;
+    this.n = Number(r.id.slice(2));
+    this.length = lengthMm / 10;
+    this.c = newCreature({ id: r.id, species: 'housefly', cellKey: '', at: this.at, height: this.height, heading: this.heading, lengthMm, phase: was?.phase ?? stableHash(this.n, 0, SALT) });
+    // When the game is opened it isn't known what it sat on, or whether it sat at all: it comes down anew.
+    this.c.behaviour = was !== null && SITS.has(was.behaviour) ? 'idle' : 'fly';
+    if (was !== null) this.c.up = was.up;
+    if (SITS.has(this.c.behaviour)) this.spot = { at: this.at, height: this.height, up: this.c.up, eats: false };
+  }
+
+  get claims(): WorldPoint | null {
+    return this.isDown ? this.at : this.spot?.at ?? null;
+  }
+
+  private lot(): number {
+    return stableHash(this.n, (this.lots += 1), SALT + 1);
+  }
+
+  // ---- Coming and going ------------------------------------------------------------------------------
+
+  protected wakes(): void {
+    this.o.insects.table.begins(this.c, this.hunger);
+    this.c.tier = 'near';
+  }
+
+  protected sleeps(): void {
+    this.lets();
+  }
+
+  protected isAs(hunger: number): void {
+    this.o.insects.table.begins(this.c, hunger);
+  }
+
+  put({ at, height, heading = this.heading }: Begins): void {
+    this.lets();
+    Object.assign(this, { at: world(at.wx, at.wz), height, heading });
+    set(this.v, 0, 0, 0);
+    Object.assign(this.c, { at: this.at, height, heading, up: UP, behaviour: 'fly' });
+  }
+
+  falls(): void {
+    this.lets();
+    this.isDown = true;
+    this.doing = 'lies';
+    this.height = this.o.insects.sitsOn(this.at);
+  }
+
+  /** It leaves whatever it sat at, or was on its way to. */
+  private lets(): void {
+    this.spot = null;
+    this.c.hostId = null;
+  }
+
+  // ---- Once a frame ------------------------------------------------------------------------------------
+
+  step(round: Round): void {
+    const { c, o: { insects: { table } } } = this, { her, dt } = round, far = this.farFrom(her.at);
+    c.behaviourS += dt;
+    c.tier = far < NEAR ? 'full' : far < FAR ? 'near' : 'far';
+    this.hunger = table.tells(c).hunger;
+    const ate = table.ateOf(c);
+    this.ate += Math.max(0, ate - this.counted);
+    this.counted = ate;
+    // It stays for what she gives it.
+    if (table.isAtTable(c)) {
+      this.doing = 'eats';
+      this.sat = 0;
+      this.moved();
+      return;
+    }
+    this.seesToHunger();
+    this.shies(dt);
+    if (this.follows && far > BEHIND.far && her.mode === 'surface') {
+      const place = round.unseen(this);
+      if (place !== null) this.put({ ...place, height: place.height + FLY.over * 4 });
+    }
+    // It was taken from under it.
+    if (this.spot?.eats === true && c.hostId === null) this.spot = null;
+    if (this.isGone) this.flies(this.off(round), round, FLY.hurries);
+    else if (this.up > 0 || this.isWanted(round)) {
+      this.lets();
+      this.flies(this.follows ? this.beside(round) : this.above(), round);
+    } else this.settles(round);
+    this.moved();
+    this.doing = this.isGone ? 'goes' : c.behaviour === 'feed' ? 'eats' : this.follows ? 'follows' : this.stays ? (SITS.has(c.behaviour) ? 'stays' : 'goes') : SITS.has(c.behaviour) ? 'rests' : 'goes';
+  }
+
+  private moved(): void {
+    const { at, height, heading } = this.c;
+    this.at = at;
+    this.height = height;
+    this.heading = heading;
+  }
+
+  /** Somebody who hunts is so near that it could be caught. */
+  private shies(dt: number): void {
+    const { at, height, o: { beasts: { stirs } } } = this;
+    this.up -= dt;
+    for (const { name, at: there, height: high, radius } of stirs) if (!isOwnName(name) && Math.hypot(there.wx - at.wx, high - height, there.wz - at.wz) < FLY.shy + radius) this.up = FLY.up;
+  }
+
+  /** She goes somewhere, or is too far off, and it is to be with her. Up in the air it stays there until she has stood for a while. */
+  private isWanted(round: Round): boolean {
+    const { her, going, still } = round;
+    if (!this.follows || (this.starves && this.farFrom(her.at) < HUNGER.within)) return false;
+    if (!SITS.has(this.c.behaviour) && this.spot === null) return her.mode === 'air' || still < FLY.rests;
+    return her.mode === 'air' || (going > SETS_OFF && !this.isMet(round)) || Math.hypot(this.farFrom(her.at), this.height - her.height) > FLY.leaves;
+  }
+
+  /** She comes up to it, as gently as one goes up to a wild one. */
+  private isMet({ her: { at, height }, goes: { x, y, z } }: Round): boolean {
+    const dx = this.at.wx - at.wx, dy = this.height - height, dz = this.at.wz - at.wz, pace = Math.hypot(x, y, z);
+    return pace < GIFTS.gently && dx * x + dy * y + dz * z > TOWARD * pace * Math.hypot(dx, dy, dz);
+  }
+
+  // ---- In the air -----------------------------------------------------------------------------------------
+
+  /** At her side, over the ground, and never lower than she is. */
+  private beside({ leader, her, seconds }: Round): Vec3 {
+    const { rank, c: { phase }, o: { country } } = this, sway = (every: number, of: number): number => FLY.sways * Math.sin((seconds / every + phase + of) * Math.PI * 2);
+    // Two of them don't drift to and fro like one and its picture in a mirror.
+    const spread = ORDERS.far[this.obeys.told?.far ?? 'normal'], turn = between(FLY.side, 0.5 - 0.5 * Math.cos((seconds / FLY.drifts + rank * 0.3) * Math.PI * 2)) * RAD, p = roundHer(leader, rank % 2 === 0 ? turn : -turn, FLY.off * spread + leader.length / 2);
+    const over = (her.mode === 'air' ? her.height : Math.max(country.heightAt(p) + FLY.over, her.height + FLY.over * 0.6)) + Math.floor(rank / 2) * FLY.higher;
+    return set(to, p.wx + sway(3.1, 0), over + sway(2.3, 0.3), p.wz + sway(3.7, 0.6));
+  }
+
+  /** Over its own place. */
+  private above(): Vec3 {
+    const { own, o: { country } } = this;
+    return set(to, own.wx, country.heightAt(own) + FLY.over * 1.5, own.wz);
+  }
+
+  /** Up and away. */
+  private off({ her: { at: { wx, wz } } }: Round): Vec3 {
+    const { at, height } = this, dx = at.wx - wx, dz = at.wz - wz, far = Math.hypot(dx, dz) || 1;
+    return set(to, wx + (dx / far) * GOES.far * 2, height + 6, wz + (dz / far) * GOES.far * 2);
+  }
+
+  /** Through the air toward there, along with her if it goes with her, and off whatever is in its way. `down`: it comes down there, and what is there is no longer in its way. */
+  private flies(there: Vec3, { her, goes, dt, leader: { heading: ahead } }: Round, most = 0, down = false): void {
+    if (dt <= 0) return;
+    const { c, v, o: { still, country } } = this, isOff = SITS.has(c.behaviour);
+    if (isOff) {
+      c.behaviour = 'takeoff';
+      c.behaviourS = 0;
+      set(v, c.up.x * LOOKS, c.up.y * LOOKS + LOOKS, c.up.z * LOOKS);
+      c.up = UP;
+    } else if (!down && c.behaviour !== 'fly' && c.behaviourS > LEAPS) c.behaviour = 'fly';
+    const dx = there.x - c.at.wx, dy = there.y - c.height, dz = there.z - c.at.wz, far = Math.hypot(dx, dy, dz), hers = this.follows ? Math.hypot(goes.x, goes.y, goes.z) : 0;
+    const top = Math.max(most, down ? FLY.sinks : far > LAGS ? FLY.hurries : Math.max(FLY.pace, hers * 1.4)), k = far > 1e-6 ? Math.min(top, far * FLY.draws) / far : 0, along = this.follows && !down ? 1 : 0;
+    const wx = dx * k + goes.x * along - v.x, wy = dy * k + goes.y * along - v.y, wz = dz * k + goes.z * along - v.z, more = Math.min(1, (FLY.quickens * dt) / (Math.hypot(wx, wy, wz) || 1));
+    set(v, v.x + wx * more, v.y + wy * more, v.z + wz * more);
+    let x = c.at.wx + v.x * dt, y = c.height + v.y * dt, z = c.at.wz + v.z * dt;
+    if (!down) {
+      // Farther from her what stands there hasn't been laid out yet, and asking for it takes long. Nobody can see from here what it flies through.
+      const { distance, normal: n } = this.farFrom(her.at) < LAID ? still.nearest(world(x, z), y, hit) : NOTHING;
+      if (distance < CLEAR) {
+        // Out of its way, and no farther into it.
+        const into = Math.min(0, v.x * n.x + v.y * n.y + v.z * n.z), out = Math.min(CLEAR - distance, FLY.pace * dt);
+        set(v, v.x - n.x * into, v.y - n.y * into, v.z - n.z * into);
+        x += n.x * out;
+        y += n.y * out;
+        z += n.z * out;
+      }
+      const floor = country.heightAt(world(x, z));
+      if (Number.isFinite(floor)) y = Math.max(y, floor + THERE);
+    }
+    c.at = world(x, z);
+    c.height = y;
+    const pace = Math.hypot(v.x, v.z), turn = wrap((pace > LOOKS ? Math.atan2(v.x, v.z) : Math.atan2(ahead.x, ahead.z)) - c.heading), much = FLY.turns * dt;
+    c.heading = wrap(c.heading + Math.max(-much, Math.min(much, turn)));
+    c.pitch = down ? 0 : Math.atan2(v.y, Math.max(LOOKS * 2, pace)) * 0.5;
+  }
+
+  // ---- Sitting -------------------------------------------------------------------------------------------
+
+  /** It sits, or is about to: near her, where it was told to be, or where there is something for it. */
+  private settles(round: Round): void {
+    const { c } = this, { dt } = round, sits = SITS.has(c.behaviour);
+    this.waits -= dt;
+    this.looks -= dt;
+    if (this.looks <= 0 && !(this.spot?.eats === true) && (this.starves || !this.follows)) {
+      this.looks = SEEKS * (0.7 + 0.6 * this.lot());
+      this.goesToEat();
+    }
+    if (sits && this.spot !== null) {
+      this.sat += dt;
+      // It has had enough, or has sat there for long enough. Told to stay it stays.
+      const isFull = this.spot.eats && c.hunger === 0, hops = !this.spot.eats && !this.stays && this.sat > between(FLY.hops, stableHash(this.n, this.lots, SALT + 2));
+      if (!isFull && !hops && (this.spot.eats || !this.stays || this.farFrom(this.own) < FLY.lands[1])) return;
+      this.lets();
+      this.sat = 0;
+      this.lot();
+    }
+    if (this.spot === null && this.waits <= 0) {
+      this.waits = AGAIN;
+      this.spot = this.follows ? this.nearHer(round) : this.athome();
+      this.sat = 0;
+    }
+    if (this.spot !== null) this.comesDown(this.spot, round);
+    // Nowhere to sit: it stays up.
+    else this.flies(this.follows ? this.beside(round) : this.above(), round);
+  }
+
+  private goesToEat(): void {
+    const { c, o: { insects } } = this, place = insects.table.seeks(c);
+    if (place === null) return;
+    c.hostId = place.id;
+    this.spot = { at: place.at, height: place.on?.height ?? insects.sitsOn(place.at), up: place.on?.up ?? UP, eats: true };
+    this.sat = 0;
+  }
+
+  /** Over that place first, and then down onto it. */
+  private comesDown({ at, height, up, eats }: Spot, round: Round): void {
+    const { c, v } = this, dx = at.wx - c.at.wx, dy = height - c.height, dz = at.wz - c.at.wz, off = dx * up.x + dy * up.y + dz * up.z, aside = Math.hypot(dx - up.x * off, dy - up.y * off, dz - up.z * off);
+    if (c.behaviour === 'land' && Math.hypot(dx, dy, dz) < THERE + FLY.sinks * round.dt) {
+      set(v, 0, 0, 0);
+      Object.assign(c, { at, height, up, pitch: 0, behaviour: eats ? 'feed' : 'idle', behaviourS: 0 });
+      this.sat = 0;
+      return;
+    }
+    const isOver = aside < (c.behaviour === 'land' ? OVER : OVER / 3) && -off < OVER * 1.6;
+    this.flies(isOver ? set(to, at.wx, height, at.wz) : set(to, at.wx + up.x * OVER, height + up.y * OVER, at.wz + up.z * OVER), round, 0, isOver);
+    if (isOver && c.behaviour !== 'land') {
+      c.behaviour = 'land';
+      c.behaviourS = 0;
+    }
+  }
+
+  /** Somewhere near her on what she stands on, or null: there is nowhere just now. */
+  private nearHer({ her, length, eye, taken }: Round): Spot | null {
+    const { still, insects, country } = this.o, { up, forward } = her, first = this.lot() * Math.PI * 2;
+    if (her.mode === 'air') return null;
+    const others = taken(this);
+    tangent(side, forward, up);
+    if (Math.hypot(side.x, side.y, side.z) < 0.1) return null;
+    normalize(side);
+    for (let i = 0; i < TRIES; i += 1) {
+      const turn = i < IN_SIGHT ? between(FLY.sight, this.lot()) * RAD * (this.lot() < 0.5 ? -1 : 1) : first + i * 2.399963, off = between(FLY.lands, this.lot()) + length / 2, s = Math.sin(turn) * off, k = Math.cos(turn) * off;
+      // Across her up and that way: the plane she stands in.
+      set(on, side.x * k + (up.y * side.z - up.z * side.y) * s, side.y * k + (up.z * side.x - up.x * side.z) * s, side.z * k + (up.x * side.y - up.y * side.x) * s);
+      let at = world(her.at.wx + on.x + up.x * THERE * 4, her.at.wz + on.z + up.z * THERE * 4), height = her.height + on.y + up.y * THERE * 4;
+      for (let j = 0; j < 4; j += 1) {
+        const { distance, normal: n } = still.nearest(at, height, hit);
+        at = world(at.wx - n.x * distance, at.wz - n.z * distance);
+        height -= n.y * distance;
+      }
+      const { distance, normal: n, kind } = still.nearest(at, height, hit), isFloor = n.y > FLOOR;
+      if (Math.abs(distance) > THERE || n.y < UNDER || kind === 'drop' || !country.isGood(at)) continue;
+      if (isFloor) height = insects.sitsOn(at);
+      if (Math.hypot(at.wx - her.at.wx, height - her.height, at.wz - her.at.wz) > FLY.leaves * 0.8 || others.some((t) => Math.hypot(t.at.wx - at.wx, t.at.wz - at.wz) < t.length / 2 + APART) || blocks(at, height, this.length / 2, { at: her.at, height: her.height, eye }) > 0) continue;
+      return { at, height, up: isFloor ? UP : copy(v3(), n), eats: false };
+    }
+    return null;
+  }
+
+  /** Where it was told to be, or was left. */
+  private athome(): Spot {
+    const { own, o: { insects } } = this, turn = this.lot() * Math.PI * 2, off = this.stays ? 0 : between(FLY.lands, this.lot()), at = world(own.wx + Math.sin(turn) * off, own.wz + Math.cos(turn) * off);
+    return { at, height: insects.sitsOn(at), up: UP, eats: false };
+  }
+}

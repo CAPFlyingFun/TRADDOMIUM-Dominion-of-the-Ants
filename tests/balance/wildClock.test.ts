@@ -1,11 +1,15 @@
 /** Where nobody is: that nobody gets rare and hardly anybody starves, and that what was measured is what the game goes by. */
 import { describe, expect, it } from 'vitest';
 import study from '../../balance/results/wild-clock.json';
+import { CREATURES } from '../../src/game/wild/species';
 import { CLOCK } from '../../src/game/wildlife/clock';
 import { habitsFor } from '../../src/game/wildlife/habits';
 import { LIVE } from '../../src/game/wildlife/kinds';
 
 const { eaten, supply, hunger } = study.tables;
+
+/** Those who hunt with a web, by the names the study knows them by. */
+const WEBS = new Set(LIVE.filter(({ game }) => habitsFor(game!)?.hunts === 'web').map(({ game }) => CREATURES[game!].name));
 
 describe('where nobody is', () => {
   it('goes by the numbers the study was made with', () => {
@@ -25,7 +29,7 @@ describe('where nobody is', () => {
     expect(there).toHaveLength(9 * hunters.length);
     for (const { land, region, hunter, findsNothingWhileAboutPercent, eatsWhileAboutPercent, starvingPercent } of there) {
       // Whoever has a web sits in it and waits until somebody comes into it. That takes long, and she needs little.
-      expect(findsNothingWhileAboutPercent, `${hunter}, ${region} ${land}`).toBeLessThan(hunter === 'Black widow' ? 50 : 35);
+      expect(findsNothingWhileAboutPercent, `${hunter}, ${region} ${land}`).toBeLessThan(WEBS.has(hunter) ? 50 : 35);
       expect(eatsWhileAboutPercent, `${hunter}, ${region} ${land}`).toBeGreaterThan(10);
       expect(starvingPercent, `${hunter}, ${region} ${land}`).toBeLessThan(5);
     }

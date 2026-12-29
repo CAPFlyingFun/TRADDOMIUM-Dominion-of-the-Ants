@@ -18,7 +18,7 @@ import { onTop, type Spot } from './room';
 /** s the red edge takes to go, and the arc with it. What share of all her health it takes for the edge to glow as red as it can, and the least it glows. */
 const GOES = 0.9, FULL = 0.3, LEAST = 0.35;
 /** What the warning keeps clear of. */
-const ABOVE = '.hud-compass, .hud-aim, .hud-alert';
+const ABOVE = '.hud-compass, .hud-aim, .hud-alert, .hud-heavy';
 /** From its middle, points: its edge, with its beat at the widest, and the tip of its arrow (`.peril-coming` in the stylesheet). And it comes no nearer to the middle of the ring than this. */
 const EDGE = 25.3, TIP = 38, NEAREST = 20;
 

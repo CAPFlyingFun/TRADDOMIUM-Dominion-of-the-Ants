@@ -40,7 +40,7 @@ describe('the crosshair on a web', () => {
   const body = newBody('worker', world(0, 0), 0);
   let offers: Offer[], webs: Hung[], torn: ReadonlySet<number>, pointer: Pointer;
   const link = {
-    me: 'a1', others: () => [], guardsAbout: () => [], matesAbout: () => [], settings: { now: DEFAULT_SETTINGS }, status: { state: 'solo' }, things: new Map(), worldMs: () => 0, order: vi.fn(), stock: { has: () => true }, wild: new Wilds(),
+    me: 'a1', others: () => [], guardsAbout: () => [], matesAbout: () => [], settings: { now: DEFAULT_SETTINGS }, status: { state: 'solo' }, things: new Map(), worldMs: () => 0, order: vi.fn(), stock: { has: () => true }, wild: new Wilds(), hers: { now: [], of: () => null },
   };
   const surface: SurfaceWorld = { groundAt: () => 0, waterAt: () => null, nearest: (_, height, out) => Object.assign(out, { distance: height }) };
   /** From behind her and over her: the crosshair is right on that point. */
@@ -65,7 +65,7 @@ describe('the crosshair on a web', () => {
     const nothing = { lying: new Map(), has: () => false, square: () => { throw new Error('nothing is laid out here'); } };
     pointer = new Pointer({
       link, scene: new THREE.Scene(), colony: { allies: () => [], ants: () => [], site: { at: world(0, 0) } }, guards: { allies: () => [], ants: () => [] }, detail: { lying: nothing }, forage: { offers: () => offers },
-      loads: { lifts: () => true, wantsSeed: false }, surface, insects: null, beasts: null, fight: () => null, dead: () => [], webs: () => webs, isTorn: () => (thread: number) => torn.has(thread),
+      loads: { lifts: () => true, wantsSeed: false, canAsk: false, helpers: [], liftingOf: () => null }, surface, insects: null, beasts: null, fight: () => null, dead: () => [], webs: () => webs, isTorn: () => (thread: number) => torn.has(thread),
     } as unknown as PointerOptions);
   });
   afterEach(() => pointer.dispose());
@@ -147,7 +147,9 @@ describe('how wet webs are', () => {
     expect(dewOf(6, still)).toBeGreaterThan(0.7);
     expect(dewOf(3.5, still)).toBeLessThan(dewOf(5, still));
     expect(dewOf(9, still)).toBeLessThan(dewOf(7.6, still));
-    expect(dewOf(6, { ...still, windX: 800 })).toBe(0);
+    // An ordinary trade wind leaves some of it, and only a strong one none.
+    expect(dewOf(6, { ...still, windX: 556 })).toBeGreaterThan(0.4);
+    expect(dewOf(6, { ...still, windX: 1300 })).toBe(0);
     expect(dewOf(6, { ...still, cloud: 1 })).toBeLessThan(0.3);
   });
 

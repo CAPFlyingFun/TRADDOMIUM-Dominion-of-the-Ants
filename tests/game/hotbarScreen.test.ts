@@ -14,7 +14,7 @@ import { grownLife } from '../../src/game/life/life';
 import { MineBox } from '../../src/game/mine';
 import { SettingsBox } from '../../src/game/settings';
 
-const NOTHING: Before = { repose: 'up', caught: false, foe: false, holds: false, flying: false, eat: null, eatDim: false, eatStore: false, grab: 'none', cuts: false, stores: false };
+const NOTHING: Before = { repose: 'up', caught: false, tends: null, foe: false, holds: false, flying: false, eat: null, eatDim: false, eatStore: false, grab: 'none', cuts: false, stores: false };
 const says = (more: Partial<Before>): string[] => {
   const { main, other } = leadOf({ ...NOTHING, ...more });
   return [main, ...(other === null ? [] : [other])].map((c) => c.verb + (c.dim ? '?' : ''));
@@ -30,6 +30,15 @@ describe('what the big button does, and the pill beside it', () => {
   });
   it('is her attack with an animal before her, whatever else lies about', () => {
     expect([says({ foe: true, grab: 'ready' }), says({ foe: true, grab: 'heavy' }), says({ foe: true, eat: 'drink', grab: 'ready' }), says({ foe: true, eat: 'eat', eatDim: true })]).toEqual([['strike'], ['strike'], ['strike', 'drink'], ['strike']]);
+  });
+  it('is what she could do for an animal she is winning over, and the pill is her bite if she could fight it as well', () => {
+    const feed = { verb: 'feed', dim: false } as const, waits = { verb: 'feed', dim: true } as const, stroke = { verb: 'stroke', dim: false } as const;
+    expect([says({ tends: stroke }), says({ tends: feed, foe: true }), says({ tends: feed, eat: 'eat' }), says({ tends: feed, grab: 'full' })]).toEqual([['stroke'], ['feed', 'bite'], ['feed', 'eat'], ['feed', 'drop']]);
+    // While it wants to be left in peace her bite never comes to be in its place, but food and what lies about do.
+    expect([says({ tends: waits }), says({ tends: waits, foe: true, eat: 'eat' }), says({ tends: waits, eat: 'eat' }), says({ tends: waits, grab: 'ready' }), says({ tends: waits, grab: 'heavy' })]).toEqual([['feed?'], ['feed?', 'bite'], ['eat'], ['grab'], ['feed?']]);
+    expect(says({ tends: feed, foe: true, holds: true })).toEqual(['strike', 'release']);
+    // Caught in a web she has that to see to.
+    expect(says({ tends: feed, caught: true })).toEqual(['struggle', 'bite']);
   });
   it('lets go of an animal she hangs on to, with the pill beside her bite', () => {
     expect([says({ foe: true, holds: true }), says({ foe: true, holds: true, eat: 'eat' }), says({ holds: true, grab: 'ready' })]).toEqual([['strike', 'release'], ['strike', 'release'], ['strike', 'release']]);

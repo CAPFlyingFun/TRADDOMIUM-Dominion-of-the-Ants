@@ -146,8 +146,15 @@ export interface WebWays {
   readonly silk: { readonly sign: Act | null; readonly does: Act; readonly away: boolean };
   /** She winds more and more of it round somebody, and so she mends a thread. The same as `silk.does`: she does that once more. */
   readonly winds: Act;
+  /** She is at work on a thread, if that is another: it has no end by itself. */
+  readonly mends?: Act;
   /** The sign before her bite, how she comes near enough for it (null: she is), and the bite. */
   readonly bite: { readonly sign: Act; readonly nears: Act | null; readonly does: Act };
+  /** Somebody frightens her: she throws herself about on her feet, so wildly that nobody can tell any more where she is. Left out: she never does. */
+  readonly scares?: Act;
+  /** And where she gets away to when that is no good: into her tent, or to where she sits (`den`, and that is meant when it is left out), or `down` on a thread of her own, and what she looks like there. */
+  readonly flees?: 'den' | 'down';
+  readonly dangles?: Act;
 }
 
 /** And those who hunt with a web (`WebMind.ts`). */
@@ -184,6 +191,16 @@ export interface WebNumbers extends HunterNumbers {
   readonly pauses: number;
   readonly back: number;
   readonly wary: number;
+  /** Of those who throw themselves about when they are frightened (`WebWays.scares`): how near somebody big may come, cm, for how long they are at it, s, what each time takes, points of stamina, and how near one has to be to be knocked away by it, cm. */
+  readonly shuns?: number;
+  readonly blurs?: Span;
+  readonly wilds?: number;
+  readonly knocks?: number;
+  /** And of those who let themselves down on a thread: how far, cm, and how fast, cm/s. */
+  readonly drops?: number;
+  readonly falls?: number;
+  /** What she has put by she fetches when she is hungry, and eats it where she sits. */
+  readonly fetches?: boolean;
 }
 
 export interface BeetleNumbers extends MindNumbers {
@@ -235,8 +252,8 @@ function numbersOf<N extends MindNumbers>(species: HunterKey, more: (habits: Hab
 export const SPIDER = numbersOf<SpiderNumbers>('jumping-spider', hunts);
 export const BEETLE = numbersOf<BeetleNumbers>('stag-beetle', ({ follows: { patience } }) => ({ angry: patience }));
 export const WOLF = numbersOf<RunnerNumbers>('wolf-spider', hunts), CANE = numbersOf<RunnerNumbers>('cane-spider', hunts), MIMIC = numbersOf<RunnerNumbers>('ant-mimic', hunts);
-export const WIDOW = numbersOf<WebNumbers>('black-widow', hunts);
-export const MINDS = Object.freeze({ 'jumping-spider': SPIDER, 'stag-beetle': BEETLE, 'wolf-spider': WOLF, 'cane-spider': CANE, 'ant-mimic': MIMIC, 'black-widow': WIDOW }) satisfies Readonly<Record<HunterKey, Make>>;
+export const WIDOW = numbersOf<WebNumbers>('black-widow', hunts), ORB = numbersOf<WebNumbers>('orb-weaver', hunts), CELLAR = numbersOf<WebNumbers>('cellar-spider', hunts);
+export const MINDS = Object.freeze({ 'jumping-spider': SPIDER, 'stag-beetle': BEETLE, 'wolf-spider': WOLF, 'cane-spider': CANE, 'ant-mimic': MIMIC, 'black-widow': WIDOW, 'orb-weaver': ORB, 'cellar-spider': CELLAR }) satisfies Readonly<Record<HunterKey, Make>>;
 
 /** What one of these attacks does and costs. `whose`: for whoever has to be told that there is none like that. */
 export function attackIn(attacks: Attacks, attack: AttackId, whose: string): Attack {

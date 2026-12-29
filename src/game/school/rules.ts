@@ -34,6 +34,9 @@ export function hungry(life: Life): void {
   if (inCrop(life, 'honeydew') > 0) life.food = Math.min(life.food, school.hungry, Math.max(school.least.food, life.water));
 }
 
+/** She who is to see her breath come back has to be short of it first: so much of her stamina she has left then, 0..1. */
+export const TIRED = school.tired;
+
 /** Whatever has happened to her in there, she is well. */
 export function protect(life: Life): void {
   life.health = life.health > 0 ? life.health : 1;

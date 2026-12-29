@@ -8,6 +8,7 @@
   "least": { "food": 0.45, "water": 0.45 },
   "begins": { "food": 0.55, "water": 0.6 },
   "hungry": 0.85,
+  "tired": 0.35,
   "until": "juvenile",
   "bitesApartSeconds": 0.35,
   "bite": { "reach": 0.9, "least": 0.42 }

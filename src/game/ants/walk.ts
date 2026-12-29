@@ -249,8 +249,9 @@ export function walk(body: AntBody, notes: Notes, intent: AntIntent, ground: Sur
         copy(notes.bend, flat);
         bendLeft -= turned;
         notes.wound += turned;
-        // The odd short step reads too low, so a reading only wears off gradually.
-        notes.bendRate = Math.max(0.8 * notes.bendRate, turned / Math.max(0.05 * step, dot(way, flat)));
+        // The odd short step reads too low, so a reading only wears off gradually. And one of next to no length reads far too high: round the sharpest edge there is she
+        // turns a radian in a ball's radius, and no more. Up to v3.0.89 such a reading held her back on the flattest ground, for as long as she wanted to go that way.
+        notes.bendRate = Math.max(0.8 * notes.bendRate, Math.min(1 / radius, turned / Math.max(0.05 * step, dot(way, flat))));
       } else if (round - cut > step * 0.3) {
         notes.bendRate = notes.wound = 0;
       }

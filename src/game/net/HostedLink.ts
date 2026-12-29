@@ -13,6 +13,7 @@ import type { Transport } from '../../engine/net/Transport';
 import { world, type WorldPoint } from '../../engine/world/coords';
 import type { AbilityId } from '../abilities/table';
 import type { AntPose } from '../ants/body';
+import { Talk } from '../chat/Talk';
 import { Stock } from '../forage/Stock';
 import { Happenings, type Ask } from '../life/happenings';
 import { newLife, type Life } from '../life/life';
@@ -20,19 +21,20 @@ import { birthSpot } from '../nest/site';
 import { newProfile, type Profile } from '../quest/profile';
 import type { Command, Obeyed } from '../orders/contract';
 import { DEFAULT_SETTINGS, SettingsBox, type WorldSettings } from '../settings';
+import { Hers } from '../tame/Hers';
 import { WebBook } from '../webs/state';
 import { Wilds } from '../wild/Wilds';
 import { ClockLine } from './ClockLine';
 import type { Identity, LinkState, LinkStatus, RemoteAnt, WorldLink } from './link';
 import { GuardLine } from './GuardLine';
 import { MateLine } from './MateLine';
-import { Others } from './Others';
+import { Others, type Feet } from './Others';
 import { OUT_OF_SIGHT, copyWirePose, fromWire, newWirePose, readPose, sameWirePose, toWire, type WirePose } from './pose';
 import {
   CLAIM_MS, CLOCK, CLOCK_BYTES, CORRECTION, CORRECTION_BYTES, GUARDS_SEEN, MATES_SEEN, PING_MS, PROTOCOL, VIEW, readBars, readHostMessage, readGuards, readMates, readView, viewOf,
-  writeClaim, writePing, type HostMessage, type PhoneMessage, type Regions, type RoomState, type SorryReason, type Trial, type Welcome,
+  writeClaim, writePing, type HostMessage, type Person, type PhoneMessage, type Regions, type RoomState, type SorryReason, type Trial, type Welcome,
 } from './protocol';
-import { readSpotOut, sameThing, type ThingState, type WireHold, type WireSpot } from './things';
+import { readSpotOut, sameThing, type ThingState, type WireGoes, type WireHold, type WireSpot } from './things';
 
 /** One try at connecting may take this long. */
 const TRY_MS = 8000;
@@ -97,6 +99,8 @@ export class HostedLink implements WorldLink {
   readonly happenings = new Happenings();
   readonly stock = new Stock();
   readonly wild = new Wilds();
+  /** The wild ones that begin to trust her, and all that are hers (`tame/`). */
+  readonly hers: Hers;
   readonly webs = new WebBook();
   remains: WorldLink['remains'] = null;
   profile: Profile = newProfile();
@@ -104,6 +108,8 @@ export class HostedLink implements WorldLink {
   readonly mates: MateLine;
   /** Those who go with her while she is young (`guard/`). */
   readonly guards: GuardLine;
+  /** What is said in the room (`chat/`). */
+  readonly chat: Talk;
   private readonly wakings = new Set<Parameters<WorldLink['onWake']>[0]>();
   /** Where the host has put her last, as the game knows. */
   private put: WorldPoint | null = null;
@@ -148,6 +154,8 @@ export class HostedLink implements WorldLink {
     const line = { alone: options.solo, now: (): number => options.now() - this.bornAt, send: (message: PhoneMessage | Uint8Array): void => { if (this.phase === 'in') this.send(message); } };
     this.mates = new MateLine(line);
     this.guards = new GuardLine(line);
+    this.hers = new Hers(line);
+    this.chat = new Talk({ now: options.now, isIn: () => this.phase === 'in', send: line.send });
     this.ready = new Promise((resolve, reject) => {
       this.letIn = resolve;
       this.turnAway = reject;
@@ -206,6 +214,16 @@ export class HostedLink implements WorldLink {
     this.send(writeClaim(this.correction, now - this.bornAt, this.mine));
   }
 
+  get people(): readonly Person[] {
+    return this.room?.people ?? NOBODY;
+  }
+
+  standsOn(feet: Feet | null): void {
+    this.crowd.feet = feet;
+    this.mates.standsOn(feet);
+    this.guards.standsOn(feet);
+  }
+
   others(): readonly RemoteAnt[] {
     return this.crowd.draw(this.hostNow(this.options.now()));
   }
@@ -238,8 +256,8 @@ export class HostedLink implements WorldLink {
     else this.sayThing(this.things.get(name) ?? { name, n: 0 }, true);
   }
 
-  drop(at?: WireSpot): void {
-    if (this.phase === 'in') this.send(at === undefined ? { kind: 'drop' } : { kind: 'drop', at });
+  drop(at?: WireSpot, goes?: WireGoes): void {
+    if (this.phase === 'in') this.send(at === undefined ? { kind: 'drop' } : { kind: 'drop', at, ...(goes === undefined ? {} : { goes }) });
   }
 
   ask(ask: Ask): void {
@@ -515,6 +533,12 @@ export class HostedLink implements WorldLink {
       case 'wild':
         for (const s of message.seats) this.wild.put(s);
         return;
+      case 'trusts':
+        this.hers.trusts(message.trusts);
+        return;
+      case 'hers':
+        this.hers.hears(message.hers, message.gone);
+        return;
       case 'web':
         this.webs.put(message.web);
         return;
@@ -528,6 +552,12 @@ export class HostedLink implements WorldLink {
         return;
       case 'guards':
         this.guards.hear(message.guards);
+        return;
+      case 'said':
+        this.chat.hear(message.lines, message.before === true);
+        return;
+      case 'unsaid':
+        this.chat.refused(message.words, message.text);
         return;
       case 'sorry':
         this.end(ENDINGS[message.why] ?? 'failed', message.words !== '' ? message.words : NO_ANSWER);
@@ -560,6 +590,7 @@ export class HostedLink implements WorldLink {
     this.profile = m.profile;
     this.stock.clear();
     this.wild.clear();
+    this.hers.clear();
     this.webs.clear();
     this.onRoom(m.room);
     if (m.moved === 0) {
@@ -569,6 +600,7 @@ export class HostedLink implements WorldLink {
     this.crowd.restart(this.hostNow(now));
     this.mates.welcomed(this.hostNow(now));
     this.guards.welcomed(this.hostNow(now));
+    this.chat.welcomed();
     this.ping(now);
     // The host takes everyone who comes in to be up and about.
     if (this.resting) this.send({ kind: 'rest', on: true });
@@ -662,6 +694,7 @@ export class HostedLink implements WorldLink {
   }
 }
 
+const NOBODY: readonly Person[] = Object.freeze([]);
 const ENDINGS: Readonly<Record<SorryReason, LinkState>> = Object.freeze({
   full: 'full', version: 'failed', gone: 'failed', rubbish: 'failed', replaced: 'left',
 });

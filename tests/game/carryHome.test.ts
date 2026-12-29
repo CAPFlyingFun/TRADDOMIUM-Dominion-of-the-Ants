@@ -125,6 +125,24 @@ class Phone {
     await this.world.run(FRAME * 2);
     expect(this.loads.press(this.link.settings.now)).toBe('');
     await this.world.run(0.6);
+    // It falls and may roll on for a little, and in the end it lies there.
+    for (let i = 0; i < 45 && this.rolls; i += 1) await this.world.run(0.1);
+    expect(this.rolls).toBe(false);
+  }
+
+  /** A step up to where that has rolled to, if it has. */
+  async after({ name }: Load): Promise<void> {
+    const { at, load } = this.detail.lying.lying.get(name)!, g = gaugeOf(this.body), back = g.neck + g.jaw + load.size * 0.8;
+    for (let i = 0; i < 12 && this.loads.state !== 'ready'; i += 1) {
+      const turn = (i * Math.PI) / 6;
+      this.stand(world(at.wx - Math.sin(turn) * back, at.wz - Math.cos(turn) * back), at.height + 0.5, turn);
+      await this.world.run(0.2);
+    }
+  }
+
+  /** Something she let go of is still on its way. */
+  get rolls(): boolean {
+    return (this.loads as unknown as { rolling: ReadonlyMap<string, unknown> }).rolling.size > 0;
   }
 
   get stocked(): QuestState {
@@ -225,6 +243,7 @@ describe('what lies in the store', () => {
     expect(her.link.things.get(one.name)).toMatchObject({ in: 'n:0' });
     expect(her.stocked.done).toBe(1);
     // It is offered, but no lesson hears of it.
+    await her.after(one);
     expect(her.loads.state).toBe('ready');
     expect(her.loads.offers).toBe('');
     expect(her.loads.press(her.link.settings.now)).toBe('');
@@ -244,6 +263,7 @@ describe('what lies in the store', () => {
       const now = lies(her, one.name);
       if (room === 'food' && out === 3) expect(Math.hypot(now.x - was.x, now.z - was.z)).toBeGreaterThan(1);
       if (room === 'food' && out === 1) break;
+      await her.after(one);
       expect(her.loads.press(her.link.settings.now)).toBe('');
       await w.run(0.6);
       expect(her.loads.carrying).toBe('seed');
@@ -253,6 +273,7 @@ describe('what lies in the store', () => {
     const other = await w.join('p-ben', 'soldier');
     await other.goIn('food', 1, 3);
     await w.run(1);
+    await other.after(one);
     expect(lies(other, one.name).y).toBeCloseTo(lies(her, one.name).y, 2);
     expect(other.loads.state).toBe('ready');
   });
@@ -269,6 +290,7 @@ describe('what lies in the store', () => {
     await her.layDown();
     await w.run(1);
     expect(her.link.things.get(two.name)?.in).toBeUndefined();
+    await her.after(two);
     expect(her.loads.state).toBe('ready');
     expect(her.loads.offers).toBe('seed');
   });
@@ -281,14 +303,15 @@ describe('what lies in the store', () => {
     const from = drawn();
     let was = from, most = 0;
     her.loads.press(her.link.settings.now);
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < 90; i += 1) {
       await w.run(FRAME);
       most = Math.max(most, far(drawn(), was));
       was = drawn();
     }
-    expect(her.link.things.get(seed.name)?.in).toBe('n:0');
-    expect(far(from, was)).toBeGreaterThan(0.1);
-    expect(most).toBeLessThan(far(from, was) * 0.25);
+    expect(her.link.things.get(seed.name)).toMatchObject({ in: 'n:0', lies: true });
+    expect(far(from, was)).toBeGreaterThan(0.05);
+    // As fast as anything falls from so low, about 15 cm/s, and never faster.
+    expect(most).toBeLessThan(0.25);
   });
 });
 
@@ -364,7 +387,9 @@ describe('let go of anywhere else', () => {
     const over = world(HOME.wx + store.at.x, HOME.wz + store.at.z);
     her.stand(over, her.detail.heightAt(over) + 1, 0);
     await her.layDown();
-    expect(her.nest.base + lies(her, seeds[1].name).y).toBeGreaterThan(her.detail.heightAt(over) - 0.5);
+    // It may have rolled down its side, but it is on it and not in it.
+    const { x, y, z } = lies(her, seeds[1].name);
+    expect(her.nest.base + y).toBeGreaterThan(her.detail.heightAt(world(HOME.wx + x, HOME.wz + z)) - 0.05);
     await her.fetch(seeds[2]);
     await her.layDown();
     expect(her.words).toEqual([BELONGS]);

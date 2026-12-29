@@ -145,6 +145,25 @@ describe('the way that is shown', () => {
     expect(flat(see([SEEDS], off(-900000, 0))[0].at, HOME)).toBeLessThan(40);
   });
 
+  it('is to the pool and to the store of her own nest for whoever begins there, and never to what lies outside', () => {
+    const SIP = row('sip', { sort: 'water', of: ['pool'], nest: 'n:0' }), MEAL = row('meal', { sort: 'food', of: ['store'], nest: 'n:0' }), pool = { ...offer('pool', 8, -4, true), name: 's:pool:0.0.0' }, { at, floor } = roomOf(plan, 'food');
+    there = [offer('dew', 101, 0), offer('honeydew', 103, 0), pool, offer('store', 5, 5, true), offer('store', 30, 5, true)];
+    // Outside, right beside some dew: in with her first, by the mouth of her nest.
+    expect(see([SIP, MEAL]).map((a) => [a.what, a.shape])).toEqual([['Way in', 'mouth'], ['Way in', 'mouth']]);
+    within = true;
+    const [sip, meal] = see([SIP, MEAL], off(0, 0));
+    expect(sip).toMatchObject({ what: 'Water pool', shape: 'take', at: off(8, -4), height: base - 20 });
+    expect(meal).toMatchObject({ what: 'Food store', shape: 'take', at: off(5, 5) });
+    // Drunk dry it fills again by itself. She is led to the room, and not out of the nest.
+    empty.add('s:pool:0.0.0');
+    expect(see([SIP], off(0, 0))[0]).toMatchObject({ what: 'Food store', shape: 'go', at: { wx: site.at.wx + at.x, wz: site.at.wz + at.z }, height: base + floor });
+    // Down in somebody else's nest it is out first, and from far away to her own.
+    const other = row('other', { sort: 'water', of: ['pool'], nest: 'n:41' });
+    expect(see([other], off(0, 0))[0].what).toBe('Way out');
+    within = false;
+    expect(flat(see([other])[0].at, siteOf('n:41')!.at)).toBeLessThan(40);
+  });
+
   it('is to nectar only for one who can fly to it, and to nothing that is empty', () => {
     there = [offer('nectar', 104, 0), offer('honeydew', 120, 0), offer('seeds', 101, 0)];
     expect(see([EAT])[0].what).toBe('Honeydew');

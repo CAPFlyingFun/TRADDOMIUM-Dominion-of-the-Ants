@@ -6,6 +6,18 @@ import type { Crosshair } from './Crosshair';
 /** Points: half a letter, how high it is, how far from what it is about, what goes round the words aside, and what the words of the crosshair take beside it. */
 const LETTER = 3.6, TALL = 20, APART = 6, ROUND = 9, SAID = 24;
 
+/** Writes them, with the part of them in a colour of its own that says that something is too heavy for her alone. */
+export function writeWords(into: HTMLElement, words: string, heavy = ''): void {
+  const at = heavy === '' ? -1 : words.indexOf(heavy);
+  if (at < 0) {
+    into.textContent = words;
+    return;
+  }
+  const part = document.createElement('em');
+  part.textContent = heavy;
+  into.replaceChildren(words.slice(0, at), part, words.slice(at + heavy.length));
+}
+
 export class AimTag {
   readonly element = document.createElement('div');
   /** What it takes of the glass just now, points, or null: there are no words. */
@@ -25,7 +37,7 @@ export class AimTag {
       this.box = null;
       return;
     }
-    if (tag.words !== this.words) element.textContent = this.words = tag.words;
+    if (tag.words !== this.words) writeWords(element, this.words = tag.words, tag.heavy);
     element.classList.toggle('is-strong', tag.strong);
     const x = tag.x * wide, y = tag.y * high;
     // Where its upper edge comes to lie. On the crosshair or its words it would be in the way: then it is right over that or right under it, whichever is nearer.

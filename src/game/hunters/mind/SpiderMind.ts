@@ -18,9 +18,9 @@ import { clamp } from '../acts';
 import type { Act } from '../contract';
 import { LONG } from '../jumping/plan';
 import type { Doing, HunterSeat } from './contract';
-import { HunterMind, paceOf } from './HunterMind';
+import { HunterMind } from './HunterMind';
 import { Leap } from './Leap';
-import { wideOf, type Known } from './Mind';
+import { paceOf, wideOf, type Known } from './Mind';
 import { SPIDER, type SpiderNumbers } from './numbers';
 
 /** At her mean size, cm: how far ahead of her middle her fangs go in (`JAWS` in `../places.ts`, as far as they get in `bites`), how high over her feet the middle of her body is, and how near to her middle somebody is right beside her. */
@@ -92,11 +92,15 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
     if (this.flees(dt) || this.staggers(dt) || this.isHung(dt) || this.hasMissed(dt) || this.keepsAway(dt) || this.eats(dt)) return;
     this.picks();
     if (this.prey !== null) this.goesFor(this.prey, dt);
-    else if (!this.eats(dt) && !this.follows(dt) && !this.watches(dt)) this.idles(dt, this.isOut);
+    else if (!this.eats(dt) && !this.goesAlong(dt) && !this.follows(dt) && !this.watches(dt)) this.idles(dt, this.isOut);
   }
 
   protected get quickest(): number {
     return this.n.hurries;
+  }
+
+  override get isAtEase(): boolean {
+    return super.isAtEase && this.flights === 0 && this.rests <= 0;
   }
 
   override get isUnheard(): boolean {
@@ -391,6 +395,7 @@ export class SpiderMind extends HunterMind<SpiderNumbers> {
     }
     if (leap.free === true) {
       this.spends(n.spring);
+      this.isStartledBy(from);
       this.side = this.roll() < 0.5 ? 1 : -1;
       this.takesOff(false);
     } else if (leap.free === null || this.trying < ways.length) {

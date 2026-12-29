@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { arrange } from '../../src/game/app/arrange';
 import { limitsOf, MOST_WORLDS } from '../../src/game/app/limits';
 import { Roster, type Character } from '../../src/game/app/roster';
+import { FIRST_WORLD, forgetGame, forgetPerson, keepGame, loadGame } from '../../src/game/app/savedGame';
 import { gainedBy, hasRoom, keptRecruited, levelBy, readAllRecruited, readRecruited, wildLevelOf, type Recruited } from '../../src/game/life/recruited';
 import { Host, type RoomSave } from '../../src/game/net/Host';
 
@@ -110,12 +111,56 @@ describe('a creature that was won over', () => {
     expect(limitsOf('own').recruited).toBeGreaterThan(0);
   });
 
-  it('is kept by the host from one save to the next, though nothing makes one yet', () => {
+  it('is kept by the host from one save to the next', () => {
     const host = new Host(0, { alone: true, saved: { format: 1, at: 5, bornAt: 0, creator: 'p-joshua0001', settings: {}, joined: 1, people: [], things: [], recruited: [SPIDER, { id: 'rubbish' }] } });
     const save = JSON.parse(JSON.stringify(host.save(9))) as RoomSave;
     expect(readAllRecruited(save.recruited)).toEqual([SPIDER]);
     expect(JSON.parse(JSON.stringify(new Host(9, { alone: true, saved: save }).save(20)))).toMatchObject({ recruited: [SPIDER] });
     // A world without any has no word of it.
     expect(new Host(0, { alone: true, saved: { ...save, recruited: [] } }).save(9)).not.toHaveProperty('recruited');
+  });
+
+  it('is not lost on this phone when an older game writes the world down, with half of her or without her', () => {
+    const world = { format: 1, at: 500, bornAt: 100, creator: SPIDER.owner, settings: {}, joined: 1, people: [], recruited: [keptRecruited(SPIDER)], won: 7, trusting: [{ name: 'i:housefly:1.1', generation: 0, by: SPIDER.owner, trust: 90, meals: 1, well: 1, at: 300 }] } as unknown as RoomSave;
+    const { recruited, won, trusting, ...rest } = world, older = (more: object): void => localStorage.setItem('dominion.game', JSON.stringify({ format: 1, world: { ...rest, at: 900, ...more } }));
+    expect(keepGame(world)).toBe(true);
+    for (const more of [{}, { recruited: [old(keptRecruited(SPIDER))] }]) {
+      older(more);
+      expect(loadGame()).toEqual({ ...world, at: 900 });
+      expect(readAllRecruited(loadGame()?.recruited)).toEqual([SPIDER]);
+    }
+    // Another world that was begun in its place is younger, and she never was in it.
+    older({ at: 900, bornAt: 800 });
+    expect(loadGame()).not.toHaveProperty('recruited');
+    // What a game that knows of them has written counts, and one she has let go doesn't come back.
+    keepGame({ ...rest, won: 7 } as unknown as RoomSave);
+    expect(loadGame()).not.toHaveProperty('recruited');
+    older({});
+    expect(loadGame()).toEqual({ ...rest, at: 900, won: 7 });
+    // Rubbish in the copy costs nobody the world itself.
+    for (const rubbish of ['{"age":', '"abc"', '{"recruited":[5]}', '7']) {
+      localStorage.setItem('dominion.hers', rubbish);
+      expect(loadGame(), rubbish).toEqual({ ...rest, at: 900 });
+    }
+    keepGame(world);
+    forgetGame(FIRST_WORLD);
+    expect([loadGame(), localStorage.length]).toEqual([null, 0]);
+  });
+
+  it('goes with the character it belongs to when that one is deleted, and those of the others stay', () => {
+    const other = 'p-other00001', person = (player: string): object => ({ player, name: player }), trust = (by: string): object => ({ name: 'i:housefly:1.1', generation: 0, by, trust: 90, meals: 1, well: 1, at: 300 });
+    const world = { format: 1, at: 500, bornAt: 100, creator: other, settings: {}, joined: 2, people: [person(SPIDER.owner), person(other)], recruited: [SPIDER, { ...SPIDER, id: 'o:8', owner: other }].map(keptRecruited), won: 8, trusting: [trust(SPIDER.owner), trust(other)] } as unknown as RoomSave;
+    keepGame(world);
+    forgetPerson(SPIDER.owner);
+    // Its number is never given again.
+    expect(loadGame()).toEqual({ ...world, people: [person(other)], recruited: [keptRecruited({ ...SPIDER, id: 'o:8', owner: other })], trusting: [trust(other)] });
+    // Nor does it come back out of the copy.
+    const { recruited: _, won: __, trusting: ___, ...rest } = world;
+    localStorage.setItem('dominion.game', JSON.stringify({ format: 1, world: { ...rest, at: 900 } }));
+    expect(readAllRecruited(loadGame()?.recruited).map(({ id }) => id)).toEqual(['o:8']);
+    // A world from before there were any has no word of it afterwards either.
+    keepGame({ ...rest } as unknown as RoomSave);
+    forgetPerson(SPIDER.owner);
+    expect(Object.keys(loadGame() ?? {})).not.toEqual(expect.arrayContaining(['recruited']));
   });
 });

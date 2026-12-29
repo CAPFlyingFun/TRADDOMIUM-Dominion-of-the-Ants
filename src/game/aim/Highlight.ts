@@ -19,12 +19,13 @@ import { wordOf, type Load, type Place } from '../ground/load';
 import type { Mover } from '../ground/MovedView';
 import { LOOK } from '../ground/things';
 import { AimRing } from '../guide/AimRing';
+import { antsFor } from '../carry/weight';
 import type { MySettings } from '../mine';
 import { set, v3, type Vec3 } from '../vec';
 import { isPlenty } from './around';
 import { PALE_GOLD } from './style';
 import type { Seen, Target } from './contract';
-import { tagWords } from './words';
+import { heavyWords, tagWords } from './words';
 
 /** What her jaws would close on. */
 export interface Grabs {
@@ -48,8 +49,9 @@ export interface Tastes {
 export interface HighlightFrame {
   readonly camera: THREE.PerspectiveCamera;
   readonly her: { readonly at: WorldPoint; readonly height: number };
-  /** How long she is, cm. */
+  /** How long she is, cm, and how much she can lift by herself, mg. */
   readonly length: number;
+  readonly most?: number;
   readonly sees: Seen;
   /** Each only while a button is for it. */
   readonly grabs: Grabs | null;
@@ -66,6 +68,8 @@ export interface Tag {
   /** It hangs from there, and doesn't stand on it. */
   readonly hangs: boolean;
   readonly words: string;
+  /** The part of them that says it is too heavy for her alone. Left out, or '': none of it does. */
+  readonly heavy?: string;
   /** She can have it now. */
   readonly strong: boolean;
 }
@@ -96,6 +100,7 @@ interface About {
   readonly name: string;
   readonly title: string;
   readonly mg?: number;
+  readonly needs?: number;
   /** Where the ring is to be and how big, and how far round that the thing itself goes, cm. */
   readonly at: Vec3;
   readonly out: number;
@@ -173,7 +178,7 @@ export class Highlight {
   }
 
   /** What the ring and the words are for. A mouthful comes before something to pick up: that is what the big button does then (`controls/interact.ts`). */
-  private aboutOf({ camera, length }: HighlightFrame, tastes: Tastes | null, grabs: Grabs | null, near: Target | null): About | null {
+  private aboutOf({ camera, length, most = Infinity }: HighlightFrame, tastes: Tastes | null, grabs: Grabs | null, near: Target | null): About | null {
     if (tastes !== null) {
       // Round the whole of a drop. On something bigger, and on an animal, it only shows the spot.
       const { offer, title, touch } = tastes, whole = !offer.flat && offer.round < length && offer.along === undefined;
@@ -181,7 +186,7 @@ export class Highlight {
     }
     const outOf = (at: Vec3, round: number): number => Math.max(farFrom(camera, at) * RING.least, Math.min(RING.most * length, round * RING.near));
     // Of a crumb of soil there is nothing to say.
-    if (grabs !== null) return isPlenty(grabs.load.look) ? null : { name: grabs.load.name, title: capital(wordOf(grabs.load)), at: grabs.at, round: grabs.round, out: outOf(grabs.at, grabs.round), mg: grabs.load.mg, has: true };
+    if (grabs !== null) return isPlenty(grabs.load.look) ? null : { name: grabs.load.name, title: capital(wordOf(grabs.load)), at: grabs.at, round: grabs.round, out: outOf(grabs.at, grabs.round), mg: grabs.load.mg, needs: antsFor(grabs.load.mg, most), has: true };
     return near === null ? null : { ...near, out: outOf(near.at, near.round), has: false };
   }
 
@@ -195,7 +200,7 @@ export class Highlight {
     const hangs = (1 - at.y) / 2 < UP_THERE;
     if (hangs) at.copy(middle).sub(up).project(camera);
     const left = (at.x + 1) / 2, top = (1 - at.y) / 2, isIn = left > EDGE && left < 1 - EDGE && top > EDGE && top < 1 - EDGE;
-    return at.z > 1 || !(isIn || about.has) ? null : { x: Math.min(1 - ASIDE, Math.max(ASIDE, left)), y: Math.min(LOW, Math.max(EDGE, top)), hangs, words, strong: about.has };
+    return at.z > 1 || !(isIn || about.has) ? null : { x: Math.min(1 - ASIDE, Math.max(ASIDE, left)), y: Math.min(LOW, Math.max(EDGE, top)), hangs, words, heavy: heavyWords(about, mine), strong: about.has };
   }
 
   dispose(): void {

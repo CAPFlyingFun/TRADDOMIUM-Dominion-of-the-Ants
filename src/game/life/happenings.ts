@@ -18,6 +18,7 @@ import { readHold, readPlaceSpot, type WireHold, type WireSpot } from '../net/th
 import { sortOf } from './names';
 import type { Points } from './points';
 import { readSpending } from './spending';
+import { DROP, readReport, STROKE, type Gift, type OwnReport } from '../tame/contract';
 import { SCHOOL_WAYS, type SchoolWay } from '../school/contract';
 import { isRoundName } from '../quest/rounds';
 import { readTorn } from '../webs/state';
@@ -32,6 +33,8 @@ export type Ask =
   /** A piece of a dead animal, as big as she can carry, and how she will have it in her jaws. What comes of it is told as of anything else that is grabbed. */
   | { readonly ask: 'cut'; readonly from: string; readonly along: number; readonly hold: WireHold }
   | { readonly ask: 'deliver'; readonly thing: string; readonly to: string }
+  /** What she let go of a moment ago has come to rest here (`carry/fall.ts`). */
+  | { readonly ask: 'rests'; readonly thing: string; readonly at: WireSpot }
   | { readonly ask: 'travel'; readonly to: string }
   /** So many of the points she has earned go into each of these, all of them or none. And once she can take back whatever she has spent (`spending.ts`). */
   | { readonly ask: 'spend'; readonly on: Points }
@@ -57,12 +60,22 @@ export type Ask =
   | { readonly ask: 'school'; readonly way: SchoolWay }
   /** She has bitten the husk there. */
   | { readonly ask: 'practise' }
+  /** She has picked another speed in there, and hasn't learned that yet: only her phone knows which one she has. */
+  | { readonly ask: 'paced' }
   /** What she does with one of her abilities (`abilities/Referee.ts`), to which place of which animal, and how much stamina she had for it, 0..1. */
   | { readonly ask: 'ability'; readonly id: AbilityId; readonly does: Deed; readonly target: Target | null; readonly stamina: number }
   /** She is at this one of the quests that come again, by its name (`quest/rounds.ts`): it is to stay hers when the round turns. */
   | { readonly ask: 'take'; readonly quest: string }
   /** She takes one of them up again, or puts it away (`abilities/loadout.ts`). */
   | { readonly ask: 'equip'; readonly id: AbilityId; readonly on: boolean }
+  /**
+   * WINNING AN ANIMAL OVER (`tame/contract.ts`): she has given this one something or stroked it, or has tried to and that went wrong (`well` false). The same for one that is hers (`o:3`): food for it, or honeydew from an aphid.
+   * She calls one of hers something else. She lets one go, for good. And what her phone, which walks them, says of hers now and then.
+   */
+  | { readonly ask: 'feeds'; readonly who: string; readonly generation: number; readonly gives: Gift; readonly well: boolean }
+  | { readonly ask: 'names'; readonly who: string; readonly name: string }
+  | { readonly ask: 'frees'; readonly who: string }
+  | { readonly ask: 'walked'; readonly all: readonly OwnReport[] }
   /** A nestmate gives what she has in her crop to those at home: honeydew into the store, water to the brood. So far only nestmates do (`colony/Household.ts`). */
   | { readonly ask: 'share'; readonly what: CropKind; readonly to: string };
 
@@ -82,6 +95,8 @@ export type Happened =
   | { readonly what: 'levelled'; readonly who: string; readonly level: number }
   /** An animal was brought down, by its seat and its generation (`wild/`; left out, the first). `xp`: what it was worth to her, `why`: for what (`merit/`), and `beside`: what sort of others were at it most. */
   | { readonly what: 'felled'; readonly who: string; readonly prey: string; readonly generation?: number; readonly xp: number; readonly why?: string; readonly beside?: string }
+  /** An animal trusts her now, and is hers: which one it was, and what it goes by from now on (`tame/`). */
+  | { readonly what: 'won'; readonly who: string; readonly prey: string; readonly generation: number; readonly own: string }
   | { readonly what: 'practised'; readonly who: string };
 
 type What = Happened['what'];
@@ -120,6 +135,7 @@ export class Happenings {
 
 // ---- Off the wire --------------------------------------------------------------
 
+const isGift = (v: unknown): v is Gift => v === DROP || v === STROKE || sortOf(v) === 'piece' || sortOf(v) === 'thing';
 /** An ant of nobody's nest, in a spider's web. */
 export const ANT = 'ant';
 const isWhich = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
@@ -127,7 +143,7 @@ const isWhich = (v: unknown): v is number => Number.isSafeInteger(v) && (v as nu
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, generation = 0, left, gone, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest, by, whom, attack, web, torn, at } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
+  const { ask, from, thing, to, on, prey, generation = 0, left, gone, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest, by, whom, attack, who, gives, well, name, all, web, torn, at } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
   switch (ask) {
     case 'eat':
     case 'drink':
@@ -146,6 +162,10 @@ export function readAsk(raw: unknown): Ask | null {
     }
     case 'deliver':
       return (sortOf(thing) !== 'thing' && sortOf(thing) !== 'piece') || sortOf(to) !== 'nest' ? null : { ask, thing: thing as string, to: to as string };
+    case 'rests': {
+      const there = readPlaceSpot(at);
+      return (sortOf(thing) !== 'thing' && sortOf(thing) !== 'piece') || there === null ? null : { ask, thing: thing as string, at: there };
+    }
     case 'travel':
       return sortOf(to) === 'beacon' || sortOf(to) === 'nest' ? { ask, to: to as string } : null;
     case 'fell':
@@ -154,10 +174,18 @@ export function readAsk(raw: unknown): Ask | null {
       return sortOf(prey) === 'insect' && isWhich(generation) && typeof left === 'number' && left >= 0 && left <= 1 ? { ask, prey: prey as string, generation, left, gone: gone === true } : null;
     case 'struck': {
       const struck = sortOf(whom);
-      return sortOf(by) === 'insect' && whom !== by && (struck === 'player' || struck === 'mate' || struck === 'guard' || struck === 'insect') && isAttack(attack) ? { ask, by: by as string, whom: whom as string, attack } : null;
+      return (sortOf(by) === 'insect' || sortOf(by) === 'own') && whom !== by && (struck === 'player' || struck === 'mate' || struck === 'guard' || struck === 'insect' || struck === 'own') && isAttack(attack) ? { ask, by: by as string, whom: whom as string, attack } : null;
     }
     case 'preyed':
-      return sortOf(by) === 'insect' && sortOf(prey) === 'insect' && prey !== by && isWhich(generation) ? { ask, by: by as string, prey: prey as string, generation } : null;
+      return (sortOf(by) === 'insect' || sortOf(by) === 'own') && (sortOf(prey) === 'insect' || sortOf(prey) === 'own') && prey !== by && isWhich(generation) ? { ask, by: by as string, prey: prey as string, generation } : null;
+    case 'feeds':
+      return (sortOf(who) === 'insect' || sortOf(who) === 'own') && isWhich(generation) && isGift(gives) ? { ask, who: who as string, generation, gives, well: well === true } : null;
+    case 'names':
+      return sortOf(who) === 'own' && typeof name === 'string' && name.trim() !== '' ? { ask, who: who as string, name: name.slice(0, 200) } : null;
+    case 'frees':
+      return sortOf(who) === 'own' ? { ask, who: who as string } : null;
+    case 'walked':
+      return Array.isArray(all) ? { ask, all: all.slice(0, 100).flatMap((one) => readReport(one) ?? []) } : null;
     case 'web': {
       const threads = readTorn(torn);
       return sortOf(web) === 'insect' && threads !== null ? { ask, web: web as string, torn: threads } : null;
@@ -169,6 +197,7 @@ export function readAsk(raw: unknown): Ask | null {
     case 'school':
       return SCHOOL_WAYS.includes(way as SchoolWay) ? { ask, way: way as SchoolWay } : null;
     case 'practise':
+    case 'paced':
       return { ask };
     case 'take':
       return isRoundName(quest) ? { ask, quest } : null;
@@ -202,7 +231,7 @@ function readTarget(raw: unknown): Target | null | undefined {
 /** What each sort of happening says besides who: words, and numbers (`#`). What stands behind a `?` may be left out. */
 const SAYS: Readonly<Record<What, readonly string[]>> = {
   hatched: ['at'], died: ['at', '?by'], woke: ['at'], struck: ['by', 'attack', '#points', '#bite'], ate: ['from', '#amount'], drank: ['from', '#amount'], delivered: ['thing', 'to'], reached: ['place'],
-  finished: ['quest', '#xp'], travelled: ['from', 'to'], grew: ['stage'], levelled: ['#level'], felled: ['prey', '?#generation', '#xp', '?why', '?beside'], practised: [],
+  finished: ['quest', '#xp'], travelled: ['from', 'to'], grew: ['stage'], levelled: ['#level'], felled: ['prey', '?#generation', '#xp', '?why', '?beside'], won: ['prey', '#generation', 'own'], practised: [],
 };
 
 export function readHappened(raw: unknown): Happened | null {

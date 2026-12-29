@@ -32,8 +32,9 @@ export interface Close {
   readonly round: number;
   /** How much less it matters than food, water and seeds, in the same measure as `NEAR.apart`. */
   readonly less: number;
-  /** All of it, once it comes into question. Null: it is no use to her after all. */
+  /** All of it, once it comes into question. Null: it is no use to her after all. `names`: with the crosshair right on it, where there is something to be said of it all the same. */
   readonly make: () => Target | null;
+  readonly names?: () => Target | null;
 }
 
 const { aim: REACH } = ORDERS;
@@ -52,7 +53,7 @@ const NEAR = { aside: 0.95, apart: 0.035, stays: 0.06, leaves: 1.15, asks: 8, tr
 const hit = newHit(), at = { wx: 0, wz: 0 } as { wx: number; wz: number };
 
 /** How far along the line there is something in the way, cm, or null: nothing within `far`. */
-export function meets(surface: SurfaceWorld, eye: Vec3, dir: Vec3, far: number): number | null {
+export function meets(surface: Pick<SurfaceWorld, 'nearest'>, eye: Vec3, dir: Vec3, far: number): number | null {
   for (let t = 0, i = 0; t < far && i < STEPS; i += 1) {
     at.wx = eye.x + dir.x * t;
     at.wz = eye.z + dir.z * t;
@@ -77,7 +78,7 @@ export class Sight {
     }
     for (const one of close) {
       const { off: aside, along: t } = offLine(line, one.at), off = Math.max(0, aside - one.round) / t;
-      if (t > 0.2 && off < RIGHT_ON) good.push({ one, make: one.make, off: off + LIKES.thing + t * 2e-4, small: true });
+      if (t > 0.2 && off < RIGHT_ON) good.push({ one, make: one.names ?? one.make, off: off + LIKES.thing + t * 2e-4, small: true });
     }
     good.sort((a, b) => a.off - b.off);
     // A worm is many places long: when the best of them is hidden another may not be.

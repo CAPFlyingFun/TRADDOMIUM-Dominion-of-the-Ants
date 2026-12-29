@@ -1,10 +1,9 @@
 /** What the insects near her eat, where they sit for it, and that each of them is as hungry as the clockwork says (`insects/Meals.ts`, `wildlife/larder.ts`). */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { unitsOfMm, type WildCreatureId } from '../../src/engine/creatures/species';
+import { unitsOfMm } from '../../src/engine/creatures/species';
 import type { CreatureState } from '../../src/engine/creatures/state';
 import { distance, world, type WorldPoint } from '../../src/engine/world/coords';
 import type { PlantSource } from '../../src/engine/world/ecology/resources';
-import type { Habitat } from '../../src/engine/world/habitat';
 import { cellAt } from '../../src/engine/world/objects/cells';
 import { PLANT_FAMILIES, plantSourcesOf } from '../../src/engine/world/objects/plants';
 import { populateCell } from '../../src/engine/world/objects/populate';
@@ -17,51 +16,19 @@ import { CombinedSurface, newHit, type Solid } from '../../src/game/ground/surfa
 import { Insects, type InsectsOptions } from '../../src/game/insects/Insects';
 import { FINDS, SITTING, WILD, WILD_IDS } from '../../src/game/insects/wild';
 import { v3 } from '../../src/game/vec';
-import type { Told } from '../../src/game/wildlife/clock';
 import { habitsFor, isFood, type FoodWord } from '../../src/game/wildlife/habits';
 import { Larder, pieceAt, placeAt, type Dead, type Place } from '../../src/game/wildlife/larder';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
+import { BESIDE, clearInsects, GROUND, live, of, pass, says, spot } from './insectRig';
 
-const NEST = { at: world(120_000, -80_000), radius: 30 }, BESIDE = world(NEST.at.wx + 60, NEST.at.wz), GROUND = 500;
-const meadow = { kind: 'shrubland', lake: 0, channel: false, slopeDegrees: 4 } as unknown as Habitat, NOTHING: Solid[] = [];
 const FLY = habitsFor('housefly')!, WORM = habitsFor('earthworm')!, NAME = 'i:earthworm:75.-50.3';
-const spot = (x: number, z = 0): WorldPoint => world(BESIDE.wx + x, BESIDE.wz + z);
 
 /** One that lies straight along x, so many cm from her, with a place to bite every three quarters of a centimetre. */
 const deadWorm = (x = 60, high = 0.55, n = 20): Dead => ({ name: NAME, bites: Array.from({ length: n }, (_, i) => ({ at: v3(BESIDE.wx + x + i * 0.75, GROUND + high, BESIDE.wz), out: v3(0, 1, 0), along: i / 19 })) });
 
-const made: Insects[] = [];
-afterEach(() => made.splice(0).forEach((i) => i.dispose()));
-const live = async (more: Partial<InsectsOptions> = {}): Promise<Insects> => {
-  // Whoever runs the tests wants to hear of them now and then.
-  await new Promise((goOn) => { setTimeout(goOn, 0); });
-  setOrigin(BESIDE);
-  const insects = new Insects({
-    seed: WORLD_SEED, rung: 'medium', loadModel: async (_path, standIn) => Object.assign(standIn(), { userData: { isPlaceholder: true } }),
-    groundAt: () => GROUND, normalAt: () => ({ nx: 0, ny: 1, nz: 0 }), habitatAt: () => meadow, plantsOf: () => [], weather: () => ({ rainMmHr: 0, windX: 0, windZ: 0, night: false }),
-    still: new CombinedSurface({ heightAt: () => GROUND }, { solidsNear: () => NOTHING }), lying: new CombinedSurface({ heightAt: () => -1e9 }, { solidsNear: () => NOTHING }), nest: () => NEST, dotsAt: () => 100, bump: () => undefined, ...more,
-  });
-  await insects.ready();
-  made.push(insects);
-  return insects;
-};
-const her = (at: WorldPoint, speed = 0) => ({ at, height: GROUND, length: 0.25, speed });
-/** So many seconds go by, and something is looked at after each frame. Where a long time goes by there are fewer of those. */
-const LONG = 60, frameIn = (seconds: number): number => (seconds > LONG ? 1 / 12 : 1 / 30);
-const pass = (insects: Insects, seconds: number, at = BESIDE, each: (dt: number) => void = () => undefined, speed = 0): void => {
-  const dt = frameIn(seconds);
-  for (let i = 0; i < seconds / dt - 1e-6; i += 1) {
-    insects.update({ passers: [her(at, speed)], eye: at, eyeHeight: GROUND + 2, dt });
-    each(dt);
-  }
-};
-const of = (insects: Insects, species: WildCreatureId): CreatureState[] => insects.about.filter((c) => c.species === species);
+afterEach(clearInsects);
 const eatsAt = (insects: Insects, name: string): CreatureState[] => of(insects, 'housefly').filter((c) => c.behaviour === 'feed' && insects.mealOf(c).of === name);
 const drawn = (insects: Insects, id: string): CreatureState => (insects as unknown as { shown: CreatureState[] }).shown.find((c) => c.id === id)!;
-/** The clockwork says this of all flies, and of worms that they are full. */
-const says = (doing: Told['doing'], hunger: number, on: string | null = null): InsectsOptions['who'] => ({
-  changes: 0, generationOf: () => 0, isIn: () => true, told: (name) => ({ name, doing: name.includes('housefly') ? doing : 'about', on, at: BESIDE, hunger: name.includes('housefly') ? hunger : 0 }),
-});
 
 describe('what each of them eats', () => {
   it('is what its habits say, and it finds all of it from some way off. An aphid sits on it', () => {

@@ -131,7 +131,7 @@ export class Holds {
   stand(who: string, body: AntBody): void {
     this.stands.delete(who);
     if (body.mode !== 'surface' || this.by.has(who)) return;
-    const touch = this.quarry.touch(body.at, body.height, ON_IT);
+    const touch = this.quarry.touch(body.at, body.height, ON_IT, null, true);
     if (touch === null || !this.quarry.seatOf(touch.id, touch.place, seat)) return;
     this.stands.set(who, {
       id: touch.id, place: touch.place, from: inSeat(seat, set(spot, body.at.wx - seat.at.x, body.height - seat.at.y, body.at.wz - seat.at.z), v3()), up: inSeat(seat, body.up, v3()), face: inSeat(seat, body.forward, v3()),

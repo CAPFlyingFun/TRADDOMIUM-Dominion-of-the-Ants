@@ -10,6 +10,11 @@
  *   ITS BREATH           every attack takes some, standing brings it back. A bite takes none: ants can't tire it, only what it does itself can. Without enough for what it wants to do it staggers until it has got some back
  *   WHO IS ON IT         by her jaws or her feet is shaken off after a while. The first of the shaking is the sign: whoever is off by then isn't hurt
  *
+ *   WHO BRINGS IT SOMETHING it likes and comes slowly it lets come near, if it is of a kind that can be won over (`tame/`) and isn't after her. As long as she gives it that it stands there and eats, and only what she does herself startles it.
+ *                        The lot of the meeting stays what it is: whoever it goes for has nothing to give it. But a meal takes hunger away, and for a while after one it lets her come near slowly with nothing at all
+ *
+ *   WHAT IT IS TOLD      if it belongs to somebody (`Serves`): whom to go for, where to be, and whom to leave alone. How it does that is its own affair, and it fights as any of its kind does. By itself it begins with nobody but to eat
+ *
  * NOTHING COMES WITHOUT A SIGN, and no dice say whether it hits: only where everybody is at that moment. What there is of chance, how long it waits and to which side it goes, comes out of its name.
  *
  * WHAT IT GIVES BACK is the same few objects in every frame: `moved` for its body, `threat` for whoever keeps somebody from it, `blows` for the host.
@@ -18,8 +23,9 @@
  */
 import { mulberry32, stableHash } from '../../../engine/world/random';
 import { world, type WorldPoint } from '../../../engine/world/coords';
+import { canBeWon, FORGETS } from '../../tame/trust';
 import { set, v3, type Vec3 } from '../../vec';
-import { fillBy, habitsNamed, isAbout, isAnt, likes, MEALS, type Habits } from '../../wildlife/habits';
+import { fillBy, GIFTS, habitsNamed, isAbout, isAnt, likes, MEALS, type Habits } from '../../wildlife/habits';
 import { clamp } from '../acts';
 import type { Act, HunterKey, Moved, Zone } from '../contract';
 import { chanceOf, daresAll, daresOf } from './chance';
@@ -49,6 +55,8 @@ export interface Known {
   what: string;
   likes: number;
   isWelcome: boolean;
+  /** She has something with her that it likes, or has given it something not long ago, and it is one that takes it. */
+  gives: boolean;
 }
 
 /** It has met somebody. */
@@ -117,12 +125,14 @@ const HUNGRIEST = 0.9;
 const WEIGHS = 0.3;
 /** s: longer than this it goes nowhere for no reason. Something is in its way. */
 const LONG_WALK = 18;
+/** Once it stands where it was told to be, that place has to be so many times as far off as when it stopped until it sets off again. */
+const SETS_OFF = 1.7;
 /** Straight ahead it sees best, and at so many radians from there only as well as at its side. */
 const AHEAD = 1.5;
 /** It does this with its whole body, and no breath comes back meanwhile. */
-const EFFORT: ReadonlySet<Act> = new Set<Act>(['leaps', 'charges', 'darts', 'lunges', 'throws', 'grabs', 'tosses', 'shakes', 'bites', 'clamps']);
+const EFFORT: ReadonlySet<Act> = new Set<Act>(['leaps', 'charges', 'darts', 'lunges', 'throws', 'grabs', 'tosses', 'shakes', 'bites', 'clamps', 'rocks', 'whirls']);
 /** So wild it is while it does this, 0..1, and otherwise not at all. Always less than what throws somebody off by itself (`FIGHT.throws`): when it throws them it says so (`blows`), and until then whoever sees the sign can let go. */
-const WILD: Readonly<Partial<Record<Act, number>>> = { shakes: 0.45, leaps: 0.4, charges: 0.3, darts: 0.4, lunges: 0.3, grabs: 0.15, tosses: 0.4, bites: 0.15, clamps: 0.15, dies: 0.1 };
+const WILD: Readonly<Partial<Record<Act, number>>> = { shakes: 0.45, leaps: 0.4, charges: 0.3, darts: 0.4, lunges: 0.3, grabs: 0.15, tosses: 0.4, bites: 0.15, clamps: 0.15, dies: 0.1, rocks: 0.45, whirls: 0.45 };
 /** While it is at this a bite makes it flinch. */
 const CALM: ReadonlySet<Act> = new Set<Act>(['stands', 'walks', 'watches', 'creeps', 'hangs']);
 
@@ -135,6 +145,8 @@ function seedOf(name: string): number {
 
 /** So wide somebody is to be hit, cm. */
 export const wideOf = ({ length }: Somebody): number => WIDE * length;
+/** How fast she gets on over the ground, cm/s. */
+export const paceOf = ({ going: { x, z } }: Somebody): number => Math.hypot(x, z);
 
 export abstract class Mind<N extends MindNumbers = MindNumbers> {
   /** How hungry it is, 0 full .. 1 starving. */
@@ -149,6 +161,8 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   readonly taken: string[] = [];
   /** What breath it has, 0..1. */
   breath = 1;
+  /** So much of its hunger it has eaten away by itself so far, 1 being all of it. What somebody has given it isn't in there. */
+  ate = 0;
   /** Whom it is after, and whom it has in its jaws just now: she goes nowhere until it bites or tosses her. By name, or null. */
   after: string | null = null;
   holds: string | null = null;
@@ -203,6 +217,13 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   private readonly own: number;
   private readonly known = new Map<string, Known>();
   private readonly met = new Map<string, Meeting>();
+  /** Who has startled it, by name, and when that was last (`age`). */
+  private readonly frights = new Map<string, number>();
+  /** Somebody gives it something: who, and for how long yet, s. Null: nobody does. Who did so last, and when she had done so to the end (`age`). And could it be won over at all? */
+  private served: { readonly by: string; left: number } | null = null;
+  private giver = '';
+  private fed = -Infinity;
+  private readonly takesGifts: boolean;
   private readonly now: Writes<Moved>;
   private readonly looks = v3();
   private readonly shown: Writes<Threat> & { readonly going: Vec3; readonly wants: Vec3 };
@@ -213,12 +234,14 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     this.habits = habits;
     this.species = species;
     this.size = size;
+    this.takesGifts = canBeWon(species);
     this.own = seedOf(name);
     this.roll = mulberry32(this.own);
     this.hunger = seat.now?.hunger ?? HUNGRIEST * stableHash(this.own, 0, HUNGRY);
     this.counts = strengthOf(stats);
     this.long = long * size;
-    this.tread = new Tread({ long: this.long, thick: n.thick * size, climbs: n.climbs * size }, seat.now?.at ?? at, this.roll() * Math.PI * 2);
+    const turn = this.roll() * Math.PI * 2;
+    this.tread = new Tread({ long: this.long, thick: n.thick * size, climbs: n.climbs * size }, seat.now?.at ?? at, seat.now?.heading ?? turn);
     this.hung = this.between(n.hangs);
     this.sits = this.roll() * n.stays[1];
     const { tread } = this;
@@ -243,6 +266,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   /** The host has found a bite of hers right: at that part of it, and it took so much of all its health, 0..1. */
   bitten(by: string, zone: Zone, share: number): void {
     if (this.isDead) return;
+    this.served = null;
     const k = this.known.get(by);
     if (k !== undefined) {
       k.bit = k.unseen = k.bored = 0;
@@ -257,7 +281,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   /** The host has said that it is dead. */
   dies(): void {
     if (this.isDead) return;
-    this.holds = this.after = this.threat = this.carries = null;
+    this.holds = this.after = this.threat = this.carries = this.served = null;
     this.eyes = null;
     // One that is brought down in the air comes down first.
     if (!this.aloft) this.begins('dies');
@@ -299,6 +323,74 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     return this.after === null && !this.aloft && this.lasts === 0;
   }
 
+  // ---- What somebody gives it (`tame/`) -------------------------------------------------------
+
+  /** Nothing is on its mind that would keep it from taking something: it is after nobody and gets away from nobody, has its breath, and is in the middle of nothing. */
+  get isAtEase(): boolean {
+    return !this.dead && this.isCalm && !this.spent && this.gone === null;
+  }
+
+  /** s since one of these startled it last. Infinity: none of them has. */
+  frightBy(isThem: (name: string) => boolean): number {
+    let last = -Infinity;
+    for (const [name, at] of this.frights) if (at > last && isThem(name)) last = at;
+    return this.age - last;
+  }
+
+  /** She holds something out to it, for so long from now on, s. False: not just now. */
+  offers(by: string, seconds: number): boolean {
+    if (!this.isAtEase) return false;
+    this.served = { by, left: seconds + GIFTS.lingers };
+    this.giver = by;
+    return true;
+  }
+
+  /** That is over, and so much of its hunger is gone, 0..1. */
+  had(fills: number): void {
+    this.served = null;
+    if (fills > 0) this.fed = this.age;
+    this.hunger = Math.max(0, this.hunger - fills);
+  }
+
+  /** It eats, and is so much less hungry for it, 0..1. */
+  protected fills(much: number): void {
+    const was = this.hunger;
+    this.hunger = Math.max(0, was - much);
+    this.ate += was - this.hunger;
+  }
+
+  /** It stands there turned to her and eats, and nothing else counts. False: nobody gives it anything, or that is over, or she has startled it. */
+  private isServed(dt: number): boolean {
+    const { served, tread, n } = this;
+    if (served === null) return false;
+    const k = this.known.get(served.by), isHere = k !== undefined && this.isThere(k), isStill = isHere && paceOf(k.who) < GIFTS.still;
+    if (isHere && !isStill) this.isStartledBy(k);
+    if (!isStill || (served.left -= dt) <= 0) {
+      this.served = null;
+      return false;
+    }
+    this.eyes = k;
+    this.begins('stands');
+    tread.turns(tread.heading + k.off, n.steadies, dt);
+    this.stays(dt);
+    return true;
+  }
+
+  /** She has given it a good meal, and not so long ago that it has forgotten. */
+  private wasFedBy(name: string): boolean {
+    return name === this.giver && this.age - this.fed < FORGETS.after * 60;
+  }
+
+  /** Somebody comes slowly with something it likes, and has never given it a reason. */
+  protected isKind(k: Known): boolean {
+    return k.gives && this.seat.eager !== true && paceOf(k.who) < GIFTS.gently && !this.hasReason(k);
+  }
+
+  /** She has come on too fast, or moved while it ate: that was her doing. */
+  protected isStartledBy({ who }: Pick<Known, 'who'>): void {
+    this.frights.set(who.name, this.age);
+  }
+
   /** It comes at somebody just now, and that one hasn't noticed in time: for small animals it is as if it weren't there. */
   get isUnheard(): boolean {
     return false;
@@ -314,6 +406,11 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     return null;
   }
 
+  /** How far its sign has come that something is about to land on somebody, 0..1, or null: it gives none, or the act says so by itself (`Beasts.ts`). */
+  get warns(): number | null {
+    return null;
+  }
+
   /** The silk it throws at somebody or winds round her just now, or null. */
   get spins(): Spun | null {
     return null;
@@ -324,9 +421,9 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     return this.hunger >= this.habits.hunger.seeks;
   }
 
-  /** It is its time of day. One that was brought here for trying out is always about. */
+  /** It is its time of day. One that was brought here for trying out is always about, and so is one that belongs to somebody. */
   protected get isOut(): boolean {
-    return this.seat.eager === true || isAbout(this.habits.kind.about, this.around.light);
+    return this.seat.eager === true || this.seat.serves !== undefined || isAbout(this.habits.kind.about, this.around.light);
   }
 
   /** What it is at, in a word. */
@@ -374,7 +471,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   private does(dt: number): void {
     const { act } = this;
     if (this.lasts === 0) {
-      this.chooses(dt);
+      if (!this.isServed(dt)) this.chooses(dt);
       return;
     }
     if (act === 'shakes') this.shakes(dt);
@@ -417,7 +514,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   // ---- Whom it knows of --------------------------------------------------------------------------
 
   private notices(dt: number): void {
-    const { known, near, small, seat: { name }, tread: { at, height, heading }, n: { sees }, around: { all } } = this, most = sees * GONE;
+    const { known, near, small, seat: { name, serves }, tread: { at, height, heading }, n: { sees }, folk: all } = this, most = sees * GONE;
     this.moments += 1;
     near.length = small.length = 0;
     for (const who of all) {
@@ -425,8 +522,8 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
       const dx = who.at.wx - at.wx, dz = who.at.wz - at.wz, far = Math.hypot(dx, dz);
       let k = known.get(who.name);
       if (k === undefined) {
-        if (far > most && !this.hears(who.name)) continue;
-        known.set(who.name, k = { who, far, high: 0, off: 0, unseen: Infinity, bit: Infinity, bored: 0, moment: 0, place: who.at, isUnder: false, looks: 0, what: '', likes: 0, isWelcome: true });
+        if (far > most && !this.isShown(who.name) && !this.hears(who.name)) continue;
+        known.set(who.name, k = { who, far, high: 0, off: 0, unseen: Infinity, bit: Infinity, bored: 0, moment: 0, place: who.at, isUnder: false, looks: 0, what: '', likes: 0, isWelcome: true, gives: false });
       }
       k.who = who;
       if (k.what !== who.what) {
@@ -434,6 +531,8 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
         k.likes = likes(this.habits, who.what);
         k.isWelcome = this.welcomes(who.what);
       }
+      // Whoever has given it something not long ago it lets come near as if she had something again.
+      k.gives = this.takesGifts && (this.wasFedBy(who.name) || who.brings?.some((what) => likes(this.habits, what) > 0) === true);
       k.far = far;
       k.high = who.height - height;
       k.off = wrap(Math.atan2(dx, dz) - heading);
@@ -444,9 +543,11 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
         k.looks = LOOKS_DOWN;
         k.isUnder = this.tread.isUnder(who.at, who.height);
       }
-      k.unseen = !k.isUnder && this.sees(k) ? 0 : k.unseen + dt;
+      k.unseen = !k.isUnder && (this.isShown(who.name) || this.sees(k)) ? 0 : k.unseen + dt;
       if (k.isUnder) continue;
       k.place = who.at;
+      // Hers it has nothing to do with.
+      if (serves?.spares(who.name) === true) continue;
       (who.counts > 0 ? near : small).push(k);
     }
     if (known.size > near.length + small.length) for (const [name, k] of known) if (k.moment !== this.moments) known.delete(name);
@@ -456,6 +557,17 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
       if (m.isSmall && m.ago > this.n.parts) this.met.delete(name);
     }
     for (const k of near) if (k.unseen === 0) this.suffers(k, dt);
+  }
+
+  /** Everybody it may notice. Whom it has been told to go for is there as whoever told it sees that one. */
+  private get folk(): readonly Somebody[] {
+    const { around: { all }, seat: { serves } } = this, foe = serves?.foe ?? null;
+    return foe === null ? all : [...all.filter(({ name }) => name !== foe.name), foe];
+  }
+
+  /** Has it been told to go for this one? Then it knows where that one is. */
+  protected isShown(name: string): boolean {
+    return this.seat.serves?.foe?.name === name;
   }
 
   /** Does it know of her, wherever she is? */
@@ -482,9 +594,10 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   /** It has noticed her. Is she on it, or has she been right at its side for too long? */
   protected suffers(k: Known, dt: number): void {
     const m = this.meets(k.who.name);
-    // Whoever comes after it again and again is as bad as one who stays.
-    m.near = k.far < this.n.feels * this.size ? m.near + dt : Math.max(0, m.near - dt / 4);
+    // Whoever comes after it again and again is as bad as one who stays, unless she brings it something.
+    m.near = k.far < this.n.feels * this.size && !(k.gives && paceOf(k.who) < GIFTS.gently) ? m.near + dt : Math.max(0, m.near - dt / 4);
     if (this.isOn(k) || m.near > SUFFERS) m.minds = true;
+    if (this.takesGifts && k.far < GIFTS.near * this.size && paceOf(k.who) >= GIFTS.gently) this.isStartledBy(k);
   }
 
   /** Has she given it a reason: bitten it, stood on it, been right at its side for too long? */
@@ -496,6 +609,8 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   protected wills(k: Known): boolean {
     const m = this.meets(k.who.name, k.who.counts <= 0);
     if (this.seat.eager === true || m.minds) return true;
+    // With whoever has just fed it well and comes gently it doesn't begin, on its own ground neither. The first time she comes to it that is its lot as ever.
+    if (this.isKind(k) && this.wasFedBy(k.who.name)) return false;
     if (m.waits <= 0) this.weighs(k, m);
     return m.lot < m.chance;
   }
@@ -619,6 +734,26 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     this.stops();
   }
 
+  // ---- Where it has been told to be ------------------------------------------------------------------
+
+  /** It goes to where it is to be, and stands there. False: it is to be nowhere in particular. */
+  protected goesAlong(dt: number): boolean {
+    const { seat: { serves }, tread, n, act } = this, to = serves?.to ?? null;
+    if (serves === undefined || to === null) return false;
+    const far = Math.hypot(to.wx - tread.at.wx, to.wz - tread.at.wz);
+    if (this.goal !== null) this.stops();
+    this.eyes = this.after = null;
+    if (far > serves.near * (act === 'walks' ? 1 : SETS_OFF)) {
+      this.begins('walks');
+      this.wants = serves.pace;
+      if (tread.walks(to, this.wants, n.turns, dt)) return true;
+    }
+    this.begins('stands');
+    if (serves.faces !== null) tread.turns(serves.faces, n.steadies, dt);
+    this.stays(dt);
+    return true;
+  }
+
   /** It is going nowhere any more. */
   protected stops(): void {
     this.goal = null;
@@ -726,8 +861,8 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     now.weary = 1 - this.breath;
     const { tells } = this;
     tells.hunger = this.hunger;
-    tells.doing = this.doing;
-    tells.on = this.on;
+    tells.doing = this.served === null ? this.doing : 'eats';
+    tells.on = this.served === null ? this.on : null;
     now.looks = eyes === null ? null : set(looks, eyes.who.at.wx, eyes.who.height, eyes.who.at.wz);
     if (this.after === null) {
       this.threat = null;

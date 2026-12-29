@@ -10,8 +10,11 @@ import type { WeatherNow } from '../../engine/world/weather/weather';
 
 /** O'clock: from when on it falls, when there is most of it, how long that stays, and when it is gone. And the most of it. */
 const FALLS = 2, MOST = 5.5, LIES = 7.6, GONE = 9.8, ALL = 0.75;
-/** Wind that is weaker than the first, cm/s, does it no harm, and with the second there is none. And so much of it a closed sky keeps away. */
-const STILL = 150, WINDY = 700, CLOUDS = 0.7;
+/**
+ * Wind that is weaker than the first, cm/s, does it no harm, and with the second there is none. And so much of it a closed sky keeps away. It is the wind ten metres up that is told here, and down among the stems there is far less of it. The second
+ * was 700 until v3.0.90, and dew that shows came seldom (Joshua): with 1250 it comes about twice as often, on one morning in two instead of one in four, reckoned for trade winds of 20 km/h in the mean under a half-covered sky.
+ */
+const STILL = 150, WINDY = 1250, CLOUDS = 0.7;
 /** mm an hour that hang webs as full as can be, and how full that is. */
 const RAINS = 1.5, DROPS = 0.9;
 /** Hours it takes them to get wet in the rain, and to dry again. */

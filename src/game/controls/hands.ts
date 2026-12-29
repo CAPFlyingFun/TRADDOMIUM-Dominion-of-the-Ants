@@ -16,3 +16,5 @@ export const firstHands = (): Hands => (navigator.maxTouchPoints === 0 ? 'keys' 
 
 /** She is writing something, and a letter is a letter. */
 export const isTyping = ({ target }: Event): boolean => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+/** A button waits for this very key, and Enter presses it. */
+export const isOnButton = ({ target }: Event): boolean => target instanceof HTMLButtonElement;

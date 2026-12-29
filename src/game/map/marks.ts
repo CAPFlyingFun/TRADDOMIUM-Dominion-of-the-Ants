@@ -144,10 +144,10 @@ export function placeMarks(from: PlaceSources): MapMark[] {
 export function movingMarks(from: MovingSources): MapMark[] {
   const { within } = from, out: MapMark[] = [];
   for (const { id, name, at, height, friend } of from.neighbours) if (friend !== undefined) out.push({ id, kind: friend === 'nest' ? 'colony' : 'ally', at, height, name, tint: friend === 'nest' ? MATE : FRIEND, picture: null, within });
-  for (const { quest, sort, shape, what, at, height } of from.aims) {
+  for (const { quest, sort, shape, what, at, height, of } of from.aims) {
     // Whom she fights is before her eyes. Only the hole it went into is a place.
     if (quest === 'prey' && shape !== 'mouth') continue;
-    out.push({ id: `q:${quest} ${what}`, kind: 'quest', at, height, name: what, tint: TINTS[sort], picture: shape === 'mouth' ? 'mouth' : sort, within });
+    out.push({ id: `q:${quest} ${what}`, kind: 'quest', at, height, name: what, tint: TINTS[sort], picture: shape === 'mouth' ? 'mouth' : sort, within, ...(of === undefined ? {} : { of }) });
   }
   out.push(...from.waypoints.marks);
   return out;
@@ -156,6 +156,6 @@ export function movingMarks(from: MovingSources): MapMark[] {
 /** Another number for another picture: nothing is drawn anew for the same marks. */
 export function signature(marks: readonly MapMark[]): string {
   let out = '';
-  for (const { id, at, tint } of marks) out += `${id},${Math.round(at.wx * 4)},${Math.round(at.wz * 4)},${tint};`;
+  for (const { id, at, tint, lost } of marks) out += `${id},${Math.round(at.wx * 4)},${Math.round(at.wz * 4)},${tint}${lost === true ? '?' : ''};`;
   return out;
 }

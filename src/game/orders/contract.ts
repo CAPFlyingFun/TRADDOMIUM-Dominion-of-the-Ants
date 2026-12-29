@@ -2,18 +2,21 @@
  * WHAT SHE CAN TELL OTHERS TO DO (Joshua, 2026-12-28, after the whistles of ARK: Survival Ascended): what everybody who builds on it agrees on.
  *
  * FOUR THINGS ARE KEPT APART.
- *   WHO is meant   one of them, her guardians, the colony's ants near her, creatures of hers one day, or everybody who listens to her
+ *   WHO is meant   one of them, her guardians, the colony's ants near her, creatures of hers, or everybody who listens to her
  *   THE TARGET     what the crosshair was on as the wheel opened. It stays that one while the wheel is open
  *   A MODE         how they take fights: it lasts until she says another (`ModeId`)
- *   AN ORDER       what they are to do now. Follow and Stay are DUTIES, and last. Attack, Gather and Regroup are TASKS: once one is done, whoever did it goes back
+ *   AN ORDER       what they are to do now. Follow and Stay are DUTIES, and last. Attack, Gather, Carry and Regroup are TASKS: once one is done, whoever did it goes back
  *                  to her duty, and who had none does as she thinks best
  *
  * WHO KEEPS WHAT. The HOST decides who hears it, whether that one is hers to command and what it comes to, and keeps it (`Told`): with a guardian it is saved.
  * Whichever phone walks an ant carries it out, and says when it is done. So a room can't be cheated by a phone that thinks everybody listens to it.
  *
+ * CARRY (Joshua, 2026-12-29: "for heavy objects, there is no command to help assist carry item") is about one thing. No more of them come than it takes, and a few to spare. If she who says so has hold of it, they lift it with her and
+ * go where she goes. If she only points at it, they lift it and wait, for her to take it or to say where to: "Move here" takes it there, "Gather" takes it home, if it is food (`Task.to`). `carry/help.ts` has what each of them does.
+ *
  * HELP IS NO ORDER. It is the colony's emergency call (`colony/calls.ts`) and commands nobody.
  *
- * FOR LATER: `creatures` (whatever she has won over) and `knockout` are in the lists, and refused. A group of her own making is one more `WhoId`; what an order
+ * CREATURES are whatever she has won over (`tame/`). FOR LATER: `knockout` is in the list, and refused. A group of her own making is one more `WhoId`; what an order
  * does to a creature is up to whoever walks it, by the same `Told`.
  *
  * Pure. The server runs this file.
@@ -23,7 +26,7 @@ import type { Vec3 } from '../vec';
 
 export const ORDERS = data;
 
-export const ORDER_IDS = ['attack', 'mine', 'gather', 'move', 'stay', 'follow', 'regroup', 'resume', 'knockout'] as const;
+export const ORDER_IDS = ['attack', 'mine', 'gather', 'carry', 'move', 'stay', 'follow', 'regroup', 'resume', 'knockout'] as const;
 export type OrderId = (typeof ORDER_IDS)[number];
 export const MODE_IDS = ['passive', 'defensive', 'assist', 'aggressive'] as const;
 export type ModeId = (typeof MODE_IDS)[number];
@@ -54,14 +57,20 @@ export interface Command {
   readonly order?: OrderId;
   readonly mode?: ModeId;
   readonly aim?: AimAt;
+  /** What is to be carried weighs so much, mg, which only a phone knows; and it is something for the store of a nest. */
+  readonly mg?: number;
+  readonly food?: true;
   /** How far those who follow are to keep. */
   readonly far: FarId;
 }
 
 export type Duty = 'free' | 'follow' | 'stay';
 export interface Task {
-  readonly order: 'attack' | 'mine' | 'gather' | 'regroup';
+  readonly order: 'attack' | 'mine' | 'gather' | 'carry' | 'regroup';
   readonly aim?: AimAt;
+  /** Of what is to be carried: it is something for the store of a nest. And where to, once that has been said: there, or home. Left out: wherever she goes who said so. */
+  readonly food?: true;
+  readonly to?: Vec3 | 'home';
 }
 
 /** What one of them has been told, as the host keeps it. */
@@ -116,22 +125,23 @@ export function readAim(raw: unknown): AimAt | null {
 /** Off the wire, or null: it makes no sense. */
 export function readCommand(raw: unknown): Command | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { who, one, order, mode, aim: about, far } = raw as Record<string, unknown>, aim = about === undefined ? undefined : readAim(about);
+  const { who, one, order, mode, aim: about, mg, food, far } = raw as Record<string, unknown>, aim = about === undefined ? undefined : readAim(about);
   if (!isOne(WHO_IDS, who) || (who === 'one') !== isWord(one) || aim === null || (order !== undefined && !isOne(ORDER_IDS, order)) || (mode !== undefined && (!isOne(MODE_IDS, mode) || order !== undefined)) || (order === undefined && mode === undefined && !isOne(FAR_IDS, far))) return null;
   return {
-    who, ...(who === 'one' ? { one: one as string } : {}), ...(order === undefined ? {} : { order }), ...(mode === undefined ? {} : { mode }), ...(aim === undefined ? {} : { aim }), far: isOne(FAR_IDS, far) ? far : 'normal',
+    who, ...(who === 'one' ? { one: one as string } : {}), ...(order === undefined ? {} : { order }), ...(mode === undefined ? {} : { mode }), ...(aim === undefined ? {} : { aim }),
+    ...(typeof mg === 'number' && mg > 0 && mg < 1e6 ? { mg } : {}), ...(food === true ? { food } : {}), far: isOne(FAR_IDS, far) ? far : 'normal',
   };
 }
 
-const TASKS = ['attack', 'mine', 'gather', 'regroup'] as const;
+const TASKS = ['attack', 'mine', 'gather', 'carry', 'regroup'] as const;
 /** Off the wire or out of a save, or null. */
 export function readTold(raw: unknown): Told | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { no, by, mode, duty, at: where, task: doing, far } = raw as Record<string, unknown>, at = where === undefined ? null : readVec(where);
   if (typeof no !== 'number' || !Number.isSafeInteger(no) || no < 0 || !isWord(by, 16) || !isOne(MODE_IDS, mode) || !isOne(['free', 'follow', 'stay'] as const, duty)) return null;
-  const { order, aim: about } = (typeof doing === 'object' && doing !== null ? doing : {}) as Record<string, unknown>, aim = about === undefined ? null : readAim(about);
+  const { order, aim: about, food, to } = (typeof doing === 'object' && doing !== null ? doing : {}) as Record<string, unknown>, aim = about === undefined ? null : readAim(about), goes = to === 'home' ? to : readVec(to);
   return {
-    no, by, mode, duty, ...(duty === 'stay' && at !== null ? { at } : {}), ...(isOne(TASKS, order) ? { task: { order, ...(aim === null ? {} : { aim }) } } : {}), far: isOne(FAR_IDS, far) ? far : 'normal',
+    no, by, mode, duty, ...(duty === 'stay' && at !== null ? { at } : {}), ...(isOne(TASKS, order) ? { task: { order, ...(aim === null ? {} : { aim }), ...(food === true ? { food } : {}), ...(goes === null ? {} : { to: goes }) } } : {}), far: isOne(FAR_IDS, far) ? far : 'normal',
   };
 }
 

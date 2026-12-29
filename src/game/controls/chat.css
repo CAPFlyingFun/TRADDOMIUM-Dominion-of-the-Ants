@@ -1,0 +1,119 @@
+/* The chat in a room (`ChatView.ts`, `ChatPanel.ts`): its button, the panel at the left, and the small messages at the top. Dressed like the rest of the screen, see-through brown with an edge of amber. */
+
+/* ---- The button ---------------------------------------------------------- */
+
+/* As big as `CHAT_ROUND` in places.ts. It can be hit a good way beyond its edge. */
+.hud-chat {
+  position: absolute; left: 10px; top: 91px; width: 38px; height: 38px; box-sizing: border-box; margin: 0; padding: 0; display: grid; place-items: center; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none;
+  border-radius: 50%; border: 1.3px solid var(--amber); background: var(--brown); color: #f3dcb6; opacity: var(--see, 1);
+}
+.hud-chat::after { content: ''; position: absolute; inset: -7px -6px -8px -8px; border-radius: 50%; }
+.hud-chat svg { width: 21px; height: 21px; }
+.hud-chat.is-on { border-color: var(--gold); background: linear-gradient(to bottom, rgba(120, 66, 20, 0.86), rgba(84, 44, 12, 0.86)); }
+.hud-chat:active { background: var(--ember); border-color: #ffd29a; color: #24150a; }
+/* So many lines she hasn't read. One of them is for her: then it stands out. */
+.hud-chat b {
+  position: absolute; right: -5px; top: -5px; min-width: 17px; height: 17px; box-sizing: border-box; padding: 0 4px; border-radius: 8.5px; background: var(--gold); color: #24150a; box-shadow: 0 0 0 1.5px rgba(26, 16, 9, 0.85);
+  font-size: 11px; line-height: 17px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.hud-chat b.is-hers { background: #e8503a; color: #fff6e6; }
+
+/* ---- The panel ----------------------------------------------------------- */
+
+/* Where it stands and how big it is is worked out for this very screen (`chatRoom.ts`). */
+.chat {
+  --edge: 9px;
+  position: absolute; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; pointer-events: auto; touch-action: none; border: 1.3px solid var(--amber); border-radius: 12px;
+  background: linear-gradient(to bottom, rgba(38, 24, 14, 0.74), rgba(22, 13, 7, 0.78)); color: var(--ink); font-size: 13.5px; line-height: 17.5px; text-shadow: var(--shade); animation: chat-comes 0.14s;
+}
+@keyframes chat-comes { from { opacity: 0; } }
+.chat header { flex: none; display: flex; align-items: center; gap: 8px; height: 27px; padding: 0 0 0 var(--edge); border-bottom: 1px solid rgba(205, 138, 66, 0.35); }
+.chat h2 { margin: 0; font-size: 13.5px; line-height: 17px; font-weight: 700; }
+.chat header small { flex: 1; min-width: 0; font-size: 11.5px; line-height: 15px; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat button { position: relative; flex: none; margin: 0; padding: 0; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border: 0; background: none; color: inherit; font: inherit; text-shadow: inherit; }
+.chat-close { width: 38px; height: 27px; display: grid; place-items: center; }
+.chat-close svg { width: 13px; height: 13px; color: #e6d3b0; }
+/* There is room enough round it for a finger. */
+.chat-close::after { content: ''; position: absolute; inset: 0 0 -13px -10px; }
+.chat-close:active svg { color: var(--ember); }
+
+.chat-said { position: relative; flex: 1; min-height: 0; }
+.chat ol { position: absolute; inset: 0; box-sizing: border-box; margin: 0; padding: 4px var(--edge) 5px; list-style: none; overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; outline: none; scrollbar-width: thin; scrollbar-color: rgba(205, 138, 66, 0.5) transparent; }
+.chat li { position: relative; padding: 1px 0; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.chat time { margin-right: 6px; font-size: 10.5px; line-height: 14px; color: var(--dim); opacity: 0.85; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chat li b { margin-right: 6px; font-weight: 700; color: #b9bdf7; }
+/* A small mark on what comes from there. */
+.chat li i { margin-right: 6px; padding: 0 4.5px 0.5px; border-radius: 6px; background: rgba(88, 101, 242, 0.85); color: #fff; font: 700 9px/12px system-ui, -apple-system, sans-serif; letter-spacing: 0.01em; vertical-align: 1.5px; text-shadow: none; white-space: nowrap; }
+.chat em { font-style: normal; font-weight: 650; color: var(--gold); }
+/* What the room says itself. */
+.chat .is-room { font-size: 11.5px; line-height: 15px; color: #b3a68f; }
+/* A line that is for her. */
+.chat .is-hers { margin: 1px calc(-1 * var(--edge)); padding: 2px var(--edge) 2px calc(var(--edge) - 3px); border-left: 3px solid var(--gold); background: rgba(246, 174, 69, 0.2); }
+.chat.is-timeless time, .chat.is-quiet .is-room { display: none; }
+.chat-none { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); margin: 0; padding: 0 24px; text-align: center; font-size: 13px; color: var(--dim); pointer-events: none; }
+.chat-none[hidden] { display: none; }
+.chat .chat-down {
+  position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; height: 25px; padding: 0 9px 0 11px; border-radius: 12.5px; border: 1.3px solid var(--gold); background: rgba(58, 34, 15, 0.94); font-size: 12px; line-height: 16px; font-weight: 700; white-space: nowrap;
+}
+.chat .chat-down[hidden] { display: none; }
+.chat-down::after { content: ''; position: absolute; inset: -9px -12px -6px; }
+.chat-down svg { width: 13px; height: 13px; color: var(--gold); }
+.chat .chat-down:active { background: var(--ember); color: #24150a; }
+
+/* Right over the line she writes, for as long as there is something to say to her: it lies on what was said, and moves nothing. */
+.chat-over { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to bottom, rgba(24, 14, 8, 0.6), rgba(24, 14, 8, 0.97) 7px); }
+/* Whom she may mean, while she writes an @. */
+.chat-offers { display: flex; gap: 6px; padding: 4px var(--edge) 2px; overflow: auto hidden; touch-action: pan-x; scrollbar-width: none; }
+.chat-offers::-webkit-scrollbar { display: none; }
+.chat-offers[hidden] { display: none; }
+.chat .chat-offers button { height: 30px; padding: 0 11px; border-radius: 15px; border: 1.2px solid rgba(246, 174, 69, 0.7); background: rgba(58, 34, 15, 0.9); font-size: 13px; line-height: 17px; font-weight: 650; white-space: nowrap; }
+.chat .chat-offers button:active { background: var(--ember); color: #24150a; }
+.chat-note { margin: 0; padding: 4px var(--edge) 2px; font-size: 12.5px; line-height: 16px; font-weight: 600; color: #ffb27a; }
+.chat-note[hidden] { display: none; }
+
+.chat form { flex: none; display: flex; gap: 6px; padding: 5px 6px 6px; }
+/* An iPhone zooms in on whatever is written in with smaller letters than 16 px. */
+.chat input {
+  flex: 1; min-width: 0; height: 38px; box-sizing: border-box; margin: 0; padding: 0 11px; border-radius: 10px; border: 1.2px solid rgba(205, 138, 66, 0.6); background: rgba(13, 8, 3, 0.62); color: var(--ink); font: inherit; font-size: 16px; line-height: 20px; text-shadow: none; appearance: none; -webkit-appearance: none; outline: none; touch-action: manipulation; user-select: text; -webkit-user-select: text;
+}
+.chat input::placeholder { color: rgba(207, 187, 152, 0.75); }
+.chat input:focus { border-color: var(--gold); }
+.chat .chat-send { height: 38px; padding: 0 13px; border-radius: 10px; background: var(--ember); color: #24150a; font-size: 14.5px; font-weight: 750; text-shadow: none; }
+.chat .chat-send:active { background: var(--gold); }
+
+/* The keys of a phone are up: the line she writes right over them, and over it the last of what was said. */
+.chat.is-lifted header { display: none; }
+.chat.is-lifted { animation: none; background: linear-gradient(to bottom, rgba(38, 24, 14, 0.82), rgba(22, 13, 7, 0.88)); }
+.chat.is-lifted form { padding: 3px 5px 5px; }
+.chat.is-lifted ol { padding-top: 2px; padding-bottom: 2px; }
+
+/* What only says something and would show through what is said here. */
+:is(.hud, .thumbs) .is-under-chat { visibility: hidden; }
+/* What comes up at the top in the middle stands right beside it, and the Queen speaks in letters as small as the chat's. What is next is in the line of her quests as well. */
+.hud.has-chat .hud-top > :is(.hud-queen, .hud-done, .hud-alert, .hud-foe) { align-self: flex-start; margin-left: calc(var(--beside) - 50vw + 150px); max-width: var(--free); }
+.hud.has-chat .hud-queen { padding: 5px 12px 6px; border-radius: 13px; text-align: left; }
+.hud.has-chat .hud-queen p { font-size: 13.5px; line-height: 17.5px; }
+.hud.has-chat .hud-queen small { white-space: nowrap; }
+.hud.has-chat .hud-queen div { display: none; }
+/* What she has died of, and where she is going: in the middle of what is left. */
+.hud.has-chat :is(.hud-end, .hud-journey) { padding-left: calc(var(--beside) + 8px); padding-right: calc(12px + var(--safe-r)); }
+
+/* ---- The small messages at the top ---------------------------------------- */
+
+.hud-says { display: contents; }
+.chat-toast {
+  flex: none; display: block; box-sizing: border-box; width: max-content; max-width: 316px; margin: 0; padding: 4px 13px 5px; pointer-events: auto; touch-action: none; appearance: none; -webkit-appearance: none; border-radius: 15px; border: 1.3px solid var(--amber); background: rgba(30, 20, 12, 0.84); color: var(--ink);
+  font: inherit; font-size: 13.5px; line-height: 17.5px; text-align: left; text-shadow: var(--shade); animation: done-comes 0.24s ease-out;
+}
+/* No more than two lines of it: the rest she reads in the chat. */
+.chat-toast > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.chat-toast b { margin-right: 6px; font-weight: 700; color: #b9bdf7; }
+.chat-toast.is-hers { border-color: var(--gold); background: rgba(74, 44, 14, 0.9); }
+.chat-toast:active { background: rgba(120, 66, 20, 0.92); }
+.chat-toast.is-going { opacity: 0; transform: translateY(-10px); transition: opacity 0.22s, transform 0.22s; }
+
+.hud:is(.is-open, .is-testing) :is(.hud-chat, .chat) { visibility: hidden; }
+.hud.is-arranging .hud-chat { visibility: visible; }
+.hud.is-arranging :is(.chat, .chat-toast) { display: none; }
+.arrange-item[data-item='chat'] { border-radius: 50%; }
+@media (prefers-reduced-motion: reduce) { .chat, .chat-toast { animation: none; } }

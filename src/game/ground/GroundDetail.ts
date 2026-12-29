@@ -8,7 +8,9 @@
  */
 import * as THREE from 'three';
 import type { WorldPoint } from '../../engine/world/coords';
+import { airDensity } from '../ants/aero';
 import type { AntBody } from '../ants/body';
+import type { Fall } from '../carry/fall';
 import { toLocal } from '../../engine/world/origin';
 import type { Habitat } from '../../engine/world/habitat';
 import { WORLD_SEED } from '../../engine/world/objects/seed';
@@ -17,13 +19,15 @@ import { GroundMesh, MESH_SIZES } from './GroundMesh';
 import type { GroundLook } from './look';
 import type { PictureUniforms } from './Pictures';
 import type { Load, Place } from './load';
+import { comesDownAt, reachesOver } from '../nest/besideMouth';
 import type { Nest } from '../nest/Nest';
 import { cleared, moundAt } from '../nest/site';
-import { MovedThings } from './moved';
+import { MovedThings, type How } from './moved';
 import { MovedView, type Mover, type Shine } from './MovedView';
 import { NearShadow } from './NearShadow';
 import type { NearShadowSize } from './nearShadowSizes';
-import { SHEETS } from '../settings';
+import { DEFAULT_SETTINGS, SHEETS } from '../settings';
+import type { Vec3 } from '../vec';
 import { GroundPaint, type GroundStyle, type PaintWay } from './paint';
 import type { GroundPiece } from './paintFast';
 import { GroundShape, HABITAT_STEP } from './shape';
@@ -56,6 +60,8 @@ export interface GroundDetailOptions {
 
 /** Above this, cm, the fine ground isn't drawn at all. */
 const TOO_HIGH = 520;
+/** cm: what stands so near to her is ready to be climbed before she is there. As far as the fastest runs in three seconds. */
+const READY = 50;
 /** Farther from a thing than this, cm, she isn't on it. */
 const TOUCHES = 0.4;
 const clock = (): number => performance.now();
@@ -102,6 +108,8 @@ export class GroundDetail implements SolidSource {
   nest: Nest | null = null;
   /** The tunnel of a worm near her, if one has just dug itself in. */
   burrow: Nest | null = null;
+  /** How dense the air is at the shore, kg/m³, as this world has it: a leaf falls through it. Written by whoever carries (`carry/Loads.ts`). */
+  air = DEFAULT_SETTINGS.airDensity;
   private readonly was = { wx: 0, wz: 0, known: false };
   private shadow: NearShadow | null = null;
   private shadowSize: NearShadowSize | null = null;
@@ -138,7 +146,7 @@ export class GroundDetail implements SolidSource {
     this.moved = new MovedThings(this.store, (x0, y0, z0, x1, y1, z1, out) => this.solids.standing(x0, y0, z0, x1, y1, z1, out), heightAt, () => {
       this.solids.clear();
       this.things.touch();
-    }, () => this.floors);
+    }, () => this.floors, () => [this.nest, this.burrow].filter((n) => n !== null), (at) => airDensity(this.air, at), (load, from) => (this.nest === null ? null : comesDownAt(this.nest, load, from, heightAt)));
     this.movedView = new MovedView(this.store, this.paint, this.see.uniforms);
     this.group.add(this.mesh.group, this.things.group, this.movedView.group, this.movedView.rim);
     this.sun = options.sun ?? null;
@@ -315,15 +323,15 @@ export class GroundDetail implements SolidSource {
     this.moved.groundChanged();
   }
 
-  /** What nature laid that isn't there because of the nest: nothing big lies on the mound, and nothing at all in its mouths. */
-  private readonly inTheWay = (size: number, wx: number, wz: number): boolean => {
+  /** What nature laid that isn't there because of the nest: nothing big lies on the mound, and nothing at all in its mouths, nor over their rim with any part of it. */
+  private readonly inTheWay = (size: number, wx: number, wz: number, reach: number): boolean => {
     const { burrow } = this;
-    if (burrow !== null && Math.hypot(wx - burrow.at.wx, wz - burrow.at.wz) < burrow.plan.mouths[0].radius + burrow.lip) return true;
+    if (burrow !== null && Math.hypot(wx - burrow.at.wx, wz - burrow.at.wz) < burrow.plan.mouths[0].radius + burrow.lip + reach) return true;
     if (moundAt(wx, wz) <= 0) return false;
     if (size === BITS) return true;
     // Anything smaller is only laid close to her, and that nest is dug by then.
     const { nest } = this;
-    return nest !== null && nest.plan.mouths.some(({ at, radius }) => Math.hypot(wx - nest.at.wx - at.x, wz - nest.at.wz - at.z) < radius + (size === CRUMBS ? 3 : 1.2));
+    return nest !== null && (nest.plan.mouths.some(({ at, radius }) => Math.hypot(wx - nest.at.wx - at.x, wz - nest.at.wz - at.z) < radius + (size === CRUMBS ? 3 : 1.2)) || reachesOver(nest, wx, wz, this.heightAt({ wx, wz } as WorldPoint), reach));
   };
 
   /** What there is to climb near a point. The list is reused: read it now, don't keep it. */
@@ -414,9 +422,14 @@ export class GroundDetail implements SolidSource {
     this.moved.lift(name);
   }
 
-  /** Returns where it comes to rest, or null when that is out of sight. */
-  letGo(load: Load, n: number, from: Place, near: WorldPoint): Place | null {
-    return this.moved.drop(load, n, from, near);
+  /** Returns where it lies, or null when that is out of sight. `how`: it was put there, came to rest there, or was let go of there and went so fast. */
+  letGo(load: Load, n: number, from: Place, near: WorldPoint, how: How = 'put'): Place | null {
+    return this.moved.drop(load, n, from, near, how);
+  }
+
+  /** It falls from here, to be watched (`carry/fall.ts`). Null: that is too far off. */
+  fall(load: Load, from: Place, goes: Vec3, near: WorldPoint): Fall | null {
+    return this.moved.fall(load, from, goes, near);
   }
 
   goHome(name: string): void {
@@ -470,7 +483,7 @@ export class GroundDetail implements SolidSource {
 
   /** Have what she is about to climb worked out before she reaches it. */
   private workAhead(at: WorldPoint, height: number): void {
-    if (this.plants.prepare(at)) return;
+    if (this.plants.prepare(at) || this.plants.unfolds(at, READY)) return;
     // The spots a quarter of a second on, straight ahead and a little to each side.
     const { x, z } = this.heading;
     const fast = Math.hypot(x, z);

@@ -9,6 +9,9 @@ const TAU = 2 * Math.PI, SIZES: Readonly<Record<Pattern, { readonly across: numb
   wheel: { across: 44, wide: 0, low: 0 }, tangle: { across: 16, wide: 9, low: -7 }, loose: { across: 24, wide: 14, low: -9 }, funnel: { across: 24, wide: 14, low: -6 },
 };
 
+/** Flat ground under each of them: right where the feet of a tangle end, and well under all of the others. */
+export const FLOORS: Readonly<Record<Pattern, number>> = { wheel: AT.y - 40, tangle: AT.y - 6.8, loose: AT.y - 9.6, funnel: AT.y - 7 };
+
 export function siteFor(pattern: Pattern, seed: number): Site {
   const r = mulberry32(seed * 77 + 5), { across, wide, low } = SIZES[pattern], holds: Hold[] = [];
   if (pattern === 'wheel') {

@@ -53,6 +53,8 @@ const LOOKS = 42, GOES = 20;
 const BEND = 0.55, LEADS = 1.6;
 /** How near is there, cm. At the goal itself whatever stands there is what she wants, so nothing is gone round so near to it. */
 const THERE = 1.1, AT_IT = 2.5;
+/** So often it is felt for the wall under a place over a mouth. */
+const FALLS = 24;
 /** Twice as many steps as the straight way takes, and some: whoever isn't there by then is walled in, and the line ends. */
 const PATIENCE = 2.2, SPARE = 40;
 
@@ -88,6 +90,19 @@ export class TrailPath {
     return new TrailPath(to, (path) => path.through(from, world));
   }
 
+  /** These very steps, which are known already. */
+  static of(steps: readonly Step[]): TrailPath {
+    const path = TrailPath.along([]);
+    let was: Step | null = null, along = 0;
+    for (const s of steps) {
+      along += was === null ? 0 : Math.hypot(s.at.x - was.at.x, s.at.y - was.at.y, s.at.z - was.at.z);
+      path.steps.push({ at: s.at, up: s.up, along });
+      was = s;
+    }
+    path.long = path.end;
+    return path;
+  }
+
   /** Along places that are known already. */
   static along(places: readonly Vec3[]): TrailPath {
     const path = new TrailPath({ at: { wx: 0, wz: 0 } as WorldPoint, height: 0 }, function* () { /* All of it is there. */ });
@@ -97,9 +112,9 @@ export class TrailPath {
     return path;
   }
 
-  /** Over the ground. */
-  static outside(from: Place, to: Place, world: PathWorld): TrailPath {
-    return new TrailPath(to, (path) => path.over(from, world));
+  /** Over the ground. `ends`: right to its goal, where nothing stands (`nest/footways.ts`, the gates). */
+  static outside(from: Place, to: Place, world: PathWorld, ends = false): TrailPath {
+    return new TrailPath(to, (path) => path.over(from, world, ends));
   }
 
   /** Feels out some more of it: as far as `reach` along it, or until `now` says it is enough for this frame. */
@@ -148,27 +163,27 @@ export class TrailPath {
 
   // ---- Over the ground --------------------------------------------------------
 
-  private *over(from: Place, { surface, things, heightAt }: PathWorld): Generator<undefined, void> {
+  private *over(from: Place, { surface, things, nest, heightAt }: PathWorld, ends: boolean): Generator<undefined, void> {
     const { at: goal } = this.to, spot = { x: from.at.wx, z: from.at.wz }, straight = Math.hypot(goal.wx - spot.x, goal.wz - spot.z), most = (straight / STRIDE) * PATIENCE + SPARE;
     this.long = straight;
-    /** How much room there is here at an ant's height. */
+    /** How much room there is here at an ant's height. A mouth of the nest is as much in the way as a stone: over a hole nothing holds anybody up. */
     const room: RoomAt = (x, z) => {
-      const p = { wx: x, wz: z } as WorldPoint;
-      return surface.nearest(p, heightAt(p) + TALL, hit).distance;
+      const p = { wx: x, wz: z } as WorldPoint, ground = heightAt(p);
+      return Math.min(nest.whole(x, z, ground), surface.nearest(p, ground + TALL, hit).distance);
     };
     const beside = (x: number, z: number, over: number, lies: SurfaceWorld): number => {
       const p = { wx: x, wz: z } as WorldPoint;
       return lies.nearest(p, heightAt(p) + over, hit).distance;
     };
     const litter: Litter | null = things === undefined ? null : { clear: (x, z) => Math.min(beside(x, z, KNEE, things), room(x, z)), big: (x, z) => beside(x, z, BIG, things) };
-    /** On top of whatever lies here. */
+    /** On top of whatever lies here. Into a mouth, if that is where it is to go, it leads down over the rim. */
     const down = (x: number, z: number): void => {
-      const p = { wx: x, wz: z } as WorldPoint, ground = heightAt(p);
+      const p = { wx: x, wz: z } as WorldPoint, ground = heightAt(p), isWhole = nest.whole(x, z, ground) > 0;
       let y = ground + TALL;
-      for (let i = 0; i < 6; i += 1) {
+      for (let i = 0; i < (isWhole ? 6 : FALLS); i += 1) {
         surface.nearest(p, y, hit);
         if (hit.distance < 0.03) break;
-        y = Math.max(ground, y - hit.distance);
+        y = isWhole ? Math.max(ground, y - hit.distance) : y - hit.distance;
       }
       if (hit.normal.y < 0.2) set(hit.normal, 0, 1, 0);
       this.lay(x, y, z, normalize(hit.normal));
@@ -198,6 +213,7 @@ export class TrailPath {
         if (Math.hypot(goal.wx - spot.x, goal.wz - spot.z) < THERE) break;
       }
     }
+    if (ends) down(goal.wx, goal.wz);
     this.long = this.end;
   }
 

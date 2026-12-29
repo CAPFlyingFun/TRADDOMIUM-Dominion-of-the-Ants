@@ -6,7 +6,9 @@
  *                    prey like any other ant, and nothing special. Whether it begins with her at all is decided for the whole meeting (`Mind.wills`)
  *   WHAT IT EATS     somebody small goes along in its jaws, a little aside, and is eaten there, and farther on when somebody comes near. Whoever was bigger it eats where she lies. It stands there for as long as that takes and is less hungry
  *                    for it. Whoever bites it puts an end to the meal
- *   WHOM IT WATCHES  whoever is no prey it turns to for a while, and makes way for her when she comes near
+ *   WHOM IT WATCHES  whoever is no prey it turns to for a while, and makes way for her when she comes near, unless she comes slowly and with something it likes (`Mind.isKind`)
+ *
+ * ONE THAT BELONGS TO SOMEBODY goes for whom it is told to and for whoever bites it, and for nobody else but small prey when it is hungry and nobody needs it (`worthToHer`). Whom it has brought down it leaves for her.
  *
  * THE LENGTHS HERE are a jumping spider's, and everybody else's are so many times as much as they are as many times as long (`big`).
  *
@@ -14,12 +16,13 @@
  */
 import { world, type WorldPoint } from '../../../engine/world/coords';
 import { insectParts } from '../../life/names';
+import { isOwnName } from '../../tame/contract';
 import { fillBy, habitsNamed, isAnt, isFood, MEALS, PICKS, usualMm } from '../../wildlife/habits';
 import { clamp } from '../acts';
 import { LONG } from '../jumping/plan';
 import { daresOf } from './chance';
-import type { Doing, Somebody } from './contract';
-import { Mind, type Known } from './Mind';
+import type { Doing, Serves, Somebody } from './contract';
+import { Mind, paceOf, type Known } from './Mind';
 import type { HunterNumbers } from './numbers';
 
 /** s: longer ago than this it has lost sight of somebody. Who has bitten it counts for most for so long, and for something for so long. And who falls so soon after its bite has fallen to it. */
@@ -28,12 +31,14 @@ export const LOST = 2.5, ANGRY = 3, MINDS = 8, FELL = 4;
 const GETS_AT = 1, FLIES = 2;
 /** Somebody who is no prey it looks at from no farther than this share of how far it sees, for so long, and then for so long not, s. Once it looks, that one may be so many times as far off, and out of its sight for so long, s. */
 const GAZE = 0.5, GAZES = 3, LOOKS_AWAY = 7, KEEPS_AT = 1.3, BLINKS = 0.8;
-/** cm, the same: nearer than this it makes way for her. And so much of that goes straight away from her, against what goes to one side. */
-const CLEAR = 4.5, STRAIGHT = 0.6;
+/** cm, the same: nearer than this it makes way for her. And so much of that goes straight away from her, against what goes to one side. Whoever brings it something it keeps its eyes on from so many times as far off. */
+const CLEAR = 4.5, STRAIGHT = 0.6, EAGER = 2;
 /** cm, the same: so near it comes to where somebody has gone down a hole. And cm: when something is in its way no farther from there than this, it is the hole. */
 const BEFORE = 2.6, HOLES = 8;
 /** cm, the same: so near it stands to somebody big it eats, and so near to where it carries somebody small. s: longer than this it is on its way to neither. */
 const TABLE = 1.2, THERE = 0.4, LONG_WAY = 6;
+/** cm: so far from where it is to be one that belongs to somebody leaves its meal, when it is needed. */
+const NEEDED = 30;
 /** So many places it thinks of to carry somebody to. */
 const TRIES = 5;
 
@@ -48,8 +53,6 @@ export interface Meal {
   readonly lasts: number;
   eaten: number;
 }
-
-export const paceOf = ({ going: { x, z } }: Somebody): number => Math.hypot(x, z);
 
 export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extends Mind<N> {
   /** Whom it is after, for how long without having tried anything, s, and how often it has tried. */
@@ -77,16 +80,21 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
     if (doing === 'eats' && on !== null) this.isAtIt(on);
   }
 
+  override get isAtEase(): boolean {
+    return super.isAtEase && this.meal === null && this.missed <= 0;
+  }
+
   // ---- Whom it goes for -----------------------------------------------------------------------
 
   /** Once in every moment in which nothing holds it. */
   protected picks(): void {
-    const { prey, near, small } = this;
+    const { prey, near, small, seat: { serves } } = this;
     if (prey !== null && !this.isThere(prey)) {
       // She isn't there any more. Whom it bit a moment ago it has brought down, unless she has got away down a hole.
       const isDown = !prey.isUnder && this.bitWhom === prey.who.name && this.age - this.bitAt < FELL;
       this.lets();
-      if (isDown) this.sitsDownTo(prey);
+      if (serves !== undefined) this.stops();
+      else if (isDown) this.sitsDownTo(prey);
       else if (prey.who.counts > 0) this.loses(prey);
     }
     let best: Known | null = null, most = 0;
@@ -105,9 +113,10 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
 
   /** What somebody is worth to it just now. 0: it doesn't go for her. */
   private worthOf(k: Known): number {
-    const { big, habits, hunger, counts, seat: { eager = false } } = this, { who, bit, high, far, unseen, bored } = k, isHers = k === this.prey;
+    const { big, habits, hunger, counts, seat: { eager = false, serves } } = this, { who, bit, high, far, unseen, bored } = k, isHers = k === this.prey;
     if (unseen > LOST || this.isOn(k) || (who.flies && high > FLIES * big)) return 0;
     const near = (isHers ? PICKS.keeps : 1) / (1 + far / PICKS.near);
+    if (serves !== undefined) return this.worthToHer(k, serves) * near;
     // Whoever has bitten it, whatever she is, and however far from its own place that was.
     if (bit < MINDS) return this.answers(k) ? PICKS.minds * (bit < ANGRY ? PICKS.angry : 1) * near : 0;
     if (bored > 0 || !this.isOut || this.fromHome(who.at) > this.n.leash) return 0;
@@ -116,6 +125,17 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
     // Once it is at it, it goes on, though others come to help. It begins with nobody when it is short of breath, and with others only if that is their lot.
     if (!isHers && !eager && (this.breath <= habits.begins.winded || !this.wills(k))) return 0;
     return wants * near * (1 - (1 - PICKS.easy) * Math.min(1, who.counts / counts / daresOf(habits, hunger)));
+  }
+
+  /** And to one that belongs to somebody: first whom it is told to go for, then whoever bites it, and then what it eats, when nobody needs it. */
+  private worthToHer(k: Known, { foe, isMeek, isFree }: Serves): number {
+    const { who, bit, bored } = k;
+    // Driven off, or in vain, it gets its breath back and goes for that one again: it was told to.
+    if (who.name === foe?.name) return PICKS.minds * PICKS.angry;
+    if (bored > 0) return 0;
+    if (bit < MINDS && !isMeek) return PICKS.minds;
+    if (!isFree || !this.isHungry || who.counts > 0 || this.fromHome(who.at) > this.n.leash || (k !== this.prey && !this.wills(k))) return 0;
+    return this.foodIn(k);
   }
 
   /** What it is worth to it to get at somebody without wanting to eat her. One that was brought for trying out wants an ant before anything. */
@@ -154,7 +174,8 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
     if (counts <= 0) {
       this.taken.push(name);
       this.lets();
-      this.carriesOff(k.who);
+      // One that belongs to somebody is never lost: it stays where it has fallen (`tame/own.ts`).
+      if (!isOwnName(name)) this.carriesOff(k.who);
       return;
     }
     this.bitWhom = name;
@@ -212,9 +233,9 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
 
   /** It eats, or is on its way to where it will. False: there is nothing to eat, or somebody has put an end to that. */
   protected eats(dt: number): boolean {
-    const { meal, carries, tread, n, size, big } = this;
+    const { meal, carries, tread, n, size, big, seat: { serves } } = this, to = serves?.to ?? null, isNeeded = serves !== undefined && !serves.isFree && (serves.foe !== null || (to !== null && Math.hypot(to.wx - tread.at.wx, to.wz - tread.at.wz) > NEEDED));
     if (meal === null) return false;
-    if (this.near.some((k) => k.bit < MINDS && k.unseen <= LOST)) {
+    if (isNeeded || this.near.some((k) => k.bit < MINDS && k.unseen <= LOST)) {
       this.meal = this.carries = null;
       return false;
     }
@@ -243,7 +264,7 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
   /** So much longer it has been eating. */
   protected swallows(meal: Meal, dt: number): void {
     meal.eaten += dt;
-    this.hunger = Math.max(0, this.hunger - (meal.fill * dt) / meal.lasts);
+    this.fills((meal.fill * dt) / meal.lasts);
     if (meal.eaten >= meal.lasts) this.meal = this.carries = null;
   }
 
@@ -302,7 +323,7 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
 
   /** It turns to look at whoever moves, for a while, and makes way for whoever comes near. False: there is nobody, or it has seen enough of her. */
   protected watches(dt: number): boolean {
-    const { n, big, tread } = this, k = this.nearest(), looks = this.gazes > 0, isThere = k !== null && k.far < GAZE * n.sees * (looks ? KEEPS_AT : 1) && k.unseen <= (looks ? BLINKS : 0), isClose = k !== null && k.far < CLEAR * big;
+    const { n, big, tread } = this, k = this.nearest(), looks = this.gazes > 0, isThere = k !== null && k.far < GAZE * n.sees * (looks ? KEEPS_AT : 1) && k.unseen <= (looks ? BLINKS : 0), isKind = k !== null && this.isKind(k), isClose = k !== null && k.far < CLEAR * big * (isKind ? EAGER : 1);
     if ((this.gazes < 0 && !isClose) || !isThere) {
       this.gazes += this.gazes < 0 ? Math.min(dt, -this.gazes) : -Math.min(dt, this.gazes);
       return false;
@@ -314,10 +335,10 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
     }
     this.stops();
     this.eyes = k;
-    if (this.clears(k, dt)) return true;
+    if (!isKind && this.clears(k, dt)) return true;
     this.begins('watches');
     tread.turns(tread.heading + k.off, n.turns, dt);
-    if (isClose) this.givesWay(k, dt);
+    if (isClose && !isKind) this.givesWay(k, dt);
     else this.stays(dt);
     return true;
   }

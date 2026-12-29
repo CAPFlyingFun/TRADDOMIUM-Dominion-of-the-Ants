@@ -9,6 +9,7 @@
  */
 import './controls.css';
 import type { AntBody } from '../ants/body';
+import { mostFor } from '../carry/weight';
 import type { CallNow } from '../colony/contract';
 import type { AntDetail } from '../graphics';
 import { ANT_KINDS, canFly } from '../ants/kinds';
@@ -25,6 +26,7 @@ import { Minimap } from '../map/Minimap';
 import { Lessons } from '../lessons/Lessons';
 import { cropSpace, inCrop } from '../life/crop';
 import type { Grown } from '../life/grown';
+import type { Recruited } from '../life/recruited';
 import { pointsLeft, type Life } from '../life/life';
 import { isDead } from '../life/needs';
 import { pointsWords } from '../life/spending';
@@ -36,15 +38,19 @@ import type { Ways } from '../ui/ways';
 import type { HotbarBox, SlotUse } from '../hotbar/contract';
 import type { KeysBox } from '../keys/contract';
 import { PlayerKeys } from '../keys/keys';
+import { AskLine } from './AskLine';
 import type { LoadoutOptions } from './AbilitiesPage';
 import type { StatsOptions } from './StatsPage';
+import { besideChat, chatRoom } from './chatRoom';
+import { ChatView, type RoomChat } from './ChatView';
 import { cockpit } from './cockpit';
 import { DeathCard } from './DeathCard';
-import { measureGlass } from './glass';
+import { measureGlass, measureMissing } from './glass';
 import { GrowthBar } from './GrowthBar';
 import { GrownCard } from './GrownCard';
+import { WonCard } from './WonCard';
 import { compactWords, framesWords, UNKNOWN, type Lately } from './frameWords';
-import { isTyping } from './hands';
+import { isOnButton, isTyping } from './hands';
 import { ICONS } from './icons';
 import type { Verb } from './interact';
 import { JourneyView, type Journey } from './JourneyView';
@@ -59,6 +65,7 @@ import { LessonCard } from './LessonCard';
 import { DoneCard, newsOf, QUEEN_SAYS, QUEEN_WORKS, QueenCard } from './QuestCards';
 import { QuestMarks, STRIP, TAG } from './QuestMarks';
 import { QuestTracker } from './QuestTracker';
+import type { Room } from './room';
 import { SchoolCard, type SchoolNow } from './SchoolCard';
 import type { SchoolWay } from '../school/contract';
 import { Vitals } from './Vitals';
@@ -91,6 +98,8 @@ export interface HudFrame {
   /** How old the world is, ms: by that there are new ones. */
   readonly worldMs?: number;
   /** Where the nearest of what they ask for is, for those that stand on the screen. The same object until something in it changes. */
+  /** How far off the nearest animal is that she could hunt, cm. Left out: there is none. */
+  readonly prey?: number;
   readonly aims?: readonly Aim[];
   /** She is in a nest. */
   readonly within?: boolean;
@@ -144,6 +153,10 @@ export interface HudOptions {
   readonly stats?: StatsOptions;
   /** What her maps are drawn from. Left out: she has none. */
   readonly maps?: Maps;
+  /** One of hers is to be called that. */
+  readonly onNamed?: (id: string, name: string) => void;
+  /** What is said in the room she is in. Left out: it is a world of her own, and there is nobody to talk to. */
+  readonly chat?: RoomChat;
   /** How many triangles an ant of her kind has, drawn this fine. */
   readonly antTriangles?: (detail: AntDetail) => number | null;
   readonly updates?: Updates;
@@ -224,6 +237,18 @@ class Line {
  */
 const CARDS = { line: 149.1, under: 224, least: 149, queen: 350, apart: 8, high: 120, compass: 118.5, top: 17, beside: 5 } as const;
 
+/** Pieces of the screen that only say something: under the open chat they would show through what is said there. Not for less than so many points of them. */
+const SAYS: ReadonlySet<string> = new Set(['side', 'place', 'needs', 'growth', 'compass', 'quests', 'alert']);
+const EDGE_ONLY = 4;
+/** And those that stand along the lower edge, which it keeps clear of. */
+const LOW: ReadonlySet<string> = new Set(['needs', 'growth', 'hotbar', 'paces']);
+/** And those that are in the middle at the top themselves. */
+const MIDDLE: ReadonlySet<string> = new Set(['compass', 'place', 'alert']);
+/** Points: as much as a lesson under her quests takes, whether there is one just now or not. */
+const LESSON = 60;
+/** The lesson of the tutorial anthill that she is at. */
+const lessonOf = ({ quests }: Journal): QuestRow | undefined => quests.find((q) => q.now === true) ?? quests.find((q) => q.intro && !q.finished);
+
 export class Hud {
   readonly element = document.createElement('div');
   private readonly panel: Panel;
@@ -234,6 +259,8 @@ export class Hud {
   private readonly needs = new Needs();
   private readonly growth = new GrowthBar();
   private readonly grown = new GrownCard();
+  private readonly won = new WonCard((id, name) => this.options.onNamed?.(id, name));
+  private readonly chat: ChatView;
   private readonly end = new DeathCard();
   private readonly journey = new JourneyView();
   private readonly pins: Pins;
@@ -246,6 +273,8 @@ export class Hud {
   private readonly map: Minimap | null;
   private readonly place: Line;
   private readonly alert: Line;
+  /** What she has hold of is too heavy for her, and the button that asks for help with it. */
+  private readonly ask: AskLine;
   private readonly people: Line;
   private readonly loading: Line;
   /** How fast it runs, in one line or in all of them. */
@@ -320,7 +349,10 @@ export class Hud {
       <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}<b hidden></b></button>`;
     element.prepend(this.peril.element, this.end.element, this.journey.element, this.vitals.element, this.needs.element, this.growth.element, this.tracker.element);
     const find = (name: string): HTMLElement => element.querySelector(`.hud-${name}`) as HTMLElement;
-    find('place').after(this.queen.element, this.done.element);
+    this.chat = new ChatView({ chat: options.chat, mine: this.mine, shelf: options.shelf, room: () => this.chatRoom(), onPlaced: (room) => this.underChat(room) });
+    find('place').after(this.queen.element, this.done.element, this.chat.toasts);
+    this.ask = new AskLine(() => cockpit.signals, () => this.mine.now.followFar, find('alert'));
+    find('alert').after(this.ask.element);
     this.queen.element.closest('.hud-top')?.before(this.lesson.pointer);
     this.marks = new QuestMarks(find('marks'), find('aim'));
     find('foe').querySelector('button')?.addEventListener('click', (e) => {
@@ -340,6 +372,7 @@ export class Hud {
       onOpen: (open) => {
         cockpit.panelOpen = open;
         element.classList.toggle('is-open', open);
+        if (open) this.chat.rest();
       },
       onArrange: () => this.arrange(),
       tutorial: { on: () => !this.lessons.off, set: (on) => this.lessons.set(on), school: () => this.school, begin: () => options.onSchool?.('visit'), leave: () => this.out.skip() },
@@ -367,11 +400,15 @@ export class Hud {
       this.queen.element.closest('.hud-top')?.before(map);
       this.off.push(this.layout.track({ id: 'map', label: 'Minimap', element: map }));
     }
-    element.append(this.grown.element, this.panel.element, this.out.question);
+    if (this.chat.panel !== null) element.append(this.chat.panel.element);
+    element.append(this.chat.button);
+    this.off.push(this.layout.track({ id: 'chat', label: 'Chat', element: this.chat.button }));
+    element.append(this.grown.element, this.won.element, this.panel.element, this.out.question);
     const low = (): void => {
       // The two of them are one piece then, in two parts.
       for (const part of [this.needs, this.growth]) part.element.classList.toggle('is-wide', this.layout.low);
       this.fitCards();
+      this.chat.fit();
     };
     low();
     this.off.push(this.layout.onChange(low));
@@ -408,6 +445,33 @@ export class Hud {
     const free = at === undefined || Math.abs(at.y - compass.y) > CARDS.high / 4 || end > at.x - line ? Infinity : (at.x + line - end) / size;
     style.setProperty('--quests-w', free < CARDS.under ? `${free.toFixed(0)}px` : '');
     this.tracker.element.classList.toggle('is-tight', free < CARDS.under);
+  }
+
+  /** Where there is room for the chat now: read off the page, so only when it opens or the screen has changed. */
+  private chatRoom(): Room {
+    const glass = measureGlass(), { hole } = measureMissing(glass, this.layout.fit.screen), of = (element: Element | undefined): Room | null => {
+      const box = element?.getBoundingClientRect();
+      return box === undefined || box.width === 0 ? null : box;
+    }, piece = (id: string): Room | null => of(this.layout.items.find((i) => i.id === id)?.element);
+    return chatRoom({
+      glass, camera: hole !== null && hole.left < glass.wide / 2 ? hole.right : 0, button: piece('chat'), portrait: piece('vitals'), stick: piece('stick'),
+      low: this.layout.items.filter(({ id }) => LOW.has(id)).flatMap(({ element }) => [of(element), ...[...element.children].map(of)]).filter((r) => r !== null),
+    });
+  }
+
+  /** As long as it is there, what comes up at the top in the middle stands beside it, and what only says something and would be under it makes way. */
+  private underChat(room: Room | null): void {
+    const { element: hud, layout, tracker } = this, boxesOf = (element: Element): Room[] => [element, ...element.children].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
+    const under = tracker.element.querySelector('.hud-under')?.getBoundingClientRect(), lesson = under === undefined || under.width === 0 ? [] : [{ left: under.left, top: under.top, right: under.right, bottom: under.top + LESSON }];
+    const beside = room === null ? null : besideChat(room, measureGlass(), CARDS.queen / 2, [...layout.items.filter(({ id }) => !MIDDLE.has(id)).flatMap(({ element }) => boxesOf(element)), ...lesson]);
+    hud.classList.toggle('has-chat', beside !== null);
+    hud.style.setProperty('--beside', beside === null ? '' : `${beside.left.toFixed(1)}px`);
+    hud.style.setProperty('--free', beside === null ? '' : `${beside.wide.toFixed(1)}px`);
+    for (const { id, element } of layout.items) {
+      if (!SAYS.has(id)) continue;
+      const parts = room === null ? [] : boxesOf(element);
+      element.classList.toggle('is-under-chat', room !== null && parts.some((b) => b.left < room.right - EDGE_ONLY && b.right > room.left + EDGE_ONLY && b.top < room.bottom - EDGE_ONLY && b.bottom > room.top + EDGE_ONLY));
+    }
   }
 
   /** Most of what she does is in the hotbar and on the big button (`Controls.ts`), and not on a button for each. */
@@ -476,6 +540,7 @@ export class Hud {
     }
     this.away(f, passed);
     this.map?.update(cockpit.flying, cockpit.panelOpen || cockpit.testing, passed);
+    this.chat.pass(passed, cockpit.panelOpen || cockpit.testing);
     this.panel.pass(passed, soon, f.worldMs);
     const moved = this.schooled(f);
     this.quests(f, passed, soon, moved);
@@ -486,7 +551,7 @@ export class Hud {
       this.clockShown = f.clock;
       this.place.say(`${f.place} · ${f.clock}`);
     }
-    this.vitals.show(body, f.life.level);
+    this.vitals.show(body, f.life.level, this.mine.now.carryLimit ? mostFor(body, this.options.settings.now) : null);
     this.needs.show(f.life, body);
     this.peril.show({ glows: this.mine.now.hurtGlow, signs: this.mine.now.foeSign });
     this.ails.show(cockpit.perils.ails, this.needs.element.classList.contains('is-wide') ? this.vitals.element : this.needs.element, cockpit.web);
@@ -501,6 +566,7 @@ export class Hud {
     if (link.refused > this.refused) this.refusedUntil = now + REFUSED_FOR;
     this.refused = link.refused;
     this.alert.say(linkWords(link.state) || (now < this.refusedUntil ? 'The room moved you back' : now < cockpit.noticeUntil ? cockpit.notice : cockpit.testing ? '' : arrivingWords(f.arrived)));
+    this.ask.show(cockpit.panelOpen || cockpit.testing || cockpit.editing, now);
     const players = link.state === 'online' ? link.players : 0;
     if (players !== this.playersShown) {
       this.playersShown = players;
@@ -578,10 +644,10 @@ export class Hud {
     if (journal !== this.journal) {
       if (this.journal !== null && journal !== null && !moved) {
         this.done.tell(newsOf(this.journal, journal));
-        const before = this.journal, next = journal.quests.find((q) => q.intro && !q.finished && !before.quests.some((b) => b.id === q.id));
+        const before = this.journal, now = lessonOf(journal), next = before.quests.some((b) => b.id === now?.id) ? undefined : now;
         // One that wasn't there before comes of what she has just done, and the Queen says why.
         if (next !== undefined) this.queen.tell(next);
-      } else if (moved && this.school !== null && journal !== null && journal.quests.length > 0) this.queen.tell(journal.quests[0], 1);
+      } else if (moved && this.school !== null && journal !== null && journal.quests.length > 0) this.queen.tell(lessonOf(journal) ?? journal.quests[0], 1);
       this.journal = journal;
       this.panel.tellJournal(journal);
       if (journal !== null) this.greet(life);
@@ -589,7 +655,7 @@ export class Hud {
     }
     this.marks.show(body, cockpit.bearing, aims, soon, wayOf);
     // What she reads has to wait while something else is in front of it.
-    if (cockpit.panelOpen || cockpit.testing || end !== null || journey !== null || this.grown.pass(passed)) return;
+    if (cockpit.panelOpen || cockpit.testing || end !== null || journey !== null || this.grown.pass(passed) || this.won.pass(passed)) return;
     // The first time that there is work for her that comes again she is told so, when nothing else is being said.
     if (!this.pins.works && (journal?.boards?.length ?? 0) > 0 && this.queen.silent && this.done.element.hidden) {
       this.pins.set({ works: true });
@@ -632,27 +698,32 @@ export class Hud {
     this.grown.tell(what);
   }
 
+  /** An animal is hers from now on. */
+  trusted(it: Recruited): void {
+    this.won.tell(it);
+  }
+
   /** Something to be proud of, for a moment at the top. */
   cheer(words: string, gain: string): void {
     this.done.tell([{ words, gain }]);
   }
 
   /** The line of the tutorial that is on, when nothing else is being said and she can do what it asks. */
-  private teach({ body, life, end, aims = NOWHERE, wayOf, within = false, journey = null }: HudFrame, passed: number): void {
+  private teach({ body, life, end, prey = Infinity, aims = NOWHERE, wayOf, within = false, journey = null }: HudFrame, passed: number): void {
     // In the tutorial anthill what to do now stands beside what the Queen says about it.
-    const free = !cockpit.panelOpen && !cockpit.testing && this.grown.element.hidden && end === null && journey === null && (this.school !== null || (this.queen.silent && this.done.element.hidden));
+    const free = !cockpit.panelOpen && !cockpit.testing && this.grown.element.hidden && this.won.element.hidden && end === null && journey === null && (this.school !== null || (this.queen.silent && this.done.element.hidden));
     if (free) {
       const at = this.pinned.length === 1 ? this.pinned[0] : null, aim = at === null ? undefined : aims.find((a) => a.quest === at.id), top = aim?.shape === 'top' ? aim.foot : null;
       const { abilities } = cockpit, bite = abilities.now('bite'), grip = abilities.now('grip');
       this.lessons.pass({
-        quest: at?.intro === true ? at.id : null, count: at?.done ?? 0, finished: this.behind,
+        quest: at?.id ?? null, count: at?.done ?? 0, finished: this.behind,
         away: aim === undefined ? Infinity : wayOf?.(aim)?.left ?? farTo(body, nextOf(body, aim)), leads: aim !== undefined && aim.shape !== 'mouth',
         there: aim?.shape === 'go' && Math.hypot(aim.at.wx - body.at.wx, aim.at.wz - body.at.wz) < aim.round * IN_ROOM && Math.abs(aim.height - body.height) < IN_ROOM,
         bearing: cockpit.bearing, travelled: body.travelled, food: life.food, water: life.water, held: inCrop(life), flask: inCrop(life) / cropSpace(life),
         mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', ...(this.hasBar ? { saved: cockpit.reserve !== null } : {}), grabs: cockpit.grabs, carries: cockpit.carries,
         full: cockpit.eatStore, school: this.school !== null, pace: this.mine.now.pace, stamina: body.stamina, repose: body.repose,
         byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
-        canFly: canFly(body), flying: isFlying(body), caught: cockpit.caught, canBite: bite.shown && bite.near && cockpit.web === null, bites: bite.landed, canGrip: grip.shown && grip.near, grips: grip.landed, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
+        canFly: canFly(body), flying: isFlying(body), caught: cockpit.caught, prey, canBite: bite.shown && bite.near && cockpit.web === null, bites: bite.landed, canGrip: grip.shown && grip.near, grips: grip.landed, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
       }, passed);
     }
     this.lesson.show(free, this.school);
@@ -670,9 +741,16 @@ export class Hud {
       this.lessons.startAfresh();
     }
     this.pins.set({ greeted: true });
-    const first = this.journal?.quests.find((q) => q.intro && !q.finished);
+    const first = this.journal === null ? undefined : lessonOf(this.journal);
     if (newborn && first !== undefined) this.queen.tell(first, 1);
     else this.queen.speak(newborn, this.journal?.quests.find((q) => !q.finished) ?? null);
+  }
+
+  /** One of her first quests that she is near to by now, or null. */
+  comesNear(quest: string | null): void {
+    if (quest === this.pins.near) return;
+    this.pins.near = quest;
+    this.pin();
   }
 
   /** Which quests she is at has changed, or something about one of them. */
@@ -730,14 +808,19 @@ export class Hud {
     this.loading.sample(examples ? 'Loading land nearby' : null);
     this.tracker.sample(editing, examples);
     this.growth.sample(examples);
+    this.chat.arrange(editing, examples);
     if (examples) this.marks.sample(true);
     else this.marks.again();
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {
-    const does = this.keys.actionOf(e.code), map = does === 'map';
-    if ((does !== 'menu' && !map) || e.repeat || cockpit.testing || (map && isTyping(e))) return;
-    this.asked(map);
+    const does = this.keys.actionOf(e.code), map = does === 'map', chat = does === 'chat', isBusy = this.panel.isOpen || this.editor !== null;
+    if ((does !== 'menu' && !map && !chat) || e.repeat || cockpit.testing || ((map || chat) && isTyping(e))) return;
+    // The chat's key opens it and is ready to write. Escape puts it away before it brings the menu.
+    if (chat) {
+      if (!isBusy && !isOnButton(e)) this.chat.open(true);
+    } else if (e.code === 'Escape' && !isBusy && this.chat.isOpen) this.chat.close();
+    else this.asked(map);
   };
 
   /** The map's key, or the menu's. */
@@ -752,6 +835,7 @@ export class Hud {
     window.removeEventListener('keydown', this.onKey);
     this.editor?.dispose();
     for (const off of this.off) off();
+    this.chat.dispose();
     this.panel.dispose();
     cockpit.panelOpen = cockpit.editing = false;
     this.element.remove();

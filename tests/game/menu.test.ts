@@ -189,7 +189,7 @@ describe('the settings on the start screen', () => {
     const { menu } = open();
     expect(menu.atRest).toBe(true);
     go('[data-do="settings"]');
-    expect(words('.set-tabs button')).toEqual(['Graphics', 'Water', 'Camera', 'Sound', 'Controls', 'World', 'DEV', 'Copy and share']);
+    expect(words('.set-tabs button')).toEqual(['Graphics', 'Water', 'Camera', 'Sound', 'Controls', 'Chat', 'World', 'DEV', 'Copy and share']);
     // Nothing runs that could be measured or gone back to, and a new version doesn't load over it.
     expect([q('.set-resume').hidden, q('.set-speed').hidden, menu.atRest]).toEqual([true, true, false]);
     for (const id of ['water', 'camera', 'sound', 'controls', 'world', 'dev', 'share']) {

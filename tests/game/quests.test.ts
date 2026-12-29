@@ -6,7 +6,7 @@ import { newBody } from '../../src/game/ants/body';
 import { ANT_KIND_IDS, type AntKindId } from '../../src/game/ants/kinds';
 import { stepAnt } from '../../src/game/ants/motion';
 import { MARCH } from '../../src/game/ants/paces';
-import { FOODS, type FoodId } from '../../src/game/forage/foods';
+import { FOODS, placeOf, type FoodId } from '../../src/game/forage/foods';
 import { GroundDetail } from '../../src/game/ground/GroundDetail';
 import { GroundLook } from '../../src/game/ground/look';
 import { CombinedSurface, type Solid } from '../../src/game/ground/surface';
@@ -17,8 +17,8 @@ import { HOME } from '../../src/game/nest/site';
 import type { HostOptions } from '../../src/game/net/Host';
 import { MOST_STORED } from '../../src/game/net/things';
 import { MOST_COUNTED, MOST_QUESTS, newProfile } from '../../src/game/quest/profile';
-import { isOnTop, LESSON_QUESTS, QUESTS, WORLD_QUESTS } from '../../src/game/quest/quests';
-import { BEFORE } from '../../src/game/school/contract';
+import { HOME_QUESTS, isOnTop, LESSON_QUESTS, QUESTS, WORLD_QUESTS } from '../../src/game/quest/quests';
+import { BEFORE, LEFT_OUT, type Schooling } from '../../src/game/school/contract';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { cross, v3 } from '../../src/game/vec';
 import { testIsland } from './groundIsland';
@@ -32,8 +32,9 @@ vi.mock('../../src/game/nest/catalog', async (original) => {
 });
 
 const BLADE: Landmark = { name: 's:grass:1594.-572.2900', what: 'blade of grass', at: world(HOME.wx + 90, HOME.wz + 20), height: 214, tall: 14 };
-/** What somebody new is asked out in the world, and what whoever was here before there was a tutorial anthill was asked. */
+/** What somebody is asked who has come out of the tutorial anthill, what she is asked who begins in her own nest, and what whoever was here before there was a tutorial anthill was asked. */
 const NEW = ['morning-dew', 'wild-sweetness', 'above-the-grass'];
+const AT_HOME = ['home-water', 'home-meal'];
 const IDS = ['sweet-discovery', 'first-drink', 'stock-the-nursery', 'above-the-grass'];
 
 beforeEach(() => { landmarks.clear(); landmarks.set('n:0', BLADE); });
@@ -62,12 +63,24 @@ function fromBefore(options: HostOptions = {}, kind?: AntKindId): { w: Talk; a: 
   return { w, a };
 }
 const open = (p: Player): string[] => p.own.profile.quests.filter((q) => q.status === 'open').map((q) => q.id);
+/** Out of the tutorial anthill, with nothing done yet out here. */
+const OUT: Schooling = { state: 'out', how: 'done', paid: true };
+/** Somebody joins who has been through that. */
+function comesOut(w: Talk, kind?: AntKindId, nest?: string): Player {
+  const a = w.join('p-anna', kind, nest), saved = w.save();
+  Object.assign(saved.people[0].profile!, { school: OUT, quests: [] });
+  w.restart(saved);
+  a.put(HOME);
+  a.heard.length = 0;
+  return a;
+}
 
 describe('the quests there are', () => {
-  it('are the lessons and then those of the world, in their order, and none asks for what can’t be kept or never comes', () => {
+  it('are the lessons, then those at home and then those of the world, in their order, and none asks for what can’t be kept or never comes', () => {
     expect(LESSON_QUESTS.map((q) => [q.id, q.xp])).toEqual([
-      ['first-steps', 10], ['sweet-discovery', 45], ['save-for-later', 10], ['first-drink', 65], ['stock-the-nursery', 100], ['up-the-root', 20], ['little-hop', 20], ['packed-lunch', 10], ['first-bites', 20], ['never-alone', 20], ['sound-asleep', 40],
+      ['first-steps', 10], ['five-speeds', 10], ['catch-your-breath', 10], ['sweet-discovery', 45], ['save-for-later', 10], ['first-drink', 65], ['stock-the-nursery', 100], ['up-the-root', 20], ['little-hop', 20], ['packed-lunch', 10], ['first-bites', 20], ['never-alone', 20], ['sound-asleep', 40],
     ]);
+    expect(HOME_QUESTS.map((q) => [q.id, q.xp])).toEqual([['home-water', 20], ['home-meal', 20]]);
     expect(WORLD_QUESTS.map((q) => [q.id, q.title, q.xp])).toEqual([['morning-dew', 'Morning Dew', 40], ['wild-sweetness', 'Wild Sweetness', 40], ['above-the-grass', 'Above the Grass', 75], ['lay-of-the-land', 'The Lay of the Land', 50]]);
     // What pays growth is the tutorial anthill itself, once.
     for (const q of QUESTS) {
@@ -78,9 +91,9 @@ describe('the quests there are', () => {
     expect(QUESTS.length).toBeLessThanOrEqual(MOST_QUESTS);
   });
 
-  it('are open from the start for everybody new, for her own nest, and her phone hears of them as she comes in', () => {
+  it('are open at once for everybody who has come out of the tutorial anthill, for her own nest, and her phone hears of them as she comes in', () => {
     for (const kind of ANT_KIND_IDS) {
-      const p = new Talk().join('p-anna', kind);
+      const p = comesOut(new Talk(), kind);
       expect(p.profile.quests.map((q) => [q.id, q.status, q.nest, q.done])).toEqual(NEW.map((id) => [id, 'open', 'n:0', 0]));
     }
   });
@@ -98,7 +111,7 @@ describe('the quests there are', () => {
 
   it('wait for a landmark where there is none yet, and are offered once there is one', () => {
     landmarks.clear();
-    const w = new Talk(), a = w.join('p-anna');
+    const w = new Talk(), a = comesOut(w);
     expect(open(a)).toEqual(NEW.slice(0, 2));
     w.restart(w.save());
     expect(open(a)).toEqual(NEW.slice(0, 2));
@@ -109,7 +122,7 @@ describe('the quests there are', () => {
   });
 
   it('that are no longer among them stay in the save', () => {
-    const w = new Talk(), a = w.join('p-anna'), old = { id: 'find-the-raft', revision: 3, nest: 'n:0', done: 2, status: 'open' as const, counted: ['x'] };
+    const w = new Talk(), a = comesOut(w), old = { id: 'find-the-raft', revision: 3, nest: 'n:0', done: 2, status: 'open' as const, counted: ['x'] };
     a.own.profile.quests.unshift(old);
     w.restart(w.save());
     w.run(1);
@@ -129,9 +142,94 @@ describe('the quests there are', () => {
   });
 });
 
+describe('A Sip at Home and Help Yourself', () => {
+  it('are the first that is asked of whoever begins in her own nest, and once she has had both the world opens', () => {
+    for (const kind of ANT_KIND_IDS) for (const nest of ['n:0', 'n:41']) {
+      landmarks.set(nest, BLADE);
+      const w = new Talk(), a = w.join('p-anna', kind, nest), pool = `s:pool:${nest.slice(2)}.0.0`;
+      expect(a.profile.school).toEqual(LEFT_OUT);
+      expect(a.profile.quests.map((q) => [q.id, q.status, q.nest])).toEqual(AT_HOME.map((id) => [id, 'open', nest]));
+      const { wx, wz } = placeOf(nest, 1)!;
+      a.put(world(wx, wz), 190);
+      a.own.life.water = a.own.life.food = 0.5;
+      a.ask({ ask: 'drink', from: pool });
+      expect(open(a)).toEqual(['home-meal']);
+      w.run(1);
+      a.put(world(wx, wz), 190);
+      a.ask({ ask: 'eat', from: nest });
+      expect(open(a)).toEqual(NEW);
+      expect(AT_HOME.map((id) => a.finished(id).length)).toEqual([1, 1]);
+      // And what the first taste of either teaches her.
+      expect(learned(a)).toBe(2 * 20 + 2 * 35);
+      w.restart(w.save());
+      expect(open(a)).toEqual(NEW);
+    }
+  });
+
+  it('are of what is in the store, in whichever order, and not of what she carries', () => {
+    const w = new Talk(), a = w.join('p-anna');
+    a.own.life.water = a.own.life.food = 0.4;
+    putIn(a.own.life, 'honeydew', 20);
+    putIn(a.own.life, 'water', 20);
+    for (const [what, from] of [['drink', a.own.life.name], ['eat', a.own.life.name]] as const) { a.ask({ ask: what, from }); w.run(1); }
+    expect(open(a)).toEqual(AT_HOME);
+    a.ask({ ask: 'eat', from: 'n:0' });
+    expect(open(a)).toEqual(['home-water']);
+    // On after a break, and still nothing of the world.
+    w.restart(w.save());
+    expect(open(a)).toEqual(['home-water']);
+  });
+
+  it('are not of what there is outside. But dew or something sweet she finds before them is her Morning Dew and her Wild Sweetness all the same, for what she does out of turn counts', () => {
+    const w = new Talk(), a = w.join('p-anna');
+    a.own.life.water = a.own.life.food = 0.4;
+    const before = learned(a);
+    a.ask({ ask: 'drink', from: sourceOf('dew') });
+    expect([a.finished('morning-dew').length, open(a)]).toEqual([1, [...AT_HOME, 'wild-sweetness', 'above-the-grass']]);
+    w.run(1);
+    a.ask({ ask: 'eat', from: sourceOf('nectar') });
+    expect([a.finished('wild-sweetness').length, open(a)]).toEqual([1, [...AT_HOME, 'above-the-grass']]);
+    // As ever: 40 for each of the two, and 35 for each new taste.
+    expect(learned(a) - before).toBe(2 * 40 + 2 * 35);
+    w.restart(w.save());
+    expect(open(a)).toEqual([...AT_HOME, 'above-the-grass']);
+  });
+
+  it('don’t keep her in: once she is out of her nest what the world asks is hers as well, and what she does there counts', () => {
+    const w = new Talk(), a = w.join('p-anna');
+    a.put(HOME);
+    w.run(5);
+    expect(open(a)).toEqual(AT_HOME);
+    a.put(world(HOME.wx + 70, HOME.wz));
+    w.run(0.2);
+    expect(open(a)).toEqual([...AT_HOME, ...NEW]);
+    a.own.life.water = 0.5;
+    a.ask({ ask: 'drink', from: sourceOf('dew') });
+    expect([a.finished('morning-dew').length, open(a)]).toEqual([1, [...AT_HOME, 'wild-sweetness', 'above-the-grass']]);
+    // It stays so, wherever she goes, and after a break.
+    a.put(HOME);
+    w.restart(w.save());
+    expect(open(a)).toEqual([...AT_HOME, 'wild-sweetness', 'above-the-grass']);
+  });
+
+  it('are asked of nobody who was ever asked for something outside: a save from before them goes on as it was', () => {
+    for (const [done, still] of [[[], NEW], [['morning-dew'], ['wild-sweetness', 'above-the-grass']], [NEW, ['lay-of-the-land']]] as const) {
+      const w = new Talk(), a = w.join('p-anna'), saved = w.save();
+      (saved.people[0].profile as unknown as { quests: unknown[] }).quests = NEW.map((id) => ({ id, revision: 1, nest: 'n:0', done: Number((done as readonly string[]).includes(id)), status: (done as readonly string[]).includes(id) ? 'done' : 'open', counted: [] }));
+      w.restart(saved);
+      w.run(1);
+      expect(a.profile.school).toEqual(LEFT_OUT);
+      expect(open(a)).toEqual(still);
+    }
+    const w = new Talk(), a = w.join('p-anna');
+    before(w);
+    expect(open(a)).toEqual(IDS);
+  });
+});
+
 describe('Morning Dew and Wild Sweetness', () => {
   it('are of what there is outside, and not of what the store has or she carries', () => {
-    const w = new Talk(), a = w.join('p-anna');
+    const w = new Talk(), a = comesOut(w);
     a.own.life.water = a.own.life.food = 0.5;
     putIn(a.own.life, 'honeydew', 40);
     for (const from of [a.own.life.name, 'n:0']) a.ask({ ask: 'eat', from });
@@ -247,7 +345,7 @@ describe('Stock the Nursery, begun outside', () => {
 describe('what comes after the climb', () => {
   /** She has climbed the blade: that is behind her. */
   const climbed = (): { w: Talk; a: Player } => {
-    const w = new Talk(), a = w.join('p-anna');
+    const w = new Talk(), a = comesOut(w);
     a.put(BLADE.at, BLADE.height);
     w.run(1);
     return { w, a };
@@ -302,7 +400,7 @@ describe('Above the Grass', () => {
 
   it('is standing on top of it for half a second, for each kind', () => {
     for (const kind of ANT_KIND_IDS) {
-      const w = new Talk({ bornAs: kind === 'flyer' ? 1 : 0 }), a = w.join('p-anna', kind);
+      const w = new Talk({ bornAs: kind === 'flyer' ? 1 : 0 }), a = comesOut(w, kind);
       a.put(top, high);
       w.run(0.4);
       expect(a.finished('above-the-grass')).toEqual([]);
@@ -324,7 +422,7 @@ describe('Above the Grass', () => {
   });
 
   it('is not half way up, nor beside it, nor in the air over it', () => {
-    const w = new Talk({ bornAs: 1 }), a = w.join('p-anna', 'flyer');
+    const w = new Talk({ bornAs: 1 }), a = comesOut(w, 'flyer');
     for (const [at, height, mode] of [[top, high - BLADE.tall / 2, 'surface'], [top, high - BLADE.tall, 'surface'], [beside(top, 4), high, 'surface'], [top, high, 'air'], [top, high + 5, 'surface'], [top, high, 'water']] as const) {
       a.put(at, height, mode);
       w.run(3);

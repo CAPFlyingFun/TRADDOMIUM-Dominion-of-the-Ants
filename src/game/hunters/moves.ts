@@ -80,6 +80,8 @@ const WAITS = 0.55;
 /** Breathing twice as deep it breathes so many times as fast besides. */
 const PANTS = 26;
 const NO_SWING = [0, 0, 0] as const;
+/** cm at the size of its plan: one that swings its body so far to and fro (`SWINGS`) is a blur. */
+const BLURS = 0.12;
 const SALT = 0x51e7;
 
 /** A whole number for a name. */
@@ -139,6 +141,11 @@ export class Moves {
     this.self = { clock: own[0] * 20, come: 0, breath: 0, left: 0, up: 0, far: Infinity, sees: false, speed: 0, cycle: 0, going: 0, own, falls: own[1] < 0.5 ? 1 : -1 };
     this.breathed = own[3];
     this.reach = Math.max(REACH * kind.long, ...kind.legs.map(({ hip: [x, , z], long: [a, b, c] }) => Math.hypot(x, z) + a + b + c));
+  }
+
+  /** It throws itself about on its feet so wildly that nobody can tell any more where it is: then jaws find no place on it. */
+  get isBlurred(): boolean {
+    return this.now[SWINGS] > BLURS;
   }
 
   /** It hasn't been moved for a while: next time everything is where it belongs at once. */

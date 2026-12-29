@@ -10,6 +10,9 @@
  * THEY ARE THERE FOR EACH OTHER AS WELL. Whoever says who is about (`MindsFrame.all`) needn't speak of them: each of them notices the others as it notices everybody, and a blow that lands on one of them is felt here at once (`Wounds.struck`).
  * They live as far round her as any wild animal stirs, and what they do to each other out there they do whether anybody looks or not.
  *
+ * THOSE THAT BELONG TO SOMEBODY (`companions/`) are among them, and fight and are hurt like the others. But whoever walks them says who of them is here and where each begins (`MindsOptions.own`): no distance and no crowd sends one away, and one that
+ * has no health left lies there for as long as it is said to be here.
+ *
  * One list says where all of them are (`moved`, for `HunterBodies.update`), one whom somebody has to be kept from (`threats`), and three what they have done in this frame, for the host: `blows`, who of them has been brought down by another
  * (`fallen`) and which small animal has been caught (`taken`). They are the same lists every time.
  *
@@ -40,6 +43,8 @@ export interface MindsOptions {
   readonly isWatched?: (name: string) => boolean;
   /** Is everything there that lies near a place? Left out: it always is. */
   readonly isLaidOut?: IsLaidOut;
+  /** Those that belong to somebody and are here just now (`HunterSeat.serves`). Asked in every frame: whoever is in it for the first time gets a mind of its own, by its very seat, and whoever isn't in it any more is gone. Left out: nobody does. */
+  readonly own?: () => readonly HunterSeat[];
   /** The web one of them lives in, by its name, if its kind lives in one (`hunts` in `data/habits.json`). It is there as long as that is, and gone when that goes to sleep. Null: there is none just now. Left out: nobody has one. */
   readonly lodge?: (name: string) => Lodge | null;
   /** How many of a kind may think at once, when the nearest of them are so far off, cm, nearest first (`wildlife/budget.ts`). Asked whenever it is asked who lives there. Left out: all of them. */
@@ -81,6 +86,8 @@ const TURNS = 8;
 const COMES = 3;
 /** One that thinks already counts as so much nearer than it is, or two that are equally far off would take turns. */
 const KEEPS = 0.85;
+
+const NOBODY: readonly HunterSeat[] = Object.freeze([]);
 
 interface One {
   readonly mind: Mind;
@@ -135,6 +142,7 @@ export class Minds {
     this.since += dt;
     this.seconds += dt;
     if (this.asked === null || this.since > ASKS || Math.hypot(this.asked.wx - at.wx, this.asked.wz - at.wz) > GOES) this.asks(at, left);
+    this.owns(left);
     folk.length = 0;
     for (const who of all) folk.push(who);
     // Those who haven't got up yet nobody can notice.
@@ -148,7 +156,7 @@ export class Minds {
     let come = COMES;
     for (const [name, one] of this.all) {
       const { mind, wounds } = one, { at: there } = mind.moved, far = Math.hypot(there.wx - at.wx, there.wz - at.wz);
-      if (far > FORGOTTEN || this.hasLostItsWeb(mind)) {
+      if ((far > FORGOTTEN && mind.seat.serves === undefined) || this.hasLostItsWeb(mind)) {
         this.letsGo(name, mind);
         continue;
       }
@@ -236,14 +244,23 @@ export class Minds {
     this.asked = at;
     this.since = 0;
     const come = this.options.seats(at, LIVES).filter(({ name }) => !this.all.has(name)).map((seat) => this.lodged(seat)).filter((seat) => seat !== null).map((seat) => ({ seat, has: left(seat.name), far: Math.hypot(seat.at.wx - at.wx, seat.at.wz - at.wz) })).filter(({ has, far }) => has > 0 && far <= LIVES);
-    for (const { seat, has } of [...this.roomFor(at, come)].sort((a, b) => a.far - b.far)) {
-      const mind = mindOf(this.woken(seat)), { name, species } = seat, { moved: { at: there, height, forward }, going, long, strength } = mind;
-      this.made += 1;
-      this.all.set(name, {
-        mind, wounds: new Wounds(mind, has), isNear: false, isNew: true, waits: 0, turn: this.made,
-        self: { name, what: species, at: there, height, going, faces: forward, length: long, counts: strength, flies: false, hangsOn: null, standsOn: null },
-      });
-    }
+    for (const { seat, has } of [...this.roomFor(at, come)].sort((a, b) => a.far - b.far)) this.wakes(this.woken(seat), has);
+  }
+
+  /** Those that belong to somebody come and go as whoever walks them says. */
+  private owns(left: MindsFrame['left']): void {
+    const { all, options: { own } } = this, here = own?.() ?? NOBODY;
+    for (const [name, { mind: { seat } }] of all) if (seat.serves !== undefined && !here.includes(seat)) all.delete(name);
+    for (const seat of here) if (!all.has(seat.name)) this.wakes(seat, left(seat.name));
+  }
+
+  private wakes(seat: HunterSeat, has: number): void {
+    const mind = mindOf(seat), { name, species } = seat, { moved: { at, height, forward }, going, long, strength } = mind;
+    this.made += 1;
+    this.all.set(name, {
+      mind, wounds: new Wounds(mind, has), isNear: false, isNew: true, waits: 0, turn: this.made,
+      self: { name, what: species, at, height, going, faces: forward, length: long, counts: strength, flies: false, hangsOn: null, standsOn: null },
+    });
   }
 
   /** Those of the new ones there is room for: the nearest of them and of those that are here already. Whoever has no room any more is forgotten, unless it is after somebody. */
@@ -252,7 +269,7 @@ export class Minds {
     if (room === undefined) return come;
     return HUNTER_KEYS.flatMap((species) => {
       const near: { readonly far: number; readonly name: string; readonly one: T | null }[] = [];
-      for (const [name, { mind }] of all) if (mind.moved.species === species) near.push({ far: mind.isCalm ? KEEPS * away(mind.moved.at) : 0, name, one: null });
+      for (const [name, { mind }] of all) if (mind.moved.species === species && mind.seat.serves === undefined) near.push({ far: mind.isCalm ? KEEPS * away(mind.moved.at) : 0, name, one: null });
       for (const one of come) if (one.seat.species === species) near.push({ far: away(one.seat.at), name: one.seat.name, one });
       near.sort((a, b) => a.far - b.far);
       const many = room(species, near.map(({ far }) => far));
@@ -264,6 +281,12 @@ export class Minds {
   /** The mind of this one, or null: it isn't near. */
   find(name: string): Mind | null {
     return this.all.get(name)?.mind ?? null;
+  }
+
+  /** This one as the others see it, or null: it isn't here, or it is no more. */
+  seen(name: string): Somebody | null {
+    const one = this.all.get(name);
+    return one === undefined || one.isNew || one.mind.isDead ? null : one.self;
   }
 
   /** Does it go by everything that lies there? Then so do its feet. */

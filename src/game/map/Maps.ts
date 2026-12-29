@@ -46,6 +46,8 @@ export interface MapsOptions {
   readonly offers: () => Iterable<Offer>;
   /** The middle of the tree, stone or stick she is on, or null. */
   readonly on: () => WorldPoint | null;
+  /** Which one of a wild animal's seat that is now (`wild/`), or undefined: it is no wild animal. */
+  readonly which?: (name: string) => number | undefined;
   /** Is there anything left of this food or water? */
   readonly has: (name: string) => boolean;
   readonly neighbours: () => readonly Neighbour[];

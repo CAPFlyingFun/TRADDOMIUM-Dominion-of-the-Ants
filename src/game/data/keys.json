@@ -19,6 +19,7 @@
   "slower": ["KeyZ"],
   "cruise": ["KeyL"],
   "map": ["KeyM"],
+  "chat": ["Enter"],
   "menu": ["Escape"],
   "slot-1": ["Digit1"],
   "slot-2": ["Digit2", "KeyH"],

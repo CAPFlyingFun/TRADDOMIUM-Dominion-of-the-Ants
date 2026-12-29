@@ -19,6 +19,8 @@ studies/wild-deal.ts     the wild ones by their levels: what a level comes to, h
 studies/first-days.ts    what somebody meets in an easy region at level 1, 10 and 25, played out with real animals from there
 studies/hunters.ts       the animals that fight back against ants, with the game's own minds, legs, breath and bites (hunters-arena.ts): who wins, how long it takes, who gets away. Run it when a number in src/game/data/hunters.json is changed, for that one alone with its name behind it
 studies/webs.ts          caught in a black widow's web: who gets out of it, how, and with whose help, and who wins against her there. Real webs, the spider's own mind. Run it when `snare` in src/game/data/webs.json or the black widow's numbers in hunters.json are changed
+studies/webs-others.ts   the other spiders in their webs, each by her name: `npx vite-node balance/studies/webs-others.ts orb-weaver`. Who gets out, how soon the first bite can come, who drives her off, and what she is worth. Run it when her numbers in hunters.json are changed
+studies/tame.ts          winning animals over in peace, played out with the game's own meals, flies and minds: how long it takes by level, what goes wrong, and where the time goes. Run it when src/game/data/tame.json, or `gifts` in habits.json, are changed
 results/                 the answers, .json and .csv
 REPORT.md                what they mean
 ```

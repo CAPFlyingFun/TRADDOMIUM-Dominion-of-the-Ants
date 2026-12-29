@@ -5,6 +5,8 @@
  *   THE SIGN BEFORE SHE COMES (`rocks`): she throws herself to and fro on her eight feet, away from the web and back against it, so hard that all of it swings. On the ground, where there is nothing to swing, she bounces up and down just the same.
  *   ON HER WEB SHE IS QUICK (`runs`): along a spoke, her feet close to one line, and her abdomen doesn't sway. On the ground she feels her way.
  *   WHAT HANGS IN HER WEB SHE WRAPS (`wraps`). She stands over it and bends her abdomen in under her until its end is right above it, her third legs turn it round, and with the last two she draws the silk out of herself and lays it over it, one and then the other.
+ *   THE SIGN BEFORE HER BITE (`rears`): she gets up high in front, throws her first two pairs of legs wide open over whoever is there, and opens her jaws.
+ *   OUT OF HER WEB SHE HANGS ON A THREAD (`hangs`), head down, her legs stretched out along her before and behind, and one of the last on the thread: as thin as she can be, like a twig that has caught there.
  *
  * Pure.
  */
@@ -183,6 +185,44 @@ const ACTS: Acts = {
       const a = (beats + side * 0.25) * Math.PI * 2, out = 0.5 - 0.5 * Math.cos(a);
       want.free(i, side * (0.14 + 0.28 * out), 0.27 + 0.24 * out + 0.19 * Math.sin(a) - HIGH * on, -0.2 - 0.36 * out + 0.2 * Math.sin(a));
       want.steep(i, 0.5);
+    });
+  },
+
+  rears(want, m, self) {
+    const { v } = want, t = m.along, on = hold(0, 0.3, 0.97, 1.2, t), quivers = on * swing(self.clock, 5.5, self.own[2]);
+    want.ease = 0.07;
+    v[RISE] = 0.16 * on;
+    v[AHEAD] = -0.04 * on;
+    v[NOD] = 0.42 * on;
+    v[REAR] = -0.2 * on;
+    v[GAPE] = 0.62 * ramp(0.2, 0.6, t);
+    v[FANGS] = 0.85 * ramp(0.25, 0.7, t);
+    v[PALPS] = 0.45 * on;
+    v[PALPS_WIDE] = 0.6 * on;
+    v[BREATH] = 0.03;
+    // Wide open over whoever is before her. The third and the last hold her.
+    pair(0, (i, side) => want.free(i, side * mix(0.7, 1.12, on), mix(0.2, 1.25, on) + 0.06 * quivers, mix(2.1, 1.75, on) + 0.05 * side * quivers));
+    pair(1, (i, side) => want.free(i, side * mix(1.1, 1.75, on), mix(0.15, 0.78, on) + 0.05 * quivers, mix(1.5, 0.95, on)));
+    pair(3, (i, side) => want.place(i, side, 0.05, 0.12, 0.12));
+    faces(want, self, 0.2, 0.2);
+  },
+
+  hangs(want, m, self) {
+    const { v } = want, goes = Math.min(1, m.speed / 20);
+    want.calm = true;
+    want.ease = 0.12;
+    v[RISE] = 0.02;
+    v[NOD] = 0.02 * swing(self.clock, 0.37, self.own[3]);
+    v[TILT] = 0.05 * swing(self.clock, 0.23, self.own[4]);
+    v[REAR] = 0.05;
+    v[BREATH] = 0.02;
+    // On her way down she holds them out a little, and there she lays them along her: the first two pairs straight ahead, the third back beside her, and one of the last keeps hold of the thread she hangs by.
+    pair(0, (i, side) => want.free(i, side * mix(0.2, 0.75, goes), mix(0.16, 0.3, goes), mix(3.2, 2.7, goes)));
+    pair(1, (i, side) => want.free(i, side * mix(0.4, 1.35, goes), mix(0.13, 0.3, goes), mix(2.95, 2.1, goes)));
+    pair(2, (i, side) => want.free(i, side * mix(0.46, 0.95, goes), 0.12, mix(-0.86, -0.4, goes)));
+    pair(3, (i, side) => {
+      const holds = side === self.falls;
+      want.free(i, side * (holds ? 0.07 : mix(0.34, 0.9, goes)), holds ? 0.3 : 0.2, holds ? -2.05 : mix(-1.95, -1.5, goes));
     });
   },
 

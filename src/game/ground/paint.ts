@@ -263,16 +263,28 @@ export class GroundPaint {
   }
 }
 
-/** Leaves out what lies in one of the holes: for whoever knows the height of a point as `vWorldY`. */
+/** So far out from the edge of a hole the ground crumbles away: this many cm, and no more than such a share of half the hole's width. The wall of what was dug lies right under it there (`UNDER` in `nest/skin.ts`). */
+const CRUMBLES = 0.38, NARROW = 0.13;
+/** So far out at the most it crumbles away round a hole so wide, cm. */
+export const crumbles = (radius: number): number => Math.min(CRUMBLES, NARROW * radius);
+
+/**
+ * Leaves out what lies in one of the holes: for whoever knows the height of a point as `vWorldY`.
+ *
+ * NOTHING OF THE GROUND STANDS OUT OVER A HOLE. Up to v3.0.89 its edge crumbled inward, up to a centimetre and wherever a noise was bright, so that two to three square centimetres of ground stood
+ * in every opening of a nest in flecks, with nothing under them (Joshua, 2026-12-29: "is the opening of the nest have an invisible door as some rocks were floating…?").
+ */
 export const HOLES = /* glsl */ `
         for (int i = 0; i < ${HOLES_MOST}; i++) {
           if (uHoleFrom[i].w == 0.0) continue;
           vec3 from = vec3(vGroundXZ.x, vWorldY, vGroundXZ.y) - uHoleFrom[i].xyz;
-          float wide = length(from - uHoleAlong[i] * clamp(dot(from, uHoleAlong[i]) / dot(uHoleAlong[i], uHoleAlong[i]), 0.0, 1.0));
-          if (wide > uHoleFrom[i].w) continue;
-          // The rim crumbles: no clean line between the ground and what is under it.
+          float past = length(from - uHoleAlong[i] * clamp(dot(from, uHoleAlong[i]) / dot(uHoleAlong[i], uHoleAlong[i]), 0.0, 1.0)) - uHoleFrom[i].w, crumbles = min(${f(CRUMBLES)}, ${f(NARROW)} * uHoleFrom[i].w);
+          if (past > crumbles) continue;
+          if (past < 0.0) discard;
+          // Its underside ends there, whole: from under it nobody looks through a crumbled edge.
+          if (!gl_FrontFacing) continue;
+          // And from above there is no clean line between the ground and what is under it.
           vec4 crumbs = textureLod(uTiles, vec3(from.xz / 2.9, FINE_SOIL), 1.0), clods = textureLod(uTiles, vec3(from.zx / 8.7, MID_SOIL), 1.0);
-          // From under it they would hang in the air: there it ends where the wall does.
-          if (!gl_FrontFacing || wide < uHoleFrom[i].w - min(0.95, 0.33 * uHoleFrom[i].w) * smoothstep(0.25, 0.85, 0.55 * crumbs.b + 0.45 * clods.b)) discard;
+          if (past < crumbles * smoothstep(0.25, 0.85, 0.55 * crumbs.b + 0.45 * clods.b)) discard;
         }`.replace('FINE_SOIL', f(LAYER.fineSoil)).replace('MID_SOIL', f(LAYER.midSoil));
 export const HOLES_HEAD = `uniform vec4 uHoleFrom[${HOLES_MOST}];\nuniform vec3 uHoleAlong[${HOLES_MOST}];`;

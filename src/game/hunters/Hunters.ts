@@ -21,6 +21,7 @@ import { unpackLine, type CarcassState } from '../harvest/carcass';
 import { PARTS } from '../harvest/parts';
 import { insectParts } from '../life/names';
 import { HARVEST, HUNTER_LOOK } from '../settings';
+import { isOwnName } from '../tame/contract';
 import { copy, normalize, set, v3, type Vec3 } from '../vec';
 import type { Web } from '../webs/contract';
 import type { FrameRoom } from '../wildlife/budget';
@@ -43,6 +44,8 @@ export interface HuntersOptions {
   readonly groundAt: (at: WorldPoint) => number;
   /** How many dots tall one so long comes out so far from the eye, cm. */
   readonly dotsAt: (length: number, distance: number) => number;
+  /** By what name the lot of its skin was thrown: one that somebody has won over goes by another name since, and keeps the skin it had. Left out: by its own. */
+  readonly skinOf?: (name: string) => string;
   /** Others whose shapes and skins these wear as well. They stay theirs, and are made once for both. Left out: they have their own. */
   readonly like?: Hunters;
   /** May anything of a ball there, its radius in cm, be in the picture? Left out: all of it is. */
@@ -164,7 +167,7 @@ export class Hunters implements HunterBodies {
       this.workshop.want(key);
       return null;
     }
-    const drawn = new Drawn(made.shapes, made.skins.make(ownSkin(name), left), made.rest, rig, reach, left === null ? null : made.skins.shade(left));
+    const drawn = new Drawn(made.shapes, made.skins.make(ownSkin(this.options.skinOf?.(name) ?? name), left), made.rest, rig, reach, left === null ? null : made.skins.shade(left));
     this.group.add(drawn.mesh);
     return drawn;
   }
@@ -399,10 +402,10 @@ export class Hunters implements HunterBodies {
 
   // ---- Holding on to one -----------------------------------------------------------------------
 
-  touch(at: WorldPoint, height: number, most: number, only: string | null = null): Touch | null {
+  touch(at: WorldPoint, height: number, most: number, only: string | null = null, hers = false): Touch | null {
     let best: { id: string; place: number; gap: number } | null = null, least = most;
     for (const [id, b] of this.living) {
-      if (only !== null && id !== only) continue;
+      if ((only !== null && id !== only) || (!hers && isOwnName(id)) || b.moves.isBlurred) continue;
       const { frame: { at: p, size }, reach } = b.moves;
       if (Math.hypot(p.x - at.wx, p.y - height, p.z - at.wz) > reach * size + least) continue;
       const laid = this.placesNow(b);

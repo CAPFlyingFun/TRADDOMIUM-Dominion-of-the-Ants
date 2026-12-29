@@ -34,7 +34,7 @@ const ACTS = {
   cane: ['stands', 'walks', 'watches', 'creeps', 'flattens', 'darts', 'grabs', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   mimic: ['stands', 'walks', 'watches', 'creeps', 'crouches', 'lunges', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   widow: ['stands', 'walks', 'watches', 'drums', 'lunges', 'bites', 'hangs', 'combs', 'throws', 'wraps', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
-  orb: ['stands', 'walks', 'watches', 'sits', 'rocks', 'runs', 'wraps', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  orb: ['stands', 'walks', 'watches', 'sits', 'rocks', 'runs', 'wraps', 'rears', 'bites', 'hangs', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   cellar: ['stands', 'walks', 'watches', 'hangs', 'whirls', 'throws', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
 };
 const moments = flag('at', '0.05,0.25,0.5,0.75,1').split(',').map(Number), views = flag('from', 'side,front,ant').split(','), [wide, high] = flag('size', '420x300').split('x').map(Number);

@@ -10,6 +10,7 @@
 import type { WorldPoint } from '../../engine/world/coords';
 import type { SurfaceHit } from '../ground/surface';
 import { set, v3 } from '../vec';
+import type { Footways } from './footways';
 import { Hollow } from './hollow';
 import { moundOver, planNest, type NestPlan } from './plan';
 
@@ -17,6 +18,8 @@ import { moundOver, planNest, type NestPlan } from './plan';
 export const LIP = 0.8;
 /** cm of soil that is certainly over the hollow this deep: no need to ask how high the ground is. */
 const DEEP = 6;
+/** cm round the middle of a mouth, and past its rim: farther off the ground is whole. */
+const ROUND = 8;
 
 const n = v3();
 
@@ -27,6 +30,8 @@ export class Nest {
   base = 0;
   /** How widely the rim of its mouths is rounded, cm. */
   readonly lip: number;
+  /** Where one can walk in it (`footwaysOf`). Null: nobody has asked yet. */
+  footways: Footways | null = null;
 
   /** `plan`: laid out already, as a worm's tunnel is (`fight/tunnel.ts`), which has no mound. */
   constructor(readonly at: WorldPoint, readonly design: number, seed: number, faces: number, plan: NestPlan = planNest(design, seed, faces)) {
@@ -49,6 +54,13 @@ export class Nest {
   /** How far a point is outside the hollow, cm: negative in it. */
   outside(wx: number, height: number, wz: number): number {
     return this.hollow.distance(wx - this.at.wx, height - this.base, wz - this.at.wz, n);
+  }
+
+  /** How far it still is from a place on the ground to where a mouth begins to cut it away, cm. Less than nothing: that is on its rim, or over the hole. Far from every mouth: Infinity. `ground` is the ground's height there. */
+  whole(wx: number, wz: number, ground: number): number {
+    const x = wx - this.at.wx, z = wz - this.at.wz;
+    for (const { at, radius } of this.plan.mouths) if (Math.abs(x - at.x) < radius + ROUND && Math.abs(z - at.z) < radius + ROUND) return this.outside(wx, ground, wz) - this.lip;
+    return Infinity;
   }
 
   /** Is this point in the hollow, with the ground over it? `ground` is the ground's height there. */

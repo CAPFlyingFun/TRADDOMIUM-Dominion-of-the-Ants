@@ -264,8 +264,8 @@ describe('eating and drinking', () => {
     expect(a.link.life).toMatchObject({ level: 1, xp: 75, firsts: ['drink:dew'] });
     a.link.ask({ ask: 'eat', from: 'n:0' });
     await room.run(700);
-    // What the store has is no find.
-    expect(a.link.life).toMatchObject({ level: 2, xp: 10 });
+    // What the store has is no find for Wild Sweetness. But she began without the tutorial anthill, and it is her first meal at home: 35 for the taste and 20 for Help Yourself (v3.0.92).
+    expect(a.link.life).toMatchObject({ level: 2, xp: 30 });
     expect(a.link.life.firsts).toEqual(['drink:dew', 'eat:honeydew']);
   });
 
@@ -293,7 +293,7 @@ describe('growing', () => {
 });
 
 describe('dying', () => {
-  it('at every stage: what she carried lies where she fell, and she wakes at home with all she had grown', async () => {
+  it('at every stage: what she carried falls where she fell, and she wakes at home with all she had grown', async () => {
     for (const { from } of STAGES) {
       const [room, a, b] = await two(from), heard = hear(b);
       a.drive.push = 1;
@@ -308,8 +308,13 @@ describe('dying', () => {
       Object.assign(lifeOf(room, 'p-anna'), { level: 2, xp: 80, health: 0.0001, food: 0, crop: [{ kind: 'water', amount: 0.1 }] });
       await room.run(500);
       expect(a.link.life).toMatchObject({ health: 0, level: 2, xp: expect.closeTo(72), crop: [] });
-      const lies = readSpotOut(b.link.things.get(thing)!.at!);
-      expect(Math.hypot(lies.at.x - fell.wx, lies.at.z - fell.wz)).toBeLessThan(0.1);
+      // It falls out of her jaws as anything does that is let go of (`carry/fall.ts`): the host says from where, which is a little before her, and that it falls; where it comes to rest her phone says, which knows the ground.
+      const state = b.link.things.get(thing)!, lies = readSpotOut(state.at!);
+      expect(Math.hypot(lies.at.x - fell.wx, lies.at.z - fell.wz)).toBeLessThan(2.5);
+      expect(Math.abs(lies.at.y - a.body!.height)).toBeLessThan(1.5);
+      expect(state.goes).toEqual([0, 0, 0]);
+      // And everybody has the same of it.
+      expect(a.link.things.get(thing)).toEqual(state);
       // Whatever a dead ant asks for or says of herself goes nowhere.
       a.link.ask({ ask: 'drink', from: DEW });
       a.link.grab(thing, HOLD);

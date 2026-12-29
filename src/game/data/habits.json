@@ -46,6 +46,15 @@
     "lazes": [3, "times as long it sits in one place when it isn't hungry"]
   },
 
+  "gifts": {
+    "says": "Somebody brings one of them something it likes, to win it over (tame.json). The same for every kind that can be won over",
+    "gently": [5.5, "cm/s. Whoever comes faster than this is no friend, whatever she brings. A Scout's pace is 5"],
+    "near": [3, "cm from its middle, for one of the mean size. Whoever comes nearer than this faster than that startles it"],
+    "still": [1, "cm/s. So still she has to keep as long as it eats out of her mouth, or that startles it. She goes the last bit to it as slowly as nears in tame.json says, which has to be less than this"],
+    "lingers": [0.5, "s. So much longer than a meal takes it waits to hear how that went"],
+    "faces": [4, "radians a second. So quickly a fly turns to her"]
+  },
+
   "kinds": {
     "spider.jumping": {
       "says": "She sees better than anybody of her size and stalks what she sees, by day",
@@ -441,17 +450,110 @@
         "rounds": [3, "cm. Whoever is this near to her is round her"]
       },
       "hunts": ["web", "Threads down to the ground with glue at their lowest end. They tear off when somebody walks into one, and pull her up"]
+    },
+
+    "spider.orb": {
+      "says": "The orb weaver sits head down in the middle of her wheel, by day and by night. Whoever keeps out of it has nothing to fear. It is the garden spider of Hawaii, Argiope appensa. All her numbers are guesses where no source is named",
+      "aggression": [0.03, "0 to 1. So likely she goes for somebody who only passes by, when nothing speaks for it or against it. It is decided once for a whole meeting"],
+      "startles": [1, "times as big as she is she seems to small animals when she comes near them. The faster she comes, the bigger"],
+      "hunger": {
+        "lasts": [540, "min of the world. So long after a full meal she is starving: three days of the game. In a wheel there is nothing to do but wait, and she is made for that. A guess"],
+        "seeks": [0.3, "0 full to 1 starving. From here on she is hungry. She needn't go looking: it comes to her web"],
+        "risks": [0.95, "And from here on she takes risks she would not take otherwise"],
+        "fills": [1, "of her hunger takes away one as long as herself. Half as long, a quarter of that"],
+        "takes": [120, "s over a full meal, and over a small one less"]
+      },
+      "eats": {
+        "fly": [1, "What flies is what her wheel is for (fliers in the workbook)"],
+        "bee": [0.7, "A guess"],
+        "butterfly": [0.7, "Most of them come loose again and leave her their scales. A guess"],
+        "ant-winged": [0.6, "Her webs catch the winged ones of ants (Friend or Foe? Orb-Weaver Spiders Inhabiting Ant-Acacias Capture Both Herbivorous Insects and Acacia Ant Alates). How gladly she takes them is a guess"],
+        "ant-queen": [0.6, "As with the winged ones"],
+        "ladybug": [0.4, "A guess"],
+        "hopper": [0.6, "What jumps lands in it as well. A guess"],
+        "dragonfly": [0.6, "A guess"],
+        "ant": [0.3, "One that has fallen into it. Ants bite back. A guess"],
+        "aphid": [0.1, "Hardly worth the way. A guess"]
+      },
+      "notices": {
+        "sees": [3, "cm. She sees little more than light and dark"],
+        "aside": [1, "Of that so much beside and behind her"],
+        "still": [0.2, "And so much of it when somebody keeps still"],
+        "dark": [1, "She goes by what shakes, and that by night as well as by day"],
+        "feels": [2.4, "cm. So near she notices anybody. What touches her web she feels wherever it is"]
+      },
+      "territory": {
+        "roams": [8, "cm. So far round her own place she goes about: she stays in her web"],
+        "suffers": [12, "cm. Nearer to her own place than this she suffers none of her own kind and nobody who could eat her young, hungry or not"]
+      },
+      "follows": {
+        "leash": [30, "cm. Farther from her own place than this she goes for nobody"],
+        "patience": [5, "s. She follows nobody who has got out of her web"]
+      },
+      "defends": {
+        "warns": [true, "She shakes all of her web, so that she blurs (Argiope on Wikipedia: it pumps its web for up to half a minute, or drops off it)"],
+        "fights": [0.35, "0 to 1. So likely she fights back when she is bitten"],
+        "runs": [0.65, "0 to 1. And so likely she shakes her web instead, whole as she is, and lets herself down on a thread when that is no good"],
+        "hurt": [0.45, "of her health. With so little left she gets away"],
+        "crowd": [2, "times what she counts for herself. When those round her count for more they drive her off"],
+        "rounds": [3.6, "cm. Whoever is this near to her is round her"]
+      },
+      "hunts": ["web", "A wheel with spokes and a sticky spiral, between stems. What flies into it stays there"]
+    },
+    "spider.cellar": {
+      "says": "The cellar spider hangs in loose threads under overhangs and between rocks, and is about by night. Whoever touches her web makes her whirl. She throws silk from a way off and bites only then, and she goes into the webs of other spiders and eats them (Pholcus phalangioides on Wikipedia). All her numbers are guesses where no source is named",
+      "aggression": [0.03, "0 to 1. So likely she goes for somebody who only passes by, when nothing speaks for it or against it. It is decided once for a whole meeting"],
+      "startles": [0.6, "times as big as she is she seems to small animals when she comes near them. The faster she comes, the bigger"],
+      "hunger": {
+        "lasts": [300, "min of the world. So long after a full meal she is starving. A guess"],
+        "seeks": [0.3, "0 full to 1 starving. From here on she is hungry. She needn't go looking: it comes to her web"],
+        "risks": [0.95, "And from here on she takes risks she would not take otherwise"],
+        "fills": [1, "of her hunger takes away one as long as herself. Half as long, a quarter of that"],
+        "takes": [110, "s over a full meal, and over a small one less"]
+      },
+      "eats": {
+        "spider.antmimic": [1, "She goes into the webs and to the lairs of other spiders and eats who comes (Pholcus phalangioides on Wikipedia). The small ones are what she likes best, and this one is as small as she is"],
+        "spider.jumping": [0.6, "A young one, no bigger than she is"],
+        "spider": [0.2, "A bigger one only when it is in trouble: so seldom. A guess"],
+        "fly": [0.8, "What blunders into her threads. A guess"],
+        "ant": [0.6, "One that has got a leg into a loop. She throws silk from out of its reach. A guess"],
+        "termite": [0.6, "A guess"],
+        "ant-winged": [0.5, "A guess"],
+        "ant-queen": [0.4, "A guess"],
+        "roach": [0.4, "A young one. A guess"],
+        "hopper": [0.3, "A guess"],
+        "aphid": [0.3, "A guess"],
+        "beetle": [0.2, "Too hard for her short fangs, mostly. A guess"]
+      },
+      "notices": {
+        "sees": [2, "cm. She sees little more than light and dark"],
+        "aside": [1, "Of that so much beside and behind her"],
+        "still": [0.2, "And so much of it when somebody keeps still"],
+        "dark": [1, "She goes by what shakes, and that by night as well as by day"],
+        "feels": [1.8, "cm. So near she notices anybody. What touches her web she feels wherever it is"]
+      },
+      "territory": {
+        "roams": [6, "cm. So far round her own place she goes about: she stays in her web"],
+        "suffers": [8, "cm. Nearer to her own place than this she suffers none of her own kind and nobody who could eat her young, hungry or not"]
+      },
+      "follows": {
+        "leash": [22, "cm. Farther from her own place than this she goes for nobody"],
+        "patience": [5, "s. She follows nobody who has got out of her web"]
+      },
+      "defends": {
+        "warns": [true, "She whirls, so that she blurs (Pholcus on Wikipedia: against a spider that hunts her she whirls for a long time)"],
+        "fights": [0.25, "0 to 1. So likely she fights back when she is bitten"],
+        "runs": [0.75, "0 to 1. And so likely she whirls instead, whole as she is, and keeps still and out of it when that is no good"],
+        "hurt": [0.5, "of her health. With so little left she gets away"],
+        "crowd": [2, "times what she counts for herself. When those round her count for more they drive her off"],
+        "rounds": [2.4, "cm. Whoever is this near to her is round her"]
+      },
+      "hunts": ["web", "Loose dry threads under an overhang. Whoever goes on among them gets a leg into a loop, and then she throws silk"]
     }
   },
 
   "later": {
     "says": "Of animals that are still to come, only what a source says about ants. A key without a dot is a whole group of the workbook. The antlion, the lynx spider and the phorid fly are not in the workbook yet and so have no id to stand here by",
-    "spider.orb": {
-      "eats": {
-        "ant-winged": [0.6, "Her webs catch the winged ones of ants (Friend or Foe? Orb-Weaver Spiders Inhabiting Ant-Acacias Capture Both Herbivorous Insects and Acacia Ant Alates). How gladly she takes them is a guess"]
-      },
-      "hunts": ["web", "A wheel with spokes and a spiral, between stems"]
-    },
     "dragonfly.skimmer": {
       "eats": {
         "ant-winged": [0.5, "Filmed (Dragonflies catching ants during their nuptial flight), no study found. How gladly is a guess"]

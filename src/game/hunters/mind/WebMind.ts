@@ -1,5 +1,5 @@
 /**
- * ONE WHO HUNTS WITH A WEB: the black widow to begin with. The orb weaver and the cellar spider are to go by this file as well, with numbers of their own.
+ * ONE WHO HUNTS WITH A WEB: the black widow, and the orb weaver in her wheel. All of it is told of the widow here. Where another one goes about it in a way of her own, that is a number of hers or an act (`WebWays` in `numbers.ts`).
  *
  *   SHE SITS        in her tent by day, and out under her web by night (`seatsIn.ts`). Whoever passes near the web, or under it, and touches nothing has nothing to fear. She sees next to nothing
  *   SHE FEELS       what shakes her threads (`Stirs.ts`), and by that alone she knows of anybody. A little makes her turn and listen, a lot makes her come, the hungrier she is the sooner. Whoever is too strong for her, or in too much company,
@@ -13,6 +13,9 @@
  *                   gets away
  *   SHE MENDS IT    by night, one thread after another. Which one it is just now says the web's own book (`webs/state.ts`), whether anybody looks or not. Whoever looks sees her at it: she works at its one end and then at the other, with her last
  *                   legs, and where it belongs on the ground she lets herself down to fasten it there
+ *   SHE IS FRIGHTENED  by somebody big right beside her, by whoever bites her for the first time, and by whoever shakes her web and is too strong for her. The orb weaver throws herself about on her feet then, so that all of her wheel swings and
+ *                   nobody can tell any more where she is (`scares`), and whoever has bitten her and is right beside her is knocked away. That takes her breath. When it is no good, for she is bitten once more, badly hurt or has too many round her, she lets herself down on a thread of her own (`down`), hangs
+ *                   there for a while and climbs back up. Bitten there again and again she lets go and falls
  *   ON THE GROUND   she is only when there was nothing left for her to hold on to. There she is slow and wants back, up the nearest thread that leads there. Only whoever bites her or won't let her be has to do with her
  *
  * NOTHING COMES WITHOUT A SIGN here either: `combs` and `drums` both take longer than anybody needs to see them. And whatever lands does so by where everybody is in that moment.
@@ -51,6 +54,14 @@ const DOWN = 9, ASIDE = 2.5, WORSE = 3;
 const HOLD = 0.4;
 /** cm/s at her mean size: a lunge. And of how fast she comes so much when she hangs back. */
 const LUNGES = 4.5, SLOWER = 0.6;
+/** cm at her mean size: so near to somebody she is right over her, and there is nothing to turn to. cm/s: so she draws back for her bite, if her fangs have gone past. */
+const OVER_HER = 0.4, DRAWS_BACK = 1.6;
+/** s: so often she jolts her web while she throws herself about in it, and how hard, 0..1. Bitten once more within so long she has had enough of that. And s until whoever is too near is knocked away by it: up to there it is the sign. */
+const SWINGS = 0.24, QUAKES = 0.5, ENOUGH = 8, KNOCKS = 0.85;
+/** She gets at nobody who is so far over her back, or on the other side of her web: the cosine of how far. */
+const OVERHEAD = 0.75;
+/** cm at her mean size: no nearer to the ground than this she lets herself down. */
+const OFF_THE_GROUND = 2.5;
 /** cm/s²: so she falls, and cm/s: no faster than that. */
 const FALLS = 500, FASTEST = 120;
 /** Of the time until her silk is round somebody so much goes by before it has left her. */
@@ -115,6 +126,10 @@ export class WebMind extends HunterMind<WebNumbers> {
   private driven = 0;
   private beaten = false;
   private scared = false;
+  /** Until when she throws herself about (`age`), and when somebody has bitten her into that last. She has what was hung up in her jaws and is on her way home with it. */
+  private wild_ = 0;
+  private stung = -Infinity;
+  private hauls = false;
   /** Those she has wound up for later who live. s until she tries again to get at one that is dead, for she couldn't. And whom she listens to, by name. */
   private readonly larder = new Set<string>();
   private lean = 0;
@@ -185,11 +200,16 @@ export class WebMind extends HunterMind<WebNumbers> {
   }
 
   protected isBitten(k: Known): void {
-    // Somebody comes after her into her tent. A few of those bites, and she fights again.
-    if (this.hides > 0) this.hides -= this.n.pauses / 3;
-    // From whoever hangs in her web she doesn't get away for a bite.
-    else if (this.aloft && this.heldOf(k.who.name) === null && this.shies(k)) {
-      this.scared = true;
+    // Somebody comes after her into her tent. A few of those bites, and she fights again. On her thread there is nothing left but to let go of it.
+    if (this.hides > 0) {
+      this.hides -= this.n.pauses / 3;
+      if (this.hides <= 0 && this.isOnHerThread) this.slips();
+    }
+    // From whoever hangs in her web she doesn't get away for a bite. And whom she can't get at she can't fight.
+    else if (this.aloft && this.heldOf(k.who.name) === null && (this.shies(k) || (this.n.ways.scares !== undefined && !this.bitesBack(k)))) {
+      if (this.n.ways.scares !== undefined && this.age - this.stung > ENOUGH) this.frightens();
+      else this.scared = true;
+      this.stung = this.age;
       if (this.isSign) this.begins(this.idle);
     }
   }
@@ -209,6 +229,7 @@ export class WebMind extends HunterMind<WebNumbers> {
   protected override get doing(): Doing {
     if (this.meal !== null) return 'eats';
     if (this.hides > 0) return 'flees';
+    if (this.isFrightened || (this.prey === null && this.lasts > 0 && this.act === this.n.ways.scares)) return 'defends';
     if (this.prey !== null) return this.hasReason(this.prey) ? 'defends' : 'hunts';
     if (this.home === null || !this.aloft) return this.after === null ? super.doing : 'defends';
     // One who sits and waits in her web is resting, however hungry she is.
@@ -225,12 +246,18 @@ export class WebMind extends HunterMind<WebNumbers> {
 
   /** The thread she is at work on just now, by its number. Null: on none. */
   get mends(): number | null {
-    return this.job?.isThere === true && this.prey === null && this.act === this.n.ways.winds ? this.job.thread : null;
+    return this.job?.isThere === true && this.prey === null && this.act === this.mending ? this.job.thread : null;
   }
 
   override get nears(): Nears | null {
     const { prey, aloft, quiet, bound } = this;
     return prey === null || !aloft ? null : quiet > 0 ? 'listens' : bound === prey.who.name ? 'comes' : null;
+  }
+
+  /** She stands over somebody and wraps her: nothing else says beforehand that there will be silk round that one. */
+  override get warns(): number | null {
+    const { act, since, lasts, hasDone, prey, n: { ways: { silk }, casts } } = this;
+    return silk.sign !== null || act !== silk.does || this.gave !== 'silk' || hasDone || prey === null ? null : Math.min(1, since / (lasts * casts));
   }
 
   override get spins(): Spun | null {
@@ -260,7 +287,7 @@ export class WebMind extends HunterMind<WebNumbers> {
     }
     if (this.isNew) this.wakes(home);
     if (this.drops >= 0) this.goesDown(dt);
-    else if (this.keepsHold(home) && !this.staggers(dt) && !this.isHung(dt) && !this.getsAway(home, dt) && !this.eats(dt)) {
+    else if (this.keepsHold(home) && !this.staggers(dt) && !this.isHung(dt) && !this.getsAway(home, dt) && !this.isWild(home) && !this.eats(dt)) {
       this.heeds(home);
       if (this.prey !== null) this.goesFor(home, this.prey, dt);
       else {
@@ -328,10 +355,10 @@ export class WebMind extends HunterMind<WebNumbers> {
 
   /** How much somebody calls for her just now. 0: she lets her be. */
   private callOf({ stirs, lodge }: Home, k: Known): number {
-    const { n, size, prey, around: { temper = 1 } } = this, { who: { name, counts }, bored, bit, likes } = k, held = this.heldOf(name), gap = this.gapTo(k), near = 1 / (1 + gap / PICKS.near);
+    const { n, size, prey, around: { temper = 1 } } = this, { who: { name, counts }, bored, likes } = k, held = this.heldOf(name), gap = this.gapTo(k), near = 1 / (1 + gap / PICKS.near);
     if (this.isOn(k)) return 0;
     // Whoever bites her and is within reach, in her web or not.
-    if (bit < REMEMBERS && gap < n.spans * size && this.answers(k)) return 10 * PICKS.angry * near;
+    if (this.bitesBack(k) && gap < n.spans * size) return 10 * PICKS.angry * near;
     if (held === null) return 0;
     if (k === prey) return 10 * near;
     if (bored > 0) return 0;
@@ -342,8 +369,17 @@ export class WebMind extends HunterMind<WebNumbers> {
     // Whether she begins with somebody who can defend herself is the world's to say as well, once for a meeting.
     if (counts > 0 && this.meets(name).lot >= temper) return 0;
     if (this.dares(k)) return much * near;
-    this.hides = Math.max(this.hides, COWERS);
+    if (this.n.ways.scares === undefined) this.hides = Math.max(this.hides, COWERS);
+    else this.frightens();
     return 0;
+  }
+
+  /** That one has bitten her, and will be bitten for it: she fights back, and can get at her. One who throws herself about gets at nobody who is right over her back or on the other side of her web. */
+  private bitesBack(k: Known): boolean {
+    if (!(k.bit < REMEMBERS && this.answers(k))) return false;
+    if (this.n.ways.scares === undefined || !this.aloft) return true;
+    const { who: { at, height, length } } = k, { at: { wx, wz }, height: y, up } = this.tread, dx = at.wx - wx, dy = height + MIDDLE * length - y, dz = at.wz - wz;
+    return Math.abs(dx * up.x + dy * up.y + dz * up.z) < OVERHEAD * Math.hypot(dx, dy, dz);
   }
 
   protected override lets(bored = false): void {
@@ -356,7 +392,7 @@ export class WebMind extends HunterMind<WebNumbers> {
   // ---- To somebody in her web --------------------------------------------------------------------------
 
   private goesFor(home: Home, k: Known, dt: number): void {
-    const { n, size } = this, { name, counts } = k.who, held = this.heldOf(name), gap = this.gapTo(k), isFoe = k.bit < REMEMBERS && this.answers(k);
+    const { n, size } = this, { name, counts } = k.who, held = this.heldOf(name), gap = this.gapTo(k), isFoe = this.bitesBack(k);
     this.eyes = k;
     this.after = name;
     // She is out of it.
@@ -376,7 +412,7 @@ export class WebMind extends HunterMind<WebNumbers> {
     this.hangsBack = false;
     if (n.ways.stirs !== null && !this.hasStirred && held !== null) {
       this.hasStirred = true;
-      this.begins(n.ways.stirs);
+      this.starts(n.ways.stirs);
       return;
     }
     const wound = held?.wound ?? 0, isFull = !this.isHungry && !isFoe && !this.hasReason(k);
@@ -388,7 +424,8 @@ export class WebMind extends HunterMind<WebNumbers> {
     }
     // One throw will do for somebody small. And with none round her any more there is no bite.
     const throws = counts > 0 ? n.silks : 1, isLater = isFull && wound < n.wraps, isWinding = isLater && wound > 0 && this.cast >= throws && n.ways.winds !== n.ways.silk.does;
-    const isSilk = isLater || wound <= 0 || (this.cast < throws && wound < throws * (this.attack('silk').winds ?? 1)), short = isSilk && !isWinding ? n.flings : isWinding || n.ways.bite.nears !== null ? n.keeps : n.strikes;
+    // One who has to stand over somebody for it wraps nobody who isn't in her web.
+    const isSilk = (held !== null || n.ways.silk.away) && (isLater || wound <= 0 || (this.cast < throws && wound < throws * (this.attack('silk').winds ?? 1))), short = isSilk && !isWinding ? n.flings : isWinding || n.ways.bite.nears !== null ? n.keeps : n.strikes;
     if (gap > (short + THERE) * size) {
       const stir = home.stirs.of(name);
       // Nothing comes from there any more. By touch she knows of her anyway, and by her own silk.
@@ -413,8 +450,10 @@ export class WebMind extends HunterMind<WebNumbers> {
       return;
     }
     this.begins(n.ways.rests);
-    if (this.aims(home, k, isSilk && n.ways.silk.away, dt) > FACES || !this.hasBreath(this.attack(isSilk ? 'silk' : 'bite').costs)) return;
-    this.gives(isSilk ? 'silk' : 'bite');
+    // Right over her there is nothing to turn to.
+    if (gap < OVER_HER * size) this.stays(dt);
+    else if (this.aims(home, k, isSilk && n.ways.silk.away, dt) > FACES) return;
+    if (this.hasBreath(this.attack(isSilk ? 'silk' : 'bite').costs)) this.gives(isSilk ? 'silk' : 'bite');
   }
 
   /** She turns her round and round with her last legs, and winds more and more silk about her. */
@@ -523,6 +562,13 @@ export class WebMind extends HunterMind<WebNumbers> {
 
   protected during(dt: number): void {
     const { act, n, size, home, prey: k } = this, { ways } = n;
+    if (act === ways.scares) {
+      this.stays(dt);
+      // All of her web goes with her, to and fro.
+      if (home !== null && this.aloft && Math.floor(this.since / SWINGS) !== Math.floor((this.since - dt) / SWINGS)) this.quakes(home);
+      if (!this.hasDone && this.since >= KNOCKS) this.knocks();
+      return;
+    }
     if (k === null || !this.isThere(k)) {
       // Whoever it was for isn't there any more.
       this.stays(dt);
@@ -530,8 +576,11 @@ export class WebMind extends HunterMind<WebNumbers> {
       return;
     }
     if (this.isSign) {
-      if (this.since < this.lasts - n.fixes) this.aims(home, k, this.gave === 'silk' && ways.silk.away, dt, n.steadies);
-      else this.stays(dt);
+      const gap = this.gapTo(k), isPast = this.gave === 'bite' && ways.bite.nears === null && gap < n.strikes * size;
+      // She is too near for her fangs: she draws back, and has whoever it is before them.
+      if (isPast && home !== null && this.aloft && home.climb.backs(DRAWS_BACK * size, n.turns, dt)) this.clings(home, dt);
+      else if (gap < OVER_HER * size || this.since >= this.lasts - n.fixes) this.stays(dt);
+      else this.aims(home, k, this.gave === 'silk' && ways.silk.away, dt, n.steadies);
     } else if (this.gave === 'bite' && act === ways.bite.nears) this.lunges(home, k, dt);
     else this.stays(dt);
     if (this.hasDone || this.act !== act) return;
@@ -546,6 +595,13 @@ export class WebMind extends HunterMind<WebNumbers> {
         this.bites(k);
       }
     }
+  }
+
+  /** Whoever has bitten her and is that near to her while she throws herself about is knocked away. Not who hangs in her web: that one goes along with it. And nobody who only came to look: she is no danger to those. */
+  private knocks(): void {
+    const { n: { knocks = 0, wary }, size, near, tread: { at } } = this;
+    this.hasDone = true;
+    for (const k of near) if (k.bit < wary && this.gapTo(k) < knocks * size + wideOf(k.who) && this.heldOf(k.who.name) === null) this.strikes(k, 'shake', k.who.at.wx - at.wx, k.who.at.wz - at.wz);
   }
 
   /** Nearer, until she is near enough for her fangs. */
@@ -597,7 +653,7 @@ export class WebMind extends HunterMind<WebNumbers> {
     if (k === null || !this.isThere(k)) return;
     if (what === 'silk') {
       if (this.gapTo(k) < spans * size + wideOf(k.who) && this.spends(this.attack('silk').costs)) this.starts(silk.does);
-    } else if (Math.abs(this.asideOf(k)) < ASKEW && this.gapTo(k) < spans * size && this.spends(this.attack('bite').costs)) this.starts(bite.nears ?? bite.does);
+    } else if ((Math.abs(this.asideOf(k)) < ASKEW || this.gapTo(k) < OVER_HER * size) && this.gapTo(k) < spans * size && this.spends(this.attack('bite').costs)) this.starts(bite.nears ?? bite.does);
   }
 
   private starts(act: Act): void {
@@ -618,10 +674,10 @@ export class WebMind extends HunterMind<WebNumbers> {
 
   // ---- The meal --------------------------------------------------------------------------------------------
 
-  /** Somebody small she has bitten while she is full stays where she hangs, dead and wrapped. */
+  /** Somebody small she has bitten while she is full stays where she hangs, dead and wrapped. And so it is when she is hungry, if she is one who fetches what hangs there. */
   protected override bites(k: Known): void {
     const { name, counts } = k.who, lodge = this.aloft && counts <= 0 ? this.home?.lodge : undefined, held = this.heldOf(name), at = lodge?.placed(name) ?? null;
-    if (lodge === undefined || held === null || at === null || this.isHungry) {
+    if (lodge === undefined || held === null || at === null || (this.isHungry && this.n.fetches !== true)) {
       super.bites(k);
       lodge?.frees(name);
       return;
@@ -668,9 +724,17 @@ export class WebMind extends HunterMind<WebNumbers> {
     if (meal === null) return false;
     if ((this.isStored && home.lodge.placed(meal.name) === null) || this.near.some((k) => k.bit < REMEMBERS && this.gapTo(k) < n.spans * size)) {
       this.meal = this.carries = null;
+      this.hauls = false;
       return false;
     }
     this.eyes = this.after = null;
+    if (this.hauls) {
+      // It goes along in her jaws.
+      const isThere = this.goesTo(home, 'den', n.strolls * size, dt), { p, forward: f } = home.climb, { lodge } = home, { at } = lodge.web, j = n.jaws * size;
+      lodge.shifts?.(meal.name, set(this.place, at.x + p.x + f.x * j, at.y + p.y + f.y * j, at.z + p.z + f.z * j));
+      this.hauls = !isThere;
+      return true;
+    }
     if (this.lays(home, meal)) {
       // She goes to it, and sits before it.
       if (apart(home.climb.p, this.her) > (n.strikes + THERE) * size) {
@@ -678,6 +742,11 @@ export class WebMind extends HunterMind<WebNumbers> {
         this.meal = null;
         this.lean = TRIES;
         return false;
+      }
+      // Or she takes it along to where she sits.
+      if (this.isStored && n.fetches === true && apart(home.climb.p, home.climb.ways.at(home.den.on, this.way)) > THERE * size) {
+        this.hauls = true;
+        return true;
       }
       this.rests(home);
       this.begins(n.ways.rests);
@@ -756,7 +825,7 @@ export class WebMind extends HunterMind<WebNumbers> {
     job.at = this.age;
     if (job.waits > 0) {
       job.waits -= dt;
-      this.begins(job.isThere ? n.ways.winds : n.ways.rests);
+      this.begins(job.isThere ? this.mending : n.ways.rests);
       if (!job.isThere) this.stays(dt);
       else {
         // Her ball is where the thread goes: to its other end, or to where she fastens it, when she hangs over that.
@@ -800,6 +869,68 @@ export class WebMind extends HunterMind<WebNumbers> {
 
   // ---- To get clear ------------------------------------------------------------------------------------------
 
+  /** What she does with her legs while she works at a thread. */
+  private get mending(): Act {
+    const { mends, winds } = this.n.ways;
+    return mends ?? winds;
+  }
+
+  /** She throws herself about, and will for a while yet. */
+  private get isFrightened(): boolean {
+    return this.aloft && this.age < this.wild_;
+  }
+
+  /** She has left her web along a thread of her own. */
+  private get isOnHerThread(): boolean {
+    return this.aloft && this.home !== null && 'on' in this.home.climb.on;
+  }
+
+  private frightens(): void {
+    const { blurs = [0, 0] } = this.n;
+    if (!this.isFrightened) this.wild_ = this.age + this.between(blurs);
+  }
+
+  /** Somebody big is right beside her who isn't in her web and has nothing to do there: one who only goes past, or comes to look at her. */
+  private get isShunned(): boolean {
+    const { near, prey, size, n: { shuns = 0 } } = this;
+    // Whoever is bitten back for it doesn't frighten her.
+    return shuns > 0 && near.some((k) => k !== prey && k.unseen === 0 && this.gapTo(k) < shuns * size + wideOf(k.who) && this.heldOf(k.who.name) === null && !this.isKind(k) && !this.bitesBack(k));
+  }
+
+  /** She is frightened, and throws herself about so that nobody can tell where she is, for as long as she has the breath. False: she isn't, or she doesn't do that. */
+  private isWild(home: Home): boolean {
+    const { n: { ways: { scares }, wilds = 0 } } = this;
+    if (scares === undefined || this.isOnHerThread) return false;
+    if (!this.isFrightened && this.isShunned) this.frightens();
+    if (!this.isFrightened || !this.spends(wilds)) return false;
+    this.lets();
+    this.meal = this.carries = null;
+    this.hauls = false;
+    this.eyes = null;
+    this.rests(home);
+    this.starts(scares);
+    return true;
+  }
+
+  /** One jolt of her own, from where she is. */
+  private quakes({ lodge, climb: { p } }: Home): void {
+    const { web: { at } } = lodge;
+    lodge.quakes?.(this.seat.name, set(this.place, at.x + p.x, at.y + p.y, at.z + p.z), QUAKES);
+  }
+
+  /** Down on a thread of her own from where she is, and there she hangs. */
+  private letsDown(home: Home, dt: number): void {
+    const { climb, lodge } = home, { n: { drops = 0, falls = 0, ways }, size, her } = this;
+    if (this.bound !== 'down' || this.boundBy !== lodge.changes) {
+      const { x, y, z } = climb.ways.at(climb.foot, this.way), { at } = lodge.web, floor = this.around.ground.groundAt(world(at.x + x, at.z + z)) - at.y;
+      if (!climb.heads(climb.foot, this.isNoWay, set(her, x, Math.max(y - drops * size, Math.min(y, floor + OFF_THE_GROUND * size)), z))) climb.stops();
+      this.isBound('down', 0, lodge.changes);
+    }
+    this.begins(ways.dangles ?? ways.rests);
+    if (climb.left > 0) this.goesOn(home, falls * size, dt);
+    else this.stays(dt);
+  }
+
   /** Into her tent, and she stays there for a while. False: there is no need. */
   private getsAway(home: Home, dt: number): boolean {
     const { n, near, size } = this;
@@ -811,15 +942,19 @@ export class WebMind extends HunterMind<WebNumbers> {
       } else if (!this.scared) return false;
       this.scared = false;
       this.hides = n.pauses;
+      this.wild_ = 0;
     }
     if (this.prey !== null || this.meal !== null) {
       this.lets();
       this.meal = this.carries = null;
+      this.hauls = false;
     }
     this.hides -= dt;
-    if (this.hides <= 0 && this.breath < n.rested) this.hides = dt;
+    // Not before she has her breath back, and nobody big waits there for her.
+    if (this.hides <= 0 && (this.breath < n.rested || this.isShunned)) this.hides = dt;
     this.eyes = null;
-    this.goesTo(home, 'den', n.comes * size, dt);
+    if (n.ways.flees === 'down') this.letsDown(home, dt);
+    else this.goesTo(home, 'den', n.comes * size, dt);
     return true;
   }
 
@@ -861,8 +996,8 @@ export class WebMind extends HunterMind<WebNumbers> {
   private slips(): void {
     this.lets();
     this.meal = this.carries = null;
-    this.hides = 0;
-    this.scared = false;
+    this.hides = this.wild_ = 0;
+    this.scared = this.hauls = false;
     this.drops = 0;
     this.begins(this.n.ways.rests);
   }
@@ -929,7 +1064,8 @@ export class WebMind extends HunterMind<WebNumbers> {
       this.upBy = lodge.changes;
       this.upOn = this.wayUp(home);
     }
-    const on = this.upOn;
+    // Where none of its threads comes down there is still the one she has let herself down on, from the middle of it.
+    const isOwn = this.upOn === null && n.ways.flees === 'down' && !this.isNoWay(home.den.on.thread), on = isOwn ? home.den.on : this.upOn;
     if (on === null) return false;
     const { x, z } = climb.ways.at(on, this.her), to = world(web.at.x + x, web.at.z + z), far = Math.hypot(to.wx - tread.at.wx, to.wz - tread.at.wz);
     if (far > HOLD * size) {
@@ -940,7 +1076,7 @@ export class WebMind extends HunterMind<WebNumbers> {
       this.upOn = null;
       return true;
     }
-    climb.mounts(on, set(this.place, tread.at.wx - web.at.x, tread.height - web.at.y, tread.at.wz - web.at.z), tread.up, tread.forward);
+    climb[isOwn ? 'takes' : 'mounts'](on, set(this.place, tread.at.wx - web.at.x, tread.height - web.at.y, tread.at.wz - web.at.z), tread.up, tread.forward);
     tread.leaves();
     this.aloft = true;
     this.bound = '';

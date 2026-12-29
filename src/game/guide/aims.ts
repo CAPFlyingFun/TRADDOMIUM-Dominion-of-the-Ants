@@ -30,6 +30,8 @@ export interface Aim {
   readonly shape: MarkShape;
   /** What stands high over the ground is climbed to: where its stem or trunk comes out of it. Else null. */
   readonly foot: Standing | null;
+  /** The very thing or animal that is there, by its name in the world, if it can be somewhere else in a moment. */
+  readonly of?: string;
   /** It is no quest's: a place she marked herself and is on the way to, with what is there. On the compass alone, as the pin it is on her maps. */
   readonly pin?: { readonly picture: Painted | null };
 }

@@ -61,11 +61,29 @@ what she has = caste at her stage × species × points
 - **How a kind lives stands once**, in its row of `data/habits.json`: hunger, prey table, territory, how it defends itself. Whoever wants to know it asks `wildlife/habits.ts`. How hungry one of them is right now is one number as well, the same for the clockwork, for its mind and for whoever watches it: of those that fight back `Mind.tells` has it, of aphids, worms and flies `Insects.mealOf`. The engine’s own `hunger` is only a yes or no.
 - **A fight is one thing and a meal another.** Aggression is how likely one begins with somebody who can defend herself. Whom it eats that can’t, it takes by hunger and by its prey table, whatever the world’s setting says.
 
+## Whoever walks without a thumb
+
+- **Feet on something at every step.** Nobody is moved through the air or the soil, seen or unseen: not along a line between two places, not across the mouth of a nest. `heightAt` is the ground as if nobody had dug, so over a mouth it is a height at which there is nothing; ask `Nest.whole` or `SurfaceWorld.nearest`.
+- **In a nest the way is the net of footings** (`footwaysOf(nest, heightAt)` in `nest/footways.ts`: `between` two places in it, `out` to a gate at a mouth; `reaches` says whether a place is on it). It is made once for a nest, from its hollow alone, so every phone has the same. A new animal that goes into nests uses it and brings no way-finding of its own; `colony/route.ts` puts it together with the way over the ground.
+- **Those who meet go round each other** along what they stand on (`bendsRound` and `partsFrom` in `colony/passing.ts`, which know nothing of ants: a body, its length, and who is near).
+- **Seen by anybody, she takes every step** (`Colony.isWatched` for the other players of a room): what the phone that walks her says is what all the others draw.
+- **Drawn from what was sent, she is put on what this phone has there** (`Link.standsOn`, `Feet` in `net/Others.ts`). Whoever adds a list of animals that are sent as poses gives it the same.
+- **Nothing is put down over an opening.** Whatever lets something go asks `comesDownAt` (`nest/besideMouth.ts`; `MovedThings` does for all that is carried), and whatever lays things out by nature asks `GroundDetail.inTheWay` with how far the thing reaches.
+- The goal, kept by `tests/game/onTheWalls.test.ts`: her feet never farther from the soil than a fifth of her length, and not for more than two frames.
+
 ## XP
 
 - **One door.** XP is given by the host in one place (`Keeper`, `Merits`, `QuestKeeper` pay through the same `learn`), and whoever pays says what for.
 - **Paid once.** Whatever pays has a name that is remembered for as long as it could be claimed again: a quest’s id with its day or its round, an animal’s name with its generation, a first time.
 - A share of the next level is worked out when it is paid, never when the quest is taken on.
+
+## Lessons and first quests
+
+- **One at a time on her screen**: one quest, one hint, one trail. Which one is said in one place for each side: the host in the tutorial anthill (`QuestKeeper`), her phone where all are open (`controls/pins.ts`, `guide/Near.ts`).
+- **A lesson is about something** (`ABOUT` in `quest/QuestKeeper.ts`, `Seeks` in `quest/view.ts`), and whoever comes near that has it now. How near is one number for each kind in `near` of `data/quests.json`, and nowhere else. The one she was at waits; nothing of it is lost.
+- **What was done counts, asked or not.** A new lesson says what deed finishes it (`Goal`) and hears it from the first moment; it is never taught again to whoever has done it.
+- **A new lesson never sends anybody back.** It is `late` if it stands before others: whoever is past it has it at the end, whoever is through stays through. An old save is read as it was (`skips` is worked out once when it is first greeted).
+- New players begin at Scout, in her own nest with a drink and a meal inside (`place: home`) where the tutorial anthill isn't asked for.
 
 ## Pointing at things
 
@@ -75,10 +93,15 @@ what she has = caste at her stage × species × points
 - What is lit in her reach is what the button takes. Whoever makes a new button marks what it is for through `aim/Highlight.ts`.
 - Whoever is alive and in that list can be looked at closely (`inspect/`) and is in her sense (`senses/`) as well. What an animal does under the ground is told by whoever has it, as `Buried`, and only for being felt.
 - What one notices of another goes by `noticed` in `senses/notice.ts`, today for her own feelers and later for the animals that notice her. A player who is hidden isn't noticed.
+- What something weighs and how many ants it takes is said in one place (`antsFor` in `carry/weight.ts`, `aim/words.ts`); how much she lifts is `mostFor`, and her plate and the crosshair read that and keep no number of their own.
+- **A name or a mark never gives a player away.** Names over other players (`scene/Names.ts`) and a mark set on one (`scene/Whereabouts.ts`) hold only while nothing is between the eye and her; then the mark says `last seen here`. Whoever adds something that can be marked says in `Whereabouts` how far this phone may know where it is.
+- **A mark is a waypoint and nothing else** (`map/waypoints.ts`). It says what it stands `on`, and is moved in x, y and z by `Waypoints.follow` once a frame. Compass, maps, tracker and the mark in the world read it, and nobody keeps a place of his own for something marked.
 
 ## Orders and threats
 
 - Whoever walks an ant asks `orders/Obeying.ts` what she was told, and does what is most urgent first. A new behaviour goes into that order of urgency and doesn’t get one of its own.
+- **An animal that is somebody’s goes by the mind of its kind** and is only told what for (`Serves` in `hunters/mind/contract.ts`; v3.0.90). So a new kind that can be won over needs a mind, or a way to get about in `companions/`, and nothing else: orders, hunger, being left behind and lying there without health are the same for all of them.
+- **What is hers goes by a name of its own** (`o:3`), and whoever deals with animals by name asks `isOwnName` where it matters: nobody bites one, no web holds one, and its health is the host’s own record and not `wild/`.
 - A thing that can hurt somebody is a `Threat` (`fight/threat.ts`; v3.0.82): who, where, how it gets on (`going`) and where its legs would take it (`wants`), how long it is and how far it reaches, whom it is after, how much one bite of it does, and how late this phone sees it. Guardians, nestmates and later companions all read the same.
 - An animal that attacks is one from when it has picked somebody, not only when it has bitten. Whoever moves it hands it over (`GuardsOptions.threats`) and asks `heldOff` (`fight/inTheWay.ts`) after each of its steps, as `World` does for her: then it can't walk through whoever keeps it off. An earthworm is none: she is after it, and not it after her.
 - Whom somebody may bite, and who stands in whose way, is the host’s to say, from who has hurt whom (`Host.struck`, `guard/rules.ts`). No order and no phone can make it otherwise: `isGame` lets nobody be sent after a player.
@@ -88,6 +111,20 @@ what she has = caste at her stage × species × points
 - What points count between two players is asked in `fight/fair.ts` and nowhere else: half of what they add, to the bite and to the health, on both sides. Her level is never looked at. Against animals they count in full.
 - Attack and knock out are two intentions of the same order. Whoever helps follows the intention of whoever leads.
 
+## Things that lie about
+
+- **What is let go of falls by `carry/fall.ts` and by nothing else.** Whoever lets something fall gives `link.drop` where it is, how it is turned and how it goes, and the rest is the same for all: her jaws, a team, a nestmate, one day a blow or a storm. What a new sort of thing is like to let fall is a row in `data/fall.json`.
+- **The fall is worked out by every phone, and where it ends is said by one**: hers who let go of it, or that of whoever walks the ant who did. So it may use nothing but the numbers everybody has: no `Math.random()`, no clock, no picture rate, no sine.
+- **Nobody helps to carry by a rule of his own.** Whoever walks an ant ticks a `Helping` (`carry/help.ts`). A new animal that can carry needs a `Gauge` (where its mouth is) and what it can lift, and it counts as a pair of jaws like any other.
+- What a thing weighs and what it is only a phone knows. The host takes it from the order, and from there on it counts with what each of them can lift (`carry/weight.ts`).
+
+## Winning animals over
+
+- **What one likes is its own prey table** (`eats` in `data/habits.json`; v3.0.90), and nobody keeps a second list. How it is won over and how long that takes goes by its size, or by what its row in `data/tame.json` says for itself. A new kind that can be won over in peace is a row there, and nothing more, as long as whoever walks it answers as an `Eaters` (`tame/eaters.ts`): is it calm, has her side startled it, and where is its mouth.
+- **Trust goes by the animal and not by its seat** (name and generation), and by the player who never changes (`p-…`). What is forgotten follows from the clock (`trustBy`), so nobody runs anything for it.
+- **Her phone says how a meal went, the host what it comes to** (`ask: 'feeds'`). The button, the crosshair, the card and the host all ask the same rules in `tame/trust.ts`.
+- **Only mistakes cost.** Whatever new thing can frighten or bite an animal has to say whose doing that was (`World.goesWith`, `Passer.isHers`): hers and that of whoever goes with her counts against her, that of anybody else doesn’t.
+
 ## Spider webs
 
 - **A web goes by the seat of its spider, and a thread by its number.** What is torn is a list of those numbers, in the save, on the wire and in the picture. So nobody changes how a web is planned (`webs/plan.ts` and what it calls) for a seed and a place that somebody may have a save of, without letting go of what is written down of torn ones.
@@ -96,12 +133,47 @@ what she has = caste at her stage × species × points
 - **A web tells its spider by jolts and by nothing else** (`Shake`): one for each thing that happens, never one for a frame. Whatever new thing one can do in a web says how hard it shakes, in `jolts` of `data/webs.json`.
 - Who helps somebody out of a web is a `Hunt`, as in a fight. Another thing that can hold somebody (a trap in the sand, mud, a pitcher plant) should be one as well: then guardians, calls and orders need nothing new.
 - **Whoever hunts with a web goes by one mind** (`hunters/mind/WebMind.ts`), and what differs from one to the next is numbers and `ways` in her row in `data/hunters.json`: which act is the sign before silk, which before the bite, how she goes. She knows of nobody but by her threads, of a player no more than of a fly.
+- **Whether a web holds somebody is the web's to say, sticky or not**: a loose one tangles by `tangles` in `data/webs.json`, and `Snare.meets` says so like any other holding. Nobody asks a thread for its glue to know whether somebody is held.
+- **What a spider does to her own web she tells it** (`Lodge` in `hunters/mind/contract.ts`): `quakes` when she shakes it, `shifts` when she carries a bundle off. And nobody bites or holds one who is a blur (`Moves.isBlurred`): whoever lets a body be touched asks that first, as `Hunters.touch` does.
 - What is held goes nowhere by itself: `InWeb.pace` for her, `Walker.free` for hers, `InsectsFrame.held` for the small animals.
+
+## Sound
+Joshua, 2026-12-29: “more custom sounds, and SFX for the ants and underground in the nest… similar to a cave sound without water dropping unless raining”, made “using ElevenLabs”.
+
+**Nothing in the game says “play this”.** The game goes its way; `sound/happens.ts` (pure) looks at it and says what is to be heard: a patter while she walks, by her pace and by what is under her feet; her jaws shutting on nothing, on something soft, on a shell; what the host says happened to her; what the ants and animals near her do. So it is the same alone and in a room, and no message is sent for any of it. A new sound is a row in `data/sfx.json`, its takes in `public/audio/sfx`, and a line in `happens.ts` that says when.
+
+| Part | What it does | Where |
+|---|---|---|
+| The table | Each sound: its name, its takes, how loud its loudest 30 ms are (`loud`, dB under full), how far it carries (`reach`, cm), how much it differs each time | `data/sfx.json`, `sound/sfx.ts` |
+| What is heard | Her feet, hop, wings, swimming (`Moves`), her jaws, feelers and call (`jawsOf`), what happened (`ofHappened`), a thing that lands (`landsAs`), everybody else (`Crowd`) | `sound/happens.ts`, pure |
+| Her ear | Softer with distance, left or right by the camera, the nearest first, which voice gives way | `sound/ear.ts`, pure |
+| The nest | The outside dull through the mouth and gone sooner round a turn, the room’s tone, its echo, a crumb, a scuffle, a drop in rain | `sound/nestSound.ts`, pure |
+| The player | Twelve voices, made once. Files are fetched after the first touch; one that isn’t there is silence | `sound/Fx.ts` |
+| Her ears in the world | Hands all that the frame, and listens to the host | `sound/Hearing.ts`, from `World.hear` and `World.listen` |
+
+**One call for anybody** (`sound/calls.ts`, pure): `sounds('lesson')` for a sound of her own, and `landed({ what, grams, speed, at, height })` for something that has come to lie: under 3 cm/s it only touches, faster it thuds, louder the faster and lower the heavier. Whoever makes things fall calls it at the moment one comes to rest, and needs to know nothing else.
+
+**The sounds are ElevenLabs’** (text to sound effects). `scripts/sounds.json` says each in words, GitHub makes the takes with Joshua’s key into `sounds/raw` (`scripts/make-sounds.mjs`), and `python3 scripts/sfx.py` cuts them into what the game plays: begun where the sound begins, cleaned of what a phone can’t play, as loud as their row says, the step patters cut into single patters, the loops joined end to beginning. `python3 scripts/sound-check.py <folder>` measures the result and draws every spectrum on one sheet. **Nobody at the desk can listen**: what the numbers can’t tell, Joshua hears in Settings → Sound → Sound test, which has a button for every sound. Only the nest’s echo is worked out by the game (`sound/echo.ts`).
+
+**In a nest no water drips**, for there is none. `island.weather.rainMmHr` is the island’s rain (from the weather service, or made up without one); only while that is over nothing, and only within 25 cm of a mouth, a drop lands now and then (`drips` in `nestAt`). A nest with water of its own would come in at the same place.
+
+Her own choices are Effects, Footsteps and Others nearby (`mine.ts`). With Effects and Ambient sounds both at nothing the game claims no sound at all, and her music goes on.
+
+## Talking to each other
+
+- **What is said in a room is a line** (`chat/contract.ts`; v3.0.90): a number that goes up, the time of day, who, in the colour the others see, the words, and where it is from: a player, Discord, or the room itself. Whatever else everybody should be told one day is a line of the room’s own (`Host.roomSays`) and no message of its own.
+- **The host has the only book of it** (`chat/ChatBook.ts`). It makes the words safe, lets one player say five things in ten seconds, and keeps the last fifty lines for a day, in the room’s save. A phone shows what it was told and nothing else, her own lines too, so everybody has the same in the same order.
+- **What comes from outside goes in by `Host.hear`, and what is said here goes out by `HostOptions.onSaid`.** What came in by `hear` never goes out again, or it would go round for ever. Neither knows what is at the other end. The server joins both to Discord (`worker/src/bridge.ts`): what players say goes out through a webhook under their names, who comes and goes in small print (`HostOptions.onRoomSaid`), and what people write in that channel is fetched every three seconds with the bot's token while somebody is in the room. Nobody in Discord can be called from the game.
+- **Words are only words.** Whoever shows a name or a line writes it with `textContent`, never as HTML.
+- Whom an @ means follows from the words and from who is there (`chat/mentions.ts`), on each phone by itself. What she hasn’t read goes by her character (`Shelf`), and how she likes the chat by her phone (`mine.ts`).
+- **A place to write in has letters of 16 px or more**, or an iPhone zooms in on it, and stands over the phone’s keyboard (`overKeys` in `controls/chatRoom.ts`). While somebody writes no key means anything else.
+- In a world of one’s own there is none of this, neither in the save nor on the screen.
 
 ## Saves
 
 - Add fields, never change what one means. A reader takes anything at all and gives back something whole: what is missing is as in somebody new, what is broken is left out.
 - What a newer version wrote and this one doesn’t know is kept as it is where that is cheap (`life/recruited.ts`).
+- An older game can’t do that for what is newer than it. What nobody could ever get back is therefore written a second time under a name no older game touches, and put back when the world was written without it since: so far the animals somebody has won over (`dominion.hers`, `app/savedGame.ts`).
 - Every system that saves something has a test that reads a save from before it, and one that reads rubbish.
 
 ## The wire
@@ -118,12 +190,17 @@ what she has = caste at her stage × species × points
 | Wild animals awake round her | 60 at the most, the nearest, all kinds together (`wildlife/budget.ts`) |
 | What they do where nobody is | 1 ms for a square that is new, no more than one of those a frame, nothing for one that is known (`wildlife/clock.ts`) |
 | What flies and worms find to eat | under 0.05 ms a frame with 60 awake, and plants looked over one sort in one square a frame, under 1 ms (`insects/Meals.ts`, `wildlife/larder.ts`) |
+| Two of hers that go along with her, and whom she could feed just now | under 0.1 ms a frame on the test machine (`companions/`, `scene/Feeding.ts`) |
 | Of those that fight back, in one frame | 24 with their legs going and 48 drawn at the most, the biggest on the screen first (`frame` in `data/wildlife-ours.json`) |
+| The sounds of what happens | under 0.1 ms a frame; others near her are looked at ten times a second, the 14 nearest; 12 voices at once (`sound/Hearing.ts`) |
 | Somebody nobody sees | is where it is and thinks in turns. No legs, no questions to the ground, nothing made to draw it with |
 | The first question about a place | takes milliseconds, for only then what lies there is made. Ask `GroundDetail.isLaidOut` first, and have it made a piece in a frame |
 | Thinking of many | in turns, so many a frame, and slower or not at all the farther off they are |
+| A nestmate on her way through a nest | 20 to 32 µs a step on the test machine. Her way: 2 to 5 ms, searched in pieces of 0.1 ms. The net of a nest: 55 to 75 ms, once, in some 500 steps while it is dug (`nest/footways.ts`) |
+| Putting a drawn ant on the soil (`net/Others.ts`) | 3 to 5 µs each a frame, only near her |
+| Making plants ready ahead of her (`PlantSolids.unfolds`) | one plant a frame within 50 cm: 0.02 to 1.1 ms, a tree up to 2.9 |
 | In a frame | no new arrays or objects for each ant or animal if it can be helped |
-| All webs that are awake, with everybody who is near them | 0.1 ms, without drawing them. Sixteen ants round three webs took 0.05 on the test machine |
+| All webs that are awake, with everybody who is near them | 0.1 ms, without drawing them. Sixteen ants round three webs took 0.05 on the test machine; a tangle, a wheel and a loose web with their three spiders and fifteen ants 0.03 to 0.06 |
 | Looking for a web’s place and building it (`webs/Spinners.ts`) | 1.2 ms in a frame, and only while there is one to be made |
 | Drawing the webs near her | next to nothing while nothing moves in them, up to 1.4 ms while somebody hangs in one. 5,000 to 25,000 triangles each |
 | A page or a button | nothing is written to the page unless it has changed |
@@ -134,6 +211,6 @@ Landscape, 932 × 430 points on Joshua’s iPhone 15 Plus and down to 667 × 375
 
 ## Testing
 
-- Pure rules by themselves, the host with `tests/game/netRig.ts`, ants on real ground with `guardRig.ts` and `colonyRig.ts`.
+- Pure rules by themselves, the host with `tests/game/netRig.ts`, ants on real ground with `guardRig.ts` and `colonyRig.ts`. A nest with its ground: `nestPlace.ts`.
 - Whatever changes who wins a fight is run through the simulator in `balance/` before it goes in, with the same seeds as the report.
 - Old saves are opened. Two players are tried. The real game is looked at (`scripts/look.mjs`).

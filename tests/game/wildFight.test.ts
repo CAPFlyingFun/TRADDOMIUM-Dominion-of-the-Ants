@@ -132,6 +132,25 @@ describe('a worm of level 1 and one of level 50', () => {
   }, 120_000);
 });
 
+describe('an animal of hers that has struck a worm', () => {
+  it('has begun a fight of hers: she sees how it goes, whoever goes with her knows of it, and what is left lies there', async () => {
+    const field = await Field.begin({ wormReaction: 0.2 }), [worm, other] = field.worms, who = field.who(worm), most = Math.round(statsOf(who).health!), { link } = field.her;
+    await field.run(2, { beside: worm.id });
+    expect(field.fight.hunt).toBeNull();
+    field.fight.helped(who.name, 30, 'o:1');
+    await field.run(0.1, { beside: worm.id });
+    expect(field.fight.now).toMatchObject({ name: calledOf(who), most, health: Math.ceil(most - 30) });
+    expect(field.fight.hunt?.prey).toBe(who.name);
+    // One fight at a time: this one doesn't become hers besides.
+    field.fight.helped(field.who(other).name, 30, 'o:1');
+    expect(field.fight.foeName).toBe(who.name);
+    field.fight.helped(who.name, 1e5, 'o:1');
+    await field.run(4, { beside: worm.id });
+    expect(field.laid).toEqual([who.name]);
+    expect(link.wild.isIn(who.name, link.worldMs())).toBe(false);
+  }, 60_000);
+});
+
 describe('who is there afterwards', () => {
   it('nobody, until its time is up and nothing is left of it, and then somebody else: that one is paid for anew, and the first never again', async () => {
     const field = await Field.begin({ wormReaction: 0.2, wildWait: 0.1 }), [worm] = field.worms, { name } = field.who(worm), first = field.who(worm), { link } = field.her;

@@ -27,7 +27,7 @@ import type { Growing } from '../ground/plantSolids';
 import type { SurfaceWorld } from '../ground/surface';
 import { meatNameOf } from '../harvest/carcass';
 import { inCrop } from '../life/crop';
-import { sourceName } from '../life/names';
+import { sortOf, sourceName } from '../life/names';
 import { SCHOOL_BASE, siteOf } from '../nest/catalog';
 import type { HomeNest } from '../nest/HomeNest';
 import { roomOf, type RoomName } from '../nest/plan';
@@ -79,6 +79,8 @@ const ROOM_NAMES: Readonly<Partial<Record<RoomName, string>>> = { food: 'Food st
 /** What is climbed by a stem of its own, not by a trunk she could go up anywhere on. */
 const STEMS: ReadonlySet<string> = new Set(['grass', 'flower', 'shrub', 'broadleaf']);
 const HIDDEN: readonly Aim[] = [];
+/** What can be carried away, or goes by itself. */
+const LOOSE: ReadonlySet<string | null> = new Set(['thing', 'piece', 'insect']);
 /** All of the tutorial anthill lies deeper than this under the ground, cm. */
 const DEEP = 12;
 /** What is known of plants farther off is forgotten beyond so many. */
@@ -135,6 +137,13 @@ export class Guide {
     return this.aims;
   }
 
+  /** How far off what this quest is about is, cm, if she is on the same side of the ground as that, and where. Null: she isn't, or there is none. For whether a quest is to come forward (`guide/Near.ts`). */
+  nearTo(body: AntBody, { id, seeks }: QuestRow, settings: WorldSettings): Standing | null {
+    const { home, loads } = this.options, within = home.hasIn(body) ? home.site.name : null, spot = seeks === null ? null : this.find(id, seeks, body, settings, within, loads.carrying);
+    // Of what is high up it is its foot that she comes near to.
+    return spot === null || spot === OUT || spot.inside !== within || spot.go === true ? null : (within === null ? this.footOf(spot) : null) ?? spot;
+  }
+
   // ---- What it is ---------------------------------------------------------------
 
   /** `within`: the nest she is in, or null. `carries`: what she has in her jaws, in a word, or ''. */
@@ -169,8 +178,10 @@ export class Guide {
         return nearestSeed(detail.lying, body, mostFor(body, settings), (name) => link.things.get(name)?.in !== undefined, last);
       }
       default: {
-        const { only, bring } = seeks;
+        const { only, bring, nest } = seeks;
         if (bring !== undefined) return carries === 'meat' ? this.roomSpot(bring, 'food', settings) : this.nearestMeat(body, within, last);
+        // What is in her own store is there and nowhere else. Until she is in, that is all there is to know.
+        if (nest !== undefined && within !== nest) return within !== null ? OUT : this.roomSpot(nest, 'food', settings);
         // She may be told of a drop that is empty by now: what she knows of it counts.
         if (seeks.unlessSaved === true && inCrop(link.life, 'honeydew') > 0) return null;
         const now = link.worldMs(), of = new Set(seeks.of), flies = canFly(body), counts = (name: string, at: WorldPoint): boolean => only === undefined || (!only.not.includes(name) && isIn(only, at) && liesRight(only, at, only.home, only.been));
@@ -189,7 +200,7 @@ export class Guide {
             if (spot.inside !== null) weigh(spot, this.toMouth(body, spot.inside, settings) + GUIDE.tunnel);
           } else weigh(spot, Math.hypot(at.x - body.at.wx, at.y - body.height, at.z - body.at.wz));
         }
-        if (within !== null) return best ?? (isSchool(within) ? null : OUT);
+        if (within !== null) return best ?? (isSchool(within) ? null : nest !== undefined ? this.roomSpot(nest, 'food', settings) : OUT);
         const more = seeks.sort === 'water' ? nearestDew(body, (name, at) => link.stock.has(name, now) && !forage.isBare(name) && counts(name, at), (at) => detail.heightAt(at), last) : this.scout(body, of, flies, now, counts);
         if (more !== null) weigh(more, Math.hypot(more.at.wx - body.at.wx, more.height - body.height, more.at.wz - body.at.wz));
         return best ?? (only === undefined ? null : this.toMore(only, body, within));
@@ -283,7 +294,8 @@ export class Guide {
   private lead(quest: string, sort: Seeks['sort'], spot: Spot, body: Standing, settings: WorldSettings, within: string | null): Aim {
     if (spot !== OUT && spot.inside === within) {
       const shape: MarkShape = sort === 'climb' ? 'top' : spot.go === true ? 'go' : 'take';
-      return { quest, sort, what: spot.what, at: spot.at, height: spot.height, round: spot.round, shape, foot: spot.inside === null ? this.footOf(spot) : spot.foot ?? null };
+      const of = LOOSE.has(sortOf(spot.name)) ? { of: spot.name } : {};
+      return { quest, sort, what: spot.what, at: spot.at, height: spot.height, round: spot.round, shape, ...of, foot: spot.inside === null ? this.footOf(spot) : spot.foot ?? null };
     }
     const mouth = this.mouthOf(within ?? (spot.inside as string), body, settings);
     return { quest, sort, what: within !== null ? 'Way out' : 'Way in', ...mouth, shape: 'mouth', foot: null };

@@ -1,0 +1,81 @@
+{
+  "voices": 12,
+  "peak": 0.89,
+  "steps": { "stride": 0.62, "soonest": 0.055, "latest": 0.5, "soft": 0.35, "low": 0.95, "high": 1.08, "stroke": 0.42 },
+  "hops": { "rises": 0.5, "within": 0.2 },
+  "hears": { "near": 0.22, "wide": 2, "side": 0.85, "faint": 0.03, "about": 60, "every": 0.1, "most": 14 },
+  "others": {
+    "earthworm": { "sound": "wormSlide", "every": 0.55, "from": 0.05 },
+    "stag-beetle": { "sound": "beetleStep", "stride": 0.5, "soonest": 0.09 },
+    "jumping-spider": { "sound": "spiderTap", "stride": 0.4, "soonest": 0.07 },
+    "wolf-spider": { "sound": "spiderTap", "stride": 0.4, "soonest": 0.07 },
+    "cane-spider": { "sound": "spiderTap", "stride": 0.4, "soonest": 0.07 },
+    "ant-mimic": { "sound": "spiderTap", "stride": 0.4, "soonest": 0.07 },
+    "black-widow": { "sound": "spiderTap", "stride": 0.4, "soonest": 0.09 }
+  },
+  "rushes": ["leaps", "charges", "darts", "lunges", "lands"],
+  "soft": ["worm", "aphid", "caterpillar", "grub", "larva", "maggot", "slug", "snail"],
+  "lands": { "light": 0.02, "heavy": 2, "slow": 3, "fast": 60, "low": 0.7, "high": 1.25 },
+  "wings": { "soft": 0.5, "low": 0.88, "high": 1.22, "fly": [0.9, 1.15] },
+  "nest": {
+    "outside": 45, "outsideUnseen": 22, "dullBy": 10, "dullTo": 600, "open": 16000,
+    "toneFrom": 2, "toneBy": 14, "echo": 0.4, "echoBy": 10,
+    "queen": { "tone": 0.8, "rate": 0.88, "stir": 0.35 },
+    "crumb": [9, 26], "scuffle": [6, 20], "around": [6, 30],
+    "dripNear": 25, "drip": [1.2, 6], "rainFull": 4
+  },
+  "sounds": {
+    "stepSoil": { "name": "Steps on soil", "group": "Her steps", "takes": 5, "loud": -36, "reach": 9, "tune": 0.07, "sway": 2.5 },
+    "stepSand": { "name": "Steps on sand", "group": "Her steps", "takes": 5, "loud": -37, "reach": 9, "tune": 0.07, "sway": 2.5 },
+    "stepStone": { "name": "Steps on stone", "group": "Her steps", "takes": 5, "loud": -36, "reach": 10, "tune": 0.07, "sway": 2.5 },
+    "stepLeaf": { "name": "Steps on a leaf", "group": "Her steps", "takes": 5, "loud": -36, "reach": 10, "tune": 0.07, "sway": 2.5 },
+    "stepWood": { "name": "Steps on wood or a stem", "group": "Her steps", "takes": 5, "loud": -36, "reach": 10, "tune": 0.07, "sway": 2.5 },
+    "stepTunnel": { "name": "Steps in a tunnel", "group": "Her steps", "takes": 5, "loud": -36, "reach": 9, "tune": 0.07, "sway": 2.5 },
+
+    "biteMiss": { "name": "Bite, and miss", "group": "Her jaws", "takes": 3, "loud": -30, "reach": 12, "tune": 0.05, "sway": 1.5 },
+    "biteSoft": { "name": "Bite into something soft", "group": "Her jaws", "takes": 3, "loud": -27, "reach": 14, "tune": 0.05, "sway": 1.5 },
+    "biteShell": { "name": "Bite on a shell", "group": "Her jaws", "takes": 3, "loud": -26, "reach": 16, "tune": 0.05, "sway": 1.5 },
+    "grip": { "name": "Grip", "group": "Her jaws", "takes": 2, "loud": -30, "reach": 10, "tune": 0.04, "sway": 1 },
+    "release": { "name": "Release", "group": "Her jaws", "takes": 2, "loud": -34, "reach": 8, "tune": 0.05, "sway": 1 },
+    "take": { "name": "Take a thing up", "group": "Her jaws", "takes": 2, "loud": -33, "reach": 9, "tune": 0.06, "sway": 1.5 },
+    "put": { "name": "Put a thing down", "group": "Her jaws", "takes": 2, "loud": -32, "reach": 10, "tune": 0.06, "sway": 1.5 },
+    "lands": { "name": "A thing lands", "group": "Her jaws", "takes": 2, "loud": -28, "reach": 25, "tune": 0.05, "sway": 1 },
+
+    "eat": { "name": "Eat", "group": "Food and water", "takes": 3, "loud": -32, "reach": 7, "tune": 0.06, "sway": 2 },
+    "drink": { "name": "Drink", "group": "Food and water", "takes": 3, "loud": -33, "reach": 6, "tune": 0.05, "sway": 2 },
+    "reserveFill": { "name": "Fill the reserve", "group": "Food and water", "takes": 2, "loud": -32, "reach": 6, "tune": 0.04, "sway": 1 },
+    "reserveUse": { "name": "Use the reserve", "group": "Food and water", "takes": 2, "loud": -32, "reach": 6, "tune": 0.04, "sway": 1 },
+
+    "hop": { "name": "Hop", "group": "Moving", "takes": 2, "loud": -32, "reach": 12, "tune": 0.06, "sway": 1.5 },
+    "landing": { "name": "Land on her feet", "group": "Moving", "takes": 2, "loud": -30, "reach": 14, "tune": 0.06, "sway": 1.5 },
+    "wings": { "name": "Wings", "group": "Moving", "takes": 1, "loud": -31, "reach": 40, "tune": 0, "sway": 0, "loop": 4.0 },
+    "wingsOpen": { "name": "Wings open", "group": "Moving", "takes": 2, "loud": -33, "reach": 14, "tune": 0.05, "sway": 1 },
+    "wingsFold": { "name": "Wings fold", "group": "Moving", "takes": 2, "loud": -34, "reach": 12, "tune": 0.05, "sway": 1 },
+    "swim": { "name": "Swim", "group": "Moving", "takes": 2, "loud": -32, "reach": 14, "tune": 0.06, "sway": 2 },
+
+    "signal": { "name": "Signal", "group": "Her voice", "takes": 3, "loud": -27, "reach": 40, "tune": 0.04, "sway": 1 },
+    "call": { "name": "Call for help", "group": "Her voice", "takes": 2, "loud": -24, "reach": 60, "tune": 0.03, "sway": 0.5 },
+    "senseOn": { "name": "Antenna Sense on", "group": "Her voice", "takes": 2, "loud": -32, "reach": 0, "tune": 0.02, "sway": 0.5 },
+    "senseOff": { "name": "Antenna Sense off", "group": "Her voice", "takes": 2, "loud": -34, "reach": 0, "tune": 0.02, "sway": 0.5 },
+
+    "hurt": { "name": "Hurt", "group": "Her life", "takes": 3, "loud": -21, "reach": 20, "tune": 0.05, "sway": 1 },
+    "die": { "name": "Dying", "group": "Her life", "takes": 2, "loud": -22, "reach": 25, "tune": 0, "sway": 0 },
+    "back": { "name": "Back again", "group": "Her life", "takes": 1, "loud": -27, "reach": 0, "tune": 0, "sway": 0 },
+    "grow": { "name": "A new stage", "group": "Her life", "takes": 2, "loud": -24, "reach": 0, "tune": 0, "sway": 0 },
+    "level": { "name": "A new level", "group": "Her life", "takes": 2, "loud": -24, "reach": 0, "tune": 0, "sway": 0 },
+    "quest": { "name": "A quest done", "group": "Her life", "takes": 2, "loud": -24, "reach": 0, "tune": 0, "sway": 0 },
+    "lesson": { "name": "A lesson learned", "group": "Her life", "takes": 2, "loud": -26, "reach": 0, "tune": 0, "sway": 0 },
+
+    "wormSlide": { "name": "A worm slides", "group": "Others", "takes": 1, "loud": -33, "reach": 18, "tune": 0.06, "sway": 2 },
+    "fly": { "name": "A fly", "group": "Others", "takes": 1, "loud": -30, "reach": 45, "tune": 0, "sway": 0, "loop": 4.0 },
+    "beetleStep": { "name": "A beetle's steps", "group": "Others", "takes": 5, "loud": -31, "reach": 30, "tune": 0.06, "sway": 2 },
+    "spiderTap": { "name": "A spider's steps", "group": "Others", "takes": 5, "loud": -35, "reach": 20, "tune": 0.07, "sway": 2 },
+    "spiderRush": { "name": "A spider rushes", "group": "Others", "takes": 2, "loud": -25, "reach": 40, "tune": 0.05, "sway": 1 },
+    "webHold": { "name": "A web takes hold", "group": "Others", "takes": 2, "loud": -26, "reach": 0, "tune": 0.04, "sway": 1 },
+
+    "nestTone": { "name": "The nest itself", "group": "The nest", "takes": 1, "loud": -35, "reach": 0, "tune": 0, "sway": 0, "loop": 14.0 },
+    "nestCrumb": { "name": "A crumb of soil falls", "group": "The nest", "takes": 3, "loud": -38, "reach": 30, "tune": 0.08, "sway": 3 },
+    "nestScuffle": { "name": "Nestmates in the tunnels", "group": "The nest", "takes": 3, "loud": -40, "reach": 40, "tune": 0.06, "sway": 3 },
+    "nestDrip": { "name": "A drop, when it rains", "group": "The nest", "takes": 3, "loud": -33, "reach": 30, "tune": 0.08, "sway": 3 }
+  }
+}

@@ -14,11 +14,13 @@ import { offLine, type Line, type Target } from '../aim/contract';
 import { Sight, type Close } from '../aim/Sight';
 import { toneOf } from '../aim/style';
 import type { AntBody } from '../ants/body';
-import { bodyLength } from '../ants/kinds';
+import { bodyLength, type AntKindId } from '../ants/kinds';
 import type { Loads } from '../carry/Loads';
+import { antsFor, mostFor } from '../carry/weight';
 import type { Colony } from '../colony/Colony';
 import { isMate } from '../colony/contract';
 import { COLONY_NUMBERS } from '../colony/mind';
+import type { Companions } from '../companions/Companions';
 import { cockpit } from '../controls/cockpit';
 import type { Fight } from '../fight/Fight';
 import { canBeFought } from '../fight/prey';
@@ -26,9 +28,9 @@ import { FOODS } from '../forage/foods';
 import type { Forage } from '../forage/Forage';
 import type { Offer } from '../forage/offers';
 import type { GroundDetail } from '../ground/GroundDetail';
-import { wordOf } from '../ground/load';
+import { inward, nearestOn, wordOf, type Load } from '../ground/load';
 import type { SurfaceWorld } from '../ground/surface';
-import { LOOK } from '../ground/things';
+import { LOOK, SCRAP } from '../ground/things';
 import type { Guards } from '../guard/Guards';
 import { isOwn } from '../guard/Guards';
 import { AimRing } from '../guide/AimRing';
@@ -38,12 +40,14 @@ import type { Beasts } from '../hunters/Beasts';
 import { TRUNKS } from '../hunters/kinds';
 import type { Insects } from '../insects/Insects';
 import { WILD } from '../insects/wild';
-import { insectName, insectParts } from '../life/names';
+import { insectName, insectParts, sortOf } from '../life/names';
 import type { MySettings } from '../mine';
 import type { WorldLink } from '../net/link';
+import { MOST_HANDS } from '../net/things';
 import { ORDERS } from '../orders/contract';
-import type { Near } from '../orders/Signals';
-import { v3, type Vec3 } from '../vec';
+import { whyNotShe } from '../orders/rules';
+import type { Burden, Near } from '../orders/Signals';
+import { set, v3, type Vec3 } from '../vec';
 import { webTitle } from '../inspect/cards';
 import type { Hung } from '../webs/Snares';
 import { touching, type Touch } from '../webs/touching';
@@ -55,9 +59,11 @@ export interface PointerOptions {
   readonly scene: THREE.Scene;
   readonly colony: Colony;
   readonly guards: Guards;
+  /** The animals that are hers. */
+  readonly companions: Companions | null;
   readonly detail: Pick<GroundDetail, 'lying'>;
   readonly forage: Pick<Forage, 'offers'>;
-  readonly loads: Pick<Loads, 'lifts' | 'wantsSeed'>;
+  readonly loads: Pick<Loads, 'lifts' | 'wantsSeed' | 'liftingOf' | 'canAsk' | 'helpers'>;
   readonly surface: SurfaceWorld;
   readonly insects: Insects | null;
   /** Those that fight back. */
@@ -91,6 +97,8 @@ const LOOKS = 0.12, STILL = 0.36, COUNTS = 0.3;
 const MOVED = 0.03, TURNED = 2e-3;
 /** What lies nearer to where the line ends than this, cm, is what she points at. A thing farther from home than this share of how far they go for meat isn't brought home. */
 const LIES = 1.4, FROM_HOME = 0.6;
+/** And what is to be carried, of whatever sort it is and however heavy, when it is as near as this to there, cm. */
+const RIGHT_THERE = 0.35;
 /**
  * What is near her (`Close.less`, in the measure of `aim/Sight.ts`): pebbles, twigs and the like matter less than what can be eaten, only so much of the way out, and what is in the store already matters least. What her
  * quest asks for matters more.
@@ -107,9 +115,10 @@ const LOCKED = 0xf6ae45;
 /** Why nobody brings that home, and what is in a store. */
 const NO_FOOD = 'Only food is brought home', STORED = 'That’s in the store already';
 
-const eye = v3(), dir = new THREE.Vector3(), NOBODY: readonly Near[] = [], NOTHING: readonly Close[] = [];
+const eye = v3(), dir = new THREE.Vector3(), off = v3(), nearest = v3(), NOBODY: readonly Near[] = [], NOTHING: readonly Close[] = [];
 const ALIVE: ReadonlySet<string> = new Set(['insect', 'ant', 'player']);
 const capital = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
+const titleOf = (load: Load): string => (load.look === LOOK.meat ? 'Piece of meat' : capital(wordOf(load)));
 
 export class Pointer {
   private readonly ring = new AimRing(LOCKED);
@@ -121,6 +130,8 @@ export class Pointer {
   private age = Infinity;
   private readonly from = { eye: v3(NaN), way: v3(), her: v3() };
   private readonly touches: Touch[] = [];
+  /** What she points at that could be carried, for the order about that. */
+  private loose: Load | null = null;
 
   constructor(private readonly options: PointerOptions) {
     options.scene.add(this.ring.mesh);
@@ -132,14 +143,14 @@ export class Pointer {
     const { signals, sees } = cockpit, { link } = this.options;
     this.her = f.her;
     sees.isOn = f.sees;
-    signals.isOn = f.signals;
+    signals.isOn = this.options.loads.canAsk = f.signals;
     signals.me = link.me;
     if (f.signals) {
       for (const command of signals.take()) link.order(command);
       this.count(f);
     } else if (signals.isOpen || signals.live !== null || signals.near.length > 0) signals.still();
     if (!f.sees) {
-      sees.on = sees.near = sees.line = null;
+      sees.on = sees.near = sees.line = this.loose = null;
       return;
     }
     const line = this.lineOf(f), at = v3(f.her.at.wx, f.her.height, f.her.at.wz);
@@ -164,7 +175,11 @@ export class Pointer {
       const here = found === null ? undefined : close.find((c) => c.name === found.name), on = here === undefined ? null : found?.thing === undefined ? here.make() : found;
       // A web stands before the ground and the sky, but before nothing that is somebody or of any use.
       sees.on = on ?? (found === null || found.sort === 'spot' ? this.webOn(line, found) : null) ?? found;
-      sees.near = close.length === 0 ? null : on ?? this.sight.nearest(line, at, close, f.far, sees.near?.name ?? null);
+      // Nothing is lit for what is too heavy even with help: of that there are only the words.
+      const use = on !== null && on.mg !== undefined && !this.options.loads.lifts(on.mg) ? null : on;
+      sees.near = close.length === 0 ? null : use ?? this.sight.nearest(line, at, close, f.far, sees.near?.name ?? null);
+      this.loose = f.signals ? this.looseAt(sees.on) : null;
+      signals.load = f.signals ? this.burden() : null;
     }
     const { on } = sees;
     if (on !== null) sees.far = Math.hypot(on.at.x - at.x, on.at.y - at.y, on.at.z - at.z) - on.round;
@@ -177,9 +192,44 @@ export class Pointer {
     this.counts -= dt;
     if (this.counts > 0 && !(signals.isOpen && this.counts > 0.1)) return;
     this.counts = signals.isOpen ? 0.1 : COUNTS;
-    signals.near = [...this.options.guards.allies(her), ...this.options.colony.allies(her), ...this.strangersMates(her)];
+    const { guards, companions, colony, link } = this.options;
+    signals.near = [...guards.allies(her), ...(companions?.allies(her) ?? NOBODY), ...colony.allies(her), ...this.strangersMates(her)];
+    // Who would help her to carry something, the nearest first.
+    this.options.loads.helpers = signals.hearing('all').filter((a) => whyNotShe({ order: 'carry' }, a, link.me) === '').sort((a, b) => a.far - b.far).map(({ kind }) => mostFor(kind as AntKindId, link.settings.now));
+    signals.load = this.burden();
+    signals.owns = (link.hers.now?.length ?? 0) > 0;
     signals.noGather = this.whyNoGather(under);
     signals.noMine = (this.options.fight()?.hunt ?? null) === null ? 'You aren’t fighting anything' : '';
+  }
+
+  /** What there is to be carried: what she has hold of, what she points at, or what others have lifted for her. */
+  private burden(): Burden | null {
+    const it = this.options.loads.liftingOf(this.loose);
+    if (it === null) return null;
+    const { load, place: { wx, height, wz }, ...about } = it;
+    return { ...about, title: titleOf(load), at: v3(wx, height, wz) };
+  }
+
+  /** What lies about where the crosshair is, or null: nothing that anybody could carry. */
+  private looseAt(on: Target | null): Load | null {
+    if (on === null || (on.sort !== 'thing' && on.sort !== 'spot')) return null;
+    if (on.thing !== undefined) return on.thing.load;
+    const { options: { detail, link }, her } = this, { at } = on;
+    if (Math.hypot(at.x - her.at.wx, at.y - her.height, at.z - her.at.wz) > ORDERS.aim.thing) return null;
+    let best: Load | null = null, least = RIGHT_THERE;
+    for (const { name, load } of looseAround(detail.lying, at, RIGHT_THERE)) {
+      const it = link.things.get(name)?.by === undefined ? load() : null;
+      if (it === null) continue;
+      if (name === on.name) return it.load;
+      // From where the line ends to the nearest of it. Of a leaf that is its rim, and nearer to its middle than that the line ends right on it.
+      const p = inward(it.place, set(off, at.x - it.place.wx, at.y - it.place.height, at.z - it.place.wz), off);
+      nearestOn(it.load, p, nearest);
+      const isOn = it.load.form >= SCRAP && Math.hypot(p.x, p.z) < Math.hypot(nearest.x, nearest.z), far = isOn ? Math.abs(p.y) : Math.hypot(p.x - nearest.x, p.y - nearest.y, p.z - nearest.z);
+      if (far >= least) continue;
+      least = far;
+      best = it.load;
+    }
+    return best;
   }
 
   private lineOf({ camera, firstPerson }: PointerFrame): Line {
@@ -234,9 +284,16 @@ export class Pointer {
 
   /** Everybody alive round her who can be seen: of a worm that is out of the ground many places, all by its one name. For whoever else asks who there is (`Inspector.ts`, `Sensing.ts`). */
   *alive(): Generator<Target> {
-    const { link, insects, beasts, guards, colony } = this.options, settings = link.settings.now, { her } = this, { aim: REACH } = ORDERS, foe = this.options.fight()?.foeName ?? '';
+    const { link, insects, beasts, guards, colony, companions } = this.options, settings = link.settings.now, { her } = this, { aim: REACH } = ORDERS, foe = this.options.fight()?.foeName ?? '', held = companions?.carries ?? null;
+    // Hers are nobody to be fought, and go by the name she knows them by.
+    const own = (name: string, at: Vec3, round: number): Target => {
+      const title = link.hers.of(name)?.name ?? '';
+      return { sort: 'insect', name, title, at, round, foe: `${title} is yours`, food: 'It’s alive', stance: 'friend' };
+    };
     for (const c of insects?.about ?? []) {
       if (Math.hypot(c.at.wx - her.at.wx, c.at.wz - her.at.wz) > REACH.insect + 20) continue;
+      // What she has in her jaws isn't before her: it can only be put down.
+      if (sortOf(c.id) === 'own' && c.id !== held) yield own(c.id, v3(c.at.wx, c.height + c.lengthMm * 0.02, c.at.wz), c.lengthMm * 0.05);
       const parts = /^([a-z-]+):(-?\d+),(-?\d+):(\d+)$/.exec(c.id);
       if (parts === null) continue;
       const { name: title } = WILD[c.species as keyof typeof WILD], name = insectName(parts[1], Number(parts[2]), Number(parts[3]), Number(parts[4]));
@@ -256,7 +313,8 @@ export class Pointer {
     for (const { name, species, at, height, up, size, act } of beasts?.about ?? []) {
       if (act === 'dies' || act === 'lies' || Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz) > REACH.insect + 20) continue;
       const who = link.wild.who(name, settings), title = who === null ? species : calledOf(who), { middle, round } = TRUNKS[species], high = middle * size;
-      yield { sort: 'insect', name, title, at: v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round: round * size, foe: this.whyNoFight(species, name, title), food: 'It’s alive', stance: 'foe' };
+      if (sortOf(name) === 'own') yield own(name, v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round * size);
+      else yield { sort: 'insect', name, title, at: v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round: round * size, foe: this.whyNoFight(species, name, title), food: 'It’s alive', stance: 'foe' };
     }
     const ant = (sort: 'ant' | 'player', friend: boolean) => ({ id: name, name: title, kind, growth, pose: { at, height, up } }: ReturnType<WorldLink['others']>[number]): Target => {
       const long = bodyLength({ kind, growth }, settings);
@@ -277,12 +335,19 @@ export class Pointer {
     };
   }
 
-  private thingOf({ name, look, at, round, load }: Loose): Target | null {
-    const thing = load();
-    // What she can't lift is part of the ground to her.
-    if (thing === null || !this.options.loads.lifts(thing.load.mg)) return null;
+  /** `named`: the crosshair is right on it. */
+  private thingOf({ name, look, at, round, load }: Loose, named = false): Target | null {
+    const thing = load(), weighs = thing === null ? null : this.weighs(thing.load.mg);
+    // What she can't lift is part of the ground to her. With the crosshair on it she is told all the same how many it takes, if so many could have hold of it.
+    if (thing === null || weighs === null || (!this.options.loads.lifts(weighs.mg) && !(named && (weighs.needs ?? 1) <= MOST_HANDS))) return null;
     const feeds = look === LOOK.seed || look === LOOK.meat;
-    return { sort: 'thing', name, title: look === LOOK.meat ? 'Piece of meat' : capital(wordOf(thing.load)), at, round, foe: '', stance: 'use', food: !feeds ? NO_FOOD : this.options.link.things.get(name)?.in === undefined ? '' : STORED, mg: thing.load.mg, thing };
+    return { sort: 'thing', name, title: titleOf(thing.load), at, round, foe: '', stance: 'use', food: !feeds ? NO_FOOD : this.options.link.things.get(name)?.in === undefined ? '' : STORED, ...weighs, thing };
+  }
+
+  /** What it weighs, and how many ants like her that takes if she can't lift it alone. */
+  private weighs(mg: number): { readonly mg: number; readonly needs?: number } {
+    const needs = antsFor(mg, mostFor(this.her, this.options.link.settings.now));
+    return needs > 1 ? { mg, needs } : { mg };
   }
 
   /** What is so near to her that it could be lit: food and water that are there to be had, and, with nothing in her jaws, whatever lies about. Not in the middle of a fight, nor up in the air, nor lying down. */
@@ -297,7 +362,7 @@ export class Pointer {
     for (const l of looseAround(detail.lying, at, most)) {
       const state = link.things.get(l.name), feeds = l.look === LOOK.seed || l.look === LOOK.meat;
       if (state?.by !== undefined || (!feeds && Math.hypot(l.at.x - at.x, l.at.y - at.y, l.at.z - at.z) - l.round > most * COMMON_WITHIN)) continue;
-      out.push({ name: l.name, at: l.at, round: l.round, less: state?.in !== undefined ? LESS.stored : !feeds ? LESS.common : l.look === LOOK.seed && loads.wantsSeed ? LESS.wanted : 0, make: () => this.thingOf(l) });
+      out.push({ name: l.name, at: l.at, round: l.round, less: state?.in !== undefined ? LESS.stored : !feeds ? LESS.common : l.look === LOOK.seed && loads.wantsSeed ? LESS.wanted : 0, make: () => this.thingOf(l), names: () => this.thingOf(l, true) });
     }
     return out;
   }
@@ -308,7 +373,7 @@ export class Pointer {
     const foodAt = (name: string): string => (link.things.get(name)?.in === undefined ? '' : STORED), about = { sort: 'thing' as const, foe: '', stance: 'use' as const };
     for (const { load, at } of detail.lying.lying.values()) {
       const middle = v3(at.wx, at.height, at.wz);
-      if (load.look === LOOK.meat && isNear(middle)) return { ...about, name: load.name, title: 'Piece of meat', at: middle, round: Math.max(0.12, load.size), food: foodAt(load.name), mg: load.mg };
+      if (load.look === LOOK.meat && isNear(middle)) return { ...about, name: load.name, title: 'Piece of meat', at: middle, round: Math.max(0.12, load.size), food: foodAt(load.name), ...this.weighs(load.mg) };
     }
     const spot = nearestSeed(detail.lying, { at: world(to.x, to.z), height: to.y }, Infinity, (name) => link.things.get(name)?.by !== undefined), middle = spot === null ? null : v3(spot.at.wx, spot.height, spot.at.wz);
     return spot === null || middle === null || !isNear(middle) ? null : { ...about, name: spot.name, title: 'Seed', at: middle, round: Math.max(0.12, spot.round), food: foodAt(spot.name) };

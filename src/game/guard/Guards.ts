@@ -12,6 +12,7 @@
  *   between    somebody is after her: they stand between him and her (`stand.ts`), and he can't walk through them (`fight/inTheWay.ts`). They hurt nobody by that, so the passive ones do it as well
  *   fights     they help her with the animal SHE is fighting or has called about
  *   leaves     they are to go home, there has been peace for a while: they do, on foot
+ *   carries    she was told to help with something heavy, or to lift what lies there (`carry/help.ts`)
  *   stays      she was told to wait somewhere. She goes there, and back there after everything else
  *   gathers    she was told to bring something home; or nothing is wanted of them: the workers see to what there is to be had near her and bring it home, along the same trails of scent as those of
  *              the nest (`Colony.gathers`; Joshua, 2026-12-28). The major stays with her, and so does whoever is the only one left. Called, or with a fight
@@ -33,6 +34,7 @@
 import { world, type WorldPoint } from '../../engine/world/coords';
 import { poseOf, type AntBody } from '../ants/body';
 import { bodyLength, sprintSpeedOf } from '../ants/kinds';
+import { Helping } from '../carry/help';
 import { goesFor } from '../colony/calls';
 import type { Colony } from '../colony/Colony';
 import type { Activity, CallNow } from '../colony/contract';
@@ -79,7 +81,7 @@ export interface News {
   readonly queen: boolean;
 }
 
-type Aim = 'beaten' | 'hurt' | 'spent' | 'fights' | 'between' | 'leaves' | 'stays' | 'gathers' | 'rests' | 'watches' | 'follows';
+type Aim = 'beaten' | 'hurt' | 'spent' | 'fights' | 'between' | 'leaves' | 'stays' | 'gathers' | 'carries' | 'rests' | 'watches' | 'follows';
 /** At these she goes where her player goes, and keeps up with her. */
 const GOES_ALONG: ReadonlySet<Aim> = new Set(['follows', 'between', 'hurt', 'spent']);
 
@@ -102,6 +104,8 @@ interface Mind {
   asked: number;
   /** What she would gather now, and seconds until she looks for something again. */
   finds: Generator<undefined, void> | null;
+  /** What she helps to carry, and how far she has got with that. */
+  helps: Helping | null;
   pause: number;
   turns: number;
   /** What she has been told, and how far she has got with it. */
@@ -238,7 +242,7 @@ export class Guards {
         this.think(m, hunt);
       }
       if ((this.frame + m.w.n) % LOOKS_EVERY === 0) {
-        m.unseen = colony.sees(m.w) ? 0 : m.unseen + LOOKS_EVERY * dt;
+        m.unseen = colony.sees(m.w) || colony.isWatched(m.w) ? 0 : m.unseen + LOOKS_EVERY * dt;
         m.w.comesNear(m.unseen < SEEN_FOR || m.w.doing === 'fights' || m.w.doing === 'wards');
       }
     }
@@ -293,12 +297,13 @@ export class Guards {
     const { colony, link: { me } } = this.options, w = new Walker(guardName(me, state.n), state.n, state.ant, colony);
     w.body.stamina = state.life.stamina;
     w.doing = 'escorts';
-    return { w, called: calledBy(me, state.n), f: this.company.join(state.n), state, aim: 'follows', why: '', walls: false, since: 0, thinks: 0, isHurt: state.life.health < HURT.quits, unseen: Infinity, asked: 0, finds: null, pause: 5 + 4 * (state.n % 3), turns: state.n,
+    return { w, called: calledBy(me, state.n), f: this.company.join(state.n), state, aim: 'follows', why: '', walls: false, since: 0, thinks: 0, isHurt: state.life.health < HURT.quits, unseen: Infinity, asked: 0, finds: null, helps: null, pause: 5 + 4 * (state.n % 3), turns: state.n,
       obeys: new Obeying((no, strays) => this.options.link.guards.done(w.name, no, strays)),
     };
   }
 
   private drop(m: Mind): void {
+    m.helps?.ends();
     this.options.hunt()?.leave(m.w.name);
     this.options.colony.parts(m.w);
     this.minds.splice(this.minds.indexOf(m), 1);
@@ -447,7 +452,7 @@ export class Guards {
     this.heeds(m, hunt);
     const { obeys } = m, { fresh } = obeys, [aim, why] = this.aimOf(m, hunt), walls = this.wall.isUp && (aim === 'between' || aim === 'hurt' || aim === 'spent');
     obeys.fresh = false;
-    if (aim === m.aim && walls === m.walls && w.work !== null && !(fresh && (aim === 'gathers' || aim === 'stays'))) {
+    if (aim === m.aim && walls === m.walls && w.work !== null && !(fresh && (aim === 'gathers' || aim === 'carries' || aim === 'stays'))) {
       m.why = why;
       return;
     }
@@ -456,6 +461,8 @@ export class Guards {
     if (m.aim === 'fights' && aim !== 'fights') hunt?.leave(w.name);
     // What she had in her jaws lies there for whoever comes by.
     if (m.aim === 'gathers' && (aim !== 'gathers' || fresh)) this.stops(m);
+    // But for what she has lifted already, when it has only been said where to.
+    if (m.aim === 'carries') this.stops(m, aim === 'carries' && m.obeys.task?.aim?.name === w.holds);
     m.aim = aim;
     m.why = why;
     m.walls = walls;
@@ -476,6 +483,7 @@ export class Guards {
     if (goes === 'told') return ['fights', task === undefined ? 'looks for trouble' : 'was told to'];
     if (fight && far < LEASH) return ['fights', this.call < HER_CALL ? 'she called' : 'she is in a fight'];
     if (state.leaves === true && this.calm > CALM) return ['leaves', this.f.young ? 'is not needed any more' : 'she is grown enough'];
+    if (task?.order === 'carry' && task.aim !== undefined) return ['carries', 'was told to help carry'];
     const wanted = task?.order === 'gather' ? this.fetchesFor(m, task, far) : '';
     if (wanted !== '') return ['gathers', wanted];
     if (stays) return ['stays', 'was told to wait there'];
@@ -560,9 +568,11 @@ export class Guards {
     return '';
   }
 
-  private stops({ w, f }: Mind): void {
-    const { colony } = this.options;
-    if (w.holds !== null) colony.letGo(w);
+  private stops(m: Mind, holds = false): void {
+    const { colony } = this.options, { w, f } = m;
+    m.helps?.ends();
+    m.helps = null;
+    if (w.holds !== null && !holds) colony.letGo(w);
     colony.release(w);
     f.kept = Infinity;
   }
@@ -581,6 +591,7 @@ export class Guards {
       case 'between': case 'hurt': case 'spent': return m.walls ? this.stands(m) : this.follows(m);
       case 'leaves': return this.leaves(m);
       case 'gathers': return this.gathers(m);
+      case 'carries': return this.carries(m);
       case 'stays': return this.stays(m);
       case 'rests': return this.rests(m);
       case 'watches': return this.watches(m);
@@ -598,6 +609,19 @@ export class Guards {
     yield* colony.wayOut(w).length > 0 ? w.passes(colony.wayOut(w), DAILY) : [];
     yield* finds;
     colony.release(w);
+  }
+
+  /** With her player and the others, until it is there or nobody wants it any more. */
+  private *carries(m: Mind): Generator<undefined, void> {
+    const { w, obeys: { task, told } } = m, { colony } = this.options;
+    m.f.kept = Infinity;
+    yield* colony.wayOut(w).length > 0 ? w.passes(colony.wayOut(w), ALERT) : [];
+    if (task?.aim !== undefined && told !== null) {
+      m.helps = new Helping(w, { name: task.aim.name, by: told.by, to: task.to }, colony.hands);
+      while (m.helps?.tick() === true) yield;
+      m.helps = null;
+    }
+    m.obeys.finishes();
   }
 
   /** To where she was told to wait, and there she stands and looks about her. */

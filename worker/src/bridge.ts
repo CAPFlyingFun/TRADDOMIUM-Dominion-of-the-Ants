@@ -17,10 +17,13 @@ export const WAITING = 20;
 const NOT_IN_NAMES = /discord|clyde/gi, NAME_LONG = 80;
 
 export interface Said {
-  readonly name: string;
+  /** Left out when the room itself says it: who has come, who has gone. */
+  readonly name?: string;
   readonly text: string;
 }
-export interface Heard extends Said {
+export interface Heard {
+  readonly name: string;
+  readonly text: string;
   /** Milliseconds since 1970. */
   readonly at: number;
 }
@@ -29,6 +32,9 @@ interface Person { readonly id: string; readonly username?: string; readonly glo
 interface Message { readonly id: string; readonly type?: number; readonly content?: string; readonly timestamp?: string; readonly webhook_id?: string; readonly author?: Person; readonly mentions?: readonly Person[]; readonly attachments?: readonly unknown[]; readonly sticker_items?: readonly unknown[] }
 
 const called = (p: Person | undefined): string => p?.global_name ?? p?.username ?? 'Somebody';
+
+/** Under which name the room itself speaks there. */
+const ROOM = 'Dominion';
 
 /** A player's name as Discord takes it. */
 export function nameThere(name: string): string {
@@ -57,7 +63,8 @@ export class Bridge {
   /** Its channel, and the last message that was there when it last looked. Null: it has to find out first. */
   private channel: string | null = null;
   private last: string | null = null;
-  private busy = false;
+  /** What it is doing right now, if anything. */
+  private doing: Promise<void> | null = null;
   private nextLook = 0;
   private nextTell = 0;
   private trouble = 0;
@@ -75,11 +82,14 @@ export class Bridge {
   }
 
   /** Now and then, as long as somebody is there. Does one thing at a time. */
-  async step(now: number): Promise<void> {
-    if (this.busy || this.webhook === null) return;
+  step(now: number): Promise<void> {
+    if (this.doing !== null || this.webhook === null) return Promise.resolve();
     const tells = this.waiting.length > 0 && now >= this.nextTell, looks = this.secrets.DISCORD_BOT_TOKEN !== undefined && now >= this.nextLook;
-    if (!tells && !looks) return;
-    this.busy = true;
+    if (!tells && !looks) return Promise.resolve();
+    return this.doing = this.does(tells, now).finally(() => { this.doing = null; });
+  }
+
+  private async does(tells: boolean, now: number): Promise<void> {
     try {
       if (tells) await this.send(now);
       else await this.look(now);
@@ -89,22 +99,27 @@ export class Bridge {
       const rest = e instanceof Slower ? e.ms : Math.min(LONGEST_REST, FIRST_REST * 2 ** this.trouble);
       this.trouble += 1;
       this.nextLook = this.nextTell = now + rest;
-    } finally {
-      this.busy = false;
     }
   }
 
-  /** Nobody is there any more. What is written from now on is not for this room. */
-  rest(): void {
+  /** Nobody is there any more. What still waits goes out, and what is written there from now on is not for this room. */
+  async rest(now: number): Promise<void> {
+    await this.doing;
     this.last = null;
-    this.waiting.length = 0;
-    this.nextLook = 0;
+    this.nextLook = now + LOOK_MS;
+    for (let left = this.waiting.length; left > 0 && now >= this.nextTell; left -= 1) await this.step(now);
   }
 
   private async send(now: number): Promise<void> {
-    const { name, text } = this.waiting[0];
-    await this.get(`${this.webhook}?wait=false`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: text, username: nameThere(name), allowed_mentions: { parse: [] }, flags: 4 }) });
-    this.waiting.shift();
+    const { name } = this.waiting[0], next = this.waiting.findIndex((s) => s.name !== undefined);
+    // What the room says is small print, and all of it that waits goes out together.
+    const lines = name === undefined ? this.waiting.slice(0, next < 0 ? undefined : next) : [this.waiting[0]], content = lines.map(({ text }) => (name === undefined ? `-# ${text}` : text)).join('\n');
+    await this.get(`${this.webhook}?wait=false`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, username: name === undefined ? ROOM : nameThere(name), allowed_mentions: { parse: [] }, flags: 4 }) });
+    // Meanwhile more may have come, and the oldest may have been left out: only what went out is done with.
+    for (const line of lines) {
+      const i = this.waiting.indexOf(line);
+      if (i >= 0) this.waiting.splice(i, 1);
+    }
     this.nextTell = now;
   }
 

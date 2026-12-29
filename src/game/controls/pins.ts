@@ -39,6 +39,8 @@ export class Pins {
   private kept: Kept;
   /** She is in the tutorial anthill, and it is one at a time. Written by the screen. */
   learning = false;
+  /** One of her first quests that has come forward, for she is near what it is about (`guide/Near.ts`), by its id. Written by the world. */
+  near: string | null = null;
 
   constructor(private readonly shelf: Shelf = phoneShelf) {
     this.kept = load(shelf);
@@ -68,8 +70,9 @@ export class Pins {
   /** Those of them that stand on the screen, in the journal's order. */
   shown(quests: readonly QuestRow[]): readonly QuestRow[] {
     const { none, picked } = this.kept, open = quests.filter((q) => !q.finished), hers = open.filter((q) => picked.includes(q.id));
-    if (this.learning) return (hers.length > 0 ? hers : open).slice(0, 1);
-    return none ? [] : hers.length > 0 ? hers.slice(0, MOST_PINNED) : open.slice(0, 1);
+    const first = (is: (q: QuestRow) => boolean): readonly QuestRow[] => { const one = open.find(is) ?? open[0]; return one === undefined ? [] : [one]; };
+    if (this.learning) return hers.length > 0 ? hers.slice(0, 1) : first((q) => q.now === true);
+    return none ? [] : hers.length > 0 ? hers.slice(0, MOST_PINNED) : first((q) => q.id === this.near);
   }
 
   /** She taps one in the journal: on the screen, or off it. When there is no room for another, the last one makes way. */

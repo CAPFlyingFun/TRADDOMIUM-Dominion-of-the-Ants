@@ -1,0 +1,16 @@
+caste,growth,dropsInACrop,meatWorth,flyByDrops,flyByMeat,beetleByDrops,spiderByMeat
+worker,10,5,29,10,6,10,11
+worker,25,10,38,10,5,10,9
+worker,50,15,53,10,4,10,8
+worker,75,20,66,10,4,10,8
+worker,100,25,75,10,4,10,8
+soldier,10,5,34,10,5,10,9
+soldier,25,10,45,10,4,10,8
+soldier,50,15,63,10,4,10,8
+soldier,75,20,79,10,4,10,8
+soldier,100,30,90,10,4,10,8
+flyer,10,3,7,10,8,10,16
+flyer,25,5,9,10,8,10,16
+flyer,50,7,13,10,8,10,16
+flyer,75,10,16,10,8,10,16
+flyer,100,12,18,10,8,10,16

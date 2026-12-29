@@ -98,6 +98,18 @@ export class Climb {
     this.squares(forward);
   }
 
+  /** Or of a thread of her own that is fastened there, and she is at its lower end. */
+  takes(on: On, p: Vec3, up: Vec3, forward: Vec3): void {
+    this.sits(on);
+    if (!this.heads(on, none, p, 0)) return;
+    this.gone = this.far[this.far.length - 1];
+    this.i = this.pieces.length - 1;
+    set(this.slip, 0, 0, 0);
+    copy(this.p, p);
+    copy(this.up, up);
+    this.squares(forward);
+  }
+
   private sits(on: On): void {
     const { line, far, pieces, p } = this;
     this.ways.at(on, p);
@@ -123,7 +135,8 @@ export class Climb {
   /** Where on the web she is just now, or from where she has left it and how far. */
   get on(): On | Off {
     const { pieces, far, i, gone } = this, { thread, off, a, b } = pieces[i], long = far[i + 1] - far[i], v = a + (b - a) * (long > 1e-9 ? (gone - far[i]) / long : 1);
-    return off === null ? { thread, t: v } : { on: off, gone: v };
+    // Back at the upper end of a thread of her own she is in the web again.
+    return off === null ? { thread, t: v } : v < 1e-3 ? off : { on: off, gone: v };
   }
 
   /** The same, if she is off it: where she left it. */
@@ -207,6 +220,15 @@ export class Climb {
     }
     this.places(rate, dt);
     return this.gone >= all;
+  }
+
+  /** Back along the way she has come by, and facing as she does, no faster than that, cm/s. False: nothing of it is left. */
+  backs(speed: number, rate: number, dt: number): boolean {
+    if (this.gone <= 0) return false;
+    this.gone = Math.max(0, this.gone - speed * dt);
+    while (this.i > 0 && this.gone < this.far[this.i]) this.i -= 1;
+    this.places(rate, dt);
+    return true;
   }
 
   /** On the spot, toward that way. Returns how far that still is, radians. */

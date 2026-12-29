@@ -4,7 +4,7 @@
  * HOW MUCH A BLOW COSTS HER THE HOST SAYS (`struck`). That she is thrown she feels at once, and what it leaves with her as soon as the host has said that it was so.
  *
  * WHAT COMES FROM WHERE SHE ISN'T LOOKING she has to be told: nobody dodges what he can't see. So for one that is about to strike her and isn't in the picture there is a sign at its edge, on the side it comes from, for as long as its own sign lasts.
- * By night, when hardly anything can be made out on the ground, for one that is in the picture as well: some hunt by night.
+ * By night, when hardly anything can be made out on the ground, for one that is in the picture as well: some hunt by night. With a fly of hers beside her, which sees all round, it comes from when one of them has picked her (`warned`).
  */
 import * as THREE from 'three';
 import { local, world, type WorldPoint } from '../../engine/world/coords';
@@ -21,6 +21,8 @@ import type { WorldLink } from '../net/link';
 
 export interface PerilsFrame extends Omit<BeastsFrame, 'eye' | 'eyeHeight'> {
   readonly camera: THREE.PerspectiveCamera;
+  /** Somebody with better eyes than hers is near (`companions/`): the sign comes as soon as one of them has picked her. Left out: nobody is. */
+  readonly warned?: boolean;
 }
 
 /** So much of the picture, from its middle to its edge, is where she sees something: farther out than that a sign tells her of it. */
@@ -74,14 +76,14 @@ export class Perils {
   }
 
   /** Once a frame, when everybody has moved. */
-  update({ camera, ...f }: PerilsFrame): void {
+  update({ camera, warned = false, ...f }: PerilsFrame): void {
     const { ails, beasts } = this, { perils } = cockpit, { x, y, z } = camera.position;
     beasts.update({ ...f, eye: toWorld(local(x, z)), eyeHeight: y });
     if (perils.hurt !== null) perils.hurt.ago += f.dt;
     ails.pass(f.dt);
     if (perils.ails.length !== ails.all.length || ails.all.length > 0) perils.ails = ails.all;
     let next: { turn: number; along: number } | null = null;
-    for (const { at, along } of beasts.coming) {
+    for (const some of warned ? [beasts.coming, beasts.nearing] : [beasts.coming]) for (const { at, along } of some) {
       const turn = this.turnTo(camera, world(at.x, at.z), at.y, f.light < DIM);
       if (turn !== null && (next === null || along > next.along)) next = { turn, along };
     }

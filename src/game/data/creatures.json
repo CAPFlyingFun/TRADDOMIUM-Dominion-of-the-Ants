@@ -93,6 +93,28 @@
       },
       "ways": "hunts", "says": "Hangs belly up and feels who touches her web. Its glue threads pull ants off the ground.",
       "torpor": { "capacity": 540, "recovers": 4.86, "tameable": true }
+    },
+    "orb-weaver": {
+      "name": "Orb weaver", "latin": "Argiope appensa", "ready": true, "xp": 420, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.318, "meat": { "name": "Spider meat", "holds": 320 },
+      "lengthMm": 15, "lengthRangeMm": [5, 25], "armor": 0.14, "speed": 22.4,
+      "stats": {
+        "health": { "base": 700, "each": 0.03, "bySize": true },
+        "stamina": { "base": 100, "each": 0.02 },
+        "bite": { "base": 18.6, "each": 0.03 }
+      },
+      "ways": "hunts", "says": "Sits head down in her wheel and wraps what flies in. Scared, she shakes until she blurs.",
+      "torpor": { "capacity": 510, "recovers": 4.59, "tameable": true }
+    },
+    "cellar-spider": {
+      "name": "Cellar spider", "latin": "Pholcus phalangioides", "ready": true, "xp": 270, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 0.698, "meat": { "name": "Spider meat", "holds": 170 },
+      "lengthMm": 6, "lengthRangeMm": [2, 10], "armor": 0.091, "speed": 21,
+      "stats": {
+        "health": { "base": 454, "each": 0.03, "bySize": true },
+        "stamina": { "base": 85, "each": 0.02 },
+        "bite": { "base": 10.2, "each": 0.03 }
+      },
+      "ways": "hunts", "says": "Hangs in loose threads under rock. Touched, she whirls. Throws silk from afar, then bites.",
+      "torpor": { "capacity": 420, "recovers": 3.78, "tameable": true }
     }
   }
 }

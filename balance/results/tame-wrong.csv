@@ -1,0 +1,16 @@
+animal,player,with,sessions,meals,wentWrong,cameToNothing,wentForHer,neverFed,lostPerHour,secondsFromMealToMeal,eating,waiting,fetching,honeydewGiven,fetchedSome
+aphid,careful,stroked,24,408,0,0.7,0,0,0,33,2.7,28.2,0,0,0
+aphid,hasty,stroked,24,408,0,4.9,0,0,0,32,2.8,28.2,0,0,0
+housefly,careful,honeydew,24,543,1.5,0,0,0,0.2,33,2.7,28.6,0,446,0
+housefly,careful,worm meat,24,222,2.7,1.8,0,0,10.8,66,2.7,0.7,47.8,0,8
+housefly,hasty,honeydew,24,890,19.3,0,0,0,4.5,36,2.5,27.9,1.5,598,0.8
+housefly,hasty,worm meat,24,297,20.5,0.3,0,0,42.1,163,2.4,5,38.7,0,8.8
+housefly,young,honeydew,24,559,2.9,0.2,0,0,3.6,40,2.7,26,6.5,453,2
+stag-beetle,careful,honeydew,24,632,2.7,0,0,0,0,53,2.7,47.3,0.9,513,0.4
+stag-beetle,hasty,honeydew,24,978,19.7,0,0,0,0,52,2.5,47.3,1.3,654,1
+stag-beetle,young,honeydew,24,626,2.2,0,0,0,0,53,2.7,44.3,4.5,510,2
+jumping-spider,careful,honeydew,24,1087,2.6,0,50,4,0,54,2.7,47.2,2.2,883,1.6
+jumping-spider,careful,worm meat,24,470,1.9,0,50,4,0,58,2.7,6.7,46.6,0,18.3
+jumping-spider,hasty,honeydew,24,1527,20.1,0,50,4,0,53,2.5,47.8,1.7,1017,1.9
+jumping-spider,hasty,worm meat,24,745,23,0,50,4,0,55,2.4,17,34,0,23
+jumping-spider,young,honeydew,24,1067,2,0,50,4,0,55,2.7,44.7,5.4,872,3.8

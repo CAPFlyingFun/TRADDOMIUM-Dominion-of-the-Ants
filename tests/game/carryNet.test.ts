@@ -185,6 +185,15 @@ describe('the host', () => {
     expect(readThing({ name: '1.5.6.7', n: 3, by: [one] })).toEqual({ name: '1.5.6.7', n: 3, by: [one] });
     for (const by of ['a1', [], [{ id: 'a1', ant: 'worker' }], [{ ...one, ant: 'cow' }], Array.from({ length: MOST_HANDS + 1 }, () => one)]) expect(readThing({ name: '1.5.6.7', n: 3, by }), JSON.stringify(by)).toBeNull();
     expect(readThing({ name: '1.5.6.7', n: 3 })).toEqual({ name: '1.5.6.7', n: 3 });
+    // How it fell, or that it lies where it came to rest; and for whom others hold it.
+    const at = spotOf(1, 2, 3, UP, AHEAD), falls = { name: '1.5.6.7', n: 3, at, goes: [16, -40, 0] }, lies = { name: '1.5.6.7', n: 4, at, lies: true, in: 'n:0' }, held = { name: '1.5.6.7', n: 5, by: [one], for: 'a2' };
+    for (const thing of [falls, lies, held]) expect(readThing(JSON.parse(JSON.stringify(thing)))).toEqual(thing);
+    // Senseless, it is a thing that was put down there, as they all were before anything fell.
+    for (const goes of [[1, 2], [1, 2, 3.5], [1, 2, 1e9], 'down']) expect(readThing({ name: '1.5.6.7', n: 3, at, goes }), JSON.stringify(goes)).toEqual({ name: '1.5.6.7', n: 3, at });
+    expect(readThing({ name: '1.5.6.7', n: 3, for: 'a2' })).toEqual({ name: '1.5.6.7', n: 3 });
+    expect(readThing({ ...held, for: 'x'.repeat(40) })).toEqual({ name: '1.5.6.7', n: 5, by: [one] });
+    for (const drop of [{ kind: 'drop', at, goes: [16, -40, 0] }, { kind: 'drop', at }, { kind: 'drop' }, { kind: 'ask', ask: { ask: 'rests', thing: '1.5.6.7', at } }]) expect(readPhoneMessage(JSON.parse(JSON.stringify(drop))), JSON.stringify(drop)).toEqual(drop);
+    for (const bad of [{ kind: 'drop', at, goes: [1, 2] }, { kind: 'ask', ask: { ask: 'rests', thing: 'a cow', at } }, { kind: 'ask', ask: { ask: 'rests', thing: '1.5.6.7' } }]) expect(readPhoneMessage(bad), JSON.stringify(bad)).toBeNull();
     expect(readHostMessage({ kind: 'things', first: true, last: true, things: [{ name: 'x' }, { name: '1.5.6.7', n: 3 }] })).toEqual({ kind: 'things', first: true, last: true, things: [{ name: '1.5.6.7', n: 3 }] });
     // Dropping what she hasn't got does nothing.
     let now = 0;

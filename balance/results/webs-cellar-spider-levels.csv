@@ -1,0 +1,17 @@
+level,how,clean,out,dead,hung,beatsHer,spiderComes,outAfter,silkAfter,bittenAfter,soonestBite,bitesTaken,plays
+1,bites the threads and keeps still,100,100,0,0,0,4,0.8,,,,0,50
+1,holds the button,96,100,0,0,0,90,2.1,4.1,,,0,50
+1,"holds the button until there is silk, then bites",96,100,0,0,0,90,2.1,4.1,9.3,9.3,0,50
+1,"pulls now and then until the spider’s first sign, then in earnest",88,100,0,0,0,84,2.9,4.1,9.6,9.3,0.1,50
+10,bites the threads and keeps still,100,100,0,0,0,4,0.8,,,,0,50
+10,holds the button,96,100,0,0,0,90,2.1,4.1,,,0,50
+10,"holds the button until there is silk, then bites",96,100,0,0,0,90,2.1,4.1,9.3,9.3,0,50
+10,"pulls now and then until the spider’s first sign, then in earnest",88,100,0,0,0,84,2.9,4.1,9.6,9.3,0.1,50
+25,bites the threads and keeps still,100,100,0,0,0,4,0.8,,,,0,50
+25,holds the button,96,100,0,0,0,90,2.1,4.1,,,0,50
+25,"holds the button until there is silk, then bites",96,100,0,0,0,90,2.1,4.1,9.3,9.3,0,50
+25,"pulls now and then until the spider’s first sign, then in earnest",88,100,0,0,0,84,2.9,4.1,9.6,9.3,0.1,50
+50,bites the threads and keeps still,100,100,0,0,0,4,0.8,,,,0,50
+50,holds the button,96,100,0,0,0,90,2.1,4.1,,,0,50
+50,"holds the button until there is silk, then bites",96,100,0,0,0,90,2.1,4.1,9.3,9.3,0,50
+50,"pulls now and then until the spider’s first sign, then in earnest",88,100,0,0,0,84,2.9,4.1,9.6,9.3,0.1,50

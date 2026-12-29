@@ -4,6 +4,7 @@
  *
  *   TOUCHING     dry threads only bend. A sticky one holds on at once, and no dice are thrown for it. On her feet she is slower with each, and when what holds her comes to a good deal more than she pulls, she is CAUGHT: she can turn and pull,
  *                but not go. Without ground under her one is enough for somebody without wings, and two for somebody with. Whoever is far stronger than a thread goes right through and tears it
+ *   TANGLING     in a loose web nothing is sticky, and the first thread she brushes only bends. But whoever goes on among them has one round a leg every few cm, and that one holds her as glue would, and doesn't tear by going on (`tangles`)
  *   COMING LOOSE up there she falls clear of it: nothing takes hold of her again before she has something under her feet, or her wings have carried her for a moment. Or she would tumble down all of a wheel, from one turn to the next
  *   THE FEET     of a black widow's web come loose from the ground as soon as somebody touches their sticky end, draw together and pull her up, if she is light enough. There she hangs
  *   STRUGGLING   a pull goes into the weakest thread that holds her. That is quick, takes her breath and shakes all of the web, and whoever throws herself about sticks to more of it
@@ -22,7 +23,7 @@ import data from '../data/webs.json';
 import { plain } from '../told';
 import { copy, set, v3, type Vec3 } from '../vec';
 import type { Body } from './bodies';
-import { knotAt, sortOf, threadsIn, type Sort, type Web } from './contract';
+import { knotAt, sortOf, threadsIn, type Pattern, type Sort, type Web } from './contract';
 
 /** Somebody in it. The same object for as long as she is. */
 export interface Held {
@@ -75,6 +76,7 @@ export interface Moment {
 
 interface Numbers {
   readonly sticks: Readonly<Partial<Record<Sort, number>>>;
+  readonly tangles: { readonly webs: readonly Pattern[]; readonly after: number; readonly holds: number; readonly gives: number };
   readonly caught: number;
   readonly wings: number;
   readonly bears: Readonly<Record<Sort, number>>;
@@ -143,11 +145,15 @@ export class Snare {
   /** Everybody who was near it in this frame. And when it was shaken last by somebody who only goes through or goes on, s. */
   private readonly here = new Set<string>();
   private readonly brushed = new Map<string, number>();
+  /** Where somebody was who goes on among dry threads that tangle, and how far she has got there since the last one had her, cm. */
+  private readonly among = new Map<string, { readonly at: Vec3; gone: number }>();
   private seconds = 0;
+  private readonly isLoose: boolean;
 
   /** `name`: the seat of its spider. `torn`: which threads aren't there (`state.ts`). */
   constructor(readonly name: string, readonly web: Web, torn: Iterable<number> = []) {
     this.torn = this.gone = new Set(torn);
+    this.isLoose = SNARE.tangles.webs.includes(web.pattern);
   }
 
   readonly isTorn = (thread: number): boolean => this.torn.has(thread);
@@ -187,6 +193,7 @@ export class Snare {
     // Whoever is farther off than that has been thrown, and it didn't hold.
     if (had !== undefined && had.hangs === null) for (const [thread, spot] of [...had.spots]) if (apart(at, spot) > this.reaches(thread) + SNARE.snaps) this.tears(thread, spot, SNARE.jolts.tears, who);
     const isClear = this.isClear(who, stands, flies, dt);
+    let loop: Touch | null = null;
     for (const touch of touching) {
       const { thread, sticky, at: spot } = touch;
       if (this.torn.has(thread)) continue;
@@ -194,11 +201,13 @@ export class Snare {
         if (moves) this.tears(thread, spot, SNARE.jolts.through, who);
       } else if (!sticky || isClear) {
         if (moves) this.brushes(who, spot);
+        if (moves && !isClear && this.isLoose && !(had?.threads.includes(thread) ?? false)) loop ??= touch;
       } else {
         const h = this.all.get(who) ?? this.comes(who, body);
         if (!h.threads.includes(thread)) this.catches(h, touch, at, stands);
       }
     }
+    if (this.isLoose && moves && this.tangles(who, at, loop !== null) && loop !== null) this.catches(this.all.get(who) ?? this.comes(who, body), loop, at, stands);
     const h = this.all.get(who);
     if (h === undefined) return null;
     h.body = body;
@@ -214,6 +223,7 @@ export class Snare {
   /** When everybody has been told of: whoever isn't near it any more is out of it. What hangs there dead stays. */
   ends(): void {
     for (const h of [...this.all.values()]) if (!h.isStill && !this.here.has(h.who)) this.frees(h.who);
+    for (const who of this.among.keys()) if (!this.here.has(who)) this.among.delete(who);
     for (const who of this.brushed.keys()) if (!this.here.has(who)) this.brushed.delete(who);
     for (const who of this.clear.keys()) if (!this.here.has(who)) this.clear.delete(who);
   }
@@ -327,6 +337,19 @@ export class Snare {
     h.hangs = copy(h.hangs ?? v3(), at);
   }
 
+  /** Its spider takes along what hangs there dead, to that place. */
+  shifts(who: string, at: Vec3): void {
+    const h = this.all.get(who);
+    if (h?.isStill !== true) return;
+    h.at = copy(h.at ?? v3(), at);
+    h.hangs = copy(h.hangs ?? v3(), at);
+  }
+
+  /** She shakes all of it herself, so hard. */
+  quakes(who: string, at: Vec3, hard: number): void {
+    this.shakes.push({ web: this.name, at: copy(v3(), at), hard, who });
+  }
+
   /** She is out of it: carried off, dead or gone. A thread that had pulled her up is torn. */
   frees(who: string): void {
     const h = this.all.get(who);
@@ -367,6 +390,20 @@ export class Snare {
     if (left === undefined) return false;
     if (stands || left <= 0) return !clear.delete(who);
     if (flies) clear.set(who, left - dt);
+    return true;
+  }
+
+  /** Somebody goes on among dry threads that tangle. The first she brushes only bends. Has she gone on so far since then that the one she `touches` now is round a leg of hers? */
+  private tangles(who: string, at: Vec3, touches: boolean): boolean {
+    const was = this.among.get(who);
+    if (was === undefined) {
+      if (touches) this.among.set(who, { at: copy(v3(), at), gone: 0 });
+      return false;
+    }
+    was.gone += Math.min(1, apart(was.at, at));
+    copy(was.at, at);
+    if (!touches || was.gone < SNARE.tangles.after) return false;
+    was.gone = 0;
     return true;
   }
 
@@ -428,7 +465,7 @@ export class Snare {
       return;
     }
     let all = h.wound * wound.sticks;
-    for (const thread of h.threads) all += sticks[sortOf(this.web, thread)] ?? 0;
+    for (const thread of h.threads) all += this.isLoose ? SNARE.tangles.holds : sticks[sortOf(this.web, thread)] ?? 0;
     h.caught = all >= caught * pulls;
     h.pace = h.caught || h.trips > 0 ? 0 : 1 - all / (caught * pulls);
   }
@@ -459,6 +496,8 @@ export class Snare {
   private goesOn(h: Caught, at: Vec3, wants: number, dt: number): void {
     const { jolts, bears, walks } = SNARE;
     this.brushes(h.who, at);
+    // A loop only draws tighter when she goes on: it has to be pulled off or bitten through.
+    if (this.isLoose) return;
     for (const [thread, spot] of [...h.spots]) if (apart(at, spot) >= 0.98 * this.reaches(thread)) this.wears(thread, (wants * h.body.pulls * dt) / (bears[sortOf(this.web, thread)] * walks), jolts.tears, h.who);
   }
 
@@ -473,7 +512,7 @@ export class Snare {
   /** How far from where it caught her it lets her go, cm. */
   private reaches(thread: number): number {
     const { web } = this;
-    return (SNARE.gives[sortOf(web, thread)] ?? 0) * apart(knotAt(web, web.from[thread]), knotAt(web, web.to[thread]));
+    return (this.isLoose ? SNARE.tangles.gives : SNARE.gives[sortOf(web, thread)] ?? 0) * apart(knotAt(web, web.from[thread]), knotAt(web, web.to[thread]));
   }
 
   private wears(thread: number, by: number, hard: number, who: string | null): void {

@@ -206,7 +206,7 @@ describe('what they are at', () => {
   it('goes by hunger: it gets hungrier evenly, looks for food when it is hungry enough, and is less hungry for a meal', () => {
     // Whoever is switched off lives nowhere.
     for (const key of CREATURE_KEYS.filter((k) => kindFor(k).on)) {
-      const { hunger: { lasts, seeks } } = habitsFor(key) as Habits, cells = key === 'stag-beetle' ? squares(cellAt(PLACES.forest), 3) : key === 'black-widow' ? squares(START, 1) : [START];
+      const { hunger: { lasts, seeks } } = habitsFor(key) as Habits, cells = key === 'stag-beetle' || key === 'cellar-spider' ? squares(cellAt(PLACES.forest), 3) : key === 'black-widow' ? squares(START, 1) : [START];
       let met = 0, ate = 0;
       for (const cell of cells) for (const { name } of c.of(cell, 40 * SLOT, [key]).slice(0, 12)) for (let s = 40; s < 57; s += 1) {
         const now = c.told(name, s * SLOT), late = c.told(name, (s + 1) * SLOT - 1), next = c.told(name, (s + 1) * SLOT);
