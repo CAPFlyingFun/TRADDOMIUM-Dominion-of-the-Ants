@@ -82,3 +82,4 @@ builds the game, runs the server on this computer, puts two players in a room in
 - `src/Room.ts` is one room: the sockets, a clock, and the host. Written down when people join, when settings change, once a minute, and when the last one leaves.
 - `src/origins.ts` is the list of who may connect.
 - `src/discord.ts` asks Discord what Dominion Bot can do.
+- `src/bridge.ts` carries the world chat between a room and Discord.

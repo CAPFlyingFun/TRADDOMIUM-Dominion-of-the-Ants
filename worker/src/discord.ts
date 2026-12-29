@@ -5,11 +5,13 @@
  *
  * Pure: the asking is handed in.
  */
-const API = 'https://discord.com/api/v10';
+export const API = 'https://discord.com/api/v10';
 /** Discord wants to know who is asking. */
-const WHO = 'DiscordBot (https://github.com/CAPFlyingFun/TRADDOMIUM-Dominion-of-the-Ants, 1)';
+export const WHO = 'DiscordBot (https://github.com/CAPFlyingFun/TRADDOMIUM-Dominion-of-the-Ants, 1)';
 /** Where a webhook can live. Whatever else stands in that secret, nothing is sent there. */
 const WEBHOOK = /^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+$/;
+
+export const isWebhook = (secret: string | undefined): boolean => secret !== undefined && WEBHOOK.test(secret.trim());
 
 /** What a role in a server can allow, and which bit says so. */
 const ALLOWS: readonly (readonly [string, number])[] = [
@@ -58,7 +60,7 @@ export interface DiscordCheck {
 }
 
 const NOTHING: ChannelCheck = { webhook: false, inServer: false, sees: false, reads: false, people: 0, worded: 0 };
-type Ask = (url: string, init: RequestInit) => Promise<Response>;
+export type Ask = (url: string, init: RequestInit) => Promise<Response>;
 interface Message { readonly content?: string; readonly webhook_id?: string; readonly author?: { readonly bot?: boolean }; readonly mentions?: readonly { readonly id: string }[] }
 
 const has = (bits: string | number | undefined, bit: number): boolean => {
@@ -88,7 +90,7 @@ export async function checkDiscord(secrets: DiscordSecrets, ask: Ask): Promise<D
   let heard = false, may: string[] = [];
 
   async function channel(what: string, webhook: string | undefined): Promise<ChannelCheck> {
-    if (webhook === undefined || !WEBHOOK.test(webhook.trim())) {
+    if (webhook === undefined || !isWebhook(webhook)) {
       trouble.push(`${what}: ${webhook === undefined ? 'no webhook' : 'its secret is no address of a webhook'}`);
       return { ...NOTHING, webhook: false };
     }

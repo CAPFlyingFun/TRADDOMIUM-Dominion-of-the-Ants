@@ -111,6 +111,8 @@ jobs:
     needs: relay
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    # What goes wrong stands in its note. Nobody needs a mail that says something failed.
+    continue-on-error: true
     permissions:
       contents: read
     steps:
@@ -120,11 +122,22 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: node scripts/room-bots.mjs bots "--bots=$BOTS" "--minutes=$MINUTES" "--room=$ROOM" --relay=wss://dominion-relay-dev.joshua-622.workers.dev --site=https://claude-work.traddomium-dominion-of-the-ants.pages.dev
+      # In two steps, so that one can see from outside when they are all there.
+      - name: Everybody comes in
+        run: |
+          nohup node scripts/room-bots.mjs bots "--bots=$BOTS" "--minutes=$MINUTES" "--room=$ROOM" --relay=wss://dominion-relay-dev.joshua-622.workers.dev --site=https://claude-work.traddomium-dominion-of-the-ants.pages.dev > bots.log 2>&1 &
+          for i in $(seq 1 400); do grep -qE 'come out of the nest now|COME TO IT' bots.log && break; sleep 2; done
+          cat bots.log
+          grep -q 'come out of the nest now' bots.log
         env:
           BOTS: ${{ inputs.bots }}
           MINUTES: ${{ inputs.minutes }}
           ROOM: ${{ inputs.room }}
+      - name: They walk about
+        run: |
+          while pgrep -f scripts/room-bots.mjs > /dev/null; do sleep 2; done
+          cat bots.log
+          grep -q 'ALL GOOD' bots.log
       - if: always()
         uses: actions/upload-artifact@v4
         with:

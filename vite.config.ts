@@ -32,7 +32,12 @@ const HEAD = commit();
  * overrides it for one build, and `?relay=ws://127.0.0.1:8787` for one visit.
  */
 const LIVE_RELAY = '';
-const RELAY_URL = process.env.DOMINION_RELAY_URL ?? LIVE_RELAY;
+/**
+ * The DEV page has a server of its own to try things out on (`[env.dev]` in worker/wrangler.toml), so private rooms are open
+ * there and nowhere else. Cloudflare says which branch it is building.
+ */
+const TEST_RELAY = 'wss://dominion-relay-dev.joshua-622.workers.dev';
+const RELAY_URL = process.env.DOMINION_RELAY_URL ?? (process.env.CF_PAGES_BRANCH === 'claude-work' ? TEST_RELAY : LIVE_RELAY);
 
 /**
  * A CONTENT REVISION FOR EVERY FILE IN `public/`, BECAUSE VITE DOES NOT

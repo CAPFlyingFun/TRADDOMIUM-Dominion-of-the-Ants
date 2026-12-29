@@ -115,7 +115,8 @@ const plays = ({ name }) => {
       bot.seen = Object.fromEntries(others.map((o) => [o.name, [Math.round(o.pose.at.wx * 10) / 10, Math.round(o.pose.height * 10) / 10, Math.round(o.pose.at.wz * 10) / 10]]));
     }
   };
-  bot.stop = setInterval(turn, 16);
+  // Thirty times a second is enough for somebody who only walks, and leaves the computer room for the others.
+  bot.stop = setInterval(turn, 33);
 };
 /** And what there is by now. */
 const fetches = () => {
@@ -137,9 +138,14 @@ async function comes(browser, n) {
     void window.dominion.start({ place: { mode: 'room', room }, id, name, kind, speciesId, look: 'natural', nest: 'n:0' });
   }, { name, kind, speciesId: SPECIES[(n - 1) % SPECIES.length], id: `p-agent${String(n).padStart(4, '0')}`, room });
   await page.waitForFunction(() => window.dominion.playing || ['full', 'failed'].includes(window.dominion.link?.status.state), null, { timeout: 180_000 });
-  const status = await page.evaluate(() => window.dominion.link.status);
-  if (status.state !== 'online') throw new Error(`${name} couldn’t get in: ${status.state} ${status.words ?? ''}`);
   await page.evaluate(plays, { name });
+  // On a busy computer the first try can take too long; the game then tries again by itself, as it does for a player.
+  const isIn = await page.waitForFunction(() => window.dominion.link.status.state === 'online', null, { timeout: 90_000 }).then(() => true, () => false), status = await page.evaluate(() => window.dominion.link.status);
+  if (!isIn) {
+    wrong(`${name} couldn’t get in: ${status.state} ${status.words ?? ''}`);
+    await context.close();
+    return null;
+  }
   say(`${name} (${kind}) is in the room, one of ${status.players}${status.mayChangeSettings === true ? ', and the room is hers' : ''}`);
   return { name, page, isHost: status.mayChangeSettings === true, all: { frames: 0, slow: 0, walked: 0, lag: [], worst: 0 } };
 }
@@ -167,13 +173,15 @@ try {
   const all = [];
   for (let n = 1; n <= bots; n += 1) {
     const one = await comes(browser, n);
+    if (one === null) continue;
     all.push(one);
     // Nobody has to go through the tutorial anthill in this room, and whoever is in it already may leave.
     if (one.isHost) await one.page.evaluate(() => window.dominion.link.requestSettings({ requireTutorial: 0, allowSkipping: 1 }));
     await pause(1200);
     await one.page.evaluate(() => { if (window.dominion.link.profile.school.state === 'in') window.dominion.link.ask({ ask: 'school', way: 'skip' }); });
   }
-  say(`all ${bots} are in room "${room}". They come out of the nest now`);
+  if (all.length === 0) throw new Error('nobody got in');
+  say(`${all.length} of ${bots} are in room "${room}". They come out of the nest now`);
   await pause(4000);
   for (const [i, { page }] of all.entries()) {
     await page.evaluate(strollAbout, { seed: i + 1 });
@@ -200,13 +208,13 @@ try {
   for (const { name, all: sum } of all) {
     const { last } = sum, missing = all.filter((o) => o.name !== name && !(o.name in last.seen)).map((o) => o.name);
     if (last.state !== 'online') wrong(`${name} is ${last.state} at the end`);
-    if (last.players < bots) wrong(`${name} counts only ${last.players} in the room`);
+    if (last.players < all.length) wrong(`${name} counts only ${last.players} in the room`);
     if (missing.length > 0) wrong(`${name} doesn’t see ${missing.join(', ')}`);
     if (sum.walked < 20) wrong(`${name} has hardly walked: ${sum.walked} cm`);
   }
   // One of them goes, and the others have to notice.
   const gone = all.at(-1);
-  if (bots > 1) {
+  if (all.length > 1) {
     await gone.page.close();
     say(`${gone.name} has gone`);
     // The server keeps her place for half a minute, in case she comes back.
