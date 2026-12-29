@@ -5,18 +5,21 @@
  * A LAIR HAS THE NAME OF A SEAT (`life/names.ts`), like a worm's: `i:jumping-spider:12.-7.3`. So who sits there, how strong that one is and how big, and what has happened to it since is `wild/`'s to say already. `seatsBy` joins the two, and is
  * what `Minds` asks.
  *
+ * WHOEVER LIVES IN A WEB is where that hangs, and it may hang some metres off her home (`webs/Spinners.ts`). So she is asked for by the webs that are awake, never by how far off her home is.
+ *
  * Pure. The server runs this file.
  */
 import type { WorldPoint } from '../../../engine/world/coords';
 import { cellsWithin, type ObjectCellId } from '../../../engine/world/objects/cells';
-import { insectName } from '../../life/names';
+import { insectName, insectParts } from '../../life/names';
 import { beingOf } from '../../wild/being';
 import type { LevelSettings } from '../../wild/contract';
 import { statsOf } from '../../wild/numbers';
+import { habitsFor } from '../../wildlife/habits';
 import { homesIn, type Land } from '../../wildlife/homes';
 import { kindFor } from '../../wildlife/kinds';
 import type { Wildlife } from '../../wildlife/Wildlife';
-import { HUNTER_KEYS } from '../acts';
+import { HUNTER_KEYS, isHunter } from '../acts';
 import type { HunterKey } from '../contract';
 import type { HunterSeat, SeatNow } from './contract';
 
@@ -47,34 +50,41 @@ export interface SeatsOptions extends Land {
   readonly wildlife: Pick<Wildlife, 'expected'>;
   /** Where one of them is and what it is at while nobody looks (`wildlife/clock.ts`): it goes on from there. Left out, or null: nobody knows, and it begins at its own place. */
   readonly told?: (name: string) => SeatNow | null;
+  /** The webs that are awake just now, by the seats of their spiders. Left out: whoever lives in one is looked for round her home, as all others are. */
+  readonly webs?: () => Iterable<string>;
 }
 
 /** So many squares are remembered. */
 const KEPT = 64;
 
 /** Everybody who lives that near to a place and is about just now, as `Minds` wants it. Those of a square are worked out once, and anew when a setting has changed. */
-export function seatsBy({ seed, sitters, settings, wildlife, told, ...land }: SeatsOptions): (at: WorldPoint, within: number) => readonly HunterSeat[] {
-  const squares = new Map<string, readonly Lair[]>();
+export function seatsBy({ seed, sitters, settings, wildlife, told, webs, ...land }: SeatsOptions): (at: WorldPoint, within: number) => readonly HunterSeat[] {
+  const squares = new Map<string, readonly Lair[]>(), onFoot = webs === undefined ? HUNTER_KEYS : HUNTER_KEYS.filter((species) => habitsFor(species)?.hunts !== 'web');
   let by: LevelSettings | null = null;
   return (at, within) => {
     const now = settings();
     if (by !== now) squares.clear();
     by = now;
     const out: HunterSeat[] = [];
-    for (const cell of cellsWithin(at, within)) {
-      const key = `${cell.cx},${cell.cz}`;
+    const lairsOf = (cell: ObjectCellId, kinds: readonly HunterKey[], what: string): readonly Lair[] => {
+      const key = `${what} ${cell.cx},${cell.cz}`;
       let lairs = squares.get(key);
       if (lairs === undefined) {
         if (squares.size >= KEPT) squares.clear();
-        squares.set(key, lairs = HUNTER_KEYS.flatMap((species) => lairsIn(cell, species, seed, wildlife, land)));
+        squares.set(key, lairs = kinds.flatMap((species) => lairsIn(cell, species, seed, wildlife, land)));
       }
-      for (const { name, species, at: home } of lairs) {
-        if (Math.hypot(home.wx - at.wx, home.wz - at.wz) > within || !sitters.isIn(name)) continue;
-        const who = beingOf(seed, name, sitters.generationOf(name), now);
-        if (who === null) continue;
-        const { health = 1, stamina = 1, bite = 1 } = statsOf(who);
-        out.push({ name, species, size: who.size, at: home, stats: { health, stamina, bite }, now: told?.(name) ?? undefined });
-      }
+      return lairs;
+    };
+    const sits = ({ name, species, at: home }: Lair): void => {
+      const who = sitters.isIn(name) ? beingOf(seed, name, sitters.generationOf(name), now) : null;
+      if (who === null) return;
+      const { health = 1, stamina = 1, bite = 1 } = statsOf(who);
+      out.push({ name, species, size: who.size, at: home, stats: { health, stamina, bite }, now: told?.(name) ?? undefined });
+    };
+    for (const cell of cellsWithin(at, within)) for (const lair of lairsOf(cell, onFoot, '')) if (Math.hypot(lair.at.wx - at.wx, lair.at.wz - at.wz) <= within) sits(lair);
+    for (const name of webs?.() ?? []) {
+      const { species = '', cx = 0, cz = 0 } = insectParts(name) ?? {}, lair = isHunter(species) ? lairsOf({ cx, cz }, [species], species).find((l) => l.name === name) : undefined;
+      if (lair !== undefined) sits(lair);
     }
     return out;
   };

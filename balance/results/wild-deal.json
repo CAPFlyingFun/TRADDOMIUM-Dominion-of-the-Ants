@@ -10,7 +10,7 @@
   "asleep": "wakes",
   "most": 900
  },
- "game": "3.0.85",
+ "game": "3.0.88",
  "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
  "flat": 0.01,
  "animals": 20000,
@@ -6957,6 +6957,46 @@
     "foundPercent": 1.94
    },
    {
+    "spread": "easy",
+    "species": "black-widow",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 75.01
+   },
+   {
+    "spread": "easy",
+    "species": "black-widow",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 15.09
+   },
+   {
+    "spread": "easy",
+    "species": "black-widow",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 5
+   },
+   {
+    "spread": "easy",
+    "species": "black-widow",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 3.02
+   },
+   {
+    "spread": "easy",
+    "species": "black-widow",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 1.88
+   },
+   {
     "spread": "middling",
     "species": "aphid",
     "from": 1,
@@ -7275,6 +7315,46 @@
     "to": 150,
     "meantPercent": 5,
     "foundPercent": 4.77
+   },
+   {
+    "spread": "middling",
+    "species": "black-widow",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 60.12
+   },
+   {
+    "spread": "middling",
+    "species": "black-widow",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 20.01
+   },
+   {
+    "spread": "middling",
+    "species": "black-widow",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 7.72
+   },
+   {
+    "spread": "middling",
+    "species": "black-widow",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 6.98
+   },
+   {
+    "spread": "middling",
+    "species": "black-widow",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 5.17
    },
    {
     "spread": "hard",
@@ -7597,6 +7677,46 @@
     "foundPercent": 10.1
    },
    {
+    "spread": "hard",
+    "species": "black-widow",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 45.6
+   },
+   {
+    "spread": "hard",
+    "species": "black-widow",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 21.47
+   },
+   {
+    "spread": "hard",
+    "species": "black-widow",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 11.77
+   },
+   {
+    "spread": "hard",
+    "species": "black-widow",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 11.39
+   },
+   {
+    "spread": "hard",
+    "species": "black-widow",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 9.77
+   },
+   {
     "spread": "alike",
     "species": "aphid",
     "from": 1,
@@ -7655,6 +7775,14 @@
    {
     "spread": "alike",
     "species": "ant-mimic",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "alike",
+    "species": "black-widow",
     "from": 1,
     "to": 150,
     "meantPercent": 100,
@@ -7979,6 +8107,46 @@
     "to": 150,
     "meantPercent": 60,
     "foundPercent": 59.91
+   },
+   {
+    "spread": "mirror",
+    "species": "black-widow",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 5.09
+   },
+   {
+    "spread": "mirror",
+    "species": "black-widow",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 7.01
+   },
+   {
+    "spread": "mirror",
+    "species": "black-widow",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 7.96
+   },
+   {
+    "spread": "mirror",
+    "species": "black-widow",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 20.23
+   },
+   {
+    "spread": "mirror",
+    "species": "black-widow",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 59.72
    }
   ],
   "kinds": [
@@ -8063,6 +8231,16 @@
     "highest": 150
    },
    {
+    "spread": "easy",
+    "species": "black-widow",
+    "seats": 28992,
+    "mean": 41,
+    "middle": 34,
+    "topTenthFrom": 90,
+    "over100Percent": 7.3,
+    "highest": 150
+   },
+   {
     "spread": "middling",
     "species": "aphid",
     "seats": 29032,
@@ -8140,6 +8318,16 @@
     "middle": 42,
     "topTenthFrom": 116,
     "over100Percent": 16.1,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "black-widow",
+    "seats": 29032,
+    "mean": 52.9,
+    "middle": 42,
+    "topTenthFrom": 117,
+    "over100Percent": 16,
     "highest": 150
    },
    {
@@ -8223,6 +8411,16 @@
     "highest": 150
    },
    {
+    "spread": "hard",
+    "species": "black-widow",
+    "seats": 29108,
+    "mean": 66,
+    "middle": 59,
+    "topTenthFrom": 130,
+    "over100Percent": 27,
+    "highest": 150
+   },
+   {
     "spread": "alike",
     "species": "aphid",
     "seats": 87132,
@@ -8298,6 +8496,16 @@
     "seats": 87132,
     "mean": 75.4,
     "middle": 76,
+    "topTenthFrom": 135,
+    "over100Percent": 33.2,
+    "highest": 150
+   },
+   {
+    "spread": "alike",
+    "species": "black-widow",
+    "seats": 87132,
+    "mean": 75.3,
+    "middle": 75,
     "topTenthFrom": 135,
     "over100Percent": 33.2,
     "highest": 150
@@ -8380,6 +8588,16 @@
     "middle": 109,
     "topTenthFrom": 142,
     "over100Percent": 59.9,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "black-widow",
+    "seats": 87132,
+    "mean": 97.9,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 59.7,
     "highest": 150
    }
   ],

@@ -9,10 +9,11 @@
  */
 import type * as THREE from 'three';
 import { set, v3, type Vec3 } from '../../vec';
-import { limbAt, Make, plain, shapesOf, smooth, trunkAt, type Loft, type Trunk } from '../make';
+import { Make, plain, shapesOf, smooth, trunkAt, type Loft, type Trunk } from '../make';
 import type { Rig } from '../rig';
 import { ABDOMEN, BODY, JAW } from '../spider/frame';
 import { FUR } from '../spider/fur';
+import { pieceAt } from '../spider/limb';
 import { eye, furOf, hairOf, none, palp, ring, spinnerets, spot, tint, type Coat, type Much, type PalpLook } from '../spider/shapes';
 import type { Steps } from '../steps';
 import { LEGS, LONG } from './plan';
@@ -113,7 +114,8 @@ const PALPS: PalpLook = {
 
 /** One leg. The first pair is the thickest, with a dark fringe under it. */
 function limb(m: Make, j: number, [a, b, c]: readonly [number, number, number], hip: readonly [number, number, number], side: number, pair: number, near: boolean, small: boolean): void {
-  const thick = [1.2, 1.02, 0.98, 1.06][pair], sides = near ? 7 : small ? 6 : 4;
+  // As soon as no hair is seen on them any more her pieces are pipes, or her legs would be strings of leaves (`pieceAt`).
+  const thick = [1.2, 1.02, 0.98, 1.06][pair], sides = near ? 7 : small ? 6 : 4, pipe = !near;
   // The short piece between her body and the hip stays where it is.
   if (small) m.loft({
     on: BODY, trunk: true, rows: near ? 4 : 3, sides, tile: FUR, paint: fur(none, 0.25),
@@ -123,10 +125,10 @@ function limb(m: Make, j: number, [a, b, c]: readonly [number, number, number], 
     },
   });
   const knee = ring(0.86, 1, 0.3), shinRing = ring(0.02, 0.22, 0.42), toe = ring(0, 0.16, 0.55), instep = ring(0.52, 0.64, 0.4), footRing: Much = (p, v, a) => Math.max(toe(p, v, a), instep(p, v, a));
-  const thigh: Loft = { on: j, own: true, rows: near ? 7 : 3, sides, tile: FUR, paint: fur(knee), at: limbAt([[-0.012, 0.03 * thick, 0.034 * thick], [a * 0.22, 0.04 * thick, 0.05 * thick], [a * 0.58, 0.039 * thick, 0.05 * thick], [a * 0.9, 0.034 * thick, 0.039 * thick], [a + 0.016, 0.03 * thick, 0.034 * thick]], [0.03, 0.035], 0.008) };
+  const thigh: Loft = { on: j, own: true, rows: near ? 7 : 3, sides, tile: FUR, paint: fur(knee), pipe, at: pieceAt([[-0.012, 0.03 * thick, 0.034 * thick], [a * 0.22, 0.04 * thick, 0.05 * thick], [a * 0.58, 0.039 * thick, 0.05 * thick], [a * 0.9, 0.034 * thick, 0.039 * thick], [a + 0.016, 0.03 * thick, 0.034 * thick]], [0.03, 0.035], 0.008, a, pipe) };
   // Her knee is a short round piece of its own, and then comes the shin.
-  const shin: Loft = { on: j + 1, own: true, rows: near ? 8 : 3, sides, tile: FUR, paint: fur(shinRing), at: limbAt([[-0.018, 0.031 * thick, 0.034 * thick], [b * 0.16, 0.034 * thick, 0.037 * thick], [b * 0.31, 0.029 * thick, 0.031 * thick], [b * 0.55, 0.033 * thick, 0.038 * thick], [b * 0.88, 0.027 * thick, 0.03 * thick], [b + 0.01, 0.022 * thick, 0.024 * thick]], [0.025, 0.02]) };
-  const foot: Loft = { on: j + 2, own: true, rows: near ? 8 : 3, sides: near ? 6 : 4, tile: FUR, paint: fur(footRing, 0.1), at: limbAt([[-0.01, 0.019 * thick, 0.021 * thick], [c * 0.2, 0.0205 * thick, 0.0225 * thick], [c * 0.52, 0.0165 * thick, 0.018 * thick], [c * 0.64, 0.0185, 0.0195], [c * 0.92, 0.0165, 0.0155], [c + 0.004, 0.0135, 0.0125]], [0.02, 0.012], 0.006) };
+  const shin: Loft = { on: j + 1, own: true, rows: near ? 8 : 3, sides, tile: FUR, paint: fur(shinRing), pipe, at: pieceAt([[-0.018, 0.031 * thick, 0.034 * thick], [b * 0.16, 0.034 * thick, 0.037 * thick], [b * 0.31, 0.029 * thick, 0.031 * thick], [b * 0.55, 0.033 * thick, 0.038 * thick], [b * 0.88, 0.027 * thick, 0.03 * thick], [b + 0.01, 0.022 * thick, 0.024 * thick]], [0.025, 0.02], 0, b, pipe) };
+  const foot: Loft = { on: j + 2, own: true, rows: near ? 8 : 3, sides: near ? 6 : 4, tile: FUR, paint: fur(footRing, 0.1), pipe, at: pieceAt([[-0.01, 0.019 * thick, 0.021 * thick], [c * 0.2, 0.0205 * thick, 0.0225 * thick], [c * 0.52, 0.0165 * thick, 0.018 * thick], [c * 0.64, 0.0185, 0.0195], [c * 0.92, 0.0165, 0.0155], [c + 0.004, 0.0135, 0.0125]], [0.02, 0.012], 0.006, c, pipe) };
   for (const l of [thigh, shin, foot]) m.loft(l);
   if (!near) return;
   const seed = 40 + j, long = 0.034 * Math.sqrt(thick), under = (_v: number, q: number): number => (pair === 0 && Math.sin(q) < 0 ? 1 : 0.7);

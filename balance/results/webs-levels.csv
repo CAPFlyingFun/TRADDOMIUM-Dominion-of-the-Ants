@@ -1,0 +1,13 @@
+level,how,clean,dead,hung,spiderComes,outAfter,silkAfter,bitesTaken,mostThreads,plays
+1,bites the threads and keeps still,84,0,0,50,5.7,10.2,0.2,1,50
+1,holds the button,62,10,2,100,5.2,4.9,0.3,1,50
+1,"holds the button until there is silk, then bites",62,0,0,100,5.2,4.9,0.3,1,50
+10,bites the threads and keeps still,84,0,0,50,5.7,10.2,0.2,1,50
+10,holds the button,62,10,2,100,5.2,4.9,0.3,1,50
+10,"holds the button until there is silk, then bites",62,0,0,100,5.2,4.9,0.3,1,50
+25,bites the threads and keeps still,84,0,0,50,5.7,10.2,0.2,1,50
+25,holds the button,62,10,2,100,5.2,4.9,0.2,1,50
+25,"holds the button until there is silk, then bites",62,0,0,100,5.2,4.9,0.3,1,50
+50,bites the threads and keeps still,84,0,0,50,5.7,10.2,0.2,1,50
+50,holds the button,62,10,2,100,5.2,4.9,0.2,1,50
+50,"holds the button until there is silk, then bites",62,2,0,100,5.2,4.9,0.3,1,50

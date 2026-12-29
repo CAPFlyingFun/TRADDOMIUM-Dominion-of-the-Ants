@@ -17,7 +17,7 @@
     "spider.wolf": { "on": true, "game": "wolf-spider", "setting": "wildWolves", "steepest": 38 },
     "spider.huntsman": { "on": true, "game": "cane-spider", "setting": "wildCanes", "steepest": 38, "lengthMm": [17, 25, 34] },
     "spider.antmimic": { "on": true, "game": "ant-mimic", "setting": "wildMimics", "steepest": 38 },
-    "spider.widow": { "lengthMm": [8, 10.5, 13] },
+    "spider.widow": { "on": true, "game": "black-widow", "setting": "wildWidows", "steepest": 38, "lengthMm": [8, 10.5, 13] },
     "bee.carpenter": { "lengthMm": [21, 23, 25] }
   }
 }

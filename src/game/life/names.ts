@@ -10,7 +10,8 @@
  *   f:41                 food that came to be in play: the 41st of this world
  *   s:flower:12.-7.31    where food or water comes up again: a plant, or a drop of dew, by its place (`forage/foods.ts`)
  *   m:12                 a piece cut off a dead animal: the 12th of this world (`harvest/contract.ts`)
- *   h:7                  an ant raised in a nest, or an insect that was won over
+ *   h:7                  an ant raised in a nest
+ *   o:3                  an animal somebody has won over: the 3rd of this world (`tame/contract.ts`)
  *   c:n:0:7              one of the twelve who live in a nest: the 7th of the first home (`colony/contract.ts`)
  *   g:a3:2               one of the guardians who go with a young player: the 2nd who ever went with a3 (`guard/contract.ts`)
  *   a3                   a player
@@ -20,8 +21,9 @@
 import { addressOf } from '../ground/thingName';
 import { isPiece } from '../harvest/contract';
 import { isBurrow } from '../school/contract';
+import { isOwnName } from '../tame/contract';
 
-export type NameSort = 'thing' | 'insect' | 'nest' | 'burrow' | 'beacon' | 'food' | 'source' | 'piece' | 'ally' | 'mate' | 'guard' | 'player';
+export type NameSort = 'thing' | 'insect' | 'nest' | 'burrow' | 'beacon' | 'food' | 'source' | 'piece' | 'ally' | 'own' | 'mate' | 'guard' | 'player';
 
 const SORTS: readonly (readonly [NameSort, RegExp])[] = [
   ['insect', /^i:[a-z-]{2,24}:-?\d{1,6}\.-?\d{1,6}\.\d{1,4}$/],
@@ -39,6 +41,7 @@ const SORTS: readonly (readonly [NameSort, RegExp])[] = [
 export function sortOf(name: unknown): NameSort | null {
   if (typeof name !== 'string') return null;
   if (isBurrow(name)) return 'burrow';
+  if (isOwnName(name)) return 'own';
   return SORTS.find(([, is]) => is.test(name))?.[0] ?? (isPiece(name) ? 'piece' : addressOf(name) === null ? null : 'thing');
 }
 

@@ -13,6 +13,8 @@ import { W, WISH } from './feet';
 export const RISE = 0, AHEAD = 1, ASIDE = 2, NOD = 3, TURN = 4, TILT = 5;
 /** How far it trembles, cm; how far it throws itself from side to side, rad; how far it weaves on its feet, rad; how much its belly swells with a breath, a share; and how much it lies on the ground instead of standing, 0..1. */
 export const SHIVER = 6, WAG = 7, WEAVE = 8, BREATH = 9, LIES = 10;
+/** How far it swings its whole body about while its feet stay where they are, cm. Which way and how often: `Kind.swings`. */
+export const SWINGS = 11;
 /** From here on they are the species' own. */
 export const OWN = 12;
 export const POSTURE = 28;
@@ -62,8 +64,20 @@ export class Want {
     this.legs[w + W.takes] = takes;
   }
 
+  /** And so much farther out and ahead than has been said already. */
+  shift(i: number, side: number, out: number, ahead: number): void {
+    const w = i * WISH;
+    this.legs[w + W.left] += out * side;
+    this.legs[w + W.ahead] += ahead;
+  }
+
   steep(i: number, more: number): void {
     this.legs[i * WISH + W.steep] = more;
+  }
+
+  /** Its knee goes over to behind by so much, rad, less than 0 to before it: for a foot behind the body that is out to its side, and so the leg goes round whatever is in between. */
+  bows(i: number, more: number): void {
+    this.legs[i * WISH + W.bows] = more;
   }
 }
 

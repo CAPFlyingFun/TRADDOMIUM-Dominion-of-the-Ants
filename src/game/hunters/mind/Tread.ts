@@ -23,7 +23,7 @@ import { world, type WorldPoint } from '../../../engine/world/coords';
 import { newHit, type SurfaceWorld } from '../../ground/surface';
 import { nestAround } from '../../nest/catalog';
 import { MOUND } from '../../nest/plan';
-import { normalize, set, v3, type Vec3 } from '../../vec';
+import { copy, normalize, set, v3, type Vec3 } from '../../vec';
 import { besideThem } from './bars';
 import type { Around, Bar } from './contract';
 
@@ -489,6 +489,18 @@ export class Tread {
     this.height = y;
     normalize(set(up, up.x * (1 - k), up.y + (1 - up.y) * k, up.z * (1 - k)));
     this.ends(dt);
+  }
+
+  /** It holds on to something that is no ground, or falls from there: somebody else says where that is, and how it is held (`Climb.ts`). */
+  clings({ x, y, z }: Vec3, up: Vec3, forward: Vec3, dt: number): void {
+    const { was, going } = this;
+    this.at = world(x, z);
+    this.height = y;
+    copy(this.up, up);
+    copy(this.forward, forward);
+    if (Math.hypot(forward.x, forward.z) > 0.2) this.heading = Math.atan2(forward.x, forward.z);
+    if (dt > 0) set(going, (x - was.x) / dt, (y - was.y) / dt, (z - was.z) / dt);
+    this.pace = Math.hypot(going.x, going.y, going.z);
   }
 
   /** Is there room for all of it round this point in the air? Returns how much more there is, cm. */

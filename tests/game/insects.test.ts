@@ -405,6 +405,23 @@ describe('a dead one in somebody’s jaws', () => {
   });
 });
 
+describe('one that a spider’s web holds', () => {
+  it('is where that has it, for whoever looks and whoever hunts, however near and fast somebody comes, and is off when nothing holds it any more', async () => {
+    const { insects } = await live(), fly = sitting(insects), to: InJaws = { id: fly.id, species: 'housefly', lengthMm: fly.lengthMm, at: world(fly.at.wx + 2, fly.at.wz), height: GROUND + 5, heading: 0.7, up: v3(0.6, 0.8, 0) }, by = world(to.at.wx + 3, to.at.wz);
+    const { drawn, shown } = insects as unknown as { drawn: CreatureState[]; shown: CreatureState[] }, comes = { passers: [her(by, 30)], eye: by, eyeHeight: GROUND + 2, dt: 1 / 30 }, held = new Map([[fly.id, to]]);
+    for (let i = 0; i < 60; i += 1) {
+      insects.update({ ...comes, held });
+      expect([fly.at, fly.height, SITTING.has(fly.behaviour)]).toEqual([to.at, to.height, true]);
+    }
+    expect([insects.about.includes(fly), shown.some(({ id }) => id === fly.id)]).toEqual([true, false]);
+    expect(drawn.filter(({ id }) => id === fly.id)).toEqual([expect.objectContaining({ at: to.at, height: to.height, up: to.up, behaviour: 'fly', tier: 'full' })]);
+    for (let i = 0; i < 30; i += 1) insects.update(comes);
+    expect(SITTING.has(fly.behaviour)).toBe(false);
+    expect(distance(fly.at, to.at)).toBeGreaterThan(1);
+    expect(drawn.filter(({ id }) => id === fly.id)).toHaveLength(1);
+  });
+});
+
 describe('an aphid', () => {
   it('sits on the stem or leaf as it is drawn, and not beside it', () => {
     // A stem with three flat sides, where the engine goes by a round one (Joshua, 2026-12-27: they floated).

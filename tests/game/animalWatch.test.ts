@@ -20,7 +20,7 @@ import { Wilds } from '../../src/game/wild/Wilds';
 import { calledOf } from '../../src/game/wild/numbers';
 
 /** All that a body can do (`hunters/contract.ts`). */
-const ACTS: readonly Act[] = ['stands', 'walks', 'watches', 'creeps', 'crouches', 'leaps', 'lands', 'bites', 'rears', 'charges', 'clamps', 'tosses', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps', 'grabs', 'flattens', 'darts', 'lunges'];
+const ACTS: readonly Act[] = ['stands', 'walks', 'watches', 'creeps', 'crouches', 'leaps', 'lands', 'bites', 'rears', 'charges', 'clamps', 'tosses', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps', 'grabs', 'flattens', 'darts', 'lunges', 'hangs', 'combs', 'throws', 'wraps', 'drums'];
 const wild = new Wilds(), called = (name: string): string => calledOf(wild.who(name, DEFAULT_SETTINGS)!);
 
 describe('what is said of an animal', () => {
@@ -54,7 +54,7 @@ describe('what is said of an animal', () => {
     expect([spider('walks', 'hunts', ''), spider('walks', 'hunts', 'you'), spider('stands', 'eats', 'a housefly'), spider('walks', 'about', ''), spider('stands', 'about', ''), spider('watches', 'about', 'you')]).toEqual(
       ['looks for food', 'goes after you', 'eats a housefly', 'goes about', 'sits still', 'watches you']);
     // A sign says what comes, and the same sign isn't the same with everybody.
-    expect(HUNTER_KEYS.map((species) => hunterWords(species, SIGNS[species], 'hunts', 'you'))).toEqual(['about to leap at you', 'about to charge at you', 'about to charge at you', 'about to dart at you', 'about to lunge at you']);
+    expect(HUNTER_KEYS.map((species) => hunterWords(species, SIGNS[species], 'hunts', 'you'))).toEqual(['about to leap at you', 'about to charge at you', 'about to charge at you', 'about to dart at you', 'about to lunge at you', 'about to lunge at you']);
     for (const id of WILD_IDS) for (const behaviour of ['idle', 'wander', 'feed', 'rest', 'flee', 'burrow', 'surface', 'takeoff', 'fly', 'hover', 'land'] as const) expect(smallWords(id, behaviour)).toMatch(/^[a-z][a-z ]+[a-z]$/);
     // Of a fly nobody knows what it is at when it eats: it likes more than one thing.
     expect([smallWords('housefly', 'feed'), smallWords('earthworm', 'feed')]).toEqual(['eats', 'eats rotting leaves']);

@@ -132,9 +132,9 @@ const root = new Float64Array(3);
 
 /**
  * Bend a leg so that the tip of its foot is at x, y, z, or as near as it gets. The knee goes up and outward (`ux`, `uy`, `uz` is the way out of the body's back), and the last piece stands `steep` radians over level,
- * or past the upright and under the body. The body has to be in its place already. Returns how far the tip still is from there, cm.
+ * or past the upright and under the body. `bows`: how far the plane of the leg is turned over just now (`LegPlan.bows`). The body has to be in its place already. Returns how far the tip still is from there, cm.
  */
-export function bendLeg(rig: Rig, leg: LegPlan, x: number, y: number, z: number, ux: number, uy: number, uz: number, steep: number): number {
+export function bendLeg(rig: Rig, leg: LegPlan, x: number, y: number, z: number, ux: number, uy: number, uz: number, steep: number, bows = leg.bows ?? 0): number {
   const { p, r } = rig, { joint: j, on, long: [a, b, c], side } = leg, h = j * 3, k = h + 3, e = h + 6, o = on * 9;
   hipOf(rig, leg, root);
   const hx = root[0], hy = root[1], hz = root[2];
@@ -154,9 +154,9 @@ export function bendLeg(rig: Rig, leg: LegPlan, x: number, y: number, z: number,
   ox /= out;
   oy /= out;
   oz /= out;
-  if (leg.bows !== undefined) {
+  if (bows !== 0) {
     // Turned over: what is up for this leg is up and behind.
-    const cb = Math.cos(leg.bows), sb = Math.sin(leg.bows) * side, bx = uy * oz - uz * oy, by = uz * ox - ux * oz, bz = ux * oy - uy * ox;
+    const cb = Math.cos(bows), sb = Math.sin(bows) * side, bx = uy * oz - uz * oy, by = uz * ox - ux * oz, bz = ux * oy - uy * ox;
     ux = ux * cb + bx * sb;
     uy = uy * cb + by * sb;
     uz = uz * cb + bz * sb;

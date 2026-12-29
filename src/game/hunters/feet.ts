@@ -46,11 +46,11 @@ export interface GaitPlan {
 }
 
 /**
- * What is wanted of each leg, eight numbers: how free it is (over a half: in the air), where its foot is then (x, y, z in its own frame), how far its place on the ground is moved (to the left, ahead), how much steeper its
- * last piece stands, rad, and how many seconds its next step takes, 0 being as long as usual.
+ * What is wanted of each leg, nine numbers: how free it is (over a half: in the air), where its foot is then (x, y, z in its own frame), how far its place on the ground is moved (to the left, ahead), how much steeper its
+ * last piece stands, rad, how many seconds its next step takes, 0 being as long as usual, and how much farther the plane it bends in is turned over toward behind (`LegPlan.bows`), rad.
  */
-export const WISH = 8;
-export const W = Object.freeze({ free: 0, x: 1, y: 2, z: 3, left: 4, ahead: 5, steep: 6, takes: 7 });
+export const WISH = 9;
+export const W = Object.freeze({ free: 0, x: 1, y: 2, z: 3, left: 4, ahead: 5, steep: 6, takes: 7, bows: 8 });
 
 /** What a foot is at. */
 export const STANDS = 0, STEPS = 1, FREE = 2;
@@ -81,7 +81,8 @@ export class Floor {
   private readonly hit = newHit();
   private readonly spot = { wx: 0, wz: 0 };
 
-  constructor(private readonly surface: Pick<SurfaceWorld, 'nearest'>) {}
+  /** `sparse`: there is something to stand on only here and there, as in a web. */
+  constructor(private readonly surface: Pick<SurfaceWorld, 'nearest'>, readonly sparse = false) {}
 
   /** How far the nearest surface is from there, cm. Less than 0: inside it. */
   gap(x: number, y: number, z: number): number {
@@ -143,6 +144,10 @@ const TAUT = 0.94, AT_ITS_END = 0.985, DRAGS = 1.7;
 const TOO_LATE = 1.8;
 /** A foot looks this far for something to stand on, as a share of its leg. */
 const LOOKS = 0.75;
+/** Where there is something only here and there no foot goes nearer to the middle of the body for it than this, cm, and none stretches farther for it than this share of its leg: it is to stay there. */
+const OWN_SIDE = 0.08, EASY = 0.9;
+/** And one that has found something there is content with being so many times as far from its place. */
+const CONTENT = 3;
 /** How quickly a leg in the air goes where it is wanted, s. */
 const GETS_THERE = 0.055;
 /** From this share of the way on a foot in the air goes for the very spot it was meant for. When that has turned out to be farther off than so many times a slow step's reach, it sets out anew from where it is, and goes no faster than this, cm/s at its size, if `GaitPlan` doesn't say. */
@@ -175,6 +180,8 @@ export class Feet {
   private readonly seen: Vec3 = { x: 0, y: 0, z: 0 };
   /** How far beside its place each stands. */
   private readonly odd: Float64Array;
+  /** How far beside where it was wanted there was something for it, to the left and ahead, where there isn't something everywhere (`Floor.sparse`). There it is content to stand. */
+  private readonly miss: Float64Array;
   private readonly wasAt: Vec3 = { x: 0, y: 0, z: 0 };
   private readonly wasZ: Vec3 = { x: 0, y: 0, z: 1 };
   private known = false;
@@ -199,6 +206,7 @@ export class Feet {
     this.own = new Float64Array(n * 3);
     this.hips = new Float64Array(n * 3);
     this.odd = new Float64Array(n * 2);
+    this.miss = new Float64Array(n * 2);
     this.s = new Float64Array(n);
     this.lasts = new Float64Array(n).fill(0.1);
     this.sure = new Uint8Array(n);
@@ -304,9 +312,9 @@ export class Feet {
 
   /** Is that leg pulled so far that it has to let go? */
   private isTaut(i: number, f: Frame, wish: Float64Array, up: number): boolean {
-    const { legs, gait, seen } = this, { foot, side } = legs[i], w = i * WISH, far = this.stretch(i, f);
+    const { legs, gait, seen, miss } = this, { foot, side } = legs[i], w = i * WISH, far = this.stretch(i, f);
     if (far > AT_ITS_END) return true;
-    return up * 2 < legs.length && (far > TAUT || Math.hypot(seen.x - foot[0] - wish[w + W.left], seen.z - foot[1] - wish[w + W.ahead]) > gait.reach[1] * DRAGS || seen.x * side < 0.02);
+    return up * 2 < legs.length && (far > TAUT || Math.hypot(seen.x - foot[0] - wish[w + W.left] - miss[i * 2], seen.z - foot[1] - wish[w + W.ahead] - miss[i * 2 + 1]) > gait.reach[1] * DRAGS || seen.x * side < 0.02);
   }
 
   /** Off the ground, and on its way to where it is needed next. */
@@ -327,11 +335,13 @@ export class Feet {
 
   /** Where foot `i` is to stand in so many seconds, into `to`. */
   private place(i: number, { at: a, x, y, z, size }: Frame, floor: Floor, wish: Float64Array, seconds: number): void {
-    const { to, out, odd, stance, ahead, aside, hips } = this, { long: [la, lb, lc], foot } = this.legs[i], { sole } = this.gait, o = i * 3, w = i * WISH, long = la + lb + lc, hipX = hips[o], hipY = hips[o + 1], hipZ = hips[o + 2];
+    const { to, out, odd, miss, stance, ahead, aside, hips } = this, { long: [la, lb, lc], foot, side } = this.legs[i], { sole } = this.gait, o = i * 3, w = i * WISH, long = la + lb + lc, hipX = hips[o], hipY = hips[o + 1], hipZ = hips[o + 2];
     // By then the body has come so far and turned so much; and while the foot stands there as much again, half of it before the foot is right under its place.
     const later = seconds + stance, turn = Math.max(-0.7, Math.min(0.7, this.spin * later)), c = Math.cos(turn), s = Math.sin(turn);
     const px = foot[0] + wish[w + W.left] + odd[i * 2], pz = foot[1] + wish[w + W.ahead] + odd[i * 2 + 1], bx = aside * seconds, bz = ahead * seconds;
     let ox = px * c + pz * s + bx + aside * stance, oz = pz * c - px * s + bz + ahead * stance, found = false;
+    const wx = ox, wz = oz;
+    miss[i * 2] = miss[i * 2 + 1] = 0;
     for (let tries = 0; tries < 3; tries += 1) {
       if (floor.find(a.x + (x.x * ox + z.x * oz) * size, a.y + (x.y * ox + z.y * oz) * size, a.z + (x.z * ox + z.z * oz) * size, y, LOOKS * long * size)) {
         found = true;
@@ -345,13 +355,27 @@ export class Feet {
         // Can it get there from where its hip will be? Else it is set down nearer in.
         const dx = to[o] - a.x, dy = to[o + 1] - a.y, dz = to[o + 2] - a.z;
         const hx = (dx * x.x + dy * x.y + dz * x.z) / size - bx - hipX, hy = (dx * y.x + dy * y.y + dz * y.z) / size - hipY, hz = (dx * z.x + dy * z.y + dz * z.z) / size - bz - hipZ;
-        if (hx * hx + hy * hy + hz * hz < (TAUT * long) ** 2) return;
+        if (hx * hx + hy * hy + hz * hz < ((floor.sparse ? EASY : TAUT) * long) ** 2) {
+          if (!floor.sparse) return;
+          // What it has found on the other side of the body is nothing for that leg.
+          const ownX = hx + bx + hipX;
+          if (ownX * side > OWN_SIDE) {
+            miss[i * 2] = ownX - wx;
+            miss[i * 2 + 1] = hz + bz + hipZ - wz;
+            return;
+          }
+        }
+        if (floor.sparse) found = false;
       }
       ox = mix(ox, bx + hipX, 0.35);
       oz = mix(oz, bz + hipZ, 0.35);
     }
     if (found) return;
-    // There is nothing to stand on: it hangs, a little lower than the ground should be.
+    // There is nothing to stand on: it hangs, a little lower than the ground should be. In a web that is where it was wanted.
+    if (floor.sparse) {
+      ox = wx;
+      oz = wz;
+    }
     const drop = 0.12 * long;
     to[o] = a.x + (x.x * ox + z.x * oz - y.x * drop) * size;
     to[o + 1] = a.y + (x.y * ox + z.y * oz - y.y * drop) * size;
@@ -400,12 +424,12 @@ export class Feet {
 
   /** It has come to rest: whichever foot stands farthest from its place is set right, and then the next. With all of them well and nothing to do it moves one a little now and then. */
   private settle(f: Frame, floor: Floor, wish: Float64Array, dt: number, calm: boolean): void {
-    const { at: a, x, z, size } = f, { gait, legs, at, mode } = this;
-    let worst = -1, most = AWRY * gait.reach[0];
+    const { at: a, x, z, size } = f, { gait, legs, at, mode, miss } = this;
+    let worst = -1, most = AWRY * gait.reach[0] * (floor.sparse ? CONTENT : 1);
     for (let i = 0; i < legs.length; i += 1) {
       if (mode[i] !== STANDS) continue;
       const { foot } = legs[i], o = i * 3, w = i * WISH, dx = at[o] - a.x, dy = at[o + 1] - a.y, dz = at[o + 2] - a.z;
-      const off = Math.hypot((dx * x.x + dy * x.y + dz * x.z) / size - foot[0] - wish[w + W.left], (dx * z.x + dy * z.y + dz * z.z) / size - foot[1] - wish[w + W.ahead]);
+      const off = Math.hypot((dx * x.x + dy * x.y + dz * x.z) / size - foot[0] - wish[w + W.left] - miss[i * 2], (dx * z.x + dy * z.y + dz * z.z) / size - foot[1] - wish[w + W.ahead] - miss[i * 2 + 1]);
       if (off <= most) continue;
       most = off;
       worst = i;

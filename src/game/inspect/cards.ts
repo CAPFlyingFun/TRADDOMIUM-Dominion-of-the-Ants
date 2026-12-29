@@ -11,7 +11,8 @@ import { stageOf } from '../life/growth';
 import { STAT_IDS, type Points, type StatId } from '../life/points';
 import { toldWords } from '../orders/rules';
 import { CREATURES, WAYS, type CreatureKey } from '../wild/species';
-import type { AntFacts, Card, Facts, Row, WildFacts } from './contract';
+import { PLANS } from '../webs/contract';
+import type { AntFacts, Card, Facts, Row, WebFacts, WildFacts } from './contract';
 
 /** What a point is in, inside a sentence. */
 const STATS: Readonly<Record<StatId, string>> = { health: 'health', stamina: 'stamina', food: 'food', water: 'water', carry: 'carrying', bite: 'its bite' };
@@ -90,7 +91,23 @@ function antCard({ sort, title, kind, growth, speciesId, mm, level, health, doin
   };
 }
 
+/** `The black widow's web`, for the words under the crosshair as well. */
+export const webTitle = (species: CreatureKey): string => `${CREATURES[species].name}’s web`;
+
+function webCard({ species, pattern, across, threads, torn, isLivedIn, caught, keeps }: WebFacts, known: boolean): Card {
+  const { called, says } = PLANS[pattern], cm = Math.round(across), about = { ...NOTHING, name: webTitle(species), beside: called };
+  if (!known) return { ...about, rows: row('size', `About ${Math.max(5, 5 * Math.round(cm / 5))} cm across`) };
+  return {
+    ...about, says,
+    rows: [
+      ...row('size', `${cm} cm across, ${threads.toLocaleString('en-US')} threads`), ...row('points', torn === 0 ? 'All of it is whole' : `${torn.toLocaleString('en-US')} of them ${torn === 1 ? 'is' : 'are'} torn`),
+      ...row(isLivedIn ? 'hunts' : 'later', isLivedIn ? 'Its spider feels whatever shakes it' : 'Nobody lives in it any more'),
+      ...row('doing', caught === 0 ? '' : caught === 1 ? 'Somebody is caught in it' : `${caught} are caught in it`), ...row('can', keeps === 0 ? '' : keeps === 1 ? 'Something hangs in it, wrapped for later' : `${keeps} hang in it, wrapped for later`),
+    ],
+  };
+}
+
 const capital = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
 
 /** `known`: she has touched it with her feelers. */
-export const cardOf = (facts: Facts, known: boolean): Card => (facts.sort === 'insect' ? wildCard(facts, known) : antCard(facts, known));
+export const cardOf = (facts: Facts, known: boolean): Card => (facts.sort === 'insect' ? wildCard(facts, known) : facts.sort === 'web' ? webCard(facts, known) : antCard(facts, known));

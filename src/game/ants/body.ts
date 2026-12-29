@@ -48,6 +48,8 @@ export interface AntBody {
   travelled: number;
   /** On her feet, lying down or asleep (`repose.ts`). */
   repose: Repose;
+  /** Something has hold of her that she pulls at, a spider's web (`webs/`): how hard her legs go for that, 0..1. Left out: nothing has. */
+  kicks?: number;
 }
 
 export function newBody(kind: AntKindId, at: WorldPoint, height: number): AntBody {
@@ -108,11 +110,13 @@ export interface AntPose {
   readonly led?: boolean;
   /** Lying down or asleep. Left out: on her feet. */
   readonly repose?: Repose;
+  /** How hard her legs pull at what holds her, 0..1: they row in the air, or scrabble and get her nowhere. Not sent. */
+  readonly kicks?: number;
 }
 
 export function poseOf(b: AntBody): AntPose {
   return {
     at: world(b.at.wx, b.at.wz), height: b.height, up: { ...b.up }, forward: { ...b.forward }, mode: b.mode, speed: b.speed,
-    ...(b.repose === 'up' ? {} : { repose: b.repose }),
+    ...(b.repose === 'up' ? {} : { repose: b.repose }), ...(b.kicks === undefined || b.kicks === 0 ? {} : { kicks: b.kicks }),
   };
 }

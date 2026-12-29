@@ -86,4 +86,19 @@ describe('on the screen', () => {
     shows(null);
     expect(Number.parseFloat(shows(0))).toBeGreaterThan(107.5);
   });
+
+  it('makes room for what is said just now, also when that comes while it stands there', () => {
+    const said = Object.assign(document.createElement('div'), { className: 'hud-alert' }), isSaid = (): boolean => performance.now() < cockpit.noticeUntil;
+    said.getBoundingClientRect = () => (isSaid() ? new DOMRect(380, 64, 172, 34) : new DOMRect(0, 0, 0, 0));
+    view.element.parentElement!.append(said);
+    expect(shows(0)).toBe('88px');
+    Object.assign(cockpit, { notice: 'She wraps you in silk!', noticeUntil: performance.now() + 60_000 });
+    shows(0);
+    // Right under it, with the tip of its arrow.
+    const tip = 189 - Number.parseFloat(shows(0)) - 38;
+    expect([tip > 98, tip < 106]).toEqual([true, true]);
+    cockpit.noticeUntil = 0;
+    shows(0);
+    expect(shows(0)).toBe('88px');
+  });
 });

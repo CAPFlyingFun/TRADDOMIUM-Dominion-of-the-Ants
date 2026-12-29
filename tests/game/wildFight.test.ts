@@ -11,7 +11,7 @@ import type { AntBody } from '../../src/game/ants/body';
 import { bodyLength } from '../../src/game/ants/kinds';
 import { cockpit } from '../../src/game/controls/cockpit';
 import type { Fighters, Wounded } from '../../src/game/fight/contract';
-import { Fight } from '../../src/game/fight/Fight';
+import { Fight, type Snag } from '../../src/game/fight/Fight';
 import type { Holds } from '../../src/game/fight/Holds';
 import { biteOf } from '../../src/game/fight/prey';
 import type { Stock } from '../../src/game/forage/Stock';
@@ -19,8 +19,8 @@ import { CombinedSurface } from '../../src/game/ground/surface';
 import { Insects } from '../../src/game/insects/Insects';
 import { nameOf, WILD } from '../../src/game/insects/wild';
 import type { Happened } from '../../src/game/life/happenings';
-import { HARVEST, type WorldSettings } from '../../src/game/settings';
-import { set } from '../../src/game/vec';
+import { GRIP, HARVEST, type WorldSettings } from '../../src/game/settings';
+import { set, v3 } from '../../src/game/vec';
 import { calledOf, statsOf, xpOf } from '../../src/game/wild/numbers';
 import type { Being } from '../../src/game/wild/contract';
 import { groundHeight, Room, type Phone } from './netRig';
@@ -72,7 +72,7 @@ class Field {
   }
 
   /** So many seconds. `beside`: this worm lies across where she stands, and she stays there, whatever it does. `until`: no longer than that. `each`: once a frame, after the fight. */
-  async run(seconds: number, { beside = null, bites = false, until = () => false, each = () => {} }: { beside?: string | null; bites?: boolean; until?: () => boolean; each?: () => void } = {}): Promise<number> {
+  async run(seconds: number, { beside = null, bites = false, until = () => false, each = () => {}, snag = null }: { beside?: string | null; bites?: boolean; until?: () => boolean; each?: () => void; snag?: Snag | null } = {}): Promise<number> {
     const { room, her, insects, fight } = this, body = her.body as AntBody, { at, height } = body, length = bodyLength(body, her.link.settings.now), { abilities } = cockpit;
     if (bites) abilities.press('bite');
     let t = 0;
@@ -84,7 +84,7 @@ class Field {
       if (worm !== null && !insects.worms.led.has(worm.id)) Object.assign(worm, { at: world(at.wx - 4, at.wz), height: groundHeight(at), heading: -Math.PI / 2, behaviour: 'surface', behaviourUntilS: 1e9, target: null, tier: 'full' });
       abilities.step(FRAME / 1000, body, her.link.settings.now, her.link.life);
       const mouth = toLocal(at);
-      fight.update({ body, length, dt: FRAME / 1000, idle: false, view: { mouth: (m: THREE.Matrix4) => { m.makeTranslation(mouth.lx, height, mouth.lz); return true; } } as never });
+      fight.update({ body, length, dt: FRAME / 1000, idle: false, snag: () => snag, view: { mouth: (m: THREE.Matrix4) => { m.makeTranslation(mouth.lx, height, mouth.lz); return true; } } as never });
       each();
       insects.update({ passers: [{ at, height, length, speed: 0 }], eye: at, eyeHeight: height + 2, dt: FRAME / 1000 });
     }
@@ -209,6 +209,42 @@ describe('who is there afterwards', () => {
     expect([gone(), holding, field.felled]).toEqual([true, true, []]);
     expect(holds.at(MATE)).toBeUndefined();
     for (const other of [place - 1, place, place + 1]) expect(holds.isFree({ id: worm.id, place: other }, 'c:n:0:2')).toBe(true);
+  }, 60_000);
+});
+
+describe('with a spider’s web about', () => {
+  it('her jaws are for a thread when nobody is before her, and the big button with them', async () => {
+    const field = await Field.begin(), { fight } = field, body = field.her.body!, points: number[] = [], snag: Snag = { at: v3(body.at.wx, body.height + 1, body.at.wz), bites: (p) => points.push(p) };
+    expect(fight.targets).toBe(false);
+    await field.run(0.1, { snag });
+    expect([fight.targets, cockpit.abilities.now('bite').near, points]).toEqual([true, true, []]);
+    await field.run(2, { snag, bites: true });
+    expect(points.length).toBeGreaterThan(2);
+    expect(new Set(points)).toEqual(new Set([biteOf(body)]));
+    // It is nobody's fight.
+    expect([fight.now, fight.fought > 1]).toEqual([null, true]);
+    await field.run(0.1);
+    expect([fight.targets, cockpit.abilities.now('bite').near]).toEqual([false, false]);
+    // Before an animal they are for that.
+    const [worm] = field.worms, bitten = points.length;
+    await field.run(20, { beside: worm.id, snag, bites: true, until: () => fight.now !== null });
+    expect([fight.now === null, points.length - bitten < 3]).toEqual([false, true]);
+  }, 60_000);
+
+  it('whoever hangs on an animal lets go of it when silk is thrown round her, and can’t take hold again at once', async () => {
+    const field = await Field.begin({ wormReaction: 60 }), { fight } = field, [worm] = field.worms, her = field.her.body!, length = bodyLength(her, field.her.link.settings.now), { holds } = fight as unknown as { holds: Holds }, MATE = 'c:n:0:1';
+    const mate = { ...her, up: { ...her.up }, forward: { ...her.forward }, velocity: { x: 0, y: 0, z: 0 } } as AntBody, at = { at: her.at, height: her.height };
+    const clings = (): boolean => { Object.assign(mate, { mode: 'surface', stamina: 1 }, holds.at(MATE) === undefined ? at : {}); return fight.hunt?.cling(mate, MATE, length, FRAME / 1000) === true; };
+    await field.run(2, { beside: worm.id });
+    await field.run(20, { beside: worm.id, bites: true, until: () => fight.now !== null });
+    await field.run(5, { until: () => holds.at(MATE) !== undefined, each: clings });
+    expect(fight.hangsOn(MATE)).toBe(nameOf(worm.id));
+    fight.wrapped(MATE);
+    fight.wrapped('c:n:0:2');
+    expect([fight.hangsOn(MATE), clings()]).toEqual([null, false]);
+    let first = 0, s = 0;
+    await field.run(GRIP.dazed + 3, { until: () => first > 0, each: () => { s += FRAME / 1000; if (clings() && holds.at(MATE) !== undefined) first = s; } });
+    expect(first).toBeGreaterThan(GRIP.dazed - 0.1);
   }, 60_000);
 });
 

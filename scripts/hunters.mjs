@@ -6,8 +6,8 @@
  *   node scripts/hunters.mjs <out-dir> all                                every act of everybody, a sheet each
  *   node scripts/hunters.mjs <out-dir> steps.mjs                          whatever you like: default-exports async ({ ev, shot }) => {}, and `look.play` in the page is `Play` of `scripts/hunters/page.ts`
  *
- * Who there is: spider (the jumping one), beetle, wolf, cane, mimic, widow. What the widow does `hangs` is looked at with a web over her.
- * --at: moments, 0 where the act begins and 1 where it ends (one without an end is looked at for two seconds). --from: side, front, ant (from an ant's height), back, top, play (as in the game). --size=420x300: of one picture.
+ * Who there is: spider (the jumping one), beetle, wolf, cane, mimic, widow, orb, cellar. What the last three do in a web is looked at in one (`src/game/webs/`), and there `top` is over her back, wherever that is, and `belly` the web's other side.
+ * --web: in its web, whatever it is at. --at: moments, 0 where the act begins and 1 where it ends (one without an end is looked at for two seconds). --from: side, front, ant (from an ant's height), back, top, belly, play (as in the game). --size=420x300: of one picture.
  */
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,14 +26,16 @@ try {
 }
 
 const args = process.argv.slice(2), flag = (name, fallback) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback, [out = '.scratch/hunters', what = 'all', act] = args.filter((a) => !a.startsWith('--'));
-const KEYS = { spider: 'jumping-spider', beetle: 'stag-beetle', wolf: 'wolf-spider', cane: 'cane-spider', mimic: 'ant-mimic', widow: 'black-widow' };
+const KEYS = { spider: 'jumping-spider', beetle: 'stag-beetle', wolf: 'wolf-spider', cane: 'cane-spider', mimic: 'ant-mimic', widow: 'black-widow', orb: 'orb-weaver', cellar: 'cellar-spider' };
 const ACTS = {
   spider: ['stands', 'walks', 'watches', 'creeps', 'crouches', 'leaps', 'lands', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   beetle: ['stands', 'walks', 'watches', 'rears', 'charges', 'clamps', 'tosses', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   wolf: ['stands', 'walks', 'watches', 'creeps', 'rears', 'charges', 'grabs', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   cane: ['stands', 'walks', 'watches', 'creeps', 'flattens', 'darts', 'grabs', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   mimic: ['stands', 'walks', 'watches', 'creeps', 'crouches', 'lunges', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
-  widow: ['stands', 'walks', 'watches', 'drums', 'lunges', 'bites', 'hangs', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  widow: ['stands', 'walks', 'watches', 'drums', 'lunges', 'bites', 'hangs', 'combs', 'throws', 'wraps', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  orb: ['stands', 'walks', 'watches', 'sits', 'rocks', 'runs', 'wraps', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  cellar: ['stands', 'walks', 'watches', 'hangs', 'whirls', 'throws', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
 };
 const moments = flag('at', '0.05,0.25,0.5,0.75,1').split(',').map(Number), views = flag('from', 'side,front,ant').split(','), [wide, high] = flag('size', '420x300').split('x').map(Number);
 
@@ -77,10 +79,10 @@ try {
     console.log(`shot ${out}/${name}.png`);
   };
   const sheet = async (who, does) => {
-    await ev(async ([key, does, moments, views, wide, high]) => {
+    await ev(async ([key, does, moments, views, wide, high, web]) => {
       await window.look.play.ready(key);
-      window.look.play.sheet(key, does, moments, views, wide, high);
-    }, [KEYS[who], does, moments, views, wide, high]);
+      window.look.play.sheet(key, does, moments, views, wide, high, { web });
+    }, [KEYS[who], does, moments, views, wide, high, args.includes('--web')]);
     await shot(`${who}-${does}`);
   };
   if (what.endsWith('.mjs')) await (await import(pathToFileURL(resolve(what)).href)).default({ page, ev, shot, args });

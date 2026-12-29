@@ -101,6 +101,8 @@ export interface InsectsFrame {
   readonly stirs?: readonly Disturbance[];
   /** Dead ones in somebody's jaws (`Beasts.carried`). Left out: there are none. */
   readonly carried?: readonly InJaws[];
+  /** Those that a spider's web holds, by their number, and where (`webs/Strays.ts`). They are alive and about, and that is where they are, whatever they want. Left out: none is. */
+  readonly held?: ReadonlyMap<string, InJaws>;
   readonly eye: WorldPoint;
   readonly eyeHeight: number;
   readonly dt: number;
@@ -279,7 +281,7 @@ export class Insects {
   }
 
   /** Once a frame while there is anything of them to be seen. The first of `passers` is her. */
-  update({ passers, stirs, carried, eye, eyeHeight, dt }: InsectsFrame): void {
+  update({ passers, stirs, carried, held, eye, eyeHeight, dt }: InsectsFrame): void {
     const her = passers[0];
     this.pieces = PIECES;
     this.her = her.at;
@@ -298,15 +300,33 @@ export class Insects {
     }
     awake.clear();
     for (const { id } of this.all) awake.add(id);
-    this.meals.update(this.all, dt);
+    for (const c of held === undefined || held.size === 0 ? [] : this.all) {
+      const to = held?.get(c.id);
+      if (to === undefined) continue;
+      c.at = to.at;
+      c.height = to.height;
+      c.heading = to.heading;
+      c.target = c.hostId = null;
+      c.alarm = 0;
+      // It sits there, for whoever sees it. Let go of, it thinks again at once.
+      c.behaviour = 'idle';
+      c.behaviourS = c.behaviourUntilS = 0;
+    }
+    // Whoever hangs in a web neither looks for food nor eats: it would be set down at its flower.
+    this.meals.update(held === undefined || held.size === 0 ? this.all : this.all.filter(({ id }) => !held.has(id)), dt);
     this.makeWay();
     this.shown.length = 0;
     // Whoever else a test puts here walks about, and doesn't sit on anything.
-    for (const c of this.all) if (c.species !== 'earthworm') this.shown.push(c.species === 'aphid' || c.species === 'housefly' ? this.seats.sit(c, dt) : c);
+    for (const c of this.all) if (c.species !== 'earthworm' && held?.has(c.id) !== true) this.shown.push(c.species === 'aphid' || c.species === 'housefly' ? this.seats.sit(c, dt) : c);
     this.seats.forget(this.all);
     this.drawn.length = 0;
     this.drawn.push(...this.shown);
     for (const c of carried ?? []) this.drawn.push({ ...newCreature({ ...c, cellKey: '', phase: 0 }), tier: 'full' });
+    // A fly's wings go all the time.
+    for (const c of held === undefined || held.size === 0 ? [] : this.all) {
+      const to = held?.get(c.id);
+      if (to !== undefined) this.drawn.push({ ...c, up: to.up, pitch: 0, behaviour: c.species === 'housefly' ? 'fly' : 'idle', tier: 'full' });
+    }
     this.view.update(this.drawn, eye, dt, eyeHeight);
     this.worms.update(this.all, eye, eyeHeight, dt);
     this.shadeNear(her);

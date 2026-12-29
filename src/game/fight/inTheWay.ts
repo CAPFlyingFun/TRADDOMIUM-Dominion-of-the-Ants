@@ -82,6 +82,16 @@ function inHer(at: Vec3, up: Vec3, length: number, bar: Bar): number {
   return dot(t, u) > PAST * Math.hypot(u.x, u.y, u.z) ? 0 : deep;
 }
 
+/** Somebody on his feet was put beside where he would have been, and there the ground is a little higher or lower. */
+export function setDown(body: AntBody, length: number, surface: SurfaceWorld): void {
+  for (let i = 0; i < 3; i += 1) {
+    const { distance: off, normal: n } = surface.nearest(body.at, body.height, hit);
+    if (Math.abs(off) < 0.004 || Math.abs(off) > length) break;
+    body.at = world(body.at.wx - n.x * off, body.at.wz - n.z * off);
+    body.height -= n.y * off;
+  }
+}
+
 /** He has just taken a step from there to where he is now. `length`: his, cm. True: somebody was in his way, and now he stands beside her. */
 export function heldOff(body: AntBody, from: { readonly at: WorldPoint; readonly height: number }, length: number, bars: readonly Bar[], surface: SurfaceWorld): boolean {
   if (body.mode !== 'surface') return false;
@@ -114,13 +124,7 @@ export function heldOff(body: AntBody, from: { readonly at: WorldPoint; readonly
   const notes = notesOf(body);
   body.at = world(p.x, p.z);
   body.height = p.y;
-  // The ground beside where he would have been is a little higher or lower.
-  for (let i = 0; i < 3; i += 1) {
-    const { distance: off, normal: n } = surface.nearest(body.at, body.height, hit);
-    if (Math.abs(off) < 0.004 || Math.abs(off) > length) break;
-    body.at = world(body.at.wx - n.x * off, body.at.wz - n.z * off);
-    body.height -= n.y * off;
-  }
+  setDown(body, length, surface);
   // It was no leap: he goes on from here as if his own feet had brought him.
   sign(body, notes);
   return true;

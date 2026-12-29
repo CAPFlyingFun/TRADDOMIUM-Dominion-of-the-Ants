@@ -144,12 +144,15 @@ export const fillBy = ({ hunger: { fills } }: Pick<Habits, 'hunger'>, long: numb
 /** The usual ant, for whoever has none before it to measure: the red fire ant's usual worker. */
 const USUAL_ANT = 'ant.fire.red';
 
+/** How long the usual one of these is, mm. Null: it is no animal, or nobody knows it. */
+export const usualMm = (what: string): number | null => meant(isAnt(what) ? USUAL_ANT : what)?.lengthMm[1] ?? null;
+
 /** The same for one of these, each `size` and `own` times as long as the mean of its kind. What is no animal fills it, if it eats that at all. */
 export function fillOf(habits: Habits, what: string, size = 1, own = 1): number {
   if (likes(habits, what) <= 0) return 0;
   if (isFood(what)) return 1;
-  const prey = meant(isAnt(what) ? USUAL_ANT : what);
-  return prey === null ? 0 : fillBy(habits, prey.lengthMm[1] * size, habits.kind.lengthMm[1] * own);
+  const mm = usualMm(what);
+  return mm === null ? 0 : fillBy(habits, mm * size, habits.kind.lengthMm[1] * own);
 }
 
 /** Is it the time of day for one that is about then? `light`: 0 the darkest night to 1 broad day. Whoever is about when it is damp is so by night. */

@@ -17,7 +17,7 @@ import { copy, cross, normalize, set, v3, type Vec3 } from '../vec';
 import { clamp, ramp, swing } from './acts';
 import type { Act, BodyKey, Moved } from './contract';
 import { Feet, FREE, STANDS, W, WISH, type Floor, type Frame, type GaitPlan } from './feet';
-import { AHEAD, ASIDE, BREATH, LIES, NOD, POSTURE, RISE, SHIVER, TILT, TURN, WAG, Want, WEAVE, type Pose, type Self } from './posture';
+import { AHEAD, ASIDE, BREATH, LIES, NOD, POSTURE, RISE, SHIVER, SWINGS, TILT, TURN, WAG, Want, WEAVE, type Pose, type Self } from './posture';
 import { bendLeg, Rig, type JointPlan, type LegPlan } from './rig';
 
 /** A part of the trunk as an egg: the joint it goes with, where its middle is while the animal stands, half as wide, as high and as long as it is, cm, and from where to where along the body it goes, 0 the head .. 1 the end. */
@@ -33,6 +33,8 @@ export interface Kind {
   readonly key: BodyKey;
   /** From its front to its end, cm. */
   readonly long: number;
+  /** As long as this it counts when it is asked how big it comes out on the screen (`Hunters.ts`), cm. Left out: as it is. One that is nearly all legs would be a dot long before it is one. */
+  readonly seems?: number;
   readonly joints: readonly JointPlan[];
   readonly legs: readonly LegPlan[];
   readonly gait: GaitPlan;
@@ -55,6 +57,8 @@ export interface Kind {
   readonly shakes: number;
   readonly trembles: number;
   readonly breathes: number;
+  /** How it swings its body about on its feet (`SWINGS`): how often a second, and how much of that goes up and down and how much round in a circle. Left out: it never does. */
+  readonly swings?: readonly [often: number, up: number, round: number];
 }
 
 /** How soon it leans with the ground, gets up over something, and takes the mind's word for which way is up and ahead, s. */
@@ -75,6 +79,7 @@ const CLEAR = 0.018, LIFTED = 0.35, LIFTS = 0.2;
 const WAITS = 0.55;
 /** Breathing twice as deep it breathes so many times as fast besides. */
 const PANTS = 26;
+const NO_SWING = [0, 0, 0] as const;
 const SALT = 0x51e7;
 
 /** A whole number for a name. */
@@ -118,8 +123,9 @@ export class Moves {
   private breathed: number;
   private turn = 0;
   private readonly spot = new Float64Array(3);
-  /** How much steeper the last piece of each leg is just now, rad. */
+  /** How much steeper the last piece of each leg is just now, and how much farther its plane is turned over, rad. */
   private readonly steep: Float64Array;
+  private readonly bows: Float64Array;
 
   /** `size`: how many times as big as its plan. */
   constructor(readonly kind: Kind, readonly name: string, size: number) {
@@ -127,6 +133,7 @@ export class Moves {
     this.rig = new Rig(kind.joints);
     this.want = new Want(kind.legs.length);
     this.steep = new Float64Array(kind.legs.length);
+    this.bows = new Float64Array(kind.legs.length);
     this.frame = { at: v3(), x: v3(1, 0, 0), y: v3(0, 1, 0), z: v3(0, 0, 1), size };
     this.feet = new Feet(kind.legs, kind.gait, kind.long, seed);
     this.self = { clock: own[0] * 20, come: 0, breath: 0, left: 0, up: 0, far: Infinity, sees: false, speed: 0, cycle: 0, going: 0, own, falls: own[1] < 0.5 ? 1 : -1 };
@@ -156,8 +163,8 @@ export class Moves {
     this.bed.x = NaN;
   }
 
-  /** Once a frame. */
-  step(m: Moved<BodyKey>, floor: Floor, dt: number): void {
+  /** Once a frame. `under`: what its feet hold on to, if that is something else than what its body has to keep clear of: the threads of a web. */
+  step(m: Moved<BodyKey>, floor: Floor, dt: number, under = floor): void {
     const { kind, rig, want, now, self, feet, frame } = this;
     this.stand(m, dt);
     this.gaze(m);
@@ -186,7 +193,7 @@ export class Moves {
       legs[w + W.y] = spot[1];
       legs[w + W.z] = spot[2];
     }
-    feet.step(frame, rig, floor, legs, dt, want);
+    feet.step(frame, rig, under, legs, dt, want);
     this.bendLegs(dt);
     this.fit(dt);
     this.fresh = false;
@@ -287,15 +294,15 @@ export class Moves {
   /** Its body and all that hangs on it but the legs. */
   private hold(): void {
     const { rig, kind, now, self } = this, { clock: t, own } = self, shiver = now[SHIVER], wag = now[WAG], weave = now[WEAVE];
-    const to = swing(t, kind.shakes, own[2]), fro = swing(t, kind.shakes, own[2] + 0.2);
+    const to = swing(t, kind.shakes, own[2]), fro = swing(t, kind.shakes, own[2] + 0.2), [often, up, round] = kind.swings ?? NO_SWING, about = now[SWINGS], left = about * swing(t, often), on = about * swing(t, often, 0.25);
     rig.s.fill(1);
     rig.turn(0,
       now[NOD] + wag * 0.25 * swing(t, kind.shakes * 2, own[2]) + weave * 0.4 * swing(t, 0.83, own[3]),
       now[TURN] + wag * 0.85 * fro + weave * 0.6 * swing(t, 0.71, own[4]),
       now[TILT] + wag * to + weave * swing(t, 0.9, own[5]) + shiver * 0.8 * swing(t, kind.trembles * 0.83, own[3]),
-      now[ASIDE] + shiver * swing(t, kind.trembles, own[4]) + wag * 0.05 * to,
-      now[RISE] + shiver * 0.6 * swing(t, kind.trembles * 0.91, own[5]) + wag * 0.05 * Math.abs(to),
-      now[AHEAD] + shiver * 0.5 * swing(t, kind.trembles * 1.13, own[2]),
+      now[ASIDE] + shiver * swing(t, kind.trembles, own[4]) + wag * 0.05 * to + left * round,
+      now[RISE] + shiver * 0.6 * swing(t, kind.trembles * 0.91, own[5]) + wag * 0.05 * Math.abs(to) + left * up,
+      now[AHEAD] + shiver * 0.5 * swing(t, kind.trembles * 1.13, own[2]) + on * round,
     );
     kind.bend(rig, now, self);
     this.worn?.(rig);
@@ -317,12 +324,13 @@ export class Moves {
   }
 
   private bendLegs(dt: number): void {
-    const { rig, kind: { legs, knee, gives }, feet, frame: { at: a, x, y, z, size }, want, now, steep } = this, k1 = this.fresh || gives === undefined ? 1 : 1 - Math.exp(-dt / gives), { at, mode } = feet, ux = rig.r[3], uy = rig.r[4], uz = rig.r[5], lies = clamp(now[LIES], 0, 1);
+    const { rig, kind: { legs, knee, gives }, feet, frame: { at: a, x, y, z, size }, want, now, steep, bows } = this, k1 = this.fresh || gives === undefined ? 1 : 1 - Math.exp(-dt / gives), { at, mode } = feet, ux = rig.r[3], uy = rig.r[4], uz = rig.r[5], lies = clamp(now[LIES], 0, 1);
     let deep = 0;
     for (let i = 0; i < legs.length; i += 1) {
       const o = i * 3, k = legs[i].joint * 3 + 4, dx = (at[o] - a.x) / size, dy = (at[o + 1] - a.y) / size, dz = (at[o + 2] - a.z) / size, foot = dx * y.x + dy * y.y + dz * y.z;
       steep[i] += (want.legs[i * WISH + W.steep] - steep[i]) * k1;
-      bendLeg(rig, legs[i], dx * x.x + dy * x.y + dz * x.z, foot, dx * z.x + dy * z.y + dz * z.z, ux, uy, uz, legs[i].steep + steep[i]);
+      bows[i] += (want.legs[i * WISH + W.bows] - bows[i]) * k1;
+      bendLeg(rig, legs[i], dx * x.x + dy * x.y + dz * x.z, foot, dx * z.x + dy * z.y + dz * z.z, ux, uy, uz, legs[i].steep + steep[i], (legs[i].bows ?? 0) + bows[i]);
       // One that has been eaten off (`remains.ts`) is no wider than a point.
       if (mode[i] === FREE && rig.s[k - 1] > 0) deep = Math.max(deep, knee - Math.min(rig.p[k], rig.p[k + 3], foot));
     }

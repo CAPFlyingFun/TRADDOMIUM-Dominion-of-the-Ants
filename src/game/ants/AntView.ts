@@ -57,6 +57,8 @@ const AIR_EASE = 0.12;
 const TURN_EASE = 0.06;
 const SPREAD_EASE = 0.07;
 const READY_EASE = 0.035;
+/** Held fast she pulls: how quickly her legs begin with it, s, strokes a second in the air, and on her feet body lengths a second that get her nowhere. */
+const KICK_EASE = 0.04, STROKES = 5.5, SCRABBLES = 7;
 /** Falling, she reaches for what she will hit in this many seconds, or is this near, body lengths. Nearer than the second her feet take hold. */
 const SEEN_COMING = 0.14;
 const REACHES = 0.3;
@@ -190,7 +192,7 @@ export class AntView implements Living<AntLookId> {
   /** So a crowd doesn't march in step. Looks only: no two phones need to agree on it. */
   private readonly phase = (born++ * 0.618034) % 1;
   private readonly motion = newMotion();
-  private readonly stride: Stride = { cycle: 0, ahead: 0, aside: 0, spin: 0, height: 0, moving: 0, air: 0, spread: 0, ready: 0, risen: 0, most: 0 };
+  private readonly stride: Stride = { cycle: 0, ahead: 0, aside: 0, spin: 0, height: 0, moving: 0, air: 0, spread: 0, ready: 0, kick: 0, strokes: 0, risen: 0, most: 0 };
   private walked: number | null = null;
   /** The way she goes, in her own frame: straight ahead, but for when she is taken along. */
   private wayX = 0;
@@ -346,8 +348,12 @@ export class AntView implements Living<AntLookId> {
 
   /** Legs, feelers, abdomen, wings. */
   private live(pose: AntPose, length: number, went: number, dt: number, seen: boolean, ground: SurfaceWorld | null): void {
-    const m = this.motion, s = this.stride, model = this.model!, rig = this.rig!;
-    const speed = dt > 0 ? went / dt / length : 0;
+    const m = this.motion, model = this.model!, rig = this.rig!;
+    const up = pose.mode === 'air', s = this.stride;
+    // Pulling at what holds her she runs on the spot.
+    s.kick = ease(s.kick, pose.kicks ?? 0, (pose.kicks ?? 0) > s.kick ? KICK_EASE : 2 * KICK_EASE, dt);
+    s.strokes += STROKES * (0.35 + 0.65 * s.kick) * dt;
+    const speed = (dt > 0 ? went / dt / length : 0) + (up ? 0 : s.kick * SCRABBLES);
     // Turning on the spot is stepping too: at arm's length, a radian is about 0.4 L of ground.
     const pace = Math.max(speed, Math.abs(this.turning) * 0.4);
     const lies = LIES[pose.repose ?? 'up'];
@@ -355,7 +361,7 @@ export class AntView implements Living<AntLookId> {
     this.settled = ease(this.settled, lies.low * this.hips, LIES.ease, dt);
     this.levelled = ease(this.levelled, lies.level, LIES.ease, dt);
     m.turnRate = this.turning;
-    const up = pose.mode === 'air', winged = model.wings.length > 0;
+    const winged = model.wings.length > 0;
     const falling = up && (pose.falling ?? !winged);
     this.aloft = ease(this.aloft, up ? 1 : 0, AIR_EASE, dt);
     // Wings that aren't beating fold.

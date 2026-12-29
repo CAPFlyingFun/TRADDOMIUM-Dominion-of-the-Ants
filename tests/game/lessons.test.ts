@@ -8,7 +8,7 @@ import { LESSON_QUESTS } from '../../src/game/quest/quests';
 
 const STANDS: Sight = {
   bearing: 0, travelled: 0, food: 0.8, water: 0.8, held: 0, flask: 0, mouth: null, mouthFrom: 'here', quest: null, count: 0, finished: [], away: Infinity, leads: false, grabs: '', carries: '', there: false, full: false, school: true,
-  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, canBite: false, bites: 0, canGrip: false, grips: 0, hunts: false, foe: false, canCall: false, called: false, pace: 'march',
+  stamina: 1, repose: 'up', byClimb: false, steep: false, canFly: false, flying: false, caught: false, canBite: false, bites: 0, canGrip: false, grips: 0, hunts: false, foe: false, canCall: false, called: false, pace: 'march',
 };
 const STEPS = 'first-steps', EAT = 'sweet-discovery', SAVE = 'save-for-later', DRINK = 'first-drink', SEEDS = 'stock-the-nursery', CLIMB = 'up-the-root', HOP = 'little-hop', USE = 'packed-lunch', BITE = 'first-bites', CALL = 'never-alone', SLEEP = 'sound-asleep';
 /** Out in the world. */
@@ -38,7 +38,7 @@ describe('the list', () => {
     const ids = LESSONS.map((l) => l.id), teach = LESSON_QUESTS.map((q) => q.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(LESSONS.flatMap((l) => l.quest ?? []))).toEqual(new Set(teach));
-    expect(LESSONS.filter((l) => l.quest === undefined).map((l) => l.id)).toEqual(['grip', 'bite', 'call', 'hunt', 'needs', 'flask', 'rest', 'sleep', 'fly']);
+    expect(LESSONS.filter((l) => l.quest === undefined).map((l) => l.id)).toEqual(['web', 'grip', 'bite', 'call', 'hunt', 'needs', 'flask', 'rest', 'sleep', 'fly']);
   });
   it('is one short line each, but for what Joshua wrote himself', () => {
     for (const { id, words } of LESSONS) if (id !== 'save-now') expect(words.length, id).toBeLessThan(60);

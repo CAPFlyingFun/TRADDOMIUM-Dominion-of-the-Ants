@@ -20,6 +20,7 @@ import { birthSpot } from '../nest/site';
 import { newProfile, type Profile } from '../quest/profile';
 import type { Command, Obeyed } from '../orders/contract';
 import { DEFAULT_SETTINGS, SettingsBox, type WorldSettings } from '../settings';
+import { WebBook } from '../webs/state';
 import { Wilds } from '../wild/Wilds';
 import { ClockLine } from './ClockLine';
 import type { Identity, LinkState, LinkStatus, RemoteAnt, WorldLink } from './link';
@@ -96,6 +97,7 @@ export class HostedLink implements WorldLink {
   readonly happenings = new Happenings();
   readonly stock = new Stock();
   readonly wild = new Wilds();
+  readonly webs = new WebBook();
   remains: WorldLink['remains'] = null;
   profile: Profile = newProfile();
   /** Her nestmates (`colony/`). */
@@ -513,6 +515,9 @@ export class HostedLink implements WorldLink {
       case 'wild':
         for (const s of message.seats) this.wild.put(s);
         return;
+      case 'web':
+        this.webs.put(message.web);
+        return;
       case 'mates':
       case 'called':
       case 'answer':
@@ -555,6 +560,7 @@ export class HostedLink implements WorldLink {
     this.profile = m.profile;
     this.stock.clear();
     this.wild.clear();
+    this.webs.clear();
     this.onRoom(m.room);
     if (m.moved === 0) {
       this.unsaid = new Set(this.things.keys());

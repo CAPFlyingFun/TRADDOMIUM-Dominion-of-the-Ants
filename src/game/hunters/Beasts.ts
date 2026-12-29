@@ -32,17 +32,22 @@ import { insectIdOf, insectName } from '../life/names';
 import type { RemoteAnt, WorldLink } from '../net/link';
 import type { WorldSettings } from '../settings';
 import { cross, normalize, set, v3, type Vec3 } from '../vec';
+import type { Line } from '../webs/WebsView';
 import { habitsFor } from '../wildlife/habits';
 import type { Pantry } from '../wildlife/pantry';
 import type { Being } from '../wild/contract';
 import { calledOf, statsOf } from '../wild/numbers';
+import { ramp } from './acts';
+import { silkOf } from './blows';
 import type { Act, HunterKey, Moved } from './contract';
 import type { Hunters } from './Hunters';
 import { TRUNKS } from './kinds';
 import type { Bar, Blow, HunterSeat, Somebody, Threat } from './mind/contract';
 import type { Sitters } from './mind/lairs';
+import type { Nears } from './mind/Mind';
 import { Minds, type MindsOptions } from './mind/Minds';
 import { countsFor } from './mind/numbers';
+import type { Webbed } from './threads';
 
 export interface BeastsOptions {
   readonly link: Pick<WorldLink, 'me' | 'wild' | 'worldMs' | 'settings' | 'ask'>;
@@ -65,6 +70,10 @@ export interface BeastsOptions {
   readonly bodyOf: (name: string) => AntBody | null;
   /** It has struck somebody: she comes off whatever she holds on to, and off she goes, so fast (cm/s), or (null) she stays where she is. */
   readonly strikes: (who: string, body: AntBody, flung: Vec3 | null) => void;
+  /** The web one of them lives in, by its name, as long as that is awake. Null: it isn't, and then it isn't there either. Left out: none of them lives in one. */
+  readonly lodge?: MindsOptions['lodge'];
+  /** It has thrown silk round somebody, as much as so many threads of its web (`web`: its own name). Left out: none of them lives in one. */
+  readonly winds?: (web: string, who: string, threads: number) => void;
 }
 
 export interface BeastsFrame {
@@ -94,11 +103,13 @@ const DRAWN = 0.12, HANGS = 0.14;
 /** s: one that was let go of as dead isn't there any more, though the host may not have said so yet. And so long one lies there that another animal has brought down. */
 const HEARS = 10, LIES = 40;
 /** What comes next is a blow, unless she gets out of its way. */
-const SIGNS: ReadonlySet<Act> = new Set<Act>(['crouches', 'rears', 'flattens']), COMES: ReadonlySet<Act> = new Set<Act>([...SIGNS, 'leaps', 'charges', 'darts', 'lunges']);
+const SIGNS: ReadonlySet<Act> = new Set<Act>(['crouches', 'rears', 'flattens', 'combs', 'drums']), COMES: ReadonlySet<Act> = new Set<Act>([...SIGNS, 'leaps', 'charges', 'darts', 'throws', 'lunges']);
 /** How high over its feet the middle of a small one's body is, of its length. And they have it by the neck, so that its middle is so far ahead of the jaws, of its length, and it lies there on its back, but for so much, rad. */
 const MIDDLE: Readonly<Record<WildCreatureId, number>> = { aphid: 0.35, housefly: 0.24, earthworm: 0 }, AHEAD = 0.38, ASKEW = 0.21;
+/** And of whoever is wound up in silk. */
+const MIDST = 0.2;
 /** Those that are brought near for trying out get the last seats of a square, which nobody ever has there. So far from her, cm, each begins: she has to stalk, and it has to feel her. */
-const GUESTS = 90, GUEST_OFF: Readonly<Record<HunterKey, number>> = { 'jumping-spider': 11, 'stag-beetle': 7, 'wolf-spider': 15, 'cane-spider': 18, 'ant-mimic': 6 };
+const GUESTS = 90, GUEST_OFF: Readonly<Record<HunterKey, number>> = { 'jumping-spider': 11, 'stag-beetle': 7, 'wolf-spider': 15, 'cane-spider': 18, 'ant-mimic': 6, 'black-widow': 12 };
 
 type Known = { -readonly [K in keyof Somebody]: Somebody[K] } & { seen: boolean };
 /** What of somebody is the same whatever kind she is: where she is, and which way she faces. */
@@ -138,7 +149,7 @@ export class Beasts implements Fighters {
     const { link, seats } = options;
     const live = seats({ generationOf: (name) => link.wild.generationOf(name), isIn: (name) => this.isIn(name) });
     this.minds = new Minds({
-      ground: options.ground, room: options.room, isLaidOut: options.isLaidOut, isWatched: (name) => options.bodies.isWatched(name),
+      ground: options.ground, room: options.room, lodge: options.lodge, isLaidOut: options.isLaidOut, isWatched: (name) => options.bodies.isWatched(name),
       seats: (at, within) => (this.guests.length === 0 ? live(at, within) : [...live(at, within), ...this.guests.filter(({ name }) => this.isIn(name))]),
     });
   }
@@ -179,7 +190,7 @@ export class Beasts implements Fighters {
     this.catches();
     this.holdsOn(dt, settings);
     const thought = performance.now();
-    bodies.update(minds.moved, eye, eyeHeight, dt, this.isOnAll);
+    bodies.update(minds.moved, eye, eyeHeight, dt, this.isOnAll, this.webOf);
     this.feeds();
     this.cost.think = thought - began;
     this.cost.move = performance.now() - thought;
@@ -249,6 +260,7 @@ export class Beasts implements Fighters {
   }
 
   private readonly isOnAll = (name: string): boolean => this.minds.isOnAll(name);
+  private readonly webOf = (name: string): Webbed | null => this.minds.webOf(name);
   private readonly leftOf = (name: string): number => this.options.link.wild.leftOf(name, this.options.link.worldMs());
 
   // ---- What they do to somebody ---------------------------------------------------------------
@@ -293,8 +305,30 @@ export class Beasts implements Fighters {
     }
   }
 
+  /** Silk of theirs that is out besides their webs (`webs/WebsView.ts`): the thread one of them has let herself down on, and what she flings at somebody or winds round her, from the end of her ball. */
+  *lines(): Generator<Line> {
+    const { minds, options: { bodies } } = this;
+    if (!this.isOut) return;
+    for (const { web, from, to } of minds.lines()) {
+      // Head first down it she has it behind her, at the end of her ball. The other way round she holds on to it with her first legs.
+      const f = minds.find(web)?.moved.forward ?? v3(), x = from.x - to.x, y = from.y - to.y, z = from.z - to.z, behind = ramp(-0.3, 0.3, -(f.x * x + f.y * y + f.z * z) / (Math.hypot(x, y, z) || 1)), end = v3();
+      yield behind > 0 && bodies.spinsAt(web, end) ? { web, from, to: v3(to.x + (end.x - to.x) * behind, to.y + (end.y - to.y) * behind, to.z + (end.z - to.z) * behind) } : { web, from, to };
+    }
+    for (const { name: web } of minds.moved) {
+      const spun = minds.find(web)?.spins ?? null, from = v3();
+      if (spun === null || spun.far <= 0 || !bodies.spinsAt(web, from)) continue;
+      const { far, who: { name: who, at, height, length } } = spun, to = v3(from.x + (at.wx - from.x) * far, from.y + (height + MIDST * length - from.y) * far, from.z + (at.wz - from.z) * far);
+      yield far < 1 ? { web, from, to } : { web, from, to, who };
+    }
+  }
+
   private lands({ by, on, attack, flung }: Blow, her: AntBody): void {
-    const { link, strikes, bodyOf } = this.options;
+    const { link, strikes, winds, bodyOf } = this.options, silk = silkOf(by, attack);
+    // Silk hurts nobody. It is the web's to hold her with it.
+    if (silk > 0) {
+      winds?.(by, on, silk);
+      return;
+    }
     link.ask({ ask: 'struck', by, whom: on, attack });
     if (flung !== null) this.held.delete(on);
     const body = on === link.me ? her : bodyOf(on);
@@ -320,6 +354,9 @@ export class Beasts implements Fighters {
     for (const { name } of minds.moved) if (minds.find(name)?.holds === link.me) return this.leads(link.me, name, body, dt, link.settings.now);
     return false;
   }
+
+  /** Has one of them somebody of this name in its jaws just now? */
+  readonly hasIn = (who: string): boolean => this.held.has(who);
 
   private leads(who: string, by: string, body: AntBody, dt: number, settings: WorldSettings): boolean {
     const { held, mouth, options: { bodies, ground } } = this;
@@ -379,6 +416,12 @@ export class Beasts implements Fighters {
     if (!this.isOut) return '';
     for (const { name } of this.minds.moved) if (this.minds.find(name)?.after === this.options.link.me) return name;
     return '';
+  }
+
+  /** How the spider of this web takes it that she hangs there: she comes, has stopped on her way and listens, or is at something else that has to do with her (`there`). Null: she has nothing to do with her. */
+  towards(web: string): Nears | 'there' | null {
+    const mind = this.isOut ? this.minds.find(web) : null;
+    return mind === null || mind.after !== this.options.link.me ? null : mind.nears ?? 'there';
   }
 
   /** What of them is near this can be stood on and walked round. */

@@ -1,0 +1,14 @@
+who,hunger,theyWin,sheKeepsToHerTent,theyLose,neither,seconds,lostOfThem,spiderLeft,bitesAtHer,bitesTheFirstTook,plays
+1 grown Worker,0.7,0,0,100,0,22.8,1,68,18,3,50
+2 grown Workers,0.7,98,0,0,2,27,0.4,42,34.1,1.7,50
+3 grown Workers,0.7,0,100,0,0,23.3,0,100,0,0,50
+1 grown Soldier,0.7,0,0,0,100,239.5,0,99,0.4,0,50
+2 grown Soldiers,0.7,0,26,0,74,239.5,0,100,0,0,50
+3 grown Soldiers,0.7,0,10,0,90,239.5,0,100,0,0,50
+1 grown Flyer,0.7,0,0,44,56,239.3,0.4,84,12.9,1.3,50
+2 grown Flyers,0.7,2,14,0,84,239.4,0,94,6.1,0,50
+3 grown Flyers,0.7,0,22,0,78,239.4,0,95,4.6,0,50
+1 grown Worker,0.35,0,0,100,0,23.6,1,68,17.9,3,50
+2 grown Workers,0.35,98,0,0,2,25.7,0.3,42,33.7,1.7,50
+1 grown Worker,1,0,0,100,0,22.8,1,68,18,3,50
+2 grown Workers,1,96,0,0,4,27,0.4,42,34.1,1.7,50

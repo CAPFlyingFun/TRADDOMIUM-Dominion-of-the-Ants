@@ -22,6 +22,7 @@ import { PARTS } from '../harvest/parts';
 import { insectParts } from '../life/names';
 import { HARVEST, HUNTER_LOOK } from '../settings';
 import { copy, normalize, set, v3, type Vec3 } from '../vec';
+import type { Web } from '../webs/contract';
 import type { FrameRoom } from '../wildlife/budget';
 import { hasBody, HUNTER_KEYS } from './acts';
 import type { Act, BodyKey, HunterBodies, Moved, Zone } from './contract';
@@ -29,9 +30,10 @@ import { Drawn } from './Drawn';
 import { Floor } from './feet';
 import { KINDS, SCALES } from './kinds';
 import { Moves, numberOf } from './moves';
-import { hardenBody, isPlace, layPlaces, mouthAt, PLACES_ON, roomFor, seatAt, zoneOf } from './places';
+import { hardenBody, isPlace, layPlaces, mouthAt, PLACES_ON, roomFor, seatAt, spinsAt, zoneOf } from './places';
 import { lieOf, lineOf, pointOf, Remains, type Spot } from './remains';
 import type { OwnSkin, Rest } from './skin';
+import { threadBy, type Webbed } from './threads';
 import { Workshop } from './Workshop';
 
 export interface HuntersOptions {
@@ -51,6 +53,8 @@ export interface HuntersOptions {
   readonly isLaidOut?: IsLaidOut;
   /** For how many of them there is room (`wildlife/budget.ts`). Left out: for all. */
   readonly budget?: () => FrameRoom;
+  /** How far a web has moved there from where it was made, cm: so far whoever hangs in it is drawn from where she is (`webs/WebsView.ts`). Left out: it never moves. */
+  readonly sways?: (web: Web, at: Vec3, out: Vec3) => Vec3;
 }
 
 /** A place, and how high there, cm. */
@@ -76,8 +80,9 @@ interface Body {
   far: number;
   near: number;
   dots: number;
-  /** Its feet go by everything that lies there. */
+  /** Its feet go by everything that lies there. Or they are on the threads of this web. */
   onAll: boolean;
+  web: Webbed | null;
   /** It is big enough on the screen to be drawn, and it is in the picture. */
   drawable: boolean;
   seen: boolean;
@@ -108,7 +113,7 @@ const LIGHT = 0.13, SECOND = 0.22, SALT = 0x2b83;
 const LIES_STILL = 2.5, LOOKS_AGAIN = 1.2, LOOKS = 12;
 const NONE: readonly Spot[] = [];
 /** With nothing on its mind. Whoever is at anything else keeps its legs going even where nobody looks: somebody may hang on it, or be in its jaws. */
-const IDLE: ReadonlySet<Act> = new Set<Act>(['stands', 'walks', 'hangs']);
+const IDLE: ReadonlySet<Act> = new Set<Act>(['stands', 'walks', 'hangs', 'sits']);
 /** In turns is in every so many frames. */
 const TURNS = 3;
 const ROOM_FOR_ALL: FrameRoom = Object.freeze({ full: Infinity, drawn: Infinity });
@@ -125,6 +130,9 @@ export class Hunters implements HunterBodies {
 
   /** What the one that is being moved has under its feet: everything that lies there, the bare ground, or the flat floor this one stands on. */
   private under: 'all' | 'bare' | Moved<BodyKey> = 'bare';
+  /** And in a web its threads. */
+  private readonly threads: Floor;
+  private web: Webbed | null = null;
   /** All that are alive, in this frame. And where the eye is in it. */
   private readonly order: Body[] = [];
   private eye: There | null = null;
@@ -139,6 +147,7 @@ export class Hunters implements HunterBodies {
         return under === 'all' ? still.nearest(at, height, out) : under === 'bare' ? bareGround(groundAt, at, height, out) : flatFloor(under, at, height, out);
       },
     });
+    this.threads = new Floor({ nearest: (at, height, out) => threadBy(this.web as Webbed, (this.under as Moved<BodyKey>).up, at, height, out) }, true);
   }
 
   // ---- What they are drawn with ----------------------------------------------------------------
@@ -178,8 +187,11 @@ export class Hunters implements HunterBodies {
 
   // ---- Once a frame ----------------------------------------------------------------------------
 
-  /** `isOnAll`: goes this one by everything that lies there, as far as its mind is concerned (`Minds.isOnAll`)? Then so do its feet. Left out: so it does near her. */
-  update(all: readonly Moved<BodyKey>[], eye: WorldPoint, eyeHeight: number, dt: number, isOnAll?: (name: string) => boolean): void {
+  /**
+   * `isOnAll`: goes this one by everything that lies there, as far as its mind is concerned (`Minds.isOnAll`)? Then so do its feet. Left out: so it does near her. `webOf`: the web this one hangs in just now (`Minds.webOf`), or null: then its
+   * feet are on the threads. Left out: nobody does.
+   */
+  update(all: readonly Moved<BodyKey>[], eye: WorldPoint, eyeHeight: number, dt: number, isOnAll?: (name: string) => boolean, webOf?: (name: string) => Webbed | null): void {
     const { living, dead, tried, order } = this, { full, drawn } = this.options.budget?.() ?? ROOM_FOR_ALL;
     this.frame += 1;
     this.eye = { at: eye, height: eyeHeight };
@@ -197,6 +209,7 @@ export class Hunters implements HunterBodies {
       b.moves.frame.size = drawnSize(m);
       this.finds(b, eye, eyeHeight);
       b.onAll = isOnAll?.(m.name) ?? b.near < HUNTER_LOOK.stones;
+      b.web = webOf?.(m.name) ?? null;
       order.push(b);
     }
     for (const [name, b] of living) {
@@ -220,15 +233,15 @@ export class Hunters implements HunterBodies {
     // It stands on its legs from the first moment on, though nobody may look at it for a long time.
     this.under = told;
     moves.step(told, this.floor, 0);
-    return { moves, drawn: null, laid: roomFor(species), laidIn: -1, here: true, waits: 0, turn: numberOf(name) & 7, told, far: 0, near: 0, dots: 0, onAll: false, drawable: false, seen: false, legs: null, posed: false };
+    return { moves, drawn: null, laid: roomFor(species), laidIn: -1, here: true, waits: 0, turn: numberOf(name) & 7, told, far: 0, near: 0, dots: 0, onAll: false, web: null, drawable: false, seen: false, legs: null, posed: false };
   }
 
   /** Does anybody see it, and its legs? */
   private finds(b: Body, eye: WorldPoint, eyeHeight: number): void {
-    const { dotsAt, sees } = this.options, { moves: { kind, reach, frame: { size } }, told: { at, height, act } } = b, { seen, least, legs, close } = HUNTER_LOOK, long = kind.long * size, far = Math.hypot(at.wx - eye.wx, height - eyeHeight, at.wz - eye.wz), near = this.fromHer(at, height);
+    const { dotsAt, sees } = this.options, { moves: { kind, reach, frame: { size } }, told: { at, height, act } } = b, { seen, least, legs, close } = HUNTER_LOOK, seems = (kind.seems ?? kind.long) * size, far = Math.hypot(at.wx - eye.wx, height - eyeHeight, at.wz - eye.wz), near = this.fromHer(at, height);
     b.far = far;
     b.near = near;
-    b.dots = dotsAt(long, Math.max(0.1, far - 0.4 * long));
+    b.dots = dotsAt(seems, Math.max(0.1, far - 0.4 * seems));
     // What it does already it goes on with until it is a little smaller than for beginning with it, or it would do it by turns.
     b.drawable = far < seen && b.dots >= (b.drawable ? least : least * BACK);
     b.seen = b.drawable && (sees === undefined || sees(at, height, reach * size));
@@ -252,8 +265,9 @@ export class Hunters implements HunterBodies {
       // Where it was only put it is as if it had always stood there.
       if (!b.posed) moves.forget();
       // One in the air has its floor under it, and not where it is.
-      this.under = b.onAll ? 'all' : told.act === 'leaps' ? 'bare' : told;
-      moves.step(told, this.floor, Math.min(LONGEST, b.waits));
+      this.web = b.web;
+      this.under = b.web !== null ? told : b.onAll ? 'all' : told.act === 'leaps' ? 'bare' : told;
+      moves.step(told, this.floor, Math.min(LONGEST, b.waits), b.web === null ? this.floor : this.threads);
       b.posed = true;
       b.waits = 0;
       b.drawn?.moved();
@@ -266,7 +280,8 @@ export class Hunters implements HunterBodies {
     if (!b.drawable) return;
     b.drawn.mesh.castShadow = b.far < HUNTER_LOOK.shades;
     b.drawn.wear(levelFor(b.drawn.worn, b.dots));
-    put(b);
+    // Her feet are on the threads as they were made. The wind has all of it somewhere else, and her with it.
+    put(b, b.web === null ? NOWHERE : this.options.sways?.(b.web.web, v3(told.at.wx, told.height, told.at.wz), off) ?? NOWHERE);
   }
 
   /** It is in the picture: whoever thinks for it does so in every frame, or it would go by jerks. */
@@ -340,7 +355,7 @@ export class Hunters implements HunterBodies {
   }
 
   private rest(name: string, d: Dead, eye: WorldPoint, eyeHeight: number, dt: number): void {
-    const { body, remains } = d, { moves } = body, { frame: { at, size }, kind } = moves, { seen, shades } = HUNTER_LOOK;
+    const { body, remains } = d, { moves } = body, { frame: { at, size }, kind } = moves, { seen, shades } = HUNTER_LOOK, seems = (kind.seems ?? kind.long) * size;
     if (d.leaves) {
       const deep = kind.long * size * 0.5;
       d.sunk += (dt / HARVEST.sinks) * deep;
@@ -373,8 +388,8 @@ export class Hunters implements HunterBodies {
     if (body.drawn === null) return;
     body.drawn.mesh.visible = far < seen;
     body.drawn.mesh.castShadow = far < shades;
-    body.drawn.wear(levelFor(body.drawn.worn, this.options.dotsAt(kind.long * size, Math.max(0.1, far - 0.4 * kind.long * size))));
-    put(body, d.sunk);
+    body.drawn.wear(levelFor(body.drawn.worn, this.options.dotsAt(seems, Math.max(0.1, far - 0.4 * seems))));
+    put(body, set(off, 0, -d.sunk, 0));
   }
 
   private drop(name: string, { body }: Dead): void {
@@ -421,6 +436,11 @@ export class Hunters implements HunterBodies {
   mouthOf(name: string, out: Vec3): number {
     const b = this.living.get(name);
     return b === undefined ? -1 : mouthAt(b.moves, out);
+  }
+
+  spinsAt(name: string, out: Vec3): boolean {
+    const b = this.living.get(name);
+    return b !== undefined && spinsAt(b.moves, out);
   }
 
   /** Where all its places are, laid once in a frame and only when somebody asks. */
@@ -491,14 +511,16 @@ function bareGround(groundAt: (at: WorldPoint) => number, at: WorldPoint, height
   return out;
 }
 
-/** Its mesh to where it is. `down`: so much lower, cm. */
-function put({ moves: { frame: { at, x, y, z, size } }, drawn }: Body, down = 0): void {
+const NOWHERE: Vec3 = Object.freeze(v3()), off = v3();
+
+/** Its mesh to where it is, and so far from there, cm. */
+function put({ moves: { frame: { at, x, y, z, size } }, drawn }: Body, by: Vec3): void {
   if (drawn === null) return;
   const { lx, lz } = toLocal(pointOf(at));
   drawn.mesh.matrix.set(
-    x.x * size, y.x * size, z.x * size, lx,
-    x.y * size, y.y * size, z.y * size, at.y - down,
-    x.z * size, y.z * size, z.z * size, lz,
+    x.x * size, y.x * size, z.x * size, lx + by.x,
+    x.y * size, y.y * size, z.y * size, at.y + by.y,
+    x.z * size, y.z * size, z.z * size, lz + by.z,
     0, 0, 0, 1,
   );
   drawn.mesh.matrixWorldNeedsUpdate = true;

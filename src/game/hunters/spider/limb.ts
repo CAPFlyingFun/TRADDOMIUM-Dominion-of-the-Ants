@@ -41,6 +41,14 @@ const ROWS = [8, 8, 8] as const, SIDES = [7, 7, 6] as const;
 const spaced = (t: number): number => t - (0.95 * Math.sin(t * Math.PI * 2)) / (Math.PI * 2);
 /** Far off a piece is a pipe that is open at both ends: rounded off with so few points it would be a leaf, and so would its shadow. There it is as thick as it is so far in from them, a share of it. */
 const OPEN = [1e-9, 1e-9] as const, IN = 0.13;
+/** Where a point of a piece is that is so long, cm, for `Loft.at`: as it is close by, or as such a `pipe`. */
+export function pieceAt(rows: Parameters<typeof limbAt>[0], round: readonly [number, number], bow: number, long: number, pipe: boolean): Loft['at'] {
+  const at = limbAt(rows, pipe ? OPEN : round, bow);
+  return !pipe ? at : (out, v, q) => {
+    at(out, IN + (1 - 2 * IN) * v, q);
+    out.z += (v - 0.5) * 2 * IN * long;
+  };
+}
 
 /** One leg. `pair`: 0 the first. `near`: with its hair. `small`: with what is small on it. */
 export function limb(m: Make, { joint, long, hip: [hx, hy, hz], side }: LegPlan, pair: number, { tile, hip, pieces, thick, sides = SIDES, pipes = false }: LegLook, near: boolean, small: boolean): void {
@@ -53,13 +61,9 @@ export function limb(m: Make, { joint, long, hip: [hx, hy, hz], side }: LegPlan,
     },
   });
   pieces.forEach((piece, i) => {
-    const at = limbAt(piece.thick.map(([along, wide, high]) => [along * long[i], wide * k, high * k] as const), pipe ? OPEN : piece.round, piece.bow ?? 0);
     const l: Loft = {
       on: joint + i, own: true, rows: near ? ROWS[i] : small ? 3 : 2, sides: near ? sides[i] : small ? 5 : 4, spaced, tile, paint: piece.paint, pipe,
-      at: !pipe ? at : (out, v, q) => {
-        at(out, IN + (1 - 2 * IN) * v, q);
-        out.z += (v - 0.5) * 2 * IN * long[i];
-      },
+      at: pieceAt(piece.thick.map(([along, wide, high]) => [along * long[i], wide * k, high * k] as const), piece.round, piece.bow ?? 0, long[i], pipe),
     };
     m.loft(l);
     if (near) piece.tufts.forEach((tuft, n) => m.hairs(l, { ...tuft, seed: 400 + joint * 16 + i * 4 + n }));

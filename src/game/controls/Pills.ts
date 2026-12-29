@@ -11,7 +11,7 @@ import { ACT, OTHER } from './places';
 import { onTop, type Room, type Spot } from './room';
 
 const PICTURES: Readonly<Record<Verb, string>> = {
-  strike: ICONS.bite, release: ICONS.grip, land: ICONS.land, eat: ICONS.food, drink: ICONS.water, grab: ICONS.grab, harvest: ICONS.harvest, drop: ICONS.drop, deposit: ICONS.deposit, wake: ICONS.up, sleep: ICONS.rest,
+  struggle: ICONS.struggle, bite: ICONS.bite, strike: ICONS.bite, release: ICONS.grip, land: ICONS.land, eat: ICONS.food, drink: ICONS.water, grab: ICONS.grab, harvest: ICONS.harvest, drop: ICONS.drop, deposit: ICONS.deposit, wake: ICONS.up, sleep: ICONS.rest,
 };
 /** Into the flask it shows the flask, so that nobody has to wonder where that goes (Joshua, 2026-12-26). */
 export const pictureOf = ({ verb, store }: Chance): string => (store ? ICONS.crop : PICTURES[verb]);

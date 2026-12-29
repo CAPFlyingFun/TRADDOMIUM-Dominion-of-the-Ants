@@ -12,7 +12,7 @@ import type { Fight } from '../fight/Fight';
 import { guardPartsOf } from '../guard/contract';
 import type { Guards } from '../guard/Guards';
 import { cardOf } from '../inspect/cards';
-import { LOOK_CLOSE, type AntFacts, type Facts, type Health, type Whom } from '../inspect/contract';
+import { LOOK_CLOSE, type AntFacts, type Facts, type Health, type WebFacts, type Whom } from '../inspect/contract';
 import type { Life } from '../life/life';
 import { mostOf } from '../life/stats';
 import type { RemoteAnt, WorldLink } from '../net/link';
@@ -32,6 +32,8 @@ export interface InspectorOptions {
   /** What a small wild animal is at, in words, or '': nobody says. */
   readonly doing: (name: string) => string;
   readonly fight: () => Fight | null;
+  /** What there is to be said of the web of whoever has that seat. Null: none hangs near her. */
+  readonly web?: (name: string) => Omit<WebFacts, 'isLivedIn'> | null;
 }
 
 const healthOf = (life: Life): Health => ({ left: life.health * mostOf(life, 'health'), most: mostOf(life, 'health') });
@@ -66,6 +68,7 @@ export class Inspector {
   /** Why there is nothing to be seen of it. */
   private whereabouts({ sort, name }: Whom, { at, height }: AntBody): string {
     const { link, buried } = this.options;
+    if (sort === 'web') return 'Too far off';
     if (sort !== 'insect') return 'Out of sight';
     if (link.wild.leftOf(name, link.worldMs()) <= 0) return 'It’s dead';
     for (const one of buried(v3(at.wx, height, at.wz))) if (one.name === name) return 'It’s under the ground';
@@ -73,7 +76,10 @@ export class Inspector {
   }
 
   private factsOf(whom: Whom): Facts | null {
-    return whom.sort === 'insect' ? this.wild(whom.name) : this.ant(whom.sort, whom.name);
+    const { link, web } = this.options, { sort, name } = whom;
+    if (sort !== 'web') return sort === 'insect' ? this.wild(name) : this.ant(sort, name);
+    const facts = web?.(name) ?? null;
+    return facts === null ? null : { ...facts, isLivedIn: link.wild.isIn(name, link.worldMs()) };
   }
 
   private wild(name: string): Facts | null {

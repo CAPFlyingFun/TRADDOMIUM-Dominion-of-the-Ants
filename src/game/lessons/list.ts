@@ -63,6 +63,8 @@ export interface Doing {
   readonly steep: boolean;
   readonly canFly: boolean;
   readonly flying: boolean;
+  /** A spider's web holds her fast. */
+  readonly caught: boolean;
   /** There is something to bite before her; she has bitten it so often; and it has got away into its tunnel. */
   readonly canBite: boolean;
   readonly bitten: number;
@@ -79,7 +81,7 @@ export interface Doing {
 }
 
 /** What a line points at: the glass itself, a control of the layout by its id, or a bar. */
-export type Shown = 'look' | 'stick' | 'paces' | 'hop' | 'eat' | 'grab' | 'bite' | 'grip' | 'rest' | 'reserve' | 'fly' | 'needs' | 'flask' | 'call' | null;
+export type Shown = 'look' | 'stick' | 'paces' | 'main' | 'hop' | 'eat' | 'grab' | 'bite' | 'grip' | 'rest' | 'reserve' | 'fly' | 'needs' | 'flask' | 'call' | null;
 
 export interface Lesson {
   readonly id: string;
@@ -167,7 +169,8 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   { id: 'sleep-now', quest: SLEEP, words: 'Tap it again to sleep', more: 'Asleep you heal faster still. Walk, or tap Get up, to wake.', shown: 'rest', bar: { words: 'Now tap Sleep' }, again: true, when: ({ repose }) => repose === 'rest', done: ({ repose }) => repose === 'sleep', teaches: ['sleep'] },
   follow('sleep-follow', SLEEP, 'Follow the pink trail to the nursery', 'It’s quiet there.'),
 
-  // Tips. A fight doesn’t wait.
+  // Tips. A fight doesn’t wait, and a web still less.
+  { id: 'web', words: 'Hold Struggle to pull yourself free', more: 'Tapping wildly does less and sticks you to more threads. The spider feels every pull. Biting takes longer and is much quieter.', shown: 'hop', bar: { shown: 'main' }, when: ({ caught }) => caught, done: ({ caught }) => !caught },
   { id: 'grip', words: 'Hold Grip until the ring is full to hang on', more: 'Then take your finger off and bite away. Tap Release to let go. Holding on uses up stamina.', shown: 'grip', when: ({ canGrip }) => canGrip, done: ({ gripped }) => gripped > 0 },
   { id: 'bite', words: 'Tap Bite, or hold it to keep biting', more: 'Every bite costs stamina. If you’re not holding on, it may throw you off.', shown: 'bite', when: ({ canBite }) => canBite, done: ({ bitten }) => bitten >= 3 },
   { id: 'call', words: 'Tap Call for help', more: 'Grown nestmates come running and bite along. They follow it down its tunnel too.', shown: 'call', bar: { words: 'Tap Signal, then Help' }, when: ({ canCall }) => canCall, done: ({ called }) => called },

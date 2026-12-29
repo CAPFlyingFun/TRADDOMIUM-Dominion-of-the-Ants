@@ -11,11 +11,11 @@ import { cross, normalize, v3, type Vec3 } from '../../src/game/vec';
 /** Far from the middle of the island, as the game is. */
 export const X = 2_551_167, Z = -914_672;
 export const TICK = 1 / 60;
-export const SPIDER = 'jumping-spider', BEETLE = 'stag-beetle', WOLF = 'wolf-spider', CANE = 'cane-spider', MIMIC = 'ant-mimic', WIDOW = 'black-widow';
+export const SPIDER = 'jumping-spider', BEETLE = 'stag-beetle', WOLF = 'wolf-spider', CANE = 'cane-spider', MIMIC = 'ant-mimic', WIDOW = 'black-widow', ORB = 'orb-weaver', CELLAR = 'cellar-spider';
 /** Every one there is a body for, and those of them that have a mind and are met in the game. */
 export const ALL = BODY_KEYS, BOTH = [SPIDER, BEETLE] as const;
 /** What is expected of the first two is told in cm. Of the others it is so many times as much, as they are as many times as long; and a big one's legs reach farther. */
-export const LIKE: Readonly<Record<BodyKey, number>> = { 'jumping-spider': 1, 'stag-beetle': 1, 'wolf-spider': 2.4, 'cane-spider': 2.6, 'ant-mimic': 0.55, 'black-widow': 1.2 };
+export const LIKE: Readonly<Record<BodyKey, number>> = { 'jumping-spider': 1, 'stag-beetle': 1, 'wolf-spider': 2.4, 'cane-spider': 2.6, 'ant-mimic': 0.55, 'black-widow': 1.2, 'orb-weaver': 2, 'cellar-spider': 2.4 };
 
 /** Everything each of them does. */
 export const DOES: Readonly<Record<BodyKey, readonly Act[]>> = {
@@ -24,11 +24,13 @@ export const DOES: Readonly<Record<BodyKey, readonly Act[]>> = {
   'wolf-spider': ['stands', 'walks', 'watches', 'creeps', 'rears', 'charges', 'grabs', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   'cane-spider': ['stands', 'walks', 'watches', 'creeps', 'flattens', 'darts', 'grabs', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
   'ant-mimic': ['stands', 'walks', 'watches', 'creeps', 'crouches', 'lunges', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
-  'black-widow': ['stands', 'walks', 'watches', 'drums', 'lunges', 'bites', 'hangs', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  'black-widow': ['stands', 'walks', 'watches', 'drums', 'lunges', 'bites', 'hangs', 'combs', 'throws', 'wraps', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  'orb-weaver': ['stands', 'walks', 'watches', 'sits', 'rocks', 'runs', 'wraps', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
+  'cellar-spider': ['stands', 'walks', 'watches', 'hangs', 'whirls', 'throws', 'bites', 'shakes', 'flinches', 'staggers', 'dies', 'lies', 'sleeps'],
 };
 /** How fast each goes at that, cm/s. */
 const SMALL: Readonly<Partial<Record<Act, number>>> = { walks: 4, creeps: 2.2, leaps: 14, charges: 11 };
-export const GOES: Readonly<Record<BodyKey, Readonly<Partial<Record<Act, number>>>>> = { 'jumping-spider': SMALL, 'stag-beetle': SMALL, 'wolf-spider': { walks: 9, creeps: 4, charges: 30 }, 'cane-spider': { walks: 12, creeps: 5, darts: 45 }, 'ant-mimic': { walks: 3.5, creeps: 1.2, lunges: 9 }, 'black-widow': { walks: 2.4, lunges: 4.5 } };
+export const GOES: Readonly<Record<BodyKey, Readonly<Partial<Record<Act, number>>>>> = { 'jumping-spider': SMALL, 'stag-beetle': SMALL, 'wolf-spider': { walks: 9, creeps: 4, charges: 30 }, 'cane-spider': { walks: 12, creeps: 5, darts: 45 }, 'ant-mimic': { walks: 3.5, creeps: 1.2, lunges: 9 }, 'black-widow': { walks: 2.4, lunges: 4.5 }, 'orb-weaver': { walks: 4, runs: 22 }, 'cellar-spider': { walks: 3 } };
 
 export type Ground = (x: number, z: number) => number;
 export const FLAT: Ground = () => 0;

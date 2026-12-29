@@ -21,11 +21,13 @@ describe('where nobody is', () => {
 
   it('whoever hunts finds enough while it is about, wherever there is grass, shrubs or forest', () => {
     const there = supply.filter(({ land }) => ['grassland', 'shrubland', 'forest'].includes(land)), hunters = LIVE.filter(({ game }) => habitsFor(game!)?.hunts != null);
-    expect(hunters.length).toBeGreaterThan(3);
+    expect(hunters.length).toBeGreaterThan(4);
     expect(there).toHaveLength(9 * hunters.length);
-    for (const { land, region, hunter, findsNothingWhileAboutPercent, eatsWhileAboutPercent } of there) {
-      expect(findsNothingWhileAboutPercent, `${hunter}, ${region} ${land}`).toBeLessThan(35);
-      expect(eatsWhileAboutPercent).toBeGreaterThan(10);
+    for (const { land, region, hunter, findsNothingWhileAboutPercent, eatsWhileAboutPercent, starvingPercent } of there) {
+      // Whoever has a web sits in it and waits until somebody comes into it. That takes long, and she needs little.
+      expect(findsNothingWhileAboutPercent, `${hunter}, ${region} ${land}`).toBeLessThan(hunter === 'Black widow' ? 50 : 35);
+      expect(eatsWhileAboutPercent, `${hunter}, ${region} ${land}`).toBeGreaterThan(10);
+      expect(starvingPercent, `${hunter}, ${region} ${land}`).toBeLessThan(5);
     }
   });
 

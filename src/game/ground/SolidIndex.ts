@@ -44,7 +44,7 @@ export class SolidIndex implements SolidSource {
   /** What is somewhere else in every frame: the insects near her (`insects/Insects.ts`), or none. It is asked for afresh each time and never kept in a list. */
   moving: SolidIndex['residents'] = null;
 
-  constructor(private readonly things: ThingStore, private readonly plants: PlantSolids | null) {}
+  constructor(private readonly things: Pick<ThingStore, 'gather' | 'gatherNatural' | 'isLaidOut'>, private readonly plants: PlantSolids | null) {}
 
   /** The list belongs to the index and is reused: read it now, don't keep it. */
   solidsNear(at: WorldPoint, height: number, reach: number): readonly Solid[] {

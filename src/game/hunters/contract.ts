@@ -22,9 +22,9 @@ import type { BodyView } from '../harvest/contract';
 import type { Vec3 } from '../vec';
 
 /** Those that live out there. */
-export type HunterKey = 'jumping-spider' | 'stag-beetle' | 'wolf-spider' | 'cane-spider' | 'ant-mimic';
+export type HunterKey = 'jumping-spider' | 'stag-beetle' | 'wolf-spider' | 'cane-spider' | 'ant-mimic' | 'black-widow';
 /** And all there is a body for. */
-export type BodyKey = HunterKey | 'black-widow';
+export type BodyKey = HunterKey | 'orb-weaver' | 'cellar-spider';
 
 /**
  * What one is at. Both: `stands` · `walks` · `watches` it has seen somebody and faces her · `shakes` somebody hangs on it and is to come off · `flinches` it was bitten · `staggers` out of breath, and slow ·
@@ -34,11 +34,14 @@ export type BodyKey = HunterKey | 'black-widow';
  * The wolf spider: `creeps` nearer · `rears`, four legs up, and is about to charge · `charges` · `grabs` somebody with her front legs · `bites`.
  * The cane spider: `creeps` nearer · `flattens` herself, gets up high, and is about to dart · `darts` · `grabs` · `bites`.
  * The ant-mimic: `creeps` nearer · `crouches`, her feelers down and her abdomen up, and is about to lunge · `lunges` along the ground · `bites`.
- * The black widow: `hangs` under her web, and there `up` is down · `drums`, her legs drawn in, and is about to lunge · `lunges` · `bites`.
+ * The black widow: `hangs` under her web, and there `up` is down · `drums`, her legs drawn in, and is about to lunge · `lunges` · `bites`. Turned away, her ball toward somebody behind her: `combs` silk out of herself with her last legs, and is about to throw · `throws` it · `wraps` somebody who
+ * hangs right behind her.
+ * The orb weaver: `sits` in the middle of her web, head down, and there `up` is away from it · `rocks`, so that all of it swings, and is about to come · `runs` along a spoke · `wraps` what she has under her in silk · `bites`.
+ * The cellar spider: `hangs` under her web, and there `up` is down · `whirls` when she is touched, and is about to throw · `throws` silk at somebody who is still far off, turned away as the widow is · `bites`.
  */
 export type Act =
   | 'stands' | 'walks' | 'watches' | 'creeps' | 'crouches' | 'leaps' | 'lands' | 'bites' | 'rears' | 'charges' | 'clamps' | 'tosses' | 'shakes' | 'flinches' | 'staggers' | 'dies' | 'lies' | 'sleeps'
-  | 'grabs' | 'flattens' | 'darts' | 'lunges' | 'drums' | 'hangs';
+  | 'grabs' | 'flattens' | 'darts' | 'lunges' | 'drums' | 'hangs' | 'sits' | 'rocks' | 'runs' | 'wraps' | 'combs' | 'throws' | 'whirls';
 
 /** One of them, as the mind has it now. The same object from frame to frame. */
 export interface Moved<K extends BodyKey = HunterKey> {
@@ -78,6 +81,8 @@ export interface HunterBodies extends Quarry, BodyView {
   zoneOf(species: BodyKey, place: number): Zone;
   /** Where its own jaws are now, and how far they reach from there, cm. -1: it isn't there. */
   mouthOf(name: string, out: Vec3): number;
+  /** Where a spider's silk comes from just now: the end of her ball. False: she isn't there, or lives in no web. */
+  spinsAt(name: string, out: Vec3): boolean;
   /** What of them is so near to this point, cm, as solids to stand on and to walk round. How many of them that were. */
   harden(at: WorldPoint, height: number, near: number, into: SolidList): number;
   /** How one has come to lie, for the `line` of its `CarcassState` (`harvest/carcass.ts`), or null: it isn't there. */

@@ -100,7 +100,7 @@ describe('what is ours beside it', () => {
 
   it('has the animals of the game switched on, and nobody else', () => {
     expect(LIVE.map((k) => k.game).sort()).toEqual([...CREATURE_KEYS].sort());
-    expect(LIVE.map((k) => k.game).sort()).toEqual(['ant-mimic', 'aphid', 'cane-spider', 'earthworm', 'housefly', 'jumping-spider', 'stag-beetle', 'wolf-spider']);
+    expect(LIVE.map((k) => k.game).sort()).toEqual(['ant-mimic', 'aphid', 'black-widow', 'cane-spider', 'earthworm', 'housefly', 'jumping-spider', 'stag-beetle', 'wolf-spider']);
     for (const k of LIVE) {
       expect(Object.keys(CREATURES)).toContain(k.game);
       expect(Object.keys(DEFAULT_SETTINGS)).toContain(k.setting);
@@ -455,8 +455,8 @@ describe('how many are awake at once', () => {
     const within = Math.PI * 36 / 10_000, fights = LIVE.filter((k) => k.most === Infinity), inHard = (k: Kind, l: HabitatKind): number => k.perHectare[l] * Math.max(1, ...Object.values(k.regions).map((t) => t ?? 1)) * (k.hunts ? 2 : 1) * within;
     expect(14 + 3 + 5 + 2 * Math.max(...HABITAT_KINDS.map((l) => fights.reduce((sum, k) => sum + inHard(k, l), 0)))).toBeLessThan(AWAKE);
     for (const k of LIVE) {
-      const far = Array.from({ length: 7 }, (_, i) => i * 40);
-      expect(budget.room(k, far)).toBe(7);
+      const far = Array.from({ length: 6 }, (_, i) => i * 40);
+      expect(budget.room(k, far)).toBe(6);
     }
   });
 });

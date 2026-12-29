@@ -116,6 +116,8 @@ export class Walker {
   braced = 0;
   /** She goes where she has to without turning for it, and may be going sideways or back (`led` in `AntPose`). */
   sidling = false;
+  /** The share of her pace that is left to her with something holding on to her, a spider's web (`webs/Folk.ts`). 0: she goes nowhere, and what she was at waits. */
+  free = 1;
   /** How often something came to nothing: for the tests and the reports. */
   readonly tale: string[] = [];
   private route: Way | null = null;
@@ -459,7 +461,7 @@ export class Walker {
 
   private speed(pace: number): number {
     const { kind, weighs, grounds: { settings } } = this;
-    return allowedSpeed(this.body, pace, this.body.spent, settings) * (weighs > 0 ? speedWith(weighs, kind, settings) : 1);
+    return allowedSpeed(this.body, pace, this.body.spent, settings) * (weighs > 0 ? speedWith(weighs, kind, settings) : 1) * this.free;
   }
 
   private onward(pace: number): 'goes' | 'waits' | 'over' {
@@ -547,7 +549,7 @@ export class Walker {
   /** One step on her own feet. `along`: where to, or null: nowhere. */
   private step(along: Vec3 | null, push: number, pace: number, turn?: number): void {
     const { body, grounds, weighs, kind } = this, { settings, surface } = grounds, { length } = this;
-    const slowed = weighs > 0 ? speedWith(weighs, kind, settings) : 1;
+    const slowed = (weighs > 0 ? speedWith(weighs, kind, settings) : 1) * this.free;
     let share = 0;
     if (along !== null && push > 0) {
       normalize(along, body.forward);
@@ -642,6 +644,11 @@ export class Walker {
   tick(dt: number): void {
     this.dt = dt;
     this.sips = null;
+    if (this.free <= 0) {
+      this.stands = this.sidling = false;
+      tire(this.body, 0, this.grounds.settings, dt);
+      return;
+    }
     this.breathed = false;
     this.sidled = false;
     if (this.work?.next().done === true) this.work = null;

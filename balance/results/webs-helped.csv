@@ -1,0 +1,41 @@
+stage,how,company,clean,dead,hung,spiderComes,outAfter,silkAfter,bitesTaken,mostThreads,plays
+Hatchling,bites the threads and keeps still,a friend,96,4,0,44,5.5,4.8,0,1,50
+Hatchling,bites the threads and keeps still,three friends,98,2,0,44,3.7,4.6,0,1,50
+Hatchling,bites the threads and keeps still,one guardian,96,4,0,44,8.2,4.8,0,1,50
+Hatchling,bites the threads and keeps still,three guardians,98,2,0,44,6.1,4.6,0,1,50
+Hatchling,holds the button,a friend,46,16,0,76,9.1,5.2,0.2,1,50
+Hatchling,holds the button,three friends,82,2,0,72,3.8,4.8,0,1,50
+Hatchling,holds the button,one guardian,46,22,0,76,10.8,5.2,0.2,1,50
+Hatchling,holds the button,three guardians,80,2,0,76,6.5,5,0,1,50
+Juvenile,bites the threads and keeps still,a friend,96,2,0,42,4.8,4.6,0,1,50
+Juvenile,bites the threads and keeps still,three friends,98,0,0,42,3.7,3.3,0,1,50
+Juvenile,bites the threads and keeps still,one guardian,94,4,0,42,7,4.6,0,1,50
+Juvenile,bites the threads and keeps still,three guardians,98,0,0,42,5.3,3.3,0,1,50
+Juvenile,holds the button,a friend,60,10,0,100,5.2,5,0.1,1,50
+Juvenile,holds the button,three friends,90,0,0,92,3.7,5.5,0,1,50
+Juvenile,holds the button,one guardian,42,16,2,100,8.5,5.2,0.2,1,50
+Juvenile,holds the button,three guardians,84,0,0,100,5.9,5.3,0,1,50
+Adolescent,bites the threads and keeps still,a friend,100,0,0,42,4.5,,0,1,50
+Adolescent,bites the threads and keeps still,three friends,100,0,0,44,3.3,,0,1,50
+Adolescent,bites the threads and keeps still,one guardian,94,0,0,40,6.2,4.8,0,1,50
+Adolescent,bites the threads and keeps still,three guardians,100,0,0,40,5,,0,1,50
+Adolescent,holds the button,a friend,82,0,0,100,4.5,5.7,0,1,50
+Adolescent,holds the button,three friends,94,0,0,100,3.2,6.1,0,1,50
+Adolescent,holds the button,one guardian,54,2,0,100,6.6,5.3,0.1,1,50
+Adolescent,holds the button,three guardians,86,2,0,100,4.9,4.9,0,1,50
+Sub-adult,bites the threads and keeps still,a friend,100,0,0,44,4.2,,0,1,50
+Sub-adult,bites the threads and keeps still,three friends,100,0,0,44,3.3,,0,1,50
+Sub-adult,bites the threads and keeps still,one guardian,96,0,0,40,5.7,4.7,0,1,50
+Sub-adult,bites the threads and keeps still,three guardians,100,0,0,40,4.8,,0,1,50
+Sub-adult,holds the button,a friend,92,0,0,100,3.9,5.2,0,1,50
+Sub-adult,holds the button,three friends,96,0,0,100,3.1,5.9,0,1,50
+Sub-adult,holds the button,one guardian,76,0,0,100,5.2,4.8,0,1,50
+Sub-adult,holds the button,three guardians,90,0,0,100,4.5,4.8,0,1,50
+Adult,bites the threads and keeps still,a friend,100,0,0,52,3.9,,0,1,50
+Adult,bites the threads and keeps still,three friends,100,0,0,52,3.1,,0,1,50
+Adult,bites the threads and keeps still,one guardian,96,0,0,48,5.1,4.7,0,1,50
+Adult,bites the threads and keeps still,three guardians,100,0,0,48,4.5,,0,1,50
+Adult,holds the button,a friend,96,0,0,100,3.8,9,0,1,50
+Adult,holds the button,three friends,100,0,0,100,3.1,,0,1,50
+Adult,holds the button,one guardian,96,0,0,100,4.5,4.9,0,1,50
+Adult,holds the button,three guardians,98,0,0,100,3.9,4.5,0,1,50

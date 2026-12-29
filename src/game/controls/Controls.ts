@@ -91,6 +91,9 @@ export interface ControlFrame {
   /** Pressed since the last frame: lie down, sleep, get up. And: get up, and nothing else. */
   readonly rest: boolean;
   readonly wake: boolean;
+  /** Struggle, caught in a web: pressed since the last frame, and still held. */
+  readonly pull: boolean;
+  readonly pulls: boolean;
   readonly switchView: boolean;
   /** She keeps going by herself (`course.ts`). `lockX`, `lockY`: which way the push was when she was locked. */
   readonly locked: boolean;
@@ -181,6 +184,7 @@ export class Controls {
   private eat = false;
   private lie = false;
   private wake = false;
+  private pull = false;
   private view = false;
   /** The panel was open last frame, and everything has been let go of. */
   private still = false;
@@ -221,7 +225,7 @@ export class Controls {
 
   private readonly push: Move = { x: 0, y: 0 };
   private readonly frame = {
-    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, reserve: false, here: false, rest: false, wake: false, switchView: false,
+    moveX: 0, moveY: 0, turn: 0, tilt: 0, zoom: 1, fly: false, lift: 0, yoke: false, nod: 0, jump: false, grab: false, eat: false, reserve: false, here: false, rest: false, wake: false, pull: false, pulls: false, switchView: false,
     locked: false, lockX: 0, lockY: 1, steer: 0,
   };
 
@@ -335,9 +339,11 @@ export class Controls {
     f.grab = this.grab;
     // A tap is one mouthful, however short it was.
     f.eat = this.eat || this.thumbs.held('eat');
+    f.pulls = false;
     for (const [by, verb] of this.doing) {
       if (!this.isOn(by)) this.doing.delete(by);
       else if (verb === 'eat' || verb === 'drink') f.eat = true;
+      else if (verb === 'struggle') f.pulls = true;
     }
     f.reserve = this.pressing('reserve');
     f.here = this.layout.fit.buttons === 'hotbar';
@@ -349,10 +355,11 @@ export class Controls {
     }
     f.rest = this.lie;
     f.wake = this.wake;
+    f.pull = this.pull;
     f.switchView = this.view;
     f.lift = Math.min(1, Math.max(-1, lift + this.held('up') - this.held('down')
       + (cockpit.flying ? +this.thumbs.held('rise') - +this.thumbs.held('jump') : 0)));
-    this.fly = this.jump = this.grab = this.eat = this.lie = this.wake = this.view = false;
+    this.fly = this.jump = this.grab = this.eat = this.lie = this.wake = this.pull = this.view = false;
     this.show();
   }
 
@@ -395,7 +402,7 @@ export class Controls {
     this.presses.clear();
     this.doing.clear();
     for (const id of ABILITY_IDS) cockpit.abilities.still(id);
-    this.fly = this.jump = this.grab = this.eat = this.lie = this.wake = this.view = false;
+    this.fly = this.jump = this.grab = this.eat = this.lie = this.wake = this.pull = this.view = false;
     this.landed = null;
     this.putAway();
     this.unpress();
@@ -624,7 +631,7 @@ export class Controls {
       this.leadOn(air, posing);
       const { main, other } = this.leading.now, second = other === null ? [] : [other];
       if (main.verb === 'strike') this.big[0].show(this.hotbar.now.main, posing);
-      else this.big[0].lend(main);
+      else this.big[0].lend(main, main.verb === 'struggle' ? cockpit.web?.along : 0);
       const chances = byKeys ? [...onKeys(main), ...second] : second, none = editing && !posing && chances.length === 0;
       this.pills.show(posing || none ? [SAMPLE] : chances, byKeys);
       this.pills.element.classList.toggle('is-absent', none);
@@ -637,7 +644,8 @@ export class Controls {
       if (element.hidden !== (hides && !editing) || element.classList.contains('is-absent') !== (hides && editing)) gone(element, hides);
       });
     }
-    const now = `${one} ${touch} ${this.lock.on} ${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +eatStore * 1024 + +this.isFixed * 2048 + +posing * 4096} ${grab} ${eat} ${repose}`;
+    const pulls = cockpit.caught && !posing;
+    const now = `${one} ${touch} ${this.lock.on} ${pulls} ${+flies + +air * 2 + +spent * 4 + +firstPerson * 8 + +panelOpen * 16 + +editing * 32 + +tooYoung * 64 + +eatDim * 128 + +travel * 256 + +eatOwn * 512 + +eatStore * 1024 + +this.isFixed * 2048 + +posing * 4096} ${grab} ${eat} ${repose}`;
     if (now === this.shown) return;
     this.shown = now;
     const b = (id: ButtonId): HTMLButtonElement => this.buttons.get(id) as HTMLButtonElement;
@@ -660,8 +668,10 @@ export class Controls {
     // On her feet every ant hops, wings or not. Up in the air the same button is Down.
     b('jump').classList.toggle('is-resting', spent && !air);
     b('jump').classList.toggle('is-sink', air);
-    b('jump').setAttribute('aria-label', air ? 'Down' : 'Hop');
-    (b('jump').querySelector('span') as HTMLElement).textContent = air ? 'Down' : 'Hop';
+    // With a button for each thing this is the one she struggles with. A hop is a pull there in any case.
+    const hops = air ? 'Down' : pulls && !one ? 'Struggle' : 'Hop';
+    b('jump').setAttribute('aria-label', hops);
+    (b('jump').querySelector('span') as HTMLElement).textContent = hops;
     b('view').classList.toggle('is-on', firstPerson);
     b('view').setAttribute('aria-pressed', String(firstPerson));
     if (one) return;
@@ -980,6 +990,8 @@ export class Controls {
       case 'eat': case 'drink': return void (this.eat = true);
       case 'grab': case 'harvest': case 'drop': case 'deposit': return void (this.grab = true);
       case 'land': return void (this.fly = true);
+      case 'struggle': return void (this.pull = true);
+      case 'bite': return this.use(by, 'bite');
       // Pressed once more, a grip lets go.
       case 'release':
         cockpit.abilities.press('grip');

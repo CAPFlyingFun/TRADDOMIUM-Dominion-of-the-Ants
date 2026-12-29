@@ -5,11 +5,15 @@
 import * as THREE from 'three';
 import { world, type WorldPoint } from '../../src/engine/world/coords';
 import { originAt, setOrigin } from '../../src/engine/world/origin';
-import { stableHash, valueNoise } from '../../src/engine/world/random';
+import { mulberry32, valueNoise } from '../../src/engine/world/random';
 import { lightLikeGround } from '../../src/game/ants/antModel';
 import { NearShadow } from '../../src/game/ground/NearShadow';
 import { NEAR_SHADOW } from '../../src/game/ground/nearShadowSizes';
-import { CombinedSurface, newHit, type Solid } from '../../src/game/ground/surface';
+import { CombinedSurface, newHit, solidDistance, type Solid } from '../../src/game/ground/surface';
+import { v3, type Vec3 } from '../../src/game/vec';
+import { knotAt, threadsIn, type Hold, type Pattern, type Site, type Web } from '../../src/game/webs/contract';
+import { planWeb } from '../../src/game/webs/plan';
+import { WebView } from '../../src/game/webs/WebView';
 
 type Spot = readonly [number, number, number];
 export interface Look {
@@ -18,6 +22,33 @@ export interface Look {
   readonly to: Spot;
   readonly fov?: number;
   readonly up?: Spot;
+}
+
+/** So far round where a spider sits in her web its threads can be held on to, cm, and so thick they are for that. */
+const REACH = 12, THREAD = 0.003;
+const TAU = Math.PI * 2;
+/** How high over the ground the middle of a web is, how far across it goes, and how far off what it is fastened to is, cm. */
+const WEBS: Readonly<Record<Pattern, { readonly high: number; readonly across: number; readonly far: number }>> = { wheel: { high: 34, across: 42, far: 30 }, tangle: { high: 7, across: 16, far: 11 }, loose: { high: 11, across: 23, far: 16 }, funnel: { high: 6, across: 24, far: 16 } };
+
+/** Somewhere to hang one: things to fasten it to all round, nearer and farther, and the ground under it. */
+function siteFor(pattern: Pattern, seed: number): Site {
+  const r = mulberry32(seed * 77 + 5), { high, across, far } = WEBS[pattern], at = v3(MIDDLE.wx, high, MIDDLE.wz), holds: Hold[] = [], lean = 0.17;
+  const hold = (x: number, y: number, z: number, out: Vec3): void => { holds.push({ at: v3(at.x + x, Math.max(0, at.y + y), at.z + z), out, strong: 0.5 + 0.5 * r() }); };
+  if (pattern === 'wheel') for (let i = 0; i < 12; i += 1) {
+    const a = ((i + 0.7 * r()) / 12) * TAU, d = far + 22 * r();
+    hold(Math.cos(a) * d, Math.sin(a) * d * 0.95, 8 * (r() - 0.5) - Math.sin(a) * d * lean, v3(-Math.cos(a), -Math.sin(a), 0));
+  }
+  else {
+    for (let i = 0; i < 46; i += 1) {
+      const a = r() * TAU, d = far + 4 * r();
+      hold(Math.cos(a) * d, -high + 1 + (high + 8) * r(), Math.sin(a) * d, v3(-Math.cos(a), 0.1, -Math.sin(a)));
+    }
+    if (pattern === 'tangle') for (let i = 0; i < 90; i += 1) {
+      const a = r() * TAU, d = far * 0.8 * Math.sqrt(r());
+      hold(Math.cos(a) * d, -high, Math.sin(a) * d, v3(0, 1, 0));
+    }
+  }
+  return { pattern, at, faces: pattern === 'wheel' ? v3(0, lean, Math.sqrt(1 - lean * lean)) : v3(0, 1, 0), across, holds };
 }
 
 /** The middle of the patch: near the first nest. */
@@ -38,8 +69,9 @@ export class Stage {
   private readonly props = new THREE.Group();
   /** How high the ground is, cm from the middle of the patch. */
   heightAt: (x: number, z: number) => number = () => 0;
-  /** How high over that threads are stretched, cm, or null: there are none. */
-  hung: number | null = null;
+  /** The web that hangs there. */
+  hung: { readonly web: Web; readonly view: WebView } | null = null;
+  private wrapped: THREE.Object3D | null = null;
 
   constructor() {
     this.gl = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, preserveDrawingBuffer: true });
@@ -69,6 +101,7 @@ export class Stage {
   ground(heightAt: (x: number, z: number) => number = () => 0, span = 22, cells = 300): void {
     this.props.clear();
     this.solids.length = 0;
+    this.hung?.view.dispose();
     this.hung = null;
     this.heightAt = heightAt;
     const [ox, oz] = local(0, 0), shape = new THREE.PlaneGeometry(span, span, cells, cells).rotateX(-Math.PI / 2), { position } = shape.attributes, colour = new Float32Array(position.count * 3);
@@ -97,18 +130,37 @@ export class Stage {
     this.props.add(mesh);
   }
 
-  /** Threads so high over the middle, to every side and none like the other, as a widow spins them. She holds on to the nearest. */
-  web(high: number, wide = 5, many = 64): void {
-    const skin = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.5, 0.52, 0.55), roughness: 0.35 }), thick = 0.003, own = (i: number, what: number): number => stableHash(i, what, 0x3eb) - 0.5;
-    this.hung = high;
-    for (let i = 0; i < many; i += 1) {
-      const a = own(i, 0) * Math.PI * 2, off = own(i, 1) * wide * 1.1, c = Math.cos(a), s = Math.sin(a), ends = [1, -1].map((e) => new THREE.Vector3(-s * off + c * wide * e, high + own(i, 3 + e) * 0.22, c * off + s * wide * e));
-      const [p, q] = ends, along = q.clone().sub(p), mesh = new THREE.Mesh(new THREE.CylinderGeometry(thick, thick, along.length(), 5, 1), skin), mid = p.clone().add(q).multiplyScalar(0.5), [lx, lz] = local(mid.x, mid.z);
-      this.solids.push({ shape: 'capsule', kind: 'plant', ax: MIDDLE.wx + p.x, ay: p.y, az: MIDDLE.wz + p.z, bx: MIDDLE.wx + q.x, by: q.y, bz: MIDDLE.wz + q.z, ra: thick, rb: thick });
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.normalize());
-      mesh.position.set(lx, mid.y, lz);
-      this.props.add(mesh);
+  /** A web of the game's own (`src/game/webs/`) over the middle, fastened to nothing one could see. Its threads are there to hold on to round where its spider is. */
+  web(pattern: Pattern, seed = 4): Web {
+    const web = planWeb(siteFor(pattern, seed), seed);
+    if (web === null) throw new Error(`no ${pattern} to be made there`);
+    const view = new WebView(web), heart = knotAt(web, web.heart);
+    for (let i = 0; i < threadsIn(web); i += 1) {
+      const a = knotAt(web, web.from[i]), b = knotAt(web, web.to[i]);
+      if (solidDistance({ shape: 'capsule', kind: 'plant', ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, ra: 0, rb: 0 }, heart.x, heart.y, heart.z, v3()) < REACH) this.solids.push({ shape: 'capsule', kind: 'plant', ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, ra: THREAD, rb: THREAD });
     }
+    this.hung = { web, view };
+    this.scene.add(view.mesh);
+    return web;
+  }
+
+  /** Something wrapped in silk, `r` half as big as it is, cm. There is never more than one. Null: none. */
+  bundle(at: Vec3 | null, r: Vec3 = v3(0.15, 0.14, 0.24)): void {
+    this.wrapped?.removeFromParent();
+    this.wrapped = null;
+    if (at === null) return;
+    const skin = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.6, 0.6, 0.57), roughness: 0.6 }), mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), skin), { position } = mesh.geometry.attributes, [lx, lz] = local(at.x - MIDDLE.wx, at.z - MIDDLE.wz);
+    // Whatever it was, there are legs under the silk.
+    for (let i = 0; i < position.count; i += 1) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)], k = 0.86 + 0.3 * valueNoise(x * 3.1 + 7, z * 3.1 + y * 2, 21);
+      position.setXYZ(i, x * k * r.x, y * k * r.y, z * k * r.z);
+    }
+    mesh.geometry.computeVertexNormals();
+    lightLikeGround(skin);
+    mesh.position.set(lx, at.y, lz);
+    mesh.castShadow = mesh.receiveShadow = true;
+    this.props.add(mesh);
+    this.wrapped = mesh;
   }
 
   /** The way out of the ground there. */
@@ -136,6 +188,7 @@ export class Stage {
       this.sun.target.position.copy(at);
       this.sun.target.updateMatrixWorld();
       this.near.update(this.sun, this.toSun, at, 1);
+      this.hung?.view.update({ eye: v3(MIDDLE.wx + from[0], from[1], MIDDLE.wz + from[2]), dot: 2 / (camera.projectionMatrix.elements[5] * high), sharp: 1, wind: v3(), air: this.scene.background as THREE.Color, dt: 0 });
       gl.setViewport(x, y, wide, high);
       gl.setScissor(x, y, wide, high);
       gl.render(this.scene, camera);

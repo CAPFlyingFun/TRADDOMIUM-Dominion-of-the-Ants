@@ -147,6 +147,12 @@ export class Sensing {
     return this.options.link.worldMs() / 1000;
   }
 
+  /** Her feelers, how far they reach by now, cm, and how much of it is there, 0..1. Null: she isn't at it. For whatever lights up under them by itself (`webs/WebsView.ts`). */
+  get front(): { readonly at: Vec3; readonly reach: number; readonly much: number } | null {
+    const { age, there } = this.feelers;
+    return there <= 0 ? null : { at: this.at, reach: Math.min(1, age / FEELERS.comes) * REACH, much: there };
+  }
+
   /** The pace she may go at, 1 a creep .. 5 a rush. `easy`: the one at which her breath comes back. */
   most(easy: number): number {
     return this.feelers.isOn && FEELERS.slows ? easy : Infinity;

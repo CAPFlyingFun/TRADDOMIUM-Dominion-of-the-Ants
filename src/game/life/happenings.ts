@@ -14,12 +14,13 @@ import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { readCarcass, type CarcassState } from '../harvest/carcass';
 import { isAttack } from '../hunters/blows';
 import type { AttackId } from '../hunters/mind/numbers';
-import { readHold, type WireHold } from '../net/things';
+import { readHold, readPlaceSpot, type WireHold, type WireSpot } from '../net/things';
 import { sortOf } from './names';
 import type { Points } from './points';
 import { readSpending } from './spending';
 import { SCHOOL_WAYS, type SchoolWay } from '../school/contract';
 import { isRoundName } from '../quest/rounds';
+import { readTorn } from '../webs/state';
 
 /**
  * What a phone may ask for. The host checks that she can reach it, that there is any, and that it is hers. Eating or drinking from
@@ -45,6 +46,10 @@ export type Ask =
   | { readonly ask: 'struck'; readonly by: string; readonly whom: string; readonly attack: AttackId }
   /** One animal (`by`) has brought down another, to eat it or because it was attacked. Nobody learns anything from that. Told once, by whoever walks them, and only in a world of her own. */
   | { readonly ask: 'preyed'; readonly by: string; readonly prey: string; readonly generation?: number }
+  /** How it is with a spider's web by now (`webs/state.ts`), by the seat of its spider: all of its threads that are torn, in the order in which she will mend them. Told by whoever walks in it, not much oftener than once a second, and only in a world of her own. */
+  | { readonly ask: 'web'; readonly web: string; readonly torn: readonly number[] }
+  /** She has bitten something loose that a spider had hung away in her web (`webs/larder.ts`): an animal by its name, or an `ant` of nobody's nest. There it falls, and it is food like any piece of meat. */
+  | { readonly ask: 'steals'; readonly web: string; readonly what: string; readonly at: WireSpot }
   /** And how it has come to lie; and the tunnel a worm has dug, as far as it is, or that it is no more. The same goes for these. */
   | { readonly ask: 'lies'; readonly carcass: CarcassState }
   | { readonly ask: 'digs'; readonly tunnel: TunnelState | null }
@@ -115,12 +120,14 @@ export class Happenings {
 
 // ---- Off the wire --------------------------------------------------------------
 
+/** An ant of nobody's nest, in a spider's web. */
+export const ANT = 'ant';
 const isWhich = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 
 /** What a phone asked for, rebuilt from checked parts, or null when it makes no sense. */
 export function readAsk(raw: unknown): Ask | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { ask, from, thing, to, on, prey, generation = 0, left, gone, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest, by, whom, attack } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
+  const { ask, from, thing, to, on, prey, generation = 0, left, gone, along, hold, carcass, tunnel, way, what, id, does, target, stamina, quest, by, whom, attack, web, torn, at } = raw as Record<string, unknown>, sort = sortOf(from), place = typeof along === 'number' && along >= 0 && along <= 1 ? along : null;
   switch (ask) {
     case 'eat':
     case 'drink':
@@ -151,6 +158,14 @@ export function readAsk(raw: unknown): Ask | null {
     }
     case 'preyed':
       return sortOf(by) === 'insect' && sortOf(prey) === 'insect' && prey !== by && isWhich(generation) ? { ask, by: by as string, prey: prey as string, generation } : null;
+    case 'web': {
+      const threads = readTorn(torn);
+      return sortOf(web) === 'insect' && threads !== null ? { ask, web: web as string, torn: threads } : null;
+    }
+    case 'steals': {
+      const there = readPlaceSpot(at);
+      return sortOf(web) === 'insect' && (what === ANT || sortOf(what) === 'insect') && there !== null ? { ask, web: web as string, what: what as string, at: there } : null;
+    }
     case 'school':
       return SCHOOL_WAYS.includes(way as SchoolWay) ? { ask, way: way as SchoolWay } : null;
     case 'practise':
@@ -158,8 +173,8 @@ export function readAsk(raw: unknown): Ask | null {
     case 'take':
       return isRoundName(quest) ? { ask, quest } : null;
     case 'ability': {
-      const at = readTarget(target);
-      return isAbilityId(id) && DEEDS.includes(does as Deed) && at !== undefined && typeof stamina === 'number' && stamina >= 0 && stamina <= 1 ? { ask, id, does: does as Deed, target: at, stamina } : null;
+      const aimed = readTarget(target);
+      return isAbilityId(id) && DEEDS.includes(does as Deed) && aimed !== undefined && typeof stamina === 'number' && stamina >= 0 && stamina <= 1 ? { ask, id, does: does as Deed, target: aimed, stamina } : null;
     }
     case 'equip':
       return isAbilityId(id) && typeof on === 'boolean' ? { ask, id, on } : null;

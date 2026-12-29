@@ -20,10 +20,10 @@ import { CREATURES, eligible } from './species';
 
 const { perLevel } = creatures;
 
-/** What it has of each stat the game can use for it. */
-export function statsOf({ species, level, size, wild }: Pick<Being, 'species' | 'level' | 'size' | 'wild'>): BeingStats {
+/** What it has of each stat the game can use for it. `among`: of those (whoever is won over has all of its species' own, `tame/bonus.ts`). */
+export function statsOf({ species, level, size, wild }: Pick<Being, 'species' | 'level' | 'size' | 'wild'>, among: readonly StatId[] = eligible(species)): BeingStats {
   const { stats, torpor: { capacity } } = CREATURES[species], out: Partial<Record<StatId, number>> = {};
-  for (const id of eligible(species)) {
+  for (const id of among) {
     const row = stats[id];
     if (row !== undefined) out[id] = row.base * (row.bySize === true ? size : 1) * grownBy(wild[id] ?? 0, { kind: 'line', each: row.each });
   }

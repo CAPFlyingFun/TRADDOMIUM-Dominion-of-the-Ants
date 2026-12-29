@@ -38,13 +38,17 @@ import type { Beasts } from '../hunters/Beasts';
 import { TRUNKS } from '../hunters/kinds';
 import type { Insects } from '../insects/Insects';
 import { WILD } from '../insects/wild';
-import { insectName } from '../life/names';
+import { insectName, insectParts } from '../life/names';
 import type { MySettings } from '../mine';
 import type { WorldLink } from '../net/link';
 import { ORDERS } from '../orders/contract';
 import type { Near } from '../orders/Signals';
 import { v3, type Vec3 } from '../vec';
+import { webTitle } from '../inspect/cards';
+import type { Hung } from '../webs/Snares';
+import { touching, type Touch } from '../webs/touching';
 import { calledOf } from '../wild/numbers';
+import { isCreature } from '../wild/species';
 
 export interface PointerOptions {
   readonly link: WorldLink;
@@ -61,6 +65,9 @@ export interface PointerOptions {
   readonly fight: () => Fight | null;
   /** What lies dead, as something to bite pieces off. */
   readonly dead: () => readonly Offer[];
+  /** The spiders' webs near her, and which of their threads are torn. */
+  readonly webs?: () => readonly Hung[];
+  readonly isTorn?: (web: string) => (thread: number) => boolean;
 }
 
 export interface PointerFrame {
@@ -91,6 +98,8 @@ const LIES = 1.4, FROM_HOME = 0.6;
 const LESS = { common: 0.16, stored: 0.4, wanted: -0.15 }, COMMON_WITHIN = 0.65;
 /** So much farther than she wants it is looked through: what was lit stays so a little longer (`aim/Sight.ts`). */
 const FARTHER = 1.2;
+/** A thread is as good as on the line that runs so near by it, cm. */
+const THREAD = 0.32, WHOLE = (): boolean => false;
 /** How big the ring is, as a share of how far off it is: a spot on the ground, and the least and the most for anything else. */
 const MARK = { spot: 0.028, least: 0.036, most: 0.16 };
 /** Its colour round what she has locked on to. */
@@ -111,6 +120,7 @@ export class Pointer {
   /** How long ago it looked, s, and from where. */
   private age = Infinity;
   private readonly from = { eye: v3(NaN), way: v3(), her: v3() };
+  private readonly touches: Touch[] = [];
 
   constructor(private readonly options: PointerOptions) {
     options.scene.add(this.ring.mesh);
@@ -152,7 +162,8 @@ export class Pointer {
       const close = this.closeBy(f), found = this.sight.look(line, at, f.firstPerson ? 0.2 : Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z) * 0.75, close);
       // What the crosshair is on comes first, if she could use it from here. Of that more is known than of what lies farther off.
       const here = found === null ? undefined : close.find((c) => c.name === found.name), on = here === undefined ? null : found?.thing === undefined ? here.make() : found;
-      sees.on = on ?? found;
+      // A web stands before the ground and the sky, but before nothing that is somebody or of any use.
+      sees.on = on ?? (found === null || found.sort === 'spot' ? this.webOn(line, found) : null) ?? found;
       sees.near = close.length === 0 ? null : on ?? this.sight.nearest(line, at, close, f.far, sees.near?.name ?? null);
     }
     const { on } = sees;
@@ -195,6 +206,25 @@ export class Pointer {
   }
 
   // ---- What there is ------------------------------------------------------------------
+
+  /** The web that she looks at: the nearest thread that is as good as on the line, before whatever the line ends at. */
+  private webOn(line: Line, ends: Target | null): Target | null {
+    const { webs, isTorn } = this.options, { her, touches } = this, reach = ORDERS.aim.web, { from, way } = line;
+    let best: Target | null = null, least = ends === null ? Infinity : offLine(line, ends.at).along;
+    for (const { name, web } of webs?.() ?? []) {
+      if (Math.hypot(web.at.x - her.at.wx, web.at.z - her.at.wz) > reach + web.across) continue;
+      const far = offLine(line, web.at).along + web.across, species = insectParts(name)?.species ?? '';
+      if (far <= 0 || !isCreature(species)) continue;
+      for (const { at } of touching(web, isTorn?.(name) ?? WHOLE, { at: v3(from.x + way.x * far, from.y + way.y * far, from.z + way.z * far), was: from, round: THREAD }, touches)) {
+        const { along } = offLine(line, at);
+        // What is right before the eye is all over the picture.
+        if (along >= least || along < 2 || Math.hypot(at.x - her.at.wx, at.y - her.height, at.z - her.at.wz) > reach) continue;
+        least = along;
+        best = { sort: 'web', name, title: webTitle(species), at, round: 0, foe: 'That can’t be attacked', food: NO_FOOD, stance: 'foe' };
+      }
+    }
+    return best;
+  }
 
   private *all(): Generator<Target> {
     yield* this.alive();
@@ -302,6 +332,10 @@ export class Pointer {
   gapTo({ sort, name }: Pick<Target, 'sort' | 'name'>): number | null {
     const { at, height } = this.her;
     let least: number | null = null;
+    if (sort === 'web') {
+      const { webs, isTorn } = this.options, web = webs?.().find((h) => h.name === name)?.web, reach = ORDERS.aim.web + ORDERS.aim.slack;
+      return web === undefined ? null : touching(web, isTorn?.(name) ?? WHOLE, { at: v3(at.wx, height, at.wz), round: reach }, this.touches)[0]?.near ?? null;
+    }
     for (const one of this.alive()) {
       if (one.name !== name || one.sort !== sort) continue;
       const gap = Math.hypot(one.at.x - at.wx, one.at.y - height, one.at.z - at.wz) - one.round;
@@ -334,7 +368,7 @@ export class Pointer {
   }
 }
 
-/** For her signals a pebble or a twig is the ground it lies on: "move here" goes there, and "gather" isn't about it. */
+/** For her signals a pebble, a twig or a web is the ground it lies on or hangs over: "move here" goes there, and "gather" isn't about it. */
 export function forOrders(on: Target | null): Target | null {
-  return on !== null && on.food === NO_FOOD ? { sort: 'spot', name: '', title: 'This spot', at: on.at, round: 0.12, foe: '', food: '' } : on;
+  return on !== null && (on.food === NO_FOOD || on.sort === 'web') ? { sort: 'spot', name: '', title: 'This spot', at: on.at, round: 0.12, foe: '', food: '' } : on;
 }

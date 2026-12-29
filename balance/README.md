@@ -18,6 +18,7 @@ studies/wild-clock.ts    what goes on where nobody is: who is eaten, how hungry 
 studies/wild-deal.ts     the wild ones by their levels: what a level comes to, how the levels fall in each sort of region, and what that means for a hunter. Run it when `levels` in src/game/data/creatures.json is changed
 studies/first-days.ts    what somebody meets in an easy region at level 1, 10 and 25, played out with real animals from there
 studies/hunters.ts       the animals that fight back against ants, with the game's own minds, legs, breath and bites (hunters-arena.ts): who wins, how long it takes, who gets away. Run it when a number in src/game/data/hunters.json is changed, for that one alone with its name behind it
+studies/webs.ts          caught in a black widow's web: who gets out of it, how, and with whose help, and who wins against her there. Real webs, the spider's own mind. Run it when `snare` in src/game/data/webs.json or the black widow's numbers in hunters.json are changed
 results/                 the answers, .json and .csv
 REPORT.md                what they mean
 ```

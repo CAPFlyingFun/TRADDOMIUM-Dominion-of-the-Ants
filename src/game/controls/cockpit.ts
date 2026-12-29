@@ -37,6 +37,13 @@ export interface PerilsNow {
   coming: { readonly turn: number; readonly along: number } | null;
 }
 
+/** So many threads of a web hold her, so many windings of silk are round her, and how far the next of all that is through, 0..1. */
+export interface WebNow {
+  readonly threads: number;
+  readonly wound: number;
+  readonly along: number;
+}
+
 export interface Cockpit {
   /** Written by the screen, from her body. */
   flies: boolean;
@@ -87,6 +94,9 @@ export interface Cockpit {
   foe: boolean;
   /** Written by the controls: she hangs on to something by her jaws. */
   holds: boolean;
+  /** Written by the world: a spider's web holds her fast, so that she can turn and pull but not go. And how it is with her in one, or null: nothing holds her (`scene/InWeb.ts`). */
+  caught: boolean;
+  web: WebNow | null;
   /** Written by the controls: which of what is before her the buttons are for just now, so that only that is marked (`forage/`, `carry/`, `fight/`). */
   aims: Aims;
   /** What a mouthful out of her second stomach would be now, or null: it holds nothing she is short of. */
@@ -114,7 +124,7 @@ export interface Cockpit {
   noticeUntil: number;
 }
 
-const fresh = (): Cockpit => ({ flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
+const fresh = (): Cockpit => ({ flies: false, tooYoung: false, grown: false, flying: false, spent: false, stamina: 1, most: 5, going: 0, speed: 0, speeds: [], firstPerson: false, bearing: 180, panelOpen: false, editing: false, examples: false, testing: false, grab: 'none', cuts: false, stores: false, grabs: '', carries: '', eat: null, eatDim: false, eatOwn: false, eatStore: false, foe: false, holds: false, caught: false, web: null, aims: ALL_AIMS, reserve: null, hands: 'touch', abilities: new Abilities(), sees: seesNothing(), signals: new Signals(), looks: new Looking(), perils: { ails: [], hurt: null, from: null, coming: null }, travel: false, wantsAway: false, asks: null, repose: 'up', notice: '', noticeUntil: 0 });
 
 export const cockpit: Cockpit = fresh();
 

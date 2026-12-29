@@ -18,19 +18,21 @@
  *
  * Pure. The server runs this file.
  */
-import type { WorldPoint } from '../../../engine/world/coords';
+import { world, type WorldPoint } from '../../../engine/world/coords';
 import type { IsLaidOut, SurfaceWorld } from '../../ground/surface';
+import { v3, type Vec3 } from '../../vec';
 import { habitsFor, KNOWN } from '../../wildlife/habits';
 import { HUNTER_KEYS } from '../acts';
 import type { HunterKey, Moved } from '../contract';
-import type { Around, Bar, Blow, HunterSeat, SeatNow, Somebody, Threat, Wounded } from './contract';
+import type { Around, Bar, Blow, HunterSeat, Lodge, SeatNow, Somebody, Threat, Wounded } from './contract';
 import { mindOf } from './make';
+import { WebMind } from './WebMind';
 import type { Mind } from './Mind';
 import { pointsOf } from './numbers';
 import { Wounds } from './Wounds';
 
 export interface MindsOptions {
-  /** Those who live within so many cm of there and are about. It is asked now and then, not in every frame. */
+  /** Those who live within so many cm of there and are about, and whoever lives in a web that is awake (`lodge`). It is asked now and then, not in every frame. */
   readonly seats: (at: WorldPoint, within: number) => readonly HunterSeat[];
   /** The ground with everything that lies and grows on it, and its water, but without animals. */
   readonly ground: SurfaceWorld;
@@ -38,6 +40,8 @@ export interface MindsOptions {
   readonly isWatched?: (name: string) => boolean;
   /** Is everything there that lies near a place? Left out: it always is. */
   readonly isLaidOut?: IsLaidOut;
+  /** The web one of them lives in, by its name, if its kind lives in one (`hunts` in `data/habits.json`). It is there as long as that is, and gone when that goes to sleep. Null: there is none just now. Left out: nobody has one. */
+  readonly lodge?: (name: string) => Lodge | null;
   /** How many of a kind may think at once, when the nearest of them are so far off, cm, nearest first (`wildlife/budget.ts`). Asked whenever it is asked who lives there. Left out: all of them. */
   readonly room?: (species: HunterKey, far: readonly number[]) => number;
 }
@@ -116,6 +120,14 @@ export class Minds {
     this.around = { all: this.folk, light: 1, ground: options.ground, temper: undefined, finds: undefined, bars: undefined };
   }
 
+  /** The threads of their own that some of them hang on just now, from where to where: x = wx, y = height, z = wz (`webs/WebsView.ts`). */
+  *lines(): Generator<{ readonly web: string; readonly from: Vec3; readonly to: Vec3 }> {
+    for (const [web, { mind }] of this.all) {
+      const from = mind instanceof WebMind ? mind.line : null, { at, height } = mind.moved;
+      if (from !== null) yield { web, from, to: v3(at.wx, height, at.wz) };
+    }
+  }
+
   /** Once a frame. */
   update({ at, height, all, bars, finds, light, temper, dt, left }: MindsFrame): void {
     const { moved, threats, blows, fallen, taken, folk, around } = this;
@@ -136,7 +148,7 @@ export class Minds {
     let come = COMES;
     for (const [name, one] of this.all) {
       const { mind, wounds } = one, { at: there } = mind.moved, far = Math.hypot(there.wx - at.wx, there.wz - at.wz);
-      if (far > FORGOTTEN) {
+      if (far > FORGOTTEN || this.hasLostItsWeb(mind)) {
         this.letsGo(name, mind);
         continue;
       }
@@ -198,6 +210,20 @@ export class Minds {
     return { ...seat, now: { at: was.at, hunger: Math.min(1, was.hunger + ago / (60 * (habitsFor(seat.species)?.hunger.lasts ?? Infinity))) } };
   }
 
+  /** It lived in a web, and that isn't there any more, or it is another. Once there is one again it is asked anew who lives there. */
+  private hasLostItsWeb({ isDead, seat: { name, lodge } }: Mind): boolean {
+    if (lodge === undefined || isDead || this.options.lodge?.(name) === lodge) return false;
+    this.since = Infinity;
+    return true;
+  }
+
+  /** With the web it lives in, if it is of a kind that has one, and at home where that hangs. Null: there is none, so it isn't there. One that was brought for trying out may be without. */
+  private lodged(seat: HunterSeat): HunterSeat | null {
+    if (habitsFor(seat.species)?.hunts !== 'web') return seat;
+    const lodge = this.options.lodge?.(seat.name) ?? null;
+    return lodge === null ? (seat.eager === true ? seat : null) : { ...seat, lodge, at: world(lodge.web.at.x, lodge.web.at.z) };
+  }
+
   /** Is everything there that lies round it? If it isn't, one piece of it is made now, and no more than one in a frame for all of them together. */
   private isLaidOut(at: WorldPoint, height: number): boolean {
     if (this.laid) return false;
@@ -209,7 +235,7 @@ export class Minds {
   private asks(at: WorldPoint, left: MindsFrame['left']): void {
     this.asked = at;
     this.since = 0;
-    const come = this.options.seats(at, LIVES).filter(({ name }) => !this.all.has(name)).map((seat) => ({ seat, has: left(seat.name), far: Math.hypot(seat.at.wx - at.wx, seat.at.wz - at.wz) })).filter(({ has }) => has > 0);
+    const come = this.options.seats(at, LIVES).filter(({ name }) => !this.all.has(name)).map((seat) => this.lodged(seat)).filter((seat) => seat !== null).map((seat) => ({ seat, has: left(seat.name), far: Math.hypot(seat.at.wx - at.wx, seat.at.wz - at.wz) })).filter(({ has, far }) => has > 0 && far <= LIVES);
     for (const { seat, has } of [...this.roomFor(at, come)].sort((a, b) => a.far - b.far)) {
       const mind = mindOf(this.woken(seat)), { name, species } = seat, { moved: { at: there, height, forward }, going, long, strength } = mind;
       this.made += 1;
@@ -243,6 +269,11 @@ export class Minds {
   /** Does it go by everything that lies there? Then so do its feet. */
   isOnAll(name: string): boolean {
     return this.all.get(name)?.isNear === true;
+  }
+
+  /** The web it hangs in just now, or null: it is in none. */
+  webOf(name: string): Lodge | null {
+    return this.all.get(name)?.mind.web ?? null;
   }
 
   /** Its wounds, for whoever fights it, or null: it isn't near, or it is no more. */

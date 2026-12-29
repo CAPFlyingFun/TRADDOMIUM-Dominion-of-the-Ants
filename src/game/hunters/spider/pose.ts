@@ -7,6 +7,7 @@
  * Pure.
  */
 import { stableHash } from '../../../engine/world/random';
+import type { Vec3 } from '../../vec';
 import { clamp, hold, ramp, swing } from '../acts';
 import type { Act } from '../contract';
 import type { Kind } from '../moves';
@@ -50,6 +51,20 @@ export const poseOf = (acts: Acts): Pose => (want, m, self) => (acts[m.act] ?? (
 
 type Spot = readonly [out: number, up: number, ahead: number];
 type Pairs<T> = readonly [T, T, T, T];
+
+/** How much of one hangs, 0..1, by which way is up for her: on the ground nothing, under her threads all, and on one that goes straight down nothing again. */
+export const hung = ({ up }: { readonly up: Readonly<Vec3> }): number => ramp(0.3, 0.8, -up.y);
+/** What she does on her feet. The rest says itself how far she is from what she holds on to. */
+const ON_FEET: ReadonlySet<Act> = new Set<Act>(['stands', 'walks', 'watches', 'lunges', 'bites', 'shakes', 'flinches', 'staggers']);
+/** Told as standing on her feet, that is made into hanging by them wherever she hangs: `low` farther from her threads than she stands from the ground, cm, her end so much lower, rad, and her feet so much farther out and ahead, by pairs, cm. */
+export const hangsToo = (pose: Pose, low: number, end: number, feet: Pairs<readonly [out: number, ahead: number]>): Pose => (want, m, self) => {
+  pose(want, m, self);
+  const much = ON_FEET.has(m.act) ? hung(m) : 0;
+  if (much === 0) return;
+  want.v[RISE] += low * much;
+  want.v[REAR] -= end * much;
+  for (let p = 0; p < 4; p += 1) pair(p, (i, side) => want.shift(i, side, feet[p][0] * much, feet[p][1] * much));
+};
 
 /** How one kind does what all of them do. */
 export interface Manner {

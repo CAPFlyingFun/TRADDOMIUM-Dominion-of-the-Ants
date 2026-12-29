@@ -10,6 +10,9 @@ import type { WorldPoint } from '../../../engine/world/coords';
 import type { Bar } from '../../fight/inTheWay';
 import type { SurfaceWorld } from '../../ground/surface';
 import type { Vec3 } from '../../vec';
+import type { Body } from '../../webs/bodies';
+import type { Web } from '../../webs/contract';
+import type { Held, Shake } from '../../webs/snare';
 import type { Table, TableFor } from '../../wildlife/pantry';
 import type { HunterKey } from '../contract';
 import type { AttackId, Effect } from './numbers';
@@ -29,6 +32,26 @@ export interface HunterSeat {
   readonly eager?: boolean;
   /** Where it is as it wakes up. Left out: at its own place. */
   readonly now?: SeatNow;
+  /** The web it lives in, if its kind lives in one. */
+  readonly lodge?: Lodge;
+}
+
+/** The web one of them lives in, as it is just now. The same object for as long as she lives in it, and a `Snare` is one (`webs/snare.ts`): what of it is torn, who is in it and what shakes it changes from frame to frame. */
+export interface Lodge {
+  readonly web: Web;
+  readonly isTorn: (thread: number) => boolean;
+  /** Goes up whenever a thread tears or is mended: from then on another way may be the shortest, or there is none. */
+  readonly changes: number;
+  readonly held: readonly Held[];
+  /** What has shaken it in this frame, jolt by jolt. */
+  readonly shakes: readonly Shake[];
+  /** Where the middle of somebody is who is in it, x = wx, y = height, z = wz, or null: she isn't. */
+  readonly placed: (who: string) => Vec3 | null;
+  /** Somebody dead who is wrapped in so many windings hangs there for later from now on. And somebody is out of it, eaten or carried off. */
+  readonly stores: (who: string, body: Body, at: Vec3, windings: number) => void;
+  readonly frees: (who: string) => void;
+  /** The thread that is to be mended next, by its number (`mendedBy` in `webs/state.ts`), or null: all of it is whole. Left out: nobody mends it. */
+  readonly next?: number | null;
 }
 
 /** What is so with one that wakes up because somebody has come near. What nobody knows is left out. */

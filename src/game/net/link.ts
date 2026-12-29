@@ -20,6 +20,7 @@ import type { Life } from '../life/life';
 import type { Profile } from '../quest/profile';
 import type { Command, Obeyed } from '../orders/contract';
 import type { SettingsBox, WorldSettings } from '../settings';
+import type { WebBook } from '../webs/state';
 import type { Wilds } from '../wild/Wilds';
 import type { Vec3 } from '../vec';
 import { Host, type RoomSave } from './Host';
@@ -113,6 +114,8 @@ export interface WorldLink {
   readonly stock: Stock;
   /** What has happened to wild animals, as the host has told of it: who sits where by now, and how it is with it (`wild/`). */
   readonly wild: Wilds;
+  /** Which spiders' webs aren't whole, as the host has told of it (`webs/state.ts`). */
+  readonly webs: WebBook;
   /** The dead animals that lay there when we came in, and the tunnel a worm had dug, or null: there was none of it. */
   readonly remains: Left<TunnelState> | null;
   /** Ask the host for something. What comes of it is told through `happenings` and shows in `life`. */

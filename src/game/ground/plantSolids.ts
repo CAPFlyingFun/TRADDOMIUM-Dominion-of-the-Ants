@@ -58,6 +58,8 @@ export interface PlantSolidsOptions {
   /** Nothing grows or lies where this says so: the same as the renderer is told. */
   readonly cleared?: (wx: number, wz: number) => boolean;
   readonly shapes: PlantShapes;
+  /** Only these. Left out: all of them. For whoever hangs something on what is big (`webs/SpinGround.ts`): what is small, the grass above all, is by far the dearest of it. */
+  readonly families?: readonly ObjectFamily[];
 }
 
 /** Leaves and fronds are this thick, cm. */
@@ -144,8 +146,14 @@ export class PlantSolids {
   private readonly plants = new Map<string, Plant>();
   private readonly majors = new Map<string, Float64Array>();
   private asking = 0;
+  private readonly families: readonly ObjectFamily[];
+  private readonly groups: readonly (readonly ObjectFamily[])[];
 
-  constructor(private readonly options: PlantSolidsOptions) {}
+  constructor(private readonly options: PlantSolidsOptions) {
+    const { families = OBJECT_FAMILIES } = options;
+    this.families = families;
+    this.groups = GROUPS.map((group) => group.filter((f) => families.includes(f))).filter((group) => group.length > 0);
+  }
 
   /** Everything to climb whose box touches this one. */
   gather(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, out: Solid[]): void {
@@ -170,7 +178,7 @@ export class PlantSolids {
       for (let tx = Math.floor(x0 / TILE); tx <= Math.floor(x1 / TILE); tx += 1) {
         const plants = this.tiles.get(tileKey(tx, tz));
         if (plants === undefined) {
-          if (makes) this.tile(tx, tz);
+          if (makes && !this.indexes(tx, tz)) this.tile(tx, tz);
           return false;
         }
         for (const p of plants) {
@@ -183,6 +191,32 @@ export class PlantSolids {
     return true;
   }
 
+  /** Whatever a tile there has to look at, and isn't known yet: some families of one square, and no more in one go. False: all of it is known. */
+  private indexes(tx: number, tz: number): boolean {
+    for (const family of this.families) {
+      const far = FARTHEST[family], x1 = Math.floor((tx * TILE + TILE + far) / CELL_SPAN), z1 = Math.floor((tz * TILE + TILE + far) / CELL_SPAN);
+      for (let cz = Math.floor((tz * TILE - far) / CELL_SPAN); cz <= z1; cz += 1) for (let cx = Math.floor((tx * TILE - far) / CELL_SPAN); cx <= x1; cx += 1) {
+        const c = this.cell(cx, cz);
+        if (c.families[family] !== undefined) continue;
+        this.index(c, this.groupOf(family));
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Everything of these families that is rooted in a square of 16 m: where, and how big. The same on every phone. */
+  rooted({ cx, cz }: ObjectCellId, families: readonly ObjectFamily[]): readonly { readonly family: ObjectFamily; readonly wx: number; readonly wz: number; readonly size: number }[] {
+    const c = this.cell(cx, cz);
+    return families.flatMap((family) => {
+      if (c.families[family] === undefined) this.index(c, this.groupOf(family));
+      const { batch, items } = c.families[family] as FamilyIndex;
+      return Array.from(items, (i) => ({ family, wx: batch.wx[i], wz: batch.wz[i], size: batch.size[i] }));
+    });
+  }
+
+  private readonly groupOf = (family: ObjectFamily): readonly ObjectFamily[] => this.groups.find((group) => group.includes(family)) as readonly ObjectFamily[];
+
   /** Work ahead: a few families of one nearby square a frame, then the tiles round her. True if there was something to do. */
   prepare(at: WorldPoint): boolean {
     const near = 260;
@@ -190,7 +224,7 @@ export class PlantSolids {
       for (let dx = -1; dx <= 1; dx += 1) {
         const cx = Math.floor((at.wx + dx * near) / CELL_SPAN), cz = Math.floor((at.wz + dz * near) / CELL_SPAN);
         const c = this.cell(cx, cz);
-        for (const group of GROUPS) {
+        for (const group of this.groups) {
           if (c.families[group[0]] !== undefined) continue;
           this.index(c, group);
           return true;
@@ -286,14 +320,14 @@ export class PlantSolids {
     if (list !== undefined) return list;
     list = [];
     const x0 = tx * TILE, z0 = tz * TILE, x1 = x0 + TILE, z1 = z0 + TILE;
-    for (const family of OBJECT_FAMILIES) {
+    for (const family of this.families) {
       const far = FARTHEST[family];
       const bx0 = Math.floor((x0 - far) / BIN), bx1 = Math.floor((x1 + far) / BIN), bz0 = Math.floor((z0 - far) / BIN), bz1 = Math.floor((z1 + far) / BIN);
       for (let bz = bz0; bz <= bz1; bz += 1) {
         for (let bx = bx0; bx <= bx1; bx += 1) {
           const cx = Math.floor(bx / BINS), cz = Math.floor(bz / BINS);
           const c = this.cell(cx, cz);
-          if (c.families[family] === undefined) this.index(c, GROUPS.find((g) => g.includes(family)) as readonly ObjectFamily[]);
+          if (c.families[family] === undefined) this.index(c, this.groupOf(family));
           const f = c.families[family] as FamilyIndex;
           const bin = (bz - cz * BINS) * BINS + bx - cx * BINS;
           for (let k = f.starts[bin]; k < f.starts[bin + 1]; k += 1) {

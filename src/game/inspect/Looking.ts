@@ -7,8 +7,8 @@
 import type { Target } from '../aim/contract';
 import { LOOK_CLOSE, type Card, type Whom } from './contract';
 
-/** Somebody alive can be looked at closely, and nothing else. */
-export const isSomebody = (on: Pick<Target, 'sort'> | null): on is Whom => on !== null && (on.sort === 'insect' || on.sort === 'ant' || on.sort === 'player');
+/** Somebody alive can be looked at closely, and the web of a spider, and nothing else. */
+export const isSomebody = (on: Pick<Target, 'sort'> | null): on is Whom => on !== null && (on.sort === 'insect' || on.sort === 'ant' || on.sort === 'player' || on.sort === 'web');
 
 export class Looking {
   /** Written by the world: she can look at somebody now. Not in the tutorial anthill, nor asleep or on a journey. */

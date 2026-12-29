@@ -1,18 +1,21 @@
 /**
  * HOW THE BLACK WIDOW HOLDS HERSELF, act by act. What makes her read as one:
  *
- *   SHE HANGS (`hangs`), belly up under her web, her legs on the threads round her and the red hourglass open to the sky. Whoever moves her tells her which way is up as for anybody else: under a web that is down.
+ *   SHE HANGS (`hangs`), belly up under her web, her legs on the threads round her and the red hourglass open to the sky. Whoever moves her tells her which way is up as for anybody else: under a web that is down. She goes by that in all she does:
+ *   whatever it is, there she hangs as low under her threads as at rest (`hangsToo`).
  *   ON THE GROUND SHE IS CLUMSY. The ball drags behind her and sways from side to side, one long leg after another feels its way, and she stops to rest.
  *   THE SIGN BEFORE SHE LUNGES (`drums`): she draws all her legs in under her and is as tall and as narrow as she gets, with the ball tipped forward between them, so that the hourglass looks at you, and she drums on the ground with her first
  *   legs, faster and faster. The others get broad when they warn. She gets thin, and red.
+ *   THE SIGN BEFORE HER SILK (`combs`): she has turned round, and it is her ball that points at you, lifted and stretched out as far as it goes. Her last legs, the longest behind, comb the silk out of its end, one and then the other, in strokes as wide as
+ *   she is long. Then she has it between her two feet, holds still for a moment, and flings it (`throws`). Whoever is caught in it she wraps (`wraps`): the same two legs go round and round close behind her, and the ball sways with them.
  *
  * Pure.
  */
 import { hold, ramp, swing } from '../acts';
 import type { Kind } from '../moves';
-import { AHEAD, ASIDE, BREATH, NOD, RISE, SHIVER, TILT, TURN, WAG, WEAVE } from '../posture';
+import { AHEAD, ASIDE, BREATH, NOD, RISE, SHIVER, TILT, TURN, WAG, WEAVE, type Pose, type Want } from '../posture';
 import { ABDOMEN, BODY, JAW } from '../spider/frame';
-import { always, bendOf, DRUMS, faces, FANGS, GAPE, glance, mix, pair, PALPS, PALPS_WIDE, poseOf, REAR, REAR_TILT, REAR_TURN, tires, type Acts, type Manner } from '../spider/pose';
+import { always, bendOf, DRUMS, faces, FANGS, GAPE, glance, hangsToo, hung, mix, pair, PALPS, PALPS_WIDE, poseOf, REAR, REAR_TILT, REAR_TURN, tires, type Acts, type Manner } from '../spider/pose';
 import { GAIT, JOINTS, LEGS, LONG } from './plan';
 
 const K = 1;
@@ -27,6 +30,26 @@ const MANNER: Manner = {
 const DRAWN = [[0, 0], [-0.5, -0.34], [-0.34, 0.02], [-0.72, 0.42]] as const;
 /** And where they hold on when she hangs: close beside her, but for the last: those go round the ball. */
 const THREADS = [[-0.36, -0.1], [-0.42, 0.02], [-0.26, 0], [0.04, 0.19]] as const;
+/** So much farther from her threads she hangs than she stands from the ground, cm. */
+const LOW = 0.36;
+/** And where her feet are then while she moves: not as near as at rest, or she would go past right under one, and there the knee goes over to the other side. */
+const MOVING = [[-0.22, -0.06], [-0.25, 0.01], [-0.16, 0], [0.02, 0.11]] as const;
+/** So often a second each of her last legs combs, and goes round what she wraps. */
+const COMBS = 2.3, WRAPS = 2.9;
+/** How she stands or hangs while she is at her silk: up on her first six legs, a little farther from her threads than otherwise, and the ball lifted and stretched out behind her. */
+const spins = (want: Want, m: Parameters<Pose>[1], on: number): void => {
+  const { v } = want, much = hung(m);
+  v[RISE] = LOW * much + (0.24 - 0.06 * much) * on;
+  v[AHEAD] = -0.1 * on;
+  v[NOD] = -0.14 * on;
+  v[REAR] = -0.2 * on - 0.16 * much * (1 - on);
+  v[GAPE] = 0.1 * on;
+  v[PALPS] = -0.3 * on;
+  v[BREATH] = 0.025;
+  for (let p = 0; p < 4; p += 1) pair(p, (i, side) => want.place(i, side, THREADS[p][0] * much, THREADS[p][1] * much, p < 3 ? 0 : 0.1));
+};
+/** What she has drawn she holds between her last two feet, there: out, up and behind. */
+const HOLDS = [0.24, 0.85, -0.9] as const;
 
 const ALWAYS = always(MANNER);
 
@@ -95,9 +118,9 @@ const ACTS: Acts = {
 
   drums(want, m, self) {
     // How many beats she has made: more and more of them a second.
-    const { v } = want, t = m.along, drawn = ramp(0, 0.26, t), last = ramp(0.88, 1, t), beats = 2.4 * m.since + 1.2 * m.since * m.since;
+    const { v } = want, t = m.along, drawn = ramp(0, 0.26, t), last = ramp(0.88, 1, t), beats = 2.4 * m.since + 1.2 * m.since * m.since, much = hung(m), rise = mix(LOW * much, 0.5 + 0.1 * much, drawn);
     want.ease = 0.06;
-    v[RISE] = 0.5 * drawn - 0.18 * last;
+    v[RISE] = rise - 0.18 * last;
     v[AHEAD] = -0.1 * drawn;
     v[NOD] = 0.4 * drawn - 0.18 * last;
     // The ball comes forward between her legs, and the hourglass looks at whoever is there.
@@ -115,7 +138,7 @@ const ACTS: Acts = {
     });
     // Her first legs beat the ground right before her, one and then the other.
     pair(0, (i, side) => {
-      want.free(i, side * mix(0.7, 0.36, drawn), mix(0.03, 0.02 + 0.34 * Math.max(0, swing(beats, 1, side * 0.25)), drawn) - 0.42 * drawn + 0.15 * last, mix(1.6, 0.86, drawn) + 0.25 * last);
+      want.free(i, side * mix(0.7, 0.36, drawn), mix(0.03, 0.02 + 0.34 * Math.max(0, swing(beats, 1, side * 0.25)), drawn) - rise + 0.08 * drawn + 0.15 * last, mix(1.6, 0.86, drawn) + 0.25 * last);
       want.steep(i, 0.42 * drawn);
     });
     faces(want, self, 0.25, 0.15);
@@ -167,7 +190,7 @@ const ACTS: Acts = {
     want.calm = true;
     want.ease = 0.16;
     // She lets herself down from the threads as far as her legs are long, and swings a little.
-    v[RISE] = 0.36;
+    v[RISE] = LOW;
     v[NOD] = 0.1 + 0.02 * swing(self.clock, 0.23, self.own[3]);
     v[REAR] = -0.16;
     v[WEAVE] = 0.03;
@@ -179,10 +202,58 @@ const ACTS: Acts = {
     if (plucks > 0.3) want.free(self.falls > 0 ? 0 : 1, self.falls * 0.3, 0.02 + 0.06 * swing(self.clock, 2.4), 1.4);
     tires(want, m.weary, K);
   },
-};
 
+  combs(want, m) {
+    const { v } = want, t = m.along, on = ramp(0, 0.18, t), has = ramp(0.8, 0.9, t), k = on * (1 - has), beats = COMBS * m.since;
+    want.ease = 0.045;
+    spins(want, m, on);
+    // The ball swings away from the leg that draws.
+    v[REAR_TURN] = 0.32 * k * swing(beats, 1, 0.1);
+    v[TURN] = -0.09 * k * swing(beats, 1, 0.1);
+    v[REAR] -= 0.1 * k * swing(beats, 2);
+    pair(3, (i, side) => {
+      // From the end of the ball out to the side as far as it goes, and close by the ball back to it. At last both have hold of what they have drawn. Their knees are out at her sides, or they would go through the ball.
+      const a = (beats + side * 0.25) * Math.PI * 2, out = 0.5 - 0.5 * Math.cos(a);
+      want.free(i, side * mix(HOLDS[0], mix(0.06, 1.2, out), k), mix(HOLDS[1], mix(0.34, 0.5, out) + 0.24 * Math.sin(a), k), mix(HOLDS[2], mix(-0.64, -1.05, out), k));
+      want.steep(i, mix(-0.25, mix(0.2, -0.25, out), k));
+      want.bows(i, mix(-0.9, mix(-0.9, -0.5, out), k));
+    });
+  },
+
+  throws(want, m) {
+    const { v } = want, t = m.along, flings = hold(0.12, 0.4, 0.62, 1, t);
+    want.ease = 0.03;
+    spins(want, m, 1 - ramp(0.66, 1, t));
+    v[AHEAD] -= 0.12 * flings;
+    v[REAR] += 0.2 * flings;
+    if (t < 0.74) pair(3, (i, side) => {
+      want.free(i, side * mix(HOLDS[0], 0.34, flings), mix(HOLDS[1], 0.3, flings) + 0.3 * Math.sin(Math.PI * flings), mix(HOLDS[2], -1.42, flings));
+      want.steep(i, mix(-0.25, -0.7, flings));
+      want.bows(i, -0.9);
+    });
+  },
+
+  wraps(want, m) {
+    const { v } = want, on = ramp(0, 0.25, m.since), beats = WRAPS * m.since;
+    want.ease = 0.055;
+    spins(want, m, on);
+    // Whoever hangs behind her is as low as she.
+    v[RISE] -= 0.12 * hung(m) * on;
+    v[NOD] = 0;
+    v[REAR] = 0.07 * on * swing(beats, 2) - 0.16 * hung(m) * (1 - on);
+    v[REAR_TURN] = 0.13 * on * swing(beats, 1);
+    v[TILT] = 0.05 * on * swing(beats, 1, 0.1);
+    pair(3, (i, side) => {
+      // Over her with one foot while the other comes back under her.
+      const a = (beats + side * 0.25) * Math.PI * 2;
+      want.free(i, side * (0.17 + 0.17 * Math.sin(a)), 0.24 + 0.3 * Math.sin(a + 0.9), -1 - 0.24 * Math.cos(a));
+      want.steep(i, -0.4);
+      want.bows(i, -1.2);
+    });
+  },
+};
 export const WIDOW: Kind = Object.freeze<Kind>({
-  key: 'black-widow', long: LONG, joints: JOINTS, legs: LEGS, gait: GAIT, pose: poseOf(ACTS), bend: bendOf(0.8, 2.1), shakes: 2.7, trembles: 9, breathes: 0.4,
+  key: 'black-widow', long: LONG, joints: JOINTS, legs: LEGS, gait: GAIT, pose: hangsToo(poseOf(ACTS), LOW, 0.16, MOVING), bend: bendOf(0.8, 2.1), shakes: 2.7, trembles: 9, breathes: 0.4,
   eggs: [
     { on: BODY, at: [0, 0.206, 0.335], r: [0.16, 0.074, 0.19], along: [0, 0.33] },
     { on: ABDOMEN, at: [0, 0.372, -0.175], r: [0.34, 0.342, 0.35], along: [0.33, 1] },

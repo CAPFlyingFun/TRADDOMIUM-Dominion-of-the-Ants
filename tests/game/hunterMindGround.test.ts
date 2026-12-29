@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { world } from '../../src/engine/world/coords';
 import type { Solid, SurfaceWorld } from '../../src/game/ground/surface';
 import { CombinedSurface, newHit } from '../../src/game/ground/surface';
-import type { Act, HunterKey, Moved } from '../../src/game/hunters/contract';
+import type { Act, Moved } from '../../src/game/hunters/contract';
 import { mindOf } from '../../src/game/hunters/mind/make';
 import { CANE as CANES, MIMIC as MIMICS, MINDS, WOLF as WOLVES } from '../../src/game/hunters/mind/numbers';
 import { v3 } from '../../src/game/vec';
 import { PLACES } from './groundIsland';
 import { nestPlace, type NestPlace } from './nestPlace';
-import { ALL, around, at, BEETLE, CANE, counted, decided, handMade, lightFor, OX, OZ, realGround, seatOf, somebody, SPIDER, Stage, type Told } from './hunterMindRig';
+import { ALL, around, at, BEETLE, CANE, counted, decided, handMade, lightFor, OX, OZ, realGround, seatOf, somebody, SPIDER, Stage, type OnFoot, type Told } from './hunterMindRig';
 
 const TICK = 1 / 60, hit = newHit();
 /** Something round that stands there: a stem, or, if it is low, a pebble. */
@@ -423,7 +423,7 @@ describe('whoever bars its way', () => {
 describe('how fast it goes', () => {
   it('is never more than its legs can do', () => {
     // More than about 12 cm/s and most of the jumping spider's feet are in the air at once, and the beetle's at 8.8 (`hunters/moves.ts`). Those who run have a gait for it, and nothing but their rush is faster than they get away.
-    const most: Readonly<Record<HunterKey, number>> = { 'jumping-spider': 12, 'stag-beetle': 9, 'wolf-spider': WOLVES.mind.flees + 0.5, 'cane-spider': CANES.mind.flees + 0.5, 'ant-mimic': MIMICS.mind.flees + 0.5 }, rushes: readonly Act[] = ['leaps', 'lands', 'darts', 'lunges'];
+    const most: Readonly<Record<OnFoot, number>> = { 'jumping-spider': 12, 'stag-beetle': 9, 'wolf-spider': WOLVES.mind.flees + 0.5, 'cane-spider': CANES.mind.flees + 0.5, 'ant-mimic': MIMICS.mind.flees + 0.5 }, rushes: readonly Act[] = ['leaps', 'lands', 'darts', 'lunges'];
     for (const species of ALL) for (const n of [0, 1]) {
       const stage = new Stage(species, { n }), her = stage.puts('a1', 10, 0);
       let fastest = 0, a = 0;

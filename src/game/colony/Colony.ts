@@ -814,6 +814,11 @@ export class Colony implements Around, Grounds {
     return true;
   }
 
+  /** All of them that this phone walks just now. */
+  get awake(): readonly Walker[] {
+    return this.still !== null ? NOBODY_ELSE : this.walkers;
+  }
+
   /** The body of one that this phone walks, by her name, or null. */
   bodyOf(name: string): AntBody | null {
     return this.still !== null ? null : this.walkers.find((w) => w.name === name)?.body ?? null;

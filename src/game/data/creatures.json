@@ -82,6 +82,17 @@
       },
       "ways": "defends", "says": "A spider that passes for an ant. Holds its front legs up like feelers when it stops.",
       "torpor": { "capacity": 450, "recovers": 4.05, "tameable": true }
+    },
+    "black-widow": {
+      "name": "Black widow", "latin": "Latrodectus", "ready": true, "xp": 440, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.24, "meat": { "name": "Spider meat", "holds": 300 },
+      "lengthMm": 10.5, "lengthRangeMm": [8, 13], "armor": 0.12, "speed": 21,
+      "stats": {
+        "health": { "base": 740, "each": 0.03, "bySize": true },
+        "stamina": { "base": 100, "each": 0.02 },
+        "bite": { "base": 16.7, "each": 0.03 }
+      },
+      "ways": "hunts", "says": "Hangs belly up and feels who touches her web. Its glue threads pull ants off the ground.",
+      "torpor": { "capacity": 540, "recovers": 4.86, "tameable": true }
     }
   }
 }

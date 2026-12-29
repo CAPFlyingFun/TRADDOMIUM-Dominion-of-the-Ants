@@ -11,11 +11,11 @@
  * Pure.
  */
 
-/** Why it let go. The player's own reasons need no words on the screen. */
-export type LetGo = 'player' | 'menu' | 'away' | 'connection' | 'water' | 'landed' | 'stuck';
+/** Why it let go. The player's own reasons need no words on the screen, and that she is caught in a web it says already. */
+export type LetGo = 'player' | 'menu' | 'away' | 'connection' | 'caught' | 'water' | 'landed' | 'stuck';
 
 export const LET_GO_WORDS: Readonly<Record<LetGo, string>> = Object.freeze({
-  player: '', menu: '', away: '', connection: '', water: 'Lock off: you’re in the water', landed: 'Lock off: you’ve landed', stuck: 'Lock off: something’s in the way',
+  player: '', menu: '', away: '', connection: '', caught: '', water: 'Lock off: you’re in the water', landed: 'Lock off: you’ve landed', stuck: 'Lock off: something’s in the way',
 });
 
 /** Seconds of getting nowhere before it lets go, and what counts as nowhere: this share of how far she should have come. */

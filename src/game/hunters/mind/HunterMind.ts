@@ -14,7 +14,7 @@
  */
 import { world, type WorldPoint } from '../../../engine/world/coords';
 import { insectParts } from '../../life/names';
-import { fillBy, habitsNamed, isAnt, isFood, MEALS, PICKS } from '../../wildlife/habits';
+import { fillBy, habitsNamed, isAnt, isFood, MEALS, PICKS, usualMm } from '../../wildlife/habits';
 import { clamp } from '../acts';
 import { LONG } from '../jumping/plan';
 import { daresOf } from './chance';
@@ -23,7 +23,7 @@ import { Mind, type Known } from './Mind';
 import type { HunterNumbers } from './numbers';
 
 /** s: longer ago than this it has lost sight of somebody. Who has bitten it counts for most for so long, and for something for so long. And who falls so soon after its bite has fallen to it. */
-const LOST = 2.5, ANGRY = 3, MINDS = 8, FELL = 4;
+export const LOST = 2.5, ANGRY = 3, MINDS = 8, FELL = 4;
 /** cm for one as long as the jumping spider: small prey that sits so much higher or lower than it stands it can't get at. And what flies so high over it nobody can. */
 const GETS_AT = 1, FLIES = 2;
 /** Somebody who is no prey it looks at from no farther than this share of how far it sees, for so long, and then for so long not, s. Once it looks, that one may be so many times as far off, and out of its sight for so long, s. */
@@ -38,7 +38,7 @@ const TABLE = 1.2, THERE = 0.4, LONG_WAY = 6;
 const TRIES = 5;
 
 /** What it eats. */
-interface Meal {
+export interface Meal {
   readonly name: string;
   /** Where it goes for that: to where she lies, or to where it carries her. Null: it is there. And how long it has been on its way, s. */
   to: WorldPoint | null;
@@ -60,10 +60,10 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
   protected missed = 0;
   /** Which way round it goes. */
   protected side: 1 | -1;
-  private meal: Meal | null = null;
+  protected meal: Meal | null = null;
   /** Whom it bit last, and when. */
-  private bitWhom = '';
-  private bitAt = -Infinity;
+  protected bitWhom = '';
+  protected bitAt = -Infinity;
   /** s it has looked at somebody who is no prey. Less than nothing: for so long it doesn't look. */
   private gazes = 0;
   /** So many times as long as the mean jumping spider it is. */
@@ -175,27 +175,27 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
   // ---- The meal ---------------------------------------------------------------------------------
 
   /** It has brought somebody down, and eats of her where she lies. */
-  private sitsDownTo({ who: { name, length }, place }: Known): void {
+  protected sitsDownTo({ who: { name, length }, place }: Known): void {
     this.meal = this.mealOf(name, length, place);
   }
 
   /** It has caught somebody small, and goes a little aside with her. */
-  private carriesOff({ name, what, length }: Pick<Somebody, 'name' | 'what' | 'length'>): void {
+  protected carriesOff({ name, what, length }: Pick<Somebody, 'name' | 'what' | 'length'>): void {
     this.carries = { name, what, length };
     this.meal = this.mealOf(name, length, this.aside(this.roll() * Math.PI * 2));
   }
 
   /** It was at that when it woke up, in the middle of it (`SeatNow`). */
   private isAtIt(on: string): void {
-    const what = insectParts(on)?.species ?? on, kind = habitsNamed(what)?.kind, length = (kind?.lengthMm[1] ?? 0) / 10;
-    if (kind === undefined && !isFood(what)) return;
+    const what = insectParts(on)?.species ?? on, mm = usualMm(what);
+    if (mm === null && !isFood(what)) return;
     // What is no animal fills it (`fillOf`).
-    this.meal = this.mealOf(on, isFood(what) ? Infinity : length, null);
+    this.meal = this.mealOf(on, mm === null ? Infinity : mm / 10, null);
     this.meal.eaten = this.meal.lasts / 2;
-    if (kind?.danger === 0) this.carries = { name: on, what, length };
+    if (mm !== null && habitsNamed(what)?.kind.danger === 0) this.carries = { name: on, what, length: mm / 10 };
   }
 
-  private mealOf(name: string, length: number, to: WorldPoint | null): Meal {
+  protected mealOf(name: string, length: number, to: WorldPoint | null): Meal {
     const { habits } = this, fill = fillBy(habits, length, this.long);
     return { name, to, walked: 0, fill, lasts: Math.max(MEALS.least, fill * habits.hunger.takes), eaten: 0 };
   }
@@ -236,10 +236,15 @@ export abstract class HunterMind<N extends HunterNumbers = HunterNumbers> extend
     }
     this.begins('stands');
     this.stays(dt);
+    this.swallows(meal, dt);
+    return true;
+  }
+
+  /** So much longer it has been eating. */
+  protected swallows(meal: Meal, dt: number): void {
     meal.eaten += dt;
     this.hunger = Math.max(0, this.hunger - (meal.fill * dt) / meal.lasts);
     if (meal.eaten >= meal.lasts) this.meal = this.carries = null;
-    return true;
   }
 
   /** A hungry one that is about and has found nobody yet is hunting too: it looks for something to eat. */

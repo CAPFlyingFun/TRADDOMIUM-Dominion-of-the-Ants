@@ -29,6 +29,12 @@ export function hitOf(who: Being, attack: string): Hit | null {
   return { points: pointsOf(species, attack, bite), bite, effects: attackOf(species, attack).effects };
 }
 
+/** So much silk it winds round somebody, in threads of a web (`webs/snare.ts`), by the name of whoever it was. That hurts nobody, and it isn't the host's to say. 0: it is no silk. */
+export function silkOf(by: string, attack: AttackId): number {
+  const species = insectParts(by)?.species ?? '';
+  return isHunter(species) && hasAttack(species, attack) ? attackOf(species, attack).winds ?? 0 : 0;
+}
+
 /** What an attack leaves with somebody, by the name of whoever it was: for a phone that has heard of it. */
 export function effectsOf(by: string, attack: string): readonly Effect[] {
   const species = insectParts(by)?.species ?? '';

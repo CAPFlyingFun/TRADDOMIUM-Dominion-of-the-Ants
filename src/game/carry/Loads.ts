@@ -274,6 +274,16 @@ export class Loads {
     return mine !== undefined && mine.way === 'jaws' && BELONGS.has(mine.load.look) && !this.isStored(mine.load.name) && this.storeAt(body.at.wx, body.height, body.at.wz) !== null;
   }
 
+  /** What she has in her jaws by herself weighs so much, mg. */
+  get heavy(): number {
+    return this.mine?.way === 'jaws' ? this.mine.load.mg : 0;
+  }
+
+  /** She can't go on with the others: a web holds her. What she had hold of with them she lets go of. */
+  leaves(): void {
+    if (this.mine !== undefined && this.mine.way !== 'jaws') this.release(this.mine);
+  }
+
   /** She has hold of something with others, or of something she can't lift: no hopping and no flying with that. */
   get bound(): boolean {
     return this.mine !== undefined && this.mine.way !== 'jaws';

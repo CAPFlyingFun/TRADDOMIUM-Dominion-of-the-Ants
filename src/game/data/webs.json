@@ -1,0 +1,153 @@
+{
+  "silk": {
+    "frame": { "thick": 0.0009, "pull": 17 },
+    "spoke": { "thick": 0.00045, "pull": 1.3 },
+    "hub": { "thick": 0.0003, "pull": 0.16 },
+    "spiral": { "thick": 0.00035, "pull": 0.07 },
+    "ribbon": { "thick": 0.075, "pull": 0.02 },
+    "tangle": { "thick": 0.00035, "pull": 1 },
+    "foot": { "thick": 0.0004, "pull": 0.55 },
+    "sheet": { "thick": 0.0002, "pull": 0.4 }
+  },
+  "glue": { "every": 0.016, "round": 0.0021 },
+  "weight": 0.2,
+  "snare": {
+    "says": "Getting caught in a web, and out of it again (webs/snare.ts). How hard somebody pulls and how much a thread bears is counted in grown Workers: 1 is one who has nothing of her own. What she can lift and how long she is count alike for that. All of it is a guess, to be tuned",
+    "weak": {
+      "says": "An animal pulls as hard as it is thick, by the square of how long it is against a grown Worker. An ant carries many times her own weight, and these don't: so much of that is left",
+      "housefly": [0.35, "times. It gets away from a garden spider's web after some seconds, if nobody comes"],
+      "aphid": [0.3, "times"]
+    },
+    "sticks": {
+      "says": "How hard a sticky thread holds on to somebody who has her feet on the ground. Dry ones only bend",
+      "spiral": [0.8, "of a grown Worker's strength. The garden spider's sticky turns"],
+      "foot": [1, "of a grown Worker's strength. The lowest end of a black widow's threads to the ground"]
+    },
+    "caught": [2.2, "times her own strength. When what holds her comes to so much she is caught: she can turn and pull, but not go. Before that she is the slower the more it is"],
+    "wings": [2, "threads hold somebody with wings in the air. With fewer she can still open them. Somebody without wings goes nowhere once she hangs, by however few"],
+    "bears": {
+      "says": "How hard one has to pull until a thread of this sort tears, in grown Workers",
+      "frame": [9, "What carries all of it"],
+      "spoke": [3, "From the hub to the frame"],
+      "hub": [1.2, "The fine net she sits on"],
+      "spiral": [0.9, "It stretches far before it tears"],
+      "ribbon": [3, "Many threads side by side"],
+      "tangle": [1.2, "Crisscross"],
+      "foot": [1.6, "Straight down to the ground"],
+      "sheet": [0.5, "One of the many of a close sheet"]
+    },
+    "through": [6.5, "times what a thread bears. Whoever pulls that hard goes right through it and tears it, sticky or not, as a beetle does"],
+    "tough": {
+      "says": "And how much has to be bitten off it until it parts, points. A grown Worker's bite does 12",
+      "frame": [170, "Fifteen bites of a grown Worker"],
+      "spoke": [60, "Five"],
+      "hub": [24, "Two"],
+      "spiral": [48, "Four"],
+      "ribbon": [84, "Seven"],
+      "tangle": [24, "Two"],
+      "foot": [108, "Nine: that is slower than struggling, and hardly shakes"],
+      "sheet": [12, "One"]
+    },
+    "gives": {
+      "says": "How far somebody can still go from where a thread caught her until it holds her back, against how long it is",
+      "spiral": [1.6, "It stretches to more than twice its length"],
+      "foot": [0.3, "Hardly at all"]
+    },
+    "walks": [1.2, "s. Somebody who goes on and is held back tears a thread that bears as much as she pulls in so long"],
+    "snaps": [1.5, "cm. Whoever is farther off than a thread lets her go by this much has been thrown, and it has torn"],
+    "clear": [0.5, "s. Whoever comes loose in the air falls clear of the web: nothing of it takes hold of her before she has something under her feet, or her wings have carried her for so long"],
+    "lifts": {
+      "says": "A black widow's thread to the ground comes loose down there as soon as somebody touches its sticky end, draws together, and pulls up whoever is light enough",
+      "most": [3, "mg. Whoever weighs more keeps her feet on the ground. A grown Worker weighs 1.6, a grown Soldier 3.9"],
+      "high": [[1, 3], "cm. So high up goes somebody who weighs just that much less, and somebody who weighs next to nothing"],
+      "share": [0.6, "of how long the thread is. Never higher than that"],
+      "takes": [0.35, "s until she is up there"],
+      "trips": [0.5, "s. Whoever is too heavy loses her footing for so long"]
+    },
+    "pull": {
+      "says": "Struggling: one press of the button is one pull",
+      "does": [0.21, "of what somebody pulls goes into the weakest thread that holds her, if she has gathered her strength for it (holds). A grown Worker is through one to the ground after eight, four seconds: that is the quick way out, and it wakes the spider"],
+      "costs": [3, "points of stamina for each"],
+      "holds": [0.6, "s from one pull to the next while the button is held: never wild. For so long she gathers her strength, and a pull that comes sooner does less: after half of it a quarter"],
+      "every": [0.25, "s. No quicker than this does anybody pull"],
+      "wild": [0.4, "s. Whoever pulls again sooner than this throws herself about"],
+      "more": [0.3, "0 to 1. So likely one who throws herself about sticks to another thread she swings into. It is a lot of the web's own seed"],
+      "swings": [1.3, "cm. So far from her that one may be"]
+    },
+    "help": {
+      "says": "Somebody else gets her out: whoever goes with her and whoever was called, and she herself a nestmate",
+      "near": [1.1, "cm over the ground, from her to whom she helps"],
+      "high": [3.6, "cm. Whoever hangs higher than this over the others is out of their reach"],
+      "climbs": [0.4, "s until one of them has hopped up to her and holds on to her"],
+      "most": [3, "at one time find a place at her"]
+    },
+    "folk": {
+      "says": "What a guardian or a nestmate does by herself once she is caught: first she pulls, then she bites, and so on. And a fly",
+      "pulls": [6, "pulls, and then"],
+      "bites": [8, "bites"],
+      "every": [[0.45, 0.95], "s from one to the next, from .. to, a lot each time"],
+      "least": [0.15, "0 to 1 of her breath. With less she only bites"],
+      "fly": [[0.35, 0.9], "s from one pull of a fly to the next, a lot as well"]
+    },
+    "wound": {
+      "says": "Silk the spider throws round somebody, counted in threads",
+      "sticks": [0.5, "of a grown Worker's strength holds each"],
+      "bears": [0.9, "in grown Workers. So hard one has to pull until one winding tears"],
+      "tough": [18, "points have to be bitten off one"]
+    },
+    "jolts": {
+      "says": "How hard each of these shakes the web, 0 to 1, where it happens",
+      "sticks": [0.2, "Somebody sticks to one more thread"],
+      "lifted": [0.5, "A thread to the ground comes loose and pulls at somebody"],
+      "pull": [0.55, "One pull of a grown Worker. Of somebody weaker less, of somebody stronger more, and never more than 1"],
+      "tears": [0.3, "A thread tears"],
+      "bite": [0.05, "One bite at a thread"],
+      "parts": [0.12, "A thread parts that was bitten through"],
+      "through": [0.8, "Somebody goes right through and tears it"],
+      "brushes": [0.05, "Somebody goes through dry threads, or goes on while she is held"],
+      "every": [0.25, "s between two of those"]
+    },
+    "steal": [3, "times what it weighs. So big a piece of meat is what somebody bites loose that the spider had hung away: she has got nothing of it yet"],
+    "felt": [25, "cm along whole threads. From so far away the spider feels half of a jolt, from twice as far a third"]
+  },
+  "mends": {
+    "says": "What a spider does to her web when some of it is torn (webs/state.ts), and what becomes of one nobody lives in any more. Minutes and days are the world's own",
+    "night": [2, "min for each thread, by night"],
+    "day": [12, "min for each thread, by day, when she mostly sits still"],
+    "dark": [[19, 6.5], "o'clock. From then until then it is night for her"],
+    "order": [["frame", "spoke", "hub", "foot", "spiral", "tangle", "sheet", "ribbon"], "What she sees to first: what carries it, then what catches, then the rest"],
+    "whole": [45, "min of the night at the most for all of it, however much is torn: whoever has lost most of her web builds it anew in one night"],
+    "falls": [3, "days. In so long all of a web falls to pieces that nobody lives in, one thread after another"]
+  },
+  "spinners": {
+    "says": "Who of the game's animals lives in a web, and in what sort of web, in the order in which they came into the game: whoever comes later looks for a place beside the webs of the others. So the order stands for good, and a new one goes to its end",
+    "all": [["black-widow", "tangle"], ["orb-weaver", "wheel"], ["cellar-spider", "loose"]]
+  },
+  "wheel": {
+    "of": "Argiope appensa",
+    "called": "Orb web", "says": "Its spiral is sticky all along. The spokes are dry, and that is where the spider walks",
+    "across": [34, 48], "above": 0.64, "lean": [5, 15],
+    "holds": [4, 7], "spokes": [27, 34], "gap": 0.54, "margin": 0.1,
+    "hub": 0.5, "turns": 6, "tight": 0.27, "free": 1.8, "uneven": 0.5, "loose": 0.045, "holes": [1, 3], "hole": [0.8, 2],
+    "arms": [1, 4], "arm": [4.6, 7.4], "zigzag": 0.125
+  },
+  "tangle": {
+    "of": "Latrodectus",
+    "called": "Tangle web", "says": "Its threads are sticky only right at the ground. Touch one there and it pulls you up",
+    "across": [13, 20], "high": [5, 9],
+    "holds": [12, 18], "lines": [16, 22], "mesh": [210, 270], "over": [46, 64], "retreat": 1.25,
+    "feet": [20, 34], "slant": 0.13, "glue": 0.9
+  },
+  "loose": {
+    "of": "Pholcus phalangioides",
+    "called": "Loose web", "says": "Nothing of it is sticky, but it tangles, and then the spider throws more silk",
+    "across": [18, 28], "dome": 0.2,
+    "holds": [12, 20], "lines": [32, 44], "up": [20, 30], "down": [10, 16], "stray": [30, 44]
+  },
+  "funnel": {
+    "of": "Agelenidae",
+    "called": "Funnel web", "says": "A dry sheet with a tube at its edge. In there the spider waits",
+    "across": [18, 28], "hollow": 0.1,
+    "lines": [120, 160], "over": [16, 28], "mouth": 1.7, "deep": 6
+  }
+}

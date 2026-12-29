@@ -1,6 +1,7 @@
 /** What animals do where nobody is: that it is the same for everybody, that whoever was eaten isn't there, that they go by the hour and by their hunger, and that it is worked out one square at a time. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { WorldPoint } from '../../src/engine/world/coords';
 import { cellAt, cellCentre, cellOrigin, type ObjectCellId } from '../../src/engine/world/objects/cells';
 import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import clock from '../../src/game/data/clock.json';
@@ -12,7 +13,7 @@ import { DEFAULT_SETTINGS, type WorldSettings } from '../../src/game/settings';
 import { CREATURE_KEYS, CREATURES, type CreatureKey } from '../../src/game/wild/species';
 import { Wilds } from '../../src/game/wild/Wilds';
 import { CLOCK, Clockwork, isThere, lightAt, type ClockNumbers, type Told } from '../../src/game/wildlife/clock';
-import { habitsFor, isAbout, likes, type Habits } from '../../src/game/wildlife/habits';
+import { habitsFor, habitsNamed, isAbout, likes, type Habits } from '../../src/game/wildlife/habits';
 import { canLive } from '../../src/game/wildlife/homes';
 import { kindFor } from '../../src/game/wildlife/kinds';
 import { Wildlife } from '../../src/game/wildlife/Wildlife';
@@ -68,7 +69,7 @@ describe('the clockwork', () => {
 
   it('goes by lots that stand for good', () => {
     // IF THIS FAILS, don't write new words in here: a question or its salt has been changed, and with it what everybody has ever been at. Other numbers in the data or other habits don't make it fail.
-    const numbers: ClockNumbers = { slot: 10, block: 18, before: 24, goes: 3, least: 1, grazes: 0.25, rests: 0.4, grows: { sap: 2, nectar: 0.3, litter: 3, carrion: 0.02 }, light: { dawn: [6.1, 6.8], dusk: [18.4, 19.1] } };
+    const numbers: ClockNumbers = { slot: 10, block: 18, before: 24, goes: 3, least: 1, grazes: 0.25, rests: 0.4, grows: { sap: 2, nectar: 0.3, litter: 3, carrion: 0.02 }, web: { ground: 5, ants: 0.08, keeps: 3, lasts: 12 }, light: { dawn: [6.1, 6.8], dusk: [18.4, 19.1] } };
     const c = working({}, numbers, rowOf), said = [41, 44, 47, 50, 53, 56].map((s) => c.of(START, s * SLOT, [...HUNTERS, 'stag-beetle']).map(({ name, doing, on, hunger }) => `${speciesOf(name).split('-')[0]} ${insectParts(name)?.n} ${doing}${on === null ? '' : ` ${on.replace('i:', '').replace('1594.-572.', '')}`} ${hunger.toFixed(3)}`).join(', '));
     expect(said).toEqual(GOLDEN);
   });
@@ -110,7 +111,8 @@ describe('whoever was eaten', () => {
   it('isn’t there for anybody until its kind’s time has come again, and then somebody is', () => {
     for (const { ms, cell, on } of meals.filter((_, i) => i % 9 === 0)) {
       const from = Math.floor(ms / SLOT) * SLOT, wait = CREATURES[speciesOf(on)].wait * MINUTE;
-      for (const at of [from, ms, from + wait - 1]) {
+      // Where one block gives way to the next some few are at something else by the new one (docs/ARCHITECTURE.md).
+      for (const at of [from, ms, from + wait - 1].filter((t) => Math.floor(t / SLOT / CLOCK.block) === Math.floor(from / SLOT / CLOCK.block))) {
         expect(c.isIn(on, at)).toBe(false);
         expect(c.told(on, at)).toBeNull();
         expect(c.of(cell, at, [speciesOf(on)]).some((t) => t.name === on)).toBe(false);
@@ -193,7 +195,8 @@ describe('what they are at', () => {
 
   it('goes by the hour: by day those rest who are about by night, and the other way round', () => {
     for (const { ms, cell } of day(c, squares(GRASS, 1))) for (const t of c.of(cell, ms)) {
-      if (!isAbout(kindFor(speciesOf(t.name)).about, lightAt(hourAt(ms)))) expect(t.doing, `${t.name} at ${hourAt(ms)}`).toBe('rests');
+      // To whoever sits in a web her meals come by day as well.
+      if (!isAbout(kindFor(speciesOf(t.name)).about, lightAt(hourAt(ms))) && habitsFor(speciesOf(t.name))?.hunts !== 'web') expect(t.doing, `${t.name} at ${hourAt(ms)}`).toBe('rests');
     }
     // It is night at midnight and day at noon, and light comes and goes in no jump.
     expect([0, 5, 12, 21, 23.9].map((h) => lightAt(h))).toEqual([0, 0, 1, 0, 0]);
@@ -201,8 +204,9 @@ describe('what they are at', () => {
   });
 
   it('goes by hunger: it gets hungrier evenly, looks for food when it is hungry enough, and is less hungry for a meal', () => {
-    for (const key of CREATURE_KEYS) {
-      const { hunger: { lasts, seeks } } = habitsFor(key) as Habits, cells = key === 'stag-beetle' ? squares(cellAt(PLACES.forest), 3) : [START];
+    // Whoever is switched off lives nowhere.
+    for (const key of CREATURE_KEYS.filter((k) => kindFor(k).on)) {
+      const { hunger: { lasts, seeks } } = habitsFor(key) as Habits, cells = key === 'stag-beetle' ? squares(cellAt(PLACES.forest), 3) : key === 'black-widow' ? squares(START, 1) : [START];
       let met = 0, ate = 0;
       for (const cell of cells) for (const { name } of c.of(cell, 40 * SLOT, [key]).slice(0, 12)) for (let s = 40; s < 57; s += 1) {
         const now = c.told(name, s * SLOT), late = c.told(name, (s + 1) * SLOT - 1), next = c.told(name, (s + 1) * SLOT);
@@ -250,6 +254,50 @@ describe('what they are at', () => {
       // However short it is, it is day some of the time.
       expect(said.some((t) => t.doing === 'eats'), `${dayMinutes} min`).toBe(true);
     }
+  });
+});
+
+describe('one who hunts with a web', () => {
+  /** The game's own animals have none yet: here the jumping spider has a black widow's ways. */
+  const WIDOW = habitsNamed('spider.widow') as Habits, spins = (key: CreatureKey): Habits | null => (key === 'jumping-spider' ? { ...WIDOW, kind: kindFor(key) } : rowOf(key));
+  const c = working(MANY, undefined, spins), cells = squares(START, 4), all = day(c, cells), seen = all.flatMap(({ ms, cell, all: told }) => told.map((t) => ({ ms, cell, t })));
+
+  it('stays in it, by day and by night, and whoever comes finds something hanging there or her at a meal', () => {
+    expect(seen.length).toBeGreaterThan(100);
+    const homes = new Map<string, WorldPoint>();
+    for (const { t } of seen) {
+      const at = homes.get(t.name) ?? t.at;
+      homes.set(t.name, at);
+      expect(t.at).toEqual(at);
+    }
+    const eats = seen.filter(({ t }) => t.doing === 'eats'), larder = seen.filter(({ t }) => t.keeps !== undefined);
+    expect([eats.length / seen.length > 0.05, eats.length / seen.length < 0.6, larder.length / seen.length > 0.15]).toEqual([true, true, true]);
+    for (const { t } of seen) expect(t.keeps?.length ?? 0).toBeLessThanOrEqual(CLOCK.web.keeps);
+    // By night as well as by day.
+    const dark = eats.filter(({ ms }) => lightAt(gameHour(ms, DEFAULT_SETTINGS)) === 0).length;
+    expect([dark > 0, dark < eats.length]).toEqual([true, true]);
+    // Most of what she lives on are ants, and she is hardly ever starving.
+    expect(eats.filter(({ t }) => t.on === 'ant').length).toBeGreaterThan(eats.length * 0.6);
+    expect(seen.filter(({ t }) => t.hunger > 0.9).length).toBeLessThan(seen.length * 0.1);
+    expect(eats.every(({ t }) => t.on !== null)).toBe(true);
+  });
+
+  it('has only what nobody else has any more', () => {
+    let many = 0;
+    for (const { ms, cell, t } of seen) for (const name of [...(t.keeps ?? []), ...(t.on === null ? [] : [t.on])]) {
+      if (name === 'ant') continue;
+      many += 1;
+      expect(insectParts(name)).not.toBeNull();
+      // Somebody new may have come in its place, by the time she eats what has hung there for long.
+      if (CREATURES[speciesOf(name)].wait * MINUTE >= CLOCK.web.lasts * SLOT) expect(c.gone(cell, ms)).toContain(name);
+    }
+    expect(many).toBeGreaterThan(10);
+  });
+
+  it('is said the same to everybody, and nobody else has anything hanging anywhere', () => {
+    const other = working(MANY, undefined, spins);
+    for (const { ms, t } of seen.filter((_, i) => i % 41 === 0).reverse()) expect(other.told(t.name, ms)).toEqual(t);
+    for (const { all: told } of day(working(MANY), squares(START, 2))) for (const t of told) expect(t).not.toHaveProperty('keeps');
   });
 });
 

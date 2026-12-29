@@ -2,6 +2,7 @@
  * WHAT THE BIG BUTTON DOES, for there is one for everything that is right before her (Joshua, 2026-12-27), and what the small pill beside it says where
  * a second thing is really possible at once.
  *
+ *   CAUGHT IN A SPIDER'S WEB she struggles with it, and the pill is her bite, which goes through one thread after another. With something in her jaws that has to go first, and the pill drops it.
  *   LYING DOWN OR ASLEEP it gets her up. Lying there she can go on to sleep.
  *   WITH AN ANIMAL before her it is her attack, whatever else lies about: no seed ever comes between her and that. Food stays on the pill, and while she hangs on to one, letting go.
  *   UP IN THE AIR it lands her.
@@ -17,8 +18,8 @@
  */
 import type { Repose } from '../ants/repose';
 
-/** `strike`: her main attack, whichever she chose for it. */
-export type Verb = 'strike' | 'release' | 'land' | 'eat' | 'drink' | 'grab' | 'harvest' | 'drop' | 'deposit' | 'wake' | 'sleep';
+/** `strike`: her main attack, whichever she chose for it. `bite`: that and nothing else. */
+export type Verb = 'struggle' | 'bite' | 'strike' | 'release' | 'land' | 'eat' | 'drink' | 'grab' | 'harvest' | 'drop' | 'deposit' | 'wake' | 'sleep';
 
 export interface Chance {
   readonly verb: Verb;
@@ -28,10 +29,12 @@ export interface Chance {
   readonly store: boolean;
 }
 
-export const WORDS: Readonly<Record<Verb, string>> = Object.freeze({ strike: 'Bite', release: 'Release', land: 'Land', eat: 'Eat', drink: 'Drink', grab: 'Grab', harvest: 'Harvest', drop: 'Drop', deposit: 'Deposit', wake: 'Get up', sleep: 'Sleep' });
+export const WORDS: Readonly<Record<Verb, string>> = Object.freeze({ struggle: 'Struggle', bite: 'Bite', strike: 'Bite', release: 'Release', land: 'Land', eat: 'Eat', drink: 'Drink', grab: 'Grab', harvest: 'Harvest', drop: 'Drop', deposit: 'Deposit', wake: 'Get up', sleep: 'Sleep' });
 
 export interface Before {
   readonly repose: Repose;
+  /** A web holds her fast. */
+  readonly caught: boolean;
   /** An animal she could go for is before her, or she is in the middle of a fight. */
   readonly foe: boolean;
   /** She hangs on to it by her jaws. */
@@ -53,10 +56,11 @@ export interface Lead {
 }
 
 const plain = (verb: Verb, dim = false): Chance => ({ verb, dim, store: false });
-const STRIKE = plain('strike'), SLEEP = plain('sleep'), RELEASE = plain('release');
+const STRIKE = plain('strike'), SLEEP = plain('sleep'), RELEASE = plain('release'), STRUGGLE = plain('struggle'), BITE = plain('bite'), DROP = plain('drop');
 export const NOTHING: Lead = Object.freeze({ main: STRIKE, other: null });
 
-export function leadOf({ repose, foe, holds, flying, eat, eatDim, eatStore, grab, cuts, stores }: Before): Lead {
+export function leadOf({ repose, caught, foe, holds, flying, eat, eatDim, eatStore, grab, cuts, stores }: Before): Lead {
+  if (caught) return { main: STRUGGLE, other: grab === 'full' ? DROP : BITE };
   if (repose !== 'up') return { main: plain('wake'), other: repose === 'rest' ? SLEEP : null };
   const food: Chance | null = eat === null ? null : { verb: eat, dim: eatDim, store: eatStore }, load = grab === 'none' ? null : grab === 'full' ? plain(stores ? 'deposit' : 'drop') : plain(cuts ? 'harvest' : 'grab', grab === 'heavy');
   const real = (grab === 'full' ? [load, food] : [food, load]).filter((c): c is Chance => c !== null && !c.dim);

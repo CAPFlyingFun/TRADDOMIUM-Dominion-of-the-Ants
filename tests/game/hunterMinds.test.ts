@@ -411,6 +411,19 @@ describe('where they live', () => {
     expect(seats(PLACES.grass, 900).map((s) => s.name)).toEqual(all.slice(1).map((s) => s.name));
   });
 
+  it('whoever lives in a web is asked for by that, however far off her home is, and is nowhere without one', () => {
+    const settings = DEFAULT_SETTINGS, options = { seed: WORLD_SEED, ...land, wildlife: living(settings), sitters: { generationOf: () => 0, isIn: () => true }, settings: () => settings }, isWidow = ({ species }: HunterSeat): boolean => species === 'black-widow';
+    const byHomes = seatsBy(options), widows = byHomes(PLACES.forest, 3000).filter(isWidow), awake: string[] = [], seats = seatsBy({ ...options, webs: () => awake });
+    expect(widows.length).toBeGreaterThan(2);
+    expect(seats(PLACES.forest, 3000).filter(isWidow)).toEqual([]);
+    const far = widows.reduce((a, b) => (Math.hypot(b.at.wx - PLACES.forest.wx, b.at.wz - PLACES.forest.wz) > Math.hypot(a.at.wx - PLACES.forest.wx, a.at.wz - PLACES.forest.wz) ? b : a));
+    awake.push(far.name, 'i:black-widow:1.1.77', 'n:0');
+    expect(seats(PLACES.forest, 300).filter(isWidow)).toEqual([far]);
+    // Nothing else changes for anybody.
+    const others = (all: readonly HunterSeat[]): readonly HunterSeat[] => all.filter((s) => !isWidow(s));
+    expect(others(seats(PLACES.forest, 1200))).toEqual(others(byHomes(PLACES.forest, 1200)));
+  });
+
   it('changes with the settings of the world, at once', () => {
     let settings: WorldSettings = DEFAULT_SETTINGS;
     const seats = seatsBy({ seed: WORLD_SEED, ...land, wildlife: new Wildlife({ seed: WORLD_SEED, habitatAt, settings: () => settings }), sitters: { generationOf: () => 0, isIn: () => true }, settings: () => settings });

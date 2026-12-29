@@ -117,6 +117,8 @@
 /* What is before her is put on it for as long as it is there (interact.ts): its edge is bright then, so that one sees it has changed. */
 .thumb-main[data-verb] { --edge: var(--gold); }
 .thumb-main[data-verb='drink'] > .use-icon svg { color: #8fd0f0; }
+/* A long word, and a ring round it that fills. */
+.thumb-main[data-verb='struggle'] { font-size: 10.5px; }
 .thumb-jump > svg { width: 38px; height: 34px; margin-top: -3px; }
 /* Fly shows a wing. Once she is up, the same button climbs, and the one that made her hop goes down. */
 .thumb-rise > svg + svg, .thumb-rise.is-lift > i + svg, .thumb-jump > svg + svg, .thumb-jump.is-sink > i + svg { display: none; }
@@ -1242,10 +1244,12 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
 .peril-coming.is-late i { color: #ff5236; }
 .peril-coming.is-late::before { border-bottom-color: #ff5236; }
 @keyframes peril-beats { from { scale: 0.92; } to { scale: 1.1; } }
-/* What a blow has left with her, under her portrait, or under the panel in the corner where that is. */
-.hud-ails { position: absolute; left: 0; top: calc(100% + 5px); display: flex; gap: 5px; white-space: nowrap; }
+/* What a blow has left with her, under her portrait, or under the panel in the corner where that is. More than fit beside the words in the middle go into a second row: caught in a web and bitten there she has four. */
+.hud-ails { position: absolute; left: 0; top: calc(100% + 5px); display: flex; flex-wrap: wrap; gap: 5px; width: max-content; max-width: max(170px, calc(50vw - 165px)); white-space: nowrap; }
 .ail { display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 2px; border-radius: 11px; background: rgba(24, 12, 5, 0.82); font-size: 11.5px; font-weight: 650; color: var(--ink); }
 .ail i { --tone: #ff7a5c; position: relative; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: conic-gradient(var(--tone) calc(var(--left, 1) * 1turn), rgba(255, 255, 255, 0.14) 0); }
 .ail i::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; background: #1b0f07; }
 .ail svg { position: relative; width: 12px; height: 12px; color: var(--tone); }
+.ail b { font-weight: inherit; }
+.ail:is(.ail-web, .ail-silk) i { --tone: #eef3f7; }
 .ail-venom i { --tone: #9be05a; } .ail-slowed i { --tone: #7cc4ee; } .ail-wingHurt i { --tone: #ffc766; }

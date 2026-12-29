@@ -1,0 +1,67 @@
+{
+  "says": "Winning an animal over in peace (src/game/tame/). Every number has a plain line beside it. The three sizes are the approved ones (balance/master/proposed.json, taming), and so is the bonus. What each animal likes stands in its own prey table (eats in data/habits.json) and nowhere else. All that isn't approved is a guess, to be tuned",
+
+  "sizes": {
+    "says": "What counts for a kind that says nothing else for itself",
+    "small": {
+      "trust": [800, "points of trust it takes with one of level 1: eight good meals"],
+      "perLevel": [6, "points more for each level above that"],
+      "every": [30, "s. For so long after a meal it wants to be left in peace"]
+    },
+    "middle": {
+      "trust": [900, "points of trust with one of level 1: nine good meals"],
+      "perLevel": [8, "points more for each level above that"],
+      "every": [40, "s. For so long after a meal it wants to be left in peace"]
+    },
+    "large": {
+      "trust": [1000, "points of trust with one of level 1: ten good meals"],
+      "perLevel": [10, "points more for each level above that"],
+      "every": [50, "s. For so long after a meal it wants to be left in peace"]
+    }
+  },
+
+  "kinds": {
+    "says": "How each of the game's animals is won over, after the workbook's page Taming Profiles. feeds: with something it likes, out of her crop or out of her jaws. strokes: with her feelers. knockout: that comes with step 9, and until then nobody can. never: nobody ever can. Whatever its size says one kind can say otherwise here: trust, perLevel, every",
+    "aphid": { "way": ["strokes", "Real ants stroke aphids with their feelers, and are given honeydew for it"], "size": ["small", "It is"] },
+    "housefly": { "way": ["feeds", "Sweet things, and meat even more"], "size": ["small", "As the workbook has it"] },
+    "stag-beetle": { "way": ["feeds", "Sap, and rotten leaves"], "size": ["large", "As the workbook has it"] },
+    "jumping-spider": { "way": ["feeds", "Flies and meat. She may take whoever brings it for prey"], "size": ["large", "As the workbook has it"] },
+    "wolf-spider": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
+    "cane-spider": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
+    "ant-mimic": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it: it goes by the group, and a spider is large"] },
+    "black-widow": { "way": ["knockout", "Step 9"], "size": ["large", "As the workbook has it"] },
+    "earthworm": { "way": ["never", "A worm knows nobody"], "size": ["large", "That is all the same"] }
+  },
+
+  "meal": {
+    "says": "One meal, from when she puts her head forward until it has had enough",
+    "worth": [100, "points of trust for a drop of what it likes best, and for being stroked"],
+    "least": [0.5, "of that for what it only just eats. In between it goes by how gladly it eats it"],
+    "most": [2, "times as much at the most for a meal that is bigger than a drop"],
+    "drop": [20, "points of food out of her crop"],
+    "takes": [2.5, "s it takes over it"],
+    "fright": [1.5, "s. When it took fright because of her so shortly before a meal, or within it, that meal has gone wrong"],
+    "peace": [120, "s. For so long after she or somebody who goes with her has bitten it, it takes nothing from her"],
+    "again": [10, "s. Whoever bites it again and again within so long has made one mistake and not many"]
+  },
+
+  "forgets": {
+    "says": "Whom nobody sees to forgets, wherever she has gone meanwhile. Minutes are the world's own",
+    "after": [10, "min without a meal, and then it begins"],
+    "each": [2, "min for as much as one meal is worth"]
+  },
+
+  "bonus": {
+    "says": "What it is worth how well it went. Points are dealt by lot among the stats its species has",
+    "most": [0.5, "of its level in the wild, when every meal went well"],
+    "earned": [50, "levels at the most that it gains with her"]
+  },
+
+  "names": {
+    "says": "What it could be called, until she says something else. No two of hers are called alike as long as there are others left",
+    "aphid": ["Dew", "Pearl", "Clover", "Pip", "Honey", "Moss", "Bean", "Mint", "Drop", "Sprig", "Poppy", "Sugar"],
+    "housefly": ["Buzz", "Zip", "Dart", "Hum", "Whirr", "Flick", "Breeze", "Fidget", "Dizzy", "Jet", "Loop", "Whisk"],
+    "stag-beetle": ["Bruno", "Oak", "Tank", "Boulder", "Knight", "Koa", "Anvil", "Bark", "Rumble", "Stag", "Shield", "Timber"],
+    "jumping-spider": ["Hopper", "Pounce", "Velvet", "Spring", "Marble", "Jade", "Skip", "Ember", "Dancer", "Onyx", "Tango", "Leap"]
+  }
+}

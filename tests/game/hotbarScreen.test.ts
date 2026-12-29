@@ -14,7 +14,7 @@ import { grownLife } from '../../src/game/life/life';
 import { MineBox } from '../../src/game/mine';
 import { SettingsBox } from '../../src/game/settings';
 
-const NOTHING: Before = { repose: 'up', foe: false, holds: false, flying: false, eat: null, eatDim: false, eatStore: false, grab: 'none', cuts: false, stores: false };
+const NOTHING: Before = { repose: 'up', caught: false, foe: false, holds: false, flying: false, eat: null, eatDim: false, eatStore: false, grab: 'none', cuts: false, stores: false };
 const says = (more: Partial<Before>): string[] => {
   const { main, other } = leadOf({ ...NOTHING, ...more });
   return [main, ...(other === null ? [] : [other])].map((c) => c.verb + (c.dim ? '?' : ''));
@@ -39,6 +39,9 @@ describe('what the big button does, and the pill beside it', () => {
   });
   it('leaves out what would come to nothing, unless there is nothing else', () => {
     expect([says({ eat: 'eat', eatDim: true, grab: 'ready' }), says({ eat: 'eat', grab: 'heavy' }), says({ eat: 'eat', eatDim: true }), says({ grab: 'heavy' })]).toEqual([['grab'], ['eat'], ['eat?'], ['grab?']]);
+  });
+  it('struggles with a web that holds her fast, whoever is before her, and the pill bites through it once her jaws are empty', () => {
+    expect([says({ caught: true }), says({ caught: true, foe: true, eat: 'eat' }), says({ caught: true, grab: 'ready' }), says({ caught: true, grab: 'full' })]).toEqual([['struggle', 'bite'], ['struggle', 'bite'], ['struggle', 'bite'], ['struggle', 'drop']]);
   });
   it('gets her up first of all, and lying there lets her go on to sleep', () => {
     expect([says({ repose: 'rest', eat: 'eat' }), says({ repose: 'sleep', grab: 'ready' })]).toEqual([['wake', 'sleep'], ['wake']]);

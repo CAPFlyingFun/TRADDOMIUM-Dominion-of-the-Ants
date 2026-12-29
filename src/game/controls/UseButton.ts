@@ -98,9 +98,9 @@ export class UseButton {
     element.setAttribute('aria-label', now.word);
   }
 
-  /** For as long as there is something else to be done with what is before her: this instead of what it is for. */
-  lend(chance: Chance): void {
-    const { element } = this, shown = `${chance.verb} ${chance.dim} ${chance.store}`;
+  /** For as long as there is something else to be done with what is before her: this instead of what it is for. `along`: how far that has come, 0..1, if it takes more than one go. */
+  lend(chance: Chance, along = 0): void {
+    const { element } = this, ring = Math.round(STEPS * along), shown = `${chance.verb} ${chance.dim} ${chance.store} ${ring}`;
     if (shown === this.shown) return;
     this.shown = shown;
     // Whatever comes after that is put on anew.
@@ -112,7 +112,8 @@ export class UseButton {
     element.dataset.state = chance.dim ? 'far' : 'ready';
     this.icon.innerHTML = pictureOf(chance);
     this.word.textContent = WORDS[chance.verb];
-    this.ring.classList.add('is-empty');
+    this.ring.style.setProperty('--left', `${(100 - (100 * ring) / STEPS).toFixed(1)}px`);
+    this.ring.classList.toggle('is-empty', ring === 0);
     this.bar.hidden = this.wait.hidden = true;
     this.why.innerHTML = '';
     element.setAttribute('aria-label', labelOf(chance));

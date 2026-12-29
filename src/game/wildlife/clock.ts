@@ -6,6 +6,7 @@
  *   HUNGER   goes up evenly, as fast as that kind gets hungry again (`habits.ts`). From a certain hunger on it looks for food, if it is about at that hour: by day, by night, at dusk or always, as the workbook says
  *   HUNTS    the more there is in its square of what it eats, and the more gladly it eats that, the likelier it finds something, and by lot what and whom. Whoever was eaten isn't there for anybody until its kind's time has come again (`wait` in
  *            `data/creatures.json`), and how soon the other one is hungry again goes by how big that was. Sap, nectar, litter and what lies there dead never run out
+ *   WEBS     whoever hunts with a web stays in it, and what runs into that is hers by day and by night. She eats it when she is hungry, and what comes meanwhile she wraps: it hangs there (`keeps`) until she is hungry again
  *   BLOCKS   some hours of a square are worked out at once, and played from some hours before that, for the meals of the last hours count. Where one block gives way to the next, some of them are at something else by it. Nobody can see that, for
  *            whoever is awake isn't asked any more
  *
@@ -50,6 +51,8 @@ export interface Told {
   readonly at: WorldPoint;
   /** 0 full .. 1 starving. Of one that eats: as it will be when it is done. */
   readonly hunger: number;
+  /** What hangs in her web, wrapped, for later: animals by name, or a word (`ant`: one of nobody's nest). They aren't there for anybody else any more. Left out: nothing does, or it has none. */
+  readonly keeps?: readonly string[];
 }
 
 /** What of the world's settings goes into it: how many there are of whom, how long a day lasts and how soon somebody new comes. */
@@ -66,6 +69,7 @@ export interface ClockNumbers {
   readonly grazes: number;
   readonly rests: number;
   readonly grows: Readonly<Record<FoodWord, number>>;
+  readonly web: { readonly ground: number; readonly ants: number; readonly keeps: number; readonly lasts: number };
   readonly light: { readonly dawn: readonly [number, number]; readonly dusk: readonly [number, number] };
 }
 
@@ -101,6 +105,8 @@ interface Diet {
   /** m² it goes over at a time, and cm it goes from its home. */
   readonly ground: number;
   readonly roams: number;
+  /** It hunts with a web, and stays in that. */
+  readonly web: boolean;
 }
 
 /** All of a kind who live in a square. */
@@ -127,6 +133,14 @@ interface Moment {
   readonly doing: Doing;
   readonly on: string | null;
   readonly hunger: number;
+  readonly keeps?: readonly string[];
+}
+
+/** Something that hangs in a web, how much of her hunger it takes away, and since which slot it has. */
+interface Kept {
+  readonly what: string;
+  readonly fills: number;
+  readonly slot: number;
 }
 
 /** A block of slots, played. */
@@ -143,14 +157,16 @@ interface Hunter {
   readonly name: string;
   readonly own: number;
   readonly moments: Moment[];
+  /** In her web, what hangs there longest first. */
+  readonly larder: Kept[];
   hunger: number;
   turn: number;
 }
 
 /** The numbers as they are in the data. */
 export const CLOCK = plain(clock) as ClockNumbers;
-/** What never runs out. */
-const WORDS = Object.keys(CLOCK.grows) as readonly FoodWord[];
+/** What never runs out. And an ant that comes by, of nobody's nest: only a web catches those here. */
+const WORDS = Object.keys(CLOCK.grows) as readonly FoodWord[], ANT = 'ant';
 
 /** The questions, and their salt: the next free one after `cast.ts`. THEY STAND FOR GOOD: with others everybody would have been somewhere else. */
 const SALT = 0x6_1d20, ASK = Object.freeze({ begins: 0, turn: 1, rests: 2, finds: 3, what: 4, whom: 5, x: 6, z: 7, hour: 8 });
@@ -281,16 +297,17 @@ export class Clockwork {
 
   /** What a kind lives on, of all that there is in this world. Null: nobody has said what it is like. */
   private dietOf(kind: Kind, key: CreatureKey): Diet | null {
-    const { diets, slot, numbers: { grazes }, options: { wildlife, habits = habitsFor } } = this, known = diets.get(kind), h = known === undefined ? habits(key) : null;
+    const { diets, slot, numbers: { grazes, web }, options: { wildlife, habits = habitsFor } } = this, known = diets.get(kind), h = known === undefined ? habits(key) : null;
     if (known !== undefined) return known;
     if (h === null) {
       diets.set(kind, null);
       return null;
     }
-    const { hunger: { lasts, seeks }, territory: { roams } } = h, foods: Food[] = [];
+    const { hunger: { lasts, seeks }, territory: { roams } } = h, spins = h.hunts === 'web', foods: Food[] = [];
     for (const o of wildlife.kinds) if (o.game !== null && likes(h, o.game) > 0) foods.push({ kind: o, word: o.game, gladly: likes(h, o.game), fills: fillOf(h, o.game) });
     for (const word of WORDS) if (likes(h, word) > 0) foods.push({ kind: null, word, gladly: likes(h, word), fills: grazes });
-    const diet = { foods, hunts: foods.some((f) => f.kind !== null), rises: slot / (lasts * MINUTE), seeks, ground: ROUND * (roams / 100) * (roams / 100), roams };
+    if (spins && likes(h, ANT) > 0) foods.push({ kind: null, word: ANT, gladly: likes(h, ANT), fills: fillOf(h, ANT) });
+    const diet = { foods, hunts: spins || foods.some((f) => f.kind !== null), rises: slot / (lasts * MINUTE), seeks, ground: spins ? web.ground : ROUND * (roams / 100) * (roams / 100), roams: spins ? 0 : roams, web: spins };
     diets.set(kind, diet);
     return diet;
   }
@@ -305,10 +322,10 @@ export class Clockwork {
 
   private tells(square: Square, folk: Folk, i: number, name: string, worldMs: number): Told {
     const block = this.blockOf(worldMs), goneBy = worldMs / this.slot, slot = Math.floor(goneBy), own = ownOf(folk, i);
-    const { doing, on, hunger } = folk.diet?.hunts === true ? this.play(square, block).moments.get(name)![slot - block * this.numbers.block] : this.alone(folk, own, block, slot);
+    const { doing, on, hunger, keeps = [] } = folk.diet?.hunts === true ? this.play(square, block).moments.get(name)![slot - block * this.numbers.block] : this.alone(folk, own, block, slot);
     // It gets hungrier all the while, but not over a meal.
     const now = doing === 'eats' ? hunger : Math.min(1, hunger + (goneBy - slot) * (folk.diet?.rises ?? 0));
-    return { name, doing, on, at: this.placeOf(square, folk, i, own, slot, doing), hunger: now };
+    return { name, doing, on, at: this.placeOf(square, folk, i, own, slot, doing), hunger: now, ...(keeps.length === 0 ? {} : { keeps }) };
   }
 
   /** What one is at through a slot, so hungry as it is when that begins. `there`: how many there are of a kind just then. `takes`: it has caught one of them, and that is called so. */
@@ -326,6 +343,18 @@ export class Clockwork {
     return { doing: on === null ? 'hunts' : 'eats', on, hunger: left };
   }
 
+  /** The same for one who hunts with a web. Whatever has run into it in this slot is hers, hungry or not. What hangs there longest she eats first. */
+  private waits(own: number, slot: number, hunger: number, { kind, diet }: Hunter['folk'], larder: Kept[], there: (kind: Kind) => number, takes: (kind: Kind, go: number) => string): Moment {
+    const { rests, light, web: { keeps: most, lasts } } = this.numbers, go = slot * GOES, hungry = hunger >= diet.seeks;
+    while (larder.length > 0 && slot - larder[0].slot >= lasts) larder.shift();
+    const food = hungry || larder.length < most ? this.finds(own, go, diet, there) : null;
+    if (food !== null) larder.push({ what: food.kind === null ? food.word : takes(food.kind, go), fills: food.fills, slot });
+    const meal = hungry ? larder.shift() : undefined, keeps = larder.map(({ what }) => what);
+    if (meal !== undefined) return { doing: 'eats', on: meal.what, hunger: Math.max(0, hunger - meal.fills), keeps };
+    const sits = !isAbout(kind.about, lightAt(this.hourOf(slot), light)) || stableHash(own, slot, SALT + ASK.rests) < rests;
+    return { doing: hungry ? 'hunts' : sits ? 'rests' : 'about', on: null, hunger, keeps };
+  }
+
   /** The hour of the game's day in the middle of a slot. Where a day lasts no longer than a few slots that would be the same one every time, and it is by lot. */
   private hourOf(slot: number): number {
     const settings = this.fresh();
@@ -334,7 +363,7 @@ export class Clockwork {
 
   /** What it finds when it goes over its ground once, or null: nothing. */
   private finds(own: number, go: number, { foods, ground }: Diet, there: (kind: Kind) => number): Food | null {
-    const { grows, least } = this.numbers, worth = ({ kind, word, gladly }: Food): number => gladly * (kind === null ? Math.max(least, ground) * grows[word as FoodWord] : (ground * there(kind)) / SQUARE);
+    const { grows, least, web } = this.numbers, worth = ({ kind, word, gladly }: Food): number => gladly * (word === ANT ? ground * web.ants : kind === null ? Math.max(least, ground) * grows[word as FoodWord] : (ground * there(kind)) / SQUARE);
     let all = 0;
     for (const f of foods) all += worth(f);
     // The more there is of it the likelier it finds something, but never for certain.
@@ -378,7 +407,7 @@ export class Clockwork {
       if (folk.diet?.hunts !== true) continue;
       for (let i = 0; i < folk.many; i += 1) {
         const own = ownOf(folk, i);
-        hunters.push({ folk: folk as Hunter['folk'], i, name: nameIn(square, folk, i), own, moments: [], hunger: stableHash(own, block, SALT + ASK.begins), turn: 0 });
+        hunters.push({ folk: folk as Hunter['folk'], i, name: nameIn(square, folk, i), own, moments: [], larder: [], hunger: stableHash(own, block, SALT + ASK.begins), turn: 0 });
       }
     }
     if (hunters.length === 0) return NOBODY;
@@ -406,7 +435,9 @@ export class Clockwork {
           return name;
         };
         // Somebody has eaten it. Whoever sits there next has only just come, so hungry as it falls.
-        const isGone = away.get(folk.kind)?.gone.has(self) === true, m: Moment = isGone ? { doing: 'about', on: null, hunger: stableHash(own, slot, SALT + ASK.begins) } : this.through(own, slot, h.hunger, folk, there, takes);
+        const isGone = away.get(folk.kind)?.gone.has(self) === true;
+        if (isGone) h.larder.length = 0;
+        const m: Moment = isGone ? { doing: 'about', on: null, hunger: stableHash(own, slot, SALT + ASK.begins) } : folk.diet.web ? this.waits(own, slot, h.hunger, folk, h.larder, there, takes) : this.through(own, slot, h.hunger, folk, there, takes);
         if (slot >= first) h.moments.push(m);
         h.hunger = Math.min(1, m.hunger + folk.diet.rises);
       }

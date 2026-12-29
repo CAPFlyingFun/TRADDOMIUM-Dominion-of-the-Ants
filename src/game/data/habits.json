@@ -436,7 +436,7 @@
         "warns": [false, "She draws back into her corner"],
         "fights": [0.4, "0 to 1. So likely she fights back when she is bitten"],
         "runs": [0.6, "0 to 1. And so likely she gets away instead, whole as she is"],
-        "hurt": [0.6, "of her health. With so little left she gets away"],
+        "hurt": [0.45, "of her health. With so little left she gets away"],
         "crowd": [2, "times what she counts for herself. When those round her count for more they drive her off"],
         "rounds": [3, "cm. Whoever is this near to her is round her"]
       },

@@ -71,6 +71,14 @@ export interface FightOptions {
   readonly fighters?: Fighters | null;
 }
 
+/** Something that holds HER and that her jaws can go for when nobody is before her: a thread of a spider's web, or the silk round her (`webs/`). */
+export interface Snag {
+  /** x = wx, y = height, z = wz. */
+  readonly at: Vec3;
+  /** So many points of a bite. */
+  readonly bites: (points: number) => void;
+}
+
 export interface FightFrame {
   readonly body: AntBody;
   readonly view: AntView;
@@ -79,6 +87,8 @@ export interface FightFrame {
   readonly dt: number;
   /** She can do nothing just now. */
   readonly idle: boolean;
+  /** What holds her in a web, for jaws that are there, or null: nothing does. */
+  readonly snag?: (jaws: Vec3) => Snag | null;
 }
 
 /** What the screen shows of the one she fights. */
@@ -159,6 +169,8 @@ export class Fight {
   /** Round the spot her jaws are for. */
   readonly ring = new AimRing(TINT.foe);
   private spot: Touch | null = null;
+  /** With nobody before her: there is a thread there, or silk. */
+  private snags = false;
   /** Where that is, on its skin. */
   private readonly marked = v3();
   /** What her jaws are at, for `AntView.work`, or null. */
@@ -252,9 +264,9 @@ export class Fight {
     return foe !== null && foe.prey.mood !== 'dead' && foe.prey.unhurt < FIGHT.busy;
   }
 
-  /** She has one before her, holds on to one, or has only just bitten one: the big button is for that, and for nothing else that lies about. */
+  /** She has one before her, or a thread to bite through, holds on to one, or has only just bitten one: the big button is for that, and for nothing else that lies about. */
   get targets(): boolean {
-    return this.spot !== null || this.hangs || this.fought < CALMS;
+    return this.spot !== null || this.snags || this.hangs || this.fought < CALMS;
   }
 
   /** She holds on to it. */
@@ -348,7 +360,7 @@ export class Fight {
   }
 
   /** Once a frame, before the insects move. Returns what there is to say, or ''. */
-  update({ body, view, length, dt, idle }: FightFrame): string {
+  update({ body, view, length, dt, idle, snag: held }: FightFrame): string {
     const { holds, quarry, options: { link: { me } } } = this, { abilities } = cockpit;
     this.her = body;
     this.snap += dt;
@@ -369,8 +381,11 @@ export class Fight {
     const before = idle ? null : alive(quarry.touch(world(this.mouth.x, this.mouth.z), this.mouth.y, FIGHT.aims, only));
     const touch = idle ? null : before !== null && before.gap < reach ? before : alive(quarry.touch(body.at, body.height, reach));
     this.since = hold !== undefined || touch !== null || this.busy || (before !== null && this.isBefore(body, before)) ? 0 : this.since + dt;
+    // With nobody in reach of her jaws they are for whatever holds her.
+    const snag = idle || touch !== null || hold !== undefined ? null : held?.(this.mouth) ?? null;
+    this.snags = snag !== null;
     const shown = !idle && this.since < LINGERS, near = touch !== null || hold !== undefined;
-    abilities.offer('bite', shown, near);
+    abilities.offer('bite', shown || snag !== null, near || snag !== null);
     abilities.offer('grip', shown, near && !this.dazed.has(me));
     // Hanging on it she is at it.
     this.spot = hold !== undefined ? null : touch ?? (before !== null && this.isBefore(body, before) ? before : null);
@@ -382,7 +397,8 @@ export class Fight {
     } else {
       this.grips(body, touch, reach);
       const bite = abilities.wish('bite');
-      if (bite === 'does') this.bites(body, holds.at(me) ?? touch);
+      if (bite === 'does' && snag !== null) this.nips(body, snag);
+      else if (bite === 'does') this.bites(body, holds.at(me) ?? touch);
       else if (bite === 'fails' && abilities.why('bite') === 'tired') this.said = holds.at(me) === undefined ? NO_GRIP.tired : 'Too tired to bite. You can still hold on';
     }
     this.step(dt, body);
@@ -392,7 +408,7 @@ export class Fight {
       // It is dead, or gone.
       abilities.ends('grip');
     }
-    this.gnaw(length, touch);
+    this.gnaw(length, touch, snag);
     this.tell();
     const { said } = this;
     this.said = '';
@@ -487,6 +503,16 @@ export class Fight {
     this.wound(foe, this.last.points, spot.place, me);
   }
 
+  /** Her jaws shut on what holds her. That is nobody's business but the web's. */
+  private nips(body: AntBody, { at, bites }: Snag): void {
+    this.snap = 0;
+    this.bit = true;
+    cockpit.abilities.did('bite');
+    copy(this.bite, at);
+    spend(body, ABILITIES.bite.stamina ?? 0);
+    bites(biteOf(body));
+  }
+
   /** Her bite, or that of somebody who helps her. When nothing is left of it the host is told, whoever did the last one, and says what that was worth to her (`merit/`). */
   private wound(foe: Foe, points: number, place: number, who: string): void {
     const { prey } = foe;
@@ -521,6 +547,13 @@ export class Fight {
     body.repose = 'up';
     tossed(body);
     if (who === me) this.thrown = AGAIN;
+  }
+
+  /** A spider has thrown silk round her: she can't hold on to anything any more, and not again for a moment. */
+  wrapped(who: string): void {
+    if (this.holds.at(who) === undefined) return;
+    this.comesOff(who, 'Silk round you! You had to let go');
+    this.dazed.set(who, GRIP.dazed);
   }
 
   /** The animal her jaws are in, and the one she stands on, by name, or null. */
@@ -654,13 +687,15 @@ export class Fight {
   }
 
   /** Her head goes to it and her jaws open and shut: on what she holds on to, on what she bites, and wide open while she tries to take hold. */
-  private gnaw(length: number, touch: Touch | null): void {
+  private gnaw(length: number, touch: Touch | null, snag: Snag | null): void {
     const { abilities } = cockpit, { every, bite } = this, hangs = this.hangs, takes = abilities.is('grip', 'holding'), { down, near, left } = abilities.now('bite'), again = down && near && left < OPENS;
     if (!hangs && !takes && !again && this.snap > STAYS) {
       this.work = null;
       return;
     }
     if (!hangs && (takes || again) && touch !== null && this.quarry.seatOf(touch.id, touch.place, seat)) copy(bite, seat.at);
+    // She dangles, and it with her.
+    else if (snag !== null) copy(bite, snag.at);
     const at = hangs || takes || again || this.bit, open = takes ? 1 : again ? 1 - left / OPENS : Math.max(0, 1 - (this.snap / every) * 5);
     if (at) {
       const { lx, lz } = toLocal(world(bite.x, bite.z));

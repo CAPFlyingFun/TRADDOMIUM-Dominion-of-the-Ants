@@ -16,7 +16,7 @@
  * Pure.
  */
 import type { Load, Place } from '../ground/load';
-import type { AimAt } from '../orders/contract';
+import type { AimAt, AimSort } from '../orders/contract';
 import type { Vec3 } from '../vec';
 
 /**
@@ -25,8 +25,9 @@ import type { Vec3 } from '../vec';
 export const STANCES = ['friend', 'neutral', 'foe', 'use', 'water', 'asleep'] as const;
 export type Stance = (typeof STANCES)[number];
 
-/** Something that can be pointed at, and what this phone knows of it. */
-export interface Target extends AimAt {
+/** Something that can be pointed at, and what this phone knows of it. A spider's web is nothing an order can be about: for those it is the spot it hangs at (`forOrders`). */
+export interface Target extends Omit<AimAt, 'sort'> {
+  readonly sort: AimSort | 'web';
   /** How far round its middle it goes, cm. */
   readonly round: number;
   /** Why nobody can attack it, or bring it home, in words, or ''. */

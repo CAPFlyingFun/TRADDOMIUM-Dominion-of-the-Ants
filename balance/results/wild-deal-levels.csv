@@ -39,6 +39,11 @@ easy,ant-mimic,51,90,15,15.18
 easy,ant-mimic,91,110,5,5.07
 easy,ant-mimic,111,130,3,2.99
 easy,ant-mimic,131,150,2,1.94
+easy,black-widow,1,50,75,75.01
+easy,black-widow,51,90,15,15.09
+easy,black-widow,91,110,5,5
+easy,black-widow,111,130,3,3.02
+easy,black-widow,131,150,2,1.88
 middling,aphid,1,50,60,60.14
 middling,aphid,51,90,20,19.97
 middling,aphid,91,110,8,7.89
@@ -79,6 +84,11 @@ middling,ant-mimic,51,90,20,19.74
 middling,ant-mimic,91,110,8,8.2
 middling,ant-mimic,111,130,7,7.13
 middling,ant-mimic,131,150,5,4.77
+middling,black-widow,1,50,60,60.12
+middling,black-widow,51,90,20,20.01
+middling,black-widow,91,110,8,7.72
+middling,black-widow,111,130,7,6.98
+middling,black-widow,131,150,5,5.17
 hard,aphid,1,50,45,45.11
 hard,aphid,51,90,22,21.8
 hard,aphid,91,110,12,11.98
@@ -119,6 +129,11 @@ hard,ant-mimic,51,90,22,22.18
 hard,ant-mimic,91,110,12,12.22
 hard,ant-mimic,111,130,11,10.64
 hard,ant-mimic,131,150,10,10.1
+hard,black-widow,1,50,45,45.6
+hard,black-widow,51,90,22,21.47
+hard,black-widow,91,110,12,11.77
+hard,black-widow,111,130,11,11.39
+hard,black-widow,131,150,10,9.77
 alike,aphid,1,150,100,100
 alike,earthworm,1,150,100,100
 alike,housefly,1,150,100,100
@@ -127,6 +142,7 @@ alike,stag-beetle,1,150,100,100
 alike,wolf-spider,1,150,100,100
 alike,cane-spider,1,150,100,100
 alike,ant-mimic,1,150,100,100
+alike,black-widow,1,150,100,100
 mirror,aphid,1,20,5,4.99
 mirror,aphid,21,40,7,7.07
 mirror,aphid,41,60,8,8.03
@@ -167,3 +183,8 @@ mirror,ant-mimic,21,40,7,6.99
 mirror,ant-mimic,41,60,8,8.03
 mirror,ant-mimic,61,100,20,19.91
 mirror,ant-mimic,101,150,60,59.91
+mirror,black-widow,1,20,5,5.09
+mirror,black-widow,21,40,7,7.01
+mirror,black-widow,41,60,8,7.96
+mirror,black-widow,61,100,20,20.23
+mirror,black-widow,101,150,60,59.72

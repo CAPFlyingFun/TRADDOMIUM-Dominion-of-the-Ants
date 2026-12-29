@@ -16,6 +16,11 @@ import { whyNot, whyNotShe } from './rules';
 
 /** What the crosshair is on, and what this phone knows of it that the host doesn't (`aim/contract.ts`). */
 export type Aimed = Target;
+/** What an order can be about: a web is the spot it hangs at. */
+const asAim = (aim: Pick<Target, 'sort' | 'name' | 'title' | 'at'>): AimAt => {
+  const { sort, name, title, at } = aim;
+  return sort === 'web' ? { sort: 'spot', name: '', title: '', at } : { sort, name, title, at };
+};
 
 /** Somebody who might hear her. */
 export interface Near {
@@ -123,7 +128,7 @@ export class Signals {
     if (what === 'help') return this.noHelp;
     const order = (what in ORDERS.orders ? what : undefined) as OrderId | undefined, { target: aim } = this;
     if (order !== undefined) {
-      const no = whyNot({ order, ...(aim === null ? {} : { aim }) });
+      const no = whyNot({ order, ...(aim === null ? {} : { aim: asAim(aim) }) });
       if (no !== '') return no;
       if (order === 'attack' && aim !== null && aim.foe !== '') return aim.foe;
       if (order === 'mine' && this.noMine !== '') return this.noMine;
@@ -152,7 +157,7 @@ export class Signals {
     const { sort, name, title, at } = target;
     if (order === 'move') return { aim: { sort: 'spot', name: '', title: '', at } };
     if (order === 'gather' && ((sort !== 'food' && sort !== 'thing') || target.food !== '')) return {};
-    return { aim: { sort, name, title, at } };
+    return { aim: asAim({ sort, name, title, at }) };
   }
 
   take(): readonly Command[] {

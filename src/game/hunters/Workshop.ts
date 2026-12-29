@@ -9,11 +9,13 @@ import type * as THREE from 'three';
 import { beetleShapes } from './beetle/body';
 import { beetleDots, LOOK as SHELL } from './beetle/skin';
 import { caneShapes, LOOK as CANE } from './cane/body';
+import { cellarShapes, LOOK as CELLAR } from './cellar/body';
 import type { BodyKey } from './contract';
 import type { SkinDots } from './dots';
 import { jumpingShapes } from './jumping/body';
 import { KINDS } from './kinds';
 import { LOOK as MIMIC, mimicShapes } from './mimic/body';
+import { LOOK as ORB, orbShapes } from './orb/body';
 import { standing, type Rig } from './rig';
 import { Cloth, Skins, type SkinLook } from './skin';
 import { FURRY, spiderDots } from './spider/fur';
@@ -38,6 +40,8 @@ const MAKES: Readonly<Record<BodyKey, { readonly shapes: (rest: Rig) => Steps<TH
   'cane-spider': { shapes: caneShapes, cloth: 'fur', look: CANE },
   'ant-mimic': { shapes: mimicShapes, cloth: 'fur', look: MIMIC },
   'black-widow': { shapes: widowShapes, cloth: 'fur', look: WIDOW },
+  'orb-weaver': { shapes: orbShapes, cloth: 'fur', look: ORB },
+  'cellar-spider': { shapes: cellarShapes, cloth: 'fur', look: CELLAR },
 };
 
 /** All the shapes of one kind, on its joints as it stands: the finest first (`HUNTER_LOOK.dots`). */

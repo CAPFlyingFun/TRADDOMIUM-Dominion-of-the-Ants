@@ -23,7 +23,7 @@ import { fillBy, habitsNamed, isAbout, isAnt, likes, MEALS, type Habits } from '
 import { clamp } from '../acts';
 import type { Act, HunterKey, Moved, Zone } from '../contract';
 import { chanceOf, daresAll, daresOf } from './chance';
-import type { Around, Blow, Doing, HunterSeat, Somebody, Threat } from './contract';
+import type { Around, Blow, Doing, HunterSeat, Lodge, Somebody, Threat } from './contract';
 import { attackIn, hardestOf, strengthOf, type Attack, type AttackId, type Make, type MindNumbers } from './numbers';
 import { Tread, wrap } from './Tread';
 
@@ -86,6 +86,15 @@ export interface Carried {
   readonly length: number;
 }
 
+/** Silk that is on its way to somebody: to whom, and how far it has got, 0..1. */
+export interface Spun {
+  readonly who: Somebody;
+  readonly far: number;
+}
+
+/** How one is on her way through her web to whoever she is after: she comes, or has stopped and listens. */
+export type Nears = 'comes' | 'listens';
+
 type Writes<T> = { -readonly [K in keyof T]: T[K] };
 
 /** No moment of its is longer than this, s: on a slow phone a frame is cut in two. And after a hitch no more goes by for it than so long. */
@@ -111,11 +120,11 @@ const LONG_WALK = 18;
 /** Straight ahead it sees best, and at so many radians from there only as well as at its side. */
 const AHEAD = 1.5;
 /** It does this with its whole body, and no breath comes back meanwhile. */
-const EFFORT: ReadonlySet<Act> = new Set<Act>(['leaps', 'charges', 'darts', 'lunges', 'grabs', 'tosses', 'shakes', 'bites', 'clamps']);
+const EFFORT: ReadonlySet<Act> = new Set<Act>(['leaps', 'charges', 'darts', 'lunges', 'throws', 'grabs', 'tosses', 'shakes', 'bites', 'clamps']);
 /** So wild it is while it does this, 0..1, and otherwise not at all. Always less than what throws somebody off by itself (`FIGHT.throws`): when it throws them it says so (`blows`), and until then whoever sees the sign can let go. */
 const WILD: Readonly<Partial<Record<Act, number>>> = { shakes: 0.45, leaps: 0.4, charges: 0.3, darts: 0.4, lunges: 0.3, grabs: 0.15, tosses: 0.4, bites: 0.15, clamps: 0.15, dies: 0.1 };
 /** While it is at this a bite makes it flinch. */
-const CALM: ReadonlySet<Act> = new Set<Act>(['stands', 'walks', 'watches', 'creeps']);
+const CALM: ReadonlySet<Act> = new Set<Act>(['stands', 'walks', 'watches', 'creeps', 'hangs']);
 
 /** A number for a name, for whatever it does by chance. */
 function seedOf(name: string): number {
@@ -295,6 +304,21 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     return false;
   }
 
+  /** The web it holds on to just now, or null: it is on the ground, or falls. */
+  get web(): Lodge | null {
+    return null;
+  }
+
+  /** How it is on its way through its web to whoever it is after, or null: it isn't on its way. */
+  get nears(): Nears | null {
+    return null;
+  }
+
+  /** The silk it throws at somebody or winds round her just now, or null. */
+  get spins(): Spun | null {
+    return null;
+  }
+
   /** It is hungry enough to look for something to eat. */
   get isHungry(): boolean {
     return this.hunger >= this.habits.hunger.seeks;
@@ -401,7 +425,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
       const dx = who.at.wx - at.wx, dz = who.at.wz - at.wz, far = Math.hypot(dx, dz);
       let k = known.get(who.name);
       if (k === undefined) {
-        if (far > most) continue;
+        if (far > most && !this.hears(who.name)) continue;
         known.set(who.name, k = { who, far, high: 0, off: 0, unseen: Infinity, bit: Infinity, bored: 0, moment: 0, place: who.at, isUnder: false, looks: 0, what: '', likes: 0, isWelcome: true });
       }
       k.who = who;
@@ -434,13 +458,18 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     for (const k of near) if (k.unseen === 0) this.suffers(k, dt);
   }
 
+  /** Does it know of her, wherever she is? */
+  protected hears(_name: string): boolean {
+    return false;
+  }
+
   /** Is she there just now, and not down a hole? */
   protected isThere({ moment, isUnder }: Known): boolean {
     return moment === this.moments && !isUnder;
   }
 
   /** The meeting it is having with her, or a new one: the last is long ago, or there has been none. */
-  private meets(name: string, isSmall = false): Meeting {
+  protected meets(name: string, isSmall = false): Meeting {
     let m = this.met.get(name);
     if (m === undefined || m.ago > this.n.parts) {
       const { own } = this, many = m === undefined ? 0 : m.many + 1, hers = seedOf(name);
@@ -451,7 +480,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
   }
 
   /** It has noticed her. Is she on it, or has she been right at its side for too long? */
-  private suffers(k: Known, dt: number): void {
+  protected suffers(k: Known, dt: number): void {
     const m = this.meets(k.who.name);
     // Whoever comes after it again and again is as bad as one who stays.
     m.near = k.far < this.n.feels * this.size ? m.near + dt : Math.max(0, m.near - dt / 4);
@@ -528,7 +557,7 @@ export abstract class Mind<N extends MindNumbers = MindNumbers> {
     return spirit >= fights && spirit < fights + runs;
   }
 
-  private sees({ who, far, off, bit }: Known): boolean {
+  protected sees({ who, far, off, bit }: Known): boolean {
     const { n: { sees, aside, still, dark, feels }, around: { light } } = this;
     if (far < feels || who.hangsOn === this.seat.name || who.standsOn === this.seat.name) return true;
     if (this.seat.eager === true) return far < sees;

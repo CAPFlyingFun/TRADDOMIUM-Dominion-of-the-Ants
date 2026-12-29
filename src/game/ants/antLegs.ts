@@ -137,6 +137,9 @@ export interface Stride {
   /** In the air without wings: 0 half folded, as in flight .. 1 spread wide to catch the air. And 1 stretched out for whatever is coming. */
   spread: number;
   ready: number;
+  /** In the air, and something holds her there: how hard they row, 0..1, and how many strokes so far. */
+  kick: number;
+  strokes: number;
   /** The body has risen this much: feet reach down to stay where they are. */
   risen: number;
   /** The longest half-stride any foot takes. */
@@ -146,6 +149,8 @@ export interface Stride {
 /** Falling, a leg is stretched out to this share of its length, this far above level, radians. */
 const STRETCH = 0.94;
 const RAISED = 0.2;
+/** Rowing, a foot goes that far, a share of its leg. */
+const ROWS = 0.55;
 
 const foot = new THREE.Vector3();
 const toes = new THREE.Quaternion();
@@ -180,9 +185,16 @@ export function stepLegs(legs: readonly Leg[], s: Stride, grip: Grip | null = nu
       const long = (upper.length() + lower.length()) * STRETCH;
       const wide = s.spread * (1 - s.ready), down = s.spread * s.ready, tucked = 1 - s.spread;
       const tall = root.y - rest.y;
-      const x = tucked * (root.x + (rest.x - root.x) * 0.62) + wide * (root.x + ((rest.x - root.x) / out) * long * Math.cos(RAISED)) + down * rest.x;
-      const y = tucked * root.y * 0.42 + wide * (root.y + long * Math.sin(RAISED)) + down * (rest.y - tall * 0.22);
-      const z = tucked * (rest.z * 0.75 - s.most * 1.1) + wide * (root.z + ((rest.z - root.z) / out) * long * Math.cos(RAISED)) + down * (rest.z + s.most * 0.25);
+      let x = tucked * (root.x + (rest.x - root.x) * 0.62) + wide * (root.x + ((rest.x - root.x) / out) * long * Math.cos(RAISED)) + down * rest.x;
+      let y = tucked * root.y * 0.42 + wide * (root.y + long * Math.sin(RAISED)) + down * (rest.y - tall * 0.22);
+      let z = tucked * (rest.z * 0.75 - s.most * 1.1) + wide * (root.z + ((rest.z - root.z) / out) * long * Math.cos(RAISED)) + down * (rest.z + s.most * 0.25);
+      if (s.kick > 0) {
+        // Each by itself, no two at one time: in to her body, down, and out again.
+        const turn = (s.strokes * (1 + 0.13 * i) + 0.37 * i) * Math.PI * 2, by = s.kick * long * ROWS, inward = 0.5 - 0.5 * Math.cos(turn);
+        x -= ((rest.x - root.x) / out) * by * inward;
+        y -= by * (0.9 * inward + 0.35 * Math.sin(turn));
+        z += by * 0.8 * Math.sin(turn);
+      }
       foot.x += (x - foot.x) * s.air;
       foot.y += (y - foot.y) * s.air;
       foot.z += (z - foot.z) * s.air;

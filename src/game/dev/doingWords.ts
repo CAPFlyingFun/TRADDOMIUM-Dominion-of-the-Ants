@@ -41,6 +41,8 @@ const oneOf = (key: CreatureKey): string => {
 export function whomWords(name: string, me: string): string {
   if (name === me) return 'you';
   if (isFood(name)) return FOODS[name];
+  // One of nobody's nest, in a web (`wildlife/clock.ts`).
+  if (name === 'ant') return 'an ant';
   const guard = guardPartsOf(name), species = insectParts(name)?.species ?? '';
   if (guard !== null) return guard.owner === me ? 'your guardian' : 'a guardian';
   if (matePartsOf(name) !== null) return 'a nestmate';
@@ -65,6 +67,7 @@ const COMES: Readonly<Partial<Record<Act, readonly [string, string]>>> = {
 const ACTS: Readonly<Partial<Record<Act, readonly [string, string]>>> = {
   watches: ['watches *', 'watches'], creeps: ['stalks *', 'stalks'], leaps: ['leaps at *', 'leaps'], bites: ['bites *', 'bites'], charges: ['charges at *', 'charges'], clamps: ['holds * in its jaws', 'clamps its jaws'], tosses: ['tosses * away', 'tosses'], shakes: ['shakes * off', 'shakes itself'],
   grabs: ['grabs *', 'grabs'], darts: ['darts at *', 'darts'], lunges: ['lunges at *', 'lunges'],
+  combs: ['about to throw silk at *', 'about to throw silk'], throws: ['throws silk at *', 'throws silk'], wraps: ['winds silk round *', 'mends the web'], drums: ['about to bite *', 'about to bite'],
   flinches: ['was bitten', 'was bitten'], staggers: ['out of breath', 'out of breath'], dies: ['dies', 'dies'], lies: ['dead', 'dead'], sleeps: ['knocked out', 'knocked out'],
 };
 /** While it only stands or walks: what for. */
@@ -78,6 +81,7 @@ export function hunterWords(species: HunterKey, act: Act, doing: Doing, whom: st
   const does = act === SIGNS[species] ? COMES[RUSHES[species]] : ACTS[act];
   if (does !== undefined) return said(does, whom);
   if (doing !== 'about') return said(DOES[doing], whom);
+  if (act === 'hangs' && whom !== '') return `feels ${whom} in the web`;
   return act === 'walks' ? 'goes about' : 'sits still';
 }
 

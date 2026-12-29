@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { arrange } from '../../src/game/app/arrange';
 import { limitsOf, MOST_WORLDS } from '../../src/game/app/limits';
 import { Roster, type Character } from '../../src/game/app/roster';
-import { hasRoom, readAllRecruited, readRecruited, type Recruited } from '../../src/game/life/recruited';
+import { gainedBy, hasRoom, keptRecruited, levelBy, readAllRecruited, readRecruited, wildLevelOf, type Recruited } from '../../src/game/life/recruited';
 import { Host, type RoomSave } from '../../src/game/net/Host';
 
 beforeEach(() => localStorage.clear());
@@ -54,10 +54,17 @@ describe('a long list', () => {
   });
 });
 
+/** Level 12 in the wild, 4 points on top, and 3 levels she has gained since, two of them spent. */
 const SPIDER = {
-  id: 'o:7', owner: 'p-joshua0001', species: 'jumping-spider', name: 'Hopper', home: 'n:41', steered: 'away', since: 1234,
-  life: { growth: 0.6, level: 12, xp: 40, points: { bite: 3 }, health: 0.5, stamina: 1, food: 0.7, water: 0.2, lived: 900 }, abilities: ['pounce', 'silk-line'],
+  id: 'o:7', owner: 'p-joshua0001', species: 'jumping-spider', name: 'Hopper', home: 'n:41', steered: 'away', since: 1234, born: { seat: 'i:jumping-spider:12.-7.3', generation: 2 }, size: 1.12,
+  points: { wild: { health: 6, bite: 5 }, bonus: { stamina: 3, bite: 1 }, earned: { health: 2 } }, told: { no: 4, by: 'a1', mode: 'assist', duty: 'stay', at: { x: 5, y: 1, z: -3 }, far: 'normal' }, at: { x: 5, y: 1, z: -3 }, until: 9000, gave: 700,
+  life: { growth: 0.6, level: 19, xp: 40, health: 0.5, stamina: 1, food: 0.7, water: 0.2, lived: 900 }, abilities: ['pounce', 'silk-line'],
 } satisfies Recruited;
+/** As games up to v3.0.87 wrote it, and all they kept of one. */
+const old = (raw: unknown): Record<string, unknown> => {
+  const { id, owner, species, name, home, steered, since, life, abilities } = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>, { growth, level, xp, points, health, stamina, food, water, lived } = life as Record<string, unknown>;
+  return { id, owner, species, name, home, steered, since, life: { growth, level, xp, points, health, stamina, food, water, lived }, abilities };
+};
 
 describe('a creature that was won over', () => {
   it('comes out of a save as it went in, whatever she is', () => {
@@ -66,9 +73,33 @@ describe('a creature that was won over', () => {
     expect(readRecruited({ ...SPIDER, steered: 'player' })?.steered).toBe('itself');
   });
 
+  it('keeps three sets of points apart, and none of them has more in it than there can be', () => {
+    expect([wildLevelOf(SPIDER), levelBy(SPIDER.points), gainedBy(SPIDER)]).toEqual([12, 18, 3]);
+    const much = readRecruited({ ...SPIDER, points: { wild: { health: 500 }, bonus: { bite: 500 }, earned: { health: 500, bite: 9 } }, life: { ...SPIDER.life, level: 900 } })!;
+    expect([much.points, much.life.level]).toEqual([{ wild: { health: 149 }, bonus: { bite: 75 }, earned: { health: 50 } }, 275]);
+    // Its level is never lower than its points say.
+    expect(readRecruited({ ...SPIDER, life: { ...SPIDER.life, level: 2 } })?.life.level).toBe(18);
+    expect(readRecruited({ ...SPIDER, points: { wild: { wings: 5, bite: -2 }, bonus: 'x' } })?.points).toEqual({ wild: {}, bonus: {}, earned: {} });
+  });
+
+  it('goes on in an older game and comes back out of it: as strong as it was, though that one doesn’t know which points were which', () => {
+    const written = JSON.parse(JSON.stringify(keptRecruited(SPIDER))) as Record<string, unknown>;
+    expect(readRecruited(written)).toEqual(SPIDER);
+    const back = readRecruited(old(written))!;
+    expect(back).toMatchObject({ id: SPIDER.id, name: SPIDER.name, species: SPIDER.species, points: { wild: { health: 8, stamina: 3, bite: 6 }, bonus: {}, earned: {} }, size: 1, life: { ...SPIDER.life, level: 19 } });
+    // From before there were three.
+    expect(readRecruited({ ...old(SPIDER), life: { ...SPIDER.life, level: 12, points: { bite: 3 } } })).toMatchObject({ points: { wild: { bite: 3 } }, life: { level: 12 } });
+  });
+
+  it('keeps what a newer game has written beside it, unless that is out of all measure', () => {
+    const newer = { ...SPIDER, saddle: { of: 'leaf', worn: 0.2 }, mate: 'o:9' };
+    expect(readRecruited(JSON.parse(JSON.stringify(keptRecruited(readRecruited(newer)!))))).toEqual(newer);
+    expect(readRecruited({ ...newer, mate: 'x'.repeat(5000) })).toEqual(SPIDER);
+  });
+
   it('is none when it makes no sense, and is there once', () => {
     for (const bad of [null, 5, {}, { ...SPIDER, id: 'o:0' }, { ...SPIDER, owner: 'joshua' }, { ...SPIDER, species: '<b>' }]) expect(readRecruited(bad)).toBeNull();
-    expect(readRecruited({ ...SPIDER, home: 'moon', life: { level: -4, health: 7 }, abilities: ['fly', 5, 'X Y'] })).toMatchObject({ home: null, life: { level: 1, health: 1, growth: 1 }, abilities: ['fly'] });
+    expect(readRecruited({ ...SPIDER, home: 'moon', life: { level: -4, health: 7 }, abilities: ['fly', 5, 'X Y'] })).toMatchObject({ home: null, life: { level: 18, health: 1, growth: 1 }, abilities: ['fly'] });
     expect(readAllRecruited([SPIDER, SPIDER, 'x', { ...SPIDER, id: 'o:8' }]).map((r) => r.id)).toEqual(['o:7', 'o:8']);
     expect(readAllRecruited('x')).toEqual([]);
   });
@@ -82,7 +113,7 @@ describe('a creature that was won over', () => {
   it('is kept by the host from one save to the next, though nothing makes one yet', () => {
     const host = new Host(0, { alone: true, saved: { format: 1, at: 5, bornAt: 0, creator: 'p-joshua0001', settings: {}, joined: 1, people: [], things: [], recruited: [SPIDER, { id: 'rubbish' }] } });
     const save = JSON.parse(JSON.stringify(host.save(9))) as RoomSave;
-    expect(save.recruited).toEqual([SPIDER]);
+    expect(readAllRecruited(save.recruited)).toEqual([SPIDER]);
     expect(JSON.parse(JSON.stringify(new Host(9, { alone: true, saved: save }).save(20)))).toMatchObject({ recruited: [SPIDER] });
     // A world without any has no word of it.
     expect(new Host(0, { alone: true, saved: { ...save, recruited: [] } }).save(9)).not.toHaveProperty('recruited');

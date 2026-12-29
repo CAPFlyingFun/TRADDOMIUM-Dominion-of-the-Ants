@@ -489,7 +489,7 @@ export class Hud {
     this.vitals.show(body, f.life.level);
     this.needs.show(f.life, body);
     this.peril.show({ glows: this.mine.now.hurtGlow, signs: this.mine.now.foeSign });
-    this.ails.show(cockpit.perils.ails, this.needs.element.classList.contains('is-wide') ? this.vitals.element : this.needs.element);
+    this.ails.show(cockpit.perils.ails, this.needs.element.classList.contains('is-wide') ? this.vitals.element : this.needs.element, cockpit.web);
     this.growth.show(body.growth, f.life);
     cockpit.grown = body.growth >= 1;
     this.end.show(f.end);
@@ -652,7 +652,7 @@ export class Hud {
         mouth: cockpit.eatDim ? null : cockpit.eat, mouthFrom: cockpit.eatOwn ? 'flask' : 'here', ...(this.hasBar ? { saved: cockpit.reserve !== null } : {}), grabs: cockpit.grabs, carries: cockpit.carries,
         full: cockpit.eatStore, school: this.school !== null, pace: this.mine.now.pace, stamina: body.stamina, repose: body.repose,
         byClimb: top !== null && Math.hypot(top.at.wx - body.at.wx, top.at.wz - body.at.wz) < BY_CLIMB, steep: body.mode === 'surface' && body.up.y < STEEP,
-        canFly: canFly(body), flying: isFlying(body), canBite: bite.shown && bite.near, bites: bite.landed, canGrip: grip.shown && grip.near, grips: grip.landed, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
+        canFly: canFly(body), flying: isFlying(body), caught: cockpit.caught, canBite: bite.shown && bite.near && cockpit.web === null, bites: bite.landed, canGrip: grip.shown && grip.near, grips: grip.landed, canCall: this.calls.can, called: this.calls.called, foe: this.foe !== null, hunts: aims.some((a) => a.sort === 'prey' && a.shape === 'mouth' && !within && a.what !== 'Way out'),
       }, passed);
     }
     this.lesson.show(free, this.school);

@@ -2,7 +2,7 @@
   "hears": { "guardian": 900, "colony": 90 },
   "colony": { "most": 6, "lasts": 240, "strays": 700 },
   "strays": 900,
-  "aim": { "insect": 150, "ant": 90, "player": 150, "thing": 45, "food": 60, "spot": 130, "slack": 20 },
+  "aim": { "insect": 150, "ant": 90, "player": 150, "thing": 45, "food": 60, "spot": 130, "web": 40, "slack": 20 },
   "attack": { "leash": 170, "gives": 1.5 },
   "gather": { "strays": 260, "trips": 3 },
   "stay": { "leash": 60, "apart": 2.6, "near": 1.2 },

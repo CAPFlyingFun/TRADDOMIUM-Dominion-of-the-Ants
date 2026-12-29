@@ -1,25 +1,28 @@
 /**
- * A CREATURE SOMEBODY HAS WON OVER: a spider, a beetle, a fly or another ant that belongs to a player. ONLY THE RECORD, FOR
- * LATER: nothing in the game makes one yet (Joshua, 2026-12-26: "architectural preparation only"). It is settled now so that
- * a save can hold them from the day there are any.
+ * AN ANIMAL SOMEBODY HAS WON OVER: a spider, a beetle, a fly or an aphid that belongs to a player (`tame/contract.ts` says how it comes to that).
  *
- * NOT A CHARACTER. Those are made in the menu and are the `people` of a save. A creature is kept in a list of its own (`recruited`)
- * and counted on its own (`app/limits.ts`), so it never takes a character's place.
+ * NOT A CHARACTER. Those are made in the menu and are the `people` of a save. An animal is kept in a list of its own (`recruited`) and counted on its own (`app/limits.ts`), so it never takes a character's place.
  *
- * ONE RECORD FOR EVERYTHING ALIVE (`life.ts`): what she can do, how grown she is and how it is with her are the same numbers as a
- * player's, so nothing is made anew when a player goes over to steering her, or leaves her to herself again. `steered` says who
- * does; only one player at a time does, and she one creature at a time.
+ * WHAT IT KEEPS FOR GOOD: who it is (`id`, `name`, `species`, `born`, `size`), whose it is, and its progress: three sets of points that are never added to one another (`PointPools`), its level and what it has learned since. Its level is one
+ * for each point and one, so a level above that is one it has gained with her and hasn't put anywhere yet.
  *
- * WHAT IT DOESN'T KNOW IT KEEPS OUT. A species or an ability from a newer version of the game is kept as the word it is: an
- * older phone doesn't show such a creature, but doesn't lose it either.
+ * ONE RECORD FOR EVERYTHING ALIVE (`life.ts`): how grown it is and how it is with it are the same numbers as a player's, so nothing is made anew when a player goes over to steering it one day, or leaves it to itself again. `steered` says who does.
+ *
+ * WHAT IT DOESN'T KNOW IT KEEPS. A species or an ability from a newer version of the game is kept as the word it is, and so is anything else a newer version has written beside (`KNOWN`): an older game doesn't show it, but doesn't lose it either.
+ * Games up to v3.0.87 did: they knew one set of points, inside `life`, and kept nothing they didn't know. For them all points together stand there still (`keptRecruited`), and what they lose the phone has kept apart (`app/savedGame.ts`).
  *
  * Pure. The server runs this file.
  */
 import { NAME_LONG } from '../app/limits';
-import type { Life, StatId } from './life';
-import { STAT_IDS } from './life';
+import { readTold, type Told } from '../orders/contract';
+import { isOwnName } from '../tame/contract';
+import { BONUS } from '../tame/trust';
+import type { Vec3 } from '../vec';
+import type { Life } from './life';
+import { insectParts } from './names';
+import { countOf, readPoints, sumOf, type PointPools } from './points';
 
-/** `player`: her owner is steering her. `itself`: she goes about by herself. `away`: she is put by, and is neither drawn nor thought about. */
+/** `player`: her owner is steering it. `itself`: it goes about by itself. `away`: it is put by, and is neither drawn nor thought about. */
 export type Steered = 'player' | 'itself' | 'away';
 const STEERED: readonly Steered[] = ['player', 'itself', 'away'];
 
@@ -28,49 +31,94 @@ export interface Recruited {
   readonly id: string;
   /** Her player's id, the one that never changes. */
   owner: string;
-  /** What she is, as in the species table. */
+  /** What it is, as in the species table. */
   readonly species: string;
   name: string;
-  /** The nest she lives in, or null. */
+  /** The nest it lives in, or null. */
   home: string | null;
   steered: Steered;
-  /** The world's age when she was won over, ms. */
+  /** The world's age when it was won over, ms. */
   readonly since: number;
+  /** Who it was in the wild: its seat, and which of those who ever sat there. Left out: nobody knows any more. */
+  readonly born?: { readonly seat: string; readonly generation: number };
+  /** How many times as long as the mean of its species. */
+  readonly size: number;
+  readonly points: PointPools;
+  /** What it was told last (`orders/contract.ts`). Left out: nothing yet. */
+  told?: Told;
+  /** Where it was last, x = wx, y = height, z = wz. Left out: at home. */
+  at?: Vec3;
+  /** It has no health left and lies there. When the world is so old, ms, it is back in its nest. */
+  until?: number;
+  /** When it gave her something last, ms of the world: an aphid its honeydew. */
+  gave?: number;
   /** As in `Life`. */
-  readonly life: Pick<Life, 'growth' | 'level' | 'xp' | 'points' | 'health' | 'stamina' | 'food' | 'water' | 'lived'>;
+  readonly life: Pick<Life, 'growth' | 'level' | 'xp' | 'health' | 'stamina' | 'food' | 'water' | 'lived'>;
   readonly abilities: readonly string[];
 }
 
-const ID = /^o:[1-9]\d{0,11}$/, WORD = /^[a-z][a-z0-9-]{1,31}$/, PLAYER = /^p-[a-z0-9]{4,20}$/, NEST = /^n:\d{1,6}$/;
+const WORD = /^[a-z][a-z0-9-]{1,31}$/, PLAYER = /^p-[a-z0-9]{4,20}$/, NEST = /^n:\d{1,6}$/;
 const MOST_ABILITIES = 32;
+/** The most points anything has in the wild, one for each level above the first, and letters a newer version may have written beside what is known here. */
+const MOST_WILD = 149, MOST_BESIDE = 4000;
+const KNOWN: ReadonlySet<string> = new Set<keyof Recruited>(['id', 'owner', 'species', 'name', 'home', 'steered', 'since', 'born', 'size', 'points', 'told', 'at', 'until', 'gave', 'life', 'abilities']);
+
 const share = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
 const count = (v: unknown, least: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(least, v) : least);
+const rowOf = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
-/** Out of a save, or null: that is no creature. */
+/** One for each point, and one. */
+export const levelBy = (points: PointPools): number => 1 + countOf(points.wild) + countOf(points.bonus) + countOf(points.earned);
+/** The level it had in the wild. */
+export const wildLevelOf = ({ points: { wild } }: Pick<Recruited, 'points'>): number => 1 + countOf(wild);
+/** Levels it has gained with her, 50 at the most. */
+export const gainedBy = ({ points: { wild, bonus }, life: { level } }: Pick<Recruited, 'points' | 'life'>): number => Math.max(0, level - 1 - countOf(wild) - countOf(bonus));
+
+/** The three sets of points, none with more in it than there can be. In the old form there was one, and nobody can say any more where its points came from: they count as those from the wild. */
+function readPools(raw: unknown, old: unknown): PointPools {
+  if (raw === undefined) return { wild: readPoints(old, MOST_WILD), bonus: {}, earned: {} };
+  const { wild: a, bonus: b, earned: c } = rowOf(raw), wild = readPoints(a, MOST_WILD);
+  return { wild, bonus: readPoints(b, Math.floor((1 + countOf(wild)) * BONUS.most)), earned: readPoints(c, BONUS.earned) };
+}
+
+function readBeside(raw: Record<string, unknown>): Record<string, unknown> {
+  const beside = Object.fromEntries(Object.entries(raw).filter(([key]) => !KNOWN.has(key)));
+  return JSON.stringify(beside).length > MOST_BESIDE ? {} : beside;
+}
+
+/** Out of a save or off the wire, or null: that is no animal. */
 export function readRecruited(raw: unknown): Recruited | null {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { id, owner, species, name, home, steered, since, life, abilities } = raw as Record<string, unknown>;
-  if (typeof id !== 'string' || !ID.test(id) || typeof owner !== 'string' || !PLAYER.test(owner) || typeof species !== 'string' || !WORD.test(species)) return null;
-  const l = (typeof life === 'object' && life !== null ? life : {}) as Record<string, unknown>, spent = (typeof l.points === 'object' && l.points !== null ? l.points : {}) as Record<string, unknown>;
-  const points: Partial<Record<StatId, number>> = {};
-  for (const stat of STAT_IDS) if (count(spent[stat], 0) > 0) points[stat] = Math.floor(count(spent[stat], 0));
+  const all = raw as Record<string, unknown>, { id, owner, species, name, home, steered, since, born, size, points: three, told: said, at, until, gave, life, abilities } = all;
+  if (!isOwnName(id) || typeof owner !== 'string' || !PLAYER.test(owner) || typeof species !== 'string' || !WORD.test(species)) return null;
+  const l = rowOf(life), { seat, generation } = rowOf(born), { x, y, z } = rowOf(at), told = said === undefined ? null : readTold(said), points = readPools(three, l.points), least = levelBy(points), most = 1 + countOf(points.wild) + countOf(points.bonus) + BONUS.earned;
   return {
+    ...readBeside(all),
     id, owner, species, name: typeof name === 'string' && name.trim() !== '' ? name.trim().slice(0, NAME_LONG) : species, home: typeof home === 'string' && NEST.test(home) ? home : null,
-    // Whoever steered her isn't there when a world is opened.
+    // Whoever steered it isn't there when a world is opened.
     steered: steered === 'player' || !STEERED.includes(steered as Steered) ? 'itself' : (steered as Steered), since: count(since, 0),
-    life: { growth: share(l.growth), level: Math.floor(count(l.level, 1)), xp: count(l.xp, 0), points, health: share(l.health), stamina: share(l.stamina), food: share(l.food), water: share(l.water), lived: count(l.lived, 0) },
+    ...(typeof seat === 'string' && insectParts(seat) !== null && Number.isSafeInteger(generation) && (generation as number) >= 0 ? { born: { seat, generation: generation as number } } : {}),
+    size: typeof size === 'number' && size > 0.1 && size < 10 ? size : 1, points,
+    ...(told === null ? {} : { told }), ...([x, y, z].every((v) => typeof v === 'number' && Number.isFinite(v)) ? { at: { x: x as number, y: y as number, z: z as number } } : {}),
+    ...(isTime(until) ? { until } : {}), ...(isTime(gave) ? { gave } : {}),
+    life: { growth: share(l.growth), level: Math.floor(Math.min(most, count(l.level, least))), xp: count(l.xp, 0), health: share(l.health), stamina: share(l.stamina), food: share(l.food), water: share(l.water), lived: count(l.lived, 0) },
     abilities: (Array.isArray(abilities) ? abilities : []).filter((a): a is string => typeof a === 'string' && WORD.test(a)).slice(0, MOST_ABILITIES),
   };
 }
+
+/** As it is written into a save: with all of its points together where games up to v3.0.87 look for them. */
+export const keptRecruited = (one: Recruited): Omit<Recruited, 'life'> & { readonly life: Recruited['life'] & Pick<Life, 'points'> } =>
+  ({ ...one, life: { ...one.life, points: sumOf(one.points.wild, one.points.bonus, one.points.earned) } });
 
 /** All of them in a save, each once. */
 export function readAllRecruited(raw: unknown): Recruited[] {
   const seen = new Set<string>();
   return (Array.isArray(raw) ? raw : []).flatMap((one) => {
-    const her = readRecruited(one);
-    if (her === null || seen.has(her.id)) return [];
-    seen.add(her.id);
-    return [her];
+    const it = readRecruited(one);
+    if (it === null || seen.has(it.id)) return [];
+    seen.add(it.id);
+    return [it];
   });
 }
 

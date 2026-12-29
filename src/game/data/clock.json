@@ -14,6 +14,13 @@
     "litter": [3, "Rotten leaves and wood"],
     "carrion": [0.02, "What lies there dead"]
   },
+  "web": {
+    "says": "Whoever hunts with a web stays in it, and what she eats comes to her, by day and by night, whether she is hungry or not. All of them are guesses",
+    "ground": [0.25, "square meters. As much runs into her web in a slot as she would find going once over so much ground"],
+    "ants": [0.9, "to a square meter: ants of nobody's nest, who come by there. With that about three of four in a black widow's web are ants"],
+    "keeps": [3, "What comes while she is full she wraps, and it hangs there until she is hungry again: so many at the most. For more she has no use"],
+    "lasts": [8, "slots. So long one of those hangs there. Then she has dropped it"]
+  },
   "light": {
     "says": "How light it is by the clock of the game: 0 at night, 1 by day, and evenly from the one to the other. It is the mean of a year on Kauai, for the same hour has to be as light for everybody. Near her it goes by the sun she sees",
     "dawn": [[6.1, 6.8], "o'clock. From when to when it gets light"],

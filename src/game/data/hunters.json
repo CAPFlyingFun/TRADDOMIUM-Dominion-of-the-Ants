@@ -345,7 +345,103 @@
     }
   },
   "black-widow": {
-    "acts": { "drums": 1.1, "lunges": 0.4, "bites": 0.6, "shakes": 1.5, "flinches": 0.35, "dies": 2 },
-    "zones": { "front": 1, "middle": 1, "back": 0.95, "legs": 0.9, "weak": 1.35 }
+    "acts": { "drums": 1.1, "lunges": 0.4, "bites": 0.6, "combs": 0.9, "throws": 0.4, "shakes": 1.5, "flinches": 0.35, "dies": 2 },
+    "zones": { "front": 1, "middle": 1, "back": 0.95, "legs": 0.9, "weak": 1.35 },
+    "mind": {
+      "ways": {
+        "says": "What she does with her body for each of these. Whoever else lives in a web goes by the same mind, with acts of her own",
+        "rests": ["hangs", "She keeps still, belly up under her web"],
+        "goes": ["hangs", "She goes along its threads"],
+        "stirs": [null, "She has felt somebody and is about to set out. Nothing shows that"],
+        "silk": { "sign": ["combs", "She is about to throw silk"], "does": ["throws", "She throws it"], "away": [true, "For that she turns her ball to somebody, and not her face"] },
+        "winds": ["wraps", "She winds more and more of it round somebody. And so she mends a thread"],
+        "bite": { "sign": ["drums", "She is about to bite"], "nears": ["lunges", "She comes near enough for it"], "does": ["bites", "The bite"] }
+      },
+      "listens": [0.12, "of a jolt, 0 to 1. With so much of the shaking still in her threads she turns to where it came from, and listens"],
+      "rouses": [0.4, "And with so much she comes"],
+      "fades": [2.5, "s. In so long what she has felt dies away to a third"],
+      "sated": [0.6, "times as much she makes of it when she has just eaten"],
+      "famished": [2.2, "And times as much when she is starving. From the moment she begins to be hungry (seeks) it counts once, and from there on more and more"],
+      "byDay": [0.5, "times as much she makes of it at the time of day when she sits in her tent"],
+      "sets": [[0.8, 1.9], "s. Between so long and so long she waits before she sets out"],
+      "comes": [6.5, "cm/s, along her threads to somebody"],
+      "strolls": [1.8, "cm/s, on her web with nothing on her mind"],
+      "quiet": [0.33, "When no more than this is left of the shaking she stops on her way, plucks at her threads and listens. So it is worth while to keep still"],
+      "plucks": [2.5, "s. And when nothing more comes in so long, she turns back"],
+      "flings": [1.7, "cm. From so far off she throws her silk, from where she holds on to the middle of somebody. A grown Worker doesn't reach her there while she has her ball turned to her"],
+      "keeps": [1, "cm. And so near she comes to bite her, or to wind her up. There she is within reach of her jaws"],
+      "silks": [2, "throws of silk go before the bite"],
+      "casts": [0.45, "The silk is round somebody after this share of the throw"],
+      "spans": [1.9, "cm. Farther than this her silk doesn't reach, from where she holds on"],
+      "wraps": [12, "threads' worth of silk. With so much round somebody she leaves her hanging for later, when she isn't hungry"],
+      "spins": [0.9, "s. While she winds somebody up, as much silk as in one throw takes her so long"],
+      "strikes": [0.7, "cm. So near her lunge takes her"],
+      "jaws": [0.52, "cm. So far ahead of where she holds on her fangs are"],
+      "grasp": [0.45, "cm. Whoever is this near to them is bitten"],
+      "bites": [0.45, "Her fangs go in after this share of the bite"],
+      "after": [[2.4, 3.6], "s. After a bite she hangs back for between so long and so long, and lets her venom work"],
+      "draws": [2.7, "cm so far off, out of reach"],
+      "misses": [[0.8, 1.2], "s. After a bite that met nobody she keeps still for so long"],
+      "lower": [0.45, "0 at her tent to 1 in the middle of her web. So far out she hangs by night"],
+      "works": [[2.5, 4.5], "s. At each end of a thread she mends she is at work for between so long and so long"],
+      "breaks": [[6, 18], "s. And after both of them she keeps still for so long"],
+      "pauses": [14, "s. When she has got away into her tent she stays there for at least so long, and until she has her breath back"],
+      "back": [10, "s until too many round her can drive her off once more"],
+      "wary": [60, "s. Those who have driven her off she leaves alone for so long, unless they bite her"],
+      "bored": [6, "s. Somebody she can't get at she leaves alone for so long"],
+      "thick": [0.18, "cm. Half as wide as her trunk: so much room she needs beside a stem"],
+      "climbs": [0.45, "cm. On the ground she steps up onto whatever is no higher than this, and goes round the rest"],
+      "lingers": [2, "s. When somebody she is after has gone down a hole she waits before it for so long"],
+      "stays": [[8, 25], "s. On the ground she sits for between so long and so long"],
+      "walks": [2.2, "cm/s, on the ground"],
+      "hurries": [3.2, "cm/s, on the ground, back to her web. No quicker than this does she get on there"],
+      "backs": [1.4, "cm/s, out of somebody's way"],
+      "turns": [5, "radians a second. So quickly she turns round"],
+      "steadies": [2.4, "radians a second. So quickly she still turns while she gives her sign"],
+      "fixes": [0.25, "s before she lunges she turns no more"],
+      "reach": [0.14, "cm. So far round her fangs she can hurt somebody without a lunge"],
+      "hangs": [[1, 2], "s. Somebody can hang on her for between so long and so long before she shakes herself"],
+      "thrown": [0.5, "Whoever is on her then is thrown off after this share of the shaking. Up to there it is the sign"],
+      "flinches": [3, "s between two bites that make her flinch. At her weak spot half as long"],
+      "winces": [0.004, "of all her health. A bite that takes less than this doesn't make her flinch at all"],
+      "recovers": [4, "points of stamina a second, keeping still"],
+      "going": [0.5, "Of that so much while she goes"],
+      "rested": [0.3, "Once out of breath she staggers until she has this share of it back"]
+    },
+    "attacks": {
+      "silk": {
+        "says": "Silk thrown round somebody. It hurts nobody, and holds",
+        "times": [0, "times her own bite is what it hurts"],
+        "costs": [7, "points of her stamina"],
+        "flung": [[0, 0], "cm/s aside and up. It throws nobody"],
+        "effects": [],
+        "winds": [3, "threads' worth of silk are round her after each throw (wound in data/webs.json says what one is worth)"]
+      },
+      "bite": {
+        "says": "Her fangs. Of all three spiders hers is the strongest venom",
+        "times": [10, "times her own bite (creatures.json) is what it hurts"],
+        "costs": [14, "points of her stamina"],
+        "flung": [[0, 0], "cm/s aside and up. She throws nobody"],
+        "effects": [
+          { "id": "venom", "strong": [0.9, "times her own bite, every second"], "lasts": [6, "s"] },
+          { "id": "slowed", "strong": [0.35, "of her speed is gone"], "lasts": [6, "s"] }
+        ]
+      },
+      "shake": {
+        "says": "Off with whoever hangs on her or stands on her",
+        "times": [3, "times her own bite is what it hurts to be thrown"],
+        "costs": [14, "points of her stamina"],
+        "flung": [[20, 22], "cm/s aside and up"],
+        "effects": []
+      }
+    }
+  },
+  "orb-weaver": {
+    "acts": { "rocks": 1.2, "wraps": 2.4, "bites": 0.55, "shakes": 1.3, "flinches": 0.3, "dies": 1.9 },
+    "zones": { "front": 1, "middle": 1, "back": 1, "legs": 0.9, "weak": 1.3 }
+  },
+  "cellar-spider": {
+    "acts": { "whirls": 1.6, "throws": 0.9, "bites": 0.5, "shakes": 1.1, "flinches": 0.25, "dies": 1.6 },
+    "zones": { "front": 1, "middle": 1, "back": 1, "legs": 0.8, "weak": 1.3 }
   }
 }

@@ -133,7 +133,7 @@ Three numbers are the least, the usual and the most. Danger is what one is capab
 | Garden Snail | `snail.garden` | 0 | 1 / 2 / 3 | 25 / 45 / 70 |  |
 | Garden Slug | `snail.slug` | 0 | 1 / 2 / 3 | 20 / 50 / 100 |  |
 | Ant-mimicking Jumping Spider | `spider.antmimic` | 2 | 1 | 3 / 6 / 10 | in the game |
-| Black Widow Spider | `spider.widow` | 3 | 1 | 4 / 9 / 15 | 8 / 10.5 / 13 mm |
+| Black Widow Spider | `spider.widow` | 3 | 1 | 4 / 9 / 15 | in the game, 8 / 10.5 / 13 mm |
 | Cane Spider | `spider.huntsman` | 3 | 1 | 12 / 20 / 30 | in the game, 17 / 25 / 34 mm |
 | Cellar Spider | `spider.cellar` | 2 | 1 / 1 / 3 | 2 / 6 / 10 |  |
 | Yellow Crazy Ant | `ant.crazy.yellow` | 2 | 3 / 6 / 12 | 3 / 4.5 / 6 |  |

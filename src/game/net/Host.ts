@@ -81,7 +81,7 @@ import { pieceFor } from '../harvest/piece';
 import { Keeper, type Kept } from '../life/Keeper';
 import { takeOut } from '../life/crop';
 import { grownLife, keptLife, newLife, readLife, type Life } from '../life/life';
-import { readAllRecruited, type Recruited } from '../life/recruited';
+import { keptRecruited, readAllRecruited, type Recruited } from '../life/recruited';
 import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
 import { mostOf } from '../life/stats';
 import type { Points } from '../life/points';
@@ -97,7 +97,7 @@ import { BEFORE, isIn, isSchool, isVisiting, LEFT_OUT, NEW_SCHOOLING, SCHOOL, ty
 import { isInSchool, roomIn } from '../school/place';
 import { beginHungry, BITES_APART, growsIn, growthDue, hungry, protect } from '../school/rules';
 import { LooseSeeds } from '../school/seeds';
-import type { Ask, Happened } from '../life/happenings';
+import { ANT, type Ask, type Happened } from '../life/happenings';
 import { isHunter } from '../hunters/acts';
 import { hitOf } from '../hunters/blows';
 import { struckBy } from '../hunters/mind/numbers';
@@ -106,6 +106,9 @@ import { Ails } from '../life/ails';
 import { insectParts, oneOf } from '../life/names';
 import foods from '../data/foods.json';
 import { HARVEST, readSettings, type WorldSettings } from '../settings';
+import { bodyOfPrey } from '../webs/bodies';
+import { SNARE } from '../webs/snare';
+import { readWebState, spins, WebBook, type WebState } from '../webs/state';
 import type { Seat } from '../wild/contract';
 import { readSeat, SEATS_AT_ONCE, Wilds } from '../wild/Wilds';
 import { beaconNear, beaconOf } from '../travel/beacons';
@@ -265,6 +268,8 @@ export interface RoomSave {
   readonly pieces?: number;
   /** What has happened to wild animals: only of those anything has happened to. Left out by worlds from before they were kept (up to v3.0.80), and as long as there is none. */
   readonly wild?: readonly Seat[];
+  /** Spiders' webs that aren't whole. Left out by worlds from before there were any (up to v3.0.87), and as long as all are. */
+  readonly webs?: readonly WebState[];
   /** Those who live in the nests somebody has been to. Left out by worlds from before there were any (up to v3.0.51). */
   readonly houses?: readonly HouseSave[];
   /** Creatures that players have won over (`life/recruited.ts`). Nothing makes one yet, and a world without any leaves it out. */
@@ -399,7 +404,7 @@ interface Member extends Kept {
 const doerOf = (id: string): Fighter => ({ id, kind: isGuard(id) ? 'guardian' : isMate(id) ? 'nestmate' : 'player' });
 /** Did she do that herself? What her phone says by itself, of an animal it leads or of nestmates it walks, is none of it. */
 const isByHand = (m: PhoneMessage): boolean =>
-  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || m.kind === 'order' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lives' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && m.ask.ask !== 'struck' && m.ask.ask !== 'preyed' && m.ask.ask !== 'take' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
+  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || m.kind === 'order' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lives' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && m.ask.ask !== 'struck' && m.ask.ask !== 'preyed' && m.ask.ask !== 'web' && m.ask.ask !== 'steals' && m.ask.ask !== 'take' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
 
 /** Her life as it is told to her own phone: whose she is stays here, for that is what lets a phone take its seat back. */
 const forWire = (life: Life): Life => ({ ...life, owner: null });
@@ -486,6 +491,8 @@ export class Host {
   private readonly merits = new Merits();
   /** Who of the wild ones sits where, and how it is with those anybody has touched. */
   private readonly wild = new Wilds();
+  /** Which spiders' webs aren't whole. A book as that of the animals is, and only where that one is kept. */
+  private readonly webs = new WebBook();
   /** Who has hurt whom lately, and who began it. */
   private readonly quarrels = new Quarrels();
   private lookedAt = -Infinity;
@@ -659,6 +666,8 @@ export class Host {
     } else if (message.kind === 'ask' && message.ask.ask === 'lives') this.onLives(message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'struck') this.onStruck(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'preyed') this.onPreyed(message.ask, nowMs);
+    else if (message.kind === 'ask' && message.ask.ask === 'web') this.onWeb(message.ask, nowMs);
+    else if (message.kind === 'ask' && message.ask.ask === 'steals') this.onSteals(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'cut') this.onCut(link, link.member, message.ask.from, message.ask.along, message.ask.hold, nowMs);
     else if (message.kind === 'ask' && (message.ask.ask === 'lies' || message.ask.ask === 'digs')) this.onLeft(message.ask, nowMs);
     else if (message.kind === 'ask') this.keeper.serve(link.member, message.ask, nowMs, this.worldMs(nowMs), (name) => this.isAt(link.member as Member, name));
@@ -778,6 +787,7 @@ export class Host {
     });
     link.around.greet();
     this.tellSeats(this.wild.list(this.worldMs(nowMs)), link);
+    for (const web of this.webs.list(this.worldMs(nowMs), this.settings)) this.tellWeb(web, link);
     this.tellGuards(member, nowMs);
   }
 
@@ -1145,9 +1155,7 @@ export class Host {
     for (const { name, piece, by, in: stored } of [...this.moved.values()]) if (piece !== undefined && by === undefined && stored === undefined && worldMs - (piece.cut ?? 0) > HARVEST.lasts * 60_000) this.change({ name });
     // Not while anything is left of the one before: it goes by the same name.
     const fresh = this.wild.renew(worldMs, (name) => this.keeper.stock.has(name, worldMs));
-    if (fresh.length === 0) return;
-    this.tellSeats(fresh);
-    this.mustSave += 1;
+    if (fresh.length > 0) this.seatsAre(fresh, nowMs);
   }
 
   // ---------------------------------------------------------------------------
@@ -1167,6 +1175,37 @@ export class Host {
     }
   }
 
+  /** The same of a spider's web. */
+  private tellWeb(web: WebState, only?: Connection): void {
+    for (const link of only === undefined ? this.links : [only]) if (link.member !== null) link.port.send({ kind: 'web', web });
+  }
+
+  /** Something has changed about whoever sits in these seats. If one of them is a spider with a web, nobody mends that while she is dead. */
+  private seatsAre(seats: readonly Seat[], nowMs: number): void {
+    this.tellSeats(seats);
+    for (const { name, dead } of seats) {
+      const web = spins(name) ? this.webs.sits(name, dead !== true, this.worldMs(nowMs), this.settings) : null;
+      if (web !== null) this.tellWeb(web);
+    }
+    this.mustSave += 1;
+  }
+
+  /** Threads of a web have torn. Which hold somebody and which are through only her phone sees; here it is written down, for the save and for how she mends it. */
+  private onWeb({ web, torn }: Ask & { readonly ask: 'web' }, nowMs: number): void {
+    if (!this.alone || !spins(web)) return;
+    this.tellWeb(this.webs.tears(web, torn, this.worldMs(nowMs)));
+    this.mustSave += 1;
+  }
+
+  /** Something a spider had hung away lies there now, as a piece of meat. How big that is goes by what it was. */
+  private onSteals(m: Member, { web, what, at }: Ask & { readonly ask: 'steals' }, nowMs: number): void {
+    if (!this.alone || !spins(web) || isDead(m.life)) return;
+    const mg = Math.round(bodyOfPrey(what, this.wild, this.settings).weighs * SNARE.steal * 100) / 100, name = pieceName((this.pieces += 1));
+    this.change({ name, at, piece: { of: insectParts(what)?.species ?? ANT, mg, worth: Math.round(mg * HARVEST.perMg * 100) / 100, cut: Math.round(this.worldMs(nowMs)) } }, m);
+    this.makeRoom(name);
+    this.mustSave += 1;
+  }
+
   /** So many points were bitten off one, as far as the host has seen it. Of one that is dead or down in the ground nobody bites anything off. */
   private bittenOff(name: string, points: number, nowMs: number): void {
     const worldMs = this.worldMs(nowMs);
@@ -1179,8 +1218,7 @@ export class Host {
     if (!this.alone || generation !== this.wild.generationOf(prey) || !this.wild.isIn(prey, worldMs) || this.wild.who(prey, this.settings) === null) return;
     // Whoever hung on it has come off it, and no phone says so for nestmates and guardians: they would go on biting it down there.
     this.referee.gone(prey);
-    this.tellSeats([this.wild.lives(prey, left, gone, worldMs, this.settings)]);
-    this.mustSave += 1;
+    this.seatsAre([this.wild.lives(prey, left, gone, worldMs, this.settings)], nowMs);
   }
 
   /** One animal has brought down another. Its seat is empty as after any other kill, and nobody gets anything for it. */
@@ -1188,8 +1226,7 @@ export class Host {
     const worldMs = this.worldMs(nowMs);
     if (!this.alone || !isHunter(insectParts(by)?.species ?? '') || !this.wild.isIn(by, worldMs) || generation !== this.wild.generationOf(prey) || !this.wild.isIn(prey, worldMs) || this.wild.who(prey, this.settings) === null) return;
     this.referee.gone(prey);
-    this.tellSeats([this.wild.falls(prey, worldMs, this.settings)]);
-    this.mustSave += 1;
+    this.seatsAre([this.wild.falls(prey, worldMs, this.settings)], nowMs);
   }
 
   // ---------------------------------------------------------------------------
@@ -1714,8 +1751,7 @@ export class Host {
     // One that has been dead for long, and somebody else sits there by now; or nothing that can be brought down.
     if (who === null || who.generation !== generation || !canBeFought(who.species)) return;
     // Dead it is, whoever is left to learn from it.
-    this.tellSeats([this.wild.falls(prey, worldMs, this.settings)]);
-    this.mustSave += 1;
+    this.seatsAre([this.wild.falls(prey, worldMs, this.settings)], nowMs);
     const xp = this.keeper.fell(m, who, worldMs);
     if (xp === null) return;
     const stands = (id: string): Stands | null => {
@@ -2072,8 +2108,8 @@ export class Host {
       const f = t.by === undefined ? undefined : this.whoIs(t.by[0].id)?.footing;
       return f === undefined ? t : { name: t.name, n: t.n, at: [f.x, f.height, f.z, f.turn], ...keptIn(t), ...(t.piece === undefined ? {} : { piece: t.piece }) };
     });
-    const houses = this.homes.save(this.worldMs(nowMs)), wild = this.wild.list(this.worldMs(nowMs));
-    return { format: 1, at: nowMs, lay: LAY, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, sources: this.keeper.stock.list(this.worldMs(nowMs)), remains: this.left(), pieces: this.pieces, ...(wild.length === 0 ? {} : { wild }), ...(houses.length === 0 ? {} : { houses }), ...(this.recruited.length === 0 ? {} : { recruited: this.recruited }), people };
+    const houses = this.homes.save(this.worldMs(nowMs)), wild = this.wild.list(this.worldMs(nowMs)), webs = this.webs.list(this.worldMs(nowMs), this.settings);
+    return { format: 1, at: nowMs, lay: LAY, bornAt: this.bornAt, creator: this.creator, settings: this.settings, joined: this.joined, things, sources: this.keeper.stock.list(this.worldMs(nowMs)), remains: this.left(), pieces: this.pieces, ...(wild.length === 0 ? {} : { wild }), ...(webs.length === 0 ? {} : { webs }), ...(houses.length === 0 ? {} : { houses }), ...(this.recruited.length === 0 ? {} : { recruited: this.recruited.map(keptRecruited) }), people };
   }
 
   private restore(raw: unknown, nowMs: number): void {
@@ -2110,6 +2146,10 @@ export class Host {
     }
     // In a world from before this was kept, whoever lies there dead would be about as well. Since when it has been dead its meat knows.
     for (const { name, at } of this.keeper.stock.list(this.worldMs(nowMs))) if (foodOf(name) === 'meat' && this.wild.isIn(name, Infinity)) this.wild.falls(name, at, this.settings);
+    for (const raw of Array.isArray(saved.webs) ? saved.webs as unknown[] : []) {
+      const web = readWebState(raw);
+      if (web !== null) this.webs.put(web);
+    }
     this.homes.restore(saved.houses);
     this.recruited = readAllRecruited(saved.recruited);
     for (const p of saved.people) {

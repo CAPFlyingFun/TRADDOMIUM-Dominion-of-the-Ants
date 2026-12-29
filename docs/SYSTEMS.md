@@ -88,6 +88,16 @@ what she has = caste at her stage × species × points
 - What points count between two players is asked in `fight/fair.ts` and nowhere else: half of what they add, to the bite and to the health, on both sides. Her level is never looked at. Against animals they count in full.
 - Attack and knock out are two intentions of the same order. Whoever helps follows the intention of whoever leads.
 
+## Spider webs
+
+- **A web goes by the seat of its spider, and a thread by its number.** What is torn is a list of those numbers, in the save, on the wire and in the picture. So nobody changes how a web is planned (`webs/plan.ts` and what it calls) for a seed and a place that somebody may have a save of, without letting go of what is written down of torn ones.
+- **Whoever moves a body tells `Snares`** (`webs/Snares.ts`) once a frame where the middle of it is and gets it back where a web lets it be. Whether somebody is held is asked there (`heldBy`), and nobody keeps a mark of his own for it. Whoever takes somebody into his jaws needn’t say so: whoever isn’t told of in a frame is out of the web.
+- **How strong and how heavy somebody is to a web** is `Body`, from `antBody` or `animalBody`. No caste, no stage and no kind of animal has a rule of its own.
+- **A web tells its spider by jolts and by nothing else** (`Shake`): one for each thing that happens, never one for a frame. Whatever new thing one can do in a web says how hard it shakes, in `jolts` of `data/webs.json`.
+- Who helps somebody out of a web is a `Hunt`, as in a fight. Another thing that can hold somebody (a trap in the sand, mud, a pitcher plant) should be one as well: then guardians, calls and orders need nothing new.
+- **Whoever hunts with a web goes by one mind** (`hunters/mind/WebMind.ts`), and what differs from one to the next is numbers and `ways` in her row in `data/hunters.json`: which act is the sign before silk, which before the bite, how she goes. She knows of nobody but by her threads, of a player no more than of a fly.
+- What is held goes nowhere by itself: `InWeb.pace` for her, `Walker.free` for hers, `InsectsFrame.held` for the small animals.
+
 ## Saves
 
 - Add fields, never change what one means. A reader takes anything at all and gives back something whole: what is missing is as in somebody new, what is broken is left out.
@@ -113,6 +123,9 @@ what she has = caste at her stage × species × points
 | The first question about a place | takes milliseconds, for only then what lies there is made. Ask `GroundDetail.isLaidOut` first, and have it made a piece in a frame |
 | Thinking of many | in turns, so many a frame, and slower or not at all the farther off they are |
 | In a frame | no new arrays or objects for each ant or animal if it can be helped |
+| All webs that are awake, with everybody who is near them | 0.1 ms, without drawing them. Sixteen ants round three webs took 0.05 on the test machine |
+| Looking for a web’s place and building it (`webs/Spinners.ts`) | 1.2 ms in a frame, and only while there is one to be made |
+| Drawing the webs near her | next to nothing while nothing moves in them, up to 1.4 ms while somebody hangs in one. 5,000 to 25,000 triangles each |
 | A page or a button | nothing is written to the page unless it has changed |
 
 ## Screens

@@ -22,7 +22,7 @@ import { world } from '../../src/engine/world/coords';
 import type { HabitatKind } from '../../src/engine/world/habitat';
 import { mulberry32 } from '../../src/engine/world/random';
 import { ABILITIES } from '../../src/game/abilities/table';
-import { HUNTER_KEYS, isHunter, RUSHES } from '../../src/game/hunters/acts';
+import { HUNTER_KEYS, RUSHES } from '../../src/game/hunters/acts';
 import type { HunterKey } from '../../src/game/hunters/contract';
 import type { HunterSeat, HunterStats, Somebody } from '../../src/game/hunters/mind/contract';
 import { Minds } from '../../src/game/hunters/mind/Minds';
@@ -108,7 +108,10 @@ const ONE_GOOD: Asked = ['one Worker who dodges well', [good]], TWO: Asked = ['t
 const STRONG: Asked = ['one Worker who dodges well, 49 points', [{ ...good, points: POINTS }]], TWO_STRONG: Asked = ['two Workers who dodge well, 49 points each', many(2, { ...good, points: POINTS })];
 const BY_LUCK: Asked = ['a Juvenile alone runs at 8 signs of 10', [{ ...youngRuns, skill: 0.8 }]];
 
-const ASKED: Readonly<Record<HunterKey, Questions>> = {
+/** All who are fought on the ground. How one is fought in her web is a study of its own (`webs.ts`). */
+type OnFoot = Exclude<HunterKey, 'black-widow'>;
+const ON_FOOT = HUNTER_KEYS.filter((key): key is OnFoot => key !== 'black-widow');
+const ASKED: Readonly<Record<OnFoot, Questions>> = {
   [SPIDER]: {
     word: 'spider', group: TWO, few: ONE_GOOD, blow: 'bite', land: 'grassland',
     aims: [
@@ -224,11 +227,11 @@ const ASKED: Readonly<Record<HunterKey, Questions>> = {
 };
 
 const wanted = process.argv.slice(2).filter((a) => a !== '--');
-for (const name of wanted) if (!isHunter(name)) throw new Error(`there is no ${name}: ${HUNTER_KEYS.join(', ')}`);
-const PLAYED: readonly HunterKey[] = wanted.length === 0 ? HUNTER_KEYS : HUNTER_KEYS.filter((key) => wanted.includes(key));
+for (const name of wanted) if (!(ON_FOOT as readonly string[]).includes(name)) throw new Error(`there is no ${name}: ${ON_FOOT.join(', ')}`);
+const PLAYED: readonly OnFoot[] = wanted.length === 0 ? ON_FOOT : ON_FOOT.filter((key) => wanted.includes(key));
 const say = (rows: readonly Row[], words: (r: Row) => string): void => { for (const r of rows) console.log(words(r)); };
 const line = (r: Row): string => `ants win ${String(r.antsWin).padStart(5)} %, first lives ${String(r.firstLives).padStart(5)} %, ${String(r.seconds).padStart(3)} s${r.wonIn === null ? '' : `, won in ${r.wonIn10}, ${r.wonIn}, ${r.wonIn90}`}; ${r.signs} signs, ${r.hits} hits, animal left ${r.animalLeft} %`;
-const named = (species: HunterKey, fight: string): string => `${ASKED[species].word}, ${fight}`;
+const named = (species: OnFoot, fight: string): string => `${ASKED[species].word}, ${fight}`;
 
 const aims = PLAYED.flatMap((species) => ASKED[species].aims.map(({ fight, roles, aim: words, isMet }): Row => {
   const t = told(plays(species, roles, MANY));
@@ -362,12 +365,12 @@ say(worth, (r) => `${String(r.animal).padEnd(15)} ${r.bitesItTakes} bites of a g
 const FILE = 'balance/results/hunters.json', played = { aims, who, skill, others, levels, deadly, ground, 'what-if': whatIf, meets: met, worth };
 /** What each was played with: the numbers one moves and strikes by, and its strength. How it lives has a file of its own. */
 interface PlayedWith { readonly numbers: Record<string, object>; readonly animals: Record<string, object> }
-const known = existsSync(FILE) && PLAYED.length < HUNTER_KEYS.length ? (JSON.parse(readFileSync(FILE, 'utf8')) as { readonly playedWith: PlayedWith; readonly tables: Readonly<Record<string, readonly Row[]>> }) : null;
+const known = existsSync(FILE) && PLAYED.length < ON_FOOT.length ? (JSON.parse(readFileSync(FILE, 'utf8')) as { readonly playedWith: PlayedWith; readonly tables: Readonly<Record<string, readonly Row[]>> }) : null;
 const tables = Object.fromEntries(Object.entries(played).map(([table, rows]) => {
   const all = [...(known?.tables[table] ?? []).filter((r) => !PLAYED.some((key) => key === r.animal)), ...rows];
-  return [table, HUNTER_KEYS.flatMap((key) => all.filter((r) => r.animal === key))];
+  return [table, ON_FOOT.flatMap((key) => all.filter((r) => r.animal === key))];
 }));
-const of = <T>(what: keyof PlayedWith, now: (key: HunterKey) => T): object => Object.fromEntries(HUNTER_KEYS.flatMap((key): [string, unknown][] => (PLAYED.includes(key) ? [[key, now(key)]] : known?.playedWith[what][key] === undefined ? [] : [[key, known.playedWith[what][key]]])));
+const of = <T>(what: keyof PlayedWith, now: (key: OnFoot) => T): object => Object.fromEntries(ON_FOOT.flatMap((key): [string, unknown][] => (PLAYED.includes(key) ? [[key, now(key)]] : known?.playedWith[what][key] === undefined ? [] : [[key, known.playedWith[what][key]]])));
 write('hunters', {
   study: 'The animals that fight back against ants', says: 'Fights played out with the game’s own minds, on its own legs, breath and bites. What the players are like is a guess: at so many signs of a hundred they do the right thing after 0.3 to 0.5 s',
   hypothetical: ['how good the players are', 'the armor in data/creatures.json is not counted here: the parts of a body are its shell'], battlesPerMatchup: MANY,

@@ -9,14 +9,16 @@
 import { CREATURES, isCreature } from '../wild/species';
 import { BEETLE } from './beetle/pose';
 import { CANE } from './cane/pose';
+import { CELLAR } from './cellar/pose';
 import type { BodyKey } from './contract';
 import { JUMPING } from './jumping/pose';
 import { MIMIC } from './mimic/pose';
 import type { Kind } from './moves';
+import { ORB } from './orb/pose';
 import { WIDOW } from './widow/pose';
 import { WOLF } from './wolf/pose';
 
-export const KINDS: Readonly<Record<BodyKey, Kind>> = Object.freeze({ 'jumping-spider': JUMPING, 'stag-beetle': BEETLE, 'wolf-spider': WOLF, 'cane-spider': CANE, 'ant-mimic': MIMIC, 'black-widow': WIDOW });
+export const KINDS: Readonly<Record<BodyKey, Kind>> = Object.freeze({ 'jumping-spider': JUMPING, 'stag-beetle': BEETLE, 'wolf-spider': WOLF, 'cane-spider': CANE, 'ant-mimic': MIMIC, 'black-widow': WIDOW, 'orb-weaver': ORB, 'cellar-spider': CELLAR });
 
 /** cm: how long the mean one is, by the table of species. Whoever isn't in that yet is as long as its plan. */
 export const longOf = (key: BodyKey): number => (isCreature(key) ? (CREATURES[key].lengthMm ?? 0) / 10 : KINDS[key].long);

@@ -20,8 +20,8 @@ import { HUNTERS } from '../acts';
 import type { Act, HunterKey } from '../contract';
 import type { HunterStats } from './contract';
 
-/** `bite`: a spider's, once she has come down on somebody or has got hold of her. The beetle's `clamp` and then `toss` whoever its jaws meet, and `shove` whoever its side does. `shake`: off with whoever is on it. */
-export type AttackId = 'bite' | 'clamp' | 'toss' | 'shove' | 'shake';
+/** `bite`: a spider's, once she has come down on somebody or has got hold of her. The beetle's `clamp` and then `toss` whoever its jaws meet, and `shove` whoever its side does. `shake`: off with whoever is on it. `silk`: thrown round somebody by one who lives in a web. */
+export type AttackId = 'bite' | 'clamp' | 'toss' | 'shove' | 'shake' | 'silk';
 
 /** Signs that pass. `venom` and `bleeding`: points a second. `slowed`: a share of her speed that is gone. `winded`: a share of all her breath, at once. `wingHurt`: she can't take off. */
 export type EffectId = 'venom' | 'bleeding' | 'slowed' | 'winded' | 'wingHurt';
@@ -42,6 +42,8 @@ export interface Attack {
   /** She is thrown so fast aside and up, cm/s. Both 0: she isn't. */
   readonly flung: readonly [aside: number, up: number];
   readonly effects: readonly Effect[];
+  /** Only of silk: so many threads' worth of it are round somebody after that (`Snare.winds`). */
+  readonly winds?: number;
 }
 
 type Span = readonly [number, number];
@@ -133,6 +135,57 @@ export interface RunnerNumbers extends HunterNumbers {
   readonly wary: number;
 }
 
+/** What whoever hunts with a web does with her body for each of these: they all go about the same things, each in her own way. */
+export interface WebWays {
+  /** She keeps still in her web, and she goes along its threads. */
+  readonly rests: Act;
+  readonly goes: Act;
+  /** She has felt somebody and is about to set out. Null: nothing shows that. */
+  readonly stirs: Act | null;
+  /** The sign before her silk (null: it shows by itself, and long enough), what brings it to somebody, and whether she turns her ball to her for that and not her face. */
+  readonly silk: { readonly sign: Act | null; readonly does: Act; readonly away: boolean };
+  /** She winds more and more of it round somebody, and so she mends a thread. The same as `silk.does`: she does that once more. */
+  readonly winds: Act;
+  /** The sign before her bite, how she comes near enough for it (null: she is), and the bite. */
+  readonly bite: { readonly sign: Act; readonly nears: Act | null; readonly does: Act };
+}
+
+/** And those who hunt with a web (`WebMind.ts`). */
+export interface WebNumbers extends HunterNumbers {
+  readonly ways: WebWays;
+  readonly listens: number;
+  readonly rouses: number;
+  readonly fades: number;
+  readonly sated: number;
+  readonly famished: number;
+  readonly byDay: number;
+  readonly sets: Span;
+  readonly comes: number;
+  readonly strolls: number;
+  readonly quiet: number;
+  readonly plucks: number;
+  readonly flings: number;
+  readonly keeps: number;
+  readonly silks: number;
+  readonly casts: number;
+  readonly spans: number;
+  readonly wraps: number;
+  readonly spins: number;
+  readonly strikes: number;
+  readonly jaws: number;
+  readonly grasp: number;
+  readonly bites: number;
+  readonly after: Span;
+  readonly draws: number;
+  readonly misses: Span;
+  readonly lower: number;
+  readonly works: Span;
+  readonly breaks: Span;
+  readonly pauses: number;
+  readonly back: number;
+  readonly wary: number;
+}
+
 export interface BeetleNumbers extends MindNumbers {
   readonly minds: number;
   readonly front: number;
@@ -182,7 +235,8 @@ function numbersOf<N extends MindNumbers>(species: HunterKey, more: (habits: Hab
 export const SPIDER = numbersOf<SpiderNumbers>('jumping-spider', hunts);
 export const BEETLE = numbersOf<BeetleNumbers>('stag-beetle', ({ follows: { patience } }) => ({ angry: patience }));
 export const WOLF = numbersOf<RunnerNumbers>('wolf-spider', hunts), CANE = numbersOf<RunnerNumbers>('cane-spider', hunts), MIMIC = numbersOf<RunnerNumbers>('ant-mimic', hunts);
-export const MINDS = Object.freeze({ 'jumping-spider': SPIDER, 'stag-beetle': BEETLE, 'wolf-spider': WOLF, 'cane-spider': CANE, 'ant-mimic': MIMIC }) satisfies Readonly<Record<HunterKey, Make>>;
+export const WIDOW = numbersOf<WebNumbers>('black-widow', hunts);
+export const MINDS = Object.freeze({ 'jumping-spider': SPIDER, 'stag-beetle': BEETLE, 'wolf-spider': WOLF, 'cane-spider': CANE, 'ant-mimic': MIMIC, 'black-widow': WIDOW }) satisfies Readonly<Record<HunterKey, Make>>;
 
 /** What one of these attacks does and costs. `whose`: for whoever has to be told that there is none like that. */
 export function attackIn(attacks: Attacks, attack: AttackId, whose: string): Attack {

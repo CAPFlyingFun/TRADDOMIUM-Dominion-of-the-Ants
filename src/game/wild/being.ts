@@ -18,14 +18,24 @@ import type { Being, LevelSettings } from './contract';
 import { levelAt, rangeOf, spreadOf } from './levels';
 import { CREATURES, eligible, isCreature, type CreatureKey } from './species';
 
-/** The questions. THEY STAND FOR GOOD: with another number everybody on the island would be somebody else. */
-const LEVEL = 1, DEAL = 2, GROWTH = 3, LENGTH = 4, SALT = 0x6b17;
+/** The questions. THEY STAND FOR GOOD: with another number everybody on the island would be somebody else. The last two are asked only of whoever is won over (`tame/bonus.ts`). */
+const LEVEL = 1, GROWTH = 3, LENGTH = 4, SALT = 0x6b17;
+export const LOT = Object.freeze({ deal: 2, bonus: 5, name: 6 });
 
 /** A number for a word, so that a beetle and a spider of one square aren't dealt alike. */
 function wordOf(word: string): number {
   let h = 0x811c_9dc5;
   for (let i = 0; i < word.length; i += 1) h = Math.imul(h ^ word.charCodeAt(i), 0x0100_0193);
   return h | 0;
+}
+
+/** Whoever sits there, as a number that all the lots about that one go by. */
+const ownOf = (seed: number, species: string, cx: number, cz: number, n: number, generation: number): number => stableSeed(stableSeed(cx, cz, seed ^ wordOf(species)), n, generation);
+
+/** The lots of one of them for one question, one after the other and always the same: 0..1. Null: that is no seat. */
+export function lotsOf(seed: number, name: string, generation: number, question: number): (() => number) | null {
+  const parts = insectParts(name);
+  return parts === null ? null : mulberry32(stableSeed(ownOf(seed, parts.species, parts.cx, parts.cz, parts.n, generation), question, SALT));
 }
 
 /** So many points, one at a time, each into one of these stats by lot. With none to put them in none are dealt. */
@@ -51,11 +61,11 @@ export function beingOf(seed: number, name: string, generation: number, settings
   const parts = insectParts(name);
   // One seat has one name, however else its numbers could be written.
   if (parts === null || !isCreature(parts.species) || insectName(parts.species, parts.cx, parts.cz, parts.n) !== name) return null;
-  const { species, cx, cz, n } = parts, own = stableSeed(stableSeed(cx, cz, seed ^ wordOf(species)), n, generation), ask = (what: number): number => stableHash(own, what, SALT);
+  const { species, cx, cz, n } = parts, own = ownOf(seed, species, cx, cz, n, generation), ask = (what: number): number => stableHash(own, what, SALT);
   const from = cellCentre({ cx, cz }), { lowest, highest } = rangeOf(settings), level = levelAt(ask(LEVEL), lowest, highest, spreadOf(settings, regionAt(from).difficulty));
   const [young, old] = CREATURES[species].growth, growth = young + (old - young) * ask(GROWTH);
   return {
-    name, generation, species, caste: null, level, wild: deal(level - 1, eligible(species), mulberry32(stableSeed(own, DEAL, SALT))),
+    name, generation, species, caste: null, level, wild: deal(level - 1, eligible(species), mulberry32(stableSeed(own, LOT.deal, SALT))),
     size: sizeOf(species, seed, cx, cz, n, generation, ask(LENGTH)), growth, stage: stageOf(growth).id, from,
   };
 }

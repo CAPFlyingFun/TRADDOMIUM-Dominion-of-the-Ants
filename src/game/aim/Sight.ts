@@ -14,7 +14,7 @@
  */
 import type { WorldPoint } from '../../engine/world/coords';
 import { newHit, type SurfaceWorld } from '../ground/surface';
-import { ORDERS, type AimSort } from '../orders/contract';
+import { ORDERS } from '../orders/contract';
 import { v3, type Vec3 } from '../vec';
 import { offLine, type Line, type Target } from './contract';
 
@@ -38,7 +38,7 @@ export interface Close {
 
 const { aim: REACH } = ORDERS;
 /** So far off the line, as a share of how far away it is, something still counts, and how much more or less than the rest each sort does. Small things lie close together: there the crosshair has to be right on one. */
-const OFF = 0.06, RIGHT_ON = 0.028, LIKES: Readonly<Record<AimSort, number>> = { insect: -0.02, player: -0.012, ant: 0, food: 0.012, thing: 0.02, spot: 1 };
+const OFF = 0.06, RIGHT_ON = 0.028, LIKES: Readonly<Record<Target['sort'], number>> = { insect: -0.02, player: -0.012, ant: 0, food: 0.012, thing: 0.02, spot: 1, web: 1 };
 /** A step along the line, cm: no shorter than this and so much more for each cm it is away already, and no longer than solids are asked for. */
 const STEP = { least: 0.12, more: 0.012, most: 2.4 }, STEPS = 110;
 /** What stands so far before something doesn't hide it, cm: it lies on the ground, and the line comes in flat. Before something small and near it is less, or the pebble it lies behind wouldn't count. */

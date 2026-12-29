@@ -26,14 +26,16 @@ import type { SpeciesId } from '../ants/species';
 import type { Activity } from '../colony/contract';
 import data from '../data/senses.json';
 import type { Told } from '../orders/contract';
+import type { Pattern } from '../webs/contract';
 import type { Being } from '../wild/contract';
+import type { CreatureKey } from '../wild/species';
 
 /** `touch`: how near is near enough for her feelers, in her own lengths. `feels`: seconds it takes. `every`: seconds from one look at the facts to the next. `stays`: seconds a card stays open when its one is gone. */
 export const LOOK_CLOSE = Object.freeze(data.look);
 
-/** Whom a card is about: an animal, an ant that lives in a nest or goes with somebody, or another player. */
+/** Whom a card is about: an animal, an ant that lives in a nest or goes with somebody, another player, or a spider's web, which goes by the name of its spider. */
 export interface Whom {
-  readonly sort: 'insect' | 'ant' | 'player';
+  readonly sort: 'insect' | 'ant' | 'player' | 'web';
   /** Its own name in the world, and what it is called on the screen. */
   readonly name: string;
   readonly title: string;
@@ -70,7 +72,22 @@ export interface AntFacts {
   /** The other player she goes with. */
   readonly goesWith?: string;
 }
-export type Facts = WildFacts | AntFacts;
+/** What there is to be said of a web. */
+export interface WebFacts {
+  readonly sort: 'web';
+  readonly species: CreatureKey;
+  readonly pattern: Pattern;
+  /** cm. */
+  readonly across: number;
+  readonly threads: number;
+  readonly torn: number;
+  /** Its spider is alive. */
+  readonly isLivedIn: boolean;
+  /** So many are caught in it just now, and hang there wrapped for later. */
+  readonly caught: number;
+  readonly keeps: number;
+}
+export type Facts = WildFacts | AntFacts | WebFacts;
 
 /** What a line of the card is about: its small picture. */
 export type RowIcon = 'size' | 'points' | 'keeps' | 'defends' | 'hunts' | 'can' | 'later' | 'doing' | 'told';
