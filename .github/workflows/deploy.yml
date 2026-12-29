@@ -26,6 +26,11 @@ on:
         description: 'Into which room'
         type: string
         default: agents
+      sounds:
+        description: 'The sounds of scripts/sounds.json, made by ElevenLabs: look costs nothing, make makes what is missing'
+        type: choice
+        options: [nothing, look, make]
+        default: nothing
 
 permissions:
   contents: read
@@ -34,12 +39,12 @@ permissions:
 
 concurrency:
   # Players in a room aren't sent home because something else is started meanwhile.
-  group: ${{ github.workflow }}-${{ github.ref }}${{ (inputs.bots || '0') != '0' && '-bots' || '' }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ (inputs.bots || '0') != '0' && '-bots' || '' }}${{ (inputs.sounds || 'nothing') != 'nothing' && '-sounds' || '' }}
   cancel-in-progress: true
 
 jobs:
   build:
-    if: (inputs.bots || '0') == '0'
+    if: (inputs.bots || '0') == '0' && (inputs.sounds || 'nothing') == 'nothing'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,7 +65,7 @@ jobs:
   # The online server, checked but never deployed from here. Nothing waits for
   # it, so trouble with the server can't hold up the site.
   server:
-    if: (inputs.bots || '0') == '0'
+    if: (inputs.bots || '0') == '0' && (inputs.sounds || 'nothing') == 'nothing'
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -143,3 +148,35 @@ jobs:
         with:
           name: room-bots
           path: bots/room-bots.json
+
+  # The game's sounds, made by Joshua's ElevenLabs (scripts/make-sounds.mjs). Only by hand and only from claude-work. His key
+  # is given to the one step that asks ElevenLabs, and to nothing else. What is made is committed to claude-work, and to no
+  # other branch: this job alone may write to the repository.
+  sounds:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude-work' && (inputs.sounds == 'look' || inputs.sounds == 'make')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    concurrency:
+      group: sounds
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/make-sounds.mjs "$WHAT"
+        env:
+          WHAT: ${{ inputs.sounds }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      - name: Keep what was made
+        if: always() && inputs.sounds == 'make'
+        run: |
+          git add sounds/raw 2> /dev/null || true
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "[CF-Pages-Skip] Sounds from ElevenLabs: $(git diff --cached --name-only | wc -l) new takes, made from scripts/sounds.json"
+          git pull -q --rebase origin claude-work
+          git push -q origin HEAD:claude-work

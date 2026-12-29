@@ -1,0 +1,317 @@
+[
+ {
+  "id": "step-soil",
+  "text": "Tiny insect footsteps: an ant's six legs pattering quickly over dry packed soil. Very soft, dry, grainy little ticks, no thuds, no bass. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 2,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "step-sand",
+  "text": "Tiny insect footsteps: an ant's six legs pattering quickly over loose dry sand. Very soft, bright, hissing grainy ticks, no thuds, no bass. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 2,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "step-stone",
+  "text": "Tiny insect footsteps: an ant's six legs pattering quickly over bare smooth stone. Very soft, sharp, hard dry clicks of tiny claws, high-pitched, no bass. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 2,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "step-leaf",
+  "text": "Tiny insect footsteps: an ant's six legs pattering quickly across a dry fallen leaf. Very soft papery ticks with a faint crackle, no bass. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 2,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "step-wood",
+  "text": "Tiny insect footsteps: an ant's six legs pattering quickly along a dry twig. Very soft, hollow, woody little ticks, no bass. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 2,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "step-tunnel",
+  "text": "Tiny insect footsteps: an ant's six legs pattering quickly on packed soil inside a small earth burrow. Very soft, dull, muffled little ticks, no bass. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 2,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "bite-miss",
+  "text": "An ant's tiny jaws snapping shut on nothing. One single very small, dry, hard click of two chitin edges, high-pitched, sharp transient, no tail. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 3
+ },
+ {
+  "id": "bite-soft",
+  "text": "An ant's tiny jaws biting into something soft and moist. One very small dry click with a short wet squish, quiet. No voice. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 3
+ },
+ {
+  "id": "bite-shell",
+  "text": "An ant's tiny jaws biting on a hard insect shell. One very small sharp click with a brittle crack of chitin, dry, high-pitched, no tail. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 3
+ },
+ {
+  "id": "grip",
+  "text": "An ant's tiny jaws closing and clamping tight. A very short dry creak of a few tiny clicks speeding up, ending in one firm small click. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.6,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "release",
+  "text": "An ant's tiny jaws letting go. One very small, soft, dry tick followed by a fainter one, high-pitched, no tail. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "take",
+  "text": "A tiny insect picking up a seed with its jaws. A very short dry scrape and one small click, very soft. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "put",
+  "text": "A tiny seed set down gently on dry soil. One very soft, small, dry tap and a single grain shifting. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "lands",
+  "text": "A small seed dropping onto dry soil from a low height. One small, dull, dry thud and a few scattering grains, short. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.7,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "eat",
+  "text": "A tiny insect chewing. Three very small, dry, crisp crunches of little jaws, quick, quiet, high-pitched. No voice. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.6,
+  "loop": false,
+  "takes": 3
+ },
+ {
+  "id": "drink",
+  "text": "A tiny insect sipping from a water droplet. Two very small, soft, short slurps, quiet and delicate, no splashing, no dripping. No voice. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.6,
+  "loop": false,
+  "takes": 3
+ },
+ {
+  "id": "reserve-fill",
+  "text": "A tiny soft gulp: a small insect swallowing liquid into its belly. One short, low, wet swallow going down in pitch, very quiet. No voice. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "reserve-use",
+  "text": "A tiny soft gulp going up in pitch: a small insect bringing liquid back up. One short, wet, quiet swallow. No voice. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "hop",
+  "text": "A tiny insect pushing off for a small jump. A very quick dry flick of six small legs on soil and a faint short whiff of air, very soft. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "landing",
+  "text": "A tiny insect landing on dry soil after a small jump. A quick soft patter of six little feet at once with one very small dull tap. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "wings",
+  "text": "A winged ant in steady flight. Continuous soft dry buzz of small insect wings, even and constant, mid-pitched, lower and softer than a mosquito, no change in pitch or loudness. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 10,
+  "loop": true,
+  "takes": 2
+ },
+ {
+  "id": "wings-open",
+  "text": "A small insect unfolding its wings. A very short, dry, papery rustle and flick, rising, very soft. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "wings-fold",
+  "text": "A small insect folding its wings shut. A very short, dry, papery rustle settling, falling, very soft. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "swim",
+  "text": "A tiny insect paddling at the surface of still water. One very small, soft stroke: a gentle short swish with a faint bubble, quiet, no splash, no dripping. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.6,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "signal",
+  "text": "An ant stridulating: a very short, dry, scratchy chirp, like a fingernail drawn quickly across a fine comb. Two quick rasps, high-pitched, tiny, insect. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 3
+ },
+ {
+  "id": "call",
+  "text": "An ant's alarm stridulation: three urgent, short, dry, scratchy chirps in a row, rasping like a tiny file on a fine comb, high-pitched, insect. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.8,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "sense-on",
+  "text": "Two very light taps of thin insect antennae on dry soil, then a faint airy shimmer rising in pitch. Tiny, delicate, dry, very soft. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "sense-off",
+  "text": "A faint airy shimmer falling in pitch, ending in one very light tap of a thin insect antenna on dry soil. Tiny, delicate, dry, very soft. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "hurt",
+  "text": "A small insect struck hard. One short dull thump with a dry crack of chitin shell, small and close. No voice, no scream. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 3
+ },
+ {
+  "id": "die",
+  "text": "A small insect collapsing. A dry crack, then tiny legs rattling slower and slower and duller, ending in one small soft thud. No voice. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 1.2,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "back",
+  "text": "A small insect stirring awake. A soft warm breath of air rising, a few tiny dry ticks of little legs, and a faint gentle low hum underneath. Calm, small, short. No voice, no music.",
+  "seconds": 1,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "grow",
+  "text": "Three soft warm notes rising on a small wooden kalimba. Gentle, round and cozy, short, quickly fading. No other instruments, no voice.",
+  "seconds": 1.2,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "level",
+  "text": "A quick rising run of four soft warm notes on a small wooden marimba, ending in one gentle chord. Short, friendly, round, not bright. No other instruments, no voice.",
+  "seconds": 1.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "quest",
+  "text": "Two soft warm notes on a small wooden kalimba, then one gentle low chord. Short, calm, content, round tone, quickly fading. No other instruments, no voice.",
+  "seconds": 1.3,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "lesson",
+  "text": "Two soft warm notes rising on a small wooden kalimba, quick and gentle. Very short, round tone, quickly fading. No other instruments, no voice.",
+  "seconds": 0.8,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "worm-slide",
+  "text": "An earthworm sliding slowly over damp soil. A soft, low, wet, sticky drag with tiny moist smacks, slow and smooth, quiet. No dripping. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 1.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "fly",
+  "text": "A housefly in steady flight. Continuous small insect buzz, even and constant, no change in pitch or loudness. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 10,
+  "loop": true,
+  "takes": 2
+ },
+ {
+  "id": "beetle-step",
+  "text": "A large beetle walking over dry soil. Slow, heavier insect footsteps: small, dull, dry taps of hard clawed legs, one after another. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 2,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "spider-tap",
+  "text": "A spider walking quickly over dry soil. Very fast, very light, sharp dry taps of eight thin legs, high-pitched, tiny. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 2,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "spider-rush",
+  "text": "A spider lunging suddenly at prey. One short dull thump with a quick scuffle of thin legs on dry soil, small, abrupt. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "web-hold",
+  "text": "A sticky spider-web thread pulled tight. One short, soft, sticky tick, then a dull low twang of a stretched thread giving slightly. Small. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.6,
+  "loop": false,
+  "takes": 2
+ },
+ {
+  "id": "nest-tone",
+  "text": "Room tone inside a small underground ant nest. A low, soft, steady, earthy hush of still air in packed soil: close, quiet, dull and warm, almost silent, unchanging. No water, no dripping, no wind gusts, no rumble, no voices, no music, no events.",
+  "seconds": 22,
+  "loop": true,
+  "takes": 2
+ },
+ {
+  "id": "nest-crumb",
+  "text": "A tiny crumb of dry soil falling and bouncing on packed soil. Two or three very small dry ticks, each softer than the last, then still. Very quiet. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.6,
+  "loop": false,
+  "takes": 3
+ },
+ {
+  "id": "nest-scuffle",
+  "text": "Ants scuffling behind a wall of soil. A short, faint, muffled patter of many tiny insect legs, dull and distant, very soft, heard through packed earth. No voice, no other sounds.",
+  "seconds": 1,
+  "loop": false,
+  "takes": 3
+ },
+ {
+  "id": "nest-drip",
+  "text": "One single water drop landing on wet packed soil. A small soft pat with a tiny splash, dull and low, not a bright plink, no ringing, no echo. Close-mic, dry, no reverb, no other sounds.",
+  "seconds": 0.5,
+  "loop": false,
+  "takes": 3
+ }
+]
