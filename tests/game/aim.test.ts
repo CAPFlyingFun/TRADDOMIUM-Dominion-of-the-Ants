@@ -29,7 +29,10 @@ import { MineBox, MY_DEFAULTS, readMine, type MySettings } from '../../src/game/
 import { ORDERS } from '../../src/game/orders/contract';
 import { forOrders, Pointer, type PointerFrame, type PointerOptions } from '../../src/game/scene/Pointer';
 import { DEFAULT_SETTINGS, SettingsBox } from '../../src/game/settings';
+import { insectName } from '../../src/game/life/names';
 import { set, v3, type Vec3 } from '../../src/game/vec';
+import { calledOf } from '../../src/game/wild/numbers';
+import { Wilds } from '../../src/game/wild/Wilds';
 import { PLACES, testIsland, type TestIsland } from './groundIsland';
 
 let island: TestIsland;
@@ -252,11 +255,11 @@ function cameraAt(eye: Vec3, to: Vec3): THREE.PerspectiveCamera {
 
 describe('what the world writes down for everybody', () => {
   const body = newBody('worker', world(0, 0), 0), empties = new Set<string>();
-  let offers: Offer[], pointer: Pointer, wall: Parameters<typeof ground>[0], fighting: string;
+  let offers: Offer[], pointer: Pointer, wall: Parameters<typeof ground>[0], fighting: string, insects: object | null, beasts: object | null;
   const nothing = { lying: new Map(), has: () => false, square: () => { throw new Error('nothing is laid out here'); } };
   const link = {
     me: 'a1', others: () => [], guardsAbout: () => [], matesAbout: () => [], settings: { now: DEFAULT_SETTINGS }, status: { state: 'solo' }, things: new Map(), worldMs: () => 0, order: vi.fn(),
-    stock: { has: (name: string) => !empties.has(name) },
+    stock: { has: (name: string) => !empties.has(name) }, wild: new Wilds(),
   };
   /** The crosshair is so far down the screen: the camera looks past her, so that it is on the ground at `z`. */
   const frame = (z: number, more: Partial<PointerFrame> = {}): PointerFrame => {
@@ -273,12 +276,13 @@ describe('what the world writes down for everybody', () => {
     offers = [];
     wall = null;
     fighting = '';
+    insects = beasts = null;
     body.height = 0.1;
     Object.assign(body.forward, v3(0, 0, 1));
     const surface: SurfaceWorld = { groundAt: () => 0, waterAt: () => null, nearest: (at, height, out) => ground(wall).nearest(at, height, out) };
     const options = {
       link, scene: new THREE.Scene(), colony: { allies: () => [], ants: () => [], site: { at: world(0, 0) } }, guards: { allies: () => [], ants: () => [] }, detail: { lying: nothing }, forage: { offers: () => offers },
-      loads: { lifts: () => true, wantsSeed: false }, surface, insects: null, fight: () => ({ foeName: fighting, hunt: null }), dead: () => [],
+      loads: { lifts: () => true, wantsSeed: false }, surface, get insects() { return insects; }, get beasts() { return beasts; }, fight: () => ({ foeName: fighting, hunt: null }), dead: () => [],
     };
     pointer = new Pointer(options as unknown as PointerOptions);
   });
@@ -346,6 +350,24 @@ describe('what the world writes down for everybody', () => {
     signals.close();
     pointer.update(frame(9));
     expect(sees.on?.name).toBe('s:dew:2');
+  });
+
+  it('says of every wild animal how strong it is, and of none that she could go for it when nobody can yet', () => {
+    const { sees, signals } = cockpit, at = world(0, 3), joints = { x: [0, 0, 0], y: [0.2, 0.2, 0.2], z: [2, 3, 4], r: [0.3, 0.3, 0.3], shown: 1 };
+    const kinds = [['aphid', 'Aphid', 'Aphids can’t be hunted yet', 'neutral'], ['housefly', 'Housefly', 'Houseflies can’t be hunted yet', 'neutral'], ['earthworm', 'Earthworm', '', 'neutral'], ['jumping-spider', 'Jumping spider', '', 'foe'], ['stag-beetle', 'Stag beetle', '', 'foe']] as const;
+    for (const [species, title, no, stance] of kinds) {
+      const name = insectName(species, 9, -4, 7), who = link.wild.who(name, DEFAULT_SETTINGS)!, fights = species === 'jumping-spider' || species === 'stag-beetle';
+      insects = { about: fights ? [] : [{ id: `${species}:9,-4:7`, species, at, height: 0, lengthMm: 6 }], worms: { jointsOf: () => joints, led: new Map() } };
+      beasts = { about: fights ? [{ name, species, at, height: 0, up: v3(0, 1, 0), size: 1, act: 'sits' }] : [] };
+      pointer.update(frame(3));
+      expect(sees.on).toMatchObject({ sort: 'insect', name, title: `${title} · level ${who.level}`, foe: no, stance });
+      expect(sees.on!.title).toBe(calledOf(who));
+      // On the wheel it is the same one, and Attack says why not.
+      signals.near = [{ name: 'g', called: 'Amber', kind: 'worker', group: 'guardians', told: null, far: 4 }];
+      signals.open();
+      expect([signals.target?.title, signals.whyNot('attack')]).toEqual([sees.on!.title, no]);
+      signals.close();
+    }
   });
 
   it('looks less often while nothing moves', () => {

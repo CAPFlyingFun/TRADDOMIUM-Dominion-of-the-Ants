@@ -1,0 +1,191 @@
+{
+  "jumping-spider": {
+    "acts": { "crouches": 0.7, "leaps": 0.35, "lands": 0.3, "bites": 0.45, "shakes": 1.2, "flinches": 0.3, "dies": 1.6 },
+    "zones": { "front": 1, "middle": 1, "back": 1, "legs": 0.85, "weak": 1.25 },
+    "mind": {
+      "thick": [0.2, "cm. Half as wide as her trunk: so much room she needs beside a stem"],
+      "climbs": [0.55, "cm. She steps up onto whatever is no higher than this, and goes round the rest"],
+      "sees": [28, "cm. So far off she sees somebody who moves, straight ahead of her and by day"],
+      "aside": [0.65, "Of that so much beside and behind her"],
+      "still": [0.5, "And so much of it when somebody keeps still"],
+      "dark": [0.25, "And so much of it in the darkest night"],
+      "feels": [1.6, "cm. So near she notices anybody"],
+      "aggression": [0.3, "0 to 1. So likely she goes for somebody who has done nothing to her and whom she dares take on. It is decided once for a whole meeting, never again and again while it lasts"],
+      "parts": [120, "s. When she hasn't noticed somebody for so long, the next time is another meeting, with another chance"],
+      "lingers": [2.5, "s. When somebody she is after has gone down a hole she stops before it, waits there for so long and turns back"],
+      "hunts": [0.3, "She goes hunting when it is at least this light, 0 night to 1 day. In the dark she only defends herself"],
+      "roams": [35, "cm. So far round her own place she goes about"],
+      "leash": [75, "cm. Farther from her own place than this she goes for nobody"],
+      "stays": [[2.5, 8], "s. She sits for between so long and so long, and then goes somewhere else"],
+      "walks": [4, "cm/s, about her own place"],
+      "turns": [6, "radians a second. So quickly she turns round"],
+
+      "dares": [1.25, "She goes for nobody who counts for more than so many times as much as she does"],
+      "company": [3.2, "Nor for somebody who, with those beside her, counts for more than so many times as much. At level 1 that lets her go for a Juvenile with three guardians, but not for a grown Worker with them"],
+      "crowd": [1.9, "times as much as she does. When those round her count for more than this they drive her off"],
+      "rounds": [3, "cm. Whoever is this near to her is round her"],
+      "beside": [4.5, "cm. Whoever is this near to somebody is in her company. That counts when she begins, not once she is at it"],
+      "patience": [14, "s. When she hasn't found a leap for so long she gives up"],
+      "tries": [3, "leaps. And so she does after so many leaps at somebody who has done nothing to her"],
+      "bored": [20, "s. Then she leaves that one alone for so long"],
+      "fed": [45, "s. When she has brought somebody down she has had enough for so long"],
+
+      "hurries": [7, "cm/s, toward somebody who is still far off"],
+      "sneaks": [9, "cm. Nearer than this she creeps instead"],
+      "creeps": [2.6, "cm/s, low and in jerks"],
+      "runs": [12, "cm/s. Whoever is faster than this runs"],
+      "freezes": [1.3, "s. So long she keeps still when somebody turns round to her or runs, and then she creeps on"],
+      "circles": [2.8, "cm/s, sideways round somebody"],
+      "backs": [4.5, "cm/s, backwards"],
+      "keeps": [3.1, "cm. So far off she keeps while she goes round somebody"],
+      "ready": [[0.35, 1.3], "s. When she has got clear she waits for between so long and so long before she crouches again"],
+      "waits": [1.6, "s. For somebody who runs she waits for so long to stand still, and then she leaps all the same"],
+      "leaps": [[0.9, 5], "cm. She leaps at somebody who is no nearer than the first and no farther than the second"],
+      "steadies": [2.6, "radians a second. So quickly she still turns while she crouches"],
+      "fixes": [0.22, "s before she is off she settles where she will come down. After that nothing turns her"],
+      "rises": [0.24, "Her leap is so many times as high as it is far"],
+      "lane": [0.3, "cm. Whoever is this near to the line of her leap stands in her way and is what she comes down on"],
+      "grasp": [0.36, "cm. Whoever is this near to her jaws when she comes down is caught"],
+      "seizes": [0.4, "With somebody caught she bites after this share of her landing"],
+      "bites": [0.45, "And her fangs go in after this share of the bite"],
+      "reach": [0.15, "cm. So far round her fangs she can hurt somebody without a leap"],
+      "misses": [[1.1, 1.5], "s. After a leap that caught nobody she stands there for between so long and so long: the time to get at her"],
+
+      "springs": [[2.8, 4.2], "cm. She springs aside or away between so far and so far"],
+      "spring": [6, "points of her stamina. What a spring costs"],
+      "again": [1.4, "s between two springs away from somebody at her side, and twice as long when it is the one she is after: to her she can turn"],
+      "hurt": [0.3, "With so little of her health left she breaks off and springs away, once"],
+      "flight": [3, "So many springs she makes one after another to get away"],
+      "pauses": [5, "s. After that she rests for so long at least, and until she has her breath back"],
+      "back": [6, "s until too many round her can drive her off once more"],
+      "wary": [60, "s. Those who have driven her off like that she leaves alone for so long, unless they bite her"],
+
+      "hangs": [[0.8, 1.7], "s. Somebody can hang on her for between so long and so long before she shakes herself"],
+      "thrown": [0.55, "Whoever is on her then is thrown off after this share of the shaking. Up to there it is the sign"],
+      "flinches": [2.5, "s between two bites that make her flinch. At her weak spot half as long"],
+      "winces": [0.005, "of all her health. A bite that takes less than this doesn't make her flinch at all"],
+      "recovers": [4.5, "points of stamina a second, standing"],
+      "going": [0.45, "Of that so much while she walks"],
+      "rested": [0.35, "Once out of breath she staggers until she has this share of it back"]
+    },
+    "attacks": {
+      "bite": {
+        "says": "Her fangs, when she has come down on somebody. What it costs is the leap",
+        "times": [12, "times her own bite (creatures.json) is what it hurts"],
+        "costs": [22, "points of her stamina"],
+        "flung": [[0, 0], "cm/s aside and up. She holds on to whoever it is and throws nobody"],
+        "effects": [
+          { "id": "venom", "strong": [0.35, "times her own bite, every second"], "lasts": [3, "s"] },
+          { "id": "slowed", "strong": [0.3, "of her speed is gone"], "lasts": [3, "s"] }
+        ]
+      },
+      "shake": {
+        "says": "Off with whoever hangs on her or stands on her",
+        "times": [4, "times her own bite is what it hurts to be thrown"],
+        "costs": [14, "points of her stamina"],
+        "flung": [[26, 34], "cm/s aside and up"],
+        "effects": []
+      }
+    },
+    "lives": {
+      "says": "How many of them there are. perHectare (100 m by 100 m of each kind of land) and regions (so many times as many there) are from Joshua's and ChatGPT's workbook, v0.3; times is ours",
+      "danger": [3, "What it is capable of: 0 harmless, 1 defends itself, 2 hunts small insects, 3 hunts grown ants. How likely it is to do so is aggression"],
+      "perHectare": { "beach": 20, "grassland": 120, "shrubland": 160, "forest": 100, "wetland": 60, "rocky": 40, "ridge": 20 },
+      "times": [1, "So many times as many as in the workbook. 1: Joshua wants to see its own numbers first"],
+      "regions": {},
+      "byDifficulty": [[0.5, 1, 2], "So many times as many in an easy, a middling and a hard region. Only of those that hunt"],
+      "fromNest": [0.5, "m from the middle of a nest. Not on its mound, and right up to that"],
+      "steepest": [38, "degrees. On steeper land none lives"]
+    }
+  },
+  "stag-beetle": {
+    "acts": { "rears": 0.9, "charges": 0.8, "clamps": 0.5, "tosses": 0.45, "shakes": 1.4, "flinches": 0.25, "dies": 2 },
+    "zones": { "front": 0.9, "middle": 0.9, "back": 0.8, "legs": 0.9, "weak": 1.25 },
+    "mind": {
+      "thick": [0.36, "cm. Half as wide as its trunk: so much room it needs beside a stem"],
+      "climbs": [0.5, "cm. It steps up onto whatever is no higher than this, and goes round the rest"],
+      "sees": [6, "cm. So far off it notices somebody who moves, straight ahead. It sees next to nothing"],
+      "aside": [0.4, "Of that so much beside and behind it"],
+      "still": [0.6, "And so much of it when somebody keeps still"],
+      "dark": [0.9, "And so much of it in the darkest night: it goes by its feelers more than by its eyes"],
+      "feels": [1.4, "cm. So near it notices anybody"],
+      "aggression": [0.05, "0 to 1. So likely it begins with somebody who stands before its jaws and has done nothing to it. It is decided once for a whole meeting, never again and again while it lasts"],
+      "parts": [120, "s. When it hasn't noticed somebody for so long, the next time is another meeting, with another chance"],
+      "lingers": [2.5, "s. When somebody it is after has gone down a hole it stops before that, waits for so long and turns back"],
+      "roams": [25, "cm. So far round its own place it goes about"],
+      "leash": [45, "cm. Farther from its own place than this it lets everybody be"],
+      "stays": [[4, 12], "s. It stands and grazes for between so long and so long, and then goes somewhere else"],
+      "walks": [2.4, "cm/s, about its own place"],
+      "turns": [1.7, "radians a second. So slowly it turns: its side and its back are where to be"],
+
+      "minds": [2.6, "cm. Whoever is nearer than this to its jaws is too near"],
+      "front": [0.9, "radians to either side of straight ahead. That is before it, and the rest is its side"],
+      "warns": [0.8, "s. Somebody can stand before it for so long until it minds her"],
+      "angry": [9, "s. For so long after a bite it wants to get at whoever bit it"],
+      "calms": [9, "cm. Whoever is farther off than this is forgotten"],
+      "far": [7, "cm. It rears at somebody no farther off than this"],
+      "steadies": [0.5, "radians a second. So quickly it still turns while it rears"],
+      "fixes": [0.3, "s before it is off its way is settled. After that nothing turns it"],
+      "charges": [8.8, "cm/s. Its charge. Much faster than this its legs can't keep up"],
+      "starts": [0.12, "s until it is as fast as that"],
+      "jaws": [0.32, "cm to either side. Whoever is met there is clamped and tossed"],
+      "side": [0.75, "cm to either side. Whoever is only met there is shoved: that is as wide as its legs stand"],
+      "squeezes": [0.35, "Its jaws hurt after this share of the clamping"],
+      "flings": [0.55, "And she flies after this share of the tossing, when its head is highest"],
+      "reach": [0.24, "cm. So far round its jaws it can hurt somebody without a charge"],
+      "misses": [[1.4, 2], "s. After a charge that met nobody it stands there for between so long and so long: the time to get at its waist"],
+      "after": [0.8, "s. And for so long after it has tossed somebody"],
+
+      "crowded": [2, "bites where its jaws don't get, whoever they are from, and it shakes itself or charges out from among them, by turns"],
+      "alone": [2, "times it shakes itself before it charges out, with only one at its sides. With several it does so by turns"],
+      "sweeps": [0.4, "cm. Whoever stands this near to its skin then is thrown as well"],
+      "hangs": [[1, 2.2], "s. Somebody can hang on it for between so long and so long before it shakes itself"],
+      "thrown": [0.5, "They are thrown off after this share of the shaking. Up to there it is the sign"],
+      "flinches": [3.5, "s between two bites that make it flinch. At its weak spot half as long"],
+      "winces": [0.004, "of all its health. A bite that takes less than this doesn't make it flinch at all"],
+      "recovers": [4.5, "points of stamina a second, standing"],
+      "going": [0.5, "Of that so much while it walks"],
+      "rested": [0.5, "Once out of breath it staggers until it has this share of it back"]
+    },
+    "attacks": {
+      "clamp": {
+        "says": "Its jaws, when they meet somebody. What it costs is the charge",
+        "times": [4, "times its own bite (creatures.json) is what it hurts"],
+        "costs": [24, "points of its stamina"],
+        "flung": [[0, 0], "cm/s aside and up. It holds on to her, and tosses her next"],
+        "effects": [{ "id": "wingHurt", "strong": [1, "she can't take off"], "lasts": [8, "s"] }]
+      },
+      "toss": {
+        "says": "And away with her",
+        "times": [8, "times its own bite is what it hurts"],
+        "costs": [0, "points of its stamina, besides the charge"],
+        "flung": [[32, 48], "cm/s aside and up"],
+        "effects": [{ "id": "winded", "strong": [0.2, "of all her breath is gone"], "lasts": [0, "s. At once"] }]
+      },
+      "shove": {
+        "says": "Whoever is only brushed by its side as it charges by",
+        "times": [5, "times its own bite is what it hurts"],
+        "costs": [0, "points of its stamina"],
+        "flung": [[22, 16], "cm/s aside and up"],
+        "effects": []
+      },
+      "shake": {
+        "says": "Off with whoever hangs on it, and away with whoever stands at its sides",
+        "times": [12, "times its own bite is what it hurts"],
+        "costs": [18, "points of its stamina"],
+        "flung": [[30, 34], "cm/s aside and up"],
+        "effects": [{ "id": "winded", "strong": [0.1, "of all her breath is gone"], "lasts": [0, "s. At once"] }]
+      }
+    },
+    "lives": {
+      "says": "How many of them there are. perHectare (100 m by 100 m of each kind of land) and regions (so many times as many there) are from Joshua's and ChatGPT's workbook, v0.3; times is ours",
+      "danger": [1, "What it is capable of: 0 harmless, 1 defends itself, 2 hunts small insects, 3 hunts grown ants"],
+      "perHectare": { "grassland": 5, "shrubland": 10, "forest": 35, "wetland": 10, "rocky": 2, "ridge": 5 },
+      "times": [1, "So many times as many as in the workbook"],
+      "regions": { "kokee": 3, "alakai": 2, "kalalau-lookout": 2, "waimea-rim": 2, "polihale": 0, "kekaha": 0, "mana": 0, "poipu": 0, "mahaulepu": 0 },
+      "byDifficulty": [[1, 1, 1], "It only defends itself, so it is no danger to anybody who lets it be"],
+      "fromNest": [0.5, "m from the middle of a nest. Not on its mound, and right up to that"],
+      "steepest": [35, "degrees. On steeper land none lives"]
+    }
+  }
+}

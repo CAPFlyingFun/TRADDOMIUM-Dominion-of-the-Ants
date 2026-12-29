@@ -1,0 +1,271 @@
+{
+ "study": "What somebody meets in an easy region at level 1, 10 and 25",
+ "says": "`fights`: of a hundred animals as they really are there, how many she brings down and lives, alone, with her three guardians and with a fourth, and how often she lives when she runs from the first sign on. Played out with the game’s own minds, legs, breath and bites. `meets`: minutes of walking.",
+ "hypothetical": [
+  "how well she plays",
+  "her guardians once she is grown: in the game they leave her when she is Sub-adult",
+  "worms get away sooner in the simulator than in the game"
+ ],
+ "battlesPerMatchup": 120,
+ "game": "3.0.83",
+ "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
+ "cmPerSecond": 10,
+ "playedWith": {
+  "earthworm": {
+   "health": {
+    "base": 150,
+    "each": 0.01,
+    "bySize": true
+   }
+  },
+  "jumping-spider": {
+   "health": {
+    "base": 700,
+    "each": 0.03,
+    "bySize": true
+   },
+   "stamina": {
+    "base": 120,
+    "each": 0.02
+   },
+   "bite": {
+    "base": 15.8,
+    "each": 0.03
+   }
+  },
+  "stag-beetle": {
+   "health": {
+    "base": 1190,
+    "each": 0.03,
+    "bySize": true
+   },
+   "stamina": {
+    "base": 100,
+    "each": 0.01
+   },
+   "bite": {
+    "base": 18,
+    "each": 0.03
+   }
+  }
+ },
+ "tables": {
+  "fights": [
+   {
+    "level": 1,
+    "she": "juvenile Worker",
+    "plays": "any",
+    "animal": "earthworm",
+    "meanLevel": 41,
+    "alone": 100,
+    "withThree": 100,
+    "withFour": 100,
+    "livesWhenSheRuns": null
+   },
+   {
+    "level": 1,
+    "she": "juvenile Worker",
+    "plays": "middling",
+    "animal": "jumping-spider",
+    "meanLevel": 40,
+    "alone": 0,
+    "withThree": 29,
+    "withFour": 41,
+    "livesWhenSheRuns": 47
+   },
+   {
+    "level": 1,
+    "she": "juvenile Worker",
+    "plays": "good",
+    "animal": "jumping-spider",
+    "meanLevel": 40,
+    "alone": 2,
+    "withThree": 57,
+    "withFour": 65,
+    "livesWhenSheRuns": 85
+   },
+   {
+    "level": 1,
+    "she": "juvenile Worker",
+    "plays": "middling",
+    "animal": "stag-beetle",
+    "meanLevel": 40,
+    "alone": 0,
+    "withThree": 3,
+    "withFour": 5,
+    "livesWhenSheRuns": 83
+   },
+   {
+    "level": 1,
+    "she": "juvenile Worker",
+    "plays": "good",
+    "animal": "stag-beetle",
+    "meanLevel": 40,
+    "alone": 0,
+    "withThree": 25,
+    "withFour": 39,
+    "livesWhenSheRuns": 91
+   },
+   {
+    "level": 10,
+    "she": "adult Worker",
+    "plays": "any",
+    "animal": "earthworm",
+    "meanLevel": 41,
+    "alone": 100,
+    "withThree": 100,
+    "withFour": 100,
+    "livesWhenSheRuns": null
+   },
+   {
+    "level": 10,
+    "she": "adult Worker",
+    "plays": "middling",
+    "animal": "jumping-spider",
+    "meanLevel": 40,
+    "alone": 3,
+    "withThree": 78,
+    "withFour": 86,
+    "livesWhenSheRuns": 74
+   },
+   {
+    "level": 10,
+    "she": "adult Worker",
+    "plays": "good",
+    "animal": "jumping-spider",
+    "meanLevel": 40,
+    "alone": 33,
+    "withThree": 96,
+    "withFour": 94,
+    "livesWhenSheRuns": 98
+   },
+   {
+    "level": 10,
+    "she": "adult Worker",
+    "plays": "middling",
+    "animal": "stag-beetle",
+    "meanLevel": 40,
+    "alone": 0,
+    "withThree": 5,
+    "withFour": 9,
+    "livesWhenSheRuns": 93
+   },
+   {
+    "level": 10,
+    "she": "adult Worker",
+    "plays": "good",
+    "animal": "stag-beetle",
+    "meanLevel": 40,
+    "alone": 35,
+    "withThree": 52,
+    "withFour": 57,
+    "livesWhenSheRuns": 99
+   },
+   {
+    "level": 25,
+    "she": "adult Worker",
+    "plays": "any",
+    "animal": "earthworm",
+    "meanLevel": 41,
+    "alone": 100,
+    "withThree": 100,
+    "withFour": 100,
+    "livesWhenSheRuns": null
+   },
+   {
+    "level": 25,
+    "she": "adult Worker",
+    "plays": "middling",
+    "animal": "jumping-spider",
+    "meanLevel": 40,
+    "alone": 6,
+    "withThree": 81,
+    "withFour": 86,
+    "livesWhenSheRuns": 78
+   },
+   {
+    "level": 25,
+    "she": "adult Worker",
+    "plays": "good",
+    "animal": "jumping-spider",
+    "meanLevel": 40,
+    "alone": 38,
+    "withThree": 93,
+    "withFour": 96,
+    "livesWhenSheRuns": 98
+   },
+   {
+    "level": 25,
+    "she": "adult Worker",
+    "plays": "middling",
+    "animal": "stag-beetle",
+    "meanLevel": 40,
+    "alone": 3,
+    "withThree": 9,
+    "withFour": 12,
+    "livesWhenSheRuns": 94
+   },
+   {
+    "level": 25,
+    "she": "adult Worker",
+    "plays": "good",
+    "animal": "stag-beetle",
+    "meanLevel": 40,
+    "alone": 43,
+    "withThree": 55,
+    "withFour": 59,
+    "livesWhenSheRuns": 99
+   }
+  ],
+  "meets": [
+   {
+    "animal": "jumping-spider",
+    "land": "grassland",
+    "perHectareInAnEasyRegion": 60,
+    "minutesToOneNearHer": 46,
+    "minutesToOneThatGoesForHer": 206,
+    "theSameInAHardRegion": 51
+   },
+   {
+    "animal": "jumping-spider",
+    "land": "shrubland",
+    "perHectareInAnEasyRegion": 80,
+    "minutesToOneNearHer": 35,
+    "minutesToOneThatGoesForHer": 154,
+    "theSameInAHardRegion": 39
+   },
+   {
+    "animal": "jumping-spider",
+    "land": "forest",
+    "perHectareInAnEasyRegion": 50,
+    "minutesToOneNearHer": 56,
+    "minutesToOneThatGoesForHer": 247,
+    "theSameInAHardRegion": 62
+   },
+   {
+    "animal": "stag-beetle",
+    "land": "grassland",
+    "perHectareInAnEasyRegion": 5,
+    "minutesToOneNearHer": 556,
+    "minutesToOneThatGoesForHer": null,
+    "theSameInAHardRegion": null
+   },
+   {
+    "animal": "stag-beetle",
+    "land": "shrubland",
+    "perHectareInAnEasyRegion": 10,
+    "minutesToOneNearHer": 278,
+    "minutesToOneThatGoesForHer": null,
+    "theSameInAHardRegion": null
+   },
+   {
+    "animal": "stag-beetle",
+    "land": "forest",
+    "perHectareInAnEasyRegion": 35,
+    "minutesToOneNearHer": 79,
+    "minutesToOneThatGoesForHer": null,
+    "theSameInAHardRegion": null
+   }
+  ]
+ }
+}

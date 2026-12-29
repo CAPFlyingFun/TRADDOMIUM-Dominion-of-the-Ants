@@ -5,6 +5,7 @@
  * It asks the host like everything else (`Keeper.tryOut`). None of it is kept as a setting: growing faster ends with the
  * next start of the game, since the host begins at 1x every time.
  */
+import type { HunterKey } from '../hunters/contract';
 import { STAGES, stageOf, startOf, type StageId } from '../life/growth';
 import type { Life } from '../life/life';
 import type { Trial } from '../net/protocol';
@@ -13,6 +14,8 @@ import { Choices, heading, Press } from './widgets';
 export interface LifeTrials {
   readonly life: () => Life;
   readonly tryOut: (what: Trial) => void;
+  /** One of these comes to live right before her. */
+  readonly brings?: (species: HunterKey) => void;
 }
 
 const SPEEDS = [{ id: '1', label: '1x' }, { id: '20', label: '20x' }] as const;
@@ -24,7 +27,7 @@ type Fill = (typeof FILLS)[number]['id'];
 type More = (typeof MORE)[number]['id'];
 
 /** Puts the group on the page. Returns what brings it up to date when the page is opened. */
-export function buildLifeTests(into: HTMLElement, { life, tryOut }: LifeTrials, onResume: () => void): () => void {
+export function buildLifeTests(into: HTMLElement, { life, tryOut, brings }: LifeTrials, onResume: () => void): () => void {
   const hatch = new Press('set-hatch', 'Hatch anew', 'Hatch', () => {
     onResume();
     tryOut({ hatch: true });
@@ -44,9 +47,13 @@ export function buildLifeTests(into: HTMLElement, { life, tryOut }: LifeTrials, 
     onResume();
     tryOut({ die: true });
   }, 'What happens then is the same as when her health runs out.');
+  const near = new Choices<HunterKey>('Bring one near', [{ id: 'jumping-spider', label: 'Jumping spider' }, { id: 'stag-beetle', label: 'Stag beetle' }], (species) => {
+    onResume();
+    brings?.(species);
+  }, 'It comes right in front of you, at about your own level, and it goes for you. Stand outside.');
   speed.show('1');
   // Five words side by side.
   stage.element.classList.add('set-stages');
-  into.append(heading('Life'), hatch.element, stage.element, speed.element, level.element, bar('food', 'Food').element, bar('water', 'Water').element, die.element);
+  into.append(heading('Life'), hatch.element, stage.element, speed.element, level.element, bar('food', 'Food').element, bar('water', 'Water').element, die.element, ...(brings === undefined ? [] : [near.element]));
   return () => stage.show(stageOf(life().growth).id);
 }

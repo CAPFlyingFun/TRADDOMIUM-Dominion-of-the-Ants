@@ -13,8 +13,9 @@ import { mulberry32, stableHash, stableSeed } from '../../engine/world/random';
 import { stageOf } from '../life/growth';
 import { insectName, insectParts } from '../life/names';
 import type { Points, StatId } from '../life/points';
+import { regionAt } from '../world/regions';
 import type { Being, LevelSettings } from './contract';
-import { levelAt, metresFromNest, rangeAt, spreadOf } from './levels';
+import { levelAt, rangeOf, spreadOf } from './levels';
 import { CREATURES, eligible, isCreature, type CreatureKey } from './species';
 
 /** The questions. THEY STAND FOR GOOD: with another number everybody on the island would be somebody else. */
@@ -51,7 +52,7 @@ export function beingOf(seed: number, name: string, generation: number, settings
   // One seat has one name, however else its numbers could be written.
   if (parts === null || !isCreature(parts.species) || insectName(parts.species, parts.cx, parts.cz, parts.n) !== name) return null;
   const { species, cx, cz, n } = parts, own = stableSeed(stableSeed(cx, cz, seed ^ wordOf(species)), n, generation), ask = (what: number): number => stableHash(own, what, SALT);
-  const from = cellCentre({ cx, cz }), { lowest, highest } = rangeAt(metresFromNest(from), settings), level = levelAt(ask(LEVEL), lowest, highest, spreadOf(settings));
+  const from = cellCentre({ cx, cz }), { lowest, highest } = rangeOf(settings), level = levelAt(ask(LEVEL), lowest, highest, spreadOf(settings, regionAt(from).difficulty));
   const [young, old] = CREATURES[species].growth, growth = young + (old - young) * ask(GROWTH);
   return {
     name, generation, species, caste: null, level, wild: deal(level - 1, eligible(species), mulberry32(stableSeed(own, DEAL, SALT))),

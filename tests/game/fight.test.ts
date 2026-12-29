@@ -379,7 +379,7 @@ describe('the worm throwing itself about', () => {
 });
 
 describe('what comes of it', () => {
-  const NAME = insectName('earthworm', 9, -4, 1), who = beingOf(WORLD_SEED, NAME, 0, DEFAULT_SETTINGS)!, meat = mostIn(who.size);
+  const NAME = insectName('earthworm', 9, -4, 1), who = beingOf(WORLD_SEED, NAME, 0, DEFAULT_SETTINGS)!, meat = mostIn(NAME, who.size);
   const kept = () => ({ id: 'p1', life: newLife('Her', 'worker'), ateAt: -Infinity });
   const keeper = () => {
     const heard: Happened[] = [], all = new Keeper({ happened: (h: Happened) => heard.push(h), source: () => undefined, tell: () => undefined } as unknown as ConstructorParameters<typeof Keeper>[0]);

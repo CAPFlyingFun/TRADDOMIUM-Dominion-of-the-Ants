@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FLY_SECONDS } from '../../src/game/ants/feel';
 import { topSpeedOf } from '../../src/game/ants/kinds';
+import { isFlying } from '../../src/game/ants/motion';
+import { tossed } from '../../src/game/ants/notes';
 import { DEFAULT_SETTINGS, readSettings } from '../../src/game/settings';
 import { length } from '../../src/game/vec';
 import { camera, FRAMES, pebble, place, push, rod, slab, Walker, type Place } from './antsWorlds';
@@ -215,6 +217,26 @@ describe('what flying costs', () => {
     expect(w.y).toBeGreaterThan(5);
     w.run(push(0, 0, { lift: -1 }), 1, 1 / 60);
     expect(w.body.mode).toBe('water');
+  });
+
+  it('falls when somebody throws her, from the ground as in flight, until she opens her wings herself', () => {
+    for (const from of [new Walker(open(), 'flyer').run(push(0, 0), 0.3, 1 / 60), aloft(open(), 1 / 60)]) {
+      const height = from.y;
+      Object.assign(from.body.velocity, { x: 8, y: 60, z: 0 });
+      tossed(from.body);
+      expect(isFlying(from.body)).toBe(false);
+      let most = height;
+      from.run(push(0, 0), 0.6, 1 / 60, () => { most = Math.max(most, from.y); });
+      expect(most).toBeGreaterThan(height + 0.5);
+      expect([from.body.mode, from.y < 0.01]).toEqual(['surface', true]);
+    }
+    const caught = new Walker(open(), 'flyer').run(push(0, 0), 0.3, 1 / 60);
+    Object.assign(caught.body.velocity, { x: 0, y: 60, z: 0 });
+    tossed(caught.body);
+    caught.run(push(0, 0), 0.05, 1 / 60);
+    caught.step(push(0, 0, { fly: true }), 1 / 60);
+    caught.run(push(0, 0), 1, 1 / 60);
+    expect([caught.body.mode, isFlying(caught.body)]).toEqual(['air', true]);
   });
 
   it('slows at once when the room turns flying speed down', () => {

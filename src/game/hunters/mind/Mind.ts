@@ -1,0 +1,530 @@
+/**
+ * ONE OF THEM, THINKING. What it does next is its own (`SpiderMind.ts`, `BeetleMind.ts`). What is the same for both is here:
+ *
+ *   WHAT IT IS AT        one act after another, each as long as its body takes over it (`acts` in `data/hunters.json`). In the middle of one it does nothing else, and only when that is over it chooses the next
+ *   WHOM IT KNOWS OF     who is near enough to be seen, by how she moves, where she is and how light it is; and who has bitten it, which it always feels. Whoever is down a hole isn't there for it: it waits before that for a while, and turns back
+ *   WHETHER IT BEGINS    with somebody who has done nothing to it is decided once for every meeting with her, by lot (`aggression`), and not in every frame: or sooner or later each of them would go for everybody. Whoever bites it, stands on it or
+ *                        doesn't get out of its face has decided that for it
+ *   ITS BREATH           every attack takes some, standing brings it back. A bite takes none: ants can't tire it, only what it does itself can. Without enough for what it wants to do it staggers until it has got some back
+ *   WHO IS ON IT         by her jaws or her feet is shaken off after a while. The first of the shaking is the sign: whoever is off by then isn't hurt
+ *
+ * NOTHING COMES WITHOUT A SIGN, and no dice say whether it hits: only where everybody is at that moment. What there is of chance, how long it waits and to which side it goes, comes out of its name.
+ *
+ * WHAT IT GIVES BACK is the same few objects in every frame: `moved` for its body, `threat` for whoever keeps somebody from it, `blows` for the host.
+ *
+ * Pure. The server runs this file.
+ */
+import { mulberry32, stableHash } from '../../../engine/world/random';
+import { world, type WorldPoint } from '../../../engine/world/coords';
+import { set, v3, type Vec3 } from '../../vec';
+import { clamp, HUNTERS } from '../acts';
+import type { Act, HunterKey, Moved, Zone } from '../contract';
+import type { Around, Blow, HunterSeat, Somebody, Threat } from './contract';
+import { attackOf, dangerOf, strengthOf, type AttackId, type MindNumbers } from './numbers';
+import { Tread, wrap } from './Tread';
+
+/** What it knows of somebody. */
+export interface Known {
+  who: Somebody;
+  /** From its middle to hers over the ground, cm, how much higher she is, and how far to its left of straight ahead, radians. */
+  far: number;
+  high: number;
+  off: number;
+  /** s since it has seen her last, and since she has bitten it. */
+  unseen: number;
+  bit: number;
+  /** s it cares no more about her. */
+  bored: number;
+  /** The moment she was there last. */
+  moment: number;
+  /** Where that was, up on the ground. She is down a hole just now, and s until that is looked at again. */
+  place: WorldPoint;
+  isUnder: boolean;
+  looks: number;
+}
+
+/** It has met somebody. */
+interface Meeting {
+  /** How often it had met her before, and its lot for this time, 0..1. */
+  many: number;
+  lot: number;
+  /** s since it noticed her last, and s she has been so near now that it feels her. */
+  ago: number;
+  near: number;
+  /** She has given it a reason. */
+  minds: boolean;
+}
+
+type Writes<T> = { -readonly [K in keyof T]: T[K] };
+
+/** No moment of its is longer than this, s: on a slow phone a frame is cut in two. And after a hitch no more goes by for it than so long. */
+const PIECE = 0.05, LONGEST = 0.6;
+/** cm/s: slower than this somebody keeps still, and it stands. */
+const STILL = 1;
+/** Somebody is so wide to be hit, against how long she is; and so many times as far off as it can see her at the best she is out of its mind. */
+const WIDE = 0.3, GONE = 1.6;
+/** s: for so long it doesn't forget who has bitten it. */
+const REMEMBERS = 45;
+/** s: somebody can be right at its side for so long until that is a reason. */
+const SUFFERS = 1.5;
+/** s: so often it looks whether somebody is still up on the ground. */
+const LOOKS_DOWN = 0.1;
+/** The number for the lots. IT STANDS FOR GOOD: with another one everybody would be met otherwise. */
+const LOTS = 0x3e7;
+/** s: longer than this it goes nowhere for no reason. Something is in its way. */
+const LONG_WALK = 18;
+/** Straight ahead it sees best, and at so many radians from there only as well as at its side. */
+const AHEAD = 1.5;
+/** It does this with its whole body, and no breath comes back meanwhile. */
+const EFFORT: ReadonlySet<Act> = new Set<Act>(['leaps', 'charges', 'tosses', 'shakes', 'bites', 'clamps']);
+/** So wild it is while it does this, 0..1, and otherwise not at all. Always less than what throws somebody off by itself (`FIGHT.throws`): when it throws them it says so (`blows`), and until then whoever sees the sign can let go. */
+const WILD: Readonly<Partial<Record<Act, number>>> = { shakes: 0.45, leaps: 0.4, charges: 0.3, tosses: 0.4, bites: 0.15, clamps: 0.15, dies: 0.1 };
+/** While it is at this a bite makes it flinch. */
+const CALM: ReadonlySet<Act> = new Set<Act>(['stands', 'walks', 'watches', 'creeps']);
+
+/** A number for a name, for whatever it does by chance. */
+function seedOf(name: string): number {
+  let h = 0x811c_9dc5;
+  for (let i = 0; i < name.length; i += 1) h = Math.imul(h ^ name.charCodeAt(i), 0x0100_0193);
+  return h | 0;
+}
+
+/** So wide somebody is to be hit, cm. */
+export const wideOf = ({ length }: Somebody): number => WIDE * length;
+
+export abstract class Mind<N extends MindNumbers = MindNumbers> {
+  /** Where it is and what it is at. The same object for as long as it lives. */
+  readonly moved: Moved;
+  /** Whom it has struck in this frame. The same list every time. */
+  readonly blows: Blow[] = [];
+  /** What breath it has, 0..1. */
+  breath = 1;
+  /** Whom it is after, and whom it has in its jaws just now: she goes nowhere until it bites or tosses her. By name, or null. */
+  after: string | null = null;
+  holds: string | null = null;
+  /** What somebody has to be kept from: from when it has picked her. Null: it is after nobody. */
+  threat: Threat | null = null;
+
+  protected readonly tread: Tread;
+  protected readonly size: number;
+  protected readonly species: HunterKey;
+  /** All it knows of somebody, those who are there just now. */
+  protected readonly near: Known[] = [];
+  protected around!: Around;
+  protected health = 1;
+  protected act: Act = 'stands';
+  /** s it has been at that, and how long that takes. 0: it has no end by itself. */
+  protected since = 0;
+  protected lasts = 0;
+  /** Whom it looks at. */
+  protected eyes: Known | null = null;
+  /** What it counts for in a fight. */
+  protected readonly counts: number;
+  /** It has no breath for what it wants to do, and gets it back first. */
+  protected spent = false;
+  /** It is off the ground, and somebody else says where. */
+  protected aloft = false;
+  /** Its legs would take it so fast the way it faces, cm/s. */
+  protected wants = 0;
+  /** 0..1, one number after another. */
+  protected readonly roll: () => number;
+  /** Where somebody was last whom it was after and who isn't there any more. Null: there is no such place. And how long it has waited there, s. */
+  protected gone: WorldPoint | null = null;
+  protected lingered = 0;
+  /** Where it is going for no reason, for how long already, and how long it sits yet, s. */
+  private goal: WorldPoint | null = null;
+  private walked = 0;
+  private sits: number;
+  /** s until somebody who hangs on it is shaken off, s until a bite makes it flinch again, and whether this shaking has thrown them. */
+  private hung: number;
+  private flinched = 0;
+  private struck = false;
+  private moments = 0;
+  private readonly known = new Map<string, Known>();
+  private readonly met = new Map<string, Meeting>();
+  private readonly now: Writes<Moved>;
+  private readonly looks = v3();
+  private readonly shown: Writes<Threat> & { readonly going: Vec3; readonly wants: Vec3 };
+
+  constructor(readonly seat: HunterSeat, protected readonly n: N, long: number) {
+    const { name, species, size, at, stats } = seat;
+    this.species = species;
+    this.size = size;
+    this.roll = mulberry32(seedOf(name));
+    this.counts = strengthOf(stats);
+    this.tread = new Tread({ long: long * size, thick: n.thick * size, climbs: n.climbs * size }, at, this.roll() * Math.PI * 2);
+    this.hung = this.between(n.hangs);
+    this.sits = this.roll() * n.stays[1];
+    const { tread } = this;
+    this.moved = this.now = { name, species, size, at: tread.at, height: 0, up: tread.up, forward: tread.forward, speed: 0, act: 'stands', since: 0, along: 0, looks: null, weary: 0 };
+    this.shown = { name, at: tread.at, height: 0, going: v3(), wants: v3(), length: long * size, reach: n.reach * size, after: null, danger: dangerOf(species, stats.bite), late: 0 };
+  }
+
+  // ---- What it is told -----------------------------------------------------------------------
+
+  /** Once a frame. `health`: what it has left of it, 0..1. */
+  step(dt: number, health: number, around: Around): void {
+    this.blows.length = 0;
+    this.health = health;
+    this.around = around;
+    this.tread.asked = 0;
+    const all = Math.min(LONGEST, dt), many = Math.ceil(all / PIECE - 1e-6);
+    for (let i = 0; i < many; i += 1) this.moment(all / many);
+    this.shows();
+  }
+
+  /** The host has found a bite of hers right: at that part of it, and it took so much of all its health, 0..1. */
+  bitten(by: string, zone: Zone, share: number): void {
+    if (this.isDead) return;
+    const k = this.known.get(by);
+    if (k !== undefined) {
+      k.bit = k.unseen = k.bored = 0;
+      this.meets(by).minds = true;
+      this.isBitten(k);
+    }
+    if (this.flinched > 0 || share < this.n.winces || !CALM.has(this.act)) return;
+    this.flinched = this.n.flinches * (zone === 'weak' ? 0.5 : 1);
+    this.begins('flinches');
+  }
+
+  /** The host has said that it is dead. */
+  dies(): void {
+    if (this.isDead) return;
+    this.holds = this.after = this.threat = null;
+    this.eyes = null;
+    // One that is brought down in the air comes down first.
+    if (!this.aloft) this.begins('dies');
+    this.dead = true;
+  }
+
+  get isDead(): boolean {
+    return this.dead;
+  }
+  private dead = false;
+
+  /** Somebody has come near enough for the pebbles to count, or nobody is near any more (`Tread.minds`). */
+  minds(all: boolean): void {
+    this.tread.minds(all);
+  }
+
+  /** How wildly it throws itself about, 0..1: so hard it is to hold on to. */
+  get wild(): number {
+    return WILD[this.act] ?? 0;
+  }
+
+  /** Questions it put to the ground in this frame. */
+  get asked(): number {
+    return this.tread.asked;
+  }
+
+  /** It is after nobody, and in the middle of nothing. */
+  get isCalm(): boolean {
+    return this.after === null && !this.aloft && this.lasts === 0;
+  }
+
+  // ---- One moment -----------------------------------------------------------------------------
+
+  private moment(dt: number): void {
+    const { tread } = this;
+    this.since += dt;
+    this.flinched -= dt;
+    this.wants = 0;
+    tread.begins(this.around);
+    this.notices(dt);
+    if (this.dead && !this.aloft) this.falls(dt);
+    else {
+      this.does(dt);
+      // Standing, all of it comes back that can.
+      const share = EFFORT.has(this.act) ? 0 : tread.pace > STILL ? this.n.going : 1;
+      this.breath = Math.min(1, this.breath + (this.n.recovers * share * dt) / this.seat.stats.stamina);
+    }
+    if (!this.aloft) tread.settles(dt);
+  }
+
+  private falls(dt: number): void {
+    if (this.act !== 'dies' && this.act !== 'lies') this.begins('dies');
+    else if (this.act === 'dies' && this.since >= this.lasts) this.begins('lies');
+    this.tread.stands(dt);
+  }
+
+  private does(dt: number): void {
+    const { act } = this;
+    if (this.lasts === 0) {
+      this.chooses(dt);
+      return;
+    }
+    if (act === 'shakes') this.shakes(dt);
+    else if (act === 'flinches') this.stays(dt);
+    else this.during(dt);
+    if (this.act !== act || this.since < this.lasts) return;
+    // It is over. What doesn't follow from it is thought of in the next moment.
+    this.lasts = 0;
+    this.ends(act);
+  }
+
+  /** In the middle of an act of its own. It may break it off by beginning with another. */
+  protected abstract during(dt: number): void;
+  /** An act is over. It may begin with the next that belongs to it. */
+  protected abstract ends(act: Act): void;
+  /** Nothing holds it: what does it do now? */
+  protected abstract chooses(dt: number): void;
+  /** Somebody has bitten it. */
+  protected abstract isBitten(by: Known): void;
+
+  /** What has no end by itself goes on, if it is that already. */
+  protected begins(act: Act): void {
+    const lasts = HUNTERS[this.species].acts[act] ?? 0;
+    if (act === this.act && lasts === 0) return;
+    this.act = act;
+    this.since = 0;
+    this.lasts = lasts;
+    this.struck = false;
+  }
+
+  /** It stays where it is. */
+  protected stays(dt: number): void {
+    this.tread.stands(dt);
+  }
+
+  protected between([from, to]: readonly [number, number]): number {
+    return from + (to - from) * this.roll();
+  }
+
+  // ---- Whom it knows of --------------------------------------------------------------------------
+
+  private notices(dt: number): void {
+    const { known, near, tread: { at, height, heading }, n: { sees }, around: { all } } = this, most = sees * GONE;
+    this.moments += 1;
+    near.length = 0;
+    for (const who of all) {
+      const dx = who.at.wx - at.wx, dz = who.at.wz - at.wz, far = Math.hypot(dx, dz);
+      let k = known.get(who.name);
+      if (k === undefined) {
+        if (far > most) continue;
+        known.set(who.name, k = { who, far, high: 0, off: 0, unseen: Infinity, bit: Infinity, bored: 0, moment: 0, place: who.at, isUnder: false, looks: 0 });
+      }
+      k.who = who;
+      k.far = far;
+      k.high = who.height - height;
+      k.off = wrap(Math.atan2(dx, dz) - heading);
+      k.bit += dt;
+      k.bored = Math.max(0, k.bored - dt);
+      k.moment = this.moments;
+      if ((k.looks -= dt) <= 0) {
+        k.looks = LOOKS_DOWN;
+        k.isUnder = this.tread.isUnder(who.at, who.height);
+      }
+      k.unseen = !k.isUnder && this.sees(k) ? 0 : k.unseen + dt;
+      if (k.isUnder) continue;
+      k.place = who.at;
+      near.push(k);
+    }
+    if (known.size > near.length) for (const [name, k] of known) if (k.moment !== this.moments) known.delete(name);
+    for (const m of this.met.values()) m.ago += dt;
+    for (const k of near) if (k.unseen === 0) this.suffers(k, dt);
+  }
+
+  /** The meeting it is having with her, or a new one: the last is long ago, or there has been none. */
+  private meets(name: string): Meeting {
+    let m = this.met.get(name);
+    if (m === undefined || m.ago > this.n.parts) {
+      const many = m === undefined ? 0 : m.many + 1;
+      this.met.set(name, m = { many, lot: stableHash(seedOf(this.seat.name), seedOf(name), LOTS + many), ago: 0, near: 0, minds: false });
+    }
+    m.ago = 0;
+    return m;
+  }
+
+  /** It has noticed her. Is she on it, or has she been right at its side for too long? */
+  private suffers(k: Known, dt: number): void {
+    const m = this.meets(k.who.name);
+    // Whoever comes after it again and again is as bad as one who stays.
+    m.near = k.far < this.n.feels * this.size ? m.near + dt : Math.max(0, m.near - dt / 4);
+    if (this.isOn(k) || m.near > SUFFERS) m.minds = true;
+  }
+
+  /** Has she given it a reason: bitten it, stood on it, been right at its side for too long? */
+  protected hasReason({ who }: Known): boolean {
+    return this.meets(who.name).minds;
+  }
+
+  /** Does it go for her at all, for this time? It is here for that, she has given it a reason, or that was its lot. */
+  protected wills(k: Known): boolean {
+    return this.seat.eager === true || this.hasReason(k) || this.meets(k.who.name).lot < this.n.aggression * (this.around.temper ?? 1);
+  }
+
+  private sees({ who, far, off, bit }: Known): boolean {
+    const { n: { sees, aside, still, dark, feels }, around: { light } } = this;
+    if (far < feels || who.hangsOn === this.seat.name || who.standsOn === this.seat.name) return true;
+    if (this.seat.eager === true) return far < sees;
+    // It keeps an eye on whoever has bitten it, wherever she stands and however still.
+    if (bit < REMEMBERS) return far < sees * (dark + (1 - dark) * light);
+    const ahead = clamp(1 - Math.abs(off) / AHEAD, 0, 1), moves = Math.hypot(who.going.x, who.going.y, who.going.z) > STILL;
+    return far < sees * (aside + (1 - aside) * ahead) * (moves ? 1 : still) * (dark + (1 - dark) * light);
+  }
+
+  /** Is she on it, by her jaws or her feet? */
+  protected isOn({ who }: Known): boolean {
+    return who.hangsOn === this.seat.name || who.standsOn === this.seat.name;
+  }
+
+  /** What all of them come to who are that near to her, and herself. */
+  protected companyOf({ who }: Known, within: number): number {
+    let all = 0;
+    for (const { who: o } of this.near) if (Math.hypot(o.at.wx - who.at.wx, o.at.wz - who.at.wz) < within) all += o.counts;
+    return all;
+  }
+
+  /** And of all who are that near to itself. */
+  protected roundIt(within: number): number {
+    let all = 0;
+    for (const { who, far } of this.near) if (far < within) all += who.counts;
+    return all;
+  }
+
+  /** Where that is from its own middle and the way it faces, into `out`: x to its left, z ahead, cm. */
+  protected fromIt(at: WorldPoint, out: Vec3): Vec3 {
+    const { at: { wx, wz }, heading } = this.tread, x = at.wx - wx, z = at.wz - wz, s = Math.sin(heading), c = Math.cos(heading);
+    return set(out, x * c - z * s, 0, x * s + z * c);
+  }
+
+  // ---- With nothing on its mind ----------------------------------------------------------------------
+
+  /** It sits for a while, and then goes somewhere else about its own place. `out`: it is a time of day to be about. */
+  protected idles(dt: number, out: boolean): void {
+    const { tread, n: { roams, stays, walks, turns }, seat: { at: home }, size } = this;
+    this.eyes = null;
+    this.after = null;
+    if (this.goal === null) {
+      this.begins('stands');
+      this.stays(dt);
+      if ((this.sits -= dt) > 0 || !out) return;
+      const a = this.roll() * Math.PI * 2, r = roams * Math.sqrt(this.roll()), x = home.wx + Math.cos(a) * r, z = home.wz + Math.sin(a) * r;
+      // Not to a hole, or it would go round and round that. It thinks of another place in the next moment.
+      if (tread.isHole(x, z)) return;
+      this.goal = world(x, z);
+      this.walked = 0;
+      return;
+    }
+    this.begins('walks');
+    this.wants = walks * size;
+    this.walked += dt;
+    if (Math.hypot(this.goal.wx - tread.at.wx, this.goal.wz - tread.at.wz) > size && this.walked < LONG_WALK && tread.walks(this.goal, walks * size, turns * 0.4, dt)) return;
+    this.sits = this.between(stays);
+    this.stops();
+  }
+
+  /** It is going nowhere any more. */
+  protected stops(): void {
+    this.goal = null;
+    this.tread.forgets();
+  }
+
+  /** The next it does for no reason is to walk away from there. */
+  protected movesOff(from: WorldPoint): void {
+    const { tread: { at: { wx, wz } }, n: { roams } } = this, far = Math.hypot(wx - from.wx, wz - from.wz) || 1;
+    this.stops();
+    this.goal = world(wx + ((wx - from.wx) / far) * roams, wz + ((wz - from.wz) / far) * roams);
+    this.walked = 0;
+  }
+
+  // ---- Somebody it was after isn't there any more --------------------------------------------------
+
+  /** She has gone down a hole, or she is no more. */
+  protected loses({ place }: Known): void {
+    this.gone = place;
+    this.lingered = 0;
+  }
+
+  /** It stands there, turned to where she was, and after a while it turns back. False: it has lost nobody. */
+  protected lingers(dt: number): boolean {
+    const { gone, tread, n } = this;
+    if (gone === null) return false;
+    this.eyes = this.after = null;
+    this.begins('watches');
+    tread.turns(Math.atan2(gone.wx - tread.at.wx, gone.wz - tread.at.wz), n.turns, dt);
+    this.stays(dt);
+    if ((this.lingered += dt) < n.lingers) return true;
+    this.gone = null;
+    this.movesOff(gone);
+    return true;
+  }
+
+  // ---- What it does to somebody ---------------------------------------------------------------------
+
+  /** Has it the breath for that? If not it is out of breath from now on. */
+  protected hasBreath(points: number): boolean {
+    if (this.breath * this.seat.stats.stamina >= points) return true;
+    this.spent = true;
+    return false;
+  }
+
+  /** The same, and if it has, so much of it is gone. */
+  protected spends(points: number): boolean {
+    if (!this.hasBreath(points)) return false;
+    this.breath -= points / this.seat.stats.stamina;
+    return true;
+  }
+
+  /** Out of breath. It stands there and sways until it has enough of it back. True: it still does. */
+  protected staggers(dt: number): boolean {
+    if (this.spent && this.breath >= this.n.rested) this.spent = false;
+    if (!this.spent) return false;
+    this.begins('staggers');
+    this.stays(dt);
+    return true;
+  }
+
+  /** A blow of its has landed on her. `x`, `z`: which way she is thrown, if it throws anybody. */
+  protected strikes({ who }: Known, attack: AttackId, x = 0, z = 0): void {
+    const { flung: [aside, up], effects } = attackOf(this.species, attack), far = Math.hypot(x, z) || 1;
+    this.blows.push({ by: this.seat.name, on: who.name, attack, flung: aside === 0 && up === 0 ? null : v3((x / far) * aside, up, (z / far) * aside), effects });
+  }
+
+  /** Has somebody hung on it or stood on it for long enough? Then it shakes itself, if it has the breath. */
+  protected isHung(dt: number): boolean {
+    if (!this.near.some((k) => this.isOn(k))) return false;
+    if ((this.hung -= dt) > 0 || !this.spends(attackOf(this.species, 'shake').costs)) return false;
+    this.begins('shakes');
+    return true;
+  }
+
+  private shakes(dt: number): void {
+    if (!this.struck && this.since >= this.n.thrown * this.lasts) {
+      this.struck = true;
+      this.hung = this.between(this.n.hangs);
+      const { at } = this.tread;
+      for (const k of this.near) if (this.isOn(k) || this.sweeps(k)) this.strikes(k, 'shake', k.who.at.wx - at.wx, k.who.at.wz - at.wz);
+    }
+    this.stays(dt);
+  }
+
+  /** Is she thrown as well who only stands beside it? */
+  protected sweeps(_k: Known): boolean {
+    return false;
+  }
+
+  // ---- What it says --------------------------------------------------------------------------------------
+
+  private shows(): void {
+    const { now, tread, eyes, looks, shown } = this;
+    now.at = tread.at;
+    now.height = tread.height;
+    now.speed = Math.hypot(tread.going.x, tread.going.y, tread.going.z);
+    now.act = this.act;
+    now.since = this.since;
+    now.along = this.lasts > 0 ? Math.min(1, this.since / this.lasts) : 0;
+    now.weary = 1 - this.breath;
+    now.looks = eyes === null ? null : set(looks, eyes.who.at.wx, eyes.who.height, eyes.who.at.wz);
+    if (this.after === null) {
+      this.threat = null;
+      return;
+    }
+    shown.at = tread.at;
+    shown.height = tread.height;
+    set(shown.going, tread.going.x, tread.going.y, tread.going.z);
+    set(shown.wants, tread.forward.x * this.wants, tread.forward.y * this.wants, tread.forward.z * this.wants);
+    shown.after = this.after;
+    this.threat = shown;
+  }
+}

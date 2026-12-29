@@ -41,6 +41,43 @@ Joshua and ChatGPT went through the [balance report](../balance/REPORT.md) and i
 
 **Not yet:** no riding, breeding or full companion pages before their step.
 
+### The wildlife
+
+Joshua and ChatGPT finished the workbook “Global Creature Stats v0.3” on December 28, 2026: 64 creatures, how many of each on which land and in which of the 30 regions, what ground they like, how they behave and how they are to be made. It is a reference that will grow. It changes none of the numbers that were approved before.
+
+- **Levels** (v3.0.83): 60 % of all wild animals have a level from 1 to 50, 20 % from 51 to 90, 8 % from 91 to 110, 7 % from 111 to 130 and 5 % from 131 to 150, alike within each, in a region of middling difficulty. One point for each level over 1, and nothing on top of it. Anywhere on the island: how far a nest is doesn’t matter any more. Whatever she can aim at shows its level.
+- **Nobody is protected for being new.** Joshua took that back the same evening: animals live and hunt right up to a nest, and a hatchling outside is prey like anybody. What keeps it fair is that dangerous and aggressive are two things: most animals won’t go for a player, but there is always a chance. Nothing comes into a nest or into the tutorial anthill.
+- **Regions differ**: half as many of those that hunt in the easy ones and twice as many in the hard ones, and the harder a region, the better the chance of a high level. 1 to 50 are 75, 60 and 45 % in an easy, a middling and a hard one, 51 to 90 15, 20 and 22, 91 to 110 5, 8 and 12, 111 to 130 3, 7 and 11, 131 to 150 2, 5 and 10. The middling one is the approved spread; the other two are a first go.
+- **The workbook’s own numbers first** (v0.4, approved the same evening with three sizes corrected: cane spider 17 / 25 / 34 mm, black widow 8 / 10.5 / 13, carpenter bee 21 / 23 / 25). Joshua wants to see the island with them, and how his iPhone takes it, before anything is made fewer or dangerous kinds are limited. A world sets three things, each by itself: how much wildlife, how much of it hunts, and how aggressive it is.
+- **Three things are kept apart**: *danger* (0 to 3) is what an animal is capable of hunting or fighting; *aggression* is how likely it is to begin; *hunting behavior* is how it searches, comes near and catches. A black widow stays by her web; a cane spider goes out when it is hungry. Each species has its own hunger and prey it likes, how far it notices, its territory, how far it follows, how it defends itself and when it gets away, and one of five ways of hunting: web, ambush, stalking, pursuit, together.
+- **Whether one begins is decided once for a whole encounter,** and never again every second: otherwise nearly everybody would attack in the end. Only after they have lost each other for two minutes is the next time another encounter. The chance is 30 % for a jumping spider and 5 % for a stag beetle when it is neither hungry nor full; from v3.0.84 on it goes up and down with what is so at that moment: how hungry it is and how much it likes this prey, how big and how strong the other one is against it, who is with either of them (guardians count), whether somebody has come into its territory, how much health and breath it has left, and whether the chase is worth it.
+- **Every species has a prey table of its own** (v3.0.84). No insect is as good as any other: what each likes, takes when it is hungry, and never touches.
+- **They hunt each other**, whether a player is near or not. The island doesn’t turn round the player.
+- **Who lives where** (v3.0.84): by land, region and ground, with borders that blend into each other. Near her they behave in full, farther off in simple steps, and a place nobody is at is worked out when somebody comes.
+- **New animals come a few at a time**, each tried in the battle simulator first: made by code like the spider, with Joshua’s own Meshy spiders from Anthill Airways as the look to match. The ants stay as they are until something better is there. Spiders that catch in webs need webs first, and wild colonies nests of their own.
+- **Fantasy stays**, and is told apart from what the animal is in nature.
+
+**Who hunts fire ants.** What Joshua and ChatGPT found out about it on December 28, for the prey tables and for later animals:
+
+| Animal | What it does | When |
+|---|---|---|
+| Black widow | One of the best at it: in a study in Texas three of four animals in her webs were fire ants. She stays by her web | Among the first new animals, once there are webs |
+| Orb weavers | Catch ants in their webs, and queens on their wedding flight | With the webs |
+| Dragonflies | Hunt winged ants in the air | Later: the first danger for a Flyer up there |
+| Rival ants | Go for an ant by herself, and for a young queen who has just begun a nest | With wild colonies |
+| Antlions | Dig a funnel in sandy ground and wait at the bottom of it. The ground can already be changed while the game runs, so this would be a danger of the place more than a fight: the sand slides, and whoever gets out in time wasn’t caught | Later |
+| Lynx spiders | Hunt on plants, without a web | Later |
+| Phorid flies | Tiny flies that lay their eggs in fire ants, who keep their heads down when one is about | Later |
+
+**Webs** (Joshua and ChatGPT, December 28; after v3.0.85, together with the black widow, then the orb weaver). They come before the spiders who live in them, and are part of the place more than a fight:
+
+- *Made by code*, out of where it is and a seed, so that every phone has the same web and no two are alike. A web hangs on stems, twigs, stones and roots that are really there. Four patterns: a wheel with spokes and a spiral (orb weavers), a tangle in all directions near the ground (black widow), loose threads in sheltered corners (cellar spider), and later a sheet that leads into a funnel. At its real size a garden spider’s wheel is about half a metre across, a hundred ants wide.
+- *One shape for a whole web*, and no thread is reckoned by itself. Threads thinner than a dot of the screen get fainter instead of flickering. They catch the sun, have drops on them in the morning and after rain, and fade out with distance. Torn ones hang down.
+- *Getting caught*: the more threads touch her, the slower she is. Struggling takes stamina and shakes the web, and by the shaking the spider knows. She gets out by pulling, by biting threads through, or with help; the bigger and stronger, the easier, and big insects tear right through.
+- *The black widow’s way*: threads straight down to the ground with glue only at their lowest end. An ant who walks into one tears it off the ground, and it pulls her up.
+- *Numbers for each kind of web*: how sticky, how strong a thread, how far it gives, how far off she feels it shake, how soon she mends it. How much of it is left needs no number: that is which threads are torn.
+- *For everybody*, not for players alone: flies and winged ants hang in them, a spider can be watched eating, a friend can be got out, and food stolen while she is away. Antenna Sense feels a web shake. Silk to collect comes with crafting.
+
 ## The anthill
 
 **Crawling in for real is the plan.** Walking already works on walls, ceilings and undersides, so a tunnel is nothing new for an ant. The nest is one solid shape with rooms and tunnels cut out of it, and the same shape is what you see, what you walk on and what stops the camera.
@@ -171,8 +208,10 @@ Why the nearest phone thinks for the insects: the host doesn’t know the shape 
 | **v3.0.80 What she looks at** | A crosshair of her own: five styles, colour, size, opacity, thickness and outline, with a preview. The one thing near her that she could use has a soft ring and its name and weight, brighter when she can reach it. The crosshair takes the colour of what it is on. One targeting for her bite, her jaws, her signals and what is to come. Release is on the small button while she hangs on | Joshua, December 28 |
 | **v3.0.81 Wild levels** | Step 5: every wild animal is somebody, with a level from 1 to 150 and points of its own that stay. Near a nest they are low, and the higher the farther away. Somebody new comes 15 minutes after one was brought down, and only then. The world’s settings say how high, how many and how soon. Worms for now, since nothing else can be fought yet | Joshua and ChatGPT, December 28 |
 | **v3.0.82 Guardians in the way** | Step 4: guardians are calmer. They keep up with her at a rush, step aside for her in a tunnel and don’t stand in each other, Regroup gets done for the Major as well, and whoever stands between the camera and her is seen through. They stand between her and whoever is after her, and he can’t walk through them; whoever begins a fight with a player has nobody’s help in it. Nothing in the game attacks anybody yet, so that is seen with v3.0.83 | Joshua and ChatGPT, December 28 |
-| **v3.0.83 The first animals that fight back** | Step 6: the jumping spider and the stag beetle. They give a sign before they strike, can be dodged, and each has one weak spot. Venom, a hurt wing, being thrown | |
-| **Later** | Steps 6 to 12. And from before: Flyers that fly with you, small insects to carry, insects the same for everyone in a room, resting burrows, reconnecting, the whole list below with two players | |
+| **v3.0.83 The first animals that fight back** | Step 6: the jumping spider and the stag beetle. They give a sign before they strike, can be dodged, and each has one weak spot. Venom, a hurt wing, being thrown. A warning for what comes from outside the picture. The wild levels as in the workbook, anywhere on the island, and for aphids and flies too. How much wildlife, how much of it hunts and how aggressive it is are three settings | Joshua and ChatGPT, December 28 |
+| **v3.0.84 A life of their own** | Hunger, prey, territory and ways of hunting for each species, animals that hunt each other whether anybody looks or not, and the workbook’s populations blended over the regions. A test on the phone: how many animals it holds against what the workbook asks for | |
+| **v3.0.85 Looking closely** | Step 7: a card for the creature she looks at, and the Antenna Sense | |
+| **Later** | New animals, three or four at a time, and in between them steps 8 to 12. And from before: Flyers that fly with you, small insects to carry, insects the same for everyone in a room, resting burrows, reconnecting, the whole list below with two players | |
 
 Growing, quests and insects are built at the same time, once the anthill is approved. They arrive one after another so that each can be tested by itself. If one is late, the others don’t wait. Version numbers move if a fix comes in between.
 

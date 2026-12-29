@@ -6,10 +6,11 @@
  * and stops everything itself.
  *
  *   npm run relay:try                     builds the game first
- *   node scripts/two-players.mjs [out-dir] [--no-build] [--restart]
+ *   node scripts/two-players.mjs [out-dir] [--no-build] [--restart] [--travel]
  *
  * --restart also stops the server in the middle and starts it again: both
- * phones should find their own way back to the same places.
+ * phones should find their own way back to the same places. --travel ends it
+ * when both have been to another region and are home again.
  *
  * Ends with an error if anything a player would notice is wrong.
  */
@@ -18,7 +19,7 @@ import { execSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { crawlOut } from './crawl.mjs';
+import { crawlOut, reachOut } from './crawl.mjs';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -33,7 +34,8 @@ const has = (name) => args.includes(`--${name}`);
 const outDir = args.find((a) => !a.startsWith('--')) ?? '.scratch/two-players';
 mkdirSync(outDir, { recursive: true });
 const kept = mkdtempSync(join(tmpdir(), 'dominion-relay-'));
-const base = 4800 + Math.floor(Math.random() * 400);
+// Not just any: nothing opens a page at 5060, 5061 or 6000.
+const base = 4300 + Math.floor(Math.random() * 400);
 const sitePort = base;
 const relayPort = base + 1000;
 
@@ -83,6 +85,11 @@ const failures = [];
 const check = (good, words) => {
   console.log(`${good ? 'ok  ' : 'BAD '} ${words}`);
   if (!good) failures.push(words);
+};
+
+const finish = () => {
+  console.log(failures.length === 0 ? 'ALL GOOD' : `PROBLEMS:\n${failures.join('\n')}`);
+  process.exit(failures.length === 0 ? 0 : 1);
 };
 
 if (!has('no-build')) execSync('npx vite build', { stdio: 'ignore' });
@@ -349,18 +356,23 @@ try {
     check(await inNest(ben) && gapOf(b.other.at(-1), a.mine.at(-1)) < 0.05, 'he follows her home, and sees her there');
   }
 
-  /** Anna goes on a step at a time until there is something she can take. */
+  /** One of them walks up to the nearest thing she can take, or to that of this name. As far as it is, however slowly the pictures come. */
+  const goesTo = async ({ page }, name) => {
+    await page.evaluate(reachOut, { name });
+    for (let i = 0; i < 160 && !await page.evaluate(() => window.reacher.over); i++) await both(250);
+    await page.evaluate(() => { window.reacher.over = true; });
+    await both(100);
+  };
+  /** Anna goes on until there is something she can take. */
   const findSomething = async () => {
     [hers, his] = await both(200);
-    for (let i = 0; i < 120 && hers.state !== 'ready'; i++) {
-      await anna.page.keyboard.down('KeyW');
-      await both(60);
-      await anna.page.keyboard.up('KeyW');
-      [hers, his] = await both(250);
-    }
+    if (hers.state === 'ready') return;
+    await goesTo(anna, null);
+    [hers, his] = await both(300);
   };
 
   await travelling();
+  if (has('travel')) finish();
 
   // Out of the nest they were born in: Ben waits inside the mouth until Anna is out, then he follows. Both have only just hatched and are slower and weaker than a grown ant.
   const inNest = ({ page }) => page.evaluate(() => window.dominion.inside.home.inside);
@@ -460,14 +472,8 @@ try {
   // Ben comes and takes hold of it too: they carry it between them, Anna steers, and Ben goes along without touching a key.
   await face(ben);
   const shared = held(hers);
-  for (let i = 0; i < 90 && his.near !== shared; i++) {
-    // As small as he is he can walk right past it. Then he turns round.
-    if (i % 5 === 4) await face(ben);
-    await ben.page.keyboard.down('KeyW');
-    await both(60);
-    await ben.page.keyboard.up('KeyW');
-    [hers, his] = await both(250);
-  }
+  await goesTo(ben, shared);
+  [hers, his] = await both(300);
   check(his.near === shared, 'Ben finds he can help Anna with it');
   await ben.page.keyboard.press('KeyG');
   [hers, his] = await both(1500);
@@ -493,6 +499,7 @@ try {
   check(hers.state !== 'full' && his.state === 'full' && his.spots[shared].way === 'jaws' && hers.spots[shared]?.who === his.spots[shared].who, 'she lets go, and Ben has it to himself');
   await ben.page.keyboard.press('KeyG');
   await both(1000);
+  await findSomething();
   await anna.page.keyboard.press('KeyG');
   [hers, his] = await both(1200);
   check(hers.state === 'full', 'he puts it down, and Anna takes something again');
@@ -507,5 +514,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(failures.length === 0 ? 'ALL GOOD' : `PROBLEMS:\n${failures.join('\n')}`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish();

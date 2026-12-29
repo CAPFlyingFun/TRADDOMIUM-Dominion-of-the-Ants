@@ -1,0 +1,25 @@
+ant,region,worm,level,health,bites,ofABreathPercent,seconds,xp
+juvenile worker,any,weakest,1,150,22,48,13,80
+juvenile worker,easy,in the middle,34,200,29,64,17,106
+juvenile worker,easy,mean,41,210,30,66,18,112
+juvenile worker,middling,in the middle,42,212,30,66,18,113
+juvenile worker,middling,mean,53,228,33,73,20,122
+juvenile worker,hard,in the middle,60,238,34,75,20,127
+juvenile worker,hard,mean,66,248,36,79,22,132
+juvenile worker,any,strongest,150,374,53,117,32,199
+adolescent worker,any,weakest,1,150,18,40,11,80
+adolescent worker,easy,in the middle,34,200,23,51,14,106
+adolescent worker,easy,mean,41,210,25,55,15,112
+adolescent worker,middling,in the middle,42,212,25,55,15,113
+adolescent worker,middling,mean,53,228,27,59,16,122
+adolescent worker,hard,in the middle,60,238,28,62,17,127
+adolescent worker,hard,mean,66,248,29,64,17,132
+adolescent worker,any,strongest,150,374,43,95,26,199
+adult worker,any,weakest,1,150,13,29,8,80
+adult worker,easy,in the middle,34,200,17,37,10,106
+adult worker,easy,mean,41,210,18,40,11,112
+adult worker,middling,in the middle,42,212,18,40,11,113
+adult worker,middling,mean,53,228,19,42,11,122
+adult worker,hard,in the middle,60,238,20,44,12,127
+adult worker,hard,mean,66,248,21,46,13,132
+adult worker,any,strongest,150,374,32,70,19,199

@@ -11,7 +11,7 @@ import { Host, type RoomSave } from '../../src/game/net/Host';
 import { fromPieces, toPieces } from '../../src/game/net/keeping';
 import { newWirePose, STEPS_PER_CM } from '../../src/game/net/pose';
 import { MAX_TEXT, PROTOCOL, readHostMessage, type HostMessage } from '../../src/game/net/protocol';
-import { DEFAULT_SETTINGS, readSettings, type WorldSettings } from '../../src/game/settings';
+import { changedSettings, DEFAULT_SETTINGS, readSettings, type WorldSettings } from '../../src/game/settings';
 import { v3 } from '../../src/game/vec';
 import { beingOf } from '../../src/game/wild/being';
 import type { Seat } from '../../src/game/wild/contract';
@@ -185,11 +185,11 @@ describe('the host', () => {
   it('works out for itself who that was, and pays for each once', () => {
     const w = new One(), who = beingOf(WORLD_SEED, WORM, 0, S)!;
     // Somebody who hasn't been born yet, one of a kind that can't be brought down, and no animal at all.
-    for (const ask of [{ ask: 'fell', prey: WORM, generation: 1 }, { ask: 'fell', prey: 'i:housefly:9.-4.1' }, { ask: 'fell', prey: 'i:stag-beetle:9.-4.1' }, { ask: 'fell', prey: 'i:earthworm:09.-4.1' }]) w.ask(ask);
+    for (const ask of [{ ask: 'fell', prey: WORM, generation: 1 }, { ask: 'fell', prey: 'i:housefly:9.-4.1' }, { ask: 'fell', prey: 'i:aphid:9.-4.1' }, { ask: 'fell', prey: 'i:earthworm:09.-4.1' }]) w.ask(ask);
     expect([w.felled, w.told, w.meat()]).toEqual([[], [], 0]);
     w.ask({ ask: 'fell', prey: WORM, generation: 0 });
     // As much to eat as there is on one of its size, whatever a phone would have said.
-    expect(w.meat()).toBeCloseTo(mostIn(who.size), 1);
+    expect(w.meat()).toBeCloseTo(mostIn(WORM, who.size), 1);
     expect(w.told).toEqual([{ name: WORM, generation: 0, until: expect.any(Number), dead: true }]);
     w.ask({ ask: 'fell', prey: WORM, generation: 0 }).ask({ ask: 'fell', prey: WORM });
     expect([w.felled.length, w.told.length]).toEqual([1, 1]);
@@ -471,7 +471,24 @@ describe('what somebody would try who wants to break it', () => {
 describe('what the world says about them', () => {
   it('is what it always was in a world from before: as many, as quick to come back, and the high levels rare', () => {
     const old = readSettings({ walk: 1, dayMinutes: 120 });
-    expect(old).toMatchObject({ wildLowest: 1, wildHighest: 150, wildHome: 10, wildSpread: 1, wildMany: 1, wildAphids: 1, wildWorms: 1, wildFlies: 1, wildWait: 1 });
+    expect(old).toMatchObject({ wildLowest: 1, wildHighest: 150, wildSpread: 1, wildMany: 1, wildAphids: 1, wildWorms: 1, wildFlies: 1, wildWait: 1 });
     expect(readSettings({ wildHighest: 9999, wildLowest: -4, wildSpread: 12, wildMany: 'x', wildWait: 0 })).toMatchObject({ wildHighest: 150, wildLowest: 1, wildSpread: 3, wildMany: 1, wildWait: 0.1 });
+  });
+
+  it('is read without a stumble where it still names a highest level right by a nest (up to v3.0.82), and everybody in there is who they were', () => {
+    // What her phone has written down for a world of her own, and brings along.
+    const was = { wildHome: 35, wildHighest: 90, wildSpread: 2 };
+    expect(changedSettings(readSettings(was))).toEqual({ wildHighest: 90, wildSpread: 2 });
+    const w = new One(undefined, 0, { settings: was as never }).ask({ ask: 'fell', prey: WORM }).ask({ ask: 'lives', prey: OTHER, left: 0.4, gone: false }).pass(1), kept = w.save(), saved = { ...kept, settings: { ...kept.settings, wildHome: 35 } as WorldSettings };
+    expect(w.host.rules).not.toHaveProperty('wildHome');
+    const again = new One(saved, 5000, { settings: was as never }), now = again.host.worldMs(again.t);
+    expect(again.host.rules).toEqual(w.host.rules);
+    // A room goes by its own save.
+    expect(new Host(0, { alone: false, saved }).rules).toEqual(w.host.rules);
+    expect([again.wild.isIn(WORM, now), again.wild.isIn(OTHER, now), again.wild.leftOf(OTHER, now), again.meat() > 0]).toEqual([false, true, expect.closeTo(0.4 + 1 / mends, 1), true]);
+    // Somebody sends it all the same: nothing changes, and nobody is thrown out.
+    again.host.receive((again as unknown as { link: never }).link, { kind: 'settings', settings: { wildHome: 9 } } as never, (again.t += 100));
+    expect(again.host.rules).toEqual(w.host.rules);
+    expect(again.wild.who(OTHER, again.host.rules)).toEqual(beingOf(WORLD_SEED, OTHER, 0, { ...S, wildHighest: 90, wildSpread: 2 }));
   });
 });

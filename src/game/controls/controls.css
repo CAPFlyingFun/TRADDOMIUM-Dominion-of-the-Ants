@@ -299,7 +299,8 @@
 .wheel-one.is-off:is(.is-at, .is-down) svg { color: var(--ink); }
 /* In the middle: what it is all about and who hears it. A tap there closes it. */
 .wheel-mid { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; padding: 0 9px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-color: rgba(205, 138, 66, 0.55); background: rgba(28, 18, 10, 0.82); }
-.wheel-mid b { max-width: 106px; overflow: hidden; text-overflow: ellipsis; white-space: pre; text-align: center; font-size: 14.5px; line-height: 18px; font-weight: 700; color: var(--gold); }
+/* A long name goes on two lines (`Jumping spider`), and only a single word that is too long is cut. */
+.wheel-mid b { max-width: 106px; overflow: hidden; text-overflow: ellipsis; white-space: pre-line; text-align: center; font-size: 14px; line-height: 17px; letter-spacing: -0.01em; font-weight: 700; color: var(--gold); }
 .wheel-mid span { max-width: 104px; font-size: 12px; line-height: 14px; font-weight: 550; text-align: center; }
 .wheel-mid i { margin-top: 3px; font-style: normal; font-size: 11.5px; line-height: 14px; font-weight: 600; color: var(--dim); }
 .wheel-mid :is(b, i):empty { display: none; }
@@ -1168,3 +1169,27 @@ button.journal-quest:active { background: rgba(241, 230, 208, 0.08); }
   .hud-pointer, .hud-pointer i { animation: none !important; opacity: 1; }
   .journey-trail i { animation: none; opacity: 0.6; }
 }
+
+/* ---- What hurts her (PerilView.ts) ---------------------------------------------------- */
+.hud-peril { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.peril-edge { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(190, 26, 12, 0.32) 80%, rgba(190, 26, 12, 0.72) 100%); }
+/* Both stand on a ring round the middle of the picture, on the side it is: straight ahead at the top, behind her at the bottom, and there still over the bars. */
+:is(.peril-from, .peril-coming) { position: absolute; z-index: 2; left: 50%; top: 44%; opacity: 0; transform: translate(-50%, -50%) rotate(var(--turn, 0rad)) translateY(calc(-1 * min(25vh, 30vw))); }
+.peril-from { width: 120px; height: 26px; }
+.peril-from svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.peril-from path { fill: none; stroke: #ff5a3c; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 2px rgba(20, 5, 0, 0.9)); }
+.peril-coming { width: 46px; height: 46px; }
+.peril-coming.is-on { opacity: 1; }
+.peril-coming::before { content: ''; position: absolute; left: 50%; top: -15px; margin-left: -13px; border: 13px solid transparent; border-top-width: 0; border-bottom: 15px solid #ffb23e; filter: drop-shadow(0 0 2px rgba(20, 8, 0, 0.9)); }
+.peril-coming i { display: block; width: 46px; height: 46px; color: #ffb23e; transform: rotate(calc(-1 * var(--turn, 0rad))); filter: drop-shadow(0 0 2px rgba(20, 8, 0, 0.9)); animation: peril-beats 0.34s ease-in-out infinite alternate; }
+.peril-coming i svg { width: 100%; height: 100%; }
+.peril-coming.is-late i { color: #ff5236; }
+.peril-coming.is-late::before { border-bottom-color: #ff5236; }
+@keyframes peril-beats { from { scale: 0.92; } to { scale: 1.1; } }
+/* What a blow has left with her, under her portrait, or under the panel in the corner where that is. */
+.hud-ails { position: absolute; left: 0; top: calc(100% + 5px); display: flex; gap: 5px; white-space: nowrap; }
+.ail { display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 2px; border-radius: 11px; background: rgba(24, 12, 5, 0.82); font-size: 11.5px; font-weight: 650; color: var(--ink); }
+.ail i { --tone: #ff7a5c; position: relative; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: conic-gradient(var(--tone) calc(var(--left, 1) * 1turn), rgba(255, 255, 255, 0.14) 0); }
+.ail i::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; background: #1b0f07; }
+.ail svg { position: relative; width: 12px; height: 12px; color: var(--tone); }
+.ail-venom i { --tone: #9be05a; } .ail-slowed i { --tone: #7cc4ee; } .ail-wingHurt i { --tone: #ffc766; }

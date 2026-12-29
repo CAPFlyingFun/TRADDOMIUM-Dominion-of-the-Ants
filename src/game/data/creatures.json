@@ -1,11 +1,12 @@
 {
-  "world": { "lowest": 1, "highest": 150, "home": 10, "spread": 1, "many": 1, "wait": 1 },
-  "spreads": [
-    { "id": "balanced", "of": [32, 16, 8, 4, 2, 1] },
-    { "id": "equal", "of": [1] },
-    { "id": "high", "of": [1, 2, 4, 8, 16, 32] }
+  "world": { "lowest": 1, "highest": 150, "spread": 1, "many": 1, "predators": 1, "aggression": 1, "wait": 1 },
+  "levels": [
+    { "upTo":  50, "easy": 75, "middling": 60, "hard": 45 },
+    { "upTo":  90, "easy": 15, "middling": 20, "hard": 22 },
+    { "upTo": 110, "easy":  5, "middling":  8, "hard": 12 },
+    { "upTo": 130, "easy":  3, "middling":  7, "hard": 11 },
+    { "upTo": 150, "easy":  2, "middling":  5, "hard": 10 }
   ],
-  "home": { "calm": 20, "wild": 160 },
   "perLevel": { "xp": 0.01, "torpor": 0.01 },
   "species": {
     "aphid": {
@@ -14,7 +15,7 @@
       "torpor": { "capacity": 150, "recovers": 1.5, "tameable": true }
     },
     "earthworm": {
-      "name": "Earthworm", "ready": true, "xp": 80, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 2.6,
+      "name": "Earthworm", "ready": true, "xp": 80, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 2.6, "meat": { "name": "Worm meat", "holds": 900 },
       "stats": { "health": { "base": 150, "each": 0.01, "bySize": true } },
       "torpor": { "capacity": 800, "recovers": 4.8, "tameable": false }
     },
@@ -24,7 +25,7 @@
       "torpor": { "capacity": 650, "recovers": 7.8, "tameable": true }
     },
     "jumping-spider": {
-      "name": "Jumping spider", "latin": "Phidippus audax", "ready": false, "xp": null, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.24,
+      "name": "Jumping spider", "latin": "Phidippus audax", "ready": true, "xp": 420, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 1.24, "meat": { "name": "Spider meat", "holds": 300 },
       "lengthMm": 10.5, "lengthRangeMm": [6, 15], "armor": 0.14, "speed": 37.8,
       "stats": {
         "health": { "base": 700, "each": 0.03, "bySize": true },
@@ -34,7 +35,7 @@
       "torpor": { "capacity": 510, "recovers": 4.59, "tameable": true }
     },
     "stag-beetle": {
-      "name": "Stag beetle", "latin": "Apterocyclus honoluluensis", "ready": false, "xp": null, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 2.625,
+      "name": "Stag beetle", "latin": "Apterocyclus honoluluensis", "ready": true, "xp": 690, "wait": 15, "mends": 30, "growth": [1, 1], "weight": 2.625, "meat": { "name": "Beetle meat", "holds": 700 },
       "lengthMm": 15.5, "lengthRangeMm": [14, 21], "armor": 0.35, "speed": 8.8,
       "stats": {
         "health": { "base": 1190, "each": 0.03, "bySize": true },

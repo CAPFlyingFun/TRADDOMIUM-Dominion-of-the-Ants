@@ -118,6 +118,9 @@ export interface MySettings extends MyDials, MyGraphics, ReachChoice {
   readonly mapShelters: boolean;
   /** How much an animal she fights can still take, in numbers and as a bar. Off, it shows in how the animal moves (Joshua, 2026-12-26). */
   readonly foeHealth: boolean;
+  /** The edge of the picture glows when she is struck, and a sign says from which side one is about to strike her that isn't in the picture (`controls/PerilView.ts`). */
+  readonly hurtGlow: boolean;
+  readonly foeSign: boolean;
   /** Where the middle of the screen points, for her signals (`orders/`): is it shown? And how far behind her those who follow are to keep. */
   readonly crosshair: CrosshairShown;
   readonly followFar: FarId;
@@ -204,7 +207,7 @@ const NO_LOCKS: readonly TuneId[] = Object.freeze([]);
 export const MY_DEFAULTS: MySettings = Object.freeze({
   ...(Object.fromEntries(MY_DIALS.map((d) => [d.id, d.value])) as unknown as MyDials), pace: 'march', blur: true, lock: true, stick: 'fixed', tilt: 'off', touchShown: 'auto', buttons: 'hotbar', screen: 'auto',
   ...PRESETS.medium, sharpness: 'auto', maxFps: 'none', myAnt: 'full', otherAnts: 'medium', helpers: '0', guardWords: false, controller: false, groundShader: 'new', power: 'high-performance', smoothEdges: true, testInfo: 'off', autoLocks: NO_LOCKS, ownReach: Object.freeze({}),
-  minimap: true, mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'ant', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false, crosshair: 'on', followFar: 'normal',
+  minimap: true, mapUp: 'north', bigUp: 'north', herSmall: 'ant', herBig: 'ant', mapShape: 'square', foodSmall: 'smart', foodBig: 'smart', mapQuests: true, mapPins: true, mapFriends: true, mapShelters: true, foeHealth: false, hurtGlow: true, foeSign: true, crosshair: 'on', followFar: 'normal',
   crossStyle: 'cross', crossColor: AMBER, crossTones: true, glow: 'near', glowColor: PALE_GOLD, tagName: true, tagWeight: true, tagFar: false,
 });
 
@@ -244,7 +247,7 @@ export function readMine(raw: unknown, base: MySettings = MY_DEFAULTS): MySettin
   if (TOUCH_SHOWN.some((c) => c.id === from.touchShown)) out.touchShown = from.touchShown;
   if (BUTTON_SETS.some((c) => c.id === from.buttons)) out.buttons = from.buttons as Buttons;
   if (from.screen === 'auto' || SCREENS.some((d) => d.id === from.screen)) out.screen = from.screen as string;
-  for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth', 'crossTones', 'tagName', 'tagWeight', 'tagFar'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
+  for (const id of ['minimap', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth', 'hurtGlow', 'foeSign', 'crossTones', 'tagName', 'tagWeight', 'tagFar'] as const) if (typeof from[id] === 'boolean') out[id] = from[id];
   for (const id of ['mapUp', 'bigUp'] as const) if (MAP_UPS.some((c) => c.id === from[id])) out[id] = from[id];
   for (const id of ['herSmall', 'herBig'] as const) if (HER_SHOWN.some((c) => c.id === from[id])) out[id] = from[id];
   if (MAP_SHAPES.some((c) => c.id === from.mapShape)) out.mapShape = from.mapShape;

@@ -14,6 +14,7 @@ import { ANT_KINDS, canFly } from '../ants/kinds';
 import type { WorldLink } from '../net/link';
 import { FOODS, type FoodId } from '../forage/foods';
 import { homeOf } from '../nest/site';
+import { CREATURES } from '../wild/species';
 import { isIn, SCHOOL } from '../school/contract';
 import { beaconNear } from '../travel/beacons';
 import { HERE } from '../travel/travel';
@@ -66,6 +67,8 @@ export class MyLife {
   private wasDead = false;
   /** She has died and hasn't woken yet. Lying still on her way to a new life (DEV) is nothing to be told about. */
   private died = false;
+  /** The animal that has done it, by its seat, or ''. */
+  private by = '';
   /** How many of her first times she has heard of. */
   private firsts = 0;
   private readonly offs: (() => void)[] = [];
@@ -105,6 +108,9 @@ export class MyLife {
         this.stages.length = 0;
         if (this.bed !== null) this.words.push('A new life begins. You’re a hatchling');
       }),
+      happenings.on('died', ({ who, by = '' }) => {
+        if (who === link.me) this.by = by;
+      }),
       happenings.on('levelled', ({ who, level }) => {
         // Her life with the new level in it may still be on its way.
         if (who === link.me) this.words.push(levelWords({ ...link.life, level }, isIn(link.profile)));
@@ -124,7 +130,8 @@ export class MyLife {
   /** What she died of, in words for the player, or null while she is up and about. */
   get end(): string | null {
     if (!this.down || !this.died) return null;
-    const { food, water } = this.lacked;
+    const { food, water } = this.lacked, { by, link } = this, who = by === '' ? null : link.wild.who(by, link.settings.now);
+    if (who !== null) return `A level ${who.level} ${CREATURES[who.species].name.toLowerCase()} brought you down`;
     return food && water ? 'You ran out of food and water' : food ? 'You ran out of food' : water ? 'You ran out of water' : 'You died';
   }
 
@@ -145,6 +152,7 @@ export class MyLife {
     if (this.there < SETTLED && (way === null || this.underway < LONGEST_WAY)) return null;
     this.bed = this.way = null;
     this.died = false;
+    this.by = '';
     return bed;
   }
 

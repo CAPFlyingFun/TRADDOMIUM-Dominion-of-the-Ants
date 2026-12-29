@@ -46,6 +46,7 @@ what she has = caste at her stage × species × points
 ## One of its kind
 
 - **A name says which seat, a generation says who sits in it.** `i:aphid:12.-7.3` is a place in the world where an aphid lives. The one that lives there now has a `generation`: 0 is the first there ever was, and every real respawn is one more. Level, points, size and stage follow from world seed + name + generation, so they are the same on every phone and never rerolled because somebody walked away.
+- **How the levels fall is one table for every kind** (`levels` in `data/creatures.json`; v3.0.83): how many of a hundred are in each band, by how hard the region is. A new kind has no say in it, and neither have a nest or a quest: nobody is weaker because somebody new is near.
 - **Saved is only what has changed:** hurt, dead until, won over. Whoever nobody touched is worked out again.
 - In code: `Being` and `Seat` in `wild/contract.ts`. A species is a row in `data/creatures.json`, what one of it has `statsOf`, and what is to be remembered of one of them has `name~generation` for its name (`oneOf` in `life/names.ts`), never the seat alone.
 - **The host says what a fight does.** A phone may draw a level it worked out itself. It never decides one.
@@ -60,6 +61,7 @@ what she has = caste at her stage × species × points
 
 - What the crosshair is on and what is near her is worked out once, by `scene/Pointer.ts`, and read from `cockpit.sees` (`aim/contract.ts`). Whoever needs to know what she means reads that and casts no line of his own.
 - Something new that can be pointed at is one more list of `Target`s in the Pointer, with a `stance`, and the crosshair’s colour, the light, the words and the wheel all follow from that.
+- A wild animal is called by `calledOf` (`wild/numbers.ts`), its kind and its level, whether it can be fought or not. That it can’t is said by `foe`, in words.
 - What is lit in her reach is what the button takes. Whoever makes a new button marks what it is for through `aim/Highlight.ts`.
 
 ## Orders and threats
@@ -68,6 +70,9 @@ what she has = caste at her stage × species × points
 - A thing that can hurt somebody is a `Threat` (`fight/threat.ts`; v3.0.82): who, where, how it gets on (`going`) and where its legs would take it (`wants`), how long it is and how far it reaches, whom it is after, how much one bite of it does, and how late this phone sees it. Guardians, nestmates and later companions all read the same.
 - An animal that attacks is one from when it has picked somebody, not only when it has bitten. Whoever moves it hands it over (`GuardsOptions.threats`) and asks `heldOff` (`fight/inTheWay.ts`) after each of its steps, as `World` does for her: then it can't walk through whoever keeps it off. An earthworm is none: she is after it, and not it after her.
 - Whom somebody may bite, and who stands in whose way, is the host’s to say, from who has hurt whom (`Host.struck`, `guard/rules.ts`). No order and no phone can make it otherwise: `isGame` lets nobody be sent after a player.
+- Whatever strikes somebody shows it first, for 0.6 s at the least, and a sign that isn't in the picture is none: then the screen says where it comes from (`cockpit.perils`; v3.0.83). How long each sign lasts is in the animal's own data.
+- What a blow leaves for a while is an `Ail` (`life/ails.ts`), a row under the attack it comes from. The host keeps it for what it costs, her phone for how it slows her and how it looks, and both have it from the same `struck`. The same again begins anew and never adds up.
+- What a bite comes to goes by the place it is in, for every animal by `feltAt` (`fight/prey.ts`), on her phone and at the host alike.
 - What points count between two players is asked in `fight/fair.ts` and nowhere else: half of what they add, to the bite and to the health, on both sides. Her level is never looked at. Against animals they count in full.
 - Attack and knock out are two intentions of the same order. Whoever helps follows the intention of whoever leads.
 

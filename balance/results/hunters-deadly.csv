@@ -1,0 +1,11 @@
+animal,attack,who,health,oneIsEnoughFromLevel
+jumping-spider,bite,Juvenile Worker,230,13
+jumping-spider,bite,Juvenile Soldier,290,42
+jumping-spider,bite,grown Worker,550,
+jumping-spider,bite,grown Soldier,725,
+jumping-spider,bite,"grown Worker, 49 points",703,
+stag-beetle,shake,Juvenile Worker,230,8
+stag-beetle,shake,Juvenile Soldier,290,36
+stag-beetle,shake,grown Worker,550,
+stag-beetle,shake,grown Soldier,725,
+stag-beetle,shake,"grown Worker, 49 points",703,

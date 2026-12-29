@@ -53,6 +53,7 @@ import { LayoutEditor } from './LayoutEditor';
 import type { LifeTrials } from './LifeTests';
 import { Needs } from './Needs';
 import { Panel, type PicturesNow } from './Panel';
+import { AilStrip, PerilView } from './PerilView';
 import { Pins } from './pins';
 import { LessonCard } from './LessonCard';
 import { DoneCard, newsOf, QUEEN_SAYS, QUEEN_WORKS, QueenCard } from './QuestCards';
@@ -227,6 +228,8 @@ export class Hud {
   private readonly panel: Panel;
   private readonly strip: HTMLElement;
   private readonly vitals = new Vitals();
+  private readonly peril = new PerilView();
+  private readonly ails = new AilStrip();
   private readonly needs = new Needs();
   private readonly growth = new GrowthBar();
   private readonly grown = new GrownCard();
@@ -314,7 +317,7 @@ export class Hud {
         <div class="hud-loading"></div>
       </div>
       <button type="button" class="hud-menu" aria-label="Menu">${ICONS.menu}<b hidden></b></button>`;
-    element.prepend(this.end.element, this.journey.element, this.vitals.element, this.needs.element, this.growth.element, this.tracker.element);
+    element.prepend(this.peril.element, this.end.element, this.journey.element, this.vitals.element, this.needs.element, this.growth.element, this.tracker.element);
     const find = (name: string): HTMLElement => element.querySelector(`.hud-${name}`) as HTMLElement;
     find('place').after(this.queen.element, this.done.element);
     this.queen.element.closest('.hud-top')?.before(this.lesson.pointer);
@@ -483,6 +486,8 @@ export class Hud {
     }
     this.vitals.show(body, f.life.level);
     this.needs.show(f.life, body);
+    this.peril.show({ glows: this.mine.now.hurtGlow, signs: this.mine.now.foeSign });
+    this.ails.show(cockpit.perils.ails, this.needs.element.classList.contains('is-wide') ? this.vitals.element : this.needs.element);
     this.growth.show(body.growth, f.life);
     cockpit.grown = body.growth >= 1;
     this.end.show(f.end);

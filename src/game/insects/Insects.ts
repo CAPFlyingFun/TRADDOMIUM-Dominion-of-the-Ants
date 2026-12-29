@@ -53,6 +53,8 @@ export interface InsectsOptions {
   readonly dotsAt: (length: number, distance: number) => number;
   /** What she bumps into besides what stands still, or null: nothing. */
   readonly bump: (solids: SolidList | null) => void;
+  /** Animals of another sort (`hunters/`) that are to be solid as well: there is one list for all that moves. How many solids that were. */
+  readonly others?: (at: WorldPoint, height: number, near: number, into: SolidList) => number;
   /** Which of those who ever sat in a seat is there, by name, and whether it is about just now. `changes`: how often that has been somebody else. Left out: the first ones, all of them about. */
   readonly who?: { readonly changes: number; generationOf(name: string): number; isIn(name: string): boolean };
   /** The world's settings, for how many there are. The same object until one of them changes. Left out: as many as in the table. */
@@ -305,7 +307,7 @@ export class Insects {
   harden({ at, height, length }: Pick<Passer, 'at' | 'height' | 'length'>): void {
     const near = NEAR + length;
     let list: SolidList | null = new SolidList();
-    if (this.worms.harden(at, height, near, list) === 0) list = null;
+    if (this.worms.harden(at, height, near, list) + (this.options.others?.(at, height, near, list) ?? 0) === 0) list = null;
     for (const c of this.shown) {
       if (c.tier === 'far') continue;
       const long = unitsOfMm(c.lengthMm);

@@ -98,6 +98,15 @@ export function sign(body: AntBody, n: Notes): void {
   n.mode = body.mode;
 }
 
+/** She is in the air, and somebody else put her there: thrown, or hanging in its jaws. Her wings are still, whatever kind she is, until she opens them herself. */
+export function tossed(body: AntBody): void {
+  body.mode = 'air';
+  const notes = notesOf(body);
+  notes.flying = false;
+  // Without this they would be made afresh with her next step, and somebody with wings is taken to be using them.
+  sign(body, notes);
+}
+
 /**
  * The surface question with the water in it: a pond is one more floor. Each
  * question asks for several ground heights and every solid near, so the movement

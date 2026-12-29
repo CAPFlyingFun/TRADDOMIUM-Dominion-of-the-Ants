@@ -79,8 +79,8 @@ describe('how much is left of one that was brought down', () => {
   });
 
   it('is less in a small one', () => {
-    expect(mostIn(0.4)).toBeCloseTo(BIG * 0.4);
-    expect([mostIn(1), mostIn(2.5)]).toEqual([BIG, BIG]);
+    expect(mostIn(DEAD, 0.4)).toBeCloseTo(BIG * 0.4);
+    expect([mostIn(DEAD, 1), mostIn(DEAD, 2.5)]).toEqual([BIG, BIG]);
   });
 });
 

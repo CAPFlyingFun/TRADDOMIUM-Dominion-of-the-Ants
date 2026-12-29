@@ -33,6 +33,34 @@ export interface Quarry {
   seatOf(id: string, place: number, out: Seat): boolean;
 }
 
+/** Animals of several sorts as one: each is known to one of them, by its id. */
+export class Quarries implements Quarry {
+  constructor(private readonly all: readonly Quarry[]) {}
+
+  touch(at: WorldPoint, height: number, most: number, only: string | null = null): Touch | null {
+    let best: Touch | null = null, least = most;
+    for (const q of this.all) {
+      const touch = q.touch(at, height, least, only);
+      if (touch === null) continue;
+      best = touch;
+      least = touch.gap;
+    }
+    return best;
+  }
+
+  placesOf(id: string): number {
+    for (const q of this.all) {
+      const many = q.placesOf(id);
+      if (many > 0) return many;
+    }
+    return 0;
+  }
+
+  seatOf(id: string, place: number, out: Seat): boolean {
+    return this.all.some((q) => q.seatOf(id, place, out));
+  }
+}
+
 export const newSeat = (): Seat => ({ at: v3(), r: 0, x: v3(1, 0, 0), y: v3(0, 1, 0), z: v3(0, 0, 1) });
 
 /** A way in the world as so much of each of a seat's own, and back. */

@@ -59,3 +59,36 @@ export const crawlOut = ({ aside = 0 } = {}) => {
     return { ...frame, moveX: -Math.sin(angle), moveY: Math.cos(angle), turn: -Math.max(-0.06, Math.min(0.06, angle * 0.12)) };
   };
 };
+
+/**
+ * AND ONE WHO GOES UP TO WHAT LIES THERE: to the nearest thing that isn't too heavy for her, or straight on where there is none, until she could take it. Or (`name`) to what somebody carries, until she could help with it.
+ *
+ *   await page.evaluate(reachOut, {});
+ *   …step the game until `window.reacher.over`
+ */
+export const reachOut = ({ name = null } = {}) => {
+  const world = window.dominion.inside, { body, controls } = world, reacher = window.reacher = { over: false, to: null }, read = controls.read.bind(controls);
+  const farOf = ({ x, y, z }) => Math.hypot(x - body.at.wx, y - body.height, z - body.at.wz);
+  const isThere = () => (name === null ? world.loads.state === 'ready' : world.loads.found?.load.name === name);
+  const find = () => {
+    if (name === null) return world.pointer.closeBy({ far: 8 }).filter((c) => c.make()?.thing !== undefined).sort((a, b) => farOf(a.at) - farOf(b.at))[0]?.at ?? null;
+    const place = world.loads.carried.get(name)?.place;
+    return place === undefined ? null : { x: place.wx, y: place.height, z: place.wz };
+  };
+  let looked = 0;
+  controls.read = (dt) => {
+    const frame = read(dt);
+    if (reacher.over || isThere()) {
+      reacher.over = true;
+      controls.read = read;
+      return frame;
+    }
+    if (looked++ % 20 === 0) reacher.to = find();
+    // Slowly, or she would run past it.
+    if (reacher.to === null) return { ...frame, moveX: 0, moveY: 0.35 };
+    const { up } = body, { x, y, z } = reacher.to, d = [x - body.at.wx, y - body.height, z - body.at.wz], over = d[0] * up.x + d[1] * up.y + d[2] * up.z;
+    const [tx, ty, tz] = [d[0] - up.x * over, d[1] - up.y * over, d[2] - up.z * over], { ahead: a, up: u } = world.camera.view;
+    const left = (a.y * tz - a.z * ty) * u.x + (a.z * tx - a.x * tz) * u.y + (a.x * ty - a.y * tx) * u.z, angle = Math.atan2(left, tx * a.x + ty * a.y + tz * a.z);
+    return { ...frame, moveX: -Math.sin(angle) * 0.35, moveY: Math.cos(angle) * 0.35 };
+  };
+};

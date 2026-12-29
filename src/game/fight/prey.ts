@@ -12,6 +12,9 @@
 import { ABILITIES } from '../abilities/table';
 import fight from '../data/fight.json';
 import type { Living } from '../ants/kinds';
+import { HUNTERS, isHunter } from '../hunters/acts';
+import type { HunterKey } from '../hunters/contract';
+import { PLACES_ON, zoneOf } from '../hunters/places';
 import { statOf } from '../life/stats';
 import { WORM } from '../settings';
 import { CREATURES } from '../wild/species';
@@ -47,8 +50,14 @@ export const PREY = Object.freeze(Object.fromEntries((Object.keys(fight.prey) as
   return [id, { ...fight.prey[id], name, health: health?.base ?? 0, xp: xp ?? 0, torpor }];
 }))) as unknown as Readonly<Record<PreyId, PreySpec>>;
 export const isPrey = (species: string): species is PreyId => Object.hasOwn(PREY, species);
+/** Can one of these be bitten, held on to and brought down at all: one that gets away (`PREY`), or one that fights back (`hunters/`)? */
+export const canBeFought = (species: string): species is PreyId | HunterKey => isPrey(species) || isHunter(species);
+
 /** How many places there are on one of them to bite and to hold on to (`quarry.ts`), by its species. */
-export const PLACES: Readonly<Record<string, number>> = Object.freeze({ earthworm: WORM.joints } satisfies Record<PreyId, number>);
+export const PLACES: Readonly<Record<string, number>> = Object.freeze({ earthworm: WORM.joints, ...PLACES_ON } satisfies Record<PreyId | HunterKey, number>);
+
+/** What so many points of a bite come to at that place of it. One that fights back has shell, legs that feel little, and one weak spot (`zones` in `data/hunters.json`). At a worm every place is as good as any other. The phone and the host both ask here. */
+export const feltAt = (species: string, place: number, points: number): number => (isHunter(species) ? points * HUNTERS[species].zones[zoneOf(species, place)] : points);
 
 /** Nestmates who come when she calls (`colony/calls.ts`): seconds from one of their bites to the next, how much one does of what hers would, and what holding on takes of their stamina a second while the animal is at its wildest. */
 export const HELP = Object.freeze({ every: fight.help.every, share: fight.help.share, tires: fight.help.tires });

@@ -90,7 +90,7 @@ const RESETS: Readonly<Partial<Record<PageId, readonly (keyof MySettings)[]>>> =
   camera: ['fov', 'blur', 'blurFrom', 'blurFull', 'blurStrength'],
   sound: ['ambience'],
   aim: [...CROSS_IDS, ...GLOW_IDS],
-  controls: ['lock', 'buttons', 'screen', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'herSmall', 'herBig', 'mapUp', 'bigUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth'],
+  controls: ['lock', 'buttons', 'screen', 'touchShown', 'tilt', 'tiltSense', 'pitchSense', 'minimap', 'herSmall', 'herBig', 'mapUp', 'bigUp', 'mapShape', 'foodSmall', 'foodBig', 'mapQuests', 'mapPins', 'mapFriends', 'mapShelters', 'foeHealth', 'hurtGlow', 'foeSign'],
 };
 
 const SECOND: Readonly<Partial<Record<PageId, string>>> = { detail: 'Advanced Detail', tune: 'Automatic settings', keys: 'Keyboard and mouse', aim: 'Crosshair and highlights' };
@@ -425,9 +425,13 @@ export class SettingsScreen {
     this.offs.push(motion.onChange(show));
     const health = new Switch('Animals’ health', (on) => mine.change({ foeHealth: on }), 'How much the animal you fight can still take. Off, you tell by how it moves.');
     this.shows.push((s) => health.show(s.foeHealth));
+    const glows = new Switch('Red edge when hurt', (on) => mine.change({ hurtGlow: on }), 'The edge of the picture glows for a moment, brighter the harder the blow.');
+    this.shows.push((s) => glows.show(s.hurtGlow));
+    const signs = new Switch('Warning from outside the picture', (on) => mine.change({ foeSign: on }), 'A sign on the side an animal is about to strike you from when you can’t see it.');
+    this.shows.push((s) => signs.show(s.foeSign));
     const touch = new Choices<TouchShown>('Touch controls', TOUCH_SHOWN, (id) => mine.change({ touchShown: id }), 'Automatic hides them while you use a keyboard and brings them back when you touch the screen.');
     this.shows.push((s) => touch.show(s.touchShown));
-    into.append(center.element, heading('Keyboard and mouse'), touch.element, ...(this.options.keys === undefined ? [] : [new Press('set-open-keys', 'Keys', 'Open', () => this.turnTo('keys'), 'Which key or mouse button does what.').element]), heading('In a fight'), health.element);
+    into.append(center.element, heading('Keyboard and mouse'), touch.element, ...(this.options.keys === undefined ? [] : [new Press('set-open-keys', 'Keys', 'Open', () => this.turnTo('keys'), 'Which key or mouse button does what.').element]), heading('In a fight'), glows.element, signs.element, health.element);
     this.buildMaps(into);
   }
 

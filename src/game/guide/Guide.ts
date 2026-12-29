@@ -25,6 +25,7 @@ import { FEEDING, offersOf } from '../forage/offers';
 import type { GroundDetail } from '../ground/GroundDetail';
 import type { Growing } from '../ground/plantSolids';
 import type { SurfaceWorld } from '../ground/surface';
+import { meatNameOf } from '../harvest/carcass';
 import { inCrop } from '../life/crop';
 import { sourceName } from '../life/names';
 import { SCHOOL_BASE, siteOf } from '../nest/catalog';
@@ -71,7 +72,9 @@ const newField = (families: readonly string[], within: number): Field => ({ fami
 /** She was put down somewhere if she is so far from where she was a moment ago, cm. */
 const JUMP = 600;
 /** What each food is called. */
-export const FOOD_NAMES: Readonly<Record<FoodId, string>> = { nectar: 'Nectar', sap: 'Tree sap', honeydew: 'Honeydew', seeds: 'Seed oil', store: 'Food store', meat: 'Worm meat', dew: 'Dew', spring: 'Spring', pool: 'Water pool' };
+export const FOOD_NAMES: Readonly<Record<FoodId, string>> = { nectar: 'Nectar', sap: 'Tree sap', honeydew: 'Honeydew', seeds: 'Seed oil', store: 'Food store', meat: 'Meat', dew: 'Dew', spring: 'Spring', pool: 'Water pool' };
+/** What it is called where it comes from: of an animal it is that one's meat. */
+export const nameOfFood = (food: FoodId, from: string): string => (food === 'meat' ? meatNameOf(from) : FOOD_NAMES[food]);
 const ROOM_NAMES: Readonly<Partial<Record<RoomName, string>>> = { food: 'Food store', queen: 'The Queen' };
 /** What is climbed by a stem of its own, not by a trunk she could go up anywhere on. */
 const STEMS: ReadonlySet<string> = new Set(['grass', 'flower', 'shrub', 'broadleaf']);
@@ -227,7 +230,7 @@ export class Guide {
       const part = `${name} ${along}`, far = seemsFar(part, Math.hypot(x - at.wx, y - height, z - at.wz), last);
       if (far >= least) continue;
       least = far;
-      best = { name: part, what: FOOD_NAMES[food], at: world(x, z), height: y, round, inside: null };
+      best = { name: part, what: nameOfFood(food, name), at: world(x, z), height: y, round, inside: null };
     }
     return least < GUIDE.meatWithin ? best : this.nearestPrey(within) ?? best;
   }
@@ -266,7 +269,7 @@ export class Guide {
         if (left === 0) return null;
         left -= 1;
         const [offer] = offersOf([plant], surface, habitatAt);
-        spot = offer === undefined ? null : { name, what: FOOD_NAMES[offer.food], at: world(offer.at.x, offer.at.z), height: offer.at.y, round: offer.round, inside: null };
+        spot = offer === undefined ? null : { name, what: nameOfFood(offer.food, name), at: world(offer.at.x, offer.at.z), height: offer.at.y, round: offer.round, inside: null };
         known.set(name, spot);
       }
       const food = FOODS_OF.get(plant.source.family);

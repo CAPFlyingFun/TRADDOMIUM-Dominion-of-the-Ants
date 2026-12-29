@@ -62,10 +62,10 @@ export class Carcasses implements Harvest {
   }
 
   private put(state: CarcassState, was?: string): void {
-    const species = insectParts(state.name)?.species ?? '', view = this.options.viewOf(species);
+    const species = insectParts(state.name)?.species ?? '', view = this.options.viewOf(species), most = mostIn(state.name, state.size);
     if (view === null) return;
     view.lay(state, was);
-    this.all.set(state.name, { state, view, most: mostIn(state.size), known: undefined, age: 0, remains: { name: state.name, species, left: 0, most: mostIn(state.size), bites: [] }, offers: [] });
+    this.all.set(state.name, { state, view, most, known: undefined, age: 0, remains: { name: state.name, species, left: 0, most, bites: [] }, offers: [] });
   }
 
   /** Once a frame. */

@@ -111,7 +111,7 @@ describe('a worm of level 1 and one of level 50', () => {
     const seen: { level: number; bites: number; each: number; seconds: number }[] = [];
     for (const level of [1, 50]) {
       // One that is slower to make up its mind, so that she has the time to bring it down by herself.
-      const field = await Field.begin({ wildLowest: level, wildHighest: level, wildHome: level, wormReaction: 0.2 }), [worm] = field.worms, who = field.who(worm), { health = 0 } = statsOf(who), bite = biteOf(field.her.body!);
+      const field = await Field.begin({ wildLowest: level, wildHighest: level, wormReaction: 0.2 }), [worm] = field.worms, who = field.who(worm), { health = 0 } = statsOf(who), bite = biteOf(field.her.body!);
       expect(who.level).toBe(level);
       expect(who.size * WILD.earthworm.lengthMm).toBeCloseTo(worm.lengthMm, 9);
       let shown: unknown = null;

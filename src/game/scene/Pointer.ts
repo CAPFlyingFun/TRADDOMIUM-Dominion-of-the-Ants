@@ -21,7 +21,7 @@ import { isMate } from '../colony/contract';
 import { COLONY_NUMBERS } from '../colony/mind';
 import { cockpit } from '../controls/cockpit';
 import type { Fight } from '../fight/Fight';
-import { isPrey } from '../fight/prey';
+import { canBeFought } from '../fight/prey';
 import { FOODS } from '../forage/foods';
 import type { Forage } from '../forage/Forage';
 import type { Offer } from '../forage/offers';
@@ -32,8 +32,9 @@ import { LOOK } from '../ground/things';
 import type { Guards } from '../guard/Guards';
 import { isOwn } from '../guard/Guards';
 import { AimRing } from '../guide/AimRing';
-import { FOOD_NAMES } from '../guide/Guide';
+import { FOOD_NAMES, nameOfFood } from '../guide/Guide';
 import { nearestSeed } from '../guide/look';
+import type { Beasts } from '../hunters/Beasts';
 import type { Insects } from '../insects/Insects';
 import { WILD } from '../insects/wild';
 import { insectName } from '../life/names';
@@ -54,6 +55,8 @@ export interface PointerOptions {
   readonly loads: Pick<Loads, 'lifts' | 'wantsSeed'>;
   readonly surface: SurfaceWorld;
   readonly insects: Insects | null;
+  /** Those that fight back. */
+  readonly beasts: Beasts | null;
   readonly fight: () => Fight | null;
   /** What lies dead, as something to bite pieces off. */
   readonly dead: () => readonly Offer[];
@@ -186,7 +189,8 @@ export class Pointer {
     // As big as it is, but never too small to be seen from there, nor so big that it is all over the picture.
     const { lx, lz } = toLocal(world(aim.at.x, aim.at.z)), far = Math.hypot(lx - camera.position.x, aim.at.y - camera.position.y, lz - camera.position.z);
     ring.color = isOpen ? LOCKED : toneOf(mine, aim.stance);
-    ring.look(aim.at, Math.min(far * MARK.most, Math.max(far * (aim.sort === 'spot' ? MARK.spot : MARK.least), aim.sort === 'spot' ? 0 : aim.round * 1.35)), camera, isOpen ? 0.95 : 0.5);
+    // What she fights already she has to see, and not a ring over it.
+    ring.look(aim.at, Math.min(far * MARK.most, Math.max(far * (aim.sort === 'spot' ? MARK.spot : MARK.least), aim.sort === 'spot' ? 0 : aim.round * 1.35)), camera, isOpen ? 0.95 : aim.name === this.options.fight()?.foeName ? 0.18 : 0.5);
   }
 
   // ---- What there is ------------------------------------------------------------------
@@ -198,14 +202,14 @@ export class Pointer {
   }
 
   private *alive(): Generator<Target> {
-    const { link, insects, guards, colony } = this.options, settings = link.settings.now, { her } = this, { aim: REACH } = ORDERS, foe = this.options.fight()?.foeName ?? '';
+    const { link, insects, beasts, guards, colony } = this.options, settings = link.settings.now, { her } = this, { aim: REACH } = ORDERS, foe = this.options.fight()?.foeName ?? '';
     for (const c of insects?.about ?? []) {
       if (Math.hypot(c.at.wx - her.at.wx, c.at.wz - her.at.wz) > REACH.insect + 20) continue;
       const parts = /^([a-z-]+):(-?\d+),(-?\d+):(\d+)$/.exec(c.id);
       if (parts === null) continue;
       const { name: title } = WILD[c.species as keyof typeof WILD], name = insectName(parts[1], Number(parts[2]), Number(parts[3]), Number(parts[4]));
-      // Of one that can be fought she reads here how strong it is, before she goes for it. None of them hurts anybody yet: what she fights is the only one that is against her.
-      const who = isPrey(c.species) ? link.wild.who(name, settings) : null;
+      // How strong it is she reads here of every one of them. What can be done about it is another thing (`foe`): an aphid has a level too, and can't be hunted yet. None of these hurts anybody: what she fights is the only one that is against her.
+      const who = link.wild.who(name, settings);
       const about = { sort: 'insect' as const, name, title: who === null ? title : calledOf(who), foe: this.whyNoFight(c.species, name, title), food: 'It’s alive', stance: name === foe ? 'foe' as const : 'neutral' as const };
       if (c.species !== 'earthworm') {
         const long = c.lengthMm / 10;
@@ -215,6 +219,12 @@ export class Pointer {
       const worm = insects?.worms.jointsOf(c.id) ?? null;
       if (worm === null || worm.shown < 0.5 || insects?.worms.led.get(c.id)?.limp === true) continue;
       for (let i = 1; i < worm.x.length - 1; i += 2) yield { ...about, at: v3(worm.x[i], worm.y[i], worm.z[i]), round: worm.r[i] };
+    }
+    // These do, whether she has done anything to them or not. As big as the body is, without the legs.
+    for (const { name, species, at, height, up, size, act } of beasts?.about ?? []) {
+      if (act === 'dies' || act === 'lies' || Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz) > REACH.insect + 20) continue;
+      const who = link.wild.who(name, settings), title = who === null ? species : calledOf(who), high = 0.28 * size;
+      yield { sort: 'insect', name, title, at: v3(at.wx + up.x * high, height + up.y * high, at.wz + up.z * high), round: (species === 'stag-beetle' ? 0.62 : 0.45) * size, foe: this.whyNoFight(species, name, title), food: 'It’s alive', stance: 'foe' };
     }
     const ant = (sort: 'ant' | 'player', friend: boolean) => ({ id: name, name: title, kind, growth, pose: { at, height, up } }: ReturnType<WorldLink['others']>[number]): Target => {
       const long = bodyLength({ kind, growth }, settings);
@@ -230,7 +240,7 @@ export class Pointer {
 
   private foodOf({ name, food, at, round, inside }: Offer): Target {
     return {
-      sort: 'food', name, title: FOOD_NAMES[food], at, round, foe: '', stance: FOODS[food].fills === 'water' ? 'water' : 'use',
+      sort: 'food', name, title: nameOfFood(food, name), at, round, foe: '', stance: FOODS[food].fills === 'water' ? 'water' : 'use',
       food: inside ? STORED : food === 'dew' || food === 'honeydew' || food === 'meat' ? '' : `${FOOD_NAMES[food]} can’t be brought home`,
     };
   }
@@ -287,7 +297,7 @@ export class Pointer {
   }
 
   private whyNoFight(species: string, name: string, title: string): string {
-    if (!isPrey(species)) return `${title}s can’t be hunted yet`;
+    if (!canBeFought(species)) return `${title.replace(/y$/, 'ie')}s can’t be hunted yet`;
     const busy = this.options.fight()?.foeName ?? '';
     return busy !== '' && busy !== name ? 'One at a time: they’re at another one' : '';
   }

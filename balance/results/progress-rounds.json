@@ -6,9 +6,14 @@
   "how somebody plays"
  ],
  "battlesPerMatchup": null,
- "game": "3.0.75",
+ "game": "3.0.82",
  "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
  "seeds": 60,
+ "xpAWorm": [
+  112.1,
+  121.5,
+  132.3
+ ],
  "minutesARound": 30,
  "cmPerSecond": 10,
  "nextNestCm": 2917,
@@ -67,11 +72,11 @@
     "style": "modest",
     "world": "her own",
     "cap": true,
-    "hoursTo10": 19,
-    "hoursTo25": 85,
-    "hoursTo50": 203,
-    "hoursTo100": 441,
-    "hoursTo150": 681,
+    "hoursTo10": 17,
+    "hoursTo25": 80,
+    "hoursTo50": 196,
+    "hoursTo100": 433,
+    "hoursTo150": 672,
     "levelsAnHour": 0.21
    },
    {
@@ -89,11 +94,11 @@
     "style": "usual",
     "world": "her own",
     "cap": true,
-    "hoursTo10": 9.1,
-    "hoursTo25": 41,
-    "hoursTo50": 96,
-    "hoursTo100": 209,
-    "hoursTo150": 323,
+    "hoursTo10": 8.2,
+    "hoursTo25": 39,
+    "hoursTo50": 93,
+    "hoursTo100": 206,
+    "hoursTo150": 319,
     "levelsAnHour": 0.44
    },
    {
@@ -111,12 +116,12 @@
     "style": "heavy",
     "world": "her own",
     "cap": true,
-    "hoursTo10": 5.1,
-    "hoursTo25": 24,
-    "hoursTo50": 59,
-    "hoursTo100": 131,
-    "hoursTo150": 202,
-    "levelsAnHour": 0.7
+    "hoursTo10": 4.5,
+    "hoursTo25": 23,
+    "hoursTo50": 57,
+    "hoursTo100": 127,
+    "hoursTo150": 199,
+    "levelsAnHour": 0.71
    },
    {
     "style": "heavy",
@@ -133,11 +138,11 @@
     "style": "region to region",
     "world": "her own",
     "cap": true,
-    "hoursTo10": 5.2,
+    "hoursTo10": 5.1,
     "hoursTo25": 21,
-    "hoursTo50": 49,
+    "hoursTo50": 48,
     "hoursTo100": 103,
-    "hoursTo150": 158,
+    "hoursTo150": 157,
     "levelsAnHour": 0.92
    },
    {
@@ -155,12 +160,12 @@
     "style": "region to region, on wings",
     "world": "her own",
     "cap": true,
-    "hoursTo10": 3.1,
-    "hoursTo25": 15,
-    "hoursTo50": 36,
-    "hoursTo100": 78,
-    "hoursTo150": 121,
-    "levelsAnHour": 1.17
+    "hoursTo10": 2.8,
+    "hoursTo25": 14,
+    "hoursTo50": 34,
+    "hoursTo100": 77,
+    "hoursTo150": 119,
+    "levelsAnHour": 1.18
    },
    {
     "style": "region to region, on wings",
@@ -180,10 +185,10 @@
     "world": "her own",
     "cap": false,
     "hoursTo10": 5.2,
-    "hoursTo25": 22,
-    "hoursTo50": 49,
+    "hoursTo25": 21,
+    "hoursTo50": 48,
     "hoursTo100": 103,
-    "hoursTo150": 158,
+    "hoursTo150": 157,
     "levelsAnHour": 0.92
    },
    {
@@ -201,12 +206,12 @@
     "style": "region to region, on wings",
     "world": "her own",
     "cap": false,
-    "hoursTo10": 2.8,
+    "hoursTo10": 2.7,
     "hoursTo25": 11,
     "hoursTo50": 26,
     "hoursTo100": 55,
     "hoursTo150": 84,
-    "levelsAnHour": 1.72
+    "levelsAnHour": 1.73
    },
    {
     "style": "region to region, on wings",
@@ -482,20 +487,20 @@
     "closed": "Each thing counts once, by name"
    },
    {
-    "what": "worms and nothing else at level 10, 20 an hour",
-    "percentAnHour": 71.5,
+    "what": "worms and nothing else at level 10, 20 an hour, in a middling region",
+    "percentAnHour": 108.5,
     "minutesAnHour": 60,
     "closed": "Fixed XP is worth less with every level"
    },
    {
-    "what": "worms and nothing else at level 50, 20 an hour",
-    "percentAnHour": 8.1,
+    "what": "worms and nothing else at level 50, 20 an hour, in a middling region",
+    "percentAnHour": 12.4,
     "minutesAnHour": 60,
     "closed": "Fixed XP is worth less with every level"
    },
    {
-    "what": "worms and nothing else at level 100, 20 an hour",
-    "percentAnHour": 3.2,
+    "what": "worms and nothing else at level 100, 20 an hour, in a middling region",
+    "percentAnHour": 4.8,
     "minutesAnHour": 60,
     "closed": "Fixed XP is worth less with every level"
    }

@@ -814,6 +814,11 @@ export class Colony implements Around, Grounds {
     return true;
   }
 
+  /** The body of one that this phone walks, by her name, or null. */
+  bodyOf(name: string): AntBody | null {
+    return this.still !== null ? null : this.walkers.find((w) => w.name === name)?.body ?? null;
+  }
+
   /** She isn't to be drawn: there is soil between her and the eye. */
   hides(id: string): boolean {
     const w = this.walkers.find((o) => o.name === id);

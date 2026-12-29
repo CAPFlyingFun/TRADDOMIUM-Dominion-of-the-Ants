@@ -64,7 +64,7 @@ import { isMate, matePartsOf, type MateReport } from '../colony/contract';
 import { Household, leavesOf, type HouseSave, type Mate } from '../colony/Household';
 import { isEquipped, isUnlocked, putAway, whyKept, withEquipped } from '../abilities/loadout';
 import { Referee } from '../abilities/Referee';
-import { biteOf, HELP, isPrey } from '../fight/prey';
+import { biteOf, canBeFought, feltAt, HELP } from '../fight/prey';
 import { Merits, type Doer as Fighter, type Stands } from '../merit/Merits';
 import { readTunnel, type TunnelState } from '../fight/tunnel';
 import { foodOf, placeOf, poolOf } from '../forage/foods';
@@ -83,6 +83,7 @@ import { takeOut } from '../life/crop';
 import { grownLife, keptLife, newLife, readLife, type Life } from '../life/life';
 import { readAllRecruited, type Recruited } from '../life/recruited';
 import { die, isDead, SLEEP_SECONDS, wake } from '../life/needs';
+import { mostOf } from '../life/stats';
 import type { Points } from '../life/points';
 import { spendPoints, takeBack, whyNoReset, whyNotSpend } from '../life/spending';
 import { FIRST_HOME, siteOf, type NestSite } from '../nest/catalog';
@@ -97,7 +98,9 @@ import { isInSchool, roomIn } from '../school/place';
 import { beginHungry, BITES_APART, growsIn, growthDue, hungry, protect } from '../school/rules';
 import { LooseSeeds } from '../school/seeds';
 import type { Ask, Happened } from '../life/happenings';
+import { hitOf } from '../hunters/blows';
 import { hasPrey } from '../insects/wild';
+import { Ails } from '../life/ails';
 import { insectParts, oneOf } from '../life/names';
 import foods from '../data/foods.json';
 import { HARVEST, readSettings, type WorldSettings } from '../settings';
@@ -378,9 +381,12 @@ interface Member extends Kept {
   activeAt: number;
   /** When she last did anything with her own hands: went somewhere, or asked for something herself. What her phone does for nestmates and guardians is none of hers. */
   handsAt: number;
-  /** When she was last in a fight, and when she last bit the husk in the tutorial anthill. Whatever will hurt her has to say so in the first. */
+  /** When she was last in a fight, and when she last bit the husk in the tutorial anthill. Whatever hurts her has to say so in the first. */
   foughtAt: number;
   practisedAt: number;
+  /** What blows have left with her for a while, and the animal that has hurt her last, by its seat: if she dies of it, it was that one. */
+  readonly ails: Ails;
+  hurtBy: string;
   /** Those who go with her, when her phone last said where they are, and when she last had no place yet: she had just come into the world or was on a journey. */
   readonly escort: Escort;
   guardedAt: number;
@@ -391,7 +397,7 @@ interface Member extends Kept {
 const doerOf = (id: string): Fighter => ({ id, kind: isGuard(id) ? 'guardian' : isMate(id) ? 'nestmate' : 'player' });
 /** Did she do that herself? What her phone says by itself, of an animal it leads or of nestmates it walks, is none of it. */
 const isByHand = (m: PhoneMessage): boolean =>
-  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || m.kind === 'order' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lives' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && m.ask.ask !== 'take' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
+  m.kind === 'grab' || m.kind === 'drop' || m.kind === 'call' || m.kind === 'order' || (m.kind === 'ask' && m.ask.ask !== 'fell' && m.ask.ask !== 'lives' && m.ask.ask !== 'lies' && m.ask.ask !== 'digs' && m.ask.ask !== 'struck' && m.ask.ask !== 'take' && !(m.ask.ask === 'ability' && m.ask.does === 'ends'));
 
 /** Her life as it is told to her own phone: whose she is stays here, for that is what lets a phone take its seat back. */
 const forWire = (life: Life): Life => ({ ...life, owner: null });
@@ -649,6 +655,7 @@ export class Host {
     else if (message.kind === 'ask' && message.ask.ask === 'fell') {
       this.onFell(link.member, message.ask.prey, message.ask.generation ?? 0, nowMs);
     } else if (message.kind === 'ask' && message.ask.ask === 'lives') this.onLives(message.ask, nowMs);
+    else if (message.kind === 'ask' && message.ask.ask === 'struck') this.onStruck(link.member, message.ask, nowMs);
     else if (message.kind === 'ask' && message.ask.ask === 'cut') this.onCut(link, link.member, message.ask.from, message.ask.along, message.ask.hold, nowMs);
     else if (message.kind === 'ask' && (message.ask.ask === 'lies' || message.ask.ask === 'digs')) this.onLeft(message.ask, nowMs);
     else if (message.kind === 'ask') this.keeper.serve(link.member, message.ask, nowMs, this.worldMs(nowMs), (name) => this.isAt(link.member as Member, name));
@@ -778,7 +785,7 @@ export class Host {
       pose: newWirePose(), footing: newWirePose(), hasPlace: false, placed: false, stood: null, freeHeight: true, put: null, movedAt: nowMs, arrivedAt: -Infinity,
       budget: 0, fall: 0, budgetAt: nowMs, agreedAt: nowMs, creditUntil: 0,
       correction: 0, correctedAt: 0, corrected: false, clock: new ClockLine(), stamp: 0, airMs: null, airFrom: 0, version: 0, holding: null, laid: null,
-      profile, profileNews: null, profileAt: nowMs, walked: 0, flown: 0, activeAt: nowMs, handsAt: nowMs, foughtAt: -Infinity, practisedAt: -Infinity, escort: new Escort(id, (guard) => this.letGo(guard, undefined, true)), guardedAt: nowMs, cameAt: -Infinity,
+      profile, profileNews: null, profileAt: nowMs, walked: 0, flown: 0, activeAt: nowMs, handsAt: nowMs, foughtAt: -Infinity, practisedAt: -Infinity, ails: new Ails(), hurtBy: '', escort: new Escort(id, (guard) => this.letGo(guard, undefined, true)), guardedAt: nowMs, cameAt: -Infinity,
     };
   }
 
@@ -1364,7 +1371,7 @@ export class Host {
 
   /**
    * Somebody has hurt somebody else, by their names, a guardian so many points. It is what her guardians go by (`guard/rules.ts`).
-   * NOTHING IN THE GAME SAYS IT YET: no animal does anybody any harm, and players can't bite each other. Whatever will has to.
+   * So far only animals do (`onStruck`): players can't bite each other yet. When they can, that has to say so here.
    */
   struck(by: string, whom: string, points = 0, nowMs = this.steppedAt): void {
     this.quarrels.struck(by, whom, nowMs);
@@ -1377,6 +1384,28 @@ export class Host {
     }
     const guard = guardPartsOf(whom);
     if (guard !== null && this.byId(guard.owner)?.escort.hurt(guard.n, points) === true) this.mustSave += 1;
+  }
+
+  /** An animal that fights back has struck her, or one of those who go with her. How strong that one is, and so what it comes to, the host works out for itself. A nestmate out of the nest is only thrown: nothing can kill her. */
+  private onStruck(m: Member, { by, whom, attack }: Ask & { readonly ask: 'struck' }, nowMs: number): void {
+    const worldMs = this.worldMs(nowMs), who = this.alone && this.wild.isIn(by, worldMs) ? this.wild.who(by, this.settings) : null, hit = who === null ? null : hitOf(who, attack);
+    if (hit === null) return;
+    if (whom !== m.id) {
+      if (guardPartsOf(whom)?.owner === m.id) this.struck(by, whom, hit.points, nowMs);
+      return;
+    }
+    if (isDead(m.life) || !m.placed || isIn(m.profile)) return;
+    this.struck(by, whom, 0, nowMs);
+    m.ails.take(hit.effects, hit.bite);
+    this.hurts(m, hit.points, by);
+    this.tellLife(m);
+    this.hasHappened({ what: 'struck', who: whom, by, attack, points: hit.points, bite: hit.bite }, undefined, nowMs);
+  }
+
+  /** So many points of her health are gone. Whether that was the last of it is seen to with everybody's life (`keepAll`). */
+  private hurts(m: Member, points: number, by: string): void {
+    m.hurtBy = by;
+    m.life.health = Math.max(0, m.life.health - points / mostOf(m.life, 'health'));
   }
 
   // ---------------------------------------------------------------------------
@@ -1464,6 +1493,12 @@ export class Host {
       }
       if (!m.placed || m.resting) continue;
       this.keeper.pass(m, seconds, REPOSES[m.pose.repose], school ? growsIn(m.life) : 1);
+      // Starved to nothing it was no animal. What she still has of a blow may be the last of her.
+      if (isDead(m.life)) m.hurtBy = '';
+      else {
+        const costs = m.ails.pass(seconds);
+        if (costs > 0) this.hurts(m, costs, m.hurtBy);
+      }
       if (isDead(m.life)) this.lieDown(m, nowMs);
       else {
         const at = spotOf(m), { mode } = m.pose;
@@ -1490,11 +1525,13 @@ export class Host {
     const { pose } = m;
     this.letGo(m, [pose.x, pose.height, pose.z, pose.turn]);
     die(m.life);
+    m.ails.clear();
     this.referee.forget(m.id);
     m.wakeAt = nowMs + SLEEP_SECONDS * 1000;
     pose.speed = pose.repose = 0;
     m.airMs = null;
-    this.hasHappened({ what: 'died', who: m.id, at: territoryName(territoryAt(spotOf(m))) });
+    this.hasHappened({ what: 'died', who: m.id, at: territoryName(territoryAt(spotOf(m))), ...(m.hurtBy === '' ? {} : { by: m.hurtBy }) });
+    m.hurtBy = '';
     this.tellLife(m);
     this.mustSave += 1;
   }
@@ -1521,6 +1558,8 @@ export class Host {
   private rise(m: Member, life?: Life): void {
     if (life === undefined) wake(m.life);
     else m.life = life;
+    m.ails.clear();
+    m.hurtBy = '';
     m.wakeAt = null;
     this.putHome(m, life === undefined ? wakeSpot : birthSpot);
     m.freeHeight = true;
@@ -1647,7 +1686,7 @@ export class Host {
       if (id !== 'bite') return;
       this.quests.bit(m);
       this.merits.bit(doerOf(m.id), this.which(target.on), biteOf(her), world(target.at[0], target.at[2]), nowMs);
-      this.bittenOff(target.on, biteOf(her), nowMs);
+      this.bittenOff(target.on, feltAt(insectParts(target.on)?.species ?? '', target.place, biteOf(her)), nowMs);
     }
   }
 
@@ -1657,7 +1696,7 @@ export class Host {
     this.referee.gone(prey);
     const worldMs = this.worldMs(nowMs), who = this.alone && this.wild.isIn(prey, worldMs) ? this.wild.who(prey, this.settings) : null;
     // One that has been dead for long, and somebody else sits there by now; or nothing that can be brought down.
-    if (who === null || who.generation !== generation || !isPrey(who.species)) return;
+    if (who === null || who.generation !== generation || !canBeFought(who.species)) return;
     // Dead it is, whoever is left to learn from it.
     this.tellSeats([this.wild.falls(prey, worldMs, this.settings)]);
     this.mustSave += 1;
@@ -1721,11 +1760,11 @@ export class Host {
   /** Whoever holds on is in a fight for as long as she does, and has to let go when she can't have any breath left. */
   private holdOn(passed: number, nowMs: number): void {
     const seconds = Math.min(LIVES_MOST_MS, Math.max(0, passed)) / 1000;
-    for (const [who, { on }] of this.referee.holding()) {
+    for (const [who, { on, place }] of this.referee.holding()) {
       const guard = guardPartsOf(who), mate = guard === null ? this.homes.mate(who) : this.byId(guard.owner)?.escort.guards.find((g) => g.n === guard.n), her = mate ?? this.byId(who);
       if (her === undefined) continue;
       // Whoever hangs on it bites on the beat (`Fight.cling`). What she herself bites comes as a bite.
-      const points = mate === undefined ? 0 : (biteOf({ kind: her.ant, growth: her.life.growth }) * HELP.share * seconds) / HELP.every;
+      const points = mate === undefined ? 0 : (feltAt(insectParts(on)?.species ?? '', place, biteOf({ kind: her.ant, growth: her.life.growth })) * HELP.share * seconds) / HELP.every;
       this.merits.held(doerOf(who), this.which(on), seconds, world(her.pose.x / STEPS_PER_CM, her.pose.z / STEPS_PER_CM), nowMs, points);
       this.bittenOff(on, points, nowMs);
     }

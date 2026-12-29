@@ -1,0 +1,16 @@
+level,she,plays,animal,meanLevel,alone,withThree,withFour,livesWhenSheRuns
+1,juvenile Worker,any,earthworm,41,100,100,100,
+1,juvenile Worker,middling,jumping-spider,40,0,29,41,47
+1,juvenile Worker,good,jumping-spider,40,2,57,65,85
+1,juvenile Worker,middling,stag-beetle,40,0,3,5,83
+1,juvenile Worker,good,stag-beetle,40,0,25,39,91
+10,adult Worker,any,earthworm,41,100,100,100,
+10,adult Worker,middling,jumping-spider,40,3,78,86,74
+10,adult Worker,good,jumping-spider,40,33,96,94,98
+10,adult Worker,middling,stag-beetle,40,0,5,9,93
+10,adult Worker,good,stag-beetle,40,35,52,57,99
+25,adult Worker,any,earthworm,41,100,100,100,
+25,adult Worker,middling,jumping-spider,40,6,81,86,78
+25,adult Worker,good,jumping-spider,40,38,93,96,98
+25,adult Worker,middling,stag-beetle,40,3,9,12,94
+25,adult Worker,good,stag-beetle,40,43,55,59,99

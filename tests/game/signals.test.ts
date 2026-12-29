@@ -18,7 +18,7 @@ import { RING, Signals, type Aimed, type Near } from '../../src/game/orders/Sign
 import { v3, type Vec3 } from '../../src/game/vec';
 
 const thing = (sort: Aimed['sort'], title: string, at: Vec3, more: Partial<Aimed> = {}): Target => ({ sort, name: `${sort} ${title}`, title, at, round: 0.3, foe: '', food: '', ...more });
-const WORM = thing('insect', 'Earthworm', v3(0, 0.4, 20), { name: 'i:earthworm:1.-2.0' }), FLY = thing('insect', 'Housefly', v3(4, 0.4, 20), { name: 'i:housefly:1.-2.1', foe: 'Houseflys can’t be hunted yet' });
+const WORM = thing('insect', 'Earthworm', v3(0, 0.4, 20), { name: 'i:earthworm:1.-2.0' }), FLY = thing('insect', 'Housefly', v3(4, 0.4, 20), { name: 'i:housefly:1.-2.1', foe: 'Houseflies can’t be hunted yet' });
 const told = (more: Partial<Told> = {}): Told => ({ no: 1, by: 'a1', mode: 'assist', duty: 'free', far: 'normal', ...more });
 const near = (name: string, group: Near['group'], more: Partial<Near> = {}): Near => ({ name, called: name, kind: 'worker', group, told: null, far: 5, ...more });
 const HERS = [near('Amber', 'guardians'), near('Briar', 'guardians'), near('Clover', 'guardians', { kind: 'soldier' })], MATES = Array.from({ length: 9 }, (_, i) => near(`m${i}`, 'colony', { far: 10 + i }));

@@ -10,7 +10,7 @@
 import { BITE, BITE_SECONDS, DREGS, FOODS, foodOf } from '../forage/foods';
 import { Stock, type SourceState } from '../forage/Stock';
 import type { Repose } from '../ants/repose';
-import { isPrey } from '../fight/prey';
+import { canBeFought } from '../fight/prey';
 import { mostIn } from '../harvest/carcass';
 import type { Trial } from '../net/protocol';
 import type { CropKind } from './crop';
@@ -93,8 +93,8 @@ export class Keeper {
   /** This one has been brought down, and there is something to eat. Once for each. Returns the XP there is in it, or null: that can't be. Who gets how much of that is `merit/`. */
   fell(her: Kept, who: Being, worldMs: number): number | null {
     const { name, species, size } = who;
-    if (isDead(her.life) || !isPrey(species) || foodOf(name) !== 'meat' || this.stock.has(name, worldMs)) return null;
-    this.out.source(this.stock.add(name, mostIn(size), worldMs));
+    if (isDead(her.life) || !canBeFought(species) || foodOf(name) !== 'meat' || this.stock.has(name, worldMs)) return null;
+    this.out.source(this.stock.add(name, mostIn(name, size), worldMs));
     return xpOf(who);
   }
 

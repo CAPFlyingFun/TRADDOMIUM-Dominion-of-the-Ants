@@ -9,7 +9,7 @@
  *
  * FOUR THINGS, AND NONE OF THEM FOLLOWS FROM ANOTHER:
  *
- *   level    how strong it has become, 1 to 150. How they are spread is the world's to say, and by a nest nobody is strong (`levels.ts`)
+ *   level    how strong it has become, 1 to 150. How they are spread goes by how hard the region is where it is from, and by the world's settings (`levels.ts`)
  *   size     how long it is, against the mean of its species: the engine's own draw, the same that is seen
  *   growth   how grown it is, 0 just hatched to 1 adult, as in `Life`. All there are so far are adults
  *   weight   what it weighs in a fight, a number of its species and nobody's own (`data/creatures.json`). Nothing goes by it yet
@@ -24,7 +24,7 @@
  *   who works it out      any phone and the host, by the same functions: `beingOf`, `statsOf`, `calledOf`, `xpOf`
  *   who decides           the host: what has been bitten off it, that it is dead, when somebody new comes, what it teaches. A phone says which one it means, and never how strong that is
  *
- * A NEW SPECIES is a row in `data/creatures.json`. The jumping spider and the stag beetle stand there already (`ready: false`): `beingOf` and `statsOf` know them, and nothing in the game makes one yet.
+ * A NEW SPECIES is a row in `data/creatures.json`. With `ready: false` in it `beingOf` and `statsOf` know it already, and nothing in the game makes one yet.
  *
  * Pure. The server runs this file.
  */
@@ -57,7 +57,7 @@ export interface Being {
 export type BeingStats = Readonly<Partial<Record<StatId, number>>> & { readonly torpor: number | null };
 
 /** What of the world's settings says who somebody is. */
-export type LevelSettings = Pick<WorldSettings, 'wildLowest' | 'wildHighest' | 'wildHome' | 'wildSpread'>;
+export type LevelSettings = Pick<WorldSettings, 'wildLowest' | 'wildHighest' | 'wildSpread'>;
 
 /** What has happened to whoever sits there. One that isn't written down is the first, whole and about. */
 export interface Seat {

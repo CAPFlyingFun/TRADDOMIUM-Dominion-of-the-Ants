@@ -506,6 +506,76 @@ It halves what points add to bite and health, on both sides. Caste, stage and th
 - Whoever comes from behind her comes from where the camera is, and so one of hers has to stand right before it, about a fifth of the time. She is seen through then, like a leaf there.
 - In these chases the guardians don't bite, nobody hops, the ground is open and nothing lies on it, and the attackers are of level 1.
 
+## Afterwards: the approved spread
+
+*December 28, for v3.0.83. You settled how the levels of wild animals are spread, and that harder regions have more of the high ones.*
+
+So many of a hundred animals have such a level. The middling column is the one you approved, the other two are a first go:
+
+| Level | Easy region | Middling | Hard |
+|---|---|---|---|
+| 1 to 50 | 75 | 60 | 45 |
+| 51 to 90 | 15 | 20 | 22 |
+| 91 to 110 | 5 | 8 | 12 |
+| 111 to 130 | 3 | 7 | 11 |
+| 131 to 150 | 2 | 5 | 10 |
+| **Average level** | **41** | **53** | **66** |
+| **Half are no higher than** | **34** | **42** | **60** |
+
+- **It holds in the game.** Counted among 87,000 real places round the nests for each of the five kinds, no number is off by more than 0.6.
+- **It is one small table** (`levels` in `src/game/data/creatures.json`), and only that has to be changed.
+- **Before,** nobody within 20 m of a nest was over level 10, and the average was 3. Far from any nest it was 36.
+- **In a world that exists** every animal stays who it is and gets another level, once. A level is still one point each and nothing on top of it.
+
+**What a worm takes.** One Worker, a worm of average length. Bites, and the seconds of biting when she stands still. Being thrown off and following it underground come on top:
+
+| Worm | Level | Juvenile | Adolescent | Grown | XP |
+|---|---|---|---|---|---|
+| The weakest | 1 | 22 bites, 13 s | 18 bites, 11 s | 13 bites, 8 s | 80 |
+| Easy region, in the middle | 34 | 29 bites, 17 s | 23 bites, 14 s | 17 bites, 10 s | 106 |
+| Easy region, average | 41 | 30 bites, 18 s | 25 bites, 15 s | 18 bites, 11 s | 112 |
+| Middling, in the middle | 42 | 30 bites, 18 s | 25 bites, 15 s | 18 bites, 11 s | 113 |
+| Middling, average | 53 | 33 bites, 20 s | 27 bites, 16 s | 19 bites, 11 s | 122 |
+| Hard region, in the middle | 60 | 34 bites, 20 s | 28 bites, 17 s | 20 bites, 12 s | 127 |
+| Hard region, average | 66 | 36 bites, 22 s | 29 bites, 17 s | 21 bites, 13 s | 132 |
+| The strongest | 150 | 53 bites, 32 s | 43 bites, 26 s | 32 bites, 19 s | 199 |
+
+**The first worms are harder than they were.** Of a hundred by a nest she brings down so many in one breath:
+
+| | Before | Easy region | Middling | Hard |
+|---|---|---|---|---|
+| Hatchling | 93 | 67 | 57 | 46 |
+| Juvenile | 100 | 88 | 82 | 75 |
+| Adolescent | 100 | 96 | 93 | 89 |
+| Grown | 100 | 99.6 | 99 | 98 |
+
+For the others she has to get her breath back, or call for help.
+
+**The first days in an easy region.** Of a hundred animals as they really are there, so many she brings down and lives. The first number is a player who does the right thing at five signs of ten, the second a good one, eight of ten:
+
+| Worker | Animal | Alone | With her three guardians | With a fourth | Lives when she runs |
+|---|---|---|---|---|---|
+| Level 1, a Juvenile | Worm | 100 | 100 | 100 | it hurts nobody |
+| | Spider | 0 / 2 | 29 / 57 | 41 / 65 | 47 / 85 |
+| | Beetle | 0 / 0 | 3 / 25 | 5 / 39 | 83 / 91 |
+| Level 10, grown | Spider | 3 / 33 | 78 / 96 | 86 / 94 | 74 / 98 |
+| | Beetle | 0 / 35 | 5 / 52 | 9 / 57 | 93 / 99 |
+| Level 25, grown | Spider | 6 / 38 | 81 / 93 | 86 / 96 | 78 / 98 |
+| | Beetle | 3 / 43 | 9 / 55 | 12 / 59 | 94 / 99 |
+
+- **A Juvenile who is new can only run from a spider,** or call for help, and a middling player gets away half the time. But she meets few: seven spiders of ten let her pass, so on foot through grass one goes for her about every three and a half hours in an easy region, and every 50 minutes in a hard one. A beetle begins only with somebody who stays before its jaws, and only with one of twenty.
+- **Being grown counts for more than level 25,** and how well she plays for more than either.
+- The guardians leave when she is Sub-adult. For the grown ones this is what it would be like with them.
+
+**Hunting worms pays more than before.** The way to the next worm is as long as ever, and the worm is worth more. Somebody who does nothing else gets 1.35 times as much XP an hour in an easy region as by a nest before, 1.45 times in a middling and 1.55 in a hard one. For somebody who mostly does quests hardly anything changes: level 10 comes after 8 hours instead of 9, level 25 after 39 instead of 41, level 50 after 93 instead of 96.
+
+**What is yours to say:**
+1. Is a third to a half more XP an hour for worm hunters all right? What a level is worth hasn't changed, one percent.
+2. A strong animal pays no more for being dangerous. A bite is worth the same at any level, but a good grown Worker alone wins against 68 of 100 spiders of level 1, 28 of level 25, 4 of level 50 and none from level 75 on. Your workbook wants more XP for more difficulty and wants it tried out first, so nothing was changed.
+3. A quest that asks for a worm leads to the nearest one, however strong it is. The mark says its level now.
+
+*Studies: `wild-deal.ts` (levels, worms, XP), `first-days.ts` (level 1, 10 and 25), `progress-rounds.ts` (hours), `hunters.ts` (spider by level).*
+
 ## How sure this is
 
 - **From the game's own code:** health, bite, speed, stamina, points, saves, XP, guardians' rules.

@@ -1,15 +1,16 @@
 {
- "study": "Points dealt by chance against one percent a level",
- "says": "What a wild animal has by its level when each level gives one point, dealt by chance among the stats of its species, against the flat rule of 1 % a level. All in times what one of level 1 has. `power`: the root of health × bite, and of the worm, which can’t bite, its health. `both` is what must never be: one on top of the other.",
+ "study": "The wild ones by their levels: points dealt by chance, how the levels fall, and what that means for a hunter",
+ "says": "What a wild animal has by its level when each level gives one point, dealt by chance among the stats of its species, against the flat rule of 1 % a level. All in times what one of level 1 has. `power`: the root of health × bite, and of the worm, which can’t bite, its health. `both` is what must never be: one on top of the other. And how the levels fall by Joshua’s bands in an easy, a middling and a hard region (v3.0.83), against how they fell before, and what a Worker needs for a worm of such a level.",
  "hypothetical": [
-  "`alike`, `breath`, `groups` and `smallest`: the game has no spider and no beetle yet, and ants of the workbook’s scale fight them"
+  "`alike`, `breath`, `groups` and `smallest`: the workbook’s fights on the workbook’s scale, not how spider and beetle fight in the game",
+  "`pace`: how long the way from one worm to the next is"
  ],
  "battlesPerMatchup": 1000,
  "rules": {
   "asleep": "wakes",
   "most": 900
  },
- "game": "3.0.75",
+ "game": "3.0.82",
  "workbook": "TRADDOMIUM-Global-Creature-Stats v0.2",
  "flat": 0.01,
  "animals": 20000,
@@ -52,7 +53,107 @@
    }
   }
  },
- "madeWith": "ac1f8e03",
+ "spreads": {
+  "easy": [
+   {
+    "to": 50,
+    "share": 75
+   },
+   {
+    "to": 90,
+    "share": 15
+   },
+   {
+    "to": 110,
+    "share": 5
+   },
+   {
+    "to": 130,
+    "share": 3
+   },
+   {
+    "to": 150,
+    "share": 2
+   }
+  ],
+  "middling": [
+   {
+    "to": 50,
+    "share": 60
+   },
+   {
+    "to": 90,
+    "share": 20
+   },
+   {
+    "to": 110,
+    "share": 8
+   },
+   {
+    "to": 130,
+    "share": 7
+   },
+   {
+    "to": 150,
+    "share": 5
+   }
+  ],
+  "hard": [
+   {
+    "to": 50,
+    "share": 45
+   },
+   {
+    "to": 90,
+    "share": 22
+   },
+   {
+    "to": 110,
+    "share": 12
+   },
+   {
+    "to": 130,
+    "share": 11
+   },
+   {
+    "to": 150,
+    "share": 10
+   }
+  ],
+  "alike": [
+   {
+    "to": 150,
+    "share": 1
+   }
+  ],
+  "mirror": [
+   {
+    "to": 20,
+    "share": 5
+   },
+   {
+    "to": 40,
+    "share": 7
+   },
+   {
+    "to": 60,
+    "share": 8
+   },
+   {
+    "to": 100,
+    "share": 20
+   },
+   {
+    "to": 150,
+    "share": 60
+   }
+  ]
+ },
+ "way": [
+  170,
+  590
+ ],
+ "madeWith": "598a951",
  "tables": {
   "dealt": [
    {
@@ -6316,305 +6417,6 @@
     "breathLeft": 0.927
    }
   ],
-  "levels": [
-   {
-    "spread": "balanced",
-    "metresFromNest": "0-20",
-    "seats": 5192,
-    "mean": 2.8,
-    "middle": 2,
-    "highest": 10,
-    "to10": 100,
-    "to25": 0,
-    "to50": 0,
-    "to100": 0,
-    "to150": 0
-   },
-   {
-    "spread": "balanced",
-    "metresFromNest": "20-40",
-    "seats": 6544,
-    "mean": 5.3,
-    "middle": 4,
-    "highest": 29,
-    "to10": 87.7,
-    "to25": 12,
-    "to50": 0.3,
-    "to100": 0,
-    "to150": 0
-   },
-   {
-    "spread": "balanced",
-    "metresFromNest": "40-80",
-    "seats": 19872,
-    "mean": 12.7,
-    "middle": 9,
-    "highest": 69,
-    "to10": 55.6,
-    "to25": 31.6,
-    "to50": 11.7,
-    "to100": 1.1,
-    "to150": 0
-   },
-   {
-    "spread": "balanced",
-    "metresFromNest": "80-160",
-    "seats": 67968,
-    "mean": 27.1,
-    "middle": 19,
-    "highest": 149,
-    "to10": 28.1,
-    "to25": 32.3,
-    "to50": 24.2,
-    "to100": 13.7,
-    "to150": 1.7
-   },
-   {
-    "spread": "balanced",
-    "metresFromNest": "160-320",
-    "seats": 248952,
-    "mean": 35.7,
-    "middle": 25,
-    "highest": 150,
-    "to10": 20.3,
-    "to25": 30.4,
-    "to50": 25.4,
-    "to100": 19.1,
-    "to150": 4.8
-   },
-   {
-    "spread": "equal",
-    "metresFromNest": "0-20",
-    "seats": 5192,
-    "mean": 5.4,
-    "middle": 5,
-    "highest": 10,
-    "to10": 100,
-    "to25": 0,
-    "to50": 0,
-    "to100": 0,
-    "to150": 0
-   },
-   {
-    "spread": "equal",
-    "metresFromNest": "20-40",
-    "seats": 6544,
-    "mean": 10.7,
-    "middle": 10,
-    "highest": 30,
-    "to10": 54.3,
-    "to25": 43.5,
-    "to50": 2.2,
-    "to100": 0,
-    "to150": 0
-   },
-   {
-    "spread": "equal",
-    "metresFromNest": "40-80",
-    "seats": 19872,
-    "mean": 26.4,
-    "middle": 25,
-    "highest": 70,
-    "to10": 20.2,
-    "to25": 30.9,
-    "to50": 39.3,
-    "to100": 9.5,
-    "to150": 0
-   },
-   {
-    "spread": "equal",
-    "metresFromNest": "80-160",
-    "seats": 67968,
-    "mean": 57.3,
-    "middle": 55,
-    "highest": 149,
-    "to10": 9.1,
-    "to25": 13.9,
-    "to50": 23.1,
-    "to100": 40.3,
-    "to150": 13.6
-   },
-   {
-    "spread": "equal",
-    "metresFromNest": "160-320",
-    "seats": 248952,
-    "mean": 75.5,
-    "middle": 76,
-    "highest": 150,
-    "to10": 6.7,
-    "to25": 9.9,
-    "to50": 16.7,
-    "to100": 33.2,
-    "to150": 33.4
-   },
-   {
-    "spread": "high",
-    "metresFromNest": "0-20",
-    "seats": 5192,
-    "mean": 8.1,
-    "middle": 9,
-    "highest": 10,
-    "to10": 100,
-    "to25": 0,
-    "to50": 0,
-    "to100": 0,
-    "to150": 0
-   },
-   {
-    "spread": "high",
-    "metresFromNest": "20-40",
-    "seats": 6544,
-    "mean": 16.1,
-    "middle": 16,
-    "highest": 30,
-    "to10": 20.2,
-    "to25": 72.8,
-    "to50": 7,
-    "to100": 0,
-    "to150": 0
-   },
-   {
-    "spread": "high",
-    "metresFromNest": "40-80",
-    "seats": 19872,
-    "mean": 40.1,
-    "middle": 40,
-    "highest": 70,
-    "to10": 2.2,
-    "to25": 12.3,
-    "to50": 60.2,
-    "to100": 25.4,
-    "to150": 0
-   },
-   {
-    "spread": "high",
-    "metresFromNest": "80-160",
-    "seats": 67968,
-    "mean": 87.5,
-    "middle": 88,
-    "highest": 150,
-    "to10": 0.8,
-    "to25": 2,
-    "to50": 8.1,
-    "to100": 53.8,
-    "to150": 35.3
-   },
-   {
-    "spread": "high",
-    "metresFromNest": "160-320",
-    "seats": 248952,
-    "mean": 115.4,
-    "middle": 126,
-    "highest": 150,
-    "to10": 0.7,
-    "to25": 1,
-    "to50": 3.2,
-    "to100": 19,
-    "to150": 76.2
-   }
-  ],
-  "homes": [
-   {
-    "highestAtHome": 1,
-    "ant": "hatchling worker",
-    "worms": 5192,
-    "meanLevel": 1,
-    "bitesMiddle": 25,
-    "bitesP90": 40,
-    "bitesMost": 47,
-    "inOneBreathPercent": 94.2
-   },
-   {
-    "highestAtHome": 1,
-    "ant": "juvenile worker",
-    "worms": 5192,
-    "meanLevel": 1,
-    "bitesMiddle": 19,
-    "bitesP90": 31,
-    "bitesMost": 36,
-    "inOneBreathPercent": 100
-   },
-   {
-    "highestAtHome": 10,
-    "ant": "hatchling worker",
-    "worms": 5192,
-    "meanLevel": 2.8,
-    "bitesMiddle": 26,
-    "bitesP90": 40,
-    "bitesMost": 51,
-    "inOneBreathPercent": 93
-   },
-   {
-    "highestAtHome": 10,
-    "ant": "juvenile worker",
-    "worms": 5192,
-    "meanLevel": 2.8,
-    "bitesMiddle": 20,
-    "bitesP90": 31,
-    "bitesMost": 39,
-    "inOneBreathPercent": 100
-   },
-   {
-    "highestAtHome": 25,
-    "ant": "hatchling worker",
-    "worms": 5192,
-    "meanLevel": 6.2,
-    "bitesMiddle": 27,
-    "bitesP90": 42,
-    "bitesMost": 57,
-    "inOneBreathPercent": 91.1
-   },
-   {
-    "highestAtHome": 25,
-    "ant": "juvenile worker",
-    "worms": 5192,
-    "meanLevel": 6.2,
-    "bitesMiddle": 20,
-    "bitesP90": 32,
-    "bitesMost": 44,
-    "inOneBreathPercent": 99.9
-   },
-   {
-    "highestAtHome": 50,
-    "ant": "hatchling worker",
-    "worms": 5192,
-    "meanLevel": 11.9,
-    "bitesMiddle": 28,
-    "bitesP90": 44,
-    "bitesMost": 68,
-    "inOneBreathPercent": 87.8
-   },
-   {
-    "highestAtHome": 50,
-    "ant": "juvenile worker",
-    "worms": 5192,
-    "meanLevel": 11.9,
-    "bitesMiddle": 22,
-    "bitesP90": 34,
-    "bitesMost": 53,
-    "inOneBreathPercent": 99
-   },
-   {
-    "highestAtHome": 150,
-    "ant": "hatchling worker",
-    "worms": 5192,
-    "meanLevel": 34.8,
-    "bitesMiddle": 34,
-    "bitesP90": 54,
-    "bitesMost": 112,
-    "inOneBreathPercent": 71.7
-   },
-   {
-    "highestAtHome": 150,
-    "ant": "juvenile worker",
-    "worms": 5192,
-    "meanLevel": 34.8,
-    "bitesMiddle": 26,
-    "bitesP90": 41,
-    "bitesMost": 86,
-    "inOneBreathPercent": 91.4
-   }
-  ],
   "xp": [
    {
     "morePerLevel": 0,
@@ -6831,6 +6633,1972 @@
     "xpPerHealth": 3.406,
     "ofLevel1Percent": 639,
     "inTheGameNow": false
+   }
+  ],
+  "levels": [
+   {
+    "spread": "easy",
+    "species": "aphid",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 74.41
+   },
+   {
+    "spread": "easy",
+    "species": "aphid",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 15.19
+   },
+   {
+    "spread": "easy",
+    "species": "aphid",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 5.07
+   },
+   {
+    "spread": "easy",
+    "species": "aphid",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 3.24
+   },
+   {
+    "spread": "easy",
+    "species": "aphid",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 2.09
+   },
+   {
+    "spread": "easy",
+    "species": "earthworm",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 75.05
+   },
+   {
+    "spread": "easy",
+    "species": "earthworm",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 14.75
+   },
+   {
+    "spread": "easy",
+    "species": "earthworm",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 5.13
+   },
+   {
+    "spread": "easy",
+    "species": "earthworm",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 3.04
+   },
+   {
+    "spread": "easy",
+    "species": "earthworm",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 2.04
+   },
+   {
+    "spread": "easy",
+    "species": "housefly",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 74.78
+   },
+   {
+    "spread": "easy",
+    "species": "housefly",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 15.1
+   },
+   {
+    "spread": "easy",
+    "species": "housefly",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 4.9
+   },
+   {
+    "spread": "easy",
+    "species": "housefly",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 3.14
+   },
+   {
+    "spread": "easy",
+    "species": "housefly",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 2.08
+   },
+   {
+    "spread": "easy",
+    "species": "jumping-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 75.34
+   },
+   {
+    "spread": "easy",
+    "species": "jumping-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 14.92
+   },
+   {
+    "spread": "easy",
+    "species": "jumping-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 4.81
+   },
+   {
+    "spread": "easy",
+    "species": "jumping-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 2.97
+   },
+   {
+    "spread": "easy",
+    "species": "jumping-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 1.96
+   },
+   {
+    "spread": "easy",
+    "species": "stag-beetle",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 75,
+    "foundPercent": 75.22
+   },
+   {
+    "spread": "easy",
+    "species": "stag-beetle",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 15,
+    "foundPercent": 14.67
+   },
+   {
+    "spread": "easy",
+    "species": "stag-beetle",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 5,
+    "foundPercent": 4.98
+   },
+   {
+    "spread": "easy",
+    "species": "stag-beetle",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 3,
+    "foundPercent": 3.12
+   },
+   {
+    "spread": "easy",
+    "species": "stag-beetle",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 2,
+    "foundPercent": 2.01
+   },
+   {
+    "spread": "middling",
+    "species": "aphid",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 60.14
+   },
+   {
+    "spread": "middling",
+    "species": "aphid",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 19.97
+   },
+   {
+    "spread": "middling",
+    "species": "aphid",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 7.89
+   },
+   {
+    "spread": "middling",
+    "species": "aphid",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 7.06
+   },
+   {
+    "spread": "middling",
+    "species": "aphid",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 4.94
+   },
+   {
+    "spread": "middling",
+    "species": "earthworm",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 59.76
+   },
+   {
+    "spread": "middling",
+    "species": "earthworm",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 20.11
+   },
+   {
+    "spread": "middling",
+    "species": "earthworm",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 8.06
+   },
+   {
+    "spread": "middling",
+    "species": "earthworm",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 7.1
+   },
+   {
+    "spread": "middling",
+    "species": "earthworm",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 4.98
+   },
+   {
+    "spread": "middling",
+    "species": "housefly",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 60.16
+   },
+   {
+    "spread": "middling",
+    "species": "housefly",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 19.63
+   },
+   {
+    "spread": "middling",
+    "species": "housefly",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 8.22
+   },
+   {
+    "spread": "middling",
+    "species": "housefly",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 6.98
+   },
+   {
+    "spread": "middling",
+    "species": "housefly",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 5.01
+   },
+   {
+    "spread": "middling",
+    "species": "jumping-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 60.2
+   },
+   {
+    "spread": "middling",
+    "species": "jumping-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 19.79
+   },
+   {
+    "spread": "middling",
+    "species": "jumping-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 7.9
+   },
+   {
+    "spread": "middling",
+    "species": "jumping-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 7.11
+   },
+   {
+    "spread": "middling",
+    "species": "jumping-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 5
+   },
+   {
+    "spread": "middling",
+    "species": "stag-beetle",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 60,
+    "foundPercent": 60.2
+   },
+   {
+    "spread": "middling",
+    "species": "stag-beetle",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 20,
+    "foundPercent": 20.02
+   },
+   {
+    "spread": "middling",
+    "species": "stag-beetle",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 8,
+    "foundPercent": 7.81
+   },
+   {
+    "spread": "middling",
+    "species": "stag-beetle",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 7,
+    "foundPercent": 6.91
+   },
+   {
+    "spread": "middling",
+    "species": "stag-beetle",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 5,
+    "foundPercent": 5.06
+   },
+   {
+    "spread": "hard",
+    "species": "aphid",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 45.11
+   },
+   {
+    "spread": "hard",
+    "species": "aphid",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 21.8
+   },
+   {
+    "spread": "hard",
+    "species": "aphid",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 11.98
+   },
+   {
+    "spread": "hard",
+    "species": "aphid",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 11.11
+   },
+   {
+    "spread": "hard",
+    "species": "aphid",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 10
+   },
+   {
+    "spread": "hard",
+    "species": "earthworm",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 44.52
+   },
+   {
+    "spread": "hard",
+    "species": "earthworm",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 22.14
+   },
+   {
+    "spread": "hard",
+    "species": "earthworm",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 11.86
+   },
+   {
+    "spread": "hard",
+    "species": "earthworm",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 10.98
+   },
+   {
+    "spread": "hard",
+    "species": "earthworm",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 10.5
+   },
+   {
+    "spread": "hard",
+    "species": "housefly",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 45.59
+   },
+   {
+    "spread": "hard",
+    "species": "housefly",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 21.81
+   },
+   {
+    "spread": "hard",
+    "species": "housefly",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 12.29
+   },
+   {
+    "spread": "hard",
+    "species": "housefly",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 10.63
+   },
+   {
+    "spread": "hard",
+    "species": "housefly",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 9.69
+   },
+   {
+    "spread": "hard",
+    "species": "jumping-spider",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 44.62
+   },
+   {
+    "spread": "hard",
+    "species": "jumping-spider",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 22
+   },
+   {
+    "spread": "hard",
+    "species": "jumping-spider",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 12.3
+   },
+   {
+    "spread": "hard",
+    "species": "jumping-spider",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 11.19
+   },
+   {
+    "spread": "hard",
+    "species": "jumping-spider",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 9.89
+   },
+   {
+    "spread": "hard",
+    "species": "stag-beetle",
+    "from": 1,
+    "to": 50,
+    "meantPercent": 45,
+    "foundPercent": 44.68
+   },
+   {
+    "spread": "hard",
+    "species": "stag-beetle",
+    "from": 51,
+    "to": 90,
+    "meantPercent": 22,
+    "foundPercent": 22.03
+   },
+   {
+    "spread": "hard",
+    "species": "stag-beetle",
+    "from": 91,
+    "to": 110,
+    "meantPercent": 12,
+    "foundPercent": 12.16
+   },
+   {
+    "spread": "hard",
+    "species": "stag-beetle",
+    "from": 111,
+    "to": 130,
+    "meantPercent": 11,
+    "foundPercent": 11.16
+   },
+   {
+    "spread": "hard",
+    "species": "stag-beetle",
+    "from": 131,
+    "to": 150,
+    "meantPercent": 10,
+    "foundPercent": 9.98
+   },
+   {
+    "spread": "alike",
+    "species": "aphid",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "alike",
+    "species": "earthworm",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "alike",
+    "species": "housefly",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "alike",
+    "species": "jumping-spider",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "alike",
+    "species": "stag-beetle",
+    "from": 1,
+    "to": 150,
+    "meantPercent": 100,
+    "foundPercent": 100
+   },
+   {
+    "spread": "mirror",
+    "species": "aphid",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 4.99
+   },
+   {
+    "spread": "mirror",
+    "species": "aphid",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 7.07
+   },
+   {
+    "spread": "mirror",
+    "species": "aphid",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 8.03
+   },
+   {
+    "spread": "mirror",
+    "species": "aphid",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 20.05
+   },
+   {
+    "spread": "mirror",
+    "species": "aphid",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 59.87
+   },
+   {
+    "spread": "mirror",
+    "species": "earthworm",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 4.98
+   },
+   {
+    "spread": "mirror",
+    "species": "earthworm",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 6.97
+   },
+   {
+    "spread": "mirror",
+    "species": "earthworm",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 7.91
+   },
+   {
+    "spread": "mirror",
+    "species": "earthworm",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 20.11
+   },
+   {
+    "spread": "mirror",
+    "species": "earthworm",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 60.02
+   },
+   {
+    "spread": "mirror",
+    "species": "housefly",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 5.09
+   },
+   {
+    "spread": "mirror",
+    "species": "housefly",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 7.13
+   },
+   {
+    "spread": "mirror",
+    "species": "housefly",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 8.15
+   },
+   {
+    "spread": "mirror",
+    "species": "housefly",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 19.83
+   },
+   {
+    "spread": "mirror",
+    "species": "housefly",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 59.8
+   },
+   {
+    "spread": "mirror",
+    "species": "jumping-spider",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 4.87
+   },
+   {
+    "spread": "mirror",
+    "species": "jumping-spider",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 7.13
+   },
+   {
+    "spread": "mirror",
+    "species": "jumping-spider",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 7.93
+   },
+   {
+    "spread": "mirror",
+    "species": "jumping-spider",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 20.1
+   },
+   {
+    "spread": "mirror",
+    "species": "jumping-spider",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 59.97
+   },
+   {
+    "spread": "mirror",
+    "species": "stag-beetle",
+    "from": 1,
+    "to": 20,
+    "meantPercent": 5,
+    "foundPercent": 5.08
+   },
+   {
+    "spread": "mirror",
+    "species": "stag-beetle",
+    "from": 21,
+    "to": 40,
+    "meantPercent": 7,
+    "foundPercent": 7.09
+   },
+   {
+    "spread": "mirror",
+    "species": "stag-beetle",
+    "from": 41,
+    "to": 60,
+    "meantPercent": 8,
+    "foundPercent": 7.84
+   },
+   {
+    "spread": "mirror",
+    "species": "stag-beetle",
+    "from": 61,
+    "to": 100,
+    "meantPercent": 20,
+    "foundPercent": 19.93
+   },
+   {
+    "spread": "mirror",
+    "species": "stag-beetle",
+    "from": 101,
+    "to": 150,
+    "meantPercent": 60,
+    "foundPercent": 60.06
+   }
+  ],
+  "kinds": [
+   {
+    "spread": "easy",
+    "species": "aphid",
+    "seats": 28992,
+    "mean": 41.6,
+    "middle": 34,
+    "topTenthFrom": 92,
+    "over100Percent": 7.9,
+    "highest": 150
+   },
+   {
+    "spread": "easy",
+    "species": "earthworm",
+    "seats": 28992,
+    "mean": 41.2,
+    "middle": 34,
+    "topTenthFrom": 91,
+    "over100Percent": 7.6,
+    "highest": 150
+   },
+   {
+    "spread": "easy",
+    "species": "housefly",
+    "seats": 28992,
+    "mean": 41.3,
+    "middle": 34,
+    "topTenthFrom": 91,
+    "over100Percent": 7.7,
+    "highest": 150
+   },
+   {
+    "spread": "easy",
+    "species": "jumping-spider",
+    "seats": 28992,
+    "mean": 40.9,
+    "middle": 34,
+    "topTenthFrom": 90,
+    "over100Percent": 7.4,
+    "highest": 150
+   },
+   {
+    "spread": "easy",
+    "species": "stag-beetle",
+    "seats": 28992,
+    "mean": 41.1,
+    "middle": 34,
+    "topTenthFrom": 91,
+    "over100Percent": 7.6,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "aphid",
+    "seats": 29032,
+    "mean": 52.8,
+    "middle": 42,
+    "topTenthFrom": 116,
+    "over100Percent": 15.8,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "earthworm",
+    "seats": 29032,
+    "mean": 53,
+    "middle": 42,
+    "topTenthFrom": 116,
+    "over100Percent": 16.1,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "housefly",
+    "seats": 29032,
+    "mean": 52.9,
+    "middle": 42,
+    "topTenthFrom": 116,
+    "over100Percent": 16,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "jumping-spider",
+    "seats": 29032,
+    "mean": 52.9,
+    "middle": 42,
+    "topTenthFrom": 116,
+    "over100Percent": 16,
+    "highest": 150
+   },
+   {
+    "spread": "middling",
+    "species": "stag-beetle",
+    "seats": 29032,
+    "mean": 52.7,
+    "middle": 42,
+    "topTenthFrom": 116,
+    "over100Percent": 15.9,
+    "highest": 150
+   },
+   {
+    "spread": "hard",
+    "species": "aphid",
+    "seats": 29108,
+    "mean": 66.3,
+    "middle": 59,
+    "topTenthFrom": 131,
+    "over100Percent": 27.1,
+    "highest": 150
+   },
+   {
+    "spread": "hard",
+    "species": "earthworm",
+    "seats": 29108,
+    "mean": 66.9,
+    "middle": 60,
+    "topTenthFrom": 131,
+    "over100Percent": 27.3,
+    "highest": 150
+   },
+   {
+    "spread": "hard",
+    "species": "housefly",
+    "seats": 29108,
+    "mean": 65.7,
+    "middle": 58,
+    "topTenthFrom": 130,
+    "over100Percent": 26.4,
+    "highest": 150
+   },
+   {
+    "spread": "hard",
+    "species": "jumping-spider",
+    "seats": 29108,
+    "mean": 66.6,
+    "middle": 60,
+    "topTenthFrom": 130,
+    "over100Percent": 27.2,
+    "highest": 150
+   },
+   {
+    "spread": "hard",
+    "species": "stag-beetle",
+    "seats": 29108,
+    "mean": 66.5,
+    "middle": 60,
+    "topTenthFrom": 130,
+    "over100Percent": 27.3,
+    "highest": 150
+   },
+   {
+    "spread": "alike",
+    "species": "aphid",
+    "seats": 87132,
+    "mean": 75.6,
+    "middle": 76,
+    "topTenthFrom": 136,
+    "over100Percent": 33.6,
+    "highest": 150
+   },
+   {
+    "spread": "alike",
+    "species": "earthworm",
+    "seats": 87132,
+    "mean": 75.7,
+    "middle": 76,
+    "topTenthFrom": 136,
+    "over100Percent": 33.6,
+    "highest": 150
+   },
+   {
+    "spread": "alike",
+    "species": "housefly",
+    "seats": 87132,
+    "mean": 75.3,
+    "middle": 75,
+    "topTenthFrom": 135,
+    "over100Percent": 33.3,
+    "highest": 150
+   },
+   {
+    "spread": "alike",
+    "species": "jumping-spider",
+    "seats": 87132,
+    "mean": 75.5,
+    "middle": 75,
+    "topTenthFrom": 135,
+    "over100Percent": 33.3,
+    "highest": 150
+   },
+   {
+    "spread": "alike",
+    "species": "stag-beetle",
+    "seats": 87132,
+    "mean": 75.5,
+    "middle": 75,
+    "topTenthFrom": 136,
+    "over100Percent": 33.3,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "aphid",
+    "seats": 87132,
+    "mean": 98.1,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 59.9,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "earthworm",
+    "seats": 87132,
+    "mean": 98.2,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 60,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "housefly",
+    "seats": 87132,
+    "mean": 97.8,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 59.8,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "jumping-spider",
+    "seats": 87132,
+    "mean": 98.1,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 60,
+    "highest": 150
+   },
+   {
+    "spread": "mirror",
+    "species": "stag-beetle",
+    "seats": 87132,
+    "mean": 98.1,
+    "middle": 109,
+    "topTenthFrom": 142,
+    "over100Percent": 60.1,
+    "highest": 150
+   }
+  ],
+  "places": [
+   {
+    "when": "up to v3.0.82",
+    "where": "0-20 m from a nest",
+    "mean": 2.9,
+    "middle": 2,
+    "highest": 10,
+    "to50": 100,
+    "to90": 0,
+    "to110": 0,
+    "to130": 0,
+    "to150": 0
+   },
+   {
+    "when": "up to v3.0.82",
+    "where": "20-40 m from a nest",
+    "mean": 5.3,
+    "middle": 4,
+    "highest": 30,
+    "to50": 100,
+    "to90": 0,
+    "to110": 0,
+    "to130": 0,
+    "to150": 0
+   },
+   {
+    "when": "up to v3.0.82",
+    "where": "40-80 m from a nest",
+    "mean": 12.6,
+    "middle": 9,
+    "highest": 70,
+    "to50": 99,
+    "to90": 1,
+    "to110": 0,
+    "to130": 0,
+    "to150": 0
+   },
+   {
+    "when": "up to v3.0.82",
+    "where": "80-160 m from a nest",
+    "mean": 27.1,
+    "middle": 19,
+    "highest": 146,
+    "to50": 84.8,
+    "to90": 12.3,
+    "to110": 1.9,
+    "to130": 0.9,
+    "to150": 0.2
+   },
+   {
+    "when": "up to v3.0.82",
+    "where": "160-320 m from a nest",
+    "mean": 35.6,
+    "middle": 25,
+    "highest": 150,
+    "to50": 76.2,
+    "to90": 16.5,
+    "to110": 3.8,
+    "to130": 2.2,
+    "to150": 1.3
+   },
+   {
+    "when": "now",
+    "where": "easy region",
+    "mean": 41.1,
+    "middle": 34,
+    "highest": 150,
+    "to50": 75,
+    "to90": 15,
+    "to110": 5,
+    "to130": 3,
+    "to150": 2
+   },
+   {
+    "when": "now",
+    "where": "middling region",
+    "mean": 52.9,
+    "middle": 42,
+    "highest": 150,
+    "to50": 60,
+    "to90": 20,
+    "to110": 8,
+    "to130": 7,
+    "to150": 5
+   },
+   {
+    "when": "now",
+    "where": "hard region",
+    "mean": 66.3,
+    "middle": 60,
+    "highest": 150,
+    "to50": 45,
+    "to90": 22,
+    "to110": 12,
+    "to130": 11,
+    "to150": 10
+   }
+  ],
+  "hunts": [
+   {
+    "ant": "juvenile worker",
+    "region": "any",
+    "worm": "weakest",
+    "level": 1,
+    "health": 150,
+    "bites": 22,
+    "ofABreathPercent": 48,
+    "seconds": 13,
+    "xp": 80
+   },
+   {
+    "ant": "juvenile worker",
+    "region": "easy",
+    "worm": "in the middle",
+    "level": 34,
+    "health": 200,
+    "bites": 29,
+    "ofABreathPercent": 64,
+    "seconds": 17,
+    "xp": 106
+   },
+   {
+    "ant": "juvenile worker",
+    "region": "easy",
+    "worm": "mean",
+    "level": 41,
+    "health": 210,
+    "bites": 30,
+    "ofABreathPercent": 66,
+    "seconds": 18,
+    "xp": 112
+   },
+   {
+    "ant": "juvenile worker",
+    "region": "middling",
+    "worm": "in the middle",
+    "level": 42,
+    "health": 212,
+    "bites": 30,
+    "ofABreathPercent": 66,
+    "seconds": 18,
+    "xp": 113
+   },
+   {
+    "ant": "juvenile worker",
+    "region": "middling",
+    "worm": "mean",
+    "level": 53,
+    "health": 228,
+    "bites": 33,
+    "ofABreathPercent": 73,
+    "seconds": 20,
+    "xp": 122
+   },
+   {
+    "ant": "juvenile worker",
+    "region": "hard",
+    "worm": "in the middle",
+    "level": 60,
+    "health": 238,
+    "bites": 34,
+    "ofABreathPercent": 75,
+    "seconds": 20,
+    "xp": 127
+   },
+   {
+    "ant": "juvenile worker",
+    "region": "hard",
+    "worm": "mean",
+    "level": 66,
+    "health": 248,
+    "bites": 36,
+    "ofABreathPercent": 79,
+    "seconds": 22,
+    "xp": 132
+   },
+   {
+    "ant": "juvenile worker",
+    "region": "any",
+    "worm": "strongest",
+    "level": 150,
+    "health": 374,
+    "bites": 53,
+    "ofABreathPercent": 117,
+    "seconds": 32,
+    "xp": 199
+   },
+   {
+    "ant": "adolescent worker",
+    "region": "any",
+    "worm": "weakest",
+    "level": 1,
+    "health": 150,
+    "bites": 18,
+    "ofABreathPercent": 40,
+    "seconds": 11,
+    "xp": 80
+   },
+   {
+    "ant": "adolescent worker",
+    "region": "easy",
+    "worm": "in the middle",
+    "level": 34,
+    "health": 200,
+    "bites": 23,
+    "ofABreathPercent": 51,
+    "seconds": 14,
+    "xp": 106
+   },
+   {
+    "ant": "adolescent worker",
+    "region": "easy",
+    "worm": "mean",
+    "level": 41,
+    "health": 210,
+    "bites": 25,
+    "ofABreathPercent": 55,
+    "seconds": 15,
+    "xp": 112
+   },
+   {
+    "ant": "adolescent worker",
+    "region": "middling",
+    "worm": "in the middle",
+    "level": 42,
+    "health": 212,
+    "bites": 25,
+    "ofABreathPercent": 55,
+    "seconds": 15,
+    "xp": 113
+   },
+   {
+    "ant": "adolescent worker",
+    "region": "middling",
+    "worm": "mean",
+    "level": 53,
+    "health": 228,
+    "bites": 27,
+    "ofABreathPercent": 59,
+    "seconds": 16,
+    "xp": 122
+   },
+   {
+    "ant": "adolescent worker",
+    "region": "hard",
+    "worm": "in the middle",
+    "level": 60,
+    "health": 238,
+    "bites": 28,
+    "ofABreathPercent": 62,
+    "seconds": 17,
+    "xp": 127
+   },
+   {
+    "ant": "adolescent worker",
+    "region": "hard",
+    "worm": "mean",
+    "level": 66,
+    "health": 248,
+    "bites": 29,
+    "ofABreathPercent": 64,
+    "seconds": 17,
+    "xp": 132
+   },
+   {
+    "ant": "adolescent worker",
+    "region": "any",
+    "worm": "strongest",
+    "level": 150,
+    "health": 374,
+    "bites": 43,
+    "ofABreathPercent": 95,
+    "seconds": 26,
+    "xp": 199
+   },
+   {
+    "ant": "adult worker",
+    "region": "any",
+    "worm": "weakest",
+    "level": 1,
+    "health": 150,
+    "bites": 13,
+    "ofABreathPercent": 29,
+    "seconds": 8,
+    "xp": 80
+   },
+   {
+    "ant": "adult worker",
+    "region": "easy",
+    "worm": "in the middle",
+    "level": 34,
+    "health": 200,
+    "bites": 17,
+    "ofABreathPercent": 37,
+    "seconds": 10,
+    "xp": 106
+   },
+   {
+    "ant": "adult worker",
+    "region": "easy",
+    "worm": "mean",
+    "level": 41,
+    "health": 210,
+    "bites": 18,
+    "ofABreathPercent": 40,
+    "seconds": 11,
+    "xp": 112
+   },
+   {
+    "ant": "adult worker",
+    "region": "middling",
+    "worm": "in the middle",
+    "level": 42,
+    "health": 212,
+    "bites": 18,
+    "ofABreathPercent": 40,
+    "seconds": 11,
+    "xp": 113
+   },
+   {
+    "ant": "adult worker",
+    "region": "middling",
+    "worm": "mean",
+    "level": 53,
+    "health": 228,
+    "bites": 19,
+    "ofABreathPercent": 42,
+    "seconds": 11,
+    "xp": 122
+   },
+   {
+    "ant": "adult worker",
+    "region": "hard",
+    "worm": "in the middle",
+    "level": 60,
+    "health": 238,
+    "bites": 20,
+    "ofABreathPercent": 44,
+    "seconds": 12,
+    "xp": 127
+   },
+   {
+    "ant": "adult worker",
+    "region": "hard",
+    "worm": "mean",
+    "level": 66,
+    "health": 248,
+    "bites": 21,
+    "ofABreathPercent": 46,
+    "seconds": 13,
+    "xp": 132
+   },
+   {
+    "ant": "adult worker",
+    "region": "any",
+    "worm": "strongest",
+    "level": 150,
+    "health": 374,
+    "bites": 32,
+    "ofABreathPercent": 70,
+    "seconds": 19,
+    "xp": 199
+   }
+  ],
+  "newcomer": [
+   {
+    "ant": "hatchling worker",
+    "when": "up to v3.0.82",
+    "where": "by a nest",
+    "meanLevel": 2.9,
+    "over50Percent": 0,
+    "over100Percent": 0,
+    "bitesMiddle": 26,
+    "bitesP90": 41,
+    "bitesMost": 51,
+    "inOneBreathPercent": 92.7
+   },
+   {
+    "ant": "hatchling worker",
+    "when": "up to v3.0.82",
+    "where": "40 to 80 m from it",
+    "meanLevel": 12.6,
+    "over50Percent": 1,
+    "over100Percent": 0,
+    "bitesMiddle": 29,
+    "bitesP90": 45,
+    "bitesMost": 73,
+    "inOneBreathPercent": 87
+   },
+   {
+    "ant": "hatchling worker",
+    "when": "up to v3.0.82",
+    "where": "160 m and more",
+    "meanLevel": 35.6,
+    "over50Percent": 23.8,
+    "over100Percent": 4.8,
+    "bitesMiddle": 35,
+    "bitesP90": 55,
+    "bitesMost": 112,
+    "inOneBreathPercent": 70.6
+   },
+   {
+    "ant": "hatchling worker",
+    "when": "now",
+    "where": "easy region",
+    "meanLevel": 41.1,
+    "over50Percent": 25,
+    "over100Percent": 7.5,
+    "bitesMiddle": 36,
+    "bitesP90": 58,
+    "bitesMost": 113,
+    "inOneBreathPercent": 66.5
+   },
+   {
+    "ant": "hatchling worker",
+    "when": "now",
+    "where": "middling region",
+    "meanLevel": 52.9,
+    "over50Percent": 40,
+    "over100Percent": 16,
+    "bitesMiddle": 40,
+    "bitesP90": 64,
+    "bitesMost": 114,
+    "inOneBreathPercent": 57.3
+   },
+   {
+    "ant": "hatchling worker",
+    "when": "now",
+    "where": "hard region",
+    "meanLevel": 66.3,
+    "over50Percent": 55,
+    "over100Percent": 27,
+    "bitesMiddle": 44,
+    "bitesP90": 70,
+    "bitesMost": 115,
+    "inOneBreathPercent": 46.2
+   },
+   {
+    "ant": "juvenile worker",
+    "when": "up to v3.0.82",
+    "where": "by a nest",
+    "meanLevel": 2.9,
+    "over50Percent": 0,
+    "over100Percent": 0,
+    "bitesMiddle": 20,
+    "bitesP90": 31,
+    "bitesMost": 39,
+    "inOneBreathPercent": 100
+   },
+   {
+    "ant": "juvenile worker",
+    "when": "up to v3.0.82",
+    "where": "40 to 80 m from it",
+    "meanLevel": 12.6,
+    "over50Percent": 1,
+    "over100Percent": 0,
+    "bitesMiddle": 22,
+    "bitesP90": 34,
+    "bitesMost": 56,
+    "inOneBreathPercent": 98.9
+   },
+   {
+    "ant": "juvenile worker",
+    "when": "up to v3.0.82",
+    "where": "160 m and more",
+    "meanLevel": 35.6,
+    "over50Percent": 23.8,
+    "over100Percent": 4.8,
+    "bitesMiddle": 27,
+    "bitesP90": 42,
+    "bitesMost": 86,
+    "inOneBreathPercent": 90.2
+   },
+   {
+    "ant": "juvenile worker",
+    "when": "now",
+    "where": "easy region",
+    "meanLevel": 41.1,
+    "over50Percent": 25,
+    "over100Percent": 7.5,
+    "bitesMiddle": 28,
+    "bitesP90": 44,
+    "bitesMost": 87,
+    "inOneBreathPercent": 87.8
+   },
+   {
+    "ant": "juvenile worker",
+    "when": "now",
+    "where": "middling region",
+    "meanLevel": 52.9,
+    "over50Percent": 40,
+    "over100Percent": 16,
+    "bitesMiddle": 30,
+    "bitesP90": 49,
+    "bitesMost": 88,
+    "inOneBreathPercent": 82.2
+   },
+   {
+    "ant": "juvenile worker",
+    "when": "now",
+    "where": "hard region",
+    "meanLevel": 66.3,
+    "over50Percent": 55,
+    "over100Percent": 27,
+    "bitesMiddle": 34,
+    "bitesP90": 54,
+    "bitesMost": 88,
+    "inOneBreathPercent": 75.3
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "up to v3.0.82",
+    "where": "by a nest",
+    "meanLevel": 2.9,
+    "over50Percent": 0,
+    "over100Percent": 0,
+    "bitesMiddle": 16,
+    "bitesP90": 25,
+    "bitesMost": 32,
+    "inOneBreathPercent": 100
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "up to v3.0.82",
+    "where": "40 to 80 m from it",
+    "meanLevel": 12.6,
+    "over50Percent": 1,
+    "over100Percent": 0,
+    "bitesMiddle": 18,
+    "bitesP90": 28,
+    "bitesMost": 46,
+    "inOneBreathPercent": 100
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "up to v3.0.82",
+    "where": "160 m and more",
+    "meanLevel": 35.6,
+    "over50Percent": 23.8,
+    "over100Percent": 4.8,
+    "bitesMiddle": 22,
+    "bitesP90": 34,
+    "bitesMost": 70,
+    "inOneBreathPercent": 96.8
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "now",
+    "where": "easy region",
+    "meanLevel": 41.1,
+    "over50Percent": 25,
+    "over100Percent": 7.5,
+    "bitesMiddle": 23,
+    "bitesP90": 36,
+    "bitesMost": 71,
+    "inOneBreathPercent": 96
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "now",
+    "where": "middling region",
+    "meanLevel": 52.9,
+    "over50Percent": 40,
+    "over100Percent": 16,
+    "bitesMiddle": 25,
+    "bitesP90": 40,
+    "bitesMost": 71,
+    "inOneBreathPercent": 92.7
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "now",
+    "where": "hard region",
+    "meanLevel": 66.3,
+    "over50Percent": 55,
+    "over100Percent": 27,
+    "bitesMiddle": 28,
+    "bitesP90": 44,
+    "bitesMost": 72,
+    "inOneBreathPercent": 88.6
+   },
+   {
+    "ant": "adult worker",
+    "when": "up to v3.0.82",
+    "where": "by a nest",
+    "meanLevel": 2.9,
+    "over50Percent": 0,
+    "over100Percent": 0,
+    "bitesMiddle": 12,
+    "bitesP90": 19,
+    "bitesMost": 23,
+    "inOneBreathPercent": 100
+   },
+   {
+    "ant": "adult worker",
+    "when": "up to v3.0.82",
+    "where": "40 to 80 m from it",
+    "meanLevel": 12.6,
+    "over50Percent": 1,
+    "over100Percent": 0,
+    "bitesMiddle": 13,
+    "bitesP90": 20,
+    "bitesMost": 33,
+    "inOneBreathPercent": 100
+   },
+   {
+    "ant": "adult worker",
+    "when": "up to v3.0.82",
+    "where": "160 m and more",
+    "meanLevel": 35.6,
+    "over50Percent": 23.8,
+    "over100Percent": 4.8,
+    "bitesMiddle": 16,
+    "bitesP90": 25,
+    "bitesMost": 51,
+    "inOneBreathPercent": 99.8
+   },
+   {
+    "ant": "adult worker",
+    "when": "now",
+    "where": "easy region",
+    "meanLevel": 41.1,
+    "over50Percent": 25,
+    "over100Percent": 7.5,
+    "bitesMiddle": 16,
+    "bitesP90": 26,
+    "bitesMost": 51,
+    "inOneBreathPercent": 99.6
+   },
+   {
+    "ant": "adult worker",
+    "when": "now",
+    "where": "middling region",
+    "meanLevel": 52.9,
+    "over50Percent": 40,
+    "over100Percent": 16,
+    "bitesMiddle": 18,
+    "bitesP90": 29,
+    "bitesMost": 52,
+    "inOneBreathPercent": 99.1
+   },
+   {
+    "ant": "adult worker",
+    "when": "now",
+    "where": "hard region",
+    "meanLevel": 66.3,
+    "over50Percent": 55,
+    "over100Percent": 27,
+    "bitesMiddle": 20,
+    "bitesP90": 32,
+    "bitesMost": 52,
+    "inOneBreathPercent": 98.3
+   }
+  ],
+  "pace": [
+   {
+    "ant": "juvenile worker",
+    "when": "up to v3.0.82",
+    "where": "by a nest",
+    "bites": 22.4,
+    "seconds": 13.4,
+    "xpAWorm": 82,
+    "xpAnHourAt20": 1610,
+    "xpAnHourAt6": 489,
+    "timesAt20": 1,
+    "timesAt6": 1
+   },
+   {
+    "ant": "juvenile worker",
+    "when": "up to v3.0.82",
+    "where": "40 to 80 m from it",
+    "bites": 24.4,
+    "seconds": 14.6,
+    "xpAWorm": 89.8,
+    "xpAnHourAt20": 1752,
+    "xpAnHourAt6": 535,
+    "timesAt20": 1.09,
+    "timesAt6": 1.09
+   },
+   {
+    "ant": "juvenile worker",
+    "when": "up to v3.0.82",
+    "where": "160 m and more",
+    "bites": 29.3,
+    "seconds": 17.6,
+    "xpAWorm": 108.4,
+    "xpAnHourAt20": 2080,
+    "xpAnHourAt6": 642,
+    "timesAt20": 1.29,
+    "timesAt6": 1.31
+   },
+   {
+    "ant": "juvenile worker",
+    "when": "now",
+    "where": "easy region",
+    "bites": 30.5,
+    "seconds": 18.4,
+    "xpAWorm": 112.9,
+    "xpAnHourAt20": 2157,
+    "xpAnHourAt6": 668,
+    "timesAt20": 1.34,
+    "timesAt6": 1.37
+   },
+   {
+    "ant": "juvenile worker",
+    "when": "now",
+    "where": "middling region",
+    "bites": 33,
+    "seconds": 20,
+    "xpAWorm": 122.4,
+    "xpAnHourAt20": 2318,
+    "xpAnHourAt6": 722,
+    "timesAt20": 1.44,
+    "timesAt6": 1.48
+   },
+   {
+    "ant": "juvenile worker",
+    "when": "now",
+    "where": "hard region",
+    "bites": 35.9,
+    "seconds": 21.9,
+    "xpAWorm": 133.2,
+    "xpAnHourAt20": 2499,
+    "xpAnHourAt6": 784,
+    "timesAt20": 1.55,
+    "timesAt6": 1.6
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "up to v3.0.82",
+    "where": "by a nest",
+    "bites": 18.2,
+    "seconds": 10.9,
+    "xpAWorm": 82,
+    "xpAnHourAt20": 1632,
+    "xpAnHourAt6": 491,
+    "timesAt20": 1,
+    "timesAt6": 1
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "up to v3.0.82",
+    "where": "40 to 80 m from it",
+    "bites": 19.9,
+    "seconds": 11.9,
+    "xpAWorm": 89.8,
+    "xpAnHourAt20": 1778,
+    "xpAnHourAt6": 537,
+    "timesAt20": 1.09,
+    "timesAt6": 1.09
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "up to v3.0.82",
+    "where": "160 m and more",
+    "bites": 23.9,
+    "seconds": 14.3,
+    "xpAWorm": 108.4,
+    "xpAnHourAt20": 2118,
+    "xpAnHourAt6": 646,
+    "timesAt20": 1.3,
+    "timesAt6": 1.31
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "now",
+    "where": "easy region",
+    "bites": 24.8,
+    "seconds": 14.9,
+    "xpAWorm": 112.9,
+    "xpAnHourAt20": 2198,
+    "xpAnHourAt6": 672,
+    "timesAt20": 1.35,
+    "timesAt6": 1.37
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "now",
+    "where": "middling region",
+    "bites": 26.9,
+    "seconds": 16.2,
+    "xpAWorm": 122.4,
+    "xpAnHourAt20": 2366,
+    "xpAnHourAt6": 727,
+    "timesAt20": 1.45,
+    "timesAt6": 1.48
+   },
+   {
+    "ant": "adolescent worker",
+    "when": "now",
+    "where": "hard region",
+    "bites": 29.2,
+    "seconds": 17.7,
+    "xpAWorm": 133.2,
+    "xpAnHourAt20": 2555,
+    "xpAnHourAt6": 789,
+    "timesAt20": 1.57,
+    "timesAt6": 1.61
+   },
+   {
+    "ant": "adult worker",
+    "when": "up to v3.0.82",
+    "where": "by a nest",
+    "bites": 13.4,
+    "seconds": 8,
+    "xpAWorm": 82,
+    "xpAnHourAt20": 1659,
+    "xpAnHourAt6": 494,
+    "timesAt20": 1,
+    "timesAt6": 1
+   },
+   {
+    "ant": "adult worker",
+    "when": "up to v3.0.82",
+    "where": "40 to 80 m from it",
+    "bites": 14.6,
+    "seconds": 8.7,
+    "xpAWorm": 89.8,
+    "xpAnHourAt20": 1810,
+    "xpAnHourAt6": 540,
+    "timesAt20": 1.09,
+    "timesAt6": 1.09
+   },
+   {
+    "ant": "adult worker",
+    "when": "up to v3.0.82",
+    "where": "160 m and more",
+    "bites": 17.5,
+    "seconds": 10.5,
+    "xpAWorm": 108.4,
+    "xpAnHourAt20": 2163,
+    "xpAnHourAt6": 650,
+    "timesAt20": 1.3,
+    "timesAt6": 1.32
+   },
+   {
+    "ant": "adult worker",
+    "when": "now",
+    "where": "easy region",
+    "bites": 18.1,
+    "seconds": 10.9,
+    "xpAWorm": 112.9,
+    "xpAnHourAt20": 2247,
+    "xpAnHourAt6": 676,
+    "timesAt20": 1.35,
+    "timesAt6": 1.37
+   },
+   {
+    "ant": "adult worker",
+    "when": "now",
+    "where": "middling region",
+    "bites": 19.6,
+    "seconds": 11.8,
+    "xpAWorm": 122.4,
+    "xpAnHourAt20": 2423,
+    "xpAnHourAt6": 732,
+    "timesAt20": 1.46,
+    "timesAt6": 1.48
+   },
+   {
+    "ant": "adult worker",
+    "when": "now",
+    "where": "hard region",
+    "bites": 21.3,
+    "seconds": 12.8,
+    "xpAWorm": 133.2,
+    "xpAnHourAt20": 2623,
+    "xpAnHourAt6": 795,
+    "timesAt20": 1.58,
+    "timesAt6": 1.61
    }
   ]
  }

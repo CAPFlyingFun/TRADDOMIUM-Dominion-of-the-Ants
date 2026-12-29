@@ -42,6 +42,7 @@ import { dice } from '../colony/mind';
 import { restPlaces } from '../colony/places';
 import { Walker, type Body } from '../colony/Walker';
 import type { Hunt } from '../fight/contract';
+import type { Barring } from '../fight/inTheWay';
 import { Attackers, type Threat } from '../fight/threat';
 import { siteOf } from '../nest/catalog';
 import { roomOf } from '../nest/plan';
@@ -174,6 +175,17 @@ export class Guards {
   /** Their bodies, for whoever has to go round them. */
   get walkers(): readonly Walker[] {
     return this.minds.map((m) => m.w);
+  }
+
+  /** Those of them who stand in somebody's way just now, and she herself: solid for an animal that is after her (`fight/inTheWay.ts`). For players that try the host says it (`GuardLine.wards`). */
+  barring(): readonly Barring[] {
+    const { her } = this.f, those: Barring[] = this.minds.filter((m) => m.w.doing === 'wards').map(({ w: { body } }) => ({ ant: { kind: body.kind, growth: body.growth, pose: body }, to: { pose: her } }));
+    return those.length === 0 ? those : [...those, { ant: { kind: her.kind, growth: her.growth, speciesId: her.speciesId, points: her.points, pose: her }, to: null }];
+  }
+
+  /** The body of one of them, by her name, or null. */
+  bodyOf(name: string): AntBody | null {
+    return this.minds.find((m) => m.w.name === name)?.w.body ?? null;
   }
 
   // ---- What she does -------------------------------------------------------------------

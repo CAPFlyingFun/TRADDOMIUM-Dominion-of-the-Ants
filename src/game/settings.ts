@@ -104,17 +104,21 @@ export interface WorldSettings {
   readonly colonyWorkers: number;
   readonly colonyMajors: number;
   /**
-   * The wild ones (`wild/`): their lowest and highest level, the highest right by a nest, and how all between are spread: 1 the high ones rare, 2 all alike, 3 the low ones rare.
+   * The wild ones (`wild/`): their lowest and highest level, and how all between are spread: 1 the high ones rare, and less so in harder regions, 2 all alike everywhere, 3 the low ones rare everywhere.
    * How many there are, against `data/insects.json`: all of them, and each kind besides. And how long it takes until somebody new comes for one that was brought down, against what its kind needs (`data/creatures.json`).
    */
   readonly wildLowest: number;
   readonly wildHighest: number;
-  readonly wildHome: number;
   readonly wildSpread: number;
   readonly wildMany: number;
+  /** Three things a world can set, each by itself (Joshua, 2026-12-28): how many animals there are at all (`wildMany`), how many of those that hunt, and how likely any of them is to begin a fight (`aggression` in `data/hunters.json`). */
+  readonly wildPredators: number;
+  readonly wildAggression: number;
   readonly wildAphids: number;
   readonly wildWorms: number;
   readonly wildFlies: number;
+  readonly wildSpiders: number;
+  readonly wildBeetles: number;
   readonly wildWait: number;
   /**
    * 1 or 0, for custom rooms and private servers one day (Joshua, 2026-12-26). `requireTutorial`: whoever is new hatches in the
@@ -210,15 +214,18 @@ export const SETTING_SPECS: readonly SettingSpec[] = Object.freeze([
   spec('guard', 'guardGathers', 'Guardians gather nearby while she needs no help', '', 1, 0, 1, 1, true),
   spec('guard', 'colonyWorkers', 'Colony: Workers', 'ants', 8, 0, 8, 1, true),
   spec('guard', 'colonyMajors', 'Colony: Majors', 'ants', 4, 0, 4, 1, true),
-  // Joshua and ChatGPT, 2026-12-28: every wild animal has a level, the high ones rare. A new kind gets a line of its own beside the three.
+  // Joshua and ChatGPT, 2026-12-28: every wild animal has a level, the high ones rare. A new kind gets a line of its own beside the others.
   spec('wild', 'wildLowest', 'Lowest wild level', '', creatures.world.lowest, 1, 150, 1, true),
   spec('wild', 'wildHighest', 'Highest wild level', '', creatures.world.highest, 1, 150, 1, true),
-  spec('wild', 'wildHome', 'Highest level right by a nest', '', creatures.world.home, 1, 150, 1, true),
-  spec('wild', 'wildSpread', 'Levels: 1 high ones rare, 2 all alike, 3 low ones rare', '', creatures.world.spread, 1, 3, 1, true),
-  spec('wild', 'wildMany', 'How many wild insects', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildSpread', 'Levels: 1 by region, high ones rare, 2 all alike, 3 low ones rare', '', creatures.world.spread, 1, 3, 1, true),
+  spec('wild', 'wildMany', 'Wildlife density: how many animals there are', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildPredators', 'Predator density: how many of them hunt', '×', creatures.world.predators, 0, 10, 0.5, true),
+  spec('wild', 'wildAggression', 'Aggression: how likely one is to start a fight', '×', creatures.world.aggression, 0, 3, 0.1, true),
   spec('wild', 'wildAphids', 'How many aphids', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildWorms', 'How many earthworms', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildFlies', 'How many flies', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildSpiders', 'How many jumping spiders', '×', creatures.world.many, 0, 2, 0.1, true),
+  spec('wild', 'wildBeetles', 'How many stag beetles', '×', creatures.world.many, 0, 2, 0.1, true),
   spec('wild', 'wildWait', 'Respawn time', '×', creatures.world.wait, 0.1, 10, 0.1, true),
   spec('tutorial', 'requireTutorial', 'Require tutorial', '', 1, 0, 1, 1, true),
   spec('tutorial', 'allowSkipping', 'Allow skipping the tutorial', '', 0, 0, 1, 1, true),
@@ -350,9 +357,10 @@ export const GUIDE = Object.freeze({
  * cm, she is shown the way in. Whoever comes when she calls about one goes for it for `waits` s at the most, if nobody finds a hold on it. For so many seconds after a bite she is `busy`, and nothing but the fight is shown.
  * `shows`: seconds one that was brought down still stands on the screen. `beside`: in its tunnel the camera makes room for a worm no farther from her, cm.
  * A fight is over `peace` s after she last bit or held on to something, or was hurt: until then she can't travel or go into the tutorial anthill, and nothing else that would get her out of it is to let her.
+ * With one that fights back it is over as well when neither has touched the other for so long as `done`, s: then the host hears how much of it is left.
  * She aims at one no farther from her jaws than `aims` cm, when it is before her, and then what she can do to it is on the screen.
  */
-export const FIGHT = Object.freeze({ throws: 0.5, flung: Object.freeze([30, 45] as const), told: 400, waits: 60, busy: 20, shows: 3, beside: 1.2, aims: 6, peace: 30 });
+export const FIGHT = Object.freeze({ done: 40, throws: 0.5, flung: Object.freeze([30, 45] as const), told: 400, waits: 60, busy: 20, shows: 3, beside: 1.2, aims: 6, peace: 30 });
 
 /**
  * THE TUNNEL OF A WORM (`fight/tunnel.ts`, `Burrow.ts`), cm. It is as wide as the worm is where it is thickest, and `spare` more all round; its rim is
@@ -484,6 +492,13 @@ export const WORM = Object.freeze({
 export const WORM_THICKEST = WORM.thick / Math.sqrt(1 - WORM.squeeze);
 
 /**
+ * THE ANIMALS THAT FIGHT BACK, as they are drawn (`hunters/`; how long their acts are is in `data/hunters.json`). `dots`: how tall, front to end, one has to come out on the screen for its finest shape, for the next, and so on; under the
+ * last it is the lightest. Farther from the eye than `seen`, cm, none is drawn, and nearer than `shades` it throws a shadow. One that comes out smaller than the first of `rests`, dots, moves in every other frame only, and one smaller
+ * than the second in every fourth. Nearer than `stones`, cm, its feet go onto whatever lies there; farther off they go by the bare ground, for there the pebbles may not have been laid out yet, and that takes long (as with a fly's seat). Half a metre round her they always are, and a little more for the camera behind her.
+ */
+export const HUNTER_LOOK = Object.freeze({ dots: Object.freeze([230, 105, 46, 20]), seen: 900, shades: 14, rests: Object.freeze([60, 24] as const), stones: 65 });
+
+/**
  * OTHER ANTS (`ants/crowd.ts`), in body lengths of the bigger of the two insects. Joshua's numbers: they fade from `fadeFrom`
  * and are gone at `goneAt`, 27 and 60 cm between two workers. Under `slow` frames a second, looked at every so many seconds,
  * they get simpler sooner, down to `least` of the way; over `quick` that is taken back.
@@ -515,7 +530,8 @@ export const DEFAULT_SETTINGS: WorldSettings = Object.freeze(
 /**
  * Turn anything (a save, a message from another phone, a half-filled form)
  * into settings that are safe to use. A missing or unreadable number becomes
- * the default; one outside its range is pulled to the nearest end.
+ * the default; one outside its range is pulled to the nearest end; and what
+ * is no setting any more is left out (`wildHome`, up to v3.0.82).
  */
 export function readSettings(raw: unknown, base: WorldSettings = DEFAULT_SETTINGS): WorldSettings {
   const from = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};

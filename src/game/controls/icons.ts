@@ -67,6 +67,11 @@ export const ICONS = Object.freeze({
   eye: svg(`${line('M2.4 12C5 7.6 8.2 5.6 12 5.6s7 2 9.6 6.4c-2.6 4.4-5.8 6.4-9.6 6.4S5 16.4 2.4 12Z', 1.9)}<circle cx="12" cy="12" r="3.1" fill="currentColor"/>`),
   menu: svg(line('M4 6.5h16M4 12h16M4 17.5h16', 2.4)),
   bolt: svg('<path d="M13.8 2 4.6 13.6h5.8L8.8 22l10.6-12.8h-6.2L13.8 2Z" fill="currentColor"/>'),
+  danger: svg('<path d="M12 2.6 22.4 20.6H1.6L12 2.6Z" fill="currentColor"/><path d="M12 9v5.2" fill="none" stroke="#1b0d05" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.4" fill="#1b0d05"/>'),
+  venom: svg('<path d="M12 2.6c3.6 5 6.4 8.2 6.4 12a6.4 6.4 0 0 1-12.800 0c0-3.800 2.800-7 6.400-12Z" fill="currentColor"/><path d="M9.200 13.600l1.800 1.800m0-1.800-1.800 1.800m3.800-1.800 1.800 1.800m0-1.800-1.800 1.800" fill="none" stroke="#10200a" stroke-width="1.300" stroke-linecap="round"/>'),
+  blood: svg('<path d="M12 2.600c3.600 5 6.400 8.200 6.400 12a6.400 6.400 0 0 1-12.800 0c0-3.800 2.800-7 6.400-12Z" fill="currentColor"/>'),
+  slow: svg(`${line('M4 6.4 12 11l8-4.600M4 13.400l8 4.600 8-4.600', 2.600)}`),
+  wingHurt: svg(`<path d="M3 5.400c7-1.800 13.400-.4 18 4.600-2.400 5.400-7.400 7.800-13 7C5.200 14 3.600 10 3 5.400Z" fill="currentColor"/>${line('M14.600 3.400 10.400 10l4 2.200-3.800 8', 1.900).replace('currentColor', '#1b0d05')}`),
   heart: svg('<path d="M12 20.8C5.4 16.2 2.6 12.4 2.6 8.6 2.6 5.6 4.8 3.6 7.4 3.6c2 0 3.6 1 4.6 2.8 1-1.8 2.6-2.8 4.6-2.8 2.6 0 4.8 2 4.8 5 0 3.8-2.8 7.6-9.4 12.2Z" fill="currentColor"/>'),
   /** Honeydew hanging from a leaf. */
   food: svg('<path d="M3 4.2C9 1.6 17 2.2 21.4 7.4c-4.6 2.6-9.4 2.8-13 1.2C6 7.6 4.2 6 3 4.2Z" fill="currentColor"/><path d="M12 10.8c2.8 3.6 4.4 5.6 4.4 7.6a4.4 4.4 0 0 1-8.8 0c0-2 1.6-4 4.4-7.6Z" fill="currentColor" opacity=".72"/>'),

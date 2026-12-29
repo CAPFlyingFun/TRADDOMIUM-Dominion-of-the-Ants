@@ -41,6 +41,8 @@ export interface Creature {
   /** In a fight, a grown Worker being 1. Nothing goes by it yet. */
   readonly weight: number;
   readonly stats: Readonly<Partial<Record<StatId, StatRow>>>;
+  /** What there is to eat of one that was brought down: what that is called, and how much of it is in one as big as the mean, points. Left out: nothing, so far. */
+  readonly meat?: { readonly name: string; readonly holds: number };
   /** What it takes to put one of level 1 to sleep: step 9. */
   readonly torpor: TorporSpec;
   /** Only of those the engine doesn't know yet: how long they are, the mean and from to, mm; what of a hit its shell keeps off, 0..1; and its pace, cm/s. */

@@ -1,0 +1,76 @@
+/**
+ * ANIMALS THAT FIGHT BACK (`hunters/`; step 6 of what Joshua and ChatGPT approved on 2026-12-28): the jumping spider and the stag beetle to begin with. What moves one and what draws one know nothing of
+ * each other but this file.
+ *
+ *   THE MIND says once a frame where each of them is and what it is at (`Moved`). It goes by the same lengths as the body does (`acts` in `data/hunters.json`), so a leap ends when it looks as if it ends.
+ *   THE BODY (`HunterBodies`) draws that, sets its feet on whatever is under it, and says where on it what is: the places to bite and to hold on to (`fight/quarry.ts`), which part of the animal each of them
+ *   belongs to (`zoneOf`), where its own jaws are, and what of it is solid. One that is dead it draws as well (`harvest/contract.ts`), so it is eaten and cut up like a worm.
+ *
+ * NOTHING COMES WITHOUT A SIGN. Before every attack there is an act that says so, long enough to get out of its way: `crouches` before `leaps`, `rears` before `charges`. That, where somebody stands and how much
+ * breath is left decide a fight, and no dice.
+ *
+ * WHO IT IS (its level, its points, its size) is `wild/`, by the name of its seat, for these as for any other wild animal. What somebody can be hurt by is a `Threat` (`fight/threat.ts`).
+ *
+ * Pure.
+ */
+import type { WorldPoint } from '../../engine/world/coords';
+import type { Quarry } from '../fight/quarry';
+import type { SolidList } from '../ground/solidBox';
+import type { BodyView } from '../harvest/contract';
+import type { Vec3 } from '../vec';
+
+export type HunterKey = 'jumping-spider' | 'stag-beetle';
+
+/**
+ * What one is at. Both: `stands` · `walks` · `watches` it has seen somebody and faces her · `shakes` somebody hangs on it and is to come off · `flinches` it was bitten · `staggers` out of breath, and slow ·
+ * `dies` · `lies` dead · `sleeps` knocked out (step 9).
+ * The spider: `creeps` nearer, low · `crouches` and is about to leap · `leaps` · `lands` · `bites`.
+ * The beetle: `rears`, jaws wide, and is about to charge · `charges` head low · `clamps` its jaws on somebody · `tosses` her away.
+ */
+export type Act =
+  | 'stands' | 'walks' | 'watches' | 'creeps' | 'crouches' | 'leaps' | 'lands' | 'bites' | 'rears' | 'charges' | 'clamps' | 'tosses' | 'shakes' | 'flinches' | 'staggers' | 'dies' | 'lies' | 'sleeps';
+
+/** One of them, as the mind has it now. The same object from frame to frame. */
+export interface Moved {
+  /** Its seat (`life/names.ts`): `i:jumping-spider:12.-7.3`. */
+  readonly name: string;
+  readonly species: HunterKey;
+  /** How many times as long as the mean of its species. */
+  readonly size: number;
+  /** The point under the middle of its body, on what it stands on. In a leap it is on its way through the air. */
+  readonly at: WorldPoint;
+  readonly height: number;
+  /** Out of what it stands on, and the way it faces, square to that. */
+  readonly up: Vec3;
+  readonly forward: Vec3;
+  /** cm/s along its way. The legs go by how far it has really come. */
+  readonly speed: number;
+  readonly act: Act;
+  /** Seconds it has been at that, and how much of it is done, 0..1. Of one that has no end (`stands`, `walks`) that is 0. */
+  readonly since: number;
+  readonly along: number;
+  /** What it looks at, x = wx, y = height, z = wz, or null. */
+  readonly looks: Vec3 | null;
+  /** How tired it is, 0..1. */
+  readonly weary: number;
+}
+
+/** Part of the body, for what a bite there does (`zones` in `data/hunters.json`): `weak` is the one spot of its kind to learn. */
+export type Zone = 'front' | 'middle' | 'back' | 'legs' | 'weak';
+
+/** All of them that are near enough to be seen, drawn. Whatever asks for one asks by its name. */
+export interface HunterBodies extends Quarry, BodyView {
+  /** The models are here. */
+  ready(): Promise<void>;
+  /** Once a frame. Whoever isn't in the list any more is gone. */
+  update(all: readonly Moved[], eye: WorldPoint, eyeHeight: number, dt: number): void;
+  /** Which part of it that place is on. A place has the same number and the same part on every phone, always. */
+  zoneOf(species: HunterKey, place: number): Zone;
+  /** Where its own jaws are now, and how far they reach from there, cm. -1: it isn't there. */
+  mouthOf(name: string, out: Vec3): number;
+  /** What of them is so near to this point, cm, as solids to stand on and to walk round. How many of them that were. */
+  harden(at: WorldPoint, height: number, near: number, into: SolidList): number;
+  /** How one has come to lie, for the `line` of its `CarcassState` (`harvest/carcass.ts`), or null: it isn't there. */
+  lineOf(name: string): readonly Vec3[] | null;
+  dispose(): void;
+}

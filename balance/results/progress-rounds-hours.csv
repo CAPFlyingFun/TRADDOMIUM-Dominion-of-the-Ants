@@ -1,11 +1,11 @@
 style,world,cap,hoursTo10,hoursTo25,hoursTo50,hoursTo100,hoursTo150,levelsAnHour
-modest,her own,true,19,85,203,441,681,0.21
+modest,her own,true,17,80,196,433,672,0.21
 modest,a room,true,22,88,197,416,635,0.23
-usual,her own,true,9.1,41,96,209,323,0.44
+usual,her own,true,8.2,39,93,206,319,0.44
 usual,a room,true,11,44,100,210,322,0.45
-heavy,her own,true,5.1,24,59,131,202,0.7
+heavy,her own,true,4.5,23,57,127,199,0.71
 heavy,a room,true,7.1,29,65,136,208,0.7
-region to region,her own,true,5.2,21,49,103,158,0.92
+region to region,her own,true,5.1,21,48,103,157,0.92
 region to region,a room,true,5.6,22,50,106,161,0.9
-"region to region, on wings",her own,true,3.1,15,36,78,121,1.17
+"region to region, on wings",her own,true,2.8,14,34,77,119,1.18
 "region to region, on wings",a room,true,4.2,17,38,80,123,1.18

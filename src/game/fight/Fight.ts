@@ -31,6 +31,7 @@ import type { Deed, Target } from '../abilities/deeds';
 import { ABILITIES, reachOf, type AbilityId } from '../abilities/table';
 import type { AntBody } from '../ants/body';
 import type { AntView, JawWork } from '../ants/AntView';
+import { tossed } from '../ants/notes';
 import { spend, tire } from '../ants/stamina';
 import { cockpit } from '../controls/cockpit';
 import { AimRing, TINT } from '../guide/AimRing';
@@ -51,11 +52,11 @@ import { BURROW, FIGHT, GRIP, HARVEST, WET_SAND, WORM } from '../settings';
 import { copy, set, v3, type Vec3 } from '../vec';
 import { calledOf, statsOf } from '../wild/numbers';
 import { Burrow } from './Burrow';
-import type { Cause, Hunt } from './contract';
+import type { Cause, Fighters, Hunt, Wounded } from './contract';
 import { costOf, strain } from './grip';
 import { APART, Holds } from './Holds';
-import { biteOf, HELP, isPrey, Prey, PREY } from './prey';
-import { newSeat, type Touch } from './quarry';
+import { biteOf, canBeFought, HELP, isPrey, Prey, PREY } from './prey';
+import { newSeat, Quarries, type Quarry, type Touch } from './quarry';
 import { burrowFrom, laying, tunnelOf, wideFor, type BurrowPlan } from './tunnel';
 
 export interface FightOptions {
@@ -66,6 +67,8 @@ export interface FightOptions {
   readonly scene: THREE.Object3D;
   readonly baseHeight: (at: WorldPoint) => number;
   readonly carcasses: Carcasses;
+  /** Those that fight back. Left out or null: there are none. */
+  readonly fighters?: Fighters | null;
 }
 
 export interface FightFrame {
@@ -91,6 +94,14 @@ interface Foe {
   readonly name: string;
   readonly generation: number;
   readonly called: string;
+  readonly prey: Wounded;
+  /** A worm, and how it gets away. Null: one that fights back goes where it likes (`hunters/`). */
+  readonly worm: Fleeing | null;
+}
+
+/** A worm on its way into the ground. */
+interface Fleeing {
+  readonly id: string;
   readonly prey: Prey;
   readonly at: { wx: number; wz: number };
   height: number;
@@ -132,13 +143,13 @@ const stone = newHit(), seat = newSeat();
 /** Why nothing came of it, for the player. */
 const NO_GRIP: Readonly<Record<Why, string>> = { locked: '', unequipped: '', busy: '', tired: 'Out of breath. Rest for a moment', far: 'Get closer to hold on', gone: 'You didn’t get a hold of it', taken: 'Somebody’s holding on there already' };
 /** What weighs most first. */
-const WHYS: readonly Cause[] = ['called', 'hers', 'ordered', 'prowls'];
+const WHYS: readonly Cause[] = ['called', 'attacked', 'hers', 'ordered', 'prowls'];
 /** No more than so many at one animal. */
 const MOST = 12;
 
-/** An animal's name, from its number among the insects. Null: it isn't one that can be fought. */
+/** An animal's name, from its number among the insects. One that fights back goes by its name there too. Null: it isn't one that can be fought. */
 function nameOf(id: string): string | null {
-  return isPrey(id.split(':')[0]) ? seatOf(id) : null;
+  return id.startsWith('i:') ? id : isPrey(id.split(':')[0]) ? seatOf(id) : null;
 }
 
 export class Fight {
@@ -151,6 +162,8 @@ export class Fight {
   /** What her jaws are at, for `AntView.work`, or null. */
   work: JawWork | null = null;
   private foe: Foe | null = null;
+  /** All that can be bitten, worms and whoever fights back, as one. */
+  private readonly quarry: Quarry;
   /** One that has just been brought down still stands on the screen, for so many seconds more. */
   private fallen: { readonly name: string; readonly most: number; left: number } | null = null;
   private readonly holds: Holds;
@@ -204,7 +217,9 @@ export class Fight {
 
   constructor(private readonly options: FightOptions) {
     this.burrow = new Burrow(options);
-    this.holds = new Holds(options.insects.worms);
+    const { insects: { worms }, fighters = null } = options;
+    this.quarry = fighters === null ? worms : new Quarries([worms, fighters.quarry]);
+    this.holds = new Holds(this.quarry);
     options.scene.add(this.ring.mesh);
     this.offCant = options.link.onCant((id, words) => this.cant(id, words));
     const { tunnel } = options.link.remains ?? { tunnel: null };
@@ -290,9 +305,9 @@ export class Fight {
 
   /** What anybody does with her jaws the host has to know, and to check. */
   private tellHost(who: string, id: AbilityId, does: Deed, animal: string, place: number, stamina = 1): void {
-    const { link, insects: { worms } } = this.options, on = nameOf(animal);
+    const { link } = this.options, on = nameOf(animal);
     let target: Target | null = null;
-    if (on !== null && does !== 'ends' && worms.seatOf(animal, place, seat)) target = { on, place, at: [seat.at.x, seat.at.y, seat.at.z].map((v) => Math.round(v * 100) / 100) as unknown as Target['at'] };
+    if (on !== null && does !== 'ends' && this.quarry.seatOf(animal, place, seat)) target = { on, place, at: [seat.at.x, seat.at.y, seat.at.z].map((v) => Math.round(v * 100) / 100) as unknown as Target['at'] };
     const ask = { ask: 'ability' as const, id, does, target, stamina };
     if (who === link.me) link.ask(ask);
     else link.mates.ask(who, ask);
@@ -326,7 +341,7 @@ export class Fight {
 
   /** Once a frame, before the insects move. Returns what there is to say, or ''. */
   update({ body, view, length, dt, idle }: FightFrame): string {
-    const { holds, options: { insects: { worms }, link: { me } } } = this, { abilities } = cockpit;
+    const { holds, quarry, options: { link: { me } } } = this, { abilities } = cockpit;
     this.her = body;
     this.snap += dt;
     this.thrown -= dt;
@@ -343,8 +358,8 @@ export class Fight {
     const hold = holds.at(me), reach = reachOf('bite', length), only = hold?.id ?? this.pointedAt();
     // What is dead is no foe any more: it is food.
     const alive = (t: Touch | null): Touch | null => (t !== null && t.id === this.foe?.id && this.foe.prey.mood === 'dead' ? null : t);
-    const before = idle ? null : alive(worms.touch(world(this.mouth.x, this.mouth.z), this.mouth.y, FIGHT.aims, only));
-    const touch = idle ? null : before !== null && before.gap < reach ? before : alive(worms.touch(body.at, body.height, reach));
+    const before = idle ? null : alive(quarry.touch(world(this.mouth.x, this.mouth.z), this.mouth.y, FIGHT.aims, only));
+    const touch = idle ? null : before !== null && before.gap < reach ? before : alive(quarry.touch(body.at, body.height, reach));
     this.since = hold !== undefined || touch !== null || this.busy || (before !== null && this.isBefore(body, before)) ? 0 : this.since + dt;
     const shown = !idle && this.since < LINGERS, near = touch !== null || hold !== undefined;
     abilities.offer('bite', shown, near);
@@ -378,13 +393,13 @@ export class Fight {
 
   /** Of several that her jaws could go for, the one the crosshair is on (`aim/contract.ts`). Null: whichever is nearest. */
   private pointedAt(): string | null {
-    const { mouth, options: { insects: { worms } } } = this, { on } = cockpit.sees, id = on?.sort === 'insect' ? insectIdOf(on.name) : null;
-    return id !== null && worms.touch(world(mouth.x, mouth.z), mouth.y, FIGHT.aims, id) !== null ? id : null;
+    const { mouth, quarry } = this, { on } = cockpit.sees, id = on?.sort === 'insect' ? this.idOf(on.name) : null;
+    return id !== null && quarry.touch(world(mouth.x, mouth.z), mouth.y, FIGHT.aims, id) !== null ? id : null;
   }
 
   /** Is that before her, the way she faces? */
   private isBefore({ at, height, forward }: AntBody, { id, place }: Touch): boolean {
-    if (!this.options.insects.worms.seatOf(id, place, seat)) return false;
+    if (!this.quarry.seatOf(id, place, seat)) return false;
     const x = seat.at.x - at.wx, y = seat.at.y - height, z = seat.at.z - at.wz;
     return x * forward.x + y * forward.y + z * forward.z > BEFORE * Math.hypot(x, y, z);
   }
@@ -436,12 +451,12 @@ export class Fight {
     this.fling(body, up);
   }
 
-  /** Whoever stands on one that throws itself about, or in its way, is thrown: away from it, or off to one side when she is right on top. */
+  /** Whoever stands on a worm that throws itself about, or in its way, is thrown: away from it, or off to one side when she is right on top. Whom one that fights back throws, and when, its mind says (`struck`). */
   private toss(body: AntBody, dt: number): void {
-    const { foe, options: { insects: { worms } } } = this;
-    if (foe === null || body.mode !== 'surface' || (body === this.her && this.thrown > 0) || dt <= 0 || foe.prey.mood !== 'thrashes' || foe.prey.wild < FIGHT.throws) return;
-    const touch = worms.touch(body.at, body.height, 0.12, foe.id);
-    if (touch === null || !worms.seatOf(foe.id, touch.place, seat)) return;
+    const { foe, quarry } = this;
+    if (foe === null || foe.worm === null || body.mode !== 'surface' || (body === this.her && this.thrown > 0) || dt <= 0 || foe.prey.mood !== 'thrashes' || foe.prey.wild < FIGHT.throws) return;
+    const touch = quarry.touch(body.at, body.height, 0.12, foe.id);
+    if (touch === null || !quarry.seatOf(foe.id, touch.place, seat)) return;
     const x = body.at.wx - seat.at.x, z = body.at.wz - seat.at.z, way = Math.hypot(x, z) > 0.3 * seat.r ? v3(x, 0, z) : v3(seat.x.x, 0, seat.x.z), far = Math.hypot(way.x, way.z) || 1, off = Math.max(0, CLEAR - touch.gap);
     // Touching it she would be standing on it again at once.
     body.at = world(body.at.wx + (way.x / far) * off, body.at.wz + (way.z / far) * off);
@@ -450,29 +465,55 @@ export class Fight {
 
   /** Her jaws shut, on this place of it or on nothing. */
   private bites(body: AntBody, spot: { readonly id: string; readonly place: number } | null): void {
-    const { abilities } = cockpit, { worms } = this.options.insects, foe = spot !== null && (this.foe?.id === spot.id || this.meet(spot.id)) ? this.foe : null;
+    const { abilities } = cockpit, { link: { me } } = this.options, foe = spot !== null && (this.foe?.id === spot.id || this.meet(spot.id)) ? this.foe : null;
     this.snap = 0;
     this.bit = foe !== null;
     abilities.did('bite', { landed: this.bit });
     if (foe === null || spot === null) return;
     this.whys.add('hers');
     this.quiet = 0;
-    if (worms.seatOf(spot.id, spot.place, seat) && this.holds.at(this.options.link.me) === undefined) copy(this.bite, seat.at);
-    this.tellHost(this.options.link.me, 'bite', 'does', spot.id, spot.place, body.stamina);
+    if (this.quarry.seatOf(spot.id, spot.place, seat) && this.holds.at(me) === undefined) copy(this.bite, seat.at);
+    this.tellHost(me, 'bite', 'does', spot.id, spot.place, body.stamina);
     spend(body, ABILITIES.bite.stamina ?? 0);
     this.last = { foe, points: biteOf(body), place: spot.place };
-    this.wound(foe, this.last.points, spot.place);
+    this.wound(foe, this.last.points, spot.place, me);
   }
 
   /** Her bite, or that of somebody who helps her. When nothing is left of it the host is told, whoever did the last one, and says what that was worth to her (`merit/`). */
-  private wound({ prey, name, generation }: Foe, points: number, place: number): void {
+  private wound({ prey, name, generation }: Foe, points: number, place: number, who: string): void {
     if (prey.health <= 0) return;
     this.fought = 0;
-    prey.bite(points, place);
+    prey.bite(points, place, who);
     if (prey.health > 0) return;
     this.holds.clear();
     this.options.link.ask({ ask: 'fell', prey: name, generation });
   }
+
+  /** One that fights back has struck somebody (`hunters/`): she is thrown so fast, cm/s, off whatever she held on to, or (null) she stays where she is. What that costs her is the host's to say. */
+  struck(who: string, body: AntBody, flung: Vec3 | null): void {
+    const { me } = this.options.link;
+    if (who === me) this.fought = 0;
+    if (flung === null) return;
+    if (this.holds.at(who) !== undefined) {
+      this.comesOff(who, 'It threw you off!');
+      this.dazed.set(who, GRIP.dazed);
+    }
+    copy(body.velocity, flung);
+    body.repose = 'up';
+    tossed(body);
+    if (who === me) this.thrown = AGAIN;
+  }
+
+  /** The animal her jaws are in, and the one she stands on, by name, or null. */
+  readonly hangsOn = (who: string): string | null => {
+    const hold = this.holds.at(who);
+    return hold === undefined ? null : nameOf(hold.id);
+  };
+
+  readonly standsOn = (who: string): string | null => {
+    const on = this.holds.under(who);
+    return on === null ? null : nameOf(on);
+  };
 
   // ---- Nestmates ----------------------------------------------------------------------
 
@@ -485,19 +526,30 @@ export class Fight {
    * that isn't here: only what she fights counts. False: there is no going for that one, or there is another they are at.
    */
   calledAbout(name: string, why: Exclude<Cause, 'hers'> = 'called'): boolean {
-    const parts = insectParts(name), id = insectIdOf(name) ?? '', { target, options: { insects } } = this;
+    const parts = insectParts(name), id = this.idOf(name) ?? '', { target } = this;
     if (this.alive || (target !== null && (name === '' || why === 'prowls'))) {
       if (name !== '' && target !== id) return false;
       this.whys.add(why);
       return true;
     }
     // What lies dead nobody goes for.
-    if (!isPrey(parts?.species ?? '') || insects.find(id) === null || insects.worms.led.get(id)?.limp === true) return false;
+    if (!canBeFought(parts?.species ?? '') || !this.isAbout(id)) return false;
     if (target !== id) this.whys.clear();
     this.whys.add(why);
     this.called = id;
     this.waited = 0;
     return true;
+  }
+
+  /** What one of that name goes by here: those that fight back by the name itself. Null: that is no animal's name. */
+  private idOf(name: string): string | null {
+    return this.options.fighters?.prey(name) != null ? name : insectIdOf(name);
+  }
+
+  /** It is here, and alive. */
+  private isAbout(id: string): boolean {
+    const { insects, fighters } = this.options, prey = fighters?.prey(id) ?? null;
+    return prey !== null ? prey.mood !== 'dead' : insects.find(id) !== null && insects.worms.led.get(id)?.limp !== true;
   }
 
   /** The name of the one that is being fought, or ''. Nobody can go for another meanwhile. */
@@ -536,7 +588,7 @@ export class Fight {
       return WHYS.find((why) => fight.whys.has(why)) ?? 'hers';
     },
     get most() {
-      return Math.min(MOST, Math.floor(fight.options.insects.worms.placesOf(fight.target ?? '') / APART));
+      return Math.min(MOST, Math.floor(fight.quarry.placesOf(fight.target ?? '') / APART));
     },
     cling: (body, who, length, dt) => fight.cling(body, who, length, dt),
     toward: (body, who) => fight.toward(body, who),
@@ -547,11 +599,11 @@ export class Fight {
   }))(this);
 
   private cling(body: AntBody, who: string, length: number, dt: number): boolean {
-    const { holds, target: id, options: { insects: { worms } } } = this;
+    const { holds, quarry, target: id } = this;
     this.numberOf(who, body);
     if (id === null || body.mode === 'air' || this.dazed.has(who)) return false;
     if (holds.at(who)?.id !== id) {
-      const touch = worms.touch(body.at, body.height, TAKES * length, id);
+      const touch = quarry.touch(body.at, body.height, TAKES * length, id);
       if (touch === null) return false;
       if (!holds.isFree(touch, who) || holds.take(who, id, touch.place, body, HELP.every * 0.5) === null) {
         this.toss(body, dt);
@@ -564,15 +616,16 @@ export class Fight {
     if (hold === undefined || (hold.wait -= dt) > 0) return true;
     hold.wait = HELP.every;
     // She may be the first who bites it.
-    if (this.foe?.id === id || this.meet(id)) this.wound(this.foe as Foe, biteOf(body) * HELP.share, hold.place);
+    if (this.foe?.id === id || this.meet(id)) this.wound(this.foe as Foe, biteOf(body) * HELP.share, hold.place, who);
     return true;
   }
 
   private toward(body: AntBody, who: string): Vec3 | null {
-    const { target, burrow, paths, options: { insects: { worms }, detail } } = this, n = this.numberOf(who, body), worm = target === null ? null : worms.jointsOf(target);
-    if (worm === null) return null;
+    const { target, burrow, paths, quarry, options: { insects: { worms }, detail } } = this, n = this.numberOf(who, body), worm = target === null ? null : worms.jointsOf(target);
     // Each to a part of it of her own, as far from the others' as can be, however many there are.
-    const share = (0.3 + n * 0.618) % 1, i = 1 + Math.round((0.06 + 0.88 * share) * (worm.x.length - 3)), there = v3(worm.x[i], worm.y[i], worm.z[i]), { nest } = burrow;
+    const share = (0.3 + n * 0.618) % 1;
+    if (worm === null) return target !== null && quarry.seatOf(target, 1 + Math.floor(share * (quarry.placesOf(target) - 2)), seat) ? v3(seat.at.x, seat.at.y, seat.at.z) : null;
+    const i = 1 + Math.round((0.06 + 0.88 * share) * (worm.x.length - 3)), there = v3(worm.x[i], worm.y[i], worm.z[i]), { nest } = burrow;
     // What of it is still outside she can get at from there.
     if (nest === null || paths === null || !burrow.open || !burrow.holds(world(there.x, there.z), there.y)) return there;
     if (!burrow.hasIn(body) && burrow.off(body.at) > burrow.wide) return v3(nest.at.wx, detail.heightAt(nest.at), nest.at.wz);
@@ -588,7 +641,7 @@ export class Fight {
       this.work = null;
       return;
     }
-    if (!hangs && (takes || again) && touch !== null && this.options.insects.worms.seatOf(touch.id, touch.place, seat)) copy(bite, seat.at);
+    if (!hangs && (takes || again) && touch !== null && this.quarry.seatOf(touch.id, touch.place, seat)) copy(bite, seat.at);
     const at = hangs || takes || again || this.bit, open = takes ? 1 : again ? 1 - left / OPENS : Math.max(0, 1 - (this.snap / every) * 5);
     if (at) {
       const { lx, lz } = toLocal(world(bite.x, bite.z));
@@ -603,18 +656,30 @@ export class Fight {
 
   /** Bitten for the first time. False: there is nothing to fight. */
   private meet(id: string): boolean {
-    const { insects, link } = this.options, c = insects.find(id), name = nameOf(id), who = name === null ? null : link.wild.who(name, link.settings.now);
+    const { insects, link, fighters = null } = this.options, name = nameOf(id), who = name === null ? null : link.wild.who(name, link.settings.now), fighter = fighters?.prey(id) ?? null, c = fighter === null ? insects.find(id) : null;
+    if (name === null || who === null || (fighter === null && c === null)) return false;
+    const { generation } = who, called = calledOf(who);
+    if (fighter !== null) {
+      if (fighter.mood === 'dead') return false;
+      this.begins(id, { id, name, generation, called, prey: fighter, worm: null });
+      return true;
+    }
     // The seat can be somebody else's since the last frame, and the one she sees is only still there until the next.
-    if (c === null || name === null || who === null || who.generation !== c.generation || !isPrey(c.species)) return false;
+    if (c === null || generation !== c.generation || !isPrey(c.species)) return false;
+    const size = sizeRatio(c, WILD[c.species as keyof typeof WILD]), prey = new Prey(PREY[c.species], size, c.phase, statsOf(who).health, link.wild.leftOf(name, link.worldMs()));
+    const worm: Fleeing = { id, prey, at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, far: [], seeks: false, step: 0, deep: -Infinity };
+    this.begins(id, { id, name, generation, called, prey, worm });
+    this.plan(worm);
+    return true;
+  }
+
+  private begins(id: string, foe: Foe): void {
     this.leave();
     this.search = null;
     if (this.called !== id) this.whys.clear();
     this.called = null;
     this.fallen = null;
-    const { generation } = who, size = sizeRatio(c, WILD[c.species]), prey = new Prey(PREY[c.species], size, c.phase, statsOf(who).health, link.wild.leftOf(name, link.worldMs()));
-    this.foe = { id, name, generation, called: calledOf(who), prey, at: { wx: c.at.wx, wz: c.at.wz }, height: c.height, heading: c.heading, way: null, far: [], seeks: false, step: 0, deep: -Infinity };
-    this.plan(this.foe);
-    return true;
+    this.foe = foe;
   }
 
   /** Is something left of a dead animal down in the tunnel? */
@@ -631,47 +696,47 @@ export class Fight {
   }
 
   /** Where it will go into the ground: down a tunnel that is there and wide enough, and on from its end; or one of its own, which it has to look for first. */
-  private plan(foe: Foe): void {
-    const { burrow, options: { insects, detail, home, baseHeight } } = this, least = (insects.worms.jointsOf(foe.id)?.length ?? WORM.long) + BURROW.farther, wide = wideFor(foe.prey.size), { nest } = home, head = foe.at as WorldPoint;
+  private plan(worm: Fleeing): void {
+    const { burrow, options: { insects, detail, home, baseHeight } } = this, least = (insects.worms.jointsOf(worm.id)?.length ?? WORM.long) + BURROW.farther, wide = wideFor(worm.prey.size), { nest } = home, head = worm.at as WorldPoint;
     if (this.isUsed) return;
     if (burrow.open && burrow.off(head) < BURROW.again && burrow.wide > wide - BURROW.spare / 2 && burrow.long > least) {
-      this.enter(foe);
+      this.enter(worm);
       return;
     }
     const lying = new CombinedSurface(NO_GROUND, detail.still);
-    foe.seeks = true;
-    this.search = laying({ at: head, heading: foe.heading }, least, BURROW.most, wide, Math.round(foe.at.wx * 7 + foe.at.wz * 13), {
+    worm.seeks = true;
+    this.search = laying({ at: head, heading: worm.heading }, least, BURROW.most, wide, Math.round(worm.at.wx * 7 + worm.at.wz * 13), {
       baseHeight, heightAt: (at) => detail.heightAt(at), roomAt: (at) => insects.roomAt(at, wide), taken: (at) => nest.under(at.wx, at.wz, BURROW.apart), solid: (at, height, near) => lying.nearest(at, height, stone).distance < near, wet: WET_SAND.top,
     });
   }
 
   /** It looks for a way, a little in every frame, and has the walls of it worked out. */
-  private seek(foe: Foe | null): void {
+  private seek(worm: Fleeing | null): void {
     const { burrow } = this, began = performance.now();
     while (this.search !== null && performance.now() - began < SEEKS) {
       const { done, value } = this.search.next();
       if (done !== true) continue;
       this.search = null;
       if (value !== null) this.lay(value);
-      else if (foe !== null) foe.seeks = false;
+      else if (worm !== null) worm.seeks = false;
     }
     if (this.search !== null) return;
     burrow.prepare();
     this.findPaths();
-    if (foe?.seeks === true && burrow.ready) this.enter(foe);
+    if (worm?.seeks === true && burrow.ready) this.enter(worm);
   }
 
   /** From where its head is over the ground to the hole, and down. */
-  private enter(foe: Foe): void {
-    const { burrow: { floor, floorAt }, options: { detail } } = this, [hole] = floor, over: Vec3[] = [], before: number[] = [], far = Math.hypot(hole.x - foe.at.wx, hole.z - foe.at.wz), steps = Math.max(1, Math.round(far / 0.7));
+  private enter(worm: Fleeing): void {
+    const { burrow: { floor, floorAt }, options: { detail } } = this, [hole] = floor, over: Vec3[] = [], before: number[] = [], far = Math.hypot(hole.x - worm.at.wx, hole.z - worm.at.wz), steps = Math.max(1, Math.round(far / 0.7));
     for (let i = 0; i < steps; i += 1) {
-      const t = i / steps, at = world(foe.at.wx + (hole.x - foe.at.wx) * t, foe.at.wz + (hole.z - foe.at.wz) * t);
+      const t = i / steps, at = world(worm.at.wx + (hole.x - worm.at.wx) * t, worm.at.wz + (hole.z - worm.at.wz) * t);
       over.push(v3(at.wx, detail.heightAt(at), at.wz));
       before.push(far * (t - 1));
     }
-    foe.way = [...over, ...floor.map((p, i) => v3(p.x, p.y + this.leans(floor, i, foe.prey.size), p.z))];
-    foe.far = [...before, ...floorAt];
-    foe.seeks = false;
+    worm.way = [...over, ...floor.map((p, i) => v3(p.x, p.y + this.leans(floor, i, worm.prey.size), p.z))];
+    worm.far = [...before, ...floorAt];
+    worm.seeks = false;
   }
 
   /** Where the tunnel goes down steeply a worm so thick lies that much higher over the floor straight under it, cm. */
@@ -700,10 +765,10 @@ export class Fight {
   }
 
   private step(dt: number, body: AntBody): void {
-    const { foe, burrow, options: { insects, link } } = this, settings = link.settings.now;
-    this.seek(foe);
+    const { foe, burrow, options: { insects, fighters } } = this;
+    this.seek(foe?.worm ?? null);
     if (this.fallen !== null && (this.fallen.left -= dt) <= 0) this.fallen = null;
-    if (this.called !== null && ((this.waited += dt) > FIGHT.waits || insects.find(this.called) === null)) this.called = null;
+    if (this.called !== null && ((this.waited += dt) > FIGHT.waits || !this.isAbout(this.called))) this.called = null;
     if (this.hangs) this.whys.add('hers');
     if (this.target === null) {
       this.mates.clear();
@@ -716,56 +781,61 @@ export class Fight {
       }
       return;
     }
-    const { prey, way } = foe, there = way === null || foe.step >= way.length - 1, long = insects.worms.jointsOf(foe.id)?.length ?? WORM.long;
-    prey.step(dt, { open: !foe.seeks, there, safe: foe.deep >= long + BURROW.farther, reacts: settings.wormReaction });
-    if (prey.mood === 'flees' && way !== null) this.crawl(foe, way, dt);
+    const { prey, worm } = foe;
+    if (worm !== null) this.writhe(worm, dt);
+    if (prey.mood === 'dead' && prey.since >= HARVEST.rests) return this.layDown(foe);
+    // One that fights back sees to itself. She is done with it when it is gone, or when neither has touched the other for long.
+    const over = worm === null ? prey.mood !== 'dead' && (fighters?.prey(foe.id) == null || prey.unhurt > FIGHT.done) : prey.mood === 'away' || (prey.mood === 'rests' && worm.way === null) || insects.find(foe.id) === null;
+    if (!over) return;
+    this.spare(foe, worm !== null);
+    this.foe = null;
+    this.quiet = 0;
+  }
+
+  /** A worm for another moment: it throws itself about, is on its way into the ground, or lies there. */
+  private writhe(worm: Fleeing, dt: number): void {
+    const { burrow, options: { insects, link } } = this, settings = link.settings.now, { prey, way } = worm, there = way === null || worm.step >= way.length - 1, long = insects.worms.jointsOf(worm.id)?.length ?? WORM.long;
+    prey.step(dt, { open: !worm.seeks, there, safe: worm.deep >= long + BURROW.farther, reacts: settings.wormReaction });
+    if (prey.mood === 'flees' && way !== null) this.crawl(worm, way, dt);
     // Now and then on its way, and always where it stops: whoever is in there wants to find it again.
     if (burrow.open && burrow.dug - this.told > (prey.mood === 'flees' ? TELLS : 0)) this.tellDug();
-    if (prey.mood === 'dead' && prey.since >= HARVEST.rests) {
-      this.layDown(foe);
-      return;
-    }
-    if (prey.mood === 'away' || (prey.mood === 'rests' && way === null) || insects.find(foe.id) === null) {
-      this.spare(foe, true);
-      this.foe = null;
-      this.quiet = 0;
-      return;
-    }
+    if ((prey.mood === 'dead' && prey.since >= HARVEST.rests) || prey.mood === 'away' || (prey.mood === 'rests' && way === null) || insects.find(worm.id) === null) return;
     const led: Led = {
-      at: world(foe.at.wx, foe.at.wz), height: foe.height, heading: foe.heading, wild: prey.wild, tempo: settings.wormWrithing, limp: prey.mood === 'dead', tunnel: foe.deep >= 0, wide: burrow.wide, here: true,
+      at: world(worm.at.wx, worm.at.wz), height: worm.height, heading: worm.heading, wild: prey.wild, tempo: settings.wormWrithing, limp: prey.mood === 'dead', tunnel: worm.deep >= 0, wide: burrow.wide, here: true,
     };
-    insects.lead(foe.id, led);
+    insects.lead(worm.id, led);
   }
 
   /** It lies still now: from here on it is what is left of an animal. */
-  private layDown({ id, name, called, prey }: Foe): void {
-    const { insects, carcasses } = this.options, line = insects.worms.lineOf(id);
+  private layDown({ id, name, called, prey, worm }: Foe): void {
+    const { insects, carcasses, fighters } = this.options, line = worm === null ? fighters?.lineOf(id) ?? null : insects.worms.lineOf(id);
     if (line !== null) carcasses.lay({ name, size: Number(prey.size.toFixed(3)), line: packLine(line) }, id);
-    insects.away(id);
+    if (worm === null) fighters?.leave(id);
+    else insects.away(id);
     this.fallen = { name: called, most: prey.most, left: Math.max(0, FIGHT.shows - HARVEST.rests) };
     this.foe = null;
     this.quiet = 0;
   }
 
   /** On along its way: as fast as it can where the way is free, and as fast as it can dig where it isn't. */
-  private crawl(foe: Foe, way: readonly Vec3[], dt: number): void {
-    const { burrow } = this, { prey: { spec, wild } } = foe, settings = this.options.link.settings.now, slowed = 1 - 0.5 * wild, digs = spec.digs * settings.wormDigging * slowed, flees = spec.flees * settings.wormEscape * slowed;
+  private crawl(worm: Fleeing, way: readonly Vec3[], dt: number): void {
+    const { burrow } = this, { prey: { spec, wild } } = worm, settings = this.options.link.settings.now, slowed = 1 - 0.5 * wild, digs = spec.digs * settings.wormDigging * slowed, flees = spec.flees * settings.wormEscape * slowed;
     let time = dt;
-    while (time > 1e-6 && foe.step < way.length - 1) {
+    while (time > 1e-6 && worm.step < way.length - 1) {
       // Its walls are worked out before it gets there, but for a slow phone.
-      if (burrow.room < burrow.long && foe.far[foe.step + 1] > burrow.room - BURROW.ahead) break;
-      const to = way[foe.step + 1], dx = to.x - foe.at.wx, dy = to.y - foe.height, dz = to.z - foe.at.wz, long = Math.hypot(dx, dy, dz);
-      const speed = foe.far[foe.step + 1] > 0 && foe.far[foe.step + 1] + BURROW.ahead > burrow.dug && burrow.dug < burrow.long ? digs : flees, t = long <= speed * time ? 1 : (speed * time) / long;
-      foe.at.wx += dx * t;
-      foe.height += dy * t;
-      foe.at.wz += dz * t;
-      foe.deep = Math.max(foe.deep, foe.far[foe.step]) + (foe.far[foe.step + 1] - Math.max(foe.deep, foe.far[foe.step])) * t;
-      if (Math.hypot(dx, dz) > 1e-6) foe.heading = Math.atan2(dx, dz);
+      if (burrow.room < burrow.long && worm.far[worm.step + 1] > burrow.room - BURROW.ahead) break;
+      const to = way[worm.step + 1], dx = to.x - worm.at.wx, dy = to.y - worm.height, dz = to.z - worm.at.wz, long = Math.hypot(dx, dy, dz);
+      const speed = worm.far[worm.step + 1] > 0 && worm.far[worm.step + 1] + BURROW.ahead > burrow.dug && burrow.dug < burrow.long ? digs : flees, t = long <= speed * time ? 1 : (speed * time) / long;
+      worm.at.wx += dx * t;
+      worm.height += dy * t;
+      worm.at.wz += dz * t;
+      worm.deep = Math.max(worm.deep, worm.far[worm.step]) + (worm.far[worm.step + 1] - Math.max(worm.deep, worm.far[worm.step])) * t;
+      if (Math.hypot(dx, dz) > 1e-6) worm.heading = Math.atan2(dx, dz);
       time -= long / speed;
       if (t < 1) break;
-      foe.step += 1;
+      worm.step += 1;
     }
-    if (foe.deep + BURROW.ahead > 0) burrow.dig(foe.step >= way.length - 1 ? burrow.long : foe.deep + BURROW.ahead);
+    if (worm.deep + BURROW.ahead > 0) burrow.dig(worm.step >= way.length - 1 ? burrow.long : worm.deep + BURROW.ahead);
     this.quiet = 0;
   }
 
@@ -774,16 +844,17 @@ export class Fight {
     const { foe } = this;
     if (foe === null) return;
     if (foe.prey.mood === 'dead') this.layDown(foe);
-    else this.spare(foe, foe.deep >= 0);
+    else this.spare(foe, (foe.worm?.deep ?? -1) >= 0);
     this.foe = null;
   }
 
   /** It lives, and the host hears how much of it is left, and that nobody hangs on it any more. `gone`: it is under the ground, and nobody meets it for a while. Else it goes about where it is, hurt as it is. */
-  private spare({ id, name, generation, prey }: Foe, gone: boolean): void {
+  private spare({ id, name, generation, prey, worm }: Foe, gone: boolean): void {
     const { insects, link } = this.options;
     if (prey.mood !== 'dead') link.ask({ ask: 'lives', prey: name, generation, left: prey.health / prey.most, gone });
     // She herself comes off it by what she feels of it (`hang`). Of the others nobody would say anything, and their places on it would be taken for good.
     this.holds.clear(link.me);
+    if (worm === null) return;
     if (gone) insects.away(id);
     else insects.lead(id, null);
   }
@@ -806,11 +877,11 @@ export class Fight {
     let aim: Aim | null = null;
     if (nest !== null && burrow.open && paths !== null) {
       const [m] = nest.plan.mouths, mouth = { at: nest.at, height: nest.base + m.at.y, round: m.radius, shape: 'mouth' as const, foot: null };
-      if (!within && burrow.off(body.at) < FIGHT.told && ((foe !== null && foe.deep >= 0) || this.leftIn)) aim = { quest: 'prey', sort: 'prey', what: alive ? 'Worm tunnel' : 'Earthworm', ...mouth };
+      if (!within && burrow.off(body.at) < FIGHT.told && ((foe?.worm?.deep ?? -1) >= 0 || this.leftIn)) aim = { quest: 'prey', sort: 'prey', what: alive ? 'Worm tunnel' : 'Earthworm', ...mouth };
       else if (within && !alive) aim = { quest: 'prey', sort: 'prey', what: 'Way out', ...mouth };
-      else if (within && foe !== null) {
+      else if (within && foe !== null && foe.worm !== null) {
         const near = this.nearestOf(foe, body);
-        if (near !== null) aim = { quest: 'prey', sort: 'prey', what: foe.prey.spec.name, at: near.at, height: near.height, round: 0.4, shape: 'take', foot: null };
+        if (near !== null) aim = { quest: 'prey', sort: 'prey', what: foe.worm.prey.spec.name, at: near.at, height: near.height, round: 0.4, shape: 'take', foot: null };
       }
     }
     const [was] = this.aimed;
@@ -834,8 +905,8 @@ export class Fight {
 
   /** Before the picture is taken: what she would bite is marked, and fainter as long as it is out of reach. */
   look(camera: THREE.Camera, length: number): void {
-    const { spot, ring, options: { insects: { worms } } } = this;
-    if (spot === null || !cockpit.aims.foe || !worms.seatOf(spot.id, spot.place, seat)) return ring.look(null, 0, camera);
+    const { spot, ring } = this;
+    if (spot === null || !cockpit.aims.foe || !this.quarry.seatOf(spot.id, spot.place, seat)) return ring.look(null, 0, camera);
     // On its skin, on the side she is on: there her jaws go.
     const { marked, mouth } = this, x = mouth.x - seat.at.x, y = mouth.y - seat.at.y, z = mouth.z - seat.at.z, far = Math.hypot(x, y, z) || 1, k = Math.min(1, seat.r / far);
     set(marked, seat.at.x + x * k, seat.at.y + y * k, seat.at.z + z * k);
@@ -844,7 +915,7 @@ export class Fight {
 
   dispose(): void {
     this.ring.dispose();
-    if (this.foe !== null) this.options.insects.lead(this.foe.id, null);
+    if (this.foe !== null && this.foe.worm !== null) this.options.insects.lead(this.foe.id, null);
     for (const id of ['bite', 'grip'] as const) cockpit.abilities.offer(id, false, false);
     this.offCant();
     this.burrow.dispose();

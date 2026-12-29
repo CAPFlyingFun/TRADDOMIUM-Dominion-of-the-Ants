@@ -11,18 +11,25 @@
  */
 import { MARCH, speedAt } from '../../src/game/ants/paces';
 import { HIGHEST_LEVEL, learn, newLife, xpFor } from '../../src/game/life/life';
-import { PREY } from '../../src/game/fight/prey';
 import { NESTS } from '../../src/game/nest/catalog';
 import { boardOf, BOARDS, payOf, ROUND_KINDS, ROUND_LAYERS, TEMPLATES, turnsAt, type RoundLayer, type RoundQuest } from '../../src/game/quest/rounds';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
-import { REGIONS } from '../../src/game/world/regions';
+import { levelAt, rangeOf, spreadOf } from '../../src/game/wild/levels';
+import { xpOf } from '../../src/game/wild/numbers';
+import { regionOf, REGIONS } from '../../src/game/world/regions';
 import { rngOf, seedOf, type Rng } from '../sim/rng';
 import { round } from './progress-lib';
 import { write, type Row } from './write';
 
 /** All there is to learn from once: the tutorial, the first quests, growing up and first tastes (`progress.ts`). */
 const ONCE = 1490;
-const MINUTES = turnsAt(0) / 60_000, WORM = PREY.earthworm.xp, PACE = speedAt({ kind: 'worker', growth: 1 } as Parameters<typeof speedAt>[0], MARCH, DEFAULT_SETTINGS);
+/** What a worm teaches on the whole in an easy, a middling and a hard region, by how their levels fall in the game: 112, 122 and 132. Up to v3.0.80, when all of them were of level 1, it was 80. */
+const WORMS = [1, 2, 3].map((difficulty) => {
+  const { lowest, highest } = rangeOf(DEFAULT_SETTINGS), bands = spreadOf(DEFAULT_SETTINGS, difficulty), many = 10_000;
+  return Array.from({ length: many }, (_, i) => xpOf({ species: 'earthworm', level: levelAt((i + 0.5) / many, lowest, highest, bands), size: 1 })).reduce((a, b) => a + b, 0) / many;
+});
+const wormOf = (region: string): number => WORMS[(regionOf(region)?.difficulty ?? 2) - 1];
+const MINUTES = turnsAt(0) / 60_000, PACE = speedAt({ kind: 'worker', growth: 1 } as Parameters<typeof speedAt>[0], MARCH, DEFAULT_SETTINGS);
 const nextNest = ((far) => far.sort((a, b) => a - b)[far.length >> 1])(NESTS.map((n) => Math.min(...NESTS.filter((m) => m !== n && m.region === n.region).map((m) => Math.hypot(m.at.wx - n.at.wx, m.at.wz - n.at.wz)))));
 
 /** GUESS: for each of them how far she goes, cm, and what she does there, s. `n`: how many are asked. */
@@ -98,7 +105,7 @@ function plays({ keen, slow, picks, worms, hops, sits, wings = 1 }: Style, wild:
     let left = (r + 1) * MINUTES - worldAt, region = home.region, open = ROUND_LAYERS.flatMap((l) => [...boardOf(l, l === 'local' ? home.name : region, r, wild)]);
     const spend = (m: number, many = worms): void => {
       left -= m; minutes += m; worldAt += m; sat += m;
-      for (worm += wild ? (m / 60) * many : 0; worm >= 1; worm -= 1) learn(life, WORM);
+      for (worm += wild ? (m / 60) * many : 0; worm >= 1; worm -= 1) learn(life, wormOf(region));
     };
     for (;;) {
       const there = open.filter((q) => !done.has(q.name) && (!capped || paid[q.is.layer] < BOARDS[q.is.layer].most)), worth = (q: RoundQuest): number => q.share / minutesOf(q, wings);
@@ -151,11 +158,11 @@ const easy: Row[] = [];
   easy.push({ what: 'standing about, asleep, before the Queen, on a lookout', percentAnHour: 0, minutesAnHour: 60, closed: 'She has to come there after it was asked, and once' });
   easy.push({ what: 'one drop in sips, one seed in and out, round one place', percentAnHour: 0, minutesAnHour: 60, closed: 'Each thing counts once, by name' });
   const levels = [10, 50, 100] as const;
-  for (const l of levels) easy.push({ what: `worms and nothing else at level ${l}, ${MOST_WORMS} an hour`, percentAnHour: round((MOST_WORMS * WORM * 100) / xpFor(l), 1), minutesAnHour: 60, closed: 'Fixed XP is worth less with every level' });
+  for (const l of levels) easy.push({ what: `worms and nothing else at level ${l}, ${MOST_WORMS} an hour, in a middling region`, percentAnHour: round((MOST_WORMS * WORMS[1] * 100) / xpFor(l), 1), minutesAnHour: 60, closed: 'Fixed XP is worth less with every level' });
 }
 
 write('progress-rounds', { study: 'Quests that come again: hours to each level, and the easy ways', says: 'The game’s own boards and pay, played through round by round by four sorts of player, in a world of her own and in a room.', hypothetical: ['how long a quest takes', 'how somebody plays'], battlesPerMatchup: null },
-  { hours, without, each, supply, easy }, { seeds: SEEDS, minutesARound: MINUTES, cmPerSecond: PACE, nextNestCm: round(nextNest, 0), onceXp: ONCE, styles: STYLES });
+  { hours, without, each, supply, easy }, { seeds: SEEDS, xpAWorm: WORMS.map((x) => round(x, 1)), minutesARound: MINUTES, cmPerSecond: PACE, nextNestCm: round(nextNest, 0), onceXp: ONCE, styles: STYLES });
 console.table(hours);
 console.table(without);
 console.table(each);

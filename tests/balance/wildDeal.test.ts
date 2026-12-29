@@ -1,15 +1,18 @@
-/** Points dealt by chance in place of one percent a level: that it comes to the same on the whole, that it is never both, and that what was measured is what the game has (Joshua and ChatGPT, 2026-12-28). */
+/** The wild ones by their levels: points dealt by chance in place of one percent a level, that they come to the same on the whole and are never both; how the levels fall in an easy, a middling and a hard region; and that what was measured is what the game has (Joshua and ChatGPT, 2026-12-28). */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import proposed from '../../balance/master/proposed.json';
 import study from '../../balance/results/wild-deal.json';
 import { WORLD_SEED } from '../../src/engine/world/objects/seed';
 import { ABILITIES } from '../../src/game/abilities/table';
+import { biteOf } from '../../src/game/fight/prey';
+import { startOf } from '../../src/game/life/growth';
 import { insectName } from '../../src/game/life/names';
 import { DEFAULT_SETTINGS } from '../../src/game/settings';
 import { beingOf } from '../../src/game/wild/being';
-import { statsOf } from '../../src/game/wild/numbers';
-import { CREATURES } from '../../src/game/wild/species';
+import { SPREADS } from '../../src/game/wild/levels';
+import { statsOf, xpOf } from '../../src/game/wild/numbers';
+import { CREATURE_KEYS, CREATURES } from '../../src/game/wild/species';
 
 const FIGHTERS = { 'jumping-spider': 'spider.jumping', 'stag-beetle': 'beetle.stag' } as const, KEYS = ['jumping-spider', 'stag-beetle'] as const;
 const mean = (all: readonly number[]): number => all.reduce((a, b) => a + b, 0) / all.length;
@@ -48,6 +51,27 @@ describe('points dealt by chance', () => {
     // Fails when a number in `data/creatures.json` was changed: run `balance/studies/wild-deal.ts` again and look at what it says.
     for (const key of ['earthworm', ...KEYS] as const) expect(study.rows[key]).toEqual(CREATURES[key].stats);
     expect(study.flat).toBe(proposed.levels.wild.perLevel);
+    expect(study.spreads).toEqual(SPREADS);
+  });
+});
+
+describe('the levels', () => {
+  const { levels, kinds, places } = study.tables;
+  it('fall as the bands say, among the real seats round the real nests: in every sort of region, for every kind and with every setting', () => {
+    expect(new Set(levels.map((r) => `${r.spread} ${r.species}`)).size).toBe(Object.keys(SPREADS).length * CREATURE_KEYS.length);
+    for (const r of levels) expect(Math.abs(r.foundPercent - r.meantPercent), `${r.spread} ${r.species} ${r.from} to ${r.to}`).toBeLessThan(1);
+    for (const [spread, mean, middle] of [['easy', 41, 34], ['middling', 53, 42], ['hard', 66, 60]] as const) for (const r of kinds.filter((k) => k.spread === spread)) {
+      expect(Math.abs(r.mean - mean), `${spread} ${r.species}`).toBeLessThan(1);
+      expect(Math.abs(r.middle - middle), `${spread} ${r.species}`).toBeLessThanOrEqual(2);
+      expect(r.highest).toBe(150);
+    }
+  });
+
+  it('are not low by a nest any more, and the harder the region the higher they are', () => {
+    const now = places.filter((r) => r.when === 'now'), [nest] = places;
+    expect(nest).toMatchObject({ when: 'up to v3.0.82', where: '0-20 m from a nest', highest: 10 });
+    expect(now.map((r) => [r.where, r.to50, r.to90, r.to110, r.to130, r.to150])).toEqual([['easy region', 75, 15, 5, 3, 2], ['middling region', 60, 20, 8, 7, 5], ['hard region', 45, 22, 12, 11, 10]]);
+    for (let i = 1; i < now.length; i += 1) expect(now[i].mean).toBeGreaterThan(now[i - 1].mean + 5);
   });
 });
 
@@ -64,17 +88,35 @@ describe('the animals that are to fight back', () => {
   });
 });
 
-describe('a beginner', () => {
-  it('brings down whatever worm she meets by a nest in one breath, as she always could', () => {
-    const at = study.tables.homes.filter((r) => r.highestAtHome === DEFAULT_SETTINGS.wildHome), young = at.find((r) => r.ant === 'juvenile worker')!, was = study.tables.homes.find((r) => r.highestAtHome === 1 && r.ant === 'juvenile worker')!;
-    expect(young.inOneBreathPercent).toBe(100);
-    expect(young.bitesMiddle - was.bitesMiddle).toBeLessThanOrEqual(1);
-    // What the world would let live there otherwise is why there is such a number.
-    expect(study.tables.homes.find((r) => r.highestAtHome === 150 && r.ant === 'juvenile worker')!.inOneBreathPercent).toBeLessThan(95);
+describe('whoever goes hunting', () => {
+  const { newcomer, hunts, pace, xp } = study.tables;
+  it('meets worms that she can’t bring down in one breath as long as she is small, the more of them the harder the region, and hardly any once she is grown', () => {
+    // Up to v3.0.82 a Juvenile managed whatever worm she met by a nest. This is what it is now.
+    const now = (stage: string): number[] => ['easy', 'middling', 'hard'].map((sort) => newcomer.find((r) => r.ant === `${stage} worker` && r.where === `${sort} region`)!.inOneBreathPercent);
+    for (const stage of ['hatchling', 'juvenile', 'adolescent', 'adult']) expect(now(stage), stage).toEqual([...now(stage)].sort((a, b) => b - a));
+    expect(now('juvenile').map((v) => Math.round(v / 5) * 5)).toEqual([90, 80, 75]);
+    expect(Math.min(...now('hatchling'))).toBeGreaterThan(40);
+    expect(Math.min(...now('adult'))).toBeGreaterThan(98);
   });
 
-  it('and nobody gets on faster with strong ones, or with weak ones', () => {
-    for (const r of study.tables.xp.filter((x) => x.inTheGameNow)) expect(r.ofLevel1Percent).toBe(100);
-    expect(study.tables.xp.filter((x) => x.morePerLevel === 0.01).every((x) => x.inTheGameNow)).toBe(true);
+  it('needs so many bites and learns so much, by the game’s own numbers', () => {
+    for (const r of hunts) {
+      const stage = r.ant.split(' ')[0] as 'juvenile' | 'adolescent' | 'adult', { health = 0 } = statsOf({ species: 'earthworm', level: r.level, size: 1, wild: { health: r.level - 1 } });
+      expect(r.bites, `${r.ant} ${r.level}`).toBe(Math.ceil(health / biteOf({ kind: 'worker', growth: startOf(stage) })));
+      expect(r.xp).toBe(Math.round(xpOf({ species: 'earthworm', level: r.level, size: 1 })));
+      expect(r.seconds).toBeGreaterThanOrEqual(Math.floor(r.bites * ABILITIES.bite.cooldown!));
+    }
+  });
+
+  it('gets on faster than up to v3.0.82, for the way to the next worm is as long and the worm worth more', () => {
+    const now = pace.filter((r) => r.when === 'now'), was = pace.filter((r) => r.when !== 'now');
+    // Against a hunter by a nest as it was, and about half as much again in the hardest region.
+    for (const r of now) expect(r.timesAt20, `${r.ant}, ${r.where}`).toBeGreaterThan(Math.max(...was.filter((w) => w.ant === r.ant).map((w) => w.timesAt20)));
+    for (const r of now) expect(r.timesAt20).toBeLessThan(1.7);
+  });
+
+  it('and no faster with strong ones, or with weak ones: a bite is worth the same at any level', () => {
+    for (const r of xp.filter((x) => x.inTheGameNow)) expect(r.ofLevel1Percent).toBe(100);
+    expect(xp.filter((x) => x.morePerLevel === 0.01).every((x) => x.inTheGameNow)).toBe(true);
   });
 });

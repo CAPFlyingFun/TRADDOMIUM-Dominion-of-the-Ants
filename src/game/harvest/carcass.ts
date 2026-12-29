@@ -8,9 +8,9 @@
  * Pure. The server runs this file.
  */
 import { ISLAND_SPAN } from '../../engine/world/coords';
-import { FOODS } from '../forage/foods';
-import { sortOf } from '../life/names';
+import { insectParts, sortOf } from '../life/names';
 import { v3, type Vec3 } from '../vec';
+import { CREATURES, isCreature } from '../wild/species';
 
 /** x = wx, y = height, z = wz, in whole steps of 1/32 cm: the first point, and from each point to the next. */
 export type Line = readonly number[];
@@ -35,8 +35,15 @@ export interface Left<T> {
   readonly tunnel: T | null;
 }
 
-/** How much food there is in one of this size, points. */
-export const mostIn = (size: number): number => FOODS.meat.holds * Math.min(1, size);
+const meatOf = (name: string): { readonly name: string; readonly holds: number } | undefined => {
+  const species = insectParts(name)?.species ?? '';
+  return isCreature(species) ? CREATURES[species].meat : undefined;
+};
+
+/** How much food there is in the one of this name when it is this big, points. */
+export const mostIn = (name: string, size: number): number => (meatOf(name)?.holds ?? 0) * Math.min(1, size);
+/** And what that is called: `Worm meat`. */
+export const meatNameOf = (name: string): string => meatOf(name)?.name ?? 'Meat';
 
 export function packLine(points: readonly Vec3[]): number[] {
   const out: number[] = [];

@@ -14,6 +14,8 @@ studies/*.ts             the questions asked
 studies/in-play.ts       the same battles once more, by what stands in the game now. Run it before a modifier or a curve is changed for good
 studies/guards-chase.ts  no battle but a chase, walked by the game's own code: who gets to a young one past her guardians. Run it before a number in src/game/data/guards.json is changed
 studies/ants-minutes.ts  typical minutes of guardians and nestmates with a stopwatch: who is in her way, who dithers, how long until they stand
+studies/wild-deal.ts     the wild ones by their levels: what a level comes to, how the levels fall in each sort of region, and what that means for a hunter. Run it when `levels` in src/game/data/creatures.json is changed
+studies/first-days.ts    what somebody meets in an easy region at level 1, 10 and 25, played out with real animals from there
 results/                 the answers, .json and .csv
 REPORT.md                what they mean
 ```
@@ -33,6 +35,6 @@ They are two scales. Never compare points of one with points of the other; compa
 
 In the game (v3.0.77): ants bite, hold on, run and get out of breath; an earthworm throws them off, digs and gets away; guardians and nestmates help; one health bar; four species whose modifiers count, but for armor and venom; points in all six stats, spent by their player.
 
-In the game since v3.0.81: every wild animal has a level and points dealt by chance. `studies/wild-deal.ts` holds them against the flat 1 % a level proposed before, with the game's own functions.
+In the game since v3.0.81: every wild animal has a level and points dealt by chance. `studies/wild-deal.ts` holds them against the flat 1 % a level proposed before, with the game's own functions. Since v3.0.83 the levels fall by Joshua's bands, by how hard the region is (`levels` in `src/game/data/creatures.json`); the same study says how they fall and what that means for a hunter. Run it again when that table changes.
 
 Hypothetical, everything else: **any fight between two ants** or with any animal but the earthworm; armor, weight, hit zones, injuries; sting, venom, bleeding, fire; torpor and sleep; missing; turning and running away as a rule.

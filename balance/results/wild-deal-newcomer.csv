@@ -1,0 +1,25 @@
+ant,when,where,meanLevel,over50Percent,over100Percent,bitesMiddle,bitesP90,bitesMost,inOneBreathPercent
+hatchling worker,up to v3.0.82,by a nest,2.9,0,0,26,41,51,92.7
+hatchling worker,up to v3.0.82,40 to 80 m from it,12.6,1,0,29,45,73,87
+hatchling worker,up to v3.0.82,160 m and more,35.6,23.8,4.8,35,55,112,70.6
+hatchling worker,now,easy region,41.1,25,7.5,36,58,113,66.5
+hatchling worker,now,middling region,52.9,40,16,40,64,114,57.3
+hatchling worker,now,hard region,66.3,55,27,44,70,115,46.2
+juvenile worker,up to v3.0.82,by a nest,2.9,0,0,20,31,39,100
+juvenile worker,up to v3.0.82,40 to 80 m from it,12.6,1,0,22,34,56,98.9
+juvenile worker,up to v3.0.82,160 m and more,35.6,23.8,4.8,27,42,86,90.2
+juvenile worker,now,easy region,41.1,25,7.5,28,44,87,87.8
+juvenile worker,now,middling region,52.9,40,16,30,49,88,82.2
+juvenile worker,now,hard region,66.3,55,27,34,54,88,75.3
+adolescent worker,up to v3.0.82,by a nest,2.9,0,0,16,25,32,100
+adolescent worker,up to v3.0.82,40 to 80 m from it,12.6,1,0,18,28,46,100
+adolescent worker,up to v3.0.82,160 m and more,35.6,23.8,4.8,22,34,70,96.8
+adolescent worker,now,easy region,41.1,25,7.5,23,36,71,96
+adolescent worker,now,middling region,52.9,40,16,25,40,71,92.7
+adolescent worker,now,hard region,66.3,55,27,28,44,72,88.6
+adult worker,up to v3.0.82,by a nest,2.9,0,0,12,19,23,100
+adult worker,up to v3.0.82,40 to 80 m from it,12.6,1,0,13,20,33,100
+adult worker,up to v3.0.82,160 m and more,35.6,23.8,4.8,16,25,51,99.8
+adult worker,now,easy region,41.1,25,7.5,16,26,51,99.6
+adult worker,now,middling region,52.9,40,16,18,29,52,99.1
+adult worker,now,hard region,66.3,55,27,20,32,52,98.3

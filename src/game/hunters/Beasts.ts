@@ -1,0 +1,302 @@
+/**
+ * THE ANIMALS THAT FIGHT BACK, OUT IN THE WORLD (step 6): the place where what moves them (`mind/`), what draws them (`Hunters.ts`), who they are (`wild/`) and the fight (`fight/`) meet. None of those knows of another.
+ *
+ *   WHO IS THERE       follows from the seed and the land (`mind/lairs.ts`), and which one sits there and how hurt it still is from `wild/`, as with every wild animal.
+ *   WHOM THEY NOTICE   her, her guardians and her nestmates, all of them alike. Nobody is spared, for her age or her place (Joshua, 2026-12-28).
+ *   A BLOW HAS LANDED  a mind says so, by where everybody stands at that moment. The host hears of it at once (`struck`) and takes it off her health. Here she only feels what can be seen: she comes off what she holds on to and is thrown.
+ *   IT IS BITTEN       through the fight, like a worm: it is a `Wounded` like any other (`mind/Wounds.ts`). What the bite comes to goes by the place (`feltAt`), here and at the host alike.
+ *   IN ITS JAWS        she goes where they go until it bites or tosses her, which takes no longer than half a second.
+ *
+ * ONLY IN A WORLD OF ONE'S OWN so far, as with all wild animals: the phone walks them, and the host believes it. In a room the host will have to.
+ */
+import type * as THREE from 'three';
+import { world, type WorldPoint } from '../../engine/world/coords';
+import { cellAt } from '../../engine/world/objects/cells';
+import type { AntBody } from '../ants/body';
+import { bodyLength, type Living } from '../ants/kinds';
+import { isFlying } from '../ants/motion';
+import { tossed } from '../ants/notes';
+import type { Danger } from '../colony/danger';
+import type { Fighters, Wounded } from '../fight/contract';
+import type { SolidList } from '../ground/solidBox';
+import type { SurfaceWorld } from '../ground/surface';
+import { insectName } from '../life/names';
+import type { RemoteAnt, WorldLink } from '../net/link';
+import type { WorldSettings } from '../settings';
+import { set, v3, type Vec3 } from '../vec';
+import type { Being } from '../wild/contract';
+import { calledOf, statsOf } from '../wild/numbers';
+import type { Act, HunterKey, Moved } from './contract';
+import type { Hunters } from './Hunters';
+import type { Bar, Blow, HunterSeat, Somebody, Threat } from './mind/contract';
+import type { Sitters } from './mind/lairs';
+import { Minds } from './mind/Minds';
+import { countsFor } from './mind/numbers';
+
+export interface BeastsOptions {
+  readonly link: Pick<WorldLink, 'me' | 'wild' | 'worldMs' | 'settings' | 'ask'>;
+  readonly bodies: Hunters;
+  /** Those who live within so many cm of there and are about (`seatsBy`, with `sitters`). */
+  readonly seats: (sitters: Sitters) => (at: WorldPoint, within: number) => readonly HunterSeat[];
+  /** The ground with everything that lies and grows on it, and its water, but none of the animals. */
+  readonly ground: SurfaceWorld;
+  /** The body of one who goes with her, by name, or null: another phone walks that one. */
+  readonly bodyOf: (name: string) => AntBody | null;
+  /** It has struck somebody: she comes off whatever she holds on to, and off she goes, so fast (cm/s), or (null) she stays where she is. */
+  readonly strikes: (who: string, body: AntBody, flung: Vec3 | null) => void;
+}
+
+export interface BeastsFrame {
+  readonly her: AntBody;
+  /** She is awake, here, and up on the ground. */
+  readonly isHere: boolean;
+  /** Everybody who goes with her, guardians and nestmates. */
+  readonly folk: readonly RemoteAnt[];
+  /** The animal somebody's jaws are in, and the one she stands on, by name, or null. */
+  readonly hangsOn: (who: string) => string | null;
+  readonly standsOn: (who: string) => string | null;
+  /** Whoever bars their way: guardians who keep one of them off her, and she herself (`fight/inTheWay.ts`). Left out: nobody does. */
+  readonly bars?: readonly Bar[];
+  /** 0 the darkest night .. 1 broad day. */
+  readonly light: number;
+  readonly eye: WorldPoint;
+  readonly eyeHeight: number;
+  readonly dt: number;
+}
+
+/** cm: whoever is farther from her than this they needn't know of. */
+const ABOUT = 320;
+/** s: over so long it is looked at how somebody gets on. cm: who is farther than that from where she was a frame ago was put there. */
+const LOOKS = 0.07, PUT = 6;
+/** s: so long it takes until she is right between its jaws, and of her length so much lower than they are her feet hang. */
+const DRAWN = 0.12, HANGS = 0.14;
+/** s: one that was let go of as dead isn't there any more, though the host may not have said so yet. */
+const HEARS = 10;
+/** What comes next is a blow, unless she gets out of its way. */
+const SIGNS: ReadonlySet<Act> = new Set<Act>(['crouches', 'rears']), COMES: ReadonlySet<Act> = new Set<Act>(['crouches', 'rears', 'leaps', 'charges']);
+/** Those that are brought near for trying out get the last seats of a square, which nobody ever has there. So far from her, cm, each begins: she has to stalk, and it has to feel her. */
+const GUESTS = 90, GUEST_OFF: Readonly<Record<HunterKey, number>> = { 'jumping-spider': 11, 'stag-beetle': 7 };
+
+type Known = { -readonly [K in keyof Somebody]: Somebody[K] } & { seen: boolean };
+
+/** One of them that is about to strike, for whoever has to be told: where it is, and how far its sign has come, 0..1. */
+export interface Coming {
+  readonly name: string;
+  readonly at: Vec3;
+  readonly along: number;
+}
+
+export class Beasts implements Fighters {
+  readonly minds: Minds;
+  /** Whoever comes for HER in this moment. The same list every time. */
+  readonly coming: Coming[] = [];
+  private readonly gone = new Map<string, number>();
+  private readonly known = new Map<string, Known>();
+  private readonly all: Somebody[] = [];
+  /** Whom one of them has in its jaws, by her name: which one, how far from them she was at first, and how long ago that was. */
+  private readonly held = new Map<string, { readonly by: string; readonly off: Vec3; since: number }>();
+  private readonly guests: HunterSeat[] = [];
+  private readonly mouth = v3();
+  private seconds = 0;
+  private isOut = false;
+
+  constructor(private readonly options: BeastsOptions) {
+    const { link, seats } = options;
+    const live = seats({ generationOf: (name) => link.wild.generationOf(name), isIn: (name) => this.isIn(name) });
+    this.minds = new Minds({ ground: options.ground, seats: (at, within) => (this.guests.length === 0 ? live(at, within) : [...live(at, within), ...this.guests.filter(({ name }) => this.isIn(name))]) });
+  }
+
+  get group(): THREE.Object3D {
+    return this.options.bodies.group;
+  }
+
+  /** What there is to keep somebody from (`fight/threat.ts`). */
+  get threats(): readonly Threat[] {
+    return this.isOut ? this.minds.threats : [];
+  }
+
+  /** All of them near her that are alive. */
+  get about(): readonly Moved[] {
+    return this.isOut ? this.minds.moved : [];
+  }
+
+  private isIn(name: string): boolean {
+    const { link } = this.options, until = this.gone.get(name);
+    if (until !== undefined && until > this.seconds && link.wild.isIn(name, link.worldMs())) return false;
+    return link.wild.isIn(name, link.worldMs());
+  }
+
+  // ---- Once a frame ---------------------------------------------------------------------------
+
+  /** When she and all of hers have moved. */
+  update(f: BeastsFrame): void {
+    const { minds, options: { bodies, link } } = this, { her, dt, eye, eyeHeight, light } = f, settings = link.settings.now;
+    this.seconds += dt;
+    this.isOut = true;
+    this.group.visible = true;
+    this.meets(f, settings);
+    minds.update({ at: her.at, all: this.all, bars: f.bars, light, temper: settings.wildAggression, dt, left: this.leftOf });
+    for (const blow of minds.blows) this.lands(blow, her);
+    this.holdsOn(dt, settings);
+    bodies.update(minds.moved, eye, eyeHeight, dt);
+    this.coming.length = 0;
+    for (const { name, act, along, at, height, size } of minds.moved) {
+      if (!COMES.has(act) || minds.find(name)?.after !== link.me) continue;
+      this.coming.push({ name, at: v3(at.wx, height + 0.3 * size, at.wz), along: SIGNS.has(act) ? along : 1 });
+    }
+  }
+
+  /** Nobody sees them just now, and for them no time goes by. */
+  rest(): void {
+    this.isOut = false;
+    this.group.visible = false;
+    this.coming.length = 0;
+    this.held.clear();
+  }
+
+  /** Everybody they could notice, as they see them. */
+  private meets({ her, isHere, folk, hangsOn, standsOn, dt }: BeastsFrame, settings: WorldSettings): void {
+    const { known, all, options: { link: { me } } } = this;
+    all.length = 0;
+    for (const k of known.values()) k.seen = false;
+    const sees = (name: string, who: Living, { at, height, forward, mode }: Pick<AntBody, 'at' | 'height' | 'forward' | 'mode'>, falls: boolean): void => {
+      if (Math.hypot(at.wx - her.at.wx, at.wz - her.at.wz) > ABOUT) return;
+      let k = known.get(name);
+      if (k === undefined) known.set(name, k = { name, at, height, going: v3(), faces: v3(), length: 1, counts: 1, flies: false, hangsOn: null, standsOn: null, seen: true });
+      const { going: g } = k, dx = at.wx - k.at.wx, dy = height - k.height, dz = at.wz - k.at.wz, e = 1 - Math.exp(-dt / LOOKS);
+      if (Math.hypot(dx, dy, dz) > PUT) set(g, 0, 0, 0);
+      else if (dt > 0) set(g, g.x + (dx / dt - g.x) * e, g.y + (dy / dt - g.y) * e, g.z + (dz / dt - g.z) * e);
+      k.at = world(at.wx, at.wz);
+      k.height = height;
+      set(k.faces, forward.x, forward.y, forward.z);
+      k.length = bodyLength(who, settings);
+      k.counts = countsFor(who);
+      k.flies = mode === 'air' && !falls;
+      k.hangsOn = hangsOn(name);
+      k.standsOn = standsOn(name);
+      k.seen = true;
+      all.push(k);
+    };
+    // Thrown or hopping she falls. Up on her wings she flies.
+    if (isHere) sees(me, her, her, !isFlying(her));
+    for (const { id, kind, growth, speciesId, pose } of folk) sees(id, { kind, growth, speciesId }, pose, pose.falling === true);
+    for (const [name, k] of known) if (!k.seen) known.delete(name);
+  }
+
+  private readonly leftOf = (name: string): number => this.options.link.wild.leftOf(name, this.options.link.worldMs());
+
+  // ---- What they do to somebody ---------------------------------------------------------------
+
+  private lands({ by, on, attack, flung }: Blow, her: AntBody): void {
+    const { link, strikes, bodyOf } = this.options;
+    link.ask({ ask: 'struck', by, whom: on, attack });
+    if (flung !== null) this.held.delete(on);
+    const body = on === link.me ? her : bodyOf(on);
+    if (body !== null) strikes(on, body, flung);
+  }
+
+  /** It has somebody in its jaws, and she goes along with them. */
+  private holdsOn(dt: number, settings: WorldSettings): void {
+    const { held, minds, options: { link, bodyOf } } = this;
+    for (const { name } of minds.moved) {
+      const who = minds.find(name)?.holds ?? null;
+      if (who === null || who === link.me) continue;
+      const body = bodyOf(who);
+      if (body !== null) this.leads(who, name, body, dt, settings);
+    }
+    for (const [who, { by }] of held) if (minds.find(by)?.holds !== who) held.delete(who);
+  }
+
+  /** One of them has HER in its jaws: she goes nowhere by herself. Once a frame, instead of her own step. False: none has. */
+  carries(body: AntBody, dt: number): boolean {
+    const { minds, options: { link } } = this;
+    if (!this.isOut) return false;
+    for (const { name } of minds.moved) if (minds.find(name)?.holds === link.me) return this.leads(link.me, name, body, dt, link.settings.now);
+    return false;
+  }
+
+  private leads(who: string, by: string, body: AntBody, dt: number, settings: WorldSettings): boolean {
+    const { held, mouth, options: { bodies, ground } } = this;
+    if (bodies.mouthOf(by, mouth) < 0) return false;
+    let h = held.get(who);
+    if (h === undefined || h.by !== by) held.set(who, h = { by, off: v3(body.at.wx - mouth.x, body.height - mouth.y, body.at.wz - mouth.z), since: 0 });
+    h.since += dt;
+    const k = Math.max(0, 1 - h.since / DRAWN), hangs = HANGS * bodyLength(body, settings);
+    body.at = world(mouth.x + h.off.x * k, mouth.z + h.off.z * k);
+    body.height = Math.max(ground.groundAt(body.at, body.height), mouth.y - hangs * (1 - k) + h.off.y * k);
+    body.speed = 0;
+    set(body.velocity, 0, 0, 0);
+    tossed(body);
+    return true;
+  }
+
+  // ---- For the fight (`fight/contract.ts`) ----------------------------------------------------
+
+  get quarry(): Hunters {
+    return this.options.bodies;
+  }
+
+  prey(name: string): Wounded | null {
+    return this.isOut && this.isIn(name) ? this.minds.prey(name) : null;
+  }
+
+  lineOf(name: string): readonly Vec3[] | null {
+    return this.options.bodies.lineOf(name);
+  }
+
+  leave(name: string): void {
+    this.gone.set(name, this.seconds + HEARS);
+    this.minds.leave(name);
+    const i = this.guests.findIndex((g) => g.name === name);
+    if (i >= 0) this.guests.splice(i, 1);
+  }
+
+  // ---- For everybody else ---------------------------------------------------------------------
+
+  /** The nearest of them that is alive, for whoever may call for help: no farther from her than this, cm. */
+  nearest(at: WorldPoint, height: number, within: number): Danger | null {
+    if (!this.isOut) return null;
+    const { minds, options: { link } } = this;
+    let best: Danger | null = null, least = within;
+    for (const { name, at: there, height: y, size, act } of minds.moved) {
+      if (act === 'dies' || act === 'lies') continue;
+      const far = Math.max(0, Math.hypot(there.wx - at.wx, y - height, there.wz - at.wz) - 0.5 * size), who = far < least ? link.wild.who(name, link.settings.now) : null;
+      if (who === null) continue;
+      least = far;
+      best = { name, what: calledOf(who), at: { at: world(there.wx, there.wz), height: y + 0.3 * size }, far };
+    }
+    return best;
+  }
+
+  /** Is one of them after her, or has it struck her only just now? By name, or ''. */
+  get hunter(): string {
+    if (!this.isOut) return '';
+    for (const { name } of this.minds.moved) if (this.minds.find(name)?.after === this.options.link.me) return name;
+    return '';
+  }
+
+  /** What of them is near this can be stood on and walked round. */
+  harden(at: WorldPoint, height: number, near: number, into: SolidList): number {
+    return this.isOut ? this.options.bodies.harden(at, height, near, into) : 0;
+  }
+
+  /** For trying it out (Settings, DEV): one of these comes to live right before her. Of the ten who have a seat kept there it is the one whose level is nearest to `level`, hers: strong and weak ones she meets by walking about. It goes for her whatever its lot would be. */
+  brings(species: HunterKey, { at, forward }: Pick<AntBody, 'at' | 'forward'>, level = 1): void {
+    const { link } = this.options, k = GUEST_OFF[species] / (Math.hypot(forward.x, forward.z) || 1), there = world(at.wx + forward.x * k, at.wz + forward.z * k), { cx, cz } = cellAt(there);
+    let guest: Being | null = null;
+    for (let n = GUESTS; n < GUESTS + 10; n += 1) {
+      const name = insectName(species, cx, cz, n), who = this.minds.find(name) === null && !this.guests.some((g) => g.name === name) && this.isIn(name) ? link.wild.who(name, link.settings.now) : null;
+      if (who !== null && (guest === null || Math.abs(who.level - level) < Math.abs(guest.level - level))) guest = who;
+    }
+    if (guest === null) return;
+    const { name, size } = guest, { health = 1, stamina = 1, bite = 1 } = statsOf(guest);
+    this.guests.push({ name, species, size, at: there, stats: { health, stamina, bite }, eager: true });
+    this.minds.leave(name);
+  }
+
+  dispose(): void {
+    this.rest();
+    this.group.removeFromParent();
+    this.options.bodies.dispose();
+  }
+}

@@ -13,8 +13,8 @@ import { FIRST_MODE, ORDERS, type AimAt, type Command, type FarId, type ModeId, 
 /** Does she go for an animal by herself, in this mode, when it is about that? What she has been TOLD to attack she goes for in any. */
 export function joins(mode: ModeId, why: Cause): boolean {
   if (mode === 'passive') return false;
-  if (mode === 'defensive') return why === 'called';
-  return mode === 'aggressive' || why === 'called' || why === 'hers';
+  if (mode === 'defensive') return why === 'called' || why === 'attacked';
+  return mode === 'aggressive' || why === 'called' || why === 'attacked' || why === 'hers';
 }
 
 /**

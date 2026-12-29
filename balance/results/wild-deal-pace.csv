@@ -1,0 +1,19 @@
+ant,when,where,bites,seconds,xpAWorm,xpAnHourAt20,xpAnHourAt6,timesAt20,timesAt6
+juvenile worker,up to v3.0.82,by a nest,22.4,13.4,82,1610,489,1,1
+juvenile worker,up to v3.0.82,40 to 80 m from it,24.4,14.6,89.8,1752,535,1.09,1.09
+juvenile worker,up to v3.0.82,160 m and more,29.3,17.6,108.4,2080,642,1.29,1.31
+juvenile worker,now,easy region,30.5,18.4,112.9,2157,668,1.34,1.37
+juvenile worker,now,middling region,33,20,122.4,2318,722,1.44,1.48
+juvenile worker,now,hard region,35.9,21.9,133.2,2499,784,1.55,1.6
+adolescent worker,up to v3.0.82,by a nest,18.2,10.9,82,1632,491,1,1
+adolescent worker,up to v3.0.82,40 to 80 m from it,19.9,11.9,89.8,1778,537,1.09,1.09
+adolescent worker,up to v3.0.82,160 m and more,23.9,14.3,108.4,2118,646,1.3,1.31
+adolescent worker,now,easy region,24.8,14.9,112.9,2198,672,1.35,1.37
+adolescent worker,now,middling region,26.9,16.2,122.4,2366,727,1.45,1.48
+adolescent worker,now,hard region,29.2,17.7,133.2,2555,789,1.57,1.61
+adult worker,up to v3.0.82,by a nest,13.4,8,82,1659,494,1,1
+adult worker,up to v3.0.82,40 to 80 m from it,14.6,8.7,89.8,1810,540,1.09,1.09
+adult worker,up to v3.0.82,160 m and more,17.5,10.5,108.4,2163,650,1.3,1.32
+adult worker,now,easy region,18.1,10.9,112.9,2247,676,1.35,1.37
+adult worker,now,middling region,19.6,11.8,122.4,2423,732,1.46,1.48
+adult worker,now,hard region,21.3,12.8,133.2,2623,795,1.58,1.61
