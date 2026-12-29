@@ -92,3 +92,42 @@ export const reachOut = ({ name = null } = {}) => {
     return { ...frame, moveX: -Math.sin(angle) * 0.35, moveY: Math.cos(angle) * 0.35 };
   };
 };
+
+/**
+ * AND ONE WHO WALKS ABOUT before the nest, from one place to the next at one pace or another, with a rest now and then: somebody for the others in a room to look at. It takes over where `crawlOut` ends, and has to be told before it.
+ *
+ *   await page.evaluate(strollAbout, { seed: 1 });
+ *   await page.evaluate(crawlOut, { aside: 0 });
+ *
+ * `within`: how far from where she came out she goes, cm.
+ */
+export const strollAbout = ({ seed = 1, within = 110 } = {}) => {
+  const world = window.dominion.inside, { body, controls } = world, read = controls.read.bind(controls), stroll = window.stroll = { from: null, to: null, rest: 0, going: 0, pace: 0.6, places: 0, gaveUp: 0 };
+  let s = Math.imul(seed, 2654435761) >>> 0;
+  const random = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  controls.read = (dt = 1 / 60) => {
+    const frame = read(dt);
+    if (window.crawler?.over !== true) return frame;
+    stroll.from ??= { x: body.at.wx, z: body.at.wz };
+    if ((stroll.rest -= dt) > 0) return frame;
+    if (stroll.to === null) {
+      const way = random() * Math.PI * 2, far = 25 + random() * (within - 25);
+      Object.assign(stroll, { to: { x: stroll.from.x + Math.sin(way) * far, z: stroll.from.z + Math.cos(way) * far }, going: 0, pace: [0.35, 0.6, 1][Math.floor(random() * 3)] });
+    }
+    const d = [stroll.to.x - body.at.wx, 0, stroll.to.z - body.at.wz], { up } = body, there = Math.hypot(d[0], d[2]) < 4;
+    // Something may stand in her way: another place will do as well.
+    if (there || (stroll.going += dt) > 25) {
+      Object.assign(stroll, { to: null, rest: random() < 0.4 ? 1 + random() * 3 : 0 });
+      stroll[there ? 'places' : 'gaveUp'] += 1;
+      return frame;
+    }
+    const over = d[0] * up.x + d[2] * up.z, [tx, ty, tz] = [d[0] - up.x * over, -up.y * over, d[2] - up.z * over], { ahead: a, up: u } = world.camera.view;
+    const left = (a.y * tz - a.z * ty) * u.x + (a.z * tx - a.x * tz) * u.y + (a.x * ty - a.y * tx) * u.z, angle = Math.atan2(left, tx * a.x + ty * a.y + tz * a.z);
+    return { ...frame, moveX: -Math.sin(angle) * stroll.pace, moveY: Math.cos(angle) * stroll.pace, turn: -Math.max(-0.04, Math.min(0.04, angle * 0.05)) };
+  };
+};

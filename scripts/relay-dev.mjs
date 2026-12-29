@@ -74,10 +74,11 @@ async function discord() {
     const all = [[c.webhook, 'the webhook works'], [c.inServer, 'the bot is in its server'], [c.sees, 'he sees the channel'], [c.reads, 'he can read it']];
     // He has no business in the announcements: the game only writes there.
     const needed = name === 'announcements' ? all.slice(0, 1) : all;
-    (needed.every(([yes]) => yes) ? good : bad)(`${name}: ${all.map(([yes, words]) => `${words}: ${yes ? 'yes' : 'no'}`).join(', ')}`);
+    (needed.every(([yes]) => yes) ? good : bad)(`${name}: ${all.map(([yes, words]) => `${words}: ${yes ? 'yes' : 'no'}`).join(', ')}; of the last 20 messages ${c.people} are by people, ${c.worded} of them with their words`);
   }
-  (d.words === false ? bad : good)(`he is given what people write: ${d.words === null ? 'Discord didn’t say' : d.words ? 'yes' : 'no, Message Content Intent is off'}`);
+  (d.words === false ? bad : good)(`he is given what people write: ${d.words === null ? 'Discord didn’t say' : d.words ? 'yes' : 'no'}. Message Content Intent: ${d.intent === null ? 'unknown' : d.intent ? 'on' : 'off'}`);
   also(`what he may do in the server: ${d.may.join(', ') || 'nothing'}`);
+  if (d.invite) also(`the link that lets him in: ${d.invite}`);
   if (d.trouble.length > 0) also(`what Discord turned down: ${d.trouble.join(', ')}`);
 }
 

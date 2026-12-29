@@ -14,6 +14,18 @@ on:
         type: choice
         options: [nothing, look, deploy]
         default: nothing
+      bots:
+        description: 'How many hidden players go into a room of the test server (0 to 12)'
+        type: string
+        default: '0'
+      minutes:
+        description: 'For how many minutes'
+        type: string
+        default: '15'
+      room:
+        description: 'Into which room'
+        type: string
+        default: agents
 
 permissions:
   contents: read
@@ -21,11 +33,13 @@ permissions:
   id-token: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Players in a room aren't sent home because something else is started meanwhile.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ (inputs.bots || '0') != '0' && '-bots' || '' }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: (inputs.bots || '0') == '0'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +60,7 @@ jobs:
   # The online server, checked but never deployed from here. Nothing waits for
   # it, so trouble with the server can't hold up the site.
   server:
+    if: (inputs.bots || '0') == '0'
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -88,3 +103,30 @@ jobs:
           WHAT: ${{ inputs.relay }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # Hidden players, "Agent 1, 2, 3…", who walk about in a room of the test server and write down all that a room should know
+  # (scripts/room-bots.mjs). Anybody else can come in with the same code meanwhile. They get no token.
+  bots:
+    if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude-work' && (inputs.bots || '0') != '0' && needs.relay.result != 'failure'
+    needs: relay
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/room-bots.mjs bots "--bots=$BOTS" "--minutes=$MINUTES" "--room=$ROOM" --relay=wss://dominion-relay-dev.joshua-622.workers.dev --site=https://claude-work.traddomium-dominion-of-the-ants.pages.dev
+        env:
+          BOTS: ${{ inputs.bots }}
+          MINUTES: ${{ inputs.minutes }}
+          ROOM: ${{ inputs.room }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-bots
+          path: bots/room-bots.json

@@ -18,6 +18,8 @@ const ALLOWS: readonly (readonly [string, number])[] = [
 ];
 /** In what Discord says about the bot itself: it may be given what people write. The second is for bots in few servers. */
 const CONTENT = [18, 19];
+/** Where the owner of a server lets the bot in: to see channels, to read what was written there, and with room for commands such as /players. The bot's number is no secret, it stands in every such link. */
+const inviteOf = (id: string): string => `https://discord.com/oauth2/authorize?client_id=${id}&scope=bot+applications.commands&permissions=${(1 << 10) | (1 << 16)}&integration_type=0`;
 
 export interface DiscordSecrets {
   readonly DISCORD_BOT_TOKEN?: string;
@@ -32,6 +34,9 @@ export interface ChannelCheck {
   readonly inServer: boolean;
   readonly sees: boolean;
   readonly reads: boolean;
+  /** Of the last twenty messages: how many are by people, and how many of those it was given with their words. */
+  readonly people: number;
+  readonly worded: number;
 }
 
 export interface DiscordCheck {
@@ -40,16 +45,21 @@ export interface DiscordCheck {
   readonly servers: number;
   /** Whether it is given what people write, and not only that they have written. Null: Discord didn't say. */
   readonly words: boolean | null;
+  /** The same, by what the bot's own settings say: Message Content Intent. */
+  readonly intent: boolean | null;
   readonly world: ChannelCheck;
   readonly announcements: ChannelCheck;
   /** What it may do in the server of the world chat. */
   readonly may: readonly string[];
+  /** The link that lets it into the server, as long as it isn't there. */
+  readonly invite: string | null;
   /** What Discord turned down, and with which number. */
   readonly trouble: readonly string[];
 }
 
+const NOTHING: ChannelCheck = { webhook: false, inServer: false, sees: false, reads: false, people: 0, worded: 0 };
 type Ask = (url: string, init: RequestInit) => Promise<Response>;
-interface Message { readonly content?: string; readonly webhook_id?: string; readonly author?: { readonly bot?: boolean }; readonly type?: number; readonly attachments?: readonly unknown[]; readonly embeds?: readonly unknown[]; readonly sticker_items?: readonly unknown[] }
+interface Message { readonly content?: string; readonly webhook_id?: string; readonly author?: { readonly bot?: boolean }; readonly mentions?: readonly { readonly id: string }[] }
 
 const has = (bits: string | number | undefined, bit: number): boolean => {
   try {
@@ -75,26 +85,27 @@ export async function checkDiscord(secrets: DiscordSecrets, ask: Ask): Promise<D
   }
 
   const [me, app, guilds] = [await get<{ id: string }>('the bot', `${API}/users/@me`), await get<{ flags?: number }>('its settings', `${API}/applications/@me`), await get<{ id: string; permissions?: string }[]>('its servers', `${API}/users/@me/guilds`)];
-  let written: boolean | null = null, may: string[] = [];
+  let heard = false, may: string[] = [];
 
   async function channel(what: string, webhook: string | undefined): Promise<ChannelCheck> {
     if (webhook === undefined || !WEBHOOK.test(webhook.trim())) {
       trouble.push(`${what}: ${webhook === undefined ? 'no webhook' : 'its secret is no address of a webhook'}`);
-      return { webhook: false, inServer: false, sees: false, reads: false };
+      return { ...NOTHING, webhook: false };
     }
     // Who knows a webhook's address may ask what it belongs to.
     const hook = await get<{ channel_id?: string; guild_id?: string }>(`${what}, its webhook`, webhook.trim(), false), server = guilds?.find((g) => g.id === hook?.guild_id);
-    if (hook === null || server === undefined) return { webhook: hook !== null, inServer: false, sees: false, reads: false };
+    if (hook === null || server === undefined) return { ...NOTHING, webhook: hook !== null };
     if (what === 'world chat') may = ALLOWS.filter(([, bit]) => has(server.permissions, bit)).map(([name]) => name);
     const sees = (await get(what, `${API}/channels/${hook.channel_id}`)) !== null, messages = sees ? await get<Message[]>(`${what}, what was written`, `${API}/channels/${hook.channel_id}/messages?limit=20`) : null;
-    // Of what people have written themselves. A picture has no words, and says nothing about it.
-    const people = (messages ?? []).filter((m) => m.webhook_id === undefined && m.author?.bot !== true && (m.type === 0 || m.type === 19) && [m.attachments, m.embeds, m.sticker_items].every((l) => (l?.length ?? 0) === 0));
-    if (people.length > 0) written = written === true || people.some((m) => (m.content ?? '') !== '');
-    return { webhook: true, inServer: true, sees, reads: messages !== null };
+    // Words of somebody who is a person settle it, unless they call the bot by its name: those it is given in any case. That there are none settles nothing: a picture, a sticker or a message that was passed on has none either.
+    const people = (messages ?? []).filter((m) => m.webhook_id === undefined && m.author?.bot !== true), worded = people.filter((m) => (m.content ?? '') !== '');
+    heard ||= worded.some((m) => m.mentions?.some(({ id }) => id === me?.id) !== true);
+    return { webhook: true, inServer: true, sees, reads: messages !== null, people: people.length, worded: worded.length };
   }
 
   const world = await channel('world chat', secrets.DISCORD_WORLD_WEBHOOK), announcements = await channel('announcements', secrets.DISCORD_ANNOUNCEMENTS_WEBHOOK);
-  return { bot: me !== null, servers: guilds?.length ?? 0, words: written ?? (app === null ? null : CONTENT.some((bit) => has(app.flags, bit))), world, announcements, may, trouble };
+  const intent = app === null ? null : CONTENT.some((bit) => has(app.flags, bit)), invite = me === null || world.inServer ? null : inviteOf(me.id);
+  return { bot: me !== null, servers: guilds?.length ?? 0, words: heard || intent, intent, world, announcements, may, invite, trouble };
 }
 
 /** Once in so many milliseconds is enough, however often somebody wants to know. */
