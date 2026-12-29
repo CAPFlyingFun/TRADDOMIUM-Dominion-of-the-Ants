@@ -277,7 +277,8 @@ it('costs next to nothing: 32 players, twenty times a second', () => {
   for (let i = 0; i < 100; i += 1) second();
   const began = performance.now();
   for (let i = 0; i < 500; i += 1) second();
-  // ms for a second of everybody's time. It took 0.2.
-  expect((performance.now() - began) / 500).toBeLessThan(1);
+  // ms for a second of everybody's time. It took 0.2 until v3.0.89 and takes 0.5 since the first quests at home and the lessons
+  // that come forward. On a busy machine it has been 1.2, so the line is drawn at 3: a third of a hundredth of the second.
+  expect((performance.now() - began) / 500).toBeLessThan(3);
   expect(all[31].profile.tally.walked).toBeCloseTo(600 * 20 * 0.4, 3);
 });
